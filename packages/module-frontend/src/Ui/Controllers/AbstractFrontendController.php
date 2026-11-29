@@ -43,6 +43,12 @@ abstract class AbstractFrontendController extends AbstractBaseController
 
     protected function html(array $context = []): HtmlResponse
     {
+        // A #[Stateless] read (STATELESS-GET-001) has no session and so no user: no overlay,
+        // and the auth services are not even registered there — do not touch them.
+        if (DI::getRequest()->isStateless()) {
+            return parent::html($context);
+        }
+
         $auth       = DI::getAuthService();
         $user       = $auth->getCurrentUser();
         $isAdmin    = $user !== null && $user->hasAtLeast(AuthRole::ADMIN);

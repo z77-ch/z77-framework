@@ -16,6 +16,14 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **kernel:** `#[Stateless]` on an action or a controller class: an anonymous read (GET / HEAD)
+  runs without a session — no session cookie, no session file, no page cache. `html()` and
+  `fetch()` keep working without session feedback (`fetch()` gives the same bytes as before for an
+  answer without messages). A marked action must be public (role `guest`), or the installation
+  refuses to boot it. A preview for a signed-in person stays an unmarked action.
+- **kernel:** the cross-origin POST door now also refuses to boot on an action that requires a
+  role other than `guest` — the door has no login check.
+
 - **kernel:** a cross-origin POST door for a form on a foreign site (an embedded widget's
   enquiry): one action opened by `#[CrossOriginPost]` AND its entry in the module's
   `crossOriginPosts`, run without a session or cookie behind `CrossOriginPostGuard` (POST,

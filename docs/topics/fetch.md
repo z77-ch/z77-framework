@@ -59,6 +59,8 @@ The trap is that this is invisible to a script test: the mode comes from `Sec-Fe
 
 **The one fetch POST without a token:** a cross-origin POST door (`#[CrossOriginPost]`, CROSS-ORIGIN-POST-001, [`security.md`](security.md) «cross-origin POST door») for a form on a FOREIGN site. It runs stateless behind `CrossOriginPostGuard`, not `AccessGuard`: no session, no `X-CSRF-Token` (a custom header would trigger a preflight, and `OPTIONS` stays a 404), a signed `FormStamp` in the body instead, and the answer is a plain `JsonResponse` with CORS headers — not the envelope, core.js is not on the foreign page.
 
+**A fetch READ without a session:** an action marked `#[Stateless]` (STATELESS-GET-001, [`security.md`](security.md) «stateless reads») answers GET / HEAD without starting a session; `fetch()` there is the envelope without flashes and messages, byte-identical to a stateful one that carried none, and `html()` renders its fragment with an empty CSRF token.
+
 - **One JS module**: shared `core.js` contains the fetch communicator, flash/message channels, popup wiring, field validation, envelope/command dispatch, and `data-fetch-*` document-wide wiring. Action-scoped scripts (e.g. `navigation/edit.js`) are lazy-loaded via the `load-script` command and register init functions in `_Z77.scriptInit`.
 - Fetch requests skip navigation lookup → use convention routing directly.
 - Inspired by `JsonCommunicator` / `AjaxCommunicator` pattern from the WDV framework.

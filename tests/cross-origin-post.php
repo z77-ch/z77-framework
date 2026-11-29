@@ -308,6 +308,7 @@ $door = function (string $method, array $config) use ($modules, $requestWith, $s
     $request = $requestWith('post', RequestMode::Fetch);
     $handler = new ControllerHandler($modules([]));
     $setPrivate($handler, 'currentModule', 'frontend');
+    $setPrivate($handler, 'currentGroup', 'main');
     $setPrivate($handler, 'currentControllerClassName', HarnessWidgetController::class);
     $setPrivate($handler, 'currentActionMethod', $method);
     return CrossOriginPostDoor::policyFor($request, $handler, $modules($config));
@@ -329,6 +330,30 @@ $check('C7 no #[HttpMethod] → throws', $throws(fn() => $door('noMethod', $entr
 $check('C8 #[Csrf] on the door → throws', $throws(fn() => $door('withCsrf', $entry)));
 $check('C9 a missing action method → null (the Dispatcher says not found)', $door('nope', $entry) === null);
 $check('C10 route() is group/controller/action', CrossOriginPostDoor::route($requestWith('post', RequestMode::Fetch)) === ROUTE);
+// The door has no AccessGuard: only a public action may be one (owner 2026-11-29).
+$check('C11 a door in a module that requires a role → throws',
+    $throws(fn() => $door('enquiryAction', $entry + ['moduleRole' => 'member'])));
+$check('C12 a door on a protected controller → throws',
+    $throws(fn() => $door('enquiryAction', $entry + ['controllers' => ['main' => ['HarnessWidgetController' => ['controllerRole' => 'admin']]]])));
+$check('C13 a protected module whose door action is opened to guest → the policy',
+    $door('enquiryAction', $entry + ['moduleRole' => 'member', 'controllers' => ['main' => ['HarnessWidgetController' => ['actions' => ['enquiryAction' => 'guest']]]]]) === HarnessOriginPolicy::class);
+
+final class HarnessStatelessDoorController
+{
+    #[CrossOriginPost]
+    #[\Z77\Shared\Attributes\Stateless]
+    #[HttpMethod('POST')]
+    public function enquiryAction(): void {}
+}
+$check('C14 #[Stateless] on the door method itself → throws', $throws(function () use ($modules, $requestWith, $setPrivate, $entry) {
+    $request = $requestWith('post', RequestMode::Fetch);
+    $handler = new ControllerHandler($modules([]));
+    $setPrivate($handler, 'currentModule', 'frontend');
+    $setPrivate($handler, 'currentGroup', 'main');
+    $setPrivate($handler, 'currentControllerClassName', HarnessStatelessDoorController::class);
+    $setPrivate($handler, 'currentActionMethod', 'enquiryAction');
+    CrossOriginPostDoor::policyFor($request, $handler, $modules($entry));
+}));
 
 // ── D. Request ──
 $section('D. Request');
@@ -352,7 +377,11 @@ $check('D6 a numeric length → int', $r->getContentLength() === 512);
 $section('E. Fence');
 
 $users = [];
-$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../packages', FilesystemIterator::SKIP_DOTS));
+// Never descend into vendor/ or node_modules/: filtered afterwards, the walk alone took ~40 s.
+$it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+    new RecursiveDirectoryIterator(__DIR__ . '/../packages', FilesystemIterator::SKIP_DOTS),
+    static fn(SplFileInfo $f): bool => !$f->isDir() || !in_array($f->getFilename(), ['vendor', 'node_modules', '.git'], true)
+));
 foreach ($it as $file) {
     if ($file->getExtension() !== 'php' || str_contains($file->getPathname(), DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)) {
         continue;

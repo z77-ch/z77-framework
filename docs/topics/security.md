@@ -187,8 +187,10 @@ the action unchecked, and every answer set a session cookie.
 names the same action: `'crossOriginPosts' => ['main/widget/enquiry' => OriginPolicy::class]`
 (`group/controller/action` of the URL → a `CrossOriginPolicyInterface` class of the project).
 `CrossOriginPostDoor::policyFor()` reads both after the route is locked; either one alone, a
-policy class without the interface, an `#[HttpMethod]` other than exactly `POST`, or `#[Csrf]` /
-`#[Page]` on the door THROWS. The framework ships no door (fence: `tests/cross-origin-post.php` E).
+policy class without the interface, an `#[HttpMethod]` other than exactly `POST`, `#[Csrf]` /
+`#[Page]` / `#[Stateless]` on the door, or a required role other than `guest` THROWS — the door
+has no AccessGuard, so a protected action would run without a login (role check added
+2026-11-29, owner). The framework ships no door (fence: `tests/cross-origin-post.php` E).
 
 **Stateless.** Bootstrap marks the request (`Request::enterCrossOriginPost()`, then
 `isStateless()` is true) before any session service is registered: no `session_start()`, no
@@ -227,6 +229,38 @@ issues it where it hands out the form (`FormStamp::fromConfig()->issue('main/wid
 **The project's part:** the policy (which origins may post, from its own data), issuing the
 stamp, a throttle per widget / form with a daily cap, field validation, storage, the JSON answer.
 
+## stateless reads (2026-11-29)
+
+STATELESS-GET-001 (owner decision 2026-11-29, first user: the same client project's widget, whose
+GETs set `PHPSESSID` and left a session file on every call although its privacy text says the
+widget sets no cookie). An anonymous READ runs without a session: no `session_start()`, no
+`Set-Cookie`, no session file, no page cache, no language session, no visit count, errors as JSON.
+
+**One mark, `#[Stateless]`** (`Z77\Shared\Attributes`), on a method or on a class. On a class it
+covers every action of the controller and its «action not found» answer. One key is enough: the
+mark takes capabilities away, it opens nothing. `StatelessAction::applies()` reads it in Bootstrap
+after the route lock, at the same place as the cross-origin door, and THROWS when the action's
+required role is not `guest` (the branch has no AccessGuard and no login check), or when the same
+method also carries `#[CrossOriginPost]`, `#[Csrf]` or an `#[HttpMethod]` that allows a write. A
+`#[CrossOriginPost]` method inside a marked class takes the door's branch. `StatelessGuard`
+answers every method but GET / HEAD with 405 (`Allow: GET, HEAD`). The framework ships no
+stateless action (fence: `tests/stateless-action.php` F).
+
+**Every helper works, with a session-free context.** `html()` renders as usual — layout, a
+fragment in fetch mode, navigation (resolved without the session's ref memory), language, site,
+SEO, i18n — but `csrfToken` is empty and there are no flashes, messages, help block or front-end
+admin overlay. `fetch()` gives the envelope without flashes and messages: the same bytes as a
+stateful answer without feedback (a frozen client on a foreign site reads one, harness D). An HTML
+answer is `no-store` unless the action fixed its own freshness (an ETag fragment). `json()`,
+`bytes()`, `file()`, `noContent()`, `redirect()` are unchanged. CORS stays the action's own.
+What reaches for a session itself — `DI::getAuthService()`, `getCsrfService()`,
+`getMessageService()`, `partials/csrfField` — fails fast: those services are not registered.
+
+**What stays with a session:** anything that knows who is looking. A preview for a signed-in
+owner is an action WITHOUT the mark (on a controller that is not marked), or it carries its own
+signed token. There is deliberately no «a session when a cookie comes»: it would make «maybe a
+session» a state of every session-bound service.
+
 ## rules
 
 - When a project JS posts to a Fetch-mode endpoint → MUST send the CSRF token as the `X-CSRF-Token` header (`AccessGuard` checks ONLY the header on the global fetch path); a body copy alone dies at the guard (CONTACT-CHECK-001).
@@ -258,6 +292,7 @@ stamp, a throttle per widget / form with a daily cap, field validation, storage,
 - When a credential is judged by a short code (the app sign-in, later a member code) → MUST use `LoginCodeStore` (one record per request with a nonce cookie, count-compare-spend under `flock`); MUST NOT key a record by the account or let a new request replace an old one (anyone could lock a known address out), MUST NOT count tries with `FileThrottle` (ADR-058).
 - When rendering an error page with `DEBUG` off → MUST show a generic page without file paths or stack traces (see SEC-002).
 - When a form on a FOREIGN site must post to this installation → MUST open exactly that action as a cross-origin POST door: `#[CrossOriginPost]` + `#[HttpMethod('POST')]` on the method AND its entry in the module's `crossOriginPosts` with a `CrossOriginPolicyInterface` class; MUST answer with `$this->json()`, MUST throttle per form / widget in the action, MUST hand the form a `FormStamp`. MUST NOT open a door for a form of the own site (that is `PublicFormHandler`), MUST NOT add a door to a framework package, MUST NOT answer `OPTIONS` or ask the foreign form for a custom header ([cross-origin POST door](#cross-origin-post-door-2026-11-28), CROSS-ORIGIN-POST-001).
+- When an anonymous read must not start a session (a widget, a public feed) → MUST mark it `#[Stateless]` on the method or the controller class; its required role MUST be `guest`, it MUST serve GET / HEAD only. MUST NOT read the session, the user or a CSRF token in it (they are not there), MUST NOT mark an action that shows something only a signed-in person may see — that one is a separate, unmarked action. MUST NOT build a «session only when a cookie comes» ([stateless reads](#stateless-reads-2026-11-29), STATELESS-GET-001).
 
 ## see also
 
@@ -295,6 +330,7 @@ stamp, a throttle per widget / form with a daily cap, field validation, storage,
 
 ## pending
 
+- **Stateless reads — the look on a real stack** (STATELESS-GET-001, built 2026-11-29): with the client project's widget marked, every widget GET (versions, list, detail, the enquiry form, an unknown key, a 404) answers without `Set-Cookie` and leaves no file in `var/lib/sessions`; `/versions` byte for byte as before; a fragment through `html()` renders. The project's harness fences «no answer carries `Set-Cookie`».
 - **Error handler** (fixes SEC-002) — branch on the framework `DEBUG` flag; generic production page without paths/traces, also in the boot phase before `Bootstrap` sets `display_errors`.
 - **Reject a mismatching `Host`** (optional hardening on top of SEC-005, deliberately not built) — 400/421 when `Host` differs from `canonicalBaseUrl`. Breaks apex-vs-www and staging setups, so it needs its own opt-in switch and a migration story. Not urgent.
 - **Backend editor for `systemConfig`** — SUPER_USER-gated, so `canonicalBaseUrl` can be corrected without a deploy (ADR-030 leaves the file hand-maintained for now). Must clear APCu + page cache on write, like the debug/noindex toggles.
