@@ -5,7 +5,9 @@ namespace Z77\Module\Order\Pdf;
 use Z77\Module\Debtor\Entities\AddressSnapshot;
 use Z77\Module\Debtor\Entities\DebtorProfile;
 use Z77\Module\Debtor\Entities\Invoice;
+use Z77\Module\Debtor\Entities\PaymentTerms;
 use Z77\Module\Debtor\Repositories\DebtorProfileRepository;
+use Z77\Module\Debtor\Repositories\PaymentTermsRepository;
 use Z77\Module\Debtor\Services\Creditor;
 use Z77\Module\Mandator\Entities\Mandator;
 use Z77\Module\Order\Entities\OrderStatus;
@@ -24,7 +26,8 @@ use Z77\Shared\Pdf\PdfDocument;
  *     «Auftragsbestätigung {nr}» (one layout, the title by FLAG — no code is named). The lines,
  *     amounts, VAT per code, rounding and total come from debtor's PREVIEW of the order
  *     (`OrderService::preview()`, D11 — the one computation; the booking print will issue the
- *     same), the recipient is the invoice address the preview resolved. No payment part. No side
+ *     same), the recipient is the invoice address the preview resolved, the payment terms the
+ *     preview applied (label as a fact, document text under the totals). No payment part. No side
  *     effect: printing a quote or a confirmation changes nothing.
  *   - `pdf/deliveryNote` — «Lieferschein {nr}»: the delivery address of the order (else the
  *     customer's invoice address) in the window, the article number, text, quantity and unit —
@@ -79,9 +82,28 @@ final class OrderPdf
             // (`documentVatNote()` — null while liable or without a text); with VAT none. The booked
             // invoice snapshots the text itself (debtor's compose()).
             'vatNote'        => $preview->carriesVat() ? null : $mandator?->documentVatNote(),
+            // The terms the booking print will apply (owner 2026-12-01: the confirmation named none). The
+            // label as the fact «Konditionen» — the invoice's «Zahlbar bis» has no date yet here — and the
+            // terms' document text in the document's language under the totals, as debtor's pdf/invoice
+            // prints it (the preview's snapshot, `Invoice::getTermsText()`; null without a text).
+            'termsLabel'     => self::termsLabel($preview, $em),
+            'termsText'      => $preview->getTermsText(),
             'today'          => new \DateTimeImmutable('today'),
             'fmt'            => static fn(?Money $m) => AmountFormat::of($m),
         ], self::NS);
+    }
+
+    /** The label of the terms the preview applied («30 Tage netto»), '' when the code names no row. */
+    private static function termsLabel(Invoice $preview, UnifiedEntityManager $em): string
+    {
+        $code = (string) $preview->getPaymentTermsCode();
+        if ($code === '') {
+            return '';
+        }
+        /** @var PaymentTermsRepository $terms */
+        $terms = $em->getRepository(PaymentTerms::class);
+
+        return trim((string) $terms->findByCode($code)?->getLabel());
     }
 
     /** The delivery note to $address (the order's delivery address, else the invoice address). */

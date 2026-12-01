@@ -16,6 +16,10 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-order:** the quote and the order confirmation name their payment terms — the fact
+  «Konditionen» with the terms' label («30 Tage netto»), and the terms' document text under the
+  total when one is set (Stammdaten › Zahlungskonditionen), as on the invoice.
+
 - **kernel:** `#[Stateless]` on an action or a controller class: an anonymous read (GET / HEAD)
   runs without a session — no session cookie, no session file, no page cache. `html()` and
   `fetch()` keep working without session feedback (`fetch()` gives the same bytes as before for an

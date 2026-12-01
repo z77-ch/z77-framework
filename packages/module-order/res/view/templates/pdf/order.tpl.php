@@ -34,6 +34,10 @@
  * @var string|null $vatNote  the mandator's CURRENT «Hinweis ohne MWST» (owner 2026-10-22,
  *                            `Mandator::documentVatNote()`), printed under the total by debtor's
  *                            `pdf/documentSummary`; null with VAT or without a text
+ * @var string $termsLabel  the label of the payment terms the preview applied («30 Tage netto»), the
+ *                          fact «Konditionen»; '' = no fact (owner 2026-12-01)
+ * @var string|null $termsText  the terms' document text in the document's language, printed under the
+ *                              totals as debtor's `pdf/invoice` prints it; null without a text
  */
 use Z77\Module\Debtor\Entities\LineType;
 use Z77\Module\Vat\Entities\TaxRate;
@@ -76,6 +80,10 @@ $facts[] = ['Auftragsdatum', $order->getOrderDate()->format('d.m.Y')];
 $facts[] = ['Leistung', $period];   // one word for goods and services (owner 2026-10-16: a project may word it its own way)
 if ($liableToVat) {
     $facts[] = ['Preise', $order->priceMode()->value === 'gross' ? 'inkl. MWST' : 'zzgl. MWST'];
+}
+if ($termsLabel !== '') {
+    // The invoice's «Zahlbar bis» has no date before the booking print — the terms by name instead (owner 2026-12-01).
+    $facts[] = ['Konditionen', $termsLabel];
 }
 foreach ($facts as [$label, $value]) {
     $pdf->font('', 9)->textColor(110)->text($left, $y, $label)->textColor(0)->text($left + 32, $y, $value);
@@ -121,3 +129,10 @@ $pdf->partial('pdf/table', [
 // Netto, the MWST rows (only with VAT), Rundung, Total — debtor's shared summary (the invoice's too) — and
 // under the total the mandator's CURRENT no-VAT note (owner 2026-10-22; a transient preview has no snapshot).
 $pdf->partial('pdf/documentSummary', ['document' => $preview, 'columns' => $columns, 'liableToVat' => $liableToVat, 'note' => $vatNote, 'fmt' => $fmt, 'x' => $left], 'Z77\\Module\\Debtor');
+
+// ── terms ──────────────────────────────────────────────────────────────
+// The terms' document text under the totals, as debtor's pdf/invoice prints it (owner 2026-12-01).
+if ($termsText !== null && trim($termsText) !== '') {
+    $pdf->ensureSpace(14);
+    $pdf->font('', 9)->paragraph($left, $pdf->y() + 6, $width, $termsText, 4.4);
+}

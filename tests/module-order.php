@@ -1261,6 +1261,33 @@ check('M35 liable again: the same order is computed WITH VAT as before (tax rows
     $svc->chargesVat() && $m35Preview->getTaxes() !== [] && $m35Preview->getTaxTotal()->isPositive() && $m35Preview->carriesVat()
     && str_starts_with($m35Pdf, '%PDF-') && str_contains($m35Pdf, '(MWST)') && !str_contains($m35Pdf, 'Rechnungssteller'));
 
+// The payment terms on the quote / confirmation (owner 2026-12-01: «auf der Auftragsbestätigung fehlen die
+// Konditionen»): the label as the fact «Konditionen» always, the terms' document text under the totals only
+// when one is set — the seeded terms carry none (debtor B4), so the text is set here and taken back after.
+$m35bCode  = $m35Preview->getPaymentTermsCode();
+$m35bTerms = $em->getRepository(\Z77\Module\Debtor\Entities\PaymentTerms::class)->findByCode($m35bCode);
+$m35bLabel = $m35bTerms?->getLabel() ?? '';
+$m35bText  = 'Zahlbar innert 30 Tagen ohne Abzug.';
+$m35bTerms?->setDocumentText(['de' => $m35bText]);
+if ($m35bTerms !== null) {
+    (new \Z77\Module\Debtor\Services\DebtorMasterData($em))->saveTerms($m35bTerms);
+}
+$m35bPreview = $svc->preview($em->getRepository(SalesOrder::class)->withLines((int) $o33->getId()));
+try {
+    $m35bPdf = OrderPdf::order($o33, null, $m35bPreview, $em)->withoutCompression()->output();
+} catch (\Throwable $e) {
+    $m35bPdf = 'ERROR ' . $e->getMessage();
+}
+$m35bTerms?->setDocumentText([]);
+if ($m35bTerms !== null) {
+    (new \Z77\Module\Debtor\Services\DebtorMasterData($em))->saveTerms($m35bTerms);
+}
+check('M35b the confirmation names its payment terms: the fact «Konditionen» with the label (also without a text), the terms\' document text under «Total CHF» only when one is set (as debtor\'s pdf/invoice)',
+    $m35bLabel !== '' && str_starts_with($m35Pdf, '%PDF-') && str_contains($m35Pdf, '(Konditionen)') && str_contains($m35Pdf, '(' . $m35bLabel . ')')
+    && !str_contains($m35Pdf, 'Zahlbar innert')
+    && str_starts_with($m35bPdf, '%PDF-') && $m35bPreview->getTermsText() === $m35bText && str_contains($m35bPdf, $m35bText)
+    && strpos($m35bPdf, $m35bText) > strpos($m35bPdf, '(Total CHF)'));
+
 // The line code (owner 2026-10-22): stored through create / update, '' → null, 17 characters refused on its field,
 // carried into debtor's preview (the order PDFs' rows) — the confirmation prints it above the text (owner 2026-11-12).
 // Gross 16.65 × 2 = 33.30: no rounding line (the mandator here has no rounding account, M33).
