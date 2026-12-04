@@ -273,13 +273,24 @@ Why this is actually uninterrupted, and not just fast:
   Two call forms, depending on what the host allows (the PHP CLI binary name
   is host-specific — `php`, `php8.4`, `php84`, …):
 
-  ```sh
-  # a real crontab (shell available):
-  * * * * * cd <domain>/current && php vendor/bin/z77-run
+  The form depends on `link_target` (2026-12-04, reported by a client project
+  that runs `public`: `cron/` and `vendor/` sit in the RELEASE root, so with
+  `link_target: public` the door `current` IS the `public/` directory and
+  `current/cron/run.php` does not exist):
 
-  # a panel that takes ONE command and no `cd`:
-  php <domain>/current/cron/run.php
+  ```sh
+  # link_target: release  (current -> releases/<date>)
+  * * * * * cd <domain>/current && php vendor/bin/z77-run      # a real crontab
+  php <domain>/current/cron/run.php                             # a panel, one command, no `cd`
+
+  # link_target: public   (current -> releases/<date>/public)
+  * * * * * cd <domain>/current && php ../vendor/bin/z77-run   # a real crontab
+  php <domain>/current/../cron/run.php                          # a panel, one command, no `cd`
   ```
+
+  With `public` the `..` steps from `public/` up into the release root — the
+  link is resolved first (see the warning below), so `current/..` names
+  `releases/<date>`, which is exactly the project.
 
   `cron/run.php` is seeded by the installer: `z77-run` finds the project by
   walking UP from the working directory, and a panel cron starts in the home
@@ -287,10 +298,11 @@ Why this is actually uninterrupted, and not just fast:
   the release, so `__DIR__` names the real project once PHP has resolved the
   call path — it `chdir()`s and hands over.
 
-  ⚠️ **Never reach the project with `..` across the switch** — neither in the
-  cron path nor as `--project=<domain>/current/..`. POSIX resolves the link
-  component FIRST, so `current/..` names `releases/`, not the domain
-  directory: reads miss, and recursive `mkdir` (the job lock) fails with a
+  ⚠️ **With `link_target: release`, never reach the project with `..` across
+  the switch** — neither in the cron path nor as `--project=<domain>/current/..`.
+  POSIX resolves the link component FIRST, so there `current/..` names
+  `releases/`, not the domain directory (with `public` the same mechanic lands
+  on the release root, which is why the `public` form above uses it): reads miss, and recursive `mkdir` (the job lock) fails with a
   «File exists» that points nowhere near the cause. This is the same
   symlink-resolved-realpath mechanic as everywhere else in this document —
   here it works against the intuition instead of for it.
@@ -485,10 +497,10 @@ Then, in the hoster's panel:
   with `release`)
 - a test subdomain (e.g. `next.example.ch`) → the `next` door the same way,
   and give it `noindex` (it serves the same pages as production)
-- cron → through `current`, never a release path: a real crontab uses
-  `cd <domain>/current && php vendor/bin/z77-run`, a panel without `cd` uses
-  `php <domain>/current/cron/run.php` (see the mechanism section — and never
-  a `..` across the switch)
+- cron → through `current`, never a release path: with `link_target: release`
+  `cd <domain>/current && php vendor/bin/z77-run` or `php <domain>/current/cron/run.php`,
+  with `public` `cd <domain>/current && php ../vendor/bin/z77-run` or
+  `php <domain>/current/../cron/run.php` (see the mechanism section)
 
 **Build every switch the same way.** Whether document roots point at
 `current/public` or `current` points at a `public` — pick ONE convention for
@@ -648,7 +660,7 @@ cyon's answer to [«Before you use this on another host»](#before-you-use-this-
 | OPcache | ONE OPcache for ALL sites of the account (2026-08-31); `opcache.revalidate_path=0` — the stale binding of the mechanism section was measured here |
 | realpath cache | `realpath_cache_ttl` 120 s — the switch propagates within ~2 min |
 | PHP CLI | versioned binary, `php84` |
-| cron | panel field that takes ONE command and no `cd`: `php84 /home/<user>/public_html/<domain>/current/cron/run.php` |
+| cron | panel field that takes ONE command and no `cd`: `php84 /home/<user>/public_html/<domain>/current/../cron/run.php` (`link_target: public` — corrected 2026-12-04; the earlier `current/cron/run.php` does not exist under `public`, a client project runs the `../` form) |
 
 Verified 2026-08-28, structure as above, test subdomain on the release:
 

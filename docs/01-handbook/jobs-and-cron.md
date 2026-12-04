@@ -17,7 +17,7 @@ One line, every minute. Two forms, pick by what the host's cron panel can do:
 ```
 
 - `vendor/bin/z77-run` finds the project by walking **up** from the working directory (or `--project=<path>`). `cron/run.php` is seeded by the installer into the project; it `chdir()`s and hands over.
-- Release layout ([`release-structure.md`](release-structure.md)): call it **through** `current` — `<domain>/current/cron/run.php`. Never `--project=…/current/..` (POSIX resolves the link first and names `releases/`).
+- Release layout ([`release-structure.md`](release-structure.md)): call it **through** `current` — `<domain>/current/cron/run.php` with `link_target: release`, `<domain>/current/../cron/run.php` with `link_target: public` (there `current` is the release's `public/`; corrected 2026-12-04). With `release` never `--project=…/current/..` (POSIX resolves the link first and names `releases/`).
 - Never wire the cron to the copy inside the kernel package — that is only the template.
 - Flags: `--list` (registry and queue overview), `--enqueue=<job-key>` (queue one job by hand).
 - A healthy pass exits **silently**; only a failed job, a schedule problem or a boot failure prints (STDERR), so cron mails only on trouble.

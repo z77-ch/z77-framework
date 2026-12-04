@@ -136,7 +136,7 @@ final class InvoicePdfAttachment implements \Z77\Module\Mailing\Attachments\Atta
 
 ## known issues
 
-- **MAILING-CRON-OUT-001**: don't assume a sending outbox is quiet — every runner pass that executes a slice prints a line (`bin/z77-run`), so a cron that mails its output sends one mail per pass while the outbox works (~50 for 500 mails), and every ≤ 5 min while only retries wait. Discard stdout in the cron line if unwanted; failures still go to STDERR.
+- **MAILING-CRON-OUT-001** — resolved 2026-11-15 (the runner's silent pass, `jobs-and-cron.md`), entry corrected 2026-12-04: a healthy `bin/z77-run` pass prints NOTHING, also while the outbox works; only a failed job, a schedule problem or a boot failure prints, on STDERR. A cron that mails its output mails only on trouble.
 - **MAILING-NAME-001**: don't assume the recipient name reaches the header — the kernel `Message` takes bare addresses (`To: anna@…`); `recipient_name` is shown on the screen and kept for the newsletter.
 - **MAILING-WAIT-001**: don't assume a mail queued while only retries wait goes out within a minute — the job then waits up to `MailOutboxJob::MAX_IDLE_WAIT` (300 s) between slices.
 - **MAILING-PREVIEW-001**: don't assume the HTML preview loads nothing remote — the sandbox blocks scripts, forms and navigation, not images; a mail with a remote image fetches it when the window opens (`referrerpolicy="no-referrer"` keeps the backend URL out). Our own templates carry none.
