@@ -7,6 +7,7 @@ use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Debtor\Entities\DebtorProfile;
 use Z77\Module\Debtor\Entities\Invoice;
 use Z77\Module\Debtor\Entities\PaymentTerms;
+use Z77\Module\Debtor\Invoicing\QrReferenceLayout;
 use Z77\Module\Debtor\Repositories\DebtorProfileRepository;
 use Z77\Module\Debtor\Repositories\InvoiceRepository;
 use Z77\Module\Debtor\Repositories\PaymentTermsRepository;
@@ -44,10 +45,13 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * it is.
  *
  * One `flush()` per update is one Doctrine transaction (ADR-039
- * decision 10). Only {@see save()} runs through the transaction port: it
+ * decision 10). {@see save()} runs through the transaction port: it
  * draws the CUSTOMER NUMBER from the range `customer` and inserts the row in
  * ONE unit of work, so the number is consumed exactly when the profile
- * exists (gapless, the document model).
+ * exists (gapless, the document model). The import of a legacy stock does
+ * the same with a number it BRINGS ({@see adopt()}: the range raised first,
+ * then the row; {@see raiseCustomerNumbers()} for the legacy counter) — the
+ * one path a customer number enters that was not drawn (owner 2026-12-04).
  */
 final class DebtorProfileService
 {
@@ -75,9 +79,7 @@ final class DebtorProfileService
 
         $this->refuseOnRace($profile, function () use ($profile): void {
             $this->em->getTransaction(DebtorProfile::class)->run(function () use ($profile): void {
-                /** @var NumberRangeRepository $ranges */
-                $ranges = $this->em->getRepository(NumberRange::class);
-                $profile->assignCustomerNumber($ranges->next(DebtorProfile::CUSTOMER_NUMBER_RANGE));   // the FIRST write
+                $profile->assignCustomerNumber($this->customerRange()->next(DebtorProfile::CUSTOMER_NUMBER_RANGE));   // the FIRST write
                 $this->em->persist($profile);
             });
         });
@@ -119,6 +121,84 @@ final class DebtorProfileService
         $this->save($profile);
 
         return $profile;
+    }
+
+    /**
+     * Makes $contact a DEBTOR with the customer number it carried in a LEGACY system — the
+     * one sanctioned import path for numbers that are not drawn (owner 2026-12-04: a client
+     * project keeps the numbers of its ~2300 imported customers). Everything else is
+     * {@see open()}: the same validator, run BEFORE the unit of work, the same terms and price
+     * mode. A legacy number that does not fit is not forced in — the importer opens that
+     * customer through `open()` and it draws a fresh number.
+     *
+     * Guards, each refused with {@see CustomerNumberRefusedException} before anything is
+     * written: the number must lie in 1 … the largest the QR reference carries
+     * (`QrReferenceLayout::CUSTOMER_DIGITS`, positions 11–16) — `out-of-range`; it must not be
+     * held by another contact's profile — `taken`; a contact that is a debtor already keeps
+     * its number — `other-number` for a different one, and for the SAME number the existing
+     * profile comes back untouched, so a re-run of an aborted import is harmless (idempotent).
+     *
+     * One unit of work, lock order `NumberRange` first (the {@see save()} model): the range
+     * `customer` is RAISED to the legacy number (`NumberRangeRepository::raiseTo()`, never
+     * lowered), then the number is assigned and the row inserted. Every writer of a customer
+     * number takes the same row lock first, so the «taken» check is repeated under it, and a
+     * later `next('customer')` can never hand out an imported number — also not after an
+     * import that broke off halfway: what was committed raised the range with it.
+     *
+     * @throws CustomerNumberRefusedException out-of-range, taken or other-number
+     * @throws InvalidDebtorProfileException  carries the validator and the unsaved profile
+     */
+    public function adopt(Contact $contact, int $legacyNumber, string $paymentTermsCode, string $priceMode = 'net'): DebtorProfile
+    {
+        $this->assertCustomerNumberFits($legacyNumber, 'Kundennummer');
+
+        $existing = $contact->getId() !== null ? $this->profiles()->findByContact($contact) : null;
+        if ($existing !== null) {
+            if ($existing->getCustomerNumber() === $legacyNumber) {
+                return $existing;   // the same import record a second time — nothing to write
+            }
+            throw new CustomerNumberRefusedException(
+                CustomerNumberRefusedException::OTHER_NUMBER,
+                '«' . $contact->displayName() . '» ist bereits Debitor mit der Kundennummer ' . $existing->getCustomerNumber()
+                . ' — eine Kundennummer wird einmal vergeben und nie geändert (übernommen werden sollte ' . $legacyNumber . ').'
+            );
+        }
+        $this->refuseTakenNumber($legacyNumber);
+
+        $profile = new DebtorProfile();
+        $profile->setContact($contact);
+        $profile->setPaymentTermsCode($paymentTermsCode);
+        $profile->setPriceMode($priceMode);
+        $this->assertValid($profile, requireActiveTerms: true);
+
+        $this->refuseOnRace($profile, function () use ($profile, $legacyNumber): void {
+            $this->em->getTransaction(DebtorProfile::class)->run(function () use ($profile, $legacyNumber): void {
+                $this->customerRange()->raiseTo(DebtorProfile::CUSTOMER_NUMBER_RANGE, $legacyNumber);   // the FIRST write
+                $this->refuseTakenNumber($legacyNumber);   // again, under the range lock every number writer takes
+                $profile->assignCustomerNumber($legacyNumber);
+                $this->em->persist($profile);
+            });
+        });
+
+        return $profile;
+    }
+
+    /**
+     * Raises the range `customer` to the LEGACY system's counter — for the end of an import
+     * when that counter stands above the highest number imported through {@see adopt()} (numbers
+     * the legacy system handed out to customers that were not imported must not come again).
+     * Never lowers, idempotent, in a unit of work of its own; returns the counter after the call
+     * (the next customer opened through {@see open()} gets the counter + 1).
+     *
+     * @throws CustomerNumberRefusedException out-of-range — the counter must fit the QR reference
+     */
+    public function raiseCustomerNumbers(int $legacyCounter): int
+    {
+        $this->assertCustomerNumberFits($legacyCounter, 'Zählerstand');
+
+        return $this->em->getTransaction(DebtorProfile::class)->run(
+            fn(): int => $this->customerRange()->raiseTo(DebtorProfile::CUSTOMER_NUMBER_RANGE, $legacyCounter)
+        );
     }
 
     /**
@@ -201,6 +281,42 @@ final class DebtorProfileService
     private function terms(): PaymentTermsRepository
     {
         return $this->em->getRepository(PaymentTerms::class);
+    }
+
+    private function customerRange(): NumberRangeRepository
+    {
+        return $this->em->getRepository(NumberRange::class);
+    }
+
+    /**
+     * A customer number brought from outside (a legacy number, a legacy counter) must fit the
+     * six digits of the QR reference (positions 11–16) — the largest is 999999.
+     *
+     * @throws CustomerNumberRefusedException out-of-range
+     */
+    private function assertCustomerNumberFits(int $number, string $what): void
+    {
+        $largest = 10 ** QrReferenceLayout::CUSTOMER_DIGITS - 1;
+        if ($number < 1 || $number > $largest) {
+            throw new CustomerNumberRefusedException(
+                CustomerNumberRefusedException::OUT_OF_RANGE,
+                $what . ' ' . $number . ' passt nicht — eine Kundennummer liegt zwischen 1 und ' . $largest
+                . ' (' . QrReferenceLayout::CUSTOMER_DIGITS . ' Stellen der QR-Referenz).'
+            );
+        }
+    }
+
+    /** @throws CustomerNumberRefusedException taken — another contact's profile carries $number */
+    private function refuseTakenNumber(int $number): void
+    {
+        /** @var DebtorProfile|null $holder */
+        $holder = $this->profiles()->findOneBy(['customerNumber' => $number]);
+        if ($holder !== null) {
+            throw new CustomerNumberRefusedException(
+                CustomerNumberRefusedException::TAKEN,
+                'Die Kundennummer ' . $number . ' ist bereits vergeben — an «' . ($holder->getContact()?->displayName() ?? '?') . '».'
+            );
+        }
     }
 
     /** @throws InvalidDebtorProfileException */

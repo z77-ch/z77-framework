@@ -251,7 +251,7 @@ if (($argv[1] ?? '') === '--order-book-worker') {
 // ── checkpoints: `--from=BM` runs only that section on the state a full run saved there ──
 // (tests/support/HarnessCheckpoint.php; a full run saves each checkpoint at its section boundary)
 require __DIR__ . '/support/HarnessCheckpoint.php';
-$checkpoint  = new HarnessCheckpoint('module-debtor', __FILE__, ['BM', 'FJ', 'VS']);
+$checkpoint  = new HarnessCheckpoint('module-debtor', __FILE__, ['BM', 'FJ', 'VS', 'CN']);
 $fromSection = $checkpoint->requested($argv);
 
 // ── credentials: never in the repository ─────────────────────────────────
@@ -495,6 +495,7 @@ if ($fromSection !== null) {
         case 'BM': goto section_BM;
         case 'FJ': goto section_FJ;
         case 'VS': goto section_VS;
+        case 'CN': goto section_CN;
     }
 }
 
@@ -7505,6 +7506,115 @@ check('PK2 «Zahlung erfassen»: the account datalist leaves out 1170 / 1171 / 2
     && array_diff(['UN', 'UR', 'US', 'UE', 'UA'], $pkCodes) === [] && array_intersect($pkCodes, ['VM', 'VI', 'BM', 'BI', 'BM2', 'BI2', 'VE', 'VK', 'VN']) === [],
     json_encode([$pkAfter, $pkBefore, $pkCodes]));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = ?', [(int) $vsWasLiable, $pkWasFrom]);
+
+
+// ── CN. customer numbers from a legacy stock (owner 2026-12-04) ──
+// The one sanctioned import path: `NumberRangeRepository::raiseTo()` and `DebtorProfileService::adopt()` /
+// `raiseCustomerNumbers()`. Checkpoint CN: it reads only the schema, the seeded payment terms and contacts it
+// creates itself; every helper below is the section's own, so `--from=CN` runs it alone.
+$checkpoint->save('CN', $db, $base, ['packages' => $packages]);
+section_CN:
+
+echo "CN. Customer numbers from a legacy stock: raiseTo() never lowers, adopt() assigns the legacy number and raises the range, refusals, idempotence, raiseCustomerNumbers()\n";
+$cnRange    = fn(string $name): ?int => ($v = $db->fetchOne('SELECT last_number FROM number_range WHERE name = ?', [$name])) === false ? null : (int) $v;
+$cnRanges   = fn(UnifiedEntityManager $em): \Z77\Persistence\Doctrine\Repositories\NumberRangeRepository => $em->getRepository(\Z77\Persistence\Doctrine\Entities\NumberRange::class);
+$cnInTx     = function (callable $fn) use ($wireDi, $cnRanges): mixed {
+    $em = $wireDi();
+    return $em->getTransaction(DebtorProfile::class)->run(fn() => $fn($cnRanges($em)));
+};
+$cnContact  = function (string $last) use ($wireDi): Contact {
+    $contact = new Contact(['kind' => 'person', 'first_name' => 'Alt', 'last_name' => $last, 'language' => 'de']);
+    (new ContactService($wireDi()))->save($contact);
+    return $contact;
+};
+$cnSvc      = fn() => new DebtorProfileService($wireDi());
+/** adopt() / open() on ONE fresh wiring — the contact re-read by the manager the service writes with. */
+$cnAdopt    = function (Contact $c, int $number, string $terms = 'net-30', string $mode = 'net') use ($wireDi): DebtorProfile {
+    $em = $wireDi();
+    return (new DebtorProfileService($em))->adopt($em->getRepository(Contact::class)->find($c->getId()), $number, $terms, $mode);
+};
+$cnOpen     = function (Contact $c) use ($wireDi): DebtorProfile {
+    $em = $wireDi();
+    return (new DebtorProfileService($em))->open($em->getRepository(Contact::class)->find($c->getId()), 'net-30');
+};
+$cnProfiles = fn() => $count('debtor_profile');
+$cnNumberOf = fn(Contact $c): ?int => ($v = $db->fetchOne('SELECT customer_number FROM debtor_profile WHERE contact_id = ?', [$c->getId()])) === false ? null : (int) $v;
+$cnRefusal  = fn(callable $fn): ?string => caught($fn, \Z77\Module\Debtor\Services\CustomerNumberRefusedException::class)?->reason;
+
+// raiseTo() on a range of its own
+$cnOutside = caught(fn() => $cnRanges($wireDi())->raiseTo('harness-cn', 10), \LogicException::class);
+$cnNoRow   = $cnRange('harness-cn');
+$cnCreated = $cnInTx(fn($r) => $r->raiseTo('harness-cn', 500));
+$cnLower   = $cnInTx(fn($r) => $r->raiseTo('harness-cn', 300));
+$cnSame    = $cnInTx(fn($r) => $r->raiseTo('harness-cn', 500));
+$cnNeg     = caught(fn() => $cnInTx(fn($r) => $r->raiseTo('harness-cn', -1)), \InvalidArgumentException::class);
+$cnNext    = $cnInTx(fn($r) => $r->next('harness-cn'));
+check('CN1 raiseTo(): refused outside a transaction (nothing written); a MISSING range is created and raised (returns 500); a lower value never lowers it (returns 500, row 500); the same value again changes nothing; a negative one is refused; the next draw is 501',
+    $cnOutside !== null && str_contains($cnOutside->getMessage(), 'open transaction') && $cnNoRow === null
+    && $cnCreated === 500 && $cnLower === 500 && $cnSame === 500 && $cnNeg !== null && $cnNext === 501 && $cnRange('harness-cn') === 501,
+    [$cnCreated, $cnLower, $cnSame, $cnNext, $cnRange('harness-cn')]);
+$cnRolled = caught(fn() => $cnInTx(function ($r) { $r->raiseTo('harness-cn', 9000); throw new \RuntimeException('abort'); }), \RuntimeException::class);
+check('CN2 a raise inside a unit of work that rolls back leaves the range where it was (501)', $cnRolled !== null && $cnRange('harness-cn') === 501);
+
+// adopt()
+$cnStart = (int) $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE);
+$cnHi    = $cnStart + 500;   // above everything drawn so far (and far below the raw 999001 of F10)
+$cnA = $cnContact('Ahorn');
+$cnB = $cnContact('Birke');
+$cnC = $cnContact('Ceder');
+$cnD = $cnContact('Douglasie');
+$cnE = $cnContact('Esche');
+$cnBeforeA = $cnProfiles();
+$cnPa = $cnAdopt($cnA, $cnHi, 'net-30', 'gross');
+check('CN3 adopt() makes the contact a debtor WITH its legacy number: the profile carries it (stored), terms and price mode as given, the range `customer` raised to exactly that number',
+    $cnPa->getId() !== null && $cnPa->getCustomerNumber() === $cnHi && $cnNumberOf($cnA) === $cnHi && $cnProfiles() === $cnBeforeA + 1
+    && $cnPa->getPaymentTermsCode() === 'net-30' && $cnPa->getPriceMode() === 'gross' && $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE) === $cnHi,
+    [$cnStart, $cnHi, $cnPa->getCustomerNumber(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)]);
+$cnPb = $cnOpen($cnB);
+check('CN4 … so the next open() draws legacy + 1 — never the imported number', $cnPb->getCustomerNumber() === $cnHi + 1 && $cnNumberOf($cnB) === $cnHi + 1);
+$cnPc = $cnAdopt($cnC, 500, 'net-30');
+check('CN5 a legacy number BELOW the counter (a free number — the range starts at 1000) is assigned, and the range is NOT lowered',
+    $cnPc->getCustomerNumber() === 500 && $cnNumberOf($cnC) === 500 && $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE) === $cnHi + 1);
+
+$cnBeforeD = [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)];
+$cnTaken   = caught(fn() => $cnAdopt($cnD, $cnHi, 'net-30'), \Z77\Module\Debtor\Services\CustomerNumberRefusedException::class);
+check('CN6 a number another contact holds is refused `taken`, in German, naming the number and the holder — nothing written, the range untouched',
+    $cnTaken?->reason === 'taken' && str_contains($cnTaken->getMessage(), (string) $cnHi) && str_contains($cnTaken->getMessage(), 'Ahorn')
+    && $cnNumberOf($cnD) === null && [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)] === $cnBeforeD,
+    $cnTaken?->getMessage());
+check('CN7 numbers outside 1 … 999999 (the six digits of the QR reference, QrReferenceLayout::CUSTOMER_DIGITS) are refused `out-of-range` — 0, -5 and 1000000; nothing written',
+    $cnRefusal(fn() => $cnAdopt($cnD, 0, 'net-30')) === 'out-of-range'
+    && $cnRefusal(fn() => $cnAdopt($cnD, -5, 'net-30')) === 'out-of-range'
+    && $cnRefusal(fn() => $cnAdopt($cnD, 10 ** QrReferenceLayout::CUSTOMER_DIGITS, 'net-30')) === 'out-of-range'
+    && $cnNumberOf($cnD) === null && [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)] === $cnBeforeD);
+$cnBadTerms = caught(fn() => $cnAdopt($cnD, $cnHi + 50, 'no-such-terms'), InvalidDebtorProfileException::class);
+check('CN8 the validator runs BEFORE the unit of work: unknown terms are refused as a field error, and the range was not raised',
+    $cnBadTerms !== null && $cnBadTerms->validator->hasFieldError('payment_terms_code')
+    && $cnNumberOf($cnD) === null && [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)] === $cnBeforeD);
+
+$cnAgain = $cnAdopt($cnA, $cnHi, 'disc-2-10', 'net');
+check('CN9 idempotent: the same contact with the same number again returns the EXISTING profile and writes nothing (terms and price mode stay as stored)',
+    $cnAgain->getId() === $cnPa->getId() && $cnAgain->getCustomerNumber() === $cnHi && $cnAgain->getPaymentTermsCode() === 'net-30' && $cnAgain->getPriceMode() === 'gross'
+    && [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)] === $cnBeforeD
+    && $db->fetchOne('SELECT payment_terms_code FROM debtor_profile WHERE contact_id = ?', [$cnA->getId()]) === 'net-30');
+$cnOther  = caught(fn() => $cnAdopt($cnA, $cnHi + 7, 'net-30'), \Z77\Module\Debtor\Services\CustomerNumberRefusedException::class);
+check('CN10 an existing debtor with a DIFFERENT number is refused `other-number` (its number stays; also for a debtor opened through open()) — nothing written',
+    $cnOther?->reason === 'other-number' && str_contains($cnOther->getMessage(), (string) $cnHi)
+    && $cnRefusal(fn() => $cnAdopt($cnB, $cnHi + 8, 'net-30')) === 'other-number'
+    && $cnNumberOf($cnA) === $cnHi && $cnNumberOf($cnB) === $cnHi + 1 && [$cnProfiles(), $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE)] === $cnBeforeD,
+    $cnOther?->getMessage());
+
+// raiseCustomerNumbers() — the legacy counter at the end of an import
+$cnCounter = $cnHi + 100;
+$cnRaised  = $cnSvc()->raiseCustomerNumbers($cnCounter);
+$cnKept    = $cnSvc()->raiseCustomerNumbers($cnHi);
+$cnZero    = $cnRefusal(fn() => $cnSvc()->raiseCustomerNumbers(0));
+$cnTooBig  = $cnRefusal(fn() => $cnSvc()->raiseCustomerNumbers(10 ** QrReferenceLayout::CUSTOMER_DIGITS));
+$cnPe      = $cnOpen($cnE);
+check('CN11 raiseCustomerNumbers(): raises `customer` to the legacy counter (returns it), a lower counter never lowers it (returns the counter), 0 and 1000000 are refused `out-of-range`; the next open() draws counter + 1',
+    $cnRaised === $cnCounter && $cnKept === $cnCounter && $cnZero === 'out-of-range' && $cnTooBig === 'out-of-range'
+    && $cnPe->getCustomerNumber() === $cnCounter + 1 && $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE) === $cnCounter + 1,
+    [$cnRaised, $cnKept, $cnZero, $cnTooBig, $cnPe->getCustomerNumber()]);
 
 
 // ── result ───────────────────────────────────────────────────────────────

@@ -34,8 +34,10 @@ use Doctrine\ORM\Mapping as ORM,
  *     assignment. Unique (`uniq_debtor_profile_number`). The wdv-630 model
  *     (`client_no` of `range_of_numbers`, set once when the customer is
  *     created). Numbers start at 1000 (the migration seeds the range at
- *     999, owner 2026-10-06); the numbers of an existing business arrive
- *     with the wdv import, which assigns them and raises the range.
+ *     999, owner 2026-10-06). The numbers of an existing business arrive
+ *     through ONE path (owner 2026-12-04): `DebtorProfileService::adopt()`
+ *     raises the range to the legacy number (`NumberRangeRepository::raiseTo()`)
+ *     and assigns it in the same unit of work — never a hand-written row.
  *   - `paymentTermsCode` — the default payment terms of this debtor,
  *     referenced BY CODE (ADR-043 decision 19) into the file-based
  *     {@see PaymentTerms}. No foreign key: the row lives in `data/`, not in
@@ -167,7 +169,8 @@ class DebtorProfile
 
     /**
      * The one write of the customer number — by `DebtorProfileService::save()`
-     * with the number it drew, inside the unit of work. Not a setter on
+     * with the number it drew, or by `adopt()` with a legacy number after it
+     * raised the range, inside the unit of work. Not a setter on
      * purpose: `mapFromArray()` looks for `set…`, so no form body or import
      * array can put a number here.
      *

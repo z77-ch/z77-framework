@@ -57,7 +57,7 @@ use Z77\Persistence\Doctrine\Entities\NumberRange,
  * marks the open unit of work rollback-only before the exception leaves:
  * even a caller that swallows it cannot commit half a unit of work. And once
  * the unit of work is rollback-only — whatever failed in it — `next()`,
- * `create()` and `dropUnused()` refuse before any statement (DOCTRINE-TX-008):
+ * `lock()`, `raiseTo()`, `create()` and `dropUnused()` refuse before any statement (DOCTRINE-TX-008):
  * after a swallowed deadlock MariaDB 11.4 runs the next statement in
  * autocommit, and a number drawn there would be committed at once.
  *
@@ -158,6 +158,75 @@ class NumberRangeRepository extends DoctrineRepository
             $this->markTransactionRollbackOnly();
             throw $e;
         }
+    }
+
+    /**
+     * Raises the range so its next `next()` returns at least `$atLeast + 1` —
+     * for numbers ASSIGNED from outside the range (debtor's import of legacy
+     * customer numbers, `DebtorProfileService::adopt()`): the import raises
+     * the range to the number it assigns, in the same unit of work and BEFORE
+     * the row carrying the number is written, so a later draw can never hand
+     * out that number again — even after an aborted import.
+     *
+     * Never lowers: `last_number` becomes the larger of the two (GREATEST, the
+     * migration precedent `Version20261006100000`); a second call with the same
+     * or a lower value changes nothing (idempotent). Returns the counter after
+     * the call — the number the range last handed out or was raised to.
+     *
+     * The lock semantics of {@see next()}: insert-first (a missing row is
+     * created, DOCTRINE-NR-003 applies to its first raise under contention),
+     * then the EXCLUSIVE row lock with `SELECT … FOR UPDATE`, held until the
+     * caller's transaction ends — so a raise and a draw of the same range
+     * serialise and cannot deadlock against each other; take it FIRST in the
+     * unit of work (lock order: `NumberRange` first). Refused outside an open
+     * transaction and inside one already marked rollback-only, like `next()`.
+     *
+     * Doctrine-only (ADR-039 decision 8): SQL on the driver's connection.
+     *
+     * @return int the counter (`last_number`) after the call
+     * @throws \InvalidArgumentException for an empty, padded or over-long name, or a negative $atLeast
+     * @throws \LogicException           outside an open transaction, or inside
+     *                                   one already marked rollback-only
+     */
+    public function raiseTo(string $range, int $atLeast): int
+    {
+        $this->assertName($range);
+        if ($atLeast < 0) {
+            throw new \InvalidArgumentException("NumberRange '{$range}': cannot raise to a negative number, got {$atLeast}.");
+        }
+
+        $connection = $this->connection();
+        if (!$connection->isTransactionActive()) {
+            throw new \LogicException(
+                "NumberRange '{$range}': a range can only be raised inside an open transaction — the row lock "
+                . 'holds until commit, together with the row that carries the assigned number. Run the unit of work '
+                . 'through UnifiedEntityManager::getTransaction() (ADR-039 decision 10) and raise the range first.'
+            );
+        }
+        $this->refuseWhenRollbackOnly($range, 'raise the range');
+
+        $table = NumberRange::TABLE;
+        try {
+            $connection->executeStatement(
+                "INSERT INTO {$table} (name, last_number) VALUES (?, 0) ON DUPLICATE KEY UPDATE last_number = last_number",
+                [$range]
+            );
+            $last = $connection->fetchOne("SELECT last_number FROM {$table} WHERE name = ? FOR UPDATE", [$range]);
+            if ($last === false) {
+                throw new \RuntimeException("NumberRange '{$range}': row vanished between insert and lock.");
+            }
+
+            $last = (int) $last;
+            if ($atLeast > $last) {
+                $connection->executeStatement("UPDATE {$table} SET last_number = ? WHERE name = ?", [$atLeast, $range]);
+                $last = $atLeast;
+            }
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+
+        return $last;
     }
 
     /**
