@@ -1,0 +1,218 @@
+# ADR-062 — Newsletter: an own module on top of the outbox, four seams for project domains
+
+**Status:** `[APPROVED]` — owner decisions of 2026-12-04 (D1, D2, the staging door, closing,
+role, S5), the rest decided by the framework session the same day after a critical review. The
+screens: three boards on the developer canvas (`Newsletter`, `NewsletterVersand`,
+`NewsletterAbonnenten`, palette Schwarz-Weiss) approved by the owner on 2026-12-04, with the
+board's proposals: an own menu area «Newsletter» (entries «Newsletter», «Abonnenten») after
+«Kontakte»; the newsletter opens as a window over the list ([ADR-047](adr-047-controller-led-windows.md)) with the action row
+«Speichern» · «Testmail …» · «Senden …» ([ADR-049](adr-049-form-action-bar.md)), the action cell belongs to the list; warnings
+in the send dialog are shown, not ticked off; the suppression list is a tab of «Abonnenten».
+**Date:** 2026-12-04
+**Topic:** [`mailing.md`](../topics/mailing.md) (step 4), [`mail.md`](../topics/mail.md).
+**Builds on:** [ADR-053](adr-053-mail-outbox-and-attachment-providers.md) (the outbox; step 4 =
+the newsletter), [ADR-030](adr-030-system-configuration.md) (`canonicalBaseUrl`),
+[ADR-031](adr-031-job-queue-and-cron-runner.md) (jobs).
+
+---
+
+## Context
+
+ADR-053 planned the newsletter as step 4 of the mail plan: drafts per recipient with
+`withSource('newsletter:<id>')`, the unsubscribe link the newsletter's job. A client project (a
+weekly mailing to 200–450 subscribers of a delivery subscription, every mail personal, with a link
+to a page where the recipient changes or skips the delivery until the operator closes the round)
+asked the framework for it on 2026-12-04, with a requirements list, four seams and a gap list. The
+owner approved the split: the generic tool in the framework, the project's domain in its overrides
+and a project module. His yardstick: **creating and sending a newsletter, including the job
+handling, must be very simple for the operator** — one layout from blocks, templates by copy, no
+marketing automation, no open / click tracking.
+
+Code read for this record (gaps of the request confirmed): `Message` has no header API and
+`MimeMessage` hard-codes its headers; no `List-Unsubscribe` anywhere; `OutboxSender` retries every
+SMTP failure until `maxAttempts` (a permanent 5xx too); no mail redirect exists; `queueBatch()` is
+one all-or-nothing transaction; the recipient name does not reach `To:`; the outbox picks by
+`next_attempt_at, id` without a priority. `Request::getBaseUrl()` is the constant
+`CANONICAL_BASE_URL`, defined in the CLI boot too.
+
+## Decision
+
+### Home and shape
+
+1. **An own module `module-newsletter`** (package `z77/module-newsletter`, namespace
+   `Z77\Module\Newsletter`) on top of module-mailing (owner). It brings entities (newsletter,
+   recipient rows, subscribers, suppression list), a backend area, public pages and four
+   registries — more than the outbox module holds, and an installation that sends only documents
+   does not carry it. Kernel / mailing changes it needs are separate commits in their own
+   packages (see 12).
+2. **One layout** (override-first template: 600 px table layout, inline styles, the inline `logo`
+   slot, the block area, a fixed foot = `MailCompany` + unsubscribe line), two or three brand
+   values per installation by config. **Built-in blocks:** heading, text, image, image + text,
+   button, divider; `cards` later. No «hide» in v1 (removing a block from a copy does the same).
+3. **Copy is the one reuse mechanism:** «Als Vorlage speichern», «Neu aus Vorlage», «Neu aus
+   Newsletter …» (default: the last one).
+
+### The operator's flow and the job
+
+4. **No «Empfänger berechnen» step.** In a draft the recipient list is computed live («Stand
+   10:42 · Aktualisieren»); manual exclusions are kept by e-mail + reference. The list is FROZEN
+   at the send click (a scheduled send: at its due time). Suppression is re-checked per recipient
+   at render.
+5. **One confirm dialog** shows the count, the duration (`OutboxSettings::rateText()`), the
+   warnings (a placeholder empty for n recipients), the blocking errors (unknown placeholder
+   naming the block, no recipients, mail not configured, empty `fromAddress`, empty
+   `CANONICAL_BASE_URL`, automatic sending not running) and «Jetzt | Am …». That click is the
+   whole job handling the operator does.
+6. **States** `draft → scheduled → sending → sent`, plus `closed`. Content is frozen from
+   `scheduled`. «Planung aufheben» returns a scheduled one to `draft`. «Versand abbrechen»
+   cancels the newsletter's waiting outbox rows; «Versand fortsetzen» re-queues the not-sent
+   recipients with the SAME content (a corrected text for the rest would be a second send, which
+   v1 does not have).
+7. **One job `newsletter`, `defaultSchedule: every:1m`**: starts due sends; renders, pre-checks
+   (`OutboxService::problems()`) and queues the next chunk (a refused recipient is marked with the
+   reason, the send goes on — `queueBatch()` stays all-or-nothing per chunk); keeps the outbox job
+   queued; marks a newsletter `sent` when every outbox row is terminal; closes at `linksUntil`.
+   Queueing is idempotent per recipient (source `newsletter:<id>/<recipientId>`, existing sources
+   skipped via `deliveriesOf()`), because the recipient row and the outbox row are two
+   transactions. The operator never sees cron, job, slice, queue or outbox: one status card in
+   plain words, with a heartbeat threshold of 3 minutes while work waits. Links to Postausgang /
+   Jobs for ADMIN only.
+8. **Test mail** at once in the request through `Mailer` (one mail is not «mail in numbers»),
+   address prefilled and editable, subject prefixed, links resolving as test.
+9. **Role** of the screens: `AuthRole::EDITOR` (owner).
+
+### The seams (contract sent to the requesting project 2026-12-04)
+
+Four registries, each a module config key plus the extension file
+`App/Config/<key>Config.inc.php`, merged over all modules (the `AccountRemovedListeners::declared()`
+pattern) — a project registers without overriding a framework file.
+
+| Key | Holds | Interface |
+|---|---|---|
+| `newsletterSources` | key ⇒ class | `Source\RecipientSource`: `label()`, `kind()` (`marketing` \| `service`, fixed in code), `parameters()` (block schema format), `placeholders()`, `recipients(array): iterable<RecipientCandidate>` |
+| `newsletterBlocks` | list of classes | `Block\MailBlock`: `type()`, `label()`, `schema()`, `render(array, MailRenderContext): string`, `renderText(…): ?string`, `problems(array, NewsletterView): list<string>`; `AbstractMailBlock` |
+| `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | — (`MailRenderContext::linkUrl($name)`) |
+| `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)`; events `recipients-frozen`, `queued`, `sent` (once), `closed`, `unsubscribed` |
+
+- `RecipientCandidate`: `email`, `name`, `language`, `reference` (opaque, ≤ 128), `values`
+  (placeholder values; `vorname`, `briefanrede` are values the source supplies), `excludedReason`.
+  Dedupe key = lower-cased e-mail + reference: one address with two subscriptions gets two mails.
+- `MailRenderContext`: `recipient`, `newsletter`, `linkUrl()`, `text()` (bold / italic / link,
+  mail-safe), `image()` (decision 11), `brand()`. Blocks, sources and listeners run in the cron
+  process and in session-less requests: no session, no request, no current user. A throw in a
+  block fails that recipient («nicht versendbar: …»), not the newsletter.
+- **Placeholders** are replaced by the framework after render, in ONE pass, known names only,
+  HTML-escaped in the HTML half, the subject flattened (the replacement of
+  `EmailService::documentMail()` extracted into one shared class). A placeholder inside a URL
+  field is refused; recipient links are a target select on button and image, never typed text.
+- `Newsletters` (the service a project calls): `create()`, `resolveToken()`, `find()`,
+  `recipients()`, `close()` (idempotent; cancels waiting mails — owner). `RecipientAccess`:
+  `recipient`, `newsletter`, `isOpen`, `isTest`, `mayChange()` (= open and not test).
+
+### Links, tokens, security
+
+10. **Capability links (D3).** A recipient link is a capability for ONE recipient of ONE
+    newsletter. Its page is TWO actions: a `#[Stateless]` GET (role guest) that shows and changes
+    nothing, and a separate action for a classic form POST, authorised by the token in its path,
+    which resolves the token again and asks `mayChange()`. No session CSRF on that POST — CSRF
+    protects ambient authority, and here the only authority is the unguessable token; this is
+    written into `security.md` as the exception «capability POST». A token never starts a session
+    and grants no role and no device key (the member rule on mail links holds). Forwarding a mail
+    forwards the capability — accepted, stated in the help. No per-IP throttle (256-bit tokens;
+    RFC 8058 one-click POSTs come from shared provider addresses).
+    **Tokens are derived, not stored:** `HMAC-SHA256(newsletter secret, purpose | recipientId)`,
+    purposes `link`, `unsubscribe`, `test`; constant-time compare. The rendered body sits in the
+    outbox in clear text anyway, so a stored hash would protect nothing and would break the
+    byte-identical preview and the re-send with the same link. Recipient links live until
+    `close()` / `linksUntil`; the unsubscribe link as long as the recipient row exists.
+    **Unsubscribe:** `GET /abmelden/<token>` (stateless page with a button) and
+    `POST /abmelden/bestaetigen/<token>` (the button and the one-click body; its GET answers 303 to
+    the page). `List-Unsubscribe` carries the POST URL. Idempotent.
+11. **Images (D2, owner option C).** The logo stays the inline slot. A content photo is a REMOTE
+    image: a derived file (max 1200 px wide) in module-newsletter's own public partition
+    (`ModuleDrive::saveGenerated()` / `publicUrl()`, the `LogoDrive` pattern), derived once per
+    newsletter from the picked DMS document. Exception to the mail rule «MUST NOT link a remote
+    image», worded for `mail.md`: *a newsletter content image MAY be a remote `<img>` on the
+    installation's canonical host, a derived file of the newsletter's own public partition; alt,
+    width and height required; no recipient identifier in the URL (the `?v=` token is allowed).*
+    The preview fills the logo slot as a `data:` URI.
+
+### Kernel and mailing changes (own commits, before the module)
+
+12. - `Message::listUnsubscribe(string $url)` (https, canonical host, no `<>` / whitespace /
+      CR / LF) → `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click`;
+      `OutboxDraft::withListUnsubscribe()`, column `list_unsubscribe`. No general header API
+      until a second header is needed (D5).
+    - `OutboxService::cancelWaiting(list<string> $sources)`.
+    - **Mail redirect (D9).** `MailDoor`: a request whose host differs from the host of
+      `CANONICAL_BASE_URL` (leading `www.` ignored), or DEBUG on, is a non-production door. There
+      every OUTBOX mail goes to `redirectAllTo` (shared `config/client/mail.inc.php`); without that
+      key the queueing refuses. Decided at the click and stamped on the newsletter (`redirect_to`)
+      and the outbox row (`intended_recipient`, shown on the screen); the job passes the stamp on
+      and never asks the door. In-request mail (a login code) is not redirected. A send under a
+      redirect is a **test send** (owner): `isTestSend`, its tokens resolve with `isTest`.
+    - Permanent SMTP refusal (5xx) fails at once (S2, MAILING-CLASSIFY-001) — its own commit, it
+      changes every outbox mail.
+    - The block-editor markup moves out of `ContentController/edit.tpl.php` into a shared partial
+      (schemas + blocks → the `data-ce-*` markup `editor.js` works on); `BlockSchemaValidator` is
+      reused as it is.
+13. **Suppression (D6).** `undeliverable` applies to every kind, `unsubscribed` to `marketing`
+    only. `kind` is fixed in the source class, never chosen by the operator; in doubt `marketing`.
+    `List-Unsubscribe` on every `marketing` mail.
+14. **Scope v1 (D7):** S1 «Senden am» yes; S2 yes (12); S3 «Adresse sperren» from a failed
+    recipient yes; S4 source «Kontakte» later; S5: paste / CSV import into the subscriber list
+    (with consent source and time) yes, public sign-up with double opt-in later (owner).
+15. **Retention:** recipient rows anonymised 12 months after sending, by a job that ships without
+    a schedule (the operator switches it on). Default, the owner may change it.
+
+## Reasoning
+
+- **Own module:** the outbox is a transport queue with one screen; the newsletter is a domain
+  with entities, public pages and registries. Opt-in by `composer require`, no weight for an
+  installation that sends only documents (Rule 9).
+- **Live list, one dialog, one job:** an explicit «berechnen» step is a step to forget, and a list
+  computed on Monday is wrong on Thursday. Everything the operator must know before sending —
+  count, duration, what is wrong, whether sending works at all — fits one dialog; everything after
+  the click is the job's. The outbox screens are ADMIN screens in job vocabulary; the newsletter
+  screen must not send the operator there.
+- **Derived tokens:** the outbox stores every rendered body, links included; a hash table would
+  be a second copy of a secret already in the database, at the cost of the byte-identical preview
+  and of a stable link on a re-send.
+- **Two actions per capability page:** a `#[Stateless]` action may not write
+  (`StatelessAction`), and a stateless GET is what keeps a link scanner from starting a session.
+- **Remote content images in a derived partition:** inline photos make 300–500 KB per mail × every
+  recipient × every retry; `/media` slug URLs break when a folder is renamed after the send, and
+  the framework ships no image profile a mail variant could rely on.
+- **The door is the host:** `next` and `current` share config and data, and the cron runs only
+  through `current`; a release-local flag would be fail-open and travel with the release. The host
+  is intrinsic, needs no setup, and the only thing a forged Host can cause is a redirect to the
+  configured test address.
+
+## Consequences
+
+- The requesting project builds its source, blocks, links, listener and its order page against the
+  seams in parallel; the seams are stable from this record on.
+- A full send from a staging door is a real send in the shared database, marked as a test send.
+  Links in redirected mails open the canonical host (`current`'s code), and the `newsletter` job
+  runs from `current`: a full-send test on `next` works only once `current` contains the module.
+- `security.md` gains the written exception «capability POST»; `mail.md` gains the image exception
+  and the redirect; `mailing.md` step 4 points here.
+- The boards are approved (status line); the screens are built after them (Rule 8). Short hint
+  texts drawn on the boards (placeholder chips, CSV columns, «gleicher Inhalt») go into the help,
+  not onto the screen.
+
+## Rejected Alternatives
+
+| Option | Why rejected |
+|---|---|
+| Step 4 inside module-mailing | Entities, public pages and four registries in the transport module; every document-only installation would carry them |
+| Explicit «Empfänger berechnen» snapshot | A forgotten step and a stale list; the live list frozen at the click does the same with nothing to forget |
+| Random token per recipient, only the hash stored | Protects nothing (the body with the link is in the outbox in clear text); breaks the byte-identical preview and the re-send |
+| One URL for GET and POST of a capability page | A `#[Stateless]` action answers POST with 405; a stateful GET would start a session for every link scanner |
+| Per-IP throttle on token pages and one-click | Buys nothing at 256 bit; one-click POSTs come from shared provider IPs, a valid link would look dead behind a NAT |
+| Inline photos (option A) | Mail weight × recipients × retries |
+| `/media` URLs in a project image profile | The framework ships no profile; slug URLs break when folders change after the send |
+| General `Message::header()` with a deny list | More API surface than the one need; a deny list always misses a header |
+| `mail.redirectAllTo` as DEBUG only, or a release-local flag | Shared config makes DEBUG the same on both doors; a release flag is fail-open and moves with the release |
+| Disable «Senden» on a staging door | Simpler, but no full-send test before go-live (owner chose the redirected test send) |
+| Five-method listener interface | Every new event breaks implementers; one `handle(NewsletterEvent)` and unknown names ignored |
