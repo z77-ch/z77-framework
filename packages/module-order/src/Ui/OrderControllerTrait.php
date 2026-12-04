@@ -134,6 +134,7 @@ trait OrderControllerTrait
         SalesOrderStatusChange::TRIGGER_REINVOICE     => 'Neu fakturiert',
         SalesOrderStatusChange::TRIGGER_DELETE        => 'gelöscht',
         SalesOrderStatusChange::TRIGGER_JOURNAL_POSTING => 'Journal verbucht',
+        SalesOrderStatusChange::TRIGGER_IMPORT        => 'Importiert',
     ];
 
     /** URL root of THIS mount — every link and form is built from it. */

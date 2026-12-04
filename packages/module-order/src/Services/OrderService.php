@@ -14,6 +14,7 @@ use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Validators\AddressValidator;
 use Z77\Module\Debtor\Entities\AddressSnapshot;
 use Z77\Module\Debtor\Entities\DebtorProfile;
+use Z77\Module\Debtor\Entities\Invoice;
 use Z77\Module\Debtor\Entities\LineType;
 use Z77\Module\Debtor\Entities\PaymentTarget;
 use Z77\Module\Debtor\Entities\PaymentTerms;
@@ -50,7 +51,7 @@ use Z77\Shared\Money\Money;
  * is {@see OrderRefusedException} with a stable `reason`; a draft that breaks its rules is
  * {@see InvalidOrderException} with a German message per field.
  *
- * **Lock order** (plan §5, consistent with debtor's): `order` range (create only) → `sales_order`
+ * **Lock order** (plan §5, consistent with debtor's): `order` range (create and {@see adoptClosed()}) → `sales_order`
  * rows EXCLUSIVE by id ({@see SalesOrderRepository::lockIds()}, the version compared there) →
  * [booking print only: debtor's chain] → the stock call → the order's own writes. No unit of work
  * reads anything plainly before its last row lock: what the draft needs (contact, articles,
@@ -66,6 +67,11 @@ use Z77\Shared\Money\Money;
  * controller, repository or template calls stock. A `StockReasonRequiredException` (consumed
  * stock would come back) propagates and rolls everything back; the screen re-asks with a
  * mandatory reason and passes it as {@see StockConfirmation} — the reason lands in the status log.
+ * An order flagged `stock_exempt` (an adopted closed legacy order, {@see adoptClosed()}) sends nothing — ever.
+ *
+ * **Import** ({@see adoptClosed()}, ADR-043 addendum 2026-12-04): the ONE sanctioned path for a CLOSED order of a
+ * legacy system — its own number, a closed status, an optional posted invoice linked, the legacy lines as billed,
+ * no stock. Nothing else imports an order past the live rules.
  *
  * **Totals** (D11): computed ONCE, by debtor — after the lines are written, the order is mapped
  * ({@see OrderInvoiceDraft}) and `InvoicingService::preview()` answers net, tax and gross; stored
@@ -84,6 +90,9 @@ use Z77\Shared\Money\Money;
  */
 final class OrderService
 {
+    /** The largest order number — `sales_order.number` is a signed INT (an adopted legacy number beyond it is refused). */
+    public const MAX_NUMBER = 2147483647;
+
     /** Why an order totalling 0 is not booked, and what to do instead (owner 2026-10-20) — the service, the confirmation and the window say the same. */
     public const ZERO_TOTAL_HINT = 'Total 0 — keine Rechnung. Den Auftrag auf «Erledigt» setzen.';
 
@@ -136,6 +145,151 @@ final class OrderService
 
             return $order;
         });
+    }
+
+    /**
+     * ADOPTS a CLOSED order of a legacy system — the ONE sanctioned import path (owner 2026-12-04, ADR-043
+     * addendum 2026-12-04): an order invoiced and posted elsewhere comes in as it was, never through the live
+     * rules it never lived under.
+     *
+     *   - **Number:** `$legacyNumber` becomes the order number (1 … {@see MAX_NUMBER}, else
+     *     `number-out-of-range`). The range `order` is RAISED to it as the FIRST write of the unit of work
+     *     (`NumberRangeRepository::raiseTo()` — never lowered; the lock {@see create()} takes first too), and
+     *     the number is checked again under that lock: a later `create()` draws above it, also after an
+     *     import that broke off.
+     *   - **Idempotent:** the number held by an order with origin `import` and the same reference (the draft's
+     *     `sourceRef`, else the legacy number as a string) → that order comes back, nothing written; held by
+     *     any other order → `number-taken`.
+     *   - **Status:** `$statusCode` must be an ACTIVE status of phase `closed` — any of them, the default
+     *     «Fakturiert» and the posting status «Gebucht» included (the «print-only» / «posting-only» rules are
+     *     the live path's); else `not-closed-status` (unknown: `status-unknown`, inactive: `inactive-target`).
+     *     The status log gets ONE row, trigger `import` (from = to = the status).
+     *   - **Invoice:** optional; when given it must be POSTED (`isPosted()` — debtor's `adoptPosted()`, else
+     *     `invoice-not-posted`) and the same customer's (`invoice-other-customer`); it is linked. Not unique
+     *     (D5): a legacy collective invoice may be linked by several orders.
+     *   - **Lines:** the legacy lines as billed — the draft's text, unit, price, tax code and account
+     *     (`OrderLineDraft::$taxCode` / `$revenueAccount`); an article (variant) is referenced as given but
+     *     gives nothing; free priced lines and lump sums are accepted HERE only (the import mode of
+     *     {@see resolve()}). Inactive contact, variants, payment target and terms are accepted (historic
+     *     references, ADR-043 decision 19). The customer must be a debtor (the importer opens it first).
+     *   - **Totals:** as {@see create()} — debtor's preview of the order (D11); a refusal leaves them null.
+     *     Not the invoice's totals: one legacy invoice may cover several orders.
+     *   - **Stock:** NONE — the order is flagged `stock_exempt`, no stock call now, none on any later write.
+     *
+     * `$draft->statusCode` and `$draft->sourceType` are not read (the status is `$statusCode`, the origin
+     * `import`). One unit of work, flushed before it returns.
+     *
+     * @throws InvalidOrderException  the draft breaks the import rules
+     * @throws OrderRefusedException  NUMBER_OUT_OF_RANGE | NUMBER_TAKEN | STATUS_UNKNOWN | INACTIVE_TARGET | NOT_CLOSED_STATUS | INVOICE_NOT_POSTED | INVOICE_OTHER_CUSTOMER
+     */
+    public function adoptClosed(OrderDraft $draft, int $legacyNumber, string $statusCode, ?Invoice $invoice = null): SalesOrder
+    {
+        if ($legacyNumber < 1 || $legacyNumber > self::MAX_NUMBER) {
+            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Auftragsnummer ' . $legacyNumber . ' passt nicht — eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
+        }
+        $sourceRef = trim((string) $draft->sourceRef);
+        $sourceRef = $sourceRef === '' ? (string) $legacyNumber : $sourceRef;
+        if (mb_strlen($sourceRef) > SalesOrder::SOURCE_REF_LENGTH) {
+            throw new InvalidOrderException(['source_ref' => 'Herkunft: höchstens ' . SalesOrder::SOURCE_REF_LENGTH . ' Zeichen.'], $draft);
+        }
+        $held = $this->orders()->findByNumber($legacyNumber);   // the early judgement — judged again under the range lock
+        if ($held !== null) {
+            return $this->adoptedBefore($held, $sourceRef);
+        }
+
+        $status = $this->statuses()->byCode($statusCode)
+            ?? throw new OrderRefusedException(OrderRefusedException::STATUS_UNKNOWN, 'Den Status «' . $statusCode . '» gibt es nicht.');
+        if ($status->getPhase() !== OrderPhase::Closed) {
+            throw new OrderRefusedException(OrderRefusedException::NOT_CLOSED_STATUS, 'Auftrag ' . $legacyNumber . ': übernommen wird nur ein abgeschlossener Auftrag — «' . $status->getLabel() . '» gehört zur Phase ' . $status->getPhase()->label() . '.');
+        }
+        if (!$status->isActive()) {
+            throw new OrderRefusedException(OrderRefusedException::INACTIVE_TARGET, 'Auftrag ' . $legacyNumber . ': der Status «' . $status->getLabel() . '» ist inaktiv.');
+        }
+        $resolved = $this->resolve($draft, null, adopt: true);
+        $invoice  = $invoice === null ? null : $this->adoptableInvoice($invoice, $resolved['contact'], $legacyNumber);
+        $now      = new \DateTimeImmutable();
+
+        return $this->em->getTransaction(SalesOrder::class)->run(function () use ($legacyNumber, $sourceRef, $status, $resolved, $invoice, $now): SalesOrder {
+            /** @var NumberRangeRepository $ranges */
+            $ranges = $this->em->getRepository(NumberRange::class);
+            $ranges->raiseTo(SalesOrder::NUMBER_RANGE, $legacyNumber);   // the first write — the first lock, every order number writer takes it
+            $held = $this->orders()->findByNumber($legacyNumber);
+            if ($held !== null) {
+                return $this->adoptedBefore($held, $sourceRef);
+            }
+
+            $order = new SalesOrder($legacyNumber, $resolved['contact'], $status->getCode(), SalesOrder::SOURCE_IMPORT, $sourceRef, $this->actor, $now);
+            $order->exemptFromStock();   // never a stock call — not now, not on a later write
+            $this->apply($order, $resolved);
+            if ($invoice !== null) {
+                $order->linkInvoice($invoice);
+            }
+            $this->writeTotals($order);
+            $this->em->persist($order);
+            $this->em->persist(new SalesOrderStatusChange($order, $status->getCode(), $status->getCode(), SalesOrderStatusChange::TRIGGER_IMPORT, null, $this->actor, $now));
+            $this->em->flush();   // written NOW — a caller that joins this unit of work reads the state and the version
+
+            return $order;
+        });
+    }
+
+    /**
+     * Raises the range `order` to the legacy system's counter at the END of an import, when that counter
+     * stands above the highest ADOPTED order number (orders deleted in the legacy system, or numbers drawn
+     * but never kept) — so a new order never takes a number the legacy system already gave out. Never lowers
+     * (`NumberRangeRepository::raiseTo()`); its own unit of work; answers the counter after the call. The
+     * order-side twin of `DebtorProfileService::raiseCustomerNumbers()` (owner 2026-12-04).
+     *
+     * @throws OrderRefusedException NUMBER_OUT_OF_RANGE
+     */
+    public function raiseOrderNumbers(int $legacyCounter): int
+    {
+        if ($legacyCounter < 1 || $legacyCounter > self::MAX_NUMBER) {
+            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Zählerstand ' . $legacyCounter . ' passt nicht — eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
+        }
+
+        return $this->em->getTransaction(SalesOrder::class)->run(function () use ($legacyCounter): int {
+            /** @var NumberRangeRepository $ranges */
+            $ranges = $this->em->getRepository(NumberRange::class);
+
+            return $ranges->raiseTo(SalesOrder::NUMBER_RANGE, $legacyCounter);
+        });
+    }
+
+    /**
+     * The order holding an adopted legacy number: the SAME import record (origin `import`, the same
+     * reference) comes back as it is — anything else is `number-taken`.
+     *
+     * @throws OrderRefusedException NUMBER_TAKEN
+     */
+    private function adoptedBefore(SalesOrder $held, string $sourceRef): SalesOrder
+    {
+        if ($held->getSourceType() === SalesOrder::SOURCE_IMPORT && $held->getSourceRef() === $sourceRef) {
+            return $held;   // the same import record a second time — nothing to write
+        }
+        throw new OrderRefusedException(OrderRefusedException::NUMBER_TAKEN, 'Auftragsnummer ' . $held->documentNumber() . ' ist bereits vergeben'
+            . ($held->getSourceType() === SalesOrder::SOURCE_IMPORT ? ' (übernommen aus «' . $held->getSourceRef() . '»)' : '') . ' — nichts übernommen.');
+    }
+
+    /**
+     * The invoice a legacy order links: posted (adopted by debtor's import), the order's customer. Re-read
+     * through this entity manager, so the link names a managed row.
+     *
+     * @throws OrderRefusedException INVOICE_NOT_POSTED | INVOICE_OTHER_CUSTOMER
+     */
+    private function adoptableInvoice(Invoice $invoice, Contact $contact, int $legacyNumber): Invoice
+    {
+        $managed = $invoice->getId() === null ? null : $this->em->getRepository(Invoice::class)->find($invoice->getId());
+        if ($managed === null || !$managed->isPosted()) {
+            throw new OrderRefusedException(OrderRefusedException::INVOICE_NOT_POSTED, 'Auftrag ' . $legacyNumber . ': '
+                . ($managed === null ? 'die Rechnung gibt es nicht' : $managed->documentName() . ' ist ' . $managed->state()->label())
+                . ' — übernommen wird nur eine verbuchte Rechnung.');
+        }
+        if ($managed->getContact()->getId() !== $contact->getId()) {
+            throw new OrderRefusedException(OrderRefusedException::INVOICE_OTHER_CUSTOMER, 'Auftrag ' . $legacyNumber . ': ' . $managed->documentName() . ' gehört zu «' . $managed->getContact()->displayName() . '», nicht zu «' . $contact->displayName() . '».');
+        }
+
+        return $managed;
     }
 
     /**
@@ -745,12 +899,16 @@ final class OrderService
 
     /**
      * THE stock call (plan §8.3) — the only one: the COMPLETE target state of the order in the
-     * PHASE of $status (ADR-043 addendum 2026-10-15), in the caller's unit of work.
+     * PHASE of $status (ADR-043 addendum 2026-10-15), in the caller's unit of work. Nothing for an
+     * order flagged `stock_exempt` ({@see adoptClosed()}).
      */
     private function syncStock(SalesOrder $order, OrderStatus $status, string $trigger, ?StockConfirmation $confirmation, ?OrderPhase $targets = null): void
     {
         // $targets: the phase whose targets apply instead of the status' — a deleted order's are those of
         // `cancelled` (nothing reserved, nothing consumed — ADR-054 decision 14).
+        if ($order->isStockExempt()) {
+            return;   // an adopted legacy order never moves stock (ADR-043 addendum 2026-12-04) — on no write
+        }
         $this->stock ??= StockLedgers::default($this->em, $this->actor);
         $this->stock->bringTo(new StockRequest(
             'order',
@@ -924,11 +1082,17 @@ final class OrderService
      * deactivated since — the reference rule, ADR-043 decision 19; its free priced lines stay
      * while unchanged — ADR-043 addendum 2026-10-18).
      *
+     * $adopt — the IMPORT MODE of {@see adoptClosed()} (ADR-043 addendum 2026-12-04), never the live
+     * path's: a closed legacy order as it was billed. Inactive contact, payment target, terms and
+     * variants are historic references and pass; the prices are in `priceMode` (no conversion — a
+     * different `pricesMode` is refused); every priced line carries its own tax code and account and
+     * takes NOTHING from an article; free priced lines and lump sums pass ({@see resolveLine()}).
+     *
      * @return array<string, mixed>
      * @throws InvalidOrderException
      * @throws OrderConflictException a line id that is not $existing's, or one named twice
      */
-    private function resolve(OrderDraft $draft, ?SalesOrder $existing): array
+    private function resolve(OrderDraft $draft, ?SalesOrder $existing, bool $adopt = false): array
     {
         $errors   = [];
         $currency = DebtorCurrency::base();
@@ -936,7 +1100,7 @@ final class OrderService
         $contact = $draft->contactId > 0 ? $this->em->getRepository(Contact::class)->find($draft->contactId) : null;
         if ($contact === null) {
             $errors['contact_id'] = $draft->contactId > 0 ? 'Diesen Kontakt gibt es nicht (mehr).' : 'Kunde wählen.';
-        } elseif (!$contact->isActive() && $existing?->getContact()->getId() !== $contact->getId()) {
+        } elseif (!$contact->isActive() && !$adopt && $existing?->getContact()->getId() !== $contact->getId()) {
             $errors['contact_id'] = '«' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Auftrag erfasst.';
         } elseif ($existing?->getContact()->getId() !== $contact->getId()
             && $this->em->getRepository(DebtorProfile::class)->findByContact($contact) === null) {
@@ -985,6 +1149,8 @@ final class OrderService
         $pricesMode = trim((string) $draft->pricesMode) === '' ? $priceMode : PriceMode::tryFrom(trim((string) $draft->pricesMode));
         if ($pricesMode === null && $priceMode !== null) {
             $errors['price_mode'] = 'Die Preise lassen sich keinem Preismodus zuordnen — das Fenster neu laden.';
+        } elseif ($adopt && $pricesMode !== $priceMode && $priceMode !== null) {
+            $errors['price_mode'] = 'Ein übernommener Auftrag trägt seine Preise im Preismodus des Auftrags — nichts wird umgerechnet.';
         }
 
         $targetCode = PaymentTarget::normalizeCode((string) $draft->paymentTargetCode);
@@ -992,7 +1158,7 @@ final class OrderService
             $target = $this->em->getRepository(PaymentTarget::class)->findByCode($targetCode);
             if ($target === null) {
                 $errors['payment_target_code'] = 'Das Zahlungsziel «' . $targetCode . '» gibt es nicht.';
-            } elseif (!$target->isActive() && $existing?->getPaymentTargetCode() !== $targetCode) {
+            } elseif (!$target->isActive() && !$adopt && $existing?->getPaymentTargetCode() !== $targetCode) {
                 $errors['payment_target_code'] = 'Das Zahlungsziel «' . $target->getLabel() . '» ist inaktiv.';
             }
         }
@@ -1003,7 +1169,7 @@ final class OrderService
             $terms = $this->em->getRepository(PaymentTerms::class)->findByCode($termsCode);
             if ($terms === null) {
                 $errors['payment_terms_code'] = 'Die Zahlungskonditionen «' . $termsCode . '» gibt es nicht.';
-            } elseif (!$terms->isActive() && $existing?->getPaymentTermsCode() !== $termsCode) {
+            } elseif (!$terms->isActive() && !$adopt && $existing?->getPaymentTermsCode() !== $termsCode) {
                 $errors['payment_terms_code'] = 'Die Zahlungskonditionen «' . $terms->getLabel() . '» sind inaktiv.';
             }
         }
@@ -1053,6 +1219,7 @@ final class OrderService
             // What the stored lines' prices mean — a kept free line compares in the new mode.
             'storedMode'  => $existing?->priceMode(),
             'currency'    => $currency,
+            'adopt'       => $adopt,   // the import mode of adoptClosed() — the legacy line as billed
         ];
 
         $lines = [];
@@ -1104,11 +1271,17 @@ final class OrderService
             $context['seen'][$d->id] = true;
         }
 
+        $adopt = (bool) ($context['adopt'] ?? false);
+        if (!$adopt && ($d->taxCode !== null || $d->revenueAccount !== null)) {
+            // D3: tax code and account come from the article — only the import names its own (adoptClosed()).
+            throw new \LogicException('An order line takes tax code and account from its article — only OrderService::adoptClosed() passes its own');
+        }
         // An order knows «Leistung» and «Text» only (owner 2026-10-18, ADR-043 addendum): a lump sum
-        // is an article with quantity 1. A stored lump-sum line still reads and invoices as one.
+        // is an article with quantity 1. A stored lump-sum line still reads and invoices as one. An
+        // ADOPTED legacy order keeps its lump sums (ADR-043 addendum 2026-12-04).
         $type = LineType::tryFrom($d->type);
-        if ($type === null || $type === LineType::Rounding || $type === LineType::LumpSum) {
-            $errors[$field('type')] = 'Art der Position: Leistung oder Text — eine Pauschale ist ein Artikel mit Menge 1.';
+        if ($type === null || $type === LineType::Rounding || ($type === LineType::LumpSum && !$adopt)) {
+            $errors[$field('type')] = $adopt ? 'Art der Position: Leistung, Pauschale oder Text.' : 'Art der Position: Leistung oder Text — eine Pauschale ist ein Artikel mit Menge 1.';
             return null;
         }
         if ($isChild && $d->children !== []) {
@@ -1147,7 +1320,32 @@ final class OrderService
         $unit      = trim($d->unit);
         $unitPrice = null;
         $priceText = trim($d->unitPrice);
-        if ($d->variantId !== null) {
+        if ($adopt) {
+            // The legacy line as it was billed (ADR-043 addendum 2026-12-04): an article is REFERENCED (any
+            // state — a historic reference) but gives nothing; text, unit, price, tax code and account are
+            // the draft's; a free priced line is fine.
+            if ($d->variantId !== null) {
+                /** @var Variant|null $variant */
+                $variant = $this->em->getRepository(Variant::class)->find($d->variantId);
+                if ($variant === null) {
+                    $errors[$field('variant')] = 'Diesen Artikel gibt es nicht (mehr).';
+                } else {
+                    $articleNumber = $variant->getNumber();
+                }
+            }
+            $taxCode = trim((string) $d->taxCode);
+            $account = trim((string) $d->revenueAccount);
+            if ($taxCode === '') {
+                $errors[$field('tax_code')] = 'MWST-Code fehlt.';
+            } elseif (mb_strlen($taxCode) > SalesOrderLine::TAX_CODE_LENGTH) {
+                $errors[$field('tax_code')] = 'MWST-Code: höchstens ' . SalesOrderLine::TAX_CODE_LENGTH . ' Zeichen.';
+            }
+            if ($account === '') {
+                $errors[$field('account')] = 'Konto fehlt.';
+            } elseif (mb_strlen($account) > SalesOrderLine::ACCOUNT_LENGTH) {
+                $errors[$field('account')] = 'Konto: höchstens ' . SalesOrderLine::ACCOUNT_LENGTH . ' Zeichen.';
+            }
+        } elseif ($d->variantId !== null) {
             /** @var Variant|null $variant */
             $variant = $this->em->getRepository(Variant::class)->find($d->variantId);
             if ($variant === null) {
@@ -1188,17 +1386,21 @@ final class OrderService
             } catch (\InvalidArgumentException) {
                 $errors[$field('unit_price')] = 'Preis als Betrag mit höchstens zwei Dezimalen, z.B. 120 oder 120.50.';
             }
-            // Posted in the other mode (owner 2026-10-18 — the server's safety net, Rule 7).
-            if ($unitPrice !== null && ($variant !== null || $keptFree !== null)) {
+            // Posted in the other mode (owner 2026-10-18 — the server's safety net, Rule 7). Never for an import.
+            if ($unitPrice !== null && !$adopt && ($variant !== null || $keptFree !== null)) {
                 $unitPrice = $this->repriced($unitPrice, $variant, $taxCode, $context, $field('unit_price'), $errors);
             }
-        } elseif ($d->variantId === null) {
+        } elseif ($adopt || $d->variantId === null) {
             $errors[$field('unit_price')] = 'Preis fehlt.';
         }
 
         $quantity = null;
         $quantityText = str_replace(["'", '’', ' '], '', str_replace(',', '.', trim($d->quantity)));
-        if ($quantityText === '') {
+        if ($type === LineType::LumpSum) {
+            if ($quantityText !== '') {
+                $errors[$field('quantity')] = 'Eine Pauschale hat keine Menge.';   // only an adopted order carries one
+            }
+        } elseif ($quantityText === '') {
             $errors[$field('quantity')] = 'Menge fehlt.';
         } elseif (!preg_match(SalesOrderLine::QUANTITY_PATTERN, $quantityText)) {
             $errors[$field('quantity')] = 'Menge als Zahl mit höchstens drei Dezimalen, z.B. 2, 0.25 oder -1 für eine Rücknahme.';

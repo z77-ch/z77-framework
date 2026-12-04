@@ -26,7 +26,9 @@
  *     the log rows; the stock SPY receives the FULL state on create, status change, line add /
  *     edit / delete; a REFUSING ledger → the reason flow (refused without, the reason logged with
  *     the confirmation); D7 (final → read-only; with an invoice: backward barred, edit refused,
- *     forward allowed); the delivery-note status forward only, a reprint writes nothing.
+ *     forward allowed); the delivery-note status forward only, a reprint writes nothing;
+ *     M50–M59 `adoptClosed()` / `raiseOrderNumbers()` — a closed legacy order adopted (number kept, range raised, idempotent,
+ *     closed status only, a posted invoice of the customer, the lines as billed, never a stock call).
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -523,9 +525,9 @@ check('F2 the lines: the article number → its variant id, the existing line ke
     count($fd->lines) === 3 && $fd->lines[0]->variantId === 11 && $fd->lines[0]->id === 15 && count($fd->lines[0]->children) === 1
     && $fd->lines[0]->children[0]->text === 'Unterlagen' && $fd->lines[1]->type === 'text' && $fd->lines[1]->id === null);
 $lump = (new OrderForm())->fromPost(['contact' => '6', 'order_date' => '2026-10-14', 'rows' => [['type' => 'lump-sum', 'article' => '1001', 'quantity' => '1']]])->toDraft(['1001' => 11], ['' => null]);
-check('F3 the order knows «Leistung» and «Text» only (owner 2026-10-18): a posted «lump-sum» reads as service; a row carries no tax code or account to the draft — the article (or a kept free line) decides (D3)',
+check('F3 the order knows «Leistung» and «Text» only (owner 2026-10-18): a posted «lump-sum» reads as service; a row carries no tax code or account to the draft — the article (or a kept free line) decides (D3; `OrderLineDraft::$taxCode` / `$revenueAccount` belong to the import alone since 2026-12-04, the live service refuses them — M57)',
     OrderForm::TYPES === ['service' => 'Leistung', 'text' => 'Text'] && $lump !== null && $lump->lines[0]->type === 'service'
-    && !property_exists(\Z77\Module\Order\Services\OrderLineDraft::class, 'taxCode') && !property_exists(\Z77\Module\Order\Services\OrderLineDraft::class, 'revenueAccount'));
+    && $lump->lines[0]->taxCode === null && $lump->lines[0]->revenueAccount === null);
 $form->applyErrors(['contact_id' => 'Kunde wählen.', 'lines.0.0.unit_price' => 'Preis fehlt.', 'lines.2.variant' => 'inaktiv', 'payment_target_code' => 'weg', 'payment_terms_code' => 'unbekannt', 'lines.9.text' => 'verirrt']);
 check('F4 the service\'s field errors land on the form: the head by name (the terms on `terms` / #order-terms; the target — no field since 2026-10-18 — a general message), `lines.{path}.{field}` on the row the line came from',
     $form->error('contact') === 'Kunde wählen.' && $form->rowError(1, 'price') === 'Preis fehlt.' && $form->rowError(4, 'article') === 'inaktiv'
@@ -1614,6 +1616,126 @@ $mlTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/Ord
 check('M49 the order window offers «Senden ▾» (the «Drucken ▾» anatomy) only for `mailDocuments` = `OrderMails::documentsOf()` of the phase and only with module-mailing; each item a `data-window-link` to confirm-mail?id=&doc=',
     str_contains($mlEdit, '<summary class="be-btn be-btn--ghost">Senden ▾</summary>') && str_contains($mlEdit, "'/confirm-mail?id=' . \$id . '&doc=' . \$kind) . '\" data-window-link")
     && str_contains($mlTrait, "'mailDocuments'   => \$order !== null && \$this->orderMails()->mailer()->available() ? OrderMails::documentsOf(\$order, \$status?->getPhase()) : [],"));
+
+// ── M50–M58: adopting CLOSED legacy orders (ADR-043 addendum 2026-12-04, owner 2026-12-04) ──
+// `OrderService::adoptClosed()`: the legacy number kept (the range raised), a closed status, an optional
+// POSTED invoice linked, the legacy lines as billed, never a stock call (`stock_exempt`), idempotent.
+echo "M50–M58 adoptClosed() — closed legacy orders\n";
+$adLast   = (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
+$adNr     = $adLast + 1000;
+$adOrders = $count('sales_order');
+$adSpy    = count($spy->calls);
+$adInvoice = static function (string $state, int $contact) use ($db): int {
+    $db->executeStatement("INSERT INTO invoice (kind, state, contact_id, language, invoice_date, service_from, currency, price_mode, payment_terms_code, due_date, discount_tiers, net_total, tax_total, rounding, gross_total, created_by, created_at, version, addr_salutation, addr_title, addr_first_name, addr_name, addr_address_row, addr_street, addr_house_no, addr_zip, addr_city, addr_country, pay_target_code, pay_account, pay_reference_type, pay_reference, pay_message, pay_creditor_name, pay_creditor_street, pay_creditor_house_no, pay_creditor_zip, pay_creditor_city, pay_creditor_country)
+        SELECT 'invoice', ?, ?, 'de', '2026-06-30', '2026-06-30', 'CHF', 'net', 'net-30', '2026-07-30', '[]', 0, 0, 0, 0, 'harness', NOW(), 1, '', '', '', 'Muster AG', '', '', '', '8000', 'Zürich', 'CH', '', '', '', '', '', '', '', '', '', '', ''", [$state, $contact]);
+
+    return (int) $db->lastInsertId();
+};
+$adInvoiceOf = static fn(int $id) => $em->getRepository(\Z77\Module\Debtor\Entities\Invoice::class)->find($id);
+// The legacy lines as billed: a FREE priced line, a LUMP SUM, an article line with its own text, price, tax code and account.
+$adLines = static fn() => [
+    new $L('service', null, 'Montage (Altsystem)', '2', 'Std.', '50.00', taxCode: 'UN', revenueAccount: '3400'),
+    new $L('lump-sum', null, 'Pauschale Anfahrt', '', '', '30.00', taxCode: 'UN', revenueAccount: '3400'),
+    new $L('service', $variantId, 'Alt-Wein', '1', 'Fl.', '99.00', taxCode: 'UN', revenueAccount: '3999'),
+];
+$adDraft = new $D($contactId, '2026-06-30', 'Altauftrag', lines: $adLines());
+$ad1     = $svc->adoptClosed($adDraft, $adNr, 'done');
+$adL     = $ad1->getLines();
+$adNext  = $svc->create(new $D($contactId, '2026-10-14', lines: [$L::article($variantId, '1')]));
+$adSpyAfterNext = count($spy->calls);
+check('M50 adopted: the legacy number kept, origin `import` / the number as reference, «Erledigt», `stock_exempt` stored; the range raised to it — the next create() draws number + 1',
+    $ad1->getNumber() === $adNr && $ad1->getStatusCode() === 'done' && $ad1->getSourceType() === 'import' && $ad1->getSourceRef() === (string) $adNr
+    && $ad1->isStockExempt() && (int) $db->fetchOne('SELECT stock_exempt FROM sales_order WHERE id = ?', [$ad1->getId()]) === 1
+    && $adNext->getNumber() === $adNr + 1 && (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'") === $adNr + 1,
+    json_encode([$ad1->getNumber(), $ad1->getSourceRef(), $adNext->getNumber(), $adNr]));
+check('M51 the lines as billed — nothing from the article: the free line and the lump sum (no quantity) kept, the article line with the draft\'s text / price / tax code / account and the article number snapshot; the totals from the preview (D11)',
+    count($adL) === 3
+    && $adL[0]->getVariant() === null && $adL[0]->type() === LineType::Service && $adL[0]->getUnitPrice()?->toDecimal() === '50.00' && $adL[0]->getTaxCode() === 'UN' && $adL[0]->getRevenueAccount() === '3400'
+    && $adL[1]->type() === LineType::LumpSum && $adL[1]->getQuantity() === null && $adL[1]->getUnitPrice()?->toDecimal() === '30.00'
+    && $adL[2]->getVariant()?->getId() === $variantId && $adL[2]->getArticleNumber() === 'W-22' && $adL[2]->getText() === 'Alt-Wein'
+    && $adL[2]->getUnitPrice()?->toDecimal() === '99.00' && $adL[2]->getRevenueAccount() === '3999'
+    && $ad1->getTotalNet()?->toDecimal() === '229.00',
+    json_encode([$ad1->getTotalNet()?->toDecimal(), array_map(static fn($l) => [$l->type()->value, $l->getText(), $l->getQuantity(), $l->getUnitPrice()?->toDecimal(), $l->getTaxCode(), $l->getRevenueAccount()], $adL)], JSON_UNESCAPED_UNICODE));
+check('M52 NO stock call for the adoption (the spy got only the create() after it); ONE log row, trigger `import`, from = to = the status',
+    $adSpyAfterNext === $adSpy + 1 && end($spy->calls)->sourceRef === (string) $adNext->getId()
+    && $db->fetchFirstColumn('SELECT CONCAT(COALESCE(from_code, \'-\'), \'>\', to_code, \':\', change_trigger) FROM sales_order_status_change WHERE order_id = ? ORDER BY id', [$ad1->getId()]) === ['done>done:import']);
+
+$adRows  = [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')];
+$adAgain = $svc->adoptClosed($adDraft, $adNr, 'done');
+check('M53 idempotent: the same import record again → the same order back, nothing written (rows, version)',
+    $adAgain->getId() === $ad1->getId() && $adAgain->getVersion() === $ad1->getVersion()
+    && [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')] === $adRows);
+
+$adRange = (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
+check('M54 refused, nothing written: a number held by a live order (`number-taken`), the adopted number with another reference (`number-taken`), 0 / negative / beyond INT (`number-out-of-range`); the range unchanged',
+    $refusedBy(fn() => $svc->adoptClosed($adDraft, $o1->getNumber(), 'done')) === 'number-taken'
+    && $refusedBy(fn() => $svc->adoptClosed(new $D($contactId, '2026-06-30', lines: $adLines(), sourceRef: 'wdv:anders'), $adNr, 'done')) === 'number-taken'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, 0, 'done')) === 'number-out-of-range'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, -5, 'done')) === 'number-out-of-range'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, \Z77\Module\Order\Services\OrderService::MAX_NUMBER + 1, 'done')) === 'number-out-of-range'
+    && [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')] === $adRows
+    && (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'") === $adRange);
+check('M55 only an ACTIVE status of phase `closed`: «Terminauftrag» and «Offerte» `not-closed-status`, an unknown code `status-unknown`; nothing written',
+    $refusedBy(fn() => $svc->adoptClosed($adDraft, $adNr + 10, 'scheduled')) === 'not-closed-status'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, $adNr + 10, 'opened')) === 'not-closed-status'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, $adNr + 10, 'gibts-nicht')) === 'status-unknown'
+    && [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')] === $adRows
+    && (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'") === $adRange);
+
+// The invoice: posted and the customer's → linked; «Gebucht» and «Fakturiert» (print-only on the live path) both accepted.
+$adPosted  = $adInvoice('final', $contactId);
+$adPosted2 = $adInvoice('final', $contactId);
+$adIssued  = $adInvoice('issued', $contactId);
+$db->insert('contact', ['kind' => 'organisation', 'company' => 'Fremd AG', 'first_name' => '', 'last_name' => '', 'language' => 'de', 'email' => '', 'phone' => '', 'active' => 1]);
+$adForeign = $adInvoice('final', (int) $db->lastInsertId());
+$ad2 = $svc->adoptClosed(new $D($contactId, '2026-06-30', 'Altauftrag gebucht', lines: $adLines(), sourceRef: 'wdv:' . ($adNr + 2)), $adNr + 2, 'booked', $adInvoiceOf($adPosted));
+$ad3 = $svc->adoptClosed(new $D($contactId, '2026-06-30', 'Altauftrag fakturiert', lines: $adLines()), $adNr + 3, 'invoiced', $adInvoiceOf($adPosted2));
+$adRows = [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')];
+check('M56 a POSTED invoice of the customer is linked («Gebucht», reference from the draft; «Fakturiert» too); an issued one `invoice-not-posted`, another customer\'s `invoice-other-customer` — nothing written; the linked order is not editable (posted invoice) and moves by hand nowhere (`invoiced`)',
+    $ad2->getInvoice()?->getId() === $adPosted && $ad2->getStatusCode() === 'booked' && $ad2->getSourceRef() === 'wdv:' . ($adNr + 2)
+    && (int) $db->fetchOne('SELECT invoice_id FROM sales_order WHERE id = ?', [$ad3->getId()]) === $adPosted2 && $ad3->getStatusCode() === 'invoiced'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, $adNr + 20, 'booked', $adInvoiceOf($adIssued))) === 'invoice-not-posted'
+    && $refusedBy(fn() => $svc->adoptClosed($adDraft, $adNr + 21, 'booked', $adInvoiceOf($adForeign))) === 'invoice-other-customer'
+    && [$count('sales_order'), $count('sales_order_line'), $count('sales_order_status_change')] === $adRows
+    && $refusedBy(fn() => $svc->update((int) $ad2->getId(), $ad2->getVersion(), new $D($contactId, '2026-06-30'))) === 'not-editable'
+    && $refusedBy(fn() => $svc->changeStatus((int) $ad2->getId(), $ad2->getVersion(), 'scheduled')) === 'invoiced');
+
+// The import mode is the import's only: the live path still refuses free priced lines, lump sums and own tax codes.
+$adLive = static function (array $lines) use ($svc, $D, $contactId): array|string {
+    try { $svc->create(new $D($contactId, '2026-10-14', lines: $lines)); } catch (\Z77\Module\Order\Services\InvalidOrderException $e) { return $e->errors; } catch (\Throwable $e) { return get_class($e); }
+    return 'created';
+};
+$adFree   = $adLive([new $L('service', null, 'frei', '1', '', '10.00')]);
+$adLump   = $adLive([new $L('lump-sum', null, 'Pauschale', '', '', '10.00')]);
+$adOwnTax = $adLive([new $L('service', $variantId, '', '1', taxCode: 'UN', revenueAccount: '3400')]);
+$adBare = null;
+try { $svc->adoptClosed(new $D($contactId, '2026-06-30', lines: [new $L('service', null, 'ohne', '1'), new $L('lump-sum', null, 'P', '1', '', '5.00', taxCode: 'UN', revenueAccount: '3400')]), $adNr + 30, 'done'); } catch (\Z77\Module\Order\Services\InvalidOrderException $e) { $adBare = $e->errors; }
+check('M57 free priced lines and lump sums only on this path: create() refuses them (`lines.0.variant`, `lines.0.type`) and a line with its own tax code (LogicException — D3); an import line needs price, tax code and account, a lump sum no quantity',
+    is_array($adFree) && isset($adFree['lines.0.variant']) && is_array($adLump) && isset($adLump['lines.0.type']) && $adOwnTax === \LogicException::class
+    && is_array($adBare) && isset($adBare['lines.0.unit_price'], $adBare['lines.0.tax_code'], $adBare['lines.0.account'], $adBare['lines.1.quantity']),
+    json_encode([$adFree, $adLump, $adOwnTax, $adBare], JSON_UNESCAPED_UNICODE));
+
+// Stock never effective: the «Erledigt» order (no invoice) moved back to «Termin» by hand and edited — the ledger hears nothing.
+$adSpy = count($spy->calls);
+$ad1   = $svc->changeStatus((int) $ad1->getId(), $ad1->getVersion(), 'scheduled');
+$ad1   = $svc->update((int) $ad1->getId(), $ad1->getVersion(), new $D($contactId, '2026-06-30', 'Altauftrag', lines: [$L::article($variantId, '4')]));
+$ad1   = $svc->changeStatus((int) $ad1->getId(), $ad1->getVersion(), 'delivered');
+check('M58 an exempt order sends NOTHING on a later write: back to «Termin» by hand, a line edit, on to «Geliefert» — the status moved and logged, the spy got no call; the window\'s «Verlauf» reads `import` as «Importiert»',
+    $ad1->getStatusCode() === 'delivered' && count($spy->calls) === $adSpy && $ad1->isStockExempt()
+    && $db->fetchFirstColumn('SELECT change_trigger FROM sales_order_status_change WHERE order_id = ? ORDER BY id', [$ad1->getId()]) === ['import', 'status', 'status']
+    && str_contains((string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php'), "SalesOrderStatusChange::TRIGGER_IMPORT        => 'Importiert',"));
+
+// M59: the range raised to the legacy counter at the end of an import (owner 2026-12-04).
+$rnBefore = (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
+$rnUp     = $svc->raiseOrderNumbers($rnBefore + 50);
+$rnLower  = $svc->raiseOrderNumbers(1);
+$rnNext   = $svc->create(new $D($contactId, '2026-10-14', lines: [$L::article($variantId, '1')]));
+check('M59 raiseOrderNumbers(): raises the range to the legacy counter, never lowers (answers the counter), 0 / beyond INT `number-out-of-range`; the next create() draws counter + 1',
+    $rnUp === $rnBefore + 50 && $rnLower === $rnBefore + 50
+    && $refusedBy(fn() => $svc->raiseOrderNumbers(0)) === 'number-out-of-range'
+    && $refusedBy(fn() => $svc->raiseOrderNumbers(\Z77\Module\Order\Services\OrderService::MAX_NUMBER + 1)) === 'number-out-of-range'
+    && $rnNext->getNumber() === $rnBefore + 51,
+    json_encode([$rnBefore, $rnUp, $rnLower, $rnNext->getNumber()]));
 
 $db->executeStatement('DELETE FROM mandator');
 

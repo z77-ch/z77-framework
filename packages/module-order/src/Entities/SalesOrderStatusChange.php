@@ -15,8 +15,9 @@ use Z77\Shared\Attributes\Entity;
  *   - `fromCode` — null at creation; `toCode` — both BY CODE into `OrderStatus` (no foreign key);
  *   - `trigger` — what caused it: {@see TRIGGER_CREATE} · {@see TRIGGER_STATUS} · {@see TRIGGER_CONFIRMATION} ·
  *     {@see TRIGGER_DELIVERY_NOTE} · {@see TRIGGER_BOOKING_PRINT} · {@see TRIGGER_REINVOICE} ·
- *     {@see TRIGGER_DELETE} · {@see TRIGGER_JOURNAL_POSTING} (column `change_trigger` — `TRIGGER` is a reserved word in MariaDB). The
- *     last two (ADR-054, the Faktura-Journal) log an event WITHOUT a status change — from = to;
+ *     {@see TRIGGER_DELETE} · {@see TRIGGER_JOURNAL_POSTING} · {@see TRIGGER_IMPORT} (column `change_trigger` — `TRIGGER`
+ *     is a reserved word in MariaDB; VARCHAR(16), no list in the schema). `reinvoice` and `delete` (ADR-054, the
+ *     Faktura-Journal) and `import` (the adopted legacy order) log an event WITHOUT a status change — from = to;
  *     «Neu fakturieren» names the invoice it left behind in `reason`, a deletion its reason;
  *   - `reason` — the reason a stock REVERSAL was confirmed with (ADR-043 decision 14), else null.
  *
@@ -37,11 +38,16 @@ class SalesOrderStatusChange
     public const TRIGGER_DELETE        = 'delete';
     /** «Journal verbuchen» in debtor (owner 2026-10-24) — «Fakturiert» → the posting status «Gebucht». */
     public const TRIGGER_JOURNAL_POSTING = 'journal-posting';
+    /**
+     * A closed legacy order ADOPTED by `OrderService::adoptClosed()` (ADR-043 addendum 2026-12-04) — the
+     * order's first row: from = to = the closed status it was imported in («Importiert»).
+     */
+    public const TRIGGER_IMPORT = 'import';
 
-    public const TRIGGERS = [self::TRIGGER_CREATE, self::TRIGGER_STATUS, self::TRIGGER_CONFIRMATION, self::TRIGGER_DELIVERY_NOTE, self::TRIGGER_BOOKING_PRINT, self::TRIGGER_REINVOICE, self::TRIGGER_DELETE, self::TRIGGER_JOURNAL_POSTING];
+    public const TRIGGERS = [self::TRIGGER_CREATE, self::TRIGGER_STATUS, self::TRIGGER_CONFIRMATION, self::TRIGGER_DELIVERY_NOTE, self::TRIGGER_BOOKING_PRINT, self::TRIGGER_REINVOICE, self::TRIGGER_DELETE, self::TRIGGER_JOURNAL_POSTING, self::TRIGGER_IMPORT];
 
     /** The triggers that log an event without a status change (from = to). */
-    private const EVENTS = [self::TRIGGER_REINVOICE, self::TRIGGER_DELETE];
+    private const EVENTS = [self::TRIGGER_REINVOICE, self::TRIGGER_DELETE, self::TRIGGER_IMPORT];
 
     public const REASON_LENGTH = 255;
 

@@ -61,6 +61,22 @@ final class OrderRefusedException extends OrderException
     /** A deletion needs its reason (ADR-054 decision 14). */
     public const REASON_REQUIRED = 'reason-required';
 
+    // The adoption of a closed legacy order (`OrderService::adoptClosed()`, ADR-043 addendum 2026-12-04).
+    /** The legacy number is no order number (below 1, or beyond the column). */
+    public const NUMBER_OUT_OF_RANGE = 'number-out-of-range';
+
+    /** The legacy number is held by an order that is not this import record (another origin, another reference). */
+    public const NUMBER_TAKEN = 'number-taken';
+
+    /** The status to adopt the order in is not an active status of phase `closed`. */
+    public const NOT_CLOSED_STATUS = 'not-closed-status';
+
+    /** The invoice to link is not posted (`final`) — a legacy order links only an adopted, posted invoice. */
+    public const INVOICE_NOT_POSTED = 'invoice-not-posted';
+
+    /** The invoice to link belongs to another customer than the order. */
+    public const INVOICE_OTHER_CUSTOMER = 'invoice-other-customer';
+
     public function __construct(public readonly string $reason, string $message, ?\Throwable $previous = null)
     {
         parent::__construct($message, 0, $previous);

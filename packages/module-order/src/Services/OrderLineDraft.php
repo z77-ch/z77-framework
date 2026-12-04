@@ -22,7 +22,11 @@ namespace Z77\Module\Order\Services;
  *   - `children` — lines printed beneath this one; only a priced top-level line carries them;
  *   - `code` — the line's short code (owner 2026-10-22, the wdv `shop_positions.code`): trimmed,
  *     '' / null = none, at most `SalesOrderLine::CODE_LENGTH` characters; stored, carried into the
- *     invoice, offered to the PDF rows — not printed by the framework's templates, no field yet.
+ *     invoice, offered to the PDF rows — not printed by the framework's templates, no field yet;
+ *   - `taxCode` / `revenueAccount` — ONLY for the adoption of a closed legacy order
+ *     (`OrderService::adoptClosed()`, ADR-043 addendum 2026-12-04): the legacy line's own tax code and
+ *     account, required on every priced line there (nothing is taken from an article). The live path
+ *     (`create()` / `update()`) takes both from the article (D3) and refuses a line that carries them.
  */
 final class OrderLineDraft
 {
@@ -38,6 +42,8 @@ final class OrderLineDraft
         public readonly array $children = [],
         public readonly ?int $id = null,
         public readonly ?string $code = null,
+        public readonly ?string $taxCode = null,
+        public readonly ?string $revenueAccount = null,
     ) {}
 
     /** An article line: quantity × the article's price unless one is typed. */
@@ -55,6 +61,6 @@ final class OrderLineDraft
     /** The same line with $children printed beneath it. */
     public function beneath(OrderLineDraft ...$children): self
     {
-        return new self($this->type, $this->variantId, $this->text, $this->quantity, $this->unit, $this->unitPrice, $this->discount, array_values($children), $this->id, $this->code);
+        return new self($this->type, $this->variantId, $this->text, $this->quantity, $this->unit, $this->unitPrice, $this->discount, array_values($children), $this->id, $this->code, $this->taxCode, $this->revenueAccount);
     }
 }

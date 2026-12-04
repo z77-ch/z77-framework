@@ -35,8 +35,10 @@ use Z77\Shared\Money\Money;
  *     the list only; null = the preview refuses the order as it stands (a line without tax code, …);
  *   - `invoice` — the booked invoice (D5: per ORDER, nullable, NOT unique — a later collective
  *     invoice points N orders at one invoice);
- *   - `sourceType` / `sourceRef` — the opaque origin (`backend` from the screen; an API or a
- *     subscription run later, plan §12);
+ *   - `sourceType` / `sourceRef` — the opaque origin (`backend` from the screen; `import` for an
+ *     adopted closed legacy order, ADR-043 addendum 2026-12-04; an API or a subscription run later,
+ *     plan §12);
+ *   - `stockExempt` — the order never moves stock (the adopted legacy order, {@see exemptFromStock()});
  *   - `notes` — an internal remark, never printed.
  *
  * The timestamps of quote, confirmation, delivery and invoicing are DERIVED from the status log
@@ -78,6 +80,9 @@ class SalesOrder
 
     /** The origin of an order captured on the backend screen. */
     public const SOURCE_BACKEND = 'backend';
+
+    /** The origin of a CLOSED legacy order adopted by `OrderService::adoptClosed()` (ADR-043 addendum 2026-12-04). */
+    public const SOURCE_IMPORT = 'import';
 
     /** Server-controlled — no setter; the database assigns it. */
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
@@ -186,6 +191,16 @@ class SalesOrder
 
     #[ORM\Column(name: 'delete_reason', length: self::DELETE_REASON_LENGTH, nullable: true)]
     private ?string $deleteReason = null;
+
+    /**
+     * The order never moves stock (ADR-043 addendum 2026-12-04): set once by `OrderService::adoptClosed()` for
+     * a legacy order whose goods left in the legacy system — `OrderService::syncStock()` sends nothing for it,
+     * on this write and on every later one (a move back to «Termin» reserves nothing either). Never cleared.
+     * The first piece of the owner's «erledigt, nicht lagerwirksam» for collective orders (P7b, not built).
+     * Migration `Version20261204100000`.
+     */
+    #[ORM\Column(name: 'stock_exempt', options: ['default' => false])]
+    private bool $stockExempt = false;
 
     /** Optimistic lock: every write names the version its caller saw (`OrderService`). */
     #[ORM\Version]
@@ -381,6 +396,14 @@ class SalesOrder
         $this->deletedBy    = $by;
         $this->deletedAt    = $at;
     }
+
+    /** Exempt from stock for good ({@see $stockExempt}) — only the adoption of a closed legacy order sets it. */
+    public function exemptFromStock(): void
+    {
+        $this->stockExempt = true;
+    }
+
+    public function isStockExempt(): bool { return $this->stockExempt; }
 
     public function isDeleted(): bool { return $this->deletedAt !== null; }
     public function getDeletedBy(): ?string { return $this->deletedBy; }

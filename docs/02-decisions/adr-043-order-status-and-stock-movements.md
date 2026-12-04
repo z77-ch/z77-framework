@@ -1,6 +1,6 @@
 # ADR-043 — Order status as data, and the stock movements it controls
 
-**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner)
+**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner); addendum 2026-12-04 (adopting closed legacy orders — approved by the owner)
 **Date:** 2026-09-21
 
 ---
@@ -495,3 +495,52 @@ behaviour and its name in the status master data stay.
    order ended WITHOUT goods movement and kept — a declined quote, a withdrawn order, the copy of
    an accepted quote — not only cancellations. The enum value stays `cancelled` (a name is a label,
    addendum 2026-10-16 point 1); the seed STATUS «Storniert» (code `cancelled`) stays a status of it.
+
+## Addendum 2026-12-04 — adopting closed legacy orders (approved by the owner)
+
+Approved by the owner on 2026-12-04, asked by a client project that imports 27k–50k CLOSED orders from
+a legacy system — invoiced and posted there; their invoices come in through debtor's
+`Invoice::adoptPosted()` (ADR-040 addendum 2026-12-04). It amends decision 11 (every write ends in the
+stock call) and the addenda 2026-10-15 (the closed default is the booking print's, the posting status
+the posting's), 2026-10-18 «positions» (every priced line an article, no lump sum) and 2026-10-20 (no
+status change once an invoice is linked) — for this ONE path; the live path keeps all of them. Where
+they differ for an adopted order, this addendum applies.
+
+1. **One path.** `OrderService::adoptClosed(OrderDraft, legacyNumber, statusCode, ?Invoice)` is the only
+   sanctioned import of an order past the live rules — no `create()` plus moves, no SQL. Origin
+   `source_type` = `import`, `source_ref` = the draft's reference, else the legacy number as a string.
+2. **Number.** The legacy number becomes the order number (1 … the INT column, else
+   `number-out-of-range`). In ONE unit of work the range `order` is RAISED to it first
+   (`NumberRangeRepository::raiseTo()`, never lowered — the lock `create()` takes first too), the
+   number is checked again under that lock, then the order is written: a later `create()` draws above
+   it, also after an import that broke off.
+3. **Idempotence.** The number held by an order with origin `import` and the same reference → that
+   order comes back, nothing written; held by any other order → `number-taken`. A re-run of an aborted
+   import is harmless.
+4. **Status.** Any ACTIVE status of phase `closed` — the default «Fakturiert» and the posting status
+   «Gebucht» included; the «print-only» / «posting-only» rules belong to the live path (`OrderStatuses::refusal()`
+   is not asked). Any other phase → `not-closed-status`. ONE log row with the new trigger `import`
+   (from = to = the status; «Verlauf»: «Importiert»). The column `change_trigger` is a VARCHAR — no migration.
+5. **Invoice.** Optional. When given it must be POSTED (`isPosted()`, `invoice-not-posted`) and belong to
+   the order's customer (`invoice-other-customer`); it is linked inside the service. Not unique (D5): a
+   legacy collective invoice is linked by every order it covered. Without an invoice the order
+   typically stands in «Erledigt». Afterwards the ordinary rules hold: a posted invoice locks the order.
+6. **Lines.** The legacy lines as billed — an import mode of the draft judgement, never a loosened live
+   rule: every priced line carries its own unit price, tax code and account (`OrderLineDraft::$taxCode`
+   / `$revenueAccount`, which the live path refuses — D3 stands); an article is referenced as given but
+   gives nothing (no price, text or tax from the article); free priced lines and lump sums (without a
+   quantity) are accepted; inactive contact, variants, payment target and terms pass as historic
+   references (decision 19); prices are in the order's price mode, nothing is converted. The customer
+   must be a debtor — the importer opens it first (addendum 2026-10-18 point 4).
+7. **Totals.** As `create()`: debtor's preview of the order (D11), null on a refusal — not the invoice's
+   totals, which may cover several orders.
+8. **Stock exemption.** The order is flagged `sales_order.stock_exempt` (migration
+   `Version20261204100000`); `adoptClosed()` makes NO stock call, and the one stock call (`syncStock()`)
+   sends nothing for such an order on ANY later write — an «Erledigt» order moved back to «Termin» by
+   hand reserves nothing. The goods left in the legacy system; the opening stock of P7b is counted, not
+   derived from orders. The flag is never cleared. It is also the first piece of the owner's later
+   «erledigt, nicht lagerwirksam» for collective orders (P7b) — nothing more of that is built here.
+9. **The legacy counter.** At the end of an import, `OrderService::raiseOrderNumbers(legacyCounter)`
+   raises the range `order` to the legacy system's counter when it stands above the highest adopted
+   number (orders deleted or never closed there) — its own unit of work, never lowers; the twin of
+   debtor's `raiseCustomerNumbers()` (owner 2026-12-04).
