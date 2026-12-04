@@ -30,7 +30,7 @@ SOURCE=/packages/module-backend/res/view/templates/partials/shell/topbar.tpl.php
 
 ## mental model
 
-The monorepo `z77-ch/z77-framework` is the single development source. On every push to `main`, `split.yml` copies each source directory into its own read-only repo `z77-ch/<name>`. There are **19 split targets**: every package under `packages/` (`kernel` — the foundation, Core/Shared/Persistence in one package —, the web modules, `persistence-doctrine`, the business modules, `module-mailing`, `-member`, `-api`, `kibot`) plus `docs` (the monorepo `docs/` published as `z77/docs`); `## packages` lists them. Client projects consume those split repos via Composer from Packagist. The split repos are never committed to directly — the monorepo is authoritative.
+The monorepo `z77-ch/z77-framework` is the single development source. On every push to `main`, `split.yml` copies each source directory into its own read-only repo `z77-ch/<name>`. There are **20 split targets**: every package under `packages/` (`kernel` — the foundation, Core/Shared/Persistence in one package —, the web modules, `persistence-doctrine`, the business modules, `module-mailing`, `-member`, `-api`, `kibot`) plus `docs` (the monorepo `docs/` published as `z77/docs`); `## packages` lists them. Client projects consume those split repos via Composer from Packagist. The split repos are never committed to directly — the monorepo is authoritative.
 
 - The **kernel** package ships three PSR-4 roots in one `composer.json` (`Z77\Core` → `core/src/`, `Z77\Shared` → `shared/src/`, `Z77\Persistence` → `persistence/src/`). They were merged because they are functionally inseparable and mutually cyclic — see ADR-023.
 - The web modules (`module-frontend`/`backend`/`dms`) each require only `z77/kernel` (`^2.0`). The business modules require each other and `z77/persistence-doctrine` (`## packages`); every `z77/*` require is `^2.0` — all packages move together on one version line.
@@ -60,6 +60,7 @@ What `packages/*` holds, as `split.yml` and each `composer.json` show it (checke
 | `z77/module-contact` | `z77-ch/module-contact`, 2.0.0 | kernel, persistence-doctrine |
 | `z77/module-mandator` | `z77-ch/module-mandator`, 2.0.0 | kernel, persistence-doctrine |
 | `z77/module-mailing` | `z77-ch/module-mailing`, 2.0.0 | kernel, persistence-doctrine |
+| `z77/module-newsletter` | `z77-ch/module-newsletter`, split since 2026-12-04, no tag yet | kernel, persistence-doctrine, mailing, dms, mandator |
 | `z77/module-article` | `z77-ch/module-article`, 2.0.0 | kernel, persistence-doctrine, vat, mandator |
 | `z77/module-financial` | `z77-ch/module-financial`, 2.0.0 | kernel, persistence-doctrine, vat, mandator |
 | `z77/module-debtor` | `z77-ch/module-debtor`, 2.0.0 | kernel, persistence-doctrine, vat, contact, mandator |
@@ -122,6 +123,7 @@ Changing the package alone changes nothing a browser sees.
 
 - When creating a new `z77-ch/<pkg>` target repo → MUST push an initial commit to `main` before the first split; an empty target repo breaks the split action (`git push` of a commit-less branch fails with `src refspec main does not match any`).
 - When adding a new package under `packages/` → MUST add its matrix entry to `split.yml`, create the repo `z77-ch/<package>` with an initial commit (rule above) and submit it to Packagist after the first green split; a published package MUST NOT require an unpublished one.
+- When creating a new `z77-ch/<pkg>` target repo → MUST add it to the repository access of the split token (secret `ACCESS_TOKEN`, a fine-grained token limited to selected repositories: the token owner's Settings → Developer settings → Fine-grained tokens → Edit → Repository access → Update) before the split runs; otherwise the matrix job fails with `Permission to z77-ch/<pkg>.git denied` (403) — re-run it with `gh run rerun <id> --failed` after the change (module-newsletter, 2026-12-04).
 - When adding a package that is required by, or requires, another `z77/*` package → MUST add `extra.branch-alias` (`dev-main` → `2.x-dev`, the current major) to its `composer.json`, or the `^2.0` constraints will not resolve from `dev-main`. A new major moves every alias and every `z77/*` constraint in one commit with the tag (release 2.0.0 bauplan Phase 1).
 - When adding a namespace to the foundation → MUST add it as another PSR-4 root inside `packages/kernel/composer.json` (nested dir like `core/src/`), MUST NOT create a new base package that would re-introduce a cycle with kernel (ADR-023).
 - When editing a split target repo directly → MUST NOT; the repo is read-only, changes MUST be made in `packages/<pkg>/` in the monorepo and pushed.
