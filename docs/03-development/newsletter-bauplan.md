@@ -94,6 +94,10 @@ value objects, token derivation and tamper refusal. Estimate 8–10 h.
 
 ### Stage 2 — rendering, preview, test mail
 
+**Added 2026-12-04 (ADR-062 addendum, owner):** the field kinds `date` / `multiselect` in the shared
+block schema + `select` checked against its options (kernel + content `editor.js`, content harnesses
+must stay green); normalized parameter values (addendum 4); the preview's transient recipient (addendum 8).
+
 **Open from stage 1:** a test mail from a draft has no frozen recipient row — decide which
 recipient id its `test` token derives from (a test row or a pseudo-row); `MailRenderContext`
 requires `recipient.newsletterId === newsletter.id`.
@@ -117,6 +121,9 @@ Harness: renderers (both halves, parity), preview = queued body, placeholder err
 image derivation. Estimate 14–16 h.
 
 ### Stage 3 — sending and the job
+
+**Added 2026-12-04 (ADR-062 addendum, owner):** `recipients-frozen` listeners before the first render
+(addendum 1); `Source\ChecksParameters` shown as blocking (addendum 2); `Newsletters::draft()` (addendum 5).
 
 - Freeze at the send click (`recipients-frozen`): live computation, dedupe by e-mail + reference,
   manual exclusions applied, suppression applied (`undeliverable` every kind, `unsubscribed`

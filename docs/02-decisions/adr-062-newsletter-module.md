@@ -1,6 +1,6 @@
 # ADR-062 — Newsletter: an own module on top of the outbox, four seams for project domains
 
-**Status:** `[APPROVED]` — owner decisions of 2026-12-04 (D1, D2, the staging door, closing,
+**Status:** `[APPROVED]` — addendum 2026-12-04 (questions of the first consuming project, owner); owner decisions of 2026-12-04 (D1, D2, the staging door, closing,
 role, S5), the rest decided by the framework session the same day after a critical review. The
 screens: three boards on the developer canvas (`Newsletter`, `NewsletterVersand`,
 `NewsletterAbonnenten`, palette Schwarz-Weiss) approved by the owner on 2026-12-04, with the
@@ -216,3 +216,43 @@ pattern) — a project registers without overriding a framework file.
 | `mail.redirectAllTo` as DEBUG only, or a release-local flag | Shared config makes DEBUG the same on both doors; a release flag is fail-open and moves with the release |
 | Disable «Senden» on a staging door | Simpler, but no full-send test before go-live (owner chose the redirected test send) |
 | Five-method listener interface | Every new event breaks implementers; one `handle(NewsletterEvent)` and unknown names ignored |
+
+## Addendum 2026-12-04 — questions of the first consuming project (approved by the owner)
+
+Asked by the first consuming project after building its own source against the stage-1 package.
+Everything here is ADDITIVE: no contract of v1 changes its signature.
+
+1. **`recipients-frozen` runs before the first render — guaranteed.** The freeze commits the
+   recipient rows, then every listener on `recipients-frozen` is called (same process, in
+   declaration order), and only THEN does the newsletter move to `sending` — no chunk is rendered
+   before the listeners returned. A listener still cannot stop a send (a throw is logged and
+   changes nothing); a recipient whose project data is missing is stopped by the project's BLOCK
+   throwing for that recipient («nicht versendbar: …»).
+2. **A source may check its parameters** — an optional second interface
+   `Source\ChecksParameters::problems(array $parameters): list<string>` (German sentences). The
+   draft's recipient card and the send dialog show them as BLOCKING errors. A source without it
+   keeps working; a throw from `recipients()` is shown the same way («Empfängerliste konnte nicht
+   berechnet werden: …») and blocks the send.
+3. **Two more field kinds in the shared block schema** (kernel `BlockSchemaValidator` and the
+   content `editor.js` — content blocks gain them too): `date` (stored `Y-m-d`) and `multiselect`
+   (stored `list<string>`, each value checked against `options`). For both kinds the server
+   checks the value; a plain `select` is checked against its options from now on as well.
+4. **Parameter values reach `recipients(array)` / `problems(array)` normalized**, as the schema
+   stores them after validation: `text` / `url` / `select` / `date` → `string` (`''` when empty),
+   `bool` → `bool`, `document` → `int` or `null`, `list` / `multiselect` → `list`; a key the
+   stored row lacks gets the field's default. A source never parses form input.
+5. **A draft can be created from project code** — `Newsletters::draft(...)` (a project job such as a
+   weekly mailing: a new draft from a template or the last newsletter, with source key and
+   parameters; actor named by the caller); the exact signature is fixed in stage 3. The operator
+   still checks and sends it — no automatic send.
+6. **Not built: re-including a recipient the source excluded** (owner) — the source's
+   `excludedReason` is final (for a marketing source it is the consent).
+7. **Feedback after a capability POST** (pattern, no new API): on success the POST answers 303 to
+   its stateless GET page, which shows the state from the database (the saved order, «abgemeldet»);
+   a display-only query flag such as `?gespeichert=1` may choose the sentence — it authorises
+   nothing. On a validation error the POST re-renders the form with the errors (422), no redirect.
+   No session, no flash message.
+8. **The preview of a draft renders for a TRANSIENT recipient** from the live list («Vorschau als …»,
+   the first one by default): a `RecipientView` with the candidate's e-mail, name, language,
+   reference and values, `id` 0 and the draft's `newsletterId`. A block must not rely on the id;
+   the test token for it is fixed in stage 2 (bauplan, open from stage 1).
