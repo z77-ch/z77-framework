@@ -15,7 +15,11 @@
  *     the divider and the company (name, address line, contact line) — none without a company;
  *   - (D) the text half (`HtmlToText`): fact line, text, closing and company read as lines and
  *     paragraphs; no extra URL;
- *   - (E) `MailCompany`: the line join, the registry (one source; two refused loud).
+ *   - (E) `MailCompany`: the line join, the registry (one source; two refused loud);
+ *   - (G) `EmailService::documentMail()`: subject, fact line and text byte for byte (no database —
+ *     the record lookup answers «none»);
+ *   - (H) `Placeholders` (ADR-062, shared with the newsletter): one pass, known names only, the text /
+ *     HTML / subject forms, the names a text uses.
  *
  * Run: php tests/mail-standard.php
  */
@@ -175,6 +179,59 @@ check('F2 the operator\'s record keeps `facts` (snake_case key, round trip); the
 $editor = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/view/templates/Service/EmailSettingsController/documentEdit.tpl.php');
 check('F3 the editor (Service › E-Mail › Beleg-Mails) offers «Faktenzeile» per language (`facts[<lang>]`) and says the text opens with {briefanrede} without greeting formula or signature',
     str_contains($editor, 'name="facts[<?= e($language) ?>]"') && str_contains($editor, 'Faktenzeile') && str_contains($editor, '{briefanrede}') && str_contains($editor, 'Gruss und Unterschrift gehören nicht hinein'));
+
+// ── G. documentMail(): the filled texts, byte for byte ───────────────────
+
+echo "G. EmailService::documentMail() — subject, fact line and text, byte for byte\n";
+// No database here: the operator's record lookup answers «none», so the declaration below applies.
+\Z77\Core\DI::getInstance(true)->set('UnifiedEntityManager', new class {
+    public function getRepository(string $class): object
+    {
+        return new class {
+            public function findByKind(string $kind): ?object { return null; }
+        };
+    }
+}, true);
+$sampleKinds = new \Z77\Shared\Mail\DocumentMailKinds(['sample' => [
+    'label'   => 'Muster',
+    'subject' => ['de' => ' Rechnung {nummer} — {absender} '],
+    'facts'   => ['de' => 'Rechnung {nummer} · {betrag} · Termin {termin} · {leer}{auch} · {unbekannt}'],
+    'body'    => ['de' => "{briefanrede}\n\nDie Rechnung {nummer} liegt bei.\r\n{anzeigename}\n  {leer} {Gross}  \n"
+        . "Zeile mit {leer} Text\n{leer}{unbekannt}\n\nGruss\n{absender}\n"],
+]]);
+$sampleValues = [
+    'nummer' => '26100012', 'absender' => "Muster \r\n AG", 'betrag' => 'CHF 640.00', 'termin' => '', 'leer' => '',
+    'auch' => ' ', 'Gross' => ' ', 'anzeigename' => '', 'briefanrede' => 'Liebe {nummer} & <Lulu>',
+];
+$sample = (new \Z77\Shared\Mail\EmailService())->documentMail('sample', 'en', $sampleValues, $sampleKinds);
+check('G1 the subject: one pass, line breaks of a value flattened, trimmed',
+    $sample['subject'] === 'Rechnung 26100012 — Muster AG', json_encode($sample['subject'], JSON_UNESCAPED_UNICODE));
+check('G2 the fact line: a segment whose placeholders all came back empty goes («Termin {termin}», «{leer}{auch}»), an unknown placeholder stays as written',
+    $sample['facts'] === 'Rechnung 26100012 · CHF 640.00 · {unbekannt}', json_encode($sample['facts'], JSON_UNESCAPED_UNICODE));
+check('G3 the text: a line of nothing but placeholders that all came back empty goes, a line with text stays, a value\'s {x} is not replaced again, a value\'s line breaks stay, nothing escaped; German for a language without its own text',
+    $sample['body'] === "Liebe {nummer} & <Lulu>\n\nDie Rechnung 26100012 liegt bei.\nZeile mit  Text\n{unbekannt}\n\nGruss\nMuster \r\n AG"
+    && $sample['language'] === 'de', json_encode($sample, JSON_UNESCAPED_UNICODE));
+
+// ── H. Placeholders: the shared replacement ──────────────────────────────
+
+echo "H. Placeholders — one pass, known names, text / HTML / subject, the names a text uses\n";
+$fill = new \Z77\Shared\Mail\Placeholders(['vorname' => 'Lulu {nachname}', 'nachname' => 'Muster', 'firma' => "A&B <AG>\n'Zug'", 'leer' => '']);
+check('H1 one pass: a value holding {x} is not replaced again, in every form',
+    $fill->text('{vorname} {nachname}') === 'Lulu {nachname} Muster' && $fill->html('<p>{vorname}</p>') === '<p>Lulu {nachname}</p>'
+    && $fill->subject('{vorname}') === 'Lulu {nachname}');
+check('H2 known names only: a placeholder without a value stays as written; case counts for the name',
+    $fill->text('{unbekannt} {Vorname} {vorname}') === '{unbekannt} {Vorname} Lulu {nachname}');
+$html = $fill->html('<a title="{firma}">{firma}</a>{leer}');
+check('H3 HTML: every value escaped (& < > " \'), the markup around it untouched, a value\'s line break kept',
+    $html === "<a title=\"A&amp;B &lt;AG&gt;\n&#039;Zug&#039;\">A&amp;B &lt;AG&gt;\n&#039;Zug&#039;</a>"
+    && (new \Z77\Shared\Mail\Placeholders(['x' => "a\xFFb"]))->html('{x}') === "a\u{FFFD}b", json_encode($html));
+check('H4 text: a line of nothing but placeholders that all came back empty goes; a line with own text, an unknown or a filled placeholder stays; "\r\n" → "\n"; values as given',
+    $fill->text("Hallo {vorname}\r\n {leer}  {leer} \nmit {leer} Text\n{leer}{unbekannt}\n{firma}\n{leer}{nachname}")
+        === "Hallo Lulu {nachname}\nmit  Text\n{unbekannt}\nA&B <AG>\n'Zug'\nMuster");
+check('H5 subject: a value\'s line breaks flattened to one space, the value and the result trimmed',
+    (new \Z77\Shared\Mail\Placeholders(['a' => "  eins \r\n\r\n zwei\n", 'b' => '']))->subject(' {a} — {b} ') === 'eins zwei —');
+check('H6 names: each once, in order of appearance, known or not, case kept; no name, no list',
+    \Z77\Shared\Mail\Placeholders::names('{b} {a-1} {B} {b} {x_y} { c } {} {ä}') === ['b', 'a-1', 'B', 'x_y'] && \Z77\Shared\Mail\Placeholders::names('nichts') === []);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
