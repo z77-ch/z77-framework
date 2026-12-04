@@ -10,6 +10,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Jobs\JobQueue;
 use Z77\Shared\Mail\EmailMessage;
 use Z77\Shared\Mail\EmailService;
+use Z77\Shared\Mail\MailDoor;
 use Z77\Shared\Mail\Message;
 
 /**
@@ -25,11 +26,24 @@ use Z77\Shared\Mail\Message;
  *   - {@see queue()} — one draft, a batch of one;
  *   - {@see retry()} / {@see cancel()} — the operator's two corrections, each
  *     a conditional transition ({@see OutboxMailRepository});
+ *   - {@see cancelWaiting()} — the waiting mails of given sources, for a
+ *     caller that withdraws what it queued (a closed newsletter);
  *   - {@see counts()} and {@see isJobQueued()} for the screen.
  *
  * Validation reuses the kernel `Message` rules (address syntax, no CR/LF in a
  * header) by feeding the values through a throwaway `Message` — the same
  * checks the job's real `Message` will apply, asked before anything is stored.
+ *
+ * The REDIRECT (ADR-062 decision 12) is decided here, at queue time, and
+ * stamped on the row: a draft with `withRedirect()` goes to that address; any
+ * other draft asks the {@see MailDoor} — on a non-production door (staging
+ * host, DEBUG) it goes to `redirectAllTo` of the mail config, and without that
+ * key it is refused. A redirected row keeps the address it was meant for in
+ * `intended_recipient` and its subject says so (`[Test → <original>] `). A
+ * draft has no Cc / Bcc, so the test inbox is the ONLY envelope recipient; a
+ * Reply-To or sender identity stays (it receives nothing unless someone
+ * answers). In-request mail (a login code, sent at once, never queued) does
+ * not pass here and is not redirected.
  */
 final class OutboxService
 {
@@ -46,6 +60,7 @@ final class OutboxService
         private ?AttachmentProviders $providers = null,
         private ?EmailService $emailService = null,
         private ?JobQueue $jobs = null,
+        private ?MailDoor $door = null,
     ) {
     }
 
@@ -88,10 +103,12 @@ final class OutboxService
         $now     = new \DateTimeImmutable();
         $actor   = mb_substr(trim($actor) !== '' ? trim($actor) : 'system', 0, OutboxMail::ACTOR_LENGTH);
         foreach (array_values($drafts) as $draft) {
+            $to       = trim($draft->to);
+            $redirect = $this->redirectOf($draft);
             $rows[] = new OutboxMail(
-                trim($draft->to),
+                $redirect !== '' ? $redirect : $to,
                 trim($draft->toName),
-                trim($draft->subject),
+                $redirect !== '' ? self::testSubject($to, trim($draft->subject)) : trim($draft->subject),
                 $this->htmlOf($draft),
                 $draft->text,
                 trim($draft->replyTo),
@@ -105,6 +122,8 @@ final class OutboxService
                 $draft->sender !== null ? $draft->senderUserId : null,
                 $draft->sender?->name ?? '',
                 $draft->sender?->email ?? '',
+                $draft->listUnsubscribe,
+                $redirect !== '' ? $to : '',
             );
         }
 
@@ -147,6 +166,20 @@ final class OutboxService
         }
 
         return $this->mails()->fresh($id) ?? throw new OutboxStateException('E-Mail nicht gefunden.');
+    }
+
+    /**
+     * Cancels the WAITING (`queued`) mails of exactly these sources (ADR-062 decision 12) — a
+     * newsletter that is closed withdraws what it has not sent yet. A mail the job has already
+     * claimed (`sending`) or finished stays as it is (history). One conditional UPDATE, in the
+     * caller's unit of work when there is one. An empty list cancels nothing.
+     *
+     * @param list<string> $sources exact `source` values, e.g. `newsletter:5/12`
+     * @return int how many mails were cancelled
+     */
+    public function cancelWaiting(array $sources): int
+    {
+        return $this->mails()->cancelQueuedOf($sources);
     }
 
     /** @return array<string, int> state => rows, every state present */
@@ -215,6 +248,27 @@ final class OutboxService
             $problems[] = 'Betreff darf keinen Zeilenumbruch enthalten.';
         }
 
+        $redirect = trim($draft->redirect);
+        if ($redirect !== '') {
+            // A stamp decided earlier (the newsletter's send click) — the door is not asked.
+            if (!self::isAddress($redirect)) {
+                $problems[] = "Ungültige Umleitungsadresse «{$redirect}».";
+            }
+        } elseif (!$this->door()->isProduction()) {
+            $redirectAllTo = $this->door()->redirectAllTo();
+            if ($redirectAllTo === '') {
+                $problems[] = 'Auf dieser Tür (Testbetrieb) ist kein Versand möglich: mail.redirectAllTo ist nicht gesetzt.';
+            } elseif (!self::isAddress($redirectAllTo)) {
+                $problems[] = "Auf dieser Tür (Testbetrieb) ist kein Versand möglich: mail.redirectAllTo «{$redirectAllTo}» ist keine gültige Adresse.";
+            }
+        }
+
+        if ($draft->listUnsubscribe !== '') {
+            foreach ($this->listUnsubscribeProblems($draft->listUnsubscribe) as $problem) {
+                $problems[] = $problem;
+            }
+        }
+
         if (trim($draft->replyTo) !== '') {
             try {
                 $probe->replyTo($draft->replyTo);
@@ -278,6 +332,66 @@ final class OutboxService
         return $problems;
     }
 
+    /**
+     * The address $draft goes to INSTEAD of its recipient, '' when it goes to the recipient: its
+     * own redirect stamp, else — on a non-production door — `redirectAllTo` (checked by problems()).
+     */
+    private function redirectOf(OutboxDraft $draft): string
+    {
+        if (trim($draft->redirect) !== '') {
+            return trim($draft->redirect);
+        }
+
+        return $this->door()->isProduction() ? '' : $this->door()->redirectAllTo();
+    }
+
+    /** «[Test → anna@example.ch] Herbstangebot», cut to the column. */
+    private static function testSubject(string $intended, string $subject): string
+    {
+        return mb_substr('[Test → ' . $intended . '] ' . $subject, 0, OutboxMail::SUBJECT_LENGTH);
+    }
+
+    /**
+     * The `List-Unsubscribe` URL: what `Message` accepts (absolute https, no unsafe character),
+     * the column's length, and the installation's canonical host — a mailbox provider POSTs to it
+     * without asking the reader, so it must never point anywhere else.
+     *
+     * @return list<string>
+     */
+    private function listUnsubscribeProblems(string $url): array
+    {
+        try {
+            (new Message())->listUnsubscribe($url);
+        } catch (\InvalidArgumentException) {
+            return ['Ungültiger Abmeldelink (List-Unsubscribe): nur eine absolute https-Adresse ohne Leer- und Steuerzeichen.'];
+        }
+        if (strlen($url) > OutboxMail::LIST_UNSUBSCRIBE_LENGTH) {
+            return ['Abmeldelink (List-Unsubscribe) ist zu lang.'];
+        }
+        $canonical = $this->door()->canonicalHost();
+        if ($canonical === '') {
+            return ['Abmeldelink (List-Unsubscribe) nicht möglich: Die Installation hat keine canonicalBaseUrl (config/client/systemConfig.inc.php).'];
+        }
+        $port = parse_url($url, PHP_URL_PORT);
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST)) . (is_int($port) ? ':' . $port : '');
+        if ($host !== $canonical) {
+            return ["Der Abmeldelink (List-Unsubscribe) muss auf «{$canonical}» zeigen, nicht auf «{$host}»."];
+        }
+
+        return [];
+    }
+
+    private static function isAddress(string $address): bool
+    {
+        try {
+            (new Message())->to($address);
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        return strlen($address) <= OutboxMail::EMAIL_LENGTH;
+    }
+
     private function htmlOf(OutboxDraft $draft): string
     {
         if (!$draft->hasTemplate()) {
@@ -307,5 +421,10 @@ final class OutboxService
     private function jobs(): JobQueue
     {
         return $this->jobs ??= new JobQueue($this->em);
+    }
+
+    private function door(): MailDoor
+    {
+        return $this->door ??= MailDoor::current();
     }
 }

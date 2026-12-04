@@ -27,7 +27,7 @@
 </ul>
 
 <h3>Wenn eine E-Mail scheitert</h3>
-<p>Antwortet der Mailserver mit einem Fehler, versucht es das System in der Grundeinstellung nach 5 und nach 15 Minuten nochmals; nach dem dritten Fehlschlag ist die E-Mail <strong>fehlgeschlagen</strong>. Eine ungültige Empfängeradresse scheitert sofort («Nicht versendbar»). Brach ein Versand mittendrin ab (z.B. Serverabsturz), steht die E-Mail mit «Versand unterbrochen» unter Fehlgeschlagen und wird nie von selbst nochmals gesendet — ob sie hinausging, ist unbekannt; prüfe das, bevor du sie erneut sendest. Fehlgeschlagene E-Mails und solche, die seit über einer Stunde warten, meldet auch die Übersicht.</p>
+<p>Antwortet der Mailserver mit einem Fehler, versucht es das System in der Grundeinstellung nach 5 und nach 15 Minuten nochmals; nach dem dritten Fehlschlag ist die E-Mail <strong>fehlgeschlagen</strong>. Eine ungültige Empfängeradresse scheitert sofort («Nicht versendbar»), ebenso eine E-Mail, deren Empfänger oder Inhalt der Mailserver endgültig ablehnt («Vom Mailserver dauerhaft abgelehnt», z.B. Postfach unbekannt) — ein neuer Versuch würde gleich abgelehnt. Brach ein Versand mittendrin ab (z.B. Serverabsturz), steht die E-Mail mit «Versand unterbrochen» unter Fehlgeschlagen und wird nie von selbst nochmals gesendet — ob sie hinausging, ist unbekannt; prüfe das, bevor du sie erneut sendest. Fehlgeschlagene E-Mails und solche, die seit über einer Stunde warten, meldet auch die Übersicht.</p>
 
 <h3>Warum nichts hinausgeht</h3>
 <p>Solange E-Mails warten, nennt ein Hinweis über der Liste den Grund, wenn der Versand stockt:</p>
@@ -36,6 +36,9 @@
     <li><strong>Der Versand ist nicht eingereiht</strong> — <strong>Versand starten</strong> reiht den Job ein; er beginnt beim nächsten Cron-Lauf.</li>
     <li><strong>Der Cron-Lauf ist nicht mehr gelaufen</strong> — der Server stösst die Hintergrund-Jobs nicht mehr an (Service › Jobs); das muss der Entwickler oder Hoster beheben.</li>
 </ul>
+
+<h3>Testbetrieb</h3>
+<p>Wird eine E-Mail nicht über die eigentliche Adresse der Website eingereiht (z.B. über die Testumgebung) oder ist der Debug-Modus an, geht sie nicht an den Empfänger, sondern an die Test-Adresse aus <code>config/client/mail.inc.php</code> (<code>redirectAllTo</code>, richtet der Entwickler ein). Die Liste zeigt dann «Test-Adresse (für eigentlicher Empfänger)», der Betreff beginnt mit «[Test → …]». Ohne Test-Adresse lässt sich dort nichts einreihen.</p>
 
 <h3>Suchen und sortieren</h3>
 <p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte (Erstellt, Empfänger, Betreff, Quelle); ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. <strong>Quelle</strong> sagt, welcher Teil des Systems die E-Mail ausgelöst hat (z.B. <code>invoice:123</code> = Rechnung), <strong>Versuche</strong> wie oft das System sie schon zu senden versucht hat. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>

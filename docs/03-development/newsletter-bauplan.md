@@ -1,6 +1,8 @@
 # Build plan — module «newsletter» (mailing step 4)
 
-**Status:** `[PLAN]` — 2026-12-04. Decisions in
+**Status:** `[PLAN]` — 2026-12-04; **stage 0 built 2026-12-04** (0a–0g, groups `mail` and `content`
+green on the merged tree; open: the owner's look at the page editor after 0f, `content.md` pending).
+Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
 **Date:** 2026-12-04

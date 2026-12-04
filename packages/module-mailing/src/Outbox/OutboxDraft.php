@@ -47,6 +47,8 @@ final class OutboxDraft
         public readonly string $source = '',
         public readonly ?SenderIdentity $sender = null,
         public readonly ?int $senderUserId = null,
+        public readonly string $listUnsubscribe = '',
+        public readonly string $redirect = '',
     ) {
     }
 
@@ -111,6 +113,27 @@ final class OutboxDraft
         return $this->copy(['sender' => $sender, 'senderUserId' => $userId]);
     }
 
+    /**
+     * The one-click unsubscribe link (ADR-062 decision 12): `List-Unsubscribe` +
+     * `List-Unsubscribe-Post` on the sent mail. An absolute https URL on the installation's
+     * canonical host — {@see OutboxService::problems()} refuses anything else.
+     */
+    public function withListUnsubscribe(string $url): self
+    {
+        return $this->copy(['listUnsubscribe' => $url]);
+    }
+
+    /**
+     * Send to $address instead of the recipient — the redirect STAMP a caller decided earlier
+     * (the newsletter at the send click, ADR-062 decision 12). A draft carrying one is redirected
+     * to it on every door and never asks the {@see \Z77\Shared\Mail\MailDoor}; without one the
+     * outbox asks the door at queue time.
+     */
+    public function withRedirect(string $address): self
+    {
+        return $this->copy(['redirect' => $address]);
+    }
+
     public function hasTemplate(): bool
     {
         return $this->template !== '';
@@ -124,7 +147,7 @@ final class OutboxDraft
         return new self(
             $v['to'], $v['toName'], $v['subject'], $v['html'], $v['text'], $v['template'],
             $v['templateNameSpace'], $v['context'], $v['replyTo'], $v['language'], $v['attachments'], $v['source'],
-            $v['sender'], $v['senderUserId'],
+            $v['sender'], $v['senderUserId'], $v['listUnsubscribe'], $v['redirect'],
         );
     }
 }

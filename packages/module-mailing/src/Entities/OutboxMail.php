@@ -31,6 +31,12 @@ use Z77\Shared\Attributes\Entity;
  *     of the sender identity he sent as (`sender_name`, `sender_email`) — the
  *     From's display name and the Reply-To at send time, and «Ausgelöst von» on
  *     the screen; all empty for a mail without a person (the account alone);
+ *   - a REDIRECT (ADR-062 decision 12): queued on a non-production door (or with
+ *     a redirect stamp), `recipient_email` is the test inbox the mail goes to and
+ *     `intended_recipient` the address it was meant for — shown on the screen, ''
+ *     for every ordinary mail; the subject then carries `[Test → <original>] `;
+ *   - the one-click UNSUBSCRIBE link (`list_unsubscribe`, '' when none) the sent
+ *     mail announces in `List-Unsubscribe`;
  *   - WHERE it came from: `source` (opaque, `invoice:123`, `newsletter:5`) and
  *     `batchId` (one «send» action = one batch) — for grouping on the screen
  *     and for the later document and newsletter steps;
@@ -70,6 +76,7 @@ class OutboxMail
     public const SOURCE_LENGTH   = 128;
     public const BATCH_LENGTH    = 32;
     public const ERROR_LENGTH    = 500;
+    public const LIST_UNSUBSCRIBE_LENGTH = 500;
 
     /** MEDIUMTEXT on MySQL / MariaDB (16 MiB) — a rendered mail with inline styles fits with room. */
     public const HTML_LENGTH = 16777215;
@@ -92,6 +99,10 @@ class OutboxMail
     #[ORM\Column(name: 'recipient_name', length: self::NAME_LENGTH)]
     private string $recipientName;
 
+    /** The address a REDIRECTED mail was meant for (`recipient_email` is then the test inbox); '' = not redirected. */
+    #[ORM\Column(name: 'intended_recipient', length: self::EMAIL_LENGTH, options: ['default' => ''])]
+    private string $intendedRecipient = '';
+
     #[ORM\Column(name: 'reply_to', length: self::EMAIL_LENGTH)]
     private string $replyTo;
 
@@ -109,6 +120,10 @@ class OutboxMail
 
     #[ORM\Column(length: self::SUBJECT_LENGTH)]
     private string $subject;
+
+    /** The one-click unsubscribe URL (`List-Unsubscribe`); '' = none. */
+    #[ORM\Column(name: 'list_unsubscribe', length: self::LIST_UNSUBSCRIBE_LENGTH, options: ['default' => ''])]
+    private string $listUnsubscribe = '';
 
     #[ORM\Column(name: 'html_body', type: Types::TEXT, length: self::HTML_LENGTH)]
     private string $htmlBody;
@@ -174,7 +189,11 @@ class OutboxMail
         ?int $senderUserId = null,
         string $senderName = '',
         string $senderEmail = '',
+        string $listUnsubscribe = '',
+        string $intendedRecipient = '',
     ) {
+        $this->listUnsubscribe   = $listUnsubscribe;
+        $this->intendedRecipient = $intendedRecipient;
         $this->senderUserId   = $senderUserId;
         $this->senderName     = $senderName;
         $this->senderEmail    = $senderEmail;
@@ -199,6 +218,8 @@ class OutboxMail
     public function getCreatedBy(): string { return $this->createdBy; }
     public function getRecipientEmail(): string { return $this->recipientEmail; }
     public function getRecipientName(): string { return $this->recipientName; }
+    public function getIntendedRecipient(): string { return $this->intendedRecipient; }
+    public function getListUnsubscribe(): string { return $this->listUnsubscribe; }
     public function getReplyTo(): string { return $this->replyTo; }
     public function getSenderUserId(): ?int { return $this->senderUserId; }
     public function getSenderName(): string { return $this->senderName; }
@@ -240,9 +261,20 @@ class OutboxMail
         return $this->senderName === '' ? $this->senderEmail : $this->senderName . ' <' . $this->senderEmail . '>';
     }
 
-    /** «Max Muster <max@example.ch>» or the bare address — for the screen. */
+    /** Whether the mail goes to a test inbox instead of its recipient (ADR-062 decision 12). */
+    public function isRedirected(): bool
+    {
+        return $this->intendedRecipient !== '';
+    }
+
+    /**
+     * «Max Muster <max@example.ch>» or the bare address — for the screen; a redirected mail
+     * names both: «test@example.ch (für max@example.ch)».
+     */
     public function recipientLabel(): string
     {
-        return $this->recipientName === '' ? $this->recipientEmail : $this->recipientName . ' <' . $this->recipientEmail . '>';
+        $label = $this->recipientName === '' ? $this->recipientEmail : $this->recipientName . ' <' . $this->recipientEmail . '>';
+
+        return $this->isRedirected() ? $label . ' (für ' . $this->intendedRecipient . ')' : $label;
     }
 }

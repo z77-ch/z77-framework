@@ -8,6 +8,7 @@ use Z77\Module\Mailing\Repositories\OutboxMailRepository;
 use Z77\Shared\Mail\HtmlToText;
 use Z77\Shared\Mail\Mailer;
 use Z77\Shared\Mail\Message;
+use Z77\Shared\Mail\SmtpReplyException;
 
 /**
  * Sends ONE outbox mail — the job's inner step, kept apart so the job reads as
@@ -24,6 +25,11 @@ use Z77\Shared\Mail\Message;
  *   - delivered to the transport → `sent`;
  *   - the row can never be sent (an address or header `Message` refuses — only
  *     possible for a row written around the service) → `failed` at once;
+ *   - the SMTP server refused THIS mail for good — a 5xx to `RCPT TO` or to the
+ *     end of `DATA` ({@see SmtpReplyException::isPermanentRefusal()},
+ *     MAILING-CLASSIFY-001) → `failed` at once, the reply as the reason: a
+ *     retry would be refused the same way. A 5xx anywhere else (greeting, EHLO,
+ *     AUTH, MAIL FROM) is the account's problem and hits every mail — a retry;
  *   - anything else (transport refused, connection, an attachment provider
  *     threw) → one attempt more; `queued` again with `next_attempt_at` from
  *     the backoff (`retryMinutes`), or `failed` once `maxAttempts` is reached.
@@ -75,6 +81,11 @@ final class OutboxSender
             $this->mailer->send($message);
         } catch (\Throwable $e) {
             $error    = $e->getMessage() !== '' ? $e->getMessage() : get_class($e);
+            if ($e instanceof SmtpReplyException && $e->isPermanentRefusal()) {
+                $this->mails->markFailed($id, 'Vom Mailserver dauerhaft abgelehnt: ' . $error);
+
+                return self::FAILED;
+            }
             $failures = $mail->getAttempts() + 1;
             if ($failures >= $this->settings->maxAttempts) {
                 $this->mails->markFailed($id, $error);
@@ -103,6 +114,9 @@ final class OutboxSender
             $message->fromName($mail->getSenderName())->replyTo($mail->getSenderEmail(), $mail->getSenderName());
         } elseif ($mail->getReplyTo() !== '') {
             $message->replyTo($mail->getReplyTo());
+        }
+        if ($mail->getListUnsubscribe() !== '') {
+            $message->listUnsubscribe($mail->getListUnsubscribe());
         }
         $html = $mail->getHtmlBody();
         $text = $mail->getTextBody() !== '' ? $mail->getTextBody() : ($html !== '' ? (new HtmlToText())->convert($html) : '');

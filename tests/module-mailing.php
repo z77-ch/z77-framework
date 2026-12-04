@@ -35,6 +35,12 @@
  *   - (P) inside a unit of work already marked rollback-only every transition
  *     refuses before any statement (DOCTRINE-TX-008), the outer run() still
  *     rolls back, the next unit of work and the job outside one are unchanged.
+ *   - (Q) List-Unsubscribe: the Message rule, both headers when set and none
+ *     when unset, problems() (https, canonical host, length), the sent mail;
+ *   - (R) cancelWaiting(): the queued rows of exactly the given sources;
+ *   - (S) a 5xx to RCPT TO / the end of DATA fails at once, a 535 at AUTH
+ *     keeps the retries — over the wire against a scripted SMTP child process
+ *     (MAILING-CLASSIFY-001).
  *
  * Run: php tests/module-mailing.php
  * Needs vendor/ with Doctrine, a reachable MariaDB, credentials in
@@ -293,6 +299,8 @@ check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : 
 $executed = $db->fetchFirstColumn('SELECT version FROM schema_migration');
 check('A4 Version20261022170000 ran', in_array('Z77\\Module\\Mailing\\Migrations\\Version20261022170000', $executed, true), implode(', ', $executed));
 check('A4b Version20261023100000 ran (the sender identity, 2026-10-23)', in_array('Z77\\Module\\Mailing\\Migrations\\Version20261023100000', $executed, true), implode(', ', $executed));
+check('A4c Version20261204100000 (list_unsubscribe) and Version20261204110000 (intended_recipient) ran (ADR-062 decision 12)',
+    in_array('Z77\\Module\\Mailing\\Migrations\\Version20261204100000', $executed, true) && in_array('Z77\\Module\\Mailing\\Migrations\\Version20261204110000', $executed, true), implode(', ', $executed));
 $info = $db->fetchAssociative('SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$dbName, 'mail_outbox']);
 check('A5 mail_outbox is utf8mb4_unicode_ci and InnoDB although the database default is general_ci',
     ($info['TABLE_COLLATION'] ?? '') === 'utf8mb4_unicode_ci' && ($info['ENGINE'] ?? '') === 'InnoDB');
@@ -308,7 +316,7 @@ check('A8 NO foreign key — the source reference is opaque', $fks === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A9 a second migrate is a no-op', $code === 0 && str_contains($out, 'Already at the latest version'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Mailing\\Migrations']);
-check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 2, trim($out));
+check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 4, trim($out));
 check('A11 the migrations are expand-only: no DROP outside down()', (function () use ($package): bool {
     foreach (glob($package . '/res/migrations/Version*.php') as $file) {
         $s = (string) file_get_contents($file);
@@ -322,6 +330,12 @@ check('A12 the sender columns (2026-10-23): sender_user_id INT NULL, sender_name
         return ($c['sender_user_id']['IS_NULLABLE'] ?? '') === 'YES' && str_starts_with((string) ($c['sender_user_id']['COLUMN_TYPE'] ?? ''), 'int')
             && ($c['sender_name']['COLUMN_TYPE'] ?? '') === 'varchar(190)' && ($c['sender_name']['IS_NULLABLE'] ?? '') === 'NO'
             && ($c['sender_email']['COLUMN_TYPE'] ?? '') === 'varchar(254)' && ($c['sender_email']['IS_NULLABLE'] ?? '') === 'NO';
+    })());
+check('A13 list_unsubscribe VARCHAR(500) and intended_recipient VARCHAR(254), both NOT NULL DEFAULT \'\' (an older release keeps queueing)',
+    (function () use ($db, $dbName): bool {
+        $c = $db->fetchAllAssociativeIndexed('SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME IN (?, ?)', [$dbName, 'mail_outbox', 'list_unsubscribe', 'intended_recipient']);
+        return ($c['list_unsubscribe']['COLUMN_TYPE'] ?? '') === 'varchar(500)' && ($c['list_unsubscribe']['IS_NULLABLE'] ?? '') === 'NO' && ($c['list_unsubscribe']['COLUMN_DEFAULT'] ?? '') === "''"
+            && ($c['intended_recipient']['COLUMN_TYPE'] ?? '') === 'varchar(254)' && ($c['intended_recipient']['IS_NULLABLE'] ?? '') === 'NO' && ($c['intended_recipient']['COLUMN_DEFAULT'] ?? '') === "''";
     })());
 
 // ── B. settings ──────────────────────────────────────────────────────────
@@ -994,7 +1008,171 @@ check('P5 the next unit of work works: cancel() inside a fresh run() commits',
 check('P6 outside a unit of work nothing changed: failInterrupted() writes as before', $repo()->failInterrupted('x') === 1 && $stateOf($ps) === 'failed');
 $repoSource = (string) file_get_contents($package . '/src/Repositories/OutboxMailRepository.php');
 check('P7 source guard: every write statement of OutboxMailRepository is preceded by the refusal (one guard call per executeStatement)',
-    substr_count($repoSource, '->executeStatement(') === substr_count($repoSource, '$this->refuseWhenRollbackOnly(') && substr_count($repoSource, '->executeStatement(') === 2);
+    substr_count($repoSource, '->executeStatement(') === substr_count($repoSource, '$this->refuseWhenRollbackOnly(') && substr_count($repoSource, '->executeStatement(') === 3);
+$db->executeStatement('DELETE FROM mail_outbox');
+
+// ── Q. List-Unsubscribe (ADR-062 decision 12, 0a) ───────────────────────
+
+echo "Q. List-Unsubscribe: Message, MimeMessage, the draft, problems(), the sent mail\n";
+$lu      = fn(string $url) => caught(fn() => (new \Z77\Shared\Mail\Message())->listUnsubscribe($url), \InvalidArgumentException::class) === null;
+check('Q1 Message::listUnsubscribe() takes an absolute https URL only — http, relative, no host, whitespace, <, >, CR, LF, NUL refused',
+    $lu('https://example.ch/newsletter/abmelden/abc123') && $lu('HTTPS://example.ch/x?t=1&u=2')
+    && !$lu('http://example.ch/x') && !$lu('/newsletter/abmelden') && !$lu('https://') && !$lu('mailto:x@example.ch') && !$lu('javascript:alert(1)')
+    && !$lu('https://example.ch/a b') && !$lu('https://example.ch/a<b') && !$lu('https://example.ch/a>b') && !$lu("https://example.ch/a\r\nBcc: x@evil.test")
+    && !$lu("https://example.ch/a\nb") && !$lu("https://example.ch/a\0b") && !$lu("https://example.ch/a\tb"));
+$luMessage = fn() => (new \Z77\Shared\Mail\Message())->from('outbox@example.ch')->to('anna@example.ch')->subject('Wochenpost')->text('Hallo');
+$headerNames = function (string $data): array {
+    $head = substr($data, 0, (int) strpos($data, "\r\n\r\n"));
+    return array_map(fn(string $l) => strstr($l, ':', true), explode("\r\n", $head));
+};
+$without = \Z77\Shared\Mail\MimeMessage::build($luMessage())['data'];
+$with    = \Z77\Shared\Mail\MimeMessage::build($luMessage()->listUnsubscribe('https://example.ch/newsletter/abmelden/abc123'))['data'];
+check('Q2 MimeMessage writes «List-Unsubscribe: <url>» and «List-Unsubscribe-Post: List-Unsubscribe=One-Click» when set …',
+    preg_match('/^List-Unsubscribe: <https:\/\/example\.ch\/newsletter\/abmelden\/abc123>\r$/m', $with) === 1
+    && preg_match('/^List-Unsubscribe-Post: List-Unsubscribe=One-Click\r$/m', $with) === 1, substr($with, 0, 500));
+check('Q3 … and nothing when unset: the header sequence of a mail without it is the one before (Date, From, To, Subject, Message-ID, MIME-Version, X-Mailer, Content-Type, CTE)',
+    $headerNames($without) === ['Date', 'From', 'To', 'Subject', 'Message-ID', 'MIME-Version', 'X-Mailer', 'Content-Type', 'Content-Transfer-Encoding']
+    && $headerNames($with) === ['Date', 'From', 'To', 'Subject', 'List-Unsubscribe', 'List-Unsubscribe-Post', 'Message-ID', 'MIME-Version', 'X-Mailer', 'Content-Type', 'Content-Transfer-Encoding'],
+    json_encode([$headerNames($without), $headerNames($with)]));
+$em        = $wireDi();
+$db->executeStatement('DELETE FROM mail_outbox');
+$canonical = new \Z77\Shared\Mail\MailDoor('https://example.ch', null, false);
+$service   = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()), $canonical);
+$luDraft   = OutboxDraft::html('anna@example.ch', 'Wochenpost', '<p>Hallo</p>');
+$luUrl     = 'https://example.ch/newsletter/abmelden/abc123';
+check('Q4 problems(): a link on the canonical host passes; http, an unsafe character, another host (also www.) and an over-long URL are refused, in German',
+    $service->problems($luDraft->withListUnsubscribe($luUrl)) === []
+    && $service->problems($luDraft->withListUnsubscribe('http://example.ch/x')) === ['Ungültiger Abmeldelink (List-Unsubscribe): nur eine absolute https-Adresse ohne Leer- und Steuerzeichen.']
+    && $service->problems($luDraft->withListUnsubscribe("https://example.ch/x\r\nBcc: x@evil.test")) === ['Ungültiger Abmeldelink (List-Unsubscribe): nur eine absolute https-Adresse ohne Leer- und Steuerzeichen.']
+    && $service->problems($luDraft->withListUnsubscribe('https://evil.test/abmelden')) === ['Der Abmeldelink (List-Unsubscribe) muss auf «example.ch» zeigen, nicht auf «evil.test».']
+    && $service->problems($luDraft->withListUnsubscribe('https://www.example.ch/abmelden')) === ['Der Abmeldelink (List-Unsubscribe) muss auf «example.ch» zeigen, nicht auf «www.example.ch».']
+    && $service->problems($luDraft->withListUnsubscribe('https://example.ch/' . str_repeat('a', 500))) === ['Abmeldelink (List-Unsubscribe) ist zu lang.'],
+    json_encode($service->problems($luDraft->withListUnsubscribe('https://www.example.ch/abmelden')), JSON_UNESCAPED_UNICODE));
+$noCanonical = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()), new \Z77\Shared\Mail\MailDoor('', null, false));
+check('Q5 the canonical-host problem: an installation without canonicalBaseUrl cannot carry the link (refused with a clear reason, the batch throws)',
+    $noCanonical->problems($luDraft->withListUnsubscribe($luUrl)) === ['Abmeldelink (List-Unsubscribe) nicht möglich: Die Installation hat keine canonicalBaseUrl (config/client/systemConfig.inc.php).']
+    && caught(fn() => $noCanonical->queue($luDraft->withListUnsubscribe($luUrl), 'max.muster'), InvalidOutboxMailException::class) !== null && $count() === 0);
+$luRow  = $service->queue($luDraft->withListUnsubscribe($luUrl)->withSource('newsletter:7/1'), 'max.muster');
+$luNone = $service->queue($luDraft->to('bea@example.ch'), 'max.muster');
+check('Q6 the row stores the link; a draft without one stores \'\'',
+    $db->fetchOne('SELECT list_unsubscribe FROM mail_outbox WHERE id = ?', [$luRow->getId()]) === $luUrl && $db->fetchOne('SELECT list_unsubscribe FROM mail_outbox WHERE id = ?', [$luNone->getId()]) === '');
+$transport->sent = [];
+$clockNow = new \DateTimeImmutable('+1 second');
+$job()->run($context());
+$luSent = [];
+foreach ($transport->sent as $sent) { $luSent[$sent['recipients'][0]] = $sent['data']; }
+check('Q7 OutboxSender sets it: the sent mail carries both headers; the mail without one carries neither',
+    preg_match('/^List-Unsubscribe: <' . preg_quote($luUrl, '/') . '>\r$/m', $luSent['anna@example.ch'] ?? '') === 1
+    && preg_match('/^List-Unsubscribe-Post: List-Unsubscribe=One-Click\r$/m', $luSent['anna@example.ch'] ?? '') === 1
+    && isset($luSent['bea@example.ch']) && !str_contains($luSent['bea@example.ch'], 'List-Unsubscribe'), json_encode(array_keys($luSent)));
+$db->executeStatement('DELETE FROM mail_outbox');
+
+// ── R. cancelWaiting() by sources (ADR-062 decision 12, 0b) ──────────────
+
+echo "R. cancelWaiting(): the queued mails of exactly those sources\n";
+$em      = $wireDi();
+$service = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
+$rDraft  = OutboxDraft::html('r@example.ch', 'Wochenpost', '<p>x</p>');
+$rIds    = [];
+foreach (['newsletter:9/1', 'newsletter:9/2', 'newsletter:9/2', 'newsletter:9/3', 'newsletter:9/4', 'newsletter:10/1', 'newsletter:9'] as $i => $src) {
+    $rIds[] = (int) $service->queue($rDraft->to("r{$i}@example.ch")->withSource($src), 'max.muster')->getId();
+}
+$db->executeStatement("UPDATE mail_outbox SET state = 'sending' WHERE id = ?", [$rIds[3]]);
+$db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW(), next_attempt_at = NULL WHERE id = ?", [$rIds[4]]);
+$rState = fn() => $db->fetchAllKeyValue('SELECT id, state FROM mail_outbox ORDER BY id');
+check('R1 an empty list cancels nothing and answers 0', $service->cancelWaiting([]) === 0 && $service->cancelWaiting(['', '']) === 0 && $count("state = 'cancelled'") === 0);
+$cancelled = $service->cancelWaiting(['newsletter:9/1', 'newsletter:9/2', 'newsletter:9/3', 'newsletter:9/4', 'newsletter:9/1']);
+$after     = $rState();
+check('R2 the queued rows of exactly those sources are cancelled (3, a source twice counts once), out of the queue; the count is answered',
+    $cancelled === 3 && $after[$rIds[0]] === 'cancelled' && $after[$rIds[1]] === 'cancelled' && $after[$rIds[2]] === 'cancelled'
+    && $count("state = 'cancelled' AND next_attempt_at IS NULL") === 3, $cancelled . ' / ' . json_encode($after));
+check('R3 a mail already sending or sent stays as it is; another source and a prefix of the source (newsletter:9) are untouched',
+    $after[$rIds[3]] === 'sending' && $after[$rIds[4]] === 'sent' && $after[$rIds[5]] === 'queued' && $after[$rIds[6]] === 'queued');
+check('R4 a second call finds nothing left to cancel', $service->cancelWaiting(['newsletter:9/1', 'newsletter:9/2']) === 0);
+$db->executeStatement('DELETE FROM mail_outbox');
+
+// ── S. a permanent SMTP refusal fails at once (MAILING-CLASSIFY-001, 0d) ──
+
+echo "S. SMTP refusals: 5xx to RCPT TO / end of DATA fails at once, 5xx elsewhere (535 AUTH) keeps the retries\n";
+$perm = fn(int $code, string $stage) => (new \Z77\Shared\Mail\SmtpReplyException('x', $code, $stage))->isPermanentRefusal();
+check('S1 permanent only for a 5xx to RCPT TO or to the end of DATA — not at the greeting, EHLO, STARTTLS, AUTH, MAIL FROM, the DATA command, nor a 4xx',
+    $perm(550, 'rcpt-to') && $perm(554, 'data-end') && !$perm(535, 'auth') && !$perm(550, 'mail-from') && !$perm(554, 'greeting') && !$perm(500, 'ehlo')
+    && !$perm(554, 'starttls') && !$perm(554, 'data') && !$perm(451, 'rcpt-to') && !$perm(452, 'data-end'));
+// A scripted SMTP server in a child process (port 0 — never a fixed one): RCPT to unknown@ → 550,
+// user «wrong» → 535, a body with SPAMTEST → 554 at the end of DATA, everything else accepted.
+$write('smtp-server.php', <<<'PHP'
+<?php
+$srv = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+if ($srv === false) { fwrite(STDERR, $errstr); exit(1); }
+echo substr((string) strrchr(stream_socket_get_name($srv, false), ':'), 1), "\n";
+while ($c = @stream_socket_accept($srv, 60)) {
+    $say = function (string $l) use ($c): void { fwrite($c, $l . "\r\n"); };
+    $say('220 fake.test ESMTP');
+    $auth = 0; $user = ''; $inData = false; $data = '';
+    while (($line = fgets($c)) !== false) {
+        $line = rtrim($line, "\r\n");
+        if ($inData) {
+            if ($line === '.') { $inData = false; $say(str_contains($data, 'SPAMTEST') ? '554 5.7.1 Message rejected as spam' : '250 2.0.0 queued'); $data = ''; }
+            else { $data .= $line . "\n"; }
+            continue;
+        }
+        if ($auth === 1) { $auth = 2; $user = (string) base64_decode($line); $say('334 UGFzc3dvcmQ6'); continue; }
+        if ($auth === 2) { $auth = 0; $say($user === 'wrong' ? '535 5.7.8 Authentication credentials invalid' : '235 2.7.0 Authentication successful'); continue; }
+        if (str_starts_with($line, 'EHLO')) { fwrite($c, "250-fake.test\r\n250 AUTH LOGIN\r\n"); continue; }
+        if ($line === 'AUTH LOGIN') { $auth = 1; $say('334 VXNlcm5hbWU6'); continue; }
+        if (str_starts_with($line, 'MAIL FROM:')) { $say('250 2.1.0 ok'); continue; }
+        if (str_starts_with($line, 'RCPT TO:')) { $say(str_contains($line, 'unknown@') ? '550 5.1.1 <unknown@example.ch>: Recipient address rejected: User unknown' : '250 2.1.5 ok'); continue; }
+        if ($line === 'DATA') { $inData = true; $say('354 End data with <CR><LF>.<CR><LF>'); continue; }
+        if ($line === 'QUIT') { $say('221 2.0.0 bye'); break; }
+        $say('502 5.5.2 unknown command');
+    }
+    fclose($c);
+}
+PHP);
+$smtp = proc_open([PHP_BINARY, $base . '/smtp-server.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $base . '/smtp-server.log', 'w']], $smtpPipes);
+register_shutdown_function(static function () use ($smtp): void {
+    if (is_resource($smtp)) { proc_terminate($smtp); }
+});
+$smtpPort = (int) trim((string) fgets($smtpPipes[1]));
+$smtpMailer = fn(string $user) => new Mailer(new \Z77\Shared\Mail\SmtpTransport('127.0.0.1', $smtpPort, 'none', $user, 'secret', 5), 'outbox@example.ch', 'Z77 Test');
+$wire = function (string $user, string $to, string $text = 'Hallo') use ($smtpMailer): ?\Throwable {
+    try {
+        $smtpMailer($user)->send((new \Z77\Shared\Mail\Message())->to($to)->subject('Test')->text($text));
+    } catch (\Throwable $e) {
+        return $e;
+    }
+    return null;
+};
+$rcpt = $wire('max', 'unknown@example.ch');
+$auth = $wire('wrong', 'anna@example.ch');
+$spam = $wire('max', 'anna@example.ch', 'SPAMTEST');
+check('S2 over the wire: the scripted server accepts a good mail (sanity of the double)', $smtpPort > 0 && $wire('max', 'anna@example.ch') === null);
+check('S3 a 550 to RCPT TO throws SmtpReplyException 550 / rcpt-to — permanent; the message text is the one it always was',
+    $rcpt instanceof \Z77\Shared\Mail\SmtpReplyException && $rcpt->replyCode() === 550 && $rcpt->stage() === 'rcpt-to' && $rcpt->isPermanentRefusal()
+    && $rcpt->getMessage() === 'SMTP: unexpected reply 550 5.1.1 <unknown@example.ch>: Recipient address rejected: User unknown (expected 250/251).', $rcpt?->getMessage() ?? 'no exception');
+check('S4 a 535 at AUTH throws SmtpReplyException 535 / auth — NOT permanent (a configuration problem every mail hits); it is still a RuntimeException',
+    $auth instanceof \Z77\Shared\Mail\SmtpReplyException && $auth instanceof \RuntimeException && $auth->replyCode() === 535 && $auth->stage() === 'auth' && !$auth->isPermanentRefusal(), $auth?->getMessage() ?? 'no exception');
+check('S5 a 554 to the end of DATA is permanent too (data-end)', $spam instanceof \Z77\Shared\Mail\SmtpReplyException && $spam->replyCode() === 554 && $spam->stage() === 'data-end' && $spam->isPermanentRefusal());
+$em      = $wireDi();
+$service = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
+$sGone   = (int) $service->queue(OutboxDraft::text('unknown@example.ch', 'Zustellung', 'Hallo'), 'max.muster')->getId();
+$clockNow = new \DateTimeImmutable('+1 second');
+$job(null, $smtpMailer('max'))->run($context());
+$sRow = $db->fetchAssociative('SELECT state, attempts, last_error, next_attempt_at FROM mail_outbox WHERE id = ?', [$sGone]);
+check('S6 the outbox: a 5xx at RCPT TO → failed at ONCE (attempt 1 of 3), the reply as the reason, out of the queue',
+    $sRow['state'] === 'failed' && (int) $sRow['attempts'] === 1 && $sRow['next_attempt_at'] === null
+    && $sRow['last_error'] === 'Vom Mailserver dauerhaft abgelehnt: SMTP: unexpected reply 550 5.1.1 <unknown@example.ch>: Recipient address rejected: User unknown (expected 250/251).', json_encode($sRow, JSON_UNESCAPED_UNICODE));
+$sAuth = (int) $service->queue(OutboxDraft::text('anna@example.ch', 'Zustellung', 'Hallo'), 'max.muster')->getId();
+$clockNow = new \DateTimeImmutable('+1 second');
+$job(null, $smtpMailer('wrong'))->run($context());
+$sRow = $db->fetchAssociative('SELECT state, attempts, last_error, next_attempt_at FROM mail_outbox WHERE id = ?', [$sAuth]);
+check('S7 … a 535 at AUTH → the retry path: queued again, attempt 1, the reply recorded, next attempt in 5 min',
+    $sRow['state'] === 'queued' && (int) $sRow['attempts'] === 1 && $sRow['next_attempt_at'] !== null
+    && $sRow['last_error'] === 'SMTP: unexpected reply 535 5.7.8 Authentication credentials invalid (expected 235).', json_encode($sRow, JSON_UNESCAPED_UNICODE));
+fclose($smtpPipes[0]);
+fclose($smtpPipes[1]);
+proc_terminate($smtp);
+proc_close($smtp);
 $db->executeStatement('DELETE FROM mail_outbox');
 
 // ── M. source guards ─────────────────────────────────────────────────────

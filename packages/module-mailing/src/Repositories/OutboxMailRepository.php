@@ -246,6 +246,35 @@ class OutboxMailRepository extends DoctrineRepository
     }
 
     /**
+     * `queued → cancelled` for every row whose `source` is one of $sources (exact match), only
+     * while queued — {@see \Z77\Module\Mailing\Outbox\OutboxService::cancelWaiting()}. ONE
+     * conditional UPDATE (indexed by `source`): a row the job claims at the same moment is either
+     * cancelled or sent, never both.
+     *
+     * @param list<string> $sources
+     * @return int how many rows
+     * @throws \LogicException inside a unit of work already marked rollback-only
+     */
+    public function cancelQueuedOf(array $sources): int
+    {
+        $sources = array_values(array_unique(array_filter(array_map('strval', $sources), static fn(string $s) => $s !== '')));
+        if ($sources === []) {
+            return 0;
+        }
+        $this->refuseWhenRollbackOnly('cancel the waiting mails of ' . count($sources) . ' source(s)');
+        try {
+            return (int) $this->connection()->executeStatement(
+                'UPDATE ' . self::TABLE . ' SET state = ?, next_attempt_at = NULL WHERE state = ? AND source IN (?)',
+                [OutboxMail::STATE_CANCELLED, OutboxMail::STATE_QUEUED, $sources],
+                [ParameterType::STRING, ParameterType::STRING, ArrayParameterType::STRING]
+            );
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
+
+    /**
      * `failed → queued`, due at once, with a full new round of attempts
      * (`attempts` back to 0 — «Erneut senden» means «try again as if new»; the
      * last error stays visible until the next attempt replaces it).
@@ -357,10 +386,11 @@ class OutboxMailRepository extends DoctrineRepository
             $types[]  = ParameterType::STRING;
         }
         if ($search->recipient !== null) {
-            $parts[]  = '(m.recipient_email LIKE ? OR m.recipient_name LIKE ?)';
+            // A redirected mail is found by the address it was meant for too (ADR-062 decision 12).
+            $parts[]  = '(m.recipient_email LIKE ? OR m.recipient_name LIKE ? OR m.intended_recipient LIKE ?)';
             $like     = '%' . addcslashes($search->recipient, '%_\\') . '%';
-            array_push($params, $like, $like);
-            array_push($types, ParameterType::STRING, ParameterType::STRING);
+            array_push($params, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
         }
         if ($search->batch !== '') {
             $parts[]  = 'm.batch_id = ?';   // idx_mail_outbox_batch
