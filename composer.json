@@ -34,6 +34,7 @@
         "z77/module-article": "^2.0",
         "z77/module-order": "^2.0",
         "z77/module-mailing": "^2.0",
+        "z77/module-newsletter": "^2.0",
         "z77/module-receipt": "^2.0",
         "z77/module-creditor": "^2.0",
         "z77/persistence-doctrine": "^2.0",

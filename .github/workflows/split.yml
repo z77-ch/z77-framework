@@ -5,7 +5,8 @@ name: Packages Split
 # - Push a tag    -> split and propagate the tag (consumable via Composer as x.y.z).
 # Requires repository secret ACCESS_TOKEN: a PAT with push rights to the target repos.
 # Targets: the 18 packages under packages/ plus docs/ (published as z77/docs) — 19 split repos
-# since 2026-11-20 (release 2.0.0 bauplan Phase 2, split ahead of the release commit, owner).
+# since 2026-11-20 (release 2.0.0 bauplan Phase 2, split ahead of the release commit, owner);
+# module-newsletter added 2026-12-04 (ADR-062) — 19 packages, 20 split repos.
 
 on:
   push:
@@ -67,6 +68,10 @@ jobs:
             directory: packages/module-api
           - package: kibot
             directory: packages/kibot
+          # ADR-062 — module-newsletter (stage 1, 2026-12-04); the repo z77-ch/module-newsletter
+          # needs an initial commit on main before the first split (packaging.md rules):
+          - package: module-newsletter
+            directory: packages/module-newsletter
           - package: docs
             directory: docs
 

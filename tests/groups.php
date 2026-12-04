@@ -79,7 +79,7 @@ return [
             'backup-restore', 'backup-retention', 'fresh-install-setup', 'installer-admin-prompt', 'installer-asset-cleanup', 'installer-asset-publish',
             'installer-module-tree', 'installer-starter-content', 'releases-export', 'releases-override-check',
         ],
-        'mail'   => ['alert-service', 'mail-html-to-text', 'mail-redirect', 'mail-sender-check', 'mail-sender-identity', 'mail-standard', 'module-mailing'],
+        'mail'   => ['alert-service', 'mail-html-to-text', 'mail-redirect', 'mail-sender-check', 'mail-sender-identity', 'mail-standard', 'module-mailing', 'module-newsletter'],
         'kibot'  => ['creditor-ai', 'kibot', 'kibot-adapter', 'kibot-assistant'],
         // Client-side JavaScript (node; the browser one needs Chrome or Edge) and the .min.js markers.
         'js'     => ['app-queue', 'core-js', 'core-js-windows-browser', 'js-min-markers'],

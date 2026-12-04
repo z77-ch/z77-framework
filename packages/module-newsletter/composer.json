@@ -1,0 +1,40 @@
+{
+    "name": "z77/module-newsletter",
+    "description": "Z77 Newsletter Module | newsletters built from blocks in one layout, a recipient list from a source, sent through the mail outbox by one job, an unsubscribe page, a subscriber list and a suppression list. Four seams for a project's domain: recipient sources, mail blocks, recipient links and listeners (ADR-062).",
+    "type": "library",
+    "keywords": ["php", "framework", "mail", "newsletter", "subscribers", "z77"],
+    "homepage": "https://github.com/z77-ch/z77-framework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Peter Ruepp",
+            "email": "peter.ruepp@z77.ch"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Z77\\Module\\Newsletter\\": "src/"
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "require": {
+        "php": ">=8.4",
+        "z77/kernel": "^2.0",
+        "z77/persistence-doctrine": "^2.0",
+        "z77/module-mailing": "^2.0",
+        "z77/module-dms": "^2.0",
+        "z77/module-mandator": "^2.0"
+    },
+    "support": {
+        "issues": "https://github.com/z77-ch/z77-framework/issues",
+        "source": "https://github.com/z77-ch/module-newsletter",
+        "docs": "https://github.com/z77-ch/z77-framework/tree/main/docs"
+    },
+    "readme": "README.md"
+}

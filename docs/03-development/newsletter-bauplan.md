@@ -1,7 +1,9 @@
 # Build plan — module «newsletter» (mailing step 4)
 
 **Status:** `[PLAN]` — 2026-12-04; **stage 0 built 2026-12-04** (0a–0g, groups `mail` and `content`
-green on the merged tree; the owner looked at the page editor after 0f, fine).
+green on the merged tree; the owner looked at the page editor after 0f, fine). **Stage 1 built 2026-12-04** (package `packages/module-newsletter`, seams as code per
+contracts-v1, five entities + migration, `RecipientTokens` `{recipientId}.{base64url HMAC-SHA256 over purpose|id}`,
+source `subscribers`; harness `module-newsletter` 84, group `mail` green).
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
@@ -91,6 +93,10 @@ Harness `module-newsletter` (new, registered in `tests/groups.php` group `mail`)
 value objects, token derivation and tamper refusal. Estimate 8–10 h.
 
 ### Stage 2 — rendering, preview, test mail
+
+**Open from stage 1:** a test mail from a draft has no frozen recipient row — decide which
+recipient id its `test` token derives from (a test row or a pseudo-row); `MailRenderContext`
+requires `recipient.newsletterId === newsletter.id`.
 
 - The layout template (override-first): 600 px table, inline styles, `logo` slot, block area,
   foot = `MailCompany` + unsubscribe line (marketing) / fixed service line (service); brand values
