@@ -1,6 +1,6 @@
 # ADR-040 — Business module cut: order, debtor, financial, vat
 
-**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim: issue and book in one unit of work, «gebucht» set by order — approved by the owner)
+**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim: issue and book in one unit of work, «gebucht» set by order — approved by the owner); addendum 2026-12-04 (a legacy history adopted without a journal — approved by the owner)
 **Date:** 2026-09-21
 
 ---
@@ -147,3 +147,37 @@ original text above stays as written, and where it and this addendum differ, the
    unit of work as its booking print, after `invoiceAndFinalize()` returned. Debtor still never
    writes into order and never names it; the payment state is still asked through the read port
    (`PaymentStates`), never pushed.
+
+## Addendum 2026-12-04 — a legacy history adopted without a journal (approved by the owner)
+
+Approved by the owner on 2026-12-04, asked by a client project that imports about 19k posted
+invoices with payments from a legacy system; the z77 ledger starts at a cut-off date with an
+opening entry, and no journal comes along. It amends decision 9; its original text stays as
+written, and where it and this addendum differ, the addendum applies.
+
+1. **Decision 9, second form — history without a journal.** `Invoice::adoptPosted()` with a NULL
+   ledger reference and `PaymentAllocation::markPosted()` with a NULL reference are sanctioned for a
+   legacy history under three conditions: every adopted document (invoice, credit note, payment
+   allocation) is dated BEFORE the cut-off date where the ledger starts; the ledger receives the
+   receivables ONLY through the opening entry of the collective account (1100) at the cut-off; and
+   nothing is posted for the history. Downstream readers ask `isPosted()` and work unchanged (open
+   amount, payments, credit notes, dunning). A legacy document is never re-posted.
+2. **The opening entry carries the open items — the reconciliation agrees.** The debtor figure of
+   the year-close reconciliation counts only documents and allocations WITH a ledger reference
+   (`Close/ReceivablesReconciliation`). So the importer sets the reference of the OPENING ENTRY on the
+   whole cluster of every item whose open amount is not zero at the cut-off: the invoice, every
+   legacy credit note against it and every legacy allocation on it (open amount = gross − credit
+   notes − allocations; only the whole cluster yields the open amount). Settled clusters keep NULL.
+   The importer proves before it commits that the sum of the referenced clusters equals the opening
+   line on the collective account; afterwards a read-only `closeCheck()` of the first year shows no
+   difference on 1100.
+3. **Known effects.** `ledger_entry_ref` now also names an opening entry that is not the document's
+   own posting: deleting a legacy payment shows «Buchung {opening} wird gelöscht», and its retract
+   finds nothing by key (harmless, misleading text). The opening entry of the earliest year cannot
+   come from `YearOpeningService` (`no-predecessor`) and 1100 is module-only — it is posted as a
+   generated entry or with the module-only flag lifted for that one entry (FIN-MODULE-ONLY-001,
+   [`financial.md`](../topics/financial.md)). VAT: the history is adopted with the mandator's current
+   VAT switch; there is no import flag (owner 2026-12-04) — a later credit note follows its invoice's
+   `carriesVat()`, so open items get a real tax code wherever the project can derive one.
+4. **Test owed:** a `module-debtor` case for a document adopted with a NULL reference plus a later
+   payment and credit note (IMP7), and one for an opening-entry reference on a cluster.
