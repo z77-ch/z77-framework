@@ -155,6 +155,7 @@ RUNTIME=/skeleton/config/client/database.inc.php
 
 ## pending
 
+- **DOCTRINE-MIGRATE-TTY-001** (reported from a client project 2026-12-04, owner's go open) — `z77-db migrate` waits for a confirmation when no terminal is attached (an agent's shell, a script); `z77-db setup --no-interaction` runs through. Wanted at least a line in the docs (`migrate --no-interaction` for scripts); check whether `migrate` should treat a non-terminal stdin like `--no-interaction` (the INST-PROMPT-EOF-001 lesson, [`installer.md`](installer.md)).
 - Mapping for foreign-currency document amounts (plan §6.2: a document keeps currency and rate) — `MoneyType` covers the base currency only; whether those columns become minor units + a currency column, or something else, is undecided and not designed here.
 - DOCTRINE-CACHE-001 (settled by the owner 2026-09-21, no deploy step): still worth one look on a host with `opcache.validate_timestamps` off, when one appears.
 

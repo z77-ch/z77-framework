@@ -198,6 +198,7 @@ Quelle (Vendor-Defaults | Inbox-Datei + Entity-Typ aus der Whitelist)
 
 ## pending
 
+- **EXPORT-SHEET-001 — a small exporter** (requested by a client project 2026-12-04, owner's decision open): the framework gets a small exporter whose output format is a standard but can be overridden under `override/` so every project controls it (owner's words). First use: picking list, labels and a delivery tour as spreadsheet files. There is no xlsx writer in the framework today. To decide with the owner: the standard format (CSV / xlsx / both) and whether xlsx is written by a dependency or by a small own writer (no dependency on stock, CLAUDE.md). Reading a file back (tour import) is a later wish.
 - **Upload form** — multipart upload into staging (`stageContent` exists); needs a dedicated
   fetch path like the DMS upload. Inbox covers the workflow until then.
 - **v2 — foreign sources (first real migration)**: `ImportMapping` contract (project-level

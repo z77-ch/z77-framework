@@ -295,6 +295,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 
 ## pending
 
+- **FORMS-CONSENT-LINK-001** (reported from a client project 2026-12-04, owner's go open) — the contact form's consent checkbox carries no link to the privacy page; a project has to override the template. Wanted: the consent label links the privacy page (configurable target, none when the installation has none).
 - Visual pass by the owner over the first client project's contact page (panels, spacing, blur hints,
   confirmation) — the markup was rewritten onto `$fields`/data-attributes.
 - Verify the `module-frontend` reference form over HTTP on a skeleton installation
