@@ -313,3 +313,17 @@ against the «capability POST» rule (security.md). Owner decision after the rev
    can tell its own newsletter from another one.
 6. Mails cancelled by `Newsletters::close()` end with «Newsletter abgeschlossen — nicht gesendet.»
    (F-16), «Versand abbrechen» keeps «Versand abgebrochen — nicht gesendet.».
+
+## Addendum 2026-12-05 (3) — stage 5: the screens (owner)
+
+1. **The suppression row remembers an unsubscribe** (decision 13 refined). One row per address keeps
+   the wider reason `undeliverable`, and a flag `unsubscribed` keeps the recipient's «no» beside it
+   (migration `Version20261205160000`). «Von der Sperrliste nehmen …» (only on `undeliverable`)
+   narrows a flagged row back to `unsubscribed` instead of freeing the address — also when the
+   subscriber row was deleted. An unsubscribe is taken back only by the recipient, with a new
+   sign-up.
+2. **F-17, for a project's own button:** `Newsletters::windowUrl(int $newsletterId): string` (the
+   window's stable address) and `Newsletters::findBySource(string $sourceKey, string $parameter,
+   string $value): list<NewsletterView>` (the stored, normalized parameter: a scalar by equality, a
+   list by containment; newest first; templates never). Still no public `send()`.
+3. The board deviations the owner accepted are listed in the build plan under stage 5.

@@ -89,7 +89,7 @@ final class SendCheck
             $problems[] = 'Der Newsletter ist kein Entwurf mehr — er ist schon geplant oder gesendet.';
         }
         [$redirectTo, $doorProblems] = $this->redirect();
-        array_push($problems, ...$base->problems, ...$this->setup->problems(), ...$doorProblems, ...$this->sendingProblems());
+        array_push($problems, ...$base->problems, ...$this->setup->problems(), ...$doorProblems, ...$this->runnerProblems());
 
         return new CheckResult(
             array_values(array_unique($problems)),
@@ -125,8 +125,13 @@ final class SendCheck
         return [$to, []];
     }
 
-    /** @return list<string> the automatic sending: the job switched off, the heartbeat missing or old */
-    private function sendingProblems(): array
+    /**
+     * The automatic sending: the job switched off, the heartbeat missing or old. Public since stage 5
+     * — the status card of a scheduled / sending newsletter and the dashboard entry ask it alone.
+     *
+     * @return list<string>
+     */
+    public function runnerProblems(): array
     {
         if (!($this->jobEnabled)()) {
             return ['Der automatische Versand ist ausgeschaltet (Aufgabe «Newsletter-Versand»). Bitte die Betreuung der Installation benachrichtigen.'];

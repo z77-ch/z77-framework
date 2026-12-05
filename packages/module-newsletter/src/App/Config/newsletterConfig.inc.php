@@ -27,7 +27,11 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * (`Sending\NewsletterSending`, the pre-send check `Sending\SendCheck`, the job `newsletter`,
  * `Newsletters::close()` / `draft()`); stage 4 the public pages and the token API (the unsubscribe
  * page `/abmelden/<token>` + its POST `/abmelden/bestaetigen/<token>`, `Newsletters::resolveToken()`,
- * `find()`, `recipients()`). No backend screens yet (stage 5).
+ * `find()`, `recipients()`); stage 5 the backend screens Newsletter › Newsletter (`Ui\NewsletterControllerTrait`,
+ * host `module-backend` `Newsletter/NewsletterController`, role EDITOR there) and Newsletter › Abonnenten
+ * (`Ui\Subscribers`, host `Newsletter/NewsletterSubscribersController`), the menu area «Newsletter»
+ * (`data/framework/routing/navigation.d/module-newsletter.json`), the dashboard entries and
+ * `Newsletters::windowUrl()` / `findBySource()` (F-17).
  *
  * THE FOUR SEAMS — each a key here plus the extension file `App/Config/<key>Config.inc.php` of
  * any module, merged over all modules (a project registers without overriding this file):
@@ -132,6 +136,9 @@ return [
             ],
         ],
     ],
+
+    // The backend dashboard (ADR-052, stage 5): a send that does not move, sends with failed recipients.
+    'dashboard' => [\Z77\Module\Newsletter\Dashboard\NewsletterDashboard::class],
 
     // Never page-cached: a page cached under one token would be served for another.
     'cache' => [

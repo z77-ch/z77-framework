@@ -2462,5 +2462,433 @@ check('X5 a POST on the stateless GET → 405; a GET on the POST → 303 to the 
 $log = (string) @file_get_contents($site . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log');
 check('H10 no PHP fatal / warning in the server\'s logs', !preg_match('/PHP (Fatal|Warning)/', $log), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $log, $m) ? $m[0] : ''));
 
+
+// ── Y. the screens (stage 5) ─────────────────────────────────────────────
+
+echo "Y. The newsletter screens (stage 5): mount, list, window, dialogs, F-17, dashboard — through a host double\n";
+$em = $wireDi();
+// The list source's four addresses start clean: earlier sections unsubscribed and blocked some of them.
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email IN ('anna@example.ch', 'bert@example.ch', 'carla@example.ch', 'dora@example.ch')");
+
+// The mount: host + layout config + the backend's group and ACL + the menu seed.
+$hostFile   = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Controllers/Newsletter/NewsletterController.php');
+$hostConfig = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Config/Newsletter/newsletterControllerConfig.inc.php');
+$backendCfg = require $root . '/packages/module-backend/src/App/Config/backendConfig.inc.php';
+$seed       = json_decode((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), true);
+$seedByKey  = array_column($seed, null, 'key');
+check('Y1 the mount (ADR-018): a thin host guarded by trait_exists, its layout config one line, group `newsletter` in the backend with BOTH screens EDITOR (ADR-062 decision 9); the menu area «Newsletter» after «Kontakte» with «Newsletter» and «Abonnenten»',
+    str_contains($hostFile, 'if (trait_exists(NewsletterControllerTrait::class))') && str_contains($hostFile, 'use NewsletterControllerTrait;') && str_contains($hostFile, 'extends BackendAbstractController')
+    && str_contains($hostConfig, 'NewsletterLayout::config()')
+    && ($backendCfg['groupDefaults']['newsletter'] ?? '') === 'newsletter'
+    && ($backendCfg['controllers']['newsletter']['NewsletterController']['controllerRole'] ?? '') === AuthRole::EDITOR
+    && ($backendCfg['controllers']['newsletter']['NewsletterSubscribersController']['controllerRole'] ?? '') === AuthRole::EDITOR
+    && ($seedByKey['newsletter']['slot'] ?? '') === 'backend-main' && ($seedByKey['newsletter']['sort_key'] ?? null) === 3
+    && ($seedByKey['newsletter-liste']['controller'] ?? '') === 'newsletter' && ($seedByKey['newsletter-liste']['parent_key'] ?? '') === 'newsletter'
+    && ($seedByKey['newsletter-subscribers']['controller'] ?? '') === 'newsletter-subscribers' && ($seedByKey['newsletter-subscribers']['group'] ?? '') === 'newsletter'
+    && \Z77\Module\Newsletter\Ui\NewsletterLayout::config()['levelElements']['body']['main'][0]['path'] === 'Backend/NewsletterController');
+
+// F-17 — additive to contract v1.
+$fApi  = Newsletters::create();
+$fIds  = static fn(array $views): array => array_map(static fn(NewsletterView $v): int => $v->id, $views);
+check('Y2 F-17: Newsletters::windowUrl() is the window\'s address; findBySource() finds by a STORED (normalized) parameter — a scalar by equality, a list by containment —, newest first, templates never; [] for an unknown source',
+    Newsletters::windowUrl(7) === '/backend/newsletter/newsletter/edit?id=7'
+    && in_array($v3->id, $fIds($fApi->findBySource('param', 'gruppe', 'a')), true) && !in_array($v1->id, $fIds($fApi->findBySource('param', 'gruppe', 'a')), true)
+    && in_array($v1->id, $fIds($fApi->findBySource('param', 'tage', 'di')), true) && !in_array((int) $tpl->getId(), $fIds($fApi->findBySource('param', 'gruppe', 'a')), true)
+    && $fApi->findBySource('gibts-nicht', 'x', 'y') === [], json_encode($fIds($fApi->findBySource('param', 'gruppe', 'a'))));
+$byGroupA = $fIds($fApi->findBySource('param', 'gruppe', 'a'));
+$sortedA  = $byGroupA;
+rsort($sortedA);
+check('Y2b … the newest first', $byGroupA === $sortedA && count($byGroupA) >= 1, json_encode($byGroupA));
+
+// The host double over the trait — the creditor harness's pattern.
+$useRequest = static function (array $get, ?array $post = null, bool $fetch = true, array $json = []): void {
+    // DI::set() never replaces a registered service: the previous request double goes first.
+    (function (): void { unset($this->container['Request']); })->call(DI::getInstance());
+    DI::getInstance()->set('Request', fn() => new class($get, $post, $fetch, $json) {
+        public function __construct(private array $get, private ?array $post, private bool $fetch, private array $json) {}
+        public function getGetParameter(string $p): mixed { return $this->get[$p] ?? null; }
+        public function isPost(): bool { return $this->post !== null; }
+        public function getPostParameters(): array { return $this->post ?? []; }
+        public function getMode(): \Z77\Core\Http\RequestMode { return $this->fetch ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
+        public function getJsonBody(): array { return $this->json; }
+    }, true);
+};
+$nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
+    use \Z77\Module\Newsletter\Ui\NewsletterControllerTrait {
+        listAction as public; actionsAction as public; createAction as public; chooseAction as public; copyAction as public; templateAction as public;
+        editAction as public; recipientsAction as public; deliveryAction as public; statusAction as public; excludeAction as public;
+        testAction as public; sendAction as public; confirmAction as public; resendToAction as public; linksUntilAction as public;
+        unscheduleAction as public; resumeAction as public; resendAction as public; blockAction as public; recipientActionsAction as public;
+    }
+    public array $context = [];
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public ?string $redirectedTo = null;
+    public function __construct(private NewsletterSending $sendingDouble, private array $o)
+    {
+        $this->help          = new \Z77\Core\Services\HelpService();
+        $this->layoutManager = new class {
+            public array $sections = [];
+            public array $css = [];
+            public function removeSection(string $s): void { unset($this->sections[$s]); }
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            public function addCss(string $name, string $ns): void { $this->css[] = $ns . ':' . $name; }
+            public function resolveJsPath(string $name, string $ns): string { return '/js/' . $name . '.js'; }
+        };
+        $this->messageService = new class {
+            public array $flashes = [];
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+            public function pushFlash(string $type, string $message): void { $this->flashes[] = [$type, $message, 'in-place']; }
+        };
+    }
+    protected function newsletterSending(): NewsletterSending { return $this->sendingDouble; }
+    protected function newsletterDocuments(): ?\Z77\Shared\Content\DocumentReferences { return null; }
+    protected function newsletterOutbox(): OutboxSettings { return new OutboxSettings(batchSize: 3, pauseSeconds: 60); }
+    protected function newsletterActor(): string { return 'redaktor'; }
+    protected function newsletterTestAddress(): string { return 'ich@muster.ch'; }
+    protected function newsletterAdminLinks(): array { return $this->o['admin'] ?? []; }
+    protected function newsletterNow(): DateTimeImmutable { return $this->o['now'] ?? new DateTimeImmutable(); }
+    protected function em() { return DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function noContent(): \Z77\Core\Http\Response\NoContentResponse { return new \Z77\Core\Http\Response\NoContentResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->messageService->pushFlash('error', $text); return $this->fetch()->setStatus('error'); }
+};
+$render   = static fn(string $name, array $context): string => (new \Z77\Core\Services\TemplateRenderer('Z77\\Module\\Newsletter'))->partial('Backend/NewsletterController/' . $name, $context + ['csrfToken' => 'tok-session', 'actionBase' => '/backend/newsletter/newsletter']);
+$envelope = static fn(\Z77\Core\Http\Response\FetchResponse $r): array => (fn() => $this->build())->call($r);
+$cmds     = static fn(object $r): array => $r instanceof \Z77\Core\Http\Response\FetchResponse ? ($envelope($r)['commands'] ?? []) : (fn() => $this->commands)->call($r);
+$acts     = static fn(object $r): array => array_column($cmds($r), 'action');
+$cmd      = static fn(object $r, string $action): array => array_values(array_filter($cmds($r), static fn(array $c): bool => $c['action'] === $action))[0] ?? [];
+$newId    = static fn(object $r): int => (int) (preg_match('/edit\?id=(\d+)/', (string) ($cmd($r, 'open-window')['url'] ?? ''), $m) ? $m[1] : 0);
+
+// ── new drafts ──
+$useRequest([], ['from' => 'empty']);
+$created = $nlHost()->createAction();
+$blankId = $newId($created);
+$blank   = $entity($blankId);
+check('Y3 «Leer» (action cell): a draft of the source «Abonnenten», titled «Abonnenten <date>», opened as a window over the list, the list reloads',
+    $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Abonnenten ' . date('d.m.Y')
+    && $acts($created) === ['open-window', 'refresh-region'] && ($cmd($created, 'refresh-region')['name'] ?? '') === 'newsletter-find-list',
+    json_encode($cmds($created)));
+$listNl = $mkNl('Wochenangebot KW 51', 'liste', RecipientSource::MARKETING, [['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'button', 'label' => 'Bestellen', 'url' => 'https://muster.example/b']]);
+$useRequest([], ['from' => 'last']);
+$likeId = $newId($nlHost()->createAction());
+$like   = $entity($likeId);
+check('Y4 «+ Wie letzter Newsletter»: content, source and parameters of the NEWEST newsletter copied, the title new, no exclusion copied',
+    $like->getSourceKey() === 'liste' && $like->getBlocks() === $listNl->getBlocks() && $like->getSubject() === $listNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'), json_encode([$like->getSourceKey(), $like->getTitle(), $like->getBlocks() === $listNl->getBlocks(), $like->getSubject(), $listNl->getSubject()], JSON_UNESCAPED_UNICODE));
+$useRequest([], ['id' => (string) $listNl->getId()]);
+$tplAnswer = $nlHost()->templateAction();
+$tplId     = (int) $db->fetchOne('SELECT MAX(id) FROM newsletter WHERE is_template = 1');
+$useRequest([], ['id' => (string) $tplId, 'fresh' => '1']);
+$fromTplR  = $nlHost()->copyAction();
+$fromTpl   = $entity($newId($fromTplR));
+$useRequest([], ['id' => (string) $listNl->getId()]);
+$copy      = $entity($newId($nlHost()->copyAction()));
+check('Y5 «Als Vorlage speichern» (a template copied, the newsletter unchanged), «Neuer Newsletter aus Vorlage» (a draft, title new), «Kopieren» («… (Kopie)»)',
+    $acts($tplAnswer) === ['refresh-region'] && $entity($tplId)->isTemplate() && $entity($tplId)->getTitle() === 'Wochenangebot KW 51' && !$entity((int) $listNl->getId())->isTemplate()
+    && !$fromTpl->isTemplate() && $fromTpl->getTitle() === 'Liste ' . date('d.m.Y') && $fromTpl->getBlocks() === $listNl->getBlocks()
+    && $copy->getTitle() === 'Wochenangebot KW 51 (Kopie)');
+
+// ── the list ──
+$useRequest([], null, false);
+$host = $nlHost();
+$host->listAction();
+$listHtml = $render('listAction', $host->context);
+$actHtml  = $render('act', $host->context);
+$barHtml  = $render('toolbar', $host->context);
+check('Y6 the list (page, tab «Entwürfe»): drafts only, newest first; the split button in the action cell, the four tabs in the toolbar, the help there; rendered — a fetch region, the state icon opens the window, ⋮, the status in words, who changed it',
+    in_array((int) $listNl->getId(), array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']), true)
+    && !in_array($tplId, array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']), true)
+    && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/NewsletterController/act'] && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/NewsletterController/toolbar'] && $host->help->has()
+    && str_contains($listHtml, 'data-fetch-region="newsletter-find-list"') && str_contains($listHtml, 'data-window-open="/backend/newsletter/newsletter/edit?id=' . $listNl->getId() . '"')
+    && str_contains($listHtml, 'data-menu-open="/backend/newsletter/newsletter/actions?id=' . $listNl->getId() . '"') && str_contains($listHtml, '>Entwurf<') && str_contains($listHtml, 'max.muster · ')
+    && str_contains($actHtml, 'be-shell-add--split') && str_contains($actHtml, 'Wie letzter Newsletter') && str_contains($actHtml, 'name="from" value="empty"') && str_contains($actHtml, 'choose?kind=template') && str_contains($actHtml, 'choose?kind=newsletter')
+    && substr_count($barHtml, 'be-viewtabs__tab') === 4 && str_contains($barHtml, 'Geplant / Versand'),
+    mb_substr(strip_tags($listHtml), 0, 300));
+$useRequest(['view' => 'templates', 'f_source' => 'list'], null, true);
+$host = $nlHost();
+$host->listAction();
+check('Y7 tab «Vorlagen» and the magnifier on «Empfänger» (the source\'s LABEL searched): the template only; a region fetch carries no toolbar and no help',
+    array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']) === [$tplId] && !isset($host->layoutManager->sections['hc2']) && !$host->help->has());
+$useRequest(['id' => (string) $listNl->getId()]);
+$host = $nlHost();
+$host->actionsAction();
+$menuDraft = $render('actions', $host->context);
+$useRequest(['id' => (string) $tplId]);
+$host = $nlHost();
+$host->actionsAction();
+$menuTpl = $render('actions', $host->context);
+check('Y8 the row\'s ⋮: a draft — Öffnen, Kopieren, Als Vorlage speichern, Löschen …; a template — Neuer Newsletter aus Vorlage, Löschen …',
+    str_contains($menuDraft, 'Öffnen') && str_contains($menuDraft, 'Kopieren') && str_contains($menuDraft, 'Als Vorlage speichern') && str_contains($menuDraft, 'confirm?op=delete&amp;id=' . $listNl->getId())
+    && str_contains($menuTpl, 'Neuer Newsletter aus Vorlage') && !str_contains($menuTpl, 'Als Vorlage speichern') && str_contains($menuTpl, 'Löschen …'));
+$useRequest(['kind' => 'template']);
+$host = $nlHost();
+$host->chooseAction();
+$chooseHtml = $render('choose', $host->context);
+check('Y9 «Aus Vorlage …»: a chooser window with the templates, «Übernehmen» POSTs from=copy',
+    in_array($tplId, array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows']), true) && str_contains($chooseHtml, 'data-window="newsletter-choose"')
+    && str_contains($chooseHtml, 'name="copy" value="' . $tplId . '"') && str_contains($chooseHtml, 'Übernehmen'),
+    json_encode(array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows'])) . ' ' . $tplId . ' ' . mb_substr($chooseHtml, 0, 600));
+
+// ── the window ──
+$lid = (int) $listNl->getId();
+$useRequest(['id' => (string) $lid, '_origin' => 'region:newsletter-find-list']);
+$host   = $nlHost();
+$winRes = $host->editAction();
+$win    = $host->context;
+$winHtml = $render('edit', $win);
+check('Y10 the window (GET, fetched): tab «Inhalt», the live list (3 of 4 — «pausiert» excluded, at the end), the preview for the first included recipient, the help; rendered — the window marks, ONE save form (the action row\'s Speichern joins it by form=, so do the radios `_tab` and the source), the block editor, the placeholder chips of the source, Testmail … / Senden …, a sandboxed preview; the block editor\'s script loaded into THIS window',
+    $win['tab'] === 1 && $win['live']['included'] === 3 && count($win['live']['candidates']) === 4 && $win['previewTo'] === 'Anna <Muster> <anna@example.ch>' && $host->help->has()
+    && str_contains($winHtml, 'data-window="newsletter-edit" data-window-entity="newsletter:' . $lid . '"') && str_contains($winHtml, 'id="nl-form-' . $lid . '"')
+    && preg_match('/<button[^>]*form="nl-form-' . $lid . '"[^>]*>\s*Speichern/', $winHtml) === 1
+    && substr_count($winHtml, 'name="_tab"') === 3 && str_contains($winHtml, 'name="source" form="nl-form-' . $lid . '"') && str_contains($winHtml, 'data-ce-editor')
+    && str_contains($winHtml, '{vorname}') && str_contains($winHtml, '{briefanrede}') && str_contains($winHtml, '{name}')
+    && str_contains($winHtml, 'test?id=' . $lid) && str_contains($winHtml, 'send?id=' . $lid) && str_contains($winHtml, 'sandbox=""') && str_contains($winHtml, 'srcdoc="')
+    && str_contains($winHtml, 'data-fetch-region="newsletter-live-list"') && str_contains($winHtml, 'pausiert') && str_contains($winHtml, '3 Empfänger · 1 ausgeschlossen')
+    && $acts($winRes) === ['load-script'] && ($cmd($winRes, 'load-script')['scope'] ?? '') === '[data-window-entity="newsletter:' . $lid . '"]',
+    mb_substr(strip_tags($winHtml), 0, 300));
+$livePos = [strpos($winHtml, 'anna@example.ch'), strpos($winHtml, 'dora@example.ch')];
+check('Y10b the excluded stand last; an empty placeholder («{vorname}, {briefanrede} leer») a quiet hint; the gesperrte switch is disabled, an included one toggles',
+    $livePos[0] !== false && $livePos[1] !== false && $livePos[0] < $livePos[1] && str_contains($winHtml, '{vorname}, {briefanrede} leer') && str_contains($winHtml, '{vorname} leer') && preg_match('/<input[^>]*aria-label="Senden an dora@example.ch"[^>]* disabled/', $winHtml) === 1
+    && str_contains($winHtml, 'data-fetch-toggle="/backend/newsletter/newsletter/exclude?id=' . $lid . '&amp;e=anna%40example.ch&amp;r=k%3A1"'),
+    json_encode($livePos) . ' ' . mb_substr(strip_tags((string) preg_replace('/^.*?data-fetch-region="newsletter-live-list"/s', '', $winHtml)), 0, 900));
+
+// ── save ──
+$stamp = $win['stamp'];
+$good  = ['csrf_token' => 'tok-session', '_origin' => 'region:newsletter-find-list', '_tab' => '2', 'stamp' => $stamp, 'title' => 'KW 51 neu', 'subject' => 'Frisch für {vorname}', 'preheader' => 'Gruyère',
+    'blocks' => json_encode([['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'text', 'text' => 'Diese Woche.']]), 'source' => 'liste', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']];
+$useRequest(['id' => (string) $lid], ['stamp' => 'alt'] + $good);
+$stale = $nlHost()->editAction();
+$useRequest(['id' => (string) $lid], ['blocks' => json_encode([['type' => 'gibts-nicht']])] + $good);
+$host    = $nlHost();
+$refused = $host->editAction();
+$refusedHtml = $render('edit', $host->context);
+check('Y11 a save from an older window (stamp) is refused; a block the registry does not know: nothing stored, the window again with the error and what was typed, still dirty',
+    $stale instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($stale)['status'] ?? '') === 'error'
+    && $refused instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($refusedHtml, 'unbekannter Blocktyp') && str_contains($refusedHtml, 'value="KW 51 neu"') && str_contains($refusedHtml, 'data-dirty="dirty"')
+    && $entity($lid)->getTitle() === 'Wochenangebot KW 51');
+$useRequest(['id' => (string) $lid], $good);
+$saved = $nlHost()->editAction();
+$after = $entity($lid);
+check('Y12 Speichern: content AND recipients in one click — title, subject, preheader, blocks, the parameters checked and stored normalized; the window again on the SAME tab (replace), the list reloads',
+    $after->getTitle() === 'KW 51 neu' && $after->getSubject() === 'Frisch für {vorname}' && count($after->getBlocks()) === 2 && $after->getSourceParameters() === ['gruppe' => 'vip', 'nur_aktive' => true]
+    && $acts($saved) === ['open-window', 'refresh-region'] && ($cmd($saved, 'open-window')['url'] ?? '') === '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=2' && ($cmd($saved, 'open-window')['replace'] ?? false) === true,
+    json_encode([$after->getSourceParameters(), $cmds($saved)]));
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$useRequest(['id' => (string) $lid], ['stamp' => $host->context['stamp'], 'p' => ['gruppe' => 'nix']] + $good);
+$badParam = $nlHost()->editAction();
+check('Y13 a parameter the source\'s schema refuses (select outside its options): nothing stored, the error in the window',
+    $badParam instanceof \Z77\Core\Http\Response\HtmlResponse && $entity($lid)->getSourceParameters()['gruppe'] === 'vip');
+
+// ── exclude ──
+$useRequest(['id' => (string) $lid, 'e' => 'anna@example.ch', 'r' => 'k:1'], [], true, ['value' => false]);
+$off = $nlHost()->excludeAction();
+$exRows = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$lid]);
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$liveAfter = $host->context['live'];
+$useRequest(['id' => (string) $lid, 'e' => 'anna@example.ch', 'r' => 'k:1'], [], true, ['value' => true]);
+$on = $nlHost()->excludeAction();
+check('Y14 the «Senden» switch: off = excluded by hand (kept by e-mail + reference, the count line and the tab count replaced), on again = back',
+    ($envelope($off)['status'] ?? '') === 'success' && $exRows === 1 && $liveAfter['included'] === 2 && str_contains(json_encode($cmds($off), JSON_UNESCAPED_UNICODE), '2 Empfänger · 2 ausgeschlossen')
+    && in_array('[data-nl-tabcount="' . $lid . '"]', array_column($cmds($off), 'target'), true)
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$lid]) === 0 && ($envelope($on)['status'] ?? '') === 'success',
+    json_encode($cmds($off), JSON_UNESCAPED_UNICODE));
+
+// ── the send dialog ──
+$useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
+$host = $nlHost(['sending' => ['setup' => new MailSetup(false, 'x@example.ch')]]);
+$host->sendAction();
+$blockedHtml = $render('send', $host->context);
+check('Y15 «Senden …» with a blocking error (mail not configured): «Senden nicht möglich (n)», no send button, no «planen»',
+    $host->context['check']->blocks() && str_contains($blockedHtml, 'Senden nicht möglich') && !str_contains($blockedHtml, 'E-Mails senden') && !str_contains($blockedHtml, 'planen'));
+$useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
+$host = $nlHost();
+$host->sendAction();
+$sendHtml = $render('send', $host->context);
+check('Y16 «Senden …» ready: the button names the count (green), the duration from the outbox pace, Betreff, Empfänger with the parameters in words, warnings shown only, «Später senden»',
+    !$host->context['check']->blocks() && str_contains($sendHtml, '3 E-Mails senden') && str_contains($sendHtml, 'be-btn--confirm') && str_contains($sendHtml, 'Dauer etwa 1 Minute')
+    && str_contains($sendHtml, 'Frisch für {vorname}') && str_contains($sendHtml, 'Gruppe: VIP') && str_contains($sendHtml, '3 E-Mails planen') && str_contains($sendHtml, 'name="when" value="now"'),
+    mb_substr(strip_tags($sendHtml), 0, 400));
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '2020-01-01T08:00']);
+$host = $nlHost();
+$past = $host->sendAction();
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i')]);
+$planned = $nlHost()->sendAction();
+$plannedState = $entity($lid)->getState();
+$useRequest([], ['id' => (string) $lid]);
+$unsch = $nlHost()->unscheduleAction();
+check('Y17 «Am …» in the past is refused in the dialog; a future time PLANS (close the dialog, the newsletter window and the list reload); «Planung aufheben» takes it back into the draft',
+    $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit liegt in der Vergangenheit — «Jetzt senden» oder eine spätere Zeit wählen.', $host->context['errors'], true)
+    && $plannedState === 'scheduled' && $acts($planned) === ['close-window', 'refresh-window', 'refresh-region'] && ($cmd($planned, 'refresh-window')['window'] ?? '') === '4'
+    && $entity($lid)->getState() === 'draft' && $acts($unsch) === ['refresh-window', 'refresh-region'], json_encode([$plannedState, $cmds($planned)]));
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now']);
+$host    = $nlHost();
+$sentNow = $host->sendAction();
+$sending = $entity($lid);
+check('Y18 «3 E-Mails senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
+    $sending->getState() === 'sending' && count($rowsOf($lid)) === 4 && $acts($sentNow) === ['close-window', 'refresh-window', 'refresh-region']
+    && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE), 'versendet'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
+
+// ── the tab «Versand» while sending ──
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$sw   = $host->context;
+$swHtml = $render('edit', $sw);
+check('Y19 the window of a send: tab «Versand» first, read-only content (no editor, no Speichern), «Versand abbrechen …»; the status card «Wird versendet: x von n · noch etwa N Minuten» with a bar, live while it runs',
+    $sw['tab'] === 3 && !$sw['editable'] && $sw['status']->state === 'sending' && $sw['status']->live
+    && str_contains($swHtml, 'Wird versendet: 0 von 3') && str_contains($swHtml, '<progress') && str_contains($swHtml, 'data-fetch-live="/backend/newsletter/newsletter/status?id=' . $lid . '&amp;stamp=')
+    && !str_contains($swHtml, 'data-ce-editor') && !str_contains($swHtml, '>Speichern<') && str_contains($swHtml, 'confirm?op=abort&amp;id=' . $lid) && !str_contains($swHtml, 'send?id='),
+    mb_substr(strip_tags($swHtml), 0, 300));
+$useRequest(['id' => (string) $lid, 'stamp' => $sw['status']->stamp()]);
+$same = $nlHost()->statusAction();
+$useRequest(['id' => (string) $lid, 'stamp' => 'alt']);
+$moved = $nlHost()->statusAction();
+check('Y20 the live listener: nothing new → 204; changed while sending → the card replaced',
+    $same instanceof \Z77\Core\Http\Response\NoContentResponse && $acts($moved) === ['replace-html'] && str_contains((string) ($cmd($moved, 'replace-html')['html'] ?? ''), 'data-nl-status="' . $lid . '"'));
+$useRequest(['id' => (string) $lid, 'op' => 'abort', '_origin' => 'window:4']);
+$host = $nlHost();
+$host->confirmAction();
+$abortHtml = $render('confirm', $host->context);
+$useRequest(['id' => (string) $lid], ['op' => 'abort', '_origin' => 'window:4']);
+$aborted = $nlHost()->confirmAction();
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$ab = $host->context;
+$abHtml = $render('edit', $ab);
+check('Y21 «Versand abbrechen?» — a question, the buttons at the end; confirmed: stopped, the dialog closes; the card «Versand abgebrochen — x von n versendet» with green «Versand fortsetzen»',
+    str_contains($abortHtml, 'Versand abbrechen?') && str_contains($abortHtml, 'z77-form-actions--end') && str_contains($abortHtml, '0 von 3 sind versendet')
+    && $acts($aborted) === ['close-window', 'refresh-window', 'refresh-region'] && $ab['status']->state === 'aborted' && str_contains($abHtml, 'Versand abgebrochen — 0 von 3 versendet')
+    && str_contains($abHtml, 'Versand fortsetzen'), json_encode([$ab['status']->state, $ab['status']->sentence], JSON_UNESCAPED_UNICODE));
+$abortedRow = $db->fetchOne("SELECT id FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'failed' ORDER BY id LIMIT 1", [$lid]);
+$useRequest(['id' => (string) $lid, 'r' => (string) $abortedRow]);
+$host = $nlHost();
+$host->recipientActionsAction();
+$rMenu = $render('recipientActions', $host->context);
+$useRequest(['id' => (string) $lid, 'r' => (string) $abortedRow, '_origin' => 'window:4']);
+$host = $nlHost();
+$host->resendToAction();
+$resendForm = $render('resendTo', $host->context);
+$useRequest(['id' => (string) $lid], ['r' => (string) $abortedRow, 'to' => 'anna.privat@example.org', '_origin' => 'window:4']);
+$resent = $nlHost()->resendToAction();
+check('Y22 the ⋮ of a failed recipient (Erneut senden, An andere Adresse senden …, Adresse sperren); «An andere Adresse senden …»: the field «an» prefilled — sent: the row\'s address replaced, pending again',
+    str_contains($rMenu, 'Erneut senden') && str_contains($rMenu, 'resend-to?id=' . $lid . '&amp;r=' . $abortedRow) && str_contains($rMenu, 'Adresse sperren')
+    && str_contains($resendForm, 'name="to" value="') && $acts($resent) === ['close-window', 'refresh-window', 'refresh-region']
+    && $db->fetchAssociative('SELECT email, state FROM newsletter_recipient WHERE id = ?', [$abortedRow]) === ['email' => 'anna.privat@example.org', 'state' => 'pending'],
+    json_encode($db->fetchAssociative('SELECT email, state FROM newsletter_recipient WHERE id = ?', [$abortedRow])));
+$useRequest([], ['id' => (string) $lid]);
+$resumed = $nlHost()->resumeAction();
+check('Y23 «Versand fortsetzen»: the stopped recipients queued again, the window reloads', $acts($resumed) === ['refresh-window', 'refresh-region'] && $entity($lid)->getState() === 'sending'
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'failed'", [$lid]) === 0);
+$runJob($mk());
+$deliver($lid);
+$runJob($mk());
+$useRequest(['id' => (string) $lid, 'stamp' => 'alt']);
+$doneLive = $nlHost()->statusAction();
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$sentCtx = $host->context;
+$sentHtml = $render('edit', $sentCtx);
+check('Y24 delivered: the live listener reloads the window once the send is over; «Versendet am … — 3 zugestellt»; Kopieren; no «Abschliessen …» without recipient links',
+    $entity($lid)->getState() === 'sent' && $acts($doneLive) === ['refresh-window'] && str_contains($sentHtml, 'Versendet am ') && str_contains($sentHtml, '3 zugestellt')
+    && str_contains($sentHtml, '/copy') && !str_contains($sentHtml, 'Abschliessen') && str_contains($sentHtml, 'data-fetch-region="newsletter-sent-list"'),
+    json_encode([$entity($lid)->getState(), $sentCtx['status']->sentence, $db->fetchAllAssociative('SELECT email, state, reason FROM newsletter_recipient WHERE newsletter_id = ?', [$lid])], JSON_UNESCAPED_UNICODE));
+$failRow = (int) $db->fetchOne("SELECT id FROM newsletter_recipient WHERE newsletter_id = ? AND email = 'carla@example.ch'", [$lid]);
+$db->update('newsletter_recipient', ['state' => 'failed', 'reason' => 'Postfach voll'], ['id' => $failRow]);
+$useRequest(['id' => (string) $lid]);
+$host = $nlHost();
+$host->editAction();
+$failHtml = $render('edit', $host->context);
+$useRequest([], ['id' => (string) $lid, 'r' => (string) $failRow]);
+$blocked = $nlHost()->blockAction();
+$useRequest([], ['id' => (string) $lid, 'r' => 'failed']);
+$again = $nlHost()->resendAction();
+check('Y25 a failed recipient: listed FIRST with its reason, the green «1 fehlgeschlagene erneut senden»; «Adresse sperren» → the Sperrliste (unzustellbar); «erneut senden» queues it again',
+    strpos($failHtml, 'carla@example.ch') < (int) strpos($failHtml, 'bert@example.ch') && str_contains($failHtml, 'Postfach voll') && str_contains($failHtml, '1 fehlgeschlagene erneut senden')
+    && $acts($blocked) === ['refresh-window', 'refresh-region'] && $db->fetchOne('SELECT reason FROM newsletter_suppression WHERE email = ?', ['carla@example.ch']) === 'undeliverable'
+    && ($envelope($again)['status'] ?? '') === 'success' && $db->fetchOne('SELECT state FROM newsletter_recipient WHERE id = ?', [$failRow]) === 'pending',
+    json_encode([strpos($failHtml, 'carla@example.ch'), strpos($failHtml, 'bert@example.ch'), str_contains($failHtml, 'Postfach voll'), str_contains($failHtml, '1 fehlgeschlagene erneut senden'), $acts($blocked), $db->fetchOne('SELECT reason FROM newsletter_suppression WHERE email = ?', ['carla@example.ch']), $db->fetchOne('SELECT state FROM newsletter_recipient WHERE id = ?', [$failRow])], JSON_UNESCAPED_UNICODE));
+
+// ── recipient links, links_until, close ──
+$linkNl = $mkNl('Mit Link', 'send', RecipientSource::MARKETING, [['type' => 'button', 'label' => 'Bestellen', 'link' => 'order']]);
+$linkStatus = \Z77\Module\Newsletter\Ui\SendStatus::of($linkNl, [], 3, 60, [], [], 'Bestellseite', new DateTimeImmutable());
+$db->update('newsletter', ['state' => 'sent', 'sent_at' => date('Y-m-d H:i:s'), 'send_started_at' => date('Y-m-d H:i:s')], ['id' => $linkNl->getId()]);
+$useRequest(['id' => (string) $linkNl->getId()]);
+$host = $nlHost();
+$host->editAction();
+$linkHtml = $render('edit', $host->context);
+$useRequest(['id' => (string) $linkNl->getId()], ['until' => '2020-01-01T08:00', '_origin' => 'window:4']);
+$host = $nlHost();
+$pastLinks = $host->linksUntilAction();
+$pastErr   = $host->context['error'] ?? '';
+$useRequest(['id' => (string) $linkNl->getId()], ['until' => (new DateTimeImmutable('+5 days'))->format('Y-m-d\T') . '12:00', '_origin' => 'window:4']);
+$setLinks = $nlHost()->linksUntilAction();
+$useRequest(['id' => (string) $linkNl->getId()], ['op' => 'close', '_origin' => 'window:4']);
+$closedAns = $nlHost()->confirmAction();
+check('Y26 a newsletter WITH recipient links (block field `link`): «Abschliessen …» and «Links gültig bis …» in the action row, the card names the link; links_until in the past refused, a future one stored; «Abschliessen» closes',
+    $host->context !== [] && str_contains($linkHtml, 'Abschliessen …') && str_contains($linkHtml, 'links-until?id=' . $linkNl->getId()) && str_contains($linkHtml, 'Links zur ')
+    && str_contains($pastErr, 'Vergangenheit') && $acts($setLinks) === ['close-window', 'refresh-window', 'refresh-region'] && $entity((int) $linkNl->getId())->getLinksUntil()?->format('H:i') === '12:00'
+    && $acts($closedAns) === ['close-window', 'refresh-window', 'refresh-region'] && $entity((int) $linkNl->getId())->getClosedAt() !== null,
+    json_encode([str_contains($linkHtml, 'Abschliessen …'), str_contains($linkHtml, 'links-until?id=' . $linkNl->getId()), str_contains($linkHtml, 'Links zur '), $entity((int) $linkNl->getId())->getLinksUntil()?->format('Y-m-d H:i'), $entity((int) $linkNl->getId())->getClosedAt(), $cmds($setLinks)], JSON_UNESCAPED_UNICODE));
+
+// ── delete ──
+$useRequest(['id' => (string) $blankId], ['op' => 'delete', '_origin' => 'region:newsletter-find-list']);
+$deleted = $nlHost()->confirmAction();
+$useRequest(['id' => (string) $lid], ['op' => 'delete']);
+$host = $nlHost();
+$noDelete = $host->confirmAction();
+check('Y27 «Löschen …» a draft: gone (window closes, list reloads); a sent newsletter is never deleted (the refusal in the dialog)',
+    $acts($deleted) === ['close-window', 'refresh-region'] && $db->fetchOne('SELECT COUNT(*) FROM newsletter WHERE id = ?', [$blankId]) == 0
+    && $noDelete instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($host->context['error'], 'Nur ein Entwurf') && $nlRow($lid) !== [],
+    json_encode([$acts($deleted), $db->fetchOne('SELECT COUNT(*) FROM newsletter WHERE id = ?', [$blankId]), get_class($noDelete), $host->context['error'] ?? null], JSON_UNESCAPED_UNICODE));
+
+// ── the test mail dialog ──
+$useRequest(['id' => (string) $likeId]);
+$host = $nlHost(['sending' => ['setup' => new MailSetup(false, 'x@example.ch')]]);
+$host->testAction();
+$testOff = $render('test', $host->context);
+$useRequest(['id' => (string) $likeId]);
+$host = $nlHost();
+$host->testAction();
+$testHtml = $render('test', $host->context);
+check('Y28 «Testmail …»: the address prefilled with the user\'s own; mail not configured → the reason, no send button',
+    str_contains($testHtml, 'value="ich@muster.ch"') && str_contains($testHtml, 'Testmail senden') && str_contains($testOff, MailSetup::NOT_CONFIGURED) && !str_contains($testOff, 'type="submit"'));
+
+// ── the status card in its other states (pure) ──
+$sNl = new Newsletter('S', 'send', RecipientSource::MARKETING, 'x', new DateTimeImmutable());
+(fn() => [$this->state = 'scheduled', $this->scheduledAt = new DateTimeImmutable('2026-12-10 08:00')])->call($sNl);
+$soon = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [], 10, 60, [], [], '', new DateTimeImmutable('2026-12-09 08:00'));
+$late = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [], 10, 60, ['Der automatische Versand läuft nicht.'], [], '', new DateTimeImmutable('2026-12-11 08:00'));
+(fn() => [$this->state = 'sent', $this->sentAt = new DateTimeImmutable('2026-12-04 09:12'), $this->redirectTo = 'test@muster.example'])->call($sNl);
+$rv = static fn(int $id, string $state): \Z77\Module\Newsletter\Sending\RecipientStatus => new \Z77\Module\Newsletter\Sending\RecipientStatus(
+    new RecipientView($id, 1, "r{$id}@example.ch", '', '', '', [], null, $state), '', $state === 'sent' ? 'sent' : null, null, null);
+$testSend = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [$rv(1, 'sent'), $rv(2, 'sent')], 10, 60, [], [], '', new DateTimeImmutable());
+check('Y29 the status card in words: «Geplant für Do 10.12. 08:00»; overdue with the reason; a test send «Testversand — alle 2 Mails gingen an …»; never «Job», «Queue», «Outbox»',
+    $soon->sentence === 'Geplant für Do 10.12. 08:00' && $late->tone === 'warn' && $late->problems === ['Der automatische Versand läuft nicht.'] && str_contains($late->sentence, 'überfällig')
+    && $testSend->sentence === 'Testversand — alle 2 Mails gingen an test@muster.example' && $testSend->label === 'Testversand'
+    && preg_match('/Job|Queue|Outbox/i', $soon->sentence . $late->sentence . $testSend->sentence . implode('', $testSend->lines)) === 0
+    && str_contains(implode(' ', $linkStatus->lines) . $linkStatus->sentence, 'Noch nicht gesendet'),
+    json_encode([$soon->sentence, $late->sentence, $testSend->sentence], JSON_UNESCAPED_UNICODE));
+
+// ── the dashboard ──
+$dash  = static fn(array $problems): array => [...(new \Z77\Module\Newsletter\Dashboard\NewsletterDashboard(static fn(): array => $problems))->entries($cron)];
+$db->executeStatement("UPDATE newsletter SET state = 'sending' WHERE id = ?", [$copy->getId()]);
+$withProblem = $dash(['läuft nicht']);
+$noProblem   = $dash([]);
+$db->executeStatement("UPDATE newsletter SET state = 'draft' WHERE id = ?", [$copy->getId()]);
+$labels = static fn(array $entries): array => array_map(static fn($e): string => $e->label, $entries);
+check('Y30 the dashboard (ADR-052): «Newsletter-Versand läuft nicht» (urgent) only while a send should move and the runner has problems; «Newsletter mit fehlgeschlagenen Empfängern» (todo) for a recent send with a real failure',
+    in_array('Newsletter-Versand läuft nicht', $labels($withProblem), true) && !in_array('Newsletter-Versand läuft nicht', $labels($noProblem), true)
+    && in_array('Newsletter mit fehlgeschlagenen Empfängern', $labels($withProblem), true) === ((int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient r JOIN newsletter n ON n.id = r.newsletter_id WHERE r.state = 'failed' AND n.state = 'sent' AND n.closed_at IS NULL AND r.reason NOT IN (?, ?)", [NewsletterSending::ABORTED, NewsletterSending::CLOSED]) > 0),
+    json_encode($labels($withProblem), JSON_UNESCAPED_UNICODE));
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

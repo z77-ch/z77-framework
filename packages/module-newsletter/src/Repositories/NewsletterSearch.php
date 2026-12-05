@@ -1,0 +1,47 @@
+<?php
+
+namespace Z77\Module\Newsletter\Repositories;
+
+use Z77\Module\Newsletter\NewsletterView;
+
+/**
+ * What the list «Newsletter» asks the repository for (stage 5, `Ui\NewsletterListing`): the view
+ * (the toolbar's tab), the column searches, the sort. `sourceKeys` null = no search on the source
+ * column; [] = a search no source matched (no row).
+ *
+ * @internal
+ */
+final class NewsletterSearch
+{
+    /** The toolbar's tabs, in order; the first is the default. */
+    public const VIEWS = ['drafts', 'sending', 'sent', 'templates'];
+
+    /**
+     * @param list<string>|null $sourceKeys
+     */
+    public function __construct(
+        public readonly string $view = 'drafts',
+        public readonly ?string $title = null,
+        public readonly ?string $subject = null,
+        public readonly ?array $sourceKeys = null,
+        public readonly string $sort = 'updated',
+        public readonly bool $descending = true,
+    ) {
+    }
+
+    /**
+     * The view as a condition: [template flag, states] — a template is never in the three send
+     * views, whatever its state.
+     *
+     * @return array{0: bool, 1: list<string>}
+     */
+    public function scope(): array
+    {
+        return match ($this->view) {
+            'sending'   => [false, [NewsletterView::STATE_SCHEDULED, NewsletterView::STATE_SENDING]],
+            'sent'      => [false, [NewsletterView::STATE_SENT, NewsletterView::STATE_CLOSED]],
+            'templates' => [true, []],
+            default     => [false, [NewsletterView::STATE_DRAFT]],
+        };
+    }
+}

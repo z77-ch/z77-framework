@@ -24,6 +24,11 @@ with the RFC 8058 body (else 400), `Referrer-Policy: no-referrer` as a header on
 (`ChecksParameters::problems(array, ?int $newsletterId)`) and F-16 (mails cancelled by `close()` end
 «Newsletter abgeschlossen — nicht gesendet.») fixed; harness `module-newsletter` 236, `stateless-action`
 63.
+**Stage 5 built 2026-12-05** (the screens «Newsletter» and «Abonnenten», menu area «Newsletter», dashboard
+entry, F-17 `Newsletters::windowUrl()` / `findBySource()`; migration `Version20261205160000` — the
+suppression row's flag `unsubscribed`; harnesses `module-newsletter` 268 and `module-newsletter-subscribers`
+81, group `mail` and `navigation-seeds` green on the merged tree). Owner's look at the screens open
+(release point B).
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
@@ -218,6 +223,46 @@ one-click POST without session; `isOpen` before / after `close()`; test token ne
 Estimate 6–8 h.
 
 ### Stage 5 — backend screens (after the approved boards)
+
+**Built 2026-12-05 (screen «Newsletter»; the screen «Abonnenten» by a second builder)** — mount
+ADR-018 (`Ui\NewsletterControllerTrait`, host `module-backend/…/Controllers/Newsletter/`), group
+`newsletter`, both screens `EDITOR`; menu area seed `module-newsletter.json` (sort 3, after
+«Kontakte»). F-17: `Newsletters::windowUrl(int): string`, `Newsletters::findBySource(string $sourceKey,
+string $parameter, string $value): list<NewsletterView>` (stored, normalized value; scalar by equality,
+list by containment; newest first; templates never). Dashboard `Dashboard\NewsletterDashboard`
+(urgent: a send should move and the runner has problems; todo: failed recipients of the last 14
+days). Harness section Y (host double over the trait). Decided while building, deviating from the
+boards — for the owner's look:
+- placeholder chips copy to the clipboard (insert-at-cursor would need the shared editor script);
+- the state pill stands in the action row, not in the title bar; the progress is a `<progress>`;
+- the send dialog: «n E-Mails senden» (now) in the action row, «Später senden» = date + «n E-Mails
+  planen» — instead of a «Jetzt | Am» switch relabelling one button;
+- a new source's parameter fields appear after «Speichern»; «Vorschau für» re-renders the window
+  (unsaved edits lost — the help says so);
+- the live list and the send's recipient list are searched / paged in PHP; the list's status column
+  is not searchable; only the window's status card updates itself while sending;
+- the chooser («Aus Vorlage …» / «Aus Newsletter …») shows the newest 50, no search.
+
+Open after stage 5: «Senden als» (sender identity) not selectable in the window; «Löschen …» only
+from the list's ⋮; the tab count of «Empfänger» updates on a toggle only; the menu area has sort 3
+(the board said 4, which «Finanzen» holds) — owner's look.
+
+**Screen «Abonnenten» (built 2026-12-05, `Ui\Subscribers\*`, host `NewsletterSubscribersController`,
+harness `module-newsletter-subscribers`)** — deviations accepted by the owner the same day: the import
+preview comes from a button «Prüfen» (no script), a bucket «doppelt» for addresses repeated in the
+import, address and consent read-only after creation (name and language editable), an address on the
+Sperrliste skipped in the import with its reason and refused by «+ Abonnent». Also: «Abmelden …» in
+the backend fires `unsubscribed` without a newsletter (origin `backend`); «Löschen …» keeps a
+suppression row; «Von der Sperrliste nehmen …» only on `undeliverable`; «Übernehmen» is bound to the
+preview by a fingerprint (changed rows → nothing written, the new preview shown). «Herkunft» cannot
+tell the unsubscribe link from the one-click (neither is stored).
+
+**Suppression flag `unsubscribed` (owner 2026-12-05, found by the subscribers builder):** one row per
+address carries one reason and `undeliverable` wins — an unsubscribe on an undeliverable address, or
+«Adresse sperren» on an unsubscribed one, lost the recipient's «no»; «Von der Sperrliste nehmen …»
+then freed the address once its subscriber row was deleted. The row now keeps the flag (set by
+`addUnsubscribed()`, by the constructor for `unsubscribed`, kept by `widenToUndeliverable()`); the
+release narrows a flagged row (or one whose subscriber is `unsubscribed`) back to `unsubscribed`.
 
 **From the consuming project (F-17, 2026-12-05):** a project job page wants a button «Newsletter-Entwurf
 anlegen» → `Newsletters::draft(<source>, [<its parameter>])` → open the newsletter window. Needs a

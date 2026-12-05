@@ -1,0 +1,41 @@
+[
+    {
+        "key": "newsletter",
+        "name": "Newsletter",
+        "module": "",
+        "group": "",
+        "controller": "",
+        "action": "",
+        "slot": "backend-main",
+        "active": true,
+        "param": "",
+        "sort_key": 3,
+        "parent_key": null
+    },
+    {
+        "key": "newsletter-liste",
+        "name": "Newsletter",
+        "module": "backend",
+        "group": "newsletter",
+        "controller": "newsletter",
+        "action": "list",
+        "slot": "",
+        "active": true,
+        "param": "",
+        "sort_key": 0,
+        "parent_key": "newsletter"
+    },
+    {
+        "key": "newsletter-subscribers",
+        "name": "Abonnenten",
+        "module": "backend",
+        "group": "newsletter",
+        "controller": "newsletter-subscribers",
+        "action": "list",
+        "slot": "",
+        "active": true,
+        "param": "",
+        "sort_key": 2,
+        "parent_key": "newsletter"
+    }
+]

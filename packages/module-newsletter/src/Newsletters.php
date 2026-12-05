@@ -12,6 +12,7 @@ use Z77\Module\Newsletter\Sending\NewsletterSending;
 use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Module\Newsletter\Tokens\RecipientResolver;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
+use Z77\Module\Newsletter\Ui\NewsletterLayout;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
@@ -142,6 +143,49 @@ final class Newsletters
         $this->em->flush();
 
         return $draft->view();
+    }
+
+    /**
+     * The address of a newsletter's WINDOW in the backend (F-17, stage 5 — additive to contract v1):
+     * a project's page links its draft with it instead of a hard-coded path. Fetched (`data-window-open`
+     * on a backend page) it opens the window over that page; followed as a plain link it is the same
+     * window as a page. The backend screen checks the user's role (EDITOR) — the URL grants nothing.
+     * Not checked whether the newsletter exists: an unknown id answers «nicht gefunden».
+     */
+    public static function windowUrl(int $newsletterId): string
+    {
+        return NewsletterLayout::BASE . '/edit?id=' . $newsletterId;
+    }
+
+    /**
+     * The newsletters (not templates) of a source whose stored parameter `$parameter` holds `$value`
+     * (F-17, stage 5 — additive): a project's job page shows «Entwurf vorhanden» and links it. The
+     * stored value is the NORMALIZED one (addendum 4): a scalar parameter matches when it equals
+     * `$value` as a string, a list parameter (`multiselect`, `list`) when it contains it. Every state,
+     * the newest first; [] for an unknown source or nothing found.
+     *
+     * @return list<NewsletterView>
+     */
+    public function findBySource(string $sourceKey, string $parameter, string $value): array
+    {
+        /** @var NewsletterRepository $newsletters */
+        $newsletters = $this->em->getRepository(Newsletter::class);
+        $found       = [];
+        foreach ($newsletters->idsOfSource($sourceKey) as $id) {
+            $newsletter = $newsletters->find($id);
+            if (!$newsletter instanceof Newsletter) {
+                continue;
+            }
+            $stored = $newsletter->getSourceParameters()[$parameter] ?? null;
+            $match  = is_array($stored)
+                ? in_array($value, array_map(static fn($v): string => is_scalar($v) ? (string) $v : '', $stored), true)
+                : (is_scalar($stored) && (is_bool($stored) ? ($stored ? '1' : '0') : (string) $stored) === $value);
+            if ($match) {
+                $found[] = $newsletter->view();
+            }
+        }
+
+        return $found;
     }
 
     private function sending(): NewsletterSending

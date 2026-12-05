@@ -1,0 +1,66 @@
+<?php
+/**
+ * Help of the newsletter window (ADR-048) — attached by `NewsletterControllerTrait::newsletterWindow()`,
+ * opened with «Hilfe» in the title bar or F1. A general part (the flow, the action row by state)
+ * and a section per field (`data-help-field` = the field's `name`, `data-help-key` for the rest).
+ * The window itself carries no explanations (backend-screen.md: hint text only the bare minimum).
+ * Also prompt material of the KI-Assistent (ADR-055). Facts: ADR-062, newsletter-bauplan.md.
+ */
+?>
+<h3>Newsletter-Fenster</h3>
+<p>Ein Newsletter in drei Reitern: <strong>Inhalt</strong> (Betreff, Blöcke, Vorschau), <strong>Empfänger</strong> (Quelle und Liste) und <strong>Versand</strong> (Stand, wer was bekam). <strong>Speichern</strong> speichert Inhalt und Empfänger zusammen; es gilt auf allen Reitern.</p>
+<p>Der übliche Weg: Inhalt schreiben → Speichern → <strong>Testmail …</strong> an sich selbst → <strong>Senden …</strong>. «Senden …» rechnet die Empfängerliste neu, prüft alles und zeigt, an wie viele die Mail geht und wie lange es dauert; der grüne Knopf «448 E-Mails senden» sendet. Was das Senden sperrt, steht dort als Fehler; Warnungen (z. B. ein leerer Platzhalter) werden nur gezeigt.</p>
+<p>Ab <strong>Geplant</strong> ist der Inhalt eingefroren: kein «Speichern» mehr. Geplant: <strong>Planung aufheben</strong> macht wieder einen Entwurf daraus. Im Versand: <strong>Versand abbrechen …</strong> — wer noch nicht dran war, bekommt nichts; <strong>Versand fortsetzen</strong> schickt diese Empfänger später mit demselben Inhalt. Gesendet: <strong>Kopieren</strong> macht einen neuen Entwurf; <strong>Abschliessen …</strong> und <strong>Links gültig bis …</strong> gibt es nur, wenn der Newsletter persönliche Links hat (Button oder Bild mit einem Empfänger-Link) — nach dem Abschliessen führen sie nicht mehr zur Seite des Projekts. Sonst schliesst der Newsletter zur eingestellten Zeit von selbst.</p>
+<h4>Versand</h4>
+<p>Oben die Statuskarte: ein Satz, solange versendet wird mit Balken und der ungefähren Restzeit; sie läuft ohne Neuladen mit. Darunter alle Empfänger, die Fehlgeschlagenen zuerst. Gibt es welche, steht darüber grün <strong>n fehlgeschlagene erneut senden</strong>. Das ⋮ einer fehlgeschlagenen Zeile: <strong>Erneut senden</strong>, <strong>An andere Adresse senden …</strong> (gleiche Mail, gleicher Link), <strong>Adresse sperren</strong> (auf die Sperrliste unter Newsletter › Abonnenten, als unzustellbar — sie bekommt keinen Newsletter mehr).</p>
+<p>«Der automatische Versand läuft nicht» heisst: auf diesem Server läuft der Hintergrund-Versand nicht (oder ist ausgeschaltet) — die Mails warten. Bitte die Betreuung der Installation benachrichtigen. «Testversand»: auf einem Testserver gehen alle Mails an eine Testadresse.</p>
+
+<section data-help-field="title">
+<h3>Titel</h3>
+<p>Nur intern, für die Liste — die Empfänger sehen ihn nicht.</p>
+</section>
+
+<section data-help-field="subject">
+<h3>Betreff</h3>
+<p>Die Betreffzeile der Mail. Platzhalter wie {vorname} sind erlaubt. Ohne Betreff wird nicht gesendet.</p>
+</section>
+
+<section data-help-field="preheader">
+<h3>Vorschauzeile</h3>
+<p>Die graue Zeile, die viele Mailprogramme im Posteingang nach dem Betreff zeigen. Freiwillig.</p>
+</section>
+
+<section data-help-key="placeholders">
+<h3>Platzhalter</h3>
+<p>Ein Klick auf einen Platzhalter kopiert ihn; im Text einfügen (Ctrl+V). In der Mail steht dafür der Wert des Empfängers: <strong>{name}</strong> immer, {vorname}, {briefanrede} und weitere nur, wenn die gewählte Quelle sie liefert. In einer Adresse (URL) gibt es keine Platzhalter — dafür haben Button und Bild den <strong>Empfänger-Link</strong>. Ein unbekannter Platzhalter wird beim Speichern angenommen, sperrt aber das Senden (der Block wird genannt).</p>
+</section>
+
+<section data-help-field="blocks">
+<h3>Blöcke</h3>
+<p>Die Mail besteht aus Blöcken: Überschrift, Text, Bild, Bild + Text, Button, Trennlinie — dazu die Blöcke des Projekts («aus dem Projekt»). <strong>+ Block</strong> fügt einen an, ↑ ↓ verschieben, × entfernt. Text kennt fett, kursiv und Links. Ein Bild kommt aus dem Drive und braucht eine Bildbeschreibung. <strong>Empfänger-Link</strong> (Button, Bild): ein persönlicher Link je Empfänger auf eine Seite des Projekts (z. B. die Bestellseite); sonst eine Adresse für alle.</p>
+</section>
+
+<section data-help-key="preview">
+<h3>Vorschau</h3>
+<p>Die echte Mail für einen Empfänger aus der Liste — seine Anrede, seine Werte. «Vorschau für» wählt einen anderen. Die Vorschau zeigt die gespeicherte Fassung; nach «Speichern» ist sie neu. Ungespeichertes geht beim Wechsel des Empfängers verloren — vorher speichern.</p>
+</section>
+
+<section data-help-field="source">
+<h3>Quelle</h3>
+<p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route. Eine andere Quelle wählen und <strong>Speichern</strong> — danach stehen ihre Felder darunter.</p>
+</section>
+
+<section data-help-key="live">
+<h3>Empfängerliste</h3>
+<p>Die Liste wird beim Öffnen gerechnet («Stand 10:42», <strong>Aktualisieren</strong> rechnet neu); beim Senden wird sie ohnehin neu gerechnet und eingefroren. Die Zahlenzeile sagt, wer die Mail bekommt und wer nicht und warum. Der Schalter <strong>Senden</strong> schliesst einen Empfänger aus oder nimmt ihn wieder auf — gemerkt über E-Mail und Referenz, also auch nach dem Aktualisieren. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter (Schalter gesperrt, Grund unter «Hinweis»). Ausgeschlossene stehen am Ende. «{vorname} leer» ist ein Hinweis; die Warnung dazu kommt im Senden-Dialog.</p>
+</section>
+
+<section data-help-key="at">
+<h3>Später senden</h3>
+<p>Datum und Zeit wählen, dann <strong>… planen</strong>. Zur Zeit wird die Liste neu gerechnet; von Hand Ausgeschlossene bleiben draussen. Bis dahin: «Planung aufheben».</p>
+</section>
+
+<section data-help-key="links_until">
+<h3>Links gültig bis</h3>
+<p>Bis wann die persönlichen Links der Mail zur Seite des Projekts führen. Zu dieser Zeit schliesst der Newsletter von selbst ab. Leer: bis «Abschliessen …».</p>
+</section>

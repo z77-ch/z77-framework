@@ -1,0 +1,215 @@
+<?php
+namespace Z77\Module\Newsletter\Ui;
+
+use Z77\Module\Newsletter\Repositories\NewsletterSearch;
+use Z77\Module\Newsletter\Sending\RecipientStatus;
+use Z77\Module\Newsletter\Source\RecipientCandidate;
+use Z77\Shared\Listing\Column;
+use Z77\Shared\Listing\ListDefinition;
+use Z77\Shared\Listing\ListState;
+use Z77\Shared\Listing\Parsers;
+
+/**
+ * The three STANDARD LISTS of the newsletter screens (listing.md):
+ *
+ *   - {@see definition()} — Newsletter › Newsletter: one row per newsletter. Columns: the state icon
+ *     (opens the window) · ⋮ · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ (the source's label) · Status (in
+ *     words) · Geändert ↓; the extra `view` is the toolbar's tabs ({@see NewsletterSearch::VIEWS}).
+ *     Searched and sorted in the database, 50 per page;
+ *   - {@see liveDefinition()} — the tab «Empfänger» of a draft: the LIVE list the source gives now.
+ *     Columns: Senden (the exclusion switch) · Name ⌕ · E-Mail ⌕ · Sprache · one column per
+ *     placeholder of the source · Hinweis. The source answers with the whole list, so search, sort
+ *     and paging run in PHP ({@see filterCandidates()}); the excluded stand at the end;
+ *   - {@see sentDefinition()} — the tab «Versand» once sent: the frozen recipients with their state.
+ *     Columns: ⋮ (failed rows only) · Name ⌕ · E-Mail ⌕ · Status ⌕ · Zeit / Grund; the failed first.
+ *     In PHP as well ({@see filterStatuses()}) — the state comes from the outbox, row by row.
+ */
+final class NewsletterListing
+{
+    public const ID = 'newsletter-find';
+
+    public const LIVE_ID = 'newsletter-live';
+
+    public const SENT_ID = 'newsletter-sent';
+
+    public const LIMIT = 50;
+
+    /** The toolbar tabs, view => label (the keys are {@see NewsletterSearch::VIEWS}). */
+    public const VIEWS = [
+        'drafts'    => 'Entwürfe',
+        'sending'   => 'Geplant / Versand',
+        'sent'      => 'Gesendet',
+        'templates' => 'Vorlagen',
+    ];
+
+    public static function definition(): ListDefinition
+    {
+        return new ListDefinition(self::ID, [
+            Column::slot('Newsletter öffnen'),
+            Column::slot('Aktionen', '1.6rem'),
+            Column::search('f_title', 'Titel', 'minmax(10rem, 1.5fr)', 'title', Parsers::text()),
+            Column::search('f_subject', 'Betreff', 'minmax(10rem, 2fr)', 'subject', Parsers::text(), priority: '3'),
+            Column::search('f_source', 'Empfänger', '10rem', null, Parsers::text(), priority: '2'),
+            Column::plain('Status', 'minmax(9rem, 1fr)'),
+            Column::plain('Geändert', '9rem', 'updated', descendingFirst: true, priority: '2'),
+        ], 'updated', self::LIMIT, ['view' => NewsletterSearch::VIEWS]);
+    }
+
+    /**
+     * What the repository is asked for. The source column searches the sources' LABELS (what the
+     * operator reads) — the matching keys go to the database.
+     *
+     * @param array<string, string> $sourceLabels key => label
+     */
+    public static function search(ListState $state, array $sourceLabels): NewsletterSearch
+    {
+        $source = $state->parsed('f_source');
+        $keys   = null;
+        if (is_string($source) && $source !== '') {
+            $keys = array_values(array_map('strval', array_keys(array_filter(
+                $sourceLabels,
+                static fn(string $label, string $key): bool => mb_stripos($label, $source) !== false || mb_stripos($key, $source) !== false,
+                ARRAY_FILTER_USE_BOTH
+            ))));
+        }
+
+        return new NewsletterSearch(
+            $state->extra('view'),
+            $state->parsed('f_title'),
+            $state->parsed('f_subject'),
+            $keys,
+            $state->sort,
+            $state->descending,
+        );
+    }
+
+    /**
+     * The live list. One column per placeholder the source declares («{name}» as the head),
+     * so the operator sees what `{briefanrede}` will say for whom.
+     *
+     * @param array<string, string> $placeholders name => description
+     */
+    public static function liveDefinition(array $placeholders = []): ListDefinition
+    {
+        $columns = [
+            Column::slot('Senden', '3.4rem'),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text()),
+            Column::plain('Sprache', '4.5rem', priority: '3'),
+        ];
+        foreach (array_keys($placeholders) as $name) {
+            $columns[] = Column::plain("{" . $name . "}", 'minmax(7rem, 1fr)', priority: '3');
+        }
+        $columns[] = Column::plain('Hinweis', 'minmax(8rem, 1fr)', priority: '2');
+
+        return new ListDefinition(self::LIVE_ID, $columns, 'name', self::LIMIT);
+    }
+
+    /**
+     * The live list as shown: searched by name / e-mail (case-insensitive, contains), sorted, the
+     * EXCLUDED at the end (board: they stand last), the original index kept — it is the preview's
+     * and the test mail's candidate number.
+     *
+     * @param list<RecipientCandidate> $candidates
+     * @return list<array{index: int, candidate: RecipientCandidate}>
+     */
+    public static function filterCandidates(array $candidates, ListState $state): array
+    {
+        $name  = (string) ($state->parsed('f_name') ?? '');
+        $email = (string) ($state->parsed('f_email') ?? '');
+        $rows  = [];
+        foreach ($candidates as $index => $candidate) {
+            if ($name !== '' && mb_stripos($candidate->name, $name) === false) {
+                continue;
+            }
+            if ($email !== '' && mb_stripos($candidate->email, $email) === false) {
+                continue;
+            }
+            $rows[] = ['index' => $index, 'candidate' => $candidate];
+        }
+        $field = $state->sort === 'email' ? 'email' : 'name';
+        $sign  = $state->descending ? -1 : 1;
+        usort($rows, static function (array $a, array $b) use ($field, $sign): int {
+            $ax = $a['candidate']->excludedReason !== null;
+            $bx = $b['candidate']->excludedReason !== null;
+            if ($ax !== $bx) {
+                return $ax ? 1 : -1;
+            }
+            $byField = strcasecmp(self::sortKey($a['candidate'], $field), self::sortKey($b['candidate'], $field)) * $sign;
+
+            return $byField !== 0 ? $byField : $a['index'] <=> $b['index'];
+        });
+
+        return $rows;
+    }
+
+    public static function sentDefinition(): ListDefinition
+    {
+        return new ListDefinition(self::SENT_ID, [
+            Column::slot('Aktionen', '1.6rem'),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text()),
+            Column::search('f_state', 'Status', '9rem', 'state', Parsers::text()),
+            Column::plain('Zeit / Grund', 'minmax(8rem, 1fr)', priority: '2'),
+        ], 'state', self::LIMIT);
+    }
+
+    /**
+     * The recipients of a send as shown: searched by name / e-mail / the state in words, sorted —
+     * by state the FAILED first (the open work), then waiting, sent, excluded.
+     *
+     * @param list<RecipientStatus> $statuses
+     * @return list<RecipientStatus>
+     */
+    public static function filterStatuses(array $statuses, ListState $state): array
+    {
+        $name   = (string) ($state->parsed('f_name') ?? '');
+        $email  = (string) ($state->parsed('f_email') ?? '');
+        $word   = (string) ($state->parsed('f_state') ?? '');
+        $rows   = array_values(array_filter($statuses, static fn(RecipientStatus $s): bool =>
+            ($name === '' || mb_stripos($s->recipient->name, $name) !== false)
+            && ($email === '' || mb_stripos($s->recipient->email, $email) !== false)
+            && ($word === '' || mb_stripos(self::stateWord($s), $word) !== false || mb_stripos($s->label(), $word) !== false)));
+        $sign   = $state->descending ? -1 : 1;
+        $sort   = $state->sort;
+        usort($rows, static function (RecipientStatus $a, RecipientStatus $b) use ($sort, $sign): int {
+            $cmp = match ($sort) {
+                'name'  => strcasecmp($a->recipient->name !== '' ? $a->recipient->name : $a->recipient->email, $b->recipient->name !== '' ? $b->recipient->name : $b->recipient->email),
+                'email' => strcasecmp($a->recipient->email, $b->recipient->email),
+                default => self::stateRank($a) <=> self::stateRank($b),
+            };
+
+            return $cmp !== 0 ? $cmp * $sign : $a->recipient->id <=> $b->recipient->id;
+        });
+
+        return $rows;
+    }
+
+    /** The recipient's state as ONE word for the status column (the detail stands in «Zeit / Grund»). */
+    public static function stateWord(RecipientStatus $status): string
+    {
+        return match (self::stateRank($status)) {
+            0       => 'Fehlgeschlagen',
+            1       => 'Wartet',
+            2       => 'Gesendet',
+            default => 'Ausgeschlossen',
+        };
+    }
+
+    /** 0 failed · 1 waiting · 2 sent · 3 excluded. */
+    public static function stateRank(RecipientStatus $status): int
+    {
+        return match (true) {
+            $status->recipient->state === 'excluded' => 3,
+            $status->recipient->state === 'failed'   => 0,
+            $status->delivery === 'sent'             => 2,
+            $status->delivery === 'failed'           => 0,
+            default                                  => 1,
+        };
+    }
+
+    private static function sortKey(RecipientCandidate $candidate, string $field): string
+    {
+        return $field === 'email' ? $candidate->email : ($candidate->name !== '' ? $candidate->name : $candidate->email);
+    }
+}

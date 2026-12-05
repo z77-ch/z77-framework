@@ -25,4 +25,18 @@ class NewsletterExclusionRepository extends DoctrineRepository
 
         return $keys;
     }
+
+    /** The exclusion of one candidate (e-mail case-insensitive + reference), or null. */
+    public function ofKey(int $newsletterId, string $email, string $reference): ?NewsletterExclusion
+    {
+        $row = $this->findOneBy(['newsletterId' => $newsletterId, 'email' => mb_strtolower(trim($email)), 'reference' => $reference]);
+
+        return $row instanceof NewsletterExclusion ? $row : null;
+    }
+
+    /** Every exclusion of a newsletter goes (a deleted draft — stage 5). */
+    public function removeOf(int $newsletterId): int
+    {
+        return (int) $this->connection()->executeStatement('DELETE FROM newsletter_exclusion WHERE newsletter_id = ?', [$newsletterId]);
+    }
 }

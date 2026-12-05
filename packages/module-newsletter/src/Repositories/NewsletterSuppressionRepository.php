@@ -3,13 +3,14 @@
 namespace Z77\Module\Newsletter\Repositories;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
  * Convention repository for {@see NewsletterSuppression}. Its deviation: the suppression reasons of
- * many addresses in one query (the live list, the freeze, the re-check of a chunk at render).
- * Doctrine-only.
+ * many addresses in one query (the live list, the freeze, the re-check of a chunk at render); since
+ * stage 5 the Sperrliste's search ({@see search()}). Doctrine-only.
  */
 class NewsletterSuppressionRepository extends DoctrineRepository
 {
@@ -37,6 +38,62 @@ class NewsletterSuppressionRepository extends DoctrineRepository
         return $out;
     }
 
+    /**
+     * The suppression list's page (Newsletter › Abonnenten › Sperrliste, stage 5). Doctrine-only.
+     *
+     * @return list<array{id: int, email: string, reason: string, origin: string, createdAt: \DateTimeImmutable}>
+     */
+    public function search(SuppressionSearch $search, int $offset, int $limit): array
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $order = match ($search->sort) {
+            'email' => "email {$dir}",
+            default => "created_at {$dir}, id {$dir}",
+        };
+        $rows = $this->connection()->fetchAllAssociative(
+            "SELECT id, email, reason, origin, created_at FROM newsletter_suppression{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        );
+
+        return array_map(static fn(array $r): array => [
+            'id'        => (int) $r['id'],
+            'email'     => (string) $r['email'],
+            'reason'    => (string) $r['reason'],
+            'origin'    => (string) $r['origin'],
+            'createdAt' => new \DateTimeImmutable((string) $r['created_at']),
+        ], $rows);
+    }
+
+    /** How many rows match — the pager and the badge. Doctrine-only. */
+    public function countSearch(SuppressionSearch $search): int
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+
+        return (int) $this->connection()->fetchOne("SELECT COUNT(*) FROM newsletter_suppression{$where}", $params, $types);
+    }
+
+    /** @return array{0: string, 1: list<mixed>, 2: list<mixed>} WHERE ('' = none), its values, their types */
+    private function searchWhere(SuppressionSearch $search): array
+    {
+        $parts  = [];
+        $params = [];
+        $types  = [];
+        if ($search->email !== null && $search->email !== '') {
+            $parts[]  = 'email LIKE ?';
+            $params[] = '%' . addcslashes($search->email, '%_\\') . '%';
+            $types[]  = ParameterType::STRING;
+        }
+        if ($search->reason !== null) {
+            $parts[]  = 'reason = ?';
+            $params[] = $search->reason;
+            $types[]  = ParameterType::STRING;
+        }
+
+        return [$parts === [] ? '' : ' WHERE ' . implode(' AND ', $parts), $params, $types];
+    }
+
     /** The row of an address (case-insensitive by the column collation), or null. */
     public function ofEmail(string $email): ?NewsletterSuppression
     {
@@ -53,10 +110,12 @@ class NewsletterSuppressionRepository extends DoctrineRepository
 
     /**
      * The unsubscribe link (stage 4): the address goes onto the list as `unsubscribed` — unless it
-     * is there already (either reason; `undeliverable` is the wider one and stays). ONE statement
-     * on the DBAL connection, so two one-click POSTs at the same moment cannot both insert: the
-     * unique key decides, the loser changes nothing (`ON DUPLICATE KEY UPDATE id = id` — MariaDB
-     * reports 0 affected rows then). The values are cut and lower-cased as the entity does.
+     * is there already (either reason; `undeliverable` is the wider one and stays, but the row is
+     * flagged `unsubscribed`, so a later release narrows it instead of freeing it — stage 5). ONE
+     * statement on the DBAL connection, so two one-click POSTs at the same moment cannot both
+     * insert: the unique key decides, the loser only sets the flag (`ON DUPLICATE KEY UPDATE
+     * unsubscribed = 1` — MariaDB reports 0 or 2 affected rows then, never 1). The values are cut
+     * and lower-cased as the entity does.
      *
      * @return bool whether a row was added
      * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
@@ -68,7 +127,7 @@ class NewsletterSuppressionRepository extends DoctrineRepository
         }
         try {
             return (int) $this->connection()->executeStatement(
-                'INSERT INTO newsletter_suppression (email, reason, origin, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id',
+                'INSERT INTO newsletter_suppression (email, reason, origin, created_at, unsubscribed) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE unsubscribed = 1',
                 [
                     mb_substr(mb_strtolower(trim($email)), 0, NewsletterSuppression::EMAIL_LENGTH),
                     NewsletterSuppression::REASON_UNSUBSCRIBED,

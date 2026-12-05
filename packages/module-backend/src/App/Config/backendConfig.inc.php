@@ -23,6 +23,8 @@ return [
         // the group's default; the article master (module-article) and the order statuses join
         // it. The mounts resolve only in projects that install the modules.
         'order'     => 'order',
+        // Newsletter › Newsletter / Abonnenten (module-newsletter, ADR-062 stage 5). Same mount pattern.
+        'newsletter' => 'newsletter',
     ],
     // View area: this module owns a layout and is a top-level UI environment.
     // The environment identity is the module key; its display label + navigation
@@ -242,6 +244,13 @@ return [
                     'reportAction' => AuthRole::GUEST,
                 ],
             ],
+        ],
+        // Newsletter (module-newsletter, ADR-062 decision 9): the EDITOR writes and sends — the
+        // module's role, below this module's ADMIN baseline. The mounts resolve only in projects
+        // that install the module.
+        'newsletter' => [
+            'NewsletterController'            => ['controllerRole' => AuthRole::EDITOR],
+            'NewsletterSubscribersController' => ['controllerRole' => AuthRole::EDITOR],
         ],
     ],
 

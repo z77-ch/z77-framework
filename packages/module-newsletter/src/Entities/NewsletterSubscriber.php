@@ -95,6 +95,22 @@ class NewsletterSubscriber
         }
     }
 
+    /**
+     * The operator's edit (Newsletter › Abonnenten, stage 5): name and language. The address and
+     * the consent are the record of WHO agreed WHERE and WHEN — they never change; a new address
+     * is a new subscriber with its own consent. `updated_at` moves only when something changed.
+     */
+    public function change(string $name, string $language, \DateTimeImmutable $now): void
+    {
+        $name     = mb_substr(trim($name), 0, self::NAME_LENGTH);
+        $language = mb_substr($language, 0, self::LANGUAGE_LENGTH);
+        if ($name !== $this->name || $language !== $this->language) {
+            $this->name      = $name;
+            $this->language  = $language;
+            $this->updatedAt = $now;
+        }
+    }
+
     public function getId(): ?int { return $this->id; }
     public function getEmail(): string { return $this->email; }
     public function getName(): string { return $this->name; }

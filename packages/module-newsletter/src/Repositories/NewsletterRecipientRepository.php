@@ -191,6 +191,18 @@ class NewsletterRecipientRepository extends DoctrineRepository
         return $this->transition($set, $params, 'id = ? AND state = ?', [$id, RecipientView::STATE_FAILED]);
     }
 
+    /**
+     * The test rows of a DELETED draft or template go with it (stage 5) — a newsletter that was
+     * never sent has no other rows; the caller deletes drafts and templates only.
+     */
+    public function removeTestRowsOf(int $newsletterId): int
+    {
+        return (int) $this->connection()->executeStatement(
+            'DELETE FROM ' . self::TABLE . ' WHERE newsletter_id = ? AND state = ?',
+            [$newsletterId, RecipientView::STATE_TEST]
+        );
+    }
+
     // ── internals ────────────────────────────────────────────────────────
 
     /** @return array{view: RecipientView, reason: string, outboxSource: string} */

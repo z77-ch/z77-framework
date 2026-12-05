@@ -1,0 +1,81 @@
+<?php
+/**
+ * «Senden …» — THE confirmation (board «Newsletter · 2», section 4), a window over the newsletter
+ * window (mask `newsletter-send`). At opening the list is computed again and everything is checked
+ * (`SendCheck`); the click checks AGAIN on the server.
+ *
+ *   - the button names the count and is green (here is written): «448 E-Mails senden»;
+ *   - «Testbetrieb: alle Mails gehen an …» on a non-production door — the newsletter is a
+ *     «Testversand» then;
+ *   - «Senden nicht möglich (n)» — the blocking errors; no button then;
+ *   - «Warnungen (n)» — shown only, the button sends anyway (owner, board question 3);
+ *   - «An n Empfänger senden · Dauer etwa N Minuten», Betreff, Empfänger (source + parameters);
+ *   - «Später senden»: date and time, «… planen» — the recipients are computed again at that time,
+ *     the ones excluded by hand stay out.
+ *
+ * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
+ * @var \Z77\Module\Newsletter\Mail\CheckResult $check
+ * @var list<string> $errors   the click's refusal (the server's check again, a bad date)
+ * @var string $at
+ * @var int    $minutes
+ * @var string $sourceLabel
+ * @var string $parameters
+ * @var bool   $window
+ * @var string $origin
+ * @var string $csrfToken
+ * @var string $actionBase
+ */
+$window   = !empty($window);
+$id       = (int) $newsletter->getId();
+$title    = $newsletter->getTitle() . ' senden';
+$winAttr  = $window ? ' data-window="newsletter-send" data-window-entity="newsletter-send:' . $id . '" data-window-title="' . e($title) . '" data-window-width="40rem"' : '';
+$problems = array_values(array_unique([...$errors, ...$check->problems]));
+$blocked  = $check->problems !== [];
+$n        = $check->recipients;
+?>
+<div class="be-list"<?= $winAttr ?>>
+    <form method="post" action="<?= e($actionBase . '/send?id=' . $id) ?>" class="be-list__section" autocomplete="off" novalidate>
+        <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
+        <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
+        <?= $this->partial('partials/modalActions', [
+            'submit'      => $blocked ? '' : $n . ' E-Mails senden',
+            'kind'        => 'confirm',
+            'submitAttrs' => ['name' => 'when', 'value' => 'now'],
+            'cancel'      => $window ? 'Schliessen' : 'Zurück',
+            'cancelHref'  => $window ? '' : $actionBase . '/edit?id=' . $id,
+        ], 'Z77\\Shared') ?>
+        <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>
+
+        <?php if ($check->redirectTo !== ''): ?>
+        <div class="be-modal__alert" role="status" data-nl-test-door>Testbetrieb: alle Mails gehen an <?= e($check->redirectTo) ?></div>
+        <?php endif; ?>
+        <?php if ($problems !== []): ?>
+        <div class="be-modal__alert be-modal__alert--error" role="alert" data-nl-send-problems>
+            <strong>Senden nicht möglich (<?= count($problems) ?>)</strong>
+            <?php foreach ($problems as $problem): ?><div><?= e($problem) ?></div><?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+        <?php if ($check->warnings !== []): ?>
+        <div class="be-modal__alert" role="status" data-nl-send-warnings>
+            <strong>Warnungen (<?= count($check->warnings) ?>)</strong>
+            <?php foreach ($check->warnings as $warning): ?><div><?= e($warning) ?></div><?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+
+        <p><strong>An <?= $n ?> Empfänger senden</strong><?= $minutes > 0 ? ' · Dauer etwa ' . $minutes . ($minutes === 1 ? ' Minute' : ' Minuten') : '' ?><?= $check->excluded > 0 ? ' · ' . $check->excluded . ' ausgeschlossen' : '' ?></p>
+        <div class="be-list__facts">
+            <div><span class="be-list__cell--muted">Betreff:</span> <?= e($newsletter->getSubject()) ?></div>
+            <div><span class="be-list__cell--muted">Empfänger:</span> <?= e($sourceLabel . ($parameters !== '' ? ' · ' . $parameters : '')) ?></div>
+            <?php if ($check->rate !== ''): ?><div><span class="be-list__cell--muted">Tempo:</span> <?= e($check->rate) ?></div><?php endif; ?>
+        </div>
+
+        <?php if (!$blocked): ?>
+        <div class="be-form__section">Später senden</div>
+        <div class="be-form__field" data-z77-field-wrapper data-help-key="at">
+            <label for="nl-send-<?= $id ?>-at">Am</label>
+            <input type="datetime-local" id="nl-send-<?= $id ?>-at" name="at" value="<?= e($at) ?>">
+        </div>
+        <div><button type="submit" class="be-btn be-btn--ghost" name="when" value="at"><?= $n ?> E-Mails planen</button></div>
+        <?php endif; ?>
+    </form>
+</div>

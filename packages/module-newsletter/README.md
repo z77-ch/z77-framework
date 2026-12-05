@@ -22,7 +22,10 @@ interface `Source\ChecksParameters`. **Stage 4:** the public pages — the unsub
 `/abmelden/bestaetigen/<token>` (`#[CapabilityPost]`: no session, the kernel drops every cookie; the
 button and the RFC 8058 one-click of `List-Unsubscribe` — it unsubscribes only with the body field
 `List-Unsubscribe=One-Click`, else 400) —, and
-`Newsletters::resolveToken()` / `find()` / `recipients()`. The backend screens follow (stage 5).
+`Newsletters::resolveToken()` / `find()` / `recipients()`. **Stage 5:** the backend screens —
+Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, test mail and send
+dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
+for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
 The public pages render in the module's lean skeleton (`html-public-skeleton`, no script); a project
 restyles them by overriding `src/Ui/Config/layoutConfig.inc.php` or the templates under
@@ -74,7 +77,7 @@ registered. It reads the event, nothing else.
 ## Documentation
 
 - Decision: ADR-062; build plan: `docs/03-development/newsletter-bauplan.md`
-- Harness: `tests/module-newsletter.php`
+- Harnesses: `tests/module-newsletter.php`, `tests/module-newsletter-subscribers.php`
 
 ## License
 

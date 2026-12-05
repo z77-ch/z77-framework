@@ -1,0 +1,62 @@
+<?php
+/**
+ * The PARAMETER FIELDS of a recipient source (ADR-062 addendum 4: block schema format, ADR-011) on
+ * the tab «Empfänger» — `p[<key>]`, joined to the window's save form through `form=`. The kinds a
+ * source parameter uses: text, textarea, url, date, select, multiselect (checkboxes), bool; any
+ * other kind is a text field. Rendered from the STORED, normalized values (or what was typed into
+ * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7).
+ *
+ * @var list<array<string, mixed>> $fields
+ * @var array<string, mixed> $values
+ * @var string $formId
+ * @var string $prefix   the ids' prefix
+ * @var bool   $disabled
+ */
+$disabled = !empty($disabled) ? ' disabled' : '';
+$attrs    = static fn(string $key): string => ' form="' . e($formId) . '"' . $disabled;
+?>
+<?php foreach ($fields as $field): ?>
+<?php
+$key      = (string) ($field['key'] ?? '');
+if ($key === '') {
+    continue;
+}
+$kind     = (string) ($field['kind'] ?? 'text');
+$label    = (string) ($field['label'] ?? $key);
+$value    = $values[$key] ?? ($field['default'] ?? '');
+$options  = is_array($field['options'] ?? null) ? $field['options'] : [];
+$required = !empty($field['required']) ? ' required' : '';
+$fid      = $prefix . $key;
+$name     = 'p[' . $key . ']';
+?>
+<?php if ($kind === 'multiselect'): ?>
+<fieldset class="be-form__field" data-z77-field-wrapper data-help-key="p-<?= e($key) ?>">
+    <legend class="be-form__label"><?= e($label) ?></legend>
+    <input type="hidden" name="<?= e($name) ?>[]" value=""<?= $attrs($key) ?>>
+    <?php foreach ($options as $optionValue => $optionLabel): ?>
+    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="<?= e($name) ?>[]" value="<?= e((string) $optionValue) ?>"<?= in_array((string) $optionValue, array_map('strval', (array) $value), true) ? ' checked' : '' ?><?= $attrs($key) ?>> <?= e((string) $optionLabel) ?></label>
+    <?php endforeach; ?>
+</fieldset>
+<?php elseif ($kind === 'bool'): ?>
+<div class="be-form__field" data-z77-field-wrapper data-help-key="p-<?= e($key) ?>">
+    <input type="hidden" name="<?= e($name) ?>" value="0"<?= $attrs($key) ?>>
+    <label class="be-choice" for="<?= e($fid) ?>"><input type="checkbox" class="be-choice__input" id="<?= e($fid) ?>" name="<?= e($name) ?>" value="1"<?= !empty($value) ? ' checked' : '' ?><?= $attrs($key) ?>> <?= e($label) ?></label>
+</div>
+<?php else: ?>
+<div class="be-form__field" data-z77-field-wrapper data-help-key="p-<?= e($key) ?>">
+    <label for="<?= e($fid) ?>"><?= e($label) ?></label>
+    <?php if ($kind === 'select'): ?>
+    <select id="<?= e($fid) ?>" name="<?= e($name) ?>"<?= $required ?><?= $attrs($key) ?>>
+        <?php if ($required === ''): ?><option value="">—</option><?php endif; ?>
+        <?php foreach ($options as $optionValue => $optionLabel): ?>
+        <option value="<?= e((string) $optionValue) ?>"<?= (string) $optionValue === (is_scalar($value) ? (string) $value : '') ? ' selected' : '' ?>><?= e((string) $optionLabel) ?></option>
+        <?php endforeach; ?>
+    </select>
+    <?php elseif ($kind === 'textarea'): ?>
+    <textarea id="<?= e($fid) ?>" name="<?= e($name) ?>" rows="3"<?= $required ?><?= $attrs($key) ?>><?= e(is_scalar($value) ? (string) $value : '') ?></textarea>
+    <?php else: ?>
+    <input type="<?= $kind === 'date' ? 'date' : ($kind === 'url' ? 'url' : 'text') ?>" id="<?= e($fid) ?>" name="<?= e($name) ?>" value="<?= e(is_scalar($value) ? (string) $value : (is_array($value) ? implode(', ', array_map('strval', $value)) : '')) ?>"<?= $required ?><?= $attrs($key) ?>>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+<?php endforeach; ?>

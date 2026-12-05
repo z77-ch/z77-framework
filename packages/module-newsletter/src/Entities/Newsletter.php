@@ -224,6 +224,61 @@ class Newsletter
         $this->touch($actor, $now);
     }
 
+    /**
+     * The operator's name for it (the list, the window title — never in the mail), one line,
+     * clipped to the column; '' keeps the old title. Like the content: a DRAFT or a template only.
+     *
+     * @throws \LogicException the newsletter is no longer a draft
+     */
+    public function setTitle(string $title, string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its title is frozen from 'scheduled' on.");
+        }
+        $title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $title)), 0, self::TITLE_LENGTH);
+        if ($title !== '' && $title !== $this->title) {
+            $this->title = $title;
+            $this->touch($actor, $now);
+        }
+    }
+
+    /**
+     * Makes this (new, unsaved or draft) row a TEMPLATE — «Als Vorlage speichern» (decision 3)
+     * writes a COPY of a newsletter and marks the copy; a template is never sent (`SendCheck`).
+     *
+     * @throws \LogicException the newsletter is no draft
+     */
+    public function markAsTemplate(string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — only a draft can become a template.");
+        }
+        $this->isTemplate = true;
+        $this->touch($actor, $now);
+    }
+
+    /**
+     * Another recipient SOURCE for a draft (the recipient tab's select): the key, the kind its class
+     * declares (decision 13 — never the operator's choice), the parameters back to the new source's
+     * defaults.
+     *
+     * @throws \LogicException the newsletter is no draft
+     * @throws \InvalidArgumentException a kind that is neither marketing nor service
+     */
+    public function changeSource(string $sourceKey, string $kind, string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
+        }
+        if ($kind !== RecipientSource::MARKETING && $kind !== RecipientSource::SERVICE) {
+            throw new \InvalidArgumentException("Unknown newsletter kind '{$kind}' (marketing|service).");
+        }
+        $this->sourceKey        = $sourceKey;
+        $this->kind             = $kind;
+        $this->sourceParameters = '{}';
+        $this->touch($actor, $now);
+    }
+
     /** «Senden als» of the send and the test mail — a snapshot; all empty = the account's own identity. */
     public function setSender(?int $userId, string $name, string $email, string $actor, \DateTimeImmutable $now): void
     {

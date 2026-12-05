@@ -278,6 +278,8 @@ default first), the panel anchors right inside the viewport.
 | Aufträge › Zahlungseingänge | «↑ camt.054 Upload» — the kernel `partials/upload` in its `cell` shape (a `<label>` with the text glyph «↑», not a `.be-icon`); the whole work area is the drop target (fetch.md UPLOAD-001) | create (built) |
 | Aufträge › Mahnungen | — (the Stichtag is a work-area form) | n/a |
 | Kontakte › Kontakte | «+ Kontakt» | create (built) |
+| Newsletter › Newsletter | «+ Wie letzter Newsletter \| ▾» (split: Leer, Aus Vorlage …, Aus Newsletter …; built 2026-12-05, ADR-062 stage 5) | create (built) |
+| Newsletter › Abonnenten | «+ Abonnent \| ▾» (split: Adressen einfügen / CSV importieren …; built 2026-12-05, ADR-062 stage 5) | create (built) |
 | Drive › Dokumente | «+ Hochladen» | create (built) |
 | Stammdaten › Mandant | «Speichern» («Mandant anlegen» while there is no record) | accent (ADR-033 addendum 2026-10-16); built as `confirm` — `editAct.tpl.php` still carries `be-btn--confirm` (pending) |
 | Stammdaten › Geschäftsjahre | «+ Geschäftsjahr» (`openButton`) | create (built) |

@@ -2,6 +2,8 @@
 
 namespace Z77\Module\Newsletter\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
@@ -92,6 +94,117 @@ class NewsletterRepository extends DoctrineRepository
         );
 
         return $id === false || $id === null ? null : (int) $id;
+    }
+
+    /** The newest newsletter (not a template) of ANY source — «Wie letzter Newsletter» of the list (stage 5). */
+    public function lastId(): ?int
+    {
+        $id = $this->connection()->fetchOne('SELECT id FROM ' . self::TABLE . ' WHERE is_template = 0 ORDER BY id DESC LIMIT 1');
+
+        return $id === false || $id === null ? null : (int) $id;
+    }
+
+    /** @return list<int> the newsletters (not templates) of a source, the newest first — F-17's lookup */
+    public function idsOfSource(string $sourceKey): array
+    {
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT id FROM ' . self::TABLE . ' WHERE source_key = ? AND is_template = 0 ORDER BY id DESC',
+            [$sourceKey]
+        ));
+    }
+
+    // ── the list «Newsletter» (stage 5) ──────────────────────────────────
+
+    /** @return list<Newsletter> one page of the list, in its order */
+    public function search(NewsletterSearch $search, int $offset, int $limit): array
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $order = match ($search->sort) {
+            'title'   => "n.title {$dir}, n.id {$dir}",
+            'subject' => "n.subject {$dir}, n.id {$dir}",
+            default   => "n.updated_at {$dir}, n.id {$dir}",
+        };
+        $ids = array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT n.id FROM ' . self::TABLE . " n WHERE {$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        ));
+        if ($ids === []) {
+            return [];
+        }
+        $byId = [];
+        foreach ($this->findBy(['id' => $ids]) as $newsletter) {
+            $byId[$newsletter->getId()] = $newsletter;
+        }
+
+        return array_values(array_filter(array_map(static fn(int $id) => $byId[$id] ?? null, $ids)));
+    }
+
+    public function countSearch(NewsletterSearch $search): int
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+
+        return (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM ' . self::TABLE . " n WHERE {$where}", $params, $types);
+    }
+
+    /** @return array{0: string, 1: list<mixed>, 2: list<mixed>} */
+    private function searchWhere(NewsletterSearch $search): array
+    {
+        [$template, $states] = $search->scope();
+        $parts  = ['n.is_template = ?'];
+        $params = [$template ? 1 : 0];
+        $types  = [ParameterType::INTEGER];
+        if ($states !== []) {
+            $parts[]  = 'n.state IN (?)';
+            $params[] = $states;
+            $types[]  = ArrayParameterType::STRING;
+        }
+        foreach (['title' => $search->title, 'subject' => $search->subject] as $column => $value) {
+            if ($value !== null && $value !== '') {
+                $parts[]  = "n.{$column} LIKE ?";
+                $params[] = '%' . addcslashes($value, '%_\\') . '%';
+                $types[]  = ParameterType::STRING;
+            }
+        }
+        if ($search->sourceKeys !== null) {
+            if ($search->sourceKeys === []) {
+                $parts[] = '1 = 0';
+            } else {
+                $parts[]  = 'n.source_key IN (?)';
+                $params[] = $search->sourceKeys;
+                $types[]  = ArrayParameterType::STRING;
+            }
+        }
+
+        return [implode(' AND ', $parts), $params, $types];
+    }
+
+    // ── reads of the dashboard (stage 5) ─────────────────────────────────
+
+    /** Sends that should be moving: `sending`, or `scheduled` whose time has passed. */
+    public function countMoving(\DateTimeImmutable $now): int
+    {
+        return (int) $this->connection()->fetchOne(
+            'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE is_template = 0 AND (state = ? OR (state = ? AND scheduled_at <= ?))',
+            [NewsletterView::STATE_SENDING, NewsletterView::STATE_SCHEDULED, $now->format(self::DATETIME)]
+        );
+    }
+
+    /**
+     * Sends (sent, not closed, sent since $since) with at least one recipient that FAILED for a reason
+     * other than the operator's own stop (`$ignoredReasons`: «Versand abgebrochen», «abgeschlossen»).
+     *
+     * @param list<string> $ignoredReasons
+     */
+    public function countWithFailures(\DateTimeImmutable $since, array $ignoredReasons): int
+    {
+        return (int) $this->connection()->fetchOne(
+            'SELECT COUNT(DISTINCT n.id) FROM ' . self::TABLE . ' n JOIN newsletter_recipient r ON r.newsletter_id = n.id'
+            . ' WHERE n.state = ? AND n.closed_at IS NULL AND n.sent_at >= ? AND r.state = ? AND r.reason NOT IN (?)',
+            [NewsletterView::STATE_SENT, $since->format(self::DATETIME), 'failed', $ignoredReasons === [] ? [''] : $ignoredReasons],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ArrayParameterType::STRING]
+        );
     }
 
     // ── transitions ──────────────────────────────────────────────────────
