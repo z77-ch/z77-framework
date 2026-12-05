@@ -399,6 +399,7 @@ untouched and the action sees no cookie).
 
 ## pending
 
+- **Capability POST — an HTML error answer for a page** (suggested by a client project 2026-12-05): an exception behind a capability page (e.g. a project's `/bestellung/<token>`) reaches the customer as the framework's JSON error — accepted in «capability POST» above, but a human sees JSON. An HTML error page for page-mode capability actions would be nicer. Low priority, not designed.
 - **Capability POST — a real mail client's one-click** (built 2026-12-05): the harness proves the branch on PHP's built-in server; not yet seen: Gmail's / Outlook's RFC 8058 POST against a deployed installation (no `Set-Cookie`, 303, the suppression row), and a scanner following `List-Unsubscribe` (GET → 303, no cookie) in the access log of a real host.
 - **Stateless reads — the look on a real stack** (STATELESS-GET-001, built 2026-11-29): with the client project's widget marked, every widget GET (versions, list, detail, the enquiry form, an unknown key, a 404) answers without `Set-Cookie` and leaves no file in `var/lib/sessions`; `/versions` byte for byte as before; a fragment through `html()` renders. The project's harness fences «no answer carries `Set-Cookie`».
 - **Error handler** (fixes SEC-002) — branch on the framework `DEBUG` flag; generic production page without paths/traces, also in the boot phase before `Bootstrap` sets `display_errors`.

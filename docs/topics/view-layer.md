@@ -206,6 +206,7 @@ prototype handoff.
 - When outputting variables in templates → MUST use `e($value)`; MUST NOT call `htmlspecialchars` directly
 - When using `raw()` → MUST be justified inline at the call site (trusted HTML only)
 - When handling Fetch mode → MUST render only `$main`; MUST NOT render the full document skeleton
+- When naming a view variable of a page → MUST NOT use a name the skeleton prints: `head`, `css`, `jsHead`, `jsFooter`, any body section (`header`, `main`, `footer`, `flash`, `messages`, `preview`, `adminOverlay`, …) and the skeleton's own layout variables. A section of that name wins over the variable; an unchecked slot would print it. When writing a skeleton → MUST print an optional slot only as a string (`is_string($x ?? null) ? $x : ''`) (VIEW-SKELETON-NAMES-001)
 - When writing a template → MUST NOT fetch standard context yourself (`AbstractBaseController::html()` injects it)
 - When naming a context key → MAY use any name; the three render scopes (`TemplateRenderer`, `EmailService`, `StylesheetManager`) keep their locals behind the `z77Tpl` prefix so nothing is shadowed. When touching one of those scopes → MUST keep the prefix AND `EXTR_SKIP`: dropping the prefix silently swallows a same-named key, dropping `EXTR_SKIP` lets a key decide which file is included (resolved 2026-08-07, was MEM-003 + review-create-css B1)
 - When placing an action template or controller-owned partial → MUST nest it under `res/view/templates/{Group}/{Controller}/`, mirroring the controller namespace; MUST NOT place it flat by controller base name
@@ -226,6 +227,7 @@ prototype handoff.
 
 ## known issues
 
+- **VIEW-SKELETON-NAMES-001** — resolved 2026-12-05 (reported by a client project, F-20). A skeleton receives the controller's view variables beside its sections, and printed its optional slots unchecked: a project's array `$messages` showed «Array» plus a warning. The slots a project can collide with now print a string only (`is_string($x ?? null) ? $x : ''`): frontend `html-default-skeleton` (`header`, `main`, `footer`, `flash`, `messages`, `preview`, `adminOverlay`), backend bare / guest / shell (`flash`, `messages`), member default / shell (`flash`). The names stay reserved — see `## rules`.
 - **LAYOUT-FETCH-SKEL-001** — resolved 2026-11-02 (owner's test on a real installation). A module without its own `html-fetch-skeleton.tpl.php` answered every fetch that reached one of its pages with a 500: module-member's login, after the browser followed a redirect in fetch mode. `LayoutManager` now falls back to the one in `Z77\Shared`; a module's own still wins. Open: such a fetch receives the login page's `main` as its answer, not a signal that the session ended; a caller that wants one needs the guard to answer an envelope.
 - **PARTIAL-LABELS-001** — built 2026-07-17 (see «partial labels» section). Verified: gate
   matrix (flag/DEBUG/roles) + marker wrapping via CLI harness against a client project's

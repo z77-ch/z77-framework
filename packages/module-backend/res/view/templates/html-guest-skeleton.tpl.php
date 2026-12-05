@@ -27,8 +27,8 @@
     <main class="be-guest__main">
         <?= $main ?? '' ?>
     </main>
-    <?= $flash ?? '' ?>
-    <?= $messages ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
+    <?= is_string($messages ?? null) ? $messages : '' ?>
     <?= $jsFooter ?? '' ?>
 </body>
 </html>

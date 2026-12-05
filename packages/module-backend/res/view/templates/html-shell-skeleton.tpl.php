@@ -121,8 +121,8 @@
              data-z77-split-dir="1"></div>
         <div class="be-shell__backdrop" data-shell-backdrop></div>
     </div>
-    <?= $flash ?? '' ?>
-    <?= $messages ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
+    <?= is_string($messages ?? null) ? $messages : '' ?>
     <dialog id="z77-popup" class="be-modal" data-z77-popup>
         <div class="be-modal__inner">
             <button type="button" class="be-modal__fullscreen" data-popup-fullscreen aria-label="Vollbild umschalten" title="Vollbild">

@@ -68,7 +68,7 @@ $work       = !empty($railItems) || $actionList !== [] || $workList !== [];
          the split — see its markup contract. */ ?>
 <body class="me-body me-body--shell" data-z77-split-root<?= !empty($detailOpen) ? ' data-z77-split-overlay="detail"' : '' ?>>
     <input type="checkbox" id="me-drawer" class="me-drawer" aria-label="<?= e(t('member.shell.toggleList')) ?>"<?= empty($detailOpen) ? ' checked' : '' ?>>
-    <?= $flash ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
 
     <?= $this->partial('partials/shell/headLeft', [
         'areaName' => $areaName ?? '',
@@ -180,7 +180,7 @@ $work       = !empty($railItems) || $actionList !== [] || $workList !== [];
 </body>
 <?php else: ?>
 <body class="me-body me-body--shell me-body--plain">
-    <?= $flash ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
     <?= $shellHeader ?? '' ?>
     <main class="me-shell__main">
         <?= $main ?? '' ?>

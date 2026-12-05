@@ -7,7 +7,7 @@
     <?= $jsHead ?? '' ?>
 </head>
 <body class="me-body">
-    <?= $flash ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
     <?php /* Brand mark for EVERY member page (login, register, resend, profile, …) — it sits
              in the skeleton, not in the page templates, so a new member screen inherits it
              without touching anything. Content comes from the shared partial; a project

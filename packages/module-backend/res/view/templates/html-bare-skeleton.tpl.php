@@ -31,8 +31,8 @@
     <main class="be-bare__main" data-z77-popup>
         <div class="be-bare__body" data-z77-popup-body><?= $main ?? '' ?></div>
     </main>
-    <?= $flash ?? '' ?>
-    <?= $messages ?? '' ?>
+    <?= is_string($flash ?? null) ? $flash : '' ?>
+    <?= is_string($messages ?? null) ? $messages : '' ?>
     <?= $jsFooter ?? '' ?>
 </body>
 </html>
