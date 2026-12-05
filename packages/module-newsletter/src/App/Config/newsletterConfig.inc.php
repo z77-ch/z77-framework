@@ -2,6 +2,12 @@
 namespace Z77\Module\Newsletter\App;
 
 use Z77\Core\Config\AuthRole;
+use Z77\Module\Newsletter\Block\Builtin\ButtonBlock;
+use Z77\Module\Newsletter\Block\Builtin\DividerBlock;
+use Z77\Module\Newsletter\Block\Builtin\HeadingBlock;
+use Z77\Module\Newsletter\Block\Builtin\ImageBlock;
+use Z77\Module\Newsletter\Block\Builtin\ImageTextBlock;
+use Z77\Module\Newsletter\Block\Builtin\TextBlock;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterExclusion;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
@@ -14,9 +20,10 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * from blocks in one layout, a recipient list from a source, sent through the outbox of
  * module-mailing by one job, an unsubscribe page, a subscriber list and a suppression list.
  *
- * Built in stages (`docs/03-development/newsletter-bauplan.md`). Stage 1 ships the package, the
+ * Built in stages (`docs/03-development/newsletter-bauplan.md`). Stage 1 shipped the package, the
  * entities with their migration, the four registries and the seam classes a project compiles
- * against; no routes, screens, job or rendering yet.
+ * against; stage 2 the rendering (`Mail\NewsletterRenderer`, the layout `emails/newsletter`, the six
+ * built-in blocks), the preview and the test mail (`Mail\DraftMails`). No routes, screens or job yet.
  *
  * THE FOUR SEAMS — each a key here plus the extension file `App/Config/<key>Config.inc.php` of
  * any module, merged over all modules (a project registers without overriding this file):
@@ -29,7 +36,7 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * Registering the module on an EXISTING installation is the project's step: add
  * `"Z77\\Module\\Newsletter\\": ["override/z77/module/newsletter/src/"]` to the project
  * composer.json autoload, `composer update`, `php vendor/bin/z77-db migrate`
- * (`Version20261204162334`, the five `newsletter*` tables).
+ * (`Version20261204162334`, the five `newsletter*` tables; `Version20261205100000`, the test rows).
  */
 return [
     'viewArea'   => false,
@@ -48,9 +55,15 @@ return [
         SubscriberSource::KEY => SubscriberSource::class,
     ],
 
-    // Seam 2 — mail blocks, a list of classes. The built-in blocks (heading, text, image,
-    // image-text, button, divider) arrive with stage 2.
-    'newsletterBlocks' => [],
+    // Seam 2 — mail blocks, a list of classes. The six built-in ones (ADR-062 decision 2).
+    'newsletterBlocks' => [
+        HeadingBlock::class,
+        TextBlock::class,
+        ImageBlock::class,
+        ImageTextBlock::class,
+        ButtonBlock::class,
+        DividerBlock::class,
+    ],
 
     // Seam 3 — recipient links, name => ['path' => '/…/{token}', 'label' => '…']. The framework's
     // own unsubscribe page is a fixed route (stage 4), not an entry here.
@@ -58,6 +71,11 @@ return [
 
     // Seam 4 — listeners, a list of classes. None of our own.
     'newsletterListeners' => [],
+
+    // The brand of the newsletter layout — only the DEVIATION from the defaults in code
+    // (`Mail\MailEnvironment::BRAND_DEFAULTS`: primary #1a5fb4 — buttons and links —, text #222222,
+    // background #f4f4f4 — around the 600 px card), hex colours, e.g. ['primary' => '#0b5394'].
+    'brand' => [],
 
     'cache' => [
         'enabled' => false,

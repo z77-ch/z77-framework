@@ -27,6 +27,28 @@
  *   - (F) the source `subscribers` yields the active rows, suppression is
  *     NOT its job (decision 13: applied at the freeze).
  *
+ * Stage 2 (rendering, preview, test mail — 2026-12-05):
+ *
+ *   - (B) the six built-in blocks: both halves, escaping, the target as a
+ *     SELECT of the declared recipient links (never typed text), a placeholder
+ *     in an address refused, the URL parity of every block (`URI_COUNT_ODD`),
+ *     linkUrl / text / image / brand of the filled MailRenderContext;
+ *   - (P) the pipeline blocks → layout → placeholders: the 600 px layout with
+ *     the logo slot and the foot (company, unsubscribe / service line), one
+ *     placeholder pass escaped in HTML, the text half, parity of the whole
+ *     mail, List-Unsubscribe, a throwing block = «nicht versendbar» naming the
+ *     block, test tokens, the transient preview recipient, override-first;
+ *   - (C) the content check: unknown placeholder / placeholder in an address /
+ *     schema / block problems / image refusals blocking, the empty-value
+ *     warnings counted over the included candidates; normalized parameters;
+ *     the transient preview recipient; the logo as a data: URI;
+ *   - (G) preview = queued body byte for byte; the test mail at once through
+ *     the Mailer (a spy transport), «[Test] », test tokens of a TEST ROW that
+ *     is never counted, reused per address, beside the frozen row;
+ *   - (I) a content photo derived once per newsletter into the module's public
+ *     DMS partition (a file-based DMS in the temp installation): 1200 px max,
+ *     ?v=, refused when protected / no image, through the pipeline.
+ *
  * Run: php tests/module-newsletter.php   (or php tests/run.php module-newsletter)
  * The offline sections (S, V, R, T) run without a database; the DB sections
  * need a reachable MariaDB with credentials in `%USERPROFILE%\.z77\mariadb.txt`
@@ -42,6 +64,7 @@ if (!is_file($autoload)) {
 }
 require $autoload;
 require_once __DIR__ . '/../packages/kernel/core/src/autoload/prod/php/Helper.php';
+require_once __DIR__ . '/support/TestPng.php';
 
 // Until the monorepo's `composer update z77/module-newsletter` has linked the
 // package into vendor/, load it from packages/ (the member harnesses' pattern).
@@ -65,6 +88,29 @@ use Z77\Core\Libraries\FileFinder;
 use Z77\Core\Services\I18n;
 use Z77\Core\Services\ModuleManager;
 use Z77\Module\Newsletter\Block\AbstractMailBlock;
+use Z77\Module\Newsletter\Block\Builtin\ButtonBlock;
+use Z77\Module\Newsletter\Block\Builtin\DividerBlock;
+use Z77\Module\Newsletter\Block\Builtin\HeadingBlock;
+use Z77\Module\Newsletter\Block\Builtin\ImageBlock;
+use Z77\Module\Newsletter\Block\Builtin\ImageTextBlock;
+use Z77\Module\Newsletter\Block\Builtin\TextBlock;
+use Z77\Module\Newsletter\Mail\ContentCheck;
+use Z77\Module\Newsletter\Mail\DmsImages;
+use Z77\Module\Newsletter\Mail\DraftMails;
+use Z77\Module\Newsletter\Mail\ImageSource;
+use Z77\Module\Newsletter\Mail\LiveList;
+use Z77\Module\Newsletter\Mail\MailEnvironment;
+use Z77\Module\Newsletter\Mail\NewsletterRenderer;
+use Z77\Module\Newsletter\Mail\RecipientNotSendable;
+use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
+use Z77\Shared\Mail\HtmlToText;
+use Z77\Shared\Mail\InlineImage;
+use Z77\Shared\Mail\InlineImages;
+use Z77\Shared\Mail\InlineImageSource;
+use Z77\Shared\Mail\MailCompany;
+use Z77\Shared\Mail\MailCompanySource;
+use Z77\Shared\Mail\Mailer;
+use Z77\Shared\Mail\MailTransport;
 use Z77\Module\Newsletter\Block\MailBlock;
 use Z77\Module\Newsletter\Block\MailBlocks;
 use Z77\Module\Newsletter\Block\MailImage;
@@ -182,6 +228,100 @@ final class HarnessThrowingListener implements NewsletterListener
 final class HarnessSecondListener implements NewsletterListener
 {
     public function handle(NewsletterEvent $event): void { HarnessListener::$heard[] = self::class . ':' . $event->name; }
+}
+
+// ── doubles of stage 2 (rendering, preview, test mail) ───────────────────
+
+/** A source with placeholders and a parameter — what the warnings and the normalized parameters are checked on. */
+final class HarnessListSource implements RecipientSource
+{
+    /** @var list<array> the parameters recipients() received */
+    public static array $received = [];
+    public function label(): string { return 'Liste'; }
+    public function kind(): string { return self::MARKETING; }
+    public function parameters(): array
+    {
+        return [
+            ['key' => 'gruppe', 'kind' => 'select', 'label' => 'Gruppe', 'options' => ['alle' => 'Alle', 'vip' => 'VIP'], 'default' => 'alle'],
+            ['key' => 'nur_aktive', 'kind' => 'bool', 'label' => 'Nur aktive'],
+        ];
+    }
+    public function placeholders(): array { return ['vorname' => 'Vorname', 'briefanrede' => 'Briefanrede']; }
+    public function recipients(array $parameters): iterable
+    {
+        self::$received[] = $parameters;
+        yield new RecipientCandidate('dora@example.ch', 'Dora', reference: 'k:4', excludedReason: 'pausiert');
+        yield new RecipientCandidate('anna@example.ch', 'Anna <Muster>', 'de', 'k:1', ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']);
+        yield new RecipientCandidate('bert@example.ch', '', '', 'k:2', ['vorname' => '']);
+        yield new RecipientCandidate('carla@example.ch', 'Carla', '', 'k:3', ['briefanrede' => 'Guten Tag']);
+    }
+}
+
+final class HarnessEmptySource implements RecipientSource
+{
+    public function label(): string { return 'Leer'; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return []; }
+    public function recipients(array $parameters): iterable { return []; }
+}
+
+final class HarnessFailingSource implements RecipientSource
+{
+    public function label(): string { return 'Kaputt'; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return []; }
+    public function recipients(array $parameters): iterable { throw new \RuntimeException('Datenbank weg'); }
+}
+
+/** The content photos without a DMS: document 7 is a 1200 × 600 photo, 8 is no image. */
+final class HarnessImages implements ImageSource
+{
+    public function image(int $newsletterId, int $documentId): ?MailImage
+    {
+        return $documentId === 7 ? new MailImage("https://newsletter.example/media/newsletter/newsletter-{$newsletterId}/bild-7.jpg?v=abcd1234", 1200, 600) : null;
+    }
+    public function refusal(int $documentId): ?string { return $documentId === 7 ? null : "Nr. {$documentId} ist kein Bild."; }
+}
+
+final class HarnessBrokenBlock extends AbstractMailBlock
+{
+    public function type(): string { return 'broken'; }
+    public function label(): string { return 'Lieferung'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string { throw new \RuntimeException('Lieferdaten fehlen'); }
+}
+
+/** A project block that uses the recipient link of its own and a placeholder in its text. */
+final class HarnessOrderBlock extends AbstractMailBlock
+{
+    public function type(): string { return 'order'; }
+    public function label(): string { return 'Bestellung'; }
+    public function schema(): array { return [['key' => 'hint', 'kind' => 'text', 'label' => 'Hinweis']]; }
+    public function render(array $data, MailRenderContext $context): string
+    {
+        return '<p>' . htmlspecialchars((string) ($data['hint'] ?? '')) . ' <a href="' . htmlspecialchars($context->linkUrl('order')) . '">Bestellung ändern</a></p>';
+    }
+}
+
+final class HarnessCompany implements MailCompanySource
+{
+    public function company(): ?MailCompany { return new MailCompany('Muster AG', 'Bahnhofstrasse 12 · 8001 Zürich', '044 123 45 67 · info@muster.ch'); }
+}
+
+final class HarnessLogo implements InlineImageSource
+{
+    public static string $path = '';
+    public function image(): ?InlineImage { return InlineImage::fromFile(self::$path, 'Muster AG'); }
+}
+
+/** The transport of the test mail: keeps what it was handed. */
+final class HarnessTransport implements MailTransport
+{
+    /** @var list<array{sender: string, recipients: list<string>, data: string}> */
+    public array $sent = [];
+    public function send(string $sender, array $recipients, string $data): void { $this->sent[] = compact('sender', 'recipients', 'data'); }
 }
 
 // ── throwaway installation (no database needed for S, V, R, T) ───────────
@@ -330,9 +470,9 @@ check('S10 NewsletterListener::handle(NewsletterEvent): void; NewsletterEvent: t
     && $props(NewsletterEvent::class) === ['name:string', 'newsletter:?Z77\Module\Newsletter\NewsletterView', 'recipient:?Z77\Module\Newsletter\RecipientView', 'email:string']);
 $ctx = new MailRenderContext($recipientView(), $newsletterView());
 $stage = static fn(callable $fn): string => (string) caught($fn, \LogicException::class)?->getMessage();
-check('S11 the later stages\' bodies throw LogicException naming their stage (context: 2; close: 3; resolveToken / find / recipients: 4)',
-    str_contains($stage(fn() => $ctx->linkUrl('order')), 'stage 2') && str_contains($stage(fn() => $ctx->text('**x**')), 'stage 2')
-    && str_contains($stage(fn() => $ctx->image(1)), 'stage 2') && str_contains($stage(fn() => $ctx->brand('primary')), 'stage 2')
+check('S11 the later stages\' bodies throw LogicException naming their stage (close: 3; resolveToken / find / recipients: 4); a context without the render environment throws LogicException (stage 2 builds it)',
+    str_contains($stage(fn() => $ctx->linkUrl('order')), 'render environment') && str_contains($stage(fn() => $ctx->text('**x**')), 'render environment')
+    && str_contains($stage(fn() => $ctx->image(1)), 'render environment') && str_contains($stage(fn() => $ctx->brand('primary')), 'render environment')
     && str_contains($stage(fn() => Newsletters::create()->close(1, 'x')), 'stage 3')
     && str_contains($stage(fn() => Newsletters::create()->resolveToken('1.x')), 'stage 4')
     && str_contains($stage(fn() => Newsletters::create()->find(1)), 'stage 4')
@@ -394,9 +534,10 @@ check('V12 MailImage: an absolute http(s) URL and a size of at least 1 px; a rel
 echo "R. The four registries (module config key + extension file, merged over all modules)\n";
 $modules = DI::getModuleManager();
 $config  = $modules->getModuleConfig('newsletter');
-check('R1 newsletterConfig.inc.php declares the four keys; built-in source `subscribers`, no blocks / links / listeners yet',
+check('R1 newsletterConfig.inc.php declares the four keys; built-in source `subscribers`, the six built-in blocks (stage 2), no links / listeners; brand = no deviation',
     $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class]
-    && $config->get('newsletterBlocks') === [] && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === []);
+    && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ButtonBlock::class, DividerBlock::class]
+    && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
 check('R2 module role EDITOR (decision 9), no view area, the five entities announced',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class]);
@@ -405,8 +546,8 @@ check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, n
     $sources->keys() === ['subscribers'] && $sources->get('subscribers')->label() === 'Abonnenten'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
     && $sources->get('subscribers')->placeholders() === []);
-check('R4 blocks, links, listeners from the modules: empty in stage 1',
-    MailBlocks::fromModules($modules)->types() === [] && NewsletterLinks::fromModules($modules)->names() === []
+check('R4 from the modules: the six built-in block types in order; no links, no listeners of our own',
+    MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'button', 'divider'] && NewsletterLinks::fromModules($modules)->names() === []
     && NewsletterListeners::fromModules($modules)->classes() === []);
 
 // A project registers in the extension files of its OWN module, and in its module config.
@@ -422,7 +563,7 @@ $sources = RecipientSources::fromModules($modules);
 check('R5 a project source in its extension file joins the built-in one, in module order; kind() from the class',
     $sources->keys() === ['subscribers', 'abo-delivery'] && $sources->get('abo-delivery')->kind() === RecipientSource::SERVICE,
     json_encode($sources->keys()));
-check('R6 a project block in its extension file is registered by its type()', MailBlocks::fromModules($modules)->types() === ['delivery']
+check('R6 a project block in its extension file is registered by its type(), after the built-in ones', MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'button', 'divider', 'delivery']
     && MailBlocks::fromModules($modules)->get('delivery') instanceof HarnessDeliveryBlock);
 $links = NewsletterLinks::fromModules($modules);
 check('R7 a link in a project module\'s config: path, label, url() with the token in place of {token}',
@@ -555,6 +696,272 @@ check('T11 the comparison is constant-time (hash_equals) and the secret is a #[S
     str_contains((string) file_get_contents($package . '/src/Tokens/RecipientTokens.php'), 'hash_equals(')
     && (new \ReflectionParameter([RecipientTokens::class, '__construct'], 'secret'))->getAttributes(\SensitiveParameter::class) !== []);
 
+// ── stage 2: the set-up of the render sections ───────────────────────────
+
+define('CANONICAL_BASE_URL', 'https://newsletter.example');
+$baseUrl = 'https://newsletter.example';
+// The project module declares a recipient link, the mail company and the logo; its extension files a
+// source with placeholders, a failing and an empty source, a throwing and a link-using block.
+$write('project/shop/src/App/Config/shopConfig.inc.php', "<?php return ['viewArea' => false,"
+    . " 'newsletterLinks' => ['order' => ['path' => '/bestellung/{token}', 'label' => 'Bestellseite']],"
+    . " 'mailCompany' => \\HarnessCompany::class, 'mailInlineImages' => ['logo' => \\HarnessLogo::class]];");
+$write('project/shop/src/App/Config/newsletterSourcesConfig.inc.php', "<?php return ['liste' => \\HarnessListSource::class, 'kaputt' => \\HarnessFailingSource::class, 'leer' => \\HarnessEmptySource::class];");
+$write('project/shop/src/App/Config/newsletterBlocksConfig.inc.php', "<?php return [\\HarnessBrokenBlock::class, \\HarnessOrderBlock::class];");
+@unlink($shop . '/src/App/Config/newsletterListenersConfig.inc.php');
+HarnessLogo::$path = $base . '/logo.png';
+TestPng::write(HarnessLogo::$path, 120, 40);
+$em = $wireDi();
+
+$env      = MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages());
+$renderer = new NewsletterRenderer($env);
+$now      = new DateTimeImmutable('2026-12-05 09:00:00');
+$setId    = static function (object $entity, int $id): void { (new \ReflectionProperty($entity, 'id'))->setValue($entity, $id); };
+$secret5 = RecipientTokens::newSecret();
+/** A newsletter that is no row (id 5 and one secret, set by reflection) with the given content. */
+$offline = static function (array $blocks, string $subject = 'Hallo {vorname}', string $source = 'liste', string $kind = 'marketing', string $preheader = 'Neu für {name}') use ($setId, $now, $secret5): Newsletter {
+    $n = new Newsletter('Woche 50', $source, $kind, 'max.muster', $now);
+    $setId($n, 5);
+    (new \ReflectionProperty($n, 'secret'))->setValue($n, $secret5);
+    $n->setContent($subject, $preheader, $blocks, 'max.muster', $now);
+    return $n;
+};
+$anna = $recipientView(5, ['id' => 11, 'email' => 'anna@example.ch', 'name' => 'Anna <Muster>', 'language' => 'de', 'reference' => 'k:1',
+    'values' => ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna'], 'state' => 'pending']);
+$ctxFor = static fn(Newsletter $n, RecipientView $r, string $purpose = MailRenderContext::PURPOSE_SEND, ?MailEnvironment $e = null): MailRenderContext
+    => new MailRenderContext($r, $n->view(), $e ?? $env, $n->tokens(), $purpose);
+/** The URL parity of mail.md (`URI_COUNT_ODD`): the links of the HTML half, the addresses of the text half. */
+$hrefs = static fn(string $html): int => (int) preg_match_all('~<a\b[^>]*\bhref="(?:https?:|mailto:)~i', $html);
+$urls  = static fn(string $text): int => (int) preg_match_all('~(?:https?://|mailto:)[^\s)]+~i', $text);
+$nl5   = $offline([]);
+$ctx   = $ctxFor($nl5, $anna);
+$linkToken = $nl5->tokens()->token(11, RecipientTokens::PURPOSE_LINK);
+
+// ── B. the built-in blocks ───────────────────────────────────────────────
+
+echo "B. The six built-in blocks (render, renderText, URL parity, targets)\n";
+$blocks = MailBlocks::fromModules(DI::getModuleManager());
+check('B1 the six built-in types with German labels; stateless final classes with a no-arg constructor',
+    array_slice($blocks->types(), 0, 6) === ['heading', 'text', 'image', 'image-text', 'button', 'divider']
+    && array_map(fn($t) => $blocks->get($t)->label(), array_slice($blocks->types(), 0, 6)) === ['Überschrift', 'Text', 'Bild', 'Bild und Text', 'Button', 'Trennlinie']
+    && array_reduce([HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ButtonBlock::class, DividerBlock::class],
+        fn(bool $ok, string $c) => $ok && (new \ReflectionClass($c))->isFinal() && ((new \ReflectionClass($c))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0, true));
+$heading = new HeadingBlock();
+check('B2 heading: h2 by default, the text escaped, the tag from a fixed set (level «script» → h2); the text half is the text',
+    str_starts_with($heading->render(['text' => 'Neu <b>& gut</b>'], $ctx), '<h2 ') && str_contains($heading->render(['text' => 'Neu <b>& gut</b>'], $ctx), 'Neu &lt;b&gt;&amp; gut&lt;/b&gt;</h2>')
+    && str_starts_with($heading->render(['text' => 'x', 'level' => 'h1'], $ctx), '<h1 ') && str_starts_with($heading->render(['text' => 'x', 'level' => 'script'], $ctx), '<h2 ')
+    && $heading->renderText(['text' => 'Neu <b>& gut</b>'], $ctx) === 'Neu <b>& gut</b>');
+$text  = new TextBlock();
+$tdata = ['text' => "Hallo **{vorname}**, *neu*: [Bestellen](https://shop.example/a?b=1&c=2) und [Kontakt](/kontakt).\nZweite Zeile <script>x</script>\n\nAbsatz 2 [Mail](mailto:info@muster.ch) [böse](javascript:alert(1)) [anker](#top)"];
+$thtml = $text->render($tdata, $ctx);
+$ttext = (string) $text->renderText($tdata, $ctx);
+check('B3 text: paragraphs, <strong> / <em> / <br>, a link escaped with the brand colour, a site path made absolute, mailto kept; author HTML inert; javascript: and #anchor stay literal text',
+    substr_count($thtml, '<p ') === 2 && str_contains($thtml, '<strong>{vorname}</strong>') && str_contains($thtml, '<em>neu</em>') && str_contains($thtml, '<br>')
+    && str_contains($thtml, '<a href="https://shop.example/a?b=1&amp;c=2" style="color:#1a5fb4;') && str_contains($thtml, 'href="https://newsletter.example/kontakt"')
+    && str_contains($thtml, 'href="mailto:info@muster.ch"') && str_contains($thtml, '&lt;script&gt;') && !str_contains($thtml, '<script')
+    && str_contains($thtml, '[böse](javascript:alert(1))') && str_contains($thtml, '[anker](#top)'), $thtml);
+check('B4 text half: markers dropped, «label (address)», paragraphs a blank line apart — and exactly as many addresses as the HTML half has links',
+    str_contains($ttext, 'Hallo {vorname}, neu: Bestellen (https://shop.example/a?b=1&c=2) und Kontakt (https://newsletter.example/kontakt).')
+    && str_contains($ttext, "\n\nAbsatz 2 Mail (mailto:info@muster.ch)") && $hrefs($thtml) === 3 && $urls($ttext) === 3, $ttext);
+check('B5 a placeholder in a link target is refused at render (ADR-062: no placeholder in a URL)',
+    caught(fn() => $text->render(['text' => '[Ihr Konto](https://shop.example/{vorname})'], $ctx), \InvalidArgumentException::class) !== null
+    && caught(fn() => $text->renderText(['text' => '[Ihr Konto](https://shop.example/{vorname})'], $ctx), \InvalidArgumentException::class) !== null);
+$image = new ImageBlock();
+$ihtml = $image->render(['document' => '7', 'alt' => 'Sommerfest "2026"', 'link' => 'order'], $ctx);
+check('B6 image: the derived photo at the column width (536 × 268 of 1200 × 600), alt escaped, linked to the recipient link with ITS token',
+    str_contains($ihtml, 'src="https://newsletter.example/media/newsletter/newsletter-5/bild-7.jpg?v=abcd1234"') && str_contains($ihtml, 'width="536" height="268"')
+    && str_contains($ihtml, 'alt="Sommerfest &quot;2026&quot;"') && str_contains($ihtml, '<a href="https://newsletter.example/bestellung/' . $linkToken . '"'), $ihtml);
+check('B7 image text half: «alt (address)» when linked, nothing when not; a document that is no mail image fails the render',
+    $image->renderText(['document' => 7, 'alt' => 'Fest', 'link' => 'order'], $ctx) === 'Fest (https://newsletter.example/bestellung/' . $linkToken . ')'
+    && $image->renderText(['document' => 7, 'alt' => 'Fest'], $ctx) === '' && !str_contains($image->render(['document' => 7, 'alt' => 'Fest'], $ctx), '<a ')
+    && caught(fn() => $image->render(['document' => 8, 'alt' => 'x'], $ctx), \RuntimeException::class) !== null);
+$imageText = new ImageTextBlock();
+$ithtml = $imageText->render(['document' => 7, 'alt' => 'Fest', 'heading' => 'Neu', 'text' => '**Jetzt** da', 'position' => 'right', 'url' => 'https://shop.example/neu'], $ctx);
+check('B8 image-text: a 200 px photo cell (200 × 100) beside heading + text, «right» puts the text first; the text half has heading, text and the link',
+    str_contains($ithtml, 'width="200" height="100"') && strpos($ithtml, 'Neu') < strpos($ithtml, '<img') && str_contains($ithtml, '<strong>Jetzt</strong>')
+    && $imageText->renderText(['document' => 7, 'alt' => 'Fest', 'heading' => 'Neu', 'text' => '**Jetzt** da', 'url' => 'https://shop.example/neu'], $ctx) === "Neu\n\nJetzt da\n\nFest (https://shop.example/neu)", $ithtml);
+$button = new ButtonBlock();
+$bhtml  = $button->render(['label' => 'Bestellung <ändern>', 'link' => 'order', 'align' => 'center'], $ctx);
+check('B9 button: a padded link in a table cell of the brand colour, the recipient link with its token, the label escaped; text half «Label: address»',
+    str_contains($bhtml, 'background-color:#1a5fb4') && str_contains($bhtml, 'href="https://newsletter.example/bestellung/' . $linkToken . '"')
+    && str_contains($bhtml, 'Bestellung &lt;ändern&gt;</a>') && str_contains($bhtml, 'align="center"')
+    && $button->renderText(['label' => 'Bestellen', 'url' => '/shop'], $ctx) === 'Bestellen: https://newsletter.example/shop', $bhtml);
+check('B10 button targets: no target, an address with a placeholder, an undeclared link — each fails the render',
+    caught(fn() => $button->render(['label' => 'x'], $ctx), \InvalidArgumentException::class) !== null
+    && caught(fn() => $button->render(['label' => 'x', 'url' => 'https://shop.example/?u={vorname}'], $ctx), \InvalidArgumentException::class) !== null
+    && caught(fn() => $button->render(['label' => 'x', 'link' => 'gone'], $ctx), \OutOfBoundsException::class) !== null
+    && caught(fn() => $button->render(['label' => 'x', 'url' => 'javascript:alert(1)'], $ctx), \InvalidArgumentException::class) !== null);
+check('B11 button problems(): both targets, none, an undeclared link, an address a mail cannot open — a German sentence each; a good one has none',
+    count($button->problems(['label' => 'x', 'link' => 'order', 'url' => 'https://a.example'], $nl5->view())) === 1
+    && str_contains($button->problems(['label' => 'x'], $nl5->view())[0] ?? '', 'Ziel fehlt')
+    && str_contains($button->problems(['label' => 'x', 'link' => 'gone'], $nl5->view())[0] ?? '', '«gone»')
+    && str_contains($button->problems(['label' => 'x', 'url' => '#top'], $nl5->view())[0] ?? '', 'nicht öffnen')
+    && $button->problems(['label' => 'x', 'link' => 'order'], $nl5->view()) === [] && $image->problems(['document' => 7, 'alt' => 'x'], $nl5->view()) === []);
+$divider = new DividerBlock();
+check('B12 divider: one thin line, no field, no link; a dash line in the text half',
+    str_contains($divider->render([], $ctx), 'border-top:1px solid #e0e0e0') && $divider->schema() === [] && $divider->renderText([], $ctx) === '----------');
+$linkField = fn(MailBlock $b) => array_values(array_filter($b->schema(), fn($f) => ($f['key'] ?? '') === 'link'))[0] ?? [];
+check('B13 the target of button, image and image-text is a SELECT of the declared recipient links (never typed text), next to an optional address',
+    ($linkField($button)['kind'] ?? '') === 'select' && ($linkField($button)['options'] ?? []) === ['' => '— kein Empfänger-Link —', 'order' => 'Bestellseite']
+    && ($linkField($image)['options'] ?? []) === ($linkField($button)['options'] ?? null) && ($linkField($imageText)['kind'] ?? '') === 'select'
+    && in_array('url', array_column($button->schema(), 'kind'), true));
+$parity = true;
+$parityDetail = '';
+$cases = [
+    [$heading, ['text' => 'Titel']], [$text, $tdata], [$image, ['document' => 7, 'alt' => 'a', 'link' => 'order']], [$image, ['document' => 7, 'alt' => 'a']],
+    [$imageText, ['document' => 7, 'alt' => 'a', 'text' => 'x [y](https://y.example)', 'link' => 'order']], [$button, ['label' => 'b', 'url' => 'mailto:x@example.ch']], [$divider, []],
+];
+foreach ($cases as [$b, $d]) {
+    $h = $b->render($d, $ctx);
+    $t = $b->renderText($d, $ctx) ?? (new HtmlToText())->convert($h);
+    if ($hrefs($h) !== $urls($t)) { $parity = false; $parityDetail .= $b->type() . ' ' . $hrefs($h) . '/' . $urls($t) . '; '; }
+}
+check('B14 URL parity of every built-in block: the text half carries exactly as many addresses as the HTML half has links (URI_COUNT_ODD)', $parity, $parityDetail);
+check('B15 linkUrl(): the declared path on CANONICAL_BASE_URL with the recipient\'s `link` token; an undeclared name throws; a test mail\'s context gives the `test` token; the transient preview recipient (id 0) the inert preview token',
+    $ctx->linkUrl('order') === 'https://newsletter.example/bestellung/' . $linkToken && $nl5->tokens()->matches(substr($ctx->linkUrl('order'), strlen('https://newsletter.example/bestellung/')), 'link')
+    && caught(fn() => $ctx->linkUrl('gone'), \OutOfBoundsException::class) !== null
+    && $ctxFor($nl5, $anna, MailRenderContext::PURPOSE_TEST)->linkUrl('order') === 'https://newsletter.example/bestellung/' . $nl5->tokens()->token(11, 'test')
+    && $ctxFor($nl5, $recipientView(5, ['id' => 0]))->linkUrl('order') === 'https://newsletter.example/bestellung/' . RecipientTokens::PREVIEW_TOKEN
+    && RecipientTokens::recipientId(RecipientTokens::PREVIEW_TOKEN) === null);
+$ownBrand = new MailEnvironment($env->blocks, $env->links, $env->sources, $env->images, $baseUrl, ['primary' => '#0B5394']);
+check('B16 brand(): the defaults, a config deviation wins only where it is given; a bad colour or an unknown key fails loud; an unknown brand() key throws',
+    $ctx->brand('primary') === '#1a5fb4' && $ctx->brand('text') === '#222222' && $ctx->brand('background') === '#f4f4f4'
+    && $ownBrand->brand === ['primary' => '#0B5394', 'text' => '#222222', 'background' => '#f4f4f4']
+    && caught(fn() => new MailEnvironment($env->blocks, $env->links, $env->sources, $env->images, $baseUrl, ['primary' => 'red;x:y']), \InvalidArgumentException::class) !== null
+    && caught(fn() => new MailEnvironment($env->blocks, $env->links, $env->sources, $env->images, $baseUrl, ['accent' => '#fff']), \InvalidArgumentException::class) !== null
+    && caught(fn() => $ctx->brand('accent'), \InvalidArgumentException::class) !== null);
+check('B17 text(): the bold / italic pass never touches a link address (a «*» in the URL stays), a bold span around a link holds it',
+    str_contains($ctx->text('**a [b](https://x.example/*y*) c**'), '<strong>a <a href="https://x.example/*y*"') && str_contains($ctx->text('**a [b](https://x.example/*y*) c**'), '</a> c</strong>'));
+
+// ── P. the render pipeline ───────────────────────────────────────────────
+
+echo "P. The render pipeline (blocks → layout → placeholders → HTML + text)\n";
+$content = [
+    ['type' => 'heading', 'key' => 'h', 'text' => 'Woche 50 für {vorname}'],
+    ['type' => 'text', 'text' => "{briefanrede}\n\nIhre Lieferung, {name}: [Shop](https://shop.example) {unbekannt}"],
+    ['type' => 'order', 'hint' => 'Noch bis Freitag'],
+    ['type' => 'button', 'label' => 'Bestellen', 'link' => 'order'],
+    ['type' => 'image', 'document' => 7, 'alt' => 'Fest', 'link' => 'order'],
+    ['type' => 'divider'],
+];
+$mail = $renderer->render($offline($content), $anna);
+$unsubscribeToken = $nl5->tokens()->token(11, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+check('P1 the layout: a 600 px table, the empty logo slot, the brand background, every block in order, the hidden preheader',
+    str_contains($mail->html, 'width="600"') && str_contains($mail->html, '<p data-z77-inline="logo" style="margin:0 0 24px;"></p>')
+    && str_contains($mail->html, 'background-color:#f4f4f4') && strpos($mail->html, 'Woche 50') < strpos($mail->html, 'Liebe Anna')
+    && strpos($mail->html, 'Liebe Anna') < strpos($mail->html, 'Noch bis Freitag') && strpos($mail->html, 'Noch bis Freitag') < strpos($mail->html, 'Bestellen</a>')
+    && strpos($mail->html, 'Bestellen</a>') < strpos($mail->html, '<img ') && str_contains($mail->html, 'display:none;') && str_contains($mail->html, 'Neu für Anna &lt;Muster&gt;'));
+check('P2 the foot: the company (MailCompany) and the unsubscribe line of a marketing newsletter with the recipient\'s unsubscribe token',
+    str_contains($mail->html, '<strong style="color:#444444;">Muster AG</strong>') && str_contains($mail->html, 'Bahnhofstrasse 12 · 8001 Zürich')
+    && str_contains($mail->html, '<a href="https://newsletter.example/abmelden/' . $unsubscribeToken . '"') && str_contains($mail->html, 'Vom Newsletter abmelden'));
+check('P3 placeholders after render, ONE pass, known names only: values HTML-escaped in the HTML half, `{unbekannt}` stays as written, the subject flattened and unescaped',
+    str_contains($mail->html, 'Woche 50 für Anna &amp; Co') && str_contains($mail->html, 'Ihre Lieferung, Anna &lt;Muster&gt;') && str_contains($mail->html, '{unbekannt}')
+    && !str_contains($mail->html, '{vorname}') && $mail->subject === 'Hallo Anna & Co' && str_contains($mail->html, '<title>Hallo Anna &amp; Co</title>'));
+check('P4 the text half: every block\'s text, a project block derived from its HTML, the company and the unsubscribe link — no markup, no preheader, values unescaped',
+    str_contains($mail->text, "Woche 50 für Anna & Co\n\nLiebe Anna\n\nIhre Lieferung, Anna <Muster>: Shop (https://shop.example)")
+    && str_contains($mail->text, 'Noch bis Freitag Bestellung ändern (https://newsletter.example/bestellung/' . $linkToken . ')')
+    && str_contains($mail->text, 'Bestellen: https://newsletter.example/bestellung/' . $linkToken) && str_contains($mail->text, "----------")
+    && str_contains($mail->text, 'Muster AG') && str_contains($mail->text, 'Vom Newsletter abmelden (https://newsletter.example/abmelden/' . $unsubscribeToken . ')')
+    && preg_match('~</?(p|a|td|table|strong|img)\b~', $mail->text) !== 1 && !str_contains($mail->text, 'Neu für') && !str_contains($mail->text, 'Z77NEWSLETTERBLOCKS'), $mail->text);
+check('P5 URL parity of the whole mail: the text half carries as many addresses as the HTML half has links', $hrefs($mail->html) === $urls($mail->text) && $hrefs($mail->html) === 5,
+    $hrefs($mail->html) . '/' . $urls($mail->text));
+check('P6 List-Unsubscribe of a marketing mail: the one-click POST address with the unsubscribe token (https, canonical host)',
+    $mail->listUnsubscribe === 'https://newsletter.example/abmelden/bestaetigen/' . $unsubscribeToken);
+$service = $renderer->render($offline([['type' => 'text', 'text' => 'Ihre Lieferung']], 'Lieferung', 'abo-delivery', 'service'), $anna);
+check('P7 a SERVICE mail: the fixed service line, no unsubscribe link, no List-Unsubscribe',
+    str_contains($service->html, 'ohne Abmeldelink versandt') && !str_contains($service->html, '/abmelden/') && $service->listUnsubscribe === '' && $hrefs($service->html) === 0);
+check('P8 a throw in a block fails THAT recipient: RecipientNotSendable «nicht versendbar: Block 2 (Lieferung): Lieferdaten fehlen»',
+    caught(fn() => $renderer->render($offline([['type' => 'heading', 'text' => 'x'], ['type' => 'broken']]), $anna), RecipientNotSendable::class)?->getMessage()
+        === 'nicht versendbar: Block 2 (Lieferung): Lieferdaten fehlen');
+check('P9 … an undeclared link, a document that is no image, an unknown block type: each «nicht versendbar», naming the block',
+    str_contains((string) caught(fn() => $renderer->render($offline([['type' => 'button', 'label' => 'x', 'link' => 'gone']]), $anna), RecipientNotSendable::class)?->getMessage(), 'Block 1 (Button): Der Link «gone» ist nicht deklariert')
+    && str_contains((string) caught(fn() => $renderer->render($offline([['type' => 'image', 'document' => 8, 'alt' => 'x']]), $anna), RecipientNotSendable::class)?->getMessage(), 'Block 1 (Bild)')
+    && str_contains((string) caught(fn() => $renderer->render($offline([['type' => 'gone']]), $anna), RecipientNotSendable::class)?->getMessage(), "Block 1: No module provides the newsletter block 'gone'"));
+$noBase = new NewsletterRenderer(new MailEnvironment($env->blocks, $env->links, $env->sources, $env->images, ''));
+check('P10 without CANONICAL_BASE_URL a link points nowhere: the recipient is «nicht versendbar» (a block link, and the unsubscribe link of a marketing mail)',
+    str_contains((string) caught(fn() => $noBase->render($offline([['type' => 'button', 'label' => 'x', 'link' => 'order']]), $anna), RecipientNotSendable::class)?->getMessage(), 'CANONICAL_BASE_URL ist leer')
+    && str_contains((string) caught(fn() => $noBase->render($offline([['type' => 'heading', 'text' => 'x']]), $anna), RecipientNotSendable::class)?->getMessage(), 'Abmeldelink: CANONICAL_BASE_URL ist leer'));
+$test = $renderer->render($offline($content), $anna, MailRenderContext::PURPOSE_TEST);
+$testToken = $nl5->tokens()->token(11, RecipientTokens::PURPOSE_TEST);
+check('P11 a TEST render: every token of the mail is the `test` token (recipient links, unsubscribe, List-Unsubscribe) — no `link` or `unsubscribe` token in it',
+    substr_count($test->html, $testToken) === 4 && !str_contains($test->html, $linkToken) && !str_contains($test->html, $unsubscribeToken)
+    && $test->listUnsubscribe === 'https://newsletter.example/abmelden/bestaetigen/' . $testToken && str_contains($test->text, $testToken), (string) substr_count($test->html, $testToken));
+$transient = $renderer->render($offline($content), $recipientView(5, ['id' => 0, 'name' => 'Anna <Muster>', 'values' => ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']]));
+check('P12 the transient preview recipient (id 0): its links carry the inert preview token, everything else as for a row',
+    substr_count($transient->html, '/' . RecipientTokens::PREVIEW_TOKEN . '"') === 4 && str_contains($transient->html, 'Woche 50 für Anna &amp; Co') && !preg_match('~/\d+\.[A-Za-z0-9_-]{43}~', $transient->html));
+check('P13 deterministic: the same newsletter and recipient render byte-identically (the preview = the queued body, a re-send carries the same links)',
+    $renderer->render($offline($content), $anna) == $mail && (new NewsletterRenderer($env))->render($offline($content), $anna) == $mail);
+$write('override/module/newsletter/res/view/templates/emails/newsletter.tpl.php', '<html><body>OVERRIDE-LAYOUT<?php foreach ($blocks as $b) { echo $b; } ?><a href="<?= e($unsubscribeUrl) ?>">ab</a></body></html>');
+$rm($base . '/var/cache');
+$em = $wireDi();
+$overridden = (new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())))->render($offline([['type' => 'heading', 'text' => 'Hallo {vorname}']]), $anna);
+@unlink($override . '/res/view/templates/emails/newsletter.tpl.php');
+$rm($base . '/var/cache');
+$em = $wireDi();
+check('P14 the layout is override-first (override/z77/module/newsletter/res/view/templates/emails/newsletter.tpl.php wins), placeholders still filled after it',
+    str_contains($overridden->html, 'OVERRIDE-LAYOUT') && str_contains($overridden->html, 'Hallo Anna &amp; Co') && str_contains($overridden->text, 'OVERRIDE-LAYOUT'), $overridden->html);
+check('P15 the pipeline asks no session, request or current user (the cron process renders the same way)',
+    !preg_match('/getRequest|getAuthService|getCurrentUser|\$_SESSION|\$_SERVER/', implode('', array_map('file_get_contents', array_merge(glob($package . '/src/Mail/*.php'), glob($package . '/src/Block/Builtin/*.php'), [$package . '/src/Block/MailRenderContext.php'])))));
+
+// ── C. the content check ─────────────────────────────────────────────────
+
+echo "C. Content check: blocking problems and warnings (the send dialog's input, criterion 9)\n";
+$draft  = new DraftMails($renderer, $em);
+HarnessListSource::$received = [];
+$clean  = $offline([['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'text', 'text' => '{name}, [Shop](https://shop.example)'], ['type' => 'button', 'label' => 'Los', 'link' => 'order']]);
+$result = $draft->check($clean);
+check('C1 a clean newsletter: no blocking problem; the warnings count the INCLUDED candidates with an empty value (the excluded one does not count)',
+    $result->problems === [] && !$result->blocks()
+    && $result->warnings === ['Platzhalter {vorname} ist bei 2 Empfängern leer.', 'Platzhalter {name} ist bei 1 Empfänger leer.'], json_encode([$result->problems, $result->warnings], JSON_UNESCAPED_UNICODE));
+$bad = $draft->check($offline([
+    ['type' => 'heading', 'text' => 'Hallo'],
+    ['type' => 'text', 'text' => 'Liebe {vornam}, {Vorname} [Konto](https://shop.example/{vorname})'],
+    ['type' => 'button', 'label' => 'Los', 'url' => 'https://shop.example/?u={name}'],
+], 'Hallo {kunde}', preheader: '{vorname}'));
+check('C2 an UNKNOWN placeholder blocks, naming the block and the field (case counts: {Vorname} is not {vorname}); in the subject too',
+    in_array('Block 2 (Text): «Text»: unbekannter Platzhalter {vornam}.', $bad->problems, true) && in_array('Block 2 (Text): «Text»: unbekannter Platzhalter {Vorname}.', $bad->problems, true)
+    && in_array('Betreff: unbekannter Platzhalter {kunde}.', $bad->problems, true) && $bad->blocks(), json_encode($bad->problems, JSON_UNESCAPED_UNICODE));
+check('C3 a placeholder in an ADDRESS is refused — a url field and a link target in a text; the target is not reported a second time as an unknown placeholder',
+    in_array('Block 3 (Button): «oder Adresse»: eine Adresse darf keinen Platzhalter enthalten («https://shop.example/?u={name}»).', $bad->problems, true)
+    && in_array('Block 2 (Text): «Text», Link: eine Adresse darf keinen Platzhalter enthalten («https://shop.example/{vorname}»).', $bad->problems, true)
+    && count(array_filter($bad->problems, fn($p) => str_contains($p, '{vorname}') && str_contains($p, 'unbekannt'))) === 0, json_encode($bad->problems, JSON_UNESCAPED_UNICODE));
+$worse = $draft->check($offline([
+    ['type' => 'image', 'document' => 8],
+    ['type' => 'button', 'label' => 'Los'],
+    ['type' => 'gone'],
+    ['type' => 'button', 'label' => 'Los', 'link' => 'gone'],
+], ''));
+check('C4 the block\'s schema, its own problems(), a picked document that is no mail image, an unknown block type, an empty subject — each blocking, each naming the block',
+    in_array('Block 1 (Bild): «Bildbeschreibung (Alternativtext)» darf nicht leer sein.', $worse->problems, true)
+    && in_array('Block 1 (Bild): Nr. 8 ist kein Bild.', $worse->problems, true)
+    && in_array('Block 2 (Button): Ein Ziel fehlt: ein Empfänger-Link oder eine Adresse.', $worse->problems, true)
+    && in_array('Block 3: unbekannter Blocktyp «gone».', $worse->problems, true)
+    && in_array('Block 4 (Button): Der Empfänger-Link «gone» ist nicht (mehr) deklariert.', $worse->problems, true)
+    && in_array('Der Betreff fehlt.', $worse->problems, true), json_encode($worse->problems, JSON_UNESCAPED_UNICODE));
+$empty = (new DraftMails($noBase, $em))->check($offline([], 'Hallo', 'gone-source'));
+check('C5 no block, no CANONICAL_BASE_URL, an unknown source: blocking',
+    in_array('Der Newsletter hat noch keinen Inhalt.', $empty->problems, true) && in_array('Die Empfängerquelle «gone-source» gibt es nicht (mehr).', $empty->problems, true)
+    && in_array('CANONICAL_BASE_URL ist leer — Links und Bilder im Newsletter würden ins Leere zeigen.', $empty->problems, true), json_encode($empty->problems, JSON_UNESCAPED_UNICODE));
+check('C6 a source that throws blocks («Empfängerliste konnte nicht berechnet werden: …»), an empty list blocks («Die Empfängerliste ist leer.»)',
+    in_array('Empfängerliste konnte nicht berechnet werden: Datenbank weg', $draft->check($offline([['type' => 'divider']], 'x', 'kaputt', 'service'))->problems, true)
+    && in_array('Die Empfängerliste ist leer.', $draft->check($offline([['type' => 'divider']], 'x', 'leer', 'service'))->problems, true));
+HarnessListSource::$received = [];
+$params = $offline([]);
+(new LiveList($env->sources))->candidates($params);
+$params->setSourceParameters(['gruppe' => 'vip', 'nur_aktive' => '1', 'fremd' => 'x'], 'max.muster', $now);
+(new LiveList($env->sources))->candidates($params);
+check('C7 the live list hands the source its parameters NORMALIZED (addendum 4): a missing key its default, a bool a bool, an unknown key dropped',
+    HarnessListSource::$received === [['gruppe' => 'alle', 'nur_aktive' => false], ['gruppe' => 'vip', 'nur_aktive' => true]], json_encode(HarnessListSource::$received));
+$pr = $draft->previewRecipient($clean);
+check('C8 the preview recipient (addendum 8): TRANSIENT — id 0, the draft\'s id, the first INCLUDED candidate\'s e-mail, name, language, reference, values; «Vorschau als» another one by index',
+    $pr instanceof RecipientView && $pr->id === 0 && $pr->newsletterId === 5 && $pr->email === 'anna@example.ch' && $pr->name === 'Anna <Muster>' && $pr->language === 'de'
+    && $pr->reference === 'k:1' && $pr->values === ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']
+    && $draft->previewRecipient($clean, 2)?->email === 'bert@example.ch' && caught(fn() => $draft->previewRecipient($clean, 9), \OutOfRangeException::class) !== null
+    && $draft->previewRecipient($offline([], 'x', 'leer', 'service')) === null);
+$preview = $draft->preview($clean, $pr);
+check('C9 the preview fills the logo slot as a data: URI (the kernel\'s InlineImages answers it) — the rest is the rendered body',
+    str_contains($preview->html, '<p style="margin:0 0 24px;"><img src="data:image/png;base64,') && !str_contains($preview->html, 'data-z77-inline')
+    && preg_replace('~<p style="margin:0 0 24px;"><img src="data:[^"]+"[^>]*></p>~', '<p data-z77-inline="logo" style="margin:0 0 24px;"></p>', $preview->html) === $renderer->render($clean, $pr)->html);
+
 // ── the database sections ────────────────────────────────────────────────
 
 $credentials = [
@@ -620,7 +1027,8 @@ check('A2 the database is empty', $tables() === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
 $executed = $db->fetchFirstColumn('SELECT version FROM schema_migration');
-check('A4 Version20261204162334 ran', in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261204162334', $executed, true), implode(', ', $executed));
+check('A4 Version20261204162334 and Version20261205100000 (stage 2, the test rows) ran', in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261204162334', $executed, true)
+    && in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261205100000', $executed, true), implode(', ', $executed));
 check('A5 the five tables exist', array_values(array_intersect($ours, $tables())) === $ours, implode(', ', $tables()));
 $info = $db->fetchAllKeyValue("SELECT TABLE_NAME, CONCAT(ENGINE, '/', TABLE_COLLATION) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'newsletter%'", [$dbName]);
 check('A6 every table is InnoDB / utf8mb4_unicode_ci although the database default is general_ci',
@@ -628,8 +1036,8 @@ check('A6 every table is InnoDB / utf8mb4_unicode_ci although the database defau
 $indexes = fn(string $table) => $db->fetchAllKeyValue(
     "SELECT INDEX_NAME, CONCAT(IF(NON_UNIQUE = 0, 'U:', ''), GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? GROUP BY INDEX_NAME, NON_UNIQUE ORDER BY INDEX_NAME",
     [$dbName, $table]);
-check('A7 newsletter_recipient: unique (newsletter_id, email, reference), (newsletter_id, state), (email)',
-    $indexes('newsletter_recipient') === ['idx_newsletter_recipient_email' => 'email', 'idx_newsletter_recipient_state' => 'newsletter_id,state', 'PRIMARY' => 'U:id', 'uniq_newsletter_recipient' => 'U:newsletter_id,email,reference'],
+check('A7 newsletter_recipient: unique (newsletter_id, email, reference, test_to) — widened by stage 2 —, (newsletter_id, state), (email)',
+    $indexes('newsletter_recipient') === ['idx_newsletter_recipient_email' => 'email', 'idx_newsletter_recipient_state' => 'newsletter_id,state', 'PRIMARY' => 'U:id', 'uniq_newsletter_recipient' => 'U:newsletter_id,email,reference,test_to'],
     json_encode($indexes('newsletter_recipient')));
 check('A8 unique e-mail on subscriber and suppression; unique (newsletter_id, email, reference) on exclusion; newsletter (state, scheduled_at)',
     ($indexes('newsletter_subscriber')['uniq_newsletter_subscriber_email'] ?? '') === 'U:email'
@@ -642,8 +1050,10 @@ check('A9 newsletter: blocks MEDIUMTEXT, secret VARCHAR(64), the state times, re
     && isset($types['links_until'], $types['scheduled_at'], $types['send_started_at'], $types['sent_at'], $types['closed_at'], $types['is_template'], $types['kind'], $types['source_key'], $types['source_parameters'], $types['preheader']),
     json_encode($types));
 $rtypes = $db->fetchAllKeyValue('SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$dbName, 'newsletter_recipient']);
-check('A10 newsletter_recipient: reference VARCHAR(128), placeholder_values TEXT, outbox_source VARCHAR(128), anonymized_at (decision 15)',
-    ($rtypes['reference'] ?? '') === 'varchar(128)' && ($rtypes['placeholder_values'] ?? '') === 'text' && ($rtypes['outbox_source'] ?? '') === 'varchar(128)' && isset($rtypes['anonymized_at']),
+check('A10 newsletter_recipient: reference VARCHAR(128), placeholder_values TEXT, outbox_source VARCHAR(128), anonymized_at (decision 15), test_to VARCHAR(254) default \'\' (stage 2)',
+    ($rtypes['reference'] ?? '') === 'varchar(128)' && ($rtypes['placeholder_values'] ?? '') === 'text' && ($rtypes['outbox_source'] ?? '') === 'varchar(128)' && isset($rtypes['anonymized_at'])
+    && ($rtypes['test_to'] ?? '') === 'varchar(254)'
+    && $db->fetchOne("SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_recipient' AND COLUMN_NAME = 'test_to'", [$dbName]) === "''",
     json_encode($rtypes));
 $fks = $db->fetchFirstColumn("SELECT REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'newsletter%' AND REFERENCED_TABLE_NAME IS NOT NULL", [$dbName]);
 check('A11 no foreign key (newsletter_id is a plain column)', $fks === []);
@@ -654,10 +1064,11 @@ $before = glob($package . '/res/migrations/Version*.php');
 $after = glob($package . '/res/migrations/Version*.php');
 foreach (array_diff($after, $before) as $stray) { @unlink($stray); }   // never leave a generated file behind
 check('A13 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && $after === $before, trim($out));
-check('A14 the migration is expand-only: no DROP outside down()', (function () use ($package): bool {
+check('A14 the migrations are expand-only: no DROP of a table or a column outside down() (stage 2 REPLACES the unique key by a wider one: DROP INDEX + CREATE UNIQUE INDEX)', (function () use ($package): bool {
     foreach (glob($package . '/res/migrations/Version*.php') as $file) {
-        $s = (string) file_get_contents($file);
-        if (substr_count(substr($s, 0, (int) strpos($s, 'function down')), 'DROP') !== 0) { return false; }
+        $s  = (string) file_get_contents($file);
+        $up = substr($s, 0, (int) strpos($s, 'function down'));
+        if (preg_match('/DROP\s+(TABLE|COLUMN)|ALTER\s+TABLE\s+\w+\s+DROP\s+(?!INDEX)/i', $up) === 1) { return false; }
     }
     return true;
 })());
@@ -748,6 +1159,170 @@ check('F3 the suppressed address (carla, undeliverable) is still yielded — sup
     ($candidates[1]->email ?? '') === 'carla@example.ch' && $candidates[1]->excludedReason === null);
 check('F4 recipients() is lazy (a generator) and asks no session or request', RecipientSources::fromModules(DI::getModuleManager())->get('subscribers')->recipients([]) instanceof \Generator
     && !preg_match('/getRequest|getAuthService|\$_SESSION|\$_SERVER/', (string) file_get_contents($package . '/src/Source/SubscriberSource.php')));
+
+// ── G. preview and test mail ─────────────────────────────────────────────
+
+echo "G. Preview = queued body; the test mail and its test row (stage 2)\n";
+$gNow = new DateTimeImmutable('2026-12-05 10:00:00');
+$gl   = new Newsletter('Woche 50', 'liste', RecipientSource::MARKETING, 'max.muster', $gNow);
+$gl->setContent('Hallo {vorname}', 'Neu für {name}', $content, 'max.muster', $gNow);
+$gl->setSender(3, 'Max Muster', 'max.muster@muster.ch', 'max.muster', $gNow);
+$em->persist($gl);
+$em->flush();
+$glId   = (int) $gl->getId();
+$frozen = new NewsletterRecipient($glId, new RecipientCandidate('anna@example.ch', 'Anna <Muster>', 'de', 'k:1', ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']), $gNow);
+$em->persist($frozen);
+$em->flush();
+$queued  = $renderer->render($gl, $frozen->view());
+$preview = (new DraftMails($renderer, $em))->preview($gl, $frozen->view());
+$unfill  = static fn(string $html): string => (string) preg_replace('~<p style="margin:0 0 24px;"><img src="data:[^"]+"[^>]*></p>~', '<p data-z77-inline="logo" style="margin:0 0 24px;"></p>', $html);
+check('G1 PREVIEW = QUEUED BODY (criterion 3): for a frozen row the preview\'s HTML is the queued HTML byte for byte once the logo slot is emptied again; text, subject and List-Unsubscribe identical',
+    $unfill($preview->html) === $queued->html && $preview->html !== $queued->html && $preview->text === $queued->text
+    && $preview->subject === $queued->subject && $preview->listUnsubscribe === $queued->listUnsubscribe);
+check('G2 … and it carries the row\'s REAL link token (a re-send carries the same link)',
+    str_contains($queued->html, '/bestellung/' . $gl->tokens()->token((int) $frozen->getId(), 'link') . '"'));
+
+$spy    = new HarnessTransport();
+$mailer = new Mailer($spy, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]));
+$drafts = new DraftMails($renderer, $em, $mailer);
+$row    = $drafts->sendTest($gl, '  test@muster.ch ', null, $gNow);
+$data   = $spy->sent[0]['data'] ?? '';
+$head   = (string) substr($data, 0, (int) strpos($data, "\r\n\r\n"));
+$headers = iconv_mime_decode_headers($head, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: [];
+$body   = quoted_printable_decode(str_replace("=\r\n", '', $data));
+$tTok   = $gl->tokens()->token($row->id, RecipientTokens::PURPOSE_TEST);
+check('G3 the test mail goes out AT ONCE through the Mailer (not the outbox) to the edited address, the subject prefixed «[Test] », signed by the newsletter\'s sender',
+    count($spy->sent) === 1 && $spy->sent[0]['recipients'] === ['test@muster.ch'] && ($headers['Subject'] ?? '') === '[Test] Hallo Anna & Co'
+    && str_contains((string) ($headers['From'] ?? ''), 'Max Muster') && str_contains((string) ($headers['Reply-To'] ?? ''), 'max.muster@muster.ch')
+    && preg_match('/^use .*Outbox/m', (string) file_get_contents($package . '/src/Mail/DraftMails.php')) !== 1,
+    json_encode($headers, JSON_UNESCAPED_UNICODE));
+check('G4 its links carry `test` tokens of the TEST ROW (the recipient link, the unsubscribe link, List-Unsubscribe) — no `link` / `unsubscribe` token of it; the logo embedded by the Mailer',
+    substr_count($body, $tTok) >= 4 && !str_contains($body, $gl->tokens()->token($row->id, 'link')) && !str_contains($body, $gl->tokens()->token($row->id, 'unsubscribe'))
+    && str_contains((string) ($headers['List-Unsubscribe'] ?? ''), '/abmelden/bestaetigen/' . $tTok) && str_contains($data, 'multipart/related') && str_contains($body, 'src="cid:logo.'),
+    (string) substr_count($body, $tTok));
+$testRow = $db->fetchAssociative('SELECT * FROM newsletter_recipient WHERE id = ?', [$row->id]);
+check('G5 the test row: state `test`, the CANDIDATE\'s e-mail, name, language, reference and values (the first included one), the test address only as `test_to`',
+    $row->state === 'test' && $row->id > 0 && $row->newsletterId === $glId && ($testRow['state'] ?? '') === 'test' && ($testRow['email'] ?? '') === 'anna@example.ch'
+    && ($testRow['reference'] ?? '') === 'k:1' && ($testRow['name'] ?? '') === 'Anna <Muster>' && ($testRow['language'] ?? '') === 'de'
+    && json_decode((string) ($testRow['placeholder_values'] ?? ''), true) === ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']
+    && ($testRow['test_to'] ?? '') === 'test@muster.ch' && ($testRow['outbox_source'] ?? 'x') === '', json_encode($testRow, JSON_UNESCAPED_UNICODE));
+check('G6 its token resolves like any other row\'s (stage 4): the id in the token is the test row, the MAC matches purpose `test` only',
+    RecipientTokens::recipientId($tTok) === $row->id && $gl->tokens()->matches($tTok, 'test') && !$gl->tokens()->matches($tTok, 'link'));
+/** @var NewsletterRecipientRepository $recipientRows */
+$recipientRows = $em->getRepository(NewsletterRecipient::class);
+check('G7 the test row is never counted and never listed: countOf() / ofNewsletter() see the frozen row only — and the frozen row of the SAME candidate stands beside it (no unique-key collision at the freeze)',
+    $recipientRows->countOf($glId) === 1 && array_map(fn(NewsletterRecipient $r) => $r->getId(), $recipientRows->ofNewsletter($glId)) === [$frozen->getId()]
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND email = 'anna@example.ch' AND reference = 'k:1'", [$glId]) === 2);
+$again = $drafts->sendTest($gl, 'test@muster.ch', null, $gNow);
+$other = $drafts->sendTest($gl, 'chef@muster.ch', 2, $gNow);
+check('G8 a second test mail to the same address REUSES its row (same id, same link); another address gets its own row; «Vorschau als» another candidate (index 2 = bert)',
+    $again->id === $row->id && $other->id !== $row->id && $other->email === 'bert@example.ch' && $other->reference === 'k:2'
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'test'", [$glId]) === 2 && count($spy->sent) === 3
+    && str_contains(quoted_printable_decode(str_replace("=\r\n", '', $spy->sent[1]['data'])), $tTok));
+$sentBefore = count($spy->sent);
+$rowsBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient');
+$noBaseDrafts = new DraftMails($noBase, $em, $mailer);
+check('G9 refused before anything is sent: a bad address (no row written); a mail that cannot be rendered («nicht versendbar», nothing sent)',
+    caught(fn() => $drafts->sendTest($gl, 'kein-mail', null, $gNow), \InvalidArgumentException::class) !== null
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient') === $rowsBefore
+    && caught(fn() => $noBaseDrafts->sendTest($gl, 'test@muster.ch', null, $gNow), RecipientNotSendable::class) !== null
+    && count($spy->sent) === $sentBefore);
+$emptyNl = new Newsletter('Leer', 'leer', RecipientSource::SERVICE, 'max.muster', $gNow);
+$emptyNl->setContent('Lieferung', '', [['type' => 'heading', 'text' => 'Hallo {name}']], 'max.muster', $gNow);
+$em->persist($emptyNl);
+$em->flush();
+$self = $drafts->sendTest($emptyNl, 'test@muster.ch', null, $gNow);
+check('G10 an empty live list: the test address itself is the candidate (a test mail is always possible); a newsletter not stored yet is refused',
+    $self->email === 'test@muster.ch' && $self->state === 'test' && $self->reference === ''
+    && caught(fn() => $drafts->sendTest(new Newsletter('x', 'leer', 'service', 'x', $gNow), 'test@muster.ch'), \InvalidArgumentException::class) !== null);
+check('G11 a frozen row is never changed by a test mail: refreshTest() on it throws; forTest() needs a test address',
+    caught(fn() => $frozen->refreshTest(new RecipientCandidate('anna@example.ch')), \LogicException::class) !== null
+    && caught(fn() => NewsletterRecipient::forTest($glId, new RecipientCandidate('a@example.ch'), ' ', $gNow), \InvalidArgumentException::class) !== null);
+check('G12 content is frozen from `scheduled` on: setContent() / setSourceParameters() on a newsletter that is no draft throw',
+    (function () use ($gl, $gNow): bool {
+        $state = new \ReflectionProperty($gl, 'state');
+        $state->setValue($gl, 'scheduled');
+        $ok = caught(fn() => $gl->setContent('x', '', [], 'x', $gNow), \LogicException::class) !== null
+            && caught(fn() => $gl->setSourceParameters([], 'x', $gNow), \LogicException::class) !== null;
+        $state->setValue($gl, 'draft');
+        return $ok;
+    })());
+
+// ── I. image derivation ──────────────────────────────────────────────────
+
+echo "I. Content photos: derived once per newsletter into the module's public DMS partition (ADR-062 decision 11)\n";
+// The DMS on the throwaway installation: the drive root, a public folder «Fotos» and a protected «Intern».
+$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
+    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
+    'modules' => ['newsletter' => [], 'shop' => [], 'dms' => []],
+], true) . ';');
+$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
+    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
+    'namespaces'  => [
+        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$override, $package]],
+        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$shop]],
+        'Z77\\Module\\Dms\\'        => ['sourcePaths' => [$root . '/packages/module-dms']],
+        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
+    ],
+], true) . ';');
+$folder = static fn(int $id, ?int $parent, string $name, ?string $mode = null, array $extra = []): array
+    => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => $mode, 'sort_key' => $id, 'parent_id' => $parent];
+$write('data/documents/folders.json', (string) json_encode([
+    $folder(1, null, 'Drive', null, ['key' => 'drive', 'system' => true]),
+    $folder(2, 1, 'Fotos', 'public'),
+    $folder(3, 1, 'Intern'),
+], JSON_PRETTY_PRINT));
+$rm($base . '/var/cache');
+$em = $wireDi();
+$dms   = \Z77\Module\Dms\Services\DocumentService::create();
+$save  = static fn(string $bytes, string $name, string $mime, int $folderId) => (int) $dms->saveGenerated($bytes, new \Z77\Module\Dms\Services\SaveRequest(
+    originalName: $name, mimeType: $mime, folderId: $folderId, showOriginal: true))->getId();
+$wide  = $save(TestPng::bytes(1600, 400), 'Sommerfest.png', 'image/png', 2);
+$small = $save(TestPng::bytes(300, 200), 'Klein.png', 'image/png', 2);
+$secret = $save(TestPng::bytes(800, 600), 'Intern.png', 'image/png', 3);
+$pdfId = $save("%PDF-1.4\n" . str_repeat('x', 50), 'Bericht.pdf', 'application/pdf', 2);
+$images = new DmsImages($baseUrl);
+$photo  = $images->image($glId, $wide);
+check('I1 a picked public photo becomes a REMOTE mail image on CANONICAL_BASE_URL: /media of the partition «newsletter», with the ?v= token, at most 1200 px wide (1600 × 400 → 1200 × 300)',
+    $photo instanceof MailImage && str_starts_with($photo->url, 'https://newsletter.example/media/newsletter/') && preg_match('~\?v=[0-9a-f]{8}$~', $photo->url) === 1
+    && $photo->width === 1200 && $photo->height === 300, $photo?->url ?? 'null');
+$drive   = $dms->findModule(DmsImages::KEY);
+$derived = $drive !== null ? $dms->listByFolder((int) $drive->folder('Newsletter ' . $glId)->getId()) : [];
+$derivedBytes = $derived !== [] ? $drive->read((int) $derived[0]->getId()) : null;
+check('I2 the derived file: ONE document in the newsletter\'s folder of the module partition, named by the picked id (no recipient in the name or URL), re-encoded at 1200 × 300',
+    count($derived) === 1 && $derived[0]->getOriginalName() === 'bild-' . $wide . '.png' && is_string($derivedBytes)
+    && (getimagesizefromstring($derivedBytes) ?: [0, 0])[0] === 1200 && (getimagesizefromstring($derivedBytes) ?: [0, 0])[1] === 300
+    && !str_contains($photo->url, 'anna') && !str_contains($photo->url, (string) $row->id));
+check('I3 the partition was made public when it was created (ensurePublic once) — the derived file is publicly delivered',
+    $drive !== null && $dms->effectiveFolderDeliveryMode($drive->root()) === 'public' && $dms->isPubliclyDelivered($derived[0]));
+$again = (new DmsImages($baseUrl))->image($glId, $wide);
+check('I4 derived ONCE per newsletter: a new process (a new DmsImages) finds the file again — the same URL, still one document',
+    $again instanceof MailImage && $again->url === $photo->url && count($dms->listByFolder((int) $drive->folder('Newsletter ' . $glId)->getId())) === 1);
+$original = $dms->get($wide);
+$original->setDeliveryMode('protected');
+DI::getUnifiedEntityManager()->persist($original);
+DI::getUnifiedEntityManager()->flush();
+$afterProtect = (new DmsImages($baseUrl))->image($glId, $wide);
+$original->setDeliveryMode(null);
+DI::getUnifiedEntityManager()->persist($original);
+DI::getUnifiedEntityManager()->flush();
+check('I4b … whatever became of the original since: protected after the derivation, the newsletter keeps its derived photo (every recipient sees the same one)',
+    $afterProtect instanceof MailImage && $afterProtect->url === $photo->url);
+$otherPhoto = $images->image((int) $emptyNl->getId(), $wide);
+check('I5 another newsletter derives its own copy (its own folder)', $otherPhoto instanceof MailImage && $otherPhoto->url !== $photo->url
+    && str_contains($otherPhoto->url, '/newsletter-' . $emptyNl->getId() . '/'), $otherPhoto?->url ?? 'null');
+$smallPhoto = $images->image($glId, $small);
+check('I6 a photo narrower than 1200 px keeps its size (300 × 200) — never upscaled', $smallPhoto instanceof MailImage && $smallPhoto->width === 300 && $smallPhoto->height === 200);
+check('I7 refused — no copy into the public partition: a protected photo, a PDF, an unknown id; each with a German reason for the send dialog',
+    $images->image($glId, $secret) === null && str_contains((string) $images->refusal($secret), 'nicht öffentlich ausgeliefert')
+    && $images->image($glId, $pdfId) === null && str_contains((string) $images->refusal($pdfId), 'ist kein Bild')
+    && $images->image($glId, 999999) === null && str_contains((string) $images->refusal(999999), 'gibt es nicht')
+    && $images->refusal($wide) === null && count($dms->listByFolder((int) $drive->folder('Newsletter ' . $glId)->getId())) === 2);
+$dmsRenderer = new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl));
+$gl->setContent('Bild', '', [['type' => 'image', 'document' => $wide, 'alt' => 'Sommerfest']], 'max.muster', $gNow);
+$withPhoto = $dmsRenderer->render($gl, $frozen->view());
+check('I8 through the pipeline with the installation\'s image source: the image block shows the derived file at the column width (536 × 134), alt and size set',
+    str_contains($withPhoto->html, '<img src="' . htmlspecialchars($photo->url) . '" width="536" height="134" alt="Sommerfest"'), $withPhoto->html);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

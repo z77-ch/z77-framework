@@ -19,18 +19,28 @@ use Z77\Shared\Attributes\Entity;
  *   - the STATE `excluded | pending | queued | sent | failed` with `reason` (why a recipient was
  *     refused or failed, «nicht versendbar: …») and the `outbox_source`
  *     (`newsletter:<id>/<recipientId>`) — how the job finds the outbox row and stays idempotent;
+ *   - a TEST row (state `test`, stage 2, main session 2026-12-05): written by a test mail
+ *     ({@see forTest()}) — the snapshot of the candidate the test rendered for, `test_to` the
+ *     address the test mail went to ('' on every other row). It exists so the test mail's `test`
+ *     tokens derive from a REAL row id and resolve like any other row (with `isTest`). It is never
+ *     queued, never counted and never part of a send: every read of the recipient list skips it
+ *     ({@see \Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository::ofNewsletter()}).
+ *     One row per candidate and test address — a second test mail to the same address reuses it,
+ *     so its link stays the same;
  *   - `anonymized_at` (decision 15): the retention job anonymises a row 12 months after the send.
  *     It replaces the e-mail with a per-row filler (`anonymized-<id>@invalid`) so the unique key
- *     (newsletter, e-mail, reference) still holds, and empties name, reference and values.
+ *     (newsletter, e-mail, reference, test_to) still holds, and empties name, reference and values.
  *
- * Unique (newsletter_id, email, reference) — the dedupe key; the column collation is
- * case-insensitive, so the lower-cased e-mail of the contract holds in the database too.
- * The snapshot clips what a column cannot hold (an e-mail over 254 characters is invalid anyway
- * and refused at queueing).
+ * Unique (newsletter_id, email, reference, test_to) — the dedupe key of the real rows (`test_to`
+ * is '' on all of them), and room for the test rows beside them, so the freeze of a candidate a
+ * test mail was rendered for does not collide (migration `Version20261205100000` widened the key
+ * by `test_to`). The column collation is case-insensitive, so the lower-cased e-mail of the
+ * contract holds in the database too. The snapshot clips what a column cannot hold (an e-mail over
+ * 254 characters is invalid anyway and refused at queueing).
  */
 #[Entity('doctrine')]
 #[ORM\Entity, ORM\Table(name: 'newsletter_recipient')]
-#[ORM\UniqueConstraint(name: 'uniq_newsletter_recipient', columns: ['newsletter_id', 'email', 'reference'])]
+#[ORM\UniqueConstraint(name: 'uniq_newsletter_recipient', columns: ['newsletter_id', 'email', 'reference', 'test_to'])]
 #[ORM\Index(name: 'idx_newsletter_recipient_state', columns: ['newsletter_id', 'state'])]
 #[ORM\Index(name: 'idx_newsletter_recipient_email', columns: ['email'])]
 class NewsletterRecipient
@@ -77,6 +87,10 @@ class NewsletterRecipient
     #[ORM\Column(name: 'outbox_source', length: self::SOURCE_LENGTH)]
     private string $outboxSource = '';
 
+    /** The address a TEST row's mail went to; '' on every other row. */
+    #[ORM\Column(name: 'test_to', length: self::EMAIL_LENGTH, options: ['default' => ''])]
+    private string $testTo = '';
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -97,6 +111,42 @@ class NewsletterRecipient
         $this->createdAt         = $now;
     }
 
+    /**
+     * The TEST row of a test mail: the snapshot of the candidate it rendered for, state `test`,
+     * `$testTo` the address the mail goes to. Never queued, never counted (see the class doc).
+     *
+     * @throws \InvalidArgumentException an empty test address
+     */
+    public static function forTest(int $newsletterId, RecipientCandidate $candidate, string $testTo, \DateTimeImmutable $now): self
+    {
+        $testTo = mb_substr(trim($testTo), 0, self::EMAIL_LENGTH);
+        if ($testTo === '') {
+            throw new \InvalidArgumentException('A test row needs the address its test mail goes to.');
+        }
+        $row = new self($newsletterId, new RecipientCandidate(
+            email: $candidate->email,
+            name: $candidate->name,
+            language: $candidate->language,
+            reference: $candidate->reference,
+            values: $candidate->values,
+        ), $now);
+        $row->state  = RecipientView::STATE_TEST;
+        $row->testTo = $testTo;
+
+        return $row;
+    }
+
+    /** A test row reused by the next test mail to the same address: the snapshot as the candidate has it now. */
+    public function refreshTest(RecipientCandidate $candidate): void
+    {
+        if ($this->state !== RecipientView::STATE_TEST) {
+            throw new \LogicException("Recipient {$this->id} is no test row — a test mail never changes a frozen recipient.");
+        }
+        $this->name              = mb_substr(trim($candidate->name), 0, self::NAME_LENGTH);
+        $this->language          = mb_substr($candidate->language, 0, self::LANGUAGE_LENGTH);
+        $this->placeholderValues = (string) json_encode((object) $candidate->values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     public function getId(): ?int { return $this->id; }
     public function getNewsletterId(): int { return $this->newsletterId; }
     public function getEmail(): string { return $this->email; }
@@ -107,6 +157,8 @@ class NewsletterRecipient
     public function getState(): string { return $this->state; }
     public function getReason(): string { return $this->reason; }
     public function getOutboxSource(): string { return $this->outboxSource; }
+    public function getTestTo(): string { return $this->testTo; }
+    public function isTest(): bool { return $this->state === RecipientView::STATE_TEST; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getAnonymizedAt(): ?\DateTimeImmutable { return $this->anonymizedAt; }
 

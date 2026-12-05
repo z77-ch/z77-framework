@@ -250,8 +250,12 @@ Everything here is ADDITIVE: no contract of v1 changes its signature.
 7. **Feedback after a capability POST** (pattern, no new API): on success the POST answers 303 to
    its stateless GET page, which shows the state from the database (the saved order, «abgemeldet»);
    a display-only query flag such as `?gespeichert=1` may choose the sentence — it authorises
-   nothing. On a validation error the POST re-renders the form with the errors (422), no redirect.
-   No session, no flash message.
+   nothing. On a validation error the POST re-renders the form with the errors (422), no redirect;
+   a refusal of the project's service (deadline passed, sold out, a test link) re-renders the page
+   with the reason (409). No session, no flash message. The stateless GET carries `#[Stateless]`
+   WITHOUT `#[HttpMethod]`: the attribute alone answers a POST with 405 (`StatelessGuard`), while
+   `#[HttpMethod('GET')]` makes the Dispatcher answer it 404 before the guard (both refuse; 405 is
+   the documented answer).
 8. **The preview of a draft renders for a TRANSIENT recipient** from the live list («Vorschau als …»,
    the first one by default): a `RecipientView` with the candidate's e-mail, name, language,
    reference and values, `id` 0 and the draft's `newsletterId`. A block must not rely on the id;

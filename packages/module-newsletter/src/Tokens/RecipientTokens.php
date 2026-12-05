@@ -30,6 +30,14 @@ final class RecipientTokens
 
     public const PURPOSES = [self::PURPOSE_LINK, self::PURPOSE_UNSUBSCRIBE, self::PURPOSE_TEST];
 
+    /**
+     * What a link carries in the PREVIEW of a draft (ADR-062 addendum 8): the transient recipient
+     * has id 0 and no row, so there is nothing to derive from. Malformed on purpose — it resolves to
+     * nothing (`recipientId()` is null), so a click in the preview opens the «unknown link» page and
+     * changes nothing. A preview for a FROZEN row carries that row's real tokens.
+     */
+    public const PREVIEW_TOKEN = 'vorschau';
+
     /** `newsletter.secret` holds 32 random bytes as hex. */
     public const SECRET_LENGTH = 64;
 

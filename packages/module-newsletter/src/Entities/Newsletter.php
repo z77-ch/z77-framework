@@ -17,7 +17,8 @@ use Z77\Shared\Attributes\Entity;
  * What a row carries:
  *
  *   - the CONTENT: title (the operator's name for it), subject, preheader, the blocks as JSON
- *     (a list of `{type, data}` in the shared block format, ADR-011) — frozen from `scheduled` on;
+ *     (a list of `{type, key?, ...fields}` — the shared block format the block editor posts, ADR-011;
+ *     a block receives its fields without `type` / `key`) — frozen from `scheduled` on;
  *   - the SENDER identity as a snapshot, the outbox's shape: the backend user, display name and
  *     address («Senden als»), all empty for the account's own identity;
  *   - the RECIPIENTS' origin: the source key and its parameters (JSON), and the `kind` the source
@@ -68,7 +69,7 @@ class Newsletter
     #[ORM\Column(length: self::PREHEADER_LENGTH)]
     private string $preheader = '';
 
-    /** JSON list of blocks `{type, data}`. */
+    /** JSON list of blocks `{type, key?, ...fields}`. */
     #[ORM\Column(type: Types::TEXT, length: self::BLOCKS_LENGTH)]
     private string $blocks = '[]';
 
@@ -186,6 +187,51 @@ class Newsletter
         $parameters = json_decode($this->sourceParameters, true);
 
         return is_array($parameters) ? $parameters : [];
+    }
+
+    /**
+     * The content of a DRAFT or a template: subject, preheader (one line each, clipped to the
+     * column) and the blocks (a list of `{type, …fields}` arrays — validated by the caller against
+     * the block schemas). Content is frozen from `scheduled` on (decision 6).
+     *
+     * @param list<array<string, mixed>> $blocks
+     * @throws \LogicException the newsletter is no longer a draft
+     */
+    public function setContent(string $subject, string $preheader, array $blocks, string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its content is frozen from 'scheduled' on.");
+        }
+        $line = static fn(string $s, int $max): string => mb_substr(trim((string) preg_replace('/\s+/u', ' ', $s)), 0, $max);
+        $this->subject   = $line($subject, self::SUBJECT_LENGTH);
+        $this->preheader = $line($preheader, self::PREHEADER_LENGTH);
+        $this->blocks    = (string) json_encode(array_values(array_filter($blocks, 'is_array')), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->touch($actor, $now);
+    }
+
+    /** The source's parameter values of a DRAFT, as the parameter form stored them. @throws \LogicException not a draft */
+    public function setSourceParameters(array $parameters, string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
+        }
+        $this->sourceParameters = (string) json_encode((object) $parameters, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->touch($actor, $now);
+    }
+
+    /** «Senden als» of the send and the test mail — a snapshot; all empty = the account's own identity. */
+    public function setSender(?int $userId, string $name, string $email, string $actor, \DateTimeImmutable $now): void
+    {
+        $this->senderUserId = $userId;
+        $this->senderName   = mb_substr(trim($name), 0, self::NAME_LENGTH);
+        $this->senderEmail  = mb_substr(trim($email), 0, self::EMAIL_LENGTH);
+        $this->touch($actor, $now);
+    }
+
+    private function touch(string $actor, \DateTimeImmutable $now): void
+    {
+        $this->updatedAt = $now;
+        $this->updatedBy = mb_substr($actor, 0, self::ACTOR_LENGTH);
     }
 
     /** The recipient tokens of this newsletter. */
