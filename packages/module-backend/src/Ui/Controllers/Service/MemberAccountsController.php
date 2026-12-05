@@ -17,7 +17,13 @@ use Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
  *
  * URL: /backend/service/member-accounts/list.
  */
-class MemberAccountsController extends BackendAbstractController
-{
-    use AccountsControllerTrait;
+
+// Declared only when z77/module-member is installed (the trait comes from it): without the package
+// ControllerHandler's class_exists() loads this file, finds no class and the route answers
+// «not found» — never a fatal «trait not found» (reported by a client project 2026-12-05).
+if (trait_exists(AccountsControllerTrait::class)) {
+    class MemberAccountsController extends BackendAbstractController
+    {
+        use AccountsControllerTrait;
+    }
 }

@@ -17,13 +17,19 @@ use Z77\Module\Api\Ui\ApiAppUserControllerTrait,
  * URL: /backend/system/api-app-user/list (actions, add, edit, confirm-deactivate, deactivate,
  * confirm-activate, activate, confirm-revoke, revoke).
  */
-class ApiAppUserController extends BackendAbstractController
-{
-    use ApiAppUserControllerTrait;
 
-    /** @return array<string, string> role => German label */
-    protected function appUserRoleLabels(): array
+// Declared only when z77/module-api is installed (the trait comes from it): without the package
+// ControllerHandler's class_exists() loads this file, finds no class and the route answers
+// «not found» — never a fatal «trait not found» (reported by a client project 2026-12-05).
+if (trait_exists(ApiAppUserControllerTrait::class)) {
+    class ApiAppUserController extends BackendAbstractController
     {
-        return BackendUserController::roleLabels();
+        use ApiAppUserControllerTrait;
+
+        /** @return array<string, string> role => German label */
+        protected function appUserRoleLabels(): array
+        {
+            return BackendUserController::roleLabels();
+        }
     }
 }
