@@ -4,10 +4,10 @@
 green on the merged tree; the owner looked at the page editor after 0f, fine). **Stage 1 built 2026-12-04** (package `packages/module-newsletter`, seams as code per
 contracts-v1, five entities + migration, `RecipientTokens` `{recipientId}.{base64url HMAC-SHA256 over purpose|id}`,
 source `subscribers`; harness `module-newsletter` 84, group `mail` green). **Stage 2 built 2026-12-05**
-(builder B, not yet committed: `Mail\NewsletterRenderer` + layout `emails/newsletter`, the six built-in
+(`Mail\NewsletterRenderer` + layout `emails/newsletter`, the six built-in
 blocks, `MailRenderContext` filled, `Mail\ContentCheck`, preview + test mail `Mail\DraftMails`, content
 photos `Mail\DmsImages`; test rows state `test` + migration `Version20261205100000` (`test_to`, unique
-key widened); harness `module-newsletter` 146 green — groups `mail` / `content` owed by the main session).
+key widened); harness `module-newsletter` 146; groups `mail` and `content` green on the merged tree).
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
