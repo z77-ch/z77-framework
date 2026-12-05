@@ -260,3 +260,28 @@ Everything here is ADDITIVE: no contract of v1 changes its signature.
    the first one by default): a `RecipientView` with the candidate's e-mail, name, language,
    reference and values, `id` 0 and the draft's `newsletterId`. A block must not rely on the id;
    the test token for it is fixed in stage 2 (bauplan, open from stage 1).
+
+## Addendum 2026-12-05 — fixed while building stage 3 (main session)
+
+1. **`Newsletters::draft()` signature** (addendum 5):
+   `draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf = null, string $title = ''): NewsletterView`.
+   `$copyOf` names a template or a newsletter; `null` copies the newest non-template newsletter of
+   the same source («wie letzter Newsletter»), none → an empty draft; `$title` `''` → «<source
+   label> <date>». The parameters are validated against the source's schema (unknown source or a
+   refused value → `InvalidArgumentException`; an unknown `$copyOf` → `OutOfBoundsException`);
+   `ChecksParameters` problems do not refuse the draft — they block the send.
+2. **Outbox source of a re-send** (refines decision 7): the first attempt is
+   `newsletter:<id>/<recipientId>`; «Erneut senden» and «Versand fortsetzen» queue a NEW outbox row
+   with `newsletter:<id>/<recipientId>/2`, `/3` … — with the same source the idempotency rule would
+   skip the re-send. Recipient id and token stay the same.
+3. **«Versand abbrechen»** (decision 6) cancels the waiting outbox rows and marks the recipients not
+   yet queued `failed` («Versand abgebrochen — nicht gesendet.»); the newsletter ends `sent`.
+   «Versand fortsetzen» takes exactly those recipients up again. `close()` on a scheduled newsletter
+   closes it unsent; on a draft it refuses.
+4. **Chunk pacing** (decision 7): the job queues a newsletter's next chunk only up to
+   `OutboxSettings::batchSize` minus its mails still waiting — per newsletter never more than one
+   outbox batch waits, so mails other callers queue meanwhile (document mails) wait about one
+   batch at most. An outbox priority stays «later» (bauplan §5).
+5. **«Automatic sending not running»** (decision 5) blocks when the runner's heartbeat is missing or
+   older than 180 s, or the schedule `newsletter` is switched off. A scheduled send the source
+   refuses at its due time stays `scheduled` and is tried again every pass (one job-log line).

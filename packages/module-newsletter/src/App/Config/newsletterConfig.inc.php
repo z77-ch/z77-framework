@@ -23,7 +23,9 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * Built in stages (`docs/03-development/newsletter-bauplan.md`). Stage 1 shipped the package, the
  * entities with their migration, the four registries and the seam classes a project compiles
  * against; stage 2 the rendering (`Mail\NewsletterRenderer`, the layout `emails/newsletter`, the six
- * built-in blocks), the preview and the test mail (`Mail\DraftMails`). No routes, screens or job yet.
+ * built-in blocks), the preview and the test mail (`Mail\DraftMails`); stage 3 the sending
+ * (`Sending\NewsletterSending`, the pre-send check `Sending\SendCheck`, the job `newsletter`,
+ * `Newsletters::close()` / `draft()`). No routes or screens yet.
  *
  * THE FOUR SEAMS — each a key here plus the extension file `App/Config/<key>Config.inc.php` of
  * any module, merged over all modules (a project registers without overriding this file):
@@ -71,6 +73,22 @@ return [
 
     // Seam 4 — listeners, a list of classes. None of our own.
     'newsletterListeners' => [],
+
+    // The job that sends (ADR-062 decision 7, bauplan stage 3): starts due scheduled sends (the
+    // freeze), queues each sending newsletter's next chunk into the outbox — only while fewer than
+    // the outbox's `batchSize` of its mails wait (chunk pacing) —, marks refused recipients, keeps
+    // the outbox job queued, marks a send `sent`, closes at `links_until`. It ships a schedule: it
+    // deletes nothing (jobs.md), like `creditor-intake`; a healthy pass prints nothing. The key is a
+    // literal (= NewsletterJob::KEY): the deploy check reads keys without running the config.
+    'jobs' => [
+        'newsletter' => [
+            'class'           => \Z77\Module\Newsletter\Jobs\NewsletterJob::class,
+            'label'           => 'Newsletter-Versand',
+            'runAs'           => AuthRole::CRON_JOB,
+            'maxAttempts'     => 3,
+            'defaultSchedule' => 'every:1m',
+        ],
+    ],
 
     // The brand of the newsletter layout — only the DEVIATION from the defaults in code
     // (`Mail\MailEnvironment::BRAND_DEFAULTS`: primary #1a5fb4 — buttons and links —, text #222222,

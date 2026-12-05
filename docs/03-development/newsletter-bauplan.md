@@ -8,6 +8,10 @@ source `subscribers`; harness `module-newsletter` 84, group `mail` green). **Sta
 blocks, `MailRenderContext` filled, `Mail\ContentCheck`, preview + test mail `Mail\DraftMails`, content
 photos `Mail\DmsImages`; test rows state `test` + migration `Version20261205100000` (`test_to`, unique
 key widened); harness `module-newsletter` 146; groups `mail` and `content` green on the merged tree).
+**Stage 3 built 2026-12-05** (`Sending\NewsletterSending` + `Sending\SendCheck`, job `newsletter`
+`every:1m` with chunk pacing below `OutboxSettings::batchSize`, `Mail\Exclusions` shared by live list and
+freeze, `Source\ChecksParameters`, `Newsletters::close()` / `draft()`, no migration; harness
+`module-newsletter` 198; group `mail` green on the merged tree).
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
@@ -127,6 +131,8 @@ Harness: renderers (both halves, parity), preview = queued body, placeholder err
 image derivation. Estimate 14–16 h.
 
 ### Stage 3 — sending and the job
+
+**Built 2026-12-05** — status line above; the decisions where the brief was open are in ADR-062, addendum 2026-12-05.
 
 **Added 2026-12-04 (ADR-062 addendum, owner):** `recipients-frozen` listeners before the first render
 (addendum 1); `Source\ChecksParameters` shown as blocking (addendum 2); `Newsletters::draft()` (addendum 5).

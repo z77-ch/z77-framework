@@ -3,27 +3,35 @@
 namespace Z77\Module\Newsletter\Mail;
 
 use Z77\Module\Newsletter\Entities\Newsletter;
+use Z77\Module\Newsletter\Source\ChecksParameters;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
 use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Shared\Content\BlockSchemaValidator;
 
 /**
- * The LIVE recipient list of a draft (ADR-062 decision 4): the newsletter's source asked now, with
- * its parameters NORMALIZED as the parameter schema stores them (addendum 4 — `text` / `url` /
- * `select` / `date` a string, `bool` a bool, `document` an int or null, `list` / `multiselect` a
- * list, a missing key its default): a source never parses form input.
+ * The recipient list of a newsletter as the SEND would take it (ADR-062 decision 4) — the ONE
+ * computation behind the live list of a draft, its counts and empty-placeholder warnings, the
+ * preview's «Vorschau als …», the test mail AND the freeze (stage 3):
  *
- * Exactly what the source yields, in its order — candidates with an `excludedReason` included.
- * Manual exclusions and the suppression list are applied at the freeze (stage 3), not here.
- * Used by the preview («Vorschau als …», the first included candidate by default), the test mail,
- * the placeholder warnings; the freeze reads the source the same way.
+ * ```text
+ * the source asked now, with its parameters NORMALIZED (addendum 4)
+ *   → deduplicated by lower-cased e-mail + reference (the first one wins — one row per key)
+ *   → the framework's exclusions ({@see Exclusions}: manual exclusions of the draft, the
+ *     suppression list by the newsletter's kind) — when an Exclusions is given
+ * ```
+ *
+ * Candidates keep their order; an excluded one stays in the list with its reason. Without an
+ * {@see Exclusions} (a harness without a database) only the source and the dedupe apply.
+ *
+ * {@see problems()} is the source's own check of its parameters (`ChecksParameters`, addendum 2) —
+ * blocking for the send dialog and for a scheduled send at its due time.
  *
  * @internal
  */
 final class LiveList
 {
-    public function __construct(private RecipientSources $sources)
+    public function __construct(private RecipientSources $sources, private ?Exclusions $exclusions = null)
     {
     }
 
@@ -36,14 +44,46 @@ final class LiveList
     {
         $source = $this->sources->get($newsletter->getSourceKey());
         $out    = [];
+        $seen   = [];
         foreach ($source->recipients(self::parameters($source, $newsletter)) as $candidate) {
             if (!$candidate instanceof RecipientCandidate) {
                 throw new \UnexpectedValueException('The source ' . $source::class . ' yielded ' . get_debug_type($candidate) . ', not a ' . RecipientCandidate::class . '.');
             }
+            if (isset($seen[$candidate->dedupeKey()])) {
+                continue;   // one address with the same reference twice: one recipient
+            }
+            $seen[$candidate->dedupeKey()] = true;
             $out[] = $candidate;
         }
 
-        return $out;
+        return $this->exclusions?->apply($newsletter, $out) ?? $out;
+    }
+
+    /**
+     * The source's own problems with the newsletter's parameters (`ChecksParameters`, ADR-062
+     * addendum 2), called with the NORMALIZED parameters; [] for a source without the interface.
+     * A throw is reported like a throw of `recipients()`.
+     *
+     * @return list<string> German, blocking
+     * @throws \OutOfBoundsException no module provides the newsletter's source
+     */
+    public function problems(Newsletter $newsletter): array
+    {
+        $source = $this->sources->get($newsletter->getSourceKey());
+        if (!$source instanceof ChecksParameters) {
+            return [];
+        }
+        try {
+            return array_values(array_map('strval', $source->problems(self::parameters($source, $newsletter))));
+        } catch (\Throwable $e) {
+            return [self::failure($e)];
+        }
+    }
+
+    /** «Empfängerliste konnte nicht berechnet werden: …» — the reading of a source that throws. */
+    public static function failure(\Throwable $e): string
+    {
+        return 'Empfängerliste konnte nicht berechnet werden: ' . $e->getMessage();
     }
 
     /** The first candidate the send would include (no excluded reason), else the first one, else null. */
@@ -58,9 +98,37 @@ final class LiveList
         return $candidates[0] ?? null;
     }
 
+    /** @param list<RecipientCandidate> $candidates @return int how many the send would include */
+    public static function included(array $candidates): int
+    {
+        return count(array_filter($candidates, static fn(RecipientCandidate $c): bool => $c->excludedReason === null));
+    }
+
     /** The stored parameter values as the source receives them (ADR-062 addendum 4). */
     public static function parameters(RecipientSource $source, Newsletter $newsletter): array
     {
         return BlockSchemaValidator::normalize($source->parameters(), $newsletter->getSourceParameters());
+    }
+
+    /**
+     * THE place source parameters are SAVED on a draft (bauplan stage 3, from the consuming
+     * project's feedback) — `Newsletters::draft()` and the recipient card (stage 5) both call it:
+     * checked against the source's `parameters()` schema with the kernel `BlockSchemaValidator`
+     * (required, select / multiselect against `options`, date, …), stored NORMALIZED (unknown keys
+     * dropped, a missing key its default); nothing is stored when the schema refuses. Persisting is
+     * the caller's (the entity is changed, not flushed).
+     *
+     * @return list<string> German errors; [] = stored
+     * @throws \LogicException the newsletter is no draft
+     */
+    public static function saveParameters(Newsletter $newsletter, RecipientSource $source, array $values, string $actor, \DateTimeImmutable $now): array
+    {
+        $schema = $source->parameters();
+        $errors = (new BlockSchemaValidator())->errors($values, $schema, 'Empfänger');
+        if ($errors === []) {
+            $newsletter->setSourceParameters(BlockSchemaValidator::normalize($schema, $values), $actor, $now);
+        }
+
+        return $errors;
     }
 }

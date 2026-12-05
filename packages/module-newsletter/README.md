@@ -13,9 +13,13 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 Built in stages (`docs/03-development/newsletter-bauplan.md`). **Stage 1:** the package, the five
 tables with their migration, the four registries and the seam classes a project compiles
 against. **Stage 2:** rendering (layout `emails/newsletter`, the six built-in blocks,
-`Block\MailRenderContext`), the content check, the preview and the test mail. Sending, the public
-pages and the backend screens follow; until then `Newsletters` throws
-`LogicException('not built yet: stage N')`.
+`Block\MailRenderContext`), the content check, the preview and the test mail. **Stage 3:** sending —
+the freeze at the send click (or a scheduled send's due time), the job `newsletter` (`every:1m`)
+that queues each send into the outbox in paced chunks, the pre-send check, close / abort / resume /
+re-send / «Adresse sperren», `Newsletters::close()` and `Newsletters::draft()`, the optional source
+interface `Source\ChecksParameters`. The public pages and the backend screens follow; until then
+`Newsletters::resolveToken()` / `find()` / `recipients()` throw
+`LogicException('not built yet: stage 4')`.
 
 Rendering uses the template helpers (`e()`, `raw()`): a CLI script that renders a newsletter
 outside `vendor/bin/z77-run` calls `Bootstrap::loadTemplateHelpers()` after `pullUpServices()`
@@ -35,7 +39,9 @@ copying a framework file.
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
 
 The service a project calls: `Newsletters::create()` → `resolveToken()`, `find()`, `recipients()`,
-`close()`; a token resolves to a `RecipientAccess` (`mayChange()` = open and not a test).
+`close()`, `draft()` (a new draft from project code, copied from a template or the last newsletter
+of the source); a token resolves to a `RecipientAccess` (`mayChange()` = open and not a test). A
+source may also implement `Source\ChecksParameters` — its problems block the send.
 
 ## Requirements
 

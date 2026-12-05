@@ -33,6 +33,11 @@ use Z77\Shared\Attributes\Entity;
  *     12) — '' for a real send. Non-empty = a TEST SEND, its tokens resolve with `isTest`;
  *   - `is_template`: a template (decision 3: «Als Vorlage speichern», «Neu aus Vorlage»).
  *
+ * The send's columns (state, the times, `redirect_to`, `links_until`, `closed_by`) move only through
+ * the conditional transitions of {@see \Z77\Module\Newsletter\Repositories\NewsletterRepository}
+ * (stage 3) — a job and a click racing for the same newsletter cannot both win; this entity writes
+ * the content of a draft.
+ *
  * No foreign keys point here: the recipient and exclusion rows carry `newsletter_id` as a plain
  * column (bulk-written at the freeze, read by id).
  */

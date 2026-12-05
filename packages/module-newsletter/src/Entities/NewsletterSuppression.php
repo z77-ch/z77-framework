@@ -57,6 +57,18 @@ class NewsletterSuppression
         $this->createdAt = $now;
     }
 
+    /**
+     * «Adresse sperren» on an address that only unsubscribed: it keeps the wider reason,
+     * `undeliverable`, and the origin of that step. No change when it is undeliverable already.
+     */
+    public function widenToUndeliverable(string $origin): void
+    {
+        if ($this->reason !== self::REASON_UNDELIVERABLE) {
+            $this->reason = self::REASON_UNDELIVERABLE;
+            $this->origin = mb_substr($origin, 0, self::ORIGIN_LENGTH);
+        }
+    }
+
     /** Whether this row keeps a newsletter of $kind away (`marketing` | `service`). */
     public function suppresses(string $kind): bool
     {

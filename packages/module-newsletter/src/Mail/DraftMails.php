@@ -34,6 +34,13 @@ use Z77\Shared\Mail\Message;
  * changes anything. The row is never queued and never counted; a second test mail to the same
  * address reuses it. With an empty live list the test address itself is the candidate.
  *
+ * «Mail configured» is checked BEFORE the test row is written (bauplan stage 3, {@see mailProblems()}):
+ * an installation that cannot send leaves no row behind and says why.
+ *
+ * The live list is the SEND's ({@see LiveList}: deduplicated, the manual exclusions and the
+ * suppression list applied — stage 3), so the preview, the test mail and the warnings count what
+ * the freeze will take.
+ *
  * No `List-Unsubscribe` difference: a marketing test mail carries the header like the real one (with
  * its test token), so the test shows what the receiver's client will show.
  *
@@ -50,13 +57,22 @@ final class DraftMails
         private UnifiedEntityManager $em,
         private ?Mailer $mailer = null,
         private ?InlineImages $inlineImages = null,
+        ?Exclusions $exclusions = null,
+        private ?MailSetup $setup = null,
     ) {
-        $this->liveList = new LiveList($renderer->environment()->sources);
+        $this->liveList = new LiveList($renderer->environment()->sources, $exclusions);
     }
 
     public static function create(): self
     {
-        return new self(NewsletterRenderer::create(), DI::getUnifiedEntityManager());
+        $em = DI::getUnifiedEntityManager();
+
+        return new self(NewsletterRenderer::create(), $em, exclusions: new Exclusions($em));
+    }
+
+    public function liveList(): LiveList
+    {
+        return $this->liveList;
     }
 
     public function renderer(): NewsletterRenderer
@@ -76,26 +92,62 @@ final class DraftMails
     }
 
     /**
-     * The send dialog's check: blocking problems and warnings of the content, the live list's own
-     * failure («Empfängerliste konnte nicht berechnet werden: …») and an empty list included.
+     * The content and list part of the send dialog's check: blocking problems and warnings of the
+     * content, the source's own parameter problems (`ChecksParameters`, addendum 2), the live list's
+     * failure («Empfängerliste konnte nicht berechnet werden: …») and an empty list; the counts of
+     * the list as the freeze would take it. The installation's part (mail, door, the job) is
+     * `Sending\SendCheck`'s.
      */
     public function check(Newsletter $newsletter): CheckResult
     {
-        $listProblems = [];
-        $candidates   = [];
-        if ($this->renderer->environment()->sources->has($newsletter->getSourceKey())) {
-            try {
-                $candidates = $this->candidates($newsletter);
-                if (LiveList::first($candidates)?->excludedReason !== null || $candidates === []) {
-                    $listProblems[] = 'Die Empfängerliste ist leer.';
-                }
-            } catch (\Throwable $e) {
-                $listProblems[] = 'Empfängerliste konnte nicht berechnet werden: ' . $e->getMessage();
-            }
-        }
+        [$candidates, $listProblems] = $this->listCheck($newsletter);
         $content = (new ContentCheck($this->renderer->environment()))->check($newsletter, $candidates, $this->renderer->knownNames($newsletter));
+        $included = LiveList::included($candidates);
 
-        return new CheckResult([...$content->problems, ...$listProblems], $content->warnings);
+        return new CheckResult([...$content->problems, ...$listProblems], $content->warnings, $included, count($candidates) - $included);
+    }
+
+    /**
+     * The list part alone — what the freeze of a scheduled send asks again at its due time: the
+     * source's parameter problems, its failure, an empty list.
+     *
+     * @return array{0: list<RecipientCandidate>, 1: list<string>} [the live list, blocking problems]
+     */
+    public function listCheck(Newsletter $newsletter): array
+    {
+        if (!$this->renderer->environment()->sources->has($newsletter->getSourceKey())) {
+            return [[], []];   // ContentCheck names the unknown source
+        }
+        $problems = $this->liveList->problems($newsletter);
+        if ($problems !== []) {
+            return [[], $problems];   // parameters the source refuses: its list would be wrong anyway
+        }
+        try {
+            $candidates = $this->candidates($newsletter);
+        } catch (\Throwable $e) {
+            return [[], [LiveList::failure($e)]];
+        }
+
+        return [$candidates, LiveList::included($candidates) === 0 ? ['Die Empfängerliste ist leer.'] : []];
+    }
+
+    /**
+     * Why no mail can go out now (`MailSetup`) — checked before a test mail writes its row, shown in
+     * the test mail dialog and the send dialog. With an injected `Mailer` (a harness) its
+     * `isConfigured()` answers.
+     *
+     * @return list<string>
+     */
+    public function mailProblems(): array
+    {
+        if ($this->setup !== null) {
+            return $this->setup->problems();
+        }
+        if ($this->mailer !== null) {
+            return $this->mailer->isConfigured() ? [] : [MailSetup::NOT_CONFIGURED];
+        }
+
+        return MailSetup::fromConfig()->problems();
     }
 
     /**
@@ -147,7 +199,7 @@ final class DraftMails
      * @throws \InvalidArgumentException not an e-mail address; the draft is not stored yet
      * @throws \OutOfRangeException      $index is not in the list
      * @throws RecipientNotSendable      the mail cannot be rendered (the reason in the message)
-     * @throws \RuntimeException         mail is not configured / the transport failed
+     * @throws \RuntimeException         mail is not configured (checked before the test row is written) / the transport failed
      */
     public function sendTest(Newsletter $newsletter, string $address, ?int $index = null, ?\DateTimeImmutable $now = null): RecipientView
     {
@@ -157,6 +209,9 @@ final class DraftMails
         }
         if ($newsletter->getId() === null) {
             throw new \InvalidArgumentException('Den Newsletter zuerst speichern — eine Testmail braucht ihn gespeichert.');
+        }
+        if (($mailProblems = $this->mailProblems()) !== []) {
+            throw new \RuntimeException(implode(' ', $mailProblems));
         }
         $candidate = $this->candidate($this->candidates($newsletter), $index) ?? new RecipientCandidate($address);
 

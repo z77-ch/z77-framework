@@ -2,18 +2,34 @@
 
 namespace Z77\Module\Newsletter\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
- * Convention repository for {@see NewsletterRecipient}. Its deviation: the TEST rows of the test
- * mail (state `test`) are never part of a newsletter's recipient list — {@see ofNewsletter()} and
- * {@see countOf()} skip them, so nothing that counts, freezes, queues or lists recipients sees a
- * test row; only {@see testRow()} finds one. Doctrine-only.
+ * Convention repository for {@see NewsletterRecipient}. Two deviations:
+ *
+ *   - the TEST rows of the test mail (state `test`) are never part of a newsletter's recipient
+ *     list — {@see ofNewsletter()}, {@see countOf()} and every read and transition of the send
+ *     name the states they touch, so nothing that counts, freezes, queues or lists recipients sees
+ *     a test row; only {@see testRow()} finds one;
+ *   - the job's reads and the STATE TRANSITIONS of a recipient (stage 3) run on the DBAL
+ *     connection: a read hands out {@see RecipientView}s built from the row as the database has it
+ *     (a long-running process never works on a stale entity), and each transition is ONE
+ *     conditional UPDATE whose answer is whether the row changed — the `OutboxMailRepository`
+ *     pattern, including the rollback-only guard (DOCTRINE-TX-008). A job queueing a recipient and
+ *     the operator's «Versand abbrechen» cannot both win.
+ *
+ * The recipient row's `outbox_source` is the source of its CURRENT outbox attempt: '' until it is
+ * first queued (the job derives `newsletter:<id>/<recipientId>`), the source of a re-send attempt
+ * once one is asked for ({@see requeue()}). Doctrine-only.
  */
 class NewsletterRecipientRepository extends DoctrineRepository
 {
+    private const TABLE = 'newsletter_recipient';
+
     /** @return list<NewsletterRecipient> the recipient rows of a newsletter, test rows left out, in id order */
     public function ofNewsletter(int $newsletterId): array
     {
@@ -27,7 +43,7 @@ class NewsletterRecipientRepository extends DoctrineRepository
     public function countOf(int $newsletterId): int
     {
         return (int) $this->connection()->fetchOne(
-            'SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state <> ?',
+            'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE newsletter_id = ? AND state <> ?',
             [$newsletterId, RecipientView::STATE_TEST]
         );
     }
@@ -38,5 +54,184 @@ class NewsletterRecipientRepository extends DoctrineRepository
         $row = $this->findOneBy(['newsletterId' => $newsletterId, 'email' => trim($email), 'reference' => $reference, 'testTo' => trim($testTo)]);
 
         return $row instanceof NewsletterRecipient && $row->isTest() ? $row : null;
+    }
+
+    // ── reads of the send ────────────────────────────────────────────────
+
+    /** @return array<string, int> state => rows (test rows left out), every send state present */
+    public function countByState(int $newsletterId): array
+    {
+        $counts = array_fill_keys([RecipientView::STATE_EXCLUDED, RecipientView::STATE_PENDING, RecipientView::STATE_QUEUED, RecipientView::STATE_SENT, RecipientView::STATE_FAILED], 0);
+        foreach ($this->connection()->fetchAllKeyValue(
+            'SELECT state, COUNT(*) FROM ' . self::TABLE . ' WHERE newsletter_id = ? AND state <> ? GROUP BY state',
+            [$newsletterId, RecipientView::STATE_TEST]
+        ) as $state => $count) {
+            $counts[(string) $state] = (int) $count;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * The rows of a newsletter in $states as the database has them now, in id order.
+     *
+     * @param list<string> $states never `test`
+     * @return list<array{view: RecipientView, reason: string, outboxSource: string}>
+     */
+    public function rowsIn(int $newsletterId, array $states, int $limit = 0): array
+    {
+        $states = array_values(array_diff($states, [RecipientView::STATE_TEST]));
+        if ($states === []) {
+            return [];
+        }
+        $sql = 'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source FROM '
+            . self::TABLE . ' WHERE newsletter_id = ? AND state IN (?) ORDER BY id';
+        $params = [$newsletterId, $states];
+        $types  = [ParameterType::INTEGER, ArrayParameterType::STRING];
+        if ($limit > 0) {
+            $sql     .= ' LIMIT ?';
+            $params[] = $limit;
+            $types[]  = ParameterType::INTEGER;
+        }
+
+        return array_map(self::row(...), $this->connection()->fetchAllAssociative($sql, $params, $types));
+    }
+
+    /** @return array{view: RecipientView, reason: string, outboxSource: string}|null one recipient row (never a test row) */
+    public function rowOf(int $newsletterId, int $recipientId): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source FROM '
+            . self::TABLE . ' WHERE id = ? AND newsletter_id = ? AND state <> ?',
+            [$recipientId, $newsletterId, RecipientView::STATE_TEST]
+        );
+
+        return $row === false ? null : self::row($row);
+    }
+
+    /** Whether another recipient row of the newsletter has this e-mail + reference (the dedupe key). */
+    public function keyTaken(int $newsletterId, string $email, string $reference, int $exceptId): bool
+    {
+        return (int) $this->connection()->fetchOne(
+            'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE newsletter_id = ? AND email = ? AND reference = ? AND test_to = ? AND id <> ?',
+            [$newsletterId, trim($email), $reference, '', $exceptId]
+        ) > 0;
+    }
+
+    // ── transitions ──────────────────────────────────────────────────────
+
+    /** `pending → queued` with the source of its outbox row. */
+    public function markQueued(int $id, string $outboxSource): bool
+    {
+        return $this->transition('state = ?, reason = ?, outbox_source = ?', [RecipientView::STATE_QUEUED, '', $outboxSource], 'id = ? AND state = ?', [$id, RecipientView::STATE_PENDING]);
+    }
+
+    /** `pending → failed` — refused before queueing («nicht versendbar: …»), or stopped by «Versand abbrechen». */
+    public function markRefused(int $id, string $reason): bool
+    {
+        return $this->transition('state = ?, reason = ?', [RecipientView::STATE_FAILED, self::clip($reason)], 'id = ? AND state = ?', [$id, RecipientView::STATE_PENDING]);
+    }
+
+    /** `pending → excluded` — the suppression list, re-checked at render (decision 4). */
+    public function markExcluded(int $id, string $excludedReason): bool
+    {
+        return $this->transition('state = ?, excluded_reason = ?', [RecipientView::STATE_EXCLUDED, mb_substr($excludedReason, 0, NewsletterRecipient::EXCLUDED_LENGTH)], 'id = ? AND state = ?', [$id, RecipientView::STATE_PENDING]);
+    }
+
+    /** `queued → sent | failed` — what its outbox row says. */
+    public function settle(int $id, string $state, string $reason): bool
+    {
+        if ($state !== RecipientView::STATE_SENT && $state !== RecipientView::STATE_FAILED) {
+            throw new \InvalidArgumentException("A queued recipient settles as sent or failed, not '{$state}'.");
+        }
+
+        return $this->transition('state = ?, reason = ?', [$state, self::clip($reason)], 'id = ? AND state = ?', [$id, RecipientView::STATE_QUEUED]);
+    }
+
+    /**
+     * Every PENDING row of the newsletter → failed with $reason («Versand abgebrochen»).
+     *
+     * @return int rows changed
+     */
+    public function refusePending(int $newsletterId, string $reason): int
+    {
+        return $this->bulk('state = ?, reason = ?', [RecipientView::STATE_FAILED, self::clip($reason)], 'newsletter_id = ? AND state = ?', [$newsletterId, RecipientView::STATE_PENDING]);
+    }
+
+    /**
+     * A re-send: `failed → pending` with the source of the NEW outbox attempt, optionally to a
+     * corrected address (the row's e-mail is replaced — the recipient id, and so every token of
+     * it, stays).
+     */
+    public function requeue(int $id, string $nextOutboxSource, ?string $email = null): bool
+    {
+        $set    = 'state = ?, reason = ?, outbox_source = ?';
+        $params = [RecipientView::STATE_PENDING, '', $nextOutboxSource];
+        if ($email !== null) {
+            $set     .= ', email = ?';
+            $params[] = mb_substr(trim($email), 0, NewsletterRecipient::EMAIL_LENGTH);
+        }
+
+        return $this->transition($set, $params, 'id = ? AND state = ?', [$id, RecipientView::STATE_FAILED]);
+    }
+
+    // ── internals ────────────────────────────────────────────────────────
+
+    /** @return array{view: RecipientView, reason: string, outboxSource: string} */
+    private static function row(array $r): array
+    {
+        $values = json_decode((string) $r['placeholder_values'], true);
+
+        return [
+            'view' => new RecipientView(
+                id: (int) $r['id'],
+                newsletterId: (int) $r['newsletter_id'],
+                email: (string) $r['email'],
+                name: (string) $r['name'],
+                language: (string) $r['language'],
+                reference: (string) $r['reference'],
+                values: is_array($values) ? array_map('strval', $values) : [],
+                excludedReason: $r['excluded_reason'] !== null ? (string) $r['excluded_reason'] : null,
+                state: (string) $r['state'],
+            ),
+            'reason'       => (string) $r['reason'],
+            'outboxSource' => (string) $r['outbox_source'],
+        ];
+    }
+
+    private static function clip(string $reason): string
+    {
+        return mb_substr($reason, 0, NewsletterRecipient::REASON_LENGTH);
+    }
+
+    /**
+     * @param list<mixed> $setParams
+     * @param list<mixed> $whereParams
+     */
+    private function transition(string $set, array $setParams, string $where, array $whereParams): bool
+    {
+        return $this->bulk($set, $setParams, $where, $whereParams) === 1;
+    }
+
+    /**
+     * @param list<mixed> $setParams
+     * @param list<mixed> $whereParams
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    private function bulk(string $set, array $setParams, string $where, array $whereParams): int
+    {
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException(
+                'Newsletter recipients: refused to write — the unit of work is already marked rollback-only (a failure '
+                . 'inside it was caught and swallowed), and after a deadlock the statement could be committed outside it '
+                . '(DOCTRINE-TX-008). Nothing was written.'
+            );
+        }
+        try {
+            return (int) $this->connection()->executeStatement('UPDATE ' . self::TABLE . " SET {$set} WHERE {$where}", array_merge($setParams, $whereParams));
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
     }
 }

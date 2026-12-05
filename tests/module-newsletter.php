@@ -49,6 +49,34 @@
  *     DMS partition (a file-based DMS in the temp installation): 1200 px max,
  *     ?v=, refused when protected / no image, through the pipeline.
  *
+ * Stage 3 (sending and the job — 2026-12-05), on the real outbox of module-mailing
+ * (its migration runs into the same throwaway schema):
+ *
+ *   - (N) the freeze: dedupe by e-mail + reference, manual exclusions, the
+ *     suppression rule (undeliverable every kind, unsubscribed marketing
+ *     only), the source's excluded reason kept, test rows never frozen or
+ *     counted; `recipients-frozen` listeners after the commit and BEFORE
+ *     `sending`, a throwing listener logged; the live list applies the same;
+ *   - (J) the job `newsletter`: chunks into the outbox with source
+ *     `newsletter:<id>/<recipientId>`, chunk pacing (never more than
+ *     `batchSize` of its mails waiting), one invalid address of n (n−1
+ *     queued, the refused one with its reason), a throwing block refuses that
+ *     recipient only, idempotent after a crash between chunk and row update,
+ *     the suppression re-checked at render, List-Unsubscribe on marketing only,
+ *     two newsletters sending at once, the outbox job kept queued, `queued` /
+ *     `sent` events (sent once), the real outbox job end to end;
+ *   - (K) close (cancels waiting rows, idempotent, one `closed` event, at
+ *     `links_until` by the job), «Versand abbrechen» / «fortsetzen», re-send
+ *     to a corrected address (same token), «Adresse sperren», statuses;
+ *   - (L) the redirect stamped at the click on a non-production door = a test
+ *     send; refused there without `redirectAllTo`;
+ *   - (M) the pre-send check (mail setup, door, heartbeat, the job switched
+ *     off, `ChecksParameters` with normalized parameters, a throwing source,
+ *     counts, pace), the scheduled send (due time, «Planung aufheben», refused
+ *     at due time stays scheduled), the test mail's mail check before its row,
+ *     `Newsletters::draft()` (parameters validated, from a template / the last
+ *     newsletter / empty).
+ *
  * Run: php tests/module-newsletter.php   (or php tests/run.php module-newsletter)
  * The offline sections (S, V, R, T) run without a database; the DB sections
  * need a reachable MariaDB with credentials in `%USERPROFILE%\.z77\mariadb.txt`
@@ -133,6 +161,23 @@ use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
+use Z77\Core\Config\AuthRole;
+use Z77\Module\Mailing\Attachments\AttachmentProviders;
+use Z77\Module\Mailing\Jobs\MailOutboxJob;
+use Z77\Module\Mailing\Outbox\OutboxSender;
+use Z77\Module\Mailing\Outbox\OutboxService;
+use Z77\Module\Mailing\Outbox\OutboxSettings;
+use Z77\Module\Newsletter\Jobs\NewsletterJob;
+use Z77\Module\Newsletter\Mail\Exclusions;
+use Z77\Module\Newsletter\Mail\MailSetup;
+use Z77\Module\Newsletter\Sending\NewsletterSending;
+use Z77\Module\Newsletter\Sending\SendCheck;
+use Z77\Module\Newsletter\Sending\SendRefused;
+use Z77\Module\Newsletter\Source\ChecksParameters;
+use Z77\Shared\Auth\AuthUser;
+use Z77\Shared\Jobs\JobContext;
+use Z77\Shared\Jobs\JobQueue;
+use Z77\Shared\Mail\MailDoor;
 use Z77\Persistence\Doctrine\Bootstrap as DoctrineBootstrap;
 use Z77\Persistence\Doctrine\Console\MigrationDirectories;
 use Z77\Persistence\Doctrine\Console\MigrationsApplication;
@@ -324,6 +369,99 @@ final class HarnessTransport implements MailTransport
     public function send(string $sender, array $recipients, string $data): void { $this->sent[] = compact('sender', 'recipients', 'data'); }
 }
 
+// ── doubles of stage 3 (sending and the job) ─────────────────────────────
+
+/** A marketing source whose list the harness sets before each freeze. */
+final class HarnessSendSource implements RecipientSource
+{
+    /** @var list<RecipientCandidate> */
+    public static array $candidates = [];
+    public function label(): string { return 'Versandliste'; }
+    public function kind(): string { return self::MARKETING; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return ['vorname' => 'Vorname']; }
+    public function recipients(array $parameters): iterable { yield from self::$candidates; }
+}
+
+/** The same as a SERVICE source — unsubscribed addresses still receive it, undeliverable ones not. */
+final class HarnessServiceSource implements RecipientSource
+{
+    /** @var list<RecipientCandidate> */
+    public static array $candidates = [];
+    public function label(): string { return 'Lieferabo'; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return []; }
+    public function recipients(array $parameters): iterable { yield from self::$candidates; }
+}
+
+/** A source with a parameter schema AND its own check (ChecksParameters, addendum 2). */
+final class HarnessParamSource implements RecipientSource, ChecksParameters
+{
+    /** @var list<array> what problems() received */
+    public static array $checked = [];
+    public static bool $throw = false;
+    public function label(): string { return 'Runde'; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array
+    {
+        return [
+            ['key' => 'gruppe', 'kind' => 'select', 'label' => 'Gruppe', 'options' => ['a' => 'A', 'b' => 'B', 'gesperrt' => 'Gesperrt'], 'default' => 'a'],
+            ['key' => 'tage', 'kind' => 'multiselect', 'label' => 'Tage', 'options' => ['mo' => 'Mo', 'di' => 'Di']],
+            ['key' => 'ab', 'kind' => 'date', 'label' => 'Ab'],
+        ];
+    }
+    public function placeholders(): array { return []; }
+    public function problems(array $parameters): array
+    {
+        self::$checked[] = $parameters;
+        if (self::$throw) {
+            throw new \RuntimeException('Runde unbekannt');
+        }
+        return $parameters['gruppe'] === 'gesperrt' ? ['Die Gruppe «Gesperrt» bekommt keine Post.'] : [];
+    }
+    public function recipients(array $parameters): iterable { yield new RecipientCandidate('runde@example.ch', 'Runde'); }
+}
+
+/** A block that refuses ONE recipient: «a throw in a block fails that recipient, not the newsletter». */
+final class HarnessPickyBlock extends AbstractMailBlock
+{
+    public function type(): string { return 'picky'; }
+    public function label(): string { return 'Lieferdaten'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string
+    {
+        if (str_starts_with($context->recipient->email, 'kaputt')) {
+            throw new \RuntimeException('Lieferdaten fehlen');
+        }
+        return '<p>Ihre Lieferdaten.</p>';
+    }
+}
+
+/** Records "event:newsletterId" — and, at the freeze, what the database and the newsletter look like then. */
+final class HarnessEventLog implements NewsletterListener
+{
+    /** @var list<string> */
+    public static array $events = [];
+    /** @var list<array{state: string, started: bool, rows: int}> */
+    public static array $atFreeze = [];
+    /** @var (\Closure(int): int)|null rows of a newsletter as ANOTHER connection sees them (= committed) */
+    public static ?\Closure $committedRows = null;
+    public function handle(NewsletterEvent $event): void
+    {
+        self::$events[] = $event->name . ':' . $event->newsletter?->id;
+        if ($event->name === NewsletterEvent::RECIPIENTS_FROZEN) {
+            self::$atFreeze[] = ['state' => $event->newsletter->state, 'started' => $event->newsletter->sendStartedAt !== null,
+                'rows' => self::$committedRows !== null ? (self::$committedRows)($event->newsletter->id) : -1];
+        }
+    }
+    /** @return list<string> the events of one newsletter, in order */
+    public static function of(int $id): array
+    {
+        return array_values(array_map(fn(string $e) => strstr($e, ':', true), array_filter(self::$events, fn(string $e) => str_ends_with($e, ':' . $id))));
+    }
+}
+
 // ── throwaway installation (no database needed for S, V, R, T) ───────────
 
 $base = str_replace('\\', '/', sys_get_temp_dir()) . '/z77-module-newsletter-' . getmypid();
@@ -470,13 +608,17 @@ check('S10 NewsletterListener::handle(NewsletterEvent): void; NewsletterEvent: t
     && $props(NewsletterEvent::class) === ['name:string', 'newsletter:?Z77\Module\Newsletter\NewsletterView', 'recipient:?Z77\Module\Newsletter\RecipientView', 'email:string']);
 $ctx = new MailRenderContext($recipientView(), $newsletterView());
 $stage = static fn(callable $fn): string => (string) caught($fn, \LogicException::class)?->getMessage();
-check('S11 the later stages\' bodies throw LogicException naming their stage (close: 3; resolveToken / find / recipients: 4); a context without the render environment throws LogicException (stage 2 builds it)',
+check('S11 the later stages\' bodies throw LogicException naming their stage (resolveToken / find / recipients: 4); a context without the render environment throws LogicException (stage 2 builds it)',
     str_contains($stage(fn() => $ctx->linkUrl('order')), 'render environment') && str_contains($stage(fn() => $ctx->text('**x**')), 'render environment')
     && str_contains($stage(fn() => $ctx->image(1)), 'render environment') && str_contains($stage(fn() => $ctx->brand('primary')), 'render environment')
-    && str_contains($stage(fn() => Newsletters::create()->close(1, 'x')), 'stage 3')
     && str_contains($stage(fn() => Newsletters::create()->resolveToken('1.x')), 'stage 4')
     && str_contains($stage(fn() => Newsletters::create()->find(1)), 'stage 4')
     && str_contains($stage(fn() => Newsletters::create()->recipients(1)), 'stage 4'));
+check('S12 stage 3 is ADDITIVE: ChecksParameters::problems(array $parameters): array (an optional second source interface); Newsletters::draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf, string $title): NewsletterView; close() keeps its v1 signature',
+    interface_exists(ChecksParameters::class) && !is_subclass_of(ChecksParameters::class, RecipientSource::class)
+    && $sig(ChecksParameters::class, 'problems') === 'problems(array $parameters): array'
+    && $sig(Newsletters::class, 'draft') === 'draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf, string $title): Z77\Module\Newsletter\NewsletterView'
+    && $sig(Newsletters::class, 'close') === 'close(int $newsletterId, string $actor): void');
 
 // ── V. value objects ─────────────────────────────────────────────────────
 
@@ -1323,6 +1465,415 @@ $gl->setContent('Bild', '', [['type' => 'image', 'document' => $wide, 'alt' => '
 $withPhoto = $dmsRenderer->render($gl, $frozen->view());
 check('I8 through the pipeline with the installation\'s image source: the image block shows the derived file at the column width (536 × 134), alt and size set',
     str_contains($withPhoto->html, '<img src="' . htmlspecialchars($photo->url) . '" width="536" height="134" alt="Sommerfest"'), $withPhoto->html);
+
+// ── stage 3: the set-up of the sending sections ──────────────────────────
+
+// The installation gains module-mailing (the outbox and its migration into the same schema); the
+// project module registers the stage-3 sources, a block that refuses one recipient, two listeners.
+$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
+    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
+    'modules' => ['newsletter' => [], 'shop' => [], 'dms' => [], 'mailing' => []],
+], true) . ';');
+$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
+    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
+    'namespaces'  => [
+        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$override, $package]],
+        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$shop]],
+        'Z77\\Module\\Dms\\'        => ['sourcePaths' => [$root . '/packages/module-dms']],
+        'Z77\\Module\\Mailing\\'    => ['sourcePaths' => [$root . '/packages/module-mailing']],
+        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
+    ],
+], true) . ';');
+$write('project/shop/src/App/Config/newsletterSourcesConfig.inc.php', "<?php return ['liste' => \\HarnessListSource::class, 'kaputt' => \\HarnessFailingSource::class, 'leer' => \\HarnessEmptySource::class,"
+    . " 'send' => \\HarnessSendSource::class, 'dienst' => \\HarnessServiceSource::class, 'param' => \\HarnessParamSource::class];");
+$write('project/shop/src/App/Config/newsletterBlocksConfig.inc.php', "<?php return [\\HarnessBrokenBlock::class, \\HarnessOrderBlock::class, \\HarnessPickyBlock::class];");
+$write('project/shop/src/App/Config/newsletterListenersConfig.inc.php', "<?php return [\\HarnessThrowingListener::class, \\HarnessEventLog::class];");
+$rm($base . '/var/cache');
+$em = $wireDi();
+[$code, $out] = $run(['command' => 'migrate']);
+$errorLog = $base . '/php-error.log';
+ini_set('log_errors', '1');
+ini_set('error_log', $errorLog);
+HarnessEventLog::$committedRows = static fn(int $id): int => (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state <> 'test'", [$id]);
+
+$prod      = new MailDoor('https://newsletter.example', null, false);   // the CLI: the cron process
+$okSetup   = new MailSetup(true, 'no-reply@newsletter.example');
+$batch3    = new OutboxSettings(batchSize: 3);
+$heartbeat = static fn(): ?array => ['at' => date(DATE_ATOM)];
+/** The sending service the harness drives — doubles where the installation would read its files. */
+$mk = static function (array $o = []) use ($prod, $okSetup, $batch3, $heartbeat, $baseUrl): NewsletterSending {
+    $em       = DI::getUnifiedEntityManager();
+    $setup    = $o['setup'] ?? $okSetup;
+    $settings = $o['settings'] ?? $batch3;
+    $drafts   = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), $em, null, null, new Exclusions($em), $setup);
+    $check    = new SendCheck($drafts, $setup, $o['door'] ?? $prod, $settings, $o['lastPass'] ?? $heartbeat, $o['jobOn'] ?? static fn(): bool => true, $o['clock'] ?? null);
+
+    return new NewsletterSending($em, $check, new OutboxService($em, null, null, new JobQueue($em), $prod), $settings, NewsletterListeners::fromModules(DI::getModuleManager()), new Exclusions($em));
+};
+$mkNl = static function (string $title, string $source, string $kind, ?array $blocks = null): Newsletter {
+    $em  = DI::getUnifiedEntityManager();
+    $now = new DateTimeImmutable();
+    $n   = new Newsletter($title, $source, $kind, 'max.muster', $now);
+    $n->setContent('Woche 51 für {name}', '', $blocks ?? [['type' => 'heading', 'text' => 'Hallo {name}'], ['type' => 'picky']], 'max.muster', $now);
+    $em->persist($n);
+    $em->flush();
+    return $n;
+};
+$cand    = static fn(string $email, string $name = '', string $ref = '', ?string $excluded = null): RecipientCandidate => new RecipientCandidate($email, $name, 'de', $ref, [], $excluded);
+$rowsOf  = static fn(int $id): array => $db->fetchAllAssociative("SELECT * FROM newsletter_recipient WHERE newsletter_id = ? AND state <> 'test' ORDER BY id", [$id]);
+$rowOf   = static fn(int $id, string $email, string $ref = ''): array => $db->fetchAssociative("SELECT * FROM newsletter_recipient WHERE newsletter_id = ? AND email = ? AND reference = ? AND test_to = ''", [$id, $email, $ref]) ?: [];
+$outbox  = static fn(int $id): array => $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source LIKE ? ORDER BY id', ["newsletter:{$id}/%"]);
+$waiting = static fn(int $id): int => (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE source LIKE ? AND state IN ('queued', 'sending')", ["newsletter:{$id}/%"]);
+/** What the outbox job would do — its own harness proves how; here only the outcome: every waiting mail of the newsletter sent. */
+$deliver = static fn(int $id): int => (int) $db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW(), next_attempt_at = NULL WHERE source LIKE ? AND state = 'queued'", ["newsletter:{$id}/%"]);
+$nlRow   = static fn(int $id): array => $db->fetchAssociative('SELECT * FROM newsletter WHERE id = ?', [$id]) ?: [];
+$cron    = new AuthUser(['id' => 0, 'user_name' => 'cron', 'roles' => [AuthRole::CRON_JOB], 'realm' => AuthUser::REALM_CRON]);
+/** One pass of the job `newsletter`, as the runner calls it (optionally at another time). */
+$runJob  = static fn(NewsletterSending $s, ?DateTimeImmutable $at = null) => (new NewsletterJob($s, $at !== null ? static fn(): DateTimeImmutable => $at : null))
+    ->run(new JobContext('newsletter', [], null, 1, time() + 120, $cron));
+$entity  = static function (int $id): Newsletter {
+    /** @var Newsletter $n */
+    $n = DI::getUnifiedEntityManager()->getRepository(Newsletter::class)->fresh($id);
+    return $n;
+};
+
+// ── N. the freeze ────────────────────────────────────────────────────────
+
+echo "N. The freeze (stage 3): the list as the send takes it, frozen rows, recipients-frozen before sending\n";
+check('N0 module-mailing\'s migration ran into the same schema (mail_outbox)', $code === 0 && in_array('mail_outbox', $tables(), true), trim($out));
+
+// The suppression list: carla is undeliverable (section E); emil unsubscribed, now.
+$em->persist(new NewsletterSuppression('emil@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1', new DateTimeImmutable()));
+$em->flush();
+$nA = $mkNl('Woche 51', 'send', RecipientSource::MARKETING);
+$nA->setSender(3, 'Max Muster', 'max.muster@muster.ch', 'max.muster', new DateTimeImmutable());
+$em->persist($nA);
+$aId = (int) $nA->getId();
+$em->persist(new NewsletterExclusion($aId, 'Fritz@Example.ch', '', 'max.muster', new DateTimeImmutable()));
+$em->persist(NewsletterRecipient::forTest($aId, $cand('anna@example.ch', 'Anna'), 'test@muster.ch', new DateTimeImmutable()));
+$em->flush();
+HarnessSendSource::$candidates = [
+    $cand('anna@example.ch', 'Anna'), $cand('ANNA@Example.ch', 'Anna doppelt'), $cand('anna@example.ch', 'Anna', 'abo:2'),
+    $cand('nicht-gueltig', 'Ohne At'), $cand('kaputt@example.ch', 'Kaputt'), $cand('bert@example.ch', 'Bert'),
+    $cand('dora@example.ch', 'Dora', '', 'pausiert'), $cand('carla@example.ch', 'Carla'), $cand('emil@example.ch', 'Emil'),
+    $cand('fritz@example.ch', 'Fritz'), $cand('gerda@example.ch', 'Gerda'), $cand('hans@example.ch', 'Hans'),
+];
+$sA   = $mk();
+$live = array_map(fn(RecipientCandidate $c) => $c->email . '|' . $c->reference . '=' . ($c->excludedReason ?? ''), $sA->check()->drafts()->candidates($nA));
+check('N1 the LIVE list is the send\'s: deduplicated by lower-cased e-mail + reference (ANNA@… dropped, anna with abo:2 kept), the manual exclusion, the suppression list (undeliverable; unsubscribed on marketing), the source\'s own reason kept',
+    $live === ['anna@example.ch|=', 'anna@example.ch|abo:2=', 'nicht-gueltig|=', 'kaputt@example.ch|=', 'bert@example.ch|=', 'dora@example.ch|=pausiert',
+        'carla@example.ch|=Adresse gesperrt (unzustellbar)', 'emil@example.ch|=abgemeldet', 'fritz@example.ch|=manuell ausgeschlossen', 'gerda@example.ch|=', 'hans@example.ch|='],
+    json_encode($live, JSON_UNESCAPED_UNICODE));
+$pre = $sA->check()->check($nA);
+check('N2 the pre-send check of a clean draft: nothing blocks; the counts of that list (7 included, 4 excluded), the pace «3 pro Minute» (read from OutboxSettings), no redirect on production',
+    $pre->problems === [] && $pre->recipients === 7 && $pre->excluded === 4 && $pre->rate === '3 pro Minute' && $pre->redirectTo === '',
+    json_encode([$pre->problems, $pre->warnings, $pre->recipients, $pre->excluded, $pre->rate], JSON_UNESCAPED_UNICODE));
+HarnessEventLog::$events = [];
+HarnessEventLog::$atFreeze = [];
+@unlink($errorLog);
+$frozen = $sA->send($nA, 'max.muster');
+$aRows  = $rowsOf($aId);
+check('N3 «Senden» now: 11 rows frozen (one per dedupe key), the newsletter `sending` with its send_started_at, no redirect stamp on production',
+    $frozen === 11 && count($aRows) === 11 && $nlRow($aId)['state'] === 'sending' && $nlRow($aId)['send_started_at'] !== null && $nlRow($aId)['redirect_to'] === '');
+$aStates = array_map(fn(array $r) => $r['email'] . '|' . $r['reference'] . '=' . $r['state'] . ($r['excluded_reason'] !== null ? ':' . $r['excluded_reason'] : ''), $aRows);
+check('N4 the excluded candidates are frozen as `excluded` with their reason, the others `pending` — the source order kept',
+    $aStates === ['anna@example.ch|=pending', 'anna@example.ch|abo:2=pending', 'nicht-gueltig|=pending', 'kaputt@example.ch|=pending', 'bert@example.ch|=pending',
+        'dora@example.ch|=excluded:pausiert', 'carla@example.ch|=excluded:Adresse gesperrt (unzustellbar)', 'emil@example.ch|=excluded:abgemeldet',
+        'fritz@example.ch|=excluded:manuell ausgeschlossen', 'gerda@example.ch|=pending', 'hans@example.ch|=pending'], json_encode($aStates, JSON_UNESCAPED_UNICODE));
+check('N5 TEST rows are never frozen nor counted: the test row of anna stands untouched beside her frozen row; countOf() = 11',
+    $db->fetchFirstColumn("SELECT state FROM newsletter_recipient WHERE newsletter_id = ? AND test_to <> ''", [$aId]) === ['test']
+    && $em->getRepository(NewsletterRecipient::class)->countOf($aId) === 11);
+check('N6 `recipients-frozen` (addendum 1) is told AFTER the commit (another connection already sees the 11 rows) and BEFORE `sending` (the newsletter still a draft, its freeze begun)',
+    HarnessEventLog::$atFreeze === [['state' => 'draft', 'started' => true, 'rows' => 11]] && HarnessEventLog::of($aId) === ['recipients-frozen'],
+    json_encode(HarnessEventLog::$atFreeze));
+check('N7 a throwing listener is LOGGED and stops nothing — the other listener was told, the send is on',
+    str_contains((string) @file_get_contents($errorLog), "HarnessThrowingListener failed on 'recipients-frozen' — listener broke") && $nlRow($aId)['state'] === 'sending');
+$again = caught(fn() => $sA->send($nA, 'max.muster'), SendRefused::class);
+check('N8 a second «Senden» is refused (no longer a draft) and freezes nothing', $again !== null && str_contains($again->getMessage(), 'kein Entwurf') && count($rowsOf($aId)) === 11);
+$nS = $mkNl('Lieferung', 'dienst', RecipientSource::SERVICE);
+$sId = (int) $nS->getId();
+HarnessServiceSource::$candidates = [$cand('emil@example.ch', 'Emil'), $cand('carla@example.ch', 'Carla'), $cand('ida@example.ch', 'Ida')];
+$sA->send($nS, 'max.muster');
+check('N9 the suppression rule (decision 13) on a SERVICE newsletter: unsubscribed emil still receives it, undeliverable carla does not',
+    ($rowOf($sId, 'emil@example.ch')['state'] ?? '') === 'pending' && ($rowOf($sId, 'ida@example.ch')['state'] ?? '') === 'pending'
+    && ($rowOf($sId, 'carla@example.ch')['excluded_reason'] ?? '') === 'Adresse gesperrt (unzustellbar)');
+
+// ── J. the job ───────────────────────────────────────────────────────────
+
+echo "J. The job `newsletter`: chunks, pacing, refusals, idempotence, events — two newsletters at once\n";
+$jobDef = DI::getModuleManager()->getModuleConfig('newsletter')?->get('jobs')['newsletter'] ?? [];
+check('J0 the job `newsletter` is declared: NewsletterJob, every:1m (it deletes nothing), runAs CRON_JOB',
+    ($jobDef['class'] ?? '') === NewsletterJob::class && ($jobDef['defaultSchedule'] ?? '') === 'every:1m' && ($jobDef['runAs'] ?? null) === AuthRole::CRON_JOB);
+$r1 = $runJob($sA);
+$aOut = $outbox($aId);
+$annaId = (int) ($rowOf($aId, 'anna@example.ch')['id'] ?? 0);
+check('J1 pass 1: the first chunk of `batchSize` (3) rows — anna and anna/abo:2 queued with source newsletter:<id>/<recipientId>, the rows `queued` with it; the pass is `done` (the schedule brings the next)',
+    $r1->isDone() && count($aOut) === 2 && $aOut[0]['source'] === "newsletter:{$aId}/{$annaId}" && $aOut[0]['recipient_email'] === 'anna@example.ch'
+    && ($rowOf($aId, 'anna@example.ch')['state'] ?? '') === 'queued' && ($rowOf($aId, 'anna@example.ch')['outbox_source'] ?? '') === "newsletter:{$aId}/{$annaId}",
+    json_encode([$r1->getNote(), array_column($aOut, 'source')]));
+$bad = $rowOf($aId, 'nicht-gueltig');
+check('J2 ONE INVALID ADDRESS of n (criterion 4): refused by the pre-check with its reason, NOT in the outbox — the rest of the chunk went in (queueBatch() never saw it)',
+    ($bad['state'] ?? '') === 'failed' && ($bad['reason'] ?? '') === 'nicht versendbar: Ungültige Empfängeradresse «nicht-gueltig».'
+    && !in_array('nicht-gueltig', array_column($aOut, 'recipient_email'), true), json_encode($bad, JSON_UNESCAPED_UNICODE));
+$sOut = $outbox($sId);
+check('J3 TWO NEWSLETTERS sending at once: the same pass queued the service newsletter\'s two recipients too',
+    count($sOut) === 2 && array_column($sOut, 'recipient_email') === ['emil@example.ch', 'ida@example.ch']);
+check('J4 List-Unsubscribe (the one-click POST of the recipient\'s own unsubscribe token) on MARKETING mails only; the newsletter\'s sender identity and the recipient\'s language on the row',
+    $aOut[0]['list_unsubscribe'] === $baseUrl . '/abmelden/bestaetigen/' . $nA->tokens()->token($annaId, RecipientTokens::PURPOSE_UNSUBSCRIBE)
+    && $sOut[0]['list_unsubscribe'] === '' && $aOut[0]['sender_name'] === 'Max Muster' && $aOut[0]['sender_email'] === 'max.muster@muster.ch' && $aOut[0]['language'] === 'de');
+check('J5 the outbox job is queued by the queueing', (new JobQueue(DI::getUnifiedEntityManager()))->hasOpenEntry(OutboxService::JOB_KEY));
+$runJob($sA);
+check('J6 a block that throws for ONE recipient refuses that recipient only («nicht versendbar: Block 2 (Lieferdaten): …») — the send goes on',
+    ($rowOf($aId, 'kaputt@example.ch')['reason'] ?? '') === 'nicht versendbar: Block 2 (Lieferdaten): Lieferdaten fehlen' && count($outbox($aId)) === 2 && $nlRow($aId)['state'] === 'sending',
+    (string) ($rowOf($aId, 'kaputt@example.ch')['reason'] ?? ''));
+$runJob($sA);   // bert: 3 of its mails wait now = batchSize
+$q = new JobQueue(DI::getUnifiedEntityManager());
+foreach ($q->all() as $entry) { $q->delete($entry); }   // an entry removed by hand
+$runJob($sA);
+check('J7 CHUNK PACING: no next chunk while `batchSize` (3) of its mails wait — gerda and hans stay pending; and the outbox job is queued again although its entry was removed (decision 7)',
+    count($outbox($aId)) === 3 && $waiting($aId) === 3 && ($rowOf($aId, 'gerda@example.ch')['state'] ?? '') === 'pending'
+    && ($rowOf($aId, 'hans@example.ch')['state'] ?? '') === 'pending' && $q->hasOpenEntry(OutboxService::JOB_KEY));
+// The outbox sends what waits; then a crash is simulated: gerda's mail reached the outbox, her row was never marked.
+$deliver($aId);
+$deliver($sId);
+$gerdaId = (int) ($rowOf($aId, 'gerda@example.ch')['id'] ?? 0);
+(new OutboxService(DI::getUnifiedEntityManager(), null, null, new JobQueue(DI::getUnifiedEntityManager()), $prod))
+    ->queue(\Z77\Module\Mailing\Outbox\OutboxDraft::html('gerda@example.ch', 'Woche 51', '<p>vor dem Absturz</p>')->withSource("newsletter:{$aId}/{$gerdaId}"), 'max.muster');
+// hans unsubscribed since the freeze.
+$em = DI::getUnifiedEntityManager();
+$em->persist(new NewsletterSuppression('hans@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, "newsletter:{$aId}", new DateTimeImmutable()));
+$em->flush();
+$runJob($sA);
+check('J8 IDEMPOTENT after a crash between chunk and row update: gerda\'s source is known to the outbox — her row is marked `queued`, NO second outbox row',
+    (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox WHERE source = ?', ["newsletter:{$aId}/{$gerdaId}"]) === 1
+    && ($rowOf($aId, 'gerda@example.ch')['state'] ?? '') === 'queued' && ($rowOf($aId, 'gerda@example.ch')['outbox_source'] ?? '') === "newsletter:{$aId}/{$gerdaId}");
+check('J9 the suppression is re-checked at render (decision 4): hans, unsubscribed after the freeze, is `excluded` «abgemeldet» and never queued; the delivered rows settled `sent`',
+    ($rowOf($aId, 'hans@example.ch')['state'] ?? '') === 'excluded' && ($rowOf($aId, 'hans@example.ch')['excluded_reason'] ?? '') === 'abgemeldet'
+    && !in_array('hans@example.ch', array_column($outbox($aId), 'recipient_email'), true)
+    && ($rowOf($aId, 'anna@example.ch')['state'] ?? '') === 'sent' && ($rowOf($aId, 'bert@example.ch')['state'] ?? '') === 'sent');
+check('J10 the service newsletter is `sent` once all its mails went out: events recipients-frozen, queued, sent',
+    $nlRow($sId)['state'] === 'sent' && $nlRow($sId)['sent_at'] !== null && HarnessEventLog::of($sId) === ['recipients-frozen', 'queued', 'sent'], json_encode(HarnessEventLog::of($sId)));
+$deliver($aId);
+$runJob($sA);
+$runJob($sA);
+check('J11 the marketing newsletter: `queued` when every included recipient was queued or refused, `sent` when every outbox row is terminal — ONCE (a further pass tells nothing)',
+    $nlRow($aId)['state'] === 'sent' && HarnessEventLog::of($aId) === ['recipients-frozen', 'queued', 'sent'], json_encode(HarnessEventLog::of($aId)));
+$idle = $runJob($sA);
+check('J12 an idle pass is `done` and quiet (no event, nothing queued)', $idle->isDone() && $idle->getNote() === '0 started, 0 queued, 0 closed' && count(HarnessEventLog::$events) === 6, $idle->getNote());
+
+// ── K. close, abort, resume, re-send, block ──────────────────────────────
+
+echo "K. Close, «Versand abbrechen» / «fortsetzen», re-send to a corrected address, «Adresse sperren»\n";
+HarnessSendSource::$candidates = array_map(fn(int $i) => $cand("c{$i}@example.org", "C{$i}"), range(1, 5));
+$nC = $mkNl('Abbruch', 'send', RecipientSource::MARKETING);
+$cId = (int) $nC->getId();
+$sA->send($nC, 'max.muster');
+$runJob($sA);
+$stopped = $sA->abort($entity($cId), 'max.muster');
+$cRows = $rowsOf($cId);
+check('K1 «Versand abbrechen»: the 3 waiting mails cancelled in the outbox, the 2 not yet queued never queued — all 5 recipients `failed` «Versand abgebrochen»; the send ends `sent` (every row settled)',
+    $stopped === 5 && array_count_values(array_column($outbox($cId), 'state')) === ['cancelled' => 3]
+    && array_unique(array_column($cRows, 'state')) === ['failed'] && array_unique(array_column($cRows, 'reason')) === [NewsletterSending::ABORTED]
+    && $nlRow($cId)['state'] === 'sent' && HarnessEventLog::of($cId) === ['recipients-frozen', 'sent'], json_encode([$stopped, array_column($outbox($cId), 'state'), HarnessEventLog::of($cId)]));
+$firstSentAt = $nlRow($cId)['sent_at'];
+$q = new JobQueue(DI::getUnifiedEntityManager());
+foreach ($q->all() as $entry) { $q->delete($entry); }
+$resumed = $sA->resume($entity($cId), 'max.muster');
+check('K2 «Versand fortsetzen»: the 5 stopped recipients `pending` again with the source of a NEW attempt (…/<recipientId>/2), the newsletter `sending`, the job queued at once',
+    $resumed === 5 && array_unique(array_column($rowsOf($cId), 'state')) === ['pending']
+    && count(array_filter(array_column($rowsOf($cId), 'outbox_source'), fn(string $s) => preg_match('~^newsletter:' . $cId . '/\d+/2$~', $s) === 1)) === 5
+    && $nlRow($cId)['state'] === 'sending' && $q->hasOpenEntry(NewsletterJob::KEY));
+$runJob($sA);
+$deliver($cId);
+$runJob($sA);
+$deliver($cId);
+$runJob($sA);
+$runJob($sA);
+$cStates = array_count_values(array_column($outbox($cId), 'state'));
+check('K3 … the SAME content goes out as new outbox rows (the cancelled ones stay history); the send ends `sent` again — sent_at kept, NO second `sent` event',
+    $cStates === ['cancelled' => 3, 'sent' => 5] && array_unique(array_column($rowsOf($cId), 'state')) === ['sent'] && $nlRow($cId)['state'] === 'sent'
+    && $nlRow($cId)['sent_at'] === $firstSentAt && HarnessEventLog::of($cId) === ['recipients-frozen', 'sent', 'queued'], json_encode([$cStates, HarnessEventLog::of($cId)]));
+$badId = (int) ($rowOf($aId, 'nicht-gueltig')['id'] ?? 0);
+$again = $sA->resend($entity($aId), $badId, 'max.muster', 'neu@example.ch');
+$runJob($sA);
+$resent = $db->fetchAssociative('SELECT * FROM mail_outbox WHERE source = ?', ["newsletter:{$aId}/{$badId}/2"]) ?: [];
+check('K4 RE-SEND a failed recipient to a CORRECTED address: the row\'s e-mail replaced, a new outbox row (…/2) to the new address — the SAME recipient id, so the same unsubscribe token',
+    $again->id === $badId && $again->email === 'neu@example.ch' && ($resent['recipient_email'] ?? '') === 'neu@example.ch'
+    && str_contains((string) ($resent['html_body'] ?? ''), $nA->tokens()->token($badId, RecipientTokens::PURPOSE_UNSUBSCRIBE))
+    && ($rowOf($aId, 'neu@example.ch')['state'] ?? '') === 'queued', json_encode(array_keys($resent)));
+$deliver($aId);
+$runJob($sA);
+check('K5 … the newsletter `sent` again after it — no second `sent` event', $nlRow($aId)['state'] === 'sent' && HarnessEventLog::of($aId) === ['recipients-frozen', 'queued', 'sent', 'queued'], json_encode(HarnessEventLog::of($aId)));
+$kaputtId = (int) ($rowOf($aId, 'kaputt@example.ch')['id'] ?? 0);
+check('K6 re-send refused: a recipient that is not failed; a corrected address that is already a recipient of it; not an address',
+    caught(fn() => $sA->resend($entity($aId), $annaId, 'max.muster'), SendRefused::class) !== null
+    && str_contains((string) caught(fn() => $sA->resend($entity($aId), $kaputtId, 'max.muster', 'Bert@Example.ch'), SendRefused::class)?->getMessage(), 'schon Empfänger')
+    && caught(fn() => $sA->resend($entity($aId), $kaputtId, 'max.muster', 'kein mail'), \InvalidArgumentException::class) !== null
+    && ($rowOf($aId, 'kaputt@example.ch')['state'] ?? '') === 'failed');
+$statuses = [];
+foreach ($sA->statuses($entity($aId)) as $status) { $statuses[$status->recipient->email . '|' . $status->recipient->reference] = $status; }
+check('K7 per-recipient status from the outbox (deliveriesOf): sent with its time, excluded with the reason, failed with the reason (re-send offered)',
+    str_starts_with($statuses['anna@example.ch|']->label(), 'gesendet ') && $statuses['anna@example.ch|']->delivery === 'sent' && $statuses['anna@example.ch|']->outboxId > 0
+    && $statuses['dora@example.ch|']->label() === 'ausgeschlossen: pausiert' && $statuses['hans@example.ch|']->label() === 'ausgeschlossen: abgemeldet'
+    && $statuses['kaputt@example.ch|']->label() === 'fehlgeschlagen: nicht versendbar: Block 2 (Lieferdaten): Lieferdaten fehlen' && $statuses['kaputt@example.ch|']->canResend()
+    && $statuses['kaputt@example.ch|']->delivery === null && count($statuses) === 11, json_encode(array_map(fn($s) => $s->label(), $statuses), JSON_UNESCAPED_UNICODE));
+$sA->blockAddress('Emil@Example.ch');
+$sA->blockAddress('kaputt@example.ch', "newsletter:{$aId}");
+check('K8 «Adresse sperren» (S3): a new address → `undeliverable` with its origin; an unsubscribed one is WIDENED to undeliverable (one row per address); not an address refused',
+    $db->fetchAssociative("SELECT reason, origin FROM newsletter_suppression WHERE email = 'kaputt@example.ch'") === ['reason' => 'undeliverable', 'origin' => "newsletter:{$aId}"]
+    && $db->fetchAssociative("SELECT reason, origin FROM newsletter_suppression WHERE email = 'emil@example.ch'") === ['reason' => 'undeliverable', 'origin' => 'backend']
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_suppression WHERE email = 'emil@example.ch'") === 1
+    && caught(fn() => $sA->blockAddress('kein mail'), \InvalidArgumentException::class) !== null);
+
+HarnessSendSource::$candidates = array_map(fn(int $i) => $cand("d{$i}@example.org", "D{$i}"), range(1, 4));
+$nD = $mkNl('Abschluss', 'send', RecipientSource::MARKETING);
+$dId = (int) $nD->getId();
+$sA->send($nD, 'max.muster');
+$runJob($sA);
+$api = Newsletters::create();
+$api->close($dId, 'max.muster');
+$dRows = $rowsOf($dId);
+check('K9 close(): `closed` (closed_at, closed_by), the 3 waiting mails CANCELLED in the outbox, the 4th never queued — each recipient failed with why; the `closed` event',
+    $nlRow($dId)['state'] === 'closed' && $nlRow($dId)['closed_at'] !== null && $nlRow($dId)['closed_by'] === 'max.muster'
+    && array_count_values(array_column($outbox($dId), 'state')) === ['cancelled' => 3]
+    && array_count_values(array_column($dRows, 'reason')) === [NewsletterSending::ABORTED => 3, NewsletterSending::CLOSED => 1]
+    && HarnessEventLog::of($dId) === ['recipients-frozen', 'closed'], json_encode([array_column($dRows, 'reason'), HarnessEventLog::of($dId)], JSON_UNESCAPED_UNICODE));
+$api->close($dId, 'someone.else');
+$runJob($sA);
+check('K10 close() is IDEMPOTENT: a second close changes nothing and tells nothing (one `closed` event); the job leaves a closed newsletter alone; a draft cannot be closed, an unknown id is refused',
+    $nlRow($dId)['closed_by'] === 'max.muster' && HarnessEventLog::of($dId) === ['recipients-frozen', 'closed'] && count($outbox($dId)) === 3
+    && caught(fn() => $api->close((int) $mkNl('Entwurf', 'send', 'marketing')->getId(), 'x'), \LogicException::class) !== null
+    && caught(fn() => $api->close(999999, 'x'), \OutOfBoundsException::class) !== null);
+HarnessServiceSource::$candidates = [$cand('e1@example.org', 'E1')];
+$nE = $mkNl('Runde', 'dienst', RecipientSource::SERVICE);
+$eId = (int) $nE->getId();
+$sA->send($nE, 'max.muster');
+$sA->setLinksUntil($entity($eId), new DateTimeImmutable('+1 hour'), 'max.muster');
+$runJob($sA);
+$open = $nlRow($eId)['state'];
+$runJob($sA, new DateTimeImmutable('+2 hours'));
+check('K11 the job CLOSES at `links_until`: open before it, `closed` by «system» after it — its waiting mail cancelled, the `closed` event',
+    $open === 'sending' && $nlRow($eId)['state'] === 'closed' && $nlRow($eId)['closed_by'] === NewsletterSending::SYSTEM
+    && array_column($outbox($eId), 'state') === ['cancelled'] && in_array('closed', HarnessEventLog::of($eId), true), json_encode([$open, $nlRow($eId)['state'], HarnessEventLog::of($eId)]));
+
+// ── L. the redirect ──────────────────────────────────────────────────────
+
+echo "L. The redirect: decided at the click on a non-production door, stamped, a test send (decision 12)\n";
+$db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW(), next_attempt_at = NULL WHERE state = 'queued'");
+$staging = new MailDoor('https://newsletter.example', 'next.newsletter.example', false, 'test-inbox@muster.ch');
+$sStage  = $mk(['door' => $staging]);
+HarnessSendSource::$candidates = [$cand('lena@example.ch', 'Lena'), $cand('moritz@example.ch', 'Moritz')];
+$nR  = $mkNl('Test-Tür', 'send', RecipientSource::MARKETING);
+$rId = (int) $nR->getId();
+$preR = $sStage->check()->check($nR);
+$sStage->send($nR, 'max.muster');
+check('L1 the click on the staging door: the check names the test inbox; the newsletter is STAMPED (redirect_to) — a TEST SEND (isTestSend)',
+    $preR->problems === [] && $preR->redirectTo === 'test-inbox@muster.ch' && $nlRow($rId)['redirect_to'] === 'test-inbox@muster.ch' && $entity($rId)->view()->isTestSend);
+$runJob($sA);   // the job: the cron process — the production door; it passes the stamp on, never asks the door
+$rOut = $outbox($rId);
+check('L2 the job queues every mail to the test inbox, the intended recipient kept (Postausgang «für …»), the subject marked «[Test → …]»',
+    array_unique(array_column($rOut, 'recipient_email')) === ['test-inbox@muster.ch'] && array_column($rOut, 'intended_recipient') === ['lena@example.ch', 'moritz@example.ch']
+    && str_starts_with($rOut[0]['subject'], '[Test → lena@example.ch] Woche 51 für Lena'), json_encode(array_column($rOut, 'subject'), JSON_UNESCAPED_UNICODE));
+$outboxMails = DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Mailing\Entities\OutboxMail::class);
+$spyR   = new HarnessTransport();
+$mailerR = new Mailer($spyR, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]));
+$outJob = (new MailOutboxJob(new OutboxSender($outboxMails, AttachmentProviders::fromModules(DI::getModuleManager()), $mailerR, $batch3), $outboxMails, $batch3))
+    ->run(new JobContext('mail-outbox', [], null, 1, time() + 120, $cron));
+check('L3 END TO END through the real outbox job: only the test inbox receives (criterion 10), each mail with its List-Unsubscribe',
+    count($spyR->sent) === 2 && array_merge(...array_column($spyR->sent, 'recipients')) === ['test-inbox@muster.ch', 'test-inbox@muster.ch']
+    && str_contains($spyR->sent[0]['data'], 'List-Unsubscribe: <' . $baseUrl . '/abmelden/bestaetigen/'), $outJob->getNote());
+$runJob($sA);
+check('L4 … and the newsletter is `sent` after the outbox job sent them', $nlRow($rId)['state'] === 'sent' && array_unique(array_column($rowsOf($rId), 'state')) === ['sent']);
+$nR2  = $mkNl('Tür ohne Umleitung', 'send', RecipientSource::MARKETING);
+$noRe = caught(fn() => $mk(['door' => new MailDoor('https://newsletter.example', 'next.newsletter.example', false, '')])->send($nR2, 'max.muster'), SendRefused::class);
+check('L5 a non-production door WITHOUT redirectAllTo refuses the send (fail-closed) — nothing frozen',
+    $noRe !== null && in_array('Auf dieser Tür (Testbetrieb) ist kein Versand möglich: mail.redirectAllTo ist nicht gesetzt.', $noRe->problems, true)
+    && $nlRow((int) $nR2->getId())['state'] === 'draft' && $rowsOf((int) $nR2->getId()) === []);
+
+// ── M. pre-send check, ChecksParameters, schedule, draft() ───────────────
+
+echo "M. The pre-send check, ChecksParameters, the scheduled send, Newsletters::draft()\n";
+$countNl = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter');
+$before  = $countNl();
+$e1 = caught(fn() => $api->draft('param', ['gruppe' => 'c', 'tage' => ['mo', 'fr'], 'ab' => '2026-02-30'], 'projekt-job'), \InvalidArgumentException::class);
+check('M1 draft(): the parameters are VALIDATED against the source\'s schema where they are saved (BlockSchemaValidator) — a select / multiselect value outside its options, an impossible date: refused, nothing stored',
+    $e1 !== null && str_contains($e1->getMessage(), '«Gruppe» ist keine gültige Auswahl') && str_contains($e1->getMessage(), '«Tage»') && str_contains($e1->getMessage(), '«Ab»')
+    && $countNl() === $before, (string) $e1?->getMessage());
+$v1 = $api->draft('param', ['gruppe' => 'b', 'tage' => ['di'], 'fremd' => 'x'], 'projekt-job', null, 'Runde 1');
+check('M2 draft(): a DRAFT from project code — its title, the actor as created_by, the source\'s kind, the parameters stored NORMALIZED (unknown key dropped, the date its empty default); no newsletter of the source yet = empty content',
+    $v1->state === 'draft' && $v1->title === 'Runde 1' && $v1->kind === 'service' && $v1->sourceParameters === ['gruppe' => 'b', 'tage' => ['di'], 'ab' => '']
+    && $nlRow($v1->id)['created_by'] === 'projekt-job' && $nlRow($v1->id)['blocks'] === '[]', json_encode($v1->sourceParameters));
+$tpl = $mkNl('Vorlage Runde', 'param', RecipientSource::SERVICE, [['type' => 'heading', 'text' => 'Ihre Runde'], ['type' => 'divider']]);
+$tpl->setSender(4, 'Eva Vorlage', 'eva@muster.ch', 'max.muster', new DateTimeImmutable());
+DI::getUnifiedEntityManager()->persist($tpl);
+DI::getUnifiedEntityManager()->flush();
+$db->update('newsletter', ['is_template' => 1], ['id' => $tpl->getId()]);   // «Als Vorlage speichern» is stage 5's
+$v2 = $api->draft('param', [], 'projekt-job', (int) $tpl->getId());
+check('M3 draft() from a TEMPLATE ($copyOf): subject, blocks and «Senden als» copied, its own secret, no template itself; the title «<source label> <date>» when none is given',
+    $nlRow($v2->id)['blocks'] === $nlRow((int) $tpl->getId())['blocks'] && $nlRow($v2->id)['subject'] === 'Woche 51 für {name}' && $nlRow($v2->id)['sender_name'] === 'Eva Vorlage'
+    && (int) $nlRow($v2->id)['is_template'] === 0 && $nlRow($v2->id)['secret'] !== $nlRow((int) $tpl->getId())['secret'] && $v2->title === 'Runde ' . date('d.m.Y'));
+$v3 = $api->draft('param', ['gruppe' => 'a'], 'projekt-job');
+check('M4 draft() without $copyOf copies the NEWEST newsletter of the same source (never a template) — «wie letzter Newsletter»',
+    $nlRow($v3->id)['blocks'] === $nlRow($v2->id)['blocks'] && $nlRow($v3->id)['sender_name'] === 'Eva Vorlage' && $v3->id > $v2->id);
+check('M5 draft() refuses an unknown source and a $copyOf that names no newsletter',
+    caught(fn() => $api->draft('gibts-nicht', [], 'x'), \InvalidArgumentException::class) !== null && caught(fn() => $api->draft('param', [], 'x', 999999), \OutOfBoundsException::class) !== null);
+$pNl = $entity($v3->id);
+HarnessParamSource::$checked = [];
+$okP = $mk()->check()->check($pNl);
+check('M6 ChecksParameters (addendum 2) is asked with the NORMALIZED parameters; fine parameters block nothing (1 recipient)',
+    $okP->problems === [] && $okP->recipients === 1 && HarnessParamSource::$checked === [['gruppe' => 'a', 'tage' => [], 'ab' => '']], json_encode([$okP->problems, HarnessParamSource::$checked], JSON_UNESCAPED_UNICODE));
+$pNl->setSourceParameters(['gruppe' => 'gesperrt'], 'max.muster', new DateTimeImmutable());
+DI::getUnifiedEntityManager()->persist($pNl);
+DI::getUnifiedEntityManager()->flush();
+$blockedP = $mk()->check()->check($pNl);
+$refusedP = caught(fn() => $mk()->send($pNl, 'max.muster'), SendRefused::class);
+HarnessParamSource::$throw = true;
+$throwP = $mk()->check()->check($pNl);
+HarnessParamSource::$throw = false;
+check('M7 the source\'s problems are BLOCKING (not «Liste leer» on top); «Senden» refuses them and freezes nothing; a throwing check reads «Empfängerliste konnte nicht berechnet werden: …»',
+    in_array('Die Gruppe «Gesperrt» bekommt keine Post.', $blockedP->problems, true) && !in_array('Die Empfängerliste ist leer.', $blockedP->problems, true)
+    && $refusedP !== null && in_array('Die Gruppe «Gesperrt» bekommt keine Post.', $refusedP->problems, true) && $rowsOf($v3->id) === [] && $nlRow($v3->id)['state'] === 'draft'
+    && in_array('Empfängerliste konnte nicht berechnet werden: Runde unbekannt', $throwP->problems, true), json_encode([$blockedP->problems, $throwP->problems], JSON_UNESCAPED_UNICODE));
+$pNl->setSourceParameters(['gruppe' => 'a'], 'max.muster', new DateTimeImmutable());
+DI::getUnifiedEntityManager()->persist($pNl);
+DI::getUnifiedEntityManager()->flush();
+$probs = static fn(array $o) => $mk($o)->check()->check($pNl)->problems;
+check('M8 the installation part of the pre-send check (decision 5), each blocking: mail not configured, an empty fromAddress, the automatic sending never ran / not for a while / switched off; a source that throws',
+    $probs(['setup' => new MailSetup(false, 'x@example.ch')]) === [MailSetup::NOT_CONFIGURED]
+    && $probs(['setup' => new MailSetup(true, '')]) === [MailSetup::NO_FROM]
+    && str_contains(implode(' ', $probs(['lastPass' => static fn(): ?array => null])), 'noch nie gelaufen')
+    && str_contains(implode(' ', $probs(['lastPass' => static fn(): ?array => ['at' => date(DATE_ATOM, time() - 600)]])), 'läuft nicht (letzter Durchgang')
+    && $probs(['lastPass' => static fn(): ?array => ['at' => date(DATE_ATOM, time() - 60)]]) === []
+    && str_contains(implode(' ', $probs(['jobOn' => static fn(): bool => false])), 'ausgeschaltet')
+    && in_array('Empfängerliste konnte nicht berechnet werden: Datenbank weg', $mk()->check()->check($mkNl('Kaputt', 'kaputt', 'service'))->problems, true));
+
+$sM  = $mk();
+$at  = new DateTimeImmutable('+1 hour');
+$sM->send($pNl, 'eva.planer', $at);
+$scheduledRow = $nlRow($v3->id);
+$sM->unschedule($entity($v3->id), 'eva.planer');
+$draftAgain = $nlRow($v3->id);
+$sM->send($entity($v3->id), 'eva.planer', $at);
+$runJob($sA);
+$notYet = $nlRow($v3->id)['state'];
+HarnessParamSource::$throw = true;
+$dueRefused = $runJob($sA, $at->modify('+1 minute'));
+$stillScheduled = $nlRow($v3->id)['state'];
+HarnessParamSource::$throw = false;
+$runJob($sA, $at->modify('+2 minutes'));
+check('M9 «Senden am …» (S1): `scheduled` with its time, nothing frozen; «Planung aufheben» → draft again',
+    $scheduledRow['state'] === 'scheduled' && $scheduledRow['scheduled_at'] === $at->format('Y-m-d H:i:s') && $draftAgain['state'] === 'draft' && $draftAgain['scheduled_at'] === null);
+check('M10 the job freezes it at its DUE TIME only: not before; at due time a source that refuses leaves it `scheduled` (the pass is `done`, nothing frozen) and the next pass starts it — the frozen rows, `recipients-frozen` before `sending`, the scheduler\'s name kept',
+    $notYet === 'scheduled' && $dueRefused->isDone() && $stillScheduled === 'scheduled' && $nlRow($v3->id)['state'] === 'sending'
+    && count($rowsOf($v3->id)) === 1 && HarnessEventLog::of($v3->id) === ['recipients-frozen', 'queued'] && $nlRow($v3->id)['updated_by'] === 'eva.planer',
+    json_encode([$notYet, $stillScheduled, $nlRow($v3->id)['state'], HarnessEventLog::of($v3->id)]));
+check('M11 «Planung aufheben» is refused once the send has begun', caught(fn() => $sM->unschedule($entity($v3->id), 'x'), SendRefused::class) !== null);
+$testRowsBefore = (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE state = 'test'");
+$noMail = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), DI::getUnifiedEntityManager(), null, null, null, new MailSetup(false, ''));
+$noMailE = caught(fn() => $noMail->sendTest($entity($v2->id), 'test@muster.ch'), \RuntimeException::class);
+check('M12 the test mail checks «mail configured» BEFORE it writes its test row (bauplan stage 3): refused with the reason, no row left behind',
+    $noMailE !== null && $noMailE->getMessage() === MailSetup::NOT_CONFIGURED && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE state = 'test'") === $testRowsBefore
+    && $noMail->mailProblems() === [MailSetup::NOT_CONFIGURED]);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
