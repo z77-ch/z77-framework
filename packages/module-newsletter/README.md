@@ -12,8 +12,14 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 
 Built in stages (`docs/03-development/newsletter-bauplan.md`). **Stage 1:** the package, the five
 tables with their migration, the four registries and the seam classes a project compiles
-against. Rendering, sending, the public pages and the backend screens follow; until then
-`Newsletters` and `Block\MailRenderContext` throw `LogicException('not built yet: stage N')`.
+against. **Stage 2:** rendering (layout `emails/newsletter`, the six built-in blocks,
+`Block\MailRenderContext`), the content check, the preview and the test mail. Sending, the public
+pages and the backend screens follow; until then `Newsletters` throws
+`LogicException('not built yet: stage N')`.
+
+Rendering uses the template helpers (`e()`, `raw()`): a CLI script that renders a newsletter
+outside `vendor/bin/z77-run` calls `Bootstrap::loadTemplateHelpers()` after `pullUpServices()`
+first, like any template mail from the command line.
 
 ## The four seams
 

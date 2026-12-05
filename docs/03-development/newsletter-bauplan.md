@@ -131,6 +131,17 @@ image derivation. Estimate 14–16 h.
 **Added 2026-12-04 (ADR-062 addendum, owner):** `recipients-frozen` listeners before the first render
 (addendum 1); `Source\ChecksParameters` shown as blocking (addendum 2); `Newsletters::draft()` (addendum 5).
 
+**From stage 2 and the first consuming project's feedback (2026-12-05):**
+- The stored source parameters are checked against the source's schema (`BlockSchemaValidator`,
+  `select` / `multiselect` against `options`, `date`) where they are SAVED — `Newsletters::draft()`
+  here, the recipient card in stage 5; `LiveList::parameters()` only normalizes (addendum 4).
+- The freeze and every count skip test rows (`NewsletterRecipientRepository::ofNewsletter()` /
+  `countOf()`); the live list and the empty-placeholder warning count do not yet apply manual
+  exclusions and the suppression — both come with the freeze.
+- `DraftMails::sendTest()` stores the test row before it sends; a failing send (no `From` address)
+  leaves the row (harmless, it is reused). Check «mail configured» (the dialog's blocking error,
+  decision 5) BEFORE the row is written, and show it in the test mail dialog too.
+
 - Freeze at the send click (`recipients-frozen`): live computation, dedupe by e-mail + reference,
   manual exclusions applied, suppression applied (`undeliverable` every kind, `unsubscribed`
   marketing only), the redirect stamped (0c), state `sending` or `scheduled`.
