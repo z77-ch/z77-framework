@@ -26,9 +26,11 @@ use Z77\Core\DI,
     Z77\Module\Newsletter\Sending\RecipientStatus,
     Z77\Module\Newsletter\Sending\SendRefused,
     Z77\Module\Newsletter\Source\RecipientCandidate,
+    Z77\Module\Newsletter\Source\RecipientSource,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Content\BlockSchemaValidator,
     Z77\Shared\Content\ContentExtensions,
     Z77\Shared\Content\DocumentReferences,
     Z77\Shared\Listing\ListDefinition,
@@ -52,7 +54,9 @@ use Z77\Core\DI,
  *     «Empfänger» (source, its parameters, the live list with the «Senden» switch), «Versand» (the
  *     status card, the recipients with their state). GET renders, POST saves content + recipients;
  *   - `recipients` / `delivery` / `status` — the window's two lists as fetch regions and the card's
- *     live listener;
+ *     live listener; `recipients` with the form's `source` / `p[…]` is the tab «Empfänger» for
+ *     values NOT saved (F-22: the fields, the count and the list follow the form — a GET that
+ *     writes nothing);
  *   - the dialogs, each a window over the newsletter window: `test` (Testmail), `send` (the one
  *     confirmation, the check made again at opening), `confirm?op=` (abort / close / delete),
  *     `resend-to`, `links-until`; and the small POSTs `exclude`, `unschedule`, `resume`, `resend`,
@@ -332,7 +336,9 @@ trait NewsletterControllerTrait
             'preheader' => mb_substr(trim((string) ($post['preheader'] ?? '')), 0, Newsletter::PREHEADER_LENGTH),
             'blocks'    => is_array($blocks) ? $blocks : [],
             'source'    => (string) ($post['source'] ?? $newsletter->getSourceKey()),
-            'params'    => is_array($post['p'] ?? null) ? $post['p'] : [],
+            'params'    => self::newsletterPostedParameters($post['p'] ?? null),
+            // The source the parameter fields were rendered for (they follow the select, F-22).
+            'paramsOf'  => (string) ($post['_psource'] ?? $newsletter->getSourceKey()),
         ];
         $drafts = $this->newsletterDrafts();
         $actor  = $this->newsletterActor();
@@ -342,9 +348,10 @@ trait NewsletterControllerTrait
         $errors = $drafts->saveContent($newsletter, $form['title'], $form['subject'], $form['preheader'], $blocks, $actor, $now);
         if ($errors === []) {
             $sourceChanged = $form['source'] !== $newsletter->getSourceKey();
-            $errors        = $drafts->saveRecipients($newsletter, $form['source'], $form['params'], $actor, $now);
-            if ($sourceChanged && $errors !== []) {
-                // Another source starts with ITS defaults (saved): its fields appear, their errors with them.
+            $errors        = $drafts->saveRecipients($newsletter, $form['source'], $form['params'], $actor, $now, $form['paramsOf']);
+            if ($sourceChanged && $form['paramsOf'] !== $form['source'] && $errors !== []) {
+                // The fields were the OLD source's (no script): the new one starts with ITS defaults
+                // (saved), its fields appear on the tab. Fields of the new source come back with their errors.
                 $errors = [];
                 $tab    = 2;
             }
@@ -358,15 +365,28 @@ trait NewsletterControllerTrait
         return $this->newsletterSaved((int) $newsletter->getId(), 'Newsletter «' . $form['title'] . '» gespeichert', $tab);
     }
 
-    /** The live list alone (its fetch region): search, sort, page, «Aktualisieren». */
+    /**
+     * The tab «Empfänger» alone (its fetch region `newsletter-live-list`): the source, its parameter
+     * fields, the live list — search, sort, page, «Aktualisieren». With the form's `source`,
+     * `_psource` and `p[…]` in the query (the region follows its fields, F-22) it shows what THOSE
+     * values give, without saving them: a GET that writes nothing (Rule 7 — «Speichern» checks
+     * again). Without them, the stored state.
+     */
     protected function recipientsAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
+        $request    = DI::getRequest();
         $newsletter = $this->newsletterOfRequest();
         if ($newsletter === null) {
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
+        $source  = $request->getGetParameter('source');
+        $values  = $request->getGetParameter('p');
+        $of      = $request->getGetParameter('_psource');
+        $context = is_string($source)
+            ? $this->newsletterRecipientsContext($newsletter, $source, self::newsletterPostedParameters($values), is_string($of) ? $of : null)
+            : $this->newsletterRecipientsContext($newsletter);
 
-        return $this->newsletterPage('_live', $this->newsletterLiveContext($newsletter));
+        return $this->newsletterPage('_recipients', $this->newsletterRecipientsView($newsletter, $context));
     }
 
     /** The recipients of a send alone (its fetch region). */
@@ -431,7 +451,10 @@ trait NewsletterControllerTrait
         } catch (\LogicException $e) {
             return $this->fetchError($e->getMessage());
         }
-        $context  = $this->newsletterLiveContext($newsletter);
+        $context = $this->newsletterRecipientsContext($newsletter)['live'];
+        if ($context === null) {
+            return $this->fetchError('Eine Vorlage hat keine Empfängerliste.');
+        }
         $response = $this->fetch()->setStatus('success');
         $response->addCommand('replace-html', [
             'target' => '[data-nl-count="' . (int) $newsletter->getId() . '"]',
@@ -808,7 +831,9 @@ trait NewsletterControllerTrait
         $tab    ??= in_array((string) $request->getGetParameter('tab'), ['1', '2', '3'], true)
             ? (int) $request->getGetParameter('tab')
             : ($isDraft ? 1 : 3);
-        $live = $isDraft && !$newsletter->isTemplate() ? $this->newsletterLiveContext($newsletter) : null;
+        // The tab «Empfänger» for what the form holds — a refused save shows what was typed.
+        $recipients = $this->newsletterRecipientsContext($newsletter, $form['source'] ?? null, $form['params'] ?? null, $form['paramsOf'] ?? null);
+        $live       = $recipients['live'];
 
         // The preview: the real mail for one recipient — a candidate of the live list (draft), a
         // frozen recipient (sent); a transient copy either way, so every link in it is inert.
@@ -816,13 +841,15 @@ trait NewsletterControllerTrait
         $choices    = [];
         $previewFor = null;
         if ($live !== null) {
-            foreach (array_slice($live['candidates'], 0, 200, true) as $index => $candidate) {
+            // The preview renders the STORED newsletter: its recipients, not those of unsaved fields.
+            $candidates = $recipients['changed'] ? $mails->listCheck($newsletter)[0] : $live['candidates'];
+            foreach (array_slice($candidates, 0, 200, true) as $index => $candidate) {
                 if ($candidate->excludedReason === null) {
                     $choices[$index] = self::newsletterWho($candidate->name, $candidate->email);
                 }
             }
-            $index      = $pv !== null && isset($live['candidates'][$pv]) ? $pv : (array_key_first($choices) ?? null);
-            $previewFor = $index !== null ? $live['candidates'][$index] : null;
+            $index      = $pv !== null && isset($candidates[$pv]) ? $pv : (array_key_first($choices) ?? null);
+            $previewFor = $index !== null ? $candidates[$index] : null;
             $pv         = $index;
         } else {
             foreach ($statuses as $status) {
@@ -845,8 +872,6 @@ trait NewsletterControllerTrait
         }
 
         $status   = $this->newsletterStatus($newsletter, $statuses);
-        $sourceKey = (string) ($form['source'] ?? $newsletter->getSourceKey());
-        $source   = $drafts->sources()->has($sourceKey) ? $drafts->sources()->get($sourceKey) : null;
         $types    = [];
         foreach ($drafts->blockLabels() as $type => $label) {
             // A project's own block says so («aus dem Projekt», board «Newsletter · 1»).
@@ -861,8 +886,8 @@ trait NewsletterControllerTrait
                 'subject'   => $newsletter->getSubject(),
                 'preheader' => $newsletter->getPreheader(),
                 'blocks'    => $newsletter->getBlocks(),
-                'source'    => $newsletter->getSourceKey(),
-                'params'    => $source !== null ? LiveList::parameters($source, $newsletter) : $newsletter->getSourceParameters(),
+                'source'    => $recipients['sourceKey'],
+                'params'    => $recipients['values'],
             ],
             'errors'        => $errors,
             'tab'           => $tab,
@@ -873,7 +898,8 @@ trait NewsletterControllerTrait
             'documents'     => $this->newsletterDocuments(),
             'placeholders'  => $mails->renderer()->knownNames($newsletter),
             'sourceLabels'  => $drafts->sourceLabels(),
-            'source'        => $source,
+            'source'        => $recipients['source'],
+            'recipients'    => $this->newsletterRecipientsView($newsletter, $recipients),
             'live'          => $live,
             'statuses'      => $statuses,
             'delivery'      => $isDraft ? null : $this->newsletterDeliveryContext($newsletter, $statuses),
@@ -910,19 +936,108 @@ trait NewsletterControllerTrait
     }
 
     /**
-     * The live list's context: the candidates the source gives now (manual exclusions and the
-     * Sperrliste applied), its problems, the page shown.
+     * The tab «Empfänger» for the values the FORM holds (F-22, owner 2026-12-05) — `$sourceKey` /
+     * `$values` null = the stored ones. NOTHING is written: an unsaved combination is computed on a
+     * DETACHED copy of the newsletter (`clone` — the entity manager does not know it, no flush
+     * writes it). The schema is checked first (`BlockSchemaValidator`, the save's check), then the
+     * source's own `ChecksParameters::problems()` (`DraftMails::listCheck()`): a refusal stands in
+     * place of the list and the source is not asked for recipients. `$valuesOf` is the source the
+     * posted fields were rendered for (`_psource`): fields of another source give the chosen one its
+     * stored values (the stored source) or its defaults. A scheduled or sent newsletter always shows
+     * its stored state; a template has fields but no list.
      *
+     * @param array<string, mixed>|null $values the parameter fields as posted (`p[…]`)
+     * @return array{source: ?RecipientSource, sourceKey: string, values: array<string, mixed>, changed: bool, live: ?array<string, mixed>}
+     */
+    private function newsletterRecipientsContext(Newsletter $newsletter, ?string $sourceKey = null, ?array $values = null, ?string $valuesOf = null): array
+    {
+        $isDraft = $newsletter->getState() === NewsletterView::STATE_DRAFT;
+        if (!$isDraft) {
+            $sourceKey = $values = $valuesOf = null;
+        }
+        $drafts  = $this->newsletterDrafts();
+        $stored  = $newsletter->getSourceKey();
+        $key     = $sourceKey ?? $stored;
+        $source  = $drafts->sources()->has($key) ? $drafts->sources()->get($key) : null;
+        $current = $source !== null && $key === $stored ? LiveList::parameters($source, $newsletter) : [];
+        if ($values !== null && ($valuesOf ?? $key) !== $key) {
+            $values = $key === $stored ? null : [];   // the fields were another source's
+        }
+        $refusal    = [];
+        $normalized = $current;
+        if ($source === null) {
+            $refusal = ["Die Empfängerquelle «{$key}» gibt es nicht."];
+        } elseif ($values !== null) {
+            $refusal    = (new BlockSchemaValidator())->errors($values, $source->parameters(), 'Empfänger');
+            $normalized = BlockSchemaValidator::normalize($source->parameters(), $values);
+        }
+        $changed = $key !== $stored || $normalized != $current;
+
+        $live = null;
+        if ($isDraft && !$newsletter->isTemplate()) {
+            $probe = null;
+            if ($changed && $refusal === []) {
+                $probe = clone $newsletter;   // detached — the stored newsletter stays as it is
+                if ($key !== $stored) {
+                    $probe->changeSource($key, $source->kind(), 'preview', $this->newsletterNow());
+                }
+                $probe->setSourceParameters($normalized, 'preview', $this->newsletterNow());
+            }
+            // The list's own links (search, sort, page, «Aktualisieren») carry the form's values.
+            $keep = $sourceKey !== null ? ['source' => $key, '_psource' => $key] + self::newsletterFlat($values ?? $current, 'p') : [];
+            $live = $this->newsletterLiveContext($newsletter, $probe, $refusal, $changed, $keep);
+        }
+
+        return [
+            'source'    => $source,
+            'sourceKey' => $key,
+            'values'    => $values ?? $current,
+            'changed'   => $changed,
+            'live'      => $live,
+        ];
+    }
+
+    /**
+     * What `_recipients` renders: the context of {@see newsletterRecipientsContext()} and the window's marks.
+     *
+     * @param array<string, mixed> $context
      * @return array<string, mixed>
      */
-    private function newsletterLiveContext(Newsletter $newsletter): array
+    private function newsletterRecipientsView(Newsletter $newsletter, array $context): array
     {
-        $mails = $this->newsletterMails();
-        [$candidates, $problems] = $mails->listCheck($newsletter);
+        return $context + [
+            'newsletter'   => $newsletter,
+            'formId'       => 'nl-form-' . (int) $newsletter->getId(),
+            'editable'     => $newsletter->getState() === NewsletterView::STATE_DRAFT,
+            'sourceLabels' => $this->newsletterDrafts()->sourceLabels(),
+            'region'       => NewsletterListing::liveDefinition()->region(),
+            'actionBase'   => $this->newsletterBase(),
+        ];
+    }
+
+    /**
+     * The live list's context: the candidates the source gives now (manual exclusions and the
+     * Sperrliste applied), the refusal in place of the list, the page shown. `$probe`: the detached
+     * copy with unsaved values (F-22), else the stored newsletter is asked. An empty list of a
+     * readable combination is no refusal (the list says so quietly — the send dialog blocks it).
+     *
+     * @param list<string>          $refusal the schema's errors or an unknown source — the source is not asked
+     * @param array<string, string> $keep    more query keys the list's links carry (the form's values)
+     * @return array<string, mixed>
+     */
+    private function newsletterLiveContext(Newsletter $newsletter, ?Newsletter $probe = null, array $refusal = [], bool $changed = false, array $keep = []): array
+    {
+        $asked = $probe ?? $newsletter;
+        if ($refusal !== []) {
+            [$candidates, $problems] = [[], $refusal];
+        } else {
+            [$candidates, $problems] = $this->newsletterMails()->listCheck($asked);
+            $problems = array_values(array_diff($problems, [DraftMails::EMPTY_LIST]));
+        }
         $placeholders = [];
         $drafts       = $this->newsletterDrafts();
-        if ($drafts->sources()->has($newsletter->getSourceKey())) {
-            $placeholders = $drafts->sources()->get($newsletter->getSourceKey())->placeholders();
+        if ($drafts->sources()->has($asked->getSourceKey())) {
+            $placeholders = $drafts->sources()->get($asked->getSourceKey())->placeholders();
         }
         $definition = NewsletterListing::liveDefinition($placeholders);
         $state      = $definition->readRequest(DI::getRequest());
@@ -947,6 +1062,8 @@ trait NewsletterControllerTrait
             'paging'       => $paging,
             'rows'         => array_slice($rows, $paging->offset(), $paging->pageSize),
             'manual'       => Exclusions::MANUAL,
+            'changed'      => $changed,
+            'keep'         => $keep,
             'at'           => $this->newsletterNow(),
             'actionBase'   => $this->newsletterBase(),
         ];
@@ -1163,6 +1280,47 @@ trait NewsletterControllerTrait
     {
         return array_values(array_filter($statuses, static fn(RecipientStatus $s): bool =>
             $s->canResend() && !in_array($s->reason, [NewsletterSending::ABORTED, NewsletterSending::CLOSED], true)));
+    }
+
+    /**
+     * The parameter fields as posted (`p[…]`): a multiselect posts a hidden '' first, so that an
+     * empty choice is sent at all — that '' is no choice and is dropped from every list.
+     *
+     * @return array<string, mixed>
+     */
+    private static function newsletterPostedParameters(mixed $values): array
+    {
+        if (!is_array($values)) {
+            return [];
+        }
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $values[$key] = array_values(array_filter($value, static fn($v): bool => $v !== ''));
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Nested values as flat query keys — `['tage' => ['mo']]` under `p` → `['p[tage][0]' => 'mo']`:
+     * a hidden field and `http_build_query()` carry them alike, PHP reads them back as arrays.
+     *
+     * @return array<string, string>
+     */
+    private static function newsletterFlat(array $values, string $prefix): array
+    {
+        $out = [];
+        foreach ($values as $key => $value) {
+            $name = $prefix . '[' . $key . ']';
+            if (is_array($value)) {
+                $out += self::newsletterFlat($value, $name);
+            } else {
+                $out[$name] = is_bool($value) ? ($value ? '1' : '0') : (is_scalar($value) ? (string) $value : '');
+            }
+        }
+
+        return $out;
     }
 
     private static function newsletterIndex(mixed $value): ?int

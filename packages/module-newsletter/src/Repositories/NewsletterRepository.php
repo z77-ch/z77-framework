@@ -85,23 +85,37 @@ class NewsletterRepository extends DoctrineRepository
         ));
     }
 
-    /** The newest newsletter (not a template) of this source — what «Wie letzter Newsletter» copies. */
+    /**
+     * «Wie letzter Newsletter» of a source (F-24, owner 2026-12-05): the newest newsletter (by id —
+     * the order of creation) of this source whose SEND HAS STARTED — `send_started_at` set, the
+     * freeze claimed; it is never reset, so a sent, aborted, closed or still sending newsletter
+     * counts, a draft (also one taken back from «geplant») and a template never. What `draft()`
+     * copies without `$copyOf` and `Newsletters::lastOfSource()` returns.
+     */
     public function lastIdOfSource(string $sourceKey): ?int
     {
         $id = $this->connection()->fetchOne(
-            'SELECT id FROM ' . self::TABLE . ' WHERE source_key = ? AND is_template = 0 ORDER BY id DESC LIMIT 1',
+            'SELECT id FROM ' . self::TABLE . ' WHERE source_key = ? AND is_template = 0 AND send_started_at IS NOT NULL ORDER BY id DESC LIMIT 1',
             [$sourceKey]
         );
 
         return $id === false || $id === null ? null : (int) $id;
     }
 
-    /** The newest newsletter (not a template) of ANY source — «Wie letzter Newsletter» of the list (stage 5). */
+    /** The same of ANY source — «+ Wie letzter Newsletter» of the list (stage 5, F-24). */
     public function lastId(): ?int
     {
-        $id = $this->connection()->fetchOne('SELECT id FROM ' . self::TABLE . ' WHERE is_template = 0 ORDER BY id DESC LIMIT 1');
+        $id = $this->connection()->fetchOne('SELECT id FROM ' . self::TABLE . ' WHERE is_template = 0 AND send_started_at IS NOT NULL ORDER BY id DESC LIMIT 1');
 
         return $id === false || $id === null ? null : (int) $id;
+    }
+
+    /** @return list<int> every template, the newest first — `Newsletters::templates()` (F-24) */
+    public function templateIds(): array
+    {
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT id FROM ' . self::TABLE . ' WHERE is_template = 1 ORDER BY id DESC'
+        ));
     }
 
     /** @return list<int> the newsletters (not templates) of a source, the newest first — F-17's lookup */

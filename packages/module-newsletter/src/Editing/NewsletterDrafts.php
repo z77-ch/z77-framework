@@ -79,7 +79,10 @@ final class NewsletterDrafts
         return $draft;
     }
 
-    /** «Wie letzter Newsletter»: a copy of the newest newsletter (not a template), or an empty one. */
+    /**
+     * «Wie letzter Newsletter»: a copy of the newest newsletter whose send has STARTED (any source;
+     * `NewsletterRepository::lastId()` — drafts and templates never, F-24), or an empty one.
+     */
     public function likeLast(string $actor, ?\DateTimeImmutable $now = null): Newsletter
     {
         $last = $this->newsletters()->lastId();
@@ -172,15 +175,21 @@ final class NewsletterDrafts
     }
 
     /**
-     * The recipients of a draft: the source and its parameters. Another source starts with its
-     * defaults (the old source's values mean nothing to it); the parameters are checked and stored
-     * through {@see LiveList::saveParameters()} — the one place they are saved.
+     * The recipients of a draft: the source and its parameters, checked and stored through
+     * {@see LiveList::saveParameters()} — the one place they are saved.
+     *
+     * `$parametersOf` names the source the parameter FIELDS were rendered for (the window's hidden
+     * `_psource`, F-22 — the fields follow the source select before a save); null = the stored
+     * source (a caller without the window). Fields of another source mean nothing to the chosen
+     * one: another source then starts with its defaults (saved even when the defaults are refused —
+     * its fields appear, as before F-22), the same source keeps its stored values. Parameters
+     * rendered FOR a new source are checked before anything changes: refused → nothing stored.
      *
      * @param array<string, mixed> $parameters
      * @return list<string> German errors; [] = stored
      * @throws \LogicException the newsletter is no draft
      */
-    public function saveRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, ?\DateTimeImmutable $now = null): array
+    public function saveRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, ?\DateTimeImmutable $now = null, ?string $parametersOf = null): array
     {
         if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException('Die Empfänger sind ab «geplant» eingefroren.');
@@ -188,12 +197,25 @@ final class NewsletterDrafts
         if (!$this->sources->has($sourceKey)) {
             return ["Die Empfängerquelle «{$sourceKey}» gibt es nicht."];
         }
-        $now    = $now ?? new \DateTimeImmutable();
+        $now     = $now ?? new \DateTimeImmutable();
         $source  = $this->sources->get($sourceKey);
         $changed = $sourceKey !== $newsletter->getSourceKey();
+        $fitting = ($parametersOf ?? $newsletter->getSourceKey()) === $sourceKey;
+        if (!$fitting && !$changed) {
+            $parameters = $newsletter->getSourceParameters();   // the fields were another source's: the stored values stay
+        }
+        if ($changed && $fitting) {
+            // The fields were the new source's: checked first, nothing changes when they are refused.
+            $errors = (new BlockSchemaValidator())->errors($parameters, $source->parameters(), 'Empfänger');
+            if ($errors !== []) {
+                return $errors;
+            }
+        }
         if ($changed) {
             $newsletter->changeSource($sourceKey, $source->kind(), $actor, $now);
-            $parameters = [];   // a new source starts with its defaults
+            if (!$fitting) {
+                $parameters = [];   // a new source starts with its defaults
+            }
         }
         $errors = LiveList::saveParameters($newsletter, $source, $parameters, $actor, $now);
         if ($errors === [] || $changed) {

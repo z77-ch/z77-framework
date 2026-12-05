@@ -327,3 +327,41 @@ against the «capability POST» rule (security.md). Owner decision after the rev
    string $value): list<NewsletterView>` (the stored, normalized parameter: a scalar by equality, a
    list by containment; newest first; templates never). Still no public `send()`.
 3. The board deviations the owner accepted are listed in the build plan under stage 5.
+
+## Addendum 2026-12-05 (4) — F-22 / F-24 (owner)
+
+Reported by the consuming project from its first real use on staging (build plan, stage 5); both
+fixes approved by the owner the same day.
+
+1. **F-22 — the tab «Empfänger» follows the form, live.** Source, parameter fields, count line and
+   live list are ONE fetch region (`_recipients`) that follows its fields (core.js
+   `data-fetch-region-follow`, fetch.md): a change of the source or of a parameter (typing after
+   400 ms) reloads it through `recipients?id=…&source=…&_psource=…&p[…]` — a **GET that writes
+   nothing**. The unsaved combination is computed on a detached copy of the newsletter (`clone`, never
+   flushed): the schema first (`BlockSchemaValidator`, the save's check), then the source's
+   `ChecksParameters::problems()`; a refusal (or an unknown source) stands **in place of the list**,
+   quiet, and the source is not asked for recipients. An empty list of a readable combination is no
+   error («Die Quelle liefert keine Empfänger.»; the send dialog still blocks it). The list's own
+   links («Aktualisieren», search, sort, page) carry the form's values. «Speichern» stays the only
+   save and checks again.
+2. **The save knows which source the fields were rendered for** (hidden `_psource`):
+   `NewsletterDrafts::saveRecipients(…, ?string $parametersOf)` stores parameters rendered FOR a new
+   source with it (checked first — refused: nothing changes, the window shows the error and the typed
+   values); fields of another source (no script) keep the old rule — a new source starts with its
+   defaults. The multiselect's hidden '' is dropped from posted lists (it made every ticked
+   multiselect parameter fail the schema).
+3. **The «Senden» switches of an unsaved combination are disabled** («Erst nach «Speichern»», one
+   hint line «Nicht gespeichert — …» under the fields): an exclusion belongs to the saved list. With
+   the stored values they work as before (manual exclusions apply in the preview too). The preview
+   on tab «Inhalt» keeps rendering the stored newsletter. The tab count «Empfänger n» stays the
+   stored list's until the save.
+4. **F-24 — «wie letzter Newsletter» copies the newest newsletter whose send has STARTED** — in
+   `Newsletters::draft()` without `$copyOf` (`NewsletterRepository::lastIdOfSource()`) and in the
+   list's «+ Wie letzter Newsletter» (`lastId()`). «Started» = `send_started_at` set (the freeze
+   claimed; never reset): sending, sent, aborted, closed after a send. Drafts — also one taken back
+   from «geplant» — and templates never count; «newest» = the highest id (order of creation). None:
+   an empty draft, as before.
+5. **F-24 — two lookups, additive to contract v1:** `Newsletters::templates(): list<NewsletterView>`
+   (every template, the newest first — a project picks one by `title` and hands its `id` to
+   `draft()`), `Newsletters::lastOfSource(string $sourceKey): ?NewsletterView` (exactly what
+   `draft()` copies without `$copyOf`).

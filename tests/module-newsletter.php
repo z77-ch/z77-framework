@@ -1866,8 +1866,13 @@ $v2 = $api->draft('param', [], 'projekt-job', (int) $tpl->getId());
 check('M3 draft() from a TEMPLATE ($copyOf): subject, blocks and «Senden als» copied, its own secret, no template itself; the title «<source label> <date>» when none is given',
     $nlRow($v2->id)['blocks'] === $nlRow((int) $tpl->getId())['blocks'] && $nlRow($v2->id)['subject'] === 'Woche 51 für {name}' && $nlRow($v2->id)['sender_name'] === 'Eva Vorlage'
     && (int) $nlRow($v2->id)['is_template'] === 0 && $nlRow($v2->id)['secret'] !== $nlRow((int) $tpl->getId())['secret'] && $v2->title === 'Runde ' . date('d.m.Y'));
-$v3 = $api->draft('param', ['gruppe' => 'a'], 'projekt-job');
-check('M4 draft() without $copyOf copies the NEWEST newsletter of the same source (never a template) — «wie letzter Newsletter»',
+$noneYet = $api->lastOfSource('param');
+$vEmpty  = $api->draft('param', ['gruppe' => 'b'], 'projekt-job');
+check('M4 F-24: draft() without $copyOf copies the newest newsletter of the source whose send has STARTED — drafts never (Runde 1 and the draft from the template are drafts), templates never: lastOfSource() null, the draft starts empty',
+    $noneYet === null && $nlRow($vEmpty->id)['blocks'] === '[]' && $nlRow($vEmpty->id)['sender_name'] === '' && $vEmpty->id > $v2->id, json_encode([$noneYet?->id, $nlRow($vEmpty->id)['blocks']]));
+$db->delete('newsletter', ['id' => $vEmpty->id]);
+$v3 = $api->draft('param', ['gruppe' => 'a'], 'projekt-job', $v2->id);
+check('M4b draft() with $copyOf = a draft copies that one',
     $nlRow($v3->id)['blocks'] === $nlRow($v2->id)['blocks'] && $nlRow($v3->id)['sender_name'] === 'Eva Vorlage' && $v3->id > $v2->id);
 check('M5 draft() refuses an unknown source and a $copyOf that names no newsletter',
     caught(fn() => $api->draft('gibts-nicht', [], 'x'), \InvalidArgumentException::class) !== null && caught(fn() => $api->draft('param', [], 'x', 999999), \OutOfBoundsException::class) !== null);
@@ -1928,6 +1933,19 @@ check('M10 the job freezes it at its DUE TIME only: not before; at due time a so
     && count($rowsOf($v3->id)) === 1 && HarnessEventLog::of($v3->id) === ['recipients-frozen', 'queued'] && $nlRow($v3->id)['updated_by'] === 'eva.planer',
     json_encode([$notYet, $stillScheduled, $nlRow($v3->id)['state'], HarnessEventLog::of($v3->id)]));
 check('M11 «Planung aufheben» is refused once the send has begun', caught(fn() => $sM->unschedule($entity($v3->id), 'x'), SendRefused::class) !== null);
+// F-24 — «wie letzter Newsletter» once a send of the source has STARTED; the lookups a project calls.
+$lastP  = $api->lastOfSource('param');
+$likeP  = $api->draft('param', ['gruppe' => 'b'], 'projekt-job');
+$lastP2 = $api->lastOfSource('param');
+$tplIds = array_map(static fn(NewsletterView $v): int => $v->id, $api->templates());
+$tplDb  = array_map('intval', $db->fetchFirstColumn('SELECT id FROM newsletter WHERE is_template = 1 ORDER BY id DESC'));
+check('M11b F-24: lastOfSource() = the newest newsletter of the source whose send has started (v3, sending) — exactly what draft() copies without $copyOf; the new draft (newer, a draft) does not replace it; lastOfSource() of a source without one: null',
+    $lastP?->id === $v3->id && $lastP->sendStartedAt !== null && $nlRow($likeP->id)['blocks'] === $nlRow($v3->id)['blocks'] && $nlRow($likeP->id)['sender_name'] === 'Eva Vorlage'
+    && $lastP2?->id === $v3->id && $api->lastOfSource('gibts-nicht') === null, json_encode([$lastP?->id, $lastP2?->id, $v3->id]));
+check('M11c F-24: templates() — every template as a NewsletterView, the newest first (a project finds one by its title and hands its id to draft())',
+    $tplIds === $tplDb && in_array((int) $tpl->getId(), $tplIds, true) && array_values(array_filter($api->templates(), static fn(NewsletterView $v): bool => $v->title === 'Vorlage Runde'))[0]->id === (int) $tpl->getId(),
+    json_encode([$tplIds, $tplDb]));
+$db->delete('newsletter', ['id' => $likeP->id]);
 $testRowsBefore = (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE state = 'test'");
 $noMail = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), DI::getUnifiedEntityManager(), null, null, null, new MailSetup(false, ''));
 $noMailE = caught(fn() => $noMail->sendTest($entity($v2->id), 'test@muster.ch'), \RuntimeException::class);
@@ -2572,12 +2590,15 @@ check('Y3 «Leer» (action cell): a draft of the source «Abonnenten», titled �
     $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Abonnenten ' . date('d.m.Y')
     && $acts($created) === ['open-window', 'refresh-region'] && ($cmd($created, 'refresh-region')['name'] ?? '') === 'newsletter-find-list',
     json_encode($cmds($created)));
+// The newest newsletter whose send STARTED (F-24) — then a newer DRAFT, which «wie letzter» skips.
+$sentNl = $mkNl('Wochenangebot KW 50', 'liste', RecipientSource::MARKETING, [['type' => 'heading', 'text' => 'Letzte Woche, {vorname}']]);
+$db->update('newsletter', ['state' => 'sent', 'send_started_at' => date('Y-m-d H:i:s'), 'sent_at' => date('Y-m-d H:i:s')], ['id' => $sentNl->getId()]);
 $listNl = $mkNl('Wochenangebot KW 51', 'liste', RecipientSource::MARKETING, [['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'button', 'label' => 'Bestellen', 'url' => 'https://muster.example/b']]);
 $useRequest([], ['from' => 'last']);
 $likeId = $newId($nlHost()->createAction());
 $like   = $entity($likeId);
-check('Y4 «+ Wie letzter Newsletter»: content, source and parameters of the NEWEST newsletter copied, the title new, no exclusion copied',
-    $like->getSourceKey() === 'liste' && $like->getBlocks() === $listNl->getBlocks() && $like->getSubject() === $listNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'), json_encode([$like->getSourceKey(), $like->getTitle(), $like->getBlocks() === $listNl->getBlocks(), $like->getSubject(), $listNl->getSubject()], JSON_UNESCAPED_UNICODE));
+check('Y4 «+ Wie letzter Newsletter»: content, source and parameters of the newest newsletter whose send STARTED copied — the newer draft skipped (F-24) —, the title new, no exclusion copied',
+    $like->getSourceKey() === 'liste' && $like->getBlocks() === $sentNl->getBlocks() && $like->getBlocks() !== $listNl->getBlocks() && $like->getSubject() === $sentNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'), json_encode([$like->getSourceKey(), $like->getTitle(), $like->getBlocks(), $like->getSubject()], JSON_UNESCAPED_UNICODE));
 $useRequest([], ['id' => (string) $listNl->getId()]);
 $tplAnswer = $nlHost()->templateAction();
 $tplId     = (int) $db->fetchOne('SELECT MAX(id) FROM newsletter WHERE is_template = 1');
@@ -2699,6 +2720,86 @@ check('Y14 the «Senden» switch: off = excluded by hand (kept by e-mail + refer
     && in_array('[data-nl-tabcount="' . $lid . '"]', array_column($cmds($off), 'target'), true)
     && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$lid]) === 0 && ($envelope($on)['status'] ?? '') === 'success',
     json_encode($cmds($off), JSON_UNESCAPED_UNICODE));
+
+// ── F-22: the tab «Empfänger» follows the form — the preview of values NOT saved ──
+$nlState  = static fn(int $id): array => $db->fetchAssociative('SELECT source_key, source_parameters, kind, updated_at, updated_by FROM newsletter WHERE id = ?', [$id]);
+$exclRows = static fn(int $id): int => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$id]);
+$preview  = static function (array $get) use ($nlHost, $useRequest, $render): array {
+    $useRequest($get);
+    $host = $nlHost();
+    $host->recipientsAction();
+    return [$host->context, $render('_recipients', $host->context), $host->layoutManager->sections['main'] ?? []];
+};
+$useRequest(['id' => (string) $lid, 'e' => 'bert@example.ch', 'r' => 'k:2'], [], true, ['value' => false]);
+$nlHost()->excludeAction();   // a manual exclusion stays applied in a preview
+$stateBefore = $nlState($lid);
+$exclBefore  = $exclRows($lid);
+HarnessParamSource::$checkedIds = [];
+[$pv1, $pv1Html, $pv1Main] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'b', 'tage' => ['', 'di'], 'ab' => '']]);
+check('Y14b F-22 recipients?source=…&p[…] (GET): the tab for the FORM\'s values — the fields of the chosen source with what was typed, its count and list (1, the source asked with the newsletter id), «Nicht gespeichert», every switch disabled until «Speichern», the list\'s links carry the values; ONE region that follows its fields',
+    $pv1Main === ['Backend/NewsletterController/_recipients'] && $pv1['sourceKey'] === 'param' && $pv1['changed'] === true && $pv1['live']['included'] === 1 && $pv1['live']['problems'] === []
+    && HarnessParamSource::$checkedIds === [$lid]
+    && str_contains($pv1Html, 'data-fetch-region="newsletter-live-list" data-fetch-region-src="/backend/newsletter/newsletter/recipients?id=' . $lid . '" data-fetch-region-follow')
+    && preg_match('/<select id="nl-' . $lid . '-p-gruppe" name="p\[gruppe\]"[^>]*form="nl-form-' . $lid . '"[^>]*>.*?<option value="b" selected>/s', $pv1Html) === 1
+    && str_contains($pv1Html, 'name="_psource" value="param" form="nl-form-' . $lid . '"') && str_contains($pv1Html, '<option value="param" selected>Runde</option>')
+    && str_contains($pv1Html, 'data-nl-unsaved') && str_contains($pv1Html, '1 Empfänger') && str_contains($pv1Html, 'runde@example.ch')
+    && str_contains($pv1Html, 'Erst nach «Speichern»') && !str_contains($pv1Html, 'data-fetch-toggle') && preg_match('/aria-label="Senden an runde@example.ch"[^>]* disabled/', $pv1Html) === 1
+    && str_contains($pv1Html, 'source=param&amp;_psource=param&amp;p%5Bgruppe%5D=b&amp;p%5Btage%5D%5B0%5D=di&amp;p%5Bab%5D=')
+    && str_contains($pv1Html, 'name="p[tage][0]" value="di"'),
+    json_encode([$pv1Main, $pv1['sourceKey'], $pv1['changed'], $pv1['live']['included'] ?? null, $pv1['live']['problems'] ?? null, HarnessParamSource::$checkedIds]) . ' ' . mb_substr(strip_tags($pv1Html), 0, 400));
+[$pv2, $pv2Html] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'gesperrt']]);
+[$pv3, $pv3Html] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'nix']]);
+[$pv4, $pv4Html] = $preview(['id' => (string) $lid, 'source' => 'gibts-nicht', '_psource' => 'liste', 'p' => ['gruppe' => 'vip']]);
+check('Y14c … a combination the source cannot read: its refusal IN PLACE of the list (no count line, no rows), quiet — not the error tone: the source\'s own ChecksParameters problem; the schema\'s error (a choice outside the options — the source not asked for recipients); an unknown source',
+    $pv2['live']['problems'] === ['Die Gruppe «Gesperrt» bekommt keine Post.'] && $pv2['live']['candidates'] === [] && str_contains($pv2Html, 'data-nl-list-problems') && str_contains($pv2Html, 'Die Gruppe «Gesperrt» bekommt keine Post.')
+    && !str_contains($pv2Html, 'be-modal__alert--error') && !str_contains($pv2Html, 'data-nl-count=') && !str_contains($pv2Html, 'be-list__table')
+    && str_contains(implode(' ', $pv3['live']['problems']), '«Gruppe» ist keine gültige Auswahl') && $pv3['live']['candidates'] === []
+    && $pv4['live']['problems'] === ['Die Empfängerquelle «gibts-nicht» gibt es nicht.'] && str_contains($pv4Html, '«gibts-nicht» (unbekannt)') && !str_contains($pv4Html, 'name="p['),
+    json_encode([$pv2['live']['problems'], $pv3['live']['problems'], $pv4['live']['problems']], JSON_UNESCAPED_UNICODE));
+[$pv5, $pv5Html] = $preview(['id' => (string) $lid, 'source' => 'leer', '_psource' => 'leer']);
+[$pv6, $pv6Html] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'liste', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']]);
+check('Y14d … an EMPTY list of a readable source is no refusal: «0 Empfänger», «Die Quelle liefert keine Empfänger.», never «Die Empfängerliste ist leer.»; fields rendered for ANOTHER source (`_psource`) give the chosen one its defaults',
+    $pv5['live']['problems'] === [] && $pv5['live']['included'] === 0 && str_contains($pv5Html, '0 Empfänger') && str_contains($pv5Html, 'Die Quelle liefert keine Empfänger.') && !str_contains($pv5Html, 'Empfängerliste ist leer') && !str_contains($pv5Html, 'data-nl-list-problems')
+    && $pv6['values'] === [] && preg_match('/name="p\[gruppe\]".*?<option value="a" selected>/s', $pv6Html) === 1 && $pv6['live']['included'] === 1,
+    json_encode([$pv5['live']['problems'], $pv5['live']['included'], $pv6['values']], JSON_UNESCAPED_UNICODE));
+[$pv7, $pv7Html] = $preview(['id' => (string) $lid, 'source' => 'liste', '_psource' => 'liste', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']]);
+[$pv8, $pv8Html] = $preview(['id' => (string) $lid, 'source' => 'liste', '_psource' => 'liste', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '0']]);
+check('Y14e … the STORED values again: not «changed» — the switches work (the manual exclusion applied: 2 of 4); a changed parameter of the same source: changed, the switches wait; «Aktualisieren» carries the values',
+    $pv7['changed'] === false && !str_contains($pv7Html, 'data-nl-unsaved') && str_contains($pv7Html, 'data-fetch-toggle=') && $pv7['live']['included'] === 2 && str_contains($pv7Html, '2 Empfänger · 2 ausgeschlossen')
+    && $pv8['changed'] === true && str_contains($pv8Html, 'data-nl-unsaved') && !str_contains($pv8Html, 'data-fetch-toggle=') && $pv8['live']['included'] === 2
+    && preg_match('/<a data-fetch-region-link href="[^"]*recipients\?id=' . $lid . '&amp;source=liste&amp;_psource=liste&amp;p%5Bgruppe%5D=alle&amp;p%5Bnur_aktive%5D=0(&amp;)?"[^>]*>Aktualisieren/', $pv8Html) === 1,
+    json_encode([$pv7['changed'], $pv7['live']['included'], $pv8['changed'], preg_match('/href="([^"]*)"[^>]*>Aktualisieren/', $pv8Html, $mm) ? $mm[1] : '']));
+check('Y14f … NOTHING written by any preview: the newsletter\'s source, parameters, kind, updated_at / _by and its exclusions as before',
+    $nlState($lid) === $stateBefore && $exclRows($lid) === $exclBefore && $entity($lid)->getSourceKey() === 'liste',
+    json_encode([$stateBefore, $nlState($lid)], JSON_UNESCAPED_UNICODE));
+$useRequest(['id' => (string) $lid, 'e' => 'bert@example.ch', 'r' => 'k:2'], [], true, ['value' => true]);
+$nlHost()->excludeAction();
+// The save follows the fields (`_psource`): parameters rendered FOR the new source are stored with it.
+$f22 = $mkNl('F-22', 'liste', RecipientSource::MARKETING, [['type' => 'heading', 'text' => 'Hallo']]);
+$f22Post = static function (int $fid, array $post) use ($useRequest, $nlHost): array {
+    $useRequest(['id' => (string) $fid]);
+    $host = $nlHost();
+    $host->editAction();
+    $useRequest(['id' => (string) $fid], $post + ['csrf_token' => 'tok-session', '_tab' => '2', 'stamp' => $host->context['stamp'], 'title' => 'F-22', 'subject' => 'S', 'preheader' => '',
+        'blocks' => json_encode([['type' => 'heading', 'text' => 'Hallo']])]);
+    $host = $nlHost();
+    return [$host->editAction(), $host->context];
+};
+[$f22Bad, $f22BadCtx] = $f22Post((int) $f22->getId(), ['source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'nix']]);
+$f22BadHtml = $f22Bad instanceof \Z77\Core\Http\Response\HtmlResponse ? $render('edit', $f22BadCtx) : '';
+$badState   = $nlState((int) $f22->getId());
+[$f22Ok] = $f22Post((int) $f22->getId(), ['source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'b', 'tage' => ['', 'di'], 'ab' => '']]);
+$okEntity = $entity((int) $f22->getId());
+$f23 = $mkNl('F-22 ohne Skript', 'liste', RecipientSource::MARKETING, [['type' => 'heading', 'text' => 'Hallo']]);
+$fid = (int) $f23->getId();
+[$f23Res] = $f22Post($fid, ['source' => 'param', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']]);
+check('Y14g Speichern after the fields followed the source: parameters rendered FOR the new source are checked first — refused: nothing stored (source unchanged), the window again with the error and the typed values; valid: source and parameters stored together. Without the script (no `_psource`, the old source\'s fields): the new source starts with its defaults, as before',
+    $f22Bad instanceof \Z77\Core\Http\Response\HtmlResponse && $badState['source_key'] === 'liste' && str_contains($f22BadHtml, 'Nicht gespeichert:') && str_contains($f22BadHtml, '«Gruppe» ist keine gültige Auswahl')
+    && $f22BadCtx['recipients']['sourceKey'] === 'param' && ($f22BadCtx['recipients']['values']['gruppe'] ?? '') === 'nix'
+    && $okEntity->getSourceKey() === 'param' && $okEntity->getKind() === 'service' && $okEntity->getSourceParameters() === ['gruppe' => 'b', 'tage' => ['di'], 'ab' => ''] && $acts($f22Ok) === ['open-window']
+    && $entity($fid)->getSourceKey() === 'param' && $entity($fid)->getSourceParameters()['gruppe'] === 'a' && $acts($f23Res) === ['open-window'],
+    json_encode([$badState, $okEntity->getSourceKey(), $okEntity->getSourceParameters(), $entity($fid)->getSourceParameters(), $cmds($f22Ok)], JSON_UNESCAPED_UNICODE));
+$db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?)', [(int) $f22->getId(), (int) $f23->getId()]);
 
 // ── the send dialog ──
 $useRequest(['id' => (string) $lid, '_origin' => 'window:4']);

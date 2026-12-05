@@ -245,7 +245,46 @@ boards — for the owner's look:
 
 Open after stage 5: «Senden als» (sender identity) not selectable in the window; «Löschen …» only
 from the list's ⋮; the tab count of «Empfänger» updates on a toggle only; the menu area has sort 3
-(the board said 4, which «Finanzen» holds) — owner's look.
+(the board said 4, which «Finanzen» holds) — owner's look; the tie with «Kontakte» (3) is ordered
+by id, so «Newsletter» shows right after it.
+
+**From the consuming project's first real use on staging (8fafad57, 2026-12-05) — for release point B:**
+- **F-22 — tab «Empfänger» after a source change:** `_params` renders the STORED source's
+  parameters, so after picking another source the tab shows no parameter field, 0 recipients and
+  «Die Empfängerliste ist leer.» as a red error — read as a failure of the source, not as «not saved
+  yet» (owner there: «hier steht nix von job»). This is the accepted-for-review deviation «a new
+  source's parameter fields appear after Speichern». Wanted: re-render the parameter part and the
+  live list on the select's change (fetch), or at least a hint line under the select while the
+  chosen source differs from the stored one, and no error tone for an empty list of an unsaved
+  source. Follow-up the same day: a changed PARAMETER value keeps the list and count of the STORED
+  parameters too (426 shown, the source answers 4 for the chosen group), and «Stand hh:mm ·
+  Aktualisieren» re-reads the stored state, not the form. Relayed owner wish: «er müsste
+  automatisch die Empfänger neu laden je nachdem was gewählt wird, sonst ist das verwirrend» — on a
+  change of the source select or of any parameter field, fields, list and count follow the form's
+  current values (fetch, debounced), the source's refusal text in place when the combination is not
+  readable; minimum otherwise: the list marked «entspricht nicht den Feldern oben — speichern» while
+  the form is dirty.
+- **F-23 — a project block that needs a source parameter:** the block picker offers every block
+  whatever the source; the test mail then refuses «nicht versendbar: Block 2 (…)» — correct, but
+  late. Idea (low priority): a block declares the source (or parameter) it needs, the editor warns
+  when it is added. The project's own fix: a button on its job page that creates the draft with
+  source and parameter set (`draft()`, `findBySource()`, `windowUrl()`).
+- **F-24 — `draft()` cannot name its content in practice:** `$copyOf` takes a template's id, but
+  there is no public way to find a template (by title) nor to learn what `draft()` copies when
+  `$copyOf` is null (`NewsletterRepository::lastIdOfSource()` is not API). And «the newest
+  newsletter of the source» counts drafts too — a draft made by mistake or by a test becomes the
+  content of the next one (observed there). Open for the owner: additive lookups
+  (`Newsletters::templates()` and `Newsletters::lastOfSource()` returning `NewsletterView`) and
+  whether «wie letzter Newsletter» should skip drafts (copy the last SENT one). A project deleting
+  its own record leaves the draft's parameter pointing nowhere — the project's to guard (it refuses
+  the delete while `findBySource()` finds one); no framework action.
+- **F-22 / F-24 built 2026-12-05** (owner approved both; decisions in ADR-062 addendum 2026-12-05
+  (4)): the tab «Empfänger» is one fetch region that follows the source and the parameter fields
+  (core.js `data-fetch-region-follow`, a GET `recipients?…` that writes nothing; refusal in place of
+  the list, an empty list quiet, switches disabled until «Speichern», `_psource` tells the save whose
+  fields were posted); «wie letzter Newsletter» copies the newest newsletter whose send STARTED
+  (`send_started_at` set), `Newsletters::templates()` / `lastOfSource()` added. Harness
+  `module-newsletter` 277. Still open: the tab count «Empfänger n» follows only a save or a toggle.
 
 **Screen «Abonnenten» (built 2026-12-05, `Ui\Subscribers\*`, host `NewsletterSubscribersController`,
 harness `module-newsletter-subscribers`)** — deviations accepted by the owner the same day: the import

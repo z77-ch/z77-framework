@@ -47,12 +47,12 @@
 
 <section data-help-field="source">
 <h3>Quelle</h3>
-<p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route. Eine andere Quelle wählen und <strong>Speichern</strong> — danach stehen ihre Felder darunter.</p>
+<p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route. Eine andere Quelle wählen: ihre Felder stehen sofort darunter, die Liste folgt. Gespeichert ist die Wahl erst mit <strong>Speichern</strong> («Nicht gespeichert» steht so lange unter den Feldern).</p>
 </section>
 
 <section data-help-key="live">
 <h3>Empfängerliste</h3>
-<p>Die Liste wird beim Öffnen gerechnet («Stand 10:42», <strong>Aktualisieren</strong> rechnet neu); beim Senden wird sie ohnehin neu gerechnet und eingefroren. Die Zahlenzeile sagt, wer die Mail bekommt und wer nicht und warum. Der Schalter <strong>Senden</strong> schliesst einen Empfänger aus oder nimmt ihn wieder auf — gemerkt über E-Mail und Referenz, also auch nach dem Aktualisieren. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter (Schalter gesperrt, Grund unter «Hinweis»). Ausgeschlossene stehen am Ende. «{vorname} leer» ist ein Hinweis; die Warnung dazu kommt im Senden-Dialog.</p>
+<p>Die Liste wird beim Öffnen gerechnet und folgt den Feldern darüber: nach jeder Änderung der Quelle oder eines Feldes zeigt sie, wen diese Werte ergeben — auch bevor gespeichert ist («Stand 10:42», <strong>Aktualisieren</strong> rechnet mit den Werten der Felder neu); beim Senden wird sie ohnehin neu gerechnet und eingefroren. Kann die Quelle die Werte nicht lesen (ein Pflichtfeld fehlt, eine Wahl passt nicht), steht ihr Grund an Stelle der Liste. Eine leere Liste ist kein Fehler, nur senden lässt sie sich nicht. Die Zahlenzeile sagt, wer die Mail bekommt und wer nicht und warum. Der Schalter <strong>Senden</strong> schliesst einen Empfänger aus oder nimmt ihn wieder auf — gemerkt über E-Mail und Referenz, also auch nach dem Aktualisieren. Solange Quelle oder Felder nicht gespeichert sind, sind die Schalter gesperrt: zuerst <strong>Speichern</strong>. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter (Schalter gesperrt, Grund unter «Hinweis»). Ausgeschlossene stehen am Ende. «{vorname} leer» ist ein Hinweis; die Warnung dazu kommt im Senden-Dialog.</p>
 </section>
 
 <section data-help-key="at">

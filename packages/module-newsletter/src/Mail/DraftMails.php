@@ -50,6 +50,9 @@ final class DraftMails
 {
     public const TEST_PREFIX = '[Test] ';
 
+    /** The list problem of an empty list — blocking for the send; the window's live list says it quietly (F-22). */
+    public const EMPTY_LIST = 'Die Empfängerliste ist leer.';
+
     private LiveList $liveList;
 
     public function __construct(
@@ -128,7 +131,7 @@ final class DraftMails
             return [[], [LiveList::failure($e)]];
         }
 
-        return [$candidates, LiveList::included($candidates) === 0 ? ['Die Empfängerliste ist leer.'] : []];
+        return [$candidates, LiveList::included($candidates) === 0 ? [self::EMPTY_LIST] : []];
     }
 
     /**

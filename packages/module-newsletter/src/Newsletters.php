@@ -23,7 +23,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *
  * Built in the stages of `docs/03-development/newsletter-bauplan.md`: `close()` and `draft()` with
  * **stage 3** (sending and the job); `resolveToken()`, `find()`, `recipients()` with **stage 4**
- * (public pages and the token API).
+ * (public pages and the token API); `windowUrl()`, `findBySource()` (F-17), `templates()` and
+ * `lastOfSource()` (F-24) with **stage 5** — each additive.
  */
 final class Newsletters
 {
@@ -97,8 +98,10 @@ final class Newsletters
      * mailing. The operator still checks and sends it: nothing is sent automatically.
      *
      * The content (subject, preheader, blocks, «Senden als») is COPIED from `$copyOf` — the id of a
-     * template or of any newsletter —, or, when null, from the newest newsletter of the same source
-     * («wie letzter Newsletter»); with none there, the draft starts empty. The recipients come
+     * template or of any newsletter ({@see templates()} finds a template) —, or, when null, from
+     * {@see lastOfSource()}: the newest newsletter of the same source whose send has STARTED
+     * («wie letzter Newsletter»; drafts and templates never, F-24); with none there, the draft
+     * starts empty. The recipients come
      * from `$sourceKey` with `$parameters`, CHECKED against the source's `parameters()` schema
      * (select / multiselect against `options`, date, required …) and stored normalized — the same
      * check the recipient card saves through. The source's own `ChecksParameters` problems are not
@@ -143,6 +146,44 @@ final class Newsletters
         $this->em->flush();
 
         return $draft->view();
+    }
+
+    /**
+     * Every TEMPLATE («Als Vorlage speichern» in the backend), the newest first (F-24, additive to
+     * contract v1) — a project finds the one it copies by its `title` and hands its `id` to
+     * {@see draft()} as `$copyOf`. [] when there is none.
+     *
+     * @return list<NewsletterView>
+     */
+    public function templates(): array
+    {
+        /** @var NewsletterRepository $newsletters */
+        $newsletters = $this->em->getRepository(Newsletter::class);
+        $found       = [];
+        foreach ($newsletters->templateIds() as $id) {
+            $template = $newsletters->find($id);
+            if ($template instanceof Newsletter) {
+                $found[] = $template->view();
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * What {@see draft()} copies for `$sourceKey` when `$copyOf` is null (F-24, additive): the newest
+     * newsletter (by creation) of the source whose send has STARTED — the freeze claimed
+     * (`sendStartedAt` set: sending, sent, aborted or closed after a send). A draft (also one taken
+     * back from «geplant») and a template never count. null = none: `draft()` starts empty.
+     */
+    public function lastOfSource(string $sourceKey): ?NewsletterView
+    {
+        /** @var NewsletterRepository $newsletters */
+        $newsletters = $this->em->getRepository(Newsletter::class);
+        $id          = $newsletters->lastIdOfSource($sourceKey);
+        $newsletter  = $id === null ? null : $newsletters->find($id);
+
+        return $newsletter instanceof Newsletter ? $newsletter->view() : null;
     }
 
     /**

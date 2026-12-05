@@ -52,8 +52,12 @@ copying a framework file.
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
 
 The service a project calls: `Newsletters::create()` → `resolveToken()`, `find()`, `recipients()`,
-`close()`, `draft()` (a new draft from project code, copied from a template or the last newsletter
-of the source); a token resolves to a `RecipientAccess` (`mayChange()` = open and not a test). A
+`close()`, `draft()` (a new draft from project code, copied from a template or — without `$copyOf`
+— from the newest newsletter of the source whose send has STARTED, never a draft), `templates()`
+(every template, newest first — find one by title, hand its id to `draft()`), `lastOfSource()`
+(what `draft()` would copy), `findBySource()` (the newsletters of a source by a stored parameter)
+and the static `windowUrl()` (the backend window's address); a token resolves to a
+`RecipientAccess` (`mayChange()` = open and not a test). A
 source may also implement `Source\ChecksParameters` (`problems(array $parameters, ?int $newsletterId)`,
 the id null before the newsletter exists) — its problems block the send.
 

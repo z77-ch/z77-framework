@@ -21,7 +21,8 @@
  *
  * ONE FORM, ONE SAVE: the POST form wraps the content of «Inhalt» (title, subject, preheader, the
  * block editor — its hidden `blocks` input must stand inside); the source and its parameters on
- * «Empfänger» join it through `form=`. The live list and the recipients of a send stand OUTSIDE
+ * «Empfänger» join it through `form=` — they stand in the tab's fetch region (`_recipients`), which
+ * follows them before a save (F-22). The live list and the recipients of a send stand OUTSIDE
  * that form (their search forms are GET forms of their own — no nested forms). From «geplant» on
  * the content is read-only: no editor, the preview shows it.
  *
@@ -42,6 +43,7 @@
  * @var list<string> $placeholders
  * @var array<string, string> $sourceLabels
  * @var \Z77\Module\Newsletter\Source\RecipientSource|null $source
+ * @var array<string, mixed> $recipients the tab «Empfänger» (`_recipients`)
  * @var array<string, mixed>|null $live   the live list's context (a draft), null otherwise
  * @var array<string, mixed>|null $delivery the recipients of a send, null for a draft
  * @var \Z77\Module\Newsletter\Ui\SendStatus $status
@@ -209,35 +211,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
 
         <?php /* ── 2 · Empfänger ──────────────────────────────────────────────────── */ ?>
         <section class="be-radiotabs__panel" data-tab="2" aria-label="Empfänger">
-            <div class="be-form__grid">
-                <div class="be-form__field" data-z77-field-wrapper>
-                    <label for="nl-<?= $id ?>-source">Quelle</label>
-                    <select id="nl-<?= $id ?>-source" name="source" form="<?= e($formId) ?>"<?= $editable ? '' : ' disabled' ?>>
-                        <?php foreach ($sourceLabels as $key => $label): ?>
-                        <option value="<?= e($key) ?>"<?= $key === $form['source'] ? ' selected' : '' ?>><?= e($label) ?></option>
-                        <?php endforeach; ?>
-                        <?php if (!isset($sourceLabels[$form['source']])): ?>
-                        <option value="<?= e($form['source']) ?>" selected>«<?= e($form['source']) ?>» (unbekannt)</option>
-                        <?php endif; ?>
-                    </select>
-                </div>
-                <?php if ($source !== null): ?>
-                <?= $part('_params', [
-                    'fields'   => $source->parameters(),
-                    'values'   => $form['params'],
-                    'formId'   => $formId,
-                    'prefix'   => 'nl-' . $id . '-p-',
-                    'disabled' => !$editable,
-                ]) ?>
-                <?php endif; ?>
-            </div>
-            <?php if ($live !== null): ?>
-            <?= $part('_live', $live) ?>
-            <?php elseif ($template): ?>
-            <p class="be-form__hint">Eine Vorlage hat keine Empfängerliste — Quelle und Parameter gehen in jeden Newsletter aus der Vorlage mit.</p>
-            <?php else: ?>
-            <p class="be-form__hint">Die Empfänger sind seit dem Versand eingefroren — wer was bekam, steht unter «Versand».</p>
-            <?php endif; ?>
+            <?= $part('_recipients', $recipients) ?>
         </section>
 
         <?php /* ── 3 · Versand ────────────────────────────────────────────────────── */ ?>
