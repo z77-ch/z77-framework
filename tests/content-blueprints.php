@@ -18,7 +18,10 @@
  *   - Blueprint::enforce() saves exactly one block per slot in slot order, takes
  *     type/key from the slot, and takes orphans from the STORED blocks only — a
  *     crafted body can neither add nor remove a block; enforceSlot() takes only
- *     the ONE edited slot from the post (the page editor, ADR-045 §4).
+ *     the ONE edited slot from the post (the page editor, ADR-045 §4);
+ *   - BlockSchemaValidator checks a `select` and every `multiselect` value against
+ *     the field's options and a `date` as a real calendar day; normalize() returns
+ *     the stored types a newsletter source receives (ADR-062 addendum 2026-12-04).
  *
  * Run: php tests/content-blueprints.php
  * No DI, no composer install: the classes are pure and required directly.
@@ -127,6 +130,78 @@ $errors = $v->errors(['title' => '', 'link' => '//evil', 'rows' => []], $schema,
 check('required, url, min reported with context', count($errors) === 3 && str_starts_with($errors[0], 'Intro: «Titel»'), implode(' | ', $errors));
 $errors = $v->errors(['title' => 'Viel zu langer Titel', 'rows' => [['term' => 'A'], ['term' => ''], ['term' => 'C']]], $schema);
 check('maxLength, max and row field reported', count($errors) === 3, implode(' | ', $errors));
+
+echo "BlockSchemaValidator — select, multiselect, date (ADR-062 addendum 2026-12-04)\n";
+$pick = [
+    ['key' => 'pos',   'label' => 'Bild',   'kind' => 'select', 'options' => ['' => 'rechts', 'left' => 'links']],
+    ['key' => 'level', 'label' => 'Ebene',  'kind' => 'select', 'options' => [1 => 'H1', 2 => 'H2']],
+    ['key' => 'tone',  'label' => 'Ton',    'kind' => 'select', 'options' => ['a' => 'A'], 'required' => true],
+    ['key' => 'tags',  'label' => 'Themen', 'kind' => 'multiselect', 'options' => ['x' => 'X', 'y' => 'Y', 3 => 'Drei'], 'max' => 2],
+    ['key' => 'must',  'label' => 'Pflicht', 'kind' => 'multiselect', 'options' => ['x' => 'X'], 'required' => true],
+    ['key' => 'from',  'label' => 'Ab',     'kind' => 'date'],
+    ['key' => 'until', 'label' => 'Bis',    'kind' => 'date', 'required' => true],
+];
+$ok = ['pos' => 'left', 'level' => 2, 'tone' => 'a', 'tags' => ['y', '3'], 'must' => ['x'], 'from' => '', 'until' => '2028-02-29'];
+check('valid select / multiselect / date → no errors', $v->errors($ok, $pick) === [], implode(' | ', $v->errors($ok, $pick)));
+check('select: int option key matches its digit string, \'\' allowed when optional, missing value too',
+    $v->errors(['level' => '1', 'pos' => ''] + $ok, $pick) === [] && $v->errors(array_diff_key($ok, ['pos' => 1, 'level' => 1]), $pick) === []);
+$errors = $v->errors(['pos' => 'right', 'level' => '7', 'tone' => ''] + $ok, $pick);
+check('select: a value outside the options is an error, required empty too',
+    $errors === ['«Bild» ist keine gültige Auswahl.', '«Ebene» ist keine gültige Auswahl.', '«Ton» darf nicht leer sein.'], implode(' | ', $errors));
+check('select: a non-scalar or bool value is no option',
+    count($v->errors(['pos' => ['left']] + $ok, $pick)) === 1 && count($v->errors(['level' => true] + $ok, $pick)) === 1);
+$errors = $v->errors(['tags' => ['x', 'z']] + $ok, $pick);
+check('multiselect: a value outside the options', $errors === ['«Themen» enthält eine ungültige Auswahl.'], implode(' | ', $errors));
+$errors = $v->errors(['tags' => ['x', 'y', '3'], 'must' => []] + $ok, $pick);
+check('multiselect: max, and required = at least one',
+    $errors === ['«Themen» erlaubt höchstens 2 Einträge.', '«Pflicht» darf nicht leer sein.'], implode(' | ', $errors));
+$errors = $v->errors(['tags' => ['x', 'x']] + $ok, $pick);
+check('multiselect: a value twice', $errors === ['«Themen» enthält eine Auswahl doppelt.'], implode(' | ', $errors));
+check('multiselect: not a list (string, object) is no choice, missing optional is empty',
+    count($v->errors(['tags' => 'x'] + $ok, $pick)) === 1 && count($v->errors(['tags' => ['a' => 'x']] + $ok, $pick)) === 1
+    && $v->errors(array_diff_key($ok, ['tags' => 1]), $pick) === []);
+check('multiselect: min bounds the count', $v->errors(['t' => ['x']], [['key' => 't', 'kind' => 'multiselect', 'options' => ['x' => 1, 'y' => 2], 'min' => 2]])
+    === ['«t» braucht mindestens 2 Einträge.']);
+$bad = static fn(string $d): array => $v->errors(['until' => $d] + $ok, $pick);
+check('date: not a calendar day / not Y-m-d → error',
+    $bad('2027-02-29') === ['«Bis» ist kein gültiges Datum (JJJJ-MM-TT).'] && $bad('2026-13-01') !== [] && $bad('5.12.2026') !== []
+    && $bad('2026-12-5') !== [] && $bad(' 2026-12-05') !== [] && $bad('2026-12-05T10:00') !== []);
+check('date: required empty, non-string', $bad('  ') === ['«Bis» darf nicht leer sein.'] && count($v->errors(['from' => 20261205] + $ok, $pick)) === 1);
+check('date and multiselect as object-row fields', $v->errors(['rows' => [['d' => '2026-02-30', 'm' => ['q']]]], [
+    ['key' => 'rows', 'kind' => 'list', 'item' => [['key' => 'd', 'kind' => 'date'], ['key' => 'm', 'kind' => 'multiselect', 'options' => ['p' => 'P']]]],
+]) === ['«rows» Eintrag 1, «d» ist kein gültiges Datum (JJJJ-MM-TT).', '«rows» Eintrag 1, «m» enthält eine ungültige Auswahl.']);
+
+echo "BlockSchemaValidator::normalize (ADR-062 addendum point 4)\n";
+$schema = [
+    ['key' => 'text',  'kind' => 'text'],
+    ['key' => 'area',  'kind' => 'textarea', 'default' => 'Vorgabe'],
+    ['key' => 'url',   'kind' => 'url'],
+    ['key' => 'sel',   'kind' => 'select', 'options' => [1 => 'Eins', 2 => 'Zwei'], 'default' => 2],
+    ['key' => 'day',   'kind' => 'date'],
+    ['key' => 'on',    'kind' => 'bool'],
+    ['key' => 'off',   'kind' => 'bool', 'default' => true],
+    ['key' => 'doc',   'kind' => 'document'],
+    ['key' => 'multi', 'kind' => 'multiselect', 'options' => [3 => 'Drei', 'x' => 'X']],
+    ['key' => 'words', 'kind' => 'list', 'item' => 'text'],
+    ['key' => 'docs',  'kind' => 'list', 'item' => 'document'],
+    ['key' => 'rows',  'kind' => 'list', 'item' => [['key' => 'n', 'kind' => 'text'], ['key' => 'b', 'kind' => 'bool']]],
+    ['kind' => 'text'],
+];
+$n = BlockSchemaValidator::normalize($schema, []);
+check('normalize: every key gets its default or the kind\'s empty value, schema order, no keyless field',
+    $n === ['text' => '', 'area' => 'Vorgabe', 'url' => '', 'sel' => '2', 'day' => '', 'on' => false, 'off' => true, 'doc' => null,
+            'multi' => [], 'words' => [], 'docs' => [], 'rows' => []], var_export($n, true));
+$n = BlockSchemaValidator::normalize($schema, [
+    'text' => 5, 'area' => null, 'url' => ['x'], 'sel' => 1, 'day' => '2026-12-05', 'on' => '1', 'off' => false, 'doc' => '17',
+    'multi' => ['x', 3], 'words' => ['a', 2, ['no']], 'docs' => ['4', 0, 'x', 9], 'rows' => [['n' => 'A', 'b' => 'on', 'extra' => 1], 'junk'],
+    'type' => 'heading',
+]);
+check('normalize: strings, bool, int|null, lists — as the schema stores them; null = missing; other keys dropped',
+    $n === ['text' => '5', 'area' => 'Vorgabe', 'url' => '', 'sel' => '1', 'day' => '2026-12-05', 'on' => true, 'off' => false, 'doc' => 17,
+            'multi' => ['x', '3'], 'words' => ['a', '2'], 'docs' => [4, 9], 'rows' => [['n' => 'A', 'b' => true]]], var_export($n, true));
+$n = BlockSchemaValidator::normalize($schema, ['on' => '0', 'doc' => 'abc', 'multi' => 'x', 'words' => 'a']);
+check('normalize: «0» is false, a bad id null, a scalar where a list belongs []',
+    $n['on'] === false && $n['doc'] === null && $n['multi'] === [] && $n['words'] === []);
 
 echo "Blueprint\n";
 $bp = new Blueprint('faq', [

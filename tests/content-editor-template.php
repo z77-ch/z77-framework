@@ -24,7 +24,9 @@
  *     in-place answer of a delete / variant save addresses (ADR-047 addendum);
  *   - the editor markup lives in the shared partial `Z77\Shared` `partials/blockEditor`
  *     (ADR-062): the content editor renders the same bytes as before the move, and a
- *     second block registry (a mail block schema) gets the same `data-ce-*` contract.
+ *     second block registry (a mail block schema) gets the same `data-ce-*` contract;
+ *   - field kind `date` renders `<input type="date">`, `multiselect` a group of
+ *     `.be-choice` checkboxes the group's data-bf names (ADR-062 addendum 2026-12-04).
  *
  * Run: php tests/content-editor-template.php
  */
@@ -305,6 +307,30 @@ $fixed = (new StubRenderer())->partial('partials/blockEditor', [
 check('fixed mode from plain rows: locked, slot card, default name, no add bar',
     str_contains($fixed, 'class="ce ce--locked" data-ce-editor') && str_contains($fixed, '<span class="ce-block__slot">Kopfzeile</span><span class="ce-block__type">heading</span>')
     && str_contains($fixed, 'name="blocks" data-ce-json') && !str_contains($fixed, 'data-ce-add') && !str_contains($fixed, 'data-ce-tpl'));
+
+echo "field kinds date and multiselect (ADR-062 addendum 2026-12-04)\n";
+$kinds = (new StubRenderer())->partial('partials/blockEditor', [
+    'schemas' => ['event' => [
+        ['key' => 'day', 'label' => 'Datum', 'kind' => 'date'],
+        ['key' => 'tags', 'label' => 'Themen «neu»', 'kind' => 'multiselect', 'options' => ['a' => 'A & B', 3 => 'Drei', 'x' => 'X']],
+        ['key' => 'rows', 'label' => 'Zeilen', 'kind' => 'list', 'item' => [
+            ['key' => 'when', 'label' => 'Wann', 'kind' => 'date'],
+            ['key' => 'pick', 'label' => 'Wahl', 'kind' => 'multiselect', 'options' => ['p' => 'P']],
+        ]],
+    ]],
+    'blocks'  => [['type' => 'event', 'day' => '2026-12-05', 'tags' => ['3', 'x'], 'rows' => [['when' => '"><b>', 'pick' => ['p']]]]],
+], 'Z77\\Shared');
+check('date → <input type="date"> with the stored value, no name',
+    str_contains($kinds, '<input type="date" data-bf="day" data-bk="date" value="2026-12-05">'));
+check('multiselect → a group carrying data-bf / data-bk, one .be-choice checkbox per option, ticked from the stored list',
+    str_contains($kinds, '<div class="ce-field" data-bf="tags" data-bk="multiselect" role="group" aria-label="Themen «neu»">')
+    && str_contains($kinds, '<label class="be-choice"><input type="checkbox" class="be-choice__input" value="a"><span class="be-choice__label">A &amp; B</span></label>')
+    && str_contains($kinds, 'value="3" checked>') && str_contains($kinds, 'value="x" checked>'));
+check('the checkboxes carry no name and no data-bf of their own',
+    !preg_match('/<input type="checkbox" class="be-choice__input"[^>]*(name=|data-bf)/', $kinds));
+check('as object-row fields: data-bf-sub, value escaped',
+    str_contains($kinds, '<input type="date" data-bf-sub="when" data-bk="date" value="&quot;&gt;&lt;b&gt;">')
+    && str_contains($kinds, 'data-bf-sub="pick" data-bk="multiselect" role="group"'));
 
 echo "list rows (in-place answers, ADR-047 addendum)\n";
 $variant = new Content(['slug' => 'faq', 'language' => 'de', 'variant' => 'herbst-a7f3k2', 'title' => 'FAQ H', 'active' => false, 'blocks' => []]);

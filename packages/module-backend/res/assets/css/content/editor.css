@@ -72,6 +72,7 @@
 }
 .ce-field input[type="text"],
 .ce-field input[type="url"],
+.ce-field input[type="date"],
 .ce-field select,
 .ce-field textarea {
     width: 100%;
@@ -84,6 +85,8 @@
     border-radius: 6px;
 }
 .ce-field textarea { resize: vertical; min-height: 2.4rem; }
+/* A date is short: the picker keeps its own width instead of the field's. */
+.ce-field input[type="date"] { width: auto; align-self: flex-start; }
 .ce-field input:focus,
 .ce-field select:focus,
 .ce-field textarea:focus {

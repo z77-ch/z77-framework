@@ -13,6 +13,9 @@
  *     [data-ce-rows] > [data-ce-row] live rows; [data-bv] scalar / [data-bf-sub] object sub-field
  *     [data-ce-row-tpl]              <template> for a fresh row
  *     [data-ce-row-up] / [-down]     move an object row among its siblings (a gallery's order)
+ *   [data-bk="multiselect"]          a group of checkboxes (no data-bf of their own): the ticked
+ *                                    values, in option order, as a list (ADR-062 addendum, 2026-12-04)
+ *   [data-bk="date"]                 <input type="date">, read as its value (`Y-m-d` or '')
  *   [data-bk="document"]             a DMS document id: the hidden input of the media field
  *                                    (module-dms `partials/mediaField`) — read as its value like
  *                                    any input; the picker's `set-value` and «Entfernen» fire
@@ -42,6 +45,15 @@
         var empty   = editor.querySelector('[data-ce-empty]');
         var addType = editor.querySelector('[data-ce-add-type]');
 
+        // A multiselect group → the ticked values, in option order (the stored list<string>).
+        function readChoices(group) {
+            var out = [];
+            group.querySelectorAll('input[type="checkbox"]:checked').forEach(function (box) {
+                out.push(box.value);
+            });
+            return out;
+        }
+
         function readList(listEl) {
             var object = listEl.getAttribute('data-litem') === 'object';
             var rowsEl = listEl.querySelector('[data-ce-rows]');
@@ -52,8 +64,10 @@
                 if (object) {
                     var obj = {}, any = false;
                     row.querySelectorAll('[data-bf-sub]').forEach(function (s) {
-                        obj[s.getAttribute('data-bf-sub')] = s.value;
-                        if (s.value !== '') any = true;
+                        var multi = s.getAttribute('data-bk') === 'multiselect';
+                        var v = multi ? readChoices(s) : s.value;
+                        obj[s.getAttribute('data-bf-sub')] = v;
+                        if (multi ? v.length > 0 : v !== '') any = true;
                     });
                     if (any) out.push(obj);
                 } else {
@@ -80,6 +94,8 @@
                     block[key] = readList(f);
                 } else if (kind === 'bool') {
                     block[key] = !!f.checked;
+                } else if (kind === 'multiselect') {
+                    block[key] = readChoices(f);
                 } else {
                     block[key] = f.value;
                 }

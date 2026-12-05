@@ -1,6 +1,6 @@
 # block-types
 
-2026-11-14
+2026-12-05
 
 ## entry
 
@@ -29,7 +29,7 @@ A block type is **one `BlockRenderer` class** (`type()` + `schema()` + `render()
 
 - Core types (`heading`, `text`, `list`, `image`) live in `Z77\Shared\Content\Renderer` and are seeded by `DefaultBlockRegistry::create()`. Design-specific types live in a module (e.g. `Z77\Module\Frontend\Content\Renderer`) and are added via that module's `contentBlocks`.
 - Renderers are **stateless** (no constructor) — `InlineMarkdown` is passed into `render()` per call, so `assemble()` can `new` them with no args.
-- `schema()` is the authoring contract (one descriptor per field: `key`, `kind`, `label`, optional `options`/`item`/`default`); see [`../02-decisions/adr-011-block-field-schema.md`](../02-decisions/adr-011-block-field-schema.md). ADR-044 adds optional `required`, `maxLength`, `min`/`max` (lists), `inline` (`bold|italic|link|break`) and `links` (`targets`, `localize`) — checked on save, and applied when a template reads through `ContentView` ([`../02-decisions/adr-044-content-blueprints.md`](../02-decisions/adr-044-content-blueprints.md)). A list with `item: 'textarea'` is edited as paragraphs.
+- `schema()` is the authoring contract (one descriptor per field: `key`, `kind`, `label`, optional `options`/`item`/`default`); see [`../02-decisions/adr-011-block-field-schema.md`](../02-decisions/adr-011-block-field-schema.md). ADR-044 adds optional `required`, `maxLength`, `min`/`max` (lists), `inline` (`bold|italic|link|break`) and `links` (`targets`, `localize`) — checked on save, and applied when a template reads through `ContentView` ([`../02-decisions/adr-044-content-blueprints.md`](../02-decisions/adr-044-content-blueprints.md)). A list with `item: 'textarea'` is edited as paragraphs. Kinds `multiselect` (`options` like `select`, stored as a list of keys) and `date` (stored `Y-m-d`) joined on 2026-12-04 (ADR-062 addendum); since then `BlockSchemaValidator` also checks a `select` value against its `options` — a renderer of a new type declares every option it accepts, and `BlockSchemaValidator::normalize()` gives a row's values in their stored types ([`content.md`](content.md) «Choice and date kinds»).
 - **A renderer that needs a service** (2026-11-11, the DMS image blocks): the contract stays no-arg, so a non-DI service is built once per request on first use in a private static of the renderer (`MediaBlockRenderer::documents()` → `DocumentService::create()`, the `mediaUrl()` pattern); a harness sets that static by reflection. A block that references a document stores its `id` in a field of kind `document` (`BlockSchemaValidator` checks the shape only) and lives in the module that owns the documents ([`content.md`](content.md) «DMS image blocks»).
 - The block **storage** shape is just `{type, ...fields}` in the document's `blocks` array — a new type needs **no** change to `Content`.
 - Deploy: PHP (renderer + config) is symlinked → effective immediately. New SCSS classes need `npm run build:frontend`, and the compiled CSS must still reach `public/assets` — `public/` is seed-once (ADR-024), so `composer install` does not overwrite an existing file (re-seed or copy, see rules).
@@ -92,6 +92,7 @@ What you get for free: editor type + form (the type appears in the «+ Block hin
 ## rules
 
 - When adding a new block type → MUST implement `BlockRenderer` (`type()`, `schema()`, `render()`) AND MUST register its FQCN under `contentBlocks` in the owning module's `<module>Config.inc.php`; MUST NOT edit `Content`, `BlockRegistry`, `ContentController`, `ContentValidator`, or `core/Bootstrap` to add a type.
+- When declaring a `select` or `multiselect` field → MUST list every value the type accepts in `options` (value ⇒ label; the save refuses any other value, `''` only for an optional field or as a declared option); MUST NOT store a value outside the options in starter content or seeds
 - When writing `render()` → MUST escape every author value (`htmlspecialchars` and/or `InlineMarkdown::toHtml`) and MUST choose tag(s) and CSS class(es) from fixed code; MUST NOT echo raw block data and MUST NOT derive a tag or class from arbitrary block input (map a `variant`/`style` field through a fixed whitelist instead).
 - When the type is design-specific → MUST place the renderer in the module namespace (e.g. `Z77\Module\Frontend\Content\Renderer`) and register via `contentBlocks`; MUST NOT add it to core's `DefaultBlockRegistry` (keeps core free of module markup).
 - When declaring `schema()` → MUST list exactly the fields `render()` reads (same keys); MUST NOT let schema and render drift (the editor builds the form from `schema()`).
