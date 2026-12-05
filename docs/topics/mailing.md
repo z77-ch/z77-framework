@@ -146,6 +146,7 @@ final class InvoicePdfAttachment implements \Z77\Module\Mailing\Attachments\Atta
 
 ## pending
 
+- **MAILING-RETENTION-001** (reported by a client project 2026-12-05, owner decision open), privacy review — `mail_outbox` keeps every sent mail (recipient, body) forever; no retention job. Same for `logs/php-error.log` (kernel). Wanted: a cleanup job per table / log with a retention in config (deletes → no `defaultSchedule`, jobs.md rule).
 - **Owner's look — e-mail logo and paragraphs** (committed `2b09a5d`): upload the logo in the window «Firmenlogo» (since 2026-11-20 no «Logo (E-Mail)» path field), send a document mail, `php vendor/bin/z77-run`, then the received mail in Outlook / Gmail: logo at the top (inline, not an attachment), the PDF attached, the text alternative with blank lines between paragraphs. Needs mandator `Version20261023120000`, still missing on `z77ch_initial` (mandator.md).
 - **Owner's look — sender identity** (committed `c5ac58b`): System › Benutzer › «Absender für E-Mails» (add, ×, a bad address, save, reopen); «Senden als» on the result list (select with two identities, read-only with one, a user without identity sees no button); the `.eml` headers `From` / `Reply-To` and the greeting; Service › Postausgang › the window «Ausgelöst von», «Antwort an».
 - **Owner's look — Postausgang screen**: tabs, bands, the ⋮ items by state, the window with the sandboxed preview, «Versand starten». (The run filter from the result list and «Alle per E-Mail senden …» were confirmed by the owner 2026-11-12.)
