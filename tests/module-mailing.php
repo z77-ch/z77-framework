@@ -9,7 +9,7 @@
  * What is load-bearing here:
  *
  *   - (A) `migrate` creates `mail_outbox` (utf8mb4_unicode_ci / InnoDB,
- *     MEDIUMTEXT html, the three indexes, no foreign key); a second
+ *     MEDIUMTEXT html, the four indexes, no foreign key); a second
  *     `migrate` is a no-op and `diff` reports NO change;
  *   - (B) the settings: the defaults are the module config's, a project's
  *     `outboxConfig.inc.php` records only its deviation, values clamp;
@@ -19,7 +19,7 @@
  *     a batch is all-or-nothing under ONE batch id, the job is queued once,
  *     a template is rendered into the shared layout at queue time;
  *   - (E) the job slice with a fake transport: 10 per slice, `again` with
- *     notBefore 60 while mails wait, `done` when the outbox is empty, the
+ *     notBefore 61 (the window frees) while mails wait, `done` when the outbox is empty, the
  *     sender from the mail config, the text half derived;
  *   - (F) retries: 5 / 15 min backoff, failed after maxAttempts, a mail that
  *     can never be sent fails at once, an interrupted `sending` row fails
@@ -40,7 +40,12 @@
  *   - (R) cancelWaiting(): the queued rows of exactly the given sources;
  *   - (S) a 5xx to RCPT TO / the end of DATA fails at once, a 535 at AUTH
  *     keeps the retries — over the wire against a scripted SMTP child process
- *     (MAILING-CLASSIFY-001).
+ *     (MAILING-CLASSIFY-001);
+ *   - (T) the throttle is a sliding window over the SENT mails
+ *     (MAILING-THROTTLE-001): a fresh entry after the outbox emptied waits for
+ *     the window, a refilling caller never gets more than batchSize per
+ *     pauseSeconds, a lone mail with room goes out at once, pauseSeconds 0 is
+ *     unchanged, retries keep their backoff and respect the window.
  *
  * Run: php tests/module-mailing.php
  * Needs vendor/ with Doctrine, a reachable MariaDB, credentials in
@@ -301,6 +306,7 @@ check('A4 Version20261022170000 ran', in_array('Z77\\Module\\Mailing\\Migrations
 check('A4b Version20261023100000 ran (the sender identity, 2026-10-23)', in_array('Z77\\Module\\Mailing\\Migrations\\Version20261023100000', $executed, true), implode(', ', $executed));
 check('A4c Version20261204100000 (list_unsubscribe) and Version20261204110000 (intended_recipient) ran (ADR-062 decision 12)',
     in_array('Z77\\Module\\Mailing\\Migrations\\Version20261204100000', $executed, true) && in_array('Z77\\Module\\Mailing\\Migrations\\Version20261204110000', $executed, true), implode(', ', $executed));
+check('A4d Version20261205100000 ran (the index of the throttle\'s sliding window, MAILING-THROTTLE-001)', in_array('Z77\\Module\\Mailing\\Migrations\\Version20261205100000', $executed, true), implode(', ', $executed));
 $info = $db->fetchAssociative('SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?', [$dbName, 'mail_outbox']);
 check('A5 mail_outbox is utf8mb4_unicode_ci and InnoDB although the database default is general_ci',
     ($info['TABLE_COLLATION'] ?? '') === 'utf8mb4_unicode_ci' && ($info['ENGINE'] ?? '') === 'InnoDB');
@@ -310,13 +316,13 @@ check('A6 html_body MEDIUMTEXT, text_body / attachments TEXT, recipient_email VA
     && ($types['recipient_email'] ?? '') === 'varchar(254)' && isset($types['next_attempt_at'], $types['sent_at'], $types['last_error'], $types['attempts'], $types['batch_id'], $types['source'], $types['language'], $types['reply_to'], $types['template']),
     json_encode($types));
 $indexes = $db->fetchFirstColumn('SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY INDEX_NAME', [$dbName, 'mail_outbox']);
-check('A7 the three indexes (state+due, batch, source) and the primary key', $indexes === ['idx_mail_outbox_batch', 'idx_mail_outbox_source', 'idx_mail_outbox_state_due', 'PRIMARY'], implode(', ', $indexes));
+check('A7 the four indexes (state+due, batch, source, state+sent — the throttle\'s window) and the primary key', $indexes === ['idx_mail_outbox_batch', 'idx_mail_outbox_source', 'idx_mail_outbox_state_due', 'idx_mail_outbox_state_sent', 'PRIMARY'], implode(', ', $indexes));
 $fks = $db->fetchFirstColumn('SELECT REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL', [$dbName, 'mail_outbox']);
 check('A8 NO foreign key — the source reference is opaque', $fks === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A9 a second migrate is a no-op', $code === 0 && str_contains($out, 'Already at the latest version'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Mailing\\Migrations']);
-check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 4, trim($out));
+check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 5, trim($out));
 check('A11 the migrations are expand-only: no DROP outside down()', (function () use ($package): bool {
     foreach (glob($package . '/res/migrations/Version*.php') as $file) {
         $s = (string) file_get_contents($file);
@@ -457,7 +463,7 @@ $clock     = function () use (&$clockNow): \DateTimeImmutable { return $clockNow
 $repo      = fn(): OutboxMailRepository => DI::getUnifiedEntityManager()->getRepository(OutboxMail::class);
 $job       = function (?OutboxSettings $with = null, ?Mailer $withMailer = null) use (&$mailer, $settings, $providers, $clock, $repo): MailOutboxJob {
     $s = $with ?? $settings;
-    return new MailOutboxJob(new OutboxSender($repo(), $providers, $withMailer ?? $mailer, $s), $repo(), $s, $clock);
+    return new MailOutboxJob(new OutboxSender($repo(), $providers, $withMailer ?? $mailer, $s, $clock), $repo(), $s, $clock);
 };
 $context = fn(?array $cursor = null, int $budget = 50) => new JobContext('mail-outbox', [], $cursor, 1, time() + $budget, new AuthUser(['id' => 'cron', 'user_name' => 'cron:mail-outbox', 'roles' => [AuthRole::CRON_JOB], 'realm' => AuthUser::REALM_CRON]));
 $service   = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
@@ -469,8 +475,9 @@ $service->queueBatch($drafts, 'max.muster');
 // The rows were created «now»; the clock runs a second ahead so they are due.
 $clockNow = new \DateTimeImmutable('+1 second');
 $r1 = $job()->run($context());
-check('E1 the first slice sends exactly batchSize (10) and asks again in pauseSeconds (60) — the old system\'s rhythm',
-    count($transport->sent) === 10 && $r1->wantsMore() && $r1->getNotBefore() === 60 && $count("state = 'sent'") === 10 && $count("state = 'queued'") === 15,
+// The window (MAILING-THROTTLE-001): sent_at holds whole seconds and rounds up — pauseSeconds + 1.
+check('E1 the first slice sends exactly batchSize (10) and asks again when the window frees (pauseSeconds 60 + 1) — the old system\'s rhythm',
+    count($transport->sent) === 10 && $r1->wantsMore() && $r1->getNotBefore() === 61 && $count("state = 'sent'") === 10 && $count("state = 'queued'") === 15,
     $r1->getNote() . ' / ' . $r1->getNotBefore());
 check('E2 the cursor carries running totals only (state lives in mail_outbox)', $r1->getCursor() === ['sent' => 10, 'retry' => 0, 'failed' => 0] && str_contains($r1->getNote(), '10 sent'), json_encode($r1->getCursor()));
 $first = $transport->sent[0];
@@ -479,18 +486,20 @@ check('E3 the sender is the mail config\'s identity (Mailer default From), the r
     substr($first['data'], 0, 300));
 check('E4 the text half is derived from the HTML at send time (multipart/alternative, the link kept)',
     str_contains($first['data'], 'multipart/alternative') && str_contains(quoted_printable_decode($first['data']), 'Mehr (https://example.ch/x)'));
+$clockNow = $clockNow->modify('+61 seconds');   // the runner wakes the entry when the window has freed
 $r2 = $job()->run($context($r1->getCursor()));
+$clockNow = $clockNow->modify('+61 seconds');
 $r3 = $job()->run($context($r2->getCursor()));
 check('E5 slice 2 sends the next 10, slice 3 the last 5 and is DONE (the queue entry finishes)',
     count($transport->sent) === 25 && $r2->wantsMore() && $r3->isDone() && $count("state = 'sent'") === 25 && str_contains($r3->getNote(), 'outbox empty (total 25 sent'), $r3->getNote());
 check('E6 every sent row: sent_at set, next_attempt_at cleared, attempts 1, no error', $count("state = 'sent' AND sent_at IS NOT NULL AND next_attempt_at IS NULL AND attempts = 1 AND last_error = ''") === 25);
 $transport->sent = [];
 $service->queueBatch([$drafts[0], $drafts[1], $drafts[2]], 'max.muster');
-$clockNow = new \DateTimeImmutable('+1 second');
+$clockNow = $clockNow->modify('+61 seconds');   // the clock only moves forward: slice 3 was sent at +122 s
 $small = $job(new OutboxSettings(batchSize: 2, pauseSeconds: 30))->run($context());
-check('E7 batchSize / pauseSeconds are honoured as configured (2 per slice, 30 s)', count($transport->sent) === 2 && $small->wantsMore() && $small->getNotBefore() === 30);
+check('E7 batchSize / pauseSeconds are honoured as configured (2 per slice, the window frees in 30 + 1 s)', count($transport->sent) === 2 && $small->wantsMore() && $small->getNotBefore() === 31, (string) $small->getNotBefore());
 $noTime = $job()->run($context(null, 3));
-check('E8 JobContext::hasTimeLeft() is asked before each mail: a slice without budget sends nothing and pauses', count($transport->sent) === 2 && $noTime->wantsMore() && $noTime->getNotBefore() === 60);
+check('E8 JobContext::hasTimeLeft() is asked before each mail: a slice without budget sends nothing; the window (10 / 60 s) has room, so the next pass goes on (notBefore 0)', count($transport->sent) === 2 && $noTime->wantsMore() && $noTime->getNotBefore() === 0, (string) $noTime->getNotBefore());
 $job()->run($context());
 $db->executeStatement('DELETE FROM mail_outbox');
 $transport->sent = [];
@@ -1174,6 +1183,104 @@ fclose($smtpPipes[1]);
 proc_terminate($smtp);
 proc_close($smtp);
 $db->executeStatement('DELETE FROM mail_outbox');
+
+// ── T. the throttle is a sliding window over what was SENT (MAILING-THROTTLE-001) ──
+
+echo "T. The sliding window: at most batchSize mails in any pauseSeconds (MAILING-THROTTLE-001)\n";
+$em        = $wireDi();
+$service   = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
+$transport->sent     = [];
+$transport->failWith = null;
+$w         = new OutboxSettings(batchSize: 3, pauseSeconds: 180);   // «3 alle 3 Minuten»
+$tN        = 0;
+$queueN    = function (int $n, string $tag) use ($service, &$tN): void {
+    $d = [];
+    for ($i = 0; $i < $n; $i++) {
+        $tN++;
+        $d[] = OutboxDraft::text("{$tag}{$tN}@example.ch", 'Fenster', 'Hallo');
+    }
+    $service->queueBatch($d, 'max.muster');
+};
+$wSent     = fn(string $tag): int => (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE state = 'sent' AND recipient_email LIKE ?", [$tag . '%']);
+// A clock of whole seconds, a day ahead: every row queued «now» is due, and it only moves forward.
+$t0        = new \DateTimeImmutable(date('Y-m-d H:i:s', time() + 86400));
+$at        = function (int $s) use (&$clockNow, $t0): void { $clockNow = $t0->modify("+{$s} seconds"); };
+
+$queueN(3, 'tw');
+$at(0);
+$w1 = $job($w)->run($context());
+check('T1 three mails, the window empty: all three go out and the outbox is DONE (the entry finishes)', $wSent('tw') === 3 && $w1->isDone(), $w1->getNote());
+$queueN(2, 'tw');                   // queued right after the outbox emptied — a fresh entry from ensureJobQueued()
+$at(20);
+$w2 = $job($w)->run($context());
+check('T2 a FRESH entry 20 s later finds the window full: nothing sent, nothing failed, again with notBefore = until the oldest send leaves (180 + 1 − 20 = 161) — not the next runner pass',
+    $wSent('tw') === 3 && $w2->wantsMore() && $w2->getNotBefore() === 161 && str_contains($w2->getNote(), 'window full')
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE recipient_email LIKE 'tw%' AND state = 'queued' AND attempts = 0") === 2, $w2->getNote() . ' / ' . $w2->getNotBefore());
+$at(180);
+$w3 = $job($w)->run($context());
+check('T3 at exactly pauseSeconds the stored second still counts (sent_at rounds up): nothing sent, again in 1 s (at least 1)', $wSent('tw') === 3 && $w3->wantsMore() && $w3->getNotBefore() === 1, (string) $w3->getNotBefore());
+$at(181);
+$w4 = $job($w)->run($context());
+check('T4 once the window has freed the waiting two go out and the outbox is done', $wSent('tw') === 5 && $w4->isDone(), $w4->getNote());
+
+// A refilling caller — the newsletter's chunk pacing: every minute it tops its mails up to batchSize,
+// and every runner pass a slice runs (the worst case: a fresh entry each time, no notBefore honoured).
+$tN = 0;
+for ($m = 0; $m < 15; $m++) {
+    $at(1000 + 60 * $m);
+    $waitingTr = (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE recipient_email LIKE 'tr%' AND state = 'queued'");
+    if ($waitingTr < $w->batchSize) {
+        $queueN($w->batchSize - $waitingTr, 'tr');
+    }
+    $job($w)->run($context());
+}
+$times = array_map('strtotime', $db->fetchFirstColumn("SELECT sent_at FROM mail_outbox WHERE recipient_email LIKE 'tr%' AND state = 'sent' ORDER BY sent_at"));
+$worst = 0;
+foreach ($times as $s) {
+    $worst = max($worst, count(array_filter($times, fn(int $u) => $u >= $s && $u < $s + 180)));
+}
+check('T5 a caller refilling every minute over 15 passes: never more than batchSize (3) within any 180 s — 12 sent (passes 0, 4, 8, 12), not 45 (3 per pass, the gap before 2026-12-05)',
+    $worst === 3 && count($times) === 12, 'worst ' . $worst . ', sent ' . count($times));
+$db->executeStatement("DELETE FROM mail_outbox WHERE state = 'queued'");   // the caller's last top-up, still waiting
+
+$at(5000);
+$queueN(1, 'tl');
+$l1 = $job($w)->run($context());
+$at(5010);
+$queueN(1, 'tl');
+$l2 = $job($w)->run($context());
+check('T6 a lone mail goes out at once while the window has room — also a second one 10 s later (2 of 3 places used)', $wSent('tl') === 2 && $l1->isDone() && $l2->isDone(), $l1->getNote() . ' / ' . $l2->getNote());
+
+$at(6000);
+$queueN(7, 'tz');
+$zero = new OutboxSettings(batchSize: 3, pauseSeconds: 0);
+$z1 = $job($zero)->run($context());
+$z2 = $job($zero)->run($context());   // the same second: no window
+$z3 = $job($zero)->run($context());
+check('T7 pauseSeconds 0 is unchanged: batchSize (3) per slice, again at once (notBefore 0), no window — 3, 3, 1 within the same second, then done',
+    $wSent('tz') === 7 && $z1->wantsMore() && $z1->getNotBefore() === 0 && $z2->wantsMore() && $z3->isDone(), $z1->getNotBefore() . ' / ' . $z3->getNote());
+
+$at(7000);
+$queueN(3, 'tf');
+$transport->failWith = '451 4.7.1 Try again later';
+$f1 = $job($w)->run($context());   // three attempts, each refused for now → retry in 5 min (7300)
+$transport->failWith = null;
+check('T8 retries: three refused attempts keep the backoff (next attempt in 5 min) and the job waits for it (300 s), not less than pauseSeconds',
+    $wSent('tf') === 0 && (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE recipient_email LIKE 'tf%' AND state = 'queued' AND attempts = 1") === 3 && $f1->getNotBefore() === 300, (string) $f1->getNotBefore());
+$at(7250);
+$queueN(3, 'tg');
+$f2 = $job($w)->run($context());
+check('T9 … before the retries are due the window has room: three fresh mails go out, the retries stay untouched (backoff), the job waits for the window (181 s)',
+    $wSent('tg') === 3 && $wSent('tf') === 0 && (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE recipient_email LIKE 'tf%' AND attempts = 1") === 3 && $f2->getNotBefore() === 181, (string) $f2->getNotBefore());
+$at(7300);
+$f3 = $job($w)->run($context());
+check('T10 … the retries are DUE but the window is full: nothing sent, again when it frees (7250 + 181 − 7300 = 131)', $wSent('tf') === 0 && $f3->getNotBefore() === 131, (string) $f3->getNotBefore());
+$at(7431);
+$f4 = $job($w)->run($context());
+check('T11 … once it has freed the three retries go out (attempt 2), the outbox is done', $wSent('tf') === 3 && $f4->isDone()
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE recipient_email LIKE 'tf%' AND attempts = 2") === 3, $f4->getNote());
+$db->executeStatement('DELETE FROM mail_outbox');
+$transport->sent = [];
 
 // ── M. source guards ─────────────────────────────────────────────────────
 

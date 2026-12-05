@@ -22,7 +22,8 @@ use Z77\Shared\Mail\SmtpReplyException;
  * send through the `Mailer` (transport and SENDER from the mail config — the
  * installation's identity, as for the form mails), record the outcome:
  *
- *   - delivered to the transport → `sent`;
+ *   - delivered to the transport → `sent`, `sent_at` = now (the optional
+ *     `$clock`, the job's test seam) — the throttle's window counts it;
  *   - the row can never be sent (an address or header `Message` refuses — only
  *     possible for a row written around the service) → `failed` at once;
  *   - the SMTP server refused THIS mail for good — a 5xx to `RCPT TO` or to the
@@ -46,6 +47,7 @@ final class OutboxSender
         private AttachmentProviders $providers,
         private Mailer $mailer,
         private OutboxSettings $settings,
+        private ?\Closure $clock = null,
     ) {
     }
 
@@ -97,7 +99,9 @@ final class OutboxSender
             return self::RETRY;
         }
 
-        $this->mails->markSent($id, new \DateTimeImmutable());
+        // `sent_at` is the moment the transport accepted the mail — the throttle's sliding window
+        // counts it (MAILING-THROTTLE-001); the clock is the job's seam, real time otherwise.
+        $this->mails->markSent($id, $this->clock !== null ? ($this->clock)() : new \DateTimeImmutable());
 
         return self::SENT;
     }

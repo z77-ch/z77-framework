@@ -39,8 +39,8 @@ return [
     // (e.g. `<?php return ['batchSize' => 20];`), merged over these by
     // `Outbox\OutboxSettings::fromModules()`.
     'outbox' => [
-        'batchSize'    => 10,           // mails per job slice
-        'pauseSeconds' => 60,           // wait after a slice while mails remain
+        'batchSize'    => 10,           // mails sent at most within any `pauseSeconds`
+        'pauseSeconds' => 60,           // the sliding window over the sent mails (0 = none, MAILING-THROTTLE-001)
         'maxAttempts'  => 3,            // attempts per mail before «fehlgeschlagen»
         'retryMinutes' => [5, 15, 60],  // wait after the 1st, 2nd, 3rd failure (last repeats)
     ],

@@ -56,6 +56,7 @@ use Z77\Shared\Attributes\Entity;
 #[ORM\Index(name: 'idx_mail_outbox_state_due', columns: ['state', 'next_attempt_at'])]
 #[ORM\Index(name: 'idx_mail_outbox_batch', columns: ['batch_id'])]
 #[ORM\Index(name: 'idx_mail_outbox_source', columns: ['source'])]
+#[ORM\Index(name: 'idx_mail_outbox_state_sent', columns: ['state', 'sent_at'])]
 class OutboxMail
 {
     public const STATE_QUEUED    = 'queued';

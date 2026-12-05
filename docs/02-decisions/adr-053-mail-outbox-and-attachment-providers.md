@@ -160,3 +160,26 @@ Rejected: the identity as the From address (fails DMARC at the receiver, MAIL-SP
 identities in a settings store of their own (they are the person's, like his name and initials);
 an identity typed per send (no record of what the user may sign with; the server could not check
 it).
+
+## Addendum 2026-12-05 — the throttle is a sliding window (owner)
+
+A client project measured about 1200 mails per hour against a configured 20 per 180 s (its hoster
+caps the account at 500 per hour). Decision 4 throttled only between slices of ONE job entry: the
+job ended `done` as soon as the outbox was empty, and the next write queued a fresh entry
+(`ensureJobQueued()`) without `notBefore`, which ran at the next runner pass. A caller that queues
+in portions (the newsletter, ADR-062) or document mails queued right after the outbox emptied got
+one batch per runner pass.
+
+1. **At most `batchSize` mails are sent in ANY window of `pauseSeconds`**, counted over the mails
+   actually sent (`state` `sent`, `sent_at`; index `idx_mail_outbox_state_sent`). A slice sends at
+   most `batchSize` minus the mails of the window; a full window sends nothing.
+2. While mails wait the job never ends `done`: `again(notBefore)` until a place in the window frees
+   (whole-second `sent_at` → the window counts inclusively, plus one second), or until the next
+   retry (at most `MAX_IDLE_WAIT`), or `pauseSeconds` after a temporary refusal in the slice.
+3. A fresh entry finding the window full sends nothing and re-schedules itself — the guarantee lives
+   in the job, not in the callers; `ensureJobQueued()` is unchanged.
+4. A lone mail with room in the window goes out at once. `pauseSeconds` 0 keeps «no window».
+   `OutboxSettings::rateText()` («20 alle 3 Minuten») is now exact.
+
+Rejected: a fixed pause after the last sent mail (also delays a lone invoice by up to `pauseSeconds`);
+a `notBefore` computed by every caller (each caller would have to know the window).

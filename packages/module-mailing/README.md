@@ -18,7 +18,8 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 - **`Entities\OutboxMail`** (Doctrine, table `mail_outbox`) — one row per recipient: the rendered
   subject, HTML and text, the attachments as `type:id` references, `source`, `batchId`, the
   sender identity («Senden als»: display name + Reply-To), state, attempts, last error.
-- **`Jobs\MailOutboxJob`** (`mail-outbox`) — per pass up to `batchSize` due mails, then a pause;
+- **`Jobs\MailOutboxJob`** (`mail-outbox`) — never more than `batchSize` mails within any
+  `pauseSeconds` (a sliding window over the mails actually sent, whoever queued them);
   a failed attempt is retried after `retryMinutes`, after `maxAttempts` the mail is `failed`; an
   invalid address fails at once; a mail found still `sending` after a crash is marked failed and
   never re-sent automatically. Without a configured mail account the job waits and touches

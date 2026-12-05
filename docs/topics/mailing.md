@@ -1,11 +1,11 @@
 # mailing
 
-2026-11-20
+2026-12-05
 
 ## entry
 
 1. `packages/module-mailing/src/Outbox/OutboxService.php` — the ONE way into the outbox: `queue()` / `queueBatch()` (validate all, one transaction, one batch id, queue the job), `retry()`, `cancel()`, `counts()`
-2. `packages/module-mailing/src/Jobs/MailOutboxJob.php` — the `mail-outbox` job: one slice = up to `batchSize` due mails, then `again(…, notBefore: pauseSeconds)` or `done`
+2. `packages/module-mailing/src/Jobs/MailOutboxJob.php` — the `mail-outbox` job: one slice = as many due mails as the sliding window has room for (at most `batchSize` sent in any `pauseSeconds`), then `again(…, notBefore: until the window frees / the next retry)` or `done`
 3. `packages/module-mailing/src/Attachments/AttachmentProviders.php` — the attachment-provider registry (`mailAttachments`, type => class), resolved at send time
 
 ## file map
@@ -38,6 +38,7 @@ SOURCE=/packages/module-mailing/res/view/templates/Backend/OutboxController/list
 SOURCE=/packages/module-mailing/res/view/templates/Backend/Guide/emailFlow.help.tpl.php
 SOURCE=/packages/module-mailing/res/migrations/Version20261022170000.php
 SOURCE=/packages/module-mailing/res/migrations/Version20261023100000.php
+SOURCE=/packages/module-mailing/res/migrations/Version20261205100000.php
 SOURCE=/packages/module-mailing/data/framework/routing/navigation.d/module-mailing.json
 SOURCE=/packages/module-backend/src/Ui/Controllers/Service/OutboxController.php
 SOURCE=/packages/module-backend/src/Ui/Config/Service/outboxControllerConfig.inc.php
@@ -62,6 +63,7 @@ The outbox is the shared base for every mail that goes out in numbers (step 2 of
 - **What went out for a source** (`OutboxMailRepository::deliveriesOf(list<source>)`, step 3, 2026-10-22): plain rows (`to`, `state`, `created_at`, `sent_at`, `batch_id`, `created_by`, since 2026-10-23 `sender` / `sender_email`, since 2026-10-24 `attachments` — the references the mail was queued with, so a document module tells WHICH version went out: debtor's `invoice-pdf:<id>@<revision>`, ADR-054 decision 21) per source, one indexed query — how a document module shows «per E-Mail an … gesendet am …» without knowing the entity. Read-only; the state changes stay the transitions'.
 - **State changes are conditional UPDATEs** (`OutboxMailRepository`): the row's state is the lock; a cancel and the job's claim cannot both win. Read a row again with `fresh()` after a transition.
 - **The job is queued on write, not scheduled.** `OutboxService::ensureJobQueued()` after every write that adds work; no `defaultSchedule` (an idle schedule would print on every pass — cron mails output).
+- **The throttle is a sliding window over what was SENT** (MAILING-THROTTLE-001, owner 2026-12-05 «gleitendes Fenster»): at most `batchSize` mails in ANY `pauseSeconds` — whoever queues, however often, however many job entries. A slice counts the mails `sent` within the last `pauseSeconds` (`OutboxMailRepository::sentSince()`, index `idx_mail_outbox_state_sent`) and sends at most the rest; a full window → `again(notBefore: until a place frees)`, never `done` while mails wait. A lone mail with room goes out at once; `pauseSeconds` 0 = no window (`batchSize` per pass). `sent_at` holds whole seconds and rounds up: a place frees at `sent_at` + `pauseSeconds` + 1.
 - **Settings in ONE place:** module config `outbox` → `batchSize` 10, `pauseSeconds` 60, `maxAttempts` 3, `retryMinutes` [5, 15, 60]; a project's deviation in `override/z77/module/mailing/src/App/Config/outboxConfig.inc.php` (`OutboxSettings::fromModules()`, merged key by key, clamped).
 
 ## flow
@@ -78,12 +80,17 @@ caller (step 3: a document send action; step 4: the newsletter)
 cron → vendor/bin/z77-run → JobRunner → MailOutboxJob::run(context)   [job lock held]
   failInterrupted()            rows still 'sending' → failed («Versand unterbrochen …»)
   mailer not configured        → again(notBefore: 900), rows untouched
-  dueIds(now, batchSize) → per id, while hasTimeLeft():
+  room = batchSize − sentSince(now − pauseSeconds)      [the sliding window; pauseSeconds 0 → batchSize]
+  room ≤ 0 → nothing sent
+  dueIds(now, room) → per id, while hasTimeLeft():
        claim (queued → sending, conditional) → Message (to, from-name + reply-to of the identity | reply-to, subject, text|derived, html)
        → attachments: AttachmentProviders::resolve(type:id) → Mailer::send (From from config)
        → markSent | markRetry(next = now + retryMinutes[n]) | markFailed (maxAttempts, or never sendable)
   waiting = 0   → done
-  else          → again(totals, notBefore: pauseSeconds, or until the next retry ≤ 300 s)
+  else          → again(totals, notBefore: the longest of
+                     window full → until a place frees (sent_at + pauseSeconds + 1, ≥ 1 s), room → 0
+                     no mail due → until the next retry (≤ 300 s)
+                     a «try later» in this slice → pauseSeconds)
 ```
 
 ## attachment-provider contract
@@ -112,7 +119,7 @@ final class InvoicePdfAttachment implements \Z77\Module\Mailing\Attachments\Atta
 | Route | `/backend/service/outbox/list` — host `module-backend` `Service/OutboxController` (`use OutboxControllerTrait`), layout `Service/outboxControllerConfig.inc.php` → `OutboxLayout::config()`; role ADMIN (module default, no deviation) |
 | List | standard list `OutboxListing` (state icon → window · ⋮ · Erstellt · Empfänger · Betreff · Quelle · Status · Versuche · Fehler), tabs Wartend · Gesendet · Fehlgeschlagen · Alle (extra `view`), 50 per page, fetch region `outbox-find-list`; action cell empty. «Status» = the state badge, a sent mail with its time («gesendet 23.10. 08:05»); the queue time is «Erstellt», a failure's reason «Fehler» |
 | One send run (owner 2026-10-23) | `?batch=<32 hex>` — the PATTERN extra `batch` (listing.md, `OutboxSearch::BATCH_PATTERN`, `m.batch_id = ?` on `idx_mail_outbox_batch`): exactly the mails of one `queueBatch()`. A send action links it as «Postausgang ansehen» through `OutboxListing::batchUrl($batch)` (`view=all`); the list shows the chip «Versand #<first 8 hex>» beside the title, its × a plain page link without the batch; the tabs keep the batch. A value off the pattern narrows nothing. The mount URL lives once: `OutboxListing::MOUNT` (the trait's `outboxBase()` default) |
-| Pace text | `OutboxSettings::rateText()` — «10 pro Minute» (`batchSize` per `pauseSeconds`; «20 alle 5 Minuten», «5 alle 30 Sekunden», «50 je Durchgang»): what a send action says after queueing, read from the ONE setting |
+| Pace text | `OutboxSettings::rateText()` — «10 pro Minute» (`batchSize` per `pauseSeconds`; «20 alle 5 Minuten», «5 alle 30 Sekunden», «50 je Durchgang»): what a send action says after queueing, read from the ONE setting; exact since the sliding window (2026-12-05) |
 | Bands (in the region) | sending not configured · job not queued → green «Versand starten» (`start`, POST) · cron heartbeat older than 15 min |
 | ⋮ menu | `actions?id=` → `.be-menu`: «Anzeigen» (window), «Erneut senden» (failed, POST `retry`), «Abbrechen» (queued, POST `cancel`); a mail being sent, sent or cancelled offers «Anzeigen» only; answers: flash («Erneut eingereiht: …», «Abgebrochen: …») + `refresh-region`; a state changed meanwhile → an error naming why |
 | Window | `detail?id=` — read-only; headers as text («An», «Antwort an» = the identity when one signs; «Absender» = its name with the account's address; «Ausgelöst von» = `created_by` als «Name <email>» (Benutzer-Id n), 2026-10-23; «Betreff», «Sprache», «Quelle», «Vorlage», «Sendung» = the batch id, «Erstellt», «Versuche», «Nächster Versuch», «Gesendet»), attachments as references, the text half escaped in `<pre>`, the HTML half in `<iframe sandbox="" srcdoc>` |
@@ -131,12 +138,14 @@ final class InvoicePdfAttachment implements \Z77\Module\Mailing\Attachments\Atta
 - When a module needs files in outbox mails → MUST implement `AttachmentProvider` and register it under `mailAttachments` in its own config (a project: `mailAttachmentsConfig.inc.php`); MUST NOT store attachment bytes or paths in `mail_outbox`, and module-mailing MUST NOT import a document module.
 - When changing a row's delivery state → MUST go through a conditional transition of `OutboxMailRepository` (`claim`, `markSent`, `markRetry`, `markFailed`, `cancel`, `requeue`, `failInterrupted`); MUST NOT persist a state change on a loaded entity (a racing writer would be overwritten). A new transition MUST call `refuseWhenRollbackOnly()` before its statement and `markTransactionRollbackOnly()` in its catch (MAILING-TX-001; `tests/module-mailing.php` P7 counts the guards).
 - When the throttle must change → MUST set it in ONE place: module config `outbox`, a project's deviation in `outboxConfig.inc.php`; MUST NOT add a second key elsewhere or `sleep()` in the job.
+- When the job decides how many mails a slice may send → MUST ask the sliding window (`sentSince()` over the last `pauseSeconds`, state `sent`) and send at most `batchSize` minus that; MUST NOT pace by the job entry (`notBefore` alone, a counter in the cursor) and MUST NOT return `done` while mails wait — a fresh entry from `ensureJobQueued()` carries no pause (MAILING-THROTTLE-001).
 - When showing a stored mail in the backend → MUST render its HTML only inside `<iframe sandbox="" srcdoc>` (escaped) and everything else as escaped text; MUST NOT insert mail HTML into the page or add an `allow-*` token to the sandbox.
 - When a mail is found `sending` at the start of a slice → MUST treat it as interrupted (`failed`, operator decides); MUST NOT re-send it automatically (it may have gone out).
 
 ## known issues
 
 - **MAILING-CRON-OUT-001** — resolved 2026-11-15 (the runner's silent pass, `jobs-and-cron.md`), entry corrected 2026-12-04: a healthy `bin/z77-run` pass prints NOTHING, also while the outbox works; only a failed job, a schedule problem or a boot failure prints, on STDERR. A cron that mails its output mails only on trouble.
+- **MAILING-THROTTLE-001** — fixed 2026-12-05 (F-14, reported by a client project): don't assume `notBefore` alone paces the outbox — before the fix the pause held only while mails kept waiting. A slice that emptied the outbox returned `done`; mails queued afterwards got a FRESH entry from `ensureJobQueued()` without `notBefore`, run at the next runner pass. A caller queueing in portions (the newsletter's chunk pacing keeps at most `batchSize` waiting and refills every minute) thus got one batch per MINUTE: measured `batchSize` 20 / `pauseSeconds` 180 → 20 at 14:04:08, the next 20 at 14:05:23, ≈ 1200/h instead of 400/h (their hoster caps the account at 500/h); document mails queued right after the outbox emptied too. Fix (owner «gleitendes Fenster»): the job counts the mails SENT within the last `pauseSeconds` (`sentSince()`, index `idx_mail_outbox_state_sent`, migration `Version20261205100000`) and sends at most `batchSize` minus that; a full window → `again(notBefore: until a place frees)`, also on a fresh entry (nothing sent, no failure, no output). `sent_at` follows the job's clock (`OutboxSender`'s optional clock seam). Verified: `tests/module-mailing.php` T1–T11, E1/E5/E7/E8 adjusted (notBefore = `pauseSeconds` + 1, the stored second rounds up; a slice out of time with room in the window → 0).
 - **MAILING-NAME-001**: don't assume the recipient name reaches the header — the kernel `Message` takes bare addresses (`To: anna@…`); `recipient_name` is shown on the screen and kept for the newsletter.
 - **MAILING-WAIT-001**: don't assume a mail queued while only retries wait goes out within a minute — the job then waits up to `MailOutboxJob::MAX_IDLE_WAIT` (300 s) between slices.
 - **MAILING-PREVIEW-001**: don't assume the HTML preview loads nothing remote — the sandbox blocks scripts, forms and navigation, not images; a mail with a remote image fetches it when the window opens (`referrerpolicy="no-referrer"` keeps the backend URL out). Our own templates carry none.

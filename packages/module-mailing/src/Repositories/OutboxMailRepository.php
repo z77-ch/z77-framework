@@ -174,6 +174,26 @@ class OutboxMailRepository extends DoctrineRepository
         ));
     }
 
+    /**
+     * The send times of the mails SENT at or after `$since`, oldest first — the
+     * throttle's sliding window (MAILING-THROTTLE-001): the job lets at most
+     * `batchSize` of them fall into any `pauseSeconds`. One query on
+     * `idx_mail_outbox_state_sent (state, sent_at)`; in normal operation the
+     * list holds at most `batchSize` entries.
+     *
+     * @return list<\DateTimeImmutable>
+     */
+    public function sentSince(\DateTimeImmutable $since): array
+    {
+        return array_map(
+            static fn($at) => new \DateTimeImmutable((string) $at),
+            $this->connection()->fetchFirstColumn(
+                'SELECT sent_at FROM ' . self::TABLE . ' WHERE state = ? AND sent_at >= ? ORDER BY sent_at ASC',
+                [OutboxMail::STATE_SENT, $since->format(self::DATETIME)]
+            )
+        );
+    }
+
     /** `queued → sending`, only while still queued and due. */
     public function claim(int $id, \DateTimeImmutable $now): bool
     {
