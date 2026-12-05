@@ -15,10 +15,23 @@
  *   D. fetch() without a session: the same bytes as a stateful envelope without feedback —
  *      a frozen client on a foreign site reads it.
  *   E. The navigation of a stateless read is resolved without the SessionManager.
- *   F. Fence: no framework action carries #[Stateless].
+ *   G. CapabilityPostAction (#[CapabilityPost], security.md «capability POST»): a marked method
+ *      takes the branch; on a class it throws; beside #[Csrf], #[CrossOriginPost], #[Stateless],
+ *      #[HttpMethod], #[Fetch], #[Page] it throws; a role other than guest throws; inside a
+ *      #[Stateless] class the marked method takes its own branch.
+ *   H. CapabilityPostGuard: GET, HEAD, POST pass; any other method 405 with Allow: GET, HEAD, POST;
+ *      no / two / a short / an empty token slug 404; a POST body other than a form 415; finish()
+ *      puts no-store on a redirect.
+ *   I. Request::enterCapabilityPost(): $_COOKIE, the Cookie header and the cookies in $_REQUEST
+ *      are gone (DeviceCookie and getCookie() read nothing).
+ *   J. The branch through the Dispatcher: inside the action no cookie, no session, no session
+ *      service; Bootstrap's order (mark before the door, all before any session service).
+ *   F. Fence (B5): the framework actions carrying #[Stateless] / #[CapabilityPost] are exactly the
+ *      named ones — the newsletter's unsubscribe page and its POST.
  *
  * Not covered (needs a web server): html() through the real stack, and that no Set-Cookie and no
- * session file come out — the client project's harness and a curl look do that.
+ * session file come out — tests/module-newsletter.php section H does that for both marks (the
+ * unsubscribe page and POST, a probe action), the client project's harness for its widget.
  *
  * Run: php tests/stateless-action.php
  */
@@ -48,15 +61,24 @@ use Z77\Core\Http\Request;
 use Z77\Core\Http\RequestMode;
 use Z77\Core\Http\Response\FetchResponse;
 use Z77\Core\Http\Response\JsonResponse;
+use Z77\Core\Http\Response\RedirectResponse;
+use Z77\Core\Http\Response\ResponseInterface;
+use Z77\Core\Libraries\CacheManager;
 use Z77\Core\Routing\Dispatcher;
+use Z77\Core\Services\CapabilityPostAction;
+use Z77\Core\Services\CapabilityPostGuard;
 use Z77\Core\Services\ModuleManager;
 use Z77\Core\Services\NavigationService;
 use Z77\Core\Services\StatelessAction;
 use Z77\Core\Services\StatelessGuard;
+use Z77\Shared\Attributes\CapabilityPost;
 use Z77\Shared\Attributes\CrossOriginPost;
 use Z77\Shared\Attributes\Csrf;
+use Z77\Shared\Attributes\Fetch;
 use Z77\Shared\Attributes\HttpMethod;
+use Z77\Shared\Attributes\Page;
 use Z77\Shared\Attributes\Stateless;
+use Z77\Shared\Auth\DeviceCookie;
 
 if (!defined('DEBUG')) {
     define('DEBUG', false);
@@ -276,10 +298,307 @@ try {
 $check('E1 resolveNavigation(refMemory: false) needs no SessionManager', !$threw);
 $check('E2 … and still resolves the current entry', $nav->calls === ['frontend/main/widget/list']);
 
-// ── F. Fence ──
-$section('F. Fence');
+// ── G. CapabilityPostAction ──
+$section('G. CapabilityPostAction (#[CapabilityPost])');
 
-$users = [];
+final class HarnessCapabilityController
+{
+    #[CapabilityPost]
+    public function confirmAction(): void {}
+
+    public function plainAction(): void {}
+
+    #[CapabilityPost]
+    #[Csrf]
+    public function csrfAction(): void {}
+
+    #[CapabilityPost]
+    #[CrossOriginPost]
+    public function doorAction(): void {}
+
+    #[CapabilityPost]
+    #[Stateless]
+    public function statelessAction(): void {}
+
+    #[CapabilityPost]
+    #[HttpMethod('POST')]
+    public function methodAction(): void {}
+
+    #[CapabilityPost]
+    #[HttpMethod('GET', 'HEAD', 'POST')]
+    public function allMethodsAction(): void {}
+
+    #[CapabilityPost]
+    #[Fetch]
+    public function fetchAction(): void {}
+
+    #[CapabilityPost]
+    #[Page]
+    public function pageAction(): void {}
+}
+
+#[CapabilityPost]
+final class HarnessCapabilityOnClassController
+{
+    public function confirmAction(): void {}
+}
+
+#[Stateless]
+final class HarnessStatelessWithCapabilityController
+{
+    public function pageAction(): void {}
+
+    #[CapabilityPost]
+    public function confirmAction(): void {}
+}
+
+$handlerFor = function (string $class, string $method) use ($modules): ControllerHandler {
+    $handler = new ControllerHandler($modules([]));
+    foreach ([
+        'currentModule'              => 'frontend',
+        'currentGroup'               => 'main',
+        'currentControllerClassName' => $class,
+        'currentActionMethod'        => $method,
+    ] as $p => $v) {
+        (new ReflectionProperty(ControllerHandler::class, $p))->setValue($handler, $v);
+    }
+    return $handler;
+};
+$capability = fn(string $class, string $method, array $config = []): bool
+    => CapabilityPostAction::applies($handlerFor($class, $method), $modules($config));
+
+$check('G1 #[CapabilityPost] on a method marks it', $capability(HarnessCapabilityController::class, 'confirmAction'));
+$check('G2 an unmarked method → false; a missing one → false (its 404)',
+    !$capability(HarnessCapabilityController::class, 'plainAction') && !$capability(HarnessCapabilityController::class, 'nopeAction'));
+$check('G3 on a CLASS it throws (one method, never a controller) — for every action of it, a missing one too',
+    $throws(fn() => $capability(HarnessCapabilityOnClassController::class, 'confirmAction'))
+    && $throws(fn() => $capability(HarnessCapabilityOnClassController::class, 'nopeAction')));
+$check('G4 … with #[Csrf] throws', $throws(fn() => $capability(HarnessCapabilityController::class, 'csrfAction')));
+$check('G5 … with #[CrossOriginPost] throws', $throws(fn() => $capability(HarnessCapabilityController::class, 'doorAction')));
+$check('G6 … with #[Stateless] throws — from both readers',
+    $throws(fn() => $capability(HarnessCapabilityController::class, 'statelessAction'))
+    && $throws(fn() => $applies(HarnessCapabilityController::class, 'statelessAction')));
+$check('G7 … with an #[HttpMethod] throws, also one naming exactly GET, HEAD, POST (the mark defines the methods)',
+    $throws(fn() => $capability(HarnessCapabilityController::class, 'methodAction'))
+    && $throws(fn() => $capability(HarnessCapabilityController::class, 'allMethodsAction')));
+$check('G8 … with #[Fetch] or #[Page] throws (the branch serves both modes)',
+    $throws(fn() => $capability(HarnessCapabilityController::class, 'fetchAction'))
+    && $throws(fn() => $capability(HarnessCapabilityController::class, 'pageAction')));
+$check('G9 a role other than guest throws (module, controller, action)',
+    $throws(fn() => $capability(HarnessCapabilityController::class, 'confirmAction', ['moduleRole' => 'admin']))
+    && $throws(fn() => $capability(HarnessCapabilityController::class, 'confirmAction',
+        ['controllers' => ['main' => ['HarnessCapabilityController' => ['controllerRole' => 'member']]]]))
+    && $throws(fn() => $capability(HarnessCapabilityController::class, 'confirmAction',
+        ['controllers' => ['main' => ['HarnessCapabilityController' => ['actions' => ['confirmAction' => 'editor']]]]])));
+$check('G10 a protected module whose action is opened to guest → true',
+    $capability(HarnessCapabilityController::class, 'confirmAction',
+        ['moduleRole' => 'admin', 'controllers' => ['main' => ['HarnessCapabilityController' => ['actions' => ['confirmAction' => 'guest']]]]]));
+$check('G11 inside a #[Stateless] class the marked method takes the capability branch (StatelessAction false), its sibling stays stateless',
+    $capability(HarnessStatelessWithCapabilityController::class, 'confirmAction')
+    && !$applies(HarnessStatelessWithCapabilityController::class, 'confirmAction')
+    && $applies(HarnessStatelessWithCapabilityController::class, 'pageAction')
+    && !$capability(HarnessStatelessWithCapabilityController::class, 'pageAction'));
+$check('G12 #[Stateless] alone still serves no POST: a writing #[HttpMethod] throws, POST on the guard is 405 (B3)',
+    $throws(fn() => $applies(HarnessStatelessWidgetController::class, 'writeAction')));
+
+// ── H. CapabilityPostGuard ──
+$section('H. CapabilityPostGuard');
+
+$token = str_repeat('a', CapabilityPostGuard::MIN_TOKEN_LENGTH);
+$capRequest = function (string $method, array $slugs, string $contentType = '') use ($requestWith, $setPrivate): Request {
+    $r = $requestWith($method);
+    $setPrivate($r, 'slugs', $slugs);
+    $_SERVER['CONTENT_TYPE'] = $contentType;
+    return $r;
+};
+$guard  = new CapabilityPostGuard();
+$status = fn(?object $answer): ?int => $answer instanceof JsonResponse ? $answer->getStatus() : null;
+$reason = fn(?object $answer): string => $answer === null ? '' : (string) ($readPrivate($answer, 'data')['reason'] ?? '');
+$headersOf = fn(?object $answer): array => $answer === null ? [] : $readPrivate($answer, 'headers');
+
+$capRequest('get', [$token]);
+$check('H1 GET with one token slug passes', $guard->enforce() === null);
+$capRequest('head', [$token]);
+$check('H2 HEAD passes', $guard->enforce() === null);
+$capRequest('post', [$token], 'application/x-www-form-urlencoded; charset=UTF-8');
+$check('H3 POST with a urlencoded body passes (parameters of the type allowed)', $guard->enforce() === null);
+$capRequest('post', [$token], 'multipart/form-data; boundary=x');
+$check('H4 POST with a multipart body passes', $guard->enforce() === null);
+$methodsOk = true;
+foreach (['put', 'delete', 'options', 'patch'] as $m) {
+    $capRequest($m, [$token]);
+    $answer = $guard->enforce();
+    $methodsOk = $methodsOk && $status($answer) === 405 && $reason($answer) === 'method'
+        && ($headersOf($answer)['Allow'] ?? '') === 'GET, HEAD, POST' && ($headersOf($answer)['Cache-Control'] ?? '') === 'no-store';
+}
+$check('H5 PUT, DELETE, OPTIONS, PATCH → 405 `method` with Allow: GET, HEAD, POST, no-store', $methodsOk);
+$requestWith('post');
+$check('H6 a plain #[Stateless] action still answers a POST with 405 (Allow: GET, HEAD)',
+    ($a = (new StatelessGuard())->enforce()) instanceof JsonResponse && $a->getStatus() === 405 && ($readPrivate($a, 'headers')['Allow'] ?? '') === 'GET, HEAD');
+$slugCases = [
+    'no slug'              => [],
+    'two slugs'            => [$token, $token],
+    'a short slug (31)'    => [substr($token, 1)],
+    'an empty slug'        => [''],
+];
+$slugOk = [];
+foreach ($slugCases as $label => $slugs) {
+    $capRequest('post', $slugs, 'application/x-www-form-urlencoded');
+    $answer = $guard->enforce();
+    if ($status($answer) !== 404 || $reason($answer) !== 'not_found') {
+        $slugOk[] = $label;
+    }
+    $capRequest('get', $slugs);
+    if ($status($guard->enforce()) !== 404) {
+        $slugOk[] = $label . ' (GET)';
+    }
+}
+$check('H7 no slug / two slugs / a slug under ' . CapabilityPostGuard::MIN_TOKEN_LENGTH . ' characters / an empty one → 404 `not_found` on POST and GET' . ($slugOk === [] ? '' : ': ' . implode(', ', $slugOk)), $slugOk === []);
+$check('H8 the minimum is 32 and the newsletter token shape (`{id}.{43 base64url}`) is at least 45 — always above it',
+    CapabilityPostGuard::MIN_TOKEN_LENGTH === 32 && strlen('1.' . str_repeat('A', 43)) === 45);
+$typeOk = [];
+foreach (['application/json', 'text/plain', ''] as $type) {
+    $capRequest('post', [$token], $type);
+    $answer = $guard->enforce();
+    if ($status($answer) !== 415 || $reason($answer) !== 'content_type') {
+        $typeOk[] = $type === '' ? '(none)' : $type;
+    }
+}
+$capRequest('get', [$token], 'application/json');
+$check('H9 a POST body other than a form (JSON, text, none) → 415 `content_type`; a GET is not asked for one' . ($typeOk === [] ? '' : ': ' . implode(', ', $typeOk)),
+    $typeOk === [] && $guard->enforce() === null);
+$capRequest('options', [], 'application/json');
+$check('H10 the order: method first (405 before 404 before 415)', $status($guard->enforce()) === 405);
+$capRequest('post', [], 'application/json');
+$check('H11 … then the slug (404 before 415)', $status($guard->enforce()) === 404);
+$redirect = new RedirectResponse('/abmelden/x', 303);
+$finished = $guard->finish($redirect);
+$json     = new JsonResponse(['ok' => true]);
+$check('H12 finish(): a redirect gets Cache-Control: no-store; any other answer passes unchanged',
+    $finished === $redirect && $readPrivate($redirect, 'noStore') === true && $guard->finish($json) === $json
+    && $readPrivate(new RedirectResponse('/x'), 'noStore') === false);
+unset($_SERVER['CONTENT_TYPE']);
+
+// ── I. Request::enterCapabilityPost() ──
+$section('I. Request: the cookies are dropped');
+
+$r = $requestWith('post');
+$setPrivate($r, 'statelessRoute', false);
+$_COOKIE  = ['PHPSESSID' => 'abc', 'z77_backend_device' => 'sel.val'];
+$_SERVER['HTTP_COOKIE'] = 'PHPSESSID=abc; z77_backend_device=sel.val';
+$_GET     = ['q' => '1'];
+$_POST    = ['List-Unsubscribe' => 'One-Click'];
+$_REQUEST = $_GET + $_POST + $_COOKIE;
+$check('I1 before: not stateless, the cookies readable', !$r->isStateless() && !$r->isCapabilityPost() && $r->getCookie('PHPSESSID') === 'abc');
+$r->enterCapabilityPost();
+$check('I2 after enterCapabilityPost(): stateless, a capability POST, neither a stateless read nor a door',
+    $r->isStateless() && $r->isCapabilityPost() && !$r->isStatelessAction() && !$r->isCrossOriginPost());
+$check('I3 … $_COOKIE empty, no Cookie header, getCookie() null, DeviceCookie::read() null',
+    $_COOKIE === [] && !isset($_SERVER['HTTP_COOKIE']) && $r->getCookie('PHPSESSID') === null
+    && (new DeviceCookie('z77_backend_device'))->read() === null);
+$check('I4 … $_REQUEST holds GET and POST only, the body untouched', $_REQUEST === ['q' => '1', 'List-Unsubscribe' => 'One-Click'] && $r->getPostParameter('List-Unsubscribe') === 'One-Click');
+$_GET = $_POST = $_REQUEST = [];
+
+// ── J. the branch through the Dispatcher ──
+$section('J. A #[CapabilityPost] action through the Dispatcher');
+
+/** What the action saw — the harness reads it after execute(). */
+final class HarnessCapabilityProbe
+{
+    public static array $seen = [];
+}
+
+final class HarnessCapabilityRunController
+{
+    public function __construct(private string $action) {}
+
+    #[CapabilityPost]
+    public function confirmAction(): void {}
+
+    public function run(): ResponseInterface
+    {
+        HarnessCapabilityProbe::$seen = [
+            'cookies'   => $_COOKIE,
+            'header'    => $_SERVER['HTTP_COOKIE'] ?? null,
+            'session'   => session_status(),
+            'sessionDi' => DI::getInstance()->has('SessionManager'),
+            'authDi'    => DI::getInstance()->has('AuthService'),
+        ];
+        return new class implements ResponseInterface {
+            public function send(): void {}
+        };
+    }
+}
+
+$r = $requestWith('post');
+$setPrivate($r, 'statelessRoute', false);
+$setPrivate($r, 'slugs', [$token]);
+$_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+$_COOKIE = ['PHPSESSID' => 'abc', 'z77_member_device' => 'sel.val'];
+$_SERVER['HTTP_COOKIE'] = 'PHPSESSID=abc; z77_member_device=sel.val';
+$runHandler = $handlerFor(HarnessCapabilityRunController::class, 'confirmAction');
+(new ReflectionProperty(ControllerHandler::class, 'currentControllerInstance'))->setValue($runHandler, new HarnessCapabilityRunController('confirmAction'));
+$di = DI::getInstance();
+$di->set('ControllerHandler', $runHandler, true);
+$di->set('NavigationService', $nav, true);
+// What Bootstrap does on this branch: the mark read, the request entered, the guard wired.
+$entered = CapabilityPostAction::applies($runHandler, $modules([]));
+if ($entered) {
+    $r->enterCapabilityPost();
+}
+$cache = new class extends CacheManager {
+    public function __construct() {}
+    public function flush(): void {}
+};
+$threw = null;
+try {
+    (new Dispatcher($cache, null, new CapabilityPostGuard(), stateless: true))->execute();
+} catch (Throwable $e) {
+    $threw = $e->getMessage();
+}
+$seen = HarnessCapabilityProbe::$seen;
+$check('J1 the POST reaches the action through the guard' . ($threw === null ? '' : ': ' . $threw), $entered && $threw === null && $seen !== []);
+$check('J2 inside the action: $_COOKIE empty and no Cookie header (sent with a session and a device cookie)',
+    ($seen['cookies'] ?? null) === [] && array_key_exists('header', $seen) && $seen['header'] === null);
+$check('J3 … no session started, no SessionManager / AuthService registered',
+    ($seen['session'] ?? null) === PHP_SESSION_NONE && ($seen['sessionDi'] ?? true) === false && ($seen['authDi'] ?? true) === false);
+$bootstrap = (string) file_get_contents(__DIR__ . '/../packages/kernel/core/src/Bootstrap.php');
+$posMark   = strpos($bootstrap, 'CapabilityPostAction::applies(');
+$posDoor   = strpos($bootstrap, 'CrossOriginPostDoor::policyFor(');
+$posEnter  = strpos($bootstrap, '$request->enterCapabilityPost()');
+$posGuard  = strpos($bootstrap, "'CapabilityPostGuard'");
+$posReturn = strpos($bootstrap, 'return $di->getDispatcher();');
+$posSess   = strpos($bootstrap, "->set('SessionManager'");
+$check('J4 Bootstrap reads the mark BEFORE the door, enters the branch and wires CapabilityPostGuard before the stateless return — all before any session service',
+    $posMark !== false && $posDoor !== false && $posEnter !== false && $posGuard !== false && $posReturn !== false && $posSess !== false
+    && $posMark < $posDoor && $posDoor < $posEnter && $posEnter < $posGuard && $posGuard < $posReturn && $posReturn < $posSess);
+$_COOKIE = [];
+unset($_SERVER['HTTP_COOKIE'], $_SERVER['CONTENT_TYPE']);
+
+// ── F. Fence ──
+$section('F. Fence — the session-free marks, named');
+
+// Every framework action that carries #[Stateless] or #[CapabilityPost] is named here (B5,
+// 2026-12-05): a new one is a decision (security.md), not a side effect of a build.
+$allowed = [
+    'Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController::pageAction #[Stateless]',
+    'Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController::confirmAction #[CapabilityPost]',
+];
+
+// A class under packages/module-<name>/src (Z77\Module\<Name>\…) — for the reflection below.
+spl_autoload_register(static function (string $class): void {
+    if (preg_match('~^Z77\\\\Module\\\\([A-Za-z0-9]+)\\\\(.+)$~', $class, $m) !== 1) {
+        return;
+    }
+    $package = 'module-' . strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $m[1]));
+    $file    = __DIR__ . '/../packages/' . $package . '/src/' . str_replace('\\', '/', $m[2]) . '.php';
+    if (is_file($file)) {
+        require $file;
+    }
+});
+
+$found = [];
+$unreadable = [];
 // Never descend into vendor/ or node_modules/: filtered afterwards, the walk alone took ~40 s.
 $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
     new RecursiveDirectoryIterator(__DIR__ . '/../packages', FilesystemIterator::SKIP_DOTS),
@@ -289,11 +608,35 @@ foreach ($it as $file) {
     if ($file->getExtension() !== 'php' || str_contains($file->getPathname(), DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)) {
         continue;
     }
-    if (preg_match('~^\s*#\[(\\\\?Z77\\\\Shared\\\\Attributes\\\\)?Stateless\b~m', (string) file_get_contents($file->getPathname())) === 1) {
-        $users[] = $file->getPathname();
+    $source = (string) file_get_contents($file->getPathname());
+    if (preg_match('~^\s*#\[(\\\\?Z77\\\\Shared\\\\Attributes\\\\)?(Stateless|CapabilityPost)\b~m', $source) !== 1) {
+        continue;
+    }
+    $namespace = preg_match('~^namespace\s+([^;\s]+)\s*;~m', $source, $ns) === 1 ? $ns[1] . '\\' : '';
+    $classOk   = preg_match('~^(?:final\s+|abstract\s+)*class\s+(\w+)~m', $source, $cl) === 1;
+    $fqcn      = $classOk ? $namespace . $cl[1] : '';
+    if (!$classOk || !class_exists($fqcn)) {
+        $unreadable[] = $file->getPathname();
+        continue;
+    }
+    $ref = new ReflectionClass($fqcn);
+    foreach ([Stateless::class => '#[Stateless]', CapabilityPost::class => '#[CapabilityPost]'] as $attribute => $name) {
+        if ($ref->getAttributes($attribute) !== []) {
+            $found[] = $fqcn . ' (class) ' . $name;
+        }
+        foreach ($ref->getMethods() as $method) {
+            if ($method->getDeclaringClass()->getName() === $fqcn && $method->getAttributes($attribute) !== []) {
+                $found[] = $fqcn . '::' . $method->getName() . ' ' . $name;
+            }
+        }
     }
 }
-$check('F1 no framework action carries #[Stateless]' . ($users === [] ? '' : ': ' . implode(', ', $users)), $users === []);
+sort($found);
+$expected = $allowed;
+sort($expected);
+$check('F1 the framework actions with #[Stateless] / #[CapabilityPost] are exactly the named ones (the newsletter\'s unsubscribe page and POST)'
+    . ($found === $expected ? '' : ': found ' . implode(', ', $found)), $found === $expected);
+$check('F2 every file carrying such a mark could be read by reflection' . ($unreadable === [] ? '' : ': ' . implode(', ', $unreadable)), $unreadable === []);
 
 echo "\n{$passed} passed, {$failures} failed\n";
 exit($failures === 0 ? 0 : 1);

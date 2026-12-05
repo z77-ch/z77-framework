@@ -1,6 +1,6 @@
 # security
 
-2026-11-20
+2026-12-05
 
 ## entry
 
@@ -56,6 +56,13 @@ SOURCE=/tests/file-delivery-policy.php
 SOURCE=/tests/file-delivery-browser.php
 SOURCE=/tests/state-changing-get.php
 SOURCE=/tests/form-post-csrf.php
+SOURCE=/packages/kernel/shared/src/Attributes/Stateless.php
+SOURCE=/packages/kernel/shared/src/Attributes/CapabilityPost.php
+SOURCE=/packages/kernel/core/src/Services/StatelessAction.php
+SOURCE=/packages/kernel/core/src/Services/StatelessGuard.php
+SOURCE=/packages/kernel/core/src/Services/CapabilityPostAction.php
+SOURCE=/packages/kernel/core/src/Services/CapabilityPostGuard.php
+SOURCE=/tests/stateless-action.php
 SOURCE=/tests/support/real-flow-server.php
 RUNTIME=/skeleton/config/client/auth.inc.php
 RUNTIME=/skeleton/config/client/securityHeaders.inc.php
@@ -237,14 +244,19 @@ widget sets no cookie). An anonymous READ runs without a session: no `session_st
 `Set-Cookie`, no session file, no page cache, no language session, no visit count, errors as JSON.
 
 **One mark, `#[Stateless]`** (`Z77\Shared\Attributes`), on a method or on a class. On a class it
-covers every action of the controller and its «action not found» answer. One key is enough: the
-mark takes capabilities away, it opens nothing. `StatelessAction::applies()` reads it in Bootstrap
-after the route lock, at the same place as the cross-origin door, and THROWS when the action's
-required role is not `guest` (the branch has no AccessGuard and no login check), or when the same
-method also carries `#[CrossOriginPost]`, `#[Csrf]` or an `#[HttpMethod]` that allows a write. A
-`#[CrossOriginPost]` method inside a marked class takes the door's branch. `StatelessGuard`
-answers every method but GET / HEAD with 405 (`Allow: GET, HEAD`). The framework ships no
-stateless action (fence: `tests/stateless-action.php` F).
+covers every action of the controller and its «action not found» answer. One key is enough for
+`#[Stateless]` itself: it takes capabilities away (session, cookie, write methods) and opens no
+method a guest could not already use. Its sibling `#[CapabilityPost]` ([below](#capability-post-2026-12-05))
+is different: it ALSO opens a write — a POST without a session CSRF check — and is therefore
+method-only, checked structurally and named in the fence. `StatelessAction::applies()` reads
+`#[Stateless]` in Bootstrap after the route lock, at the same place as the cross-origin door, and
+THROWS when the action's required role is not `guest` (the branch has no AccessGuard and no login
+check), or when the same method also carries `#[CrossOriginPost]`, `#[CapabilityPost]`, `#[Csrf]` or
+an `#[HttpMethod]` that allows a write. A `#[CrossOriginPost]` or `#[CapabilityPost]` method inside a
+marked class takes its own branch. `StatelessGuard` answers every method but GET / HEAD with 405
+(`Allow: GET, HEAD`). The framework ships exactly one stateless action, the newsletter's
+unsubscribe page `UnsubscribeController::pageAction` (ADR-062 decision 10); the fence
+(`tests/stateless-action.php` F1) names it and fails on any other.
 
 **Every helper works, with a session-free context.** `html()` renders as usual — layout, a
 fragment in fetch mode, navigation (resolved without the session's ref memory), language, site,
@@ -261,6 +273,63 @@ owner is an action WITHOUT the mark (on a controller that is not marked), or it 
 signed token. There is deliberately no «a session when a cookie comes»: it would make «maybe a
 session» a state of every session-bound service.
 
+## capability POST (2026-12-05)
+
+Owner decision 2026-12-05, after a critical review of the newsletter's stage 4 (ADR-062 decision
+10). A capability link — a newsletter's unsubscribe link, a project's recipient link — is a GET page
+(`#[Stateless]`) and a separate POST whose ONLY authority is an unguessable token in its own path.
+Before this mark that POST ran the normal stateful path: AccessGuard, the auth bridges (member
+bridge, device cookie read), `session_start()`, `Set-Cookie`, a session file — for a scanner
+following `List-Unsubscribe` too — and a fetch-mode one-click POST died at the global fetch CSRF
+check. All against the rule below.
+
+**`#[CapabilityPost]`** (`Z77\Shared\Attributes`) puts ONE action method on the session-free branch of
+`#[Stateless]` and lets it take a POST. `CapabilityPostAction::applies()` reads it in Bootstrap after
+the route lock, FIRST (before the door), and THROWS — a config error, never a 403 at run time — when:
+the mark sits on a CLASS; the same method also carries `#[Csrf]`, `#[CrossOriginPost]`, `#[Stateless]`,
+`#[Fetch]`, `#[Page]` or `#[HttpMethod]` (the mark defines the methods; the branch serves both modes,
+a webmail's one-click may come as fetch); the required role is not `guest`. On a `stateless` reserved
+route (`/api`) the mark is ignored — the ApiKeyGuard stays, as for `#[Stateless]`.
+
+**What the kernel does on this branch** (`Request::enterCapabilityPost()`, `CapabilityPostGuard`):
+
+| # | Step | Answer |
+|---|---|---|
+| 0 | the request's cookies are DROPPED before anything else runs: `$_COOKIE = []`, no `HTTP_COOKIE` in `$_SERVER` / `$_ENV`, `$_REQUEST` rebuilt from GET + POST — `getCookie()`, `DeviceCookie::read()`, an auth bridge read nothing | — |
+| 1 | GET, HEAD, POST | 405 `method`, `Allow: GET, HEAD, POST` |
+| 2 | exactly ONE path slug after the action (`Request::getSlugs()`), at least `CapabilityPostGuard::MIN_TOKEN_LENGTH` = 32 characters (128 bits as hex, 192 as base64url; the newsletter's tokens have ≥ 45) | 404 `not_found` |
+| 3 | a POST body `application/x-www-form-urlencoded` or `multipart/form-data` (what a form and RFC 8058 send) | 415 `content_type` |
+
+No session service is registered (no AccessGuard, no auth bridge, no CSRF service, no
+`session_start()`, no `Set-Cookie`, no session file, no page cache, no visit count). A refusal is
+`{"status":"error","reason":"…"}` with `Cache-Control: no-store`. An HTML answer of the action is
+`no-store` (as on the stateless branch), a redirect gets `Cache-Control: no-store` too
+(`CapabilityPostGuard::finish()`). `html()` builds the session-free context of `#[Stateless]`. The
+slug comes from a reserved route or a NavigationAlias; in fetch mode only a reserved route captures
+slugs (`Request::runParsing()`), so a capability POST that must take a fetch-mode one-click lives
+on a reserved route (the newsletter's do).
+
+**Errors answer as JSON.** Like every session-free branch, an exception in the action (a 500, the
+404 of a missing action) goes through `ExceptionHandler`'s stateless envelope
+(`{"error":{"code":…,"message":…}}`, `no-store`) — a human who clicked the link sees JSON, not a
+page. Known and accepted (owner 2026-12-05); the action renders its own pages for the cases it
+knows (invalid token 404, refusal 409, missing consent 400). Also JSON: the guard's 404 for a
+truncated token.
+
+**What the kernel cannot do:** tell a valid token from a long string. The action resolves the token
+from its path ITSELF on every request (the GET proved nothing) and decides on that alone; replay
+protection (a second POST, a mail client's one-click after the button) is the action's — make the
+write idempotent. Listeners and services called from the action run WITHOUT a session: no current
+user, no flash, no cookie. `getenv('HTTP_COOKIE')` / `getallheaders()` may still see the raw header
+under some SAPIs — no framework code reads those, an action MUST NOT either.
+
+**Users:** the newsletter's `UnsubscribeController::confirmAction` (`/abmelden/bestaetigen/<token>`,
+unsubscribes only with the RFC 8058 body `List-Unsubscribe=One-Click`, else 400). Fence:
+`tests/stateless-action.php` F1 names it. Harnesses: `tests/stateless-action.php` G–J (attribute,
+guard, cookie drop, the Dispatcher branch), `tests/module-newsletter.php` H (the real stack: no
+`Set-Cookie`, no session file, a request with a session and a device cookie leaves that session
+untouched and the action sees no cookie).
+
 ## rules
 
 - When a project JS posts to a Fetch-mode endpoint → MUST send the CSRF token as the `X-CSRF-Token` header (`AccessGuard` checks ONLY the header on the global fetch path); a body copy alone dies at the guard (CONTACT-CHECK-001).
@@ -268,7 +337,7 @@ session» a state of every session-bound service.
 - When a logout's token does not fit → MUST answer a page with a fresh token and a button; MUST NOT end in a silent redirect (SEC-GET-001).
 - When a partial renders a page-mode form → MUST take the token from `partials/csrfField`, which reads the service; only for a signed-in user or a page the page cache never stores.
 - When an action reads `getJsonBody()` on a POST → the global Fetch check does not cover it unless it carries `#[Fetch]`: a request without the fetch header reaches it as a page POST. MUST carry `#[Fetch]`, `#[Csrf]` or an entity token; three add forms had none (SEC-JSONPOST-001).
-- When adding a page-mode POST endpoint → MUST protect it against CSRF: `#[Csrf]` attribute (reject semantics) or in-action `CsrfService::validate` (friendly-UX semantics); the hidden field MUST be named `csrf_token` (matches the auto-injected `$csrfToken`). **Exception «capability POST»** ([ADR-062](../02-decisions/adr-062-newsletter-module.md) decision 10, 2026-12-04): a POST whose ONLY authority is an unguessable token in its own path (a newsletter recipient link, the unsubscribe link) needs no session CSRF — CSRF protects ambient authority (a cookie), and a cross-site attacker would need the token. It MUST resolve the token again on the POST, MUST NOT read or start a member session, grant a role or set a device key, MUST NOT read a cookie for its decision, and is a classic form POST (a fetch POST dies at the global check). Its GET is a separate `#[Stateless]` action that changes nothing.
+- When adding a page-mode POST endpoint → MUST protect it against CSRF: `#[Csrf]` attribute (reject semantics) or in-action `CsrfService::validate` (friendly-UX semantics); the hidden field MUST be named `csrf_token` (matches the auto-injected `$csrfToken`). **Exception «capability POST»** ([ADR-062](../02-decisions/adr-062-newsletter-module.md) decision 10, 2026-12-04; the mark since 2026-12-05): a POST whose ONLY authority is an unguessable token in its own path (a newsletter recipient link, the unsubscribe link) needs no session CSRF — CSRF protects ambient authority (a cookie), and a cross-site attacker would need the token. It MUST carry `#[CapabilityPost]` ([capability POST](#capability-post-2026-12-05)) — the kernel then runs it without a session and with every cookie dropped; its authority MUST come ONLY from the token in its path, which it MUST resolve again on every request (the kernel checks only the token's shape, never its validity); it MUST NOT grant a role, set a device key or start a session. MUST NOT be used for an own form without a token (that is `PublicFormHandler` with its session time-trap and rate limit) nor for a form on a foreign site (that is the [cross-origin door](#cross-origin-post-door-2026-11-28)). Replay protection is the action's business (an idempotent write); listeners and services it calls run without a session. Its GET is a separate `#[Stateless]` action that changes nothing.
 - When building a public form → MUST declare it as a `FormDefinition` and run it through `PublicFormHandler` ([`forms.md`](forms.md)), which applies the `FormGuard` mechanics (time-trap / rate-limit) and the honeypot convention (bot detected → pretend success, send nothing); MUST NOT hand-roll session keys or the cascade. For a non-form endpoint that needs the same protections, `FormGuard::forKey()` stays the direct tool.
 - When provisioning the admin at install → MUST generate it (interactive: hidden password prompt; non-interactive: write a one-time `SETUP_TOKEN` under `data/`); MUST NOT ship a working default credential in any `*.default.json`.
 - When handling backup archives → MUST keep them outside `htmlRoot` and MUST keep every backend backup action `SUPER_USER`-gated; archive names from request input MUST resolve through `BackupHistory::resolvePath()` (see [`backup.md`](backup.md)).
@@ -330,6 +399,7 @@ session» a state of every session-bound service.
 
 ## pending
 
+- **Capability POST — a real mail client's one-click** (built 2026-12-05): the harness proves the branch on PHP's built-in server; not yet seen: Gmail's / Outlook's RFC 8058 POST against a deployed installation (no `Set-Cookie`, 303, the suppression row), and a scanner following `List-Unsubscribe` (GET → 303, no cookie) in the access log of a real host.
 - **Stateless reads — the look on a real stack** (STATELESS-GET-001, built 2026-11-29): with the client project's widget marked, every widget GET (versions, list, detail, the enquiry form, an unknown key, a 404) answers without `Set-Cookie` and leaves no file in `var/lib/sessions`; `/versions` byte for byte as before; a fragment through `html()` renders. The project's harness fences «no answer carries `Set-Cookie`».
 - **Error handler** (fixes SEC-002) — branch on the framework `DEBUG` flag; generic production page without paths/traces, also in the boot phase before `Bootstrap` sets `display_errors`.
 - **Reject a mismatching `Host`** (optional hardening on top of SEC-005, deliberately not built) — 400/421 when `Host` differs from `canonicalBaseUrl`. Breaks apex-vs-www and staging setups, so it needs its own opt-in switch and a migration story. Not urgent.
