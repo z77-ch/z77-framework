@@ -77,6 +77,36 @@
  *     `Newsletters::draft()` (parameters validated, from a template / the last
  *     newsletter / empty).
  *
+ * Stage 4 (public pages and the token API — 2026-12-05):
+ *
+ *   - (U) `resolveToken()`: a link token resolves (open, mayChange); an
+ *     unsubscribe token at a link and a link token at the unsubscribe page,
+ *     a tampered / foreign / unknown / malformed token and the preview token
+ *     are null; a test token and a send under a redirect resolve with isTest;
+ *     isOpen before / after `links_until` and `close()`; an anonymised row is
+ *     null; `find()`, `recipients()` (frozen rows only, never a test row);
+ *   - (W) the unsubscribe service: suppression `unsubscribed` + subscriber
+ *     state, the `unsubscribed` event once, idempotent, a test link writes
+ *     nothing, a closed newsletter's link still works, an undeliverable
+ *     address keeps its reason; the next freeze skips the address «abgemeldet»
+ *     (criterion 6); the reserved routes = the paths the mail carries; the
+ *     page is #[Stateless] without #[HttpMethod], the POST is #[CapabilityPost]
+ *     (no #[Stateless], #[Csrf], #[HttpMethod]);
+ *   - (H) the REAL stack (PHP's server on the same database): a GET on every
+ *     link of a queued mail sets no cookie, starts no session, changes nothing
+ *     (criterion 8); POST on the GET 405, GET on the POST 303; the one-click
+ *     POST without a session → 303, suppressed, the event once; idempotent;
+ *     a test link 409; unknown 404 — and on the POST URL NO answer (303, 400,
+ *     404, 409, 415, 405) carries Set-Cookie or leaves a session file; a POST
+ *     sent WITH a session and a device cookie answers the same and leaves that
+ *     session untouched, the action sees no cookie (a probe action); the
+ *     one-click body is required (400 without it, nothing written); a fetch-
+ *     mode (no-cors) one-click unsubscribes; 303 / HTML no-store; the
+ *     Referrer-Policy header no-referrer;
+ *   - (X) the REFERENCE capability page a project builds for its own link
+ *     (`/bestellung/<token>`, written into the temp site by this harness):
+ *     stateless GET + #[CapabilityPost] POST with 303 / 422 / 409 / 404 / 405.
+ *
  * Run: php tests/module-newsletter.php   (or php tests/run.php module-newsletter)
  * The offline sections (S, V, R, T) run without a database; the DB sections
  * need a reachable MariaDB with credentials in `%USERPROFILE%\.z77\mariadb.txt`
@@ -93,6 +123,8 @@ if (!is_file($autoload)) {
 require $autoload;
 require_once __DIR__ . '/../packages/kernel/core/src/autoload/prod/php/Helper.php';
 require_once __DIR__ . '/support/TestPng.php';
+require_once __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/real-flow-server.php';
 
 // Until the monorepo's `composer update z77/module-newsletter` has linked the
 // package into vendor/, load it from packages/ (the member harnesses' pattern).
@@ -161,6 +193,16 @@ use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
+use Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController;
+use Z77\Module\Newsletter\Unsubscribe\Unsubscriptions;
+use Z77\Core\Controller\ControllerHandler;
+use Z77\Core\Services\CapabilityPostAction;
+use Z77\Core\Services\StatelessAction;
+use Z77\Shared\Attributes\CapabilityPost;
+use Z77\Shared\Attributes\Csrf;
+use Z77\Shared\Attributes\HttpMethod;
+use Z77\Shared\Attributes\Stateless;
+use Z77\Shared\Services\AuthService;
 use Z77\Core\Config\AuthRole;
 use Z77\Module\Mailing\Attachments\AttachmentProviders;
 use Z77\Module\Mailing\Jobs\MailOutboxJob;
@@ -400,6 +442,8 @@ final class HarnessParamSource implements RecipientSource, ChecksParameters
 {
     /** @var list<array> what problems() received */
     public static array $checked = [];
+    /** @var list<?int> the newsletter id problems() received (F-15) */
+    public static array $checkedIds = [];
     public static bool $throw = false;
     public function label(): string { return 'Runde'; }
     public function kind(): string { return self::SERVICE; }
@@ -412,9 +456,10 @@ final class HarnessParamSource implements RecipientSource, ChecksParameters
         ];
     }
     public function placeholders(): array { return []; }
-    public function problems(array $parameters): array
+    public function problems(array $parameters, ?int $newsletterId): array
     {
         self::$checked[] = $parameters;
+        self::$checkedIds[] = $newsletterId;
         if (self::$throw) {
             throw new \RuntimeException('Runde unbekannt');
         }
@@ -447,9 +492,14 @@ final class HarnessEventLog implements NewsletterListener
     public static array $atFreeze = [];
     /** @var (\Closure(int): int)|null rows of a newsletter as ANOTHER connection sees them (= committed) */
     public static ?\Closure $committedRows = null;
+    /** @var list<string> "email|recipientId" of every `unsubscribed` event (stage 4) */
+    public static array $unsubscribed = [];
     public function handle(NewsletterEvent $event): void
     {
         self::$events[] = $event->name . ':' . $event->newsletter?->id;
+        if ($event->name === NewsletterEvent::UNSUBSCRIBED) {
+            self::$unsubscribed[] = $event->email . '|' . $event->recipient?->id;
+        }
         if ($event->name === NewsletterEvent::RECIPIENTS_FROZEN) {
             self::$atFreeze[] = ['state' => $event->newsletter->state, 'started' => $event->newsletter->sendStartedAt !== null,
                 'rows' => self::$committedRows !== null ? (self::$committedRows)($event->newsletter->id) : -1];
@@ -608,15 +658,14 @@ check('S10 NewsletterListener::handle(NewsletterEvent): void; NewsletterEvent: t
     && $props(NewsletterEvent::class) === ['name:string', 'newsletter:?Z77\Module\Newsletter\NewsletterView', 'recipient:?Z77\Module\Newsletter\RecipientView', 'email:string']);
 $ctx = new MailRenderContext($recipientView(), $newsletterView());
 $stage = static fn(callable $fn): string => (string) caught($fn, \LogicException::class)?->getMessage();
-check('S11 the later stages\' bodies throw LogicException naming their stage (resolveToken / find / recipients: 4); a context without the render environment throws LogicException (stage 2 builds it)',
+check('S11 a context without the render environment throws LogicException (stage 2 builds it); stage 4: resolveToken() answers a malformed token and the preview\'s inert token with null before any database read',
     str_contains($stage(fn() => $ctx->linkUrl('order')), 'render environment') && str_contains($stage(fn() => $ctx->text('**x**')), 'render environment')
     && str_contains($stage(fn() => $ctx->image(1)), 'render environment') && str_contains($stage(fn() => $ctx->brand('primary')), 'render environment')
-    && str_contains($stage(fn() => Newsletters::create()->resolveToken('1.x')), 'stage 4')
-    && str_contains($stage(fn() => Newsletters::create()->find(1)), 'stage 4')
-    && str_contains($stage(fn() => Newsletters::create()->recipients(1)), 'stage 4'));
-check('S12 stage 3 is ADDITIVE: ChecksParameters::problems(array $parameters): array (an optional second source interface); Newsletters::draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf, string $title): NewsletterView; close() keeps its v1 signature',
+    && Newsletters::create()->resolveToken('1.x') === null && Newsletters::create()->resolveToken(RecipientTokens::PREVIEW_TOKEN) === null
+    && Newsletters::create()->resolveToken('') === null);
+check('S12 stage 3 is ADDITIVE: ChecksParameters::problems(array $parameters, ?int $newsletterId): array (an optional second source interface; the id since F-15, 2026-12-05); Newsletters::draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf, string $title): NewsletterView; close() keeps its v1 signature',
     interface_exists(ChecksParameters::class) && !is_subclass_of(ChecksParameters::class, RecipientSource::class)
-    && $sig(ChecksParameters::class, 'problems') === 'problems(array $parameters): array'
+    && $sig(ChecksParameters::class, 'problems') === 'problems(array $parameters, ?int $newsletterId): array'
     && $sig(Newsletters::class, 'draft') === 'draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf, string $title): Z77\Module\Newsletter\NewsletterView'
     && $sig(Newsletters::class, 'close') === 'close(int $newsletterId, string $actor): void');
 
@@ -1525,7 +1574,10 @@ $rowOf   = static fn(int $id, string $email, string $ref = ''): array => $db->fe
 $outbox  = static fn(int $id): array => $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source LIKE ? ORDER BY id', ["newsletter:{$id}/%"]);
 $waiting = static fn(int $id): int => (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE source LIKE ? AND state IN ('queued', 'sending')", ["newsletter:{$id}/%"]);
 /** What the outbox job would do — its own harness proves how; here only the outcome: every waiting mail of the newsletter sent. */
-$deliver = static fn(int $id): int => (int) $db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW(), next_attempt_at = NULL WHERE source LIKE ? AND state = 'queued'", ["newsletter:{$id}/%"]);
+// sent_at a day back: the real MailOutboxJob throttles over a SLIDING window of sent_at (batchSize per
+// pauseSeconds, module-mailing 2026-12-05) — mails «sent» by the harness must not fill the window
+// of a later real outbox run (L3).
+$deliver = static fn(int $id): int => (int) $db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW() - INTERVAL 1 DAY, next_attempt_at = NULL WHERE source LIKE ? AND state = 'queued'", ["newsletter:{$id}/%"]);
 $nlRow   = static fn(int $id): array => $db->fetchAssociative('SELECT * FROM newsletter WHERE id = ?', [$id]) ?: [];
 $cron    = new AuthUser(['id' => 0, 'user_name' => 'cron', 'roles' => [AuthRole::CRON_JOB], 'realm' => AuthUser::REALM_CRON]);
 /** One pass of the job `newsletter`, as the runner calls it (optionally at another time). */
@@ -1733,10 +1785,10 @@ $runJob($sA);
 $api = Newsletters::create();
 $api->close($dId, 'max.muster');
 $dRows = $rowsOf($dId);
-check('K9 close(): `closed` (closed_at, closed_by), the 3 waiting mails CANCELLED in the outbox, the 4th never queued — each recipient failed with why; the `closed` event',
+check('K9 close(): `closed` (closed_at, closed_by), the 3 waiting mails CANCELLED in the outbox, the 4th never queued — each recipient failed «Newsletter abgeschlossen», the cancelled mails too, never «Versand abgebrochen» (F-16); the `closed` event',
     $nlRow($dId)['state'] === 'closed' && $nlRow($dId)['closed_at'] !== null && $nlRow($dId)['closed_by'] === 'max.muster'
     && array_count_values(array_column($outbox($dId), 'state')) === ['cancelled' => 3]
-    && array_count_values(array_column($dRows, 'reason')) === [NewsletterSending::ABORTED => 3, NewsletterSending::CLOSED => 1]
+    && array_count_values(array_column($dRows, 'reason')) === [NewsletterSending::CLOSED => 4]
     && HarnessEventLog::of($dId) === ['recipients-frozen', 'closed'], json_encode([array_column($dRows, 'reason'), HarnessEventLog::of($dId)], JSON_UNESCAPED_UNICODE));
 $api->close($dId, 'someone.else');
 $runJob($sA);
@@ -1752,14 +1804,16 @@ $sA->setLinksUntil($entity($eId), new DateTimeImmutable('+1 hour'), 'max.muster'
 $runJob($sA);
 $open = $nlRow($eId)['state'];
 $runJob($sA, new DateTimeImmutable('+2 hours'));
-check('K11 the job CLOSES at `links_until`: open before it, `closed` by «system» after it — its waiting mail cancelled, the `closed` event',
+check('K11 the job CLOSES at `links_until`: open before it, `closed` by «system» after it — its waiting mail cancelled with «Newsletter abgeschlossen» (F-16), the `closed` event',
     $open === 'sending' && $nlRow($eId)['state'] === 'closed' && $nlRow($eId)['closed_by'] === NewsletterSending::SYSTEM
-    && array_column($outbox($eId), 'state') === ['cancelled'] && in_array('closed', HarnessEventLog::of($eId), true), json_encode([$open, $nlRow($eId)['state'], HarnessEventLog::of($eId)]));
+    && array_column($outbox($eId), 'state') === ['cancelled'] && in_array('closed', HarnessEventLog::of($eId), true)
+    && array_column($rowsOf($eId), 'reason') === [NewsletterSending::CLOSED], json_encode([$open, $nlRow($eId)['state'], HarnessEventLog::of($eId), array_column($rowsOf($eId), 'reason')], JSON_UNESCAPED_UNICODE));
 
 // ── L. the redirect ──────────────────────────────────────────────────────
 
 echo "L. The redirect: decided at the click on a non-production door, stamped, a test send (decision 12)\n";
-$db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW(), next_attempt_at = NULL WHERE state = 'queued'");
+// a day back: outside the outbox job's sliding throttle window, so L3's real run may send (see $deliver)
+$db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW() - INTERVAL 1 DAY, next_attempt_at = NULL WHERE state = 'queued'");
 $staging = new MailDoor('https://newsletter.example', 'next.newsletter.example', false, 'test-inbox@muster.ch');
 $sStage  = $mk(['door' => $staging]);
 HarnessSendSource::$candidates = [$cand('lena@example.ch', 'Lena'), $cand('moritz@example.ch', 'Moritz')];
@@ -1819,9 +1873,15 @@ check('M5 draft() refuses an unknown source and a $copyOf that names no newslett
     caught(fn() => $api->draft('gibts-nicht', [], 'x'), \InvalidArgumentException::class) !== null && caught(fn() => $api->draft('param', [], 'x', 999999), \OutOfBoundsException::class) !== null);
 $pNl = $entity($v3->id);
 HarnessParamSource::$checked = [];
+HarnessParamSource::$checkedIds = [];
 $okP = $mk()->check()->check($pNl);
-check('M6 ChecksParameters (addendum 2) is asked with the NORMALIZED parameters; fine parameters block nothing (1 recipient)',
-    $okP->problems === [] && $okP->recipients === 1 && HarnessParamSource::$checked === [['gruppe' => 'a', 'tage' => [], 'ab' => '']], json_encode([$okP->problems, HarnessParamSource::$checked], JSON_UNESCAPED_UNICODE));
+check('M6 ChecksParameters (addendum 2) is asked with the NORMALIZED parameters AND the newsletter id (F-15); fine parameters block nothing (1 recipient)',
+    $okP->problems === [] && $okP->recipients === 1 && HarnessParamSource::$checked === [['gruppe' => 'a', 'tage' => [], 'ab' => '']]
+    && HarnessParamSource::$checkedIds === [$v3->id], json_encode([$okP->problems, HarnessParamSource::$checked, HarnessParamSource::$checkedIds], JSON_UNESCAPED_UNICODE));
+HarnessParamSource::$checkedIds = [];
+(new LiveList(RecipientSources::fromModules(DI::getModuleManager())))->problems(new Newsletter('Noch keine Zeile', 'param', RecipientSource::SERVICE, 'max.muster', new DateTimeImmutable()));
+check('M6b … a newsletter that is no row yet (a check before the draft exists) hands the id null (F-15)',
+    HarnessParamSource::$checkedIds === [null], json_encode(HarnessParamSource::$checkedIds));
 $pNl->setSourceParameters(['gruppe' => 'gesperrt'], 'max.muster', new DateTimeImmutable());
 DI::getUnifiedEntityManager()->persist($pNl);
 DI::getUnifiedEntityManager()->flush();
@@ -1874,6 +1934,533 @@ $noMailE = caught(fn() => $noMail->sendTest($entity($v2->id), 'test@muster.ch'),
 check('M12 the test mail checks «mail configured» BEFORE it writes its test row (bauplan stage 3): refused with the reason, no row left behind',
     $noMailE !== null && $noMailE->getMessage() === MailSetup::NOT_CONFIGURED && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE state = 'test'") === $testRowsBefore
     && $noMail->mailProblems() === [MailSetup::NOT_CONFIGURED]);
+
+// ── U. the token API ─────────────────────────────────────────────────────
+
+echo "U. The token API (stage 4): resolveToken(), find(), recipients()\n";
+$api     = Newsletters::create();
+$unsubs  = Unsubscriptions::create();
+$tokA    = $entity($aId)->tokens();
+$bertId  = (int) ($rowOf($aId, 'bert@example.ch')['id'] ?? 0);
+$annaTestId = (int) $db->fetchOne("SELECT id FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'test'", [$aId]);
+$acc = $api->resolveToken($tokA->token($bertId, RecipientTokens::PURPOSE_LINK));
+check('U1 a LINK token resolves: the recipient and the newsletter as views, open (sent, not closed), no test — mayChange()',
+    $acc instanceof RecipientAccess && $acc->recipient->id === $bertId && $acc->recipient->email === 'bert@example.ch' && $acc->newsletter->id === $aId
+    && $acc->newsletter->state === 'sent' && $acc->isOpen && !$acc->isTest && $acc->mayChange());
+$bertLink  = $tokA->token($bertId, RecipientTokens::PURPOSE_LINK);
+$bertUnsub = $tokA->token($bertId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+$tampered  = substr($bertLink, 0, -1) . (str_ends_with($bertLink, 'A') ? 'B' : 'A');
+$foreign   = (new RecipientTokens(RecipientTokens::newSecret()))->token($bertId, RecipientTokens::PURPOSE_LINK);
+check('U2 null for: an UNSUBSCRIBE token at a recipient link and a link token at the unsubscribe page (purposes separated), a TAMPERED token, the signature of another secret, an unknown row, the PREVIEW token, malformed',
+    $api->resolveToken($bertUnsub) === null && $unsubs->resolve($bertLink) === null && $unsubs->resolve($bertUnsub) !== null
+    && $api->resolveToken($tampered) === null && $api->resolveToken($foreign) === null
+    && $api->resolveToken($tokA->token(999999, RecipientTokens::PURPOSE_LINK)) === null
+    && $api->resolveToken(RecipientTokens::PREVIEW_TOKEN) === null && $unsubs->resolve(RecipientTokens::PREVIEW_TOKEN) === null
+    && $api->resolveToken($bertId . '.') === null && $api->resolveToken($bertLink . 'x') === null);
+$testAcc  = $api->resolveToken($tokA->token($annaTestId, RecipientTokens::PURPOSE_TEST));
+$testUns  = $unsubs->resolve($tokA->token($annaTestId, RecipientTokens::PURPOSE_TEST));
+check('U3 a TEST token (the test mail\'s row) resolves at both routes with isTest — open, but mayChange() false; the test row is that row (state `test`)',
+    $testAcc !== null && $testAcc->isTest && $testAcc->isOpen && !$testAcc->mayChange() && $testAcc->recipient->id === $annaTestId
+    && $testAcc->recipient->state === 'test' && $testUns !== null && $testUns->isTest && $annaTestId > 0);
+$c1Id   = (int) ($rowOf($cId, 'c1@example.org')['id'] ?? 0);
+$c1Link = $entity($cId)->tokens()->token($c1Id, RecipientTokens::PURPOSE_LINK);
+$openBefore = $api->resolveToken($c1Link)?->isOpen;
+$db->update('newsletter', ['links_until' => (new DateTimeImmutable('+1 hour'))->format('Y-m-d H:i:s')], ['id' => $cId]);
+$openUntil = $api->resolveToken($c1Link)?->isOpen;
+$db->update('newsletter', ['links_until' => (new DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s')], ['id' => $cId]);
+$afterUntil = $api->resolveToken($c1Link);
+$db->update('newsletter', ['links_until' => null], ['id' => $cId]);
+$api->close($cId, 'max.muster');
+$afterClose = $api->resolveToken($c1Link);
+check('U4 isOpen: before close() true, before links_until true, PAST links_until false (even before the job closes it), after close() false — the link still resolves, mayChange() false',
+    $openBefore === true && $openUntil === true && $afterUntil !== null && !$afterUntil->isOpen && !$afterUntil->mayChange()
+    && $afterClose !== null && !$afterClose->isOpen && !$afterClose->isTest && !$afterClose->mayChange() && $afterClose->newsletter->state === 'closed');
+$lenaId = (int) ($rowOf($rId, 'lena@example.ch')['id'] ?? 0);
+$lena   = $api->resolveToken($entity($rId)->tokens()->token($lenaId, RecipientTokens::PURPOSE_LINK));
+check('U5 a link of a send under a REDIRECT (a test send, decision 12) resolves with isTest — nothing may change',
+    $lena !== null && $lena->isTest && $lena->newsletter->isTestSend && !$lena->mayChange());
+$found = $api->find($aId);
+$unsentId = (int) $mkNl('Ohne Versand', 'send', 'marketing')->getId();
+$list  = $api->recipients($aId);
+$ids   = array_map(fn(RecipientView $r) => $r->id, is_array($list) ? $list : iterator_to_array($list, false));
+check('U6 find(): the view as the database has it (unknown → null); recipients(): the 11 FROZEN rows in id order, included and excluded — never the test row; nothing before the freeze, nothing for an unknown id',
+    $found !== null && $found->id === $aId && $found->state === 'sent' && $api->find(999999) === null
+    && count($ids) === 11 && $ids === array_map('intval', array_column($rowsOf($aId), 'id')) && !in_array($annaTestId, $ids, true)
+    && iterator_to_array((function () use ($api, $unsentId) { yield from $api->recipients($unsentId); })(), false) === []
+    && iterator_to_array((function () use ($api) { yield from $api->recipients(999999); })(), false) === [],
+    json_encode([$found?->state, count($ids)]));
+$d4Id = (int) ($rowOf($dId, 'd4@example.org')['id'] ?? 0);
+$d4Unsub = $entity($dId)->tokens()->token($d4Id, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+$beforeAnon = $unsubs->resolve($d4Unsub) !== null;
+$db->executeStatement("UPDATE newsletter_recipient SET anonymized_at = NOW(), email = CONCAT('anonymized-', id, '@invalid') WHERE id = ?", [$d4Id]);
+check('U7 an ANONYMISED row (decision 15) resolves to null — nobody is left to open a link for',
+    $beforeAnon && $unsubs->resolve($d4Unsub) === null && $api->resolveToken($entity($dId)->tokens()->token($d4Id, RecipientTokens::PURPOSE_LINK)) === null);
+
+// ── W. the unsubscribe link (service) ────────────────────────────────────
+
+echo "W. The unsubscribe link: suppression + subscriber state, the event once, test links write nothing (criterion 6)\n";
+$em = DI::getUnifiedEntityManager();
+$em->persist(new NewsletterSubscriber('Bert@Example.ch', 'Bert', 'de', 'Messe 2026', new DateTimeImmutable('-1 year'), 'import', new DateTimeImmutable('-1 year')));
+$em->flush();
+$suppCount = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression');
+HarnessEventLog::$unsubscribed = [];
+HarnessEventLog::$events = [];
+check('W0 before: the page would show the button (bert is no unsubscribed address)', !$unsubs->isUnsubscribed('bert@example.ch'));
+$w1 = $unsubs->unsubscribe($bertUnsub);
+$bertSupp = $db->fetchAssociative("SELECT reason, origin FROM newsletter_suppression WHERE email = 'bert@example.ch'");
+$bertSub  = $db->fetchAssociative("SELECT state, unsubscribed_at FROM newsletter_subscriber WHERE email = 'bert@example.ch'");
+check('W1 unsubscribe(): `done` — the suppression row `unsubscribed` with origin newsletter:<id>, the subscriber row `unsubscribed` with its time, the `unsubscribed` event ONCE with the address and the recipient',
+    $w1 === Unsubscriptions::DONE && $bertSupp === ['reason' => 'unsubscribed', 'origin' => "newsletter:{$aId}"]
+    && ($bertSub['state'] ?? '') === 'unsubscribed' && ($bertSub['unsubscribed_at'] ?? null) !== null
+    && HarnessEventLog::$unsubscribed === ["bert@example.ch|{$bertId}"] && HarnessEventLog::$events === ["unsubscribed:{$aId}"] && $unsubs->isUnsubscribed('bert@example.ch'),
+    json_encode([$w1, $bertSupp, $bertSub, HarnessEventLog::$unsubscribed]));
+$countBefore = $suppCount();
+$w2 = $unsubs->unsubscribe($bertUnsub);
+check('W2 IDEMPOTENT: a second POST is `already` — no row, no event, the first time kept',
+    $w2 === Unsubscriptions::ALREADY && $suppCount() === $countBefore && count(HarnessEventLog::$unsubscribed) === 1
+    && $db->fetchOne("SELECT unsubscribed_at FROM newsletter_subscriber WHERE email = 'bert@example.ch'") === $bertSub['unsubscribed_at']);
+$w3 = $unsubs->unsubscribe($tokA->token($annaTestId, RecipientTokens::PURPOSE_TEST));
+$w3b = $unsubs->unsubscribe($entity($rId)->tokens()->token($lenaId, RecipientTokens::PURPOSE_UNSUBSCRIBE));
+check('W3 a TEST link writes nothing — the test mail\'s token and a send under a redirect: `test`, no row, no event',
+    $w3 === Unsubscriptions::TEST && $w3b === Unsubscriptions::TEST && $suppCount() === $countBefore && count(HarnessEventLog::$unsubscribed) === 1
+    && !$unsubs->isUnsubscribed('anna@example.ch') && !$unsubs->isUnsubscribed('lena@example.ch'));
+check('W4 an unknown link is `invalid` and writes nothing (tampered, preview, another purpose)',
+    $unsubs->unsubscribe($tampered) === Unsubscriptions::INVALID && $unsubs->unsubscribe(RecipientTokens::PREVIEW_TOKEN) === Unsubscriptions::INVALID
+    && $unsubs->unsubscribe($bertLink) === Unsubscriptions::INVALID && $suppCount() === $countBefore);
+$d1Id = (int) ($rowOf($dId, 'd1@example.org')['id'] ?? 0);
+$w5 = $unsubs->unsubscribe($entity($dId)->tokens()->token($d1Id, RecipientTokens::PURPOSE_UNSUBSCRIBE));
+check('W5 the unsubscribe link lives as long as the recipient row: a CLOSED newsletter\'s link still unsubscribes',
+    $w5 === Unsubscriptions::DONE && $db->fetchOne("SELECT reason FROM newsletter_suppression WHERE email = 'd1@example.org'") === 'unsubscribed');
+$em->persist(new NewsletterSubscriber('kaputt@example.ch', 'Kaputt', 'de', 'Messe 2026', null, 'import', new DateTimeImmutable()));
+$em->flush();
+$kaputtUnsub = $tokA->token($kaputtId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+$w6 = $unsubs->unsubscribe($kaputtUnsub);
+check('W6 an address already BLOCKED (undeliverable) keeps the wider reason; its active subscriber row is unsubscribed — that is a change: `done`, one event',
+    $w6 === Unsubscriptions::DONE && $db->fetchOne("SELECT reason FROM newsletter_suppression WHERE email = 'kaputt@example.ch'") === 'undeliverable'
+    && $db->fetchOne("SELECT state FROM newsletter_subscriber WHERE email = 'kaputt@example.ch'") === 'unsubscribed' && $unsubs->unsubscribe($kaputtUnsub) === Unsubscriptions::ALREADY);
+HarnessSendSource::$candidates = [$cand('bert@example.ch', 'Bert'), $cand('xaver@example.ch', 'Xaver')];
+$nU = $mkNl('Nach der Abmeldung', 'send', RecipientSource::MARKETING);
+$uId = (int) $nU->getId();
+$sA->send($nU, 'max.muster');
+check('W7 CRITERION 6: the next newsletter skips the unsubscribed address with its reason — bert frozen `excluded` «abgemeldet», xaver pending',
+    ($rowOf($uId, 'bert@example.ch')['state'] ?? '') === 'excluded' && ($rowOf($uId, 'bert@example.ch')['excluded_reason'] ?? '') === Exclusions::UNSUBSCRIBED
+    && ($rowOf($uId, 'xaver@example.ch')['state'] ?? '') === 'pending');
+$reserved = DI::getModuleManager()->getReservedRoutes();
+check('W8 the routes are the ones the mail carries: reserved `/abmelden` → page, `/abmelden/bestaetigen` → confirm (module newsletter, group main, controller unsubscribe) = NewsletterRenderer::UNSUBSCRIBE_PAGE / _POST without `/{token}`',
+    NewsletterRenderer::UNSUBSCRIBE_PAGE === '/abmelden/{token}' && NewsletterRenderer::UNSUBSCRIBE_POST === '/abmelden/bestaetigen/{token}'
+    && ($reserved['/abmelden']['action'] ?? '') === 'page' && ($reserved['/abmelden/bestaetigen']['action'] ?? '') === 'confirm'
+    && ($reserved['/abmelden']['module'] ?? '') === 'newsletter' && ($reserved['/abmelden']['controller'] ?? '') === 'unsubscribe' && ($reserved['/abmelden']['group'] ?? '') === 'main'
+    && !($reserved['/abmelden']['stateless'] ?? true), json_encode($reserved));
+$handler = static function (string $action): ControllerHandler {
+    $h = new ControllerHandler(DI::getModuleManager());
+    $h->hasController('newsletter', 'main', 'unsubscribe');
+    $h->hasAction($action);
+    $h->lock();
+    return $h;
+};
+$pageRef    = new \ReflectionMethod(UnsubscribeController::class, 'pageAction');
+$confirmRef = new \ReflectionMethod(UnsubscribeController::class, 'confirmAction');
+check('W9 the page is #[Stateless] WITHOUT #[HttpMethod] (addendum 7) and boots stateless (guest by the module\'s `controllers`); the POST is #[CapabilityPost] (session-free, cookies dropped by the kernel) and carries neither #[Stateless] nor #[Csrf] nor #[HttpMethod] (its GET → 303)',
+    StatelessAction::applies($handler('page'), DI::getModuleManager()) && !StatelessAction::applies($handler('confirm'), DI::getModuleManager())
+    && !CapabilityPostAction::applies($handler('page'), DI::getModuleManager()) && CapabilityPostAction::applies($handler('confirm'), DI::getModuleManager())
+    && $pageRef->getAttributes(Stateless::class) !== [] && $pageRef->getAttributes(HttpMethod::class) === []
+    && $confirmRef->getAttributes(CapabilityPost::class) !== []
+    && $confirmRef->getAttributes(Stateless::class) === [] && $confirmRef->getAttributes(Csrf::class) === [] && $confirmRef->getAttributes(HttpMethod::class) === []
+    && AuthService::requiredRole(AuthRole::EDITOR, DI::getModuleManager()->getModuleConfig('newsletter')?->get('controllers') ?? [], 'main', 'UnsubscribeController', 'confirmAction') === AuthRole::GUEST);
+
+// ── H. the public pages on the real stack ────────────────────────────────
+
+echo "H. The public pages on the REAL stack (PHP's server, the module's reserved routes, the same database)\n";
+$site = $base . '/site';
+realFlowSite($site, $root, []);
+mkdir($site . '/config/client', 0777, true);
+file_put_contents($site . '/config/client/database.inc.php', '<?php return ' . var_export(['host' => $credentials['host'], 'port' => null, 'name' => $dbName, 'user' => $credentials['user'], 'password' => $credentials['password']], true) . ';');
+// The newsletter module (with an override path for the site's listener) and a project module `shop`
+// that holds the REFERENCE capability page (below).
+$finder = (string) file_get_contents($site . '/config/fileFinder.inc.php');
+file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
+    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),",
+    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n"
+    . "        'Z77\\\\Module\\\\Newsletter\\\\' => ['sourcePaths' => [" . var_export($site . '/override-newsletter', true) . ", \$packages . 'module-newsletter']],\n"
+    . "        'Z77\\\\Module\\\\Shop\\\\' => ['sourcePaths' => [" . var_export($site . '/project/shop', true) . "]],",
+    $finder
+));
+$modules = (string) file_get_contents($site . '/config/moduleManager.inc.php');
+file_put_contents($site . '/config/moduleManager.inc.php', (string) preg_replace("/('backend' =>\s*array \(\s*\),)/", "$1\n    'newsletter' => array (),\n    'shop' => array (),", $modules));
+$siteWrite = static function (string $rel, string $content) use ($site): void {
+    @mkdir(dirname($site . '/' . $rel), 0777, true);
+    file_put_contents($site . '/' . $rel, $content);
+};
+// The site's listener writes every event to a file — the harness reads what the server process told.
+$siteWrite('harness-site.php', <<<'PHP'
+<?php
+spl_autoload_register(static function (string $class): void {
+    if (str_starts_with($class, 'Z77\\Module\\Shop\\')) {
+        $file = __DIR__ . '/project/shop/src/' . str_replace('\\', '/', substr($class, strlen('Z77\\Module\\Shop\\'))) . '.php';
+        if (is_file($file)) { require $file; }
+    }
+});
+final class SiteEventLog implements \Z77\Module\Newsletter\NewsletterListener
+{
+    public function handle(\Z77\Module\Newsletter\NewsletterEvent $event): void
+    {
+        file_put_contents(ABS_BASE_PATH . '/var/events.log', $event->name . '|' . $event->email . '|' . $event->recipient?->id . "\n", FILE_APPEND);
+    }
+}
+PHP);
+$stub = (string) file_get_contents($site . '/vendor/autoload.php');
+file_put_contents($site . '/vendor/autoload.php', "<?php\n\$loader = " . substr(preg_replace('/^<\?php\s*/', '', $stub), strlen('return ')) . "require_once " . var_export($site . '/harness-site.php', true) . ";\nreturn \$loader;\n");
+$siteWrite('override-newsletter/src/App/Config/newsletterListenersConfig.inc.php', "<?php return [\\SiteEventLog::class];");
+
+// ── the REFERENCE capability page (bauplan stage 4) — what a project builds for its own link ──
+// A project declares a recipient link `order` → /bestellung/{token} (seam 3) and serves it as TWO
+// actions: the #[Stateless] GET shows and changes nothing; the separate POST resolves the token
+// AGAIN and writes only when mayChange(). Answers per ADR-062 addendum 7: 303 → the GET page
+// (a display-only flag), 422 a validation error (re-rendered), 409 a refusal (test link, closed),
+// 404 unknown. No #[Csrf] (the token is the authority), no session, no flash: the POST carries
+// #[CapabilityPost] (security.md, rule «capability POST»).
+$siteWrite('project/shop/src/App/Config/shopConfig.inc.php', <<<'PHP'
+<?php
+use Z77\Core\Config\AuthRole;
+
+return [
+    'viewArea' => false,
+    'groupDefaults' => ['main' => 'order'],   // the router admits a reserved route only into a declared group
+    // seam 3: the recipient link a block reaches through MailRenderContext::linkUrl('order')
+    'newsletterLinks' => ['order' => ['path' => '/bestellung/{token}', 'label' => 'Bestellseite']],
+    // the GET page and its POST — two reserved routes, the token is the one content slug
+    'reservedRoutes' => [
+        '/bestellung'           => ['module' => 'shop', 'group' => 'main', 'controller' => 'order', 'action' => 'page'],
+        '/bestellung/speichern' => ['module' => 'shop', 'group' => 'main', 'controller' => 'order', 'action' => 'save'],
+        // harness only: what a #[CapabilityPost] action sees of the request's cookies and session
+        '/probe'                => ['module' => 'shop', 'group' => 'main', 'controller' => 'probe', 'action' => 'check'],
+    ],
+    // guest: the recipient has no login — the token is checked inside the action
+    'controllers' => ['main' => ['OrderController' => ['controllerRole' => AuthRole::GUEST], 'ProbeController' => ['controllerRole' => AuthRole::GUEST]]],
+    // never page-cached: a page cached under one token would be served for another
+    'cache' => ['enabled' => false],
+];
+PHP);
+$siteWrite('project/shop/src/Ui/Config/layoutConfig.inc.php', <<<'PHP'
+<?php
+// The newsletter module's public skeleton — a project may use its own website layout instead.
+return [
+    'documentTpl'   => ['name' => 'html-public-skeleton', 'nameSpace' => 'Z77\\Module\\Newsletter'],
+    'styleSheets'   => [],
+    'levelElements' => ['head' => [], 'body' => []],
+    'javascripts'   => [],
+];
+PHP);
+$siteWrite('project/shop/src/Ui/Controllers/Main/OrderController.php', <<<'PHP'
+<?php
+namespace Z77\Module\Shop\Ui\Controllers\Main;
+
+use Z77\Core\Controller\AbstractBaseController;
+use Z77\Core\DI;
+use Z77\Core\Http\Response\HtmlResponse;
+use Z77\Core\Http\Response\ResponseInterface;
+use Z77\Module\Newsletter\Newsletters;
+use Z77\Module\Newsletter\RecipientAccess;
+use Z77\Shared\Attributes\CapabilityPost;
+use Z77\Shared\Attributes\Stateless;
+
+/** The reference capability page (see the harness comment above it). */
+class OrderController extends AbstractBaseController
+{
+    private const CHOICES = ['normal' => 'Wie immer liefern', 'pause' => 'Diese Woche aussetzen'];
+
+    /** GET /bestellung/<token> — #[Stateless] WITHOUT #[HttpMethod]: a POST here is 405. */
+    #[Stateless]
+    protected function pageAction(): HtmlResponse
+    {
+        $token  = $this->token();
+        $access = Newsletters::create()->resolveToken($token);
+        if ($access === null) {
+            return $this->page(404, null, $token);
+        }
+
+        return $this->page(200, $access, $token, saved: DI::getRequest()->getGetParameter('gespeichert') === '1');
+    }
+
+    /**
+     * POST /bestellung/speichern/<token> — the capability POST: #[CapabilityPost] (no session, the
+     * kernel drops every cookie, GET / HEAD / POST, one token slug, a form body); its GET → 303.
+     */
+    #[CapabilityPost]
+    protected function saveAction(): ResponseInterface
+    {
+        $token = $this->token();
+        if (!DI::getRequest()->isPost()) {
+            return $this->redirect('/bestellung/' . rawurlencode($token), 303);
+        }
+        $access = Newsletters::create()->resolveToken($token);   // AGAIN — the GET proved nothing
+        if ($access === null) {
+            return $this->page(404, null, $token);
+        }
+        if (!$access->mayChange()) {
+            return $this->page(409, $access, $token, refusal: $access->isTest ? 'Testlink — hier wird nichts geändert.' : 'Die Bestellrunde ist abgeschlossen.');
+        }
+        $choice = (string) DI::getRequest()->getPostParameter('lieferung');
+        if (!isset(self::CHOICES[$choice])) {
+            return $this->page(422, $access, $token, error: 'Bitte wählen Sie eine Lieferung.');
+        }
+        self::store($access->recipient->id, $choice);   // the project's own service in real life
+
+        return $this->redirect('/bestellung/' . rawurlencode($token) . '?gespeichert=1', 303);
+    }
+
+    private function page(int $status, ?RecipientAccess $access, string $token, bool $saved = false, string $error = '', string $refusal = ''): HtmlResponse
+    {
+        http_response_code($status);
+
+        return $this->html([
+            'pageTitle' => 'Bestellung',
+            'known'     => $access !== null,
+            'name'      => $access?->recipient->name ?? '',
+            'choices'   => self::CHOICES,
+            'current'   => $access === null ? '' : (self::stored()[$access->recipient->id] ?? 'normal'),
+            'saved'     => $saved,
+            'error'     => $error,
+            'refusal'   => $refusal !== '' ? $refusal : ($access !== null && !$access->mayChange() ? ($access->isTest ? 'Testlink — hier wird nichts geändert.' : 'Die Bestellrunde ist abgeschlossen.') : ''),
+            'postUrl'   => '/bestellung/speichern/' . rawurlencode($token),
+        ]);
+    }
+
+    private function token(): string
+    {
+        $slugs = DI::getRequest()->getSlugs();
+
+        return count($slugs) === 1 ? (string) $slugs[0] : '';
+    }
+
+    /** @return array<int, string> */
+    private static function stored(): array
+    {
+        return json_decode((string) @file_get_contents(ABS_BASE_PATH . '/var/orders.json'), true) ?: [];
+    }
+
+    private static function store(int $recipientId, string $choice): void
+    {
+        file_put_contents(ABS_BASE_PATH . '/var/orders.json', json_encode([$recipientId => $choice] + self::stored()));
+    }
+}
+PHP);
+$orderTpl = <<<'PHP'
+<?php /** The reference capability page — GET and the POST's re-render. */ ?>
+<?php if (!$known): ?>
+    <h1>Link ungültig</h1>
+<?php else: ?>
+    <h1>Bestellung für <?= e($name) ?></h1>
+    <?php if ($saved): ?><p class="nl-note">Gespeichert.</p><?php endif; ?>
+    <?php if ($refusal !== ''): ?><p class="nl-note"><?= e($refusal) ?></p><?php endif; ?>
+    <?php if ($error !== ''): ?><p class="nl-note" role="alert"><?= e($error) ?></p><?php endif; ?>
+    <form method="post" action="<?= e($postUrl) ?>">
+        <?php foreach ($choices as $key => $label): ?>
+        <label><input type="radio" name="lieferung" value="<?= e($key) ?>"<?= $key === $current ? ' checked' : '' ?>> <?= e($label) ?></label><br>
+        <?php endforeach; ?>
+        <button type="submit">Speichern</button>
+    </form>
+<?php endif; ?>
+PHP;
+$siteWrite('project/shop/res/view/templates/Main/OrderController/pageAction.tpl.php', $orderTpl);
+$siteWrite('project/shop/res/view/templates/Main/OrderController/saveAction.tpl.php', $orderTpl);
+// Harness only — NOT part of the reference: a #[CapabilityPost] action that reports what it can see
+// of the request's cookies and of a session (it reads superglobals on purpose, that is the check).
+$siteWrite('project/shop/src/Ui/Controllers/Main/ProbeController.php', <<<'PHP'
+<?php
+namespace Z77\Module\Shop\Ui\Controllers\Main;
+
+use Z77\Core\Controller\AbstractBaseController;
+use Z77\Core\DI;
+use Z77\Core\Http\Response\JsonResponse;
+use Z77\Shared\Attributes\CapabilityPost;
+use Z77\Shared\Auth\DeviceCookie;
+
+class ProbeController extends AbstractBaseController
+{
+    #[CapabilityPost]
+    protected function checkAction(): JsonResponse
+    {
+        return $this->json([
+            'cookies'       => $_COOKIE,
+            'cookieHeader'  => $_SERVER['HTTP_COOKIE'] ?? null,
+            'requestKeys'   => array_keys($_REQUEST),
+            'getCookie'     => DI::getRequest()->getCookie('PHPSESSID'),
+            'device'        => (new DeviceCookie('z77_backend_device'))->read(),
+            'sessionStatus' => session_status(),
+            'sessionDi'     => DI::getInstance()->has('SessionManager'),
+            'post'          => DI::getRequest()->getPostParameters(),
+        ]);
+    }
+}
+PHP);
+
+$port     = realFlowServer($site, $base . '/sessions', $base . '/server.log');
+// realFlowServer() stops the server in a shutdown function registered AFTER the clean-up above, so
+// the first removal meets its open files: remove the tree again once the server is gone.
+register_shutdown_function(static function () use ($rm, $base): void {
+    for ($i = 0; $i < 20 && is_dir($base); $i++) {
+        usleep(100000);
+        $rm($base);
+    }
+});
+$sessions = static fn(): int => count(glob($site . '/var/lib/sessions/sess_*') ?: []) + count(glob($base . '/sessions/sess_*') ?: []);
+$events   = static fn(): array => array_values(array_filter(explode("\n", (string) @file_get_contents($site . '/var/events.log'))));
+$state    = static fn(): string => json_encode([
+    (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression'),
+    $db->fetchAllKeyValue('SELECT email, state FROM newsletter_subscriber ORDER BY email'),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient'),
+    $db->fetchOne('SELECT MAX(updated_at) FROM newsletter'),
+]);
+$scanner = static fn(): RealFlowBrowser => new RealFlowBrowser($port);   // a fresh client: no cookie
+
+// The queued mail of a real recipient: «neu@example.ch» (section K's re-send, a full body).
+$neuId   = $badId;
+$neuMail = $db->fetchAssociative('SELECT html_body, text_body, list_unsubscribe FROM mail_outbox WHERE source = ?', ["newsletter:{$aId}/{$neuId}/2"]) ?: [];
+preg_match_all('~https?://[^\s"<>()]+~', ($neuMail['html_body'] ?? '') . ' ' . ($neuMail['text_body'] ?? ''), $m);
+$links = array_values(array_unique(array_map(fn(string $u) => html_entity_decode($u), array_filter($m[0], fn(string $u) => str_starts_with($u, $baseUrl . '/')))));
+$neuToken = $tokA->token($neuId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+check('H0 the queued mail carries the unsubscribe page link (both halves) and List-Unsubscribe the POST URL — the paths this module serves',
+    in_array($baseUrl . '/abmelden/' . $neuToken, $links, true) && ($neuMail['list_unsubscribe'] ?? '') === $baseUrl . '/abmelden/bestaetigen/' . $neuToken,
+    json_encode($links));
+
+$before  = $state();
+$sBefore = $sessions();
+$gets    = [];
+foreach ($links as $url) {
+    $r = $scanner()->go(substr($url, strlen($baseUrl)));
+    $gets[] = [$url, $r[0], isset($r[1]['set-cookie'])];
+}
+$page = $scanner()->go('/abmelden/' . $neuToken);
+check('H1 CRITERION 8: a GET on EVERY link of the queued mail (a link scanner) answers 200, sets NO cookie, starts no session, changes nothing',
+    $links !== [] && array_filter($gets, fn(array $g) => $g[1] !== 200 || $g[2]) === [] && $sessions() === $sBefore && $state() === $before,
+    json_encode($gets));
+check('H2 the page: «Newsletter abbestellen» with the address and the button posting to /abmelden/bestaetigen/<token> (the hidden one-click field in the form); no-store, noindex, no-referrer as meta AND header; no executable script (only the kernel JSON data block)',
+    $page[0] === 200 && str_contains($page[2], 'Newsletter abbestellen') && str_contains($page[2], 'neu@example.ch')
+    && str_contains($page[2], 'action="/abmelden/bestaetigen/' . $neuToken . '"') && str_contains($page[2], '<input type="hidden" name="List-Unsubscribe" value="One-Click">')
+    && ($page[1]['cache-control'] ?? '') === 'no-store'
+    && ($page[1]['x-robots-tag'] ?? '') === 'noindex, nofollow' && str_contains($page[2], '<meta name="referrer" content="no-referrer">')
+    && ($page[1]['referrer-policy'] ?? '') === 'no-referrer'
+    && preg_match('~<script(?![^>]*type="application/json")~', $page[2]) !== 1, json_encode([$page[0], $page[1]['cache-control'] ?? '', $page[1]['x-robots-tag'] ?? '', str_contains($page[2], 'neu@example.ch')]));
+$post405 = $scanner()->go('/abmelden/' . $neuToken, ['List-Unsubscribe' => 'One-Click']);
+check('H3 a POST on the stateless GET → 405 (Allow: GET, HEAD) — nothing changed, no cookie, no session file',
+    $post405[0] === 405 && str_contains($post405[1]['allow'] ?? '', 'GET') && !isset($post405[1]['set-cookie']) && $state() === $before && $sessions() === $sBefore,
+    $post405[0] . ' ' . json_encode($post405[1]));
+$getPost = $scanner()->go('/abmelden/bestaetigen/' . $neuToken);
+check('H4 a GET on the POST URL (List-Unsubscribe followed by a scanner) → 303 to the page — it never unsubscribes; #[CapabilityPost]: no Set-Cookie, no session file, the redirect no-store, Referrer-Policy no-referrer',
+    $getPost[0] === 303 && ($getPost[1]['location'] ?? '') === '/abmelden/' . $neuToken && $state() === $before
+    && !isset($getPost[1]['set-cookie']) && $sessions() === $sBefore && ($getPost[1]['cache-control'] ?? '') === 'no-store' && ($getPost[1]['referrer-policy'] ?? '') === 'no-referrer',
+    $getPost[0] . ' ' . json_encode($getPost[1]));
+$noBody  = $scanner()->go('/abmelden/bestaetigen/' . $neuToken, ['abmelden' => '1']);
+$short   = $scanner()->go('/abmelden/bestaetigen/' . substr($neuToken, 0, 20), ['List-Unsubscribe' => 'One-Click']);
+$twoSegs = $scanner()->go('/abmelden/bestaetigen/' . $neuToken . '/mehr', ['List-Unsubscribe' => 'One-Click']);
+$noSlug  = $scanner()->go('/abmelden/bestaetigen', ['List-Unsubscribe' => 'One-Click']);
+$json    = $scanner()->go('/abmelden/bestaetigen/' . $neuToken, (string) json_encode(['List-Unsubscribe' => 'One-Click']));
+$refused = [$noBody, $short, $twoSegs, $noSlug, $json];
+check('H4b the POST WITHOUT the RFC 8058 body field → 400 and the page again (the button) — nothing written; the kernel (CapabilityPostGuard, before the action): a short token, a second segment, no segment → 404, a JSON body → 415; none of them sets a cookie or leaves a session file',
+    $noBody[0] === 400 && str_contains($noBody[2], 'Newsletter abbestellen') && str_contains($noBody[2], '<form') && ($noBody[1]['cache-control'] ?? '') === 'no-store'
+    && $short[0] === 404 && $twoSegs[0] === 404 && $noSlug[0] === 404 && $json[0] === 415 && str_contains($json[2], 'content_type')
+    && array_filter($refused, fn(array $r) => isset($r[1]['set-cookie'])) === [] && $sessions() === $sBefore && $state() === $before && $events() === [],
+    json_encode(array_map(fn(array $r) => [$r[0], substr($r[2], 0, 60)], $refused), JSON_UNESCAPED_UNICODE));
+// A browser that HAS a session here (a signed-in visitor clicking the link) and device cookies.
+$fixSession = 'harnessfixture0123456789abcdefghij';
+$fixFile    = $site . '/var/lib/sessions/sess_' . $fixSession;
+@mkdir(dirname($fixFile), 0777, true);
+file_put_contents($fixFile, 'harness|s:5:"fixed";');
+touch($fixFile, time() - 120);   // an older time: a rewrite by the request would show
+clearstatcache();
+$fixState  = static fn(): string => (string) @file_get_contents($fixFile) . '|' . (string) @filemtime($fixFile);
+$fixBefore = $fixState();
+$sBefore   = $sessions();
+$withJar   = static function () use ($scanner, $fixSession): RealFlowBrowser {
+    $browser = $scanner();
+    $browser->cookies = ['PHPSESSID' => $fixSession, 'z77_backend_device' => 'selector.validator', 'z77_member_device' => 'selector.validator'];
+    return $browser;
+};
+$probe = $withJar()->go('/probe/' . str_repeat('p', 40) . '?q=1', ['feld' => 'wert', 'PHPSESSID' => 'aus-dem-body']);
+$seen  = json_decode($probe[2], true) ?: [];
+check('H4c INSIDE a #[CapabilityPost] action (a probe) a request with a session cookie and device cookies shows NO cookie: $_COOKIE empty, no Cookie header, $_REQUEST only GET + POST, getCookie() null, DeviceCookie::read() null, no session (none started, no SessionManager); no Set-Cookie, the session file untouched',
+    $probe[0] === 200 && ($seen['cookies'] ?? null) === [] && array_key_exists('cookieHeader', $seen) && $seen['cookieHeader'] === null
+    && ($seen['requestKeys'] ?? null) === ['q', 'feld', 'PHPSESSID'] && ($seen['post']['PHPSESSID'] ?? '') === 'aus-dem-body'
+    && array_key_exists('getCookie', $seen) && $seen['getCookie'] === null && array_key_exists('device', $seen) && $seen['device'] === null
+    && ($seen['sessionStatus'] ?? 0) === PHP_SESSION_NONE && ($seen['sessionDi'] ?? true) === false
+    && !isset($probe[1]['set-cookie']) && $fixState() === $fixBefore && $sessions() === $sBefore,
+    $probe[0] . ' ' . substr($probe[2], 0, 400));
+$oneClick = $scanner()->go('/abmelden/bestaetigen/' . $neuToken, ['List-Unsubscribe' => 'One-Click']);
+$neuSupp  = $db->fetchAssociative("SELECT reason, origin FROM newsletter_suppression WHERE email = 'neu@example.ch'");
+check('H5 the RFC 8058 ONE-CLICK POST (a mail client: no cookie, no session, the body List-Unsubscribe=One-Click) → 303 to the page with the display flag (no-store, no-referrer, no Set-Cookie, no session file); the address suppressed `unsubscribed`; `unsubscribed` told once by the server',
+    $oneClick[0] === 303 && ($oneClick[1]['location'] ?? '') === '/abmelden/' . $neuToken . '?erledigt=1'
+    && !isset($oneClick[1]['set-cookie']) && $sessions() === $sBefore && ($oneClick[1]['cache-control'] ?? '') === 'no-store' && ($oneClick[1]['referrer-policy'] ?? '') === 'no-referrer'
+    && $neuSupp === ['reason' => 'unsubscribed', 'origin' => "newsletter:{$aId}"] && $events() === ["unsubscribed|neu@example.ch|{$neuId}"],
+    $oneClick[0] . ' ' . json_encode([$oneClick[1]['location'] ?? '', $neuSupp, $events()]));
+$after = $state();
+$again = $scanner()->go('/abmelden/bestaetigen/' . $neuToken, ['List-Unsubscribe' => 'One-Click']);
+check('H6 IDEMPOTENT: the button after the one-click → 303 again, no second row, no second event',
+    $again[0] === 303 && $state() === $after && count($events()) === 1, $again[0] . ' ' . json_encode($events()));
+$againC = $withJar()->go('/abmelden/bestaetigen/' . $neuToken, ['List-Unsubscribe' => 'One-Click']);
+check('H6b the same POST sent WITH a session cookie and device cookies answers the same (303, same Location) — no Set-Cookie, the session file untouched (content and time), no new session, no event',
+    $againC[0] === $again[0] && ($againC[1]['location'] ?? '') === ($again[1]['location'] ?? '-') && !isset($againC[1]['set-cookie'])
+    && $fixState() === $fixBefore && $sessions() === $sBefore && $state() === $after && count($events()) === 1,
+    $againC[0] . ' ' . json_encode($againC[1]));
+$done    = $scanner()->go('/abmelden/' . $neuToken . '?erledigt=1');
+$already = $scanner()->go('/abmelden/' . $neuToken);
+check('H7 the page after it reads the state from the database: «Sie wurden abgemeldet» with the flag, «bereits abgemeldet» without; no button, no cookie',
+    $done[0] === 200 && str_contains($done[2], 'Sie wurden abgemeldet') && $already[0] === 200 && str_contains($already[2], 'bereits abgemeldet')
+    && !str_contains($already[2], '<form') && !isset($done[1]['set-cookie']) && !isset($already[1]['set-cookie']));
+$annaTest = $tokA->token($annaTestId, RecipientTokens::PURPOSE_TEST);
+$beforeT  = $state();
+$tGet     = $scanner()->go('/abmelden/' . $annaTest);
+$tPost    = $scanner()->go('/abmelden/bestaetigen/' . $annaTest, ['List-Unsubscribe' => 'One-Click']);
+check('H8 a TEST link: the page says «Testlink — hier wird nichts geändert»; its POST answers 409 with the same notice (HTML no-store, no-referrer, no Set-Cookie, no session file) — nothing written, no event',
+    $tGet[0] === 200 && str_contains($tGet[2], 'Testmail — hier wird nichts geändert') && $tPost[0] === 409 && str_contains($tPost[2], 'Testlink')
+    && ($tPost[1]['cache-control'] ?? '') === 'no-store' && ($tPost[1]['referrer-policy'] ?? '') === 'no-referrer' && !isset($tPost[1]['set-cookie']) && $sessions() === $sBefore
+    && $state() === $beforeT && count($events()) === 1, $tGet[0] . '/' . $tPost[0]);
+$bad1 = $scanner()->go('/abmelden/' . $tampered);
+$bad2 = $scanner()->go('/abmelden/' . RecipientTokens::PREVIEW_TOKEN);
+$bad3 = $scanner()->go('/abmelden/bestaetigen/' . substr($neuToken, 0, -2) . 'xx', ['List-Unsubscribe' => 'One-Click']);
+$bad4 = $scanner()->go('/abmelden/' . $neuToken . '/mehr');
+check('H9 «Link ungültig» 404: a tampered token, the preview\'s token (a click in the preview), a second segment; a tampered POST 404 «Link ungültig» (the action\'s page) and writes nothing — no Set-Cookie, no session file',
+    $bad1[0] === 404 && str_contains($bad1[2], 'Link ungültig') && $bad2[0] === 404 && $bad4[0] === 404 && $bad3[0] === 404 && str_contains($bad3[2], 'Link ungültig')
+    && $state() === $beforeT && !isset($bad1[1]['set-cookie']) && !isset($bad3[1]['set-cookie']) && $sessions() === $sBefore,
+    implode('/', [$bad1[0], $bad2[0], $bad3[0], $bad4[0]]));
+$annaUnsub = $tokA->token($annaId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+$beforeF   = $state();
+$fetchMode = $scanner()->go('/abmelden/bestaetigen/' . $annaUnsub, ['List-Unsubscribe' => 'One-Click'], ['Sec-Fetch-Mode: no-cors', 'Origin: https://mail.example']);
+check('H9b a FETCH-mode one-click POST (Sec-Fetch-Mode: no-cors — a webmail\'s script) is no CSRF case here: 303, anna suppressed `unsubscribed`, the event once; no Set-Cookie, no session file',
+    $fetchMode[0] === 303 && ($fetchMode[1]['location'] ?? '') === '/abmelden/' . $annaUnsub . '?erledigt=1' && $state() !== $beforeF
+    && $db->fetchOne("SELECT reason FROM newsletter_suppression WHERE email = 'anna@example.ch'") === 'unsubscribed'
+    && $events() === ["unsubscribed|neu@example.ch|{$neuId}", "unsubscribed|anna@example.ch|{$annaId}"]
+    && !isset($fetchMode[1]['set-cookie']) && $sessions() === $sBefore, $fetchMode[0] . ' ' . substr($fetchMode[2], 0, 200) . ' ' . json_encode($events()));
+
+echo "X. The reference capability page (a project's own link, stateless GET + capability POST)\n";
+$annaRow  = (int) ($rowOf($aId, 'anna@example.ch', 'abo:2')['id'] ?? 0);
+$orderTok = $tokA->token($annaRow, RecipientTokens::PURPOSE_LINK);
+$orders   = static fn(): array => json_decode((string) @file_get_contents($site . '/var/orders.json'), true) ?: [];
+$sBefore  = $sessions();
+$o1 = $scanner()->go('/bestellung/' . $orderTok);
+check('X1 GET /bestellung/<token>: 200, the form for the recipient, no cookie, no session',
+    $o1[0] === 200 && str_contains($o1[2], 'Bestellung für Anna') && str_contains($o1[2], 'action="/bestellung/speichern/' . $orderTok . '"')
+    && !isset($o1[1]['set-cookie']) && $sessions() === $sBefore, $o1[0] . ' ' . substr(strip_tags($o1[2]), 0, 200));
+$o2 = $scanner()->go('/bestellung/speichern/' . $orderTok, ['lieferung' => 'unsinn']);
+check('X2 a validation error → 422, the form again with the error — nothing stored', $o2[0] === 422 && str_contains($o2[2], 'Bitte wählen Sie eine Lieferung') && $orders() === [], (string) $o2[0]);
+$o3 = $scanner()->go('/bestellung/speichern/' . $orderTok, ['lieferung' => 'pause']);
+$o4 = $scanner()->go('/bestellung/' . $orderTok . '?gespeichert=1');
+check('X3 a valid POST → 303 to the GET page (display flag); stored; the page shows it from the store',
+    $o3[0] === 303 && ($o3[1]['location'] ?? '') === '/bestellung/' . $orderTok . '?gespeichert=1' && $orders() === [(string) $annaRow => 'pause']
+    && str_contains($o4[2], 'Gespeichert.') && str_contains($o4[2], 'value="pause" checked'), $o3[0] . ' ' . json_encode($orders()));
+$o5 = $scanner()->go('/bestellung/speichern/' . $tokA->token($annaTestId, RecipientTokens::PURPOSE_TEST), ['lieferung' => 'normal']);
+$o6 = $scanner()->go('/bestellung/speichern/' . $c1Link, ['lieferung' => 'normal']);
+check('X4 refusals → 409 with the reason, nothing stored: a test link; a closed newsletter («abgeschlossen»)',
+    $o5[0] === 409 && str_contains($o5[2], 'Testlink') && $o6[0] === 409 && str_contains($o6[2], 'abgeschlossen') && count($orders()) === 1, $o5[0] . '/' . $o6[0]);
+$o7 = $scanner()->go('/bestellung/' . $orderTok, ['lieferung' => 'normal']);
+$o8 = $scanner()->go('/bestellung/speichern/' . $orderTok);
+$o9 = $scanner()->go('/bestellung/' . $tokA->token($annaRow, RecipientTokens::PURPOSE_UNSUBSCRIBE));
+check('X5 a POST on the stateless GET → 405; a GET on the POST → 303 to the page; an unsubscribe token opens no recipient link (404)',
+    $o7[0] === 405 && $o8[0] === 303 && ($o8[1]['location'] ?? '') === '/bestellung/' . $orderTok && $o9[0] === 404 && $orders() === [(string) $annaRow => 'pause'],
+    implode('/', [$o7[0], $o8[0], $o9[0]]));
+
+$log = (string) @file_get_contents($site . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log');
+check('H10 no PHP fatal / warning in the server\'s logs', !preg_match('/PHP (Fatal|Warning)/', $log), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $log, $m) ? $m[0] : ''));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

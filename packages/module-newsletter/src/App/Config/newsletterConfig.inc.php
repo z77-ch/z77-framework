@@ -25,7 +25,9 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * against; stage 2 the rendering (`Mail\NewsletterRenderer`, the layout `emails/newsletter`, the six
  * built-in blocks), the preview and the test mail (`Mail\DraftMails`); stage 3 the sending
  * (`Sending\NewsletterSending`, the pre-send check `Sending\SendCheck`, the job `newsletter`,
- * `Newsletters::close()` / `draft()`). No routes or screens yet.
+ * `Newsletters::close()` / `draft()`); stage 4 the public pages and the token API (the unsubscribe
+ * page `/abmelden/<token>` + its POST `/abmelden/bestaetigen/<token>`, `Newsletters::resolveToken()`,
+ * `find()`, `recipients()`). No backend screens yet (stage 5).
  *
  * THE FOUR SEAMS — each a key here plus the extension file `App/Config/<key>Config.inc.php` of
  * any module, merged over all modules (a project registers without overriding this file):
@@ -68,7 +70,7 @@ return [
     ],
 
     // Seam 3 — recipient links, name => ['path' => '/…/{token}', 'label' => '…']. The framework's
-    // own unsubscribe page is a fixed route (stage 4), not an entry here.
+    // own unsubscribe page is a fixed route (`reservedRoutes` below), not an entry here.
     'newsletterLinks' => [],
 
     // Seam 4 — listeners, a list of classes. None of our own.
@@ -95,6 +97,43 @@ return [
     // background #f4f4f4 — around the 600 px card), hex colours, e.g. ['primary' => '#0b5394'].
     'brand' => [],
 
+    // The unsubscribe link (ADR-062 decision 10, stage 4): two reserved routes, the token is the one
+    // content slug — the paths the mail carries (Mail\NewsletterRenderer::UNSUBSCRIBE_PAGE /
+    // UNSUBSCRIBE_POST; the harness fences the two in step). `/abmelden` is the stateless GET page,
+    // `/abmelden/bestaetigen` (longest prefix wins) the capability POST. Literals: reserved routes are
+    // global, a second module declaring the same prefix fails at boot.
+    'reservedRoutes' => [
+        '/abmelden' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'unsubscribe',
+            'action'     => 'page',
+        ],
+        '/abmelden/bestaetigen' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'unsubscribe',
+            'action'     => 'confirm',
+        ],
+    ],
+
+    // The group of the public pages — the router admits a reserved route's target only into a
+    // declared group (Request::assignGroup()).
+    'groupDefaults' => [
+        'main' => 'unsubscribe',
+    ],
+
+    // Deviation-only (AUTH-B003): the public pages are GUEST — the recipient has no login, the token
+    // is the access check inside the action. Everything else stays `moduleRole` (EDITOR).
+    'controllers' => [
+        'main' => [
+            'UnsubscribeController' => [
+                'controllerRole' => AuthRole::GUEST,
+            ],
+        ],
+    ],
+
+    // Never page-cached: a page cached under one token would be served for another.
     'cache' => [
         'enabled' => false,
     ],

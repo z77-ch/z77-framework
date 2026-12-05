@@ -17,9 +17,19 @@ against. **Stage 2:** rendering (layout `emails/newsletter`, the six built-in bl
 the freeze at the send click (or a scheduled send's due time), the job `newsletter` (`every:1m`)
 that queues each send into the outbox in paced chunks, the pre-send check, close / abort / resume /
 re-send / «Adresse sperren», `Newsletters::close()` and `Newsletters::draft()`, the optional source
-interface `Source\ChecksParameters`. The public pages and the backend screens follow; until then
-`Newsletters::resolveToken()` / `find()` / `recipients()` throw
-`LogicException('not built yet: stage 4')`.
+interface `Source\ChecksParameters`. **Stage 4:** the public pages — the unsubscribe page
+`GET /abmelden/<token>` (`#[Stateless]`: no session, no cookie) and its capability POST
+`/abmelden/bestaetigen/<token>` (`#[CapabilityPost]`: no session, the kernel drops every cookie; the
+button and the RFC 8058 one-click of `List-Unsubscribe` — it unsubscribes only with the body field
+`List-Unsubscribe=One-Click`, else 400) —, and
+`Newsletters::resolveToken()` / `find()` / `recipients()`. The backend screens follow (stage 5).
+
+The public pages render in the module's lean skeleton (`html-public-skeleton`, no script); a project
+restyles them by overriding `src/Ui/Config/layoutConfig.inc.php` or the templates under
+`res/view/templates/Main/UnsubscribeController/`. A project's own recipient link follows the same
+shape — a `#[Stateless]` GET that changes nothing and a separate `#[CapabilityPost]` POST that
+resolves the token again and writes only when `mayChange()` (`docs/topics/security.md`, rule
+«capability POST»); the reference is the `/bestellung/<token>` fixture in `tests/module-newsletter.php`.
 
 Rendering uses the template helpers (`e()`, `raw()`): a CLI script that renders a newsletter
 outside `vendor/bin/z77-run` calls `Bootstrap::loadTemplateHelpers()` after `pullUpServices()`
@@ -41,7 +51,14 @@ copying a framework file.
 The service a project calls: `Newsletters::create()` → `resolveToken()`, `find()`, `recipients()`,
 `close()`, `draft()` (a new draft from project code, copied from a template or the last newsletter
 of the source); a token resolves to a `RecipientAccess` (`mayChange()` = open and not a test). A
-source may also implement `Source\ChecksParameters` — its problems block the send.
+source may also implement `Source\ChecksParameters` (`problems(array $parameters, ?int $newsletterId)`,
+the id null before the newsletter exists) — its problems block the send.
+
+A listener runs where the event happens, so it must not count on a request: `recipients-frozen`,
+`queued`, `sent` and `closed` come from a backend request or the cron job, and `unsubscribed` comes
+from the unsubscribe POST (`#[CapabilityPost]`) — that listener **runs without a session**: no
+current user, no CSRF token, no flash, no cookie (the kernel dropped them), no session service
+registered. It reads the event, nothing else.
 
 ## Requirements
 

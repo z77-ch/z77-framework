@@ -9,7 +9,7 @@ namespace Z77\Module\Newsletter\Source;
  * ```php
  * final class DeliverySource implements RecipientSource, ChecksParameters
  * {
- *     public function problems(array $parameters): array
+ *     public function problems(array $parameters, ?int $newsletterId): array
  *     {
  *         return $parameters['round'] === '' ? ['Bitte eine Lieferrunde wählen.'] : [];
  *     }
@@ -24,11 +24,19 @@ namespace Z77\Module\Newsletter\Source;
  * working; a throw from `problems()` or from `recipients()` is shown the same way
  * («Empfängerliste konnte nicht berechnet werden: …»).
  *
+ * `$newsletterId` names the newsletter whose parameters are checked — e.g. for a rule that looks at
+ * the source's earlier sends without counting this one. null when there is no newsletter row (yet):
+ * a check before the draft exists. Contract change 2026-12-05 (finding F-15 of the consuming
+ * project, its only implementer; was `problems(array $parameters)`).
+ *
  * Same rules as the source: no session, no request, no current user (a backend request AND the
  * cron process call it).
  */
 interface ChecksParameters
 {
-    /** @return list<string> German sentences, empty when the parameters are fine */
-    public function problems(array $parameters): array;
+    /**
+     * @param int|null $newsletterId the newsletter checked; null = none yet
+     * @return list<string> German sentences, empty when the parameters are fine
+     */
+    public function problems(array $parameters, ?int $newsletterId): array;
 }

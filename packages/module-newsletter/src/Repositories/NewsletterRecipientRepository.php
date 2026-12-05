@@ -109,6 +109,22 @@ class NewsletterRecipientRepository extends DoctrineRepository
         return $row === false ? null : self::row($row);
     }
 
+    /**
+     * The row a recipient TOKEN names (stage 4, `Tokens\RecipientResolver`) — in ANY state, a test
+     * row included (a test mail's links resolve like any other, with `isTest`), never an
+     * ANONYMISED row (decision 15: its address is a filler, nobody is left to open a link for).
+     */
+    public function tokenRow(int $recipientId): ?RecipientView
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source FROM '
+            . self::TABLE . ' WHERE id = ? AND anonymized_at IS NULL',
+            [$recipientId]
+        );
+
+        return $row === false ? null : self::row($row)['view'];
+    }
+
     /** Whether another recipient row of the newsletter has this e-mail + reference (the dedupe key). */
     public function keyTaken(int $newsletterId, string $email, string $reference, int $exceptId): bool
     {

@@ -285,3 +285,31 @@ Everything here is ADDITIVE: no contract of v1 changes its signature.
 5. **«Automatic sending not running»** (decision 5) blocks when the runner's heartbeat is missing or
    older than 180 s, or the schedule `newsletter` is switched off. A scheduled send the source
    refuses at its due time stays `scheduled` and is tried again every pass (one job-log line).
+
+## Addendum 2026-12-05 (2) — stage 4: the unsubscribe POST without a session (owner)
+
+A critical review found the confirm action of the unsubscribe page on the stateful path: the
+AccessGuard synced the member bridge (device cookie read), a session started and a cookie was set on
+every button click, every RFC 8058 one-click and every scanner GET of the `List-Unsubscribe` URL —
+against the «capability POST» rule (security.md). Owner decision after the review:
+
+1. **The POST carries `#[CapabilityPost]`** (new kernel attribute, security.md «capability POST») —
+   this replaces «the POST carries no mark» of decision 10 and of addendum 2026-12-04 point 7. The
+   kernel guarantees on that branch: no session, the request's cookies emptied before the action,
+   only GET / HEAD / POST, exactly one token slug of at least 32 characters, a form body only;
+   `no-store` on HTML and redirects; errors answer as the JSON envelope (accepted). The stateless
+   GET page keeps `#[Stateless]`. A project's capability page follows the same pair (GET
+   `#[Stateless]`, POST `#[CapabilityPost]`); the harness's reference page does.
+2. **The POST unsubscribes only with the RFC 8058 body** `List-Unsubscribe=One-Click` (the page's
+   form sends it as a hidden field); without it → 400 with the page, nothing written. A fetch-mode
+   one-click (webmail script) unsubscribes.
+3. **`Referrer-Policy: no-referrer` as a response header** on both actions (not only the skeleton's
+   `<meta>`, which a project override could lose).
+4. **The unsubscribe link ignores `isOpen`** — it lives as long as the recipient row; it writes a
+   suppression row `unsubscribed` (origin `newsletter:<id>`) and sets an active subscriber
+   `unsubscribed`, for both kinds; a test token answers 409 and writes nothing.
+5. **`Source\ChecksParameters::problems(array $parameters, ?int $newsletterId)`** (contract change
+   agreed with the only consumer, F-15): the newsletter id, `null` before a draft exists — a source
+   can tell its own newsletter from another one.
+6. Mails cancelled by `Newsletters::close()` end with «Newsletter abgeschlossen — nicht gesendet.»
+   (F-16), «Versand abbrechen» keeps «Versand abgebrochen — nicht gesendet.».

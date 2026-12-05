@@ -49,8 +49,8 @@ use Z77\Shared\Mail\SenderIdentity;
  * THE JOB'S PASS per `sending` newsletter ({@see step()}):
  *
  *   1. SETTLE the queued recipients from their outbox rows (`deliveriesOf()`): sent → sent, failed →
- *      failed (the outbox's last error), cancelled → failed «Versand abgebrochen»; queued /
- *      sending = WAITING.
+ *      failed (the outbox's last error), cancelled → failed «Versand abgebrochen» (by
+ *      {@see close()}: «Newsletter abgeschlossen», F-16); queued / sending = WAITING.
  *   2. CHUNK PACING (main session 2026-12-05, in line with «outbox priority = later», bauplan §5):
  *      the next chunk is queued only while FEWER than `OutboxSettings::batchSize` of THIS
  *      newsletter's mails wait in the outbox, and only up to that many — so a newsletter never has
@@ -309,7 +309,9 @@ final class NewsletterSending
         }
         $this->recipients()->refusePending($newsletterId, self::CLOSED);
         $this->outbox->cancelWaiting($this->waitingSources($newsletterId));
-        $this->settle($newsletterId);
+        // The mails close() just cancelled end «abgeschlossen», not «abgebrochen» (F-16): only
+        // «Versand fortsetzen» takes up the latter, and a closed newsletter is not resumed.
+        $this->settle($newsletterId, self::CLOSED);
         $this->announce(NewsletterEvent::CLOSED, $newsletterId);
     }
 
@@ -480,9 +482,11 @@ final class NewsletterSending
     /**
      * Step 1 of the pass: the queued recipients settled from their outbox rows.
      *
+     * @param string $cancelled the reason of a recipient whose outbox row was cancelled — {@see ABORTED}
+     *                          («Versand abbrechen», the job), {@see CLOSED} from {@see close()}
      * @return int mails of this newsletter still waiting in the outbox (queued or being sent)
      */
-    private function settle(int $id): int
+    private function settle(int $id, string $cancelled = self::ABORTED): int
     {
         $rows = $this->recipients()->rowsIn($id, [RecipientView::STATE_QUEUED]);
         if ($rows === []) {
@@ -496,7 +500,7 @@ final class NewsletterSending
             match ($state) {
                 OutboxMail::STATE_QUEUED, OutboxMail::STATE_SENDING => $waiting++,
                 OutboxMail::STATE_SENT      => $this->recipients()->settle($row['view']->id, RecipientView::STATE_SENT, ''),
-                OutboxMail::STATE_CANCELLED => $this->recipients()->settle($row['view']->id, RecipientView::STATE_FAILED, self::ABORTED),
+                OutboxMail::STATE_CANCELLED => $this->recipients()->settle($row['view']->id, RecipientView::STATE_FAILED, $cancelled),
                 OutboxMail::STATE_FAILED    => $this->recipients()->settle($row['view']->id, RecipientView::STATE_FAILED, $this->failure((int) $delivery['id'])),
                 default                     => $this->recipients()->settle($row['view']->id, RecipientView::STATE_FAILED, self::OUTBOX_GONE),
             };

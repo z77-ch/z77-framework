@@ -61,7 +61,8 @@ final class LiveList
 
     /**
      * The source's own problems with the newsletter's parameters (`ChecksParameters`, ADR-062
-     * addendum 2), called with the NORMALIZED parameters; [] for a source without the interface.
+     * addendum 2), called with the NORMALIZED parameters and the newsletter's id (null for a newsletter
+     * that is no row yet); [] for a source without the interface.
      * A throw is reported like a throw of `recipients()`.
      *
      * @return list<string> German, blocking
@@ -74,7 +75,7 @@ final class LiveList
             return [];
         }
         try {
-            return array_values(array_map('strval', $source->problems(self::parameters($source, $newsletter))));
+            return array_values(array_map('strval', $source->problems(self::parameters($source, $newsletter), $newsletter->getId())));
         } catch (\Throwable $e) {
             return [self::failure($e)];
         }

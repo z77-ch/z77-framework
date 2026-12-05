@@ -44,4 +44,41 @@ class NewsletterSuppressionRepository extends DoctrineRepository
 
         return $row instanceof NewsletterSuppression ? $row : null;
     }
+
+    /** Whether the address is on the list at all (either reason). */
+    public function has(string $email): bool
+    {
+        return $this->reasonsFor([$email]) !== [];
+    }
+
+    /**
+     * The unsubscribe link (stage 4): the address goes onto the list as `unsubscribed` — unless it
+     * is there already (either reason; `undeliverable` is the wider one and stays). ONE statement
+     * on the DBAL connection, so two one-click POSTs at the same moment cannot both insert: the
+     * unique key decides, the loser changes nothing (`ON DUPLICATE KEY UPDATE id = id` — MariaDB
+     * reports 0 affected rows then). The values are cut and lower-cased as the entity does.
+     *
+     * @return bool whether a row was added
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function addUnsubscribed(string $email, string $origin, \DateTimeImmutable $now): bool
+    {
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException('Newsletter suppression: refused to write — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.');
+        }
+        try {
+            return (int) $this->connection()->executeStatement(
+                'INSERT INTO newsletter_suppression (email, reason, origin, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id',
+                [
+                    mb_substr(mb_strtolower(trim($email)), 0, NewsletterSuppression::EMAIL_LENGTH),
+                    NewsletterSuppression::REASON_UNSUBSCRIBED,
+                    mb_substr($origin, 0, NewsletterSuppression::ORIGIN_LENGTH),
+                    $now->format('Y-m-d H:i:s'),
+                ]
+            ) === 1;
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
 }

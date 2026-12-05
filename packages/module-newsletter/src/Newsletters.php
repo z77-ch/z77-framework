@@ -4,10 +4,14 @@ namespace Z77\Module\Newsletter;
 
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\Newsletter;
+use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\Mail\LiveList;
+use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterRepository;
 use Z77\Module\Newsletter\Sending\NewsletterSending;
 use Z77\Module\Newsletter\Source\RecipientSources;
+use Z77\Module\Newsletter\Tokens\RecipientResolver;
+use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
@@ -18,7 +22,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *
  * Built in the stages of `docs/03-development/newsletter-bauplan.md`: `close()` and `draft()` with
  * **stage 3** (sending and the job); `resolveToken()`, `find()`, `recipients()` with **stage 4**
- * (public pages and the token API) — until then they throw a `LogicException`.
+ * (public pages and the token API).
  */
 final class Newsletters
 {
@@ -33,22 +37,45 @@ final class Newsletters
         return new self(DI::getUnifiedEntityManager());
     }
 
-    /** null = unknown (malformed, tampered, or no such recipient). Stage 4. */
+    /**
+     * What a RECIPIENT LINK opens (ADR-062 decision 10) — for a project's capability page. Accepts
+     * the `link` token of a declared `newsletterLinks` entry and the `test` token of a test mail;
+     * an unsubscribe token opens no recipient link.
+     *
+     * null = unknown: malformed, tampered, another purpose, no such (or an anonymised) recipient,
+     * the inert preview token. `isTest` for a test mail and a send under a redirect; `isOpen` until
+     * `close()` / `links_until`, read from the database now. A capability page writes only when
+     * {@see RecipientAccess::mayChange()} — in its separate POST, after resolving the token AGAIN.
+     */
     public function resolveToken(string $token): ?RecipientAccess
     {
-        throw new \LogicException('not built yet: stage 4 (Newsletters::resolveToken)');
+        return (new RecipientResolver($this->em))->resolve($token, RecipientTokens::PURPOSE_LINK);
     }
 
-    /** Stage 4. */
+    /** A newsletter as the database has it now; null = no such newsletter. */
     public function find(int $newsletterId): ?NewsletterView
     {
-        throw new \LogicException('not built yet: stage 4 (Newsletters::find)');
+        /** @var NewsletterRepository $newsletters */
+        $newsletters = $this->em->getRepository(Newsletter::class);
+
+        return $newsletters->fresh($newsletterId)?->view();
     }
 
-    /** @return iterable<RecipientView> Stage 4. */
+    /**
+     * The FROZEN recipients of a newsletter, in id order — included and excluded alike, with their
+     * state; never a test mail's row. Empty before the freeze and for an unknown id.
+     *
+     * @return iterable<RecipientView>
+     */
     public function recipients(int $newsletterId): iterable
     {
-        throw new \LogicException('not built yet: stage 4 (Newsletters::recipients)');
+        /** @var NewsletterRecipientRepository $recipients */
+        $recipients = $this->em->getRepository(NewsletterRecipient::class);
+
+        return array_column($recipients->rowsIn($newsletterId, [
+            RecipientView::STATE_EXCLUDED, RecipientView::STATE_PENDING, RecipientView::STATE_QUEUED,
+            RecipientView::STATE_SENT, RecipientView::STATE_FAILED,
+        ]), 'view');
     }
 
     /**

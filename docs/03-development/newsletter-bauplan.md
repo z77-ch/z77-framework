@@ -12,6 +12,18 @@ key widened); harness `module-newsletter` 146; groups `mail` and `content` green
 `every:1m` with chunk pacing below `OutboxSettings::batchSize`, `Mail\Exclusions` shared by live list and
 freeze, `Source\ChecksParameters`, `Newsletters::close()` / `draft()`, no migration; harness
 `module-newsletter` 198; group `mail` green on the merged tree).
+**Stage 4 built 2026-12-05** (`Newsletters::resolveToken()` / `find()` / `recipients()` over
+`Tokens\RecipientResolver`; the unsubscribe page `GET /abmelden/<token>` (`#[Stateless]`) and its
+capability POST `/abmelden/bestaetigen/<token>` — reserved routes of the module, guest,
+`Ui\Controllers\Main\UnsubscribeController`, service `Unsubscribe\Unsubscriptions`, own public
+skeleton `html-public-skeleton`; no migration; harness `module-newsletter` 231 incl. the real stack and
+the reference capability page). **Stage 4 hardened 2026-12-05** (owner, after a critical review): the
+POST carries the new kernel mark `#[CapabilityPost]` (session-free branch, cookies dropped, GET / HEAD /
+POST, one token slug ≥ 32, form body; `docs/topics/security.md` «capability POST»), unsubscribes only
+with the RFC 8058 body (else 400), `Referrer-Policy: no-referrer` as a header on both actions; F-15
+(`ChecksParameters::problems(array, ?int $newsletterId)`) and F-16 (mails cancelled by `close()` end
+«Newsletter abgeschlossen — nicht gesendet.») fixed; harness `module-newsletter` 236, `stateless-action`
+63.
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
@@ -168,6 +180,32 @@ redirect = test send. Estimate 14–16 h.
 
 ### Stage 4 — public pages and the token API
 
+**Built 2026-12-05** — status line above. Decided while building (the brief was open):
+- `resolveToken()` accepts `link` + `test` tokens; the unsubscribe page `unsubscribe` + `test`
+  (`Tokens\RecipientResolver`, one place). `isTest` = a test token, a test row or a send under a
+  redirect; `isOpen` = not closed and `links_until` not passed, read from the database now. An
+  anonymised row resolves to null.
+- The unsubscribe link ignores `isOpen` (ADR-062: it lives as long as the recipient row). It writes
+  the suppression row `unsubscribed` (an address on the list keeps its row — `undeliverable` is wider)
+  and turns an ACTIVE subscriber row `unsubscribed`, for every kind alike (the suppression only keeps
+  `marketing` away; a `service` mail carries no unsubscribe link). The `unsubscribed` event fires only
+  when something changed — idempotent, one event.
+- Answers: page 200 / 404 «Link ungültig»; POST 303 → page `?erledigt=1` (display only), 409 a test
+  link (re-rendered), 404 unknown; GET on the POST 303; POST on the page 405. The test link's page
+  shows the notice AND the button (the tester sees the whole flow; its POST answers 409).
+- Layout: the module does not depend on module-frontend — an own lean skeleton
+  (`html-public-skeleton`, brand mark, inline styles, no script; the member-area approach), a project
+  overrides `Ui/Config/layoutConfig` or the templates `Main/UnsubscribeController/*`.
+- The module config gained `groupDefaults` (`main`): the router admits a reserved route's target only
+  into a declared group.
+
+**Open after stage 4 (outside the module)** — both resolved 2026-12-05:
+- ~~The capability POST passes the AccessGuard, which starts a PHP session~~ — `#[CapabilityPost]`
+  (kernel): no session, no `Set-Cookie`, no cookie readable in the action; proved on the real stack
+  (harness H). The ADR addendum is the main session's.
+- ~~Fence F1 finds `UnsubscribeController`~~ — F1 is an allowlist naming the page (`#[Stateless]`) and
+  the POST (`#[CapabilityPost]`); `security.md` updated.
+
 - `GET /abmelden/<token>` (`#[Stateless]`, guest), `POST /abmelden/bestaetigen/<token>`
   (form + RFC 8058 one-click body, its GET → 303), idempotent, test token «nichts geändert»,
   `unsubscribed` event; subscriber state and suppression row written.
@@ -180,6 +218,12 @@ one-click POST without session; `isOpen` before / after `close()`; test token ne
 Estimate 6–8 h.
 
 ### Stage 5 — backend screens (after the approved boards)
+
+**From the consuming project (F-17, 2026-12-05):** a project job page wants a button «Newsletter-Entwurf
+anlegen» → `Newsletters::draft(<source>, [<its parameter>])` → open the newsletter window. Needs a
+stable URL of a newsletter's window (a public helper, not a hard-coded path in the project) and a
+lookup of newsletters by source key + parameter value (to show «Entwurf vorhanden» / link it). No
+public `send()`: the operator always checks and sends in the dialog (ADR-062 addendum 5).
 
 - Menu area «Newsletter» after «Kontakte» (navigation seed, ADR-050), role `EDITOR`.
 - List «Newsletter»: tabs Entwürfe · Geplant/Versand · Gesendet · Vorlagen; action cell split
@@ -204,6 +248,10 @@ group `mail` green, the owner's look at the screens done. Message to the project
 version and the tests that ran.
 
 ### Stage 6 — topic doc and release
+
+**F-18 (consuming project, 2026-12-05):** projects read `vendor/z77/docs` — the tagged 2.0.0 docs;
+ADR-062 and its addenda reach them only with a new tag (owner decides the timing; until then the
+ADR is on GitHub `main`).
 
 - `docs/topics/newsletter.md` (entry, file map, mental model, flow, rules, known issues, pending,
   see also), `npm run docs:check` green; README of the package; `mail.md` / `mailing.md` /
