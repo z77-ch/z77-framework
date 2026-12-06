@@ -26,7 +26,7 @@ use Z77\Shared\Content\DocumentReferences;
  * operations are {@see \Z77\Module\Newsletter\Sending\NewsletterSending}'s.
  *
  * COPY is the one reuse mechanism (ADR-062 decision 3): the content (subject, preheader, blocks,
- * «Senden als»), the source and its parameters are copied as stored — the parameters unchecked (a
+ * «Senden als»), the source, its parameters and the Art (`basis`) are copied as stored — the parameters unchecked (a
  * parameter the source no longer accepts — last week's delivery run — shows on the recipient tab and
  * blocks the send, it does not stop the copy); the manual exclusions and the test rows are NOT
  * copied (they belong to that send). A new newsletter's title is «<source label> <date>», a copy of
@@ -72,7 +72,7 @@ final class NewsletterDrafts
         $now    = $now ?? new \DateTimeImmutable();
         $key    = $this->sources->has(SubscriberSource::KEY) ? SubscriberSource::KEY : ($this->sources->keys()[0] ?? throw new \LogicException('No module provides a newsletter recipient source.'));
         $source = $this->sources->get($key);
-        $draft  = new Newsletter($this->newTitle($key, $now), $key, $source->kind(), $actor, $now);
+        $draft  = new Newsletter($this->newTitle($key, $now), $key, NewsletterView::basisOfKind($source->kind()), $actor, $now);
         $this->em->persist($draft);
         $this->em->flush();
 
@@ -175,8 +175,8 @@ final class NewsletterDrafts
     }
 
     /**
-     * The recipients of a draft: the source and its parameters, checked and stored through
-     * {@see LiveList::saveParameters()} — the one place they are saved.
+     * The recipients of a draft: the source, its parameters and the Art (`basis`), checked and the
+     * parameters stored through {@see LiveList::saveParameters()} — the one place they are saved.
      *
      * `$parametersOf` names the source the parameter FIELDS were rendered for (the window's hidden
      * `_psource`, F-22 — the fields follow the source select before a save); null = the stored
@@ -185,17 +185,26 @@ final class NewsletterDrafts
      * its fields appear, as before F-22), the same source keeps its stored values. Parameters
      * rendered FOR a new source are checked before anything changes: refused → nothing stored.
      *
+     * The Art follows the same rule ({@see basisFor()}): the posted `$basis` counts when the fields
+     * were rendered for the chosen source; a source change without fitting fields sets the new
+     * source's default (the mapping of its `kind()`); null = keep (or the default on a change). A
+     * string that is none of the three is refused before anything changes.
+     *
      * @param array<string, mixed> $parameters
+     * @param string|null          $basis opt_in | customer | service as posted; null = not posted
      * @return list<string> German errors; [] = stored
      * @throws \LogicException the newsletter is no draft
      */
-    public function saveRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, ?\DateTimeImmutable $now = null, ?string $parametersOf = null): array
+    public function saveRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, ?\DateTimeImmutable $now = null, ?string $parametersOf = null, ?string $basis = null): array
     {
         if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException('Die Empfänger sind ab «geplant» eingefroren.');
         }
         if (!$this->sources->has($sourceKey)) {
             return ["Die Empfängerquelle «{$sourceKey}» gibt es nicht."];
+        }
+        if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
+            return [self::unknownBasis($basis)];
         }
         $now     = $now ?? new \DateTimeImmutable();
         $source  = $this->sources->get($sourceKey);
@@ -211,13 +220,17 @@ final class NewsletterDrafts
                 return $errors;
             }
         }
+        $basis = self::basisFor($newsletter, $sourceKey, $source->kind(), $fitting, $basis);
         if ($changed) {
-            $newsletter->changeSource($sourceKey, $source->kind(), $actor, $now);
+            $newsletter->changeSource($sourceKey, $basis, $actor, $now);
             if (!$fitting) {
                 $parameters = [];   // a new source starts with its defaults
             }
         }
         $errors = LiveList::saveParameters($newsletter, $source, $parameters, $actor, $now);
+        if ($errors === [] && !$changed) {
+            $newsletter->setBasis($basis, $actor, $now);
+        }
         if ($errors === [] || $changed) {
             $this->em->persist($newsletter);
             $this->em->flush();
@@ -308,13 +321,31 @@ final class NewsletterDrafts
         return $labels;
     }
 
+    /**
+     * The Art a draft gets for the chosen source (the save and the tab's preview, F-22): the posted
+     * `$posted` when the fields were rendered for that source (`$fitting`), else — or when nothing
+     * was posted — the stored Art for the stored source, the default of a new one (the mapping of
+     * its `kind()`: «in doubt advertising», decision 13). `$posted` must be one of the three.
+     */
+    public static function basisFor(Newsletter $newsletter, string $sourceKey, string $sourceKind, bool $fitting, ?string $posted): string
+    {
+        $kept = $sourceKey === $newsletter->getSourceKey() ? $newsletter->getBasis() : NewsletterView::basisOfKind($sourceKind);
+
+        return $fitting && $posted !== null ? $posted : $kept;
+    }
+
+    /** «Die Art «x» gibt es nicht.» — a posted Art that is none of the three. */
+    public static function unknownBasis(string $basis): string
+    {
+        return "Die Art «{$basis}» gibt es nicht.";
+    }
+
     // ── internals ────────────────────────────────────────────────────────
 
     private function copyOf(Newsletter $original, string $title, string $actor, \DateTimeImmutable $now): Newsletter
     {
         $key  = $original->getSourceKey();
-        $kind = $this->sources->has($key) ? $this->sources->get($key)->kind() : $original->getKind();
-        $copy = new Newsletter($title, $key, $kind, $actor, $now);
+        $copy = new Newsletter($title, $key, $original->getBasis(), $actor, $now);   // the Art is the original's (a copy is the same mail)
         $copy->setContent($original->getSubject(), $original->getPreheader(), $original->getBlocks(), $actor, $now);
         $copy->setSender($original->getSenderUserId(), $original->getSenderName(), $original->getSenderEmail(), $actor, $now);
         $copy->setSourceParameters($original->getSourceParameters(), $actor, $now);

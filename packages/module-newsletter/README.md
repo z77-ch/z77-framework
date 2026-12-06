@@ -27,6 +27,15 @@ Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, 
 dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
 for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
+**The Art per newsletter** (2026-12-06, `docs/03-development/newsletter-sources-bauplan.md` stage 1,
+ADR-062 addendum 2026-12-06 (2)): every newsletter states one of three Arten — «Werbung mit
+Einwilligung» (`opt_in`), «Werbung an Kunden» (`customer`), «Mitteilung (keine Werbung)» (`service`)
+— in the select «Art» on the tab «Empfänger», on every source. The source reports per recipient what
+it can prove; whom the Art does not cover stays in the list, excluded «keine Einwilligung» / «keine
+Kundenbeziehung». `kind` (`marketing` | `service`) is derived from the Art: both advertising Arten
+carry `List-Unsubscribe`, the foot link «Keine weiteren Nachrichten dieser Art erhalten: Abmelden»,
+and an unsubscribe keeps them away; a Mitteilung has no unsubscribe link.
+
 **Built-in blocks (seven):** Überschrift (`heading`), Text (`text`), Bild (`image`), Bild und Text
 (`image-text`), Spalten (`columns`, since 2026-12-06 — `docs/03-development/newsletter-sources-bauplan.md`
 stage 5), Button (`button`), Trennlinie (`divider`). «Spalten» is two columns side by side, each an
@@ -53,7 +62,7 @@ copying a framework file.
 
 | Key | Holds | Contract |
 |---|---|---|
-| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` |
+| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` (contract v1.1, below) |
 | `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique |
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
@@ -67,6 +76,20 @@ and the static `windowUrl()` (the backend window's address); a token resolves to
 `RecipientAccess` (`mayChange()` = open and not a test). A
 source may also implement `Source\ChecksParameters` (`problems(array $parameters, ?int $newsletterId)`,
 the id null before the newsletter exists) — its problems block the send.
+
+**Source contract v1.1** (2026-12-06, additive — a v1 source keeps working unchanged):
+
+- `RecipientCandidate` takes a LAST optional argument `basis`: `RecipientCandidate::BASIS_OPT_IN`
+  (`opt_in`, an explicit consent), `BASIS_CUSTOMER` (`customer`, an existing customer relationship)
+  or `BASIS_NONE` (`none`); another string throws. `null` = the mapping of the source's `kind()`:
+  `marketing` → `opt_in`, `service` → `none`. The newsletter takes a candidate whose basis covers its
+  Art (`opt_in` needs `opt_in`; `customer` needs `customer` or `opt_in`; `service` takes everyone).
+- `RecipientSource::kind()` stays: it is the Art a NEW draft of the source starts with (`marketing`
+  → «Werbung mit Einwilligung», `service` → «Mitteilung») and the basis of a candidate without one.
+  The source never restricts the operator's choice of the Art.
+- `NewsletterView::$basis` (`opt_in` | `customer` | `service`; a LAST optional constructor argument,
+  null → derived from `$kind`). `Newsletters::draft()` takes a LAST optional `$basis`: an explicit
+  value beats the copied newsletter's Art, which beats the source's default.
 
 A listener runs where the event happens, so it must not count on a request: `recipients-frozen`,
 `queued`, `sent` and `closed` come from a backend request or the cron job, and `unsubscribed` comes

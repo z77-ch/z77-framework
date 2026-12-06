@@ -18,7 +18,8 @@ use Z77\Shared\Content\BlockSchemaValidator;
  * the source asked now, with its parameters NORMALIZED (addendum 4)
  *   → deduplicated by lower-cased e-mail + reference (the first one wins — one row per key)
  *   → the framework's exclusions ({@see Exclusions}: manual exclusions of the draft, the
- *     suppression list by the newsletter's kind) — when an Exclusions is given
+ *     suppression list by the newsletter's kind, the candidate's basis against the newsletter's
+ *     Art — a candidate without one takes the source's kind()) — when an Exclusions is given
  * ```
  *
  * Candidates keep their order; an excluded one stays in the list with its reason. Without an
@@ -56,7 +57,7 @@ final class LiveList
             $out[] = $candidate;
         }
 
-        return $this->exclusions?->apply($newsletter, $out) ?? $out;
+        return $this->exclusions?->apply($newsletter, $out, $source->kind()) ?? $out;
     }
 
     /**

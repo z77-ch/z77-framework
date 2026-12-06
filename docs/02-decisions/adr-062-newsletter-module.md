@@ -158,7 +158,8 @@ pattern) — a project registers without overriding a framework file.
       reused as it is.
 13. **Suppression (D6).** `undeliverable` applies to every kind, `unsubscribed` to `marketing`
     only. `kind` is fixed in the source class, never chosen by the operator; in doubt `marketing`.
-    `List-Unsubscribe` on every `marketing` mail.
+    `List-Unsubscribe` on every `marketing` mail. *(Reversed in part by addendum 2026-12-06 (2):
+    the operator chooses the Art per newsletter, `kind` is derived from it.)*
 14. **Scope v1 (D7):** S1 «Senden am» yes; S2 yes (12); S3 «Adresse sperren» from a failed
     recipient yes; S4 source «Kontakte» later; S5: paste / CSV import into the subscriber list
     (with consent source and time) yes, public sign-up with double opt-in later (owner).
@@ -390,3 +391,68 @@ company frame); build plan `newsletter-sources-bauplan.md`, stage 5. Refines dec
    media query (the layout has no `<style>`, Gmail apps drop it in part) or the fluid-hybrid
    technique with Outlook conditional comments — not built. A third column would be ≈ 65 px wide
    on a phone; `max` 3 is a one-line change after a look at real clients.
+
+## Addendum 2026-12-06 (2) — the Art per newsletter (owner)
+
+From the owner's discussion of 2026-12-06 and his decisions Q5, Q7, Q8 the same day; build plan
+`newsletter-sources-bauplan.md` §2 (D1–D3, R1–R5), §3, §4 (contract v1.1) and the simplicity
+review §8, stage 1. **Reverses decision 13 in part:** the kind moves from the source to the
+newsletter.
+
+1. **The newsletter states its Art (D1)**, one of three, on EVERY source (Q7 — the source never
+   restricts the choice; whether a mail is advertising depends on its content, not on where the
+   addresses come from): «Werbung mit Einwilligung» (`opt_in`), «Werbung an Kunden» (`customer`,
+   the operator's own similar offers to existing customers — allowed without opt-in when every mail
+   offers the refusal), «Mitteilung (keine Werbung)» (`service`). A select «Art» below «Quelle» on
+   the tab «Empfänger», always the same three options, part of the follow region (F-22: the probe
+   GET computes the unsaved Art on the detached copy). The explanation is the help's (one field
+   section), not the screen's.
+2. **One stored value, one derived (R1).** `newsletter.basis` is stored; `kind` stays a column and
+   `NewsletterView::$kind`, written with every change: `opt_in` / `customer` → `marketing`,
+   `service` → `service`. `kind` keeps ONE meaning — «advertising or not» — and everything that
+   reads it for the unsubscribe (the suppression, the job's re-check, `List-Unsubscribe`, the foot
+   link) is unchanged; `basis` is read at one place, the accept rule.
+3. **Every recipient carries its basis (D2, D3)** — what the source can PROVE for that person:
+   `RecipientCandidate::$basis` `opt_in` | `customer` | `none`, per candidate, not per source. `null`
+   (a source of contract v1) = the mapping of the source's `kind()`: `marketing` → `opt_in`,
+   `service` → `none`. **The accept rule is one rank comparison** in `Mail\Exclusions::apply()`: a
+   candidate ranks `none` 0 < `customer` 1 < `opt_in` 2, the newsletter needs 2 (`opt_in`), 1
+   (`customer`) or 0 (`service`); below it → «keine Einwilligung» (an `opt_in` newsletter) or «keine
+   Kundenbeziehung» (`customer`). One reason per candidate, precedence **R2**: the source's own
+   reason → manual → suppression → basis. A source that proves nothing under an advertising Art
+   needs no special case: everyone excluded with the reason, the send blocked as an empty list.
+   The basis is NOT re-checked after the freeze and not stored per recipient (R3 dropped by §8 —
+   the frozen row with its `excluded_reason` plus `newsletter.basis` say what the send relied on).
+4. **Unsubscribe (Q5):** `unsubscribed` keeps BOTH advertising Arten away, never a `service` mail;
+   `undeliverable` every mail — through the derived `kind`, no code change. One refusal per address
+   for all advertising; a later consent does not lift it (only a new sign-up by the person,
+   addendum (3) point 1). `List-Unsubscribe` and the foot link on `opt_in` and `customer` mails.
+   **One** advertising foot line, true for both: «Keine weiteren Nachrichten dieser Art erhalten:
+   Abmelden» (the link; owner, §8.3 question 3); the service line as before. The layout gets no new
+   variable — a project's override keeps working.
+5. **No tick (Q8):** choosing the Art IS the operator's statement; the send dialog shows the fact
+   line «Art: …» only. «Warnings are shown, not ticked off» stands; no `newsletter.sent_by`.
+6. **A draft's Art:** a new draft starts with the mapping of its source's `kind()` (`marketing` →
+   «Werbung mit Einwilligung», the safe side; `service` → «Mitteilung»); a copy keeps the
+   original's; a source change without fitting fields resets it to the new source's default (the
+   save's `_psource` rule of addendum (4)); editable in `draft` only (part of what `scheduled`
+   freezes). `Newsletters::draft()`: an explicit `$basis` beats the copied newsletter's, which beats
+   the source's default; another string → `InvalidArgumentException`.
+7. **Contract v1.1 (additive; the consuming project's answers §4.4a):** `RecipientCandidate` gains a
+   LAST argument `?string $basis = null`; `NewsletterView` a LAST argument `?string $basis = null`
+   (null → derived from `$kind`); `Newsletters::draft()` a LAST argument `?string $basis = null`.
+   `RecipientSource` is unchanged — `kind()` keeps a job (the Art of a new draft, the basis of a
+   candidate without one) and is not deprecated. **Not built:** `Source\OffersBases` (Q7), a
+   `Source\ChecksBasis` with the source's own refusal sentence (deferred, §8.3 question 1 — the
+   accept rule refuses already; additive later). The consuming project (a `service` source) works
+   unchanged: its newsletters start as «Mitteilung», it sees the select.
+8. **Data, expand only** (`next` and `current` share the database): `newsletter.basis` VARCHAR(12)
+   NOT NULL DEFAULT '' (migration `Version20261206120000`), every row filled from its kind. A row
+   with '' (inserted by an older release) — or whose `kind` an older release changed alone — reads
+   as the mapping of `kind`: `kind` and the Art always agree. Nothing the send reads changed, so a
+   newsletter in flight behaves as before.
+9. **R4 — the legal texts are the operator's.** The framework offers the three Arten, the wording
+   and the records; whether a text is advertising is the operator's judgement (the help says so).
+   The wording of the three labels, the two reasons and the foot line is checked once by the owner
+   (his call: by a lawyer) before stage 1 ships. **R5** (for the contact source, stage 3): two
+   contacts sharing one address are ONE recipient — the strongest basis, then the lowest id.

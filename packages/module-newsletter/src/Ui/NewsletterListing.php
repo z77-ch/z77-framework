@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Newsletter\Ui;
 
+use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\Repositories\NewsletterSearch;
 use Z77\Module\Newsletter\Sending\RecipientStatus;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
@@ -33,6 +34,16 @@ final class NewsletterListing
     public const SENT_ID = 'newsletter-sent';
 
     public const LIMIT = 50;
+
+    /**
+     * The Art of a newsletter, basis => label — the select «Art» on the tab «Empfänger» and the
+     * send dialog's fact line (newsletter-sources-bauplan stage 1; wording R4, owner 2026-12-06).
+     */
+    public const BASIS_LABELS = [
+        NewsletterView::BASIS_OPT_IN   => 'Werbung mit Einwilligung',
+        NewsletterView::BASIS_CUSTOMER => 'Werbung an Kunden',
+        NewsletterView::BASIS_SERVICE  => 'Mitteilung (keine Werbung)',
+    ];
 
     /** The toolbar tabs, view => label (the keys are {@see NewsletterSearch::VIEWS}). */
     public const VIEWS = [

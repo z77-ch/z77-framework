@@ -9,7 +9,8 @@
  *     «Testversand» then;
  *   - «Senden nicht möglich (n)» — the blocking errors; no button then;
  *   - «Warnungen (n)» — shown only, the button sends anyway (owner, board question 3);
- *   - «An n Empfänger senden · Dauer etwa N Minuten», Betreff, Empfänger (source + parameters);
+ *   - «An n Empfänger senden · Dauer etwa N Minuten», Betreff, Empfänger (source + parameters),
+ *     Art (the fact line of newsletter-sources-bauplan Q8 — shown, not ticked off);
  *   - «Später senden»: date and time, «… planen» — the recipients are computed again at that time,
  *     the ones excluded by hand stay out.
  *
@@ -20,6 +21,7 @@
  * @var int    $minutes
  * @var string $sourceLabel
  * @var string $parameters
+ * @var string $basisLabel «Werbung mit Einwilligung» | «Werbung an Kunden» | «Mitteilung (keine Werbung)»
  * @var bool   $window
  * @var string $origin
  * @var string $csrfToken
@@ -66,6 +68,7 @@ $n        = $check->recipients;
         <div class="be-list__facts">
             <div><span class="be-list__cell--muted">Betreff:</span> <?= e($newsletter->getSubject()) ?></div>
             <div><span class="be-list__cell--muted">Empfänger:</span> <?= e($sourceLabel . ($parameters !== '' ? ' · ' . $parameters : '')) ?></div>
+            <div data-nl-basis><span class="be-list__cell--muted">Art:</span> <?= e($basisLabel) ?></div>
             <?php if ($check->rate !== ''): ?><div><span class="be-list__cell--muted">Tempo:</span> <?= e($check->rate) ?></div><?php endif; ?>
         </div>
 

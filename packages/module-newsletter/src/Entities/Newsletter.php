@@ -5,7 +5,6 @@ namespace Z77\Module\Newsletter\Entities;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Z77\Module\Newsletter\NewsletterView;
-use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Shared\Attributes\Entity;
 
@@ -21,9 +20,11 @@ use Z77\Shared\Attributes\Entity;
  *     a block receives its fields without `type` / `key`) — frozen from `scheduled` on;
  *   - the SENDER identity as a snapshot, the outbox's shape: the backend user, display name and
  *     address («Senden als»), all empty for the account's own identity;
- *   - the RECIPIENTS' origin: the source key and its parameters (JSON), and the `kind` the source
- *     declared (`marketing` | `service`, decision 13) — stamped from the source class, never
- *     chosen by the operator;
+ *   - the RECIPIENTS' origin: the source key and its parameters (JSON);
+ *   - the ART the operator chose, `basis` (`opt_in` | `customer` | `service` — ADR-062 addendum
+ *     2026-12-06, reversing decision 13 in part), and the `kind` DERIVED from it on every write
+ *     (`opt_in` / `customer` → `marketing`, `service` → `service`) — `kind` keeps its one meaning
+ *     «advertising or not» for the unsubscribe side and for an older release reading the row;
  *   - the STATE `draft → scheduled → sending → sent`, plus `closed` (decision 6), with the times
  *     `scheduled_at` (a «Senden am»), `send_started_at` (the freeze), `sent_at` (every outbox row
  *     terminal — the start of the retention period, decision 15), `closed_at` / `closed_by`;
@@ -94,8 +95,17 @@ class Newsletter
     #[ORM\Column(name: 'source_parameters', type: Types::TEXT, length: self::PARAMETERS_LENGTH)]
     private string $sourceParameters = '{}';
 
+    /** Derived from `basis` on every write (R1); what the unsubscribe side and an older release read. */
     #[ORM\Column(length: 12)]
     private string $kind;
+
+    /**
+     * The Art the operator chose (opt_in | customer | service). '' = a row an older release inserted
+     * after the migration (expand only — `next` and `current` share the database): read as the
+     * mapping of `kind` ({@see getBasis()}).
+     */
+    #[ORM\Column(length: 12, options: ['default' => ''])]
+    private string $basis = '';
 
     #[ORM\Column(length: 12)]
     private string $state = NewsletterView::STATE_DRAFT;
@@ -140,15 +150,14 @@ class Newsletter
     #[ORM\Column(name: 'updated_by', length: self::ACTOR_LENGTH)]
     private string $updatedBy;
 
-    /** A new draft with its own secret. @throws \InvalidArgumentException a kind that is neither marketing nor service */
-    public function __construct(string $title, string $sourceKey, string $kind, string $actor, \DateTimeImmutable $now)
+    /** A new draft with its own secret. @throws \InvalidArgumentException a basis that is none of opt_in, customer, service */
+    public function __construct(string $title, string $sourceKey, string $basis, string $actor, \DateTimeImmutable $now)
     {
-        if ($kind !== RecipientSource::MARKETING && $kind !== RecipientSource::SERVICE) {
-            throw new \InvalidArgumentException("Unknown newsletter kind '{$kind}' (marketing|service).");
-        }
+        self::assertBasis($basis);
         $this->title     = mb_substr(trim($title), 0, self::TITLE_LENGTH);
         $this->sourceKey = $sourceKey;
-        $this->kind      = $kind;
+        $this->basis     = $basis;
+        $this->kind      = NewsletterView::kindOfBasis($basis);
         $this->secret    = RecipientTokens::newSecret();
         $this->createdAt = $this->updatedAt = $now;
         $this->createdBy = $this->updatedBy = mb_substr($actor, 0, self::ACTOR_LENGTH);
@@ -163,6 +172,18 @@ class Newsletter
     public function getSenderEmail(): string { return $this->senderEmail; }
     public function getSourceKey(): string { return $this->sourceKey; }
     public function getKind(): string { return $this->kind; }
+
+    /**
+     * The Art (opt_in | customer | service). A row without one ('' — inserted by an older release)
+     * or whose `kind` an older release changed since (`changeSource()` there writes `kind` alone)
+     * reads as the mapping of `kind`: the newer write wins, and `kind` and the basis always agree.
+     */
+    public function getBasis(): string
+    {
+        return $this->basis !== '' && NewsletterView::kindOfBasis($this->basis) === $this->kind
+            ? $this->basis
+            : NewsletterView::basisOfKind($this->kind);
+    }
     public function getState(): string { return $this->state; }
     public function getLinksUntil(): ?\DateTimeImmutable { return $this->linksUntil; }
     public function getScheduledAt(): ?\DateTimeImmutable { return $this->scheduledAt; }
@@ -258,24 +279,44 @@ class Newsletter
     }
 
     /**
-     * Another recipient SOURCE for a draft (the recipient tab's select): the key, the kind its class
-     * declares (decision 13 — never the operator's choice), the parameters back to the new source's
-     * defaults.
+     * Another recipient SOURCE for a draft (the recipient tab's select): the key, the Art (the
+     * caller's — the posted one, else the new source's default), the parameters back to the new
+     * source's defaults.
      *
      * @throws \LogicException the newsletter is no draft
-     * @throws \InvalidArgumentException a kind that is neither marketing nor service
+     * @throws \InvalidArgumentException a basis that is none of opt_in, customer, service
      */
-    public function changeSource(string $sourceKey, string $kind, string $actor, \DateTimeImmutable $now): void
+    public function changeSource(string $sourceKey, string $basis, string $actor, \DateTimeImmutable $now): void
     {
         if ($this->state !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
         }
-        if ($kind !== RecipientSource::MARKETING && $kind !== RecipientSource::SERVICE) {
-            throw new \InvalidArgumentException("Unknown newsletter kind '{$kind}' (marketing|service).");
-        }
+        self::assertBasis($basis);
         $this->sourceKey        = $sourceKey;
-        $this->kind             = $kind;
+        $this->basis            = $basis;
+        $this->kind             = NewsletterView::kindOfBasis($basis);
         $this->sourceParameters = '{}';
+        $this->touch($actor, $now);
+    }
+
+    /**
+     * The Art of a DRAFT (the select «Art» on the tab «Empfänger») — part of what `scheduled`
+     * freezes. `kind` follows (R1). No change, no touch.
+     *
+     * @throws \LogicException the newsletter is no draft
+     * @throws \InvalidArgumentException a basis that is none of opt_in, customer, service
+     */
+    public function setBasis(string $basis, string $actor, \DateTimeImmutable $now): void
+    {
+        if ($this->state !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
+        }
+        self::assertBasis($basis);
+        if ($basis === $this->getBasis()) {
+            return;
+        }
+        $this->basis = $basis;
+        $this->kind  = NewsletterView::kindOfBasis($basis);
         $this->touch($actor, $now);
     }
 
@@ -286,6 +327,14 @@ class Newsletter
         $this->senderName   = mb_substr(trim($name), 0, self::NAME_LENGTH);
         $this->senderEmail  = mb_substr(trim($email), 0, self::EMAIL_LENGTH);
         $this->touch($actor, $now);
+    }
+
+    /** @throws \InvalidArgumentException */
+    private static function assertBasis(string $basis): void
+    {
+        if (!in_array($basis, NewsletterView::BASES, true)) {
+            throw new \InvalidArgumentException("Unknown newsletter basis '{$basis}' (" . implode('|', NewsletterView::BASES) . ').');
+        }
     }
 
     private function touch(string $actor, \DateTimeImmutable $now): void
@@ -315,6 +364,7 @@ class Newsletter
             linksUntil: $this->linksUntil,
             sendStartedAt: $this->sendStartedAt,
             closedAt: $this->closedAt,
+            basis: $this->getBasis(),
         );
     }
 }

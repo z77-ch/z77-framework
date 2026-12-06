@@ -9,7 +9,8 @@ use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
 /**
  * The built-in source `subscribers` («Abonnenten»): every ACTIVE row of the installation's own
  * subscriber list. Marketing by nature — the addresses gave their consent to a newsletter, and an
- * unsubscribe takes them out.
+ * unsubscribe takes them out: every candidate carries the basis `opt_in` (contract v1.1), and a new
+ * draft of this source starts as «Werbung mit Einwilligung».
  *
  * It applies NO suppression: the suppression list is applied by the framework for every source
  * alike at the freeze and re-checked per recipient at render (ADR-062 decisions 4 and 13), so a
@@ -48,7 +49,7 @@ final class SubscriberSource implements RecipientSource
         /** @var NewsletterSubscriberRepository $subscribers */
         $subscribers = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
         foreach ($subscribers->activeRows() as $row) {
-            yield new RecipientCandidate(email: $row['email'], name: $row['name'], language: $row['language']);
+            yield new RecipientCandidate(email: $row['email'], name: $row['name'], language: $row['language'], basis: RecipientCandidate::BASIS_OPT_IN);
         }
     }
 }

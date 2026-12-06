@@ -76,9 +76,9 @@ use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterListener;
+use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\Repositories\SubscriberSearch;
 use Z77\Module\Newsletter\Repositories\SuppressionSearch;
-use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 use Z77\Module\Newsletter\Ui\Subscribers\ImportChanged;
 use Z77\Module\Newsletter\Ui\Subscribers\ImportPreview;
@@ -546,7 +546,7 @@ $sup = $suppressionRow('fritz@example.ch');
 check('S16 an unsubscribe on an undeliverable address adds no row but sets the flag; the release narrows it to `unsubscribed`',
     $addedAgain === false && $flagged['reason'] === 'undeliverable' && (int) $flagged['unsubscribed'] === 1
     && $sup !== null && $sup['reason'] === 'unsubscribed', json_encode([$flagged, $sup]));
-$nl = new Newsletter('Woche 49', SubscriberSource::KEY, RecipientSource::MARKETING, 'max.muster', $now);
+$nl = new Newsletter('Woche 49', SubscriberSource::KEY, NewsletterView::BASIS_OPT_IN, 'max.muster', $now);
 $em->persist($nl);
 $em->flush();
 $lines = $list->originLines([

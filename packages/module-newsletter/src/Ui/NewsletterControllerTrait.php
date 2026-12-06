@@ -51,10 +51,10 @@ use Z77\Core\DI,
  *     or a newsletter), «Als Vorlage speichern»;
  *   - `edit?id=` — the newsletter WINDOW (ADR-047): the action row (ADR-049) by state, three radio
  *     tabs — «Inhalt» (block editor, placeholder chips, the preview for a chosen recipient),
- *     «Empfänger» (source, its parameters, the live list with the «Senden» switch), «Versand» (the
+ *     «Empfänger» (source, Art, the parameters, the live list with the «Senden» switch), «Versand» (the
  *     status card, the recipients with their state). GET renders, POST saves content + recipients;
  *   - `recipients` / `delivery` / `status` — the window's two lists as fetch regions and the card's
- *     live listener; `recipients` with the form's `source` / `p[…]` is the tab «Empfänger» for
+ *     live listener; `recipients` with the form's `source` / `basis` / `p[…]` is the tab «Empfänger» for
  *     values NOT saved (F-22: the fields, the count and the list follow the form — a GET that
  *     writes nothing);
  *   - the dialogs, each a window over the newsletter window: `test` (Testmail), `send` (the one
@@ -339,6 +339,8 @@ trait NewsletterControllerTrait
             'params'    => self::newsletterPostedParameters($post['p'] ?? null),
             // The source the parameter fields were rendered for (they follow the select, F-22).
             'paramsOf'  => (string) ($post['_psource'] ?? $newsletter->getSourceKey()),
+            // The Art (select «Art», stage 1 of newsletter-sources-bauplan): null = not posted.
+            'basis'     => isset($post['basis']) && is_string($post['basis']) ? $post['basis'] : null,
         ];
         $drafts = $this->newsletterDrafts();
         $actor  = $this->newsletterActor();
@@ -348,7 +350,7 @@ trait NewsletterControllerTrait
         $errors = $drafts->saveContent($newsletter, $form['title'], $form['subject'], $form['preheader'], $blocks, $actor, $now);
         if ($errors === []) {
             $sourceChanged = $form['source'] !== $newsletter->getSourceKey();
-            $errors        = $drafts->saveRecipients($newsletter, $form['source'], $form['params'], $actor, $now, $form['paramsOf']);
+            $errors        = $drafts->saveRecipients($newsletter, $form['source'], $form['params'], $actor, $now, $form['paramsOf'], $form['basis']);
             if ($sourceChanged && $form['paramsOf'] !== $form['source'] && $errors !== []) {
                 // The fields were the OLD source's (no script): the new one starts with ITS defaults
                 // (saved), its fields appear on the tab. Fields of the new source come back with their errors.
@@ -366,11 +368,11 @@ trait NewsletterControllerTrait
     }
 
     /**
-     * The tab «Empfänger» alone (its fetch region `newsletter-live-list`): the source, its parameter
-     * fields, the live list — search, sort, page, «Aktualisieren». With the form's `source`,
-     * `_psource` and `p[…]` in the query (the region follows its fields, F-22) it shows what THOSE
-     * values give, without saving them: a GET that writes nothing (Rule 7 — «Speichern» checks
-     * again). Without them, the stored state.
+     * The tab «Empfänger» alone (its fetch region `newsletter-live-list`): the source, the Art, the
+     * source's parameter fields, the live list — search, sort, page, «Aktualisieren». With the
+     * form's `source`, `_psource`, `basis` and `p[…]` in the query (the region follows its fields,
+     * F-22) it shows what THOSE values give, without saving them: a GET that writes nothing (Rule 7
+     * — «Speichern» checks again). Without them, the stored state.
      */
     protected function recipientsAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
@@ -382,8 +384,9 @@ trait NewsletterControllerTrait
         $source  = $request->getGetParameter('source');
         $values  = $request->getGetParameter('p');
         $of      = $request->getGetParameter('_psource');
+        $basis   = $request->getGetParameter('basis');
         $context = is_string($source)
-            ? $this->newsletterRecipientsContext($newsletter, $source, self::newsletterPostedParameters($values), is_string($of) ? $of : null)
+            ? $this->newsletterRecipientsContext($newsletter, $source, self::newsletterPostedParameters($values), is_string($of) ? $of : null, is_string($basis) ? $basis : null)
             : $this->newsletterRecipientsContext($newsletter);
 
         return $this->newsletterPage('_recipients', $this->newsletterRecipientsView($newsletter, $context));
@@ -565,6 +568,7 @@ trait NewsletterControllerTrait
             'minutes'      => self::newsletterMinutes($check->recipients, $settings),
             'sourceLabel'  => $this->newsletterDrafts()->sourceLabels()[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey(),
             'parameters'   => $this->newsletterParameterSummary($newsletter),
+            'basisLabel'   => NewsletterListing::BASIS_LABELS[$newsletter->getBasis()],
             'window'       => ListDefinition::isFetch($request),
             'origin'       => WindowOrigin::of($request),
         ]);
@@ -832,7 +836,7 @@ trait NewsletterControllerTrait
             ? (int) $request->getGetParameter('tab')
             : ($isDraft ? 1 : 3);
         // The tab «Empfänger» for what the form holds — a refused save shows what was typed.
-        $recipients = $this->newsletterRecipientsContext($newsletter, $form['source'] ?? null, $form['params'] ?? null, $form['paramsOf'] ?? null);
+        $recipients = $this->newsletterRecipientsContext($newsletter, $form['source'] ?? null, $form['params'] ?? null, $form['paramsOf'] ?? null, $form['basis'] ?? null);
         $live       = $recipients['live'];
 
         // The preview: the real mail for one recipient — a candidate of the live list (draft), a
@@ -937,32 +941,37 @@ trait NewsletterControllerTrait
 
     /**
      * The tab «Empfänger» for the values the FORM holds (F-22, owner 2026-12-05) — `$sourceKey` /
-     * `$values` null = the stored ones. NOTHING is written: an unsaved combination is computed on a
-     * DETACHED copy of the newsletter (`clone` — the entity manager does not know it, no flush
-     * writes it). The schema is checked first (`BlockSchemaValidator`, the save's check), then the
-     * source's own `ChecksParameters::problems()` (`DraftMails::listCheck()`): a refusal stands in
-     * place of the list and the source is not asked for recipients. `$valuesOf` is the source the
-     * posted fields were rendered for (`_psource`): fields of another source give the chosen one its
-     * stored values (the stored source) or its defaults. A scheduled or sent newsletter always shows
+     * `$values` / `$basis` null = the stored ones. NOTHING is written: an unsaved combination is
+     * computed on a DETACHED copy of the newsletter (`clone` — the entity manager does not know it,
+     * no flush writes it). The schema is checked first (`BlockSchemaValidator`, the save's check),
+     * then the source's own `ChecksParameters::problems()` (`DraftMails::listCheck()`): a refusal
+     * stands in place of the list and the source is not asked for recipients. `$valuesOf` is the
+     * source the posted fields were rendered for (`_psource`): fields of another source give the
+     * chosen one its stored values (the stored source) or its defaults — the Art as well
+     * (`NewsletterDrafts::basisFor()`, the save's rule). A scheduled or sent newsletter always shows
      * its stored state; a template has fields but no list.
      *
      * @param array<string, mixed>|null $values the parameter fields as posted (`p[…]`)
-     * @return array{source: ?RecipientSource, sourceKey: string, values: array<string, mixed>, changed: bool, live: ?array<string, mixed>}
+     * @param string|null               $basis  the select «Art» as posted
+     * @return array{source: ?RecipientSource, sourceKey: string, basis: string, values: array<string, mixed>, changed: bool, live: ?array<string, mixed>}
      */
-    private function newsletterRecipientsContext(Newsletter $newsletter, ?string $sourceKey = null, ?array $values = null, ?string $valuesOf = null): array
+    private function newsletterRecipientsContext(Newsletter $newsletter, ?string $sourceKey = null, ?array $values = null, ?string $valuesOf = null, ?string $basis = null): array
     {
         $isDraft = $newsletter->getState() === NewsletterView::STATE_DRAFT;
         if (!$isDraft) {
-            $sourceKey = $values = $valuesOf = null;
+            $sourceKey = $values = $valuesOf = $basis = null;
         }
         $drafts  = $this->newsletterDrafts();
         $stored  = $newsletter->getSourceKey();
         $key     = $sourceKey ?? $stored;
         $source  = $drafts->sources()->has($key) ? $drafts->sources()->get($key) : null;
         $current = $source !== null && $key === $stored ? LiveList::parameters($source, $newsletter) : [];
-        if ($values !== null && ($valuesOf ?? $key) !== $key) {
+        $fitting = ($valuesOf ?? $key) === $key;
+        if ($values !== null && !$fitting) {
             $values = $key === $stored ? null : [];   // the fields were another source's
         }
+        $badBasis = $basis !== null && !in_array($basis, NewsletterView::BASES, true);
+        $shown    = NewsletterDrafts::basisFor($newsletter, $key, $source?->kind() ?? RecipientSource::MARKETING, $fitting, $badBasis ? null : $basis);
         $refusal    = [];
         $normalized = $current;
         if ($source === null) {
@@ -971,7 +980,10 @@ trait NewsletterControllerTrait
             $refusal    = (new BlockSchemaValidator())->errors($values, $source->parameters(), 'Empfänger');
             $normalized = BlockSchemaValidator::normalize($source->parameters(), $values);
         }
-        $changed = $key !== $stored || $normalized != $current;
+        if ($badBasis) {
+            $refusal[] = NewsletterDrafts::unknownBasis((string) $basis);
+        }
+        $changed = $key !== $stored || $normalized != $current || $shown !== $newsletter->getBasis();
 
         $live = null;
         if ($isDraft && !$newsletter->isTemplate()) {
@@ -979,18 +991,21 @@ trait NewsletterControllerTrait
             if ($changed && $refusal === []) {
                 $probe = clone $newsletter;   // detached — the stored newsletter stays as it is
                 if ($key !== $stored) {
-                    $probe->changeSource($key, $source->kind(), 'preview', $this->newsletterNow());
+                    $probe->changeSource($key, $shown, 'preview', $this->newsletterNow());
+                } else {
+                    $probe->setBasis($shown, 'preview', $this->newsletterNow());
                 }
                 $probe->setSourceParameters($normalized, 'preview', $this->newsletterNow());
             }
             // The list's own links (search, sort, page, «Aktualisieren») carry the form's values.
-            $keep = $sourceKey !== null ? ['source' => $key, '_psource' => $key] + self::newsletterFlat($values ?? $current, 'p') : [];
+            $keep = $sourceKey !== null ? ['source' => $key, '_psource' => $key] + self::newsletterFlat($values ?? $current, 'p') + ['basis' => $shown] : [];
             $live = $this->newsletterLiveContext($newsletter, $probe, $refusal, $changed, $keep);
         }
 
         return [
             'source'    => $source,
             'sourceKey' => $key,
+            'basis'     => $shown,
             'values'    => $values ?? $current,
             'changed'   => $changed,
             'live'      => $live,
@@ -1010,6 +1025,7 @@ trait NewsletterControllerTrait
             'formId'       => 'nl-form-' . (int) $newsletter->getId(),
             'editable'     => $newsletter->getState() === NewsletterView::STATE_DRAFT,
             'sourceLabels' => $this->newsletterDrafts()->sourceLabels(),
+            'basisLabels'  => NewsletterListing::BASIS_LABELS,
             'region'       => NewsletterListing::liveDefinition()->region(),
             'actionBase'   => $this->newsletterBase(),
         ];

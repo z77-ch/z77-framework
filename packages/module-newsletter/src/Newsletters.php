@@ -3,6 +3,7 @@
 namespace Z77\Module\Newsletter;
 
 use Z77\Core\DI;
+use Z77\Module\Newsletter\Editing\NewsletterDrafts;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\Mail\LiveList;
@@ -107,17 +108,25 @@ final class Newsletters
      * check the recipient card saves through. The source's own `ChecksParameters` problems are not
      * refused here: the draft shows them and they block the send.
      *
+     * The Art (`$basis`, contract v1.1 — the LAST argument, 2026-12-06): an explicit value beats the
+     * copied newsletter's Art, which beats the source's default (the mapping of its `kind()`:
+     * `marketing` → `opt_in`, `service` → `service`).
+     *
      * @param array<string, mixed> $parameters the source's parameter values
      * @param string               $actor      who creates it (stored as created_by — no current user here)
      * @param string               $title      the operator's name for it; '' = «<source label> <date>»
-     * @throws \InvalidArgumentException an unknown source, or parameters its schema refuses (the German errors in the message)
+     * @param string|null          $basis      opt_in | customer | service; null = the copy's Art, else the source's default
+     * @throws \InvalidArgumentException an unknown source, parameters its schema refuses (the German errors in the message), an unknown basis
      * @throws \OutOfBoundsException     `$copyOf` names no newsletter
      */
-    public function draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf = null, string $title = ''): NewsletterView
+    public function draft(string $sourceKey, array $parameters, string $actor, ?int $copyOf = null, string $title = '', ?string $basis = null): NewsletterView
     {
         $sources = RecipientSources::fromModules(DI::getModuleManager());
         if (!$sources->has($sourceKey)) {
             throw new \InvalidArgumentException("Die Empfängerquelle «{$sourceKey}» gibt es nicht.");
+        }
+        if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
+            throw new \InvalidArgumentException(NewsletterDrafts::unknownBasis($basis));
         }
         $source = $sources->get($sourceKey);
 
@@ -134,7 +143,7 @@ final class Newsletters
 
         $now   = new \DateTimeImmutable();
         $title = trim($title) !== '' ? $title : $source->label() . ' ' . $now->format('d.m.Y');
-        $draft = new Newsletter($title, $sourceKey, $source->kind(), $actor, $now);
+        $draft = new Newsletter($title, $sourceKey, $basis ?? $original?->getBasis() ?? NewsletterView::basisOfKind($source->kind()), $actor, $now);
         if (($errors = LiveList::saveParameters($draft, $source, $parameters, $actor, $now)) !== []) {
             throw new \InvalidArgumentException(implode(' ', $errors));   // nothing persisted
         }
