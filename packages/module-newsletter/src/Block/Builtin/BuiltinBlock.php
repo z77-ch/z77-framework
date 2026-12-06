@@ -10,7 +10,7 @@ use Z77\Module\Newsletter\NewsletterLinks;
 use Z77\Shared\Content\BlockSchemaValidator;
 
 /**
- * What the six built-in blocks share (ADR-062 decision 2): the TARGET of a button or an image and
+ * What the seven built-in blocks share (ADR-062 decision 2): the TARGET of a button or an image and
  * the picked photo.
  *
  * A target is EITHER a recipient link — a select of the declared `newsletterLinks` names (the

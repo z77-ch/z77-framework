@@ -48,7 +48,7 @@ one all-or-nothing transaction; the recipient name does not reach `To:`; the out
 2. **One layout** (override-first template: 600 px table layout, inline styles, the inline `logo`
    slot, the block area, a fixed foot = `MailCompany` + unsubscribe line), two or three brand
    values per installation by config. **Built-in blocks:** heading, text, image, image + text,
-   button, divider; `cards` later. No «hide» in v1 (removing a block from a copy does the same).
+   button, divider (+ columns, addendum 2026-12-06); `cards` later. No «hide» in v1 (removing a block from a copy does the same).
 3. **Copy is the one reuse mechanism:** «Als Vorlage speichern», «Neu aus Vorlage», «Neu aus
    Newsletter …» (default: the last one).
 
@@ -365,3 +365,28 @@ fixes approved by the owner the same day.
    (every template, the newest first — a project picks one by `title` and hands its `id` to
    `draft()`), `Newsletters::lastOfSource(string $sourceKey): ?NewsletterView` (exactly what
    `draft()` copies without `$copyOf`).
+
+## Addendum 2026-12-06 — a seventh built-in block «Spalten» (owner)
+
+From the owner's target of 2026-12-06 (standard blocks for heading, text, image, columns and the
+company frame); build plan `newsletter-sources-bauplan.md`, stage 5. Refines decision 2.
+
+1. **Seven built-in blocks:** heading, text, image, image + text, **columns**, button, divider
+   (registry order; `cards` stays «later»). `Block\Builtin\ColumnsBlock`, type `columns`,
+   label «Spalten».
+2. **The schema uses existing field kinds only:** one `list` field `columns` with `min` = `max` = 2,
+   each row an object of `document` (optional, `accept` image), `alt`, `heading`, `text` (inline
+   bold / italic / link / break, like the Text block), `link` (the recipient-link select) and
+   `url`. The block editor renders it as an object list — the media field inside a row is the one
+   the content editor's `media-gallery` uses; `Mail\ContentCheck` walks list rows already
+   (placeholders, addresses, pictures) and needed no change. `problems()`: a photo without alt
+   text, link and address both set (and the other target problems of `targetProblems()`), a target
+   with neither photo nor heading to hang on.
+3. **The target of a column** links its photo; without a photo, its heading — one link per column,
+   so the text half carries exactly as many addresses as the HTML half has links (`URI_COUNT_ODD`).
+4. **No stacking, two columns only.** One table row, two fixed cells of 258 px (536 − 20 px gap),
+   `valign="top"`, inline styles, the photo `width:100%` — the `image-text` technique. The columns
+   stay side by side in every client and get narrower on a phone. Stacking would need a `<style>`
+   media query (the layout has no `<style>`, Gmail apps drop it in part) or the fluid-hybrid
+   technique with Outlook conditional comments — not built. A third column would be ≈ 65 px wide
+   on a phone; `max` 3 is a one-line change after a look at real clients.

@@ -27,6 +27,13 @@ Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, 
 dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
 for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
+**Built-in blocks (seven):** Überschrift (`heading`), Text (`text`), Bild (`image`), Bild und Text
+(`image-text`), Spalten (`columns`, since 2026-12-06 — `docs/03-development/newsletter-sources-bauplan.md`
+stage 5), Button (`button`), Trennlinie (`divider`). «Spalten» is two columns side by side, each an
+optional photo, a heading, a text and a link (on the photo, else on the heading); two fixed table
+cells of 258 px that stay side by side on a phone and get narrower — no stacking, no third column
+(ADR-062 addendum 2026-12-06).
+
 The public pages render in the module's lean skeleton (`html-public-skeleton`, no script); a project
 restyles them by overriding `src/Ui/Config/layoutConfig.inc.php` or the templates under
 `res/view/templates/Main/UnsubscribeController/`. A project's own recipient link follows the same

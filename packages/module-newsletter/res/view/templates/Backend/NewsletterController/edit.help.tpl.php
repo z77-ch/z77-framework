@@ -37,7 +37,8 @@
 
 <section data-help-field="blocks">
 <h3>Blöcke</h3>
-<p>Die Mail besteht aus Blöcken: Überschrift, Text, Bild, Bild + Text, Button, Trennlinie — dazu die Blöcke des Projekts («aus dem Projekt»). <strong>+ Block</strong> fügt einen an, ↑ ↓ verschieben, × entfernt. Text kennt fett, kursiv und Links. Ein Bild kommt aus dem Drive und braucht eine Bildbeschreibung. <strong>Empfänger-Link</strong> (Button, Bild): ein persönlicher Link je Empfänger auf eine Seite des Projekts (z. B. die Bestellseite); sonst eine Adresse für alle.</p>
+<p>Die Mail besteht aus Blöcken: Überschrift, Text, Bild, Bild + Text, Spalten, Button, Trennlinie — dazu die Blöcke des Projekts («aus dem Projekt»). <strong>+ Block</strong> fügt einen an, ↑ ↓ verschieben, × entfernt. Text kennt fett, kursiv und Links. Ein Bild kommt aus dem Drive und braucht eine Bildbeschreibung. <strong>Empfänger-Link</strong> (Button, Bild, Spalte): ein persönlicher Link je Empfänger auf eine Seite des Projekts (z. B. die Bestellseite); sonst eine Adresse für alle.</p>
+<p><strong>Spalten</strong>: genau zwei Spalten nebeneinander, je mit Bild (optional), Überschrift, Text und Link — ein neuer Block bekommt sie mit zweimal <strong>+ Eintrag</strong>. Der Link hängt am Bild, ohne Bild an der Überschrift. Die Spalten bleiben auch auf dem Handy nebeneinander und werden dort schmaler; kurze Texte lesen sich darum am besten.</p>
 </section>
 
 <section data-help-key="preview">

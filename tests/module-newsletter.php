@@ -29,10 +29,13 @@
  *
  * Stage 2 (rendering, preview, test mail — 2026-12-05):
  *
- *   - (B) the six built-in blocks: both halves, escaping, the target as a
+ *   - (B) the seven built-in blocks: both halves, escaping, the target as a
  *     SELECT of the declared recipient links (never typed text), a placeholder
  *     in an address refused, the URL parity of every block (`URI_COUNT_ODD`),
- *     linkUrl / text / image / brand of the filled MailRenderContext;
+ *     linkUrl / text / image / brand of the filled MailRenderContext; the
+ *     block «Spalten» (`columns`, 2026-12-06, newsletter-sources-bauplan
+ *     stage 5): two fixed 258 px cells, an optional photo, the link on the
+ *     photo else on the heading, never a third column, its schema limits;
  *   - (P) the pipeline blocks → layout → placeholders: the 600 px layout with
  *     the logo slot and the foot (company, unsubscribe / service line), one
  *     placeholder pass escaped in HTML, the text half, parity of the whole
@@ -149,6 +152,7 @@ use Z77\Core\Services\I18n;
 use Z77\Core\Services\ModuleManager;
 use Z77\Module\Newsletter\Block\AbstractMailBlock;
 use Z77\Module\Newsletter\Block\Builtin\ButtonBlock;
+use Z77\Module\Newsletter\Block\Builtin\ColumnsBlock;
 use Z77\Module\Newsletter\Block\Builtin\DividerBlock;
 use Z77\Module\Newsletter\Block\Builtin\HeadingBlock;
 use Z77\Module\Newsletter\Block\Builtin\ImageBlock;
@@ -725,9 +729,9 @@ check('V12 MailImage: an absolute http(s) URL and a size of at least 1 px; a rel
 echo "R. The four registries (module config key + extension file, merged over all modules)\n";
 $modules = DI::getModuleManager();
 $config  = $modules->getModuleConfig('newsletter');
-check('R1 newsletterConfig.inc.php declares the four keys; built-in source `subscribers`, the six built-in blocks (stage 2), no links / listeners; brand = no deviation',
+check('R1 newsletterConfig.inc.php declares the four keys; built-in source `subscribers`, the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
     $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class]
-    && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ButtonBlock::class, DividerBlock::class]
+    && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
 check('R2 module role EDITOR (decision 9), no view area, the five entities announced',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
@@ -737,8 +741,8 @@ check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, n
     $sources->keys() === ['subscribers'] && $sources->get('subscribers')->label() === 'Abonnenten'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
     && $sources->get('subscribers')->placeholders() === []);
-check('R4 from the modules: the six built-in block types in order; no links, no listeners of our own',
-    MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'button', 'divider'] && NewsletterLinks::fromModules($modules)->names() === []
+check('R4 from the modules: the seven built-in block types in order; no links, no listeners of our own',
+    MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider'] &&NewsletterLinks::fromModules($modules)->names() === []
     && NewsletterListeners::fromModules($modules)->classes() === []);
 
 // A project registers in the extension files of its OWN module, and in its module config.
@@ -754,7 +758,7 @@ $sources = RecipientSources::fromModules($modules);
 check('R5 a project source in its extension file joins the built-in one, in module order; kind() from the class',
     $sources->keys() === ['subscribers', 'abo-delivery'] && $sources->get('abo-delivery')->kind() === RecipientSource::SERVICE,
     json_encode($sources->keys()));
-check('R6 a project block in its extension file is registered by its type(), after the built-in ones', MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'button', 'divider', 'delivery']
+check('R6 a project block in its extension file is registered by its type(), after the built-in ones', MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider', 'delivery']
     && MailBlocks::fromModules($modules)->get('delivery') instanceof HarnessDeliveryBlock);
 $links = NewsletterLinks::fromModules($modules);
 check('R7 a link in a project module\'s config: path, label, url() with the token in place of {token}',
@@ -929,12 +933,12 @@ $linkToken = $nl5->tokens()->token(11, RecipientTokens::PURPOSE_LINK);
 
 // ── B. the built-in blocks ───────────────────────────────────────────────
 
-echo "B. The six built-in blocks (render, renderText, URL parity, targets)\n";
+echo "B. The seven built-in blocks (render, renderText, URL parity, targets)\n";
 $blocks = MailBlocks::fromModules(DI::getModuleManager());
-check('B1 the six built-in types with German labels; stateless final classes with a no-arg constructor',
-    array_slice($blocks->types(), 0, 6) === ['heading', 'text', 'image', 'image-text', 'button', 'divider']
-    && array_map(fn($t) => $blocks->get($t)->label(), array_slice($blocks->types(), 0, 6)) === ['Überschrift', 'Text', 'Bild', 'Bild und Text', 'Button', 'Trennlinie']
-    && array_reduce([HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ButtonBlock::class, DividerBlock::class],
+check('B1 the seven built-in types with German labels; stateless final classes with a no-arg constructor',
+    array_slice($blocks->types(), 0, 7) === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider']
+    && array_map(fn($t) => $blocks->get($t)->label(), array_slice($blocks->types(), 0, 7)) === ['Überschrift', 'Text', 'Bild', 'Bild und Text', 'Spalten', 'Button', 'Trennlinie']
+    && array_reduce([HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class],
         fn(bool $ok, string $c) => $ok && (new \ReflectionClass($c))->isFinal() && ((new \ReflectionClass($c))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0, true));
 $heading = new HeadingBlock();
 check('B2 heading: h2 by default, the text escaped, the tag from a fixed set (level «script» → h2); the text half is the text',
@@ -1022,6 +1026,59 @@ check('B16 brand(): the defaults, a config deviation wins only where it is given
     && caught(fn() => $ctx->brand('accent'), \InvalidArgumentException::class) !== null);
 check('B17 text(): the bold / italic pass never touches a link address (a «*» in the URL stays), a bold span around a link holds it',
     str_contains($ctx->text('**a [b](https://x.example/*y*) c**'), '<strong>a <a href="https://x.example/*y*"') && str_contains($ctx->text('**a [b](https://x.example/*y*) c**'), '</a> c</strong>'));
+
+// «Spalten» (newsletter-sources-bauplan stage 5): two fixed cells, never stacked, never a third.
+$columns     = new ColumnsBlock();
+$colSchema   = $columns->schema();
+$colItem     = $colSchema[0]['item'] ?? [];
+$colItemKeys = array_column($colItem, 'kind', 'key');
+check('B18 columns: ONE list field `columns`, min = max = 2, each row document (optional, accept image) / alt / heading / text (inline like the Text block) / link (the recipient-link select) / url — existing field kinds only',
+    count($colSchema) === 1 && ($colSchema[0]['key'] ?? '') === 'columns' && ($colSchema[0]['kind'] ?? '') === 'list'
+    && ($colSchema[0]['min'] ?? 0) === 2 && ($colSchema[0]['max'] ?? 0) === 2
+    && $colItemKeys === ['document' => 'document', 'alt' => 'text', 'heading' => 'text', 'text' => 'textarea', 'link' => 'select', 'url' => 'url']
+    && empty($colItem[0]['required']) && ($colItem[0]['accept'] ?? '') === 'image' && ($colItem[3]['inline'] ?? []) === ['bold', 'italic', 'link', 'break']
+    && ($colItem[4]['options'] ?? []) === ($linkField($button)['options'] ?? null), json_encode($colSchema, JSON_UNESCAPED_UNICODE));
+$cdata = ['columns' => [
+    ['document' => '7', 'alt' => 'Fest <1>', 'heading' => 'Links', 'text' => '**Neu** im Shop', 'link' => 'order'],
+    ['heading' => 'Rechts & mehr', 'text' => 'Mehr [dazu](https://shop.example/b)', 'url' => '/kontakt'],
+    ['heading' => 'Dritte', 'text' => 'nie gezeigt'],
+]];
+$chtml = $columns->render($cdata, $ctx);
+$ctext = (string) $columns->renderText($cdata, $ctx);
+check('B19 columns HTML: one table row, two 258 px cells valign top around a 20 px gap, the photo 258 × 129 at width:100% linked with the recipient token, inline styles only (no <style>), a third row never drawn',
+    substr_count($chtml, '<tr>') === 1 && substr_count($chtml, '<td ') === 3 && substr_count($chtml, '<td width="258" valign="top" style="width:258px;') === 2
+    && str_contains($chtml, '<td width="20" style="width:20px;') && str_contains($chtml, 'width="258" height="129"') && str_contains($chtml, 'width:100%;max-width:258px;')
+    && str_contains($chtml, '<a href="https://newsletter.example/bestellung/' . $linkToken . '" style="text-decoration:none;"><img ')
+    && str_contains($chtml, 'alt="Fest &lt;1&gt;"') && str_contains($chtml, '<strong>Neu</strong>') && strpos($chtml, 'Links') < strpos($chtml, 'Rechts')
+    && !str_contains($chtml, '<style') && !str_contains($chtml, 'class=') && !str_contains($chtml, 'Dritte'), $chtml);
+check('B20 columns, the optional photo empty: no <img> in that cell, its target links the HEADING (brand colour, escaped) — one link per column',
+    substr_count($chtml, '<img ') === 1
+    && str_contains($chtml, '<a href="https://newsletter.example/kontakt" style="color:#1a5fb4;text-decoration:none;">Rechts &amp; mehr</a>')
+    && $columns->render(['columns' => [['text' => 'a'], ['text' => 'b']]], $ctx) !== '' && !str_contains($columns->render(['columns' => [['text' => 'a'], ['text' => 'b']]], $ctx), '<img ')
+    && !str_contains($columns->render(['columns' => [['text' => 'a'], ['text' => 'b']]], $ctx), '<a '), $chtml);
+check('B21 columns text half: the columns one after another (heading, text, link) — the photo link as «alt (address)», the heading link as «heading (address)»; URL parity with the HTML half',
+    $ctext === "Links\n\nNeu im Shop\n\nFest <1> (https://newsletter.example/bestellung/{$linkToken})\n\nRechts & mehr (https://newsletter.example/kontakt)\n\nMehr dazu (https://shop.example/b)"
+    && $hrefs($chtml) === 3 && $urls($ctext) === 3
+    && $columns->renderText(['columns' => [['text' => 'a'], ['heading' => 'B', 'text' => 'b']]], $ctx) === "a\n\nB\n\nb", $ctext);
+check('B22 columns render failures: a picked document that is no mail image, a placeholder in a column address, an undeclared link',
+    caught(fn() => $columns->render(['columns' => [['document' => 8, 'alt' => 'x'], ['text' => 'b']]], $ctx), \RuntimeException::class) !== null
+    && caught(fn() => $columns->render(['columns' => [['text' => 'a', 'url' => 'https://shop.example/{vorname}', 'heading' => 'A'], ['text' => 'b']]], $ctx), \InvalidArgumentException::class) !== null
+    && caught(fn() => $columns->renderText(['columns' => [['text' => 'a', 'link' => 'gone', 'heading' => 'A'], ['text' => 'b']]], $ctx), \OutOfBoundsException::class) !== null);
+$colProblems = $columns->problems(['columns' => [
+    ['document' => 7, 'heading' => 'A'],
+    ['heading' => 'B', 'link' => 'order', 'url' => 'https://a.example'],
+]], $nl5->view());
+check('B23 columns problems(): a photo without alt text, link AND address, a target with neither photo nor heading — each naming the column; a good pair has none',
+    $colProblems === ['Spalte 1: Das Bild braucht eine Bildbeschreibung (Alternativtext).', 'Spalte 2: Entweder ein Empfänger-Link oder eine Adresse — nicht beides.']
+    && $columns->problems(['columns' => [['text' => 'a', 'url' => '/x'], ['text' => 'b']]], $nl5->view()) === ['Spalte 1: Ein Link braucht ein Bild oder eine Überschrift.']
+    && $columns->problems($cdata, $nl5->view()) === [] && $columns->problems(['columns' => [['text' => 'a'], ['text' => 'b']]], $nl5->view()) === [],
+    json_encode($colProblems, JSON_UNESCAPED_UNICODE));
+$colValidator = new \Z77\Shared\Content\BlockSchemaValidator();
+check('B24 columns schema limits (BlockSchemaValidator, the save\'s and the send check\'s gate): one column and three columns refused, two accepted — the photo and its alt text optional there',
+    $colValidator->errors(['columns' => [['text' => 'a']]], $colSchema, 'Block 1 (Spalten)') === ['Block 1 (Spalten): «Spalten» braucht mindestens 2 Einträge.']
+    && $colValidator->errors($cdata, $colSchema, 'Block 1 (Spalten)') === ['Block 1 (Spalten): «Spalten» erlaubt höchstens 2 Einträge.']
+    && $colValidator->errors(['columns' => [['text' => 'a'], ['heading' => 'b']]], $colSchema, 'Block 1 (Spalten)') === []
+    && $colValidator->errors([], $colSchema, 'Block 1 (Spalten)') === ['Block 1 (Spalten): «Spalten» braucht mindestens 2 Einträge.']);
 
 // ── P. the render pipeline ───────────────────────────────────────────────
 
@@ -1128,6 +1185,21 @@ check('C4 the block\'s schema, its own problems(), a picked document that is no 
     && in_array('Block 3: unbekannter Blocktyp «gone».', $worse->problems, true)
     && in_array('Block 4 (Button): Der Empfänger-Link «gone» ist nicht (mehr) deklariert.', $worse->problems, true)
     && in_array('Der Betreff fehlt.', $worse->problems, true), json_encode($worse->problems, JSON_UNESCAPED_UNICODE));
+$colCheck = $draft->check($offline([
+    ['type' => 'columns', 'columns' => [
+        ['heading' => 'Für {vorname}', 'text' => 'Hallo {name}', 'url' => 'https://shop.example/{vorname}'],
+        ['document' => 8, 'alt' => 'x', 'text' => 'Liebe {vornam} [Konto](https://shop.example/?k={name})'],
+    ]],
+    ['type' => 'columns', 'columns' => [['text' => 'nur eine']]],
+], 'Hallo', preheader: ''));
+check('C10 the block «Spalten» needs no change of the check: it walks the list rows — an unknown placeholder in a column text, a placeholder in a column address and in a link target, a picked document that is no image; one column refused by the schema; a known placeholder in a column counts for the warnings',
+    in_array('Block 1 (Spalten): «Spalten» Eintrag 2: «Text»: unbekannter Platzhalter {vornam}.', $colCheck->problems, true)
+    && in_array('Block 1 (Spalten): «Spalten» Eintrag 1: «oder Adresse»: eine Adresse darf keinen Platzhalter enthalten («https://shop.example/{vorname}»).', $colCheck->problems, true)
+    && in_array('Block 1 (Spalten): «Spalten» Eintrag 2: «Text», Link: eine Adresse darf keinen Platzhalter enthalten («https://shop.example/?k={name}»).', $colCheck->problems, true)
+    && in_array('Block 1 (Spalten): «Spalten» Eintrag 2: Nr. 8 ist kein Bild.', $colCheck->problems, true)
+    && in_array('Block 2 (Spalten): «Spalten» braucht mindestens 2 Einträge.', $colCheck->problems, true)
+    && count(array_filter($colCheck->problems, fn($p) => str_contains($p, 'unbekannter Platzhalter {vorname}') || str_contains($p, 'unbekannter Platzhalter {name}'))) === 0
+    && in_array('Platzhalter {vorname} ist bei 2 Empfängern leer.', $colCheck->warnings, true), json_encode([$colCheck->problems, $colCheck->warnings], JSON_UNESCAPED_UNICODE));
 $empty = (new DraftMails($noBase, $em))->check($offline([], 'Hallo', 'gone-source'));
 check('C5 no block, no CANONICAL_BASE_URL, an unknown source: blocking',
     in_array('Der Newsletter hat noch keinen Inhalt.', $empty->problems, true) && in_array('Die Empfängerquelle «gone-source» gibt es nicht (mehr).', $empty->problems, true)

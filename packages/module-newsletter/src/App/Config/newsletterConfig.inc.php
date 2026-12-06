@@ -3,6 +3,7 @@ namespace Z77\Module\Newsletter\App;
 
 use Z77\Core\Config\AuthRole;
 use Z77\Module\Newsletter\Block\Builtin\ButtonBlock;
+use Z77\Module\Newsletter\Block\Builtin\ColumnsBlock;
 use Z77\Module\Newsletter\Block\Builtin\DividerBlock;
 use Z77\Module\Newsletter\Block\Builtin\HeadingBlock;
 use Z77\Module\Newsletter\Block\Builtin\ImageBlock;
@@ -63,12 +64,14 @@ return [
         SubscriberSource::KEY => SubscriberSource::class,
     ],
 
-    // Seam 2 — mail blocks, a list of classes. The six built-in ones (ADR-062 decision 2).
+    // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;
+    // `columns` since the addendum 2026-12-06).
     'newsletterBlocks' => [
         HeadingBlock::class,
         TextBlock::class,
         ImageBlock::class,
         ImageTextBlock::class,
+        ColumnsBlock::class,
         ButtonBlock::class,
         DividerBlock::class,
     ],
