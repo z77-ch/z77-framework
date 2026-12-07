@@ -10,7 +10,7 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  *
  * ```php
  * // newsletterConfig.inc.php (the built-in one)
- * 'newsletterSources' => ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class],
+ * 'newsletterSources' => ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class, 'members' => MemberSource::class],
  * // a project: override/z77/module/<its module>/src/App/Config/newsletterSourcesConfig.inc.php
  * return ['abo-delivery' => \Project\Newsletter\DeliverySource::class];
  * ```
@@ -20,7 +20,7 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  * declared by two different classes — which source would win is not a question for the boot
  * order. A source's `kind()` is checked when it is first used.
  *
- * A built-in source that reads another package ({@see OptionalSource}, e.g. `contacts`) is asked
+ * A built-in source that reads another package ({@see OptionalSource}, `contacts`, `members`) is asked
  * `available()` BEFORE these checks and skipped while that package is missing — its key is then
  * simply not there (a stored one reads as an unknown source).
  */

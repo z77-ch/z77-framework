@@ -50,6 +50,7 @@
 <h3>Quelle</h3>
 <p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route.</p>
 <p><strong>Kontakte</strong> (wenn die Installation Kontakte hat): alle aktiven Kontakte, mit <strong>Rolle</strong> nur die einer Rolle. Die Mail geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ohne E-Mail-Adresse bleibt der Kontakt in der Liste, ausgeschlossen mit «keine E-Mail-Adresse». Teilen sich mehrere Kontakte eine Adresse (eine Firma und ihre Kontaktperson), geht nur eine Mail dorthin. Eingewilligt hat, wer im Kontakt eine Einwilligung eingetragen hat.</p>
+<p><strong>Members</strong> (wenn die Installation Member-Konten hat): alle aktiven Member-Konten, ohne weitere Felder. Ein Konto hält keine Einwilligung und keine Kundenbeziehung fest — an Members geht nur eine <strong>Mitteilung</strong>; mit einer Werbe-Art steht jeder als «keine Einwilligung» in der Liste.</p>
 <p>Eine andere Quelle wählen: ihre Felder stehen sofort darunter, die <strong>Art</strong> springt auf die der neuen Quelle, die Liste folgt. Gespeichert ist die Wahl erst mit <strong>Speichern</strong> («Nicht gespeichert» steht so lange unter den Feldern).</p>
 </section>
 

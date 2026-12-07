@@ -48,6 +48,17 @@ creditor profile) → `customer`; else `none`. Placeholders `{vorname}`, `{brief
 address's «Briefanrede», `LetterSalutation`); reference `contact:<id>`. Contacts sharing one address
 get ONE mail (the strongest basis, then the lowest id). 2 queries + at most one per listing role.
 
+**The source «Members»** (`members`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
+stage 4): every ACTIVE account of `z77/module-member` (one read of `framework/member/accounts.json`)
+— a composer `suggest`, not a `require`; without it (or while it is not registered) the source is not
+offered (`Source\OptionalSource`). No parameters. The basis of every account is `none` (an account
+records no consent and no customer relationship): a members newsletter is a «Mitteilung» — a new
+draft starts as one (`kind()` = service); with an advertising Art everyone is excluded «keine
+Einwilligung». Name = first + last name, language = the account's (else the default), placeholders
+`{vorname}` and `{briefanrede}` (the greeting of the language alone — an account has no salutation);
+reference `member:<id>`. A project's own pause of a membership (ADR-038) is not known here — a
+project that must leave paused members out registers its own source.
+
 **Built-in blocks (seven):** Überschrift (`heading`), Text (`text`), Bild (`image`), Bild und Text
 (`image-text`), Spalten (`columns`, since 2026-12-06 — `docs/03-development/newsletter-sources-bauplan.md`
 stage 5), Button (`button`), Trennlinie (`divider`). «Spalten» is two columns side by side, each an
@@ -113,7 +124,7 @@ registered. It reads the event, nothing else.
 
 - PHP ≥ 8.4, `z77/kernel`, `z77/persistence-doctrine`, `z77/module-mailing`, `z77/module-dms`,
   `z77/module-mandator` (all ^2.0) with a database.
-- Optional: `z77/module-contact` — the source «Kontakte».
+- Optional: `z77/module-contact` — the source «Kontakte»; `z77/module-member` — the source «Members».
 
 ## Enabling it in a project
 

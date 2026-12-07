@@ -471,3 +471,14 @@ E-Mail-Adresse»; the basis per contact: a recorded consent → `opt_in`, else a
 `provesCustomer()` is true (Q2: an active debtor OR creditor profile) → `customer`, else `none`;
 **R5** (addendum (2) point 9) applied in the source. A new draft starts as «Werbung mit
 Einwilligung» (`kind()` = marketing). Cost: 2 queries + at most one per listing role.
+
+## Addendum 2026-12-07 (2) — the source «Members» (owner decision Q3 of 2026-12-06)
+
+Stage 4 of `newsletter-sources-bauplan.md`. `Source\MemberSource` (key `members`, label «Members»)
+lives in this module, optional like `contacts` — module-member is a composer `suggest`, the entry a
+literal behind `OptionalSource::available()`. It delivers the ACTIVE accounts of module-member (one
+read of the file store), no parameters. **Q3:** every candidate's basis is `none` — an account
+records no consent and no customer relationship; with an advertising Art the accept rule excludes
+everyone, no special case. A new draft starts as «Mitteilung» (`kind()` = service). The config
+switch `memberSource.basis` is deferred (bauplan §8.3 question 2). A project's pause of a membership
+(ADR-038, the project's rows) is not known to this source — a project that needs it registers its own.

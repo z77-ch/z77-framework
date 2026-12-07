@@ -94,6 +94,12 @@
  * contacts never, the address chain Newsletter → main → contact.email, «keine E-Mail-Adresse», the
  * three bases independent of the filter, R5, the values, the query count, the live list.
  *
+ * The source «Members» (newsletter-sources-bauplan.md stage 4, 2026-12-07) — (Z), at the end, with
+ * module-member registered and a file fixture `framework/member/accounts.json`: R3 skips `members`
+ * while module-member is installed but not registered; only ACTIVE accounts, the language, the
+ * values (`{briefanrede}` the greeting alone), the basis `none` (an advertising Art excludes
+ * everyone), the default Art «Mitteilung», the help.
+ *
  * Stage 4 (public pages and the token API — 2026-12-05):
  *
  *   - (U) `resolveToken()`: a link token resolves (open, mayChange); an
@@ -154,6 +160,16 @@ spl_autoload_register(static function (string $class): void {
         }
     }
 });
+// module-member is not in the monorepo's vendor/ — the source «Members» (section Z) reads it from packages/.
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'Z77\\Module\\Member\\';
+    if (str_starts_with($class, $prefix)) {
+        $file = __DIR__ . '/../packages/module-member/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+        if (is_file($file)) {
+            require $file;
+        }
+    }
+});
 
 use Doctrine\DBAL\DriverManager;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -207,6 +223,7 @@ use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\RecipientAccess;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Module\Newsletter\Source\ContactSource;
+use Z77\Module\Newsletter\Source\MemberSource;
 use Z77\Module\Newsletter\Source\OptionalSource;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
 use Z77\Module\Newsletter\Source\RecipientSource;
@@ -761,16 +778,18 @@ check('V12 MailImage: an absolute http(s) URL and a size of at least 1 px; a rel
 echo "R. The four registries (module config key + extension file, merged over all modules)\n";
 $modules = DI::getModuleManager();
 $config  = $modules->getModuleConfig('newsletter');
-check('R1 newsletterConfig.inc.php declares the four keys; built-in sources `subscribers` and `contacts` (a literal, newsletter-sources-bauplan stage 3), the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
-    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class]
+check('R1 newsletterConfig.inc.php declares the four keys; built-in sources `subscribers`, `contacts` and `members` (a literal, newsletter-sources-bauplan stages 3 + 4), the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
+    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class, 'members' => MemberSource::class]
     && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
 check('R2 module role EDITOR (decision 9), no view area, the five entities announced',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class]);
 $sources = RecipientSources::fromModules($modules);
-check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters / placeholders; `contacts` is skipped while module-contact is not registered (OptionalSource::available() false, no error)',
-    $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false && $sources->get('subscribers')->label() === 'Abonnenten'
+check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters / placeholders; `contacts` and `members` are skipped while module-contact / module-member is installed but not registered (OptionalSource::available() false, no error)',
+    $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false
+    && !$sources->has('members') && class_exists(\Z77\Module\Member\Services\MemberAccounts::class) && MemberSource::available() === false
+    && $sources->get('subscribers')->label() === 'Abonnenten'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
     && $sources->get('subscribers')->placeholders() === []);
 check('R4 from the modules: the seven built-in block types in order; no links, no listeners of our own',
@@ -3508,6 +3527,74 @@ $oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res
 check('O11 the help: «Quelle» names «Kontakte» with the address chain, «keine E-Mail-Adresse» and one mail per address; a section «Rolle» for the parameter field (`p-role`); module-contact\'s two helps no longer say the newsletter is not available',
     str_contains($oSrcHelp, '<strong>Kontakte</strong>') && str_contains($oSrcHelp, 'sonst an die Hauptadresse') && str_contains($oSrcHelp, '«keine E-Mail-Adresse»') && str_contains($oSrcHelp, 'nur eine Mail')
     && str_contains($oRoleHelp, 'Alle Kontakte') && !str_contains($oContactHelp, 'Noch nicht verfügbar:</strong> der Newsletter'));
+
+// ── Z. the source «Members» ──────────────────────────────────────────────
+
+echo "\nZ. The source «Members» (newsletter-sources-bauplan stage 4): only active accounts, the language, the basis none, the default Art «Mitteilung»\n";
+// The installation gains module-member (file storage only, no migration); its accounts in the file store, in this order.
+$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
+    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
+    'modules' => ['newsletter' => [], 'shop' => [], 'dms' => [], 'mailing' => [], 'contact' => [], 'member' => []],
+], true) . ';');
+$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
+    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
+    'namespaces'  => [
+        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$override, $package]],
+        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$shop]],
+        'Z77\\Module\\Dms\\'        => ['sourcePaths' => [$root . '/packages/module-dms']],
+        'Z77\\Module\\Mailing\\'    => ['sourcePaths' => [$root . '/packages/module-mailing']],
+        'Z77\\Module\\Contact\\'    => ['sourcePaths' => [$root . '/packages/module-contact']],
+        'Z77\\Module\\Member\\'     => ['sourcePaths' => [$root . '/packages/module-member']],
+        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
+    ],
+], true) . ';');
+$write('data/framework/member/accounts.json', json_encode([
+    ['id' => 'm-anna', 'email' => 'anna@member.example', 'first_name' => 'Anna', 'last_name' => 'Aebi', 'state' => 'active', 'roles' => ['customer'], 'language' => 'fr'],
+    ['id' => 'm-cleo', 'email' => 'cleo@member.example', 'first_name' => 'Cleo', 'last_name' => 'Christen', 'state' => 'registered'],
+    ['id' => 'm-bert', 'email' => 'bert@member.example', 'first_name' => 'Bert', 'state' => 'active', 'roles' => ['customer']],
+    ['id' => 'm-dani', 'email' => 'dani@member.example', 'first_name' => 'Dani', 'last_name' => 'Dubach', 'state' => 'confirmed', 'language' => 'de'],
+    ['id' => 'm-emma', 'email' => 'emma@member.example', 'state' => 'active', 'roles' => ['customer'], 'language' => 'en'],
+], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+$rm($base . '/var/cache');
+$em = $wireDi();
+
+$zSources = RecipientSources::fromModules(DI::getModuleManager());
+$zSource  = $zSources->has('members') ? $zSources->get('members') : null;
+check('Z1 with module-member registered: `members` = «Members» after `contacts`, service — a new draft starts «Mitteilung (keine Werbung)»; no parameters; placeholders vorname / briefanrede',
+    // The harness config also registers the earlier sections' fake sources after the three built-ins.
+    MemberSource::available() && $zSource instanceof MemberSource && array_slice($zSources->keys(), 0, 3) === ['subscribers', 'contacts', 'members']
+    && $zSource->label() === 'Members' && $zSource->kind() === RecipientSource::SERVICE && NewsletterView::basisOfKind($zSource->kind()) === NewsletterView::BASIS_SERVICE
+    && $zSource->parameters() === [] && array_keys($zSource->placeholders()) === ['vorname', 'briefanrede'],
+    json_encode($zSources->keys()));
+
+$zList = $zSource !== null ? iterator_to_array($zSource->recipients([]), false) : [];
+$zRow  = static fn(RecipientCandidate $c): array => [$c->reference, $c->email, $c->name, $c->language, $c->values, $c->excludedReason, $c->basis];
+$zShow = static fn(array $list): string => json_encode(array_map($zRow, $list), JSON_UNESCAPED_UNICODE);
+check('Z2 only ACTIVE accounts, in the store\'s order (registered Cleo, confirmed Dani never); reference member:<id>; {name} first + last name; the account\'s language, else \'\'; {briefanrede} the greeting of the language alone (fr «Bonjour», en «Hello», none «Guten Tag»); every basis `none`',
+    array_map($zRow, $zList) === [
+        ['member:m-anna', 'anna@member.example', 'Anna Aebi', 'fr', ['vorname' => 'Anna', 'briefanrede' => 'Bonjour'], null, RecipientCandidate::BASIS_NONE],
+        ['member:m-bert', 'bert@member.example', 'Bert', '', ['vorname' => 'Bert', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE],
+        ['member:m-emma', 'emma@member.example', '', 'en', ['vorname' => '', 'briefanrede' => 'Hello'], null, RecipientCandidate::BASIS_NONE],
+    ], $zShow($zList));
+
+/** The live list of an unsaved members newsletter with $basis: reference => excluded reason. */
+$zWhy = static function (string $basis): array {
+    $live = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))
+        ->candidates(new Newsletter('Members', 'members', $basis, 'max.muster', new DateTimeImmutable()));
+    return array_combine(array_map(static fn(RecipientCandidate $c): string => $c->reference, $live), array_map(static fn(RecipientCandidate $c): ?string => $c->excludedReason, $live));
+};
+$zOptIn    = $zWhy(NewsletterView::BASIS_OPT_IN);
+$zCustomer = $zWhy(NewsletterView::BASIS_CUSTOMER);
+$zService  = $zWhy(NewsletterView::BASIS_SERVICE);
+$zRefs     = ['member:m-anna', 'member:m-bert', 'member:m-emma'];
+check('Z3 through the live list: «Werbung mit Einwilligung» excludes everyone «keine Einwilligung», «Werbung an Kunden» everyone «keine Kundenbeziehung» (no special case — the accept rule); «Mitteilung» takes all three',
+    $zOptIn === array_fill_keys($zRefs, Exclusions::NO_CONSENT) && $zCustomer === array_fill_keys($zRefs, Exclusions::NO_CUSTOMER)
+    && $zService === array_fill_keys($zRefs, null),
+    json_encode([$zOptIn, $zCustomer, $zService], JSON_UNESCAPED_UNICODE));
+$zSrcHelp = preg_match('~<section data-help-field="source">(.*?)</section>~s', (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php'), $zm) === 1 ? $zm[1] : '';
+check('Z4 the help: «Quelle» names «Members» — active accounts, a Mitteilung only, an advertising Art lists everyone «keine Einwilligung»',
+    str_contains($zSrcHelp, '<strong>Members</strong>') && str_contains($zSrcHelp, 'aktiven Member-Konten') && str_contains($zSrcHelp, '<strong>Mitteilung</strong>')
+    && str_contains($zSrcHelp, '«keine Einwilligung»'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

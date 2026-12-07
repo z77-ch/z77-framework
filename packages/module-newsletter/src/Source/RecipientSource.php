@@ -8,8 +8,8 @@ namespace Z77\Module\Newsletter\Source;
  * registers a source under the module config key `newsletterSources` (key ⇒ class), or in its
  * extension file
  * `App/Config/newsletterSourcesConfig.inc.php`; {@see RecipientSources} merges them over all
- * modules. The framework ships `subscribers` ({@see SubscriberSource}) and, while module-contact is
- * installed and registered, `contacts` ({@see ContactSource}).
+ * modules. The framework ships `subscribers` ({@see SubscriberSource}) and, while their package is
+ * installed and registered, `contacts` ({@see ContactSource}) and `members` ({@see MemberSource}).
  *
  * Rules: a no-arg constructor (services through DI); no session, no request, no current user —
  * `recipients()` is called in a backend request (the live list of a draft) AND in the cron
