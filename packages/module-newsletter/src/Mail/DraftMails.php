@@ -13,6 +13,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Mail\InlineImages;
 use Z77\Shared\Mail\Mailer;
 use Z77\Shared\Mail\Message;
+use Z77\Shared\Mail\SenderIdentity;
 
 /**
  * What the newsletter window does with a DRAFT before it is sent (bauplan stage 2): the content
@@ -32,7 +33,9 @@ use Z77\Shared\Mail\Message;
  * only as the delivery target. The mail's tokens are `test` tokens derived from that real row id, so
  * stage 4's `resolveToken()` resolves them like any other row, with `isTest` — a test link never
  * changes anything. The row is never queued and never counted; a second test mail to the same
- * address reuses it. With an empty live list the test address itself is the candidate.
+ * address reuses it. With an empty live list the test address itself is the candidate. It is signed
+ * like the send (NEWSLETTER-SENDER-001): the From DISPLAY NAME and Reply-To of the identity the
+ * dialog resolved for the current user («Senden als»); the From address stays the account's.
  *
  * «Mail configured» is checked BEFORE the test row is written (bauplan stage 3, {@see mailProblems()}):
  * an installation that cannot send leaves no row behind and says why.
@@ -198,13 +201,15 @@ final class DraftMails
     /**
      * Sends a test mail AT ONCE and returns its test row.
      *
-     * @param int|null $index the live-list candidate it renders for (null = the first included one)
+     * @param int|null            $index  the live-list candidate it renders for (null = the first included one)
+     * @param SenderIdentity|null $sender «Senden als» of the current user (`SenderIdentities::choose()` —
+     *                                    the dialog refuses without one); null = the account's own name
      * @throws \InvalidArgumentException not an e-mail address; the draft is not stored yet
      * @throws \OutOfRangeException      $index is not in the list
      * @throws RecipientNotSendable      the mail cannot be rendered (the reason in the message)
      * @throws \RuntimeException         mail is not configured (checked before the test row is written) / the transport failed
      */
-    public function sendTest(Newsletter $newsletter, string $address, ?int $index = null, ?\DateTimeImmutable $now = null): RecipientView
+    public function sendTest(Newsletter $newsletter, string $address, ?int $index = null, ?\DateTimeImmutable $now = null, ?SenderIdentity $sender = null): RecipientView
     {
         $address = trim($address);
         if (filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
@@ -238,11 +243,10 @@ final class DraftMails
         if ($mail->listUnsubscribe !== '') {
             $message->listUnsubscribe($mail->listUnsubscribe);
         }
-        if ($newsletter->getSenderName() !== '') {
-            $message->fromName($newsletter->getSenderName());
-        }
-        if ($newsletter->getSenderEmail() !== '') {
-            $message->replyTo($newsletter->getSenderEmail(), $newsletter->getSenderName());
+        if ($sender !== null) {
+            // Not the newsletter's stored identity: the one who sends the test signs it (a copy's
+            // stored snapshot may be another user's — only the send stores one, for its mails).
+            $message->fromName($sender->name)->replyTo($sender->email, $sender->name);
         }
         ($this->mailer ?? Mailer::create())->send($message);
 

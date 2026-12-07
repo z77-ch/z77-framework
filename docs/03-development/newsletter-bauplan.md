@@ -250,7 +250,8 @@ boards — for the owner's look:
   is not searchable; only the window's status card updates itself while sending;
 - the chooser («Aus Vorlage …» / «Aus Newsletter …») shows the newest 50, no search.
 
-Open after stage 5: «Senden als» (sender identity) not selectable in the window; «Löschen …» only
+Open after stage 5: «Senden als» (sender identity) not selectable in the window (resolved 2026-12-07,
+newsletter.md NEWSLETTER-SENDER-001); «Löschen …» only
 from the list's ⋮; the tab count of «Empfänger» updates on a toggle only; the menu area has sort 3
 (the board said 4, which «Finanzen» holds) — owner's look; the tie with «Kontakte» (3) is ordered
 by id, so «Newsletter» shows right after it.

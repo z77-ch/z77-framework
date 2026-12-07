@@ -133,14 +133,15 @@ SOURCE=/docs/03-development/newsletter-sources-bauplan.md
 draft (live list: source → dedupe e-mail+reference → Exclusions::apply)
   └─ «Senden …» dialog: SendCheck (blocking: content, list, mail setup, door, runner heartbeat > 180 s
      or job off; warnings: empty placeholders; counts, duration, «Art: …»)
-       ├─ «n E-Mails senden»  → freeze now
-       └─ «n E-Mails planen»  → scheduled → job freezes at due time («Planung aufheben» → draft)
-freeze: claim (send_started_at, redirect stamp) + one row per candidate → commit
+     «Senden als»: the user's identities (first preselected), re-checked with choose(); none → no button
+       ├─ «n E-Mails senden»  → freeze now (the identity stored with the claim)
+       └─ «n E-Mails planen»  → scheduled (the identity stored with it) → job freezes at due time («Planung aufheben» → draft)
+freeze: claim (send_started_at, redirect stamp, «Senden als») + one row per candidate → commit
   → recipients-frozen listeners → sending
 job `newsletter` (every:1m) per sending newsletter:
   settle queued rows from deliveriesOf() → pace (< batchSize waiting) → per recipient:
   suppression re-check → render (throw = «nicht versendbar: …») → OutboxService::problems()
-  → queueBatch (List-Unsubscribe on marketing) → `queued` → all terminal → sent (`sent` once)
+  → queueBatch (List-Unsubscribe on marketing, withSender = the stored identity) → `queued` → all terminal → sent (`sent` once)
   → closes at links_until
 ```
 
@@ -151,7 +152,7 @@ job `newsletter` (every:1m) per sending newsletter:
 ## screens
 
 - Menu area «Newsletter» (navigation seed, sort 3, after «Kontakte»), role `EDITOR`; hosts in module-backend `Controllers/Newsletter/` (ADR-018), the area's help in `Backend/Guide/newsletterFlow.help`.
-- **Newsletter › Newsletter:** list with tabs Entwürfe · Geplant/Versand · Gesendet · Vorlagen, action cell «+ Wie letzter Newsletter | ▾» (Leer, Aus Vorlage …, Aus Newsletter …). Window (ADR-047) with action row «Speichern» · «Testmail …» · «Senden …»; tabs «Inhalt» (shared `partials/blockEditor`, placeholder chips copy to the clipboard, preview for a chosen recipient), «Empfänger» (Quelle, Art, the source's parameters, count line, live list with «Senden» switches — ONE fetch region that follows its fields through a GET that writes nothing, F-22), «Versand» (status card, recipient list with state and ⋮, «n fehlgeschlagene erneut senden», «Abschliessen …»).
+- **Newsletter › Newsletter:** list with tabs Entwürfe · Geplant/Versand · Gesendet · Vorlagen, action cell «+ Wie letzter Newsletter | ▾» (Leer, Aus Vorlage …, Aus Newsletter …). Window (ADR-047) with action row «Speichern» · «Testmail …» · «Senden …» (both dialogs with «Senden als»); tabs «Inhalt» (shared `partials/blockEditor`, placeholder chips copy to the clipboard, preview for a chosen recipient), «Empfänger» (Quelle, Art, the source's parameters, count line, live list with «Senden» switches — ONE fetch region that follows its fields through a GET that writes nothing, F-22), «Versand» (status card, recipient list with state and ⋮, «n fehlgeschlagene erneut senden», «Abschliessen …»).
 - **Newsletter › Abonnenten:** list + tab «Sperrliste», action cell «+ Abonnent | ▾» (Adressen einfügen / CSV importieren …); import preview by «Prüfen», «Übernehmen» bound to the preview by a fingerprint; address and consent read-only after creation; an address on the Sperrliste skipped / refused; «Von der Sperrliste nehmen …» only on `undeliverable` and narrows a flagged row back to `unsubscribed`.
 - **Public pages** (reserved routes, guest, own lean skeleton `html-public-skeleton`, no script): `GET /abmelden/<token>` `#[Stateless]` (shows, changes nothing), `POST /abmelden/bestaetigen/<token>` `#[CapabilityPost]` (button + RFC 8058 one-click; unsubscribes only with the body `List-Unsubscribe=One-Click`, else 400; 303 → page `?erledigt=1`; 409 a test link; its GET → 303). Both send `Referrer-Policy: no-referrer` as a header. Writes the suppression row `unsubscribed` (origin `newsletter:<id>`) and turns an active subscriber `unsubscribed`.
 - Dashboard (`NewsletterDashboard`): urgent = a send that should move while the runner has problems; todo = failed recipients of the last 14 days.
@@ -167,6 +168,7 @@ job `newsletter` (every:1m) per sending newsletter:
 - When a block renders → MUST return a text half (`renderText()`) with exactly as many URLs as the HTML half has links (`URI_COUNT_ODD`), inline styles only, no `<style>`; MUST report content faults in `problems()` (blocking) and throw only for a fault of ONE recipient («nicht versendbar»)
 - When a block shows a picture → MUST use `MailRenderContext::image($documentId)` (the derived public file) or the layout's logo slot; MUST NOT link any other remote image or put a recipient identifier into an image URL
 - When a project builds a recipient-link page → MUST build TWO actions: a `#[Stateless]` GET without `#[HttpMethod]` that changes nothing, and a `#[CapabilityPost]` POST that resolves the token again (`Newsletters::resolveToken()`) and writes only when `RecipientAccess::mayChange()`, answering 303 to the GET; MUST NOT add `#[Csrf]`, start a session or use a flash message (reference: the `/bestellung/<token>` fixture in `tests/module-newsletter.php`)
+- When a newsletter or its test mail is sent → MUST sign it with «Senden als» of the user who clicks (mail.md «sender identities»: `partials/senderIdentityField` in the dialog, `SenderIdentities::choose()` on the POST, refuse on null) and hand it to `NewsletterSending::send()` / `DraftMails::sendTest()`; MUST NOT copy an identity from another newsletter or a template, fall back to another user's, or send when the user has none. A re-send and «Versand fortsetzen» keep the identity stored at the click
 - When project code needs a newsletter → MUST create it with `Newsletters::draft()` and link it with `Newsletters::windowUrl()` / `findBySource()`; MUST NOT send from code (there is no public `send()` — the operator checks and sends in the dialog) and MUST NOT hard-code the backend path
 - When changing a newsletter's Art or source in code → MUST go through `Newsletter::setBasis()` / `changeSource()` (they keep `kind` derived); MUST NOT write `newsletter.basis` or `newsletter.kind` alone
 - When code decides about unsubscribe, `List-Unsubscribe` or the foot link → MUST read `kind` (`marketing` = advertising); MUST read `basis` only in the accept rule (`Exclusions::apply()`)
@@ -178,7 +180,7 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## known issues
 
-- **NEWSLETTER-SENDER-001**: don't assume a newsletter is signed by a sender identity («Senden als») — the column exists and a copy carries it over, but the window offers no field to choose one; every newsletter goes out without, from the installation's `fromAddress` (mail.md «sender identities»).
+- **NEWSLETTER-SENDER-001** — resolved 2026-12-07 (owner): the send dialog and the test mail dialog offer «Senden als» (the debtor documents' shared picker); the click's identity is stored with the send and signs every mail. Don't assume a newsletter sent or scheduled BEFORE this release carries one — those keep what was stored then — usually nothing, i.e. the account's own name —, also for «Erneut senden» / «Versand fortsetzen». Don't assume a draft's `sender_*` columns mean anything: a copy no longer carries them, only the send writes them.
 - **NEWSLETTER-RETENTION-001** — resolved 2026-12-07: the job `newsletter-retention` anonymises the recipient rows 12 months after the send ended (mental model «Retention»). Don't assume it runs on an installation: it ships without a schedule (it removes data, jobs.md) — until an operator sets one in Service › Jobs, rows are kept. Don't assume the people of an old send are gone from the database either: the outbox rows still hold address and body (MAILING-RETENTION-001), a draft's manual exclusions keep their addresses.
 - **NEWSLETTER-TABCOUNT-001**: don't assume the tab count «Empfänger n» follows the form — the region follows source, Art and parameters live, the tab label shows the STORED list's count until «Speichern» or a switch toggle.
 - **NEWSLETTER-F23**: don't assume the block picker knows which source a block needs — a project block that needs a source parameter can be added to any newsletter; the test mail then refuses «nicht versendbar: Block n (…)» (correct but late).
@@ -198,7 +200,6 @@ job `newsletter` (every:1m) per sending newsletter:
 - **Consuming project informed** of the versions of the sources plan (stage-1 commit 47f33fb8 and later; its session was not reachable) — main session / owner.
 - **Owner's look at the screens** (release point B of newsletter-bauplan) and the board deviations listed there (menu sort 3 vs board 4, state pill in the action row, «Löschen …» only from the list's ⋮, chooser shows the newest 50 without search).
 - **R4 — wording check** of the three Art labels, the two reasons and the advertising foot line by the owner (his call: a lawyer) — the foot line decided 2026-12-06, the rest not recorded as checked.
-- **«Senden als» selectable** in the window (NEWSLETTER-SENDER-001).
 - **Per installation — switch on `newsletter-retention`** (Service › Jobs › «Zeitplan setzen», e.g. `weekly@mon,03:30`): the operator's step; nothing anonymises before it.
 - **Tab count «Empfänger n»** following the form (NEWSLETTER-TABCOUNT-001).
 - **F-23** (low): a block declares the source / parameter it needs, the editor warns when it is added.

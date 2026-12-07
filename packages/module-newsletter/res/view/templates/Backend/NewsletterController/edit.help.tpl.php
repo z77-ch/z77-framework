@@ -74,6 +74,12 @@
 <p>Die Liste wird beim Öffnen gerechnet und folgt den Feldern darüber: nach jeder Änderung der Quelle oder eines Feldes zeigt sie, wen diese Werte ergeben — auch bevor gespeichert ist («Stand 10:42», <strong>Aktualisieren</strong> rechnet mit den Werten der Felder neu); beim Senden wird sie ohnehin neu gerechnet und eingefroren. Kann die Quelle die Werte nicht lesen (ein Pflichtfeld fehlt, eine Wahl passt nicht), steht ihr Grund an Stelle der Liste. Eine leere Liste ist kein Fehler, nur senden lässt sie sich nicht. Die Zahlenzeile sagt, wer die Mail bekommt und wer nicht und warum. Der Schalter <strong>Senden</strong> schliesst einen Empfänger aus oder nimmt ihn wieder auf — gemerkt über E-Mail und Referenz, also auch nach dem Aktualisieren. Solange Quelle oder Felder nicht gespeichert sind, sind die Schalter gesperrt: zuerst <strong>Speichern</strong>. Gesperrte Adressen bekommen nie einen Newsletter, abgemeldete keine Werbung (Schalter gesperrt, Grund unter «Hinweis»). Ausgeschlossene stehen am Ende. «{vorname} leer» ist ein Hinweis; die Warnung dazu kommt im Senden-Dialog.</p>
 </section>
 
+<section data-help-field="sender">
+<h3>Senden als</h3>
+<p>In wessen Namen der Newsletter geht — eine deiner Absender-Angaben (System › Benutzer, dein User › «Absender für E-Mails»); vorgewählt ist die erste. Die Empfänger sehen den Anzeigenamen als Absender, ihre Antwort geht an die gewählte Adresse. Die Absender-Adresse selbst bleibt die des eingerichteten Mail-Kontos, damit die Mails nicht als Spam gelten. Die Testmail trägt denselben Absender.</p>
+<p>Hast du keine Absender-Angabe, steht «Erfasse zuerst eine E-Mail an deinem User.» und es gibt keinen Knopf — weder für den Newsletter noch für die Testmail. Gewählt wird beim Senden: ein kopierter Newsletter übernimmt den Absender nicht, ihn signiert, wer ihn sendet. Geplant gilt der beim Planen gewählte Absender; «Erneut senden» und «Versand fortsetzen» behalten den des Versands.</p>
+</section>
+
 <section data-help-key="at">
 <h3>Später senden</h3>
 <p>Datum und Zeit wählen, dann <strong>… planen</strong>. Zur Zeit wird die Liste neu gerechnet; von Hand Ausgeschlossene bleiben draussen. Bis dahin: «Planung aufheben».</p>

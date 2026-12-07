@@ -109,6 +109,12 @@
  * values (`{briefanrede}` the greeting alone), the basis `none` (an advertising Art excludes
  * everyone), the default Art «Mitteilung», the help.
  *
+ * «Senden als» (NEWSLETTER-SENDER-001, owner 2026-12-07) — in the sections it changes: the send
+ * dialog's picker (Y16a), no identity → no button and the POST refused (Y16b), a forged index
+ * refused (Y16c), the click's identity stored with the schedule / the freeze and on every outbox
+ * row (Y17, Y18a, Y24a, N3, M10), a copy carries none (Y24a, M3, M4b, M11b), the test mail signed
+ * by the identity handed in, the From address the account's (G3, Y28a).
+ *
  * Stage 4 (public pages and the token API — 2026-12-05):
  *
  *   - (U) `resolveToken()`: a link token resolves (open, mayChange); an
@@ -213,6 +219,8 @@ use Z77\Shared\Mail\InlineImageSource;
 use Z77\Shared\Mail\MailCompany;
 use Z77\Shared\Mail\MailCompanySource;
 use Z77\Shared\Mail\Mailer;
+use Z77\Shared\Mail\SenderIdentities;
+use Z77\Shared\Mail\SenderIdentity;
 use Z77\Shared\Mail\MailTransport;
 use Z77\Module\Newsletter\Block\MailBlock;
 use Z77\Module\Newsletter\Block\MailBlocks;
@@ -1583,15 +1591,16 @@ check('G2 … and it carries the row\'s REAL link token (a re-send carries the s
 $spy    = new HarnessTransport();
 $mailer = new Mailer($spy, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]));
 $drafts = new DraftMails($renderer, $em, $mailer);
-$row    = $drafts->sendTest($gl, '  test@muster.ch ', null, $gNow);
+$row    = $drafts->sendTest($gl, '  test@muster.ch ', null, $gNow, new SenderIdentity('Eva Test', 'eva.test@muster.ch'));
 $data   = $spy->sent[0]['data'] ?? '';
 $head   = (string) substr($data, 0, (int) strpos($data, "\r\n\r\n"));
 $headers = iconv_mime_decode_headers($head, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: [];
 $body   = quoted_printable_decode(str_replace("=\r\n", '', $data));
 $tTok   = $gl->tokens()->token($row->id, RecipientTokens::PURPOSE_TEST);
-check('G3 the test mail goes out AT ONCE through the Mailer (not the outbox) to the edited address, the subject prefixed «[Test] », signed by the newsletter\'s sender',
+check('G3 the test mail goes out AT ONCE through the Mailer (not the outbox) to the edited address, the subject prefixed «[Test] », signed by the identity handed in («Senden als» of the one who tests, NEWSLETTER-SENDER-001) — not the newsletter\'s stored one; the From ADDRESS stays the account\'s',
     count($spy->sent) === 1 && $spy->sent[0]['recipients'] === ['test@muster.ch'] && ($headers['Subject'] ?? '') === '[Test] Hallo Anna & Co'
-    && str_contains((string) ($headers['From'] ?? ''), 'Max Muster') && str_contains((string) ($headers['Reply-To'] ?? ''), 'max.muster@muster.ch')
+    && str_contains((string) ($headers['From'] ?? ''), 'Eva Test') && str_contains((string) ($headers['From'] ?? ''), 'no-reply@newsletter.example')
+    && str_contains((string) ($headers['Reply-To'] ?? ''), 'eva.test@muster.ch') && !str_contains($head, 'Max Muster') && !str_contains($head, 'max.muster@muster.ch')
     && preg_match('/^use .*Outbox/m', (string) file_get_contents($package . '/src/Mail/DraftMails.php')) !== 1,
     json_encode($headers, JSON_UNESCAPED_UNICODE));
 check('G4 its links carry `test` tokens of the TEST ROW (the recipient link, the unsubscribe link, List-Unsubscribe) — no `link` / `unsubscribe` token of it; the logo embedded by the Mailer',
@@ -1761,7 +1770,7 @@ $mk = static function (array $o = []) use ($prod, $okSetup, $batch3, $heartbeat,
     $em       = DI::getUnifiedEntityManager();
     $setup    = $o['setup'] ?? $okSetup;
     $settings = $o['settings'] ?? $batch3;
-    $drafts   = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), $em, null, null, new Exclusions($em), $setup);
+    $drafts   = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), $em, $o['mailer'] ?? null, null, new Exclusions($em), $setup);
     $check    = new SendCheck($drafts, $setup, $o['door'] ?? $prod, $settings, $o['lastPass'] ?? $heartbeat, $o['jobOn'] ?? static fn(): bool => true, $o['clock'] ?? null);
 
     return new NewsletterSending($em, $check, new OutboxService($em, null, null, new JobQueue($em), $prod), $settings, NewsletterListeners::fromModules(DI::getModuleManager()), new Exclusions($em));
@@ -1805,8 +1814,6 @@ check('N0 module-mailing\'s migration ran into the same schema (mail_outbox)', $
 $em->persist(new NewsletterSuppression('emil@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1', new DateTimeImmutable()));
 $em->flush();
 $nA = $mkNl('Woche 51', 'send', NewsletterView::BASIS_OPT_IN);
-$nA->setSender(3, 'Max Muster', 'max.muster@muster.ch', 'max.muster', new DateTimeImmutable());
-$em->persist($nA);
 $aId = (int) $nA->getId();
 $em->persist(new NewsletterExclusion($aId, 'Fritz@Example.ch', '', 'max.muster', new DateTimeImmutable()));
 $em->persist(NewsletterRecipient::forTest($aId, $cand('anna@example.ch', 'Anna'), 'test@muster.ch', new DateTimeImmutable()));
@@ -1830,10 +1837,12 @@ check('N2 the pre-send check of a clean draft: nothing blocks; the counts of tha
 HarnessEventLog::$events = [];
 HarnessEventLog::$atFreeze = [];
 @unlink($errorLog);
-$frozen = $sA->send($nA, 'max.muster');
+$aSender = $nlRow($aId);
+$frozen = $sA->send($nA, 'max.muster', null, null, new SenderIdentity('Max Muster', 'max.muster@muster.ch'), 3);
 $aRows  = $rowsOf($aId);
-check('N3 «Senden» now: 11 rows frozen (one per dedupe key), the newsletter `sending` with its send_started_at, no redirect stamp on production',
-    $frozen === 11 && count($aRows) === 11 && $nlRow($aId)['state'] === 'sending' && $nlRow($aId)['send_started_at'] !== null && $nlRow($aId)['redirect_to'] === '');
+check('N3 «Senden» now: 11 rows frozen (one per dedupe key), the newsletter `sending` with its send_started_at, no redirect stamp on production; «Senden als» of the click stored with the claim (the draft had none)',
+    $frozen === 11 && count($aRows) === 11 && $nlRow($aId)['state'] === 'sending' && $nlRow($aId)['send_started_at'] !== null && $nlRow($aId)['redirect_to'] === ''
+    && $aSender['sender_name'] === '' && $nlRow($aId)['sender_name'] === 'Max Muster' && $nlRow($aId)['sender_email'] === 'max.muster@muster.ch' && (int) $nlRow($aId)['sender_user_id'] === 3);
 $aStates = array_map(fn(array $r) => $r['email'] . '|' . $r['reference'] . '=' . $r['state'] . ($r['excluded_reason'] !== null ? ':' . $r['excluded_reason'] : ''), $aRows);
 check('N4 the excluded candidates are frozen as `excluded` with their reason, the others `pending` — the source order kept',
     $aStates === ['anna@example.ch|=pending', 'anna@example.ch|abo:2=pending', 'nicht-gueltig|=pending', 'kaputt@example.ch|=pending', 'bert@example.ch|=pending',
@@ -1847,8 +1856,9 @@ check('N6 `recipients-frozen` (addendum 1) is told AFTER the commit (another con
     json_encode(HarnessEventLog::$atFreeze));
 check('N7 a throwing listener is LOGGED and stops nothing — the other listener was told, the send is on',
     str_contains((string) @file_get_contents($errorLog), "HarnessThrowingListener failed on 'recipients-frozen' — listener broke") && $nlRow($aId)['state'] === 'sending');
-$again = caught(fn() => $sA->send($nA, 'max.muster'), SendRefused::class);
-check('N8 a second «Senden» is refused (no longer a draft) and freezes nothing', $again !== null && str_contains($again->getMessage(), 'kein Entwurf') && count($rowsOf($aId)) === 11);
+$again = caught(fn() => $sA->send($nA, 'max.muster', null, null, new SenderIdentity('Fremd', 'fremd@muster.ch'), 9), SendRefused::class);
+check('N8 a second «Senden» is refused (no longer a draft) and freezes nothing — nor does it touch the stored «Senden als»', $again !== null && str_contains($again->getMessage(), 'kein Entwurf') && count($rowsOf($aId)) === 11
+    && $nlRow($aId)['sender_name'] === 'Max Muster' && (int) $nlRow($aId)['sender_user_id'] === 3);
 $nS = $mkNl('Lieferung', 'dienst', NewsletterView::BASIS_SERVICE);
 $sId = (int) $nS->getId();
 HarnessServiceSource::$candidates = [$cand('emil@example.ch', 'Emil'), $cand('carla@example.ch', 'Carla'), $cand('ida@example.ch', 'Ida')];
@@ -2124,8 +2134,8 @@ DI::getUnifiedEntityManager()->persist($tpl);
 DI::getUnifiedEntityManager()->flush();
 $db->update('newsletter', ['is_template' => 1], ['id' => $tpl->getId()]);   // «Als Vorlage speichern» is stage 5's
 $v2 = $api->draft('param', [], 'projekt-job', (int) $tpl->getId());
-check('M3 draft() from a TEMPLATE ($copyOf): subject, blocks and «Senden als» copied, its own secret, no template itself; the title «<source label> <date>» when none is given',
-    $nlRow($v2->id)['blocks'] === $nlRow((int) $tpl->getId())['blocks'] && $nlRow($v2->id)['subject'] === 'Woche 51 für {name}' && $nlRow($v2->id)['sender_name'] === 'Eva Vorlage'
+check('M3 draft() from a TEMPLATE ($copyOf): subject and blocks copied — «Senden als» NOT (NEWSLETTER-SENDER-001: whoever sends the draft signs it) —, its own secret, no template itself; the title «<source label> <date>» when none is given',
+    $nlRow($v2->id)['blocks'] === $nlRow((int) $tpl->getId())['blocks'] && $nlRow($v2->id)['subject'] === 'Woche 51 für {name}' && $nlRow($v2->id)['sender_name'] === '' && $nlRow($v2->id)['sender_email'] === '' && $nlRow($v2->id)['sender_user_id'] === null
     && (int) $nlRow($v2->id)['is_template'] === 0 && $nlRow($v2->id)['secret'] !== $nlRow((int) $tpl->getId())['secret'] && $v2->title === 'Runde ' . date('d.m.Y'));
 $noneYet = $api->lastOfSource('param');
 $vEmpty  = $api->draft('param', ['gruppe' => 'b'], 'projekt-job');
@@ -2134,7 +2144,7 @@ check('M4 F-24: draft() without $copyOf copies the newest newsletter of the sour
 $db->delete('newsletter', ['id' => $vEmpty->id]);
 $v3 = $api->draft('param', ['gruppe' => 'a'], 'projekt-job', $v2->id);
 check('M4b draft() with $copyOf = a draft copies that one',
-    $nlRow($v3->id)['blocks'] === $nlRow($v2->id)['blocks'] && $nlRow($v3->id)['sender_name'] === 'Eva Vorlage' && $v3->id > $v2->id);
+    $nlRow($v3->id)['blocks'] === $nlRow($v2->id)['blocks'] && $nlRow($v3->id)['sender_name'] === '' && $v3->id > $v2->id);
 check('M5 draft() refuses an unknown source and a $copyOf that names no newsletter',
     caught(fn() => $api->draft('gibts-nicht', [], 'x'), \InvalidArgumentException::class) !== null && caught(fn() => $api->draft('param', [], 'x', 999999), \OutOfBoundsException::class) !== null);
 // The Art of a draft from project code (v1.1, the LAST argument): explicit > the copied newsletter's > the source's default.
@@ -2194,7 +2204,8 @@ $sM->send($pNl, 'eva.planer', $at);
 $scheduledRow = $nlRow($v3->id);
 $sM->unschedule($entity($v3->id), 'eva.planer');
 $draftAgain = $nlRow($v3->id);
-$sM->send($entity($v3->id), 'eva.planer', $at);
+$sM->send($entity($v3->id), 'eva.planer', $at, null, new SenderIdentity('Eva Planer', 'eva.planer@muster.ch'), 7);
+$plannedSender = $nlRow($v3->id);
 $runJob($sA);
 $notYet = $nlRow($v3->id)['state'];
 HarnessParamSource::$throw = true;
@@ -2204,9 +2215,12 @@ HarnessParamSource::$throw = false;
 $runJob($sA, $at->modify('+2 minutes'));
 check('M9 «Senden am …» (S1): `scheduled` with its time, nothing frozen; «Planung aufheben» → draft again',
     $scheduledRow['state'] === 'scheduled' && $scheduledRow['scheduled_at'] === $at->format('Y-m-d H:i:s') && $draftAgain['state'] === 'draft' && $draftAgain['scheduled_at'] === null);
-check('M10 the job freezes it at its DUE TIME only: not before; at due time a source that refuses leaves it `scheduled` (the pass is `done`, nothing frozen) and the next pass starts it — the frozen rows, `recipients-frozen` before `sending`, the scheduler\'s name kept',
+check('M10 the job freezes it at its DUE TIME only: not before; at due time a source that refuses leaves it `scheduled` (the pass is `done`, nothing frozen) and the next pass starts it — the frozen rows, `recipients-frozen` before `sending`, the scheduler\'s name kept; «Senden als» chosen at «planen» stored with the schedule, kept by the due freeze and on the outbox row',
     $notYet === 'scheduled' && $dueRefused->isDone() && $stillScheduled === 'scheduled' && $nlRow($v3->id)['state'] === 'sending'
-    && count($rowsOf($v3->id)) === 1 && HarnessEventLog::of($v3->id) === ['recipients-frozen', 'queued'] && $nlRow($v3->id)['updated_by'] === 'eva.planer',
+    && count($rowsOf($v3->id)) === 1 && HarnessEventLog::of($v3->id) === ['recipients-frozen', 'queued'] && $nlRow($v3->id)['updated_by'] === 'eva.planer'
+    && $plannedSender['sender_name'] === 'Eva Planer' && (int) $plannedSender['sender_user_id'] === 7
+    && $nlRow($v3->id)['sender_name'] === 'Eva Planer' && $nlRow($v3->id)['sender_email'] === 'eva.planer@muster.ch' && (int) $nlRow($v3->id)['sender_user_id'] === 7
+    && ($outbox($v3->id)[0]['sender_name'] ?? '') === 'Eva Planer' && ($outbox($v3->id)[0]['sender_email'] ?? '') === 'eva.planer@muster.ch',
     json_encode([$notYet, $stillScheduled, $nlRow($v3->id)['state'], HarnessEventLog::of($v3->id)]));
 check('M11 «Planung aufheben» is refused once the send has begun', caught(fn() => $sM->unschedule($entity($v3->id), 'x'), SendRefused::class) !== null);
 // F-24 — «wie letzter Newsletter» once a send of the source has STARTED; the lookups a project calls.
@@ -2216,7 +2230,8 @@ $lastP2 = $api->lastOfSource('param');
 $tplIds = array_map(static fn(NewsletterView $v): int => $v->id, $api->templates());
 $tplDb  = array_map('intval', $db->fetchFirstColumn('SELECT id FROM newsletter WHERE is_template = 1 ORDER BY id DESC'));
 check('M11b F-24: lastOfSource() = the newest newsletter of the source whose send has started (v3, sending) — exactly what draft() copies without $copyOf; the new draft (newer, a draft) does not replace it; lastOfSource() of a source without one: null',
-    $lastP?->id === $v3->id && $lastP->sendStartedAt !== null && $nlRow($likeP->id)['blocks'] === $nlRow($v3->id)['blocks'] && $nlRow($likeP->id)['sender_name'] === 'Eva Vorlage'
+    $lastP?->id === $v3->id && $lastP->sendStartedAt !== null && $nlRow($likeP->id)['blocks'] === $nlRow($v3->id)['blocks']
+    && $nlRow($v3->id)['sender_name'] === 'Eva Planer' && $nlRow($likeP->id)['sender_name'] === '' && $nlRow($likeP->id)['sender_user_id'] === null
     && $lastP2?->id === $v3->id && $api->lastOfSource('gibts-nicht') === null, json_encode([$lastP?->id, $lastP2?->id, $v3->id]));
 check('M11c F-24: templates() — every template as a NewsletterView, the newest first (a project finds one by its title and hands its id to draft())',
     $tplIds === $tplDb && in_array((int) $tpl->getId(), $tplIds, true) && array_values(array_filter($api->templates(), static fn(NewsletterView $v): bool => $v->title === 'Vorlage Runde'))[0]->id === (int) $tpl->getId(),
@@ -2819,8 +2834,19 @@ $nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
     public object $messageService;
     public object $help;
     public ?string $redirectedTo = null;
+    /** The logged-in backend user «Senden als» reads: two identities, id 42 (`o['user']` replaces him; null = no user). */
+    public ?\Z77\Shared\Entities\BackendUser $mailUser = null;
     public function __construct(private NewsletterSending $sendingDouble, private array $o)
     {
+        if (array_key_exists('user', $o)) {
+            $this->mailUser = $o['user'];
+        } else {
+            $this->mailUser = new \Z77\Shared\Entities\BackendUser(['username' => 'redaktor', 'sender_identities' => [
+                ['name' => 'Rita Redaktor', 'email' => 'rita@muster.ch'],
+                ['name' => 'Newsletter-Team', 'email' => 'team@muster.ch'],
+            ]]);
+            (new \ReflectionProperty(\Z77\Shared\Entities\BackendUser::class, 'id'))->setValue($this->mailUser, 42);
+        }
         $this->help          = new \Z77\Core\Services\HelpService();
         $this->layoutManager = new class {
             public array $sections = [];
@@ -2841,6 +2867,7 @@ $nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
     protected function newsletterOutbox(): OutboxSettings { return new OutboxSettings(batchSize: 3, pauseSeconds: 60); }
     protected function newsletterActor(): string { return 'redaktor'; }
     protected function newsletterTestAddress(): string { return 'ich@muster.ch'; }
+    protected function newsletterSenders(): SenderIdentities { return new SenderIdentities($this->mailUser); }
     protected function newsletterAdminLinks(): array { return $this->o['admin'] ?? []; }
     protected function newsletterNow(): DateTimeImmutable { return $this->o['now'] ?? new DateTimeImmutable(); }
     protected function em() { return DI::getUnifiedEntityManager(); }
@@ -3143,25 +3170,67 @@ check('Y16 «Senden …» ready: the button names the count (green), the duratio
     && str_contains($sendHtml, 'Frisch für {vorname}') && str_contains($sendHtml, 'Gruppe: VIP') && str_contains($sendHtml, '3 E-Mails planen') && str_contains($sendHtml, 'name="when" value="now"')
     && preg_match('/data-nl-basis><span class="be-list__cell--muted">Art:<\/span> Werbung mit Einwilligung</', $sendHtml) === 1 && !str_contains($sendHtml, 'type="checkbox"'),
     mb_substr(strip_tags($sendHtml), 0, 400));
+check('Y16a «Senden als» in the send dialog (NEWSLETTER-SENDER-001 — the debtor documents\' shared picker): the user\'s identities «Name <email>» by index, the FIRST preselected, inside the one form (both buttons post it); the explanation is the help\'s field section, not a hint on the screen',
+    str_contains($sendHtml, 'data-sender-identity') && str_contains($sendHtml, '<select id="sender-identity" name="sender">')
+    && str_contains($sendHtml, '<option value="0" selected>Rita Redaktor &lt;rita@muster.ch&gt;</option>') && str_contains($sendHtml, '<option value="1">Newsletter-Team &lt;team@muster.ch&gt;</option>')
+    && strpos($sendHtml, 'data-sender-identity') < (int) strpos($sendHtml, '</form>') && preg_match('~<section data-help-field="sender">.*?Senden als.*?Anzeigenamen.*?Mail-Kontos.*?Testmail.*?</section>~s', (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php')) === 1,
+    mb_substr($sendHtml, (int) strpos($sendHtml, 'data-sender-identity') - 40, 400));
+// A user WITHOUT an identity: the hint, no button (neither «senden» nor «planen»); his POST is refused — nothing frozen, nothing planned.
+$useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
+$host = $nlHost(['user' => new \Z77\Shared\Entities\BackendUser(['username' => 'ohne'])]);
+$host->sendAction();
+$noIdHtml = $render('send', $host->context);
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now']);
+$host = $nlHost(['user' => new \Z77\Shared\Entities\BackendUser(['username' => 'ohne'])]);
+$noIdPost = $host->sendAction();
+$noIdErrors = $host->context['errors'] ?? [];
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i')]);
+$host = $nlHost(['user' => null]);
+$noUserPlan = $host->sendAction();
+check('Y16b a user WITHOUT a sender identity (or none logged in): the dialog shows «Erfasse zuerst eine E-Mail an deinem User.», no «E-Mails senden», no «planen»; the POST «Jetzt» and «planen» are refused on the server — the newsletter stays a draft, no recipient frozen, no sender stored',
+    str_contains($noIdHtml, 'data-sender-missing') && str_contains($noIdHtml, SenderIdentities::MISSING) && !str_contains($noIdHtml, 'E-Mails senden') && !str_contains($noIdHtml, 'planen')
+    && $noIdPost instanceof \Z77\Core\Http\Response\HtmlResponse && in_array(SenderIdentities::MISSING, $noIdErrors, true)
+    && $noUserPlan instanceof \Z77\Core\Http\Response\HtmlResponse && in_array(SenderIdentities::MISSING, $host->context['errors'] ?? [], true)
+    && $nlRow($lid)['state'] === 'draft' && $rowsOf($lid) === [] && $nlRow($lid)['sender_name'] === '',
+    json_encode([$noIdErrors, $host->context['errors'] ?? null, $nlRow($lid)['state']], JSON_UNESCAPED_UNICODE));
+// A FORGED index (not one of THIS user's identities, or no number at all) is refused — never another user's identity, never a fallback.
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 'sender' => '5']);
+$host = $nlHost();
+$forged = $host->sendAction();
+$forgedErrors = $host->context['errors'] ?? [];
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 'sender' => 'rita@muster.ch']);
+$host = $nlHost();
+$host->sendAction();
+check('Y16c a forged «Senden als» index (5 of two, an address instead of an index) is refused in the dialog («gehört nicht zu deinem User») — nothing sent, nothing stored',
+    $forged instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Der gewählte Absender gehört nicht zu deinem User.', $forgedErrors, true)
+    && in_array('Der gewählte Absender gehört nicht zu deinem User.', $host->context['errors'] ?? [], true)
+    && $nlRow($lid)['state'] === 'draft' && $rowsOf($lid) === [] && $nlRow($lid)['sender_name'] === '',
+    json_encode([$forgedErrors, $host->context['errors'] ?? null], JSON_UNESCAPED_UNICODE));
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '2020-01-01T08:00']);
 $host = $nlHost();
 $past = $host->sendAction();
-$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i')]);
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i'), 'sender' => '1']);
 $planned = $nlHost()->sendAction();
 $plannedState = $entity($lid)->getState();
+$plannedRow   = $nlRow($lid);
 $useRequest([], ['id' => (string) $lid]);
 $unsch = $nlHost()->unscheduleAction();
 check('Y17 «Am …» in the past is refused in the dialog; a future time PLANS (close the dialog, the newsletter window and the list reload); «Planung aufheben» takes it back into the draft',
     $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit liegt in der Vergangenheit — «Jetzt senden» oder eine spätere Zeit wählen.', $host->context['errors'], true)
     && $plannedState === 'scheduled' && $acts($planned) === ['close-window', 'refresh-window', 'refresh-region'] && ($cmd($planned, 'refresh-window')['window'] ?? '') === '4'
-    && $entity($lid)->getState() === 'draft' && $acts($unsch) === ['refresh-window', 'refresh-region'], json_encode([$plannedState, $cmds($planned)]));
-$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now']);
+    && $entity($lid)->getState() === 'draft' && $acts($unsch) === ['refresh-window', 'refresh-region']
+    && $plannedRow['sender_name'] === 'Newsletter-Team' && $plannedRow['sender_email'] === 'team@muster.ch' && (int) $plannedRow['sender_user_id'] === 42,
+    json_encode([$plannedState, $cmds($planned), $plannedRow['sender_name'] ?? null]));
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 'sender' => '0']);
 $host    = $nlHost();
 $sentNow = $host->sendAction();
 $sending = $entity($lid);
 check('Y18 «3 E-Mails senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
     $sending->getState() === 'sending' && count($rowsOf($lid)) === 4 && $acts($sentNow) === ['close-window', 'refresh-window', 'refresh-region']
     && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE), 'versendet'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
+check('Y18a «Senden als» of THIS click stored with the freeze (the identity chosen at the earlier «planen» replaced): name, address, the user id',
+    $nlRow($lid)['sender_name'] === 'Rita Redaktor' && $nlRow($lid)['sender_email'] === 'rita@muster.ch' && (int) $nlRow($lid)['sender_user_id'] === 42,
+    json_encode(array_intersect_key($nlRow($lid), ['sender_name' => 1, 'sender_email' => 1, 'sender_user_id' => 1])));
 
 // ── the tab «Versand» while sending ──
 $useRequest(['id' => (string) $lid]);
@@ -3229,6 +3298,24 @@ check('Y24 delivered: the live listener reloads the window once the send is over
     $entity($lid)->getState() === 'sent' && $acts($doneLive) === ['refresh-window'] && str_contains($sentHtml, 'Versendet am ') && str_contains($sentHtml, '3 zugestellt')
     && str_contains($sentHtml, '/copy') && !str_contains($sentHtml, 'Abschliessen') && str_contains($sentHtml, 'data-fetch-region="newsletter-sent-list"'),
     json_encode([$entity($lid)->getState(), $sentCtx['status']->sentence, $db->fetchAllAssociative('SELECT email, state, reason FROM newsletter_recipient WHERE newsletter_id = ?', [$lid])], JSON_UNESCAPED_UNICODE));
+$lidOut = $outbox($lid);
+$useRequest(['id' => (string) $lid]);
+$lidCopy = $entity($newId($nlHost()->copyAction()));
+$useRequest(['id' => (string) $lidCopy->getId(), '_origin' => 'window:4']);
+$host = $nlHost(['user' => (static function () {
+    $u = new \Z77\Shared\Entities\BackendUser(['username' => 'zweite', 'sender_identities' => [['name' => 'Zora Zweite', 'email' => 'zora@muster.ch'], ['name' => 'Rita Redaktor', 'email' => 'rita@muster.ch']]]);
+    (new \ReflectionProperty(\Z77\Shared\Entities\BackendUser::class, 'id'))->setValue($u, 43);
+    return $u;
+})()]);
+$host->sendAction();
+$copySenders = $host->context['senders'] ?? [];
+check('Y24a every outbox mail of the send carries «Senden als» of the click (the job signs with it: From display name + Reply-To; the From address stays the account\'s, mailing.md); «Kopieren» does NOT carry it — another user sending the copy gets HIS identities, his first preselected',
+    $lidOut !== [] && array_unique(array_column($lidOut, 'sender_name')) === ['Rita Redaktor'] && array_unique(array_column($lidOut, 'sender_email')) === ['rita@muster.ch']
+    && array_unique(array_map('intval', array_column($lidOut, 'sender_user_id'))) === [42]
+    && $lidCopy->getSenderName() === '' && $lidCopy->getSenderEmail() === '' && $lidCopy->getSenderUserId() === null
+    && ($copySenders['identities'] ?? []) === [0 => 'Zora Zweite <zora@muster.ch>', 1 => 'Rita Redaktor <rita@muster.ch>'] && ($copySenders['selected'] ?? -1) === 0,
+    json_encode([array_column($lidOut, 'sender_name'), $lidCopy->getSenderName(), $copySenders], JSON_UNESCAPED_UNICODE));
+$db->delete('newsletter', ['id' => $lidCopy->getId()]);
 $failRow = (int) $db->fetchOne("SELECT id FROM newsletter_recipient WHERE newsletter_id = ? AND email = 'carla@example.ch'", [$lid]);
 $db->update('newsletter_recipient', ['state' => 'failed', 'reason' => 'Postfach voll'], ['id' => $failRow]);
 $useRequest(['id' => (string) $lid]);
@@ -3289,6 +3376,33 @@ $host->testAction();
 $testHtml = $render('test', $host->context);
 check('Y28 «Testmail …»: the address prefilled with the user\'s own; mail not configured → the reason, no send button',
     str_contains($testHtml, 'value="ich@muster.ch"') && str_contains($testHtml, 'Testmail senden') && str_contains($testOff, MailSetup::NOT_CONFIGURED) && !str_contains($testOff, 'type="submit"'));
+$tSpy    = new HarnessTransport();
+$tMailer = new Mailer($tSpy, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]));
+$useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '1', '_origin' => 'window:4']);
+$host = $nlHost(['sending' => ['mailer' => $tMailer]]);
+$host->testAction();
+$tSent  = $host->context['sent'] ?? '';
+$tData  = $tSpy->sent[0]['data'] ?? '';
+$tHead  = iconv_mime_decode_headers((string) substr($tData, 0, (int) strpos($tData, "\r\n\r\n")), ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: [];
+$useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '7', '_origin' => 'window:4']);
+$host = $nlHost(['sending' => ['mailer' => $tMailer]]);
+$host->testAction();
+$tForged = $host->context['error'] ?? '';
+$useRequest(['id' => (string) $likeId, '_origin' => 'window:4']);
+$host = $nlHost(['user' => new \Z77\Shared\Entities\BackendUser(['username' => 'ohne']), 'sending' => ['mailer' => $tMailer]]);
+$host->testAction();
+$tNoIdHtml = $render('test', $host->context);
+$useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', '_origin' => 'window:4']);
+$host = $nlHost(['user' => new \Z77\Shared\Entities\BackendUser(['username' => 'ohne']), 'sending' => ['mailer' => $tMailer]]);
+$host->testAction();
+$tNoId = $host->context['error'] ?? '';
+check('Y28a the test mail is signed like the send: the picker «Senden als» in the dialog (first preselected); the chosen identity is From display name + Reply-To, the From address the account\'s; a forged index and a user without an identity are refused before anything goes out (no button for the latter)',
+    str_contains($testHtml, '<select id="sender-identity" name="sender">') && str_contains($testHtml, '<option value="0" selected>Rita Redaktor')
+    && str_contains($tSent, 'Testmail gesendet an ich@muster.ch') && count($tSpy->sent) === 1
+    && str_contains((string) ($tHead['From'] ?? ''), 'Newsletter-Team') && str_contains((string) ($tHead['From'] ?? ''), 'no-reply@newsletter.example') && str_contains((string) ($tHead['Reply-To'] ?? ''), 'team@muster.ch')
+    && $tForged === 'Nicht gesendet: Der gewählte Absender gehört nicht zu deinem User.'
+    && $tNoId === 'Nicht gesendet: ' . SenderIdentities::MISSING && str_contains($tNoIdHtml, 'data-sender-missing') && !str_contains($tNoIdHtml, 'type="submit"'),
+    json_encode([$tSent, $tHead['From'] ?? null, $tHead['Reply-To'] ?? null, $tForged, $tNoId, count($tSpy->sent)], JSON_UNESCAPED_UNICODE));
 
 // ── the status card in its other states (pure) ──
 $sNl = new Newsletter('S', 'send', NewsletterView::BASIS_OPT_IN, 'x', new DateTimeImmutable());

@@ -19,7 +19,9 @@ use Z77\Shared\Attributes\Entity;
  *     (a list of `{type, key?, ...fields}` — the shared block format the block editor posts, ADR-011;
  *     a block receives its fields without `type` / `key`) — frozen from `scheduled` on;
  *   - the SENDER identity as a snapshot, the outbox's shape: the backend user, display name and
- *     address («Senden als»), all empty for the account's own identity;
+ *     address («Senden als»), written by the send with its transition (the identity chosen in the
+ *     send dialog, NEWSLETTER-SENDER-001) — empty on a new draft and a copy; all empty = the
+ *     account's own name;
  *   - the RECIPIENTS' origin: the source key and its parameters (JSON);
  *   - the ART the operator chose, `basis` (`opt_in` | `customer` | `service` — ADR-062 addendum
  *     2026-12-06, reversing decision 13 in part), and the `kind` DERIVED from it on every write
@@ -320,7 +322,11 @@ class Newsletter
         $this->touch($actor, $now);
     }
 
-    /** «Senden als» of the send and the test mail — a snapshot; all empty = the account's own identity. */
+    /**
+     * «Senden als» as a snapshot; all empty = the account's own identity. The screens never call it —
+     * the send stores the dialog's choice with its transition (`NewsletterRepository::schedule()` /
+     * `claimFreeze()`); kept for code that prepares a row (a harness).
+     */
     public function setSender(?int $userId, string $name, string $email, string $actor, \DateTimeImmutable $now): void
     {
         $this->senderUserId = $userId;

@@ -11,6 +11,9 @@
  *   - «Warnungen (n)» — shown only, the button sends anyway (owner, board question 3);
  *   - «An n Empfänger senden · Dauer etwa N Minuten», Betreff, Empfänger (source + parameters),
  *     Art (the fact line of newsletter-sources-bauplan Q8 — shown, not ticked off);
+ *   - «Senden als» (NEWSLETTER-SENDER-001 — the shared `partials/senderIdentityField`, as the debtor
+ *     documents): the user's identities, the first preselected; none → the hint and NO button
+ *     (neither «senden» nor «planen»), the POST refuses as well;
  *   - «Später senden»: date and time, «… planen» — the recipients are computed again at that time,
  *     the ones excluded by hand stay out.
  *
@@ -22,6 +25,8 @@
  * @var string $sourceLabel
  * @var string $parameters
  * @var string $basisLabel «Werbung mit Einwilligung» | «Werbung an Kunden» | «Mitteilung (keine Werbung)»
+ * @var array{identities: array<int, string>, selected: int, missing: string, editUrl: string, field: string} $senders
+ *      «Senden als» (`SenderIdentities::viewModel()`)
  * @var bool   $window
  * @var string $origin
  * @var string $csrfToken
@@ -33,6 +38,8 @@ $title    = $newsletter->getTitle() . ' senden';
 $winAttr  = $window ? ' data-window="newsletter-send" data-window-entity="newsletter-send:' . $id . '" data-window-title="' . e($title) . '" data-window-width="40rem"' : '';
 $problems = array_values(array_unique([...$errors, ...$check->problems]));
 $blocked  = $check->problems !== [];
+$senders  = $senders ?? ['identities' => []];
+$canSend  = !$blocked && $senders['identities'] !== [];
 $n        = $check->recipients;
 ?>
 <div class="be-list"<?= $winAttr ?>>
@@ -40,7 +47,7 @@ $n        = $check->recipients;
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
-            'submit'      => $blocked ? '' : $n . ' E-Mails senden',
+            'submit'      => $canSend ? $n . ' E-Mails senden' : '',
             'kind'        => 'confirm',
             'submitAttrs' => ['name' => 'when', 'value' => 'now'],
             'cancel'      => $window ? 'Schliessen' : 'Zurück',
@@ -71,8 +78,9 @@ $n        = $check->recipients;
             <div data-nl-basis><span class="be-list__cell--muted">Art:</span> <?= e($basisLabel) ?></div>
             <?php if ($check->rate !== ''): ?><div><span class="be-list__cell--muted">Tempo:</span> <?= e($check->rate) ?></div><?php endif; ?>
         </div>
+        <?= $this->partial('partials/senderIdentityField', $senders, 'Z77\\Shared') ?>
 
-        <?php if (!$blocked): ?>
+        <?php if ($canSend): ?>
         <div class="be-form__section">Später senden</div>
         <div class="be-form__field" data-z77-field-wrapper data-help-key="at">
             <label for="nl-send-<?= $id ?>-at">Am</label>

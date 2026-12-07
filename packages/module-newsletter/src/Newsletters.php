@@ -101,11 +101,12 @@ final class Newsletters
      * A new DRAFT from project code (ADR-062 addendum 5) — e.g. a project job preparing the weekly
      * mailing. The operator still checks and sends it: nothing is sent automatically.
      *
-     * The content (subject, preheader, blocks, «Senden als») is COPIED from `$copyOf` — the id of a
+     * The content (subject, preheader, blocks) is COPIED from `$copyOf` — the id of a
      * template or of any newsletter ({@see templates()} finds a template) —, or, when null, from
      * {@see lastOfSource()}: the newest newsletter of the same source whose send has STARTED
      * («wie letzter Newsletter»; drafts and templates never, F-24); with none there, the draft
-     * starts empty. The recipients come
+     * starts empty. «Senden als» is NOT copied (since 2026-12-07, NEWSLETTER-SENDER-001): the operator
+     * who sends the draft signs it, chosen in the send dialog. The recipients come
      * from `$sourceKey` with `$parameters`, CHECKED against the source's `parameters()` schema
      * (select / multiselect against `options`, date, required …) and stored normalized — the same
      * check the recipient card saves through. The source's own `ChecksParameters` problems are not
@@ -152,7 +153,6 @@ final class Newsletters
         }
         if ($original !== null) {
             $draft->setContent($original->getSubject(), $original->getPreheader(), $original->getBlocks(), $actor, $now);
-            $draft->setSender($original->getSenderUserId(), $original->getSenderName(), $original->getSenderEmail(), $actor, $now);
         }
         $this->em->persist($draft);
         $this->em->flush();

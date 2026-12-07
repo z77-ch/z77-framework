@@ -38,7 +38,7 @@ use Z77\Shared\Mail\SenderIdentity;
  * ```text
  * the list as the send takes it (LiveList: source, dedupe, manual exclusions, suppression)
  *   → blocking list problems (ChecksParameters, a throwing source, nobody included) refuse
- *   → ONE unit of work: the claim (send_started_at, the redirect stamp) + a row per candidate
+ *   → ONE unit of work: the claim (send_started_at, the redirect stamp, «Senden als») + a row per candidate
  *     (an excluded one with its reason, state `excluded`; test rows untouched — never counted)
  *   → commit → every `recipients-frozen` listener (addendum 1) → THEN `sending`
  * ```
@@ -137,10 +137,16 @@ final class NewsletterSending
      * newsletter is `scheduled` (the redirect stamped now, the freeze at its due time), else it is
      * frozen and `sending` at once.
      *
+     * «Senden als» (NEWSLETTER-SENDER-001, owner 2026-12-07): `$sender` is the identity the dialog
+     * resolved for the CURRENT user (`SenderIdentities::choose()` — the screen refuses without one,
+     * mail.md «sender identities»); it is stored with the transition that wins (schedule / the
+     * freeze's claim) and signs every mail of the send — the From address stays the account's.
+     * Null keeps the identity stored on the newsletter (internal callers; the screen always passes one).
+     *
      * @return int the frozen recipients (included + excluded); 0 for a scheduled send
      * @throws SendRefused blocking errors, or the newsletter is no draft (any more)
      */
-    public function send(Newsletter $newsletter, string $actor, ?\DateTimeImmutable $at = null, ?\DateTimeImmutable $now = null): int
+    public function send(Newsletter $newsletter, string $actor, ?\DateTimeImmutable $at = null, ?\DateTimeImmutable $now = null, ?SenderIdentity $sender = null, ?int $senderUserId = null): int
     {
         $now ??= new \DateTimeImmutable();
         $id    = $this->idOf($newsletter);
@@ -149,14 +155,14 @@ final class NewsletterSending
             throw new SendRefused($check->problems);
         }
         if ($at !== null && $at > $now) {
-            if (!$this->newsletters()->schedule($id, $at, $check->redirectTo, $actor, $now)) {
+            if (!$this->newsletters()->schedule($id, $at, $check->redirectTo, $actor, $now, $sender, $senderUserId)) {
                 throw new SendRefused(['Der Newsletter ist kein Entwurf mehr — er ist schon geplant oder gesendet.']);
             }
 
             return 0;
         }
 
-        return $this->freeze($id, NewsletterView::STATE_DRAFT, $check->redirectTo, $actor, $now);
+        return $this->freeze($id, NewsletterView::STATE_DRAFT, $check->redirectTo, $actor, $now, $sender, $senderUserId);
     }
 
     /**
@@ -458,15 +464,15 @@ final class NewsletterSending
      * @return int frozen rows
      * @throws SendRefused list problems, or the claim was lost (another click, the job, a «Planung aufheben»)
      */
-    private function freeze(int $id, string $fromState, string $redirectTo, string $actor, \DateTimeImmutable $now): int
+    private function freeze(int $id, string $fromState, string $redirectTo, string $actor, \DateTimeImmutable $now, ?SenderIdentity $sender = null, ?int $senderUserId = null): int
     {
         $newsletter = $this->newsletters()->fresh($id) ?? throw new \OutOfBoundsException("No newsletter {$id}.");
         [$candidates, $problems] = $this->check->drafts()->listCheck($newsletter);
         if ($problems !== []) {
             throw new SendRefused($problems);
         }
-        $this->em->getTransaction(NewsletterRecipient::class)->run(function () use ($id, $fromState, $redirectTo, $actor, $now, $candidates): void {
-            if (!$this->newsletters()->claimFreeze($id, $fromState, $redirectTo, $actor, $now)) {
+        $this->em->getTransaction(NewsletterRecipient::class)->run(function () use ($id, $fromState, $redirectTo, $actor, $now, $candidates, $sender, $senderUserId): void {
+            if (!$this->newsletters()->claimFreeze($id, $fromState, $redirectTo, $actor, $now, $sender, $senderUserId)) {
                 throw new SendRefused(['Der Versand dieses Newsletters hat schon begonnen, oder er ist nicht mehr ' . ($fromState === NewsletterView::STATE_DRAFT ? 'ein Entwurf.' : 'geplant.')]);
             }
             foreach ($candidates as $candidate) {
@@ -614,6 +620,7 @@ final class NewsletterSending
             $draft = $draft->withRedirect($newsletter->getRedirectTo());   // the stamp of the click (decision 12)
         }
         if ($newsletter->getSenderEmail() !== '') {
+            // The identity stored at the click — a re-send and «Versand fortsetzen» keep it (NEWSLETTER-SENDER-001).
             $draft = $draft->withSender(new SenderIdentity($newsletter->getSenderName(), $newsletter->getSenderEmail()), $newsletter->getSenderUserId());
         }
 

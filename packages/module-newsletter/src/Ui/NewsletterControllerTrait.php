@@ -118,10 +118,19 @@ trait NewsletterControllerTrait
         return new \DateTimeImmutable();
     }
 
+    /**
+     * «Senden als» — the logged-in user's sender identities (mail.md «sender identities»); the send
+     * and the test dialog offer them, the POST is re-checked with `choose()`. A harness host hands in a user.
+     */
+    protected function newsletterSenders(): SenderIdentities
+    {
+        return SenderIdentities::ofCurrentUser();
+    }
+
     /** The test mail's address, prefilled: the user's own sender address, '' without one. */
     protected function newsletterTestAddress(): string
     {
-        return SenderIdentities::ofCurrentUser()->default()?->email ?? '';
+        return $this->newsletterSenders()->default()?->email ?? '';
     }
 
     /** The links of the status card «läuft nicht» — for whoever may open Service › Jobs / Postausgang. */
@@ -475,8 +484,9 @@ trait NewsletterControllerTrait
 
     /**
      * «Testmail …»: sent AT ONCE in the same click, rendered for the recipient chosen in the
-     * preview (`pv`), every link a test link. The dialog stays open with the answer — another
-     * address, another try.
+     * preview (`pv`), every link a test link, signed with «Senden als» like the send (the picker,
+     * the current user's identity re-checked; none → no button, the POST refused). The dialog stays
+     * open with the answer — another address, another try.
      */
     #[Csrf]
     protected function testAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -487,17 +497,24 @@ trait NewsletterControllerTrait
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
         $mails   = $this->newsletterMails();
+        $senders = $this->newsletterSenders();
         $pv      = self::newsletterIndex($request->isPost() ? ($request->getPostParameters()['pv'] ?? null) : $request->getGetParameter('pv'));
         $address = $this->newsletterTestAddress();
         $sent    = '';
         $error   = '';
         if ($request->isPost()) {
-            $address = trim((string) ($request->getPostParameters()['to'] ?? ''));
-            try {
-                $mails->sendTest($newsletter, $address, $pv, $this->newsletterNow());
-                $sent = 'Testmail gesendet an ' . $address . ' · ' . $this->newsletterNow()->format('H:i');
-            } catch (\Throwable $e) {
-                $error = 'Nicht gesendet: ' . $e->getMessage();
+            $post    = $request->getPostParameters();
+            $address = trim((string) ($post['to'] ?? ''));
+            $sender  = $senders->choose($post[SenderIdentities::FIELD] ?? null);
+            if ($sender === null) {
+                $error = 'Nicht gesendet: ' . self::newsletterSenderRefusal($senders);
+            } else {
+                try {
+                    $mails->sendTest($newsletter, $address, $pv, $this->newsletterNow(), $sender);
+                    $sent = 'Testmail gesendet an ' . $address . ' · ' . $this->newsletterNow()->format('H:i');
+                } catch (\Throwable $e) {
+                    $error = 'Nicht gesendet: ' . $e->getMessage();
+                }
             }
         }
 
@@ -507,6 +524,7 @@ trait NewsletterControllerTrait
             'pv'           => $pv,
             'sent'         => $sent,
             'error'        => $error,
+            'senders'      => $senders->viewModel(),
             'mailProblems' => $request->isPost() ? [] : $mails->mailProblems(),
             'window'       => ListDefinition::isFetch($request),
             'origin'       => WindowOrigin::of($request),
@@ -518,6 +536,11 @@ trait NewsletterControllerTrait
      * checked (`SendCheck`): blocking errors, warnings, the count, the duration. The click checks
      * AGAIN on the server (`NewsletterSending::send()` — the dialog is never trusted). «Jetzt»
      * freezes and sends; a date in the future plans.
+     *
+     * «Senden als» (NEWSLETTER-SENDER-001, owner 2026-12-07 — the debtor documents' picker): the
+     * current user's identities, the first preselected; the POSTED index is resolved again with
+     * `SenderIdentities::choose()` and stored with the send; a user without one gets no button and
+     * his POST is refused. The From address stays the account's.
      */
     #[Csrf]
     protected function sendAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -528,13 +551,18 @@ trait NewsletterControllerTrait
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
         $sending = $this->newsletterSending();
+        $senders = $this->newsletterSenders();
         $errors  = [];
         $at      = '';
         if ($request->isPost()) {
-            $post = $request->getPostParameters();
-            $when = (string) ($post['when'] ?? 'now');
-            $at   = trim((string) ($post['at'] ?? ''));
-            $time = null;
+            $post   = $request->getPostParameters();
+            $when   = (string) ($post['when'] ?? 'now');
+            $at     = trim((string) ($post['at'] ?? ''));
+            $time   = null;
+            $sender = $senders->choose($post[SenderIdentities::FIELD] ?? null);
+            if ($sender === null) {
+                $errors[] = self::newsletterSenderRefusal($senders);
+            }
             if ($when === 'at') {
                 $time = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $at) ?: null;
                 if ($time === null) {
@@ -545,7 +573,7 @@ trait NewsletterControllerTrait
             }
             if ($errors === []) {
                 try {
-                    $count = $sending->send($newsletter, $this->newsletterActor(), $time, $this->newsletterNow());
+                    $count = $sending->send($newsletter, $this->newsletterActor(), $time, $this->newsletterNow(), $sender, $senders->userId());
                     $flash = $time !== null
                         ? 'Newsletter «' . $newsletter->getTitle() . '» geplant für ' . $time->format('d.m.Y H:i')
                         : 'Newsletter «' . $newsletter->getTitle() . '» wird versendet — ' . $count . ' Empfänger';
@@ -569,6 +597,7 @@ trait NewsletterControllerTrait
             'sourceLabel'  => $this->newsletterDrafts()->sourceLabels()[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey(),
             'parameters'   => $this->newsletterParameterSummary($newsletter),
             'basisLabel'   => NewsletterListing::BASIS_LABELS[$newsletter->getBasis()],
+            'senders'      => $senders->viewModel(),
             'window'       => ListDefinition::isFetch($request),
             'origin'       => WindowOrigin::of($request),
         ]);
@@ -1340,6 +1369,12 @@ trait NewsletterControllerTrait
         }
 
         return $out;
+    }
+
+    /** Why a send or test POST is refused without a valid «Senden als» — the debtor documents' sentences. */
+    private static function newsletterSenderRefusal(SenderIdentities $senders): string
+    {
+        return $senders->isEmpty() ? SenderIdentities::MISSING : 'Der gewählte Absender gehört nicht zu deinem User.';
     }
 
     private static function newsletterIndex(mixed $value): ?int

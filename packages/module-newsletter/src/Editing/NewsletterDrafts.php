@@ -25,11 +25,12 @@ use Z77\Shared\Content\DocumentReferences;
  * manual exclusion, «Als Vorlage speichern», deleting a draft or a template. The send's own
  * operations are {@see \Z77\Module\Newsletter\Sending\NewsletterSending}'s.
  *
- * COPY is the one reuse mechanism (ADR-062 decision 3): the content (subject, preheader, blocks,
- * «Senden als»), the source, its parameters and the Art (`basis`) are copied as stored — the parameters unchecked (a
+ * COPY is the one reuse mechanism (ADR-062 decision 3): the content (subject, preheader, blocks),
+ * the source, its parameters and the Art (`basis`) are copied as stored — the parameters unchecked (a
  * parameter the source no longer accepts — last week's delivery run — shows on the recipient tab and
  * blocks the send, it does not stop the copy); the manual exclusions and the test rows are NOT
- * copied (they belong to that send). A new newsletter's title is «<source label> <date>», a copy of
+ * copied (they belong to that send), and neither is «Senden als» — whoever sends the copy signs it,
+ * chosen in the send dialog (NEWSLETTER-SENDER-001, owner 2026-12-07). A new newsletter's title is «<source label> <date>», a copy of
  * one row «<title> (Kopie)», a template keeps the title.
  *
  * Every write is the draft's alone: a scheduled or sent newsletter is refused by the entity
@@ -347,7 +348,6 @@ final class NewsletterDrafts
         $key  = $original->getSourceKey();
         $copy = new Newsletter($title, $key, $original->getBasis(), $actor, $now);   // the Art is the original's (a copy is the same mail)
         $copy->setContent($original->getSubject(), $original->getPreheader(), $original->getBlocks(), $actor, $now);
-        $copy->setSender($original->getSenderUserId(), $original->getSenderName(), $original->getSenderEmail(), $actor, $now);
         $copy->setSourceParameters($original->getSourceParameters(), $actor, $now);
 
         return $copy;

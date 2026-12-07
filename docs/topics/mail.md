@@ -372,7 +372,7 @@ named `logo.<ext>` (the derived file lies in `var/cache/mandator-logo/<sha256>/`
 ## sender identities — «Senden als» (owner decision 2026-10-23)
 
 A mail a staff member triggers («Alle per E-Mail senden …» of the booking print; since 2026-11-13
-the order's «Senden ▾» and the dunning notice; the newsletter stores one but cannot choose it yet — newsletter.md NEWSLETTER-SENDER-001) goes out in HIS name. The SMTP account stays the sender —
+the order's «Senden ▾» and the dunning notice; since 2026-12-07 the newsletter's send and test mail — newsletter.md NEWSLETTER-SENDER-001) goes out in HIS name. The SMTP account stays the sender —
 SPF / DKIM / DMARC are aligned to it — and the person only signs:
 
 | Header | Value |
@@ -622,7 +622,6 @@ the one thing that tells the doors apart.
 - **Owner's look — Beleg-Mails for offer / order confirmation / delivery note / dunning** (SENT since 2026-11-13, `abb8997` — providers `order-pdf` / `dunning-pdf`, the order's «Senden ▾», the dunning notice's ⋮): order.md and debtor.md `## pending`.
 - **v3 Kundenstamm:** resolve `ref:{source}:{id}` recipient entries against the customer master (extend `EmailService::resolveRecipients()`, add the UI picker + lift the validator rejection) — see the v2 bauplan's «Bewusst NICHT» section. Was blocked until a Kundenstamm exists; module-contact (the contact master every business module shares, contact.md) exists now — the `ref:` source for it is not designed yet.
 - From control system (owner note 2026-07-18): a later mechanism guarantees any `EmailMessage::from()` is domain-conform (SPF/DKIM/DMARC) — until then From stays the `config/client/mail.inc.php` installation identity.
-- **Newsletter — «Senden als»** (step 4 of the mail plan is built: module-newsletter, [`newsletter.md`](newsletter.md)): the newsletter window cannot choose a sender identity yet — NEWSLETTER-SENDER-001 there.
 
 ## see also
 

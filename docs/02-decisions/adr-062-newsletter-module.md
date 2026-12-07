@@ -509,3 +509,26 @@ each — the owner may change them):
 4. **An anonymised row** opens no token (as decided in stage 4: the unsubscribe page answers «Link
    ungültig»), is never queued again (`requeue()` refuses it in the UPDATE) — «Erneut senden» and
    «Adresse sperren» refuse it with a sentence.
+
+## Addendum 2026-12-07 (5) — «Senden als» (owner)
+
+NEWSLETTER-SENDER-001 (owner decision 2026-12-07; the rest the framework session's simplest
+consistent choice): the From ADDRESS stays the installation's no-reply account
+(`config/client/mail.inc.php`), never changed; the newsletter is signed by a sender identity of the
+user who sends it — From display name + Reply-To (mail.md «sender identities»), exactly as the
+debtor documents:
+
+1. **The send dialog** («Senden …», both «senden» and «planen») offers the shared picker
+   `partials/senderIdentityField`, the user's first identity preselected; the POST is resolved again
+   with `SenderIdentities::choose()` for the CURRENT user. No identity → the hint, no button, the POST
+   refused; a forged index refused.
+2. **Stored with the transition that wins** (`NewsletterRepository::schedule()` / `claimFreeze()`,
+   the same UPDATE): a refused or lost click writes nothing. A scheduled send keeps the identity
+   chosen at «planen» for its due freeze; «Erneut senden» and «Versand fortsetzen» keep the one
+   stored at the click.
+3. **The test mail** carries the same picker and is signed by the chosen identity (not by a stored
+   one); no identity → no test mail.
+4. **A copy carries no identity** — «Kopieren», «Wie letzter Newsletter», «Aus Vorlage …» and
+   `Newsletters::draft()` (contract v1.1: the documented «Senden als» of the copied content is
+   dropped; no signature change). Whoever sends signs. There is no public send API, so no
+   project path sends without the dialog.

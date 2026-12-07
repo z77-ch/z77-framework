@@ -4,7 +4,8 @@
  * `newsletter-test`). The mail goes out AT ONCE in the same click, with the data of the recipient
  * chosen in the preview; its links are test links (they change nothing). The dialog stays open with
  * the answer — «Testmail gesendet an … · 10:44» or the reason it was not sent. The saved version is
- * sent.
+ * sent, signed with «Senden als» like the send (NEWSLETTER-SENDER-001, the shared
+ * `partials/senderIdentityField`): no identity → the hint and no button.
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var string   $address
@@ -12,6 +13,7 @@
  * @var string   $sent
  * @var string   $error
  * @var list<string> $mailProblems
+ * @var array{identities: array<int, string>, selected: int, missing: string, editUrl: string, field: string} $senders
  * @var bool   $window
  * @var string $origin
  * @var string $csrfToken
@@ -19,6 +21,8 @@
  */
 $window  = !empty($window);
 $id      = (int) $newsletter->getId();
+$senders = $senders ?? ['identities' => []];
+$canSend = $mailProblems === [] && $senders['identities'] !== [];
 $winAttr = $window ? ' data-window="newsletter-test" data-window-entity="newsletter-test:' . $id . '" data-window-title="Testmail senden" data-window-width="34rem"' : '';
 ?>
 <div class="be-list"<?= $winAttr ?>>
@@ -27,7 +31,7 @@ $winAttr = $window ? ' data-window="newsletter-test" data-window-entity="newslet
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
         <?php if ($pv !== null): ?><input type="hidden" name="pv" value="<?= (int) $pv ?>"><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
-            'submit'     => $mailProblems === [] ? 'Testmail senden' : '',
+            'submit'     => $canSend ? 'Testmail senden' : '',
             'cancel'     => $window ? 'Schliessen' : 'Zurück',
             'cancelHref' => $window ? '' : $actionBase . '/edit?id=' . $id,
         ], 'Z77\\Shared') ?>
@@ -45,5 +49,6 @@ $winAttr = $window ? ' data-window="newsletter-test" data-window-entity="newslet
             <label for="nl-test-<?= $id ?>-to">an</label>
             <input type="email" id="nl-test-<?= $id ?>-to" name="to" value="<?= e($address) ?>" maxlength="254" required autofocus>
         </div>
+        <?= $this->partial('partials/senderIdentityField', $senders, 'Z77\\Shared') ?>
     </form>
 </div>

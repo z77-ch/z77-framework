@@ -7,6 +7,7 @@ use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
+use Z77\Shared\Mail\SenderIdentity;
 
 /**
  * Convention repository for {@see Newsletter}. Its deviation — the module-mailing
@@ -239,11 +240,17 @@ class NewsletterRepository extends DoctrineRepository
 
     // ── transitions ──────────────────────────────────────────────────────
 
-    /** `draft → scheduled` at $at, with the redirect stamp decided at the click. */
-    public function schedule(int $id, \DateTimeImmutable $at, string $redirectTo, string $actor, \DateTimeImmutable $now): bool
+    /**
+     * `draft → scheduled` at $at, with the redirect stamp decided at the click — and «Senden als»
+     * chosen in the dialog (NEWSLETTER-SENDER-001) in the SAME statement: the identity is stored
+     * only when the transition wins. Null = the stored identity stays.
+     */
+    public function schedule(int $id, \DateTimeImmutable $at, string $redirectTo, string $actor, \DateTimeImmutable $now, ?SenderIdentity $sender = null, ?int $senderUserId = null): bool
     {
+        [$set, $params] = self::withSender('state = ?, scheduled_at = ?, redirect_to = ?', [NewsletterView::STATE_SCHEDULED, $at->format(self::DATETIME), $redirectTo], $sender, $senderUserId);
+
         return $this->transition(
-            'state = ?, scheduled_at = ?, redirect_to = ?', [NewsletterView::STATE_SCHEDULED, $at->format(self::DATETIME), $redirectTo],
+            $set, $params,
             'id = ? AND state = ? AND send_started_at IS NULL', [$id, NewsletterView::STATE_DRAFT],
             $actor, $now
         );
@@ -260,14 +267,17 @@ class NewsletterRepository extends DoctrineRepository
     }
 
     /**
-     * The claim of the freeze: `send_started_at` set (and, for a send now, the redirect stamp) on a
-     * draft or a scheduled newsletter that has not begun. Run inside the freeze's unit of work —
-     * the claim and the frozen rows commit together or not at all.
+     * The claim of the freeze: `send_started_at` set (and, for a send now, the redirect stamp and
+     * «Senden als» chosen in the dialog) on a draft or a scheduled newsletter that has not begun.
+     * Run inside the freeze's unit of work — the claim and the frozen rows commit together or not
+     * at all. $sender null = the stored identity stays (a scheduled send: chosen at «planen»).
      */
-    public function claimFreeze(int $id, string $fromState, string $redirectTo, string $actor, \DateTimeImmutable $now): bool
+    public function claimFreeze(int $id, string $fromState, string $redirectTo, string $actor, \DateTimeImmutable $now, ?SenderIdentity $sender = null, ?int $senderUserId = null): bool
     {
+        [$set, $params] = self::withSender('send_started_at = ?, redirect_to = ?', [$now->format(self::DATETIME), $redirectTo], $sender, $senderUserId);
+
         return $this->transition(
-            'send_started_at = ?, redirect_to = ?', [$now->format(self::DATETIME), $redirectTo],
+            $set, $params,
             'id = ? AND state = ? AND send_started_at IS NULL', [$id, $fromState],
             $actor, $now
         );
@@ -336,6 +346,25 @@ class NewsletterRepository extends DoctrineRepository
     }
 
     // ── internals ────────────────────────────────────────────────────────
+
+    /**
+     * The SET part with «Senden als» appended — the snapshot the job signs every mail with
+     * (`OutboxDraft::withSender()`); unchanged without an identity.
+     *
+     * @param list<mixed> $params
+     * @return array{0: string, 1: list<mixed>}
+     */
+    private static function withSender(string $set, array $params, ?SenderIdentity $sender, ?int $senderUserId): array
+    {
+        if ($sender === null) {
+            return [$set, $params];
+        }
+
+        return [
+            $set . ', sender_user_id = ?, sender_name = ?, sender_email = ?',
+            [...$params, $senderUserId, mb_substr(trim($sender->name), 0, Newsletter::NAME_LENGTH), mb_substr(trim($sender->email), 0, Newsletter::EMAIL_LENGTH)],
+        ];
+    }
 
     /**
      * @param list<mixed> $setParams
