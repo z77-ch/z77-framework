@@ -37,6 +37,12 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
   `Roles\ListsContacts` — the role's holders in one query).
 - **Read API for a mailing**: `ContactRepository::activeMailRows()`,
   `ContactAddressRepository::mailRowsByType()` — scalar rows, one query each.
+- **Contact groups** (tables `contact_group`, `contact_group_member`; since 2026-12-07): a free
+  tree of groups the operator defines («Kunden › Schweiz › Deutsch»); a contact is in none, one
+  or several. `Services\ContactGroupService` is the one write path (`create()`, `update()` —
+  rename and move —, `delete()` — refused with sub-groups, removes the memberships —,
+  `setGroups()` for a contact); `ContactGroupRepository::tree()` / `memberTotals()` (distinct
+  contacts incl. sub-groups) / `groupIdsOf()`. The backend screens follow.
 
 ```php
 $service = new ContactService(DI::getUnifiedEntityManager());

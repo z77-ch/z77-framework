@@ -1,6 +1,6 @@
 # tree
 
-2026-11-14
+2026-12-07
 
 ## entry
 
@@ -19,6 +19,8 @@ SOURCE=/packages/kernel/shared/src/Validators/NavigationValidator.php
 SOURCE=/packages/module-backend/src/Ui/Controllers/Content/NavigationController.php
 SOURCE=/packages/module-backend/src/Ui/Controllers/AbstractTreeEntityController.php
 SOURCE=/packages/module-article/src/Entities/ProductGroup.php
+SOURCE=/packages/module-contact/src/Entities/ContactGroup.php
+SOURCE=/packages/module-contact/src/Services/ContactGroupTree.php
 SOURCE=/packages/module-dms/src/Entities/Folder.php
 SOURCE=/packages/kernel/shared/src/Import/ImportApplier.php
 
@@ -32,8 +34,10 @@ next-free-sortKey, depth-first traversal, cycle detection, and the mechanical pa
 of a move (splice into the target group, renumber densely). Navigation is the
 prototype consumer; module-article's `ProductGroup` (Doctrine, 2026-10-14 — the parent is a
 relation, so it reads `getParentId()` and moves through its own `moveUnder()`) and module-dms's
-`Folder` (File-backed, `TreeNodeTrait`, a single forest) are the others; the import applier uses
-`nextSortKey()` to place an imported tree node. Future self-referential tree entities (contact groups, account groups, …) plug in the same way.
+`Folder` (File-backed, `TreeNodeTrait`, a single forest) are the others, and module-contact's
+`ContactGroup` (Doctrine, 2026-12-07 — the `ProductGroup` shape, a contact in SEVERAL groups through
+the link entity `ContactGroupMember`, `contact.md`); the import applier uses
+`nextSortKey()` to place an imported tree node. Future self-referential tree entities (account groups, …) plug in the same way.
 
 - **Naming convention.** An entity that is itself a tree declares it via
   `implements TreeNode` (+ `use TreeNodeTrait` when File-backed) — the interface,
@@ -121,11 +125,13 @@ isLeaf(array $nodes, TreeNode $node): bool                  // no node has this 
 
 ## pending
 
-- A tree-aware base repository (or Doctrine recursive-query helper) is intentionally NOT built yet — `TreeService` over `findAll()` covers the current consumers (Navigation, `ProductGroup`, DMS `Folder`). Extract one only when a driver/dataset needs SQL-side tree queries (see `ARCH-T001`).
+- **`TreeService::flatten()` / `ancestors()`** (contact-groups-bauplan.md D9, 2026-12-07): `ProductGroupTree` (module-article) and `ContactGroupTree` (module-contact) carry the same ~20 lines of glue over `TreeService` — the tree order with depth (`rows()`) and the ancestor chain (`chain()` / `path()`). Rule 9 would extract it at the second consumer; deliberately NOT done, because a `packages/kernel/shared` change makes the test runs wide (TEST-RUN-001) and re-opens module-article for no visible gain. Extract when the kernel tree is touched anyway or a third group tree arrives.
+- A tree-aware base repository (or Doctrine recursive-query helper) is intentionally NOT built yet — `TreeService` over `findAll()` covers the current consumers (Navigation, `ProductGroup`, `ContactGroup`, DMS `Folder`). Extract one only when a driver/dataset needs SQL-side tree queries (see `ARCH-T001`).
 
 ## see also
 
 - [`article.md`](article.md) — `ProductGroup`, the Doctrine consumer (the product-group tree, A1)
+- [`contact.md`](contact.md) — `ContactGroup`, the second Doctrine consumer (the contact-group tree, n:m membership)
 - [`navigation.md`](navigation.md) — reference consumer; full navigation model (slot-XOR-parent, config render-slots, refs, active, view areas) that sits on top of this foundation
 - [`persistence-architecture.md`](persistence-architecture.md) — why `TreeService` is persistence-free: reads via `RepositoryInterface`, writes via the entity manager; same contract across File / Doctrine drivers
 - [`../02-decisions/adr-008-tree-foundation.md`](../02-decisions/adr-008-tree-foundation.md) — binding decision: extract the tree primitive into interface + trait + service, supersedes ADR-007's "defer until third consumer"

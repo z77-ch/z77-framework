@@ -5,6 +5,8 @@ use Z77\Core\Config\AuthRole;
 use Z77\Module\Contact\Entities\Address;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
+use Z77\Module\Contact\Entities\ContactGroup;
+use Z77\Module\Contact\Entities\ContactGroupMember;
 use Z77\Module\Contact\Services\ContactService;
 
 /**
@@ -19,8 +21,9 @@ use Z77\Module\Contact\Services\ContactService;
  * `groupDefaults` are therefore deliberately absent — `/contact/…` resolves
  * nothing.
  *
- * Storage: `Contact`, `Address`, `ContactAddress` are Doctrine entities
- * (ADR-039 decision 5 — announced here, nothing scans a directory; the
+ * Storage: `Contact`, `Address`, `ContactAddress` and — since 2026-12-07 —
+ * the contact-group tree `ContactGroup` with its membership
+ * `ContactGroupMember` are Doctrine entities (ADR-039 decision 5 — announced here, nothing scans a directory; the
  * migrations live in `res/migrations`). `AddressType` is file-based
  * installation master data (`data/framework/contact/address_types.json`),
  * seeded once on first install from this package's `data/**\/*.default.json`
@@ -34,6 +37,8 @@ return [
         Contact::class,
         Address::class,
         ContactAddress::class,
+        ContactGroup::class,
+        ContactGroupMember::class,
     ],
 
     // Rows the backend contact list shows at most (owner, 2026-09-21) — the

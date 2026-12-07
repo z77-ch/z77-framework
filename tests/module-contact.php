@@ -29,7 +29,11 @@
  *     200), a project override wins, anything but a positive int throws;
  *   - the newsletter consent (source + time, kept together by the service)
  *     and the read API for a mailing (`activeMailRows()`,
- *     `mailRowsByType()`): scalar rows, one query each.
+ *     `mailRowsByType()`): scalar rows, one query each;
+ *   - the contact groups (contact-groups-bauplan.md stage 1, data side): the
+ *     tree, its validator and draft offline (I); create / rename / move /
+ *     delete, `setGroups()` and the DISTINCT `memberTotals()` against the
+ *     database (J).
  *
  * Run: php tests/module-contact.php
  * Needs what tests/persistence-doctrine.php needs (vendor/ with Doctrine, a
@@ -58,6 +62,8 @@ use Z77\Module\Contact\Entities\Address;
 use Z77\Module\Contact\Entities\AddressType;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
+use Z77\Module\Contact\Entities\ContactGroup;
+use Z77\Module\Contact\Entities\ContactGroupMember;
 use Z77\Module\Contact\Entities\ContactKind;
 use Z77\Module\Contact\Repositories\AddressTypeRepository;
 use Z77\Module\Contact\Repositories\ContactAddressRepository;
@@ -65,14 +71,20 @@ use Z77\Module\Contact\Repositories\ContactRepository;
 use Z77\Module\Contact\Services\AddressTypeCodeChangedException;
 use Z77\Module\Contact\Services\AddressTypeMasterData;
 use Z77\Module\Contact\Services\AddressTypes;
+use Z77\Module\Contact\Services\ContactGroupDraft;
+use Z77\Module\Contact\Services\ContactGroupInUseException;
+use Z77\Module\Contact\Services\ContactGroupService;
+use Z77\Module\Contact\Services\ContactGroupTree;
 use Z77\Module\Contact\Services\ContactService;
 use Z77\Module\Contact\Services\InvalidAddressException;
 use Z77\Module\Contact\Services\InvalidContactException;
+use Z77\Module\Contact\Services\InvalidContactGroupException;
 use Z77\Module\Contact\Ui\AddressTypeControllerTrait;
 use Z77\Module\Contact\Ui\ContactControllerTrait;
 use Z77\Module\Contact\Ui\ContactForm;
 use Z77\Module\Contact\Validators\AddressTypeValidator;
 use Z77\Module\Contact\Validators\AddressValidator;
+use Z77\Module\Contact\Validators\ContactGroupValidator;
 use Z77\Module\Contact\Validators\ContactValidator;
 use Z77\Persistence\Doctrine\Bootstrap as DoctrineBootstrap;
 use Z77\Persistence\Doctrine\Console\MigrationDirectories;
@@ -218,16 +230,16 @@ $run = static function (array $input): array {
 
 echo "A. Migration (z77-db migrate on an empty database)\n";
 $config = DI::getModuleManager()->getModuleConfig('contact');
-check('A0 the module config announces exactly the three Doctrine entities', $config?->get('doctrineEntities') === [Contact::class, Address::class, ContactAddress::class]);
+check('A0 the module config announces exactly the five Doctrine entities (the group tree and its membership since 2026-12-07)', $config?->get('doctrineEntities') === [Contact::class, Address::class, ContactAddress::class, ContactGroup::class, ContactGroupMember::class]);
 $dirs = MigrationDirectories::collect(DI::getModuleManager(), DI::getFileFinder());
 check('A1 the module\'s res/migrations is collected under Z77\\Module\\Contact\\Migrations', ($dirs['Z77\\Module\\Contact\\Migrations'] ?? '') === $package . '/res/migrations');
 check('A2 the database is empty', $tables() === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261206140000'));
-check('A5 contact, address, contact_address exist (plus number_range and the metadata table)', $tables() === ['address', 'contact', 'contact_address', 'number_range', MigrationsApplication::STORAGE_TABLE]);
+check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261207150000'));
+check('A5 contact, address, contact_address, contact_group, contact_group_member exist (plus number_range and the metadata table)', $tables() === ['address', 'contact', 'contact_address', 'contact_group', 'contact_group_member', 'number_range', MigrationsApplication::STORAGE_TABLE]);
 $allUnicode = true;
-foreach (['contact', 'address', 'contact_address'] as $table) {
+foreach (['contact', 'address', 'contact_address', 'contact_group', 'contact_group_member'] as $table) {
     $info = $tableInfo($table);
     $allUnicode = $allUnicode && ($info['TABLE_COLLATION'] ?? '') === 'utf8mb4_unicode_ci' && ($info['ENGINE'] ?? '') === 'InnoDB';
 }
@@ -239,9 +251,9 @@ check('A8 contact_address has foreign keys to address and contact — and none t
 [$code, $out] = $run(['command' => 'migrate']);
 check('A9 a second migrate is a no-op', $code === 0 && str_contains($out, 'Already at the latest version'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
-check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 4);
+check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 5);
 [$code, $out] = $run(['command' => 'status']);
-check('A11 status lists the module namespace and five executed migrations (package, the first, the address e-mail/phone, the Briefanrede, the newsletter consent)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+5\s+\|/', $out) === 1);
+check('A11 status lists the module namespace and six executed migrations (package, the first, the address e-mail/phone, the Briefanrede, the newsletter consent, the contact groups)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+6\s+\|/', $out) === 1);
 $addrColumns = $db->fetchAllAssociativeIndexed("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'address' AND COLUMN_NAME IN ('email', 'phone')", [$dbName]);
 $upOf = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261022160000.php'));
 check('A12 the address e-mail and phone (owner 2026-10-22, Version20261022160000, schema only): address.email VARCHAR(190) / address.phone VARCHAR(40), NOT NULL DEFAULT \'\' — every existing address reads «none»',
@@ -259,6 +271,15 @@ check('A14 the newsletter consent of a contact (owner 2026-12-06, Q1, Version202
     && in_array($consentColumns['newsletter_consent_source']['COLUMN_DEFAULT'] ?? null, ["''", ''], true)
     && ($consentColumns['newsletter_consent_at']['COLUMN_TYPE'] ?? '') === 'datetime' && ($consentColumns['newsletter_consent_at']['IS_NULLABLE'] ?? '') === 'YES'
     && !str_contains($consentUp, 'UPDATE') && !str_contains($consentUp, 'DROP'));
+$groupFks  = $db->fetchAllKeyValue('SELECT COLUMN_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME', [$dbName, 'contact_group']);
+$memberFks = $db->fetchAllKeyValue('SELECT COLUMN_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME', [$dbName, 'contact_group_member']);
+$uniqueCols = $db->fetchFirstColumn("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'contact_group_member' AND INDEX_NAME = ? AND NON_UNIQUE = 0 ORDER BY SEQ_IN_INDEX", [$dbName, ContactGroupMember::UNIQUE_CONTACT_GROUP]);
+$cascades  = (int) $db->fetchOne("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = ? AND TABLE_NAME IN ('contact_group', 'contact_group_member') AND DELETE_RULE <> 'RESTRICT'", [$dbName]);
+$groupsUp  = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261207150000.php'));
+check('A15 the contact groups (owner 2026-12-07, Version20261207150000, schema only): contact_group.parent_id → contact_group, contact_group_member.contact_id → contact and .contact_group_id → contact_group, unique on (contact_id, contact_group_id), no ON DELETE CASCADE; expand only',
+    $groupFks === ['parent_id' => 'contact_group'] && $memberFks === ['contact_group_id' => 'contact_group', 'contact_id' => 'contact']
+    && $uniqueCols === ['contact_id', 'contact_group_id'] && $cascades === 0
+    && !str_contains($groupsUp, 'UPDATE') && !str_contains($groupsUp, 'DROP') && !str_contains($groupsUp, 'INSERT'));
 
 
 // ── B. address types: seed, lookup, reference rule (read side) ───────────
@@ -769,6 +790,175 @@ check('H12 … a row carries the link id (int), the type and the address\'s salu
 [$none, $nNone] = $queries(fn() => $lRepo->mailRowsByType([]));
 check('H13 … one type only narrows (two newsletter links); [] answers [] without a query',
     array_column($only[(int) $meier->getId()] ?? [], 'email') === ['news1@example.ch', 'news2@example.ch'] && $nOnly === 1 && $none === [] && $nNone === 0);
+
+// ── I. the contact-group tree (offline — contact-groups-bauplan.md stage 1) ─
+
+echo "I. Contact-group tree (offline)\n";
+/** A saved group without a database: the id set by reflection, the parent as the relation. */
+$cgroup = static function (int $id, string $name, ?ContactGroup $parent = null, int $sort = 0): ContactGroup {
+    $group = new ContactGroup();
+    (new \ReflectionProperty(ContactGroup::class, 'id'))->setValue($group, $id);
+    $group->rename($name);
+    $group->moveUnder($parent);
+    $group->setSortKey($sort);
+
+    return $group;
+};
+$gKunden      = $cgroup(1, 'Kunden', null, 0);
+$gLieferanten = $cgroup(2, 'Lieferanten', null, 1);
+$gSchweiz     = $cgroup(3, 'Schweiz', $gKunden, 0);
+$gDeutschCh   = $cgroup(4, 'Deutsch', $gSchweiz, 1);
+$gGesundheit  = $cgroup(5, 'Gesundheit', $gSchweiz, 0);
+$gDeutschland = $cgroup(6, 'Deutschland', $gKunden, 1);
+$gDeutschDe   = $cgroup(7, 'Deutsch', $gDeutschland, 0);
+$cTree = new ContactGroupTree([$gDeutschDe, $gLieferanten, $gDeutschCh, $gKunden, $gDeutschland, $gGesundheit, $gSchweiz]);
+$cFlat = static fn(array $rows): array => array_map(static fn(array $r): string => $r['group']->getName() . ':' . $r['depth'], $rows);
+check('I1 rows(): tree order (roots and siblings by sort key, each followed by its subtree) with the depth, whatever order the groups arrive in',
+    $cFlat($cTree->rows()) === ['Kunden:0', 'Schweiz:1', 'Gesundheit:2', 'Deutsch:2', 'Deutschland:1', 'Deutsch:2', 'Lieferanten:0']);
+check('I2 path(): «Kunden › Schweiz › Deutsch» (plan D8 — the two «Deutsch» told apart), a root is its name, an unknown id \'\'',
+    $cTree->path(4) === 'Kunden › Schweiz › Deutsch' && $cTree->path(7) === 'Kunden › Deutschland › Deutsch' && $cTree->path(2) === 'Lieferanten' && $cTree->path(99) === '');
+check('I3 subtreeIds(): the group first, then every level below in tree order; a leaf is itself; unknown is []; find() / isEmpty()',
+    $cTree->subtreeIds(1) === [1, 3, 5, 4, 6, 7] && $cTree->subtreeIds(4) === [4] && $cTree->subtreeIds(99) === []
+    && $cTree->find(5) === $gGesundheit && $cTree->find(99) === null && !$cTree->isEmpty() && (new ContactGroupTree([]))->isEmpty() && (new ContactGroupTree([]))->rows() === []);
+check('I4 a group whose parent is missing is shown as a root rather than lost',
+    $cFlat((new ContactGroupTree([$gSchweiz, $gDeutschCh]))->rows()) === ['Schweiz:0', 'Deutsch:1']);
+check('I5 the tree answers exactly the five questions of the plan (§5) — nothing else on it',
+    array_values(array_diff(array_map(static fn(\ReflectionMethod $m) => $m->getName(), (new \ReflectionClass(ContactGroupTree::class))->getMethods(\ReflectionMethod::IS_PUBLIC)), ['__construct']))
+        === ['isEmpty', 'find', 'rows', 'path', 'subtreeIds']);
+$cErrors = static function (ContactGroupDraft $draft, ?ContactGroup $existing = null) use ($cTree): array {
+    $v = new ContactGroupValidator($draft, $cTree, $existing);
+    $v->isValid();
+
+    return $v->getFieldErrors();
+};
+check('I6 a complete new group is valid; the name is required and at most 80 (80 fine, 81 refused)',
+    $cErrors(new ContactGroupDraft('Französisch', 3)) === [] && isset($cErrors(new ContactGroupDraft('', 3))['name'])
+    && $cErrors(new ContactGroupDraft(str_repeat('ü', 80), 3)) === [] && isset($cErrors(new ContactGroupDraft(str_repeat('x', 81), 3))['name']));
+check('I7 a name is unique among its SIBLINGS, case-insensitive («Eine Gruppe «Deutsch» gibt es auf dieser Ebene schon.»); the same name under another parent and the group\'s own name are fine',
+    ($cErrors(new ContactGroupDraft('deutsch', 3))['name'] ?? '') === 'Eine Gruppe «Deutsch» gibt es auf dieser Ebene schon.'
+    && isset($cErrors(new ContactGroupDraft('DEUTSCH', 6))['name'])
+    && $cErrors(new ContactGroupDraft('Deutsch', 1)) === [] && $cErrors(new ContactGroupDraft('Deutsch', 0)) === []
+    && $cErrors(new ContactGroupDraft('Deutsch', 3), $gDeutschCh) === [] && $cErrors(new ContactGroupDraft('Kunden', 0), $gKunden) === []);
+check('I8 the parent: unknown refused; the group itself or one below it refused (a cycle — «… nicht unter sich selbst oder eine ihrer Untergruppen …»); another branch and the top level are fine (a move)',
+    str_contains($cErrors(new ContactGroupDraft('X', 99))['parent_id'] ?? '', 'gibt es nicht mehr')
+    && ($cErrors(new ContactGroupDraft('Schweiz', 4), $gSchweiz)['parent_id'] ?? '') === 'Eine Gruppe kann nicht unter sich selbst oder eine ihrer Untergruppen gehängt werden.'
+    && isset($cErrors(new ContactGroupDraft('Schweiz', 3), $gSchweiz)['parent_id'])
+    && $cErrors(new ContactGroupDraft('Schweiz', 2), $gSchweiz) === [] && $cErrors(new ContactGroupDraft('Schweiz', 0), $gSchweiz) === []);
+$cBody = ContactGroupDraft::fromArray(['name' => '  Gesundheit ', 'parent_id' => ' 3 ', 'evil' => ['x']]);
+check('I9 the draft from a form body: trimmed; a parent that is no number (or negative, or an array) is 0 = a root; missing keys are \'\' / 0',
+    $cBody->name === 'Gesundheit' && $cBody->parentId === 3 && $cBody->mapToArray() === ['name' => 'Gesundheit', 'parent_id' => 3]
+    && ContactGroupDraft::fromArray(['parent_id' => '-1'])->parentId === 0 && ContactGroupDraft::fromArray(['parent_id' => ['3']])->parentId === 0
+    && ContactGroupDraft::fromArray([])->name === '' && ContactGroupDraft::fromArray([])->parentId === 0);
+check('I10 ContactGroup is a TreeNode of the shared TreeService (no TreeNodeTrait — a Doctrine entity); its parent moves only through moveUnder()',
+    $gDeutschCh instanceof \Z77\Shared\Tree\TreeNode && !in_array(\Z77\Shared\Tree\TreeNodeTrait::class, class_uses(ContactGroup::class), true)
+    && $gDeutschCh->getParentId() === 3 && throws(fn() => $gDeutschCh->setParentId(1), \LogicException::class) && caught(fn() => $gDeutschCh->setParentId(3), \Throwable::class) === null);
+check('I11 the membership is a link entity with a constructor and no setters; Contact carries no collection of it (plan D2)',
+    array_values(array_filter(get_class_methods(ContactGroupMember::class), static fn(string $m) => str_starts_with($m, 'set'))) === []
+    && !str_contains(file_get_contents(__DIR__ . '/../packages/module-contact/src/Entities/Contact.php'), 'ContactGroup'));
+
+// ── J. contact groups against the database (stage 1) ──────────────────────
+
+echo "J. Contact groups against the database\n";
+$emJ  = $wireDi();
+$gs   = new ContactGroupService($emJ);
+$jKunden      = $gs->create(new ContactGroupDraft('Kunden'));
+$jLieferanten = $gs->create(new ContactGroupDraft('Lieferanten'));
+$jSchweiz     = $gs->create(new ContactGroupDraft('Schweiz', (int) $jKunden->getId()));
+$jAusland     = $gs->create(new ContactGroupDraft('Ausland', (int) $jKunden->getId()));
+$jEuropa      = $gs->create(new ContactGroupDraft('Europa', (int) $jKunden->getId()));
+$jDeutsch     = $gs->create(new ContactGroupDraft('Deutsch', (int) $jSchweiz->getId()));
+$jGesundheit  = $gs->create(new ContactGroupDraft('Gesundheit', (int) $jSchweiz->getId()));
+$jId  = static fn(ContactGroup $g): int => (int) $g->getId();
+$sortOf = static fn(ContactGroup $g): int => (int) $db->fetchOne('SELECT sort_key FROM contact_group WHERE id = ?', [$g->getId()]);
+check('J1 create(): every group gets an id and goes to the END of its siblings (TreeService::nextSortKey) — roots 0, 1; under Kunden 0, 1, 2; under Schweiz 0, 1',
+    $count('contact_group') === 7
+    && [$sortOf($jKunden), $sortOf($jLieferanten), $sortOf($jSchweiz), $sortOf($jAusland), $sortOf($jEuropa), $sortOf($jDeutsch), $sortOf($jGesundheit)] === [0, 1, 0, 1, 2, 0, 1]);
+$jTree = $wireDi()->getRepository(ContactGroup::class)->tree();
+check('J2 the convention repository reads the whole tree back in ONE query, in tree order, with the paths',
+    $cFlat($jTree->rows()) === ['Kunden:0', 'Schweiz:1', 'Deutsch:2', 'Gesundheit:2', 'Ausland:1', 'Europa:1', 'Lieferanten:0']
+    && $jTree->path($jId($jDeutsch)) === 'Kunden › Schweiz › Deutsch');
+$e = caught(fn() => $gs->create(new ContactGroupDraft('schweiz', $jId($jKunden))), InvalidContactGroupException::class);
+check('J3 a duplicate sibling name is refused with the validator and the draft; nothing written',
+    $e !== null && $e->validator->hasFieldError('name') && $e->draft->name === 'schweiz' && $count('contact_group') === 7);
+
+$svcJ = new ContactService($emJ);
+$jOne = new Contact(['kind' => 'person', 'first_name' => 'Gruppe', 'last_name' => 'Eins', 'language' => 'de']);
+$jTwo = new Contact(['kind' => 'person', 'first_name' => 'Gruppe', 'last_name' => 'Zwei', 'language' => 'de']);
+$svcJ->save($jOne);
+$svcJ->save($jTwo);
+/** @var \Z77\Module\Contact\Repositories\ContactGroupRepository $jRepo */
+$jRepo = $emJ->getRepository(ContactGroup::class);
+$gs->setGroups($jOne, [$jId($jDeutsch), $jId($jKunden)]);
+check('J4 setGroups() adds the links; groupIdsOf() answers them ascending',
+    $count('contact_group_member') === 2 && $jRepo->groupIdsOf((int) $jOne->getId()) === [$jId($jKunden), $jId($jDeutsch)] && $jRepo->groupIdsOf((int) $jTwo->getId()) === []);
+$jConn   = (fn() => $this->connection())->call($jRepo);
+$jWrites = static fn(): int => (int) array_sum(array_map('intval', $jConn->fetchAllKeyValue("SHOW SESSION STATUS WHERE Variable_name IN ('Com_insert', 'Com_update', 'Com_delete', 'Com_begin')")));
+$memberIds = $db->fetchFirstColumn('SELECT id FROM contact_group_member ORDER BY id');
+$before    = $jWrites();
+$gs->setGroups($jOne, [$jId($jKunden), $jId($jDeutsch)]);
+check('J5 the same set again (another order) writes nothing — no BEGIN, no INSERT, no DELETE; the rows keep their ids',
+    $jWrites() === $before && $db->fetchFirstColumn('SELECT id FROM contact_group_member ORDER BY id') === $memberIds);
+$gs->setGroups($jOne, [$jId($jKunden), 999999]);
+check('J6 setGroups() removes what is no longer ticked and DROPS an id that is no group (deleted in the meantime) — no error',
+    $jRepo->groupIdsOf((int) $jOne->getId()) === [$jId($jKunden)] && $count('contact_group_member') === 1);
+check('J7 setGroups() refuses a contact without an id (save it first)',
+    throws(fn() => $gs->setGroups(new Contact(['kind' => 'person', 'last_name' => 'Neu', 'language' => 'de']), [$jId($jKunden)]), \LogicException::class));
+$gs->setGroups($jOne, [$jId($jKunden), $jId($jDeutsch)]);
+$gs->setGroups($jTwo, [$jId($jSchweiz)]);
+$detachedTwo = $wireDi()->getRepository(Contact::class)->find((int) $jTwo->getId());
+(new ContactGroupService($wireDi()))->setGroups($detachedTwo, [$jId($jSchweiz), $jId($jGesundheit)]);
+check('J8 setGroups() with a contact loaded by ANOTHER EntityManager works (the service takes its own managed instance)',
+    $wireDi()->getRepository(ContactGroup::class)->groupIdsOf((int) $jTwo->getId()) === [$jId($jSchweiz), $jId($jGesundheit)]);
+$emT    = $wireDi();
+$tRepo  = $emT->getRepository(ContactGroup::class);
+$tTree  = $tRepo->tree();
+$tConn  = (fn() => $this->connection())->call($tRepo);
+$tAsked = static fn(): int => (int) $tConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+$q0     = $tAsked();
+$totals = $tRepo->memberTotals($tTree);
+$nTotal = $tAsked() - $q0 - 1;
+check('J9 memberTotals(): DISTINCT contacts incl. sub-groups — «Eins» in Kunden AND Kunden › Schweiz › Deutsch counts ONCE; every group present, 0 included; ONE query',
+    $totals[$jId($jKunden)] === 2 && $totals[$jId($jSchweiz)] === 2 && $totals[$jId($jDeutsch)] === 1 && $totals[$jId($jGesundheit)] === 1
+    && $totals[$jId($jAusland)] === 0 && $totals[$jId($jLieferanten)] === 0 && count($totals) === 7 && $nTotal === 1
+    && $tRepo->memberTotals(new ContactGroupTree([])) === []);
+
+$gs = new ContactGroupService($emK = $wireDi());
+$gs->update($jId($jGesundheit), new ContactGroupDraft('Gesundheitswesen', $jId($jSchweiz)));
+check('J10 rename: the name changes, the place and the sort key stay',
+    $db->fetchOne('SELECT name FROM contact_group WHERE id = ?', [$jId($jGesundheit)]) === 'Gesundheitswesen' && $sortOf($jGesundheit) === 1
+    && (int) $db->fetchOne('SELECT parent_id FROM contact_group WHERE id = ?', [$jId($jGesundheit)]) === $jId($jSchweiz));
+$gs->update($jId($jSchweiz), new ContactGroupDraft('Schweiz', $jId($jLieferanten)));
+$mTree = $wireDi()->getRepository(ContactGroup::class)->tree();
+check('J11 move: Schweiz goes under Lieferanten at the end of its new siblings; its sub-groups follow (by id, nothing rewritten); the siblings it left are renumbered densely (Ausland 0, Europa 1)',
+    $mTree->path($jId($jDeutsch)) === 'Lieferanten › Schweiz › Deutsch' && $mTree->path($jId($jGesundheit)) === 'Lieferanten › Schweiz › Gesundheitswesen'
+    && $sortOf($jSchweiz) === 0 && $sortOf($jAusland) === 0 && $sortOf($jEuropa) === 1);
+$mTotals = $wireDi()->getRepository(ContactGroup::class)->memberTotals($mTree);
+check('J12 … the members follow too: «Eins» keeps Kunden and Deutsch, Kunden now counts only «Eins», Lieferanten both',
+    $wireDi()->getRepository(ContactGroup::class)->groupIdsOf((int) $jOne->getId()) === [$jId($jKunden), $jId($jDeutsch)]
+    && $mTotals[$jId($jKunden)] === 1 && $mTotals[$jId($jLieferanten)] === 2 && $count('contact_group_member') === 4);
+check('J13 the service refuses a move into the own subtree (cycle) and a duplicate on the new level; an unknown group is a ContactException; nothing written',
+    throws(fn() => $gs->update($jId($jSchweiz), new ContactGroupDraft('Schweiz', $jId($jDeutsch))), InvalidContactGroupException::class)
+    && throws(fn() => $gs->update($jId($jAusland), new ContactGroupDraft('Europa', $jId($jKunden))), InvalidContactGroupException::class)
+    && throws(fn() => $gs->update(999999, new ContactGroupDraft('X')), \Z77\Module\Contact\Services\ContactException::class)
+    && (int) $db->fetchOne('SELECT parent_id FROM contact_group WHERE id = ?', [$jId($jSchweiz)]) === $jId($jLieferanten)
+    && $db->fetchOne('SELECT name FROM contact_group WHERE id = ?', [$jId($jAusland)]) === 'Ausland');
+$e = caught(fn() => (new ContactGroupService($wireDi()))->delete($jId($jSchweiz)), ContactGroupInUseException::class);
+check('J14 delete refused while the group has a sub-group (owner Q1) — nothing removed',
+    $e !== null && $e->groupId === $jId($jSchweiz) && $count('contact_group') === 7 && $count('contact_group_member') === 4);
+$contactsBefore = $count('contact');
+(new ContactGroupService($wireDi()))->delete($jId($jDeutsch));
+check('J15 delete of a group WITH members (owner Q1): its membership rows and the group go in one transaction; the contacts stay, «Eins» keeps Kunden',
+    $count('contact_group') === 6 && $count('contact_group_member') === 3 && $count('contact') === $contactsBefore
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM contact_group_member WHERE contact_group_id = ?', [$jId($jDeutsch)]) === 0
+    && $wireDi()->getRepository(ContactGroup::class)->groupIdsOf((int) $jOne->getId()) === [$jId($jKunden)]);
+(new ContactGroupService($wireDi()))->delete($jId($jAusland));
+check('J16 an empty leaf is deleted; a group that is gone already is no error (delete twice)',
+    $count('contact_group') === 5 && caught(fn() => (new ContactGroupService($wireDi()))->delete($jId($jAusland)), \Throwable::class) === null);
+check('J17 the write side is ContactGroupService alone: ContactService has no group method, the contact entity no group field',
+    array_filter(get_class_methods(ContactService::class), static fn(string $m) => stripos($m, 'group') !== false) === []
+    && !array_key_exists('groups', (new Contact())->mapToArray()));
+[$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
+check('J18 diff after the group writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);
