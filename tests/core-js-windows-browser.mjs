@@ -34,6 +34,12 @@
  *      300 ms; the bar at the top edge only after 300 ms; a second click sends nothing; everything
  *      is released after the answer, after a network failure (with its message) and on the way
  *      back; a [data-no-pending] link shows nothing; prefers-reduced-motion stills the spinner.
+ *  10  the help over the shared popup (ui-patterns U2, owner 2026-12-07): F1 in a popup field puts
+ *      the help INSIDE the open dialog, a hit test lands in it, the field's section is marked, the
+ *      dialog's × and «?» stay hit beside the docked help; «?» opens it at the last field; closing
+ *      the dialog leaves it open in <body>, a popup opened later takes it along; no «?» in a
+ *      field-less popup or on a page without help; a popup's own help (2FA) wins, and its stale
+ *      content offers none once the popup is closed.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -105,6 +111,19 @@ const FILES = {
     '/helpsave': ['application/json', JSON.stringify({ status: 'success', flashes: [], messages: [], commands: [{ action: 'close-window' },
         { action: 'help-addition', topic: 't1', title: 'Ergänzung', paragraphs: ['Hausregel <b>fett</b>\nZweite Zeile', 'Absatz 2'] }] })],
 };
+// ui-patterns U2 (owner 2026-12-07): the help over the shared popup. The popup as the backend
+// skeleton writes it (with the «?» in its corner), a page help with field sections, a page field.
+const POPUP = '<dialog id="z77-popup" class="be-modal" data-z77-popup><div class="be-modal__inner">'
+    + '<button type="button" class="be-modal__help" data-help-open data-popup-help hidden aria-label="Hilfe (F1)" title="Hilfe (F1)"><span aria-hidden="true">?</span></button>'
+    + '<button type="button" class="be-modal__fullscreen" data-popup-fullscreen aria-label="Vollbild umschalten" title="Vollbild">⤢</button>'
+    + '<button type="button" class="be-modal__close" data-popup-close aria-label="Schliessen" title="Schliessen">×</button>'
+    + '<div class="z77-popup__body" data-z77-popup-body></div></div></dialog>';
+FILES['/helppopup.html'] = ['text/html; charset=utf-8', head + '<body><div id="page"><p>Kontakte</p><input id="pagefield" name="q"></div>'
+    + '<main><template data-help data-help-title="Hilfe: Kontakte"><h3>Kontakte</h3><p>Die Liste.</p>'
+    + '<section data-help-field="name"><h4>Name</h4><p>Der Name.</p></section>'
+    + '<section data-help-field="consent"><h4>Einwilligung (woher)</h4><p>Woher sie stammt.</p></section></template></main>'
+    + POPUP + '<script src="/core.js"></script></body></html>'];
+FILES['/nohelp.html'] = ['text/html; charset=utf-8', head + '<body><div id="page"><p>Ohne Hilfe</p></div>' + POPUP + '<script src="/core.js"></script></body></html>'];
 // UPLOAD-DIALOG-001 (owner 2026-11-17): the kernel upload's `cell` shape runs its queue in a window.
 // The form is the markup `partials/upload` writes for that shape; the endpoint answers each file
 // after a pause (so a run lasts long enough to close and reopen its window) with the per-file
@@ -191,6 +210,11 @@ async function click(sel) {
 async function esc() {
     for (const type of ['rawKeyDown', 'keyUp']) {
         await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+    }
+}
+async function f1() {
+    for (const type of ['rawKeyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', { type, key: 'F1', code: 'F1', windowsVirtualKeyCode: 112, nativeVirtualKeyCode: 112 });
     }
 }
 /* A trusted mouse wheel at a point (or the centre of an element), then a moment for the scroll. */
@@ -539,6 +563,56 @@ try {
     const persisted = await ev(`window.__persisted === true`);
     check('the way back (' + (persisted ? 'back-forward cache' : 'page loaded again') + '): the button free, no bar',
         await ev(FREE('#fnavsub')) && !(await ev(BAR)), await ev(MARKED('#fnavsub')));
+
+    console.log('10 the help over the shared popup (ui-patterns U2, owner 2026-12-07)');
+    const HELP_IN_DIALOG = `!!document.querySelector('dialog[open] > [data-z77-help]')`;
+    const HELP_TITLE = `(document.querySelector('.z77-help__title')||{}).textContent`;
+    const Q_HIDDEN = `document.querySelector('[data-popup-help]').hidden`;
+    const HIT_IN = (sel) => `(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; var r=e.getBoundingClientRect(), h=document.elementFromPoint(r.left+r.width/2, r.top+Math.min(r.height/2, 60)); return !!h && e.contains(h);})()`;
+    const MARKED_SEC = (key) => `document.querySelector('.z77-help__body [data-help-field="${key}"]').classList.contains('is-help-hit')`;
+    const FORM = '<form><div class="be-form__grid"><div class="be-form__field"><label for="name">Name</label><input id="name" name="name"></div>'
+        + '<div class="be-form__field"><label for="consent">Einwilligung (woher)</label><input id="consent" name="consent"></div></div></form>';
+    await send('Page.navigate', { url: BASE + '/helppopup.html' });
+    await until(`!!(window._Z77 && _Z77.core && _Z77.core.help && document.readyState === 'complete')`);
+    await ev(`_Z77.core.popup.show(${JSON.stringify(FORM)}, '/x')`);
+    check('a popup with fields on a page with help: the «?» shows in its corner', await ev(Q_HIDDEN) === false);
+    await click('#consent');
+    await f1();
+    check('F1 in a popup field puts the help INSIDE the open dialog (above it, not under its backdrop)', await until(HELP_IN_DIALOG));
+    check('… a hit test lands in the help', await ev(HIT_IN('.z77-help__body')));
+    check('… at the field\'s section, marked', await until(MARKED_SEC('consent')));
+    check('… the dialog moves beside the docked help: its × and «?» are still hit', await ev(HIT_IN('.be-modal__close')) && await ev(HIT_IN('.be-modal__help')),
+        [await ev(`JSON.stringify(document.querySelector('dialog').getBoundingClientRect())`), await ev(`JSON.stringify(document.querySelector('[data-z77-help]').getBoundingClientRect())`)]);
+    await click('[data-help-close]');
+    check('the help\'s × closes it', await until(`!document.querySelector('[data-z77-help]')`));
+    await click('.be-modal__help');
+    check('a real click on «?» opens it again in the dialog, at the last field\'s section', await until(HELP_IN_DIALOG) && await until(MARKED_SEC('consent')));
+    await ev(`_Z77.core.popup.close()`);
+    check('closing the dialog leaves the help open, back in <body>', await until(`!!document.querySelector('body > [data-z77-help]')`)
+        && await ev(`!document.querySelector('dialog').open`));
+    await ev(`_Z77.core.popup.show(${JSON.stringify(FORM)}, '/x')`);
+    check('an open help follows a popup that opens after it', await until(HELP_IN_DIALOG));
+    await ev(`_Z77.core.popup.close()`);
+    await until(`!!document.querySelector('body > [data-z77-help]')`);
+    await click('[data-help-close]');
+    await ev(`_Z77.core.popup.show('<p>Wirklich entfernen?</p><form><input type="hidden" name="csrf_token" value="x"><button type="submit">Entfernen</button></form>', '/x')`);
+    check('a field-less popup (a plain question): no «?»', await ev(Q_HIDDEN) === true);
+    await ev(`_Z77.core.popup.close()`);
+    await ev(`_Z77.core.popup.show('<form><input id="code" name="code"></form><template data-help data-help-title="Hilfe: Zwei-Faktor-Schutz"><p>2FA</p></template>', '/x')`);
+    await click('#code');
+    await f1();
+    check('a popup with its OWN help (the 2FA dialog): F1 shows that one, not the page\'s', await until(`${HELP_TITLE} === 'Hilfe: Zwei-Faktor-Schutz'`), await ev(HELP_TITLE));
+    await ev(`_Z77.core.popup.close()`);
+    await until(`!!document.querySelector('body > [data-z77-help]')`);
+    await click('#pagefield');
+    await f1();
+    check('… once closed, its stale content offers no help: F1 in a page field shows the page\'s', await until(`${HELP_TITLE} === 'Hilfe: Kontakte'`), await ev(HELP_TITLE));
+    await click('[data-help-close]');
+    await send('Page.navigate', { url: BASE + '/nohelp.html' });
+    await until(`!!(window._Z77 && _Z77.core && _Z77.core.help && document.readyState === 'complete')`);
+    await ev(`_Z77.core.popup.show(${JSON.stringify(FORM)}, '/x')`);
+    check('a page without help: no «?», also with fields', await ev(Q_HIDDEN) === true);
+    await ev(`_Z77.core.popup.close()`);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

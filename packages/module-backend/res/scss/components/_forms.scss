@@ -54,6 +54,10 @@
     color:       var(--be-muted);
 }
 
+/* A secondary button as a field's content («Debitor bearbeiten …», «Suchen») is as wide as its
+ * text — stretched by the field's column it read as an input (owner 2026-12-07, P12). */
+.be-form__field > .be-btn { align-self: flex-start; }
+
 .be-form__field input,
 .be-form__field select,
 .be-form__field textarea,
@@ -123,6 +127,13 @@
 
 /* A field across the whole grid — a long text in the two-column modal grid (the receipt window). */
 .be-form__grid > .be-form__field--full { grid-column: 1 / -1; }
+
+/* One field per line on a phone (owner 2026-12-07, P9): two 124px columns cut values and wrap
+   labels. A media query on the shell's phone line, not a container query — that would need a
+   `container-type` on every dialog and window body. The fill grid finds its own column count. */
+@media (max-width: 767px) {
+    .be-form__grid:not(.be-form__grid--fill) { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* What a record still needs before its next step (a receipt before «Journal verbuchen»): «— fehlt»
    at the label, the control's border in the warning colour. A field error (`aria-invalid`) wins. */

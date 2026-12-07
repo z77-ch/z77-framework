@@ -178,6 +178,7 @@ So a help file opens like this:
 - Live test of «Hilfe ergänzen» (2026-11-15, built without a browser): ✎ only for an admin, the edit window above the docked / full-screen help, the swap after «Speichern» (open help and a reopened one), an addition in a window's help, the assistant answering from an addition.
 - Board for the assistant panel on the developer canvas (backend-screen recipe) — built without one by the owner's direct order.
 - Decide whether the assistant also stands on screens WITHOUT attached help (today: only where «Hilfe» stood).
+- The assistant's panel above a modal dialog — not checked, not built (ui-patterns D3, 2026-12-07): the dialog's «?» (`[data-popup-help]`) always opens the CLASSIC help, which stands above the dialog since U2; whether the panel (`data-z77-stay-live`, in `<body>`) is usable while the shared popup is open is unknown.
 - KIBOT-SOURCE-ROOT: decide the source root for the release layout — `shared/kibot` relative to the release means a `target.shared` entry `shared/kibot` (→ `<root>/shared/shared/kibot`); `data/kibot` would ride on the already shared `data/`.
 - KIBOT-STREAM-RESPONSE: consider a typed `StreamResponse` + `$this->stream()` helper (ADR-003 addendum) instead of streaming inside the action before `void()`.
 

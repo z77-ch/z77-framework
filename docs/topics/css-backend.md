@@ -80,7 +80,7 @@ packages/module-backend/res/scss/
 │   ├── _popup-messages.scss    .msg-popups — popup message channel (messages.md)
 │   ├── _split-host.scss        host binding: --z77-split-* → --be-* on `.be .z77-split`
 │   ├── _windows-host.scss      host binding: the shared windows (ADR-047)
-│   ├── _help-host.scss         host binding: the help window + «? Hilfe» trigger (ADR-048)
+│   ├── _help-host.scss         host binding: the help window (surface; its text in paragraphs — spacing of p / lists with markers / h3 / h4 / field sections, no size change, ui-patterns U3) + the «?» help trigger (ADR-048)
 │   ├── _assistant-host.scss    host binding: z77/kibot's chat panel (ADR-055)
 │   ├── _form-actions-host.scss host binding: the form action bar (ADR-049)
 │   ├── _upload-host.scss       host binding: the upload component (UPLOAD-001)
@@ -161,7 +161,7 @@ itself into `public/` is NOT touched — that file belongs to the project.
 | Labelled fields side by side in declared columns (`.be-form__row` + `--be-form-cols`), a shown-not-entered value (`.be-form__static`), a resolved value under a field (`.be-form__resolved`) | `components/_forms.scss` |
 | A form laid out as CARDS on the window ground (ADR-051, first user the order window): the form `.be-form--blocks` (no card itself), a head row `.be-form__blocks` (columns in `--be-form-blocks`, stacks below 900px), each card `.be-form__block` (head `.be-form__block-head` = title + a block-wide control), `.be-form__pair` (two short fields), `.be-form__card` + `.be-form__card-label` (an address / a fact in a framed box), `.be-form__foot` (audit left `.be-form__audit`, totals right `.be-form__totals`), `details.be-form__block` (a collapsed card at the end), the status as `.be-status-field` (the former `.be-status-pill` is gone — see [buttons, tabs, switch](#buttons-tabs-switch)), `.be-form__fieldset` (a bare fieldset, replaces inline resets) | `components/_forms.scss` |
 | An optional part of a form opened by a checkbox, no JS (`.be-reveal` — `__toggle` / `__label` / `__panel`; `__panel--off` shows while the toggle is OFF — an either/or pair under one switch, the mandator's logo window 2026-11-20) | `components/_forms.scss` |
-| A switch whose checkbox lives elsewhere — the `.be-reveal__toggle` before it — (`.be-switch--for`, a `<label for>`; its look follows `:checked ~` / `:focus-visible ~`), a switch as a field of a `.be-form__row` (`.be-form__field > .be-switch`: text as the caption, track on the input line), and a label that shortens on a phone (`.be-switch__label-more`, hidden below 768px) | `components/_switch.scss` |
+| A switch whose checkbox lives elsewhere — the `.be-reveal__toggle` before it — (`.be-switch--for`, a `<label for>`; its look follows `:checked ~` / `:focus-visible ~`), a switch as a field of a form (`.be-form__field > .be-switch`: ONE line, track left whatever the markup order, as high as an input, the line the click target, the label normal text — SWITCH-FIELD-001), only in a one-line `.be-form__row` text as the caption and track on the input line (`.be-form__row > .be-form__field > .be-switch`), and a label that shortens on a phone (`.be-switch__label-more`, hidden below 768px) | `components/_switch.scss` |
 | Tabs that switch SECTIONS of one page or form without a request and without JS — radios + panels in the form, the tab labels anywhere (the toolbar), active underline via `:has()` (`.be-radiotabs` / `__radio` / `__panel`, `.be-viewtabs__tab--for`, all matched by `data-tab` = position) | `components/_radiotabs.scss` |
 | Icon look (`.be-icon`) / add an icon (`<symbol>`) | `components/_icon.scss` / `res/view/templates/partials/icon-sprite.tpl.php` |
 | Backend list rows with real columns (v2 — use this for new screens) | `components/_list.scss` (`.be-list__frame` / `__table` / `__head` / `__row` / `__cell` / `__detail`; a tree of rows in the same columns: `__table--tree`, `__cell--indent-2` — LIST-TREE-001) |
@@ -555,6 +555,8 @@ packages/module-backend/res/view/templates/
 - When a row carries an icon or an action (state, ⋮, document / PDF, start, retry) → MUST place it in a narrow LEADING cell (state first), an empty cell where the row lacks it; MUST NOT add it as a trailing column (owner 2026-11-20, [`backend-screen.md`](../01-handbook/backend-screen.md) §4 ROW-ICONS-LEAD-001)
 - When a v2 column may be dropped on a narrow pane → MUST add `.be-list__table--drop`, a second track list `--be-list-cols-sm`, and the SAME `data-priority` on both the `__col` and its `__cell`; without the modifier the pane scrolls instead, which is the safe default
 - When a FORM needs an optional part the user switches on (the journal's «MwSt» row) → MUST use `.be-reveal`: a SUBMITTED checkbox `.be-reveal__toggle` first, then the element holding its control and the `.be-reveal__panel` as siblings, rendered `checked` by the server when the part was on; the control is a `.be-switch--for` `<label for=…>` (owner 2026-10-08, the journal's «MwSt» — or the checkbox look `.be-reveal__label`); MUST NOT hide/show it with JavaScript, MUST NOT draw the switch's state with `:has()` or a script — the toggle's `:checked ~` drives panel and switch alike and MUST NOT use the list's `__disclosure-input` for it (that one is a row detail, not a form field)
+- When a form grid (`.be-form__grid`) is shown on a phone (below 768px) → it is ONE column (`_forms.scss`, a media query on the shell's phone line — owner 2026-12-07, ui-patterns U1 / P9); the fill grid (`--fill`) keeps its own `auto-fill`. MUST NOT give a screen its own phone columns and MUST NOT switch it to a container query (that needs a `container-type` on every dialog and window body); a template's inline `grid-template-columns` defeats the rule and is a leftover to remove (inline-style pending)
+- When a secondary button stands in a `.be-form__field` (a role's «Debitor bearbeiten …», a filter's «Suchen») → it is as wide as its text (`.be-form__field > .be-btn { align-self: flex-start }`); MUST NOT stretch it to the field width — it then reads as an input
 - When a v2 row needs an expandable detail (diff, subform, error list) → MUST use the `__disclosure-input` checkbox + `__detail` sibling; MUST NOT use `<details>/<summary>` (a `<summary>` swallows clicks on the switches and submit buttons inside the row) and MUST NOT add JS for it
 - When a v2 list must show a TREE whose child rows keep the list's columns (the VAT return's «Herkunft»: field › origin › account, the revenue accounts of «Abstimmung») → MUST add `.be-list__table--tree` (with `--disclose` for the chevron track): an item holds its `__disclosure-input`, its `__row` and its child `__item`s, a nested item shows only while its parent's input is checked, collapsed by default; indent the NAME cell one step per level (`__cell--indent`, `__cell--indent-2`), never the chevron (LIST-TREE-001, 2026-11-24). MUST NOT put the children into a `__detail` (free content leaves the grid — the amounts no longer stand in one line), MUST NOT use `<details>` and MUST NOT add JS for it
 - When sorting or paging a v2 list → MUST use server-side links (`?sort=` / `?dir=` / `?page=`) with `.be-list__col[data-sort]` / `.be-pagination`; MUST NOT sort or page in JavaScript
@@ -601,6 +603,22 @@ packages/module-backend/res/view/templates/
 
 ## known issues
 
+- **SWITCH-FIELD-001** — resolved 2026-12-07 (owner, UI audit of the contacts, ui-patterns U1 / P1).
+  A switch in a form stood ABOVE its label, so in the contact's roles a track sat between «Debitor
+  …» and «Kreditor …» and nobody could tell which it belonged to. Cause: the rule
+  `.be-form__field > .be-switch { flex-direction: column }` in `_switch.scss` was written for the
+  journal's one-line row (label first in the markup, caption above, track on the input line) but its
+  selector caught every switch in any `.be-form__field`, and every other template writes the track
+  first — so the column put the track on top. Reach: 19 switch fields in 14 templates. Now ONE
+  line everywhere in a field (track `order: -1`, `align-self: flex-start`, input height, the label
+  normal text); the column look only under `.be-form__row`. **Planned and dropped the same day:**
+  a `margin-top: calc(1lh + .3rem)` for a switch in the two-column grid, to put it on the input
+  line of a labelled field beside it (Mandant «Mehrwertsteuerpflichtig» beside «UID», Bankkonto
+  «Kontoauszug einlesen» beside «Währung»). Rendered in a static mock with the built `base.css`: in
+  a grid row of switches only (order status, account «Auf Belegen wählbar») it left an empty caption
+  line above every switch row. So beside a labelled input the switch stands on the caption line —
+  owner to decide whether that needs a rule (one option: only where the grid also holds a labelled
+  input, `:has()`); not built.
 - **RAIL-ALIGN-001** — added 2026-11-27 (owner, the order list as the reference). The rail's menu
   started directly under «Dashboard» (SHELL-RAIL-TOP-001), so its first entry stood about a line
   above the work side's first text line. Now its `padding-top` is ONE formula over the work side's
@@ -1161,6 +1179,13 @@ packages/module-backend/res/view/templates/
 
 ## pending
 
+- **The member area's help reads as a wall of text** (ui-patterns U3, 2026-12-07): the backend help
+  got its paragraph, list and heading spacing in `_help-host.scss`; the member host
+  (`member.scss` `.me .z77-help__body`) has its own rule and was not changed. The same rules there,
+  when the owner wants them.
+- **The design lab's next export shows ui-patterns U1–U3 (2026-12-07, D8)** — the switch beside its
+  label, the unstretched button, one column on a phone, the dialog's «?» and the help above the
+  dialog, the help in paragraphs. None came from the designer; tell the lab with the next feedback.
 - **Feedback to the design lab not sent yet (2026-11-27)** — the lab's session
   `z77-framework-backend-design` waits for the commits of its handoffs: palette Schwarz-Weiss step 1
   `5474bb19` (+ rail fixes in `0de82844`), status signs step 1 `0de82844`, and the list of places hard

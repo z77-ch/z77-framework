@@ -113,19 +113,21 @@ often?* That is the action cell. The target table of the existing areas is in
 | Secondary | `be-btn--ghost` (surface + border): Drucken, Neuer Ordner | bare text buttons |
 | Danger | `be-btn--danger`, red border, label ends with «…» (a confirmation follows) | filled red |
 | Tabs | `.be-viewtabs` — text with accent underline: language, mode, view; in the Schwarz-Weiss palette the active tab is a «Fernblau» fill instead (owner 2026-11-27, VIEWTABS-SW-001) | boxes or pills |
-| On/off | `be-switch` — the ONLY on/off form; a switch for a CSS reveal is a `<label for>` of the checkbox (`.be-switch--for`) | checkbox links, text toggles |
+| On/off | `be-switch` — the ONLY on/off form; a switch for a CSS reveal is a `<label for>` of the checkbox (`.be-switch--for`). Track and label on ONE line, track left, also in a form; only in a one-line form row (`.be-form__row`, the journal's «MwSt») the label is the caption above (owner 2026-12-07, SWITCH-FIELD-001) | checkbox links, text toggles; a track above or below its label |
 | Area choice | the rail-top select (`railSelect`) — a floating tinted card | a dropdown in the toolbar |
 | List filter over a long tree | the tree picker in the toolbar (`Z77\Shared` `partials/treePicker`) — a field with the chosen path, search over all levels, one level at a time | the rail-top select (it is not an area choice) |
 | Sections of a long form | radio tabs (`.be-radiotabs` + `.be-viewtabs__tab--for` in the toolbar), one form, one save; the first tab with an error opens | separate pages per section |
 
 **An icon stands for a word only where there is no room for the word, or where the layout
-prescribes one** (owner 2026-10-10, at the «? Hilfe» button). Next to its own label an icon
-repeats it and adds a second thing to read: «Hilfe» is the button, the «?» badge is what a
-phone falls back to when the label no longer fits. Where an icon does take over, the label
-is hidden VISUALLY (`clip-path`, as the action cell does it) — never `display: none`, which
-would leave a button without a name for a screen reader. The leading kind glyph of an action
-(«+» create, «↑» upload, «✓» confirm) is not this case: it marks the KIND, it does not
-replace the word.
+prescribes one** (owner 2026-10-10). Next to its own label an icon repeats it and adds a second
+thing to read. Where an icon does take over, the label is hidden VISUALLY (`clip-path`, as the
+action cell does it) — never `display: none`, which would leave a button without a name for a
+screen reader. The leading kind glyph of an action («+» create, «↑» upload, «✓» confirm) is not
+this case: it marks the KIND, it does not replace the word. **The help trigger is the icon
+alone** (owner 2026-11-27, a layout that prescribes it): a square with a ringed «?» on every
+screen size — in the top bar, at a list toolbar's end and in a dialog's corner; its name and
+tooltip stay «Hilfe (F1)». The KI-Assistent variant is its «✦» alone; a window's title bar keeps
+the word «Hilfe» ([css-backend.md → buttons, tabs, switch](../topics/css-backend.md#buttons-tabs-switch)).
 
 Shared building blocks (`Z77\Shared` partials) — use them, never hand-write the markup:
 
@@ -231,6 +233,12 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   page. Attach it in the list action BEFORE `html()`, and only for the page (a fetch of the
   list region carries none). A window keeps «Hilfe» in its title bar. The text is a short
   `list.help.tpl.php`: what the list is for, the tabs, the main actions.
+- **A dialog with fields shows «?» in its corner; the help opens above it** (owner 2026-12-07,
+  ui-patterns U2): the ringed «?» left of ⤢ and F1 in a field open the help INSIDE the open modal
+  dialog, at that field's section; the dialog moves beside the docked help. The dialog's own help
+  wins, else the page's — so a list's help carries the sections of its dialogs' fields. A
+  field-less confirm shows no «?». → [backend.md → help](../topics/backend.md), ADR-048 addendum
+  2026-12-07
 - Write the help as a general part plus one section per field: `data-help-field="debit"` (the
   field's `name`, or its `data-help-key`). «? Hilfe» or **F1** jumps to the section of the field
   the user is in; without a section the general part shows. The help is in the page — no fetch.

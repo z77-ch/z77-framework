@@ -58,9 +58,11 @@
     max-height: 96vh;
 }
 
-// × and full screen top right, × outermost as in a window's title bar (owner 2026-10-22).
+// × and full screen top right, × outermost as in a window's title bar (owner 2026-10-22); the
+// help «?» left of them (ui-patterns U2, owner 2026-12-07).
 .be-modal__close,
-.be-modal__fullscreen {
+.be-modal__fullscreen,
+.be-modal__help {
     position:        absolute;
     top:             .5rem;
     right:           .6rem;
@@ -78,10 +80,38 @@
     cursor:          pointer;
 }
 .be-modal__fullscreen { right: 2.6rem; }
+.be-modal__help { right: 4.6rem; }
+// core.js shows it only where a help applies to the dialog's fields — the class's display must not win.
+.be-modal__help[hidden] { display: none; }
 .be-modal__close:hover,
-.be-modal__fullscreen:hover {
+.be-modal__fullscreen:hover,
+.be-modal__help:hover {
     background: var(--be-line);
     color:      var(--be-text);
+}
+// The ringed «?» of the shell's help trigger (`_help-host.scss`), in the dialog's corner.
+.be-modal__help > span {
+    display:         inline-flex;
+    align-items:     center;
+    justify-content: center;
+    width:           1.25rem;
+    height:          1.25rem;
+    border:          1.5px solid currentColor;
+    border-radius:   50%;
+    font-weight:     var(--font-weight-semibold);
+    font-size:       .8125rem;   // the «?» glyph in its ring, exception to the flat baseline (FONT-FLAT-001)
+    line-height:     1;
+}
+
+// The DOCKED help stands inside the open dialog (core.js «help», U2) on the right, 26rem wide; the
+// centred dialog moves left beside it so its ×, ⤢, «?» and fields stay reachable. A help dragged
+// wider, floating or full screen is the user's choice and is not followed. A phone has no room
+// beside it: the help is full screen there and is closed to return to the dialog.
+@media (min-width: 768px) {
+    .be-modal:has(> .z77-help.is-docked:not(.is-full)) {
+        margin-right: 27rem;
+        max-width:    min(760px, calc(100vw - 28rem));
+    }
 }
 .be-modal__fs-icon--compress { display: none; }
 .be-modal[data-fullscreen] .be-modal__fs-icon--expand   { display: none; }
@@ -91,11 +121,11 @@
     display:         flex;
     align-items:     center;
     justify-content: space-between;
-    // Right padding clears the absolutely placed × and full-screen buttons
-    // (right .6rem, two of 1.9rem, a .1rem gap) — header content on the right
+    // Right padding clears the absolutely placed ×, full-screen and help buttons
+    // (right .6rem, three of 1.9rem, .1rem gaps) — header content on the right
     // (language tag) otherwise slides under them.
     // The draft's `.bar`: card ground, a line below.
-    padding:         .65rem 4.9rem .65rem 1.25rem;
+    padding:         .65rem 6.9rem .65rem 1.25rem;
     border-bottom:   1px solid var(--be-line);
     background:      var(--be-surface2);
     flex-shrink:     0;

@@ -169,20 +169,42 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--be-accent) 25%, transparent);
 }
 
-/* ── A switch as a field of a form row (`.be-form__row`) ──────────────────
- * Its text stands where the other fields have their caption, the track on
- * the line of their inputs (an input is ~2.1rem high: .45rem padding twice,
- * one .875rem line, the border) — so the switch sits in the row like a field. */
+/* ── A switch as a field of a form (`.be-form__field`) ─────────────────────
+ * ONE line: track left, label right — whatever order the template wrote (most
+ * write the track first, the mandator's logo window the label first). The line
+ * is the click target, not the whole field width (`align-self`), and as high as
+ * an input (an input is ~2.1rem: .45rem padding twice, one line, the border).
+ * Beside its switch the label is normal text, not the muted caption a field's
+ * `<label>` gets in `_forms.scss` (owner 2026-12-07, SWITCH-FIELD-001). */
 .be-form__field > .be-switch {
+    align-self:  flex-start;
+    font-weight: var(--font-weight-normal);
+}
+.be-form__field > .be-switch .be-switch__track {
+    order:        -1;
+    margin-block: .42rem;
+}
+/* No offset onto the INPUT line in the two-column grid (`margin-top: calc(1lh + .3rem)` on
+ * `.be-form__grid > .be-form__field > .be-switch`, planned in ui-patterns U1): tried 2026-12-07
+ * and dropped — in a grid row of switches only (order status, account) it left an empty caption
+ * line above every switch row. Beside a labelled input the switch therefore stands on the
+ * caption line (SWITCH-FIELD-001, css-backend.md). */
+
+/* Only in a one-line form row (`.be-form__row`, the journal's «MwSt»): the text
+ * stands where the other fields have their caption — forced first — and the
+ * track on the line of their inputs, so the switch sits in the row like a field. */
+.be-form__row > .be-form__field > .be-switch {
     flex-direction: column;
     align-items:    flex-start;
     gap:            .3rem;
 }
-.be-form__field > .be-switch .be-switch__label {
+.be-form__row > .be-form__field > .be-switch .be-switch__label {
+    order:       -1;
     font-size:   var(--font-size-md);
     font-weight: 500;
     color:       var(--be-muted);
 }
-.be-form__field > .be-switch .be-switch__track {
+.be-form__row > .be-form__field > .be-switch .be-switch__track {
+    order:        0;
     margin-block: .42rem;
 }

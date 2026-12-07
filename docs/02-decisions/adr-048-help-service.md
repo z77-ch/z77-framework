@@ -171,3 +171,19 @@ KI-Assistent (ADR-055 addendum of the same day).
   markup from data, Rule 7) and swaps `[data-help-addition]` in every help template of that
   topic and in the open help window (no paragraphs = removed). While the edit window is open the windows
   layer stands above the help window (`_help-host.scss`), which otherwise covers it.
+
+## Addendum 2026-12-07 — the help above a modal dialog (owner decision, ui-patterns U2)
+
+The UI audit of the contacts found F1 in a dialog field opening the help UNDER the modal
+`<dialog>` (top layer) and its backdrop — dimmed, covered, not clickable — and no way to open it
+from a dialog at all; so authors put the explanations on the screen. Now the help window is placed
+where a window would open (`windows.topHost()`, WIN-002): inside the open modal dialog, else in
+`<body>` — the same function, no second mechanism. Outside a window the dialog's own help comes
+first (the 2FA dialog attaches its own), then the page's. Closing the dialog does not close the
+help (this ADR: closing a form does not close it) — it goes back to `<body>`. The shared popup
+carries a «?» left of ⤢ (`[data-popup-help]`), shown only when a help applies and the dialog has a
+field; it always opens the classic help, also with the KI-Assistent configured (the assistant's
+panel above a modal is not built). The docked help moves the dialog beside it (`_modal.scss`).
+Known limits: a help dragged wider than 26rem may still cover the dialog's edge; on a phone the help
+is full screen and is closed to return to the dialog; a member page's own dialog takes an already
+open help along only at the next F1 / «?» (only the shared popup calls `follow()`).

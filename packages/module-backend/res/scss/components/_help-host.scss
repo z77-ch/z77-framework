@@ -27,6 +27,22 @@
     font-size:   var(--font-size-sm);
     line-height: 1.55;
 
+    // The help reads in paragraphs (owner 2026-12-07, ui-patterns U3 / P14): the reset leaves
+    // `p`, lists and headings at margin 0 — a wall of text. Spacing only: every size stays the
+    // flat baseline (FONT-FLAT-001), and no rule above a field section (382 of them). `:where()`
+    // keeps these at the body's weight, so a later class rule (the addition's heading) still wins.
+    :where(p, ul, ol) { margin: 0 0 .6em; }
+    // The reset also takes the lists' markers and indent: without them an item reads as one more
+    // paragraph.
+    :where(ul, ol)    { padding-left: 1.25em; }
+    :where(ul)        { list-style: disc; }
+    :where(ol)        { list-style: decimal; }
+    :where(li + li)   { margin-top: .2em; }
+    :where(h3)        { margin: 0 0 .5em; }
+    :where(h4)        { margin: 1.2em 0 .3em; }
+    :where([data-help-field]) { margin-top: 1em; }
+
+    // After the rules above, so the first and the last child win.
     > :first-child { margin-top: 0; }
     > :last-child  { margin-bottom: 0; }
 }

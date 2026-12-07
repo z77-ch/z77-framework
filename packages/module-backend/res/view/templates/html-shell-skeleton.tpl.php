@@ -125,6 +125,11 @@
     <?= is_string($messages ?? null) ? $messages : '' ?>
     <dialog id="z77-popup" class="be-modal" data-z77-popup>
         <div class="be-modal__inner">
+            <?php /* «?» left of ⤢ (ui-patterns U2, owner 2026-12-07): opens the help ABOVE the dialog, at the
+                     section of the field focused last — the shell trigger's ringed «?». `hidden` until
+                     core.js finds a help that applies to the dialog's fields (none on a plain question);
+                     always the classic help, also with the KI-Assistent configured (no `data-kibot-open`). */ ?>
+            <button type="button" class="be-modal__help" data-help-open data-popup-help hidden aria-label="Hilfe (F1)" title="Hilfe (F1)"><span aria-hidden="true">?</span></button>
             <button type="button" class="be-modal__fullscreen" data-popup-fullscreen aria-label="Vollbild umschalten" title="Vollbild">
                 <svg class="be-icon be-modal__fs-icon be-modal__fs-icon--expand" width="15" height="15" aria-hidden="true"><use href="#icon-maximize"/></svg>
                 <svg class="be-icon be-modal__fs-icon be-modal__fs-icon--compress" width="15" height="15" aria-hidden="true"><use href="#icon-minimize"/></svg>

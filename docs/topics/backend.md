@@ -548,9 +548,22 @@ KI-Assistent's knowledge (`HelpKnowledge` indexes every `*.help.tpl.php` under t
 | Webseiten screens | `Content/*/{list,edit,createVariant}.help` | see [`content.md`](content.md), [`navigation.md`](navigation.md) |
 | — (base knowledge, no screen) | `Backend/Guide/backendBasics.help` («Arbeiten im Backend»: sign-in, menu, lists, ⋮, windows, help and «Hilfe ergänzen», avatar menu, «Cache leeren»), `Backend/Guide/usersAndRoles.help` («Benutzer, Rollen und Rechte»), `Backend/Guide/website.help` («Webseite pflegen») | not attached — found by the index |
 
+**Help in a dialog** (ui-patterns U2, owner 2026-12-07, ADR-048 addendum): a modal dialog with
+fields shows a ringed «?» in its corner, left of ⤢ (`html-shell-skeleton`, `.be-modal__help`,
+`[data-popup-help]`); it and F1 in a field open the help ABOVE the dialog — inside the open
+`<dialog>`, at the field's section — and the dialog moves left beside the docked help so ×, ⤢,
+«?» and its fields stay reachable. The dialog's own help wins (the 2FA dialog), else the page's
+(a list's `list.help` explains its dialogs' fields). Closing the dialog leaves the help open
+beside the list. Without a help or without a field (a plain question) there is no «?». Always
+the classic help, also with the KI-Assistent configured. **Known limits (not built):** a help
+the user dragged wider than 26rem can still cover the dialog's edge (he moved it; drag or close
+it); on a phone the help is full screen and is closed to return to the dialog; a help already
+open when a dialog of the MEMBER area opens joins it only at the next F1 (only the shared popup
+calls `follow()`).
+
 No help on purpose: the guest pages (login, code, forgot, reset, setup — the guest skeleton has
 no help trigger; the guide covers them), the confirm dialogs (their body states the
-consequence), the job schedule dialog (its hint lists the forms), the «Hilfe ergänzen» window
+consequence — no field, so no «?»), the job schedule dialog (its hint lists the forms), the «Hilfe ergänzen» window
 (its notice and hint say all; `backendBasics.help` explains the pencil). The mounted screens of other
 modules (App-Benutzer, Postausgang, member accounts, Finance/Order/Contact/Documents) carry the
 help of their owning module.
