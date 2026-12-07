@@ -27,9 +27,11 @@ use Z77\Shared\Attributes\Entity;
  *     ({@see \Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository::ofNewsletter()}).
  *     One row per candidate and test address — a second test mail to the same address reuses it,
  *     so its link stays the same;
- *   - `anonymized_at` (decision 15): the retention job anonymises a row 12 months after the send.
- *     It replaces the e-mail with a per-row filler (`anonymized-<id>@invalid`) so the unique key
- *     (newsletter, e-mail, reference, test_to) still holds, and empties name, reference and values.
+ *   - `anonymized_at` (decision 15): the retention job `newsletter-retention` anonymises a row 12
+ *     months after the send ended ({@see \Z77\Module\Newsletter\Jobs\NewsletterRetentionJob}). It
+ *     replaces the e-mail with a per-row filler (`anonymized-<id>@invalid`) so the unique key
+ *     (newsletter, e-mail, reference, test_to) still holds, and empties name, reference, values,
+ *     `reason` (it can quote the address) and `test_to`; state and `excluded_reason` stay.
  *
  * Unique (newsletter_id, email, reference, test_to) — the dedupe key of the real rows (`test_to`
  * is '' on all of them), and room for the test rows beside them, so the freeze of a candidate a

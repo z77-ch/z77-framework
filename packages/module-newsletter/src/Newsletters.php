@@ -66,7 +66,10 @@ final class Newsletters
 
     /**
      * The FROZEN recipients of a newsletter, in id order — included and excluded alike, with their
-     * state; never a test mail's row. Empty before the freeze and for an unknown id.
+     * state; never a test mail's row. Empty before the freeze and for an unknown id. A row of a send
+     * that ended more than 12 months ago may be ANONYMISED (decision 15, the job
+     * `newsletter-retention`): its state stays, the e-mail is `anonymized-<id>@invalid`, name,
+     * reference and values are empty.
      *
      * @return iterable<RecipientView>
      */

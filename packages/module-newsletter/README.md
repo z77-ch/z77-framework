@@ -27,6 +27,12 @@ Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, 
 dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
 for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
+**Retention** (ADR-062 decision 15, 2026-12-07): the job `newsletter-retention` («Newsletter-Empfänger
+anonymisieren») anonymises the recipient rows of every newsletter whose send ended more than 12
+months ago — the counts stay, e-mail, name, reference and values go; its links then open nothing. It
+ships WITHOUT a schedule: switch it on in Service › Jobs (e.g. weekly). The suppression list and the
+subscribers are not touched.
+
 **The Art per newsletter** (2026-12-06, `docs/03-development/newsletter-sources-bauplan.md` stage 1,
 ADR-062 addendum 2026-12-06 (2)): every newsletter states one of three Arten — «Werbung mit
 Einwilligung» (`opt_in`), «Werbung an Kunden» (`customer`), «Mitteilung (keine Werbung)» (`service`)

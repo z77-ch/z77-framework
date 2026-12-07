@@ -104,6 +104,17 @@ return [
             'maxAttempts'     => 3,
             'defaultSchedule' => 'every:1m',
         ],
+        // Retention (ADR-062 decision 15): anonymises the recipient rows of every newsletter whose
+        // send ended more than 12 months ago — the counts stay, the people go. No 'defaultSchedule':
+        // it removes the installation's data, so an operator switches it on in Service › Jobs
+        // (jobs.md, the delete-vs-schedule rule; the ADR: «ships without a schedule»). Suggested
+        // daily or weekly. Literal key (= NewsletterRetentionJob::KEY).
+        'newsletter-retention' => [
+            'class'       => \Z77\Module\Newsletter\Jobs\NewsletterRetentionJob::class,
+            'label'       => 'Newsletter-Empfänger anonymisieren',
+            'runAs'       => AuthRole::CRON_JOB,
+            'maxAttempts' => 2,
+        ],
     ],
 
     // The brand of the newsletter layout — only the DEVIATION from the defaults in code

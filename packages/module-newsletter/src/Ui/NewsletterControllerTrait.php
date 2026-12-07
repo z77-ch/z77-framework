@@ -790,6 +790,9 @@ trait NewsletterControllerTrait
         if ($row === null) {
             return $this->fetchError('Empfänger nicht gefunden');
         }
+        if ($row['anonymized']) {
+            return $this->fetchError(NewsletterSending::ANONYMIZED);   // its address is a filler (decision 15)
+        }
         try {
             $this->newsletterSending()->blockAddress($row['view']->email, 'newsletter:' . $newsletter->getId(), $this->newsletterNow());
         } catch (\InvalidArgumentException $e) {

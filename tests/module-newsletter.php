@@ -94,6 +94,15 @@
  * contacts never, the address chain Newsletter → main → contact.email, «keine E-Mail-Adresse», the
  * three bases independent of the filter, R5, the values, the query count, the live list.
  *
+ * Retention (ADR-062 decision 15, NEWSLETTER-RETENTION-001, 2026-12-07) — (D), the last section: the
+ * job `newsletter-retention` (no schedule) anonymises every recipient row — test rows included — of
+ * a newsletter `sent` / `closed` whose send ended (`sent_at`, else `closed_at`) more than 12 months
+ * ago: e-mail filler, name / reference / values / reason / test_to emptied, state and excluded reason
+ * kept, so the counts stay; a young send, a send `sending` (a re-send in flight) and a `pending` row
+ * untouched; the suppression list, the subscribers and the outbox untouched; no time left → `again()`
+ * with nothing written; idempotent; the unsubscribe and link tokens of an anonymised row resolve to
+ * nothing (`invalid`, nothing written); a re-send of an anonymised row refused.
+ *
  * The source «Members» (newsletter-sources-bauplan.md stage 4, 2026-12-07) — (Z), at the end, with
  * module-member registered and a file fixture `framework/member/accounts.json`: R3 skips `members`
  * while module-member is installed but not registered; only ACTIVE accounts, the language, the
@@ -247,6 +256,7 @@ use Z77\Module\Mailing\Outbox\OutboxSender;
 use Z77\Module\Mailing\Outbox\OutboxService;
 use Z77\Module\Mailing\Outbox\OutboxSettings;
 use Z77\Module\Newsletter\Jobs\NewsletterJob;
+use Z77\Module\Newsletter\Jobs\NewsletterRetentionJob;
 use Z77\Module\Newsletter\Mail\Exclusions;
 use Z77\Module\Newsletter\Mail\MailSetup;
 use Z77\Module\Newsletter\Sending\NewsletterSending;
@@ -3595,6 +3605,147 @@ $zSrcHelp = preg_match('~<section data-help-field="source">(.*?)</section>~s', (
 check('Z4 the help: «Quelle» names «Members» — active accounts, a Mitteilung only, an advertising Art lists everyone «keine Einwilligung»',
     str_contains($zSrcHelp, '<strong>Members</strong>') && str_contains($zSrcHelp, 'aktiven Member-Konten') && str_contains($zSrcHelp, '<strong>Mitteilung</strong>')
     && str_contains($zSrcHelp, '«keine Einwilligung»'));
+
+// ── D. retention (decision 15) ───────────────────────────────────────────
+
+echo "\nD. Retention (ADR-062 decision 15): the job `newsletter-retention` anonymises the recipient rows 12 months after the send — the counts stay, the people go\n";
+$em      = DI::getUnifiedEntityManager();
+$sR      = $mk();
+$apiR    = Newsletters::create();
+$unsR    = Unsubscriptions::create();
+$recR    = $em->getRepository(NewsletterRecipient::class);
+/** One pass of the job `newsletter-retention` as the runner calls it; $deadline time() = no time left. */
+$retain  = static fn(?int $deadline = null) => (new NewsletterRetentionJob(DI::getUnifiedEntityManager()))
+    ->run(new JobContext(NewsletterRetentionJob::KEY, [], null, 1, $deadline ?? time() + 120, $cron));
+$snap    = static fn(int $id): array => array_column($db->fetchAllAssociative('SELECT * FROM newsletter_recipient WHERE newsletter_id = ? ORDER BY id', [$id]), null, 'id');
+$whole   = static fn(): array => $db->fetchAllAssociative('SELECT * FROM newsletter_recipient ORDER BY id');
+$others  = static fn(): array => [
+    $db->fetchAllAssociative('SELECT * FROM newsletter_suppression ORDER BY id'),
+    $db->fetchAllAssociative('SELECT * FROM newsletter_subscriber ORDER BY id'),
+    $db->fetchAllAssociative('SELECT id, state, recipient_email, source FROM mail_outbox ORDER BY id'),
+];
+$ago     = static fn(string $modify): string => (new DateTimeImmutable($modify))->format('Y-m-d H:i:s');
+$rCand   = static fn(string $email, string $name, string $ref = '', ?string $excluded = null): RecipientCandidate => new RecipientCandidate($email, $name, 'de', $ref, ['vorname' => $name], $excluded);
+$rBlocks = [['type' => 'heading', 'text' => 'Hallo {vorname}']];
+/** Freeze, job passes, the outbox «sends» — until the newsletter is `sent`. */
+$sendThrough = static function (Newsletter $nl) use ($sR, $runJob, $deliver): int {
+    $sR->send($nl, 'max.muster');
+    for ($i = 0; $i < 4; $i++) {
+        $runJob($sR);
+        $deliver((int) $nl->getId());
+    }
+    $runJob($sR);
+    return (int) $nl->getId();
+};
+$idOf = static fn(array $rows, string $email): int => (int) (array_values(array_filter($rows, static fn(array $r): bool => $r['email'] === $email && $r['test_to'] === ''))[0]['id'] ?? 0);
+
+$retDef = DI::getModuleManager()->getModuleConfig('newsletter')?->get('jobs')[NewsletterRetentionJob::KEY] ?? [];
+check('D0 the job `newsletter-retention` is declared: NewsletterRetentionJob, runAs CRON_JOB, NO defaultSchedule (it removes data — the operator switches it on, decision 15 / jobs.md); 12 months; known to the runner\'s registry',
+    ($retDef['class'] ?? '') === NewsletterRetentionJob::class && !array_key_exists('defaultSchedule', $retDef) && ($retDef['runAs'] ?? null) === AuthRole::CRON_JOB
+    && NewsletterRetentionJob::KEY === 'newsletter-retention' && NewsletterRetentionJob::RETENTION_MONTHS === 12
+    && array_key_exists(NewsletterRetentionJob::KEY, DI::getModuleManager()->getJobs()), json_encode($retDef));
+
+// R1 «old»: sent 13 months ago — a sent, an excluded, a refused recipient (its reason quotes the address) and a test row.
+HarnessSendSource::$candidates = [$rCand('rita@example.org', 'Rita', 'abo:7'), $rCand('rolf@example.org', 'Rolf'), $rCand('ohne-at', 'Ohne'), $rCand('ruth@example.org', 'Ruth', '', 'pausiert')];
+$nR1 = $mkNl('Retention alt', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks);
+$r1  = (int) $nR1->getId();
+$em->persist(NewsletterRecipient::forTest($r1, $rCand('rita@example.org', 'Rita', 'abo:7'), 'test@muster.ch', new DateTimeImmutable()));
+$em->flush();
+$sendThrough($nR1);
+// R2 «young»: sent 11 months ago.
+HarnessSendSource::$candidates = [$rCand('jana@example.org', 'Jana')];
+$r2 = $sendThrough($mkNl('Retention jung', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks));
+// R3 «running»: sent 13 months ago, a re-send in flight (`sending`, its row `pending`).
+HarnessSendSource::$candidates = [$rCand('lars@example.org', 'Lars'), $rCand('lars-ohne-at', 'Lars')];
+$r3 = $sendThrough($mkNl('Retention laeuft', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks));
+$db->update('newsletter', ['sent_at' => $ago('-13 months')], ['id' => $r1]);
+$db->update('newsletter', ['sent_at' => $ago('-11 months')], ['id' => $r2]);
+$db->update('newsletter', ['sent_at' => $ago('-13 months')], ['id' => $r3]);
+$sR->resend($entity($r3), $idOf($snap($r3), 'lars-ohne-at'), 'max.muster', 'lars2@example.org');
+// R4 «closed before it was ever sent»: frozen, closed at once (no sent_at), closed 13 months ago.
+HarnessSendSource::$candidates = [$rCand('kurt@example.org', 'Kurt'), $rCand('kara@example.org', 'Kara')];
+$nR4 = $mkNl('Retention abgeschlossen', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks);
+$r4  = (int) $nR4->getId();
+$sR->send($nR4, 'max.muster');
+$apiR->close($r4, 'max.muster');
+$db->update('newsletter', ['closed_at' => $ago('-13 months')], ['id' => $r4]);
+// The guard against a re-send racing the job: a row put back to `pending` while its newsletter is still `sent`.
+$rolfId = $idOf($snap($r1), 'rolf@example.org');
+$db->update('newsletter_recipient', ['state' => 'pending'], ['id' => $rolfId]);
+
+$before1 = $snap($r1);
+$ritaId  = $idOf($before1, 'rita@example.org');
+$ohneId  = $idOf($before1, 'ohne-at');
+$testId  = (int) (array_values(array_filter($before1, static fn(array $r): bool => $r['state'] === 'test'))[0]['id'] ?? 0);
+$counts1 = $recR->countByState($r1);
+$nlBefore = [$nlRow($r1), $nlRow($r2), $nlRow($r3), $nlRow($r4)];
+$snaps   = [$snap($r2), $snap($r3)];
+$othersBefore = $others();
+$ritaUnsub = $entity($r1)->tokens()->token($ritaId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+$ritaLink  = $entity($r1)->tokens()->token($ritaId, RecipientTokens::PURPOSE_LINK);
+$janaId    = $idOf($snap($r2), 'jana@example.org');
+$janaUnsub = $entity($r2)->tokens()->token($janaId, RecipientTokens::PURPOSE_UNSUBSCRIBE);
+check('D1 the set-up: R1 `sent` with rita sent (values, reference), ruth excluded «pausiert», «ohne-at» refused (its reason quotes the address), a test row with its test_to; R2 `sent`; R3 `sending` (its re-sent row pending); R4 `closed`, never `sent`; the unsubscribe link of rita resolves',
+    $nlRow($r1)['state'] === 'sent' && $nlRow($r2)['state'] === 'sent' && $nlRow($r3)['state'] === 'sending' && $nlRow($r4)['state'] === 'closed' && $nlRow($r4)['sent_at'] === null
+    && ($before1[$ritaId]['state'] ?? '') === 'sent' && ($before1[$ritaId]['reference'] ?? '') === 'abo:7' && str_contains((string) ($before1[$ritaId]['placeholder_values'] ?? ''), 'Rita')
+    && str_contains((string) ($before1[$ohneId]['reason'] ?? ''), 'ohne-at') && ($before1[$testId]['test_to'] ?? '') === 'test@muster.ch'
+    && $unsR->resolve($ritaUnsub) !== null && $apiR->resolveToken($ritaLink) !== null && count($before1) === 5,
+    json_encode([$nlRow($r1)['state'], $nlRow($r3)['state'], $nlRow($r4)['state'], array_column($before1, 'state')]));
+
+$wholeBefore = $whole();
+$tight = $retain(time());
+check('D2 no time left: the pass returns `again()` (the next pass goes on) and writes nothing',
+    $tight->wantsMore() && $whole() === $wholeBefore, $tight->getNote());
+
+$res     = $retain();
+$after1  = $snap($r1);
+$anonBad = [];
+foreach ($before1 as $id => $b) {
+    if ((int) $id === $rolfId) {
+        continue;
+    }
+    $a = $after1[$id] ?? [];
+    if (($a['email'] ?? '') !== "anonymized-{$id}@invalid" || $a['name'] !== '' || $a['reference'] !== '' || $a['placeholder_values'] !== '{}' || $a['reason'] !== ''
+        || $a['test_to'] !== '' || $a['anonymized_at'] === null || $a['state'] !== $b['state'] || $a['excluded_reason'] !== $b['excluded_reason']
+        || $a['language'] !== $b['language'] || $a['outbox_source'] !== $b['outbox_source'] || $a['created_at'] !== $b['created_at']) {
+        $anonBad[] = $id;
+    }
+}
+check('D3 the old send R1: every row but the pending one ANONYMISED — e-mail anonymized-<id>@invalid, name / reference / values / reason / test_to emptied, anonymized_at set; state, excluded reason («pausiert»), language, outbox source, created_at kept; the test row too',
+    $res->isDone() && $anonBad === [] && ($after1[$idOf($before1, 'ruth@example.org')]['excluded_reason'] ?? '') === 'pausiert'
+    && ($after1[$testId]['state'] ?? '') === 'test', json_encode([$res->getNote(), $anonBad]));
+check('D4 the COUNTS stay: countByState / countOf of R1 as before, the newsletter rows R1–R4 untouched (state, sent_at, closed_at)',
+    $recR->countByState($r1) === $counts1 && $recR->countOf($r1) === 4 && [$nlRow($r1), $nlRow($r2), $nlRow($r3), $nlRow($r4)] === $nlBefore,
+    json_encode([$recR->countByState($r1), $counts1]));
+check('D5 a PENDING row is never touched (a re-send puts its row back before the newsletter reopens — the condition sits in the UPDATE)',
+    ($after1[$rolfId] ?? []) === ($before1[$rolfId] ?? null));
+check('D6 untouched: the YOUNG send R2 (11 months) and the RUNNING send R3 (`sending` — a re-send in flight, although its sent_at is 13 months old)',
+    [$snap($r2), $snap($r3)] === $snaps);
+$after4 = $snap($r4);
+check('D7 R4, closed before it was ever `sent`: its end is closed_at — both rows anonymised, state `failed` kept',
+    // array_values: $after4 is keyed by recipient id, array_unique keeps the first key.
+    count($after4) === 2 && array_values(array_unique(array_map(static fn(array $r): bool => $r['anonymized_at'] !== null && str_ends_with($r['email'], '@invalid') && $r['state'] === 'failed', $after4))) === [true],
+    json_encode(array_map(static fn(array $r): array => [$r['state'], $r['email'], $r['anonymized_at'] !== null], array_values($after4))));
+check('D8 the job note names what it did (6 rows of 2 newsletters: R1 without its pending row, R4); the suppression list, the subscribers and the outbox are NOT touched (their own lifecycles)',
+    str_starts_with($res->getNote(), '6 recipient row(s) of 2 newsletter(s) anonymised') && $others() === $othersBefore, $res->getNote());
+$suppBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression');
+$unsAnswer  = $unsR->unsubscribe($ritaUnsub);
+check('D9 the UNSUBSCRIBE link of an anonymised row resolves to nothing — the page answers «Link ungültig» (`invalid`), nothing written; its recipient link too; the young send\'s link still works',
+    $unsR->resolve($ritaUnsub) === null && $unsAnswer === Unsubscriptions::INVALID && $apiR->resolveToken($ritaLink) === null
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression') === $suppBefore && $unsR->resolve($janaUnsub) !== null, (string) $unsAnswer);
+$resendRefused = caught(fn() => $sR->resend($entity($r1), $ohneId, 'max.muster', 'ohne@example.org'), SendRefused::class);
+check('D10 a RE-SEND of an anonymised failed row is refused naming it; requeue() refuses it in the UPDATE itself; the row stays anonymised and failed',
+    $resendRefused instanceof SendRefused && in_array(NewsletterSending::ANONYMIZED, $resendRefused->problems, true)
+    && $recR->requeue($ohneId, "newsletter:{$r1}/{$ohneId}/9") === false
+    && ($snap($r1)[$ohneId]['state'] ?? '') === 'failed' && ($snap($r1)[$ohneId]['email'] ?? '') === "anonymized-{$ohneId}@invalid");
+$db->update('newsletter_recipient', ['state' => 'sent'], ['id' => $rolfId]);
+$res2 = $retain();
+$wholeAfter2 = $whole();
+$res3 = $retain();
+check('D11 IDEMPOTENT: once rolf\'s row is settled the next pass anonymises exactly it (1 row of 1 newsletter); a further pass changes nothing (0 of 0, the table as it was)',
+    str_starts_with($res2->getNote(), '1 recipient row(s) of 1 newsletter(s)') && ($snap($r1)[$rolfId]['email'] ?? '') === "anonymized-{$rolfId}@invalid"
+    && $res3->isDone() && str_starts_with($res3->getNote(), '0 recipient row(s) of 0 newsletter(s)') && $whole() === $wholeAfter2,
+    json_encode([$res2->getNote(), $res3->getNote()]));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

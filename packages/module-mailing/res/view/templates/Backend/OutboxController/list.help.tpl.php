@@ -44,4 +44,4 @@
 <p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte (Erstellt, Empfänger, Betreff, Quelle); ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. <strong>Quelle</strong> sagt, welcher Teil des Systems die E-Mail ausgelöst hat (z.B. <code>invoice:123</code> = Rechnung), <strong>Versuche</strong> wie oft das System sie schon zu senden versucht hat. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
 
 <h3>Noch nicht verfügbar</h3>
-<p>Newsletter und Serien-E-Mails an viele Empfänger gibt es noch nicht — folgt. Der Postausgang zeigt nur, was das System selbst verschickt; E-Mails aus deinem eigenen Mailprogramm stehen nicht hier.</p>
+<p>Ein Newsletter (sofern das Newsletter-Modul installiert ist) steht hier mit einer Zeile pro Empfänger. Der Postausgang zeigt nur, was das System selbst verschickt; E-Mails aus deinem eigenen Mailprogramm stehen nicht hier.</p>

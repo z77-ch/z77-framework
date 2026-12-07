@@ -89,6 +89,9 @@ final class NewsletterSending
     public const OUTBOX_FAILED = 'Zustellung fehlgeschlagen';
     public const OUTBOX_GONE   = 'Zustellung unbekannt — der Eintrag im Postausgang fehlt.';
 
+    /** A re-send or «Adresse sperren» of a row the retention job anonymised (decision 15). */
+    public const ANONYMIZED    = 'Der Empfänger ist anonymisiert (Versand älter als 12 Monate) — keine Adresse mehr vorhanden.';
+
     /** The actor of what the job does on its own (a scheduled freeze uses the scheduler's name). */
     public const SYSTEM = 'system';
 
@@ -223,7 +226,7 @@ final class NewsletterSending
      * «Erneut senden» of a failed recipient — also to a CORRECTED address (the row's e-mail is
      * replaced). A new outbox row; the recipient id, and so its link and unsubscribe tokens, stay.
      *
-     * @throws SendRefused closed / not sent / the recipient is not failed / the address is taken
+     * @throws SendRefused closed / not sent / the recipient is not failed / anonymised / the address is taken
      * @throws \InvalidArgumentException not an e-mail address
      */
     public function resend(Newsletter $newsletter, int $recipientId, string $actor, ?string $correctedAddress = null, ?\DateTimeImmutable $now = null): RecipientView
@@ -234,6 +237,9 @@ final class NewsletterSending
         $row = $this->recipients()->rowOf($id, $recipientId);
         if ($row === null || $row['view']->state !== RecipientView::STATE_FAILED) {
             throw new SendRefused(['Nur ein fehlgeschlagener Empfänger kann erneut gesendet werden.']);
+        }
+        if ($row['anonymized']) {
+            throw new SendRefused([self::ANONYMIZED]);
         }
         $address = null;
         if ($correctedAddress !== null && trim($correctedAddress) !== '' && mb_strtolower(trim($correctedAddress)) !== mb_strtolower($row['view']->email)) {

@@ -35,4 +35,4 @@
 </ul>
 
 <h4>Noch nicht verfügbar</h4>
-<p>Ein <strong>Newsletter</strong> (eine E-Mail an viele Empfänger) ist noch nicht gebaut — folgt. Ein Dokument aus der Dokumentablage lässt sich noch nicht direkt per E-Mail senden.</p>
+<p>Ein <strong>Newsletter</strong> (eine E-Mail an viele Empfänger) wird unter Newsletter › Newsletter geschrieben, sofern das Newsletter-Modul installiert ist; jede Empfänger-Mail geht durch den Postausgang. Ein Dokument aus der Dokumentablage lässt sich noch nicht direkt per E-Mail senden.</p>

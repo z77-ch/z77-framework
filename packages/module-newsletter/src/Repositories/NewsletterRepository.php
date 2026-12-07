@@ -86,6 +86,22 @@ class NewsletterRepository extends DoctrineRepository
     }
 
     /**
+     * The retention job's work (decision 15): newsletters `sent` or `closed` whose send ENDED at or
+     * before $endedBefore — `sent_at`, else `closed_at` (closed before it was ever `sent`) — and that
+     * still hold a recipient row not anonymised. A newsletter `sending` (a re-send in flight) never.
+     *
+     * @return list<int> the oldest id first
+     */
+    public function retentionDueIds(\DateTimeImmutable $endedBefore): array
+    {
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT n.id FROM ' . self::TABLE . ' n WHERE n.state IN (?, ?) AND COALESCE(n.sent_at, n.closed_at) <= ?'
+            . ' AND EXISTS (SELECT 1 FROM newsletter_recipient r WHERE r.newsletter_id = n.id AND r.anonymized_at IS NULL) ORDER BY n.id',
+            [NewsletterView::STATE_SENT, NewsletterView::STATE_CLOSED, $endedBefore->format(self::DATETIME)]
+        ));
+    }
+
+    /**
      * «Wie letzter Newsletter» of a source (F-24, owner 2026-12-05): the newest newsletter (by id —
      * the order of creation) of this source whose SEND HAS STARTED — `send_started_at` set, the
      * freeze claimed; it is never reset, so a sent, aborted, closed or still sending newsletter

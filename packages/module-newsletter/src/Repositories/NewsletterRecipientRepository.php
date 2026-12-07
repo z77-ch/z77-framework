@@ -5,6 +5,7 @@ namespace Z77\Module\Newsletter\Repositories;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
+use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
@@ -25,6 +26,10 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  * The recipient row's `outbox_source` is the source of its CURRENT outbox attempt: '' until it is
  * first queued (the job derives `newsletter:<id>/<recipientId>`), the source of a re-send attempt
  * once one is asked for ({@see requeue()}). Doctrine-only.
+ *
+ * RETENTION (decision 15, the job `newsletter-retention`): {@see anonymize()} clears the people of a
+ * send that ended more than 12 months ago; an anonymised row is never queued again
+ * ({@see requeue()}) and opens no token ({@see tokenRow()}).
  */
 class NewsletterRecipientRepository extends DoctrineRepository
 {
@@ -76,7 +81,7 @@ class NewsletterRecipientRepository extends DoctrineRepository
      * The rows of a newsletter in $states as the database has them now, in id order.
      *
      * @param list<string> $states never `test`
-     * @return list<array{view: RecipientView, reason: string, outboxSource: string}>
+     * @return list<array{view: RecipientView, reason: string, outboxSource: string, anonymized: bool}>
      */
     public function rowsIn(int $newsletterId, array $states, int $limit = 0): array
     {
@@ -84,7 +89,7 @@ class NewsletterRecipientRepository extends DoctrineRepository
         if ($states === []) {
             return [];
         }
-        $sql = 'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source FROM '
+        $sql = 'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source, anonymized_at FROM '
             . self::TABLE . ' WHERE newsletter_id = ? AND state IN (?) ORDER BY id';
         $params = [$newsletterId, $states];
         $types  = [ParameterType::INTEGER, ArrayParameterType::STRING];
@@ -97,11 +102,11 @@ class NewsletterRecipientRepository extends DoctrineRepository
         return array_map(self::row(...), $this->connection()->fetchAllAssociative($sql, $params, $types));
     }
 
-    /** @return array{view: RecipientView, reason: string, outboxSource: string}|null one recipient row (never a test row) */
+    /** @return array{view: RecipientView, reason: string, outboxSource: string, anonymized: bool}|null one recipient row (never a test row) */
     public function rowOf(int $newsletterId, int $recipientId): ?array
     {
         $row = $this->connection()->fetchAssociative(
-            'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source FROM '
+            'SELECT id, newsletter_id, email, name, language, reference, placeholder_values, excluded_reason, state, reason, outbox_source, anonymized_at FROM '
             . self::TABLE . ' WHERE id = ? AND newsletter_id = ? AND state <> ?',
             [$recipientId, $newsletterId, RecipientView::STATE_TEST]
         );
@@ -177,7 +182,8 @@ class NewsletterRecipientRepository extends DoctrineRepository
     /**
      * A re-send: `failed → pending` with the source of the NEW outbox attempt, optionally to a
      * corrected address (the row's e-mail is replaced — the recipient id, and so every token of
-     * it, stays).
+     * it, stays). Never an ANONYMISED row (decision 15): its address is a filler — the condition
+     * sits in the UPDATE, so a re-send racing the retention job cannot queue one.
      */
     public function requeue(int $id, string $nextOutboxSource, ?string $email = null): bool
     {
@@ -188,7 +194,58 @@ class NewsletterRecipientRepository extends DoctrineRepository
             $params[] = mb_substr(trim($email), 0, NewsletterRecipient::EMAIL_LENGTH);
         }
 
-        return $this->transition($set, $params, 'id = ? AND state = ?', [$id, RecipientView::STATE_FAILED]);
+        return $this->transition($set, $params, 'id = ? AND state = ? AND anonymized_at IS NULL', [$id, RecipientView::STATE_FAILED]);
+    }
+
+    // ── retention (decision 15) ──────────────────────────────────────────
+
+    /**
+     * Anonymises up to $limit rows of ONE newsletter whose send ENDED at or before $endedBefore
+     * (the job `newsletter-retention`): the e-mail becomes the per-row filler
+     * `anonymized-<id>@invalid` (the unique key newsletter + e-mail + reference + test_to still
+     * holds), name, reference, placeholder values, `reason` (it can quote the address — «Ungültige
+     * Empfängeradresse «…»», the outbox's SMTP error) and a test row's `test_to` are emptied,
+     * `anonymized_at` is set. Kept: id, state, `excluded_reason` (what the send relied on, addendum
+     * 2026-12-06 (2) point 3), language, `outbox_source`, `created_at` — the counts per state stay.
+     *
+     * «Ended» = `sent_at` (every outbox row terminal, the FIRST time — a re-send never moves it),
+     * else `closed_at` (closed before it was ever `sent`); only newsletters `sent` or `closed`, never
+     * one `sending` (a re-send or «Versand fortsetzen» in flight). A `pending` row is never touched:
+     * a re-send puts its row back to `pending` BEFORE the newsletter is reopened, and both conditions
+     * sit in the one UPDATE, so the job and a re-send cannot both win. Test rows of the newsletter
+     * are anonymised with it. Idempotent: an anonymised row is not selected again.
+     *
+     * @return int rows anonymised (fewer than $limit = this newsletter is done)
+     */
+    public function anonymize(int $newsletterId, \DateTimeImmutable $endedBefore, \DateTimeImmutable $now, int $limit): int
+    {
+        $ended = 'EXISTS (SELECT 1 FROM newsletter n WHERE n.id = ' . self::TABLE . '.newsletter_id AND n.state IN (?, ?)'
+            . ' AND COALESCE(n.sent_at, n.closed_at) <= ?)';
+        $endedParams = [NewsletterView::STATE_SENT, NewsletterView::STATE_CLOSED, $endedBefore->format('Y-m-d H:i:s')];
+        $ids = array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT id FROM ' . self::TABLE . " WHERE newsletter_id = ? AND anonymized_at IS NULL AND state <> ? AND {$ended} ORDER BY id LIMIT ?",
+            array_merge([$newsletterId, RecipientView::STATE_PENDING], $endedParams, [max(1, $limit)]),
+            [ParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER]
+        ));
+        if ($ids === []) {
+            return 0;
+        }
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException(
+                'Newsletter recipients: refused to anonymise — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.'
+            );
+        }
+        try {
+            return (int) $this->connection()->executeStatement(
+                'UPDATE ' . self::TABLE . " SET email = CONCAT('anonymized-', id, '@invalid'), name = '', reference = '', placeholder_values = '{}',"
+                . " reason = '', test_to = '', anonymized_at = ? WHERE id IN (?) AND anonymized_at IS NULL AND state <> ? AND {$ended}",
+                array_merge([$now->format('Y-m-d H:i:s'), $ids, RecipientView::STATE_PENDING], $endedParams),
+                [ParameterType::STRING, ArrayParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING]
+            );
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
     }
 
     /**
@@ -205,7 +262,7 @@ class NewsletterRecipientRepository extends DoctrineRepository
 
     // ── internals ────────────────────────────────────────────────────────
 
-    /** @return array{view: RecipientView, reason: string, outboxSource: string} */
+    /** @return array{view: RecipientView, reason: string, outboxSource: string, anonymized: bool} */
     private static function row(array $r): array
     {
         $values = json_decode((string) $r['placeholder_values'], true);
@@ -224,6 +281,7 @@ class NewsletterRecipientRepository extends DoctrineRepository
             ),
             'reason'       => (string) $r['reason'],
             'outboxSource' => (string) $r['outbox_source'],
+            'anonymized'   => ($r['anonymized_at'] ?? null) !== null,
         ];
     }
 

@@ -41,4 +41,4 @@
 <p>Den Abschluss setzt die E-Mail selbst: «Diese Nachricht wurde maschinell erstellt. Fragen beantwortet gerne:» mit Name, E-Mail und Telefon des Absenders («Senden als») und die Firmenadresse. Der Beleg geht als PDF mit. Eine Änderung gilt für E-Mails, die ab jetzt gesendet werden — schon eingereihte behalten ihren Text.</p>
 
 <h3>Noch nicht verfügbar</h3>
-<p>Ein <strong>Newsletter</strong> (eine E-Mail an viele Empfänger) ist noch nicht gebaut — folgt.</p>
+<p>Ein <strong>Newsletter</strong> (eine E-Mail an viele Empfänger) wird unter Newsletter › Newsletter geschrieben und versendet, sofern das Newsletter-Modul installiert ist. Er geht mit derselben Absenderadresse und über denselben Postausgang wie alle anderen E-Mails.</p>

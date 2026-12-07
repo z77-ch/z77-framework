@@ -16,6 +16,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-newsletter:** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren»)
+  anonymises the recipient rows of every newsletter whose send ended more than 12 months ago — the
+  counts stay, address, name and values go, their links open nothing. Ships without a schedule:
+  switch it on in Service › Jobs.
+
 - **module-order:** the quote and the order confirmation name their payment terms — the fact
   «Konditionen» with the terms' label («30 Tage netto»), and the terms' document text under the
   total when one is set (Stammdaten › Zahlungskonditionen), as on the invoice.

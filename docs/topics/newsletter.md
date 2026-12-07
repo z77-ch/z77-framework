@@ -69,6 +69,7 @@ SOURCE=/packages/module-newsletter/src/Mail/MailSetup.php
 SOURCE=/packages/module-newsletter/src/Sending/NewsletterSending.php
 SOURCE=/packages/module-newsletter/src/Sending/SendCheck.php
 SOURCE=/packages/module-newsletter/src/Jobs/NewsletterJob.php
+SOURCE=/packages/module-newsletter/src/Jobs/NewsletterRetentionJob.php
 SOURCE=/packages/module-newsletter/src/Editing/NewsletterDrafts.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientTokens.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientResolver.php
@@ -123,6 +124,7 @@ SOURCE=/docs/03-development/newsletter-sources-bauplan.md
 - **Tokens are derived, never stored:** `{recipientId}.{base64url HMAC-SHA256(secret, purpose|id)}`, purposes `link`, `unsubscribe`, `test`; the preview's transient recipient (id 0) carries the inert `vorschau`. Recipient links live until `close()` / `links_until`; the unsubscribe link as long as the recipient row. An anonymised row resolves to null.
 - **Test mail** goes at once through `Mailer` (test row, `test` tokens, subject prefix). **Mail redirect:** a send from a non-production door (`MailDoor`) is stamped `redirect_to` at the click — a test send (`isTest`); without `redirectAllTo` it is refused.
 - **Outbox source** per recipient `newsletter:<id>/<recipientId>`, a re-send `…/<recipientId>/<n>`; queueing is idempotent (sources `deliveriesOf()` already knows are only marked). Chunk pacing: a newsletter queues only while fewer than `OutboxSettings::batchSize` of its mails wait.
+- **Retention (decision 15):** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren», `Jobs\NewsletterRetentionJob`, NO schedule — the operator switches it on) anonymises every recipient row, test rows included, of a newsletter `sent` / `closed` whose send ended (`sent_at`, else `closed_at`) more than 12 months ago (`RETENTION_MONTHS`, a constant): e-mail `anonymized-<id>@invalid`, name / reference / values / `reason` / `test_to` emptied, `anonymized_at` set; state and `excluded_reason` stay, so the counts do. Never a newsletter `sending`, never a `pending` row (both conditions in the one UPDATE — a re-send cannot race it). Batches of 500, `again()` when the budget ends; idempotent. Its tokens resolve to null (the unsubscribe page: 404 «Link ungültig»), a re-send and «Adresse sperren» refuse it. Untouched: the suppression list, the subscribers, a draft's manual exclusions, the outbox rows (MAILING-RETENTION-001).
 - **Events** (`newsletterListeners`, one `handle(NewsletterEvent)`): `recipients-frozen` (after the rows commit, BEFORE `sending` — guaranteed before the first render), `queued`, `sent` (once), `closed`, `unsubscribed`. Announced after commit; a throwing listener is logged and stops nothing.
 
 ## flow
@@ -172,17 +174,18 @@ job `newsletter` (every:1m) per sending newsletter:
 - When a project overrides the layout `emails/newsletter` → MUST keep the unsubscribe foot link on `marketing` mails and the logo slot; MUST NOT expect a new layout variable (the layout receives `$kind`, no `$basis`)
 - When adding a column or migration to the newsletter tables → MUST be expand-only (`next` and `current` share the database; an older release keeps inserting rows); MUST NOT drop or tighten a column in the same release
 - When a project registers a contact role that is no customer relationship (a prospect) and implements `Roles\ListsContacts` → MUST answer `provesCustomer()` false
+- When code reads or acts on a frozen recipient row → MUST expect it anonymised once its send ended more than 12 months ago (`anonymized_at` set, the e-mail a filler) and MUST NOT queue, re-send or block such a row; when anonymising → MUST go through `NewsletterRecipientRepository::anonymize()` (never a newsletter `sending`, never a `pending` row); MUST NOT touch the suppression list or the subscribers from the retention job — they have their own lifecycle
 
 ## known issues
 
 - **NEWSLETTER-SENDER-001**: don't assume a newsletter is signed by a sender identity («Senden als») — the column exists and a copy carries it over, but the window offers no field to choose one; every newsletter goes out without, from the installation's `fromAddress` (mail.md «sender identities»).
-- **NEWSLETTER-RETENTION-001**: don't assume recipient rows are anonymised after 12 months (ADR-062 decision 15) — `newsletter_recipient.anonymized_at` exists and an anonymised row resolves to null, but no retention job is built or registered.
+- **NEWSLETTER-RETENTION-001** — resolved 2026-12-07: the job `newsletter-retention` anonymises the recipient rows 12 months after the send ended (mental model «Retention»). Don't assume it runs on an installation: it ships without a schedule (it removes data, jobs.md) — until an operator sets one in Service › Jobs, rows are kept. Don't assume the people of an old send are gone from the database either: the outbox rows still hold address and body (MAILING-RETENTION-001), a draft's manual exclusions keep their addresses.
 - **NEWSLETTER-TABCOUNT-001**: don't assume the tab count «Empfänger n» follows the form — the region follows source, Art and parameters live, the tab label shows the STORED list's count until «Speichern» or a switch toggle.
 - **NEWSLETTER-F23**: don't assume the block picker knows which source a block needs — a project block that needs a source parameter can be added to any newsletter; the test mail then refuses «nicht versendbar: Block n (…)» (correct but late).
 - **NEWSLETTER-COLUMNS-001**: don't assume a new «Spalten» block shows its two columns — it starts with no rows, the operator clicks «+ Eintrag» twice (pre-filled rows would change the shared block editor; owner's call).
 - **NEWSLETTER-ONECLICK-001**: don't assume the RFC 8058 one-click has been seen working in a real mail client — it is proved on the real stack by the harness (section H), never with Gmail / Outlook / Apple Mail against a deployed installation.
 - **NEWSLETTER-ORIGIN-001**: don't assume «Herkunft» on the Sperrliste tells the unsubscribe page from the one-click — neither is stored (origin `newsletter:<id>` for both; `backend` for «Abmelden …» in the backend).
-- **NEWSLETTER-HELP-001**: don't trust three help texts outside this module — `module-backend` `Service/EmailSettingsController/list.help`, `module-mailing` `Backend/Guide/emailFlow.help` and `Backend/OutboxController/list.help` still say the newsletter is «noch nicht gebaut».
+- **NEWSLETTER-HELP-001** — resolved 2026-12-07: the three help texts outside this module (`module-backend` `Service/EmailSettingsController/list.help`, `module-mailing` `Backend/Guide/emailFlow.help` and `Backend/OutboxController/list.help`) said «noch nicht gebaut — folgt»; they now name Newsletter › Newsletter «sofern das Newsletter-Modul installiert ist» and that every recipient mail goes through the outbox.
 - Layout limits (no `<style>`): the columns never stack on a phone; a third column is not offered; the recipient name does not reach `To:` (MAILING-NAME-001).
 - A project's own pause of a membership (ADR-038) is unknown to the source «Members» — a project that must leave paused members out registers its own source.
 - The job runs from `current`: a full send triggered on `next` before `current` contains the module is not picked up (ADR-062 consequences).
@@ -196,10 +199,9 @@ job `newsletter` (every:1m) per sending newsletter:
 - **Owner's look at the screens** (release point B of newsletter-bauplan) and the board deviations listed there (menu sort 3 vs board 4, state pill in the action row, «Löschen …» only from the list's ⋮, chooser shows the newest 50 without search).
 - **R4 — wording check** of the three Art labels, the two reasons and the advertising foot line by the owner (his call: a lawyer) — the foot line decided 2026-12-06, the rest not recorded as checked.
 - **«Senden als» selectable** in the window (NEWSLETTER-SENDER-001).
-- **Retention job** (decision 15, NEWSLETTER-RETENTION-001): anonymise recipient rows 12 months after the send, shipped without a schedule.
+- **Per installation — switch on `newsletter-retention`** (Service › Jobs › «Zeitplan setzen», e.g. `weekly@mon,03:30`): the operator's step; nothing anonymises before it.
 - **Tab count «Empfänger n»** following the form (NEWSLETTER-TABCOUNT-001).
 - **F-23** (low): a block declares the source / parameter it needs, the editor warns when it is added.
-- **Help texts** of module-backend / module-mailing that still say «noch nicht gebaut» (NEWSLETTER-HELP-001).
 - **Deferred by the owner (2026-12-06, «später»):** `Source\ChecksBasis` (a source's own refusal sentence for an Art, additive); the config switch `memberSource.basis` (`customer` for members who are customers).
 - **Later (not v1):** topics / lists for subscribers (Q6); public sign-up with double opt-in (the only way to take back an unsubscribe); a member consent at registration (→ `opt_in`); a consent history; `cards` block; stacking / three columns; bounce mailbox; outbox priority; name in `To:` (G7); a general header API; language variants; several sends of one newsletter; a column «Art» on the list.
 

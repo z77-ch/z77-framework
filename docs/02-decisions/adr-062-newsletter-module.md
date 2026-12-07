@@ -488,3 +488,24 @@ switch `memberSource.basis` is deferred (bauplan §8.3 question 2). A project's 
 Stage 6 of both build plans: the area's current state, rules, known issues and pendenzen are in
 [`newsletter.md`](../topics/newsletter.md) from now on; this record keeps the decisions. Nothing
 decided here changes.
+
+## Addendum 2026-12-07 (4) — decision 15 built: the job `newsletter-retention`
+
+NEWSLETTER-RETENTION-001 (framework session; details the decision left open, simplest safe choice
+each — the owner may change them):
+
+1. **The job** `newsletter-retention` («Newsletter-Empfänger anonymisieren»,
+   `Jobs\NewsletterRetentionJob`) ships WITHOUT a schedule, as decided; the operator switches it on.
+2. **«12 months after sending»** is measured from `sent_at` (every outbox row terminal the first
+   time; a re-send never moves it), else `closed_at` for a newsletter closed before it was ever
+   `sent`. Only newsletters `sent` or `closed`; a newsletter `sending` (a re-send or «Versand
+   fortsetzen» in flight) and a `pending` row are never touched. The window is a constant
+   (`RETENTION_MONTHS` = 12), not a config key.
+3. **What goes, what stays:** every row of the newsletter, test rows included, gets the e-mail
+   filler `anonymized-<id>@invalid` and loses name, reference, values, `reason` (it can quote the
+   address) and `test_to`; state, `excluded_reason`, language, outbox source and `created_at` stay —
+   the counts per state stay. The suppression list, the subscribers, a draft's manual exclusions
+   and the outbox rows are not touched (the outbox's own retention is MAILING-RETENTION-001).
+4. **An anonymised row** opens no token (as decided in stage 4: the unsubscribe page answers «Link
+   ungültig»), is never queued again (`requeue()` refuses it in the UPDATE) — «Erneut senden» and
+   «Adresse sperren» refuse it with a sentence.
