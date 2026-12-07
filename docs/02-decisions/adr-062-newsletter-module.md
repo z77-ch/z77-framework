@@ -456,3 +456,18 @@ newsletter.
    The wording of the three labels, the two reasons and the foot line is checked once by the owner
    (his call: by a lawyer) before stage 1 ships. **R5** (for the contact source, stage 3): two
    contacts sharing one address are ONE recipient — the strongest basis, then the lowest id.
+
+## Addendum 2026-12-07 — the source «Kontakte» (owner decisions Q2, Q4 of 2026-12-06)
+
+Stage 3 of `newsletter-sources-bauplan.md`. **Decision 14 S4 («Kontakte» later) is built:**
+`Source\ContactSource` (key `contacts`) lives in this module, optional — module-contact is a
+composer `suggest`, never a `require`, and never depends on this module (Q4). The config entry is a
+literal; the internal interface `Source\OptionalSource::available()` (installed AND registered, the
+`LogoDrive` pattern) is asked by `RecipientSources` BEFORE the entry's checks, and an unavailable
+source is skipped (a stored `source_key` then reads as an unknown source). One parameter «Rolle»
+(«Alle Kontakte» or a registered `contactRoles` entry implementing `ListsContacts`); inactive
+contacts never; the address chain «Newsletter» → main → `contact.email`, none → excluded «keine
+E-Mail-Adresse»; the basis per contact: a recorded consent → `opt_in`, else a role whose
+`provesCustomer()` is true (Q2: an active debtor OR creditor profile) → `customer`, else `none`;
+**R5** (addendum (2) point 9) applied in the source. A new draft starts as «Werbung mit
+Einwilligung» (`kind()` = marketing). Cost: 2 queries + at most one per listing role.

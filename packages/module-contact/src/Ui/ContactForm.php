@@ -149,13 +149,30 @@ final class ContactForm
         return array_values(array_unique($languages));
     }
 
-    /** The contact's own fields of a posted form, cleaned; `active` has its own switch and never comes from a form. */
+    /**
+     * The contact's own fields of a posted form, cleaned; `active` has its own switch and never comes from a form.
+     * The consent time arrives as the `datetime-local` string (`2026-12-06T14:30`) and leaves as the object the
+     * entity takes; '' — or a value that is no such minute (a browser posts none) — is null, so the service's rule
+     * applies (a source without a time gets now).
+     */
     public static function contactValues(array $body): array
     {
         $values = BodyCleaner::cleanFor(Contact::class, $body);
         unset($values['active']);
+        if (array_key_exists('newsletter_consent_at', $values)) {
+            $values['newsletter_consent_at'] = self::minute($values['newsletter_consent_at']);
+        }
 
         return $values;
+    }
+
+    /** A posted `datetime-local` value (`Y-m-d\TH:i`, seconds tolerated and dropped) as the minute it names, or null. */
+    private static function minute(mixed $value): ?\DateTimeImmutable
+    {
+        $value = is_string($value) ? substr(trim($value), 0, 16) : '';
+        $at    = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value);
+
+        return $at !== false && $at->format('Y-m-d\TH:i') === $value ? $at : null;
     }
 
     /** The address block of a posted form: `address_first_name` → `first_name`, …, cleaned for {@see Address}. */

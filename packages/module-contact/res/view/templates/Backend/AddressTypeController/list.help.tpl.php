@@ -14,4 +14,4 @@
     <li><strong>Bezeichnung</strong> — was die Auswahl und die Kontaktliste zeigen; jederzeit änderbar.</li>
     <li><strong>Aktiv</strong> — ein deaktivierter Typ wird für neue Adressen nicht mehr angeboten; bestehende Adressen behalten ihn. Gelöscht wird ein Typ nie.</li>
 </ul>
-<p>Ein neuer Typ aus einer späteren Version kommt nicht von selbst in eine bestehende Installation: er wird hier angelegt (z.B. Code <code>newsletter</code>, Bezeichnung «Newsletter»). <strong>Noch nicht verfügbar:</strong> der Newsletter-Versand — folgt.</p>
+<p>Ein neuer Typ aus einer späteren Version kommt nicht von selbst in eine bestehende Installation: er wird hier angelegt (z.B. Code <code>newsletter</code>, Bezeichnung «Newsletter»). Ein Newsletter an Kontakte geht an die Adresse vom Typ <code>newsletter</code>, sonst an die Hauptadresse — fehlt der Typ, gilt die Hauptadresse.</p>

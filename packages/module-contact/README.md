@@ -14,7 +14,8 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 ## What it does
 
 - **Entities** (Doctrine, tables `contact`, `address`, `contact_address`): `Contact` (kind,
-  company, first / last name, language, e-mail, phone, active), `Address` (salutation, title,
+  company, first / last name, language, e-mail, phone, active, the newsletter consent — source and
+  time), `Address` (salutation, title,
   first name, name, address row, street, house number, zip, city, country, e-mail, phone,
   «Briefanrede» — the greeting of a mail to this address), `ContactAddress` (the typed link with
   an optional title; two links may share one address row).
@@ -32,7 +33,10 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 - **Building blocks for other modules**: `Ui\ContactForm` and the partials `_contactFields`,
   `_addressFields`, `_address` (the «new contact» form another module embeds — e.g. debtor's
   «+ Kontakt»), and the **contact-role registry** (`Roles\ContactRoles`, config key
-  `contactRoles` → a class implementing `Roles\ContactRoleInterface`).
+  `contactRoles` → a class implementing `Roles\ContactRoleInterface`; optionally
+  `Roles\ListsContacts` — the role's holders in one query).
+- **Read API for a mailing**: `ContactRepository::activeMailRows()`,
+  `ContactAddressRepository::mailRowsByType()` — scalar rows, one query each.
 
 ```php
 $service = new ContactService(DI::getUnifiedEntityManager());
@@ -78,7 +82,6 @@ help sits in the toolbar of each list:
 ## Not built yet
 
 - Paging the contact list (it shows the first `contactListLimit` matches and says how many match).
-- The newsletter to the «Newsletter» address (module-mailing, step 4 of the mail plan).
 - Importing a later address-type seed into an existing installation (ADR-032 import for
   `AddressType`).
 - A delete of a contact or an address type — deliberately never: both are deactivated.

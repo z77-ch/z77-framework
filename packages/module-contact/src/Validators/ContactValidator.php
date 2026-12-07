@@ -10,6 +10,8 @@ use Z77\Persistence\Validation\EntityValidator;
  * Validates a {@see Contact}. Which name part is required follows the kind:
  * an organisation needs a company, a person a last name; the other is
  * optional. Language is ISO 639-1; e-mail optional but deliverable when set.
+ * The newsletter consent: the source at most 190 characters, the time not in
+ * the future (that the two go together is `ContactService`'s rule).
  */
 class ContactValidator extends EntityValidator
 {
@@ -72,5 +74,19 @@ class ContactValidator extends EntityValidator
     public function validatePhone(string $phone): void
     {
         $this->validate('phone', 'Telefon', $phone)->maxLength(40);
+    }
+
+    /** Where the newsletter consent was given — free text; '' = no consent. */
+    public function validateNewsletterConsentSource(string $source): void
+    {
+        $this->validate('newsletter_consent_source', 'Einwilligung (woher)', $source)->maxLength(Contact::CONSENT_SOURCE_LENGTH);
+    }
+
+    /** When the consent was given — never in the future (a consent cannot be recorded ahead). */
+    public function validateNewsletterConsentAt(?\DateTimeImmutable $at): void
+    {
+        if ($at !== null && $at > new \DateTimeImmutable()) {
+            $this->addFieldError('newsletter_consent_at', 'Die Einwilligung kann nicht in der Zukunft liegen.');
+        }
     }
 }

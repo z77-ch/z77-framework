@@ -1,6 +1,6 @@
 # debtor
 
-2026-11-25
+2026-12-06
 
 ## entry
 
@@ -337,6 +337,7 @@ SOURCE=/packages/module-debtor/src/Dashboard/DebtorDashboard.php
   - **The customer number of a deleted profile is NOT reused**: `customer` is never lowered, the number stays a gap (DOCTRINE-NR: a range only counts up; a number once drawn is never handed out again — even one that was printed nowhere yet). Switching the same contact on again draws a NEW number.
   - **Compatible with ADR-043 decision 19 and the correction principle**: the decision forbids deleting referenced MASTER-DATA rows (file-based types); a debtor profile with no document references nothing and is referenced by nothing (`debtor_profile` is the referencing side, documents reference the CONTACT) — deleting it leaves no reference dangling, and the correction principle is about issued documents, of which there are none. No ADR is changed.
   - **Race «off» vs. a first draft** (lock pair): `delete()` locks the profile row EXCLUSIVE (`DebtorProfileRepository::lockForContact()`), then counts the documents with a locking read (`FOR UPDATE`); `InvoicingService::invoice()` locks the row of an EXISTING profile SHARED before it inserts the document (lock order profile row → invoice rows). Whichever comes second waits and sees the other's result: the delete counts the new draft and refuses, or the draft finds no profile and is refused `no-debtor-profile` — never a document without a profile.
+  - **As a list** (2026-12-06, `newsletter-sources-bauplan.md` stage 2): the role also implements module-contact's optional `Roles\ListsContacts` — `contactIds()` = the contacts with an ACTIVE profile (`DebtorProfileRepository::activeContactIds()`, one query), `provesCustomer()` = true (owner Q2: an active profile is enough, no booked invoice — an offer may come first). Used by the newsletter's contact source (stage 3): the filter «Rolle» and the basis «Werbung an Kunden».
   - **Where the switch appears**: the contact dialog of `/backend/contact/contact` — «Bearbeiten» (acts at once, answered in place) and «Kontakt anlegen» (a field, applied AFTER the contact is saved; a refusal leaves the saved contact and says why in the flash). NOT in the «+ Kontakt» window of the invoice editor: its save answers «Debitor anlegen» (since 2026-10-18; until then the first draft opened the profile, `invoice(openProfile: true)` — removed 2026-10-19) — a switch there would duplicate that path.
 
 ### File-based master data (three types, one rule set)

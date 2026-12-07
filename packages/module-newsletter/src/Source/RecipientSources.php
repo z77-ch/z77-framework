@@ -10,7 +10,7 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  *
  * ```php
  * // newsletterConfig.inc.php (the built-in one)
- * 'newsletterSources' => ['subscribers' => SubscriberSource::class],
+ * 'newsletterSources' => ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class],
  * // a project: override/z77/module/<its module>/src/App/Config/newsletterSourcesConfig.inc.php
  * return ['abo-delivery' => \Project\Newsletter\DeliverySource::class];
  * ```
@@ -19,6 +19,10 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  * a kebab key, a class implementing {@see RecipientSource} with a no-arg constructor, and no key
  * declared by two different classes — which source would win is not a question for the boot
  * order. A source's `kind()` is checked when it is first used.
+ *
+ * A built-in source that reads another package ({@see OptionalSource}, e.g. `contacts`) is asked
+ * `available()` BEFORE these checks and skipped while that package is missing — its key is then
+ * simply not there (a stored one reads as an unknown source).
  */
 final class RecipientSources
 {
@@ -94,6 +98,9 @@ final class RecipientSources
             }
             if (!is_string($class)) {
                 throw new \RuntimeException("❌ {$origin}: source '{$key}' names a non-existent class: " . var_export($class, true));
+            }
+            if (is_subclass_of($class, OptionalSource::class) && !$class::available()) {
+                continue;   // its other package is missing: no source, not an error (§4.3 of the sources plan)
             }
             ModuleDeclarations::assertInstantiable($class, RecipientSource::class, $origin, "source '{$key}'");
             if (isset($this->classes[$key]) && $this->classes[$key] !== $class) {

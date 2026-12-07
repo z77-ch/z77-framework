@@ -67,6 +67,19 @@ class DebtorProfileRepository extends DoctrineRepository
     }
 
     /**
+     * The contacts with an ACTIVE debtor profile, ascending — the role «Debitor» as a list
+     * (`DebtorContactRole::contactIds()`, contact.md `ListsContacts`). ONE query. Doctrine-only (SQL).
+     *
+     * @return list<int>
+     */
+    public function activeContactIds(): array
+    {
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT contact_id FROM debtor_profile WHERE active = 1 ORDER BY contact_id'
+        ));
+    }
+
+    /**
      * One page of the CUSTOMER PICKER (owner 2026-10-15): the parties a NEW document may be
      * written to — active contacts that are an ACTIVE debtor or no debtor yet (D9: the profile
      * opens with the first booking; a contact whose profile is deactivated is no choice) — that

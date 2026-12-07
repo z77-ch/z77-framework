@@ -7,6 +7,7 @@ use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Roles\ContactRoleInterface;
 use Z77\Module\Contact\Roles\ContactRoleRefusedException;
 use Z77\Module\Contact\Roles\ContactRoleState;
+use Z77\Module\Contact\Roles\ListsContacts;
 use Z77\Module\Creditor\Entities\CreditorIban;
 use Z77\Module\Creditor\Entities\CreditorProfile;
 use Z77\Module\Creditor\Repositories\CreditorIbanRepository;
@@ -31,8 +32,12 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *           first). While an invoice names the creditor, off is REFUSED («nur deaktivieren», the
  *           debtor rule of 2026-10-12): the state says so (not switchable, with the reason) and
  *           {@see switchOff()} refuses again on the server.
+ *
+ * As a LIST ({@see ListsContacts}, newsletter-sources-bauplan.md stage 2): the contacts with an
+ * ACTIVE profile, one query; holding the role proves a customer relationship (owner 2026-12-06,
+ * Q2 — no special rule for creditors; whether that carries advertising is the operator's call).
  */
-final class CreditorContactRole implements ContactRoleInterface
+final class CreditorContactRole implements ContactRoleInterface, ListsContacts
 {
     /** What the switch says before the role is on. */
     private const NEW_SUMMARY = 'Lieferant: IBAN, UID und Standardkonto danach unter «Kreditor bearbeiten …»';
@@ -40,6 +45,16 @@ final class CreditorContactRole implements ContactRoleInterface
     public function label(): string
     {
         return 'Kreditor';
+    }
+
+    public function contactIds(): array
+    {
+        return $this->profiles()->activeContactIds();
+    }
+
+    public function provesCustomer(): bool
+    {
+        return true;
     }
 
     public function state(Contact $contact): ContactRoleState

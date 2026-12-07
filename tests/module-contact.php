@@ -26,7 +26,10 @@
  *     a contact anywhere — service, master data, backend traits;
  *   - the list search finds by company, name (either order) and e-mail;
  *   - the list limit comes from contactConfig `contactListLimit` (default
- *     200), a project override wins, anything but a positive int throws.
+ *     200), a project override wins, anything but a positive int throws;
+ *   - the newsletter consent (source + time, kept together by the service)
+ *     and the read API for a mailing (`activeMailRows()`,
+ *     `mailRowsByType()`): scalar rows, one query each.
  *
  * Run: php tests/module-contact.php
  * Needs what tests/persistence-doctrine.php needs (vendor/ with Doctrine, a
@@ -221,7 +224,7 @@ check('A1 the module\'s res/migrations is collected under Z77\\Module\\Contact\\
 check('A2 the database is empty', $tables() === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261113150000'));
+check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261206140000'));
 check('A5 contact, address, contact_address exist (plus number_range and the metadata table)', $tables() === ['address', 'contact', 'contact_address', 'number_range', MigrationsApplication::STORAGE_TABLE]);
 $allUnicode = true;
 foreach (['contact', 'address', 'contact_address'] as $table) {
@@ -236,9 +239,9 @@ check('A8 contact_address has foreign keys to address and contact — and none t
 [$code, $out] = $run(['command' => 'migrate']);
 check('A9 a second migrate is a no-op', $code === 0 && str_contains($out, 'Already at the latest version'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
-check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 3);
+check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 4);
 [$code, $out] = $run(['command' => 'status']);
-check('A11 status lists the module namespace and four executed migrations (package, the first, the address e-mail/phone, the Briefanrede)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+4\s+\|/', $out) === 1);
+check('A11 status lists the module namespace and five executed migrations (package, the first, the address e-mail/phone, the Briefanrede, the newsletter consent)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+5\s+\|/', $out) === 1);
 $addrColumns = $db->fetchAllAssociativeIndexed("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'address' AND COLUMN_NAME IN ('email', 'phone')", [$dbName]);
 $upOf = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261022160000.php'));
 check('A12 the address e-mail and phone (owner 2026-10-22, Version20261022160000, schema only): address.email VARCHAR(190) / address.phone VARCHAR(40), NOT NULL DEFAULT \'\' — every existing address reads «none»',
@@ -249,6 +252,13 @@ check('A12 the address e-mail and phone (owner 2026-10-22, Version20261022160000
 $letterColumn = $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'address' AND COLUMN_NAME = 'letter_salutation'", [$dbName]) ?: [];
 check('A13 the Briefanrede (owner 2026-11-13, Version20261113150000, schema only): address.letter_salutation VARCHAR(120) NOT NULL DEFAULT \'\' — every existing address reads «none» (the default greeting)',
     ($letterColumn['COLUMN_TYPE'] ?? '') === 'varchar(120)' && ($letterColumn['IS_NULLABLE'] ?? '') === 'NO' && in_array($letterColumn['COLUMN_DEFAULT'] ?? null, ["''", ''], true));
+$consentColumns = $db->fetchAllAssociativeIndexed("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'contact' AND COLUMN_NAME IN ('newsletter_consent_source', 'newsletter_consent_at')", [$dbName]);
+$consentUp = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261206140000.php'));
+check('A14 the newsletter consent of a contact (owner 2026-12-06, Q1, Version20261206140000, schema only): contact.newsletter_consent_source VARCHAR(190) NOT NULL DEFAULT \'\' and contact.newsletter_consent_at DATETIME NULL — every existing contact reads «no consent»; expand only',
+    ($consentColumns['newsletter_consent_source']['COLUMN_TYPE'] ?? '') === 'varchar(190)' && ($consentColumns['newsletter_consent_source']['IS_NULLABLE'] ?? '') === 'NO'
+    && in_array($consentColumns['newsletter_consent_source']['COLUMN_DEFAULT'] ?? null, ["''", ''], true)
+    && ($consentColumns['newsletter_consent_at']['COLUMN_TYPE'] ?? '') === 'datetime' && ($consentColumns['newsletter_consent_at']['IS_NULLABLE'] ?? '') === 'YES'
+    && !str_contains($consentUp, 'UPDATE') && !str_contains($consentUp, 'DROP'));
 
 
 // ── B. address types: seed, lookup, reference rule (read side) ───────────
@@ -661,6 +671,104 @@ foreach (['G6 0' => 0, 'G7 negative' => -5, 'G8 numeric string' => '50', 'G9 flo
 }
 $em13 = $wireDi();
 check('G11 the repository honours the limit it is given', count($em13->getRepository(Contact::class)->search('', 1)) === 1 && $em13->getRepository(Contact::class)->countMatching('') === $count('contact'));
+
+// ── H. newsletter consent and the read API for a mailing (newsletter-sources-bauplan.md stage 2) ─
+
+echo "H. Newsletter consent (Q1) and the mail rows\n";
+$emH  = $wireDi();
+$svcH = new ContactService($emH);
+$addr = static fn(string $name, string $email, array $more = []) => new Address($more + ['name' => $name, 'street' => 'Weg', 'house_no' => '1', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH', 'email' => $email]);
+$before = new \DateTimeImmutable();
+$meier  = new Contact(['kind' => 'person', 'first_name' => 'Vreni', 'last_name' => 'Meier', 'language' => 'de', 'email' => 'vreni@example.ch', 'newsletter_consent_source' => '  Messe Bern 2026 ']);
+$meier->addAddress(new ContactAddress($meier, 'newsletter', $addr('Meier', 'news1@example.ch', ['salutation' => 'Frau', 'title' => 'Dr.', 'first_name' => 'Vreni', 'letter_salutation' => 'Liebe Vreni'])));
+$meier->addAddress(new ContactAddress($meier, 'main', $addr('Meier', 'haupt@example.ch')));
+$meier->addAddress(new ContactAddress($meier, 'newsletter', $addr('Meier Büro', 'news2@example.ch')));
+$svcH->save($meier);
+$hRead = $wireDi()->getRepository(Contact::class)->find($meier->getId());
+check('H1 a consent source without a time gets NOW, to the minute (seconds 0, what the editor posts back); the source is trimmed; both read back from the database',
+    $hRead->getNewsletterConsentSource() === 'Messe Bern 2026' && $hRead->getNewsletterConsentAt() !== null
+    && $hRead->getNewsletterConsentAt()->format('s') === '00' && $hRead->getNewsletterConsentAt() <= new \DateTimeImmutable()
+    && $hRead->getNewsletterConsentAt()->format('Y-m-d H:i') >= $before->format('Y-m-d H:i'));
+$emH2 = $wireDi();
+(new ContactService($emH2))->update($emH2->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => new \DateTimeImmutable('2026-11-30 09:15:00')]);
+$hRow = $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]);
+check('H2 a given past time is kept as it is', $hRow['newsletter_consent_source'] === 'Telefon' && $hRow['newsletter_consent_at'] === '2026-11-30 09:15:00');
+$emH3 = $wireDi();
+(new ContactService($emH3))->update($emH3->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => '']);
+$hRow = $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]);
+check('H3 clearing the source clears the time (no consent = no time)', $hRow['newsletter_consent_source'] === '' && $hRow['newsletter_consent_at'] === null);
+$emH4 = $wireDi();
+(new ContactService($emH4))->update($emH4->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => 'Anmeldeliste', 'newsletter_consent_at' => new \DateTimeImmutable('2026-12-01 10:00:00')]);
+$emH4b = $wireDi();
+(new ContactService($emH4b))->update($emH4b->getRepository(Contact::class)->find($meier->getId()), ['phone' => '031 000 00 00']);
+check('H4 an update without the consent fields leaves the consent untouched', $db->fetchOne('SELECT newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]) === '2026-12-01 10:00:00');
+$emH5   = $wireDi();
+$future = caught(fn() => (new ContactService($emH5))->update($emH5->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_at' => new \DateTimeImmutable('+2 days')]), InvalidContactException::class);
+$long   = caught(fn() => (new ContactService($emH5))->update($emH5->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => str_repeat('x', 191)]), InvalidContactException::class);
+check('H5 refused: a consent time in the future (newsletter_consent_at), a source of 191 characters (newsletter_consent_source, 190 is the column) — nothing written',
+    $future !== null && $future->validator->hasFieldError('newsletter_consent_at') && $long !== null && $long->validator->hasFieldError('newsletter_consent_source')
+    && (new ContactValidator(new Contact(['kind' => 'person', 'last_name' => 'X', 'language' => 'de', 'newsletter_consent_source' => str_repeat('x', 190)])))->isValid()
+    && $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]) === ['newsletter_consent_source' => 'Anmeldeliste', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
+$timeOnly = new Contact(['kind' => 'organisation', 'company' => 'Ohne Adresse AG', 'language' => 'fr', 'email' => 'info@ohne.ch', 'newsletter_consent_at' => new \DateTimeImmutable('2026-01-01 08:00:00')]);
+(new ContactService($wireDi()))->save($timeOnly);
+check('H6 a time without a source is no consent — the new contact is saved without it', $db->fetchOne('SELECT newsletter_consent_at FROM contact WHERE id = ?', [$timeOnly->getId()]) === null);
+$posted = ContactForm::contactValues(['last_name' => 'X', 'newsletter_consent_source' => ' Messe ', 'newsletter_consent_at' => '2026-12-01T09:15']);
+check('H7 the form path: ContactForm::contactValues() turns the datetime-local string into the minute; \'\' and a non-minute are null (the service then applies its rule); an absent key stays absent',
+    $posted['newsletter_consent_source'] === 'Messe' && $posted['newsletter_consent_at'] instanceof \DateTimeImmutable && $posted['newsletter_consent_at']->format('Y-m-d H:i:s') === '2026-12-01 09:15:00'
+    && ContactForm::contactValues(['newsletter_consent_at' => ''])['newsletter_consent_at'] === null
+    && ContactForm::contactValues(['newsletter_consent_at' => '1.12.2026 9:15'])['newsletter_consent_at'] === null
+    && ContactForm::contactValues(['newsletter_consent_at' => '2026-02-30T09:15'])['newsletter_consent_at'] === null
+    && !array_key_exists('newsletter_consent_at', ContactForm::contactValues(['last_name' => 'X'])));
+$fieldsTpl = file_get_contents($contactTpl . 'ContactController/_contactFields.tpl.php');
+$helpTpl   = file_get_contents($contactTpl . 'ContactController/list.help.tpl.php');
+check('H8 the contact dialog (and only it — `newsletter` is opt-in, the «+ Kontakt» of another screen passes none) shows the section «Newsletter» with «Einwilligung (woher)» and «Einwilligung am»; the help explains both as field sections; no hint text, no module named',
+    str_contains($fieldsTpl, "if (!empty(\$newsletter))") && str_contains($fieldsTpl, 'name="newsletter_consent_source"') && str_contains($fieldsTpl, 'type="datetime-local" name="newsletter_consent_at"')
+    && str_contains($fieldsTpl, '>Einwilligung (woher)<') && str_contains($fieldsTpl, '>Einwilligung am<')
+    && str_contains(file_get_contents($contactTpl . 'ContactController/edit.tpl.php'), "'newsletter' => true")
+    && str_contains($helpTpl, '<section data-help-field="newsletter_consent_source">') && str_contains($helpTpl, '<section data-help-field="newsletter_consent_at">')
+    && !str_contains($fieldsTpl . $helpTpl, 'module-newsletter'));
+
+$inactive = new Contact(['kind' => 'person', 'last_name' => 'Ruhend', 'language' => 'de', 'email' => 'ruht@example.ch']);
+$inactive->addAddress(new ContactAddress($inactive, 'newsletter', $addr('Ruhend', 'ruht-news@example.ch')));
+$svcI = new ContactService($wireDi());
+$svcI->save($inactive);
+$svcI->setActive($inactive, false);
+$emM      = $wireDi();
+$cRepo    = $emM->getRepository(Contact::class);
+$lRepo    = $emM->getRepository(ContactAddress::class);
+$conn     = (fn() => $this->connection())->call($cRepo);
+$question = static fn(): int => (int) $conn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+/** How many statements $fn sent on the repositories' connection (the second SHOW counts itself once). */
+$queries  = static function (callable $fn) use ($question): array {
+    $start  = $question();
+    $result = $fn();
+
+    return [$result, $question() - $start - 1];
+};
+[$rows, $nRows] = $queries(fn() => $cRepo->activeMailRows());
+$rowById = array_column($rows, null, 'id');
+check('H9 activeMailRows(): every ACTIVE contact as a scalar row in id order — inactive ones (the deactivated Müller AG, «Ruhend») are not there; ONE query',
+    $nRows === 1 && array_keys($rowById) === array_map('intval', $db->fetchFirstColumn('SELECT id FROM contact WHERE active = 1 ORDER BY id'))
+    && !isset($rowById[$musterId]) && !isset($rowById[(int) $inactive->getId()]) && isset($rowById[(int) $timeOnly->getId()]));
+check('H10 … a row carries exactly id (int), kind, company, first / last name, language, e-mail and the two consent fields — no entity',
+    array_keys($rowById[(int) $meier->getId()]) === ['id', 'kind', 'company', 'first_name', 'last_name', 'language', 'email', 'newsletter_consent_source', 'newsletter_consent_at']
+    && $rowById[(int) $meier->getId()]['id'] === (int) $meier->getId() && $rowById[(int) $meier->getId()]['email'] === 'vreni@example.ch'
+    && $rowById[(int) $meier->getId()]['newsletter_consent_source'] === 'Anmeldeliste' && $rowById[(int) $meier->getId()]['newsletter_consent_at'] === '2026-12-01 10:00:00'
+    && $rowById[(int) $timeOnly->getId()]['newsletter_consent_source'] === '' && $rowById[(int) $timeOnly->getId()]['newsletter_consent_at'] === null
+    && $rowById[(int) $timeOnly->getId()]['language'] === 'fr');
+[$links, $nLinks] = $queries(fn() => $lRepo->mailRowsByType(['newsletter', 'main']));
+$mine = $links[(int) $meier->getId()] ?? [];
+check('H11 mailRowsByType([newsletter, main]): contact id ⇒ its links of those types in link-id order — two «newsletter» links and the main one; a contact without any address has no key; ONE query',
+    $nLinks === 1 && array_column($mine, 'type_code') === ['newsletter', 'main', 'newsletter'] && array_column($mine, 'email') === ['news1@example.ch', 'haupt@example.ch', 'news2@example.ch']
+    && array_column($mine, 'link_id') === array_map('intval', $db->fetchFirstColumn("SELECT id FROM contact_address WHERE contact_id = ? ORDER BY id", [$meier->getId()]))
+    && !isset($links[(int) $timeOnly->getId()]));
+check('H12 … a row carries the link id (int), the type and the address\'s salutation, title, first name, name, e-mail and letter salutation',
+    $mine[0] === ['link_id' => $mine[0]['link_id'], 'type_code' => 'newsletter', 'salutation' => 'Frau', 'title' => 'Dr.', 'first_name' => 'Vreni', 'name' => 'Meier', 'email' => 'news1@example.ch', 'letter_salutation' => 'Liebe Vreni']
+    && is_int($mine[0]['link_id']));
+[$only, $nOnly] = $queries(fn() => $lRepo->mailRowsByType(['newsletter']));
+[$none, $nNone] = $queries(fn() => $lRepo->mailRowsByType([]));
+check('H13 … one type only narrows (two newsletter links); [] answers [] without a query',
+    array_column($only[(int) $meier->getId()] ?? [], 'email') === ['news1@example.ch', 'news2@example.ch'] && $nOnly === 1 && $none === [] && $nNone === 0);
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

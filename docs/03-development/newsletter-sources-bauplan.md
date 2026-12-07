@@ -3,7 +3,11 @@
 **Status:** `[PLAN]` — 2026-12-06, from the owner's discussion the same day (main session);
 critically reviewed against the code the same day (§7), simplified (§8). Stage 1 built 2026-12-06
 (release point A). Stage 2 built 2026-12-06, committed together with stage 3 (its read methods
-get their caller there, contact.md). Stage 5 built 2026-12-06 (the link
+get their caller there, contact.md). Stage 3 built 2026-12-07 (`Source\ContactSource`,
+`Source\OptionalSource`; harness section O); stages 2 + 3 tested and committed together
+2026-12-07 (release point B; module-newsletter 313, module-contact 149, debtor / creditor green
+2026-12-06). Open: stage 4 (members), stage 6 (docs). The consuming project was not yet told the stage-1
+version (47f33fb8; its session was not reachable). Stage 5 built 2026-12-06 (the link
 hangs on the picture, without one on the heading; a new block starts with no rows — two clicks on
 «+ Eintrag», pre-filled rows would change the shared block editor: owner's call, later). The owner questions in
 §3 are decided (Q1–Q5, Q7, Q8 on 2026-12-06; Q2, Q7 and Q8 against the recommendation — they

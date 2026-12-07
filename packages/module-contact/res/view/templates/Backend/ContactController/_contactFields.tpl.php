@@ -6,10 +6,16 @@
  * «+ Kontakt» in the invoice window, together with `_addressFields`). Posts the field names
  * the contact itself has (`kind`, `company`, …); the caller owns form tag and action row.
  *
+ * `newsletter` (opt-in, default false): adds the section «Newsletter» — where and when the
+ * contact agreed to receive newsletters (owner 2026-12-06). The contact dialog passes it; a
+ * quick «+ Kontakt» of another screen does not. Labels only — the explanation is in the list
+ * help (backend-screen.md: no hint text on the screen).
+ *
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var \Z77\Persistence\Validation\EntityValidator $validator
  * @var array<string,string> $kindLabels
  * @var list<string> $languages
+ * @var bool $newsletter
  */
 $fieldError = function (string $name) use ($validator): string {
     return $validator->hasFieldError($name)
@@ -73,3 +79,20 @@ $fieldError = function (string $name) use ($validator): string {
         <?= raw($fieldError('phone')) ?>
     </div>
 </div>
+<?php if (!empty($newsletter)): ?>
+<div class="be-form__section">Newsletter</div>
+<div class="be-form__grid">
+    <div class="be-form__field" data-z77-field-wrapper>
+        <label>Einwilligung (woher)</label>
+        <input type="text" name="newsletter_consent_source" value="<?= e($entry->getNewsletterConsentSource()) ?>" maxlength="<?= \Z77\Module\Contact\Entities\Contact::CONSENT_SOURCE_LENGTH ?>" autocomplete="off"
+               aria-invalid="<?= $validator->hasFieldError('newsletter_consent_source') ? 'true' : 'false' ?>">
+        <?= raw($fieldError('newsletter_consent_source')) ?>
+    </div>
+    <div class="be-form__field" data-z77-field-wrapper>
+        <label>Einwilligung am</label>
+        <input type="datetime-local" name="newsletter_consent_at" value="<?= e($entry->getNewsletterConsentAt()?->format('Y-m-d\TH:i') ?? '') ?>"
+               aria-invalid="<?= $validator->hasFieldError('newsletter_consent_at') ? 'true' : 'false' ?>">
+        <?= raw($fieldError('newsletter_consent_at')) ?>
+    </div>
+</div>
+<?php endif; ?>

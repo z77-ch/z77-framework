@@ -4,6 +4,7 @@ namespace Z77\Module\Contact\Entities;
 
 use Doctrine\Common\Collections\ArrayCollection,
     Doctrine\Common\Collections\Collection,
+    Doctrine\DBAL\Types\Types,
     Doctrine\ORM\Mapping as ORM,
     Z77\Shared\Attributes\Clean,
     Z77\Shared\Attributes\Entity,
@@ -40,6 +41,9 @@ use Doctrine\Common\Collections\ArrayCollection,
 class Contact
 {
     use ArrayMappable;
+
+    /** Longest newsletter consent source the column holds — the validator refuses longer ones. */
+    public const CONSENT_SOURCE_LENGTH = 190;
 
     /** Server-controlled — no setter; the database assigns it. */
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
@@ -83,6 +87,26 @@ class Contact
     private bool $active = true;
 
     /**
+     * Where the contact agreed to receive newsletters (owner decision 2026-12-06, Q1 of
+     * newsletter-sources-bauplan.md): «Messe Bern 2026», «Telefon mit Frau Meier». Consent is
+     * GIVEN when this is not empty. Names the newsletter CONCEPT, not a module — this module
+     * knows none. One consent per contact, no history: a change overwrites the old record.
+     * NOT NULL DEFAULT '' so a running older release keeps inserting.
+     */
+    #[ORM\Column(name: 'newsletter_consent_source', length: self::CONSENT_SOURCE_LENGTH, options: ['default' => ''])]
+    #[Clean('text')]
+    private string $newsletterConsentSource = '';
+
+    /**
+     * When the consent was given, to the minute. `ContactService` keeps it in step with the
+     * source: a source without a time gets now, clearing the source clears the time. No
+     * `#[Clean]` — a form posts a string, `ContactForm::contactValues()` turns it into the
+     * object (there is no date filter in the body cleaner).
+     */
+    #[ORM\Column(name: 'newsletter_consent_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $newsletterConsentAt = null;
+
+    /**
      * The typed addresses (inverse side). `cascade: persist` so a new contact
      * built with its addresses is written in ONE `persist()` + `flush()`
      * (the P1 exit criterion: a contact with n typed addresses).
@@ -119,6 +143,8 @@ class Contact
     public function getEmail(): string { return $this->email; }
     public function getPhone(): string { return $this->phone; }
     public function isActive(): bool { return $this->active; }
+    public function getNewsletterConsentSource(): string { return $this->newsletterConsentSource; }
+    public function getNewsletterConsentAt(): ?\DateTimeImmutable { return $this->newsletterConsentAt; }
 
     public function isOrganisation(): bool
     {
@@ -177,4 +203,6 @@ class Contact
     public function setEmail(string $email): void { $this->email = $email; }
     public function setPhone(string $phone): void { $this->phone = $phone; }
     public function setActive(bool $active): void { $this->active = $active; }
+    public function setNewsletterConsentSource(string $source): void { $this->newsletterConsentSource = trim($source); }
+    public function setNewsletterConsentAt(?\DateTimeImmutable $at): void { $this->newsletterConsentAt = $at; }
 }

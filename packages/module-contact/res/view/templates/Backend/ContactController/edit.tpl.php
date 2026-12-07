@@ -5,7 +5,8 @@
  * fill any field and the whole block is validated. On «edit» only the
  * contact's own fields are here — addresses are managed in the ⋮ hub.
  * There is no delete: a contact is deactivated on the list row. The fields
- * are the shared partials `_contactFields` and `_addressFields`; the
+ * are the shared partials `_contactFields` (here with its section
+ * «Newsletter», the consent — owner 2026-12-06) and `_addressFields`; the
  * variables come from `Ui\ContactForm::vars()`. Below them `_roles`: the
  * roles other modules contribute («Debitor» …, owner 2026-10-12) — on
  * «edit» switches that act at once, rendered AFTER the form (they are no
@@ -54,6 +55,7 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
             'validator'  => $validator,
             'kindLabels' => $kindLabels,
             'languages'  => $languages,
+            'newsletter' => true,
         ], $tplNs)) ?>
         <?php if ($isNew): ?>
         <div class="be-form__section">Erste Adresse <small>(optional — leer lassen für einen Kontakt ohne Adresse)</small></div>

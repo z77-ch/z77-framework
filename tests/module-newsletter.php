@@ -87,6 +87,13 @@
  * (Q) the accept rule 3 × 3 with the precedence R2, Q5 and a v1 source, draft()'s precedence (M5b),
  * the select «Art» in the follow region, the save, the copy, the send dialog's fact line (Y14h–k).
  *
+ * The source «Kontakte» (newsletter-sources-bauplan.md stage 3, 2026-12-07) — (O), at the end, with
+ * module-contact and its migrations added to the installation and three project roles (two that list
+ * their holders, one that does not): `OptionalSource` skipped before the entry checks (a fake source;
+ * R3: `contacts` absent while module-contact is not registered), the select «Rolle», inactive
+ * contacts never, the address chain Newsletter → main → contact.email, «keine E-Mail-Adresse», the
+ * three bases independent of the filter, R5, the values, the query count, the live list.
+ *
  * Stage 4 (public pages and the token API — 2026-12-05):
  *
  *   - (U) `resolveToken()`: a link token resolves (open, mayChange); an
@@ -199,6 +206,8 @@ use Z77\Module\Newsletter\Newsletters;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\RecipientAccess;
 use Z77\Module\Newsletter\RecipientView;
+use Z77\Module\Newsletter\Source\ContactSource;
+use Z77\Module\Newsletter\Source\OptionalSource;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
 use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\RecipientSources;
@@ -752,16 +761,16 @@ check('V12 MailImage: an absolute http(s) URL and a size of at least 1 px; a rel
 echo "R. The four registries (module config key + extension file, merged over all modules)\n";
 $modules = DI::getModuleManager();
 $config  = $modules->getModuleConfig('newsletter');
-check('R1 newsletterConfig.inc.php declares the four keys; built-in source `subscribers`, the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
-    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class]
+check('R1 newsletterConfig.inc.php declares the four keys; built-in sources `subscribers` and `contacts` (a literal, newsletter-sources-bauplan stage 3), the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
+    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class]
     && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
 check('R2 module role EDITOR (decision 9), no view area, the five entities announced',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class]);
 $sources = RecipientSources::fromModules($modules);
-check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters / placeholders',
-    $sources->keys() === ['subscribers'] && $sources->get('subscribers')->label() === 'Abonnenten'
+check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters / placeholders; `contacts` is skipped while module-contact is not registered (OptionalSource::available() false, no error)',
+    $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false && $sources->get('subscribers')->label() === 'Abonnenten'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
     && $sources->get('subscribers')->placeholders() === []);
 check('R4 from the modules: the seven built-in block types in order; no links, no listeners of our own',
@@ -3279,6 +3288,226 @@ check('Y30 the dashboard (ADR-052): «Newsletter-Versand läuft nicht» (urgent)
     in_array('Newsletter-Versand läuft nicht', $labels($withProblem), true) && !in_array('Newsletter-Versand läuft nicht', $labels($noProblem), true)
     && in_array('Newsletter mit fehlgeschlagenen Empfängern', $labels($withProblem), true) === ((int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient r JOIN newsletter n ON n.id = r.newsletter_id WHERE r.state = 'failed' AND n.state = 'sent' AND n.closed_at IS NULL AND r.reason NOT IN (?, ?)", [NewsletterSending::ABORTED, NewsletterSending::CLOSED]) > 0),
     json_encode($labels($withProblem), JSON_UNESCAPED_UNICODE));
+
+// ── O. the source «Kontakte» ─────────────────────────────────────────────
+
+/** A role a project registers that can list its holders — one query on the EM's connection (a harness table). */
+abstract class HarnessListedRole implements \Z77\Module\Contact\Roles\ContactRoleInterface, \Z77\Module\Contact\Roles\ListsContacts
+{
+    abstract protected function code(): string;
+    public function contactIds(): array
+    {
+        $repository = DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Contact\Entities\Contact::class);
+        $connection = (fn() => $this->connection())->call($repository);
+        return array_map('intval', $connection->fetchFirstColumn('SELECT contact_id FROM harness_role_holder WHERE role = ? ORDER BY contact_id', [$this->code()]));
+    }
+    public function state(\Z77\Module\Contact\Entities\Contact $contact): \Z77\Module\Contact\Roles\ContactRoleState { throw new \LogicException('not asked by the newsletter'); }
+    public function stateForNew(): \Z77\Module\Contact\Roles\ContactRoleState { throw new \LogicException('not asked by the newsletter'); }
+    public function switchOn(\Z77\Module\Contact\Entities\Contact $contact): void { throw new \LogicException('not asked by the newsletter'); }
+    public function switchOff(\Z77\Module\Contact\Entities\Contact $contact): void { throw new \LogicException('not asked by the newsletter'); }
+}
+
+/** Holding it is a customer relationship (like «Debitor», «Kreditor»). */
+final class HarnessCustomerRole extends HarnessListedRole
+{
+    protected function code(): string { return 'kunde'; }
+    public function label(): string { return 'Kunde'; }
+    public function provesCustomer(): bool { return true; }
+}
+
+/** A prospect: listable, proves nothing. */
+final class HarnessProspectRole extends HarnessListedRole
+{
+    protected function code(): string { return 'interessent'; }
+    public function label(): string { return 'Interessent'; }
+    public function provesCustomer(): bool { return false; }
+}
+
+/** A role that cannot list its holders — never offered as «Rolle». */
+final class HarnessPlainRole implements \Z77\Module\Contact\Roles\ContactRoleInterface
+{
+    public function label(): string { return 'Notiz'; }
+    public function state(\Z77\Module\Contact\Entities\Contact $contact): \Z77\Module\Contact\Roles\ContactRoleState { throw new \LogicException('not asked'); }
+    public function stateForNew(): \Z77\Module\Contact\Roles\ContactRoleState { throw new \LogicException('not asked'); }
+    public function switchOn(\Z77\Module\Contact\Entities\Contact $contact): void { throw new \LogicException('not asked'); }
+    public function switchOff(\Z77\Module\Contact\Entities\Contact $contact): void { throw new \LogicException('not asked'); }
+}
+
+/** An optional source whose other package comes and goes. */
+final class HarnessOptionalSource implements RecipientSource, OptionalSource
+{
+    public static bool $available = false;
+    public static function available(): bool { return self::$available; }
+    public function label(): string { return 'Optional'; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return []; }
+    public function recipients(array $parameters): iterable { return []; }
+}
+
+/** Unavailable AND not instantiable without arguments: skipped before the instantiation check, so no error. */
+final class HarnessUnavailableNeedsArgs implements RecipientSource, OptionalSource
+{
+    public function __construct(public string $x) {}
+    public static function available(): bool { return false; }
+    public function label(): string { return ''; }
+    public function kind(): string { return self::SERVICE; }
+    public function parameters(): array { return []; }
+    public function placeholders(): array { return []; }
+    public function recipients(array $parameters): iterable { return []; }
+}
+
+echo "\nO. The source «Kontakte» (newsletter-sources-bauplan stage 3): OptionalSource, Rolle, the address chain, the basis, R5, the query count\n";
+HarnessOptionalSource::$available = false;
+$skipped = new RecipientSources(['optional' => HarnessOptionalSource::class, 'broken' => HarnessUnavailableNeedsArgs::class]);
+HarnessOptionalSource::$available = true;
+$taken = new RecipientSources(['optional' => HarnessOptionalSource::class]);
+check('O1 OptionalSource: an unavailable source is skipped BEFORE the entry is checked (no key, no error even for a class needing arguments); available, it is registered',
+    $skipped->keys() === [] && !$skipped->has('optional') && $taken->keys() === ['optional']);
+
+// The installation gains module-contact (its migrations into the same schema); the project module
+// registers three roles: two that list their holders (a customer role, a prospect role), one that does not.
+$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
+    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
+    'modules' => ['newsletter' => [], 'shop' => [], 'dms' => [], 'mailing' => [], 'contact' => []],
+], true) . ';');
+$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
+    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
+    'namespaces'  => [
+        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$override, $package]],
+        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$shop]],
+        'Z77\\Module\\Dms\\'        => ['sourcePaths' => [$root . '/packages/module-dms']],
+        'Z77\\Module\\Mailing\\'    => ['sourcePaths' => [$root . '/packages/module-mailing']],
+        'Z77\\Module\\Contact\\'    => ['sourcePaths' => [$root . '/packages/module-contact']],
+        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
+    ],
+], true) . ';');
+$write('project/shop/src/App/Config/contactRolesConfig.inc.php', "<?php return ['kunde' => \\HarnessCustomerRole::class, 'interessent' => \\HarnessProspectRole::class, 'notiz' => \\HarnessPlainRole::class];");
+$rm($base . '/var/cache');
+$em = $wireDi();
+[$oCode, $oOut] = $run(['command' => 'migrate']);
+$db->executeStatement('CREATE TABLE harness_role_holder (contact_id INT NOT NULL, role VARCHAR(16) NOT NULL)');
+
+/** One contact row (every column, the defaults of a new contact), its id. */
+$oContact = static function (array $values) use ($db): int {
+    $db->insert('contact', $values + ['kind' => 'person', 'company' => '', 'first_name' => '', 'last_name' => '', 'language' => 'de', 'email' => '', 'phone' => '',
+        'active' => 1, 'newsletter_consent_source' => '', 'newsletter_consent_at' => null]);
+    return (int) $db->lastInsertId();
+};
+/** One address linked to $contactId with type $type. */
+$oLink = static function (int $contactId, string $type, array $address) use ($db): void {
+    $db->insert('address', $address + ['salutation' => '', 'title' => '', 'first_name' => '', 'name' => '', 'address_row' => '', 'street' => '', 'house_no' => '',
+        'zip' => '', 'city' => '', 'country' => 'CH', 'email' => '', 'phone' => '', 'letter_salutation' => '']);
+    $db->insert('contact_address', ['type_code' => $type, 'title' => '', 'contact_id' => $contactId, 'address_id' => (int) $db->lastInsertId()]);
+};
+$oHold = static fn(int $contactId, string $role) => $db->insert('harness_role_holder', ['contact_id' => $contactId, 'role' => $role]);
+
+$o = [];
+// Anna: consent; a main link FIRST, then two «Newsletter» links — the type wins over the link order, the first Newsletter link with an e-mail.
+$o['anna'] = $oContact(['first_name' => 'Anna', 'last_name' => 'Aebi', 'email' => 'anna-kontakt@kontakt.example', 'newsletter_consent_source' => 'Messe Bern', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
+$oLink($o['anna'], 'main', ['salutation' => 'Frau', 'first_name' => 'Anna', 'name' => 'Aebi', 'email' => 'anna@kontakt.example']);
+$oLink($o['anna'], 'newsletter', ['salutation' => 'Frau', 'first_name' => 'Anna', 'name' => 'Aebi', 'email' => 'anna-news@kontakt.example', 'letter_salutation' => 'Liebe Anna']);
+$oLink($o['anna'], 'newsletter', ['first_name' => 'Zweit', 'name' => 'Adresse', 'email' => 'anna-news2@kontakt.example']);
+// Beta AG (fr): a «Newsletter» link WITHOUT e-mail → the main address; a customer.
+$o['beta'] = $oContact(['kind' => 'organisation', 'company' => 'Beta AG', 'language' => 'fr', 'email' => 'kontakt@beta.example']);
+$oLink($o['beta'], 'newsletter', ['first_name' => 'Nina', 'name' => 'Ohne']);
+$oLink($o['beta'], 'main', ['salutation' => 'Herr', 'first_name' => 'Bruno', 'name' => 'Berger', 'email' => 'info@beta.example']);
+$oHold($o['beta'], 'kunde');
+// Carl: no address → contact.email; a prospect only.
+$o['carl'] = $oContact(['first_name' => 'Carl', 'last_name' => 'Christen', 'email' => 'carl@kontakt.example']);
+$oHold($o['carl'], 'interessent');
+// Dora: a main address without e-mail → contact.email, greeted with the main address's fields; customer AND prospect.
+$o['dora'] = $oContact(['first_name' => 'Dora', 'last_name' => 'Dubach', 'email' => 'dora@kontakt.example']);
+$oLink($o['dora'], 'main', ['salutation' => 'Frau', 'title' => 'Dr.', 'first_name' => 'Doris', 'name' => 'Dubach']);
+$oHold($o['dora'], 'kunde');
+$oHold($o['dora'], 'interessent');
+// Emil: no e-mail anywhere.
+$o['emil'] = $oContact(['first_name' => 'Emil', 'last_name' => 'Egli']);
+// Fritz: INACTIVE — never, though with consent and a customer.
+$o['fritz'] = $oContact(['first_name' => 'Fritz', 'last_name' => 'Frei', 'email' => 'fritz@kontakt.example', 'active' => 0, 'newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
+$oHold($o['fritz'], 'kunde');
+// R5 — one address, three contacts: Gamma GmbH (customer), Hans (consent, a higher id: the strongest basis wins), Ida (none).
+$o['gamma'] = $oContact(['kind' => 'organisation', 'company' => 'Gamma GmbH', 'email' => 'team@gamma.example']);
+$oHold($o['gamma'], 'kunde');
+$o['hans'] = $oContact(['first_name' => 'Hans', 'last_name' => 'Huber', 'email' => 'Team@Gamma.example', 'newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
+$o['ida']  = $oContact(['first_name' => 'Ida', 'last_name' => 'Imhof', 'email' => 'team@gamma.example']);
+// R5 with equal bases: the lower id wins.
+$o['jo']  = $oContact(['first_name' => 'Jo', 'last_name' => 'Jost', 'email' => 'same@kontakt.example']);
+$o['kim'] = $oContact(['first_name' => 'Kim', 'last_name' => 'Keller', 'email' => 'same@kontakt.example']);
+// Lutz AG: no person name, no address → the company is the name.
+$o['lutz'] = $oContact(['kind' => 'organisation', 'company' => 'Lutz AG', 'email' => 'info@lutz.example']);
+
+$oSources = RecipientSources::fromModules(DI::getModuleManager());
+$oSource  = $oSources->has('contacts') ? $oSources->get('contacts') : null;
+$oParams  = $oSource?->parameters() ?? [];
+check('O2 with module-contact registered: `contacts` = «Kontakte» after `subscribers`, marketing (a new draft starts «Werbung mit Einwilligung»), placeholders vorname / briefanrede; ONE required select «Rolle»: «Alle Kontakte» (default) + every role that lists its holders («Notiz» cannot — not offered)' . ($oCode !== 0 ? " — migrate exit {$oCode}: " . trim($oOut) : ''),
+    $oCode === 0 && ContactSource::available() && $oSource instanceof ContactSource && array_slice($oSources->keys(), 0, 2) === ['subscribers', 'contacts']
+    && $oSource->label() === 'Kontakte' && $oSource->kind() === RecipientSource::MARKETING && array_keys($oSource->placeholders()) === ['vorname', 'briefanrede']
+    && count($oParams) === 1 && $oParams[0]['key'] === 'role' && $oParams[0]['kind'] === 'select' && $oParams[0]['label'] === 'Rolle' && !empty($oParams[0]['required'])
+    && $oParams[0]['default'] === 'all' && $oParams[0]['options'] === ['all' => 'Alle Kontakte', 'kunde' => 'Kunde', 'interessent' => 'Interessent'],
+    json_encode([$oCode, $oSources->keys(), $oParams], JSON_UNESCAPED_UNICODE));
+
+$oConn     = (fn() => $this->connection())->call(DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Contact\Entities\Contact::class));
+$oQuestion = static fn(): int => (int) $oConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+/** The candidates for $role and how many statements the source sent (the second SHOW counts itself once). */
+$oList = static function (string $role) use ($oSource, $oQuestion): array {
+    $start = $oQuestion();
+    $list  = $oSource !== null ? iterator_to_array($oSource->recipients(['role' => $role]), false) : [];
+    return [$list, $oQuestion() - $start - 1];
+};
+$oRef    = static fn(string $who): string => 'contact:' . $o[$who];
+$oRefs   = static fn(array $list): array => array_map(static fn(RecipientCandidate $c): string => $c->reference, $list);
+$oShow   = static fn(array $list): string => json_encode(array_map(static fn(RecipientCandidate $c): array => [$c->reference, $c->email, $c->name, $c->language, $c->values, $c->excludedReason, $c->basis], $list), JSON_UNESCAPED_UNICODE);
+[$oAll, $oAllQ] = $oList('all');
+$oBy = array_column(array_map(static fn(RecipientCandidate $c): array => ['ref' => $c->reference, 'c' => $c], $oAll), 'c', 'ref');
+$oIs = static fn(string $who, string $email, string $name, string $language, array $values, ?string $excluded, string $basis): bool => isset($oBy[$oRef($who)])
+    && $oBy[$oRef($who)]->email === $email && $oBy[$oRef($who)]->name === $name && $oBy[$oRef($who)]->language === $language
+    && $oBy[$oRef($who)]->values === $values && $oBy[$oRef($who)]->excludedReason === $excluded && $oBy[$oRef($who)]->basis === $basis;
+
+check('O3 «Alle Kontakte»: every ACTIVE contact once, in id order, reference contact:<id> — the inactive Fritz never; one mail per address (R5): Gamma / Hans / Ida → Hans, Jo / Kim → Jo',
+    $oRefs($oAll) === array_map($oRef, ['anna', 'beta', 'carl', 'dora', 'emil', 'hans', 'jo', 'lutz']), $oShow($oAll));
+check('O4 the address chain: the first «Newsletter» link with an e-mail (before an earlier main link); a «Newsletter» link without e-mail → the main one; no address → contact.email; a main address without e-mail → contact.email',
+    ($oBy[$oRef('anna')] ?? null)?->email === 'anna-news@kontakt.example' && ($oBy[$oRef('beta')] ?? null)?->email === 'info@beta.example'
+    && ($oBy[$oRef('carl')] ?? null)?->email === 'carl@kontakt.example' && ($oBy[$oRef('dora')] ?? null)?->email === 'dora@kontakt.example', $oShow($oAll));
+check('O5 the values: {name} from the chosen address, else the person, else the company; {vorname} the address\'s, else the contact\'s; {briefanrede} the address\'s own, else LetterSalutation in the contact\'s language (fr: «Bonjour»), with contact.email the main address greets («Guten Tag Frau Dr. Dubach»), without any «Guten Tag»',
+    $oIs('anna', 'anna-news@kontakt.example', 'Anna Aebi', 'de', ['vorname' => 'Anna', 'briefanrede' => 'Liebe Anna'], null, RecipientCandidate::BASIS_OPT_IN)
+    && $oIs('beta', 'info@beta.example', 'Bruno Berger', 'fr', ['vorname' => 'Bruno', 'briefanrede' => 'Bonjour'], null, RecipientCandidate::BASIS_CUSTOMER)
+    && $oIs('carl', 'carl@kontakt.example', 'Carl Christen', 'de', ['vorname' => 'Carl', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE)
+    && $oIs('dora', 'dora@kontakt.example', 'Dora Dubach', 'de', ['vorname' => 'Dora', 'briefanrede' => 'Guten Tag Frau Dr. Dubach'], null, RecipientCandidate::BASIS_CUSTOMER)
+    && $oIs('lutz', 'info@lutz.example', 'Lutz AG', 'de', ['vorname' => '', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE), $oShow($oAll));
+check('O6 no e-mail at all: the contact stays in the list, excluded «keine E-Mail-Adresse»; the three bases: consent → opt_in (Anna, Hans), a customer role → customer (Beta, Dora), else none (Carl — a prospect role proves nothing, Jo)',
+    $oIs('emil', '', 'Emil Egli', 'de', ['vorname' => 'Emil', 'briefanrede' => 'Guten Tag'], ContactSource::NO_EMAIL, RecipientCandidate::BASIS_NONE)
+    && $oIs('hans', 'Team@Gamma.example', 'Hans Huber', 'de', ['vorname' => 'Hans', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_OPT_IN)
+    && ($oBy[$oRef('jo')] ?? null)?->basis === RecipientCandidate::BASIS_NONE && ContactSource::NO_EMAIL === 'keine E-Mail-Adresse', $oShow($oAll));
+[$oKunde, $oKundeQ] = $oList('kunde');
+[$oProspect, $oProspectQ] = $oList('interessent');
+$oKundeBy = array_column(array_map(static fn(RecipientCandidate $c): array => ['ref' => $c->reference, 'c' => $c], $oKunde), 'c', 'ref');
+$oProspectBases = array_map(static fn(RecipientCandidate $c): string => (string) $c->basis, $oProspect);
+check('O7 the role filter: «Kunde» = its ACTIVE holders (Fritz inactive) — Gamma now alone at its address (R5 within the list); «Interessent» = Carl and Dora, Dora still `customer` (the basis does not follow the filter)',
+    $oRefs($oKunde) === array_map($oRef, ['beta', 'dora', 'gamma']) && ($oKundeBy[$oRef('gamma')]->email ?? '') === 'team@gamma.example'
+    && ($oKundeBy[$oRef('gamma')]->basis ?? '') === RecipientCandidate::BASIS_CUSTOMER
+    && $oRefs($oProspect) === array_map($oRef, ['carl', 'dora']) && $oProspectBases === [RecipientCandidate::BASIS_NONE, RecipientCandidate::BASIS_CUSTOMER],
+    $oShow($oKunde) . ' / ' . $oShow($oProspect));
+check('O8 the cost: 2 queries + one per role asked — «Alle Kontakte» 3 (the prospect role proves nothing and is not the filter: not asked), «Kunde» 3, «Interessent» 4; never per contact',
+    $oAllQ === 3 && $oKundeQ === 3 && $oProspectQ === 4, json_encode([$oAllQ, $oKundeQ, $oProspectQ]));
+$oGone = caught(fn() => $oList('weg'), \RuntimeException::class);
+check('O9 a stored role that is not registered (any more) is refused with its name — «Empfängerliste konnte nicht berechnet werden: …» on the screen',
+    $oGone !== null && str_contains($oGone->getMessage(), '«weg»'));
+$oNl   = new Newsletter('Kontakte', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
+$oLive = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))->candidates($oNl);
+$oWhy  = array_combine($oRefs($oLive), array_map(static fn(RecipientCandidate $c): ?string => $c->excludedReason, $oLive));
+check('O10 through the live list, «Werbung an Kunden» with the stored default «Alle Kontakte»: consent and customers included, the others «keine Kundenbeziehung», the source\'s own «keine E-Mail-Adresse» first (R2)',
+    $oWhy === [$oRef('anna') => null, $oRef('beta') => null, $oRef('carl') => Exclusions::NO_CUSTOMER, $oRef('dora') => null, $oRef('emil') => ContactSource::NO_EMAIL,
+        $oRef('hans') => null, $oRef('jo') => Exclusions::NO_CUSTOMER, $oRef('lutz') => Exclusions::NO_CUSTOMER],
+    json_encode($oWhy, JSON_UNESCAPED_UNICODE));
+$oHelp     = (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php');
+$oSrcHelp  = preg_match('~<section data-help-field="source">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
+$oRoleHelp = preg_match('~<section data-help-key="p-role">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
+$oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php')
+    . (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/AddressTypeController/list.help.tpl.php');
+check('O11 the help: «Quelle» names «Kontakte» with the address chain, «keine E-Mail-Adresse» and one mail per address; a section «Rolle» for the parameter field (`p-role`); module-contact\'s two helps no longer say the newsletter is not available',
+    str_contains($oSrcHelp, '<strong>Kontakte</strong>') && str_contains($oSrcHelp, 'sonst an die Hauptadresse') && str_contains($oSrcHelp, '«keine E-Mail-Adresse»') && str_contains($oSrcHelp, 'nur eine Mail')
+    && str_contains($oRoleHelp, 'Alle Kontakte') && !str_contains($oContactHelp, 'Noch nicht verfügbar:</strong> der Newsletter'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

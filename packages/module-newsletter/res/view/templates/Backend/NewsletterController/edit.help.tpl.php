@@ -48,7 +48,14 @@
 
 <section data-help-field="source">
 <h3>Quelle</h3>
-<p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route. Eine andere Quelle wählen: ihre Felder stehen sofort darunter, die <strong>Art</strong> springt auf die der neuen Quelle, die Liste folgt. Gespeichert ist die Wahl erst mit <strong>Speichern</strong> («Nicht gespeichert» steht so lange unter den Feldern).</p>
+<p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route.</p>
+<p><strong>Kontakte</strong> (wenn die Installation Kontakte hat): alle aktiven Kontakte, mit <strong>Rolle</strong> nur die einer Rolle. Die Mail geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ohne E-Mail-Adresse bleibt der Kontakt in der Liste, ausgeschlossen mit «keine E-Mail-Adresse». Teilen sich mehrere Kontakte eine Adresse (eine Firma und ihre Kontaktperson), geht nur eine Mail dorthin. Eingewilligt hat, wer im Kontakt eine Einwilligung eingetragen hat.</p>
+<p>Eine andere Quelle wählen: ihre Felder stehen sofort darunter, die <strong>Art</strong> springt auf die der neuen Quelle, die Liste folgt. Gespeichert ist die Wahl erst mit <strong>Speichern</strong> («Nicht gespeichert» steht so lange unter den Feldern).</p>
+</section>
+
+<section data-help-key="p-role">
+<h3>Rolle</h3>
+<p>Nur bei der Quelle «Kontakte»: <strong>Alle Kontakte</strong> oder nur die Kontakte mit einer Rolle, z. B. «Debitor» (Kunden) oder «Kreditor» (Lieferanten) — welche Rollen es gibt, hängt von der Installation ab. Die Rolle wählt nur, wen der Newsletter erreichen soll. Wer als Kunde gilt, hängt nicht von ihr ab: ein aktives Debitor- oder Kreditorprofil genügt, auch unter «Alle Kontakte».</p>
 </section>
 
 <section data-help-field="basis">

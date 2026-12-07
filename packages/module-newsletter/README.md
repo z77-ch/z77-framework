@@ -36,6 +36,18 @@ Kundenbeziehung». `kind` (`marketing` | `service`) is derived from the Art: bot
 carry `List-Unsubscribe`, the foot link «Keine weiteren Nachrichten dieser Art erhalten: Abmelden»,
 and an unsubscribe keeps them away; a Mitteilung has no unsubscribe link.
 
+**The source «Kontakte»** (`contacts`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
+stage 3): every ACTIVE contact of `z77/module-contact` — a composer `suggest`, not a `require`; without
+it (or while it is not registered) the source is not offered (`Source\OptionalSource`, internal). One
+parameter «Rolle»: «Alle Kontakte» or the holders of one role another module registers whose class
+implements `Z77\Module\Contact\Roles\ListsContacts` («Debitor», «Kreditor»). The address: the first
+«Newsletter» address with an e-mail, else the first main address with one, else the contact's own
+e-mail; none → listed, excluded «keine E-Mail-Adresse». The basis per contact: a consent recorded on
+the contact → `opt_in`; else holding a role whose `provesCustomer()` is true (an active debtor or
+creditor profile) → `customer`; else `none`. Placeholders `{vorname}`, `{briefanrede}` (the
+address's «Briefanrede», `LetterSalutation`); reference `contact:<id>`. Contacts sharing one address
+get ONE mail (the strongest basis, then the lowest id). 2 queries + at most one per listing role.
+
 **Built-in blocks (seven):** Überschrift (`heading`), Text (`text`), Bild (`image`), Bild und Text
 (`image-text`), Spalten (`columns`, since 2026-12-06 — `docs/03-development/newsletter-sources-bauplan.md`
 stage 5), Button (`button`), Trennlinie (`divider`). «Spalten» is two columns side by side, each an
@@ -62,7 +74,7 @@ copying a framework file.
 
 | Key | Holds | Contract |
 |---|---|---|
-| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` (contract v1.1, below) |
+| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` and `contacts` (contract v1.1, below) |
 | `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique |
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
@@ -101,6 +113,7 @@ registered. It reads the event, nothing else.
 
 - PHP ≥ 8.4, `z77/kernel`, `z77/persistence-doctrine`, `z77/module-mailing`, `z77/module-dms`,
   `z77/module-mandator` (all ^2.0) with a database.
+- Optional: `z77/module-contact` — the source «Kontakte».
 
 ## Enabling it in a project
 

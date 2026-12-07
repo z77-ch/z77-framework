@@ -14,6 +14,7 @@ use Z77\Module\Newsletter\Entities\NewsletterExclusion;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Source\ContactSource;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 
 /**
@@ -59,9 +60,12 @@ return [
         NewsletterSuppression::class,
     ],
 
-    // Seam 1 — recipient sources, key => class. The built-in one: the subscriber list.
+    // Seam 1 — recipient sources, key => class. The built-in ones: the subscriber list, and the
+    // contacts of module-contact (`Source\OptionalSource`: skipped while module-contact is not
+    // installed and registered — a literal here, no class_exists(), newsletter-sources-bauplan §4.3).
     'newsletterSources' => [
         SubscriberSource::KEY => SubscriberSource::class,
+        'contacts'            => ContactSource::class,
     ],
 
     // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;

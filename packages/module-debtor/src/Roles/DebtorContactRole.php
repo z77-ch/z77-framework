@@ -7,6 +7,7 @@ use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Roles\ContactRoleInterface;
 use Z77\Module\Contact\Roles\ContactRoleRefusedException;
 use Z77\Module\Contact\Roles\ContactRoleState;
+use Z77\Module\Contact\Roles\ListsContacts;
 use Z77\Module\Debtor\Entities\DebtorProfile;
 use Z77\Module\Debtor\Entities\Invoice;
 use Z77\Module\Debtor\Entities\PaymentTerms;
@@ -42,12 +43,26 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *
  * The «+ Kontakt» window of the invoice editor shows no such switch: a contact made
  * there becomes a debtor with its first draft anyway (DEBTOR-CONTACT-001).
+ *
+ * As a LIST ({@see ListsContacts}, newsletter-sources-bauplan.md stage 2): the contacts
+ * with an ACTIVE profile, one query; holding the role proves a customer relationship
+ * (owner 2026-12-06, Q2 — the profile is enough, no booked invoice needed).
  */
-final class DebtorContactRole implements ContactRoleInterface
+final class DebtorContactRole implements ContactRoleInterface, ListsContacts
 {
     public function label(): string
     {
         return 'Debitor';
+    }
+
+    public function contactIds(): array
+    {
+        return $this->profiles()->activeContactIds();
+    }
+
+    public function provesCustomer(): bool
+    {
+        return true;
     }
 
     public function state(Contact $contact): ContactRoleState

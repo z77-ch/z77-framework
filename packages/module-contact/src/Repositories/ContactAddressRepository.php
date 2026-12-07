@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Contact\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Z77\Module\Contact\Entities\Address;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
@@ -16,7 +17,9 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  *     every link's address; 200 contacts would otherwise be ~400 queries);
  *   - the counts are SQL on the driver's connection: they decide whether an
  *     address row is still referenced and whether a type is in use, and
- *     hydrating every link to count it would be the wrong tool.
+ *     hydrating every link to count it would be the wrong tool;
+ *   - the mail rows ({@see mailRowsByType()}) are SQL returning scalars: a
+ *     mailing reads the links of every contact and needs no entity.
  */
 class ContactAddressRepository extends DoctrineRepository
 {
@@ -52,6 +55,42 @@ class ContactAddressRepository extends DoctrineRepository
         $grouped = [];
         foreach ($links as $link) {
             $grouped[(int) $link->getContact()->getId()][] = $link;
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * The links of the types $typeCodes of EVERY contact, as scalar rows, for a mailing
+     * (newsletter-sources-bauplan.md stage 2) — e.g. `['newsletter', 'main']`: contact id ⇒ its
+     * links of those types in link-id order (creation order), each with `link_id` (int),
+     * `type_code` and the address's `salutation`, `title`, `first_name`, `name`, `email`,
+     * `letter_salutation`. Which link wins is the caller's choice. A contact without such a link
+     * has no key. ONE query, no entity hydrated; [] for no type without a query. Doctrine-only
+     * (decision 8).
+     *
+     * @param list<string> $typeCodes
+     * @return array<int, list<array{link_id: int, type_code: string, salutation: string, title: string, first_name: string, name: string, email: string, letter_salutation: string}>>
+     */
+    public function mailRowsByType(array $typeCodes): array
+    {
+        if ($typeCodes === []) {
+            return [];
+        }
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT l.contact_id, l.id AS link_id, l.type_code, a.salutation, a.title, a.first_name, a.name, a.email, a.letter_salutation'
+            . ' FROM contact_address l JOIN address a ON a.id = l.address_id'
+            . ' WHERE l.type_code IN (?) ORDER BY l.contact_id, l.id',
+            [array_values($typeCodes)],
+            [ArrayParameterType::STRING]
+        );
+
+        $grouped = [];
+        foreach ($rows as $row) {
+            $contactId = (int) $row['contact_id'];
+            unset($row['contact_id']);
+            $row['link_id'] = (int) $row['link_id'];
+            $grouped[$contactId][] = $row;
         }
 
         return $grouped;

@@ -707,6 +707,19 @@ $inact = caught(fn() => (new CreditorContactRole())->switchOn($old), ContactRole
 check('M6 refused in German: a second «Kreditor» on the same contact, and an inactive contact (the state says so before the click); nothing written',
     $twice !== null && str_contains($twice->getMessage(), 'bereits Kreditor') && $inact !== null && str_contains($inact->getMessage(), 'inaktiv')
     && !(new CreditorContactRole())->state($old)->switchable && $count('creditor_profile') === 1);
+// The role as a LIST (newsletter-sources-bauplan.md stage 2, contact's optional ListsContacts; owner 2026-12-06, Q2).
+$em       = $wire();
+$mConn    = (fn() => $this->connection())->call($em->getRepository(CreditorProfile::class));
+$mAsked   = static fn(): int => (int) $mConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+$mStart   = $mAsked();
+$mIds     = (new CreditorContactRole())->contactIds();
+$mQueries = $mAsked() - $mStart - 1;   // the second SHOW counts itself once
+$db->executeStatement('UPDATE creditor_profile SET active = 0 WHERE contact_id = ?', [$ids['swiss']]);
+$mIdsOff  = (new CreditorContactRole())->contactIds();
+$db->executeStatement('UPDATE creditor_profile SET active = 1 WHERE contact_id = ?', [$ids['swiss']]);
+check('M6b «Kreditor» lists its holders (ListsContacts): the contacts with an ACTIVE profile in ONE query — a deactivated profile drops out; holding the role proves a customer too (owner 2026-12-06, Q2: no special rule for creditors)',
+    new CreditorContactRole() instanceof \Z77\Module\Contact\Roles\ListsContacts && (new CreditorContactRole())->provesCustomer() === true
+    && $mIds === [$ids['swiss']] && $mQueries === 1 && $mIdsOff === []);
 
 // ── update: UID, defaults, several IBANs ──
 $em      = $wire();

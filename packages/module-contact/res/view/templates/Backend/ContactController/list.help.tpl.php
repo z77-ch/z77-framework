@@ -3,7 +3,7 @@
  * Help for Kontakte (ADR-048, HELP-003) — attached by `listAction()` with `toolbar: true`, so
  * «Hilfe» stands at the right end of the toolbar. The contact screens open their forms as modal
  * dialogs, which carry no help of their own — this one help therefore explains the list, the
- * contact dialog, the addresses (incl. «Briefanrede») and the roles another module registers
+ * contact dialog (incl. the section «Newsletter» — the consent, 2026-12-06), the addresses (incl. «Briefanrede») and the roles another module registers
  * (`contactRoles`) — generically: contact knows no module (contact.md rules), so no role is
  * named here; the debtor role is explained by module-order's `Backend/Guide/newCustomer.help`,
  * the creditor role by module-creditor's `Backend/Guide/creditorWorkflow.help`.
@@ -11,7 +11,7 @@
  */
 ?>
 <h3>Kontakte</h3>
-<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, eine Rolle festlegen, Kontakt deaktivieren, Kontakt suchen.</p>
+<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, Newsletter-Einwilligung festhalten, eine Rolle festlegen, Kontakt deaktivieren, Kontakt suchen.</p>
 <p>Ein <strong>Kontakt</strong> ist eine Person oder eine Organisation mit beliebig vielen <strong>Adressen</strong>, jede mit einem Typ (Hauptadresse, Rechnungsadresse, Lieferadresse …). Es gibt keinen eigenen «Kunden» neben dem Kontakt: ein Beleg nimmt sich die Adresse, die er braucht, und speichert davon eine <strong>Kopie</strong> — eine spätere Änderung am Kontakt ändert keinen bestehenden Beleg.</p>
 
 <h4>Liste</h4>
@@ -27,6 +27,18 @@
     <li><strong>Erste Adresse</strong> (nur beim Anlegen, freiwillig) — leer lassen für einen Kontakt ohne Adresse; weitere Adressen über ⋮.</li>
 </ul>
 
+<h4>Newsletter</h4>
+<p>Ein Newsletter an Kontakte geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ein deaktivierter Kontakt bekommt keinen.</p>
+<p>Ein Kontakt hat eine Einwilligung, ohne Verlauf: eine Änderung überschreibt die bisherige. Eine <strong>Abmeldung</strong> ist stärker: wer sich von Newslettern abgemeldet hat, erhält keine Werbung mehr — auch wenn hier eine Einwilligung steht oder später eine eingetragen wird. Hier lässt sich eine Abmeldung nicht aufheben.</p>
+<section data-help-field="newsletter_consent_source">
+<h4>Einwilligung (woher)</h4>
+<p>Wo und wie der Kontakt ausdrücklich zugestimmt hat, Newsletter mit Werbung zu erhalten, z.B. «Anmeldeliste Messe Bern 2026» oder «Telefon mit Frau Meier». Steht hier etwas, liegt die Einwilligung vor; leer heisst: keine. Leerst du das Feld, ist die Einwilligung entfernt und «Einwilligung am» mit ihr.</p>
+</section>
+<section data-help-field="newsletter_consent_at">
+<h4>Einwilligung am</h4>
+<p>Wann der Kontakt zugestimmt hat. Leer gelassen, gilt der Zeitpunkt des Speicherns; ein Zeitpunkt in der Zukunft geht nicht.</p>
+</section>
+
 <h4>Adressen und Briefanrede</h4>
 <ul>
     <li><strong>Adresstyp</strong> — wozu die Adresse dient. Ein Beleg nimmt die Rechnungsadresse, sonst die Hauptadresse; eine andere Adresse (z.B. die Lieferadresse) wählt man im Beleg. Zwei Adressen gleichen Typs unterscheidet die <strong>Bezeichnung</strong> (z.B. «Lager Ost»). Die Typen stehen unter Stammdaten › Kontakte › Adresstypen.</li>
@@ -38,4 +50,4 @@
 
 <h4>Rollen</h4>
 <p>Der Abschnitt <strong>Rollen</strong> im Kontakt-Dialog zeigt, was der Kontakt für andere Bereiche ist — z.B. <strong>Debitor</strong> (ein Kunde, dem du Rechnungen stellst) oder <strong>Kreditor</strong> (wer dir etwas auf Kredit gibt — liefert, leistet oder vorschiesst — und dessen Rechnungen du bezahlst; nicht nur ein Lieferant) —, je Rolle ein Schalter mit einer kurzen Zusammenfassung — welche Rollen es gibt, hängt von der Installation ab; ohne Rolle fehlt der Abschnitt. Beim <strong>Bearbeiten</strong> wirkt ein Schalter <strong>sofort</strong>, «Speichern» betrifft nur die Felder; beim <strong>Anlegen</strong> wird die Rolle erst nach dem Speichern des Kontakts gesetzt — lehnt sie ab, ist der Kontakt trotzdem gespeichert und die Meldung sagt warum. Löscht das Ausschalten etwas, fragt der Dialog zuerst nach. Ein ausgegrauter Schalter nennt seinen Grund. Der Link neben einer Rolle öffnet ihre eigenen Einstellungen.</p>
-<p><strong>Noch nicht verfügbar:</strong> der Newsletter (Adresstyp «Newsletter») — folgt. Eine Liste mit mehr als 200 Kontakten blättert noch nicht.</p>
+<p><strong>Noch nicht verfügbar:</strong> eine Liste mit mehr als 200 Kontakten blättert noch nicht.</p>

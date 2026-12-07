@@ -11,7 +11,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
  * Convention repository for {@see CreditorProfile}. Doctrine-only seams (ADR-039 decision 8): the
- * list search in SQL (thousands of contacts), the row lock of the optimistic write.
+ * list search in SQL (thousands of contacts), the row lock of the optimistic write, the ids of the
+ * active creditors (the role as a list).
  */
 class CreditorProfileRepository extends DoctrineRepository
 {
@@ -30,6 +31,19 @@ class CreditorProfileRepository extends DoctrineRepository
     public function findByUid(string $uid): ?CreditorProfile
     {
         return $uid === '' ? null : $this->findOneBy(['uid' => $uid]);
+    }
+
+    /**
+     * The contacts with an ACTIVE creditor profile, ascending — the role «Kreditor» as a list
+     * (`CreditorContactRole::contactIds()`, contact.md `ListsContacts`). ONE query. Doctrine-only (SQL).
+     *
+     * @return list<int>
+     */
+    public function activeContactIds(): array
+    {
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT contact_id FROM creditor_profile WHERE active = 1 ORDER BY contact_id'
+        ));
     }
 
     /**

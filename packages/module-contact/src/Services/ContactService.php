@@ -26,7 +26,9 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     type after the type was deactivated, but is never SWITCHED to a
  *     deactivated one (owner, 2026-09-21);
  *   - an address row goes when its LAST link goes — never while another
- *     link still points at it.
+ *     link still points at it;
+ *   - the newsletter consent keeps source and time together
+ *     ({@see applyConsentRule()}, owner 2026-12-06).
  *
  * Validate BEFORE mutating a managed entity (ADR-039 decision 9, flush
  * scope): Doctrine writes every managed entity that changed, whether or not
@@ -98,6 +100,7 @@ final class ContactService
         if ($contact->getId() !== null) {
             throw new \LogicException('save() takes a NEW contact — an existing one is changed through update($contact, $values) so nothing is applied before validation');
         }
+        self::applyConsentRule($contact);
         $this->assertContactValid($contact);
         foreach ($contact->getAddresses() as $link) {
             $this->assertLinkValid($link, requireActiveType: true);
@@ -123,6 +126,8 @@ final class ContactService
         }
         $draft = clone $contact;
         $draft->mapFromArray($values);
+        // The consent rule's own values win over the posted ones, so the managed entity gets the same.
+        $values = self::applyConsentRule($draft) + $values;
         $this->assertContactValid($draft);
 
         $contact->mapFromArray($values);
@@ -206,6 +211,31 @@ final class ContactService
             $this->em->remove($address);
         }
         $this->em->flush();
+    }
+
+    /**
+     * The newsletter consent keeps source and time together (owner 2026-12-06, Q1): consent is
+     * given when the source is not empty; a source without a time gets NOW (to the minute — what
+     * the editor shows and posts back, so a re-save changes nothing); clearing the source clears
+     * the time. Applied to $contact; returns the values it set (snake_case), [] when none.
+     *
+     * @return array<string, \DateTimeImmutable|null>
+     */
+    private static function applyConsentRule(Contact $contact): array
+    {
+        $given = $contact->getNewsletterConsentSource() !== '';
+        $at    = $contact->getNewsletterConsentAt();
+        if ($given && $at === null) {
+            $now = new \DateTimeImmutable();
+            $at  = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+        } elseif (!$given && $at !== null) {
+            $at = null;
+        } else {
+            return [];
+        }
+        $contact->setNewsletterConsentAt($at);
+
+        return ['newsletter_consent_at' => $at];
     }
 
     /** @throws InvalidContactException */

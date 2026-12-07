@@ -31,6 +31,9 @@
         "z77/module-dms": "^2.0",
         "z77/module-mandator": "^2.0"
     },
+    "suggest": {
+        "z77/module-contact": "The recipient source «Kontakte»: active contacts, filtered by a role (Debitor, Kreditor), each with its consent or customer relationship; without it the source is not offered."
+    },
     "support": {
         "issues": "https://github.com/z77-ch/z77-framework/issues",
         "source": "https://github.com/z77-ch/module-newsletter",

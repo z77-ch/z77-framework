@@ -4613,6 +4613,22 @@ check('W13 price mode: the role «Debitor» opens net (and says «Preise netto»
     && ((new DebtorProfileService($wEm13c))->update($wRoleProfile, ['price_mode' => 'gross']) ?? true)
     && $db->fetchOne('SELECT price_mode FROM debtor_profile WHERE contact_id = ?', [$wId]) === 'gross'
     && substr_count($wSource, '->open($contact') === 1 && substr_count(file_get_contents((new \ReflectionClass(\Z77\Module\Debtor\Roles\DebtorContactRole::class))->getFileName()), '->open($contact') === 1);
+// The role as a LIST (newsletter-sources-bauplan.md stage 2, contact's optional ListsContacts; owner 2026-12-06, Q2).
+$wEm14    = $wireDi();
+$wConn    = (fn() => $this->connection())->call($wEm14->getRepository(DebtorProfile::class));
+$wAsked   = static fn(): int => (int) $wConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+$wRole14  = \Z77\Module\Contact\Roles\ContactRoles::fromModules(DI::getModuleManager())->role('debtor');
+$wStart   = $wAsked();
+$wIds     = $wRole14->contactIds();
+$wQueries = $wAsked() - $wStart - 1;   // the second SHOW counts itself once
+$db->executeStatement('UPDATE debtor_profile SET active = 0 WHERE contact_id = ?', [$wGross->getId()]);
+$wIdsOff  = $wRole14->contactIds();
+$db->executeStatement('UPDATE debtor_profile SET active = 1 WHERE contact_id = ?', [$wGross->getId()]);
+check('W14 «Debitor» lists its holders (ListsContacts): the contacts with an ACTIVE profile, ascending, in ONE query — a deactivated profile drops out; holding the role proves a customer (Q2: the profile is enough, no booked invoice)',
+    $wRole14 instanceof \Z77\Module\Contact\Roles\ListsContacts && $wRole14->provesCustomer() === true && $wQueries === 1
+    && $wIds === array_map('intval', $db->fetchFirstColumn('SELECT contact_id FROM debtor_profile WHERE active = 1 ORDER BY contact_id'))
+    && in_array($wId, $wIds, true) && in_array((int) $wGross->getId(), $wIds, true)
+    && !in_array((int) $wGross->getId(), $wIdsOff, true) && in_array($wId, $wIdsOff, true));
 
 // ── X. a credit note mirrors its invoice (owner decision 2026-10-13) ────
 

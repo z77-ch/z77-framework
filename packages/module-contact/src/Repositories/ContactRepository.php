@@ -92,6 +92,23 @@ class ContactRepository extends DoctrineRepository
         return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
     }
 
+    /**
+     * Every ACTIVE contact as a scalar row, for a mailing (newsletter-sources-bauplan.md stage 2):
+     * `id` (int), `kind`, `company`, `first_name`, `last_name`, `language`, `email`,
+     * `newsletter_consent_source` ('' = no consent) and `newsletter_consent_at` (`Y-m-d H:i:s`
+     * or null), ordered by id. ONE query, no entity hydrated — a mailing reads thousands of
+     * contacts and needs none of them managed. Doctrine-only (decision 8).
+     *
+     * @return list<array{id: int, kind: string, company: string, first_name: string, last_name: string, language: string, email: string, newsletter_consent_source: string, newsletter_consent_at: ?string}>
+     */
+    public function activeMailRows(): array
+    {
+        return array_map(static fn(array $row): array => ['id' => (int) $row['id']] + $row, $this->connection()->fetchAllAssociative(
+            'SELECT id, kind, company, first_name, last_name, language, email, newsletter_consent_source, newsletter_consent_at'
+            . ' FROM contact WHERE active = 1 ORDER BY id'
+        ));
+    }
+
     /** How many contacts match $query (all, when empty) — for «n of m» on the list. Doctrine-only. */
     public function countMatching(string $query): int
     {
