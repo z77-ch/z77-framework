@@ -975,4 +975,5 @@ php tests/module-debtor.php --from=BM  # fresh schema + temp installation, the s
 - [`i18n.md`](i18n.md) — the language whitelist and the default-language fallback the per-language document texts follow
 - [`bootstrap.md`](bootstrap.md) — BOOT-CONFIG-001: a module config override replaces instead of merging, which is why `accountingGateway` must be carried and why a leftover `debtorAccounts` is refused rather than merged away
 - [`mandator.md`](mandator.md) — the record `DebtorAccounts` reads the five debtor accounts from since E2; `LedgerAccountCheck` lives there; the rule of thumb «the mandator is the letterhead, the payment target is the payee» and the creditor-block pending below
+- [`newsletter.md`](newsletter.md) — `DebtorContactRole` as `Roles\ListsContacts`: the filter «Rolle» «Debitor» of the source «Kontakte», and an active profile = «Werbung an Kunden» (Q2)
 - [`../03-development/order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md) — §6 is what this module builds; §9 places part 1 in P3

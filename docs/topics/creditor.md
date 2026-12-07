@@ -360,3 +360,4 @@ A creditor is a CONTACT with a creditor profile — the debtor model (creditor p
 - [`documents.md`](documents.md) — the DMS the PDFs are stored in (`DocumentService::forModule()`, partition «Kreditorenrechnungen»); `ModuleDrive::read()`, the job's way back to the PDF (CREDITOR-RECOG-WEB-001)
 - [`fetch.md`](fetch.md) — the upload component (UPLOAD-001) the action cell uses, core.js «rows» and «fill» of the invoice window
 - [`jobs.md`](jobs.md) — the runner and schedules the job `creditor-intake` runs under (ADR-031): the folder AND every pending recognition; the upload queues it like mailing's outbox; why `every:1m` does not mail (CREDITOR-INTAKE-CRON-001)
+- [`newsletter.md`](newsletter.md) — `CreditorContactRole` as `Roles\ListsContacts`: the filter «Rolle» «Kreditor» of the source «Kontakte»; an active profile counts as customer (Q2 — whether a supplier may receive advertising is the operator's judgement)

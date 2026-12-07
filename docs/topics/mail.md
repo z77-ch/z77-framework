@@ -1,6 +1,6 @@
 # mail
 
-2026-11-14
+2026-12-07
 
 ## entry
 
@@ -372,7 +372,7 @@ named `logo.<ext>` (the derived file lies in `var/cache/mandator-logo/<sha256>/`
 ## sender identities — «Senden als» (owner decision 2026-10-23)
 
 A mail a staff member triggers («Alle per E-Mail senden …» of the booking print; since 2026-11-13
-the order's «Senden ▾» and the dunning notice; later the newsletter) goes out in HIS name. The SMTP account stays the sender —
+the order's «Senden ▾» and the dunning notice; the newsletter stores one but cannot choose it yet — newsletter.md NEWSLETTER-SENDER-001) goes out in HIS name. The SMTP account stays the sender —
 SPF / DKIM / DMARC are aligned to it — and the person only signs:
 
 | Header | Value |
@@ -622,7 +622,7 @@ the one thing that tells the doors apart.
 - **Owner's look — Beleg-Mails for offer / order confirmation / delivery note / dunning** (SENT since 2026-11-13, `abb8997` — providers `order-pdf` / `dunning-pdf`, the order's «Senden ▾», the dunning notice's ⋮): order.md and debtor.md `## pending`.
 - **v3 Kundenstamm:** resolve `ref:{source}:{id}` recipient entries against the customer master (extend `EmailService::resolveRecipients()`, add the UI picker + lift the validator rejection) — see the v2 bauplan's «Bewusst NICHT» section. Was blocked until a Kundenstamm exists; module-contact (the contact master every business module shares, contact.md) exists now — the `ref:` source for it is not designed yet.
 - From control system (owner note 2026-07-18): a later mechanism guarantees any `EmailMessage::from()` is domain-conform (SPF/DKIM/DMARC) — until then From stays the `config/client/mail.inc.php` installation identity.
-- **Newsletter (step 4 of the mail plan)** — not built: the mail to selected contacts with an unsubscribe link, signed by a sender identity («Senden als»); see mailing.md `## pending`.
+- **Newsletter — «Senden als»** (step 4 of the mail plan is built: module-newsletter, [`newsletter.md`](newsletter.md)): the newsletter window cannot choose a sender identity yet — NEWSLETTER-SENDER-001 there.
 
 ## see also
 
@@ -634,5 +634,6 @@ the one thing that tells the doors apart.
 - [`debtor.md`](debtor.md) — the first sender of document mails: the booking print's result list «Alle per E-Mail senden …» resolves the kinds `invoice` / `credit-note` through `documentMail()`
 - [`backend.md`](backend.md) — the sender identities are edited in the user mask (System › Benutzer, «Absender für E-Mails»); stored on `BackendUser`
 - [`mailing.md`](mailing.md) — the mail outbox (module-mailing): mails in numbers are queued and sent by the `mail-outbox` job in batches through `Mailer` (sender from `config/client/mail.inc.php`); a template is rendered at queue time through `EmailService::renderBody()` (public since 2026-10-22, the same rendering as `send()` without sending)
+- [`newsletter.md`](newsletter.md) — step 4 of the mail plan (module-newsletter): the shared `Placeholders`, the mail redirect stamp, `List-Unsubscribe`, the remote content-image exception and the logo slot in the layout `emails/newsletter`
 - [`contact.md`](contact.md) — the recipient of business documents (owner 2026-10-22): offer, order confirmation, delivery note and invoice go to the e-mail of the BILLING address stored on the order / invoice (`AddressSnapshot::getEmail()` — `bill_email`, `addr_email`; step 1 built, the sending is step 3); the newsletter to the contact's «Newsletter» address (type `newsletter`), else the main address
 - [`../03-development/dokumentenverwaltung-bauplan.md`](../03-development/dokumentenverwaltung-bauplan.md) — OPEN-5 (own SMTP build) + the Phase-6 plan

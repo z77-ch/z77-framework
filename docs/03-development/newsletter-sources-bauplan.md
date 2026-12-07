@@ -6,7 +6,9 @@ critically reviewed against the code the same day (§7), simplified (§8). Stage
 get their caller there, contact.md). Stage 3 built 2026-12-07 (`Source\ContactSource`,
 `Source\OptionalSource`; harness section O); stages 2 + 3 tested and committed together
 2026-12-07 (release point B; module-newsletter 313, module-contact 149, debtor / creditor green
-2026-12-06). Stage 4 built 2026-12-07 (`Source\MemberSource`, harness section Z; release point C; module-newsletter 317 green, committed 2026-12-07). Open: stage 6 (docs). The consuming project was not yet told the stage-1
+2026-12-06). Stage 4 built 2026-12-07 (`Source\MemberSource`, harness section Z; release point C; module-newsletter 317 green, committed 2026-12-07). Stage 6 (docs) done 2026-12-07: [`docs/topics/newsletter.md`](../topics/newsletter.md)
+covers both plans (open items in its `## pending`); still open are the owner's release steps (GitHub repo, Packagist,
+DKIM check, F-18 docs tag — `newsletter-bauplan.md` stage 6). The consuming project was not yet told the stage-1
 version (47f33fb8; its session was not reachable). Stage 5 built 2026-12-06 (the link
 hangs on the picture, without one on the heading; a new block starts with no rows — two clicks on
 «+ Eintrag», pre-filled rows would change the shared block editor: owner's call, later). The owner questions in
@@ -16,7 +18,7 @@ answered (§4.4a). A simplicity review the same day (§8) removed what the owner
 superfluous and brought §4 and §5 in line with them — changes are marked «(§8)»; its two questions
 block nothing (the plan names the default for each). Stage 5 (the columns block) is built.
 Follows ADR-062 (module `z77/module-newsletter`, stages 0–5 built 2026-12-04..05,
-`newsletter-bauplan.md`; its stage 6 — topic doc and release — is still open).
+`newsletter-bauplan.md`; its stage 6 docs done 2026-12-07 together with this plan's, the release steps open).
 **Date:** 2026-12-06
 
 ## 0. Target (owner 2026-12-06)
@@ -470,6 +472,8 @@ Rewritten by §8: what Q7 / Q8 dropped is gone, and the unsubscribe side is not 
   (decision 2: seven blocks).
 
 ### Stage 6 — docs
+
+**Done 2026-12-07** (status line above). Open: the consuming project informed with the version.
 
 - `docs/topics/newsletter.md` does not exist yet (stage 6 of `newsletter-bauplan.md` is open):
   written once, covering both plans; `npm run docs:check` green.

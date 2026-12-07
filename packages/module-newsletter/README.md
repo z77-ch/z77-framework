@@ -85,7 +85,7 @@ copying a framework file.
 
 | Key | Holds | Contract |
 |---|---|---|
-| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` and `contacts` (contract v1.1, below) |
+| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers`, `contacts` and `members` (contract v1.1, below) |
 | `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique |
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
@@ -134,7 +134,8 @@ registered. It reads the event, nothing else.
 
 ## Documentation
 
-- Decision: ADR-062; build plan: `docs/03-development/newsletter-bauplan.md`
+- Topic (current state, rules, open items): `docs/topics/newsletter.md`
+- Decision: ADR-062; build plans: `docs/03-development/newsletter-bauplan.md`, `docs/03-development/newsletter-sources-bauplan.md`
 - Harnesses: `tests/module-newsletter.php`, `tests/module-newsletter-subscribers.php`
 
 ## License

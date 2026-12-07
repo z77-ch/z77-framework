@@ -310,3 +310,4 @@ URL `/backend/service/member-accounts/list`. No navigation seed ships — a proj
 - [`../03-development/member-login-security-review-2026-08-07.md`](../03-development/member-login-security-review-2026-08-07.md) — full read-through of the login for abuse; what holds and why, and the reasoning behind MEM-005…008
 - [`../03-development/member-mem-findings-bauplan.md`](../03-development/member-mem-findings-bauplan.md) — solution plan for MEM-001…008: what gets built, what stays a documented constraint, and in which order
 - [`../02-decisions/adr-062-newsletter-module.md`](../02-decisions/adr-062-newsletter-module.md) — the newsletter module; its source «Members» (addendum 2026-12-07 (2)) reads the active accounts of this module
+- [`newsletter.md`](newsletter.md) — the source «Members»: active accounts only, basis `none` (a «Mitteilung» only), no parameters; a project's membership pause is not known there

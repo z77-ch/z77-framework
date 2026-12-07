@@ -9,7 +9,7 @@ board's proposals: an own menu area «Newsletter» (entries «Newsletter», «Ab
 «Speichern» · «Testmail …» · «Senden …» ([ADR-049](adr-049-form-action-bar.md)), the action cell belongs to the list; warnings
 in the send dialog are shown, not ticked off; the suppression list is a tab of «Abonnenten».
 **Date:** 2026-12-04
-**Topic:** [`mailing.md`](../topics/mailing.md) (step 4), [`mail.md`](../topics/mail.md).
+**Topic:** [`newsletter.md`](../topics/newsletter.md) (since 2026-12-07), [`mailing.md`](../topics/mailing.md) (step 4), [`mail.md`](../topics/mail.md).
 **Builds on:** [ADR-053](adr-053-mail-outbox-and-attachment-providers.md) (the outbox; step 4 =
 the newsletter), [ADR-030](adr-030-system-configuration.md) (`canonicalBaseUrl`),
 [ADR-031](adr-031-job-queue-and-cron-runner.md) (jobs).
@@ -482,3 +482,9 @@ records no consent and no customer relationship; with an advertising Art the acc
 everyone, no special case. A new draft starts as «Mitteilung» (`kind()` = service). The config
 switch `memberSource.basis` is deferred (bauplan §8.3 question 2). A project's pause of a membership
 (ADR-038, the project's rows) is not known to this source — a project that needs it registers its own.
+
+## Addendum 2026-12-07 (3) — topic doc
+
+Stage 6 of both build plans: the area's current state, rules, known issues and pendenzen are in
+[`newsletter.md`](../topics/newsletter.md) from now on; this record keeps the decisions. Nothing
+decided here changes.

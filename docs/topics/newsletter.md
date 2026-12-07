@@ -1,0 +1,221 @@
+# newsletter
+
+2026-12-07
+
+## entry
+
+1. `packages/module-newsletter/src/Newsletters.php` — the service a project calls: `draft()`, `find()`, `recipients()`, `resolveToken()`, `close()`, `templates()`, `lastOfSource()`, `findBySource()`, `windowUrl()`
+2. `packages/module-newsletter/src/Source/RecipientSource.php` — the source contract (v1.1 with `RecipientCandidate::$basis`); every recipient list comes through it
+3. `packages/module-newsletter/src/Sending/NewsletterSending.php` — the freeze at the send click, the job's pass (settle → pace → queue chunk), abort / resume / re-send / close / «Adresse sperren»
+
+## file map
+
+SOURCE=/packages/module-newsletter/composer.json
+SOURCE=/packages/module-newsletter/README.md
+SOURCE=/packages/module-newsletter/src/App/Config/newsletterConfig.inc.php
+SOURCE=/packages/module-newsletter/data/framework/routing/navigation.d/module-newsletter.json
+SOURCE=/packages/module-newsletter/res/migrations/Version20261204162334.php
+SOURCE=/packages/module-newsletter/res/migrations/Version20261205100000.php
+SOURCE=/packages/module-newsletter/res/migrations/Version20261205160000.php
+SOURCE=/packages/module-newsletter/res/migrations/Version20261206120000.php
+SOURCE=/packages/module-newsletter/src/Entities/Newsletter.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterRecipient.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterExclusion.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterSubscriber.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterSuppression.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterRecipientRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterExclusionRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSubscriberRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSuppressionRepository.php
+SOURCE=/packages/module-newsletter/src/Newsletters.php
+SOURCE=/packages/module-newsletter/src/NewsletterView.php
+SOURCE=/packages/module-newsletter/src/RecipientView.php
+SOURCE=/packages/module-newsletter/src/RecipientAccess.php
+SOURCE=/packages/module-newsletter/src/NewsletterEvent.php
+SOURCE=/packages/module-newsletter/src/NewsletterListener.php
+SOURCE=/packages/module-newsletter/src/NewsletterListeners.php
+SOURCE=/packages/module-newsletter/src/NewsletterLinks.php
+SOURCE=/packages/module-newsletter/src/Registry/ModuleDeclarations.php
+SOURCE=/packages/module-newsletter/src/Source/RecipientSource.php
+SOURCE=/packages/module-newsletter/src/Source/RecipientCandidate.php
+SOURCE=/packages/module-newsletter/src/Source/RecipientSources.php
+SOURCE=/packages/module-newsletter/src/Source/ChecksParameters.php
+SOURCE=/packages/module-newsletter/src/Source/OptionalSource.php
+SOURCE=/packages/module-newsletter/src/Source/SubscriberSource.php
+SOURCE=/packages/module-newsletter/src/Source/ContactSource.php
+SOURCE=/packages/module-newsletter/src/Source/MemberSource.php
+SOURCE=/packages/module-newsletter/src/Block/MailBlock.php
+SOURCE=/packages/module-newsletter/src/Block/AbstractMailBlock.php
+SOURCE=/packages/module-newsletter/src/Block/MailBlocks.php
+SOURCE=/packages/module-newsletter/src/Block/MailRenderContext.php
+SOURCE=/packages/module-newsletter/src/Block/MailImage.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/BuiltinBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/HeadingBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/TextBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/ImageBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/ImageTextBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/ColumnsBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/ButtonBlock.php
+SOURCE=/packages/module-newsletter/src/Block/Builtin/DividerBlock.php
+SOURCE=/packages/module-newsletter/src/Mail/NewsletterRenderer.php
+SOURCE=/packages/module-newsletter/src/Mail/ContentCheck.php
+SOURCE=/packages/module-newsletter/src/Mail/Exclusions.php
+SOURCE=/packages/module-newsletter/src/Mail/LiveList.php
+SOURCE=/packages/module-newsletter/src/Mail/DraftMails.php
+SOURCE=/packages/module-newsletter/src/Mail/DmsImages.php
+SOURCE=/packages/module-newsletter/src/Mail/MailEnvironment.php
+SOURCE=/packages/module-newsletter/src/Mail/MailSetup.php
+SOURCE=/packages/module-newsletter/src/Sending/NewsletterSending.php
+SOURCE=/packages/module-newsletter/src/Sending/SendCheck.php
+SOURCE=/packages/module-newsletter/src/Jobs/NewsletterJob.php
+SOURCE=/packages/module-newsletter/src/Editing/NewsletterDrafts.php
+SOURCE=/packages/module-newsletter/src/Tokens/RecipientTokens.php
+SOURCE=/packages/module-newsletter/src/Tokens/RecipientResolver.php
+SOURCE=/packages/module-newsletter/src/Unsubscribe/Unsubscriptions.php
+SOURCE=/packages/module-newsletter/src/Ui/Controllers/Main/UnsubscribeController.php
+SOURCE=/packages/module-newsletter/src/Ui/Config/layoutConfig.inc.php
+SOURCE=/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php
+SOURCE=/packages/module-newsletter/src/Ui/NewsletterListing.php
+SOURCE=/packages/module-newsletter/src/Ui/SendStatus.php
+SOURCE=/packages/module-newsletter/src/Ui/Subscribers/SubscribersControllerTrait.php
+SOURCE=/packages/module-newsletter/src/Ui/Subscribers/SubscriberImport.php
+SOURCE=/packages/module-newsletter/src/Ui/Subscribers/SuppressionListing.php
+SOURCE=/packages/module-newsletter/src/Dashboard/NewsletterDashboard.php
+SOURCE=/packages/module-newsletter/res/view/templates/emails/newsletter.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/html-public-skeleton.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Main/UnsubscribeController/pageAction.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/NewsletterController/edit.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/NewsletterController/_recipients.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/NewsletterController/send.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/NewsletterController/edit.help.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/SubscribersController/list.help.tpl.php
+SOURCE=/packages/module-newsletter/res/view/templates/Backend/Guide/newsletterFlow.help.tpl.php
+SOURCE=/packages/module-backend/src/Ui/Controllers/Newsletter/NewsletterController.php
+SOURCE=/packages/module-backend/src/Ui/Controllers/Newsletter/NewsletterSubscribersController.php
+SOURCE=/packages/kernel/shared/res/view/templates/partials/blockEditor.tpl.php
+SOURCE=/packages/kernel/shared/src/Mail/Placeholders.php
+SOURCE=/packages/kernel/shared/src/Mail/MailDoor.php
+SOURCE=/packages/kernel/shared/src/Attributes/Stateless.php
+SOURCE=/packages/kernel/shared/src/Attributes/CapabilityPost.php
+SOURCE=/packages/module-contact/src/Roles/ListsContacts.php
+SOURCE=/tests/module-newsletter.php
+SOURCE=/tests/module-newsletter-subscribers.php
+SOURCE=/docs/02-decisions/adr-062-newsletter-module.md
+SOURCE=/docs/03-development/newsletter-bauplan.md
+SOURCE=/docs/03-development/newsletter-sources-bauplan.md
+
+## mental model
+
+`z77/module-newsletter` (ADR-062) sits on top of module-mailing's outbox: a newsletter is a list of blocks rendered into ONE layout (`emails/newsletter`), sent to the recipient list of ONE source. In a draft the list is computed LIVE; at the send click (or a scheduled send's due time) it is FROZEN into `newsletter_recipient` rows, and the job `newsletter` renders and queues them chunk by chunk into the outbox, which sends them throttled. Every newsletter states its Art (`basis`); every candidate carries what its source can prove for that person, and one rank comparison decides who is reached. Unsubscribe and «undeliverable» live on one suppression list per address. A project plugs in through four registries (sources, blocks, links, listeners) without overriding a framework file.
+
+- **Tables** (five, migration `Version20261204162334` + three expand-only ones): `newsletter` (content as blocks JSON, source key + parameters, `basis` + derived `kind`, state, `secret`, `links_until`, `scheduled_at`, `send_started_at`, `redirect_to`, `is_template`), `newsletter_recipient` (the frozen snapshot row, state, reason, outbox source; test rows state `test`), `newsletter_exclusion` (manual exclusions of a draft, e-mail + reference), `newsletter_subscriber`, `newsletter_suppression` (reason `unsubscribed` | `undeliverable` + flag `unsubscribed`).
+- **States:** newsletter `draft → scheduled → sending → sent`, plus `closed`; content frozen from `scheduled`. Recipient `excluded`, `pending`, `queued`, `sent`, `failed`, `test` (never queued, never counted).
+- **Sources** (`newsletterSources`, key ⇒ class): `subscribers` («Abonnenten», `kind()` marketing, active rows only), `contacts` («Kontakte», module-contact, one parameter «Rolle»), `members` («Members», module-member, active accounts, no parameters), a project's own. `contacts` / `members` implement the internal `Source\OptionalSource` — skipped while their package is not installed AND registered (composer `suggest`, never `require`).
+- **The Art** (`newsletter.basis`, select «Art» on tab «Empfänger», every source): `opt_in` «Werbung mit Einwilligung», `customer` «Werbung an Kunden», `service` «Mitteilung (keine Werbung)». `kind` is derived (`opt_in` / `customer` → `marketing`, `service` → `service`) and means only «advertising or not».
+- **Candidate basis** (`RecipientCandidate::$basis`, contract v1.1): `opt_in` | `customer` | `none`; `null` = mapping of the source's `kind()` (`marketing` → `opt_in`, `service` → `none`). Contacts: recorded consent → `opt_in`, else a `ListsContacts` role with `provesCustomer()` (active debtor OR creditor profile) → `customer`, else `none`. Members: always `none`.
+- **The rank rule** (`Mail\Exclusions::apply()`): candidate `none` 0 < `customer` 1 < `opt_in` 2; the Art needs 2 / 1 / 0; below → «keine Einwilligung» (`opt_in`) or «keine Kundenbeziehung» (`customer`). One reason per candidate, precedence: source's own `excludedReason` (final) → «manuell ausgeschlossen» → suppression → basis. Excluded candidates stay visible with their reason.
+- **Suppression (Q5):** `undeliverable` keeps every mail away; `unsubscribed` keeps both advertising Arten away, never a `service` mail. One refusal per address for all advertising; a later consent on a contact does not lift it. The suppression is re-checked per recipient when the job renders; the basis is not (it is part of the frozen list).
+- **The new draft's Art:** the source's `kind()` mapping (`marketing` → `opt_in`, `service` → `service`); a copy keeps the original's; a source change without fitting fields resets to the new default; `draft()`: explicit `$basis` > copied > source default.
+- **Seven built-in blocks** (`newsletterBlocks`): `heading`, `text`, `image`, `image-text`, `columns` («Spalten»: two fixed 258 px cells, side by side on every client, no stacking, no third column), `button`, `divider`. Each renders an HTML and a text half with the same number of URLs (`URI_COUNT_ODD`).
+- **Placeholders** (`Z77\Shared\Mail\Placeholders`, shared with document mails): replaced after render in ONE pass, known names only; an unknown name blocks the send naming the block; an empty value is a counted warning; a placeholder in a URL field is refused.
+- **Images:** the logo is the inline slot; a content photo is a REMOTE `<img>` — a derived file (≤ 1200 px, re-encoded) in the module's public DMS partition «Newsletter», one folder per newsletter, `?v=` token, canonical host (`Mail\DmsImages`; mail.md newsletter exception). Only a publicly delivered JPEG / PNG / GIF may be picked.
+- **Tokens are derived, never stored:** `{recipientId}.{base64url HMAC-SHA256(secret, purpose|id)}`, purposes `link`, `unsubscribe`, `test`; the preview's transient recipient (id 0) carries the inert `vorschau`. Recipient links live until `close()` / `links_until`; the unsubscribe link as long as the recipient row. An anonymised row resolves to null.
+- **Test mail** goes at once through `Mailer` (test row, `test` tokens, subject prefix). **Mail redirect:** a send from a non-production door (`MailDoor`) is stamped `redirect_to` at the click — a test send (`isTest`); without `redirectAllTo` it is refused.
+- **Outbox source** per recipient `newsletter:<id>/<recipientId>`, a re-send `…/<recipientId>/<n>`; queueing is idempotent (sources `deliveriesOf()` already knows are only marked). Chunk pacing: a newsletter queues only while fewer than `OutboxSettings::batchSize` of its mails wait.
+- **Events** (`newsletterListeners`, one `handle(NewsletterEvent)`): `recipients-frozen` (after the rows commit, BEFORE `sending` — guaranteed before the first render), `queued`, `sent` (once), `closed`, `unsubscribed`. Announced after commit; a throwing listener is logged and stops nothing.
+
+## flow
+
+```text
+draft (live list: source → dedupe e-mail+reference → Exclusions::apply)
+  └─ «Senden …» dialog: SendCheck (blocking: content, list, mail setup, door, runner heartbeat > 180 s
+     or job off; warnings: empty placeholders; counts, duration, «Art: …»)
+       ├─ «n E-Mails senden»  → freeze now
+       └─ «n E-Mails planen»  → scheduled → job freezes at due time («Planung aufheben» → draft)
+freeze: claim (send_started_at, redirect stamp) + one row per candidate → commit
+  → recipients-frozen listeners → sending
+job `newsletter` (every:1m) per sending newsletter:
+  settle queued rows from deliveriesOf() → pace (< batchSize waiting) → per recipient:
+  suppression re-check → render (throw = «nicht versendbar: …») → OutboxService::problems()
+  → queueBatch (List-Unsubscribe on marketing) → `queued` → all terminal → sent (`sent` once)
+  → closes at links_until
+```
+
+- «Versand abbrechen»: waiting outbox rows cancelled, not-yet-queued recipients `failed` «Versand abgebrochen — nicht gesendet.», newsletter `sent`; «Versand fortsetzen» takes exactly those up again (same content).
+- `close()`: idempotent, cancels waiting mails («Newsletter abgeschlossen — nicht gesendet.»), `closed` event; a scheduled one closes unsent; a draft refuses.
+- «Erneut senden» (also to a corrected address) and «Adresse sperren» (S3) from a failed recipient.
+
+## screens
+
+- Menu area «Newsletter» (navigation seed, sort 3, after «Kontakte»), role `EDITOR`; hosts in module-backend `Controllers/Newsletter/` (ADR-018), the area's help in `Backend/Guide/newsletterFlow.help`.
+- **Newsletter › Newsletter:** list with tabs Entwürfe · Geplant/Versand · Gesendet · Vorlagen, action cell «+ Wie letzter Newsletter | ▾» (Leer, Aus Vorlage …, Aus Newsletter …). Window (ADR-047) with action row «Speichern» · «Testmail …» · «Senden …»; tabs «Inhalt» (shared `partials/blockEditor`, placeholder chips copy to the clipboard, preview for a chosen recipient), «Empfänger» (Quelle, Art, the source's parameters, count line, live list with «Senden» switches — ONE fetch region that follows its fields through a GET that writes nothing, F-22), «Versand» (status card, recipient list with state and ⋮, «n fehlgeschlagene erneut senden», «Abschliessen …»).
+- **Newsletter › Abonnenten:** list + tab «Sperrliste», action cell «+ Abonnent | ▾» (Adressen einfügen / CSV importieren …); import preview by «Prüfen», «Übernehmen» bound to the preview by a fingerprint; address and consent read-only after creation; an address on the Sperrliste skipped / refused; «Von der Sperrliste nehmen …» only on `undeliverable` and narrows a flagged row back to `unsubscribed`.
+- **Public pages** (reserved routes, guest, own lean skeleton `html-public-skeleton`, no script): `GET /abmelden/<token>` `#[Stateless]` (shows, changes nothing), `POST /abmelden/bestaetigen/<token>` `#[CapabilityPost]` (button + RFC 8058 one-click; unsubscribes only with the body `List-Unsubscribe=One-Click`, else 400; 303 → page `?erledigt=1`; 409 a test link; its GET → 303). Both send `Referrer-Policy: no-referrer` as a header. Writes the suppression row `unsubscribed` (origin `newsletter:<id>`) and turns an active subscriber `unsubscribed`.
+- Dashboard (`NewsletterDashboard`): urgent = a send that should move while the runner has problems; todo = failed recipients of the last 14 days.
+
+## rules
+
+- When a project needs its own recipients, blocks, recipient links or listeners → MUST register them in the extension file `App/Config/<key>Config.inc.php` of its own module (`newsletterSourcesConfig`, `newsletterBlocksConfig`, `newsletterLinksConfig`, `newsletterListenersConfig`) or its module config; MUST NOT override `newsletterConfig.inc.php`
+- When a source delivers a candidate → MUST set `RecipientCandidate::$basis` to what it can PROVE for that person (`opt_in` only with a recorded consent, `customer` only with an existing customer relationship, else `none`); MUST NOT leave out persons the newsletter's Art does not cover — the framework excludes them visibly with the reason
+- When a source must keep a person out for its own reason → MUST deliver the candidate with `excludedReason` (final, shown in the list; the operator cannot re-include it); MUST NOT expect the operator's Art to override it
+- When a source takes parameters → MUST declare them in `parameters()` (block schema format) and read the NORMALIZED values `recipients()` receives; when a combination is unreadable → MUST return German sentences from `Source\ChecksParameters::problems(array, ?int $newsletterId)` (they block the send); MUST NOT parse form input
+- When writing a source, block or listener → MUST work without session, request or current user (they run in the cron process and in session-less requests); a listener on `unsubscribed` MUST read only the event
+- When a block links to a project page for the recipient → MUST use `MailRenderContext::linkUrl($name)` with a name registered in `newsletterLinks`; MUST NOT build a token URL, put a placeholder into a URL field or type a link as text
+- When a block renders → MUST return a text half (`renderText()`) with exactly as many URLs as the HTML half has links (`URI_COUNT_ODD`), inline styles only, no `<style>`; MUST report content faults in `problems()` (blocking) and throw only for a fault of ONE recipient («nicht versendbar»)
+- When a block shows a picture → MUST use `MailRenderContext::image($documentId)` (the derived public file) or the layout's logo slot; MUST NOT link any other remote image or put a recipient identifier into an image URL
+- When a project builds a recipient-link page → MUST build TWO actions: a `#[Stateless]` GET without `#[HttpMethod]` that changes nothing, and a `#[CapabilityPost]` POST that resolves the token again (`Newsletters::resolveToken()`) and writes only when `RecipientAccess::mayChange()`, answering 303 to the GET; MUST NOT add `#[Csrf]`, start a session or use a flash message (reference: the `/bestellung/<token>` fixture in `tests/module-newsletter.php`)
+- When project code needs a newsletter → MUST create it with `Newsletters::draft()` and link it with `Newsletters::windowUrl()` / `findBySource()`; MUST NOT send from code (there is no public `send()` — the operator checks and sends in the dialog) and MUST NOT hard-code the backend path
+- When changing a newsletter's Art or source in code → MUST go through `Newsletter::setBasis()` / `changeSource()` (they keep `kind` derived); MUST NOT write `newsletter.basis` or `newsletter.kind` alone
+- When code decides about unsubscribe, `List-Unsubscribe` or the foot link → MUST read `kind` (`marketing` = advertising); MUST read `basis` only in the accept rule (`Exclusions::apply()`)
+- When an operator asks to re-admit an unsubscribed address → MUST NOT delete or narrow its suppression row; only the person can take it back by a new sign-up (not built yet)
+- When a project overrides the layout `emails/newsletter` → MUST keep the unsubscribe foot link on `marketing` mails and the logo slot; MUST NOT expect a new layout variable (the layout receives `$kind`, no `$basis`)
+- When adding a column or migration to the newsletter tables → MUST be expand-only (`next` and `current` share the database; an older release keeps inserting rows); MUST NOT drop or tighten a column in the same release
+- When a project registers a contact role that is no customer relationship (a prospect) and implements `Roles\ListsContacts` → MUST answer `provesCustomer()` false
+
+## known issues
+
+- **NEWSLETTER-SENDER-001**: don't assume a newsletter is signed by a sender identity («Senden als») — the column exists and a copy carries it over, but the window offers no field to choose one; every newsletter goes out without, from the installation's `fromAddress` (mail.md «sender identities»).
+- **NEWSLETTER-RETENTION-001**: don't assume recipient rows are anonymised after 12 months (ADR-062 decision 15) — `newsletter_recipient.anonymized_at` exists and an anonymised row resolves to null, but no retention job is built or registered.
+- **NEWSLETTER-TABCOUNT-001**: don't assume the tab count «Empfänger n» follows the form — the region follows source, Art and parameters live, the tab label shows the STORED list's count until «Speichern» or a switch toggle.
+- **NEWSLETTER-F23**: don't assume the block picker knows which source a block needs — a project block that needs a source parameter can be added to any newsletter; the test mail then refuses «nicht versendbar: Block n (…)» (correct but late).
+- **NEWSLETTER-COLUMNS-001**: don't assume a new «Spalten» block shows its two columns — it starts with no rows, the operator clicks «+ Eintrag» twice (pre-filled rows would change the shared block editor; owner's call).
+- **NEWSLETTER-ONECLICK-001**: don't assume the RFC 8058 one-click has been seen working in a real mail client — it is proved on the real stack by the harness (section H), never with Gmail / Outlook / Apple Mail against a deployed installation.
+- **NEWSLETTER-ORIGIN-001**: don't assume «Herkunft» on the Sperrliste tells the unsubscribe page from the one-click — neither is stored (origin `newsletter:<id>` for both; `backend` for «Abmelden …» in the backend).
+- **NEWSLETTER-HELP-001**: don't trust three help texts outside this module — `module-backend` `Service/EmailSettingsController/list.help`, `module-mailing` `Backend/Guide/emailFlow.help` and `Backend/OutboxController/list.help` still say the newsletter is «noch nicht gebaut».
+- Layout limits (no `<style>`): the columns never stack on a phone; a third column is not offered; the recipient name does not reach `To:` (MAILING-NAME-001).
+- A project's own pause of a membership (ADR-038) is unknown to the source «Members» — a project that must leave paused members out registers its own source.
+- The job runs from `current`: a full send triggered on `next` before `current` contains the module is not picked up (ADR-062 consequences).
+
+## pending
+
+- **Owner release steps** (newsletter-bauplan stage 6): GitHub repo `z77-ch/module-newsletter` and Packagist submission — packaging.md records the split since 2026-12-04, no tag yet; confirm and tick off.
+- **Owner — DKIM check of the hoster** for the list headers (`List-Unsubscribe`, `List-Unsubscribe-Post` must be signed / survive) — deploy check, not code.
+- **F-18 — docs tag:** projects read `vendor/z77/docs` (tagged 2.0.0); ADR-062, its addenda and this topic reach them only with a new tag — owner decides the timing.
+- **Consuming project informed** of the versions of the sources plan (stage-1 commit 47f33fb8 and later; its session was not reachable) — main session / owner.
+- **Owner's look at the screens** (release point B of newsletter-bauplan) and the board deviations listed there (menu sort 3 vs board 4, state pill in the action row, «Löschen …» only from the list's ⋮, chooser shows the newest 50 without search).
+- **R4 — wording check** of the three Art labels, the two reasons and the advertising foot line by the owner (his call: a lawyer) — the foot line decided 2026-12-06, the rest not recorded as checked.
+- **«Senden als» selectable** in the window (NEWSLETTER-SENDER-001).
+- **Retention job** (decision 15, NEWSLETTER-RETENTION-001): anonymise recipient rows 12 months after the send, shipped without a schedule.
+- **Tab count «Empfänger n»** following the form (NEWSLETTER-TABCOUNT-001).
+- **F-23** (low): a block declares the source / parameter it needs, the editor warns when it is added.
+- **Help texts** of module-backend / module-mailing that still say «noch nicht gebaut» (NEWSLETTER-HELP-001).
+- **Deferred by the owner (2026-12-06, «später»):** `Source\ChecksBasis` (a source's own refusal sentence for an Art, additive); the config switch `memberSource.basis` (`customer` for members who are customers).
+- **Later (not v1):** topics / lists for subscribers (Q6); public sign-up with double opt-in (the only way to take back an unsubscribe); a member consent at registration (→ `opt_in`); a consent history; `cards` block; stacking / three columns; bounce mailbox; outbox priority; name in `To:` (G7); a general header API; language variants; several sends of one newsletter; a column «Art» on the list.
+
+## see also
+
+- [`mailing.md`](mailing.md) — the outbox the job queues into: `queueBatch()`, `problems()`, `deliveriesOf()`, `cancelWaiting()`, `withListUnsubscribe()`, the sliding-window throttle (`batchSize` / `pauseSeconds`) the chunk pacing reads
+- [`mail.md`](mail.md) — the kernel mail stack, the shared `Placeholders`, the mail redirect (`MailDoor`, `redirectAllTo`), the inline logo slot and the newsletter's remote-image exception, sender identities
+- [`security.md`](security.md) — «stateless reads» and «capability POST»: the two marks every recipient-link page uses
+- [`contact.md`](contact.md) — the consent fields on the contact, `activeMailRows()` / `mailRowsByType()`, `Roles\ListsContacts` the source «Kontakte» reads
+- [`member.md`](member.md) — the accounts the source «Members» reads
+- [`debtor.md`](debtor.md) — `DebtorContactRole` as `ListsContacts`: an active profile = customer (Q2)
+- [`creditor.md`](creditor.md) — `CreditorContactRole` as `ListsContacts`: an active profile = customer (Q2)
+- [`jobs.md`](jobs.md) — the runner, the heartbeat the send check reads, `every:1m` schedules
+- [`documents.md`](documents.md) — `ModuleDrive` and the public partition the content photos are derived into
+- [`fetch.md`](fetch.md) — `data-fetch-region-follow` the tab «Empfänger» is built on, windows (ADR-047)
+- [`css-backend.md`](css-backend.md) — the action cells of the two screens
+- [`../02-decisions/adr-062-newsletter-module.md`](../02-decisions/adr-062-newsletter-module.md) — every decision with its addenda (contract v1.1, the Art, the sources, «Spalten»)
+- [`../03-development/newsletter-bauplan.md`](../03-development/newsletter-bauplan.md) — stages 0–6 of the module, the consuming project's findings F-15…F-24
+- [`../03-development/newsletter-sources-bauplan.md`](../03-development/newsletter-sources-bauplan.md) — the Art, the sources «Kontakte» / «Members», «Spalten»; owner decisions Q1–Q8

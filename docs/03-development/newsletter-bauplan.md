@@ -29,6 +29,13 @@ entry, F-17 `Newsletters::windowUrl()` / `findBySource()`; migration `Version202
 suppression row's flag `unsubscribed`; harnesses `module-newsletter` 268 and `module-newsletter-subscribers`
 81, group `mail` and `navigation-seeds` green on the merged tree). Owner's look at the screens open
 (release point B).
+**Stage 6 — docs done 2026-12-07** (covering this plan and `newsletter-sources-bauplan.md`):
+[`docs/topics/newsletter.md`](../topics/newsletter.md) (now the single source of truth for the area — its
+`## pending` carries what is still open), the topic trigger map, cross-references in `mail.md` / `mailing.md` /
+`contact.md` / `member.md` / `debtor.md` / `creditor.md`, ADR-062 addendum 2026-12-07 (3); the area rows in
+`css-backend.md` were already there. **Still open — the owner's release steps:** the GitHub repo and the
+Packagist submission (packaging.md: split since 2026-12-04, no tag yet — confirm), the DKIM check of the
+hoster for the list headers, F-18 (a docs tag so projects read ADR-062 and the topic).
 Decisions in
 [ADR-062](../02-decisions/adr-062-newsletter-module.md) (owner 2026-12-04; boards `Newsletter`,
 `NewsletterVersand`, `NewsletterAbonnenten` on the developer canvas approved the same day).
@@ -332,6 +339,8 @@ group `mail` green, the owner's look at the screens done. Message to the project
 version and the tests that ran.
 
 ### Stage 6 — topic doc and release
+
+**Docs done 2026-12-07** (status line above); the owner steps below stay open.
 
 **F-18 (consuming project, 2026-12-05):** projects read `vendor/z77/docs` — the tagged 2.0.0 docs;
 ADR-062 and its addenda reach them only with a new tag (owner decides the timing; until then the
