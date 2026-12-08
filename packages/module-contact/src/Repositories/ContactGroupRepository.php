@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Contact\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Z77\Module\Contact\Entities\ContactGroup;
 use Z77\Module\Contact\Services\ContactGroupTree;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
@@ -67,6 +68,29 @@ class ContactGroupRepository extends DoctrineRepository
         return array_map('intval', $this->connection()->fetchFirstColumn(
             'SELECT contact_group_id FROM contact_group_member WHERE contact_id = ? ORDER BY contact_group_id',
             [$contactId]
+        ));
+    }
+
+    /**
+     * The contacts in ANY of $groupIds, DISTINCT and ascending — a contact in two of them is
+     * listed once. The caller passes a whole subtree (`ContactGroupTree::subtreeIds()`) when a
+     * group includes its sub-groups: the newsletter source «Kontakte», parameter «Gruppe»
+     * (contact-groups-bauplan.md §7). ONE query; `[]` → `[]` without a query. Inactive contacts
+     * are included — filtering them is the caller's.
+     *
+     * @param list<int> $groupIds
+     * @return list<int>
+     */
+    public function contactIdsIn(array $groupIds): array
+    {
+        if ($groupIds === []) {
+            return [];
+        }
+
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT DISTINCT contact_id FROM contact_group_member WHERE contact_group_id IN (?) ORDER BY contact_id',
+            [array_values(array_map('intval', $groupIds))],
+            [ArrayParameterType::INTEGER]
         ));
     }
 }

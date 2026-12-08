@@ -29,6 +29,12 @@ use Z77\Shared\Mail\Placeholders;
  */
 final class ContentCheck
 {
+    /** Blocking: the subject is empty (the send check; the test mail refuses with it too). */
+    public const NO_SUBJECT = 'Der Betreff fehlt.';
+
+    /** Blocking: there is no block (the send check; the test mail refuses with it too). */
+    public const NO_CONTENT = 'Der Newsletter hat noch keinen Inhalt.';
+
     /** A `[label](target)` link of an inline text — its target must not hold a placeholder. */
     private const LINK_TARGET = '/\[[^\]\r\n]+\]\(([^)\s]+)\)/';
 
@@ -47,7 +53,7 @@ final class ContentCheck
         $known    = array_fill_keys($knownNames, true);
 
         if (trim($newsletter->getSubject()) === '') {
-            $problems[] = 'Der Betreff fehlt.';
+            $problems[] = self::NO_SUBJECT;
         }
         if ($this->environment->baseUrl === '') {
             $problems[] = 'CANONICAL_BASE_URL ist leer — Links und Bilder im Newsletter würden ins Leere zeigen.';
@@ -55,13 +61,13 @@ final class ContentCheck
         if (!$this->environment->sources->has($newsletter->getSourceKey())) {
             $problems[] = 'Die Empfängerquelle «' . $newsletter->getSourceKey() . '» gibt es nicht (mehr).';
         }
-        foreach (['Betreff' => $newsletter->getSubject(), 'Vorschauzeile' => $newsletter->getPreheader()] as $where => $text) {
+        foreach (['Betreff' => $newsletter->getSubject(), 'Vorschautext' => $newsletter->getPreheader()] as $where => $text) {
             $this->names($text, $where, $known, $used, $problems);
         }
 
         $blocks = $newsletter->getBlocks();
         if ($blocks === []) {
-            $problems[] = 'Der Newsletter hat noch keinen Inhalt.';
+            $problems[] = self::NO_CONTENT;
         }
         foreach ($blocks as $index => $block) {
             [$type, $data] = NewsletterRenderer::split($block);

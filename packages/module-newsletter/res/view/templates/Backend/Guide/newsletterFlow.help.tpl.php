@@ -13,7 +13,7 @@
 <p>Im Bereich <strong>Newsletter</strong>: <strong>Newsletter</strong> (die Liste, jeder Newsletter in einem Fenster) und <strong>Abonnenten</strong> (die Adressen und die Sperrliste). Schreiben und senden darf jede Person mit Backend-Zugang (Rolle Redaktor). Postausgang und Jobs (Service) sieht nur der Admin.</p>
 
 <h4>2. Schreiben und testen</h4>
-<p>Newsletter › Newsletter → <strong>+ Wie letzter Newsletter</strong> (oder ▾ Leer / Aus Vorlage … / Aus Newsletter …). Im Fenster Betreff, Vorschauzeile und Blöcke schreiben, <strong>Speichern</strong>. Rechts steht die Vorschau für einen Empfänger. <strong>Testmail …</strong> schickt sofort eine Mail an eine Adresse, mit den Daten des Vorschau-Empfängers; ihre Links ändern nichts.</p>
+<p>Newsletter › Newsletter → <strong>+ Wie letzter Newsletter</strong> (oder ▾ Leer / Aus Vorlage … / Aus Newsletter …). Im Fenster Betreff, Vorschautext im Posteingang und Blöcke schreiben, <strong>Speichern</strong>. Rechts steht die Vorschau für einen Empfänger. <strong>Testmail …</strong> schickt sofort eine Mail an eine Adresse, mit den Daten des Vorschau-Empfängers; ihre Links ändern nichts.</p>
 
 <h4>3. Empfänger</h4>
 <p>Reiter «Empfänger»: die Quelle (Abonnenten oder eine Quelle des Projekts) und ihre Felder. Die Liste darunter zeigt, wer die Mail bekäme. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter; einzelne Empfänger lassen sich mit dem Schalter «Senden» ausschliessen.</p>

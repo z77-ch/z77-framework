@@ -8,7 +8,9 @@ screen first»); the data side of stage 1 may be built before it. **Stage 1, dat
 harness A15 / I / J — see «Build notes»). **The screens of stage 1 and stage 3: built 2026-12-08
 as stage K4 of [`ui-patterns-bauplan.md`](ui-patterns-bauplan.md)** (not committed; the tree
 screen, the collapsed «Gruppen» in the contact dialog, the list filter «Gruppe ▾»; where K4
-overrules §6.3 / stage 3 and its build notes: see there). Stage 2 (newsletter) not started.
+overrules §6.3 / stage 3 and its build notes: see there). **Stage 2 (newsletter): built 2026-12-08 as
+stage K8** of the same plan (not committed; harness runs owed — the deviations from §7 are in K8's
+build notes there).
 **Date:** 2026-12-07
 
 ## Build notes (stage 1, data side, 2026-12-07)
@@ -371,6 +373,12 @@ and reports the manual check list for the deploy. No stage touches `packages/ker
   the extraction of D9); css-backend.md (action-cell row); module README; `npm run docs:check`.
 
 ### Stage 2 — newsletter «Gruppe» (module-newsletter + `contactIdsIn()` in module-contact)
+
+**Status: built 2026-12-08** as ui-patterns K8 (not committed; no harness run — owed
+`module-contact` J19, `module-newsletter` O2 / O12–O18). Two additions to §7, see K8's build notes in
+[`ui-patterns-bauplan.md`](ui-patterns-bauplan.md): the deleted group is refused through
+`ChecksParameters` (and `recipients()` throws the same sentence), and the window's select keeps the
+stale value. Not tested: «absent without the class» (a class cannot be unloaded in the harness).
 
 - §7; both packages committed together.
 - **Tests:** module-contact J + `contactIdsIn()` (distinct, `[]` without a query);

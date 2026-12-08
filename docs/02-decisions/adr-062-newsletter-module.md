@@ -532,3 +532,17 @@ debtor documents:
    `Newsletters::draft()` (contract v1.1: the documented «Senden als» of the copied content is
    dropped; no signature change). Whoever sends signs. There is no public send API, so no
    project path sends without the dialog.
+
+## Addendum 2026-12-08 — the parameter «Gruppe» of the source «Kontakte» (owner)
+
+contact-groups-bauplan.md §7 / stage 2, built as ui-patterns K8 (owner question 2026-12-08, the
+recommendations accepted): `ContactSource` gains a second parameter after «Rolle», `group`
+(«Gruppe», a required select): «Alle Gruppen» (default `all`) or ONE contact group, labelled with
+its path in tree order («Kunden › Schweiz › Deutsch»). A group includes its sub-groups and is ANDed
+with the role. The field is offered whenever module-contact has contact groups, also with an empty
+tree — a field that vanished would let `normalize()` turn a stored group into «all». A draft saved
+before has no `group` and reads «all». A stored group that was deleted is refused, never widened:
+`ContactSource` now implements `ChecksParameters` («Die gewählte Gruppe gibt es nicht mehr — bitte
+eine andere wählen.» — blocking in the recipient card, the send dialog and for a scheduled send),
+and the window's select keeps the stale value as «— nicht mehr vorhanden —» so a save refuses it.
+Additive: a second parameter of a built-in source; contract v1 / v1.1 and every signature unchanged.

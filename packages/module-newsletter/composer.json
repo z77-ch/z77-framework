@@ -32,7 +32,7 @@
         "z77/module-mandator": "^2.0"
     },
     "suggest": {
-        "z77/module-contact": "The recipient source «Kontakte»: active contacts, filtered by a role (Debitor, Kreditor), each with its consent or customer relationship; without it the source is not offered.",
+        "z77/module-contact": "The recipient source «Kontakte»: active contacts, filtered by a role (Debitor, Kreditor) and a contact group, each with its consent or customer relationship; without it the source is not offered.",
         "z77/module-member": "The recipient source «Members»: the active member accounts, for a «Mitteilung» (an account records no consent); without it the source is not offered."
     },
     "support": {

@@ -293,6 +293,11 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   mechanism is the dirty form: the form opts in with `data-dirty="clean"` (core.js «dirty forms»,
   [fetch.md](../topics/fetch.md) DIRTY-NEW-001) — no question of its own per screen. Rolled out in
   stages, the large contact dialog first (fetch.md `## pending`).
+- **An action that works on the SAVED state waits while there are unsaved changes** (owner
+  2026-12-08, «Testmail …» / «Senden …» of the newsletter window): it carries
+  `data-dirty-locks="<form id>"` with its own sentence in `data-dirty-locks-title` («Erst
+  speichern — …»); while the form is dirty it is quiet and its click does nothing. The server
+  still checks the stored state it acts on — without the script the control stays active.
 - **A dialog is as large as its content needs** (owner 2026-12-08): a one-column dialog keeps
   the standard width; a dialog whose form is laid out in two columns (the contact) is as wide
   as its two columns need — the form declares their measures — and never wider than the

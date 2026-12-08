@@ -51,8 +51,12 @@
 
 // A save with nothing to save (core.js «dirty forms», owner 2026-10-18): quiet — line and muted
 // ink, still readable; it calls (its own fill) as soon as a field differs from the loaded state.
+// A control that waits for the save (core.js `data-dirty-locks`, owner 2026-12-08 — «Testmail …»
+// while the newsletter holds unsaved changes) wears the same quiet look; its title says why.
 .be-btn[data-dirty-submit][aria-disabled="true"],
-.be-btn[data-dirty-submit][aria-disabled="true"]:hover {
+.be-btn[data-dirty-submit][aria-disabled="true"]:hover,
+.be-btn[data-dirty-locks][aria-disabled="true"],
+.be-btn[data-dirty-locks][aria-disabled="true"]:hover {
     background:   transparent;
     border-color: var(--be-line);
     color:        var(--be-muted);

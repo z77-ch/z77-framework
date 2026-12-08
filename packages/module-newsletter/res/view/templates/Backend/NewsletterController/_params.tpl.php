@@ -4,7 +4,10 @@
  * the tab «Empfänger» — `p[<key>]`, joined to the window's save form through `form=`. The kinds a
  * source parameter uses: text, textarea, url, date, select, multiselect (checkboxes), bool; any
  * other kind is a text field. Rendered from the STORED, normalized values (or what was typed into
- * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7). Every control
+ * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7). A select's
+ * stored value that is no option any more (a deleted contact group, ui-patterns K8) stays selected
+ * as «— nicht mehr vorhanden —»: the browser would otherwise post the first option and a save would
+ * silently widen the list; so the save refuses it until another value is chosen. Every control
  * carries `data-help-key="p-<key>"` — its name `p[<key>]` would give the help key `p` — so F1 reaches
  * the parameter's help section (`edit.help`, e.g. `p-role`).
  *
@@ -50,6 +53,10 @@ $name     = 'p[' . $key . ']';
     <?php if ($kind === 'select'): ?>
     <select id="<?= e($fid) ?>" name="<?= e($name) ?>"<?= $required ?><?= $attrs($key) ?>>
         <?php if ($required === ''): ?><option value="">—</option><?php endif; ?>
+        <?php if (is_scalar($value) && (string) $value !== '' && !array_key_exists((string) $value, $options)): ?>
+        <?php // A stored value that is no option any more (a deleted contact group): kept and shown, never silently the first option — a save then refuses it. ?>
+        <option value="<?= e((string) $value) ?>" selected>— nicht mehr vorhanden —</option>
+        <?php endif; ?>
         <?php foreach ($options as $optionValue => $optionLabel): ?>
         <option value="<?= e((string) $optionValue) ?>"<?= (string) $optionValue === (is_scalar($value) ? (string) $value : '') ? ' selected' : '' ?>><?= e((string) $optionLabel) ?></option>
         <?php endforeach; ?>

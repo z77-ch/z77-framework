@@ -285,6 +285,16 @@ body.backend {
     text-decoration: none;
     cursor:        pointer;
 }
+// A count after the tab's word («Empfänger 57», the newsletter window, owner 2026-12-08): its own
+// item of the tab's flex row — a space in the markup collapses there, so the gap is a margin. The
+// tab's colour and size, a little quieter; tabular digits, so a changing number does not jitter.
+.be-viewtabs__count {
+    margin-left:          var(--space-1);
+    font-size:            inherit;
+    font-variant-numeric: tabular-nums;
+    color:                inherit;
+    opacity:              .75;
+}
 // The same tabs in the TOOLBAR (hc2) — a screen whose toolbar carries its tabs and no tools
 // (ADR-033: tabs OR tools), first user: the finance reports (owner 2026-09-29). The row cancels
 // the band slot's vertical padding, so the tabs span the full band height and the active line

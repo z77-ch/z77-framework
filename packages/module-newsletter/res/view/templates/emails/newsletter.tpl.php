@@ -16,7 +16,9 @@
  *     registered → no company) and the fixed line of the kind: a MARKETING newsletter (both
  *     advertising Arten, «Werbung mit Einwilligung» and «Werbung an Kunden») offers the refusal and
  *     links the unsubscribe page (decision 10/13; one sentence true for both, owner 2026-12-06), a
- *     SERVICE mail says it belongs to a service and has no unsubscribe link. The texts are neutral
+ *     SERVICE mail («Mitteilung») ends with the company and has no foot line at all (owner
+ *     2026-12-08: «Diese Nachricht gehört zu einem bezogenen Dienst …» was not understandable for
+ *     a person — removed; why a Mitteilung has no unsubscribe link is the help's). The texts are neutral
  *     (no «Sie», no «du» — the e-mail standard of 2026-11-13).
  *
  * The text half is this layout read by `HtmlToText` with one marker row in place of the blocks:
@@ -73,8 +75,6 @@ $font = 'font-family:Arial,Helvetica,sans-serif;';
                         <?php endif; ?>
                         <?php if ($kind === 'marketing'): ?>
                         <p style="margin:0;font-size:11.5px;line-height:1.55;color:#6b6b6b;">Keine weiteren Nachrichten dieser Art erhalten: <a href="<?= e($unsubscribeUrl) ?>" style="color:#6b6b6b;text-decoration:underline;">Abmelden</a></p>
-                        <?php else: ?>
-                        <p style="margin:0;font-size:11.5px;line-height:1.55;color:#6b6b6b;">Diese Nachricht gehört zu einem bezogenen Dienst und wird darum ohne Abmeldelink versandt.</p>
                         <?php endif; ?>
                     </td>
                 </tr>

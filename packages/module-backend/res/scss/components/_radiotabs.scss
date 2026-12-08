@@ -90,6 +90,11 @@ $be-radiotabs-max: 6;
 }
 .be-radiotabs > .be-viewtabs .be-viewtabs__tab { padding-block: var(--space-2); margin-bottom: -1px; }
 .be-radiotabs > .be-viewtabs .be-viewtabs__tab:first-child { padding-left: 0; }
+// Schwarz-Weiss marks the active tab with a FILL (VIEWTABS-SW-001): without its left padding the
+// first tab's text stood on the fill's edge and read as cut off (owner 2026-12-08, the newsletter
+// window; the order window the same). Here the first tab keeps its padding — no negative margin
+// as in the band: a window body or dialog clips what bleeds out of it.
+[data-be-palette="schwarzweiss"] .be-radiotabs > .be-viewtabs .be-viewtabs__tab:first-child { padding-left: var(--space-3); }
 
 @for $i from 1 through $be-radiotabs-max {
     .be-radiotabs__radio[data-tab="#{$i}"]:checked ~ .be-viewtabs .be-viewtabs__tab--for[data-tab="#{$i}"] {

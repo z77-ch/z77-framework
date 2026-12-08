@@ -778,6 +778,31 @@ here (and with them what K2 and K5 owe, open point 6).
 
 No contact screen — listed here for the order only; the text is contact-groups-bauplan's.
 
+**Status: built 2026-12-08** (not committed; no harness run — the owner decides; owed:
+`module-contact` ≈ 2 min (J19 `contactIdsIn()`), `module-newsletter` ≈ 1½ min (O2 adjusted, O12–O18);
+no shots made — `newsletter/quelle-kontakte` owed with the manual check). Build notes:
+
+- **`ContactGroupRepository::contactIdsIn(list<int>)`** — DISTINCT, ascending, one query, `[]` →
+  `[]` without one; inactive contacts included (the source filters through `activeMailRows()`).
+- **`ContactSource`**: `GROUP = 'group'`, the select after «Rolle» (`all` «Alle Gruppen» + `<id>` ⇒
+  `ContactGroupTree::path()` in `rows()` order), offered when module-contact has `ContactGroup` AND
+  `contactIdsIn()` (an older module-contact has neither — no fatal) — also with an empty tree. The
+  tree is read once per instance (shared by `parameters()`, `problems()`, `recipients()`). Without a
+  group the cost is unchanged; with one +2 queries (O15).
+- **Deviation from §7 — the refusal path:** `ContactSource` implements `ChecksParameters`; a stored
+  group that is no group of the tree (or no id) → `GROUP_GONE` «Die gewählte Gruppe gibt es nicht
+  mehr — bitte eine andere wählen.» — the clean sentence, blocking in the recipient card, the send
+  dialog and the due freeze (not prefixed «Empfängerliste konnte nicht berechnet werden: …»).
+  `recipients()` throws the same sentence for a caller that does not ask `problems()` first.
+- **Addition — the window's select** (`_params.tpl.php`, generic for every source): a stored select
+  value that is no option any more stays SELECTED as «— nicht mehr vorhanden —». Without it the
+  browser posts the first option and ANY «Speichern» of the draft (content too) would silently store
+  «Alle Gruppen» — the widening §7 forbids. Now the save refuses it («Empfänger: «Gruppe» ist keine
+  gültige Auswahl.») until another group is chosen.
+- **The send dialog's summary** («Empfänger: Kontakte · Rolle: … · Gruppe: <path>») takes the label
+  from the field's options — no code change (`newsletterParameterSummary()`); not in a harness
+  (manual check below).
+
 - As [`contact-groups-bauplan.md`](contact-groups-bauplan.md) §7 / stage 2, unchanged; after K4.
 - **Tests:** `module-contact` (2 min, `contactIdsIn()`), `module-newsletter` (1½ min, section O).
 - **Shots:** `newsletter/quelle-kontakte`.
@@ -787,6 +812,9 @@ No contact screen — listed here for the order only; the text is contact-groups
 | Parameter | Newsletter › a draft › source «Kontakte» | «Gruppe» after «Rolle», «Alle Gruppen» preselected |
 | AND | «Rolle: Debitor» + a group | only the debtors of that group |
 | Deleted group | delete the chosen group, open the send | «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.» |
+| Deleted group in the window | the same draft, tab «Empfänger» | «Gruppe» shows «— nicht mehr vorhanden —», the list the sentence above; «Speichern» refused until another group is chosen |
+| Summary | «Senden …» with a group | «Empfänger: Kontakte · Rolle: … · Gruppe: Kunden › Schweiz» (the path, not an id) |
+| Help | F1 on «Gruppe» | the section «Gruppe» |
 
 ### Rules not yet in backend-screen.md — final wording (to be written into backend-screen.md with stage K1, all three in one edit)
 

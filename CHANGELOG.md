@@ -16,6 +16,12 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-newsletter / module-contact:** the newsletter source «Kontakte» has a second field
+  «Gruppe» — «Alle Gruppen» or one contact group, shown by its path («Kunden › Schweiz ›
+  Deutsch»); a group includes its sub-groups and combines with «Rolle» (both must hold). A chosen
+  group that is deleted later blocks the send («Die gewählte Gruppe gibt es nicht mehr — bitte eine
+  andere wählen.») and is never silently widened to all groups. New read
+  `ContactGroupRepository::contactIdsIn()`.
 - **module-contact / module-backend:** «Kontaktgruppen» — the operator's own tree of contact
   groups (Kontakte › Kontaktgruppen: create, rename, move; delete is refused while a group has
   sub-groups, its contacts lose the group), the groups of a contact in its dialog, and the
@@ -359,6 +365,17 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-newsletter / kernel:** in the newsletter window «Testmail …» and «Senden …» wait while
+  the window holds unsaved changes (owner 2026-12-08: a test mail of an unsaved window showed the
+  empty saved state) — grey, with the title «Erst speichern — …», a click does nothing until
+  «Speichern». Built as a shared building block of core.js «dirty forms»: `data-dirty-locks="<form
+  id>"` + `data-dirty-locks-title` on any control. Behind it the server refuses a test mail whose
+  stored subject is empty or that has no block («Nicht gesendet: Der Betreff fehlt. Der Newsletter
+  hat noch keinen Inhalt.»).
+- **module-newsletter:** the field «Vorschauzeile» is «Vorschautext im Posteingang» (the preview
+  line «Vorschautext: …»); the window's help explains it — the grey text next to the subject in the
+  inbox list, not visible in the mail, about 40–90 characters.
+
 - **module-debtor (order, invoice):** «Kunde wählen» (owner 2026-12-08) — the window is 72rem wide
   (was 56rem; still capped to the viewport, full width on a phone); the wide «Übernehmen» button per
   row is ONE narrow ✓ icon in the leading cell (table rule 5c, named «Übernehmen»), and a click on
@@ -552,6 +569,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Removed
 
+- **module-newsletter:** the foot line of a «Mitteilung» («Diese Nachricht gehört zu einem
+  bezogenen Dienst und wird darum ohne Abmeldelink versandt.») — not understandable for a reader
+  (owner 2026-12-08). A Mitteilung ends with the company; the window's help still says why it has
+  no unsubscribe link.
+
 - **all modules:** «Schliessen» is gone where it only closed (ADR-049 addendum 2026-12-08, owner:
   «das X würd doch eigentlich reichen») — a dialog and a window close by the × top right (and Esc;
   a window with entered data still asks). `partials/modalActions` no longer writes a default
@@ -583,6 +605,17 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   abgerechnet» of the fiscal-year list — nothing ever set the state.
 
 ### Fixed
+
+- **module-newsletter / kernel:** the tab «Empfänger n» showed the SAVED list's count («Empfänger0»
+  while the list below said 57) and stood glued to the word — it now shows the count line's number,
+  follows the fields like the list (a fetch region's answer runs its embedded commands in core.js),
+  shows no number for a refused combination, and has its gap (`.be-viewtabs__count`).
+- **module-newsletter / module-backend:** in the newsletter window the label «Platzhalter» stood on
+  the field above it (no gap); in the Schwarz-Weiss palette the first tab «Inhalt» looked cut off at
+  the left (its fill started at the text) — radio tabs inside a window keep the first tab's padding
+  there.
+- **kernel:** `Message::embed()` refuses an EMPTY file like an unreadable one — an inline logo of
+  0 bytes is left out instead of showing a broken image.
 
 - **module-newsletter:** in the windows «Entwurf löschen?», «Versand abbrechen?» and «Newsletter
   abschliessen?» the button row covered the question; it now stands under the text.

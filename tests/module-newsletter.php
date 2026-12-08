@@ -92,7 +92,9 @@
  * their holders, one that does not): `OptionalSource` skipped before the entry checks (a fake source;
  * R3: `contacts` absent while module-contact is not registered), the select «Rolle», inactive
  * contacts never, the address chain Newsletter → main → contact.email, «keine E-Mail-Adresse», the
- * three bases independent of the filter, R5, the values, the query count, the live list.
+ * three bases independent of the filter, R5, the values, the query count, the live list. The select
+ * «Gruppe» (ui-patterns K8, 2026-12-08 — O12–O18): path labels in tree order, sub-groups included,
+ * AND with the role, +2 queries, a draft without `group`, a deleted group refused, the help.
  *
  * Retention (ADR-062 decision 15, NEWSLETTER-RETENTION-001, 2026-12-07) — (D), the last section: the
  * job `newsletter-retention` (no schedule) anonymises every recipient row — test rows included — of
@@ -1185,15 +1187,17 @@ check('P5 URL parity of the whole mail: the text half carries as many addresses 
 check('P6 List-Unsubscribe of a marketing mail: the one-click POST address with the unsubscribe token (https, canonical host)',
     $mail->listUnsubscribe === 'https://newsletter.example/abmelden/bestaetigen/' . $unsubscribeToken);
 $service = $renderer->render($offline([['type' => 'text', 'text' => 'Ihre Lieferung']], 'Lieferung', 'abo-delivery', 'service'), $anna);
-check('P7 a SERVICE mail: the fixed service line, no unsubscribe link, no List-Unsubscribe',
-    str_contains($service->html, 'ohne Abmeldelink versandt') && !str_contains($service->html, '/abmelden/') && $service->listUnsubscribe === '' && $hrefs($service->html) === 0);
+check('P7 a SERVICE mail: no foot line at all (owner 2026-12-08: the service sentence removed — in neither half), no unsubscribe link, no List-Unsubscribe',
+    !str_contains($service->html, 'bezogenen Dienst') && !str_contains($service->text, 'bezogenen Dienst') && !str_contains($service->html, 'Keine weiteren Nachrichten')
+    && !str_contains($service->html, '/abmelden/') && $service->listUnsubscribe === '' && $hrefs($service->html) === 0,
+    $service->text);
 $customerMail = $renderer->render($offline([['type' => 'text', 'text' => 'Unser Angebot']], 'Angebot', 'liste', 'customer'), $anna);
 $serviceOfList = $renderer->render($offline([['type' => 'text', 'text' => 'Betriebsferien']], 'Ferien', 'liste', 'service'), $anna);
 check('P7b Q5 (newsletter-sources-bauplan stage 1): a «Werbung an Kunden» mail is advertising — the derived kind marketing, List-Unsubscribe and the foot link like opt_in; a «Mitteilung» on a marketing source neither (the newsletter\'s Art decides, not the source)',
     $offline([], 'x', 'liste', 'customer')->getKind() === 'marketing' && $offline([], 'x', 'liste', 'customer')->view()->basis === 'customer'
     && $customerMail->listUnsubscribe === 'https://newsletter.example/abmelden/bestaetigen/' . $unsubscribeToken
     && str_contains($customerMail->html, 'Keine weiteren Nachrichten dieser Art erhalten: <a href="https://newsletter.example/abmelden/' . $unsubscribeToken . '"')
-    && $serviceOfList->listUnsubscribe === '' && !str_contains($serviceOfList->html, '/abmelden/') && str_contains($serviceOfList->html, 'ohne Abmeldelink versandt')
+    && $serviceOfList->listUnsubscribe === '' && !str_contains($serviceOfList->html, '/abmelden/') && !str_contains($serviceOfList->html, 'Keine weiteren Nachrichten')
     && $offline([], 'x', 'liste', 'service')->getKind() === 'service');
 check('P8 a throw in a block fails THAT recipient: RecipientNotSendable «nicht versendbar: Block 2 (Lieferung): Lieferdaten fehlen»',
     caught(fn() => $renderer->render($offline([['type' => 'heading', 'text' => 'x'], ['type' => 'broken']]), $anna), RecipientNotSendable::class)?->getMessage()
@@ -1634,6 +1638,15 @@ check('G9 refused before anything is sent: a bad address (no row written); a mai
     && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient') === $rowsBefore
     && caught(fn() => $noBaseDrafts->sendTest($gl, 'test@muster.ch', null, $gNow), RecipientNotSendable::class) !== null
     && count($spy->sent) === $sentBefore);
+$bareNl = new Newsletter('Ohne Inhalt', 'leer', NewsletterView::BASIS_SERVICE, 'max.muster', $gNow);
+$em->persist($bareNl);
+$em->flush();
+$bareRows = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient');
+$bareE    = caught(fn() => $drafts->sendTest($bareNl, 'test@muster.ch', null, $gNow), \InvalidArgumentException::class);
+check('G9b the STORED state goes out (owner 2026-12-08, the server net behind the locked «Testmail …»): no subject and no block refused with the send check\'s sentences — no row written, nothing sent',
+    $bareE?->getMessage() === ContentCheck::NO_SUBJECT . ' ' . ContentCheck::NO_CONTENT
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient') === $bareRows && count($spy->sent) === $sentBefore,
+    (string) $bareE?->getMessage());
 $emptyNl = new Newsletter('Leer', 'leer', NewsletterView::BASIS_SERVICE, 'max.muster', $gNow);
 $emptyNl->setContent('Lieferung', '', [['type' => 'heading', 'text' => 'Hallo {name}']], 'max.muster', $gNow);
 $em->persist($emptyNl);
@@ -3098,6 +3111,22 @@ check('Y14i … the probe GET applies the Art: «Werbung mit Einwilligung» on a
 check('Y14f … NOTHING written by any preview: the newsletter\'s source, parameters, kind, basis, updated_at / _by and its exclusions as before',
     $nlState($lid) === $stateBefore && $exclRows($lid) === $exclBefore && $entity($lid)->getSourceKey() === 'liste',
     json_encode([$stateBefore, $nlState($lid)], JSON_UNESCAPED_UNICODE));
+// The tab count follows the region (owner 2026-12-08, NEWSLETTER-TABCOUNT-001): a fetched region
+// answer replaces it with the count line's number; a refused list → no number (hidden), not «0».
+$tabTarget = '[data-nl-tabcount="' . $lid . '"]';
+$tabCmds   = static function (array $get, bool $fetch = true) use ($useRequest, $nlHost, $cmds, $tabTarget): array {
+    $useRequest($get, null, $fetch);
+    return array_values(array_filter($cmds($nlHost()->recipientsAction()), static fn(array $c): bool => ($c['target'] ?? '') === $tabTarget));
+};
+$tc1 = $tabCmds(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'b', 'tage' => ['', 'di'], 'ab' => '']]);
+$tc2 = $tabCmds(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'gesperrt']]);
+$tc3 = $tabCmds(['id' => (string) $lid, 'source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'b']], false);
+$tcEx = array_values(array_filter($cmds($off), static fn(array $c): bool => ($c['target'] ?? '') === $tabTarget));
+check('Y14j the tab count says what the list says: a FETCHED region answer carries `replace-html` of the tab count (1 = the count line of the unsaved values); a refused combination → the span hidden and empty (no «0»); a page load none; the switch\'s answer the same `be-viewtabs__count` span',
+    count($tc1) === 1 && $tc1[0]['action'] === 'replace-html' && $tc1[0]['html'] === '<span class="be-viewtabs__count" data-nl-tabcount="' . $lid . '">1</span>'
+    && count($tc2) === 1 && $tc2[0]['html'] === '<span class="be-viewtabs__count" data-nl-tabcount="' . $lid . '" hidden></span>'
+    && $tc3 === [] && count($tcEx) === 1 && str_contains($tcEx[0]['html'], 'class="be-viewtabs__count" data-nl-tabcount="' . $lid . '">'),
+    json_encode([$tc1, $tc2, $tc3, $tcEx], JSON_UNESCAPED_UNICODE));
 $useRequest(['id' => (string) $lid, 'e' => 'bert@example.ch', 'r' => 'k:2'], [], true, ['value' => true]);
 $nlHost()->excludeAction();
 // The save follows the fields (`_psource`): parameters rendered FOR the new source are stored with it.
@@ -3503,7 +3532,7 @@ final class HarnessUnavailableNeedsArgs implements RecipientSource, OptionalSour
     public function recipients(array $parameters): iterable { return []; }
 }
 
-echo "\nO. The source «Kontakte» (newsletter-sources-bauplan stage 3): OptionalSource, Rolle, the address chain, the basis, R5, the query count\n";
+echo "\nO. The source «Kontakte» (newsletter-sources-bauplan stage 3): OptionalSource, Rolle, the address chain, the basis, R5, the query count; Gruppe (K8)\n";
 HarnessOptionalSource::$available = false;
 $skipped = new RecipientSources(['optional' => HarnessOptionalSource::class, 'broken' => HarnessUnavailableNeedsArgs::class]);
 HarnessOptionalSource::$available = true;
@@ -3586,11 +3615,13 @@ $o['lutz'] = $oContact(['kind' => 'organisation', 'company' => 'Lutz AG', 'email
 $oSources = RecipientSources::fromModules(DI::getModuleManager());
 $oSource  = $oSources->has('contacts') ? $oSources->get('contacts') : null;
 $oParams  = $oSource?->parameters() ?? [];
-check('O2 with module-contact registered: `contacts` = «Kontakte» after `subscribers`, marketing (a new draft starts «Werbung mit Einwilligung»), placeholders vorname / briefanrede; ONE required select «Rolle»: «Alle Kontakte» (default) + every role that lists its holders («Notiz» cannot — not offered)' . ($oCode !== 0 ? " — migrate exit {$oCode}: " . trim($oOut) : ''),
+check('O2 with module-contact registered: `contacts` = «Kontakte» after `subscribers`, marketing (a new draft starts «Werbung mit Einwilligung»), placeholders vorname / briefanrede; a required select «Rolle»: «Alle Kontakte» (default) + every role that lists its holders («Notiz» cannot — not offered); after it the required select «Gruppe», present with an EMPTY tree (only «Alle Gruppen», the default — K8)' . ($oCode !== 0 ? " — migrate exit {$oCode}: " . trim($oOut) : ''),
     $oCode === 0 && ContactSource::available() && $oSource instanceof ContactSource && array_slice($oSources->keys(), 0, 2) === ['subscribers', 'contacts']
     && $oSource->label() === 'Kontakte' && $oSource->kind() === RecipientSource::MARKETING && array_keys($oSource->placeholders()) === ['vorname', 'briefanrede']
-    && count($oParams) === 1 && $oParams[0]['key'] === 'role' && $oParams[0]['kind'] === 'select' && $oParams[0]['label'] === 'Rolle' && !empty($oParams[0]['required'])
-    && $oParams[0]['default'] === 'all' && $oParams[0]['options'] === ['all' => 'Alle Kontakte', 'kunde' => 'Kunde', 'interessent' => 'Interessent'],
+    && count($oParams) === 2 && $oParams[0]['key'] === 'role' && $oParams[0]['kind'] === 'select' && $oParams[0]['label'] === 'Rolle' && !empty($oParams[0]['required'])
+    && $oParams[0]['default'] === 'all' && $oParams[0]['options'] === ['all' => 'Alle Kontakte', 'kunde' => 'Kunde', 'interessent' => 'Interessent']
+    && $oParams[1]['key'] === ContactSource::GROUP && $oParams[1]['kind'] === 'select' && $oParams[1]['label'] === 'Gruppe' && !empty($oParams[1]['required'])
+    && $oParams[1]['default'] === 'all' && $oParams[1]['options'] === ['all' => 'Alle Gruppen'],
     json_encode([$oCode, $oSources->keys(), $oParams], JSON_UNESCAPED_UNICODE));
 
 $oConn     = (fn() => $this->connection())->call(DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Contact\Entities\Contact::class));
@@ -3654,6 +3685,80 @@ $oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res
 check('O11 the help: «Quelle» names «Kontakte» with the address chain, «keine E-Mail-Adresse» and one mail per address; a section «Rolle» for the parameter field (`p-role`); module-contact\'s two helps no longer say the newsletter is not available',
     str_contains($oSrcHelp, '<strong>Kontakte</strong>') && str_contains($oSrcHelp, 'sonst an die Hauptadresse') && str_contains($oSrcHelp, '«keine E-Mail-Adresse»') && str_contains($oSrcHelp, 'nur eine Mail')
     && str_contains($oRoleHelp, 'Alle Kontakte') && !str_contains($oContactHelp, 'Noch nicht verfügbar:</strong> der Newsletter'));
+
+// K8 — the parameter «Gruppe» (contact-groups-bauplan §7 / stage 2). The tree, through module-contact's
+// one write path: Kunden › Schweiz › Deutsch, and Lieferanten; the memberships as rows of the link table.
+$oGroups = new \Z77\Module\Contact\Services\ContactGroupService(DI::getUnifiedEntityManager());
+$oG = [];
+$oG['kunden']      = (int) $oGroups->create(new \Z77\Module\Contact\Services\ContactGroupDraft('Kunden'))->getId();
+$oG['lieferanten'] = (int) $oGroups->create(new \Z77\Module\Contact\Services\ContactGroupDraft('Lieferanten'))->getId();
+$oG['schweiz']     = (int) $oGroups->create(new \Z77\Module\Contact\Services\ContactGroupDraft('Schweiz', $oG['kunden']))->getId();
+$oG['deutsch']     = (int) $oGroups->create(new \Z77\Module\Contact\Services\ContactGroupDraft('Deutsch', $oG['schweiz']))->getId();
+$oMember = static fn(string $who, string $group) => $db->insert('contact_group_member', ['contact_id' => $o[$who], 'contact_group_id' => $oG[$group]]);
+$oMember('anna', 'kunden');                 // Anna in Kunden AND in Kunden › Schweiz › Deutsch — once
+$oMember('beta', 'kunden');
+$oMember('dora', 'schweiz');
+$oMember('gamma', 'schweiz');               // Gamma's address is Hans's too — Hans is in no group
+$oMember('carl', 'deutsch');
+$oMember('anna', 'deutsch');
+$oMember('lutz', 'lieferanten');
+$oMember('fritz', 'lieferanten');           // inactive — never
+/** A source as a new request builds it (the tree is read once per instance), its candidates for role + group and the statements sent. */
+$oGroupList = static function (string $role, string $group) use ($oQuestion): array {
+    $source = RecipientSources::fromModules(DI::getModuleManager())->get('contacts');
+    $start  = $oQuestion();
+    $list   = iterator_to_array($source->recipients(['role' => $role, ContactSource::GROUP => $group]), false);
+    return [$list, $oQuestion() - $start - 1];
+};
+$oGroupParams = RecipientSources::fromModules(DI::getModuleManager())->get('contacts')->parameters();
+check('O12 «Gruppe» lists every group by its PATH in tree order (roots by sort key, each followed by its subtree), «Alle Gruppen» first and the default; the keys are the group ids',
+    ($oGroupParams[1]['options'] ?? null) === ['all' => 'Alle Gruppen', $oG['kunden'] => 'Kunden', $oG['schweiz'] => 'Kunden › Schweiz',
+        $oG['deutsch'] => 'Kunden › Schweiz › Deutsch', $oG['lieferanten'] => 'Lieferanten'] && ($oGroupParams[1]['default'] ?? null) === 'all',
+    json_encode($oGroupParams[1] ?? null, JSON_UNESCAPED_UNICODE));
+[$oKunden, $oKundenQ] = $oGroupList('all', (string) $oG['kunden']);
+[$oSchweiz]           = $oGroupList('all', (string) $oG['schweiz']);
+[$oDeutsch]           = $oGroupList('all', (string) $oG['deutsch']);
+[$oLief]              = $oGroupList('all', (string) $oG['lieferanten']);
+[$oNoGroup, $oNoGroupQ] = $oGroupList('all', 'all');
+check('O13 a group includes its sub-groups, a contact in two of them once: Kunden = Anna, Beta, Carl, Dora, Gamma (Gamma alone at its address now — R5 within the list); Schweiz = Anna (via Deutsch), Carl, Dora, Gamma; Deutsch = Anna, Carl; Lieferanten = Lutz (Fritz inactive); «Alle Gruppen» = the list of O3',
+    $oRefs($oKunden) === array_map($oRef, ['anna', 'beta', 'carl', 'dora', 'gamma']) && $oRefs($oSchweiz) === array_map($oRef, ['anna', 'carl', 'dora', 'gamma'])
+    && $oRefs($oDeutsch) === array_map($oRef, ['anna', 'carl']) && $oRefs($oLief) === array_map($oRef, ['lutz']) && $oRefs($oNoGroup) === $oRefs($oAll),
+    $oShow($oKunden) . ' / ' . $oShow($oSchweiz) . ' / ' . $oShow($oDeutsch) . ' / ' . $oShow($oLief));
+[$oKundeKunden]       = $oGroupList('kunde', (string) $oG['kunden']);
+[$oKundeDeutsch]      = $oGroupList('kunde', (string) $oG['deutsch']);
+[$oProspectSchweiz]   = $oGroupList('interessent', (string) $oG['schweiz']);
+check('O14 group AND role: «Kunde» + Kunden = Beta, Dora, Gamma; «Kunde» + Deutsch = nobody (Anna and Carl hold no customer role); «Interessent» + Schweiz = Carl, Dora',
+    $oRefs($oKundeKunden) === array_map($oRef, ['beta', 'dora', 'gamma']) && $oRefs($oKundeDeutsch) === []
+    && $oRefs($oProspectSchweiz) === array_map($oRef, ['carl', 'dora']),
+    $oShow($oKundeKunden) . ' / ' . $oShow($oKundeDeutsch) . ' / ' . $oShow($oProspectSchweiz));
+check('O15 the cost of a group: +2 queries (the tree, its members) — «Alle Kontakte» + Kunden 5; «Alle Gruppen» still 3',
+    $oKundenQ === 5 && $oNoGroupQ === 3, json_encode([$oKundenQ, $oNoGroupQ]));
+$oOld = new Newsletter('Alt', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
+$oOld->setSourceParameters(['role' => 'kunde'], 'max.muster', new DateTimeImmutable());   // saved before K8: no `group`
+$oOldSources = RecipientSources::fromModules(DI::getModuleManager());
+$oOldList    = new LiveList($oOldSources);
+check('O16 a draft saved before the field (no `group`) reads «Alle Gruppen» — its list is unchanged, no problem',
+    LiveList::parameters($oOldSources->get('contacts'), $oOld) === ['role' => 'kunde', ContactSource::GROUP => 'all']
+    && $oRefs($oOldList->candidates($oOld)) === array_map($oRef, ['beta', 'dora', 'gamma']) && $oOldList->problems($oOld) === []);
+$oGoneNl = new Newsletter('Weg', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
+$oGoneNl->setSourceParameters(['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
+$oBeforeGone = (new LiveList(RecipientSources::fromModules(DI::getModuleManager())))->problems($oGoneNl);
+(new \Z77\Module\Contact\Services\ContactGroupService(DI::getUnifiedEntityManager()))->delete($oG['deutsch']);
+$oGoneSources = RecipientSources::fromModules(DI::getModuleManager());
+$oGoneProblems = (new LiveList($oGoneSources))->problems($oGoneNl);
+$oGoneThrow    = caught(fn() => iterator_to_array($oGoneSources->get('contacts')->recipients(['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']]), false), \RuntimeException::class);
+$oGoneSave     = LiveList::saveParameters($oGoneNl, $oGoneSources->get('contacts'), ['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
+check('O17 a chosen group deleted in the meantime: the source\'s own problem (ChecksParameters — blocking in the recipient card, the send dialog, a scheduled send) «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»; recipients() throws the same sentence; it is never widened to all groups; a save with it is refused; a value that is no id is refused too',
+    $oBeforeGone === [] && $oGoneProblems === [ContactSource::GROUP_GONE] && ContactSource::GROUP_GONE === 'Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.'
+    && $oGoneThrow !== null && $oGoneThrow->getMessage() === ContactSource::GROUP_GONE && $oGoneSave !== []
+    && ($oGoneNl->getSourceParameters()[ContactSource::GROUP] ?? null) === (string) $oG['deutsch']
+    && $oGoneSources->get('contacts')->problems(['role' => 'all', ContactSource::GROUP => 'abc'], null) === [ContactSource::GROUP_GONE]
+    && $oGoneSources->get('contacts')->problems(['role' => 'all', ContactSource::GROUP => (string) $oG['kunden']], null) === [],
+    json_encode([$oBeforeGone, $oGoneProblems, $oGoneThrow?->getMessage(), $oGoneSave], JSON_UNESCAPED_UNICODE));
+$oGroupHelp = preg_match('~<section data-help-field="p-group">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
+check('O18 the help: «Quelle» names the group, a section «Gruppe» for the parameter field (`p-group`) — the path, sub-groups included, AND with the role, the deleted group\'s sentence',
+    str_contains($oSrcHelp, '<strong>Gruppe</strong>') && str_contains($oGroupHelp, 'Alle Gruppen') && str_contains($oGroupHelp, 'Untergruppen')
+    && str_contains($oGroupHelp, 'Rolle') && str_contains($oGroupHelp, ContactSource::GROUP_GONE));
 
 // ── Z. the source «Members» ──────────────────────────────────────────────
 

@@ -44,15 +44,20 @@ and an unsubscribe keeps them away; a Mitteilung has no unsubscribe link.
 
 **The source «Kontakte»** (`contacts`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
 stage 3): every ACTIVE contact of `z77/module-contact` — a composer `suggest`, not a `require`; without
-it (or while it is not registered) the source is not offered (`Source\OptionalSource`, internal). One
-parameter «Rolle»: «Alle Kontakte» or the holders of one role another module registers whose class
-implements `Z77\Module\Contact\Roles\ListsContacts` («Debitor», «Kreditor»). The address: the first
+it (or while it is not registered) the source is not offered (`Source\OptionalSource`, internal).
+Parameter «Rolle»: «Alle Kontakte» or the holders of one role another module registers whose class
+implements `Z77\Module\Contact\Roles\ListsContacts` («Debitor», «Kreditor»). Parameter «Gruppe»
+(2026-12-08, with a module-contact that has contact groups — also while the tree is empty): «Alle
+Gruppen» or one group, shown by its path («Kunden › Schweiz › Deutsch»), its sub-groups included;
+group AND role. A stored group that was deleted blocks the send («Die gewählte Gruppe gibt es nicht
+mehr — bitte eine andere wählen.», `Source\ChecksParameters`). The address: the first
 «Newsletter» address with an e-mail, else the first main address with one, else the contact's own
 e-mail; none → listed, excluded «keine E-Mail-Adresse». The basis per contact: a consent recorded on
 the contact → `opt_in`; else holding a role whose `provesCustomer()` is true (an active debtor or
 creditor profile) → `customer`; else `none`. Placeholders `{vorname}`, `{briefanrede}` (the
 address's «Briefanrede», `LetterSalutation`); reference `contact:<id>`. Contacts sharing one address
-get ONE mail (the strongest basis, then the lowest id). 2 queries + at most one per listing role.
+get ONE mail (the strongest basis, then the lowest id). 2 queries + at most one per listing role; a
+group adds 2.
 
 **The source «Members»** (`members`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
 stage 4): every ACTIVE account of `z77/module-member` (one read of `framework/member/accounts.json`)

@@ -953,6 +953,13 @@ check('O2 sent: mixed [ alternative [ text, related [ html, the PNG inline with 
     && preg_match('/Content-ID: <(logo\.[0-9a-f]{12}@z77)>/', $docWire, $docCid) === 1 && str_contains($docWire, 'Content-Disposition: inline; filename="logo.png"')
     && str_contains($docPlain, '<p style="margin:0 0 24px;"><img src="cid:' . $docCid[1] . '" width="100" height="40" alt="Muster AG"') && !str_contains($docPlain, 'data-z77-inline'),
     substr($docWire, 0, 1200));
+preg_match('/Content-Disposition: inline; filename="logo\.png"\r\n\r\n(.*?)\r\n--=_z77_rel_/s', $docWire, $docLogo);
+check('O2b the inline part carries the logo\'s bytes: its base64 decodes to exactly the PNG file (not empty, not cut)',
+    isset($docLogo[1]) && base64_decode(str_replace("\r\n", '', $docLogo[1]), true) === file_get_contents($base . '/assets/mail/logo.png'),
+    (string) strlen($docLogo[1] ?? ''));
+file_put_contents($base . '/assets/mail/empty.png', '');
+check('O2c an EMPTY file is no inline part: Message::embed() refuses it like an unreadable one (InlineImages then removes the slot)',
+    caught(fn() => (new \Z77\Shared\Mail\Message())->html('<p>x</p>')->embed($base . '/assets/mail/empty.png', 'logo.000000000000@z77'), \InvalidArgumentException::class) !== null);
 preg_match('/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n(.*?)\r\n--=_z77_alt_/s', $docWire, $docText);
 $docText = quoted_printable_decode($docText[1] ?? '');
 check('O3 the text half reads in paragraphs: a blank line between «Guten Tag», the sentence and the greeting; the greeting block single-spaced; the closing note of a draft without an identity («maschinell erstellt», owner 2026-11-13) a paragraph of its own',

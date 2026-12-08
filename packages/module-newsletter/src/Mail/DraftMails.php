@@ -204,7 +204,9 @@ final class DraftMails
      * @param int|null            $index  the live-list candidate it renders for (null = the first included one)
      * @param SenderIdentity|null $sender «Senden als» of the current user (`SenderIdentities::choose()` —
      *                                    the dialog refuses without one); null = the account's own name
-     * @throws \InvalidArgumentException not an e-mail address; the draft is not stored yet
+     * @throws \InvalidArgumentException not an e-mail address; the draft is not stored yet; its stored
+     *                                   subject is empty or it has no block (`ContentCheck::NO_SUBJECT` /
+     *                                   `NO_CONTENT`, nothing written)
      * @throws \OutOfRangeException      $index is not in the list
      * @throws RecipientNotSendable      the mail cannot be rendered (the reason in the message)
      * @throws \RuntimeException         mail is not configured (checked before the test row is written) / the transport failed
@@ -217,6 +219,17 @@ final class DraftMails
         }
         if ($newsletter->getId() === null) {
             throw new \InvalidArgumentException('Den Newsletter zuerst speichern — eine Testmail braucht ihn gespeichert.');
+        }
+        // The STORED state is what goes out: no subject or no block is refused before a row is
+        // written, with the send check's sentences (owner 2026-12-08 — a test mail of an unsaved
+        // window showed the empty saved state; the window locks «Testmail …» while it is dirty,
+        // this is the server's net behind it, Rule 7).
+        $missing = array_values(array_filter([
+            trim($newsletter->getSubject()) === '' ? ContentCheck::NO_SUBJECT : '',
+            $newsletter->getBlocks() === [] ? ContentCheck::NO_CONTENT : '',
+        ]));
+        if ($missing !== []) {
+            throw new \InvalidArgumentException(implode(' ', $missing));
         }
         if (($mailProblems = $this->mailProblems()) !== []) {
             throw new \RuntimeException(implode(' ', $mailProblems));

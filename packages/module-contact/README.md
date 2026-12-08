@@ -42,7 +42,9 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
   or several. `Services\ContactGroupService` is the one write path (`create()`, `update()` —
   rename and move —, `delete()` — refused with sub-groups, removes the memberships —,
   `setGroups()` for a contact); `ContactGroupRepository::tree()` / `memberTotals()` (distinct
-  contacts incl. sub-groups) / `groupIdsOf()`. The backend screens follow.
+  contacts incl. sub-groups) / `groupIdsOf()` / `contactIdsIn()` (the distinct contacts of a set of
+  groups — the newsletter's parameter «Gruppe» passes a subtree). Screens: Stammdaten › Kontakte ›
+  Kontaktgruppen, «Gruppen» in the contact dialog, the group filter of the contact list.
 
 ```php
 $service = new ContactService(DI::getUnifiedEntityManager());

@@ -967,6 +967,24 @@ check('J17 the write side is ContactGroupService alone: ContactService has no gr
     && !array_key_exists('groups', (new Contact())->mapToArray()));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
 check('J18 diff after the group writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'));
+// contactIdsIn() — the read of the newsletter parameter «Gruppe» (contact-groups-bauplan §7, ui-patterns K8).
+// The state now: «Eins» in Kunden; «Zwei» in Lieferanten › Schweiz AND Lieferanten › Schweiz › Gesundheitswesen.
+$iRepo  = $wireDi()->getRepository(ContactGroup::class);
+$iConn  = (fn() => $this->connection())->call($iRepo);
+$iAsked = static fn(): int => (int) $iConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
+$q0     = $iAsked();
+$iNone  = $iRepo->contactIdsIn([]);
+$iNoneQ = $iAsked() - $q0 - 1;
+$q0     = $iAsked();
+$iBoth  = $iRepo->contactIdsIn([$jId($jSchweiz), $jId($jGesundheit)]);
+$iBothQ = $iAsked() - $q0 - 1;
+$iTree  = $iRepo->tree();
+check('J19 contactIdsIn(): the contacts of a set of groups DISTINCT and ascending — «Zwei» in Schweiz AND its sub-group once; with Kunden «Eins» and «Zwei»; a whole subtree (Lieferanten) through subtreeIds(); a deleted or unknown id adds nobody; ONE query, `[]` → `[]` with NONE',
+    $iNone === [] && $iNoneQ === 0 && $iBoth === [(int) $jTwo->getId()] && $iBothQ === 1
+    && $iRepo->contactIdsIn([$jId($jGesundheit), $jId($jKunden), $jId($jSchweiz)]) === [(int) $jOne->getId(), (int) $jTwo->getId()]
+    && $iRepo->contactIdsIn($iTree->subtreeIds($jId($jLieferanten))) === [(int) $jTwo->getId()]
+    && $iRepo->contactIdsIn([$jId($jDeutsch), 999999]) === [] && $iTree->subtreeIds($jId($jDeutsch)) === [],
+    json_encode([$iNone, $iNoneQ, $iBoth, $iBothQ]));
 
 // ── K7. Adresstypen: a standard list, the code made from the label (ui-patterns-bauplan K7) ─
 

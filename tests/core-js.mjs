@@ -43,6 +43,12 @@
  *      typed field on its blur), outside a window it opens one, refresh-window, what is not taken
  *   A  «alle» in a list head ([data-check-all], owner 2026-11-16): revealed by init, ticks /
  *      clears every enabled row of its form, a row's change sets it (checked / indeterminate)
+ *   D  «dirty forms»: a control that waits for the save ([data-dirty-locks], owner 2026-12-08 —
+ *      «Testmail …»): locked with its own title while the form is dirty, its click swallowed,
+ *      given back as rendered when clean; new content takes the form's state — against core.js
+ *      AND core.min.js
+ *   R4 a region answer's embedded envelope: its commands run after the swap (the newsletter's
+ *      tab count), its flashes do not
  *
  * What it cannot prove: layout, focus, real event order — those need a browser.
  * Run: node tests/core-js.mjs
@@ -253,6 +259,26 @@ console.log('R  fetch regions');
     check('R1 the newer answer is in (page=2)', region.replacedBy === newer, region.replacedBy && region.replacedBy === older ? 'older' : null);
     check('R2 the address bar follows the newer load only', ctx.history.last === 'http://test/list?page=2', ctx.history.last);
     check('R3 the swapped content is wired (its ⋮ has a click listener)', (kebab.listeners.click || []).length === 1);
+}
+{
+    // R4: the answer's embedded envelope — commands after the swap, no flashes (owner 2026-12-08).
+    const { ctx, fetchQueue } = makeContext();
+    const region = new El('section', { isConnected: true });
+    region.setAttribute('data-fetch-region', 'newsletter-live-list');
+    const fresh = new El('section');
+    const body = '<div data-fetch-region="newsletter-live-list"></div>';
+    const docFresh = new El('#doc'); docFresh.qsa['[data-fetch-region="newsletter-live-list"]'] = [fresh];
+    ctx.parsed = { [body]: docFresh };
+    const env = { flashes: [{ type: 'success', text: 'nicht zeigen' }], commands: [{ action: 'replace-html', target: '[data-nl-tabcount="7"]', html: '<span>57</span>' }] };
+    const seen = [], flashes = [];
+    ctx._Z77.core.fetch.registerCommand('replace-html', (p) => seen.push({ p, swapped: region.replacedBy === fresh }));
+    ctx._Z77.core.flash.show = (_t, text) => flashes.push(text);
+    const loading = ctx._Z77.core.region.load(region, 'http://test/recipients?id=7&source=liste');
+    fetchQueue[0].answer(response({ body: body + '<script type="application/json" data-z77-envelope>' + JSON.stringify(env) + '</script>' }));
+    await loading;
+    check('R4 a region answer\'s embedded envelope: the region swapped from the markup WITHOUT the envelope, then its commands run (the tab count replaced) — its flashes stay out (a region load is quiet)',
+        region.replacedBy === fresh && seen.length === 1 && seen[0].swapped && seen[0].p.target === '[data-nl-tabcount="7"]' && flashes.length === 0,
+        { seen: seen.length, flashes });
 }
 
 // ── C: close-modal from a window that is gone ───────────────────────────────
@@ -1307,6 +1333,65 @@ console.log('A  check all');
     const from = SOURCE.indexOf('_Z77.core.checkAll ='), to = SOURCE.indexOf('_Z77.core.stickyTop =');
     check('A5 «check all» builds no HTML and runs no code from strings (Rule 7); wire() reveals it in swapped content',
         from > 0 && to > from && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(SOURCE.slice(from, to)) && SOURCE.includes('_Z77.core.checkAll.init(container)'));
+}
+
+// ── D: «dirty forms» — a control that waits for the save ([data-dirty-locks], owner 2026-12-08) ──
+console.log('D  dirty locks');
+for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
+    const { ctx, document } = makeContext(src);
+    ctx.Event = class { constructor(type) { this.type = type; } };
+    const field = new El('input', { name: 'subject', value: '', type: 'text' });
+    const form = new El('form', { id: 'nl-form-7', elements: [field] });
+    form.setAttribute('data-dirty', 'clean');
+    field.form = form;
+    const lockTitle = 'Erst speichern — die Testmail zeigt den gespeicherten Stand';
+    const lockCtl = (title) => {
+        const a = new El('a');
+        a.closest = (s) => (s === '[data-dirty-locks]' ? a : null);
+        a.setAttribute('data-dirty-locks', 'nl-form-7');
+        a.setAttribute('data-dirty-locks-title', lockTitle);
+        if (title !== null) a.setAttribute('title', title);
+        return a;
+    };
+    const test = lockCtl('Sofort eine Testmail an eine Adresse');
+    document.qsa['form[data-dirty]'] = [form];
+    document.qsa['[data-dirty-locks]'] = [test];
+    document.qsa['[data-dirty-locks="nl-form-7"]'] = [test];
+    document.qsa['#nl-form-7'] = [form];
+    document.getElementById = (id) => (id === 'nl-form-7' ? form : null);
+    ctx._Z77.core.dirty.bind();
+    const click = () => {
+        const e = { target: test, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+        document.dispatch('click', e);
+        return e;
+    };
+    check('D1 [' + name + '] a clean form: the control as rendered (no aria-disabled, its own title), its click passes',
+        test.getAttribute('aria-disabled') === null && test.getAttribute('title') === 'Sofort eine Testmail an eine Adresse' && !click().prevented,
+        [test.getAttribute('aria-disabled'), test.getAttribute('title')]);
+    field.value = 'Hallo';
+    document.dispatch('input', { target: field });
+    const locked = click();
+    check('D2 [' + name + '] a typed change: the form dirty, the control aria-disabled with ITS sentence as title, its click swallowed (preventDefault + stopImmediatePropagation — before the window opener)',
+        form.getAttribute('data-dirty') === 'dirty' && test.getAttribute('aria-disabled') === 'true' && test.getAttribute('title') === lockTitle && locked.prevented && locked.stopped,
+        [form.getAttribute('data-dirty'), test.getAttribute('aria-disabled'), test.getAttribute('title'), locked.prevented]);
+    // New content rendered while the form is dirty (a window part replaced): it waits at once.
+    const fresh = lockCtl(null);
+    const container = new El('div');
+    container.qsa['[data-dirty-locks]'] = [fresh];
+    ctx._Z77.core.dirty.track(container);
+    check('D3 [' + name + '] a control that arrives while its form is dirty waits at once (the form looked up in the document)',
+        fresh.getAttribute('aria-disabled') === 'true' && fresh.getAttribute('title') === lockTitle, [fresh.getAttribute('aria-disabled'), fresh.getAttribute('title')]);
+    field.value = '';
+    document.dispatch('input', { target: field });
+    check('D4 [' + name + '] set back to the loaded value: clean, the control as rendered again (aria-disabled removed, its own title back), its click passes',
+        form.getAttribute('data-dirty') === 'clean' && test.getAttribute('aria-disabled') === null && test.getAttribute('title') === 'Sofort eine Testmail an eine Adresse' && !click().prevented,
+        [form.getAttribute('data-dirty'), test.getAttribute('aria-disabled'), test.getAttribute('title')]);
+}
+{
+    const from = SOURCE.indexOf('_Z77.core.dirty ='), to = SOURCE.indexOf('_Z77.core.rows =');
+    const part = SOURCE.slice(from, to);
+    check('D5 the lock listens in the CAPTURE phase (before data-window-open on the bubble phase) and builds no HTML (Rule 7)',
+        from > 0 && to > from && /addEventListener\('click',[\s\S]*?closest\('\[data-dirty-locks\]'\)[\s\S]*?\}, true\);/.test(part) && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(part));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

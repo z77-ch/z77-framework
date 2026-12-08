@@ -10,7 +10,7 @@
 ?>
 <h3>Newsletter-Fenster</h3>
 <p>Ein Newsletter in drei Reitern: <strong>Inhalt</strong> (Betreff, Blöcke, Vorschau), <strong>Empfänger</strong> (Quelle und Liste) und <strong>Versand</strong> (Stand, wer was bekam). <strong>Speichern</strong> speichert Inhalt und Empfänger zusammen; es gilt auf allen Reitern.</p>
-<p>Der übliche Weg: Inhalt schreiben → Speichern → <strong>Testmail …</strong> an sich selbst → <strong>Senden …</strong>. «Senden …» rechnet die Empfängerliste neu, prüft alles und zeigt, an wie viele die Mail geht und wie lange es dauert; der grüne Knopf «448 E-Mails senden» sendet. Was das Senden sperrt, steht dort als Fehler; Warnungen (z. B. ein leerer Platzhalter) werden nur gezeigt.</p>
+<p>Der übliche Weg: Inhalt schreiben → Speichern → <strong>Testmail …</strong> an sich selbst → <strong>Senden …</strong>. Beide nehmen den gespeicherten Stand: solange im Fenster etwas nicht gespeichert ist, sind sie grau und warten — zuerst <strong>Speichern</strong>. «Senden …» rechnet die Empfängerliste neu, prüft alles und zeigt, an wie viele die Mail geht und wie lange es dauert; der grüne Knopf «448 E-Mails senden» sendet. Was das Senden sperrt, steht dort als Fehler; Warnungen (z. B. ein leerer Platzhalter) werden nur gezeigt.</p>
 <p>Ab <strong>Geplant</strong> ist der Inhalt eingefroren: kein «Speichern» mehr; rechts steht die Mail, wie sie hinausgeht, und <strong>Kopieren</strong> macht einen neuen Entwurf daraus. Geplant: <strong>Planung aufheben</strong> macht wieder einen Entwurf daraus. Im Versand: <strong>Versand abbrechen …</strong> — wer noch nicht dran war, bekommt nichts; <strong>Versand fortsetzen</strong> schickt diese Empfänger später mit demselben Inhalt. Gesendet: <strong>Kopieren</strong> macht einen neuen Entwurf; <strong>Abschliessen …</strong> und <strong>Links gültig bis …</strong> gibt es nur, wenn der Newsletter persönliche Links hat (Button oder Bild mit einem Empfänger-Link) — nach dem Abschliessen führen sie nicht mehr zur Seite des Projekts. Sonst schliesst der Newsletter zur eingestellten Zeit von selbst.</p>
 <h4>Versand</h4>
 <p>Oben die Statuskarte: ein Satz, solange versendet wird mit Balken und der ungefähren Restzeit; sie läuft ohne Neuladen mit. Darunter alle Empfänger, die Fehlgeschlagenen zuerst. Gibt es welche, steht darüber grün <strong>n fehlgeschlagene erneut senden</strong>. Das ⋮ einer fehlgeschlagenen Zeile: <strong>Erneut senden</strong>, <strong>An andere Adresse senden …</strong> (gleiche Mail, gleicher Link), <strong>Adresse sperren</strong> (auf die Sperrliste unter Newsletter › Abonnenten, als unzustellbar — sie bekommt keinen Newsletter mehr).</p>
@@ -27,8 +27,9 @@
 </section>
 
 <section data-help-field="preheader">
-<h3>Vorschauzeile</h3>
-<p>Die graue Zeile, die viele Mailprogramme im Posteingang nach dem Betreff zeigen. Freiwillig.</p>
+<h3>Vorschautext im Posteingang</h3>
+<p>Der kurze graue Text, den die meisten Mailprogramme in der Liste des Posteingangs neben oder unter dem Betreff zeigen — ein zweiter Satz, der zum Öffnen einlädt, z. B. «Diese Woche: frische Kirschen und der neue Liefertag». In der Mail selbst ist er nicht zu sehen.</p>
+<p>Kurz halten: etwa 40 bis 90 Zeichen; was länger ist, schneidet das Mailprogramm ab. Freiwillig — leer zeigt das Mailprogramm stattdessen den Anfang der Mail.</p>
 </section>
 
 <section data-help-field="placeholders">
@@ -50,7 +51,7 @@
 <section data-help-field="source">
 <h3>Quelle</h3>
 <p>Woher die Empfänger kommen. <strong>Abonnenten</strong> liefert das Framework (Newsletter › Abonnenten); das Projekt kann eigene Quellen haben, z. B. «Kunden eines Laufs» mit Lieferlauf und Route.</p>
-<p><strong>Kontakte</strong> (wenn die Installation Kontakte hat): alle aktiven Kontakte, mit <strong>Rolle</strong> nur die einer Rolle. Die Mail geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ohne E-Mail-Adresse bleibt der Kontakt in der Liste, ausgeschlossen mit «keine E-Mail-Adresse». Teilen sich mehrere Kontakte eine Adresse (eine Firma und ihre Kontaktperson), geht nur eine Mail dorthin. Eingewilligt hat, wer im Kontakt eine Einwilligung eingetragen hat.</p>
+<p><strong>Kontakte</strong> (wenn die Installation Kontakte hat): alle aktiven Kontakte, mit <strong>Rolle</strong> nur die einer Rolle, mit <strong>Gruppe</strong> nur die einer Kontaktgruppe. Die Mail geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ohne E-Mail-Adresse bleibt der Kontakt in der Liste, ausgeschlossen mit «keine E-Mail-Adresse». Teilen sich mehrere Kontakte eine Adresse (eine Firma und ihre Kontaktperson), geht nur eine Mail dorthin. Eingewilligt hat, wer im Kontakt eine Einwilligung eingetragen hat.</p>
 <p><strong>Members</strong> (wenn die Installation Member-Konten hat): alle aktiven Member-Konten, ohne weitere Felder. Ein Konto hält keine Einwilligung und keine Kundenbeziehung fest — an Members geht nur eine <strong>Mitteilung</strong>; mit einer Werbe-Art steht jeder als «keine Einwilligung» in der Liste.</p>
 <p>Eine andere Quelle wählen: ihre Felder stehen sofort darunter, die <strong>Art</strong> springt auf die der neuen Quelle, die Liste folgt. Gespeichert ist die Wahl erst mit <strong>Speichern</strong> — es übernimmt Quelle, Art und Parameter; bis dahin steht «Nicht gespeichert» unter den Feldern.</p>
 <p>Eine <strong>Vorlage</strong> hat keine Empfängerliste: Quelle und Parameter gehen in jeden Newsletter aus der Vorlage mit. Nach dem Versand sind die Empfänger eingefroren — wer was bekam, steht unter <strong>Versand</strong>.</p>
@@ -59,6 +60,13 @@
 <section data-help-field="p-role">
 <h3>Rolle</h3>
 <p>Nur bei der Quelle «Kontakte»: <strong>Alle Kontakte</strong> oder nur die Kontakte mit einer Rolle, z. B. «Debitor» (Kunden) oder «Kreditor» (Lieferanten) — welche Rollen es gibt, hängt von der Installation ab. Die Rolle wählt nur, wen der Newsletter erreichen soll. Wer als Kunde gilt, hängt nicht von ihr ab: ein aktives Debitor- oder Kreditorprofil genügt, auch unter «Alle Kontakte».</p>
+</section>
+
+<section data-help-field="p-group">
+<h3>Gruppe</h3>
+<p>Nur bei der Quelle «Kontakte»: <strong>Alle Gruppen</strong> oder nur die Kontakte einer Kontaktgruppe (Stammdaten › Kontakte › Kontaktgruppen). Eine Gruppe steht mit ihrem Pfad in der Liste, z. B. «Kunden › Schweiz › Deutsch», und schliesst ihre Untergruppen ein: «Kunden» erreicht auch die Kontakte in «Kunden › Schweiz».</p>
+<p>Mit einer <strong>Rolle</strong> zusammen gilt beides: «Debitor» und «Kunden › Schweiz» erreicht nur die Debitoren dieser Gruppe.</p>
+<p>Die Mitglieder zählen, wie sie beim Senden sind — bei einem geplanten Versand zum geplanten Zeitpunkt; was danach in der Gruppe ändert, betrifft einen gesendeten Newsletter nicht mehr. Wird die gewählte Gruppe gelöscht, sendet der Newsletter nicht: «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»</p>
 </section>
 
 <section data-help-field="basis">

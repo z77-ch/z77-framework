@@ -73,8 +73,9 @@ $winAttr  = $window
     ? ' data-window="newsletter-edit" data-window-entity="newsletter:' . $id . '" data-window-title="' . e($title) . '"'
         . (!empty($windowWidth) ? ' data-window-width="' . e($windowWidth) . '"' : '')
     : '';
-$open     = static fn(string $url, string $label, string $class = 'be-btn be-btn--ghost', string $hint = ''): string
-    => '<a class="' . $class . '" href="' . e($url) . '" data-window-open="' . e($url) . '"' . ($hint !== '' ? ' title="' . e($hint) . '"' : '') . '>' . e($label) . '</a>';
+$open     = static fn(string $url, string $label, string $class = 'be-btn be-btn--ghost', string $hint = '', string $waits = ''): string
+    => '<a class="' . $class . '" href="' . e($url) . '" data-window-open="' . e($url) . '"' . ($hint !== '' ? ' title="' . e($hint) . '"' : '')
+        . ($waits !== '' ? ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e($waits) . '"' : '') . '>' . e($label) . '</a>';
 $post     = static fn(string $action, string $label, string $class = 'be-btn be-btn--ghost', array $fields = []): string
     => '<form class="be-form__buttons" data-fetch-post="' . e($action) . '" style="display:inline-flex">'
         . '<input type="hidden" name="id" value="' . $id . '">'
@@ -87,9 +88,13 @@ $tones = ['draft' => '', 'template' => '', 'scheduled' => ' be-status-field--acc
 $extra = '<span class="be-status-field' . ($tones[$status->state] ?? '') . '"><span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span><span class="be-status-field__name">' . e($status->label) . '</span></span>';
 $test  = $actionBase . '/test?id=' . $id . ($pv !== null ? '&pv=' . $pv : '');
 if ($state === 'draft') {
-    $extra .= $open($test, 'Testmail …', 'be-btn be-btn--ghost', 'Sofort eine Testmail an eine Adresse — mit den Daten des Empfängers der Vorschau');
+    // Both act on the SAVED newsletter: while the window holds unsaved changes they wait
+    // (core.js `data-dirty-locks`, owner 2026-12-08); the server checks the stored state anyway.
+    $extra .= $open($test, 'Testmail …', 'be-btn be-btn--ghost', 'Sofort eine Testmail an eine Adresse — mit den Daten des Empfängers der Vorschau',
+        'Erst speichern — die Testmail zeigt den gespeicherten Stand');
     if (!$template) {
-        $extra .= $open($actionBase . '/send?id=' . $id, 'Senden …', 'be-btn be-btn--confirm-open', 'Prüft alles und zeigt, an wen die Mail geht');
+        $extra .= $open($actionBase . '/send?id=' . $id, 'Senden …', 'be-btn be-btn--confirm-open', 'Prüft alles und zeigt, an wen die Mail geht',
+            'Erst speichern — gesendet wird der gespeicherte Stand');
     }
 } elseif ($state === 'scheduled') {
     $extra .= $post($actionBase . '/unschedule', 'Planung aufheben');
@@ -109,7 +114,10 @@ if ($state === 'draft') {
 $extra .= '<span class="z77-form-actions__spacer"></span>';
 
 $tabs = [1 => 'Inhalt', 2 => 'Empfänger', 3 => 'Versand'];
-$count = $live !== null ? (int) $live['included'] : ($state === 'draft' ? null : $status->total);
+// The tab count is the count line's number (`_count`): the live list as the region shows it — none
+// where the region shows a refusal instead of a list. The region follows its fields; its answer
+// replaces `[data-nl-tabcount]` too (`recipientsAction`, owner 2026-12-08).
+$count = $live !== null ? ($live['problems'] === [] ? (int) $live['included'] : null) : ($state === 'draft' ? null : $status->total);
 $part       = fn(string $name, array $context): string => $this->partial(\Z77\Module\Newsletter\Ui\NewsletterLayout::TPL . '/' . $name, $context, \Z77\Module\Newsletter\Ui\NewsletterLayout::NS);
 $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
 ?>
@@ -136,7 +144,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
         <?php endforeach; ?>
         <div class="be-viewtabs" role="group" aria-label="Abschnitte">
             <?php foreach ($tabs as $n => $label): ?>
-            <label class="be-viewtabs__tab be-viewtabs__tab--for" for="nl-<?= $id ?>-tab-<?= $n ?>" data-tab="<?= $n ?>"><?= e($label) ?><?php if ($n === 2 && $count !== null): ?> <span class="be-list__cell--muted" data-nl-tabcount="<?= $id ?>"><?= $count ?></span><?php endif; ?></label>
+            <label class="be-viewtabs__tab be-viewtabs__tab--for" for="nl-<?= $id ?>-tab-<?= $n ?>" data-tab="<?= $n ?>"><?= e($label) ?><?php if ($n === 2 && ($live !== null || $count !== null)): ?><?= $part('_tabcount', ['newsletter' => $newsletter, 'count' => $count]) ?><?php endif; ?></label>
             <?php endforeach; ?>
         </div>
 
@@ -148,6 +156,9 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
                     <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
                     <input type="hidden" name="stamp" value="<?= e($stamp) ?>">
+                    <?php /* ONE grid for every part of the content: its gap spaces the fields, the
+                        placeholder chips and the block editor alike (owner 2026-12-08 — the
+                        chips' label stood on the field above it, outside the fieldset's gap). */ ?>
                     <fieldset class="be-form__fieldset"<?= $editable ? '' : ' disabled' ?>>
                         <div class="be-form__field" data-z77-field-wrapper>
                             <label for="nl-<?= $id ?>-title">Titel</label>
@@ -158,10 +169,9 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                             <input type="text" id="nl-<?= $id ?>-subject" name="subject" value="<?= e($fieldValue('subject')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::SUBJECT_LENGTH ?>">
                         </div>
                         <div class="be-form__field" data-z77-field-wrapper>
-                            <label for="nl-<?= $id ?>-preheader">Vorschauzeile</label>
+                            <label for="nl-<?= $id ?>-preheader">Vorschautext im Posteingang</label>
                             <input type="text" id="nl-<?= $id ?>-preheader" name="preheader" value="<?= e($fieldValue('preheader')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::PREHEADER_LENGTH ?>">
                         </div>
-                    </fieldset>
                     <?php if ($editable): ?>
                     <div class="be-form__field be-form__field--full" data-help-key="placeholders">
                         <span class="be-form__label">Platzhalter</span>
@@ -181,6 +191,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <?php else: ?>
                     <p class="be-form__hint">Der Inhalt ist ab «Geplant» eingefroren.</p>
                     <?php endif; ?>
+                    </fieldset>
                 </form>
 
                 <div data-nl-preview="<?= $id ?>">
@@ -200,7 +211,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <div class="be-list__facts">
                         <div><span class="be-list__cell--muted">An:</span> <?= e($previewTo) ?></div>
                         <div><span class="be-list__cell--muted">Betreff:</span> <?= e($preview->subject) ?></div>
-                        <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Vorschau:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
+                        <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Vorschautext:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
                     </div>
                     <iframe title="Vorschau der Mail" sandbox="" referrerpolicy="no-referrer" loading="lazy" style="display:block;width:100%;height:40rem;border:1px solid var(--be-line);border-radius:var(--radius-sm);background:#fff" srcdoc="<?= e($preview->html) ?>"></iframe>
                     <?php elseif ($previewError !== ''): ?>

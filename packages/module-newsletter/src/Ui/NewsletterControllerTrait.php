@@ -381,7 +381,9 @@ trait NewsletterControllerTrait
      * source's parameter fields, the live list — search, sort, page, «Aktualisieren». With the
      * form's `source`, `_psource`, `basis` and `p[…]` in the query (the region follows its fields,
      * F-22) it shows what THOSE values give, without saving them: a GET that writes nothing (Rule 7
-     * — «Speichern» checks again). Without them, the stored state.
+     * — «Speichern» checks again). Without them, the stored state. Fetched, the answer also
+     * replaces the tab's count (`replace-html` of `[data-nl-tabcount]` — core.js runs a region
+     * answer's commands): the tab says what the list says (owner 2026-12-08).
      */
     protected function recipientsAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
@@ -398,7 +400,15 @@ trait NewsletterControllerTrait
             ? $this->newsletterRecipientsContext($newsletter, $source, self::newsletterPostedParameters($values), is_string($of) ? $of : null, is_string($basis) ? $basis : null)
             : $this->newsletterRecipientsContext($newsletter);
 
-        return $this->newsletterPage('_recipients', $this->newsletterRecipientsView($newsletter, $context));
+        $response = $this->newsletterPage('_recipients', $this->newsletterRecipientsView($newsletter, $context));
+        if ($context['live'] !== null && ListDefinition::isFetch($request)) {
+            $response->addCommand('replace-html', [
+                'target' => '[data-nl-tabcount="' . (int) $newsletter->getId() . '"]',
+                'html'   => $this->newsletterTabCount($newsletter, $context['live']),
+            ]);
+        }
+
+        return $response;
     }
 
     /** The recipients of a send alone (its fetch region). */
@@ -474,7 +484,7 @@ trait NewsletterControllerTrait
         ]);
         $response->addCommand('replace-html', [
             'target' => '[data-nl-tabcount="' . (int) $newsletter->getId() . '"]',
-            'html'   => '<span class="be-list__cell--muted" data-nl-tabcount="' . (int) $newsletter->getId() . '">' . (int) $context['included'] . '</span>',
+            'html'   => $this->newsletterTabCount($newsletter, $context),
         ]);
 
         return $response;
@@ -1141,6 +1151,20 @@ trait NewsletterControllerTrait
             'closed'     => $newsletter->getClosedAt() !== null,
             'actionBase' => $this->newsletterBase(),
         ];
+    }
+
+    /**
+     * The tab count «Empfänger n» (`_tabcount`) for a live list's context — the count line's number,
+     * none when the list is refused.
+     *
+     * @param array<string, mixed> $live
+     */
+    private function newsletterTabCount(Newsletter $newsletter, array $live): string
+    {
+        return trim((new TemplateRenderer(NewsletterLayout::NS))->partial(NewsletterLayout::TPL . '/_tabcount', [
+            'newsletter' => $newsletter,
+            'count'      => $live['problems'] === [] ? (int) $live['included'] : null,
+        ]));
     }
 
     /** @param list<RecipientStatus> $statuses */
