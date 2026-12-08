@@ -194,7 +194,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     </fieldset>
                 </form>
 
-                <div data-nl-preview="<?= $id ?>">
+                <div data-nl-preview="<?= $id ?>" class="be-sticky-pane">
                     <?php if ($choices !== []): ?>
                     <form method="get" action="<?= e($actionBase . '/edit') ?>" data-window-form="change" class="be-form__field">
                         <input type="hidden" name="id" value="<?= $id ?>">
@@ -213,7 +213,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         <div><span class="be-list__cell--muted">Betreff:</span> <?= e($preview->subject) ?></div>
                         <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Vorschautext:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
                     </div>
-                    <iframe title="Vorschau der Mail" sandbox="" referrerpolicy="no-referrer" loading="lazy" style="display:block;width:100%;height:40rem;border:1px solid var(--be-line);border-radius:var(--radius-sm);background:#fff" srcdoc="<?= e($preview->html) ?>"></iframe>
+                    <iframe class="be-sticky-pane__fill" title="Vorschau der Mail" sandbox="" referrerpolicy="no-referrer" loading="lazy" style="display:block;width:100%;border:1px solid var(--be-line);border-radius:var(--radius-sm);background:#fff" srcdoc="<?= e($preview->html) ?>"></iframe>
                     <?php elseif ($previewError !== ''): ?>
                     <div class="be-modal__alert" role="status"><?= e($previewError) ?></div>
                     <?php endif; ?>

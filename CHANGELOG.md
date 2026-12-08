@@ -365,6 +365,9 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-newsletter / module-backend:** the mail preview in the newsletter window stays in view
+  while the editor scrolls and fills the window's visible height (shared `.be-sticky-pane`).
+
 - **module-newsletter / kernel:** in the newsletter window «Testmail …» and «Senden …» wait while
   the window holds unsaved changes (owner 2026-12-08: a test mail of an unsaved window showed the
   empty saved state) — grey, with the title «Erst speichern — …», a click does nothing until
