@@ -366,6 +366,30 @@
  * «ein Logo für alle» one upload vs. one per use, 2026-11-20). */
 .be-reveal__panel--off { display: block; }
 .be-reveal__toggle:checked ~ .be-reveal__panel--off { display: none; }
+/* A COLLAPSED block of a form (the contact dialog's «Gruppen», ui-patterns K4, owner 2026-12-08):
+ * the same toggle, WITHOUT a name — it opens, it is no field. Its `<label>` is the block's head
+ * line: the block title, then what is chosen as text (`__reveal-summary`, the server renders it),
+ * a caret before both that turns when open. */
+.be-form__reveal-head {
+    display:     flex;
+    flex-wrap:   wrap;
+    align-items: baseline;
+    gap:         var(--space-1) var(--space-2);
+    min-width:   0;
+    cursor:      pointer;
+    user-select: none;
+}
+.be-form__reveal-head::before {
+    content:    "\25B8";
+    color:      var(--be-muted);
+    transition: transform .12s;
+}
+.be-reveal__toggle:checked ~ .be-form__reveal-head::before { transform: rotate(90deg); }
+.be-reveal__toggle:focus-visible ~ .be-form__reveal-head { outline: 2px solid var(--be-accent); outline-offset: 2px; }
+.be-form__reveal-summary { font-size: var(--font-size-md); color: var(--be-muted); min-width: 0; overflow-wrap: anywhere; }
+/* A checkbox of a TREE (the contact's groups): one step of indent per level (`--node-depth`). */
+.be-form__tree-choice { padding-left: calc(var(--node-depth, 0) * 1.5rem); }
+.be-form__tree-choice + .be-form__tree-choice { margin-top: var(--space-2); }
 
 /* ── Tag picker layout (wraps .be-choice options) ───────────────────────── */
 .be-form__tag-grid { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }

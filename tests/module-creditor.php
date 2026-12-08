@@ -1237,6 +1237,12 @@ $useJournal = function (array $get, ?array $post = null, bool $fetch = false, ?\
         public function getUploadedFile(string $field): ?\Z77\Shared\ValueObjects\UploadedFile { return $field === 'file' ? $this->file : null; }
         public function getJsonBody(): array { return $this->fetch ? ($this->post ?? []) : []; }
     }, true);
+    // The column chooser «Spalten» in the list header carries the session's CSRF field (list-columns C3).
+    \Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class {
+        public function getToken(): string { return 'tok-session'; }
+        public function generateEntityToken(string $context, int $id): string { return "tok-{$context}-{$id}"; }
+        public function validateEntityToken(string $token, string $context, int $id): bool { return $token === "tok-{$context}-{$id}"; }
+    }, true);
 };
 $journalHost = fn() => new class {
     use CreditorJournalControllerTrait { listAction as public; liveAction as public; uploadAction as public; editAction as public; creditorFillAction as public; paymentFillAction as public; releaseAction as public; recognizeAction as public; aiSwitchAction as public; confirmDeleteAction as public; adoptAction as public; confirmPaidAction as public; confirmBankAction as public; releaseMovementAction as public; confirmDeleteSelectedAction as public; confirmPostAction as public; postAction as public; intakeRetryAction as public; intakeRemoveAction as public; confirmIntakeRemoveAction as public; }
@@ -3811,6 +3817,81 @@ check('PK2 an invoice line on 1170 is refused at the line with the same sentence
     && $pkSaved === ['none' => 'saved'],
     json_encode([$pkLine, $pkLineVk, $pkSaved], JSON_UNESCAPED_UNICODE));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = NULL', [$pkWasLiable ? 1 : 0]);
+
+// list-columns-bauplan stage C3 (owner 2026-12-08): the creditors and the Kreditorenjournal offer «Spalten» (table rule 7).
+echo "SP. Kreditoren and Kreditorenjournal: the column chooser «Spalten» (C3)\n";
+/** A signed-in user with the stored choices $lists (list id → hidden ids) — after $useRequest / $useJournal (a fresh wiring). */
+$spUser = function (array $lists): void {
+    \Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class($lists) {
+        public function __construct(private array $lists) {}
+        public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+        {
+            return new \Z77\Shared\ValueObjects\UserPreferences($this->lists === [] ? [] : ['list_columns' => $this->lists]);
+        }
+    }, true);
+};
+/** [heads, cells] of a rendered list — the journal's chooser and filters carry no list cell. */
+$spCount = static fn(string $html): array => [preg_match_all('/class="be-list__col[ "]/', $html), preg_match_all('/class="be-list__cell[ "]/', $html)];
+$spLists = [
+    CreditorListing::ID => ['f_iban', 'vat', 'invoices', 'f_name', 'gone'],
+    \Z77\Module\Creditor\Ui\CreditorJournalListing::ID        => ['due', 'vat', 'recognized'],
+    \Z77\Module\Creditor\Ui\CreditorJournalListing::POSTED_ID => ['count'],
+];
+$useRequest(['f_iban' => '3199']);
+$spUser($spLists);
+$host = $creditorHost();
+$host->listAction();
+$spDef  = $host->context['definition'];
+$spHtml = $render('Backend/CreditorProfileController/listAction', $host->context);
+[$spHeads, $spCells] = $spCount($spHtml);
+$spRows = substr_count($spHtml, 'data-entity="creditorProfile:');
+check('SP1 «Kreditoren» with a hidden set (IBAN, MWST, Rechnungen; the fixed «Kreditor» and an unknown id ignored): head and every row carry the same six cells (Aktiv · open · Kreditor · UID · Konto · Bezahlt mit); the search of the hidden IBAN ends (`f_iban=3199` no longer narrows); «Spalten (4 von 7)» with «Kreditor» ticked and disabled, posting to the shared endpoint with the CSRF token',
+    $spDef->isChosen() && !$spDef->shows('f_iban') && !$spDef->shows('vat') && !$spDef->shows('invoices') && $spDef->shows('f_name') && $spDef->shows('account') && count($spDef->columns()) === 6
+    && $spRows > 0 && $spRows === min(CreditorListing::LIMIT, $host->context['paging']->total) && $spHeads === 6 && $spCells === $spRows * 6
+    && $host->context['state']->value('f_iban') === '' && !str_contains($spHtml, 'id="creditor-find-f_iban"') && !str_contains($spHtml, '<span class="badge badge--success">QR</span>')
+    && str_contains($spHtml, '>Spalten (4 von 7) <span') && substr_count($spHtml, ' checked disabled>') === 1 && str_contains($spHtml, 'name="list" value="creditor-find"')
+    && str_contains($spHtml, 'name="csrf_token" value="tok-session"') && strpos($spHtml, 'popovertarget="creditor-find-columns"') < strpos($spHtml, 'be-list__section-badge'),
+    json_encode([$spRows, $spHeads, $spCells]));
+$useRequest(['id' => (string) $swissId], null, true, ['value' => true]);
+$spUser($spLists);
+$spToggle = $creditorHost()->toggleActiveAction();
+$spRow    = (string) (array_values(array_filter($envelope($spToggle)['commands'] ?? [], static fn(array $c) => isset($c['html'])))[0]['html'] ?? '');
+check('SP2 the «Aktiv» switch answers with its row in the SAME columns as the list (the row answer applies the choice too): six cells, no IBAN, no «Rechnungen»',
+    $spRow !== '' && preg_match_all('/class="be-list__cell[ "]/', $spRow) === 6 && !str_contains($spRow, 'for="creditor-find-f_iban"') && !str_contains($spRow, 'be-list__cell--num'),
+    mb_substr(strip_tags($spRow), 0, 200));
+$useRequest([]);
+$spUser([]);
+$host = $creditorHost();
+$host->listAction();
+$spNone = $render('Backend/CreditorProfileController/listAction', $host->context);
+check('SP3 without a choice «Kreditoren» shows all nine columns and the plain «Spalten»',
+    $spCount($spNone)[0] === 9 && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
+
+$useJournal([]);
+$spUser($spLists);
+$host = $journalHost();
+$host->listAction();
+$spJDef  = $host->context['definition'];
+$spJHtml = $render('Backend/CreditorJournalController/listAction', $host->context);
+[$spJHeads, $spJCells] = $spCount($spJHtml);
+$spJRows = substr_count($spJHtml, 'data-creditor-invoice=');
+check('SP4 «Im Journal» without fällig, MWST, Erkannt: head and every row carry the same cells; «Kreditor», «Rechnungs-Nr.» and «Zustand» fixed (three ticked and disabled — «Zustand» carries what blocks the posting); «Spalten (7 von 10)»',
+    $spJDef->id === 'creditor-journal-find' && $spJDef->isChosen() && !$spJDef->shows('due') && !$spJDef->shows('vat') && !$spJDef->shows('recognized')
+    && $spJHeads === count($spJDef->columns()) && $spJCells === $spJRows * $spJHeads && $spJRows === min(50, $host->context['paging']->total)
+    && !str_contains($spJHtml, 'data-recognition=') && str_contains($spJHtml, '>Spalten (7 von 10) <span') && substr_count($spJHtml, ' checked disabled>') === 3
+    && str_contains($spJHtml, 'name="list" value="creditor-journal-find"'),
+    json_encode([$spJRows, $spJHeads, $spJCells]));
+$useJournal(['view' => 'posted']);
+$spUser($spLists);
+$host = $journalHost();
+$host->listAction();
+$spPHtml = $render('Backend/CreditorJournalController/listAction', $host->context);
+[$spPHeads, $spPCells] = $spCount($spPHtml);
+$spPRows = substr_count($spPHtml, 'data-journal-posting=');
+check('SP5 «Verbuchte Journale» — its own list, its own choice: without «Rechnungen» three heads and three cells per protocol, «Verbucht» fixed; «Spalten (3 von 4)»',
+    $host->context['definition']->id === 'creditor-journal-posted' && $spPRows > 0 && $spPHeads === 3 && $spPCells === $spPRows * 3
+    && str_contains($spPHtml, '>Spalten (3 von 4) <span') && substr_count($spPHtml, ' checked disabled>') === 1 && str_contains($spPHtml, 'name="list" value="creditor-journal-posted"'),
+    json_encode([$spPRows, $spPHeads, $spPCells]));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

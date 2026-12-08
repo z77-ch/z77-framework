@@ -121,7 +121,7 @@ return [
 
     // «Geschäftlich buchen …» from a bank movement (ADR-061 decision 15) — read in ONE place,
     // `Bank\BankPostingService`. A project records its deviation under `override/` (Rule 2).
-    // The ACCOUNTS of «Privat» and «Übertrag eigenes Konto» are NOT here (stage C4, 2026-11-17):
+    // The private and the transfer clearing ACCOUNT are NOT here (stage C4, 2026-11-17):
     // like every account of the company they stand on the mandator record (Stammdaten › Firma ›
     // Mandant, Reiter «Konten»: `private`, `bank-transfer`), read by `LedgerService::bankPostingAccount()`.
     'bankPosting' => [

@@ -924,6 +924,51 @@ check('SM4 the magnifier searches the database (text «benz» → the one receip
     array_map(static fn($r) => $r->getId(), $host->context['receipts']) === [$c6->getId()] && count($posted->context['protocols']) === 1
     && str_contains($postedHtml, 'data-journal-posting="' . $protocol->getId() . '"') && str_contains($postedHtml, e("1'120.50")));
 
+// list-columns-bauplan stage C3 (owner 2026-12-08): the Belegjournal, its posted journals and the master data offer «Spalten» (table rule 7).
+/** A signed-in user with the stored choices $lists (list id → hidden ids) — after $useRequest (a fresh wiring). */
+$spUser = function (array $lists): void {
+    \Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class($lists) {
+        public function __construct(private array $lists) {}
+        public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+        {
+            return new \Z77\Shared\ValueObjects\UserPreferences($this->lists === [] ? [] : ['list_columns' => $this->lists]);
+        }
+    }, true);
+};
+/** [heads, cells] of a rendered list — the journal's VAT totals under it are a table of their own. */
+$spCount = static fn(string $html): array => [preg_match_all('/class="be-list__col[ "]/', explode('data-journal-totals', $html)[0]), preg_match_all('/class="be-list__cell[ "]/', explode('data-journal-totals', $html)[0])];
+$spLists = [
+    \Z77\Module\Receipt\Ui\ReceiptJournalListing::ID        => ['credit', 'template', 'f_by', 'f_text'],
+    \Z77\Module\Receipt\Ui\ReceiptJournalListing::POSTED_ID => ['total'],
+    \Z77\Module\Receipt\Ui\MasterDataListing::TEMPLATES_ID       => ['symbol', 'vat', 'receipts'],
+    \Z77\Module\Receipt\Ui\MasterDataListing::PAYMENT_METHODS_ID => ['code', 'usage'],
+];
+$useRequest(['f_by' => 'zz_none']);
+$spUser($spLists);
+$host = $journalHost();
+$host->listAction();
+$spDef  = $host->context['definition'];
+$spHtml = $render('Backend/ReceiptJournalController/listAction', $host->context);
+[$spHeads, $spCells] = $spCount($spHtml);
+$spRows = substr_count($spHtml, 'data-receipt-id=');
+check('SP1 the Belegjournal without Haben, Vorlage, Erfasst von (the fixed «Text» ignored): head and every row carry the same cells, «Peter» gone; the search of the hidden «Erfasst von» ends (both receipts); «Datum», «Text», «Zustand» ticked and disabled; «Spalten (7 von 10)»; the VAT totals under the list keep their own five columns',
+    $spDef->isChosen() && !$spDef->shows('credit') && !$spDef->shows('template') && !$spDef->shows('f_by') && $spDef->shows('f_text')
+    && $spRows === 2 && $spHeads === count($spDef->columns()) && $spCells === $spRows * $spHeads && $host->context['state']->value('f_by') === ''
+    && !str_contains($spHtml, '>Peter</label>') && !str_contains($spHtml, 'id="receipt-journal-find-f_by"')
+    && str_contains($spHtml, '>Spalten (7 von 10) <span') && substr_count($spHtml, ' checked disabled>') === 3 && str_contains($spHtml, 'name="list" value="receipt-journal-find"')
+    && str_contains($spHtml, 'name="csrf_token" value="tok-session"') && preg_match('/data-journal-totals.*?>VI<.*?data-journal-missing/s', $spHtml) === 1,
+    json_encode([$spRows, $spHeads, $spCells]));
+$useRequest(['view' => 'posted']);
+$spUser($spLists);
+$host = $journalHost();
+$host->listAction();
+$spPHtml = $render('Backend/ReceiptJournalController/listAction', $host->context);
+[$spPHeads, $spPCells] = $spCount($spPHtml);
+check('SP2 «Verbuchte Journale» — its own list, its own choice: without Total three heads and three cells, «Verbucht» fixed; «Spalten (3 von 4)»',
+    $host->context['definition']->id === 'receipt-journal-posted' && substr_count($spPHtml, 'data-journal-posting=') === 1 && $spPHeads === 3 && $spPCells === 3
+    && !str_contains($spPHtml, e("1'120.50")) && str_contains($spPHtml, '>Spalten (3 von 4) <span') && substr_count($spPHtml, ' checked disabled>') === 1,
+    json_encode([$spPHeads, $spPCells]));
+
 // ── the receipt window ──
 $useRequest(['id' => (string) $c6->getId(), '_origin' => 'region:receipt-journal-find-list'], null, true);
 $host = $journalHost();
@@ -1125,6 +1170,30 @@ $pmList = $render('Backend/PaymentMethodController/listAction', $host->context);
 check('SM26 «Zahlungsarten» in the same look: in choice order, Haben with the account name, the receipts per method, «+ Zahlungsart»',
     array_map(static fn($r) => $r->getCode(), $host->context['rows']) === ['karte', 'kasse'] && str_contains($pmList, 'data-entity="paymentMethod:' . $kasse->getId() . '"')
     && str_contains($pmList, '>1000</span>') && ($host->context['usage']['kasse'] ?? 0) >= 1 && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/PaymentMethodController/act']);
+// «Spalten» (C3) on the master data: the stored choices of SP1 ($spLists).
+$useRequest([]);
+$spUser($spLists);
+$host = $templateHost();
+$host->listAction();
+$spTHtml = $render('Backend/ReceiptTemplateController/listAction', $host->context);
+[$spTHeads, $spTCells] = $spCount($spTHtml);
+$spTRows = substr_count($spTHtml, 'data-entity="receiptTemplate:');
+$useRequest(['id' => (string) $porti->getId()], null, true, ['value' => false]);
+$spUser($spLists);
+$spTRow = (string) ($envelope($templateHost()->toggleActiveAction())['commands'][0]['html'] ?? '');
+$useRequest([]);
+$spUser($spLists);
+$host = $methodHost();
+$host->listAction();
+$spMHtml = $render('Backend/PaymentMethodController/listAction', $host->context);
+[$spMHeads, $spMCells] = $spCount($spMHtml);
+$spMRows = substr_count($spMHtml, 'data-entity="paymentMethod:');
+check('SP3 «Belegvorlagen» without Symbol, MWST, Belege: head and every row carry the same six cells (Aktiv · open · Name · Code · Soll · Reihenfolge), «Spalten (4 von 7)», «Name» fixed; the «Aktiv» switch answers with its row in the same six cells; «Zahlungsarten» without Code and Verwendet: five cells, «Spalten (3 von 5)»',
+    $spTRows === 4 && $spTHeads === 6 && $spTCells === $spTRows * 6 && !str_contains($spTHtml, '>Tanken</span>') && str_contains($spTHtml, '>Spalten (4 von 7) <span')
+    && substr_count($spTHtml, ' checked disabled>') === 1 && str_contains($spTHtml, 'name="list" value="receipt-template"')
+    && $spTRow !== '' && preg_match_all('/class="be-list__cell[ "]/', $spTRow) === 6
+    && $spMRows === 2 && $spMHeads === 5 && $spMCells === $spMRows * 5 && str_contains($spMHtml, '>Spalten (3 von 5) <span') && str_contains($spMHtml, 'name="list" value="payment-method"'),
+    json_encode([$spTRows, $spTHeads, $spTCells, $spMRows, $spMHeads, $spMCells]));
 $useRequest(['id' => (string) $karte->getId()], ['entity_csrf' => 'wrong', 'label' => 'X', 'credit_account' => '1020', 'position' => '5'], true);
 $host = $methodHost();
 $bad  = $host->editAction();

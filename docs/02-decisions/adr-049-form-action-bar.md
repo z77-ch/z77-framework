@@ -149,6 +149,24 @@ kein Fullscreen.»
 - Placement «abhängig vom Platz im Viewport, eher unten rechts» (owner): below the ⋮, opening
   to the right; up / to the left only when the viewport leaves no room.
 
+## Addendum 2026-12-08 — the × alone closes; «Schliessen» goes where it only closes (owner)
+
+Looking at the order window (× in the title bar, «Schliessen» at the end of the action row), the
+owner asked: «ist das nicht doppelt gemoppelt, das X würd doch eigentlich reichen oder hat es
+unterschiedliche funktionen?» — they have the same function (both close; a window with entered
+data asks first). Decision: «ja, ADR ergänzen und nach dem Picker umsetzen».
+
+- This **replaces** the first addendum of 2026-10-22 in one point: a dialog and a window are
+  closed by the × top right (and Esc) only. A row button whose ONLY effect is to close —
+  `partials/modalActions`' default `cancel` «Schliessen», and the windows that write their own
+  (order, invoice, the customer picker's toolbar) — is no longer rendered.
+- **Kept**: a button that does something else than closing — «Zurück», «Zur Liste»,
+  «Abbrechen» back to a read view, a confirm's «Nein». The × and the dirty-form question of a
+  window (ADR-047, POPUP-ESC-001) are unchanged.
+- The very short confirm (revision 2026-10-10) keeps its answer buttons; it has its ×.
+- A dialog without a × (none should exist since 2026-10-22) must get one before its «Schliessen»
+  goes — the build checks that every affected dialog/window shows the ×.
+
 ## Rejected Alternatives
 
 - **Buttons only at the end** — the state before; the owner's objection.

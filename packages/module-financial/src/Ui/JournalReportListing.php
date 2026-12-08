@@ -16,6 +16,13 @@ use Z77\Module\Financial\Services\LedgerReports;
  * held to the report's range by {@see JournalSearch::within()} — the range form decides the
  * period, a searched date only narrows it. «Konto» finds an entry with a line of that account on
  * either side; «Soll» searches and sorts the entry total (Σ Soll = Σ Haben).
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): «Nr.» identifies the
+ * entry and «Text» carries its text, the account names of its lines and the total's label — both
+ * FIXED; Datum, Konto, MWST (`vat`), Soll and Haben (`credit`) are choosable. The PDF is not touched
+ * by the choice: it prints the report's columns (the search and the sort of the list, as before).
+ * The controller renders (and reads the PDF's state) with `ColumnChoice::apply(definition())`; this
+ * method stays pure.
  */
 final class JournalReportListing
 {
@@ -30,12 +37,12 @@ final class JournalReportListing
             // Fixed widths in rem (they grow with the font size), only Text takes the rest (owner
             // 2026-10-16: Datum and Nr. had too little room for the value, the sort and the magnifier).
             Column::search('f_date', 'Datum', '8.5rem', 'date', Parsers::dateRange()),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric', fixed: true),
             Column::search('f_account', 'Konto', '5.5rem', null, self::accountParser(), inputMode: 'numeric'),
-            Column::search('f_text', 'Text', 'minmax(10rem, 1fr)', 'text', Parsers::text()),
-            Column::plain('MWST', '11rem', priority: '2'),
+            Column::search('f_text', 'Text', 'minmax(10rem, 1fr)', 'text', Parsers::text(), fixed: true),
+            Column::plain('MWST', '11rem', priority: '2', id: 'vat'),
             Column::search('f_amount', 'Soll', '8rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true),
-            Column::plain('Haben', '8rem', numeric: true),
+            Column::plain('Haben', '8rem', numeric: true, id: 'credit'),
         ], 'date', LedgerReports::JOURNAL_PAGE_SIZE);
     }
 

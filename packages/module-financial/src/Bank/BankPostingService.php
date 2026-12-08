@@ -36,10 +36,13 @@ use Z77\Shared\Money\Money;
  *   1. the entry is built before anything is written (`GrossEntryBuilder`, the one VAT split of
  *      the module): the movement's amount is the GROSS, dated its booking date; a DEBIT books
  *      «contra an Bank», a CREDIT «Bank an contra»; the bank side is the ledger account of the
- *      movement's bank account (`BankAccount`, the one source). The contra is an account the
- *      office names, or one of two named ones from the config ({@see KIND_PRIVATE} — Privatbezug
- *      / Privateinlage; {@see KIND_TRANSFER} — the transfer clearing account between two business
- *      accounts, decision 17), both always without a tax code;
+ *      movement's bank account (`BankAccount`, the one source). The contra is ONE account the
+ *      office names (ADR-061 addendum 2026-12-08: no mode «Buchen als»). Two of them carry a rule
+ *      of their own, judged at the ACCOUNT: the mandator's private account ({@see NAMED_PRIVATE} —
+ *      Privatbezug / Privateinlage) and its transfer clearing account ({@see NAMED_TRANSFER},
+ *      decision 17) are always booked without a tax code, and the private account is REFUSED on a
+ *      bank account «gemischt geführt» — a private movement there is marked «Privat», never booked
+ *      (decision 22);
  *   2. THE ATTACHMENT RULE (decision 15): with a tax code and a gross of at least
  *      {@see voucherFromGross()} a file must come with it, else nothing is saved; below it, and
  *      without a tax code, a file is voluntary. Without a tax code the archived camt.053 is the
@@ -61,13 +64,10 @@ use Z77\Shared\Money\Money;
  */
 final class BankPostingService
 {
-    /** The contra is an account the office names. */
-    public const KIND_ACCOUNT  = 'account';
-    /** The contra is the configured private account: a debit is a Privatbezug, a credit a Privateinlage. */
-    public const KIND_PRIVATE  = 'private';
-    /** The contra is the configured transfer clearing account (a transfer between two business accounts). */
-    public const KIND_TRANSFER = 'transfer';
-    public const KINDS = [self::KIND_ACCOUNT, self::KIND_PRIVATE, self::KIND_TRANSFER];
+    /** The mandator's private account ({@see namedAccount()}): a debit against it is a Privatbezug, a credit a Privateinlage. */
+    public const NAMED_PRIVATE  = 'private';
+    /** The mandator's transfer clearing account ({@see namedAccount()}): a transfer between two business accounts. */
+    public const NAMED_TRANSFER = 'transfer';
 
     /** A voucher is a scan or a photo — larger files are refused. */
     public const VOUCHER_MAX_BYTES = 10 * 1024 * 1024;
@@ -103,15 +103,15 @@ final class BankPostingService
     }
 
     /**
-     * The account number behind {@see KIND_PRIVATE} / {@see KIND_TRANSFER} — the mandator's
+     * The account number behind {@see NAMED_PRIVATE} / {@see NAMED_TRANSFER} — the mandator's
      * accounts `private` / `bank-transfer` (Stammdaten › Firma › Mandant, Reiter «Konten»; stage
      * C4 — in `financialConfig` for stage C2 only), through the one reader
      * `LedgerService::bankPostingAccount()`; '' = not set (or no mandator record to read).
      */
-    public function namedAccount(string $kind): string
+    public function namedAccount(string $which): string
     {
         try {
-            return (string) (new LedgerService($this->em))->bankPostingAccount($kind === self::KIND_TRANSFER ? LedgerService::BANK_TRANSFER_ACCOUNT : LedgerService::BANK_PRIVATE_ACCOUNT);
+            return (string) (new LedgerService($this->em))->bankPostingAccount($which === self::NAMED_TRANSFER ? LedgerService::BANK_TRANSFER_ACCOUNT : LedgerService::BANK_PRIVATE_ACCOUNT);
         } catch (MandatorUnavailableException) {
             return '';
         }
@@ -134,22 +134,31 @@ final class BankPostingService
 
     /**
      * What the window offers for $movement: what was last booked for its pattern (the same text /
-     * merchant → the same proposal, decision 14), and the text from the movement.
+     * merchant → the same proposal, decision 14), and the text from the movement. A pattern stores
+     * the contra account's NUMBER, never a mode — one learned from «Buchen als: Privat / Übertrag»
+     * (before 2026-12-08) simply proposes the private / transfer account (no migration); the
+     * window judges whether it may be offered ({@see isPrivateRefused()}).
      *
-     * @return array{kind: string, contra: string, taxCode: string, text: string}
+     * @return array{contra: string, taxCode: string, text: string}
      */
     public function proposalFor(BankMovement $movement): array
     {
         $pattern = (new BankMovementStates($this->em))->patternOf($movement);
-        $contra  = (string) $pattern?->getContraAccount();
-        $kind    = self::KIND_ACCOUNT;
-        foreach ([self::KIND_PRIVATE, self::KIND_TRANSFER] as $named) {
-            if ($contra !== '' && $contra === $this->namedAccount($named)) {
-                $kind = $named;
-            }
-        }
 
-        return ['kind' => $kind, 'contra' => $kind === self::KIND_ACCOUNT ? $contra : '', 'taxCode' => (string) $pattern?->getTaxCode(), 'text' => self::textOf($movement)];
+        return ['contra' => (string) $pattern?->getContraAccount(), 'taxCode' => (string) $pattern?->getTaxCode(), 'text' => self::textOf($movement)];
+    }
+
+    /**
+     * Whether account $number is the mandator's private account AND $movement lies on a bank
+     * account «gemischt geführt» — there a private movement is marked «Privat», never booked
+     * (ADR-061 decision 22, addendum 2026-12-08 point 3). The window leaves the account out of its
+     * list and drops a learned proposal naming it; {@see post()} refuses it.
+     */
+    public function isPrivateRefused(BankMovement $movement, string $number): bool
+    {
+        $private = $this->namedAccount(self::NAMED_PRIVATE);
+
+        return $private !== '' && $number === $private && $movement->getBankAccount()->isMixedUse();
     }
 
     /** The entry text a movement proposes: the counterparty, then what the bank wrote — one line, cut to the entry's length. */
@@ -192,17 +201,16 @@ final class BankPostingService
     /**
      * Books movement $movementId — see the class docblock.
      *
-     * @param string      $kind    {@see KINDS}
-     * @param string      $contra  the contra account's number (only with {@see KIND_ACCOUNT})
+     * @param string      $contra  the contra account's number — a leading number is enough («6940 Bankspesen»)
      * @param string|null $taxCode null or '' = «ohne MWST»
      * @param string      $text    the entry text; '' = the movement's ({@see textOf()})
      * @param array{name: string, bytes: string}|null $voucher the attached file
      * @param bool|null   $patternAnswer the answer to decision 8 when a private pattern takes the movement: true «Ja», false «Nein»
-     * @throws BankPostingRefusedException CONTRA | TAX_CODE | VOUCHER | PERIOD | ENTRY
+     * @throws BankPostingRefusedException CONTRA | MIXED_PRIVATE | TAX_CODE | VOUCHER | PERIOD | ENTRY
      * @throws BankRefusedException        LINK_GONE | LINK_TAKEN | PATTERN_QUESTION | NOT_DRIVEN (the bank account is not
      *                                     bank-driven on the movement's day — information only, ADR-061 decision 1)
      */
-    public function post(int $movementId, string $kind, string $contra, ?string $taxCode, string $text = '', ?array $voucher = null, ?bool $patternAnswer = null): BankPosting
+    public function post(int $movementId, string $contra, ?string $taxCode, string $text = '', ?array $voucher = null, ?bool $patternAnswer = null): BankPosting
     {
         $movement = $this->movements()->find($movementId);
         if (!$movement instanceof BankMovement) {
@@ -212,7 +220,6 @@ final class BankPostingService
             throw BankRefusedException::notDriven($movement);
         }
         $taxCode = $taxCode !== null && trim($taxCode) !== '' ? trim($taxCode) : null;
-        $kind    = in_array($kind, self::KINDS, true) ? $kind : self::KIND_ACCOUNT;
         $text    = trim((string) preg_replace('/\s+/u', ' ', $text));
         if (mb_strlen($text) > JournalEntry::TEXT_LENGTH) {
             throw new BankPostingRefusedException(BankPostingRefusedException::ENTRY, 'Der Text ist zu lang — höchstens ' . JournalEntry::TEXT_LENGTH . ' Zeichen.', 'text');
@@ -220,7 +227,7 @@ final class BankPostingService
         $text    = $text !== '' ? $text : self::textOf($movement);
         $amount  = $movement->getAmount();
         $date    = $movement->getBookingDate();
-        $account = $this->contraAccount($kind, $contra, $taxCode);
+        $account = $this->contraAccount($movement, $contra, $taxCode);
         $bank    = $movement->getBankAccount()->getLedgerAccount();
         $lines   = $this->lines($movement, $account, $bank, $taxCode, $date);
 
@@ -306,7 +313,7 @@ final class BankPostingService
             if ($posting === null || $ref === null) {
                 throw new BankPostingRefusedException(
                     BankPostingRefusedException::NOTHING,
-                    'Diese Bewegung hat keine Buchung aus «Geschäftlich buchen» — eine Zuordnung zu einer Rechnung oder Zahlung löst du dort, wo sie gemacht wurde.'
+                    'Diese Bewegung hat keine Buchung aus dem Fenster der Bankbewegung — eine Zuordnung zu einer Rechnung oder Zahlung löst du dort, wo sie gemacht wurde.'
                 );
             }
             $entry = $this->em->getRepository(JournalEntry::class)->findByRef($ref);
@@ -329,33 +336,33 @@ final class BankPostingService
 
     // ── internals ────────────────────────────────────────────────────────
 
-    /** @throws BankPostingRefusedException CONTRA | TAX_CODE */
-    private function contraAccount(string $kind, string $contra, ?string $taxCode): Account
+    /**
+     * The contra account as typed, and the rules of the two named accounts — judged at the ACCOUNT,
+     * not at a mode (ADR-061 addendum 2026-12-08): the private account is refused on a bank account
+     * «gemischt geführt» (decision 22); the private and the transfer account take no tax code.
+     *
+     * @throws BankPostingRefusedException CONTRA | MIXED_PRIVATE | TAX_CODE
+     */
+    private function contraAccount(BankMovement $movement, string $contra, ?string $taxCode): Account
     {
-        $builder = GrossEntryBuilder::of($this->em);
-        if ($kind !== self::KIND_ACCOUNT) {
-            $word = $kind === self::KIND_PRIVATE ? '«Privat»' : '«Übertrag eigenes Konto»';
-            if ($taxCode !== null) {
-                throw new BankPostingRefusedException(BankPostingRefusedException::TAX_CODE, $word . ' wird ohne MWST gebucht — den MWST-Code leer lassen.', 'tax_code');
-            }
-            $number = $this->namedAccount($kind);
-            try {
-                return $builder->account($number);
-            } catch (GrossEntryRefusedException $e) {
-                throw new BankPostingRefusedException(
-                    BankPostingRefusedException::CONTRA,
-                    'Für ' . $word . ' ist kein gültiges Konto hinterlegt' . ($number !== '' ? ' (' . $number . ': ' . $e->getMessage() . ')' : '')
-                    . ' — das Konto ' . LedgerService::MANDATOR_HINT . ' oder als Gegenkonto direkt eingeben.',
-                    'kind',
-                    $e
-                );
-            }
-        }
         try {
-            return $builder->account($contra);
+            $account = GrossEntryBuilder::of($this->em)->account($contra);
         } catch (GrossEntryRefusedException $e) {
             throw new BankPostingRefusedException(BankPostingRefusedException::CONTRA, $e->getMessage(), 'contra', $e);
         }
+        $number = $account->getNumber();
+        if ($this->isPrivateRefused($movement, $number)) {
+            throw new BankPostingRefusedException(
+                BankPostingRefusedException::MIXED_PRIVATE,
+                'Nicht gebucht: ' . $number . ' ist das Privatkonto — auf einem gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.',
+                'contra'
+            );
+        }
+        if ($taxCode !== null && in_array($number, [$this->namedAccount(self::NAMED_PRIVATE), $this->namedAccount(self::NAMED_TRANSFER)], true)) {
+            throw new BankPostingRefusedException(BankPostingRefusedException::TAX_CODE, $account->label() . ' wird ohne MWST gebucht — den MWST-Code leer lassen.', 'tax_code');
+        }
+
+        return $account;
     }
 
     /**

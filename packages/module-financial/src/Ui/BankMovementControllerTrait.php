@@ -24,6 +24,7 @@ use Z77\Core\DI,
     Z77\Module\Financial\Entities\Account,
     Z77\Module\Financial\Entities\BankAccount,
     Z77\Module\Financial\Entities\BankMovement,
+    Z77\Module\Financial\Entities\BankPattern,
     Z77\Module\Financial\Entities\BankPosting,
     Z77\Module\Financial\Entities\BankStatement,
     Z77\Module\Financial\Entities\FiscalYear,
@@ -34,6 +35,7 @@ use Z77\Core\DI,
     Z77\Module\Vat\Entities\TaxCategory,
     Z77\Module\Vat\Entities\TaxCode,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Payment\Camt\CamtArchive,
     Z77\Shared\Payment\Camt\CamtFormatException,
@@ -66,15 +68,21 @@ use Z77\Core\DI,
  *   - `upload-info` — the WINDOW a click on the action cell opens before the file dialog: per bank
  *     account «eingelesen bis» and «Laden ab» (the last stored day — a file must overlap it), and
  *     «Dateien wählen …»;
- *   - `edit` — the WINDOW of one movement (ADR-047), what it offers follows the state: «Geschäftlich
- *     buchen …» (contra account or «Privat» / «Übertrag eigenes Konto», optional tax code, text,
+ *   - `edit` — the WINDOW of one movement (ADR-047), what it offers follows the state: «Buchen»
+ *     (ONE field «Gegenkonto» — the private and the transfer account are entries of its list, on a
+ *     purely business account at the top, ADR-061 addendum 2026-12-08; optional tax code, text,
  *     the file; `BankPostingService::post()` — the mandator's VAT accounts neither offered nor
  *     taken as contra account on a day they are locked, a learned proposal naming one dropped with
- *     one line pointing to the settlement account, ADR-061 addendum 2026-11-25), «Privat» (the pattern, or this movement only),
- *     back to «zu prüfen», «Muster aufheben», the answer to decision 8, «Buchung zurücknehmen …»
+ *     one line pointing to the settlement account, ADR-061 addendum 2026-11-25; on a mixed account
+ *     the private account neither offered nor taken), «Privat …» (a link that loads
+ *     `confirm-private` for this movement into the same window), back to «zu prüfen»,
+ *     «Muster aufheben», the answer to decision 8, «Buchung zurücknehmen …»
  *     (`BankPostingService::takeBack()`). One POST, the hidden `op` says which;
- *   - `confirm-private` — «Privat …» for the ticked rows: a window that names them, its POST marks
- *     them (`BankMovementStates::markPrivateMany()`);
+ *   - `confirm-private` — «Privat …» in ONE place: for the ticked rows of the list, or for one
+ *     movement from its window. A window that names them; for ONE movement it asks «alle von …,
+ *     auch künftige» (narrowed by a similar amount / the day of the month) or «nur diese
+ *     Bewegung» (`BankMovementStates::markPrivate()`), for several it marks each as its pattern
+ *     says (`markPrivateMany()`);
  *   - `voucher` — the archived file of a direct posting; `statement` — the archived camt.053 a
  *     movement came with (the voucher of a posting without a tax code);
  *   - `reconcile` — the WINDOW «Abgleich …» of a BANK-DRIVEN bank account (ADR-061 stage C4, the
@@ -180,7 +188,8 @@ trait BankMovementControllerTrait
         }
         $account ??= $accounts[0] ?? null;
         $mixed      = $account === null || $account->isMixedUse();
-        $definition = BankMovementListing::definition(LedgerService::baseCurrency(), $mixed);
+        // The user's column choice («Spalten», table rule 7) — one choice for every account.
+        $definition = ColumnChoice::apply(BankMovementListing::definition(LedgerService::baseCurrency(), $mixed));
         $state      = $definition->readRequest($request);
 
         $latest = null;
@@ -414,7 +423,8 @@ trait BankMovementControllerTrait
 
     /**
      * The window of ONE movement: GET renders what its state offers, POST runs the one thing the
-     * hidden `op` names — `book`, `private`, `review`, `lift`, `answer`, `take-back`. Each is a
+     * hidden `op` names — `book`, `review`, `lift`, `answer`, `take-back` («Privat …» is
+     * {@see confirmPrivateAction()}, ADR-061 addendum 2026-12-08). Each is a
      * call into `BankPostingService` / `BankMovementStates`; a refusal that belongs to a field
      * re-renders the window with the sentence under it, any other is the error flash.
      */
@@ -440,22 +450,16 @@ trait BankMovementControllerTrait
                         // A file was chosen but did not arrive whole (or is too large): never book without it silently.
                         return $this->bankMovementWindow($movement, $post, ['voucher' => 'Der Beleg ist nicht angekommen oder zu gross (höchstens 10 MB) — nichts gebucht. Bitte die Datei nochmals wählen.']);
                     }
-                    $vatAccount = $this->bankVatAccountRefusal($movement, (string) ($post['kind'] ?? ''), (string) ($post['contra'] ?? ''));
+                    $vatAccount = $this->bankVatAccountRefusal($movement, (string) ($post['contra'] ?? ''));
                     if ($vatAccount !== null) {
                         // Not offered in the list — and refused here as well (Rule 7), before anything is written.
                         return $this->bankMovementWindow($movement, $post, ['contra' => $vatAccount]);
                     }
                     $voucher = $file !== null ? ['name' => $file->originalName, 'bytes' => (string) $file->bytes()] : null;
-                    $posting = $this->bankPostings()->post($id, (string) ($post['kind'] ?? ''), (string) ($post['contra'] ?? ''), (string) ($post['tax_code'] ?? ''), (string) ($post['text'] ?? ''), $voucher, $flip);
+                    $posting = $this->bankPostings()->post($id, (string) ($post['contra'] ?? ''), (string) ($post['tax_code'] ?? ''), (string) ($post['text'] ?? ''), $voucher, $flip);
                     $ref     = $posting->entryRef();
 
                     return $this->bankMovementDone('Gebucht: Buchung ' . $ref?->fiscalYear . '/' . $ref?->number . '.');
-                case 'private':
-                    $done = $this->bankMovementStates()->markPrivate($id, !empty($post['only_this']), !empty($post['near_amount']), !empty($post['near_day']));
-
-                    return $this->bankMovementDone($done['pattern'] === null
-                        ? 'Privat — nur diese Bewegung.'
-                        : 'Privat: «' . $done['pattern']->getLabel() . '»' . ($done['others'] > 0 ? ' — damit ' . ($done['others'] === 1 ? 'ist 1 weitere Bewegung' : 'sind ' . $done['others'] . ' weitere Bewegungen') . ' privat.' : '.'));
                 case 'review':
                     $this->bankMovementStates()->setReview($id);
 
@@ -508,18 +512,31 @@ trait BankMovementControllerTrait
         // dropped with one line pointing to the settlement account (ADR-061 addendum 2026-11-25) — no migration.
         $locked   = $this->bankLockedVatAccounts($movement);
         $notes    = [];
-        if ($posted === null && $proposal['kind'] === BankPostingService::KIND_ACCOUNT && isset($locked[$proposal['contra']])) {
+        if ($posted === null && isset($locked[$proposal['contra']])) {
             $notes['contra'] = 'MWST-Konto ' . $proposal['contra'] . ' nicht mehr wählbar — für die Zahlung an die ESTV ' . $this->bankSettlementAccountWords() . '.';
             $proposal['contra']  = '';
             $proposal['taxCode'] = '';
         }
-        $named    = [];
-        foreach ([BankPostingService::KIND_PRIVATE, BankPostingService::KIND_TRANSFER] as $kind) {
-            $number       = $postings->namedAccount($kind);
-            $named[$kind] = $number === '' ? '' : ($em->getRepository(Account::class)->findOneBy(['number' => $number])?->label() ?? $number);
+        // ONE field «Gegenkonto» (ADR-061 addendum 2026-12-08): the private and the transfer account are entries of
+        // its list. On a mixed account a private movement is marked, never booked (decision 22): the private account is
+        // not offered there, and a proposal learned from the former «Buchen als: Privat» is dropped with one line.
+        $private  = $postings->namedAccount(BankPostingService::NAMED_PRIVATE);
+        $mixed    = $movement->getBankAccount()->isMixedUse();
+        if ($posted === null && $postings->isPrivateRefused($movement, $proposal['contra'])) {
+            $notes['contra'] = 'Privat wird hier nicht gebucht — mit «Privat …» markieren.';
+            $proposal['contra']  = '';
+            $proposal['taxCode'] = '';
+        }
+        $accounts = array_values(array_filter($em->getRepository(Account::class)->allInOrder(), static fn(Account $a) => $a->isPostable() && $a->isActive()
+            && !isset($locked[$a->getNumber()]) && !($mixed && $a->getNumber() === $private)));
+        if (!$mixed) {
+            // A purely business account: the two named accounts stand first (Privatbezug / Privateinlage, transfer).
+            $first    = array_values(array_filter([$private, $postings->namedAccount(BankPostingService::NAMED_TRANSFER)], static fn(string $n) => $n !== ''));
+            $top      = array_values(array_filter($accounts, static fn(Account $a) => in_array($a->getNumber(), $first, true)));
+            usort($top, static fn(Account $a, Account $b) => array_search($a->getNumber(), $first, true) <=> array_search($b->getNumber(), $first, true));
+            $accounts = array_merge($top, array_values(array_filter($accounts, static fn(Account $a) => !in_array($a->getNumber(), $first, true))));
         }
         $form = [
-            'kind'     => (string) ($posted['kind'] ?? $proposal['kind']),
             'contra'   => (string) ($posted['contra'] ?? $proposal['contra']),
             'tax_code' => (string) ($posted['tax_code'] ?? $proposal['taxCode']),
             'text'     => (string) ($posted['text'] ?? $proposal['text']),
@@ -543,13 +560,12 @@ trait BankMovementControllerTrait
             'errors'      => $errors,
             // field → a line under it that is no error (the dropped proposal)
             'notes'       => $notes,
-            'accounts'    => array_values(array_filter($em->getRepository(Account::class)->allInOrder(), static fn(Account $a) => $a->isPostable() && $a->isActive() && !isset($locked[$a->getNumber()]))),
+            'accounts'    => $accounts,
             // No reverse charge (two tax lines on both sides — the posting refuses it); the corrections VE / VK / VN are left out by selectable().
             'taxCodes'    => array_values(array_filter(
                 $em->getRepository(TaxCode::class)->selectable($form['tax_code'] !== '' ? [$form['tax_code']] : []),
                 static fn(TaxCode $code) => $code->category() !== TaxCategory::ReverseCharge
             )),
-            'named'       => $named,
             'voucherPolicy' => $this->bankVoucherPolicy(),
             'actionBase'  => $this->bankMovementBase(),
         ]);
@@ -572,15 +588,14 @@ trait BankMovementControllerTrait
     }
 
     /**
-     * The sentence that refuses a VAT account as contra account of «Geschäftlich buchen …», or null:
+     * The sentence that refuses a VAT account as contra account of «Buchen», or null:
      * from «Abrechnung ab» on z77 writes those accounts from the tax codes only (ADR-042 addendum 2
      * of 2026-11-25, point 7; ADR-061 addendum 2026-11-25). A leading number is enough («2200 Geschuldete
      * MWST»), as in the posting.
      */
-    private function bankVatAccountRefusal(BankMovement $movement, string $kind, string $contra): ?string
+    private function bankVatAccountRefusal(BankMovement $movement, string $contra): ?string
     {
-        // Any kind but the two named accounts books the contra as typed (`BankPostingService::post()` reads it so).
-        if (in_array($kind, [BankPostingService::KIND_PRIVATE, BankPostingService::KIND_TRANSFER], true) || !preg_match('/^\s*([0-9]{1,' . Account::NUMBER_LENGTH . '})\b/', $contra, $m)
+        if (!preg_match('/^\s*([0-9]{1,' . Account::NUMBER_LENGTH . '})\b/', $contra, $m)
             || !isset($this->bankLockedVatAccounts($movement)[$m[1]])) {
             return null;
         }
@@ -601,15 +616,31 @@ trait BankMovementControllerTrait
     }
 
     /**
-     * «Privat …» for the rows ticked in the list (`mv[]`): GET names them in a window, its POST
-     * marks them — each as the single «Privat» does (the pattern, where the movement has one).
+     * «Privat …» — the ONE place a movement is set private (ADR-061 addendum 2026-12-08): for the
+     * rows ticked in the list, or for one movement from its window (`mv[]`, the window's link loads
+     * it into the same window). GET names them in a window, its POST marks them. For ONE movement
+     * whose key can carry a pattern the window asks «alle von …, auch künftige» (narrowed by a
+     * similar amount / the day of the month) or «nur diese Bewegung» — `markPrivate()`, a refusal
+     * is its sentence; for several each is marked as its pattern says (`markPrivateMany()`).
      */
     #[Csrf]
     protected function confirmPrivateAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
         $request = DI::getRequest();
-        $raw     = $request->isPost() ? ($request->getPostParameters()['mv'] ?? []) : $request->getGetParameter('mv');
+        $post    = $request->isPost() ? $request->getPostParameters() : [];
+        $raw     = $request->isPost() ? ($post['mv'] ?? []) : $request->getGetParameter('mv');
         $ids     = array_values(array_unique(array_filter(array_map('intval', is_array($raw) ? $raw : []), static fn(int $id) => $id > 0)));
+        if ($request->isPost() && count($ids) === 1) {
+            try {
+                $done = $this->bankMovementStates()->markPrivate($ids[0], !empty($post['only_this']), !empty($post['near_amount']), !empty($post['near_day']));
+            } catch (BankRefusedException $e) {
+                return $this->bankMovementRefuse($e->getMessage());
+            }
+
+            return $this->bankMovementDone($done['pattern'] === null
+                ? 'Privat — nur diese Bewegung.'
+                : 'Privat: «' . $done['pattern']->getLabel() . '»' . ($done['others'] > 0 ? ' — damit ' . ($done['others'] === 1 ? 'ist 1 weitere Bewegung' : 'sind ' . $done['others'] . ' weitere Bewegungen') . ' privat.' : '.'));
+        }
         if ($request->isPost() && $ids !== []) {
             $done  = $this->bankMovementStates()->markPrivateMany($ids);
             $flash = ($done['private'] === 1 ? '1 Bewegung' : $done['private'] . ' Bewegungen') . ' privat'
@@ -623,11 +654,21 @@ trait BankMovementControllerTrait
         /** @var BankMovementRepository $movements */
         $movements = $this->em()->getRepository(BankMovement::class);
         $rows      = $ids === [] ? [] : $movements->findBy(['id' => array_slice($ids, 0, BankMovementListing::LIMIT)]);
+        // ONE movement: the pattern is asked where «Privat» would confirm one — a key, and no pattern yet or one that
+        // only carries a booking proposal (`markPrivate()` marks by hand otherwise: «gemischt», a narrowing elsewhere).
+        $single    = count($rows) === 1 ? $rows[0] : null;
+        $keyOf     = $single !== null && $single->getPatternKey() !== '' ? $this->bankMovementStates()->patternOf($single) : null;
+        $askScope  = $single !== null && $single->getPatternKey() !== '' && ($keyOf === null || $keyOf->getKind() === BankPattern::KIND_BUSINESS);
+        if ($single !== null) {
+            $this->help->attach('Backend/BankMovementController/edit.help', BankLayout::NS, ['voucherFrom' => $this->bankVoucherFrom()], 'Hilfe: Bankbewegung');
+        }
         $response  = $this->html([
             'window'     => ListDefinition::isFetch($request),
             'origin'     => WindowOrigin::of($request),
             'movements'  => $rows,
             'states'     => $movements->statesOf(array_map(static fn(BankMovement $m) => (int) $m->getId(), $rows)),
+            // «alle von <label>, auch künftige» — null: no pattern to ask about (several movements, or this one by hand only)
+            'scopeLabel' => $askScope ? ($keyOf?->getLabel() ?? BankMovementStates::labelOf($single)) : null,
             'actionBase' => $this->bankMovementBase(),
         ]);
         $this->layoutManager->removeSection('main');

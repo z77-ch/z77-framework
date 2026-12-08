@@ -10,6 +10,12 @@
  * in the range. The number links to the entry's detail page. Deleted manual entries are gaps in
  * the numbering; the change log screen (Finanzen › Änderungsprotokoll) lists them.
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left, with
+ * the range kept (`keep`); `$definition` is the chosen one (`ColumnChoice::apply()`). The entry row,
+ * its line rows and the total row each wrap the cell of a CHOOSABLE column in `$definition->shows('…')`
+ * (fixed: Nr., Text — the entry's text, the line's account name, the total's label). The PDF keeps the
+ * report's columns.
+ *
  * Styling: the shared backend list v2 classes only.
  *
  * @var \Z77\Module\Financial\Reports\JournalReport $report
@@ -42,6 +48,7 @@ $pdfQuery = $rangeQuery + $listQuery;
             <?php endforeach; ?>
         </form>
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $action, 'keep' => $rangeQuery], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $action, 'keep' => $rangeQuery], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">
                 Journal <code><?= e($range->year->getCode()) ?></code>
@@ -59,25 +66,35 @@ $pdfQuery = $rangeQuery + $listQuery;
                 <?php foreach ($report->entries as $entry): ?>
                 <div class="be-list__item" data-entry-id="<?= e((string) $entry->getId()) ?>">
                     <div class="be-list__row">
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($inputFor('f_date')) ?>"><strong><?= e($entry->getDate()->format('d.m.Y')) ?></strong></label>
+                        <?php endif; ?>
                         <span class="be-list__cell be-list__cell--num be-list__cell--mono"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $entry->getId()) ?>"><?= $entry->getNumber() ?></a></span>
-                        <span class="be-list__cell"></span>
+                        <?php if ($definition->shows('f_account')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <label class="be-list__cell be-list__cell--wrap" for="<?= e($inputFor('f_text')) ?>"><strong><?= e($entry->getText()) ?></strong><?= $entry->isReversal() ? ' <span class="badge badge--warning">Storno von ' . e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) . '</span>' : '' ?></label>
-                        <span class="be-list__cell" data-priority="2"></span>
-                        <span class="be-list__cell"></span>
-                        <span class="be-list__cell"></span>
+                        <?php if ($definition->shows('vat')): ?><span class="be-list__cell" data-priority="2"></span><?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?><span class="be-list__cell"></span><?php endif; ?>
+                        <?php if ($definition->shows('credit')): ?><span class="be-list__cell"></span><?php endif; ?>
                     </div>
                 </div>
                 <?php foreach ($entry->getLines() as $line): ?>
                 <div class="be-list__item">
                     <div class="be-list__row">
+                        <?php if ($definition->shows('f_date')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <span class="be-list__cell"></span>
-                        <span class="be-list__cell"></span>
+                        <?php if ($definition->shows('f_account')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($inputFor('f_account')) ?>"><?= e($line->getAccount()->getNumber()) ?></label>
+                        <?php endif; ?>
                         <span class="be-list__cell be-list__cell--wrap"><?= e($line->getAccount()->getName()) ?><?= $line->getText() !== null && $line->getText() !== '' ? ' <small class="be-list__cell--muted">· ' . e($line->getText()) . '</small>' : '' ?></span>
+                        <?php if ($definition->shows('vat')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="2"><?= $line->hasTax() ? e($line->getTaxCode() . ' ' . \Z77\Module\Financial\Ui\ManualEntryForm::percent((int) $line->getTaxRate()) . ' · ' . $fmt($line->getTaxAmount())) : '' ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= $line->getDebit()->isZero() ? '' : e($fmt($line->getDebit())) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('credit')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= $line->getCredit()->isZero() ? '' : e($fmt($line->getCredit())) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -85,13 +102,13 @@ $pdfQuery = $rangeQuery + $listQuery;
                 <?php if ($report->entries !== [] && $paging->page === $paging->pageCount): ?>
                 <div class="be-list__item">
                     <div class="be-list__row">
+                        <?php if ($definition->shows('f_date')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <span class="be-list__cell"></span>
-                        <span class="be-list__cell"></span>
-                        <span class="be-list__cell"></span>
+                        <?php if ($definition->shows('f_account')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <span class="be-list__cell"><strong><?= $state->isActive() ? 'Total gefunden' : 'Total Zeitraum' ?> (<?= $paging->total ?> Buchungen)</strong></span>
-                        <span class="be-list__cell" data-priority="2"></span>
-                        <span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($report->totalDebit)) ?></strong></span>
-                        <span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($report->totalCredit)) ?></strong></span>
+                        <?php if ($definition->shows('vat')): ?><span class="be-list__cell" data-priority="2"></span><?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?><span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($report->totalDebit)) ?></strong></span><?php endif; ?>
+                        <?php if ($definition->shows('credit')): ?><span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($report->totalCredit)) ?></strong></span><?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>

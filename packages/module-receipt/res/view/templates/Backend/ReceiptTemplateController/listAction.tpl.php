@@ -20,6 +20,7 @@ $listUrl    = $actionBase . '/list';
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <h2 class="be-list__section-title">Belegvorlagen</h2>
             <span class="be-list__section-badge" title="Vorlagen"><?= count($rows) ?></span>
         </div>
@@ -28,7 +29,7 @@ $listUrl    = $actionBase . '/list';
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-entity-list="receiptTemplate">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
                 <?php foreach ($rows as $row): ?>
-                <?= $this->partial('Backend/ReceiptTemplateController/_row', ['row' => $row, 'usage' => $usage[$row->getCode()] ?? 0, 'choices' => $choices, 'actionBase' => $actionBase], 'Z77\\Module\\Receipt') ?>
+                <?= $this->partial('Backend/ReceiptTemplateController/_row', ['row' => $row, 'usage' => $usage[$row->getCode()] ?? 0, 'choices' => $choices, 'definition' => $definition, 'actionBase' => $actionBase], 'Z77\\Module\\Receipt') ?>
                 <?php endforeach; ?>
             </div>
         </div>

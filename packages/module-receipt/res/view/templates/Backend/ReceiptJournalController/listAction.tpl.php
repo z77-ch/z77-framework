@@ -10,6 +10,11 @@
  *     (`preview()` — what the posting books; «fehlt» = the blocked receipts);
  *   - «Verbuchte Journale»: the posting protocols, newest first.
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left: the
+ * two tabs are two lists, each with its own choice; `$definition` is the chosen one
+ * (`ColumnChoice::apply()`), the cell of every CHOOSABLE column is wrapped in `$definition->shows('…')`
+ * (fixed: the leading cells, Datum, Text, Zustand; «Verbucht» in the posted tab).
+ *
  * The whole list is a FETCH REGION (sort / page / search reload only it; a save in a window opened
  * from here reloads it — the row, the band and the totals together). No JavaScript of its own.
  *
@@ -45,6 +50,7 @@ $count      = (int) $totals['count'];
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= $posted ? 'Verbuchte Journale' : 'Im Belegjournal' ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span class="be-list__section-badge" title="<?= $posted ? 'Verbuchte Journale' : 'Belege' ?>"><?= $paging->total ?></span>
         </div>
@@ -85,17 +91,30 @@ $count      = (int) $totals['count'];
                         <span class="be-list__cell"><?php if ($photo !== null && $photo['thumbUrl'] !== null): ?><img class="be-list__thumb" src="<?= e($photo['thumbUrl']) ?>" alt="" loading="lazy"><?php else: ?><span class="be-list__thumb" aria-hidden="true"></span><?php endif; ?></span>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= e($receipt->getReceiptDate()->format('d.m.Y')) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_text')) ?>"><?= $receipt->getText() !== '' ? e($receipt->getText()) : '<span class="be-list__cell--muted">ohne Text</span>' ?></label>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e($fmt($receipt->getAmount())) ?></label>
-                        <?php if ($receipt->isTaxOnly()): ?>
+                        <?php endif; ?>
+                        <?php if (!$definition->shows('debit')): ?>
+                        <?php elseif ($receipt->isTaxOnly()): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2" title="automatisch — das Vorsteuerkonto des MWST-Codes"><?= e(($choices ?? null)?->taxOnlyAccount($receipt->getTaxCode()) ?? '—') ?></span>
                         <?php else: ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($receipt->getDebitAccount() ?? '—') ?></span>
                         <?php endif; ?>
+                        <?php if ($definition->shows('credit')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= e($receipt->getCreditAccount() ?? '—') ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('vat')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $receipt->isWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e(($receipt->getTaxCode() ?? '—') . ($receipt->isTaxOnly() ? ' · nur Steuer' : '')) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('template')): ?>
                         <span class="be-list__cell" data-priority="3"><?= $template !== null ? e($templates[$template] ?? $template) : '<span class="be-list__cell--muted">ohne Vorlage</span>' ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('paid_with')): ?>
                         <span class="be-list__cell" data-priority="2"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">—</span>' ?><?php if (isset($bankLinks[(int) $receipt->getId()])): ?> <small class="be-list__cell--muted" data-bank-link title="<?= e('Auf dem Kontoauszug gefunden: ' . $bankLinks[(int) $receipt->getId()]->getMovement()->getBookingDate()->format('d.m.Y')) ?>">Bank</small><?php endif; ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_by')): ?>
                         <label class="be-list__cell be-list__cell--muted" for="<?= e($definition->inputId('f_by')) ?>" data-priority="2"><?= e($receipt->capturedByLabel()) ?></label>
+                        <?php endif; ?>
                         <span class="be-list__cell"><?php if ($complete): ?><span class="badge badge--success">vollständig</span><?php else: ?><span class="badge badge--warning" title="<?= e('es fehlt: ' . implode(', ', $missing)) ?>"><?= $accounts ? 'Konten fehlen' : 'Text fehlt' ?></span><?php endif; ?></span>
                     </div>
                 </div>
@@ -105,9 +124,15 @@ $count      = (int) $totals['count'];
                 <div class="be-list__item" data-journal-posting="<?= (int) $protocol->getId() ?>">
                     <div class="be-list__row">
                         <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
+                        <?php if ($definition->shows('posted_by')): ?>
                         <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('count')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getReceiptCount() ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('total')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

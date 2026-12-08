@@ -11,7 +11,9 @@
  * module registers (`contactRoles`) — generically: contact knows no module (contact.md rules),
  * so no role is named here; the debtor role is explained by module-order's
  * `Backend/Guide/newCustomer.help`, the creditor role by module-creditor's
- * `Backend/Guide/creditorWorkflow.help`. Static text.
+ * `Backend/Guide/creditorWorkflow.help`. The section `groups` explains the dialog's collapsed
+ * «Gruppen» (ui-patterns K4); the group tree itself has its own help (`ContactGroupController/list.help`).
+ * Static text.
  */
 ?>
 <h3>Kontakte</h3>
@@ -20,12 +22,12 @@
 
 <h4>Liste</h4>
 <p><strong>+ Kontakt</strong> öffnet «Kontakt anlegen». Die Liste zeigt je Kontakt <strong>Name</strong> (bei einer Organisation daneben die Kontaktperson, bei einer Person die Firma), <strong>Ort</strong> (PLZ und Ort der Hauptadresse), <strong>E-Mail</strong> und <strong>Telefon</strong> — nach Name sortiert, 50 pro Seite. Gesucht wird in der Spalte: ein Klick in eine Zelle oder die Lupe im Spaltenkopf öffnet die Suche dieser Spalte. <strong>Ort</strong> sucht in Ort und PLZ der Hauptadresse — «Basel» findet, wer in Basel wohnt. Ein Klick auf <strong>Name</strong> kehrt die Sortierung um. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, die Filter bleiben. Neu angelegte Kontakte stehen zuerst oben, an ihrem Platz nach dem nächsten Laden.</p>
-<p>Oben zwei Filter: <strong>Aktive ▾</strong> zeigt die aktiven Kontakte (Vorgabe), <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide — unter «Alle» ist ein deaktivierter Kontakt grau und durchgestrichen. <strong>Rolle ▾</strong> zeigt nur die Kontakte mit einer Rolle (z.B. Debitor) oder <strong>ohne Rolle</strong>; welche Rollen es gibt, hängt von der Installation ab. <strong>×</strong> neben einem Filter stellt ihn zurück.</p>
+<p>Oben die Filter: <strong>Aktive ▾</strong> zeigt die aktiven Kontakte (Vorgabe), <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide — unter «Alle» ist ein deaktivierter Kontakt grau und durchgestrichen. <strong>Rolle ▾</strong> zeigt nur die Kontakte mit einer Rolle (z.B. Debitor) oder <strong>ohne Rolle</strong>; welche Rollen es gibt, hängt von der Installation ab. <strong>Gruppe ▾</strong> zeigt die Kontakte einer Kontaktgruppe <strong>samt ihren Untergruppen</strong> — wählbar Ebene für Ebene oder über die Suche im Filter; den Filter gibt es, sobald unter Stammdaten › Kontakte › Kontaktgruppen eine Gruppe besteht. Die Filter wirken zusammen, auch mit einer Spaltensuche. <strong>×</strong> neben einem Filter stellt ihn zurück.</p>
 <p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. <strong>Gelöscht wird ein Kontakt nie.</strong></p>
 <p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
+<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
 <p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen kommen nach dem Anlegen dazu, im Dialog des Kontakts.</p>
 <section data-help-field="kind">
 <h4>Art</h4>
@@ -73,4 +75,8 @@
 <h4>Rollen</h4>
 <p>Der Abschnitt <strong>Rollen</strong> im Kontakt-Dialog zeigt, was der Kontakt für andere Bereiche ist — z.B. <strong>Debitor</strong> (ein Kunde, dem du Rechnungen stellst) oder <strong>Kreditor</strong> (wer dir etwas auf Kredit gibt — liefert, leistet oder vorschiesst — und dessen Rechnungen du bezahlst; nicht nur ein Lieferant) —, je Rolle ein Schalter; welche Rollen es gibt, hängt von der Installation ab, ohne Rolle fehlt der Abschnitt. Neben einer eingeschalteten Rolle stehen ihre wichtigsten Angaben, der Link öffnet ihre eigenen Einstellungen (er ersetzt den Dialog — vorher speichern).</p>
 <p>Ein Schalter wirkt wie jedes Feld erst mit <strong>Speichern</strong>, beim Anlegen wie beim Bearbeiten. Löscht das Ausschalten etwas, fragt der Dialog beim Speichern nach und speichert noch nichts: <strong>Ja, … entfernen</strong> ankreuzen und nochmals speichern. Lehnt eine Rolle ab — z.B. weil schon Belege daran hängen —, sind die übrigen Angaben trotzdem gespeichert, und unter der Rolle steht warum.</p>
+</section>
+<section data-help-field="groups">
+<h4>Gruppen</h4>
+<p>In welchen Kontaktgruppen der Kontakt ist — keiner, einer oder mehreren. Der Abschnitt ist beim Öffnen des Dialogs zu; seine Kopfzeile nennt die Gruppen mit ihrem ganzen Pfad, z.B. «Kunden › Schweiz › Deutsch», oder «keine». Ein Klick darauf öffnet die Liste: ankreuzen oder das Kreuz entfernen, dann <strong>Speichern</strong>. Die Kopfzeile zeigt die neue Zuteilung, sobald gespeichert ist. Eine Gruppe umfasst ihre Untergruppen: wer in «Kunden › Schweiz» ist, gehört auch zu «Kunden» — ein Kreuz bei «Kunden» braucht es dafür nicht. Die Gruppen selbst werden unter Stammdaten › Kontakte › Kontaktgruppen angelegt; solange es keine gibt, fehlt der Abschnitt.</p>
 </section>

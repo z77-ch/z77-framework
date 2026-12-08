@@ -18,6 +18,13 @@ use Z77\Shared\Listing\Parsers;
  * id. They narrow the service's search ({@see \Z77\Module\Financial\VatReturn\VatReturnService::lineSearch()}),
  * so the total equals the node of «Herkunft»; the screen shows each as a chip whose × drops it.
  * The field and the period are the PAGE's (`field`, `from`), carried as `keep`.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): «Nr.» identifies the
+ * entry and «Text» carries the total's label — both FIXED; Datum, Konto (`ledger_account`), Code
+ * (`tax_code`), Satz (`rate`), Umsatz (`base`), Steuer (`tax`) and Herkunft (`source`) are choosable.
+ * Never `account` / `origin` as an id: those are the extras of the chips «Konto» and «Herkunft» —
+ * hiding the column would drop the filter from the address. The controller renders with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class VatReturnEntriesListing
 {
@@ -37,14 +44,14 @@ final class VatReturnEntriesListing
             Column::slot('Buchung öffnen'),
             Column::slot('Dokument'),
             Column::search('f_date', 'Datum', '7.5rem', 'date', Parsers::dateRange()),
-            Column::search('f_nr', 'Nr.', '6.5rem', 'number', Parsers::integer(9), numeric: true, priority: '2', inputMode: 'numeric'),
-            Column::search('f_text', 'Text', 'minmax(8rem, 1fr)', 'text', Parsers::text()),
-            Column::plain('Konto', '5rem', 'account', priority: '2'),
-            Column::plain('Code', '3.5rem', priority: '3'),
-            Column::plain('Satz', '4rem', numeric: true, priority: '3'),
-            Column::plain('Umsatz', '7rem', 'base', numeric: true, priority: '2', descendingFirst: true),
-            Column::plain('Steuer', '6.5rem', 'tax', numeric: true, descendingFirst: true),
-            Column::plain('Herkunft', '7rem', priority: '3'),
+            Column::search('f_nr', 'Nr.', '6.5rem', 'number', Parsers::integer(9), numeric: true, priority: '2', inputMode: 'numeric', fixed: true),
+            Column::search('f_text', 'Text', 'minmax(8rem, 1fr)', 'text', Parsers::text(), fixed: true),
+            Column::plain('Konto', '5rem', 'account', priority: '2', id: 'ledger_account'),
+            Column::plain('Code', '3.5rem', priority: '3', id: 'tax_code'),
+            Column::plain('Satz', '4rem', numeric: true, priority: '3', id: 'rate'),
+            Column::plain('Umsatz', '7rem', 'base', numeric: true, priority: '2', descendingFirst: true, id: 'base'),
+            Column::plain('Steuer', '6.5rem', 'tax', numeric: true, descendingFirst: true, id: 'tax'),
+            Column::plain('Herkunft', '7rem', priority: '3', id: 'source'),
         ], 'date', self::PAGE_SIZE, ['origin' => self::ORIGIN_PATTERN, 'account' => self::ACCOUNT_PATTERN]);
     }
 

@@ -28,6 +28,16 @@ use Z77\Shared\Listing\Parsers;
  *
  * The column «Erkannt» (stage 2) says where the values came from — «Text», «KI», «von Hand» — with
  * the recognition's warnings in its title; «in Arbeit …» / «KI liest …» while the job recognises.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08): the
+ * tabs are three LISTS with three ids. «Im Journal» / «Gesperrt» (one list, one choice for both
+ * tabs): «Kreditor» and «Rechnungs-Nr.» identify the invoice and are FIXED, and so is «Zustand» — it
+ * carries «Doppel?» and what is missing, the reasons an invoice cannot be posted, which no user
+ * choice may hide (as «Hinweis» in the Faktura-Journal); Datum, fällig (`due`), Betrag, Konto, MWST,
+ * bezahlt am (`paid_on`) and Erkannt (`recognized`) are choosable. «Verbuchte Journale»: «Verbucht»
+ * fixed, von · Rechnungen · Total choosable. «Nicht eingelesen» has two data columns besides the file
+ * and its actions — fewer than three choosable, no chooser (table rule 7's exception, creditor.md).
+ * The controller renders with `ColumnChoice::apply(…)`; these methods stay pure.
  */
 final class CreditorJournalListing
 {
@@ -55,16 +65,16 @@ final class CreditorJournalListing
             ...($selectable ? [Column::checkAll(self::SELECTION)] : []),
             Column::slot('Status'),
             Column::slot('PDF', '2.25rem'),
-            Column::search('f_creditor', 'Kreditor', 'minmax(9rem, 2fr)', null, Parsers::text()),
-            Column::search('f_number', 'Rechnungs-Nr.', 'minmax(6rem, 1fr)', null, Parsers::text()),
+            Column::search('f_creditor', 'Kreditor', 'minmax(9rem, 2fr)', null, Parsers::text(), fixed: true),
+            Column::search('f_number', 'Rechnungs-Nr.', 'minmax(6rem, 1fr)', null, Parsers::text(), fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
-            Column::plain('fällig', '6.5rem', priority: '3'),
+            Column::plain('fällig', '6.5rem', priority: '3', id: 'due'),
             Column::search('f_amount', 'Betrag', '7rem', 'amount', Parsers::amount($currency), numeric: true, inputMode: 'decimal'),
-            Column::plain('Konto', '4.5rem', priority: '2'),
-            Column::plain('MWST', '4rem', priority: '3'),
-            Column::plain('bezahlt am', '6.5rem', priority: '3'),
-            Column::plain('Erkannt', '5.5rem', priority: '3'),
-            Column::plain('Zustand', '9rem'),
+            Column::plain('Konto', '4.5rem', priority: '2', id: 'account'),
+            Column::plain('MWST', '4rem', priority: '3', id: 'vat'),
+            Column::plain('bezahlt am', '6.5rem', priority: '3', id: 'paid_on'),
+            Column::plain('Erkannt', '5.5rem', priority: '3', id: 'recognized'),
+            Column::plain('Zustand', '9rem', fixed: true),
         ], 'date', self::LIMIT, ['view' => self::VIEWS]);
     }
 
@@ -88,10 +98,10 @@ final class CreditorJournalListing
     public static function postedDefinition(): ListDefinition
     {
         return new ListDefinition(self::POSTED_ID, [
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true),
-            Column::plain('von', 'minmax(8rem, 1fr)'),
-            Column::plain('Rechnungen', '7rem', numeric: true),
-            Column::plain('Total', '8rem', numeric: true),
+            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
+            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Rechnungen', '7rem', numeric: true, id: 'count'),
+            Column::plain('Total', '8rem', numeric: true, id: 'total'),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);
     }
 

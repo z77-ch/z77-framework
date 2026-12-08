@@ -12,6 +12,11 @@ use Z77\Shared\Listing\ListDefinition;
  * nach vorne», superseding the board's place at the end (bank.md).
  * A handful of rows: no search, one sort (the label), all rows on one page — the model of
  * «Zahlungsarten».
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): «Bezeichnung» identifies
+ * the account and is FIXED, the switch is a leading cell (no column of the chooser); IBAN, Konto
+ * (`account`) and Kontoauszug (`statement`) are choosable. The list action and the switch's row
+ * answer render with `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class BankAccountListing
 {
@@ -22,10 +27,10 @@ final class BankAccountListing
         return new ListDefinition(self::ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::plain('Bezeichnung', 'minmax(9rem, 1.3fr)', 'label'),
-            Column::plain('IBAN', '15rem', priority: '2'),
-            Column::plain('Konto', 'minmax(8rem, 1fr)'),
-            Column::plain('Kontoauszug', 'minmax(11rem, 1.2fr)', priority: '2'),
+            Column::plain('Bezeichnung', 'minmax(9rem, 1.3fr)', 'label', fixed: true),
+            Column::plain('IBAN', '15rem', priority: '2', id: 'iban'),
+            Column::plain('Konto', 'minmax(8rem, 1fr)', id: 'account'),
+            Column::plain('Kontoauszug', 'minmax(11rem, 1.2fr)', priority: '2', id: 'statement'),
         ], 'label', 500);
     }
 }

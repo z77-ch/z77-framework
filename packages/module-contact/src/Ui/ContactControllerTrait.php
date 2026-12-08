@@ -9,7 +9,9 @@ use Z77\Core\DI,
     Z77\Module\Contact\Entities\Address,
     Z77\Module\Contact\Entities\Contact,
     Z77\Module\Contact\Entities\ContactAddress,
+    Z77\Module\Contact\Entities\ContactGroup,
     Z77\Module\Contact\Repositories\ContactAddressRepository,
+    Z77\Module\Contact\Repositories\ContactGroupRepository,
     Z77\Module\Contact\Repositories\ContactRepository,
     Z77\Module\Contact\Roles\ContactRoleInterface,
     Z77\Module\Contact\Roles\ContactRoleRefusedException,
@@ -17,6 +19,8 @@ use Z77\Core\DI,
     Z77\Module\Contact\Roles\ContactRoles,
     Z77\Module\Contact\Roles\ListsContacts,
     Z77\Module\Contact\Services\AddressTypes,
+    Z77\Module\Contact\Services\ContactGroupService,
+    Z77\Module\Contact\Services\ContactGroupTree,
     Z77\Module\Contact\Services\ContactService,
     Z77\Module\Contact\Services\InvalidAddressException,
     Z77\Module\Contact\Services\InvalidContactException,
@@ -38,7 +42,8 @@ use Z77\Core\DI,
  *   - list contacts as a standard list ({@see ContactListing}, ui-patterns K1): «Aktiv»
  *     switch · the pencil (the row's one action — it opens the contact dialog, ui-patterns K3) ·
  *     Name · Ort · E-Mail · Telefon, searched per column, sorted by name, 50 per page; the
- *     toolbar filters «Aktive ▾» and «Rolle ▾» (links, no JavaScript of its own);
+ *     toolbar filters «Aktive ▾», «Rolle ▾» and «Gruppe ▾» (links, no JavaScript of its own; a
+ *     group includes its sub-groups — ui-patterns K4);
  *   - add a contact, optionally with its first address in the same step;
  *     edit the contact's own fields;
  *   - activate / deactivate a contact (inline switch). There is NO delete: a
@@ -55,7 +60,11 @@ use Z77\Core\DI,
  *     the changed roles are applied AFTER the contact is saved, in registration
  *     order, each in its own unit of work — a refused role leaves the saved
  *     contact and says why on its line. This trait knows no role: it renders
- *     what {@see ContactRoles} answers and calls the role's switch.
+ *     what {@see ContactRoles} answers and calls the role's switch;
+ *   - tick the contact's GROUPS in the dialog's collapsed section «Gruppen» (contact-groups-bauplan
+ *     §6.3, ui-patterns K4) — fields of the same form, taken with «Speichern» and written AFTER the
+ *     contact through {@see ContactGroupService::setGroups()} (a group is no field of the contact,
+ *     contact.md); nothing is rendered while no group exists.
  *
  * Every write goes through {@see ContactService}, which runs the validators
  * and holds the rules; the trait only maps the request and renders. A
@@ -99,6 +108,11 @@ trait ContactControllerTrait
         return AddressTypes::from($this->em());
     }
 
+    private function contactGroups(): ContactGroupRepository
+    {
+        return $this->em()->getRepository(ContactGroup::class);
+    }
+
     /** The roles other modules contribute — empty when no installed module registers one. */
     private function contactRoles(): ContactRoles
     {
@@ -109,10 +123,12 @@ trait ContactControllerTrait
 
     /**
      * The contact list as a standard list ({@see ContactListing}, ui-patterns K1): the columns
-     * searched and sorted in the database, 50 per page, a fetch region; the filters «Aktive ▾» and
-     * «Rolle ▾» in the toolbar (links over the list's extras `active` / `role`). The role filter
-     * is resolved here into ids — the role answers them ({@see ListsContacts::contactIds()}), this
-     * module names none.
+     * searched and sorted in the database, 50 per page, a fetch region; the filters «Aktive ▾»,
+     * «Rolle ▾» and «Gruppe ▾» in the toolbar (links over the list's extras `active` / `role` /
+     * `group`). The role filter is resolved here into ids — the role answers them
+     * ({@see ListsContacts::contactIds()}), this module names none; the group filter into the
+     * chosen group's subtree ({@see ContactListing::groupIds()}). «Gruppe ▾» only while a group
+     * exists.
      */
     protected function listAction(): HtmlResponse
     {
@@ -122,7 +138,8 @@ trait ContactControllerTrait
         $definition = ContactListing::definition(array_keys($roles));
         $state      = $definition->readRequest($request);
         [$only, $except] = self::roleFilterIds($state->extra('role'), $roles);
-        $search     = ContactListing::search($state, $only, $except);
+        $tree       = $this->contactGroups()->tree();
+        $search     = ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree));
         $total      = $this->contacts()->countBySearch($search);
         $paging     = $state->paging($total);
         $contacts   = $total === 0 ? [] : $this->contacts()->findBySearch($search, $paging->offset(), $paging->pageSize);
@@ -139,10 +156,12 @@ trait ContactControllerTrait
             'state'          => $state,
             'paging'         => $paging,
             'roleOptions'    => ContactListing::roleOptions(array_map(static fn(ContactRoleInterface $r): string => $r->label(), $roles)),
+            'groupOptions'   => ContactListing::groupOptions($tree),
+            'groupParents'   => ContactListing::groupParents($tree),
             'actionBase'     => $this->contactListBase(),
         ]);
-        // The filters «Aktive ▾» / «Rolle ▾» stand in the toolbar (table rule 6); the template
-        // reads `state` and `roleOptions`. A FETCH of the region (sort, search, page) wants the
+        // The filters «Aktive ▾» / «Rolle ▾» / «Gruppe ▾» stand in the toolbar (table rule 6); the
+        // template reads `state`, `roleOptions`, `groupOptions` and `groupParents`. A FETCH of the region (sort, search, page) wants the
         // list alone (listing.md) — same hook as the address types.
         if (!$fetch) {
             $this->layoutManager->addPartials('toolbar', 'Backend/ContactController', self::CONTACT_NS, 'hc2');
@@ -194,9 +213,11 @@ trait ContactControllerTrait
      * persists it, so the new entity is built straight from the body; a
      * refusal renders it back with the errors.
      *
-     * The roles switched on are applied AFTER the contact is saved ({@see applyRoles()}). When one
-     * refuses, the contact stays saved: the dialog comes back as «bearbeiten» of the new contact,
-     * the refusal on the role's line, and the new row is inserted under the list's head all the same.
+     * The groups ticked and the roles switched on are applied AFTER the contact is saved — the
+     * groups through {@see ContactGroupService::setGroups()}, then the roles ({@see applyRoles()}).
+     * When a role refuses, the contact stays saved: the dialog comes back as «bearbeiten» of the new
+     * contact, the refusal on the role's line, and the new row is inserted under the list's head all
+     * the same.
      *
      * `#[Csrf]`: the global check covers Fetch POSTs only, and this body arrives the same without the
      * fetch header (security.md, page-mode POST). core.js sends the token as a header, so the form works.
@@ -206,15 +227,20 @@ trait ContactControllerTrait
     {
         $form   = new ContactForm(addressRequired: false);
         $posted = [];
+        $groups = null;
 
         if (DI::getRequest()->isPost()) {
             $body   = DI::getRequest()->getJsonBody();
             $posted = self::postedRoles($body, array_keys($this->contactRoles()->all()));
+            $groups = self::chosenGroups($body);
             $form->fromPost($body);
             if ($form->save($this->contactService())) {
                 $contact = $form->contact;
                 $this->messageService->pushFlash('success', 'Kontakt «' . $contact->displayName() . '» angelegt');
-                // The contact first, then the roles — each its own unit of work of the role's module.
+                // The contact first, then its groups, then the roles — each its own unit of work.
+                if ($groups !== null) {
+                    $this->contactGroupService()->setGroups($contact, $groups);
+                }
                 $refused = $this->applyRoles($contact, self::rolePlan($posted, $this->newRoleStates(), [])['changes']);
                 if ($refused !== []) {
                     return $this->renderContactForm($contact, $this->editFields($contact), $this->roleVars($contact, refused: $refused))
@@ -235,7 +261,7 @@ trait ContactControllerTrait
             // validation failed — fall through to re-render the form with errors
         }
 
-        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $this->roleVars(null, $posted));
+        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $this->roleVars(null, $posted), $groups);
     }
 
     // ── contact: edit ────────────────────────────────────────────────────
@@ -252,7 +278,8 @@ trait ContactControllerTrait
      *      planned ({@see rolePlan()}); an «off» whose state names `offConfirm` without its tick
      *      `roles_confirm[<key>]`, or any field error → NOTHING is saved, the dialog comes back with
      *      the posted values, the question and the errors;
-     *   2. the contact is saved;
+     *   2. the contact is saved, then its groups when the section was posted
+     *      ({@see ContactGroupService::setGroups()} — the ticks replace the set);
      *   3. the changed roles are applied one by one ({@see applyRoles()}); a refusal — and, until
      *      ui-patterns K6, an «off» of a state that is not `switchable` (a role with documents) —
      *      leaves the saved contact: the dialog comes back with the sentence on that role's line,
@@ -277,6 +304,7 @@ trait ContactControllerTrait
         }
 
         $values    = ContactForm::contactValues($body);
+        $groups    = self::chosenGroups($body);
         $roles     = $this->contactRoles()->all();
         $posted    = self::postedRoles($body, array_keys($roles));
         $confirmed = self::confirmedRoles($body);
@@ -291,14 +319,17 @@ trait ContactControllerTrait
             $valid = false;
         }
         if (!$valid || $plan['unconfirmed'] !== []) {
-            return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed));
+            return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups);
         }
 
         // (2) The contact.
         try {
             $this->contactService()->update($contact, $values);
         } catch (InvalidContactException $e) {
-            return $this->renderContactForm($e->draft, $this->editFields($e->draft, $e->validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed));
+            return $this->renderContactForm($e->draft, $this->editFields($e->draft, $e->validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups);
+        }
+        if ($groups !== null) {
+            $this->contactGroupService()->setGroups($contact, $groups);
         }
         $this->messageService->pushFlash('success', 'Kontakt «' . $contact->displayName() . '» gespeichert');
 
@@ -328,25 +359,78 @@ trait ContactControllerTrait
      * The contact dialog: one form, one body, two columns of blocks (ui-patterns K2) —
      * `_contactFields` and, on «edit», the address cards (`_addressCards`, ui-patterns K3), on
      * «add» the optional `_addressFields` left; `_roles` (the roles other modules contribute,
-     * nothing when none is registered) and the newsletter consent right. The field variables come
+     * nothing when none is registered), the collapsed «Gruppen» (`_groupFields`, ui-patterns K4 —
+     * nothing while no group exists) and the newsletter consent right. The field variables come
      * from {@see ContactForm::vars()}, the role variables from {@see roleVars()}, the cards from
-     * {@see addressCardVars()} — read by the id, so a re-rendered draft shows the stored addresses.
+     * {@see addressCardVars()} — read by the id, so a re-rendered draft shows the stored addresses —,
+     * the groups from {@see groupVars()}.
      *
      * @param array<string, mixed> $fields
      * @param array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
+     * @param list<int>|null $groupIds the ticks to show (posted, after a refusal); null = the stored ones
      */
-    private function renderContactForm(Contact $shown, array $fields, array $roleVars): HtmlResponse
+    private function renderContactForm(Contact $shown, array $fields, array $roleVars, ?array $groupIds = null): HtmlResponse
     {
         $isNew    = $shown->getId() === null;
         $response = $this->html($fields + [
             'entityCsrf'   => $isNew ? '' : DI::getCsrfService()->generateEntityToken('contact', $shown->getId()),
             'actionBase'   => $this->contactListBase(),
             'roleVars'     => $roleVars,
+            'groupVars'    => $this->groupVars($shown->getId(), $groupIds),
             'addressCards' => $isNew ? null : $this->addressCardVars((int) $shown->getId()),
         ]);
         $this->layoutManager->addPartials('edit', 'Backend/ContactController', self::CONTACT_NS);
 
         return $response;
+    }
+
+    // ── contact: groups ──────────────────────────────────────────────────
+
+    private function contactGroupService(): ContactGroupService
+    {
+        return new ContactGroupService($this->em());
+    }
+
+    /**
+     * The ticked groups of a posted dialog: `groups[<id>]` — a hidden `0` before each checkbox `1`,
+     * so a plain form posts every group of the section; core.js posts the checkbox's boolean. null
+     * when the section was not posted (no group existed when the dialog was rendered) — the
+     * memberships then stay as they are; [] = every tick removed.
+     *
+     * @return list<int>|null
+     */
+    private static function chosenGroups(array $body): ?array
+    {
+        $posted = $body['groups'] ?? null;
+        if (!is_array($posted)) {
+            return null;
+        }
+        $ids = [];
+        foreach ($posted as $id => $value) {
+            if (ctype_digit((string) $id) && (int) $id > 0 && ContactForm::checked($value)) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * The variables of `_groupFields`: the tree and the ticks shown — the posted ones after a
+     * refusal, else the contact's stored groups (`groupIdsOf()`, none on «add»). null while no group
+     * exists: the dialog then renders no section (contact-groups-bauplan §6.3).
+     *
+     * @param list<int>|null $groupIds
+     * @return array{tree: ContactGroupTree, checked: list<int>}|null
+     */
+    private function groupVars(?int $contactId, ?array $groupIds): ?array
+    {
+        $tree = $this->contactGroups()->tree();
+        if ($tree->isEmpty()) {
+            return null;
+        }
+
+        return ['tree' => $tree, 'checked' => $groupIds ?? ($contactId === null ? [] : $this->contactGroups()->groupIdsOf($contactId))];
     }
 
     // ── contact: active switch ───────────────────────────────────────────

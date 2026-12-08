@@ -5,8 +5,10 @@ same day (below); Q1 and Q2 decided by the owner the same day (§3). The screens
 stage 1 additionally wait for the board on the developer canvas (backend-screen.md «Draw the
 screen first»); the data side of stage 1 may be built before it. **Stage 1, data side: built
 2026-12-07, committed `5695be8e`** (entities, migration, tree, repository, draft, validator, service,
-harness A15 / I / J — see «Build notes»); the screens of stage 1 are pending the board; stages 2
-and 3 not started.
+harness A15 / I / J — see «Build notes»). **The screens of stage 1 and stage 3: built 2026-12-08
+as stage K4 of [`ui-patterns-bauplan.md`](ui-patterns-bauplan.md)** (not committed; the tree
+screen, the collapsed «Gruppen» in the contact dialog, the list filter «Gruppe ▾»; where K4
+overrules §6.3 / stage 3 and its build notes: see there). Stage 2 (newsletter) not started.
 **Date:** 2026-12-07
 
 ## Build notes (stage 1, data side, 2026-12-07)
@@ -34,6 +36,8 @@ and 3 not started.
 - **`chosenGroups()` NOT built** — it is the dialog's body parsing (`ContactControllerTrait`) and
   arrives with the screens; its check moves from section I to the screen work. Until the screens
   exist, `memberTotals()` and `groupIdsOf()` have no production caller (contact.md pending).
+  **Resolved by K4 (2026-12-08):** `chosenGroups()` built in `ContactControllerTrait`; the tree
+  screen calls `memberTotals()`, the dialog `groupIdsOf()`.
 
 ## Review 2026-12-07 (Fable)
 

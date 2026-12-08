@@ -12,3 +12,5 @@
     <li><strong>Aktiv</strong> — der Schalter ganz vorne in der Zeile. Ein inaktives Bankkonto nimmt keinen Kontoauszug mehr an. Gelöscht wird ein Bankkonto nie.</li>
     <li>Nur Konten in der Währung der Buchhaltung. Fremdwährungskonten folgen später.</li>
 </ul>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Bezeichnung</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

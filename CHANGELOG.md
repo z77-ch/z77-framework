@@ -16,6 +16,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-contact / module-backend:** «Kontaktgruppen» — the operator's own tree of contact
+  groups (Kontakte › Kontaktgruppen: create, rename, move; delete is refused while a group has
+  sub-groups, its contacts lose the group), the groups of a contact in its dialog, and the
+  filter «Gruppe» of the contact list (a group includes its sub-groups).
+
 - **kernel / module-backend:** the column chooser «Spalten» of the standard lists — each backend
   user chooses per list which columns he sees; the choice is stored with his account. First list:
   Debitoren (offene Posten); «Re-Nr.» and «Name» always stay, a chosen set scrolls sideways
@@ -25,6 +30,12 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   every tab), the Faktura-Journal (each tab its own), Aufträge (one choice for every tab),
   Auftragsstatus and Artikel. Always shown: the number and the name of the row, «Hinweis» in the
   Faktura-Journal; the switch «Aktiv» leads the row and is no column of «Spalten».
+
+- **module-creditor / module-financial / module-receipt:** «Spalten» also on Kreditoren, the
+  Kreditorenjournal (open and posted each its own), Bankkonten, Bewegungen, the Änderungsprotokoll
+  (both tabs), the Journal under Auswertungen, the MWST entries, the Belegjournal (open and posted),
+  Belegvorlagen and Zahlungsarten. Always shown: the identifying columns, and «Zustand» in both
+  journals (what blocks the posting). The Journal PDF still prints every column.
 
 - **module-newsletter:** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren»)
   anonymises the recipient rows of every newsletter whose send ended more than 12 months ago — the
@@ -347,6 +358,15 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   step at the end of Finanzen — move it in Webseiten › Navigation if wanted.
 
 ### Changed
+
+- **module-financial:** the window of a bank movement (Finanzen › Bankkonto) is titled
+  «Bankbewegung · Datum · Betrag» and has ONE field «Gegenkonto» — the select «Buchen als» is gone.
+  The private and the transfer account are ordinary entries of the list (first on a purely business
+  account) and are always booked without VAT; on an account «gemischt geführt» the private account
+  is not offered and is refused («… die Bewegung mit «Privat …» markieren»). «Privat …» opens the
+  same short confirmation as for ticked rows, with «alle von …, auch künftige» or «nur diese
+  Bewegung» and the two narrowings — they left the booking form. Fixed with it: a typed
+  «Gegenkonto» was ignored without a word when «Übertrag» or «Privat» was chosen.
 
 - **module-article / module-order / module-creditor / module-financial / module-receipt:** the
   switch «Aktiv» stands at the start of the row, directly left of the pencil — in Artikel,

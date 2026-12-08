@@ -426,6 +426,14 @@ $wireDi = static function () use ($base): UnifiedEntityManager {
         // in the CLI it starts no session, $_SESSION is a plain array that outlives a re-wiring
         // (= one browser session over several requests).
         ->set('SessionManager', \Z77\Core\Session\SessionManager::class, true)
+        // The CSRF double of the whole harness (the entity tokens as the later sections' doubles —
+        // DI::set() never replaces, so theirs are the same). getToken(): a list with the column
+        // chooser «Spalten» renders its form's token (partials/csrfField, list-columns-bauplan C3).
+        ->set('CsrfService', fn() => new class {
+            public function getToken(): string { return 'tok-session'; }
+            public function generateEntityToken(string $context, int $id): string { return "tok-{$context}-{$id}"; }
+            public function validateEntityToken(string $token, string $context, int $id): bool { return $token === "tok-{$context}-{$id}"; }
+        }, true)
     ;
     DI::getCacheManager()->setCacheDir($base . '/var/cache');
 
@@ -3943,6 +3951,43 @@ check('EB26 source guards: the service reads the mandator only through LedgerSer
     && (array_column(json_decode(file_get_contents($package . '/res/charts/kmu.json'), true), null, 'number')['9100'] ?? null) === ['number' => '9100', 'name' => 'Eröffnungsbilanz', 'type' => 'equity', 'postable' => true, 'parent' => '91']);
 $_GET = [];
 $GLOBALS['ycBody'] = [];
+
+// list-columns-bauplan stage C3 (owner 2026-12-08): the change log and the journal report offer «Spalten» (table rule 7).
+echo "SP. Änderungsprotokoll and Journal (Auswertungen): the column chooser «Spalten» (C3)\n";
+$wireDi();   // a fresh wiring: DI::set() never replaces, the signed-in user below is this section's only
+$GLOBALS['spLists'] = [];
+// A signed-in user whose stored choices are $GLOBALS['spLists'] (list id → hidden ids), read on every apply().
+DI::getInstance()->set('CurrentUserService', fn() => new class {
+    public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+    {
+        return new \Z77\Shared\ValueObjects\UserPreferences($GLOBALS['spLists'] === [] ? [] : ['list_columns' => $GLOBALS['spLists']]);
+    }
+}, true);
+$spCount = static fn(string $html): array => [preg_match_all('/class="be-list__col[ "]/', $html), preg_match_all('/class="be-list__cell[ "]/', $html), preg_match_all('/class="be-list__row[ "]/', $html)];
+$GLOBALS['spLists'] = [\Z77\Module\Financial\Ui\ChangeLogListing::ID => ['kind', 'f_who', 'f_nr']];
+[$h, $html] = $clPage(['year' => '2030-31', 'f_who' => 'buch']);
+[$spHeads, $spCells, $spRows] = $spCount($html);
+check('SP1 «Änderungsprotokoll» without Art and Wer (the fixed «Nr.» ignored): head and every row carry the same four cells (open · Zeitpunkt · Nr. · Text), no Art badge; the search of the hidden «Wer» ends; «Spalten (3 von 5)» with «Zeitpunkt» and «Nr.» ticked and disabled',
+    $h->context['definition']->isChosen() && $h->context['definition']->shows('f_nr') && count($h->context['definition']->columns()) === 4
+    && $spRows > 0 && $spRows === count($h->context['changes']) && $spHeads === 4 && $spCells === $spRows * 4
+    && $h->context['state']->value('f_who') === '' && !str_contains($html, 'id="change-log-find-f_who"') && !str_contains($html, '>geändert</span>')
+    && str_contains($html, '>Spalten (3 von 5) <span') && substr_count($html, ' checked disabled>') === 2 && str_contains($html, 'name="list" value="change-log-find"')
+    && str_contains($html, 'name="csrf_token" value="tok-session"') && str_contains($html, 'name="return" value="/backend/finance/change-log/list'),
+    json_encode([$spRows, $spHeads, $spCells]));
+$GLOBALS['spLists'] = [\Z77\Module\Financial\Ui\JournalReportListing::ID => ['f_account', 'vat', 'gone']];
+[$spCtx, $spHtml] = $page('journal', ['year' => '2030-31', 'from' => '2030-09-01', 'to' => '2030-09-30', 'f_account' => '1020']);
+[$spHeads, $spCells, $spRows] = $spCount($spHtml);
+check('SP2 «Journal» (Auswertungen) without Konto and MWST: the entry row, every line row and the total row carry the same five cells (Datum · Nr. · Text · Soll · Haben); the search of the hidden «Konto» ends; «Spalten (5 von 7)», «Nr.» and «Text» fixed; the chooser returns with the range',
+    $spCtx['definition']->isChosen() && !$spCtx['definition']->shows('f_account') && !$spCtx['definition']->shows('vat') && count($spCtx['definition']->columns()) === 5
+    && $spRows > 2 && $spHeads === 5 && $spCells === $spRows * 5 && $spCtx['state']->value('f_account') === '' && !str_contains($spHtml, 'id="journal-report-find-f_account"')
+    && str_contains($spHtml, 'Total Zeitraum (') && str_contains($spHtml, '>Spalten (5 von 7) <span') && substr_count($spHtml, ' checked disabled>') === 2
+    && str_contains($spHtml, 'name="list" value="journal-report-find"') && str_contains($spHtml, 'from=2030-09-01'),
+    json_encode([$spRows, $spHeads, $spCells]));
+$GLOBALS['spLists'] = [];
+[, $spNone] = $page('journal', ['year' => '2030-31', 'from' => '2030-09-01', 'to' => '2030-09-30']);
+check('SP3 without a choice the journal shows all seven columns and the plain «Spalten»',
+    $spCount($spNone)[0] === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
+$_GET = [];
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

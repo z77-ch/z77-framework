@@ -2,6 +2,7 @@
 namespace Z77\Module\Financial\Ui;
 
 use Z77\Shared\Money\AmountFormat;
+use Z77\Shared\Listing\ColumnChoice;
 
 use Z77\Core\DI,
     Z77\Core\Http\Response\BytesResponse,
@@ -321,7 +322,9 @@ trait ReportControllerTrait
      */
     protected function journalAction(): HtmlResponse
     {
-        $definition = JournalReportListing::definition(LedgerService::baseCurrency());
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(JournalReportListing::definition(LedgerService::baseCurrency()));
         $state      = $definition->readRequest(DI::getRequest());
 
         return $this->reportPage('journal', 'journal', fn(ReportRange $range) => [
@@ -334,7 +337,9 @@ trait ReportControllerTrait
     /** The journal report's PDF with the screen's list state — the search named in the head. */
     private function journalPdf(ReportRange $range, string $issuer, string $printedAt): PdfDocument
     {
-        $state = JournalReportListing::definition(LedgerService::baseCurrency())->readRequest(DI::getRequest());
+        // The same chosen definition as the screen: a hidden column's search does not narrow the PDF
+        // either (the PDF itself keeps the report's columns).
+        $state = ColumnChoice::apply(JournalReportListing::definition(LedgerService::baseCurrency()))->readRequest(DI::getRequest());
 
         return ReportPdf::journal(
             $this->ledgerReports()->journalForPdf($range, JournalReportListing::search($state)),

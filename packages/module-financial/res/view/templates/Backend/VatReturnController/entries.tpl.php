@@ -12,7 +12,11 @@
  *     document behind the entry (invoice PDF, receipt photo, supplier PDF — `EntryDocuments`, none
  *     for a manual entry), then the data; every searchable cell a `<label for>` of its magnifier;
  *   - the total line under the last page: count, Σ Umsatz, Σ Steuer of every line the search
- *     selects — without a column search exactly the figure of the node in «Herkunft».
+ *     selects — without a column search exactly the figure of the node in «Herkunft»;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left,
+ *     with the page's `keep`; `$definition` is the chosen one (`ColumnChoice::apply()`) — the row and
+ *     the total line wrap the cell of every CHOOSABLE column in `$definition->shows('…')` (fixed: the
+ *     two leading cells, Nr., Text — the total's label).
  *
  * @var \Z77\Module\Financial\VatReturn\VatReturnPreview $preview
  * @var \Z77\Module\Financial\VatReturn\VatReturnField $field
@@ -43,6 +47,7 @@ foreach ($preview->breakdownOf($field->field)?->children ?? [] as $originNode) {
 <div class="be-list" data-vat-return-view="entries" data-vat-entries-field="<?= e($field->field) ?>">
     <div class="be-list__section" data-fetch-region="<?= e($definition->region()) ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listAction, 'keep' => $keep], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listAction, 'keep' => $keep], 'Z77\\Shared') ?>
             <h2 class="be-list__section-title">Ziffer <?= e($field->field) ?> · <?= e($field->label) ?> <small>· <?= e(\Z77\Module\Financial\Ui\VatReturnLayout::periodSpan($preview->period)) ?></small></h2>
             <span class="be-list__section-badge" title="<?= $state->isActive() ? 'Gefundene Buchungszeilen' : 'Buchungszeilen mit MWST-Code' ?>"><?= $paging->total ?></span>
@@ -67,15 +72,29 @@ foreach ($preview->breakdownOf($field->field)?->children ?? [] as $originNode) {
                         <?php else: ?>
                         <span class="be-list__cell"></span>
                         <?php endif; ?>
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($inputFor('f_date')) ?>"><?= e($line->date->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>" data-priority="2"><?= e($line->entryRef()) ?></label>
                         <label class="be-list__cell" for="<?= e($inputFor('f_text')) ?>" title="<?= e($line->text . ($line->lineText !== null && $line->lineText !== '' ? ' · ' . $line->lineText : '')) ?>"><?= e($line->text) ?><?= $line->lineText !== null && $line->lineText !== '' ? ' <small class="be-list__cell--muted">· ' . e($line->lineText) . '</small>' : '' ?></label>
+                        <?php if ($definition->shows('ledger_account')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2" title="<?= e($line->accountName) ?>"><?= e($line->accountNumber) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('tax_code')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= e($line->taxCode) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('rate')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3"><?= e(ManualEntryForm::percent($line->rate)) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('base')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= e($fmt($line->base)) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('tax')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= e($fmt($line->tax)) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('source')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3"><?= e($sourceLabels[$line->sourceType ?? \Z77\Module\Financial\VatReturn\VatReturnSources::MANUAL] ?? (string) $line->sourceType) ?><?= ($origins[$line->origin->value] ?? '') !== '' ? ' · ' . e($origins[$line->origin->value]) : '' ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -84,15 +103,15 @@ foreach ($preview->breakdownOf($field->field)?->children ?? [] as $originNode) {
                     <div class="be-list__row be-list__row--total" data-vat-entries-total>
                         <span class="be-list__cell"></span>
                         <span class="be-list__cell"></span>
-                        <span class="be-list__cell"></span>
+                        <?php if ($definition->shows('f_date')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <span class="be-list__cell" data-priority="2"></span>
                         <span class="be-list__cell"><?= $state->isActive() ? 'Total gefunden' : 'Total' ?> (<?= $totals['lines'] === 1 ? '1 Buchung' : $totals['lines'] . ' Buchungen' ?>)</span>
-                        <span class="be-list__cell" data-priority="2"></span>
-                        <span class="be-list__cell" data-priority="3"></span>
-                        <span class="be-list__cell" data-priority="3"></span>
-                        <span class="be-list__cell be-list__cell--num" data-priority="2" data-vat-total-base><?= e($fmt($totals['base'])) ?></span>
-                        <span class="be-list__cell be-list__cell--num" data-vat-total-tax><?= e($fmt($totals['tax'])) ?></span>
-                        <span class="be-list__cell" data-priority="3"></span>
+                        <?php if ($definition->shows('ledger_account')): ?><span class="be-list__cell" data-priority="2"></span><?php endif; ?>
+                        <?php if ($definition->shows('tax_code')): ?><span class="be-list__cell" data-priority="3"></span><?php endif; ?>
+                        <?php if ($definition->shows('rate')): ?><span class="be-list__cell" data-priority="3"></span><?php endif; ?>
+                        <?php if ($definition->shows('base')): ?><span class="be-list__cell be-list__cell--num" data-priority="2" data-vat-total-base><?= e($fmt($totals['base'])) ?></span><?php endif; ?>
+                        <?php if ($definition->shows('tax')): ?><span class="be-list__cell be-list__cell--num" data-vat-total-tax><?= e($fmt($totals['tax'])) ?></span><?php endif; ?>
+                        <?php if ($definition->shows('source')): ?><span class="be-list__cell" data-priority="3"></span><?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>

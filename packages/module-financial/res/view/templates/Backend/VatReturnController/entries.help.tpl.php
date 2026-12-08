@@ -7,6 +7,8 @@
 ?>
 <h3>Buchungen einer Ziffer</h3>
 <p>Alle Buchungszeilen mit MWST-Code, aus denen eine Ziffer der MWST-Abrechnung besteht. Geöffnet aus dem Reiter «Herkunft»: die dort gewählte <strong>Herkunft</strong> und das <strong>Konto</strong> stehen als Filter neben dem Titel. Das Total unter der Liste ist genau die Zahl aus «Herkunft». Die Reiter bleiben stehen — «Herkunft» führt zurück.</p>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Nr.</strong> und <strong>Text</strong> bleiben immer, ebenso die Symbole vorn. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="filter">
 <h3>Filter Herkunft und Konto</h3>
 <p>Das <strong>×</strong> neben einem Filter hebt ihn auf: ohne «Herkunft» stehen die Buchungen der Ziffer aus allen Quellen da, ohne «Konto» die von allen Konten. «Zurücksetzen» hebt die Suche in den Spalten und die Sortierung auf, die Filter bleiben.</p>

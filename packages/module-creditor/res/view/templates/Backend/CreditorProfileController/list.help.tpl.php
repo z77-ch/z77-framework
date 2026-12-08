@@ -22,3 +22,5 @@
 
 <h4>Was noch kommt</h4>
 <p>Das Kreditorenjournal (Rechnungen als PDF hochladen, «bezahlt am» setzen, «Journal verbuchen …») folgt in der nächsten Ausbaustufe; bis dahin pflegst du hier die Kreditoren.</p>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Kreditor</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

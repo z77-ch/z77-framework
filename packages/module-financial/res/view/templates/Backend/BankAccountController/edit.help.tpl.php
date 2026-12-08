@@ -38,7 +38,7 @@
 <section data-help-field="mixed_use">
 <h3>gemischt geführt</h3>
 <p>Das Konto wird <strong>privat und geschäftlich</strong> geführt. Einschalten, wenn über dieses Konto auch <strong>Privates</strong> läuft — Haushalt, Hypothek, Rente. Nur dann gibt es in «Finanzen › Bankkonto» den Stand «privat», den Knopf «Privat …», die Ansichten «Geschäftlich» und «Privat» und die gelernten privaten Muster.</p>
-<p>Ausgeschaltet ist das Konto <strong>rein geschäftlich</strong>: jede Bewegung gehört in die Buchhaltung — sie wird einer Rechnung zugeordnet oder mit «Geschäftlich buchen» verbucht. Was noch offen ist, steht unter «Zu prüfen» und hat eine leere «Zuordnung». So können Bank und Fibu nur auseinanderlaufen, wenn etwas noch nicht gebucht ist.</p>
+<p>Ausgeschaltet ist das Konto <strong>rein geschäftlich</strong>: jede Bewegung gehört in die Buchhaltung — sie wird einer Rechnung zugeordnet oder im Fenster der Bewegung mit «Buchen» verbucht. Was noch offen ist, steht unter «Zu prüfen» und hat eine leere «Zuordnung». So können Bank und Fibu nur auseinanderlaufen, wenn etwas noch nicht gebucht ist.</p>
 <p>Ausschalten geht nur, solange auf dem Konto nichts privat ist: zuerst die privaten Muster aufheben und von Hand private Bewegungen auf «zu prüfen» setzen.</p>
 </section>
 <section data-help-field="reconcile_from">

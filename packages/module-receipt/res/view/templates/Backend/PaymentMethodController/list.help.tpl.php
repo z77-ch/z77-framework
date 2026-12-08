@@ -11,3 +11,5 @@
     <li><strong>Aktiv</strong> — der Schalter ganz vorne in der Zeile. Nur aktive Zahlungsarten erscheinen auf dem Handy. Belege, die eine schon tragen, behalten sie.</li>
     <li><strong>Verwendet</strong> zählt, wie viele Belege und Lieferantenrechnungen die Zahlungsart tragen. Gelöscht wird eine Zahlungsart nie — nur deaktiviert.</li>
 </ul>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

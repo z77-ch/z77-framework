@@ -28,6 +28,13 @@
  * request, CREDITOR-RECOG-WEB-001), the busy pill «in Arbeit …», «KI liest …» while the job's AI
  * step reads it (`CreditorInvoice::recognitionProgress()`, owner 2026-11-15).
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left: the
+ * journal tabs («Im Journal» / «Gesperrt» — one list, one choice) and «Verbuchte Journale» are two
+ * lists, each with its own choice; `$definition` is the chosen one (`ColumnChoice::apply()`), so the
+ * head and the tracks follow by themselves — this template wraps the cell of every CHOOSABLE column
+ * in `$definition->shows('…')` (fixed: the leading cells, «Kreditor», «Rechnungs-Nr.», «Zustand»;
+ * «Verbucht» in the posted tab). «Nicht eingelesen» has too few columns: the partial renders nothing.
+ *
  * A FETCH REGION (sort / page / search reload only it; a save in a window opened from here
  * reloads it; the upload answer replaces it — `[data-creditor-journal]`). No JavaScript of its own.
  * On «Im Journal», «Gesperrt» and «Nicht eingelesen» its header ALWAYS carries the LIVE LISTENER
@@ -80,6 +87,7 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
 ?>
 <div class="be-list__section" role="region" aria-label="<?= e($titles[$view] ?? $titles[CreditorJournalListing::VIEW_OPEN]) ?>" data-fetch-region="<?= e($region) ?>" data-creditor-journal>
     <div class="be-list__section-header">
+        <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
         <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
         <span class="be-list__section-badge" title="<?= $posted ? 'Verbuchte Journale' : ($intakeTab ? 'Dateien' : 'Rechnungen') ?>"><?= $paging->total ?></span>
         <?php if ($live !== null): ?><span hidden data-creditor-live="list" data-fetch-live="<?= e($live) ?>" data-fetch-live-every="<?= CreditorJournalListing::LIVE_EVERY ?>"></span><?php endif; ?>
@@ -181,18 +189,32 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
                     <span class="be-list__cell"><?php if ($pdf !== null && $pdf['thumbUrl'] !== null): ?><img class="be-list__thumb" src="<?= e($pdf['thumbUrl']) ?>" alt="" loading="lazy"><?php else: ?><span class="be-list__thumb" aria-hidden="true"></span><?php endif; ?></span>
                     <label class="be-list__cell" for="<?= e($definition->inputId('f_creditor')) ?>"><?php if ($creditor !== null): ?><?= e($creditor) ?><?php elseif ($choose !== []): ?><span class="be-list__cell--muted">Kreditor wählen (<?= str_starts_with((string) ($recog['match'] ?? ''), 'learned') ? 'passt zu' : 'gemeinsame IBAN' ?>: <?= e(implode(', ', array_column($choose, 'name'))) ?>)</span><?php elseif ($proposal !== ''): ?><span class="be-list__cell--muted">Vorschlag: <?= e($proposal) ?></span><?php else: ?><span class="be-list__cell--muted">Kreditor wählen</span><?php endif; ?></label>
                     <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= e($invoice->getInvoiceNumber() ?? '—') ?></label>
+                    <?php if ($definition->shows('f_date')): ?>
                     <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= $invoice->getInvoiceDate() !== null ? e($invoice->getInvoiceDate()->format('d.m.Y')) : '<span class="be-list__cell--muted">—</span>' ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('due')): ?>
                     <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $invoice->getDueDate() !== null ? e($invoice->getDueDate()->format('d.m.Y')) : '—' ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_amount')): ?>
                     <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '<span class="be-list__cell--muted">—</span>' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted" data-original-amount><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('account')): ?>
                     <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $many ? e(count($own) . ' Zeilen') : ($first?->isTaxOnly() ? '<span class="be-list__cell--muted">automatisch</span>' : e($first?->getAccount() ?? '—')) ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('vat')): ?>
                     <span class="be-list__cell be-list__cell--mono" data-priority="3"><?php if ($many): ?>…<?php elseif ($first?->isWithoutVat()): ?><span class="be-list__cell--muted">ohne</span><?php else: ?><?= e($first?->getTaxCode() ?? '—') ?><?php endif; ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('paid_on')): ?>
                     <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $invoice->getPaidOn() !== null ? e($invoice->getPaidOn()->format('d.m.Y')) : '<span class="be-list__cell--muted">unbezahlt</span>' ?><?php if (isset($bankLinks[$id])): ?> <small class="be-list__cell--muted" data-bank-paid title="«Bezahlt am» stammt vom Kontoauszug">Bank</small><?php endif; ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('recognized')): ?>
                     <?php if (($progress[$id] ?? null) === CreditorInvoice::PROGRESS_AI): ?>
                     <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="ai" title="Die KI liest diese Rechnung gerade — danach stehen ihre Werte in den leeren Feldern; die Liste aktualisiert sich selbst"><span class="badge badge--info badge--busy">KI liest …</span></span>
                     <?php elseif ($invoice->isRecognitionPending()): ?>
                     <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="pending" title="<?= e('Erkennung in Arbeit seit ' . $invoice->getRecognitionPendingAt()?->format('H:i') . ' — der Job «Kreditoren-Eingang» liest die Rechnung und füllt die leeren Felder; die Liste aktualisiert sich selbst') ?>"><span class="badge badge--muted badge--busy">in Arbeit …</span></span>
                     <?php else: ?>
                     <span class="be-list__cell" data-priority="3" data-recognition="<?= e($source) ?>"<?= $hints !== [] ? ' title="' . e(implode(' · ', $hints)) . '"' : '' ?>><?= $source === 'von Hand' ? '<span class="be-list__cell--muted">von Hand</span>' : e($source) ?><?= $hints !== [] ? ' <span class="badge badge--warning" aria-label="' . e(count($hints) . ' Hinweise') . '">!</span>' : '' ?></span>
+                    <?php endif; ?>
                     <?php endif; ?>
                     <span class="be-list__cell"><?php if ($invoice->isBlocked()): ?><span class="badge badge--danger" title="<?= e($invoice->getDuplicateReason()) ?>">Doppel?</span><?php elseif ($complete): ?><span class="badge badge--success">vollständig</span><?php else: ?><span class="badge badge--warning" title="<?= e('es fehlt: ' . implode(', ', $missing)) ?>">zu prüfen</span><?php endif; ?></span>
                 </div>
@@ -203,9 +225,15 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
             <div class="be-list__item" data-journal-posting="<?= (int) $protocol->getId() ?>">
                 <div class="be-list__row">
                     <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
+                    <?php if ($definition->shows('posted_by')): ?>
                     <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('count')): ?>
                     <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getInvoiceCount() ?></span>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('total')): ?>
                     <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php endforeach; ?>

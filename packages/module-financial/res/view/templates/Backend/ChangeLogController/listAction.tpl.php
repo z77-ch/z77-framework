@@ -18,6 +18,10 @@
  *   - the whole list is a FETCH REGION: sort / page / search reload only
  *     this part.
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left;
+ * `$definition` is the chosen one (`ColumnChoice::apply()`), the cell of every CHOOSABLE column is
+ * wrapped in `$definition->shows('…')` (fixed: the state icon, Zeitpunkt, Nr.).
+ *
  * @var list<\Z77\Module\Financial\Entities\EntryChange> $changes
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
@@ -34,6 +38,7 @@ $allYears   = $state->flag('all');
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">
                 Änderungsprotokoll
@@ -67,9 +72,15 @@ $allYears   = $state->flag('all');
                         <a class="be-list__cell be-list__state<?= $deleted ? ' be-list__state--deleted' : '' ?>" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="Änderung anzeigen" title="Vorher / nachher anzeigen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $deleted ? 'trash' : 'edit' ?>"/></svg></a>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_at')) ?>" data-field="at"><?= e($change->getChangedAt()->format('d.m.Y H:i')) ?></label>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= e($number) ?></label>
+                        <?php if ($definition->shows('kind')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="action"><span class="badge <?= $deleted ? 'badge--danger' : 'badge--warning' ?>"><?= e($label) ?></span></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_text')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_text')) ?>" data-field="text"><?= e((string) ($before['text'] ?? '')) ?><?= $textNow !== null ? ' <small class="be-list__cell--muted">→ ' . e($textNow) . '</small>' : '' ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_who')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_who')) ?>" data-priority="3" data-field="who"><?= e($change->getChangedBy()) ?></label>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

@@ -56,6 +56,8 @@
 </ul>
 <p>Hat jemand eine angekreuzte Rechnung inzwischen geändert, lässt das System sie aus und nennt sie in der Meldung.</p>
 
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; «Im Journal» und «Gesperrt» teilen eine Auswahl, «Verbuchte Journale» hat eine eigene. <strong>Kreditor</strong>, <strong>Rechnungs-Nr.</strong> und <strong>Zustand</strong> (dort steht «Doppel?» oder was fehlt) bleiben immer, bei den verbuchten Journalen <strong>Verbucht</strong>. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="bank">
 <h4>Zahlungen suchen …</h4>
 <p>Erscheint, sobald bei einem Bankkonto «Kontoauszug einlesen» eingeschaltet ist. Das Fenster zeigt zu jeder Rechnung ohne Bankzahlung die Bewegungen vom Kontoauszug, die passen:</p>

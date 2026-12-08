@@ -16,6 +16,8 @@
     <li>Das Zeichen am Zeilenanfang öffnet die Änderung im Fenster: die Zeilen vorher und nachher. <strong>«Buchung anzeigen»</strong> führt zur Buchung, solange es sie noch gibt.</li>
     <li>Erfasst werden Buchungen von Hand (Einzel- und Sammelbuchung) und die Korrekturen, die ein Modul an seinen eigenen Buchungen macht (z.B. eine neu erstellte Eröffnung). Das Erfassen einer Buchung selbst steht in der Buchung (erfasst von, am).</li>
 </ul>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Zeitpunkt</strong> und <strong>Nr.</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="f_at">
 <h3>Zeitpunkt</h3>
 <p>Wann geändert oder gelöscht wurde. Suche: Tag (<code>15.11.2026</code>), Monat (<code>11.2026</code>) oder Jahr.</p>

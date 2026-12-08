@@ -18,6 +18,13 @@ use Z77\Shared\Listing\ListDefinition;
  * «Belege» counts the receipts that carry the code, «Verwendet» of a payment method also the records
  * other modules register (`PaymentMethodUsage` — creditor invoices): a used row is deactivated, never
  * deleted (there is no delete at all — records keep the code, ADR-043 decision 19).
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): «Name» identifies the
+ * row and is FIXED in both lists, the switch is a leading cell (no column of the chooser). Templates:
+ * Symbol, Code, Soll (`debit`), MWST (`vat`), Reihenfolge (`position` — the default sort, kept when the
+ * column is hidden) and Belege (`receipts`) choosable; payment methods: Code, Haben (`credit`),
+ * Reihenfolge and Verwendet (`usage`). The list actions and the switches' row answers render with
+ * `ColumnChoice::apply(…)`; these methods stay pure.
  */
 final class MasterDataListing
 {
@@ -29,13 +36,13 @@ final class MasterDataListing
         return new ListDefinition(self::TEMPLATES_ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::plain('Symbol', '6rem', priority: '3'),
-            Column::plain('Name', 'minmax(9rem, 1.5fr)'),
-            Column::plain('Code', '7rem', priority: '3'),
-            Column::plain('Soll', 'minmax(9rem, 1.5fr)'),
-            Column::plain('MWST', '5rem', priority: '2'),
-            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2'),
-            Column::plain('Belege', '5rem', numeric: true, priority: '2'),
+            Column::plain('Symbol', '6rem', priority: '3', id: 'symbol'),
+            Column::plain('Name', 'minmax(9rem, 1.5fr)', fixed: true),
+            Column::plain('Code', '7rem', priority: '3', id: 'code'),
+            Column::plain('Soll', 'minmax(9rem, 1.5fr)', id: 'debit'),
+            Column::plain('MWST', '5rem', priority: '2', id: 'vat'),
+            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2', id: 'position'),
+            Column::plain('Belege', '5rem', numeric: true, priority: '2', id: 'receipts'),
         ], 'position', 500);
     }
 
@@ -44,11 +51,11 @@ final class MasterDataListing
         return new ListDefinition(self::PAYMENT_METHODS_ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::plain('Name', 'minmax(9rem, 1.5fr)'),
-            Column::plain('Code', '7rem', priority: '3'),
-            Column::plain('Haben', 'minmax(9rem, 1.5fr)'),
-            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2'),
-            Column::plain('Verwendet', '5.5rem', numeric: true, priority: '2'),
+            Column::plain('Name', 'minmax(9rem, 1.5fr)', fixed: true),
+            Column::plain('Code', '7rem', priority: '3', id: 'code'),
+            Column::plain('Haben', 'minmax(9rem, 1.5fr)', id: 'credit'),
+            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2', id: 'position'),
+            Column::plain('Verwendet', '5.5rem', numeric: true, priority: '2', id: 'usage'),
         ], 'position', 500);
     }
 }

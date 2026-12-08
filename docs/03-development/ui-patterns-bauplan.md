@@ -541,6 +541,37 @@ POST paths of the window not exercised in a browser). Build notes:
 
 ### K4 — Kontaktgruppen: the tree screen, «Gruppen» in the dialog, the group filter (contact-groups stage 1 screens + stage 3)
 
+**Status: built 2026-12-08** (not committed; no harness run — the owner decides; owed:
+`module-contact` ≈ 2 min (new section K4, E13d and K1-13 adjusted), `navigation-seeds` and
+`form-actions` (seconds); no core.js change — no `js` run; `base.css` rebuilt by
+`npm run build:backend`; `listing` not owed — `ListDefinition` unchanged; the POST paths not
+exercised in a browser). Build notes:
+
+- **The tree screen** = the Warengruppen shape: `ContactGroupControllerTrait` (list · actions ·
+  add · edit · confirm-delete · delete), `ContactGroupLayout` (region `contact-group-list`), host
+  `Contact/ContactGroupController` + config + action cell «+ Kontaktgruppe»; every write through
+  `ContactGroupService`, answered by `close-modal` + `refresh-region`. The row: ⋮ (the ONE lead
+  slot, `be-tree--lead-menu`) · the name (bold with sub-groups) · «n Kontakte». Entity token
+  `contactGroup`. `memberTotals()` feeds the rows and the delete question (its production caller).
+- **The count link** opens `Kontakte?active=all&group=<id>` — «Alle», so the number on the row and
+  the rows behind the link agree (the tree counts inactive members too).
+- **The filter** is the shared `partials/listFilter` with a new optional `parents` map (value →
+  parent value), which turns its picker into a tree — the K1 filters are unchanged. The extra
+  `group` is a PATTERN extra (`/^[1-9][0-9]{0,9}$/`, default ''); an id that is no group (any
+  more) is ignored by `ContactListing::groupIds()` (the list unfiltered), never an error.
+  `ContactSearch::groupIds` → an `EXISTS` over `contact_group_member` (one row per contact, also
+  when it sits in a group AND its sub-group).
+- **«Gruppen» collapsed** with the `.be-reveal` checkbox — the toggle carries NO name (not posted,
+  not counted by the dirty check) and is never checked on render; the head line «Gruppen» + the
+  paths (or «keine»). A refused «Speichern» re-renders the POSTED ticks (head line included).
+  `groupIdsOf()` gives the stored ticks (its production caller). Saved with «Speichern»:
+  `setGroups()` after the contact's save, BEFORE the roles; the section not posted (empty tree)
+  leaves the memberships untouched.
+- **Shots:** the group parts rendered OFFLINE from a fixture (9 groups) with the real templates
+  and injected into the real demo pages (the demo has no group — read-only); `kontakte/liste-gruppe`
+  additionally narrowed in the DOM. The navigation entry is not in the demo (its navigation was
+  not re-seeded).
+
 Built in this order inside the stage: the tree screen → the dialog section → the filter.
 
 - **Files and behaviour:** [`contact-groups-bauplan.md`](contact-groups-bauplan.md) §6.2 (the tree

@@ -756,6 +756,12 @@ $useRequest = static function (array $get, bool $fetch = false) use ($wire): voi
         public function getMode(): \Z77\Core\Http\RequestMode { return $this->fetch ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
     }, true);
     \Z77\Core\DI::getInstance()->set('SessionManager', \Z77\Core\Session\SessionManager::class, true);
+    // The entries list renders the column chooser «Spalten» — its form's token (partials/csrfField).
+    \Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class {
+        public function getToken(): string { return 'tok-session'; }
+        public function generateEntityToken(string $context, int|string $id): string { return "tok-{$context}-{$id}"; }
+        public function validateEntityToken(string $token, string $context, int|string $id): bool { return $token === "tok-{$context}-{$id}"; }
+    }, true);
 };
 /** A host double of the backend mount: the given settings (null = the mandator record's), no open work. */
 $screen = static function (array $get, ?VatSettings $s = null, bool $fetch = false) use ($useRequest, $sources) {
@@ -909,6 +915,24 @@ check('F11 the × of «Herkunft» keeps the account and the field (the list then
     isset($drop[1]) && !str_contains(html_entity_decode($drop[1]), 'origin=') && str_contains(html_entity_decode($drop[1]), 'field=200') && str_contains(html_entity_decode($drop[1]), 'account=')
     && $all3200['lines'] >= $n3200->lines && !$host->help->has() && !isset($host->layoutManager->sections['hc2'])
     && ($host->layoutManager->sections['main'] ?? []) === ['Backend/VatReturnController/entries'] && $host->context['totals']['lines'] === 1);
+// list-columns-bauplan stage C3 (owner 2026-12-08): the entries offer «Spalten» (table rule 7) — a signed-in user with a stored choice.
+$host = $screen(['from' => '2026-07-01', 'field' => '200', 'origin' => 'invoice', 'account' => (string) $acc('3200')]);
+\Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class {
+    public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+    {
+        return new \Z77\Shared\ValueObjects\UserPreferences(['list_columns' => [\Z77\Module\Financial\Ui\VatReturnEntriesListing::ID => ['tax_code', 'rate', 'source', 'f_nr']]]);
+    }
+}, true);
+$host->entriesAction();
+$spHtml  = $page($host);
+$spRows  = preg_match_all('/class="be-list__row[ "]/', $spHtml);
+$spLines = substr_count($spHtml, 'data-vat-line=');
+check('F11b «Spalten» (C3): without Code, Satz, Herkunft (the fixed «Nr.» ignored) head, every line and the total row carry the same eight cells; «Spalten (6 von 9)», «Nr.» and «Text» ticked and disabled; the chooser returns with field, origin and account',
+    $host->context['definition']->isChosen() && $host->context['definition']->shows('f_nr') && !$host->context['definition']->shows('source') && count($host->context['definition']->columns()) === 8
+    && $spLines === $n3200->lines && $spRows === $spLines + 1 && preg_match_all('/class="be-list__col[ "]/', $spHtml) === 8 && preg_match_all('/class="be-list__cell[ "]/', $spHtml) === $spRows * 8
+    && str_contains($spHtml, '>Spalten (6 von 9) <span') && substr_count($spHtml, ' checked disabled>') === 2 && str_contains($spHtml, 'name="list" value="vat-return-entries"')
+    && preg_match('/name="return" value="[^"]*field=200[^"]*"/', $spHtml) === 1 && str_contains($spHtml, 'data-vat-total-base>'),
+    json_encode([$spLines, $spRows, $n3200->lines]));
 $host = $screen(['from' => '2026-07-01', 'field' => '999']);
 $host->entriesAction();
 check('F12 a field that is not on the form → back to «Herkunft»', $host->redirectedTo === '/backend/finance/vat-return/origin?from=2026-07-01');
@@ -1011,6 +1035,7 @@ $useBody = static function (array $get, array $body = [], bool $fetch = false) u
     }, true);
     \Z77\Core\DI::getInstance()->set('SessionManager', \Z77\Core\Session\SessionManager::class, true);
     \Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class {
+        public function getToken(): string { return 'tok-session'; }   // the column chooser's form (partials/csrfField)
         public function generateEntityToken(string $context, int|string $id): string { return "tok-{$context}-{$id}"; }
         public function validateEntityToken(string $token, string $context, int|string $id): bool { return $token === "tok-{$context}-{$id}"; }
     }, true);

@@ -18,6 +18,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -69,7 +70,7 @@ trait ReceiptTemplateControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = MasterDataListing::templates();
+        $definition = ColumnChoice::apply(MasterDataListing::templates());   // the user's column choice (table rule 7)
         $state      = $definition->readRequest($request);
         $rows       = $this->receiptTemplates()->all();
         if ($state->descending) {
@@ -218,6 +219,8 @@ trait ReceiptTemplateControllerTrait
             'row'        => $template,
             'usage'      => $this->receiptTemplateUsage()[$template->getCode()] ?? 0,
             'choices'    => new ReceiptChoices($this->em()),
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(MasterDataListing::templates()),
             'actionBase' => $this->receiptTemplateBase(),
         ]);
     }

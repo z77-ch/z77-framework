@@ -17,6 +17,7 @@ use Z77\Core\DI,
     Z77\Module\Financial\Repositories\FiscalYearRepository,
     Z77\Module\Financial\Repositories\StoredVatYearOverviewRepository,
     Z77\Module\Financial\Services\LedgerService,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
@@ -130,7 +131,9 @@ trait ChangeLogControllerTrait
         $request    = DI::getRequest();
         $selection  = FiscalYearSelection::of($this->em()->getRepository(FiscalYear::class));
         $year       = $selection->resolve($request->getGetParameter('year'));
-        $definition = ChangeLogListing::definition();
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(ChangeLogListing::definition());
         $state      = $definition->readRequest($request);
         $search     = ChangeLogListing::search($state, $year?->getId());
         $total      = $year === null ? 0 : $this->changeLogRepository()->countSearch($search);
@@ -180,7 +183,7 @@ trait ChangeLogControllerTrait
         $selection  = FiscalYearSelection::of($this->em()->getRepository(FiscalYear::class));
         $year       = $selection->resolve($request->getGetParameter('year'));
         $vouchers   = $this->changeLogVoucherBase() !== null || $this->changeLogYearOverviewBase() !== null;
-        $definition = CloseProtocolListing::definition($vouchers);
+        $definition = ColumnChoice::apply(CloseProtocolListing::definition($vouchers));   // the user's column choice (table rule 7)
         $state      = $definition->readRequest($request);
         $search     = CloseProtocolListing::search($state, $year);
         /** @var FiscalYearCloseLogRepository $protocol */

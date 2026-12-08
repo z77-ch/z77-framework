@@ -5,9 +5,11 @@
  * contact's own fields (`_contactFields`) and, on «add», the OPTIONAL first address
  * (`_addressFields` — leave it empty for a contact without an address, fill any field and the
  * whole block is validated); right `_roles` (the roles other modules contribute, «Debitor» …,
- * owner 2026-10-12 — nothing without a registered role) and the newsletter consent
- * (`_contactFields` with `newsletter`, the switch — owner 2026-12-06 / 2026-12-08). Everything,
- * the roles included, is taken with «Speichern» (Q1) — «Schliessen» changes nothing.
+ * owner 2026-10-12 — nothing without a registered role), the COLLAPSED «Gruppen» (`_groupFields`,
+ * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists) and the
+ * newsletter consent (`_contactFields` with `newsletter`, the switch — owner 2026-12-06 /
+ * 2026-12-08). Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
+ * «Schliessen» changes nothing.
  *
  * The body is the ground (`be-modal__body--blocks`), the blocks are its cards (ADR-051); the
  * grid declares its column measures in `--be-form-blocks`, so the dialog is as wide as they need
@@ -20,6 +22,7 @@
  * text (U4): the explanations are the field sections of `list.help`.
  *
  * @var array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
+ * @var array{tree: \Z77\Module\Contact\Services\ContactGroupTree, checked: list<int>}|null $groupVars  null = no group exists
  * @var array{contactId: int, links: list<\Z77\Module\Contact\Entities\ContactAddress>, addressTypes: \Z77\Module\Contact\Services\AddressTypes}|null $addressCards  «edit» only
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var string $entityCsrf
@@ -90,6 +93,9 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
             </div>
             <div class="be-form__column">
                 <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase], $tplNs)) ?>
+                <?php if (!empty($groupVars)): ?>
+                <?= raw($this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs)) ?>
+                <?php endif; ?>
                 <div class="be-form__block">
                     <div class="be-form__block-head"><h3 class="be-list__section-title">Newsletter</h3></div>
                     <?= raw($this->partial('Backend/ContactController/_contactFields', $fieldVars + ['withFields' => false, 'newsletter' => true], $tplNs)) ?>

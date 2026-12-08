@@ -594,9 +594,9 @@ check('E13c ADR-047 addendum 2026-10-10: a one-row save answers in place (replac
     && str_contains(file_get_contents($contactTpl . 'AddressTypeController/listAction.tpl.php'), "partial('Backend/AddressTypeController/_row'")
     && str_contains(file_get_contents($contactTpl . 'ContactController/_row.tpl.php'), 'data-entity="contact:')
     && str_contains(file_get_contents($contactTpl . 'AddressTypeController/_row.tpl.php'), 'data-entity="addressType:'));
-check('E13d ADR-049 rev. 2026-10-10: no contact dialog keeps .be-modal__footer — the action row is partials/modalActions; only the field-less «Adresse entfernen» keeps it at the end',
+check('E13d ADR-049 rev. 2026-10-10: no contact dialog keeps .be-modal__footer — the action row is partials/modalActions; only the field-less questions «Adresse entfernen» and «Kontaktgruppe … löschen» (ui-patterns K4) keep it at the end',
     array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), 'be-modal__footer')) === []
-    && array_values(array_map('basename', array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), "'end' => true")))) === ['confirmRemoveAddress.tpl.php']);
+    && array_values(array_map('basename', array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), "'end' => true")))) === ['confirmRemoveAddress.tpl.php', 'confirmDelete.tpl.php']);
 // The contact-role registry (owner decision 2026-10-12): other modules contribute a role
 // («Debitor») through config `contactRoles`; this module renders it and knows none.
 $roleOk = new class implements \Z77\Module\Contact\Roles\ContactRoleInterface {
@@ -1178,8 +1178,9 @@ check('K1-12 the toolbar: «Aktive ▾» and «Rolle ▾» through the shared pa
     str_contains($k1Bar, "partial('partials/listFilter'") && str_contains($k1Bar, "'key' => 'active'") && str_contains($k1Bar, "'key' => 'role'")
     && str_contains($k1Bar, "(\$roleOptions ?? []) !== []") && $k1Host2 === '' && str_contains($traitSource, "addPartials('toolbar', 'Backend/ContactController', self::CONTACT_NS, 'hc2')")
     && str_contains($traitSource, "insertRow('contact', \$this->contactRowHtml(\$contact), 'after', '', FetchResponse::listTarget('contact') . ' > .be-list__head')"));
-check('K1-13 the shared filter (Z77\\Shared partials/listFilter, Rule 9): links over a list extra through the tree picker with a FLAT node list — ListState::query(), the extra\'s default as «all», no <select>, no <form>, no script of its own',
-    str_contains($k1Filter, "partial('partials/treePicker'") && str_contains($k1Filter, '$state->query([$key =>') && str_contains($k1Filter, "'parent' => null")
+check('K1-13 the shared filter (Z77\\Shared partials/listFilter, Rule 9): links over a list extra through the tree picker with a FLAT node list (a tree only when `parents` is given — K4) — ListState::query(), the extra\'s default as «all», no <select>, no <form>, no script of its own',
+    str_contains($k1Filter, "partial('partials/treePicker'") && str_contains($k1Filter, '$state->query([$key =>') && str_contains($k1Filter, '$parents = $parents ?? [];')
+    && str_contains($k1Filter, "'parent' => \$parent === null ? null : (string) \$parent")
     && str_contains($k1Filter, 'extraDefault($key)') && !str_contains($k1Filter, '<select') && !str_contains($k1Filter, '<form') && !str_contains($k1Filter, '<script'));
 $k1Scss = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_list.scss');
 $k1Css  = file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
@@ -1372,6 +1373,184 @@ check('K3-8 the help: the address window carries its OWN help (a window has no f
     && str_contains($k3WinHelp, "partial('Backend/ContactController/_addressFieldsHelp'") && str_contains($k3WinHelp, '<strong>Empfänger</strong>')
     && str_contains($k3Help, '<strong>Stift</strong>') && str_contains($k3Help, '<strong>+ Adresse</strong>') && str_contains($k3Help, 'als Karte')
     && !str_contains($k3Help, '⋮') && !str_contains($k3Help, 'Aktionen') && str_contains($k3Help, "partial('Backend/ContactController/_addressFieldsHelp'"));
+
+// ── K4. Kontaktgruppen: the tree screen, «Gruppen» in the dialog, the group filter (ui-patterns-bauplan K4) ─
+
+echo "K4. Contact groups: the tree screen, the collapsed «Gruppen» in the dialog, «Gruppe ▾» in the list (ui-patterns K4, owner 2026-12-08)\n";
+if (!function_exists('e')) {
+    require_once __DIR__ . '/../packages/kernel/core/src/autoload/prod/php/Helper.php';
+}
+/** Renders a template of module-contact (or a `Z77\Shared` partial) offline — the `$this->partial()` the templates call. */
+$k4R = new class(__DIR__ . '/../packages/') {
+    public function __construct(private string $pkg) {}
+    public function partial(string $path, array $context = [], ?string $ns = null): string
+    {
+        $dir = $ns === 'Z77\Shared' ? $this->pkg . 'kernel/shared/res/view/templates/' : $this->pkg . 'module-contact/res/view/templates/';
+
+        return (function (string $file, array $vars): string { extract($vars, EXTR_SKIP); ob_start(); require $file; return (string) ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
+    }
+};
+$k4L   = \Z77\Module\Contact\Ui\ContactListing::class;
+$k4Def = $k4L::definition();
+check('K4-1 the list extra «group»: a PATTERN extra (any group id; \'\' = «Alle», the default) — a non-id falls back to \'\'; the tree decides later whether the id is a group',
+    $k4Def->extras()['group'] === $k4L::GROUP_PATTERN && $k4Def->extraDefault('group') === ''
+    && $k4Def->read(['group' => '4'])->extra('group') === '4' && $k4Def->read(['group' => 'x'])->extra('group') === ''
+    && $k4Def->read(['group' => '0'])->extra('group') === '' && $k4Def->read(['group' => '-3'])->extra('group') === '' && $k4Def->read([])->extra('group') === '');
+check('K4-2 the options of «Gruppe ▾»: «Alle», then every group by its NAME in tree order (the two «Deutsch» apart by their parents); the parents for the tree picker; none for an empty tree (the filter is not shown)',
+    $k4L::groupOptions($cTree) === ['' => 'Alle', 1 => 'Kunden', 3 => 'Schweiz', 5 => 'Gesundheit', 4 => 'Deutsch', 6 => 'Deutschland', 7 => 'Deutsch', 2 => 'Lieferanten']
+    && $k4L::groupParents($cTree) === [1 => null, 3 => '1', 5 => '3', 4 => '3', 6 => '1', 7 => '6', 2 => null]
+    && $k4L::groupOptions(new ContactGroupTree([])) === [] && $k4L::groupParents(new ContactGroupTree([])) === []);
+check('K4-3 groupIds(): the chosen group WITH its sub-groups (Kunden › Schweiz → Schweiz, Gesundheit, Deutsch); «Alle» and an id that is no group (any more) → null = not narrowed',
+    $k4L::groupIds($k4Def->read(['group' => '3']), $cTree) === [3, 5, 4] && $k4L::groupIds($k4Def->read(['group' => '4']), $cTree) === [4]
+    && $k4L::groupIds($k4Def->read([]), $cTree) === null && $k4L::groupIds($k4Def->read(['group' => '99']), $cTree) === null);
+
+$k4Gs    = new ContactGroupService($wireDi());
+$k4Top   = $k4Gs->create(new ContactGroupDraft('K4 Kunden'));
+$k4Sub   = $k4Gs->create(new ContactGroupDraft('K4 Schweiz', (int) $k4Top->getId()));
+$k4Other = $k4Gs->create(new ContactGroupDraft('K4 Partner'));
+$k4Contact = static fn(string $key): Contact => $wireDi()->getRepository(Contact::class)->find($k1Ids[$key]);
+$k4Gs->setGroups($k4Contact('alpha'), [(int) $k4Top->getId(), (int) $k4Sub->getId()]);   // in a group AND its sub-group (plan D6)
+$k4Gs->setGroups($k4Contact('beta'), [(int) $k4Top->getId()]);
+$k4Gs->setGroups($k4Contact('gamma'), [(int) $k4Sub->getId()]);                           // the inactive one
+$k4Gs->setGroups($k4Contact('delta'), [(int) $k4Other->getId()]);
+$k4Tree  = $wireDi()->getRepository(ContactGroup::class)->tree();
+$k4Find  = static function (array $query, ?array $only = null) use ($k1Repo, $k1Def, $k1Name, $k4Tree, $k4L): array {
+    $state = $k1Def->read($query + ['f_name' => 'K1']);
+    return array_map(static fn(Contact $c): string => $k1Name[(int) $c->getId()] ?? '?', $k1Repo->findBySearch($k4L::search($state, $only, [], $k4L::groupIds($state, $k4Tree)), 0, 50));
+};
+$k4Count = static function (array $query) use ($k1Repo, $k1Def, $k4Tree, $k4L): int {
+    $state = $k1Def->read($query + ['f_name' => 'K1']);
+    return $k1Repo->countBySearch($k4L::search($state, null, [], $k4L::groupIds($state, $k4Tree)));
+};
+$k4Top_ = (string) $k4Top->getId();
+$k4Sub_ = (string) $k4Sub->getId();
+check('K4-4 the group filter against the database: «K4 Kunden» includes its sub-group — Alpha (in both, ONE row) and Beta; Gamma (inactive, only in the sub-group) under «Alle»; the count follows',
+    $k4Find(['group' => $k4Top_]) === ['alpha', 'beta'] && $k4Count(['group' => $k4Top_]) === 2
+    && $k4Find(['group' => $k4Top_, 'active' => 'all']) === ['alpha', 'beta', 'gamma'] && $k4Count(['group' => $k4Top_, 'active' => 'all']) === 3
+    && $k4Find(['group' => $k4Sub_, 'active' => 'all']) === ['alpha', 'gamma'] && $k4Find(['group' => (string) $k4Other->getId()]) === ['delta']);
+check('K4-5 … AND with a column search and a role: «K4 Kunden» + «Ort» Basel → Alpha (Beta lives in Zürich); + the holders of a role (Beta) → Beta; an unknown group id → the list unfiltered',
+    $k4Find(['group' => $k4Top_, 'f_city' => 'Basel']) === ['alpha'] && $k4Find(['group' => $k4Top_], [$k1Ids['beta'], $k1Ids['delta']]) === ['beta']
+    && $k4Find(['group' => '999999']) === ['alpha', 'beta', 'delta']);
+check('K4-6 a group filter naming no group at all (groupIds []) finds nothing without a query; null is not narrowed',
+    $k1Repo->findBySearch(new \Z77\Module\Contact\Repositories\ContactSearch(name: 'K1', groupIds: []), 0, 50) === []
+    && $k1Repo->countBySearch(new \Z77\Module\Contact\Repositories\ContactSearch(name: 'K1', groupIds: [])) === 0
+    && $k1Repo->countBySearch(new \Z77\Module\Contact\Repositories\ContactSearch(name: 'K1', groupIds: null)) === 3);
+
+$k4Chosen = static fn(array $body): ?array => (new \ReflectionMethod($k2Host, 'chosenGroups'))->invoke(null, $body);
+check('K4-7 chosenGroups(): groups[<id>] — the checkbox\'s boolean (core.js) or the hidden 0 / the box\'s 1 (a plain form) → the ticked ids; a key that is no id is dropped; the section not posted → null (memberships untouched), all unticked → []',
+    $k4Chosen(['groups' => ['12' => '1', '13' => '0', '14' => true, '15' => false, 'x' => '1', '0' => '1', '-2' => '1']]) === [12, 14]
+    && $k4Chosen([]) === null && $k4Chosen(['groups' => 'x']) === null && $k4Chosen(['groups' => ['12' => '0', '13' => false]]) === []);
+$k4CSrc  = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php');
+$k4Edit  = substr($k4CSrc, strpos($k4CSrc, 'protected function editAction()'), strpos($k4CSrc, 'private function editFields(') - strpos($k4CSrc, 'protected function editAction()'));
+$k4Add   = substr($k4CSrc, strpos($k4CSrc, 'protected function addAction()'), strpos($k4CSrc, 'protected function editAction()') - strpos($k4CSrc, 'protected function addAction()'));
+check('K4-8 the groups are saved with «Speichern» (source): edit — the contact first, then setGroups() when the section was posted, then the roles; a refused save renders the POSTED ticks; add — after the contact\'s save, before the roles; the ticks shown come from groupIdsOf() (its production caller), none while the tree is empty',
+    strpos($k4Edit, '$this->contactService()->update(') < strpos($k4Edit, '$this->contactGroupService()->setGroups($contact, $groups)')
+    && strpos($k4Edit, '$this->contactGroupService()->setGroups($contact, $groups)') < strpos($k4Edit, "\$this->applyRoles(\$contact, \$plan['changes'])")
+    && str_contains($k4Edit, 'if ($groups !== null) {') && substr_count($k4Edit, '$confirmed), $groups);') === 2
+    && strpos($k4Add, '$form->save($this->contactService())') < strpos($k4Add, '->setGroups($contact, $groups)') && strpos($k4Add, '->setGroups($contact, $groups)') < strpos($k4Add, '$this->applyRoles(')
+    && str_contains($k4CSrc, '$this->contactGroups()->groupIdsOf($contactId)') && str_contains($k4CSrc, "if (\$tree->isEmpty()) {\n            return null;")
+    && str_contains($k4CSrc, "'groupVars'    => \$this->groupVars(\$shown->getId(), \$groupIds)"));
+$k4Fields = $k4R->partial('Backend/ContactController/_groupFields', ['tree' => $cTree, 'checked' => [2, 4]]);
+$k4Toggle = preg_match('/<input class="be-reveal__toggle"[^>]*>/', $k4Fields, $k4M) === 1 ? $k4M[0] : '';
+check('K4-9 «Gruppen» (rendered): ALWAYS collapsed — a .be-reveal toggle WITHOUT a name and never checked, its label the head line «Gruppen» + the PATHS of the ticks in tree order; one .be-choice per group, a hidden 0 before each box, indented by --node-depth, F1 → «groups»; no <details>, no hint; «keine» without a tick; nothing for an empty tree',
+    $k4Toggle !== '' && !str_contains($k4Toggle, 'name=') && !str_contains($k4Toggle, 'checked')
+    && str_contains($k4Fields, '<span class="be-form__reveal-summary">Kunden › Schweiz › Deutsch, Lieferanten</span>')
+    && substr_count($k4Fields, '<input type="hidden" name="groups[') === 7 && substr_count($k4Fields, 'class="be-choice__input" name="groups[') === 7
+    && strpos($k4Fields, '<input type="hidden" name="groups[4]" value="0">') < strpos($k4Fields, 'class="be-choice__input" name="groups[4]" value="1" data-help-key="groups" checked>')
+    && str_contains($k4Fields, 'name="groups[2]" value="1" data-help-key="groups" checked>') && str_contains($k4Fields, 'name="groups[1]" value="1" data-help-key="groups">')
+    && str_contains($k4Fields, 'style="--node-depth: 2"') && !str_contains($k4Fields, '<details') && !str_contains($k4Fields, '<small')
+    && str_contains($k4R->partial('Backend/ContactController/_groupFields', ['tree' => $cTree, 'checked' => []]), '>keine</span>')
+    && $k4R->partial('Backend/ContactController/_groupFields', ['tree' => new ContactGroupTree([]), 'checked' => []]) === '');
+$k4EditTpl = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/edit.tpl.php');
+check('K4-10 the dialog: «Gruppen» in the RIGHT column under «Rollen», before «Newsletter», inside the one form, only with groupVars (a tree)',
+    strpos($k4EditTpl, "partial('Backend/ContactController/_roles'") < strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'")
+    && strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'") < strpos($k4EditTpl, '>Newsletter</h3>')
+    && strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'") < strpos($k4EditTpl, '</form>')
+    && str_contains($k4EditTpl, "<?php if (!empty(\$groupVars)): ?>"));
+
+$k4Totals = [1 => 3, 3 => 2, 5 => 0, 4 => 1, 6 => 1, 7 => 1, 2 => 0];
+$k4Tree0  = $k4R->partial('Backend/ContactGroupController/listAction', ['tree' => $cTree, 'totals' => $k4Totals, 'actionBase' => '/backend/contact/contact-group', 'contactList' => '/backend/contact/contact/list']);
+check('K4-11 the tree screen (rendered): the hub tree with the ⋮ as its ONE lead slot (be-tree--lead-menu — no switch, no trailing icon) in the fetch region; a row: ⋮ (context menu) · the name (bold with sub-groups) · «n Kontakte» linking to the contact list of the group («Alle»), nothing at 0; the empty tree says so',
+    str_contains($k4Tree0, 'class="be-tree be-tree--hub be-tree--lead-menu" data-entity-list="contactGroup"') && str_contains($k4Tree0, 'data-fetch-region="contact-group-list"')
+    && substr_count($k4Tree0, 'data-entity="contactGroup:') === 7 && str_contains($k4Tree0, '<strong>Kunden</strong>') && str_contains($k4Tree0, '<strong>Schweiz</strong>')
+    && !str_contains($k4Tree0, '<strong>Gesundheit</strong>') && str_contains($k4Tree0, 'style="--node-depth:2"')
+    && preg_match('/aria-haspopup="menu" aria-expanded="false"\s+data-menu-open="\/backend\/contact\/contact-group\/actions\?id=1"/', $k4Tree0) === 1
+    && str_contains($k4Tree0, 'href="/backend/contact/contact/list?active=all&amp;group=1">3 Kontakte</a>') && str_contains($k4Tree0, '>1 Kontakt</a>')
+    && substr_count($k4Tree0, 'class="be-tree__meta"') === 5 && !str_contains($k4Tree0, 'be-tree__switch') && !str_contains($k4Tree0, 'be-icon-btn')
+    && str_contains($k4R->partial('Backend/ContactGroupController/listAction', ['tree' => new ContactGroupTree([]), 'totals' => []]), 'Noch keine Kontaktgruppe.'));
+$k4Menu = $k4R->partial('Backend/ContactGroupController/actions', ['group' => $gSchweiz, 'actionBase' => '/backend/contact/contact-group']);
+check('K4-12 the ⋮ menu: three items — «Bearbeiten», «Untergruppe anlegen» (add?parent=), «Löschen …» (danger) — each opening its MODAL dialog; no header, no action row',
+    str_contains($k4Menu, '<div class="be-menu" role="menu"') && substr_count($k4Menu, 'role="menuitem"') === 3
+    && str_contains($k4Menu, 'data-fetch-get="/backend/contact/contact-group/edit?id=3"') && str_contains($k4Menu, 'data-fetch-get="/backend/contact/contact-group/add?parent=3"')
+    && str_contains($k4Menu, 'be-menu__item--danger" role="menuitem" data-fetch-get="/backend/contact/contact-group/confirm-delete?id=3"')
+    && str_contains($k4Menu, 'Untergruppe anlegen') && !str_contains($k4Menu, 'be-modal__') && !str_contains($k4Menu, 'modalActions'));
+$k4GHost    = new class { use \Z77\Module\Contact\Ui\ContactGroupControllerTrait; };
+$k4Parents  = (new \ReflectionMethod($k4GHost, 'contactGroupParents'))->invoke(null, $cTree, $gSchweiz);
+$k4GDraft   = new ContactGroupDraft('Schweiz', 1);
+$k4GEdit    = $k4R->partial('Backend/ContactGroupController/edit', ['group' => $gSchweiz, 'draft' => $k4GDraft, 'validator' => new ContactGroupValidator($k4GDraft, $cTree, $gSchweiz), 'parents' => $k4Parents, 'path' => $cTree->path(3), 'entityCsrf' => 'tok', 'actionBase' => '/backend/contact/contact-group']);
+$k4BadDraft = new ContactGroupDraft('', 6);
+$k4BadVal   = new ContactGroupValidator($k4BadDraft, $cTree, null);
+$k4BadVal->isValid();
+$k4GNew     = $k4R->partial('Backend/ContactGroupController/edit', ['group' => null, 'draft' => $k4BadDraft, 'validator' => $k4BadVal, 'parents' => (new \ReflectionMethod($k4GHost, 'contactGroupParents'))->invoke(null, $cTree, null), 'path' => '', 'entityCsrf' => '', 'actionBase' => '/backend/contact/contact-group']);
+check('K4-13 the group dialog (a MODAL, plan D10): title by the PATH, «Speichern» under it, «Name» and «Übergeordnete Gruppe» — «— keine (oberste Ebene)» first, the groups indented, WITHOUT the group\'s own subtree (Schweiz: not Schweiz, Gesundheit, Deutsch); «anlegen» without a token, the posted parent selected, the field error shown',
+    array_column($k4Parents, 'id') === [1, 6, 7, 2] && array_column($k4Parents, 'depth') === [0, 1, 2, 0]
+    && str_contains($k4GEdit, '<h2 class="be-modal__title">Kontaktgruppe «Kunden › Schweiz» bearbeiten</h2>') && str_contains($k4GEdit, 'data-fetch-post="/backend/contact/contact-group/edit?id=3"')
+    && str_contains($k4GEdit, 'name="entity_csrf" value="tok"') && str_contains($k4GEdit, 'name="name" value="Schweiz"') && str_contains($k4GEdit, '<option value="1" selected>Kunden</option>')
+    && str_contains($k4GEdit, '>— keine (oberste Ebene)</option>') && str_contains($k4GEdit, '<option value="7">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Deutsch</option>')
+    && !str_contains($k4GEdit, '<option value="5"') && strpos($k4GEdit, 'class="be-modal__header"') < strpos($k4GEdit, 'class="z77-form-actions"')
+    && str_contains($k4GNew, '>Kontaktgruppe anlegen<') && !str_contains($k4GNew, 'entity_csrf') && str_contains($k4GNew, 'data-fetch-post="/backend/contact/contact-group/add"')
+    && str_contains($k4GNew, '<option value="6" selected>') && str_contains($k4GNew, 'data-z77-field-error'));
+$k4Del    = static fn(int $children, int $members): string => $k4R->partial('Backend/ContactGroupController/confirmDelete', ['group' => $gDeutschCh, 'path' => $cTree->path(4), 'children' => $children, 'members' => $members, 'entityCsrf' => 'tok', 'actionBase' => '/backend/contact/contact-group']);
+$k4Refuse = (new \ReflectionClass($k4GHost))->getConstant('CONTACT_GROUP_HAS_CHILDREN');
+check('K4-14 the delete question (owner Q1): the group by its PATH; with members «12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.» (1 → «1 Kontakt verliert»; none → no sentence), «Löschen» (danger) with the bar at the END; with sub-groups the refusal (the same sentence the action answers) and «Schliessen» only — no form',
+    str_contains($k4Del(0, 12), '<p>Gruppe «Kunden › Schweiz › Deutsch» löschen?</p>') && str_contains($k4Del(0, 12), '<p>12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.</p>')
+    && str_contains($k4Del(0, 1), '<p>1 Kontakt verliert diese Gruppe.') && !str_contains($k4Del(0, 0), 'verlier')
+    && str_contains($k4Del(0, 12), 'data-fetch-post="/backend/contact/contact-group/delete"') && str_contains($k4Del(0, 12), 'name="id"          value="4"')
+    && str_contains($k4Del(0, 12), 'class="z77-form-actions z77-form-actions--end"') && str_contains($k4Del(0, 12), 'be-btn--danger">Löschen<')
+    && is_string($k4Refuse) && str_contains($k4Del(2, 12), '<p>' . $k4Refuse . '</p>') && !str_contains($k4Del(2, 12), '<form') && !str_contains($k4Del(2, 12), 'type="submit"'));
+$k4GSrc     = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php');
+$k4GMethods = $methodsOf(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class);
+$k4Attrs    = static fn(string $m): array => array_map(static fn(\ReflectionAttribute $a): string => $a->getName(), (new \ReflectionMethod(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class, $m))->getAttributes());
+check('K4-15 the trait: list · actions · add · edit · confirm-delete · delete (POST, fetch, entity token «contactGroup»), no switch; every write through ContactGroupService (no persist / remove / flush here); a write answers close-modal + refresh-region of the tree; memberTotals() feeds the rows and the question',
+    array_values(array_intersect(['listAction', 'actionsAction', 'addAction', 'editAction', 'confirmDeleteAction', 'deleteAction'], $k4GMethods)) === ['listAction', 'actionsAction', 'addAction', 'editAction', 'confirmDeleteAction', 'deleteAction']
+    && !in_array('toggleActiveAction', $k4GMethods, true) && in_array(\Z77\Shared\Attributes\Csrf::class, $k4Attrs('addAction'), true)
+    && in_array(\Z77\Shared\Attributes\Fetch::class, $k4Attrs('deleteAction'), true) && in_array(\Z77\Shared\Attributes\HttpMethod::class, $k4Attrs('deleteAction'), true)
+    && !preg_match('/->(persist|remove|flush)\(/', $k4GSrc) && str_contains($k4GSrc, '$this->contactGroupService()->create($draft)') && str_contains($k4GSrc, '$this->contactGroupService()->update((int) $group->getId(), $draft)')
+    && str_contains($k4GSrc, '$this->contactGroupService()->delete($id)') && str_contains($k4GSrc, "private const CONTACT_GROUP_TOKEN = 'contactGroup';")
+    && str_contains($k4GSrc, "->addCommand('close-modal')\n            ->addCommand('refresh-region', ['name' => ContactGroupLayout::REGION]);")
+    && substr_count($k4GSrc, '->memberTotals(') === 2 && str_contains($k4GSrc, "\$this->help->attach('Backend/ContactGroupController/list.help', self::CONTACT_GROUP_NS, [], 'Hilfe: Kontaktgruppen', toolbar: true);"));
+$k4Bk   = __DIR__ . '/../packages/module-backend/';
+$k4Seed = array_values(array_filter(json_decode(file_get_contents(__DIR__ . '/../packages/module-contact/data/framework/routing/navigation.d/module-contact.json'), true), static fn(array $e): bool => $e['key'] === 'kontaktgruppen'))[0] ?? [];
+check('K4-16 the mount: host ContactGroupController (group contact) uses the trait, its config delegates to ContactGroupLayout (BASE, REGION, body = listAction), the action cell «+ Kontaktgruppe» opens the modal; the navigation seed «Kontaktgruppen» under Stammdaten › Kontakte after Adresstypen (ADR-050)',
+    str_contains(file_get_contents($k4Bk . 'src/Ui/Controllers/Contact/ContactGroupController.php'), 'use ContactGroupControllerTrait;')
+    && str_contains(file_get_contents($k4Bk . 'src/Ui/Config/Contact/contactGroupControllerConfig.inc.php'), 'return \Z77\Module\Contact\Ui\ContactGroupLayout::config();')
+    && \Z77\Module\Contact\Ui\ContactGroupLayout::BASE === '/backend/contact/contact-group' && \Z77\Module\Contact\Ui\ContactGroupLayout::REGION === 'contact-group-list'
+    && \Z77\Module\Contact\Ui\ContactGroupLayout::config()['levelElements']['body']['main'][0]['path'] === 'Backend/ContactGroupController'
+    && str_contains(file_get_contents($k4Bk . 'res/view/templates/Contact/ContactGroupController/list.act.tpl.php'), "class=\"be-btn be-btn--primary\" data-fetch-get=\"<?= e((\$actionBase ?? \Z77\Module\Contact\Ui\ContactGroupLayout::BASE) . '/add') ?>\"")
+    && str_contains(file_get_contents($k4Bk . 'res/view/templates/Contact/ContactGroupController/list.act.tpl.php'), '<span class="be-btn__label">Kontaktgruppe</span>')
+    && ($k4Seed['name'] ?? '') === 'Kontaktgruppen' && ($k4Seed['group'] ?? '') === 'contact' && ($k4Seed['controller'] ?? '') === 'contact-group'
+    && ($k4Seed['action'] ?? '') === 'list' && ($k4Seed['parent_key'] ?? '') === 'stammdaten-kontakte' && ($k4Seed['sort_key'] ?? -1) === 1);
+$k4Bar     = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/toolbar.tpl.php');
+$k4Picker  = $k4R->partial('partials/listFilter', ['state' => $k4Def->read(['group' => '4', 'f_name' => 'x']), 'key' => 'group', 'label' => 'Gruppe', 'options' => $k4L::groupOptions($cTree), 'parents' => $k4L::groupParents($cTree), 'action' => '/backend/contact/contact/list'], 'Z77\Shared');
+check('K4-17 «Gruppe ▾»: the third toolbar filter through the shared listFilter, only while a group exists; rendered, it is a TREE picker — the island carries each node\'s parent, the field shows the path «Kunden › … › Deutsch», «×» back to «Alle», every link keeps the other state (the column search)',
+    str_contains($k4Bar, "'key' => 'group', 'label' => 'Gruppe'") && str_contains($k4Bar, "'parents' => \$groupParents ?? []") && str_contains($k4Bar, "<?php if ((\$groupOptions ?? []) !== []): ?>")
+    && str_contains($k4CSrc, 'ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree))') && str_contains($k4CSrc, "'groupOptions'   => ContactListing::groupOptions(\$tree)")
+    && str_contains($k4Picker, '{"id":4,"parent":"3","name":"Deutsch"') && str_contains($k4Picker, '{"id":1,"parent":null,"name":"Kunden"')
+    && str_contains($k4Picker, '<span class="be-tree-picker__up">Kunden › … › </span>Deutsch') && str_contains($k4Picker, 'class="be-tree-picker__clear"')
+    && str_contains($k4Picker, 'group=3') && str_contains($k4Picker, 'f_name=x'));
+$k4Help  = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
+$k4GHelp = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactGroupController/list.help.tpl.php');
+check('K4-18 the help: Kontakte names «Gruppe ▾» (sub-groups included) and has the section «groups» (collapsed, the paths, «Speichern»); Kontaktgruppen explains the tree, the ⋮, «+ Kontaktgruppe», the delete rule and has the sections «name» / «parent_id»',
+    str_contains($k4Help, '<strong>Gruppe ▾</strong>') && str_contains($k4Help, 'samt ihren Untergruppen') && str_contains($k4Help, '<section data-help-field="groups">')
+    && str_contains($k4Help, 'Kunden › Schweiz › Deutsch') && str_contains($k4GHelp, '<strong>+ Kontaktgruppe</strong>') && str_contains($k4GHelp, '<strong>Untergruppe anlegen</strong>')
+    && str_contains($k4GHelp, 'Eine Gruppe umfasst immer ihre Untergruppen') && str_contains($k4GHelp, 'zuerst die Untergruppen verschieben oder löschen')
+    && str_contains($k4GHelp, '<section data-help-field="name">') && str_contains($k4GHelp, '<section data-help-field="parent_id">'));
+$k4Scss = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_forms.scss');
+$k4Css  = file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+check('K4-19 the look (SCSS source and the built base.css): the collapsed block\'s head line and its caret on the .be-reveal toggle, the tree checkbox indented by --node-depth; no :has(.be-reveal',
+    str_contains($k4Scss, '.be-form__tree-choice { padding-left: calc(var(--node-depth, 0) * 1.5rem); }') && str_contains($k4Scss, '.be-reveal__toggle:checked ~ .be-form__reveal-head::before { transform: rotate(90deg); }')
+    && str_contains($k4Css, '.be-form__tree-choice{padding-left:calc(var(--node-depth, 0)*1.5rem)}') && str_contains($k4Css, '.be-reveal__toggle:checked~.be-form__reveal-head::before{transform:rotate(90deg)}')
+    && !str_contains($k4Scss . $k4Css, ':has(.be-reveal'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

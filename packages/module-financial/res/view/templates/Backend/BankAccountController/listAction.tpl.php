@@ -18,6 +18,7 @@ $listUrl    = $actionBase . '/list';
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">Bankkonten</h2>
             <span class="be-list__section-badge" title="Bankkonten"><?= count($rows) ?></span>
         </div>
@@ -26,7 +27,7 @@ $listUrl    = $actionBase . '/list';
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-entity-list="bankAccount">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
                 <?php foreach ($rows as $row): ?>
-                <?= $this->partial('Backend/BankAccountController/_row', ['row' => $row, 'covered' => $covered[(int) $row->getId()] ?? null, 'ledgerName' => $ledger[$row->getLedgerAccount()] ?? '', 'actionBase' => $actionBase], 'Z77\Module\Financial') ?>
+                <?= $this->partial('Backend/BankAccountController/_row', ['row' => $row, 'covered' => $covered[(int) $row->getId()] ?? null, 'ledgerName' => $ledger[$row->getLedgerAccount()] ?? '', 'definition' => $definition, 'actionBase' => $actionBase], 'Z77\Module\Financial') ?>
                 <?php endforeach; ?>
             </div>
         </div>

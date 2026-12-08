@@ -17,6 +17,10 @@ use Z77\Shared\Listing\Parsers;
  * only when the list can have it, see {@see definition()}) · Zeit · Wer · Was · Betrifft · Grund / Angaben; four of them searched in the
  * database, strictly parsed; 50 per page. The extra `all` is «Alle Jahre» of the year selection at
  * the top of the rail, as on the first tab.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): «Zeit» and «Was»
+ * identify a protocol row and are FIXED; Wer, Betrifft and «Grund / Angaben» (`detail`) are
+ * choosable. The controller renders with `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class CloseProtocolListing
 {
@@ -49,11 +53,11 @@ final class CloseProtocolListing
     public static function definition(bool $voucher = true): ListDefinition
     {
         return new ListDefinition(self::ID, array_merge($voucher ? [Column::slot('Beleg')] : [], [
-            Column::search('f_at', 'Zeit', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true),
+            Column::search('f_at', 'Zeit', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true, fixed: true),
             Column::search('f_who', 'Wer', '7rem', null, Parsers::text(), priority: '3'),
-            Column::search('f_what', 'Was', '9.5rem', null, self::kindParser()),
+            Column::search('f_what', 'Was', '9.5rem', null, self::kindParser(), fixed: true),
             Column::search('f_subject', 'Betrifft', 'minmax(9rem, 1fr)', null, Parsers::dateRange()),
-            Column::plain('Grund / Angaben', 'minmax(10rem, 2fr)', priority: '2'),
+            Column::plain('Grund / Angaben', 'minmax(10rem, 2fr)', priority: '2', id: 'detail'),
         ]), 'at', self::LIMIT, ['all' => ['', '1']]);
     }
 

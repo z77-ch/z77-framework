@@ -35,6 +35,7 @@ use Z77\Module\Mandator\Services\MandatorUnavailableException;
 use Z77\Module\Vat\CountryPack\FieldKind;
 use Z77\Shared\Attributes\Fetch;
 use Z77\Shared\Attributes\HttpMethod;
+use Z77\Shared\Listing\ColumnChoice;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Money\AmountFormat;
 use Z77\Shared\Money\Money;
@@ -786,7 +787,7 @@ trait VatReturnControllerTrait
     private function vatReturnEntriesContext(VatPeriod $period, VatReturnPreview $preview, VatReturnField $field, object $request): array
     {
         $service    = $this->vatReturns();
-        $definition = VatReturnEntriesListing::definition();
+        $definition = ColumnChoice::apply(VatReturnEntriesListing::definition());   // the user's column choice (table rule 7)
         $state      = $definition->readRequest($request);
         $origin     = VatReturnEntriesListing::origin($state);
         $accountId  = VatReturnEntriesListing::accountId($state);

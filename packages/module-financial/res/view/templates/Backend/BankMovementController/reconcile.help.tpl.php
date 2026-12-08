@@ -37,14 +37,14 @@
 <p>Unter der Tabelle stehen diese Buchungen einzeln; die Nummer öffnet die Buchung. Die häufigsten Gründe:</p>
 <ul>
 <li>Eine <strong>Rechnung, die du früher von Hand als bezahlt markiert hast</strong>: im Kreditorenjournal «Zahlungen suchen …» — sie wird ihrer Bewegung zugeordnet, ohne dass neu gebucht wird.</li>
-<li>Eine <strong>Buchung von Hand</strong> auf das Bankkonto: die Bewegung dazu fehlt. Entweder stornieren und die Bewegung unter «Bankkonto» mit «Geschäftlich buchen» verbuchen, oder die Bewegung ist privat und die Buchung gehört nicht hierher.</li>
+<li>Eine <strong>Buchung von Hand</strong> auf das Bankkonto: die Bewegung dazu fehlt. Entweder stornieren und die Bewegung unter «Bankkonto» im Fenster der Bewegung mit «Buchen» verbuchen, oder die Bewegung ist privat und die Buchung gehört nicht hierher.</li>
 <li>Ein <strong>Beleg</strong> aus dem Belegjournal, der über dieses Bankkonto bezahlt wurde.</li>
 <li>Steht in der Spalte «Hinweis» ein Datum («Bewegung am …»), gibt es die Bewegung — aber in einem <strong>anderen Monat</strong> als die Buchung. Das kommt bei Kundenzahlungen vor, wenn die Bank an einem anderen Tag bucht, als die Zahlung verbucht ist.</li>
 </ul>
 <p><strong>Geschäftlich ohne Buchung</strong> heisst das Umgekehrte: eine Bewegung ist einer Rechnung oder Zahlung zugeordnet, aber diese ist noch nicht verbucht (z.B. «Journal verbuchen» im Kreditorenjournal steht noch aus).</p>
 
 <h3>Übertrag eigene Bankkonten</h3>
-<p>Geld von einem eigenen Geschäftskonto auf ein anderes buchst du auf beiden Seiten mit «Übertrag eigenes Konto». Das Durchgangskonto steht danach auf <strong>0.00</strong>. Steht hier ein Saldo, fehlt eine Seite. Welches Konto das ist, steht im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»).</p>
+<p>Geld von einem eigenen Geschäftskonto auf ein anderes buchst du auf beiden Seiten mit dem Übertragskonto als <strong>Gegenkonto</strong>. Das Durchgangskonto steht danach auf <strong>0.00</strong>. Steht hier ein Saldo, fehlt eine Seite. Welches Konto das ist, steht im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»).</p>
 
 <h3>Vorsteuer ohne Beleg</h3>
 <p>So viele Buchungen hast du mit MWST-Code, aber ohne Beleg verbucht. Das ist erlaubt (unter dem eingestellten Betrag), aber dein Risiko bei einer MWST-Kontrolle. Die Zeile erscheint auch bei der MWST-Abrechnung als Hinweis; sie sperrt nichts.</p>

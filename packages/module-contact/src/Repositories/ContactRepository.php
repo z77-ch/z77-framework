@@ -156,14 +156,16 @@ class ContactRepository extends DoctrineRepository
      * The WHERE of {@see findBySearch()} / {@see countBySearch()}: the criteria AND-ed, one bound
      * value each; `LIKE … ESCAPE '!'` with the wildcards escaped (holds under
      * `NO_BACKSLASH_ESCAPES`, the contact.md rule). «Ort» matches the town or the zip of a MAIN
-     * address — a contact may hold several, any one counts. A role filter that names no contact
-     * at all (`onlyIds === []`) answers null: nothing matches, no query is needed.
+     * address — a contact may hold several, any one counts. The group filter keeps a member of ANY
+     * of the given groups (EXISTS — a contact in two of them is still one row). A role or group
+     * filter that names nothing at all (`onlyIds === []`, `groupIds === []`) answers null: nothing
+     * matches, no query is needed.
      *
      * @return array{0: string|null, 1: list<mixed>, 2: list<ParameterType|ArrayParameterType>}
      */
     private function searchWhere(ContactSearch $search): array
     {
-        if ($search->onlyIds === []) {
+        if ($search->onlyIds === [] || $search->groupIds === []) {
             return [null, [], []];
         }
         $where  = [];
@@ -208,6 +210,11 @@ class ContactRepository extends DoctrineRepository
         if ($search->exceptIds !== []) {
             $where[]  = 'c.id NOT IN (?)';
             $params[] = array_values(array_map('intval', $search->exceptIds));
+            $types[]  = ArrayParameterType::INTEGER;
+        }
+        if ($search->groupIds !== null) {
+            $where[]  = 'EXISTS (SELECT 1 FROM contact_group_member m WHERE m.contact_id = c.id AND m.contact_group_id IN (?))';
+            $params[] = array_values(array_map('intval', $search->groupIds));
             $types[]  = ArrayParameterType::INTEGER;
         }
 

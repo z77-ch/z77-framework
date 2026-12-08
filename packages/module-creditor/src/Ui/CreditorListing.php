@@ -13,6 +13,12 @@ use Z77\Shared\Listing\Parsers;
  * Bezahlt mit · Rechnungen. Name, UID and IBAN searched in the database
  * ({@see CreditorSearch}), sorted by name, 50 per page. On a narrow screen MWST and «Bezahlt mit» go
  * first (the invoice count with them), then UID and Konto.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08):
+ * «Kreditor» identifies the row and is FIXED; «Aktiv» is the row's switch, a leading cell (table
+ * rule 5b) — no column of the chooser (no id, not fixed). UID, IBAN, Konto, MWST, «Bezahlt mit» and
+ * «Rechnungen» are choosable. The list action and the switch's row answer render with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class CreditorListing
 {
@@ -24,13 +30,13 @@ final class CreditorListing
         return new ListDefinition(self::ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::search('f_name', 'Kreditor', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
+            Column::search('f_name', 'Kreditor', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_uid', 'UID', '9.5rem', null, Parsers::text(), priority: '2'),
             Column::search('f_iban', 'IBAN', 'minmax(12rem, 1.6fr)', null, Parsers::text()),
-            Column::plain('Konto', '5rem', priority: '2'),
-            Column::plain('MWST', '4.5rem', priority: '3'),
-            Column::plain('Bezahlt mit', 'minmax(6rem, 1fr)', priority: '3'),
-            Column::plain('Rechnungen', '6.5rem', numeric: true, priority: '3'),
+            Column::plain('Konto', '5rem', priority: '2', id: 'account'),
+            Column::plain('MWST', '4.5rem', priority: '3', id: 'vat'),
+            Column::plain('Bezahlt mit', 'minmax(6rem, 1fr)', priority: '3', id: 'paid_with'),
+            Column::plain('Rechnungen', '6.5rem', numeric: true, priority: '3', id: 'invoices'),
         ], 'name', self::LIMIT);
     }
 

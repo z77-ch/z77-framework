@@ -151,7 +151,7 @@
 </section>
 <section data-help-field="account_private">
 <h4>Privat (Privatbezug / Privateinlage)</h4>
-<p>Das Konto für Geld, das du privat aus dem Geschäft nimmst oder ins Geschäft einlegst. Unter Finanzen › Bankkonto buchst du eine Bankbewegung mit «Privat» auf dieses Konto. Kein Vorschlag — trag die Nummer aus deinem Kontenplan ein. Leer = «Privat» steht dort nicht zur Wahl.</p>
+<p>Das Konto für Geld, das du privat aus dem Geschäft nimmst oder ins Geschäft einlegst. Unter Finanzen › Bankkonto buchst du eine Bankbewegung eines rein geschäftlichen Bankkontos mit diesem Konto als «Gegenkonto» (es steht dort zuoberst, immer ohne MWST); bei einem Bankkonto «gemischt geführt» wird Privates nicht gebucht, sondern mit «Privat …» markiert. Kein Vorschlag — trag die Nummer aus deinem Kontenplan ein.</p>
 </section>
 <section data-help-field="account_bank_transfer">
 <h4>Übertrag eigene Bankkonten</h4>

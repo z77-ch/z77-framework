@@ -23,6 +23,8 @@
     <li><strong>Jahresübersicht abgelegt</strong>: die MWST-Jahresübersicht des Steuerjahres wurde unveränderbar ins Archiv gelegt; vorn öffnet das Symbol das abgelegte PDF. Angaben: der Stand, die Korrekturen und die Differenz Zahllast. Hat sich die Übersicht danach geändert, wird sie nochmals abgelegt — jede Ablage bleibt stehen, die neueste gilt.</li>
 </ul>
 <p>Fährt man mit der Maus über «Grund / Angaben», erscheint der ganze Text, bei mehreren bestätigten Warnungen jede einzeln.</p>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Zeit</strong> und <strong>Was</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="f_at">
 <h3>Zeit</h3>
 <p>Wann abgeschlossen, geöffnet, gebucht oder aufgehoben wurde. Suche: Tag (<code>15.11.2026</code>), Monat (<code>11.2026</code>) oder Jahr.</p>

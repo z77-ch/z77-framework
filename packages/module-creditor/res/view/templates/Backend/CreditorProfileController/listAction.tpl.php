@@ -5,7 +5,9 @@
  * `_row` (the switch answers with it in place, FETCH-ROW-001), searched by name, UID and IBAN in the
  * database. The whole list is a FETCH REGION (sort / page / search reload only it; a save in a
  * window opened from here reloads it). The action cell is empty — a creditor is made by the role
- * «Kreditor» in the contact editor. No CSS and no JavaScript of its own.
+ * «Kreditor» in the contact editor. «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan
+ * C3) at the header's left; `$definition` is the user's chosen one (`ColumnChoice::apply()`), handed
+ * to `_row`. No CSS and no JavaScript of its own.
  *
  * @var list<\Z77\Module\Creditor\Entities\CreditorProfile> $profiles
  * @var array<int, list<\Z77\Module\Creditor\Entities\CreditorIban>> $ibans  profile id → its IBANs
@@ -23,6 +25,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <h2 class="be-list__section-title">Kreditoren</h2>
             <span class="be-list__section-badge" title="Kreditoren"><?= $paging->total ?></span>

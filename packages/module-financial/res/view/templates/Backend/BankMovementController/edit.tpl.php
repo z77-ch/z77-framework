@@ -3,12 +3,16 @@
  * The WINDOW of one bank movement (ADR-061 stage C2; ADR-047, action row first — ADR-049). What it
  * offers follows the movement's state:
  *
- *   - «zu prüfen» / «privat»: the form «Geschäftlich buchen» — «Buchen als» (Konto · Privat ·
- *     Übertrag eigenes Konto), Gegenkonto (the chart as a `<datalist>`), MWST-Code, Text (from the
- *     movement), Beleg (a file). Where a PRIVATE pattern takes the movement the question of
- *     decision 8 stands in the form (««X» ist als privat gemerkt … Gibt es bei «X» auch Geschäftliches?» — «Ja — jedes Mal prüfen» / «Nein — nur diese Bewegung»,
- *     required). Beside «Buchen» in the action row: «Privat» with its three options («zu prüfen»),
- *     or «Zu prüfen» and «Muster aufheben» («privat»);
+ *   - «zu prüfen» / «privat»: the booking form — ONE field «Gegenkonto» (the chart as a
+ *     `<datalist>`; the private and the transfer account are entries of it, on a purely business
+ *     account at the top, on a mixed account the private account is left out — ADR-061 addendum
+ *     2026-12-08, no «Buchen als»), MWST-Code, Beleg (a file), Text (from the movement). Where a
+ *     PRIVATE pattern takes the movement the question of decision 8 stands in the form (««X» ist
+ *     als privat gemerkt … Gibt es bei «X» auch Geschäftliches?» — «Ja — jedes Mal prüfen» /
+ *     «Nein — nur diese Bewegung», required). Beside «Buchen» in the action row: «Privat …» on a
+ *     mixed account — a link that loads the confirmation `confirm-private` into this window (the
+ *     ONE place «Privat» is decided, with its options) —, or «Zu prüfen» and «Muster aufheben»
+ *     («privat»);
  *   - «geschäftlich» by a direct posting: the entry, its contra account, tax code and file —
  *     and «Buchung zurücknehmen»;
  *   - «geschäftlich» by a link of another module: what it is linked to.
@@ -29,18 +33,16 @@
  * @var \Z77\Module\Financial\Entities\BankPattern|null $keyPattern  the pattern of its key, whatever it says
  * @var string|null $question  the sentence of decision 8 (with $pattern)
  * @var bool $questionOpen  linked, private pattern, not answered yet
- * @var array{kind: string, contra: string, tax_code: string, text: string, flip: string} $form
+ * @var array{contra: string, tax_code: string, text: string, flip: string} $form
  * @var array<string, string> $errors  field → sentence; '' = the whole form
- * @var array<string, string> $notes  field → a line under it that is no error (a learned proposal naming a VAT account, dropped)
+ * @var array<string, string> $notes  field → a line under it that is no error (a learned proposal dropped: a locked VAT account, or the private account on a mixed account)
  * @var list<\Z77\Module\Financial\Entities\Account> $accounts
  * @var list<\Z77\Module\Vat\Entities\TaxCode> $taxCodes
- * @var array<string, string> $named  kind → the label of its configured account ('' = none)
  * @var string $csrfToken
  * @var bool   $window
  * @var string $origin
  * @var string $actionBase
  */
-use Z77\Module\Financial\Bank\BankPostingService;
 use Z77\Module\Financial\Repositories\BankMovementRepository;
 use Z77\Module\Financial\Ui\BankMovementListing;
 use Z77\Shared\Money\AmountFormat;
@@ -55,8 +57,8 @@ $flat       = static fn(string $text): string => trim((string) preg_replace('/\s
 $info       = $state === BankMovementRepository::STATE_NONE;
 $business   = $info || $state === BankMovementRepository::STATE_BUSINESS;
 $private    = $state === BankMovementRepository::STATE_PRIVATE;
-$title      = ($business ? 'Bewegung' : 'Geschäftlich buchen') . ' · ' . $movement->getBookingDate()->format('d.m.Y') . ' · ' . AmountFormat::of($movement->signedAmount());
-$fields     = ['kind', 'contra', 'tax_code', 'text', 'voucher', 'flip'];
+$title      = 'Bankbewegung · ' . $movement->getBookingDate()->format('d.m.Y') . ' · ' . AmountFormat::of($movement->signedAmount());
+$fields     = ['contra', 'tax_code', 'text', 'voucher', 'flip'];
 $invalidIds = array_values(array_map(static fn(string $f) => 'bank-movement-' . $f, array_filter($fields, static fn(string $f) => isset($errors[$f]))));
 $fieldError = static fn(string $name): string => isset($errors[$name])
     ? '<small class="be-form__field-error" data-z77-field-error>' . e($errors[$name]) . '</small>'
@@ -64,11 +66,6 @@ $fieldError = static fn(string $name): string => isset($errors[$name])
 $invalid    = static fn(string $name): string => isset($errors[$name]) ? 'true' : 'false';
 $hidden     = static fn(string $op): string => '<input type="hidden" name="csrf_token" value="' . e($csrfToken ?? '') . '"><input type="hidden" name="op" value="' . e($op) . '">'
     . ($window ? '<input type="hidden" name="_origin" value="' . e($origin ?? 'page') . '">' : '');
-$kinds      = [
-    BankPostingService::KIND_ACCOUNT  => 'Konto',
-    BankPostingService::KIND_PRIVATE  => 'Privat' . ($named[BankPostingService::KIND_PRIVATE] !== '' ? ' · ' . $named[BankPostingService::KIND_PRIVATE] : ''),
-    BankPostingService::KIND_TRANSFER => 'Übertrag eigenes Konto' . ($named[BankPostingService::KIND_TRANSFER] !== '' ? ' · ' . $named[BankPostingService::KIND_TRANSFER] : ''),
-];
 $contraName = '';
 foreach ($accounts as $account) {
     if ($account->getNumber() === $form['contra']) {
@@ -87,13 +84,14 @@ if ($business) {
 } else {
     $main  = ['op' => 'book', 'submit' => 'Buchen', 'kind' => 'confirm', 'extra' => $private
         ? $button('Zu prüfen', 'bank-movement-review') . ($pattern !== null ? $button('Muster aufheben', 'bank-movement-lift') : '')
-        : ($movement->getBankAccount()->isMixedUse() ? $button('Privat', 'bank-movement-private') : '')];   // «Privat» only on a mixed account (owner 2026-11-19)
+        // «Privat …» only on a mixed account (owner 2026-11-19): the confirmation of the list's selection, for this movement (addendum 2026-12-08)
+        : ($movement->getBankAccount()->isMixedUse() ? '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-private?mv[]=' . $id) . '" data-window-link data-movement-private>Privat …</a>' : '')];
 }
 ?>
 <div class="be-list"<?= $winAttr ?> data-movement-window="<?= e($state) ?>">
-    <?php if (!$business): ?>
-    <form method="post" action="<?= e($action) ?>" id="bank-movement-<?= $private ? 'review' : 'private' ?>"><?= raw($hidden($private ? 'review' : 'private')) ?></form>
-    <?php if ($private && $pattern !== null): ?>
+    <?php if ($private): ?>
+    <form method="post" action="<?= e($action) ?>" id="bank-movement-review"><?= raw($hidden('review')) ?></form>
+    <?php if ($pattern !== null): ?>
     <form method="post" action="<?= e($action) ?>" id="bank-movement-lift"><?= raw($hidden('lift')) ?></form>
     <?php endif; ?>
     <?php elseif ($questionOpen): ?>
@@ -149,15 +147,6 @@ if ($business) {
 
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label for="bank-movement-kind">Buchen als</label>
-                <select id="bank-movement-kind" name="kind" aria-invalid="<?= $invalid('kind') ?>">
-                    <?php foreach ($kinds as $key => $label): ?>
-                    <option value="<?= e($key) ?>"<?= $form['kind'] === $key ? ' selected' : '' ?>><?= e($label) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?= raw($fieldError('kind')) ?>
-            </div>
-            <div class="be-form__field" data-z77-field-wrapper>
                 <label for="bank-movement-contra">Gegenkonto</label>
                 <input type="text" id="bank-movement-contra" name="contra" list="bank-movement-accounts" value="<?= e($form['contra']) ?>" inputmode="numeric" aria-invalid="<?= $invalid('contra') ?>">
                 <?php if ($contraName !== ''): ?><small class="be-form__resolved"><?= e($contraName) ?></small><?php endif; ?>
@@ -192,16 +181,6 @@ if ($business) {
                     <label class="be-choice"><input type="radio" class="be-choice__input" name="flip" value="no"<?= $form['flip'] === 'no' ? ' checked' : '' ?>> <span class="be-choice__label"><?= e(\Z77\Module\Financial\Bank\BankMovementStates::ANSWER_NO) ?></span></label>
                 </span>
                 <?= raw($fieldError('flip')) ?>
-            </div>
-            <?php endif; ?>
-            <?php if (!$private && $movement->getBankAccount()->isMixedUse()): ?>
-            <div class="be-form__field be-form__field--full" data-movement-private-options>
-                <span id="bank-movement-private-label">Privat</span>
-                <span role="group" aria-labelledby="bank-movement-private-label">
-                    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="only_this" value="1" form="bank-movement-private"> <span class="be-choice__label">nur diese Bewegung</span></label>
-                    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="near_amount" value="1" form="bank-movement-private"> <span class="be-choice__label">nur bei ähnlichem Betrag</span></label>
-                    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="near_day" value="1" form="bank-movement-private"> <span class="be-choice__label">nur um den <?= (int) $movement->getBookingDate()->format('j') ?>. des Monats</span></label>
-                </span>
             </div>
             <?php endif; ?>
         </div>

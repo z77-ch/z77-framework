@@ -339,3 +339,42 @@ MWST-Konto — die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.»), a
 naming one is dropped with «MWST-Konto 2200 nicht mehr wählbar — für die Zahlung an die ESTV das
 Abrechnungskonto 2201.» under the field. «Locked» follows the lock of ADR-042 addendum 2,
 point 7: from «Abrechnung ab» to «Abrechnung bis» of a liable mandator.)*
+
+## Addendum 2026-12-08 — the booking window: one contra account, «Privat» in one place (owner)
+
+Owner, 2026-12-08, on the window «Geschäftlich buchen …» of a mixed account: «bankspesen sind viel
+einfach hier im abgleich zu buchen, auch kleinspesen wie dieser postbeleg der vielleicht nicht mehr
+existiert. aber jetzt kann ich das gar nicht buchen bauchen als und gegenkonto ist verwirrend» —
+and «ja, ADR so ergänzen». Decision 14 STAYS (the bank account books «Aufwand an Bank» by an
+explicit act); what changes is the window. Analysis: `docs/temp/bank-booking-dialog-analysis-2026-12-08.md`
+(a gitignored draft). Found: the window showed the select «Buchen als» (Konto · Privat · Übertrag eigenes
+Konto) AND the field «Gegenkonto» at once; with «Übertrag» chosen the typed contra account was
+ignored without a word; «Privat» stood three times (the button, an option of the select, the
+pattern checkboxes of the button).
+
+1. **«Buchen als» is dropped.** The window has ONE field «Gegenkonto». The private account and the
+   transfer clearing account (decision 17) are ordinary entries of its list — on a purely business
+   account at the top; the postings they make are unchanged, without VAT (the server checks it at
+   the account, not at a mode).
+2. **«Privat» in one place:** the button «Privat …» opens the small confirmation that exists for the
+   multiple selection — «nur diese Bewegung» or the pattern («alle von <Gegenpartei>, auch
+   künftige», narrowed by a similar amount / the day of the month). The pattern checkboxes leave
+   the booking form.
+3. **On a mixed account** a posting against the private account is refused, the message points to
+   «Privat …» — this enforces decision 22 (private movements are never booked); a posting against
+   the transfer clearing account there is left as is until the fiduciary is asked (decision 17).
+4. The window's title names the movement («Bankbewegung · <Datum> · <Betrag>»); explanations go
+   into the help field sections «Gegenkonto» and «Privat» (backend-screen.md §5).
+
+No migration, no JavaScript.
+
+*(Built 2026-12-08: `BankPostingService::post()` takes the contra account only — no kind; the rules
+of the two named accounts sit at the account (`contraAccount()`: no tax code; the private account on
+a mixed account refused, `mixed-private`, «Nicht gebucht: 2850 ist das Privatkonto — auf einem
+gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.»). The «Gegenkonto» list puts
+the two first on a purely business account and leaves the private one out on a mixed account; a
+learned proposal naming it is dropped there with one line. «Privat …» loads `confirm-private` for
+the one movement into the same window, which asks «alle von …, auch künftige» (preselected, as
+before) or «nur diese Bewegung» and the two narrowings. Built in parallel with C3 (shared files
+edited in place). Not built: a refusal of the transfer clearing account on a mixed account (to ask
+the fiduciary). Details: [`bank.md`](../topics/bank.md) «The movement window since 2026-12-08».)*

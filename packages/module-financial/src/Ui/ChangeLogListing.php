@@ -16,6 +16,11 @@ use Z77\Shared\Listing\Parsers;
  * window) · Zeitpunkt · Nr. · Art · Text · Wer — four of them searched in the
  * database, strictly parsed; newest change first, 50 per page. The extra
  * `all` is «Alle Jahre» of the year selection at the top of the rail.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): a change is identified
+ * by when it happened and which entry it changed — «Zeitpunkt» and «Nr.» are FIXED; Art (`kind`),
+ * Text and Wer are choosable. The controller renders with `ColumnChoice::apply(definition())`; this
+ * method stays pure.
  */
 final class ChangeLogListing
 {
@@ -27,9 +32,9 @@ final class ChangeLogListing
     {
         return new ListDefinition(self::ID, [
             Column::slot('Änderung öffnen'),
-            Column::search('f_at', 'Zeitpunkt', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true),
-            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, inputMode: 'numeric'),
-            Column::plain('Art', '6rem', priority: '2'),
+            Column::search('f_at', 'Zeitpunkt', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, inputMode: 'numeric', fixed: true),
+            Column::plain('Art', '6rem', priority: '2', id: 'kind'),
             Column::search('f_text', 'Text', 'minmax(10rem, 2fr)', 'text', Parsers::text()),
             Column::search('f_who', 'Wer', '8rem', 'who', Parsers::text(), priority: '3'),
         ], 'at', self::LIMIT, ['all' => ['', '1']]);

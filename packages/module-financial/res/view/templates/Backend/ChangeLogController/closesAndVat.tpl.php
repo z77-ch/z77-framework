@@ -15,6 +15,10 @@
  *     (every confirmed warning) in the title;
  *   - the whole list is a FETCH REGION: sort / page / search reload only this part.
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left;
+ * `$definition` is the chosen one (`ColumnChoice::apply()`), the cell of every CHOOSABLE column is
+ * wrapped in `$definition->shows('…')` (fixed: the voucher slot, Zeit, Was).
+ *
  * @var list<array{kind: string, label: string, badge: string, at: string, who: string, subject: string, subjectHref: string, reason: ?string, info: string, title: string, voucher: ?string, voucherLabel: string}> $rows
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
@@ -31,6 +35,7 @@ $allYears   = $state->flag('all');
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">
                 Abschlüsse und MWST
@@ -56,10 +61,16 @@ $allYears   = $state->flag('all');
                         <span class="be-list__cell"><?php if ($row['voucher'] !== null): ?><a class="be-icon-btn" href="<?= e($row['voucher']) ?>" target="_blank" rel="noopener" data-no-pending title="<?= e($row['voucherLabel']) ?>" aria-label="<?= e($row['voucherLabel']) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-file-text"/></svg></a><?php endif; ?></span>
                         <?php endif; ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_at')) ?>" data-field="at"><?= e($row['at']) ?></label>
+                        <?php if ($definition->shows('f_who')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_who')) ?>" data-priority="3" data-field="who"><?= e($row['who']) ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_what')) ?>" data-field="what"><span class="badge <?= e($row['badge']) ?>"><?= e($row['label']) ?></span></label>
+                        <?php if ($definition->shows('f_subject')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-field="subject"><?php if ($row['subjectHref'] !== ''): ?><a href="<?= e($row['subjectHref']) ?>"><?= e($row['subject']) ?></a><?php else: ?><?= e($row['subject']) ?><?php endif; ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('detail')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="detail"<?= $row['title'] !== '' ? ' title="' . e($row['title']) . '"' : '' ?>><?php if ($row['reason'] !== null): ?>«<?= e($row['reason']) ?>»<?php endif; ?><?php if ($row['info'] !== ''): ?><?= $row['reason'] !== null ? ' ' : '' ?><small class="be-list__cell--muted"><?= $row['reason'] !== null ? '· ' : '' ?><?= e($row['info']) ?></small><?php endif; ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

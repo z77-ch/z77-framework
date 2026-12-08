@@ -4,7 +4,9 @@
 against the code (§10). Q1–Q4 DECIDED by the owner without a board (2026-12-08: «ja zu allen
 vier» — all four recommendations of §9). C0 (the board) SKIPPED — the owner decided without it.
 **C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests owed, see C1). **C2 BUILT
-2026-12-08** (documents, Faktura-Journal, orders, order statuses, articles; tests owed, see C2). C3–C4 open.
+2026-12-08** (documents, Faktura-Journal, orders, order statuses, articles; tests owed, see C2). **C3
+BUILT 2026-12-08** (creditors, creditor journal, bank, change log, journal report, VAT entries, receipts;
+tests owed, see C3). C4 open.
 **Date:** 2026-12-08
 **Owner decision (2026-12-08), verbatim:** «2. find ich super das wäre genau das was man braucht
 bei allen listen, man wählt was man sehen möchte perfekt. das wäre eine regel mehr».
@@ -423,6 +425,57 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
 - **Screenshots:** `kreditoren/liste`, `kreditorenjournal/liste`, `belegjournal/liste`,
   `bank/bewegungen`.
 - **Estimate:** 1½ days. May be split per module; each part ships alone.
+- **Status: BUILT 2026-12-08** (no harness run — the owner decides; owed: `listing` seconds,
+  `module-receipt` ≈ 8 min, `module-financial` ≈ 9 min, `financial-bank` ≈ 14 min,
+  `financial-close-protocol` and `financial-vat-return-ledger` (not measured here), and
+  `module-creditor` 24–27 min paid with the ONE long run after ui-patterns K6). Fixed per list
+  (Q2: the identifying columns, plus the cells no choice may hide); the «Aktiv» switch is the
+  leading cell (table rule 5b), neither offered nor counted:
+  - creditors (`creditor-find`): «Kreditor»; UID · IBAN · Konto (`account`) · MWST (`vat`) ·
+    Bezahlt mit (`paid_with`) · Rechnungen (`invoices`) choosable;
+  - creditor journal, «Im Journal» / «Gesperrt» (`creditor-journal-find`, one choice for both tabs,
+    Q4): «Kreditor», «Rechnungs-Nr.» and **«Zustand»** fixed (it carries «zu prüfen» / «Doppel?» —
+    what blocks the posting, as «Hinweis» in C2); Datum · fällig (`due`) · Betrag · Konto · MWST ·
+    bezahlt am (`paid_on`) · Erkannt (`recognized`) choosable; «Verbuchte Journale»
+    (`creditor-journal-posted`): «Verbucht» fixed, von · Rechnungen · Total choosable; «Nicht
+    eingelesen» (`creditor-journal-intake`) has no data column with an id — the chooser stays away
+    (fewer than three choosable), the list still goes through `apply()` (the scan);
+  - bank accounts (`bank-account`): «Bezeichnung»; IBAN · Konto · Kontoauszug choosable;
+  - movements (`bank-movement`): «Datum», «Text»; Betrag · FW (`foreign_amount`) · Stand
+    (`status`, mixed accounts only — the filter key is `state`) · Zuordnung (`assignment`) · Saldo
+    (`balance`) choosable;
+  - change log (`change-log-find`): «Zeitpunkt», «Nr.»; Art (`kind`) · Text · Wer choosable;
+    «Abschlüsse und MWST» (`close-protocol-find`): «Zeit», «Was»; Wer · Betrifft · Grund / Angaben
+    (`detail`) choosable;
+  - journal report (`journal-report-find`): «Nr.», «Text» (it carries the total's label); Datum ·
+    Konto · MWST (`vat`) · Soll · Haben (`credit`) choosable — the entry, line and total rows each
+    render only the shown cells; the PDF keeps every column;
+  - VAT entries (`vat-return-entries`): «Nr.», «Text»; Datum · Konto (`ledger_account` — the
+    filter key is `account`) · Code · Satz · Umsatz · Steuer · Herkunft (`source` — the filter key
+    is `origin`) choosable;
+  - Belegjournal (`receipt-journal-find`): «Datum», «Text», **«Zustand»** fixed; Betrag · Soll ·
+    Haben · MWST · Vorlage · Bezahlt mit · Erfasst von choosable; «Verbuchte Journale»
+    (`receipt-journal-posted`): «Verbucht» fixed;
+  - receipt templates (`receipt-template`) and payment methods (`payment-method`): «Name» fixed.
+
+  Beyond the plan: (1) the single-row places of §5 (creditor, bank account, receipt template,
+  payment method) pass the CHOSEN definition to `_row`, and the bank account / master data `_row`
+  take the region from it instead of building `…Listing::definition()` themselves. (2) The scan
+  (`tests/listing.php` E9) now strips comments before it looks (a docblock may name
+  `…Listing::definition()`), also catches `MasterDataListing::templates()` / `paymentMethods()`,
+  scans every template of an adopter that renders `partials/listColumns`, and requires the ten C3
+  controllers by name. (3) The chooser's form carries the session CSRF token
+  (`partials/csrfField`): the harness doubles of `CsrfService` that render these lists got
+  `getToken()` (module-creditor's `$useJournal`, module-financial's `$wireDi`,
+  financial-close-protocol, financial-vat-return-ledger). (4) The journal report PDF reads its state
+  through `apply()` too — a hidden column's search no longer narrows the PDF either, while the PDF
+  still prints every column (owner 2026-12-08, §9). Harness sections: module-creditor SP, financial-bank SP,
+  module-financial SP, financial-close-protocol S14, financial-vat-return-ledger F11b, module-receipt
+  SP1–SP3. Screenshots kept outside the repository (keys `kreditoren/liste`,
+  `kreditorenjournal/{liste,verbucht}`, `bankkonten/liste`, `bank/bewegungen`,
+  `aenderungsprotokoll/{liste,abschluesse}`, `auswertungen/journal`, `belegjournal/{liste,verbucht}`,
+  `belegvorlagen/liste`, `zahlungsarten/liste`, each `-spalten` open); the VAT entries are not
+  reachable in the demo (no VAT method set) — not shot.
 
 ### C4 — contacts, mailing, newsletter, app users
 
@@ -469,6 +522,10 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
 - **Preferences are saved as a whole** (`savePreferences()` writes the user's whole map): two
   saves of the same user in the same moment — the last one wins. As today for palette and font;
   accepted.
+- **The journal report PDF and a hidden column (C3, DECIDED owner 2026-12-08):** the PDF keeps
+  printing every column — «journal pdf ist einfach 7 spalten da macht das ausschalten fast keinen
+  sinn». The PDF reads the list's state through `ColumnChoice::apply()`, so the search of a hidden
+  column narrows neither the list nor the PDF; the paper itself is not trimmed to the chosen set.
 - **Help texts that name columns** stay true (they describe the default set); each stage adds one
   sentence to the list's help, the explanation lives once in `Guide/lists.help`.
 

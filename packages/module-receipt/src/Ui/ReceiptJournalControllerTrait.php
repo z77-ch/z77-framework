@@ -29,6 +29,7 @@ use Doctrine\DBAL\Exception\RetryableException,
     Z77\Module\Receipt\Services\ReceiptRetention,
     Z77\Module\Receipt\Services\ReceiptTemplateService,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
@@ -146,7 +147,8 @@ trait ReceiptJournalControllerTrait
         $request    = DI::getRequest();
         $fetch      = ListDefinition::isFetch($request);
         $currency   = ReceiptFields::currency();
-        $definition = ReceiptJournalListing::definition($currency);
+        // The user's column choice («Spalten», table rule 7) — each tab is its own list with its own choice.
+        $definition = ColumnChoice::apply(ReceiptJournalListing::definition($currency));
         $state      = $definition->readRequest($request);
         $view       = $state->extra('view');
         $pending    = $this->receiptJournal()->pending();
@@ -175,7 +177,7 @@ trait ReceiptJournalControllerTrait
             } catch (\Throwable $e) {
                 error_log('receipt retention backfill: ' . get_class($e) . ': ' . $e->getMessage());
             }
-            $posted      = ReceiptJournalListing::postedDefinition();
+            $posted      = ColumnChoice::apply(ReceiptJournalListing::postedDefinition());
             $postedState = $posted->readRequest($request);
             $total       = $this->receiptPosting()->countProtocols();
             $paging      = $postedState->paging($total);

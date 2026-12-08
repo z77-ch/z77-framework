@@ -10,7 +10,10 @@
  *   - Kreditor (the contact's name), UID, IBAN (the first, «+ n» more; QR-IBAN marked), Konto, MWST
  *     («ohne» for «ohne MWST»), «Bezahlt mit» — the defaults, «—» while not decided;
  *   - «Rechnungen»: how many invoices of the Kreditorenjournal name it (a creditor with invoices is
- *     deactivated, never removed).
+ *     deactivated, never removed);
+ *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column
+ *     choice («Spalten», table rule 7): the list and the switch's row answer both hand the chosen
+ *     definition (`ColumnChoice::apply()`); «Kreditor» is fixed, the switch is a leading cell.
  *
  * @var \Z77\Module\Creditor\Entities\CreditorProfile $profile
  * @var list<\Z77\Module\Creditor\Entities\CreditorIban> $ibans
@@ -41,13 +44,25 @@ $method     = $profile->getDefaultPaymentMethodCode();
                         </span>
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($definition->region()) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><strong><?= e($name) ?></strong><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></label>
+                        <?php if ($definition->shows('f_uid')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_uid')) ?>" data-priority="2"><?= $profile->getUid() !== null ? e($profile->getUid()) : '<span class="be-list__cell--muted">—</span>' ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_iban')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_iban')) ?>">
                             <?php if ($first === null): ?><span class="be-list__cell--muted">keine IBAN</span><?php else: ?><?= e(Iban::format($first->getIban())) ?><?= $first->isQrIban() ? ' <span class="badge badge--success">QR</span>' : '' ?><?= count($ibans) > 1 ? ' <small class="be-list__cell--muted">+ ' . (count($ibans) - 1) . '</small>' : '' ?><?php endif; ?>
                         </label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('account')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($profile->getDefaultAccount() ?? '—') ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('vat')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $profile->isDefaultWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($profile->getDefaultTaxCode() ?? '—') . ($profile->isDefaultTaxOnly() && $profile->getDefaultTaxCode() !== null ? ' <small class="be-list__cell--muted">nur Steuer</small>' : '') ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('paid_with')): ?>
                         <span class="be-list__cell" data-priority="3"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">—</span>' ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('invoices')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3"><?= (int) ($invoices ?? 0) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>

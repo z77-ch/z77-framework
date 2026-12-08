@@ -18,6 +18,13 @@ use Z77\Shared\Listing\Parsers;
  * sort, search and paging; the extra `state` is the view (ADR-061 stage C2): `review` «Zu prüfen»
  * · `business` «Geschäftlich» · `private` «Privat» — absent = «Alle». The selection column is the
  * rows' checkbox for «Privat …» ({@see SELECTION}, «alle» in the head).
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3): a movement has no
+ * number — «Datum» and «Text» identify it and are FIXED; Betrag, FW (`foreign_amount`), Stand
+ * (`status` — never `state`: that is the view's extra, which hiding the column would drop from the
+ * address), Zuordnung (`assignment`) and Saldo (`balance`) are choosable — one choice for every
+ * account, mixed or not («Stand» exists only on a mixed one). The controller renders with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class BankMovementListing
 {
@@ -43,14 +50,14 @@ final class BankMovementListing
     {
         $columns = array_merge($mixed ? [Column::checkAll(self::SELECTION)] : [], [
             Column::slot('Stand'),
-            Column::search('f_date', 'Datum', '7rem', 'date', Parsers::dateRange(), descendingFirst: true),
-            Column::search('f_text', 'Text', 'minmax(12rem, 3fr)', null, Parsers::text()),
+            Column::search('f_date', 'Datum', '7rem', 'date', Parsers::dateRange(), descendingFirst: true, fixed: true),
+            Column::search('f_text', 'Text', 'minmax(12rem, 3fr)', null, Parsers::text(), fixed: true),
             Column::search('f_amount', 'Betrag', '8rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
             // «FW» = Fremdwährung (owner 2026-11-19, was «Original»): the instructed amount of a foreign purchase.
-            Column::plain('FW', '8rem', numeric: true, priority: '2'),
-        ], $mixed ? [Column::plain('Stand', '7rem')] : [], [
-            Column::plain('Zuordnung', 'minmax(8rem, 1.5fr)', priority: '2'),
-            Column::plain('Saldo', '8rem', numeric: true, priority: '3'),
+            Column::plain('FW', '8rem', numeric: true, priority: '2', id: 'foreign_amount'),
+        ], $mixed ? [Column::plain('Stand', '7rem', id: 'status')] : [], [
+            Column::plain('Zuordnung', 'minmax(8rem, 1.5fr)', priority: '2', id: 'assignment'),
+            Column::plain('Saldo', '8rem', numeric: true, priority: '3', id: 'balance'),
         ]);
 
         return new ListDefinition(self::ID, $columns, 'date', self::LIMIT, ['account' => '/^[a-z][a-z0-9-]{1,15}$/', 'state' => '/^(' . implode('|', BankMovementRepository::STATES) . ')$/']);

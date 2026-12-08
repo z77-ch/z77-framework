@@ -19,6 +19,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -67,7 +68,7 @@ trait PaymentMethodControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = MasterDataListing::paymentMethods();
+        $definition = ColumnChoice::apply(MasterDataListing::paymentMethods());   // the user's column choice (table rule 7)
         $state      = $definition->readRequest($request);
         $rows       = $this->paymentMethods()->all();
         if ($state->descending) {
@@ -193,6 +194,8 @@ trait PaymentMethodControllerTrait
             'row'        => $method,
             'usage'      => $this->paymentMethodUsage()[$method->getCode()] ?? 0,
             'choices'    => new ReceiptChoices($this->em()),
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(MasterDataListing::paymentMethods()),
             'actionBase' => $this->paymentMethodBase(),
         ]);
     }

@@ -1,14 +1,18 @@
 <?php
 /**
- * «Privat …» for the rows ticked in the list «Bewegungen» (ADR-061 stage C2) — a WINDOW (the
- * selection bar's GET form opens it; without the script a page): the movements compactly (date,
- * text, amount, state), the answer in the action row. The POST carries the selection as hidden
- * `mv[]`; each movement is marked as the single «Privat» does — the pattern where it has one
- * (`BankMovementStates::markPrivateMany()`); a «geschäftlich» one is left and counted in the
- * answer. Labels only; bank text goes through `e()`.
+ * «Privat …» — the ONE place a movement is set private (ADR-061 stage C2; addendum 2026-12-08) —
+ * a WINDOW: the selection bar's GET form opens it for the ticked rows, the movement window's
+ * «Privat …» loads it for its one movement (without the script a page). The movements compactly
+ * (date, text, amount, state), the answer in the action row. The POST carries them as hidden
+ * `mv[]`. For ONE movement whose key can carry a pattern (`$scopeLabel`) it asks «alle von …,
+ * auch künftige» — narrowed by «nur bei ähnlichem Betrag» / «nur um den N. des Monats» — or «nur
+ * diese Bewegung» (`BankMovementStates::markPrivate()`); several are marked each as its pattern
+ * says (`markPrivateMany()`), a «geschäftlich» one is left and counted in the answer. Labels only
+ * — the help section «Privat» explains (`data-help-key="private"`); bank text goes through `e()`.
  *
  * @var list<\Z77\Module\Financial\Entities\BankMovement> $movements
  * @var array<int, string> $states  movement id → its state
+ * @var string|null $scopeLabel  ONE movement: the name of the pattern «Privat» would confirm; null = nothing to ask
  * @var string $csrfToken
  * @var bool   $window
  * @var string $origin
@@ -59,6 +63,25 @@ $winAttr    = $window ? ' data-window="bank-movement-private" data-window-entity
             </div></div>
             <?php endforeach; ?>
         </div>
+        <?php if (($scopeLabel ?? null) !== null): ?>
+        <?php $day = (int) $movements[0]->getBookingDate()->format('j'); ?>
+        <div class="be-form__grid" data-private-scope>
+            <div class="be-form__field be-form__field--full">
+                <span id="bank-private-scope-label">Privat</span>
+                <span role="radiogroup" aria-labelledby="bank-private-scope-label">
+                    <label class="be-choice"><input type="radio" class="be-choice__input" name="only_this" value="0" checked data-help-key="private"> <span class="be-choice__label">alle von «<?= e($scopeLabel) ?>», auch künftige</span></label>
+                    <label class="be-choice"><input type="radio" class="be-choice__input" name="only_this" value="1" data-help-key="private"> <span class="be-choice__label">nur diese Bewegung</span></label>
+                </span>
+            </div>
+            <div class="be-form__field be-form__field--full">
+                <span id="bank-private-narrow-label">Muster einschränken</span>
+                <span role="group" aria-labelledby="bank-private-narrow-label">
+                    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="near_amount" value="1" data-help-key="private"> <span class="be-choice__label">nur bei ähnlichem Betrag</span></label>
+                    <label class="be-choice"><input type="checkbox" class="be-choice__input" name="near_day" value="1" data-help-key="private"> <span class="be-choice__label">nur um den <?= $day ?>. des Monats</span></label>
+                </span>
+            </div>
+        </div>
+        <?php endif; ?>
         <?php endif; ?>
     </form>
 </div>

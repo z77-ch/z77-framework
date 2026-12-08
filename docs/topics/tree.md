@@ -36,7 +36,8 @@ prototype consumer; module-article's `ProductGroup` (Doctrine, 2026-10-14 — th
 relation, so it reads `getParentId()` and moves through its own `moveUnder()`) and module-dms's
 `Folder` (File-backed, `TreeNodeTrait`, a single forest) are the others, and module-contact's
 `ContactGroup` (Doctrine, 2026-12-07 — the `ProductGroup` shape, a contact in SEVERAL groups through
-the link entity `ContactGroupMember`, `contact.md`); the import applier uses
+the link entity `ContactGroupMember`, `contact.md`; its hub-tree screen, the dialog's tree of
+checkboxes and the list filter «Gruppe ▾» built 2026-12-08, ui-patterns K4); the import applier uses
 `nextSortKey()` to place an imported tree node. Future self-referential tree entities (account groups, …) plug in the same way.
 
 - **Naming convention.** An entity that is itself a tree declares it via

@@ -31,7 +31,8 @@
  *     form with CSRF, no script; a titled leading cell — the «Aktiv» switch — neither listed
  *     nor counted); the SOURCE SCAN — every list that renders the chooser
  *     builds its definition through `ColumnChoice::apply()` in its controller trait (also
- *     where a single row is rendered alone) and wraps its cells in `shows()`.
+ *     where a single row is rendered alone) and wraps its cells in `shows()` — the stage C1,
+ *     C2 and C3 lists by name.
  *
  * Run: php tests/listing.php
  */
@@ -327,29 +328,37 @@ check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (tabl
 // ADR-047). A forgotten one gives a row with more cells than the head. `->region()` / `::ID` name
 // the list only and are allowed bare. A list with a second definition (the Faktura-Journal's
 // `postedDefinition()`, C2) is held to the same rule; the list and row TEMPLATES must not build a
-// definition of their own either (they render the one handed to them).
+// definition of their own either (they render the one handed to them). Stage C3: a list may live
+// in a partial or a second template of its controller (`_journal`, `_list`, `closesAndVat`, `journal`,
+// `entries`) — every template that renders the chooser is scanned with `listAction` / `_row`; and the
+// receipt master data build theirs with `MasterDataListing::templates()` / `::paymentMethods()`.
+// The code is read without its comments: a docblock may name `{@see …Listing::definition()}`.
+$codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
 foreach (glob($pkgDir . '/*/res/view/templates/Backend/*Controller/*.tpl.php') ?: [] as $tpl) {
     if (str_contains((string) file_get_contents($tpl), "partials/listColumns")) {
-        $adopters[dirname($tpl)] = true;
+        $adopters[dirname($tpl)][] = $tpl;
     }
 }
-$scan = [];
-$paren = '\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)';
-foreach (array_keys($adopters) as $dir) {
+$scan    = [];
+$paren   = '\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)';
+$defCall = '\w+Listing::(?:\w*[dD]efinition|templates|paymentMethods)';
+foreach ($adopters as $dir => $listTpls) {
     $controller = basename($dir);
     $package    = dirname($dir, 5);
     $trait      = glob($package . '/src/Ui/' . $controller . 'Trait.php')[0] ?? null;
-    $src        = $trait !== null ? (string) file_get_contents($trait) : '';
-    $strip      = ['/ColumnChoice::apply\(\s*\w+Listing::\w*[dD]efinition' . $paren . '\s*\)/', '/\w+Listing::\w*[dD]efinition' . $paren . '\s*->\s*region\(\)/'];
+    $src        = $trait !== null ? $codeOf((string) file_get_contents($trait)) : '';
+    $strip      = ['/ColumnChoice::apply\(\s*' . $defCall . $paren . '\s*\)/', '/' . $defCall . $paren . '\s*->\s*region\(\)/'];
     $bare       = preg_replace($strip, '', $src);
-    $rows       = implode('', array_map('file_get_contents', glob($dir . '/{listAction,_row}.tpl.php', GLOB_BRACE) ?: []));
-    $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/\w+Listing::\w*[dD]efinition\(/', (string) $bare)
-        && str_contains($rows, '->shows(') && !preg_match('/\w+Listing::\w*[dD]efinition\(/', (string) preg_replace($strip, '', $rows));
+    $rows       = implode('', array_map(static fn(string $f): string => $codeOf((string) file_get_contents($f)), array_unique([...$listTpls, ...(glob($dir . '/{listAction,_row}.tpl.php', GLOB_BRACE) ?: [])])));
+    $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/' . $defCall . '\(/', (string) $bare)
+        && str_contains($rows, '->shows(') && !preg_match('/' . $defCall . '\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2)',
-    array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController'], array_keys($scan)) === []
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3)',
+    array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
+        'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
+        'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController'], array_keys($scan)) === []
     && !in_array(false, $scan, true));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 

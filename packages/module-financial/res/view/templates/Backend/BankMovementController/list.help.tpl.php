@@ -16,14 +16,14 @@ $from = isset($voucherFrom) ? AmountFormat::of($voucherFrom) . ' ' . $voucherFro
 <h3>Die drei Stände</h3>
 <ul>
     <li><strong>zu prüfen</strong> — noch nicht entschieden. Das ist deine Arbeitsliste (oben «Zu prüfen»).</li>
-    <li><strong>geschäftlich</strong> — die Bewegung gehört zu einer Rechnung oder Zahlung (Spalte «Zuordnung»), oder du hast sie hier mit «Geschäftlich buchen» verbucht.</li>
+    <li><strong>geschäftlich</strong> — die Bewegung gehört zu einer Rechnung oder Zahlung (Spalte «Zuordnung»), oder du hast sie hier mit «Buchen» verbucht.</li>
     <li><strong>privat</strong> — du hast sie als privat gemerkt. Private Bewegungen werden nie verbucht.</li>
 </ul>
 <h3>Privat merken</h3>
-<p>Öffne eine Bewegung (Symbol links) und wähle <strong>Privat</strong> — oder kreuze mehrere an und wähle über der Liste <strong>Privat …</strong>. z77 merkt sich dabei den <strong>Empfänger oder das Geschäft</strong>: alle Bewegungen desselben Geschäfts sind damit privat, auch die künftigen. Einmal «Privat» beim Lebensmittelladen genügt.</p>
+<p>Öffne eine Bewegung (Symbol links) und wähle <strong>Privat …</strong> — oder kreuze mehrere an und wähle über der Liste <strong>Privat …</strong>. z77 merkt sich dabei den <strong>Empfänger oder das Geschäft</strong>: alle Bewegungen desselben Geschäfts sind damit privat, auch die künftigen. Einmal «Privat» beim Lebensmittelladen genügt.</p>
 <p>Eine <strong>Rechnung geht vor</strong>: findet eine Lieferantenrechnung ihre Zahlung bei einem Geschäft, das du als privat gemerkt hast, ist diese Bewegung geschäftlich. Über der Liste steht dann ein roter Hinweis — mit «Entscheiden …» sagst du, ob das Geschäft künftig geprüft werden soll.</p>
 <p>Eine <strong>Sammelgutschrift von QR-Zahlungen</strong> auf dem Konto der Zahlungseingänge lässt sich nicht privat setzen: das sind Kundenzahlungen. Zugeordnet werden sie unter Debitoren › Zahlungseingänge mit «Bankabgleich …».</p>
-<h3>Geschäftlich buchen</h3>
+<h3>Buchen</h3>
 <p>Für Bewegungen ohne Rechnung im Kreditorenjournal — Bankspesen, Zinsen, ein Einkauf mit Karte, ein Privatbezug: Bewegung öffnen, Gegenkonto wählen, <strong>Buchen</strong>. Die Einzelheiten stehen in der Hilfe des Fensters. Eine falsche Buchung nimmst du im selben Fenster mit «Buchung zurücknehmen» wieder zurück.</p>
 <p>Mit MWST-Code und ab <?= e($from) ?> braucht die Buchung einen <strong>Beleg</strong> (PDF oder Foto).</p>
 <h3>Abgleich …</h3>
@@ -41,6 +41,8 @@ $from = isset($voucherFrom) ? AmountFormat::of($voucherFrom) . ' ' . $voucherFro
 </ul>
 <h3>Die Liste «Bewegungen»</h3>
 <p>Eine Zeile pro Buchung der Bank, die neuste zuoberst. Im Kopf steht, bis wann eingelesen ist und der Saldo an diesem Tag. Oben wechselst du zwischen <strong>Alle</strong>, <strong>Zu prüfen</strong>, <strong>Geschäftlich</strong> und <strong>Privat</strong>. Gibt es mehrere Bankkonten mit Kontoauszug, wählt man das Konto oben in der Schiene.</p>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; die Auswahl gilt für alle Bankkonten. <strong>Datum</strong> und <strong>Text</strong> bleiben immer, ebenso Auswahl und Symbol am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="f_date">
 <h3>Datum</h3>
 <p>Das <strong>Buchungsdatum der Bank</strong>. Bei Kartenzahlungen steht das Datum des Einkaufs im Text. Suchen: ein Tag (30.03.2026), ein Monat (03.2026) oder ein Jahr (2026).</p>

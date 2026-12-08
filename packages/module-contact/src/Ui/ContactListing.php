@@ -4,6 +4,7 @@ namespace Z77\Module\Contact\Ui;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
 use Z77\Module\Contact\Repositories\ContactSearch;
+use Z77\Module\Contact\Services\ContactGroupTree;
 use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Listing\ListState;
@@ -17,10 +18,12 @@ use Z77\Shared\Listing\Parsers;
  * addresses, owner open point 7) · E-Mail (search) · Telefon (search). Sorted by name, 50 per
  * page. No search field: searching is per column (table rule 4).
  *
- * Two toolbar filters (table rule 6), list extras: `active` — «Aktive» (the default) ·
+ * Three toolbar filters (table rule 6), list extras: `active` — «Aktive» (the default) ·
  * «Inaktive» · «Alle»; `role` — «Alle» ('') · one option per registered role that can list its
  * holders (`Roles\ListsContacts`, its `label()` in the singular — open point 1) · «ohne Rolle»
- * ({@see NO_ROLE}). The role keys come from the registry at request time, so the definition takes
+ * ({@see NO_ROLE}); `group` — «Alle» ('') or a contact group's id, a PATTERN extra
+ * ({@see GROUP_PATTERN}: the tree is read by the trait, which resolves the id into the group's
+ * subtree — an id that is no group (any more) filters nothing, ui-patterns K4). The role keys come from the registry at request time, so the definition takes
  * them; a row (`_row`) needs only the id and the input names — {@see definition()} without roles.
  */
 final class ContactListing
@@ -33,6 +36,9 @@ final class ContactListing
 
     /** The role filter's «ohne Rolle» — a value no role key can take (a key starts with a letter, ContactRoles::KEY_PATTERN). */
     public const NO_ROLE = '_none';
+
+    /** The group filter's values: a group id ('' = «Alle», the default — the pattern does not match it). */
+    public const GROUP_PATTERN = '/^[1-9][0-9]{0,9}$/';
 
     /** @param list<string> $roleKeys the keys of the roles that list their holders, in registry order */
     public static function definition(array $roleKeys = []): ListDefinition
@@ -47,6 +53,7 @@ final class ContactListing
         ], 'name', self::LIMIT, [
             'active' => array_keys(self::ACTIVE_FILTER),
             'role'   => array_values(array_unique(array_merge([''], $roleKeys, [self::NO_ROLE]))),
+            'group'  => self::GROUP_PATTERN,
         ]);
     }
 
@@ -63,14 +70,62 @@ final class ContactListing
     }
 
     /**
+     * The options of «Gruppe ▾»: «Alle», then every group by its NAME in tree order — the tree
+     * picker shows the levels from {@see groupParents()}. Empty for an empty tree (the filter is
+     * not shown).
+     *
+     * @return array<string, string>
+     */
+    public static function groupOptions(ContactGroupTree $tree): array
+    {
+        $options = [];
+        foreach ($tree->rows() as $row) {
+            $options[(string) $row['group']->getId()] = $row['group']->getName();
+        }
+
+        return $options === [] ? [] : ['' => 'Alle'] + $options;
+    }
+
+    /**
+     * The parent of each option of «Gruppe ▾» (`partials/listFilter`'s `parents`) — null for a root.
+     *
+     * @return array<string, string|null>
+     */
+    public static function groupParents(ContactGroupTree $tree): array
+    {
+        $parents = [];
+        foreach ($tree->rows() as $row) {
+            $parent = $row['group']->getParentId();
+            $parents[(string) $row['group']->getId()] = $parent !== null && $tree->find($parent) !== null ? (string) $parent : null;
+        }
+
+        return $parents;
+    }
+
+    /**
+     * The group filter as ids for {@see ContactSearch}: the chosen group and every group below it
+     * (a group includes its sub-groups wherever it is chosen); null = not narrowed — «Alle», or an
+     * id that is no group (any more: a bookmark of a deleted group shows the list unfiltered).
+     *
+     * @return list<int>|null
+     */
+    public static function groupIds(ListState $state, ContactGroupTree $tree): ?array
+    {
+        $value = $state->extra('group');
+
+        return $value === '' || $tree->find((int) $value) === null ? null : $tree->subtreeIds((int) $value);
+    }
+
+    /**
      * What the repository is asked for. The role filter is resolved by the caller into ids:
      * $onlyIds the holders of the chosen role, $exceptIds the holders of any listing role
-     * («ohne Rolle»).
+     * («ohne Rolle»); the group filter into the subtree ids ({@see groupIds()}).
      *
      * @param list<int>|null $onlyIds
      * @param list<int>      $exceptIds
+     * @param list<int>|null $groupIds
      */
-    public static function search(ListState $state, ?array $onlyIds = null, array $exceptIds = []): ContactSearch
+    public static function search(ListState $state, ?array $onlyIds = null, array $exceptIds = [], ?array $groupIds = null): ContactSearch
     {
         return new ContactSearch(
             $state->parsed('f_name'),
@@ -80,6 +135,7 @@ final class ContactListing
             $state->extra('active'),
             $onlyIds,
             $exceptIds,
+            $groupIds,
             $state->sort,
             $state->descending,
         );

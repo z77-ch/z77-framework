@@ -25,6 +25,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -85,7 +86,9 @@ trait CreditorProfileControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = CreditorListing::definition();
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(CreditorListing::definition());
         $state      = $definition->readRequest($request);
         $search     = CreditorListing::search($state);
         $total      = $this->creditorRepository()->countSearch($search);
@@ -228,7 +231,8 @@ trait CreditorProfileControllerTrait
             'ibans'      => $this->creditorIbans()->forProfile($profile),
             'methods'    => $this->creditorMethodLabels(),
             'invoices'   => $this->em()->getRepository(CreditorInvoice::class)->countForProfile($id),
-            'definition' => CreditorListing::definition(),
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(CreditorListing::definition()),
             'actionBase' => $this->creditorBase(),
         ]);
 

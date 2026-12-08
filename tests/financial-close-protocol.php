@@ -230,6 +230,7 @@ $wire = static function () use ($base): \Z77\Persistence\Resolver\UnifiedEntityM
             public function getMode(): \Z77\Core\Http\RequestMode { return !empty($GLOBALS['harnessFetch']) ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
         }, true)
         ->set('CsrfService', fn() => new class {
+            public function getToken(): string { return 'tok-session'; }   // the column chooser's form (partials/csrfField)
             public function generateEntityToken(string $context, int $id): string { return "tok-{$context}-{$id}"; }
             public function validateEntityToken(string $token, string $context, int $id): bool { return $token === "tok-{$context}-{$id}"; }
         }, true);
@@ -470,6 +471,29 @@ check('S13 the help of the tab: a general part naming both tabs and the four kin
     str_contains($help, '<h3>Abschlüsse und MWST</h3>') && array_reduce(['f_at', 'f_who', 'f_what', 'f_subject'], fn($ok, $f) => $ok && str_contains($help, 'data-help-field="' . $f . '"'), true)
     && array_reduce(array_values(CloseProtocolListing::KIND_LABELS), fn($ok, $l) => $ok && str_contains($help, $l), true)
     && str_contains((string) file_get_contents($package . '/res/view/templates/Backend/ChangeLogController/list.help.tpl.php'), '«Abschlüsse und MWST»'));
+// list-columns-bauplan stage C3 (owner 2026-12-08): the tab offers «Spalten» (table rule 7) — a signed-in user with a stored choice.
+$wire();
+$_GET     = ['year' => '2026', 'f_who' => 'adm'];
+$_SESSION = [];
+DI::getInstance()->set('CurrentUserService', fn() => new class {
+    public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+    {
+        return new \Z77\Shared\ValueObjects\UserPreferences(['list_columns' => [CloseProtocolListing::ID => ['f_who', 'detail', 'f_what']]]);
+    }
+}, true);
+$h = $clHost();
+$h->closesAndVatAction();
+$spMain  = $renderer->partial('Backend/ChangeLogController/closesAndVat', $h->context);
+$spRows  = preg_match_all('/class="be-list__row[ "]/', $spMain);
+$spCells = preg_match_all('/class="be-list__cell[ "]/', $spMain);
+check('S14 «Spalten» (C3): without Wer and Grund / Angaben (the fixed «Was» ignored) head and every row carry the same three cells (Zeit · Was · Betrifft); the search of the hidden «Wer» ends (eight rows); «Spalten (3 von 5)», «Zeit» and «Was» ticked and disabled',
+    $h->context['definition']->isChosen() && $h->context['definition']->shows('f_what') && count($h->context['definition']->columns()) === 3
+    && count($h->context['rows']) === 8 && $spRows === 8 && preg_match_all('/class="be-list__col[ "]/', $spMain) === 3 && $spCells === $spRows * 3
+    && $h->context['state']->value('f_who') === '' && !str_contains($spMain, 'data-field="detail"') && substr_count($spMain, 'data-protocol-kind=') === 8
+    && str_contains($spMain, '>Spalten (3 von 5) <span') && substr_count($spMain, ' checked disabled>') === 2 && str_contains($spMain, 'name="list" value="close-protocol-find"'),
+    json_encode([$spRows, $spCells]));
+$_GET = [];
+$wire();   // the stored choice ends with this check
 
 // ─────────────────────────────────────────────────────────────────────────
 echo "V. The fifth kind «Jahresübersicht abgelegt» (VAT return stage S7, owner C-D of 2026-11-25)\n";

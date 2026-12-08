@@ -48,6 +48,7 @@ use Doctrine\DBAL\Exception\RetryableException,
     Z77\Module\Receipt\Ui\ReceiptChoices,
     Z77\Module\Receipt\Ui\ReceiptPhoto,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money,
@@ -1452,9 +1453,13 @@ trait CreditorJournalControllerTrait
     {
         $request    = DI::getRequest();
         $currency   = ReceiptFields::currency();
-        $view       = (string) (CreditorJournalListing::definition($currency)->readRequest($request)->extra('view'));
+        // The user's column choice («Spalten», table rule 7): each tab's list renders with its chosen
+        // definition — «Im Journal» / «Gesperrt» share one, «Verbuchte Journale» has its own; «Nicht
+        // eingelesen» has too few columns for a chooser and goes through apply() alike (one rule, no
+        // exception for the source scan of tests/listing.php E9).
+        $view       = (string) (ColumnChoice::apply(CreditorJournalListing::definition($currency))->readRequest($request)->extra('view'));
         $view       = in_array($view, CreditorJournalListing::VIEWS, true) ? $view : CreditorJournalListing::VIEW_OPEN;
-        $definition = CreditorJournalListing::definition($currency, in_array($view, [CreditorJournalListing::VIEW_OPEN, CreditorJournalListing::VIEW_BLOCKED], true));
+        $definition = ColumnChoice::apply(CreditorJournalListing::definition($currency, in_array($view, [CreditorJournalListing::VIEW_OPEN, CreditorJournalListing::VIEW_BLOCKED], true)));
         $state      = $definition->readRequest($request);
         // The live listener's fingerprint FIRST — what is read below is at least this new.
         $print      = $view === CreditorJournalListing::VIEW_POSTED ? null : $this->creditorListFingerprint($view);
@@ -1482,7 +1487,7 @@ trait CreditorJournalControllerTrait
             // and the files the intake refused, oldest first.
             $folder  = $this->creditorIntakeFolder();
             $problem = $folder->ensure();
-            $iDef    = CreditorJournalListing::intakeDefinition();
+            $iDef    = ColumnChoice::apply(CreditorJournalListing::intakeDefinition());
             $iState  = $iDef->readRequest($request);
             $failed  = $intakes->failed();
             $failed  = $iState->descending ? array_reverse($failed) : $failed;
@@ -1510,7 +1515,7 @@ trait CreditorJournalControllerTrait
             } catch (\Throwable $e) {
                 error_log('creditor retention backfill: ' . get_class($e) . ': ' . $e->getMessage());
             }
-            $posted = CreditorJournalListing::postedDefinition();
+            $posted = ColumnChoice::apply(CreditorJournalListing::postedDefinition());
             $pState = $posted->readRequest($request);
             $repo   = $this->em()->getRepository(CreditorJournalPosting::class);
             $total  = $repo->countAll();

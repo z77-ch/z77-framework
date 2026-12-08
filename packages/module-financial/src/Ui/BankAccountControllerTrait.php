@@ -20,6 +20,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -89,7 +90,9 @@ trait BankAccountControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = BankAccountListing::definition();
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(BankAccountListing::definition());
         $state      = $definition->readRequest($request);
         $rows       = $this->bankAccounts()->all();
         if ($state->descending) {
@@ -210,6 +213,8 @@ trait BankAccountControllerTrait
             'row'        => $account,
             'covered'    => $this->bankAccountCovered([$account])[$id] ?? null,
             'ledgerName' => $this->bankAccountLedgerNames([$account])[$account->getLedgerAccount()] ?? '',
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(BankAccountListing::definition()),
             'actionBase' => $this->bankAccountBase(),
         ]);
 

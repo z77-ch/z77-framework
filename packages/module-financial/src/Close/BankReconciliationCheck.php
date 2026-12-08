@@ -88,7 +88,7 @@ final class BankReconciliationCheck implements OpenWorkCheckInterface
         if ($transfer !== null && !$transfer['balance']->isZero()) {
             yield Finding::blocking(
                 'Übertrag eigene Bankkonten: Konto ' . $transfer['account']->label() . ' steht per ' . $to->format('d.m.Y') . ' auf ' . AmountFormat::of($transfer['balance'])
-                . ' statt 0.00 — bei einem Übertrag zwischen zwei eigenen Konten fehlt eine Seite (Finanzen › Bankkonto, «Geschäftlich buchen …» › «Übertrag eigenes Konto»).',
+                . ' statt 0.00 — bei einem Übertrag zwischen zwei eigenen Konten fehlt eine Seite (Finanzen › Bankkonto, die Bewegung mit Gegenkonto ' . $transfer['account']->getNumber() . ' buchen).',
                 'account:' . $transfer['account']->getNumber()
             );
         }

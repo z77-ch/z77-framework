@@ -18,6 +18,14 @@ use Z77\Shared\Listing\Parsers;
  *     On a narrow screen Haben, MWST and Vorlage go first, then Soll, «Bezahlt mit», «Erfasst von»;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting protocols,
  *     newest first — Verbucht · von · Belege · Total.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08): the
+ * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: a receipt has no number —
+ * «Datum» and «Text» identify it and are FIXED, and so is «Zustand» — it says what is missing before
+ * the receipt can be posted, which no user choice may hide (as «Hinweis» in the Faktura-Journal);
+ * Betrag, Soll (`debit`), Haben (`credit`), MWST (`vat`), Vorlage (`template`), «Bezahlt mit»
+ * (`paid_with`) and «Erfasst von» are choosable. «Verbuchte Journale»: «Verbucht» fixed, von · Belege
+ * · Total choosable. The controller renders with `ColumnChoice::apply(…)`; these methods stay pure.
  */
 final class ReceiptJournalListing
 {
@@ -34,16 +42,16 @@ final class ReceiptJournalListing
         return new ListDefinition(self::ID, [
             Column::slot('Status'),
             Column::slot('Foto', '2.25rem'),
-            Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
-            Column::search('f_text', 'Text', 'minmax(9rem, 2fr)', null, Parsers::text()),
+            Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), fixed: true),
+            Column::search('f_text', 'Text', 'minmax(9rem, 2fr)', null, Parsers::text(), fixed: true),
             Column::search('f_amount', 'Betrag', '7rem', 'amount', Parsers::amount($currency), numeric: true, inputMode: 'decimal'),
-            Column::plain('Soll', '4.5rem', priority: '2'),
-            Column::plain('Haben', '4.5rem', priority: '3'),
-            Column::plain('MWST', '4rem', priority: '3'),
-            Column::plain('Vorlage', 'minmax(6rem, 1fr)', priority: '3'),
-            Column::plain('Bezahlt mit', 'minmax(6rem, 1fr)', priority: '2'),
+            Column::plain('Soll', '4.5rem', priority: '2', id: 'debit'),
+            Column::plain('Haben', '4.5rem', priority: '3', id: 'credit'),
+            Column::plain('MWST', '4rem', priority: '3', id: 'vat'),
+            Column::plain('Vorlage', 'minmax(6rem, 1fr)', priority: '3', id: 'template'),
+            Column::plain('Bezahlt mit', 'minmax(6rem, 1fr)', priority: '2', id: 'paid_with'),
             Column::search('f_by', 'Erfasst von', 'minmax(8rem, 1.2fr)', null, Parsers::text(), priority: '2'),
-            Column::plain('Zustand', '8rem'),
+            Column::plain('Zustand', '8rem', fixed: true),
         ], 'date', self::LIMIT, ['view' => self::VIEWS]);
     }
 
@@ -58,10 +66,10 @@ final class ReceiptJournalListing
     public static function postedDefinition(): ListDefinition
     {
         return new ListDefinition(self::POSTED_ID, [
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true),
-            Column::plain('von', 'minmax(8rem, 1fr)'),
-            Column::plain('Belege', '6rem', numeric: true),
-            Column::plain('Total', '8rem', numeric: true),
+            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
+            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Belege', '6rem', numeric: true, id: 'count'),
+            Column::plain('Total', '8rem', numeric: true, id: 'total'),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`
     }
 }

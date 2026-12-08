@@ -21,6 +21,11 @@
  * form (`data-window-form`: the answer opens as a window, the ticked rows travel by `form=`).
  * Every searchable cell is a `<label for>` of its search field.
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left — one
+ * choice for every account; `$definition` is the chosen one (`ColumnChoice::apply()`), the cell of
+ * every CHOOSABLE column is wrapped in `$definition->shows('…')` (fixed: the leading cells, Datum,
+ * Text). Its form keeps `account` and `state` (extras, in the list's state).
+ *
  * Bank text is FOREIGN INPUT: every value goes through `e()`. No JavaScript of its own.
  *
  * @var \Z77\Module\Financial\Entities\BankAccount|null $account
@@ -64,6 +69,7 @@ $tickable  = array_filter($movements, static fn($m) => $canTick($states[(int) $m
 <div class="be-list" data-fetch-region="<?= e($region) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl, 'keep' => array_filter(['account' => $state->extra('account'), 'state' => $state->extra('state')])], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">
                 <?= e($titles[(string) $view] ?? 'Bewegungen') ?>
@@ -120,16 +126,26 @@ $tickable  = array_filter($movements, static fn($m) => $canTick($states[(int) $m
                         <a class="be-list__cell be-list__state be-list__state--<?= e($icons[$stand] ?? 'closed') ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($open) ?>" title="<?= e($open) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= e($movement->getBookingDate()->format('d.m.Y')) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_text')) ?>" title="<?= e($text) ?>"><?= e($party !== '' ? $party : $text) ?><?php if ($detail !== ''): ?> <small class="be-list__cell--muted"><?= e($detail) ?></small><?php endif; ?></label>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e(AmountFormat::of($movement->signedAmount())) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('foreign_amount')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= e($original) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('status')): ?>
                         <?php if (!$mixed): ?>
                         <?php elseif ($stand === BankMovementRepository::STATE_REVIEW): ?>
                         <strong class="be-list__cell"><?= e($words[$stand]) ?></strong>
                         <?php else: ?>
                         <span class="be-list__cell be-list__cell--muted"><?= e($words[$stand] ?? '') ?></span>
                         <?php endif; ?>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('assignment')): ?>
                         <span class="be-list__cell" data-priority="2" data-movement-link="<?= e((string) $linked?->getOwnerKey()) ?>"><?= e((string) $linked?->getOwnerLabel()) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('balance')): ?>
                         <span class="be-list__cell be-list__cell--num be-list__cell--muted" data-priority="3"><?= e(AmountFormat::of($movement->getBalance())) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
