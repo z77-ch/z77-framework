@@ -2,9 +2,10 @@
 /**
  * «Aus Vorlage …» / «Aus Newsletter …» of the action cell — a chooser WINDOW over the list (mask
  * `newsletter-choose`, a click outside closes it: nothing is typed here). The newest 50 rows (a
- * template: the templates; a newsletter: the sent ones, then the drafts); «Übernehmen» POSTs
- * `from=copy` to `create` — a new draft with the content, the source and its parameters copied,
- * the title new — and the new draft opens as a window.
+ * template: the templates; a newsletter: the sent ones, then the drafts); «Übernehmen» loads the NEW
+ * newsletter into THIS window (`data-window-link` to `add?from=copy&copy=<id>&fresh=1`, the origin
+ * kept) — the content, the source and its parameters copied, the title new, UNSAVED: its first
+ * «Speichern» writes it (owner 2026-12-08, «Weg 1»). Without the script a plain link (the page).
  *
  * @var string $kind  template | newsletter
  * @var list<\Z77\Module\Newsletter\Entities\Newsletter> $rows
@@ -40,12 +41,8 @@ $winAttr = $window ? ' data-window="newsletter-choose" data-window-title="' . e(
                 <div class="be-list__item">
                     <div class="be-list__row">
                         <span class="be-list__cell">
-                            <form data-fetch-post="<?= e($actionBase) ?>/create">
-                                <input type="hidden" name="from" value="copy">
-                                <input type="hidden" name="copy" value="<?= (int) $row->getId() ?>">
-                                <input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>">
-                                <button type="submit" class="be-btn be-btn--primary be-btn--sm">Übernehmen</button>
-                            </form>
+                            <?php $take = $actionBase . '/add?from=copy&copy=' . (int) $row->getId() . '&fresh=1'; ?>
+                            <a class="be-btn be-btn--primary be-btn--sm" href="<?= e($take) ?>" data-window-link>Übernehmen</a>
                         </span>
                         <span class="be-list__cell"><?= e($row->getTitle()) ?></span>
                         <span class="be-list__cell" data-priority="3"><?= e($row->getSubject()) ?></span>

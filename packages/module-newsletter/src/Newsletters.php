@@ -99,7 +99,9 @@ final class Newsletters
 
     /**
      * A new DRAFT from project code (ADR-062 addendum 5) — e.g. a project job preparing the weekly
-     * mailing. The operator still checks and sends it: nothing is sent automatically.
+     * mailing. The operator still checks and sends it: nothing is sent automatically. It is WRITTEN
+     * at once, on purpose — the operator finds it in the list. The screens' own «+ Neuer Newsletter»
+     * writes only on «Speichern» (ADR-062 addendum 2026-12-08 (2)); that does not apply here.
      *
      * The content (subject, preheader, blocks) is COPIED from `$copyOf` — the id of a
      * template or of any newsletter ({@see templates()} finds a template) —, or, when null, from

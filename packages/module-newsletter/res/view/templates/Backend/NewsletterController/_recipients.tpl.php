@@ -14,6 +14,10 @@
  * fields were rendered for — the save knows whether the posted parameters are the chosen source's.
  * Without the script the fields change on «Speichern» (a new source starts with its defaults).
  *
+ * A NEW newsletter (not written yet, «Weg 1») has no id: the region's address names its window key
+ * and its build instead (`recipients?new=<key>&from=…`, `$regionSrc`) — the same transient draft,
+ * nothing written; every id here is keyed on `$key`.
+ *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var \Z77\Module\Newsletter\Source\RecipientSource|null $source
  * @var string $sourceKey
@@ -21,6 +25,8 @@
  * @var array<string, mixed> $values   the fields' values (as typed, or the stored ones)
  * @var bool   $changed  the fields differ from the stored recipients
  * @var array<string, mixed>|null $live the live list's context (a draft), null otherwise
+ * @var string $key       the window's DOM key: the id, or `new-<hex>` for a new window
+ * @var string $regionSrc the region's own address (`recipients?id=` or a new window's key and build)
  * @var string $formId
  * @var bool   $editable
  * @var array<string, string> $sourceLabels
@@ -28,16 +34,16 @@
  * @var string $region
  * @var string $actionBase
  */
-$id   = (int) $newsletter->getId();
+$key  = (string) ($key ?? (int) $newsletter->getId());
 $part = fn(string $name, array $context): string => $this->partial(\Z77\Module\Newsletter\Ui\NewsletterLayout::TPL . '/' . $name, $context, \Z77\Module\Newsletter\Ui\NewsletterLayout::NS);
 ?>
-<div data-fetch-region="<?= e($region) ?>" data-fetch-region-src="<?= e($actionBase . '/recipients?id=' . $id) ?>"<?= $editable ? ' data-fetch-region-follow' : '' ?>>
+<div data-fetch-region="<?= e($region) ?>" data-fetch-region-src="<?= e($regionSrc ?? $actionBase . '/recipients?id=' . (int) $newsletter->getId()) ?>"<?= $editable ? ' data-fetch-region-follow' : '' ?>>
     <div class="be-form__grid">
         <div class="be-form__field" data-z77-field-wrapper>
-            <label for="nl-<?= $id ?>-source">Quelle</label>
-            <select id="nl-<?= $id ?>-source" name="source" form="<?= e($formId) ?>"<?= $editable ? '' : ' disabled' ?>>
-                <?php foreach ($sourceLabels as $key => $label): ?>
-                <option value="<?= e($key) ?>"<?= $key === $sourceKey ? ' selected' : '' ?>><?= e($label) ?></option>
+            <label for="nl-<?= e($key) ?>-source">Quelle</label>
+            <select id="nl-<?= e($key) ?>-source" name="source" form="<?= e($formId) ?>"<?= $editable ? '' : ' disabled' ?>>
+                <?php foreach ($sourceLabels as $optionKey => $label): ?>
+                <option value="<?= e($optionKey) ?>"<?= $optionKey === $sourceKey ? ' selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
                 <?php if (!isset($sourceLabels[$sourceKey])): ?>
                 <option value="<?= e($sourceKey) ?>" selected>«<?= e($sourceKey) ?>» (unbekannt)</option>
@@ -46,8 +52,8 @@ $part = fn(string $name, array $context): string => $this->partial(\Z77\Module\N
             <?php if ($editable): ?><input type="hidden" name="_psource" value="<?= e($sourceKey) ?>" form="<?= e($formId) ?>"><?php endif; ?>
         </div>
         <div class="be-form__field" data-z77-field-wrapper>
-            <label for="nl-<?= $id ?>-basis">Art</label>
-            <select id="nl-<?= $id ?>-basis" name="basis" form="<?= e($formId) ?>"<?= $editable ? '' : ' disabled' ?>>
+            <label for="nl-<?= e($key) ?>-basis">Art</label>
+            <select id="nl-<?= e($key) ?>-basis" name="basis" form="<?= e($formId) ?>"<?= $editable ? '' : ' disabled' ?>>
                 <?php foreach ($basisLabels as $value => $label): ?>
                 <option value="<?= e($value) ?>"<?= $value === $basis ? ' selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
@@ -58,7 +64,7 @@ $part = fn(string $name, array $context): string => $this->partial(\Z77\Module\N
             'fields'   => $source->parameters(),
             'values'   => $values,
             'formId'   => $formId,
-            'prefix'   => 'nl-' . $id . '-p-',
+            'prefix'   => 'nl-' . $key . '-p-',
             'disabled' => !$editable,
         ]) ?>
         <?php endif; ?>

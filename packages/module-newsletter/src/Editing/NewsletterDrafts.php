@@ -21,9 +21,10 @@ use Z77\Shared\Content\DocumentReferences;
 
 /**
  * What the newsletter screens WRITE before a send (bauplan stage 5): new drafts (empty, «wie letzter
- * Newsletter», a copy of a newsletter or a template), the content and the recipients of a draft, a
- * manual exclusion, «Als Vorlage speichern», deleting a draft or a template. The send's own
- * operations are {@see \Z77\Module\Newsletter\Sending\NewsletterSending}'s.
+ * Newsletter», a copy of a newsletter or a template — built in memory, written by the first
+ * «Speichern» through {@see createFrom()}), the content and the recipients of a draft, a manual
+ * exclusion, «Als Vorlage speichern», deleting a draft or a template. The send's own operations are
+ * {@see \Z77\Module\Newsletter\Sending\NewsletterSending}'s.
  *
  * COPY is the one reuse mechanism (ADR-062 decision 3): the content (subject, preheader, blocks),
  * the source, its parameters and the Art (`basis`) are copied as stored — the parameters unchecked (a
@@ -66,48 +67,87 @@ final class NewsletterDrafts
     }
 
     // ── new drafts ───────────────────────────────────────────────────────
+    //
+    // A new newsletter is written only on its first «Speichern» (owner 2026-12-08, «Weg 1»): the
+    // window opens on a TRANSIENT draft built here (never persisted — the entity manager does not
+    // know it) and the POST hands the same build to {@see createFrom()}, which checks the content
+    // AND the recipients first and then writes ONCE. `Newsletters::draft()` (project code) is not
+    // this path — it creates at once on purpose.
 
-    /** An empty draft of the built-in source «Abonnenten» (else the first source a module provides). */
-    public function blank(string $actor, ?\DateTimeImmutable $now = null): Newsletter
+    /** An empty draft of the built-in source «Abonnenten» (else the first source a module provides) — not written. */
+    public function buildBlank(string $actor, ?\DateTimeImmutable $now = null): Newsletter
     {
         $now    = $now ?? new \DateTimeImmutable();
         $key    = $this->sources->has(SubscriberSource::KEY) ? SubscriberSource::KEY : ($this->sources->keys()[0] ?? throw new \LogicException('No module provides a newsletter recipient source.'));
         $source = $this->sources->get($key);
-        $draft  = new Newsletter($this->newTitle($key, $now), $key, NewsletterView::basisOfKind($source->kind()), $actor, $now);
-        $this->em->persist($draft);
-        $this->em->flush();
 
-        return $draft;
+        return new Newsletter($this->newTitle($key, $now), $key, NewsletterView::basisOfKind($source->kind()), $actor, $now);
     }
 
     /**
-     * «Wie letzter Newsletter»: a copy of the newest newsletter whose send has STARTED (any source;
-     * `NewsletterRepository::lastId()` — drafts and templates never, F-24), or an empty one.
+     * «Wie letzter Newsletter»: the newest newsletter whose send has STARTED (any source;
+     * `NewsletterRepository::lastId()` — drafts and templates never, F-24), null = none (the
+     * window then starts empty). The window copies it with {@see buildCopy()} and a fresh title.
      */
-    public function likeLast(string $actor, ?\DateTimeImmutable $now = null): Newsletter
+    public function lastId(): ?int
     {
-        $last = $this->newsletters()->lastId();
-
-        return $last === null ? $this->blank($actor, $now) : $this->copy($last, $actor, freshTitle: true, now: $now);
+        return $this->newsletters()->lastId();
     }
 
     /**
-     * A new DRAFT copied from $fromId (a newsletter in any state, or a template).
+     * A new DRAFT copied from $fromId (a newsletter in any state, or a template) — not written.
      *
      * @param bool $freshTitle «<source label> <date>» (a new newsletter from the last one or a template);
      *                         false = «<title> (Kopie)»
      * @throws \OutOfBoundsException no such newsletter
      */
-    public function copy(int $fromId, string $actor, bool $freshTitle = false, ?\DateTimeImmutable $now = null): Newsletter
+    public function buildCopy(int $fromId, string $actor, bool $freshTitle = false, ?\DateTimeImmutable $now = null): Newsletter
     {
         $now      = $now ?? new \DateTimeImmutable();
         $original = $this->find($fromId) ?? throw new \OutOfBoundsException("No newsletter {$fromId} to copy.");
         $title    = $freshTitle ? $this->newTitle($original->getSourceKey(), $now) : $original->getTitle() . ' (Kopie)';
-        $draft    = $this->copyOf($original, $title, $actor, $now);
+
+        return $this->copyOf($original, $title, $actor, $now);
+    }
+
+    /**
+     * The first «Speichern» of a new newsletter: $draft is the transient build the window was opened
+     * from ({@see buildBlank()} / {@see buildCopy()}, built again for the POST — its blocks name the
+     * documents already referenced, so a copied photo is not checked again). The content is checked
+     * as {@see saveContent()} does, the recipients as {@see saveRecipients()} does — BOTH before
+     * anything is written; then ONE persist + flush. A refusal writes nothing (the draft may have
+     * been changed in memory: build it again to show the window).
+     *
+     * One exception, the same as a stored draft's save: the source changed while the parameter
+     * fields were the OLD source's (no script) — the new source starts with its defaults and the
+     * newsletter is written even when those defaults are refused (its fields appear on the tab).
+     *
+     * @param mixed                $blocks     the decoded JSON of the block editor
+     * @param array<string, mixed> $parameters the parameter fields as posted
+     * @return list<string> German errors; [] = written ($draft has its id now)
+     * @throws \LogicException $draft is already stored
+     */
+    public function createFrom(Newsletter $draft, string $title, string $subject, string $preheader, mixed $blocks, string $sourceKey, array $parameters, string $actor, ?\DateTimeImmutable $now = null, ?string $parametersOf = null, ?string $basis = null): array
+    {
+        if ($draft->getId() !== null) {
+            throw new \LogicException('createFrom() takes a newsletter that is not stored yet.');
+        }
+        $errors = $this->contentErrors($draft, $title, $blocks);
+        if ($errors !== []) {
+            return $errors;
+        }
+        $now       = $now ?? new \DateTimeImmutable();
+        $toDefault = $sourceKey !== $draft->getSourceKey() && ($parametersOf ?? $draft->getSourceKey()) !== $sourceKey;
+        [$errors, $applied] = $this->applyRecipients($draft, $sourceKey, $parameters, $actor, $now, $parametersOf, $basis);
+        if ($errors !== [] && !($toDefault && $applied)) {
+            return $errors;
+        }
+        $draft->setTitle($title, $actor, $now);
+        $draft->setContent($subject, $preheader, $blocks, $actor, $now);
         $this->em->persist($draft);
         $this->em->flush();
 
-        return $draft;
+        return [];
     }
 
     /**
@@ -146,23 +186,7 @@ final class NewsletterDrafts
         if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException('Der Inhalt ist ab «geplant» eingefroren.');
         }
-        if (!is_array($blocks) || !array_is_list($blocks)) {
-            return ['Die Blöcke konnten nicht gelesen werden — bitte neu laden.'];
-        }
-        $errors    = [];
-        $validator = new BlockSchemaValidator($this->documents, BlockSchemaValidator::documentIds($newsletter->getBlocks(), $this->schemas()));
-        foreach ($blocks as $index => $block) {
-            [$type, $data] = NewsletterRenderer::split($block);
-            if (!$this->blocks->has($type)) {
-                $errors[] = 'Block ' . ($index + 1) . ": unbekannter Blocktyp «{$type}».";
-                continue;
-            }
-            $mailBlock = $this->blocks->get($type);
-            array_push($errors, ...$validator->errors($data, $mailBlock->schema(), 'Block ' . ($index + 1) . ' (' . $mailBlock->label() . ')'));
-        }
-        if (trim($title) === '') {
-            $errors[] = 'Der Titel fehlt.';
-        }
+        $errors = $this->contentErrors($newsletter, $title, $blocks);
         if ($errors !== []) {
             return $errors;
         }
@@ -201,38 +225,8 @@ final class NewsletterDrafts
         if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException('Die Empfänger sind ab «geplant» eingefroren.');
         }
-        if (!$this->sources->has($sourceKey)) {
-            return ["Die Empfängerquelle «{$sourceKey}» gibt es nicht."];
-        }
-        if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
-            return [self::unknownBasis($basis)];
-        }
-        $now     = $now ?? new \DateTimeImmutable();
-        $source  = $this->sources->get($sourceKey);
-        $changed = $sourceKey !== $newsletter->getSourceKey();
-        $fitting = ($parametersOf ?? $newsletter->getSourceKey()) === $sourceKey;
-        if (!$fitting && !$changed) {
-            $parameters = $newsletter->getSourceParameters();   // the fields were another source's: the stored values stay
-        }
-        if ($changed && $fitting) {
-            // The fields were the new source's: checked first, nothing changes when they are refused.
-            $errors = (new BlockSchemaValidator())->errors($parameters, $source->parameters(), 'Empfänger');
-            if ($errors !== []) {
-                return $errors;
-            }
-        }
-        $basis = self::basisFor($newsletter, $sourceKey, $source->kind(), $fitting, $basis);
-        if ($changed) {
-            $newsletter->changeSource($sourceKey, $basis, $actor, $now);
-            if (!$fitting) {
-                $parameters = [];   // a new source starts with its defaults
-            }
-        }
-        $errors = LiveList::saveParameters($newsletter, $source, $parameters, $actor, $now);
-        if ($errors === [] && !$changed) {
-            $newsletter->setBasis($basis, $actor, $now);
-        }
-        if ($errors === [] || $changed) {
+        [$errors, $applied] = $this->applyRecipients($newsletter, $sourceKey, $parameters, $actor, $now ?? new \DateTimeImmutable(), $parametersOf, $basis);
+        if ($applied) {
             $this->em->persist($newsletter);
             $this->em->flush();
         }
@@ -342,6 +336,79 @@ final class NewsletterDrafts
     }
 
     // ── internals ────────────────────────────────────────────────────────
+
+    /**
+     * The content check of {@see saveContent()} and {@see createFrom()}: each block against its
+     * type's schema — the documents $newsletter already references are not checked again —, the title.
+     *
+     * @return list<string>
+     */
+    private function contentErrors(Newsletter $newsletter, string $title, mixed $blocks): array
+    {
+        if (!is_array($blocks) || !array_is_list($blocks)) {
+            return ['Die Blöcke konnten nicht gelesen werden — bitte neu laden.'];
+        }
+        $errors    = [];
+        $validator = new BlockSchemaValidator($this->documents, BlockSchemaValidator::documentIds($newsletter->getBlocks(), $this->schemas()));
+        foreach ($blocks as $index => $block) {
+            [$type, $data] = NewsletterRenderer::split($block);
+            if (!$this->blocks->has($type)) {
+                $errors[] = 'Block ' . ($index + 1) . ": unbekannter Blocktyp «{$type}».";
+                continue;
+            }
+            $mailBlock = $this->blocks->get($type);
+            array_push($errors, ...$validator->errors($data, $mailBlock->schema(), 'Block ' . ($index + 1) . ' (' . $mailBlock->label() . ')'));
+        }
+        if (trim($title) === '') {
+            $errors[] = 'Der Titel fehlt.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The recipient rule of {@see saveRecipients()} and {@see createFrom()}, applied to $newsletter
+     * IN MEMORY — the caller writes. `applied` = the newsletter holds what is to be written: no
+     * error, or a source change whose new source starts with (refused) defaults.
+     *
+     * @param array<string, mixed> $parameters
+     * @return array{0: list<string>, 1: bool} errors, applied
+     */
+    private function applyRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, \DateTimeImmutable $now, ?string $parametersOf, ?string $basis): array
+    {
+        if (!$this->sources->has($sourceKey)) {
+            return [["Die Empfängerquelle «{$sourceKey}» gibt es nicht."], false];
+        }
+        if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
+            return [[self::unknownBasis($basis)], false];
+        }
+        $source  = $this->sources->get($sourceKey);
+        $changed = $sourceKey !== $newsletter->getSourceKey();
+        $fitting = ($parametersOf ?? $newsletter->getSourceKey()) === $sourceKey;
+        if (!$fitting && !$changed) {
+            $parameters = $newsletter->getSourceParameters();   // the fields were another source's: the stored values stay
+        }
+        if ($changed && $fitting) {
+            // The fields were the new source's: checked first, nothing changes when they are refused.
+            $errors = (new BlockSchemaValidator())->errors($parameters, $source->parameters(), 'Empfänger');
+            if ($errors !== []) {
+                return [$errors, false];
+            }
+        }
+        $basis = self::basisFor($newsletter, $sourceKey, $source->kind(), $fitting, $basis);
+        if ($changed) {
+            $newsletter->changeSource($sourceKey, $basis, $actor, $now);
+            if (!$fitting) {
+                $parameters = [];   // a new source starts with its defaults
+            }
+        }
+        $errors = LiveList::saveParameters($newsletter, $source, $parameters, $actor, $now);
+        if ($errors === [] && !$changed) {
+            $newsletter->setBasis($basis, $actor, $now);
+        }
+
+        return [$errors, $errors === [] || $changed];
+    }
 
     private function copyOf(Newsletter $original, string $title, string $actor, \DateTimeImmutable $now): Newsletter
     {

@@ -2837,7 +2837,7 @@ $useRequest = static function (array $get, ?array $post = null, bool $fetch = tr
 };
 $nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
     use \Z77\Module\Newsletter\Ui\NewsletterControllerTrait {
-        listAction as public; actionsAction as public; createAction as public; chooseAction as public; copyAction as public; templateAction as public;
+        listAction as public; actionsAction as public; addAction as public; createAction as public; chooseAction as public; copyAction as public; templateAction as public;
         editAction as public; recipientsAction as public; deliveryAction as public; statusAction as public; excludeAction as public;
         testAction as public; sendAction as public; confirmAction as public; resendToAction as public; linksUntilAction as public;
         unscheduleAction as public; resumeAction as public; resendAction as public; blockAction as public; recipientActionsAction as public;
@@ -2896,37 +2896,156 @@ $cmds     = static fn(object $r): array => $r instanceof \Z77\Core\Http\Response
 $acts     = static fn(object $r): array => array_column($cmds($r), 'action');
 $cmd      = static fn(object $r, string $action): array => array_values(array_filter($cmds($r), static fn(array $c): bool => $c['action'] === $action))[0] ?? [];
 $newId    = static fn(object $r): int => (int) (preg_match('/edit\?id=(\d+)/', (string) ($cmd($r, 'open-window')['url'] ?? ''), $m) ? $m[1] : 0);
+$nlCount  = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter');
+// A NEW newsletter is written only on its first «Speichern» (owner 2026-12-08, «Weg 1»): `add` GET
+// opens the unsaved window, the POST of its form writes it. $addSave posts the window's form as it
+// stands (the fields' values, the build in `_from` / `_copy` / `_fresh`), `$change` replaces fields.
+$addOpen  = static function (array $get) use ($useRequest, $nlHost): array {
+    $useRequest($get);
+    $host = $nlHost();
+    $res  = $host->addAction();
+    return [$res, $host->context, $host];
+};
+$addSave  = static function (array $ctx, array $change = []) use ($useRequest, $nlHost): array {
+    $values = array_map(static fn($v) => is_bool($v) ? ($v ? '1' : '0') : $v, $ctx['recipients']['values']);
+    $post   = array_replace([
+        '_from' => $ctx['newQuery']['from'] ?? 'empty', '_copy' => $ctx['newQuery']['copy'] ?? '', '_fresh' => $ctx['newQuery']['fresh'] ?? '',
+        'title' => $ctx['form']['title'], 'subject' => $ctx['form']['subject'], 'preheader' => $ctx['form']['preheader'], 'blocks' => json_encode($ctx['form']['blocks']),
+        'source' => $ctx['recipients']['sourceKey'], '_psource' => $ctx['recipients']['sourceKey'], 'basis' => $ctx['recipients']['basis'], 'p' => $values,
+        '_tab' => '1', '_origin' => 'region:newsletter-find-list',
+    ], $change);
+    $useRequest([], $post);
+    $host = $nlHost();
+    $res  = $host->addAction();
+    return [$res, $host->context, $host];
+};
+/** Opens a new window from $get and saves it untouched — the id written. */
+$newVia   = static function (array $get, array $change = []) use ($addOpen, $addSave, $newId): int {
+    [, $ctx] = $addOpen($get);
+    [$res]   = $addSave($ctx, $change);
+    return $newId($res);
+};
 
-// ── new drafts ──
-$useRequest([], ['from' => 'empty']);
-$created = $nlHost()->createAction();
+// ── new drafts («Weg 1») ──
+$nlBefore = $nlCount();
+[$blankOpen, $blankCtx] = $addOpen(['from' => 'empty', '_origin' => 'region:newsletter-find-list']);
+$blankHtml  = $render('edit', $blankCtx);
+$blankKey   = (string) $blankCtx['key'];
+$nlAfterGet = $nlCount();
+[$created, , $createdHost] = $addSave($blankCtx);
 $blankId = $newId($created);
 $blank   = $entity($blankId);
-check('Y3 «Leer» (action cell): a draft of the source «Abonnenten», titled «Abonnenten <date>», opened as a window over the list, the list reloads',
-    $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Abonnenten ' . date('d.m.Y')
-    && $acts($created) === ['open-window', 'refresh-region'] && ($cmd($created, 'refresh-region')['name'] ?? '') === 'newsletter-find-list',
-    json_encode($cmds($created)));
+check('Y3 «Leer» (action cell), «Weg 1» (owner 2026-12-08): the GET opens the UNSAVED window — nothing written, no id; no record mark but its own key `new-<hex>`, the form posts to `add` with its build (no stamp), «Speichern» without data-dirty-submit, Testmail / Senden disabled «Erst nach dem ersten Speichern», no tab «Versand», the region and the editor\'s script keyed on the key; the untouched «Speichern» writes ONE draft of «Abonnenten», «Abonnenten <date>», «… angelegt», the saved window replaces the new one, the list reloads',
+    $nlAfterGet === $nlBefore && $blankCtx['isNew'] === true && $blankCtx['newsletter']->getId() === null && preg_match('/^new-[0-9a-f]{8}$/', $blankKey) === 1
+    && str_contains($blankHtml, 'data-window="newsletter-edit" data-nl-window="' . $blankKey . '"') && !str_contains($blankHtml, 'data-window-entity')
+    && str_contains($blankHtml, 'action="/backend/newsletter/newsletter/add" id="nl-form-' . $blankKey . '"') && str_contains($blankHtml, 'name="_from" value="empty"') && !str_contains($blankHtml, 'name="stamp"')
+    && preg_match('/<button[^>]*form="nl-form-' . $blankKey . '"[^>]*>\s*Speichern/', $blankHtml) === 1 && !str_contains($blankHtml, 'data-dirty-submit') && str_contains($blankHtml, 'data-dirty="clean"')
+    && substr_count($blankHtml, '<span title="Erst nach dem ersten Speichern"') === 2 && str_contains($blankHtml, 'disabled>Testmail …</button>') && str_contains($blankHtml, 'disabled>Senden …</button>')
+    && !str_contains($blankHtml, '/test?id=') && !str_contains($blankHtml, '/send?id=')
+    && substr_count($blankHtml, 'name="_tab"') === 2 && !str_contains($blankHtml, 'aria-label="Versand"')
+    && str_contains($blankHtml, 'data-fetch-region-src="/backend/newsletter/newsletter/recipients?new=' . $blankKey . '&amp;from=empty"') && str_contains($blankHtml, 'id="nl-' . $blankKey . '-title"')
+    && ($cmd($blankOpen, 'load-script')['scope'] ?? '') === '[data-nl-window="' . $blankKey . '"]'
+    && $nlCount() === $nlBefore + 1
+    && $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Abonnenten ' . date('d.m.Y')
+    && $acts($created) === ['open-window', 'refresh-region'] && ($cmd($created, 'open-window')['replace'] ?? false) === true && ($cmd($created, 'refresh-region')['name'] ?? '') === 'newsletter-find-list'
+    && in_array(['success', 'Newsletter «Abonnenten ' . date('d.m.Y') . '» angelegt', 'in-place'], $createdHost->messageService->flashes, true),
+    json_encode([$nlBefore, $nlAfterGet, $nlCount(), $blankKey, $cmds($created), $createdHost->messageService->flashes], JSON_UNESCAPED_UNICODE));
+[, $twoA] = $addOpen(['from' => 'empty']);
+[, $twoB] = $addOpen(['from' => 'empty']);
+$twoAHtml = $render('edit', $twoA);
+check('Y3a two new windows never collide: each render has its own key — the form, the field ids, the tab count, the region — and none is written',
+    $twoA['key'] !== $twoB['key'] && $nlCount() === $nlBefore + 1
+    && str_contains($twoAHtml, 'id="nl-form-' . $twoA['key'] . '"') && !str_contains($twoAHtml, $twoB['key'])
+    && str_contains($twoAHtml, 'data-nl-tabcount="' . $twoA['key'] . '"') && str_contains($twoAHtml, 'id="nl-' . $twoA['key'] . '-source"'),
+    json_encode([$twoA['key'], $twoB['key']]));
+// A refused first «Speichern» writes nothing — the content (an unknown block, no title) as the recipients (a parameter the source refuses, an unknown Art).
+$refusedRuns = [
+    'content'    => $addSave($blankCtx, ['blocks' => json_encode([['type' => 'gibts-nicht']]), 'title' => '']),
+    'recipients' => $addSave($blankCtx, ['source' => 'param', '_psource' => 'param', 'p' => ['gruppe' => 'nix']]),
+    'basis'      => $addSave($blankCtx, ['basis' => 'werbung']),
+];
+$refusedOk = true;
+foreach ($refusedRuns as [$res, $ctx]) {
+    $refusedOk = $refusedOk && $res instanceof \Z77\Core\Http\Response\HtmlResponse && $ctx['isNew'] === true && $ctx['errors'] !== [] && $ctx['newsletter']->getId() === null;
+}
+$refusedHtml = $render('edit', $refusedRuns['recipients'][1]);
+check('Y3b a refused first «Speichern» writes NOTHING — a content error, a recipients error (the source\'s parameter), an unknown Art: the new window again (unsaved, its build kept) with «Nicht gespeichert:» and what was typed',
+    $refusedOk && $nlCount() === $nlBefore + 1
+    && in_array('Block 1: unbekannter Blocktyp «gibts-nicht».', $refusedRuns['content'][1]['errors'], true) && in_array('Der Titel fehlt.', $refusedRuns['content'][1]['errors'], true)
+    && str_contains($refusedHtml, 'Nicht gespeichert:') && str_contains($refusedHtml, '«Gruppe» ist keine gültige Auswahl') && str_contains($refusedHtml, 'name="_from" value="empty"')
+    && $refusedRuns['recipients'][1]['recipients']['sourceKey'] === 'param' && in_array('Die Art «werbung» gibt es nicht.', $refusedRuns['basis'][1]['errors'], true),
+    json_encode([$nlCount(), array_map(static fn(array $r): array => $r[1]['errors'] ?? [], $refusedRuns)], JSON_UNESCAPED_UNICODE));
 // The newest newsletter whose send STARTED (F-24) — then a newer DRAFT, which «wie letzter» skips.
 $sentNl = $mkNl('Wochenangebot KW 50', 'liste', NewsletterView::BASIS_OPT_IN, [['type' => 'heading', 'text' => 'Letzte Woche, {vorname}']]);
 $db->update('newsletter', ['state' => 'sent', 'send_started_at' => date('Y-m-d H:i:s'), 'sent_at' => date('Y-m-d H:i:s')], ['id' => $sentNl->getId()]);
 $listNl = $mkNl('Wochenangebot KW 51', 'liste', NewsletterView::BASIS_OPT_IN, [['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'button', 'label' => 'Bestellen', 'url' => 'https://muster.example/b']]);
-$useRequest([], ['from' => 'last']);
-$likeId = $newId($nlHost()->createAction());
+$nlBefore = $nlCount();
+[, $likeCtx] = $addOpen(['from' => 'last']);
+$likeKey = (string) $likeCtx['key'];
+$useRequest(['new' => $likeKey] + $likeCtx['newQuery']);
+$likeTab     = $nlHost();
+$likeTabRes  = $likeTab->recipientsAction();
+$likeTabHtml = $render('_recipients', $likeTab->context);
+$likeTabCmd  = $cmd($likeTabRes, 'replace-html');
+$nlAfterGet  = $nlCount();
+[$likeRes] = $addSave($likeCtx);
+$likeId = $newId($likeRes);
 $like   = $entity($likeId);
-check('Y4 «+ Wie letzter Newsletter»: content, source and parameters of the newest newsletter whose send STARTED copied — the newer draft skipped (F-24) —, the title new, no exclusion copied',
-    $like->getSourceKey() === 'liste' && $like->getBlocks() === $sentNl->getBlocks() && $like->getBlocks() !== $listNl->getBlocks() && $like->getSubject() === $sentNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'), json_encode([$like->getSourceKey(), $like->getTitle(), $like->getBlocks(), $like->getSubject()], JSON_UNESCAPED_UNICODE));
+check('Y4 «+ Wie letzter Newsletter»: the GET resolves «last» to the newest newsletter whose send STARTED (the newer draft skipped, F-24) and opens its copy UNSAVED (`from=copy&copy=<id>&fresh=1` carried); its tab «Empfänger» loads by the window\'s key (`recipients?new=`) — the tab count targets that key, every «Senden» switch waits «Erst nach dem ersten Speichern» —, nothing written; «Speichern» writes content, source and parameters copied, the title new, no exclusion copied',
+    $likeCtx['newQuery'] === ['from' => 'copy', 'copy' => (string) $sentNl->getId(), 'fresh' => '1'] && $nlAfterGet === $nlBefore
+    && ($likeTabCmd['target'] ?? '') === '[data-nl-tabcount="' . $likeKey . '"]' && str_contains((string) ($likeTabCmd['html'] ?? ''), 'data-nl-tabcount="' . $likeKey . '"')
+    && str_contains($likeTabHtml, 'recipients?new=' . $likeKey . '&amp;from=copy&amp;copy=' . $sentNl->getId() . '&amp;fresh=1') && str_contains($likeTabHtml, 'title="Erst nach dem ersten Speichern"')
+    && !str_contains($likeTabHtml, 'data-fetch-toggle') && str_contains($likeTabHtml, 'id="nl-' . $likeKey . '-source"')
+    && $nlCount() === $nlBefore + 1
+    && $like->getSourceKey() === 'liste' && $like->getBlocks() === $sentNl->getBlocks() && $like->getBlocks() !== $listNl->getBlocks() && $like->getSubject() === $sentNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'),
+    json_encode([$likeCtx['newQuery'], $nlAfterGet, $nlBefore, $likeTabCmd, $like->getSourceKey(), $like->getTitle(), $like->getBlocks(), $like->getSubject()], JSON_UNESCAPED_UNICODE));
 $useRequest([], ['id' => (string) $listNl->getId()]);
 $tplAnswer = $nlHost()->templateAction();
 $tplId     = (int) $db->fetchOne('SELECT MAX(id) FROM newsletter WHERE is_template = 1');
-$useRequest([], ['id' => (string) $tplId, 'fresh' => '1']);
-$fromTplR  = $nlHost()->copyAction();
-$fromTpl   = $entity($newId($fromTplR));
-$useRequest([], ['id' => (string) $listNl->getId()]);
-$copy      = $entity($newId($nlHost()->copyAction()));
-check('Y5 «Als Vorlage speichern» (a template copied, the newsletter unchanged), «Neuer Newsletter aus Vorlage» (a draft, title new), «Kopieren» («… (Kopie)»)',
+$fromTpl   = $entity($newVia(['from' => 'copy', 'copy' => (string) $tplId, 'fresh' => '1']));
+$copy      = $entity($newVia(['from' => 'copy', 'copy' => (string) $listNl->getId()]));
+check('Y5 «Als Vorlage speichern» (a template copied, the newsletter unchanged), «Neuer Newsletter aus Vorlage» (a draft, title new), «Kopieren» («… (Kopie)») — both through the unsaved window',
     $acts($tplAnswer) === ['refresh-region'] && $entity($tplId)->isTemplate() && $entity($tplId)->getTitle() === 'Wochenangebot KW 51' && !$entity((int) $listNl->getId())->isTemplate()
     && !$fromTpl->isTemplate() && $fromTpl->getTitle() === 'Liste ' . date('d.m.Y') && $fromTpl->getBlocks() === $listNl->getBlocks()
     && $copy->getTitle() === 'Wochenangebot KW 51 (Kopie)');
+$nlBefore = $nlCount();
+$useRequest([], ['from' => 'copy', 'copy' => (string) $tplId, '_origin' => 'window:3']);
+$staleCreate = $nlHost()->createAction();
+$useRequest([], ['id' => (string) $listNl->getId(), 'fresh' => '1']);
+$staleCopy = $nlHost()->copyAction();
+$useRequest(['from' => 'copy', 'copy' => '999999']);
+$goneRes = $nlHost()->addAction();
+check('Y5a the former POSTs `create` / `copy` (a page loaded before the update) write nothing — they open the unsaved window; a copy of a newsletter that does not exist is refused',
+    $nlCount() === $nlBefore
+    && $acts($staleCreate) === ['close-window', 'open-window'] && ($cmd($staleCreate, 'open-window')['url'] ?? '') === '/backend/newsletter/newsletter/add?from=copy&copy=' . $tplId . '&fresh=1'
+    && $acts($staleCopy) === ['open-window'] && ($cmd($staleCopy, 'open-window')['url'] ?? '') === '/backend/newsletter/newsletter/add?from=copy&copy=' . $listNl->getId() . '&fresh=1'
+    && $goneRes instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($goneRes)['status'] ?? '') === 'error',
+    json_encode([$cmds($staleCreate), $cmds($staleCopy), $nlCount(), $nlBefore]));
+// The documents a copy already references are NOT checked again on its first save — the store
+// (module-dms) would refuse a photo the user may not pick any more; a NEW pick is checked.
+$refuseAll = new class implements \Z77\Shared\Content\DocumentReferences {
+    public function refusal(int $id, array $field): ?string { return 'Nr. ' . $id . ' darf nicht gewählt werden.'; }
+    public function pickerRoot(): string { return ''; }
+};
+$docDrafts = \Z77\Module\Newsletter\Editing\NewsletterDrafts::create($refuseAll);
+$withPhoto = $mkNl('Mit Bild', 'liste', NewsletterView::BASIS_OPT_IN, [['type' => 'image', 'document' => 77, 'alt' => 'Foto'], ['type' => 'heading', 'text' => 'Hallo']]);
+$nlBefore  = $nlCount();
+$photoCopy = $docDrafts->buildCopy((int) $withPhoto->getId(), 'redaktor');
+$newPick   = $docDrafts->createFrom($docDrafts->buildCopy((int) $withPhoto->getId(), 'redaktor'), 'Mit Bild (Kopie)', '', '', [['type' => 'image', 'document' => 78, 'alt' => 'Neu']], 'liste', $withPhoto->getSourceParameters(), 'redaktor', null, 'liste');
+$badRcpt   = $docDrafts->createFrom($docDrafts->buildCopy((int) $withPhoto->getId(), 'redaktor'), 'Mit Bild (Kopie)', '', '', $withPhoto->getBlocks(), 'param', ['gruppe' => 'nix'], 'redaktor', null, 'param');
+$nlMid     = $nlCount();
+$photoOk   = $docDrafts->createFrom($photoCopy, 'Mit Bild (Kopie)', '', '', $photoCopy->getBlocks(), 'liste', $withPhoto->getSourceParameters(), 'redaktor', null, 'liste');
+check('Y5b NewsletterDrafts::createFrom(): the copied photo (document 77) is not refused — written ONCE; a NEW pick (78) is refused and nothing written; refused recipients with a valid content write nothing either; buildCopy() alone writes nothing',
+    $nlMid === $nlBefore && $photoOk === [] && $photoCopy->getId() !== null && $nlCount() === $nlBefore + 1 && $entity((int) $photoCopy->getId())->getBlocks() === $withPhoto->getBlocks()
+    && $newPick !== [] && str_contains(implode(' ', $newPick), 'Nr. 78 darf nicht gewählt werden.') && $badRcpt !== [],
+    json_encode([$nlBefore, $nlMid, $nlCount(), $photoOk, $newPick, $badRcpt], JSON_UNESCAPED_UNICODE));
+[, $photoWin] = $addOpen(['from' => 'copy', 'copy' => (string) $withPhoto->getId()]);
+$photoHtml = $render('edit', $photoWin);
+check('Y5c the preview of an unsaved copy leaves out the blocks with a picture (an unsaved newsletter has no DMS folder) and says so; nothing written',
+    $nlCount() === $nlBefore + 1 && $photoWin['previewNote'] === 'Blöcke mit Bild erscheinen in der Vorschau erst nach dem Speichern.' && str_contains($photoHtml, 'data-nl-preview-note')
+    && !str_contains($photoWin['previewError'], 'Mailbild'),
+    json_encode([$photoWin['previewNote'], $photoWin['previewError']], JSON_UNESCAPED_UNICODE));
+$db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?)', [(int) $withPhoto->getId(), (int) $photoCopy->getId()]);
 
 // ── the list ──
 $useRequest([], null, false);
@@ -2941,7 +3060,10 @@ check('Y6 the list (page, tab «Entwürfe»): drafts only, newest first; the spl
     && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/NewsletterController/act'] && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/NewsletterController/toolbar'] && $host->help->has()
     && str_contains($listHtml, 'data-fetch-region="newsletter-find-list"') && str_contains($listHtml, 'data-window-open="/backend/newsletter/newsletter/edit?id=' . $listNl->getId() . '"')
     && str_contains($listHtml, 'data-menu-open="/backend/newsletter/newsletter/actions?id=' . $listNl->getId() . '"') && str_contains($listHtml, '>Entwurf<') && str_contains($listHtml, 'max.muster · ')
-    && str_contains($actHtml, 'be-shell-add--split') && str_contains($actHtml, 'Wie letzter Newsletter') && str_contains($actHtml, 'name="from" value="empty"') && str_contains($actHtml, 'choose?kind=template') && str_contains($actHtml, 'choose?kind=newsletter')
+    && str_contains($actHtml, 'be-shell-add--split') && str_contains($actHtml, 'Wie letzter Newsletter') && str_contains($actHtml, 'choose?kind=template') && str_contains($actHtml, 'choose?kind=newsletter')
+    // «Weg 1»: the action cell OPENS the unsaved window (no POST that writes), the origin is the list region
+    && str_contains($actHtml, 'href="/backend/newsletter/newsletter/add?from=last" data-window-open="/backend/newsletter/newsletter/add?from=last" data-origin="region:newsletter-find-list"')
+    && str_contains($actHtml, 'data-window-open="/backend/newsletter/newsletter/add?from=empty"') && !str_contains($actHtml, 'data-fetch-post') && !str_contains($actHtml, '/create')
     && substr_count($barHtml, 'be-viewtabs__tab') === 4 && str_contains($barHtml, 'Geplant / Versand'),
     mb_substr(strip_tags($listHtml), 0, 300));
 $useRequest(['view' => 'templates', 'f_source' => 'list'], null, true);
@@ -2957,16 +3079,18 @@ $useRequest(['id' => (string) $tplId]);
 $host = $nlHost();
 $host->actionsAction();
 $menuTpl = $render('actions', $host->context);
-check('Y8 the row\'s ⋮: a draft — Öffnen, Kopieren, Als Vorlage speichern, Löschen …; a template — Neuer Newsletter aus Vorlage, Löschen …',
-    str_contains($menuDraft, 'Öffnen') && str_contains($menuDraft, 'Kopieren') && str_contains($menuDraft, 'Als Vorlage speichern') && str_contains($menuDraft, 'confirm?op=delete&amp;id=' . $listNl->getId())
+check('Y8 the row\'s ⋮: a draft — Öffnen, Kopieren, Als Vorlage speichern, Löschen …; a template — Neuer Newsletter aus Vorlage, Löschen …; Kopieren / aus Vorlage open the copy UNSAVED (`add`, «Weg 1»)',
+    str_contains($menuDraft, 'Öffnen') && str_contains($menuDraft, 'Kopieren')
+    && str_contains($menuDraft, 'data-window-open="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $listNl->getId() . '"')
+    && str_contains($menuTpl, 'data-window-open="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $tplId . '&amp;fresh=1"') && !str_contains($menuDraft . $menuTpl, '/copy"') && str_contains($menuDraft, 'Als Vorlage speichern') && str_contains($menuDraft, 'confirm?op=delete&amp;id=' . $listNl->getId())
     && str_contains($menuTpl, 'Neuer Newsletter aus Vorlage') && !str_contains($menuTpl, 'Als Vorlage speichern') && str_contains($menuTpl, 'Löschen …'));
 $useRequest(['kind' => 'template']);
 $host = $nlHost();
 $host->chooseAction();
 $chooseHtml = $render('choose', $host->context);
-check('Y9 «Aus Vorlage …»: a chooser window with the templates, «Übernehmen» POSTs from=copy',
+check('Y9 «Aus Vorlage …»: a chooser window with the templates, «Übernehmen» loads the UNSAVED copy (title new) into the chooser window (`data-window-link`, «Weg 1»)',
     in_array($tplId, array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows']), true) && str_contains($chooseHtml, 'data-window="newsletter-choose"')
-    && str_contains($chooseHtml, 'name="copy" value="' . $tplId . '"') && str_contains($chooseHtml, 'Übernehmen'),
+    && str_contains($chooseHtml, 'href="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $tplId . '&amp;fresh=1" data-window-link>Übernehmen</a>') && !str_contains($chooseHtml, 'data-fetch-post'),
     json_encode(array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows'])) . ' ' . $tplId . ' ' . mb_substr($chooseHtml, 0, 600));
 
 // ── the window ──
@@ -3161,7 +3285,7 @@ $awId  = (int) $artW->getId();
 [$aw1] = $f22Post($awId, ['source' => 'liste', '_psource' => 'liste', 'basis' => 'customer', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '0']]);
 $aw1State = $nlState($awId);
 $useRequest(['id' => (string) $awId]);
-$awCopy = $entity($newId($nlHost()->copyAction()));
+$awCopy = $entity($newVia(['from' => 'copy', 'copy' => (string) $awId]));
 [$aw2] = $f22Post($awId, ['source' => 'param', '_psource' => 'liste', 'basis' => 'customer', 'p' => ['gruppe' => 'alle']]);
 $aw2State = $nlState($awId);
 [$aw3, $aw3Ctx] = $f22Post($awId, ['source' => 'param', '_psource' => 'param', 'basis' => 'werbung', 'p' => ['gruppe' => 'b']]);
@@ -3328,11 +3452,10 @@ $sentCtx = $host->context;
 $sentHtml = $render('edit', $sentCtx);
 check('Y24 delivered: the live listener reloads the window once the send is over; «Versendet am … — 3 zugestellt»; Kopieren; no «Abschliessen …» without recipient links',
     $entity($lid)->getState() === 'sent' && $acts($doneLive) === ['refresh-window'] && str_contains($sentHtml, 'Versendet am ') && str_contains($sentHtml, '3 zugestellt')
-    && str_contains($sentHtml, '/copy') && !str_contains($sentHtml, 'Abschliessen') && str_contains($sentHtml, 'data-fetch-region="newsletter-sent-list"'),
+    && str_contains($sentHtml, 'data-window-open="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $lid . '"') && !str_contains($sentHtml, 'Abschliessen') && str_contains($sentHtml, 'data-fetch-region="newsletter-sent-list"'),
     json_encode([$entity($lid)->getState(), $sentCtx['status']->sentence, $db->fetchAllAssociative('SELECT email, state, reason FROM newsletter_recipient WHERE newsletter_id = ?', [$lid])], JSON_UNESCAPED_UNICODE));
 $lidOut = $outbox($lid);
-$useRequest(['id' => (string) $lid]);
-$lidCopy = $entity($newId($nlHost()->copyAction()));
+$lidCopy = $entity($newVia(['from' => 'copy', 'copy' => (string) $lid]));
 $useRequest(['id' => (string) $lidCopy->getId(), '_origin' => 'window:4']);
 $host = $nlHost(['user' => (static function () {
     $u = new \Z77\Shared\Entities\BackendUser(['username' => 'zweite', 'sender_identities' => [['name' => 'Zora Zweite', 'email' => 'zora@muster.ch'], ['name' => 'Rita Redaktor', 'email' => 'rita@muster.ch']]]);

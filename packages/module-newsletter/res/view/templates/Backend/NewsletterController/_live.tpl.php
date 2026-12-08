@@ -14,7 +14,8 @@
  *   - «Senden» per row: a switch (`data-fetch-toggle`) that excludes or takes back — kept by e-mail
  *     + reference, so it stays after every refresh; an unsubscribed or blocked address cannot be
  *     ticked (the reason in «Hinweis»). While the fields above are NOT saved (`$changed`) every
- *     switch is disabled: the list is a preview, «Speichern» first;
+ *     switch is disabled: the list is a preview, «Speichern» first; so are they all in a NEW
+ *     window (`$isNew` — no newsletter to keep an exclusion yet, «Erst nach dem ersten Speichern»);
  *   - one column per placeholder the source provides; an empty one is a quiet hint here (the
  *     warning comes in the send dialog);
  *   - the excluded stand at the end.
@@ -32,16 +33,21 @@
  * @var string $manual
  * @var bool   $changed  the list is for unsaved fields — the switches wait for «Speichern»
  * @var array<string, string> $keep  the form's values the list's links carry (flat query keys)
+ * @var string $key    the window's DOM key (the id, or `new-<hex>`)
+ * @var array<string, string> $query the newsletter as the list's links name it (`id=`, or a new window's key and build)
+ * @var bool   $isNew  not written yet — no switch can write
  * @var \DateTimeImmutable $at
  * @var string $actionBase
  */
 $id      = (int) $newsletter->getId();
+$key     = (string) ($key ?? $id);
+$isNew   = !empty($isNew);
 $listUrl = $actionBase . '/recipients';
-$keep    = ['id' => (string) $id] + ($keep ?? []);
+$keep    = ($query ?? ['id' => (string) $id]) + ($keep ?? []);
 $changed = !empty($changed);
 $link    = static fn(array $changes = []): string => $listUrl . '?' . ltrim(http_build_query($keep) . '&' . $state->query($changes), '&');
 ?>
-<div class="be-list__section" data-nl-live="<?= $id ?>">
+<div class="be-list__section" data-nl-live="<?= e($key) ?>">
     <?php if ($problems !== []): ?>
     <div class="be-list__section-header">
         <small class="be-list__cell--muted">Stand <?= e($at->format('H:i')) ?> · <a data-fetch-region-link href="<?= e($link()) ?>">Aktualisieren</a></small>
@@ -54,6 +60,7 @@ $link    = static fn(array $changes = []): string => $listUrl . '?' . ltrim(http
         <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl, 'keep' => $keep], 'Z77\\Shared') ?>
         <?= $this->partial(\Z77\Module\Newsletter\Ui\NewsletterLayout::TPL . '/_count', [
             'newsletter' => $newsletter,
+            'key'        => $key,
             'included'   => $included,
             'reasons'    => $reasons,
         ], \Z77\Module\Newsletter\Ui\NewsletterLayout::NS) ?>
@@ -67,9 +74,9 @@ $link    = static fn(array $changes = []): string => $listUrl . '?' . ltrim(http
             <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl, 'keep' => $keep], 'Z77\\Shared') ?>
             <?php foreach ($rows as $row): $c = $row['candidate']; ?>
             <?php
-            $locked = $changed || ($c->excludedReason !== null && $c->excludedReason !== $manual);
+            $locked = $isNew || $changed || ($c->excludedReason !== null && $c->excludedReason !== $manual);
             $toggle = $actionBase . '/exclude?' . http_build_query(['id' => $id, 'e' => $c->email, 'r' => $c->reference]);
-            $why    = $changed ? 'Erst nach «Speichern»' : ($c->excludedReason !== null && $locked ? $c->excludedReason : 'Bekommt die Mail — ausschalten schliesst aus');
+            $why    = $isNew ? 'Erst nach dem ersten Speichern' : ($changed ? 'Erst nach «Speichern»' : ($c->excludedReason !== null && $locked ? $c->excludedReason : 'Bekommt die Mail — ausschalten schliesst aus'));
             ?>
             <div class="be-list__item" data-nl-candidate="<?= (int) $row['index'] ?>">
                 <div class="be-list__row">

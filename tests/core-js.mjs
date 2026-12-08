@@ -1386,6 +1386,23 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     check('D4 [' + name + '] set back to the loaded value: clean, the control as rendered again (aria-disabled removed, its own title back), its click passes',
         form.getAttribute('data-dirty') === 'clean' && test.getAttribute('aria-disabled') === null && test.getAttribute('title') === 'Sofort eine Testmail an eine Adresse' && !click().prevented,
         [form.getAttribute('data-dirty'), test.getAttribute('aria-disabled'), test.getAttribute('title')]);
+    // A form control («Vorschau für»): a swallowed click does not stop a select — it is disabled too.
+    const pick = new El('select');
+    pick.disabled = false;
+    pick.setAttribute('data-dirty-locks', 'nl-form-7');
+    pick.setAttribute('data-dirty-locks-title', lockTitle);
+    const box = new El('div');
+    box.qsa['[data-dirty-locks]'] = [pick];
+    ctx._Z77.core.dirty.track(box);
+    document.qsa['[data-dirty-locks="nl-form-7"]'] = [test, pick];
+    field.value = 'Neu';
+    document.dispatch('input', { target: field });
+    const whileDirty = pick.disabled === true && pick.getAttribute('aria-disabled') === 'true';
+    field.value = '';
+    document.dispatch('input', { target: field });
+    check('D6 [' + name + '] a select that waits is disabled (not only aria-disabled); clean again → enabled, no aria-disabled',
+        whileDirty && pick.disabled === false && pick.getAttribute('aria-disabled') === null,
+        [whileDirty, pick.disabled, pick.getAttribute('aria-disabled')]);
 }
 {
     const from = SOURCE.indexOf('_Z77.core.dirty ='), to = SOURCE.indexOf('_Z77.core.rows =');

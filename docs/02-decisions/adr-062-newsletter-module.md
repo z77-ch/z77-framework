@@ -50,7 +50,8 @@ one all-or-nothing transaction; the recipient name does not reach `To:`; the out
    values per installation by config. **Built-in blocks:** heading, text, image, image + text,
    button, divider (+ columns, addendum 2026-12-06); `cards` later. No «hide» in v1 (removing a block from a copy does the same).
 3. **Copy is the one reuse mechanism:** «Als Vorlage speichern», «Neu aus Vorlage», «Neu aus
-   Newsletter …» (default: the last one).
+   Newsletter …» (default: the last one). A new newsletter of the screens — copied or empty — is written
+   only by its first «Speichern» (addendum 2026-12-08 (2)).
 
 ### The operator's flow and the job
 
@@ -546,3 +547,39 @@ before has no `group` and reads «all». A stored group that was deleted is refu
 eine andere wählen.» — blocking in the recipient card, the send dialog and for a scheduled send),
 and the window's select keeps the stale value as «— nicht mehr vorhanden —» so a save refuses it.
 Additive: a second parameter of a built-in source; contract v1 / v1.1 and every signature unchanged.
+
+## Addendum 2026-12-08 (2) — a new newsletter is written only on «Speichern» («Weg 1», owner)
+
+Owner, 2026-12-08: «wenn ich +neuer newsletter klicke dann wird sofort ein newsletter angelegt
+obwohl ich noch gar nicht speichern geklickt habe» — and on the recommendation «ja, Weg 1
+starten». Until then every entry point (`create`, `copy`) wrote the draft at the click and opened it
+for editing; an untouched window left a draft in «Entwürfe».
+
+1. **Decision 3 refined:** a copy (or an empty newsletter) is BUILT in memory and opens in the
+   newsletter window UNSAVED; its first «Speichern» writes it — content and recipients checked
+   first, then one write (`NewsletterDrafts::buildBlank()` / `buildCopy()` / `createFrom()`). A
+   refused first save writes nothing. The order window's recipe (`OrderControllerTrait::addAction()`):
+   one action `add` — GET renders, POST creates, the saved newsletter replaces the new window
+   (`open-window` with `replace`). Every entry point opens unsaved: «+ Wie letzter Newsletter»
+   (`from=last`, resolved at the GET to `from=copy&copy=<id>&fresh=1` so the POST names the same
+   original), «Leer», the chooser's «Übernehmen» (loads into the chooser window), «Kopieren» (⋮ and
+   the action row), «Neuer Newsletter aus Vorlage».
+2. **The button stays «Speichern»** — the newsletter is a draft after it as before (no «Erstellen»).
+   It carries no `data-dirty-submit`: an untouched prefilled copy is savable as it is. The form
+   starts `data-dirty="clean"`, so × on an untouched new window closes without a question.
+3. **What needs a stored newsletter waits:** «Testmail …» and «Senden …» are disabled with the title
+   «Erst nach dem ersten Speichern»; the tab «Versand» is left out; the live list's «Senden» switches
+   (manual exclusions keyed by the newsletter id) are disabled. What works unsaved: the content, the
+   block editor, the placeholders, the recipients (source, Art, parameters, count, list — F-22 already
+   computes on a detached copy). The preview leaves out the blocks with a picture (a content photo is
+   derived into the newsletter's own DMS folder, which needs its id) and says «Blöcke mit Bild
+   erscheinen in der Vorschau erst nach dem Speichern.».
+4. **The window's build travels with it:** hidden `_from` / `_copy` / `_fresh`; the POST builds the
+   same draft again, so the documents a copy already references are not re-checked by the store
+   (a photo the user may no longer pick is no new pick). A new window has no `data-window-entity` —
+   it is no record yet — and keys every id on `new-<8 hex>`, fresh per render (two new windows never
+   collide; the tab's region carries the key: `recipients?new=<key>&from=…`).
+5. **Project code is unchanged:** `Newsletters::draft()` (and `findBySource()` reading what it made)
+   still creates at once — a project's own button that prepares a newsletter for the operator wants
+   it in the list. Only the screens follow «Weg 1». The former POSTs `create` / `copy` remain and
+   write nothing: they answer by opening the unsaved window (a page loaded before the update).

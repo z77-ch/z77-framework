@@ -365,6 +365,20 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-newsletter / kernel:** «Vorschau für» in the newsletter window waits while the window
+  holds unsaved changes («Erst speichern — die Vorschau zeigt den gespeicherten Stand») — the
+  preview shows the saved state. core.js `data-dirty-locks` now also sets `disabled` on a form
+  control (select, input, button), since a swallowed click does not stop a select.
+- **module-newsletter:** a new newsletter is written only on its first «Speichern» (owner
+  2026-12-08 — «+ Wie letzter Newsletter» created a draft before anything was saved). «+ Wie letzter
+  Newsletter», «Leer», «Aus Vorlage …» / «Aus Newsletter …» («Übernehmen»), «Kopieren» (⋮ and the
+  window's action row) and «Neuer Newsletter aus Vorlage» open the newsletter window UNSAVED and
+  prefilled; × on an untouched window leaves nothing behind. Until the first save «Testmail …» and
+  «Senden …» are disabled («Erst nach dem ersten Speichern»), the tab «Versand» is left out, the
+  live list's «Senden» switches wait, and the preview leaves out the blocks with a picture (a line
+  says they appear after saving). A refused first save (content or recipients) writes nothing. New
+  window action `add`; the former POSTs `create` / `copy` write nothing any more (a page loaded
+  before the update gets the unsaved window). `Newsletters::draft()` for project code is unchanged.
 - **module-newsletter / module-backend:** the mail preview in the newsletter window stays in view
   while the editor scrolls and fills the window's visible height (shared `.be-sticky-pane`).
 

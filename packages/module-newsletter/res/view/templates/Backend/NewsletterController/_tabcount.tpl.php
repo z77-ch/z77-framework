@@ -8,7 +8,8 @@
  * (`excludeAction`) — owner 2026-12-08: «Empfänger0» while the list said 57.
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
+ * @var string   $key   the window's DOM key (the id, or `new-<hex>` for a new window — «Weg 1»)
  * @var int|null $count
  */
 ?>
-<span class="be-viewtabs__count" data-nl-tabcount="<?= (int) $newsletter->getId() ?>"<?= $count === null ? ' hidden' : '' ?>><?= $count === null ? '' : (int) $count ?></span>
+<span class="be-viewtabs__count" data-nl-tabcount="<?= e((string) ($key ?? (int) $newsletter->getId())) ?>"<?= $count === null ? ' hidden' : '' ?>><?= $count === null ? '' : (int) $count ?></span>
