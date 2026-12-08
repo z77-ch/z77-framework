@@ -15,7 +15,6 @@ if (!$removable): ?>
 <div class="be-modal__header">
     <h2 class="be-modal__title">Entfernen nicht möglich</h2>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
 <div class="be-modal__body">
     <div class="be-modal__alert be-modal__alert--error">
         Der Satz <?= raw($rateLine) ?> für «<?= e($entry->getCode()) ?>» ist in Kraft und bleibt als Historie

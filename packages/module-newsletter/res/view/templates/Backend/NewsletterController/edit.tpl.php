@@ -3,9 +3,10 @@
  * The NEWSLETTER WINDOW (ADR-047; the owner's boards «Newsletter · 1» sections 2–3 and «Newsletter ·
  * 2» section 1–2): mask `newsletter-edit`, record `newsletter:<id>`, the title in the title bar.
  *
- * ACTION ROW (ADR-049) first, the same on all three tabs — the tabs are sections of ONE window:
- *   - draft:     Speichern · Testmail … · Senden … (green: it opens the one confirmation) · Schliessen
- *   - template:  Speichern · Testmail … · Schliessen
+ * ACTION ROW (ADR-049) first, the same on all three tabs — the tabs are sections of ONE window;
+ * no «Schliessen» — the window's × closes (ADR-049 addendum 2026-12-08), as a page «Zur Liste»:
+ *   - draft:     Speichern · Testmail … · Senden … (green: it opens the one confirmation)
+ *   - template:  Speichern · Testmail …
  *   - scheduled: Planung aufheben · Kopieren
  *   - sending:   Versand abbrechen … (red outline)
  *   - aborted:   Versand fortsetzen (green) · Kopieren
@@ -59,6 +60,7 @@
  * @var string $origin
  * @var string $csrfToken
  * @var string $actionBase
+ * @var string $dirtyBase  the posted `_dirty_base` echoed back (core.js «dirty forms»), '' on a GET
  */
 $window   = !empty($window);
 $id       = (int) $newsletter->getId();
@@ -116,7 +118,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
         'submit'      => $editable ? 'Speichern' : '',
         'submitAttrs' => ['form' => $formId],
         'extra'       => $extra,
-        'cancel'      => $window ? 'Schliessen' : 'Zur Liste',
+        'cancel'      => $window ? '' : 'Zur Liste',
         'cancelHref'  => $window ? '' : $actionBase . '/list',
     ], 'Z77\\Shared') ?>
     <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>
@@ -141,7 +143,8 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
         <?php /* ── 1 · Inhalt ─────────────────────────────────────────────────────── */ ?>
         <section class="be-radiotabs__panel" data-tab="1" aria-label="Inhalt">
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(22rem, 1fr));gap:var(--space-4);align-items:start">
-                <form method="post" action="<?= e($actionBase . '/edit?id=' . $id) ?>" id="<?= e($formId) ?>" autocomplete="off" novalidate data-dirty="<?= $errors !== [] ? 'dirty' : 'clean' ?>">
+                <form method="post" action="<?= e($actionBase . '/edit?id=' . $id) ?>" id="<?= e($formId) ?>" autocomplete="off" novalidate data-dirty="clean">
+                    <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
                     <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
                     <input type="hidden" name="stamp" value="<?= e($stamp) ?>">

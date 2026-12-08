@@ -50,7 +50,7 @@ $n        = $check->recipients;
             'submit'      => $canSend ? $n . ' E-Mails senden' : '',
             'kind'        => 'confirm',
             'submitAttrs' => ['name' => 'when', 'value' => 'now'],
-            'cancel'      => $window ? 'Schliessen' : 'Zurück',
+            'cancel'      => $window ? '' : 'Zurück',
             'cancelHref'  => $window ? '' : $actionBase . '/edit?id=' . $id,
         ], 'Z77\\Shared') ?>
         <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>

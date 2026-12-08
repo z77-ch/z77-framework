@@ -17,7 +17,7 @@
 <p>Ein Kontakt wird erst <strong>Kunde</strong>, wenn er <strong>Debitor</strong> ist. Drei Wege, alle gleich:</p>
 <ul>
     <li>im Kontakt-Dialog unter <strong>Rollen</strong> den Schalter <strong>Debitor</strong> einschalten (beim Anlegen wird er nach dem Speichern gesetzt);</li>
-    <li>im Auftrag oder in der Rechnung bei <strong>Kunde wählen …</strong> einen Kontakt ohne Debitor wählen — <strong>Übernehmen</strong> fragt zuerst <strong>Debitor anlegen</strong>;</li>
+    <li>im Auftrag oder in der Rechnung bei <strong>Kunde wählen …</strong> einen Kontakt ohne Debitor wählen (Name anklicken oder <strong>Übernehmen</strong>) — das fragt zuerst <strong>Debitor anlegen</strong>;</li>
     <li>dort <strong>+ Neuer Kontakt</strong> — nach dem Speichern fragt das Fenster nach dem Debitor.</li>
 </ul>
 <p>Der Debitor erhält die nächste <strong>Kundennummer</strong> und die Standard-Zahlungskonditionen (Stammdaten › Auftragswesen › Zahlungskonditionen; ohne aktive Standard-Kondition geht es nicht). <strong>Preise netto / brutto</strong> und die Konditionen lassen sich mit <strong>Debitor bearbeiten …</strong> (im Kontakt) bzw. <strong>Debitor anpassen</strong> (im Auftrag) ändern; ein neuer Auftrag übernimmt beides. Ausschalten löscht das Debitorenprofil nach einer Rückfrage — die Kundennummer wird nicht wieder vergeben; hat der Debitor schon Belege, geht das nicht mehr. Ein inaktiver Kontakt wird nicht Debitor.</p>

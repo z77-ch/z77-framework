@@ -33,7 +33,7 @@ in two (`module-order`, `module-creditor` as the worked examples):
 |---|---|---|
 | Logic: actions, services, fetch regions | the module | `src/Ui/{X}ControllerTrait.php` |
 | The list's columns | the module | `src/Ui/{X}Listing.php` → `definition()` ([listing.md](../topics/listing.md)) |
-| Templates (page, `.act`, `.toolbar`, `.help`, rows, dialogs) | the module | `res/view/templates/Backend/{X}Controller/…` |
+| Templates (page, `.act`, the `toolbar` fragment, `.help`, rows, dialogs) | the module | `res/view/templates/Backend/{X}Controller/…` |
 | Host controller — nothing but `use {X}ControllerTrait;` | `module-backend` | `src/Ui/Controllers/{Group}/{X}Controller.php` extends `BackendAbstractController` |
 | Host layout config — pins `body.main` to the module's `listAction` | `module-backend` | `src/Ui/Config/{Group}/{x}ControllerConfig.inc.php`, one line returning the module's layout helper (e.g. `CreditorLayout::journal()`); without it the LayoutManager looks for the template in the host namespace |
 | ACL | `module-backend` | `src/App/Config/backendConfig.inc.php` → `controllers` → group; the module role is `ADMIN`, list only deviations |
@@ -43,6 +43,11 @@ In a project, the host controller and its layout config go to the same paths und
 `override/z77/module/backend/src/` (CE override) — `vendor/` stays untouched. A screen of
 `module-backend` itself keeps controller and templates in `module-backend`
 ([`create-page.md`](create-page.md) §2–3).
+
+**The toolbar of a module screen** (owner 2026-12-08) is a module fragment `toolbar.tpl.php`,
+added by the trait with `addPartials('toolbar', …, 'hc2')` and skipped on a fetch of the list
+region (`ListDefinition::isFetch()`, listing.md); only a screen of `module-backend` itself uses
+`{action}.hc2.tpl.php`.
 
 ## 1. The regions — one job each
 
@@ -75,7 +80,7 @@ crumb line (and one on the tab row), and every screen with tabs started its rail
 | **Aktionszelle** | the MOST FREQUENT action of the selected navigation entry — exactly one control, or empty | `{action}.act.tpl.php` (hc1); a fragment: `addPartials(…, 'hc1')` |
 | **Dashboard** (first row of the rail) | the way back to the dashboard — written by the shell, never by a screen | `crumbRoot` (skeleton) |
 | **Auswahl** (top of the rail, under «Dashboard») | a choice that holds for the WHOLE area (the fiscal year) | `{action}.select.tpl.php` / section `railSelect` |
-| **Werkzeugzeile** | first the tabs (language, mode, view), then tools in secondary form — no primary button; on a LIST with help «KI-Assistent» (or «Hilfe», §5) at its right end (HELP-003) | `{action}.toolbar.tpl.php` (hc2); the trigger written by the shell |
+| **Werkzeugzeile** | first the tabs (language, mode, view), then tools in secondary form — no primary button; on a LIST with help «KI-Assistent» (or «Hilfe», §5) at its right end (HELP-003) | a module: the fragment `toolbar.tpl.php`, `addPartials('toolbar', …, 'hc2')`, skipped on a fetch of the list region; a screen of `module-backend`: `{action}.hc2.tpl.php` (§0); the trigger written by the shell |
 | **Krumenzeile** | the position only — fixed height, no buttons, no help icon | default crumb or `{action}.crumb.tpl.php` |
 | **Kopfleiste** | «✦ KI-Assistent» (or «? Hilfe», §5) — only on pages that carry help and are not a list (a list's stands in its toolbar) | written by the shell |
 | **Arbeitsfläche** | the content; buttons only when bound to a selection or inside a dialog | the action template |
@@ -119,6 +124,12 @@ often?* That is the action cell. The target table of the existing areas is in
 | List filter (a few values) | links in the toolbar through `Z77\Shared` `partials/listFilter` — the tree picker with a FLAT list over a list extra («Aktive ▾», «Rolle ▾»); the extra's default is its value at rest, «×» returns to it (owner 2026-12-08, table rule 6, ui-patterns K1) | a `<select>`, a field of the list's search form, a search field, a script of its own |
 | Sections of a long form | radio tabs (`.be-radiotabs` + `.be-viewtabs__tab--for` in the toolbar), one form, one save; the first tab with an error opens | separate pages per section |
 
+**A form has no mode select that makes another field irrelevant** (owner 2026-12-08, from the bank
+window — [ADR-061 addendum 2026-12-08](../02-decisions/adr-061-bank-driven-bookkeeping.md)): the
+special cases are ordinary values of the one field (the private account and the transfer account
+are entries of «Gegenkonto», no «Buchen als»), and the server checks the rule at the entity, not
+at a mode.
+
 **An icon stands for a word only where there is no room for the word, or where the layout
 prescribes one** (owner 2026-10-10). Next to its own label an icon repeats it and adds a second
 thing to read. Where an icon does take over, the label is hidden VISUALLY (`clip-path`, as the
@@ -159,7 +170,14 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 - **The table rule** (owner 2026-12-08 — a rule with exceptions: an area that departs from it,
   e.g. the Drive or the contact's addresses (cards in the contact dialog — one to three entries
   read as a letter address, contact.md), names the exception and its reason in its topic doc). Reference: the order list.
-  1. A list is ALWAYS shown in columns — the standard list below.
+  **An exception by kind — hierarchies stay a tree, permanently** (owner 2026-12-08): a hierarchy
+  (entries with a parent) is shown as the hub tree, not in columns — contact groups, product
+  groups, navigation, chart of accounts, tax codes; it keeps the leading cells of rule 5, has no
+  column search and no «Spalten». It is not migrated to the standard list.
+  1. A list is ALWAYS shown in columns — the standard list below. **A date is a column, not a
+     group heading** (owner 2026-12-08, on the dunning runs: «wann gemahnt wurde ist eigentlich ein
+     spalten datum und keine überschrift») — group headings break sorting, column search and paging
+     of the standard list.
   2. A click into a column's cell opens the search of that column (the cell is a `<label for>` of
      its column search); 3. hovering a column head shows its magnifier (LIST-FIND-HIDE-001).
   4. No separate search field above or beside the list — searching is per column.
@@ -169,7 +187,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      directly (the state icon: pencil = open / edit, lock = read-only — it opens the row's editor:
      a window (ADR-047), or the row's modal dialog where the area's topic doc says so — the
      contact, owner 2026-12-08: closing returns to the exact place, a save refills only the row);
-     SEVERAL actions → the ⋮ context menu instead. Then the data columns.
+     SEVERAL actions → the ⋮ context menu instead. **The count is per ROW** (owner 2026-12-08): in
+     a list whose rows differ, a row with several actions shows the ⋮ and a row with one shows its
+     state icon — in the same leading cell. Then the data columns.
   6. **Filters vs. tabs.** A FILTER narrows which entries are shown without being a column
      (active state, group, role …); it stands in the toolbar — up to THREE filters as single
      selects side by side («Aktive ▾», «Gruppe ▾», «Rolle ▾»; a long tree through the tree picker),
@@ -177,7 +197,10 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      («Filter (2)»). Where entries can be inactive, the active-state filter is one of them and
      starts on «Aktive». VIEW TABS only when the list itself changes — other columns or other
      actions (the order phases: «Fakturiert» has a payment column). Text search stays per column
-     (rule 2).
+     (rule 2). **Settled items are never mixed with open ones** (owner 2026-12-08): a work list
+     keeps done / settled items (paid, closed) out of the open view — they get their own LAST tab
+     (or are left out); a tab «Alle» that mixes open and settled is not used (the debtor open
+     items: «Alle» becomes «Bezahlt», debtor.md `## pending`).
   7. **The columns are the user's choice.** Every standard list offers «Spalten» in its header,
      beside «Zurücksetzen»: one checkbox per data column. Each user chooses per list which columns
      he sees; the choice is stored with his account and rendered by the server — it follows him to
@@ -190,13 +213,21 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      a column ends its search and its sort — a filter is never hidden. Exceptions, each named in
      its topic doc: an area that is not a table of columns (the Drive, the contact's address
      cards); a picker or a list inside a dialog (customer picker, article picker); a list with
-     fewer than three choosable columns (address types); a v1 tree list until it is a standard
-     list (navigation, accounts, tax codes). → [listing.md](../topics/listing.md) (owner
+     fewer than three choosable columns (address types); a hierarchy, shown as the hub tree (the
+     exception by kind above). A list with a print or PDF of its rows keeps «Spalten» like any
+     other (the journal report, owner 2026-12-08) — the paper prints its own fixed column set
+     (listing.md `## rules`). → [listing.md](../topics/listing.md) (owner
      2026-12-08; the lists move in stages — the debtor open items first,
      [list-columns-bauplan](../03-development/list-columns-bauplan.md) §8)
 - **Every table is a standard list** — `Z77\Shared\Listing`: columns declared once
   (`{X}Listing::definition()`), sort and magnifier search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
+- **A picker** (owner 2026-12-08; reference: the customer picker, debtor.md «The customer
+  picker») is a standard list in a window. The leading cell holds ONE icon «Übernehmen»; the name
+  is a second trigger of the same choice (the one cell that is not a `<label for>` of its column
+  search); the other cells stay labels of their column search. Its action row holds at most
+  «+ Neu …»; the × closes. Named exception: the article picker keeps its ONE search field (quick
+  keyboard entry) but gets the icon and the name click (article.md `## pending`).
 - The row action of the table rule (5c) is the **state icon** that opens the row as a **window**
   (ADR-047) — or the row's modal dialog where the area's topic doc says so (the contact, owner
   2026-12-08: closing returns to the exact place, a save refills only the row) — when it is the
@@ -242,14 +273,26 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   per row (owner 2026-10-10, the jobs' «Jetzt einreihen»). A row has ONE line; a second line
   under it is a sign that something belongs in a dialog.
 - **A dialog or window shows its actions in ONE fixed row directly under its title** — the
-  shared partial `Z77\Shared` `partials/modalActions` (primary first, the record's actions, then
-  «Schliessen» quiet and RIGHT-aligned behind a thin rule — owner 2026-10-22; a dialog also carries
-  the × top right like a window's title bar), never
+  shared partial `Z77\Shared` `partials/modalActions` (primary first, the record's actions; a
+  button that leads somewhere — «Zurück», «Zur Liste», «Abbrechen» — quiet and RIGHT-aligned behind
+  a thin rule), never
   at the bottom, never between two sections (ADR-049 revision 2026-10-10). The one exception,
   by the owner's word: a confirm that is a question and its answers, with no input field, may
   keep the row at the bottom (`end`). The dialog's save answers with what changed — the row,
   the pane, a field — not with a page reload (ADR-047 addendum, FETCH-ROW-001); the page
   behind stays where it was.
+- **The × closes — no «Schliessen» button** (ADR-049 addendum 2026-12-08, owner: «das X würd
+  doch eigentlich reichen»): a dialog and a window close by the × top right (and Esc). A row
+  button whose only effect is to close is not written. **The criterion in one sentence** (owner
+  2026-12-08): a confirm WITHOUT a field keeps its negative answer («Abbrechen»; «Löschen» ·
+  «Abbrechen», «Ja» · «Nein»); a dialog or window WITH a field has no closing button — the ×
+  closes. A dialog without anything to offer (a refusal, a picker) has no action row at all.
+- **«Ungespeicherte Änderungen verwerfen?» only after a real change** (owner 2026-12-08): every
+  window AND every dialog with a save form asks before × / Esc close it — but only when something
+  was changed, a new record too; untouched it closes at once; a short confirm never asks. The
+  mechanism is the dirty form: the form opts in with `data-dirty="clean"` (core.js «dirty forms»,
+  [fetch.md](../topics/fetch.md) DIRTY-NEW-001) — no question of its own per screen. Rolled out in
+  stages, the large contact dialog first (fetch.md `## pending`).
 - **A dialog is as large as its content needs** (owner 2026-12-08): a one-column dialog keeps
   the standard width; a dialog whose form is laid out in two columns (the contact) is as wide
   as its two columns need — the form declares their measures — and never wider than the
@@ -330,9 +373,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 2. Navigation seed (area, groups, leaves; master data under Stammdaten).
 3. Per entry: the action cell (§2) — or deliberately empty; rail-top selection if a choice holds for the whole area.
 4. Toolbar: tabs first, tools after, nothing primary.
-5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; «Spalten» in the header (the user's columns, rule 7 — per the stages of the list-columns plan); every row icon at the START of the row, none trailing.
+5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; settled items in their own LAST tab, never a mixed «Alle»; «Spalten» in the header (the user's columns, rule 7 — per the stages of the list-columns plan); every row icon at the START of the row, none trailing; a date is a column, never a group heading; a hierarchy stays the hub tree; a picker as in §4 «A picker».
 6. Selection-bound actions in a bar above the list; pending steps announced at the top (`partials/listStep` when the step is done elsewhere); no section title that repeats the active tab.
-7. Forms: save in the action cell; long forms as radio tabs.
+7. Forms: save in the action cell; long forms as radio tabs; no mode select (§3); a save form in a window or dialog carries `data-dirty="clean"` (§4); no closing button in a dialog with a field.
 8. Help with field sections where a field needs explaining — it is also the KI-Assistent's knowledge (ADR-055).
 9. Every server action through the shared controls (fetch form, window, region, plain link / form) — no own busy look; a download in the same tab marked `data-no-pending` (§3, PENDING-001).
 10. Rows added to [css-backend.md → action cell per area](../topics/css-backend.md); topic doc of the module updated; `npm run docs:check` green.

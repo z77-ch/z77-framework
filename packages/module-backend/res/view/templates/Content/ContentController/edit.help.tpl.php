@@ -10,7 +10,7 @@
 ?>
 <h3>Inhalt bearbeiten</h3>
 <p>Text einer Seite bearbeiten: Titel und Abschnitte eines Inhalts ändern, Block hinzufügen, verschieben oder entfernen, Bild auswählen, Link setzen, den Inhalt ein- oder ausschalten und speichern.</p>
-<p>Der Kopf nennt die <strong>Bearbeitungssprache</strong> (z.B. DE) und bei einer Variante «Variante …». <strong>Speichern</strong> steht direkt unter dem Kopf. Nach einem Fehler steht dort «1 Fehler» (oder mehr) — ein Klick springt zum Feld; ein Fehler in den Blöcken steht rot über den Blöcken. <strong>Schliessen</strong> verwirft, was nicht gespeichert ist.</p>
+<p>Der Kopf nennt die <strong>Bearbeitungssprache</strong> (z.B. DE) und bei einer Variante «Variante …». <strong>Speichern</strong> steht direkt unter dem Kopf. Nach einem Fehler steht dort «1 Fehler» (oder mehr) — ein Klick springt zum Feld; ein Fehler in den Blöcken steht rot über den Blöcken. Das <strong>×</strong> oben rechts (oder Esc) schliesst und verwirft, was nicht gespeichert ist.</p>
 <ul>
     <li><strong>Live-Fassung</strong> — Speichern gilt sofort auf der Webseite. Der bisherige Stand bleibt als <strong>Version</strong> erhalten («zuletzt gespeichert …» im Kopf); in der Liste über ⋮ › <strong>Wiederherstellen</strong> zurückholen.</li>
     <li><strong>Variante</strong> — Speichern ändert nur die Variante, Besucher sehen nichts davon. Live wird sie erst mit ⋮ › <strong>Satz veröffentlichen</strong> in der Liste.</li>

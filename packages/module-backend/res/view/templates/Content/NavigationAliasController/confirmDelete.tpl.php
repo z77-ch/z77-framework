@@ -8,7 +8,6 @@ if ($alias === null): ?>
 <div class="be-modal__body">
     <p>Alias nicht gefunden.</p>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\\Shared') ?>
 <?php return; endif; ?>
 
 <form data-fetch-post="/backend/content/navigation-alias/remove">

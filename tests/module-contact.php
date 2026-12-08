@@ -1342,7 +1342,7 @@ check('K3-3 the dialog shows the cards on «edit» only, in the LEFT column afte
     && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, '>Erste Adresse</h3>')
     && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, "partial('Backend/ContactController/_roles'")
     && str_contains($k3Src, "'addressCards' => \$isNew ? null : \$this->addressCardVars((int) \$shown->getId())") && str_contains($k3Src, '$contact = $this->contacts()->find($contactId);'));
-check('K3-4 the address editor is a WINDOW (WIN-002 — the popup holds the contact): root data-window="contact-address" with its title, no .be-modal__header; the action row Speichern · «Entfernen …» (edit only, data-window-link to the question) · Schliessen; the fields grouped; the question loads into the same window, its warning kept, «Abbrechen» back to the editor, the row at the end',
+check('K3-4 the address editor is a WINDOW (WIN-002 — the popup holds the contact): root data-window="contact-address" with its title, no .be-modal__header; the action row Speichern · «Entfernen …» (edit only, data-window-link to the question), no «Schliessen» (the × of the window); the fields grouped; the question loads into the same window, its warning kept, «Abbrechen» back to the editor, the row at the end',
     str_contains($k3Window, ' data-window="contact-address"') && str_contains($k3Window, 'data-window-title="') && !str_contains($codeOf($k3Window), 'be-modal__header')
     && str_contains($k3Window, "/confirm-remove-address?id=' . (int) \$link->getId()) . '\" data-window-link>Entfernen …</a>") && str_contains($k3Window, "'extra' => \$remove")
     && str_contains($k3Window, "'grouped'          => true") && str_contains($k3Window, 'data-fetch-post="<?= e($target) ?>"')
@@ -1502,12 +1502,12 @@ check('K4-13 the group dialog (a MODAL, plan D10): title by the PATH, «Speicher
     && str_contains($k4GNew, '<option value="6" selected>') && str_contains($k4GNew, 'data-z77-field-error'));
 $k4Del    = static fn(int $children, int $members): string => $k4R->partial('Backend/ContactGroupController/confirmDelete', ['group' => $gDeutschCh, 'path' => $cTree->path(4), 'children' => $children, 'members' => $members, 'entityCsrf' => 'tok', 'actionBase' => '/backend/contact/contact-group']);
 $k4Refuse = (new \ReflectionClass($k4GHost))->getConstant('CONTACT_GROUP_HAS_CHILDREN');
-check('K4-14 the delete question (owner Q1): the group by its PATH; with members «12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.» (1 → «1 Kontakt verliert»; none → no sentence), «Löschen» (danger) with the bar at the END; with sub-groups the refusal (the same sentence the action answers) and «Schliessen» only — no form',
+check('K4-14 the delete question (owner Q1): the group by its PATH; with members «12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.» (1 → «1 Kontakt verliert»; none → no sentence), «Löschen» (danger) with the bar at the END; with sub-groups the refusal (the same sentence the action answers) only — no form, no action row, the × closes (ADR-049 addendum 2026-12-08)',
     str_contains($k4Del(0, 12), '<p>Gruppe «Kunden › Schweiz › Deutsch» löschen?</p>') && str_contains($k4Del(0, 12), '<p>12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.</p>')
     && str_contains($k4Del(0, 1), '<p>1 Kontakt verliert diese Gruppe.') && !str_contains($k4Del(0, 0), 'verlier')
     && str_contains($k4Del(0, 12), 'data-fetch-post="/backend/contact/contact-group/delete"') && str_contains($k4Del(0, 12), 'name="id"          value="4"')
     && str_contains($k4Del(0, 12), 'class="z77-form-actions z77-form-actions--end"') && str_contains($k4Del(0, 12), 'be-btn--danger">Löschen<')
-    && is_string($k4Refuse) && str_contains($k4Del(2, 12), '<p>' . $k4Refuse . '</p>') && !str_contains($k4Del(2, 12), '<form') && !str_contains($k4Del(2, 12), 'type="submit"'));
+    && is_string($k4Refuse) && str_contains($k4Del(2, 12), '<p>' . $k4Refuse . '</p>') && !str_contains($k4Del(2, 12), '<form') && !str_contains($k4Del(2, 12), 'type="submit"') && !str_contains($k4Del(2, 12), 'Schliessen') && !str_contains($k4Del(2, 12), 'z77-form-actions'));
 $k4GSrc     = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php');
 $k4GMethods = $methodsOf(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class);
 $k4Attrs    = static fn(string $m): array => array_map(static fn(\ReflectionAttribute $a): string => $a->getName(), (new \ReflectionMethod(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class, $m))->getAttributes());

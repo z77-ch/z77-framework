@@ -27,7 +27,7 @@
 <p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
+<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
 <p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen kommen nach dem Anlegen dazu, im Dialog des Kontakts.</p>
 <section data-help-field="kind">
 <h4>Art</h4>

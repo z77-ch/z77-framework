@@ -9,7 +9,7 @@
  * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists) and the
  * newsletter consent (`_contactFields` with `newsletter`, the switch — owner 2026-12-06 /
  * 2026-12-08). Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
- * «Schliessen» changes nothing.
+ * closing with the × (or Esc) changes nothing; no «Schliessen» button (ADR-049 addendum 2026-12-08).
  *
  * The body is the ground (`be-modal__body--blocks`), the blocks are its cards (ADR-051); the
  * grid declares its column measures in `--be-form-blocks`, so the dialog is as wide as they need

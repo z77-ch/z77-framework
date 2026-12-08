@@ -18,7 +18,6 @@ if ($refusal !== null): ?>
     <div class="be-modal__header">
         <h2 class="be-modal__title">Öffnen nicht möglich</h2>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
         <div class="be-modal__alert be-modal__alert--error">Geschäftsjahr <?= e($year->getCode()) ?>: <?= e($refusal) ?></div>
     </div>

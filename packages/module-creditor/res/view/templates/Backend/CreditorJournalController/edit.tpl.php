@@ -29,8 +29,8 @@
  * open or blocked invoice (owner 2026-11-16; a submit to `recognize` — it only queues the job;
  * `CreditorInvoice::wantsRecognition()`), «Kreditor übernehmen …» for a
  * proposed creditor, «Löschen …» (`data-window-link`; a blocked invoice offers «Verwerfen …» AND
- * «Löschen …» — `completely=1`, owner 2026-11-16), «Schliessen» quiet at the
- * right. A posted invoice is read-only (no delete — it is in the books). No explanations in the form — `edit.help` has a section
+ * «Löschen …» — `completely=1`, owner 2026-11-16); the window's × closes (no «Schliessen», ADR-049
+ * addendum 2026-12-08). A posted invoice is read-only (no delete — it is in the books). No explanations in the form — `edit.help` has a section
  * per field. No script of its own (Rule 7).
  *
  * While the job recognises the invoice, the block on top says «in Arbeit …» («KI liest …» while the

@@ -39,6 +39,13 @@ $winAttr = $window ? ' data-window="newsletter-confirm" data-window-entity="news
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
         <input type="hidden" name="op" value="<?= e($op) ?>">
+        <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>
+        <?php if ($error !== ''): ?>
+        <div class="be-modal__alert be-modal__alert--error" role="alert"><?= e($error) ?></div>
+        <?php endif; ?>
+        <p data-nl-confirm="<?= e($op) ?>"><?= e($question) ?></p>
+        <?php // The row AFTER the text: `order: 1` moves an `--end` row down only inside a dialog
+              // (`.be-modal`), not in a window's card — placed first it covered the question. ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => $error === '' ? $button : '',
             'kind'       => 'danger',
@@ -46,10 +53,5 @@ $winAttr = $window ? ' data-window="newsletter-confirm" data-window-entity="news
             'cancelHref' => $window ? '' : $actionBase . '/edit?id=' . $id,
             'end'        => true,
         ], 'Z77\\Shared') ?>
-        <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>
-        <?php if ($error !== ''): ?>
-        <div class="be-modal__alert be-modal__alert--error" role="alert"><?= e($error) ?></div>
-        <?php endif; ?>
-        <p data-nl-confirm="<?= e($op) ?>"><?= e($question) ?></p>
     </form>
 </div>

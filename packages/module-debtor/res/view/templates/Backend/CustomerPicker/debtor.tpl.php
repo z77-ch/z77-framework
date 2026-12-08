@@ -5,9 +5,9 @@
  * or just captured with «+ Kontakt», is no debtor yet — before it becomes the customer of the
  * order or the invoice, it becomes a debtor with the PRICE MODE and the PAYMENT TERMS asked here
  * (preset: net and the terms a new debtor gets). The customer number is drawn on «Debitor
- * anlegen». «Abbrechen» chooses no customer. Fetched: the content of the picker's (or the
- * contact's) window — its save fills the editor and closes it; without the script a page that
- * returns to $back.
+ * anlegen». Closing the window (×) chooses no customer — no «Schliessen» (ADR-049 addendum
+ * 2026-12-08). Fetched: the content of the picker's (or the contact's) window — its save fills the
+ * editor and closes it; without the script a page that returns to $back («Zurück»).
  *
  * @var \Z77\Module\Contact\Entities\Contact $contact
  * @var list<\Z77\Module\Debtor\Entities\PaymentTerms> $terms  the active terms (+ the one posted)
@@ -36,7 +36,7 @@ $error   = static fn(string $field): string => $validator !== null && $validator
 
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Debitor anlegen',
-            // In a window «Abbrechen» closes it — no customer is chosen. As a page: back to the editor.
+            // In a window no cancel — the × closes it, no customer is chosen. As a page: «Zurück» to the editor.
             'cancelHref' => $window ? '' : $back,
         ], 'Z77\\Shared') ?>
 

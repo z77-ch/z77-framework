@@ -22,7 +22,8 @@
  * `confirmed` «Auftragsbestätigung …», from `delivered` also «Lieferschein …»; debtor's shared
  * confirmation in this window; only with module-mailing) · Buchungsdruck …
  * (only a bookable phase without an invoice — a plain link that leaves the window, the
- * DEBTOR-WIN-002 pattern) · Schliessen · «N Fehler». A cancelled order prints nothing.
+ * DEBTOR-WIN-002 pattern) · «N Fehler»; no «Schliessen» — the window's × closes (ADR-049 addendum
+ * 2026-12-08). A cancelled order prints nothing.
  *
  * LAYOUT = the owner's draft (2026-10-16, `order.md` «Order window redesign»; ADR-051): the form
  * is the window ground, its parts are CARDS (`.be-form--blocks`, `_forms.scss`). A head row of
@@ -117,7 +118,8 @@ $statusChoices = $statusChoices ?? [];
 $cancelled = $phase === \Z77\Module\Order\Entities\OrderPhase::Cancelled;
 // The status is a FIELD in the action row (owner 2026-10-18, `.be-status-field`): «STATUS», a dot
 // in the tone of its phase, the name. Left group: save + status; a spacer; right group: what leads
-// out of the order (print, booking print); a quiet «Schliessen» at the end.
+// out of the order (print, booking print). No «Schliessen» — the window's × closes (ADR-049
+// addendum 2026-12-08); as a page «Zur Liste» stands at the end.
 $tone = static fn(?\Z77\Module\Order\Entities\OrderPhase $p): string => match ($p) {
     \Z77\Module\Order\Entities\OrderPhase::Confirmed => 'accent',
     \Z77\Module\Order\Entities\OrderPhase::Delivered => 'warn',
@@ -253,7 +255,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
 ], 'Z77\\Module\\Contact');
 ?>
 <div class="be-list"<?= $winAttr ?>>
-    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="order-form-<?= e($key) ?>" autocomplete="off" novalidate data-dirty="<?= $isNew ? 'dirty' : 'clean' ?>">
+    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="order-form-<?= e($key) ?>" autocomplete="off" novalidate data-dirty="clean">
         <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
@@ -266,7 +268,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             'submit'      => $editable ? ($isNew ? 'Erstellen' : 'Speichern') : '',
             'submitAttrs' => ['name' => 'op', 'value' => 'save', 'data-dirty-submit' => ''],
             'extra'       => $extra,
-            'cancel'      => $window ? 'Schliessen' : 'Zur Liste',
+            'cancel'      => $window ? '' : 'Zur Liste',
             'cancelKind'  => 'quiet',
             'cancelHref'  => $window ? '' : $actionBase . '/list',
             'errors'      => ['count' => count($invalidIds), 'target' => $invalidIds[0] ?? ''],
@@ -503,7 +505,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                         <?php if ($editable): ?>
                         <div class="be-rows__adders">
                             <?php // «+ Artikel» opens the picker (owner 2026-10-19): the chosen article lands in a NEW row,
-                                  // «Schliessen» adds none. Without the script it stays the submit that adds an empty row. ?>
+                                  // closing the picker (×) adds none. Without the script it stays the submit that adds an empty row. ?>
                             <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-article" formnovalidate data-window-open="<?= e(\Z77\Module\Article\Ui\ArticlePicker::url($pickUrl, $pickState)) ?>" data-window-with="<?= e($pickWith) ?>" title="Artikel wählen …"><span aria-hidden="true">+</span> Artikel</button>
                             <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-text" formnovalidate data-row-add="text"><span aria-hidden="true">+</span> Textzeile</button>
                         </div>

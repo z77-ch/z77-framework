@@ -95,7 +95,7 @@ trait ArticlePickerTrait
             }
             // Opened for a field: this window closes first, then the editor fills that field. Opened
             // from «+ Artikel» (no target, owner 2026-10-20): the window STAYS — every pick adds a
-            // row, the same article again or another one, until Schliessen / a click outside. No
+            // row, the same article again or another one, until the × / Esc / a click outside. No
             // message: the growing list behind says it (owner 2026-10-21).
             $target   = ArticlePicker::target($post['target'] ?? '');
             $response = $this->fetch()->setStatus('success')->setData(['article' => $variant->getNumber()]);

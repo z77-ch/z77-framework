@@ -24,7 +24,8 @@ use Z77\Shared\Listing\Parsers;
  *   - THE PICKER (`CustomerPickerTrait::customerPickAction()`, `Backend/CustomerPicker/pick`): a
  *     window over the editor with a STANDARD LIST (listing.md) — Name · Ort · Kundennr. ·
  *     E-Mail, searched in the database ({@see DebtorProfileRepository::searchCustomers()}),
- *     paged, a fetch region inside the window; «Übernehmen» per row; «+ Neuer Kontakt» loads
+ *     paged, a fetch region inside the window; per row the icon «Übernehmen» (or a click on the
+ *     name — owner 2026-12-08); «+ Neuer Kontakt» loads
  *     the host's new-contact form into the same window.
  *
  * Choosable = an active contact that is an active debtor or no debtor yet (D9) — but a contact
@@ -42,7 +43,7 @@ final class CustomerPicker
     public static function definition(): ListDefinition
     {
         return new ListDefinition(self::ID, [
-            Column::slot('Übernehmen', '7rem'),
+            Column::slot('Übernehmen'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
             Column::search('f_city', 'Ort', 'minmax(7rem, 1fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_number', 'Kundennr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),

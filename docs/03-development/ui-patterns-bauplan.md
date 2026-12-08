@@ -15,6 +15,30 @@ owed runs in contact.md / debtor.md `## pending`; its status line and «Build no
 **Source:** [`../temp/ui-audit-contact-2026-12-07.md`](../temp/ui-audit-contact-2026-12-07.md) (patterns
 P1–P16, 62 findings; `docs/temp/` is gitignored — what must stay is in this plan).
 
+## Rules written 2026-12-08 (audit D1–D5)
+
+The owner accepted an audit's recommendations the same day («D1 bis D5 ja, wie empfohlen»). Written
+into the binding docs (docs only, nothing built):
+
+| | Rule | Written where | Pending (to build) |
+|---|---|---|---|
+| D1 | Settled items never mixed with open ones — their own LAST tab (or left out), no mixed «Alle» | backend-screen.md §4 table rule 6 (+ checklist 5) | debtor.md: the open items «Alle» → «Bezahlt»; the dunning screen (board «Mahnungen», not decided) |
+| D2 | Hierarchies stay a tree, permanently — an exception by kind | backend-screen.md §4 table rule (head) and rule 7; listing.md `## rules`; css-backend.md `## pending` (v1 migration: non-tree lists only) | — |
+| D3 | «Ungespeicherte Änderungen verwerfen?» only after a real change, every window AND dialog with a save form | backend-screen.md §4; fetch.md (attribute table, `## rules`, POPUP-ESC-001 amended); ADR-047 addendum 2026-12-08 | fetch.md: the shared popup asks, the contact dialog first, then the rest by module |
+| D4 | The picker rule — ONE icon «Übernehmen» + the name; action row at most «+ Neu …»; the article picker keeps its search field | backend-screen.md §4 «A picker»; debtor.md (customer picker = reference) | article.md (article picker), newsletter.md (`choose.tpl`) |
+| D5 | The journal report keeps «Spalten»; a print / PDF keeps its own column set | listing.md `## rules` (the «Open (owner)» line resolved); list-columns-bauplan §9 | — |
+| — | A date is a column, not a group heading | backend-screen.md §4 table rule 1; listing.md `## rules` | (debtor.md: the dunning runs) |
+| — | Rule 5c: the count is per ROW (⋮ and state icon in the same leading cell) | backend-screen.md §4 table rule 5c | — |
+| — | A form has no mode select | backend-screen.md §3 (ADR-061 addendum 2026-12-08) | — |
+| — | The «Schliessen» criterion in one sentence | backend-screen.md §4 «The × closes»; ADR-049 addendum 2026-12-08 | — |
+| — | The toolbar fragment `toolbar.tpl.php` via `addPartials('toolbar', …, 'hc2')` | backend-screen.md §0, §1 | — |
+| — | Mandant: the two hints in the help, to be judged live | — | mandator.md |
+
+**The debtor open items' action cell** (DEBTOR-OP-OVERFLOW-001: ⋮ on an open row, lock on a paid one
+in the mixed «Alle»): superseded by D1 — «Alle» becomes the last tab «Bezahlt», each tab has one kind
+of row, the mixed leading cell disappears (debtor.md `## pending`, to build). Rule 5c's per-row count
+stays the general answer for a list whose rows differ.
+
 ## Owner walkthrough of the board «KontakteLayout» (2026-12-08)
 
 Change of approach (owner 2026-12-08): not text shortening but a layout rethought for a

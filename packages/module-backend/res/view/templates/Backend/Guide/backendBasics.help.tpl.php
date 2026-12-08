@@ -47,7 +47,7 @@
 <p>Die drei Punkte ⋮ öffnen die Aktionen dieses Eintrags als kleines Menü direkt daneben, z.B. Bearbeiten, Löschen …, Herunterladen. Esc oder ein Klick daneben schliesst es. Ein Eintrag mit «…» fragt zuerst nach; rote Einträge löschen oder sperren etwas.</p>
 
 <h4>Fenster und Rückfragen</h4>
-<p>Ein Eintrag öffnet sich in einem <strong>Fenster</strong> über der Seite. Seine Knöpfe stehen in einer Zeile direkt unter dem Titel: zuerst <strong>Speichern</strong> (bzw. die Hauptaktion), dann die Aktionen des Eintrags, rechts <strong>Schliessen</strong>. Oben rechts: Vollbild und ×. Fehlerhafte Eingaben sind am Feld markiert; «n Fehler» in der Knopfzeile springt zum ersten. Nach dem Speichern aktualisiert sich nur die betroffene Zeile, die Seite bleibt, wo sie war. Eine Rückfrage («wirklich löschen?») hat ihre Knöpfe unten.</p>
+<p>Ein Eintrag öffnet sich in einem <strong>Fenster</strong> über der Seite. Seine Knöpfe stehen in einer Zeile direkt unter dem Titel: zuerst <strong>Speichern</strong> (bzw. die Hauptaktion), dann die Aktionen des Eintrags. Oben rechts: Vollbild und <strong>×</strong> — das × (oder Esc) schliesst das Fenster; hast du etwas eingegeben und nicht gespeichert, fragt es zuerst. Fehlerhafte Eingaben sind am Feld markiert; «n Fehler» in der Knopfzeile springt zum ersten. Nach dem Speichern aktualisiert sich nur die betroffene Zeile, die Seite bleibt, wo sie war. Eine Rückfrage («wirklich löschen?») hat ihre Knöpfe unten.</p>
 
 <h4>Hilfe und KI-Assistent</h4>
 <ul>

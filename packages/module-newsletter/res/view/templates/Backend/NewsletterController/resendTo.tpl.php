@@ -25,7 +25,7 @@ $winAttr = $window ? ' data-window="newsletter-resend" data-window-entity="newsl
         <input type="hidden" name="r" value="<?= (int) $recipient->id ?>">
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Senden',
-            'cancel'     => $window ? 'Schliessen' : 'Zurück',
+            'cancel'     => $window ? '' : 'Zurück',
             'cancelHref' => $window ? '' : $actionBase . '/edit?id=' . $id . '&tab=3',
         ], 'Z77\\Shared') ?>
         <?php if ($error !== ''): ?>

@@ -131,7 +131,9 @@ computes, `core.js` writes them.
 - **Read first or edit at once** — there is no rule; it depends on the situation, and the
   controller decides per window: it renders a read view with «Bearbeiten» (a further GET into
   the same window) or the edit form directly.
-- **Closing with unsaved changes** — also the controller's call, per window: it may mark the
+- **Closing with unsaved changes** _(replaced by the addendum 2026-12-08: the dirty form is the
+  standard; the mark below stays only for the controller's own question)_ — also the
+  controller's call, per window: it may mark the
   window so that closing asks first (`data-window-confirm-close="<question>"`); without the mark
   the window closes. What no controller can reach: a closed browser tab — then everything is
   gone, by the nature of the web, and no `beforeunload` trick is attempted.
@@ -180,6 +182,26 @@ the reason: live content save, navigation create (tree position + drag & drop), 
 new / renamed key (sorted list), publish / restore (list changes shape), fiscal years, account
 group move, KMU fill, import start / apply / discard. Open: `confirmFinalize` as a window
 (DEBTOR-WIN-002), count badges beside the lists do not follow an inserted row.
+
+## Addendum 2026-12-08 — unsaved changes: the dirty form is the standard (owner)
+
+The owner accepted the audit's recommendation D3 («D1 bis D5 ja, wie empfohlen»): **a window or
+dialog asks «Ungespeicherte Änderungen verwerfen?» only after a real change — every window and
+every dialog with a save form**, a new record too; untouched it closes at once; a short confirm
+never asks ([`backend-screen.md`](../01-handbook/backend-screen.md) §4).
+
+- This **replaces** the point «Closing with unsaved changes — also the controller's call» of
+  «Decided with the owner (2026-09-29)» as the way to ask: the standard is the dirty form — the
+  save form opts in with `data-dirty="clean"` and core.js compares it with the state it was loaded
+  with (`fetch.md` «dirty forms», DIRTY-NEW-001). A screen does not choose per window whether
+  unsaved changes are asked about.
+- `data-window-confirm-close="<question>"` **stays only as the controller's own question** — a
+  question that is not «unsaved changes» (none exists: no template uses the mark on 2026-12-08).
+  When both are present, the controller's question is asked and the dirty question is not
+  (`windows.close()`).
+- The rollout is in stages — the shared popup learns the question, the large contact dialog first,
+  then the remaining save forms by module (`fetch.md` `## pending`).
+- Unchanged: a closed browser tab loses everything; no `beforeunload` trick.
 
 ## Rejected Alternatives
 

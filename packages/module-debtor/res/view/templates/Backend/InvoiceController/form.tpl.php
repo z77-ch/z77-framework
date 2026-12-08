@@ -65,8 +65,9 @@
  * Fetched, a WINDOW (ADR-047, addendum 2026-10-10): the root declares the
  * mask `invoice-edit` (a credit note: `invoice-credit-note`) and the record —
  * draft or final, ONE mask on one record opens once —, the title moves into
- * the title bar, the form carries `_origin` back, and «Schliessen» closes the
- * window (a credit note's «Abbrechen» returns to the invoice's mask). Without
+ * the title bar, the form carries `_origin` back, and the window's × closes it
+ * (ADR-049 addendum 2026-12-08 — no «Schliessen»; a new credit note's «Abbrechen»
+ * returns to the invoice's mask). Without
  * the script the same markup is the page it always was («Zur Liste»).
  *
  * The action row (ADR-049, revision 2026-10-10; the order window's, ADR-033
@@ -74,7 +75,7 @@
  * form — directly under the window's title bar: Erstellen / Speichern (core.js
  * «dirty forms»: quiet while nothing changed — `data-dirty`, `_dirty_base`
  * echoed through «Weitere Zeilen» and errors) · the document's actions ·
- * «N Fehler» · a quiet «Schliessen» at the end. First in the document, so Enter saves (not «Weitere
+ * «N Fehler». First in the document, so Enter saves (not «Weitere
  * Zeilen»). No explanations in the form (ADR-048) — the rules are the help
  * (`form.help`). The pickers are shared building blocks: the tax code
  * (`partials/taxCodeSelect`, module-vat — active codes plus the ones the
@@ -150,10 +151,11 @@ if ($window) {
         . ' data-window-title="' . e($title) . '"'
         . (!empty($windowWidth) ? ' data-window-width="' . e($windowWidth) . '"' : '');
 }
-// The way out (owner 2026-10-21, the order window's): in the window «Schliessen» closes it (the mask IS
-// the document's screen, there is no read view behind it); as a page «Zur Liste». A new credit note
+// The way out (owner 2026-10-21, the order window's): in the window the × closes it (the mask IS the
+// document's screen, there is no read view behind it — no «Schliessen», ADR-049 addendum 2026-12-08);
+// as a page «Zur Liste». A new credit note
 // goes back to the invoice it corrects — its mask, inside the window (`data-window-link`).
-$cancelLabel = $isCredit && !$isEdit ? 'Abbrechen' : ($window ? 'Schliessen' : 'Zur Liste');
+$cancelLabel = $isCredit && !$isEdit ? 'Abbrechen' : ($window ? '' : 'Zur Liste');
 $cancelHref  = $isCredit && !$isEdit ? $actionBase . '/edit?id=' . (int) $form->creditNoteOf->getId() : ($window ? '' : $actionBase . '/list');
 // The document's actions in the action row (ADR-049): what a draft and what a booked document allow.
 $extra = '<span class="z77-form-actions__spacer"></span>';
@@ -197,7 +199,7 @@ if ($isEdit) {
 }
 ?>
 <div class="be-list"<?= $winAttr ?>>
-    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="invoice-form" autocomplete="off" data-dirty="<?= $isNew ? 'dirty' : 'clean' ?>">
+    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="invoice-form" autocomplete="off" data-dirty="clean">
         <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>

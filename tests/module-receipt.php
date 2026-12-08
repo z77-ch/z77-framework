@@ -1056,11 +1056,11 @@ $useRequest(['_origin' => 'region:receipt-journal-find-list'], null, true);
 $host = $journalHost();
 $host->confirmPostAction();
 $cpHtml = $render('Backend/ReceiptJournalController/confirmPost', $host->context);
-check('SM15 the window (fetched, no date asked): the cut-off proposed is TODAY; the window markup (mask receipt-journal-post, entity, title, the origin carried back); the date a GET form that re-renders the window (data-window-form="change"), «Schliessen» closes it; the help attached',
+check('SM15 the window (fetched, no date asked): the cut-off proposed is TODAY; the window markup (mask receipt-journal-post, entity, title, the origin carried back); the date a GET form that re-renders the window (data-window-form="change"), no «Schliessen» — the × of the window (core.js title bar) closes it (ADR-049 addendum 2026-12-08); the help attached',
     $host->context['cutOff']->format('Y-m-d') === (new \DateTimeImmutable('today'))->format('Y-m-d') && $host->context['window'] === true
     && str_contains($cpHtml, 'data-window="receipt-journal-post" data-window-entity="receipt-journal:open" data-window-title="Belegjournal verbuchen"')
     && str_contains($cpHtml, 'name="_origin" value="region:receipt-journal-find-list"') && str_contains($cpHtml, 'action="/backend/finance/receipt-journal/confirm-post" class="be-list__section" data-window-form="change"')
-    && str_contains($cpHtml, 'id="receipt-cutoff" name="cutoff" value="' . (new \DateTimeImmutable('today'))->format('Y-m-d') . '"') && str_contains($cpHtml, 'data-popup-close>Schliessen</button>')
+    && str_contains($cpHtml, 'id="receipt-cutoff" name="cutoff" value="' . (new \DateTimeImmutable('today'))->format('Y-m-d') . '"') && !str_contains($cpHtml, 'Schliessen') && !str_contains($cpHtml, 'data-popup-close')
     && $host->help->has() && ($host->layoutManager->sections['main'] ?? []) === ['Backend/ReceiptJournalController/confirmPost'], mb_substr($cpHtml, 0, 900));
 check('SM16 … with a blocked receipt up to the date (the 2025 one, no fiscal year): ONLY the errors — the receipt, what is wrong, a link that opens its window —, no summary, no «Jetzt buchen», no pairs in the form',
     !$host->context['preview']['postable'] && str_contains($cpHtml, 'data-post-confirm="errors"') && str_contains($cpHtml, 'data-post-confirm-errors="1"')

@@ -3,13 +3,13 @@
  * The window «Aufheben» — the emergency brake (owner decision 2 of 2026-11-25): ADMIN only (the
  * host's access config), only the LATEST posted return, one return per action, a mandatory reason
  * (at most 500 characters, kept whole in the protocol). The action row on top — «Aufheben»
- * (danger) first, «Schliessen» right —, then what is lifted (the return and its revision, the
+ * (danger); the window's × closes —, then what is lifted (the return and its revision, the
  * settlement entry, the payable amount, the reversal's date), the reason, the reversal line by line
  * through the shared `entrySnapshot` partial (every line of the entry on its other side; none for a
  * nil return) and the one sentence what follows. The POST carries id + version + reason to
  * `VatReturnPostingService::lift()`; its refusals land in `[data-vat-lift-refusal]` as they are.
  *
- * Not the latest, or lifted already → «Aufheben nicht möglich», the sentence, only «Schliessen».
+ * Not the latest, or lifted already → «Aufheben nicht möglich», the sentence, no action row (the ×).
  *
  * @var ?\Z77\Module\Financial\Entities\VatReturn $return
  * @var ?string $refusal
@@ -29,7 +29,6 @@ if ($return === null || $refusal !== null): ?>
     <div class="be-modal__header">
         <h2 class="be-modal__title">Aufheben nicht möglich</h2>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
         <div class="be-modal__alert be-modal__alert--error" data-vat-lift-refused><?= e((string) $refusal) ?></div>
     </div>

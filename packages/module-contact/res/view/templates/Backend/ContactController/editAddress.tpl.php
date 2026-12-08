@@ -7,7 +7,7 @@
  * window's title bar carries the title, so there is no `.be-modal__header`.
  *
  * The action row (ADR-049) first: «Speichern» · on «edit» «Entfernen …» (the question loads into
- * the SAME window, `data-window-link`) · «Schliessen». The fields are the shared `_addressFields`
+ * the SAME window, `data-window-link`); the window's × closes (ADR-049 addendum 2026-12-08). The fields are the shared `_addressFields`
  * in three groups (`grouped`: Empfänger · Anschrift · Erreichbar unter — View 5); the address has
  * no «Firma» field, an organisation's name stands in «Name». On «add» the select offers active
  * types only; on «edit» the link's own type stays selectable even when it was deactivated since

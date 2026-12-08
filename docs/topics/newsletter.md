@@ -1,6 +1,6 @@
 # newsletter
 
-2026-12-07
+2026-12-08
 
 ## entry
 
@@ -194,6 +194,7 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## pending
 
+- **To build — the chooser «Aus Vorlage …» / «Aus Newsletter …» after the picker rule** (owner 2026-12-08, backend-screen.md §4 «A picker»; the customer picker is the reference, debtor.md): `NewsletterController/choose.tpl.php` still has a wide «Übernehmen» button (`be-btn--primary be-btn--sm`) per row — it becomes ONE icon «Übernehmen» in the leading cell plus the name as the second trigger of the same POST. The chooser is no standard list yet (the newest 50 rows, no column search) — make it one with the same change. Harness `module-newsletter` follows.
 - **Owner release steps** (newsletter-bauplan stage 6): GitHub repo `z77-ch/module-newsletter` and Packagist submission — packaging.md records the split since 2026-12-04, no tag yet; confirm and tick off.
 - **Owner — DKIM check of the hoster** for the list headers (`List-Unsubscribe`, `List-Unsubscribe-Post` must be signed / survive) — deploy check, not code.
 - **F-18 — docs tag:** projects read `vendor/z77/docs` (tagged 2.0.0); ADR-062, its addenda and this topic reach them only with a new tag — owner decides the timing.

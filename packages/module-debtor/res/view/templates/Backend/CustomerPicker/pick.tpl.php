@@ -1,15 +1,21 @@
 <?php
 /**
  * «Kunde wählen» (`Ui\CustomerPickerTrait::customerPickAction()`, owner 2026-10-15) — fetched, a
- * WINDOW over the editor (ADR-047, mask `customer-pick`); without the script the same markup is
- * a page. Action row first (ADR-049): «+ Neuer Kontakt» (the host's new-contact form, loaded into
- * THIS window — its save fills the editor and closes it) · Schliessen.
+ * WINDOW over the editor (ADR-047, mask `customer-pick`, 72rem — the window caps it to the
+ * viewport, full width on a phone); without the script the same markup is a page. Action row
+ * first (ADR-049): «+ Neuer Kontakt» (the host's new-contact form, loaded into THIS window — its
+ * save fills the editor and closes it); no «Schliessen» — the window's × closes (ADR-049
+ * addendum 2026-12-08). As a page «Zurück» leads back to the editor.
  *
  * Below: a STANDARD LIST (listing.md, `Ui\CustomerPicker::definition()`) — the titles sort, the
  * magnifiers search in the database, the list is a fetch region inside the window. Every link
  * and the search form carry `_origin` and `back` (`$keep`). The rows belong to ONE POST form:
- * «Übernehmen» sends `contact=<id>`; the answer replaces the editor's customer field and closes
- * this window. A name cell is a `<label for>` of its column's search (listing.md).
+ * the row action (table rule 5c — ONE action, its icon in the leading cell, named «Übernehmen»)
+ * and the NAME are both submits that send `contact=<id>` (owner 2026-12-08); the answer replaces
+ * the editor's customer field and closes this window — or, for a contact without a debtor
+ * profile, shows «Debitor anlegen» first. The name is therefore the one cell that is no
+ * `<label for>` of its column's search (a picker's exception to table rule 2, debtor.md); the
+ * other cells are.
  *
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
@@ -25,7 +31,7 @@
  * @var string $csrfToken provided by html()
  */
 $window   = !empty($window);
-$winAttr  = $window ? ' data-window="customer-pick" data-window-title="Kunde wählen" data-window-width="56rem"' : '';
+$winAttr  = $window ? ' data-window="customer-pick" data-window-title="Kunde wählen" data-window-width="72rem"' : '';
 $listLink = static fn(string $query): string => $pickUrl . '?' . ltrim(http_build_query($keep) . '&' . $query, '&');
 $extra    = '<a class="be-btn be-btn--ghost" href="' . e($newContactUrl . ($window ? '' : '?' . http_build_query(['back' => $back]))) . '"' . ($window ? ' data-window-link' : '') . '>+ Neuer Kontakt</a>';
 ?>
@@ -34,7 +40,7 @@ $extra    = '<a class="be-btn be-btn--ghost" href="' . e($newContactUrl . ($wind
         <?= $this->partial('partials/modalActions', [
             'submit'     => '',
             'extra'      => $extra,
-            'cancel'     => $window ? 'Schliessen' : 'Zurück',
+            'cancel'     => $window ? '' : 'Zurück',
             'cancelHref' => $window ? '' : $back,
         ], 'Z77\\Shared') ?>
     </div>
@@ -56,11 +62,11 @@ $extra    = '<a class="be-btn be-btn--ghost" href="' . e($newContactUrl . ($wind
                 <?php if ($rows === []): ?>
                 <p class="be-list__empty"><?= $state->isActive() ? 'Kein Kunde gefunden — mit «+ Neuer Kontakt» erfassen.' : 'Noch kein Kontakt — mit «+ Neuer Kontakt» erfassen.' ?></p>
                 <?php endif; ?>
-                <?php foreach ($rows as $row): $contact = $row['contact']; $profile = $row['profile']; $id = (int) $contact->getId(); ?>
+                <?php foreach ($rows as $row): $contact = $row['contact']; $profile = $row['profile']; $id = (int) $contact->getId(); $take = '«' . $contact->displayName() . '» übernehmen'; ?>
                 <div class="be-list__item" data-entity="contact:<?= $id ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><button type="submit" form="customer-pick-choose" name="contact" value="<?= $id ?>" class="be-btn be-btn--primary be-btn--sm">Übernehmen</button></span>
-                        <label class="be-list__cell be-list__cell--wrap" for="<?= e($definition->inputId('f_name')) ?>"><?= e($contact->displayName()) ?></label>
+                        <span class="be-list__cell"><button type="submit" form="customer-pick-choose" name="contact" value="<?= $id ?>" class="be-icon-btn" title="Übernehmen" aria-label="<?= e($take) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg></button></span>
+                        <span class="be-list__cell be-list__cell--wrap be-list__cell--name"><button type="submit" form="customer-pick-choose" name="contact" value="<?= $id ?>" class="be-form__card-action" title="Übernehmen"><?= e($contact->displayName()) ?></button></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_city')) ?>" data-priority="2"><?= e($cities[$id] ?? '') ?></label>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= $profile !== null ? $profile->getCustomerNumber() : '<span class="badge badge--muted" title="Noch kein Debitor — «Übernehmen» legt ihn als Debitor an">neu</span>' ?></label>
                         <label class="be-list__cell be-list__cell--wrap" for="<?= e($definition->inputId('f_email')) ?>" data-priority="3"><?= e($contact->getEmail()) ?></label>

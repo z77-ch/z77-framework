@@ -32,7 +32,7 @@ $winAttr = $window ? ' data-window="newsletter-test" data-window-entity="newslet
         <?php if ($pv !== null): ?><input type="hidden" name="pv" value="<?= (int) $pv ?>"><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => $canSend ? 'Testmail senden' : '',
-            'cancel'     => $window ? 'Schliessen' : 'Zurück',
+            'cancel'     => $window ? '' : 'Zurück',
             'cancelHref' => $window ? '' : $actionBase . '/edit?id=' . $id,
         ], 'Z77\\Shared') ?>
         <?php if (!$window): ?><h2 class="be-list__section-title">Testmail senden</h2><?php endif; ?>

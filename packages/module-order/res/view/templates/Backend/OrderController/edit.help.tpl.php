@@ -31,8 +31,8 @@ $vat = $liableToVat ?? true;
 
 <section data-help-field="contact">
 <h3>Kunde</h3>
-<p><strong>Kunde wählen …</strong> öffnet die Suche: nach Name, Ort, Kundennummer oder E-Mail suchen, dann <strong>Übernehmen</strong>. Die Lieferadressen des gewählten Kunden stehen danach gleich zur Auswahl. Wer nicht gefunden wird, lässt sich dort mit <strong>+ Neuer Kontakt</strong> erfassen.</p>
-<p>Gefunden werden die aktiven Debitoren und die aktiven <strong>Kontakte ohne Debitorenprofil</strong> («neu»). Ein solcher Kontakt wird erst Kunde, wenn er <strong>Debitor</strong> ist: <strong>Übernehmen</strong> fragt zuerst <strong>Debitor anlegen</strong> — mit Preisen netto oder brutto und den Zahlungskonditionen; die Kundennummer wird dabei vergeben. <strong>Abbrechen</strong> wählt keinen Kunden. So entsteht kein Auftrag mit dem falschen Preismodus, der nach dem Buchen gutgeschrieben und neu erstellt werden müsste. Ebenso fragt <strong>+ Neuer Kontakt</strong> nach dem Speichern des Kontakts nach dem Debitor.</p>
+<p><strong>Kunde wählen …</strong> öffnet die Suche: nach Name, Ort, Kundennummer oder E-Mail suchen, dann den <strong>Namen</strong> anklicken oder das Häkchen <strong>Übernehmen</strong> vorne in der Zeile. Die Lieferadressen des gewählten Kunden stehen danach gleich zur Auswahl. Wer nicht gefunden wird, lässt sich dort mit <strong>+ Neuer Kontakt</strong> erfassen.</p>
+<p>Gefunden werden die aktiven Debitoren und die aktiven <strong>Kontakte ohne Debitorenprofil</strong> («neu»). Ein solcher Kontakt wird erst Kunde, wenn er <strong>Debitor</strong> ist: die Wahl fragt zuerst <strong>Debitor anlegen</strong> — mit Preisen netto oder brutto und den Zahlungskonditionen; die Kundennummer wird dabei vergeben. Wer das Fenster mit dem × schliesst, wählt keinen Kunden. So entsteht kein Auftrag mit dem falschen Preismodus, der nach dem Buchen gutgeschrieben und neu erstellt werden müsste. Ebenso fragt <strong>+ Neuer Kontakt</strong> nach dem Speichern des Kontakts nach dem Debitor.</p>
 <?php if ($vat): ?>
 <p>Mit dem Kunden übernimmt der Auftrag dessen <strong>Preise</strong> (netto oder brutto, siehe dort).</p>
 <?php endif; ?>

@@ -278,7 +278,9 @@ chooser with its migration, not before.
 >    list (navigation, accounts, tax codes). → [listing.md](../topics/listing.md)
 
 The text assumes the recommendations of §9; Q1 changes its first sentence, Q3 the sentence on
-width.
+width. _(2026-12-08, owner, audit D2: «a v1 tree list until it is a standard list» no longer holds —
+a hierarchy stays the hub tree permanently, an exception by kind; backend-screen.md §4 carries the
+current wording.)_
 
 ## 8. Stages
 
@@ -525,7 +527,7 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
 - **The journal report PDF and a hidden column (C3, DECIDED owner 2026-12-08):** the PDF keeps
   printing every column — «journal pdf ist einfach 7 spalten da macht das ausschalten fast keinen
   sinn». The PDF reads the list's state through `ColumnChoice::apply()`, so the search of a hidden
-  column narrows neither the list nor the PDF; the paper itself is not trimmed to the chosen set.
+  column narrows neither the list nor the PDF; the paper itself is not trimmed to the chosen set. **The journal list keeps its button** (owner 2026-12-08, audit D5 «wie empfohlen»): rule 7 stays uniform, the threshold «fewer than three choosable columns» stays — the journal report has five; the rule for a list with a print is in listing.md `## rules`.
 - **Help texts that name columns** stay true (they describe the default set); each stage adds one
   sentence to the list's help, the explanation lives once in `Guide/lists.help`.
 

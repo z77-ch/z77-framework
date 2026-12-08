@@ -118,6 +118,8 @@ opener for a GET form), the member 2FA setup card, and the browser look at all o
 
 ## Addendum 2026-10-22 — «Schliessen» right, × on every dialog (owner)
 
+_Replaced in one point by the addendum 2026-12-08 (the × alone closes). And «× and Esc close a dialog AT ONCE, no question» is amended by [ADR-047](adr-047-controller-led-windows.md)'s addendum 2026-12-08: a dialog with a dirty save form asks too._
+
 The owner compared dialog and window: «Dialog bekommt × wie im Fenster, gleichzeitig wie im
 Fenster in der Aktionszeile rechtsbündig Schliessen-Button wie im Auftragsfenster. Dialoge sollen
 per einfachem Esc oder ×-Klick schliessen, Fenster mit Daten sollen nachgefragt werden.»
@@ -145,7 +147,8 @@ kein Fullscreen.»
   (`data-menu-open`, fetch.md «context menu», MENU-001). The dialog an item opens keeps its row.
 - Only the ⋮ hubs change; nothing else. The hubs that hold more than actions — contact
   (addresses), VAT tax code (rates) — stay dialogs until the owner decides where that content
-  goes. The Drive's ⋮ (module-dms) became a menu the same day, its «Aktiv» switch a row in it.
+  goes. _(2026-12-08: the contact is decided — ui-patterns K3, the addresses are cards in the
+  contact dialog, its «Aktionen» hub is gone; only the VAT tax-code hub stays open.)_ The Drive's ⋮ (module-dms) became a menu the same day, its «Aktiv» switch a row in it.
 - Placement «abhängig vom Platz im Viewport, eher unten rechts» (owner): below the ⋮, opening
   to the right; up / to the left only when the viewport leaves no room.
 
@@ -162,7 +165,11 @@ data asks first). Decision: «ja, ADR ergänzen und nach dem Picker umsetzen».
   (order, invoice, the customer picker's toolbar) — is no longer rendered.
 - **Kept**: a button that does something else than closing — «Zurück», «Zur Liste»,
   «Abbrechen» back to a read view, a confirm's «Nein». The × and the dirty-form question of a
-  window (ADR-047, POPUP-ESC-001) are unchanged.
+  window (ADR-047, POPUP-ESC-001) are unchanged — since ADR-047's addendum of the same day a
+  dialog with a dirty save form asks too.
+- **The criterion in one sentence** (owner 2026-12-08, audit D1–D5 «wie empfohlen»): a confirm
+  WITHOUT a field keeps its negative answer («Abbrechen»); a dialog or window WITH a field has no
+  closing button — the × closes.
 - The very short confirm (revision 2026-10-10) keeps its answer buttons; it has its ×.
 - A dialog without a × (none should exist since 2026-10-22) must get one before its «Schliessen»
   goes — the build checks that every affected dialog/window shows the ×.

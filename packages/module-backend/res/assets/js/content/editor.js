@@ -23,7 +23,8 @@
  *                                    fresh id from documents/media-field.js at its click.
  *   [data-ce-raw]                    unknown-type block → emit its JSON verbatim
  *   [data-ce-tpl="<type>"]           <template> for a fresh block of that type
- *   input[name="blocks"][data-ce-json]   hidden submit field (kept in sync)
+ *   input[name="blocks"][data-ce-json]   hidden submit field (kept in sync; its first value is
+ *                                    the loaded state — core.js «dirty forms» `settle()`)
  *
  * Block field inputs carry NO `name` — the shared form collector ignores them;
  * only the hidden `blocks` field is posted, as the same JSON the server already
@@ -215,5 +216,8 @@
         updateEmpty();
         updateAllLimits();
         sync();
+        // The JSON just written is the loaded state, not an edit: a form that counts its unsaved
+        // changes (core.js «dirty forms», the newsletter window) takes its base again.
+        if (json.form && _Z77.core && _Z77.core.dirty && _Z77.core.dirty.settle) _Z77.core.dirty.settle(json.form);
     };
 }());

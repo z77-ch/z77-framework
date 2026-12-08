@@ -70,12 +70,11 @@ $fieldError = function (string $name) use ($validator): string {
         }
     }
     $firstTarget = (string)(array_values(array_filter($invalid))[0] ?? '');
-    // Slot mode (page editor in an iframe): cancel asks the parent window (slot.js), never
-    // the shell popup — so no `data-popup-close`, the cancel goes in as `extra`.
+    // No «Schliessen» (ADR-049 addendum 2026-12-08): the shell popup closes with its ×, the
+    // slot mode (page editor in an iframe) with the × of the page's editor layer (content-edit.js);
+    // Esc in the iframe asks the parent window to close it (slot.js).
     echo $this->partial('partials/modalActions', [
         'submit' => 'Speichern',
-        'cancel' => $slot !== null ? '' : 'Schliessen',
-        'extra'  => $slot !== null ? '<span class="z77-form-actions__spacer"></span><span class="z77-form-actions__sep" aria-hidden="true"></span><button type="button" class="be-btn be-btn--quiet" data-ce-slot-close>Schliessen</button>' : '',
         'errors' => ['count' => count($invalid), 'target' => $firstTarget],
     ], 'Z77\\Shared');
     ?>

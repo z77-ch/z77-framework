@@ -56,36 +56,45 @@ $html = $row(['submit' => 'Speichern']);
 check('renders the shared row class',              str_contains($html, 'class="z77-form-actions"'));
 check('no --end by default',                       !str_contains($html, 'z77-form-actions--end'));
 check('the submit is the PRIMARY look',            str_contains($html, 'be-btn be-btn--primary'));
-check('the submit stands FIRST in document order', strpos($html, 'type="submit"') < strpos($html, 'data-popup-close'));
-check('the cancel closes the popup: «Schliessen», quiet (owner 2026-10-22)', str_contains($html, '<button type="button" class="be-btn be-btn--quiet" data-popup-close>Schliessen</button>'));
-check('… right-aligned: spacer, then the thin rule, then the close',
-    preg_match('/z77-form-actions__spacer.*?z77-form-actions__sep.*?data-popup-close/s', $html) === 1);
-$withSpacer = $row(['submit' => 'Speichern', 'extra' => '<span class="z77-form-actions__spacer"></span><a class="x-right">PDF</a>']);
+check('no «Schliessen» by default — the × closes (ADR-049 addendum 2026-12-08)',
+    !str_contains($html, 'Schliessen') && !str_contains($html, 'data-popup-close') && !str_contains($html, 'z77-form-actions__sep'));
+$withSpacer = $row(['submit' => 'Speichern', 'extra' => '<span class="z77-form-actions__spacer"></span><a class="x-right">PDF</a>', 'cancel' => 'Zur Liste', 'cancelHref' => '/backend/x/list']);
 check('… an extra that brings its own spacer gets no second one', substr_count($withSpacer, 'z77-form-actions__spacer') === 1);
-$ghost = $row(['submit' => 'Speichern', 'cancelKind' => 'ghost']);
-check('cancelKind ghost keeps the outlined button without spacer', str_contains($ghost, 'class="be-btn be-btn--ghost" data-popup-close>Schliessen<') && !str_contains($ghost, '__spacer'));
+$quiet = $row(['submit' => 'Speichern', 'cancel' => 'Zur Liste', 'cancelHref' => '/backend/x/list']);
+check('an explicit cancel stands right-aligned, quiet: spacer, the thin rule, then the link',
+    preg_match('/z77-form-actions__spacer.*?z77-form-actions__sep.*?<a class="be-btn be-btn--quiet" href="\/backend\/x\/list" data-window-link>Zur Liste<\/a>/s', $quiet) === 1);
+check('the submit stands FIRST in document order', strpos($quiet, 'type="submit"') < strpos($quiet, 'Zur Liste'));
+$ghost = $row(['submit' => 'Speichern', 'cancel' => 'Nein', 'cancelKind' => 'ghost']);
+check('cancelKind ghost keeps the outlined button without spacer', str_contains($ghost, 'class="be-btn be-btn--ghost" data-popup-close>Nein<') && !str_contains($ghost, '__spacer'));
 check('no errors link without errors',             !str_contains($html, 'z77-form-actions__errors'));
 
 $html = $row(['submit' => 'Löschen', 'kind' => 'danger', 'end' => true]);
 check('end renders the --end modifier (field-less confirm)', str_contains($html, 'class="z77-form-actions z77-form-actions--end"'));
 check('danger kind',                                         str_contains($html, 'be-btn--danger'));
+check('the short confirm keeps its «no» answer: «Abbrechen» closes the popup', str_contains($html, '<button type="button" class="be-btn be-btn--quiet" data-popup-close>Abbrechen</button>') && !str_contains($html, 'Schliessen'));
 
-$html = $row(['submit' => '', 'cancel' => 'Schliessen']);
-check('hub: no submit, the close stands alone', !str_contains($html, 'type="submit"') && str_contains($html, '>Schliessen</button>'));
+$html = $row(['submit' => '']);
+check('nothing to offer (a refusal, a picker): no row at all', trim($html) === '');
+$html = $row(['submit' => '', 'extra' => '<a class="x-new">+ Neu</a>']);
+check('a picker with a tool: the row holds only the tool', str_contains($html, 'class="z77-form-actions"') && str_contains($html, 'x-new') && !str_contains($html, 'data-popup-close'));
 
-$html = $row(['submit' => 'Speichern', 'cancel' => 'Abbrechen', 'cancelHref' => '/backend/x/detail?id=4']);
-check('window: cancel is a data-window-link to the read view', str_contains($html, '<a class="be-btn be-btn--quiet" href="/backend/x/detail?id=4" data-window-link>Abbrechen</a>'));
+$html = $row(['submit' => 'Speichern', 'cancelHref' => '/backend/x/detail?id=4']);
+check('a cancelHref beside a submit defaults to «Abbrechen» (back without saving)', str_contains($html, '<a class="be-btn be-btn--quiet" href="/backend/x/detail?id=4" data-window-link>Abbrechen</a>'));
 check('window: no popup close in a window row',               !str_contains($html, 'data-popup-close'));
+$html = $row(['submit' => '', 'cancelHref' => '/backend/x/list']);
+check('a cancelHref without a submit defaults to «Zurück»', str_contains($html, 'data-window-link>Zurück</a>'));
 
 $html = $row(['submit' => 'Speichern', 'submitAttrs' => ['name' => 'op', 'value' => 'save', 'form' => 'f1', 'on"click' => 'x']]);
 check('submit attributes are written',          str_contains($html, ' name="op" value="save" form="f1"'));
 check('an attribute name that is no name is dropped', !str_contains($html, 'on"click'));
 
-$html = $row(['submit' => 'Speichern', 'errors' => ['count' => 2, 'target' => 'field-name'], 'extra' => '<span class="x-extra">more</span>']);
+$html = $row(['submit' => 'Speichern', 'cancel' => 'Zur Liste', 'cancelHref' => '/backend/x/list', 'errors' => ['count' => 2, 'target' => 'field-name'], 'extra' => '<span class="x-extra">more</span>']);
 check('errors render the «2 Fehler» label for the first invalid field', str_contains($html, '<label class="z77-form-actions__errors" for="field-name">2 Fehler</label>'));
 check('extra controls are passed through raw',                         str_contains($html, '<span class="x-extra">more</span>'));
-check('extra stands between the submit and the cancel (journal shape)', strpos($html, 'type="submit"') < strpos($html, 'x-extra') && strpos($html, 'x-extra') < strpos($html, 'data-popup-close'));
-check('errors link stands last',                                       strpos($html, 'data-popup-close') < strpos($html, 'z77-form-actions__errors'));
+check('extra stands between the submit and the cancel (journal shape)', strpos($html, 'type="submit"') < strpos($html, 'x-extra') && strpos($html, 'x-extra') < strpos($html, '>Zur Liste<'));
+check('errors link stands last',                                       strpos($html, '>Zur Liste<') < strpos($html, 'z77-form-actions__errors'));
+$html = $row(['submit' => '', 'errors' => ['count' => 1, 'target' => 'f']]);
+check('an errors link alone still renders the row', str_contains($html, 'z77-form-actions__errors'));
 
 $html = $row(['submit' => '<b>x</b>', 'cancel' => '"q"']);
 check('labels are escaped', str_contains($html, '&lt;b&gt;x&lt;/b&gt;') && str_contains($html, '&quot;q&quot;'));

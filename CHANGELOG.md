@@ -359,6 +359,13 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-debtor (order, invoice):** «Kunde wählen» (owner 2026-12-08) — the window is 72rem wide
+  (was 56rem; still capped to the viewport, full width on a phone); the wide «Übernehmen» button per
+  row is ONE narrow ✓ icon in the leading cell (table rule 5c, named «Übernehmen»), and a click on
+  the customer's NAME takes him too — the same request, a contact without a debtor profile still
+  asks «Debitor anlegen» first. The picker's own «Schliessen» is gone; only «+ Neuer Kontakt» stays
+  in its action row, the window's × closes. The help of the order and the invoice says so.
+
 - **module-financial:** the window of a bank movement (Finanzen › Bankkonto) is titled
   «Bankbewegung · Datum · Betrag» and has ONE field «Gegenkonto» — the select «Buchen als» is gone.
   The private and the transfer account are ordinary entries of the list (first on a purely business
@@ -545,6 +552,15 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Removed
 
+- **all modules:** «Schliessen» is gone where it only closed (ADR-049 addendum 2026-12-08, owner:
+  «das X würd doch eigentlich reichen») — a dialog and a window close by the × top right (and Esc;
+  a window with entered data still asks). `partials/modalActions` no longer writes a default
+  «Schliessen»: a short confirm keeps its «no» answer as «Abbrechen», a link back beside a submit
+  reads «Abbrechen», a link back alone «Zurück»; a dialog with nothing to offer (a refusal, the
+  article picker, the Drive's upload) has no action row at all. Gone in the order, invoice and
+  newsletter windows, the content editor (also on the page), the DMS dialogs, the refusals of the
+  fiscal-year, VAT, journal, navigation, user, tax-code and contact-group confirms.
+
 - **module-receipt:** `Ui\TaxOnlyScript` and `res/assets/js/backend/tax-only.js` / `.min.js` — the
   lock is the core.js «fill» contract (see Changed).
 - **module-receipt:** the way out «das Belegdatum in die laufende Periode legen» for a receipt
@@ -567,6 +583,15 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   abgerechnet» of the fiscal-year list — nothing ever set the state.
 
 ### Fixed
+
+- **module-newsletter:** in the windows «Entwurf löschen?», «Versand abbrechen?» and «Newsletter
+  abschliessen?» the button row covered the question; it now stands under the text.
+
+- **kernel (core.js «dirty forms»), module-order, module-debtor, module-newsletter:** a window asked
+  «Ungespeicherte Änderungen verwerfen?» for an untouched NEW order or invoice, and the newsletter
+  window after a mere tab switch (DIRTY-NEW-001). A new record now compares like an existing one —
+  untouched it closes at once, a typed change asks; the block editor (`content/editor.js`) settles
+  the form after its first write (`_Z77.core.dirty.settle()`).
 
 - **module-financial:** the pages of the VAT return and of the yearly overview printed the word
   «Array» in a row under the toolbar (first rendering on the demo, 2026-11-26): both handed

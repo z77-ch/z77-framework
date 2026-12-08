@@ -21,7 +21,7 @@
  *     receipt is fine; only «Journal verbuchen» needs it complete).
  *
  * Action row first (ADR-049): «Speichern», «Aufteilen …» (E12) and «Löschen …» (both load into THIS
- * window, `data-window-link`), «Schliessen» quiet at the right. A posted receipt is read-only. The
+ * window, `data-window-link`); the window's × closes (ADR-049 addendum 2026-12-08). A posted receipt is read-only. The
  * photo comes through the DMS's gated preview (`ReceiptPhoto`); «Original öffnen» opens it in a new
  * tab. No explanations in the form — the help (`edit.help`) has a section per field.
  *

@@ -14,7 +14,6 @@ if ($entry === null): ?>
 <div class="be-modal__body">
     <p>Eintrag nicht gefunden.</p>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\\Shared') ?>
 <?php return; endif;
 
 // An entry with children is not deleted (NAV-DELETE-001) — removeAction refuses it too.
@@ -26,7 +25,6 @@ if (($childCount ?? 0) > 0): ?>
     <p>«<?= e($entry->getName()) ?>» hat <?= $childCount === 1 ? 'einen Unterpunkt' : e((string)$childCount) . ' Unterpunkte' ?>.
        <?= e($refusal) ?>.</p>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\\Shared') ?>
 <?php return; endif;
 
 // Neither while ref entries point at it — removeAction refuses it too.
@@ -38,7 +36,6 @@ if (($refCount ?? 0) > 0): ?>
     <p>Auf «<?= e($entry->getName()) ?>» <?= $refCount === 1 ? 'zeigt ein Verweis' : 'zeigen ' . e((string)$refCount) . ' Verweise' ?>.
        <?= e($refRefusal) ?>.</p>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\\Shared') ?>
 <?php return; endif;
 
 // Aliases and metadata are keyed to this entry alone and go with it — named here.

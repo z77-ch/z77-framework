@@ -2,8 +2,9 @@
 /**
  * «Artikel wählen» (`Ui\ArticlePickerTrait::articlePickAction()`, owner 2026-10-19) — fetched, a
  * WINDOW over the editor (ADR-047, mask `article-pick`); without the script the same markup is a
- * page (opened in a new tab — the editor behind keeps what was typed). Action row first
- * (ADR-049): Schliessen (the window only).
+ * page (opened in a new tab — the editor behind keeps what was typed). No action row: the
+ * picker has no tool of its own, and the window's × closes it (ADR-049 addendum 2026-12-08 —
+ * no «Schliessen» that only closes).
  *
  * Below: ONE fetch region (`Ui\ArticlePicker::REGION`) — the toolbar (the product-group filter,
  * the module's shared `partials/productGroupPicker`; the search field) and the COMPACT list
@@ -35,11 +36,6 @@ $winAttr = $window ? ' data-window="article-pick" data-window-title="Artikel wä
 $link    = static fn(array $state): string => ArticlePicker::url($pickUrl, $keep + $state);
 ?>
 <div class="be-list be-pick"<?= $winAttr ?> data-pick-list>
-    <?php if ($window): ?>
-    <div class="be-list__section">
-        <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
-    </div>
-    <?php endif; ?>
     <div class="be-list__section" data-fetch-region="<?= e(ArticlePicker::REGION) ?>">
         <div class="be-pick__bar">
             <?= $this->partial('partials/productGroupPicker', [

@@ -2551,11 +2551,11 @@ $useRequest(['id' => (string) $newId, '_origin' => 'region:invoice-find-list']);
 $host = $invoiceHost();
 $host->editAction();
 $winHtml = $renderMain($host);
-check('P3C37b fetched, the editor is a WINDOW: mask invoice-edit on invoice:<id> with its title, `_origin` carried back, the shared action row first (ADR-049 rev. 2026-10-10), a quiet «Schliessen» closes the window (there is no read view behind the mask, owner 2026-10-21)',
+check('P3C37b fetched, the editor is a WINDOW: mask invoice-edit on invoice:<id> with its title, `_origin` carried back, the shared action row first (ADR-049 rev. 2026-10-10); no «Schliessen» — the × of the window closes it (there is no read view behind the mask, owner 2026-10-21; ADR-049 addendum 2026-12-08)',
     str_contains($winHtml, 'data-window="invoice-edit"') && str_contains($winHtml, 'data-window-entity="invoice:' . $newId . '"') && str_contains($winHtml, 'data-window-title=')
     && str_contains($winHtml, 'name="_origin" value="region:invoice-find-list"')
     && strpos($winHtml, 'z77-form-actions') < strpos($winHtml, 'name="invoice_date"') && strpos($winHtml, 'value="save"') < strpos($winHtml, 'value="more"')
-    && str_contains($winHtml, 'class="be-btn be-btn--quiet" data-popup-close>Schliessen</button>') && !str_contains($winHtml, '/detail?id='));
+    && !str_contains($winHtml, 'data-popup-close') && !str_contains($winHtml, '>Schliessen<') && !str_contains($winHtml, '/detail?id='));
 $v1 = (int) $invoiceRow($newId)['version'];
 $useRequest(['id' => (string) $newId], ['entity_csrf' => "tok-invoice-{$newId}", 'version' => (string) $v1, '_origin' => 'region:invoice-find-list'] + $editPost);
 $host = $invoiceHost();
@@ -3068,7 +3068,7 @@ $GLOBALS['z77TestFetch'] = false;
 check('Q24b fetched, «Zahlung ändern» is a window (mask invoice-payment on payment:<id>, `_origin` carried): one action row first — Änderung verbuchen · Löschen … · Abbrechen, the last two stay in the window; the delete confirmation is the next content of that window, its bar first',
     str_contains($payWin, 'data-window="invoice-payment"') && str_contains($payWin, 'data-window-entity="payment:' . $edited->getId() . '"')
     && str_contains($payWin, 'name="_origin" value="region:debtor-find-list"')
-    && preg_match('/z77-form-actions.*?Änderung verbuchen.*?confirm-payment-delete[^"]*" data-window-link>Löschen.*?edit\?id=' . $inv4->getId() . '" data-window-link>Schliessen/s', $payWin) === 1
+    && preg_match('/z77-form-actions.*?Änderung verbuchen.*?confirm-payment-delete[^"]*" data-window-link>Löschen.*?edit\?id=' . $inv4->getId() . '" data-window-link>Abbrechen/s', $payWin) === 1
     && strpos($payWin, 'z77-form-actions') < strpos($payWin, 'name="date"')
     && str_contains($delWin, 'data-window="invoice-payment-delete"') && str_contains($delWin, 'name="_origin" value="region:debtor-find-list"')
     && strpos($delWin, 'z77-form-actions') < strpos($delWin, 'wird gelöscht') && str_contains($delWin, 'be-btn--danger'));
@@ -4709,7 +4709,8 @@ $vOrderTpl   = file_get_contents(dirname($package) . '/module-order/res/view/tem
 $vOrderTrait = file_get_contents(dirname($package) . '/module-order/src/Ui/OrderControllerTrait.php');
 check('V14 the editor takes the order window\'s HEAD (owner 2026-10-19): cards on the ground (`be-form--blocks`, three head blocks, the positions block with «Preise» in its head), core.js «dirty forms» (`data-dirty`, `_dirty_base` echoed, `data-dirty-submit`), a quiet cancel; the head parts are debtor\'s SHARED partials (`CustomerPicker/_customerTitle`, `_terms`, `_debtorEdit`, `_fixed`) rendered by CustomerPickerTrait for both hosts and replaced by the shared choice answer — the order\'s own copies are gone; the terms option names no «neu als Debitor» any more; the card «Rechnung» shows invoiceAddressOf() read-only',
     str_contains($vFormTpl, 'class="be-form--blocks" id="invoice-form"') && substr_count($vFormTpl, '<div class="be-form__block">') === 3
-    && str_contains($vFormTpl, 'data-dirty="<?= $isNew ? \'dirty\' : \'clean\' ?>"') && str_contains($vFormTpl, 'name="_dirty_base"')
+    // A new invoice starts compared too (owner 2026-12-08): untouched, it closes without the question.
+    && str_contains($vFormTpl, 'id="invoice-form" autocomplete="off" data-dirty="clean"') && !str_contains($vFormTpl, "? 'dirty'") && str_contains($vFormTpl, 'name="_dirty_base"')
     && str_contains($vFormTpl, "'data-dirty-submit' => ''") && str_contains($vFormTpl, "'cancelKind'  => 'quiet'")
     && str_contains($vFormTpl, 'raw($customerTitle)') && str_contains($vFormTpl, 'raw($termsSelect)') && str_contains($vFormTpl, 'raw($debtorEdit)') && str_contains($vFormTpl, 'raw($billAddress)')
     && str_contains($vFormTpl, "Backend/CustomerPicker/_fixed") && str_contains($vOrderTpl, "Backend/CustomerPicker/_fixed")

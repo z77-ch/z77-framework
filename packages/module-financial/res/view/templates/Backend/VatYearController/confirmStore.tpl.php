@@ -1,14 +1,14 @@
 <?php
 /**
  * The window «Ablegen …» of the yearly overview (board S7-2 part 2; owner S7-1 option b, B-4, B-5):
- * the action row on top — «Ablegen» first, «Schliessen» right —, then what is stored (the tax year,
+ * the action row on top — «Ablegen»; the window's × closes —, then what is stored (the tax year,
  * «Stand», the corrections, the fiscal year) and the one sentence what happens: the PDF goes
  * unchangeably into the archive and into the protocol «Abschlüsse und MWST», nothing is posted.
  * The POST carries the tax year and the fingerprint the window showed to
  * `YearOverviewStore::store()`; its refusals land in `[data-vat-year-store-refusal]` as they are.
  *
- * Not final, or unchanged since the newest storing → «Ablegen nicht möglich», the sentence, only
- * «Schliessen».
+ * Not final, or unchanged since the newest storing → «Ablegen nicht möglich», the sentence, no
+ * action row (the ×).
  *
  * @var ?\Z77\Module\Financial\VatReturn\VatYearOverview $overview
  * @var ?string $refusal
@@ -25,7 +25,6 @@ if ($overview === null || $refusal !== null): ?>
     <div class="be-modal__header">
         <h2 class="be-modal__title">Ablegen nicht möglich</h2>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
         <div class="be-modal__alert be-modal__alert--error" data-vat-year-store-refused><?= e((string) $refusal) ?></div>
     </div>

@@ -397,8 +397,8 @@ $qHtml = $tplRenderer->partial('Backend/ArticlePicker/pick', [
     'prices' => [7 => '24.90', 8 => ''], 'priceLabel' => 'Preis brutto', 'pickUrl' => '/p/article-pick', 'keep' => $qKeep,
     'origin' => 'window:4', 'target' => 'order-row-2-article', 'csrfToken' => 'tok',
 ]);
-check('Q3 the window: mask article-pick, the pick list, Schliessen; ONE fetch region with the group picker (the shared partial) and the search field (autofocus, data-pick-search) — the region\'s links and form carry _origin, target and the context',
-    str_contains($qHtml, 'data-window="article-pick"') && str_contains($qHtml, 'data-pick-list') && str_contains($qHtml, 'Schliessen')
+check('Q3 the window: mask article-pick, the pick list, no action row (no «Schliessen» — the × of the window closes, ADR-049 addendum 2026-12-08); ONE fetch region with the group picker (the shared partial) and the search field (autofocus, data-pick-search) — the region\'s links and form carry _origin, target and the context',
+    str_contains($qHtml, 'data-window="article-pick"') && str_contains($qHtml, 'data-pick-list') && !str_contains($qHtml, 'Schliessen') && !str_contains($qHtml, 'z77-form-actions')
     && substr_count($qHtml, 'data-fetch-region="' . ArticlePicker::REGION . '"') === 1 && str_contains($qHtml, 'id="article-pick-group"')
     && preg_match('#<input class="be-input be-input--sm" type="search" id="article-pick-q" name="q" value="sd"[^>]*autofocus data-pick-search>#', $qHtml) === 1
     && str_contains($qHtml, '<input type="hidden" name="target" value="order-row-2-article">') && str_contains($qHtml, '<input type="hidden" name="group" value="3">')

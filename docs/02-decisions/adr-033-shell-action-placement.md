@@ -226,8 +226,10 @@ the status pill read as a third button. A proposal across all seven palettes, li
    green as line and ink, not as fill (`.be-btn--confirm-open`, token `--be-confirm-ink`: the
    darkened fill in light, the palette's `--be-good` in dark). The fill belongs to the dialog's
    button that really books. An action row has ONE filled surface: its save.
-2. **Leaving is quiet**: «Schliessen» at the row's end is a text button behind a thin rule
-   (`.be-btn--quiet`; `partials/modalActions` `cancelKind` 'quiet').
+2. **Leaving is quiet**: a button that leads OUT at the row's end is a text button behind a thin
+   rule (`.be-btn--quiet`; `partials/modalActions` `cancelKind` 'quiet'). Since the
+   [ADR-049 addendum 2026-12-08](adr-049-form-action-bar.md) that is no «Schliessen» — the × alone
+   closes; what stays there leads somewhere («Zur Liste», «Zurück», «Abbrechen»).
 3. **Two groups**: left what one does IN the record (save, status), right what leads OUT of it
    (print, booking print) — `.z77-form-actions__spacer` between them.
 4. **A status in an action row is a FIELD, not a button**: the input look, a muted «STATUS»

@@ -2985,13 +2985,16 @@ $good  = ['csrf_token' => 'tok-session', '_origin' => 'region:newsletter-find-li
     'blocks' => json_encode([['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'text', 'text' => 'Diese Woche.']]), 'source' => 'liste', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']];
 $useRequest(['id' => (string) $lid], ['stamp' => 'alt'] + $good);
 $stale = $nlHost()->editAction();
-$useRequest(['id' => (string) $lid], ['blocks' => json_encode([['type' => 'gibts-nicht']])] + $good);
+$useRequest(['id' => (string) $lid], ['blocks' => json_encode([['type' => 'gibts-nicht']]), '_dirty_base' => '0a1b2c3d'] + $good);
 $host    = $nlHost();
 $refused = $host->editAction();
 $refusedHtml = $render('edit', $host->context);
+// «still dirty» = the posted `_dirty_base` (the hash of the state LOADED) comes back — core.js «dirty
+// forms» compares the typed values with it (owner 2026-12-08: no sticky 'dirty' start any more).
 check('Y11 a save from an older window (stamp) is refused; a block the registry does not know: nothing stored, the window again with the error and what was typed, still dirty',
     $stale instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($stale)['status'] ?? '') === 'error'
-    && $refused instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($refusedHtml, 'unbekannter Blocktyp') && str_contains($refusedHtml, 'value="KW 51 neu"') && str_contains($refusedHtml, 'data-dirty="dirty"')
+    && $refused instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($refusedHtml, 'unbekannter Blocktyp') && str_contains($refusedHtml, 'value="KW 51 neu"')
+    && str_contains($refusedHtml, 'data-dirty="clean"') && str_contains($refusedHtml, 'name="_dirty_base" value="0a1b2c3d"')
     && $entity($lid)->getTitle() === 'Wochenangebot KW 51');
 $useRequest(['id' => (string) $lid], $good);
 $saved = $nlHost()->editAction();

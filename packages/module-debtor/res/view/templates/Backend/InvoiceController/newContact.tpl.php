@@ -8,8 +8,9 @@
  * `ContactForm::vars()`), the address required: debtor phrases no contact field itself.
  * Without the script the same markup is a page.
  *
- * Action row first, directly under the title bar (ADR-049 rev. 2026-10-10): Speichern ·
- * Abbrechen (closes this window — the editor behind keeps what was typed).
+ * Action row first, directly under the title bar (ADR-049 rev. 2026-10-10): Speichern; the
+ * window's × closes it — the editor behind keeps what was typed (no «Schliessen», addendum
+ * 2026-12-08). As a page «Zurück» to a new invoice.
  *
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -41,7 +42,7 @@ $winAttr    = $window ? ' data-window="invoice-new-contact" data-window-title="'
 
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Speichern',
-            // In a window: no href — «Abbrechen» closes it. As a page: back to a new invoice.
+            // In a window no cancel — the × closes it. As a page: «Zurück» to a new invoice.
             'cancelHref' => $window ? '' : $actionBase . '/add',
         ], 'Z77\\Shared') ?>
 

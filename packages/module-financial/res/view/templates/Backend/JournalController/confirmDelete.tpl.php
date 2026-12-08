@@ -22,7 +22,6 @@ if (!$editable): ?>
     <div class="be-modal__body">
         <div class="be-modal__alert be-modal__alert--error">Buchung <?= e($label) ?>: <?= e($notEditableWhy) ?></div>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\Shared') ?>
 </div>
 <?php return; endif; ?>
 

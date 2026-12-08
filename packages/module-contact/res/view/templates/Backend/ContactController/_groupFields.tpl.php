@@ -13,7 +13,7 @@
  * per group in tree order, indented by depth (`--node-depth`), `groups[<id>]` with a hidden `0`
  * before the box `1` — so a plain form posts every group too, and the trait knows the section was
  * there ({@see \Z77\Module\Contact\Ui\ContactControllerTrait} `chosenGroups()`). The ticks are
- * FIELDS of the ONE form: saved with «Speichern», discarded with «Schliessen». No hint text — the
+ * FIELDS of the ONE form: saved with «Speichern», discarded by closing the dialog (×, Esc). No hint text — the
  * explanation is the help section `groups` of `list.help`. Not rendered while no group exists.
  *
  * @var \Z77\Module\Contact\Services\ContactGroupTree $tree

@@ -4,7 +4,8 @@
  * at the END (ADR-049, the one exception). Owner Q1 (2026-12-07): a group WITH members is deleted
  * after this question, which names the number — «12 Kontakte verlieren diese Gruppe. Die Kontakte
  * bleiben bestehen.» (the sentence only when there are members). A group with SUB-GROUPS is never
- * deleted: the refusal and «Schliessen» only (`deleteAction()` refuses it too). The group is named
+ * deleted: the refusal only, no action row — the × closes (ADR-049 addendum 2026-12-08;
+ * `deleteAction()` refuses it too). The group is named
  * by its PATH (plan D8).
  *
  * @var \Z77\Module\Contact\Entities\ContactGroup $group
@@ -23,7 +24,6 @@ $actionBase = $actionBase ?? \Z77\Module\Contact\Ui\ContactGroupLayout::BASE;
 <div class="be-modal__body">
     <p>Die Gruppe hat Untergruppen und kann nicht gelöscht werden — zuerst die Untergruppen verschieben oder löschen.</p>
 </div>
-<?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen', 'end' => true], 'Z77\\Shared') ?>
 <?php return; endif; ?>
 <form data-fetch-post="<?= e($actionBase) ?>/delete">
     <input type="hidden" name="id"          value="<?= (int) $group->getId() ?>">

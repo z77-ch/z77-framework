@@ -157,8 +157,8 @@ check('action row between header and body',
     ($h = strpos($html, 'be-modal__header')) !== false && ($r = strpos($html, 'class="z77-form-actions"')) !== false
     && ($b = strpos($html, 'be-modal__body')) !== false && $h < $r && $r < $b);
 check('no bottom footer left', !str_contains($html, 'be-modal__footer'));
-check('Speichern before Schliessen in the row',
-    ($s = strpos($html, '>Speichern<')) !== false && ($c = strpos($html, 'data-popup-close>Schliessen<')) !== false && $s < $c);
+check('Speichern in the row, no «Schliessen» — the × of the popup closes (ADR-049 addendum 2026-12-08)',
+    str_contains($html, '>Speichern<') && !str_contains($html, '>Schliessen<') && !str_contains($html, 'data-popup-close'));
 
 echo "free mode\n";
 $html = renderEditor($base + ['blueprint' => null]);
@@ -175,10 +175,10 @@ check('no title / active / slug fields',
     !str_contains($html, 'name="title"') && !str_contains($html, 'name="active"') && !str_contains($html, 'name="slug"'));
 check('form posts to the slot URL', str_contains($html, 'class="ce-slot" data-fetch-post="' . htmlspecialchars($slotUrl) . '"'));
 check('header names the slot', str_contains($html, 'Bearbeiten: Aufruf'));
-check('cancel asks the parent, not the shell popup', str_contains($html, 'data-ce-slot-close') && !str_contains($html, 'data-popup-close'));
+check('slot mode: no close button — the × of the editor layer closes (ADR-049 addendum 2026-12-08)', !str_contains($html, 'data-ce-slot-close') && !str_contains($html, 'data-popup-close') && !str_contains($html, '>Schliessen<'));
 check('slot mode: the row sits under the header too',
     ($r = strpos($html, 'class="z77-form-actions"')) !== false && $r < strpos($html, 'be-modal__body')
-    && strpos($html, 'data-ce-slot-close') > $r && strpos($html, 'data-ce-slot-close') < strpos($html, 'be-modal__body'));
+    && ($s = strpos($html, '>Speichern<')) > $r && $s < strpos($html, 'be-modal__body'));
 check('lock hash + entity token in the form',
     str_contains($html, 'name="entity_hash" value="h4sh"') && str_contains($html, 'name="entity_csrf" value="tok"'));
 $html = renderEditor($base + ['blueprint' => $bp, 'slot' => $bp->slot('cta'), 'slotUrl' => $slotUrl, 'slotTarget' => 'herbst-a7f3k2']);
@@ -240,25 +240,25 @@ $richBp = new Blueprint('faq', [
 ]);
 $identity = [
     'free, with the asset store'    => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => null], 'docs' => true,
-                                        'sha' => '72a684073ec7f3a77fc20d6d690dac77ebc88231dd835b932c1122258f971992'],
+                                        'sha' => '100ce4245e60ca4ea3a1fb67ff215b3dff8b3d9c8881fe6999b1c7848dd9db89'],
     'free, without the asset store' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => null], 'docs' => false,
-                                        'sha' => '9bbb1be88ece1b6254912ce884fd75fe3b676206b39aec29a4b6ba336543f3c0'],
+                                        'sha' => '74c38c68a7d1d062023712e9cc5144432002740880bea20c9d6d30d3406e84c7'],
     'free, no blocks yet (new)'     => ['vars' => ['content' => $richContent([]), 'blueprint' => null, 'isNew' => true], 'docs' => true,
-                                        'sha' => '03ff6acda086dd8522c2230fc435a4ecb9fd60d980c95720643d5b2d0afba2e6'],
+                                        'sha' => '3412b78dd727faaba957a6cce93fc1ebad76afc9a85258321f015dd5002b9f42'],
     'blueprint, orphans'            => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp], 'docs' => true,
-                                        'sha' => 'f65adbdc6d0f6abe270c3d42c476177d12bb5eb2b17fc3a9e60684cbf870ca1e'],
+                                        'sha' => 'de41558e83ea6fcfaf39d010a90bb3244f554b6350433bee53f57af52bf35da2'],
     'slot mode'                     => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('main'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=main', 'slotTarget' => ''], 'docs' => true,
-                                        'sha' => '96c77a8756ff599d705e9dcb78ba2cb0dd8a8d818472de80c5f16417876cab72'],
+                                        'sha' => '741b12a22341540850b10563f1200c60163aef52a1a764351481ba51eb12edba'],
     'slot mode, a slot without schema' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('gone'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=gone', 'slotTarget' => 'herbst'], 'docs' => false,
-                                        'sha' => '6e6c4546fbff0bfcdf6d14bc550722bf080963c86adaf5735cc66f73ed466ce5'],
+                                        'sha' => '49957f48c43c81fd5bcd7e849a7fb28e5a3184f908a39619e14f9957152cf299'],
 ];
 foreach ($identity as $label => $case) {
     $docs = $case['docs'] ? new StubDocuments() : null;
     $html = renderEditor($case['vars'] + ['documents' => $docs] + $richBase);
     $sha  = hash('sha256', str_replace("\r\n", "\n", $html));
-    check("{$label}: same bytes as before the move", $sha === $case['sha']);
+    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-08: «Schliessen» removed (ADR-049 addendum)
     if ($sha !== $case['sha']) {
         echo "       got {$sha} (" . strlen($html) . " bytes)\n";
     }

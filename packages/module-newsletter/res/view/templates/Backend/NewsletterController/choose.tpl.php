@@ -21,7 +21,7 @@ $winAttr = $window ? ' data-window="newsletter-choose" data-window-title="' . e(
     <div class="be-list__section">
         <?= $this->partial('partials/modalActions', [
             'submit'     => '',
-            'cancel'     => $window ? 'Schliessen' : 'Zurück',
+            'cancel'     => $window ? '' : 'Zurück',
             'cancelHref' => $window ? '' : $actionBase . '/list',
         ], 'Z77\\Shared') ?>
         <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>

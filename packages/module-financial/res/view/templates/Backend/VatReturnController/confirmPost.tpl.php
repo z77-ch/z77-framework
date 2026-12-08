@@ -2,7 +2,7 @@
 /**
  * The window «MWST buchen» (owner decisions 7 and 8 of 2026-11-25; the fiscal-year close's confirm
  * as the pattern): the action row on top — «MWST jetzt buchen» green first (no check mark),
- * «Schliessen» right —, then the two hint lines (ePortal first; the lock after posting), the
+ * the window's × closes —, then the two hint lines (ePortal first; the lock after posting), the
  * period, the payable amount, the rounding, the warnings with ONE mandatory tick «Warnungen
  * gelesen — trotzdem buchen» (no warning → no tick), and the settlement entry line by line through
  * the shared `entrySnapshot` partial. A NIL return: the same window, «Zahllast 0.00», «Buchung:
@@ -11,7 +11,7 @@
  * differs. A refusal at the click lands in `[data-vat-post-refusal]` (the window stays).
  *
  * Blocked (something blocking came up since the page was drawn) or refused → «Buchen nicht
- * möglich», the reason, only «Schliessen».
+ * möglich», the reason, no action row (the ×).
  *
  * A return that carries a block of correction entries (board S3-2, part 2): the first hint names
  * them («… und die Korrekturen früherer Perioden melden …»), one more line «Korrekturen früherer
@@ -44,7 +44,6 @@ if ($plan === null || $blocking !== []): ?>
     <div class="be-modal__header">
         <h2 class="be-modal__title">Buchen nicht möglich</h2>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => '', 'cancel' => 'Schliessen'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
         <?php if ($refusal !== null): ?>
         <div class="be-modal__alert be-modal__alert--error" data-vat-post-refused="<?= e($refusal->reason) ?>"><?= e($refusal->message) ?></div>

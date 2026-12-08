@@ -926,6 +926,9 @@ trait NewsletterControllerTrait
                 'params'    => $recipients['values'],
             ],
             'errors'        => $errors,
+            // The hash of the state the window was LOADED with, handed back through a refused save —
+            // core.js «dirty forms» compares with it, so what was typed still asks (the order's way).
+            'dirtyBase'     => preg_match('/^[0-9a-f]{8}$/', (string) ($request->getPostParameters()['_dirty_base'] ?? '')) === 1 ? (string) $request->getPostParameters()['_dirty_base'] : '',
             'tab'           => $tab,
             'stamp'         => self::newsletterStamp($newsletter),
             'editable'      => $isDraft,

@@ -1123,7 +1123,7 @@ $host = $s2(['from' => '2026-02-10']);
 $host->confirmPostAction();
 $win  = $page($host);
 $plan = $host->context['plan'];
-check('P3 the window of a NIL return (owner decisions 7, 8): the action row on top «MWST jetzt buchen» (confirm, no check mark) and «Schliessen»; the two hint lines; «Zahllast» 0.00, «Buchung: keine»; no warnings, no tick, no entry table; the hidden fields carry from / to / rhythm and both fingerprints of the plan',
+check('P3 the window of a NIL return (owner decisions 7, 8): the action row on top «MWST jetzt buchen» (confirm, no check mark), no «Schliessen» (the ×); the two hint lines; «Zahllast» 0.00, «Buchung: keine»; no warnings, no tick, no entry table; the hidden fields carry from / to / rhythm and both fingerprints of the plan',
     !in_array(false, $parts = [
         'nil'     => $plan->isNil() && str_contains($win, 'data-vat-post-window="nil"') && str_contains($win, 'keine — es gibt nichts auszugleichen'),
         'button'  => str_contains($win, '>MWST jetzt buchen</button>') && str_contains($win, 'be-btn--confirm') && !str_contains($win, 'icon-check') && strpos($win, 'MWST jetzt buchen') < strpos($win, 'be-modal__body'),
@@ -1261,7 +1261,7 @@ $host = $s2(['id' => (string) $q3Id]);
 $host->confirmLiftAction();
 $liftWin = $page($host);
 $q3Version = (int) $db->fetchOne('SELECT version FROM vat_return WHERE id = ?', [$q3Id]);
-check('P13 the window «Aufheben» (owner decision 2): an earlier return → «Aufheben nicht möglich» with the sentence «nur die neueste»; the latest (Q3): the action row «Aufheben» (danger) + «Schliessen», what is lifted (Fassung 1, the entry and its date, the payable amount, the reversal «Aufgehoben: … — Grund» on the same day), the mandatory reason (max 500), the reversal line by line (every line on its other side), id and version hidden',
+check('P13 the window «Aufheben» (owner decision 2): an earlier return → «Aufheben nicht möglich» with the sentence «nur die neueste»; the latest (Q3): the action row «Aufheben» (danger), no «Schliessen» (the ×), what is lifted (Fassung 1, the entry and its date, the payable amount, the reversal «Aufgehoben: … — Grund» on the same day), the mandatory reason (max 500), the reversal line by line (every line on its other side), id and version hidden',
     str_contains($notLatest, 'Aufheben nicht möglich') && str_contains($notLatest, 'Aufgehoben wird nur die neueste MWST-Abrechnung — zuerst die Abrechnung 3. Quartal 2026 aufheben, dann diese (1. Quartal 2026).')
     && str_contains($liftWin, 'data-fetch-post="/backend/finance/vat-return/lift"') && str_contains($liftWin, '>Aufheben</button>') && str_contains($liftWin, 'be-btn--danger')
     && str_contains($liftWin, 'Fassung 1') && str_contains($liftWin, 'Buchung ' . $q3Row['code'] . '/' . $q3Row['number'] . ' vom 30.09.2026') && str_contains($liftWin, '«Aufgehoben: MWST-Abrechnung 3. Quartal 2026 — Grund»')

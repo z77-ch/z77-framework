@@ -23,7 +23,7 @@ $winAttr = $window ? ' data-window="newsletter-links" data-window-entity="newsle
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Speichern',
-            'cancel'     => $window ? 'Schliessen' : 'Zurück',
+            'cancel'     => $window ? '' : 'Zurück',
             'cancelHref' => $window ? '' : $actionBase . '/edit?id=' . $id . '&tab=3',
         ], 'Z77\\Shared') ?>
         <?php if ($error !== ''): ?>

@@ -7,7 +7,7 @@
  *
  * Fetched, a WINDOW (ADR-047): mask `help-addition`, one per help (`data-window-entity`), the
  * title in the title bar. The action row (ADR-049) is the shared `partials/modalActions`, first
- * in the form: Speichern · Schliessen. A plain form, no script of its own (Rule 7):
+ * in the form: Speichern (the window's × closes — ADR-049 addendum 2026-12-08). A plain form, no script of its own (Rule 7):
  * `csrf_token` for the page POST (`#[Csrf]`), a fetch POST carries `X-CSRF-Token` (AccessGuard).
  *
  * @var string $topic     the help's topic id

@@ -44,7 +44,7 @@ $winAttr    = $window
         <?= $this->partial('partials/modalActions', [
             'submit'     => $empty ? 'Löschen' : '',
             'kind'       => 'danger',
-            'cancel'     => $empty ? 'Schliessen' : 'Zurück',
+            'cancel'     => $empty ? 'Abbrechen' : 'Zurück',
             'cancelHref' => $actionBase . '/edit?id=' . (int) $group->getId(),
             'end'        => true,
         ], 'Z77\\Shared') ?>
