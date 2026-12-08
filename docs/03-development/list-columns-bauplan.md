@@ -2,7 +2,8 @@
 
 **Status:** `[APPROVED]` — 2026-12-08. Written from the owner's decision of the same day, checked once
 against the code (§10). Q1–Q4 DECIDED by the owner without a board (2026-12-08: «ja zu allen
-vier» — all four recommendations of §9). Nothing built yet.
+vier» — all four recommendations of §9). C0 (the board) SKIPPED — the owner decided without it.
+**C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests owed, see C1). C2–C4 open.
 **Date:** 2026-12-08
 **Owner decision (2026-12-08), verbatim:** «2. find ich super das wäre genau das was man braucht
 bei allen listen, man wählt was man sehen möchte perfekt. das wäre eine regel mehr».
@@ -333,6 +334,25 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   «Standard wiederherstellen»; a second user keeps his own columns; palette / font change does
   not lose the choice.
 - **Estimate:** 1 day.
+- **Status: BUILT 2026-12-08** (no harness run — the owner decides; the owed runs
+  above). As planned, plus: `backendConfig.inc.php` names `saveListColumnsAction`
+  EDITOR (the controller's baseline is the module role ADMIN — without the entry an editor could
+  not store his own columns); `tests/backend-access.php` pins it. «Spalten» stands at the header's
+  LEFT, «Zurücksetzen» beside it (a fixed place that does not move when «Zurücksetzen» appears);
+  the count «(9 von 11)» counts the titled columns (the leading slot is not offered). The endpoint
+  also gets `sorted` (the column the list is sorted by) so the 303 drops a newly hidden column's
+  search AND sort from the address (`ColumnChoice::returnPath()`) — «shown again, the search is
+  not restored» holds for the address too. Checked at build (the items «not verified» of §10):
+  (1) the chooser's form is a sibling of the search form inside `be-list__section-header`, no
+  enclosing form (debtor template; the demo's DOM: no ancestor form); (2) core.js does not
+  intercept a plain POST form — only `form[data-fetch-region-form]` (GET), `[data-fetch-post]`,
+  `form[data-window-form]` (GET) and `[target=_blank][data-submit-navigate]` are taken over; the
+  page-load handler only marks the submit as pending; (3) `system/system/*` is ADMIN for every
+  action not listed (AUTH-B003) — `savePreferencesAction` and now `saveListColumnsAction` are
+  EDITOR, the lowest backend role, so every backend user reaches it; (4) `ColumnChoice::apply()`
+  outside a backend request: it returns the definition unchanged when no `CurrentUserService`
+  is registered (a harness, a stateless route); in a session-bound request a member or guest has
+  no backend user → `getPreferences()` is empty → unchanged.
 
 ### C2 — debtor documents, orders, articles
 

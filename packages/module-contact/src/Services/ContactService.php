@@ -111,6 +111,22 @@ final class ContactService
     }
 
     /**
+     * The detached draft {@see update()} validates: a copy of the contact with $values mapped onto
+     * it — the managed entity is untouched, nothing is written (ADR-039 decision 9). For a form that
+     * checks before it saves (the contact dialog asks a role's «off» first, ui-patterns K2) and
+     * shows the posted values again.
+     *
+     * @param array<string, mixed> $values
+     */
+    public static function draftOf(Contact $contact, array $values): Contact
+    {
+        $draft = clone $contact;
+        $draft->mapFromArray($values);
+
+        return $draft;
+    }
+
+    /**
      * Change an EXISTING contact: $values (snake_case keys as the body
      * cleaner produces them, e.g. `['company' => 'Muster AG']`) go onto a
      * detached draft first; only a valid draft is applied to the managed
@@ -124,8 +140,7 @@ final class ContactService
         if ($contact->getId() === null) {
             throw new \LogicException('update() takes an existing contact — a new one goes through save()');
         }
-        $draft = clone $contact;
-        $draft->mapFromArray($values);
+        $draft = self::draftOf($contact, $values);
         // The consent rule's own values win over the posted ones, so the managed entity gets the same.
         $values = self::applyConsentRule($draft) + $values;
         $this->assertContactValid($draft);

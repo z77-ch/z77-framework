@@ -8,7 +8,7 @@
  *   - the role `editor` sits at level 50, between cronJob and admin;
  *   - AuthService::requiredRole() — the ONE resolution AccessGuard and the
  *     backend menu share — over the REAL backendConfig array: the content
- *     editor, the dashboard, save-preferences and the KI-Assistent are EDITOR, deleting content
+ *     editor, the dashboard, save-preferences, save-list-columns and the KI-Assistent are EDITOR, deleting content
  *     and every other backend screen stays ADMIN (or stricter), login GUEST;
  *   - the frontend admin overlay endpoint: the page editor switch is EDITOR,
  *     the other overlay toggles ADMIN (frontendConfig);
@@ -92,6 +92,8 @@ $expect = [
     ['content', 'content',    'remove',          AuthRole::ADMIN],
     ['system',  'dashboard',  'overview',        AuthRole::EDITOR],
     ['system',  'system',     'save-preferences', AuthRole::EDITOR],
+    // The column chooser «Spalten» (table rule 7): every backend user stores his own columns.
+    ['system',  'system',     'save-list-columns', AuthRole::EDITOR],
     ['system',  'system',     'toggle-debug',    AuthRole::ADMIN],
     ['system',  'system',     'toggle-noindex',  AuthRole::ADMIN],
     ['system',  'system',     'clear-cache',     AuthRole::ADMIN],

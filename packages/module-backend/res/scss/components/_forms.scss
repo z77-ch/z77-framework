@@ -525,6 +525,16 @@ select.be-input option {
     border:        1px solid var(--be-line);
     border-radius: var(--radius-card);
 }
+// A COLUMN of blocks inside `.be-form__blocks` — several cards one under the other in one track
+// (the contact dialog, ui-patterns K2: the contact left; roles and newsletter right).
+.be-form__column {
+    display:       grid;
+    gap:           var(--space-3);
+    align-content: start;
+    min-width:     0;
+}
+// The block's gap spaces its rows — a field grid in it keeps no margin of its own.
+.be-form__block > .be-form__grid { margin-bottom: 0; }
 // The block's head: its title (the draft's block title, `.be-list__section-title`) and, on the
 // right, a remark or a control that belongs to the whole block («Preise netto ▾»).
 .be-form__block-head {
@@ -666,6 +676,9 @@ a.be-status-field:hover,
 .be-form__line > span { display: flex; flex: 1 1 14rem; align-items: center; gap: var(--space-2); min-width: 0; }
 .be-form__line input[type="text"] { flex: 1 1 auto; min-width: 0; }
 .be-form__line .be-btn { flex: none; white-space: nowrap; }
+// A switch at the start of a line (a role in the contact dialog: switch · name · its facts · its
+// link): the name reads as normal text, not as the muted caption of a field's `<label>`.
+.be-form__line > .be-switch { font-weight: var(--font-weight-normal); }
 
 // The customer of a document as TEXT (debtor's CustomerPicker field, the owner's draft
 // 2026-10-17): the name bold, its number below, «Kunde wechseln» as a link on the right.

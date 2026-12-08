@@ -18,8 +18,15 @@
  *     is final) as a window, the href kept for a ctrl-click. Until 2026-12-08 the lock led every
  *     row and «Zahlung» was a text button at the row's end (cut off at the card's edge);
  *   - every searchable cell is a `<label for>` of its column's search field;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C1) at the header's
+ *     left: the user chooses his columns; `$definition` is the chosen one (`ColumnChoice::apply()`),
+ *     so the head, the search form and the tracks follow by themselves — this template wraps the
+ *     cell of every CHOOSABLE column in `$definition->shows('…')` (the slot, «Re-Nr.» and «Name»
+ *     are fixed and always rendered);
  *   - the table drops columns EARLY (`be-list__table--drop-wide`, css-backend.md
- *     LIST-DROP-WIDE-001): twelve columns do not fit the shared stages;
+ *     LIST-DROP-WIDE-001): twelve columns do not fit the shared stages — but only WITHOUT a stored
+ *     choice: a chosen set is shown as chosen and scrolls sideways when wider than the pane; the
+ *     phone stages of `--drop` stay;
  *   - the whole list is a FETCH REGION: sort / page / search reload only
  *     this part.
  *
@@ -51,6 +58,7 @@ $view         = $state->extra('view');
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= e($views[$view] ?? 'Offene Posten') ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span data-field="open-total" title="<?= (int) $openCount ?> offene Belege">OP-Total <strong><?= e($fmt($openTotal)) ?></strong></span>
             <span data-field="overdue-total" title="<?= (int) $overdueCount ?> überfällige Belege">davon überfällig <strong><?= e($fmt($overdueTotal)) ?></strong></span>
@@ -60,7 +68,7 @@ $view         = $state->extra('view');
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
 
         <div class="be-list__frame">
-            <div class="be-list__table be-list__table--drop be-list__table--drop-wide" style="<?= e($definition->style()) ?>">
+            <div class="be-list__table be-list__table--drop<?= $definition->isChosen() ? '' : ' be-list__table--drop-wide' ?>" style="<?= e($definition->style()) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
                 <?php foreach ($items as $item): ?>
                 <?php
@@ -80,20 +88,38 @@ $view         = $state->extra('view');
                         <?php else: ?>
                         <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($item->documentName()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/actions?id=' . $item->id) ?>">⋮</button></span>
                         <?php endif; ?>
+                        <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="status">
                             <span class="badge badge--<?= $tone ?>"><?= e($label) ?></span>
                             <?php if ($item->level > 0): ?><small class="be-list__cell--muted" title="Höchste Mahnstufe">M<?= $item->level ?></small><?php endif; ?>
                         </span>
+                        <?php endif; ?>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $item->number ?><?= $item->kind->value === 'fee' ? ' <small class="be-list__cell--muted">Geb.</small>' : '' ?></label>
+                        <?php if ($definition->shows('f_customer')): ?>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_customer')) ?>" data-priority="2" data-field="customer"><?= $item->customerNumber > 0 ? $item->customerNumber : '' ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($item->name) ?></label>
+                        <?php if ($definition->shows('f_gross')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_gross')) ?>" data-priority="2" data-field="gross"><?= e($fmt($item->gross)) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('settled')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3" data-field="settled"><?= $item->settled->isZero() ? '' : e($fmt($item->settled)) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_open')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_open')) ?>" data-field="open"><strong><?= e($fmt($item->open)) ?></strong></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>" data-priority="3" data-field="date"><?= e($item->invoiceDate->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_due')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_due')) ?>" data-field="due"><?= e($item->dueDate->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_paid')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_paid')) ?>" data-priority="2" data-field="paid"><?= e($item->payment->paidOnLabel()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('target')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" data-field="target"><?= e($item->payment->targetLabel()) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

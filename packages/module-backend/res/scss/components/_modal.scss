@@ -45,6 +45,21 @@
     min-height:     0;
 }
 
+// A dialog as large as its content needs (backend-screen.md §4, owner 2026-12-08; ui-patterns K2):
+// a form laid out in columns of blocks marks its body (`.be-modal__body--blocks`) and declares the
+// column measures on its `.be-form__blocks` (`--be-form-blocks`, e.g. `minmax(0, 36rem)
+// minmax(0, 28rem)`). The dialog is then as wide as those measures and the gaps — not the 760px of
+// a one-column dialog, not 95vw on a 2560px screen — and never wider than the browser. No pixel
+// cap of its own; ⤢ below still maximises (same specificity, later). Below 900px the columns stack
+// (`_forms.scss`) and the dialog takes the usual 95vw.
+.be-modal:has(.be-modal__body--blocks) {
+    width:     fit-content;
+    max-width: 95vw;
+}
+@media (max-width: 900px) {
+    .be-modal:has(.be-modal__body--blocks) { width: 95vw; }
+}
+
 // Fullscreen variant — toggled via [data-fullscreen] on the dialog by the popup
 // channel (data-popup-fullscreen button). Generic: applies to every popup.
 .be-modal[data-fullscreen] {
@@ -112,6 +127,10 @@
         margin-right: 27rem;
         max-width:    min(760px, calc(100vw - 28rem));
     }
+    // A dialog that grows with its columns (above) narrows beside the help without the 760px cap.
+    .be-modal:has(.be-modal__body--blocks):has(> .z77-help.is-docked:not(.is-full)) {
+        max-width: calc(100vw - 28rem);
+    }
 }
 .be-modal__fs-icon--compress { display: none; }
 .be-modal[data-fullscreen] .be-modal__fs-icon--expand   { display: none; }
@@ -149,6 +168,17 @@
     background:    var(--be-surface2);
     border:        1px solid var(--be-line);
     border-radius: var(--radius-card);
+}
+
+// A body whose form is laid out in blocks (the contact dialog, ui-patterns K2): the body is the
+// window GROUND and the blocks are its cards (ADR-051, `.be-form__block`) — no card around the
+// cards. Still the ONE scroll area of the dialog (ui-patterns D1): title and action row stay.
+.be-modal__body--blocks {
+    margin:        0;
+    padding:       var(--space-3);
+    background:    transparent;
+    border:        0;
+    border-radius: 0;
 }
 
 // Top-of-body collection row for status switches (active, …). Holds one or more

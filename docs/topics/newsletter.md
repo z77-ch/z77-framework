@@ -211,7 +211,7 @@ job `newsletter` (every:1m) per sending newsletter:
 - [`mailing.md`](mailing.md) — the outbox the job queues into: `queueBatch()`, `problems()`, `deliveriesOf()`, `cancelWaiting()`, `withListUnsubscribe()`, the sliding-window throttle (`batchSize` / `pauseSeconds`) the chunk pacing reads
 - [`mail.md`](mail.md) — the kernel mail stack, the shared `Placeholders`, the mail redirect (`MailDoor`, `redirectAllTo`), the inline logo slot and the newsletter's remote-image exception, sender identities
 - [`security.md`](security.md) — «stateless reads» and «capability POST»: the two marks every recipient-link page uses
-- [`contact.md`](contact.md) — the consent fields on the contact, `activeMailRows()` / `mailRowsByType()`, `Roles\ListsContacts` the source «Kontakte» reads
+- [`contact.md`](contact.md) — the consent fields on the contact (edited in the contact dialog as the switch «Einwilligung» with «woher» / «am»; on without «woher» is refused — ui-patterns K2, 2026-12-08), `activeMailRows()` / `mailRowsByType()`, `Roles\ListsContacts` the source «Kontakte» reads
 - [`member.md`](member.md) — the accounts the source «Members» reads
 - [`debtor.md`](debtor.md) — `DebtorContactRole` as `ListsContacts`: an active profile = customer (Q2)
 - [`creditor.md`](creditor.md) — `CreditorContactRole` as `ListsContacts`: an active profile = customer (Q2)

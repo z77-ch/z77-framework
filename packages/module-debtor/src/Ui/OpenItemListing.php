@@ -24,6 +24,14 @@ use Z77\Shared\Listing\Parsers;
  * LIST-DROP-WIDE-001) — all tracks 83rem ≤ 84, without priority 3 63.5rem
  * ≤ 64; at 1440px priority 3 is gone, at 1280px priority 2 too. No trailing
  * action column: the row's actions lead the row (table rule 5c).
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C1, owner
+ * 2026-12-08): every titled column carries an id (a search column its key; «Status»
+ * `status`, «bezahlt» `settled`, «Zahlziel» `target` — the cells' `data-field`); «Re-Nr.»
+ * and «Name» identify the row and are FIXED (Q2). While the user's choice is stored the
+ * template leaves `--drop-wide` out: what he ticked is there, a list wider than the pane
+ * scrolls sideways (Q3). The controller renders with `ColumnChoice::apply(definition())`;
+ * this method stays pure.
  */
 final class OpenItemListing
 {
@@ -36,18 +44,18 @@ final class OpenItemListing
         return new ListDefinition(self::ID, [
             // The row action (table rule 5c): the ⋮ of an open document, the lock of a settled one.
             Column::slot('Aktionen', '2.5rem'),
-            Column::plain('Status', '9.5rem'),
-            Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true),
+            Column::plain('Status', '9.5rem', id: 'status'),
+            Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_customer', 'KD-Nr.', '5.5rem', 'customer', Parsers::integer(6), numeric: true, priority: '2'),
-            Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
+            Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_gross', 'fakturiert', '7rem', 'gross', Parsers::amount($currency), numeric: true, priority: '2', descendingFirst: true, inputMode: 'decimal'),
-            Column::plain('bezahlt', '7rem', numeric: true, priority: '3'),
+            Column::plain('bezahlt', '7rem', numeric: true, priority: '3', id: 'settled'),
             Column::search('f_open', 'offen', '7rem', 'open', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
             Column::search('f_date', 'Re-Datum', '7.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
             Column::search('f_due', 'Fällig', '6.5rem', 'due', Parsers::dateRange()),
             // When the money came and through which payment target (owner 2026-11-19) — the last payment; «(2)» = several.
             Column::search('f_paid', 'Bezahlt am', '8rem', 'paid', Parsers::dateRange(), priority: '2', descendingFirst: true),
-            Column::plain('Zahlziel', '5rem', priority: '3'),
+            Column::plain('Zahlziel', '5rem', priority: '3', id: 'target'),
         ], 'due', self::LIMIT, ['view' => OpenItemSearch::VIEWS]);
     }
 

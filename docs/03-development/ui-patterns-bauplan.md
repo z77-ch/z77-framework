@@ -9,7 +9,8 @@ built 2026-12-08** (committed `960580c4`, not seen by the owner — its status l
 U4»); U5–U8 not built. **2026-12-08: U5–U8 superseded** by «Stages after the walkthrough (2026-12-08)»
 below (K1–K8, from the owner walkthrough of the board `KontakteLayout`); U4 stays as their first
 stage. **K1 built 2026-12-08** (not committed, no harness run — owed runs in contact.md `## pending`;
-its status line and «Build notes K1» below).
+its status line and «Build notes K1» below). **K2 built 2026-12-08** (not committed, no harness run —
+owed runs in contact.md / debtor.md `## pending`; its status line and «Build notes K2» below).
 **Date:** 2026-12-07
 **Source:** [`../temp/ui-audit-contact-2026-12-07.md`](../temp/ui-audit-contact-2026-12-07.md) (patterns
 P1–P16, 62 findings; `docs/temp/` is gitignored — what must stay is in this plan).
@@ -356,6 +357,27 @@ Files several stages touch — in this order, never two builders at once:
 | Narrow | 1024 px and 390 px | data columns drop by priority, switch and ⋮ stay |
 
 ### K2 — the contact dialog: large, two columns, one scroll area, roles with «Speichern», the newsletter switch (View 2, View 4; P6, P7)
+
+**Status: built 2026-12-08** (not committed; no harness run — the owner decides; owed: `module-contact`
+≈ 2 min, `form-actions` < 1 s; `module-debtor` 41–49 min once after K6 — W12 removed, `php -l` only;
+no `js` run, core.js unchanged; before / after shots made, the POST paths not exercised in a browser).
+Build notes:
+
+- **Width as planned:** `fit-content` + the declared measures `minmax(0, 36rem) minmax(0, 28rem)` —
+  measured 1062 px at 1440 and 1920 px (before: 760 px), 973 px at 1024 px, 992 px beside the docked
+  help; one body, no inner scroller.
+- **The draft:** `ContactService::draftOf()` (clone + `mapFromArray`) serves `update()` and the
+  trait's pre-check, so the trait keeps exactly one `->mapFromArray(` (E13b). The consent field
+  error goes through the new `ContactValidator::flagFieldError()`.
+- **«add» with a refused role** — the contact is saved, so the dialog comes back as «bearbeiten»
+  of the new contact (the refusal on the role line) and the row is inserted by a command.
+- **The interim refusal** (a role with documents, until K6) is returned at once, the contact's
+  fields of the same «Speichern» ARE saved — like a refusal from the role itself.
+- **`_contactFields` `withFields`:** the right column renders only the newsletter part of the same
+  partial (`withFields: false, newsletter: true`) — no second partial.
+- **`tests/form-actions.php` unchanged** — its patterns still hold; only its run is owed.
+- **Shots:** contact 13 for `kontakte/bearbeiten` (the demo has no contact without a role; 13 is
+  creditor only); «Rolle aus» simulated in the DOM; extra widths 1024 / 1920 / 390.
 
 - **Files:** module-contact `ContactController/{edit,_roles,_contactFields,list.help}`,
   `Ui/ContactControllerTrait.php`, `Ui/ContactForm.php` (the consent switch),

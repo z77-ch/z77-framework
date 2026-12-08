@@ -1,20 +1,20 @@
 <?php
 /**
- * Add / edit a contact. On «add» the form carries an OPTIONAL first address
- * (type + address block): leave it empty for a contact without an address,
- * fill any field and the whole block is validated. On «edit» only the
- * contact's own fields are here — addresses are managed in the ⋮ hub.
- * There is no delete: a contact is deactivated on the list row. The fields
- * are the shared partials `_contactFields` (here with its section
- * «Newsletter», the consent — owner 2026-12-06) and `_addressFields`; the
- * variables come from `Ui\ContactForm::vars()`. Below them `_roles`: the
- * roles other modules contribute («Debitor» …, owner 2026-10-12) — on
- * «edit» switches that act at once, rendered AFTER the form (they are no
- * fields of it; a role's «off» confirmation carries forms of its own, owner
- * 2026-10-13), on «add» fields inside the form, applied after the save.
- * No hint text (ui-patterns U4): that the first address is optional and that addresses are
- * managed behind ⋮ is said in `list.help`; only the roles' heading note stays until the roles
- * are saved with «Speichern» (U6).
+ * Add / edit a contact — ONE form, ONE body, two columns of blocks (ui-patterns K2, owner
+ * 2026-12-08; backend-screen.md §4 «A dialog is as large as its content needs»): left the
+ * contact's own fields (`_contactFields`) and, on «add», the OPTIONAL first address
+ * (`_addressFields` — leave it empty for a contact without an address, fill any field and the
+ * whole block is validated); right `_roles` (the roles other modules contribute, «Debitor» …,
+ * owner 2026-10-12 — nothing without a registered role) and the newsletter consent
+ * (`_contactFields` with `newsletter`, the switch — owner 2026-12-06 / 2026-12-08). Everything,
+ * the roles included, is taken with «Speichern» (Q1) — «Schliessen» changes nothing.
+ *
+ * The body is the ground (`be-modal__body--blocks`), the blocks are its cards (ADR-051); the
+ * grid declares its column measures in `--be-form-blocks`, so the dialog is as wide as they need
+ * and never wider than the browser (`_modal.scss`); below 900px the columns stack. On «edit»
+ * addresses are managed in the ⋮ hub (until ui-patterns K3). There is no delete: a contact is
+ * deactivated on the list row. The variables come from `Ui\ContactForm::vars()` and the trait's
+ * `roleVars()`. No hint text (U4): the explanations are the field sections of `list.help`.
  *
  * @var array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
  * @var \Z77\Module\Contact\Entities\Contact $entry
@@ -33,6 +33,12 @@
 $isNew      = $entry->getId() === null;
 $actionBase = $actionBase ?? '/backend/contact/contact';
 $tplNs      = 'Z77\\Module\\Contact';
+$fieldVars  = [
+    'entry'      => $entry,
+    'validator'  => $validator,
+    'kindLabels' => $kindLabels,
+    'languages'  => $languages,
+];
 
 $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($addressValidator !== null && $addressValidator->hasErrors());
 ?>
@@ -44,7 +50,7 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
         <h2 class="be-modal__title"><?= $isNew ? 'Kontakt anlegen' : 'Kontakt «' . e($entry->displayName()) . '» bearbeiten' ?></h2>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Speichern'], 'Z77\\Shared') ?>
-    <div class="be-modal__body">
+    <div class="be-modal__body be-modal__body--blocks">
         <?php if ($validator->hasErrors() || $addressErrors): ?>
         <div class="be-modal__alert be-modal__alert--error">
             <?php foreach ($validator->getErrors() as $error): ?>
@@ -53,32 +59,35 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
             Bitte überprüfe die markierten Eingaben.
         </div>
         <?php endif; ?>
-        <?= raw($this->partial('Backend/ContactController/_contactFields', [
-            'entry'      => $entry,
-            'validator'  => $validator,
-            'kindLabels' => $kindLabels,
-            'languages'  => $languages,
-            'newsletter' => true,
-        ], $tplNs)) ?>
-        <?php if ($isNew): ?>
-        <div class="be-form__section">Erste Adresse</div>
-        <?= raw($this->partial('Backend/ContactController/_addressFields', [
-            'address'          => $address,
-            'typeCode'         => $typeCode,
-            'linkTitle'        => $linkTitle,
-            'types'            => $types,
-            'linkValidator'    => $linkValidator,
-            'addressValidator' => $addressValidator,
-            'required'         => false,
-        ], $tplNs)) ?>
-        <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase], $tplNs)) ?>
-        <?php endif; ?>
+        <?php // The column measures (rule (a)): the contact's two-field rows left, the role lines right. ?>
+        <div class="be-form__blocks" style="--be-form-blocks: minmax(0, 36rem) minmax(0, 28rem)">
+            <div class="be-form__column">
+                <div class="be-form__block">
+                    <div class="be-form__block-head"><h3 class="be-list__section-title">Kontakt</h3></div>
+                    <?= raw($this->partial('Backend/ContactController/_contactFields', $fieldVars, $tplNs)) ?>
+                </div>
+                <?php if ($isNew): ?>
+                <div class="be-form__block">
+                    <div class="be-form__block-head"><h3 class="be-list__section-title">Erste Adresse</h3></div>
+                    <?= raw($this->partial('Backend/ContactController/_addressFields', [
+                        'address'          => $address,
+                        'typeCode'         => $typeCode,
+                        'linkTitle'        => $linkTitle,
+                        'types'            => $types,
+                        'linkValidator'    => $linkValidator,
+                        'addressValidator' => $addressValidator,
+                        'required'         => false,
+                    ], $tplNs)) ?>
+                </div>
+                <?php endif; ?>
+            </div>
+            <div class="be-form__column">
+                <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase], $tplNs)) ?>
+                <div class="be-form__block">
+                    <div class="be-form__block-head"><h3 class="be-list__section-title">Newsletter</h3></div>
+                    <?= raw($this->partial('Backend/ContactController/_contactFields', $fieldVars + ['withFields' => false, 'newsletter' => true], $tplNs)) ?>
+                </div>
+            </div>
+        </div>
     </div>
 </form>
-<?php if (!$isNew): ?>
-<?php /* On «edit» the roles act at once and are no fields of the contact form: they stand AFTER it, so the
-         confirmation of a role's «off» can carry forms of its own (owner 2026-10-13) — never nested in this one. */ ?>
-<div class="be-modal__body">
-    <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase], $tplNs)) ?>
-</div>
-<?php endif; ?>

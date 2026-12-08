@@ -154,6 +154,10 @@
     justify-content: flex-end;
 
     > .be-list__toggles:first-child { margin-left: 0; margin-right: auto; }
+    // «Spalten» (`partials/listColumns`) leads the left group; «Zurücksetzen» follows beside it.
+    > .be-list__columns:first-child { margin-right: auto; }
+    > .be-list__columns:first-child:has(+ .be-list__toggles) { margin-right: 0; }
+    > .be-list__columns + .be-list__toggles { margin-left: 0; margin-right: auto; }
 }
 
 /* ── The open step (`partials/listStep`, owner 2026-11-27) ──
@@ -544,6 +548,80 @@ a.be-list__col:hover { color: var(--be-text); }
     clip:     rect(0 0 0 0);
     border:   0;
     padding:  0;
+}
+
+/* ── Column chooser «Spalten» (`.be-list__columns`, table rule 7, LIST-COLUMNS-001) ──
+ * Each user chooses per list which columns he sees (list-columns-bauplan, owner 2026-12-08). A
+ * quiet text button at the LEFT of the list's header, before «Zurücksetzen» — the same size and ink
+ * as that link, so the two read as one group «how this list is shown»; «Spalten (9 von 11)» while
+ * the choice hides something. It opens a pop-up in the look of the column search (`__find-pop`):
+ * the HTML `popover`, top layer, Esc or a click outside closes it — no JavaScript. In it a plain
+ * POST form: the title, the action row (ADR-049), one `be-choice` per column (a fixed one ticked
+ * and disabled), a muted last line. One column of checkboxes — it fits a phone.
+ *
+ *   <div class="be-list__columns">
+ *     <button class="be-list__columns-button" popovertarget="debtor-find-columns">Spalten ▾</button>
+ *     <div class="be-list__columns-pop" id="debtor-find-columns" popover role="dialog">
+ *       <form method="post" action="/backend/system/system/save-list-columns">
+ *         <p class="be-list__columns-title">Spalten</p>
+ *         <div class="be-list__columns-actions"><button class="be-btn be-btn--primary">Übernehmen</button> …</div>
+ *         <ul class="be-list__columns-list"><li><label class="be-choice">…</label></li> …</ul>
+ *         <p class="be-list__columns-note">…</p>
+ *       </form>
+ *     </div>
+ *   </div>
+ */
+.be-list__columns { display: inline-flex; flex: none; }
+.be-list__columns-button {
+    display:     inline-flex;
+    align-items: center;
+    gap:         .3em;
+    font-size:   var(--font-size-sm);
+    white-space: nowrap;
+    cursor:      pointer;
+    @include link.hover($bleed: .3rem);
+}
+.be-list__columns-button > [aria-hidden] { font-size: .8em; color: var(--be-muted); }
+.be-list__columns-pop {
+    width:          min(18rem, calc(100vw - 2rem));
+    max-height:     calc(100vh - 14vh - 2rem);
+    margin:         12vh auto auto;
+    overflow:       auto;
+    padding:        var(--space-3, .9rem);
+    border:         1px solid var(--be-line-strong);
+    border-radius:  var(--radius-card);
+    background:     var(--be-surface2);
+    color:          var(--be-text);
+    box-shadow:     var(--shadow-lg);
+    text-align:     left;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight:    400;
+}
+.be-list__columns-pop::backdrop { background: rgb(0 0 0 / .15); }
+.be-list__columns-title {
+    margin:      0 0 var(--space-2, .5rem);
+    font-weight: 600;
+}
+.be-list__columns-actions {
+    display:        flex;
+    flex-wrap:      wrap;
+    align-items:    center;
+    gap:            var(--space-2, .5rem);
+    padding-bottom: var(--space-2, .5rem);
+    margin-bottom:  var(--space-2, .5rem);
+    border-bottom:  1px solid var(--be-line);
+}
+.be-list__columns-list {
+    display: grid;
+    gap:     .45rem;
+    margin:  0;
+    padding: 0;
+}
+.be-list__columns-note {
+    margin:    var(--space-3, .9rem) 0 0;
+    font-size: var(--font-size-sm);
+    color:     var(--be-muted);
 }
 
 /* ── Row state icon (`.be-list__state`) ──

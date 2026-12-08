@@ -7,6 +7,7 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Entities\Invoice,
     Z77\Module\Debtor\Repositories\InvoiceRepository,
     Z77\Module\Debtor\Services\DebtorCurrency,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
@@ -59,7 +60,9 @@ trait DebtorControllerTrait
     {
         $request    = DI::getRequest();
         $currency   = DebtorCurrency::base();
-        $definition = OpenItemListing::definition($currency);
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(OpenItemListing::definition($currency));
         $state      = $definition->readRequest($request);
         $today      = new \DateTimeImmutable('today');
         $search     = OpenItemListing::search($state, $today);

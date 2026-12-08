@@ -24,6 +24,7 @@
 <p><strong>⋮</strong> öffnet die Aktionen eines Kontakts: <strong>Bearbeiten</strong>, <strong>Adresse hinzufügen …</strong> und seine Adressen, jede mit <strong>Bearbeiten</strong> und <strong>Entfernen</strong>.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
+<p>Der Dialog zeigt links die Angaben des Kontakts, rechts seine <strong>Rollen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts.</p>
 <p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen und Änderungen an Adressen über <strong>⋮</strong> der Zeile.</p>
 <section data-help-field="kind">
 <h4>Art</h4>
@@ -49,9 +50,13 @@
 <h4>Newsletter</h4>
 <p>Ein Newsletter an Kontakte geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ein deaktivierter Kontakt bekommt keinen.</p>
 <p>Ein Kontakt hat eine Einwilligung, ohne Verlauf: eine Änderung überschreibt die bisherige. Eine <strong>Abmeldung</strong> ist stärker: wer sich von Newslettern abgemeldet hat, erhält keine Werbung mehr — auch wenn hier eine Einwilligung steht oder später eine eingetragen wird. Hier lässt sich eine Abmeldung nicht aufheben.</p>
+<section data-help-field="newsletter_consent">
+<h4>Einwilligung</h4>
+<p>Der Schalter sagt, ob der Kontakt eingewilligt hat. Eingeschaltet erscheinen <strong>Einwilligung (woher)</strong> und <strong>Einwilligung am</strong>; «woher» muss ausgefüllt sein, sonst wird nicht gespeichert. Ausgeschaltet und gespeichert ist die Einwilligung entfernt, beide Felder mit ihr.</p>
+</section>
 <section data-help-field="newsletter_consent_source">
 <h4>Einwilligung (woher)</h4>
-<p>Wo und wie der Kontakt ausdrücklich zugestimmt hat, Newsletter mit Werbung zu erhalten, z.B. «Anmeldeliste Messe Bern 2026» oder «Telefon mit Frau Meier». Steht hier etwas, liegt die Einwilligung vor; leer heisst: keine. Leerst du das Feld, ist die Einwilligung entfernt und «Einwilligung am» mit ihr.</p>
+<p>Wo und wie der Kontakt ausdrücklich zugestimmt hat, Newsletter mit Werbung zu erhalten, z.B. «Anmeldeliste Messe Bern 2026» oder «Telefon mit Frau Meier».</p>
 </section>
 <section data-help-field="newsletter_consent_at">
 <h4>Einwilligung am</h4>
@@ -62,5 +67,8 @@
 <p>Eine geänderte Adresse gilt für neue Belege; Belege, die sie schon verwenden, behalten ihre Kopie. <strong>Entfernen</strong> nimmt die Adresse vom Kontakt weg, ebenfalls ohne Folgen für bestehende Belege.</p>
 <?= raw($this->partial('Backend/ContactController/_addressFieldsHelp', [], 'Z77\\Module\\Contact')) ?>
 
+<section data-help-field="roles">
 <h4>Rollen</h4>
-<p>Der Abschnitt <strong>Rollen</strong> im Kontakt-Dialog zeigt, was der Kontakt für andere Bereiche ist — z.B. <strong>Debitor</strong> (ein Kunde, dem du Rechnungen stellst) oder <strong>Kreditor</strong> (wer dir etwas auf Kredit gibt — liefert, leistet oder vorschiesst — und dessen Rechnungen du bezahlst; nicht nur ein Lieferant) —, je Rolle ein Schalter mit einer kurzen Zusammenfassung — welche Rollen es gibt, hängt von der Installation ab; ohne Rolle fehlt der Abschnitt. Beim <strong>Bearbeiten</strong> wirkt ein Schalter <strong>sofort</strong>, «Speichern» betrifft nur die Felder; beim <strong>Anlegen</strong> wird die Rolle erst nach dem Speichern des Kontakts gesetzt — lehnt sie ab, ist der Kontakt trotzdem gespeichert und die Meldung sagt warum. Löscht das Ausschalten etwas, fragt der Dialog zuerst nach. Ein ausgegrauter Schalter nennt seinen Grund. Der Link neben einer Rolle öffnet ihre eigenen Einstellungen.</p>
+<p>Der Abschnitt <strong>Rollen</strong> im Kontakt-Dialog zeigt, was der Kontakt für andere Bereiche ist — z.B. <strong>Debitor</strong> (ein Kunde, dem du Rechnungen stellst) oder <strong>Kreditor</strong> (wer dir etwas auf Kredit gibt — liefert, leistet oder vorschiesst — und dessen Rechnungen du bezahlst; nicht nur ein Lieferant) —, je Rolle ein Schalter; welche Rollen es gibt, hängt von der Installation ab, ohne Rolle fehlt der Abschnitt. Neben einer eingeschalteten Rolle stehen ihre wichtigsten Angaben, der Link öffnet ihre eigenen Einstellungen (er ersetzt den Dialog — vorher speichern).</p>
+<p>Ein Schalter wirkt wie jedes Feld erst mit <strong>Speichern</strong>, beim Anlegen wie beim Bearbeiten. Löscht das Ausschalten etwas, fragt der Dialog beim Speichern nach und speichert noch nichts: <strong>Ja, … entfernen</strong> ankreuzen und nochmals speichern. Lehnt eine Rolle ab — z.B. weil schon Belege daran hängen —, sind die übrigen Angaben trotzdem gespeichert, und unter der Rolle steht warum.</p>
+</section>

@@ -20,6 +20,16 @@ class ContactValidator extends EntityValidator
         parent::__construct($contact);
     }
 
+    /**
+     * A refusal only the FORM can see — the newsletter consent switched on without a source
+     * (`Ui\ContactForm::consentWithoutSource()`, ui-patterns K2): the entity holds a source, not
+     * the switch. No rule of this validator changes; call it after {@see isValid()}, which resets.
+     */
+    public function flagFieldError(string $field, string $message): void
+    {
+        $this->addFieldError($field, $message);
+    }
+
     public function validateKind(string $kind): void
     {
         $this->validate('kind', 'Art', $kind)->notEmpty();

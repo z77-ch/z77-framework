@@ -4296,6 +4296,60 @@ check('U12d the shared stages of a list of many columns (css-backend.md LIST-DRO
     && str_contains($u12Css, '.be-list__table--drop-wide .be-list__col[data-priority="3"]') && str_contains($u12Css, '.be-list__table--drop-wide .be-list__cell[data-priority="2"]')
     && str_contains($u12Help, '<h4>Schmaler Bildschirm</h4>'));
 
+// list-columns-bauplan stage C1 (owner 2026-12-08): the user chooses his columns («Spalten», table rule 7).
+echo "U13. Debitoren: the column chooser «Spalten» — the user's hidden set rendered by the server (C1)\n";
+/** A signed-in user whose stored choice for the open items is $hidden (null = no choice) — after $useRequest (a fresh wiring). */
+$u13User = function (?array $hidden): void {
+    DI::getInstance()->set('CurrentUserService', fn() => new class($hidden) {
+        public function __construct(private ?array $hidden) {}
+        public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+        {
+            return new \Z77\Shared\ValueObjects\UserPreferences($this->hidden === null ? [] : ['list_columns' => [OpenItemListing::ID => $this->hidden]]);
+        }
+    }, true);
+};
+$u13Render = function (array $get, ?array $hidden) use ($useRequest, $u13User, $opHost, $renderer): array {
+    $useRequest($get);
+    $u13User($hidden);
+    $host = $opHost();
+    $host->listAction();
+    return [$host->context, $renderer->partial('Backend/DebtorController/listAction', $host->context)];
+};
+$u13All      = count($itemsU('all'));
+$u13Customer = count($itemsU('all', ['customer' => 1000]));
+[$u13Ctx, $u13Html] = $u13Render(['view' => 'all', 'f_customer' => '1000', 'sort' => 'date'], ['f_customer', 'settled', 'f_date', 'f_nr', 'gone']);
+$u13Def   = $u13Ctx['definition'];
+$u13Rows  = substr_count($u13Html, 'data-open-item=');
+$u13Heads = preg_match_all('/class="be-list__col[ "]/', $u13Html);
+$u13Cells = preg_match_all('/class="be-list__cell[ "]/', $u13Html);
+check('U13a a hidden set (KD-Nr., bezahlt, Re-Datum; a fixed «Re-Nr.» and an unknown id ignored): the request works with the chosen definition — head and every row carry the same nine cells, the hidden columns have no head, no cell, no search pop-up; «Re-Nr.» and «Name» stay; the early drop stages are off (no `--drop-wide`), the tracks are the chosen ones',
+    $u13Def->isChosen() && !$u13Def->shows('f_customer') && !$u13Def->shows('settled') && !$u13Def->shows('f_date') && $u13Def->shows('f_nr') && count($u13Def->columns()) === 9
+    && $u13Rows === min(50, $u13All) && $u13Heads === 9 && $u13Cells === $u13Rows * 9
+    && !str_contains($u13Html, 'data-field="customer"') && !str_contains($u13Html, 'data-field="settled"') && !str_contains($u13Html, 'data-field="date"')
+    && !str_contains($u13Html, 'id="debtor-find-f_customer"') && !str_contains($u13Html, '>KD-Nr.</a>') && str_contains($u13Html, 'data-field="number"') && str_contains($u13Html, 'data-field="name"')
+    && str_contains($u13Html, 'class="be-list__table be-list__table--drop" style="' . e($u13Def->style()) . '"') && !str_contains($u13Html, '--drop-wide'),
+    json_encode([$u13Rows, $u13All, $u13Heads, $u13Cells]));
+check('U13b the search and the sort of a hidden column end: `f_customer=1000` no longer narrows the list (every document of «Alle» is there), `sort=date` falls back to the due date; without a choice the same address narrows to the customer\'s documents',
+    $u13Ctx['state']->value('f_customer') === '' && !$u13Ctx['state']->isActive() && $u13Ctx['state']->sort === 'due' && $u13Rows === min(50, $u13All)
+    && (function () use ($u13Render, $u13Customer): bool {
+        [$ctx, $html] = $u13Render(['view' => 'all', 'f_customer' => '1000'], null);
+        return $ctx['state']->parsed('f_customer') === 1000 && substr_count($html, 'data-open-item=') === min(50, $u13Customer) && !$ctx['definition']->isChosen();
+    })(),
+    json_encode([$u13All, $u13Customer]));
+[$u13NoneCtx, $u13None] = $u13Render([], null);
+[$u13AllCtx, $u13Every] = $u13Render([], []);
+check('U13c the chooser in the header (`partials/listColumns`, before the totals): without a choice «Spalten», the drop stages as before, the muted line, no «Standard wiederherstellen»; with the hidden set «Spalten (8 von 11)», the hidden boxes unticked, «Standard wiederherstellen»; a choice hiding nothing (`[]`) shows all twelve columns WITHOUT `--drop-wide`; «Re-Nr.» and «Name» are ticked and disabled; the form posts to the shared endpoint with the CSRF token and returns to the list in its state',
+    str_contains($u13None, 'popovertarget="debtor-find-columns"') && preg_match('/>Spalten <span aria-hidden="true">/', $u13None) === 1 && str_contains($u13None, 'be-list__columns-note') && !str_contains($u13None, 'name="reset"')
+    && str_contains($u13None, 'class="be-list__table be-list__table--drop be-list__table--drop-wide"') && substr_count($u13None, ' checked disabled>') === 2
+    && strpos($u13None, 'be-list__columns') < strpos($u13None, 'data-field="open-total"')
+    && str_contains($u13None, '<form method="post" action="/backend/system/system/save-list-columns">') && str_contains($u13None, 'name="csrf_token" value="tok-session"')
+    && str_contains($u13None, 'name="list" value="debtor-find"') && str_contains($u13None, 'name="return" value="/backend/finance/debtor/list"') && substr_count($u13None, 'name="offered[]"') === 9
+    && str_contains($u13Html, '>Spalten (8 von 11) <span') && str_contains($u13Html, 'name="show[]" value="f_customer">') && str_contains($u13Html, 'name="show[]" value="f_open" checked>')
+    && str_contains($u13Html, 'name="reset" value="1">Standard wiederherstellen</button>') && !str_contains($u13Html, 'be-list__columns-note')
+    && str_contains($u13Html, 'name="return" value="/backend/finance/debtor/list?view=all"')
+    && $u13AllCtx['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $u13Every) === 12 && !str_contains($u13Every, '--drop-wide')
+    && preg_match('/>Spalten <span aria-hidden="true">/', $u13Every) === 1 && str_contains($u13Every, 'name="reset"'));
+
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');
 check('P3C48 the document screens ship no JavaScript and no inline handler (Rule 7) — twenty templates since the helps of the payment form and the result list (help audit 2026-11-14; eighteen since «Rechnung löschen …», `confirmDelete`, ADR-054 step 6); no module-financial class in debtor but the adapter (the journal is linked by URL)',
@@ -4658,16 +4712,9 @@ $wFree = $role->state($wireDi()->getRepository(Contact::class)->find($wId));
 check('W11 the draft DISCARDED, the role is free again (switchable) — and switching it OFF asks first: the state names offConfirm (owner 2026-10-13, review M5) with the customer number that goes',
     $invoiceRow($wDraftId) === false && $wFree->on && $wFree->switchable
     && str_contains($wFree->offConfirm, 'Kundennummer ' . ($wCustomer + 2)) && str_contains($wFree->offConfirm, 'gelöscht'));
-$wContactTrait = file_get_contents($package . '/../module-contact/src/Ui/ContactControllerTrait.php');
-$wRolesTpl     = file_get_contents($package . '/../module-contact/res/view/templates/Backend/ContactController/_roles.tpl.php');
-$wEditTpl      = file_get_contents($package . '/../module-contact/res/view/templates/Backend/ContactController/edit.tpl.php');
-$wToggle       = substr($wContactTrait, strpos($wContactTrait, 'function toggleRoleAction'), strpos($wContactTrait, 'function removeRoleAction') - strpos($wContactTrait, 'function toggleRoleAction'));
-check('W12 the contact dialog asks before «off» (fetch.md confirm-delete pattern): toggle-role with value false on a role naming offConfirm switches NOTHING — it answers the section with the question (status confirm, so the switch turns back on); «<Rolle> entfernen» posts to remove-role with the entity token contactRole.<key> + contact id; «Abbrechen» asks toggle-role for «on»; ON stays immediate; on «edit» the section stands AFTER the contact form (its forms are not nested)',
-    preg_match("/!\\\$wanted && \\\$state->offConfirm !== ''\).*?rolesAnswer\(\\\$contact, 'confirm'/s", $wToggle) === 1 && strpos($wToggle, '$role->switchOn($contact)') !== false
-    && str_contains($wContactTrait, "validateEntityToken(trim((string) (\$request->getJsonBody()['entity_csrf'] ?? '')), self::roleTokenContext(\$key), \$id)")
-    && str_contains($wContactTrait, "generateEntityToken(self::roleTokenContext(\$confirming)") && str_contains($wContactTrait, "'contactRole.' . \$key")
-    && str_contains($wRolesTpl, '/remove-role?id=') && str_contains($wRolesTpl, 'name="entity_csrf"') && str_contains($wRolesTpl, '<input type="hidden" name="value" value="1">')
-    && strpos($wEditTpl, '</form>') < strrpos($wEditTpl, "partial('Backend/ContactController/_roles'"));
+// W12 (the contact dialog's toggle-role / remove-role, «_roles» after the form) went with ui-patterns K2
+// (2026-12-08): the roles are fields of the contact form, saved with «Speichern», an «off» naming
+// offConfirm asked at the save — guarded by tests/module-contact.php E13h and section K2.
 // The debtor carries the price mode (owner 2026-10-18); every path opens a profile through open().
 $wGross = new Contact(['kind' => 'organisation', 'company' => 'Brutto Gastro AG', 'language' => 'de']);
 (new ContactService($wireDi()))->save($wGross);

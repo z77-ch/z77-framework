@@ -19,7 +19,18 @@
  *     change but the page starts on page 1, the sort link flips;
  *   - the head carries one cell per column in order (slot, find, plain),
  *     the inputs belong to the form, the sorted column says its direction;
- *   - the find form carries the non-default state and the page's `keep`.
+ *   - the find form carries the non-default state and the page's `keep`;
+ *   - the column chooser «Spalten» (table rule 7, list-columns-bauplan C1): column ids
+ *     (a search column's key, a plain column's own, unique), `fixed`; `withHidden()` — the
+ *     columns, tracks, search keys and sorts follow, the default sort survives its hidden
+ *     column, an unknown or fixed id is ignored, a hidden column's search and sort are not
+ *     read; `UserPreferences` keeps `list_columns` through `toArray()` within its caps;
+ *     `ColumnChoice::merge()` keeps another view's ids, `returnPath()` stays below
+ *     /backend/ and drops a newly hidden column's search and sort; `apply()` without a
+ *     user service is a no-op; the partial (nothing below three choosable columns, a POST
+ *     form with CSRF, no script); the SOURCE SCAN — every list that renders the chooser
+ *     builds its definition through `ColumnChoice::apply()` in its controller trait (also
+ *     where a single row is rendered alone) and wraps its cells in `shows()`.
  *
  * Run: php tests/listing.php
  */
@@ -33,8 +44,10 @@ use Z77\Core\Libraries\ConfigManager;
 use Z77\Core\Libraries\FileFinder;
 use Z77\Core\Services\TemplateRenderer;
 use Z77\Shared\Listing\Column;
+use Z77\Shared\Listing\ColumnChoice;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Listing\Parsers;
+use Z77\Shared\ValueObjects\UserPreferences;
 
 $pass = 0;
 $fail = 0;
@@ -202,6 +215,125 @@ check('D6 a selection column (owner 2026-11-16): its head is «alle» for the ro
     && strpos($selHead, 'data-check-all') < strpos($selHead, 'aria-label="Status"') && substr_count($selHead, 'class="be-list__col') === 7
     && !preg_match('/data-check-all="[^"]*"[^>]*\sname=/', $selHead)
     && throws(fn() => Column::checkAll('Sel Form'), \InvalidArgumentException::class) && Column::checkAll('sel-form')->isSlot());
+
+echo "E. The column chooser «Spalten» (table rule 7, list-columns-bauplan C1)\n";
+$choiceCols = static fn() => [
+    Column::slot('Aktionen'),
+    Column::plain('Status', '6rem', id: 'status'),
+    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+    Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
+    Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+    Column::plain('Bezahlt', '7rem', numeric: true, priority: '2', id: 'settled'),
+    Column::search('f_due', 'Fällig', '6.5rem', 'due', Parsers::dateRange()),
+    Column::search('f_amount', 'Betrag', '8rem', 'amount', Parsers::amount('CHF'), numeric: true, descendingFirst: true),
+];
+$cd = new ListDefinition('op-find', $choiceCols(), 'due', 50, ['view' => ['open', 'all']]);
+$cc = $cd->declared();
+check('E1 a column\'s id: a search column\'s is its key, a plain column\'s its own (never `f_…`), a slot has none; ids are unique and shaped [a-z][a-z0-9_]{0,39}; choosable = an id, no slot, not fixed',
+    $cc[3]->id === 'f_date' && $cc[1]->id === 'status' && $cc[0]->id === null && Column::plain('X', '5rem')->id === null
+    && $cc[3]->isChoosable() && $cc[1]->isChoosable() && !$cc[0]->isChoosable() && !$cc[2]->isChoosable() && $cc[2]->fixed && !Column::plain('X', '5rem')->isChoosable()
+    && throws(fn() => Column::plain('X', '5rem', id: 'f_x'), \InvalidArgumentException::class)
+    && throws(fn() => Column::plain('X', '5rem', id: 'Bad-Id'), \InvalidArgumentException::class)
+    && throws(fn() => Column::plain('X', '5rem', id: str_repeat('a', 41)), \InvalidArgumentException::class)
+    && throws(fn() => new ListDefinition('x', [...$choiceCols(), Column::plain('Y', '5rem', id: 'status')], 'due', 50), \InvalidArgumentException::class)
+    && !$cd->isChosen() && $cd->shows('f_date') && $cd->columns() === $cc);
+$ch = $cd->withHidden(['f_date', 'settled', 'f_due', 'f_nr', 'nope']);
+check('E2 withHidden(): a copy without the hidden CHOOSABLE columns — columns, tracks, search keys and sorts follow; the DEFAULT sort survives its hidden column; an unknown id and a fixed id are ignored; shows() is false only for a hidden one (an undeclared id answers true); the original is untouched',
+    array_map(fn($c) => $c->id, $ch->columns()) === [null, 'status', 'f_nr', 'f_name', 'f_amount']
+    && $ch->tracks() === ['2rem 6rem 5rem minmax(10rem, 2fr) 8rem', '2rem 6rem 5rem minmax(10rem, 2fr) 8rem', '2rem 6rem 5rem minmax(10rem, 2fr) 8rem']
+    && $ch->searchKeys() === ['f_nr', 'f_name', 'f_amount'] && in_array('due', $ch->sorts(), true) && !in_array('date', $ch->sorts(), true) && !$ch->descendingFirst('due')
+    && !$ch->shows('f_date') && !$ch->shows('settled') && $ch->shows('f_nr') && $ch->shows('nope') && $ch->shows('status')
+    && $ch->isChosen() && count($ch->declared()) === 8 && count($cd->columns()) === 8 && $cd->searchKeys() === ['f_nr', 'f_date', 'f_name', 'f_due', 'f_amount']
+    && ($all = $cd->withHidden([]))->isChosen() && $all->columns() === $cc && $all->tracks() === $cd->tracks()
+    && $ch->withHidden([])->columns() === $cc);
+$cs = $ch->read(['f_date' => '2026', 'f_name' => 'Hof', 'sort' => 'date', 'dir' => 'asc', 'view' => 'all']);
+$cdue = $ch->read(['sort' => 'due', 'dir' => 'desc']);
+check('E3 read() of the chosen copy: a hidden column\'s search is not read (not active, not in the links) and its sort falls back to the default; the default sort of a hidden column still sorts',
+    $cs->value('f_date') === '' && $cs->parsed('f_date') === null && $cs->parsed('f_name') === 'Hof' && $cs->sort === 'due' && !$cs->descending
+    && $cs->query() === 'f_name=Hof&view=all' && $cdue->sort === 'due' && $cdue->descending);
+$prefs = new UserPreferences(['palette' => 'salbei', 'list_columns' => ['op-find' => ['f_date', 'settled'], 'other' => []]]);
+$prefs->setPalette('schwarzweiss');
+$prefs->setFontScale(1.1);
+$round = new UserPreferences($prefs->toArray());
+$capped = new UserPreferences();
+for ($i = 0; $i < UserPreferences::LIST_COLUMNS_MAX_LISTS; $i++) { $capped->setHiddenListColumns('list-' . $i, []); }
+$lenient = new UserPreferences(['list_columns' => ['Bad_List' => ['a'], 'ok' => ['f_x', 'BAD', 7, 'f_x', 'y'], 'notalist' => 'f_x']]);
+check('E4 UserPreferences `list_columns`: no key = no choice (null), `[]` = a choice showing all; an appearance save keeps it (toArray() round trip); null removes it, an empty map is not written; refused: a bad list id, a bad column id, 41 ids, a 101st list (an existing one may still change); read leniently',
+    $prefs->hiddenListColumns('op-find') === ['f_date', 'settled'] && $prefs->hiddenListColumns('other') === [] && $prefs->hiddenListColumns('none') === null
+    && $round->hiddenListColumns('op-find') === ['f_date', 'settled'] && $round->hiddenListColumns('other') === [] && $round->getPalette() === 'schwarzweiss'
+    && (function () use ($round): bool { $round->setHiddenListColumns('op-find', null); $round->setHiddenListColumns('other', null); return $round->hiddenListColumns('op-find') === null && !array_key_exists('list_columns', $round->toArray()); })()
+    && throws(fn() => (new UserPreferences())->setHiddenListColumns('Op_Find', []), \InvalidArgumentException::class)
+    && throws(fn() => (new UserPreferences())->setHiddenListColumns('op-find', ['f_x', 'Bad']), \InvalidArgumentException::class)
+    && throws(fn() => (new UserPreferences())->setHiddenListColumns('op-find', array_map(fn($i) => 'c' . $i, range(1, 41))), \InvalidArgumentException::class)
+    && throws(fn() => $capped->setHiddenListColumns('list-new', []), \InvalidArgumentException::class)
+    && (function () use ($capped): bool { $capped->setHiddenListColumns('list-0', ['f_x']); return $capped->hiddenListColumns('list-0') === ['f_x']; })()
+    && $lenient->hiddenListColumns('Bad_List') === null && $lenient->hiddenListColumns('ok') === ['f_x', 'y'] && $lenient->hiddenListColumns('notalist') === null);
+check('E5 ColumnChoice::merge() = (stored − offered) ∪ (offered − show): another view\'s hidden ids stay, a ticked one is shown again, no stored choice starts empty; returnPath(): only below /backend/ (else /backend/), a newly hidden column loses its search, and its sort when the list was sorted by it',
+    ColumnChoice::merge(['f_paid', 'f_date'], ['f_date', 'settled', 'f_due'], ['f_date']) === ['f_paid', 'settled', 'f_due']
+    && ColumnChoice::merge(null, ['a', 'b'], ['a', 'b']) === [] && ColumnChoice::merge(['a'], ['a', 'b'], ['a', 'b', 'zz']) === []
+    && ColumnChoice::returnPath('https://evil.example/backend/') === '/backend/' && ColumnChoice::returnPath('//evil.example/backend/') === '/backend/'
+    && ColumnChoice::returnPath('/backend\\..\\x') === '/backend/' && ColumnChoice::returnPath("/backend/x\r\nSet-Cookie: a") === '/backend/' && ColumnChoice::returnPath(['/backend/']) === '/backend/'
+    && ColumnChoice::returnPath('/member/x') === '/backend/' && ColumnChoice::returnPath('/backend/finance/debtor/list') === '/backend/finance/debtor/list'
+    && ColumnChoice::returnPath('/backend/x/list?f_date=2026&f_name=Hof&sort=date&dir=asc&view=all', ['f_date'], 'f_date') === '/backend/x/list?f_name=Hof&view=all'
+    && ColumnChoice::returnPath('/backend/x/list?f_date=2026&sort=name', ['f_date'], 'f_name') === '/backend/x/list?sort=name'
+    && ColumnChoice::returnPath('/backend/x/list?f_date=2026', ['f_date']) === '/backend/x/list');
+$noUser = ColumnChoice::apply($cd);
+$stubPrefs = new UserPreferences(['list_columns' => ['op-find' => ['f_date']]]);
+DI::getInstance()->set('CurrentUserService', fn() => new class($stubPrefs) {
+    public function __construct(private UserPreferences $p) {}
+    public function getPreferences(): UserPreferences { return $this->p; }
+}, true);
+DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-list'; } }, true);
+$withUser = ColumnChoice::apply($cd);
+$otherList = ColumnChoice::apply(new ListDefinition('else-find', $choiceCols(), 'due', 50));
+check('E6 ColumnChoice::apply(): without a user service the definition comes back unchanged (a harness, a stateless route); with the user\'s stored choice the chosen copy; a list he chose nothing for stays as declared',
+    $noUser === $cd && $withUser->isChosen() && !$withUser->shows('f_date') && $withUser->shows('f_due') && !$otherList->isChosen() && $otherList->shows('f_date'));
+$cr  = $cd->read(['f_name' => 'Hof', 'view' => 'all', 'page' => '2']);
+$pop = $renderer->partial('partials/listColumns', ['definition' => $cd, 'state' => $cr, 'action' => '/backend/x/list', 'keep' => ['mode' => 'sammel']]);
+$crC = $withUser->read(['view' => 'all']);
+$popC = $renderer->partial('partials/listColumns', ['definition' => $withUser, 'state' => $crC, 'action' => '/backend/x/list']);
+$few = new ListDefinition('few-find', [Column::slot('A'), Column::search('f_nr', 'Nr.', '5rem', 'number', fixed: true), Column::plain('Status', '5rem', id: 'status'), Column::search('f_name', 'Name', '9rem', 'name')], 'number', 50);
+check('E7 the partial: the button (popovertarget) and its pop-up (popover) holding a POST form to the shared endpoint with the session\'s CSRF token, the list id, the return path (the list in its state, the page kept, the keep), `sorted`, `offered[]` = every choosable id, one ticked `show[]` per shown choosable column, the fixed ones ticked and disabled (never sent), the slots not listed; «Übernehmen», no «Standard wiederherstellen» and the muted line while no choice is stored; nothing below three choosable columns; no script, no inline handler',
+    str_contains($pop, 'popovertarget="op-find-columns"') && str_contains($pop, 'id="op-find-columns" popover')
+    && str_contains($pop, '<form method="post" action="/backend/system/system/save-list-columns">') && str_contains($pop, 'name="csrf_token" value="tok-list"')
+    && str_contains($pop, 'name="list" value="op-find"') && str_contains($pop, 'name="return" value="/backend/x/list?mode=sammel&amp;f_name=Hof&amp;view=all&amp;page=2"')
+    && str_contains($pop, 'name="sorted" value="f_due"')
+    && substr_count($pop, 'name="offered[]"') === 5 && substr_count($pop, 'name="show[]"') === 5 && substr_count($pop, ' checked disabled>') === 2
+    && !str_contains($pop, 'value="f_nr"') && !str_contains($pop, 'Aktionen') && str_contains($pop, '>Übernehmen</button>') && !str_contains($pop, 'name="reset"')
+    && str_contains($pop, 'be-list__columns-note') && preg_match('/>Spalten <span aria-hidden="true">▾<\/span><\/button>/', $pop) === 1
+    && strpos($pop, '>Status<') < strpos($pop, '>Nr.<') && strpos($pop, '>Nr.<') < strpos($pop, '>Datum<') && strpos($pop, '>Fällig<') < strpos($pop, '>Betrag<')
+    && trim($renderer->partial('partials/listColumns', ['definition' => $few, 'state' => $few->read([]), 'action' => '/backend/x/list'])) === ''
+    && !preg_match('/<script|\son[a-z]+\s*=/i', $pop . $popC));
+check('E8 with a stored choice: the button counts «Spalten (6 von 7)», the hidden column\'s checkbox is not ticked, «Standard wiederherstellen» is a submit named `reset`, the muted line is gone',
+    str_contains($popC, '>Spalten (6 von 7) <span') && preg_match('/name="show\[\]" value="f_date">/', $popC) === 1 && preg_match('/name="show\[\]" value="f_due" checked>/', $popC) === 1
+    && str_contains($popC, 'name="reset" value="1">Standard wiederherstellen</button>') && !str_contains($popC, 'be-list__columns-note'));
+// The source scan (list-columns-bauplan §5): `{X}Listing::definition()` stays pure, so every place
+// that RENDERS a list which offers the chooser must wrap it in `ColumnChoice::apply()` — in the
+// list action AND where a single row is rendered alone (a window save's replaceRow / insertRow,
+// ADR-047). A forgotten one gives a row with more cells than the head. `->region()` / `::ID` name
+// the list only and are allowed bare.
+$pkgDir   = dirname(__DIR__) . '/packages';
+$adopters = [];
+foreach (glob($pkgDir . '/*/res/view/templates/Backend/*Controller/*.tpl.php') ?: [] as $tpl) {
+    if (str_contains((string) file_get_contents($tpl), "partials/listColumns")) {
+        $adopters[dirname($tpl)] = true;
+    }
+}
+$scan = [];
+$paren = '\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)';
+foreach (array_keys($adopters) as $dir) {
+    $controller = basename($dir);
+    $package    = dirname($dir, 5);
+    $trait      = glob($package . '/src/Ui/' . $controller . 'Trait.php')[0] ?? null;
+    $src        = $trait !== null ? (string) file_get_contents($trait) : '';
+    $bare       = preg_replace(['/ColumnChoice::apply\(\s*\w+Listing::definition' . $paren . '\s*\)/', '/\w+Listing::definition' . $paren . '\s*->\s*region\(\)/'], '', $src);
+    $rows       = implode('', array_map('file_get_contents', glob($dir . '/{listAction,_row}.tpl.php', GLOB_BRACE) ?: []));
+    $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/\w+Listing::definition\(/', (string) $bare)
+        && str_contains($rows, '->shows(');
+}
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` left (also not where a single row is rendered alone), `->region()` excepted — and wraps its cells in `shows()`; the debtor open items are among them (stage C1)',
+    isset($scan['DebtorController']) && !in_array(false, $scan, true));
+echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

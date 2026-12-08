@@ -3,7 +3,8 @@
  * Help for the open-item list «Debitoren» (ADR-048, HELP-003) — attached by `listAction()` with
  * `toolbar: true`, opened with «Hilfe» at the right end of the toolbar. A quick help: what the
  * list shows, the views (`OPEN_ITEM_VIEWS`), the status, the row's ⋮ / lock, the columns that give
- * way on a narrow screen.
+ * way on a narrow screen and «Spalten» (the user's own columns, table rule 7 — explained once in
+ * `Backend/Guide/lists.help`).
  */
 ?>
 <h3>Debitoren — offene Posten</h3>
@@ -22,6 +23,7 @@
 <h4>Zahlung von Hand erfassen</h4>
 <p>Bei einem offenen Beleg steht am Anfang der Zeile <strong>⋮</strong>: <strong>Beleg öffnen</strong> zeigt den Beleg im Fenster, <strong>Zahlung erfassen …</strong> öffnet sein Zahlungsformular im Fenster (Zahlung, Skonto, Verlust); nach dem Speichern zeigt die Liste den neuen offenen Betrag. Bei einem bezahlten Beleg steht dort das <strong>Schloss</strong> — es öffnet den Beleg. Zahlungen aus dem Bankauszug kommen über <strong>Zahlungseingänge</strong>, Mahnungen über <strong>Mahnungen</strong>.</p>
 <h4>Schmaler Bildschirm</h4>
-<p>Ist das Fenster zu schmal für alle Spalten, fallen zuerst <strong>bezahlt</strong>, <strong>Re-Datum</strong> und <strong>Zahlziel</strong> weg, dann <strong>KD-Nr.</strong>, <strong>fakturiert</strong> und <strong>Bezahlt am</strong>. Status, Nummer, Name, offener Betrag und Fälligkeit bleiben immer stehen; was fehlt, zeigt der Beleg.</p>
+<p>Ist das Fenster zu schmal für alle Spalten, fallen zuerst <strong>bezahlt</strong>, <strong>Re-Datum</strong> und <strong>Zahlziel</strong> weg, dann <strong>KD-Nr.</strong>, <strong>fakturiert</strong> und <strong>Bezahlt am</strong>. Status, Nummer, Name, offener Betrag und Fälligkeit bleiben stehen; was fehlt, zeigt der Beleg.</p>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst — z.B. <strong>Re-Datum</strong> dazu, <strong>bezahlt</strong> weg. Dann fällt auf dem Computer nichts mehr weg; ist die Liste zu breit, verschiebst du sie seitlich. <strong>Re-Nr.</strong> und <strong>Name</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <h4>Suchen und sortieren</h4>
 <p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Ein Datum lässt sich als Tag, Monat (<code>06.2026</code>) oder Jahr suchen. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, der Reiter bleibt.</p>

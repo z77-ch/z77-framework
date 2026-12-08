@@ -26,7 +26,8 @@ use Z77\Core\Services\ModuleManager;
  *
  * Registration is configuration, not a runtime call; a bad entry fails when the
  * registry is built, naming the module (and the file). A key is `[a-z][a-z0-9-]`,
- * 2–32 characters — it travels in the URL of the switch (`toggle-role?role=`). The
+ * 2–32 characters — it travels in the field name of the switch (`roles[<key>]`) and in a URL
+ * (the list filter `?role=`). The
  * same key twice with the SAME class is one role; with another class it is a
  * conflict. Order: module order, then declaration order — the order of the switches.
  */

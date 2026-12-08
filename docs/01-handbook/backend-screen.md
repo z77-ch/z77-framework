@@ -136,6 +136,7 @@ Shared building blocks (`Z77\Shared` partials) — use them, never hand-write th
 |---|---|---|
 | `partials/upload` | The upload component, written out of an `UploadPolicy` in three shapes: `cell` (one button for the action cell), `drop` (zone in the work area), `field` (one file inside a form). Each file goes on its own request with its own progress and outcome; `UploadPolicy::$before` opens a preparation window before the file dialog. The server check is the policy's | [`fetch.md`](../topics/fetch.md) (UPLOAD-001) |
 | `partials/listFilter` | A filter of a standard list in the toolbar: one single select over a list EXTRA, its options as links (`ListState::query()`), drawn as the tree picker with a flat list; the extra's default is the value at rest. Up to three side by side (table rule 6) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listFilter.tpl.php` |
+| `partials/listColumns` | The column chooser «Spalten» of a standard list (table rule 7): a quiet button at the left of the list's header before «Zurücksetzen», a pop-up with one checkbox per titled column (fixed ones ticked and disabled), «Übernehmen» a plain POST to the shared endpoint; the controller renders with `ColumnChoice::apply()`, the rows wrap each choosable cell in `$definition->shows()` | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listColumns.tpl.php` |
 | `partials/listStep` | The open STEP at the top of a list's card: status sign, bold title, one line, «→», the whole box a link to where the waiting work is done; the controller hands title, text, href and the weight (`Severity`, the owning module's decision — the same as its dashboard entry) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listStep.tpl.php` |
 | `partials/uploadField` | ONE file that travels WITH its form — no request of its own. `[data-upload-inline]` shows the chosen name with «entfernen», takes a dropped file. Never a bare `<input type="file">` in a backend window; the server check stays the policy's | [`fetch.md`](../topics/fetch.md), `packages/kernel/shared/res/view/templates/partials/uploadField.tpl.php` |
 | Form grid | `.be-form__grid`: columns `minmax(0, 1fr)`, fields `min-width: 0` — a window never grows past its edge. Do not use plain `1fr` | [`css-backend.md`](../topics/css-backend.md) (rules), `packages/module-backend/res/scss/components/_forms.scss` |
@@ -177,6 +178,21 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      starts on «Aktive». VIEW TABS only when the list itself changes — other columns or other
      actions (the order phases: «Fakturiert» has a payment column). Text search stays per column
      (rule 2).
+  7. **The columns are the user's choice.** Every standard list offers «Spalten» in its header,
+     beside «Zurücksetzen»: one checkbox per data column. Each user chooses per list which columns
+     he sees; the choice is stored with his account and rendered by the server — it follows him to
+     every computer. Always shown, and listed as fixed: the leading cells (rule 5) and the column
+     that identifies the row (the name; the number of a document). A list at rest shows its
+     default set and drops columns by width; a chosen set is shown as chosen — on a desktop
+     nothing drops from it and a list wider than its pane scrolls sideways; only on a phone it
+     still drops to its essentials. «Standard wiederherstellen» returns to the default set. Hiding
+     a column ends its search and its sort — a filter is never hidden. Exceptions, each named in
+     its topic doc: an area that is not a table of columns (the Drive, the contact's address
+     cards); a picker or a list inside a dialog (customer picker, article picker); a list with
+     fewer than three choosable columns (address types); a v1 tree list until it is a standard
+     list (navigation, accounts, tax codes). → [listing.md](../topics/listing.md) (owner
+     2026-12-08; the lists move in stages — the debtor open items first,
+     [list-columns-bauplan](../03-development/list-columns-bauplan.md) §8)
 - **Every table is a standard list** — `Z77\Shared\Listing`: columns declared once
   (`{X}Listing::definition()`), sort and magnifier search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
@@ -313,7 +329,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 2. Navigation seed (area, groups, leaves; master data under Stammdaten).
 3. Per entry: the action cell (§2) — or deliberately empty; rail-top selection if a choice holds for the whole area.
 4. Toolbar: tabs first, tools after, nothing primary.
-5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; every row icon at the START of the row, none trailing.
+5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; «Spalten» in the header (the user's columns, rule 7 — per the stages of the list-columns plan); every row icon at the START of the row, none trailing.
 6. Selection-bound actions in a bar above the list; pending steps announced at the top (`partials/listStep` when the step is done elsewhere); no section title that repeats the active tab.
 7. Forms: save in the action cell; long forms as radio tabs.
 8. Help with field sections where a field needs explaining — it is also the KI-Assistent's knowledge (ADR-055).

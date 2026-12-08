@@ -13,6 +13,7 @@ use Z77\Core\DI,
     Z77\Module\Contact\Repositories\ContactRepository,
     Z77\Module\Contact\Roles\ContactRoleInterface,
     Z77\Module\Contact\Roles\ContactRoleRefusedException,
+    Z77\Module\Contact\Roles\ContactRoleState,
     Z77\Module\Contact\Roles\ContactRoles,
     Z77\Module\Contact\Roles\ListsContacts,
     Z77\Module\Contact\Services\AddressTypes,
@@ -45,14 +46,14 @@ use Z77\Core\DI,
  *     only use an ACTIVE type; an existing one keeps a deactivated type but
  *     is never switched to one;
  *   - switch the ROLES other modules contribute («Debitor» …, owner decision
- *     2026-10-12) in the contact dialog: on «edit» each switch acts at once
- *     (`toggle-role`, the roles section answers in place) — a role whose
- *     «off» destroys something asks first (`offConfirm`, `remove-role` with an
- *     entity token, owner 2026-10-13); on «add» the
- *     chosen roles are applied AFTER the contact is saved, in registration
+ *     2026-10-12) in the contact dialog — fields like every other, taken with
+ *     «Speichern» (ui-patterns K2, owner 2026-12-08 Q1): a role whose «off»
+ *     destroys something (`offConfirm`) is asked at the save and switched off
+ *     only with the tick `roles_confirm[<key>]` (nothing is saved until then);
+ *     the changed roles are applied AFTER the contact is saved, in registration
  *     order, each in its own unit of work — a refused role leaves the saved
- *     contact and says why. This trait knows no role: it renders what
- *     {@see ContactRoles} answers and calls the role's switch.
+ *     contact and says why on its line. This trait knows no role: it renders
+ *     what {@see ContactRoles} answers and calls the role's switch.
  *
  * Every write goes through {@see ContactService}, which runs the validators
  * and holds the rules; the trait only maps the request and renders. A
@@ -62,8 +63,8 @@ use Z77\Core\DI,
  * exception's draft for re-rendering the form.
  *
  * No JavaScript of its own: every action runs through the shared `core.js`
- * wiring (`data-fetch-get` modals, `data-fetch-post` forms, `data-fetch-toggle`
- * switch). The using class MUST provide (via its host base): `html()`,
+ * wiring (`data-fetch-get` modals, `data-fetch-post` forms, the list row's
+ * `data-fetch-toggle` switch). The using class MUST provide (via its host base): `html()`,
  * `fetch()`, `fetchError()`, `em()`, `$layoutManager`, `$messageService`, `$help`.
  */
 trait ContactControllerTrait
@@ -191,6 +192,10 @@ trait ContactControllerTrait
      * persists it, so the new entity is built straight from the body; a
      * refusal renders it back with the errors.
      *
+     * The roles switched on are applied AFTER the contact is saved ({@see applyRoles()}). When one
+     * refuses, the contact stays saved: the dialog comes back as «bearbeiten» of the new contact,
+     * the refusal on the role's line, and the new row is inserted under the list's head all the same.
+     *
      * `#[Csrf]`: the global check covers Fetch POSTs only, and this body arrives the same without the
      * fetch header (security.md, page-mode POST). core.js sends the token as a header, so the form works.
      */
@@ -198,17 +203,22 @@ trait ContactControllerTrait
     protected function addAction(): HtmlResponse|FetchResponse
     {
         $form   = new ContactForm(addressRequired: false);
-        $chosen = [];
+        $posted = [];
 
         if (DI::getRequest()->isPost()) {
             $body   = DI::getRequest()->getJsonBody();
-            $chosen = self::chosenRoles($body);
+            $posted = self::postedRoles($body, array_keys($this->contactRoles()->all()));
             $form->fromPost($body);
             if ($form->save($this->contactService())) {
                 $contact = $form->contact;
                 $this->messageService->pushFlash('success', 'Kontakt «' . $contact->displayName() . '» angelegt');
                 // The contact first, then the roles — each its own unit of work of the role's module.
-                $this->applyRolesToNew($contact, $chosen);
+                $refused = $this->applyRoles($contact, self::rolePlan($posted, $this->newRoleStates(), [])['changes']);
+                if ($refused !== []) {
+                    return $this->renderContactForm($contact, $this->editFields($contact), $this->roleVars($contact, refused: $refused))
+                        ->addCommand('insert-html', ['target' => FetchResponse::listTarget('contact') . ' > .be-list__head', 'html' => $this->contactRowHtml($contact), 'position' => 'after'])
+                        ->addCommand('remove-element', ['target' => '[data-fetch-region="' . ContactListing::definition()->region() . '"] .be-list__empty']);
+                }
 
                 // The new row goes on top, under the list's head: the list may be filtered or
                 // paged by a state the POST does not carry, so its sorted place is not known
@@ -223,46 +233,7 @@ trait ContactControllerTrait
             // validation failed — fall through to re-render the form with errors
         }
 
-        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $chosen);
-    }
-
-    /**
-     * The roles ticked on «add» (`roles[<key>]` switches → `['roles' => ['debtor' => true]]`),
-     * as a list of keys. Unknown keys are dropped later — the registry decides what exists.
-     *
-     * @return list<string>
-     */
-    private static function chosenRoles(array $body): array
-    {
-        $posted = $body['roles'] ?? [];
-        if (!is_array($posted)) {
-            return [];
-        }
-
-        return array_values(array_map('strval', array_keys(array_filter($posted, fn($on) => $on === true || $on === '1' || $on === 1))));
-    }
-
-    /**
-     * Applies the roles chosen on «add» to the contact just saved — in registration order,
-     * each through the role's own write path. A refusal does not undo the contact: it is
-     * saved, and the flash names the role and the reason, so the user switches it on later
-     * in «Bearbeiten» once the missing piece is set up.
-     *
-     * @param list<string> $chosen
-     */
-    private function applyRolesToNew(Contact $contact, array $chosen): void
-    {
-        foreach ($this->contactRoles()->all() as $key => $role) {
-            if (!in_array($key, $chosen, true)) {
-                continue;
-            }
-            try {
-                $role->switchOn($contact);
-                $this->messageService->pushFlash('success', '«' . $contact->displayName() . '» ist jetzt ' . $role->label());
-            } catch (ContactRoleRefusedException $e) {
-                $this->messageService->pushFlash('error', $role->label() . ' nicht festgelegt: ' . $e->getMessage());
-            }
-        }
+        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $this->roleVars(null, $posted));
     }
 
     // ── contact: edit ────────────────────────────────────────────────────
@@ -272,6 +243,18 @@ trait ContactControllerTrait
      * cleaned values go to `ContactService::update()`, which validates a
      * detached draft first (ADR-039 decision 9). On refusal the draft (the
      * submitted values) is what the form shows again.
+     *
+     * The roles are fields of this form (ui-patterns K2, owner 2026-12-08 Q1), in this order:
+     *   1. the draft of the posted values is checked first — the contact's validator, the consent
+     *      switch on without a source ({@see ContactForm::consentWithoutSource()}) — and the roles
+     *      planned ({@see rolePlan()}); an «off» whose state names `offConfirm` without its tick
+     *      `roles_confirm[<key>]`, or any field error → NOTHING is saved, the dialog comes back with
+     *      the posted values, the question and the errors;
+     *   2. the contact is saved;
+     *   3. the changed roles are applied one by one ({@see applyRoles()}); a refusal — and, until
+     *      ui-patterns K6, an «off» of a state that is not `switchable` (a role with documents) —
+     *      leaves the saved contact: the dialog comes back with the sentence on that role's line,
+     *      the list row is refilled. Without a refusal: the row, `close-modal`.
      */
     protected function editAction(): HtmlResponse|FetchResponse
     {
@@ -280,47 +263,81 @@ trait ContactControllerTrait
         if ($contact === null) {
             return $this->fetchError('Kontakt nicht gefunden');
         }
-        $shown     = $contact;
-        $validator = null;
 
-        if (DI::getRequest()->isPost()) {
-            $body = DI::getRequest()->getJsonBody();
-            $csrf = trim((string) ($body['entity_csrf'] ?? ''));
-            if (!DI::getCsrfService()->validateEntityToken($csrf, 'contact', $contact->getId())) {
-                return $this->fetchError('Invalid token');
-            }
-
-            try {
-                $this->contactService()->update($contact, ContactForm::contactValues($body));
-                $this->messageService->pushFlash('success', 'Kontakt «' . $contact->displayName() . '» gespeichert');
-
-                return $this->contactRowAnswer($contact)->addCommand('close-modal');
-            } catch (InvalidContactException $e) {
-                $validator = $e->validator;
-                $shown     = $e->draft;
-            }
+        if (!DI::getRequest()->isPost()) {
+            return $this->renderContactForm($contact, $this->editFields($contact), $this->roleVars($contact));
         }
 
-        $fields = (new ContactForm(addressRequired: false))->vars($this->addressTypes());
+        $body = DI::getRequest()->getJsonBody();
+        $csrf = trim((string) ($body['entity_csrf'] ?? ''));
+        if (!DI::getCsrfService()->validateEntityToken($csrf, 'contact', $contact->getId())) {
+            return $this->fetchError('Invalid token');
+        }
 
-        return $this->renderContactForm($shown, ['entry' => $shown, 'validator' => $validator ?? new ContactValidator($shown), 'languages' => ContactForm::languages($shown->getLanguage())] + $fields);
+        $values    = ContactForm::contactValues($body);
+        $roles     = $this->contactRoles()->all();
+        $posted    = self::postedRoles($body, array_keys($roles));
+        $confirmed = self::confirmedRoles($body);
+        $plan      = self::rolePlan($posted, array_map(static fn(ContactRoleInterface $role) => $role->state($contact), $roles), $confirmed);
+
+        // (1) The draft of the posted values — the same as update() validates (ADR-039 decision 9).
+        $draft     = ContactService::draftOf($contact, $values);
+        $validator = new ContactValidator($draft);
+        $valid     = $validator->isValid();
+        if (ContactForm::consentWithoutSource($body)) {
+            $validator->flagFieldError('newsletter_consent_source', ContactForm::CONSENT_SOURCE_MISSING);
+            $valid = false;
+        }
+        if (!$valid || $plan['unconfirmed'] !== []) {
+            return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed));
+        }
+
+        // (2) The contact.
+        try {
+            $this->contactService()->update($contact, $values);
+        } catch (InvalidContactException $e) {
+            return $this->renderContactForm($e->draft, $this->editFields($e->draft, $e->validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed));
+        }
+        $this->messageService->pushFlash('success', 'Kontakt «' . $contact->displayName() . '» gespeichert');
+
+        // (3) The roles, after the contact — each its own unit of work of the role's module.
+        $refused = $plan['refused'] + $this->applyRoles($contact, $plan['changes']);
+        if ($refused === []) {
+            return $this->contactRowAnswer($contact)->addCommand('close-modal');
+        }
+
+        return $this->renderContactForm($contact, $this->editFields($contact), $this->roleVars($contact, refused: $refused))
+            ->addCommand('replace-html', ['target' => FetchResponse::rowTarget('contact', (int) $contact->getId()), 'html' => $this->contactRowHtml($contact)]);
     }
 
     /**
-     * The contact dialog: `_contactFields` (+ on «add» the optional `_addressFields`) — the
-     * field variables come from {@see ContactForm::vars()} — and `_roles`, the roles other
-     * modules contribute (nothing when none is registered).
+     * The field variables of the dialog for an existing contact (or its draft): `_contactFields`
+     * with the validator given — or a fresh one without errors — plus `ContactForm::vars()`.
+     *
+     * @return array<string, mixed>
+     */
+    private function editFields(Contact $shown, ?ContactValidator $validator = null): array
+    {
+        return ['entry' => $shown, 'validator' => $validator ?? new ContactValidator($shown), 'languages' => ContactForm::languages($shown->getLanguage())]
+            + (new ContactForm(addressRequired: false))->vars($this->addressTypes());
+    }
+
+    /**
+     * The contact dialog: one form, one body, two columns of blocks (ui-patterns K2) —
+     * `_contactFields` (+ on «add» the optional `_addressFields`) left; `_roles` (the roles other
+     * modules contribute, nothing when none is registered) and the newsletter consent right. The
+     * field variables come from {@see ContactForm::vars()}, the role variables from {@see roleVars()}.
      *
      * @param array<string, mixed> $fields
-     * @param list<string> $chosenRoles «add» only: the roles ticked before a refused save
+     * @param array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
      */
-    private function renderContactForm(Contact $shown, array $fields, array $chosenRoles = []): HtmlResponse
+    private function renderContactForm(Contact $shown, array $fields, array $roleVars): HtmlResponse
     {
         $isNew    = $shown->getId() === null;
         $response = $this->html($fields + [
             'entityCsrf' => $isNew ? '' : DI::getCsrfService()->generateEntityToken('contact', $shown->getId()),
             'actionBase' => $this->contactListBase(),
-            'roleVars'   => $this->roleVars($isNew ? null : $shown, $chosenRoles),
+            'roleVars'   => $roleVars,
         ]);
         $this->layoutManager->addPartials('edit', 'Backend/ContactController', self::CONTACT_NS);
 
@@ -352,127 +369,144 @@ trait ContactControllerTrait
     // ── contact: roles of other modules ──────────────────────────────────
 
     /**
-     * A role switch in the contact dialog (`data-fetch-toggle`, session CSRF via header):
-     * `?id=<contact>&role=<key>`, body `value` = the wanted state. The role's module decides
-     * and writes ({@see \Z77\Module\Contact\Roles\ContactRoleInterface}); a refusal comes back
-     * as its German sentence and core.js reverts the switch. Success answers with the roles
-     * section in place (`contactRoles:<id>`) — the state line and the link change with it.
-     * OFF of a role whose state names `offConfirm` is not done here: the answer is the section
-     * asking that question (status `confirm`), the confirmation goes to {@see removeRoleAction()}.
-     * ON stays immediate.
+     * The role switches of a posted dialog: `roles[<key>]` — a hidden `0` before each switch `1`,
+     * so a plain form posts every role; core.js posts the switch's boolean. Only the keys of
+     * registered roles that were posted — an absent key leaves its role as it is.
+     *
+     * @param list<string> $keys the registered role keys
+     * @return array<string, bool> key → wanted
      */
-    #[Fetch, HttpMethod('POST')]
-    protected function toggleRoleAction(): FetchResponse
+    private static function postedRoles(array $body, array $keys): array
     {
-        $request = DI::getRequest();
-        $id      = (int) $request->getGetParameter('id');
-        $contact = $id ? $this->contacts()->find($id) : null;
-        if ($contact === null) {
-            return $this->fetchError('Kontakt nicht gefunden');
+        $posted = $body['roles'] ?? [];
+        if (!is_array($posted)) {
+            return [];
         }
-        $role = $this->contactRoles()->role((string) $request->getGetParameter('role'));
-        if ($role === null) {
-            return $this->fetchError('Diese Rolle gibt es nicht.');
+        $wanted = [];
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $posted)) {
+                $wanted[$key] = ContactForm::checked($posted[$key]);
+            }
         }
 
-        $wanted = (bool) ($request->getJsonBody()['value'] ?? false);
-        $state  = $role->state($contact);
-        if ($state->on !== $wanted) {
-            if (!$wanted && $state->offConfirm !== '') {
-                // Off destroys something (owner 2026-10-13, review M5): nothing is switched — the section
-                // comes back asking, the confirmation is a form of its own with the entity token
-                // (removeRoleAction()). Status `confirm` is not `success`, so core.js turns the switch
-                // back on: it shows what is stored until the confirmation.
-                return $this->rolesAnswer($contact, 'confirm', (string) $request->getGetParameter('role'));
+        return $wanted;
+    }
+
+    /**
+     * The ticks «Ja, <Rolle> entfernen» (`roles_confirm[<key>]`) of a posted dialog.
+     *
+     * @return array<string, bool> key → true for each ticked role
+     */
+    private static function confirmedRoles(array $body): array
+    {
+        $ticks = $body['roles_confirm'] ?? [];
+
+        return is_array($ticks) ? array_map(static fn(): bool => true, array_filter($ticks, [ContactForm::class, 'checked'])) : [];
+    }
+
+    /**
+     * What a save does with the roles — pure, nothing is written. Per role whose posted value
+     * differs from its stored state (`on`):
+     *   - ON → a change;
+     *   - OFF of a state that is not `switchable` → refused with its `reason` at once, WITHOUT the
+     *     question — it would promise a delete that cannot happen (interim until ui-patterns K6,
+     *     which makes that «off» a deactivation);
+     *   - OFF of a state naming `offConfirm` → asked: `confirm` lists it; without its tick it is
+     *     also `unconfirmed` and the save stops before anything is written; with the tick a change;
+     *   - any other OFF → a change.
+     *
+     * @param array<string, bool> $posted key → wanted ({@see postedRoles()})
+     * @param array<string, \Z77\Module\Contact\Roles\ContactRoleState> $states key → stored state
+     * @param array<string, bool> $confirmed ({@see confirmedRoles()})
+     * @return array{changes: array<string, bool>, refused: array<string, string>, confirm: list<string>, unconfirmed: list<string>}
+     */
+    private static function rolePlan(array $posted, array $states, array $confirmed): array
+    {
+        $plan = ['changes' => [], 'refused' => [], 'confirm' => [], 'unconfirmed' => []];
+        foreach ($states as $key => $state) {
+            if (!array_key_exists($key, $posted) || $posted[$key] === $state->on) {
+                continue;
+            }
+            if ($posted[$key]) {
+                $plan['changes'][$key] = true;
+            } elseif (!$state->switchable) {
+                $plan['refused'][$key] = $state->reason !== '' ? $state->reason : 'Diese Rolle lässt sich jetzt nicht ausschalten.';
+            } elseif ($state->offConfirm !== '') {
+                $plan['confirm'][] = $key;
+                if (empty($confirmed[$key])) {
+                    $plan['unconfirmed'][] = $key;
+                } else {
+                    $plan['changes'][$key] = false;
+                }
+            } else {
+                $plan['changes'][$key] = false;
+            }
+        }
+
+        return $plan;
+    }
+
+    /** The «Kontakt anlegen» states of every registered role, as off — the user's choice decides. */
+    private function newRoleStates(): array
+    {
+        return array_map(static fn(): ContactRoleState => new ContactRoleState(false), $this->contactRoles()->all());
+    }
+
+    /**
+     * Applies the changed roles to the contact just saved — in registration order, each through
+     * the role's own write path, each its own unit of work. A refusal does not undo the contact:
+     * it is saved, and the role's sentence comes back for its line in the dialog.
+     *
+     * @param array<string, bool> $changes key → on / off ({@see rolePlan()})
+     * @return array<string, string> key → the refusal sentence, [] = every change done
+     */
+    private function applyRoles(Contact $contact, array $changes): array
+    {
+        $refused = [];
+        foreach ($this->contactRoles()->all() as $key => $role) {
+            if (!array_key_exists($key, $changes)) {
+                continue;
             }
             try {
-                if ($wanted) {
+                if ($changes[$key]) {
                     $role->switchOn($contact);
                 } else {
                     $role->switchOff($contact);
                 }
+                $this->messageService->pushFlash('success', '«' . $contact->displayName() . '» ' . ($changes[$key] ? 'ist jetzt ' : 'ist nicht mehr ') . $role->label());
             } catch (ContactRoleRefusedException $e) {
-                return $this->fetchError($e->getMessage());
+                $refused[$key] = $e->getMessage();
             }
-            $this->messageService->pushFlash('success', '«' . $contact->displayName() . '» ' . ($wanted ? 'ist jetzt ' : 'ist nicht mehr ') . $role->label());
         }
 
-        return $this->rolesAnswer($contact);
+        return $refused;
     }
 
     /**
-     * The confirmed «off» of a role whose state names `offConfirm` (owner 2026-10-13, review M5;
-     * fetch.md confirm-delete pattern): `?id=<contact>&role=<key>`, body `entity_csrf` — the
-     * token for `contactRole.<key>` and this contact, rendered into the question by
-     * {@see toggleRoleAction()}. The role's module decides and writes, as on every switch.
-     */
-    #[Fetch, HttpMethod('POST')]
-    protected function removeRoleAction(): FetchResponse
-    {
-        $request = DI::getRequest();
-        $id      = (int) $request->getGetParameter('id');
-        $key     = (string) $request->getGetParameter('role');
-        $contact = $id ? $this->contacts()->find($id) : null;
-        $role    = $this->contactRoles()->role($key);
-        if ($contact === null || $role === null) {
-            return $this->fetchError($contact === null ? 'Kontakt nicht gefunden' : 'Diese Rolle gibt es nicht.');
-        }
-        if (!DI::getCsrfService()->validateEntityToken(trim((string) ($request->getJsonBody()['entity_csrf'] ?? '')), self::roleTokenContext($key), $id)) {
-            return $this->fetchError('Ungültiges Formular-Token — bitte den Dialog neu öffnen.');
-        }
-        if ($role->state($contact)->on) {
-            try {
-                $role->switchOff($contact);
-            } catch (ContactRoleRefusedException $e) {
-                return $this->fetchError($e->getMessage());
-            }
-            $this->messageService->pushFlash('success', '«' . $contact->displayName() . '» ist nicht mehr ' . $role->label());
-        }
-
-        return $this->rolesAnswer($contact);
-    }
-
-    /** The entity-token context of a role's confirmed «off»: `contactRole.<key>` — a token for one role never serves another. */
-    private static function roleTokenContext(string $key): string
-    {
-        return 'contactRole.' . $key;
-    }
-
-    /**
-     * The roles section in place (`contactRoles:<id>`) — the answer of every role action. With
-     * $status `confirm` the role $confirming shows its `offConfirm` question with the entity token.
-     */
-    private function rolesAnswer(Contact $contact, string $status = 'success', ?string $confirming = null): FetchResponse
-    {
-        $html = (new TemplateRenderer(self::CONTACT_NS))->partial('Backend/ContactController/_roles', $this->roleVars($contact) + [
-            'actionBase' => $this->contactListBase(),
-            'confirming' => $confirming,
-            'confirmCsrf' => $confirming === null ? '' : DI::getCsrfService()->generateEntityToken(self::roleTokenContext($confirming), (int) $contact->getId()),
-        ]);
-
-        return $this->fetch()
-            ->setStatus($status)
-            ->setData(['id' => $contact->getId()])
-            ->replaceRow('contactRoles', (int) $contact->getId(), $html);
-    }
-
-    /**
-     * The variables of `_roles`: one entry per registered role with its label and the state
-     * the role answers — for an existing contact {@see \Z77\Module\Contact\Roles\ContactRoleInterface::state()}, on
-     * «add» `stateForNew()` plus whether it was ticked.
+     * The variables of `_roles`: one entry per registered role with its label, the state the
+     * role answers (for an existing contact {@see \Z77\Module\Contact\Roles\ContactRoleInterface::state()},
+     * on «add» `stateForNew()`), whether its switch shows ON (the posted value, else the stored
+     * state), its refusal, and whether the «off» question is shown with its tick.
      *
-     * @param list<string> $chosen
-     * @return array{contactId: int|null, roles: list<array{key: string, label: string, state: \Z77\Module\Contact\Roles\ContactRoleState, chosen: bool}>}
+     * @param array<string, bool>   $posted    key → the posted value (a re-rendered dialog)
+     * @param array<string, string> $refused   key → the refusal sentence for the role's line
+     * @param list<string>          $confirm   keys whose «off» question is shown
+     * @param array<string, bool>   $confirmed keys whose tick was posted
+     * @return array{contactId: int|null, roles: list<array{key: string, label: string, state: ContactRoleState, on: bool, error: string, ask: bool, confirmed: bool}>}
      */
-    private function roleVars(?Contact $contact, array $chosen = []): array
+    private function roleVars(?Contact $contact, array $posted = [], array $refused = [], array $confirm = [], array $confirmed = []): array
     {
         $roles = [];
         foreach ($this->contactRoles()->all() as $key => $role) {
+            $state   = $contact === null ? $role->stateForNew() : $role->state($contact);
             $roles[] = [
-                'key'    => $key,
-                'label'  => $role->label(),
-                'state'  => $contact === null ? $role->stateForNew() : $role->state($contact),
-                'chosen' => in_array($key, $chosen, true),
+                'key'       => $key,
+                'label'     => $role->label(),
+                'state'     => $state,
+                'on'        => $posted[$key] ?? ($contact !== null && $state->on),
+                'error'     => $refused[$key] ?? '',
+                'ask'       => in_array($key, $confirm, true),
+                'confirmed' => !empty($confirmed[$key]),
             ];
         }
 

@@ -2,11 +2,16 @@
 namespace Z77\Module\Backend\Ui\Controllers\System;
 
 use Z77\Core\Http\Response\FetchResponse,
+    Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Services\AssetCleaner,
     Z77\Core\DI,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
+    Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Attributes\Page,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\Column,
     Z77\Shared\ValueObjects\UserPreferences;
 
 class SystemController extends BackendAbstractController
@@ -45,6 +50,51 @@ class SystemController extends BackendAbstractController
         $service->savePreferences($prefs);
 
         return $this->fetch()->setStatus('success');
+    }
+
+    /**
+     * «Übernehmen» / «Standard wiederherstellen» of the column chooser «Spalten» of a standard list
+     * (`partials/listColumns`, listing.md, table rule 7). A plain page-mode form POST — no
+     * JavaScript (Rule 7); CSRF by #[Csrf]; EDITOR like save-preferences (backendConfig): every
+     * backend user chooses his own columns. It does not know the list's definition and need not:
+     * it stores inert strings of a checked shape, the definition judges them on read
+     * (`ListDefinition::withHidden()`). Fields: `list`, `offered[]` (every choosable id of the
+     * rendered view), `show[]` (the ticked ones), `sorted` (the id of the column the list is sorted
+     * by), `return`, or `reset`. Answer: 303 to `return` (a local path below /backend/), whose
+     * search / sort of a column hidden now is dropped (ColumnChoice::returnPath()).
+     */
+    #[Page, HttpMethod('POST'), Csrf]
+    protected function saveListColumnsAction(): RedirectResponse
+    {
+        $request = DI::getRequest();
+        $listId  = $request->getPostParameter('list');
+        $ids     = static fn(mixed $v): array => array_values(array_filter(is_array($v) ? $v : [], static fn($id) => is_string($id) && preg_match(Column::ID, $id) === 1));
+        $offered = $ids($request->getPostParameter('offered'));
+        $show    = $ids($request->getPostParameter('show'));
+        $sorted  = $request->getPostParameter('sorted');
+        $service = DI::getCurrentUserService();
+        $prefs   = $service->getPreferences();
+        $hidden  = [];
+        try {
+            if (!is_string($listId)) {
+                throw new \InvalidArgumentException('No list named');
+            }
+            if ($request->getPostParameter('reset') !== null) {
+                $prefs->setHiddenListColumns($listId, null);
+            } else {
+                $stored = $prefs->hiddenListColumns($listId);
+                $merged = ColumnChoice::merge($stored, $offered, $show);
+                $prefs->setHiddenListColumns($listId, $merged);
+                $hidden = array_values(array_diff($merged, $stored ?? []));   // hidden by THIS save
+            }
+            $service->savePreferences($prefs);
+        } catch (\InvalidArgumentException) {
+            // A hand-made POST or a cap reached — nothing is stored; the list shows as before.
+            $this->messageService->pushFlash('error', 'Spaltenauswahl nicht gespeichert');
+            $hidden = [];
+        }
+
+        return $this->redirect(ColumnChoice::returnPath($request->getPostParameter('return'), $hidden, is_string($sorted) ? $sorted : null), 303);
     }
 
     #[Fetch, HttpMethod('POST')]

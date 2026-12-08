@@ -618,12 +618,14 @@ check('E13g … a bad declaration fails when the registry is built: a list inste
     && throws(fn() => $rolesOf(['probe' => 'No\\Such\\RoleClass']), \RuntimeException::class)
     && throws(fn() => $rolesOf(['probe' => \stdClass::class]), \RuntimeException::class));
 $rolesTpl = file_get_contents($contactTpl . 'ContactController/_roles.tpl.php');
-check('E13h the contact dialog renders the roles generically (`_roles` in edit): on «edit» a switch per role acting at once (toggle-role, answered in place as contactRoles:<id>), on «add» a field roles[<key>] applied AFTER the save; module-contact references no class of another module (examples in docblocks name module-debtor in prose only)',
-    str_contains(file_get_contents($contactTpl . 'ContactController/edit.tpl.php'), "partial('Backend/ContactController/_roles'")
-    && str_contains($rolesTpl, 'data-fetch-toggle=') && str_contains($rolesTpl, '/toggle-role?id=') && str_contains($rolesTpl, 'name="roles[')
-    && str_contains($rolesTpl, 'data-entity="contactRoles:') && str_contains($traitSource, "replaceRow('contactRoles'")
-    && (new \ReflectionClass(ContactControllerTrait::class))->hasMethod('toggleRoleAction')
-    && strpos($traitSource, '$form->save($this->contactService())') < strpos($traitSource, '$this->applyRolesToNew($contact, $chosen)')
+$e13hEdit = file_get_contents($contactTpl . 'ContactController/edit.tpl.php');
+check('E13h the contact dialog renders the roles generically as FIELDS of its one form (ui-patterns K2, owner 2026-12-08 Q1): `_roles` INSIDE edit\'s form, roles[<key>] with a hidden 0 before the switch, applied AFTER the contact\'s save (add and edit) — no toggle-role / remove-role, no answer in place; module-contact references no class of another module (examples in docblocks name module-debtor in prose only)',
+    strpos($e13hEdit, "partial('Backend/ContactController/_roles'") !== false && strpos($e13hEdit, "partial('Backend/ContactController/_roles'") < strpos($e13hEdit, '</form>')
+    && substr_count($e13hEdit, '</form>') === 1 && str_contains($rolesTpl, 'name="roles[') && strpos($rolesTpl, 'value="0"') < strpos($rolesTpl, 'class="be-switch__input"')
+    && !str_contains($rolesTpl, 'data-fetch-toggle') && !str_contains($rolesTpl . $traitSource, 'toggle-role') && !str_contains($rolesTpl . $traitSource, 'remove-role')
+    && !str_contains($rolesTpl, 'data-entity="contactRoles:') && !str_contains($traitSource, "replaceRow('contactRoles'")
+    && !(new \ReflectionClass(ContactControllerTrait::class))->hasMethod('toggleRoleAction') && !(new \ReflectionClass(ContactControllerTrait::class))->hasMethod('removeRoleAction')
+    && strpos($traitSource, '$form->save($this->contactService())') < strpos($traitSource, '$this->applyRoles($contact, self::rolePlan(')
     && array_filter(
         array_merge(glob(__DIR__ . '/../packages/module-contact/src/*/*.php'), glob($contactTpl . '*/*.tpl.php')),
         fn($f) => preg_match('/Module\\\\Debtor|DebtorProfile/', file_get_contents($f)) === 1
@@ -1199,6 +1201,109 @@ check('K1-16 the help: the list paragraph names the columns, the magnifier / a c
     str_contains($k1Help, '<strong>Aktive ▾</strong>') && str_contains($k1Help, '<strong>Rolle ▾</strong>') && str_contains($k1Help, 'Lupe')
     && str_contains($k1Help, 'ohne Rolle') && str_contains($k1Help, '<strong>Zurücksetzen</strong>')
     && !str_contains($k1Help, 'Das Suchfeld') && !str_contains($k1Help, 'höchstens 200') && !str_contains($k1Help, 'blättert noch nicht'));
+
+// ── K2. The contact dialog: large, two columns, one scroll area, roles with «Speichern», the consent switch (ui-patterns-bauplan K2) ─
+
+echo "K2. The contact dialog: two columns, roles saved with «Speichern», the newsletter switch (ui-patterns K2, owner 2026-12-08)\n";
+$k2Host = new class { use ContactControllerTrait; };
+$k2Call = static fn(string $method, mixed ...$args): mixed => (new \ReflectionMethod($k2Host, $method))->invoke(null, ...$args);
+$k2State = static fn(bool $on, string $offConfirm = '', bool $switchable = true, string $reason = ''): \Z77\Module\Contact\Roles\ContactRoleState
+    => new \Z77\Module\Contact\Roles\ContactRoleState($on, switchable: $switchable, reason: $reason, offConfirm: $offConfirm);
+check('K2-1 the posted roles: roles[<key>] — the switch\'s boolean (core.js) or the hidden 0 / the field\'s 1 (a plain form); only registered keys, an absent key is no change; the ticks roles_confirm[<key>]',
+    $k2Call('postedRoles', ['roles' => ['debtor' => true, 'creditor' => '0', 'nope' => '1']], ['debtor', 'creditor', 'other']) === ['debtor' => true, 'creditor' => false]
+    && $k2Call('postedRoles', ['roles' => ['debtor' => '1']], ['debtor']) === ['debtor' => true] && $k2Call('postedRoles', ['roles' => ['debtor' => false]], ['debtor']) === ['debtor' => false]
+    && $k2Call('postedRoles', [], ['debtor']) === [] && $k2Call('postedRoles', ['roles' => 'x'], ['debtor']) === []
+    && $k2Call('confirmedRoles', ['roles_confirm' => ['debtor' => true, 'creditor' => false, 'x' => '1']]) === ['debtor' => true, 'x' => true]
+    && $k2Call('confirmedRoles', []) === []);
+$k2States = ['ask' => $k2State(true, 'Weg?'), 'locked' => $k2State(true, 'Weg?', false, 'Belege'), 'plain' => $k2State(true), 'off' => $k2State(false, '', false, 'inaktiv')];
+$k2Plan  = $k2Call('rolePlan', ['ask' => false, 'locked' => false, 'plain' => false, 'off' => true], $k2States, []);
+$k2Tick  = $k2Call('rolePlan', ['ask' => false], $k2States, ['ask' => true]);
+$k2Same  = $k2Call('rolePlan', ['ask' => true, 'off' => false], $k2States, []);
+check('K2-2 the role plan (nothing written): OFF of a role naming offConfirm is ASKED — without the tick it stops the save (unconfirmed), with it a change; OFF of a state that is not switchable is refused with its reason, WITHOUT the question (interim until K6); ON is a change even where the state is not switchable (the role refuses at the save); an unchanged or absent role is nothing',
+    $k2Plan === ['changes' => ['plain' => false, 'off' => true], 'refused' => ['locked' => 'Belege'], 'confirm' => ['ask'], 'unconfirmed' => ['ask']]
+    && $k2Tick === ['changes' => ['ask' => false], 'refused' => [], 'confirm' => ['ask'], 'unconfirmed' => []]
+    && $k2Same === ['changes' => [], 'refused' => [], 'confirm' => [], 'unconfirmed' => []]
+    && $k2Call('rolePlan', ['locked' => false], ['locked' => $k2State(true, '', false)], [])['refused'] !== []);
+$k2Calls   = new \ArrayObject();   // the switches the two stub roles saw, in order
+$k2Refuser = new class implements \Z77\Module\Contact\Roles\ContactRoleInterface {
+    public static ?\ArrayObject $calls = null;
+    public function label(): string { return 'Erste'; }
+    public function state(Contact $contact): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(false); }
+    public function stateForNew(): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(false); }
+    public function switchOn(Contact $contact): void { self::$calls[] = 'Erste on'; throw new \Z77\Module\Contact\Roles\ContactRoleRefusedException('Erste geht nicht.'); }
+    public function switchOff(Contact $contact): void { self::$calls[] = 'Erste off'; }
+};
+$k2Taker = new class implements \Z77\Module\Contact\Roles\ContactRoleInterface {
+    public static ?\ArrayObject $calls = null;
+    public function label(): string { return 'Zweite'; }
+    public function state(Contact $contact): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(true); }
+    public function stateForNew(): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(false); }
+    public function switchOn(Contact $contact): void { self::$calls[] = 'Zweite on'; }
+    public function switchOff(Contact $contact): void { self::$calls[] = 'Zweite off'; }
+};
+$k2Refuser::$calls = $k2Calls;
+$k2Taker::$calls   = $k2Calls;
+// A host whose registry holds the two stubs (the registry instantiates a role by its class, as E13f).
+$k2Apply = new class(new \Z77\Module\Contact\Roles\ContactRoles(['first' => get_class($k2Refuser), 'second' => get_class($k2Taker)])) {
+    use ContactControllerTrait;
+    public object $messageService;
+    public function __construct(private \Z77\Module\Contact\Roles\ContactRoles $stubRoles) { $this->messageService = new class { public array $flashes = []; public function pushFlash(string $type, string $text): void { $this->flashes[] = $type . ': ' . $text; } }; }
+    private function contactRoles(): \Z77\Module\Contact\Roles\ContactRoles { return $this->stubRoles; }
+    public function apply(Contact $contact, array $changes): array { return $this->applyRoles($contact, $changes); }
+};
+$k2Refused = $k2Apply->apply(new Contact(['kind' => 'person', 'last_name' => 'Probe', 'language' => 'de']), ['second' => false, 'first' => true]);
+check('K2-3 applyRoles(): the changed roles in REGISTRATION order, each through its own switch; a refusal does not stop the others and comes back as its sentence (the role line\'s error), a done change as a flash',
+    $k2Refused === ['first' => 'Erste geht nicht.'] && $k2Calls->getArrayCopy() === ['Erste on', 'Zweite off']
+    && $k2Apply->messageService->flashes === ['success: «Probe» ist nicht mehr Zweite']);
+$k2Src  = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php');
+$k2EditFn = substr($k2Src, strpos($k2Src, 'protected function editAction()'), strpos($k2Src, 'private function editFields(') - strpos($k2Src, 'protected function editAction()'));
+check('K2-4 the edit save in order (source): the posted draft checked and the roles planned FIRST — an unconfirmed «off» or a field error returns the dialog with the POSTED values before anything is written; then ContactService::update(); then applyRoles(); a refusal keeps the saved contact — the dialog again with the sentence on the role line and the list row refilled, no close-modal',
+    strpos($k2EditFn, "self::rolePlan(") < strpos($k2EditFn, "\$plan['unconfirmed'] !== []")
+    && strpos($k2EditFn, "\$plan['unconfirmed'] !== []") < strpos($k2EditFn, '$this->contactService()->update(')
+    && strpos($k2EditFn, 'ContactService::draftOf($contact, $values)') < strpos($k2EditFn, "\$plan['unconfirmed'] !== []")
+    && strpos($k2EditFn, '$this->contactService()->update(') < strpos($k2EditFn, '$this->applyRoles($contact, $plan[\'changes\'])')
+    && str_contains($k2EditFn, "->addCommand('replace-html', ['target' => FetchResponse::rowTarget('contact'")
+    && substr_count($k2EditFn, "addCommand('close-modal')") === 1 && str_contains($k2EditFn, "\$plan['refused'] + \$this->applyRoles(")
+    && !str_contains($k2Src, 'applyRolesToNew') && !str_contains($k2Src, 'rolesAnswer') && !str_contains($k2Src, "'contactRole.'"));
+$k2EmBefore = $count('contact');
+$k2On   = (new ContactForm(addressRequired: false))->fromPost(['kind' => 'person', 'last_name' => 'K2 Ohne Quelle', 'language' => 'de', ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => '  ']);
+$k2Off  = ContactForm::contactValues(['last_name' => 'X', ContactForm::CONSENT_SWITCH => false, 'newsletter_consent_source' => 'Messe', 'newsletter_consent_at' => '2026-12-01T09:15']);
+$k2Keep = ContactForm::contactValues(['last_name' => 'X', ContactForm::CONSENT_SWITCH => '1', 'newsletter_consent_source' => 'Messe', 'newsletter_consent_at' => '2026-12-01T09:15']);
+check('K2-5 the newsletter consent as a switch (open point 4): OFF empties source and time whatever the hidden panel posts; ON keeps them; ON without a source refuses the save on «woher» (nothing written); without the switch (debtor\'s «+ Kontakt», an import) the fields are taken as posted',
+    $k2Off['newsletter_consent_source'] === '' && $k2Off['newsletter_consent_at'] === null
+    && $k2Keep['newsletter_consent_source'] === 'Messe' && $k2Keep['newsletter_consent_at'] instanceof \DateTimeImmutable
+    && ContactForm::contactValues(['newsletter_consent_source' => 'Messe'])['newsletter_consent_source'] === 'Messe'
+    && ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => ' ']) && !ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => 'Telefon'])
+    && !ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => '0']) && !ContactForm::consentWithoutSource(['newsletter_consent_source' => ''])
+    && !$k2On->save(new ContactService($wireDi())) && $k2On->validator?->getFieldError('newsletter_consent_source') === ContactForm::CONSENT_SOURCE_MISSING
+    && $k2On->contact->getId() === null && $count('contact') === $k2EmBefore);
+$k2Tpl    = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/';
+$k2Edit   = file_get_contents($k2Tpl . 'edit.tpl.php');
+$k2Roles  = file_get_contents($k2Tpl . '_roles.tpl.php');
+$k2Fields = file_get_contents($k2Tpl . '_contactFields.tpl.php');
+check('K2-6 the dialog: ONE body (be-modal__body--blocks) in ONE form, two columns of blocks with declared measures (--be-form-blocks); left Kontakt (+ Erste Adresse on «add»), right Rollen and Newsletter; the role line: hidden 0, the switch NEVER disabled, the summary only for a role that is on, the link; the question as a tick roles_confirm[<key>] «Ja, <Rolle> entfernen»; the refusal under the line; the consent switch a be-reveal toggle drawn as be-switch--for, «woher» / «am» in its panel',
+    substr_count($k2Edit, 'class="be-modal__body') === 1 && str_contains($k2Edit, 'class="be-modal__body be-modal__body--blocks"') && str_contains($k2Edit, '--be-form-blocks:')
+    && substr_count($k2Edit, 'class="be-form__column"') === 2 && strpos($k2Edit, '>Kontakt</h3>') < strpos($k2Edit, "partial('Backend/ContactController/_roles'")
+    && strpos($k2Edit, "partial('Backend/ContactController/_roles'") < strpos($k2Edit, '>Newsletter</h3>') && str_contains($k2Edit, "'withFields' => false, 'newsletter' => true")
+    && !str_contains($k2Roles, 'disabled') && str_contains($k2Roles, "\$state->on && \$state->summary !== ''") && str_contains($k2Roles, 'name="roles_confirm[')
+    && str_contains($k2Roles, '>Ja, <?= e($role[\'label\']) ?> entfernen<') && str_contains($k2Roles, 'data-z77-field-error><?= e($role[\'error\']) ?>')
+    && !str_contains($k2Roles, '<form') && !str_contains($k2Roles, 'sofort')
+    && str_contains($k2Fields, 'class="be-reveal__toggle" type="checkbox" id="contact-newsletter-consent" name="<?= e(\Z77\Module\Contact\Ui\ContactForm::CONSENT_SWITCH) ?>"')
+    && str_contains($k2Fields, 'class="be-switch be-switch--for" for="contact-newsletter-consent"') && strpos($k2Fields, 'class="be-reveal__panel"') < strpos($k2Fields, 'name="newsletter_consent_source"')
+    && str_contains($k2Fields, "<?php if (\$withFields ?? true): ?>"));
+$k2Modal = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_modal.scss');
+$k2Forms = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_forms.scss');
+$k2Css   = file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+check('K2-7 «as large as its content needs» (backend-screen.md §4): the block dialog is fit-content up to 95vw, no pixel cap; beside the docked help calc(100vw - 28rem); the body is the ground, the blocks its cards; ⤢ still wins (after it) — in the SCSS source and the built base.css',
+    preg_match('/\.be-modal:has\(\.be-modal__body--blocks\)\s*\{\s*width:\s*fit-content;\s*max-width:\s*95vw;\s*\}/', $k2Modal) === 1
+    && strpos($k2Modal, '.be-modal:has(.be-modal__body--blocks) {') < strpos($k2Modal, '.be-modal[data-fullscreen] {')
+    && str_contains($k2Modal, '.be-modal:has(.be-modal__body--blocks):has(> .z77-help.is-docked:not(.is-full))') && str_contains($k2Modal, '.be-modal__body--blocks {')
+    && str_contains($k2Forms, '.be-form__column {') && str_contains($k2Forms, '.be-form__block > .be-form__grid { margin-bottom: 0; }')
+    && str_contains($k2Css, '.be-modal:has(.be-modal__body--blocks){width:fit-content;max-width:95vw}') && str_contains($k2Css, '.be-form__column{'));
+$k2Help = file_get_contents($k2Tpl . 'list.help.tpl.php');
+check('K2-8 the help: roles and the consent switch are taken with «Speichern» — no «sofort», no greyed switch; a section for the roles and one for the switch «Einwilligung» (F1 on them)',
+    !str_contains($k2Help, 'sofort') && !str_contains($k2Help, 'ausgegraut') && str_contains($k2Help, '<section data-help-field="roles">')
+    && str_contains($k2Help, '<section data-help-field="newsletter_consent">') && str_contains($k2Help, 'Ja, … entfernen'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

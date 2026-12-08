@@ -30,7 +30,10 @@ use Z77\Core\DI,
  *
  * Address fields post under the `address_` prefix (`first_name` and `title` exist on the
  * contact / the link as well); link fields as `type_code` and `title`. The body may be the
- * JSON of a `data-fetch-post` dialog or the `$_POST` of a window form — the same keys.
+ * JSON of a `data-fetch-post` dialog or the `$_POST` of a window form — the same keys. The
+ * newsletter consent is a switch of the contact dialog ({@see CONSENT_SWITCH}, ui-patterns K2):
+ * off empties it, on without a source is refused here — the validator and the import path
+ * know only the source.
  */
 final class ContactForm
 {
@@ -46,6 +49,16 @@ final class ContactForm
     /** Offered when the site's own languages do not cover a contact — the Swiss set. */
     private const LANGUAGES = ['de', 'fr', 'it', 'en'];
 
+    /**
+     * The newsletter consent as a SWITCH (ui-patterns K2, owner 2026-12-08): a field of the form, not
+     * of the entity — consent is GIVEN when the source is not empty. Only a form that renders the
+     * switch posts this key (the contact dialog); without it the consent fields are taken as posted.
+     */
+    public const CONSENT_SWITCH = 'newsletter_consent';
+
+    /** The field error of the switch on without a source (open point 4: the save is refused). */
+    public const CONSENT_SOURCE_MISSING = 'Woher stammt die Einwilligung? Ohne Angabe wird sie nicht gespeichert.';
+
     public readonly Contact $contact;
     public readonly Address $address;
     public string $typeCode  = 'main';
@@ -53,6 +66,8 @@ final class ContactForm
     public ?ContactValidator $validator = null;
     public ?ContactAddressValidator $linkValidator = null;
     public ?AddressValidator $addressValidator = null;
+    /** The posted consent switch was on without a source — {@see save()} refuses before the service. */
+    private bool $consentWithoutSource = false;
 
     /** @param bool $addressRequired true = the first address must be given (a party for a document); false = an empty block is no address */
     public function __construct(public readonly bool $addressRequired)
@@ -66,6 +81,7 @@ final class ContactForm
     public function fromPost(array $body): self
     {
         $this->contact->mapFromArray(self::contactValues($body));
+        $this->consentWithoutSource = self::consentWithoutSource($body);
 
         $addressValues   = self::addressValues($body);
         $linkValues      = self::linkValues($body);
@@ -82,6 +98,14 @@ final class ContactForm
     /** True = saved (the contact has its id); false = refused, the validators are set for the re-render. */
     public function save(ContactService $service): bool
     {
+        if ($this->consentWithoutSource) {
+            // The switch is no entity field, so no validator sees it: refused here, with every other error of the contact.
+            $this->validator = new ContactValidator($this->contact);
+            $this->validator->isValid();
+            $this->validator->flagFieldError('newsletter_consent_source', self::CONSENT_SOURCE_MISSING);
+
+            return false;
+        }
         try {
             $service->save($this->contact);
 
@@ -153,7 +177,8 @@ final class ContactForm
      * The contact's own fields of a posted form, cleaned; `active` has its own switch and never comes from a form.
      * The consent time arrives as the `datetime-local` string (`2026-12-06T14:30`) and leaves as the object the
      * entity takes; '' — or a value that is no such minute (a browser posts none) — is null, so the service's rule
-     * applies (a source without a time gets now).
+     * applies (a source without a time gets now). The consent SWITCH ({@see CONSENT_SWITCH}), when posted and off,
+     * empties source and time whatever its hidden panel posts — off means «no consent».
      */
     public static function contactValues(array $body): array
     {
@@ -162,8 +187,28 @@ final class ContactForm
         if (array_key_exists('newsletter_consent_at', $values)) {
             $values['newsletter_consent_at'] = self::minute($values['newsletter_consent_at']);
         }
+        if (array_key_exists(self::CONSENT_SWITCH, $body) && !self::checked($body[self::CONSENT_SWITCH])) {
+            $values['newsletter_consent_source'] = '';
+            $values['newsletter_consent_at']     = null;
+        }
 
         return $values;
+    }
+
+    /** True when the posted consent switch is ON but no source was given — the save is refused on «woher». */
+    public static function consentWithoutSource(array $body): bool
+    {
+        return array_key_exists(self::CONSENT_SWITCH, $body) && self::checked($body[self::CONSENT_SWITCH])
+            && (string) (self::contactValues($body)['newsletter_consent_source'] ?? '') === '';
+    }
+
+    /**
+     * A posted switch / checkbox as on or off: core.js posts a boolean, a plain form the field's value
+     * (`1`) or the hidden fallback before it (`0`).
+     */
+    public static function checked(mixed $value): bool
+    {
+        return $value === true || $value === 1 || $value === '1' || $value === 'on' || $value === 'true';
     }
 
     /** A posted `datetime-local` value (`Y-m-d\TH:i`, seconds tolerated and dropped) as the minute it names, or null. */

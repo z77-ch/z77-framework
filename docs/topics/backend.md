@@ -288,7 +288,8 @@ final class ClientFiguresDashboard implements DashboardContributor   // a projec
 | `toggleDebugAction` | POST | Toggles DEBUG by creating/deleting `var/state/debug.flag` (release-local since ADR-035 — the staging door can be in debug mode while production is not) (see [`bootstrap.md`](bootstrap.md)), then clears APCu + PageCache + the generated PHP directories so stale entries from the previous DEBUG state cannot be served (Doctrine compiles its metadata to files only when DEBUG is off — ADR-039 decision 11). |
 | `toggleNoindexAction` | POST | Toggles the site-wide crawl block by creating/deleting `var/state/noindex.flag` (release-local since ADR-035 — `next` can carry `noindex` without taking production out of the index) (constant `SEO_NOINDEX`, see [`bootstrap.md`](bootstrap.md) / [`metadata.md`](metadata.md) SEO-NOINDEX-001), then clears APCu + PageCache so cached frontend pages re-render with/without the `robots` meta. Returns `data.noindex`. |
 | `toggleDebugAction` (min-check) | — | On switching debug OFF it additionally scans all module-level `layoutConfig` JS entries for missing `.min.js` variants and flashes the admin the list (JS-MIN-FALLBACK-001, see [`stylesheet.md`](stylesheet.md)). |
-| `savePreferencesAction` | POST | Persists the appearance fields into `UserPreferences` on the `BackendUser` JSON — starts from the stored preferences so fields owned elsewhere (e.g. `partial_labels`, PARTIAL-LABELS-002) survive. |
+| `savePreferencesAction` | POST | Persists the appearance fields into `UserPreferences` on the `BackendUser` JSON — starts from the stored preferences so fields owned elsewhere (e.g. `partial_labels`, PARTIAL-LABELS-002, `list_columns`) survive. |
+| `saveListColumnsAction` | POST (page, `#[Csrf]`) | The column chooser «Spalten» of a standard list (kernel `partials/listColumns`, listing.md, table rule 7): stores the user's hidden column ids of ONE list in `UserPreferences` `list_columns` (or removes them — `reset`), then 303 back to the list (`return`, a local path below `/backend/`). EDITOR like `savePreferencesAction` (backendConfig) — every backend user chooses his own columns. A plain form POST, no JavaScript (2026-12-08, list-columns C1). |
 
 The former `togglePartialLabelsAction` (global `partial-labels.flag`) was removed
 2026-07-18 — the partial-label overlay is now a per-user preference toggled in the
@@ -296,7 +297,7 @@ frontend admin overlay (see [`view-layer.md`](view-layer.md) partial labels).
 
 ## user preferences
 
-`UserPreferences` is a value object (`palette`, `dark_mode`, `font_scale`, `partial_labels` — the latter a per-viewArea map for the partial-label overlay, see [`view-layer.md`](view-layer.md)). Stored in `BackendUser::$preferences` (serialized via `#[Entity]` to `backendUsers.json`). `CurrentUserService` provides per-request caching — `BackendUser` is loaded once and reused. Controllers MUST NOT load `BackendUser` directly for preferences. A controller updating preferences MUST start from `getPreferences()` and set only its own fields — building a fresh `UserPreferences` from request data drops fields owned by other surfaces.
+`UserPreferences` is a value object (`palette`, `dark_mode`, `font_scale`, `partial_labels` — the latter a per-viewArea map for the partial-label overlay, see [`view-layer.md`](view-layer.md) —, `content_edit`, and `list_columns` — list id → the column ids the user HIDES in that standard list, deviation-only: no key = no choice; at most 40 ids per list, 100 lists; written by `saveListColumnsAction`, read by `Listing\ColumnChoice::apply()`, listing.md). Stored in `BackendUser::$preferences` (serialized via `#[Entity]` to `backendUsers.json`). `CurrentUserService` provides per-request caching — `BackendUser` is loaded once and reused. Controllers MUST NOT load `BackendUser` directly for preferences. A controller updating preferences MUST start from `getPreferences()` and set only its own fields — building a fresh `UserPreferences` from request data drops fields owned by other surfaces.
 
 ```php
 // BackendAbstractController::html() auto-injects three context vars:
@@ -312,7 +313,7 @@ $context['beTheme']         = $context['userPreferences']->isDarkMode() ? 'dark'
 
 | Component | Role |
 |---|---|
-| `UserPreferences` (value object) | `palette` + `dark_mode` + `font_scale` + `partial_labels` + `toArray()` |
+| `UserPreferences` (value object) | `palette` + `dark_mode` + `font_scale` + `partial_labels` + `content_edit` + `list_columns` + `toArray()` |
 | `BackendUser::$preferences` | array field, serialized via `#[Entity]` |
 | `CurrentUserService` | per-request cache for `BackendUser`; owns `getPreferences()` + `savePreferences()` |
 | `Palettes::all()` | catalog of selectable palettes (id + display name + accent for the picker buttons) |
@@ -321,6 +322,7 @@ $context['beTheme']         = $context['userPreferences']->isDarkMode() ? 'dark'
 | `_colors.scss` | single source of truth for palette + theme token values (`[data-be-palette="..."]` / `[data-be-theme="dark"]` selectors) |
 | `appearance.js` | live palette/dark toggle and the font-size slider (85–115 %, step 5, default 100 on a 16px root — `UserPreferences::FONT_SCALE_MIN/MAX` clamps on read and write, [`css-backend.md`](css-backend.md) FONT-SCALE-LINEAR-001 / FONT-FLAT-001); sets `<html>` data-attributes (instant switch) + POSTs to save endpoint |
 | `SystemController::savePreferencesAction()` | persists `UserPreferences` via `CurrentUserService::savePreferences()` |
+| `SystemController::saveListColumnsAction()` | persists one list's column choice (`list_columns`) the same way — the page-mode POST of `partials/listColumns` |
 
 ## clear-cache flow
 

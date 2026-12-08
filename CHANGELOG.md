@@ -16,6 +16,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **kernel / module-backend:** the column chooser «Spalten» of the standard lists — each backend
+  user chooses per list which columns he sees; the choice is stored with his account. First list:
+  Debitoren (offene Posten); «Re-Nr.» and «Name» always stay, a chosen set scrolls sideways
+  instead of dropping columns on a desktop.
+
 - **module-newsletter:** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren»)
   anonymises the recipient rows of every newsletter whose send ended more than 12 months ago — the
   counts stay, address, name and values go, their links open nothing. Ships without a schedule:
