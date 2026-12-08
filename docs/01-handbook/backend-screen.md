@@ -181,8 +181,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   7. **The columns are the user's choice.** Every standard list offers «Spalten» in its header,
      beside «Zurücksetzen»: one checkbox per data column. Each user chooses per list which columns
      he sees; the choice is stored with his account and rendered by the server — it follows him to
-     every computer. Always shown, and listed as fixed: the leading cells (rule 5) and the column
-     that identifies the row (the name; the number of a document). A list at rest shows its
+     every computer. Always shown: the leading cells (rule 5 — not offered at all, they are no data
+     column) and the column that identifies the row (the name; the number of a document — listed
+     as fixed, greyed). A list at rest shows its
      default set and drops columns by width; a chosen set is shown as chosen — on a desktop
      nothing drops from it and a list wider than its pane scrolls sideways; only on a phone it
      still drops to its essentials. «Standard wiederherstellen» returns to the default set. Hiding

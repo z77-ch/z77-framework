@@ -3,7 +3,8 @@
  * Help for the Faktura-Journal (ADR-048, HELP-003: «Hilfe» at the right end of the toolbar; in the
  * window «Journal verbuchen» its title bar — the window has no field of its own) — a general part,
  * then one section per search field of the list (`data-help-field` = the field's key): F1 in a
- * search field jumps to its section.
+ * search field jumps to its section. «Spalten» (the user's own columns, table rule 7) in one
+ * paragraph, explained once in `Backend/Guide/lists.help`.
  */
 ?>
 <h3>Faktura-Journal</h3>
@@ -13,6 +14,8 @@
     <li><strong>Im Journal</strong> — die fakturierten, noch nicht verbuchten Dokumente, nach Nummer. Oben steht, wie viele es sind und was sie zusammen ausmachen; unten die Summen je MWST-Code und das Total (Gutschriften zählen negativ). Das Schloss am Zeilenanfang öffnet das Dokument im Fenster.</li>
     <li><strong>Verbuchte Journale</strong> — jedes «Journal verbuchen» mit Datum, wer, wie viele Dokumente, Nummern und Total; das Drucksymbol öffnet seine Journalliste.</li>
 </ul>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; jeder Reiter hat seine eigene Auswahl. <strong>Nr.</strong>, <strong>Kunde</strong> und <strong>Hinweis</strong> (dort steht «Neu fakturieren nötig») bleiben immer, bei den verbuchten Journalen <strong>Verbucht</strong>. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <h4>Journal drucken und prüfen</h4>
 <p><strong>Journal drucken</strong> öffnet die Journalliste als PDF: alle Dokumente mit Netto, MWST, Total und ID, die Summen je MWST-Code und die Buchungen, die das Verbuchen erzeugt (summiert je Konto).</p>
 <h4>Journal verbuchen</h4>

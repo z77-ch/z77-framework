@@ -9,6 +9,9 @@
  *     Faktura-Journal — ADR-054), a lock once its invoice is posted, in a locked phase (closed,
  *     cancelled — D7) or deleted;
  *   - every searchable cell is a `<label for>` of its column's search field;
+ *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column
+ *     choice («Spalten», table rule 7); `$definition` is the chosen one (`ColumnChoice::apply()`);
+ *     the leading cells, «Nr.» and «Kunde» are fixed;
  *   - Betrag: the gross total the last save stored from debtor's preview (D11), «–» when the
  *     preview refused the order as it stood;
  *   - Rechnung: the booked invoice's number, its own column (searched, sorted — owner 2026-10-22)
@@ -42,14 +45,26 @@ $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'ba
                         <?php endif; ?>
                         <a class="be-list__cell be-list__state be-list__state--<?= $editable ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($stateText) ?>" title="<?= e($stateText) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $editable ? 'edit' : 'lock' ?>"/></svg></a>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($order->documentNumber()) ?></label>
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>" data-priority="3"><?= e($order->getOrderDate()->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_service')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_service')) ?>" data-priority="2"<?= $order->getServiceTo() !== null ? ' title="bis ' . e($order->getServiceTo()->format('d.m.Y')) . '"' : '' ?>><?= $order->getServiceFrom() !== null ? e($order->getServiceFrom()->format('d.m.Y')) . ($order->getServiceTo() !== null ? ' …' : '') : '' ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e($order->getContact()->displayName()) ?></label>
+                        <?php if ($definition->shows('f_subject')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-priority="2"><?= e($order->getSubject()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_status')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_status')) ?>" data-priority="2"><?= e($status?->getLabel() ?? $order->getStatusCode()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_invoice')): ?>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_invoice')) ?>" data-priority="2"><?= $order->getInvoice()?->getNumber() !== null ? e((string) $order->getInvoice()->getNumber()) : '' ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $order->getTotalGross() !== null ? e(AmountFormat::of($order->getTotalGross())) : '<span class="be-list__cell--muted" title="Vor dem Fakturieren zu beheben — im Auftrag sichtbar">–</span>' ?></label>
-                        <?php if (OrderListing::showsPayment($view)): ?>
+                        <?php endif; ?>
+                        <?php if (OrderListing::showsPayment($view) && $definition->shows('payment')): ?>
                         <span class="be-list__cell"><?php if ($payment !== null): ?><span class="badge <?= e($badges[$payment->status] ?? 'badge--muted') ?>"><?= e($payment->label()) ?></span><?php elseif ($order->getInvoice()?->isInJournal()): ?><span class="badge badge--warning" title="Rechnung fakturiert, im Faktura-Journal — noch nicht verbucht, noch nicht zahlbar">nicht verbucht</span><?php endif; ?></span>
                         <?php endif; ?>
                     </div>

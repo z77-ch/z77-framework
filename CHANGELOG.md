@@ -21,6 +21,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   Debitoren (offene Posten); «Re-Nr.» and «Name» always stay, a chosen set scrolls sideways
   instead of dropping columns on a desktop.
 
+- **module-debtor / module-order / module-article:** «Spalten» also on Rechnungen (one choice for
+  every tab), the Faktura-Journal (each tab its own), Aufträge (one choice for every tab),
+  Auftragsstatus and Artikel. Always shown: the number and the name of the row, «Hinweis» in the
+  Faktura-Journal; the switch «Aktiv» leads the row and is no column of «Spalten».
+
 - **module-newsletter:** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren»)
   anonymises the recipient rows of every newsletter whose send ended more than 12 months ago — the
   counts stay, address, name and values go, their links open nothing. Ships without a schedule:
@@ -342,6 +347,12 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   step at the end of Finanzen — move it in Webseiten › Navigation if wanted.
 
 ### Changed
+
+- **module-article / module-order / module-creditor / module-financial / module-receipt:** the
+  switch «Aktiv» stands at the start of the row, directly left of the pencil — in Artikel,
+  Auftragsstatus, Kreditoren, Bankkonten, Belegvorlagen and Zahlungsarten, as in Kontakte and
+  Adresstypen (it was the last column). The lists with a tree (Warengruppen, Kontenplan, MWST-Codes
+  and the others) already had it there.
 
 - **module-order:** Aufträge — the open Faktura-Journal stands as a box at the top of the list in
   «Termin» and «Geliefert»: «Faktura-Journal», «1 Rechnung nicht verbucht», «→», the whole box a

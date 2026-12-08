@@ -17,6 +17,7 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Services\JournalRefusedException,
     Z77\Module\Debtor\Services\LockConflict,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
@@ -84,7 +85,8 @@ trait InvoiceJournalControllerTrait
         $request    = DI::getRequest();
         $fetch      = ListDefinition::isFetch($request);
         $currency   = DebtorCurrency::base();
-        $definition = InvoiceJournalListing::definition($currency);
+        // The user's column choice («Spalten», table rule 7) — each tab is its own list with its own choice.
+        $definition = ColumnChoice::apply(InvoiceJournalListing::definition($currency));
         $state      = $definition->readRequest($request);
         $view       = $state->extra('view');
         $totals     = $this->journalService()->totals();
@@ -98,7 +100,7 @@ trait InvoiceJournalControllerTrait
             'fmt'          => static fn(?Money $m) => AmountFormat::of($m),
         ];
         if ($view === InvoiceJournalListing::VIEW_POSTED) {
-            $posted       = InvoiceJournalListing::postedDefinition();
+            $posted       = ColumnChoice::apply(InvoiceJournalListing::postedDefinition());
             $postedState  = $posted->readRequest($request);
             $total        = $this->journalService()->countProtocols();
             $paging       = $postedState->paging($total);

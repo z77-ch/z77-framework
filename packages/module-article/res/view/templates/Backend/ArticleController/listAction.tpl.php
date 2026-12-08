@@ -4,7 +4,9 @@
  * search form are the kernel's partials over {@see \Z77\Module\Article\Ui\ArticleListing}, the
  * rows are `_row` — the same partial the switch answers with in place (FETCH-ROW-001). The whole
  * list is a FETCH REGION (`article-find-list`): sort / page / search reload only this part, and
- * a save in the article window reloads it (`refresh-region`). No CSS and no JavaScript of its own.
+ * a save in the article window reloads it (`refresh-region`). «Spalten» (`partials/listColumns`, table
+ * rule 7, list-columns-bauplan C2) at the header's left; `$definition` is the user's chosen one
+ * (`ColumnChoice::apply()`), handed to `_row`. No CSS and no JavaScript of its own.
  *
  * @var list<\Z77\Module\Article\Entities\Product> $products
  * @var array<int, array{variant: ?\Z77\Module\Article\Entities\Variant, price: ?\Z77\Module\Article\Entities\Price, path: string}> $rows
@@ -22,6 +24,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <h2 class="be-list__section-title">Artikel<?php if ($group !== null): ?> <small class="be-list__cell--muted">· <?= e($tree->path($group)) ?><?= $tree->childCount($group) > 0 ? " mit Untergruppen" : "" ?></small><?php endif; ?></h2>
             <span class="be-list__section-badge" title="Artikel"><?= $paging->total ?></span>

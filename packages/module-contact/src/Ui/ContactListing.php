@@ -11,8 +11,8 @@ use Z77\Shared\Listing\Parsers;
 
 /**
  * «Kontakte» as a standard list (listing.md; backend-screen.md §4 «The table rule»;
- * ui-patterns-bauplan K1, owner 2026-12-08): «Aktiv» switch · ⋮ (the row's actions — several
- * until K3 makes the pencil the one) · Name (search, sort; the contact person / the company muted
+ * ui-patterns-bauplan K1, owner 2026-12-08): «Aktiv» switch · the pencil (the row's one action, it
+ * opens the contact dialog — K3) · Name (search, sort; the contact person / the company muted
  * beside it) · Ort (search over the MAIN address — not sorted: a contact may hold several main
  * addresses, owner open point 7) · E-Mail (search) · Telefon (search). Sorted by name, 50 per
  * page. No search field: searching is per column (table rule 4).
@@ -39,7 +39,7 @@ final class ContactListing
     {
         return new ListDefinition(self::ID, [
             Column::plain('Aktiv', '3.5rem'),
-            Column::slot('Aktionen'),
+            Column::slot('Bearbeiten'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
             Column::search('f_city', 'Ort', 'minmax(8rem, 1fr)', null, Parsers::text()),
             Column::search('f_email', 'E-Mail', 'minmax(10rem, 1.4fr)', null, Parsers::text(), priority: '2'),

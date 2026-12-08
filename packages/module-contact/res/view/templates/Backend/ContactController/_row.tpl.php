@@ -9,8 +9,10 @@
  *
  *   - «Aktiv»: the inline switch (`data-fetch-toggle`) in a LEFT-aligned leading cell — a
  *     deactivated contact is no longer offered for new documents; there is no delete;
- *   - ⋮ — the row has SEVERAL actions until K3 (edit, add an address, the addresses): it opens the
- *     «Aktionen» dialog as before (LIST-ACTIONS-HUB-001; K3 makes the pencil the one action);
+ *   - the pencil — the row's ONE action (table rule 5c, ui-patterns K3): it opens the contact
+ *     dialog, which holds everything (the addresses as cards); a modal dialog, not a window — the
+ *     contact's topic doc says so (contact.md, owner 2026-12-08: closing returns to the exact
+ *     place, a save refills only the row). The «Aktionen» dialog behind ⋮ is gone;
  *   - the data cells are `<label for>` of their column's search: Name (the company of an
  *     organisation with its contact person muted, a person with the company muted — named by
  *     `be-list__cell--name`, the cell an inactive row strikes through under «Alle»), Ort (zip and
@@ -39,8 +41,9 @@ $place           = ContactListing::place($links ?? []);
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
                             </label>
                         </span>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen — ' . $contact->displayName()) ?>"
-                                data-fetch-get="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
+                        <button type="button" class="be-list__cell be-list__state be-list__state--editable"
+                                data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= $id ?>"
+                                aria-label="<?= e('Kontakt «' . $contact->displayName() . '» bearbeiten') ?>" title="Bearbeiten"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></button>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($name) ?><?php if ($beside !== ''): ?> <span class="be-list__cell--muted"><?= e($beside) ?></span><?php endif; ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_city')) ?>" data-field="place"><?= e($place) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-priority="2" data-field="email"><?= e($contact->getEmail()) ?></label>

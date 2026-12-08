@@ -35,6 +35,7 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Services\LockConflict,
     Z77\Module\Debtor\Services\PaymentService,
     Z77\Module\Debtor\Services\SubjectLabelDefaults,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Module\Mandator\Services\LedgerAccountCheck,
     Z77\Module\Debtor\Accounting\AccountingGateways,
@@ -249,7 +250,9 @@ trait InvoiceControllerTrait
         $selectable = !in_array($request->getGetParameter('view'), [InvoiceSearch::VIEW_ISSUED, InvoiceSearch::VIEW_FINAL, InvoiceSearch::VIEW_CREDIT, InvoiceSearch::VIEW_REPLACED, InvoiceSearch::VIEW_DELETED], true);
         // «Verbucht»: the booked documents say when, how much and through which payment target they were paid (owner 2026-11-19).
         $payments   = $request->getGetParameter('view') === InvoiceSearch::VIEW_FINAL;
-        $definition = InvoiceListing::definition(DebtorCurrency::base(), $selectable, $payments);
+        // The user's column choice («Spalten», table rule 7) — ONE for every view tab (Q4): the request
+        // works with the chosen definition, a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(InvoiceListing::definition(DebtorCurrency::base(), $selectable, $payments));
         $state      = $definition->readRequest($request);
         $search     = InvoiceListing::search($state);
         $total      = $this->invoices()->countSearch($search);

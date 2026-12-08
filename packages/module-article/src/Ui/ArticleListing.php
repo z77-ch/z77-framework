@@ -9,10 +9,10 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * The article list as a standard list (listing.md, plan §9.5): state icon · Nr. · Name ·
- * Warengruppe · Einheit · Preis · MWST · Konto · Bestand · Aktiv (the switch). Nr., Name, MWST and
- * Konto search in the database (number and name as a part, code and account exact); Nr. and Name
- * sort; sorted by number A–Z, 50 per page. The price shown is the one valid today — a column of
+ * The article list as a standard list (listing.md, plan §9.5): «Aktiv» (the switch, a leading cell —
+ * table rule 5b, owner 2026-12-08) · state icon · Nr. · Name · Warengruppe · Einheit · Preis · MWST ·
+ * Konto · Bestand. Nr., Name, MWST and Konto search in the database (number and name as a part,
+ * code and account exact); Nr. and Name sort; sorted by number A–Z, 50 per page. The price shown is the one valid today — a column of
  * the price HISTORY, so it neither sorts nor searches. The «Warengruppe» column shows the path of
  * the article's group.
  *
@@ -20,6 +20,13 @@ use Z77\Shared\Listing\Parsers;
  * articles including sub-groups»): its allowed values are the ids of the tree — '' (all) first —,
  * chosen in the toolbar (`groupPicker`, the shared tree picker — owner 2026-10-18); the repository gets
  * the group WITH its sub-groups ({@see ProductGroupTree::subtreeIds()}).
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08):
+ * «Nr.» and «Bezeichnung» identify the article — both FIXED; «Aktiv» is the row's switch, a leading
+ * cell (table rule 5b) — no column of the chooser at all (no id, not fixed). «Warengruppe»
+ * (`group_path` — never `group`: that is the filter's key, which hiding the column would drop from
+ * the address), «Einheit», «Preis», «MWST», «Konto» and «Bestand» are choosable. The list action and the row answer of a save or a switch render with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class ArticleListing
 {
@@ -31,16 +38,16 @@ final class ArticleListing
     public static function definition(array $groupIds = []): ListDefinition
     {
         return new ListDefinition(self::ID, [
+            Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::search('f_number', 'Nr.', '7rem', 'number', Parsers::text()),
-            Column::search('f_name', 'Bezeichnung', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
-            Column::plain('Warengruppe', 'minmax(8rem, 1fr)', priority: '3'),
-            Column::plain('Einheit', '4.5rem', priority: '2'),
-            Column::plain('Preis', '8rem', numeric: true),
+            Column::search('f_number', 'Nr.', '7rem', 'number', Parsers::text(), fixed: true),
+            Column::search('f_name', 'Bezeichnung', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            Column::plain('Warengruppe', 'minmax(8rem, 1fr)', priority: '3', id: 'group_path'),
+            Column::plain('Einheit', '4.5rem', priority: '2', id: 'unit'),
+            Column::plain('Preis', '8rem', numeric: true, id: 'price'),
             Column::search('f_tax', 'MWST', '4.5rem', null, Parsers::text(), priority: '3'),
             Column::search('f_account', 'Konto', '5rem', null, Parsers::text(), priority: '3'),
-            Column::plain('Bestand', '4.5rem', priority: '2'),
-            Column::plain('Aktiv', '3.5rem'),
+            Column::plain('Bestand', '4.5rem', priority: '2', id: 'stock'),
         ], 'number', self::LIMIT, [
             'group' => array_merge([''], array_map('strval', $groupIds)),
         ]);

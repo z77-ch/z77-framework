@@ -162,4 +162,34 @@ class Address
 
         return $line;
     }
+
+    /**
+     * The address as it is written on a letter, line by line — the address card of the contact
+     * dialog (ui-patterns K3): the salutation on its own line, title + first name + name, the
+     * address row (c/o, department), street + house number, zip + city, and the country as its
+     * ISO code on a line of its own only when it is not $homeCountry. Empty parts leave no empty
+     * line. The same shape as debtor's `AddressSnapshot::lines()` (the printed block of a
+     * document); contact cannot call that one — debtor depends on contact, not the other way.
+     *
+     * @return list<string>
+     */
+    public function lines(string $homeCountry = 'CH'): array
+    {
+        $lines = [
+            $this->salutation,
+            trim($this->title . ' ' . $this->firstName . ' ' . $this->name),
+            $this->addressRow,
+            trim($this->street . ' ' . $this->houseNo),
+            trim($this->zip . ' ' . $this->city),
+            $this->country !== '' && $this->country !== mb_strtoupper($homeCountry) ? $this->country : '',
+        ];
+
+        return array_values(array_filter(array_map(static fn(string $l) => trim((string) preg_replace('/\s+/', ' ', $l)), $lines), static fn(string $l) => $l !== ''));
+    }
+
+    /** E-mail and phone of the address as one line — «info@muster.ch · 044 123 45 67», '' without either. */
+    public function contactLine(): string
+    {
+        return implode(' · ', array_filter([$this->email, $this->phone], static fn(string $p) => $p !== ''));
+    }
 }

@@ -14,6 +14,9 @@
  *     exception 2), the confirmation names the count;
  *   - the whole list is a FETCH REGION (`order-find-list`): sort / page / search reload only this
  *     part, and a save in a window opened from here reloads it (`refresh-region`);
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C2) at the header's left:
+ *     the user chooses his columns — ONE choice for every tab (Q4); `$definition` is the chosen one
+ *     (`ColumnChoice::apply()`), handed to `_row`, which wraps every choosable cell in `shows()`;
  *   - no section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001) —
  *     the card keeps the name as its region label;
  *   - in the bookable phases the open Faktura-Journal stands as the STEP box at the top of the card
@@ -43,6 +46,7 @@ $selectable = OrderListing::isSelectable($view);
         <?= $this->partial('partials/listStep', $journalStep, 'Z77\\Shared') ?>
         <?php endif; ?>
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span class="be-list__section-badge" title="Aufträge"><?= $paging->total ?></span>
         </div>

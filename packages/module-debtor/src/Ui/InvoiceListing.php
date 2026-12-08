@@ -15,6 +15,12 @@ use Z77\Shared\Listing\Parsers;
  * first, 50 per page. The invoicing view leads with the selection checkbox
  * of «Fakturieren …» (owner 2026-10-23; «Buchungsdruck …» since 2026-10-10); a draft shows «Entwurf» in «Nr.»
  * — it has no number until it is booked.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08):
+ * «Nr.» and «Name» identify the document and are FIXED; «Datum», «Fällig» (`due`), «Betrag» and
+ * the three payment columns of «Verbucht» (`paid_on`, `paid`, `target`) are choosable. ONE choice
+ * for every view tab (Q4): a column hidden in «Verbucht» is hidden wherever it exists. The
+ * controller renders with `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class InvoiceListing
 {
@@ -28,18 +34,18 @@ final class InvoiceListing
         $columns = $selectable ? [Column::slot('Auswahl')] : [];
         $columns = array_merge($columns, [
             Column::slot('Status'),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
-            Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
-            Column::plain('Fällig', '6.5rem', priority: '2'),
+            Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            Column::plain('Fällig', '6.5rem', priority: '2', id: 'due'),
             Column::search('f_amount', 'Betrag', '8rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
         ]);
         if ($payments) {
             // Shown, not searched (read per page — `InvoiceRepository::paymentFactsOf()`); the open-item list «Debitoren» searches «Bezahlt am».
             $columns = array_merge($columns, [
-                Column::plain('Bezahlt am', '9.5rem'),
-                Column::plain('Zahlbetrag', '7rem', numeric: true, priority: '2'),
-                Column::plain('Zahlziel', '5rem', priority: '3'),
+                Column::plain('Bezahlt am', '9.5rem', id: 'paid_on'),
+                Column::plain('Zahlbetrag', '7rem', numeric: true, priority: '2', id: 'paid'),
+                Column::plain('Zahlziel', '5rem', priority: '3', id: 'target'),
             ]);
         }
 

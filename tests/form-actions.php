@@ -172,8 +172,10 @@ foreach (array_merge($asDialog, $badTrigger) as $file) {
 }
 $job = (string) file_get_contents($pkg . 'module-backend/res/view/templates/Service/JobController/actions.tpl.php');
 check('the job menu keeps «Jetzt starten» as its small data-fetch-post form', preg_match('/<form class="be-menu__form" role="none" data-fetch-post="\/backend\/service\/job\/run">.*?type="submit" class="be-menu__item"/s', $job) === 1);
-check('contact and VAT hubs stay dialogs until the owner decides (addresses / rates inside)',
-    str_contains((string) file_get_contents($pkg . 'module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'), '/actions?id=')
+check('the VAT hub stays a dialog until the owner decides (rates inside); the contact hub is gone — its row\'s pencil opens the contact dialog (ui-patterns K3)',
+    !str_contains((string) file_get_contents($pkg . 'module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'), '/actions?id=')
+    && str_contains((string) file_get_contents($pkg . 'module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'), '/edit?id=')
+    && !is_file($pkg . 'module-contact/res/view/templates/Backend/ContactController/actions.tpl.php')
     && preg_match('/data-fetch-get="[^"]*\/actions\?id=/', (string) file_get_contents($pkg . 'module-vat/res/view/templates/Backend/TaxCodeController/_row.tpl.php')) === 1);
 $menuScss = (string) file_get_contents($pkg . 'module-backend/res/scss/components/_menu.scss');
 check('_menu.scss: the fixed box above the windows, the card, the danger item; compiled into base.scss',

@@ -4350,6 +4350,80 @@ check('U13c the chooser in the header (`partials/listColumns`, before the totals
     && $u13AllCtx['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $u13Every) === 12 && !str_contains($u13Every, '--drop-wide')
     && preg_match('/>Spalten <span aria-hidden="true">/', $u13Every) === 1 && str_contains($u13Every, 'name="reset"'));
 
+// list-columns-bauplan stage C2 (owner 2026-12-08): the documents and the Faktura-Journal offer «Spalten» too.
+echo "U14. Rechnungen and Faktura-Journal: the column chooser «Spalten» (C2)\n";
+/** A signed-in user with the stored choices $lists (list id → hidden ids) — after $useRequest (a fresh wiring). */
+$u14User = function (array $lists): void {
+    DI::getInstance()->set('CurrentUserService', fn() => new class($lists) {
+        public function __construct(private array $lists) {}
+        public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences
+        {
+            return new \Z77\Shared\ValueObjects\UserPreferences($this->lists === [] ? [] : ['list_columns' => $this->lists]);
+        }
+    }, true);
+};
+$u14JournalHost = function () {
+    return new class {
+        use \Z77\Module\Debtor\Ui\InvoiceJournalControllerTrait { listAction as public; }
+        public array $context = [];
+        public object $layoutManager;
+        public object $help;
+        public function __construct()
+        {
+            $this->help = new \Z77\Core\Services\HelpService();
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+        }
+        protected function em() { return DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        private function journalService(): \Z77\Module\Debtor\Services\JournalPostingService { return new \Z77\Module\Debtor\Services\JournalPostingService($this->em(), 'buchhalter'); }
+    };
+};
+/** Renders the documents (`invoice`) or the journal (`journal`) for $get with the stored choices $lists: [context, html, heads, cells, rows]. */
+$u14Render = function (string $screen, array $get, array $lists) use ($useRequest, $u14User, $invoiceHost, $u14JournalHost, $renderer): array {
+    $useRequest($get);
+    $u14User($lists);
+    $host = $screen === 'invoice' ? $invoiceHost() : $u14JournalHost();
+    $host->listAction();
+    $html = $renderer->partial($screen === 'invoice' ? 'Backend/InvoiceController/listAction' : 'Backend/InvoiceJournalController/listAction', $host->context);
+    $rows = $screen === 'invoice' || ($get['view'] ?? '') !== 'posted' ? substr_count($html, 'data-invoice-id=') : substr_count($html, 'data-journal-posting=');
+    $list = explode('data-journal-totals', $html)[0];   // the journal's VAT totals under the list are a table of their own
+    return [$host->context, $html, preg_match_all('/class="be-list__col[ "]/', $list), preg_match_all('/class="be-list__cell[ "]/', $list), $rows];
+};
+$u14Invoice = [\Z77\Module\Debtor\Ui\InvoiceListing::ID => ['f_date', 'paid', 'target', 'f_nr', 'gone']];
+[$u14Ctx, $u14Html, $u14Heads, $u14Cells, $u14Rows] = $u14Render('invoice', ['view' => 'final', 'f_date' => '2026', 'sort' => 'date'], $u14Invoice);
+$u14Def = $u14Ctx['definition'];
+check('U14a «Rechnungen», tab «Verbucht», with a hidden set (Datum, Zahlbetrag, Zahlziel; a fixed «Nr.» and an unknown id ignored): head and every row carry the same six cells (state icon · Nr. · Name · Fällig · Betrag · Bezahlt am), the hidden columns have no head, no cell, no search; the search and the sort of the hidden «Datum» end; «Spalten (5 von 8)» before «Zurücksetzen», «Nr.» and «Name» ticked and disabled',
+    $u14Def->isChosen() && !$u14Def->shows('f_date') && !$u14Def->shows('paid') && !$u14Def->shows('target') && $u14Def->shows('f_nr') && $u14Def->shows('paid_on') && count($u14Def->columns()) === 6
+    && $u14Rows > 0 && $u14Rows === min(50, $u14Ctx['paging']->total) && $u14Heads === 6 && $u14Cells === $u14Rows * 6
+    && !str_contains($u14Html, 'data-payment-paid') && !str_contains($u14Html, 'data-payment-target') && str_contains($u14Html, 'data-payment-state=')
+    && !str_contains($u14Html, 'id="invoice-find-f_date"') && $u14Ctx['state']->value('f_date') === '' && $u14Ctx['state']->sort === 'number'
+    && str_contains($u14Html, '>Spalten (5 von 8) <span') && substr_count($u14Html, ' checked disabled>') === 2 && str_contains($u14Html, 'name="list" value="invoice-find"')
+    && strpos($u14Html, 'popovertarget="invoice-find-columns"') < strpos($u14Html, 'be-list__section-badge'),
+    json_encode([$u14Rows, $u14Heads, $u14Cells]));
+[$u14ICtx, $u14IHtml, $u14IHeads] = $u14Render('invoice', ['view' => 'invoicing'], $u14Invoice);
+[, $u14None] = $u14Render('invoice', ['view' => 'final'], []);
+check('U14b ONE choice for every tab (Q4): «In Fakturierung» hides the same «Datum» (selection · state · Nr. · Name · Fällig · Betrag = six heads), offers only its own three choosable columns (`offered[]`) — the hidden «Zahlbetrag» / «Zahlziel» of «Verbucht» stay stored by the endpoint (`merge()`); without a choice «Verbucht» shows all nine columns and the plain «Spalten»',
+    $u14IHeads === 6 && !$u14ICtx['definition']->shows('f_date') && substr_count($u14IHtml, 'name="offered[]"') === 3 && str_contains($u14IHtml, '>Spalten (4 von 5) <span')
+    && preg_match_all('/class="be-list__col[ "]/', $u14None) === 9 && preg_match('/>Spalten <span aria-hidden="true">/', $u14None) === 1 && !str_contains($u14None, 'name="reset"'));
+$u14Journal = [\Z77\Module\Debtor\Ui\InvoiceJournalListing::ID => ['subject', 'stamp', 'issued'], \Z77\Module\Debtor\Ui\InvoiceJournalListing::POSTED_ID => ['count', 'numbers']];
+[$u14JCtx, $u14JHtml, $u14JHeads, $u14JCells, $u14JRows] = $u14Render('journal', [], $u14Journal);
+[$u14PCtx, $u14PHtml, $u14PHeads, $u14PCells, $u14PRows] = $u14Render('journal', ['view' => 'posted'], $u14Journal);
+[, $u14JNone, $u14JNoneHeads] = $u14Render('journal', [], []);
+check('U14c the Faktura-Journal — two tabs, two lists, each its own choice: «Im Journal» without Betreff, ID, Fakturiert has eight heads and eight cells per row, «Nr.», «Kunde» and «Hinweis» fixed (three ticked and disabled — «Neu fakturieren nötig» is never hidden); «Verbuchte Journale» without Dokumente / Nummern four heads and cells, «Verbucht» fixed; without a choice eleven heads',
+    $u14JCtx['definition']->id === 'invoice-journal-find' && $u14JHeads === 8 && $u14JCells === $u14JRows * 8 && substr_count($u14JHtml, ' checked disabled>') === 3
+    && str_contains($u14JHtml, '>Spalten (7 von 10) <span') && str_contains($u14JHtml, 'name="list" value="invoice-journal-find"')
+    && $u14PCtx['definition']->id === 'invoice-journal-posted' && $u14PHeads === 4 && $u14PCells === $u14PRows * 4 && substr_count($u14PHtml, ' checked disabled>') === 1
+    && str_contains($u14PHtml, '>Spalten (3 von 5) <span') && str_contains($u14PHtml, 'name="list" value="invoice-journal-posted"')
+    && $u14JNoneHeads === 11 && !str_contains($u14JNone, 'name="reset"'),
+    json_encode([$u14JHeads, $u14JCells, $u14JRows, $u14PHeads, $u14PCells, $u14PRows, $u14JNoneHeads]));
+$u14Help    = (string) file_get_contents($package . '/res/view/templates/Backend/InvoiceController/list.help.tpl.php') . (string) file_get_contents($package . '/res/view/templates/Backend/InvoiceJournalController/list.help.tpl.php');
+check('U14d the helps name «Spalten», what stays fixed and that the documents\' choice holds for every tab; the details stay in «Listen bedienen»',
+    substr_count($u14Help, '<h4>Spalten</h4>') === 2 && str_contains($u14Help, 'gilt für alle Reiter') && str_contains($u14Help, 'jeder Reiter hat seine eigene Auswahl')
+    && substr_count($u14Help, 'Listen bedienen') === 2);
+
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');
 check('P3C48 the document screens ship no JavaScript and no inline handler (Rule 7) — twenty templates since the helps of the payment form and the result list (help audit 2026-11-14; eighteen since «Rechnung löschen …», `confirmDelete`, ADR-054 step 6); no module-financial class in debtor but the adapter (the journal is linked by URL)',

@@ -15,6 +15,11 @@
  *     as a WINDOW (ADR-047, `data-window-open`), the href stays for a
  *     ctrl-click and a browser without the script;
  *   - every searchable cell is a `<label for>` of its column's search field;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C2) at the header's
+ *     left: the user chooses his columns — ONE choice for every view (Q4); `$definition` is the
+ *     chosen one (`ColumnChoice::apply()`), so the head, the search form and the tracks follow by
+ *     themselves — this template wraps the cell of every CHOOSABLE column in
+ *     `$definition->shows('…')` (the leading cells, «Nr.» and «Name» are fixed, always rendered);
  *   - in the invoicing view each row carries a checkbox of the form
  *     `#invoice-finalize` (GET to `confirm-finalize`) with the value
  *     `{id}:{version}` — the version THIS row shows, so a document re-issued
@@ -57,6 +62,7 @@ $editableIn = static fn(\Z77\Module\Debtor\Entities\Invoice $d): bool => $d->isD
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= e($views[$view] ?? 'Dokumente') ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span class="be-list__section-badge" title="Dokumente"><?= $paging->total ?></span>
         </div>
@@ -85,10 +91,16 @@ $editableIn = static fn(\Z77\Module\Debtor\Entities\Invoice $d): bool => $d->isD
                         <?php endif; ?>
                         <a class="be-list__cell be-list__state be-list__state--<?= $editableRow ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($states[$docState]) ?>" title="<?= e($states[$docState]) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $editableRow ? 'edit' : 'lock' ?>"/></svg></a>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= $document->isNumbered() ? (int) $document->getNumber() : '<span class="be-list__cell--muted">Entwurf</span>' ?></label>
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>" data-priority="3"><?= e($document->getInvoiceDate()->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e(trim($document->getAddress()->getFirstName() . ' ' . $document->getAddress()->getName())) ?><?= $document->isCreditNote() ? ' <small class="be-list__cell--muted">· zu ' . e($document->getCreditNoteOf()->documentName()) . ($document->isDraft() ? ' · in Fakturierung' : '') . '</small>' : '' ?><?php if (!empty($payments) && (($paymentFacts[$document->getId()] ?? null)?->creditNotes ?? []) !== []): ?> <small class="be-list__cell--muted" data-credit-notes>· Gutschrift <?= e(implode(', ', $paymentFacts[$document->getId()]->creditNotes)) ?></small><?php endif; ?><?= $document->getReplacedBy() !== null ? ' <small class="be-list__cell--muted">· ersetzt durch ' . e($document->getReplacedBy()->documentName()) . '</small>' : '' ?><?= $document->getVoidReason() !== null && $docState === 'deleted' ? ' <small class="be-list__cell--muted">· ' . e($document->getVoidReason()) . '</small>' : '' ?></label>
+                        <?php if ($definition->shows('due')): ?>
                         <span class="be-list__cell" data-priority="2"><?= $document->isCreditNote() ? '' : e($document->getDueDate()->format('d.m.Y')) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e($fmt($document->getGrossTotal())) ?></label>
+                        <?php endif; ?>
                         <?php if (!empty($payments)): ?>
                         <?php
                         // «Bezahlt am» carries the payment STATE (owner 2026-11-19): empty = offen, a date = bezahlt,
@@ -103,9 +115,15 @@ $editableIn = static fn(\Z77\Module\Debtor\Entities\Invoice $d): bool => $d->isD
                             default                                              => '',
                         };
                         ?>
+                        <?php if ($definition->shows('paid_on')): ?>
                         <span class="be-list__cell" data-payment-state="<?= e((string) $pay?->status) ?>" title="<?= e((string) $pay?->label()) ?>"><?= e($payCell) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('paid')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2" data-payment-paid><?= $facts?->paid !== null ? e($fmt($facts->paid)) : '' ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('target')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" data-payment-target><?= e((string) $facts?->targetLabel()) ?></span>
+                        <?php endif; ?>
                         <?php endif; ?>
 
                     </div>

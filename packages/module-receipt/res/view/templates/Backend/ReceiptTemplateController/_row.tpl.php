@@ -4,11 +4,13 @@
  * the in-place answer of the switch (FETCH-ROW-001): the node carries
  * `data-entity="receiptTemplate:<id>"`, the address `FetchResponse::rowTarget()` builds.
  *
+ *   - «Aktiv»: the inline switch (`data-fetch-toggle`) in the LEFT-aligned leading cell
+ *     `be-list__cell--switch`, left of the state icon (table rule 5b, owner 2026-12-08: «der switch gehört links neben das bearbeiten icon»); there is no
+ *     delete (receipts keep the code);
  *   - the state icon opens the template WINDOW (ADR-047; the origin is the list region);
  *   - Symbol (the name of its key, `ReceiptTemplate::ICONS`), Name, Code, Soll (number and name; a
  *     «nur Steuer» template: the input account of its code, «automatisch»), MWST («ohne» = without
- *     VAT, a deliberate choice; «VM · nur Steuer»), Reihenfolge, Belege (receipts carrying it);
- *   - «Aktiv»: the inline switch (`data-fetch-toggle`); there is no delete (receipts keep the code).
+ *     VAT, a deliberate choice; «VM · nur Steuer»), Reihenfolge, Belege (receipts carrying it).
  *
  * @var \Z77\Module\Receipt\Entities\ReceiptTemplate $row
  * @var int $usage
@@ -29,6 +31,13 @@ $taxOnly    = $row->isTaxOnly() && !$row->isWithoutVat();   // «nur Steuer»: S
 ?>
                 <div class="be-list__item" data-entity="receiptTemplate:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
+                        <span class="be-list__cell be-list__cell--switch">
+                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — eine Kachel auf dem Handy' : 'Inaktiv — Belege damit behalten sie' ?>">
+                                <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $row->getLabel()) ?>"
+                                       data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
+                                <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
+                            </label>
+                        </span>
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($state) ?>" title="<?= e($state) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3"><?= e($icon === '' ? 'Standard' : (ReceiptTemplate::ICONS[$icon] ?? $icon)) ?></span>
                         <strong class="be-list__cell be-list__cell--name"><?= e($row->getLabel()) ?><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></strong>
@@ -41,12 +50,5 @@ $taxOnly    = $row->isTaxOnly() && !$row->isWithoutVat();   // «nur Steuer»: S
                         <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $row->isWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($row->getTaxCode() . ($taxOnly ? ' · nur Steuer' : '')) ?></span>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= (int) $usage ?></span>
-                        <span class="be-list__cell be-list__cell--actions">
-                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — eine Kachel auf dem Handy' : 'Inaktiv — Belege damit behalten sie' ?>">
-                                <input type="checkbox" class="be-switch__input" aria-label="Aktiv"
-                                       data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
-                                <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                            </label>
-                        </span>
                     </div>
                 </div>

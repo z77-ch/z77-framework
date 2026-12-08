@@ -24,6 +24,12 @@ use Z77\Shared\Listing\Parsers;
  * order, also one whose status is missing from the master data. **Status** searches the LABELS
  * («Terminauftrag», «geliefert» — owner: «finde alle Aufträge mit Status …»): the matching
  * statuses' codes narrow the tab's codes; the status master data is a handful of rows, read anyway.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08):
+ * «Nr.» and «Kunde» identify the order and are FIXED; the other data columns are choosable
+ * («Zahlung» as `payment`). ONE choice for every tab (Q4): a column hidden in «Fakturiert» is hidden
+ * wherever it exists. The controller renders with `ColumnChoice::apply(definition())`; this
+ * method stays pure.
  */
 final class OrderListing
 {
@@ -64,11 +70,11 @@ final class OrderListing
         $columns = self::isSelectable($view) ? [Column::slot('Auswahl')] : [];
         $columns = array_merge($columns, [
             Column::slot('Öffnen'),
-            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true),
+            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
             // «Leistung von» IS the delivery date of goods (owner 2026-10-16) — «alle Terminaufträge mit Leistung 11.2026».
             Column::search('f_service', 'Leistung', '7.5rem', 'service', Parsers::dateRange(), priority: '2'),
-            Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
+            Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_subject', 'Betreff', 'minmax(8rem, 2fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_status', 'Status', '9rem', null, Parsers::text(), priority: '2'),
             // The booked invoice's number — its own column (owner 2026-10-22), searched and sorted; was a muted add-on of «Zahlung».
@@ -76,7 +82,7 @@ final class OrderListing
             Column::search('f_amount', 'Betrag', '8rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
         ]);
         if (self::showsPayment($view)) {
-            $columns[] = Column::plain('Zahlung', '9rem');
+            $columns[] = Column::plain('Zahlung', '9rem', id: 'payment');
         }
 
         // ListDefinition takes the FIRST allowed value as the default — DEFAULT_VIEW goes in front.

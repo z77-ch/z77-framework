@@ -19,6 +19,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -68,7 +69,8 @@ trait OrderStatusControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = OrderStatusListing::definition();
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen definition.
+        $definition = ColumnChoice::apply(OrderStatusListing::definition());
         $state      = $definition->readRequest($request);
         \Z77\Module\Order\Services\OrderStatusUpgrade::apply($this->em());   // the one-time upgrade of the seed-once file (owner 2026-10-24)
         $rows       = $this->orderStatuses()->allInOrder();
@@ -235,6 +237,8 @@ trait OrderStatusControllerTrait
     {
         $html = (new TemplateRenderer(self::ORDER_STATUS_NS))->partial('Backend/OrderStatusController/_row', [
             'row'        => $status,
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(OrderStatusListing::definition()),
             'actionBase' => $this->orderStatusListBase(),
         ]);
 

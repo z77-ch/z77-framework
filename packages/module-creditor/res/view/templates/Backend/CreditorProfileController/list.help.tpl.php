@@ -15,9 +15,9 @@
 <h4>Liste und Suche</h4>
 <ul>
     <li>Die <strong>Lupe</strong> über den Spalten Kreditor, UID und IBAN sucht in der Datenbank — bei der IBAN genügt ein Teil, Leerzeichen spielen keine Rolle.</li>
-    <li>Das Zeichen am Zeilenanfang öffnet den Kreditor zum Bearbeiten: UID, IBAN und Standardwerte.</li>
+    <li>Das Stift-Symbol am Zeilenanfang (rechts vom Schalter) öffnet den Kreditor zum Bearbeiten: UID, IBAN und Standardwerte.</li>
     <li><strong>Konto</strong>, <strong>MWST</strong> und <strong>Bezahlt mit</strong> sind die Standardwerte für neue Rechnungen dieses Kreditors; «—» heisst: noch nicht festgelegt.</li>
-    <li><strong>Aktiv</strong> — ein inaktiver Kreditor wird für neue Rechnungen nicht mehr angeboten; bestehende behalten ihn.</li>
+    <li><strong>Aktiv</strong> — der Schalter ganz vorne in der Zeile. Ein inaktiver Kreditor wird für neue Rechnungen nicht mehr angeboten; bestehende behalten ihn.</li>
 </ul>
 
 <h4>Was noch kommt</h4>

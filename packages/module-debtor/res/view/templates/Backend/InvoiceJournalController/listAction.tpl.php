@@ -11,6 +11,12 @@
  *   - «Verbuchte Journale»: the posting protocols, newest first, each with its journal list (PDF)
  *     as a helper icon at the START of the row (owner 2026-11-20, backend-screen.md §4).
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C2) at the header's left: the
+ * two tabs are two lists, each with its own choice; `$definition` is the chosen one
+ * (`ColumnChoice::apply()`), so the head and the tracks follow by themselves — this template wraps
+ * the cell of every CHOOSABLE column in `$definition->shows('…')` (fixed: the leading cells, «Nr.»,
+ * «Kunde», «Hinweis»; «Verbucht» in the posted tab).
+ *
  * The whole list is a FETCH REGION (sort / page / search reload only it, a save in a window
  * opened from here reloads it). No CSS and no JavaScript of its own.
  *
@@ -42,6 +48,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= $posted ? 'Verbuchte Journale' : 'Im Faktura-Journal' ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span class="be-list__section-badge" title="<?= $posted ? 'Verbuchte Journale' : 'Dokumente' ?>"><?= $paging->total ?></span>
         </div>
@@ -78,14 +85,28 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($document->documentName() . ' — ' . $title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
                         <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= (int) $document->getNumber() ?><?= $document->isCreditNote() ? ' <small class="be-list__cell--muted">GS</small>' : '' ?></label>
+                        <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>"><?= e($document->getInvoiceDate()->format('d.m.Y')) ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e(trim($document->getAddress()->getFirstName() . ' ' . $document->getAddress()->getName())) ?></label>
+                        <?php if ($definition->shows('subject')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3"><?= e($document->subjectLine() ?? '') ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('net')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= e($fmt($document->getNetTotal()->multiply($sign))) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('vat')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= e($fmt($document->getTaxTotal()->multiply($sign))) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e($fmt($document->getGrossTotal()->multiply($sign))) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('stamp')): ?>
                         <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-priority="3"><?= e((string) $document->getDocumentStamp()) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('issued')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3"><?= $document->getIssuedAt() !== null ? e($document->getIssuedAt()->format('d.m.Y H:i')) . '<br><small>' . e((string) $document->getIssuedBy()) . '</small>' : '' ?></span>
+                        <?php endif; ?>
                         <span class="be-list__cell be-list__cell--wrap"><?php if ($document->getReissueNeeded() !== null): ?><span class="badge badge--danger" title="<?= e($document->getReissueNeeded()) ?>">Neu fakturieren nötig</span> <small><?= e($document->getReissueNeeded()) ?></small><?php endif; ?></span>
                     </div>
                 </div>
@@ -97,10 +118,18 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
                     <div class="be-list__row">
                         <span class="be-list__cell"><a class="be-icon-btn" href="<?= e($pdf) ?>" target="_blank" rel="noopener" title="Journalliste (PDF)" aria-label="Journalliste (PDF) vom <?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-print"/></svg></a></span>
                         <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
+                        <?php if ($definition->shows('posted_by')): ?>
                         <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('count')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getDocumentCount() ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('numbers')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= (int) $protocol->getFirstNumber() ?> – <?= (int) $protocol->getLastNumber() ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('total')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

@@ -2,7 +2,8 @@
 /**
  * Help for the document list «Rechnungen» (ADR-048, HELP-003) — attached by `listAction()` with
  * `toolbar: true`, opened with «Hilfe» at the right end of the toolbar. A quick help: the views
- * (`INVOICE_VIEWS`), «+ Rechnung», «Fakturieren …», the state icons. The mask has its own help
+ * (`INVOICE_VIEWS`), «+ Rechnung», «Fakturieren …», the state icons, «Spalten» (the user's own
+ * columns, table rule 7 — explained once in `Backend/Guide/lists.help`). The mask has its own help
  * (`form.help`); the whole workflow is `Guide/invoiceWorkflow.help`.
  */
 ?>
@@ -30,3 +31,5 @@
 <p><strong>Fakturieren …</strong> (nur im Reiter «In Fakturierung»): die Entwürfe ankreuzen, dann zeigt eine Bestätigung Anzahl und Total. Fakturieren vergibt die Nummern, legt die PDFs ab und zeigt danach die Liste der fakturierten Dokumente — jedes PDF einzeln, <strong>Alle als ein PDF</strong>, <strong>Alle als ZIP</strong> oder <strong>Alle per E-Mail senden …</strong> an die E-Mail-Adresse der Rechnungsadresse (ohne Adresse übersprungen). Ein Entwurf, der seit dem Anzeigen der Liste geändert wurde, wird nicht fakturiert. Verbucht werden die fakturierten Dokumente erst im <strong>Faktura-Journal</strong> mit «Journal verbuchen …».</p>
 <h4>Suchen und sortieren</h4>
 <p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Ein Datum lässt sich als Tag, Monat (<code>06.2026</code>) oder Jahr suchen. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, der Reiter bleibt.</p>
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst — z.B. <strong>Zahlziel</strong> weg. Die Auswahl gilt für alle Reiter: eine Spalte, die du ausblendest, fehlt überall. <strong>Nr.</strong> und <strong>Name</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>

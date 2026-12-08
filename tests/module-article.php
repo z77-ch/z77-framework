@@ -489,6 +489,58 @@ check('K16 the entities follow ADR-039 addendum (b): Product and Variant are EMP
     && array_filter((new \ReflectionClass(\Z77\Module\Article\Entities\Product::class))->getMethods(), static fn($m) => $m->getDeclaringClass()->getName() === \Z77\Module\Article\Entities\Product::class) === []
     && array_filter((new \ReflectionClass(\Z77\Module\Article\Entities\Variant::class))->getProperties(), static fn($p) => $p->getDeclaringClass()->getName() === \Z77\Module\Article\Entities\Variant::class) === []);
 
+// ── W. the column chooser «Spalten» (offline, list-columns-bauplan C2) ───
+
+echo "W. The column chooser «Spalten» on the article list (offline, list-columns C2)\n";
+// The signed-in user's stored choices: `$GLOBALS['z77WColumns']` (list id → hidden ids) — DI::set() never replaces, so the double reads it per call.
+\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-w'; } }, true);
+\Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class {
+    public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences { return new \Z77\Shared\ValueObjects\UserPreferences(['list_columns' => $GLOBALS['z77WColumns'] ?? []]); }
+}, true);
+$wApply = static function (\Z77\Shared\Listing\ListDefinition $d, ?array $hidden): \Z77\Shared\Listing\ListDefinition {
+    $GLOBALS['z77WColumns'] = $hidden === null ? [] : [$d->id => $hidden];
+    return \Z77\Shared\Listing\ColumnChoice::apply($d);
+};
+$wDeclared = \Z77\Module\Article\Ui\ArticleListing::definition($tree->ids())->declared();
+check('W1 the ids: «Nr.» and «Bezeichnung» fixed; the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed); Warengruppe (`group_path` — never `group`, the filter\'s key), Einheit, Preis, MWST, Konto, Bestand choosable; hiding «Warengruppe» keeps the group filter in the address',
+    array_values(array_map(static fn($c) => $c->id, array_filter($wDeclared, static fn($c) => $c->isChoosable()))) === ['group_path', 'unit', 'price', 'f_tax', 'f_account', 'stock']
+    && array_values(array_map(static fn($c) => $c->label, array_filter($wDeclared, static fn($c) => $c->fixed))) === ['Nr.', 'Bezeichnung']
+    && $wDeclared[0]->label === 'Aktiv' && $wDeclared[0]->id === null && !$wDeclared[0]->fixed && $wDeclared[1]->isSlot()
+    && \Z77\Shared\Listing\ColumnChoice::returnPath('/backend/order/article/list?group=3&f_account=3200', ['group_path', 'f_account']) === '/backend/order/article/list?group=3');
+$wProduct = new \Z77\Module\Article\Entities\Product('test', new \DateTimeImmutable());
+$wProduct->describe('Weinglas', 'UN', '3200', true, '');
+(new \ReflectionProperty(AbstractProduct::class, 'id'))->setValue($wProduct, 31);
+$wVariant = new \Z77\Module\Article\Entities\Variant($wProduct);
+(new \ReflectionProperty(\Z77\Module\Article\Entities\AbstractVariant::class, 'id'))->setValue($wVariant, 41);
+$wVariant->identify('WG-1', 'Stk');
+$wDef   = $wApply(\Z77\Module\Article\Ui\ArticleListing::definition($tree->ids()), ['group_path', 'price', 'f_account', 'f_number']);
+$wState = $wDef->read(['group' => '3', 'f_account' => '3200', 'f_name' => 'Wein']);
+$wRow   = ['variant' => $wVariant, 'price' => null, 'path' => 'Pfad-W2'];
+$wHtml  = $tplRenderer->partial('Backend/ArticleController/listAction', [
+    'products' => [$wProduct], 'rows' => [31 => $wRow], 'definition' => $wDef, 'state' => $wState, 'paging' => $wState->paging(1),
+    'tree' => $tree, 'group' => 3, 'actionBase' => '/backend/order/article',
+]);
+$wAlone = $tplRenderer->partial('Backend/ArticleController/_row', ['product' => $wProduct] + $wRow + ['definition' => $wDef, 'actionBase' => '/backend/order/article']);
+check('W2 a hidden set (Warengruppe, Preis, Konto; a fixed «Nr.» ignored): head and row carry the same seven cells (Aktiv · state icon · Nr. · Bezeichnung · Einheit · MWST · Bestand — the switch LEFT of the state icon, table rule 5b) — the row a save or the switch answers with alone (`_row`, FETCH-ROW-001) too; the search of the hidden «Konto» ends, the group filter and the name search stay; «Spalten (5 von 8)» before «Zurücksetzen» (the switch is not counted), two ticked and disabled; the chooser returns to the list with its group',
+    $wDef->isChosen() && $wDef->shows('f_number') && !$wDef->shows('group_path') && count($wDef->columns()) === 7
+    && preg_match_all('/class="be-list__col[ "]/', $wHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $wHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $wAlone) === 7
+    && !str_contains($wHtml, 'Pfad-W2') && !str_contains($wHtml, 'id="article-find-f_account"') && $wState->value('f_account') === '' && $wState->parsed('f_name') === 'Wein' && $wState->extra('group') === '3'
+    && preg_match('/<div class="be-list__row[^"]*">\s*<span class="be-list__cell be-list__cell--switch">/', $wAlone) === 1 && strpos($wAlone, 'data-fetch-toggle=') < strpos($wAlone, 'be-list__state') && !str_contains($wAlone, 'be-list__cell--actions')
+    && str_contains($wHtml, '>Spalten (5 von 8) <span') && substr_count($wHtml, ' checked disabled>') === 2 && !str_contains($wHtml, '>Aktiv</span></label>') && str_contains($wHtml, 'name="list" value="article-find"')
+    && str_contains($wHtml, 'name="return" value="/backend/order/article/list?f_name=Wein&amp;group=3"')
+    && strpos($wHtml, 'popovertarget="article-find-columns"') < strpos($wHtml, 'be-list__section-title'));
+$wNone = $tplRenderer->partial('Backend/ArticleController/listAction', [
+    'products' => [$wProduct], 'rows' => [31 => $wRow], 'definition' => $wApply(\Z77\Module\Article\Ui\ArticleListing::definition($tree->ids()), null), 'state' => $wState, 'paging' => $wState->paging(1),
+    'tree' => $tree, 'group' => 3, 'actionBase' => '/backend/order/article',
+]);
+$wTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/ArticleControllerTrait.php');
+$wHelp  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/list.help.tpl.php');
+check('W3 without a choice all ten columns and the plain «Spalten»; the trait builds the list AND the row answer through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
+    preg_match_all('/class="be-list__col[ "]/', $wNone) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wNone) === 10 && preg_match('/>Spalten <span aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'Pfad-W2')
+    && str_contains($wTrait, '$definition = ColumnChoice::apply(ArticleListing::definition($tree->ids()));') && str_contains($wTrait, "'definition' => ColumnChoice::apply(ArticleListing::definition()),")
+    && str_contains($wHelp, '<strong>Spalten</strong>') && str_contains($wHelp, '<strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer, ebenso Schalter und Stift am Zeilenanfang'));
+unset($GLOBALS['z77WColumns']);
+
 // ── B. database ──────────────────────────────────────────────────────────
 
 $credentials = [

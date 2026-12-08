@@ -18,6 +18,13 @@ use Z77\Shared\Listing\Parsers;
  *     (the posting order), 50 per page;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting
  *     protocols, newest first — the journal list (PDF icon) · Verbucht · von · Dokumente · Nummern · Total.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08): the
+ * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: «Nr.» and «Kunde»
+ * identify the document and are FIXED, and so is «Hinweis» — it carries «Neu fakturieren nötig»,
+ * the reason the posting is locked, which no user choice may hide; the other eight are choosable.
+ * «Verbuchte Journale»: «Verbucht» (the posting's moment) is fixed, the other four choosable. The
+ * controller renders with `ColumnChoice::apply(…)`; these methods stay pure.
  */
 final class InvoiceJournalListing
 {
@@ -33,16 +40,16 @@ final class InvoiceJournalListing
     {
         return new ListDefinition(self::ID, [
             Column::slot('Status'),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), descendingFirst: true),
-            Column::search('f_name', 'Kunde', 'minmax(9rem, 2fr)', 'name', Parsers::text()),
-            Column::plain('Betreff', 'minmax(8rem, 2fr)', priority: '3'),
-            Column::plain('Netto', '7rem', numeric: true, priority: '2'),
-            Column::plain('MWST', '6rem', numeric: true, priority: '2'),
+            Column::search('f_name', 'Kunde', 'minmax(9rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            Column::plain('Betreff', 'minmax(8rem, 2fr)', priority: '3', id: 'subject'),
+            Column::plain('Netto', '7rem', numeric: true, priority: '2', id: 'net'),
+            Column::plain('MWST', '6rem', numeric: true, priority: '2', id: 'vat'),
             Column::search('f_amount', 'Total', '7.5rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
-            Column::plain('ID', '6.5rem', priority: '3'),
-            Column::plain('Fakturiert', '8.5rem', priority: '3'),
-            Column::plain('Hinweis', 'minmax(8rem, 1.5fr)'),
+            Column::plain('ID', '6.5rem', priority: '3', id: 'stamp'),
+            Column::plain('Fakturiert', '8.5rem', priority: '3', id: 'issued'),
+            Column::plain('Hinweis', 'minmax(8rem, 1.5fr)', fixed: true),
         ], 'number', self::LIMIT, ['view' => self::VIEWS]);
     }
 
@@ -58,11 +65,11 @@ final class InvoiceJournalListing
     {
         return new ListDefinition(self::POSTED_ID, [
             Column::slot('Journalliste (PDF)'),   // the row icon leads (owner 2026-11-20, backend-screen.md §4)
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true),
-            Column::plain('von', 'minmax(8rem, 1fr)'),
-            Column::plain('Dokumente', '6rem', numeric: true),
-            Column::plain('Nummern', 'minmax(9rem, 1fr)', priority: '2'),
-            Column::plain('Total', '8rem', numeric: true),
+            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
+            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Dokumente', '6rem', numeric: true, id: 'count'),
+            Column::plain('Nummern', 'minmax(9rem, 1fr)', priority: '2', id: 'numbers'),
+            Column::plain('Total', '8rem', numeric: true, id: 'total'),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`
     }
 }

@@ -30,7 +30,11 @@ directly, e.g. the pencil; several → ⋮), each only when the list has it. The
 3. Hovering a column shows the magnifier — as in the order list.
 4. No separate search field above the list (the board's R1 / Q7 is rejected).
 5. Editing goes through the ⋮ menu, always at the LEFT of the row.
-6. The «aktiv» switch always at the left, next to the ⋮ menu.
+6. The «aktiv» switch always at the left, next to the ⋮ menu. **Applied to every list
+   2026-12-08** (owner: «der switch gehört links neben das bearbeiten icon»; «ja, auch Bankkonten
+   nach vorne»): the v2 lists Artikel, Auftragsstatus, Kreditoren, Bankkonten, Belegvorlagen,
+   Zahlungsarten moved it from the last column into the leading cell; the v1 tree lists already had
+   it left of their ⋮ (no change). Runs owed in each topic's `## pending`.
 7. (Contacts) the group filter as drawn — good.
 8. ~~Tabs «Aktiv» / «Inaktiv» above the list.~~ Replaced the same day (owner): active state,
    group and role are FILTERS in the toolbar (≤ 3 single selects, from 4 a «Filter» panel with
@@ -448,6 +452,40 @@ Build notes:
 
 ### K3 — addresses as cards, the address window in three groups, the «Aktionen» dialog goes (View 5; P5)
 
+**Status: built 2026-12-08** (not committed; no harness run — the owner decides; owed: `module-contact`
+≈ 2 min, `form-actions` < 1 s; no core.js and no SCSS change — no `js` run, `base.css` untouched by K3;
+`module-order` not owed — `_addressFields` stays ungrouped by default; before / after shots made, the
+POST paths of the window not exercised in a browser). Build notes:
+
+- **Check at build (1) holds** — run client-side in the demo (the answer's commands handed to
+  core.js from the window's context, nothing posted): the `replace-html` of
+  `[data-entity="contactAddresses:<id>"]` finds the block inside the modal dialog beneath, and
+  `close-window` leaves the dialog open, its typed fields kept, nothing inert. **(2) holds with a
+  help of its own**: a window never falls back to the page's help (core.js `_templateIn(win)`), so
+  the address window attaches `editAddress.help` (a short general part + `_addressFieldsHelp`) —
+  F1 in «PLZ» opens «Hilfe: Adresse» at the section «PLZ», above the dialog.
+- **No new core.js hook, no new SCSS**: the cards are the order window's `.be-form__card` /
+  `-card-head` / `-card-label` / `-card-action` / `.be-form__address` / `.be-form__fact`; the
+  groups are `.be-form__section` headings. The window posts as before (`data-fetch-post`, JSON) —
+  a `data-fetch-post` form inside a window posts with the window as its context, so a refusal
+  re-renders the window and `close-window` closes it; the trait's body reading is unchanged.
+- **`Address::lines()` + `contactLine()`** (the card's letter lines, e-mail · phone — the shapes
+  of debtor's `AddressSnapshot`). **`addressesAnswer()`** = `contactRowAnswer()` + `replaceRow(
+  'contactAddresses', …)` + `close-window`, used by add / edit / remove (E13c: 5 → 3
+  `contactRowAnswer(` calls, 3 `addressesAnswer(`).
+- **The confirm** loads into the same window (`data-window-link`), «Abbrechen» loads the editor
+  again (`cancelHref`), the row stays at the end (`'end' => true`, E13d).
+- **The pencil** is the address types' `be-list__state--editable` button with `data-fetch-get`
+  (a modal, rule (c)); the listing slot is named «Bearbeiten».
+- **An address is saved in its own window, at once** — the one part of the dialog that does not
+  wait for «Speichern» (the help says so; contact.md CONTACT-ADDRESS-WINDOW-001).
+- **Help check:** «F1 in «Strasse»» below reads «F1 in «PLZ»» — the shared help has no section
+  `address_street` (nothing to explain there); F1 in a field without a section opens the top.
+- **Shots:** `kontakte/liste`, `kontakte/bearbeiten`, `kontakte/adresse`, `kontakte/adresse-entfernen`
+  (before = the dialogs, after = the window above the dialog), `kontakte/bearbeiten-390`; new
+  (after only): `kontakte/bearbeiten-390-adressen`, `kontakte/adresse-390`. The demo's contacts
+  hold one address each — the shots show one card.
+
 - **Files:** module-contact `ContactController/{edit,editAddress,confirmRemoveAddress,_addressFields,_addressFieldsHelp,_row,list.help}`,
   new `_addressCards.tpl.php`, `actions.tpl.php` deleted; `Entities/Address.php` (`lines()`
   beside `oneLine()` — the card's letter lines; debtor's `AddressSnapshot::lines()` is the model,
@@ -497,7 +535,7 @@ Build notes:
 | Window above | type into «Telefon» of the contact, then «Bearbeiten» on a card | a window above the dialog in three groups; after «Speichern» the card shows the change, the typed phone is still there |
 | Town follows | change the town of the main address, close the dialog | the row's «Ort» shows the new town |
 | Remove asks | address window › «Entfernen …» | the question with the warning; confirmed → the card is gone |
-| Help | F1 in «Strasse» of the address window | the section «Strasse» |
+| Help | F1 in «PLZ» of the address window | «Hilfe: Adresse» at the section «PLZ» |
 | No «Aktionen» | anywhere | the «Aktionen» dialog no longer exists |
 | Others unchanged | Rechnung › «Kunde wählen …» › «+ Neuer Kontakt», order «anpassen» | the address block as after U4, no group headings |
 

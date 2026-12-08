@@ -2,7 +2,7 @@
 /**
  * The address block of a form — type + title of the link, then the address
  * fields. Used by the contact form (optional first address on «add») and
- * the address modal (add / edit). One place for the fields (Rule 8). Other
+ * the address window (add / edit, `grouped`). One place for the fields (Rule 8). Other
  * modules' new-contact forms render it too, with `Ui\ContactForm::vars()`.
  *
  * Address fields post under the `address_` prefix (`address_first_name`, …)
@@ -21,6 +21,14 @@
  *                      cards post `ship_addr_…` / `bill_addr_…`, two blocks in one form)
  * @var bool $withLink  the link fields (type + title) first (default true; false = a document's
  *                      address snapshot, which has no link)
+ * @var bool $grouped   the fields under three headings (default false — ui-patterns K3, View 5):
+ *                      «Empfänger» (Anrede, Titel, Vorname, Name, Briefanrede, Adresszusatz — an
+ *                      address has no «Firma» field, an organisation's name stands in «Name») ·
+ *                      «Anschrift» (street, zip / town / country) · «Erreichbar unter» (E-Mail,
+ *                      Telefon); the link fields stay on top without a heading. Opt-in: ONLY the
+ *                      contact's address window sets it — the contact dialog's «Erste Adresse»,
+ *                      debtor's «+ Kontakt», the order's «anpassen» cards and creditor's adoption
+ *                      render the block as before (Rule 9: one block, the variant is a variable)
  *
  * `$address` is any object with the address getters (the ten printed fields + `getEmail()` /
  * `getPhone()`, 2026-10-22, + `getLetterSalutation()`, 2026-11-13) — an `Address` or debtor's
@@ -38,6 +46,7 @@
 $required  = $required ?? true;
 $prefix    = $prefix ?? 'address_';
 $withLink  = $withLink ?? true;
+$grouped   = $grouped ?? false;
 $linkValidator    = $linkValidator ?? null;
 $addressValidator = $addressValidator ?? null;
 $req       = $required ? ' required' : '';
@@ -72,6 +81,7 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
     </div>
 </div>
 <?php endif; ?>
+<?php if ($grouped): ?><div class="be-form__section">Empfänger</div><?php endif; ?>
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Anrede</label>
@@ -116,6 +126,7 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
         <?= raw($addrError('address_row')) ?>
     </div>
 </div>
+<?php if ($grouped): ?><div class="be-form__section">Anschrift</div><?php endif; ?>
 <div class="be-form__grid be-form__grid--street">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Strasse</label>
@@ -150,6 +161,7 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
         <?= raw($addrError('country')) ?>
     </div>
 </div>
+<?php if ($grouped): ?><div class="be-form__section">Erreichbar unter</div><?php endif; ?>
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>E-Mail</label>

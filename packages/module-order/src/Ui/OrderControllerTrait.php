@@ -58,6 +58,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Dashboard\Severity,
     Z77\Shared\Libraries\Convention\Naming,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
@@ -210,7 +211,9 @@ trait OrderControllerTrait
         if (!isset(OrderListing::VIEWS[$view])) {
             $view = OrderListing::DEFAULT_VIEW;
         }
-        $definition = OrderListing::definition(DebtorCurrency::base(), $view);
+        // The user's column choice («Spalten», table rule 7) — ONE for every tab (Q4): the request works
+        // with the chosen definition, a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view));
         $state      = $definition->readRequest($request);
         $statuses   = $this->orderService()->statuses()->all();
         $search     = OrderListing::search($state, $statuses);

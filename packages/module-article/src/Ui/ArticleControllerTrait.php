@@ -29,6 +29,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Money\AmountFormat
 ;
@@ -114,7 +115,9 @@ trait ArticleControllerTrait
         $request    = DI::getRequest();
         $fetch      = ListDefinition::isFetch($request);
         $tree       = $this->articleGroups()->tree();
-        $definition = ArticleListing::definition($tree->ids());
+        // The user's column choice («Spalten», table rule 7): the request works with the chosen
+        // definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(ArticleListing::definition($tree->ids()));
         $state      = $definition->readRequest($request);
         $search     = ArticleListing::search($state, $tree);
         $total      = $this->articleProducts()->countSearch($search);
@@ -432,7 +435,8 @@ trait ArticleControllerTrait
             'variant'    => $row['variant'],
             'price'      => $row['price'],
             'path'       => $row['path'],
-            'definition' => ArticleListing::definition(),
+            // The user's column choice, as the list renders it — else the row has more cells than the head.
+            'definition' => ColumnChoice::apply(ArticleListing::definition()),
             'actionBase' => $this->articleListBase(),
         ]);
 

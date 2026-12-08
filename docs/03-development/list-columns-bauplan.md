@@ -3,7 +3,8 @@
 **Status:** `[APPROVED]` — 2026-12-08. Written from the owner's decision of the same day, checked once
 against the code (§10). Q1–Q4 DECIDED by the owner without a board (2026-12-08: «ja zu allen
 vier» — all four recommendations of §9). C0 (the board) SKIPPED — the owner decided without it.
-**C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests owed, see C1). C2–C4 open.
+**C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests owed, see C1). **C2 BUILT
+2026-12-08** (documents, Faktura-Journal, orders, order statuses, articles; tests owed, see C2). C3–C4 open.
 **Date:** 2026-12-08
 **Owner decision (2026-12-08), verbatim:** «2. find ich super das wäre genau das was man braucht
 bei allen listen, man wählt was man sehen möchte perfekt. das wäre eine regel mehr».
@@ -190,8 +191,8 @@ the row partial (or must, from its stage on); it becomes `ColumnChoice::apply(�
 
 | List (id) | Row partial | Rendered alone by | Stage |
 |---|---|---|---|
-| Articles (`article-find`) | `ArticleController/_row` | `ArticleControllerTrait` (~l. 430, `replaceRow('article')`, definition at l. 435) | C2 |
-| Order status (`order-status`) | `OrderStatusController/_row` | `OrderStatusControllerTrait` (~l. 236, `replaceRow('orderStatus')`) | C2 |
+| Articles (`article-find`) | `ArticleController/_row` | `ArticleControllerTrait` (~l. 430, `replaceRow('article')`, definition at l. 435) | C2 (built) |
+| Order status (`order-status`) | `OrderStatusController/_row` | `OrderStatusControllerTrait` (~l. 236, `replaceRow('orderStatus')`) | C2 (built) |
 | Creditors (`creditor-find`) | `CreditorProfileController/_row` | `CreditorProfileControllerTrait` (~l. 226, `replaceRow('creditorProfile')`) | C3 |
 | Bank accounts (`bank-account`) | `BankAccountController/_row` | `BankAccountControllerTrait` (~l. 209, `replaceRow('bankAccount')`) | C3 |
 | Receipt templates / payment methods (`MasterDataListing`) | `ReceiptTemplateController/_row`, `PaymentMethodController/_row` | `ReceiptTemplateControllerTrait` (~l. 217), `PaymentMethodControllerTrait` (~l. 192) through `MasterDataAnswers` (l. 58) | C3 |
@@ -239,12 +240,12 @@ three choosable columns.
 | Module | Definition (id) | Columns | Stage |
 |---|---|---|---|
 | module-debtor | `OpenItemListing` (`debtor-find`) | 12 | **C1** |
-| module-debtor | `InvoiceListing` (`invoice-find`, columns per view) | ≤ 10 | C2 |
-| module-debtor | `InvoiceJournalListing` (`invoice-journal-find`, posted) | 2 lists | C2 |
+| module-debtor | `InvoiceListing` (`invoice-find`, columns per view) | ≤ 10 | **C2** |
+| module-debtor | `InvoiceJournalListing` (`invoice-journal-find`, `invoice-journal-posted`) | 2 lists | **C2** |
 | module-debtor | `CustomerPicker` (own `ListDefinition` in `Ui/CustomerPicker.php`) | — | exception: a picker in a window |
-| module-order | `OrderListing` (`order-find`, columns per view) | ≤ 11 | C2 |
-| module-order | `OrderStatusListing` (`order-status`) | 7 | C2 |
-| module-article | `ArticleListing` (`article-find`) | 10 | C2 |
+| module-order | `OrderListing` (`order-find`, columns per view) | ≤ 11 | **C2** |
+| module-order | `OrderStatusListing` (`order-status`) | 7 | **C2** |
+| module-article | `ArticleListing` (`article-find`) | 10 | **C2** |
 | module-creditor | `CreditorListing` (`creditor-find`) | 9 | C3 |
 | module-creditor | `CreditorJournalListing` (journal, posted, intake) | 3 lists | C3 |
 | module-financial | `BankAccountListing`, `BankMovementListing`, `ChangeLogListing`, `CloseProtocolListing`, `JournalReportListing`, `VatReturnEntriesListing` | 6–11 | C3 |
@@ -365,6 +366,45 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   measured here), `listing` (the scan).
 - **Screenshots:** `rechnungen/liste`, `auftraege/liste`, `artikel/liste` (+ `-spalten` once).
 - **Estimate:** 1 day.
+- **Status: BUILT 2026-12-08** (no harness run — the owner decides; the owed runs above, with
+  `module-article` ≈ 15 s and `module-debtor` paid with the ONE long run after ui-patterns K6).
+  Fixed per list (Q2: the identifying columns, plus the cells no choice may hide):
+  - documents (`invoice-find`): «Nr.», «Name»; choosable Datum · Fällig (`due`) · Betrag and in
+    «Verbucht» Bezahlt am (`paid_on`) · Zahlbetrag (`paid`) · Zahlziel (`target`) — one choice for
+    every tab (Q4);
+  - Faktura-Journal: the two tabs are two LISTS with two ids, each its own choice — «Im Journal»
+    (`invoice-journal-find`): «Nr.», «Kunde» and **«Hinweis»** fixed (it carries «Neu fakturieren
+    nötig», the reason the posting is locked — never hidden), eight choosable; «Verbuchte Journale»
+    (`invoice-journal-posted`): «Verbucht» fixed, von · Dokumente · Nummern · Total choosable;
+  - orders (`order-find`): «Nr.», «Kunde»; the other data columns choosable («Zahlung» =
+    `payment`) — one choice for every tab (Q4);
+  - order statuses (`order-status`): «Bezeichnung» and the switch **«Aktiv»** (table rule 5b — a
+    leading cell by its kind, though it still trails the row) fixed; Code · Phase · Sortierung ·
+    Wird gesetzt durch choosable — «Phase» is the default sort and keeps the ladder order hidden;
+  - articles (`article-find`): «Nr.», «Bezeichnung», **«Aktiv»** fixed; Warengruppe
+    (`group_path`) · Einheit · Preis · MWST · Konto · Bestand choosable.
+
+  Beyond the plan: (1) **a column id is never an extra's or a reserved key** — `ListDefinition`
+  refuses it (listing.md E1b). Found at build: the article's «Warengruppe» would have been `group`,
+  the key of the group filter; hiding the column would have dropped the filter from the address
+  (`ColumnChoice::returnPath()` unsets the ids it hides). (2) The order status `_row` built its own
+  `OrderStatusListing::definition()` for the region name; it now gets the chosen definition from
+  both renderers (the list and the switch's row answer). (3) The source scan (`tests/listing.php`
+  E9) also catches a bare `…Listing::postedDefinition(` and a definition built inside a list / row
+  TEMPLATE, and requires the six adopters by name. The single-row places of §5 are done: articles
+  (`articleRowAnswer()`), order statuses (`orderStatusRowAnswer()`); the order `_row` is rendered by
+  the list only. Harness sections: module-debtor U14, module-order W, module-article W.
+  Screenshots (before / after, 1440 × 900) kept outside the repository this time (keys `rechnungen/liste`,
+  `rechnungen/verbucht`, `faktura-journal/liste`, `faktura-journal/verbucht`, `auftraege/liste`,
+  `auftragsstatus/liste`, `artikel/liste`, each `-spalten` open, two `-auswahl` simulated in the page).
+
+  **Superseded the same day (table rule 5b, owner 2026-12-08: «der switch gehört links neben das
+  bearbeiten icon»):** «Aktiv» no longer trails the row and is no longer fixed — it is the FIRST
+  cell (`Column::plain('Aktiv', '3.5rem')`, no id, not fixed), left of the state icon, in the order
+  statuses and the articles as in every v2 list with a switch (creditors, bank accounts, receipt
+  templates, payment methods — the C3 lists below inherit it). The chooser lists and counts only
+  DATA columns (titled, with an id or `fixed`), so the switch is neither offered nor counted
+  (articles «Spalten (5 von 8)», order statuses «(3 von 5)»; `tests/listing.php` E8b).
 
 ### C3 — finance, creditor, receipt
 

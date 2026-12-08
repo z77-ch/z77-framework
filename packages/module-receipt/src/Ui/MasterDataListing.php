@@ -10,8 +10,10 @@ use Z77\Shared\Listing\ListDefinition;
  * file rows each: no search, one sort — the position, the order the phone shows them in; all rows on
  * one page (the order-status model).
  *
- *   - {@see templates()} — state icon · Symbol · Name · Code · Soll · MWST · Reihenfolge · Belege · Aktiv;
- *   - {@see paymentMethods()} — state icon · Name · Code · Haben · Reihenfolge · Verwendet · Aktiv.
+ *   - {@see templates()} — Aktiv · state icon · Symbol · Name · Code · Soll · MWST · Reihenfolge · Belege;
+ *   - {@see paymentMethods()} — Aktiv · state icon · Name · Code · Haben · Reihenfolge · Verwendet.
+ *
+ * «Aktiv» is the switch in the leading cell, left of the state icon (table rule 5b, owner 2026-12-08).
  *
  * «Belege» counts the receipts that carry the code, «Verwendet» of a payment method also the records
  * other modules register (`PaymentMethodUsage` — creditor invoices): a used row is deactivated, never
@@ -25,6 +27,7 @@ final class MasterDataListing
     public static function templates(): ListDefinition
     {
         return new ListDefinition(self::TEMPLATES_ID, [
+            Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
             Column::plain('Symbol', '6rem', priority: '3'),
             Column::plain('Name', 'minmax(9rem, 1.5fr)'),
@@ -33,20 +36,19 @@ final class MasterDataListing
             Column::plain('MWST', '5rem', priority: '2'),
             Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2'),
             Column::plain('Belege', '5rem', numeric: true, priority: '2'),
-            Column::plain('Aktiv', '3.5rem'),
         ], 'position', 500);
     }
 
     public static function paymentMethods(): ListDefinition
     {
         return new ListDefinition(self::PAYMENT_METHODS_ID, [
+            Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
             Column::plain('Name', 'minmax(9rem, 1.5fr)'),
             Column::plain('Code', '7rem', priority: '3'),
             Column::plain('Haben', 'minmax(9rem, 1.5fr)'),
             Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2'),
             Column::plain('Verwendet', '5.5rem', numeric: true, priority: '2'),
-            Column::plain('Aktiv', '3.5rem'),
         ], 'position', 500);
     }
 }

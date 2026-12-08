@@ -8,8 +8,9 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * «Kreditoren» as a standard list (listing.md, backend-screen.md §4): state icon · Kreditor · UID ·
- * IBAN · Konto · MWST · Bezahlt mit · Rechnungen · Aktiv. Name, UID and IBAN searched in the database
+ * «Kreditoren» as a standard list (listing.md, backend-screen.md §4): Aktiv (the switch, a leading
+ * cell — table rule 5b, owner 2026-12-08) · state icon · Kreditor · UID · IBAN · Konto · MWST ·
+ * Bezahlt mit · Rechnungen. Name, UID and IBAN searched in the database
  * ({@see CreditorSearch}), sorted by name, 50 per page. On a narrow screen MWST and «Bezahlt mit» go
  * first (the invoice count with them), then UID and Konto.
  */
@@ -21,6 +22,7 @@ final class CreditorListing
     public static function definition(): ListDefinition
     {
         return new ListDefinition(self::ID, [
+            Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
             Column::search('f_name', 'Kreditor', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
             Column::search('f_uid', 'UID', '9.5rem', null, Parsers::text(), priority: '2'),
@@ -29,7 +31,6 @@ final class CreditorListing
             Column::plain('MWST', '4.5rem', priority: '3'),
             Column::plain('Bezahlt mit', 'minmax(6rem, 1fr)', priority: '3'),
             Column::plain('Rechnungen', '6.5rem', numeric: true, priority: '3'),
-            Column::plain('Aktiv', '3.5rem'),
         ], 'name', self::LIMIT);
     }
 

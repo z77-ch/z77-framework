@@ -1,9 +1,10 @@
 <?php
 /**
  * Help for Kontakte (ADR-048, HELP-003) — attached by `listAction()` with `toolbar: true`, so
- * «Hilfe» stands at the right end of the toolbar. The contact screens open their forms as modal
- * dialogs without a help of their own; the dialog's «?» and F1 open THIS help above the dialog
- * (ui-patterns U2). It therefore explains the list, the contact dialog — one `data-help-field`
+ * «Hilfe» stands at the right end of the toolbar. The contact dialog has no help of its own; its
+ * «?» and F1 open THIS help above the dialog (ui-patterns U2). The address WINDOW above the dialog
+ * (ui-patterns K3) carries its own, `editAddress.help` — a window does not fall back to this one.
+ * This help explains the list, the contact dialog — one `data-help-field`
  * section per field that needs a word (ui-patterns U4: the dialogs carry labels only), incl.
  * «Newsletter» (the consent, 2026-12-06) —, the addresses (the shared sections of
  * `_addressFieldsHelp`, also rendered by module-order's window help) and the roles another
@@ -21,11 +22,11 @@
 <p><strong>+ Kontakt</strong> öffnet «Kontakt anlegen». Die Liste zeigt je Kontakt <strong>Name</strong> (bei einer Organisation daneben die Kontaktperson, bei einer Person die Firma), <strong>Ort</strong> (PLZ und Ort der Hauptadresse), <strong>E-Mail</strong> und <strong>Telefon</strong> — nach Name sortiert, 50 pro Seite. Gesucht wird in der Spalte: ein Klick in eine Zelle oder die Lupe im Spaltenkopf öffnet die Suche dieser Spalte. <strong>Ort</strong> sucht in Ort und PLZ der Hauptadresse — «Basel» findet, wer in Basel wohnt. Ein Klick auf <strong>Name</strong> kehrt die Sortierung um. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, die Filter bleiben. Neu angelegte Kontakte stehen zuerst oben, an ihrem Platz nach dem nächsten Laden.</p>
 <p>Oben zwei Filter: <strong>Aktive ▾</strong> zeigt die aktiven Kontakte (Vorgabe), <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide — unter «Alle» ist ein deaktivierter Kontakt grau und durchgestrichen. <strong>Rolle ▾</strong> zeigt nur die Kontakte mit einer Rolle (z.B. Debitor) oder <strong>ohne Rolle</strong>; welche Rollen es gibt, hängt von der Installation ab. <strong>×</strong> neben einem Filter stellt ihn zurück.</p>
 <p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. <strong>Gelöscht wird ein Kontakt nie.</strong></p>
-<p><strong>⋮</strong> öffnet die Aktionen eines Kontakts: <strong>Bearbeiten</strong>, <strong>Adresse hinzufügen …</strong> und seine Adressen, jede mit <strong>Bearbeiten</strong> und <strong>Entfernen</strong>.</p>
+<p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<p>Der Dialog zeigt links die Angaben des Kontakts, rechts seine <strong>Rollen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts.</p>
-<p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen und Änderungen an Adressen über <strong>⋮</strong> der Zeile.</p>
+<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen und Einwilligung — gilt erst mit <strong>Speichern</strong>; <strong>Schliessen</strong> ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
+<p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen kommen nach dem Anlegen dazu, im Dialog des Kontakts.</p>
 <section data-help-field="kind">
 <h4>Art</h4>
 <p>Person oder Organisation. Eine Organisation braucht die <strong>Firma</strong>, eine Person den <strong>Namen</strong>; das andere ist freiwillig (z.B. die Kontaktperson einer Firma).</p>
@@ -64,7 +65,8 @@
 </section>
 
 <h4>Adressen</h4>
-<p>Eine geänderte Adresse gilt für neue Belege; Belege, die sie schon verwenden, behalten ihre Kopie. <strong>Entfernen</strong> nimmt die Adresse vom Kontakt weg, ebenfalls ohne Folgen für bestehende Belege.</p>
+<p>Im Kontakt-Dialog steht jede Adresse als Karte, so wie sie auf einem Brief steht, oben ihr Typ. <strong>Bearbeiten</strong> auf der Karte und <strong>+ Adresse</strong> öffnen die Adresse in einem Fenster über dem Dialog; <strong>Speichern</strong> dort ändert die Karte sofort, was im Dialog schon eingetippt ist, bleibt stehen. Das Fenster hat eine eigene Hilfe zu den Feldern.</p>
+<p>Eine geänderte Adresse gilt für neue Belege; Belege, die sie schon verwenden, behalten ihre Kopie. <strong>Entfernen …</strong> im Adressfenster fragt zuerst nach und nimmt die Adresse dann vom Kontakt weg, ebenfalls ohne Folgen für bestehende Belege.</p>
 <?= raw($this->partial('Backend/ContactController/_addressFieldsHelp', [], 'Z77\\Module\\Contact')) ?>
 
 <section data-help-field="roles">

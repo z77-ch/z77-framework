@@ -12,11 +12,15 @@
  * The body is the ground (`be-modal__body--blocks`), the blocks are its cards (ADR-051); the
  * grid declares its column measures in `--be-form-blocks`, so the dialog is as wide as they need
  * and never wider than the browser (`_modal.scss`); below 900px the columns stack. On «edit»
- * addresses are managed in the ⋮ hub (until ui-patterns K3). There is no delete: a contact is
- * deactivated on the list row. The variables come from `Ui\ContactForm::vars()` and the trait's
- * `roleVars()`. No hint text (U4): the explanations are the field sections of `list.help`.
+ * the contact's addresses follow the contact data as CARDS (`_addressCards`, ui-patterns K3 — an
+ * exception to the table rule, contact.md); each card's «Bearbeiten» and «+ Adresse» open the
+ * address editor as a window ABOVE this dialog, a save there replaces the cards in place. There
+ * is no delete: a contact is deactivated on the list row. The variables come from
+ * `Ui\ContactForm::vars()`, the trait's `roleVars()` and, on «edit», `addressCards`. No hint
+ * text (U4): the explanations are the field sections of `list.help`.
  *
  * @var array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
+ * @var array{contactId: int, links: list<\Z77\Module\Contact\Entities\ContactAddress>, addressTypes: \Z77\Module\Contact\Services\AddressTypes}|null $addressCards  «edit» only
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var string $entityCsrf
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -66,6 +70,9 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
                     <div class="be-form__block-head"><h3 class="be-list__section-title">Kontakt</h3></div>
                     <?= raw($this->partial('Backend/ContactController/_contactFields', $fieldVars, $tplNs)) ?>
                 </div>
+                <?php if (!$isNew && !empty($addressCards)): ?>
+                <?= raw($this->partial('Backend/ContactController/_addressCards', $addressCards + ['actionBase' => $actionBase], $tplNs)) ?>
+                <?php endif; ?>
                 <?php if ($isNew): ?>
                 <div class="be-form__block">
                     <div class="be-form__block-head"><h3 class="be-list__section-title">Erste Adresse</h3></div>

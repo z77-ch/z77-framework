@@ -36,15 +36,17 @@ use Z77\Core\DI,
  * What the screen can do, and deliberately cannot:
  *
  *   - list contacts as a standard list ({@see ContactListing}, ui-patterns K1): «Aktiv»
- *     switch · ⋮ · Name · Ort · E-Mail · Telefon, searched per column, sorted by name, 50 per
- *     page; the toolbar filters «Aktive ▾» and «Rolle ▾» (links, no JavaScript of its own);
+ *     switch · the pencil (the row's one action — it opens the contact dialog, ui-patterns K3) ·
+ *     Name · Ort · E-Mail · Telefon, searched per column, sorted by name, 50 per page; the
+ *     toolbar filters «Aktive ▾» and «Rolle ▾» (links, no JavaScript of its own);
  *   - add a contact, optionally with its first address in the same step;
  *     edit the contact's own fields;
  *   - activate / deactivate a contact (inline switch). There is NO delete: a
  *     contact is deactivated, never deleted — documents reference it by id;
- *   - add / edit / remove a typed address in the ⋮ hub. A new address may
- *     only use an ACTIVE type; an existing one keeps a deactivated type but
- *     is never switched to one;
+ *   - show the contact's typed addresses as CARDS in the contact dialog and add / edit /
+ *     remove one in the address WINDOW above it (ui-patterns K3, owner 2026-12-08 — the cards
+ *     are an exception to the table rule, contact.md). A new address may only use an ACTIVE
+ *     type; an existing one keeps a deactivated type but is never switched to one;
  *   - switch the ROLES other modules contribute («Debitor» …, owner decision
  *     2026-10-12) in the contact dialog — fields like every other, taken with
  *     «Speichern» (ui-patterns K2, owner 2026-12-08 Q1): a role whose «off»
@@ -63,8 +65,8 @@ use Z77\Core\DI,
  * exception's draft for re-rendering the form.
  *
  * No JavaScript of its own: every action runs through the shared `core.js`
- * wiring (`data-fetch-get` modals, `data-fetch-post` forms, the list row's
- * `data-fetch-toggle` switch). The using class MUST provide (via its host base): `html()`,
+ * wiring (`data-fetch-get` modals, the address window's `data-window-open`,
+ * `data-fetch-post` forms, the list row's `data-fetch-toggle` switch). The using class MUST provide (via its host base): `html()`,
  * `fetch()`, `fetchError()`, `em()`, `$layoutManager`, `$messageService`, `$help`.
  */
 trait ContactControllerTrait
@@ -324,9 +326,11 @@ trait ContactControllerTrait
 
     /**
      * The contact dialog: one form, one body, two columns of blocks (ui-patterns K2) —
-     * `_contactFields` (+ on «add» the optional `_addressFields`) left; `_roles` (the roles other
-     * modules contribute, nothing when none is registered) and the newsletter consent right. The
-     * field variables come from {@see ContactForm::vars()}, the role variables from {@see roleVars()}.
+     * `_contactFields` and, on «edit», the address cards (`_addressCards`, ui-patterns K3), on
+     * «add» the optional `_addressFields` left; `_roles` (the roles other modules contribute,
+     * nothing when none is registered) and the newsletter consent right. The field variables come
+     * from {@see ContactForm::vars()}, the role variables from {@see roleVars()}, the cards from
+     * {@see addressCardVars()} — read by the id, so a re-rendered draft shows the stored addresses.
      *
      * @param array<string, mixed> $fields
      * @param array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
@@ -335,9 +339,10 @@ trait ContactControllerTrait
     {
         $isNew    = $shown->getId() === null;
         $response = $this->html($fields + [
-            'entityCsrf' => $isNew ? '' : DI::getCsrfService()->generateEntityToken('contact', $shown->getId()),
-            'actionBase' => $this->contactListBase(),
-            'roleVars'   => $roleVars,
+            'entityCsrf'   => $isNew ? '' : DI::getCsrfService()->generateEntityToken('contact', $shown->getId()),
+            'actionBase'   => $this->contactListBase(),
+            'roleVars'     => $roleVars,
+            'addressCards' => $isNew ? null : $this->addressCardVars((int) $shown->getId()),
         ]);
         $this->layoutManager->addPartials('edit', 'Backend/ContactController', self::CONTACT_NS);
 
@@ -516,9 +521,10 @@ trait ContactControllerTrait
     // ── address: add ─────────────────────────────────────────────────────
 
     /**
-     * «Adresse hinzufügen» for the contact in `?id=` — GET renders the
-     * modal, POST builds the link (NOT attached to the managed contact) and
-     * hands it to the service, which attaches it only when valid.
+     * «+ Adresse» of the contact dialog for the contact in `?id=` — GET renders the address
+     * WINDOW above the dialog (ui-patterns K3), POST builds the link (NOT attached to the managed
+     * contact) and hands it to the service, which attaches it only when valid. Saved: the cards
+     * and the list row in place, the window closes ({@see addressesAnswer()}).
      */
     protected function addAddressAction(): HtmlResponse|FetchResponse
     {
@@ -552,7 +558,7 @@ trait ContactControllerTrait
                 $this->contactService()->addAddress($link);
                 $this->messageService->pushFlash('success', 'Adresse «' . $address->oneLine() . '» zu «' . $contact->displayName() . '» hinzugefügt');
 
-                return $this->contactRowAnswer($contact)->addCommand('close-modal');
+                return $this->addressesAnswer($contact);
             } catch (InvalidAddressException $e) {
                 $linkValidator    = $e->linkValidator;
                 $addressValidator = $e->addressValidator;
@@ -567,12 +573,11 @@ trait ContactControllerTrait
     // ── address: edit ────────────────────────────────────────────────────
 
     /**
-     * Edit an existing typed address (`?id=` is the link id). The managed
-     * link and address are NOT mutated here — the cleaned values go to
-     * `ContactService::saveAddress()`, which validates a draft first; on
-     * refusal the draft is what the form shows. The select offers active
-     * types plus the link's current one (a deactivated type may be kept,
-     * never chosen).
+     * «Bearbeiten» on an address card (`?id=` is the link id) — the address WINDOW above the
+     * contact dialog (ui-patterns K3). The managed link and address are NOT mutated here — the
+     * cleaned values go to `ContactService::saveAddress()`, which validates a draft first; on
+     * refusal the draft is what the window shows. The select offers active types plus the link's
+     * current one (a deactivated type may be kept, never chosen). Saved: {@see addressesAnswer()}.
      */
     protected function editAddressAction(): HtmlResponse|FetchResponse
     {
@@ -598,7 +603,7 @@ trait ContactControllerTrait
                 $this->contactService()->saveAddress($link, ContactForm::linkValues($body), ContactForm::addressValues($body));
                 $this->messageService->pushFlash('success', 'Adresse «' . $link->getAddress()->oneLine() . '» gespeichert');
 
-                return $this->contactRowAnswer($link->getContact())->addCommand('close-modal');
+                return $this->addressesAnswer($link->getContact());
             } catch (InvalidAddressException $e) {
                 $linkValidator    = $e->linkValidator;
                 $addressValidator = $e->addressValidator;
@@ -617,9 +622,16 @@ trait ContactControllerTrait
             DI::getCsrfService()->generateEntityToken('contactAddress', $link->getId()), $linkValidator, $addressValidator);
     }
 
-    /** @param list<\Z77\Module\Contact\Entities\AddressType> $types */
+    /**
+     * The address window. It carries its OWN help (`editAddress.help` — the `address_*` field
+     * sections of `_addressFieldsHelp`): a window never falls back to the page's help, so F1 in
+     * «PLZ» would find nothing. Attached BEFORE html() — the answer renders it.
+     *
+     * @param list<\Z77\Module\Contact\Entities\AddressType> $types
+     */
     private function renderAddressForm(Contact $contact, ?ContactAddress $link, Address $address, string $typeCode, string $linkTitle, array $types, string $entityCsrf, $linkValidator, $addressValidator): HtmlResponse
     {
+        $this->help->attach('Backend/ContactController/editAddress.help', self::CONTACT_NS, [], 'Hilfe: Adresse');
         $response = $this->html([
             'contact'          => $contact,
             'link'             => $link,
@@ -639,6 +651,10 @@ trait ContactControllerTrait
 
     // ── address: remove ──────────────────────────────────────────────────
 
+    /**
+     * «Entfernen …» in the address window's action row — the question, loaded into the SAME
+     * window (`data-window-link`); its warning (documents keep their copy) stays on the screen.
+     */
     protected function confirmRemoveAddressAction(): HtmlResponse|FetchResponse
     {
         $id   = (int) DI::getRequest()->getGetParameter('id');
@@ -681,7 +697,7 @@ trait ContactControllerTrait
 
         $this->messageService->pushFlash('success', 'Adresse «' . $line . '» entfernt');
 
-        return $this->contactRowAnswer($contact)->addCommand('close-modal');
+        return $this->addressesAnswer($contact);
     }
 
     // ── in-place answer ──────────────────────────────────────────────────
@@ -710,24 +726,41 @@ trait ContactControllerTrait
         ]);
     }
 
-    // ── row action hub (⋮) ───────────────────────────────────────────────
-
-    protected function actionsAction(): HtmlResponse|FetchResponse
+    /**
+     * The answer of a save in the address window (add, edit, remove — ui-patterns K3): the cards
+     * of the contact dialog beneath replaced in place (`_addressCards`, one node
+     * `data-entity="contactAddresses:<id>"`), the contact's list row with them (its «Ort» follows
+     * the main address), then `close-window` — never `close-modal`: the dialog stays open with
+     * whatever was typed into it. Push the flash BEFORE calling (as {@see contactRowAnswer()}).
+     */
+    private function addressesAnswer(Contact $contact): FetchResponse
     {
-        $id      = (int) DI::getRequest()->getGetParameter('id');
-        $contact = $id ? $this->contacts()->find($id) : null;
-        if ($contact === null) {
-            return $this->fetchError('Kontakt nicht gefunden');
-        }
+        return $this->contactRowAnswer($contact)
+            ->replaceRow('contactAddresses', (int) $contact->getId(), $this->addressCardsHtml((int) $contact->getId()))
+            ->addCommand('close-window');
+    }
 
-        $response = $this->html([
-            'entry'        => $contact,
-            'links'        => $this->contactAddresses()->findByContact($contact),
+    /**
+     * The variables of `_addressCards` for the contact with $contactId — its links in creation
+     * order, read from the managed contact (a re-rendered dialog shows a detached draft).
+     *
+     * @return array{contactId: int, links: list<ContactAddress>, addressTypes: AddressTypes}
+     */
+    private function addressCardVars(int $contactId): array
+    {
+        $contact = $this->contacts()->find($contactId);
+
+        return [
+            'contactId'    => $contactId,
+            'links'        => $contact === null ? [] : $this->contactAddresses()->findByContact($contact),
             'addressTypes' => $this->addressTypes(),
-            'actionBase'   => $this->contactListBase(),
-        ]);
-        $this->layoutManager->addPartials('actions', 'Backend/ContactController', self::CONTACT_NS);
+        ];
+    }
 
-        return $response;
+    /** The block «Adressen» of the contact dialog, rendered by its own partial. */
+    private function addressCardsHtml(int $contactId): string
+    {
+        return (new TemplateRenderer(self::CONTACT_NS))->partial('Backend/ContactController/_addressCards',
+            $this->addressCardVars($contactId) + ['actionBase' => $this->contactListBase()]);
     }
 }

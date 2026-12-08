@@ -787,6 +787,83 @@ check('H2 the list help is short and says what the code does: every tab by its l
     && !str_contains($listHelp, 'data-help-field') && strlen(strip_tags($listHelp)) < 3000
     && OrderListing::isSelectable('confirmed') && OrderListing::isSelectable('delivered') && !OrderListing::isSelectable('new'));
 
+// ── W. the column chooser «Spalten» (offline, list-columns-bauplan C2) ───
+
+echo "W. The column chooser «Spalten» on the orders and the order statuses (offline, list-columns C2)\n";
+// Renders a template the way TemplateRenderer::partial() does (prefixed locals, EXTR_SKIP), with
+// `Z77\Shared` resolved to the kernel's templates and everything else to module-order's.
+$wRenderer = new class($root) {
+    public function __construct(private string $root) {}
+    public function partial(string $path, array $context = [], ?string $ns = null): string
+    {
+        $dir = $ns === 'Z77\\Shared' ? $this->root . '/packages/kernel/shared/res/view/templates/' : $this->root . '/packages/module-order/res/view/templates/';
+        return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
+    }
+};
+// The signed-in user's stored choices: `$GLOBALS['z77WColumns']` (list id → hidden ids) — DI::set() never replaces, so the double reads it per call.
+\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-w'; } }, true);
+\Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class {
+    public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences { return new \Z77\Shared\ValueObjects\UserPreferences(['list_columns' => $GLOBALS['z77WColumns'] ?? []]); }
+}, true);
+$wApply = static function (\Z77\Shared\Listing\ListDefinition $d, ?array $hidden): \Z77\Shared\Listing\ListDefinition {
+    $GLOBALS['z77WColumns'] = $hidden === null ? [] : [$d->id => $hidden];
+    return \Z77\Shared\Listing\ColumnChoice::apply($d);
+};
+$wIds = static fn(\Z77\Shared\Listing\ListDefinition $d, bool $choosable): array => array_values(array_map(
+    static fn($c) => $choosable ? $c->id : $c->label,
+    array_filter($d->declared(), static fn($c) => !$c->isSlot() && $c->isChoosable() === $choosable)
+));
+$wStatusDef = \Z77\Module\Order\Ui\OrderStatusListing::definition();
+check('W1 the ids: the orders — «Nr.» and «Kunde» fixed, the other data columns choosable («Zahlung» = `payment`, only in «Fakturiert» / «Gebucht»); the order statuses — «Bezeichnung» fixed, the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed), Code · Phase · Sortierung · Wird gesetzt durch choosable',
+    $wIds(OrderListing::definition('CHF', 'invoiced'), true) === ['f_date', 'f_service', 'f_subject', 'f_status', 'f_invoice', 'f_amount', 'payment']
+    && $wIds(OrderListing::definition('CHF', 'invoiced'), false) === ['Nr.', 'Kunde']
+    && $wIds(OrderListing::definition('CHF', 'confirmed'), true) === ['f_date', 'f_service', 'f_subject', 'f_status', 'f_invoice', 'f_amount']
+    && $wIds($wStatusDef, true) === ['code', 'phase', 'position', 'set_by'] && $wIds($wStatusDef, false) === ['Aktiv', 'Bezeichnung']
+    && $wStatusDef->declared()[0]->label === 'Aktiv' && $wStatusDef->declared()[0]->id === null && !$wStatusDef->declared()[0]->fixed && $wStatusDef->declared()[1]->isSlot());
+$wOrder = withId(new SalesOrder(77, $contact, 'invoiced', SalesOrder::SOURCE_BACKEND, null, 'harness', new \DateTimeImmutable('2026-11-02 09:00')), 77);
+$wOrder->describe($contact, 'Apéro', new \DateTimeImmutable('2026-11-02'), new \DateTimeImmutable('2026-11-20'), null, PriceMode::Net, 'CHF', null, null, null);
+/** The order list of $view with the stored choice $hidden (null = none): [definition, state, html, heads, cells]. */
+$wList = function (string $view, array $get, ?array $hidden) use ($wApply, $wRenderer, $wOrder, $byCode): array {
+    $def   = $wApply(OrderListing::definition('CHF', $view), $hidden);
+    $state = $def->read(['view' => $view] + $get);
+    $html  = $wRenderer->partial('Backend/OrderController/listAction', [
+        'orders' => [$wOrder], 'payments' => [], 'journalStep' => null, 'statuses' => ['invoiced' => $byCode['invoiced']],
+        'definition' => $def, 'state' => $state, 'paging' => $state->paging(1), 'view' => $view, 'views' => OrderListing::VIEWS, 'actionBase' => '/backend/order/order',
+    ]);
+    return [$def, $state, $html, preg_match_all('/class="be-list__col[ "]/', $html), preg_match_all('/class="be-list__cell[ "]/', $html)];
+};
+$wHidden = ['f_service', 'f_subject', 'payment', 'f_nr', 'gone'];
+[$wDef, $wState, $wHtml, $wHeads, $wCells] = $wList('invoiced', ['f_subject' => 'Ap', 'sort' => 'service'], $wHidden);
+check('W2 «Fakturiert» with a hidden set (Leistung, Betreff, Zahlung; a fixed «Nr.» and an unknown id ignored): head and row carry the same seven cells (state icon · Nr. · Datum · Kunde · Status · Rechnung · Betrag); the search of the hidden «Betreff» and the sort by «Leistung» end; «Spalten (6 von 9)» before «Zurücksetzen» with «Nr.» and «Kunde» ticked and disabled, a POST to the shared endpoint',
+    $wDef->isChosen() && !$wDef->shows('payment') && $wDef->shows('f_nr') && count($wDef->columns()) === 7 && $wHeads === 7 && $wCells === 7
+    && $wState->value('f_subject') === '' && $wState->sort === 'number' && !str_contains($wHtml, 'id="order-find-f_service"') && !str_contains($wHtml, 'class="badge')
+    && str_contains($wHtml, '>Spalten (6 von 9) <span') && substr_count($wHtml, ' checked disabled>') === 2 && str_contains($wHtml, 'name="list" value="order-find"')
+    && str_contains($wHtml, '<form method="post" action="/backend/system/system/save-list-columns">') && str_contains($wHtml, 'name="csrf_token" value="tok-w"')
+    && strpos($wHtml, 'popovertarget="order-find-columns"') < strpos($wHtml, 'be-list__section-badge'));
+[$wTDef, , $wTHtml, $wTHeads, $wTCells] = $wList('confirmed', [], $wHidden);
+[, , $wNone, $wNoneHeads, $wNoneCells] = $wList('confirmed', [], null);
+check('W3 ONE choice for every tab (Q4): «Termin» hides the same Leistung and Betreff (eight heads and cells: selection · state · Nr. · Datum · Kunde · Status · Rechnung · Betrag) and offers its own six choosable columns; without a choice all ten, the plain «Spalten» and the muted line on the drop stages',
+    $wTHeads === 8 && $wTCells === 8 && substr_count($wTHtml, 'name="offered[]"') === 6 && str_contains($wTHtml, '>Spalten (6 von 8) <span')
+    && $wNoneHeads === 10 && $wNoneCells === 10 && preg_match('/>Spalten <span aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'be-list__columns-note') && !str_contains($wNone, 'name="reset"'));
+$wsDef  = $wApply($wStatusDef, ['code', 'set_by']);
+$wsHtml = $wRenderer->partial('Backend/OrderStatusController/listAction', ['rows' => [$byCode['scheduled'], $byCode['invoiced']], 'definition' => $wsDef, 'state' => $wsDef->read([]), 'actionBase' => '/backend/order/order-status']);
+$wsRow  = $wRenderer->partial('Backend/OrderStatusController/_row', ['row' => $byCode['scheduled'], 'definition' => $wsDef, 'actionBase' => '/backend/order/order-status']);
+$wsNone = $wRenderer->partial('Backend/OrderStatusController/listAction', ['rows' => [$byCode['scheduled']], 'definition' => $wApply($wStatusDef, null), 'state' => $wStatusDef->read([]), 'actionBase' => '/backend/order/order-status']);
+$wStatusTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderStatusControllerTrait.php');
+check('W4 the order statuses without Code and «Wird gesetzt durch»: five heads, five cells per row — the row the switch answers with alone (`_row`, FETCH-ROW-001) too, its origin the list region, the switch in the leading cell LEFT of the state icon (table rule 5b); the trait hands that row the chosen definition (`ColumnChoice::apply()`); «Spalten (3 von 5)» before the title — the switch is not counted; without a choice seven heads',
+    preg_match_all('/class="be-list__col[ "]/', $wsHtml) === 5 && preg_match_all('/class="be-list__cell[ "]/', $wsHtml) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wsRow) === 5
+    && !str_contains($wsHtml, 'be-list__cell be-list__cell--mono') && str_contains($wsRow, 'data-origin="region:order-status-list"')
+    && preg_match('/<div class="be-list__row[^"]*">\s*<span class="be-list__cell be-list__cell--switch">/', $wsRow) === 1 && strpos($wsRow, 'data-fetch-toggle=') < strpos($wsRow, 'be-list__state') && !str_contains($wsRow, 'be-list__cell--actions')
+    && str_contains($wsHtml, '>Spalten (3 von 5) <span') && !str_contains($wsHtml, '>Aktiv</span></label>') && strpos($wsHtml, 'be-list__columns') < strpos($wsHtml, 'be-list__section-title')
+    && preg_match_all('/class="be-list__col[ "]/', $wsNone) === 7
+    && str_contains($wStatusTrait, "'definition' => ColumnChoice::apply(OrderStatusListing::definition()),") && str_contains($wStatusTrait, '$definition = ColumnChoice::apply(OrderStatusListing::definition());'));
+$wOrderTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php');
+$wHelp       = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/list.help.tpl.php') . (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderStatusController/list.help.tpl.php');
+check('W5 the order row is rendered by the list alone (no row answer of its own), the list builds its definition through `ColumnChoice::apply()`; both helps name «Spalten» and what stays fixed — the orders\' choice holds for every tab',
+    !str_contains($wOrderTrait, 'OrderController/_row') && str_contains($wOrderTrait, '$definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view));')
+    && substr_count($wHelp, '<strong>Spalten</strong>') === 2 && str_contains($wHelp, 'gilt für alle Reiter') && str_contains($wHelp, '<strong>Bezeichnung</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang'));
+unset($GLOBALS['z77WColumns']);
+
 // ── M. database ──────────────────────────────────────────────────────────
 
 $credentials = [

@@ -28,7 +28,8 @@
  *     `ColumnChoice::merge()` keeps another view's ids, `returnPath()` stays below
  *     /backend/ and drops a newly hidden column's search and sort; `apply()` without a
  *     user service is a no-op; the partial (nothing below three choosable columns, a POST
- *     form with CSRF, no script); the SOURCE SCAN — every list that renders the chooser
+ *     form with CSRF, no script; a titled leading cell — the «Aktiv» switch — neither listed
+ *     nor counted); the SOURCE SCAN — every list that renders the chooser
  *     builds its definition through `ColumnChoice::apply()` in its controller trait (also
  *     where a single row is rendered alone) and wraps its cells in `shows()`.
  *
@@ -237,6 +238,10 @@ check('E1 a column\'s id: a search column\'s is its key, a plain column\'s its o
     && throws(fn() => Column::plain('X', '5rem', id: str_repeat('a', 41)), \InvalidArgumentException::class)
     && throws(fn() => new ListDefinition('x', [...$choiceCols(), Column::plain('Y', '5rem', id: 'status')], 'due', 50), \InvalidArgumentException::class)
     && !$cd->isChosen() && $cd->shows('f_date') && $cd->columns() === $cc);
+check('E1b a column id is never an extra\'s key or a reserved one (list-columns-bauplan C2): hiding the column drops its id from the address (`returnPath()`), so an id `view` / `group` / `page` would drop the list\'s filter or page — refused when the list is declared',
+    throws(fn() => new ListDefinition('x', [...$choiceCols(), Column::plain('Y', '5rem', id: 'view')], 'due', 50, ['view' => ['open', 'all']]), \InvalidArgumentException::class)
+    && throws(fn() => new ListDefinition('x', [...$choiceCols(), Column::plain('Y', '5rem', id: 'page')], 'due', 50), \InvalidArgumentException::class)
+    && (new ListDefinition('x', [...$choiceCols(), Column::plain('Y', '5rem', id: 'group_path')], 'due', 50, ['group' => ['', '1']]))->shows('group_path'));
 $ch = $cd->withHidden(['f_date', 'settled', 'f_due', 'f_nr', 'nope']);
 check('E2 withHidden(): a copy without the hidden CHOOSABLE columns — columns, tracks, search keys and sorts follow; the DEFAULT sort survives its hidden column; an unknown id and a fixed id are ignored; shows() is false only for a hidden one (an undeclared id answers true); the original is untouched',
     array_map(fn($c) => $c->id, $ch->columns()) === [null, 'status', 'f_nr', 'f_name', 'f_amount']
@@ -307,11 +312,22 @@ check('E7 the partial: the button (popovertarget) and its pop-up (popover) holdi
 check('E8 with a stored choice: the button counts «Spalten (6 von 7)», the hidden column\'s checkbox is not ticked, «Standard wiederherstellen» is a submit named `reset`, the muted line is gone',
     str_contains($popC, '>Spalten (6 von 7) <span') && preg_match('/name="show\[\]" value="f_date">/', $popC) === 1 && preg_match('/name="show\[\]" value="f_due" checked>/', $popC) === 1
     && str_contains($popC, 'name="reset" value="1">Standard wiederherstellen</button>') && !str_contains($popC, 'be-list__columns-note'));
+$leadCols = [Column::plain('Aktiv', '3.5rem'), Column::slot('Bearbeiten'), Column::search('f_nr', 'Nr.', '5rem', 'number', fixed: true), Column::plain('Status', '5rem', id: 'status'), Column::search('f_name', 'Name', '9rem', 'name'), Column::plain('Ort', '6rem', id: 'place')];
+$leadDef  = new ListDefinition('lead-find', $leadCols, 'number', 50);
+$leadPop  = $renderer->partial('partials/listColumns', ['definition' => $leadDef, 'state' => $leadDef->read([]), 'action' => '/backend/x/list']);
+$leadHid  = $leadDef->withHidden(['place']);
+$leadPopC = $renderer->partial('partials/listColumns', ['definition' => $leadHid, 'state' => $leadHid->read([]), 'action' => '/backend/x/list']);
+check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (table rule 5b, owner 2026-12-08: a plain column with neither an id nor `fixed`) — is no column of the chooser: not listed, not counted («Spalten (3 von 4)»), never hidden; the data columns are listed as before',
+    !str_contains($leadPop . $leadPopC, '>Aktiv<') && substr_count($leadPop, ' checked disabled>') === 1 && substr_count($leadPop, 'name="show[]"') === 3
+    && strpos($leadPop, '>Nr.<') < strpos($leadPop, '>Status<') && strpos($leadPop, '>Name<') < strpos($leadPop, '>Ort<')
+    && str_contains($leadPopC, '>Spalten (3 von 4) <span') && $leadHid->columns()[0]->label === 'Aktiv' && count($leadHid->columns()) === 5);
 // The source scan (list-columns-bauplan §5): `{X}Listing::definition()` stays pure, so every place
 // that RENDERS a list which offers the chooser must wrap it in `ColumnChoice::apply()` — in the
 // list action AND where a single row is rendered alone (a window save's replaceRow / insertRow,
 // ADR-047). A forgotten one gives a row with more cells than the head. `->region()` / `::ID` name
-// the list only and are allowed bare.
+// the list only and are allowed bare. A list with a second definition (the Faktura-Journal's
+// `postedDefinition()`, C2) is held to the same rule; the list and row TEMPLATES must not build a
+// definition of their own either (they render the one handed to them).
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
 foreach (glob($pkgDir . '/*/res/view/templates/Backend/*Controller/*.tpl.php') ?: [] as $tpl) {
@@ -326,13 +342,15 @@ foreach (array_keys($adopters) as $dir) {
     $package    = dirname($dir, 5);
     $trait      = glob($package . '/src/Ui/' . $controller . 'Trait.php')[0] ?? null;
     $src        = $trait !== null ? (string) file_get_contents($trait) : '';
-    $bare       = preg_replace(['/ColumnChoice::apply\(\s*\w+Listing::definition' . $paren . '\s*\)/', '/\w+Listing::definition' . $paren . '\s*->\s*region\(\)/'], '', $src);
+    $strip      = ['/ColumnChoice::apply\(\s*\w+Listing::\w*[dD]efinition' . $paren . '\s*\)/', '/\w+Listing::\w*[dD]efinition' . $paren . '\s*->\s*region\(\)/'];
+    $bare       = preg_replace($strip, '', $src);
     $rows       = implode('', array_map('file_get_contents', glob($dir . '/{listAction,_row}.tpl.php', GLOB_BRACE) ?: []));
-    $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/\w+Listing::definition\(/', (string) $bare)
-        && str_contains($rows, '->shows(');
+    $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/\w+Listing::\w*[dD]efinition\(/', (string) $bare)
+        && str_contains($rows, '->shows(') && !preg_match('/\w+Listing::\w*[dD]efinition\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` left (also not where a single row is rendered alone), `->region()` excepted — and wraps its cells in `shows()`; the debtor open items are among them (stage C1)',
-    isset($scan['DebtorController']) && !in_array(false, $scan, true));
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2)',
+    array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController'], array_keys($scan)) === []
+    && !in_array(false, $scan, true));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 
 echo "\n{$pass} passed, {$fail} failed\n";

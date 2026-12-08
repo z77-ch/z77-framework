@@ -586,8 +586,8 @@ check('E13e ContactForm, the NEW-contact building block (Rule 9, DEBTOR-CONTACT-
     && str_contains(file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/edit.tpl.php'), "partial('Backend/ContactController/_contactFields'"));
 $typeSource = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/AddressTypeControllerTrait.php');
 $contactTpl = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/';
-check('E13c ADR-047 addendum 2026-10-10: a one-row save answers in place (replaceRow with the row partial `_row`, the list renders the same) — contact: edit, switch, add/edit/remove address; type: edit, switch; a new contact / type with insertRow. No reload left',
-    substr_count($traitSource, '$this->contactRowAnswer(') === 5 && !str_contains($traitSource, "addCommand('reload')") && str_contains($traitSource, '->insertRow(')
+check('E13c ADR-047 addendum 2026-10-10: a one-row save answers in place (replaceRow with the row partial `_row`, the list renders the same) — contact: edit, switch, and add/edit/remove address through addressesAnswer() (ui-patterns K3); type: edit, switch; a new contact / type with insertRow. No reload left',
+    substr_count($traitSource, '$this->contactRowAnswer(') === 3 && substr_count($traitSource, '$this->addressesAnswer(') === 3 && !str_contains($traitSource, "addCommand('reload')") && str_contains($traitSource, '->insertRow(')
     && substr_count($typeSource, '$this->addressTypeRowAnswer(') === 2 && !str_contains($typeSource, "addCommand('reload')") && str_contains($typeSource, '->insertRow(')
     && str_contains(file_get_contents($contactTpl . 'ContactController/listAction.tpl.php'), 'data-entity-list="contact"')
     && str_contains(file_get_contents($contactTpl . 'ContactController/listAction.tpl.php'), "partial('Backend/ContactController/_row'")
@@ -1161,10 +1161,10 @@ $k1Bar    = file_get_contents($k1Tpl . 'toolbar.tpl.php');
 $k1Help   = file_get_contents($k1Tpl . 'list.help.tpl.php');
 $k1Host2  = (string) @file_get_contents(__DIR__ . '/../packages/module-backend/res/view/templates/Contact/ContactController/list.hc2.tpl.php');
 $k1Filter = file_get_contents(__DIR__ . '/../packages/kernel/shared/res/view/templates/partials/listFilter.tpl.php');
-check('K1-10 the row: the switch in a LEFT leading cell (be-list__cell--switch, aria-label «Aktiv: …»), then ⋮ (the «Aktionen» dialog until K3 — form-actions), then Name (be-list__cell--name) · Ort · E-Mail · Telefon, each a <label for> of its column search; no tree row',
+check('K1-10 the row: the switch in a LEFT leading cell (be-list__cell--switch, aria-label «Aktiv: …»), then the pencil (the contact dialog — K3 replaced the ⋮), then Name (be-list__cell--name) · Ort · E-Mail · Telefon, each a <label for> of its column search; no tree row',
     str_contains($k1Row, 'be-list__cell be-list__cell--switch') && strpos($k1Row, 'be-list__cell--switch') < strpos($k1Row, 'data-fetch-toggle=')
-    && str_contains($k1Row, "e('Aktiv: '") && strpos($k1Row, 'data-fetch-toggle=') < strpos($k1Row, '/actions?id=')
-    && strpos($k1Row, '/actions?id=') < strpos($k1Row, "inputId('f_name')") && strpos($k1Row, "inputId('f_name')") < strpos($k1Row, "inputId('f_city')")
+    && str_contains($k1Row, "e('Aktiv: '") && strpos($k1Row, 'data-fetch-toggle=') < strpos($k1Row, '/edit?id=')
+    && strpos($k1Row, '/edit?id=') < strpos($k1Row, "inputId('f_name')") && strpos($k1Row, "inputId('f_name')") < strpos($k1Row, "inputId('f_city')")
     && strpos($k1Row, "inputId('f_city')") < strpos($k1Row, "inputId('f_email')") && strpos($k1Row, "inputId('f_email')") < strpos($k1Row, "inputId('f_phone')")
     && str_contains($k1Row, 'be-list__cell be-list__cell--name') && str_contains($k1Row, 'data-entity="contact:')
     && !str_contains($k1Row, 'be-tree__node') && !str_contains($k1Row, 'be-list__cell--actions'));
@@ -1301,9 +1301,77 @@ check('K2-7 «as large as its content needs» (backend-screen.md §4): the block
     && str_contains($k2Forms, '.be-form__column {') && str_contains($k2Forms, '.be-form__block > .be-form__grid { margin-bottom: 0; }')
     && str_contains($k2Css, '.be-modal:has(.be-modal__body--blocks){width:fit-content;max-width:95vw}') && str_contains($k2Css, '.be-form__column{'));
 $k2Help = file_get_contents($k2Tpl . 'list.help.tpl.php');
+// Without the «Adressen» part: since K3 an address IS saved at once in its own window (the help says so,
+// «sofort») — the «no sofort» guards the dialog's own fields, roles and consent, which wait for «Speichern».
+$k2HelpDialog = substr($k2Help, 0, (int) strpos($k2Help, '<h4>Adressen</h4>')) . substr($k2Help, (int) strpos($k2Help, '<section data-help-field="roles">'));
 check('K2-8 the help: roles and the consent switch are taken with «Speichern» — no «sofort», no greyed switch; a section for the roles and one for the switch «Einwilligung» (F1 on them)',
-    !str_contains($k2Help, 'sofort') && !str_contains($k2Help, 'ausgegraut') && str_contains($k2Help, '<section data-help-field="roles">')
+    str_contains($k2Help, '<h4>Adressen</h4>') && !str_contains($k2HelpDialog, 'sofort') && !str_contains($k2Help, 'ausgegraut') && str_contains($k2Help, '<section data-help-field="roles">')
     && str_contains($k2Help, '<section data-help-field="newsletter_consent">') && str_contains($k2Help, 'Ja, … entfernen'));
+
+// ── K3. Addresses as cards, the address window in three groups, the «Aktionen» dialog gone (ui-patterns-bauplan K3) ─
+
+echo "K3. Addresses as cards in the contact dialog, the address window above it, the pencil in the row (ui-patterns K3, owner 2026-12-08)\n";
+$k3Full = new Address(['salutation' => 'Herr', 'title' => 'Dr.', 'first_name' => 'Hans', 'name' => 'Muster', 'address_row' => 'c/o  Firma', 'street' => 'Bahnhofstrasse', 'house_no' => '1', 'zip' => '8001', 'city' => 'Zürich', 'email' => 'h@muster.ch', 'phone' => '044 111 22 33']);
+$k3Org  = new Address(['name' => 'Muster AG', 'zip' => '79539', 'city' => 'Lörrach', 'country' => 'de']);
+check('K3-1 Address::lines() — the letter lines of a card: salutation, «title first name name», the address row (spaces collapsed), street + no., zip + town; the country only when not the home country (as debtor\'s AddressSnapshot::lines()); empty parts leave no line; contactLine() «e-mail · phone», \'\' without',
+    $k3Full->lines() === ['Herr', 'Dr. Hans Muster', 'c/o Firma', 'Bahnhofstrasse 1', '8001 Zürich']
+    && $k3Org->lines() === ['Muster AG', '79539 Lörrach', 'DE'] && $k3Org->lines('DE') === ['Muster AG', '79539 Lörrach']
+    && (new Address())->lines() === [] && $k3Full->contactLine() === 'h@muster.ch · 044 111 22 33' && $k3Org->contactLine() === '');
+$k3Tpl    = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/';
+$k3Cards  = file_get_contents($k3Tpl . '_addressCards.tpl.php');
+$k3Edit   = file_get_contents($k3Tpl . 'edit.tpl.php');
+$k3Window = file_get_contents($k3Tpl . 'editAddress.tpl.php');
+$k3Remove = file_get_contents($k3Tpl . 'confirmRemoveAddress.tpl.php');
+$k3Fields = file_get_contents($k3Tpl . '_addressFields.tpl.php');
+$k3Row    = file_get_contents($k3Tpl . '_row.tpl.php');
+$k3Help   = file_get_contents($k3Tpl . 'list.help.tpl.php');
+$k3WinHelp = (string) @file_get_contents($k3Tpl . 'editAddress.help.tpl.php');
+$k3Src    = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php');
+// The markup without PHP comments: a template's docblock names what is gone and why (`data-fetch-get`, ⋮,
+// `.be-modal__header`) — the «not there» conditions are about the rendered markup, not the explanation.
+$codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
+check('K3-2 the cards (an exception to the table rule — contact.md): ONE block node data-entity="contactAddresses:<id>", «+ Adresse» in its head, one .be-form__card per link — the type (and «Bezeichnung») as the head, «Bearbeiten» on the card, the letter lines, e-mail · phone; both open the address WINDOW (data-window-open), no data-fetch-get, no table, no form of its own',
+    str_contains($k3Cards, 'data-entity="contactAddresses:<?= (int) $contactId ?>"') && str_contains($k3Cards, 'class="be-form__block-head"')
+    && str_contains($k3Cards, 'data-window-open="<?= e($actionBase) ?>/add-address?id=') && str_contains($k3Cards, 'data-window-open="<?= e($actionBase) ?>/edit-address?id=')
+    && str_contains($k3Cards, 'class="be-form__card"') && str_contains($k3Cards, 'class="be-form__card-label"') && str_contains($k3Cards, '$addressTypes->labelOf($link->getTypeCode())')
+    && str_contains($k3Cards, '$address->lines()') && str_contains($k3Cards, '$address->contactLine()') && str_contains($k3Cards, '>Bearbeiten</button>')
+    && !str_contains($codeOf($k3Cards), 'data-fetch-get') && !str_contains($codeOf($k3Cards), 'be-list__table') && !str_contains($codeOf($k3Cards), '<form'));
+check('K3-3 the dialog shows the cards on «edit» only, in the LEFT column after «Kontakt» (before the right column); «add» keeps «Erste Adresse»; the trait reads the cards by the contact id (a re-rendered draft shows the stored addresses)',
+    str_contains($k3Edit, "<?php if (!\$isNew && !empty(\$addressCards)): ?>") && strpos($k3Edit, '>Kontakt</h3>') < strpos($k3Edit, "partial('Backend/ContactController/_addressCards'")
+    && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, '>Erste Adresse</h3>')
+    && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, "partial('Backend/ContactController/_roles'")
+    && str_contains($k3Src, "'addressCards' => \$isNew ? null : \$this->addressCardVars((int) \$shown->getId())") && str_contains($k3Src, '$contact = $this->contacts()->find($contactId);'));
+check('K3-4 the address editor is a WINDOW (WIN-002 — the popup holds the contact): root data-window="contact-address" with its title, no .be-modal__header; the action row Speichern · «Entfernen …» (edit only, data-window-link to the question) · Schliessen; the fields grouped; the question loads into the same window, its warning kept, «Abbrechen» back to the editor, the row at the end',
+    str_contains($k3Window, ' data-window="contact-address"') && str_contains($k3Window, 'data-window-title="') && !str_contains($codeOf($k3Window), 'be-modal__header')
+    && str_contains($k3Window, "/confirm-remove-address?id=' . (int) \$link->getId()) . '\" data-window-link>Entfernen …</a>") && str_contains($k3Window, "'extra' => \$remove")
+    && str_contains($k3Window, "'grouped'          => true") && str_contains($k3Window, 'data-fetch-post="<?= e($target) ?>"')
+    && str_contains($k3Remove, ' data-window="contact-address"') && str_contains($k3Remove, 'Bereits erstellte Belege behalten ihre Kopie.')
+    && str_contains($k3Remove, "'cancelHref' => \$actionBase . '/edit-address?id='") && str_contains($k3Remove, "'end' => true") && !str_contains($codeOf($k3Remove), 'be-modal__header'));
+$k3Answer = substr($k3Src, strpos($k3Src, 'private function addressesAnswer('), 400);
+check('K3-5 a save in the window (add, edit, remove) answers with the cards replaced in place (replaceRow contactAddresses), the contact\'s list row (its «Ort» follows) and close-window — never close-modal: the dialog beneath stays with what was typed',
+    str_contains($k3Answer, "\$this->contactRowAnswer(\$contact)") && str_contains($k3Answer, "->replaceRow('contactAddresses', (int) \$contact->getId(), \$this->addressCardsHtml(")
+    && str_contains($k3Answer, "->addCommand('close-window')") && substr_count($k3Src, 'return $this->addressesAnswer(') === 3
+    && substr_count($k3Src, "addCommand('close-modal')") === 2 && str_contains($k3Src, "partial('Backend/ContactController/_addressCards'"));
+check('K3-6 three groups as an OPT-IN of the shared block (Rule 9): «Empfänger» before Anrede, «Anschrift» before Strasse, «Erreichbar unter» before E-Mail, each only under `grouped` (default false); no «Firma» field; only the address window sets it — «Erste Adresse», debtor\'s «+ Kontakt», the order\'s cards, creditor\'s adoption do not',
+    str_contains($k3Fields, '$grouped   = $grouped ?? false;') && substr_count($k3Fields, '<?php if ($grouped): ?><div class="be-form__section">') === 3
+    && strpos($k3Fields, '>Empfänger</div>') < strpos($k3Fields, '<label>Anrede</label>') && strpos($k3Fields, '<label>Adresszusatz</label>') < strpos($k3Fields, '>Anschrift</div>')
+    && strpos($k3Fields, '>Anschrift</div>') < strpos($k3Fields, '<label>Strasse</label>') && strpos($k3Fields, '<label>Land</label>') < strpos($k3Fields, '>Erreichbar unter</div>')
+    && strpos($k3Fields, '>Erreichbar unter</div>') < strpos($k3Fields, '<label>E-Mail') && !str_contains($k3Fields, '<label>Firma</label>')
+    && !str_contains($k3Edit, "'grouped'")
+    && !str_contains(file_get_contents(__DIR__ . '/../packages/module-debtor/res/view/templates/Backend/InvoiceController/newContact.tpl.php'), "'grouped'")
+    && !str_contains(file_get_contents(__DIR__ . '/../packages/module-order/res/view/templates/Backend/OrderController/edit.tpl.php'), "'grouped'")
+    && !str_contains(file_get_contents(__DIR__ . '/../packages/module-creditor/res/view/templates/Backend/CreditorJournalController/adopt.tpl.php'), "'grouped'"));
+check('K3-7 the «Aktionen» dialog is gone (route, action, template): the row\'s one action is the pencil — a be-list__state button that opens the contact dialog (/edit?id=, table rule 5c: a modal dialog where the topic doc says so), no ⋮; the listing names the slot «Bearbeiten»',
+    !method_exists(ContactControllerTrait::class, 'actionsAction') && !in_array('actionsAction', $contactActions, true) && !is_file($k3Tpl . 'actions.tpl.php')
+    && str_contains($k3Row, 'class="be-list__cell be-list__state be-list__state--editable"') && str_contains($k3Row, 'data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= $id ?>"')
+    && str_contains($k3Row, '#icon-edit') && !str_contains($codeOf($k3Row), '/actions?id=') && !str_contains($codeOf($k3Row), '⋮') && !str_contains($codeOf($k3Row), 'be-tree__menu')
+    && str_contains(file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactListing.php'), "Column::slot('Bearbeiten')"));
+check('K3-8 the help: the address window carries its OWN help (a window has no fallback to the page\'s) — attached before html(), rendering the shared address_* sections (F1 in «PLZ»); list.help names the pencil, the cards, «+ Adresse» and the window — no ⋮ and no «Aktionen» any more; D27e still holds (list.help renders the sections too)',
+    str_contains($k3Src, "\$this->help->attach('Backend/ContactController/editAddress.help', self::CONTACT_NS, [], 'Hilfe: Adresse');")
+    && strpos($k3Src, "attach('Backend/ContactController/editAddress.help'") < strpos($k3Src, "addPartials('editAddress'")
+    && str_contains($k3WinHelp, "partial('Backend/ContactController/_addressFieldsHelp'") && str_contains($k3WinHelp, '<strong>Empfänger</strong>')
+    && str_contains($k3Help, '<strong>Stift</strong>') && str_contains($k3Help, '<strong>+ Adresse</strong>') && str_contains($k3Help, 'als Karte')
+    && !str_contains($k3Help, '⋮') && !str_contains($k3Help, 'Aktionen') && str_contains($k3Help, "partial('Backend/ContactController/_addressFieldsHelp'"));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

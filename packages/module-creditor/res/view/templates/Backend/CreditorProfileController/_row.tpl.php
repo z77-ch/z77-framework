@@ -4,12 +4,13 @@
  * the in-place answer of the switch (FETCH-ROW-001): the node carries
  * `data-entity="creditorProfile:<id>"`.
  *
+ *   - «Aktiv»: the inline switch (`data-fetch-toggle`) in the LEFT-aligned leading cell
+ *     `be-list__cell--switch`, left of the state icon (table rule 5b, owner 2026-12-08: «der switch gehört links neben das bearbeiten icon»). No delete here;
  *   - the state icon opens the WINDOW (ADR-047; the origin is the list region);
  *   - Kreditor (the contact's name), UID, IBAN (the first, «+ n» more; QR-IBAN marked), Konto, MWST
  *     («ohne» for «ohne MWST»), «Bezahlt mit» — the defaults, «—» while not decided;
  *   - «Rechnungen»: how many invoices of the Kreditorenjournal name it (a creditor with invoices is
- *     deactivated, never removed);
- *   - «Aktiv»: the inline switch (`data-fetch-toggle`). No delete here.
+ *     deactivated, never removed).
  *
  * @var \Z77\Module\Creditor\Entities\CreditorProfile $profile
  * @var list<\Z77\Module\Creditor\Entities\CreditorIban> $ibans
@@ -31,6 +32,13 @@ $method     = $profile->getDefaultPaymentMethodCode();
 ?>
                 <div class="be-list__item" data-entity="creditorProfile:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
+                        <span class="be-list__cell be-list__cell--switch">
+                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — wird für neue Rechnungen angeboten' : 'Inaktiv — bestehende Rechnungen behalten ihn' ?>">
+                                <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $name) ?>"
+                                       data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
+                                <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
+                            </label>
+                        </span>
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($definition->region()) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><strong><?= e($name) ?></strong><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_uid')) ?>" data-priority="2"><?= $profile->getUid() !== null ? e($profile->getUid()) : '<span class="be-list__cell--muted">—</span>' ?></label>
@@ -41,12 +49,5 @@ $method     = $profile->getDefaultPaymentMethodCode();
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $profile->isDefaultWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($profile->getDefaultTaxCode() ?? '—') . ($profile->isDefaultTaxOnly() && $profile->getDefaultTaxCode() !== null ? ' <small class="be-list__cell--muted">nur Steuer</small>' : '') ?></span>
                         <span class="be-list__cell" data-priority="3"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">—</span>' ?></span>
                         <span class="be-list__cell be-list__cell--num" data-priority="3"><?= (int) ($invoices ?? 0) ?></span>
-                        <span class="be-list__cell be-list__cell--actions">
-                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — wird für neue Rechnungen angeboten' : 'Inaktiv — bestehende Rechnungen behalten ihn' ?>">
-                                <input type="checkbox" class="be-switch__input" aria-label="Aktiv"
-                                       data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
-                                <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                            </label>
-                        </span>
                     </div>
                 </div>
