@@ -1,0 +1,120 @@
+<?php
+namespace Z77\Module\Contact\Ui;
+
+use Z77\Module\Contact\Entities\Contact;
+use Z77\Module\Contact\Entities\ContactAddress;
+use Z77\Module\Contact\Repositories\ContactSearch;
+use Z77\Shared\Listing\Column;
+use Z77\Shared\Listing\ListDefinition;
+use Z77\Shared\Listing\ListState;
+use Z77\Shared\Listing\Parsers;
+
+/**
+ * «Kontakte» as a standard list (listing.md; backend-screen.md §4 «The table rule»;
+ * ui-patterns-bauplan K1, owner 2026-12-08): «Aktiv» switch · ⋮ (the row's actions — several
+ * until K3 makes the pencil the one) · Name (search, sort; the contact person / the company muted
+ * beside it) · Ort (search over the MAIN address — not sorted: a contact may hold several main
+ * addresses, owner open point 7) · E-Mail (search) · Telefon (search). Sorted by name, 50 per
+ * page. No search field: searching is per column (table rule 4).
+ *
+ * Two toolbar filters (table rule 6), list extras: `active` — «Aktive» (the default) ·
+ * «Inaktive» · «Alle»; `role` — «Alle» ('') · one option per registered role that can list its
+ * holders (`Roles\ListsContacts`, its `label()` in the singular — open point 1) · «ohne Rolle»
+ * ({@see NO_ROLE}). The role keys come from the registry at request time, so the definition takes
+ * them; a row (`_row`) needs only the id and the input names — {@see definition()} without roles.
+ */
+final class ContactListing
+{
+    public const ID    = 'contact-find';
+    public const LIMIT = 50;
+
+    /** @var array<string, string> the filter «Aktive ▾»: value → label, the first is the default */
+    public const ACTIVE_FILTER = ['active' => 'Aktive', 'inactive' => 'Inaktive', 'all' => 'Alle'];
+
+    /** The role filter's «ohne Rolle» — a value no role key can take (a key starts with a letter, ContactRoles::KEY_PATTERN). */
+    public const NO_ROLE = '_none';
+
+    /** @param list<string> $roleKeys the keys of the roles that list their holders, in registry order */
+    public static function definition(array $roleKeys = []): ListDefinition
+    {
+        return new ListDefinition(self::ID, [
+            Column::plain('Aktiv', '3.5rem'),
+            Column::slot('Aktionen'),
+            Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
+            Column::search('f_city', 'Ort', 'minmax(8rem, 1fr)', null, Parsers::text()),
+            Column::search('f_email', 'E-Mail', 'minmax(10rem, 1.4fr)', null, Parsers::text(), priority: '2'),
+            Column::search('f_phone', 'Telefon', '9rem', null, Parsers::text(), priority: '3'),
+        ], 'name', self::LIMIT, [
+            'active' => array_keys(self::ACTIVE_FILTER),
+            'role'   => array_values(array_unique(array_merge([''], $roleKeys, [self::NO_ROLE]))),
+        ]);
+    }
+
+    /**
+     * The options of «Rolle ▾»: «Alle», every listing role by its label, «ohne Rolle». Empty when no
+     * role can list its holders — then the filter is not shown.
+     *
+     * @param array<string, string> $roleLabels key → label of the roles that list their holders
+     * @return array<string, string>
+     */
+    public static function roleOptions(array $roleLabels): array
+    {
+        return $roleLabels === [] ? [] : ['' => 'Alle'] + $roleLabels + [self::NO_ROLE => 'ohne Rolle'];
+    }
+
+    /**
+     * What the repository is asked for. The role filter is resolved by the caller into ids:
+     * $onlyIds the holders of the chosen role, $exceptIds the holders of any listing role
+     * («ohne Rolle»).
+     *
+     * @param list<int>|null $onlyIds
+     * @param list<int>      $exceptIds
+     */
+    public static function search(ListState $state, ?array $onlyIds = null, array $exceptIds = []): ContactSearch
+    {
+        return new ContactSearch(
+            $state->parsed('f_name'),
+            $state->parsed('f_city'),
+            $state->parsed('f_email'),
+            $state->parsed('f_phone'),
+            $state->extra('active'),
+            $onlyIds,
+            $exceptIds,
+            $state->sort,
+            $state->descending,
+        );
+    }
+
+    /**
+     * The name cell: the name the list sorts by first (the company of an organisation, «Last
+     * First» of a person), then the other part, shown muted (the contact person at a company, the
+     * company of a person) — '' when there is none.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function nameParts(Contact $contact): array
+    {
+        $person = trim($contact->getLastName() . ' ' . $contact->getFirstName());
+
+        return $contact->isOrganisation() ? [$contact->getCompany(), $person] : [$person, $contact->getCompany()];
+    }
+
+    /**
+     * The «Ort» cell: zip and town of the FIRST main address (link order), '' without one — the
+     * same addresses the column searches.
+     *
+     * @param list<ContactAddress> $links
+     */
+    public static function place(array $links): string
+    {
+        foreach ($links as $link) {
+            if ($link->getTypeCode() === ContactSearch::MAIN_TYPE) {
+                $address = $link->getAddress();
+
+                return trim($address->getZip() . ' ' . $address->getCity());
+            }
+        }
+
+        return '';
+    }
+}

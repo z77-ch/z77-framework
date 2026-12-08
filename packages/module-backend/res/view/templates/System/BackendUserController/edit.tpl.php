@@ -3,6 +3,9 @@
 /** @var string $entityCsrf */
 /** @var array<string, string> $roleLabels */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): what a field is for, what empty
+// means and the password rules are the field sections of `edit.help`; on the screen stay the
+// state lines («Noch kein Absender.», «Aktiv seit …»).
 
 $isNew = $entry->getId() === null;
 
@@ -58,7 +61,7 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
                 <?= raw($fieldError('username')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Passwort <?php if (!$isNew): ?><small>(leer = unverändert)</small><?php else: ?><small>(mind. <?= e($passwordMinLength) ?> Zeichen)</small><?php endif; ?></label>
+                <label>Passwort</label>
                 <input type="password" id="bu-password" name="password" value="" autocomplete="new-password" data-z77-password data-z77-password-min="<?= e($passwordMinLength) ?>"<?= $isNew ? ' required' : '' ?>
                        placeholder="<?= $isNew ? 'mind. ' . e($passwordMinLength) . ' Zeichen' : '•••••••• (unverändert)' ?>"
                        aria-invalid="<?= $validator->hasFieldError('password') ? 'true' : 'false' ?>">
@@ -66,21 +69,21 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
                 <?= raw($fieldError('password')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Initialen <small>(2–3 Zeichen für den Avatar; leer = automatisch)</small></label>
+                <label>Initialen</label>
                 <input type="text" id="bu-initials" name="initials" value="<?= e($entry->getInitials()) ?>" maxlength="3" autocomplete="off"
                        placeholder="z.B. MX"
                        aria-invalid="<?= $validator->hasFieldError('initials') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('initials')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Name <small>(Vor- und Nachname, erscheint auf dem Dashboard)</small></label>
+                <label>Name</label>
                 <input type="text" id="bu-name" name="name" value="<?= e($entry->getName()) ?>" maxlength="<?= \Z77\Shared\Entities\BackendUser::NAME_LENGTH ?>" autocomplete="off"
                        placeholder="z.B. Max Muster"
                        aria-invalid="<?= $validator->hasFieldError('name') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('name')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper style="grid-column:1 / -1">
-                <label>E-Mail für Passwort-Reset <small>(für «Passwort vergessen?»; ohne Adresse ist kein Selbst-Reset möglich)</small></label>
+                <label>E-Mail für Passwort-Reset</label>
                 <input type="email" id="bu-email" name="email" value="<?= e($entry->getEmail()) ?>" maxlength="<?= \Z77\Shared\Entities\BackendUser::EMAIL_LENGTH ?>" autocomplete="off"
                        placeholder="z.B. max@firma.ch"
                        aria-invalid="<?= $validator->hasFieldError('email') ? 'true' : 'false' ?>">
@@ -94,7 +97,7 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
               // bracket level only (_z77CollectFormData); the container's prefix `identity` matches neither
               // name, so the rows keep their keys (0…n-1 from the server, n1… for new ones), and without a
               // grip the posted order IS the shown order (numeric keys first, the new ones after). ?>
-        <div class="be-form__section">Absender für E-Mails <small>(Anzeigename und Antwortadresse, wenn du E-Mails auslöst — das Telefon steht im Abschluss der Beleg-Mails; die erste Zeile ist der Standard)</small></div>
+        <div class="be-form__section">Absender für E-Mails</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <div class="be-list__frame">
                 <div class="be-list__table be-rows" style="--be-list-cols: minmax(8rem, 1fr) minmax(10rem, 1.3fr) minmax(7rem, 0.8fr) 2rem" data-rows="identity">
@@ -114,14 +117,14 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
                 <button type="button" class="be-btn be-btn--add be-btn--sm" data-row-add="identity"><span aria-hidden="true">+</span> Absender</button>
             </div>
             <?php if ($identities === []): ?>
-            <small class="be-list__cell--muted">Noch kein Absender — ohne ihn kannst du keine E-Mails auslösen (z.B. Belege per E-Mail).</small>
+            <small class="be-list__cell--muted">Noch kein Absender.</small>
             <?php endif; ?>
             <?= raw($fieldError('sender_identities')) ?>
         </div>
         <?php // Own account only (login.md BACKEND-2FA-001): the dialog takes its account from the session.
               // The button replaces this form in the popup; unsaved changes above are dropped. ?>
         <?php if ($isSelf ?? false): ?>
-        <div class="be-form__section">Zwei-Faktor-Schutz <small>(optional: die Anmeldung fragt zusätzlich nach einem Code aus einer App)</small></div>
+        <div class="be-form__section">Zwei-Faktor-Schutz</div>
         <div class="be-form__field">
             <p class="be-form__hint"><?= $entry->hasTotp() ? 'Aktiv seit ' . e(date('d.m.Y', (int) strtotime($entry->getTotpActivatedAt()))) . '.' : 'Nicht aktiv.' ?></p>
             <div class="be-rows__adders">
@@ -129,7 +132,7 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
             </div>
         </div>
         <?php endif; ?>
-        <div class="be-form__section">Rollen <small>(mindestens eine; die höchste bestimmt die Zugriffsstufe)</small></div>
+        <div class="be-form__section">Rollen</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <div class="be-form__tag-grid">
                 <?php $firstRole = true; foreach ($roleLabels as $roleKey => $roleLabel): ?>

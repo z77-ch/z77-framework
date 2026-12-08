@@ -40,7 +40,6 @@ $winAttr    = $window
             $children > 0 ? ($children === 1 ? '1 Untergruppe' : $children . ' Untergruppen') : '',
             $products > 0 ? ($products === 1 ? '1 Artikel' : $products . ' Artikel') : '',
         ]))) ?> und kann nicht gelöscht werden.</p>
-        <p class="be-form__hint">Zuerst die Untergruppen und Artikel in eine andere Gruppe verschieben — oder die Gruppe mit dem Schalter «Aktiv» deaktivieren: dann wird sie für neue Artikel nicht mehr angeboten.</p>
         <?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => $empty ? 'Löschen' : '',

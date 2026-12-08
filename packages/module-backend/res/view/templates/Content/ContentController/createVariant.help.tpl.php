@@ -8,7 +8,7 @@
 ?>
 <h3>Variante anlegen</h3>
 <p>Textänderungen vorbereiten, ohne dass Besucher sie sehen: eine Kopie (Variante) eines Inhalts anlegen, in Ruhe ändern, mit der Vorschau prüfen und später gemeinsam veröffentlichen.</p>
-<p><strong>Anlegen</strong> kopiert die Live-Fassung in einen <strong>Satz</strong>. Ein Satz fasst Varianten zusammen, die zusammengehören — z.B. die Texte mehrerer Seiten für eine Aktion, auch in mehreren Sprachen. Danach in der Liste:</p>
+<p><strong>Anlegen</strong> kopiert die Live-Fassung in einen <strong>Satz</strong>. Ein Satz fasst Varianten zusammen, die zusammengehören — z.B. die Texte mehrerer Seiten für eine Aktion, auch in mehreren Sprachen. Die Kopie ist auf der Webseite nur über den Vorschau-Link des Satzes sichtbar, bis der Satz veröffentlicht wird. Danach in der Liste:</p>
 <ul>
     <li>⋮ › <strong>Bearbeiten</strong> ändert die Variante; die Live-Fassung bleibt, wie sie ist.</li>
     <li>⋮ › <strong>Vorschau öffnen</strong> zeigt die Webseite mit allen Varianten des Satzes (oben «Vorschau «…»» mit <strong>Live ansehen</strong>). Den Vorschau-Link kannst du weitergeben.</li>
@@ -18,7 +18,7 @@
 
 <section data-help-field="set">
 <h3>Satz</h3>
-<p><strong>Neuer Satz</strong> beginnt einen Satz mit dem Namen darunter. Ein bestehender Satz in der Auswahl nimmt diese Variante dazu; angeboten werden nur Sätze, die diesen Inhalt in dieser Sprache noch nicht enthalten.</p>
+<p><strong>Neuer Satz</strong> beginnt einen Satz mit dem Namen darunter. Ein bestehender Satz in der Auswahl nimmt diese Variante dazu; angeboten werden nur Sätze, die diesen Inhalt in dieser Sprache noch nicht enthalten. Alle Dokumente desselben Satzes werden zusammen angezeigt und veröffentlicht.</p>
 </section>
 
 <section data-help-field="name">

@@ -11,7 +11,7 @@
 <h3>Artikel</h3>
 <p>Artikel anlegen oder ändern: Nummer, Bezeichnung, Beschreibung, Einheit, Preis mit «gültig ab» (Preisänderung, Preisverlauf), MWST-Code, Ertragskonto und Warengruppe; Artikel deaktivieren oder löschen.</p>
 <p>Ein Artikel ist das, was eine Auftragsposition vorschlägt; jede Position mit Preis ist ein Artikel. Die Position übernimmt die Werte bei der Wahl des Artikels als Kopie — ändert der Artikel später, bleiben bestehende Aufträge und Rechnungen, wie sie sind. Text und Preis lassen sich auf der Position überschreiben; MWST-Code und Konto kommen immer vom Artikel (ein anderes Konto ist ein anderer Artikel).</p>
-<p>Ein Artikel wird <strong>deaktiviert</strong> (Schalter «Aktiv» in der Liste), sobald er nicht mehr angeboten werden soll — bestehende Positionen behalten ihn. <strong>Löschen …</strong> geht nur, solange ihn keine Position verwendet.</p>
+<p>Ein Artikel wird <strong>deaktiviert</strong> (Schalter «Aktiv» in der Liste), sobald er nicht mehr angeboten werden soll — bestehende Positionen behalten ihn. <strong>Löschen …</strong> geht nur, solange ihn keine Position verwendet; wird er verwendet, bleibt er stehen — dann mit dem Schalter «Aktiv» deaktivieren.</p>
 
 <section data-help-field="product_group">
 <h3>Warengruppe</h3>
@@ -47,7 +47,7 @@
 
 <section data-help-field="valid_from">
 <h3>Gültig ab</h3>
-<p>Ab welchem Tag der Preis gilt (vorgeschlagen: heute; ohne Preis wird das Datum nicht gebraucht). Ein geänderter Preis wird als <strong>neuer Eintrag</strong> im Preisverlauf gespeichert, der alte bleibt für Aufträge mit früherem Datum gültig. Am selben Tag nochmals geändert, ersetzt er den Eintrag dieses Tages. Unverändert gespeichert, entsteht kein Eintrag.</p>
+<p>Ab welchem Tag der Preis gilt (vorgeschlagen: heute; ohne Preis wird das Datum nicht gebraucht). Ein geänderter Preis wird als <strong>neuer Eintrag</strong> im Preisverlauf gespeichert, der alte bleibt für Aufträge mit früherem Datum gültig. Am selben Tag nochmals geändert, ersetzt er den Eintrag dieses Tages. Unverändert gespeichert, entsteht kein Eintrag. Der <strong>Preisverlauf</strong> am Ende des Fensters zeigt alle Einträge, der neuste zuerst.</p>
 </section>
 
 <section data-help-field="price_mode">

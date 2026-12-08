@@ -9,6 +9,7 @@
 <p>Eine Belegvorlage ist eine Kachel auf dem Handy — «Tanken», «Büromaterial», «Spesen Essen». Sie legt fest, was gekauft wurde: Soll-Konto und MWST-Code. Wie bezahlt wurde (Haben), kommt aus den Zahlungsarten («Bezahlt mit»).</p>
 <p>Die Zahlungsart (Kasse, Firmenkarte, privat ausgelegt) wählt das Handy neben der Vorlage; gepflegt wird sie unter Stammdaten › Finanzen › Zahlungsarten.</p>
 <p>Jedes angemeldete Handy zeigt alle <strong>aktiven</strong> Vorlagen in ihrer Reihenfolge, dazu immer «Ohne Vorlage». Eine Änderung gilt für neue Belege; ein erfasster Beleg hat Soll und MWST beim Erfassen übernommen und behält sie. Eine Vorlage wird nie gelöscht, nur <strong>deaktiviert</strong> (Schalter «Aktiv» in der Liste) — die Belege, die sie tragen, behalten sie.</p>
+<p>Die Zeile unten im Fenster zählt, wie viele Belege die Vorlage tragen. Wird sie nicht mehr gewünscht: in der Liste deaktivieren. «Inaktiv» heisst: die Kachel erscheint nicht mehr auf dem Handy.</p>
 <section data-help-field="label">
 <h3>Name</h3>
 <p>So heisst die Kachel auf dem Handy, und so lautet der Text eines Belegs, wenn auf dem Handy keiner getippt wird. Kurz halten: «Tanken», «Parkieren».</p>

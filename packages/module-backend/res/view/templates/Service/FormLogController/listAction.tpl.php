@@ -68,9 +68,9 @@ $detailSays = [
         </div>
 
         <p class="be-list__section-hint">
-            Die <?= (int)$limit ?> jüngsten Versuche, neueste zuerst — aus jedem
-            Formular, dessen Geo-Guard eingeschaltet ist. Aufbewahrt werden sie
-            <?= (int)$retention ?> Tage, danach räumt der Job sie weg.
+            <?php /* State only (backend-screen.md §5, hint sweep 2026-12-08): which forms are
+                     logged and who clears them is in `list.help`. */ ?>
+            Die <?= (int)$limit ?> jüngsten, neueste zuerst · Aufbewahrung <?= (int)$retention ?> Tage
             <?php if (!$geoReady): ?>
                 <br><strong>Kein Länder-Datenbestand installiert</strong> — die Spalte «Land»
                 bleibt leer und die Sperrliste kann nie greifen, alles andere wird

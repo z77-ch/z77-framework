@@ -22,15 +22,15 @@
 
 <section data-help-field="path">
 <h3>Pfad</h3>
-<p>Die Adresse ohne Domain, mit <code>/</code> beginnend, z.B. <code>/kontakt</code> oder <code>/schweiz/stadt</code>, in der Standardsprache. Jeder Pfad darf nur einmal vorkommen und nicht mit einem Modulnamen beginnen (<code>/frontend/…</code>, <code>/backend/…</code> sind technische Adressen).</p>
+<p>Die Adresse ohne Domain, mit <code>/</code> beginnend, z.B. <code>/home</code>, <code>/kontakt</code> oder <code>/schweiz/stadt</code>, in der Standardsprache (die kanonische Form). Jeder Pfad darf nur einmal vorkommen und nicht mit einem Modulnamen beginnen (<code>/frontend/…</code>, <code>/backend/…</code> sind technische Adressen).</p>
 </section>
 
 <section data-help-field="is_canonical">
 <h3>Canonical</h3>
-<p>Die Hauptadresse der Seite: Links auf der Webseite und die Angabe für Suchmaschinen verwenden sie. Pro Menüeintrag nur ein Alias mit Canonical; weitere Aliase zeigen dieselbe Seite unter einer zweiten Adresse.</p>
+<p>Die Hauptadresse der Seite, der öffentliche Einstiegspfad: Links auf der Webseite und die Angabe für Suchmaschinen verwenden sie. Pro Menüeintrag nur ein Alias mit Canonical; weitere Aliase zeigen dieselbe Seite unter einer zweiten Adresse.</p>
 </section>
 
 <section data-help-field="accepts_slugs">
 <h3>Nimmt einen Rest an</h3>
-<p>Ein: auch <code>/pfad/etwas</code> öffnet die Seite, «etwas» geht als Angabe an sie (für Detailseiten, z.B. ein Projekt). Aus: nur der genaue Pfad gilt, alles dahinter ist «nicht gefunden». Nur einschalten, wenn die Seite dafür gebaut ist. Alle Aliase eines Menüeintrags müssen gleich eingestellt sein.</p>
+<p>Ein: auch <code>/pfad/etwas</code> öffnet die Seite, «etwas» geht als Angabe (Slugs) an ihre Action (für Detailseiten, z.B. ein Projekt). Aus: nur der genaue Pfad gilt, alles dahinter ist «nicht gefunden». Nur einschalten, wenn die Seite dafür gebaut ist. Alle Aliase eines Menüeintrags müssen gleich eingestellt sein.</p>
 </section>

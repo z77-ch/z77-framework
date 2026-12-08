@@ -12,15 +12,15 @@
 
 <h4>1. Quelle wählen und Plan berechnen</h4>
 <ul>
-    <li><strong>Framework-Standarddaten</strong> — was das installierte Framework mitliefert, verglichen mit deiner Installation: <strong>Plan berechnen</strong> oben links.</li>
-    <li><strong>Eigene Datei</strong> — eine JSON-Datei per FTP nach <code>data/framework/import/inbox/</code> legen; sie erscheint in der Liste. Ziel wählen (welche Art Datensätze) und <strong>Plan berechnen</strong>.</li>
+    <li><strong>Framework-Standarddaten</strong> — was das installierte Framework mitliefert (die Zeile nennt die Arten, z.B. Navigation, Metadaten), verglichen mit deiner Installation: <strong>Plan berechnen</strong> oben links.</li>
+    <li><strong>Eigene Datei</strong> — eine JSON-Datei per FTP oder Explorer nach <code>data/framework/import/inbox/</code> legen; sie erscheint dann unter «Quelle wählen» mit Grösse und Datum. Ziel wählen (welche Art Datensätze) und <strong>Plan berechnen</strong>.</li>
 </ul>
 
 <h4>2. Entscheiden</h4>
 <p>Der Plan ordnet jeden Datensatz einer Gruppe zu; jede Gruppe erklärt sich mit einem Satz. Bei abweichenden Einträgen zeigt eine Tabelle «bei dir» und «wird zu».</p>
 <ul>
     <li><strong>Zuordnung nötig</strong> — <strong>Ist mein …</strong> (Vorschlag), oder im Feld einen eigenen Eintrag wählen und <strong>Zuordnen</strong>, oder <strong>Habe ich nicht — neu anlegen</strong>.</li>
-    <li><strong>Neu</strong>, <strong>Inhalt weicht ab</strong>, <strong>Kennung nachtragen</strong> — <strong>Anlegen</strong>, <strong>Änderung übernehmen</strong> bzw. <strong>Kennung setzen</strong> markiert; <strong>Ablehnen</strong> lässt den Eintrag aus; <strong>Zurücksetzen</strong> nimmt die Entscheidung zurück. «Neu» und «Kennung nachtragen» lassen sich mit <strong>Alle … markieren</strong> auf einmal markieren.</li>
+    <li><strong>Neu</strong>, <strong>Inhalt weicht ab</strong>, <strong>Kennung nachtragen</strong> — <strong>Anlegen</strong>, <strong>Änderung übernehmen</strong> bzw. <strong>Kennung setzen</strong> markiert; <strong>Ablehnen</strong> lässt den Eintrag aus; <strong>Zurücksetzen</strong> nimmt die Entscheidung zurück. «Neu» und «Kennung nachtragen» lassen sich mit <strong>Alle … markieren</strong> auf einmal markieren. Markieren schreibt noch nichts — geschrieben wird erst mit <strong>Übernehmen</strong> oben.</li>
     <li><strong>Wartet auf anderes</strong>, <strong>Nicht importierbar</strong>, <strong>Bereits vorhanden</strong> — nichts zu tun.</li>
 </ul>
 

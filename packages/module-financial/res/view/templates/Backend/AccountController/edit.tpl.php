@@ -13,9 +13,12 @@
  * «Auf Belegen wählbar» (owner 2026-10-12) is shown for a revenue account
  * and on «Konto anlegen» (the type is chosen in the same form); on any other
  * type it is not rendered, so nothing is posted and the stored value stays —
- * it is ignored there (`Account::$selectableOnDocuments`). Its explanation
- * stands in the label like every field of this dialog: the dialog is a
- * modal popup, beside which the non-modal help window cannot be used.
+ * it is ignored there (`Account::$selectableOnDocuments`).
+ *
+ * Labels only (backend-screen.md §5): what a field means stands in its field section of the
+ * list help (`list.help`, `data-help-field` = the field's `name`); the dialog's «?» and F1 open
+ * it above the dialog (ui-patterns U2). On screen stay the refusals, the reasons of a locked
+ * select and the fixed line of a VAT account (a state line in place of a control).
  *
  * «Nur durch Module bebuchbar» (owner 2026-10-13, `Account::$modulePostingOnly`) is shown
  * for a postable account and on «Konto anlegen»: a manual journal entry is refused on such
@@ -70,7 +73,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Kontonummer <small>(nur Ziffern<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Kontonummer</label>
                 <input type="text" name="number" value="<?= e($entry->getNumber()) ?>" maxlength="10" inputmode="numeric" autocomplete="off"
                        placeholder="z.B. 1020"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('number') ? 'true' : 'false' ?>">
@@ -86,7 +89,7 @@ $fieldError = function (string $name) use ($validator): string {
         </div>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Kontoart <small>(Bilanz: Aktiven, Fremdkapital, Eigenkapital — Erfolgsrechnung: Aufwand, Ertrag)</small></label>
+                <label>Kontoart</label>
                 <select name="type" required<?= $locks['type'] ? ' disabled' : '' ?> aria-invalid="<?= $validator->hasFieldError('type') ? 'true' : 'false' ?>">
                     <?php foreach ($typeLabels as $value => $label): ?>
                     <option value="<?= e($value) ?>"<?= $shownType === $value ? ' selected' : '' ?>><?= e($label) ?></option>
@@ -98,7 +101,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('type')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Bebuchbar <small>(eine Gruppe sammelt Konten und trägt keine Buchungen)</small></label>
+                <label>Bebuchbar</label>
                 <select name="postable"<?= $locks['postable'] ? ' disabled' : '' ?> aria-invalid="<?= $validator->hasFieldError('postable') ? 'true' : 'false' ?>">
                     <option value="1"<?= $entry->isPostable() ? ' selected' : '' ?>>Ja — Konto</option>
                     <?php if (!$locks['postable']): ?>
@@ -113,7 +116,7 @@ $fieldError = function (string $name) use ($validator): string {
         </div>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Gruppe <small>(übergeordnet)</small></label>
+                <label>Gruppe</label>
                 <select name="parent_id" aria-invalid="<?= $validator->hasFieldError('parent') ? 'true' : 'false' ?>">
                     <option value="0"<?= $parentId === null ? ' selected' : '' ?>>– keine (oberste Ebene) –</option>
                     <?php foreach ($groups as $group): ?>
@@ -129,7 +132,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" name="selectable_on_documents" value="1"<?= $entry->isSelectableOnDocuments() ? ' checked' : '' ?>>
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">Auf Belegen wählbar <small>(nur Kontoart Ertrag: wird als Konto einer Rechnungs- oder Gutschriftsposition angeboten — aus für Erlösminderungen, Verluste, Rundung)</small></span>
+                    <span class="be-switch__label">Auf Belegen wählbar</span>
                 </label>
                 <?= raw($fieldError('selectable_on_documents')) ?>
             </div>
@@ -137,7 +140,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <?php // «Nur durch Module bebuchbar» (owner 2026-10-13): for a postable account and on
               // «Konto anlegen»; a group carries no line, so the switch is not rendered there and
-              // the stored value stays. The help stands in the label (the modal popup, see above). ?>
+              // the stored value stays. Its explanation is the field section of `list.help`. ?>
         <?php if (!$isNew && $vatFrom !== null): ?>
         <div class="be-modal__alert be-modal__alert--info" data-vat-account>
             <span class="badge badge--info">nur MWST</span>
@@ -150,7 +153,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" name="module_posting_only" value="1"<?= $entry->isModulePostingOnly() ? ' checked' : '' ?>>
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">Nur durch Module bebuchbar <small>(Sammelkonto eines Moduls, z. B. Debitoren 1100: manuelle Buchungen im Journal werden abgelehnt, nur das Modul bucht darauf — Korrekturen über das Modul; der Jahresabschluss gleicht das Konto mit dem Modul ab)</small></span>
+                    <span class="be-switch__label">Nur durch Module bebuchbar</span>
                 </label>
                 <?= raw($fieldError('module_posting_only')) ?>
             </div>

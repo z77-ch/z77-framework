@@ -134,7 +134,7 @@ $winAttr    = $window
             </div>
         </div>
         <?php if (!$isNew): ?>
-        <p class="be-form__hint" data-template-usage="<?= (int) $usage ?>"><?= $usage === 0 ? 'Noch kein Beleg trägt diese Vorlage.' : ($usage === 1 ? '1 Beleg trägt' : (int) $usage . ' Belege tragen') . ' diese Vorlage — nicht mehr gewünscht: in der Liste deaktivieren.' ?><?= $entry->isActive() ? '' : ' Inaktiv: nicht mehr auf dem Handy.' ?></p>
+        <p class="be-form__hint" data-template-usage="<?= (int) $usage ?>"><?= $usage === 0 ? 'Noch kein Beleg trägt diese Vorlage.' : ($usage === 1 ? '1 Beleg trägt' : (int) $usage . ' Belege tragen') . ' diese Vorlage.' ?><?= $entry->isActive() ? '' : ' Inaktiv.' ?></p>
         <?php endif; ?>
     </form>
 </div>

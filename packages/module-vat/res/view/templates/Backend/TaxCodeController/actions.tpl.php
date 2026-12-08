@@ -26,7 +26,7 @@ $ic         = fn(string $name) => '<svg class="be-icon" width="15" height="15" a
             <button type="button" class="be-btn be-btn--ghost be-actions__item" data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= e((string) $id) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
             <button type="button" class="be-btn be-btn--ghost be-actions__item" data-fetch-get="<?= e($actionBase) ?>/add-rate?code=<?= e(rawurlencode($entry->getCode())) ?>"><?= raw($ic('icon-plus')) ?> Neuer Satz gültig ab …</button>
         </div>
-        <div class="be-form__section">Sätze <small>(neuster zuerst — Historie bleibt stehen)</small></div>
+        <div class="be-form__section">Sätze</div>
         <?php if ($rates === []): ?>
         <p class="be-list__empty">Noch kein Satz — ohne Satz rechnet kein Beleg mit diesem Code.</p>
         <?php else: ?>

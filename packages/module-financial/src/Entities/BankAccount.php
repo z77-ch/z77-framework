@@ -85,7 +85,7 @@ class BankAccount
     private bool $statementImport = false;
 
     /**
-     * «gemischt geführt (privat und geschäftlich)» (owner 2026-11-19, ADR-061 addendum) — only a
+     * «gemischt geführt» — private and business — (owner 2026-11-19, ADR-061 addendum) — only a
      * MIXED account knows «privat»: «Privat …», the views «Geschäftlich» / «Privat», the column
      * «Stand» and private patterns. Off (the default) = a purely business account: every movement
      * is business and must be linked or booked; what is open is «zu prüfen». Switched off only

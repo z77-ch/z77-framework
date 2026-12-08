@@ -30,7 +30,7 @@ $listUrl    = $actionBase . '/list';
             </div>
         </div>
         <?php if ($rows === []): ?>
-        <p class="be-list__empty">Kein Auftragsstatus vorhanden — «+ Status» legt den ersten an.</p>
+        <p class="be-list__empty">Kein Auftragsstatus vorhanden.</p>
         <?php endif; ?>
     </div>
 </div>

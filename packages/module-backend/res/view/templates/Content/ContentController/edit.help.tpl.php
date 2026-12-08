@@ -19,7 +19,7 @@
 
 <section data-help-field="active">
 <h3>Aktiv</h3>
-<p>Ein ausgeschalteter Inhalt bleibt hier bearbeitbar, wird auf der Webseite aber nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar. Fehlt ein Inhalt in einer Sprache ganz, zeigt die Webseite den Inhalt der Standardsprache — ein ausgeschalteter Inhalt fällt nicht darauf zurück.</p>
+<p>Ein ausgeschalteter Inhalt bleibt hier bearbeitbar, wird auf der Webseite (im Frontend) aber nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar. Fehlt ein Inhalt in einer Sprache ganz, zeigt die Webseite den Inhalt der Standardsprache — ein ausgeschalteter Inhalt fällt nicht darauf zurück.</p>
 </section>
 
 <section data-help-field="slug">
@@ -29,7 +29,7 @@
 
 <section data-help-field="language">
 <h3>Sprache</h3>
-<p>Folgt der Bearbeitungssprache der Liste und ist nicht änderbar. Für eine andere Sprache in der Liste die Sprache wechseln und den Inhalt dort mit demselben Slug anlegen.</p>
+<p>Ein neuer Inhalt folgt der Bearbeitungssprache der Liste; danach ist die Sprache nicht mehr änderbar. Für eine andere Sprache in der Liste die Sprache wechseln und den Inhalt dort mit demselben Slug anlegen.</p>
 </section>
 
 <section data-help-field="title">
@@ -42,7 +42,7 @@
 <p>Der Text der Seite besteht aus <strong>Blöcken</strong> (Titel, Text, Karten, Bild …), jeder als Karte mit seinen Feldern.</p>
 <ul>
     <li><strong>Freier Aufbau</strong> — Typ wählen und <strong>+ Block hinzufügen</strong>; ↑ ↓ verschieben, × entfernt den Block. Die Reihenfolge hier ist die Reihenfolge auf der Seite.</li>
-    <li><strong>Feste Struktur</strong> (Hinweis «Feste Struktur …») — eine gestaltete Seite: die Abschnitte sind vorgegeben und tragen ihren Namen; du füllst sie nur aus.</li>
+    <li><strong>Feste Struktur</strong> (so steht es über den Blöcken) — eine gestaltete Seite: die Abschnitte sind vorgegeben und tragen ihren Namen; du füllst sie nur aus. Abschnitte lassen sich hier nicht hinzufügen, entfernen oder verschieben.</li>
     <li><strong>Listen</strong> (Absätze, Karten, Bilder) — <strong>+ Eintrag</strong> fügt einen hinzu, × entfernt ihn, ↑ ↓ ordnen Einträge mit mehreren Feldern. Fehlt «+» oder «×», ist die Höchst- bzw. Mindestzahl erreicht.</li>
     <li><strong>Formatierung</strong> — nur, was unter dem Feld bei «Erlaubt:» steht: <code>**fett**</code>, <code>*kursiv*</code>, ein Link <code>[Text](/seite)</code>. Ohne Hinweis ist das Feld reiner Text.</li>
     <li><strong>Bild</strong> — <strong>Auswählen …</strong> öffnet die Bilder aus dem Drive (Ablage «Inhalte»); wählbar sind nur öffentliche Bilder. <strong>Entfernen</strong> nimmt das Bild aus dem Block, im Drive bleibt es.</li>

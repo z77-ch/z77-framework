@@ -7,7 +7,8 @@
  * its type.
  *
  * While the chart is EMPTY the list offers «KMU-Kontenrahmen übernehmen»
- * (owner, 2026-09-22) — and only then; the service refuses it otherwise.
+ * (owner, 2026-09-22) — and only then; the service refuses it otherwise. The empty state is one
+ * line; what the offer is and the alternative (accounts one by one) stand in `list.help`.
  *
  * One row = `_row` (also the in-place answer of a save, ADR-047 addendum 2026-10-10).
  *
@@ -34,8 +35,7 @@ $vatFrom     = $vatFrom ?? null;
         </div>
         <div class="be-tree be-tree--hub be-tree--lead-switch" data-entity-list="account">
             <?php if ($accounts === []): ?>
-            <p class="be-list__empty">Der Kontenplan ist leer. Konten einzeln anlegen — oder den KMU-Kontenrahmen
-               (Klassen 1–9 mit den gebräuchlichen Konten) als Ausgangslage übernehmen.</p>
+            <p class="be-list__empty">Der Kontenplan ist leer.</p>
             <p>
                 <button type="button" class="be-btn be-btn--primary" data-fetch-get="<?= e($actionBase) ?>/confirm-adopt-kmu-chart">KMU-Kontenrahmen übernehmen …</button>
             </p>

@@ -33,7 +33,7 @@ $listUrl    = $actionBase . '/list';
             </div>
         </div>
         <?php if ($rows === []): ?>
-        <p class="be-list__empty">Noch keine Belegvorlage — «+ Vorlage» legt die erste an. Ohne Vorlage erfasst das Handy nur Foto, Betrag und Text; die Konten werden dann im Belegjournal ergänzt.</p>
+        <p class="be-list__empty">Noch keine Belegvorlage.</p>
         <?php endif; ?>
     </div>
 </div>

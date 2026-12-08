@@ -66,7 +66,7 @@ if (!$preview['withoutVat']->isZero()) {
         'label'   => 'Stichtag',
         'value'   => $cutOff->format('Y-m-d'),
         'note'    => $note,
-        'hint'    => 'Verbucht werden alle Belege mit Datum bis und mit Stichtag.',
+        // No 'hint': what the cut-off takes is the help section `cutoff` (list.help, backend-screen.md §5).
     ],
     'errors'      => array_map(static fn(array $b) => ['label' => $b['label'], 'reason' => $b['reason'], 'url' => $actionBase . '/edit?id=' . (int) $b['id']], $blockers),
     'errorsTitle' => (count($blockers) === 1 ? '1 Beleg' : count($blockers) . ' Belege') . ' bis ' . $day . ' so nicht verbuchbar — zuerst ergänzen, umdatieren oder löschen:',

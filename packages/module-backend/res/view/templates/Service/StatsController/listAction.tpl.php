@@ -4,7 +4,9 @@
  * docs/topics/stats.md). Above the report: the month switch, the link of the month
  * (the one the client would get, minted fresh, valid ten days) and where the monthly mail
  * stands; «Bericht … senden» is the toolbar (`list.hc2.tpl.php`). The report below is the same template the link
- * page renders (`_report`).
+ * page renders (`_report`). State lines only above the report (backend-screen.md §5, hint sweep
+ * 2026-12-08): link renewal, where recipients and schedule are set, the recommended schedule and
+ * when the numbers appear are in `list.help`. `$formKey` is no longer shown here.
  *
  * @var string       $title
  * @var list<string> $months     months with an aggregate, newest first
@@ -28,10 +30,7 @@ use Z77\Shared\Stats\StatsReport;
         </div>
 
         <?php if ($months === []): ?>
-            <p class="be-list__empty">
-                Noch keine Monatszahlen. Sie entstehen, wenn der Job <code>stats-rollup</code>
-                (täglich 04:40) den ersten abgeschlossenen Tag verdichtet hat.
-            </p>
+            <p class="be-list__empty">Noch keine Monatszahlen.</p>
         <?php else: ?>
             <div class="be-list__bar">
                 <?php foreach ($months as $m): ?>
@@ -50,8 +49,7 @@ use Z77\Shared\Stats\StatsReport;
                         </div>
                         <div class="be-list__note">
                             Öffnet <?= e(StatsReport::monthLabel((string) $month)) ?> ohne Anmeldung, gültig bis
-                            <?= e(date('j.n.Y', (int) $link['expiresAt'])) ?>. Jeder Aufruf dieser Seite erzeugt einen neuen Link;
-                            alle bleiben bis zu ihrem Datum gültig.
+                            <?= e(date('j.n.Y', (int) $link['expiresAt'])) ?>.
                         </div>
                     <?php else: ?>
                         <div class="be-list__note"><?= e((string) $linkError) ?></div>
@@ -66,17 +64,14 @@ use Z77\Shared\Stats\StatsReport;
                         <?php elseif (($recipients['to'] ?? []) === []): ?>
                             ⚠️ Kein Empfänger eingetragen — eine Mail würde nicht versendet.<br>
                         <?php else: ?>
-                            Geht an <strong><?= e(implode(', ', $recipients['to'])) ?></strong><?php if ($recipients['cc'] !== []): ?>, Kopie <?= e(implode(', ', $recipients['cc'])) ?><?php endif; ?>
-                            (E-Mail-Schlüssel <code><?= e($formKey) ?></code>, ändern unter <a href="/backend/service/email-settings/list">E-Mail</a>).<br>
+                            Geht an <strong><?= e(implode(', ', $recipients['to'])) ?></strong><?php if ($recipients['cc'] !== []): ?>, Kopie <?= e(implode(', ', $recipients['cc'])) ?><?php endif; ?>.<br>
                         <?php endif; ?>
                         Automatisch: Job <code><?= e($mailJob) ?></code>
                         <?php if ($schedule === null): ?>
-                            ohne Zeitplan — unter <a href="/backend/service/job/list">Jobs</a> setzen, empfohlen <code>monthly@1,06:00</code> (nach der Verdichtung um 04:40).
+                            ohne Zeitplan.
                         <?php else: ?>
-                            <code><?= e($schedule->getExpression()) ?></code>, <?= $schedule->isEnabled() ? 'eingeschaltet' : 'ausgeschaltet' ?>
-                            (<a href="/backend/service/job/list">Jobs</a>) — sendet den Vormonat.
+                            <code><?= e($schedule->getExpression()) ?></code>, <?= $schedule->isEnabled() ? 'eingeschaltet' : 'ausgeschaltet' ?>.
                         <?php endif; ?>
-                        Jede Mail trägt einen eigenen, frischen Link.
                     </div>
                     <?php /* «Bericht … senden» stands in the toolbar (`list.hc2.tpl.php`) — a screen
                              action in the fixed row, not in the page body (ADR-049 rev. 2026-10-10). */ ?>

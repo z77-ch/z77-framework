@@ -4,7 +4,9 @@
  * the tab «Empfänger» — `p[<key>]`, joined to the window's save form through `form=`. The kinds a
  * source parameter uses: text, textarea, url, date, select, multiselect (checkboxes), bool; any
  * other kind is a text field. Rendered from the STORED, normalized values (or what was typed into
- * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7).
+ * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7). Every control
+ * carries `data-help-key="p-<key>"` — its name `p[<key>]` would give the help key `p` — so F1 reaches
+ * the parameter's help section (`edit.help`, e.g. `p-role`).
  *
  * @var list<array<string, mixed>> $fields
  * @var array<string, mixed> $values
@@ -13,7 +15,7 @@
  * @var bool   $disabled
  */
 $disabled = !empty($disabled) ? ' disabled' : '';
-$attrs    = static fn(string $key): string => ' form="' . e($formId) . '"' . $disabled;
+$attrs    = static fn(string $key): string => ' form="' . e($formId) . '"' . $disabled . ' data-help-key="p-' . e($key) . '"';
 ?>
 <?php foreach ($fields as $field): ?>
 <?php

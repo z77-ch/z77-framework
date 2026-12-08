@@ -2,6 +2,7 @@
 namespace Z77\Module\Debtor\Ui;
 
 use Z77\Core\DI,
+    Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Module\Debtor\Entities\Invoice,
     Z77\Module\Debtor\Repositories\InvoiceRepository,
@@ -28,11 +29,13 @@ use Z77\Core\DI,
  * DebtorControllerTrait` + a one-line layout config delegating to
  * {@see DebtorLayout::config()}.
  *
- * Three views (open — the default —, overdue, all) in the toolbar. A row's
- * state icon opens the document's mask as a window (ADR-047; read-only — the row is final), «Zahlung»
- * opens the payment form of the document screen — the list itself writes
- * nothing. No JavaScript of its own. The using class MUST provide (via its
- * host base): `html()`, `em()`, `$layoutManager`.
+ * Three views (open — the default —, overdue, all) in the toolbar. The row
+ * action leads the row (table rule 5c, owner 2026-12-08): an open document's
+ * ⋮ (`actions`) offers «Beleg öffnen» and «Zahlung erfassen …», a settled
+ * one's lock opens the document's mask — both as a window (ADR-047; read-only,
+ * the row is final). The list itself writes nothing. No JavaScript of its own.
+ * The using class MUST provide (via its host base): `html()`, `em()`,
+ * `fetchError()`, `$layoutManager`.
  */
 trait DebtorControllerTrait
 {
@@ -92,6 +95,39 @@ trait DebtorControllerTrait
         if (!ListDefinition::isFetch($request)) {
             $this->layoutManager->addPartials('toolbar', 'Backend/DebtorController', self::OPEN_ITEM_NS, 'hc2');
         }
+
+        return $response;
+    }
+
+    /**
+     * An open row's ⋮ (core.js «context menu», MENU-001): «Beleg öffnen» and, while something is
+     * open, «Zahlung erfassen …» — each opens its window with the origin of the list region, so a
+     * save reloads the list (ADR-047). Read fresh: a row paid meanwhile offers only «Beleg öffnen».
+     * Only a FINAL payable document (invoice, fee) answers — `settlementFiguresOf()` leaves out a
+     * draft, a credit note and an unknown id.
+     */
+    protected function actionsAction(): HtmlResponse|FetchResponse
+    {
+        $id = (int) DI::getRequest()->getGetParameter('id');
+        /** @var InvoiceRepository $invoices */
+        $invoices = $this->em()->getRepository(Invoice::class);
+        $figures  = $invoices->settlementFiguresOf([$id])[$id] ?? null;
+        $document = $figures === null ? null : $invoices->find($id);
+        if (!$document instanceof Invoice) {
+            return $this->fetchError('Beleg nicht gefunden');
+        }
+        $open = Money::fromDecimal($figures['gross'], $figures['currency'])
+            ->subtract(Money::fromDecimal($figures['credited'], $figures['currency']))
+            ->subtract(Money::fromDecimal($figures['allocated'], $figures['currency']));
+        $response = $this->html([
+            'document'     => $document,
+            'payable'      => $open->isPositive(),
+            'region'       => OpenItemListing::definition(DebtorCurrency::base())->region(),
+            'documentBase' => $this->debtorDocumentBase(),
+        ]);
+        // Appended, not swapped: opened as a PAGE (no fetch header) the kernel answers 303 to the
+        // list (MODAL-PAGE-001) — a menu is no page of its own.
+        $this->layoutManager->addPartials('actions', 'Backend/DebtorController', self::OPEN_ITEM_NS);
 
         return $response;
     }

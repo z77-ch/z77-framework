@@ -3,7 +3,8 @@
  * The signed-in user's own second factor (login.md BACKEND-2FA-001). Two shapes: off → QR, key,
  * password and code; on → the code that switches it off. Posts by fetch; a wrong field answers in
  * place. The fields are named `tf_*` because the page behind may carry a `password` field of its
- * own, and the envelope's field marking searches the document.
+ * own, and the envelope's field marking searches the document. On the screen only the state, the
+ * QR code and the key (backend-screen.md §5); the steps and «Handy verloren» are in `twoFactor.help`.
  *
  * @var bool   $active
  * @var string $activatedAt  ISO 8601, '' when off
@@ -18,7 +19,7 @@
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Entfernen', 'kind' => 'danger'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
-        <p>Der Schutz ist aktiv seit <?= e(date('d.m.Y', (int) strtotime($activatedAt))) ?>. Zum Entfernen brauchst du einen gültigen Code aus der App. Danach meldest du dich nur noch mit dem Passwort an.</p>
+        <p>Der Schutz ist aktiv seit <?= e(date('d.m.Y', (int) strtotime($activatedAt))) ?>.</p>
         <div class="be-form__field" data-z77-field-wrapper>
             <label for="tf-code">Code aus der App</label>
             <input type="text" id="tf-code" name="tf_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
@@ -32,10 +33,8 @@
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Aktivieren'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
-        <p>Die Anmeldung fragt dann zusätzlich nach einem Code aus deiner Authenticator-App (z.B. Google Authenticator, Aegis, 2FAS). Scanne den QR-Code und bestätige mit Passwort und Code. Bis dahin ändert sich nichts.</p>
         <div class="be-form__qr"><?= raw($qrSvg) ?></div>
-        <p class="be-form__hint">Ohne Kamera: Schlüssel von Hand eingeben: <code class="be-form__secret"><?= e($secret) ?></code></p>
-        <p class="be-form__hint">Bei einem verlorenen Gerät kann ein Super-User den Schutz zurücksetzen.</p>
+        <p class="be-form__hint">Schlüssel <code class="be-form__secret"><?= e($secret) ?></code></p>
         <div class="be-form__grid" style="grid-template-columns:1fr 1fr">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="tf-password">Dein Passwort</label>

@@ -147,7 +147,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <input type="hidden" name="stamp" value="<?= e($stamp) ?>">
                     <fieldset class="be-form__fieldset"<?= $editable ? '' : ' disabled' ?>>
                         <div class="be-form__field" data-z77-field-wrapper>
-                            <label for="nl-<?= $id ?>-title">Titel <small>(nur intern, für die Liste)</small></label>
+                            <label for="nl-<?= $id ?>-title">Titel</label>
                             <input type="text" id="nl-<?= $id ?>-title" name="title" value="<?= e($fieldValue('title')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::TITLE_LENGTH ?>" required>
                         </div>
                         <div class="be-form__field" data-z77-field-wrapper>
@@ -166,7 +166,6 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                             <?php foreach ($placeholders as $name): ?>
                             <button type="button" class="badge badge--info" id="nl-<?= $id ?>-ph-<?= e($name) ?>" data-copy="#nl-<?= $id ?>-ph-<?= e($name) ?>" title="Kopieren — dann im Text einfügen">{<?= e($name) ?>}</button>
                             <?php endforeach; ?>
-                            <small class="be-form__hint">ein Klick kopiert ihn</small>
                         </div>
                     </div>
                     <?= $this->partial('partials/blockEditor', [
@@ -177,7 +176,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         'documents' => $documents,
                     ], 'Z77\\Shared') ?>
                     <?php else: ?>
-                    <p class="be-form__hint">Der Inhalt ist ab «Geplant» eingefroren — rechts die Mail, wie sie hinausgeht. «Kopieren» macht einen neuen Entwurf daraus.</p>
+                    <p class="be-form__hint">Der Inhalt ist ab «Geplant» eingefroren.</p>
                     <?php endif; ?>
                 </form>
 
@@ -201,7 +200,6 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Vorschau:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
                     </div>
                     <iframe title="Vorschau der Mail" sandbox="" referrerpolicy="no-referrer" loading="lazy" style="display:block;width:100%;height:40rem;border:1px solid var(--be-line);border-radius:var(--radius-sm);background:#fff" srcdoc="<?= e($preview->html) ?>"></iframe>
-                    <small class="be-form__hint">Die gespeicherte Fassung — nach «Speichern» neu.</small>
                     <?php elseif ($previewError !== ''): ?>
                     <div class="be-modal__alert" role="status"><?= e($previewError) ?></div>
                     <?php endif; ?>

@@ -105,7 +105,7 @@ $winAttr    = $window ? ' data-window="newsletter-subscriber-import" data-window
         </div>
         <?php else: ?>
         <div class="be-form__field be-form__field--full" data-z77-field-wrapper>
-            <label for="newsletter-import-text">Adressen — eine pro Zeile, Name nach Komma oder Tab</label>
+            <label for="newsletter-import-text">Adressen</label>
             <textarea id="newsletter-import-text" name="text" rows="7" spellcheck="false" class="be-form__control" aria-invalid="<?= $invalid('text') ?>"><?= e($form['text']) ?></textarea>
             <?= raw($fieldError('text')) ?>
         </div>

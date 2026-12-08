@@ -11,15 +11,18 @@ use Z77\Core\DI,
     Z77\Module\Contact\Entities\ContactAddress,
     Z77\Module\Contact\Repositories\ContactAddressRepository,
     Z77\Module\Contact\Repositories\ContactRepository,
+    Z77\Module\Contact\Roles\ContactRoleInterface,
     Z77\Module\Contact\Roles\ContactRoleRefusedException,
     Z77\Module\Contact\Roles\ContactRoles,
+    Z77\Module\Contact\Roles\ListsContacts,
     Z77\Module\Contact\Services\AddressTypes,
     Z77\Module\Contact\Services\ContactService,
     Z77\Module\Contact\Services\InvalidAddressException,
     Z77\Module\Contact\Services\InvalidContactException,
     Z77\Module\Contact\Validators\ContactValidator,
     Z77\Shared\Attributes\Fetch,
-    Z77\Shared\Attributes\HttpMethod
+    Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ListDefinition
 ;
 
 /**
@@ -31,8 +34,9 @@ use Z77\Core\DI,
  *
  * What the screen can do, and deliberately cannot:
  *
- *   - list contacts with their typed addresses; search by name, company or
- *     e-mail (`?q=`, a plain GET form — no JavaScript);
+ *   - list contacts as a standard list ({@see ContactListing}, ui-patterns K1): «Aktiv»
+ *     switch · ⋮ · Name · Ort · E-Mail · Telefon, searched per column, sorted by name, 50 per
+ *     page; the toolbar filters «Aktive ▾» and «Rolle ▾» (links, no JavaScript of its own);
  *   - add a contact, optionally with its first address in the same step;
  *     edit the contact's own fields;
  *   - activate / deactivate a contact (inline switch). There is NO delete: a
@@ -100,24 +104,83 @@ trait ContactControllerTrait
 
     // ── list ─────────────────────────────────────────────────────────────
 
+    /**
+     * The contact list as a standard list ({@see ContactListing}, ui-patterns K1): the columns
+     * searched and sorted in the database, 50 per page, a fetch region; the filters «Aktive ▾» and
+     * «Rolle ▾» in the toolbar (links over the list's extras `active` / `role`). The role filter
+     * is resolved here into ids — the role answers them ({@see ListsContacts::contactIds()}), this
+     * module names none.
+     */
     protected function listAction(): HtmlResponse
     {
-        $query    = trim((string) DI::getRequest()->getGetParameter('q'));
-        $limit    = ContactService::listLimit();
-        $contacts = $this->contacts()->search($query, $limit);
-        // The screen's help (HELP-003): «Hilfe» at the right end of the toolbar — the dialogs are modal and carry none.
-        $this->help->attach('Backend/ContactController/list.help', self::CONTACT_NS, [], 'Hilfe: Kontakte', toolbar: true);
+        $request    = DI::getRequest();
+        $fetch      = ListDefinition::isFetch($request);
+        $roles      = $this->listingRoles();
+        $definition = ContactListing::definition(array_keys($roles));
+        $state      = $definition->readRequest($request);
+        [$only, $except] = self::roleFilterIds($state->extra('role'), $roles);
+        $search     = ContactListing::search($state, $only, $except);
+        $total      = $this->contacts()->countBySearch($search);
+        $paging     = $state->paging($total);
+        $contacts   = $total === 0 ? [] : $this->contacts()->findBySearch($search, $paging->offset(), $paging->pageSize);
+        if (!$fetch) {
+            // The screen's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only; a
+            // fetch of the region carries none. The dialogs are modal: their «?» / F1 open this one.
+            $this->help->attach('Backend/ContactController/list.help', self::CONTACT_NS, [], 'Hilfe: Kontakte', toolbar: true);
+        }
 
-        return $this->html([
+        $response = $this->html([
             'contacts'       => $contacts,
             'linksByContact' => $this->contactAddresses()->findForContacts($contacts),
-            'total'          => $this->contacts()->countMatching($query),
-            'limit'          => $limit,
-            'query'          => $query,
-            'kindLabels'     => ContactForm::kindLabels(),
-            'addressTypes'   => $this->addressTypes(),
+            'definition'     => $definition,
+            'state'          => $state,
+            'paging'         => $paging,
+            'roleOptions'    => ContactListing::roleOptions(array_map(static fn(ContactRoleInterface $r): string => $r->label(), $roles)),
             'actionBase'     => $this->contactListBase(),
         ]);
+        // The filters «Aktive ▾» / «Rolle ▾» stand in the toolbar (table rule 6); the template
+        // reads `state` and `roleOptions`. A FETCH of the region (sort, search, page) wants the
+        // list alone (listing.md) — same hook as the address types.
+        if (!$fetch) {
+            $this->layoutManager->addPartials('toolbar', 'Backend/ContactController', self::CONTACT_NS, 'hc2');
+        }
+
+        return $response;
+    }
+
+    /**
+     * The registered roles that can list their holders — the options of «Rolle ▾», in
+     * registration order. A role without {@see ListsContacts} is not offered there.
+     *
+     * @return array<string, ContactRoleInterface&ListsContacts> key → role
+     */
+    private function listingRoles(): array
+    {
+        return array_filter($this->contactRoles()->all(), static fn(ContactRoleInterface $role): bool => $role instanceof ListsContacts);
+    }
+
+    /**
+     * The role filter as ids for {@see \Z77\Module\Contact\Repositories\ContactSearch}: a role key → only its holders; «ohne Rolle»
+     * → none of the holders of ANY listing role; '' (all) → not narrowed. One query per role asked.
+     *
+     * @param array<string, ContactRoleInterface&ListsContacts> $roles
+     * @return array{0: list<int>|null, 1: list<int>} [onlyIds, exceptIds]
+     */
+    private static function roleFilterIds(string $value, array $roles): array
+    {
+        if ($value === ContactListing::NO_ROLE) {
+            $holders = [];
+            foreach ($roles as $role) {
+                array_push($holders, ...$role->contactIds());
+            }
+
+            return [null, array_values(array_unique($holders))];
+        }
+        if (isset($roles[$value])) {
+            return [$roles[$value]->contactIds(), []];
+        }
+
+        return [null, []];
     }
 
     // ── contact: add ─────────────────────────────────────────────────────
@@ -147,13 +210,14 @@ trait ContactControllerTrait
                 // The contact first, then the roles — each its own unit of work of the role's module.
                 $this->applyRolesToNew($contact, $chosen);
 
-                // The new row goes on top: the list may be filtered by a search the POST does
-                // not carry, so its sorted place is not known here — the next load sorts it.
+                // The new row goes on top, under the list's head: the list may be filtered or
+                // paged by a state the POST does not carry, so its sorted place is not known
+                // here — the next load sorts it.
                 return $this->fetch()
                     ->setStatus('success')
                     ->setData(['id' => $contact->getId()])
-                    ->insertRow('contact', $this->contactRowHtml($contact), 'prepend')
-                    ->addCommand('remove-element', ['target' => FetchResponse::listTarget('contact') . ' > .be-list__empty'])
+                    ->insertRow('contact', $this->contactRowHtml($contact), 'after', '', FetchResponse::listTarget('contact') . ' > .be-list__head')
+                    ->addCommand('remove-element', ['target' => '[data-fetch-region="' . ContactListing::definition()->region() . '"] .be-list__empty'])
                     ->addCommand('close-modal');
             }
             // validation failed — fall through to re-render the form with errors
@@ -605,11 +669,10 @@ trait ContactControllerTrait
     private function contactRowHtml(Contact $contact): string
     {
         return (new TemplateRenderer(self::CONTACT_NS))->partial('Backend/ContactController/_row', [
-            'contact'      => $contact,
-            'links'        => $this->contactAddresses()->findByContact($contact),
-            'kindLabels'   => ContactForm::kindLabels(),
-            'addressTypes' => $this->addressTypes(),
-            'actionBase'   => $this->contactListBase(),
+            'contact'    => $contact,
+            'links'      => $this->contactAddresses()->findByContact($contact),
+            'definition' => ContactListing::definition(),
+            'actionBase' => $this->contactListBase(),
         ]);
     }
 

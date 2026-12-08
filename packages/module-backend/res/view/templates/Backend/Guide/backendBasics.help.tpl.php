@@ -54,7 +54,7 @@
     <li><strong>KI-Assistent</strong> (✦, oben rechts oder rechts in der Werkzeugzeile einer Liste) — beantwortet Fragen zur Bedienung aus den Hilfetexten aller Bildschirme, zuerst des aktuellen. Er sieht keine Daten: keine Kunden, keine Beträge, nur deine Frage und die Hilfetexte. <strong>Hilfetext anzeigen</strong> im Assistenten öffnet die Hilfe des Bildschirms.</li>
     <li><strong>Hilfe</strong> — wo kein Assistent eingerichtet ist, steht dort «Hilfe». Das Hilfefenster bleibt rechts offen, während du arbeitest; es lässt sich verschieben, vergrössern und schliessen.</li>
     <li><strong>F1</strong> in einem Eingabefeld öffnet die Hilfe direkt beim Abschnitt dieses Feldes. In einem Fenster steht «Hilfe» in der Titelzeile.</li>
-    <li><strong>Hilfe ergänzen</strong> (nur Admins) — der Stift ✎ oben im Hilfefenster öffnet ein Textfeld für eigene Hinweise dieser Installation (z.B. «Bei uns gilt …»). Die Ergänzung steht unter dem Hilfetext und gehört ab dann zum Wissen des KI-Assistenten — sie geht mit passenden Fragen an den KI-Dienst, darum keine Kunden-, Personen- oder Zugangsdaten eintragen. Leer speichern entfernt sie.</li>
+    <li><strong>Hilfe ergänzen</strong> (nur Admins) — der Stift ✎ oben im Hilfefenster öffnet ein Textfeld für eigene Hinweise dieser Installation (z.B. «Bei uns gilt …»). Die Ergänzung steht unter dem Hilfetext unter «Ergänzung» und gehört ab dann zum Wissen des KI-Assistenten — sie geht mit passenden Fragen an den KI-Dienst, darum keine Kunden-, Personen- oder Zugangsdaten eintragen. Nur Text; eine Leerzeile beginnt einen neuen Absatz. Leer speichern entfernt sie.</li>
 </ul>
 <p>Nicht jeder Bildschirm hat Hilfe — ohne Hilfetext gibt es keinen Knopf.</p>
 

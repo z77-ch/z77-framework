@@ -8,6 +8,8 @@
 /** @var string $entityHash stored-state hash (optimistic locking) — '' for new entities */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
 
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): the sections are explained in
+// `edit.help`; «Framework-Key» stays as a state line (a value, not an input).
 $isNew    = $entry->getId() === null;
 $hasParent = $isNew && isset($parent) && $parent !== null;
 $currentRef = $entry->getRef();
@@ -56,7 +58,7 @@ $fieldError = function (string $name) use ($validator): string {
             <label class="be-switch">
                 <input type="checkbox" class="be-switch__input" name="active" value="1"<?= $entry->isActive() ? ' checked' : '' ?>>
                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                <span class="be-switch__label">Aktiv <small>(deaktivierte Einträge erscheinen nicht in Navigation/Sidebar; URL bleibt erreichbar)</small></span>
+                <span class="be-switch__label">Aktiv</span>
             </label>
         </div>
         <div class="be-form__section">Allgemein</div>
@@ -70,14 +72,10 @@ $fieldError = function (string $name) use ($validator): string {
         </div>
         <?php if ($entry->getKey() !== null): ?>
         <p style="color:var(--be-muted,#94a3b8);margin:-.25rem 0 .5rem">
-            Framework-Key: <code><?= e($entry->getKey()) ?></code> — feste Import-Identität dieses Eintrags, nicht editierbar (ADR-032).
+            Framework-Key: <code><?= e($entry->getKey()) ?></code>
         </p>
         <?php endif; ?>
-        <p style="color:var(--be-muted,#94a3b8);margin:-.25rem 0 .5rem">
-            Öffentliche URLs (Aliase) werden separat unter
-            <a href="/backend/content/navigation-alias/list">URL-Aliase</a> verwaltet (ADR-015).
-        </p>
-        <div class="be-form__section">Verweis <small>(optional — Eintrag zeigt auf existierende Seite; Routing-Felder bleiben leer)</small></div>
+        <div class="be-form__section">Verweis</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <select name="ref">
                 <option value="">— kein Verweis</option>
@@ -90,7 +88,7 @@ $fieldError = function (string $name) use ($validator): string {
             <?= raw($fieldError('ref')) ?>
         </div>
         <div data-section="routing">
-            <div class="be-form__section">Routing <small>(alle vier setzen für eine Seite, alle vier leer lassen für Öffner/Container)</small></div>
+            <div class="be-form__section">Routing</div>
             <div class="be-form__grid">
                 <div class="be-form__field" data-z77-field-wrapper>
                     <label>Modul</label>
@@ -118,18 +116,17 @@ $fieldError = function (string $name) use ($validator): string {
                 </div>
             </div>
         </div>
-        <div class="be-form__section">UI-Parameter <small>(optional — als Query an den Link gehängt; setzt eine ziel-seitige Session-Ansicht)</small></div>
+        <div class="be-form__section">UI-Parameter</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <label>Parameter</label>
-            <input type="text" name="param" value="<?= e($entry->getParam()) ?>" autocomplete="off" placeholder="key=front">
-            <small style="color:var(--be-muted,#94a3b8)">z.B. <code>key=front</code> öffnet den DMS-Drive auf den Root «front»; <code>key=</code> setzt zurück auf die Vollansicht.</small>
+            <input type="text" name="param" value="<?= e($entry->getParam()) ?>" autocomplete="off" placeholder="z.B. key=front">
         </div>
         <?php if ($hasParent): ?>
         <input type="hidden" name="slot" value="">
         <?php elseif ($isNew && $lockedSlot !== null): ?>
         <input type="hidden" name="slot" value="<?= e($lockedSlot) ?>">
         <?php else: ?>
-        <div class="be-form__section">Slot <small>(Render-Slot dieser Umgebung; Kinder lassen leer)</small></div>
+        <div class="be-form__section">Slot</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <div class="be-form__tag-grid">
                 <label class="be-choice">

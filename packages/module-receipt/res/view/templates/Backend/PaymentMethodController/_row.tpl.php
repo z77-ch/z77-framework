@@ -25,7 +25,7 @@ $region     = MasterDataListing::paymentMethods()->region();
                 <div class="be-list__item" data-entity="paymentMethod:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($state) ?>" title="<?= e($state) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
-                        <strong class="be-list__cell"><?= e($row->getLabel()) ?><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></strong>
+                        <strong class="be-list__cell be-list__cell--name"><?= e($row->getLabel()) ?><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></strong>
                         <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-priority="3"><?= e($row->getCode()) ?></span>
                         <span class="be-list__cell"><span class="be-list__cell--mono"><?= e($row->getCreditAccount()) ?></span> <span class="be-list__cell--muted"><?= e($choices->accountName($row->getCreditAccount())) ?></span></span>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>

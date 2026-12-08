@@ -5,6 +5,7 @@
 /** @var string $entityCsrf */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
 /** @var string $rawLd */
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): the fields are explained in `edit.help`.
 
 $fieldError = function (string $name) use ($validator): string {
     return $validator->hasFieldError($name)
@@ -50,7 +51,6 @@ $pageLabel = $page !== null
                 <label>Sprache</label>
                 <input type="text" name="language" value="<?= e($meta->getLanguage()) ?>" autocomplete="off" disabled
                        aria-invalid="<?= $validator->hasFieldError('language') ? 'true' : 'false' ?>">
-                <small class="be-form__hint"><?= $isNew ? 'Folgt der Bearbeitungssprache' : 'Sprache ist unveränderlich' ?></small>
                 <?= raw($fieldError('language')) ?>
             </div>
         </div>
@@ -78,7 +78,7 @@ $pageLabel = $page !== null
         </div>
 
         <div class="be-form__field" data-z77-field-wrapper>
-            <label>JSON-LD <small>(strukturierte Daten, optional)</small></label>
+            <label>JSON-LD</label>
             <textarea name="application_ld" rows="10" spellcheck="false" autocomplete="off"
                       style="font-family:var(--be-mono,monospace)"
                       aria-invalid="<?= $validator->hasFieldError('application_ld') ? 'true' : 'false' ?>"><?= e($ldValue) ?></textarea>

@@ -32,7 +32,7 @@ $listUrl    = $actionBase . '/list';
             </div>
         </div>
         <?php if ($rows === []): ?>
-        <p class="be-list__empty">Noch keine Zahlungsart — «+ Zahlungsart» legt die erste an (z.B. «Kasse» mit Haben 1000). Ohne Zahlungsart fehlt jedem Beleg vom Handy das Haben-Konto; es wird dann im Belegjournal ergänzt.</p>
+        <p class="be-list__empty">Noch keine Zahlungsart.</p>
         <?php endif; ?>
     </div>
 </div>

@@ -14,6 +14,9 @@
 /** @var string $slotTarget  slot mode: the preview set a save creates the document in ('' = the document shown) */
 /** @var \Z77\Shared\Content\DocumentReferences|null $documents  the asset store behind `document` fields (ContentExtensions) */
 
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): «Aktiv», the language and the fixed
+// structure are explained in `edit.help`; «Feste Struktur» stays as the state line in place of
+// the add / move controls a free block stream has.
 // Slot mode is the page editor in an iframe: one slot card, no title/active/slug
 // fields (they are not the page's text), cancel tells the parent window.
 $slot       = $slot ?? null;
@@ -100,7 +103,7 @@ $fieldError = function (string $name) use ($validator): string {
             <label class="be-switch">
                 <input type="checkbox" class="be-switch__input" name="active" value="1"<?= $content->isActive() ? ' checked' : '' ?>>
                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                <span class="be-switch__label">Aktiv <small>(inaktiver Inhalt wird im Frontend nicht gerendert)</small></span>
+                <span class="be-switch__label">Aktiv</span>
             </label>
         </div>
 
@@ -116,7 +119,6 @@ $fieldError = function (string $name) use ($validator): string {
                 <label>Sprache</label>
                 <input type="text" name="language" value="<?= e($content->getLanguage()) ?>" autocomplete="off" disabled
                        aria-invalid="<?= $validator->hasFieldError('language') ? 'true' : 'false' ?>">
-                <small class="be-form__hint"><?= $isNew ? 'Folgt der Bearbeitungssprache' : 'Sprache ist unveränderlich' ?></small>
                 <?= raw($fieldError('language')) ?>
             </div>
         </div>
@@ -138,7 +140,7 @@ $fieldError = function (string $name) use ($validator): string {
             <?php endif; ?>
 
             <?php if ($blueprint !== null && $slot === null): ?>
-            <small class="be-form__hint">Feste Struktur: Abschnitte können hier nicht hinzugefügt, entfernt oder verschoben werden.</small>
+            <small class="be-form__hint">Feste Struktur</small>
             <?php endif;
             // The editor itself: the shared block-editor markup (ADR-062). Fixed mode = the
             // blueprint's rows; slot mode passes only that slot's card (orphans are not the

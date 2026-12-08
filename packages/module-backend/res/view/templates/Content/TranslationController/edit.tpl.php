@@ -10,9 +10,11 @@
 
 $isSlug   = $kind === 'slug';
 $keyName  = $isSlug ? 'canonical' : 'key';
-$keyLabel = $isSlug ? 'Kanonischer Slug (Standardsprache)' : 'Schlüssel';
+$keyLabel = $isSlug ? 'Kanonischer Slug' : 'Schlüssel';
 $keyHint  = $isSlug ? 'home' : 'nav.home';
 $title    = ($isNew ? 'Neuer ' : '') . ($isSlug ? 'Routen-Slug' : 'UI-Text') . (!$isNew ? ' bearbeiten' : '');
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): the standard language as master /
+// fallback and what an empty language means are in `edit.help` (section `value`).
 ?>
 <form data-fetch-post>
     <?php if (!$isNew): ?>
@@ -41,10 +43,9 @@ $title    = ($isNew ? 'Neuer ' : '') . ($isSlug ? 'Routen-Slug' : 'UI-Text') . (
             <?php foreach ($languages as $lang): ?>
             <div class="be-form__field">
                 <label>
-                    <?= e($lang) ?><?php if (!$isSlug && $lang === $defaultLang): ?> <small>(Master / Fallback)</small><?php endif; ?>
+                    <?= e($lang) ?>
                 </label>
-                <input type="text" name="value[<?= e($lang) ?>]" value="<?= e($formValues[$lang] ?? '') ?>" autocomplete="off"
-                       placeholder="<?= $isSlug ? 'leer = bleibt kanonisch' : 'leer = Fallback auf ' . e($defaultLang) ?>">
+                <input type="text" name="value[<?= e($lang) ?>]" value="<?= e($formValues[$lang] ?? '') ?>" autocomplete="off">
             </div>
             <?php endforeach; ?>
         </div>

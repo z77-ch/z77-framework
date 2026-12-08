@@ -26,7 +26,7 @@ $rows       = $tree->rows();
         </div>
         <div class="be-tree be-tree--hub be-tree--lead-switch" data-entity-list="product-group">
             <?php if ($rows === []): ?>
-            <p class="be-list__empty">Noch keine Warengruppe — «+ Warengruppe» legt die erste an. Jeder Artikel hängt in genau einer.</p>
+            <p class="be-list__empty">Noch keine Warengruppe.</p>
             <?php endif; ?>
             <?php foreach ($rows as $row): $id = (int) $row['group']->getId(); ?>
             <?= raw($this->partial('Backend/ProductGroupController/_row', [

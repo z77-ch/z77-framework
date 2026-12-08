@@ -185,7 +185,7 @@ $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actio
         <?= $this->partial('partials/accountDatalist', ['id' => 'article-accounts', 'accounts' => $accounts], 'Z77\\Module\\Mandator') ?>
 
         <?php if (!$isNew): ?>
-        <div class="be-form__section">Preisverlauf <small>(neuster zuerst — ein neuer Preis mit «Gültig ab» ergänzt ihn, am selben Tag ersetzt er den Eintrag des Tages)</small></div>
+        <div class="be-form__section">Preisverlauf</div>
         <?php if ($history === []): ?>
         <p class="be-list__empty">Noch kein Preis.</p>
         <?php else: ?>

@@ -771,11 +771,13 @@ check('G4c the four sections are radio tabs (owner 2026-10-08; «Belege» 2026-1
     && str_contains($tb, '<label class="be-viewtabs__tab be-viewtabs__tab--for" for="mandator-tab-konten" data-tab="3">Konten</label>')
     && str_contains($tb, '<label class="be-viewtabs__tab be-viewtabs__tab--for" for="mandator-tab-belege" data-tab="4">Belege</label>')
     && !str_contains($tb, 'is-active') && stripos($tb, '<script') === false);
-check('G5b the rule of thumb stands on the page: the mandator is the letterhead, the payment target is the payee', str_contains($html, 'Zahlungsziel') && str_contains($html, 'kein Fehler'));
-check('G5c «Hinweis ohne MWST» (owner 2026-10-22): a text field directly under the switch on the tab «UID und MWST» (after the switch, before tab 3), maxlength 255, its hint names where it prints, that the switch must be off and the usual Swiss wording — as hint text, not a placeholder (G5)',
+$g5Help = (string) file_get_contents($package . '/res/view/templates/Backend/MandatorController/edit.help.tpl.php');
+$g5Note = preg_match('/<section data-help-field="vat_exempt_note">(.*?)<\/section>/s', $g5Help, $g5m) === 1 ? $g5m[1] : '';
+check('G5b the rule of thumb stands in the help (backend-screen.md §5, D7 — until 2026-12-08 on the page): the mandator is the letterhead, the payment target is the payee', str_contains($g5Help, 'Zahlungsziel') && str_contains($g5Help, 'kein Fehler'));
+check('G5c «Hinweis ohne MWST» (owner 2026-10-22): a text field directly under the switch on the tab «UID und MWST» (after the switch, before tab 3), maxlength 255; its help section (D7 — until 2026-12-08 the hint under the field) names where it prints, that the switch must be off and the usual Swiss wording — not a placeholder (G5)',
     preg_match('/<span class="be-switch__label">Mehrwertsteuerpflichtig<\/span>.*?<label for="mandator-vat_exempt_note">Hinweis ohne MWST<\/label>\s*<input type="text" id="mandator-vat_exempt_note" name="vat_exempt_note" value="" maxlength="255"/s', $html) === 1
     && strpos($html, 'id="mandator-vat_exempt_note"') > strpos($html, 'data-tab="2" aria-label') && strpos($html, 'id="mandator-vat_exempt_note"') < strpos($html, 'data-tab="3" aria-label')
-    && str_contains($html, 'solange der Schalter aus ist') && str_contains($html, 'unter dem Total gedruckt') && str_contains($html, 'Üblich: «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.»'));
+    && str_contains($g5Note, 'solange der Schalter aus ist') && str_contains($g5Note, 'unter dem Total gedruckt') && str_contains($g5Note, 'Üblich: «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.»'));
 
 // POST: the first save creates the record.
 $postBody = ['csrf_token' => 'csrf-x', 'name' => 'Screen AG', 'street' => 'Weg', 'house_no' => '1', 'zip' => '3000', 'city' => 'Bern', 'country' => 'ch', 'email' => 'Mail@Screen.ch', 'uid' => 'che 109322551 MWST', 'liable_to_vat' => '1', 'vat_exempt_note' => '  Keine MWST — der  Rechnungssteller ist nicht mehrwertsteuerpflichtig. ']

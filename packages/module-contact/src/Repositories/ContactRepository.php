@@ -2,6 +2,8 @@
 
 namespace Z77\Module\Contact\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactKind;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
@@ -107,6 +109,109 @@ class ContactRepository extends DoctrineRepository
             'SELECT id, kind, company, first_name, last_name, language, email, newsletter_consent_source, newsletter_consent_at'
             . ' FROM contact WHERE active = 1 ORDER BY id'
         ));
+    }
+
+    /**
+     * One page of the contact list (ui-patterns K1, the standard list): the contacts matching
+     * $search, sorted by the shown name (the company of an organisation, the last name of a
+     * person; ties by last name, first name, id), from $offset, at most $limit. Doctrine-only
+     * (decision 8): SQL selecting ids, the entities through `findBy()`.
+     *
+     * @return list<Contact>
+     */
+    public function findBySearch(ContactSearch $search, int $offset, int $limit): array
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+        if ($where === null) {
+            return [];
+        }
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $org   = ContactKind::Organisation->value;
+        $ids   = array_map('intval', $this->connection()->fetchFirstColumn(
+            "SELECT c.id FROM contact c{$where} ORDER BY IF(c.kind = '{$org}', c.company, c.last_name) {$dir}, c.last_name {$dir}, c.first_name {$dir}, c.id LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        ));
+        if ($ids === []) {
+            return [];
+        }
+        $byId = [];
+        foreach ($this->findBy(['id' => $ids]) as $contact) {
+            $byId[(int) $contact->getId()] = $contact;
+        }
+
+        // Back into the SQL order — findBy() returns rows in the database's order.
+        return array_values(array_filter(array_map(static fn(int $id) => $byId[$id] ?? null, $ids)));
+    }
+
+    /** How many contacts match $search — the list's pager and badge. Doctrine-only (SQL). */
+    public function countBySearch(ContactSearch $search): int
+    {
+        [$where, $params, $types] = $this->searchWhere($search);
+
+        return $where === null ? 0 : (int) $this->connection()->fetchOne("SELECT COUNT(*) FROM contact c{$where}", $params, $types);
+    }
+
+    /**
+     * The WHERE of {@see findBySearch()} / {@see countBySearch()}: the criteria AND-ed, one bound
+     * value each; `LIKE … ESCAPE '!'` with the wildcards escaped (holds under
+     * `NO_BACKSLASH_ESCAPES`, the contact.md rule). «Ort» matches the town or the zip of a MAIN
+     * address — a contact may hold several, any one counts. A role filter that names no contact
+     * at all (`onlyIds === []`) answers null: nothing matches, no query is needed.
+     *
+     * @return array{0: string|null, 1: list<mixed>, 2: list<ParameterType|ArrayParameterType>}
+     */
+    private function searchWhere(ContactSearch $search): array
+    {
+        if ($search->onlyIds === []) {
+            return [null, [], []];
+        }
+        $where  = [];
+        $params = [];
+        $types  = [];
+        $like   = static fn(string $value): string => '%' . strtr($value, [self::LIKE_ESCAPE => self::LIKE_ESCAPE . self::LIKE_ESCAPE, '%' => self::LIKE_ESCAPE . '%', '_' => self::LIKE_ESCAPE . '_']) . '%';
+        $match  = "LIKE ? ESCAPE '" . self::LIKE_ESCAPE . "'";
+        $text   = static fn(?string $value): string => trim((string) preg_replace('/\s+/u', ' ', (string) $value));
+
+        if (($name = $text($search->name)) !== '') {
+            $where[] = "(c.company {$match} OR c.last_name {$match} OR c.first_name {$match}"
+                . " OR CONCAT(c.first_name, ' ', c.last_name) {$match} OR CONCAT(c.last_name, ' ', c.first_name) {$match})";
+            array_push($params, ...array_fill(0, 5, $like($name)));
+            array_push($types, ...array_fill(0, 5, ParameterType::STRING));
+        }
+        if (($city = $text($search->city)) !== '') {
+            $where[] = "EXISTS (SELECT 1 FROM contact_address l JOIN address a ON a.id = l.address_id"
+                . " WHERE l.contact_id = c.id AND l.type_code = ? AND (a.city {$match} OR a.zip {$match} OR CONCAT(a.zip, ' ', a.city) {$match}))";
+            array_push($params, ContactSearch::MAIN_TYPE, ...array_fill(0, 3, $like($city)));
+            array_push($types, ParameterType::STRING, ...array_fill(0, 3, ParameterType::STRING));
+        }
+        if (($email = $text($search->email)) !== '') {
+            $where[]  = "c.email {$match}";
+            $params[] = $like($email);
+            $types[]  = ParameterType::STRING;
+        }
+        if (($phone = $text($search->phone)) !== '') {
+            $where[]  = "c.phone {$match}";
+            $params[] = $like($phone);
+            $types[]  = ParameterType::STRING;
+        }
+        if ($search->active !== 'all') {
+            $where[]  = 'c.active = ?';
+            $params[] = $search->active === 'active' ? 1 : 0;
+            $types[]  = ParameterType::INTEGER;
+        }
+        if ($search->onlyIds !== null) {
+            $where[]  = 'c.id IN (?)';
+            $params[] = array_values(array_map('intval', $search->onlyIds));
+            $types[]  = ArrayParameterType::INTEGER;
+        }
+        if ($search->exceptIds !== []) {
+            $where[]  = 'c.id NOT IN (?)';
+            $params[] = array_values(array_map('intval', $search->exceptIds));
+            $types[]  = ArrayParameterType::INTEGER;
+        }
+
+        return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $params, $types];
     }
 
     /** How many contacts match $query (all, when empty) — for «n of m» on the list. Doctrine-only. */

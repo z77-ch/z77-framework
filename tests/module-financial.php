@@ -2052,9 +2052,10 @@ check('PY5 the empty prior year carries «Löschen …» (the earliest — a pri
 check('PY6 … and it is deleted: year, periods and range gone; the earliest is the old one again', $yearSnapshot($priorCode) === ['0', '0', false]
     && $wireDi()->getRepository(FiscalYear::class)->earliest()->getCode() === $earliest->getCode());
 $openPrior = $renderer->partial('Backend/FiscalYearController/open', ['entry' => $prior, 'prior' => true, 'hasYears' => true, 'proposed' => $priorCode, 'validator' => new FiscalYearValidator($prior), 'actionBase' => '/backend/finance/fiscal-year']);
-check('PY7 the opening modal switches «Nächstes Jahr | Vorjahr» by a fetched GET on BUTTONS (a link would load /open as a page — seen live 2026-09-29; the server proposes the dates), and says the prior year\'s balances reach the next year through «Eröffnung erstellen …» there (the year opening, 2026-10-22 — was «by hand until P5»)',
+check('PY7 the opening modal switches «Nächstes Jahr | Vorjahr» by a fetched GET on BUTTONS (a link would load /open as a page — seen live 2026-09-29; the server proposes the dates), and the list help says the prior year\'s balances reach the next year through «Eröffnung erstellen …» there (the year opening, 2026-10-22 — was «by hand until P5»; in the help since backend-screen.md §5 — the modal carries labels only)',
     str_contains($openPrior, 'data-fetch-get="/backend/finance/fiscal-year/open?prior=1"') && str_contains($openPrior, 'be-lang-switch__option be-lang-switch__option--active" data-fetch-get="/backend/finance/fiscal-year/open?prior=1" aria-pressed="true"') && !str_contains($openPrior, '<a ')
-    && str_contains($openPrior, '«Eröffnung erstellen …»') && !str_contains($openPrior, 'Eröffnungsbuchung'));
+    && !str_contains($openPrior, 'be-form__hint') && !str_contains($openPrior, '<small>(')
+    && str_contains($fyHelp = (string) file_get_contents(__DIR__ . '/../packages/module-financial/res/view/templates/Backend/FiscalYearController/list.help.tpl.php'), '<strong>«Eröffnung erstellen …»</strong> (⋮ des Folgejahrs)') && !str_contains($fyHelp, 'Eröffnungsbuchung'));
 
 echo "Y. … races answered with a sentence, not a 500 (review M1/L2)\n";
 $driverError = fn(string $m) => \Doctrine\DBAL\Driver\PDO\Exception::new(new \PDOException($m));
@@ -3631,8 +3632,9 @@ check('MO8 the journal screen says it in German, naming the account and where co
 $moForm  = $tForm($moAcc('1100'), ['type' => false, 'postable' => false]);
 $grpForm = $tForm($moAcc('110'), ['type' => false, 'postable' => false]);
 $newForm = $tForm(new Account(), ['type' => false, 'postable' => false]);
-check('MO9 the editor: the switch «Nur durch Module bebuchbar» with its help in the label — checked on 1100, unchecked on «Konto anlegen», not rendered on a group (nothing posted, the stored value stays)',
-    preg_match('~name="module_posting_only" value="1" checked~', $moForm) === 1 && str_contains($moForm, 'Nur durch Module bebuchbar') && str_contains($moForm, 'manuelle Buchungen')
+check('MO9 the editor: the switch «Nur durch Module bebuchbar», label only — its explanation is the field section of the list help (backend-screen.md §5) — checked on 1100, unchecked on «Konto anlegen», not rendered on a group (nothing posted, the stored value stays)',
+    preg_match('~name="module_posting_only" value="1" checked~', $moForm) === 1 && str_contains($moForm, '<span class="be-switch__label">Nur durch Module bebuchbar</span>') && !str_contains($moForm, 'manuelle Buchungen')
+    && preg_match('~<section data-help-field="module_posting_only">.*?manuelle Buchungen~s', (string) file_get_contents(__DIR__ . '/../packages/module-financial/res/view/templates/Backend/AccountController/list.help.tpl.php')) === 1
     && str_contains($newForm, 'name="module_posting_only" value="1">') && !str_contains($grpForm, 'module_posting_only'));
 
 // The reconciliation: financial's own check, asked like the registry asks it at the close.

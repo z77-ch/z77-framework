@@ -9,12 +9,12 @@ use Z77\Core\DI,
     Z77\Module\Contact\Entities\ContactAddress,
     Z77\Module\Contact\Repositories\AddressTypeRepository,
     Z77\Module\Contact\Repositories\ContactAddressRepository,
-    Z77\Module\Contact\Services\AddressTypeCodeChangedException,
     Z77\Module\Contact\Services\AddressTypeMasterData,
     Z77\Module\Contact\Validators\AddressTypeValidator,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Shared\Attributes\Fetch,
-    Z77\Shared\Attributes\HttpMethod
+    Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ListDefinition
 ;
 
 /**
@@ -25,9 +25,11 @@ use Z77\Core\DI,
  *
  * What the screen can do, and deliberately cannot:
  *
- *   - list every type with how many addresses carry it;
- *   - add a type; edit its label — the CODE is immutable once created
- *     (`contact_address` rows reference it, ADR-043 decision 19);
+ *   - list the types as a standard list ({@see AddressTypeListing}, ui-patterns K7): «Aktiv»
+ *     switch · pencil · Bezeichnung · how many addresses carry the type; the filter «Aktive ▾»;
+ *   - add a type by its label — the CODE is made from the label on the server
+ *     ({@see AddressTypeMasterData::assignCode()}, owner 2026-12-08, Q5) and is immutable once
+ *     created (`contact_address` rows reference it, ADR-043 decision 19); edit the label only;
  *   - activate / deactivate (inline switch). There is NO delete.
  *
  * No JavaScript of its own. The using class MUST provide (via its host
@@ -63,19 +65,38 @@ trait AddressTypeControllerTrait
 
     protected function listAction(): HtmlResponse
     {
-        $types = $this->addressTypeRepo()->allInOrder();
-        $usage = [];
-        foreach ($types as $type) {
+        $request    = DI::getRequest();
+        $definition = AddressTypeListing::definition();
+        $state      = $definition->readRequest($request);
+        $rows       = AddressTypeListing::apply($this->addressTypeRepo()->allInOrder(), $state);
+        $paging     = $state->paging(count($rows));
+        $page       = array_slice($rows, $paging->offset(), $paging->pageSize);
+        $usage      = [];
+        foreach ($page as $type) {
             $usage[$type->getCode()] = $this->addressTypeLinks()->countByTypeCode($type->getCode());
         }
-        // The screen's help (HELP-003): «Hilfe» at the right end of the toolbar — the dialog is modal and carries none.
-        $this->help->attach('Backend/AddressTypeController/list.help', self::ADDRESS_TYPE_NS, [], 'Hilfe: Adresstypen', toolbar: true);
 
-        return $this->html([
-            'types'      => $types,
+        $isFetch = ListDefinition::isFetch($request);
+        if (!$isFetch) {
+            // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only; a
+            // fetch of the region carries none. The dialog is modal: its «?» / F1 open this one.
+            $this->help->attach('Backend/AddressTypeController/list.help', self::ADDRESS_TYPE_NS, [], 'Hilfe: Adresstypen', toolbar: true);
+        }
+        $response = $this->html([
+            'types'      => $page,
             'usage'      => $usage,
+            'definition' => $definition,
+            'state'      => $state,
+            'paging'     => $paging,
             'actionBase' => $this->addressTypeListBase(),
         ]);
+        // The filter «Aktive ▾» stands in the toolbar (table rule 6). A FETCH of the region (sort,
+        // search, page) wants the list alone (listing.md).
+        if (!$isFetch) {
+            $this->layoutManager->addPartials('toolbar', 'Backend/AddressTypeController', self::ADDRESS_TYPE_NS, 'hc2');
+        }
+
+        return $response;
     }
 
     // ── add / edit ───────────────────────────────────────────────────────
@@ -112,17 +133,18 @@ trait AddressTypeControllerTrait
             }
 
             $originalActive = $type->isActive();
+            // The form has no code (K7): it is never taken from a request — a new type gets it made
+            // from its label below, a stored one keeps its own (the write service refuses a change).
+            unset($body['code']);
             $type->mapFromArray(BodyCleaner::cleanFor(AddressType::class, $body));
             // `active` has its own switch on the list; the form never touches it.
             $type->setActive($isNew ? true : $originalActive);
+            // Before the validator, so it checks the code that will be stored.
+            $this->addressTypeMasterData()->assignCode($type);
 
             $validator = new AddressTypeValidator($type, $this->addressTypeRepo());
             if ($validator->isValid()) {
-                try {
-                    $this->addressTypeMasterData()->save($type);
-                } catch (AddressTypeCodeChangedException) {
-                    return $this->fetchError('Der Code ist nach dem Anlegen fix — für eine andere Adressart einen neuen Typ anlegen.');
-                }
+                $this->addressTypeMasterData()->save($type);
 
                 if (!$isNew) {
                     $this->messageService->pushFlash('success', 'Adresstyp «' . $type->getLabel() . '» gespeichert');
@@ -132,21 +154,16 @@ trait AddressTypeControllerTrait
 
                 $this->messageService->pushFlash('success', 'Adresstyp «' . $type->getLabel() . '» angelegt');
 
-                // The new row goes where the list puts it: before the type that follows it.
-                $next = null;
-                $all  = $this->addressTypeRepo()->allInOrder();
-                foreach ($all as $i => $candidate) {
-                    if ($candidate->getId() === $type->getId()) {
-                        $next = $all[$i + 1] ?? null;
-                    }
-                }
+                // The new row goes where the default view puts it (active types, label A–Z): before
+                // the type that follows it there, else at the end of the list.
+                $next = AddressTypeListing::nextAfter($type, $this->addressTypeRepo()->allInOrder());
 
                 return $this->fetch()
                     ->setStatus('success')
                     ->setData(['id' => $type->getId()])
                     ->insertRow('addressType', $this->addressTypeRowHtml($type), $next === null ? 'append' : 'before', '',
                         $next === null ? null : FetchResponse::rowTarget('addressType', (int) $next->getId()))
-                    ->addCommand('remove-element', ['target' => FetchResponse::listTarget('addressType') . ' > .be-list__empty'])
+                    ->addCommand('remove-element', ['target' => '[data-fetch-region="' . AddressTypeListing::definition()->region() . '"] .be-list__empty'])
                     ->addCommand('close-modal');
             }
             // validation failed — fall through to re-render the form with errors
@@ -202,6 +219,7 @@ trait AddressTypeControllerTrait
         return (new TemplateRenderer(self::ADDRESS_TYPE_NS))->partial('Backend/AddressTypeController/_row', [
             'type'       => $type,
             'count'      => $this->addressTypeLinks()->countByTypeCode($type->getCode()),
+            'definition' => AddressTypeListing::definition(),
             'actionBase' => $this->addressTypeListBase(),
         ]);
     }

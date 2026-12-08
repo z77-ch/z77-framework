@@ -10,12 +10,16 @@
  *     over ALL open documents, whatever the view or the search — plain
  *     figures beside the title, NOT inside `be-list__toggles` (that container
  *     holds scope links; 2026-10-08, ADR-033 rev. 2026-10-08 migration);
- *   - the state icon starts every row and opens the document's mask (read-only, it is final) as a
- *     WINDOW (ADR-047, `data-window-open`), the href stays for a ctrl-click;
+ *   - the row action LEADS the row (backend-screen.md §4, table rule 5c, owner 2026-12-08): an
+ *     OPEN document has two actions — open it, record a payment — so its row starts with the ⋮
+ *     (`data-menu-open` → `actions`: «Beleg öffnen», «Zahlung erfassen …», each a WINDOW,
+ *     ADR-047, origin `region:debtor-find-list` — a save reloads this region); a SETTLED one has
+ *     only «open», so its row starts with the lock that opens the document's mask (read-only, it
+ *     is final) as a window, the href kept for a ctrl-click. Until 2026-12-08 the lock led every
+ *     row and «Zahlung» was a text button at the row's end (cut off at the card's edge);
  *   - every searchable cell is a `<label for>` of its column's search field;
- *   - «Zahlung» on an open row opens the document screen's payment form as a
- *     WINDOW (ADR-047 addendum 2026-10-10); its save reloads this region
- *     (origin `region:debtor-find-list`) and shows the document's mask in the window;
+ *   - the table drops columns EARLY (`be-list__table--drop-wide`, css-backend.md
+ *     LIST-DROP-WIDE-001): twelve columns do not fit the shared stages;
  *   - the whole list is a FETCH REGION: sort / page / search reload only
  *     this part.
  *
@@ -56,7 +60,7 @@ $view         = $state->extra('view');
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
 
         <div class="be-list__frame">
-            <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
+            <div class="be-list__table be-list__table--drop be-list__table--drop-wide" style="<?= e($definition->style()) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
                 <?php foreach ($items as $item): ?>
                 <?php
@@ -71,7 +75,11 @@ $view         = $state->extra('view');
                 ?>
                 <div class="be-list__item" data-open-item="<?= e((string) $item->id) ?>">
                     <div class="be-list__row">
+                        <?php if ($item->isSettled()): ?>
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="<?= e($item->documentName()) ?> öffnen" title="<?= e($item->documentName()) ?> öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
+                        <?php else: ?>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($item->documentName()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/actions?id=' . $item->id) ?>">⋮</button></span>
+                        <?php endif; ?>
                         <span class="be-list__cell" data-field="status">
                             <span class="badge badge--<?= $tone ?>"><?= e($label) ?></span>
                             <?php if ($item->level > 0): ?><small class="be-list__cell--muted" title="Höchste Mahnstufe">M<?= $item->level ?></small><?php endif; ?>
@@ -86,11 +94,6 @@ $view         = $state->extra('view');
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_due')) ?>" data-field="due"><?= e($item->dueDate->format('d.m.Y')) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_paid')) ?>" data-priority="2" data-field="paid"><?= e($item->payment->paidOnLabel()) ?></label>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" data-field="target"><?= e($item->payment->targetLabel()) ?></span>
-                        <span class="be-list__cell">
-                            <?php if (!$item->isSettled()): ?>
-                            <a class="be-btn be-btn--ghost be-btn--sm" href="<?= e($documentBase . '/payment?id=' . $item->id) ?>" data-window-open="<?= e($documentBase . '/payment?id=' . $item->id) ?>" title="Zahlung zu <?= e($item->documentName()) ?> erfassen">Zahlung</a>
-                            <?php endif; ?>
-                        </span>
                     </div>
                 </div>
                 <?php endforeach; ?>

@@ -48,7 +48,6 @@ $fmt = static function (?string $iso): string {
             <input type="hidden" name="group" value="<?= e($group['key']) ?>">
             <input type="hidden" name="decision" value="accept">
             <button type="submit" class="be-btn be-btn--confirm be-btn--sm">Alle <?= count($group['rows']) ?> markieren</button>
-            <small class="be-list__cell--muted">geschrieben wird erst mit «Übernehmen» oben</small>
         </form>
         <?php endif; ?>
 

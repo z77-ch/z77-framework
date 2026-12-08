@@ -47,6 +47,5 @@ $error      = $errors['amount'] ?? '';
                 <?php if ($error !== ''): ?><small class="be-form__field-error" data-z77-field-error><?= e($error) ?></small><?php endif; ?>
             </div>
         </div>
-        <p class="be-form__hint">Der Beleg behält den Rest. Der neue Teil steht danach als eigener Beleg im Journal — mit demselben Foto, Datum, Text und «Bezahlt mit»; Soll und MWST-Code dort ergänzen.</p>
     </form>
 </div>

@@ -60,6 +60,5 @@ $id         = (int) $order->getId();
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Rechnung</span><span class="be-list__cell"><?= e($invoice->documentName() . ' vom ' . $invoice->getInvoiceDate()->format('d.m.Y') . ' · ' . $fmt($invoice->getGrossTotal())) ?></span></div></div>
             <?php endif; ?>
         </div>
-        <p class="be-form__hint">Das Rechnungsdatum bleibt das der fakturierten Rechnung. Verbucht wird nichts — die Rechnung steht im Faktura-Journal, bis es mit «Journal verbuchen» übernommen wird.</p>
     </form>
 </div>

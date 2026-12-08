@@ -45,7 +45,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
             </div>
         </div>
         <?php if ($products === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Artikel gefunden.' : ($group !== null ? 'In dieser Warengruppe hängt noch kein Artikel — «+ Artikel» legt einen darin an.' : 'Noch kein Artikel erfasst — «+ Artikel» legt den ersten an.') ?></p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Artikel gefunden.' : ($group !== null ? 'In dieser Warengruppe hängt noch kein Artikel.' : 'Noch kein Artikel erfasst.') ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

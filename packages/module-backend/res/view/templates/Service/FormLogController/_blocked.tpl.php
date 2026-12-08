@@ -28,18 +28,8 @@ $when  = static function (?string $iso): string {
             repariert oder gelöscht ist. Details stehen im error_log.
         </div>
     <?php elseif ($blocked === []): ?>
-        <p class="be-list__empty">
-            Keine Sperre gesetzt — Übermittlungen werden aus allen Ländern
-            angenommen. Das ist der Normalfall: gesperrt wird erst, wenn die
-            Auszählung oben einen Grund zeigt.
-        </p>
+        <p class="be-list__empty">Keine Sperre gesetzt.</p>
     <?php else: ?>
-        <p class="be-list__section-hint">
-            Aus diesen Ländern weisen Formulare mit eingeschaltetem Geo-Guard
-            jede Übermittlung ab. Ein Land, das der Datenbestand nicht zuordnen
-            kann, wird <strong>nie</strong> gesperrt — im Zweifel läuft die
-            Übermittlung durch.
-        </p>
         <table class="be-table">
             <thead>
                 <tr>

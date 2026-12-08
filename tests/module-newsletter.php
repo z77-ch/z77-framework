@@ -3083,7 +3083,7 @@ check('Y14h the select «Art» BELOW «Quelle» on the tab, always the same thre
     $pa5['basis'] === 'opt_in' && $pa5['changed'] === false
     && preg_match('/name="source".*?<select id="nl-' . $lid . '-basis" name="basis" form="nl-form-' . $lid . '">\s*<option value="opt_in">Werbung mit Einwilligung<\/option>\s*<option value="customer">Werbung an Kunden<\/option>\s*<option value="service" selected>Mitteilung \(keine Werbung\)<\/option>/s', $pa1Html) === 1
     && strpos($pa1Html, 'name="basis"') < strpos($pa1Html, 'name="p[gruppe]"')
-    && $pa1['basis'] === 'service' && $pa1['changed'] === true && str_contains($pa1Html, 'data-nl-unsaved') && str_contains($pa1Html, '«Speichern» übernimmt Quelle, Art und Parameter.')
+    && $pa1['basis'] === 'service' && $pa1['changed'] === true && str_contains($pa1Html, '<p class="be-form__hint" data-nl-unsaved>Nicht gespeichert.</p>')
     && str_contains($pa1Html, '&amp;basis=service'),
     json_encode([$pa5['basis'], $pa5['changed'], $pa1['basis'], $pa1['changed']]) . ' ' . mb_substr(strip_tags($pa1Html), 0, 200));
 check('Y14i … the probe GET applies the Art: «Werbung mit Einwilligung» on a service source → «keine Einwilligung», 0 included; a source change with the OLD source\'s fields (`_psource`) resets the Art to the new source\'s default (param → «Mitteilung»); an unknown Art: its refusal in place of the list',
@@ -3645,7 +3645,7 @@ check('O10 through the live list, «Werbung an Kunden» with the stored default 
     json_encode($oWhy, JSON_UNESCAPED_UNICODE));
 $oHelp     = (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php');
 $oSrcHelp  = preg_match('~<section data-help-field="source">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
-$oRoleHelp = preg_match('~<section data-help-key="p-role">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
+$oRoleHelp = preg_match('~<section data-help-field="p-role">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
 $oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php')
     . (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/AddressTypeController/list.help.tpl.php');
 check('O11 the help: «Quelle» names «Kontakte» with the address chain, «keine E-Mail-Adresse» and one mail per address; a section «Rolle» for the parameter field (`p-role`); module-contact\'s two helps no longer say the newsletter is not available',

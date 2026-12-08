@@ -9,9 +9,9 @@
 <p>Die Installation sichern: Backup erstellen, Backup herunterladen, alte Backups löschen, wie oft automatisch gesichert wird und wie ein Backup zurückgespielt wird.</p>
 <p>Drei Arten, je ein Abschnitt mit den vorhandenen Archiven (neueste zuerst):</p>
 <ul>
-    <li><strong>Daten</strong> — das Verzeichnis <code>data/</code>: Inhalte, Navigation, Benutzer, Einstellungen.</li>
-    <li><strong>Datenbank</strong> — ein SQL-Abzug der Datenbank. Ohne konfigurierte Datenbank nicht wählbar.</li>
-    <li><strong>Gesamtprojekt</strong> — das ganze Projekt ohne Verzeichnisse, die sich neu erzeugen lassen (vendor/, Cache, Backups), mit dem Datenbank-Abzug, wenn eine Datenbank konfiguriert ist.</li>
+    <li><strong>Daten</strong> — das komplette Verzeichnis <code>data/</code>: Inhalte, Navigation, Benutzer, Einstellungen.</li>
+    <li><strong>Datenbank</strong> — ein SQL-Abzug (SQL-Dump) der konfigurierten Datenbank (<code>config/client/database.inc.php</code>). Ohne konfigurierte Datenbank nicht wählbar.</li>
+    <li><strong>Gesamtprojekt</strong> — das ganze Projekt ohne Verzeichnisse, die sich neu erzeugen lassen (vendor/, node_modules/, Cache, Backups), mit dem Datenbank-Abzug, wenn eine Datenbank konfiguriert ist.</li>
 </ul>
 
 <h4>Backup erstellen</h4>

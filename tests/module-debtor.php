@@ -1338,7 +1338,7 @@ check('I5m the three master-data fragments carry an add action and an active swi
 
 $templateDir = $package . '/res/view/templates/Backend';
 $templates   = glob($templateDir . '/*/*.tpl.php');
-check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one', count($templates) === 71, count($templates));
+check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one; the open-item row ⋮ `DebtorController/actions` (table rule 5c, 2026-12-08) one', count($templates) === 72, count($templates));
 check('I6b the master-data rows are ONE partial each, rendered by the list and answered in place (replaceRow / insertRow, DEBTOR-WIN-003) — no `reload` left for a one-row save or switch of terms, targets or debtors',
     array_reduce([['PaymentTerms', 'paymentTerms'], ['PaymentTarget', 'paymentTarget'], ['DebtorProfile', 'debtorContact']], fn($ok, $p) => $ok
         && str_contains(file_get_contents($templateDir . '/' . $p[0] . 'Controller/listAction.tpl.php'), "partial('Backend/" . $p[0] . "Controller/_row'")
@@ -4110,7 +4110,7 @@ check('U6 the listing is a standard list (listing.md): the view an extra, the co
     $sU->extra('view') === 'overdue' && $sU->parsed('f_name') === 'sihl' && $sU->isInvalid('f_open') && $sU->sort === 'due' && !$sU->descending && $sU->page === 3
     && $qU->view === 'overdue' && $qU->name === 'sihl' && $qU->dueFrom === '2026-09-01' && $qU->dueTo === '2026-09-30' && $qU->open === null && $qU->today === $todayU
     && $sU->sortQuery('open') === 'f_name=sihl&f_open=x&f_due=09.2026&view=overdue&sort=open' && $sU->hiddenState() === ['view' => 'overdue']
-    && $dU->region() === 'debtor-find-list' && $dU->inputId('f_due') === 'debtor-find-f_due' && count($dU->columns()) === 13 && count($dU->searchKeys()) === 8);
+    && $dU->region() === 'debtor-find-list' && $dU->inputId('f_due') === 'debtor-find-f_due' && count($dU->columns()) === 12 && count($dU->searchKeys()) === 8);
 $opHost = function () {
     return new class {
         use \Z77\Module\Debtor\Ui\DebtorControllerTrait { listAction as public; }
@@ -4139,15 +4139,15 @@ $GLOBALS['z77TestFetch'] = true;
 $opFetch = $opHost();
 $opFetch->listAction();
 $GLOBALS['z77TestFetch'] = false;
-check('U7b the list\'s help (HELP-003): attached with `toolbar: true` («Hilfe» at the right end of the toolbar, beside the three views); short: the views, OP-Total, the status words, «Zahlung»; a FETCH of the region carries none',
+check('U7b the list\'s help (HELP-003): attached with `toolbar: true` («Hilfe» at the right end of the toolbar, beside the three views); short: the views, OP-Total, the status words, the row\'s ⋮ with «Beleg öffnen» / «Zahlung erfassen …» and the lock (2026-12-08); a FETCH of the region carries none',
     $listHelp($host, 'DebtorController', 'Hilfe: Debitoren')
-    && array_filter(['Offen', 'Überfällig', 'Alle', 'OP-Total', 'Zahlung'], fn($l) => !str_contains($opListHelp, '<strong>' . $l . '</strong>')) === []
+    && array_filter(['Offen', 'Überfällig', 'Alle', 'OP-Total', '⋮', 'Beleg öffnen', 'Zahlung erfassen …', 'Schloss'], fn($l) => !str_contains($opListHelp, '<strong>' . $l . '</strong>')) === []
     && array_filter(['offen', 'teilbezahlt', 'überfällig', 'bezahlt'], fn($l) => !str_contains($opListHelp, '<em>' . $l . '</em>')) === []
     && !$opFetch->help->has());
-check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and find form over the listing (sort links, magnifiers, the inputs of the form), a row per open document with its cells as labels of the column search, the state icon opening the document window, «Zahlung» to the document\'s payment form; the toolbar with the three views',
+check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and find form over the listing (sort links, magnifiers, the inputs of the form), a row per open document with its cells as labels of the column search, an open row led by its ⋮ (the document and its payment form are in the menu, U12 — 2026-12-08); the toolbar with the three views',
     str_contains($opHtml, 'OP-Total') && str_contains($opHtml, 'davon überfällig') && substr_count($opHtml, 'data-open-item=') === min(50, count($openU))
-    && str_contains($opHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $feeDoc->getId() . '"')
-    && str_contains($opHtml, 'href="/backend/finance/invoice/payment?id=' . $feeDoc->getId() . '"')
+    && str_contains($opHtml, 'data-menu-open="/backend/finance/debtor/actions?id=' . $feeDoc->getId() . '"')
+    && !str_contains($opHtml, '/backend/finance/invoice/payment?id=')
     && str_contains($opHtml, '>fakturiert<') && str_contains($opHtml, '>offen<') && str_contains($opHtml, '>Fällig<') && str_contains($opHtml, '>KD-Nr.<')
     && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/DebtorController/toolbar'] && !isset($host->layoutManager->sections['hc1'])
     && !preg_match('/be-list__toggles[^>]*>\s*<span data-field="open-total"/', $opHtml) && strpos($opHtml, 'data-field="open-total"') < strpos($opHtml, 'be-list__section-badge')
@@ -4158,8 +4158,9 @@ $useRequest(['view' => 'all', 'f_nr' => (string) $invE->getNumber()]);
 $host = $opHost();
 $host->listAction();
 $opHtml = $renderer->partial('Backend/DebtorController/listAction', $host->context);
-check('U8 a settled document in «all»: status «bezahlt», no «Zahlung», the dunning level shown',
-    substr_count($opHtml, 'data-open-item=') === 1 && str_contains($opHtml, 'bezahlt') && !str_contains($opHtml, '/payment?id=') && str_contains($opHtml, 'M2'));
+check('U8 a settled document in «all»: status «bezahlt», no payment action, led by the lock that opens the document window (its ONE action — no ⋮, table rule 5c), the dunning level shown',
+    substr_count($opHtml, 'data-open-item=') === 1 && str_contains($opHtml, 'bezahlt') && !str_contains($opHtml, '/payment?id=') && str_contains($opHtml, 'M2')
+    && str_contains($opHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invE->getId() . '"') && str_contains($opHtml, '#icon-lock') && !str_contains($opHtml, 'data-menu-open='));
 check('U9 the master data moved: «Debitoren» under Aufträge is the open-item list (debtor/list), the debtor profiles are «Debitoren» under Stammdaten › Aufträge (debtor-profile/list), first in the group; the open-item trait writes nothing and carries no master data',
     (function () use ($package): bool {
         $rows = array_column(json_decode(file_get_contents($package . '/data/framework/routing/navigation.d/module-debtor.json'), true), null, 'key');
@@ -4223,6 +4224,77 @@ check('U11 the screens: «Debitoren» carries the columns «Bezahlt am» (a sear
     && (!in_array('credited', array_map(fn($s) => $s->status, $pfStates), true) || (str_contains($pfFinal, '>gutgeschrieben</span>') && str_contains($pfFinal, 'data-credit-notes>· Gutschrift ')))
     && !str_contains($pfIssued, 'Bezahlt am') && !str_contains($pfIssued, 'data-payment-state'),
     json_encode(array_count_values(array_map(fn($s) => $s->status, $pfStates))));
+
+// Owner 2026-12-08: the list overflowed at 1440px («Zahlung» cut off at the card's edge, «KD-…», «Re-Datu…», «überfällig» cut).
+echo "U12. Debitoren: the row action leads the row, the list drops columns early (2026-12-08)\n";
+$remU = fn(string $tracks): float => array_sum(array_map('floatval', preg_match_all('/([\d.]+)rem/', $tracks, $mU) ? $mU[1] : []));
+[$allTU, $smTU, $xsTU] = $dU->tracks();
+$colsU = $dU->columns();
+check('U12a the listing: the row action is the FIRST slot («Aktionen», 2.5rem — the ⋮ button fits), no trailing action column (the last column is «Zahlziel»); the widths hold a head\'s label + sort arrow + magnifier (KD-Nr. 5.5rem, Re-Datum 7.5rem, Bezahlt am 8rem), the status badge with «M2» (9.5rem), eight digits with «Geb.» (7.5rem); the arithmetic of `--drop-wide`: every track ≤ 84rem, without priority 3 ≤ 64rem',
+    $colsU[0]->ariaLabel === 'Aktionen' && $colsU[0]->width === '2.5rem' && end($colsU)->label === 'Zahlziel'
+    && array_filter($colsU, fn($c) => $c->label === '' && $c !== $colsU[0]) === []
+    && $remU($allTU) <= 84 && $remU($smTU) <= 64 && $remU($allTU) === 83.0 && $remU($smTU) === 63.5,
+    json_encode([$remU($allTU), $remU($smTU), $remU($xsTU)]));
+$useRequest([]);
+$host = $opHost();
+$host->listAction();
+$u12Html = $renderer->partial('Backend/DebtorController/listAction', $host->context);
+$u12Open = substr_count($u12Html, 'data-open-item=');
+check('U12b the rows: the table drops early (`be-list__table--drop be-list__table--drop-wide`); every open row starts with ONE ⋮ (the trigger contract of MENU-001: `aria-haspopup="menu" aria-expanded="false" data-menu-open="…/actions?id="`), no text button and no payment link in a row any more',
+    str_contains($u12Html, 'class="be-list__table be-list__table--drop be-list__table--drop-wide"') && $u12Open > 0
+    && preg_match_all('/aria-haspopup="menu" aria-expanded="false" data-menu-open="\/backend\/finance\/debtor\/actions\?id=\d+"/', $u12Html) === $u12Open
+    && !preg_match('/be-btn--ghost|be-btn--sm/', $u12Html) && !str_contains($u12Html, '>Zahlung<') && !str_contains($u12Html, '/payment?id='));
+$menuHost = function () {
+    return new class {
+        use \Z77\Module\Debtor\Ui\DebtorControllerTrait { actionsAction as public; }
+        public array $context = [];
+        public ?string $error = null;
+        public object $layoutManager;
+        public function __construct()
+        {
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+        }
+        protected function em() { return DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->error = $text; return new \Z77\Core\Http\Response\FetchResponse(); }
+    };
+};
+$useRequest(['id' => (string) $feeDoc->getId()]);
+$mOpen = $menuHost();
+$mOpen->actionsAction();
+$mOpenHtml = $renderer->partial('Backend/DebtorController/actions', $mOpen->context);
+$useRequest(['id' => (string) $invE->getId()]);
+$mPaid = $menuHost();
+$mPaid->actionsAction();
+$mPaidHtml = $renderer->partial('Backend/DebtorController/actions', $mPaid->context);
+$mCnId = (int) $db->fetchOne("SELECT id FROM invoice WHERE kind = 'credit-note' ORDER BY id LIMIT 1");
+$mRefused = array_map(function (int $id) use ($useRequest, $menuHost): ?string {
+    $useRequest(['id' => (string) $id]);
+    $h = $menuHost();
+    $h->actionsAction();
+    return $h->error;
+}, [999999, $mCnId]);
+check('U12c the ⋮ (`actions`, MENU-001): ONLY the menu — role="menu", no dialog header, no action row, no close; an open document: «Beleg öffnen» (its mask) and «Zahlung erfassen …» (its payment form), each a WINDOW with the origin of the list region (a save reloads the list, ADR-047); a settled one read fresh: «Beleg öffnen» only; an unknown id or a credit note: «Beleg nicht gefunden»; appended to `main` (a page request is MODAL-PAGE-001\'s 303)',
+    str_contains($mOpenHtml, '<div class="be-menu" role="menu"') && substr_count($mOpenHtml, 'role="menuitem"') === 2
+    && !preg_match('/be-modal__header|be-modal__body|modalActions|data-popup-close/', $mOpenHtml)
+    && str_contains($mOpenHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $feeDoc->getId() . '" data-origin="region:debtor-find-list"')
+    && str_contains($mOpenHtml, 'data-window-open="/backend/finance/invoice/payment?id=' . $feeDoc->getId() . '" data-origin="region:debtor-find-list"')
+    && str_contains($mOpenHtml, 'Beleg öffnen') && str_contains($mOpenHtml, 'Zahlung erfassen …')
+    && $mOpen->context['payable'] === true && ($mOpen->layoutManager->sections['main'] ?? []) === ['Backend/DebtorController/actions']
+    && $mPaid->context['payable'] === false && substr_count($mPaidHtml, 'role="menuitem"') === 1 && !str_contains($mPaidHtml, '/payment?id=')
+    && $mCnId > 0 && $mRefused === ['Beleg nicht gefunden', 'Beleg nicht gefunden'],
+    json_encode([$mRefused, $mCnId]));
+$u12Scss = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_list.scss');
+$u12Css  = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+$u12Help = (string) file_get_contents($package . '/res/view/templates/Backend/DebtorController/list.help.tpl.php');
+check('U12d the shared stages of a list of many columns (css-backend.md LIST-DROP-WIDE-001): priority 3 drops below 84rem, priority 2 below 64rem — in the SCSS source AND in the compiled base.css, (0,2,0) so the 40rem stage cannot win back; the help names what gives way',
+    str_contains($u12Scss, '@container (max-width: 84rem)') && str_contains($u12Scss, '@container (max-width: 64rem)') && substr_count($u12Scss, '.be-list__table--drop.be-list__table--drop-wide {') === 2
+    && str_contains($u12Css, '@container (max-width: 84rem){.be-list__table--drop.be-list__table--drop-wide{') && str_contains($u12Css, '@container (max-width: 64rem){.be-list__table--drop.be-list__table--drop-wide{')
+    && str_contains($u12Css, '.be-list__table--drop-wide .be-list__col[data-priority="3"]') && str_contains($u12Css, '.be-list__table--drop-wide .be-list__cell[data-priority="2"]')
+    && str_contains($u12Help, '<h4>Schmaler Bildschirm</h4>'));
 
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');

@@ -58,7 +58,6 @@ $count      = (int) $totals['count'];
         <?php elseif ($count > 0): ?>
         <div class="be-list__bar" role="status" data-journal-pending="<?= $count ?>">
             <span><strong><?= $count ?> <?= $count === 1 ? 'Beleg' : 'Belege' ?> im Journal · noch nicht verbucht</strong> · Total <?= e($fmt($totals['gross'])) ?><?= $totals['oldest'] !== null ? ' · ältester vom ' . e($totals['oldest']->format('d.m.Y')) : '' ?></span>
-            <small class="be-list__cell--muted">«Journal verbuchen …» übernimmt alle bis zum Stichtag in die Buchhaltung</small>
         </div>
         <?php endif; ?>
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
@@ -116,7 +115,7 @@ $count      = (int) $totals['count'];
             </div>
         </div>
         <?php if (!$posted && $receipts === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Beleg gefunden.' : 'Das Belegjournal ist leer — ein Beleg, der mit dem Handy erfasst wird, erscheint hier, bis das Journal verbucht ist.' ?></p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Beleg gefunden.' : 'Das Belegjournal ist leer.' ?></p>
         <?php elseif ($posted && $protocols === []): ?>
         <p class="be-list__empty">Noch kein Belegjournal verbucht.</p>
         <?php endif; ?>

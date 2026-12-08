@@ -35,7 +35,7 @@ $state      = $active ? 'Artikel öffnen — bearbeitbar' : 'Artikel öffnen —
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($state) ?>" title="<?= e($state) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= e($variant?->getNumber() ?? '') ?></label>
-                        <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e($product->getName()) ?></label>
+                        <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><?= e($product->getName()) ?></label>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" title="<?= e($path ?? '') ?>"><?= e($path ?? '') ?></span>
                         <span class="be-list__cell" data-priority="2"><?= e($variant?->getUnit() ?? '') ?></span>
                         <span class="be-list__cell be-list__cell--num"><?php if ($price !== null): ?><?= e(AmountFormat::of($price->getAmount())) ?><?= $price->priceMode() === PriceMode::Gross ? ' <small class="be-list__cell--muted">brutto</small>' : '' ?><?= $later ? ' <small class="be-list__cell--muted">ab ' . e($price->getValidFrom()->format('d.m.Y')) . '</small>' : '' ?><?php else: ?><span class="be-list__cell--muted" title="Kein Preis — wird im Auftrag gesetzt">–</span><?php endif; ?></span>

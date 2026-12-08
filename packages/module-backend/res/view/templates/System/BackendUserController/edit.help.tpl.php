@@ -53,4 +53,5 @@
 </section>
 
 <h3>Zwei-Faktor-Schutz</h3>
+<p>Freiwillig: mit eingeschaltetem Schutz fragt die Anmeldung zusätzlich nach einem Code aus einer App. Die Zeile darunter sagt, ob er aktiv ist («Aktiv seit …» oder «Nicht aktiv.»).</p>
 <p>Nur im eigenen Konto sichtbar: <strong>Einrichten …</strong> bzw. <strong>Entfernen …</strong> öffnet den Dialog (dasselbe wie oben rechts im Benutzermenü › Zwei-Faktor-Schutz). Ungespeicherte Änderungen im Fenster gehen dabei verloren — vorher speichern.</p>

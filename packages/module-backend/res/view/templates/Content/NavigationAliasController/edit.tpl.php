@@ -4,6 +4,8 @@
 /** @var string $entityCsrf */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
 
+// Labels only (backend-screen.md §5, hint sweep 2026-12-08): path form, «Canonical» and «Nimmt
+// einen Rest an» are explained in `edit.help`.
 $isNew = $alias->getId() === null;
 
 $fieldError = function (string $name) use ($validator): string {
@@ -51,9 +53,9 @@ $fieldError = function (string $name) use ($validator): string {
             </div>
 
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Pfad (canonical, z.B. <code>/home</code> oder <code>/schweiz/stadt</code>)</label>
+                <label>Pfad</label>
                 <input type="text" name="path" value="<?= e($alias->getPath()) ?>" required autocomplete="off"
-                       placeholder="/pfad"
+                       placeholder="z.B. /home"
                        aria-invalid="<?= $validator->hasFieldError('path') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('path')) ?>
             </div>
@@ -62,7 +64,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" name="is_canonical" value="1"<?= $alias->isCanonical() ? ' checked' : '' ?>>
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">Canonical <small>(öffentlicher Einstiegspfad)</small></span>
+                    <span class="be-switch__label">Canonical</span>
                 </label>
                 <?= raw($fieldError('is_canonical')) ?>
             </div>
@@ -71,7 +73,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" name="accepts_slugs" value="1"<?= $alias->acceptsSlugs() ? ' checked' : '' ?>>
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">Nimmt einen Rest an <small>(<code>/pfad/…</code> geht als Slugs an die Action — sonst gilt nur der exakte Pfad)</small></span>
+                    <span class="be-switch__label">Nimmt einen Rest an</span>
                 </label>
                 <?= raw($fieldError('accepts_slugs')) ?>
             </div>

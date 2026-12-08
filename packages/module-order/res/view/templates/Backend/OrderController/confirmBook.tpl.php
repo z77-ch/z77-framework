@@ -74,6 +74,6 @@ $count      = count($orders);
             </div>
             <?php endforeach; ?>
         </div>
-        <p class="be-form__hint">Fakturieren erstellt zu jedem Auftrag die Rechnung, vergibt die Belegnummer, legt ihr PDF unveränderlich ab und zeigt sie danach als Liste (PDF einzeln, alle als ein PDF, als ZIP oder per E-Mail); die Aufträge stehen danach in «<?= e($booked?->getLabel() ?? 'Fakturiert') ?>». Ein Kunde ohne Debitorenprofil wird dabei Debitor (Standard-Konditionen). <strong>Verbucht wird noch nichts:</strong> die Rechnungen stehen im Faktura-Journal, bis es mit «Journal verbuchen» in die Buchhaltung übernommen wird.</p>
+        <p class="be-form__hint">Fakturieren erstellt zu jedem Auftrag die Rechnung, vergibt die Belegnummer und legt ihr PDF unveränderlich ab; die Aufträge stehen danach in «<?= e($booked?->getLabel() ?? 'Fakturiert') ?>».</p>
     </form>
 </div>

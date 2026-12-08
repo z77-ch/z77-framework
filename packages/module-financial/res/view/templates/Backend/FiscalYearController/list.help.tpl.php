@@ -15,7 +15,20 @@
 </ul>
 
 <h3>Geschäftsjahr eröffnen</h3>
-<p><strong>Beginn</strong> und <strong>Ende</strong> sind frei (z.B. ein verkürztes oder verlängertes erstes Jahr), höchstens 24 Monate. Die Jahre schliessen lückenlos aneinander an. Das <strong>Kürzel</strong> (z.B. 2026 oder 2026-27) wird aus den Daten vorgeschlagen und ist danach fix; es steht vor jeder Buchungsnummer (2026/17). Jedes Jahr hat seine eigene, lückenlose Nummernfolge.</p>
+<p>Beim Eröffnen entstehen die <strong>Perioden</strong> (je Kalendermonat, am Anfang und Ende auf das Geschäftsjahr gekürzt) und der <strong>Nummernkreis</strong> der Buchungen dieses Jahres. Jedes Jahr hat seine eigene, lückenlose Nummernfolge.</p>
+<p><strong>Nächstes Jahr | Vorjahr</strong> wählt, welches Jahr vorgeschlagen wird. Ein <strong>Vorjahr</strong> endet am Tag vor dem ersten Geschäftsjahr. Seine Schlusssalden gehen nicht von selbst ins Folgejahr — dort mit <strong>«Eröffnung erstellen …»</strong> (⋮ des Folgejahrs) übernehmen, nach Änderungen neu erstellen.</p>
+<section data-help-field="start_date">
+<h4>Beginn</h4>
+<p>Vorgeschlagen ist der Tag nach dem letzten Jahr (beim Vorjahr: zwölf Monate vor dem ersten). Frei änderbar, z.B. für ein verkürztes oder verlängertes erstes Jahr. Die Jahre schliessen lückenlos aneinander an.</p>
+</section>
+<section data-help-field="end_date">
+<h4>Ende</h4>
+<p>Höchstens 24 Monate nach dem Beginn.</p>
+</section>
+<section data-help-field="code">
+<h4>Kürzel</h4>
+<p>Leer lassen: das Kürzel wird aus den Daten gebildet, z.B. 2026 oder 2026-27 (das Feld zeigt den Vorschlag). Nach dem Eröffnen fix; es steht vor jeder Buchungsnummer (2026/17).</p>
+</section>
 
 <h3>Eröffnung erstellen (Saldovortrag)</h3>
 <p><strong>«Eröffnung erstellen …»</strong> im ⋮ eines offenen Jahres übernimmt die Schlusssalden des Vorjahres: pro Bilanzkonto eine Buchung am ersten Tag des Jahres gegen das Konto «Eröffnungsbilanz» (KMU 9100), der Gewinn oder Verlust des Vorjahres auf «Jahresgewinn oder Jahresverlust» (KMU 2979). Beide Konten stehen im Mandanten (Reiter «Konten»). Das Fenster zeigt vorher alle Zeilen.</p>

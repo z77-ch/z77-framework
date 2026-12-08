@@ -117,7 +117,7 @@ $winAttr    = $window
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" id="bank-account-mixed_use" name="mixed_use" value="1"<?= $entry->isMixedUse() ? ' checked' : '' ?> aria-invalid="<?= $invalid('mixed_use') ?>">
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">gemischt geführt (privat und geschäftlich)</span>
+                    <span class="be-switch__label">gemischt geführt</span>
                 </label>
                 <?= raw($fieldError('mixed_use')) ?>
             </div>

@@ -14,6 +14,10 @@
  * @var int $emptyRouteRows
  * @var bool $recipientsOnly  the mail writes its own text: recipients alone, no CC, subject or routes
  * @var string $note         what the entry is for (config 'note'), may be empty
+ *
+ * Labels and state lines only (backend-screen.md §5, hint sweep 2026-12-08): the fields are the
+ * sections `to` / `cc` / `subject` / `route_key` of `list.help` (the dialog has no help of its own).
+ * The config `note` stays — it is per entry and has no static help to go to.
  */
 
 $fieldError = function (string $name) use ($validator): string {
@@ -54,12 +58,11 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
         <?php endif; ?>
         <?php if (!$isOverride): ?>
         <p style="color:var(--be-muted,#94a3b8);margin:0 0 .75rem">
-            Aktuell gilt die Entwickler-Vorgabe (Config). Speichern legt eine Backend-Übersteuerung an (aktiv).
+            Aktuell gilt die Entwickler-Vorgabe (Config).
         </p>
         <?php elseif ($isDormant): ?>
         <div class="be-modal__alert" style="margin-bottom:.75rem">
-            Diese Übersteuerung ist derzeit <strong>inaktiv</strong> — es gilt die Config. Änderungen werden
-            gespeichert, aber erst wirksam, wenn du sie über den Schalter in der Liste aktivierst.
+            Diese Übersteuerung ist derzeit <strong>inaktiv</strong> — es gilt die Config.
         </div>
         <?php endif; ?>
         <?php if ($note !== ''): ?>
@@ -67,14 +70,14 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
         <?php endif; ?>
         <div class="be-form__grid"<?= $recipientsOnly ? '' : ' style="grid-template-columns:1fr 1fr"' ?>>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Empfänger <small>(eine Adresse pro Zeile)</small></label>
+                <label>Empfänger</label>
                 <textarea id="es-to" name="to" rows="3" required
                           aria-invalid="<?= $validator->hasFieldError('to') ? 'true' : 'false' ?>"><?= e(implode("\n", $entry->getTo())) ?></textarea>
                 <?= raw($fieldError('to')) ?>
             </div>
             <?php if (!$recipientsOnly): ?>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>CC <small>(optional, eine Adresse pro Zeile)</small></label>
+                <label>CC</label>
                 <textarea id="es-cc" name="cc" rows="3"
                           aria-invalid="<?= $validator->hasFieldError('cc') ? 'true' : 'false' ?>"><?= e(implode("\n", $entry->getCc())) ?></textarea>
                 <?= raw($fieldError('cc')) ?>
@@ -88,9 +91,7 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
                    aria-invalid="<?= $validator->hasFieldError('subject') ? 'true' : 'false' ?>">
             <?= raw($fieldError('subject')) ?>
         </div>
-        <div class="be-form__section">
-            Routen <small>(optional: die im Formular gewählte Option bestimmt Empfänger + Betreff; ohne Treffer gelten die Standardwerte)</small>
-        </div>
+        <div class="be-form__section">Routen</div>
         <div class="be-form__field" data-z77-field-wrapper>
             <?php foreach ($routeRows as $i => $row): ?>
             <div class="be-form__grid" style="grid-template-columns:1fr 2fr 1fr;margin-bottom:.4rem">
@@ -103,7 +104,6 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
             </div>
             <?php endforeach; ?>
             <?= raw($fieldError('routes')) ?>
-            <small style="color:var(--be-muted,#94a3b8)">Leere Zeilen werden ignoriert; für weitere Routen speichern und erneut öffnen.</small>
         </div>
         <?php endif; ?>
     </div>

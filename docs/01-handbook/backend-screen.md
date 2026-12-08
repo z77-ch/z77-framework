@@ -113,9 +113,10 @@ often?* That is the action cell. The target table of the existing areas is in
 | Secondary | `be-btn--ghost` (surface + border): Drucken, Neuer Ordner | bare text buttons |
 | Danger | `be-btn--danger`, red border, label ends with «…» (a confirmation follows) | filled red |
 | Tabs | `.be-viewtabs` — text with accent underline: language, mode, view; in the Schwarz-Weiss palette the active tab is a «Fernblau» fill instead (owner 2026-11-27, VIEWTABS-SW-001) | boxes or pills |
-| On/off | `be-switch` — the ONLY on/off form; a switch for a CSS reveal is a `<label for>` of the checkbox (`.be-switch--for`). Track and label on ONE line, track left, also in a form; only in a one-line form row (`.be-form__row`, the journal's «MwSt») the label is the caption above (owner 2026-12-07, SWITCH-FIELD-001) | checkbox links, text toggles; a track above or below its label |
+| On/off | `be-switch` — the ONLY on/off form; a switch for a CSS reveal is a `<label for>` of the checkbox (`.be-switch--for`). Track and label on ONE line, track left, also in a form; only in a one-line form row (`.be-form__row`, the journal's «MwSt») the label is the caption above (owner 2026-12-07, SWITCH-FIELD-001). On / off reads WITHOUT colour: ON = filled dark track, knob right, a ✓; OFF = light outlined track, knob left, empty; an inactive list row's text is muted (owner 2026-12-08, SWITCH-NOCOLOR-001) | checkbox links, text toggles; a track above or below its label; on / off told by colour alone |
 | Area choice | the rail-top select (`railSelect`) — a floating tinted card | a dropdown in the toolbar |
 | List filter over a long tree | the tree picker in the toolbar (`Z77\Shared` `partials/treePicker`) — a field with the chosen path, search over all levels, one level at a time | the rail-top select (it is not an area choice) |
+| List filter (a few values) | links in the toolbar through `Z77\Shared` `partials/listFilter` — the tree picker with a FLAT list over a list extra («Aktive ▾», «Rolle ▾»); the extra's default is its value at rest, «×» returns to it (owner 2026-12-08, table rule 6, ui-patterns K1) | a `<select>`, a field of the list's search form, a search field, a script of its own |
 | Sections of a long form | radio tabs (`.be-radiotabs` + `.be-viewtabs__tab--for` in the toolbar), one form, one save; the first tab with an error opens | separate pages per section |
 
 **An icon stands for a word only where there is no room for the word, or where the layout
@@ -134,6 +135,7 @@ Shared building blocks (`Z77\Shared` partials) — use them, never hand-write th
 | Block | Use | Source |
 |---|---|---|
 | `partials/upload` | The upload component, written out of an `UploadPolicy` in three shapes: `cell` (one button for the action cell), `drop` (zone in the work area), `field` (one file inside a form). Each file goes on its own request with its own progress and outcome; `UploadPolicy::$before` opens a preparation window before the file dialog. The server check is the policy's | [`fetch.md`](../topics/fetch.md) (UPLOAD-001) |
+| `partials/listFilter` | A filter of a standard list in the toolbar: one single select over a list EXTRA, its options as links (`ListState::query()`), drawn as the tree picker with a flat list; the extra's default is the value at rest. Up to three side by side (table rule 6) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listFilter.tpl.php` |
 | `partials/listStep` | The open STEP at the top of a list's card: status sign, bold title, one line, «→», the whole box a link to where the waiting work is done; the controller hands title, text, href and the weight (`Severity`, the owning module's decision — the same as its dashboard entry) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listStep.tpl.php` |
 | `partials/uploadField` | ONE file that travels WITH its form — no request of its own. `[data-upload-inline]` shows the chosen name with «entfernen», takes a dropped file. Never a bare `<input type="file">` in a backend window; the server check stays the policy's | [`fetch.md`](../topics/fetch.md), `packages/kernel/shared/res/view/templates/partials/uploadField.tpl.php` |
 | Form grid | `.be-form__grid`: columns `minmax(0, 1fr)`, fields `min-width: 0` — a window never grows past its edge. Do not use plain `1fr` | [`css-backend.md`](../topics/css-backend.md) (rules), `packages/module-backend/res/scss/components/_forms.scss` |
@@ -154,7 +156,8 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   sits on its own `--be-surface2` card with a 1px line on `--be-bg`; inputs on `--be-field`;
   inputs inside a table borderless until hover / focus. What belongs together sits on one card.
 - **The table rule** (owner 2026-12-08 — a rule with exceptions: an area that departs from it,
-  e.g. the Drive, names the exception and its reason in its topic doc). Reference: the order list.
+  e.g. the Drive or the contact's addresses (cards in the contact dialog — one to three entries
+  read as a letter address, contact.md), names the exception and its reason in its topic doc). Reference: the order list.
   1. A list is ALWAYS shown in columns — the standard list below.
   2. A click into a column's cell opens the search of that column (the cell is a `<label for>` of
      its column search); 3. hovering a column head shows its magnifier (LIST-FIND-HIDE-001).
@@ -162,8 +165,10 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   5. The LEADING cells of a row, in this order, each only when the list has it: **(a) selection
      checkbox** (a selection-bound action exists, e.g. booking orders) · **(b) «Aktiv» switch**
      (the entry can be switched on/off) · **(c) the row action**: exactly ONE action → its icon
-     directly (the state icon: pencil = open / edit, lock = read-only — opens the row as a
-     window); SEVERAL actions → the ⋮ context menu instead. Then the data columns.
+     directly (the state icon: pencil = open / edit, lock = read-only — it opens the row's editor:
+     a window (ADR-047), or the row's modal dialog where the area's topic doc says so — the
+     contact, owner 2026-12-08: closing returns to the exact place, a save refills only the row);
+     SEVERAL actions → the ⋮ context menu instead. Then the data columns.
   6. **Filters vs. tabs.** A FILTER narrows which entries are shown without being a column
      (active state, group, role …); it stands in the toolbar — up to THREE filters as single
      selects side by side («Aktive ▾», «Gruppe ▾», «Rolle ▾»; a long tree through the tree picker),
@@ -176,7 +181,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   (`{X}Listing::definition()`), sort and magnifier search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
 - The row action of the table rule (5c) is the **state icon** that opens the row as a **window**
-  (ADR-047) when it is the row's only action, the ⋮ when there are several; the data cells are
+  (ADR-047) — or the row's modal dialog where the area's topic doc says so (the contact, owner
+  2026-12-08: closing returns to the exact place, a save refills only the row) — when it is the
+  row's only action, the ⋮ when there are several; the data cells are
   `<label for>` of their column's search field.
 - **Row icons and row actions stand at the START of the row (left), never as a trailing column**
   (owner 2026-11-20: «Symbole als Zeilen-Aktion immer links am Anfang der Zeile anordnen»). The
@@ -185,7 +192,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   aligned; the column exists only when the list can have the icon at all. On a narrow pane the
   leading cells stay; data columns drop (`data-priority`). First users: the finance journal
   (state · Beleg), the posted invoice journals (Journalliste PDF), the dunning runs (⋮).
-- Per-row on/off: a `be-switch` in the leading cell (table rule 5b, head «Aktiv»). Several per-row actions: the ⋮, which
+- Per-row on/off: a `be-switch` in the leading cell (table rule 5b, head «Aktiv») — the left-aligned `be-list__cell--switch`, never the right-aligned action cell; an inactive row is muted and its name cell (`be-list__cell--name`) struck through, except under the filter «Inaktive» (the table states its filter, `data-active-filter` — css-backend.md LIST-INACTIVE-STRIKE-001). Several per-row actions: the ⋮, which
   ALWAYS opens the row's actions as a **context menu** hanging at the ⋮ — no dialog, no header,
   no «Schliessen», no ×; Esc or a click outside closes it (owner 2026-10-22). Markup
   `data-menu-open` on the ⋮, the `actions` action renders only `.be-menu` items →
@@ -226,6 +233,13 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   keep the row at the bottom (`end`). The dialog's save answers with what changed — the row,
   the pane, a field — not with a page reload (ADR-047 addendum, FETCH-ROW-001); the page
   behind stays where it was.
+- **A dialog is as large as its content needs** (owner 2026-12-08): a one-column dialog keeps
+  the standard width; a dialog whose form is laid out in two columns (the contact) is as wide
+  as its two columns need — the form declares their measures — and never wider than the
+  browser (95vw). No pixel cap of the dialog itself; ⤢ still maximises. It has ONE scroll
+  area: the title and the action row stay, everything else scrolls together — no second
+  `.be-modal__body`, no inner box with a height or `overflow` of its own (ui-patterns D1).
+  Below 900px the columns stack.
 
 ## 5. Help
 
@@ -299,7 +313,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 2. Navigation seed (area, groups, leaves; master data under Stammdaten).
 3. Per entry: the action cell (§2) — or deliberately empty; rail-top selection if a choice holds for the whole area.
 4. Toolbar: tabs first, tools after, nothing primary.
-5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; every row icon at the START of the row, none trailing.
+5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; every row icon at the START of the row, none trailing.
 6. Selection-bound actions in a bar above the list; pending steps announced at the top (`partials/listStep` when the step is done elsewhere); no section title that repeats the active tab.
 7. Forms: save in the action cell; long forms as radio tabs.
 8. Help with field sections where a field needs explaining — it is also the KI-Assistent's knowledge (ADR-055).

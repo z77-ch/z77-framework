@@ -41,7 +41,6 @@
         <div class="be-list__section-header">
             <h2 class="be-list__section-title">Routen-Slugs</h2>
         </div>
-        <p class="be-list__section-hint">Kanonisch (<code><?= e($defaultLang) ?></code>) → lokalisiert. Pro Sprache 1:1, kein Slug darf einen anderen kanonischen verdecken.</p>
         <div class="be-tree be-tree--hub be-tree--lead-menu">
             <?php if (empty($slugLanguages)): ?>
             <p class="be-list__empty">Nur die Standardsprache ist konfiguriert — keine Slug-Übersetzungen nötig.</p>

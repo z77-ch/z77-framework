@@ -602,6 +602,7 @@ $GLOBALS['hcPost'] = null;
         public function getMode(): \Z77\Core\Http\RequestMode { return \Z77\Core\Http\RequestMode::Fetch; }
         public function getGetParameter(string $p): mixed { return $GLOBALS['hcGet'][$p] ?? null; }
         public function isPost(): bool { return $GLOBALS['hcPost'] !== null; }
+        public function isStateless(): bool { return false; } // fetchError() asks since STATELESS-GET-001 (5832a599)
         public function getPostParameters(): array { return $GLOBALS['hcPost'] ?? []; }
     }, true)
     ->set('AuthService', fn () => new class { public function getCurrentUser(): AuthUser { return $GLOBALS['hcUser']; } }, true);

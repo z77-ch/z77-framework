@@ -6,7 +6,8 @@
  *
  * How the mail's own content is shown (Rule 7, ADR-053) — never as markup of
  * the backend page:
- *   - headers, addresses, subject, attachments, the error: text, escaped;
+ *   - headers, addresses, subject, attachments, the error: text, escaped (what an attachment
+ *     reference means — the file is made at sending — is the list help's, backend-screen.md §5);
  *   - the text half: escaped inside `<pre>`;
  *   - the HTML half: an `<iframe sandbox srcdoc="…">`. The `srcdoc` attribute
  *     is escaped like any attribute, and the EMPTY `sandbox` gives the frame an
@@ -70,7 +71,6 @@ $rows    = [
             <div><span class="be-list__cell--muted">Anhänge:</span>
                 <?php if ($mail->getAttachments() === []): ?>— (keine)<?php else: ?>
                 <?php foreach ($mail->getAttachments() as $reference): ?><code><?= e($reference) ?></code> <?php endforeach; ?>
-                <small class="be-list__cell--muted">— beim Versand erzeugt</small>
                 <?php endif; ?>
             </div>
         </div>

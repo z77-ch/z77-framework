@@ -440,11 +440,11 @@ $winBase = ['window' => true, 'origin' => 'region:api-app-user-find-list', 'mask
     'personRole' => '', 'readOnly' => '', 'canDeactivate' => false, 'canActivate' => false, 'devices' => [], 'facts' => [], 'entityCsrf' => '', 'errors' => []];
 $newWin = $renderer->partial($tpl . 'edit', $winBase + ['isNew' => true, 'appUser' => $holder, 'person' => null, 'personName' => '(gelöscht)', 'switches' => [],
     'personChoices' => $choices, 'canEdit' => true]);
-check('G7 new window, no person yet: the mask without entity, the person picker as a GET form that re-renders the window (`data-window-form="change"`), disabled options; no save, no switches, no e-mail',
+check('G7 new window, no person yet: the mask without entity, the person picker as a GET form that re-renders the window (`data-window-form="change"`), disabled options, no note under it (D7: «Mitglieder folgen später» stands in the help); no save, no switches, no e-mail',
     str_contains($newWin, 'data-window="api-app-user"') && !str_contains($newWin, 'data-window-entity') && str_contains($newWin, 'data-window-title="Neuer App-Benutzer"')
     && preg_match('/<form method="get" action="[^"]*\/add" class="be-list__section" data-window-form="change">/', $newWin) === 1
     && str_contains($newWin, 'name="linked_id"') && str_contains($newWin, '>— Person wählen —<') && preg_match('/value="' . $super->getId() . '" disabled>/', $newWin) === 1
-    && str_contains($newWin, 'Mitglieder folgen später') && !str_contains($newWin, '>Speichern<') && !str_contains($newWin, 'name="scopes[]"') && !str_contains($newWin, 'name="email"')
+    && !str_contains($newWin, 'Mitglieder folgen später') && !str_contains($newWin, '>Speichern<') && !str_contains($newWin, 'name="scopes[]"') && !str_contains($newWin, 'name="email"')
     && !str_contains($newWin, '>Wählen<') && $clean($newWin));
 $newPage = $renderer->partial($tpl . 'edit', ['window' => false] + $winBase + ['isNew' => true, 'appUser' => $holder, 'person' => null, 'personName' => '', 'switches' => [], 'personChoices' => $choices, 'canEdit' => true]);
 check('G8 … as a page (no script): the GET form has its own «Wählen» button', str_contains($newPage, '>Wählen<') && !str_contains($newPage, 'data-window='));
@@ -498,9 +498,10 @@ check('G13 read-only for a person above the actor: the reason on top, no save, n
     && !str_contains($roWin, 'Sperren …') && preg_match('/name="email"[^>]* readonly>/', $roWin) === 1 && preg_match_all('/name="scopes\[\]"(?![^>]*disabled)/', $roWin) === 0
     && !str_contains($roWin, 'entity_csrf'));
 $offWin = $renderer->partial($tpl . 'edit', ['appUser' => $appUsers->find((int) $editorApp->getId()), 'canDeactivate' => false, 'canActivate' => true] + $exCtx);
-check('G14 a deactivated app user: «deaktiviert», «Aktivieren …» (secondary, into the window), no «Deaktivieren …», the hint that phones sign in anew',
+check('G14 a deactivated app user: «deaktiviert», «Aktivieren …» (secondary, into the window), no «Deaktivieren …», the state line «Deaktiviert: kein Gerät ist angemeldet.» only — that phones sign in anew is in edit.help (hint sweep 2026-12-08)',
     str_contains($offWin, 'data-app-user-state="inactive"') && preg_match('/class="be-btn be-btn--ghost" href="[^"]*confirm-activate\?id=\d+" data-window-link>Aktivieren …</', $offWin) === 1
-    && !str_contains($offWin, 'Deaktivieren') && str_contains($offWin, 'wieder per Code an'));
+    && !str_contains($offWin, 'Deaktivieren') && str_contains($offWin, '>Deaktiviert: kein Gerät ist angemeldet.</p>') && !str_contains($offWin, 'per Code an')
+    && str_contains((string) file_get_contents(__DIR__ . '/../packages/module-api/res/view/templates/Backend/ApiAppUserController/edit.help.tpl.php'), 'jedes Handy meldet sich neu per Code an'));
 
 $confCtx = ['window' => true, 'origin' => 'region:api-app-user-find-list', 'mask' => 'api-app-user', 'appUser' => $existing, 'personName' => 'Anna <b>', 'deviceCount' => 2,
     'blockReason' => null, 'entityCsrf' => 'st', 'csrfToken' => 'tok', 'actionBase' => $B];

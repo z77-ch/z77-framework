@@ -33,7 +33,6 @@ $winAttr    = $window
         </div>
         <?php endif; ?>
         <p>Den Artikel «<?= e($name) ?>» mit seinem Preisverlauf endgültig löschen?</p>
-        <p class="be-form__hint">Gelöscht wird nur ein Artikel, den keine Position verwendet. Wird er verwendet, bleibt er stehen — dann mit dem Schalter «Aktiv» deaktivieren.</p>
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Löschen',
             'kind'       => 'danger',

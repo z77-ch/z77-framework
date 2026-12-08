@@ -358,7 +358,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                     <?= raw($fieldError($form->error('subject'))) ?>
                 </div>
                 <div class="be-form__field" data-z77-field-wrapper>
-                    <label for="order-notes">Notizen (intern)</label>
+                    <label for="order-notes">Notizen</label>
                     <textarea id="order-notes" name="notes" rows="2" maxlength="<?= \Z77\Module\Order\Entities\SalesOrder::NOTES_LENGTH ?>" aria-invalid="<?= $invalid($form->error('notes')) ?>"><?= e($form->header('notes')) ?></textarea>
                     <?= raw($fieldError($form->error('notes'))) ?>
                 </div>
@@ -563,8 +563,8 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                     'currency' => $currency,
                     'vat'      => $liableToVat,
                     'none'     => $isNew ? '0.00' : '–',
-                    'stored'   => 'gespeichert — so würde das Fakturieren heute fakturieren',
-                    'live'     => 'laufend aus den Zeilen, ohne Rundung — massgebend ist das Total nach dem Speichern',
+                    'stored'   => 'gespeichert',
+                    'live'     => 'laufend aus den Zeilen, ohne Rundung',
                     'fmt'      => $fmt,
                 ], 'Z77\\Module\\Debtor') ?>
             </div>
@@ -610,7 +610,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             <?php endif; ?>
             <span class="be-form__card-label">Belege</span>
             <?php if ($invoice === null): ?>
-            <p class="be-list__empty">Noch keine Rechnung — sie entsteht mit dem Fakturieren.</p>
+            <p class="be-list__empty">Noch keine Rechnung.</p>
             <?php else: ?>
             <?php $detail = $invoiceBase . '/edit?id=' . (int) $invoice->getId(); $badges = ['open' => 'badge--info', 'partial' => 'badge--warning', 'paid' => 'badge--success', 'credited' => 'badge--muted']; ?>
             <div class="be-list__table" style="--be-list-cols: minmax(10rem, 2fr) 6.5rem 7rem 7rem 8rem 4rem">

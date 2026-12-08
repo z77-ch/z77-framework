@@ -20,7 +20,10 @@
  * buttons, inputs read-only, the reason on top.
  *
  * A plain form, no JavaScript of its own (Rule 7): `csrf_token` (`#[Csrf]`), an existing one also
- * the entity token. Help with a section per field (`edit.help`).
+ * the entity token. Help with a section per field (`edit.help`); the window shows labels, refusals
+ * and state lines only (backend-screen.md §5, D7) — every explanation is in the help. The one
+ * exception: a function's own short description (`$switch['hint']`), which the offering module
+ * registers and the static help cannot name.
  *
  * @var bool   $window
  * @var string $origin
@@ -105,7 +108,7 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
         <?php if ($readOnly !== ''): ?>
         <p class="be-form__hint be-form__hint--warn" data-app-user-readonly><?= e($readOnly) ?></p>
         <?php elseif (!$isNew && !$active): ?>
-        <p class="be-form__hint">Deaktiviert: kein Gerät ist angemeldet. «Aktivieren …» lässt die Person sich auf dem Handy wieder per Code anmelden.</p>
+        <p class="be-form__hint">Deaktiviert: kein Gerät ist angemeldet.</p>
         <?php endif; ?>
     </form>
 
@@ -120,7 +123,6 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
                     <option value="<?= (int) $choice['id'] ?>"<?= $chosen && (int) $person->getId() === (int) $choice['id'] ? ' selected' : '' ?><?= $choice['disabled'] ? ' disabled' : '' ?>><?= e($choice['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <small class="be-list__cell--muted">Backend-Benutzer · Mitglieder folgen später</small>
                 <?= raw($fieldError('linked_id')) ?>
             </div>
             <?php if (!$window): ?>
@@ -139,7 +141,7 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
             <div class="be-form__field">
                 <label for="api-app-user-person">Person</label>
                 <input type="text" id="api-app-user-person" value="<?= e($personName . ($personRole !== '' ? ' · ' . $personRole : '')) ?>" readonly data-help-key="linked_id">
-                <small class="be-list__cell--muted"><?= $appUser->getLinkedRealm() === ApiAppUser::REALM_MEMBER ? 'Mitglied' : 'Backend-Benutzer' ?> · Mitglieder folgen später</small>
+                <small class="be-list__cell--muted"><?= $appUser->getLinkedRealm() === ApiAppUser::REALM_MEMBER ? 'Mitglied' : 'Backend-Benutzer' ?></small>
             </div>
             <?php endif; ?>
             <div class="be-form__field" data-z77-field-wrapper>
@@ -149,7 +151,7 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
             </div>
         </div>
 
-        <div class="be-form__section">Funktionen <small>(Kacheln in der App)</small></div>
+        <div class="be-form__section">Funktionen</div>
         <?php if ($switches === []): ?>
         <p class="be-form__hint">Kein Modul bietet der App eine Funktion an.</p>
         <?php endif; ?>
@@ -164,7 +166,6 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
         </div>
         <?php endforeach; ?>
         <?= raw($fieldError('scopes')) ?>
-        <p class="be-form__hint">Wählbar ist, was die Rolle der Person erlaubt und was du selbst darfst. Fällt ihre Rolle später tiefer, gilt die Funktion ab der nächsten Anfrage nicht mehr.</p>
     </div>
     <?php endif; ?>
 
@@ -175,7 +176,7 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
             <span class="be-list__section-badge" title="Geräte"><?= count($devices) ?></span>
         </div>
         <?php if ($devices === []): ?>
-        <p class="be-form__hint">Noch kein Gerät. Meldet sich das Handy unter /app mit einem Code an, erscheint es hier.</p>
+        <p class="be-form__hint">Noch kein Gerät.</p>
         <?php else: ?>
         <div class="be-list__table" style="--be-list-cols: minmax(6rem, 1fr) minmax(6rem, 1fr) 8rem 6rem 6.5rem">
             <div class="be-list__head">

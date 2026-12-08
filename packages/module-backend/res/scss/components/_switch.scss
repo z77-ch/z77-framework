@@ -12,7 +12,21 @@
  * Modifiers:
  *   .be-switch--sm    smaller variant for dense rows
  *   .be-switch--block full-width row (label pushed right via margin-left:auto)
- */
+ *
+ * On / off WITHOUT colour (owner 2026-12-08, canvas board «Schalter», variant A; SWITCH-NOCOLOR-001
+ * in css-backend.md). The state reads from the FORM alone — one switch, no second to compare
+ * with, in black/white and for colour-blind users:
+ *   ON  = a filled dark track, the knob right, a ✓ in the free part of the track;
+ *   OFF = a light track with an outline, a smaller knob left, the track empty.
+ * Pure CSS, no template change: the ✓ is a glyph in the track's `::before` (like the check of
+ * `.be-choice`), sized in rem so the font-size slider scales it with the track.
+ * Colours (contrast checked for all 8 palettes × light/dark, 2026-12-08):
+ *   - the ON fill in LIGHT is the accent darkened by 30 % black — the light accents (Citrus,
+ *     Coral, Lagune, Sonne) carry no white otherwise; ✓ and knob ≥ 5:1 on it in every palette.
+ *     In DARK every accent is light: the fill is the accent itself.
+ *   - ✓ and ON knob: `--be-on-accent-page` — white in light, the dark ground in dark (≥ 5.4:1).
+ *   - OFF outline and knob: `--be-muted` — ≥ 4.4:1 against the card in every palette and theme
+ *     (a non-text graphic needs 3:1). The outline is an inset shadow, so the geometry stays. */
 
 .be-switch {
     display:         inline-flex;
@@ -26,7 +40,13 @@
     // modal), sits far from the visible track, and clicking the switch makes
     // the focus scroll jump ancestor scroll containers to a wrong target.
     position:        relative;
+
+    --be-switch-on:     color-mix(in srgb, var(--be-accent) 70%, #000);
+    --be-switch-ink:    var(--be-on-accent-page);
+    --be-switch-off:    var(--be-muted);
+    --be-switch-edge-w: .1rem;
 }
+.be[data-be-theme="dark"] .be-switch { --be-switch-on: var(--be-accent); }
 
 .be-switch__input {
     position:        absolute;
@@ -37,14 +57,37 @@
     margin:          0;
 }
 
+/* OFF: light track, outline, small knob left, no ✓. `--be-switch-edge` is the outline colour —
+   the ON rule sets it to the fill, the focus ring repeats it so focus keeps the outline. */
 .be-switch__track {
     position:        relative;
     flex-shrink:     0;
     width:           2.25rem;
     height:          1.25rem;
-    background:      var(--be-line);
+    background:      var(--be-field);
     border-radius:   9999px;
-    transition:      background .15s ease;
+    box-shadow:      inset 0 0 0 var(--be-switch-edge-w) var(--be-switch-edge, var(--be-switch-off));
+    transition:      background .15s ease, box-shadow .15s ease;
+}
+
+/* The ✓ — centred in the knob's OFF place, i.e. the part of the track the knob leaves free
+   when it moves right. Hidden while off. */
+.be-switch__track::before {
+    content:         "\2713";
+    position:        absolute;
+    top:             0;
+    left:            .125rem;
+    width:           1rem;
+    height:          100%;
+    display:         grid;
+    place-content:   center;
+    font-size:       .75rem;
+    font-weight:     700;
+    line-height:     1;
+    color:           var(--be-switch-ink);
+    opacity:         0;
+    pointer-events:  none;
+    transition:      opacity .15s ease;
 }
 
 .be-switch__thumb {
@@ -53,26 +96,44 @@
     left:            .125rem;
     width:           1rem;
     height:          1rem;
-    background:      var(--be-on-accent);
+    background:      var(--be-switch-off);
     border-radius:   9999px;
-    box-shadow:      0 1px 2px rgba(0, 0, 0, .25);
-    transition:      transform .15s ease;
+    transform:       scale(.7);
+    transition:      transform .15s ease, background .15s ease;
 }
 
-/* checked state */
-.be-switch__input:checked ~ .be-switch__track {
-    background: var(--be-accent);
+/* checked state (ON) — also the remote variant `.be-switch--for` below */
+.be-switch__input:checked ~ .be-switch__track,
+.be-reveal__toggle:checked ~ .be-switch--for .be-switch__track,
+.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__track {
+    --be-switch-edge: var(--be-switch-on);
+    background:       var(--be-switch-on);
 }
-.be-switch__input:checked ~ .be-switch__track > .be-switch__thumb {
+.be-switch__input:checked ~ .be-switch__track::before,
+.be-reveal__toggle:checked ~ .be-switch--for .be-switch__track::before,
+.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__track::before {
+    opacity: 1;
+}
+.be-switch__input:checked ~ .be-switch__track > .be-switch__thumb,
+.be-reveal__toggle:checked ~ .be-switch--for .be-switch__thumb,
+.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__thumb {
+    background: var(--be-switch-ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+/* the move alone, its own rule: tests/module-financial.php O12e pins it in base.css */
+.be-switch__input:checked ~ .be-switch__track > .be-switch__thumb,
+.be-reveal__toggle:checked ~ .be-switch--for .be-switch__thumb,
+.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__thumb {
     transform: translateX(1rem);
 }
 
-/* focus (keyboard) */
+/* focus (keyboard) — the ring outside, the outline kept inside */
 .be-switch__input:focus-visible ~ .be-switch__track {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--be-accent) 25%, transparent);
+    box-shadow: inset 0 0 0 var(--be-switch-edge-w) var(--be-switch-edge, var(--be-switch-off)),
+                0 0 0 3px color-mix(in srgb, var(--be-accent) 25%, transparent);
 }
 
-/* disabled */
+/* disabled — dimmed; on/off still reads from fill, knob and ✓ */
 .be-switch__input:disabled ~ .be-switch__track {
     opacity:    .45;
     cursor:     not-allowed;
@@ -109,7 +170,13 @@
     width:  .75rem;
     height: .75rem;
 }
-.be-switch--sm .be-switch__input:checked ~ .be-switch__track > .be-switch__thumb {
+.be-switch--sm .be-switch__track::before {
+    width:     .75rem;
+    font-size: .6rem;
+}
+.be-switch--sm .be-switch__input:checked ~ .be-switch__track > .be-switch__thumb,
+.be-reveal__toggle:checked ~ .be-switch--sm.be-switch--for .be-switch__thumb,
+.be-reveal__toggle:checked ~ * .be-switch--sm.be-switch--for .be-switch__thumb {
     transform: translateX(.75rem);
 }
 .be-switch--sm .be-switch__label {
@@ -152,21 +219,11 @@
  *   </div>
  * The switch may be a direct sibling of the toggle or anywhere inside one.
  */
-.be-reveal__toggle:checked ~ .be-switch--for .be-switch__track,
-.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__track {
-    background: var(--be-accent);
-}
-.be-reveal__toggle:checked ~ .be-switch--for .be-switch__thumb,
-.be-reveal__toggle:checked ~ * .be-switch--for .be-switch__thumb {
-    transform: translateX(1rem);
-}
-.be-reveal__toggle:checked ~ .be-switch--sm.be-switch--for .be-switch__thumb,
-.be-reveal__toggle:checked ~ * .be-switch--sm.be-switch--for .be-switch__thumb {
-    transform: translateX(.75rem);
-}
+/* The ON look of the remote variant sits in the checked rules above (one list per part). */
 .be-reveal__toggle:focus-visible ~ .be-switch--for .be-switch__track,
 .be-reveal__toggle:focus-visible ~ * .be-switch--for .be-switch__track {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--be-accent) 25%, transparent);
+    box-shadow: inset 0 0 0 var(--be-switch-edge-w) var(--be-switch-edge, var(--be-switch-off)),
+                0 0 0 3px color-mix(in srgb, var(--be-accent) 25%, transparent);
 }
 
 /* ── A switch as a field of a form (`.be-form__field`) ─────────────────────

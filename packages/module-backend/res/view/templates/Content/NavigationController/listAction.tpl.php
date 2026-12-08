@@ -91,10 +91,6 @@ $renderNode = function(array $node, int $depth = 0) use (&$renderNode): void {
             <h2 class="be-list__section-title">Nicht zugeordnet</h2>
             <span class="be-list__section-badge"><?= count($ungrouped) ?></span>
         </div>
-        <p style="color:var(--be-muted,#94a3b8);padding:0 .5rem .5rem">
-            Tree-Roots ohne gültigen Render-Slot (kein Slot, oder ein unbekannter/entfernter Slug).
-            Über «Bearbeiten» einen Render-Slot zuweisen oder den Eintrag löschen.
-        </p>
         <div class="be-tree be-tree--hub">
             <?php foreach ($ungrouped as $entry): $renderNode($entry, 0); endforeach; ?>
         </div>

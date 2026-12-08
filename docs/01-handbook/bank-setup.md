@@ -32,7 +32,7 @@ every detail lives in [`bank.md`](../topics/bank.md) (the source of truth). Scre
    (immutable), «IBAN» (immutable once a statement was read), «Konto» (the ledger account — the one place that ties
    IBAN and ledger account), then the switches (all off by default):
    - «Kontoauszug einlesen» — without it the account is information only.
-   - «gemischt geführt (privat und geschäftlich)» — only a mixed account knows «privat» (selection
+   - «gemischt geführt» (privat und geschäftlich — the explanation stands in the help) — only a mixed account knows «privat» (selection
      «Privat …», views «Geschäftlich» / «Privat», column «Stand»). Switching it off is refused while marks
      by hand or private / mixed patterns exist (`not-mixed` for «Privat» on a non-mixed account).
    - «Abgleich ab» — without the date nothing is bank-driven. Set it to the **first day the first statement

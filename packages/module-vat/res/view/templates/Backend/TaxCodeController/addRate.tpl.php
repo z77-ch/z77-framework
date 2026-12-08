@@ -2,7 +2,8 @@
 /**
  * «Neuer Satz gültig ab» — a rate change is a NEW row (ADR-041 decision 2).
  * The rate is entered in percent ("8.1"); the controller converts it to
- * hundredths of a percent in integer arithmetic.
+ * hundredths of a percent in integer arithmetic. Labels only (backend-screen.md §5): the rules
+ * for «Gültig ab» stand in the field sections of `list.help`.
  *
  * @var \Z77\Module\Vat\Entities\TaxCode $code
  * @var \Z77\Module\Vat\Entities\TaxRate $entry
@@ -33,7 +34,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Satz in % <small>(z.B. 8.1 — höchstens zwei Dezimalen)</small></label>
+                <label>Satz in %</label>
                 <input type="text" name="rate_percent" value="<?= e($ratePercent) ?>" required autocomplete="off" inputmode="decimal"
                        placeholder="8.1"
                        aria-invalid="<?= $rateError !== '' || $validator->hasFieldError('rate') ? 'true' : 'false' ?>">
@@ -50,10 +51,5 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('valid_from')) ?>
             </div>
         </div>
-        <p class="be-form__hint">
-            Gültig ab heute oder einem späteren Tag; ein früheres Datum nur vor dem ältesten bestehenden Satz
-            (Historie nachtragen). Der bisherige Satz bleibt bis zum Vortag gültig. Ein Satz in Kraft wird nie
-            geändert oder gelöscht — nur ein heute für heute erfasster Satz lässt sich heute noch entfernen.
-        </p>
     </div>
 </form>

@@ -5,6 +5,9 @@
  * is read-only on edit and the controller re-sets it regardless. Rates are
  * not edited here: a rate change is a new row («Neuer Satz» in the ⋮ hub).
  *
+ * Labels only (backend-screen.md §5, D7): what a field takes and why stands in the field sections
+ * of `list.help` — the dialog's «?» / F1 open that help above the dialog.
+ *
  * @var \Z77\Module\Vat\Entities\TaxCode $entry
  * @var string $entityCsrf
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -39,15 +42,15 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code <small>(2–8 Zeichen A–Z, 0–9<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Code</label>
                 <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="8" autocomplete="off"
                        placeholder="z.B. UN"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('code')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Land <small>(ISO, z.B. CH)</small></label>
-                <input type="text" name="country" value="<?= e($entry->getCountry()) ?>" maxlength="2" required autocomplete="off"
+                <label>Land</label>
+                <input type="text" name="country" value="<?= e($entry->getCountry()) ?>" maxlength="2" required autocomplete="off" placeholder="z.B. CH"
                        aria-invalid="<?= $validator->hasFieldError('country') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('country')) ?>
             </div>
@@ -61,7 +64,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('label')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Kategorie <small>(was für eine Steuer — das Länderpaket ordnet danach dem Formular zu)</small></label>
+                <label>Kategorie</label>
                 <select name="category" required aria-invalid="<?= $validator->hasFieldError('category') ? 'true' : 'false' ?>">
                     <option value=""<?= $entry->getCategory() === '' ? ' selected' : '' ?>>– wählen –</option>
                     <?php foreach ($categoryLabels as $value => $label): ?>
@@ -71,10 +74,5 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('category')) ?>
             </div>
         </div>
-        <?php if ($isNew): ?>
-        <p class="be-form__hint">
-            Der Satz kommt im nächsten Schritt: nach dem Anlegen «Neuer Satz gültig ab» im ⋮-Menü der Zeile.
-        </p>
-        <?php endif; ?>
     </div>
 </form>

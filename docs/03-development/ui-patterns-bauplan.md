@@ -5,10 +5,11 @@ decisions (§0), reviewed the same day (below). **U1, U2, U3 are buildable now**
 board, no file of the contact-groups data side). **U4 and U5 are buildable without a new owner
 decision, but only AFTER the contact-groups data side is committed** (§4). U6–U8 wait for the
 board «Kontakte» and Q1 / Q2 (§3). **U1, U2, U3 built 2026-12-07** (committed `5bd8fda7`), **U4
-built 2026-12-08** (not committed, not seen by the owner — its status line and «Build notes U4»);
-U5–U8 not built. **2026-12-08: U5–U8 superseded** by «Stages after the walkthrough (2026-12-08)»
+built 2026-12-08** (committed `960580c4`, not seen by the owner — its status line and «Build notes
+U4»); U5–U8 not built. **2026-12-08: U5–U8 superseded** by «Stages after the walkthrough (2026-12-08)»
 below (K1–K8, from the owner walkthrough of the board `KontakteLayout`); U4 stays as their first
-stage.
+stage. **K1 built 2026-12-08** (not committed, no harness run — owed runs in contact.md `## pending`;
+its status line and «Build notes K1» below).
 **Date:** 2026-12-07
 **Source:** [`../temp/ui-audit-contact-2026-12-07.md`](../temp/ui-audit-contact-2026-12-07.md) (patterns
 P1–P16, 62 findings; `docs/temp/` is gitignored — what must stay is in this plan).
@@ -37,9 +38,9 @@ directly, e.g. the pencil; several → ⋮), each only when the list has it. The
 
 View 1 (contact list): the board's open-circle «öffnen» icon at the row start is replaced by the
 ⋮ menu (rule 5); the «Aktiv» column moves from the end to the left next to ⋮ (rule 6); the
-search field goes (rule 4); tabs Aktiv / Inaktiv (rule 8). No «Rollen» column: a role filter
-«Rolle» (Alle · Debitoren · Kreditoren · ohne Rolle) in the toolbar next to the group filter
-(owner 2026-12-08). Columns: switch · ⋮ · Name (with contact person) · Ort · E-Mail · Telefon.
+search field goes (rule 4); ~~tabs Aktiv / Inaktiv~~ → the filter «Aktive ▾» (rule 8 as replaced).
+No «Rollen» column: a role filter «Rolle» (Alle · Debitor · Kreditor · ohne Rolle — singular, open
+point 1) in the toolbar next to the group filter (owner 2026-12-08). Columns: switch · ⋮ · Name (with contact person) · Ort · E-Mail · Telefon.
 (After the table rule: one row action — the contact holds everything — so the pencil, not ⋮.)
 
 View 2 (contact edit): stays a modal DIALOG, not a window (owner 2026-12-08: closing returns to
@@ -87,13 +88,100 @@ in a list an inactive row's text is muted. Readable alone (no second switch to c
 black/white and for colour-blind users. One rule in `_switch.scss` for every switch in the backend
 (no template change) — stage S below.
 
+## Review 2026-12-08 (Fable) — stages S, K1–K8
+
+Checked against the code at `960580c4`, the walkthrough, the five decided points, backend-screen.md
+§4 and `tests/`. The stages below are already corrected; this is what changed and why.
+
+**Errors (would have broken at build or contradicted a decision)**
+
+1. **K5 contradicted decision 5.** It said debtor's «+ Kontakt» keeps its name fields and
+   `module-debtor` is not owed. Decided: it takes the name too, WITH K5. And that window is not
+   only the invoice's: module-order's `OrderControllerTrait::newContactAction()` renders the same
+   debtor template with its OWN `new ContactForm(…)` — a constructor flag set in two of the three
+   callers would have refused every new contact from the order window («Name» missing). Now: no
+   flag — `ContactForm` takes the name from the contact when the posted address block carries no
+   name field; the template decides (`withName: false`). K5 owes `module-order` (20 s) too.
+2. **K2 breaks `tests/module-debtor.php` W12** — a source guard on module-contact's
+   `toggleRoleAction` / `removeRoleAction`, `/remove-role?id=` in `_roles` and «`_roles` after
+   `</form>`». K2 removes all of it, so the long harness is touched at K2, not only at K6.
+3. **K3 breaks `form-actions`**: its check «contact and VAT hubs stay dialogs» asserts
+   `/actions?id=` in the contact `_row`. K3 edits that check and runs `form-actions`.
+4. **K1's filter could not be «a field of the list's GET form».** `partials/listFind` already
+   posts every extra as a hidden field (`ListState::hiddenState()`) — a select of the same name
+   posts twice; the toolbar (hc2) stands outside the list's fetch region; and the one toolbar
+   filter that exists (the article list's group picker) is LINKS built with `ListState::query()`.
+   Now: links, no form field, no new core.js hook, no `<noscript>` — K1 touches no kernel JS.
+   Also wrong: «Zurücksetzen back to «Aktive»» — `partials/listReset` drops search and sort, the
+   extras (the filters) stay.
+5. **K6 missed the third opener of the debtor editor**: «Debitor anpassen» in the head of the
+   order window and the invoice editor (`CustomerPicker/_debtorEdit`, `data-fetch-get` +
+   `data-popup-refresh="<prefix>-terms"`). A window template loaded into a popup posts as a page
+   (CREDITOR-ROLE-LINK-001 is that fault), and core.js has no window counterpart of
+   `data-popup-refresh`. K6 now names the opener and the answer; it owes `module-order` (20 s).
+6. **Test cost.** `modal-page` does not read `_modal.scss` (only `form-actions` does) — dropped.
+   `module-financial` O12e pins literal strings of `_switch.scss`, `_forms.scss` (`.be-reveal`)
+   and `base.css`, `module-creditor` one of `_switch.scss` — stage S and K2 keep them
+   (a grep, no run) or owe those harnesses. A new `Z77\Shared` partial lies under
+   `packages/kernel/*` — never `--changed` then.
+7. **K7's code rule was incomplete**: a code needs 2–16 characters and must not end in «-»;
+   `Naming::toSlug()` splits capitals («GmbH» → `gmb-h`) — accepted, the code is out of sight.
+   CONTACT-SEED-001 tells an existing installation to type the code `newsletter` — after K7 the
+   instruction is «name it «Newsletter»» (the slug is the same); K7 rewrites that entry.
+8. **An address has no «Firma» field** (`_addressFields`: Anrede, Titel, Vorname, Name,
+   Briefanrede, Adresszusatz, …) — K3's group «Empfänger» listed one, and K5's «takes Firma /
+   Vorname / Name» had no target for the company. Now: an organisation's name goes into «Name»
+   (open point 9). The cards' letter lines need `Address::lines()` — the entity has only
+   `oneLine()`; added to K3.
+
+**Decisions — all reflected after the fixes.** Dialog not window (K2) · roles with «Speichern»,
+never locked (K2) · no everyday word (K2 shows a summary only for a role that is ON, so the
+roles' old sentences leave the screen at once; K6 makes them facts) · consent switch, refused
+without source (K2) · address cards (K3) · first address takes the name, optional (K5) · the old
+profile with the same number (K6) · invoice «+ Neuer Kontakt» with K5 · «Rolle ▾» singular, filters
+in the toolbar, no tab row, no search field (K1) · the pencil for one action (K3, K7).
+
+**Simplified**
+
+- K1: the filter by links (above); «Ort» is searched, NOT sorted (a contact may hold several main
+  addresses — sort by town when someone asks).
+- K3: the cards are replaced in place (`replaceRow`, the way the roles section is today) — no
+  fetch region inside the dialog, no new GET action.
+- K5: no `addressNameFromContact` option on `ContactForm` (above); the radios are `_contactFields`'
+  ONE look — every form that renders it gets them, no variant.
+- **The long harnesses once.** K2 (W12 removed), K5 (debtor's template) and K6 all touch
+  `module-debtor`. Proposed: K2 and K5 edit, `php -l tests/module-debtor.php`, the run recorded as
+  owed in debtor.md `## pending`; ONE run of `module-debtor` + `module-creditor` + `module-order`
+  after K6 (≈ 50 min wall) instead of three (≈ 2½ h). K3 / K4 between touch no debtor file. The
+  owner decides (open point 6); open points 7–9 are three small ones of the same kind.
+- The three rule texts (a)–(c) are decided, not build results: all written into backend-screen.md
+  with K1, in one edit.
+- Not merged: K4 stays one stage (screen → dialog section → filter, in that order inside), K7 and
+  K8 stay small and separate. K8 is no contact screen — it is contact-groups stage 2 and only
+  listed here for the order.
+
+**Order.** Unchanged — list, dialog, addresses, groups, «+ Kontakt», roles; K5 and K6 stay
+neighbours (the joint run). Strictly ONE builder after the other: every stage edits
+`tests/module-contact.php`, contact.md and `ContactController/list.help` — K7 «may move forward» in
+the order, never in parallel. A stage with SCSS starts after stage S is merged; `base.css` is
+rebuilt from the merged SCSS, never merged by hand.
+
+**Progress the owner can see.** New: every stage ends with before / after screenshots of ONLY its
+changed screens, by stable screen key («Screenshots» below; the keys of
+[`ideas/illustrated-help.md`](ideas/illustrated-help.md)).
+
+**Check at build, not verified by running:** how wide «as wide as the columns need» comes out (rule
+(a) — a fluid grid has no width of its own, the form must declare its column measures); the tree
+picker with three flat options (K1); a `replaceRow` sent from a window into the dialog beneath
+(K3); F1 inside the address window (K3).
+
 ## Stages after the walkthrough (2026-12-08)
 
 Written from the walkthrough above (the binding text — the board `KontakteLayout` is the drawing)
 and backend-screen.md §4 «The table rule». **Replaces U5–U8** (each marked «superseded» in §5).
-Not reviewed yet.
+Reviewed 2026-12-08 (above).
 
-**U4 stays — it is the first stage of this sequence: commit it as built.** It already does, for its
+**U4 stays — it is the first stage of this sequence (committed `960580c4`).** It already does, for its
 part, what View 7 and View 5 ask: labels without notes, every explanation in a field section, the
 address rows. Nothing in it contradicts a decision of 2026-12-08. Three parts are only temporary,
 none wrong: (1) its edits of the «Aktionen» dialog (`actions`) and of `editAddress` are replaced in
@@ -107,80 +195,162 @@ no longer use it (the switch is never locked, View 4).
 build:backend` after SCSS, `npm run build:js -- <file>` + `php tests/js-min-markers.php` after JS,
 `npm run docs:check` after docs; the manual check list with the report; `composer install` in the
 project for a new `base.css` / `.min.js`. **Never `--changed` in a stage that touches
-`packages/kernel/*`** (TEST-RUN-001) — the harnesses are named. Durations (the runner's
-`durations.json` on the maintainer's machine, last runs): `module-contact` ≈ 2 min (110 s),
-`module-newsletter` ≈ 1½ min, `module-order` 20 s, the `js` group ≈ 30 s, `form-actions` /
-`modal-page` < 1 s, `listing` / `navigation-seeds` offline (seconds, not measured);
-**`module-debtor` ≈ 41–49 min** (2 476 s in testing.md, 2 912 s last run) and **`module-creditor`
-≈ 24–27 min** — only K6 owes them.
+`packages/kernel/*`** (TEST-RUN-001; a `Z77\Shared` partial and core.js both lie there) — the
+harnesses are named. Durations (the runner's `durations.json` on the maintainer's machine, last
+runs): `module-contact` ≈ 2 min (110 s), `module-newsletter` ≈ 1½ min, `module-order` 20 s, the
+`js` group ≈ 30 s, `form-actions` < 1 s, `listing` / `navigation-seeds` offline (seconds, not
+measured); **`module-debtor` ≈ 41–49 min** (2 476 s in testing.md, 2 912 s last run; section W
+lies before the first checkpoint — always a full run), **`module-creditor` ≈ 24–27 min** (no
+checkpoints), `module-financial` ≈ 9 min (owed only if a pinned SCSS string changes — next
+paragraph).
+
+**SCSS strings pinned by harnesses** — keep them, or the harness is owed: `module-financial` O12e
+(`.be-reveal__toggle:checked ~ .be-reveal__panel { display: block; }` in `_forms.scss`; the two
+`.be-reveal__toggle:… ~ * .be-switch--for .be-switch__track` selectors in `_switch.scss`; in
+`base.css` `.be-switch--for .be-switch__thumb{transform:translateX(1rem)}`; no `:has(.be-reveal`
+anywhere) and `module-creditor` (`.be-switch__label-more { display: none; }` in `_switch.scss`).
+While they stand, a grep after the build is enough — stage S and K2.
+
+### Screenshots — what the owner sees after each stage
+
+- Each stage ends with **before / after pictures of ONLY the screens it changed**, in its report:
+  «before» = the stage's parent commit, «after» = the built stage; the same demo data, 1440 × 900
+  (one more at 390 px only where the check list has a «Phone» row). A new screen has only «after».
+- Made as for U4: the local demo, headless Chrome (the UI-audit script), the framework's built
+  `base.css` / `core.min.js` served in place of the demo's stale copies (INST-ASSET-DIFF-001).
+- Files: `docs/temp/shots/<stage>/<key>--before.png` / `--after.png` (the «/» of the key is a
+  folder; `docs/temp/` is gitignored). The report shows a table key · before · after. A state the
+  demo cannot reach is reported «not shot» — never faked.
+- **Keys** — `<area>/<screen>[-<state>]`, lower-case kebab, the words of the menu; ONE key per
+  screen and state, never renamed once used (they become the manifest of
+  [`ideas/illustrated-help.md`](ideas/illustrated-help.md)):
+
+| Key | Screen and state | Stages |
+|---|---|---|
+| `kontakte/liste` | Kontakte, the list at rest | S, K1, K3, K4 |
+| `kontakte/liste-filter` | «Inaktive» chosen, «Rolle ▾» open | K1 |
+| `kontakte/liste-suche` | the column search of «Ort» open | K1 |
+| `kontakte/liste-gruppe` | filtered by a group | K4 |
+| `kontakte/bearbeiten` | the contact dialog, a contact without a role | S, K2, K3, K4 |
+| `kontakte/bearbeiten-debitor` | the contact dialog of a debtor | K2, K6 |
+| `kontakte/bearbeiten-rolle-aus` | the question after a role «off» + «Speichern» | K2, K6 |
+| `kontakte/bearbeiten-hilfe` | the dialog beside the docked help | K2 |
+| `kontakte/bearbeiten-gruppen` | «Gruppen» opened | K4 |
+| `kontakte/adresse` | the address editor (before: the dialog; after: the window above the contact) | K3 |
+| `kontakte/adresse-entfernen` | its «Entfernen …» question | K3 |
+| `kontakte/neu` | «+ Kontakt», «Person» | K5 |
+| `kontakte/neu-organisation` | «+ Kontakt», «Organisation» | K5 |
+| `rechnung/neuer-kontakt` | Rechnung › «Kunde wählen …» › «+ Neuer Kontakt» | K5, K6 |
+| `kontakte/debitor-fenster` | «Debitor bearbeiten …» above the contact dialog | K6 |
+| `kontakte/kreditor-fenster` | «Kreditor bearbeiten …» above the contact dialog | K6 |
+| `debitoren/liste` · `debitoren/bearbeiten` | Stammdaten › Debitoren: the list, a row's editor | K6 |
+| `kontaktgruppen/liste` · `kontaktgruppen/bearbeiten` · `kontaktgruppen/loeschen` | Stammdaten › Kontakte › Kontaktgruppen: the tree, the dialog, the delete question | K4 |
+| `adresstypen/liste` · `adresstypen/neu` | Stammdaten › Kontakte › Adresstypen: the list, «+ Adresstyp» | K7 |
+| `newsletter/quelle-kontakte` | a newsletter draft, source «Kontakte» with its parameters | K8 |
 
 ### Order and file sequence
 
 The most VISIBLE change first (the list, then the dialog the owner opens every day); every stage
-ships alone.
+ships alone; ONE builder after the other.
 
-| Stage | What the owner sees | Test cost (proposed) | Estimate |
-|---|---|---|---|
-| U4 | labels without notes, address rows — built | done (`module-contact` green) | — |
-| S | every switch: ✓ in the track when on, empty when off; inactive list rows muted (`_switch.scss`, list row style) | none — look by hand (`npm run build:backend`) | ½ hour |
-| K1 | the contact list as a standard list, «Aktive ▾» · «Rolle ▾», search by «Ort» | `module-contact` 2 min + `js` 30 s (+ `listing` s) | 1 day |
-| K2 | the large contact dialog: two columns, one scroll area, roles with «Speichern», newsletter switch | `module-contact` 2 min + `form-actions`, `modal-page` (s) | 1 day |
-| K3 | addresses as cards in the dialog, the address window in three groups, no «Aktionen» dialog, the pencil in the row | `module-contact` 2 min (+ `js` 30 s if core.js changes) | 1 day |
-| K4 | Kontaktgruppen: the tree screen, «Gruppen» collapsed in the dialog, «Gruppe ▾» in the list | `module-contact` 2 min + `navigation-seeds` (s) | 1½ days |
-| K5 | «+ Kontakt»: Person / Organisation, one first address that takes the contact's name | `module-contact` 2 min | ½ day |
-| K6 | debtor / creditor: off = inactive (with documents) or removed (without), a short fact line, «Bearbeiten …» as a window above the dialog | **`module-debtor` 41–49 min + `module-creditor` 24–27 min** (side by side ≈ 50 min) + `module-contact` 2 min | ½–1 day + the runs |
-| K7 | Adresstypen as a standard list, the code made from the name | `module-contact` 2 min | ½ day |
-| K8 | newsletter: the parameter «Gruppe» | `module-contact` 2 min + `module-newsletter` 1½ min | ½ day |
+| Stage | What the owner sees | Test cost (proposed) | Screen keys shot | Estimate |
+|---|---|---|---|---|
+| U4 | labels without notes, address rows — built | done (`module-contact` green) | — | — |
+| S | every switch: ✓ in the track when on, empty when off; inactive list rows muted (`_switch.scss`, list row style) | no run — look by hand; grep the pinned strings | `kontakte/liste`, `kontakte/bearbeiten` | ½ hour |
+| K1 | the contact list as a standard list, «Aktive ▾» · «Rolle ▾», search by «Ort» | `module-contact` 2 min | `kontakte/liste`, `kontakte/liste-filter`, `kontakte/liste-suche` | 1 day |
+| K2 | the large contact dialog: two columns, one scroll area, roles with «Speichern», newsletter switch | `module-contact` 2 min + `form-actions` (< 1 s); `module-debtor` owed (W12 removed) — open point 6 | `kontakte/bearbeiten`, `kontakte/bearbeiten-debitor`, `kontakte/bearbeiten-rolle-aus`, `kontakte/bearbeiten-hilfe` | 1 day |
+| K3 | addresses as cards in the dialog, the address window in three groups, no «Aktionen» dialog, the pencil in the row | `module-contact` 2 min + `form-actions` (< 1 s) (+ `js` 30 s if core.js changes) | `kontakte/liste`, `kontakte/bearbeiten`, `kontakte/adresse`, `kontakte/adresse-entfernen` | 1 day |
+| K4 | Kontaktgruppen: the tree screen, «Gruppen» collapsed in the dialog, «Gruppe ▾» in the list | `module-contact` 2 min + `navigation-seeds`, `form-actions` (seconds) | `kontaktgruppen/liste`, `kontaktgruppen/bearbeiten`, `kontaktgruppen/loeschen`, `kontakte/bearbeiten-gruppen`, `kontakte/liste-gruppe` | 1½ days |
+| K5 | «+ Kontakt»: Person / Organisation, one first address that takes the contact's name — also in «+ Neuer Kontakt» of the invoice and the order | `module-contact` 2 min + `module-order` 20 s; **`module-debtor` 41–49 min owed** (decision 5) — open point 6 | `kontakte/neu`, `kontakte/neu-organisation`, `rechnung/neuer-kontakt` | ½ day |
+| K6 | debtor / creditor: off = inactive (with documents) or removed (without), a short fact line, «Bearbeiten …» as a window above the dialog | **`module-debtor` 41–49 min + `module-creditor` 24–27 min** (side by side ≈ 50 min) + `module-contact` 2 min + `module-order` 20 s — the ONE long run, also for K2 and K5 | `kontakte/bearbeiten-debitor`, `kontakte/bearbeiten-rolle-aus`, `kontakte/debitor-fenster`, `kontakte/kreditor-fenster`, `debitoren/liste`, `debitoren/bearbeiten`, `rechnung/neuer-kontakt` | 1 day + the run |
+| K7 | Adresstypen as a standard list, the code made from the name | `module-contact` 2 min | `adresstypen/liste`, `adresstypen/neu` | ½ day |
+| K8 | newsletter: the parameter «Gruppe» | `module-contact` 2 min + `module-newsletter` 1½ min | `newsletter/quelle-kontakte` | ½ day |
 
 Files several stages touch — in this order, never two builders at once:
 
-- `Ui/ContactControllerTrait.php`, `ContactController/{edit,list.help}`: K1 → K2 → K3 → K4 → K5 → K6.
+- `tests/module-contact.php`, contact.md, `ContactController/list.help`: EVERY stage K1–K8 — the
+  reason there is no parallel builder. K7 may move forward in the order (its screen files are its
+  own), not beside another stage.
+- `Ui/ContactControllerTrait.php`, `ContactController/edit`: K1 → K2 → K3 → K4 → K5 → K6.
 - `ContactController/{listAction,_row}`, `ContactRepository`, host `Contact/ContactController/list.hc2`: K1 → K3 (`_row`: ⋮ → pencil) → K4 (group filter).
-- `ContactController/_addressFields`: K3 (`grouped`) → K5 (`withName`).
-- `_modal.scss`, `_forms.scss` (+ `base.css`): K2 → K3 → K4.
+- `ContactController/_addressFields`: K3 (`grouped`) → K5 (`withName`); `_contactFields`: K2 (consent switch) → K5 (radios).
+- `_modal.scss`, `_forms.scss` (+ `base.css`, rebuilt — never merged by hand): stage S first, then K2 → K3 → K4 → K5.
 - `Roles/ContactRoleState.php`, `ContactController/_roles`: K2 (rendering) → K6 (contract).
-- K7 (`AddressTypeController*`) touches none of these and may move forward; K8 (module-newsletter, `ContactGroupRepository`) only after K4.
+- `tests/module-debtor.php`: K2 (W12 out) → K6 (W rewritten). `tests/form-actions.php`: K3 → K4.
+- backend-screen.md: stage S (running) → K1 (the rules (a)–(c), the filter row in §3) — nothing later.
+- K8 (module-newsletter, `ContactGroupRepository`) only after K4.
 
 ### K1 — the contact list as a standard list; filters «Aktive» and «Rolle» (View 1, table rule; P4, P15)
+
+**Status: built 2026-12-08** (not committed; no harness run — the owner decides; owed: `module-contact`
+≈ 2 min, `form-actions` < 1 s, `listing` seconds; before / after shots made). Build notes:
+
+- **The filter = a new shared partial `Z77\Shared` `partials/listFilter` OVER `partials/treePicker`**
+  (Rule 9 — every list reuses it): state + extra key + options + list URL in, a tree picker with a
+  flat node list out; the extra's DEFAULT is the picker's «all» entry and its value at rest, «×»
+  returns to it («Aktive» for the status, «Alle» for the role). The field's label is «Status» /
+  «Rolle». If the owner finds three options wrong in the tree picker's popover (a search field and
+  «n weitere» for three entries), only this partial changes.
+- **The ⋮ stays** (the row still has several actions until K3); the switch moved into a new LEFT
+  leading cell `be-list__cell--switch` (`_list.scss`), also in Adresstypen.
+- **«Ort» searchable, not sortable** (open point 7, the recommendation taken): zip and town of the
+  first MAIN address; the search matches town, zip or «zip town» of ANY main address.
+- **«ohne Rolle»** is the value `_none` — a role key starts with a letter, so no role can take it.
+- **Repository names**: `findBySearch()` / `countBySearch()` (`find()` is Doctrine's by-id lookup).
+- **The toolbar** is module-contact's `ContactController/toolbar`, added to the hc2 slot by the
+  trait on a page load (as K7 does); the backend host file `list.hc2` is deleted (owner 2026-12-08).
+- **LIST-INACTIVE-STRIKE-001** built with it (css-backend.md): `data-active-filter` on the table, the
+  name cell `be-list__cell--name` in eight lists (not yet the API app users — another builder's files).
+- Known limits written down: contact.md CONTACT-LIST-FILTER-001, listing.md LISTING-FILTER-LINKS-001.
 
 - **Files:** new module-contact `src/Ui/ContactListing.php` and `src/Repositories/ContactSearch.php`
   (the `CreditorListing` / `CreditorSearch` shape); `ContactRepository` new `find(ContactSearch,
   offset, limit)` / `countFind()` (`search()` / `countMatching()` and `contactListLimit` STAY — the
-  debtor profile list reads them); `ContactController/{listAction,_row,list.help}`; the trait's
-  `listAction()` / `contactRowHtml()`; host module-backend `Contact/ContactController/list.hc2`
-  (the search field out, the filters in). The filter select is the first of its kind (Rule 9, a
-  shared building block): `Z77\Shared` `partials/listFilter` — a labelled native `<select>` that is
-  a field of the list's GET form, its value an EXTRA of the definition, the `.be-status-field`
-  field look; a change submits the form — **check at build first** whether core.js already does
-  that for a list form; else ONE generic hook `[data-submit-on-change]` in core.js (+ `.min.js`,
-  `js-min-markers`; it only submits natively — Rule 7) and a `<noscript>` «Anzeigen».
+  debtor profile list and creditor's adoption search read them);
+  `ContactController/{listAction,_row,list.help}`; the trait's `listAction()` /
+  `contactRowHtml()`; host module-backend `Contact/ContactController/list.hc2` (the search field
+  out, the filters in).
+- **The filter control is LINKS, not a form field** (review error 4): each option is a link to the
+  list built with `ListState::query(['active' => …])` (the page starts at 1 again) — the address
+  carries the filter, the definition validates it, exactly as the article list's group picker.
+  To the user it is the single select of table rule 6. **First choice: the shared
+  `partials/treePicker` with a flat node list** (label «Status» / «Rolle», its «×» = «Alle») — no
+  new partial, no JS, and the three filters look alike («Gruppe ▾» of K4 IS a tree picker). Only
+  if three options look wrong in it (the owner sees the shot): ONE new shared partial
+  `Z77\Shared` `partials/listFilter` — the options as links under a `<details>` in the
+  `.be-status-field` look; that file lies under `packages/kernel/shared`. No native `<select>`, no
+  `[data-submit-on-change]`, no `<noscript>`.
 - **Columns** (table rule 5): «Aktiv» switch (`aria-label` «Aktiv: <Name>») · ⋮ — **temporary
   until K3**: the row still has several actions, the ⋮ opens the «Aktionen» dialog as today
-  (LIST-ACTIONS-HUB-001) · Name (search, sort; the contact person muted in the cell) · Ort (search
-  and sort over the MAIN address — «Basel» finds who lives in Basel) · E-Mail (search) · Telefon
-  (search, priority 3). Sorted by name, 50 per page, pager, «Zurücksetzen».
-- **Filters** (table rule 6, toolbar, single selects): «Aktive ▾» — extra `active` = `active` |
-  `inactive` | `all`, starts on «Aktive»; «Rolle ▾» — «Alle» · one option per registered role that
-  implements `ListsContacts` (its `label()`) · «ohne Rolle»; the value narrows by `id IN` / `NOT IN`
-  the role's `contactIds()` (bound). The registry is asked, no module named (contact.md rule). No
-  search field (rule 4).
-- **Known limit (record in contact.md):** a row switched inactive under «Aktive» stays until the
-  next load.
-- **Tests:** `module-contact` (2 min): each column search, «Ort» over the main address, the sort,
-  the active filter, the role filter with a stub `ListsContacts` role (in / «ohne Rolle»), the
-  count; the list's E-checks adjusted. `js` (30 s) if the hook is added; `listing` only if
-  `ListDefinition` changes.
-- **Docs:** contact.md (list, columns, filters, `?q=` gone, the limit), listing.md (consumer; the
-  first filter extra), css-backend.md (v1 list count 21 → 20; `partials/listFilter`),
-  backend-screen.md §3 (the filter select as a control kind, one row), fetch.md / core.js header
-  (the hook, if built). `list.help`: the list paragraph rewritten (columns, magnifier, filters).
+  (LIST-ACTIONS-HUB-001; `form-actions` asserts exactly that until K3) · Name (search, sort; the
+  contact person muted in the cell) · Ort (SEARCH over the main address — «Basel» finds who lives
+  in Basel; not sortable, open point 7) · E-Mail (search) · Telefon (search, priority 3). Sorted
+  by name, 50 per page, pager, «Zurücksetzen» (search and sort only — the filters stay,
+  `partials/listReset`).
+- **Filters** (table rule 6, toolbar): «Aktive ▾» — extra `active` = `active` | `inactive` | `all`
+  (the first is the default); «Rolle ▾» — «Alle» · one option per registered role that implements
+  `ListsContacts` (its `label()`, singular — open point 1) · «ohne Rolle»; the value narrows by
+  `id IN` / `NOT IN` the role's `contactIds()` (bound). The registry is asked, no module named
+  (contact.md rule). No search field (rule 4).
+- **Known limits (record in contact.md):** a row switched inactive under «Aktive» stays until the
+  next load; what a filter chosen AFTER a column search keeps (the toolbar's links are built at
+  page load — whatever the article list's picker does is accepted here; look once, write it down).
+- **Tests:** `module-contact` (2 min): each column search, «Ort» over the main address, the sort
+  by name, the active filter, the role filter with a stub `ListsContacts` role (in / «ohne
+  Rolle»), the count; the list's E-checks adjusted. `listing` only if `ListDefinition` changes;
+  `js` only if core.js changes (not expected).
+- **Docs:** contact.md (list, columns, filters, `?q=` gone, the limits), listing.md (consumer; the
+  filter extras), css-backend.md (v1 list count 21 → 20), **backend-screen.md: the rules (a)–(c)
+  below in ONE edit, and in §3 one row «List filter» (links in the toolbar; the tree picker)**.
+  `list.help`: the list paragraph rewritten (columns, magnifier, filters).
+- **Shots:** `kontakte/liste`, `kontakte/liste-filter`, `kontakte/liste-suche`.
 
 | What | Where | Expect |
 |---|---|---|
 | Standard list | Kontakte | heads Name · Ort · E-Mail · Telefon, sorted by name, magnifier on hover, 50 per page |
 | No search field | Kontakte, toolbar | «Aktive ▾» · «Rolle ▾» only |
 | Search by town | click into an «Ort» cell, «Basel» | the contacts whose main address is in Basel |
-| Active filter | «Aktive ▾» → «Inaktive» / «Alle» | the inactive / all contacts; «Zurücksetzen» back to «Aktive» |
+| Active filter | «Aktive ▾» → «Inaktive» / «Alle» | the inactive / all contacts; choosing «Aktive» goes back («Zurücksetzen» keeps the filter) |
 | Role filter | «Rolle ▾» → «Debitor» / «ohne Rolle» | only debtors / only contacts without a role |
 | Leading cells | any row | switch, then ⋮, then the name |
 | Narrow | 1024 px and 390 px | data columns drop by priority, switch and ⋮ stay |
@@ -188,42 +358,59 @@ Files several stages touch — in this order, never two builders at once:
 ### K2 — the contact dialog: large, two columns, one scroll area, roles with «Speichern», the newsletter switch (View 2, View 4; P6, P7)
 
 - **Files:** module-contact `ContactController/{edit,_roles,_contactFields,list.help}`,
-  `Ui/ContactControllerTrait.php`, `Roles/ContactRoleState.php` (docblock only); module-backend
-  `_modal.scss`, `_forms.scss` (+ `base.css`); `tests/module-contact.php`.
-- **Size** (rule (a) below): the two-column content marks the dialog (a modifier on its body) and
-  `_modal.scss` lets it grow by `:has()` — as wide as the columns need, at most 95vw; no JS. The U2
-  rule beside the docked help grows with it (`max-width: calc(100vw - 28rem)` for this dialog).
-  Below 900 px the columns stack (the `.be-form__blocks` breakpoint).
+  `Ui/ContactControllerTrait.php`, `Ui/ContactForm.php` (the consent switch),
+  `Roles/ContactRoleState.php` (docblock only); module-backend `_modal.scss`, `_forms.scss`
+  (+ `base.css`); `tests/module-contact.php`; **`tests/module-debtor.php` — W12 goes** (it guards
+  module-contact's `toggleRoleAction` / `removeRoleAction` and «`_roles` after `</form>`»; its
+  subject moves into the rewritten E13h of `tests/module-contact.php`).
+- **Size** (rule (a) below): today `.be-modal` is `width: 95vw; max-width: 760px`. The two-column
+  form marks the dialog (a modifier on its body) and declares its column measures
+  (`--be-form-blocks`); `_modal.scss` lets that dialog be as wide as the two measures and the gap,
+  at most 95vw, by `:has()` — no JS, no pixel cap of its own in `_modal.scss`. **Check at build**
+  that it comes out content-wide (a fluid grid has no width of its own — without declared measures
+  the dialog is simply 95vw, also on a 2560 px screen). The U2 rule beside the docked help grows
+  with it (`max-width: calc(100vw - 28rem)` for this dialog). Below 900 px the columns stack (the
+  `.be-form__blocks` breakpoint).
 - **Layout:** ONE `.be-modal__body` inside the ONE form (D1); cards on the window ground
   (`.be-form__block`, ADR-051). Left: the contact data (`_contactFields`; the address cards follow
   in K3). Right: «Rollen», «Newsletter» («Gruppen» follows in K4).
 - **Roles saved with «Speichern»** (Q1), on «add» AND «edit»: a hidden `roles[<key>]=0` before the
-  switch `roles[<key>]=1`; one line per role: switch · name · the role's `summary` muted ·
-  «<Rolle> bearbeiten …» (still `data-fetch-get` until K6). The switch is NEVER disabled —
-  `switchable` / `reason` are no longer rendered; the heading note goes.
+  switch `roles[<key>]=1`; one line per role: switch · name · the role's `summary` muted — **only
+  for a role that is ON** (the roles' old «what you will get» sentences leave the screen now, View
+  4 / View 7) · «<Rolle> bearbeiten …» (still `data-fetch-get` until K6). The switch is NEVER
+  disabled; the heading note goes.
   - Trait «edit»: the posted roles against the state. An OFF whose state names `offConfirm`
-    without the tick `roles_confirm[<key>]` → nothing is saved, the dialog comes back with the
-    question and a `.be-choice` «Ja, <Rolle> entfernen»; with the tick → after
-    `ContactService::update()` the roles are applied one by one, each in its own unit of work
-    (`applyRolesToNew()` becomes the one `applyRoles()`). A refusal (`ContactRoleRefusedException`)
-    → its sentence as the error of that role line; the contact's fields stay saved. **Until K6** an
-    OFF of a role with documents is refused this way (the role's old sentence); K6 turns it into
-    «deaktivieren».
+    without the tick `roles_confirm[<key>]` → nothing is saved, the dialog comes back WITH THE
+    POSTED VALUES (as after a refused save), the question and a `.be-choice` «Ja, <Rolle>
+    entfernen»; with the tick → after `ContactService::update()` the roles are applied one by one,
+    each in its own unit of work (`applyRolesToNew()` becomes the one `applyRoles()`). A refusal
+    (`ContactRoleRefusedException`) → its sentence as the error of that role line; the contact's
+    fields stay saved.
+  - **Until K6** the server still reads `switchable` / `reason` (never rendered as a lock): an OFF
+    of a state with `switchable: false` (a role with documents) is refused with its `reason` at
+    once — WITHOUT the «entfernen?» question, which would promise a delete that cannot happen. K6
+    turns it into «deaktivieren».
   - Removed: `toggle-role`, `remove-role`, `rolesAnswer()`, the entity-token context
     `contactRole.<key>`.
 - **Newsletter consent as a switch** (View 4): «Einwilligung» as `.be-switch--for` on a
   `.be-reveal` toggle (css-backend.md: a submitted checkbox, the server renders `checked`, no JS);
-  «Einwilligung (woher)» / «am» in its panel. Switch off → source and time cleared (the existing
-  `applyConsentRule()` clears the time with the source); switch on with an empty source → a field
-  error (open point 4).
+  «Einwilligung (woher)» / «am» in its panel. The switch is a field of the FORM, not of the
+  entity: `ContactForm` maps it — off → source and time emptied whatever the hidden panel posts
+  (the existing `applyConsentRule()` clears the time with the source); on with an empty source → a
+  field error on «woher», nothing saved (open point 4). `ContactValidator` and the import path are
+  unchanged (consent = a source). Only the contact dialog renders the section.
 - **Tests:** `module-contact` (2 min): the posted roles incl. the hidden 0, the confirm without the
-  tick, a refused role keeps the fields saved, the consent switch; E13h rewritten (it asserts
-  `data-fetch-toggle` / `toggle-role` today). `form-actions`, `modal-page` (< 1 s — they read
-  `_modal.scss`).
+  tick (nothing saved, the posted values back), a refused role keeps the fields saved, the consent
+  switch (off clears, on without source refused); E13h rewritten. `form-actions` (< 1 s — it reads
+  `_modal.scss`). Grep the pinned `.be-reveal` strings (above). `tests/module-debtor.php`: W12
+  removed, `php -l` — its run (41–49 min) now, or owed until the run after K6 (open point 6).
 - **Docs:** contact.md (Roles: saved with «Speichern», the removed actions and token context; the
-  rule «When a role switch is shown …» rewritten; the consent switch), backend-screen.md §4 (rule
-  (a)), css-backend.md (the growing dialog), newsletter.md (one line: consent edited as a switch).
-  `list.help`: the roles and newsletter sections rewritten — no «wirken sofort».
+  rule «When a role switch is shown …» rewritten; the consent switch), css-backend.md (the growing
+  dialog), newsletter.md (one line: consent edited as a switch), debtor.md `## pending` (the owed
+  run, if so decided). `list.help`: the roles and newsletter sections rewritten — no «wirken
+  sofort».
+- **Shots:** `kontakte/bearbeiten`, `kontakte/bearbeiten-debitor`, `kontakte/bearbeiten-rolle-aus`,
+  `kontakte/bearbeiten-hilfe` (+ `kontakte/bearbeiten` at 390 px).
 
 | What | Where | Expect |
 |---|---|---|
@@ -231,70 +418,95 @@ Files several stages touch — in this order, never two builders at once:
 | One scroll area | a contact with both roles, browser 768 px high | one scrollbar; title and «Speichern» stay |
 | Roles wait | «Kreditor» on, «Schliessen» | nothing changed (reopen: off) |
 | … saved with «Speichern» | «Kreditor» on, «Speichern» | the role is on, its fact line shows |
-| Off asks | a debtor without documents: off, «Speichern» | the question with «Ja, Debitor entfernen»; tick + «Speichern» removes it |
-| Never locked | a contact with invoices | the switch moves; off + «Speichern» → the refusal on the role line (until K6) |
-| Newsletter switch | «Einwilligung» on / off | «woher» / «am» appear / disappear; off + «Speichern» clears both |
+| Off asks | a debtor without documents: off, «Speichern» | the question with «Ja, Debitor entfernen», the typed fields still there; tick + «Speichern» removes it |
+| Never locked | a contact with invoices | the switch moves; off + «Speichern» → the refusal on the role line, no question (until K6) |
+| Newsletter switch | «Einwilligung» on / off | «woher» / «am» appear / disappear; off + «Speichern» clears both; on without «woher» → the field error |
 | Beside the help | «?» in the dialog, 1440 px | the dialog narrows beside the help, × reachable |
 | Phone | 390 px | one column |
 
 ### K3 — addresses as cards, the address window in three groups, the «Aktionen» dialog goes (View 5; P5)
 
 - **Files:** module-contact `ContactController/{edit,editAddress,confirmRemoveAddress,_addressFields,_addressFieldsHelp,_row,list.help}`,
-  new `_addressCards.tpl.php`, `actions.tpl.php` deleted; `Ui/ContactControllerTrait.php`
-  (`actionsAction()` gone; the address actions answer `close-window` + `refresh-region` of the
-  cards); `tests/module-contact.php`; core.js only if the check below needs it.
+  new `_addressCards.tpl.php`, `actions.tpl.php` deleted; `Entities/Address.php` (`lines()`
+  beside `oneLine()` — the card's letter lines; debtor's `AddressSnapshot::lines()` is the model,
+  contact cannot call it); `Ui/ContactControllerTrait.php` (`actionsAction()` gone; the address
+  actions' answers below); `tests/module-contact.php`; **`tests/form-actions.php`** (its check
+  «contact and VAT hubs stay dialogs» asserts `/actions?id=` in the contact `_row` — the contact
+  half goes); core.js only if a check below needs it.
 - **Cards** (exception to the table rule — rule (b) below; model: the order window's
   `.be-form__card`): in the dialog's left column under the contact data, one card per address —
-  type (and «Bezeichnung») as the card head, the address as letter lines, «Bearbeiten» on the card;
-  «+ Adresse» in the block's head. The block is a fetch region inside the dialog.
+  type (and «Bezeichnung») as the card head, the address as letter lines, «Bearbeiten» on the
+  card; «+ Adresse» in the block's head. The block is ONE node
+  `data-entity="contactAddresses:<id>"` — replaced in place, the way the roles section is today;
+  no fetch region, no new GET action.
 - **The address editor is a WINDOW above the dialog** (WIN-002 — the shared popup holds the
-  contact; another `data-fetch-get` would replace it and lose typed fields): `editAddress` gets the
-  window attributes; «Speichern» → `close-window` + the cards refreshed, the contact's typed fields
-  kept. «Entfernen …» in the window's action row → the question in the same window (its warning
-  stays — D7 (3)); confirmed → `close-window` + refresh.
+  contact; another `data-fetch-get` would replace it and lose typed fields): `editAddress` (add
+  and edit) gets the window attributes; «Speichern» answers `replaceRow('contactAddresses', …)` +
+  the contact's list row (`contactRowAnswer()` — its «Ort» follows) + `close-window`, never
+  `close-modal`; the contact's typed fields are kept. «Entfernen …» in the window's action row →
+  the question in the same window (its warning stays — D7 (3)); confirmed → the same answer.
 - **Three groups** (View 5) — an opt-in variable of `_addressFields` (`grouped: true`, only the
-  address window; debtor's «+ Kontakt», the order's «anpassen» cards and creditor's adoption stay
-  as after U4 — Rule 9): «Empfänger» (Anrede, Titel, Firma, Vorname, Name, Adresszusatz,
-  Briefanrede) · «Anschrift» (the U4 rows) · «Erreichbar unter» (E-Mail, Telefon); type and
+  address window; the «+ Neuer Kontakt» window of invoice and order, the order's «anpassen» cards
+  and creditor's adoption stay as after U4 — Rule 9): «Empfänger» (Anrede, Titel, Vorname, Name,
+  Briefanrede, Adresszusatz — an address has no «Firma» field, an organisation's name stands in
+  «Name») · «Anschrift» (the U4 rows) · «Erreichbar unter» (E-Mail, Telefon); type and
   «Bezeichnung» on top.
 - **Row:** the ⋮ becomes the pencil (one action — it opens the contact dialog; rule (c) below).
   Route and action `actions` gone.
-- **Check at build:** a `refresh-region` sent from a window that refreshes a region INSIDE the
-  modal dialog (no screen does it yet), and `close-window` leaving the dialog open. If core.js must
-  change → `js` (30 s), never `--changed`.
-- **Tests:** `module-contact` (2 min): the address actions' answers, `actions` gone, `_addressFields`
-  with and without `grouped`, D27e still green.
+- **Check at build:** (1) a `replaceRow` sent from a window that replaces a node INSIDE the modal
+  dialog beneath, and `close-window` leaving the dialog open (no screen does it yet); (2) F1 and
+  «Hilfe» in the address window reach the `address_*` sections — if a window does not fall back
+  to the page's `list.help`, the window attaches a help that renders `_addressFieldsHelp` (else it
+  is a third window without help, contact.md pending). If core.js must change → `js` (30 s),
+  never `--changed`.
+- **Tests:** `module-contact` (2 min): the address actions' answers, `actions` gone,
+  `Address::lines()`, `_addressFields` with and without `grouped`, D27e still green.
+  `form-actions` (< 1 s).
 - **Docs:** contact.md (the cards, the window, the hub and URL `actions` removed, the exception and
-  its reason), css-backend.md (LIST-ACTIONS-HUB-001: contact resolved), backend-screen.md §4 (rules
-  (b), (c)). `list.help`: «⋮ öffnet die Aktionen …» → pencil and cards.
+  its reason — rule (b)'s contact.md line; the rule on `_address` names the card shape too),
+  css-backend.md (LIST-ACTIONS-HUB-001: contact resolved). `list.help`: «⋮ öffnet die Aktionen …»
+  → pencil and cards.
+- **Shots:** `kontakte/liste`, `kontakte/bearbeiten`, `kontakte/adresse`, `kontakte/adresse-entfernen`.
 
 | What | Where | Expect |
 |---|---|---|
 | Pencil | a list row | a pencil instead of ⋮; it opens the contact dialog |
 | Address cards | the dialog, left | one card per address, written like a letter address; «Bearbeiten» on each, «+ Adresse» above |
 | Window above | type into «Telefon» of the contact, then «Bearbeiten» on a card | a window above the dialog in three groups; after «Speichern» the card shows the change, the typed phone is still there |
+| Town follows | change the town of the main address, close the dialog | the row's «Ort» shows the new town |
 | Remove asks | address window › «Entfernen …» | the question with the warning; confirmed → the card is gone |
+| Help | F1 in «Strasse» of the address window | the section «Strasse» |
 | No «Aktionen» | anywhere | the «Aktionen» dialog no longer exists |
-| Others unchanged | invoice «+ Kontakt», order «anpassen» | the address block as after U4, no group headings |
+| Others unchanged | Rechnung › «Kunde wählen …» › «+ Neuer Kontakt», order «anpassen» | the address block as after U4, no group headings |
 
 ### K4 — Kontaktgruppen: the tree screen, «Gruppen» in the dialog, the group filter (contact-groups stage 1 screens + stage 3)
 
+Built in this order inside the stage: the tree screen → the dialog section → the filter.
+
 - **Files and behaviour:** [`contact-groups-bauplan.md`](contact-groups-bauplan.md) §6.2 (the tree
   screen — trait, layout, templates, host, config, action cell, navigation seed) and §6.3 (the
-  collapsed «Gruppen» section — `_groupFields`, `chosenGroups()`, one render line in `edit` — now
-  in the dialog's RIGHT column under «Rollen»; the checkbox indent in `_forms.scss`), and its stage
-  3 on the K1 list: a `groupIds` field of `ContactSearch` over the subtree, the tree picker
-  `partials/treePicker` in `list.hc2` as the third filter «Gruppe ▾» (table rule 6), the count on a
-  group row a link to the filtered list. Stage 3's fallback (extend `search()` /
-  `countMatching()`) is NOT built.
+  collapsed «Gruppen» section — `_groupFields`, `chosenGroups()`, one render line in `edit`; the
+  checkbox indent in `_forms.scss`), and its stage 3 on the K1 list. **Where this plan overrules
+  that one:** the section stands in the dialog's RIGHT column under «Rollen» (not «directly after
+  `_contactFields`»); the filter is the third toolbar filter «Gruppe ▾» — the tree picker
+  `partials/treePicker` in `list.hc2`, its links built with `ListState::query(['group' => …])` as
+  in K1 (extra `group`, a pattern extra), a `groupIds` field of `ContactSearch` over the subtree;
+  the count on a group row is a link to the filtered list. Stage 3's fallback (extend `search()` /
+  `countMatching()`, «the search form carries `group`») is NOT built.
+- **A tree, not a table:** the tree screen is the backend's one tree UI (`.be-tree--hub`, the
+  Warengruppen shape) — contact.md names it as an exception to the table rule (indented levels,
+  no columns to search). Its ⋮ is a context menu (three actions — table rule 5c);
+  `tests/form-actions.php` lists the new hub in `$menus`.
 - **Collapsed** (owner 2026-12-08): closed on «add» and «edit», head line «Gruppen: keine» / the
   paths; the mechanism from css-backend.md's checkbox disclosures, never `<details>` (check at
   build); an empty tree → no section and no filter. Ticks are saved with «Speichern» (the K2 save
   rule).
 - **Known limit:** unticking the filtered group in a dialog leaves the row until the next load.
 - **Tests:** `module-contact` (2 min): `chosenGroups()`, the group filter (subtree, with the active
-  filter and a column search), the count link; `navigation-seeds` (seconds — the seed changed).
+  filter and a column search), the count link; `navigation-seeds` and `form-actions` (seconds).
 - **Docs:** as contact-groups stage 1 «Docs» and stage 3; contact-groups-bauplan status → built.
+- **Shots:** `kontaktgruppen/liste`, `kontaktgruppen/bearbeiten`, `kontaktgruppen/loeschen`,
+  `kontakte/bearbeiten-gruppen`, `kontakte/liste-gruppe`.
 
 | What | Where | Expect |
 |---|---|---|
@@ -309,19 +521,35 @@ Files several stages touch — in this order, never two builders at once:
 ### K5 — «+ Kontakt»: Person / Organisation, one first address with the contact's name (View 3, Q6)
 
 - **Files:** module-contact `ContactController/{edit,_contactFields,_addressFields,list.help}`,
-  `Ui/ContactForm.php`, the trait's `addAction()`; `tests/module-contact.php`.
-- **Change:** the K2 dialog, empty. «Person» / «Organisation» as two radio buttons on top (`kind`),
-  they order the form (Organisation: Firma, then the contact person; Person: Vorname, Name) —
-  check at build that CSS (`:has(:checked)`) is enough; no new JS. ONE first address below:
-  `_addressFields` with the opt-in `withName: false` (Strasse / Nr., PLZ / Ort / Land, an optional
-  Adresszusatz). `ContactForm` gets an opt-in `addressNameFromContact`: on save the address takes
-  Firma / Vorname / Name from the contact. Only the contact dialog sets it — debtor's «+ Kontakt»
-  keeps its own name fields (open point 5). The address stays optional (open point 2). No scroll at
-  1440 × 900.
-- **Tests:** `module-contact` (2 min): the copied name (person, organisation), an empty address =
-  none, a refusal re-renders both parts. `module-debtor` is not owed (`ContactForm`'s defaults
-  unchanged — the owner decides).
-- **Docs:** contact.md (the new-contact form, the two opt-ins), `list.help` «Erste Adresse».
+  `Ui/ContactForm.php`, the trait's `addAction()`; module-debtor
+  `InvoiceController/newContact.tpl.php` (decision 5 — the ONE «+ Neuer Kontakt» window of the
+  customer picker, used by the invoice editor AND by module-order's order window); a small rule
+  in `_forms.scss` (+ `base.css`); `tests/module-contact.php`.
+- **Radios:** «Person» / «Organisation» as two radio buttons on top (`kind`), they order the form
+  (Organisation: Firma, then the contact person; Person: Vorname, Name) — check at build that CSS
+  (`:has(:checked)`) is enough; no new JS. This is `_contactFields`' ONE look (Rule 8): the
+  contact dialog on «add» and «edit», the «+ Neuer Kontakt» window and creditor's «Kreditor
+  übernehmen …» all get it — no variant.
+- **First address:** ONE block below — `_addressFields` with the opt-in `withName: false` (Strasse
+  / Nr., PLZ / Ort / Land, an optional Adresszusatz; no Anrede, Titel, Vorname, Name,
+  Briefanrede). **`ContactForm` fills the address's name from the contact when the posted block
+  carries NO name field** — the template is the one switch; no constructor option, so none of the
+  three callers (`ContactControllerTrait`, debtor's `InvoiceControllerTrait`, order's
+  `OrderControllerTrait`) changes and none can forget it. An address has only «Vorname» and
+  «Name»: a person → first name / last name; an organisation → «Name» = the company, «Vorname»
+  empty — its contact person is not copied (open point 9). The contact dialog and
+  `newContact.tpl.php` pass `withName: false`; creditor's adoption keeps its name fields (not
+  decided — it posts them, so nothing changes there). In the contact dialog the address stays
+  optional (open point 2); in «+ Neuer Kontakt» it stays required (a document needs one). No
+  scroll at 1440 × 900.
+- **Tests:** `module-contact` (2 min): the name filled (person, organisation), a block WITH name
+  fields untouched, an empty address = none, a refusal re-renders both parts. `module-order` 20 s
+  (the same window from the order). **`module-debtor` 41–49 min owed** (owner decision 5; its V
+  checks post the name fields and must stay green) — now, or once after K6 (open point 6).
+- **Docs:** contact.md (the new-contact form, `withName`, the name rule of `ContactForm`; the
+  usability-review item A2 resolved), debtor.md (DEBTOR-CONTACT-001: the window without name
+  fields; the owed run), `list.help` «Erste Adresse».
+- **Shots:** `kontakte/neu`, `kontakte/neu-organisation`, `rechnung/neuer-kontakt`.
 
 | What | Where | Expect |
 |---|---|---|
@@ -329,50 +557,65 @@ Files several stages touch — in this order, never two builders at once:
 | Short first address | same | only Strasse / Nr., PLZ / Ort / Land, Adresszusatz; no scrollbar at 1440 × 900 |
 | Name taken over | save «Muster AG», Zürich | the address card of the new contact reads «Muster AG» and the address |
 | Without address | leave the address empty | the contact is saved without an address |
-| Invoice unchanged | Rechnung › «+ Kontakt» | its name fields as before |
+| Invoice | Rechnung › «Kunde wählen …» › «+ Neuer Kontakt», save «Beispiel GmbH», Bern | no name fields in the address; the invoice's address reads «Beispiel GmbH», Bern |
+| Order | the same from a new order | the same |
+| Creditor unchanged | Kreditorenjournal › «Kreditor übernehmen …» | radios on top; its address block with the name fields as before |
 
 ### K6 — debtor / creditor: off = inactive or removed, a fact line, the editors as windows (View 2, View 4; old U5)
 
-The ONE stage with PHP in module-debtor and module-creditor — their long harnesses are owed once,
-here.
+The ONE stage with PHP in module-debtor and module-creditor — their long harnesses are run once,
+here (and with them what K2 and K5 owe, open point 6).
 
 - **Files:** module-contact `Roles/ContactRoleState.php` (contract), `ContactController/_roles`,
-  `list.help`, new `ContactController/_contactFieldsHelp.tpl.php` (the contact field sections out
-  of `list.help`, contact.md pending); module-debtor `Roles/DebtorContactRole.php`,
-  `DebtorProfileController/{edit,_row}`, `Ui/DebtorProfileControllerTrait.php`, a help for
+  `Ui/ContactControllerTrait.php` (the K2 interim on `switchable` goes), `list.help`, new
+  `ContactController/_contactFieldsHelp.tpl.php` (the contact field sections out of `list.help`,
+  contact.md pending); module-debtor `Roles/DebtorContactRole.php`,
+  `DebtorProfileController/{edit,_row}`, `Ui/DebtorProfileControllerTrait.php`,
+  **`CustomerPicker/_debtorEdit.tpl.php`** (the third opener), a help for
   `InvoiceController/newContact`; module-creditor `Roles/CreditorContactRole.php`, a help for
   `CreditorJournalController/adopt`; `tests/module-debtor.php`, `tests/module-creditor.php`,
   `tests/module-contact.php`.
 - **The role contract** (both roles):
   - `on` = a profile exists AND is active. ON with an INACTIVE profile reactivates it
-    (`setActive(true)`, the customer number kept — open point 3); without a profile it opens one as
-    today. ON refusals (an inactive contact, no «Standard» terms) stay a
-    `ContactRoleRefusedException`, shown at the save (K2).
+    (`setActive(true)`, the customer number kept — open point 3; today `switchOn()` refuses with
+    «ist bereits Debitor»); without a profile it opens one as today. ON refusals (an inactive
+    contact, no «Standard» terms) stay a `ContactRoleRefusedException`, shown at the save (K2).
   - OFF without documents → removed (`delete()`, as today); OFF WITH documents → deactivated
     (`setActive(false)`). `offConfirm` names which («Debitor deaktivieren? … hat 3 Belege …» /
     «Debitor entfernen? …») — the role decides, the dialog only asks.
   - `switchable` / `reason` removed from `ContactRoleState`.
   - `summary` = facts only: «Kundennr. 162 · 20 Tage netto» (« · inaktiv» with an inactive
-    profile), `''` without a profile; no everyday word (Q4 / R3 rejected). The exceptions' messages
-    elsewhere are not changed.
+    profile), `''` without a profile; no everyday word (Q4 / R3 rejected — creditor's «Lieferant:
+    …» line goes). The exceptions' messages elsewhere are not changed.
 - **Editors as windows (D5):** `_roles` renders `data-window-open` for a `linkUrl`; the debtor
   profile editor becomes a window everywhere (the creditor editor's shape: `data-window`,
   `data-window-entity="debtorProfile:<id>"`, save → row + `close-window` — never `close-modal`, it
-  would close the contact dialog; its own list opens it with `data-window-open`). Known limit: the
-  fact line in the open dialog shows a change made in the window only after reopening.
-- **The two windows without help** (contact.md pending): debtor's «+ Kontakt» and creditor's
+  would close the contact dialog). It has THREE openers, all switched to `data-window-open`:
+  the role link, its own list's row, and «Debitor anpassen» in the head of the order window and
+  the invoice editor (`_debtorEdit`). That third one reloads the terms region when the popup
+  closes (`data-popup-refresh="<prefix>-terms"`) — a window has no such attribute: its URL names
+  the host (`terms=order` | `invoice`, nothing else accepted) and the save adds `refresh-region`
+  `<prefix>-terms` with the request's origin. Known limit: the fact line in the open contact
+  dialog shows a change made in the window only after reopening.
+- **The two windows without help** (contact.md pending): «+ Neuer Kontakt» and creditor's
   «Kreditor übernehmen …» attach a help that renders `_contactFieldsHelp` and `_addressFieldsHelp`.
-- **Tests — the owner decides:** `module-debtor` **41–49 min**: W2, W7, W9, W11, W12 assert
-  `switchable`, «nur deaktiviert» and `toggle-role` — rewritten; they lie BEFORE the first
+  Rides here only because the long harnesses are run here anyway.
+- **Tests — the owner decides:** `module-debtor` **41–49 min**: W2, W7, W9, W11 assert
+  `switchable` and «nur deaktiviert» — rewritten (W12 went in K2); they lie BEFORE the first
   checkpoint (BM), so `--from` does not help: a full run. `module-creditor` **24–27 min**, no
   checkpoints: M4, M34 assert `switchable`, «nur deaktiviert», «IBAN» in a new creditor's summary.
-  `module-contact` 2 min. Side by side ≈ 50 min wall. «kein Test» → recorded as owed in debtor.md /
-  creditor.md `## pending`.
-- **Check at build:** the debtor editor's row answer when opened from the contact dialog (no row on
-  that page — a no-op); a debtor check of the profile dialog's `close-modal`.
+  `module-contact` 2 min, `module-order` 20 s («Debitor anpassen» in the order window). Side by
+  side ≈ 50 min wall. «kein Test» → recorded as owed in debtor.md / creditor.md `## pending`.
+- **Check at build:** the debtor editor's row answer when opened from the contact dialog or from
+  the order window (no such row on that page — a no-op); the terms region after «Debitor
+  anpassen» › «Speichern».
 - **Docs:** contact.md (the role contract), debtor.md (DEBTOR-ROLE-001 built; off = inactive with
-  documents; the editor a window; the rules on the role), creditor.md (the role;
-  CREDITOR-ROLE-LINK-001 resolved). newsletter.md unchanged (`contactIds()` = active profiles).
+  documents; the editor a window, its three openers; the owed runs of K2 / K5 cleared), creditor.md
+  (the role; CREDITOR-ROLE-LINK-001 resolved), order.md (one line: «Debitor anpassen» opens a
+  window). newsletter.md unchanged (`contactIds()` = active profiles).
+- **Shots:** `kontakte/bearbeiten-debitor`, `kontakte/bearbeiten-rolle-aus`,
+  `kontakte/debitor-fenster`, `kontakte/kreditor-fenster`, `debitoren/liste`,
+  `debitoren/bearbeiten`, `rechnung/neuer-kontakt` (with the help open).
 
 | What | Where | Expect |
 |---|---|---|
@@ -382,22 +625,33 @@ here.
 | Fact line | a debtor, a creditor | «Kundennr. 162 · 20 Tage netto» — no sentence, no menu path |
 | Editor above | «Debitor bearbeiten …» / «Kreditor bearbeiten …» | a window ABOVE the dialog; closing returns to it, typed fields kept |
 | Debitoren list | Stammdaten › Auftragswesen › Debitoren › a row | the debtor opens as a window; «Speichern» closes it, the row updates |
-| Help in two windows | Rechnung › «+ Kontakt»; Kreditorenjournal › «Kreditor übernehmen …» | F1 in «Firma» shows its section |
+| «Debitor anpassen» | an order and an invoice draft › «Debitor anpassen», change the terms, «Speichern» | a window; after the save the document's «Zahlungskonditionen» show the new terms |
+| Help in two windows | «+ Neuer Kontakt» (invoice); Kreditorenjournal › «Kreditor übernehmen …» | F1 in «Firma» shows its section |
 
 ### K7 — Adresstypen as a standard list, the code from the name (View 6, Q5)
 
-- **Files:** module-contact new `Ui/AddressTypeListing.php`, `Ui/AddressTypeControllerTrait.php`,
-  `Services/AddressTypeMasterData.php` (the code is made where the type is created — server side),
-  `AddressTypeController/{listAction,_row,edit,list.help}`; `tests/module-contact.php`.
+- **Files:** module-contact new `Ui/AddressTypeListing.php`; existing
+  `Ui/AddressTypeControllerTrait.php`, `Services/AddressTypeMasterData.php` (the code is made
+  where the type is created — server side), `AddressTypeController/{listAction,_row,edit,list.help}`;
+  `tests/module-contact.php`.
 - **List** (table rule): switch · pencil · Bezeichnung (search, sort) · Adressen (the count,
-  `countByTypeCode()`); no code column.
-- **Code:** made on CREATE from the label by `Naming::toSlug()` («Lager Ost» → `lager-ost`), cut to
-  16, a leading non-letter prefixed (`typ-`), a taken code gets `-2`, `-3` …; the code field leaves
-  the dialog. Existing codes never change (the validator's rule stays — programs use them).
-- **Tests:** `module-contact` (2 min): «Büro» → `buero`, the length, a collision, a leading digit,
-  the code unchanged by a rename.
-- **Docs:** contact.md (address types), css-backend.md (v1 list count −1), `list.help` (the «Code»
-  section says what the code is, no input rules).
+  `countByTypeCode()`); no code column. The pencil opens the type's DIALOG as today (rule (c);
+  open point 8).
+- **Code:** made on CREATE from the label by `Naming::toSlug()` («Lager Ost» → `lager-ost`), then
+  made valid for `[a-z][a-z0-9-]{1,15}`: a leading non-letter or an empty result → prefix `typ-`;
+  cut to 16 and never ending in «-»; a single letter gets `-1`; a taken code gets `-2`, `-3` … (the
+  base cut so the suffix fits). The code field leaves the dialog. Existing codes never change (the
+  validator's rule stays — programs use them). Accepted: `toSlug()` splits capitals («GmbH» →
+  `gmb-h`) — the code is out of sight.
+- **Tests:** `module-contact` (2 min): «Büro» → `buero`, «Newsletter» → `newsletter`, the length, a
+  trailing «-», one letter, a collision, a leading digit, the code unchanged by a rename.
+- **Docs:** contact.md (address types; **CONTACT-SEED-001 rewritten**: an existing installation
+  adds the type by NAMING it «Newsletter» — the code can no longer be typed), css-backend.md (v1
+  list count −1), `list.help` (the «Code» section says what the code is, no input rules).
+- **Shots:** `adresstypen/liste`, `adresstypen/neu`.
+- **K7's interim filter is gone (K1, 2026-12-08):** the plain GET form with «Anzeigen» in
+  `AddressTypeController/toolbar` is replaced by the shared `partials/listFilter`; the «Aktiv»
+  switch sits in the left leading cell `be-list__cell--switch`.
 
 | What | Where | Expect |
 |---|---|---|
@@ -407,8 +661,11 @@ here.
 
 ### K8 — the newsletter parameter «Gruppe» (contact-groups stage 2)
 
+No contact screen — listed here for the order only; the text is contact-groups-bauplan's.
+
 - As [`contact-groups-bauplan.md`](contact-groups-bauplan.md) §7 / stage 2, unchanged; after K4.
 - **Tests:** `module-contact` (2 min, `contactIdsIn()`), `module-newsletter` (1½ min, section O).
+- **Shots:** `newsletter/quelle-kontakte`.
 
 | What | Where | Expect |
 |---|---|---|
@@ -416,29 +673,40 @@ here.
 | AND | «Rolle: Debitor» + a group | only the debtors of that group |
 | Deleted group | delete the chosen group, open the send | «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.» |
 
-### Rules not yet in backend-screen.md — proposed wording (written by the stage named)
+### Rules not yet in backend-screen.md — final wording (to be written into backend-screen.md with stage K1, all three in one edit)
 
-- **(a) Dialog size and one scroll area** — backend-screen.md §4, after the bullet «A dialog or
-  window shows its actions …» (K2):
+They are owner decisions of 2026-12-08, not results of a build — so they go in before the first
+stage that leans on one, after stage S has finished with that file.
+
+- **(a) Dialog size and one scroll area** — backend-screen.md §4, a new bullet after «A dialog or
+  window shows its actions …» (built by K2):
   > - **A dialog is as large as its content needs** (owner 2026-12-08): a one-column dialog keeps
-  >   the standard width; a dialog whose form is laid out in two columns (the contact) grows to the
-  >   width its columns need, at most the browser width (95vw) — no fixed cap below that. It has
-  >   ONE scroll area: the title and the action row stay, everything else scrolls together; no
-  >   second `.be-modal__body` with controls (ui-patterns D1). Below 900px the columns stack.
-- **(b) The address cards as an exception** — the table rule's first line names it (K3):
+  >   the standard width; a dialog whose form is laid out in two columns (the contact) is as wide
+  >   as its two columns need — the form declares their measures — and never wider than the
+  >   browser (95vw). No pixel cap of the dialog itself; ⤢ still maximises. It has ONE scroll
+  >   area: the title and the action row stay, everything else scrolls together — no second
+  >   `.be-modal__body`, no inner box with a height or `overflow` of its own (ui-patterns D1).
+  >   Below 900px the columns stack.
+- **(b) The address cards as an exception** — the table rule's first line names it (built by K3):
   > … an area that departs from it, e.g. the Drive **or the contact's addresses (cards in the
   > contact dialog — one to three entries read as a letter address, contact.md)**, names the
   > exception and its reason in its topic doc …
 
-  and contact.md (`## rules`): «When the contact dialog shows the contact's addresses → MUST show
-  them as cards (owner 2026-12-08, an exception to the table rule: one to three addresses, read as
-  a letter address; model the order window's cards); MUST NOT turn them into a list».
-- **(c) The pencil may open a dialog** — table rule 5c (K3):
-  > … (the state icon: pencil = open / edit, lock = read-only — opens the row as a window, **or
-  > as its dialog where the area's topic doc says so — the contact, owner 2026-12-08: closing
-  > returns to the exact place, a save refills only the row**); …
+  and contact.md (`## rules`, written by K3 when the cards exist): «When the contact dialog shows
+  the contact's addresses → MUST show them as cards (owner 2026-12-08, an exception to the table
+  rule: one to three addresses, read as a letter address; model the order window's cards); MUST
+  NOT turn them into a list».
+- **(c) The pencil may open a dialog** — table rule 5c (built by K3 for the contact, K7 for the
+  address types):
+  > … (the state icon: pencil = open / edit, lock = read-only — it opens the row's editor: a
+  > window (ADR-047), **or the row's modal dialog where the area's topic doc says so — the
+  > contact, owner 2026-12-08: closing returns to the exact place, a save refills only the
+  > row**); …
 
-  ADR-047's addendum 2026-10-10 already allows «a window or a modal» — no ADR change.
+  The same half sentence in the two other places that say «window»: §4's bullet «The row action
+  of the table rule (5c) is the state icon that opens the row as a window …» and checklist item 5
+  («one action → its icon, opens the window»). ADR-047's addendum 2026-10-10 already allows «a
+  window or a modal» — no ADR change.
 
 ### Open points for the owner (small — each has a recommendation)
 
@@ -455,6 +723,27 @@ here.
 5. **Debtor's «+ Kontakt»** in the invoice editor: also take the name from the contact (Q6)?
    Recommended: not now (its own window and harness). **DECIDED 2026-12-08 (owner): yes, WITH K5**
    — K5 then also owes `module-debtor` (≈ 41–49 min).
+
+Added by the review 2026-12-08 — all DECIDED 2026-12-08 (owner: «ja zu allen»):
+
+6. **The long harnesses once?** K2 (W12 removed), K5 (debtor's «+ Neuer Kontakt» template) and K6
+   each touch `module-debtor`. Recommended: K2 and K5 are committed with `php -l` on the harness
+   and the run recorded as owed (debtor.md `## pending`); ONE run of `module-debtor` +
+   `module-creditor` + `module-order` after K6 (≈ 50 min wall). Risk: for the days of K3 / K4 the
+   debtor harness is not proven green (they touch no debtor file). The other way: a run at K2, at
+   K5 and at K6 (≈ 2½ h in all). **DECIDED: once, after K6.**
+7. **«Ort» in the contact list:** searchable, not sortable (a contact can hold several main
+   addresses; the list is sorted by name). Recommended: yes — sorting by town when it is missed. **DECIDED: yes.**
+8. **Adresstypen:** the pencil opens the type's dialog as today (it stays a modal dialog, rule
+   (c)) — not a window. Recommended: yes. **DECIDED: yes.**
+9. **First address of an organisation:** the address has one name line — it gets the company; the
+   contact person («Hans Muster» at «Muster AG») is NOT written into the address. Who wants
+   «z. Hd.» adds it in the address window. Recommended: yes. **DECIDED: yes.**
+
+Hint sweeps 2026-12-08, Mandant (owner: «so lassen, ich muss es erst live sehen»): the two hints
+the owner had kept on the page on 2026-10-22 (harness G5b / G5c — rule of thumb letterhead /
+payment term, «Hinweis ohne MWST») now stand in `edit.help` (D7), and the example values stay in
+the help only (G5 forbids placeholders on that page). To be judged live; a rollback is simple.
 
 ## Review 2026-12-07 (Fable)
 

@@ -27,7 +27,7 @@ $region     = OrderStatusListing::definition()->region();
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($state) ?>" title="<?= e($state) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <span class="be-list__cell be-list__cell--mono"><?= e($row->getCode()) ?></span>
-                        <span class="be-list__cell"><?= e($row->getLabel()) ?></span>
+                        <span class="be-list__cell be-list__cell--name"><?= e($row->getLabel()) ?></span>
                         <span class="be-list__cell"><?= e($row->getPhase()->label()) ?></span>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>
                         <span class="be-list__cell" data-priority="2"><?= e(implode(', ', array_filter([$row->isStart() ? 'neuer Auftrag' : '', $row->isPhaseDefault() ? (string) $row->getPhase()->action() : '', $row->isSetOnPosting() ? 'Journal verbuchen' : '']))) ?></span>

@@ -694,11 +694,28 @@ label.be-list__cell { cursor: pointer; }
 }
 .be-list__cell--actions form { margin: 0; }
 
+/* The «Aktiv» switch as a LEADING cell (backend-screen.md §4 table rule 5b, ui-patterns K1): on
+   the row's start edge like every leading cell — not the right-aligned action cell above. */
+.be-list__cell--switch {
+    display:     flex;
+    align-items: center;
+    overflow:    visible;
+}
+
 /* Inactive marker — dim the text, never the controls (a row-level opacity would cascade onto
-   switches and buttons and cannot be overridden per child). */
+   switches and buttons and cannot be overridden per child). The NAME — the cell the row names
+   `be-list__cell--name` — is struck through as well (owner 2026-12-08, LIST-INACTIVE-STRIKE-001;
+   `:first-of-type` counted per element type and struck «Nr.» and «Warengruppe» of the articles). */
 .be-list__row--inactive .be-list__cell { opacity: .45; }
-.be-list__row--inactive .be-list__cell--actions { opacity: 1; }
-.be-list__row--inactive .be-list__cell:first-of-type { text-decoration: line-through; }
+.be-list__row--inactive .be-list__cell--actions,
+.be-list__row--inactive .be-list__cell:has(.be-switch) { opacity: 1; }   /* the «Aktiv» switch in a leading cell (table rule 5b) reads on its own, SWITCH-NOCOLOR-001 */
+.be-list__row--inactive .be-list__cell--name { text-decoration: line-through; }
+/* The marking depends on the list's active-state filter, which the list states on its container
+   (`data-active-filter`, v1 and v2 alike): under «Inaktive» every row is inactive — muting or
+   striking would say nothing, so nothing is marked. «Alle» (or a list without the filter) marks;
+   «Aktive» shows no inactive row. */
+[data-active-filter="inactive"] .be-list__row--inactive .be-list__cell { opacity: 1; }
+[data-active-filter="inactive"] .be-list__row--inactive .be-list__cell--name { text-decoration: none; }
 
 /* ── Row detail (disclosure) ──
  * Checkbox + label, no JavaScript. `<details>/<summary>` would be more semantic but a
@@ -800,6 +817,47 @@ label.be-list__cell { cursor: pointer; }
     }
     .be-list__table--drop .be-list__col[data-priority="2"],
     .be-list__table--drop .be-list__cell[data-priority="2"] { display: none; }
+}
+
+/* ── A list of many columns drops EARLIER (`--drop-wide`, with `--drop`; LIST-DROP-WIDE-001) ──
+ * The two stages above start at 40rem — right for a list of six or eight columns, far too late
+ * for one of twelve: between 40rem and its own width such a list did not drop, the frame's
+ * safety net scrolled, and the trailing columns stood cut off at the card's edge (the debtor
+ * open items at 1440px, owner 2026-12-08). This modifier moves the same two stages up:
+ *
+ *   stage 1  @84rem  `--be-list-cols-sm`  drops priority 3
+ *   stage 2  @64rem  `--be-list-cols-xs`  drops priority 2 as well
+ *
+ * The arithmetic a list choosing it checks (the tracks alone — the gap lies INSIDE the tracks
+ * of a subgrid row): every track ≤ 84rem, without priority 3 ≤ 64rem. Below 40rem / 28rem the
+ * stages above follow and change nothing more. (0,2,0) so the 40rem block's stage-1 track list
+ * cannot win back below 40rem. */
+@container (max-width: 84rem) {
+    .be-list__table--drop.be-list__table--drop-wide {
+        --be-list-tracks:
+            var(--be-list-disclose,)
+            var(--be-list-select,)
+            var(--be-list-state,)
+            var(--be-list-menu,)
+            var(--be-list-cols-sm, var(--be-list-cols, minmax(0, 1fr)))
+            var(--be-list-actions,);
+    }
+    .be-list__table--drop-wide .be-list__col[data-priority="3"],
+    .be-list__table--drop-wide .be-list__cell[data-priority="3"] { display: none; }
+}
+
+@container (max-width: 64rem) {
+    .be-list__table--drop.be-list__table--drop-wide {
+        --be-list-tracks:
+            var(--be-list-disclose,)
+            var(--be-list-select,)
+            var(--be-list-state,)
+            var(--be-list-menu,)
+            var(--be-list-cols-xs, var(--be-list-cols-sm, var(--be-list-cols, minmax(0, 1fr))))
+            var(--be-list-actions,);
+    }
+    .be-list__table--drop-wide .be-list__col[data-priority="2"],
+    .be-list__table--drop-wide .be-list__cell[data-priority="2"] { display: none; }
 }
 
 /* ── Tree node ── */
@@ -1027,6 +1085,11 @@ label.be-list__cell { cursor: pointer; }
 .be-tree__node--inactive > .be-tree__row .be-tree__name,
 .be-tree__node--inactive > .be-tree__row .be-tree__url,
 .be-tree__node--inactive > .be-tree__row .be-tree__route { opacity: .45; }
+/* Under the filter «Inaktive» nothing is marked (LIST-INACTIVE-STRIKE-001, as the v2 list above). */
+[data-active-filter="inactive"] .be-tree__node--inactive > .be-tree__row :is(.be-tree__name, .be-tree__url, .be-tree__route) {
+    opacity:         1;
+    text-decoration: none;
+}
 
 /* ── Drag & Drop ── */
 .be-tree__row[draggable="true"]         { cursor: grab; }

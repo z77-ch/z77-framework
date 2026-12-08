@@ -1,10 +1,10 @@
 <?php
 /**
- * Add / edit an address type. The code is immutable after creation — it is
- * the key `contact_address` rows carry (ADR-043 decision 19); the field is
- * read-only on edit and the write service refuses a change regardless. Labels only — the code's
- * rules are the section «code» of `list.help` (ui-patterns U4); the title names the type by its
- * label, the words the user knows, not by its code.
+ * Add / edit an address type — one field, the label. The CODE is not asked for and not shown
+ * (ui-patterns K7, owner 2026-12-08, Q5): on «add» the server makes it from the label
+ * ({@see \Z77\Module\Contact\Services\AddressTypeMasterData::assignCode()}); once created it never
+ * changes — it is the key `contact_address` rows carry (ADR-043 decision 19). What the code is
+ * stands in the section «code» of `list.help`; the title names the type by its label.
  *
  * @var \Z77\Module\Contact\Entities\AddressType $entry
  * @var string $entityCsrf
@@ -34,21 +34,17 @@ $fieldError = function (string $name) use ($validator): string {
             <?php foreach ($validator->getErrors() as $error): ?>
             <div><?= e($error) ?></div>
             <?php endforeach; ?>
-            <?php if ($validator->getFieldErrors()): ?>Bitte überprüfe die markierten Eingaben.<?php endif; ?>
+            <?php foreach (array_diff_key($validator->getFieldErrors(), ['label' => true]) as $error): ?>
+            <div><?= e($error) ?></div>
+            <?php endforeach; ?>
+            <?php if ($validator->hasFieldError('label')): ?>Bitte überprüfe die markierten Eingaben.<?php endif; ?>
         </div>
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code</label>
-                <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="16" autocomplete="off"
-                       placeholder="z.B. delivery"<?= $isNew ? ' required' : ' readonly' ?>
-                       aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
-                <?= raw($fieldError('code')) ?>
-            </div>
-            <div class="be-form__field" data-z77-field-wrapper>
                 <label>Bezeichnung</label>
                 <input type="text" name="label" value="<?= e($entry->getLabel()) ?>" maxlength="80" required autocomplete="off"
-                       placeholder="z.B. Lieferadresse"
+                       placeholder="z.B. Lager Ost"
                        aria-invalid="<?= $validator->hasFieldError('label') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('label')) ?>
             </div>

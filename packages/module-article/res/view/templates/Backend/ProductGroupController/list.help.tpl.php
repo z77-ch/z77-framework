@@ -8,7 +8,7 @@
 <h3>Warengruppen</h3>
 <p>Der Baum der Warengruppen, in die jeder Artikel eingeordnet ist: Warengruppe anlegen, Untergruppe anlegen, Gruppe verschieben oder deaktivieren, Artikel einer Gruppe anzeigen.</p>
 <ul>
-    <li><strong>+ Warengruppe</strong> legt eine Gruppe auf der obersten Ebene an; das Ordner-Symbol rechts in einer Zeile legt darunter eine <strong>Untergruppe</strong> an.</li>
+    <li><strong>+ Warengruppe</strong> legt eine Gruppe auf der obersten Ebene an (jeder Artikel hängt in genau einer); das Ordner-Symbol rechts in einer Zeile legt darunter eine <strong>Untergruppe</strong> an.</li>
     <li><strong>⋮</strong> öffnet die Gruppe: Name, übergeordnete Gruppe (eine andere Wahl verschiebt sie samt Untergruppen und Artikeln), Vorgaben für MWST-Code und Ertragskonto neuer Artikel, <strong>Löschen …</strong> einer leeren Gruppe.</li>
     <li>Der Schalter <strong>Aktiv</strong> nimmt eine Gruppe aus der Auswahl für Artikel; Artikel, die darin hängen, bleiben.</li>
     <li><strong>Vorgabe …</strong> in einer Zeile nennt MWST-Code und Ertragskonto, die neue Artikel dieser Gruppe übernehmen.</li>

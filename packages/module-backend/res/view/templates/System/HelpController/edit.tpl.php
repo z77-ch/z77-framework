@@ -54,7 +54,6 @@ $winAttr = $window
                 <label for="help-addition-text">Ergänzung</label>
                 <textarea id="help-addition-text" name="addition" rows="14" maxlength="<?= (int) $maxChars ?>" aria-invalid="<?= $invalid ? 'true' : 'false' ?>" autofocus><?= e($text) ?></textarea>
                 <?php if ($invalid): ?><small class="be-form__field-error" data-z77-field-error><?= e($error) ?></small><?php endif; ?>
-                <small class="be-form__hint">Steht in der Hilfe unter «Ergänzung» und gehört zum Wissen des KI-Assistenten. Nur Text, eine Leerzeile beginnt einen neuen Absatz. Leer speichern entfernt die Ergänzung.</small>
             </div>
         </div>
     </form>

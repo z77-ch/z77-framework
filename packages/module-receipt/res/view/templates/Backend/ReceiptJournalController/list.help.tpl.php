@@ -11,7 +11,7 @@
 <p>Jeder Beleg bringt vom Handy Foto, Betrag, Datum, Text — und, wenn dort gewählt, die Vorlage (Soll und MWST) und «Bezahlt mit» (Haben). In der Buchhaltung steht er <strong>noch nicht</strong>. Lieferantenrechnungen als PDF gehören nicht hierher, sondern ins Kreditorenjournal (in Arbeit, folgt).</p>
 <h4>Im Journal und Verbuchte Journale</h4>
 <ul>
-    <li><strong>Im Journal</strong> — die erfassten, noch nicht verbuchten Belege, nach Datum. Oben steht, wie viele es sind und was sie zusammen ausmachen — oder rot, welche Belege so nicht verbucht werden können. Unten die Summen je MWST-Code (die MWST ist im Betrag enthalten und wird herausgerechnet).</li>
+    <li><strong>Im Journal</strong> — die erfassten, noch nicht verbuchten Belege, nach Datum. Ein Beleg, der mit dem Handy erfasst wird, erscheint hier, bis das Journal verbucht ist; ist die Liste leer, wartet keiner. Oben steht, wie viele es sind und was sie zusammen ausmachen — oder rot, welche Belege so nicht verbucht werden können. Unten die Summen je MWST-Code (die MWST ist im Betrag enthalten und wird herausgerechnet).</li>
     <li><strong>Verbuchte Journale</strong> — jedes «Journal verbuchen» mit Datum, wer, wie viele Belege und Total.</li>
 </ul>
 <p>Das Zeichen am Zeilenanfang öffnet den Beleg im Fenster: links das Foto, rechts die Felder. <strong>vollständig</strong> heisst: Soll, Haben, die MWST-Entscheidung (ein Code oder «ohne MWST») und ein Text sind gesetzt. <strong>Konten fehlen</strong> (oder <strong>Text fehlt</strong>, wenn nur der Text fehlt) heisst: mindestens eines davon fehlt noch — im Fenster ist es mit «— fehlt» markiert.</p>

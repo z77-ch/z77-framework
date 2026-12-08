@@ -672,7 +672,8 @@ echo "G. List limit (contactConfig contactListLimit)\n";
 $wireDi();
 check('G1 the package config carries contactListLimit = 200 (the constant)', DI::getModuleManager()->getModuleConfig('contact')?->get('contactListLimit') === 200 && ContactService::DEFAULT_LIST_LIMIT === 200);
 check('G2 listLimit() reads the package default', ContactService::listLimit() === 200);
-check('G3 the trait has no hard-coded limit left and asks listLimit()', !str_contains($traitSource, 'CONTACT_LIST_LIMIT') && str_contains($traitSource, 'ContactService::listLimit()'));
+check('G3 the trait has no hard-coded limit and no longer reads listLimit(): since ui-patterns K1 the contact list PAGES (ContactListing, 50 per page); listLimit() stays for the debtor profile list',
+    !str_contains($traitSource, 'CONTACT_LIST_LIMIT') && !str_contains($traitSource, 'ContactService::listLimit()') && str_contains($traitSource, 'ContactListing::definition('));
 /** DI with a ModuleManager whose contact config is exactly $config (the project's override copy). */
 $withContactConfig = static function (array $config): void {
     $mm = new class extends ModuleManager {
@@ -964,6 +965,240 @@ check('J17 the write side is ContactGroupService alone: ContactService has no gr
     && !array_key_exists('groups', (new Contact())->mapToArray()));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
 check('J18 diff after the group writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'));
+
+// ── K7. Adresstypen: a standard list, the code made from the label (ui-patterns-bauplan K7) ─
+
+echo "K7. Address types: the code made from the label, the standard list (ui-patterns K7, owner 2026-12-08)\n";
+$kEm     = $wireDi();
+$kMaster = new AddressTypeMasterData($kEm);
+$kTypes  = $kEm->getRepository(AddressType::class);
+check('K7-1 codeFor(): the label through Naming::toSlug() in lower case — «Lager Ost» → lager-ost, «Büro» → buero (umlaut transliterated), «UBS Depot» → ubs-depot (no hyphen per capital)',
+    $kMaster->codeFor('Lager Ost') === 'lager-ost' && $kMaster->codeFor('Büro') === 'buero' && $kMaster->codeFor('UBS Depot') === 'ubs-depot'
+    && $kMaster->codeFor('  Zürich – Nord!  ') === 'zuerich-nord');
+check('K7-2 … cut to 16 characters, no trailing hyphen: «Lieferadresse Zürich Nord» → lieferadresse-zu; «Abholstelle Ost Nord» → abholstelle-ost (the cut fell on a hyphen)',
+    $kMaster->codeFor('Lieferadresse Zürich Nord') === 'lieferadresse-zu' && $kMaster->codeFor('Abholstelle Ost Nord') === 'abholstelle-ost');
+check('K7-3 … a slug that does not start with a letter, or is shorter than two, gets «typ-» before it; a label without a letter or digit is «typ»',
+    $kMaster->codeFor('2. Lager') === 'typ-2-lager' && $kMaster->codeFor('A') === 'typ-a' && $kMaster->codeFor('–') === 'typ' && $kMaster->codeFor('') === 'typ');
+check('K7-4 … a code in use (active or not) gets -2: «Newsletter» → newsletter-2 (seed), «Regional» → regional-2 (the deactivated seed row counts too)',
+    $kMaster->codeFor('Newsletter') === 'newsletter-2' && $kMaster->codeFor('Regional') === 'regional-2');
+$kFirst = new AddressType(['label' => 'Lager Ost']);
+$kMaster->assignCode($kFirst);
+$kFirstValid = (new AddressTypeValidator($kFirst, $kTypes))->isValid();
+$kMaster->save($kFirst);
+$kSecond = new AddressType(['label' => 'Lager Ost']);
+$kMaster->save($kSecond);                                   // save() makes the code too (a script path)
+$kThird = new AddressType(['label' => 'Lager Ost']);
+$kMaster->assignCode($kThird);
+$kLong1 = new AddressType(['label' => 'Lieferadresse Zürich Nord']);
+$kMaster->save($kLong1);
+$kLong2 = new AddressType(['label' => 'Lieferadresse Zürich Süd']);
+$kMaster->assignCode($kLong2);
+check('K7-5 a collision counts up: the second «Lager Ost» → lager-ost-2, the third → lager-ost-3; a cut code that collides keeps the 16: lieferadresse-zu → lieferadresse-2',
+    $kFirst->getCode() === 'lager-ost' && $kSecond->getCode() === 'lager-ost-2' && $kThird->getCode() === 'lager-ost-3'
+    && $kLong1->getCode() === 'lieferadresse-zu' && $kLong2->getCode() === 'lieferadresse-2');
+check('K7-6 every made code passes the validator with its repository (format and uniqueness)',
+    $kFirstValid && (new AddressTypeValidator($kThird, $wireDi()->getRepository(AddressType::class)))->isValid()
+    && (new AddressTypeValidator($kLong2, $wireDi()->getRepository(AddressType::class)))->isValid()
+    && array_reduce(['Büro', '2. Lager', 'A', '–', 'Lieferadresse Zürich Nord'], fn($ok, $l) => $ok && (new AddressTypeValidator(new AddressType(['code' => $kMaster->codeFor($l), 'label' => $l]), $kTypes))->isValid(), true));
+$kKeep = new AddressType(['code' => 'eigener-code', 'label' => 'Lager Ost']);
+$kMaster->assignCode($kKeep);
+$kStored = $wireDi()->getRepository(AddressType::class)->findByCode('lager-ost');
+$kStoredCode = $kStored->getCode();
+(new AddressTypeMasterData($wireDi()))->assignCode($kStored);
+check('K7-7 assignCode() leaves a given code (a seed, a script) and a STORED type alone — an existing code never changes',
+    $kKeep->getCode() === 'eigener-code' && $kStored->getCode() === $kStoredCode);
+$kEmR    = $wireDi();
+$kRename = $kEmR->getRepository(AddressType::class)->findByCode('lager-ost');
+$kRename->setLabel('Lager Bern');
+(new AddressTypeMasterData($kEmR))->save($kRename);
+check('K7-8 renaming «Lager Ost» → «Lager Bern» keeps the code lager-ost (no new type, no new code)',
+    $wireDi()->getRepository(AddressType::class)->findByCode('lager-ost')?->getLabel() === 'Lager Bern'
+    && $wireDi()->getRepository(AddressType::class)->findByCode('lager-bern') === null);
+
+$kListing = \Z77\Module\Contact\Ui\AddressTypeListing::class;
+$kDef     = $kListing::definition();
+$kAll  = $wireDi()->getRepository(AddressType::class)->allInOrder();
+$kRows = static fn(array $query): array => array_map(fn(AddressType $t) => $t->getCode(), $kListing::apply($kAll, $kDef->read($query)));
+$kHeads = array_map(fn($c) => $c->isSlot() ? '·' : $c->label, $kDef->columns());
+check('K7-9 the list after the table rule: Aktiv · (pencil) · Bezeichnung · Adressen — no Code column; Bezeichnung searches and sorts, the default sort; the filter extra «active» starts on «active»',
+    $kHeads === ['Aktiv', '·', 'Bezeichnung', 'Adressen'] && $kDef->column('f_label')->isSortable() && $kDef->defaultSort === 'label'
+    && $kDef->extraDefault('active') === 'active' && $kDef->extras()['active'] === ['active', 'inactive', 'all']);
+$kLabels = array_map(fn(AddressType $t) => mb_strtolower($t->getLabel()), $kListing::apply($kAll, $kDef->read(['active' => 'all'])));
+$kSorted = $kLabels;
+sort($kSorted);
+check('K7-10 apply(): «Aktive» hides the deactivated «regional», «Inaktive» shows only it, «Alle» both; an unknown value falls back to «Aktive»; sorted by label A–Z (descending on request)',
+    !in_array('regional', $kRows([]), true) && $kRows(['active' => 'inactive']) === ['regional'] && count($kRows(['active' => 'all'])) === count($kAll)
+    && $kRows(['active' => 'bogus']) === $kRows([]) && $kLabels === $kSorted
+    && $kRows(['active' => 'all', 'dir' => 'desc']) === array_reverse($kRows(['active' => 'all'])));
+check('K7-11 the column search «Bezeichnung»: a part, case-insensitive («LAGER» finds «Lager Bern» and «Lager Ost», in label order); combined with the filter («Filiale» only under «Alle»)',
+    $kRows(['f_label' => 'LAGER']) === ['lager-ost', 'lager-ost-2']
+    && $kRows(['f_label' => 'filiale', 'active' => 'all']) === ['regional'] && $kRows(['f_label' => 'filiale']) === []);
+$kNew = new AddressType(['code' => 'zz', 'label' => 'Kurier']);
+(fn() => $this->id = 999)->call($kNew);
+check('K7-12 nextAfter(): a new row is inserted before the next ACTIVE type by label («Kurier» before «Lager Bern»), none after the last',
+    $kListing::nextAfter($kNew, $kAll)?->getCode() === 'lager-ost'
+    && $kListing::nextAfter((function () { $t = new AddressType(['code' => 'zzz', 'label' => 'Zzz']); (fn() => $this->id = 998)->call($t); return $t; })(), $kAll) === null);
+
+$kTpl   = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/AddressTypeController/';
+$kRow   = file_get_contents($kTpl . '_row.tpl.php');
+$kEdit  = file_get_contents($kTpl . 'edit.tpl.php');
+$kList  = file_get_contents($kTpl . 'listAction.tpl.php');
+$kHelp  = file_get_contents($kTpl . 'list.help.tpl.php');
+$kBar   = file_get_contents($kTpl . 'toolbar.tpl.php');
+$kTrait = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/AddressTypeControllerTrait.php');
+check('K7-13 the row: switch, then the pencil (one action → its icon, opens the edit dialog), then the label as <label for> of its search, then the count; the code is not shown; no ⋮, no tree row',
+    strpos($kRow, 'data-fetch-toggle=') < strpos($kRow, '#icon-edit') && strpos($kRow, '#icon-edit') < strpos($kRow, "inputId('f_label')")
+    && str_contains($kRow, '/edit?id=') && str_contains($kRow, 'data-entity="addressType:')
+    && !str_contains($kRow, 'getCode()') && !str_contains($kRow, '<code>') && !str_contains($kRow, '⋮') && !str_contains($kRow, 'be-tree'));
+check('K7-14 the dialog asks for no code (no field, no «z.B. delivery»); the list is a standard list (listReset, listFind, listHead, pager) in a fetch region, no search field; the toolbar carries the filter «active» (the shared listFilter since K1)',
+    !str_contains($kEdit, 'name="code"') && !str_contains($kEdit, 'z.B. delivery') && !str_contains($kEdit, '>Code<') && str_contains($kEdit, 'name="label"')
+    && str_contains($kList, "partial('partials/listReset'") && str_contains($kList, "partial('partials/listFind'") && str_contains($kList, "partial('partials/listHead'")
+    && str_contains($kList, "partial('partials/pager'") && str_contains($kList, 'data-fetch-region=') && !str_contains($kList, 'be-tree') && !str_contains($kList, 'type="search"')
+    && str_contains($kBar, "partial('partials/listFilter'") && str_contains($kBar, "'key' => 'active'") && str_contains($kTrait, "addPartials('toolbar', 'Backend/AddressTypeController'"));
+check('K7-15 the trait never takes a code from the request (unset before mapping) and makes it before the validator; the «Code ist fix» refusal is gone with the field',
+    str_contains($kTrait, "unset(\$body['code'])") && strpos($kTrait, "unset(\$body['code'])") < strpos($kTrait, '->mapFromArray(')
+    && strpos($kTrait, '->assignCode($type)') < strpos($kTrait, 'new AddressTypeValidator($type, $this->addressTypeRepo())')
+    && !str_contains($kTrait, 'AddressTypeCodeChangedException') && !str_contains($kTrait, 'nach dem Anlegen fix'));
+check('K7-16 the help: the «Code» section says what the code is (made from the label, lager-ost, fixed) — no input rules («2–16 Zeichen»), no ⋮; «Stift» and «Aktive ▾» named',
+    !str_contains($kHelp, '2–16 Zeichen') && !str_contains($kHelp, '⋮') && !str_contains($kHelp, 'z.B. Code')
+    && str_contains($kHelp, 'data-help-field="code"') && str_contains($kHelp, '<code>lager-ost</code>') && str_contains($kHelp, 'bleibt er fix')
+    && str_contains($kHelp, '<strong>Stift</strong>') && str_contains($kHelp, '<strong>Aktive ▾</strong>') && str_contains($kHelp, 'data-help-field="label"'));
+
+// ── K1. Kontakte as a standard list; the filters «Aktive» and «Rolle» (ui-patterns-bauplan K1) ─
+
+echo "K1. The contact list as a standard list, the filters «Aktive ▾» / «Rolle ▾» (ui-patterns K1, owner 2026-12-08)\n";
+$k1Em  = $wireDi();
+$k1Svc = new ContactService($k1Em);
+$k1Addr = static fn(string $name, string $zip, string $city): Address => new Address(['name' => $name, 'street' => 'Weg', 'house_no' => '1', 'zip' => $zip, 'city' => $city, 'country' => 'CH']);
+$k1Alpha = new Contact(['kind' => 'organisation', 'company' => 'K1 Alpha AG', 'first_name' => 'Hans', 'last_name' => 'Muster', 'language' => 'de', 'email' => 'alpha@k1-muster.ch', 'phone' => '061 111 11 11']);
+$k1Alpha->addAddress(new ContactAddress($k1Alpha, 'main', $k1Addr('K1 Alpha AG', '4051', 'Basel')));
+$k1Beta = new Contact(['kind' => 'organisation', 'company' => 'K1 Beta GmbH', 'language' => 'de', 'email' => 'beta@k1-muster.ch']);
+// The invoice address in Basel comes FIRST in link order — «Ort» is the MAIN address (Zürich).
+$k1Beta->addAddress(new ContactAddress($k1Beta, 'invoice', $k1Addr('K1 Beta GmbH', '4001', 'Basel')));
+$k1Beta->addAddress(new ContactAddress($k1Beta, 'main', $k1Addr('K1 Beta GmbH', '8001', 'Zürich')));
+$k1Delta = new Contact(['kind' => 'organisation', 'company' => 'K1 Delta AG', 'language' => 'de', 'phone' => '044 999 00 00']);
+$k1Gamma = new Contact(['kind' => 'person', 'first_name' => 'Lea', 'last_name' => 'K1 Gamma', 'company' => 'Atelier Rot', 'language' => 'de']);
+$k1Gamma->addAddress(new ContactAddress($k1Gamma, 'main', $k1Addr('K1 Gamma', '4057', 'Basel')));
+foreach ([$k1Alpha, $k1Beta, $k1Delta, $k1Gamma] as $k1c) { $k1Svc->save($k1c); }
+$k1Svc->setActive($k1Gamma, false);
+$k1Ids  = ['alpha' => (int) $k1Alpha->getId(), 'beta' => (int) $k1Beta->getId(), 'delta' => (int) $k1Delta->getId(), 'gamma' => (int) $k1Gamma->getId()];
+$k1Name = array_flip($k1Ids);
+$k1Repo = $wireDi()->getRepository(Contact::class);
+$k1Def  = \Z77\Module\Contact\Ui\ContactListing::definition(['probe']);
+/** The contacts a query finds (always narrowed to the K1 contacts by name unless f_name is given), as short names. */
+$k1Find = static function (array $query, ?array $only = null, array $except = []) use ($k1Repo, $k1Def, $k1Name): array {
+    $search = \Z77\Module\Contact\Ui\ContactListing::search($k1Def->read($query + ['f_name' => 'K1']), $only, $except);
+    return array_map(static fn(Contact $c): string => $k1Name[(int) $c->getId()] ?? '?', $k1Repo->findBySearch($search, 0, 50));
+};
+$k1Count = static fn(array $query, ?array $only = null, array $except = []): int => $k1Repo->countBySearch(\Z77\Module\Contact\Ui\ContactListing::search($k1Def->read($query + ['f_name' => 'K1']), $only, $except));
+$k1Heads = array_map(fn($c) => $c->isSlot() ? '·' : $c->label, $k1Def->columns());
+check('K1-1 the list after the table rule: Aktiv · (⋮) · Name · Ort · E-Mail · Telefon; every data column searches, only Name sorts (Ort NOT — open point 7), the default sort; 50 per page; Telefon drops first, E-Mail next',
+    $k1Heads === ['Aktiv', '·', 'Name', 'Ort', 'E-Mail', 'Telefon']
+    && $k1Def->searchKeys() === ['f_name', 'f_city', 'f_email', 'f_phone'] && $k1Def->sorts() === ['name'] && $k1Def->defaultSort === 'name'
+    && !$k1Def->column('f_city')->isSortable() && $k1Def->pageSize === 50
+    && $k1Def->column('f_phone')->priority === '3' && $k1Def->column('f_email')->priority === '2' && $k1Def->column('f_city')->priority === null);
+check('K1-2 the extras: «active» = active (default) · inactive · all; «role» = \'\' (all, default) · every listing role · «_none» (a value no role key can take); without a role only \'\' and «_none»',
+    $k1Def->extras()['active'] === ['active', 'inactive', 'all'] && $k1Def->extraDefault('active') === 'active'
+    && $k1Def->extras()['role'] === ['', 'probe', '_none'] && $k1Def->extraDefault('role') === ''
+    && \Z77\Module\Contact\Ui\ContactListing::definition()->extras()['role'] === ['', '_none']
+    && preg_match(\Z77\Module\Contact\Roles\ContactRoles::KEY_PATTERN, \Z77\Module\Contact\Ui\ContactListing::NO_ROLE) === 0
+    && $k1Def->read(['role' => 'nope'])->extra('role') === '' && $k1Def->read(['active' => 'bogus'])->extra('active') === 'active');
+check('K1-3 the active filter: «Aktive» (default) hides the deactivated Gamma, «Inaktive» shows only it, «Alle» all four — sorted by the shown name (company / last name), descending on request; the count follows',
+    $k1Find([]) === ['alpha', 'beta', 'delta'] && $k1Count([]) === 3
+    && $k1Find(['active' => 'inactive']) === ['gamma'] && $k1Count(['active' => 'inactive']) === 1
+    && $k1Find(['active' => 'all']) === ['alpha', 'beta', 'delta', 'gamma'] && $k1Count(['active' => 'all']) === 4
+    && $k1Find(['active' => 'all', 'dir' => 'desc']) === ['gamma', 'delta', 'beta', 'alpha']);
+check('K1-4 the column «Name»: company, last or first name, the person in either order («Hans Muster», «muster hans» find Alpha by its contact person); «Beta» finds Beta',
+    $k1Find(['f_name' => 'Hans Muster']) === ['alpha'] && $k1Find(['f_name' => 'muster hans']) === ['alpha'] && $k1Find(['f_name' => 'k1 beta']) === ['beta']
+    && $k1Find(['f_name' => 'Lea K1 Gamma', 'active' => 'all']) === ['gamma']);
+check('K1-5 the column «Ort» searches the MAIN address — town, zip or «zip town»: «Basel» finds Alpha (and the inactive Gamma under «Alle»), NOT Beta (its Basel address is the invoice one); «8001 Zürich» finds Beta; a contact without address is never found by town',
+    $k1Find(['f_city' => 'Basel']) === ['alpha'] && $k1Find(['f_city' => 'basel', 'active' => 'all']) === ['alpha', 'gamma']
+    && $k1Find(['f_city' => '4051']) === ['alpha'] && $k1Find(['f_city' => '8001 Zürich']) === ['beta'] && $k1Find(['f_city' => '4001']) === []);
+check('K1-6 the columns «E-Mail» and «Telefon» search the contact\'s own e-mail / phone; the columns AND together; LIKE wildcards stay literal',
+    $k1Find(['f_email' => 'beta@k1']) === ['beta'] && $k1Find(['f_phone' => '999']) === ['delta'] && $k1Find(['f_phone' => '061 111']) === ['alpha']
+    && $k1Find(['f_city' => 'Basel', 'f_email' => 'beta']) === [] && $k1Find(['f_email' => '%']) === [] && $k1Find(['f_email' => '_']) === []);
+$k1Role = static fn(array $ids, string $label): object => new class($ids, $label) implements \Z77\Module\Contact\Roles\ContactRoleInterface, \Z77\Module\Contact\Roles\ListsContacts {
+    public function __construct(private array $ids, private string $text) {}
+    public function label(): string { return $this->text; }
+    public function state(Contact $contact): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(in_array($contact->getId(), $this->ids, true)); }
+    public function stateForNew(): \Z77\Module\Contact\Roles\ContactRoleState { return new \Z77\Module\Contact\Roles\ContactRoleState(false); }
+    public function switchOn(Contact $contact): void {}
+    public function switchOff(Contact $contact): void {}
+    public function contactIds(): array { return $this->ids; }
+    public function provesCustomer(): bool { return true; }
+};
+$k1Roles = ['probe' => $k1Role([$k1Ids['alpha'], $k1Ids['gamma']], 'Probe'), 'other' => $k1Role([$k1Ids['delta']], 'Andere')];
+$k1Host  = new class { use ContactControllerTrait; };
+$k1Ids4  = (new \ReflectionMethod($k1Host, 'roleFilterIds'))->invoke(null, 'probe', $k1Roles);
+$k1None  = (new \ReflectionMethod($k1Host, 'roleFilterIds'))->invoke(null, '_none', $k1Roles);
+$k1All   = (new \ReflectionMethod($k1Host, 'roleFilterIds'))->invoke(null, '', $k1Roles);
+check('K1-7 the role filter (a stub role listing Alpha + Gamma, another listing Delta): a role → only its holders (id IN), «ohne Rolle» → none of ANY listing role\'s holders (id NOT IN), «Alle» → not narrowed; a role holding nobody → nothing, count 0',
+    $k1Ids4 === [[$k1Ids['alpha'], $k1Ids['gamma']], []] && $k1All === [null, []]
+    && $k1None[0] === null && array_values(array_diff([$k1Ids['alpha'], $k1Ids['gamma'], $k1Ids['delta']], $k1None[1])) === [] && count($k1None[1]) === 3
+    && $k1Find([], $k1Ids4[0]) === ['alpha'] && $k1Find(['active' => 'all'], $k1Ids4[0]) === ['alpha', 'gamma']
+    && $k1Find(['active' => 'all'], null, $k1None[1]) === ['beta'] && $k1Count(['active' => 'all'], null, $k1None[1]) === 1
+    && $k1Find([], []) === [] && $k1Count([], []) === 0);
+check('K1-8 the options of «Rolle ▾»: «Alle», each listing role by its label (singular — open point 1), «ohne Rolle»; none without a listing role (the filter is not shown)',
+    \Z77\Module\Contact\Ui\ContactListing::roleOptions(['probe' => 'Probe', 'other' => 'Andere']) === ['' => 'Alle', 'probe' => 'Probe', 'other' => 'Andere', '_none' => 'ohne Rolle']
+    && \Z77\Module\Contact\Ui\ContactListing::roleOptions([]) === []
+    && throws(fn() => new \Z77\Module\Contact\Repositories\ContactSearch(sort: 'city'), \InvalidArgumentException::class)
+    && throws(fn() => new \Z77\Module\Contact\Repositories\ContactSearch(active: 'bogus'), \InvalidArgumentException::class));
+$k1Links = $wireDi()->getRepository(ContactAddress::class);
+$k1Read  = $wireDi()->getRepository(Contact::class);
+check('K1-9 the cells: Name = the company with the contact person beside it (an organisation), «Last First» with the company beside it (a person); Ort = zip and town of the first MAIN address (not the invoice one listed first), \'\' without',
+    \Z77\Module\Contact\Ui\ContactListing::nameParts($k1Read->find($k1Ids['alpha'])) === ['K1 Alpha AG', 'Muster Hans']
+    && \Z77\Module\Contact\Ui\ContactListing::nameParts($k1Read->find($k1Ids['gamma'])) === ['K1 Gamma Lea', 'Atelier Rot']
+    && \Z77\Module\Contact\Ui\ContactListing::nameParts($k1Read->find($k1Ids['delta'])) === ['K1 Delta AG', '']
+    && \Z77\Module\Contact\Ui\ContactListing::place($k1Links->findByContact($k1Read->find($k1Ids['beta']))) === '8001 Zürich'
+    && \Z77\Module\Contact\Ui\ContactListing::place([]) === '');
+
+$k1Tpl    = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/';
+$k1Row    = file_get_contents($k1Tpl . '_row.tpl.php');
+$k1List   = file_get_contents($k1Tpl . 'listAction.tpl.php');
+$k1Bar    = file_get_contents($k1Tpl . 'toolbar.tpl.php');
+$k1Help   = file_get_contents($k1Tpl . 'list.help.tpl.php');
+$k1Host2  = (string) @file_get_contents(__DIR__ . '/../packages/module-backend/res/view/templates/Contact/ContactController/list.hc2.tpl.php');
+$k1Filter = file_get_contents(__DIR__ . '/../packages/kernel/shared/res/view/templates/partials/listFilter.tpl.php');
+check('K1-10 the row: the switch in a LEFT leading cell (be-list__cell--switch, aria-label «Aktiv: …»), then ⋮ (the «Aktionen» dialog until K3 — form-actions), then Name (be-list__cell--name) · Ort · E-Mail · Telefon, each a <label for> of its column search; no tree row',
+    str_contains($k1Row, 'be-list__cell be-list__cell--switch') && strpos($k1Row, 'be-list__cell--switch') < strpos($k1Row, 'data-fetch-toggle=')
+    && str_contains($k1Row, "e('Aktiv: '") && strpos($k1Row, 'data-fetch-toggle=') < strpos($k1Row, '/actions?id=')
+    && strpos($k1Row, '/actions?id=') < strpos($k1Row, "inputId('f_name')") && strpos($k1Row, "inputId('f_name')") < strpos($k1Row, "inputId('f_city')")
+    && strpos($k1Row, "inputId('f_city')") < strpos($k1Row, "inputId('f_email')") && strpos($k1Row, "inputId('f_email')") < strpos($k1Row, "inputId('f_phone')")
+    && str_contains($k1Row, 'be-list__cell be-list__cell--name') && str_contains($k1Row, 'data-entity="contact:')
+    && !str_contains($k1Row, 'be-tree__node') && !str_contains($k1Row, 'be-list__cell--actions'));
+check('K1-11 the list is a standard list (listReset, listFind, listHead, pager) in a fetch region, the table states its active filter (data-active-filter); no search field, no ?q= in the list, the toolbar or the host; the trait reads no `q` any more',
+    str_contains($k1List, "partial('partials/listReset'") && str_contains($k1List, "partial('partials/listFind'") && str_contains($k1List, "partial('partials/listHead'")
+    && str_contains($k1List, "partial('partials/pager'") && str_contains($k1List, 'data-fetch-region=') && str_contains($k1List, 'data-active-filter="<?= e($filter) ?>"')
+    && str_contains($k1List, 'data-entity-list="contact"') && !str_contains($k1List, 'be-tree')
+    && !str_contains($k1List . $k1Bar . $k1Host2, 'type="search"') && !str_contains($k1List . $k1Bar . $k1Host2, 'name="q"')
+    && !str_contains($traitSource, "getGetParameter('q')") && str_contains($traitSource, 'countBySearch(') && str_contains($traitSource, 'findBySearch('));
+check('K1-12 the toolbar: «Aktive ▾» and «Rolle ▾» through the shared partials/listFilter (keys active / role, «Rolle» only with options); the backend hc2 slot gets it from the trait (no backend host file); a new contact is inserted under the list\'s head',
+    str_contains($k1Bar, "partial('partials/listFilter'") && str_contains($k1Bar, "'key' => 'active'") && str_contains($k1Bar, "'key' => 'role'")
+    && str_contains($k1Bar, "(\$roleOptions ?? []) !== []") && $k1Host2 === '' && str_contains($traitSource, "addPartials('toolbar', 'Backend/ContactController', self::CONTACT_NS, 'hc2')")
+    && str_contains($traitSource, "insertRow('contact', \$this->contactRowHtml(\$contact), 'after', '', FetchResponse::listTarget('contact') . ' > .be-list__head')"));
+check('K1-13 the shared filter (Z77\\Shared partials/listFilter, Rule 9): links over a list extra through the tree picker with a FLAT node list — ListState::query(), the extra\'s default as «all», no <select>, no <form>, no script of its own',
+    str_contains($k1Filter, "partial('partials/treePicker'") && str_contains($k1Filter, '$state->query([$key =>') && str_contains($k1Filter, "'parent' => null")
+    && str_contains($k1Filter, 'extraDefault($key)') && !str_contains($k1Filter, '<select') && !str_contains($k1Filter, '<form') && !str_contains($k1Filter, '<script'));
+$k1Scss = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_list.scss');
+$k1Css  = file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+check('K1-14 LIST-INACTIVE-STRIKE-001 (owner 2026-12-08): an inactive row strikes its NAME cell (a class, not :first-of-type); under data-active-filter="inactive" nothing is muted or struck (v2 and v1); the switch cell is a left leading cell — in the SCSS source and the built base.css',
+    str_contains($k1Scss, '.be-list__row--inactive .be-list__cell--name { text-decoration: line-through; }') && !str_contains($k1Scss, ':first-of-type { text-decoration')
+    && str_contains($k1Scss, '[data-active-filter="inactive"] .be-list__row--inactive .be-list__cell { opacity: 1; }')
+    && str_contains($k1Scss, '[data-active-filter="inactive"] .be-tree__node--inactive') && str_contains($k1Scss, '.be-list__cell--switch {')
+    && str_contains($k1Css, '.be-list__row--inactive .be-list__cell--name{text-decoration:line-through}') && !str_contains($k1Css, ':first-of-type{text-decoration:line-through}')
+    && str_contains($k1Css, '[data-active-filter=inactive] .be-list__row--inactive .be-list__cell--name{text-decoration:none}'));
+$k1TypeRow  = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/AddressTypeController/_row.tpl.php');
+$k1TypeList = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/AddressTypeController/listAction.tpl.php');
+$k1TypeBar  = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/AddressTypeController/toolbar.tpl.php');
+$k1Article  = file_get_contents(__DIR__ . '/../packages/module-article/res/view/templates/Backend/ArticleController/_row.tpl.php');
+check('K1-15 the address types follow: the switch in the left leading cell, «Bezeichnung» named as the name cell, the table states its filter, the toolbar is the shared filter (K7\'s interim GET form with «Anzeigen» gone); the article list names «Bezeichnung», not «Nr.» / «Warengruppe»',
+    str_contains($k1TypeRow, 'be-list__cell be-list__cell--switch') && !str_contains($k1TypeRow, 'be-list__cell--actions') && str_contains($k1TypeRow, 'be-list__cell be-list__cell--name')
+    && str_contains($k1TypeList, 'data-active-filter=') && !str_contains($k1TypeBar, '<form') && !str_contains($k1TypeBar, 'Anzeigen') && !str_contains($k1TypeBar, 'INTERIM')
+    && preg_match('~class="be-list__cell be-list__cell--name" for="<\?= e\(\$definition->inputId\(\'f_name\'\)\) \?>"~', $k1Article) === 1);
+check('K1-16 the help: the list paragraph names the columns, the magnifier / a click into a cell, «Aktive ▾» and «Rolle ▾», «Zurücksetzen» keeping the filters; no search field and no 200-limit any more',
+    str_contains($k1Help, '<strong>Aktive ▾</strong>') && str_contains($k1Help, '<strong>Rolle ▾</strong>') && str_contains($k1Help, 'Lupe')
+    && str_contains($k1Help, 'ohne Rolle') && str_contains($k1Help, '<strong>Zurücksetzen</strong>')
+    && !str_contains($k1Help, 'Das Suchfeld') && !str_contains($k1Help, 'höchstens 200') && !str_contains($k1Help, 'blättert noch nicht'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

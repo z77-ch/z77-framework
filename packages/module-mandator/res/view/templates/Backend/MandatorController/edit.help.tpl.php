@@ -3,7 +3,7 @@
  * Help for the mandator page (ADR-048; a PAGE — «? Hilfe» in the top bar, F1 in a field) — a
  * general part, then one section per form field (`data-help-field` = the field's `name`;
  * the account fields are `account_` + the key in snake_case, `Mandator::accountField()`).
- * The page itself keeps only short hints. Also the KI-Assistent's knowledge (ADR-055):
+ * The page itself shows labels only (backend-screen.md §5) — every explanation is here. Also the KI-Assistent's knowledge (ADR-055):
  * «Firmenadresse ändern», «Logo», «UID», «MWST-pflichtig», «MWST-Abrechnung», «Konten für Debitoren und MWST».
  * The logo window has its own help (`logo.help`, 2026-11-20); here only the block.
  */
@@ -23,8 +23,12 @@
 <p>Freie Zeilen zwischen Name und Strasse, z.B. «Abteilung Buchhaltung» oder «c/o Muster Treuhand AG».</p>
 </section>
 <section data-help-field="street">
-<h4>Strasse, Hausnummer, PLZ, Ort, Land</h4>
-<p>Die Postadresse. Land als ISO-Code (CH, DE, …), Pflicht. Bleibt im Zahlungsziel die Adresse des Zahlungsempfängers leer, nimmt der QR-Einzahlungsschein diese Adresse.</p>
+<h4>Strasse, Hausnummer, PLZ, Ort</h4>
+<p>Die Postadresse. Bleibt im Zahlungsziel die Adresse des Zahlungsempfängers leer, nimmt der QR-Einzahlungsschein diese Adresse.</p>
+</section>
+<section data-help-field="country">
+<h4>Land</h4>
+<p>Das Land der Postadresse als ISO-Code mit zwei Buchstaben (CH, DE, …) — Pflicht.</p>
 </section>
 <section data-help-field="email">
 <h4>E-Mail, Telefon, Website</h4>
@@ -43,12 +47,12 @@
 </section>
 <section data-help-field="liable_to_vat">
 <h4>Mehrwertsteuerpflichtig</h4>
-<p>Eingeschaltet: Rechnungen, Gutschriften, Offerten und Auftragsbestätigungen werden mit MWST berechnet, verbucht und gedruckt. Ausgeschaltet: ohne MWST, und unter dem Total steht der «Hinweis ohne MWST». Eine bereits erstellte Rechnung bleibt, wie sie ist. Das Journal und das Belegjournal kennen den Schalter noch nicht — dort setzt du bei Bedarf selbst «ohne MWST».</p>
+<p>Eingeschaltet: Rechnungen, Gutschriften, Offerten und Auftragsbestätigungen werden mit MWST berechnet, verbucht und gedruckt. Ausgeschaltet: ohne MWST, und unter dem Total steht der «Hinweis ohne MWST». Eine bereits erstellte Rechnung bleibt, wie sie ist; eine Gutschrift folgt ihrer Rechnung. Das Journal und das Belegjournal kennen den Schalter noch nicht — dort setzt du bei Bedarf selbst «ohne MWST».</p>
 <p>Eingeschaltet ist die UID Pflicht, und darunter erscheinen die Felder der MWST-Abrechnung.</p>
 </section>
 <section data-help-field="vat_exempt_note">
 <h4>Hinweis ohne MWST</h4>
-<p>Der Satz unter dem Total, solange der Schalter aus ist, z.B. «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.» Bei eingeschaltetem Schalter wird er nicht gedruckt.</p>
+<p>Der Satz, der auf jeder Rechnung, Gutschrift, Offerte und Auftragsbestätigung unter dem Total gedruckt wird, solange der Schalter aus ist. Üblich: «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.» Bei eingeschaltetem Schalter wird er nicht gedruckt. Ein verbuchter Beleg behält den Text, wie er beim Erstellen lautete.</p>
 </section>
 
 <h3>MWST-Abrechnung</h3>
@@ -82,7 +86,7 @@
 </section>
 
 <h3>Konten für Debitoren, MWST und Eröffnung</h3>
-<p>Die Kontonummern, auf die die Module buchen — beim ersten Speichern mit dem KMU-Kontenrahmen vorbelegt. Neben jedem Feld: <strong>ok</strong> (das Konto existiert und ist bebuchbar), <strong>prüfen</strong> (fehlt, ist eine Gruppe oder inaktiv — eine Buchung darauf wird abgelehnt) oder <strong>ungeprüft</strong> (ohne Buchhaltungsmodul). Leer = nicht hinterlegt: erst eine Buchung, die das Konto braucht, wird mit Hinweis abgelehnt.</p>
+<p>Die Kontonummern, auf die Debitoren, MWST, die Jahreseröffnung und das Bankkonto buchen — beim ersten Speichern mit dem KMU-Kontenrahmen vorbelegt. Neben jedem Feld: <strong>ok</strong> (das Konto existiert und ist bebuchbar), <strong>prüfen</strong> (fehlt, ist eine Gruppe oder inaktiv — eine Buchung darauf wird abgelehnt) oder <strong>ungeprüft</strong> (ohne Buchhaltungsmodul). Leer = nicht hinterlegt: erst eine Buchung, die das Konto braucht, wird mit Hinweis abgelehnt.</p>
 <section data-help-field="account_receivable">
 <h4>Debitoren-Sammelkonto</h4>
 <p>Die offenen Rechnungen (KMU 1100). Nur die Debitorenbuchhaltung bucht darauf; der Jahresabschluss vergleicht es mit den offenen Posten.</p>

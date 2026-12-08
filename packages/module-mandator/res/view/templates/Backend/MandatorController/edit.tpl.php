@@ -37,6 +37,11 @@
  * of the QR-bill belong to the payment target (debtor). The mandator is the
  * letterhead, the payment target is the payee.
  *
+ * Labels only (backend-screen.md §5, D7): what a field or tab is for, when it is required and
+ * what empty means — and the example values — stand in the field sections of `edit.help` (F1); no
+ * placeholder on this page (P2 exit check 3a). On the page stay the refusals, the account status
+ * and the state lines.
+ *
  * @var \Z77\Module\Mandator\Entities\Mandator $entry
  * @var bool $isNew
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -75,9 +80,9 @@ $fieldError = function (string $name) use ($validator): string {
         : '';
 };
 $invalid = static fn(string $field) => $validator->hasFieldError($field) ? 'true' : 'false';
-$text = function (string $field, string $label, string $value, int $maxlength, string $hint = '', bool $required = false) use ($fieldError, $invalid): string {
+$text = function (string $field, string $label, string $value, int $maxlength, bool $required = false) use ($fieldError, $invalid): string {
     $html  = '<div class="be-form__field" data-z77-field-wrapper>';
-    $html .= '<label for="mandator-' . e($field) . '">' . e($label) . ($hint !== '' ? ' <small>(' . e($hint) . ')</small>' : '') . '</label>';
+    $html .= '<label for="mandator-' . e($field) . '">' . e($label) . '</label>';
     $html .= '<input type="text" id="mandator-' . e($field) . '" name="' . e($field) . '" value="' . e($value) . '" maxlength="' . $maxlength . '" autocomplete="off"' . ($required ? ' required' : '') . ' aria-invalid="' . $invalid($field) . '">';
     $html .= $fieldError($field);
     $html .= '</div>';
@@ -105,12 +110,6 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
         </div>
         <?php endif; ?>
 
-        <?php if ($isNew): ?>
-        <p class="be-form__hint">Noch kein Mandant erfasst. Die Konten sind mit den Nummern des KMU-Kontenrahmens vorbelegt — beim Speichern wird der eine Datensatz angelegt.</p>
-        <?php endif; ?>
-
-        <p class="be-form__hint">Der Mandant ist der Briefkopf: was oben auf Auswertungen und Briefen steht. Bankverbindung und Zahlungsempfänger gehören zum Zahlungsziel — beides kann verschieden heissen, und das ist kein Fehler.</p>
-
         <?php /* The radios first — the panels are their later siblings (`:checked ~`). Named, so they
                  form one group (arrow keys switch); the server ignores `mandator_tab`. */ ?>
         <?php $n = 0; foreach ($mandatorTabs as $key => $label): $n++; ?>
@@ -120,14 +119,14 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
 
         <section class="be-radiotabs__panel"<?= raw($panel('briefkopf')) ?>>
         <div class="be-form__grid">
-            <?= raw($text('name', 'Name', $entry->getName(), \Z77\Module\Mandator\Entities\Mandator::NAME_LENGTH, '', true)) ?>
+            <?= raw($text('name', 'Name', $entry->getName(), \Z77\Module\Mandator\Entities\Mandator::NAME_LENGTH, true)) ?>
             <?= raw($text('address_suffix_one', 'Adresszusatz 1', $entry->getAddressSuffixOne(), \Z77\Module\Mandator\Entities\Mandator::SUFFIX_LENGTH)) ?>
             <?= raw($text('address_suffix_two', 'Adresszusatz 2', $entry->getAddressSuffixTwo(), \Z77\Module\Mandator\Entities\Mandator::SUFFIX_LENGTH)) ?>
             <?= raw($text('street', 'Strasse', $entry->getStreet(), \Z77\Module\Mandator\Entities\Mandator::STREET_LENGTH)) ?>
             <?= raw($text('house_no', 'Hausnummer', $entry->getHouseNo(), \Z77\Module\Mandator\Entities\Mandator::HOUSE_NO_LENGTH)) ?>
             <?= raw($text('zip', 'PLZ', $entry->getZip(), \Z77\Module\Mandator\Entities\Mandator::ZIP_LENGTH)) ?>
             <?= raw($text('city', 'Ort', $entry->getCity(), \Z77\Module\Mandator\Entities\Mandator::CITY_LENGTH)) ?>
-            <?= raw($text('country', 'Land', $entry->getCountry(), 2, 'ISO-Code, z.B. CH', true)) ?>
+            <?= raw($text('country', 'Land', $entry->getCountry(), 2, true)) ?>
             <?= raw($text('email', 'E-Mail', $entry->getEmail(), \Z77\Module\Mandator\Entities\Mandator::EMAIL_LENGTH)) ?>
             <?= raw($text('phone', 'Telefon', $entry->getPhone(), \Z77\Module\Mandator\Entities\Mandator::PHONE_LENGTH)) ?>
             <?= raw($text('website', 'Website', $entry->getWebsite(), \Z77\Module\Mandator\Entities\Mandator::WEBSITE_LENGTH)) ?>
@@ -172,7 +171,7 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
         <input type="hidden" name="liable_to_vat" value="0">
         <input type="checkbox" id="mandator-liable" class="be-reveal__toggle" name="liable_to_vat" value="1"<?= $entry->isLiableToVat() ? ' checked' : '' ?>>
         <div class="be-form__grid">
-            <?= raw($text('uid', 'UID', $entry->getUid(), \Z77\Module\Mandator\Entities\Mandator::UID_LENGTH + 5, 'CHE-123.456.789', $entry->isLiableToVat())) ?>
+            <?= raw($text('uid', 'UID', $entry->getUid(), \Z77\Module\Mandator\Entities\Mandator::UID_LENGTH + 5, $entry->isLiableToVat())) ?>
             <div class="be-form__field">
                 <label class="be-switch be-switch--for" for="mandator-liable">
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
@@ -181,16 +180,14 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
                 <?php /* A refusal of the posted VAT returns stands HERE when the switch was turned off (the
                          panel below is hidden then) — VatSettingsGuard, field `liable_to_vat`. */ ?>
                 <?= raw($fieldError('liable_to_vat')) ?>
-                <small class="be-form__hint">Aus: Rechnungen, Gutschriften, Offerten und Auftragsbestätigungen werden ohne MWST berechnet, verbucht und gedruckt. Eine Gutschrift folgt ihrer Rechnung.</small>
             </div>
             <?php /* The note a document without VAT prints (owner 2026-10-22) — directly under the switch it
-                     belongs to. No placeholder (the backend's rule: a grey suggestion reads as a value);
-                     the usual wording stands in the hint. */ ?>
+                     belongs to. No placeholder (a grey suggestion of a whole sentence reads as a value);
+                     the usual wording stands in the help section `vat_exempt_note`. */ ?>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="mandator-vat_exempt_note">Hinweis ohne MWST</label>
                 <input type="text" id="mandator-vat_exempt_note" name="vat_exempt_note" value="<?= e($entry->getVatExemptNote()) ?>" maxlength="<?= \Z77\Module\Mandator\Entities\Mandator::VAT_EXEMPT_NOTE_LENGTH ?>" autocomplete="off" aria-invalid="<?= $invalid('vat_exempt_note') ?>">
                 <?= raw($fieldError('vat_exempt_note')) ?>
-                <small class="be-form__hint">Wird auf jeder Rechnung, Gutschrift, Offerte und Auftragsbestätigung unter dem Total gedruckt, solange der Schalter aus ist. Üblich: «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.» Ein verbuchter Beleg behält den Text, wie er beim Erstellen lautete.</small>
             </div>
         </div>
         <?php /* The VAT return's settings (ADR-041 addendum 2026-11-24): two selects for the two axes of the
@@ -235,7 +232,9 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
         </section>
 
         <section class="be-radiotabs__panel"<?= raw($panel('konten')) ?>>
-        <p class="be-form__hint">Die Konten, auf die Debitoren, MWST, die Jahreseröffnung und das Bankkonto buchen. Leer = nicht hinterlegt; eine Buchung, die das Konto braucht, wird dann mit Hinweis abgelehnt.<?php if (!$ledgerKnown): ?> Ohne z77/module-financial werden die Nummern nicht gegen die Buchhaltung geprüft.<?php endif; ?></p>
+        <?php if (!$ledgerKnown): ?>
+        <p class="be-form__hint">Ohne z77/module-financial werden die Nummern nicht gegen die Buchhaltung geprüft.</p>
+        <?php endif; ?>
         <?= $this->partial('partials/accountDatalist', ['id' => 'mandator-accounts', 'accounts' => $accounts], 'Z77\\Module\\Mandator') ?>
         <div class="be-form__grid">
             <?php foreach ($accountKeys as $key): ?>
@@ -260,9 +259,8 @@ $text = function (string $field, string $label, string $value, int $maxlength, s
         </section>
 
         <section class="be-radiotabs__panel"<?= raw($panel('belege')) ?>>
-        <p class="be-form__hint">Womit jeder neue Auftrag und jede neue Rechnung beginnt — im Beleg änderbar. Ein Debitor mit eigenem Betreffnamen geht vor.</p>
         <div class="be-form__grid">
-            <?= raw($text('default_subject_label', 'Betreffname', $entry->getDefaultSubjectLabel(), \Z77\Module\Mandator\Entities\Mandator::SUBJECT_LABEL_LENGTH, 'z.B. Projekt, Referenz — leer = keiner')) ?>
+            <?= raw($text('default_subject_label', 'Betreffname', $entry->getDefaultSubjectLabel(), \Z77\Module\Mandator\Entities\Mandator::SUBJECT_LABEL_LENGTH)) ?>
         </div>
         </section>
 

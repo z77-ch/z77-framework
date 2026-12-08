@@ -7,6 +7,11 @@
  * (needs a human), changed (per-record opt-in, default No), new (bulk-
  * acceptable), blocked, invalid, skipped.
  *
+ * State lines only on the screen (backend-screen.md §5, hint sweep 2026-12-08): what the import
+ * does, the inbox folder and the two sources are in `list.help`. The group sentences of
+ * ImportController::GROUPS still stand under each group (a deliberate choice there, see its doc
+ * comment) — open for the owner.
+ *
  * @var array|null $planView   {sourceLabel, createdAt, summary, groups, acceptedCount}
  * @var array|null $state      raw plan-store state (null = no current plan)
  * @var string|null $staleError source/target moved — plan must be discarded
@@ -69,20 +74,12 @@ $fmt = static function (?string $iso): string {
         <div class="be-list__section-header">
             <h2 class="be-list__section-title">Quelle wählen</h2>
         </div>
-        <p class="be-list__section-hint">
-            Der Import ÜBERNIMMT Datensätze — er ersetzt nie, löscht nie, und schreibt
-            erst nach deiner Bestätigung pro Eintrag.
-        </p>
-
         <div class="be-tree be-tree--hub be-tree--lead-none">
             <div class="be-tree__node">
                 <div class="be-tree__row">
                     <span class="be-tree__toggle" aria-hidden="true"></span>
                     <span class="be-tree__name">Framework-Standarddaten</span>
-                    <span class="be-tree__url be-tree__url--text">
-                        <?= e(implode(', ', $vendorClasses)) ?> — was das installierte Framework
-                        mitliefert, verglichen mit deiner Installation
-                    </span>
+                    <span class="be-tree__url be-tree__url--text"><?= e(implode(', ', $vendorClasses)) ?></span>
                     <?php // Its «Plan berechnen» is the action cell (`list.act.tpl.php`, ADR-033
                           // rev. 2026-10-08) — the most frequent source, so no second button here. ?>
                 </div>
@@ -111,10 +108,6 @@ $fmt = static function (?string $iso): string {
             <?php endforeach; ?>
         </div>
 
-        <p class="be-list__note">
-            Eigene Datei importieren: als JSON per FTP/Explorer nach
-            <code>data/framework/import/inbox/</code> legen — sie erscheint dann hier.
-        </p>
     </div>
     <?php endif; ?>
 

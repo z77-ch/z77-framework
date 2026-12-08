@@ -18,7 +18,10 @@
     <li><strong>▶ Jetzt starten</strong> reiht den Job sofort ein; er läuft beim nächsten Durchlauf des Runners. Wartet er schon oder läuft er gerade, wird er nicht doppelt eingereiht.</li>
     <li>⋮ › <strong>Zeitplan setzen …</strong> bzw. <strong>Zeitplan ändern …</strong> öffnet den Zeitplan; leer speichern entfernt ihn.</li>
 </ul>
-<p>Zeitplan-Formen: <code>every:15m</code> (alle 15 Minuten), <code>every:2h</code>, <code>hourly@:20</code> (jede Stunde um :20), <code>daily@03:15</code>, <code>weekly@mon,03:15</code>, <code>monthly@1,06:00</code> (am 1. um 06:00).</p>
+<section data-help-field="expression">
+<h4>Zeitplan</h4>
+<p>Zeitplan-Formen: <code>every:15m</code> (alle 15 Minuten), <code>every:2h</code>, <code>hourly@:20</code> (jede Stunde um :20), <code>daily@03:15</code>, <code>weekly@mon,03:15</code>, <code>monthly@1,06:00</code> (am 1. um 06:00). Leer lassen und speichern entfernt den Zeitplan.</p>
+</section>
 <p>Einige Jobs haben ab Werk einen Zeitplan (z.B. Statistik-Verdichtung, GeoIP-Datenbank). Jobs, die Daten löschen oder E-Mails versenden, und die Backups schaltest du selbst ein.</p>
 
 <h4>Wartet und Verlauf</h4>

@@ -2,7 +2,8 @@
 /**
  * The tab «Empfänger» of the newsletter window — ONE fetch region (`newsletter-live-list`, from
  * `recipients?id=`): the source, the Art (`basis`, below «Quelle» on every newsletter —
- * newsletter-sources-bauplan stage 1; the explanation is the help's, not the screen's), the
+ * newsletter-sources-bauplan stage 1; the explanation is the help's, not the screen's — under the
+ * fields only the state lines, backend-screen.md §5), the
  * source's parameter fields (`_params`) and the live list (`_live`).
  *
  * The region FOLLOWS ITS FIELDS (F-22, owner 2026-12-05; core.js `data-fetch-region-follow`): a
@@ -63,13 +64,13 @@ $part = fn(string $name, array $context): string => $this->partial(\Z77\Module\N
         <?php endif; ?>
     </div>
     <?php if ($editable && $changed): ?>
-    <p class="be-form__hint" data-nl-unsaved>Nicht gespeichert — «Speichern» übernimmt Quelle, Art und Parameter.</p>
+    <p class="be-form__hint" data-nl-unsaved>Nicht gespeichert.</p>
     <?php endif; ?>
     <?php if ($live !== null): ?>
     <?= $part('_live', $live) ?>
     <?php elseif ($newsletter->isTemplate()): ?>
-    <p class="be-form__hint">Eine Vorlage hat keine Empfängerliste — Quelle und Parameter gehen in jeden Newsletter aus der Vorlage mit.</p>
+    <p class="be-form__hint">Eine Vorlage hat keine Empfängerliste.</p>
     <?php else: ?>
-    <p class="be-form__hint">Die Empfänger sind seit dem Versand eingefroren — wer was bekam, steht unter «Versand».</p>
+    <p class="be-form__hint">Die Empfänger sind seit dem Versand eingefroren.</p>
     <?php endif; ?>
 </div>

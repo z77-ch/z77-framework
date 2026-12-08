@@ -1,52 +1,67 @@
 <?php
 /**
- * Contacts with their typed addresses (plan §4a). One row per contact: the
- * inline switch is `active` (deactivate, never delete — documents reference
- * the contact by id), the ⋮ hub carries edit / add address / the address
- * list with edit and remove. The search (`?q=`, hc2 slot) is a plain GET
- * form; the list shows at most $limit rows and says how many match.
+ * Kontakte (plan §4a) — a STANDARD LIST (listing.md, backend-screen.md §4 «The table rule»,
+ * ui-patterns K1): the head and the search form are the kernel's partials over
+ * {@see \Z77\Module\Contact\Ui\ContactListing}, the rows are `_row` — the same partial a save or
+ * the switch answers with in place (FETCH-ROW-001). The whole list is a FETCH REGION
+ * (`contact-find-list`): sort, search and page reload only this part. The filters «Aktive ▾» and
+ * «Rolle ▾» are the toolbar's (`toolbar`); «Zurücksetzen» drops search and sort, the filters stay.
  *
- * One row = `_row` (also the in-place answer of a save, ADR-047 addendum 2026-10-10).
+ * The table states its active-state filter (`data-active-filter`, LIST-INACTIVE-STRIKE-001): under
+ * «Alle» an inactive row is muted and its name struck through, under «Inaktive» nothing is — the
+ * CSS keys on it (`_list.scss`).
  *
- * Styling: the shared backend list/tree classes only (`.be-tree--hub` row
- * anatomy, `.be-tree__url` and `.be-list__cell--muted` for secondary text,
- * `.be-list__empty`, badges) — no inline styles, no CSS of its own.
+ * There is no delete: a contact is deactivated with its switch (documents reference it by id).
+ * No CSS and no JavaScript of its own.
  *
- * @var list<\Z77\Module\Contact\Entities\Contact> $contacts
+ * @var list<\Z77\Module\Contact\Entities\Contact> $contacts  the page, filtered and sorted
  * @var array<int, list<\Z77\Module\Contact\Entities\ContactAddress>> $linksByContact  contact id → links
- * @var int $total  how many contacts match the query (all, when empty)
- * @var int $limit  rows shown at most
- * @var string $query
- * @var array<string,string> $kindLabels
- * @var \Z77\Module\Contact\Services\AddressTypes $addressTypes
+ * @var \Z77\Shared\Listing\ListDefinition $definition
+ * @var \Z77\Shared\Listing\ListState $state
+ * @var \Z77\Shared\Paging\Paging $paging
  * @var string $actionBase  URL root of THIS mount
  */
-$actionBase  = $actionBase ?? '/backend/contact/contact';
-$tplNs       = 'Z77\\Module\\Contact';
-$shown       = count($contacts);
+$actionBase = $actionBase ?? '/backend/contact/contact';
+$listUrl    = $actionBase . '/list';
+$link       = static fn(array $changes = []): string => $listUrl . '?' . $state->query($changes);
+$filter     = $state->extra('active');
+$empty      = match (true) {
+    $state->isActive()                                    => 'Kein Kontakt gefunden.',
+    $state->extra('role') !== '' || $filter === 'inactive' => 'Kein Kontakt in dieser Auswahl.',
+    default                                               => 'Noch kein Kontakt.',
+};
 ?>
-<div class="be-list">
+<div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
-            <h2 class="be-list__section-title"><?= $query === '' ? 'Kontakte' : 'Kontakte zu «' . e($query) . '»' ?></h2>
-            <span class="be-list__section-badge"><?= $total ?></span>
+            <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
+            <h2 class="be-list__section-title">Kontakte</h2>
+            <span class="be-list__section-badge" title="Kontakte"><?= $paging->total ?></span>
         </div>
-        <div class="be-tree be-tree--hub be-tree--lead-switch" data-entity-list="contact">
-            <?php if ($contacts === []): ?>
-            <p class="be-list__empty"><?= $query === '' ? 'Keine Kontakte vorhanden.' : 'Kein Kontakt passt zu «' . e($query) . '».' ?></p>
-            <?php endif; ?>
-            <?php foreach ($contacts as $contact): ?>
-            <?= raw($this->partial('Backend/ContactController/_row', [
-                'contact'      => $contact,
-                'links'        => $linksByContact[$contact->getId()] ?? [],
-                'kindLabels'   => $kindLabels,
-                'addressTypes' => $addressTypes,
-                'actionBase'   => $actionBase,
-            ], $tplNs)) ?>
-            <?php endforeach; ?>
+
+        <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
+
+        <div class="be-list__frame">
+            <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-entity-list="contact" data-active-filter="<?= e($filter) ?>">
+                <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
+                <?php foreach ($contacts as $contact): ?>
+                <?= $this->partial('Backend/ContactController/_row', [
+                    'contact'    => $contact,
+                    'links'      => $linksByContact[$contact->getId()] ?? [],
+                    'definition' => $definition,
+                    'actionBase' => $actionBase,
+                ], 'Z77\\Module\\Contact') ?>
+                <?php endforeach; ?>
+            </div>
         </div>
-        <?php if ($total > $shown): ?>
-        <p class="be-form__hint"><?= $shown ?> von <?= $total ?> Kontakten angezeigt — die Suche oben grenzt ein.</p>
+        <?php if ($contacts === []): ?>
+        <p class="be-list__empty"><?= e($empty) ?></p>
         <?php endif; ?>
+        <?= $this->partial('partials/pager', [
+            'paging'      => $paging,
+            'pageLink'    => static fn(int $p): string => $link(['page' => $p]),
+            'unit'        => 'Kontakte',
+            'regionLinks' => true,
+        ], 'Z77\\Shared') ?>
     </div>
 </div>

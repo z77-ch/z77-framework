@@ -30,7 +30,7 @@ $winAttr = $window ? ' data-window="newsletter-links" data-window-entity="newsle
         <div class="be-modal__alert be-modal__alert--error" role="alert"><?= e($error) ?></div>
         <?php endif; ?>
         <div class="be-form__field" data-z77-field-wrapper data-help-key="links_until">
-            <label for="nl-links-<?= $id ?>-until">Links<?= $linkLabel !== '' ? ' zur ' . e($linkLabel) : '' ?> gültig bis <small>(leer = bis zum Abschliessen)</small></label>
+            <label for="nl-links-<?= $id ?>-until">Links<?= $linkLabel !== '' ? ' zur ' . e($linkLabel) : '' ?> gültig bis</label>
             <input type="datetime-local" id="nl-links-<?= $id ?>-until" name="until" data-help-key="links_until" value="<?= e($value) ?>">
         </div>
     </form>

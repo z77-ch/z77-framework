@@ -13,11 +13,9 @@
  * @var bool   $dbConfigured
  */
 
-$labels = [
-    'data' => ['Daten',        'Sichert das komplette data/-Verzeichnis (Inhalte, Navigation, Benutzer).'],
-    'db'   => ['Datenbank',    'SQL-Dump der konfigurierten Datenbank (config/client/database.inc.php).'],
-    'full' => ['Gesamtprojekt', 'Sichert das Projekt ohne regenerierbare Verzeichnisse (vendor/, node_modules/, Cache, Backups) — mit SQL-Dump der Datenbank, wenn eine konfiguriert ist.'],
-];
+// What each kind contains is in `list.help` (backend-screen.md §5, hint sweep 2026-12-08) — the
+// section carries its title only.
+$labels = ['data' => 'Daten', 'db' => 'Datenbank', 'full' => 'Gesamtprojekt'];
 
 $fmtSize = function (int $bytes): string {
     if ($bytes >= 1048576) return number_format($bytes / 1048576, 1, '.', "'") . ' MB';
@@ -25,7 +23,7 @@ $fmtSize = function (int $bytes): string {
     return $bytes . ' B';
 };
 
-[$title, $hint] = $labels[$type] ?? [$type, ''];
+$title = $labels[$type] ?? $type;
 $dbBlocked = $type === 'db' && !$dbConfigured;
 ?>
 <div class="be-list__section" data-backup-section="<?= e($type) ?>">
@@ -33,7 +31,6 @@ $dbBlocked = $type === 'db' && !$dbConfigured;
         <h2 class="be-list__section-title"><?= e($title) ?></h2>
         <span class="be-list__section-badge" data-backup-count="<?= e($type) ?>"><?= count($entries) ?></span>
     </div>
-    <p class="be-list__section-hint"><?= e($hint) ?></p>
 
     <?php if (empty($entries)): ?>
     <p class="be-list__empty"><?= $dbBlocked

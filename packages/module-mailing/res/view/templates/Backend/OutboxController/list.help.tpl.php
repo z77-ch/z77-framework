@@ -21,7 +21,7 @@
 
 <h3>Anzeigen, erneut senden, abbrechen</h3>
 <ul>
-    <li>Das <strong>Symbol</strong> am Anfang einer Zeile (oder <strong>⋮ › Anzeigen</strong>) öffnet die E-Mail: Empfänger, Absender, Antwortadresse, wer sie ausgelöst hat, Anhänge, die E-Mail so, wie sie aussieht, und als Text.</li>
+    <li>Das <strong>Symbol</strong> am Anfang einer Zeile (oder <strong>⋮ › Anzeigen</strong>) öffnet die E-Mail: Empfänger, Absender, Antwortadresse, wer sie ausgelöst hat, Anhänge, die E-Mail so, wie sie aussieht, und als Text. Ein Anhang steht dort als Verweis (z.B. <code>invoice-pdf:8@1</code>): die Datei wird erst beim Versand erzeugt. «(aus dem HTML abgeleitet)» beim Text heisst: die E-Mail hat keinen eigenen Text, gezeigt wird der Text aus der HTML-Fassung.</li>
     <li><strong>⋮ › Erneut senden</strong> (nur fehlgeschlagene) — reiht die E-Mail wieder ein, die Versuche beginnen von vorn. Zuerst den Fehler beheben (z.B. eine falsche Adresse beim Kontakt), sonst scheitert sie wieder.</li>
     <li><strong>⋮ › Abbrechen</strong> (nur wartende) — die E-Mail wird nie versendet; sie bleibt unter «Alle» sichtbar. Eine E-Mail, die gerade gesendet wird, lässt sich nicht mehr zurückholen. Eine gesendete oder abgebrochene E-Mail lässt sich hier nicht nochmals senden — dafür im Beleg erneut senden.</li>
 </ul>
