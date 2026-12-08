@@ -27,6 +27,13 @@
  * `AddressSnapshot`. E-mail and phone close the block: a document is e-mailed to its billing
  * address's e-mail. The «Briefanrede» follows the addressee (board «E-Mail-Standard»): how the
  * mail greets this person.
+ *
+ * Labels only — no hint text (backend-screen.md §5). Every control carries a `data-help-key`
+ * that does not depend on the prefix (`address_<field>`, the link fields `address_link_type` /
+ * `address_link_title`), so F1 finds the ONE explanation in `_addressFieldsHelp` whatever form
+ * renders the block; a help that serves such a form renders that partial (ui-patterns U4).
+ * Rows: street + number and zip · town · country each on one line (`.be-form__grid--street`,
+ * `--place`); on a phone every grid is one column.
  */
 $required  = $required ?? true;
 $prefix    = $prefix ?? 'address_';
@@ -50,7 +57,7 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Adresstyp</label>
-        <select name="type_code"<?= $req ?> aria-invalid="<?= $invalid($linkValidator, 'type_code') ?>">
+        <select name="type_code" data-help-key="address_link_type"<?= $req ?> aria-invalid="<?= $invalid($linkValidator, 'type_code') ?>">
             <?php foreach ($types as $type): ?>
             <option value="<?= e($type->getCode()) ?>"<?= $typeCode === $type->getCode() ? ' selected' : '' ?>><?= e($type->getLabel()) ?><?= $type->isActive() ? '' : ' (inaktiv)' ?></option>
             <?php endforeach; ?>
@@ -58,8 +65,8 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
         <?= raw($linkError('type_code')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Bezeichnung <small>(unterscheidet zwei Adressen gleichen Typs, z.B. «Lager Ost»)</small></label>
-        <input type="text" name="title" value="<?= e($linkTitle) ?>" maxlength="80" autocomplete="off"
+        <label>Bezeichnung</label>
+        <input type="text" name="title" value="<?= e($linkTitle) ?>" maxlength="80" autocomplete="off" placeholder="z.B. Lager Ost" data-help-key="address_link_title"
                aria-invalid="<?= $invalid($linkValidator, 'title') ?>">
         <?= raw($linkError('title')) ?>
     </div>
@@ -68,13 +75,13 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Anrede</label>
-        <input type="text" name="<?= e($prefix) ?>salutation" value="<?= e($address->getSalutation()) ?>" maxlength="20" autocomplete="off" placeholder="Herr / Frau / Firma"
+        <input type="text" name="<?= e($prefix) ?>salutation" data-help-key="address_salutation" value="<?= e($address->getSalutation()) ?>" maxlength="20" autocomplete="off" placeholder="Herr / Frau / Firma"
                aria-invalid="<?= $invalid($addressValidator, 'salutation') ?>">
         <?= raw($addrError('salutation')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Titel</label>
-        <input type="text" name="<?= e($prefix) ?>title" value="<?= e($address->getTitle()) ?>" maxlength="40" autocomplete="off"
+        <input type="text" name="<?= e($prefix) ?>title" data-help-key="address_title" value="<?= e($address->getTitle()) ?>" maxlength="40" autocomplete="off"
                aria-invalid="<?= $invalid($addressValidator, 'title') ?>">
         <?= raw($addrError('title')) ?>
     </div>
@@ -82,76 +89,77 @@ $invalid = fn(?object $v, string $name): string => $v !== null && $v->hasFieldEr
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Vorname</label>
-        <input type="text" name="<?= e($prefix) ?>first_name" value="<?= e($address->getFirstName()) ?>" maxlength="70" autocomplete="off"
+        <input type="text" name="<?= e($prefix) ?>first_name" data-help-key="address_first_name" value="<?= e($address->getFirstName()) ?>" maxlength="70" autocomplete="off"
                aria-invalid="<?= $invalid($addressValidator, 'first_name') ?>">
         <?= raw($addrError('first_name')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Name <small>(Nachname oder Firma)</small></label>
-        <input type="text" name="<?= e($prefix) ?>name" value="<?= e($address->getName()) ?>" maxlength="70" autocomplete="off"<?= $req ?>
+        <label>Name</label>
+        <input type="text" name="<?= e($prefix) ?>name" data-help-key="address_name" value="<?= e($address->getName()) ?>" maxlength="70" autocomplete="off"<?= $req ?>
                aria-invalid="<?= $invalid($addressValidator, 'name') ?>">
         <?= raw($addrError('name')) ?>
     </div>
 </div>
-<div class="be-form__grid">
+<div class="be-form__grid be-form__grid--single">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Briefanrede</label>
-        <input type="text" name="<?= e($prefix) ?>letter_salutation" value="<?= e($address->getLetterSalutation()) ?>" maxlength="120" autocomplete="off" placeholder="z.B. Sehr geehrter Herr Meier"
+        <input type="text" name="<?= e($prefix) ?>letter_salutation" data-help-key="address_letter_salutation" value="<?= e($address->getLetterSalutation()) ?>" maxlength="120" autocomplete="off" placeholder="z.B. Sehr geehrter Herr Meier"
                aria-invalid="<?= $invalid($addressValidator, 'letter_salutation') ?>">
         <?= raw($addrError('letter_salutation')) ?>
     </div>
-    <p class="be-form__hint">Wie ein E-Mail an diese Adresse grüsst. Leer: «Guten Tag Herr Meier» (Anrede und Name), ohne Name «Guten Tag».</p>
 </div>
-<div class="be-form__field" data-z77-field-wrapper>
-    <label>Adresszusatz <small>(Abteilung, c/o)</small></label>
-    <input type="text" name="<?= e($prefix) ?>address_row" value="<?= e($address->getAddressRow()) ?>" maxlength="120" autocomplete="off"
-           aria-invalid="<?= $invalid($addressValidator, 'address_row') ?>">
-    <?= raw($addrError('address_row')) ?>
+<div class="be-form__grid be-form__grid--single">
+    <div class="be-form__field" data-z77-field-wrapper>
+        <label>Adresszusatz</label>
+        <input type="text" name="<?= e($prefix) ?>address_row" data-help-key="address_address_row" value="<?= e($address->getAddressRow()) ?>" maxlength="120" autocomplete="off"
+               aria-invalid="<?= $invalid($addressValidator, 'address_row') ?>">
+        <?= raw($addrError('address_row')) ?>
+    </div>
 </div>
-<div class="be-form__grid">
+<div class="be-form__grid be-form__grid--street">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Strasse</label>
-        <input type="text" name="<?= e($prefix) ?>street" value="<?= e($address->getStreet()) ?>" maxlength="120" autocomplete="off"<?= $req ?>
+        <input type="text" name="<?= e($prefix) ?>street" data-help-key="address_street" value="<?= e($address->getStreet()) ?>" maxlength="120" autocomplete="off"<?= $req ?>
                aria-invalid="<?= $invalid($addressValidator, 'street') ?>">
         <?= raw($addrError('street')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Nr.</label>
-        <input type="text" name="<?= e($prefix) ?>house_no" value="<?= e($address->getHouseNo()) ?>" maxlength="16" autocomplete="off"
+        <input type="text" name="<?= e($prefix) ?>house_no" data-help-key="address_house_no" value="<?= e($address->getHouseNo()) ?>" maxlength="16" autocomplete="off"
                aria-invalid="<?= $invalid($addressValidator, 'house_no') ?>">
         <?= raw($addrError('house_no')) ?>
     </div>
 </div>
-<div class="be-form__grid">
+<div class="be-form__grid be-form__grid--place">
     <div class="be-form__field" data-z77-field-wrapper>
         <label>PLZ</label>
-        <input type="text" name="<?= e($prefix) ?>zip" value="<?= e($address->getZip()) ?>" maxlength="16" autocomplete="off"<?= $req ?>
+        <input type="text" name="<?= e($prefix) ?>zip" data-help-key="address_zip" value="<?= e($address->getZip()) ?>" maxlength="16" autocomplete="off"<?= $req ?>
                aria-invalid="<?= $invalid($addressValidator, 'zip') ?>">
         <?= raw($addrError('zip')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Ort</label>
-        <input type="text" name="<?= e($prefix) ?>city" value="<?= e($address->getCity()) ?>" maxlength="70" autocomplete="off"<?= $req ?>
+        <input type="text" name="<?= e($prefix) ?>city" data-help-key="address_city" value="<?= e($address->getCity()) ?>" maxlength="70" autocomplete="off"<?= $req ?>
                aria-invalid="<?= $invalid($addressValidator, 'city') ?>">
         <?= raw($addrError('city')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Land <small>(ISO, z.B. CH)</small></label>
-        <input type="text" name="<?= e($prefix) ?>country" value="<?= e($address->getCountry()) ?>" maxlength="2" autocomplete="off"<?= $req ?>
+        <label>Land</label>
+        <input type="text" name="<?= e($prefix) ?>country" data-help-key="address_country" value="<?= e($address->getCountry()) ?>" maxlength="2" autocomplete="off" placeholder="CH"<?= $req ?>
                aria-invalid="<?= $invalid($addressValidator, 'country') ?>">
         <?= raw($addrError('country')) ?>
     </div>
 </div>
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>E-Mail <small>(Belege an diese Adresse gehen hierhin)</small></label>
-        <input type="email" name="<?= e($prefix) ?>email" value="<?= e($address->getEmail()) ?>" maxlength="190" autocomplete="off"
+        <label>E-Mail</label>
+        <input type="email" name="<?= e($prefix) ?>email" data-help-key="address_email" value="<?= e($address->getEmail()) ?>" maxlength="190" autocomplete="off"
                aria-invalid="<?= $invalid($addressValidator, 'email') ?>">
         <?= raw($addrError('email')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
         <label>Telefon</label>
-        <input type="tel" name="<?= e($prefix) ?>phone" value="<?= e($address->getPhone()) ?>" maxlength="40" autocomplete="off"
+        <input type="tel" name="<?= e($prefix) ?>phone" data-help-key="address_phone" value="<?= e($address->getPhone()) ?>" maxlength="40" autocomplete="off"
                aria-invalid="<?= $invalid($addressValidator, 'phone') ?>">
         <?= raw($addrError('phone')) ?>
     </div>

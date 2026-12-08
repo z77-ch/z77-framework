@@ -74,6 +74,8 @@ $vat = $liableToVat ?? true;
 <h3>Lieferadresse</h3>
 <p>Wohin der Lieferschein geht. «wie Rechnungsadresse» = die Adresse der Rechnung. Sonst eine der Adressen des Kunden — sie wird beim Speichern als Kopie in den Auftrag übernommen; ändert sie sich später beim Kontakt, bleibt der Auftrag, wie er ist. Wird ein anderer Kunde gewählt, stehen gleich dessen Adressen zur Auswahl. <strong>anpassen</strong> wie bei der Rechnungsadresse. Die Rechnung geht immer an die Rechnungsadresse.</p>
 </section>
+<?php // The fields of an «anpassen» card: contact's ONE text for the shared address block (ui-patterns U4). ?>
+<?= raw($this->partial('Backend/ContactController/_addressFieldsHelp', ['withLink' => false], 'Z77\\Module\\Contact')) ?>
 
 <?php if ($vat): ?>
 <section data-help-field="price_mode">

@@ -2,12 +2,15 @@
 /**
  * Help for Kontakte (ADR-048, HELP-003) — attached by `listAction()` with `toolbar: true`, so
  * «Hilfe» stands at the right end of the toolbar. The contact screens open their forms as modal
- * dialogs, which carry no help of their own — this one help therefore explains the list, the
- * contact dialog (incl. the section «Newsletter» — the consent, 2026-12-06), the addresses (incl. «Briefanrede») and the roles another module registers
- * (`contactRoles`) — generically: contact knows no module (contact.md rules), so no role is
- * named here; the debtor role is explained by module-order's `Backend/Guide/newCustomer.help`,
- * the creditor role by module-creditor's `Backend/Guide/creditorWorkflow.help`.
- * Static text.
+ * dialogs without a help of their own; the dialog's «?» and F1 open THIS help above the dialog
+ * (ui-patterns U2). It therefore explains the list, the contact dialog — one `data-help-field`
+ * section per field that needs a word (ui-patterns U4: the dialogs carry labels only), incl.
+ * «Newsletter» (the consent, 2026-12-06) —, the addresses (the shared sections of
+ * `_addressFieldsHelp`, also rendered by module-order's window help) and the roles another
+ * module registers (`contactRoles`) — generically: contact knows no module (contact.md rules),
+ * so no role is named here; the debtor role is explained by module-order's
+ * `Backend/Guide/newCustomer.help`, the creditor role by module-creditor's
+ * `Backend/Guide/creditorWorkflow.help`. Static text.
  */
 ?>
 <h3>Kontakte</h3>
@@ -20,12 +23,27 @@
 <p><strong>⋮</strong> öffnet die Aktionen eines Kontakts: <strong>Bearbeiten</strong>, <strong>Adresse hinzufügen …</strong> und seine Adressen, jede mit <strong>Bearbeiten</strong> und <strong>Entfernen</strong>.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<ul>
-    <li><strong>Art</strong> — Person oder Organisation. Eine Organisation braucht die <strong>Firma</strong>, eine Person den <strong>Namen</strong>; das andere ist freiwillig (z.B. die Kontaktperson einer Firma).</li>
-    <li><strong>Sprache</strong> — in dieser Sprache gehen Belege und E-Mails an den Kontakt.</li>
-    <li><strong>E-Mail</strong>, <strong>Telefon</strong> — die des Kontakts selbst (Suche, Übersicht). Belege gehen an die E-Mail-Adresse der Rechnungsadresse, nicht an diese.</li>
-    <li><strong>Erste Adresse</strong> (nur beim Anlegen, freiwillig) — leer lassen für einen Kontakt ohne Adresse; weitere Adressen über ⋮.</li>
-</ul>
+<p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen und Änderungen an Adressen über <strong>⋮</strong> der Zeile.</p>
+<section data-help-field="kind">
+<h4>Art</h4>
+<p>Person oder Organisation. Eine Organisation braucht die <strong>Firma</strong>, eine Person den <strong>Namen</strong>; das andere ist freiwillig (z.B. die Kontaktperson einer Firma).</p>
+</section>
+<section data-help-field="company">
+<h4>Firma</h4>
+<p>Pflicht bei einer Organisation. Bei einer Person freiwillig, z.B. ihr Arbeitgeber.</p>
+</section>
+<section data-help-field="last_name">
+<h4>Name</h4>
+<p>Der Nachname — Pflicht bei einer Person. Bei einer Organisation freiwillig: mit <strong>Vorname</strong> die Kontaktperson.</p>
+</section>
+<section data-help-field="language">
+<h4>Sprache</h4>
+<p>In dieser Sprache gehen Belege und E-Mails an den Kontakt.</p>
+</section>
+<section data-help-field="email">
+<h4>E-Mail und Telefon</h4>
+<p>Die des Kontakts selbst (Suche, Übersicht). Belege gehen an die E-Mail-Adresse der Rechnungsadresse, nicht an diese.</p>
+</section>
 
 <h4>Newsletter</h4>
 <p>Ein Newsletter an Kontakte geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ein deaktivierter Kontakt bekommt keinen.</p>
@@ -39,14 +57,9 @@
 <p>Wann der Kontakt zugestimmt hat. Leer gelassen, gilt der Zeitpunkt des Speicherns; ein Zeitpunkt in der Zukunft geht nicht.</p>
 </section>
 
-<h4>Adressen und Briefanrede</h4>
-<ul>
-    <li><strong>Adresstyp</strong> — wozu die Adresse dient. Ein Beleg nimmt die Rechnungsadresse, sonst die Hauptadresse; eine andere Adresse (z.B. die Lieferadresse) wählt man im Beleg. Zwei Adressen gleichen Typs unterscheidet die <strong>Bezeichnung</strong> (z.B. «Lager Ost»). Die Typen stehen unter Stammdaten › Kontakte › Adresstypen.</li>
-    <li><strong>Name</strong>, <strong>Strasse</strong>, <strong>PLZ</strong>, <strong>Ort</strong>, <strong>Land</strong> sind Pflicht; das Land als Kürzel (CH, DE, …), in der Schweiz eine vierstellige PLZ.</li>
-    <li><strong>Briefanrede</strong> — wie ein E-Mail an diese Adresse grüsst, z.B. «Sehr geehrter Herr Muster» oder «Liebe Anna». Leer: «Guten Tag» mit Anrede und Name («Guten Tag Herr Muster»), ohne Name nur «Guten Tag».</li>
-    <li><strong>E-Mail</strong> und <strong>Telefon</strong> der Adresse — an diese E-Mail-Adresse gehen die Belege (Offerte, Rechnung …), wenn die Adresse im Beleg die Rechnungsadresse ist.</li>
-</ul>
+<h4>Adressen</h4>
 <p>Eine geänderte Adresse gilt für neue Belege; Belege, die sie schon verwenden, behalten ihre Kopie. <strong>Entfernen</strong> nimmt die Adresse vom Kontakt weg, ebenfalls ohne Folgen für bestehende Belege.</p>
+<?= raw($this->partial('Backend/ContactController/_addressFieldsHelp', [], 'Z77\\Module\\Contact')) ?>
 
 <h4>Rollen</h4>
 <p>Der Abschnitt <strong>Rollen</strong> im Kontakt-Dialog zeigt, was der Kontakt für andere Bereiche ist — z.B. <strong>Debitor</strong> (ein Kunde, dem du Rechnungen stellst) oder <strong>Kreditor</strong> (wer dir etwas auf Kredit gibt — liefert, leistet oder vorschiesst — und dessen Rechnungen du bezahlst; nicht nur ein Lieferant) —, je Rolle ein Schalter mit einer kurzen Zusammenfassung — welche Rollen es gibt, hängt von der Installation ab; ohne Rolle fehlt der Abschnitt. Beim <strong>Bearbeiten</strong> wirkt ein Schalter <strong>sofort</strong>, «Speichern» betrifft nur die Felder; beim <strong>Anlegen</strong> wird die Rolle erst nach dem Speichern des Kontakts gesetzt — lehnt sie ab, ist der Kontakt trotzdem gespeichert und die Meldung sagt warum. Löscht das Ausschalten etwas, fragt der Dialog zuerst nach. Ein ausgegrauter Schalter nennt seinen Grund. Der Link neben einer Rolle öffnet ihre eigenen Einstellungen.</p>

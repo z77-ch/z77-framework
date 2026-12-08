@@ -114,6 +114,12 @@
 /* ── Grid variants (replace the per-template `style="grid-template-columns:…"`) ── */
 /* One field per line — a narrow modal. */
 .be-form__grid--single { grid-template-columns: minmax(0, 1fr); }
+/* The address rows of `_addressFields` (owner 2026-12-07, ui-patterns U4): «Strasse» wide + «Nr.»
+   narrow, «PLZ» narrow · «Ort» wide · «Land» narrow — each on ONE line, as an address is written.
+   The narrow tracks hold a house number, a postcode, a two-letter country. On a phone the media
+   query below makes them one column like every grid. */
+.be-form__grid--street { grid-template-columns: minmax(0, 1fr) 5rem; }
+.be-form__grid--place  { grid-template-columns: 6rem minmax(0, 1fr) 5rem; }
 /* As many columns as fit, bottom-aligned so a button beside the fields lines up — a report's
    parameter line. */
 .be-form__grid--fill {

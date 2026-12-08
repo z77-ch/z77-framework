@@ -4,7 +4,7 @@
 same day (below); Q1 and Q2 decided by the owner the same day (§3). The screens of
 stage 1 additionally wait for the board on the developer canvas (backend-screen.md «Draw the
 screen first»); the data side of stage 1 may be built before it. **Stage 1, data side: built
-2026-12-07, not committed** (entities, migration, tree, repository, draft, validator, service,
+2026-12-07, committed `5695be8e`** (entities, migration, tree, repository, draft, validator, service,
 harness A15 / I / J — see «Build notes»); the screens of stage 1 are pending the board; stages 2
 and 3 not started.
 **Date:** 2026-12-07
@@ -285,6 +285,15 @@ What the owner criticised in the roles section, and how this section avoids each
 | explanatory text on the screen | the title «Gruppen» and the group names, nothing else: no `<small>` in the title, no hint under the list, no «noch keine Gruppen» line (no groups → the section is not rendered). The explanation is the help section `data-help-field="groups"` in `ContactController/list.help` |
 | the switch above its label | `.be-choice` checkboxes (css-backend.md: THE selection control, one or many — as the backend users' roles): box and name on one line |
 
+- **Collapsed, always (owner 2026-12-08, on the board «Kontaktgruppen»):** the section is a
+  disclosure that starts CLOSED on «add» and «edit», with or without assigned groups — otherwise
+  a long tree makes the dialog scroll forever. Its head line shows the assignment as text:
+  «Gruppen: keine» or «Gruppen: Kunden › Schweiz › Deutsch, Partner» (paths, D8, in tree order).
+  Opening it shows the checkboxes; the head line follows the ticks only after saving (no JS
+  needed — the server renders it). Mechanism: the disclosure vocabulary css-backend.md already
+  has for forms / panels (check its rules before choosing — a `<details>/<summary>` is restricted
+  there); no new component. Supersedes «no groups → the section is not rendered» in the table
+  above for the head line: with an empty tree the section stays unrendered.
 - **Partial** `Backend/ContactController/_groupFields.tpl.php`, rendered by `edit.tpl.php` directly
   after `_contactFields` (before «Erste Adresse» / the address line), on «add» and «edit» alike.
   One `.be-choice` per group in tree order, `name="groups[<id>]" value="1"`,
@@ -324,6 +333,11 @@ What the owner criticised in the roles section, and how this section avoids each
   «Kontakte» paragraph names the group. `composer.json` `suggest` text names the group filter.
 
 ## 8. Stages
+
+**Pointer (2026-12-08):** the stage-1 SCREENS and stage 3 are built as stage **K4** of
+[`ui-patterns-bauplan.md`](ui-patterns-bauplan.md) «Stages after the walkthrough» (the «Gruppen»
+section in the contact dialog's right column, the group filter on the new standard list — stage
+3's fallback below is not built); stage 2 is **K8** there.
 
 Every stage: the builder asks before each test run (CLAUDE.md — the owner decides what is tested)
 and reports the manual check list for the deploy. No stage touches `packages/kernel/*`.

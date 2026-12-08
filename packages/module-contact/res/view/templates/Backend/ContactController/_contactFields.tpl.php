@@ -8,8 +8,9 @@
  *
  * `newsletter` (opt-in, default false): adds the section «Newsletter» — where and when the
  * contact agreed to receive newsletters (owner 2026-12-06). The contact dialog passes it; a
- * quick «+ Kontakt» of another screen does not. Labels only — the explanation is in the list
- * help (backend-screen.md: no hint text on the screen).
+ * quick «+ Kontakt» of another screen does not. Labels only, also for «Firma», «Name» and
+ * «Sprache» (ui-patterns U4) — the explanations are the field sections of contact's `list.help`
+ * (backend-screen.md §5: no hint text on the screen).
  *
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -34,7 +35,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?= raw($fieldError('kind')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Firma <small>(Pflicht bei Organisation)</small></label>
+        <label>Firma</label>
         <input type="text" name="company" value="<?= e($entry->getCompany()) ?>" maxlength="120" autocomplete="off"
                aria-invalid="<?= $validator->hasFieldError('company') ? 'true' : 'false' ?>">
         <?= raw($fieldError('company')) ?>
@@ -48,7 +49,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?= raw($fieldError('first_name')) ?>
     </div>
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Name <small>(Pflicht bei Person)</small></label>
+        <label>Name</label>
         <input type="text" name="last_name" value="<?= e($entry->getLastName()) ?>" maxlength="70" autocomplete="off"
                aria-invalid="<?= $validator->hasFieldError('last_name') ? 'true' : 'false' ?>">
         <?= raw($fieldError('last_name')) ?>
@@ -56,7 +57,7 @@ $fieldError = function (string $name) use ($validator): string {
 </div>
 <div class="be-form__grid">
     <div class="be-form__field" data-z77-field-wrapper>
-        <label>Sprache <small>(für Belege an diesen Kontakt)</small></label>
+        <label>Sprache</label>
         <select name="language" required aria-invalid="<?= $validator->hasFieldError('language') ? 'true' : 'false' ?>">
             <?php foreach ($languages as $language): ?>
             <option value="<?= e($language) ?>"<?= $entry->getLanguage() === $language ? ' selected' : '' ?>><?= e(mb_strtoupper($language)) ?></option>

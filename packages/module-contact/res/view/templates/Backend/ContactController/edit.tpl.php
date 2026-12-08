@@ -12,6 +12,9 @@
  * «edit» switches that act at once, rendered AFTER the form (they are no
  * fields of it; a role's «off» confirmation carries forms of its own, owner
  * 2026-10-13), on «add» fields inside the form, applied after the save.
+ * No hint text (ui-patterns U4): that the first address is optional and that addresses are
+ * managed behind ⋮ is said in `list.help`; only the roles' heading note stays until the roles
+ * are saved with «Speichern» (U6).
  *
  * @var array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
  * @var \Z77\Module\Contact\Entities\Contact $entry
@@ -58,7 +61,7 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
             'newsletter' => true,
         ], $tplNs)) ?>
         <?php if ($isNew): ?>
-        <div class="be-form__section">Erste Adresse <small>(optional — leer lassen für einen Kontakt ohne Adresse)</small></div>
+        <div class="be-form__section">Erste Adresse</div>
         <?= raw($this->partial('Backend/ContactController/_addressFields', [
             'address'          => $address,
             'typeCode'         => $typeCode,
@@ -68,10 +71,6 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
             'addressValidator' => $addressValidator,
             'required'         => false,
         ], $tplNs)) ?>
-        <?php else: ?>
-        <p class="be-form__hint">Adressen werden im ⋮-Menü der Zeile verwaltet.</p>
-        <?php endif; ?>
-        <?php if ($isNew): ?>
         <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase], $tplNs)) ?>
         <?php endif; ?>
     </div>

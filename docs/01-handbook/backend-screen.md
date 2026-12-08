@@ -153,19 +153,39 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 - **Blocks are cards on the window ground** (ADR-051): a form section, a list, a totals block
   sits on its own `--be-surface2` card with a 1px line on `--be-bg`; inputs on `--be-field`;
   inputs inside a table borderless until hover / focus. What belongs together sits on one card.
+- **The table rule** (owner 2026-12-08 — a rule with exceptions: an area that departs from it,
+  e.g. the Drive, names the exception and its reason in its topic doc). Reference: the order list.
+  1. A list is ALWAYS shown in columns — the standard list below.
+  2. A click into a column's cell opens the search of that column (the cell is a `<label for>` of
+     its column search); 3. hovering a column head shows its magnifier (LIST-FIND-HIDE-001).
+  4. No separate search field above or beside the list — searching is per column.
+  5. The LEADING cells of a row, in this order, each only when the list has it: **(a) selection
+     checkbox** (a selection-bound action exists, e.g. booking orders) · **(b) «Aktiv» switch**
+     (the entry can be switched on/off) · **(c) the row action**: exactly ONE action → its icon
+     directly (the state icon: pencil = open / edit, lock = read-only — opens the row as a
+     window); SEVERAL actions → the ⋮ context menu instead. Then the data columns.
+  6. **Filters vs. tabs.** A FILTER narrows which entries are shown without being a column
+     (active state, group, role …); it stands in the toolbar — up to THREE filters as single
+     selects side by side («Aktive ▾», «Gruppe ▾», «Rolle ▾»; a long tree through the tree picker),
+     from FOUR on one button «Filter» that opens a panel and shows the number of active filters
+     («Filter (2)»). Where entries can be inactive, the active-state filter is one of them and
+     starts on «Aktive». VIEW TABS only when the list itself changes — other columns or other
+     actions (the order phases: «Fakturiert» has a payment column). Text search stays per column
+     (rule 2).
 - **Every table is a standard list** — `Z77\Shared\Listing`: columns declared once
   (`{X}Listing::definition()`), sort and magnifier search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
-- The first cell of a row is a **state icon** that opens the row as a **window** (ADR-047); the
-  other cells are `<label for>` of their column's search field.
+- The row action of the table rule (5c) is the **state icon** that opens the row as a **window**
+  (ADR-047) when it is the row's only action, the ⋮ when there are several; the data cells are
+  `<label for>` of their column's search field.
 - **Row icons and row actions stand at the START of the row (left), never as a trailing column**
   (owner 2026-11-20: «Symbole als Zeilen-Aktion immer links am Anfang der Zeile anordnen»). The
-  state icon, a ⋮, a document / PDF / start icon each get a narrow leading cell, in that order —
-  state first, it opens the row. A row that lacks one keeps the cell EMPTY so the columns stay
+  order of the leading cells is the table rule's (5): selection · switch · row action (one icon or
+  ⋮); a document / PDF / start icon follows them in its own narrow leading cell. A row that lacks one keeps the cell EMPTY so the columns stay
   aligned; the column exists only when the list can have the icon at all. On a narrow pane the
   leading cells stay; data columns drop (`data-priority`). First users: the finance journal
   (state · Beleg), the posted invoice journals (Journalliste PDF), the dunning runs (⋮).
-- Per-row on/off: a `be-switch` in a column headed «Aktiv». Per-row actions: the ⋮, which
+- Per-row on/off: a `be-switch` in the leading cell (table rule 5b, head «Aktiv»). Several per-row actions: the ⋮, which
   ALWAYS opens the row's actions as a **context menu** hanging at the ⋮ — no dialog, no header,
   no «Schliessen», no ×; Esc or a click outside closes it (owner 2026-10-22). Markup
   `data-menu-open` on the ⋮, the `actions` action renders only `.be-menu` items →
@@ -216,6 +236,17 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   explanatory sentences under switches, fields or lists, no intro bands. What a switch or field
   means, why and when, goes into its help section (`data-help-field`). Possible later, NOT
   built: a small «i» next to a control with one very short line and «→ mehr in der Hilfe».
+- **What may stand on a screen — the rule spelled out** (owner 2026-12-07, ui-patterns D7, first
+  applied to module-contact and the shared `_addressFields` in U4): (1) the **label** — a noun, no
+  parenthesis, no `<small>(…)` («Firma», not «Firma (Pflicht bei Organisation)»); (2) a **field
+  error or a refusal** where it happens; (3) a **warning** when an action is irreversible or costs
+  money (the remove confirm's «Belege behalten ihre Kopie»); (4) a **state line** in place of a
+  control (`.be-modal__alert--info`); (5) a **placeholder with an example value** («z.B. Lager
+  Ost», «CH») — never a sentence. Everything else — what is required when, what a field is for,
+  what an empty field means, where else a thing is managed — goes into the field's help section.
+  A shared field partial gives its controls a `data-help-key` that does not depend on its name
+  prefix and brings its help sections as a partial of its own, which every help of a form that
+  renders it includes (`_addressFields` → `_addressFieldsHelp`, contact.md).
 - **The KI-Assistent stands where «Hilfe» stood** (owner 2026-10-25, [ADR-055](../02-decisions/adr-055-ki-assistent-instead-of-help-button.md)):
   with the assistant configured, the trigger reads «✦ KI-Assistent» and opens a chat panel
   that answers from ALL help texts, starting with the current screen's. Its discreet link
@@ -268,7 +299,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 2. Navigation seed (area, groups, leaves; master data under Stammdaten).
 3. Per entry: the action cell (§2) — or deliberately empty; rail-top selection if a choice holds for the whole area.
 4. Toolbar: tabs first, tools after, nothing primary.
-5. Lists as standard lists; row icon → window; switches «Aktiv»; ⋮ → context menu (`data-menu-open`); every row icon at the START of the row, none trailing.
+5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; every row icon at the START of the row, none trailing.
 6. Selection-bound actions in a bar above the list; pending steps announced at the top (`partials/listStep` when the step is done elsewhere); no section title that repeats the active tab.
 7. Forms: save in the action cell; long forms as radio tabs.
 8. Help with field sections where a field needs explaining — it is also the KI-Assistent's knowledge (ADR-055).

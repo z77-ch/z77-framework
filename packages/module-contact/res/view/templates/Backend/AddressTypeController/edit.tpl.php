@@ -2,7 +2,9 @@
 /**
  * Add / edit an address type. The code is immutable after creation — it is
  * the key `contact_address` rows carry (ADR-043 decision 19); the field is
- * read-only on edit and the write service refuses a change regardless.
+ * read-only on edit and the write service refuses a change regardless. Labels only — the code's
+ * rules are the section «code» of `list.help` (ui-patterns U4); the title names the type by its
+ * label, the words the user knows, not by its code.
  *
  * @var \Z77\Module\Contact\Entities\AddressType $entry
  * @var string $entityCsrf
@@ -23,7 +25,7 @@ $fieldError = function (string $name) use ($validator): string {
     <input type="hidden" name="entity_csrf" value="<?= e($entityCsrf) ?>">
     <?php endif; ?>
     <div class="be-modal__header">
-        <h2 class="be-modal__title"><?= $isNew ? 'Adresstyp anlegen' : 'Adresstyp «' . e($entry->getCode()) . '» bearbeiten' ?></h2>
+        <h2 class="be-modal__title"><?= $isNew ? 'Adresstyp anlegen' : 'Adresstyp «' . e($entry->getLabel()) . '» bearbeiten' ?></h2>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Speichern'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
@@ -37,7 +39,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code <small>(2–16 Zeichen a–z, 0–9, Bindestrich<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Code</label>
                 <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="16" autocomplete="off"
                        placeholder="z.B. delivery"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">

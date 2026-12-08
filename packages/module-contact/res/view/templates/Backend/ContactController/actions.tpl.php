@@ -9,6 +9,9 @@
  * one row per link, phrase + action cell — the same classes every list
  * screen uses, no inline styles.
  *
+ * No hint text (ui-patterns U4): that documents keep their copy is said in `list.help` and, as
+ * the warning where it matters, in `confirmRemoveAddress`.
+ *
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var list<\Z77\Module\Contact\Entities\ContactAddress> $links  in creation order
  * @var \Z77\Module\Contact\Services\AddressTypes $addressTypes
@@ -27,9 +30,9 @@ $ic         = fn(string $name) => '<svg class="be-icon" width="15" height="15" a
             <button type="button" class="be-btn be-btn--ghost be-actions__item" data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= e((string) $id) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
             <button type="button" class="be-btn be-btn--ghost be-actions__item" data-fetch-get="<?= e($actionBase) ?>/add-address?id=<?= e((string) $id) ?>"><?= raw($ic('icon-plus')) ?> Adresse hinzufügen …</button>
         </div>
-        <div class="be-form__section">Adressen <small>(Belege tragen eine Kopie — Änderungen hier ändern keinen Beleg)</small></div>
+        <div class="be-form__section">Adressen</div>
         <?php if ($links === []): ?>
-        <p class="be-list__empty">Noch keine Adresse — ohne Adresse kann kein Beleg an diesen Kontakt gehen.</p>
+        <p class="be-list__empty">Noch keine Adresse.</p>
         <?php else: ?>
         <div class="be-list__table be-list__table--actions">
             <?php foreach ($links as $link): ?>

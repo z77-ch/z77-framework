@@ -3,7 +3,8 @@
  * Add / edit a typed address of a contact — the link (type, title) and the
  * address fields in one modal. On «add» the select offers active types
  * only; on «edit» the link's own type stays selectable even when it was
- * deactivated since (history).
+ * deactivated since (history). No hint text (ui-patterns U4) — that documents keep their copy
+ * is said in `list.help` and in `confirmRemoveAddress`.
  *
  * @var \Z77\Module\Contact\Entities\Contact $contact
  * @var \Z77\Module\Contact\Entities\ContactAddress|null $link  null on add before POST
@@ -43,8 +44,5 @@ $target     = $isNew
             'addressValidator' => $addressValidator,
             'required'         => true,
         ], $tplNs)) ?>
-        <?php if (!$isNew): ?>
-        <p class="be-form__hint">Belege, die diese Adresse bereits verwendet haben, behalten ihren Stand — sie tragen eine Kopie.</p>
-        <?php endif; ?>
     </div>
 </form>

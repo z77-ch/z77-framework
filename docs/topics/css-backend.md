@@ -1,6 +1,6 @@
 # css-backend
 
-2026-11-27
+2026-12-08
 
 ## entry
 
@@ -154,7 +154,7 @@ itself into `public/` is NOT touched — that file belongs to the project.
 | CSS reset, incl. `[hidden] { display: none !important }` (the attribute always hides — HIDDEN-RESET-001) | `base/_normalize.scss` |
 | Button, form, card, alert, badge, table, modal, pagination | `components/_*.scss` |
 | The input LOOK of every text control (line, corner, ground, ink, focus ring) — `.be-input`, `.be-form__control`, `.be-form__field input/select`, `.be-form__param-row input`, `.be-list__filter-input` all `@include` it; geometry stays per rule. A control inside a `.be-list__row` is QUIET (`look.quiet`: no ground/line at rest, line on hover, field + accent on focus, an `aria-invalid` line stays) | `components/_input-look.scss` (mixins `look.rest` / `look.focus` / `look.quiet`) |
-| Form helpers instead of inline styles: one-column grid `.be-form__grid--single`, fill grid `--fill`, warning hint `.be-form__hint--warn`, the 2FA enrolment's `.be-form__qr` and `.be-form__secret`, divider `.be-form__divider`, option column `.be-form__stack`, short input `.be-input--short`; a disabled `.be-choice` dims itself | `components/_forms.scss` |
+| Form helpers instead of inline styles: one-column grid `.be-form__grid--single`, the address rows `.be-form__grid--street` (Strasse wide · Nr. 5rem) and `--place` (PLZ 6rem · Ort wide · Land 5rem — `_addressFields`, ui-patterns U4), fill grid `--fill`, warning hint `.be-form__hint--warn`, the 2FA enrolment's `.be-form__qr` and `.be-form__secret`, divider `.be-form__divider`, option column `.be-form__stack`, short input `.be-input--short`; a disabled `.be-choice` dims itself | `components/_forms.scss` |
 | The row ⋮'s context menu (owner 2026-10-22, MENU-001 in [`fetch.md`](fetch.md)): the fixed box `.z77-menu` core.js builds (above windows and help), the card `.be-menu` (surface, line, corner, shadow, min 12rem, max-height with scroll), `.be-menu__item` rows (icon + label, ≈ 2rem, accent on hover / focus), `--danger` red, `.be-menu__form` (a form around one item), `.be-menu__switch` (a real switch as a row — the Drive's «Aktiv»), `.be-menu__note` (+ `--error`, `--warn`); the open ⋮ keeps its hover look (`[aria-expanded="true"]`, `_list.scss`). ONE look for every row menu | `components/_menu.scss` |
 | Records listed in a dialog with per-record buttons (`.be-modal__rows` / `__row` / `__row-main` / `__row-name` / `__row-meta` — Drive trash, access rules); messages in an alert (`.be-modal__alert-list`); a fixed STATE line that stands in a dialog where a control would be — not a defect, not a warning (`.be-modal__alert--info`: `--be-accent-soft` ground, body text colour, a 25 % accent border, like `.badge--info`; first user the account dialog's «MWST-Konto des Mandanten — ab {Datum} …» instead of the switch «Nur durch Module bebuchbar», 2026-11-25) | `components/_modal.scss` / `components/_alerts.scss` |
 | Work-area helpers instead of inline styles: `.be-list__note`, `__bar`, `__facts`, `__copy`, `__tally*`, `__form`, cell modifiers `--indent` / `--span` / `--rest`; hub-tree `.be-tree__url--text`, `__meta--accent`, `__menu--placeholder`, `__detail` (+ `--actions`, `-form`); field diff `.be-diff`; plain-table cells `.be-table__cell--muted` / `--nowrap` / `--end` | `components/_list.scss` / `components/_tables.scss` |
@@ -1179,13 +1179,25 @@ packages/module-backend/res/view/templates/
 
 ## pending
 
+- **Hint text into the help — the per-package sweep** (ui-patterns «Later», D4/D7; module-contact and
+  the shared `_addressFields` done in U4, 2026-12-08). Counts of the UI audit 2026-12-07 (`<small>(`
+  notes in labels / section titles and plain hint sentences, per package): debtor 31 · financial 23 ·
+  creditor 17 · backend 16 · dms 13 · newsletter 10 · mandator 8 · api 7 · receipt 7 · order 7 · the
+  rest together. ONE package per step, the owner picks the order; each step: every note → the help
+  section of its screen (backend-screen.md §5), on/off checkboxes → `be-switch` (P11, the debtor's
+  «Mahnsperre» first), `aria-label` on a v1 row's switch and ⋮ (P15), where the package renders
+  `_addressFields` its help renders `_addressFieldsHelp`. No hint guard harness (D4); when a
+  package's count is 0 after its sweep, a zero check without a table is one line — decide then.
+  module-contact still holds, on purpose until their stage: the roles' heading notes and the role
+  summary / reason sentences (U5 / U6) and «n von m angezeigt» (U7).
 - **The member area's help reads as a wall of text** (ui-patterns U3, 2026-12-07): the backend help
   got its paragraph, list and heading spacing in `_help-host.scss`; the member host
   (`member.scss` `.me .z77-help__body`) has its own rule and was not changed. The same rules there,
   when the owner wants them.
-- **The design lab's next export shows ui-patterns U1–U3 (2026-12-07, D8)** — the switch beside its
+- **The design lab's next export shows ui-patterns U1–U4 (2026-12-07, D8)** — the switch beside its
   label, the unstretched button, one column on a phone, the dialog's «?» and the help above the
-  dialog, the help in paragraphs. None came from the designer; tell the lab with the next feedback.
+  dialog, the help in paragraphs, the contact dialogs without hint text and the address rows on one
+  line (Strasse · Nr., PLZ · Ort · Land). None came from the designer; tell the lab with the next feedback.
 - **Feedback to the design lab not sent yet (2026-11-27)** — the lab's session
   `z77-framework-backend-design` waits for the commits of its handoffs: palette Schwarz-Weiss step 1
   `5474bb19` (+ rail fixes in `0de82844`), status signs step 1 `0de82844`, and the list of places hard

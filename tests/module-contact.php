@@ -485,8 +485,13 @@ check('D27d the Briefanrede (owner 2026-11-13): posted as `address_letter_saluta
     $letterSaved === 'Liebe Lulu' && $addressField(['letter_salutation' => str_repeat('a', 121)] + $full) === ['letter_salutation'] && $addressOk(['letter_salutation' => 'Sehr geehrter Herr Meier'] + $full),
     var_export($letterSaved, true));
 $fieldsTpl = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/_addressFields.tpl.php');
-check('D27e the shared address block carries «Briefanrede» under the block\'s prefix (contact, address dialog, the order\'s «anpassen»), with the default named',
-    str_contains($fieldsTpl, 'name="<?= e($prefix) ?>letter_salutation"') && str_contains($fieldsTpl, '<label>Briefanrede</label>') && str_contains($fieldsTpl, '«Guten Tag Herr Meier»'));
+$addrHelpTpl = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/_addressFieldsHelp.tpl.php');
+check('D27e the shared address block carries «Briefanrede» under the block\'s prefix (contact, address dialog, the order\'s «anpassen»); the default is named in its help section, not on the screen (ui-patterns U4): `_addressFieldsHelp`, rendered by contact\'s list help and the order window\'s help, keyed by a prefix-free `data-help-key`; the block carries no hint text',
+    str_contains($fieldsTpl, 'name="<?= e($prefix) ?>letter_salutation" data-help-key="address_letter_salutation"') && str_contains($fieldsTpl, '<label>Briefanrede</label>')
+    && !str_contains($fieldsTpl, '«Guten Tag Herr Meier»') && !str_contains($fieldsTpl, 'be-form__hint') && !str_contains($fieldsTpl, '<small>(')
+    && str_contains($addrHelpTpl, '<section data-help-field="address_letter_salutation">') && str_contains($addrHelpTpl, '«Guten Tag Herr Meier»')
+    && str_contains(file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php'), "partial('Backend/ContactController/_addressFieldsHelp'")
+    && str_contains(file_get_contents(__DIR__ . '/../packages/module-order/res/view/templates/Backend/OrderController/edit.help.tpl.php'), "partial('Backend/ContactController/_addressFieldsHelp', ['withLink' => false]"));
 check('D27c the shared address block (`_addressFields` — contact dialog, address dialog, debtor\'s «+ Kontakt», the order\'s «anpassen») carries «E-Mail» and «Telefon» under the block\'s prefix',
     str_contains($fieldsTpl, 'name="<?= e($prefix) ?>email"') && str_contains($fieldsTpl, 'name="<?= e($prefix) ?>phone"')
     && str_contains($fieldsTpl, '<label>E-Mail') && str_contains($fieldsTpl, '<label>Telefon</label>') && str_contains($fieldsTpl, "\$addrError('email')"));
