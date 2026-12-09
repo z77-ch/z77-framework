@@ -26,8 +26,11 @@
  * and never wider than the browser (`_modal.scss`); below 900px the columns stack. On «edit»
  * the contact's addresses follow the contact data as CARDS (`_addressCards`, ui-patterns K3 — an
  * exception to the table rule, contact.md); each card's «Bearbeiten» and «+ Adresse» open the
- * address editor as a window ABOVE this dialog, a save there replaces the cards in place. There
- * is no delete: a contact is deactivated on the list row. The variables come from
+ * address editor as a window ABOVE this dialog, a save there replaces the cards in place. On
+ * «edit» the action row carries «Löschen …» (owner 2026-12-09): its question (`confirmDelete`)
+ * REPLACES this dialog in the shared popup (`data-fetch-get`, like the role link), so it waits
+ * while the form is dirty (`data-dirty-locks`); a contact with documents is refused there with the
+ * reasons, and is deactivated on the list row instead. The variables come from
  * `Ui\ContactForm::vars()`, the trait's `roleVars()` and, on «edit», `addressCards`. No hint
  * text (U4): the explanations are the field sections of `list.help`.
  *
@@ -59,6 +62,9 @@ $fieldVars  = [
 ];
 
 $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($addressValidator !== null && $addressValidator->hasErrors());
+// «Löschen …» (owner 2026-12-09): the question replaces this dialog, so it waits while the form is dirty.
+$delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" data-fetch-get="' . e($actionBase . '/confirm-delete?id=' . (int) $entry->getId()) . '"'
+    . ' data-dirty-locks="contact-form" data-dirty-locks-title="' . e('Erst speichern oder schliessen — die Frage ersetzt den Dialog, die Änderungen gingen verloren') . '" data-help-key="delete">Löschen …</button>';
 ?>
 <form id="contact-form" data-fetch-post="<?= e($actionBase) ?>/<?= $isNew ? 'add' : 'edit?id=' . e((string) $entry->getId()) ?>" data-dirty="clean">
     <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
@@ -68,7 +74,7 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
     <div class="be-modal__header">
         <h2 class="be-modal__title"><?= $isNew ? 'Kontakt anlegen' : 'Kontakt «' . e($entry->displayName()) . '» bearbeiten' ?></h2>
     </div>
-    <?= $this->partial('partials/modalActions', ['submit' => 'Speichern', 'submitAttrs' => ['data-dirty-submit' => '']],'Z77\\Shared') ?>
+    <?= $this->partial('partials/modalActions', ['submit' => 'Speichern', 'submitAttrs' => ['data-dirty-submit' => ''], 'extra' => $delete],'Z77\\Shared') ?>
     <div class="be-modal__body be-modal__body--blocks">
         <?php if ($validator->hasErrors() || $addressErrors): ?>
         <div class="be-modal__alert be-modal__alert--error">

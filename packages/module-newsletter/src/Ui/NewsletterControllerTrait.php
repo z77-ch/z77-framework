@@ -14,7 +14,6 @@ use Z77\Core\DI,
     Z77\Module\Newsletter\Entities\Newsletter,
     Z77\Module\Newsletter\Entities\NewsletterRecipient,
     Z77\Module\Newsletter\Mail\DraftMails,
-    Z77\Module\Newsletter\Mail\Exclusions,
     Z77\Module\Newsletter\Mail\LiveList,
     Z77\Module\Newsletter\NewsletterLinks,
     Z77\Module\Newsletter\NewsletterView,
@@ -54,7 +53,8 @@ use Z77\Core\DI,
  *     at once) only open the unsaved window for a page loaded before the change;
  *   - `edit?id=` — the newsletter WINDOW (ADR-047): the action row (ADR-049) by state, three radio
  *     tabs — «Inhalt» (block editor, placeholder chips, the preview for a chosen recipient),
- *     «Empfänger» (source, Art, the parameters, the live list with the «Senden» switch), «Versand» (the
+ *     «Empfänger» (source, Art, the parameters, the live list with the «Senden» checkbox and «Alle
+ *     auswählen»), «Versand» (the
  *     status card, the recipients with their state). GET renders, POST saves content + recipients;
  *   - `recipients` / `delivery` / `status` — the window's two lists as fetch regions and the card's
  *     live listener; `recipients` with the form's `source` / `basis` / `p[…]` is the tab «Empfänger» for
@@ -62,7 +62,7 @@ use Z77\Core\DI,
  *     writes nothing);
  *   - the dialogs, each a window over the newsletter window: `test` (Testmail), `send` (the one
  *     confirmation, the check made again at opening), `confirm?op=` (abort / close / delete),
- *     `resend-to`, `links-until`; and the small POSTs `exclude`, `unschedule`, `resume`, `resend`,
+ *     `resend-to`, `links-until`; and the small POSTs `exclude`, `exclude-all`, `unschedule`, `resume`, `resend`,
  *     `block`.
  *
  * The services decide; this trait only asks and answers: `Editing\NewsletterDrafts` writes a draft,
@@ -488,8 +488,8 @@ trait NewsletterControllerTrait
     }
 
     /**
-     * The «Senden» switch of a live-list row (`data-fetch-toggle`, `{value}`): on = the candidate
-     * gets the mail, off = excluded by hand (kept by e-mail + reference). The count line follows.
+     * The «Senden» checkbox of a live-list row (`data-fetch-toggle`, `{value}`): ticked = the candidate
+     * gets the mail, unticked = excluded by hand (kept by e-mail + reference). The count line follows.
      */
     #[Fetch, HttpMethod('POST')]
     protected function excludeAction(): FetchResponse
@@ -521,6 +521,60 @@ trait NewsletterControllerTrait
         $response->addCommand('replace-html', [
             'target' => '[data-nl-tabcount="' . (int) $newsletter->getId() . '"]',
             'html'   => $this->newsletterTabCount($newsletter, $context),
+        ]);
+
+        return $response;
+    }
+
+    /**
+     * «Alle auswählen» in the head of the live list (owner 2026-12-09; core.js «check all»,
+     * `data-check-all-post`, `{value}`): on = every candidate of the list gets the mail, off = every
+     * one excluded by hand — in ONE request. «The list» is what the SERVER computes for the stored
+     * newsletter, narrowed by the list's own search in this address (`f_name`, `f_email`) — every
+     * page of it, not only the one shown; no address from the client is trusted. A locked candidate
+     * (the source's own reason, the Sperrliste, the Art — {@see NewsletterListing::isSelectable()})
+     * never changes. The same rules as the row's checkbox ({@see excludeAction()}): a draft only,
+     * never a template. The answer replaces the list (count line, rows, the head's state) and the tab
+     * count; the list keeps its search, sort and page.
+     */
+    #[Fetch, HttpMethod('POST')]
+    protected function excludeAllAction(): FetchResponse
+    {
+        $newsletter = $this->newsletterOfRequest();
+        if ($newsletter === null) {
+            return $this->fetchError('Newsletter nicht gefunden');
+        }
+        if ($newsletter->isTemplate()) {
+            return $this->fetchError('Eine Vorlage hat keine Empfängerliste.');
+        }
+        if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
+            return $this->fetchError('Die Empfänger sind ab «geplant» eingefroren.');
+        }
+        $before = $this->newsletterRecipientsContext($newsletter)['live'];
+        if ($before === null || $before['problems'] !== []) {
+            return $this->fetchError(implode(' ', $before['problems'] ?? ['Die Empfängerliste lässt sich nicht rechnen.']));
+        }
+        $targets = [];
+        foreach (NewsletterListing::filterCandidates($before['candidates'], $before['state']) as $row) {
+            if (NewsletterListing::isSelectable($row['candidate'])) {
+                $targets[] = $row['candidate'];
+            }
+        }
+        $body = DI::getRequest()->getJsonBody();
+        try {
+            $this->newsletterDrafts()->setExcludedAll($newsletter, $targets, empty($body['value']), $this->newsletterActor(), $this->newsletterNow());
+        } catch (\LogicException $e) {
+            return $this->fetchError($e->getMessage());
+        }
+        $live     = $this->newsletterRecipientsContext($newsletter)['live'];
+        $response = $this->fetch()->setStatus('success');
+        $response->addCommand('replace-html', [
+            'target' => '[data-nl-live="' . (int) $newsletter->getId() . '"]',
+            'html'   => (new TemplateRenderer(NewsletterLayout::NS))->partial(NewsletterLayout::TPL . '/_live', $live),
+        ]);
+        $response->addCommand('replace-html', [
+            'target' => '[data-nl-tabcount="' . (int) $newsletter->getId() . '"]',
+            'html'   => $this->newsletterTabCount($newsletter, $live),
         ]);
 
         return $response;
@@ -1173,7 +1227,7 @@ trait NewsletterControllerTrait
         }
         // No «Spalten» in the window (newsletter.md) — no column is choosable, apply() changes nothing;
         // it stands here for the rule «every definition through apply()» (tests/listing.php E9).
-        $definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders));
+        $definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders, $ref['key']));
         $state      = $definition->readRequest(DI::getRequest());
         $rows       = NewsletterListing::filterCandidates($candidates, $state);
         $paging     = $state->paging(count($rows));
@@ -1181,6 +1235,15 @@ trait NewsletterControllerTrait
         foreach ($candidates as $candidate) {
             if ($candidate->excludedReason !== null) {
                 $reasons[$candidate->excludedReason] = ($reasons[$candidate->excludedReason] ?? 0) + 1;
+            }
+        }
+        // «Alle auswählen» acts on the whole searched list, not the page: its head counts the
+        // selectable rows of the OTHER pages too (core.js `data-check-all-more`, ticked / not).
+        $page = array_slice($rows, $paging->offset(), $paging->pageSize, true);
+        $more = [0, 0];
+        foreach (array_diff_key($rows, $page) as $row) {
+            if (NewsletterListing::isSelectable($row['candidate'])) {
+                $more[$row['candidate']->excludedReason === null ? 0 : 1]++;
             }
         }
 
@@ -1194,8 +1257,8 @@ trait NewsletterControllerTrait
             'definition'   => $definition,
             'state'        => $state,
             'paging'       => $paging,
-            'rows'         => array_slice($rows, $paging->offset(), $paging->pageSize),
-            'manual'       => Exclusions::MANUAL,
+            'rows'         => array_values($page),
+            'more'         => $more,
             'changed'      => $changed,
             'keep'         => $keep,
             // The DOM key (`data-nl-count`, `data-nl-tabcount`), the list's own address (`id=` or a

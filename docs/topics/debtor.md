@@ -1,6 +1,6 @@
 # debtor
 
-2026-12-08
+2026-12-09
 
 ## entry
 
@@ -241,6 +241,7 @@ SOURCE=/packages/module-debtor/src/Services/DebtorProfileInUseException.php
 SOURCE=/packages/module-debtor/src/Services/CustomerNumberRefusedException.php
 SOURCE=/packages/module-debtor/src/Roles/DebtorContactRole.php
 SOURCE=/packages/module-debtor/src/Columns/DebtorCustomerNumberColumn.php
+SOURCE=/packages/module-debtor/src/Usage/DebtorContactUsage.php
 SOURCE=/packages/module-contact/src/Roles/ContactRoles.php
 SOURCE=/packages/module-debtor/src/Services/DebtorMasterData.php
 SOURCE=/packages/module-debtor/src/Services/DebtorAccounts.php
@@ -748,6 +749,7 @@ php tests/module-debtor.php --from=BM  # fresh schema + temp installation, the s
 - **In the harness:** the helpers a section reads (`$invoiceRow`, `$service`, `$readInvoice`, `$stateOf`, `$at`, `$withTarget` — `$mid` by reference —, the renderer, `$useRequest`, `$renderMain`, …) are defined UP FRONT, after the wiring; `--from=BM` restores and jumps with `goto section_BM;` (label right after the `save()` call). The saved variables are only scalars and arrays (`mid`, `newId`, `packages`); entities and closures never — a section re-reads what it needs by SQL or through the helpers.
 - **No checkpoint yet** → «no checkpoint BM in … — run the full harness once», exit 2. **A stale checkpoint** — the source BEFORE the label changed since it was saved (md5 fingerprint) → a WARNING, the run continues; refresh with one full run. Changed PACKAGE code is not detected: when the sections before the checkpoint depend on what you changed, run the full harness.
 - `check()` prints its optional third argument (the `json_encode()` of what was compared, many checks pass one) under a FAIL line — before 2026-10-23 it was silently dropped.
+- **Deleting a contact — debtor's `contactUsage` provider** (owner decision 2026-12-09, contact.md «the contact-usage registry»): `Usage\DebtorContactUsage`, registered in `debtorConfig` → `contactUsage`. `blockers()`: «Hat Rechnungen» while `InvoiceRepository::countForContact()` finds a document — invoice or credit note, any state, a draft included (payments and dunning notices hang on documents). `release()` (inside the contact's deletion): the contact's debtor profile, if any, goes through `DebtorProfileService::delete()` — the profile row locked, the documents counted again under the lock; a document found there → `ContactInUseException` «Hat Rechnungen» (the `DebtorProfileInUseException` as previous). The customer number is not given back.
 
 ## dashboard
 
@@ -937,6 +939,7 @@ php tests/module-debtor.php --from=BM  # fresh schema + temp installation, the s
 
 ## pending
 
+- **Tests — debtor's `contactUsage` provider (written 2026-12-09) — GREEN 2026-12-09 (module-debtor --from=CN 23/0):** `php tests/run.php module-debtor --from=CN` (section CU, after KN — CU1 an empty debtor deleted with its profile and address, the customer range unchanged; CU2 a draft invoice refuses «Hat Rechnungen», nothing written; CU3 `release()` on a debtor with a document → `ContactInUseException`). The owner's look is contact.md's.
 - **«gutgeschrieben» and «abgeschrieben» on the open items** (built 2026-12-09, owner decisions of the day — «abgeschrieben» decided the same day): `module-debtor` U16a–U16d (and U15a / U15b adapted) ran in the full harness 2026-12-09: 822 passed, 1 failed — U16b, a TEST error (its pattern `[a-z]+` missed the hyphen of `written-off` and swallowed those rows; the rendered badges themselves are proven by U16c). Pattern fixed to `[a-z-]+` and checked on sample rows; **the fixed U16b is NOT run** (owner 2026-12-09: no second full run for one test line) — it runs with the next full module-debtor run (section U has no checkpoint). `PaymentState` gained `written-off`, so `PaymentStates` answers it too — **its other readers change their word for a written-off document** (intended, one rule): «Rechnungen › Verbucht» «Bezahlt am» shows «abgeschrieben» instead of the last payment date / «bezahlt»; module-order's list (tabs «Fakturiert» / «Gebucht») and the order window show «abgeschrieben» with the muted badge (their badge map's fallback — module-order not edited). **Owner's look**: «Bezahlt» — a document cancelled by a credit note reads «gutgeschrieben» (green), a written-off one «abgeschrieben» (muted), a paid one «bezahlt» (green); the same document in «Rechnungen › Verbucht» and on its order.
 - **Confirmed by the owner 2026-12-09 — the dunning builder's own choices**: «nächste Stufe» reads «Gebühr offen» when only the fee is open (F5); the collective mail skips notices already sent or queued (re-send only singly, «Erneut senden …»); the «alle» checkbox in the list head; the extra filter «Wie» in «Erledigt»; «Rechnung öffnen» / «Gebühren-Beleg öffnen» in the ⋮; no «Stornieren» (a notice cannot be taken back — DEBTOR-DUN-003); the Stichtag needs «Anzeigen» (no reload on change).
 

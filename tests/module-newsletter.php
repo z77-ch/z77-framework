@@ -2838,7 +2838,7 @@ $useRequest = static function (array $get, ?array $post = null, bool $fetch = tr
 $nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
     use \Z77\Module\Newsletter\Ui\NewsletterControllerTrait {
         listAction as public; actionsAction as public; addAction as public; createAction as public; chooseAction as public; copyAction as public; templateAction as public;
-        editAction as public; recipientsAction as public; deliveryAction as public; statusAction as public; excludeAction as public;
+        editAction as public; recipientsAction as public; deliveryAction as public; statusAction as public; excludeAction as public; excludeAllAction as public;
         testAction as public; sendAction as public; confirmAction as public; resendToAction as public; linksUntilAction as public;
         unscheduleAction as public; resumeAction as public; resendAction as public; blockAction as public; recipientActionsAction as public;
     }
@@ -3106,7 +3106,7 @@ $nlTpl   = $root . '/packages/module-newsletter/res/view/templates/Backend/Newsl
 $nlTrait = (string) file_get_contents($root . '/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php');
 check('Y7d without a choice all seven columns and the plain «Spalten» (Y6\'s render); the trait builds all three definitions through `ColumnChoice::apply()`; `_live` and `_delivery` render no «Spalten»; the help names it and the window\'s exception',
     preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
-    && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::definition());') && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders));')
+    && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::definition());') && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders, $ref[\'key\']));')
     && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::sentDefinition());')
     && !str_contains((string) file_get_contents($nlTpl . '_live.tpl.php'), 'partials/listColumns') && !str_contains((string) file_get_contents($nlTpl . '_delivery.tpl.php'), 'partials/listColumns')
     && str_contains((string) file_get_contents($nlTpl . 'list.help.tpl.php'), '<strong>Titel</strong> bleibt immer') && str_contains((string) file_get_contents($nlTpl . 'list.help.tpl.php'), 'Die Listen im Fenster (Empfänger, Versand) haben keine eigene Wahl'));
@@ -3150,7 +3150,7 @@ check('Y10 the window (GET, fetched): tab «Inhalt», the live list (3 of 4 — 
     && $acts($winRes) === ['load-script'] && ($cmd($winRes, 'load-script')['scope'] ?? '') === '[data-window-entity="newsletter:' . $lid . '"]',
     mb_substr(strip_tags($winHtml), 0, 300));
 $livePos = [strpos($winHtml, 'anna@example.ch'), strpos($winHtml, 'dora@example.ch')];
-check('Y10b the excluded stand last; an empty placeholder («{vorname}, {briefanrede} leer») a quiet hint; the gesperrte switch is disabled, an included one toggles',
+check('Y10b the excluded stand last; an empty placeholder («{vorname}, {briefanrede} leer») a quiet hint; the gesperrte checkbox is disabled, an included one toggles',
     $livePos[0] !== false && $livePos[1] !== false && $livePos[0] < $livePos[1] && str_contains($winHtml, '{vorname}, {briefanrede} leer') && str_contains($winHtml, '{vorname} leer') && preg_match('/<input[^>]*aria-label="Senden an dora@example.ch"[^>]* disabled/', $winHtml) === 1
     && str_contains($winHtml, 'data-fetch-toggle="/backend/newsletter/newsletter/exclude?id=' . $lid . '&amp;e=anna%40example.ch&amp;r=k%3A1"'),
     json_encode($livePos) . ' ' . mb_substr(strip_tags((string) preg_replace('/^.*?data-fetch-region="newsletter-live-list"/s', '', $winHtml)), 0, 900));
@@ -3197,11 +3197,100 @@ $host->editAction();
 $liveAfter = $host->context['live'];
 $useRequest(['id' => (string) $lid, 'e' => 'anna@example.ch', 'r' => 'k:1'], [], true, ['value' => true]);
 $on = $nlHost()->excludeAction();
-check('Y14 the «Senden» switch: off = excluded by hand (kept by e-mail + reference, the count line and the tab count replaced), on again = back',
+check('Y14 the «Senden» checkbox: unticked = excluded by hand (kept by e-mail + reference, the count line and the tab count replaced), ticked again = back',
     ($envelope($off)['status'] ?? '') === 'success' && $exRows === 1 && $liveAfter['included'] === 2 && str_contains(json_encode($cmds($off), JSON_UNESCAPED_UNICODE), '2 Empfänger · 2 ausgeschlossen')
     && in_array('[data-nl-tabcount="' . $lid . '"]', array_column($cmds($off), 'target'), true)
     && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$lid]) === 0 && ($envelope($on)['status'] ?? '') === 'success',
     json_encode($cmds($off), JSON_UNESCAPED_UNICODE));
+
+// ── «Alle auswählen» (owner 2026-12-09): the selection checkbox and ONE request for the whole list ──
+// The list of $lid: dora (the source's own «pausiert» — final), anna, bert, carla; no exclusion yet.
+// carla is put on the Sperrliste (unsubscribed — the Art is advertising): locked as well.
+$em->persist(new NewsletterSuppression('carla@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'backend', new DateTimeImmutable()));
+$em->flush();
+$exclOf  = static fn(int $id): array => $db->fetchFirstColumn('SELECT email FROM newsletter_exclusion WHERE newsletter_id = ? ORDER BY email', [$id]);
+$bulk    = static function (array $get, bool $value, array $o = []) use ($useRequest, $nlHost): object {
+    $useRequest($get, [], true, ['value' => $value]);
+    return $nlHost($o)->excludeAllAction();
+};
+$liveHtml = static function (array $get) use ($useRequest, $nlHost, $render): string {
+    $useRequest($get);
+    $host = $nlHost();
+    $host->recipientsAction();
+    return $render('_live', $host->context['live']);
+};
+$selForm = 'newsletter-live-select-' . $lid;
+$selHtml = $liveHtml(['id' => (string) $lid]);
+check('Y14l the «Senden» cell is the shared SELECTION checkbox (table rule 5a, as the invoice list), no switch: the first leading cell, `be-choice` joined to the window\'s own empty form by `form=` (no name — the region\'s «follow» ignores it); a locked row (the source\'s «pausiert», the Sperrliste) disabled with its reason as title; an included one saves itself (`data-fetch-toggle` → exclude)',
+    !str_contains($selHtml, 'be-switch') && str_contains($selHtml, '<form id="' . $selForm . '" hidden></form>')
+    && substr_count($selHtml, 'class="be-choice__input" form="' . $selForm . '"') === 4
+    && preg_match('/<label class="be-choice" title="pausiert"><input[^>]*aria-label="Senden an dora@example.ch"[^>]* disabled>/', $selHtml) === 1
+    && preg_match('/<label class="be-choice" title="abgemeldet"><input[^>]*aria-label="Senden an carla@example.ch"[^>]* disabled>/', $selHtml) === 1
+    && preg_match('/<input[^>]*aria-label="Senden an anna@example.ch" checked data-fetch-toggle="\/backend\/newsletter\/newsletter\/exclude\?id=' . $lid . '&amp;e=anna%40example.ch&amp;r=k%3A1">/', $selHtml) === 1
+    && preg_match('/<div class="be-list__row">\s*<span class="be-list__cell"><label class="be-choice"/', $selHtml) === 1
+    && !preg_match('/<input[^>]*class="be-choice__input" form="' . $selForm . '"[^>]* name=/', $selHtml),
+    mb_substr((string) preg_replace('/^.*?be-list__head/s', '', $selHtml), 0, 900));
+check('Y14m the head is «Alle auswählen» (`partials/listHead`, `Column::checkAll()`): `data-check-all` on the window\'s form, a SAVING head — `data-check-all-post` to `exclude-all?id=` (the list\'s search, sort and page ride along), `data-check-all-more` the selectable rows of the other pages (none here: one page); the definition\'s first column is the selection slot',
+    preg_match('/<label class="be-choice" title="Alle auswählen \(alle Seiten\)" hidden><input type="checkbox" class="be-choice__input" data-check-all="' . $selForm . '" data-check-all-post="\/backend\/newsletter\/newsletter\/exclude-all\?id=' . $lid . '" data-check-all-more="0 0" aria-label="Alle auswählen">/', $selHtml) === 1
+    && \Z77\Module\Newsletter\Ui\NewsletterListing::liveDefinition([], (string) $lid)->columns()[0]->checkForm === $selForm
+    && str_contains($liveHtml(['id' => (string) $lid, 'f_name' => 'a', 'sort' => 'email']), 'data-check-all-post="/backend/newsletter/newsletter/exclude-all?id=' . $lid . '&amp;f_name=a&amp;sort=email"'),
+    (string) (preg_match('/<span class="be-list__col"><label class="be-choice"[^>]*>.*?<\/label>/', $selHtml, $hm) ? $hm[0] : ''));
+$pvSel = $render('_live', $pv0 = (function () use ($useRequest, $nlHost, $lid): array {
+    $useRequest(['id' => (string) $lid, 'source' => 'liste', '_psource' => 'liste', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '1']]);
+    $host = $nlHost();
+    $host->recipientsAction();
+    return $host->context['live'];
+})());
+check('Y14n fields NOT saved (a preview): «Alle auswählen» disabled «Erst nach «Speichern»», no post url; every row disabled, none saves',
+    $pv0['changed'] === true && preg_match('/<label class="be-choice" title="Erst nach «Speichern»" hidden><input type="checkbox" class="be-choice__input" data-check-all="' . $selForm . '" aria-label="Alle auswählen" disabled>/', $pvSel) === 1
+    && !str_contains($pvSel, 'data-check-all-post') && !str_contains($pvSel, 'data-fetch-toggle'),
+    mb_substr(strip_tags($pvSel), 0, 200));
+
+// The bulk endpoint: the SEARCHED list (f_name=a: anna, carla, dora — not bert), the locked never change.
+$b1 = $bulk(['id' => (string) $lid, 'f_name' => 'a'], false);
+$b1Live = $cmd($b1, 'replace-html');
+$b1Tab  = array_values(array_filter($cmds($b1), static fn(array $c): bool => ($c['target'] ?? '') === '[data-nl-tabcount="' . $lid . '"]'));
+check('Y14o exclude-all {value:false} with the list\'s search f_name=a: ONE write for the searched list — anna excluded by hand; bert (not found) untouched; dora (the source\'s reason) and carla (Sperrliste) never get a row; the answer replaces the whole list (count line, rows, the head — its post url keeps the search) and the tab count',
+    ($envelope($b1)['status'] ?? '') === 'success' && $exclOf($lid) === ['anna@example.ch']
+    && ($b1Live['target'] ?? '') === '[data-nl-live="' . $lid . '"]' && str_contains((string) ($b1Live['html'] ?? ''), '1 Empfänger · 3 ausgeschlossen')
+    && str_contains((string) ($b1Live['html'] ?? ''), 'data-check-all-post="/backend/newsletter/newsletter/exclude-all?id=' . $lid . '&amp;f_name=a"')
+    && preg_match('/aria-label="Senden an anna@example.ch" data-fetch-toggle=/', (string) ($b1Live['html'] ?? '')) === 1
+    && count($b1Tab) === 1 && str_contains($b1Tab[0]['html'], 'data-nl-tabcount="' . $lid . '">1<'),
+    json_encode([$exclOf($lid), $cmds($b1)], JSON_UNESCAPED_UNICODE));
+$b2 = $bulk(['id' => (string) $lid], false);
+$b2Rows = $exclOf($lid);
+$b3 = $bulk(['id' => (string) $lid], false);
+$b4 = $bulk(['id' => (string) $lid], true);
+check('Y14p … without a search: every selectable candidate of the list (anna, bert) excluded — the locked dora and carla never; again: nothing changes (idempotent); {value:true}: all taken back, no exclusion left',
+    ($envelope($b2)['status'] ?? '') === 'success' && $b2Rows === ['anna@example.ch', 'bert@example.ch'] && ($envelope($b3)['status'] ?? '') === 'success'
+    && ($envelope($b4)['status'] ?? '') === 'success' && $exclOf($lid) === [] && str_contains((string) ($cmd($b4, 'replace-html')['html'] ?? ''), '2 Empfänger · 2 ausgeschlossen'),
+    json_encode([$b2Rows, $exclOf($lid)]));
+// The single checkbox is unchanged (Y14) — and it never needs the bulk: anna off by hand, «alle» on brings her back.
+$useRequest(['id' => (string) $lid, 'e' => 'anna@example.ch', 'r' => 'k:1'], [], true, ['value' => false]);
+$single = $nlHost()->excludeAction();
+$singleRows = $exclOf($lid);
+$bulk(['id' => (string) $lid], true);
+// Refused: not a draft (scheduled / sending / sent — the recipients are frozen), a template, an unknown id.
+$frozen = $mkNl('Bulk eingefroren', 'liste', NewsletterView::BASIS_OPT_IN);
+$db->executeStatement("UPDATE newsletter SET state = 'sending' WHERE id = ?", [(int) $frozen->getId()]);
+$bSending = $bulk(['id' => (string) $frozen->getId()], false);
+$bTpl     = $bulk(['id' => (string) $tplId], false);
+$bNone    = $bulk(['id' => '999999'], false);
+$bSent    = $bulk(['id' => (string) $sentNl->getId()], false);
+$refused  = static fn(object $r): bool => $r instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($r)['status'] ?? '') === 'error' && !in_array('replace-html', $acts($r), true);
+check('Y14q the single checkbox works as before (anna off → one row); «Alle auswählen» refused — nothing written — for a newsletter being sent, a sent one, a template and an unknown id',
+    ($envelope($single)['status'] ?? '') === 'success' && $singleRows === ['anna@example.ch'] && $exclOf($lid) === []
+    && $refused($bSending) && $refused($bSent) && $refused($bTpl) && $refused($bNone)
+    && $exclOf((int) $frozen->getId()) === [] && $exclOf((int) $sentNl->getId()) === [] && $exclOf((int) $tplId) === [],
+    json_encode([$envelope($bSending), $envelope($bTpl), $envelope($bNone), $envelope($bSent)], JSON_UNESCAPED_UNICODE));
+$attrs = static fn(string $m): array => array_map(static fn(\ReflectionAttribute $a): string => $a->getName() . json_encode($a->getArguments()), (new \ReflectionMethod(\Z77\Module\Newsletter\Ui\NewsletterControllerTrait::class, $m))->getAttributes());
+check('Y14r exclude-all carries the same marks as the row\'s exclude: a FETCH POST (#[Fetch, HttpMethod(\'POST\')] — the kernel checks the X-CSRF-Token of every fetch POST, AccessGuard), the same EDITOR host; the head\'s post url names no address (the server computes the set)',
+    $attrs('excludeAllAction') === $attrs('excludeAction') && in_array(\Z77\Shared\Attributes\Fetch::class . '[]', $attrs('excludeAllAction'), true)
+    && in_array(\Z77\Shared\Attributes\HttpMethod::class . '["POST"]', $attrs('excludeAllAction'), true)
+    && !preg_match('/data-check-all-post="[^"]*(?:%40|@|&amp;e=)/', $selHtml),
+    json_encode($attrs('excludeAllAction')));
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email = 'carla@example.ch'");
+$db->executeStatement('DELETE FROM newsletter WHERE id = ?', [(int) $frozen->getId()]);   // later sections count the newsletters
 
 // ── F-22: the tab «Empfänger» follows the form — the preview of values NOT saved ──
 $nlState  = static fn(int $id): array => $db->fetchAssociative('SELECT source_key, source_parameters, kind, basis, updated_at, updated_by FROM newsletter WHERE id = ?', [$id]);
@@ -4130,6 +4219,53 @@ check('D11 IDEMPOTENT: once rolf\'s row is settled the next pass anonymises exac
     str_starts_with($res2->getNote(), '1 recipient row(s) of 1 newsletter(s)') && ($snap($r1)[$rolfId]['email'] ?? '') === "anonymized-{$rolfId}@invalid"
     && $res3->isDone() && str_starts_with($res3->getNote(), '0 recipient row(s) of 0 newsletter(s)') && $whole() === $wholeAfter2,
     json_encode([$res2->getNote(), $res3->getNote()]));
+
+echo "\nCU. Deleting a contact (module-contact's contactUsage, owner 2026-12-09): a send never blocks — the rows lose the link and keep their copy, the exclusions go, the suppression stays\n";
+// Newsletter\Usage\NewsletterContactUsage on the installation of section Z (module-contact registered). Two contacts
+// with the SAME e-mail in the young send R2 (the unique key holds e-mail + reference), an exclusion of A, a
+// suppression of the shared address, and a subscriber row of the same address (reference '').
+$cuA     = $oContact(['kind' => 'organisation', 'company' => 'CU Alpha AG', 'email' => 'doppelt@example.org']);
+$cuB     = $oContact(['kind' => 'organisation', 'company' => 'CU Beta AG', 'email' => 'doppelt@example.org']);
+$cuRefA  = \Z77\Module\Newsletter\Source\ContactSource::reference($cuA);
+$cuRefB  = \Z77\Module\Newsletter\Source\ContactSource::reference($cuB);
+$cuRow   = static function (string $reference, string $name) use ($db, $r2): int {
+    $db->insert('newsletter_recipient', ['newsletter_id' => $r2, 'email' => 'doppelt@example.org', 'name' => $name, 'language' => 'de', 'reference' => $reference,
+        'placeholder_values' => '{}', 'excluded_reason' => null, 'state' => 'sent', 'reason' => '', 'outbox_source' => '', 'test_to' => '', 'created_at' => date('Y-m-d H:i:s'), 'anonymized_at' => null]);
+    return (int) $db->lastInsertId();
+};
+$cuRowA  = $cuRow($cuRefA, 'Alpha');
+$cuRowB  = $cuRow($cuRefB, 'Beta');
+$cuRowS  = $cuRow('', 'Abo');
+$db->insert('newsletter_exclusion', ['newsletter_id' => $r2, 'email' => 'doppelt@example.org', 'reference' => $cuRefA, 'created_at' => date('Y-m-d H:i:s'), 'created_by' => 'max.muster']);
+$db->insert('newsletter_exclusion', ['newsletter_id' => $r2, 'email' => 'doppelt@example.org', 'reference' => '', 'created_at' => date('Y-m-d H:i:s'), 'created_by' => 'max.muster']);
+$db->insert('newsletter_suppression', ['email' => 'doppelt@example.org', 'reason' => 'unsubscribed', 'origin' => 'harness', 'created_at' => date('Y-m-d H:i:s'), 'unsubscribed' => 1]);
+$cuRecip = static fn(int $id): array => (array) $db->fetchAssociative('SELECT email, name, reference, state FROM newsletter_recipient WHERE id = ?', [$id]);
+$cuExcl  = static fn(): array => $db->fetchFirstColumn("SELECT reference FROM newsletter_exclusion WHERE email = 'doppelt@example.org' ORDER BY id");
+$cuSupp  = static fn(): array => $db->fetchAllAssociative("SELECT * FROM newsletter_suppression WHERE email = 'doppelt@example.org'");
+$cuSuppBefore = $cuSupp();
+$cuUsages = \Z77\Module\Contact\Usage\ContactUsages::fromModules(DI::getModuleManager());
+$cuEm     = DI::getUnifiedEntityManager();
+$cuBlocks = $cuUsages->blockers($cuEm, $cuA);
+(new \Z77\Module\Contact\Services\ContactService($cuEm))->delete($cuEm->getRepository(\Z77\Module\Contact\Entities\Contact::class)->find($cuA), $cuUsages);
+check('CU1 newsletterConfig registers contactUsage → NewsletterContactUsage; a contact in a SENT newsletter has no blocker and is deleted: its row keeps e-mail, name and state, the reference becomes «deleted:<row id>»; its exclusion goes; B\'s row, the subscriber row, the subscriber exclusion and the SUPPRESSION stay',
+    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('contactUsage') ?? []) === [\Z77\Module\Newsletter\Usage\NewsletterContactUsage::class]
+    && $cuBlocks === [] && (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$cuA]) === 0
+    && $cuRecip($cuRowA) === ['email' => 'doppelt@example.org', 'name' => 'Alpha', 'reference' => \Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository::UNLINKED_PREFIX . $cuRowA, 'state' => 'sent']
+    && $cuRecip($cuRowB)['reference'] === $cuRefB && $cuRecip($cuRowS)['reference'] === ''
+    && $cuExcl() === [''] && $cuSupp() === $cuSuppBefore && $cuSuppBefore !== [],
+    json_encode([$cuBlocks, $cuRecip($cuRowA), $cuRecip($cuRowB), $cuExcl()]));
+
+$cuEm = DI::getUnifiedEntityManager();
+(new \Z77\Module\Contact\Services\ContactService($cuEm))->delete($cuEm->getRepository(\Z77\Module\Contact\Entities\Contact::class)->find($cuB), $cuUsages);
+$cuRecRepo = $cuEm->getRepository(NewsletterRecipient::class);
+$cuEmpty   = [caught(fn() => $cuRecRepo->unlinkReference(''), \InvalidArgumentException::class),
+    caught(fn() => $cuEm->getRepository(\Z77\Module\Newsletter\Entities\NewsletterExclusion::class)->removeByReference(''), \InvalidArgumentException::class)];
+check('CU2 the second contact with the SAME e-mail in the same send: deleted too, no unique-key collision — two unlinked rows side by side (each its own «deleted:<row id>»); unlinkReference(\'\') / removeByReference(\'\') refused (they would touch every subscriber row); the suppression still there',
+    (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$cuB]) === 0
+    && $cuRecip($cuRowB)['reference'] === \Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository::UNLINKED_PREFIX . $cuRowB && $cuRecip($cuRowB)['name'] === 'Beta'
+    && $cuRecip($cuRowA)['reference'] !== $cuRecip($cuRowB)['reference'] && $cuRecip($cuRowS)['reference'] === ''
+    && $cuEmpty[0] !== null && $cuEmpty[1] !== null && $cuExcl() === [''] && $cuSupp() === $cuSuppBefore,
+    json_encode([$cuRecip($cuRowA), $cuRecip($cuRowB), $cuEmpty[0] === null, $cuEmpty[1] === null]));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

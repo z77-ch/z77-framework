@@ -8225,6 +8225,67 @@ check('KN1 debtorConfig registers contactColumns → customer_number (DebtorCust
     && $knFound === [(int) $knDebtor->getId()],
     json_encode([$knNumber, $knValues, $knFound]));
 
+// ── CU. Deleting a contact — debtor's provider (module-contact's `contactUsage`, owner 2026-12-09) ──
+// Debtor\Usage\DebtorContactUsage: an invoice / credit note of any state (a draft too) blocks «Hat Rechnungen»;
+// without one the debtor profile goes with the contact (DebtorProfileService::delete — the customer number is
+// not given back). Self-contained (contacts of its own), so `--from=CN` reaches it.
+echo "CU. Deleting a contact: debtor's contactUsage provider — «Hat Rechnungen» blocks, an empty debtor profile goes with the contact\n";
+$cuContact = function (string $company) use ($wireDi): Contact {
+    $contact = new Contact(['kind' => 'organisation', 'company' => $company, 'language' => 'de']);
+    $contact->addAddress(new ContactAddress($contact, 'invoice', new Address(['name' => $company, 'street' => 'Seeweg', 'house_no' => '5', 'zip' => '6300', 'city' => 'Zug'])));
+    (new ContactService($wireDi()))->save($contact);
+    $em = $wireDi();
+    (new DebtorProfileService($em))->open($em->getRepository(Contact::class)->find($contact->getId()), 'net-30');
+    return $contact;
+};
+$cuUsages = fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules(DI::getModuleManager());
+/** ContactService::delete() on ONE fresh wiring — the contact re-read by the manager that deletes it; the refusal or null. */
+$cuDelete = function (Contact $c) use ($wireDi, $cuUsages): ?\Z77\Module\Contact\Services\ContactInUseException {
+    $em = $wireDi();
+    return caught(fn() => (new ContactService($em))->delete($em->getRepository(Contact::class)->find($c->getId()), $cuUsages()), \Z77\Module\Contact\Services\ContactInUseException::class);
+};
+$cuRows = fn(Contact $c): array => [
+    (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$c->getId()]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE contact_id = ?', [$c->getId()]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM contact_address WHERE contact_id = ?', [$c->getId()]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM invoice WHERE contact_id = ?', [$c->getId()]),
+];
+
+// CU1: an empty debtor (profile, address, no document) — deleted with its profile; the customer number range unchanged.
+$cuFree      = $cuContact('CU Ohne Beleg AG');
+$cuFreeRows  = $cuRows($cuFree);
+$cuRangeFrom = $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'customer'");
+$cuFreeOut   = $cuDelete($cuFree);
+check('CU1 debtorConfig registers contactUsage → DebtorContactUsage; a debtor WITHOUT a document has no blocker and is deleted — its debtor profile and its address link with it, the customer number range not lowered',
+    (DI::getModuleManager()->getModuleConfig('debtor')?->get('contactUsage') ?? []) === [\Z77\Module\Debtor\Usage\DebtorContactUsage::class]
+    && $cuFreeRows === [1, 1, 1, 0] && $cuFreeOut === null && $cuRows($cuFree) === [0, 0, 0, 0]
+    && $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'customer'") === $cuRangeFrom,
+    json_encode([$cuFreeRows, $cuFreeOut?->reasons, $cuRows($cuFree), $cuRangeFrom]));
+
+// CU2: a debtor with a DRAFT invoice — refused, nothing written.
+$cuDocs    = $cuContact('CU Mit Beleg AG');
+$cuDraft   = $service($wireDi())->invoice(InvoiceDraft::invoice((int) $cuDocs->getId(), day('2026-12-02'), day('2026-12-02'), 'CHF', [
+    LineDraft::service('Stunden', '1.000', 'h', chf('100.00'), 'UN', '3400'),
+], paymentTermsCode: 'net-30'));
+$cuBefore  = $cuRows($cuDocs);
+$cuRefused = $cuDelete($cuDocs);
+$cuBlocked = $cuUsages()->blockers($wireDi(), (int) $cuDocs->getId());
+check('CU2 a debtor with a DRAFT invoice: blockers «Hat Rechnungen»; ContactService::delete() refuses with ContactInUseException (the sentence names the reason) — the contact, its profile, its address and its document stay',
+    $cuDraft->getId() !== null && $cuBefore === [1, 1, 1, 1] && in_array(\Z77\Module\Debtor\Usage\DebtorContactUsage::REASON, $cuBlocked, true)
+    && $cuRefused !== null && $cuRefused->reasons === $cuBlocked && str_contains($cuRefused->sentence(), 'Hat Rechnungen')
+    && $cuRows($cuDocs) === $cuBefore,
+    json_encode([$cuBefore, $cuBlocked, $cuRefused?->reasons, $cuRows($cuDocs)]));
+
+// CU3: the race path — release() reached although a document exists (it came after the blocker check): debtor's
+// profile delete counts the documents again under its lock and refuses; the provider answers as a ContactInUseException.
+$cuEm   = $wireDi();
+$cuRace = caught(fn() => (new \Z77\Module\Debtor\Usage\DebtorContactUsage())->release($cuEm, $cuEm->getRepository(Contact::class)->find($cuDocs->getId())), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CU3 DebtorContactUsage::release() on a debtor WITH a document (the race behind the blocker check): ContactInUseException «Hat Rechnungen» (the profile\'s own refusal as previous) — the profile stays',
+    $cuRace !== null && $cuRace->reasons === [\Z77\Module\Debtor\Usage\DebtorContactUsage::REASON]
+    && $cuRace->getPrevious() instanceof \Z77\Module\Debtor\Services\DebtorProfileInUseException
+    && $cuRows($cuDocs) === $cuBefore,
+    json_encode([$cuRace?->reasons, $cuRace?->getPrevious() === null ? null : $cuRace->getPrevious()::class, $cuRows($cuDocs)]));
+
 // ── result ───────────────────────────────────────────────────────────────
 
 echo "\n{$pass} passed, {$fail} failed" . ($fromSection !== null ? " (section {$fromSection} from its checkpoint)" : '') . "\n";

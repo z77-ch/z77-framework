@@ -49,6 +49,10 @@ return [
     // from «Fakturiert» to the status flagged «Wird gesetzt beim Verbuchen» — in the posting's unit of work.
     'invoicePostedListeners' => [\Z77\Module\Order\Services\OrderInvoicePostedListener::class],
 
+    // Deleting a contact (owner 2026-12-09): module-contact's registry `contactUsage` asks every
+    // module. The customer of an order (any phase) stays — «Hat Aufträge».
+    'contactUsage' => [\Z77\Module\Order\Usage\OrderContactUsage::class],
+
     // The backend dashboard (ADR-052): this module's pending work and «+ Neu» buttons —
     // module-backend collects every module's `dashboard` list (`DashboardContributors`).
     'dashboard' => [\Z77\Module\Order\Dashboard\OrderDashboard::class],

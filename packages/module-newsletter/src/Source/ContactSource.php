@@ -70,6 +70,15 @@ final class ContactSource implements RecipientSource, OptionalSource, ChecksPara
     /** The source's own reason for a contact without any e-mail address. */
     public const NO_EMAIL = 'keine E-Mail-Adresse';
 
+    /**
+     * The reference of a contact's candidate — `contact:<id>` on the recipient and exclusion rows.
+     * A deleted contact's rows lose it ({@see \Z77\Module\Newsletter\Usage\NewsletterContactUsage}).
+     */
+    public static function reference(int $contactId): string
+    {
+        return 'contact:' . $contactId;
+    }
+
     /** The address types read, in the order of the chain (codes of module-contact's seed). */
     private const NEWSLETTER = 'newsletter';
     private const MAIN       = 'main';
@@ -250,7 +259,7 @@ final class ContactSource implements RecipientSource, OptionalSource, ChecksPara
             email: $email,
             name: $name,
             language: $language,
-            reference: 'contact:' . $contact['id'],
+            reference: self::reference((int) $contact['id']),
             values: [
                 'vorname'     => $firstName !== '' ? $firstName : trim((string) $contact['first_name']),
                 'briefanrede' => $greets !== null

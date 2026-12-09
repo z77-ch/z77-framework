@@ -34,6 +34,30 @@ class NewsletterExclusionRepository extends DoctrineRepository
         return $row instanceof NewsletterExclusion ? $row : null;
     }
 
+    /**
+     * The exclusions of a DELETED source record go (module-contact's delete of a contact, owner
+     * 2026-12-09): they only steer the live list of a draft, whose candidate is gone with the record;
+     * a frozen list keeps the reason on its recipient row. Inside the caller's unit of work: refused
+     * once it is rollback-only, a failure marks it (DOCTRINE-TX-006 / -008). Returns the rows removed.
+     */
+    public function removeByReference(string $reference): int
+    {
+        if ($reference === '') {
+            throw new \InvalidArgumentException('removeByReference() needs a reference — \'\' would remove every subscriber\'s exclusion.');
+        }
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException(
+                'Newsletter exclusions: refused to remove by reference — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.'
+            );
+        }
+        try {
+            return (int) $this->connection()->executeStatement('DELETE FROM newsletter_exclusion WHERE reference = ?', [$reference]);
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
+
     /** Every exclusion of a newsletter goes (a deleted draft — stage 5). */
     public function removeOf(int $newsletterId): int
     {

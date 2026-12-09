@@ -16,7 +16,7 @@
 <p>Newsletter › Newsletter → <strong>+ Wie letzter Newsletter</strong> (oder ▾ Leer / Aus Vorlage … / Aus Newsletter …). Im Fenster Betreff, Vorschautext im Posteingang und Blöcke schreiben, <strong>Speichern</strong> — der neue Newsletter wird erst damit angelegt; wer vorher schliesst, hinterlässt nichts. Rechts steht die Vorschau für einen Empfänger. <strong>Testmail …</strong> schickt sofort eine Mail an eine Adresse, mit den Daten des Vorschau-Empfängers; ihre Links ändern nichts.</p>
 
 <h4>3. Empfänger</h4>
-<p>Reiter «Empfänger»: die Quelle (Abonnenten oder eine Quelle des Projekts) und ihre Felder. Die Liste darunter zeigt, wer die Mail bekäme. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter; einzelne Empfänger lassen sich mit dem Schalter «Senden» ausschliessen.</p>
+<p>Reiter «Empfänger»: die Quelle (Abonnenten oder eine Quelle des Projekts) und ihre Felder. Die Liste darunter zeigt, wer die Mail bekäme. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter; einzelne Empfänger lassen sich mit ihrem Kästchen ausschliessen, alle auf einmal mit «Alle auswählen» im Kopf der Liste.</p>
 
 <h4>4. Senden oder planen</h4>
 <p><strong>Senden …</strong> prüft alles und zeigt die Zahl, die Dauer, Warnungen und Fehler. Grün «448 E-Mails senden» sendet sofort; «Am …» mit Datum und Zeit plant. Hinaus gehen die Mails im Hintergrund, im Tempo des Postausgangs (z. B. 10 pro Minute). Auf einem Testserver gehen alle Mails an eine Testadresse («Testversand»).</p>

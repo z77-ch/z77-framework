@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Newsletter\Ui;
 
+use Z77\Module\Newsletter\Mail\Exclusions;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\Repositories\NewsletterSearch;
 use Z77\Module\Newsletter\Sending\RecipientStatus;
@@ -18,7 +19,7 @@ use Z77\Shared\Listing\Parsers;
  *     words) · Geändert ↓; the extra `view` is the toolbar's tabs ({@see NewsletterSearch::VIEWS}).
  *     Searched and sorted in the database, 50 per page;
  *   - {@see liveDefinition()} — the tab «Empfänger» of a draft: the LIVE list the source gives now.
- *     Columns: Senden (the exclusion switch) · Name ⌕ · E-Mail ⌕ · Sprache · one column per
+ *     Columns: Senden (the selection checkbox, «Alle auswählen» in the head) · Name ⌕ · E-Mail ⌕ · Sprache · one column per
  *     placeholder of the source · Hinweis. The source answers with the whole list, so search, sort
  *     and paging run in PHP ({@see filterCandidates()}); the excluded stand at the end;
  *   - {@see sentDefinition()} — the tab «Versand» once sent: the frozen recipients with their state.
@@ -110,12 +111,17 @@ final class NewsletterListing
      * The live list. One column per placeholder the source declares («{name}» as the head),
      * so the operator sees what `{briefanrede}` will say for whom.
      *
+     * The leading cell is the SELECTION «Senden» (owner 2026-12-09 — a selection for the send, not an
+     * on/off property, so the shared selection checkbox of table rule 5a instead of a switch): its
+     * head is «Alle auswählen» (`Column::checkAll()`) over the rows of the window's own selection
+     * form {@see selectionForm()} — `$key` is the window's DOM key, so two open windows never share it.
+     *
      * @param array<string, string> $placeholders name => description
      */
-    public static function liveDefinition(array $placeholders = []): ListDefinition
+    public static function liveDefinition(array $placeholders = [], string $key = '0'): ListDefinition
     {
         $columns = [
-            Column::slot('Senden', '3.4rem'),
+            Column::checkAll(self::selectionForm($key), 'Senden'),
             Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
             Column::plain('Sprache', '4.5rem', priority: '3'),
@@ -126,6 +132,22 @@ final class NewsletterListing
         $columns[] = Column::plain('Hinweis', 'minmax(8rem, 1fr)', priority: '2');
 
         return new ListDefinition(self::LIVE_ID, $columns, 'name', self::LIMIT);
+    }
+
+    /** The id of a window's selection form — the rows' checkboxes join it by `form=` (core.js «check all»). */
+    public static function selectionForm(string $key): string
+    {
+        return self::LIVE_ID . '-select-' . $key;
+    }
+
+    /**
+     * Whether the operator may tick / untick a live-list candidate: it gets the mail, or it was
+     * excluded BY HAND. Every other reason (the source's own, the Sperrliste, the Art) is final —
+     * the row's checkbox is disabled and «Alle auswählen» passes it by.
+     */
+    public static function isSelectable(RecipientCandidate $candidate): bool
+    {
+        return $candidate->excludedReason === null || $candidate->excludedReason === Exclusions::MANUAL;
     }
 
     /**

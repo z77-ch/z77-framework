@@ -23,9 +23,10 @@ use Doctrine\Common\Collections\ArrayCollection,
  * last name, an organisation a company name — the validator decides which
  * is required, the other stays optional (a contact person at a company).
  *
- * A contact is DEACTIVATED, never deleted: documents in debtor and order
- * reference it by id and snapshot the address they used (§4a). Nothing in
- * this module removes a contact row.
+ * A contact with documents is DEACTIVATED, never deleted: documents in debtor,
+ * order and creditor reference it by id and snapshot the address they used
+ * (§4a). A contact no document references is deleted through
+ * `ContactService::delete()` only (owner decision 2026-12-09).
  *
  * Table `contact` — the mapping IS the table definition; the module's first
  * migration (`res/migrations`) creates it identically, so `z77-db diff` sees

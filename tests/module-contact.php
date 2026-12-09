@@ -570,10 +570,13 @@ $new = new AddressType(['code' => 'billing-copy', 'label' => 'Rechnungskopie']);
 $master8->save($new);
 check('E9 a new type saves and gets an id', $new->getId() !== null && $wireDi()->getRepository(AddressType::class)->findByCode('billing-copy') !== null);
 check('E10 the write side has no delete for a type', !method_exists(AddressTypeMasterData::class, 'remove') && !method_exists(AddressTypeMasterData::class, 'delete') && !method_exists(AddressTypeMasterData::class, 'removeType'));
-check('E11 the write side has no delete for a contact', !method_exists(ContactService::class, 'remove') && !method_exists(ContactService::class, 'delete') && !method_exists(ContactService::class, 'removeContact'));
+check('E11 the write side deletes a contact only through delete($contact, ContactUsages) — the modules answer (owner 2026-12-09, section CD); no remove() / removeContact()',
+    method_exists(ContactService::class, 'delete') && !method_exists(ContactService::class, 'remove') && !method_exists(ContactService::class, 'removeContact')
+    && (string) (new \ReflectionMethod(ContactService::class, 'delete'))->getParameters()[1]->getType() === \Z77\Module\Contact\Usage\ContactUsages::class);
 $methodsOf = fn(string $trait) => array_map(fn(\ReflectionMethod $m) => $m->getName(), (new \ReflectionClass($trait))->getMethods());
 $contactActions = $methodsOf(ContactControllerTrait::class);
-check('E12 the contact trait exposes no delete of the contact — only the address removal and the active switch', !in_array('removeAction', $contactActions, true) && !in_array('deleteAction', $contactActions, true) && !in_array('confirmDeleteAction', $contactActions, true)
+check('E12 the contact trait deletes a contact through the question confirm-delete and the POST delete (owner 2026-12-09, section CD) — beside the address removal and the active switch; no remove action',
+    !in_array('removeAction', $contactActions, true) && in_array('deleteAction', $contactActions, true) && in_array('confirmDeleteAction', $contactActions, true)
     && in_array('removeAddressAction', $contactActions, true) && in_array('toggleActiveAction', $contactActions, true));
 $typeActions = $methodsOf(AddressTypeControllerTrait::class);
 check('E13 the address-type trait exposes no delete at all', array_filter($typeActions, fn($m) => stripos($m, 'remove') !== false || stripos($m, 'delete') !== false) === [] && in_array('toggleActiveAction', $typeActions, true));
@@ -602,9 +605,10 @@ check('E13c ADR-047 addendum 2026-10-10: a one-row save answers in place (replac
     && str_contains(file_get_contents($contactTpl . 'AddressTypeController/listAction.tpl.php'), "partial('Backend/AddressTypeController/_row'")
     && str_contains(file_get_contents($contactTpl . 'ContactController/_row.tpl.php'), 'data-entity="contact:')
     && str_contains(file_get_contents($contactTpl . 'AddressTypeController/_row.tpl.php'), 'data-entity="addressType:'));
-check('E13d ADR-049 rev. 2026-10-10: no contact dialog keeps .be-modal__footer — the action row is partials/modalActions; only the field-less questions «Adresse entfernen» and «Kontaktgruppe … löschen» (ui-patterns K4) keep it at the end',
+check('E13d ADR-049 rev. 2026-10-10: no contact dialog keeps .be-modal__footer — the action row is partials/modalActions; only the field-less questions «Kontakt … löschen» (2026-12-09), «Adresse entfernen» and «Kontaktgruppe … löschen» (ui-patterns K4) keep it at the end',
     array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), 'be-modal__footer')) === []
-    && array_values(array_map('basename', array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), "'end' => true")))) === ['confirmRemoveAddress.tpl.php', 'confirmDelete.tpl.php']);
+    && array_values(array_map(fn($f) => basename(dirname($f)) . '/' . basename($f), array_filter(glob($contactTpl . '*/*.tpl.php'), fn($f) => str_contains(file_get_contents($f), "'end' => true"))))
+        === ['ContactController/confirmDelete.tpl.php', 'ContactController/confirmRemoveAddress.tpl.php', 'ContactGroupController/confirmDelete.tpl.php']);
 // The contact-role registry (owner decision 2026-10-12): other modules contribute a role
 // («Debitor») through config `contactRoles`; this module renders it and knows none.
 $roleOk = new class implements \Z77\Module\Contact\Roles\ContactRoleInterface {
@@ -1408,7 +1412,7 @@ $k3Answer = substr($k3Src, strpos($k3Src, 'private function addressesAnswer('), 
 check('K3-5 a save in the window (add, edit, remove) answers with the cards replaced in place (replaceRow contactAddresses), the contact\'s list row (its «Ort» follows) and close-window — never close-modal: the dialog beneath stays with what was typed',
     str_contains($k3Answer, "\$this->contactRowAnswer(\$contact)") && str_contains($k3Answer, "->replaceRow('contactAddresses', (int) \$contact->getId(), \$this->addressCardsHtml(")
     && str_contains($k3Answer, "->addCommand('close-window')") && substr_count($k3Src, 'return $this->addressesAnswer(') === 3
-    && substr_count($k3Src, "addCommand('close-modal')") === 2 && str_contains($k3Src, "partial('Backend/ContactController/_addressCards'"));
+    && substr_count($k3Src, "addCommand('close-modal')") === 3 /* the contact dialog's save, the role answer, the deleted contact (2026-12-09) */ && str_contains($k3Src, "partial('Backend/ContactController/_addressCards'"));
 check('K3-6 three groups as an OPT-IN of the shared block (Rule 9): «Empfänger» before Anrede, «Anschrift» before Strasse, «Erreichbar unter» before E-Mail, each only under `grouped` (default false); no «Firma» field; only the address window sets it — «Erste Adresse», debtor\'s «+ Kontakt», the order\'s cards, creditor\'s adoption do not',
     str_contains($k3Fields, '$grouped   = $grouped ?? false;') && substr_count($k3Fields, '<?php if ($grouped): ?><div class="be-form__section">') === 3
     && strpos($k3Fields, '>Empfänger</div>') < strpos($k3Fields, '<label>Anrede</label>') && strpos($k3Fields, '<label>Adresszusatz</label>') < strpos($k3Fields, '>Anschrift</div>')
@@ -1675,9 +1679,9 @@ check('D3-1 the dialog form opts in: data-dirty="clean" on «edit» AND «add» 
     && strpos($d3Edit, 'name="_dirty_base"') > strpos($d3Edit, '<form ') && strpos($d3Edit, 'name="_dirty_base"') < strpos($d3Edit, '</form>')
     && !str_contains($d3Edit, 'data-popup-close') && !str_contains($d3Edit, 'data-window-confirm-close'),
     $d3Form($d3Edit));
-check('D3-2 the role link («Debitor bearbeiten …», still data-fetch-get — its answer replaces the dialog) waits while the contact form is dirty: data-dirty-locks="contact-form" with its own sentence; the role SWITCH is never locked (Q1)',
+check('D3-2 the role link («Debitor bearbeiten …», still data-fetch-get — its answer replaces the dialog) waits while the contact form is dirty: data-dirty-locks="contact-form" with its own sentence; so does «Löschen …» on «edit» (2026-12-09, CD7) — two locks there, none on «add»; the role SWITCH is never locked (Q1)',
     preg_match('/<button type="button"[^>]*data-fetch-get="\/backend\/finance\/debtor-profile\/edit\?id=7" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern — [^"]+">Debitor bearbeiten …<\/button>/', $d3Edit) === 1
-    && substr_count($d3Edit, 'data-dirty-locks=') === 1 && !str_contains($d3New, 'data-dirty-locks=')
+    && substr_count($d3Edit, 'data-dirty-locks=') === 2 && !str_contains($d3New, 'data-dirty-locks=')
     && preg_match('/<input type="checkbox" class="be-switch__input" name="roles\[debtor\]" value="1" checked>/', $d3Edit) === 1);
 $d3Src    = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
 $d3EditFn = substr($d3Src, strpos($d3Src, 'protected function editAction()'), strpos($d3Src, 'private function editFields(') - strpos($d3Src, 'protected function editAction()'));
@@ -1799,6 +1803,227 @@ check('KG7 the trait reads both columns only while shown (contactRowCells(): the
     && str_contains($kgEditTpl, 'name="code" value="VIP" maxlength="8"') && strpos($kgEditTpl, 'name="name"') < strpos($kgEditTpl, 'name="code"') && strpos($kgEditTpl, 'name="code"') < strpos($kgEditTpl, 'name="parent_id"')
     && str_contains($kgGHelp, '<section data-help-field="code">') && str_contains($kgGHelp, '<h4>Kürzel</h4>')
     && str_contains($kgCHelp, 'Zwei Spalten sind zuerst aus') && str_contains($kgCHelp, '<strong>Kundennr.</strong>') && str_contains($kgCHelp, 'nach dem <strong>Kürzel</strong>'));
+
+// ── CD. deleting a contact without documents (owner 2026-12-09, CONTACT-ERASURE-001 part 1) ─
+// The modules holding documents answer through `contactUsage` (Usage\ContactUsages); this harness installs
+// module-contact alone, so stub providers stand in. Self-contained: its contacts, addresses and groups are its own.
+
+echo "CD. Deleting a contact without documents: the usage registry, the delete in one unit of work, the refusal, the rollback, the screen\n";
+
+/** A provider whose answers the section sets: reasons per contact id, what release() did, a failure to raise. */
+final class HarnessCdUsage implements \Z77\Module\Contact\Usage\ContactUsageInterface
+{
+    /** @var array<int, list<string>> */
+    public array $blocked = [];
+    /** @var array<int, list<string>> reasons that appear only once release() ran (a document «written meanwhile») */
+    public array $lateReasons = [];
+    /** @var list<int> */
+    public array $released = [];
+    public ?\Throwable $failOnRelease = null;
+    /** a raw write release() makes first (to prove it is rolled back) */
+    public ?string $writeOnRelease = null;
+
+    public function blockers(UnifiedEntityManager $em, int $contactId): array
+    {
+        return $this->blocked[$contactId] ?? [];
+    }
+
+    public function release(UnifiedEntityManager $em, Contact $contact): void
+    {
+        $id = (int) $contact->getId();
+        $this->released[] = $id;
+        if (isset($this->lateReasons[$id])) {
+            $this->blocked[$id] = $this->lateReasons[$id];
+        }
+        if ($this->writeOnRelease !== null) {
+            (fn() => $this->connection())->call($em->getRepository(Contact::class))->executeStatement($this->writeOnRelease, [$id]);
+        }
+        if ($this->failOnRelease !== null) {
+            throw $this->failOnRelease;
+        }
+    }
+}
+/** A provider that cannot be built without arguments — refused at registration. */
+final class HarnessCdNeedsArgs implements \Z77\Module\Contact\Usage\ContactUsageInterface
+{
+    public function __construct(public int $x) {}
+    public function blockers(UnifiedEntityManager $em, int $contactId): array { return []; }
+    public function release(UnifiedEntityManager $em, Contact $contact): void {}
+}
+/** A second provider that always names the same reason twice and an empty one — deduplicated, dropped. */
+final class HarnessCdEcho implements \Z77\Module\Contact\Usage\ContactUsageInterface
+{
+    public function blockers(UnifiedEntityManager $em, int $contactId): array { return $contactId === 424242 ? ['Hat Rechnungen', ' ', 'Hat Probe-Belege', 'Hat Rechnungen'] : []; }
+    public function release(UnifiedEntityManager $em, Contact $contact): void {}
+}
+/** A ModuleManager double whose one module «probe» declares $declared under `contactUsage`. */
+$cdModules = static function (mixed $declared, array $extensions = []): ModuleManager {
+    $mm = new class extends ModuleManager {
+        public mixed $declared = null;
+        public array $extensions = [];
+        public function __construct() {}
+        public function getModuleKeys(): array { return ['probe']; }
+        public function getModuleConfig(string $moduleKey): ?\Z77\Core\Config\Config { return new \Z77\Core\Config\Config(['contactUsage' => $this->declared]); }
+        public function getConfigExtensions(string $moduleKey, string $configKey): array { return $this->extensions; }
+    };
+    $mm->declared   = $declared;
+    $mm->extensions = $extensions;
+
+    return $mm;
+};
+$cdUsagesOf = static fn(array $providers): \Z77\Module\Contact\Usage\ContactUsages => new \Z77\Module\Contact\Usage\ContactUsages($providers);
+$cdEm0      = $wireDi();
+$cdFirst    = new HarnessCdUsage();
+$cdFirst->blocked[424242] = ['Hat Aufträge'];
+$cdFrom     = \Z77\Module\Contact\Usage\ContactUsages::fromModules($cdModules([HarnessCdUsage::class, HarnessCdEcho::class], ['contactUsage of the extension file' => [HarnessCdEcho::class]]));
+check('CD1 the usage registry: every provider\'s reasons in registration order, each once, empty ones dropped; none for an unreferenced contact; fromModules() takes the module key and the extension file (a class once) — this installation (module-contact alone) registers none',
+    $cdUsagesOf([$cdFirst, new HarnessCdEcho()])->blockers($cdEm0, 424242) === ['Hat Aufträge', 'Hat Rechnungen', 'Hat Probe-Belege']
+    && $cdUsagesOf([$cdFirst, new HarnessCdEcho()])->blockers($cdEm0, 1) === [] && $cdUsagesOf([])->blockers($cdEm0, 424242) === []
+    && $cdFrom->blockers($cdEm0, 424242) === ['Hat Rechnungen', 'Hat Probe-Belege']
+    && \Z77\Module\Contact\Usage\ContactUsages::fromModules(DI::getModuleManager())->blockers($cdEm0, 424242) === []
+    && \Z77\Module\Contact\Usage\ContactUsages::CONFIG_KEY === 'contactUsage');
+check('CD2 … a bad declaration fails when the registry is built, naming its origin: a map instead of a list, a missing class, a class that is no provider, a provider that needs arguments',
+    throws(fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules($cdModules(['x' => HarnessCdEcho::class])), \RuntimeException::class)
+    && throws(fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules($cdModules(['No\\Such\\Usage'])), \RuntimeException::class)
+    && throws(fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules($cdModules([\stdClass::class])), \RuntimeException::class)
+    && str_contains((string) caught(fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules($cdModules([HarnessCdNeedsArgs::class])), \RuntimeException::class)?->getMessage(), "contactUsage of module 'probe'"));
+
+// Two contacts sharing an address row, both in a group: X is deleted, Y stays with the shared row and its membership.
+$cdGs    = new ContactGroupService($wireDi());
+$cdGroup = $cdGs->create(new ContactGroupDraft('CD Gruppe'));
+$cdOther = $cdGs->create(new ContactGroupDraft('CD Andere'));
+$cdX = new Contact(['kind' => 'organisation', 'company' => 'CD Löschbar AG', 'language' => 'de', 'email' => 'cd-x@example.ch']);
+$cdX->addAddress(new ContactAddress($cdX, 'main', new Address(['name' => 'CD Löschbar AG', 'street' => 'Weg', 'house_no' => '1', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH'])));
+$cdX->addAddress(new ContactAddress($cdX, 'invoice', new Address(['name' => 'CD Geteilt', 'street' => 'Gasse', 'house_no' => '2', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH'])));
+(new ContactService($wireDi()))->save($cdX);
+$cdXId     = (int) $cdX->getId();
+$cdShared  = (int) $db->fetchOne("SELECT address_id FROM contact_address WHERE contact_id = ? AND type_code = 'invoice'", [$cdXId]);
+$cdOwnAddr = (int) $db->fetchOne("SELECT address_id FROM contact_address WHERE contact_id = ? AND type_code = 'main'", [$cdXId]);
+$cdY = new Contact(['kind' => 'person', 'last_name' => 'CD Bleibt', 'language' => 'de']);
+(new ContactService($wireDi()))->save($cdY);
+$cdYId  = (int) $cdY->getId();
+$cdEmY  = $wireDi();
+$cdSharedRow = null;   // the managed address row, through X's links (the E14 way)
+foreach ($cdEmY->getRepository(ContactAddress::class)->findByContact($cdEmY->getRepository(Contact::class)->find($cdXId)) as $cdL) {
+    if ($cdL->getTypeCode() === 'invoice') { $cdSharedRow = $cdL->getAddress(); }
+}
+(new ContactService($cdEmY))->addAddress(new ContactAddress($cdEmY->getRepository(Contact::class)->find($cdYId), 'main', $cdSharedRow));
+$cdGs->setGroups($wireDi()->getRepository(Contact::class)->find($cdXId), [(int) $cdGroup->getId(), (int) $cdOther->getId()]);
+$cdGs->setGroups($wireDi()->getRepository(Contact::class)->find($cdYId), [(int) $cdGroup->getId()]);
+$cdRows = static fn(int $contactId): array => [
+    'contact' => (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$contactId]),
+    'links'   => (int) $db->fetchOne('SELECT COUNT(*) FROM contact_address WHERE contact_id = ?', [$contactId]),
+    'members' => (int) $db->fetchOne('SELECT COUNT(*) FROM contact_group_member WHERE contact_id = ?', [$contactId]),
+];
+$cdAddressExists = static fn(int $addressId): bool => (int) $db->fetchOne('SELECT COUNT(*) FROM address WHERE id = ?', [$addressId]) === 1;
+$cdXBefore = $cdRows($cdXId);
+$cdYBefore = $cdRows($cdYId);
+
+$cdProvider = new HarnessCdUsage();
+$cdEmX      = $wireDi();
+(new ContactService($cdEmX))->delete($cdEmX->getRepository(Contact::class)->find($cdXId), $cdUsagesOf([$cdProvider]));
+check('CD3 a contact nothing documentary references is DELETED with what it owns, in one unit of work: the contact row, its two links, its group memberships (both groups stay), its OWN address row — the address row Y\'s link shares stays; Y untouched; the provider released exactly X once',
+    $cdXBefore === ['contact' => 1, 'links' => 2, 'members' => 2] && $cdYBefore === ['contact' => 1, 'links' => 1, 'members' => 1]
+    && $cdRows($cdXId) === ['contact' => 0, 'links' => 0, 'members' => 0] && $cdRows($cdYId) === $cdYBefore
+    && !$cdAddressExists($cdOwnAddr) && $cdAddressExists($cdShared)
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM contact_group WHERE id IN (?, ?)', [(int) $cdGroup->getId(), (int) $cdOther->getId()]) === 2
+    && $cdProvider->released === [$cdXId] && $wireDi()->getRepository(Contact::class)->find($cdXId) === null,
+    json_encode([$cdXBefore, $cdRows($cdXId), $cdYBefore, $cdRows($cdYId), $cdProvider->released]));
+
+// Z: refused by a provider (a stub standing for debtor and order) — nothing written, release() never asked.
+$cdZ = new Contact(['kind' => 'person', 'last_name' => 'CD Beleg', 'language' => 'de']);
+$cdZ->addAddress(new ContactAddress($cdZ, 'main', new Address(['name' => 'CD Beleg', 'street' => 'Weg', 'house_no' => '3', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH'])));
+(new ContactService($wireDi()))->save($cdZ);
+$cdZId = (int) $cdZ->getId();
+$cdGs->setGroups($wireDi()->getRepository(Contact::class)->find($cdZId), [(int) $cdGroup->getId()]);
+$cdRefuser = new HarnessCdUsage();
+$cdRefuser->blocked[$cdZId] = ['Hat Rechnungen', 'Hat Aufträge'];
+$cdZBefore = $cdRows($cdZId);
+$cdEmZ     = $wireDi();
+$cdRefused = caught(fn() => (new ContactService($cdEmZ))->delete($cdEmZ->getRepository(Contact::class)->find($cdZId), $cdUsagesOf([$cdRefuser])), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CD4 a contact a provider names documents for is REFUSED (ContactInUseException with the reasons and the German sentence «… kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. …»); nothing written, release() never asked',
+    $cdRefused !== null && $cdRefused->reasons === ['Hat Rechnungen', 'Hat Aufträge'] && $cdRefused->name === 'CD Beleg'
+    && $cdRefused->sentence() === 'Kontakt «CD Beleg» kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.'
+    && $cdRows($cdZId) === $cdZBefore && $cdZBefore === ['contact' => 1, 'links' => 1, 'members' => 1] && $cdRefuser->released === [],
+    json_encode([$cdRefused?->reasons, $cdRows($cdZId)]));
+
+// W: release() writes, then a document turns up under the module's own lock (it throws ContactInUseException) — all rolled back.
+$cdW = new Contact(['kind' => 'person', 'last_name' => 'CD Rollback', 'language' => 'de', 'email' => 'cd-w@example.ch']);
+$cdW->addAddress(new ContactAddress($cdW, 'main', new Address(['name' => 'CD Rollback', 'street' => 'Weg', 'house_no' => '4', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH'])));
+(new ContactService($wireDi()))->save($cdW);
+$cdWId = (int) $cdW->getId();
+$cdGs->setGroups($wireDi()->getRepository(Contact::class)->find($cdWId), [(int) $cdGroup->getId()]);
+$cdLate = new HarnessCdUsage();
+$cdLate->writeOnRelease = "UPDATE contact SET email = 'touched@example.ch' WHERE id = ?";
+$cdLate->failOnRelease  = new \Z77\Module\Contact\Services\ContactInUseException('CD Rollback', ['Hat Rechnungen']);
+$cdWBefore = $cdRows($cdWId);
+$cdEmW     = $wireDi();
+$cdWOut    = caught(fn() => (new ContactService($cdEmW))->delete($cdEmW->getRepository(Contact::class)->find($cdWId), $cdUsagesOf([new HarnessCdUsage(), $cdLate])), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CD5 ROLLBACK: a provider that finds a document under its own lock refuses inside the unit of work — the exception comes out, the raw write of release() is undone, contact, link, address and membership all still there',
+    $cdWOut !== null && $cdWOut->reasons === ['Hat Rechnungen'] && $cdLate->released === [$cdWId]
+    && $cdRows($cdWId) === $cdWBefore && $cdWBefore === ['contact' => 1, 'links' => 1, 'members' => 1]
+    && $db->fetchOne('SELECT email FROM contact WHERE id = ?', [$cdWId]) === 'cd-w@example.ch',
+    json_encode([$cdWOut?->reasons, $cdRows($cdWId), $db->fetchOne('SELECT email FROM contact WHERE id = ?', [$cdWId])]));
+
+// V: no provider knows the reference — a table of a project points at the contact; the database refuses the DELETE.
+$db->executeStatement('CREATE TABLE harness_cd_document (id INT AUTO_INCREMENT NOT NULL, contact_id INT NOT NULL, PRIMARY KEY (id), CONSTRAINT fk_harness_cd_contact FOREIGN KEY (contact_id) REFERENCES contact (id)) ENGINE = InnoDB');
+$cdV = new Contact(['kind' => 'person', 'last_name' => 'CD Fremdbeleg', 'language' => 'de']);
+$cdV->addAddress(new ContactAddress($cdV, 'main', new Address(['name' => 'CD Fremdbeleg', 'street' => 'Weg', 'house_no' => '5', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH'])));
+(new ContactService($wireDi()))->save($cdV);
+$cdVId = (int) $cdV->getId();
+$cdGs->setGroups($wireDi()->getRepository(Contact::class)->find($cdVId), [(int) $cdGroup->getId()]);
+$db->insert('harness_cd_document', ['contact_id' => $cdVId]);
+$cdVAddr   = (int) $db->fetchOne('SELECT address_id FROM contact_address WHERE contact_id = ?', [$cdVId]);
+$cdVBefore = $cdRows($cdVId);
+$cdSilent  = new HarnessCdUsage();
+$cdEmV     = $wireDi();
+$cdVOut    = caught(fn() => (new ContactService($cdEmV))->delete($cdEmV->getRepository(Contact::class)->find($cdVId), $cdUsagesOf([$cdSilent])), \Z77\Module\Contact\Services\ContactInUseException::class);
+$cdLateV   = new HarnessCdUsage();
+$cdLateV->lateReasons[$cdVId] = ['Hat Probe-Belege'];
+$cdEmV2    = $wireDi();
+$cdVOut2   = caught(fn() => (new ContactService($cdEmV2))->delete($cdEmV2->getRepository(Contact::class)->find($cdVId), $cdUsagesOf([$cdLateV])), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CD6 the FOREIGN KEY is the last guard: links, memberships and the address are removed first in the flush, then the contact\'s DELETE fails — everything rolled back; the reasons are asked once more (a document written meanwhile: «Hat Probe-Belege»), none named → «Wird noch verwendet» (ContactService::STILL_USED)',
+    $cdVOut !== null && $cdVOut->reasons === [ContactService::STILL_USED] && ContactService::STILL_USED === 'Wird noch verwendet'
+    && $cdVOut->getPrevious() instanceof \Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException
+    && $cdVOut2 !== null && $cdVOut2->reasons === ['Hat Probe-Belege']
+    && $cdRows($cdVId) === $cdVBefore && $cdVBefore === ['contact' => 1, 'links' => 1, 'members' => 1] && $cdAddressExists($cdVAddr),
+    json_encode([$cdVOut?->reasons, $cdVOut2?->reasons, $cdRows($cdVId), $cdVOut ? get_class($cdVOut->getPrevious() ?? $cdVOut) : null]));
+$db->executeStatement('DROP TABLE harness_cd_document');
+
+// The screen: the question, the refusal, the button, the trait, the help.
+$cdEntry   = $wireDi()->getRepository(Contact::class)->find($cdZId);
+$cdAsk     = $k4R->partial('Backend/ContactController/confirmDelete', ['entry' => $cdEntry, 'refusal' => '', 'entityCsrf' => 'tok-cd', 'actionBase' => '/backend/contact/contact']);
+$cdNo      = $k4R->partial('Backend/ContactController/confirmDelete', ['entry' => $cdEntry, 'refusal' => $cdRefused?->sentence() ?? '', 'entityCsrf' => 'tok-cd', 'actionBase' => '/backend/contact/contact']);
+check('CD7 the question (a modal without a field, ADR-049): the contact by its name, the warning what goes with it, a POST form to /delete with id and the entity token, «Löschen» (danger) and «Abbrechen» (closes the popup) at the END; refused: the sentence with the reasons only — no form, no submit, no action row (the × closes)',
+    str_contains($cdAsk, '<h2 class="be-modal__title">Kontakt «CD Beleg» löschen</h2>') && str_contains($cdAsk, '<p>Kontakt «CD Beleg» endgültig löschen?</p>')
+    && str_contains($cdAsk, 'Seine Adressen, Gruppenzugehörigkeiten und Rollen werden mitgelöscht.')
+    && str_contains($cdAsk, '<form data-fetch-post="/backend/contact/contact/delete">') && str_contains($cdAsk, 'name="id"          value="' . $cdZId . '"')
+    && str_contains($cdAsk, 'name="entity_csrf" value="tok-cd"') && str_contains($cdAsk, 'class="z77-form-actions z77-form-actions--end"')
+    && str_contains($cdAsk, '<button type="submit" class="be-btn be-btn--danger">Löschen</button>') && str_contains($cdAsk, 'data-popup-close>Abbrechen</button>')
+    && str_contains($cdNo, '<p>Kontakt «CD Beleg» kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.</p>')
+    && !str_contains($cdNo, '<form') && !str_contains($cdNo, 'type="submit"') && !str_contains($cdNo, 'z77-form-actions') && !str_contains($cdNo, 'Schliessen'),
+    $cdNo);
+$cdEdit = $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [], ''));
+$cdNew  = $k4R->partial('Backend/ContactController/edit', $d3Vars(new Contact(['kind' => 'person', 'language' => 'de']), [], ''));
+check('CD8 the dialog: «Löschen …» (danger) in the action row after «Speichern» on «edit» only — data-fetch-get of confirm-delete?id= (the question replaces the dialog), waiting while the form is dirty (data-dirty-locks="contact-form" with its sentence), F1 at the help section «delete»; none on «add»',
+    preg_match('/<button type="button" class="be-btn be-btn--danger" data-fetch-get="\/backend\/contact\/contact\/confirm-delete\?id=' . $cdZId . '" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern oder schliessen — [^"]+" data-help-key="delete">Löschen …<\/button>/', $cdEdit) === 1
+    && strpos($cdEdit, '>Speichern</button>') < strpos($cdEdit, '>Löschen …</button>') && strpos($cdEdit, '>Löschen …</button>') < strpos($cdEdit, 'be-modal__body')
+    && !str_contains($cdNew, 'Löschen …') && !str_contains($cdNew, 'confirm-delete'),
+    $cdEdit);
+$cdSrc   = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
+$cdDelFn = substr($cdSrc, strpos($cdSrc, 'protected function deleteAction()'), 1400);
+$cdAttrs = array_map(static fn(\ReflectionAttribute $a): string => $a->getName(), (new \ReflectionMethod(ContactControllerTrait::class, 'deleteAction'))->getAttributes());
+$cdHelp  = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
+$cdSvc   = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Services/ContactService.php'));
+check('CD9 the trait: delete is a fetch POST (Fetch, HttpMethod), checks the entity token «contact» FIRST, re-reads the contact and hands it to ContactService::delete() with the registry — the server decides, never the client; a refusal answers its sentence; done: the row removed and the popup closed; the question asks the same registry. The service: one getTransaction()->run(), release() before the own rows. The help: section «delete» (when, why refused, what goes, what stays), no «Gelöscht wird ein Kontakt nie»',
+    in_array(\Z77\Shared\Attributes\Fetch::class, $cdAttrs, true) && in_array(\Z77\Shared\Attributes\HttpMethod::class, $cdAttrs, true)
+    && strpos($cdDelFn, "validateEntityToken(trim((string) (\$body['entity_csrf'] ?? '')), 'contact', \$id)") < strpos($cdDelFn, '$this->contactService()->delete($contact, $this->contactUsages())')
+    && str_contains($cdDelFn, 'catch (ContactInUseException $e)') && str_contains($cdDelFn, 'return $this->fetchError($e->sentence());')
+    && str_contains($cdDelFn, "->removeRow('contact', \$id)") && str_contains($cdDelFn, "->addCommand('close-modal')")
+    && str_contains($cdSrc, '$reasons  = $this->contactUsages()->blockers($this->em(), $id);') && str_contains($cdSrc, "addPartials('confirmDelete', 'Backend/ContactController', self::CONTACT_NS)")
+    && substr_count($cdSvc, '->getTransaction(Contact::class)->run(') === 1 && strpos($cdSvc, '$usages->release($this->em, $contact);') < strpos($cdSvc, '$this->em->remove($contact);')
+    && str_contains($cdHelp, '<section data-help-field="delete">') && str_contains($cdHelp, '<h4>Kontakt löschen</h4>') && str_contains($cdHelp, '<strong>kein Beleg</strong>')
+    && str_contains($cdHelp, 'bleibt sie gesperrt') && !str_contains($cdHelp, 'Gelöscht wird ein Kontakt nie'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

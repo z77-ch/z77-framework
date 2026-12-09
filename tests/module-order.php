@@ -1877,6 +1877,39 @@ check('M60 «Kundennr.» on the order list (module-debtor\'s column through Cont
         == [$knContactId => ['customer_number' => (string) $knNr($knContactId)], $contactId => ['customer_number' => (string) $knNr($contactId)]],
     json_encode([$knNr($knContactId), $knNr($contactId), $knAsc, $knDesc]));
 
+// M61–M62: order's answer when a contact is DELETED (module-contact's `contactUsage`, owner 2026-12-09) — an
+// order of any phase blocks («Hat Aufträge»), order releases nothing. «Kundennr AG» of M60 has ONE open order.
+$cuUsages  = \Z77\Module\Contact\Usage\ContactUsages::fromModules(\Z77\Core\DI::getModuleManager());
+$cuOrders  = $em->getRepository(SalesOrder::class);
+$cuRefusal = null;
+try {
+    (new \Z77\Module\Contact\Services\ContactService($em))->delete($em->getRepository(Contact::class)->find($knContactId), $cuUsages);
+} catch (\Z77\Module\Contact\Services\ContactInUseException $e) {
+    $cuRefusal = $e;
+}
+check('M61 orderConfig registers contactUsage → OrderContactUsage; SalesOrderRepository::countForContact() counts the customer\'s orders (an open one too); deleting «Kundennr AG» is REFUSED «Hat Aufträge» — the contact, its order and its debtor profile stay',
+    (\Z77\Core\DI::getModuleManager()->getModuleConfig('order')?->get('contactUsage') ?? []) === [\Z77\Module\Order\Usage\OrderContactUsage::class]
+    && $cuOrders->countForContact($knContactId) === 1
+    && $cuUsages->blockers($em, $knContactId) === [\Z77\Module\Order\Usage\OrderContactUsage::REASON]
+    && $cuRefusal !== null && $cuRefusal->reasons === ['Hat Aufträge'] && str_contains($cuRefusal->sentence(), 'Hat Aufträge')
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$knContactId]) === 1
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM sales_order WHERE contact_id = ?', [$knContactId]) === 1
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE contact_id = ?', [$knContactId]) === 1,
+    json_encode([$cuUsages->blockers($em, $knContactId), $cuRefusal?->reasons]));
+
+// A debtor without an order or a document: deleted, the profile with it (debtor's provider), order has nothing to release.
+$db->insert('contact', ['kind' => 'organisation', 'company' => 'Ohne Auftrag AG', 'first_name' => '', 'last_name' => '', 'language' => 'de', 'email' => '', 'phone' => '', 'active' => 1]);
+$cuFreeId = (int) $db->lastInsertId();
+(new \Z77\Module\Debtor\Services\DebtorProfileService($em))->open($em->getRepository(Contact::class)->find($cuFreeId), 'net-30');
+$cuOrdersBefore = $count('sales_order');
+(new \Z77\Module\Contact\Services\ContactService($em))->delete($em->getRepository(Contact::class)->find($cuFreeId), $cuUsages);
+check('M62 a debtor without an order or a document: no blocker, deleted — its debtor profile with it, no order touched',
+    $cuOrders->countForContact($cuFreeId) === 0
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$cuFreeId]) === 0
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE contact_id = ?', [$cuFreeId]) === 0
+    && $count('sales_order') === $cuOrdersBefore,
+    json_encode([$cuFreeId, $cuOrdersBefore, $count('sales_order')]));
+
 $db->executeStatement('DELETE FROM mandator');
 
 echo "\n{$pass} passed, {$fail} failed\n";

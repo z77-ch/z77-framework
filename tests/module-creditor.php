@@ -3893,5 +3893,53 @@ check('SP5 «Verbuchte Journale» — its own list, its own choice: without «Re
     && str_contains($spPHtml, '>Spalten (3 von 4) <span') && substr_count($spPHtml, ' checked disabled>') === 1 && str_contains($spPHtml, 'name="list" value="creditor-journal-posted"'),
     json_encode([$spPRows, $spPHeads, $spPCells]));
 
+echo "CU. Deleting a contact: creditor's contactUsage provider — «Hat Kreditorenrechnungen» blocks, an empty creditor profile goes with its IBANs (database)\n";
+// module-contact's `contactUsage` (owner 2026-12-09): Creditor\Usage\CreditorContactUsage. «Swisscom» carries the
+// harness's creditor invoices; a fresh creditor with an IBAN and no invoice is deleted with the contact.
+$cuUsages = static fn() => \Z77\Module\Contact\Usage\ContactUsages::fromModules(\Z77\Core\DI::getModuleManager());
+$cuRows   = static fn(int $contactId): array => [
+    (int) $db->fetchOne('SELECT COUNT(*) FROM contact WHERE id = ?', [$contactId]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM creditor_profile WHERE contact_id = ?', [$contactId]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM creditor_iban i JOIN creditor_profile p ON p.id = i.creditor_profile_id WHERE p.contact_id = ?', [$contactId]),
+    (int) $db->fetchOne('SELECT COUNT(*) FROM creditor_invoice i JOIN creditor_profile p ON p.id = i.creditor_profile_id WHERE p.contact_id = ?', [$contactId]),
+];
+$em     = $wire();
+$cuFree = new Contact(['kind' => 'organisation', 'company' => 'CU Leer AG', 'language' => 'de']);
+(new ContactService($em))->save($cuFree);
+$cuFreeId = (int) $cuFree->getId();
+(new CreditorContactRole())->switchOn($wire()->getRepository(Contact::class)->find($cuFreeId));
+$em        = $wire();
+$cuProfile = $em->getRepository(CreditorProfile::class)->findByContact($cuFreeId);
+(new CreditorProfileService($em, 'Owner'))->update($cuProfile, $cuProfile->getVersion(), [],
+    CreditorProfileService::ibanRows([['iban' => 'CH93 0076 2011 6238 5295 7', 'hint' => '', 'active' => '1']]));
+$cuFreeBefore = $cuRows($cuFreeId);
+$em           = $wire();
+$cuFreeOut    = caught(fn() => (new ContactService($em))->delete($em->getRepository(Contact::class)->find($cuFreeId), $cuUsages()), \Throwable::class);
+check('CU1 creditorConfig registers contactUsage → CreditorContactUsage; a creditor WITHOUT an invoice has no blocker and is deleted — its creditor profile and its IBAN with it',
+    (\Z77\Core\DI::getModuleManager()->getModuleConfig('creditor')?->get('contactUsage') ?? []) === [\Z77\Module\Creditor\Usage\CreditorContactUsage::class]
+    && $cuFreeBefore === [1, 1, 1, 0] && $cuFreeOut === null && $cuRows($cuFreeId) === [0, 0, 0, 0],
+    json_encode([$cuFreeBefore, $cuFreeOut?->getMessage(), $cuRows($cuFreeId)]));
+
+// The contact with the most creditor invoices at this point (the harness's own fixtures move: «Swisscom» may have none left by now).
+$cuWithId      = (int) $db->fetchOne('SELECT p.contact_id FROM creditor_invoice i JOIN creditor_profile p ON p.id = i.creditor_profile_id GROUP BY p.contact_id ORDER BY COUNT(*) DESC, p.contact_id LIMIT 1');
+$cuSwissBefore = $cuRows($cuWithId);
+$em            = $wire();
+$cuBlocked     = $cuUsages()->blockers($em, $cuWithId);
+$cuRefused     = caught(fn() => (new ContactService($em))->delete($em->getRepository(Contact::class)->find($cuWithId), $cuUsages()), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CU2 a creditor WITH invoices (the one with the most at this point): blockers «Hat Kreditorenrechnungen»; ContactService::delete() refuses with ContactInUseException — the contact, its profile, its IBANs and its invoices stay',
+    $cuSwissBefore[3] > 0 && in_array(\Z77\Module\Creditor\Usage\CreditorContactUsage::REASON, $cuBlocked, true)
+    && $cuRefused !== null && $cuRefused->reasons === $cuBlocked && str_contains($cuRefused->sentence(), 'Hat Kreditorenrechnungen')
+    && $cuRows($cuWithId) === $cuSwissBefore,
+    json_encode([$cuSwissBefore, $cuBlocked, $cuRefused?->reasons, $cuRows($cuWithId)]));
+
+// The race path — release() reached although an invoice exists: the profile's own IN_USE refusal becomes the contact's.
+$em     = $wire();
+$cuRace = caught(fn() => (new \Z77\Module\Creditor\Usage\CreditorContactUsage())->release($em, $em->getRepository(Contact::class)->find($cuWithId)), \Z77\Module\Contact\Services\ContactInUseException::class);
+check('CU3 CreditorContactUsage::release() on a creditor WITH invoices (the race behind the blocker check): ContactInUseException «Hat Kreditorenrechnungen», the CreditorRefusedException IN_USE as previous — nothing deleted',
+    $cuRace !== null && $cuRace->reasons === [\Z77\Module\Creditor\Usage\CreditorContactUsage::REASON]
+    && $cuRace->getPrevious() instanceof CreditorRefusedException && $cuRace->getPrevious()->reason === CreditorRefusedException::IN_USE
+    && $cuRows($cuWithId) === $cuSwissBefore,
+    json_encode([$cuRace?->reasons, $cuRows($cuWithId)]));
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

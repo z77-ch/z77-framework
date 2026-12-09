@@ -16,6 +16,18 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-contact, module-debtor, module-order, module-creditor, module-newsletter:** a contact
+  that no document references can be deleted (owner decision 2026-12-09, CONTACT-ERASURE-001
+  part 1). «Löschen …» in the contact dialog asks, naming the contact; a contact with documents is
+  refused with the reasons («Hat Rechnungen», «Hat Aufträge», «Hat Kreditorenrechnungen») and the
+  hint to deactivate it. `ContactService::delete()` asks the new opt-in registry
+  `Usage\ContactUsages` (config key `contactUsage`, interface `ContactUsageInterface`:
+  `blockers()` / `release()`; module-contact knows no other module) and deletes in ONE unit of
+  work: the modules' own rows (an empty debtor or creditor profile with its IBANs; the newsletter
+  recipient rows keep their e-mail / name copy and lose the link, `deleted:<row id>`; draft
+  exclusions go; the suppression list stays), the group memberships, the address links and an
+  address no other contact uses. POST with an entity token. No schema change. Anonymising a
+  contact with documents (part 2) is not built.
 - **module-contact, module-debtor, module-order:** two contact-list columns, off by default and
   offered in «Spalten» (owner 2026-12-09). «Kundennr.» — module-debtor's customer number,
   contributed through the new opt-in registry `Columns\ContactColumns` (config key
@@ -413,6 +425,13 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-newsletter, kernel:** in the newsletter window, tab «Empfänger», «Senden» per recipient is
+  the shared selection checkbox instead of a switch (owner 2026-12-09) — first leading cell, still
+  saved per click; the head «Alle auswählen» ticks / unticks every recipient of the list as
+  searched, all pages, in ONE request (`exclude-all`, the set computed on the server, locked
+  recipients never change, refused unless a draft). The kernel's selection head learns a saving
+  mode: `partials/listHead` opt-in `checkAll` (`data-check-all-post`, `data-check-all-more`), core.js
+  «check all» posts once instead of ticking each row and counts the rows of other pages.
 - **module-financial:** in the journal list the state icon of a hand-made entry (pencil) opens
   the entry window like every other row; «Bearbeiten» and «Löschen …» are there, and the edit
   form's «Abbrechen» returns to it. Before, the pencil opened the edit form directly and

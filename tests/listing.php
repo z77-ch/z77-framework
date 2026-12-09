@@ -221,6 +221,12 @@ check('D6 a selection column (owner 2026-11-16): its head is «alle» for the ro
     && strpos($selHead, 'data-check-all') < strpos($selHead, 'aria-label="Status"') && substr_count($selHead, 'class="be-list__col') === 7
     && !preg_match('/data-check-all="[^"]*"[^>]*\sname=/', $selHead)
     && throws(fn() => Column::checkAll('Sel Form'), \InvalidArgumentException::class) && Column::checkAll('sel-form')->isSlot());
+$saveHead = $renderer->partial('partials/listHead', ['definition' => $selDef, 'state' => $selDef->read([]), 'action' => '/backend/x/list', 'checkAll' => ['post' => '/backend/x/all?id=1&f_name=a', 'more' => [3, 2], 'title' => 'Alle (alle Seiten)']]);
+$waitHead = $renderer->partial('partials/listHead', ['definition' => $selDef, 'state' => $selDef->read([]), 'action' => '/backend/x/list', 'checkAll' => ['disabled' => true, 'title' => 'Erst nach «Speichern»']]);
+check('D7 a SAVING selection head (opt-in `checkAll`, owner 2026-12-09 — the newsletter\'s recipients): `data-check-all-post` (the url, escaped), `data-check-all-more` «on off» of the other pages, its own title; waiting: disabled with the reason, no post url; still no name',
+    str_contains($saveHead, '<label class="be-choice" title="Alle (alle Seiten)" hidden><input type="checkbox" class="be-choice__input" data-check-all="sel-form" data-check-all-post="/backend/x/all?id=1&amp;f_name=a" data-check-all-more="3 2" aria-label="Alle auswählen"></label>')
+    && str_contains($waitHead, '<label class="be-choice" title="Erst nach «Speichern»" hidden><input type="checkbox" class="be-choice__input" data-check-all="sel-form" aria-label="Alle auswählen" disabled></label>')
+    && !preg_match('/data-check-all="[^"]*"[^>]*\sname=/', $saveHead . $waitHead));
 
 echo "E. The column chooser «Spalten» (table rule 7, list-columns-bauplan C1)\n";
 $choiceCols = static fn() => [

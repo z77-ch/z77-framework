@@ -19,6 +19,12 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  */
 class SalesOrderRepository extends DoctrineRepository
 {
+    /** How many orders — any phase and status — name the contact as their customer (a contact's delete is refused then). */
+    public function countForContact(int $contactId): int
+    {
+        return (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM sales_order WHERE contact_id = ?', [$contactId]);
+    }
+
     /**
      * Locks the rows of $ids EXCLUSIVELY (`SELECT … FOR UPDATE`), one by one in ascending id order,
      * reading nothing but the version — the version the caller compares against what its screen

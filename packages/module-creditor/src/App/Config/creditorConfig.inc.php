@@ -150,6 +150,11 @@ return [
         'creditor' => CreditorContactRole::class,
     ],
 
+    // Deleting a contact (owner 2026-12-09): module-contact's registry `contactUsage` asks every
+    // module. A creditor with an invoice in the creditor journal (any state) stays — «Hat
+    // Kreditorenrechnungen»; without one its creditor profile goes with it (IBANs included).
+    'contactUsage' => [\Z77\Module\Creditor\Usage\CreditorContactUsage::class],
+
     // The bank match (ADR-061 stage C1): the days around an invoice a bank movement is looked
     // for. Unpaid: from `daysBefore` before the invoice date to `daysAfter` after the due date
     // (the invoice date when none). Already paid by hand: `daysAroundPaid` around «Bezahlt am».

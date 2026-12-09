@@ -26,8 +26,12 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 - **Write side** (`Services\ContactService`): `save()` a new contact with its addresses in one
   flush, `update()` / `setActive()`, `addAddress()`, `saveAddress()`, `removeAddress()`. Every
   write is validated BEFORE a managed entity is touched (ADR-039 decision 9), so an import or a
-  shop checkout is bound to the same rules as the backend. A contact is deactivated, never
-  deleted.
+  shop checkout is bound to the same rules as the backend. `delete()` removes a contact that no
+  document references (with its addresses, group memberships and the other modules' own rows, in
+  one unit of work); a contact with documents is refused and deactivated instead.
+- **Contact-usage registry** (`Usage\ContactUsages`): a module that references contacts registers
+  `contactUsage` → classes implementing `Usage\ContactUsageInterface` — `blockers()` (its
+  documents, as German reasons) and `release()` (its own non-document rows, inside the delete).
 - **Validation** (`Validators\*`): the name part the kind requires (organisation → company,
   person → last name), ISO language and country, zip four digits for CH, deliverable e-mail.
 - **Building blocks for other modules**: `Ui\ContactForm` and the partials `_contactFields`,
@@ -92,7 +96,8 @@ help sits in the toolbar of each list:
 - Paging the contact list (it shows the first `contactListLimit` matches and says how many match).
 - Importing a later address-type seed into an existing installation (ADR-032 import for
   `AddressType`).
-- A delete of a contact or an address type — deliberately never: both are deactivated.
+- A delete of an address type — deliberately never: it is deactivated. Anonymising a contact
+  WITH documents (CONTACT-ERASURE-001 part 2) — built when a deletion request arrives.
 
 ## Documentation
 

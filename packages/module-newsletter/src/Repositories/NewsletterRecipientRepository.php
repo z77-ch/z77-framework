@@ -35,6 +35,9 @@ class NewsletterRecipientRepository extends DoctrineRepository
 {
     private const TABLE = 'newsletter_recipient';
 
+    /** What an unlinked row's reference starts with — followed by the row's own id ({@see unlinkReference()}). */
+    public const UNLINKED_PREFIX = 'deleted:';
+
     /** @return list<NewsletterRecipient> the recipient rows of a newsletter, test rows left out, in id order */
     public function ofNewsletter(int $newsletterId): array
     {
@@ -241,6 +244,37 @@ class NewsletterRecipientRepository extends DoctrineRepository
                 . " reason = '', test_to = '', anonymized_at = ? WHERE id IN (?) AND anonymized_at IS NULL AND state <> ? AND {$ended}",
                 array_merge([$now->format('Y-m-d H:i:s'), $ids, RecipientView::STATE_PENDING], $endedParams),
                 [ParameterType::STRING, ArrayParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING]
+            );
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
+
+    /**
+     * The rows of a DELETED source record lose their link to it (module-contact's delete of a
+     * contact, owner 2026-12-09): every row — sent, pending, excluded, test — carrying $reference
+     * gets `deleted:<its own row id>` instead (the prefix {@see UNLINKED_PREFIX}). The snapshot stays:
+     * e-mail, name, language, values, state — the send keeps its own copy. The row's own id, not
+     * '' — two deleted contacts with the same e-mail in one newsletter would collide on the unique
+     * key (newsletter, e-mail, reference, test_to), so would a subscriber row (reference ''). Runs
+     * inside the caller's unit of work: refused once it is rollback-only, a failure marks it
+     * (DOCTRINE-TX-006 / -008). Returns the rows changed.
+     */
+    public function unlinkReference(string $reference): int
+    {
+        if ($reference === '') {
+            throw new \InvalidArgumentException('unlinkReference() needs a reference — \'\' would touch every subscriber row.');
+        }
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException(
+                'Newsletter recipients: refused to unlink a reference — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.'
+            );
+        }
+        try {
+            return (int) $this->connection()->executeStatement(
+                'UPDATE ' . self::TABLE . ' SET reference = CONCAT(?, id) WHERE reference = ?',
+                [self::UNLINKED_PREFIX, $reference]
             );
         } catch (\Throwable $e) {
             $this->markTransactionRollbackOnly();

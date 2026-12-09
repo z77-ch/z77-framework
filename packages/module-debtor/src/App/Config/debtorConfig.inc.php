@@ -192,6 +192,11 @@ return [
         'customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class,
     ],
 
+    // Deleting a contact (owner 2026-12-09): module-contact's registry `contactUsage` asks every
+    // module. A contact with an invoice or credit note (any state) stays — «Hat Rechnungen»;
+    // without one its debtor profile goes with it.
+    'contactUsage' => [\Z77\Module\Debtor\Usage\DebtorContactUsage::class],
+
     // The backend dashboard (ADR-052): this module's pending work and «+ Neu» buttons —
     // module-backend collects every module's `dashboard` list (`DashboardContributors`).
     'dashboard' => [\Z77\Module\Debtor\Dashboard\DebtorDashboard::class],

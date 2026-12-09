@@ -235,8 +235,9 @@ final class NewsletterDrafts
     }
 
     /**
-     * The «Senden» checkbox of a live-list row (decision 4): a manual exclusion kept by e-mail +
-     * reference, applied by the live list and the freeze. Idempotent both ways.
+     * The «Senden» checkbox of a live-list row (decision 4; the shared selection checkbox since
+     * 2026-12-09, a switch before): a manual exclusion kept by e-mail + reference, applied by the
+     * live list and the freeze. Idempotent both ways.
      *
      * @throws \LogicException the newsletter is no draft
      */
@@ -254,6 +255,51 @@ final class NewsletterDrafts
             $this->em->remove($row);
             $this->em->flush();
         }
+    }
+
+    /**
+     * «Alle auswählen» of the live list (owner 2026-12-09): {@see setExcluded()} for many candidates
+     * in ONE write — the candidates the CALLER computed on the server (the stored newsletter's live
+     * list narrowed by the list's search; never a list of addresses from the client). The caller
+     * leaves the locked ones out (a source's own reason, the Sperrliste, the Art — only a candidate
+     * that is included or excluded by hand can change). Idempotent: a candidate already in the wanted
+     * state is not touched.
+     *
+     * @param list<\Z77\Module\Newsletter\Source\RecipientCandidate> $candidates
+     * @return int how many changed
+     * @throws \LogicException the newsletter is no draft
+     */
+    public function setExcludedAll(Newsletter $newsletter, array $candidates, bool $excluded, string $actor, ?\DateTimeImmutable $now = null): int
+    {
+        if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
+            throw new \LogicException('Die Empfänger sind ab «geplant» eingefroren.');
+        }
+        $id   = (int) $newsletter->getId();
+        $rows = [];
+        foreach ($this->exclusions()->findBy(['newsletterId' => $id]) as $row) {
+            if ($row instanceof NewsletterExclusion) {
+                $rows[$row->getEmail() . "\n" . $row->getReference()] = $row;
+            }
+        }
+        $now   ??= new \DateTimeImmutable();
+        $changed = 0;
+        foreach ($candidates as $candidate) {
+            $key = $candidate->dedupeKey();
+            if ($excluded && !isset($rows[$key])) {
+                $rows[$key] = new NewsletterExclusion($id, $candidate->email, $candidate->reference, $actor, $now);
+                $this->em->persist($rows[$key]);
+                $changed++;
+            } elseif (!$excluded && isset($rows[$key])) {
+                $this->em->remove($rows[$key]);
+                unset($rows[$key]);
+                $changed++;
+            }
+        }
+        if ($changed > 0) {
+            $this->em->flush();
+        }
+
+        return $changed;
     }
 
     /**

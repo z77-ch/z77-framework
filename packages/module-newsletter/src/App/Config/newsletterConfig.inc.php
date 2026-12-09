@@ -71,6 +71,12 @@ return [
         'members'             => MemberSource::class,
     ],
 
+    // Deleting a contact (owner 2026-12-09): module-contact's registry `contactUsage` asks every
+    // module. A send never blocks — its recipient rows lose the link and keep their copy; a draft's
+    // exclusions of the contact go. Read only where module-contact is installed (a ::class string
+    // loads nothing).
+    'contactUsage' => [\Z77\Module\Newsletter\Usage\NewsletterContactUsage::class],
+
     // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;
     // `columns` since the addendum 2026-12-06).
     'newsletterBlocks' => [

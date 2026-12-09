@@ -16,17 +16,19 @@
  * One paragraph names «Spalten» (the user's own columns, table rule 7 — list-columns-bauplan C4); the
  * chooser itself is explained once in `Backend/Guide/lists.help`. The next names the two columns
  * off by default (owner 2026-12-09): «Gruppen» and the contributed ones («Kundennr.» as the
- * example — the column exists only with module-debtor). Static text.
+ * example — the column exists only with module-debtor). The section `delete` explains «Löschen …» of
+ * the dialog (owner 2026-12-09): when a contact can be deleted, why it is refused, what goes with it
+ * and what stays — the document kinds named as the user's words, no module named in code. Static text.
  */
 ?>
 <h3>Kontakte</h3>
-<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, Newsletter-Einwilligung festhalten, eine Rolle festlegen, Kontakt deaktivieren, Kontakt suchen.</p>
+<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, Newsletter-Einwilligung festhalten, eine Rolle festlegen, Kontakt deaktivieren, Kontakt ohne Belege löschen, Kontakt suchen.</p>
 <p>Ein <strong>Kontakt</strong> ist eine Person oder eine Organisation mit beliebig vielen <strong>Adressen</strong>, jede mit einem Typ (Hauptadresse, Rechnungsadresse, Lieferadresse …). Es gibt keinen eigenen «Kunden» neben dem Kontakt: ein Beleg nimmt sich die Adresse, die er braucht, und speichert davon eine <strong>Kopie</strong> — eine spätere Änderung am Kontakt ändert keinen bestehenden Beleg.</p>
 
 <h4>Liste</h4>
 <p><strong>+ Kontakt</strong> öffnet «Kontakt anlegen». Die Liste zeigt je Kontakt <strong>Name</strong> (bei einer Organisation daneben die Kontaktperson, bei einer Person die Firma), <strong>Ort</strong> (PLZ und Ort der Hauptadresse), <strong>E-Mail</strong> und <strong>Telefon</strong> — nach Name sortiert, 50 pro Seite. Gesucht wird in der Spalte: ein Klick in eine Zelle oder die Lupe im Spaltenkopf öffnet die Suche dieser Spalte. <strong>Ort</strong> sucht in Ort und PLZ der Hauptadresse — «Basel» findet, wer in Basel wohnt. Ein Klick auf <strong>Name</strong> kehrt die Sortierung um. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, die Filter bleiben. Neu angelegte Kontakte stehen zuerst oben, an ihrem Platz nach dem nächsten Laden.</p>
 <p>Oben die Filter: <strong>Aktive ▾</strong> zeigt die aktiven Kontakte (Vorgabe), <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide — unter «Alle» ist ein deaktivierter Kontakt grau und durchgestrichen. <strong>Rolle ▾</strong> zeigt nur die Kontakte mit einer Rolle (z.B. Debitor) oder <strong>ohne Rolle</strong>; welche Rollen es gibt, hängt von der Installation ab. <strong>Gruppe ▾</strong> zeigt die Kontakte einer Kontaktgruppe <strong>samt ihren Untergruppen</strong> — wählbar Ebene für Ebene oder über die Suche im Filter; den Filter gibt es, sobald unter Stammdaten › Kontakte › Kontaktgruppen eine Gruppe besteht. Die Filter wirken zusammen, auch mit einer Spaltensuche. <strong>×</strong> neben einem Filter stellt ihn zurück.</p>
-<p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. <strong>Gelöscht wird ein Kontakt nie.</strong></p>
+<p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. Löschen lässt sich nur ein Kontakt ohne Belege (unten, «Kontakt löschen»).</p>
 <p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — z.B. <strong>Telefon</strong> weg. <strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <p>Zwei Spalten sind zuerst aus und lassen sich unter «Spalten» einschalten. <strong>Gruppen</strong> zeigt die Kontaktgruppen, in denen der Kontakt direkt ist, mit ihrem Kürzel (eine Gruppe ohne Kürzel mit ihrem gekürzten Namen); fährst du darüber, erscheint der ganze Pfad. Gesucht wird darin nach dem <strong>Kürzel</strong>, bei einer Gruppe ohne Kürzel nach ihrem Namen. Andere Bereiche können eine Spalte beitragen — z.B. <strong>Kundennr.</strong>, die Kundennummer eines Debitors (leer bei einem Kontakt, der kein Debitor ist); welche es gibt, hängt von der Installation ab.</p>
@@ -84,4 +86,11 @@
 <section data-help-field="groups">
 <h4>Gruppen</h4>
 <p>In welchen Kontaktgruppen der Kontakt ist — keiner, einer oder mehreren. Der Abschnitt ist beim Öffnen des Dialogs zu; seine Kopfzeile nennt die Gruppen mit ihrem ganzen Pfad, z.B. «Kunden › Schweiz › Deutsch», oder «keine». Ein Klick darauf öffnet die Liste: ankreuzen oder das Kreuz entfernen, dann <strong>Speichern</strong>. Die Kopfzeile zeigt die neue Zuteilung, sobald gespeichert ist. Eine Gruppe umfasst ihre Untergruppen: wer in «Kunden › Schweiz» ist, gehört auch zu «Kunden» — ein Kreuz bei «Kunden» braucht es dafür nicht. Die Gruppen selbst werden unter Stammdaten › Kontakte › Kontaktgruppen angelegt; solange es keine gibt, fehlt der Abschnitt.</p>
+</section>
+
+<section data-help-field="delete">
+<h4>Kontakt löschen</h4>
+<p><strong>Löschen …</strong> oben im Kontakt-Dialog fragt zuerst nach, mit dem Namen des Kontakts; erst <strong>Löschen</strong> in dieser Frage löscht ihn endgültig. Hast du im Dialog etwas geändert, wartet der Knopf: zuerst speichern oder den Dialog mit dem × schliessen.</p>
+<p>Gelöscht wird nur ein Kontakt, an dem <strong>kein Beleg</strong> hängt — keine Rechnung oder Gutschrift, kein Auftrag, keine Kreditorenrechnung, auch kein Entwurf. Hängt einer daran, sagt die Frage warum («Hat Rechnungen», «Hat Aufträge») und bietet kein Löschen an: Belege müssen ihren Kontakt behalten. Ein solcher Kontakt wird mit dem Schalter <strong>Aktiv</strong> deaktiviert.</p>
+<p>Mit dem Kontakt gehen seine Adressen, seine Gruppenzugehörigkeiten und seine Rollen ohne Belege (z.B. ein Debitor ohne Rechnung; dessen Kundennummer wird nicht wieder vergeben). Ein Newsletter, der schon an ihn ging, bleibt: der Versand behält seine Kopie von E-Mail-Adresse und Name, nur die Verbindung zum Kontakt fällt weg. Hat sich die E-Mail-Adresse vom Newsletter abgemeldet oder ist sie gesperrt, bleibt sie gesperrt.</p>
 </section>

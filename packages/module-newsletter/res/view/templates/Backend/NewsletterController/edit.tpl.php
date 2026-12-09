@@ -19,7 +19,7 @@
  * transient draft (empty, a copy, from a template), its form posts to `add` with the build in the
  * hidden `_from` / `_copy` / `_fresh`, and the first «Speichern» writes it. Until then «Testmail …» and
  * «Senden …» are disabled («Erst nach dem ersten Speichern» — they act on a stored newsletter), the
- * tab «Versand» is left out, the «Senden» switches of the live list wait, and the window carries no
+ * tab «Versand» is left out, the «Senden» checkboxes of the live list wait, and the window carries no
  * `data-window-entity` (no record yet) but its own `data-nl-window="new-<hex>"` — every id, the form
  * and the tab count are keyed on that per-render key, so two new windows never collide. The save has
  * no `data-dirty-submit`: an untouched prefilled copy must be savable as it is; × on an untouched

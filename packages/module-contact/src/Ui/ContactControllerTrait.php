@@ -22,9 +22,11 @@ use Z77\Core\DI,
     Z77\Module\Contact\Services\AddressTypes,
     Z77\Module\Contact\Services\ContactGroupService,
     Z77\Module\Contact\Services\ContactGroupTree,
+    Z77\Module\Contact\Services\ContactInUseException,
     Z77\Module\Contact\Services\ContactService,
     Z77\Module\Contact\Services\InvalidAddressException,
     Z77\Module\Contact\Services\InvalidContactException,
+    Z77\Module\Contact\Usage\ContactUsages,
     Z77\Module\Contact\Validators\ContactValidator,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
@@ -48,8 +50,11 @@ use Z77\Core\DI,
  *     group includes its sub-groups — ui-patterns K4);
  *   - add a contact, optionally with its first address in the same step;
  *     edit the contact's own fields;
- *   - activate / deactivate a contact (inline switch). There is NO delete: a
- *     contact is deactivated, never deleted — documents reference it by id;
+ *   - activate / deactivate a contact (inline switch);
+ *   - DELETE a contact that no document references («Löschen …» in the dialog's action row, owner
+ *     2026-12-09): the question replaces the dialog in the shared popup and names the contact; with
+ *     documents it names the reasons the modules give ({@see ContactUsages}) and offers no delete —
+ *     the contact stays and is deactivated. The server asks again ({@see ContactService::delete()});
  *   - show the contact's typed addresses as CARDS in the contact dialog and add / edit /
  *     remove one in the address WINDOW above it (ui-patterns K3, owner 2026-12-08 — the cards
  *     are an exception to the table rule, contact.md). A new address may only use an ACTIVE
@@ -119,6 +124,12 @@ trait ContactControllerTrait
     private function contactRoles(): ContactRoles
     {
         return ContactRoles::fromModules(DI::getModuleManager());
+    }
+
+    /** What other modules say about deleting a contact («Hat Rechnungen» …) — empty when no installed module registers one. */
+    private function contactUsages(): ContactUsages
+    {
+        return ContactUsages::fromModules(DI::getModuleManager());
     }
 
     /** The list columns other modules contribute («Kundennr.» …) — empty when no installed module registers one. */
@@ -814,6 +825,72 @@ trait ContactControllerTrait
         $this->messageService->pushFlash('success', 'Adresse «' . $line . '» entfernt');
 
         return $this->addressesAnswer($contact);
+    }
+
+    // ── contact: delete ──────────────────────────────────────────────────
+
+    /**
+     * «Löschen …» of the contact dialog (owner 2026-12-09) — the question REPLACES the dialog in the
+     * shared popup (`data-fetch-get`, the role link's way; it waits while the dialog holds unsaved
+     * changes). A question without a field, its answers at the end (ADR-049). When documents
+     * reference the contact it is the refusal only — the reasons the modules name, no action row,
+     * the × closes (the contact group's shape, ADR-049 addendum 2026-12-08); {@see deleteAction()}
+     * refuses the same on the server.
+     */
+    protected function confirmDeleteAction(): HtmlResponse|FetchResponse
+    {
+        $id      = (int) DI::getRequest()->getGetParameter('id');
+        $contact = $id ? $this->contacts()->find($id) : null;
+        if ($contact === null) {
+            return $this->fetchError('Kontakt nicht gefunden');
+        }
+
+        $reasons  = $this->contactUsages()->blockers($this->em(), $id);
+        $response = $this->html([
+            'entry'      => $contact,
+            'refusal'    => $reasons === [] ? '' : ContactInUseException::refusal($contact->displayName(), $reasons),
+            'entityCsrf' => DI::getCsrfService()->generateEntityToken('contact', $id),
+            'actionBase' => $this->contactListBase(),
+        ]);
+        $this->layoutManager->addPartials('confirmDelete', 'Backend/ContactController', self::CONTACT_NS);
+
+        return $response;
+    }
+
+    /**
+     * Deletes a contact no document references, with what it owns, in ONE unit of work
+     * ({@see ContactService::delete()} — the modules are asked again there). Answer: the list row
+     * removed, the popup closed; a refusal answers its sentence.
+     */
+    #[Fetch, HttpMethod('POST')]
+    protected function deleteAction(): FetchResponse
+    {
+        $body = DI::getRequest()->getJsonBody();
+        $id   = (int) ($body['id'] ?? 0);
+        if ($id <= 0) {
+            return $this->fetchError('Missing id');
+        }
+        if (!DI::getCsrfService()->validateEntityToken(trim((string) ($body['entity_csrf'] ?? '')), 'contact', $id)) {
+            return $this->fetchError('Invalid token');
+        }
+
+        $contact = $this->contacts()->find($id);
+        if ($contact === null) {
+            return $this->fetchError('Kontakt nicht gefunden');
+        }
+        $name = $contact->displayName();
+        try {
+            $this->contactService()->delete($contact, $this->contactUsages());
+        } catch (ContactInUseException $e) {
+            return $this->fetchError($e->sentence());
+        }
+        $this->messageService->pushFlash('success', 'Kontakt «' . $name . '» gelöscht');
+
+        return $this->fetch()
+            ->setStatus('success')
+            ->setData(['id' => $id])
+            ->removeRow('contact', $id)
+            ->addCommand('close-modal');
     }
 
     // ── in-place answer ──────────────────────────────────────────────────

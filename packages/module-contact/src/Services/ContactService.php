@@ -2,12 +2,15 @@
 
 namespace Z77\Module\Contact\Services;
 
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Z77\Core\DI;
 use Z77\Module\Contact\Entities\AddressType;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
+use Z77\Module\Contact\Entities\ContactGroupMember;
 use Z77\Module\Contact\Repositories\ContactAddressRepository;
+use Z77\Module\Contact\Usage\ContactUsages;
 use Z77\Module\Contact\Validators\AddressValidator;
 use Z77\Module\Contact\Validators\ContactAddressValidator;
 use Z77\Module\Contact\Validators\ContactValidator;
@@ -18,8 +21,10 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * hold no matter which screen or script writes (plan §4a, ADR-043
  * decision 19):
  *
- *   - a contact is never deleted, only deactivated: there is no method for
- *     it — debtor and order reference it by id;
+ *   - a contact that NO document references is deleted with everything it
+ *     owns ({@see delete()}, owner 2026-12-09); one with documents stays and
+ *     is deactivated — the modules holding documents say so through
+ *     {@see ContactUsages};
  *   - every write runs the validators, so a caller that is not the backend
  *     (an import, a shop checkout) is bound to the same rules;
  *   - a NEW link needs an ACTIVE address type; an existing link keeps its
@@ -50,6 +55,9 @@ final class ContactService
 {
     /** Rows the backend list shows when contactConfig carries no `contactListLimit`. */
     public const DEFAULT_LIST_LIMIT = 200;
+
+    /** The reason of a refused {@see delete()} that no module named — the database's foreign key refused it. */
+    public const STILL_USED = 'Wird noch verwendet';
 
     public function __construct(private readonly UnifiedEntityManager $em) {}
 
@@ -226,6 +234,70 @@ final class ContactService
             $this->em->remove($address);
         }
         $this->em->flush();
+    }
+
+    /**
+     * DELETE a contact that no document references (owner decision 2026-12-09, contact.md
+     * CONTACT-ERASURE-001 part 1). The modules holding documents answer through $usages
+     * ({@see ContactUsages::blockers()} — «Hat Rechnungen», «Hat Aufträge»); with any reason the
+     * contact stays and {@see ContactInUseException} names them. Otherwise ONE unit of work, all or
+     * nothing: every module releases its own rows (an empty role profile — its module counts its
+     * documents again under its own row lock and refuses with the same exception —,
+     * a newsletter's reference — {@see ContactUsages::release()}), then the group memberships, the
+     * address links, each address row no OTHER contact's link points at, and the contact.
+     *
+     * The database is the last guard: a document written between the question and the delete
+     * makes the contact's DELETE fail on its foreign key — the unit of work rolls back and the
+     * reasons are asked once more; a reference no module reports («Wird noch verwendet», a project
+     * table without a provider) refuses the same way (CONTACT-DELETE-RACE-001).
+     *
+     * @throws ContactInUseException documents reference the contact — deactivate it instead
+     */
+    public function delete(Contact $contact, ContactUsages $usages): void
+    {
+        $id   = $contact->getId() ?? throw new \LogicException('delete() takes an existing contact');
+        $name = $contact->displayName();
+        $reasons = $usages->blockers($this->em, $id);
+        if ($reasons !== []) {
+            throw new ContactInUseException($name, $reasons);
+        }
+
+        try {
+            $this->em->getTransaction(Contact::class)->run(function () use ($contact, $usages): void {
+                // No plain read before the modules' own locks (the read view, debtor.md «Lock order»):
+                // each release() counts its documents again under its lock, the foreign keys guard the rest.
+                $usages->release($this->em, $contact);
+
+                foreach ($this->em->getRepository(ContactGroupMember::class)->findBy(['contact' => $contact]) as $member) {
+                    $this->em->remove($member);
+                }
+
+                /** @var ContactAddressRepository $linkRepo */
+                $linkRepo  = $this->em->getRepository(ContactAddress::class);
+                $links     = $linkRepo->findByContact($contact);
+                $ownLinks  = [];
+                $addresses = [];
+                foreach ($links as $link) {
+                    $address = $link->getAddress();
+                    $key     = spl_object_id($address);
+                    $ownLinks[$key]  = ($ownLinks[$key] ?? 0) + 1;
+                    $addresses[$key] = $address;
+                    $contact->removeAddress($link);
+                    $this->em->remove($link);
+                }
+                // An address row goes when only THIS contact's links point at it (two links may share one row).
+                foreach ($addresses as $key => $address) {
+                    if ($linkRepo->countByAddress($address) <= $ownLinks[$key]) {
+                        $this->em->remove($address);
+                    }
+                }
+
+                $this->em->remove($contact);
+            });
+        } catch (ForeignKeyConstraintViolationException $e) {
+            $reasons = $usages->blockers($this->em, $id);
+            throw new ContactInUseException($name, $reasons !== [] ? $reasons : [self::STILL_USED], $e);
+        }
     }
 
     /**

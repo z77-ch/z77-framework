@@ -42,7 +42,10 @@
  *      (fields as the query, origin kept, the latest load wins), ="change" (a choice at once, a
  *      typed field on its blur), outside a window it opens one, refresh-window, what is not taken
  *   A  «alle» in a list head ([data-check-all], owner 2026-11-16): revealed by init, ticks /
- *      clears every enabled row of its form, a row's change sets it (checked / indeterminate)
+ *      clears every enabled row of its form, a row's change sets it (checked / indeterminate);
+ *      a SAVING selection ([data-check-all-post], owner 2026-12-09): ONE POST {value}, no row
+ *      ticked, busy guard, refused → the rows again; the other pages count ([data-check-all-more])
+ *      — against core.js AND core.min.js
  *   D  «dirty forms»: a control that waits for the save ([data-dirty-locks], owner 2026-12-08 —
  *      «Testmail …»): locked with its own title while the form is dirty, its click swallowed,
  *      given back as rendered when clean; new content takes the form's state — against core.js
@@ -1338,6 +1341,50 @@ console.log('A  check all');
     const from = SOURCE.indexOf('_Z77.core.checkAll ='), to = SOURCE.indexOf('_Z77.core.stickyTop =');
     check('A5 «check all» builds no HTML and runs no code from strings (Rule 7); wire() reveals it in swapped content',
         from > 0 && to > from && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(SOURCE.slice(from, to)) && SOURCE.includes('_Z77.core.checkAll.init(container)'));
+}
+
+// ── A6–A10: a SAVING selection ([data-check-all-post], owner 2026-12-09 — the newsletter's recipients) ──
+for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
+    const { ctx, document, fetchQueue } = makeContext(src);
+    ctx.Event = class { constructor(type) { this.type = type; } };
+    ctx._Z77.core.checkAll.bind();
+    const label = new El('label', { hidden: true });
+    const head = new El('input', { type: 'checkbox', checked: false, indeterminate: false, hidden: false, matches: (s) => s === 'input[data-check-all]', closest: (s) => (s === 'label' ? label : null) });
+    head.setAttribute('data-check-all', 'newsletter-live-select-7');
+    head.setAttribute('data-check-all-post', '/backend/newsletter/newsletter/exclude-all?id=7&f_name=a');
+    head.setAttribute('data-check-all-more', '2 1');
+    const changed = [];
+    const row = (checked, disabled = false) => {
+        const r = new El('input', { type: 'checkbox', checked, disabled, matches: () => false });
+        r.dispatchEvent = (e) => { changed.push(r); document.dispatch(e.type, { target: r }); };
+        return r;
+    };
+    const rows = [row(true), row(true), row(false, true)];
+    const form = new El('form', { id: 'newsletter-live-select-7', elements: rows });
+    rows.forEach((r) => { r.form = form; });
+    document.getElementById = (id) => (id === 'newsletter-live-select-7' ? form : null);
+    document.qsa['input[data-check-all]'] = [head];
+    const container = new El('div');
+    container.qsa['input[data-check-all]'] = [head];
+    ctx._Z77.core.checkAll.init(container);
+    check(`A6 [${name}] the rows of the OTHER pages count (data-check-all-more «2 1»): every row shown ticked, one elsewhere not → indeterminate; the box is no work of its own (defaultChecked follows)`,
+        head.indeterminate && !head.checked && head.defaultChecked === false, [head.indeterminate, head.checked]);
+    head.setAttribute('data-check-all-more', '2 0');
+    document.dispatch('change', { target: rows[0] });
+    check(`A7 [${name}] … all of the set ticked → checked`, head.checked && !head.indeterminate && head.defaultChecked === true, [head.checked, head.indeterminate]);
+    head.checked = false;
+    document.dispatch('change', { target: head });
+    const sent = fetchQueue[0];
+    check(`A8 [${name}] unticking a saving «alle» ticks NO row (no change event) and sends ONE POST {value:false} to its url, CSRF header and fetch mode — the server picks the rows`,
+        fetchQueue.length === 1 && changed.length === 0 && rows[0].checked && rows[1].checked
+        && sent.url === '/backend/newsletter/newsletter/exclude-all?id=7&f_name=a' && sent.init.method === 'POST' && sent.init.body === '{"value":false}'
+        && 'X-CSRF-Token' in sent.init.headers && sent.init.headers['X-Requested-With'] === 'XMLHttpRequest',
+        [fetchQueue.length, changed.length, sent && sent.url, sent && sent.init.body]);
+    document.dispatch('change', { target: head });
+    check(`A9 [${name}] a second change while the first request runs sends nothing (busy guard)`, fetchQueue.length === 1, fetchQueue.length);
+    sent.answer(response({ type: 'application/json', body: { status: 'error', flashes: [], messages: [] } }));
+    for (let n = 0; n < 4; n++) await tick();
+    check(`A10 [${name}] refused → the box shows the rows again (checked: all of the set is still ticked)`, head.checked && !head.indeterminate, [head.checked, head.indeterminate]);
 }
 
 // ── D: «dirty forms» — a control that waits for the save ([data-dirty-locks], owner 2026-12-08) ──
