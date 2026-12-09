@@ -7,6 +7,8 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Services\TemplateRenderer,
+    Z77\Module\Backend\Ui\Content\ContentEntry,
+    Z77\Module\Backend\Ui\Content\ContentListing,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Persistence\Concurrency\EntityStateHash,
@@ -17,7 +19,10 @@ use Z77\Core\DI,
     Z77\Shared\Content\ContentPreview,
     Z77\Shared\Content\ContentView,
     Z77\Shared\Entities\Content,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Repositories\ContentRepository,
+    Z77\Shared\Services\ContentGroupService,
     Z77\Shared\Services\ContentVariantService,
     Z77\Shared\Validators\ContentValidator
 ;
@@ -38,6 +43,10 @@ use Z77\Core\DI,
  * from each BlockRenderer::schema(). A slug with a blueprint (ADR-044) is edited
  * in blueprint mode: fixed slots, no block add/remove/reorder, enforced on save.
  * Saves are guarded by an optimistic lock (entity_hash).
+ * The list is a standard list since 2026-12-09 ({@see ContentListing}, board «Inhalte»
+ * variant B): one row per content in the editing language with its group, version count
+ * and open variants; the versions open in a window (versionsAction), the variant actions
+ * are in the row's ⋮.
  * URL: /backend/content/content/{action}.
  */
 class ContentController extends BackendAbstractController
@@ -89,96 +98,89 @@ class ContentController extends BackendAbstractController
         }
         $language = $this->contentEditLanguage();
 
-        $contents = array_values(array_filter(
-            $this->repo()->findAll(),
-            fn(Content $c) => $c->getLanguage() === $language
-        ));
-        // By slug; per slug the live copy first, then its variants by key, then
-        // its versions newest first (the key carries the archiving time).
-        $rank = fn(Content $c): int => $c->isLive() ? 0 : ($c->isVersion() ? 2 : 1);
-        usort($contents, function (Content $a, Content $b) use ($rank): int {
-            $order = [$a->getSlug(), $rank($a)] <=> [$b->getSlug(), $rank($b)];
-            if ($order !== 0) {
-                return $order;
-            }
-            return $a->isVersion()
-                ? strcmp($b->getVariant(), $a->getVariant())
-                : strcmp($a->getVariant(), $b->getVariant());
-        });
+        // A standard list (owner 2026-12-09, board «Inhalte» variant B without «Sprachen»): one row
+        // per content in the editing language — variants and versions are no rows of their own.
+        $request    = DI::getRequest();
+        $definition = ColumnChoice::apply(ContentListing::definition());
+        $state      = $definition->readRequest($request);
+        $groups     = $this->contentGroups();
+        $rows       = ContentListing::apply(
+            ContentListing::entries($this->repo()->findAll(), $language, ContentGroupService::create()->all()),
+            $state,
+            $groups
+        );
+        $paging     = $state->paging(count($rows));
+        $isFetch    = ListDefinition::isFetch($request);
 
         // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — a page request only.
-        if (DI::getRequest()->getMode() !== RequestMode::Fetch) {
+        if (!$isFetch) {
             $this->help->attach('Content/ContentController/list.help', self::NAMESPACE, [], 'Hilfe: Inhalte', toolbar: true);
         }
         $response = $this->html([
-            'rows'          => array_map(fn(Content $c) => $this->rowDisplay($c), $contents),
+            'entries'       => array_slice($rows, $paging->offset(), $paging->pageSize),
+            'groups'        => $groups,
+            'definition'    => $definition,
+            'state'         => $state,
+            'paging'        => $paging,
             'editLanguage'  => $language,
             'editLanguages' => DI::getI18n()->getLanguages(),
         ]);
-        // content/editor styles the modal block editor; modal CSS must be present
-        // on the full page that opens it (a fetch-loaded modal cannot pull its own
-        // stylesheet). List/tree + button styles now live in base.css (always loaded).
-        $this->layoutManager->addCss('content/editor', self::NAMESPACE);
-        // Header band (act = «+ Inhalt», ADR-033 rev. 2026-10-08; hc2 = language tabs) is auto-loaded by
-        // convention from list.act.tpl.php / list.hc2.tpl.php — see BackendAbstractController::loadHeaderSlots().
+        if (!$isFetch) {
+            // content/editor styles the modal block editor; modal CSS must be present
+            // on the full page that opens it (a fetch-loaded modal cannot pull its own
+            // stylesheet). List and button styles live in base.css (always loaded).
+            $this->layoutManager->addCss('content/editor', self::NAMESPACE);
+        }
+        // Header band (act = «+ Inhalt», ADR-033 rev. 2026-10-08; hc2 = language tabs + the filter
+        // «Status») is auto-loaded by convention from list.act.tpl.php / list.hc2.tpl.php — see
+        // BackendAbstractController::loadHeaderSlots(); a fetch of the region takes `main` only.
         return $response;
     }
 
     /**
-     * Display view-model for one list row. SINGLE source for the list render AND the
-     * in-place answer of a variant save (`update-fields`) — the two must show the same.
-     * `id` is the row's entity id (`data-entity="content:<id>"`), the same key the entity
-     * CSRF uses ({@see csrfKey}).
+     * The groups of the list (`backendConfig['contentGroups']`, key → label, owner 2026-12-09 F7) —
+     * one place, a project replaces the list in its copy of the config.
      *
-     * @return array{content:Content, id:string, name:string, meta:string, qs:string}
+     * @return array<string, string>
      */
-    private function rowDisplay(Content $c): array
+    private function contentGroups(): array
     {
-        // «22.09.2026 15:30» from a changedAt (ISO-8601); '' when unknown or unreadable.
-        $when = function (string $iso): string {
-            try {
-                return $iso !== '' ? (new \DateTimeImmutable($iso))->format('d.m.Y H:i') : '';
-            } catch (\Exception) {
-                return '';
-            }
-        };
-        $at = $when($c->getChangedAt());
-        $by = $c->getChangedBy();
+        $config = DI::getModuleManager()->getModuleConfig('backend');
 
-        // What a row is: live (with its last save), variant, or version (whose state, from when).
-        if ($c->isVersion()) {
-            if ($at !== '') {
-                $label = 'Version ' . $at . ($by !== '' ? ' · ' . $by : '') . ' · ';
-            } else {
-                // Archived before ADR-045 stamped documents: only the key knows when.
-                $archived = \DateTimeImmutable::createFromFormat('Ymd-His', substr($c->getVariant(), 2, 15));
-                $label    = 'Version (älterer Stand' . ($archived ? ', gesichert ' . $archived->format('d.m.Y H:i') : '') . ') · ';
-            }
-        } else {
-            $label = $c->isLive() ? '' : 'Variante ' . $c->getVariant() . ' · ';
-        }
-        $lastSaved = ($c->isLive() && $at !== '')
-            ? ' · zuletzt gespeichert ' . $at . ($by !== '' ? ' von ' . $by : '')
-            : '';
-
-        $blockCount = count($c->getBlocks());
-
-        return [
-            'content' => $c,
-            'id'      => $this->csrfKey($c),
-            'name'    => $c->getTitle() !== '' ? $c->getTitle() : $c->getSlug(),
-            'meta'    => $label . $c->getLanguage() . ' · ' . $blockCount . ' Block' . ($blockCount === 1 ? '' : 'e')
-                       . ($c->isActive() ? '' : ' · inaktiv') . $lastSaved,
-            'qs'      => 'slug=' . rawurlencode($c->getSlug()) . '&language=' . rawurlencode($c->getLanguage())
-                       . '&variant=' . rawurlencode($c->getVariant()),
-        ];
+        return ContentListing::groups((array) ($config?->get('contentGroups', []) ?? []));
     }
 
-    /** One list row as HTML — the `_row` partial the list renders, for `insertRow`. */
-    private function rowHtml(Content $content): string
+    /** The row of one content in one language — null when no document of it exists. */
+    private function entry(string $slug, string $language): ?ContentEntry
     {
-        return (new TemplateRenderer(self::NAMESPACE))
-            ->partial('Content/ContentController/_row', ['row' => $this->rowDisplay($content)]);
+        if ($slug === '' || $language === '') {
+            return null;
+        }
+
+        return ContentListing::entries(
+            $this->repo()->findBy(['slug' => $slug, 'language' => $language]),
+            $language,
+            [$slug => ContentGroupService::create()->of($slug)]
+        )[0] ?? null;
+    }
+
+    /** One list row as HTML — the `_row` partial the list renders, for `replaceRow` (the switch). */
+    private function rowHtml(ContentEntry $entry): string
+    {
+        return (new TemplateRenderer(self::NAMESPACE))->partial('Content/ContentController/_row', [
+            'entry'      => $entry,
+            'groups'     => $this->contentGroups(),
+            'definition' => ColumnChoice::apply(ContentListing::definition()),
+        ]);
+    }
+
+    /**
+     * The list reloads its region — after a save, a create, «Variante anlegen» or a delete: the
+     * row's place depends on its title and group, and a row's counts on its variants and versions.
+     */
+    private function refreshList(FetchResponse $response): FetchResponse
+    {
+        return $response->addCommand('refresh-region', ['name' => ContentListing::definition()->region()]);
     }
 
     protected function addAction(): HtmlResponse|FetchResponse
@@ -220,6 +222,12 @@ class ContentController extends BackendAbstractController
         $origVariant  = $content->getVariant();
         $origChangedBy = $content->getChangedBy();
         $origChangedAt = $content->getChangedAt();
+        // The group is the CONTENT's, kept once per slug for every language (owner 2026-12-09,
+        // ContentGroup) — not a field of this document, so no version, restore or publish carries
+        // it. Only the live copy's dialog offers it: a variant shares its content's group.
+        $groupService = ContentGroupService::create();
+        $groups       = $content->isLive() ? $this->contentGroups() : [];
+        $group        = $isNew ? '' : $groupService->of($origSlug);
         $storedBlocks = $content->getBlocks();     // orphans are always taken from here
         $rawBlocks    = '';
         $validator    = null;
@@ -258,6 +266,13 @@ class ContentController extends BackendAbstractController
             // (ADR-045) — back to the stored values, a live save stamps anew.
             $content->setChangedBy($origChangedBy);
             $content->setChangedAt($origChangedAt);
+            // The group is a choice from the configured list (owner 2026-12-09, F7): checked by the
+            // validator; without a configured list (or in a variant) the dialog shows no field —
+            // the stored one stays.
+            if ($groups !== []) {
+                $group = is_string($body['group'] ?? null) ? trim($body['group']) : $group;
+                $validator->useGroups(array_keys($groups), $group);
+            }
             if (!$isNew) {
                 $content->setSlug($origSlug);
                 $content->setLanguage($origLang);
@@ -293,48 +308,25 @@ class ContentController extends BackendAbstractController
                 $this->em()->persist($content);
                 $this->em()->flush();
             }
+            // The content's group, for every language at once — after the document, so a refused
+            // save writes neither. A NEW document may be a new language of an existing content:
+            // its «ohne Gruppe» (the dialog cannot know the slug in advance) leaves that group as is.
+            if ($groups !== [] && (!$isNew || $group !== '')) {
+                $groupService->set($content->getSlug(), $group);
+            }
 
             $flash = $isNew
                 ? 'Inhalt «' . $content->getSlug() . '» angelegt'
                 : 'Inhalt «' . $content->getSlug() . '» gespeichert';
 
-            if ($isNew) {
-                // A new document is one new row (there is no earlier live copy, so no
-                // version): appended to the list, the empty notice goes.
-                $this->messageService->pushFlash('success', $flash);
-                return $this->fetch()
-                    ->setStatus('success')
-                    ->insertRow('content', $this->rowHtml($content))
-                    ->addCommand('remove-element', ['target' => '[data-entity-empty="content"]'])
-                    ->addCommand('close-modal');
-            }
-
-            if ($content->isLive()) {
-                // Still `reload` (ADR-047 addendum: judged): a live save is never one row —
-                // saveLive() archives the previous copy as a NEW version row, whose place
-                // (after the slug's variants, before its older versions) depends on the
-                // whole slug group (ADR-045). docs/topics/content.md CONTENT-ACTIONS-002.
-                $this->messageService->pushFlashAfterRedirect('success', $flash);
-                return $this->fetch()
-                    ->setStatus('success')
-                    ->addCommand('close-modal')
-                    ->addCommand('reload');
-            }
-
-            // A variant save changes its one row only: title, block count, active look.
-            $row    = $this->rowDisplay($content);
-            $target = FetchResponse::rowTarget('content', $row['id']);
             $this->messageService->pushFlash('success', $flash);
-            return $this->fetch()
-                ->setStatus('success')
-                ->setData(['name' => $row['name'], 'meta' => $row['meta']])
-                ->addCommand('update-fields', ['target' => $target, 'fields' => ['name' => 'text', 'meta' => 'text']])
-                ->addCommand('set-class', [
-                    'target' => $target,
-                    'class'  => 'be-tree__node--inactive',
-                    'on'     => !$content->isActive(),
-                ])
-                ->addCommand('close-modal');
+            if (!$content->isLive()) {
+                // A variant save: the list shows no variant's title or blocks — nothing to refresh.
+                return $this->fetch()->setStatus('success')->addCommand('close-modal');
+            }
+            // A new content or a live save: the list reloads its region (2026-12-09) — the row's
+            // place follows its title and group, a live save adds a version to the row's count.
+            return $this->refreshList($this->fetch()->setStatus('success')->addCommand('close-modal'));
         }
 
         $entityCsrf = !$isNew ? DI::getCsrfService()->generateEntityToken('content', $origKey) : '';
@@ -355,6 +347,8 @@ class ContentController extends BackendAbstractController
             'validator'  => $validator,
             'rawBlocks'  => $rawBlocks,
             'documents'  => $extensions->documents(),
+            'groups'     => $groups,
+            'group'      => $group,
         ]);
         $this->layoutManager->addPartials('edit', 'Content/ContentController', self::NAMESPACE);
         $response->addCommand('load-script', [
@@ -588,30 +582,92 @@ class ContentController extends BackendAbstractController
     }
 
     /**
-     * Per-row action hub (the list row's ⋮): edit + delete, plus «Variante anlegen»
-     * on a live row and «Vorschau öffnen» / «Satz veröffentlichen» on a variant.
-     * slug+language+variant keyed. Mirrors the DMS drive actions hub.
+     * The ⋮ context menu (owner 2026-12-09, board «Inhalte» 5a). Two callers:
+     *
+     *   - a LIST row (`variant` empty): the content in its language — «Bearbeiten», «Versionen (n) …»
+     *     (the window), «Variante anlegen», per open variant «Variante … bearbeiten», «Vorschau der
+     *     Variante öffnen», «Satz … veröffentlichen …» and (ADMIN) «Variante … löschen …»; «Löschen …»
+     *     (ADMIN) — what the variant rows of the list offered until 2026-12-09 moved in here;
+     *   - a VERSION row of the window «Versionen» (`variant` = the version key): «Vorschau öffnen»,
+     *     «Wiederherstellen …», «Löschen …» (ADMIN) — as the version rows of the list offered.
      */
     protected function actionsAction(): HtmlResponse|FetchResponse
     {
-        $content = $this->fromQuery();
-        if ($content === null) {
+        $request = DI::getRequest();
+        $variant = ContentPreview::normalize((string) $request->getGetParameter('variant'));
+
+        if ($variant !== '') {
+            $version = $this->fromQuery();
+            if ($version === null || !$version->isVersion()) {
+                return $this->fetchError('Version nicht gefunden');
+            }
+            $response = $this->html([
+                'version'    => $version,
+                'previewUrl' => $this->previewUrl($version),
+                'canDelete'  => $this->canDelete(),
+            ]);
+        } else {
+            $entry = $this->entry((string) $request->getGetParameter('slug'), (string) $request->getGetParameter('language'));
+            if ($entry === null) {
+                return $this->fetchError('Inhalt nicht gefunden');
+            }
+            $previews = [];
+            foreach ($entry->variants as $open) {
+                $previews[$open->getVariant()] = $this->previewUrl($open);
+            }
+            $response = $this->html([
+                'row'       => $entry,
+                'previews'  => $previews,
+                'canDelete' => $this->canDelete(),
+            ]);
+        }
+        $this->layoutManager->addPartials('actions', 'Content/ContentController', self::NAMESPACE);
+
+        return $response;
+    }
+
+    /**
+     * The website start page in the document's language, with the variant's (or version's) key.
+     * A backend request has no ?preview= of its own, so localizedUrl() adds none; the key is
+     * added here, explicitly.
+     */
+    private function previewUrl(Content $content): string
+    {
+        return ContentPreview::carry(localizedUrl('/', $content->getLanguage()), $content->getVariant());
+    }
+
+    /**
+     * The window «Versionen» of one content (owner 2026-12-09, board «Inhalte» 5b, F2): a centred
+     * window (ADR-047), × closes, no action row (nothing to save); the state line names the live
+     * copy's last save; below a standard list of the versions ({@see ContentListing::versionsDefinition()})
+     * — ⋮ per version with the version actions of before (preview, restore, delete for ADMIN).
+     * Opened from the list row's ⋮ «Versionen (n) …»; without the script the same markup is a page.
+     */
+    protected function versionsAction(): HtmlResponse|FetchResponse
+    {
+        $request = DI::getRequest();
+        // Through apply() like every definition of this controller (listing.md E9) — the window's
+        // list offers no «Spalten» (a list inside a window), so no stored choice ever applies.
+        $definition = ColumnChoice::apply(ContentListing::versionsDefinition());
+        $state      = $definition->readRequest($request);
+        $entry      = $this->entry($state->extra('slug'), $state->extra('language'));
+        if ($entry === null) {
             return $this->fetchError('Inhalt nicht gefunden');
         }
+        $rows   = ContentListing::applyVersions($entry->versions, $state);
+        $paging = $state->paging(count($rows));
 
-        // The website start page in the document's language, with the set's key.
-        // A backend request has no ?preview= of its own, so localizedUrl() adds
-        // none; the key is added here, explicitly.
-        $previewUrl = $content->isLive()
-            ? ''
-            : ContentPreview::carry(localizedUrl('/', $content->getLanguage()), $content->getVariant());
-
+        $this->help->attach('Content/ContentController/list.help', self::NAMESPACE, [], 'Hilfe: Versionen');
         $response = $this->html([
-            'entry'      => $content,
-            'previewUrl' => $previewUrl,
-            'canDelete'  => $this->canDelete(),
+            'entry'      => $entry,
+            'versions'   => array_slice($rows, $paging->offset(), $paging->pageSize),
+            'definition' => $definition,
+            'state'      => $state,
+            'paging'     => $paging,
+            'window'     => ListDefinition::isFetch($request),
         ]);
-        $this->layoutManager->addPartials('actions', 'Content/ContentController', self::NAMESPACE);
+        $this->layoutManager->addPartials('versions', 'Content/ContentController', self::NAMESPACE);
+
         return $response;
     }
 
@@ -640,20 +696,34 @@ class ContentController extends BackendAbstractController
         }
 
         $this->em()->remove($content);
+        // The last document of the content (any language, variant or version) is gone: its group
+        // goes with it — a new content under the same slug starts without one.
+        if ($this->repo()->findBy(['slug' => $content->getSlug()]) === []) {
+            ContentGroupService::create()->forget($content->getSlug());
+        }
 
-        // One row leaves the list (a document's variants and versions are files of their
-        // own and stay — as they did before this answer went in place).
-        $this->messageService->pushFlash('success', 'Inhalt «' . $content->getSlug() . '» gelöscht');
-        return $this->fetch()
-            ->setStatus('success')
-            ->removeRow('content', $this->csrfKey($content))
-            ->addCommand('close-modal');
+        // A version leaves the window «Versionen» (its row there is `content:<slug.lang.v-…>`); the
+        // list reloads its region in every case — the row's version count, its variant, or the row
+        // itself (a live copy's variants and versions are files of their own and stay; a content
+        // left with only those keeps its row, without a switch).
+        $what = $content->isLive() ? 'Inhalt' : ($content->isVersion() ? 'Version von' : 'Variante ' . $content->getVariant() . ' von');
+        $this->messageService->pushFlash('success', $what . ' «' . $content->getSlug() . '» gelöscht');
+        $response = $this->fetch()->setStatus('success');
+        if ($content->isVersion()) {
+            $response->removeRow('content', $this->csrfKey($content));
+        }
+
+        return $this->refreshList($response->addCommand('close-modal'));
     }
 
     /**
      * Inline active toggle from the list view (global CSRF, no entity token —
      * non-destructive). On a live copy it is a live write like any save, so it
      * leaves a version (ADR-045: every live save); a version itself is not switched.
+     * The switch posts its new state (`value`); a state it already has writes nothing.
+     * The live row answers in place with its own partial (FETCH-ROW-001): muted and struck
+     * through under «Alle», still in view under «Aktive» until the next load — its version
+     * count grows by the one this write kept.
      */
     #[Fetch, HttpMethod('POST')]
     protected function toggleActiveAction(): FetchResponse
@@ -666,22 +736,22 @@ class ContentController extends BackendAbstractController
             return $this->fetchError('Eine Version wird nicht geändert — erst wiederherstellen.');
         }
 
-        $content->setActive(!$content->isActive());
-        if ($content->isLive()) {
-            ContentVariantService::create()->saveLive($content, $this->username());
-        } else {
-            $this->em()->persist($content);
-            $this->em()->flush();
+        $body   = DI::getRequest()->getJsonBody();
+        $active = array_key_exists('value', $body) ? (bool) $body['value'] : !$content->isActive();
+        if ($active !== $content->isActive()) {
+            $content->setActive($active);
+            if ($content->isLive()) {
+                ContentVariantService::create()->saveLive($content, $this->username());
+            } else {
+                $this->em()->persist($content);
+                $this->em()->flush();
+            }
         }
 
-        return $this->fetch()
-            ->setStatus('success')
-            ->addCommand('set-class', [
-                'target' => '[data-content-slug="' . $content->getSlug() . '"][data-content-lang="' . $content->getLanguage() . '"]'
-                          . '[data-content-variant="' . $content->getVariant() . '"]',
-                'class'  => 'be-tree__node--inactive',
-                'on'     => !$content->isActive(),
-            ]);
+        $response = $this->fetch()->setStatus('success');
+        $entry    = $content->isLive() ? $this->entry($content->getSlug(), $content->getLanguage()) : null;
+
+        return $entry !== null ? $response->replaceRow('content', $entry->id(), $this->rowHtml($entry)) : $response;
     }
 
     /**
@@ -726,17 +796,12 @@ class ContentController extends BackendAbstractController
                 return $this->fetchError($e->getMessage());
             }
 
-            // One new row, inserted directly under its live row (the variants of a slug
-            // follow the live copy; a later reload sorts them by key).
+            // The row's «Variante» names the new key (and its ⋮ offers it): the list reloads its region.
             $this->messageService->pushFlash(
                 'success',
-                'Variante «' . $key . '» von «' . $content->getSlug() . '» angelegt'
+                'Variante «' . $variant->getVariant() . '» von «' . $content->getSlug() . '» angelegt'
             );
-            return $this->fetch()
-                ->setStatus('success')
-                ->insertRow('content', $this->rowHtml($variant), 'after', '',
-                    FetchResponse::rowTarget('content', $this->csrfKey($content)))
-                ->addCommand('close-modal');
+            return $this->refreshList($this->fetch()->setStatus('success')->addCommand('close-modal'));
         }
 
         $this->help->attach('Content/ContentController/createVariant.help', self::NAMESPACE, [], 'Hilfe: Variante');

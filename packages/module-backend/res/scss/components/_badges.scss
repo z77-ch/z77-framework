@@ -8,7 +8,11 @@
 //   --warning                          offen (clock), mask in --be-text
 //   --danger                           dringend (disc, «!» punched out), mask in --be-danger
 //   --success                          erledigt (green disc, check), the fixed two-colour image
-// `--info`, `--muted` and `--primary` have no rule of their own: they ARE the base sign.
+//   --cancelled                        aufgegeben (ring with a slash — the lab's «storniert»
+//                                      sign), mask in --be-text; first user «abgeschrieben»
+//                                      (a receivable written off, debtor.md DEBTOR-WRITTEN-OFF-001)
+// `--info`, `--muted` and `--primary` have no rule of their own: they ARE the base sign — so a
+// state that must not read like a neutral «offen» needs a sign of its own, not `--muted`.
 .badge {
     display:        inline-flex;
     align-items:    center;
@@ -28,6 +32,7 @@
 .badge--warning::before { @include signs.mask(var(--be-sign-warning)); }
 .badge--danger::before  { @include signs.mask(var(--be-sign-danger), var(--be-danger)); }
 .badge--success::before { @include signs.image(var(--be-sign-success-img)); }
+.badge--cancelled::before { @include signs.mask(var(--be-sign-cancelled)); }
 
 // A state that is still MOVING — work the server does right now, the page following it (owner
 // 2026-11-15, first user: «in Arbeit …» / «KI liest …» in the creditor journal while the job

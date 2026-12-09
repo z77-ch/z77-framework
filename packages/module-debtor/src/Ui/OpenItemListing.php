@@ -29,8 +29,9 @@ use Z77\Shared\Listing\Parsers;
  * eight digits (`YYMMnnnn`) with «Geb.». The list is too wide for the shared
  * drop stages: it drops through `be-list__table--drop-wide` (css-backend.md
  * LIST-DROP-WIDE-001) — all tracks 83rem ≤ 84, without priority 3 63.5rem
- * ≤ 64; at 1440px priority 3 is gone, at 1280px priority 2 too. No trailing
- * action column: the row's actions lead the row (table rule 5c).
+ * ≤ 64; at 1440px priority 3 is gone, at 1280px priority 2 too. «Bezahlt» (no «offen», «Status»
+ * 12rem for «gutgeschrieben» / «abgeschrieben» with «M2», 2026-12-09): 78.5rem, without priority 3
+ * 59rem. No trailing action column: the row's actions lead the row (table rule 5c).
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C1, owner
  * 2026-12-08): every titled column carries an id (a search column its key; «Status»
@@ -48,8 +49,8 @@ final class OpenItemListing
 
     /**
      * @param bool $settled the tab «Bezahlt» (`view=paid`, owner 2026-12-09): no column «offen» (it
-     *        would read 0.00 on every row) and sorted by «Bezahlt am», newest first; the other tabs
-     *        unchanged. The view is read from the raw request BEFORE the definition (as
+     *        would read 0.00 on every row), «Status» wider (its words are the longest) and sorted by
+     *        «Bezahlt am», newest first; the other tabs unchanged. The view is read from the raw request BEFORE the definition (as
      *        `InvoiceListing`'s «Verbucht»); the column choice stays ONE for every tab (Q4) — «offen»
      *        is simply not offered in «Bezahlt», so `ColumnChoice::merge()` keeps its stored state.
      */
@@ -58,7 +59,13 @@ final class OpenItemListing
         $columns = [
             // The row action (table rule 5c): the ⋮ of an open document, the lock of a settled one.
             Column::slot('Aktionen', '2.5rem'),
-            Column::plain('Status', '9.5rem', id: 'status'),
+            // The width holds the tab's longest status word with its sign AND «M9» (DEBTOR-STATUS-WIDTH-001,
+            // 2026-12-09): the row's gap (.6rem) lies INSIDE a subgrid track, so the badge gets the
+            // track minus .6rem and is clipped without an ellipsis (an inline-flex box). «Offen» /
+            // «Überfällig»: «teilbezahlt M9» ≈ 9.0rem of track; «Bezahlt»: «gutgeschrieben M9»
+            // ≈ 11.5rem («gutgeschrieben» alone ≈ 9.8rem — it was clipped at 9.5rem). «Bezahlt» has
+            // the room: it has no «offen» (7rem).
+            Column::plain('Status', $settled ? '12rem' : '9.5rem', id: 'status'),
             Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_customer', 'KD-Nr.', '5.5rem', 'customer', Parsers::integer(6), numeric: true, priority: '2'),
             Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),

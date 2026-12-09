@@ -40,7 +40,7 @@ $url        = $actionBase . '/edit?id=' . $id;
 // ADR-054 (step 5): editable too while the invoice is in the Faktura-Journal; a deleted order never.
 $editable   = !$order->isDeleted() && (($order->getInvoice()?->isInJournal() ?? false) || ($order->getInvoice() === null && !($status?->getPhase()->isLocked() ?? false)));
 $stateText  = $editable ? 'Auftrag öffnen — bearbeitbar' : 'Auftrag öffnen — ' . ($order->isDeleted() ? 'gelöscht' : ($order->getInvoice() !== null ? 'Rechnung verbucht, nicht mehr bearbeitbar' : 'abgeschlossen'));
-$badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'badge--warning', PaymentState::PAID => 'badge--success', PaymentState::CREDITED => 'badge--muted'];
+$badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'badge--warning', PaymentState::PAID => 'badge--success', PaymentState::CREDITED => 'badge--muted', PaymentState::WRITTEN_OFF => 'badge--cancelled'];   // «abgeschrieben»: the slash sign, as on Debitoren (DEBTOR-WRITTEN-OFF-001)
 ?>
                 <div class="be-list__item" data-entity="sales-order:<?= $id ?>">
                     <div class="be-list__row">

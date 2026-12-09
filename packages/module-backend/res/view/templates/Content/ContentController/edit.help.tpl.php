@@ -37,6 +37,11 @@
 <p>Der Name des Inhalts in der Liste — Pflicht, höchstens 120 Zeichen. Den Titel im Browser-Tab und bei Google legst du unter Webseiten › Metadaten fest.</p>
 </section>
 
+<section data-help-field="group">
+<h3>Gruppe</h3>
+<p>Ordnet den Inhalt in der Liste Webseiten › Inhalte: die Liste ist nach Gruppe sortiert, so stehen z.B. alle Seiten, alle rechtlichen Texte, die Bausteine (wie die Fusszeile) und die Texte für Mails beisammen. Die Auswahl ist fest vorgegeben — welche Gruppen es gibt, legt die Einrichtung der Webseite fest. «ohne Gruppe» lässt den Inhalt am Schluss der Liste stehen. Die Gruppe ändert nichts auf der Webseite. Sie gilt für den Inhalt in <strong>allen Sprachen</strong> und für seine Varianten: in einer Sprache geändert, steht sie in jeder Sprache gleich. Eine Variante hat darum kein eigenes Feld «Gruppe», und Wiederherstellen oder Veröffentlichen ändert sie nicht. Beim Anlegen einer weiteren Sprache lässt «ohne Gruppe» die bestehende Gruppe stehen.</p>
+</section>
+
 <section data-help-field="blocks">
 <h3>Blöcke und Abschnitte</h3>
 <p>Der Text der Seite besteht aus <strong>Blöcken</strong> (Titel, Text, Karten, Bild …), jeder als Karte mit seinen Feldern.</p>

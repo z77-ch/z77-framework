@@ -29,7 +29,8 @@
     --be-sign-success:   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='none' stroke='black' stroke-width='2'/%3E%3Cpolyline points='5.4,10.2 8.6,13.4 14.6,7' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' fill='none'/%3E%3C/svg%3E");
     /* Hinweis / neutral: a ring with an «i» */
     --be-sign-info:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='none' stroke='black' stroke-width='2'/%3E%3Crect x='8.9' y='4.4' width='2.2' height='2.2' fill='black'/%3E%3Crect x='8.9' y='8.2' width='2.2' height='7.4' fill='black'/%3E%3C/svg%3E");
-    /* storniert: a ring with a slash — drawn by the lab, no user yet (no badge kind for it) */
+    /* storniert: a ring with a slash — drawn by the lab; `.badge--cancelled`, first user
+       «abgeschrieben» (2026-12-09, owner to confirm the sign) */
     --be-sign-cancelled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='none' stroke='black' stroke-width='2'/%3E%3Cline x1='4.3' y1='15.7' x2='15.7' y2='4.3' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' fill='none'/%3E%3C/svg%3E");
 
     /* Image, viewBox 0 0 24 24, fixed colours (owner decision 2): erledigt, a green disc with a

@@ -16,6 +16,22 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-backend, kernel shared:** Webseiten › Inhalte is a standard list (owner decision
+  2026-12-09, board «Inhalte» variant B without the column «Sprachen»). One row per content in the
+  editing language: «Aktiv» · ⋮ · Titel · Gruppe · Schlüssel · Versionen · Variante · Geändert ·
+  von («Blöcke» off by default in «Spalten»); sorted by Gruppe, then Titel, a content without a
+  group last; column search on Titel, Gruppe, Schlüssel and «von»; the filter «Status: Aktive ▾»
+  beside the language tabs. Versions are no list rows any more: ⋮ «Versionen (n) …» (or a click on
+  the count) opens the window «Versionen» with the version actions (preview, restore, delete); the
+  open variant's actions (edit, preview, publish, delete) moved into the row's ⋮. New field
+  «Gruppe» in the content dialog — a fixed list in `backendConfig['contentGroups']` (defaults
+  Seiten · Rechtliches · Bausteine · Mails; a project replaces it). The group belongs to the
+  CONTENT, the same for every language (owner decision 2026-12-09): kept once per slug in the new
+  `ContentGroup` store (`data/content_groups/<slug>.json`, `ContentGroupService`), not on the
+  language documents — a save in any language sets it for all, a variant shares it, a restore or
+  publish never brings back an old one; deleting a content's last document drops it. New route
+  `content/content/versions` (EDITOR).
+
 - **module-contact, module-debtor, module-order, module-creditor, module-newsletter:** a contact
   that no document references can be deleted (owner decision 2026-12-09, CONTACT-ERASURE-001
   part 1). «Löschen …» in the contact dialog asks, naming the contact; a contact with documents is
@@ -737,6 +753,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-debtor:** in Debitoren › «Bezahlt» the status «gutgeschrieben» is no longer cut to
+  «gutgeschrieber» — the column «Status» is wider in that tab (also for «abgeschrieben» with «M2»).
+- **module-debtor, module-order, module-backend:** «abgeschrieben» no longer looks like «offen» (the
+  neutral ⓘ sign): it wears a sign of its own, a ring with a slash (`.badge--cancelled`), on
+  Debitoren and in the order list and window — also for a fee written off.
 - **module-backend:** a field error in a row of narrow columns (the journal's one-line entry) no longer
   wraps word by word inside its column — it runs on to the right.
 - **module-backend:** the area chooser's third column no longer sticks out of its panel at a larger font

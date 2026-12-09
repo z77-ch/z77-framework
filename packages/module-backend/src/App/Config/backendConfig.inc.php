@@ -62,6 +62,21 @@ return [
     'cache'         => [
         'enabled' => false,
     ],
+    // The groups of Webseiten › Inhalte (owner 2026-12-09, board «Inhalte» variant B, F7): a FIXED
+    // list, key → label, in the order the content dialog offers them — no free text (a typo would
+    // open a group of its own). The key is stored once per content, for all its languages
+    // (`ContentGroup`, data/content_groups/<slug>.json), the label is shown; rename a label freely,
+    // but a removed key leaves its contents showing the bare key until they are saved again (in
+    // any language). A project replaces the whole list in its copy of this
+    // config (`override/z77/module/backend/src/App/Config/backendConfig.inc.php`); an empty list
+    // hides the field in the dialog. Defaults derived from the framework's own starter contents
+    // (pages, legal texts, the footer) plus mail texts kept as contents. docs/topics/content.md.
+    'contentGroups' => [
+        'pages' => 'Seiten',
+        'legal' => 'Rechtliches',
+        'parts' => 'Bausteine',
+        'mails' => 'Mails',
+    ],
     // Access-control config is nested by group, mirroring the controller
     // namespace (`Ui/Controllers/{Group}/{Controller}`). Lookup:
     // controllers[$group][$controllerBaseName] (AuthService, ModuleManager).

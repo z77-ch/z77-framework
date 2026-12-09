@@ -459,7 +459,7 @@ data URL, plus three mixins (`box`, `mask`, `image`) a component includes in its
 | `--be-sign-warning` | offen — a clock (hands about 12 and 4) | mask |
 | `--be-sign-success` | erledigt — a ring with a check | mask |
 | `--be-sign-info` | Hinweis / neutral — a ring with an «i» | mask |
-| `--be-sign-cancelled` | storniert — a ring with a slash (drawn, no user yet) | mask |
+| `--be-sign-cancelled` | storniert / aufgegeben — a ring with a slash (`.badge--cancelled`, first user «abgeschrieben» 2026-12-09) | mask |
 | `--be-sign-success-img` | erledigt, filled — green disc `#1a7f4b` + white check; dark: `#3fb950` + black check (`[data-be-theme="dark"]`) | image (fixed colours) |
 
 - **Mask** (one colour): the SVG gives the shape only, `background` the colour — the sign follows
@@ -481,6 +481,7 @@ Where they sit (no markup or template changed):
 | `.badge--warning` | `--be-sign-warning` | mask, `--be-text` |
 | `.badge--danger` | `--be-sign-danger` | mask, `--be-danger` |
 | `.badge--success` | `--be-sign-success-img` | image |
+| `.badge--cancelled` (2026-12-09, «abgeschrieben» — debtor.md DEBTOR-WRITTEN-OFF-001) | `--be-sign-cancelled` | mask, `--be-text` |
 | `.be-tile__todo` (a dashboard tile's row) | `--be-sign-warning` | mask, `--be-text` |
 | `.be-tile__todo--urgent` | `--be-sign-danger` | mask, `--be-danger` |
 | `.be-list__step` (the open step on top of a list, 2026-11-27) | `--be-sign-warning` | mask, `--be-text` |
@@ -630,6 +631,16 @@ packages/module-backend/res/view/templates/
   colour. Not seen in a browser yet.
 
 - **SHELL-MENU-TOP-001** — open, found 2026-12-08. `tests/backend-shell-browser.php` is red with 3 checks (76 passed): «the first menu entry directly under «Dashboard»», «… at the same y with and without tabs (R1)», «… is the rail's first row» — the first entry stands about 20px lower than the harness expects (149 vs 128 / 69 vs 96 …). NOT from the work of 2026-12-08: the same 3 fail with the committed `base.css` of 9d7e6ff7, 960580c4 and 5bd8fda7. Cause not looked into (a template or skeleton change since the harness was last green, or the harness's expectation). Owner to decide when to look.
+
+- **BADGE-CANCELLED-001** — added 2026-12-09 (owner's check on z77.ch: «abgeschrieben» in «Debitoren ›
+  Bezahlt» read bold with ⓘ — the look of «offen»; debtor.md DEBTOR-WRITTEN-OFF-001). Don't assume
+  `badge--muted` looks grey or different from `--info` / `--primary` / the base: since
+  STATUS-SIGNS-001 the three have no rule of their own — one ⓘ sign, one semibold word. A state
+  that must not read as neutral needs a sign of its own. `_badges.scss` gained `.badge--cancelled`
+  (`--be-sign-cancelled`, the lab's ring with a slash, drawn 2026-11-27 for «storniert», no user
+  until now — no new graphic); first users «abgeschrieben» on Debitoren and in module-order's list
+  and window. **Owner to confirm the sign**; the other `muted` badges (inaktiv, abgeschlossen,
+  gesperrt …) are unchanged. Not seen in a browser.
 
 - **LIST-DROP-WIDE-001** — added 2026-12-08 (the debtor open items, owner's screenshot at ~1440px,
   debtor.md DEBTOR-OP-OVERFLOW-001). **The drop stages fired only below 40rem**, so a list of
@@ -1333,7 +1344,8 @@ packages/module-backend/res/view/templates/
   (`.be-tree__row--org` / `--person`). Seen while building, owner to decide: the DMS download
   notice «wird vorbereitet …» is a `flash-msg--info` and now wears the «erledigt» ring; the
   statistics error alert (`StatsController/listAction`) carries a «⚠️» in its text beside the new
-  sign; `--be-sign-cancelled` has no user yet.
+  sign; `--be-sign-cancelled` is worn by «abgeschrieben» since 2026-12-09 (`.badge--cancelled`,
+  BADGE-CANCELLED-001 — owner to confirm the sign).
 - **Schwarz-Weiss, the next steps (design-lab handoff 2026-11-26, PALETTE-SW-001)** — each its own
   step, owner decides after looking at step 1 (`system/dashboard/overview`, `order/order/list`,
   `finance/debtor/list`, `finance/mandator/edit`, a dialog; light and dark): new roles

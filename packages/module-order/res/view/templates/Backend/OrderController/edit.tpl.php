@@ -614,7 +614,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             <?php if ($invoice === null): ?>
             <p class="be-list__empty">Noch keine Rechnung.</p>
             <?php else: ?>
-            <?php $detail = $invoiceBase . '/edit?id=' . (int) $invoice->getId(); $badges = ['open' => 'badge--info', 'partial' => 'badge--warning', 'paid' => 'badge--success', 'credited' => 'badge--muted']; ?>
+            <?php $detail = $invoiceBase . '/edit?id=' . (int) $invoice->getId(); $badges = ['open' => 'badge--info', 'partial' => 'badge--warning', 'paid' => 'badge--success', 'credited' => 'badge--muted', 'written-off' => 'badge--cancelled']; // «abgeschrieben»: the slash sign, as on Debitoren ?>
             <div class="be-list__table" style="--be-list-cols: minmax(10rem, 2fr) 6.5rem 7rem 7rem 8rem 4rem">
                 <div class="be-list__head">
                     <span class="be-list__col">Beleg</span>

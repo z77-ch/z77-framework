@@ -20,7 +20,11 @@
  *     ITS changedBy/changedAt and stamps the new one; a same-second second save
  *     gets `-2`; a first save archives nothing; restore() of a version makes it
  *     live again (archiving the current live copy first) and removes it;
- *     saving a variant writes no version; versions are recognised by key only.
+ *     saving a variant writes no version; versions are recognised by key only;
+ *   - the group (G1–G4, owner 2026-12-09): the CONTENT's, one ContentGroup
+ *     record per slug for every language, no field of the document — a variant
+ *     shares it, a restore or publish never brings back an old one; «ohne Gruppe»
+ *     removes the record.
  *
  * Run: php tests/content-variants.php
  * No DI: the classes are required through a PSR-4 map of this checkout.
@@ -47,8 +51,11 @@ use Z77\Persistence\File\Storage\DocumentPath;
 use Z77\Persistence\File\Storage\RecordStore;
 use Z77\Shared\Attributes\Entity as EntityAttr;
 use Z77\Shared\Content\ContentPreview;
+use Z77\Persistence\File\Repository\FileRepository;
 use Z77\Shared\Entities\Content;
+use Z77\Shared\Entities\ContentGroup;
 use Z77\Shared\Repositories\ContentRepository;
+use Z77\Shared\Services\ContentGroupService;
 use Z77\Shared\Services\ContentVariantService;
 
 $pass = 0;
@@ -358,6 +365,41 @@ check('restore refuses an ordinary variant', $threw !== '', $threw);
 $pub = $svc->publish('v-20260922-143000-2', 'dora', new DateTimeImmutable('2026-09-23 12:00:00'));
 check('publish of a version run restores all its documents', $repo->findBySlug('home', 'de')->getTitle() === 'Home alt'
     && $repo->findBySlug('home', 'fr')->getTitle() === 'Accueil alt' && $pub['archive'] === 'v-20260923-120000', $pub['archive']);
+
+// ── The group (Webseiten › Inhalte, owner 2026-12-09 — board «Inhalte» variant B) ──
+// The group is the CONTENT's: one ContentGroup record per slug, the same for every language and
+// variant, no field of the document — so no version, restore or publish carries an old one.
+echo "Group\n";
+$gAttr = (new ReflectionClass(ContentGroup::class))->getAttributes(EntityAttr::class)[0]->newInstance();
+check('G1 the group is kept per slug (data/content_groups/<slug>.json), not on the document — a document has no `group` field, an old file\'s `group` key is ignored',
+    $gAttr->perRecord && $gAttr->keyBy === ['slug'] && $gAttr->getPath() === 'content_groups'
+    && DocumentPath::forEntity($gAttr, new ContentGroup(['slug' => 'impressum', 'group' => 'legal'])) === 'content_groups/impressum.json'
+    && !array_key_exists('group', (new Content(['slug' => 'x', 'language' => 'de', 'group' => 'legal']))->mapToArray()));
+$gStore  = new MemoryStore($gAttr);
+$gEm     = new MemoryEm($gStore);
+$groupsS = new ContentGroupService(new FileRepository(ContentGroup::class, $gStore), $gEm);
+$svc->saveLive(doc('impressum', 'de', '', 'Impressum'), 'anna', new DateTimeImmutable('2026-12-09 09:00:00'));
+$svc->saveLive(doc('impressum', 'fr', '', 'Mentions légales'), 'anna', new DateTimeImmutable('2026-12-09 09:00:00'));
+$groupsS->set('impressum', 'legal');
+check('G2 one value for every language: set once, read by the slug; all() hands slug → key; an unknown slug has none',
+    $groupsS->of('impressum') === 'legal' && $groupsS->all() === ['impressum' => 'legal'] && $groupsS->of('faq') === ''
+    && count($gStore->files) === 1 && isset($gStore->files['content_groups/impressum.json']));
+$gv  = $svc->createVariant($repo->findBySlug('impressum', 'de'), 'winter-g1');
+$gk  = $svc->saveLive($repo->findBySlug('impressum', 'de'), 'bruno', new DateTimeImmutable('2026-12-09 09:05:00'));
+$groupsS->set('impressum', 'pages');
+$svc->restore($repo->findBySlug('impressum', 'de', $gk), 'carla', new DateTimeImmutable('2026-12-09 09:10:00'));
+$afterRestore = $groupsS->of('impressum');
+$svc->publish('winter-g1', 'dora', new DateTimeImmutable('2026-12-09 09:15:00'));
+check('G3 a variant shares the group (same slug); a restore of a version saved under «legal» and a publish of a variant made then do NOT bring back «legal» — the group stays «pages»',
+    $gv->getSlug() === 'impressum' && $afterRestore === 'pages' && $groupsS->of('impressum') === 'pages'
+    && $repo->findBySlug('impressum', 'de', 'winter-g1') === null);
+$groupsS->set('impressum', 'pages');
+$unchanged = $gStore->files;
+$groupsS->set('impressum', '');
+check('G4 «ohne Gruppe» removes the record (no group = no file); forget() of a slug without one is harmless; an unchanged value writes nothing',
+    $unchanged === ['content_groups/impressum.json' => ['slug' => 'impressum', 'group' => 'pages']]
+    && $gStore->files === [] && $groupsS->of('impressum') === '' && $groupsS->all() === []
+    && (static function () use ($groupsS): bool { $groupsS->forget('nie-da'); return true; })());
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

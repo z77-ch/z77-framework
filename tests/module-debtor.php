@@ -4533,7 +4533,7 @@ $u15PaidRows = substr_count($u15PaidHtml, 'data-open-item=');
 $u15OverRows = substr_count($u15OverHtml, 'data-open-item=');
 check('U15b one kind of row per tab (table rule 5c — the mixed leading cell is gone): every row of «Bezahlt» is led by the lock, none by a ⋮, every status «bezahlt», «gutgeschrieben» or «abgeschrieben» (U16); every row of «Überfällig» by the ⋮, no lock; «Bezahlt» is the active LAST tab',
     $u15PaidRows > 0 && $u15PaidRows === min(50, count($u15Paid)) && substr_count($u15PaidHtml, 'be-list__state--closed') === $u15PaidRows && !str_contains($u15PaidHtml, 'data-menu-open=')
-    && preg_match_all('/class="badge badge--(success" data-payment-state="(paid|credited)">(bezahlt|gutgeschrieben)|muted" data-payment-state="written-off">abgeschrieben)</', $u15PaidHtml) === $u15PaidRows
+    && preg_match_all('/class="badge badge--(success" data-payment-state="(paid|credited)">(bezahlt|gutgeschrieben)|cancelled" data-payment-state="written-off">abgeschrieben)</', $u15PaidHtml) === $u15PaidRows
     && $u15OverRows === min(50, count($itemsU('overdue'))) && substr_count($u15OverHtml, 'data-menu-open=') === $u15OverRows && !str_contains($u15OverHtml, 'be-list__state--closed')
     && preg_match('/is-active" href="\/backend\/finance\/debtor\/list\?view=paid" aria-current="page">Bezahlt<\/a>\s*<\/nav>/', $u15PaidBar) === 1,
     json_encode([$u15PaidRows, count($u15Paid), $u15OverRows]));
@@ -4576,7 +4576,7 @@ $u16Item = fn(int $id, string $settled, string $credited, string $loss = '0.00')
     Money::fromDecimal($settled, 'CHF'), Money::fromDecimal($credited, 'CHF'), Money::fromDecimal($loss, 'CHF'), Money::fromDecimal('100.00', 'CHF')->subtract(Money::fromDecimal($settled, 'CHF')), 0);
 $u16Html = $renderer->partial('Backend/DebtorController/listAction', array_merge($u15SetCtx, ['items' => [$u16Item(990001, '100.00', '100.00'), $u16Item(990002, '100.00', '40.00'), $u16Item(990005, '100.00', '0.00', '30.00')]]));
 $u16Fig  = \Z77\Module\Debtor\Services\PaymentState::of(Money::fromDecimal('100.00', 'CHF'), Money::fromDecimal('60.00', 'CHF'), Money::fromDecimal('40.00', 'CHF'), Money::fromDecimal('40.00', 'CHF'));
-check('U16c the states from the figures: credit notes alone covering the gross → «gutgeschrieben», a credit note plus a payment → «bezahlt», a loss among what settled it → «abgeschrieben» — also beside a payment or a credit note (the precedence of «Erledigt», `DunnedSearch`), part of it → «teilbezahlt» even with a loss, nothing → «offen»; `PaymentState::of()` without the loss figure never says «abgeschrieben»; rendered: «gutgeschrieben» and «bezahlt» green, «abgeschrieben» muted, all led by the lock',
+check('U16c the states from the figures: credit notes alone covering the gross → «gutgeschrieben», a credit note plus a payment → «bezahlt», a loss among what settled it → «abgeschrieben» — also beside a payment or a credit note (the precedence of «Erledigt», `DunnedSearch`), part of it → «teilbezahlt» even with a loss, nothing → «offen»; `PaymentState::of()` without the loss figure never says «abgeschrieben»; rendered: «gutgeschrieben» and «bezahlt» green, «abgeschrieben» the slash sign (`badge--cancelled`, U16f), all led by the lock',
     $u16Item(990001, '100.00', '100.00')->paymentState()->status === 'credited' && $u16Item(990002, '100.00', '40.00')->paymentState()->status === 'paid'
     && $u16Item(990005, '100.00', '0.00', '30.00')->paymentState()->status === 'written-off' && $u16Item(990006, '100.00', '100.00', '0.00')->paymentState()->label() === 'gutgeschrieben'
     && $u16Fig->status === 'written-off' && $u16Fig->label() === 'abgeschrieben'
@@ -4585,7 +4585,7 @@ check('U16c the states from the figures: credit notes alone covering the gross �
     && $u16Item(990003, '30.00', '30.00')->paymentState()->status === 'partial' && $u16Item(990004, '0.00', '0.00')->paymentState()->status === 'open'
     && preg_match('/data-open-item="990001">.*?class="badge badge--success" data-payment-state="credited">gutgeschrieben</s', $u16Html) === 1
     && preg_match('/data-open-item="990002">.*?class="badge badge--success" data-payment-state="paid">bezahlt</s', $u16Html) === 1
-    && preg_match('/data-open-item="990005">.*?class="badge badge--muted" data-payment-state="written-off">abgeschrieben</s', $u16Html) === 1
+    && preg_match('/data-open-item="990005">.*?class="badge badge--cancelled" data-payment-state="written-off">abgeschrieben</s', $u16Html) === 1
     && preg_match('/data-open-item="990001">.*?data-open-item="990002">.*?data-open-item="990005"/s', $u16Html) === 1
     && substr_count($u16Html, 'be-list__state--closed') === 3 && !str_contains($u16Html, 'data-menu-open='),
     $u16Html === '' ? 'empty render' : null);
@@ -4594,6 +4594,41 @@ check('U16d no read per row: the template asks the row (`paymentState()`), never
     str_contains($u16Tpl, '$item->paymentState()') && !str_contains($u16Tpl, 'PaymentStates') && !str_contains($u16Tpl, 'getRepository')
     && str_contains($opListHelp, '<em>gutgeschrieben</em>') && str_contains($opListHelp, '<em>abgeschrieben</em>')
     && str_contains((string) file_get_contents($package . '/res/view/templates/Backend/InvoiceController/list.help.tpl.php'), '«abgeschrieben»'));
+// Owner's check on z77.ch 2026-12-09: «gutgeschrieben» read «gutgeschrieber» — the last letter cut (DEBTOR-STATUS-WIDTH-001).
+// The row's gap (.6rem) lies INSIDE a subgrid track, and the badge is an inline-flex box (clipped, no ellipsis).
+// Measured (Instrument Sans, 600 for the word, 400 for « M9», 16px, sign 1.25em + gap .4rem, + .6rem row gap):
+// «gutgeschrieben» 9.76rem alone, 11.47rem with «M9»; «abgeschrieben» 11.02rem with «M9»; «teilbezahlt» 9.0rem with «M9».
+$u16StatusW = fn(\Z77\Shared\Listing\ListDefinition $d): float => (float) current(array_filter($d->columns(), fn($c) => $c->id === 'status'))->width;
+[$u16AllT, $u16SmT] = $u15SetDef->tracks();
+check('U16e the status badge fits its column (DEBTOR-STATUS-WIDTH-001): «Bezahlt» 12rem — «gutgeschrieben» / «abgeschrieben» with their sign AND «M9» (≥ 11.5rem of track); «Offen» / «Überfällig» stay 9.5rem («teilbezahlt M9» 9.0rem, U12a unchanged); the overflow fix holds in «Bezahlt» too (DEBTOR-OP-OVERFLOW-001: every track ≤ 84rem, without priority 3 ≤ 64rem — 78.5 / 59); the rendered «Bezahlt» carries the 12rem track; the badge keeps `white-space: nowrap` (one line, never broken)',
+    $u16StatusW($u15SetDef) === 12.0 && $u16StatusW($dU) === 9.5 && $u16StatusW($u15SetDef) >= 11.5 && $u16StatusW($dU) >= 9.0
+    && $remU($u16AllT) === 78.5 && $remU($u16SmT) === 59.0 && $remU($u16AllT) <= 84 && $remU($u16SmT) <= 64
+    && str_contains($u15SetHtml, '--be-list-cols: 2.5rem 12rem 7.5rem ')
+    && preg_match('/\.badge \{[^}]*white-space:\s*nowrap;/', (string) file_get_contents($pkgRoot . '/module-backend/res/scss/components/_badges.scss')) === 1,
+    json_encode([$u16StatusW($u15SetDef), $u16StatusW($dU), $remU($u16AllT), $remU($u16SmT)]));
+// Owner's check on z77.ch 2026-12-09: the fee 26110007 with a posted loss («Verlust Gebühr …», 3805/1100) read bold with ⓘ in
+// «Bezahlt» — the look of «offen». Its state WAS «abgeschrieben» (a fee's loss counts like an invoice's); the look was the
+// cause: `badge--muted` has no rule of its own since STATUS-SIGNS-001, it IS the neutral ⓘ sign (DEBTOR-WRITTEN-OFF-001).
+$u16Fee = new \Z77\Module\Debtor\Repositories\OpenItem(
+    990010, InvoiceKind::Fee, 990010, 1000, 'U16 Gebühr', $todayU, $todayU, Money::fromDecimal('20.00', 'CHF'),
+    Money::fromDecimal('20.00', 'CHF'), Money::fromDecimal('0.00', 'CHF'), Money::fromDecimal('20.00', 'CHF'), Money::fromDecimal('0.00', 'CHF'), 1);
+$u16FeeHtml = $renderer->partial('Backend/DebtorController/listAction', array_merge($u15SetCtx, ['items' => [$u16Fee]]));
+$u16OpenSql = (string) (new \ReflectionClassConstant(\Z77\Module\Debtor\Repositories\InvoiceRepository::class, 'OPEN_ITEM_SQL'))->getValue();
+$u16FeeLoss = array_filter($u15Paid, fn($i) => $i->kind === InvoiceKind::Fee && $i->loss->isPositive());
+$u16Scss    = (string) file_get_contents($pkgRoot . '/module-backend/res/scss/components/_badges.scss');
+$u16Css     = (string) file_get_contents($pkgRoot . '/module-backend/res/assets/css/base.css');
+check('U16f a FEE settled by a loss reads «abgeschrieben» with the slash sign (DEBTOR-WRITTEN-OFF-001): its state is `written-off` (the loss sum of the open-item aggregate is per document, whatever its kind — only credit notes are left out), the row a lock, the badge `badge--cancelled` (never `badge--muted` — that is the ⓘ of «offen»), «Geb.» and «M1» beside; every fee with a loss in «Bezahlt» of this run the same; the sign is the lab\'s `--be-sign-cancelled` in SCSS and base.css; module-order\'s list and window map `written-off` to it too',
+    $u16Fee->paymentState()->status === 'written-off' && $u16Fee->isSettled()
+    && preg_match('/data-open-item="990010">.*?be-list__state--closed.*?class="badge badge--cancelled" data-payment-state="written-off">abgeschrieben<\/span>\s*<small class="be-list__cell--muted" title="Höchste Mahnstufe">M1<\/small>.*?Geb\./s', $u16FeeHtml) === 1
+    && !str_contains($u16FeeHtml, 'badge--muted') && !str_contains($u16FeeHtml, 'data-menu-open=')
+    && str_contains($u16OpenSql, 'SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) AS loss FROM payment_allocation GROUP BY invoice_id) pa ON pa.invoice_id = i.id')
+    && str_ends_with($u16OpenSql, ' WHERE i.kind <> ? AND i.state = ?')
+    && array_reduce($u16FeeLoss, fn($ok, $i) => $ok && $i->paymentState()->status === 'written-off', true)
+    && str_contains($u16Scss, '.badge--cancelled::before { @include signs.mask(var(--be-sign-cancelled)); }')
+    && str_contains($u16Css, '.badge--cancelled::before{background:var(--be-text);-webkit-mask-image:var(--be-sign-cancelled)')
+    && str_contains((string) file_get_contents($pkgRoot . '/module-order/res/view/templates/Backend/OrderController/_row.tpl.php'), "PaymentState::WRITTEN_OFF => 'badge--cancelled'")
+    && str_contains((string) file_get_contents($pkgRoot . '/module-order/res/view/templates/Backend/OrderController/edit.tpl.php'), "'written-off' => 'badge--cancelled'"),
+    $u16FeeHtml === '' ? 'empty render' : json_encode(['fees with a loss in this run' => count($u16FeeLoss)]));
 
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');

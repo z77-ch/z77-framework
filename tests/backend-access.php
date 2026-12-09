@@ -88,6 +88,7 @@ $expect = [
     ['content', 'content',    'publish',         AuthRole::EDITOR],
     ['content', 'content',    'confirm-restore', AuthRole::EDITOR],
     ['content', 'content',    'restore',         AuthRole::EDITOR],
+    ['content', 'content',    'versions',        AuthRole::EDITOR],   // the window «Versionen» (2026-12-09)
     ['content', 'content',    'confirm-delete',  AuthRole::ADMIN],
     ['content', 'content',    'remove',          AuthRole::ADMIN],
     ['system',  'dashboard',  'overview',        AuthRole::EDITOR],

@@ -13,6 +13,8 @@
 /** @var string $slotUrl     slot mode: where the form posts */
 /** @var string $slotTarget  slot mode: the preview set a save creates the document in ('' = the document shown) */
 /** @var \Z77\Shared\Content\DocumentReferences|null $documents  the asset store behind `document` fields (ContentExtensions) */
+/** @var array<string,string> $groups  the configured groups, key → label (`backendConfig['contentGroups']`); empty/unset = no field */
+/** @var string $group  the content's group key — kept per slug, the same in every language (`ContentGroup`); '' = none */
 
 // Labels only (backend-screen.md §5, hint sweep 2026-12-08): «Aktiv», the language and the fixed
 // structure are explained in `edit.help`; «Feste Struktur» stays as the state line in place of
@@ -64,7 +66,7 @@ $fieldError = function (string $name) use ($validator): string {
     // «n Fehler» jumps to the first invalid field that has an input of its own (slug, title);
     // a blocks error is shown in place by the alert at the top of the body.
     $invalid = [];
-    foreach (['slug' => 'content-slug', 'title' => 'content-title', 'language' => '', 'blocks' => ''] as $name => $id) {
+    foreach (['slug' => 'content-slug', 'title' => 'content-title', 'group' => 'content-group', 'language' => '', 'blocks' => ''] as $name => $id) {
         if ($validator->hasFieldError($name)) {
             $invalid[$name] = $id;
         }
@@ -128,6 +130,24 @@ $fieldError = function (string $name) use ($validator): string {
                    aria-invalid="<?= $validator->hasFieldError('title') ? 'true' : 'false' ?>">
             <?= raw($fieldError('title')) ?>
         </div>
+        <?php if (!empty($groups)):
+            // «Gruppe» (owner 2026-12-09, board «Inhalte» 5d, F7): a choice from the configured list
+            // (`backendConfig['contentGroups']`), '' = no group; what the groups mean is the help's.
+            // The group is the CONTENT's (per slug, every language — owner 2026-12-09); only the
+            // live copy's dialog offers it, a variant's has no field (the controller passes no list).
+            // Without a configured list the field is not rendered (and the stored group stays).
+        ?>
+        <div class="be-form__field" data-z77-field-wrapper>
+            <label for="content-group">Gruppe</label>
+            <select id="content-group" name="group" aria-invalid="<?= $validator->hasFieldError('group') ? 'true' : 'false' ?>">
+                <option value="">ohne Gruppe</option>
+                <?php foreach ($groups as $groupKey => $groupLabel): ?>
+                <option value="<?= e($groupKey) ?>"<?= ($group ?? '') === (string) $groupKey ? ' selected' : '' ?>><?= e($groupLabel) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?= raw($fieldError('group')) ?>
+        </div>
+        <?php endif; ?>
         <?php endif; ?>
 
         <div class="be-form__field" data-z77-field-wrapper>

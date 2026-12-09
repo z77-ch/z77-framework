@@ -37,7 +37,8 @@
  *
  * Status: «bezahlt» (nothing open), «gutgeschrieben» (nothing open, settled by
  * credit notes alone), «abgeschrieben» (nothing open, a loss among what settled it — the
- * muted badge, a loss is no success) — `OpenItem::paymentState()`, the rule of
+ * slash sign `badge--cancelled`, a loss is no success and no neutral «offen» either; a fee
+ * document the same, its loss counts like an invoice's) — `OpenItem::paymentState()`, the rule of
  * `PaymentState`, owner 2026-12-09 —, «überfällig» (open, due date passed), «teilbezahlt» (something
  * settled, the rest not yet due), «offen». The badge carries `data-payment-state`.
  * The dunning level stands beside it when the document carries a notice.
@@ -84,7 +85,9 @@ $view         = $state->extra('view');
                 $overdue = $item->isOverdue($today);
                 $payment = $item->paymentState();   // a settled one: «bezahlt», «gutgeschrieben» (credit notes alone) or «abgeschrieben» (a loss), owner 2026-12-09
                 [$label, $tone] = match (true) {
-                    $item->isSettled()        => [$payment->label(), $payment->status === \Z77\Module\Debtor\Services\PaymentState::WRITTEN_OFF ? 'muted' : 'success'],
+                    // «abgeschrieben» wears the slash sign, not `muted`: a muted badge IS the neutral ⓘ
+                    // sign of «offen» since STATUS-SIGNS-001 (DEBTOR-WRITTEN-OFF-001, 2026-12-09).
+                    $item->isSettled()        => [$payment->label(), $payment->status === \Z77\Module\Debtor\Services\PaymentState::WRITTEN_OFF ? 'cancelled' : 'success'],
                     $overdue                  => ['überfällig', 'danger'],
                     !$item->settled->isZero() => ['teilbezahlt', 'info'],
                     default                   => ['offen', 'muted'],
