@@ -74,11 +74,12 @@ use Z77\Shared\Money\Money;
 $pass = 0;
 $fail = 0;
 
-function check(string $label, bool $ok): void
+/** $detail (what was seen) is printed under a FAIL only — a check passes it to make a failure readable. */
+function check(string $label, bool $ok, mixed $detail = null): void
 {
     global $pass, $fail;
     if ($ok) { $pass++; echo "  ok   {$label}\n"; }
-    else     { $fail++; echo "  FAIL {$label}\n"; }
+    else     { $fail++; echo "  FAIL {$label}\n" . (is_string($detail) && $detail !== '' ? "       got: {$detail}\n" : ''); }
 }
 
 /** Sets a server-controlled id (the database's job) on an entity built in memory. */
@@ -791,12 +792,17 @@ check('H2 the list help is short and says what the code does: every tab by its l
 
 echo "W. The column chooser «Spalten» on the orders and the order statuses (offline, list-columns C2)\n";
 // Renders a template the way TemplateRenderer::partial() does (prefixed locals, EXTR_SKIP), with
-// `Z77\Shared` resolved to the kernel's templates and everything else to module-order's.
+// `Z77\Shared` resolved to the kernel's templates, `Z77\Module\Contact` to module-contact's (the shared
+// cells of the contributed customer columns, partials/contactColumnCells) and everything else to module-order's.
 $wRenderer = new class($root) {
     public function __construct(private string $root) {}
     public function partial(string $path, array $context = [], ?string $ns = null): string
     {
-        $dir = $ns === 'Z77\\Shared' ? $this->root . '/packages/kernel/shared/res/view/templates/' : $this->root . '/packages/module-order/res/view/templates/';
+        $dir = match ($ns) {
+            'Z77\\Shared'         => $this->root . '/packages/kernel/shared/res/view/templates/',
+            'Z77\\Module\\Contact' => $this->root . '/packages/module-contact/res/view/templates/',
+            default               => $this->root . '/packages/module-order/res/view/templates/',
+        };
         return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
     }
 };
@@ -860,8 +866,32 @@ check('W4 the order statuses without Code and «Wird gesetzt durch»: five heads
 $wOrderTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php');
 $wHelp       = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/list.help.tpl.php') . (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderStatusController/list.help.tpl.php');
 check('W5 the order row is rendered by the list alone (no row answer of its own), the list builds its definition through `ColumnChoice::apply()`; both helps name «Spalten» and what stays fixed — the orders\' choice holds for every tab',
-    !str_contains($wOrderTrait, 'OrderController/_row') && str_contains($wOrderTrait, '$definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view));')
+    !str_contains($wOrderTrait, 'OrderController/_row') && str_contains($wOrderTrait, '$definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view, $columns));')
     && substr_count($wHelp, '<strong>Spalten</strong>') === 2 && str_contains($wHelp, 'gilt für alle Reiter') && str_contains($wHelp, '<strong>Bezeichnung</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang'));
+// «Kundennr.» (owner 2026-12-09): module-debtor contributes the customer number through module-contact's
+// ContactColumns — declared after «Kunde», off by default, the cell through the shared partial.
+$wKnCols  = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class]);
+$wKnDecl  = OrderListing::definition('CHF', 'invoiced', $wKnCols);
+$wKnShown = $wKnDecl->withHidden([], ['f_customer_number']);
+$wKnList  = static fn(\Z77\Shared\Listing\ListDefinition $def): string => $wRenderer->partial('Backend/OrderController/listAction', [
+    'orders' => [$wOrder], 'payments' => [], 'journalStep' => null, 'statuses' => ['invoiced' => $byCode['invoiced']],
+    'definition' => $def, 'state' => $def->read(['view' => 'invoiced']), 'paging' => $def->read(['view' => 'invoiced'])->paging(1), 'view' => 'invoiced', 'views' => OrderListing::VIEWS, 'actionBase' => '/backend/order/order',
+    'contactColumns' => $wKnCols->shown($def), 'customerValues' => [7 => ['customer_number' => '1042']],
+]);
+$wKnHtml  = $wKnList($wKnShown);
+$wKnNone  = $wKnList($wKnDecl);
+check('W6 «Kundennr.» on the orders (owner 2026-12-09): with module-debtor\'s column the list declares f_customer_number right after «Kunde» — numeric, sorted by customer_number, OFF by default («Spalten (9 von 10)», posted as optional[]); chosen, head and row carry it (eleven), the cell right-aligned mono from customerValues; without the registry (W1–W3) the column does not exist',
+    array_values(array_map(static fn($c) => $c->id, array_filter($wKnDecl->declared(), static fn($c) => !$c->isSlot() && $c->id !== null)))
+        === ['f_nr', 'f_date', 'f_service', 'f_name', 'f_customer_number', 'f_subject', 'f_status', 'f_invoice', 'f_amount', 'payment']
+    && !$wKnDecl->shows('f_customer_number') && $wKnShown->shows('f_customer_number') && $wKnShown->column('f_customer_number')->offByDefault
+    && $wKnShown->column('f_customer_number')->numeric && in_array('customer_number', $wKnShown->sorts(), true)
+    && !in_array('f_customer_number', array_map(static fn($c) => $c->id, OrderListing::definition('CHF', 'invoiced')->declared()), true)
+    && preg_match_all('/class="be-list__col[ "]/', $wKnHtml) === 11 && preg_match_all('/class="be-list__cell[ "]/', $wKnHtml) === 11
+    && str_contains($wKnHtml, '<label class="be-list__cell be-list__cell--num be-list__cell--mono" for="order-find-f_customer_number" data-field="customer_number">1042</label>')
+    && strpos($wKnHtml, 'for="order-find-f_name"') < strpos($wKnHtml, 'data-field="customer_number"') && strpos($wKnHtml, 'data-field="customer_number"') < strpos($wKnHtml, 'for="order-find-f_subject"')
+    && preg_match_all('/class="be-list__cell[ "]/', $wKnNone) === 10 && !str_contains($wKnNone, 'data-field="customer_number"')
+    && str_contains($wKnNone, '>Spalten (9 von 10) <span') && str_contains($wKnNone, 'name="optional[]" value="f_customer_number"'),
+    mb_substr(strip_tags($wKnNone), 0, 200));
 unset($GLOBALS['z77WColumns']);
 
 // ── M. database ──────────────────────────────────────────────────────────
@@ -1813,6 +1843,39 @@ check('M59 raiseOrderNumbers(): raises the range to the legacy counter, never lo
     && $refusedBy(fn() => $svc->raiseOrderNumbers(\Z77\Module\Order\Services\OrderService::MAX_NUMBER + 1)) === 'number-out-of-range'
     && $rnNext->getNumber() === $rnBefore + 51,
     json_encode([$rnBefore, $rnUp, $rnLower, $rnNext->getNumber()]));
+
+// M60: «Kundennr.» on the order list in the database (owner 2026-12-09) — module-debtor's column over the
+// customer, contributed through module-contact's ContactColumns: searched exactly, sorted, the page's values in one query.
+$db->insert('contact', ['kind' => 'organisation', 'company' => 'Kundennr AG', 'first_name' => '', 'last_name' => '', 'language' => 'de', 'email' => '', 'phone' => '', 'active' => 1]);
+$knContactId = (int) $db->lastInsertId();
+(new \Z77\Module\Debtor\Services\DebtorProfileService($em))->open($em->getRepository(Contact::class)->find($knContactId), 'net-30');
+$db->insert('address', ['salutation' => '', 'title' => '', 'first_name' => '', 'name' => 'Kundennr AG', 'address_row' => '', 'street' => 'Weg', 'house_no' => '2', 'zip' => '6000', 'city' => 'Luzern', 'country' => 'CH', 'email' => '', 'phone' => '']);
+$db->insert('contact_address', ['contact_id' => $knContactId, 'address_id' => (int) $db->lastInsertId(), 'type_code' => 'invoice', 'title' => '']);
+$knOrder  = $svc->create(new $D($knContactId, '2026-10-15', lines: [$L::article($variantId, '1')]));
+$knNr     = static fn(int $contact): int => (int) $db->fetchOne('SELECT customer_number FROM debtor_profile WHERE contact_id = ?', [$contact]);
+$knCols   = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class]);
+$knDef    = OrderListing::definition('CHF', OrderListing::VIEW_ALL, $knCols)->withHidden([], ['f_customer_number']);
+$knRepo   = $em->getRepository(SalesOrder::class);
+$knSearch = static fn(array $query): \Z77\Module\Order\Repositories\OrderSearch => OrderListing::search($knDef->read(['view' => OrderListing::VIEW_ALL] + $query), $svc->statuses()->all(), $knCols);
+$knNrsOf  = static fn(array $orders): array => array_map(static fn(SalesOrder $o): int => $knNr((int) $o->getContact()->getId()), $orders);
+$knHit    = $knRepo->search($knSearch(['f_customer_number' => (string) $knNr($knContactId)]), 0, 50);
+$knAsc    = $knNrsOf($knRepo->search($knSearch(['sort' => 'customer_number', 'dir' => 'asc']), 0, 500));
+$knDesc   = $knNrsOf($knRepo->search($knSearch(['sort' => 'customer_number', 'dir' => 'desc']), 0, 500));
+// A customer without a debtor profile has no number ($knNr → 0): its orders come LAST either way (order.md).
+$knSorted = static function (array $nrs, bool $up): bool {
+    $valued = array_values(array_filter($nrs, static fn(int $n): bool => $n > 0));
+    $s = $valued;
+    $up ? sort($s) : rsort($s);
+    return $s === $valued && array_slice($nrs, 0, count($valued)) === $valued;
+};
+check('M60 «Kundennr.» on the order list (module-debtor\'s column through ContactColumns): the exact customer number finds the orders of that customer alone (count agrees); sorted by it ascending and descending, the orders of a customer without one LAST either way; the page\'s values in ONE query (columnValues(): contact id → the number)',
+    $knNr($knContactId) > 0 && $knNr($knContactId) !== $knNr($contactId)
+    && array_map(static fn(SalesOrder $o): int => (int) $o->getId(), $knHit) === [(int) $knOrder->getId()]
+    && $knRepo->countSearch($knSearch(['f_customer_number' => (string) $knNr($knContactId)])) === 1
+    && count($knAsc) >= 2 && $knSorted($knAsc, true) && $knSorted($knDesc, false) && count($knAsc) === count($knDesc)
+    && $em->getRepository(Contact::class)->columnValues($knCols->shown($knDef), [$knContactId, $contactId])   // == : the keys in any order
+        == [$knContactId => ['customer_number' => (string) $knNr($knContactId)], $contactId => ['customer_number' => (string) $knNr($contactId)]],
+    json_encode([$knNr($knContactId), $knNr($contactId), $knAsc, $knDesc]));
 
 $db->executeStatement('DELETE FROM mandator');
 

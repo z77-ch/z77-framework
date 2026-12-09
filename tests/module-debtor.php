@@ -4513,10 +4513,10 @@ echo "U15. Debitoren: «Bezahlt» the last tab, open and settled never mixed (20
 $u15Open   = $itemsU('open');
 $u15Paid   = $itemsU('paid');
 $u15States = (new \Z77\Module\Debtor\Services\PaymentStates($wireDi()))->of(array_merge($idsU($u15Open), $idsU($u15Paid)));
-check('U15a the views split along `PaymentStates` (DEBTOR-OPEN-001 — no open amount of our own): every row of «Offen» is «offen» / «teilbezahlt», every row of «Bezahlt» «bezahlt» / «gutgeschrieben»; together they are every final payable document, none in both',
+check('U15a the views split along `PaymentStates` (DEBTOR-OPEN-001 — no open amount of our own): every row of «Offen» is «offen» / «teilbezahlt», every row of «Bezahlt» «bezahlt» / «gutgeschrieben» / «abgeschrieben»; together they are every final payable document, none in both',
     $u15Paid !== [] && count($u15States) === count($u15Open) + count($u15Paid)
     && array_reduce($u15Open, fn($ok, $i) => $ok && in_array($u15States[$i->id]->status ?? '', ['open', 'partial'], true), true)
-    && array_reduce($u15Paid, fn($ok, $i) => $ok && in_array($u15States[$i->id]->status ?? '', ['paid', 'credited'], true), true)
+    && array_reduce($u15Paid, fn($ok, $i) => $ok && in_array($u15States[$i->id]->status ?? '', ['paid', 'credited', 'written-off'], true), true)
     && array_intersect($idsU($u15Open), $idsU($u15Paid)) === []
     && (int) $db->fetchOne("SELECT COUNT(*) FROM invoice WHERE kind <> 'credit-note' AND state = 'final'") === count($u15Open) + count($u15Paid),
     json_encode(array_count_values(array_map(fn($s) => $s->status, $u15States))));
@@ -4531,9 +4531,9 @@ $u15Tab = function (array $get) use ($useRequest, $u13User, $opHost, $renderer):
 [, $u15OverHtml]              = $u15Tab(['view' => 'overdue']);
 $u15PaidRows = substr_count($u15PaidHtml, 'data-open-item=');
 $u15OverRows = substr_count($u15OverHtml, 'data-open-item=');
-check('U15b one kind of row per tab (table rule 5c — the mixed leading cell is gone): every row of «Bezahlt» is led by the lock, none by a ⋮, every status «bezahlt»; every row of «Überfällig» by the ⋮, no lock; «Bezahlt» is the active LAST tab',
+check('U15b one kind of row per tab (table rule 5c — the mixed leading cell is gone): every row of «Bezahlt» is led by the lock, none by a ⋮, every status «bezahlt», «gutgeschrieben» or «abgeschrieben» (U16); every row of «Überfällig» by the ⋮, no lock; «Bezahlt» is the active LAST tab',
     $u15PaidRows > 0 && $u15PaidRows === min(50, count($u15Paid)) && substr_count($u15PaidHtml, 'be-list__state--closed') === $u15PaidRows && !str_contains($u15PaidHtml, 'data-menu-open=')
-    && preg_match_all('/class="badge badge--success">bezahlt</', $u15PaidHtml) === $u15PaidRows
+    && preg_match_all('/class="badge badge--(success" data-payment-state="(paid|credited)">(bezahlt|gutgeschrieben)|muted" data-payment-state="written-off">abgeschrieben)</', $u15PaidHtml) === $u15PaidRows
     && $u15OverRows === min(50, count($itemsU('overdue'))) && substr_count($u15OverHtml, 'data-menu-open=') === $u15OverRows && !str_contains($u15OverHtml, 'be-list__state--closed')
     && preg_match('/is-active" href="\/backend\/finance\/debtor\/list\?view=paid" aria-current="page">Bezahlt<\/a>\s*<\/nav>/', $u15PaidBar) === 1,
     json_encode([$u15PaidRows, count($u15Paid), $u15OverRows]));
@@ -4556,6 +4556,44 @@ check('U15d «Bezahlt» has its own column set and order (owner 2026-12-09): no 
     && !in_array('f_open', $u15Offered, true) && count($u15Offered) === 8
     && in_array('f_open', \Z77\Shared\Listing\ColumnChoice::merge(['f_open'], $u15Offered, $u15Offered), true),
     json_encode([$u15Dates, count($u15Offered)]));
+
+// Owner 2026-12-09: a document settled by credit notes alone says «gutgeschrieben» (PaymentState), not «bezahlt».
+echo "U16. Debitoren: «gutgeschrieben» and «abgeschrieben» on the open items (2026-12-09)\n";
+$u16Rows  = array_merge($u15Open, $u15Paid);
+$u16Model = array_filter($u16Rows, fn($i) => !isset($u15States[$i->id]) || $i->paymentState()->status !== $u15States[$i->id]->status
+    || $i->paymentState()->open->toDecimal() !== $u15States[$i->id]->open->toDecimal());
+check('U16a the row\'s state is the rule of `PaymentState::of()` from the row\'s own figures (gross, final credit notes, the rest of «bezahlt» = allocations, their loss part): for every row of «Offen» and «Bezahlt» it is what `PaymentStates` answers (DEBTOR-OPEN-001 — the same aggregates, one query, no amount of its own)',
+    $u16Rows !== [] && $u16Model === []
+    && array_reduce($u16Rows, fn($ok, $i) => $ok && $i->credited->add($i->loss)->compare($i->settled) <= 0 && !$i->credited->isNegative() && !$i->loss->isNegative(), true),
+    json_encode(array_map(fn($i) => [$i->id, $i->paymentState()->status, $u15States[$i->id]->status ?? null], array_values($u16Model))));
+preg_match_all('/data-open-item="(\d+)">.*?data-payment-state="([a-z-]+)">([^<]+)</s', $u15PaidHtml, $u16Seen, PREG_SET_ORDER);
+check('U16b «Bezahlt» on the screen: every badge carries the `PaymentStates` state of its document and its label — «bezahlt», «gutgeschrieben» or «abgeschrieben»',
+    count($u16Seen) === $u15PaidRows
+    && array_reduce($u16Seen, fn($ok, $m) => $ok && ($u15States[(int) $m[1]]->status ?? '') === $m[2] && \Z77\Module\Debtor\Services\PaymentState::LABELS[$m[2]] === $m[3], true),
+    json_encode(array_map(fn($m) => [$m[1], $m[2], $m[3]], $u16Seen)));
+$u16Item = fn(int $id, string $settled, string $credited, string $loss = '0.00') => new \Z77\Module\Debtor\Repositories\OpenItem(
+    $id, InvoiceKind::Invoice, $id, 1000, 'U16 Muster', $todayU, $todayU, Money::fromDecimal('100.00', 'CHF'),
+    Money::fromDecimal($settled, 'CHF'), Money::fromDecimal($credited, 'CHF'), Money::fromDecimal($loss, 'CHF'), Money::fromDecimal('100.00', 'CHF')->subtract(Money::fromDecimal($settled, 'CHF')), 0);
+$u16Html = $renderer->partial('Backend/DebtorController/listAction', array_merge($u15SetCtx, ['items' => [$u16Item(990001, '100.00', '100.00'), $u16Item(990002, '100.00', '40.00'), $u16Item(990005, '100.00', '0.00', '30.00')]]));
+$u16Fig  = \Z77\Module\Debtor\Services\PaymentState::of(Money::fromDecimal('100.00', 'CHF'), Money::fromDecimal('60.00', 'CHF'), Money::fromDecimal('40.00', 'CHF'), Money::fromDecimal('40.00', 'CHF'));
+check('U16c the states from the figures: credit notes alone covering the gross → «gutgeschrieben», a credit note plus a payment → «bezahlt», a loss among what settled it → «abgeschrieben» — also beside a payment or a credit note (the precedence of «Erledigt», `DunnedSearch`), part of it → «teilbezahlt» even with a loss, nothing → «offen»; `PaymentState::of()` without the loss figure never says «abgeschrieben»; rendered: «gutgeschrieben» and «bezahlt» green, «abgeschrieben» muted, all led by the lock',
+    $u16Item(990001, '100.00', '100.00')->paymentState()->status === 'credited' && $u16Item(990002, '100.00', '40.00')->paymentState()->status === 'paid'
+    && $u16Item(990005, '100.00', '0.00', '30.00')->paymentState()->status === 'written-off' && $u16Item(990006, '100.00', '100.00', '0.00')->paymentState()->label() === 'gutgeschrieben'
+    && $u16Fig->status === 'written-off' && $u16Fig->label() === 'abgeschrieben'
+    && \Z77\Module\Debtor\Services\PaymentState::of(Money::fromDecimal('100.00', 'CHF'), Money::fromDecimal('60.00', 'CHF'), Money::fromDecimal('40.00', 'CHF'))->status === 'paid'
+    && $u16Item(990007, '50.00', '0.00', '20.00')->paymentState()->status === 'partial'
+    && $u16Item(990003, '30.00', '30.00')->paymentState()->status === 'partial' && $u16Item(990004, '0.00', '0.00')->paymentState()->status === 'open'
+    && preg_match('/data-open-item="990001">.*?class="badge badge--success" data-payment-state="credited">gutgeschrieben</s', $u16Html) === 1
+    && preg_match('/data-open-item="990002">.*?class="badge badge--success" data-payment-state="paid">bezahlt</s', $u16Html) === 1
+    && preg_match('/data-open-item="990005">.*?class="badge badge--muted" data-payment-state="written-off">abgeschrieben</s', $u16Html) === 1
+    && preg_match('/data-open-item="990001">.*?data-open-item="990002">.*?data-open-item="990005"/s', $u16Html) === 1
+    && substr_count($u16Html, 'be-list__state--closed') === 3 && !str_contains($u16Html, 'data-menu-open='),
+    $u16Html === '' ? 'empty render' : null);
+$u16Tpl = (string) file_get_contents($package . '/res/view/templates/Backend/DebtorController/listAction.tpl.php');
+check('U16d no read per row: the template asks the row (`paymentState()`), never `PaymentStates` or a repository; the helps name «gutgeschrieben» and «abgeschrieben» beside the other status words (the documents\' «Verbucht» too)',
+    str_contains($u16Tpl, '$item->paymentState()') && !str_contains($u16Tpl, 'PaymentStates') && !str_contains($u16Tpl, 'getRepository')
+    && str_contains($opListHelp, '<em>gutgeschrieben</em>') && str_contains($opListHelp, '<em>abgeschrieben</em>')
+    && str_contains((string) file_get_contents($package . '/res/view/templates/Backend/InvoiceController/list.help.tpl.php'), '«abgeschrieben»'));
 
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');
@@ -8160,6 +8198,32 @@ check('DS7 F6: nothing open on invoice or fee → «Erledigt», «wie» from the
     && isset($dsCredited[$dsK]) && !isset($dsCredited[$dsG]) && !isset($dsCredited[$dsH])
     && !isset($dsStill[$dsG]) && !isset($dsStill[$dsH]) && !isset($dsStill[$dsK]) && $dsLatest < $dsNotice($dsK),
     json_encode([[$dsOpen($dsG), $dsOpen($dsH), $dsOpen($dsK)], array_map(fn($r) => [$r->id, $r->settlement, $r->settledOn?->format('Y-m-d')], array_values(array_intersect_key($dsRows, array_flip([$dsG, $dsH, $dsK]))))]));
+
+// ── KN. «Kundennr.» — the customer number as a column of every list of contacts (owner 2026-12-09) ──
+// module-debtor's provider (Columns\DebtorCustomerNumberColumn) in debtorConfig → contactColumns, read by
+// module-contact's ContactColumns. Self-contained (contacts and a profile of its own), so `--from=CN` reaches it.
+echo "KN. «Kundennr.»: the debtor's customer number as a contributed contact column (module-contact's ContactColumns)\n";
+$knDebtor = new Contact(['kind' => 'person', 'first_name' => 'Kn', 'last_name' => 'Debitor', 'language' => 'de']);
+$knOther  = new Contact(['kind' => 'person', 'first_name' => 'Kn', 'last_name' => 'Kein Debitor', 'language' => 'de']);
+(new ContactService($wireDi()))->save($knDebtor);
+(new ContactService($wireDi()))->save($knOther);
+$knEm = $wireDi();
+(new DebtorProfileService($knEm))->open($knEm->getRepository(Contact::class)->find($knDebtor->getId()), 'net-30');
+$knNumber  = (int) $db->fetchOne('SELECT customer_number FROM debtor_profile WHERE contact_id = ?', [$knDebtor->getId()]);
+$knColumns = \Z77\Module\Contact\Columns\ContactColumns::fromModules(DI::getModuleManager());
+$knAll     = $knColumns->all();
+$knRepo    = $wireDi()->getRepository(Contact::class);
+$knValues  = $knRepo->columnValues($knAll, [(int) $knDebtor->getId(), (int) $knOther->getId()]);
+$knDef     = \Z77\Module\Contact\Ui\ContactListing::definition([], $knColumns)->withHidden([], ['f_customer_number']);
+$knFound   = array_map(static fn(Contact $c): int => (int) $c->getId(), $knRepo->findBySearch(
+    \Z77\Module\Contact\Ui\ContactListing::search($knDef->read(['f_customer_number' => (string) $knNumber]), null, [], null, $knColumns), 0, 10));
+check('KN1 debtorConfig registers contactColumns → customer_number (DebtorCustomerNumberColumn, «Kundennr.»); ContactColumns::fromModules() offers it; the value of a debtor is his customer number, of a contact without a profile \'\'; the contact list finds the debtor by his exact number',
+    (DI::getModuleManager()->getModuleConfig('debtor')?->get('contactColumns') ?? []) === ['customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class]
+    && array_keys($knAll) === ['customer_number'] && $knAll['customer_number'] instanceof \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn
+    && $knAll['customer_number']->label() === 'Kundennr.' && $knNumber > 0
+    && $knValues == [(int) $knDebtor->getId() => ['customer_number' => (string) $knNumber], (int) $knOther->getId() => ['customer_number' => '']]
+    && $knFound === [(int) $knDebtor->getId()],
+    json_encode([$knNumber, $knValues, $knFound]));
 
 // ── result ───────────────────────────────────────────────────────────────
 

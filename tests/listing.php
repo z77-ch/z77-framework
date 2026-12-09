@@ -32,7 +32,11 @@
  *     nor counted); the SOURCE SCAN — every list that renders the chooser
  *     builds its definition through `ColumnChoice::apply()` in its controller trait (also
  *     where a single row is rendered alone) and wraps its cells in `shows()` — the stage C1,
- *     C2 and C3 lists by name.
+ *     C2 and C3 lists by name;
+ *   - a column OFF BY DEFAULT (F, owner 2026-12-09 — the contact list's «Gruppen», the
+ *     contributed «Kundennr.»): choosable only, left out of the default set, shown by a choice
+ *     only when its `list_columns_shown` names it (hidden wins), never stored as hidden by the
+ *     endpoint's merge, offered as `optional[]` and unticked by the partial, which counts it.
  *
  * Run: php tests/listing.php
  */
@@ -363,6 +367,66 @@ check('E9 the source scan: every list that renders `partials/listColumns` builds
         'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'ApiAppUserController'], array_keys($scan)) === []
     && !in_array(false, $scan, true));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
+
+// ── F. a column OFF BY DEFAULT (owner 2026-12-09: the contact list's «Gruppen», the contributed «Kundennr.») ──
+echo "F. A column off by default (Column::offByDefault, list_columns_shown)\n";
+$optCols = static fn(): array => [
+    Column::slot('Status'),
+    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+    Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
+    Column::search('f_name', 'Name', '9rem', 'name', Parsers::text()),
+    Column::search('f_extra', 'Extra', '6rem', 'extra', Parsers::integer(9), numeric: true, descendingFirst: true, offByDefault: true),
+    Column::plain('Gruppen', '7rem', id: 'groups', offByDefault: true),
+];
+$od = new ListDefinition('opt-find', $optCols(), 'number', 50);
+check('F1 off by default: only a choosable column (an id, not fixed — else refused); the definition as declared leaves it out — columns(), search keys, sorts and tracks without it, shows() false, declared() with it, not chosen; its search and sort are not read',
+    throws(fn() => Column::search('f_x', 'X', '5rem', fixed: true, offByDefault: true), \InvalidArgumentException::class)
+    && throws(fn() => Column::plain('X', '5rem', offByDefault: true), \InvalidArgumentException::class)
+    && array_map(fn($c) => $c->id, $od->columns()) === [null, 'f_nr', 'f_date', 'f_name'] && count($od->declared()) === 6
+    && $od->searchKeys() === ['f_nr', 'f_date', 'f_name'] && $od->sorts() === ['number', 'date', 'name'] && $od->tracks()[0] === '2rem 5rem 6.5rem 9rem'
+    && !$od->shows('f_extra') && !$od->shows('groups') && $od->shows('f_date') && !$od->isChosen()
+    && $od->read(['f_extra' => '7', 'sort' => 'extra'])->parsed('f_extra') === null && $od->read(['sort' => 'extra'])->sort === 'number');
+$oShown = $od->withHidden(['f_date'], ['f_extra', 'f_name']);
+$oBoth  = $od->withHidden(['f_extra'], ['f_extra']);
+check('F2 withHidden($ids, $shown): a choice shows an optional column only when $shown names it — then its search and sort are read; hidden wins over shown; $shown naming a column of the default set changes nothing; a choice without $shown keeps it hidden',
+    array_map(fn($c) => $c->id, $oShown->columns()) === [null, 'f_nr', 'f_name', 'f_extra'] && $oShown->shows('f_extra') && !$oShown->shows('groups') && !$oShown->shows('f_date')
+    && $oShown->read(['f_extra' => '7', 'sort' => 'extra'])->parsed('f_extra') === 7 && $oShown->read(['sort' => 'extra'])->sort === 'extra' && $oShown->descendingFirst('extra')
+    && !$oBoth->shows('f_extra') && $oBoth->isChosen() && $od->withHidden([])->shows('f_name') && !$od->withHidden([])->shows('f_extra') && $od->withHidden([])->isChosen());
+$oPrefs = new UserPreferences(['list_columns' => ['opt-find' => ['f_date']], 'list_columns_shown' => ['opt-find' => ['f_extra', 'BAD', 'f_extra'], 'orphan' => ['f_extra']]]);
+$oRound = new UserPreferences($oPrefs->toArray());
+check('F3 UserPreferences `list_columns_shown`: read leniently and only beside a choice (an orphan list is dropped); setHiddenListColumns($id, $hidden, $shown) stores both, `[]` shown is not written, null removes both; toArray() round trip keeps it; a bad shown id is refused',
+    $oPrefs->shownListColumns('opt-find') === ['f_extra'] && $oPrefs->shownListColumns('orphan') === [] && $oPrefs->shownListColumns('none') === []
+    && $oRound->shownListColumns('opt-find') === ['f_extra'] && $oRound->hiddenListColumns('opt-find') === ['f_date'] && !isset($oRound->toArray()['list_columns_shown']['orphan'])
+    && (function (): bool {
+        $p = new UserPreferences();
+        $p->setHiddenListColumns('opt-find', [], ['groups']);
+        $stored = $p->toArray();
+        $p->setHiddenListColumns('opt-find', ['f_date']);
+        $none = !array_key_exists('list_columns_shown', $p->toArray());
+        $p->setHiddenListColumns('opt-find', [], ['groups']);
+        $p->setHiddenListColumns('opt-find', null);
+        return ($stored['list_columns_shown'] ?? null) === ['opt-find' => ['groups']] && ($stored['list_columns'] ?? null) === ['opt-find' => []]
+            && $none && $p->hiddenListColumns('opt-find') === null && $p->shownListColumns('opt-find') === [] && $p->toArray() === (new UserPreferences())->toArray();
+    })()
+    && throws(fn() => (new UserPreferences())->setHiddenListColumns('opt-find', [], ['Bad']), \InvalidArgumentException::class));
+check('F4 the endpoint\'s rules with `optional[]`: merge() never stores an optional column as hidden (unticked it is simply not shown), mergeShown() = (stored − offered) ∪ (optional ∩ show) — another view\'s shown ids stay, an unticked one goes',
+    ColumnChoice::merge(null, ['f_date', 'f_extra', 'groups'], ['f_date'], ['f_extra', 'groups']) === []
+    && ColumnChoice::merge(['f_paid'], ['f_date', 'f_extra'], ['f_extra'], ['f_extra']) === ['f_paid', 'f_date']
+    && ColumnChoice::mergeShown([], ['f_date', 'f_extra', 'groups'], ['f_date', 'f_extra'], ['f_extra', 'groups']) === ['f_extra']
+    && ColumnChoice::mergeShown(['other', 'f_extra'], ['f_date', 'f_extra'], ['f_date'], ['f_extra']) === ['other']
+    && ColumnChoice::mergeShown([], ['f_date'], ['f_date', 'f_extra'], ['f_extra']) === []);
+$oPop   = $renderer->partial('partials/listColumns', ['definition' => $od, 'state' => $od->read([]), 'action' => '/backend/x/list']);
+$stubPrefs->setHiddenListColumns('opt-find', [], ['groups']);
+$oApply = ColumnChoice::apply($od);
+$oPopC  = $renderer->partial('partials/listColumns', ['definition' => $oApply, 'state' => $oApply->read([]), 'action' => '/backend/x/list']);
+$oSys   = (string) file_get_contents(dirname(__DIR__) . '/packages/module-backend/src/Ui/Controllers/System/SystemController.php');
+check('F5 ColumnChoice::apply() hands the stored shown set (Gruppen shown, Extra still off); the partial offers an optional column as `optional[]` beside `offered[]`, unticked while not shown, and counts it hidden also WITHOUT a choice («Spalten (3 von 5)»); the endpoint reads `optional[]` and stores both sets',
+    $oApply->isChosen() && $oApply->shows('groups') && !$oApply->shows('f_extra')
+    && substr_count($oPop, 'name="optional[]"') === 2 && str_contains($oPop, 'name="optional[]" value="f_extra"') && str_contains($oPop, 'name="optional[]" value="groups"')
+    && preg_match('/name="show\[\]" value="f_extra">/', $oPop) === 1 && preg_match('/name="show\[\]" value="f_date" checked>/', $oPop) === 1
+    && str_contains($oPop, '>Spalten (3 von 5) <span') && !str_contains($oPop, 'name="reset"')
+    && preg_match('/name="show\[\]" value="groups" checked>/', $oPopC) === 1 && str_contains($oPopC, '>Spalten (4 von 5) <span')
+    && str_contains($oSys, "getPostParameter('optional')") && str_contains($oSys, 'ColumnChoice::mergeShown(') && str_contains($oSys, '$prefs->setHiddenListColumns($listId, $merged, $shown);'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

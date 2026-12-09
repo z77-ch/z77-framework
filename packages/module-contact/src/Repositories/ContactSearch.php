@@ -2,6 +2,8 @@
 
 namespace Z77\Module\Contact\Repositories;
 
+use Z77\Module\Contact\Columns\ContactColumnSearch;
+
 /**
  * What the contact list («Kontakte», ui-patterns K1) asks the database for: the column criteria,
  * the active-state filter, the role filter and the group filter (ui-patterns K4), AND-ed. Every value is bound; the sort key selects
@@ -14,6 +16,11 @@ namespace Z77\Module\Contact\Repositories;
  * group's SUBTREE (`ContactGroupTree::subtreeIds()` — a group includes its sub-groups wherever it
  * is chosen): `$groupIds` keeps the contacts in ANY of them (`[]` = none matches); null = not
  * narrowed.
+ *
+ * The column «Gruppen» (owner 2026-12-09) searches `$groups` — part of the «Kürzel» of a group the
+ * contact is DIRECTLY in (a group without one: part of its name, what the cell shows). The columns
+ * other modules contribute arrive as `$columns` ({@see ContactColumnSearch}): their searches, and
+ * the sort when the list is sorted by one of them — the only sort besides {@see SORTS} accepted.
  */
 final class ContactSearch
 {
@@ -27,6 +34,7 @@ final class ContactSearch
      * @param list<int>|null $onlyIds    only these contacts (the holders of a role); null = all
      * @param list<int>      $exceptIds  never these contacts (the holders of any role — «ohne Rolle»)
      * @param list<int>|null $groupIds   only members of these groups (a group and its sub-groups); null = all
+     * @param string|null    $groups     part of the «Kürzel» of a group the contact is directly in (the column «Gruppen»)
      */
     public function __construct(
         public readonly ?string $name = null,    // part of company, last name, first name (either order)
@@ -39,8 +47,10 @@ final class ContactSearch
         public readonly ?array $groupIds = null,
         public readonly string $sort = 'name',
         public readonly bool $descending = false,
+        public readonly ?string $groups = null,
+        public readonly ?ContactColumnSearch $columns = null,
     ) {
-        if (!in_array($sort, self::SORTS, true)) {
+        if (!in_array($sort, self::SORTS, true) && !($columns?->sorts($sort) ?? false)) {
             throw new \InvalidArgumentException("Unknown contact sort '{$sort}'");
         }
         if (!in_array($active, self::ACTIVE, true)) {

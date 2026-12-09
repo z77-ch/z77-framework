@@ -19,6 +19,10 @@
 <h4>Name</h4>
 <p>Wie die Gruppe heisst, z.B. «Kunden». Auf derselben Ebene darf ein Name nur einmal vorkommen (gross/klein egal); unter einer anderen Gruppe darf er wieder vorkommen — «Kunden › Schweiz › Deutsch» und «Kunden › Deutschland › Deutsch». Wo eine Gruppe allein steht, zeigt das Programm ihren ganzen Pfad.</p>
 </section>
+<section data-help-field="code">
+<h4>Kürzel</h4>
+<p>Freiwillig, höchstens 8 Zeichen, z.B. «VIP» oder «CH-DE». Die Kontaktliste zeigt in der Spalte <strong>Gruppen</strong> die Gruppen eines Kontakts mit ihrem Kürzel («VIP · CH-DE») und sucht darin; eine Gruppe ohne Kürzel steht dort mit ihrem gekürzten Namen. Ein Kürzel gehört genau einer Gruppe (gross/klein egal). Leer lassen heisst: kein Kürzel.</p>
+</section>
 <section data-help-field="parent_id">
 <h4>Übergeordnete Gruppe</h4>
 <p>Unter welcher Gruppe sie hängt; «— keine» stellt sie auf die oberste Ebene. Eine andere Wahl verschiebt die Gruppe mit ihren Untergruppen und ihren Kontakten. Unter sich selbst oder eine ihrer Untergruppen lässt sie sich nicht hängen.</p>

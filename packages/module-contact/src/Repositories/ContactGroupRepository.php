@@ -72,6 +72,31 @@ class ContactGroupRepository extends DoctrineRepository
     }
 
     /**
+     * The groups each of $contactIds is DIRECTLY in, ascending — the contact list's column
+     * «Gruppen» for one page (owner 2026-12-09). ONE query; `[]` → `[]` without a query; a contact
+     * in no group is absent.
+     *
+     * @param list<int> $contactIds
+     * @return array<int, list<int>> contact id → group ids
+     */
+    public function groupIdsByContact(array $contactIds): array
+    {
+        if ($contactIds === []) {
+            return [];
+        }
+        $byContact = [];
+        foreach ($this->connection()->fetchAllNumeric(
+            'SELECT contact_id, contact_group_id FROM contact_group_member WHERE contact_id IN (?) ORDER BY contact_id, contact_group_id',
+            [array_values(array_map('intval', $contactIds))],
+            [ArrayParameterType::INTEGER]
+        ) as [$contactId, $groupId]) {
+            $byContact[(int) $contactId][] = (int) $groupId;
+        }
+
+        return $byContact;
+    }
+
+    /**
      * The contacts in ANY of $groupIds, DISTINCT and ascending — a contact in two of them is
      * listed once. The caller passes a whole subtree (`ContactGroupTree::subtreeIds()`) when a
      * group includes its sub-groups: the newsletter source «Kontakte», parameter «Gruppe»

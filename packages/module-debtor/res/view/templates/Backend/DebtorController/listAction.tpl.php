@@ -35,9 +35,12 @@
  *   - the whole list is a FETCH REGION: sort / page / search reload only
  *     this part.
  *
- * Status: «bezahlt» (nothing open), «überfällig» (open, due date passed),
- * «teilbezahlt» (something settled, the rest not yet due), «offen». The
- * dunning level stands beside it when the document carries a notice.
+ * Status: «bezahlt» (nothing open), «gutgeschrieben» (nothing open, settled by
+ * credit notes alone), «abgeschrieben» (nothing open, a loss among what settled it — the
+ * muted badge, a loss is no success) — `OpenItem::paymentState()`, the rule of
+ * `PaymentState`, owner 2026-12-09 —, «überfällig» (open, due date passed), «teilbezahlt» (something
+ * settled, the rest not yet due), «offen». The badge carries `data-payment-state`.
+ * The dunning level stands beside it when the document carries a notice.
  *
  * @var list<\Z77\Module\Debtor\Repositories\OpenItem> $items
  * @var \Z77\Shared\Listing\ListDefinition $definition
@@ -79,8 +82,9 @@ $view         = $state->extra('view');
                 <?php
                 $detail  = $documentBase . '/edit?id=' . $item->id;   // the document's one mask (owner 2026-10-21), read-only for a final document
                 $overdue = $item->isOverdue($today);
+                $payment = $item->paymentState();   // a settled one: «bezahlt», «gutgeschrieben» (credit notes alone) or «abgeschrieben» (a loss), owner 2026-12-09
                 [$label, $tone] = match (true) {
-                    $item->isSettled()        => ['bezahlt', 'success'],
+                    $item->isSettled()        => [$payment->label(), $payment->status === \Z77\Module\Debtor\Services\PaymentState::WRITTEN_OFF ? 'muted' : 'success'],
                     $overdue                  => ['überfällig', 'danger'],
                     !$item->settled->isZero() => ['teilbezahlt', 'info'],
                     default                   => ['offen', 'muted'],
@@ -95,7 +99,7 @@ $view         = $state->extra('view');
                         <?php endif; ?>
                         <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="status">
-                            <span class="badge badge--<?= $tone ?>"><?= e($label) ?></span>
+                            <span class="badge badge--<?= $tone ?>" data-payment-state="<?= e($payment->status) ?>"><?= e($label) ?></span>
                             <?php if ($item->level > 0): ?><small class="be-list__cell--muted" title="Höchste Mahnstufe">M<?= $item->level ?></small><?php endif; ?>
                         </span>
                         <?php endif; ?>

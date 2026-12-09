@@ -16,6 +16,17 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-contact, module-debtor, module-order:** two contact-list columns, off by default and
+  offered in «Spalten» (owner 2026-12-09). «Kundennr.» — module-debtor's customer number,
+  contributed through the new opt-in registry `Columns\ContactColumns` (config key
+  `contactColumns`, interface `ContactColumnInterface`: an SQL expression for value, exact search
+  and sort; module-contact knows no debtor), shown after «Name» on Kontakte and after «Kunde» on
+  Aufträge; without module-debtor it does not exist. «Gruppen» — the contact's direct groups by
+  their new «Kürzel» (`contact_group.code`, max 8, unique, optional; a group without one by its
+  shortened name), the paths on hover, searchable by code. Migration
+  `Version20261209150000` (module-contact, schema only, expand). The kernel's lists learn columns
+  off by default (`Column::$offByDefault`, `UserPreferences` `list_columns_shown`, `optional[]`
+  of the chooser).
 - **module-debtor:** the dunning screen (Auftragswesen › Mahnungen) in three tabs «Fällig ·
   Gemahnt · Erledigt» with counts. «Fällig» keeps the Stichtag and «Mahnlauf starten»; after a
   run the screen shows «Gemahnt» filtered on that run. «Gemahnt» lists every dunned invoice with
@@ -402,6 +413,18 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-financial:** in the journal list the state icon of a hand-made entry (pencil) opens
+  the entry window like every other row; «Bearbeiten» and «Löschen …» are there, and the edit
+  form's «Abbrechen» returns to it. Before, the pencil opened the edit form directly and
+  «Abbrechen» led to a window the user had never seen (owner 2026-12-09).
+- **module-debtor:** the open-item list (Auftragswesen › Debitoren) shows a document settled by
+  credit notes alone as «gutgeschrieben» and one settled with a loss as «abgeschrieben» (muted
+  badge), no longer «bezahlt» — the distinction and precedence of the dunning tab «Erledigt»
+  (owner 2026-12-09). `PaymentState` gained `written-off` «abgeschrieben» (a loss wins over a
+  payment or credit note beside it); `PaymentStates` passes the loss figure, so «Rechnungen ›
+  Verbucht» («Bezahlt am») and the order list / window say «abgeschrieben» for such a document
+  too. `OpenItem` carries the credit-note and loss parts (`credited`, `loss`) of its one query and
+  answers `paymentState()`; the badge carries `data-payment-state`.
 - **kernel (core.js) / module-contact:** the shared popup asks «Ungespeicherte Änderungen
   verwerfen?» before × / `[data-popup-close]` or Esc drop a dirty form — only after a real
   change, the windows' question (owner rule D3 stage 1, 2026-12-09; fetch.md POPUP-ESC-001).
@@ -682,6 +705,8 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-backend:** a field error in a row of narrow columns (the journal's one-line entry) no longer
+  wraps word by word inside its column — it runs on to the right.
 - **module-backend:** the area chooser's third column no longer sticks out of its panel at a larger font
   (the panel grows with its widest tile).
 - **module-backend:** the × (and ⤢, «?») of a dialog and an icon button no longer vanish on hover in

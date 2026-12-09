@@ -16,7 +16,7 @@ use Z77\Shared\Tree\TreeService;
  * {@see setGroups()}. A {@see ContactGroupDraft} in — no request.
  *
  *   - every save is validated FIRST ({@see ContactGroupValidator}: name unique among siblings,
- *     no cycle), then written in one unit of work;
+ *     no cycle, the «Kürzel» unique across all groups), then written in one unit of work;
  *   - a NEW group, and a group that MOVES, goes to the END of its new siblings (the shared
  *     `TreeService`: `nextSortKey()`; the siblings it left are renumbered densely). No
  *     reordering (plan D4). Sub-groups and members follow by id — nothing is rewritten;
@@ -46,6 +46,7 @@ final class ContactGroupService
         $group = new ContactGroup();
         $this->em->getTransaction(ContactGroup::class)->run(function () use ($group, $draft, $tree): void {
             $group->rename($draft->name);
+            $group->setCode($draft->code);
             $group->moveUnder($draft->parentId > 0 ? $tree->find($draft->parentId) : null);
             $group->setSortKey($this->treeService()->nextSortKey($this->nodes($tree), $group));
             $this->em->persist($group);
@@ -55,7 +56,7 @@ final class ContactGroupService
     }
 
     /**
-     * Rename and / or move. Last write wins (no version — plan D3).
+     * Rename, recode and / or move. Last write wins (no version — plan D3).
      *
      * @throws ContactException             the group does not exist (any more)
      * @throws InvalidContactGroupException
@@ -68,6 +69,7 @@ final class ContactGroupService
 
         $this->em->getTransaction(ContactGroup::class)->run(function () use ($group, $draft, $tree): void {
             $group->rename($draft->name);
+            $group->setCode($draft->code);
             $from = $group->getParentId();
             $to   = $draft->parentId > 0 ? $draft->parentId : null;
             if ($from !== $to) {

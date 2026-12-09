@@ -15,7 +15,10 @@ use Z77\Persistence\Validation\EntityValidator;
  *   - name required, at most 80, unique among its SIBLINGS, case-insensitive (the same name
  *     under another parent is fine — «Deutsch» may exist under «Schweiz» and «Deutschland»);
  *   - parent: 0 = a root, else a group that exists and is neither the group itself nor below it
- *     (a move into its own subtree would cut the branch off the tree).
+ *     (a move into its own subtree would cut the branch off the tree);
+ *   - «Kürzel» (owner 2026-12-09): optional ('' = none), at most {@see ContactGroup::CODE_LENGTH}
+ *     characters, unique across ALL groups, case-insensitive (the unique index compares the same
+ *     way under `utf8mb4_unicode_ci`). The draft has trimmed it already.
  */
 class ContactGroupValidator extends EntityValidator
 {
@@ -40,6 +43,25 @@ class ContactGroupValidator extends EntityValidator
             if ($group->getId() !== $own && (int) $group->getParentId() === $this->draft->parentId
                 && mb_strtolower($group->getName()) === mb_strtolower($name)) {
                 $this->addFieldError('name', 'Eine Gruppe «' . $group->getName() . '» gibt es auf dieser Ebene schon.');
+                return;
+            }
+        }
+    }
+
+    public function validateCode(string $code): void
+    {
+        if ($code === '') {
+            return;
+        }
+        $this->validate('code', 'Kürzel', $code)->maxLength(ContactGroup::CODE_LENGTH);
+        if ($this->hasFieldError('code')) {
+            return;
+        }
+        $own = $this->existing?->getId();
+        foreach ($this->tree->rows() as $row) {
+            $group = $row['group'];
+            if ($group->getId() !== $own && $group->getCode() !== null && mb_strtolower($group->getCode()) === mb_strtolower($code)) {
+                $this->addFieldError('code', 'Das Kürzel «' . $group->getCode() . '» hat schon die Gruppe «' . $this->tree->path((int) $group->getId()) . '».');
                 return;
             }
         }

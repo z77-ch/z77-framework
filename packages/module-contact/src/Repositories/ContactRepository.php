@@ -4,6 +4,7 @@ namespace Z77\Module\Contact\Repositories;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Z77\Module\Contact\Columns\ContactColumnInterface;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactKind;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
@@ -114,8 +115,9 @@ class ContactRepository extends DoctrineRepository
     /**
      * One page of the contact list (ui-patterns K1, the standard list): the contacts matching
      * $search, sorted by the shown name (the company of an organisation, the last name of a
-     * person; ties by last name, first name, id), from $offset, at most $limit. Doctrine-only
-     * (decision 8): SQL selecting ids, the entities through `findBy()`.
+     * person; ties by last name, first name, id) — or by a contributed column (owner 2026-12-09,
+     * contacts without its value last, ties by the name ascending) — from $offset, at most $limit.
+     * Doctrine-only (decision 8): SQL selecting ids, the entities through `findBy()`.
      *
      * @return list<Contact>
      */
@@ -125,10 +127,13 @@ class ContactRepository extends DoctrineRepository
         if ($where === null) {
             return [];
         }
-        $dir   = $search->descending ? 'DESC' : 'ASC';
-        $org   = ContactKind::Organisation->value;
+        $dir    = $search->descending ? 'DESC' : 'ASC';
+        $org    = ContactKind::Organisation->value;
+        $byName = "IF(c.kind = '{$org}', c.company, c.last_name) {$dir}, c.last_name {$dir}, c.first_name {$dir}";
+        $column = $search->columns?->orderBy('c.id', $search->descending);
+        $order  = $column !== null ? "{$column}, IF(c.kind = '{$org}', c.company, c.last_name), c.last_name, c.first_name" : $byName;
         $ids   = array_map('intval', $this->connection()->fetchFirstColumn(
-            "SELECT c.id FROM contact c{$where} ORDER BY IF(c.kind = '{$org}', c.company, c.last_name) {$dir}, c.last_name {$dir}, c.first_name {$dir}, c.id LIMIT ? OFFSET ?",
+            "SELECT c.id FROM contact c{$where} ORDER BY {$order}, c.id LIMIT ? OFFSET ?",
             array_merge($params, [max(1, $limit), max(0, $offset)]),
             array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
         ));
@@ -142,6 +147,40 @@ class ContactRepository extends DoctrineRepository
 
         // Back into the SQL order — findBy() returns rows in the database's order.
         return array_values(array_filter(array_map(static fn(int $id) => $byId[$id] ?? null, $ids)));
+    }
+
+    /**
+     * The values of the contributed columns $columns (id → column, `Columns\ContactColumns`) for the
+     * contacts $contactIds — the cells of one page: ONE query selecting every column's SQL expression
+     * (no N+1). contact id → column id → text ('' where the contact has none); [] without a column
+     * or a contact. Doctrine-only (SQL).
+     *
+     * @param array<string, ContactColumnInterface> $columns
+     * @param list<int>                              $contactIds
+     * @return array<int, array<string, string>>
+     */
+    public function columnValues(array $columns, array $contactIds): array
+    {
+        if ($columns === [] || $contactIds === []) {
+            return [];
+        }
+        $select = $names = [];
+        foreach (array_values(array_keys($columns)) as $i => $id) {
+            $select[]        = $columns[$id]->expression('c.id') . " AS v{$i}";
+            $names["v{$i}"] = $id;
+        }
+        $values = [];
+        foreach ($this->connection()->fetchAllAssociative(
+            'SELECT c.id, ' . implode(', ', $select) . ' FROM contact c WHERE c.id IN (?)',
+            [array_values(array_map('intval', $contactIds))],
+            [ArrayParameterType::INTEGER]
+        ) as $row) {
+            foreach ($names as $alias => $id) {
+                $values[(int) $row['id']][$id] = $row[$alias] === null ? '' : (string) $row[$alias];
+            }
+        }
+
+        return $values;
     }
 
     /** How many contacts match $search — the list's pager and badge. Doctrine-only (SQL). */
@@ -216,6 +255,19 @@ class ContactRepository extends DoctrineRepository
             $where[]  = 'EXISTS (SELECT 1 FROM contact_group_member m WHERE m.contact_id = c.id AND m.contact_group_id IN (?))';
             $params[] = array_values(array_map('intval', $search->groupIds));
             $types[]  = ArrayParameterType::INTEGER;
+        }
+        // The column «Gruppen»: a group the contact is DIRECTLY in, by its «Kürzel» — or, without one, its name (what the cell shows).
+        if (($groups = $text($search->groups)) !== '') {
+            $where[]  = "EXISTS (SELECT 1 FROM contact_group_member gm JOIN contact_group g ON g.id = gm.contact_group_id WHERE gm.contact_id = c.id AND COALESCE(g.code, g.name) {$match})";
+            $params[] = $like($groups);
+            $types[]  = ParameterType::STRING;
+        }
+        // The columns other modules contribute (Columns\ContactColumns) — their SQL over the contact's id.
+        if ($search->columns !== null) {
+            [$columnWhere, $columnParams, $columnTypes] = $search->columns->where('c.id');
+            array_push($where, ...$columnWhere);
+            array_push($params, ...$columnParams);
+            array_push($types, ...$columnTypes);
         }
 
         return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $params, $types];

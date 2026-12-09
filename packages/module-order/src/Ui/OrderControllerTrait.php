@@ -13,8 +13,10 @@ use Z77\Core\DI,
     Z77\Module\Article\Ui\ArticlePickerTrait,
     Z77\Module\Article\Stock\StockConfirmation,
     Z77\Module\Article\Stock\StockReasonRequiredException,
+    Z77\Module\Contact\Columns\ContactColumns,
     Z77\Module\Contact\Entities\Contact,
     Z77\Module\Contact\Entities\ContactAddress,
+    Z77\Module\Contact\Repositories\ContactRepository,
     Z77\Module\Contact\Services\AddressTypes,
     Z77\Module\Contact\Services\ContactService,
     Z77\Module\Contact\Ui\ContactForm,
@@ -213,13 +215,21 @@ trait OrderControllerTrait
         }
         // The user's column choice («Spalten», table rule 7) — ONE for every tab (Q4): the request works
         // with the chosen definition, a hidden column's head, cells, search and sort are gone together.
-        $definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view));
+        // The columns other modules contribute about the customer («Kundennr.», module-contact's
+        // ContactColumns, owner 2026-12-09) are declared with it, off by default.
+        $columns    = ContactColumns::fromModules(DI::getModuleManager());
+        $definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view, $columns));
         $state      = $definition->readRequest($request);
         $statuses   = $this->orderService()->statuses()->all();
-        $search     = OrderListing::search($state, $statuses);
+        $search     = OrderListing::search($state, $statuses, $columns);
         $total      = $this->orders()->countSearch($search);
         $paging     = $state->paging($total);
         $orders     = $total === 0 ? [] : $this->orders()->search($search, $paging->offset(), $paging->pageSize);
+        // Their cells: the SHOWN ones, read for the page's customers in ONE query.
+        $shown      = $columns->shown($definition);
+        /** @var ContactRepository $contactRepo */
+        $contactRepo = $this->em()->getRepository(Contact::class);
+        $customerValues = $contactRepo->columnValues($shown, array_values(array_unique(array_map(static fn(SalesOrder $o): int => (int) $o->getContact()->getId(), $orders))));
         // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only; a
         // FETCH of the region carries none (it would land inside the region).
         if (!$this->orderIsFetch()) {
@@ -232,6 +242,8 @@ trait OrderControllerTrait
             // The open Faktura-Journal (debtor's seam, ADR-054) — the step box on top of the list.
             'journalStep' => OrderListing::isSelectable($view) ? $this->orderJournalStep() : null,
             'statuses'   => self::orderStatusesByCode($statuses),
+            'contactColumns' => $shown,
+            'customerValues' => $customerValues,
             'definition' => $definition,
             'state'      => $state,
             'paging'     => $paging,

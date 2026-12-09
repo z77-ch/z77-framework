@@ -277,6 +277,18 @@
 @media (max-width: 48rem) {
     .be-form__row { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 }
+// A field's error in a row of narrow columns runs on to the right over the free space below the
+// neighbouring inputs instead of wrapping word by word inside its 8rem column (the journal's
+// «Soll»: «1021 Consors DE21 … ist inaktiv.» stood as a narrow tower — FORM-ROW-ERROR-001, owner
+// 2026-12-09). It wraps only past 28rem. The grid row grows with it as before.
+// The field keeps its column (`min-width: 0`): the wide error must not widen a `1fr` track.
+.be-form__row > .be-form__field { min-width: 0; }
+.be-form__row .be-form__field-error {
+    position:  relative;
+    z-index:   1;
+    width:     max-content;
+    max-width: min(28rem, 80vw);
+}
 
 /* A value SHOWN in a field's place, not entered (a number the system assigns):
  * the height and padding of an input, no border, muted. */

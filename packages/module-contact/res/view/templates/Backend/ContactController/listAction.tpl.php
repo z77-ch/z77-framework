@@ -12,19 +12,23 @@
  * CSS keys on it (`_list.scss`).
  *
  * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's left;
- * `$definition` is the user's chosen one (`ColumnChoice::apply()`), handed to `_row`.
+ * `$definition` is the user's chosen one (`ColumnChoice::apply()`), handed to `_row` with the
+ * page's `cells` of the two columns off by default — the contributed ones and «Gruppen» (owner
+ * 2026-12-09, `ContactControllerTrait::contactRowCells()`).
  *
  * There is no delete: a contact is deactivated with its switch (documents reference it by id).
  * No CSS and no JavaScript of its own.
  *
  * @var list<\Z77\Module\Contact\Entities\Contact> $contacts  the page, filtered and sorted
  * @var array<int, list<\Z77\Module\Contact\Entities\ContactAddress>> $linksByContact  contact id → links
+ * @var array{columns: array<string, \Z77\Module\Contact\Columns\ContactColumnInterface>, values: array<int, array<string, string>>, groups: array<int, array{0: string, 1: string}>} $cells
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
  * @var \Z77\Shared\Paging\Paging $paging
  * @var string $actionBase  URL root of THIS mount
  */
 $actionBase = $actionBase ?? '/backend/contact/contact';
+$cells      = $cells ?? ['columns' => [], 'values' => [], 'groups' => []];
 $listUrl    = $actionBase . '/list';
 $link       = static fn(array $changes = []): string => $listUrl . '?' . $state->query($changes);
 $filter     = $state->extra('active');
@@ -52,6 +56,9 @@ $empty      = match (true) {
                 <?= $this->partial('Backend/ContactController/_row', [
                     'contact'    => $contact,
                     'links'      => $linksByContact[$contact->getId()] ?? [],
+                    'columns'    => $cells['columns'],
+                    'values'     => $cells['values'][$contact->getId()] ?? [],
+                    'groupCell'  => $cells['groups'][$contact->getId()] ?? ['', ''],
                     'definition' => $definition,
                     'actionBase' => $actionBase,
                 ], 'Z77\\Module\\Contact') ?>

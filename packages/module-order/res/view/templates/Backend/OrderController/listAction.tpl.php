@@ -26,6 +26,8 @@
  * @var array{title: string, text: string, href: string, severity: \Z77\Shared\Dashboard\Severity}|null $journalStep
  * @var array<int, \Z77\Module\Debtor\Services\PaymentState> $payments  order id → state (tabs «Fakturiert» and «Gebucht» only)
  * @var array<string, \Z77\Module\Order\Entities\OrderStatus> $statuses  code → status
+ * @var array<string, \Z77\Module\Contact\Columns\ContactColumnInterface> $contactColumns  the shown columns other modules contribute about the customer
+ * @var array<int, array<string, string>> $customerValues  contact id → column id → text
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
  * @var \Z77\Shared\Paging\Paging $paging
@@ -71,6 +73,8 @@ $selectable = OrderListing::isSelectable($view);
                     'order'      => $order,
                     'status'     => $statuses[$order->getStatusCode()] ?? null,
                     'payment'    => $payments[$order->getId()] ?? null,
+                    'contactColumns' => $contactColumns ?? [],
+                    'customerValues' => ($customerValues ?? [])[(int) $order->getContact()->getId()] ?? [],
                     'view'       => $view,
                     'definition' => $definition,
                     'actionBase' => $actionBase,

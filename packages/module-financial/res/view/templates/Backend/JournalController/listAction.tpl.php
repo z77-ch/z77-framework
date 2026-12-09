@@ -141,7 +141,8 @@ $priority = ['f_date' => '3', 'f_debit' => '2', 'f_credit' => '2'];
                 <?php $entry = $row['entry']; ?>
                 <div class="be-list__item" data-entry-id="<?= e((string) $entry->getId()) ?>">
                     <div class="be-list__row">
-                        <?php $stateUrl = $actionBase . ($row['state'] === 'editable' ? '/edit' : '/detail') . '?id=' . $entry->getId(); ?>
+                        <?php /* Every state icon opens the entry; an editable one offers «Bearbeiten» there (owner 2026-12-09). */ ?>
+                        <?php $stateUrl = $actionBase . '/detail?id=' . $entry->getId(); ?>
                         <a class="be-list__cell be-list__state be-list__state--<?= e($row['state']) ?>" href="<?= e($stateUrl) ?>" data-window-open="<?= e($stateUrl) ?>" aria-label="<?= e($states[$row['state']]) ?>" title="<?= e($states[$row['state']]) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= e($icons[$row['state']]) ?>"/></svg></a>
                         <?php $document = $entryDocuments[(int) $entry->getId()] ?? null; ?>
                         <?php if ($document !== null): ?>

@@ -1,8 +1,9 @@
 <?php
 /**
  * Add / edit a contact group — a MODAL dialog like the address types (contact-groups-bauplan.md
- * D10: two fields, the help is the list's — its «?» / F1 open it above the dialog). «Name» and
- * «Übergeordnete Gruppe»: the groups in tree order, indented by depth, «— keine (oberste Ebene)»
+ * D10; the help is the list's — its «?» / F1 open it above the dialog). «Name», «Kürzel» (owner
+ * 2026-12-09: optional, at most `ContactGroup::CODE_LENGTH` characters, unique — the contact list's
+ * «Gruppen» shows it) and «Übergeordnete Gruppe»: the groups in tree order, indented by depth, «— keine (oberste Ebene)»
  * first, the edited group's own subtree left out; another choice MOVES the group with its
  * sub-groups and members (to the end of its new siblings). No hint text — the explanations are
  * the field sections of `list.help`. The title names the group by its PATH (plan D8).
@@ -46,6 +47,12 @@ $fieldError = static fn(string $name): string => $validator->hasFieldError($name
                 <input type="text" id="contact-group-name" name="name" value="<?= e($draft->name) ?>" maxlength="<?= ContactGroup::NAME_LENGTH ?>" required autocomplete="off"
                        placeholder="z.B. Kunden" aria-invalid="<?= $validator->hasFieldError('name') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('name')) ?>
+            </div>
+            <div class="be-form__field" data-z77-field-wrapper>
+                <label for="contact-group-code">Kürzel</label>
+                <input type="text" id="contact-group-code" name="code" value="<?= e($draft->code ?? '') ?>" maxlength="<?= ContactGroup::CODE_LENGTH ?>" autocomplete="off"
+                       placeholder="z.B. VIP" aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
+                <?= raw($fieldError('code')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="contact-group-parent">Übergeordnete Gruppe</label>

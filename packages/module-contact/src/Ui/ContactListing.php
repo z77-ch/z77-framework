@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Contact\Ui;
 
+use Z77\Module\Contact\Columns\ContactColumns;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactAddress;
 use Z77\Module\Contact\Repositories\ContactSearch;
@@ -31,6 +32,15 @@ use Z77\Shared\Listing\Parsers;
  * column of the chooser. «Ort», «E-Mail» and «Telefon» are choosable (their ids are their search
  * keys). The list action and the row answer of a save or the switch render with
  * `ColumnChoice::apply(definition())`; this method stays pure.
+ *
+ * Two columns OFF by default (owner 2026-12-09 — offered in «Spalten», shown only when ticked):
+ *   - the columns OTHER modules contribute ({@see ContactColumns} — «Kundennr.» from module-debtor),
+ *     right after «Name», each searched and sorted in the database over its SQL expression; without
+ *     a contributing module there is none;
+ *   - «Gruppen» (`f_groups`) last: the contact's DIRECTLY assigned groups by their «Kürzel»
+ *     ({@see groupCell()}: «VIP · CH-DE», a group without one by its shortened name), the full paths
+ *     on hover; searched over the code (a group without one: its name), not sorted. The toolbar
+ *     filter «Gruppe ▾» stays — it narrows by a group and its sub-groups.
  */
 final class ContactListing
 {
@@ -46,16 +56,27 @@ final class ContactListing
     /** The group filter's values: a group id ('' = «Alle», the default — the pattern does not match it). */
     public const GROUP_PATTERN = '/^[1-9][0-9]{0,9}$/';
 
-    /** @param list<string> $roleKeys the keys of the roles that list their holders, in registry order */
-    public static function definition(array $roleKeys = []): ListDefinition
+    /** The search key of the column «Gruppen» — its chooser id too. */
+    public const GROUPS = 'f_groups';
+
+    /** Between the groups of the «Gruppen» cell. */
+    public const GROUP_SEPARATOR = ' · ';
+
+    /**
+     * @param list<string>        $roleKeys       the keys of the roles that list their holders, in registry order
+     * @param ContactColumns|null $contactColumns the columns other modules contribute (null = none)
+     */
+    public static function definition(array $roleKeys = [], ?ContactColumns $contactColumns = null): ListDefinition
     {
         return new ListDefinition(self::ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            ...($contactColumns?->listColumns() ?? []),
             Column::search('f_city', 'Ort', 'minmax(8rem, 1fr)', null, Parsers::text()),
             Column::search('f_email', 'E-Mail', 'minmax(10rem, 1.4fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_phone', 'Telefon', '9rem', null, Parsers::text(), priority: '3'),
+            Column::search(self::GROUPS, 'Gruppen', 'minmax(6rem, 1fr)', null, Parsers::text(), priority: '3', offByDefault: true),
         ], 'name', self::LIMIT, [
             'active' => array_keys(self::ACTIVE_FILTER),
             'role'   => array_values(array_unique(array_merge([''], $roleKeys, [self::NO_ROLE]))),
@@ -125,13 +146,14 @@ final class ContactListing
     /**
      * What the repository is asked for. The role filter is resolved by the caller into ids:
      * $onlyIds the holders of the chosen role, $exceptIds the holders of any listing role
-     * («ohne Rolle»); the group filter into the subtree ids ({@see groupIds()}).
+     * («ohne Rolle»); the group filter into the subtree ids ({@see groupIds()}); the contributed
+     * columns' searches and sort through $contactColumns ({@see ContactColumns::search()}).
      *
      * @param list<int>|null $onlyIds
      * @param list<int>      $exceptIds
      * @param list<int>|null $groupIds
      */
-    public static function search(ListState $state, ?array $onlyIds = null, array $exceptIds = [], ?array $groupIds = null): ContactSearch
+    public static function search(ListState $state, ?array $onlyIds = null, array $exceptIds = [], ?array $groupIds = null, ?ContactColumns $contactColumns = null): ContactSearch
     {
         return new ContactSearch(
             $state->parsed('f_name'),
@@ -144,7 +166,32 @@ final class ContactListing
             $groupIds,
             $state->sort,
             $state->descending,
+            $state->parsed(self::GROUPS),
+            $contactColumns?->search($state),
         );
+    }
+
+    /**
+     * The «Gruppen» cell: the groups the contact is DIRECTLY in (not the parents — the toolbar
+     * filter includes sub-groups, the cell does not), in tree order, each by its «Kürzel» or its
+     * shortened name (`ContactGroup::shortLabel()`), joined with « · »; the title (hover) their full
+     * paths, one per line. An id that is no group (any more) is left out; ['', ''] without groups.
+     *
+     * @param list<int> $groupIds the contact's groups
+     * @return array{0: string, 1: string} [text, title]
+     */
+    public static function groupCell(array $groupIds, ContactGroupTree $tree): array
+    {
+        $labels = $paths = [];
+        foreach ($tree->rows() as $row) {
+            $id = (int) $row['group']->getId();
+            if (in_array($id, $groupIds, true)) {
+                $labels[] = $row['group']->shortLabel();
+                $paths[]  = $tree->path($id);
+            }
+        }
+
+        return [implode(self::GROUP_SEPARATOR, $labels), implode("\n", $paths)];
     }
 
     /**

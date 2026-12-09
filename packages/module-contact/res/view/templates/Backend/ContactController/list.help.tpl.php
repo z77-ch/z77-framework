@@ -14,7 +14,9 @@
  * `Backend/Guide/creditorWorkflow.help`. The section `groups` explains the dialog's collapsed
  * «Gruppen» (ui-patterns K4); the group tree itself has its own help (`ContactGroupController/list.help`).
  * One paragraph names «Spalten» (the user's own columns, table rule 7 — list-columns-bauplan C4); the
- * chooser itself is explained once in `Backend/Guide/lists.help`. Static text.
+ * chooser itself is explained once in `Backend/Guide/lists.help`. The next names the two columns
+ * off by default (owner 2026-12-09): «Gruppen» and the contributed ones («Kundennr.» as the
+ * example — the column exists only with module-debtor). Static text.
  */
 ?>
 <h3>Kontakte</h3>
@@ -27,6 +29,7 @@
 <p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. <strong>Gelöscht wird ein Kontakt nie.</strong></p>
 <p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — z.B. <strong>Telefon</strong> weg. <strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
+<p>Zwei Spalten sind zuerst aus und lassen sich unter «Spalten» einschalten. <strong>Gruppen</strong> zeigt die Kontaktgruppen, in denen der Kontakt direkt ist, mit ihrem Kürzel (eine Gruppe ohne Kürzel mit ihrem gekürzten Namen); fährst du darüber, erscheint der ganze Pfad. Gesucht wird darin nach dem <strong>Kürzel</strong>, bei einer Gruppe ohne Kürzel nach ihrem Namen. Andere Bereiche können eine Spalte beitragen — z.B. <strong>Kundennr.</strong>, die Kundennummer eines Debitors (leer bei einem Kontakt, der kein Debitor ist); welche es gibt, hängt von der Installation ab.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
 <p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>

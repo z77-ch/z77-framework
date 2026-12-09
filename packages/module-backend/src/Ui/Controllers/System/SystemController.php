@@ -59,9 +59,10 @@ class SystemController extends BackendAbstractController
      * backend user chooses his own columns. It does not know the list's definition and need not:
      * it stores inert strings of a checked shape, the definition judges them on read
      * (`ListDefinition::withHidden()`). Fields: `list`, `offered[]` (every choosable id of the
-     * rendered view), `show[]` (the ticked ones), `sorted` (the id of the column the list is sorted
-     * by), `return`, or `reset`. Answer: 303 to `return` (a local path below /backend/), whose
-     * search / sort of a column hidden now is dropped (ColumnChoice::returnPath()).
+     * rendered view), `optional[]` (the offered ids of columns off by default — stored as SHOWN when
+     * ticked, never as hidden), `show[]` (the ticked ones), `sorted` (the id of the column the list
+     * is sorted by), `return`, or `reset`. Answer: 303 to `return` (a local path below /backend/),
+     * whose search / sort of a column hidden now is dropped (ColumnChoice::returnPath()).
      */
     #[Page, HttpMethod('POST'), Csrf]
     protected function saveListColumnsAction(): RedirectResponse
@@ -71,6 +72,7 @@ class SystemController extends BackendAbstractController
         $ids     = static fn(mixed $v): array => array_values(array_filter(is_array($v) ? $v : [], static fn($id) => is_string($id) && preg_match(Column::ID, $id) === 1));
         $offered = $ids($request->getPostParameter('offered'));
         $show    = $ids($request->getPostParameter('show'));
+        $optional = $ids($request->getPostParameter('optional'));
         $sorted  = $request->getPostParameter('sorted');
         $service = DI::getCurrentUserService();
         $prefs   = $service->getPreferences();
@@ -82,10 +84,13 @@ class SystemController extends BackendAbstractController
             if ($request->getPostParameter('reset') !== null) {
                 $prefs->setHiddenListColumns($listId, null);
             } else {
-                $stored = $prefs->hiddenListColumns($listId);
-                $merged = ColumnChoice::merge($stored, $offered, $show);
-                $prefs->setHiddenListColumns($listId, $merged);
-                $hidden = array_values(array_diff($merged, $stored ?? []));   // hidden by THIS save
+                $stored      = $prefs->hiddenListColumns($listId);
+                $storedShown = $prefs->shownListColumns($listId);
+                $merged      = ColumnChoice::merge($stored, $offered, $show, $optional);
+                $shown       = ColumnChoice::mergeShown($storedShown, $offered, $show, $optional);
+                $prefs->setHiddenListColumns($listId, $merged, $shown);
+                // Hidden by THIS save: newly hidden, or an optional column no longer shown.
+                $hidden = array_values(array_unique([...array_diff($merged, $stored ?? []), ...array_diff($storedShown, $shown)]));
             }
             $service->savePreferences($prefs);
         } catch (\InvalidArgumentException) {

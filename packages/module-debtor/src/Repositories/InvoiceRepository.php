@@ -5,6 +5,7 @@ namespace Z77\Module\Debtor\Repositories;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\ParameterType;
+use Z77\Module\Debtor\Entities\AllocationKind;
 use Z77\Module\Debtor\Entities\Invoice;
 use Z77\Module\Debtor\Entities\InvoiceKind;
 use Z77\Module\Debtor\Entities\InvoiceState;
@@ -205,13 +206,13 @@ class InvoiceRepository extends DoctrineRepository
     /**
      * The settlement figures of the FINAL payable documents (invoice, fee) among $ids in ONE
      * query — gross, Σ final credit notes against each, Σ allocations of every kind (payment,
-     * discount, loss, charges) — by id; ids that are unknown, a draft or a credit note are left out.
+     * discount, loss, charges) and the loss part of them (`written-off`, 2026-12-09) — by id; ids that are unknown, a draft or a credit note are left out.
      * What `Services\PaymentStates` (the read port of a source, plan §7) derives the payment
      * state from — the aggregates of {@see openItems()}, restricted to a page (DEBTOR-OPEN-001:
      * never `openAmount()` per row). A plain read, no lock. Doctrine-only (SQL).
      *
      * @param list<int> $ids
-     * @return array<int, array{gross: string, credited: string, allocated: string, currency: string}> decimals as strings
+     * @return array<int, array{gross: string, credited: string, allocated: string, loss: string, currency: string}> decimals as strings
      */
     public function settlementFiguresOf(array $ids): array
     {
@@ -220,17 +221,17 @@ class InvoiceRepository extends DoctrineRepository
             return [];
         }
         $rows = $this->connection()->fetchAllAssociative(
-            'SELECT i.id, i.gross_total, i.currency, COALESCE(cn.total, 0) AS credited, COALESCE(pa.total, 0) AS allocated'
+            'SELECT i.id, i.gross_total, i.currency, COALESCE(cn.total, 0) AS credited, COALESCE(pa.total, 0) AS allocated, COALESCE(pa.loss, 0) AS loss'
             . ' FROM invoice i'
             . ' LEFT JOIN (SELECT credit_note_of_id, SUM(gross_total) AS total FROM invoice WHERE kind = ? AND state = ? AND credit_note_of_id IN (?) GROUP BY credit_note_of_id) cn ON cn.credit_note_of_id = i.id'
-            . ' LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM payment_allocation WHERE invoice_id IN (?) GROUP BY invoice_id) pa ON pa.invoice_id = i.id'
+            . ' LEFT JOIN (SELECT invoice_id, SUM(amount) AS total, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) AS loss FROM payment_allocation WHERE invoice_id IN (?) GROUP BY invoice_id) pa ON pa.invoice_id = i.id'
             . ' WHERE i.id IN (?) AND i.kind <> ? AND i.state = ?',
-            [InvoiceKind::CreditNote->value, InvoiceState::Final->value, $ids, $ids, $ids, InvoiceKind::CreditNote->value, InvoiceState::Final->value],
-            [ParameterType::STRING, ParameterType::STRING, ArrayParameterType::INTEGER, ArrayParameterType::INTEGER, ArrayParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING]
+            [InvoiceKind::CreditNote->value, InvoiceState::Final->value, $ids, AllocationKind::Loss->value, $ids, $ids, InvoiceKind::CreditNote->value, InvoiceState::Final->value],
+            [ParameterType::STRING, ParameterType::STRING, ArrayParameterType::INTEGER, ParameterType::STRING, ArrayParameterType::INTEGER, ArrayParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING]
         );
         $figures = [];
         foreach ($rows as $r) {
-            $figures[(int) $r['id']] = ['gross' => (string) $r['gross_total'], 'credited' => (string) $r['credited'], 'allocated' => (string) $r['allocated'], 'currency' => (string) $r['currency']];
+            $figures[(int) $r['id']] = ['gross' => (string) $r['gross_total'], 'credited' => (string) $r['credited'], 'allocated' => (string) $r['allocated'], 'loss' => (string) $r['loss'], 'currency' => (string) $r['currency']];
         }
 
         return $figures;
@@ -502,6 +503,8 @@ class InvoiceRepository extends DoctrineRepository
             new \DateTimeImmutable((string) $r['due_date']),
             Money::fromDecimal((string) $r['gross_total'], (string) $r['currency']),
             Money::fromDecimal((string) $r['settled_amount'], (string) $r['currency']),
+            Money::fromDecimal((string) $r['credited_amount'], (string) $r['currency']),
+            Money::fromDecimal((string) $r['loss_amount'], (string) $r['currency']),
             Money::fromDecimal((string) $r['open_amount'], (string) $r['currency']),
             (int) $r['dunning_level'],
             new PaymentFacts(
@@ -556,13 +559,13 @@ class InvoiceRepository extends DoctrineRepository
     private const OPEN_ITEM_SQL =
         'SELECT i.id, i.kind, i.number, i.invoice_date, i.due_date, i.gross_total, i.currency, i.addr_name, i.addr_first_name,'
         . ' COALESCE(d.customer_number, 0) AS customer_number,'
-        . ' COALESCE(pa.total, 0) + COALESCE(cn.total, 0) AS settled_amount,'
+        . ' COALESCE(pa.total, 0) + COALESCE(cn.total, 0) AS settled_amount, COALESCE(cn.total, 0) AS credited_amount, COALESCE(pa.loss, 0) AS loss_amount,'
         . ' i.gross_total - COALESCE(pa.total, 0) - COALESCE(cn.total, 0) AS open_amount,'
         . ' COALESCE(dn.level, 0) AS dunning_level,'
         . ' pf.paid_on, COALESCE(pf.payments, 0) AS payments, pf.paid, COALESCE(pf.targets, 0) AS targets, COALESCE(pf.target, \'\') AS payment_target'
         . ' FROM invoice i'
         . ' LEFT JOIN debtor_profile d ON d.contact_id = i.contact_id'
-        . ' LEFT JOIN (SELECT invoice_id, SUM(amount) AS total FROM payment_allocation GROUP BY invoice_id) pa ON pa.invoice_id = i.id'
+        . ' LEFT JOIN (SELECT invoice_id, SUM(amount) AS total, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) AS loss FROM payment_allocation GROUP BY invoice_id) pa ON pa.invoice_id = i.id'
         . ' LEFT JOIN (SELECT credit_note_of_id, SUM(gross_total) AS total FROM invoice WHERE kind = ? AND state = ? GROUP BY credit_note_of_id) cn ON cn.credit_note_of_id = i.id'
         . ' LEFT JOIN (SELECT invoice_id, MAX(level_number) AS level FROM dunning_notice GROUP BY invoice_id) dn ON dn.invoice_id = i.id'
         . ' LEFT JOIN (' . self::PAYMENT_FACTS_SQL . ' GROUP BY a.invoice_id) pf ON pf.invoice_id = i.id'
@@ -571,7 +574,7 @@ class InvoiceRepository extends DoctrineRepository
     /** @return list<string> the values of {@see OPEN_ITEM_SQL}'s `?`, in order */
     private static function openItemParams(): array
     {
-        return [InvoiceKind::CreditNote->value, InvoiceState::Final->value, InvoiceKind::CreditNote->value, InvoiceState::Final->value];
+        return [AllocationKind::Loss->value, InvoiceKind::CreditNote->value, InvoiceState::Final->value, InvoiceKind::CreditNote->value, InvoiceState::Final->value];
     }
 
     /** @return array{0: string, 1: list<mixed>, 2: list<ParameterType>} the WHERE over the derived table `t` */

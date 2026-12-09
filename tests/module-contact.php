@@ -95,11 +95,12 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 $pass = 0;
 $fail = 0;
 
-function check(string $label, bool $ok): void
+/** $detail (what was seen) is printed under a FAIL only — a check passes it to make a failure readable. */
+function check(string $label, bool $ok, mixed $detail = null): void
 {
     global $pass, $fail;
     if ($ok) { $pass++; echo "  ok   {$label}\n"; }
-    else     { $fail++; echo "  FAIL {$label}\n"; }
+    else     { $fail++; echo "  FAIL {$label}\n" . (is_string($detail) && $detail !== '' ? "       got: {$detail}\n" : ''); }
 }
 
 /** Runs $fn and returns the exception when it throws $class, null otherwise. */
@@ -236,7 +237,7 @@ check('A1 the module\'s res/migrations is collected under Z77\\Module\\Contact\\
 check('A2 the database is empty', $tables() === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261207150000'));
+check('A4 … migrated up to the newest module migration (the package one runs first, by timestamp)', str_contains($out, 'Z77\\Module\\Contact\\Migrations\\Version20261209150000'));
 check('A5 contact, address, contact_address, contact_group, contact_group_member exist (plus number_range and the metadata table)', $tables() === ['address', 'contact', 'contact_address', 'contact_group', 'contact_group_member', 'number_range', MigrationsApplication::STORAGE_TABLE]);
 $allUnicode = true;
 foreach (['contact', 'address', 'contact_address', 'contact_group', 'contact_group_member'] as $table) {
@@ -251,9 +252,9 @@ check('A8 contact_address has foreign keys to address and contact — and none t
 [$code, $out] = $run(['command' => 'migrate']);
 check('A9 a second migrate is a no-op', $code === 0 && str_contains($out, 'Already at the latest version'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Contact\\Migrations']);
-check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 5);
+check('A10 diff after migrate reports NO change — mapping and migration agree', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($package . '/res/migrations/Version*.php')) === 6);
 [$code, $out] = $run(['command' => 'status']);
-check('A11 status lists the module namespace and six executed migrations (package, the first, the address e-mail/phone, the Briefanrede, the newsletter consent, the contact groups)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+6\s+\|/', $out) === 1);
+check('A11 status lists the module namespace and seven executed migrations (package, the first, the address e-mail/phone, the Briefanrede, the newsletter consent, the contact groups, the group «Kürzel»)', $code === 0 && str_contains($out, 'Z77\\Module\\Contact\\Migrations') && preg_match('/\| Executed\s+\|\s+7\s+\|/', $out) === 1);
 $addrColumns = $db->fetchAllAssociativeIndexed("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'address' AND COLUMN_NAME IN ('email', 'phone')", [$dbName]);
 $upOf = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261022160000.php'));
 check('A12 the address e-mail and phone (owner 2026-10-22, Version20261022160000, schema only): address.email VARCHAR(190) / address.phone VARCHAR(40), NOT NULL DEFAULT \'\' — every existing address reads «none»',
@@ -280,6 +281,13 @@ check('A15 the contact groups (owner 2026-12-07, Version20261207150000, schema o
     $groupFks === ['parent_id' => 'contact_group'] && $memberFks === ['contact_group_id' => 'contact_group', 'contact_id' => 'contact']
     && $uniqueCols === ['contact_id', 'contact_group_id'] && $cascades === 0
     && !str_contains($groupsUp, 'UPDATE') && !str_contains($groupsUp, 'DROP') && !str_contains($groupsUp, 'INSERT'));
+$codeColumn = $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'contact_group' AND COLUMN_NAME = 'code'", [$dbName]) ?: [];
+$codeIndex  = $db->fetchFirstColumn("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'contact_group' AND INDEX_NAME = ? AND NON_UNIQUE = 0", [$dbName, ContactGroup::UNIQUE_CODE]);
+$codeUp     = (static fn(string $s) => substr($s, strpos($s, 'function up'), strpos($s, 'function down') - strpos($s, 'function up')))(file_get_contents($package . '/res/migrations/Version20261209150000.php'));
+check('A16 the group «Kürzel» (owner 2026-12-09, Version20261209150000, schema only): contact_group.code VARCHAR(8) NULL DEFAULT NULL (every existing group reads «none»), the unique index uniq_contact_group_code on it, unicode_ci (case-insensitive); expand only',
+    ($codeColumn['COLUMN_TYPE'] ?? '') === 'varchar(8)' && ($codeColumn['IS_NULLABLE'] ?? '') === 'YES' && in_array($codeColumn['COLUMN_DEFAULT'] ?? 'x', [null, 'NULL'], true)
+    && ($codeColumn['COLLATION_NAME'] ?? '') === 'utf8mb4_unicode_ci' && $codeIndex === ['code'] && ContactGroup::CODE_LENGTH === 8
+    && !str_contains($codeUp, 'UPDATE') && !str_contains($codeUp, 'DROP') && !str_contains($codeUp, 'INSERT'));
 
 
 // ── B. address types: seed, lookup, reference rule (read side) ───────────
@@ -854,9 +862,39 @@ check('I8 the parent: unknown refused; the group itself or one below it refused 
     && $cErrors(new ContactGroupDraft('Schweiz', 2), $gSchweiz) === [] && $cErrors(new ContactGroupDraft('Schweiz', 0), $gSchweiz) === []);
 $cBody = ContactGroupDraft::fromArray(['name' => '  Gesundheit ', 'parent_id' => ' 3 ', 'evil' => ['x']]);
 check('I9 the draft from a form body: trimmed; a parent that is no number (or negative, or an array) is 0 = a root; missing keys are \'\' / 0',
-    $cBody->name === 'Gesundheit' && $cBody->parentId === 3 && $cBody->mapToArray() === ['name' => 'Gesundheit', 'parent_id' => 3]
+    $cBody->name === 'Gesundheit' && $cBody->parentId === 3 && $cBody->mapToArray() === ['name' => 'Gesundheit', 'parent_id' => 3, 'code' => ''] && $cBody->code === null
     && ContactGroupDraft::fromArray(['parent_id' => '-1'])->parentId === 0 && ContactGroupDraft::fromArray(['parent_id' => ['3']])->parentId === 0
     && ContactGroupDraft::fromArray([])->name === '' && ContactGroupDraft::fromArray([])->parentId === 0);
+// The «Kürzel» (owner 2026-12-09): optional, at most 8, unique across ALL groups (case-insensitive), trimmed, '' = none.
+$cCoded = static function (int $id, string $name, ?string $code, ?ContactGroup $parent = null) use ($cgroup): ContactGroup {
+    $group = $cgroup($id, $name, $parent);
+    $group->setCode($code);
+
+    return $group;
+};
+$kgKunden = $cCoded(11, 'Kunden', 'KD');
+$kgVip    = $cCoded(12, 'VIP-Kunden', 'VIP', $kgKunden);
+$kgLief   = $cCoded(13, 'Lieferanten Schweiz', null);
+$kgTree   = new ContactGroupTree([$kgKunden, $kgVip, $kgLief]);
+$kgErrors = static function (ContactGroupDraft $draft, ?ContactGroup $existing = null) use ($kgTree): array {
+    $v = new ContactGroupValidator($draft, $kgTree, $existing);
+    $v->isValid();
+
+    return $v->getFieldErrors();
+};
+check('I9b the «Kürzel» (owner 2026-12-09): optional (none and \'\' valid), at most 8 characters (8 fine, 9 refused), unique across ALL groups — another level too, case-insensitive («Das Kürzel «VIP» hat schon die Gruppe «Kunden › VIP-Kunden».»); the group\'s own code is fine; the draft trims it, an empty field is null',
+    $kgErrors(new ContactGroupDraft('Neu', 0)) === [] && $kgErrors(new ContactGroupDraft('Neu', 0, '12345678')) === []
+    && str_contains($kgErrors(new ContactGroupDraft('Neu', 0, '123456789'))['code'] ?? '', 'maximal 8 Zeichen')
+    && ($kgErrors(new ContactGroupDraft('Neu', 13, 'vip'))['code'] ?? '') === 'Das Kürzel «VIP» hat schon die Gruppe «Kunden › VIP-Kunden».'
+    && isset($kgErrors(new ContactGroupDraft('Neu', 0, 'kd'))['code']) && $kgErrors(new ContactGroupDraft('VIP-Kunden', 11, 'VIP'), $kgVip) === []
+    && $kgErrors(new ContactGroupDraft('VIP-Kunden', 11, 'KD'), $kgVip) !== []
+    && ContactGroupDraft::fromArray(['name' => 'X', 'code' => '  CH-DE '])->code === 'CH-DE' && ContactGroupDraft::fromArray(['name' => 'X', 'code' => '   '])->code === null
+    && ContactGroupDraft::fromArray(['name' => 'X', 'code' => ['VIP']])->code === null && ContactGroupDraft::fromArray(['name' => 'X'])->mapToArray()['code'] === '');
+check('I9c the short label of a group (the cell «Gruppen»): its «Kürzel», else its name — cut to 8 characters with «…» when longer; groupCell(): the contact\'s DIRECT groups in tree order, joined « · », the full paths as the title (one per line); an unknown id is left out; none → [\'\', \'\']',
+    $kgVip->shortLabel() === 'VIP' && $kgLief->shortLabel() === 'Liefera…' && $cgroup(14, 'Partner')->shortLabel() === 'Partner' && $cgroup(15, 'Partners')->shortLabel() === 'Partners'
+    && \Z77\Module\Contact\Ui\ContactListing::groupCell([13, 12, 99], $kgTree) === ['VIP · Liefera…', "Kunden › VIP-Kunden\nLieferanten Schweiz"]
+    && \Z77\Module\Contact\Ui\ContactListing::groupCell([11], $kgTree) === ['KD', 'Kunden']
+    && \Z77\Module\Contact\Ui\ContactListing::groupCell([], $kgTree) === ['', ''] && \Z77\Module\Contact\Ui\ContactListing::groupCell([99], $kgTree) === ['', '']);
 check('I10 ContactGroup is a TreeNode of the shared TreeService (no TreeNodeTrait — a Doctrine entity); its parent moves only through moveUnder()',
     $gDeutschCh instanceof \Z77\Shared\Tree\TreeNode && !in_array(\Z77\Shared\Tree\TreeNodeTrait::class, class_uses(ContactGroup::class), true)
     && $gDeutschCh->getParentId() === 3 && throws(fn() => $gDeutschCh->setParentId(1), \LogicException::class) && caught(fn() => $gDeutschCh->setParentId(3), \Throwable::class) === null);
@@ -1552,7 +1590,7 @@ $k4Bar     = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/t
 $k4Picker  = $k4R->partial('partials/listFilter', ['state' => $k4Def->read(['group' => '4', 'f_name' => 'x']), 'key' => 'group', 'label' => 'Gruppe', 'options' => $k4L::groupOptions($cTree), 'parents' => $k4L::groupParents($cTree), 'action' => '/backend/contact/contact/list'], 'Z77\Shared');
 check('K4-17 «Gruppe ▾»: the third toolbar filter through the shared listFilter, only while a group exists; rendered, it is a TREE picker — the island carries each node\'s parent, the field shows the path «Kunden › … › Deutsch», «×» back to «Alle», every link keeps the other state (the column search)',
     str_contains($k4Bar, "'key' => 'group', 'label' => 'Gruppe'") && str_contains($k4Bar, "'parents' => \$groupParents ?? []") && str_contains($k4Bar, "<?php if ((\$groupOptions ?? []) !== []): ?>")
-    && str_contains($k4CSrc, 'ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree))') && str_contains($k4CSrc, "'groupOptions'   => ContactListing::groupOptions(\$tree)")
+    && str_contains($k4CSrc, 'ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree), $columns)') && str_contains($k4CSrc, "'groupOptions'   => ContactListing::groupOptions(\$tree)")
     && str_contains($k4Picker, '{"id":4,"parent":"3","name":"Deutsch"') && str_contains($k4Picker, '{"id":1,"parent":null,"name":"Kunden"')
     && str_contains($k4Picker, '<span class="be-tree-picker__up">Kunden › … › </span>Deutsch') && str_contains($k4Picker, 'class="be-tree-picker__clear"')
     && str_contains($k4Picker, 'group=3') && str_contains($k4Picker, 'f_name=x'));
@@ -1575,8 +1613,8 @@ check('K4-19 the look (SCSS source and the built base.css): the collapsed block\
 echo "C4. The column chooser «Spalten» on the contact list (list-columns C4, 2026-12-09)\n";
 $c4L        = \Z77\Module\Contact\Ui\ContactListing::class;
 $c4Declared = $c4L::definition()->declared();
-check('C4-1 the ids: «Name» fixed; «Aktiv» (the switch, no id, not fixed) and the pencil (a slot) are leading cells, no column of the chooser; Ort, E-Mail, Telefon choosable (their search keys)',
-    array_values(array_map(static fn($c) => $c->id, array_filter($c4Declared, static fn($c) => $c->isChoosable()))) === ['f_city', 'f_email', 'f_phone']
+check('C4-1 the ids: «Name» fixed; «Aktiv» (the switch, no id, not fixed) and the pencil (a slot) are leading cells, no column of the chooser; Ort, E-Mail, Telefon choosable (their search keys) — and «Gruppen» (f_groups, off by default, 2026-12-09)',
+    array_values(array_map(static fn($c) => $c->id, array_filter($c4Declared, static fn($c) => $c->isChoosable()))) === ['f_city', 'f_email', 'f_phone', 'f_groups']
     && array_values(array_map(static fn($c) => $c->label, array_filter($c4Declared, static fn($c) => $c->fixed))) === ['Name']
     && $c4Declared[0]->label === 'Aktiv' && $c4Declared[0]->id === null && !$c4Declared[0]->fixed && $c4Declared[1]->isSlot());
 $c4Contact = $k4Contact('alpha');
@@ -1592,12 +1630,12 @@ $c4List  = static fn($def, $state): string => $k4R->partial('Backend/ContactCont
 ]);
 $c4Html  = $c4List($c4Def, $c4State);
 $c4Alone = $k4R->partial('Backend/ContactController/_row', ['contact' => $c4Contact, 'links' => $c4Links, 'definition' => $c4Def, 'actionBase' => '/backend/contact/contact']);
-check('C4-2 a hidden set (Ort, Telefon; the fixed «Name» ignored): head and row carry the same four cells (Aktiv · pencil · Name · E-Mail) — the row a save or the switch answers with alone (`_row`, contactRowHtml()) too; the search of the hidden «Ort» ends, the e-mail search and the filter stay; «Spalten (2 von 4)» before «Zurücksetzen» and the title, «Name» ticked and disabled; the chooser returns to the list with its state',
+check('C4-2 a hidden set (Ort, Telefon; the fixed «Name» ignored): head and row carry the same four cells (Aktiv · pencil · Name · E-Mail) — the row a save or the switch answers with alone (`_row`, contactRowHtml()) too; the search of the hidden «Ort» ends, the e-mail search and the filter stay; «Spalten (2 von 5)» (Gruppen counted, off by default) before «Zurücksetzen» and the title, «Name» ticked and disabled; the chooser returns to the list with its state',
     $c4Def->isChosen() && $c4Def->shows('f_name') && !$c4Def->shows('f_city') && count($c4Def->columns()) === 4
     && preg_match_all('/class="be-list__col[ "]/', $c4Html) === 4 && preg_match_all('/class="be-list__cell[ "]/', $c4Html) === 4 && preg_match_all('/class="be-list__cell[ "]/', $c4Alone) === 4
     && !str_contains($c4Html, 'data-field="place"') && !str_contains($c4Html, '061 111 11 11') && str_contains($c4Html, 'alpha@k1-muster.ch') && !str_contains($c4Html, 'id="contact-find-f_city"')
     && $c4State->value('f_city') === '' && $c4State->parsed('f_email') === 'alpha' && $c4State->extra('active') === 'all'
-    && str_contains($c4Html, '>Spalten (2 von 4) <span') && substr_count($c4Html, ' checked disabled>') === 1 && !str_contains($c4Html, '>Aktiv</span></label>')
+    && str_contains($c4Html, '>Spalten (2 von 5) <span') && substr_count($c4Html, ' checked disabled>') === 1 && !str_contains($c4Html, '>Aktiv</span></label>')
     && str_contains($c4Html, 'name="list" value="contact-find"') && str_contains($c4Html, 'name="csrf_token" value="tok-c4"')
     && str_contains($c4Html, 'name="return" value="/backend/contact/contact/list?f_email=alpha&amp;active=all"')
     && strpos($c4Html, 'popovertarget="contact-find-columns"') < strpos($c4Html, '>Zurücksetzen</a>') && strpos($c4Html, 'popovertarget="contact-find-columns"') < strpos($c4Html, 'be-list__section-title'),
@@ -1606,11 +1644,11 @@ $c4None  = $c4List($c4L::definition(['probe']), $c4L::definition(['probe'])->rea
 $c4Trait = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
 $c4Row   = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'));
 $c4Help  = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
-check('C4-3 without a choice all six columns and the plain «Spalten»; the trait builds the list AND the row answer (contactRowHtml()) through `ColumnChoice::apply()`, the row builds no definition of its own; the help names «Spalten» and what stays fixed',
-    preg_match_all('/class="be-list__col[ "]/', $c4None) === 6 && preg_match_all('/class="be-list__cell[ "]/', $c4None) === 6 && preg_match('/>Spalten <span aria-hidden="true">/', $c4None) === 1
-    && str_contains($c4None, 'data-field="place"') && str_contains($c4None, '061 111 11 11')
-    && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles)));') && str_contains($c4Trait, "'definition' => ColumnChoice::apply(ContactListing::definition()),")
-    && !str_contains($c4Row, 'ContactListing::definition(') && substr_count($c4Row, '$definition->shows(') === 3
+check('C4-3 without a choice all six columns (the default set — «Gruppen» off by default) and «Spalten (4 von 5)»; the trait builds the list AND the row answer (contactRowHtml()) through `ColumnChoice::apply()` with the contributed columns, the row builds no definition of its own; the help names «Spalten» and what stays fixed',
+    preg_match_all('/class="be-list__col[ "]/', $c4None) === 6 && preg_match_all('/class="be-list__cell[ "]/', $c4None) === 6 && preg_match('/>Spalten \(4 von 5\) <span aria-hidden="true">/', $c4None) === 1
+    && str_contains($c4None, 'data-field="place"') && str_contains($c4None, '061 111 11 11') && !str_contains($c4None, 'data-field="groups"')
+    && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles), $columns));') && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition([], $columns));')
+    && !str_contains($c4Row, 'ContactListing::definition(') && substr_count($c4Row, '$definition->shows(') === 4
     && str_contains($c4Help, '<strong>Spalten</strong>') && str_contains($c4Help, '<strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang'));
 
 // ── D3. the contact dialog asks before it drops unsaved changes (owner 2026-12-08, fetch.md stage 1) ─
@@ -1652,6 +1690,115 @@ check('D3-3 _dirty_base is echoed ONLY where nothing was saved (source): the edi
     && strpos($d3AddFn, 'self::postedDirtyBase(') > strrpos($d3AddFn, "->addCommand('close-modal')")
     && $d3Posted(['_dirty_base' => '0a1b2c3d']) === '0a1b2c3d' && $d3Posted(['_dirty_base' => '0A1B2C3D']) === '' && $d3Posted(['_dirty_base' => '"><x']) === ''
     && $d3Posted(['_dirty_base' => ['x']]) === '' && $d3Posted([]) === '');
+
+// ── KG. «Kürzel» of a group, the columns «Gruppen» and «Kundennr.» on the contact list (owner 2026-12-09) ─
+
+echo "KG. The group «Kürzel», the columns «Gruppen» and the contributed «Kundennr.» on the contact list (owner 2026-12-09)\n";
+$kgEm  = $wireDi();
+$kgGs  = new ContactGroupService($kgEm);
+$kgVipG  = $kgGs->create(new ContactGroupDraft('KG Premium', 0, ' VIP '));
+$kgChDe  = $kgGs->create(new ContactGroupDraft('KG Deutschschweiz', (int) $kgVipG->getId(), 'CH-DE'));
+$kgNoCode = $kgGs->create(new ContactGroupDraft('KG Lieferanten'));
+$kgDup   = caught(fn() => $kgGs->create(new ContactGroupDraft('KG Andere', 0, 'vip')), InvalidContactGroupException::class);
+$kgLong  = caught(fn() => $kgGs->create(new ContactGroupDraft('KG Lang', 0, 'ABCDEFGHI')), InvalidContactGroupException::class);
+$kgGs->update((int) $kgNoCode->getId(), new ContactGroupDraft('KG Lieferanten', 0, 'LF'));
+$kgCodes = fn() => $db->fetchAllKeyValue("SELECT name, code FROM contact_group WHERE name LIKE 'KG %' ORDER BY id");
+$kgAfterSet = $kgCodes();
+$kgGs->update((int) $kgNoCode->getId(), new ContactGroupDraft('KG Lieferanten', 0, null));
+check('KG1 the service writes the «Kürzel» trimmed (« VIP » → «VIP»), an update sets and clears it (null = none, two groups without one are fine), a duplicate in another case and a 9th character are refused on `code` before anything is written; the index refuses a duplicate written past the validator',
+    $kgAfterSet === ['KG Premium' => 'VIP', 'KG Deutschschweiz' => 'CH-DE', 'KG Lieferanten' => 'LF']
+    && $kgCodes() === ['KG Premium' => 'VIP', 'KG Deutschschweiz' => 'CH-DE', 'KG Lieferanten' => null]
+    && isset($kgDup->validator->getFieldErrors()['code']) && isset($kgLong->validator->getFieldErrors()['code'])
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM contact_group WHERE name IN ('KG Andere', 'KG Lang')") === 0
+    && throws(fn() => $db->insert('contact_group', ['name' => 'KG Roh', 'sort_key' => 99, 'code' => 'vip']), \Doctrine\DBAL\Exception\UniqueConstraintViolationException::class));
+// setGroups() SETS the groups (missing ones removed) — the K4 groups are named again to stay.
+$kgGs->setGroups($k4Contact('alpha'), [(int) $k4Top->getId(), (int) $k4Sub->getId(), (int) $kgVipG->getId(), (int) $kgChDe->getId(), (int) $kgNoCode->getId()]);
+$kgGs->setGroups($k4Contact('beta'), [(int) $k4Top->getId(), (int) $kgChDe->getId()]);
+$kgDbTree = $wireDi()->getRepository(ContactGroup::class)->tree();
+$kgGroupRepo = $wireDi()->getRepository(ContactGroup::class);
+$kgByContact = $kgGroupRepo->groupIdsByContact([$k1Ids['alpha'], $k1Ids['beta'], 999999]);
+$kgAlphaCell = $k4L::groupCell($kgByContact[$k1Ids['alpha']] ?? [], $kgDbTree);
+check('KG2 groupIdsByContact(): the DIRECT groups of each contact of the page in ONE query (an id in no group absent); the cell of Alpha: its K4 groups and the KG ones in tree order by «Kürzel» or the shortened name — «… · VIP · CH-DE · KG Lief…», the full paths as the title',
+    $kgGroupRepo->groupIdsByContact([]) === [] && !isset($kgByContact[999999]) && ($kgByContact[$k1Ids['beta']] ?? []) === [(int) $k4Top->getId(), (int) $kgChDe->getId()]
+    && str_ends_with($kgAlphaCell[0], 'VIP · CH-DE · KG Lief…') && str_contains($kgAlphaCell[1], "KG Premium\nKG Premium › KG Deutschschweiz\nKG Lieferanten")
+    && str_starts_with($kgAlphaCell[0], 'K4 Kund… · K4 Schw…'),
+    json_encode([$kgAlphaCell, $kgByContact], JSON_UNESCAPED_UNICODE));
+$kgFind = static function (array $query) use ($k1Repo, $k1Name, $k4L): array {
+    $def   = $k4L::definition()->withHidden([], [$k4L::GROUPS]);
+    $state = $def->read($query + ['f_name' => 'K1']);
+    return array_map(static fn(Contact $c): string => $k1Name[(int) $c->getId()] ?? '?', $k1Repo->findBySearch($k4L::search($state), 0, 50));
+};
+check('KG3 the column «Gruppen» searches in the database over the DIRECT groups: by «Kürzel» (part, any case — «ch-de» finds Alpha and Beta, «VIP» Alpha), a group without one by its name («Lieferanten» — what the cell shows); a group WITH one not by its name («Premium» finds nothing); its search is not read while the column is hidden (the default set)',
+    $kgFind(['f_groups' => 'ch-de']) === ['alpha', 'beta'] && $kgFind(['f_groups' => 'VIP']) === ['alpha'] && $kgFind(['f_groups' => 'Lieferanten']) === ['alpha']
+    && $kgFind(['f_groups' => 'Premium']) === [] && $kgFind(['f_groups' => 'XYZ']) === []
+    && $k4L::definition()->read(['f_groups' => 'VIP'])->parsed('f_groups') === null);
+// A contributed column as a role module would register it (module-debtor's «Kundennr.» — here a stub over the contact table:
+// a number for the K1 organisations, NULL for the person) — module-contact knows no module.
+$kgStub = new class implements \Z77\Module\Contact\Columns\ContactColumnInterface {
+    public function label(): string { return 'Kundennr.'; }
+    public function width(): string { return '6.5rem'; }
+    public function numeric(): bool { return true; }
+    public function parser(): \Closure { return \Z77\Shared\Listing\Parsers::integer(9); }
+    public function expression(string $contactId): string { return "(SELECT 5000 + x.id FROM contact x WHERE x.id = {$contactId} AND x.kind = 'organisation')"; }
+    public function condition(string $expression, mixed $value): array { return ["{$expression} = ?", [(int) $value], [\Doctrine\DBAL\ParameterType::INTEGER]]; }
+};
+$kgCols    = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' => $kgStub]);
+$kgNoCols  = \Z77\Module\Contact\Columns\ContactColumns::fromModules(\Z77\Core\DI::getModuleManager());
+$kgDecl    = $k4L::definition([], $kgCols);
+$kgShown   = $kgDecl->withHidden([], ['f_customer_number']);
+check('KG4 «Kundennr.» only with a contributing module: without one (this installation: module-contact alone) the registry is empty and the list has no such column; with one it stands right after «Name» — a search column f_customer_number sorted by customer_number, numeric, OFF by default (not in the default set, offered in «Spalten»); a bad registration fails loudly',
+    $kgNoCols->all() === [] && $kgNoCols->listColumns() === [] && count($k4L::definition()->declared()) === 7
+    && array_map(static fn($c) => $c->id, $kgDecl->declared()) === [null, null, 'f_name', 'f_customer_number', 'f_city', 'f_email', 'f_phone', 'f_groups']
+    && $kgDecl->column('f_name')->fixed && !$kgDecl->shows('f_customer_number') && !in_array('f_customer_number', $kgDecl->searchKeys(), true)
+    && $kgShown->shows('f_customer_number') && $kgShown->column('f_customer_number')->label === 'Kundennr.' && $kgShown->column('f_customer_number')->numeric
+    && in_array('customer_number', $kgShown->sorts(), true) && $kgShown->descendingFirst('customer_number') && $kgShown->column('f_customer_number')->offByDefault
+    && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['Bad-Id' => $kgStub]), \RuntimeException::class)
+    && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['x_id' => \stdClass::class]), \RuntimeException::class)
+    && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns([$kgStub]), \RuntimeException::class));
+$kgRun = static function (array $query) use ($k1Repo, $k1Name, $k4L, $kgCols, $kgShown): array {
+    $state = $kgShown->read($query + ['f_name' => 'K1', 'active' => 'all']);
+    return array_map(static fn(Contact $c): string => $k1Name[(int) $c->getId()] ?? '?', $k1Repo->findBySearch($k4L::search($state, null, [], null, $kgCols), 0, 50));
+};
+$kgValues = $wireDi()->getRepository(Contact::class)->columnValues(['customer_number' => $kgStub], [$k1Ids['alpha'], $k1Ids['gamma']]);
+check('KG5 the contributed column in the database: searched exactly over its SQL (5000 + Beta\'s id finds Beta alone), sorted by it — ascending and descending, the contact without a value (Gamma, a person) LAST either way; the cells of a page in ONE query (columnValues(): id → text, \'\' without a value); a sort by an undeclared key is refused by the search object',
+    $kgRun(['f_customer_number' => (string) (5000 + $k1Ids['beta'])]) === ['beta']
+    && $kgRun(['sort' => 'customer_number', 'dir' => 'asc']) === ['alpha', 'beta', 'delta', 'gamma'] && $kgRun(['sort' => 'customer_number', 'dir' => 'desc']) === ['delta', 'beta', 'alpha', 'gamma']
+    && $kgValues == [$k1Ids['alpha'] => ['customer_number' => (string) (5000 + $k1Ids['alpha'])], $k1Ids['gamma'] => ['customer_number' => '']]
+    && $wireDi()->getRepository(Contact::class)->columnValues([], [$k1Ids['alpha']]) === []
+    && throws(fn() => new \Z77\Module\Contact\Repositories\ContactSearch(sort: 'customer_number'), \InvalidArgumentException::class)
+    && $k1Repo->countBySearch($k4L::search($kgShown->read(['f_customer_number' => (string) (5000 + $k1Ids['beta']), 'f_name' => 'K1']), null, [], null, $kgCols)) === 1);
+$kgAlpha = $k4Contact('alpha');
+$kgLinks = $wireDi()->getRepository(ContactAddress::class)->findByContact($kgAlpha);
+\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-kg'; } }, true);
+$kgBoth  = $kgDecl->withHidden(['f_phone'], ['f_customer_number', 'f_groups']);
+$kgRow   = $k4R->partial('Backend/ContactController/_row', ['contact' => $kgAlpha, 'links' => $kgLinks, 'definition' => $kgBoth, 'actionBase' => '/backend/contact/contact',
+    'columns' => $kgCols->shown($kgBoth), 'values' => ['customer_number' => '5001'], 'groupCell' => ['VIP · CH-DE', "KG Premium\nKG Premium › KG Deutschschweiz"]]);
+$kgListHtml = $k4R->partial('Backend/ContactController/listAction', [
+    'contacts' => [$kgAlpha], 'linksByContact' => [(int) $kgAlpha->getId() => $kgLinks], 'definition' => $kgBoth, 'state' => $kgBoth->read([]), 'paging' => $kgBoth->read([])->paging(1),
+    'cells' => ['columns' => $kgCols->shown($kgBoth), 'values' => [(int) $kgAlpha->getId() => ['customer_number' => '5001']], 'groups' => [(int) $kgAlpha->getId() => ['VIP · CH-DE', 'KG Premium']]],
+    'actionBase' => '/backend/contact/contact',
+]);
+$kgDefault = $k4R->partial('Backend/ContactController/_row', ['contact' => $kgAlpha, 'links' => $kgLinks, 'definition' => $kgDecl, 'actionBase' => '/backend/contact/contact',
+    'columns' => $kgCols->shown($kgDecl), 'values' => ['customer_number' => '5001'], 'groupCell' => ['VIP', 'KG Premium']]);
+check('KG6 the row with both columns chosen (Telefon hidden): Aktiv · pencil · Name · Kundennr. (right-aligned mono, a label of its search, through the shared partials/contactColumnCells) · Ort · E-Mail · Gruppen («VIP · CH-DE», the paths as the title) — head and row the same seven cells; in the default set neither cell exists',
+    preg_match_all('/class="be-list__cell[ "]/', $kgRow) === 7 && preg_match_all('/class="be-list__col[ "]/', $kgListHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $kgListHtml) === 7
+    && str_contains($kgRow, '<label class="be-list__cell be-list__cell--num be-list__cell--mono" for="contact-find-f_customer_number" data-field="customer_number">5001</label>')
+    && str_contains($kgRow, 'for="contact-find-f_groups" data-priority="3" data-field="groups" title="KG Premium' . "\n" . 'KG Premium › KG Deutschschweiz">VIP · CH-DE</label>')
+    && strpos($kgRow, 'data-field="name"') < strpos($kgRow, 'data-field="customer_number"') && strpos($kgRow, 'data-field="customer_number"') < strpos($kgRow, 'data-field="place"')
+    && strpos($kgRow, 'data-field="email"') < strpos($kgRow, 'data-field="groups"') && !str_contains($kgRow, 'data-field="phone"')
+    && str_contains($kgListHtml, 'name="optional[]" value="f_customer_number"') && str_contains($kgListHtml, 'name="optional[]" value="f_groups"')
+    && !str_contains($kgDefault, 'data-field="customer_number"') && !str_contains($kgDefault, 'data-field="groups"') && preg_match_all('/class="be-list__cell[ "]/', $kgDefault) === 6,
+    $kgRow);
+$kgTraitSrc = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
+$kgEditTpl  = $k4R->partial('Backend/ContactGroupController/edit', ['group' => null, 'draft' => new ContactGroupDraft('X', 0, 'VIP'), 'validator' => new ContactGroupValidator(new ContactGroupDraft('X', 0, 'VIP'), $kgDbTree, null), 'parents' => [], 'path' => '', 'entityCsrf' => '', 'actionBase' => '/backend/contact/contact-group']);
+$kgGHelp    = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactGroupController/list.help.tpl.php');
+$kgCHelp    = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
+check('KG7 the trait reads both columns only while shown (contactRowCells(): the contributed values through columnValues(), the groups through groupIdsByContact()) for the list AND the row answer; the group dialog has «Kürzel» (maxlength 8, the posted value) between Name and the parent, with its help section; the contact list\'s help names the two columns off by default',
+    str_contains($kgTraitSrc, '$this->contacts()->columnValues($shown, $ids)') && str_contains($kgTraitSrc, '$this->contactGroups()->groupIdsByContact($ids)')
+    && str_contains($kgTraitSrc, '$definition->shows(ContactListing::GROUPS)') && substr_count($kgTraitSrc, '$this->contactRowCells(') === 2
+    && str_contains($kgEditTpl, 'name="code" value="VIP" maxlength="8"') && strpos($kgEditTpl, 'name="name"') < strpos($kgEditTpl, 'name="code"') && strpos($kgEditTpl, 'name="code"') < strpos($kgEditTpl, 'name="parent_id"')
+    && str_contains($kgGHelp, '<section data-help-field="code">') && str_contains($kgGHelp, '<h4>Kürzel</h4>')
+    && str_contains($kgCHelp, 'Zwei Spalten sind zuerst aus') && str_contains($kgCHelp, '<strong>Kundennr.</strong>') && str_contains($kgCHelp, 'nach dem <strong>Kürzel</strong>'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

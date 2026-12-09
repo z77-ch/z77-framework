@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Order\Ui;
 
+use Z77\Module\Contact\Columns\ContactColumns;
 use Z77\Module\Order\Entities\OrderPhase;
 use Z77\Module\Order\Entities\OrderStatus;
 use Z77\Module\Order\Repositories\OrderSearch;
@@ -30,6 +31,10 @@ use Z77\Shared\Listing\Parsers;
  * («Zahlung» as `payment`). ONE choice for every tab (Q4): a column hidden in «Fakturiert» is hidden
  * wherever it exists. The controller renders with `ColumnChoice::apply(definition())`; this
  * method stays pure.
+ *
+ * The columns other modules contribute to the lists of contacts (`Contact\Columns\ContactColumns`,
+ * owner 2026-12-09 — «Kundennr.» from module-debtor) stand right after «Kunde», over the order's
+ * customer: off by default, searched and sorted in the database like the others.
  */
 final class OrderListing
 {
@@ -65,7 +70,8 @@ final class OrderListing
         self::VIEW_DELETED   => 'Gelöscht',
     ];
 
-    public static function definition(string $currency, string $view = self::DEFAULT_VIEW): ListDefinition
+    /** @param ContactColumns|null $contactColumns the columns other modules contribute about the customer (null = none) */
+    public static function definition(string $currency, string $view = self::DEFAULT_VIEW, ?ContactColumns $contactColumns = null): ListDefinition
     {
         $columns = self::isSelectable($view) ? [Column::slot('Auswahl')] : [];
         $columns = array_merge($columns, [
@@ -75,6 +81,7 @@ final class OrderListing
             // «Leistung von» IS the delivery date of goods (owner 2026-10-16) — «alle Terminaufträge mit Leistung 11.2026».
             Column::search('f_service', 'Leistung', '7.5rem', 'service', Parsers::dateRange(), priority: '2'),
             Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            ...($contactColumns?->listColumns() ?? []),
             Column::search('f_subject', 'Betreff', 'minmax(8rem, 2fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_status', 'Status', '9rem', null, Parsers::text(), priority: '2'),
             // The booked invoice's number — its own column (owner 2026-10-22), searched and sorted; was a muted add-on of «Zahlung».
@@ -145,8 +152,13 @@ final class OrderListing
     }
 
 
-    /** What the repository is asked for. @param list<OrderStatus> $statuses */
-    public static function search(ListState $state, array $statuses): OrderSearch
+    /**
+     * What the repository is asked for; the contributed customer columns' searches and sort through
+     * $contactColumns (`ContactColumns::search()`).
+     *
+     * @param list<OrderStatus> $statuses
+     */
+    public static function search(ListState $state, array $statuses, ?ContactColumns $contactColumns = null): OrderSearch
     {
         $date    = $state->parsed('f_date');
         $service = $state->parsed('f_service');
@@ -166,6 +178,7 @@ final class OrderListing
             $state->descending,
             $state->parsed('f_invoice'),
             $state->extra('view') === self::VIEW_DELETED,
+            $contactColumns?->search($state),
         );
     }
 }

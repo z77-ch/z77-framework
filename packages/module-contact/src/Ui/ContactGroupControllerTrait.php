@@ -35,8 +35,9 @@ use Z77\Core\DI,
  *   - `actions` — the row's ⋮ as a CONTEXT MENU (backend-screen.md §4, table rule 5c — three
  *     actions): «Bearbeiten», «Untergruppe anlegen», «Löschen …»;
  *   - `add` (`?parent=<id>` starts under that group) / `edit` — the group DIALOG (a modal like the
- *     address types, plan D10): «Name», «Übergeordnete Gruppe» (indented options without the
- *     group's own subtree — another choice MOVES the group with its sub-groups and members);
+ *     address types, plan D10): «Name», «Kürzel» (optional, at most 8 characters, unique — the
+ *     contact list's «Gruppen» shows it, owner 2026-12-09), «Übergeordnete Gruppe» (indented options
+ *     without the group's own subtree — another choice MOVES the group with its sub-groups and members);
  *   - `confirm-delete` / `delete` — the question naming the path and the number of contacts that
  *     lose the group (owner Q1: deleted after the confirmation, the contacts stay); a group with
  *     sub-groups is refused («zuerst … verschieben oder löschen»), the dialog offers no delete.
@@ -150,7 +151,7 @@ trait ContactGroupControllerTrait
         $tree    = $this->contactGroupRepo()->tree();
         $parent  = (int) $request->getGetParameter('parent');
         $draft   = $group !== null
-            ? new ContactGroupDraft($group->getName(), (int) $group->getParentId())
+            ? new ContactGroupDraft($group->getName(), (int) $group->getParentId(), $group->getCode())
             : new ContactGroupDraft(parentId: $tree->find($parent) !== null ? $parent : 0);
         $validator = new ContactGroupValidator($draft, $tree, $group);
 

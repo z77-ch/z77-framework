@@ -610,6 +610,12 @@ packages/module-backend/res/view/templates/
 
 ## known issues
 
+- **FORM-ROW-ERROR-001** — found and fixed 2026-12-09 (owner's screenshot of the journal's one-line
+  entry: the error «1021 Consors DE21 … ist inaktiv.» under «Soll» wrapped word by word inside the
+  8rem column). In a `.be-form__row` a field's error now runs on to the right (`width: max-content`,
+  up to 28rem, above its neighbours' free space) and the field keeps its column (`min-width: 0`).
+  Users: the journal's one-line entry, the DMS edit row. Not seen in a browser yet.
+
 - **SHELL-MOD-PANEL-001** — found and fixed 2026-12-09 (owner's screenshot of the area chooser
   at a larger font: the third column — «Kontakte», «Webseiten» — stuck out of the panel). The panel
   had a fixed `width: 22.5rem`; a long label («Auftragswesen») widened its `1fr` column past it. Now

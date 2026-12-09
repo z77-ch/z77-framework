@@ -42,7 +42,7 @@
  * @var \Z77\Shared\Listing\ListState $state
  * @var \Z77\Shared\Paging\Paging $paging
  * @var array<string, string> $views
- * @var bool $payments  the view «Verbucht»: three more cells per row — «Bezahlt am» (it carries the payment state: empty = offen, a date = bezahlt, a date «· Teil» = teilbezahlt, «gutgeschrieben»), «Zahlbetrag» (money only), «Zahlziel» — and «· Gutschrift <Nr.>» behind the name of an invoice a final credit note was issued against (owner 2026-11-19)
+ * @var bool $payments  the view «Verbucht»: three more cells per row — «Bezahlt am» (it carries the payment state: empty = offen, a date = bezahlt, a date «· Teil» = teilbezahlt, «gutgeschrieben», «abgeschrieben» — since 2026-12-09, a loss among what settled it), «Zahlbetrag» (money only), «Zahlziel» — and «· Gutschrift <Nr.>» behind the name of an invoice a final credit note was issued against (owner 2026-11-19)
  * @var array<int, \Z77\Module\Debtor\Services\PaymentState> $paymentStates  by document id
  * @var array<int, \Z77\Module\Debtor\Repositories\PaymentFacts> $paymentFacts  by document id
  * @var array<string, string> $states  state → German title
@@ -104,12 +104,14 @@ $editableIn = static fn(\Z77\Module\Debtor\Entities\Invoice $d): bool => $d->isD
                         <?php if (!empty($payments)): ?>
                         <?php
                         // «Bezahlt am» carries the payment STATE (owner 2026-11-19): empty = offen, a date = bezahlt,
-                        // a date «· Teil» = teilbezahlt, «gutgeschrieben» = cancelled by credit note, never paid.
+                        // a date «· Teil» = teilbezahlt, «gutgeschrieben» = cancelled by credit note, never paid,
+                        // «abgeschrieben» = settled with a loss (owner 2026-12-09 — before, the date / «bezahlt»).
                         $pay     = $paymentStates[$document->getId()] ?? null;
                         $facts   = $paymentFacts[$document->getId()] ?? null;
                         $paidOn  = (string) $facts?->paidOnLabel();
                         $payCell = match ($pay?->status) {
                             \Z77\Module\Debtor\Services\PaymentState::CREDITED => 'gutgeschrieben',
+                            \Z77\Module\Debtor\Services\PaymentState::WRITTEN_OFF => 'abgeschrieben',
                             \Z77\Module\Debtor\Services\PaymentState::PAID     => $paidOn !== '' ? $paidOn : 'bezahlt',
                             \Z77\Module\Debtor\Services\PaymentState::PARTIAL  => trim($paidOn . ' · Teil', ' ·'),
                             default                                              => '',

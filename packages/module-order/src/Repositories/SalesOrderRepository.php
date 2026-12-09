@@ -92,8 +92,9 @@ class SalesOrderRepository extends DoctrineRepository
     // ── the list (plan §9.3, listing.md) ────────────────────────────────
 
     /**
-     * One page of orders matching $search, sorted by the fixed map, the id breaking every tie.
-     * The ids are chosen in SQL, the entities loaded in one DQL query (the debtor list's model).
+     * One page of orders matching $search, sorted by the fixed map — or by a contributed customer
+     * column (`OrderSearch::$contactColumns`, orders without its value last) — the id breaking every
+     * tie. The ids are chosen in SQL, the entities loaded in one DQL query (the debtor list's model).
      *
      * @return list<SalesOrder>
      */
@@ -102,7 +103,9 @@ class SalesOrderRepository extends DoctrineRepository
         [$where, $params, $types] = $this->searchWhere($search);
         $dir  = $search->descending ? 'DESC' : 'ASC';
         $name = "CASE WHEN c.kind = 'organisation' THEN c.company ELSE CONCAT(c.last_name, ' ', c.first_name) END";
-        $order = match ($search->sort) {
+        // A contributed customer column (null unless the list is sorted by one) wins over the fixed map.
+        $column = $search->contactColumns?->orderBy('c.id', $search->descending);
+        $order = $column !== null ? "{$column}, o.number {$dir}" : match ($search->sort) {
             'date'   => "o.order_date {$dir}, o.number {$dir}",
             'service' => "o.service_from IS NULL, o.service_from {$dir}, o.number {$dir}",   // no date last, either way
             'name'   => "{$name} {$dir}, o.number {$dir}",
@@ -213,6 +216,13 @@ class SalesOrderRepository extends DoctrineRepository
         }
         if ($search->invoiceNumber !== null) {
             $add('i.number = ?', $search->invoiceNumber, ParameterType::INTEGER);
+        }
+        // The columns other modules contribute about the customer (module-contact's ContactColumns) — their SQL over the contact's id.
+        if ($search->contactColumns !== null) {
+            [$columnWhere, $columnParams, $columnTypes] = $search->contactColumns->where('c.id');
+            array_push($where, ...$columnWhere);
+            array_push($params, ...$columnParams);
+            array_push($types, ...$columnTypes);
         }
 
         return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $params, $types];

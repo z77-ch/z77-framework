@@ -6,6 +6,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Services\TemplateRenderer,
+    Z77\Module\Contact\Columns\ContactColumns,
     Z77\Module\Contact\Entities\Address,
     Z77\Module\Contact\Entities\Contact,
     Z77\Module\Contact\Entities\ContactAddress,
@@ -120,6 +121,12 @@ trait ContactControllerTrait
         return ContactRoles::fromModules(DI::getModuleManager());
     }
 
+    /** The list columns other modules contribute («Kundennr.» …) — empty when no installed module registers one. */
+    private function contactColumns(): ContactColumns
+    {
+        return ContactColumns::fromModules(DI::getModuleManager());
+    }
+
     // ── list ─────────────────────────────────────────────────────────────
 
     /**
@@ -131,17 +138,20 @@ trait ContactControllerTrait
      * chosen group's subtree ({@see ContactListing::groupIds()}). «Gruppe ▾» only while a group
      * exists. The definition is the user's chosen one («Spalten», table rule 7,
      * `ColumnChoice::apply()`, list-columns-bauplan C4) — for the request, the search and the rows.
+     * The two columns off by default (owner 2026-12-09) — the contributed ones ({@see ContactColumns})
+     * and «Gruppen» — are read for the page only while shown ({@see contactRowCells()}).
      */
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
         $fetch      = ListDefinition::isFetch($request);
         $roles      = $this->listingRoles();
-        $definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles)));
+        $columns    = $this->contactColumns();
+        $definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles), $columns));
         $state      = $definition->readRequest($request);
         [$only, $except] = self::roleFilterIds($state->extra('role'), $roles);
         $tree       = $this->contactGroups()->tree();
-        $search     = ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree));
+        $search     = ContactListing::search($state, $only, $except, ContactListing::groupIds($state, $tree), $columns);
         $total      = $this->contacts()->countBySearch($search);
         $paging     = $state->paging($total);
         $contacts   = $total === 0 ? [] : $this->contacts()->findBySearch($search, $paging->offset(), $paging->pageSize);
@@ -154,6 +164,7 @@ trait ContactControllerTrait
         $response = $this->html([
             'contacts'       => $contacts,
             'linksByContact' => $this->contactAddresses()->findForContacts($contacts),
+            'cells'          => $this->contactRowCells($contacts, $definition, $columns, $tree),
             'definition'     => $definition,
             'state'          => $state,
             'paging'         => $paging,
@@ -822,16 +833,49 @@ trait ContactControllerTrait
 
     /**
      * The contact's list row, rendered by the list's own partial — with the user's chosen columns
-     * («Spalten», `ColumnChoice::apply()`), or the row would carry more cells than the head.
+     * («Spalten», `ColumnChoice::apply()`, the contributed columns declared as in the list), or the
+     * row would carry more cells than the head.
      */
     private function contactRowHtml(Contact $contact): string
     {
+        $columns    = $this->contactColumns();
+        $definition = ColumnChoice::apply(ContactListing::definition([], $columns));
+        $cells      = $this->contactRowCells([$contact], $definition, $columns, null);
+
         return (new TemplateRenderer(self::CONTACT_NS))->partial('Backend/ContactController/_row', [
             'contact'    => $contact,
             'links'      => $this->contactAddresses()->findByContact($contact),
-            'definition' => ColumnChoice::apply(ContactListing::definition()),
+            'columns'    => $cells['columns'],
+            'values'     => $cells['values'][(int) $contact->getId()] ?? [],
+            'groupCell'  => $cells['groups'][(int) $contact->getId()] ?? ['', ''],
+            'definition' => $definition,
             'actionBase' => $this->contactListBase(),
         ]);
+    }
+
+    /**
+     * What the rows of $contacts need for the two columns off by default (owner 2026-12-09), read
+     * only while $definition shows them — ONE query each for the page: the contributed columns
+     * (`columns` id → column, `values` contact id → id → text, `ContactRepository::columnValues()`)
+     * and «Gruppen» (`groups` contact id → [text, title], {@see ContactListing::groupCell()}; the
+     * tree is read here when the caller has none).
+     *
+     * @param list<Contact> $contacts
+     * @return array{columns: array<string, \Z77\Module\Contact\Columns\ContactColumnInterface>, values: array<int, array<string, string>>, groups: array<int, array{0: string, 1: string}>}
+     */
+    private function contactRowCells(array $contacts, ListDefinition $definition, ContactColumns $columns, ?ContactGroupTree $tree): array
+    {
+        $ids    = array_map(static fn(Contact $c): int => (int) $c->getId(), $contacts);
+        $shown  = $columns->shown($definition);
+        $groups = [];
+        if ($ids !== [] && $definition->shows(ContactListing::GROUPS)) {
+            $tree ??= $this->contactGroups()->tree();
+            foreach ($this->contactGroups()->groupIdsByContact($ids) as $contactId => $groupIds) {
+                $groups[$contactId] = ContactListing::groupCell($groupIds, $tree);
+            }
+        }
+
+        return ['columns' => $shown, 'values' => $this->contacts()->columnValues($shown, $ids), 'groups' => $groups];
     }
 
     /**

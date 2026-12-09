@@ -262,6 +262,7 @@ Tested in `tests/project-health.php` (M8–M16c, M24 — adjusted unrun 2026-11-
 - Deferred (owner 2026-09-23): a default tax code (wdv `vatDefaultAcronym`) returns with an EXPAND migration (`default_tax_code VARCHAR(8)`, a `module-vat` dependency) once articles or a shop READ it.
 - Deferred: creditor accounts (wdv `creditor*`) arrive with module-creditor, which is part of 2.0.0 (2026-11-15: stage 1a, the creditor master data — its `payable` key comes with the creditor journal, `creditor-module-bauplan.md`); `balanceGainLoss` / `foreignCurrencyGainLoss` only with foreign currencies (not planned).
 - Not planned: multi-mandator (E1) — see the rule.
+- **MANDATOR-LOGO-EMAIL-001 — the e-mail logo box is too small for a wide word mark** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). `LogoImage::variant()` scales the `email` use into `LogoImage::SCREEN_BOX` (200×120) and the mail shows it at half size, so a wide word mark (400×45 source) appears about 100×12 px. A separate / larger e-mail logo box would help. Undecided — owner's call.
 
 ## see also
 

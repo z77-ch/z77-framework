@@ -10,7 +10,7 @@ use Z77\Shared\Money\Money;
 /**
  * The READ PORT through which a source asks the receivables side how far its booked documents
  * are settled (ADR-040 decision 6, plan §7): an order's list and window show «offen /
- * teilbezahlt / bezahlt / gutgeschrieben» without debtor ever calling the source and without
+ * teilbezahlt / bezahlt / gutgeschrieben / abgeschrieben» (the last since 2026-12-09) without debtor ever calling the source and without
  * «bezahlt» becoming a status of the source (owner 2026-10-14, O1).
  *
  * ONE query for a whole page of ids (`InvoiceRepository::settlementFiguresOf()`, the
@@ -36,6 +36,7 @@ final class PaymentStates
                 Money::fromDecimal($f['gross'], $f['currency']),
                 Money::fromDecimal($f['credited'], $f['currency']),
                 Money::fromDecimal($f['allocated'], $f['currency']),
+                Money::fromDecimal($f['loss'], $f['currency']),
             );
         }
 

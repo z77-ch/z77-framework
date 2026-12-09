@@ -2,12 +2,18 @@
 
 namespace Z77\Module\Order\Repositories;
 
+use Z77\Module\Contact\Columns\ContactColumnSearch;
+
 /**
  * What the order list asks the database for (plan §9.3): the status CODES of the chosen view tab
  * (derived from the PHASES and a searched status label by the screen — `Ui\OrderListing::codesOf()`, so a new status
  * lands in a tab without code; null = every order, «Alle») and the column criteria, AND-ed. Every
  * value is bound; the sort key selects from a fixed map ({@see SalesOrderRepository::search()}),
  * never from input. Plain data.
+ *
+ * The columns other modules contribute about the customer (owner 2026-12-09, «Kundennr.») arrive as
+ * `$contactColumns` (module-contact's {@see ContactColumnSearch}): their searches, and the sort when
+ * the list is sorted by one of them — the only sort besides {@see SORTS} accepted.
  */
 final class OrderSearch
 {
@@ -29,8 +35,9 @@ final class OrderSearch
         public readonly ?int $invoiceNumber = null,
         // true = the DELETED orders only (the tab «Gelöscht», ADR-054 decision 14); false = every list hides them.
         public readonly bool $deleted = false,   // the booked invoice's number (owner 2026-10-22: its own column)
+        public readonly ?ContactColumnSearch $contactColumns = null,
     ) {
-        if (!in_array($sort, self::SORTS, true)) {
+        if (!in_array($sort, self::SORTS, true) && !($contactColumns?->sorts($sort) ?? false)) {
             throw new \InvalidArgumentException("Unknown order sort '{$sort}'");
         }
     }

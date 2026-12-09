@@ -2746,8 +2746,9 @@ check('S13 a FETCH of the journal (core.js «fetch regions»: sort, page, search
     && !str_contains($html, 'id="journal-capture"'));
 [$h, $html] = $listOf(['year' => '2032-33', 'date' => '2032-11-20']);
 $first = $h->context['rows'][0]['entry'];
-check('S14 the state icon is a link: an editable entry opens its edit page', $h->context['rows'][0]['state'] === 'editable'
-    && str_contains($html, 'class="be-list__cell be-list__state be-list__state--editable" href="/backend/finance/journal/edit?id=' . $first->getId() . '" data-window-open="/backend/finance/journal/edit?id=' . $first->getId() . '"'));
+check('S14 the state icon is a link: an editable entry opens the entry window too, «Bearbeiten» is there (owner 2026-12-09)', $h->context['rows'][0]['state'] === 'editable'
+    && str_contains($html, 'class="be-list__cell be-list__state be-list__state--editable" href="/backend/finance/journal/detail?id=' . $first->getId() . '" data-window-open="/backend/finance/journal/detail?id=' . $first->getId() . '"')
+    && !str_contains($html, 'data-window-open="/backend/finance/journal/edit?id='));
 $coreJs = file_get_contents(__DIR__ . '/../packages/kernel/shared/res/assets/js/core.js');
 check('S15 the fetch region is the shared core.js contract (module-agnostic): links and GET forms inside [data-fetch-region] reload it, the address follows',
     str_contains($coreJs, "a[data-fetch-region-link]") && str_contains($coreJs, "form[data-fetch-region-form]") && str_contains($coreJs, 'history.replaceState')

@@ -12,6 +12,8 @@
  *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column
  *     choice («Spalten», table rule 7); `$definition` is the chosen one (`ColumnChoice::apply()`);
  *     the leading cells, «Nr.» and «Kunde» are fixed;
+ *   - after «Kunde» the columns other modules contribute about the customer («Kundennr.», owner
+ *     2026-12-09) — module-contact's shared `partials/contactColumnCells` over the SHOWN ones;
  *   - Betrag: the gross total the last save stored from debtor's preview (D11), «–» when the
  *     preview refused the order as it stood;
  *   - Rechnung: the booked invoice's number, its own column (searched, sorted — owner 2026-10-22)
@@ -22,6 +24,8 @@
  * @var \Z77\Module\Order\Entities\SalesOrder $order
  * @var \Z77\Module\Order\Entities\OrderStatus|null $status  null = the code is missing from the master data
  * @var \Z77\Module\Debtor\Services\PaymentState|null $payment
+ * @var array<string, \Z77\Module\Contact\Columns\ContactColumnInterface> $contactColumns  the shown contributed customer columns
+ * @var array<string, string> $customerValues  column id → the customer's text
  * @var string $view
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var string $actionBase
@@ -52,6 +56,7 @@ $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'ba
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_service')) ?>" data-priority="2"<?= $order->getServiceTo() !== null ? ' title="bis ' . e($order->getServiceTo()->format('d.m.Y')) . '"' : '' ?>><?= $order->getServiceFrom() !== null ? e($order->getServiceFrom()->format('d.m.Y')) . ($order->getServiceTo() !== null ? ' …' : '') : '' ?></label>
                         <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e($order->getContact()->displayName()) ?></label>
+                        <?= $this->partial('partials/contactColumnCells', ['definition' => $definition, 'columns' => $contactColumns ?? [], 'values' => $customerValues ?? []], 'Z77\\Module\\Contact') ?>
                         <?php if ($definition->shows('f_subject')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-priority="2"><?= e($order->getSubject()) ?></label>
                         <?php endif; ?>

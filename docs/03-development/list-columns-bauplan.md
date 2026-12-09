@@ -564,7 +564,9 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   sentence to the list's help, the explanation lives once in `Guide/lists.help`.
 
 **Not in this plan:** column order and width per user; optional columns that are OFF by default
-(the storage would need a second «shown» list — added when the first such column exists); an
+(the storage would need a second «shown» list — added when the first such column exists; built
+2026-12-09 with the contact list's «Gruppen» and «Kundennr.»: `Column::$offByDefault`,
+`list_columns_shown` — `listing.md`); an
 installation-wide default set chosen by an admin; a choice per device.
 
 ## 10. Self-review against the code (2026-12-08)
