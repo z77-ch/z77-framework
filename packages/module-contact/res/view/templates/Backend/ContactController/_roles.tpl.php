@@ -13,7 +13,9 @@
  * muted — ONLY for a role that is on (stored), its facts; no «what you will get» sentence
  * (View 4 / View 7) — · the role's link (`linkUrl`, still `data-fetch-get` until ui-patterns K6,
  * which makes it a window above the dialog). The switch is NEVER locked (Q1): what the role
- * refuses is said at the save, under its line (`error`).
+ * refuses is said at the save, under its line (`error`). The LINK waits while the contact form
+ * (`formId`) holds unsaved changes (`data-dirty-locks`, core.js «dirty forms», owner 2026-12-08
+ * D3): its answer replaces the dialog in the shared popup and would drop them without a question.
  *
  * An «off» whose state names `offConfirm` is asked at the save (the trait's `rolePlan()`):
  * nothing is saved, the dialog comes back with the question and the tick
@@ -23,8 +25,11 @@
  * @var int|null $contactId  null = «Kontakt anlegen»
  * @var list<array{key: string, label: string, state: \Z77\Module\Contact\Roles\ContactRoleState, on: bool, error: string, ask: bool, confirmed: bool}> $roles
  * @var string $actionBase  URL root of THIS mount (the role links carry their own URL)
+ * @var string $formId  the id of the contact form the links wait for ('' = none)
  */
-$isNew = $contactId === null;
+$isNew  = $contactId === null;
+$formId = (string) ($formId ?? '');
+$locks  = $formId === '' ? '' : ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e('Erst speichern — der Dialog würde ersetzt, die Änderungen gingen verloren') . '"';
 if ($roles === []) {
     return;
 }
@@ -45,7 +50,7 @@ if ($roles === []) {
             <small class="be-form__fact"><?= e($state->summary) ?></small>
             <?php endif; ?>
             <?php if (!$isNew && $state->linkUrl !== ''): ?>
-            <button type="button" class="be-btn be-btn--ghost be-btn--sm" data-fetch-get="<?= e($state->linkUrl) ?>"><?= e($state->linkLabel !== '' ? $state->linkLabel : $role['label'] . ' bearbeiten …') ?></button>
+            <button type="button" class="be-btn be-btn--ghost be-btn--sm" data-fetch-get="<?= e($state->linkUrl) ?>"<?= $locks ?>><?= e($state->linkLabel !== '' ? $state->linkLabel : $role['label'] . ' bearbeiten …') ?></button>
             <?php endif; ?>
         </div>
         <?php if ($role['error'] !== ''): ?>

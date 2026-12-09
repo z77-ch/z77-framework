@@ -108,6 +108,54 @@ final class DunningMails
     }
 
     /**
+     * Queues one mail per notice of $notices into ONE outbox batch — «Per E-Mail senden …» for the
+     * notices ticked in «Gemahnt» (F3, owner 2026-12-09). A notice without a deliverable address is
+     * SKIPPED, never a failure; the caller has judged the rest (still open, not covered).
+     *
+     * @param list<DunningNotice> $notices
+     * @return array{queued: list<DunningNotice>, skipped: list<DunningNotice>, batch: string}
+     * @throws \Z77\Module\Mailing\Outbox\InvalidOutboxMailException
+     * @throws \RuntimeException the outbox is not installed
+     */
+    public function queueAll(array $notices, string $actor, SenderIdentity $sender, ?int $userId = null): array
+    {
+        $queued  = array_values(array_filter($notices, static fn(DunningNotice $n) => self::skipReason($n) === null));
+        $skipped = array_values(array_filter($notices, static fn(DunningNotice $n) => self::skipReason($n) !== null));
+        $batch   = $queued === [] ? '' : $this->mailer->queue(array_map(fn(DunningNotice $n) => $this->documentMail($n), $queued), $actor, $sender, $userId);
+
+        return ['queued' => $queued, 'skipped' => $skipped, 'batch' => $batch];
+    }
+
+    /**
+     * The column «Versand» of «Gemahnt» in a few words, from the notice's outbox rows (oldest first)
+     * and the billing e-mail on its invoice: «gesendet 20.11.2026», «im Postausgang»,
+     * «fehlgeschlagen», «nicht gesendet» (the newest mail that covers the notice first) — or, while nothing was queued, the address problem
+     * («keine E-Mail-Adresse», «E-Mail-Adresse ungültig»). The second value is the full line of the
+     * newest mail for the tooltip ('' when none).
+     *
+     * @param list<array<string, mixed>> $deliveries
+     * @return array{0: string, 1: string}
+     */
+    public static function shippingState(array $deliveries, string $email): array
+    {
+        if ($deliveries === []) {
+            return [DocumentMailer::addressProblem($email) ?? 'nicht gesendet', ''];
+        }
+        // The newest mail that COVERS the notice wins (one sent before a failed resend still went out).
+        $covering = array_values(array_filter($deliveries, static fn(array $d) => in_array($d['state'] ?? '', DocumentMailer::COVERING_STATES, true)));
+        $last     = $covering !== [] ? $covering[count($covering) - 1] : $deliveries[count($deliveries) - 1];
+        $state = (string) ($last['state'] ?? '');
+        $text  = match (true) {
+            $state === 'sent'                                               => 'gesendet' . (($last['sent_at'] ?? null) instanceof \DateTimeImmutable ? ' ' . $last['sent_at']->format('d.m.Y') : ''),
+            in_array($state, DocumentMailer::WAITING_STATES, true)          => 'im Postausgang',
+            $state === 'failed'                                             => 'fehlgeschlagen',
+            default                                                         => 'nicht gesendet',
+        };
+
+        return [$text, DocumentMailer::deliveryLine($last)];
+    }
+
+    /**
      * @param list<int> $noticeIds
      * @return array<int, list<array<string, mixed>>>
      */

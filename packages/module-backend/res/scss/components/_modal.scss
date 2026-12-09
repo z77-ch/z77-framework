@@ -101,7 +101,9 @@
 .be-modal__close:hover,
 .be-modal__fullscreen:hover,
 .be-modal__help:hover {
-    background: var(--be-line);
+    // The soft accent like the help panel's buttons — not the line colour: in Schwarz-Weiss the
+    // line is black like the glyph, the × vanished on hover (MODAL-CLOSE-HOVER-001, owner 2026-12-09).
+    background: var(--be-accent-soft);
     color:      var(--be-text);
 }
 // The ringed «?» of the shell's help trigger (`_help-host.scss`), in the dialog's corner.

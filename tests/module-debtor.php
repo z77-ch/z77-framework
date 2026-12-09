@@ -892,7 +892,20 @@ check('D28 a payment target\'s code is immutable too', throws(fn() => (new Debto
 
 echo "D. … deactivating a row that has BECOME invalid (review 2026-09-22)\n";
 $em5b = $wireDi();
-(new AccountService($em5b))->setActive($em5b->getRepository(Account::class)->findOneBy(['number' => '1020']), false);
+// Owner decision 2026-12-09 («Weg 2»): the account of an ACTIVE payment target and the six debtor
+// accounts on the mandator cannot be switched off — debtor names them under `requiredAccounts`.
+$d28bLocks = (new AccountService($em5b))->activeLocks();
+$d28bIdOf  = fn(string $number): int => (int) $em5b->getRepository(Account::class)->findOneBy(['number' => $number])?->getId();
+$e = caught(fn() => (new AccountService($em5b))->setActive($em5b->getRepository(Account::class)->findOneBy(['number' => '1020']), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('D28b «Debitoren» locks the switch «Aktiv» (owner 2026-12-09, Weg 2): activeLocks() names 1020 (the active payment targets) and 1100, 3800, 3805, 3809, 6940, 6950 (the mandator); switching 1020 off is refused with the German sentence, the row stays active',
+    $e?->getMessage() === 'Das Konto 1020 wird von «' . ($d28bLocks[$d28bIdOf('1020')] ?? '?') . '» gebraucht — es kann nicht ausgeschaltet werden.'
+    && str_contains($d28bLocks[$d28bIdOf('1020')] ?? '', 'Debitoren')
+    && array_filter(['1100', '3800', '3805', '3809', '6940', '6950'], fn(string $n): bool => !str_contains($d28bLocks[$d28bIdOf($n)] ?? '', 'Debitoren')) === []
+    && (int) $db->fetchOne("SELECT active FROM account WHERE number = '1020'") === 1,
+    json_encode([$e?->getMessage(), $d28bLocks]));
+// The case below (an account gone inactive UNDER an active payment target) can no longer be made
+// through AccountService — written past it, as a chart from before the rule would hold it.
+$db->executeStatement("UPDATE account SET active = 0 WHERE number = '1020'");
 $em5b = $wireDi();
 $brokenTarget = $em5b->getRepository(PaymentTarget::class)->findByCode('bank');
 check('D29 the target is now invalid — its ledger account went inactive in the bookkeeping',
@@ -1227,7 +1240,9 @@ check('H10b … status() reports it while the other keys still answer', (new Deb
 // reader must still refuse at the point of use (E2: never a silent substitute).
 $db->executeStatement("UPDATE mandator SET account_receivable = '100', account_discount = '9999999', account_loss = '1000'");
 $emH = $wireDi();
-(new AccountService($emH))->setActive($emH->getRepository(Account::class)->findOneBy(['number' => '1000']), false);
+// Past AccountService as well: 1000 is the mandator's loss account now, and a debtor account cannot
+// be switched off through the service (owner decision 2026-12-09, «Weg 2» — D28b).
+$db->executeStatement("UPDATE account SET active = 0 WHERE number = '1000'");
 $emH      = $wireDi();
 $settings = new DebtorAccounts($emH);
 $e = caught(fn() => $settings->postableNumber('receivable'), AccountNotConfiguredException::class);
@@ -1338,7 +1353,7 @@ check('I5m the three master-data fragments carry an add action and an active swi
 
 $templateDir = $package . '/res/view/templates/Backend';
 $templates   = glob($templateDir . '/*/*.tpl.php');
-check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one; the open-item row ⋮ `DebtorController/actions` (table rule 5c, 2026-12-08) one', count($templates) === 72, count($templates));
+check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one; the open-item row ⋮ `DebtorController/actions` (table rule 5c, 2026-12-08) one; the dunning screen in three tabs (owner 2026-12-09, F1–F11: the toolbar `toolbar`, the tab lists `_due` · `_dunned` · `_settled`, the confirmation of the ticked notices `confirmNoticesMail`) five', count($templates) === 77, count($templates));
 check('I6b the master-data rows are ONE partial each, rendered by the list and answered in place (replaceRow / insertRow, DEBTOR-WIN-003) — no `reload` left for a one-row save or switch of terms, targets or debtors',
     array_reduce([['PaymentTerms', 'paymentTerms'], ['PaymentTarget', 'paymentTarget'], ['DebtorProfile', 'debtorContact']], fn($ok, $p) => $ok
         && str_contains(file_get_contents($templateDir . '/' . $p[0] . 'Controller/listAction.tpl.php'), "partial('Backend/" . $p[0] . "Controller/_row'")
@@ -1414,8 +1429,8 @@ check('I15 no module-debtor class touches $_POST / $_GET / $_SERVER (Rule 4)',
     array_reduce($sources, fn($ok, $f) => $ok && !preg_match('/\$_(POST|GET|SERVER|REQUEST)\b/', file_get_contents($f)), true));
 $namingFinancial = array_map('basename', array_filter($sources, fn($f) => str_contains(file_get_contents($f), 'Module\\\\Financial') || str_contains(file_get_contents($f), 'Module\\Financial')));
 sort($namingFinancial);
-check('I16 exactly SEVEN classes name module-financial — the port adapter (ADR-040 decision 5), since 2026-10-13 the subledger reconciliation financial asks at the close, since 2026-11-17 the hint for its bank account window (ADR-060 decision 3) and the answer to its bank check (ADR-061 stage C4, `DebtorBankEntryOwner`), since 2026-11-18 the claim on the QR collective credit (`CollectiveCreditBankClaim`, `bankMovementClaims`) — the four latter are registry classes financial asks, loaded only when it is installed — and the link to the camt.053 (ADR-061 stage C3b, `BankEntryLinkService`, asked only after `installed()`), and since 2026-11-20 the answer to its `entryDocuments` registry (`DebtorEntryDocuments`, FIN-DOC-001 — the invoice PDF of a journal entry, a registry class too); the soft account check lives in module-mandator since E2',
-    $namingFinancial === ['BankEntryLinkService.php', 'CollectiveCreditBankClaim.php', 'DebtorBankEntryOwner.php', 'DebtorEntryDocuments.php', 'LedgerAccountingGateway.php', 'PaymentTargetBankAccountHint.php', 'ReceivablesReconciliation.php'] && !is_file($package . '/src/Services/LedgerAccountCheck.php'));
+check('I16 exactly EIGHT classes name module-financial — the port adapter (ADR-040 decision 5), since 2026-10-13 the subledger reconciliation financial asks at the close, since 2026-11-17 the hint for its bank account window (ADR-060 decision 3) and the answer to its bank check (ADR-061 stage C4, `DebtorBankEntryOwner`), since 2026-11-18 the claim on the QR collective credit (`CollectiveCreditBankClaim`, `bankMovementClaims`) — the four latter are registry classes financial asks, loaded only when it is installed — and the link to the camt.053 (ADR-061 stage C3b, `BankEntryLinkService`, asked only after `installed()`), and since 2026-11-20 the answer to its `entryDocuments` registry (`DebtorEntryDocuments`, FIN-DOC-001 — the invoice PDF of a journal entry, a registry class too), and since 2026-12-09 the accounts it needs firmly (`DebtorRequiredAccounts`, `requiredAccounts` — a registry class financial asks); the soft account check lives in module-mandator since E2',
+    $namingFinancial === ['BankEntryLinkService.php', 'CollectiveCreditBankClaim.php', 'DebtorBankEntryOwner.php', 'DebtorEntryDocuments.php', 'DebtorRequiredAccounts.php', 'LedgerAccountingGateway.php', 'PaymentTargetBankAccountHint.php', 'ReceivablesReconciliation.php'] && !is_file($package . '/src/Services/LedgerAccountCheck.php'));
 
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -3960,6 +3975,7 @@ $dunHost = function () {
         use \Z77\Module\Debtor\Ui\DunningControllerTrait { listAction as public; runAction as public; noticePdfAction as public; }
         public array $context = [];
         public object $messageService;
+        public object $layoutManager;
         public object $help;
         public ?string $redirectedTo = null;
         public array $bytes = [];
@@ -3972,6 +3988,11 @@ $dunHost = function () {
             ]]);
             (new \ReflectionProperty(\Z77\Shared\Entities\BackendUser::class, 'id'))->setValue($this->mailUser, 42);
             $this->help = new \Z77\Core\Services\HelpService();
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function removeSection(string $s): void { unset($this->sections[$s]); }
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
             $this->messageService = new class {
                 public array $flashes = [];
                 public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
@@ -3990,22 +4011,61 @@ $service($wireDi())->finalize([$at($invF->getId())]);
 $useRequest(['as_of' => '2026-08-12']);
 $host = $dunHost();
 $host->listAction();
-$listHtml = $renderer->partial('Backend/DunningController/listAction', $host->context);
-check('T11 the list as of 12.8.: the due invoice with its checkbox, open amount and next level; the runs so far with their notices and the row ⋮ (notice-actions: «PDF öffnen», «Per E-Mail senden …» — owner 2026-11-13)',
-    in_array($invF->getId(), $dueIds($host->context['due']), true) && str_contains($listHtml, 'name="doc[]" value="' . $invF->getId() . '"') && str_contains($listHtml, 'Zahlungserinnerung')
-    && str_contains($listHtml, 'Mahnlauf starten') && str_contains($listHtml, 'data-menu-open="/backend/finance/dunning/notice-actions?id=' . $n2->getId() . '"') && str_contains($listHtml, 'data-dunning-notice=')
-    && preg_match('/class="z77-form-actions">.*?be-btn--confirm.*?Mahnlauf starten/s', $listHtml) === 1 && !str_contains($listHtml, 'data-selection-bar=')
-    && strpos($listHtml, 'Mahnlauf starten</span>') < strpos($listHtml, 'data-due-invoice=') && !str_contains(file_get_contents($package . '/src/Ui/DunningControllerTrait.php'), "'hc1'"));
+$listHtml   = $renderer->partial('Backend/DunningController/listAction', $host->context);
+$dunToolbar = $renderSlot($host, 'hc2');
+check('T11 «Fällig» as of 12.8. (owner 2026-12-09, F1/F8/F10): the screen opens on «Fällig»; the due invoice pre-ticked for the form #dunning-run, its lock opening the invoice WINDOW, «Zahlungserinnerung» as the next level; «Mahnlauf starten» green in the selection bar ABOVE the list with its fact line; «Spalten» but NO column search (the named exception); the action cell (hc1) stays empty',
+    $host->context['view'] === 'due' && in_array($invF->getId(), $dueIds($host->context['due']), true)
+    && str_contains($listHtml, 'name="doc[]" form="dunning-run" value="' . $invF->getId() . '" checked')
+    && str_contains($listHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invF->getId() . '"') && str_contains($listHtml, 'Zahlungserinnerung')
+    && preg_match('/class="z77-form-actions">.*?be-btn--confirm.*?Mahnlauf starten.*?datiert auf den 12\.08\.2026/s', $listHtml) === 1 && !str_contains($listHtml, 'data-selection-bar=')
+    && strpos($listHtml, 'Mahnlauf starten</span>') < strpos($listHtml, 'data-due-invoice=') && str_contains($listHtml, 'be-list__columns') && !str_contains($listHtml, 'role="search"')
+    && !isset($host->layoutManager->sections['hc1']) && !str_contains(file_get_contents($package . '/src/Ui/DunningControllerTrait.php'), "'hc1'"),
+    strip_tags($listHtml));
+check('T11a the toolbar (hc2, F1/F8): the tabs «Fällig · Gemahnt · Erledigt» in this order, «Fällig» active, a count on «Fällig» (the due list shown) and on «Gemahnt», none on «Erledigt»; then «Stichtag» (the day shown) with «Anzeigen» — no filter of the other tabs',
+    ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/DunningController/toolbar']
+    && preg_match('/class="be-viewtabs__tab is-active"[^>]*>Fällig<span class="be-viewtabs__count">' . count($host->context['due']) . '<\/span><\/a>.*?>Gemahnt<span class="be-viewtabs__count">\d+<\/span><\/a>.*?>Erledigt<\/a>/s', $dunToolbar) === 1
+    && substr_count($dunToolbar, 'be-viewtabs__count') === 2
+    && str_contains($dunToolbar, '<label for="dunning-as-of">Stichtag</label>') && str_contains($dunToolbar, 'name="as_of" value="2026-08-12"') && str_contains($dunToolbar, '>Anzeigen</button>')
+    && !str_contains($dunToolbar, '-filter"'),
+    strip_tags($dunToolbar));
 $dunListHelp = $renderer->partial('Backend/DunningController/list.help', []);
-check('T11b the list\'s help (HELP-003): attached with `toolbar: true` («Hilfe» at the right end of the toolbar); the due list, «Mahnlauf starten», the runs with their PDF; one field section — «Stichtag» (`as_of`), the field the list carries',
+check('T11b the list\'s help (HELP-003, D7): attached with `toolbar: true`; one section per tab — «Fällig», «Gemahnt», «Erledigt» —, «Mahnlauf starten», «Per E-Mail senden …» for the ticked notices, the ⋮ with «Mahnung als PDF öffnen», «letzte Stufe», the three ways of «Erledigt»; one field section — «Stichtag» (`as_of`), the field the toolbar carries',
     $listHelp($host, 'DunningController', 'Hilfe: Mahnungen')
-    && str_contains($dunListHelp, 'Mahnlauf starten') && str_contains($dunListHelp, '<strong>PDF öffnen</strong>') && str_contains($dunListHelp, '<strong>Per E-Mail senden …</strong>')
-    && preg_match_all('/<section data-help-field="([a-z_]+)">/', $dunListHelp, $mDF) === 1 && $mDF[1] === ['as_of'] && str_contains($listHtml, 'name="as_of" value="2026-08-12"'));
+    && array_filter(['Fällig', 'Mahnlauf starten', 'Gemahnt', 'Per E-Mail senden …', 'Erledigt'], fn($h) => !str_contains($dunListHelp, '<h4>' . $h . '</h4>')) === []
+    && str_contains($dunListHelp, '<strong>Mahnung als PDF öffnen</strong>') && str_contains($dunListHelp, '<strong>letzte Stufe</strong>')
+    && array_filter(['bezahlt', 'gutgeschrieben', 'abgeschrieben'], fn($w) => !str_contains($dunListHelp, '<strong>' . $w . '</strong>')) === []
+    && preg_match_all('/<section data-help-field="([a-z_]+)">/', $dunListHelp, $mDF) === 1 && $mDF[1] === ['as_of'] && str_contains($dunToolbar, 'data-help-key="as_of"'));
+$useRequest([], ['as_of' => '2026-08-12', 'doc' => []]);
+$host = $dunHost();
+$host->runAction();
+$dunRefusedTo    = $host->redirectedTo;
+$dunRefusedFlash = $host->messageService->flashes[0] ?? [];
 $useRequest([], ['as_of' => '2026-08-12', 'doc' => [(string) $invF->getId()]]);
 $host = $dunHost();
 $host->runAction();
-check('T12 «Mahnlauf starten» through the host: the run, the flash with the counts, the redirect to the list as of the day', $host->redirectedTo === '/backend/finance/dunning/list?as_of=2026-08-12' && ($host->messageService->flashes[0][0] ?? '') === 'success'
-    && str_contains($host->messageService->flashes[0][1], '1 Mahnungen') && count($dun($wireDi())->noticesOf($readInvoice($invF->getId()))) === 1);
+$runF = (int) $db->fetchOne('SELECT run_id FROM dunning_notice WHERE invoice_id = ? ORDER BY id DESC LIMIT 1', [$invF->getId()]);
+check('T12 «Mahnlauf starten» through the host (F4): the run, the flash with the counts, the redirect to «Gemahnt» FILTERED on the new run; a refused run (nothing ticked) goes back to «Fällig» as of the day with the reason',
+    $host->redirectedTo === '/backend/finance/dunning/list?view=dunned&run=' . $runF && ($host->messageService->flashes[0][0] ?? '') === 'success'
+    && str_contains($host->messageService->flashes[0][1], '1 Mahnungen') && count($dun($wireDi())->noticesOf($readInvoice($invF->getId()))) === 1
+    && $dunRefusedTo === '/backend/finance/dunning/list?as_of=2026-08-12' && ($dunRefusedFlash[0] ?? '') === 'error' && str_starts_with($dunRefusedFlash[1] ?? '', 'Kein Mahnlauf — '),
+    json_encode([$host->redirectedTo, $runF, $dunRefusedTo, $dunRefusedFlash], JSON_UNESCAPED_UNICODE));
+$useRequest(['view' => 'dunned', 'run' => (string) $runF]);
+$host = $dunHost();
+$host->listAction();
+$dunnedHtml = $renderer->partial('Backend/DunningController/listAction', $host->context);
+$dunToolbar = $renderSlot($host, 'hc2');
+$rowF       = array_values(array_filter($host->context['rows'], fn($r) => $r->id === $invF->getId()))[0] ?? null;
+check('T12a … the target of that redirect, «Gemahnt» filtered on the run (F4, F9, F10): one row per dunned invoice with its LATEST notice — the level, the notice date as a column, the open amount TODAY, «nächste Stufe» —, the row ⋮ (notice-actions), the column search, «Spalten»; the toolbar: «Gemahnt» active, the filters «Mahnlauf» and «Stufe», no «Stichtag»; without the outbox no «Versand» filter and no selection',
+    $host->context['view'] === 'dunned' && array_map(fn($r) => $r->id, $host->context['rows']) === [$invF->getId()] && $rowF !== null
+    && $rowF->levelCode === 'reminder' && $rowF->runId === $runF && $rowF->runDate->format('Y-m-d') === '2026-08-12'
+    && $rowF->open->toDecimal() === $service($wireDi())->openAmount($readInvoice($invF->getId()))->toDecimal() && ($host->context['outlook'][$invF->getId()] ?? '') === '1. Mahnung fällig'
+    && str_contains($dunnedHtml, 'data-dunning-notice="' . $rowF->noticeId . '" data-dunned-invoice="' . $invF->getId() . '"')
+    && str_contains($dunnedHtml, 'data-menu-open="/backend/finance/dunning/notice-actions?id=' . $rowF->noticeId . '"')
+    && str_contains($dunnedHtml, '>12.08.2026</label>') && str_contains($dunnedHtml, 'role="search"') && str_contains($dunnedHtml, 'be-list__columns')
+    && !str_contains($dunnedHtml, 'name="notice[]"') && !str_contains($dunnedHtml, 'Per E-Mail senden')
+    && preg_match('/class="be-viewtabs__tab is-active"[^>]*>Gemahnt/', $dunToolbar) === 1 && str_contains($dunToolbar, 'id="dunning-dunned-run-filter"') && str_contains($dunToolbar, 'id="dunning-dunned-stage-filter"')
+    && !str_contains($dunToolbar, 'dunning-dunned-sent-filter') && !str_contains($dunToolbar, 'name="as_of"'),
+    strip_tags($dunnedHtml));
 
 echo "T. … the dunning rules of 2026-10-13: the interval after the last notice, no backdating, no future\n";
 // invF: due 1.7. (disc-2-10), reminder on 12.8. (T12) → «1. Mahnung» is past its 30 days after due (31.7.)
@@ -4040,6 +4100,24 @@ $txT3 = $bank($emT3)->book((int) $msgT3->getId())->getTransactions()[0];
 check('T12e a payment recorded between the screen\'s look and «Verbuchen»: the booking sees it under the lock — the credit goes back to unmatched («bereits beglichen»), no second payment, the invoice open 0.00, never negative',
     $txT3->state()->value === 'unmatched' && str_contains((string) $txT3->getNote(), 'bereits beglichen') && $count('payment') === $paymentsT3
     && $service($wireDi())->openAmount($readInvoice($invF->getId()))->isZero());
+$useRequest(['view' => 'settled', 'period' => 'all']);
+$host = $dunHost();
+$host->listAction();
+$settledHtml = $renderer->partial('Backend/DunningController/listAction', $host->context);
+$dunToolbar  = $renderSlot($host, 'hc2');
+$settledIds  = array_map(fn($r) => $r->id, $host->context['rows']);
+$rowSF       = array_values(array_filter($host->context['rows'], fn($r) => $r->id === $invF->getId()))[0] ?? null;
+$dunTodayT   = new \DateTimeImmutable('today');
+check('T12f «Erledigt» (F6, F7, F10): invE (invoice AND fee paid by the CAMT credit) and invF (paid at the counter) — nothing open on them —, read only with the lock (no ⋮, no checkbox), «wie» bezahlt, «erledigt am» the day of the last payment; neither in «Gemahnt»; the toolbar: «Zeitraum» (starting on «letzte 90 Tage» — 90 days back, «dieses Jahr» from 1 January, «alle» without a bound) and «Wie»; no count on «Erledigt»',
+    in_array($invE->getId(), $settledIds, true) && $rowSF !== null && $rowSF->settlement === 'paid' && $rowSF->settledOn?->format('Y-m-d') === '2026-08-25'
+    && str_contains($settledHtml, 'data-settled-invoice="' . $invF->getId() . '"') && str_contains($settledHtml, '>bezahlt</span>') && !str_contains($settledHtml, 'data-menu-open=') && !str_contains($settledHtml, 'name="notice[]"') && !str_contains($settledHtml, 'data-check-all=')
+    && $dun($wireDi())->dunned(new \Z77\Module\Debtor\Repositories\DunnedSearch(number: (int) $readInvoice($invF->getId())->getNumber()), 0, 10) === []
+    && $dun($wireDi())->dunned(new \Z77\Module\Debtor\Repositories\DunnedSearch(number: (int) $readInvoice($invE->getId())->getNumber()), 0, 10) === []
+    && str_contains($dunToolbar, 'id="dunning-settled-period-filter"') && str_contains($dunToolbar, 'letzte 90 Tage') && str_contains($dunToolbar, 'id="dunning-settled-how-filter"') && substr_count($dunToolbar, 'be-viewtabs__count') === 2
+    && \Z77\Module\Debtor\Ui\DunningListing::settledSearch(\Z77\Module\Debtor\Ui\DunningListing::settledDefinition()->read([]), $dunTodayT)->since === $dunTodayT->modify('-90 days')->format('Y-m-d')
+    && \Z77\Module\Debtor\Ui\DunningListing::settledSearch(\Z77\Module\Debtor\Ui\DunningListing::settledDefinition()->read(['period' => 'year']), $dunTodayT)->since === $dunTodayT->format('Y') . '-01-01'
+    && \Z77\Module\Debtor\Ui\DunningListing::settledSearch(\Z77\Module\Debtor\Ui\DunningListing::settledDefinition()->read(['period' => 'all']), $dunTodayT)->since === null,
+    json_encode([$settledIds, $rowSF?->settlement, $rowSF?->settledOn?->format('Y-m-d'), str_contains($settledHtml, '>bezahlt</span>'), str_contains($dunToolbar, 'id="dunning-settled-period-filter"'), str_contains($dunToolbar, 'id="dunning-settled-how-filter"'), substr_count($dunToolbar, 'be-viewtabs__count')]));
 $useRequest(['id' => $n2->getId()]);
 $host = $dunHost();
 $host->noticePdfAction();
@@ -4072,15 +4150,18 @@ $todayU  = new \DateTimeImmutable('today');
 $itemsU  = fn(string $view, array $fields = []) => $repoU()->openItems(new OpenItemSearch($todayU, $view, ...$fields), 0, 500);
 $idsU    = fn(array $items) => array_map(fn($i) => $i->id, $items);
 $openU   = $itemsU('open');
-$allU    = $itemsU('all');
-$byIdU   = array_column(array_map(fn($i) => ['id' => $i->id, 'item' => $i], $allU), 'item', 'id');
+$paidU   = $itemsU('paid');   // «Bezahlt» — the settled ones; the former view «all» is gone (owner 2026-12-08, table rule 6)
+$allU    = array_merge($openU, $paidU);
+$bothU   = fn(array $fields) => array_merge($itemsU('open', $fields), $itemsU('paid', $fields));
+$byIdU  = array_column(array_map(fn($i) => ['id' => $i->id, 'item' => $i], $allU), 'item', 'id');
 check('U1 the open view: every final payable document with an open amount — invoices AND fees, never a credit note or a document in invoicing; the open amount is the service\'s',
     $openU !== [] && array_reduce($openU, fn($ok, $i) => $ok && $i->open->isPositive() && $i->kind !== InvoiceKind::CreditNote, true)
     && in_array($feeDoc->getId(), $idsU($openU), true) && $byIdU[$feeDoc->getId()]->kind === InvoiceKind::Fee
     && $byIdU[$feeDoc->getId()]->open->toDecimal() === $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal()
     && (int) $db->fetchOne("SELECT COUNT(*) FROM invoice WHERE kind <> 'credit-note' AND state = 'final'") === count($allU));
-check('U2 a settled document is only in «all»: gross, settled = gross, open 0.00, the highest dunning level carried along; settled = allocations + final credit notes',
-    !in_array($invE->getId(), $idsU($openU), true) && isset($byIdU[$invE->getId()])
+check('U2 a settled document is only in «Bezahlt» (`paid`): gross, settled = gross, open 0.00, the highest dunning level carried along; settled = allocations + final credit notes; «Bezahlt» holds settled documents only',
+    !in_array($invE->getId(), $idsU($openU), true) && in_array($invE->getId(), $idsU($paidU), true) && isset($byIdU[$invE->getId()])
+    && array_reduce($paidU, fn($ok, $i) => $ok && $i->isSettled(), true) && array_intersect($idsU($openU), $idsU($paidU)) === []
     && $byIdU[$invE->getId()]->open->isZero() && $byIdU[$invE->getId()]->settled->toDecimal() === $byIdU[$invE->getId()]->gross->toDecimal()
     && $byIdU[$invE->getId()]->level === 2 && $byIdU[$invE->getId()]->customerNumber === 1000
     && array_reduce($allU, fn($ok, $i) => $ok && $i->open->toDecimal() === $service($wireDi())->openAmount($readInvoice($i->id))->toDecimal(), true));
@@ -4092,17 +4173,17 @@ check('U3 «overdue» = open and due before today; the header totals are the sum
     && $totalsU['count'] === count($openU) && $totalsU['openCount'] === count($openU) && $totalsU['overdueCount'] === count($overdueU)
     && Money::fromDecimal($totalsU['open'], 'CHF')->toDecimal() === $sumU($openU) && Money::fromDecimal($totalsU['overdue'], 'CHF')->toDecimal() === $sumU($overdueU));
 check('U4 the column search: the document number and the customer number exact, a name part, the open amount exact, a due-date range — bound values, a «%» is a character',
-    $idsU($itemsU('all', ['number' => $invE->getNumber()])) === [$invE->getId()]
-    && array_reduce($itemsU('all', ['customer' => 1000]), fn($ok, $i) => $ok && $i->customerNumber === 1000, true) && count($itemsU('all', ['customer' => 1000])) > 1
-    && array_reduce($itemsU('all', ['name' => 'Müller']), fn($ok, $i) => $ok && str_contains($i->name, 'Müller'), true) && $itemsU('all', ['name' => 'Müller']) !== []
-    && $idsU($itemsU('all', ['open' => $byIdU[$feeDoc->getId()]->open->toDecimal(), 'number' => $feeDoc->getNumber()])) === [$feeDoc->getId()]
-    && in_array($invE->getId(), $idsU($itemsU('all', ['dueFrom' => $byIdU[$invE->getId()]->dueDate->format('Y-m-d'), 'dueTo' => $byIdU[$invE->getId()]->dueDate->format('Y-m-d')])), true)
-    && $itemsU('all', ['name' => '%']) === []);
-$sortedU = $repoU()->openItems(new OpenItemSearch($todayU, 'all', sort: 'open', descending: true), 0, 500);
-check('U5 the sort comes from a fixed map: by open amount descending; an unknown sort or view is refused by the criteria',
+    $idsU($bothU(['number' => $invE->getNumber()])) === [$invE->getId()]
+    && array_reduce($bothU(['customer' => 1000]), fn($ok, $i) => $ok && $i->customerNumber === 1000, true) && count($bothU(['customer' => 1000])) > 1
+    && array_reduce($bothU(['name' => 'Müller']), fn($ok, $i) => $ok && str_contains($i->name, 'Müller'), true) && $bothU(['name' => 'Müller']) !== []
+    && $idsU($bothU(['open' => $byIdU[$feeDoc->getId()]->open->toDecimal(), 'number' => $feeDoc->getNumber()])) === [$feeDoc->getId()]
+    && in_array($invE->getId(), $idsU($bothU(['dueFrom' => $byIdU[$invE->getId()]->dueDate->format('Y-m-d'), 'dueTo' => $byIdU[$invE->getId()]->dueDate->format('Y-m-d')])), true)
+    && $bothU(['name' => '%']) === []);
+$sortedU = $repoU()->openItems(new OpenItemSearch($todayU, 'open', sort: 'open', descending: true), 0, 500);
+check('U5 the sort comes from a fixed map: by open amount descending; an unknown sort or view is refused by the criteria — the former view «all» too (owner 2026-12-08)',
     array_reduce(array_keys($sortedU), fn($ok, $k) => $ok && ($k === 0 || $sortedU[$k - 1]->open->compare($sortedU[$k]->open) >= 0), true)
     && throws(fn() => new OpenItemSearch($todayU, 'open', sort: 'id; DROP'), \InvalidArgumentException::class)
-    && throws(fn() => new OpenItemSearch($todayU, 'paid'), \InvalidArgumentException::class));
+    && throws(fn() => new OpenItemSearch($todayU, 'all'), \InvalidArgumentException::class));
 $dU = OpenItemListing::definition('CHF');
 $sU = $dU->read(['view' => 'overdue', 'f_name' => ' sihl ', 'f_due' => '09.2026', 'f_open' => 'x', 'sort' => 'bogus', 'page' => '3']);
 $qU = OpenItemListing::search($sU, $todayU);
@@ -4141,7 +4222,8 @@ $opFetch->listAction();
 $GLOBALS['z77TestFetch'] = false;
 check('U7b the list\'s help (HELP-003): attached with `toolbar: true` («Hilfe» at the right end of the toolbar, beside the three views); short: the views, OP-Total, the status words, the row\'s ⋮ with «Beleg öffnen» / «Zahlung erfassen …» and the lock (2026-12-08); a FETCH of the region carries none',
     $listHelp($host, 'DebtorController', 'Hilfe: Debitoren')
-    && array_filter(['Offen', 'Überfällig', 'Alle', 'OP-Total', '⋮', 'Beleg öffnen', 'Zahlung erfassen …', 'Schloss'], fn($l) => !str_contains($opListHelp, '<strong>' . $l . '</strong>')) === []
+    && array_filter(['Offen', 'Überfällig', 'Bezahlt', 'OP-Total', '⋮', 'Beleg öffnen', 'Zahlung erfassen …', 'Schloss'], fn($l) => !str_contains($opListHelp, '<strong>' . $l . '</strong>')) === []
+    && !str_contains($opListHelp, '<strong>Alle</strong>')
     && array_filter(['offen', 'teilbezahlt', 'überfällig', 'bezahlt'], fn($l) => !str_contains($opListHelp, '<em>' . $l . '</em>')) === []
     && !$opFetch->help->has());
 check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and find form over the listing (sort links, magnifiers, the inputs of the form), a row per open document with its cells as labels of the column search, an open row led by its ⋮ (the document and its payment form are in the menu, U12 — 2026-12-08); the toolbar with the three views',
@@ -4153,12 +4235,13 @@ check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and
     && !preg_match('/be-list__toggles[^>]*>\s*<span data-field="open-total"/', $opHtml) && strpos($opHtml, 'data-field="open-total"') < strpos($opHtml, 'be-list__section-badge')
     && str_contains($opHtml, 'data-fetch-region="debtor-find-list"') && str_contains($opHtml, '<form id="debtor-find" method="get"') && substr_count($opHtml, 'form="debtor-find"') === 16   // input + «Suchen» per column (listFindPop, 2026-10-16; «Bezahlt am» since 2026-11-19)
     && str_contains($opHtml, 'id="debtor-find-f_nr"') && str_contains($opHtml, 'for="debtor-find-f_open-value"') && str_contains($opHtml, 'popovertarget="debtor-find-f_nr-pop"') && str_contains($opHtml, 'data-sort="asc">Fällig</a>')
-    && str_contains($barHtml, '?view=overdue') && str_contains($barHtml, '?view=all') && !str_contains($barHtml, 'name="q"'));
-$useRequest(['view' => 'all', 'f_nr' => (string) $invE->getNumber()]);
+    && str_contains($barHtml, '?view=overdue') && str_contains($barHtml, '?view=paid') && !str_contains($barHtml, '?view=all') && !str_contains($barHtml, 'name="q"')
+    && preg_match('/>Offen<.*>Überfällig<.*>Bezahlt<\/a>\s*<\/nav>/s', $barHtml) === 1);   // «Bezahlt» the LAST tab (table rule 6)
+$useRequest(['view' => 'paid', 'f_nr' => (string) $invE->getNumber()]);
 $host = $opHost();
 $host->listAction();
 $opHtml = $renderer->partial('Backend/DebtorController/listAction', $host->context);
-check('U8 a settled document in «all»: status «bezahlt», no payment action, led by the lock that opens the document window (its ONE action — no ⋮, table rule 5c), the dunning level shown',
+check('U8 a settled document in «Bezahlt»: status «bezahlt», no payment action, led by the lock that opens the document window (its ONE action — no ⋮, table rule 5c), the dunning level shown',
     substr_count($opHtml, 'data-open-item=') === 1 && str_contains($opHtml, 'bezahlt') && !str_contains($opHtml, '/payment?id=') && str_contains($opHtml, 'M2')
     && str_contains($opHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invE->getId() . '"') && str_contains($opHtml, '#icon-lock') && !str_contains($opHtml, 'data-menu-open='));
 check('U9 the master data moved: «Debitoren» under Aufträge is the open-item list (debtor/list), the debtor profiles are «Debitoren» under Stammdaten › Aufträge (debtor-profile/list), first in the group; the open-item trait writes nothing and carries no master data',
@@ -4176,7 +4259,7 @@ check('U9 the master data moved: «Debitoren» under Aufträge is the open-item 
 $pfSql   = "SELECT a.invoice_id, MAX(p.payment_date) AS d, COUNT(DISTINCT p.id) AS n, SUM(a.amount) AS s, COUNT(DISTINCT p.payment_target_code) AS t FROM payment_allocation a JOIN payment p ON p.id = a.payment_id WHERE a.kind = 'payment' GROUP BY a.invoice_id";
 $pfRows  = array_column($db->fetchAllAssociative($pfSql), null, 'invoice_id');
 $pfMany  = (int) ($db->fetchOne("SELECT invoice_id FROM ({$pfSql}) x WHERE n > 1 ORDER BY invoice_id LIMIT 1") ?: 0);
-$pfAll   = $itemsU('all');
+$pfAll   = $bothU([]);   // «Offen» + «Bezahlt» = every final payable document (no view «all» since 2026-12-08)
 $pfOk    = array_reduce($pfAll, function (bool $ok, $i) use ($pfRows): bool {
     $r = $pfRows[$i->id] ?? null;
     return $ok && ($r === null
@@ -4185,15 +4268,15 @@ $pfOk    = array_reduce($pfAll, function (bool $ok, $i) use ($pfRows): bool {
 }, true);
 $pfOne   = array_values(array_filter($pfAll, fn($i) => $i->payment->paidOn !== null))[0] ?? null;
 $pfDay   = (string) $pfOne?->payment->paidOn?->format('Y-m-d');
-$pfFound = $itemsU('all', ['paidFrom' => $pfDay, 'paidTo' => $pfDay]);
-$pfDesc  = $repoU()->openItems(new OpenItemSearch($todayU, 'all', sort: 'paid', descending: true), 0, 500);
+$pfFound = $bothU(['paidFrom' => $pfDay, 'paidTo' => $pfDay]);
+$pfDesc  = $repoU()->openItems(new OpenItemSearch($todayU, 'paid', sort: 'paid', descending: true), 0, 500);
 $pfDates = array_map(fn($i) => $i->payment->paidOn?->format('Y-m-d') ?? '', $pfDesc);
 $pfSortd = $pfDates; rsort($pfSortd);
 $pfFacts = $repoU()->paymentFactsOf($idsU($pfAll));
 $pfSame  = array_reduce($pfAll, fn(bool $ok, $i) => $ok && (($pfFacts[$i->id] ?? null)?->paidOnLabel() ?? '') === $i->payment->paidOnLabel() && (($pfFacts[$i->id] ?? null)?->targetLabel() ?? '') === $i->payment->targetLabel()
     && (($pfFacts[$i->id] ?? null)?->paid?->toDecimal()) === $i->payment->paid?->toDecimal(), true);
 $pfCn    = $db->fetchAssociative("SELECT credit_note_of_id, number FROM invoice WHERE kind = 'credit-note' AND state = 'final' AND number IS NOT NULL ORDER BY id LIMIT 1") ?: [];
-$pfQ     = OpenItemListing::search($dU->read(['view' => 'all', 'f_paid' => '10.2026', 'sort' => 'paid']), $todayU);
+$pfQ     = OpenItemListing::search($dU->read(['view' => 'paid', 'f_paid' => '10.2026', 'sort' => 'paid']), $todayU);
 $pfL     = new \Z77\Module\Debtor\Repositories\PaymentFacts(new \DateTimeImmutable('2026-10-01'), 2, Money::fromDecimal('600.00', 'CHF'), 'lukb', 2);
 check('U10 the open-item rows say WHEN and THROUGH WHICH payment target money came (owner 2026-11-19): the date of the LAST payment, the count, the sum and the targets of the allocations of kind `payment` — for every final payable document equal to the database, none for a document no money came for; «Bezahlt am» is searched as a date range and sorts (never paid = no date, last when the newest leads); `paymentFactsOf()` (the per-page read of «Rechnungen») answers the same and names the final credit notes of an invoice; the labels: «01.10.2026 (2)» for several payments, «lukb +1» for several targets',
     $pfOk && $pfOne !== null && $pfFound !== [] && in_array($pfOne->id, $idsU($pfFound), true) && array_reduce($pfFound, fn($ok, $i) => $ok && $i->payment->paidOn?->format('Y-m-d') === $pfDay, true)
@@ -4202,7 +4285,7 @@ check('U10 the open-item rows say WHEN and THROUGH WHICH payment target money ca
     && $pfL->paidOnLabel() === '01.10.2026 (2)' && $pfL->targetLabel() === 'lukb +1' && (new \Z77\Module\Debtor\Repositories\PaymentFacts())->paidOnLabel() === ''
     && ($pfMany === 0 || str_ends_with($pfFacts[$pfMany]->paidOnLabel(), ' (' . $pfRows[$pfMany]['n'] . ')')),
     json_encode([$pfOk, $pfDay, count($pfFound), $pfSame, $pfCn, $pfMany, array_slice($pfDates, 0, 5)]));
-$useRequest(['view' => 'all', 'f_nr' => (string) ($pfOne?->number ?? 0)]);
+$useRequest(['view' => $pfOne?->isSettled() ? 'paid' : 'open', 'f_nr' => (string) ($pfOne?->number ?? 0)]);
 $host = $opHost();
 $host->listAction();
 $pfHtml = $renderer->partial('Backend/DebtorController/listAction', $host->context);
@@ -4315,38 +4398,39 @@ $u13Render = function (array $get, ?array $hidden) use ($useRequest, $u13User, $
     $host->listAction();
     return [$host->context, $renderer->partial('Backend/DebtorController/listAction', $host->context)];
 };
-$u13All      = count($itemsU('all'));
-$u13Customer = count($itemsU('all', ['customer' => 1000]));
-[$u13Ctx, $u13Html] = $u13Render(['view' => 'all', 'f_customer' => '1000', 'sort' => 'date'], ['f_customer', 'settled', 'f_date', 'f_nr', 'gone']);
+$u13All      = count($itemsU('paid'));   // the tab «Bezahlt» (the former «Alle», owner 2026-12-08)
+$u13Customer = count($itemsU('paid', ['customer' => 1000]));
+[$u13Ctx, $u13Html] = $u13Render(['view' => 'paid', 'f_customer' => '1000', 'sort' => 'date'], ['f_customer', 'settled', 'f_date', 'f_nr', 'gone']);
 $u13Def   = $u13Ctx['definition'];
 $u13Rows  = substr_count($u13Html, 'data-open-item=');
 $u13Heads = preg_match_all('/class="be-list__col[ "]/', $u13Html);
 $u13Cells = preg_match_all('/class="be-list__cell[ "]/', $u13Html);
-check('U13a a hidden set (KD-Nr., bezahlt, Re-Datum; a fixed «Re-Nr.» and an unknown id ignored): the request works with the chosen definition — head and every row carry the same nine cells, the hidden columns have no head, no cell, no search pop-up; «Re-Nr.» and «Name» stay; the early drop stages are off (no `--drop-wide`), the tracks are the chosen ones',
-    $u13Def->isChosen() && !$u13Def->shows('f_customer') && !$u13Def->shows('settled') && !$u13Def->shows('f_date') && $u13Def->shows('f_nr') && count($u13Def->columns()) === 9
-    && $u13Rows === min(50, $u13All) && $u13Heads === 9 && $u13Cells === $u13Rows * 9
+check('U13a a hidden set (KD-Nr., bezahlt, Re-Datum; a fixed «Re-Nr.» and an unknown id ignored): the request works with the chosen definition — head and every row carry the same eight cells («Bezahlt» declares no «offen», owner 2026-12-09), the hidden columns have no head, no cell, no search pop-up; «Re-Nr.» and «Name» stay; the early drop stages are off (no `--drop-wide`), the tracks are the chosen ones',
+    $u13Def->isChosen() && !$u13Def->shows('f_customer') && !$u13Def->shows('settled') && !$u13Def->shows('f_date') && $u13Def->shows('f_nr') && count($u13Def->columns()) === 8
+    && $u13Rows === min(50, $u13All) && $u13Heads === 8 && $u13Cells === $u13Rows * 8 && !str_contains($u13Html, 'data-field="open"')
     && !str_contains($u13Html, 'data-field="customer"') && !str_contains($u13Html, 'data-field="settled"') && !str_contains($u13Html, 'data-field="date"')
     && !str_contains($u13Html, 'id="debtor-find-f_customer"') && !str_contains($u13Html, '>KD-Nr.</a>') && str_contains($u13Html, 'data-field="number"') && str_contains($u13Html, 'data-field="name"')
     && str_contains($u13Html, 'class="be-list__table be-list__table--drop" style="' . e($u13Def->style()) . '"') && !str_contains($u13Html, '--drop-wide'),
     json_encode([$u13Rows, $u13All, $u13Heads, $u13Cells]));
-check('U13b the search and the sort of a hidden column end: `f_customer=1000` no longer narrows the list (every document of «Alle» is there), `sort=date` falls back to the due date; without a choice the same address narrows to the customer\'s documents',
-    $u13Ctx['state']->value('f_customer') === '' && !$u13Ctx['state']->isActive() && $u13Ctx['state']->sort === 'due' && $u13Rows === min(50, $u13All)
+check('U13b the search and the sort of a hidden column end: `f_customer=1000` no longer narrows the list (every document of «Bezahlt» is there), `sort=date` falls back to the tab\'s default — «Bezahlt am», newest first (owner 2026-12-09); without a choice the same address narrows to the customer\'s documents',
+    $u13Ctx['state']->value('f_customer') === '' && !$u13Ctx['state']->isActive() && $u13Ctx['state']->sort === 'paid' && $u13Ctx['state']->descending && $u13Rows === min(50, $u13All)
     && (function () use ($u13Render, $u13Customer): bool {
-        [$ctx, $html] = $u13Render(['view' => 'all', 'f_customer' => '1000'], null);
+        [$ctx, $html] = $u13Render(['view' => 'paid', 'f_customer' => '1000'], null);
         return $ctx['state']->parsed('f_customer') === 1000 && substr_count($html, 'data-open-item=') === min(50, $u13Customer) && !$ctx['definition']->isChosen();
     })(),
     json_encode([$u13All, $u13Customer]));
 [$u13NoneCtx, $u13None] = $u13Render([], null);
 [$u13AllCtx, $u13Every] = $u13Render([], []);
-check('U13c the chooser in the header (`partials/listColumns`, before the totals): without a choice «Spalten», the drop stages as before, the muted line, no «Standard wiederherstellen»; with the hidden set «Spalten (8 von 11)», the hidden boxes unticked, «Standard wiederherstellen»; a choice hiding nothing (`[]`) shows all twelve columns WITHOUT `--drop-wide`; «Re-Nr.» and «Name» are ticked and disabled; the form posts to the shared endpoint with the CSRF token and returns to the list in its state',
+check('U13c the chooser in the header (`partials/listColumns`, before the totals): without a choice «Spalten», the drop stages as before, the muted line, no «Standard wiederherstellen»; with the hidden set in «Bezahlt» «Spalten (7 von 10)» («offen» not offered there — its stored state is kept, Q4), the hidden boxes unticked, «Standard wiederherstellen»; a choice hiding nothing (`[]`) shows all twelve columns WITHOUT `--drop-wide`; «Re-Nr.» and «Name» are ticked and disabled; the form posts to the shared endpoint with the CSRF token and returns to the list in its state',
     str_contains($u13None, 'popovertarget="debtor-find-columns"') && preg_match('/>Spalten <span aria-hidden="true">/', $u13None) === 1 && str_contains($u13None, 'be-list__columns-note') && !str_contains($u13None, 'name="reset"')
     && str_contains($u13None, 'class="be-list__table be-list__table--drop be-list__table--drop-wide"') && substr_count($u13None, ' checked disabled>') === 2
     && strpos($u13None, 'be-list__columns') < strpos($u13None, 'data-field="open-total"')
     && str_contains($u13None, '<form method="post" action="/backend/system/system/save-list-columns">') && str_contains($u13None, 'name="csrf_token" value="tok-session"')
     && str_contains($u13None, 'name="list" value="debtor-find"') && str_contains($u13None, 'name="return" value="/backend/finance/debtor/list"') && substr_count($u13None, 'name="offered[]"') === 9
-    && str_contains($u13Html, '>Spalten (8 von 11) <span') && str_contains($u13Html, 'name="show[]" value="f_customer">') && str_contains($u13Html, 'name="show[]" value="f_open" checked>')
+    && str_contains($u13Html, '>Spalten (7 von 10) <span') && str_contains($u13Html, 'name="show[]" value="f_customer">') && str_contains($u13Html, 'name="show[]" value="f_due" checked>')
+    && !str_contains($u13Html, 'value="f_open"') && substr_count($u13Html, 'name="offered[]"') === 8
     && str_contains($u13Html, 'name="reset" value="1">Standard wiederherstellen</button>') && !str_contains($u13Html, 'be-list__columns-note')
-    && str_contains($u13Html, 'name="return" value="/backend/finance/debtor/list?view=all"')
+    && str_contains($u13Html, 'name="return" value="/backend/finance/debtor/list?view=paid"')
     && $u13AllCtx['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $u13Every) === 12 && !str_contains($u13Every, '--drop-wide')
     && preg_match('/>Spalten <span aria-hidden="true">/', $u13Every) === 1 && str_contains($u13Every, 'name="reset"'));
 
@@ -4423,6 +4507,55 @@ $u14Help    = (string) file_get_contents($package . '/res/view/templates/Backend
 check('U14d the helps name «Spalten», what stays fixed and that the documents\' choice holds for every tab; the details stay in «Listen bedienen»',
     substr_count($u14Help, '<h4>Spalten</h4>') === 2 && str_contains($u14Help, 'gilt für alle Reiter') && str_contains($u14Help, 'jeder Reiter hat seine eigene Auswahl')
     && substr_count($u14Help, 'Listen bedienen') === 2);
+
+// Owner 2026-12-08 (backend-screen.md §4 table rule 6 — settled items are never mixed with open ones): «Alle» became the LAST tab «Bezahlt».
+echo "U15. Debitoren: «Bezahlt» the last tab, open and settled never mixed (2026-12-08)\n";
+$u15Open   = $itemsU('open');
+$u15Paid   = $itemsU('paid');
+$u15States = (new \Z77\Module\Debtor\Services\PaymentStates($wireDi()))->of(array_merge($idsU($u15Open), $idsU($u15Paid)));
+check('U15a the views split along `PaymentStates` (DEBTOR-OPEN-001 — no open amount of our own): every row of «Offen» is «offen» / «teilbezahlt», every row of «Bezahlt» «bezahlt» / «gutgeschrieben»; together they are every final payable document, none in both',
+    $u15Paid !== [] && count($u15States) === count($u15Open) + count($u15Paid)
+    && array_reduce($u15Open, fn($ok, $i) => $ok && in_array($u15States[$i->id]->status ?? '', ['open', 'partial'], true), true)
+    && array_reduce($u15Paid, fn($ok, $i) => $ok && in_array($u15States[$i->id]->status ?? '', ['paid', 'credited'], true), true)
+    && array_intersect($idsU($u15Open), $idsU($u15Paid)) === []
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM invoice WHERE kind <> 'credit-note' AND state = 'final'") === count($u15Open) + count($u15Paid),
+    json_encode(array_count_values(array_map(fn($s) => $s->status, $u15States))));
+$u15Tab = function (array $get) use ($useRequest, $u13User, $opHost, $renderer): array {
+    $useRequest($get);
+    $u13User(null);
+    $host = $opHost();
+    $host->listAction();
+    return [$host->context, $renderer->partial('Backend/DebtorController/listAction', $host->context), $renderer->partial('Backend/DebtorController/toolbar', $host->context)];
+};
+[, $u15PaidHtml, $u15PaidBar] = $u15Tab(['view' => 'paid']);
+[, $u15OverHtml]              = $u15Tab(['view' => 'overdue']);
+$u15PaidRows = substr_count($u15PaidHtml, 'data-open-item=');
+$u15OverRows = substr_count($u15OverHtml, 'data-open-item=');
+check('U15b one kind of row per tab (table rule 5c — the mixed leading cell is gone): every row of «Bezahlt» is led by the lock, none by a ⋮, every status «bezahlt»; every row of «Überfällig» by the ⋮, no lock; «Bezahlt» is the active LAST tab',
+    $u15PaidRows > 0 && $u15PaidRows === min(50, count($u15Paid)) && substr_count($u15PaidHtml, 'be-list__state--closed') === $u15PaidRows && !str_contains($u15PaidHtml, 'data-menu-open=')
+    && preg_match_all('/class="badge badge--success">bezahlt</', $u15PaidHtml) === $u15PaidRows
+    && $u15OverRows === min(50, count($itemsU('overdue'))) && substr_count($u15OverHtml, 'data-menu-open=') === $u15OverRows && !str_contains($u15OverHtml, 'be-list__state--closed')
+    && preg_match('/is-active" href="\/backend\/finance\/debtor\/list\?view=paid" aria-current="page">Bezahlt<\/a>\s*<\/nav>/', $u15PaidBar) === 1,
+    json_encode([$u15PaidRows, count($u15Paid), $u15OverRows]));
+[$u15AllCtx, $u15AllHtml, $u15AllBar] = $u15Tab(['view' => 'all']);
+check('U15c an old bookmark or stored return path `?view=all` does not break: it lands on «Offen» (the default — an extra outside its values falls back, `ListDefinition::read()`), the open rows only, the tab «Offen» active; «Alle» is nowhere',
+    $u15AllCtx['state']->extra('view') === 'open' && substr_count($u15AllHtml, 'data-open-item=') === min(50, count($u15Open)) && !str_contains($u15AllHtml, 'be-list__state--closed')
+    && str_contains($u15AllBar, 'is-active" href="/backend/finance/debtor/list" aria-current="page">Offen</a>') && !str_contains($u15AllBar, '>Alle<')
+    && $dU->read(['view' => 'all'])->extra('view') === 'open' && OpenItemSearch::VIEWS === ['open', 'overdue', 'paid']);
+[$u15SetCtx, $u15SetHtml] = $u15Tab(['view' => 'paid']);
+$u15SetDef   = OpenItemListing::definition('CHF', true);
+$u15Offered  = array_values(array_map(fn($c) => (string) $c->id, array_filter($u15SetDef->declared(), fn($c) => $c->isChoosable())));
+$u15Dates    = array_map(fn($i) => $i->payment->paidOn?->format('Y-m-d') ?? '', $u15SetCtx['items']);
+$u15Sorted   = $u15Dates; rsort($u15Sorted);
+check('U15d «Bezahlt» has its own column set and order (owner 2026-12-09): no column «offen» (no head, no cell, no search), sorted by «Bezahlt am» newest first by default; «Offen» / «Überfällig» unchanged (twelve columns, due date oldest first, the cell «offen»); the column choice stays ONE for every tab — «offen» is not offered in «Bezahlt», `merge()` keeps it hidden when «Bezahlt» is saved',
+    !in_array('f_open', $u15SetDef->searchKeys(), true) && count($u15SetDef->columns()) === 11 && in_array('paid', $u15SetDef->sorts(), true) && $u15SetDef->descendingFirst('paid')
+    && $u15SetCtx['state']->sort === 'paid' && $u15SetCtx['state']->descending && $u15Dates === $u15Sorted && $u15SetCtx['items'] !== []
+    && !str_contains($u15SetHtml, 'data-field="open"') && !str_contains($u15SetHtml, 'id="debtor-find-f_open"') && !str_contains($u15SetHtml, '>offen</a>')
+    && count($dU->columns()) === 12 && in_array('f_open', $dU->searchKeys(), true) && $dU->read([])->sort === 'due' && !$dU->read([])->descending
+    && ($u15OverRows === 0 || substr_count($u15OverHtml, 'data-field="open"') === $u15OverRows)
+    && !in_array('f_open', $u15Offered, true) && count($u15Offered) === 8
+    && in_array('f_open', \Z77\Shared\Listing\ColumnChoice::merge(['f_open'], $u15Offered, $u15Offered), true),
+    json_encode([$u15Dates, count($u15Offered)]));
 
 echo "P3C. Source guards for part 3\n";
 $p3Templates = glob($package . '/res/view/templates/Backend/InvoiceController/*.tpl.php');
@@ -5922,7 +6055,7 @@ $bdRows = $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source = ? O
 check('BD3 the POST queues ONE outbox mail — source dunning:<id>, the attachment ONLY as the reference dunning-pdf:<id>, the chosen identity «Buchhaltung» (user 42), the dunning text stored —, back to the list with «<Stufe> zu Rechnung <nr>: E-Mail im Postausgang — Versand 10 pro Minute.»',
     count($bdRows) === 1 && json_decode($bdRows[0]['attachments'], true) === ['dunning-pdf:' . $bdNoticeId] && $bdRows[0]['recipient_email'] === 'mahnung@kunde.ch'
     && $bdRows[0]['sender_name'] === 'Buchhaltung' && (int) $bdRows[0]['sender_user_id'] === 42 && $bdRows[0]['created_by'] === 'mahner' && $bdRows[0]['state'] === 'queued'
-    && str_contains($bdRows[0]['html_body'], 'Die Rechnung ' . $bdInvNr . ' ist noch offen') && $host->redirectedTo === '/backend/finance/dunning/list'
+    && str_contains($bdRows[0]['html_body'], 'Die Rechnung ' . $bdInvNr . ' ist noch offen') && $host->redirectedTo === '/backend/finance/dunning/list?view=dunned'
     && ($host->messageService->flashes[0] ?? []) === ['success', $bdName . ': E-Mail im Postausgang — Versand 10 pro Minute.'],
     json_encode([$host->messageService->flashes, count($bdRows)], JSON_UNESCAPED_UNICODE));
 
@@ -5951,15 +6084,19 @@ check('BD5 resend: the row ⋮ offers «PDF öffnen» and now «Erneut senden �
     && str_contains($host->messageService->flashes[0][1] ?? '', 'E-Mail im Postausgang (erneut)'),
     strip_tags($bdMenu . ' | ' . $bdAgain));
 
-$bmRequest(['as_of' => (new \DateTimeImmutable('today'))->format('Y-m-d')]);
+$bmRequest(['view' => 'dunned', 'f_nr' => $bdInvNr]);
 $host = $bdHost();
 $host->listAction();
-$bdList = $renderer->partial('Backend/DunningController/listAction', $host->context);
-check('BD6 the runs list per notice: the billing e-mail, «Versand» = the newest outbox line (from `dunning:<id>`), the row ⋮ (data-menu-open → notice-actions)',
-    str_contains($bdList, 'mahnung@kunde.ch') && str_contains($bdList, 'E-Mail an mahnung@kunde.ch im Postausgang seit')
-    && str_contains($bdList, 'data-menu-open="/backend/finance/dunning/notice-actions?id=' . $bdNoticeId . '"'),
-    json_encode([str_contains($bdList, 'mahnung@kunde.ch'), str_contains($bdList, 'E-Mail an mahnung@kunde.ch im Postausgang seit'), str_contains($bdList, 'notice-actions?id=' . $bdNoticeId), array_keys($host->context['deliveries'] ?? []), count($host->context['runs'] ?? [])]));
-
+$bdDunned = $host->context['rows'];
+$bmRequest(['view' => 'settled', 'period' => 'all', 'f_nr' => $bdInvNr]);
+$host = $bdHost();
+$host->listAction();
+$bdSettled = $host->context['rows'];
+$bdList    = $renderer->partial('Backend/DunningController/listAction', $host->context);
+check('BD6 the tabs place the notice\'s invoice (owner 2026-12-09): invoice and fee paid (section T) → not in «Gemahnt» (that tab holds the LATEST notice of an invoice with something open), in «Erledigt» as «bezahlt»; an older notice is still mailed by its id (BD3 — the invoice mask\'s «Mahnungen»)',
+    $bdDunned === [] && array_map(fn($r) => [$r->id, $r->settlement], $bdSettled) === [[$bdInvoiceId, 'paid']]
+    && str_contains($bdList, 'data-settled-invoice="' . $bdInvoiceId . '"') && str_contains($bdList, '>bezahlt</span>'),
+    json_encode([array_map(fn($r) => $r->id, $bdDunned), array_map(fn($r) => [$r->id, $r->settlement], $bdSettled)]));
 $db->executeStatement("UPDATE invoice SET addr_email = '' WHERE id = ?", [$bdInvoiceId]);
 $bdBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox');
 $bmRequest(['id' => (string) $bdNoticeId]);
@@ -7826,6 +7963,203 @@ check('CN11 raiseCustomerNumbers(): raises `customer` to the legacy counter (ret
     && $cnPe->getCustomerNumber() === $cnCounter + 1 && $cnRange(DebtorProfile::CUSTOMER_NUMBER_RANGE) === $cnCounter + 1,
     [$cnRaised, $cnKept, $cnZero, $cnTooBig, $cnPe->getCustomerNumber()]);
 
+
+// ── DS. Mahnungen — «Gemahnt» and «Erledigt» on real runs (owner 2026-12-09, F3 / F5 / F6 / F11) ──
+// The LAST block: every document of it lies in Q4 2026 (VS settled Q3), its runs come after the latest
+// run so far (a run is never backdated). The due date is set by SQL to the invoice day so that the
+// three levels fit before today. Self-contained — it runs from the checkpoint CN as well.
+echo "DS. Mahnungen: the fee still open (F5), the last level (F11), paid / credited / written off (F6), «Per E-Mail senden …» for ticked notices (F3)\n";
+$dsMid    = (int) $db->fetchOne('SELECT i.contact_id FROM dunning_notice n JOIN invoice i ON i.id = n.invoice_id ORDER BY n.id LIMIT 1');
+$dsDun    = fn() => new DunningService($wireDi(), 'mahner');
+$dsOpen   = fn(int $id): string => $service($wireDi())->openAmount($readInvoice($id))->toDecimal();
+$dsPay    = fn(int $id, string $date, string $payment, string $loss = '0.00') => (new PaymentService($wireDi(), 'kassier'))->record(new PaymentDraft($id, day($date), chf($payment), chf('0.00'), chf($loss), '', null, '1020'));
+$dsInv    = function () use ($dsMid, $service, $wireDi, $at, $db): int {
+    $doc = $service($wireDi())->invoice(InvoiceDraft::invoice($dsMid, day('2026-10-01'), day('2026-10-01'), 'CHF', [LineDraft::service('Stunden', '1.000', 'h', chf('100.00'), 'UN', '3400')], paymentTermsCode: 'net-30', paymentTargetCode: 'qr'));
+    $service($wireDi())->finalize([$at((int) $doc->getId())]);
+    $db->executeStatement("UPDATE invoice SET due_date = '2026-07-01' WHERE id = ?", [$doc->getId()]);
+    return (int) $doc->getId();
+};
+$dsLatest = (int) $db->fetchOne('SELECT MAX(id) FROM dunning_notice');   // every notice up to here: not part of this block
+[$dsG, $dsH, $dsK] = [$dsInv(), $dsInv(), $dsInv()];
+$dsNotice = fn(int $invoiceId): int => (int) $db->fetchOne('SELECT MAX(id) FROM dunning_notice WHERE invoice_id = ?', [$invoiceId]);
+// The ladder as the harness left it — section E adds a fourth level, G switches «2. Mahnung» off: G is
+// dunned through EVERY active level (F11), H through the second (its fee, F5), K gets the first only.
+$dsLadder = array_values(array_filter($wireDi()->getRepository(DunningLevel::class)->allInOrder(), fn(DunningLevel $l) => $l->isActive()));
+usort($dsLadder, fn(DunningLevel $a, DunningLevel $b) => $a->getLevel() <=> $b->getLevel());
+$dsFirst = max('2026-10-01', substr((string) $db->fetchOne('SELECT MAX(run_date) FROM dunning_run'), 0, 10));   // Q4 (VS settled Q3), never backdated
+$dsDays  = [];
+foreach ($dsLadder as $i => $dsLevel) {
+    $dsD = max($dsFirst, (new \DateTimeImmutable('2026-07-01'))->modify('+' . $dsLevel->getDaysAfterDue() . ' days')->format('Y-m-d'));
+    if ($i > 0) {
+        $dsD = max($dsD, (new \DateTimeImmutable($dsDays[$i - 1]))->modify('+' . $dsLevel->getDaysAfterPrevious() . ' days')->format('Y-m-d'));
+    }
+    // November is full: section U fills document.2611 (U3) — a fee or the credit note dated there could draw no number.
+    if (str_starts_with($dsD, '2026-11')) {
+        $dsD = '2026-12-01';
+    }
+    $dsDays[] = $dsD;
+}
+$dsLast   = (string) end($dsDays);
+$dsSecond = $dsLadder[1] ?? null;
+$dsTop    = $dsLadder[count($dsLadder) - 1] ?? null;
+$dsFeeSum = fn(array $levels): string => array_reduce($levels, fn(\Z77\Shared\Money\Money $sum, DunningLevel $l) => $sum->add($l->fee('CHF')), chf('0.00'))->toDecimal();
+$dsGFees  = $dsFeeSum(array_slice($dsLadder, 1));
+$dsRunError = null;
+try {
+    foreach ($dsDays as $i => $dsD) {
+        $dsDun()->run(day($dsD), $i === 0 ? [$dsG, $dsH, $dsK] : ($i === 1 ? [$dsG, $dsH] : [$dsG]));
+    }
+} catch (\Throwable $e) {
+    $dsRunError = get_class($e) . ': ' . $e->getMessage();
+}
+check('DS0 the fixtures: at least two active levels, the second with a fee, one run per level for G (H to the second, K the first), the last on or before today — no run refused',
+    count($dsLadder) >= 2 && $dsSecond?->getFee() > 0 && $dsLast <= (new \DateTimeImmutable('today'))->format('Y-m-d') && $dsRunError === null
+    && $dsNotice($dsG) > $dsLatest && (int) $db->fetchOne('SELECT COUNT(*) FROM dunning_notice WHERE invoice_id = ?', [$dsG]) === count($dsLadder),
+    json_encode([array_map(fn(DunningLevel $l) => [$l->getCode(), $l->getDaysAfterDue(), $l->getDaysAfterPrevious(), $l->getFee()], $dsLadder), $dsDays, $dsRunError], JSON_UNESCAPED_UNICODE));
+$dsFees   = fn(int $invoiceId): array => array_map('intval', $db->fetchFirstColumn('SELECT fee_invoice_id FROM dunning_notice WHERE invoice_id = ? AND fee_invoice_id IS NOT NULL ORDER BY id', [$invoiceId]));
+$dsPay($dsH, $dsLast, $dsOpen($dsH));               // H: the invoice paid, the fee of its second level still open
+$db->executeStatement("UPDATE invoice SET addr_email = 'mahnung-g@kunde.ch', language = 'de' WHERE id = ?", [$dsG]);
+$db->executeStatement("UPDATE invoice SET addr_email = '' WHERE id = ?", [$dsH]);
+
+$dsRequest = function (array $get, ?array $post = null) use ($useRequest): UnifiedEntityManager {
+    $em = $useRequest($get, $post);
+    DI::getInstance()->set('EmailService', fn() => new \Z77\Shared\Mail\EmailService(), true);
+    return $em;
+};
+$dsHost = function () {
+    return new class {
+        use \Z77\Module\Debtor\Ui\DunningControllerTrait { listAction as public; confirmNoticesMailAction as public; noticesMailAction as public; }
+        public array $context = [];
+        public object $layoutManager;
+        public object $messageService;
+        public object $help;
+        public ?string $redirectedTo = null;
+        public ?\Z77\Shared\Entities\BackendUser $mailUser = null;
+        public function __construct()
+        {
+            $this->mailUser = new \Z77\Shared\Entities\BackendUser(['username' => 'mahner', 'sender_identities' => [
+                ['name' => 'Sabine Sachbearbeiter', 'email' => 'sabine@example.ch'],
+                ['name' => 'Buchhaltung', 'email' => 'buchhaltung@example.ch'],
+            ]]);
+            (new \ReflectionProperty(\Z77\Shared\Entities\BackendUser::class, 'id'))->setValue($this->mailUser, 42);
+            $this->help = new \Z77\Core\Services\HelpService();
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function removeSection(string $s): void { unset($this->sections[$s]); }
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+            $this->messageService = new class {
+                public array $flashes = [];
+                public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+            };
+        }
+        protected function em() { return DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+        private function dunningService(): DunningService { return new DunningService($this->em(), 'mahner'); }
+        private function dunningMailSenders(): \Z77\Shared\Mail\SenderIdentities { return new \Z77\Shared\Mail\SenderIdentities($this->mailUser); }
+        private function dunningMailActor(): string { return 'mahner'; }
+    };
+};
+/** «Gemahnt» (or another tab) through the host: [host, the list's HTML, the toolbar's HTML, rows by invoice id]. */
+$dsList = function (array $get) use ($dsRequest, $dsHost, $renderer, $renderSlot): array {
+    $dsRequest($get);
+    $host = $dsHost();
+    $host->listAction();
+    return [$host, $renderer->partial('Backend/DunningController/listAction', $host->context), $renderSlot($host, 'hc2'), array_column(array_map(fn($r) => ['id' => $r->id, 'row' => $r], $host->context['rows']), 'row', 'id')];
+};
+$dsDueIds = fn() => array_map(fn($i) => (int) $i['invoice']->getId(), $dsDun()->dueList(new \DateTimeImmutable('today')));
+
+[$host, $dsHtml, $dsToolbar, $dsRows] = $dsList(['view' => 'dunned']);
+$dsRowOf = fn(int $invoiceId): string => preg_match('/<div class="be-list__item" data-dunning-notice="\d+" data-dunned-invoice="' . $invoiceId . '">.*?<\/div>\s*<\/div>/s', $dsHtml, $m) === 1 ? $m[0] : '';
+check('DS1 F11: G reached the LAST active level and is still open → it stays in «Gemahnt» with «nächste Stufe» = «letzte Stufe», its open amount, every fee of its notices open — and it is never in «Fällig»',
+    isset($dsRows[$dsG]) && $dsRows[$dsG]->levelCode === $dsTop?->getCode() && $dsRows[$dsG]->noticeId === $dsNotice($dsG)
+    && $dsRows[$dsG]->open->toDecimal() === $dsOpen($dsG) && $dsRows[$dsG]->feeOpen->toDecimal() === $dsGFees
+    && ($host->context['outlook'][$dsG] ?? '') === 'letzte Stufe' && str_contains($dsRowOf($dsG), '>letzte Stufe</span>')
+    && !in_array($dsG, $dsDueIds(), true),
+    json_encode([$host->context['outlook'][$dsG] ?? null, isset($dsRows[$dsG]) ? $dsRows[$dsG]->feeOpen->toDecimal() : null, $dsDueIds()]));
+check('DS2 F5: H\'s invoice is paid but the fee of its second level is open → still in «Gemahnt»: open 0.00, «Gebühr offen» 20.00, «nächste Stufe» = «Gebühr offen»; not in «Fällig», not in «Erledigt»',
+    isset($dsRows[$dsH]) && $dsRows[$dsH]->open->isZero() && $dsRows[$dsH]->feeOpen->toDecimal() === $dsSecond?->fee('CHF')->toDecimal() && $dsRows[$dsH]->levelCode === $dsSecond?->getCode()
+    && ($host->context['outlook'][$dsH] ?? '') === 'Gebühr offen' && str_contains($dsRowOf($dsH), '>' . e(\Z77\Shared\Money\AmountFormat::of($dsSecond?->fee('CHF'))) . '</span>')
+    && !in_array($dsH, $dsDueIds(), true)
+    && $dsDun()->dunned(new \Z77\Module\Debtor\Repositories\DunnedSearch(\Z77\Module\Debtor\Repositories\DunnedSearch::TAB_SETTLED, number: (int) $invoiceRow($dsH)['number']), 0, 10) === [],
+    json_encode([$host->context['outlook'][$dsH] ?? null, isset($dsRows[$dsH]) ? [$dsRows[$dsH]->open->toDecimal(), $dsRows[$dsH]->feeOpen->toDecimal()] : null]));
+check('DS3 with the outbox: the «Versand» filter joins «Mahnlauf» and «Stufe» (three at most), the selection — a checkbox per row for the form #dunning-mail, the check-all in the head — and the SECONDARY «Per E-Mail senden …» with its fact line; «Versand» of G «nicht gesendet», of H the address problem; the tab count on «Gemahnt» is the unfiltered total',
+    str_contains($dsToolbar, 'id="dunning-dunned-sent-filter"') && str_contains($dsToolbar, 'id="dunning-dunned-run-filter"') && str_contains($dsToolbar, 'id="dunning-dunned-stage-filter"')
+    && str_contains($dsHtml, '<form id="dunning-mail" method="get" action="/backend/finance/dunning/confirm-notices-mail">')
+    && str_contains($dsHtml, 'data-check-all="dunning-mail"')
+    && preg_match('/class="z77-form-actions">\s*<button type="submit" form="dunning-mail" class="be-btn be-btn--ghost be-btn--sm">Per E-Mail senden …<\/button>/', $dsHtml) === 1
+    && str_contains($dsRowOf($dsG), 'name="notice[]" form="dunning-mail" value="' . $dsNotice($dsG) . '"') && str_contains($dsRowOf($dsG), '>nicht gesendet</span>')
+    && str_contains($dsRowOf($dsH), '>keine E-Mail-Adresse</span>')
+    && ($host->context['counts']['dunned'] ?? null) === $host->context['paging']->total && !isset($host->context['counts']['settled']),
+    strip_tags($dsRowOf($dsG) . ' | ' . $dsRowOf($dsH)));
+
+// F3: the ticked notices by e-mail — the server judges every id again.
+$dsOld     = (int) $db->fetchOne('SELECT MIN(id) FROM dunning_notice WHERE invoice_id = ?', [$dsG]);   // G's reminder: no longer its latest notice
+$dsSettled = (int) $db->fetchOne('SELECT MIN(id) FROM dunning_notice');                               // section T's first notice: its invoice is settled
+$dsTicked  = [$dsNotice($dsG), $dsNotice($dsH), $dsOld, $dsSettled, 999999];
+$dsRequest(['notice' => array_map('strval', $dsTicked), 'back' => 'view=dunned&stage=dunning-2&page=1&evil=https://evil.example']);
+$host = $dsHost();
+$host->confirmNoticesMailAction();
+$dsConfirm = $renderMain($host);
+check('DS4 «Per E-Mail senden …» of five ticked ids: the confirmation PAGE — one mail (G, to its billing e-mail), H skipped (no address), three refused as no longer open-dunned (G\'s older notice, a settled invoice\'s notice, an unknown id); «1 E-Mail senden», «Senden als», «Zurück zur Liste» back to «Gemahnt» as it was (foreign keys dropped)',
+    $host->layoutManager->sections['main'] === ['Backend/DunningController/confirmNoticesMail']
+    && $host->context['ids'] === (string) $dsNotice($dsG) && count($host->context['skip']) === 1 && $host->context['done'] === [] && $host->context['stale'] === 3
+    && str_contains($dsConfirm, 'action="/backend/finance/dunning/notices-mail"') && str_contains($dsConfirm, 'data-mail-to="mahnung-g@kunde.ch" data-dunning-notice="' . $dsNotice($dsG) . '"')
+    && str_contains($dsConfirm, '1 E-Mail senden') && str_contains($dsConfirm, 'name="sender"') && str_contains($dsConfirm, 'data-mail-skipped') && str_contains($dsConfirm, 'data-mail-stale')
+    && str_contains($dsConfirm, 'href="/backend/finance/dunning/list?view=dunned&amp;stage=dunning-2&amp;page=1"') && !str_contains($dsConfirm, 'evil'),
+    strip_tags($dsConfirm));
+$dsOutbox = fn(): int => (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE source LIKE 'dunning:%'");
+$dsBefore = $dsOutbox();
+$dsRequest([], ['ids' => implode(',', $dsTicked), 'sender' => '1', 'back' => 'view=dunned&stage=dunning-2&page=1&evil=https://evil.example']);
+$host = $dsHost();
+$host->noticesMailAction();
+$dsRowsG  = $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source = ?', ['dunning:' . $dsNotice($dsG)]);
+$dsFlash  = $host->messageService->flashes[0] ?? [];
+check('DS5 the POST re-checks every posted id (Rule 7): ONE outbox mail — G\'s latest notice, the attachment as the reference dunning-pdf:<id>, the identity «Buchhaltung» (user 42) —, nothing for H (no address), the older, the settled and the unknown id; the flash names the skipped and the refused; back to «Gemahnt» as it was',
+    $dsOutbox() === $dsBefore + 1 && count($dsRowsG) === 1 && json_decode($dsRowsG[0]['attachments'], true) === ['dunning-pdf:' . $dsNotice($dsG)]
+    && $dsRowsG[0]['recipient_email'] === 'mahnung-g@kunde.ch' && $dsRowsG[0]['sender_name'] === 'Buchhaltung' && (int) $dsRowsG[0]['sender_user_id'] === 42
+    && ($dsFlash[0] ?? '') === 'success' && str_starts_with($dsFlash[1] ?? '', '1 E-Mail im Postausgang')
+    && str_contains($dsFlash[1] ?? '', 'Ohne E-Mail-Adresse übersprungen: ' . $dsSecond?->getLabel() . ' zu Rechnung ' . $invoiceRow($dsH)['number'] . '.')
+    && str_contains($dsFlash[1] ?? '', '3 Mahnungen sind nicht mehr offen gemahnt — ausgelassen.')
+    && $host->redirectedTo === '/backend/finance/dunning/list?view=dunned&stage=dunning-2&page=1',
+    json_encode([$dsFlash, $host->redirectedTo, $dsOutbox() - $dsBefore], JSON_UNESCAPED_UNICODE));
+$dsRequest([], ['ids' => (string) $dsNotice($dsG) . ',' . $dsOld, 'sender' => '1']);
+$host = $dsHost();
+$host->noticesMailAction();
+$dsAgain = $host->messageService->flashes[0] ?? [];
+$dsRequest([], ['ids' => (string) $dsNotice($dsG), 'sender' => '7']);
+$host = $dsHost();
+$host->noticesMailAction();
+$dsForeign = $host->messageService->flashes[0] ?? [];
+[, , , $dsUnsent] = $dsList(['view' => 'dunned', 'sent' => 'unsent']);
+[, $dsSentHtml, , $dsSent] = $dsList(['view' => 'dunned', 'sent' => 'sent']);
+check('DS6 sent again through the selection: refused — G is covered by its waiting mail («Bereits versendet oder im Postausgang»), the older notice refused, nothing queued; a foreign identity index refused; «Versand: nicht gesendet» drops G, «gesendet» shows it «im Postausgang»',
+    $dsOutbox() === $dsBefore + 1 && ($dsAgain[0] ?? '') === 'error' && str_starts_with($dsAgain[1] ?? '', 'Keine E-Mail eingereiht.')
+    && str_contains($dsAgain[1] ?? '', 'Bereits versendet oder im Postausgang: ' . $dsTop?->getLabel() . ' zu Rechnung ' . $invoiceRow($dsG)['number']) && str_contains($dsAgain[1] ?? '', '1 Mahnung ist nicht mehr offen gemahnt')
+    && ($dsForeign[0] ?? '') === 'error' && str_contains($dsForeign[1] ?? '', 'gehört nicht zu deinem User')
+    && !isset($dsUnsent[$dsG]) && isset($dsUnsent[$dsH]) && isset($dsSent[$dsG]) && !isset($dsSent[$dsH]) && str_contains($dsSentHtml, '>im Postausgang</span>'),
+    json_encode([$dsAgain, $dsForeign, array_keys($dsUnsent), array_keys($dsSent)], JSON_UNESCAPED_UNICODE));
+$db->executeStatement("UPDATE mail_outbox SET state = 'cancelled' WHERE source LIKE 'dunning:%' AND state = 'queued'");
+
+// F6: the three ways out — H's fee paid, K credited in full, G written off with its fees.
+foreach ($dsFees($dsH) as $dsFee) { $dsPay($dsFee, $dsLast, $dsOpen($dsFee)); }
+$dsCn = $service($wireDi())->invoice(InvoiceDraft::creditNote($dsK, $dsMid, day($dsLast), 'CHF', [LineDraft::lumpSum('Gutschrift', chf('100.00'), 'UN', '3400')]));
+$service($wireDi())->finalize([$at((int) $dsCn->getId())]);
+foreach (array_merge([$dsG], $dsFees($dsG)) as $dsDoc) { $dsPay($dsDoc, $dsLast, '0.00', $dsOpen($dsDoc)); }
+[$host, $dsHtml, $dsToolbar, $dsRows] = $dsList(['view' => 'settled', 'period' => 'all']);
+[, , , $dsCredited] = $dsList(['view' => 'settled', 'period' => 'all', 'how' => 'credited']);
+[, , , $dsStill] = $dsList(['view' => 'dunned']);
+check('DS7 F6: nothing open on invoice or fee → «Erledigt», «wie» from the settlement: H bezahlt (its fee paid), K gutgeschrieben (a final credit note covers it, no payment), G abgeschrieben (a loss); «erledigt am» the day of the last payment or credit note; the fee charged stays visible; «Wie: gutgeschrieben» keeps K only of the three; none of them left in «Gemahnt»',
+    [$dsOpen($dsG), $dsOpen($dsH), $dsOpen($dsK)] === ['0.00', '0.00', '0.00']
+    && isset($dsRows[$dsG], $dsRows[$dsH], $dsRows[$dsK])
+    && [$dsRows[$dsH]->settlement, $dsRows[$dsK]->settlement, $dsRows[$dsG]->settlement] === ['paid', 'credited', 'written-off']
+    && [$dsRows[$dsH]->settlementLabel(), $dsRows[$dsK]->settlementLabel(), $dsRows[$dsG]->settlementLabel()] === ['bezahlt', 'gutgeschrieben', 'abgeschrieben']
+    && $dsRows[$dsK]->settledOn?->format('Y-m-d') === $dsLast && $dsRows[$dsG]->feeGross->toDecimal() === $dsGFees && $dsRows[$dsG]->levelCode === $dsTop?->getCode()
+    && str_contains($dsHtml, '>abgeschrieben</span>') && str_contains($dsHtml, '>gutgeschrieben</span>')
+    && isset($dsCredited[$dsK]) && !isset($dsCredited[$dsG]) && !isset($dsCredited[$dsH])
+    && !isset($dsStill[$dsG]) && !isset($dsStill[$dsH]) && !isset($dsStill[$dsK]) && $dsLatest < $dsNotice($dsK),
+    json_encode([[$dsOpen($dsG), $dsOpen($dsH), $dsOpen($dsK)], array_map(fn($r) => [$r->id, $r->settlement, $r->settledOn?->format('Y-m-d')], array_values(array_intersect_key($dsRows, array_flip([$dsG, $dsH, $dsK]))))]));
 
 // ── result ───────────────────────────────────────────────────────────────
 

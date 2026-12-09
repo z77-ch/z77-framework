@@ -333,6 +333,7 @@ check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (tabl
 // `entries`) — every template that renders the chooser is scanned with `listAction` / `_row`; and the
 // receipt master data build theirs with `MasterDataListing::templates()` / `::paymentMethods()`.
 // The code is read without its comments: a docblock may name `{@see …Listing::definition()}`.
+// Stage C4: a controller trait may live one folder deeper (`src/Ui/Subscribers/SubscribersControllerTrait.php`).
 $codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
@@ -347,7 +348,7 @@ $defCall = '\w+Listing::(?:\w*[dD]efinition|templates|paymentMethods)';
 foreach ($adopters as $dir => $listTpls) {
     $controller = basename($dir);
     $package    = dirname($dir, 5);
-    $trait      = glob($package . '/src/Ui/' . $controller . 'Trait.php')[0] ?? null;
+    $trait      = glob($package . '/src/Ui/{,*/}' . $controller . 'Trait.php', GLOB_BRACE)[0] ?? null;
     $src        = $trait !== null ? $codeOf((string) file_get_contents($trait)) : '';
     $strip      = ['/ColumnChoice::apply\(\s*' . $defCall . $paren . '\s*\)/', '/' . $defCall . $paren . '\s*->\s*region\(\)/'];
     $bare       = preg_replace($strip, '', $src);
@@ -355,10 +356,11 @@ foreach ($adopters as $dir => $listTpls) {
     $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/' . $defCall . '\(/', (string) $bare)
         && str_contains($rows, '->shows(') && !preg_match('/' . $defCall . '\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3)',
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4)',
     array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
         'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
-        'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController'], array_keys($scan)) === []
+        'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController',
+        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'ApiAppUserController'], array_keys($scan)) === []
     && !in_array(false, $scan, true));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 

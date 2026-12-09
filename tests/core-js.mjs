@@ -49,6 +49,11 @@
  *      AND core.min.js
  *   R4 a region answer's embedded envelope: its commands run after the swap (the newsletter's
  *      tab count), its flashes do not
+ *   Q  the shared popup asks before it drops unsaved changes («dirty forms», owner 2026-12-08 D3):
+ *      × / [data-popup-close] and Esc (keydown, the native `cancel`) ask the windows' ONE question
+ *      only while a form[data-dirty="dirty"] stands in it; clean, a short confirm and a save's
+ *      `close-modal` close quietly; a used Esc, a window over the dialog and its own close controls
+ *      are not the popup's — against core.js AND core.min.js
  *
  * What it cannot prove: layout, focus, real event order — those need a browser.
  * Run: node tests/core-js.mjs
@@ -1409,6 +1414,105 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     const part = SOURCE.slice(from, to);
     check('D5 the lock listens in the CAPTURE phase (before data-window-open on the bubble phase) and builds no HTML (Rule 7)',
         from > 0 && to > from && /addEventListener\('click',[\s\S]*?closest\('\[data-dirty-locks\]'\)[\s\S]*?\}, true\);/.test(part) && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(part));
+}
+
+// ── Q: the shared popup asks before it drops unsaved changes (owner 2026-12-08, D3 stage 1) ──
+console.log('Q  popup close and dirty forms');
+for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
+    const { ctx, document } = makeContext(src);
+    const QUESTION = 'Ungespeicherte Änderungen verwerfen?';
+    const asked = [];
+    let answer = false;
+    ctx.confirm = (msg) => { asked.push(msg); return answer; };
+    let closed = 0;
+    const root = new El('dialog', { open: true });
+    root.close = () => { closed++; root.open = false; };
+    root.qsa['[data-z77-popup-body]'] = [new El('div')];
+    document.qsa['[data-z77-popup]'] = [root];
+    const dirtyForm = new El('form');
+    const setDirty = (on) => { root.qsa['form[data-dirty="dirty"]'] = on ? [dirtyForm] : []; };
+    const setWindow = (on) => { root.qsa['[data-z77-windows] > [data-z77-window]'] = on ? [new El('div')] : []; };
+    const reset = (dirty) => { asked.length = 0; closed = 0; root.open = true; answer = false; setDirty(dirty); setWindow(false); };
+    ctx._Z77.core.popup.bindBackdrop();
+    // A click target: `closest(sel)` answers for the selectors it is given.
+    const target = (hits) => ({ closest: (s) => (hits.includes(s) ? {} : null) });
+    const clickX = (hits = ['[data-popup-close]']) => root.dispatch('click', { target: target(hits) });
+    const key = (k, pre = false) => {
+        const e = { key: k, defaultPrevented: pre, prevented: false, preventDefault() { this.prevented = true; this.defaultPrevented = true; } };
+        document.dispatch('keydown', e);
+        return e;
+    };
+    const cancel = (cancelable = true) => {
+        const e = { cancelable, defaultPrevented: false, prevented: false, preventDefault() { this.prevented = true; this.defaultPrevented = true; } };
+        root.dispatch('cancel', e);
+        return e;
+    };
+
+    reset(false);
+    clickX();
+    check('Q1 [' + name + '] clean (untouched, a new record too): × closes at once, no question', closed === 1 && asked.length === 0, { closed, asked });
+
+    reset(true);
+    clickX();
+    check('Q2 [' + name + '] dirty: × asks the windows\' question; «Abbrechen» keeps the dialog open', asked.length === 1 && asked[0] === QUESTION && closed === 0 && root.open, { closed, asked });
+    reset(true);
+    answer = true;
+    clickX();
+    check('Q3 [' + name + '] dirty, «OK»: the dialog closes after the one question', asked.length === 1 && closed === 1, { closed, asked });
+
+    reset(true);
+    ctx._Z77.core.fetch.handleEnvelope({ commands: [{ action: 'close-modal' }] }, '/x');
+    check('Q4 [' + name + '] a save\'s close-modal closes the dirty-looking dialog without a question (force)', closed === 1 && asked.length === 0, { closed, asked });
+
+    // A short confirm has no form[data-dirty]: its «Abbrechen» / «Nein» is a [data-popup-close].
+    reset(false);
+    clickX();
+    check('Q5 [' + name + '] a short confirm\'s «Abbrechen» never asks', closed === 1 && asked.length === 0, { closed, asked });
+
+    reset(true);
+    const esc = key('Escape');
+    check('Q6 [' + name + '] dirty, Esc: the keydown is taken (the browser does not close), the question; «Abbrechen» stays open',
+        esc.prevented && asked.length === 1 && asked[0] === QUESTION && closed === 0, { prevented: esc.prevented, closed, asked });
+    reset(true);
+    answer = true;
+    key('Escape');
+    check('Q7 [' + name + '] dirty, Esc, «OK»: closes', closed === 1 && asked.length === 1, { closed, asked });
+    reset(false);
+    const escClean = key('Escape');
+    check('Q8 [' + name + '] clean, Esc: left to the browser (not prevented, no question)', !escClean.prevented && asked.length === 0 && closed === 0, { prevented: escClean.prevented, asked });
+    reset(true);
+    const used = key('Escape', true);
+    check('Q9 [' + name + '] an Esc a control already used (a tree picker\'s popover, a window over the dialog) is not the popup\'s', asked.length === 0 && closed === 0 && !used.prevented, { asked, closed });
+    reset(true);
+    setWindow(true);
+    const overWin = key('Escape');
+    check('Q10 [' + name + '] a window stands over the dialog: its Esc, not the dialog\'s question', asked.length === 0 && closed === 0 && !overWin.prevented, { asked, closed });
+    reset(false);
+    key('Enter');
+    check('Q11 [' + name + '] another key is not looked at', asked.length === 0 && closed === 0, { asked, closed });
+
+    reset(true);
+    const c1 = cancel(true);
+    check('Q12 [' + name + '] dirty, a native cancel (a close request without the keydown): prevented and asked', c1.prevented && asked.length === 1 && closed === 0, { prevented: c1.prevented, asked });
+    reset(true);
+    const c2 = cancel(false);
+    check('Q13 [' + name + '] a cancel the browser does not let be prevented: no question for a dialog that goes anyway', !c2.prevented && asked.length === 0, { prevented: c2.prevented, asked });
+    reset(false);
+    const c3 = cancel(true);
+    check('Q14 [' + name + '] clean, a native cancel: left alone', !c3.prevented && asked.length === 0, { prevented: c3.prevented, asked });
+
+    reset(true);
+    clickX(['[data-popup-close]', '[data-z77-window]']);
+    check('Q15 [' + name + '] a [data-popup-close] inside a window over the dialog: neither closes nor asks about the dialog', closed === 0 && asked.length === 0, { closed, asked });
+
+    // ONE question: a dirty window asks with the very same words.
+    reset(false);
+    const win = new El('div');
+    win.setAttribute('data-z77-window', '9');
+    win.qsa['form[data-dirty="dirty"]'] = [new El('form')];
+    const kept = ctx._Z77.core.windows.close(win) === false;
+    check('Q16 [' + name + '] a dirty window asks the same question as the popup (one wording, dirty.confirmDiscard)',
+        kept && asked.length === 1 && asked[0] === QUESTION && typeof ctx._Z77.core.dirty.confirmDiscard === 'function', { kept, asked });
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

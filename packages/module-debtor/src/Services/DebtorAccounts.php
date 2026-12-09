@@ -211,6 +211,27 @@ final class DebtorAccounts
         return null;
     }
 
+    /**
+     * The numbers stored for the keys, without a refusal — key → number, the keys left empty not
+     * in it; [] when the set cannot be read (a leftover `debtorAccounts`, no mandator saved, the
+     * mandator unreadable). For financial's lock of the switch «Aktiv» ({@see DebtorRequiredAccounts}):
+     * what is configured, not whether it is postable.
+     *
+     * @return array<string, string>
+     */
+    public function configured(): array
+    {
+        $numbers = [];
+        foreach (self::KEYS as $key) {
+            $number = $this->softNumber($key);
+            if ($number !== '') {
+                $numbers[$key] = $number;
+            }
+        }
+
+        return $numbers;
+    }
+
     /** The stored number for the status row of a refused key — '' when there is none. */
     private function softNumber(string $key): string
     {

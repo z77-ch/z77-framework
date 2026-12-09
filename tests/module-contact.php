@@ -1464,7 +1464,7 @@ $k4Add   = substr($k4CSrc, strpos($k4CSrc, 'protected function addAction()'), st
 check('K4-8 the groups are saved with «Speichern» (source): edit — the contact first, then setGroups() when the section was posted, then the roles; a refused save renders the POSTED ticks; add — after the contact\'s save, before the roles; the ticks shown come from groupIdsOf() (its production caller), none while the tree is empty',
     strpos($k4Edit, '$this->contactService()->update(') < strpos($k4Edit, '$this->contactGroupService()->setGroups($contact, $groups)')
     && strpos($k4Edit, '$this->contactGroupService()->setGroups($contact, $groups)') < strpos($k4Edit, "\$this->applyRoles(\$contact, \$plan['changes'])")
-    && str_contains($k4Edit, 'if ($groups !== null) {') && substr_count($k4Edit, '$confirmed), $groups);') === 2
+    && str_contains($k4Edit, 'if ($groups !== null) {') && substr_count($k4Edit, '$confirmed), $groups, self::postedDirtyBase($body));') === 2
     && strpos($k4Add, '$form->save($this->contactService())') < strpos($k4Add, '->setGroups($contact, $groups)') && strpos($k4Add, '->setGroups($contact, $groups)') < strpos($k4Add, '$this->applyRoles(')
     && str_contains($k4CSrc, '$this->contactGroups()->groupIdsOf($contactId)') && str_contains($k4CSrc, "if (\$tree->isEmpty()) {\n            return null;")
     && str_contains($k4CSrc, "'groupVars'    => \$this->groupVars(\$shown->getId(), \$groupIds)"));
@@ -1569,6 +1569,89 @@ check('K4-19 the look (SCSS source and the built base.css): the collapsed block\
     str_contains($k4Scss, '.be-form__tree-choice { padding-left: calc(var(--node-depth, 0) * 1.5rem); }') && str_contains($k4Scss, '.be-reveal__toggle:checked ~ .be-form__reveal-head::before { transform: rotate(90deg); }')
     && str_contains($k4Css, '.be-form__tree-choice{padding-left:calc(var(--node-depth, 0)*1.5rem)}') && str_contains($k4Css, '.be-reveal__toggle:checked~.be-form__reveal-head::before{transform:rotate(90deg)}')
     && !str_contains($k4Scss . $k4Css, ':has(.be-reveal'));
+
+// ── C4. The column chooser «Spalten» on the contact list (list-columns-bauplan C4) ─
+
+echo "C4. The column chooser «Spalten» on the contact list (list-columns C4, 2026-12-09)\n";
+$c4L        = \Z77\Module\Contact\Ui\ContactListing::class;
+$c4Declared = $c4L::definition()->declared();
+check('C4-1 the ids: «Name» fixed; «Aktiv» (the switch, no id, not fixed) and the pencil (a slot) are leading cells, no column of the chooser; Ort, E-Mail, Telefon choosable (their search keys)',
+    array_values(array_map(static fn($c) => $c->id, array_filter($c4Declared, static fn($c) => $c->isChoosable()))) === ['f_city', 'f_email', 'f_phone']
+    && array_values(array_map(static fn($c) => $c->label, array_filter($c4Declared, static fn($c) => $c->fixed))) === ['Name']
+    && $c4Declared[0]->label === 'Aktiv' && $c4Declared[0]->id === null && !$c4Declared[0]->fixed && $c4Declared[1]->isSlot());
+$c4Contact = $k4Contact('alpha');
+$c4Links   = $wireDi()->getRepository(ContactAddress::class)->findByContact($c4Contact);
+// The chooser's form carries the session token (partials/csrfField): a double after the last $wireDi() (it resets the container).
+\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-c4'; } }, true);
+// The chosen definition as ColumnChoice::apply() hands it (withHidden(): the stored hidden ids; «Name» is fixed and ignored).
+$c4Def   = $c4L::definition(['probe'])->withHidden(['f_city', 'f_phone', 'f_name']);
+$c4State = $c4Def->read(['active' => 'all', 'f_email' => 'alpha', 'f_city' => 'Basel']);
+$c4List  = static fn($def, $state): string => $k4R->partial('Backend/ContactController/listAction', [
+    'contacts' => [$c4Contact], 'linksByContact' => [(int) $c4Contact->getId() => $c4Links], 'definition' => $def, 'state' => $state, 'paging' => $state->paging(1),
+    'actionBase' => '/backend/contact/contact',
+]);
+$c4Html  = $c4List($c4Def, $c4State);
+$c4Alone = $k4R->partial('Backend/ContactController/_row', ['contact' => $c4Contact, 'links' => $c4Links, 'definition' => $c4Def, 'actionBase' => '/backend/contact/contact']);
+check('C4-2 a hidden set (Ort, Telefon; the fixed «Name» ignored): head and row carry the same four cells (Aktiv · pencil · Name · E-Mail) — the row a save or the switch answers with alone (`_row`, contactRowHtml()) too; the search of the hidden «Ort» ends, the e-mail search and the filter stay; «Spalten (2 von 4)» before «Zurücksetzen» and the title, «Name» ticked and disabled; the chooser returns to the list with its state',
+    $c4Def->isChosen() && $c4Def->shows('f_name') && !$c4Def->shows('f_city') && count($c4Def->columns()) === 4
+    && preg_match_all('/class="be-list__col[ "]/', $c4Html) === 4 && preg_match_all('/class="be-list__cell[ "]/', $c4Html) === 4 && preg_match_all('/class="be-list__cell[ "]/', $c4Alone) === 4
+    && !str_contains($c4Html, 'data-field="place"') && !str_contains($c4Html, '061 111 11 11') && str_contains($c4Html, 'alpha@k1-muster.ch') && !str_contains($c4Html, 'id="contact-find-f_city"')
+    && $c4State->value('f_city') === '' && $c4State->parsed('f_email') === 'alpha' && $c4State->extra('active') === 'all'
+    && str_contains($c4Html, '>Spalten (2 von 4) <span') && substr_count($c4Html, ' checked disabled>') === 1 && !str_contains($c4Html, '>Aktiv</span></label>')
+    && str_contains($c4Html, 'name="list" value="contact-find"') && str_contains($c4Html, 'name="csrf_token" value="tok-c4"')
+    && str_contains($c4Html, 'name="return" value="/backend/contact/contact/list?f_email=alpha&amp;active=all"')
+    && strpos($c4Html, 'popovertarget="contact-find-columns"') < strpos($c4Html, '>Zurücksetzen</a>') && strpos($c4Html, 'popovertarget="contact-find-columns"') < strpos($c4Html, 'be-list__section-title'),
+    mb_substr(strip_tags($c4Html), 0, 200));
+$c4None  = $c4List($c4L::definition(['probe']), $c4L::definition(['probe'])->read([]));
+$c4Trait = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
+$c4Row   = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'));
+$c4Help  = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
+check('C4-3 without a choice all six columns and the plain «Spalten»; the trait builds the list AND the row answer (contactRowHtml()) through `ColumnChoice::apply()`, the row builds no definition of its own; the help names «Spalten» and what stays fixed',
+    preg_match_all('/class="be-list__col[ "]/', $c4None) === 6 && preg_match_all('/class="be-list__cell[ "]/', $c4None) === 6 && preg_match('/>Spalten <span aria-hidden="true">/', $c4None) === 1
+    && str_contains($c4None, 'data-field="place"') && str_contains($c4None, '061 111 11 11')
+    && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles)));') && str_contains($c4Trait, "'definition' => ColumnChoice::apply(ContactListing::definition()),")
+    && !str_contains($c4Row, 'ContactListing::definition(') && substr_count($c4Row, '$definition->shows(') === 3
+    && str_contains($c4Help, '<strong>Spalten</strong>') && str_contains($c4Help, '<strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang'));
+
+// ── D3. the contact dialog asks before it drops unsaved changes (owner 2026-12-08, fetch.md stage 1) ─
+
+echo "D3. The contact dialog: a dirty form — the shared popup asks only after a real change (owner 2026-12-08)\n";
+$d3Vars = static fn(Contact $entry, array $roles, string $dirtyBase): array => [
+    'entry' => $entry, 'validator' => new ContactValidator($entry), 'kindLabels' => ContactForm::kindLabels(), 'languages' => ['de', 'fr', 'it', 'en'],
+    'address' => new Address([]), 'typeCode' => '', 'linkTitle' => '', 'types' => [], 'linkValidator' => null, 'addressValidator' => null,
+    'roleVars' => ['contactId' => $entry->getId(), 'roles' => $roles], 'groupVars' => null, 'addressCards' => null,
+    'entityCsrf' => $entry->getId() === null ? '' : 'tok-d3', 'actionBase' => '/backend/contact/contact', 'dirtyBase' => $dirtyBase,
+];
+$d3Role = static fn(bool $on): array => ['key' => 'debtor', 'label' => 'Debitor', 'on' => $on, 'error' => '', 'ask' => false, 'confirmed' => false,
+    'state' => new \Z77\Module\Contact\Roles\ContactRoleState($on, summary: 'Nr. 1001', linkUrl: '/backend/finance/debtor-profile/edit?id=7', linkLabel: 'Debitor bearbeiten …')];
+$d3Edit = $k4R->partial('Backend/ContactController/edit', $d3Vars($c4Contact, [$d3Role(true)], ''));
+$d3Back = $k4R->partial('Backend/ContactController/edit', $d3Vars($c4Contact, [$d3Role(true)], '0a1b2c3d'));
+$d3New  = $k4R->partial('Backend/ContactController/edit', $d3Vars(new Contact(['kind' => 'person', 'language' => 'de']), [$d3Role(false)], ''));
+$d3Form = static fn(string $html): string => (preg_match('/<form [^>]*>/', $html, $m) === 1 ? $m[0] : '');
+check('D3-1 the dialog form opts in: data-dirty="clean" on «edit» AND «add» (never "dirty" — DIRTY-NEW-001), its id for the waiting link, «Speichern» the data-dirty-submit; the hidden _dirty_base empty after a GET, the posted hash echoed after a re-render that saved nothing',
+    str_contains($d3Form($d3Edit), 'id="contact-form"') && str_contains($d3Form($d3Edit), 'data-dirty="clean"') && str_contains($d3Form($d3New), 'data-dirty="clean"')
+    && !str_contains($d3Edit . $d3New, 'data-dirty="dirty"') && str_contains($d3Form($d3Edit), 'data-fetch-post="/backend/contact/contact/edit?id=' . $c4Contact->getId() . '"')
+    && preg_match('/<button type="submit" class="be-btn be-btn--primary" data-dirty-submit="">Speichern<\/button>/', $d3Edit) === 1
+    && preg_match('/<button type="submit"[^>]*data-dirty-submit=""[^>]*>Speichern</', $d3New) === 1
+    && str_contains($d3Edit, '<input type="hidden" name="_dirty_base" value="">') && str_contains($d3Back, '<input type="hidden" name="_dirty_base" value="0a1b2c3d">')
+    && strpos($d3Edit, 'name="_dirty_base"') > strpos($d3Edit, '<form ') && strpos($d3Edit, 'name="_dirty_base"') < strpos($d3Edit, '</form>')
+    && !str_contains($d3Edit, 'data-popup-close') && !str_contains($d3Edit, 'data-window-confirm-close'),
+    $d3Form($d3Edit));
+check('D3-2 the role link («Debitor bearbeiten …», still data-fetch-get — its answer replaces the dialog) waits while the contact form is dirty: data-dirty-locks="contact-form" with its own sentence; the role SWITCH is never locked (Q1)',
+    preg_match('/<button type="button"[^>]*data-fetch-get="\/backend\/finance\/debtor-profile\/edit\?id=7" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern — [^"]+">Debitor bearbeiten …<\/button>/', $d3Edit) === 1
+    && substr_count($d3Edit, 'data-dirty-locks=') === 1 && !str_contains($d3New, 'data-dirty-locks=')
+    && preg_match('/<input type="checkbox" class="be-switch__input" name="roles\[debtor\]" value="1" checked>/', $d3Edit) === 1);
+$d3Src    = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
+$d3EditFn = substr($d3Src, strpos($d3Src, 'protected function editAction()'), strpos($d3Src, 'private function editFields(') - strpos($d3Src, 'protected function editAction()'));
+$d3AddFn  = substr($d3Src, strpos($d3Src, 'protected function addAction()'), strpos($d3Src, 'protected function editAction()') - strpos($d3Src, 'protected function addAction()'));
+$d3Posted = static fn(array $body): string => (new \ReflectionMethod($k2Host, 'postedDirtyBase'))->invoke(null, $body);
+check('D3-3 _dirty_base is echoed ONLY where nothing was saved (source): the edit\'s refusal before the write and InvalidContactException, the add\'s fall-through; a re-render after a save (a refused role) starts clean; postedDirtyBase() takes 8 hex only',
+    substr_count($d3EditFn, 'self::postedDirtyBase($body)') === 2 && substr_count($d3AddFn, 'self::postedDirtyBase(') === 1
+    && strpos($d3EditFn, 'self::postedDirtyBase($body)') < strpos($d3EditFn, '$this->contactService()->update(')
+    && !str_contains(substr($d3EditFn, strpos($d3EditFn, '$this->applyRoles(')), 'postedDirtyBase')
+    && strpos($d3AddFn, 'self::postedDirtyBase(') > strrpos($d3AddFn, "->addCommand('close-modal')")
+    && $d3Posted(['_dirty_base' => '0a1b2c3d']) === '0a1b2c3d' && $d3Posted(['_dirty_base' => '0A1B2C3D']) === '' && $d3Posted(['_dirty_base' => '"><x']) === ''
+    && $d3Posted(['_dirty_base' => ['x']]) === '' && $d3Posted([]) === '');
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

@@ -3,8 +3,10 @@
 namespace Z77\Module\Financial\Services;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Z77\Core\DI;
 use Z77\Module\Financial\Entities\Account;
 use Z77\Module\Financial\Entities\JournalLine;
+use Z77\Module\Financial\Ledger\RequiredAccounts;
 use Z77\Module\Financial\Repositories\AccountRepository;
 use Z77\Module\Financial\Repositories\JournalLineRepository;
 use Z77\Module\Financial\Validators\AccountValidator;
@@ -20,6 +22,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *   - its type is fixed once a journal line of it lies in a `closed` period,
  *     and it cannot become a group once any journal line references it
  *     (FIN-TYPE-001, owner 2026-09-22 — {@see update()});
+ *   - an account a module needs firmly cannot be switched off (owner
+ *     decision 2026-12-09, «Weg 2» — {@see activeLocks()}, {@see update()});
  *   - every write runs {@see AccountValidator}, so an import is bound to the
  *     same rules as the backend;
  *   - the KMU chart is adopted only into an EMPTY chart
@@ -38,7 +42,14 @@ final class AccountService
     /** The Swiss SME chart (KMU-Kontenrahmen) shipped with the package, UTF-8 without BOM. */
     public const KMU_CHART_FILE = __DIR__ . '/../../res/charts/kmu.json';
 
-    public function __construct(private readonly UnifiedEntityManager $em) {}
+    /** Between the labels of several modules needing one account: «Debitoren · Bankkonten». */
+    public const LOCK_LABEL_SEPARATOR = ' · ';
+
+    /**
+     * @param RequiredAccounts|null $requiredAccounts the modules' firm accounts; null = every
+     *        registered module's (`RequiredAccounts::fromModules()`, read on first use) — the harness passes its own
+     */
+    public function __construct(private readonly UnifiedEntityManager $em, private ?RequiredAccounts $requiredAccounts = null) {}
 
     /**
      * Persist a NEW account. Nothing here is managed before `persist()`, so
@@ -82,9 +93,19 @@ final class AccountService
      * read AFTER the lock, not from a caller's older snapshot. Any other
      * change (name, active, group) takes the plain path.
      *
+     * Switching a POSTABLE, active account OFF is refused while a module
+     * needs it firmly ({@see activeLocks()}, owner decision 2026-12-09):
+     * decided here, in the write, on a fresh read of the modules' answers —
+     * every path that writes `active` (the switch, the edit form, an import)
+     * passes this point; the screen's disabled switch is only the hint.
+     * Lock-free like the answers themselves (configuration reads); nothing
+     * is touched by a refusal. Switching ON is always allowed; a group is
+     * never locked.
+     *
      * @param array<string, mixed> $values
      * @throws InvalidAccountException carries the validator and the draft (for re-rendering the form)
      * @throws AccountNumberChangedException $values carry a different number
+     * @throws AccountActiveLockedException $values switch off an account a module needs firmly
      */
     public function update(Account $account, array $values): void
     {
@@ -97,6 +118,12 @@ final class AccountService
         $stored = ['type' => $account->getType(), 'postable' => $account->isPostable()];
         $draft  = clone $account;
         $draft->mapFromArray($values);
+        if ($account->isActive() && !$draft->isActive() && $stored['postable']) {
+            $label = $this->lockLabel($account->getNumber());
+            if ($label !== null) {
+                throw new AccountActiveLockedException($account->getNumber(), $label);
+            }
+        }
         $this->assertValid($draft, $stored);
 
         if ($draft->getType() === $stored['type'] && ($draft->isPostable() || !$stored['postable'])) {
@@ -140,9 +167,44 @@ final class AccountService
         return ['type' => $this->lines()->accountHasLinesInClosedPeriod($id), 'postable' => $account->isPostable()];
     }
 
+    /**
+     * The «Aktiv» switch. Off is refused for an account a module needs
+     * firmly ({@see update()}); on always passes.
+     *
+     * @throws AccountActiveLockedException
+     */
     public function setActive(Account $account, bool $active): void
     {
         $this->update($account, ['active' => $active]);
+    }
+
+    /**
+     * Which switches «Aktiv» the chart must not offer (owner decision
+     * 2026-12-09, «Weg 2»): account id → the label of the module needing it
+     * — several joined with {@see LOCK_LABEL_SEPARATOR} in registration
+     * order, the first module first. Only POSTABLE, ACTIVE accounts are in
+     * it: a group is never locked, and an inactive account may always be
+     * switched on (a module naming it is exactly why). Lock-free reads —
+     * the modules' configuration and one query on the chart;
+     * {@see update()} decides again on its own.
+     *
+     * @return array<int, string>
+     */
+    public function activeLocks(): array
+    {
+        $labels = $this->requiredAccounts()->labelsByNumber($this->em);
+        if ($labels === []) {
+            return [];
+        }
+        $numbers = array_map(static fn(int|string $number): string => (string) $number, array_keys($labels));
+        $locks   = [];
+        foreach ($this->accounts()->findBy(['number' => $numbers]) as $account) {
+            if ($account->isPostable() && $account->isActive()) {
+                $locks[(int) $account->getId()] = implode(self::LOCK_LABEL_SEPARATOR, $labels[$account->getNumber()]);
+            }
+        }
+
+        return $locks;
     }
 
     /**
@@ -230,6 +292,19 @@ final class AccountService
     private function lines(): JournalLineRepository
     {
         return $this->em->getRepository(JournalLine::class);
+    }
+
+    private function requiredAccounts(): RequiredAccounts
+    {
+        return $this->requiredAccounts ??= RequiredAccounts::fromModules(DI::getModuleManager());
+    }
+
+    /** The label(s) of the modules needing $number firmly, or null — asked fresh, never cached. */
+    private function lockLabel(string $number): ?string
+    {
+        $labels = $this->requiredAccounts()->labelsByNumber($this->em)[$number] ?? [];
+
+        return $labels === [] ? null : implode(self::LOCK_LABEL_SEPARATOR, $labels);
     }
 
     /**

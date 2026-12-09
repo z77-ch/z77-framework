@@ -1816,13 +1816,97 @@ check('R51 journal page (FIN-JOURNAL-CAPTURE-001): main = the capture form + the
     && str_contains($slotHtml($journalHost, 'hc3'), '2030-31') && !str_contains($slotHtml($journalHost, 'hc2'), 'add?year='));
 $accountHost = $listHost('account');
 $yearHost    = $listHost('fiscal-year');
-check('R52 account list and fiscal-year list: the action cell (hc1, ADR-033 rev. 2026-10-08 — was the toolbar) from the fragment: «+ Konto» / «+ Geschäftsjahr», primary, plus glyph, the dialog fetch link; the toolbar stays empty',
-    $accountHost->layoutManager->sections['hc1'] === ['Backend/AccountController/addButton'] && empty($accountHost->layoutManager->sections['hc2'])
-    && str_contains($slotHtml($accountHost, 'hc1'), 'data-fetch-get="/backend/finance/account/add"') && str_contains($slotHtml($accountHost, 'hc1'), 'be-btn--primary') && str_contains($slotHtml($accountHost, 'hc1'), '<span class="be-btn__label">Konto</span>')
+check('R52 account list and fiscal-year list: the action cell (hc1, ADR-033 rev. 2026-10-08 — was the toolbar) from the fragment: «+ Konto» (opens the account WINDOW, owner 2026-12-09) / «+ Geschäftsjahr», primary, plus glyph; the chart\'s toolbar (hc2) carries its tabs and tools (module fragment `toolbar`), the fiscal years\' stays empty',
+    $accountHost->layoutManager->sections['hc1'] === ['Backend/AccountController/addButton'] && $accountHost->layoutManager->sections['hc2'] === ['Backend/AccountController/toolbar']
+    && str_contains($slotHtml($accountHost, 'hc1'), 'data-window-open="/backend/finance/account/add"') && str_contains($slotHtml($accountHost, 'hc1'), 'be-btn--primary') && str_contains($slotHtml($accountHost, 'hc1'), '<span class="be-btn__label">Konto</span>')
     && $yearHost->layoutManager->sections['hc1'] === ['Backend/FiscalYearController/openButton'] && empty($yearHost->layoutManager->sections['hc2'])
     && str_contains($slotHtml($yearHost, 'hc1'), 'data-fetch-get="/backend/finance/fiscal-year/open"') && str_contains($slotHtml($yearHost, 'hc1'), '#icon-plus') && str_contains($slotHtml($yearHost, 'hc1'), '<span class="be-btn__label">Geschäftsjahr</span>'));
 check('R53 the host carries no slot template for a financial screen any more (module-backend Finance/{Account,FiscalYear,Journal,Report}Controller)',
     glob(__DIR__ . '/../packages/module-backend/res/view/templates/Finance/{Account,FiscalYear,Journal,Report}Controller/*', GLOB_BRACE) === []);
+// ── KP. the chart-of-accounts screen (board «Kontenplan», owner 2026-12-09): toolbar, tree, rows, window, search ──
+$kpTool  = $slotHtml($accountHost, 'hc2');
+$kpList  = $renderer->partial('Backend/AccountController/listAction', $accountHost->context);
+$kpClasses = count(array_filter($accountHost->context['tree']->classes(), fn(Account $c) => $accountHost->context['search']->shows((int) $c->getId())));
+$useGet(['class' => '1', 'active' => 'all']);
+$kpTab   = $renderer->partial('Backend/AccountController/listAction', $listHost('account')->context);
+$useGet(['f_name' => 'debit', 'active' => 'all']);
+$kpFoundHost = $listHost('account');
+$kpFound  = $renderer->partial('Backend/AccountController/listAction', $kpFoundHost->context);
+$kpSearch = $kpFoundHost->context['search'];
+$kpIds    = array_map(fn(string $n) => (int) $db->fetchOne('SELECT id FROM account WHERE number = ?', [$n]), array_combine($kpNos = ['1', '100', '110', '1000', '1100', '1109'], $kpNos));
+$kpAcc    = fn(string $n): Account => clone $em->getRepository(Account::class)->findOneBy(['number' => $n]);   // a clone: the rows below switch it on or off for the render only
+$kpRowCtx = ['typeLabels' => [], 'actionBase' => '/backend/finance/account'];
+$kpOn     = $kpAcc('1100'); $kpOn->setActive(true);
+$kpOffAcc = $kpAcc('1109'); $kpOffAcc->setActive(false);
+$kpFreeAcc = $kpAcc('1000'); $kpFreeAcc->setActive(true);
+$kpRow    = $renderer->partial('Backend/AccountController/_row', ['account' => $kpOn, 'lockedBy' => 'Debitoren'] + $kpRowCtx);
+$kpFree   = $renderer->partial('Backend/AccountController/_row', ['account' => $kpFreeAcc] + $kpRowCtx);
+$kpOff    = $renderer->partial('Backend/AccountController/_row', ['account' => $kpOffAcc, 'lockedBy' => 'Debitoren'] + $kpRowCtx);
+$kpGroupRow = $renderer->partial('Backend/AccountController/_row', ['account' => $kpAcc('110'), 'kind' => \Z77\Module\Financial\Ui\AccountTree::BLOCK, 'count' => 3] + $kpRowCtx);
+$kpWindow = fn(Account $e, ?string $lock) => $renderer->partial('Backend/AccountController/edit', ['entry' => $e, 'entityCsrf' => 'tok', 'validator' => new AccountValidator($e), 'typeLabels' => [], 'groups' => [], 'lockedBy' => $lock, 'window' => true, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/account']);
+$kpWin    = $kpWindow($kpOn, 'Debitoren');
+$kpGroup  = $kpWindow($kpAcc('110'), null);
+$kpNew    = $kpWindow(new Account(['number' => '', 'name' => '', 'type' => 'asset', 'postable' => true]), null);
+check('KP1 the chart\'s toolbar (board «Kontenplan», owner 2026-12-09): the tabs FIRST — «Alle» (current by default), then one per class «1 Aktiven» … «9 Abschluss», the full class name as tooltip; then the filter, «Alle öffnen», «Alle schliessen» (icon buttons with tooltip); no search field',
+    preg_match('~^\s*<div class="be-toolbar be-toolbar--wrap">\s*<nav class="be-viewtabs" aria-label="Kontenklassen">\s*<a class="be-viewtabs__tab is-active" href="[^"]*" aria-current="page">Alle</a>~', $kpTool) === 1
+    && preg_match('~title="1 [^"]+">1 Aktiven</a>.*>2 Passiven</a>.*>9 Abschluss</a>\s*</nav>~s', $kpTool) === 1
+    && preg_match('~</nav>.*data-fetch-region-link.*title="Alle öffnen" aria-label="Alle öffnen".*title="Alle schliessen" aria-label="Alle schliessen"~s', $kpTool) === 1
+    && !str_contains($kpTool, 'type="search"'), $kpTool);
+check('KP2 «Alle»: every class with its head row (weight --l0, number, name, count, pencil); the list carries no search field of its own and no sort links — a click on number or name opens the column\'s search popup (listFindPop)',
+    $kpClasses >= 9 && substr_count($kpList, 'be-list__row--l0') === $kpClasses && preg_match('~be-list__row--group be-list__row--l0"[^>]*>.*?be-list__state--editable.*?data-field="number">1<.*?data-field="name">[^<]+ <span class="be-list__cell--muted">\d+ Konten</span>~s', $kpList) === 1
+    && !str_contains(preg_replace('~<div[^>]*popover.*?</div>~s', '', $kpList), 'type="search"') && !str_contains($kpList, 'be-list__sort')
+    && str_contains($kpList, 'popover') && preg_match('~<label class="be-list__cell be-list__cell--mono" for="account-tree-f_number" data-field="number">~', $kpList) === 1, $kpList);
+check('KP3 a class tab shows that class only, without a repeating head row (LIST-TAB-TITLE-001)',
+    !str_contains($kpTab, 'be-list__row--l0') && str_contains($kpTab, 'data-field="number">10<') && !str_contains($kpTab, 'data-field="number">20<'), $kpTab);
+check('KP4 the leading cells, in this order: switch «Aktiv» (data-fetch-toggle) · pencil (opens the WINDOW) · chevron or empty cell · number · name; a group row has the switch and the pencil too',
+    preg_match('~be-list__cell--switch.*?data-fetch-toggle="[^"]*toggle-active\?id=\d+[^"]*".*?be-list__state--editable" href="[^"]*" data-window-open="[^"]*edit\?id=\d+[^"]*".*?<span class="be-list__cell"></span>\s*<label class="be-list__cell be-list__cell--mono"[^>]*data-field="number">1100</label>\s*<label class="be-list__cell be-list__cell--name"[^>]*data-field="name">~s', $kpRow) === 1
+    && preg_match('~be-list__row--group be-list__row--l2".*?data-fetch-toggle=.*?data-window-open=.*?<label class="be-list__cell be-list__disclosure" for="account-open-\d+".*?data-field="number">110<~s', $kpGroupRow) === 1, $kpRow . $kpGroupRow);
+check('KP5 an account a module needs: the switch is ON and DISABLED, the reason its tooltip («Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden.»); a free account, and an inactive one, keep a working switch; no «Inaktiv» badge — an inactive row is muted',
+    str_contains($kpRow, 'title="Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden."') && preg_match('~data-fetch-toggle="[^"]*" checked disabled>~', $kpRow) === 1
+    && !str_contains($kpFree, ' disabled') && !str_contains($kpOff, ' disabled') && str_contains($kpOff, 'be-list__row--inactive') && !str_contains($kpOff, '>Inaktiv<'), $kpRow);
+check('KP6 the edit WINDOW (ADR-047): titles «Konto 1100 — …», «Gruppe 110 — …», «Konto anlegen» in the title bar; «Speichern» only — no «Schliessen», no «Abbrechen» (the × closes); a dirty form; the locked «Aktiv» ON and disabled with the reason in one line',
+    preg_match('~data-window="account-edit" data-window-entity="account:\d+" data-window-title="Konto 1100 — [^"]+" data-window-width="46rem"~', $kpWin) === 1
+    && preg_match('~data-window-title="Gruppe 110 — [^"]+"~', $kpGroup) === 1 && str_contains($kpNew, 'data-window-title="Konto anlegen"') && !str_contains($kpNew, 'data-window-entity')
+    && !str_contains($kpWin . $kpGroup . $kpNew, 'Schliessen') && !str_contains($kpWin . $kpGroup . $kpNew, 'Abbrechen') && !str_contains($kpWin, 'be-list__section-title')
+    && substr_count($kpWin . $kpGroup . $kpNew, 'data-dirty="clean"') === 3
+    && preg_match('~<input type="checkbox" class="be-switch__input" id="account-active" checked disabled~', $kpWin) === 1 && str_contains($kpWin, '<small data-active-lock>Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden.</small>'), $kpWin);
+check('KP7 the column search: «debit» in the name finds 1100 inside the open tab, its path (class 1, heading 10, group 110) shown and opened, the badge counts «Treffer»; an account without the word is not shown',
+    $kpSearch->isSearching() && $kpSearch->shows($kpIds['1100']) && $kpSearch->shows($kpIds['110']) && $kpSearch->opens($kpIds['110']) && $kpSearch->opens($kpIds['1']) && !$kpSearch->shows($kpIds['1000'])
+    && str_contains($kpFound, 'data-field="number">1100<') && !str_contains($kpFound, 'data-field="number">1000<') && preg_match('~id="account-open-' . $kpIds['110'] . '"[^>]*checked~', $kpFound) === 1 && str_contains($kpFound, 'Treffer'), $kpFound);
+check('KP8 TreeSearch (shared, opt-in): a hit keeps its ancestors and opens them; a hit on a group keeps its kept descendants; «Nr.» matches from the start, «Bezeichnung» needs every word',
+    (function (): bool {
+        $parents = [1 => null, 2 => 1, 3 => 2, 4 => 2, 5 => 1];
+        $s = new \Z77\Shared\Listing\TreeSearch($parents, array_fill_keys([1, 2, 3, 4, 5], true), [2 => true], array_fill_keys([3, 4, 5], true));
+        $n = new \Z77\Shared\Listing\TreeSearch($parents, array_fill_keys([1, 2, 3, 5], true), null, array_fill_keys([3, 4, 5], true));
+        return $s->isSearching() && $s->shows(1) && $s->shows(3) && $s->shows(4) && !$s->shows(5) && $s->opens(1) && $s->count(1) === 2 && $s->total() === 2
+            && !$n->isSearching() && !$n->shows(4) && $n->shows(5) && $n->total() === 2
+            && \Z77\Shared\Listing\TreeSearch::startsWith('1100', '11') && !\Z77\Shared\Listing\TreeSearch::startsWith('2110', '11')
+            && \Z77\Shared\Listing\TreeSearch::containsWords('Forderungen aus Lieferungen', 'lief ford') && !\Z77\Shared\Listing\TreeSearch::containsWords('Forderungen', 'ford kasse');
+    })());
+$useGet(['opened' => (string) $kpIds['110'], 'active' => 'all']);
+$kpKeptHost = $listHost('account');
+$kpKept     = $renderer->partial('Backend/AccountController/listAction', $kpKeptHost->context);
+$kpKeptTool = $slotHtml($kpKeptHost, 'hc2');
+$kpKeptTabs = preg_match_all('~<a class="be-(viewtabs__tab|icon-btn)[^>]*>~', $kpKeptTool, $kpM) ? implode('', $kpM[0]) : '';   // the tabs and «Alle öffnen / schliessen»
+$useGet(['reveal' => (string) $kpIds['1100'], 'active' => 'all']);
+$kpShown = $renderer->partial('Backend/AccountController/listAction', $listHost('account')->context);
+$kpTrait = (string) file_get_contents($package . '/src/Ui/AccountControllerTrait.php');
+$kpCore  = (string) file_get_contents(dirname($package) . '/kernel/shared/res/assets/js/core.js');
+check('KP9 a reload keeps the groups the user had open (owner 2026-12-09, «Schliessen bringt dich genau dorthin zurück» — after a save too): the region reloads from its own address without «Alle öffnen» and names `opened` for core.js; every group\'s input carries its id; `opened=<110>` opens 110 and nothing else, `reveal=<1100>` the path to 1100; neither travels into the rows\' links, the tabs or «Alle öffnen / schliessen» (the filter and the search keep them — the same groups stay open); a reshaping save answers the region reload with `reveal`',
+    preg_match('~data-fetch-region="account-tree-list" data-fetch-region-src="/backend/finance/account/list\?active=all" data-fetch-region-keep="opened">~', $kpKept) === 1
+    && preg_match('~id="account-open-' . $kpIds['110'] . '" data-fetch-region-keep-value="' . $kpIds['110'] . '"[^>]* checked>~', $kpKept) === 1
+    && preg_match('~id="account-open-' . $kpIds['100'] . '" data-fetch-region-keep-value="' . $kpIds['100'] . '" aria-label="[^"]*">~', $kpKept) === 1
+    && preg_match('~id="account-open-' . $kpIds['110'] . '"[^>]* checked>~', $kpShown) === 1 && preg_match('~id="account-open-' . $kpIds['100'] . '"[^>]*aria-label="[^"]*">~', $kpShown) === 1
+    && $kpKeptTabs !== '' && !str_contains($kpKept . $kpShown . $kpKeptTabs, 'opened=') && !str_contains($kpKept . $kpShown . $kpKeptTabs, 'reveal=')
+    && str_contains($kpTrait, "'params' => [AccountListing::REVEAL => \$reveal]") && str_contains($kpCore, "region.getAttribute('data-fetch-region-keep')")
+    && str_contains($kpCore, "input[data-fetch-region-keep-value]:checked")
+    && (function (): bool {
+        $parents = [1 => null, 2 => 1, 3 => 2, 4 => 1];
+        $all     = array_fill_keys([1, 2, 3, 4], true);
+        $kept    = new \Z77\Shared\Listing\TreeSearch($parents, $all, null, $all, [2 => true]);
+        $reveal  = new \Z77\Shared\Listing\TreeSearch($parents, $all, null, $all, [], 3);
+        return $kept->opens(2) && !$kept->opens(1) && !$kept->opens(4) && $reveal->opens(2) && $reveal->opens(1) && !$reveal->opens(3) && !$reveal->opens(4);
+    })(), $kpKept);
 $useGet([]);
 check('R54 one default-year rule: with no ?year the journal list and the reports open on currentOrLatest() — the year containing today, else the latest', (function () use ($listHost, $page, $em) {
     $expected = $em->getRepository(FiscalYear::class)->currentOrLatest()?->getCode();
@@ -2159,9 +2243,9 @@ $tForm = fn(Account $a, array $locks, ?string $storedType = null) => $renderer->
     'typeLabels' => ['asset' => 'Aktiven', 'liability' => 'Fremdkapital', 'equity' => 'Eigenkapital', 'expense' => 'Aufwand', 'revenue' => 'Ertrag'], 'groups' => [], 'locks' => $locks, 'storedType' => $storedType ?? $a->getType(), 'actionBase' => '/backend/finance/account']);
 $locked = $tForm($tAcc('1095'), $service->postingLocks($tAcc('1095')));
 $free   = $tForm($tAcc('1097'), $service->postingLocks($tAcc('1097')));
-check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein — Gruppe» not offered; a free account keeps both; no script', str_contains($locked, '<select name="type" required disabled')
-    && str_contains($locked, '<select name="postable" disabled') && !str_contains($locked, 'Nein — Gruppe') && str_contains($locked, 'neues Konto anlegen') && str_contains($locked, 'es kann keine Gruppe werden')
-    && str_contains($free, '<select name="type" required aria-invalid') && str_contains($free, 'Nein — Gruppe') && !str_contains($free, ' disabled') && !str_contains($locked . $free, '<script'));
+check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein — Gruppe» not offered; a free account keeps both; no script', str_contains($locked, '<select id="account-type" name="type" required disabled')
+    && str_contains($locked, '<select id="account-postable" name="postable" disabled') && !str_contains($locked, 'Nein — Gruppe') && str_contains($locked, 'neues Konto anlegen') && str_contains($locked, 'es kann keine Gruppe werden')
+    && str_contains($free, '<select id="account-type" name="type" required aria-invalid') && str_contains($free, 'Nein — Gruppe') && !str_contains($free, ' disabled') && !str_contains($locked . $free, '<script'));
 $refusedDraft = clone $tAcc('1095');
 $refusedDraft->setType('expense');
 $afterRefusal = $tForm($refusedDraft, ['type' => true, 'postable' => true], 'asset');
@@ -2169,10 +2253,11 @@ check('T12b after a refusal the DISABLED type select shows the STORED type (asse
 $accountSource = file_get_contents($package . '/src/Ui/AccountControllerTrait.php');
 check('T13 the trait asks the service for the locks (one source for the rule)', str_contains($accountSource, '->postingLocks('));
 $accountList = $renderer->partial('Backend/AccountController/listAction', $accountHost->context);
-check('T14 ADR-049 rev. / ADR-047 addendum 2026-10-10: the edit dialog has its action row directly under the header («Speichern» first); the list renders every row through `_row` with data-entity="account:<id>"; edit and the switch answer with the row (replaceRow via accountRowAnswer), a new account with insertRow before the next number — reload only for a GROUP moved to another group (its subtree changes depth) and the KMU fill',
-    preg_match('~be-modal__header.*?</div>\s*<div class="z77-form-actions">\s*<button type="submit"[^>]*>Speichern~s', $free) === 1 && !str_contains($free, 'be-modal__footer')
-    && $accountHost->context['accounts'] !== [] && substr_count($accountList, 'data-entity="account:') === count($accountHost->context['accounts'])
-    && substr_count($accountSource, '$this->accountRowAnswer(') === 2 && substr_count($accountSource, "addCommand('reload')") === 2 && substr_count($accountSource, '->replaceRow(') === 1 && substr_count($accountSource, '->insertRow(') === 1
+check('T14 ADR-049 rev. / ADR-047 addendum 2026-10-10: the edit window has its action row first in its form («Speichern» only — no «Schliessen», the × closes); the list renders every row through `_row` with data-entity="account:<id>" (the whole chart under «Alle» + «Alle» filter is not asked here — the default filter «Aktive» shows the active rows); edit and the switch answer with the row (replaceRow via accountRowAnswer); a new account, another group or «Bebuchbar» reload the tree region; reload only for the KMU fill',
+    preg_match('~<form method="post"[^>]*data-dirty="clean">.*?<div class="z77-form-actions">\s*<button type="submit" class="be-btn be-btn--primary" data-dirty-submit="">Speichern</button>~s', $free) === 1 && !str_contains($free, 'be-modal__footer') && !str_contains($free, 'Schliessen')
+    && !$accountHost->context['tree']->isEmpty() && substr_count($accountList, 'data-entity="account:') >= $accountHost->context['search']->total()
+    && substr_count($accountSource, '$this->accountRowAnswer(') === 2 && substr_count($accountSource, "addCommand('reload')") === 1 && substr_count($accountSource, '->replaceRow(') === 1 && !str_contains($accountSource, '->insertRow(')
+    && substr_count($accountSource, "addCommand('refresh-region'") === 1
     && str_contains($accountList, 'data-entity-list="account"'));
 $fyTemplates = glob($package . '/res/view/templates/Backend/{AccountController,FiscalYearController}/*.tpl.php', GLOB_BRACE);
 check('T15 no account or fiscal-year dialog keeps .be-modal__footer; the field-less confirms (KMU fill, delete a year) keep the bar at the end, the rest at the top',
@@ -3610,9 +3695,9 @@ $moSale   = fn(string $amount, string $text = 'Debitor von Hand') => PostingRequ
 $moFlag(false);
 $moOld = $moManual()->create($moSale('108.10', 'Altlast vor der Sperre'));
 $moFlag(true);
-check('MO1 the flag is on again (through the service), the list row says «nur Modul»', $moAcc('1100')->isModulePostingOnly()
-    && str_contains($renderer->partial('Backend/AccountController/_row', ['account' => $moAcc('1100'), 'depth' => 3, 'typeLabels' => [], 'actionBase' => '/backend/finance/account']), 'nur Modul')
-    && !str_contains($renderer->partial('Backend/AccountController/_row', ['account' => $moAcc('1020'), 'depth' => 3, 'typeLabels' => [], 'actionBase' => '/backend/finance/account']), 'nur Modul'));
+check('MO1 the flag is on again (through the service), the list row says «Nur Modul»', $moAcc('1100')->isModulePostingOnly()
+    && str_contains($renderer->partial('Backend/AccountController/_row', ['account' => $moAcc('1100'), 'typeLabels' => [], 'actionBase' => '/backend/finance/account']), '>Nur Modul</span>')
+    && !str_contains($renderer->partial('Backend/AccountController/_row', ['account' => $moAcc('1020'), 'typeLabels' => [], 'actionBase' => '/backend/finance/account']), 'Nur Modul'));
 
 $moBefore = $moRange();
 $e = caught(fn() => $moManual()->create($moSale('50.00')), PostingRefusedException::class);
@@ -3988,6 +4073,112 @@ $GLOBALS['spLists'] = [];
 check('SP3 without a choice the journal shows all seven columns and the plain «Spalten»',
     $spCount($spNone)[0] === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
 $_GET = [];
+
+// Owner decision 2026-12-09 («Weg 2»): an account a module needs firmly cannot be switched off.
+echo "AL. The switch «Aktiv»: an account a module needs firmly cannot be switched off (owner 2026-12-09, Weg 2)\n";
+$alEm = $wireDi();
+foreach ([['1090', 'AL Gruppe', false], ['1093', 'AL Sammelkonto', true], ['1094', 'AL Bank', true], ['1088', 'AL frei', true]] as [$n, $name, $postable]) {
+    (new AccountService($alEm))->save(new Account(['number' => $n, 'name' => $name, 'type' => 'asset', 'postable' => $postable]));
+}
+/** A provider double: $label needs $numbers. */
+$alProvider = static fn(string $label, array $numbers): \Z77\Module\Financial\Ledger\RequiredAccountProviderInterface => new class($label, $numbers) implements \Z77\Module\Financial\Ledger\RequiredAccountProviderInterface {
+    public function __construct(private readonly string $label, private readonly array $numbers) {}
+    public function label(): string { return $this->label; }
+    public function accountNumbers(UnifiedEntityManager $em): array { return $this->numbers; }
+};
+$alRegistry = new \Z77\Module\Financial\Ledger\RequiredAccounts([
+    $alProvider('Debitoren', ['1093', '1090', '9999999', '', '1093']),
+    $alProvider('Bankkonten', ['1094', '1093']),
+]);
+$alService = fn(): AccountService => new AccountService($wireDi(), $alRegistry);
+$alAcc     = fn(string $n): ?Account => DI::getUnifiedEntityManager()->getRepository(Account::class)->findOneBy(['number' => $n]);
+$alId      = fn(string $n): int => (int) $db->fetchOne('SELECT id FROM account WHERE number = ?', [$n]);
+$alActive  = fn(string $n): int => (int) $db->fetchOne('SELECT active FROM account WHERE number = ?', [$n]);
+$alSorted  = static function (array $map): array { ksort($map); return $map; };
+
+$alLocks = $alService()->activeLocks();
+check('AL1 activeLocks(): account id → the labels of the modules needing it, the first module first, several joined with « · », each once; a group (1090), an unknown and an empty number are not in it, nor an account nobody names (1088)',
+    $alSorted($alLocks) === $alSorted([$alId('1093') => 'Debitoren · Bankkonten', $alId('1094') => 'Bankkonten']) && AccountService::LOCK_LABEL_SEPARATOR === ' · ');
+$alSvc = $alService();
+$alE   = caught(fn() => $alSvc->setActive($alAcc('1093'), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('AL2 setActive(false) of a locked account is refused with AccountActiveLockedException — the German sentence naming the account and the modules; the row and the entity stay active',
+    $alE?->getMessage() === 'Das Konto 1093 wird von «Debitoren · Bankkonten» gebraucht — es kann nicht ausgeschaltet werden.'
+    && $alE->number === '1093' && $alE->label === 'Debitoren · Bankkonten' && $alE instanceof \Z77\Module\Financial\Services\FinancialException
+    && $alActive('1093') === 1 && $alAcc('1093')->isActive());
+$alSvc = $alService();
+$alE   = caught(fn() => $alSvc->update($alAcc('1094'), ['name' => 'AL Bank neu', 'active' => false]), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('AL3 … the same refusal through update() (every writer of `active` passes there) — nothing of the change is written, the name neither',
+    $alE?->getMessage() === 'Das Konto 1094 wird von «Bankkonten» gebraucht — es kann nicht ausgeschaltet werden.' && $alActive('1094') === 1
+    && $db->fetchOne("SELECT name FROM account WHERE number = '1094'") === 'AL Bank');
+$alService()->setActive($alAcc('1088'), false);
+$alOff = $alActive('1088');
+$alService()->setActive($alAcc('1088'), true);
+$alService()->setActive($alAcc('1090'), false);
+$alGroupOff = $alActive('1090');
+$alService()->setActive($alAcc('1090'), true);
+check('AL4 an account nobody names switches off and on; a GROUP named by a module too — a group is never locked',
+    $alOff === 0 && $alActive('1088') === 1 && $alGroupOff === 0 && $alActive('1090') === 1);
+$db->executeStatement("UPDATE account SET active = 0 WHERE number = '1094'");   // inactive UNDER the module's reference — a chart from before the rule
+$alLocksOff = $alService()->activeLocks();
+$alService()->setActive($alAcc('1094'), true);
+$alBackOn = $alActive('1094');
+$alE      = caught(fn() => $alService()->setActive($alAcc('1094'), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('AL5 an INACTIVE account a module names is not in activeLocks() (its switch must stay usable) and switches ON — switching on is always allowed; off again is refused',
+    !array_key_exists($alId('1094'), $alLocksOff) && array_key_exists($alId('1093'), $alLocksOff) && $alBackOn === 1 && $alE !== null && $alActive('1094') === 1);
+check('AL6 without a module naming anything: activeLocks() is empty and every switch is free',
+    (new AccountService($wireDi(), new \Z77\Module\Financial\Ledger\RequiredAccounts([])))->activeLocks() === []
+    && caught(fn() => (new AccountService($wireDi(), new \Z77\Module\Financial\Ledger\RequiredAccounts([$alProvider('Leer', [])])))->setActive($alAcc('1093'), false), \Throwable::class) === null
+    && $alActive('1093') === 0);
+$alService()->setActive($alAcc('1093'), true);
+
+$alWired = \Z77\Module\Financial\Ledger\RequiredAccounts::fromModules(DI::getModuleManager())->all();
+check('AL7 the registry: financial declares «MWST», «Bankkonten» and «Geschäftsjahre» under `requiredAccounts` (mandator declares nothing); a class that does not implement the port is refused at registration',
+    array_map(fn($p) => $p::class, $alWired) === [\Z77\Module\Financial\Services\VatRequiredAccounts::class, \Z77\Module\Financial\Bank\BankRequiredAccounts::class, \Z77\Module\Financial\Services\YearOpeningRequiredAccounts::class]
+    && array_map(fn($p) => $p->label(), $alWired) === ['MWST', 'Bankkonten', 'Geschäftsjahre']
+    && throws(fn() => (new \ReflectionMethod(\Z77\Module\Financial\Ledger\RequiredAccounts::class, 'checked'))->invoke(null, [\stdClass::class], 'harness'), \RuntimeException::class)
+    && throws(fn() => (new \ReflectionMethod(\Z77\Module\Financial\Ledger\RequiredAccounts::class, 'checked'))->invoke(null, ['A' => \Z77\Module\Financial\Bank\BankRequiredAccounts::class], 'harness'), \RuntimeException::class));
+
+$alEm       = $wireDi();
+$alMandator = (new \Z77\Module\Mandator\Services\CurrentMandator($alEm))->find();
+$alNumber   = fn(string $key): string => $alMandator?->account($key) ?? '';
+$alWant     = array_values(array_unique(array_filter(array_map($alNumber, ['vat-owed', 'vat-input-material', 'vat-input-other', 'vat-settlement', 'vat-rounding', 'vat-input-pending']))));
+$alVat      = (new \Z77\Module\Financial\Services\VatRequiredAccounts(new \Z77\Module\Mandator\Services\VatSettings(true, null, null, null, null, null)))->accountNumbers($alEm);
+$alVatOff   = (new \Z77\Module\Financial\Services\VatRequiredAccounts(new \Z77\Module\Mandator\Services\VatSettings(false, null, null, null, null, null)))->accountNumbers($alEm);
+sort($alWant);
+$alVatSorted = $alVat;
+sort($alVatSorted);
+check('AL8 «MWST» while liable: the tax accounts of the active codes (owed, both input accounts) and the return\'s settlement, rounding and «Vorsteuer, noch nicht abgerechnet» as the mandator names them — NOT «MWST-Korrektur, noch nicht abgerechnet» (posted by hand); not liable: nothing',
+    $alWant !== [] && $alVatSorted === $alWant && !in_array($alNumber('vat-correction-pending'), $alVat, true) && $alVatOff === [],
+    json_encode([$alVat, $alWant]));
+
+(new \Z77\Module\Financial\Bank\BankAccountService($alEm))->save(new \Z77\Module\Financial\Entities\BankAccount(['code' => 'al', 'label' => 'AL Bank', 'iban' => 'CH93 0076 2011 6238 5295 7', 'ledger_account' => '1020']));
+$alEm    = $wireDi();
+$alBank  = (new \Z77\Module\Financial\Bank\BankRequiredAccounts())->accountNumbers($alEm);
+$alReal  = new AccountService($alEm);
+$alE     = caught(fn() => $alReal->setActive($alEm->getRepository(Account::class)->findOneBy(['number' => '1020']), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('AL9 «Bankkonten»: the ledger account of an active bank account (1020) — wired end to end, AccountService without a seam locks it and refuses to switch it off naming «Bankkonten»',
+    in_array('1020', $alBank, true) && str_contains($alReal->activeLocks()[$alId('1020')] ?? '', 'Bankkonten')
+    && str_contains((string) $alE?->getMessage(), 'Das Konto 1020 wird von «') && str_contains((string) $alE?->getMessage(), 'Bankkonten') && $alActive('1020') === 1);
+(new \Z77\Module\Financial\Bank\BankAccountService($alEm))->setActive((new \Z77\Module\Financial\Bank\BankAccountService($alEm))->find('al'), false);
+check('AL10 … an INACTIVE bank account locks nothing', !in_array('1020', (new \Z77\Module\Financial\Bank\BankRequiredAccounts())->accountNumbers($wireDi()), true));
+
+// Owner 2026-12-09: «locked is what a process needs without the user's choice» — the year opening's two accounts.
+$alEm    = $wireDi();
+$alYear  = (new \Z77\Module\Financial\Services\YearOpeningRequiredAccounts())->accountNumbers($alEm);
+$alYearM = (new \Z77\Module\Mandator\Services\CurrentMandator($alEm))->find();
+$alYearWant = array_values(array_filter([$alYearM?->account('opening-balance') ?? '', $alYearM?->account('annual-result') ?? '']));
+$alYearReal = new AccountService($alEm);
+$alYearLocks = $alYearReal->activeLocks();
+$alE = caught(fn() => $alYearReal->setActive($alEm->getRepository(Account::class)->findOneBy(['number' => $alYearWant[0] ?? '9100']), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
+check('AL11 «Geschäftsjahre»: the mandator\'s «Eröffnungsbilanz» and «Jahresgewinn/-verlust» (9100 / 2979) — named by the provider, in activeLocks() with the label, switching off refused; NOT «MWST-Korrektur, noch nicht abgerechnet» (posted by hand)',
+    count($alYearWant) === 2 && $alYear === $alYearWant
+    && str_contains($alYearLocks[$alId($alYearWant[0])] ?? '', 'Geschäftsjahre') && str_contains($alYearLocks[$alId($alYearWant[1])] ?? '', 'Geschäftsjahre')
+    && str_contains((string) $alE?->getMessage(), '«Geschäftsjahre»') && $alActive($alYearWant[0]) === 1
+    && !in_array($alYearM?->account('vat-correction-pending') ?? '', $alYear, true),
+    json_encode([$alYear, $alYearWant, $alYearLocks]));
+$db->executeStatement("UPDATE mandator SET account_opening_balance = '', account_annual_result = ''");
+check('AL12 … neither account set on the mandator → «Geschäftsjahre» locks nothing', (new \Z77\Module\Financial\Services\YearOpeningRequiredAccounts())->accountNumbers($wireDi()) === []);
+$db->executeStatement("UPDATE mandator SET account_opening_balance = ?, account_annual_result = ?", [$alYearWant[0] ?? '9100', $alYearWant[1] ?? '2979']);
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

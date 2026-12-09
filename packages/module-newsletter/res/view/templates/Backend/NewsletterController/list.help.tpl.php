@@ -1,8 +1,9 @@
 <?php
 /**
  * Help of Newsletter › Newsletter (ADR-048, HELP-003: attached by
- * `NewsletterControllerTrait::listAction()` with `toolbar: true`) — the tabs, the action cell, the
- * row menu, the status words. Also prompt material of the KI-Assistent (ADR-055). Facts: ADR-062,
+ * `NewsletterControllerTrait::listAction()` with `toolbar: true`) — the tabs, the action cell,
+ * «Spalten» (table rule 7, list-columns-bauplan C4 — the window's lists have none), the row menu,
+ * the status words. Also prompt material of the KI-Assistent (ADR-055). Facts: ADR-062,
  * newsletter-bauplan.md stage 5.
  */
 ?>
@@ -20,6 +21,9 @@
     <li><strong>Gesendet</strong> — versendet oder abgeschlossen.</li>
     <li><strong>Vorlagen</strong> — Inhalte zum Wiederverwenden; eine Vorlage wird nie gesendet.</li>
 </ul>
+
+<h4>Spalten</h4>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; die Wahl gilt für alle Reiter. <strong>Titel</strong> bleibt immer, ebenso Symbol und ⋮ am Zeilenanfang. Die Listen im Fenster (Empfänger, Versand) haben keine eigene Wahl. Mehr dazu in der Hilfe «Listen bedienen».</p>
 
 <h4>Status</h4>
 <p>Entwurf · Geplant (mit Zeit; «überfällig», wenn der Versand zur Zeit nicht beginnen konnte) · Wird versendet (gesendet / alle) · Versendet (Anzahl), dazu «n fehlgeschlagen» und «Testversand» (alle Mails gingen auf dem Testserver an eine Testadresse) · Abgeschlossen (die persönlichen Links führen nicht mehr zur Seite des Projekts).</p>

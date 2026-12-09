@@ -428,11 +428,37 @@ check('G5 action cell «+ App-Benutzer»: primary, opens the new window over the
     && str_contains($act, '#icon-plus') && str_contains($act, '>App-Benutzer<')
     && str_contains($toolbar, 'href="' . $B . '/list">Aktiv<') && preg_match('/is-active" href="[^"]*view=all" aria-current="page">Alle</', $toolbar) === 1);
 
+// The list's «Spalten» form carries the session token (partials/csrfField, list-columns C4): a double.
+DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-app'; } }, true);
 $state = $definition->read(['view' => 'all']);
 $list  = $renderer->partial($tpl . 'listAction', ['rows' => [$rowCtx], 'definition' => $definition, 'state' => $state, 'paging' => $state->paging(1), 'actionBase' => $B]);
 check('G6 the list: a fetch region, the kernel\'s head and find form, the row, no script',
     str_contains($list, 'data-fetch-region="api-app-user-find-list"') && str_contains($list, '<form id="api-app-user-find"') && str_contains($list, 'Alle App-Benutzer')
     && str_contains($list, 'data-entity="apiAppUser:77"') && $clean($list));
+// The column chooser «Spalten» (list-columns-bauplan C4, 2026-12-09) — the chosen definition as
+// ColumnChoice::apply() hands it (withHidden(): the stored hidden ids).
+$spDeclared = $definition->declared();
+check('G6b «Spalten»: «Verknüpfte Person» and «App-E-Mail» fixed; the state icon and ⋮ slots; Funktionen, Geräte, Zuletzt angemeldet (`login`), Status choosable — one choice for both tabs; without a choice all eight columns and the plain «Spalten» at the header\'s left',
+    array_values(array_map(fn($c) => $c->id, array_filter($spDeclared, fn($c) => $c->isChoosable()))) === ['functions', 'devices', 'login', 'status']
+    && array_values(array_map(fn($c) => $c->label, array_filter($spDeclared, fn($c) => $c->fixed))) === ['Verknüpfte Person', 'App-E-Mail'] && $spDeclared[0]->isSlot() && $spDeclared[1]->isSlot()
+    && preg_match_all('/class="be-list__col[ "]/', $list) === 8 && preg_match_all('/class="be-list__cell[ "]/', $list) === 8 && preg_match('/>Spalten <span aria-hidden="true">/', $list) === 1
+    && str_contains($list, 'name="list" value="api-app-user-find"') && str_contains($list, 'name="csrf_token" value="tok-app"'));
+$spDef   = $definition->withHidden(['functions', 'login', 'f_person']);
+$spState = $spDef->read(['view' => 'all', 'f_email' => 'x.ch', 'sort' => 'login']);
+// The row context as appUserRowContext() builds it — without a definition: the list hands its own
+// (`$row + ['definition' => …]` — a definition in the row context would win over the chosen one).
+$spList  = $renderer->partial($tpl . 'listAction', ['rows' => [array_diff_key($rowCtx, ['definition' => 1, 'actionBase' => 1])], 'definition' => $spDef, 'state' => $spState, 'paging' => $spState->paging(1), 'actionBase' => $B]);
+$spRow   = $renderer->partial($tpl . '_row', ['definition' => $spDef] + $rowCtx);
+$spTrait = (string) file_get_contents($root . '/packages/module-api/src/Ui/ApiAppUserControllerTrait.php');
+$spHelp  = $renderer->partial($tpl . 'list.help', []);
+check('G6c a hidden set (Funktionen, Zuletzt angemeldet; the fixed person ignored): head and row carry the same six cells (icon · ⋮ · Person · App-E-Mail · Geräte · Status); «Zuletzt angemeldet» stays the default sort (newest first) while hidden — ListDefinition keeps the default sort valid, the e-mail search and the tab stay; «Spalten (4 von 6)»; the trait builds the list through `ColumnChoice::apply()` (the row is rendered by the list only — a window\'s save reloads the region); the help names «Spalten»',
+    count($spDef->columns()) === 6 && preg_match_all('/class="be-list__col[ "]/', $spList) === 6 && preg_match_all('/class="be-list__cell[ "]/', $spList) === 6 && preg_match_all('/class="be-list__cell[ "]/', $spRow) === 6
+    && !str_contains($spList, 'data-field="functions"') && !str_contains($spList, 'data-field="login"') && str_contains($spList, 'data-field="devices"') && str_contains($spList, 'Nina &lt;b&gt;Huber&lt;/b&gt;')
+    && $spDef->sorts() === ['person', 'email', 'login'] && $spState->sort === 'login' && $spState->descending &&$spState->parsed('f_email') === 'x.ch' && $spState->extra('view') === 'all'
+    && str_contains($spList, '>Spalten (4 von 6) <span') && substr_count($spList, ' checked disabled>') === 2 && $clean($spList)
+    && str_contains($spTrait, '$definition = ColumnChoice::apply(ApiAppUserListing::definition());') && !str_contains($spTrait, "partial('Backend/ApiAppUserController/_row'")
+    && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, '<strong>Verknüpfte Person</strong> und <strong>App-E-Mail</strong> bleiben immer'),
+    mb_substr(trim(strip_tags($spList)), 0, 200));
 
 // The window. A NEW one, no person yet.
 $holder = new ApiAppUser(['linked_realm' => 'backend']);

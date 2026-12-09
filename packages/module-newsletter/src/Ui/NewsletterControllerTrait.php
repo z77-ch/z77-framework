@@ -33,6 +33,7 @@ use Z77\Core\DI,
     Z77\Shared\Content\BlockSchemaValidator,
     Z77\Shared\Content\ContentExtensions,
     Z77\Shared\Content\DocumentReferences,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Mail\SenderIdentities
 ;
@@ -165,7 +166,8 @@ trait NewsletterControllerTrait
         $request    = DI::getRequest();
         $drafts     = $this->newsletterDrafts();
         $labels     = $drafts->sourceLabels();
-        $definition = NewsletterListing::definition();
+        // The user's chosen columns («Spalten», table rule 7, list-columns-bauplan C4).
+        $definition = ColumnChoice::apply(NewsletterListing::definition());
         $state      = $definition->readRequest($request);
         $search     = NewsletterListing::search($state, $labels);
         $repository = $this->newsletterRepository();
@@ -1169,7 +1171,9 @@ trait NewsletterControllerTrait
         if ($drafts->sources()->has($asked->getSourceKey())) {
             $placeholders = $drafts->sources()->get($asked->getSourceKey())->placeholders();
         }
-        $definition = NewsletterListing::liveDefinition($placeholders);
+        // No «Spalten» in the window (newsletter.md) — no column is choosable, apply() changes nothing;
+        // it stands here for the rule «every definition through apply()» (tests/listing.php E9).
+        $definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders));
         $state      = $definition->readRequest(DI::getRequest());
         $rows       = NewsletterListing::filterCandidates($candidates, $state);
         $paging     = $state->paging(count($rows));
@@ -1210,7 +1214,8 @@ trait NewsletterControllerTrait
      */
     private function newsletterDeliveryContext(Newsletter $newsletter, array $statuses): array
     {
-        $definition = NewsletterListing::sentDefinition();
+        // No «Spalten» in the window (newsletter.md) — see newsletterLiveContext().
+        $definition = ColumnChoice::apply(NewsletterListing::sentDefinition());
         $state      = $definition->readRequest(DI::getRequest());
         $rows       = NewsletterListing::filterStatuses($statuses, $state);
         $paging     = $state->paging(count($rows));

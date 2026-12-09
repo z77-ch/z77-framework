@@ -12,7 +12,11 @@
  *   - the status in WORDS (never «Job», «Queue», «Outbox»): Entwurf · Geplant Do 08:00 · Wird
  *     versendet 312 / 450 · Versendet 446 with «2 fehlgeschlagen» / «Testversand» · Abgeschlossen;
  *   - «Geändert»: who and when;
- *   - the whole list is a FETCH REGION: tabs, sort, page and search reload only this part.
+ *   - the whole list is a FETCH REGION: tabs, sort, page and search reload only this part;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
+ *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), every cell of a
+ *     choosable column is wrapped in `$definition->shows('…')`; «Titel» is fixed, the state icon
+ *     and ⋮ are leading cells.
  *
  * @var list<\Z77\Module\Newsletter\Entities\Newsletter> $newsletters
  * @var array<int, array<string, int>> $counts  id => recipient state => rows (not for drafts)
@@ -41,6 +45,7 @@ $icons      = [
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section" role="region" aria-label="<?= e($views[$view] ?? 'Newsletter') ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <span class="be-list__section-badge" title="Newsletter"><?= $paging->total ?></span>
         </div>
@@ -65,10 +70,18 @@ $icons      = [
                         <a class="be-list__cell be-list__state<?= $tone ?>" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="Newsletter öffnen" title="<?= e($word) ?> — öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $glyph ?>"/></svg></a>
                         <span class="be-list__cell"><?php if ($nState !== 'sending'): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($newsletter->getTitle()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button><?php endif; ?></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_title')) ?>" data-field="title"><?= e($newsletter->getTitle()) ?></label>
+                        <?php if ($definition->shows('f_subject')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-priority="3" data-field="subject"><?= e($newsletter->getSubject()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_source')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_source')) ?>" data-priority="2" data-field="source"><?= e($sourceLabels[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="state"><?= e($word) ?><?php if ($failed > 0 && $nState !== 'sending'): ?> <span class="badge badge--danger"><?= $failed ?> fehlgeschlagen</span><?php endif; ?><?php if ($newsletter->isTestSend() && in_array($nState, ['sending', 'sent', 'closed'], true)): ?> <span class="badge badge--muted" title="Alle Mails gingen an <?= e($newsletter->getRedirectTo()) ?>">Testversand</span><?php endif; ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('updated')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="2" data-field="updated"><?= e($newsletter->getUpdatedBy()) ?> · <?= e($newsletter->getUpdatedAt()->format('d.m. H:i')) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

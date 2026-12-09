@@ -14,6 +14,7 @@ use Z77\Core\DI,
     Z77\Module\Api\Services\ApiDeviceScopes,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Entities\BackendUser,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -69,7 +70,9 @@ trait ApiAppUserControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = ApiAppUserListing::definition();
+        // The user's chosen columns («Spalten», table rule 7, list-columns-bauplan C4) — the one
+        // place: the row is rendered by the list only, a window's save reloads the region.
+        $definition = ColumnChoice::apply(ApiAppUserListing::definition());
         $state      = $definition->readRequest($request);
         $users      = $this->appUserBackendUsers();
         $access     = ApiDeviceAccess::current();

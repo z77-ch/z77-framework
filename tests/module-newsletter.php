@@ -3048,6 +3048,9 @@ check('Y5c the preview of an unsaved copy leaves out the blocks with a picture (
 $db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?)', [(int) $withPhoto->getId(), (int) $photoCopy->getId()]);
 
 // ── the list ──
+// The list's «Spalten» form carries the session token (partials/csrfField, list-columns C4): a double
+// (DI::set() never replaces; $wireDi() resets the container — so here, right before the list renders).
+DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-session'; } }, true);
 $useRequest([], null, false);
 $host = $nlHost();
 $host->listAction();
@@ -3071,6 +3074,42 @@ $host = $nlHost();
 $host->listAction();
 check('Y7 tab «Vorlagen» and the magnifier on «Empfänger» (the source\'s LABEL searched): the template only; a region fetch carries no toolbar and no help',
     array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']) === [$tplId] && !isset($host->layoutManager->sections['hc2']) && !$host->help->has());
+// The column chooser «Spalten» (list-columns-bauplan C4, 2026-12-09): on the newsletter list only — the
+// two lists IN THE WINDOW offer none (a page load would close the window, a new one unsaved). The chosen
+// definition as ColumnChoice::apply() hands it (withHidden(): the stored hidden ids).
+$nlL        = \Z77\Module\Newsletter\Ui\NewsletterListing::class;
+$nlDeclared = $nlL::definition()->declared();
+$nlChoosable = static fn($def): array => array_values(array_map(static fn($c) => $c->id, array_filter($def->declared(), static fn($c) => $c->isChoosable())));
+check('Y7b «Spalten» on the newsletter list: «Titel» fixed, the state icon and ⋮ slots; Betreff, Empfänger, Status (`status`), Geändert (`updated`) choosable. The window\'s live list and the recipients of a send: NOTHING choosable (Name / E-Mail / Status fixed, the others without an id) — a hand-made POST cannot hide a cell their rows always render',
+    $nlChoosable($nlL::definition()) === ['f_subject', 'f_source', 'status', 'updated']
+    && array_values(array_map(static fn($c) => $c->label, array_filter($nlDeclared, static fn($c) => $c->fixed))) === ['Titel'] && $nlDeclared[0]->isSlot() && $nlDeclared[1]->isSlot()
+    && $nlChoosable($nlL::liveDefinition(['briefanrede' => 'Briefanrede'])) === [] && $nlChoosable($nlL::sentDefinition()) === []
+    && count($nlL::liveDefinition(['briefanrede' => 'Briefanrede'])->withHidden(['f_name', 'f_email'])->columns()) === 6
+    && count($nlL::sentDefinition()->withHidden(['f_name', 'f_email', 'f_state'])->columns()) === 5);
+$useRequest([], null, false);
+$host = $nlHost();
+$host->listAction();
+$nlRows  = count($host->context['newsletters']);
+$nlDef   = $nlL::definition()->withHidden(['f_subject', 'updated', 'f_title']);
+$nlState = $nlDef->read(['f_subject' => 'Lieferung', 'f_title' => 'Woche']);
+$nlHtml  = $render('listAction', ['definition' => $nlDef, 'state' => $nlState, 'paging' => $nlState->paging($nlRows)] + $host->context);
+check('Y7c a hidden set (Betreff, Geändert; the fixed «Titel» ignored): head and every row carry the same five cells (icon · ⋮ · Titel · Empfänger · Status); the search of the hidden «Betreff» ends, the title search stays; «Spalten (3 von 5)» at the header\'s left, «Titel» ticked and disabled',
+    $nlRows >= 1 && $nlDef->isChosen() && count($nlDef->columns()) === 5
+    && preg_match_all('/class="be-list__col[ "]/', $nlHtml) === 5 && preg_match_all('/class="be-list__cell[ "]/', $nlHtml) === 5 * $nlRows
+    && !str_contains($nlHtml, 'data-field="subject"') && !str_contains($nlHtml, 'data-field="updated"') && str_contains($nlHtml, 'data-field="state"')
+    && $nlState->value('f_subject') === '' && $nlState->parsed('f_title') === 'Woche'
+    && str_contains($nlHtml, '>Spalten (3 von 5) <span') && substr_count($nlHtml, ' checked disabled>') === 1 && str_contains($nlHtml, 'name="list" value="newsletter-find"')
+    && str_contains($nlHtml, 'name="return" value="/backend/newsletter/newsletter/list?f_title=Woche"')
+    && strpos($nlHtml, 'popovertarget="newsletter-find-columns"') < strpos($nlHtml, '>Zurücksetzen</a>'),
+    mb_substr(strip_tags($nlHtml), 0, 200));
+$nlTpl   = $root . '/packages/module-newsletter/res/view/templates/Backend/NewsletterController/';
+$nlTrait = (string) file_get_contents($root . '/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php');
+check('Y7d without a choice all seven columns and the plain «Spalten» (Y6\'s render); the trait builds all three definitions through `ColumnChoice::apply()`; `_live` and `_delivery` render no «Spalten»; the help names it and the window\'s exception',
+    preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
+    && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::definition());') && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders));')
+    && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::sentDefinition());')
+    && !str_contains((string) file_get_contents($nlTpl . '_live.tpl.php'), 'partials/listColumns') && !str_contains((string) file_get_contents($nlTpl . '_delivery.tpl.php'), 'partials/listColumns')
+    && str_contains((string) file_get_contents($nlTpl . 'list.help.tpl.php'), '<strong>Titel</strong> bleibt immer') && str_contains((string) file_get_contents($nlTpl . 'list.help.tpl.php'), 'Die Listen im Fenster (Empfänger, Versand) haben keine eigene Wahl'));
 $useRequest(['id' => (string) $listNl->getId()]);
 $host = $nlHost();
 $host->actionsAction();

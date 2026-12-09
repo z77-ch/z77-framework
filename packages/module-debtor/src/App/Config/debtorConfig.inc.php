@@ -129,6 +129,11 @@ return [
     // nothing: without module-financial nobody reads this key.
     'bankAccountHints' => [\Z77\Module\Debtor\Services\PaymentTargetBankAccountHint::class],
 
+    // financial's chart of accounts (owner decision 2026-12-09, «Weg 2»): the six debtor accounts on
+    // the mandator and the account of an active payment target cannot be switched off. A ::class
+    // string loads nothing: without module-financial nobody reads this key (`Ledger\RequiredAccounts`).
+    'requiredAccounts' => [\Z77\Module\Debtor\Services\DebtorRequiredAccounts::class],
+
     // financial's bank check (ADR-061 stage C4): which posting on a bank's ledger account belongs to
     // which linked camt.054 entry — a payment's entry to `debtor:entry:{AcctSvcrRef}`. A ::class
     // string loads nothing: without module-financial nobody reads this key.

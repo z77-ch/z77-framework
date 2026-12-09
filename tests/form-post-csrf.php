@@ -142,16 +142,20 @@ check('a token from the shell', strlen($token) >= 20);
 
 $cases = [
     ['Kontakt anlegen', '/backend/contact/contact/add', 'contact', ['kind' => 'organisation', 'company' => 'Beispiel AG', 'language' => 'de']],
-    ['Konto anlegen', '/backend/finance/account/add', 'account', ['number' => '1000', 'name' => 'Kasse', 'type' => 'asset']],
+    // A WINDOW form since the chart's new screen (owner 2026-12-09, ADR-047): core.js sends it as the
+    // browser would (FormData → `$_POST`, the token in the body AND the header), not as JSON.
+    ['Konto anlegen', '/backend/finance/account/add', 'account', ['number' => '1000', 'name' => 'Kasse', 'type' => 'asset'], true],
     ['Geschäftsjahr eröffnen', '/backend/finance/fiscal-year/open', 'fiscal_year', ['start_date' => '2031-01-01', 'end_date' => '2031-12-31', 'code' => '2031']],
 ];
-foreach ($cases as [$label, $url, $table, $body]) {
+foreach ($cases as $case) {
+    [$label, $url, $table, $body] = $case;
+    $window = $case[4] ?? false;
     echo "{$label}\n";
     $json   = (string) json_encode($body);
     $before = $count($table);
 
     $form = $b->fetchGet($url);
-    check('GET: the form', $form[0] === 200 && str_contains($form[2], 'data-fetch-post'), $form[0] . ' ' . substr($form[2], 0, 160));
+    check('GET: the form', $form[0] === 200 && ($window ? str_contains($form[2], 'data-window="') && str_contains($form[2], '<form method="post"') : str_contains($form[2], 'data-fetch-post')), $form[0] . ' ' . substr($form[2], 0, 160));
 
     $r = $b->go($url, $json);
     check('a page POST with a JSON body, no token: refused', $count($table) === $before && $r[0] === 303, $r[0] . ' rows ' . $count($table) . ' ' . substr($r[2], 0, 120));
@@ -162,7 +166,9 @@ foreach ($cases as [$label, $url, $table, $body]) {
     $r = $b->fetchPost($url, $body, null);
     check('a fetch POST without the header: refused by the guard', str_contains($r[2], 'CSRF token invalid') && $count($table) === $before, substr($r[2], 0, 120));
 
-    $r = $b->fetchPost($url, $body, $token);
+    $r = $window
+        ? $b->go($url, ['csrf_token' => $token] + $body, ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest', 'X-CSRF-Token: ' . $token])
+        : $b->fetchPost($url, $body, $token);
     check('the real form, a fetch POST with the header: it works', $r[0] === 200 && $count($table) === $before + 1, $r[0] . ' rows ' . $count($table) . ' ' . substr($r[2], 0, 300));
 }
 

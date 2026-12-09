@@ -11,6 +11,9 @@
  * «Alle» an inactive row is muted and its name struck through, under «Inaktive» nothing is — the
  * CSS keys on it (`_list.scss`).
  *
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's left;
+ * `$definition` is the user's chosen one (`ColumnChoice::apply()`), handed to `_row`.
+ *
  * There is no delete: a contact is deactivated with its switch (documents reference it by id).
  * No CSS and no JavaScript of its own.
  *
@@ -34,6 +37,7 @@ $empty      = match (true) {
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <h2 class="be-list__section-title">Kontakte</h2>
             <span class="be-list__section-badge" title="Kontakte"><?= $paging->total ?></span>

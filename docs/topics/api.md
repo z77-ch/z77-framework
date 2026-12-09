@@ -275,7 +275,12 @@ role source); URL `/backend/system/api-app-user/…`; navigation seed key `app-b
   Verknüpfte Person · App-E-Mail (both searched) · Funktionen (labels; muted where the person's role
   no longer reaches them) · Geräte (devices that can still sign in — not blocked, not idle-expired)
   · Zuletzt angemeldet (default sort) · Status pill. Action cell «+ App-Benutzer». The ⋮ context
-  menu «Öffnen» · «Deaktivieren …» / «Aktivieren …» (where the actor may).
+  menu «Öffnen» · «Deaktivieren …» / «Aktivieren …» (where the actor may). **«Spalten»** (table rule 7,
+  list-columns-bauplan C4, 2026-12-09) at the header's left: «Verknüpfte Person» and «App-E-Mail»
+  fixed; Funktionen (`functions`) · Geräte (`devices`) · Zuletzt angemeldet (`login`, the default sort
+  — it stays the order while hidden) · Status (`status`) choosable, one choice for both tabs. The row
+  is rendered by the list only (a window's save answers `refresh-region`), so the list action is the
+  one place that applies the choice (`ColumnChoice::apply(ApiAppUserListing::definition())`).
 - **Window** (`add`, `edit`, ADR-047; one template) — NEW: first the person, a `<select>` over the
   backend users in a GET form `data-window-form="change"` that re-renders the window (persons with an
   app user or above the actor disabled with the reason); then the app e-mail, proposed from the
@@ -435,6 +440,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 ## pending
 
+- **Owner's look owed — `module-api-app-users-ui` G6b–G6c ran green 2026-12-09 (72/0)** (list-columns C4, 2026-12-09): the column chooser on «App-Benutzer» — the ids, the default render, a hidden set (head, list row and `_row` alone in the same six cells), the trait's `apply()` line, the help. Section G registers a `CsrfService` double before the list renders (the chooser's token); the real-stack section I renders the page with the chooser too. Owner's look: Stammdaten › System › App-Benutzer — «Spalten» left of «Zurücksetzen», hide «Funktionen», «Übernehmen», switch to «Alle»: the choice holds.
 - **API-002 — operator alerting, broker-project side**: framework `AlertService` built 2026-09-02 ([`alert.md`](alert.md)); the first client project's caller is wired and its API client swapped (API-005, done in that project's repository). Remaining: the broker project's `last_used_at` aging watch (alert.md ALERT-002) — REQUIRED before go-live; state there unverified.
 - **API-003 — contract test for v1**: `tests/api-contract-throttle.php` pins the envelope's status codes, ETag/304 and the `{"error":{code,message}}` shape; the payload field list is not pinned yet (unverified whether elsewhere). Part of the freeze after the first client pilot.
 - **API-004 — a second upstream adapter** (broker project): the project's units service reads one upstream property system only; tenants on another upstream system need their own adapter (sequencing step 4), the response stays upstream-neutral. Project-side — state unverified.

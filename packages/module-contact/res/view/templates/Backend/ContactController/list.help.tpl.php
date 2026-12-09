@@ -13,7 +13,8 @@
  * `Backend/Guide/newCustomer.help`, the creditor role by module-creditor's
  * `Backend/Guide/creditorWorkflow.help`. The section `groups` explains the dialog's collapsed
  * «Gruppen» (ui-patterns K4); the group tree itself has its own help (`ContactGroupController/list.help`).
- * Static text.
+ * One paragraph names «Spalten» (the user's own columns, table rule 7 — list-columns-bauplan C4); the
+ * chooser itself is explained once in `Backend/Guide/lists.help`. Static text.
  */
 ?>
 <h3>Kontakte</h3>
@@ -25,6 +26,7 @@
 <p>Oben die Filter: <strong>Aktive ▾</strong> zeigt die aktiven Kontakte (Vorgabe), <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide — unter «Alle» ist ein deaktivierter Kontakt grau und durchgestrichen. <strong>Rolle ▾</strong> zeigt nur die Kontakte mit einer Rolle (z.B. Debitor) oder <strong>ohne Rolle</strong>; welche Rollen es gibt, hängt von der Installation ab. <strong>Gruppe ▾</strong> zeigt die Kontakte einer Kontaktgruppe <strong>samt ihren Untergruppen</strong> — wählbar Ebene für Ebene oder über die Suche im Filter; den Filter gibt es, sobald unter Stammdaten › Kontakte › Kontaktgruppen eine Gruppe besteht. Die Filter wirken zusammen, auch mit einer Spaltensuche. <strong>×</strong> neben einem Filter stellt ihn zurück.</p>
 <p>Der Schalter <strong>Aktiv</strong> deaktiviert einen Kontakt: er wird für neue Belege nicht mehr angeboten, bestehende Aufträge und Rechnungen behalten ihn. Unter «Aktive» bleibt die Zeile bis zum nächsten Laden stehen. <strong>Gelöscht wird ein Kontakt nie.</strong></p>
 <p>Der <strong>Stift</strong> am Anfang der Zeile öffnet den Kontakt-Dialog — darin stehen alle Angaben des Kontakts, auch seine Adressen.</p>
+<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — z.B. <strong>Telefon</strong> weg. <strong>Name</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
 <p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>

@@ -61,6 +61,11 @@ return [
     // Financial names no module (`Ledger\EntryDocuments`).
     'entryDocuments' => [\Z77\Module\Receipt\Ui\ReceiptEntryDocuments::class],
 
+    // financial's chart of accounts (owner decision 2026-12-09, «Weg 2»): the credit account of an
+    // active payment method cannot be switched off. A ::class string loads nothing: without
+    // module-financial nobody reads this key (`Ledger\RequiredAccounts`).
+    'requiredAccounts' => [\Z77\Module\Receipt\Services\ReceiptRequiredAccounts::class],
+
     // financial's VAT return: the display origin of a receipt's entry in «Herkunft» (ADR-041
     // addendum 2026-11-24, point 6). Financial names no module (`VatReturn\VatReturnSources`).
     'vatReturnSources' => [

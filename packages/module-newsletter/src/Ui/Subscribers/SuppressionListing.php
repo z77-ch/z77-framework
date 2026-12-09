@@ -12,6 +12,12 @@ use Z77\Shared\Listing\ListState;
  * no newsletter. Columns: ⋮ (only on an «unzustellbar» row — «Von der Sperrliste nehmen …») ·
  * E-Mail · Grund · Seit · Herkunft. E-Mail and Grund searched in the database (the reason strictly
  * parsed: «abgemeldet», «unzustellbar»); newest first, 50 per page.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — its own
+ * choice, apart from the subscriber list: «E-Mail» identifies the entry — FIXED; ⋮ is a leading
+ * cell. «Grund», «Seit» (`since`, the default sort — it stays the sort while hidden) and
+ * «Herkunft» (`origin`) are choosable — three, the rule's least. The list action renders with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class SuppressionListing
 {
@@ -29,10 +35,10 @@ final class SuppressionListing
     {
         return new ListDefinition(self::ID, [
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_email', 'E-Mail', 'minmax(12rem, 1.2fr)', 'email', \Z77\Shared\Listing\Parsers::text()),
+            Column::search('f_email', 'E-Mail', 'minmax(12rem, 1.2fr)', 'email', \Z77\Shared\Listing\Parsers::text(), fixed: true),
             Column::search('f_reason', 'Grund', '9rem', null, self::reasonParser()),
-            Column::plain('Seit', '9rem', 'since', descendingFirst: true),
-            Column::plain('Herkunft', 'minmax(12rem, 2fr)', priority: '2'),
+            Column::plain('Seit', '9rem', 'since', descendingFirst: true, id: 'since'),
+            Column::plain('Herkunft', 'minmax(12rem, 2fr)', priority: '2', id: 'origin'),
         ], 'since', self::LIMIT);
     }
 

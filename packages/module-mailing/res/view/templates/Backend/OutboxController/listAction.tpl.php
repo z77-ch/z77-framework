@@ -22,7 +22,11 @@
  *     is a plain page link (the toolbar tabs carry the batch too);
  *   - the status cell says when: «gesendet» with the sent time, «wartend» /
  *     «fehlgeschlagen» with the error in its own column, the queue time in
- *     «Erstellt».
+ *     «Erstellt»;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
+ *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), every cell of a
+ *     choosable column is wrapped in `$definition->shows('…')`; «Empfänger» and «Betreff» are
+ *     fixed, the state icon and ⋮ are leading cells.
  *
  * @var list<\Z77\Module\Mailing\Entities\OutboxMail> $mails
  * @var \Z77\Shared\Listing\ListDefinition $definition
@@ -78,6 +82,7 @@ $titles     = ['queued' => 'Wartende E-Mails', 'sent' => 'Gesendete E-Mails', 'f
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= e($titles[$view] ?? 'E-Mails') ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <span class="be-list__section-badge" title="E-Mails"><?= $paging->total ?></span>
             <?php if ($batch !== ''): ?>
@@ -101,13 +106,23 @@ $titles     = ['queued' => 'Wartende E-Mails', 'sent' => 'Gesendete E-Mails', 'f
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state<?= $tone ?>" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="E-Mail anzeigen" title="<?= e(ucfirst($labels[$mState] ?? $mState)) ?> — anzeigen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $glyph ?>"/></svg></a>
                         <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — E-Mail an <?= e($mail->getRecipientEmail()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
+                        <?php if ($definition->shows('f_created')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_created')) ?>" data-field="created"><?= e($mail->getCreatedAt()->format('d.m.Y H:i')) ?></label>
+                        <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_recipient')) ?>" data-field="recipient" title="<?= e($mail->recipientLabel()) ?>"><?= e($mail->getRecipientName() !== '' ? $mail->getRecipientName() : $mail->getRecipientEmail()) ?><?php if ($mail->getRecipientName() !== ''): ?> <small class="be-list__cell--muted"><?= e($mail->getRecipientEmail()) ?></small><?php endif; ?><?php if ($mail->isRedirected()): ?> <small class="be-list__cell--muted">(für <?= e($mail->getIntendedRecipient()) ?>)</small><?php endif; ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-field="subject"><?= e($mail->getSubject()) ?></label>
+                        <?php if ($definition->shows('f_source')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_source')) ?>" data-priority="3" data-field="source"><?= e($mail->getSource()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="state"><span class="badge <?= $badges[$mState] ?? 'badge--muted' ?>"><?= e($labels[$mState] ?? $mState) ?></span><?php if ($mail->getSentAt() !== null): ?> <small class="be-list__cell--muted"><?= e($mail->getSentAt()->format('d.m. H:i')) ?></small><?php endif; ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('attempts')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2" data-field="attempts"><?= e((string) $mail->getAttempts()) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('error')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" data-field="error" title="<?= e($mail->getLastError()) ?>"><?= e($mail->getLastError()) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

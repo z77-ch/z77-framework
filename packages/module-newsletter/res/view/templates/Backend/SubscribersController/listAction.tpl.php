@@ -11,7 +11,10 @@
  *   - every searchable cell is a `<label for>` of its column's search field;
  *   - the status in words; the consent (source · time) in every row — the record, if someone asks;
  *   - no section title: the active tab names the list (LIST-TAB-TITLE-001); the card is a region;
- *   - the whole list is a FETCH REGION: sort, page, search and a window's save reload only it.
+ *   - the whole list is a FETCH REGION: sort, page, search and a window's save reload only it;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
+ *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), every cell of a
+ *     choosable column is wrapped in `$definition->shows('…')`; «E-Mail» is fixed.
  *
  * @var list<array{id: int, email: string, name: string, language: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}> $rows
  * @var \Z77\Shared\Listing\ListDefinition $definition
@@ -36,6 +39,7 @@ $badges     = [
 <div class="be-list" data-fetch-region="<?= e($region) ?>">
     <div class="be-list__section" role="region" aria-label="Abonnenten">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <span class="be-list__section-badge" title="Abonnenten"><?= e(ImportPreview::number($paging->total)) ?></span>
         </div>
@@ -59,10 +63,18 @@ $badges     = [
                         <a class="be-list__cell be-list__state be-list__state--<?= $ok ? 'editable' : 'closed' ?>" href="<?= e($edit) ?>" data-window-open="<?= e($edit) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($who) ?> öffnen" title="<?= e(ucfirst($label)) ?> — öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $ok ? 'icon-check' : 'icon-x' ?>"/></svg></a>
                         <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen <?= e($who) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($row['email']) ?></label>
+                        <?php if ($definition->shows('f_name')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($row['name']) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('language')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="language"><?= e($row['language']) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_status')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_status')) ?>" data-field="status"><span class="badge <?= $badges[$status] ?? 'badge--muted' ?>"><?= e($label) ?></span></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_consent')): ?>
                         <label class="be-list__cell be-list__cell--muted" for="<?= e($definition->inputId('f_consent')) ?>" data-priority="3" data-field="consent"><?= e($row['consentSource'] . ($row['consentAt'] !== null ? ' · ' . $row['consentAt']->format('d.m.Y H:i') : '')) ?></label>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

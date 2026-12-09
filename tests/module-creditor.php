@@ -2324,7 +2324,7 @@ $w7Ok   = $w7Host->adoptAction();
 $w7   = $fresh((int) $w7->getId());
 check('W7 «Kreditor übernehmen …» with a proposal WITHOUT street: the window opens on «Neuen Kontakt anlegen», prefilled (company and the address name), the gap named («es fehlt: Strasse») and the field marked; saved without a street the refusal NAMES «Strasse» (not just «markierte Eingaben»); completed, the contact is created and the invoice names the creditor',
     ($w7Ctx['gaps'] ?? null) === ['street' => 'Strasse'] && ($w7Ctx['mode'] ?? '') === 'new' && str_contains($w7Win, 'data-adopt-gaps="street"') && str_contains($w7Win, 'es fehlt: Strasse')
-    && str_contains($w7Win, 'name="address_name" value="Swisscom (Schweiz) AG"') && preg_match('/name="address_street"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*name="address_street"/', $w7Win) === 1
+    && preg_match('/name="address_name"[^>]*value="Swisscom \(Schweiz\) AG"/', $w7Win) === 1 && preg_match('/name="address_street"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*name="address_street"/', $w7Win) === 1
     && str_contains($w7Err, 'Strasse') && $w7Ok instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($w7Ok)['status'] ?? '') === 'success'
     && $w7?->getCreditor()?->getContact()?->displayName() === 'Swisscom (Schweiz) AG',
     json_encode([$w7Ctx['gaps'] ?? null, $w7Ctx['mode'] ?? null, $w7Err, $w7Ok instanceof \Z77\Core\Http\Response\FetchResponse ? $envelope($w7Ok) : ($w7Host->context['error'] ?? get_class($w7Ok))], JSON_UNESCAPED_UNICODE) . ' | ' . mb_substr(strip_tags($w7Win), 0, 300));

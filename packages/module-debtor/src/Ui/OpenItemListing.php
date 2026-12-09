@@ -10,11 +10,18 @@ use Z77\Shared\Listing\Parsers;
 /**
  * The open-item list «Debitoren» as a standard list (listing.md; built
  * 2026-10-07 after wdv-630, on the shared block since 2026-10-08): the
- * VIEW (`?view=open|overdue|all`) as an extra, the columns Status · Re-Nr.
+ * VIEW (`?view=open|overdue|paid`) as an extra, the columns Status · Re-Nr.
  * · KD-Nr. · Name · fakturiert · bezahlt · offen · Re-Datum · Fällig ·
  * Bezahlt am · Zahlziel (the last two since 2026-11-19, owner) —
  * eight of them searched in the database, strictly parsed — sorted by the
  * due date oldest first, 50 per page.
+ *
+ * The views (owner 2026-12-08, backend-screen.md §4 table rule 6 — settled items are never
+ * mixed with open ones): «Offen» (the default) and «Überfällig» show open documents only, the
+ * LAST tab «Bezahlt» (`paid`) the settled ones only — so each tab has one kind of row (⋮ on an
+ * open one, the lock on a settled one, table rule 5c). The former view `all` is gone: a
+ * bookmark or a stored return path with `view=all` lands on «Offen» (an extra outside its
+ * values falls back to its default, `ListDefinition::read()`).
  *
  * The widths (owner 2026-12-08, the list overflowed at 1440px): a searched
  * head holds its label, the sort arrow and the magnifier (which keeps its
@@ -39,9 +46,16 @@ final class OpenItemListing
 
     public const LIMIT = 50;
 
-    public static function definition(string $currency): ListDefinition
+    /**
+     * @param bool $settled the tab «Bezahlt» (`view=paid`, owner 2026-12-09): no column «offen» (it
+     *        would read 0.00 on every row) and sorted by «Bezahlt am», newest first; the other tabs
+     *        unchanged. The view is read from the raw request BEFORE the definition (as
+     *        `InvoiceListing`'s «Verbucht»); the column choice stays ONE for every tab (Q4) — «offen»
+     *        is simply not offered in «Bezahlt», so `ColumnChoice::merge()` keeps its stored state.
+     */
+    public static function definition(string $currency, bool $settled = false): ListDefinition
     {
-        return new ListDefinition(self::ID, [
+        $columns = [
             // The row action (table rule 5c): the ⋮ of an open document, the lock of a settled one.
             Column::slot('Aktionen', '2.5rem'),
             Column::plain('Status', '9.5rem', id: 'status'),
@@ -56,7 +70,13 @@ final class OpenItemListing
             // When the money came and through which payment target (owner 2026-11-19) — the last payment; «(2)» = several.
             Column::search('f_paid', 'Bezahlt am', '8rem', 'paid', Parsers::dateRange(), priority: '2', descendingFirst: true),
             Column::plain('Zahlziel', '5rem', priority: '3', id: 'target'),
-        ], 'due', self::LIMIT, ['view' => OpenItemSearch::VIEWS]);
+        ];
+        if ($settled) {
+            $columns = array_values(array_filter($columns, static fn(Column $c) => $c->key !== 'f_open'));
+        }
+
+        // «Bezahlt am» is descending first: the newest payment leads in «Bezahlt».
+        return new ListDefinition(self::ID, $columns, $settled ? 'paid' : 'due', self::LIMIT, ['view' => OpenItemSearch::VIEWS]);
     }
 
     /** What the repository is asked for, as of $today (the overdue line). */

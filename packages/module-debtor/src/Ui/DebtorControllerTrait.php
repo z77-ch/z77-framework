@@ -6,6 +6,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Module\Debtor\Entities\Invoice,
     Z77\Module\Debtor\Repositories\InvoiceRepository,
+    Z77\Module\Debtor\Repositories\OpenItemSearch,
     Z77\Module\Debtor\Services\DebtorCurrency,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
@@ -30,7 +31,9 @@ use Z77\Core\DI,
  * DebtorControllerTrait` + a one-line layout config delegating to
  * {@see DebtorLayout::config()}.
  *
- * Three views (open — the default —, overdue, all) in the toolbar. The row
+ * Three views (open — the default —, overdue, and LAST the settled ones «Bezahlt»; owner
+ * 2026-12-08, table rule 6: settled never mixed with open — the former «Alle» is gone, an old
+ * `?view=all` lands on «Offen») in the toolbar. The row
  * action leads the row (table rule 5c, owner 2026-12-08): an open document's
  * ⋮ (`actions`) offers «Beleg öffnen» and «Zahlung erfassen …», a settled
  * one's lock opens the document's mask — both as a window (ADR-047; read-only,
@@ -42,7 +45,8 @@ trait DebtorControllerTrait
 {
     private const OPEN_ITEM_NS = 'Z77\\Module\\Debtor';
 
-    private const OPEN_ITEM_VIEWS = ['open' => 'Offen', 'overdue' => 'Überfällig', 'all' => 'Alle'];
+    /** The tabs in their order — «Bezahlt» LAST (table rule 6). */
+    private const OPEN_ITEM_VIEWS = ['open' => 'Offen', 'overdue' => 'Überfällig', 'paid' => 'Bezahlt'];
 
     /** URL root of THIS mount — the list's own links are built from it. */
     protected function debtorListBase(): string
@@ -60,9 +64,12 @@ trait DebtorControllerTrait
     {
         $request    = DI::getRequest();
         $currency   = DebtorCurrency::base();
-        // The user's column choice («Spalten», table rule 7): the request works with the chosen
-        // definition — a hidden column's head, cells, search and sort are gone together.
-        $definition = ColumnChoice::apply(OpenItemListing::definition($currency));
+        // The tab «Bezahlt» has its own column set and default sort (owner 2026-12-09: no «offen»,
+        // «Bezahlt am» newest first) — read from the raw request, the definition depends on it.
+        $settled    = $request->getGetParameter('view') === OpenItemSearch::VIEW_PAID;
+        // The user's column choice («Spalten», table rule 7) — ONE for every tab (Q4): the request
+        // works with the chosen definition — a hidden column's head, cells, search and sort are gone together.
+        $definition = ColumnChoice::apply(OpenItemListing::definition($currency, $settled));
         $state      = $definition->readRequest($request);
         $today      = new \DateTimeImmutable('today');
         $search     = OpenItemListing::search($state, $today);

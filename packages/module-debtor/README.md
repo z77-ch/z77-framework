@@ -60,7 +60,7 @@ Fragments in `Ui\` (ADR-018), mounted by thin hosts in `z77/module-backend`
 | Auftragswesen › Faktura-Journal | `/backend/finance/invoice-journal/list` | the issued, not yet posted documents; «Journal drucken», «Journal verbuchen …» (always the whole journal); tab «Verbuchte Journale» |
 | Auftragswesen › Debitoren | `/backend/finance/debtor/list` | open items: «Offen» · «Überfällig» · «Alle», OP-Total, «Zahlung» per row; the columns «Bezahlt am» (searchable as a date range, sortable) and «Zahlziel» |
 | Auftragswesen › Zahlungseingänge | `/backend/finance/bank-import/list` | camt.054 upload (XML or a ZIP of them), tabs «Offen» / «Erledigt», per message «Zuordnen» / «Ignorieren» / «Verbuchen»; «Bankabgleich …» (camt.053 collective credit, ADR-061 C3b); every imported camt.054 is kept unaltered under `data/archive/debtor/bank/` (`Services\BankMessageArchive`) |
-| Auftragswesen › Mahnungen | `/backend/finance/dunning/list` | the due list as of a day, «Mahnlauf starten», the runs; per notice «PDF öffnen» / «Per E-Mail senden …» |
+| Auftragswesen › Mahnungen | `/backend/finance/dunning/list` | tabs «Fällig» (the due list as of a day, «Mahnlauf starten») · «Gemahnt» (one row per dunned invoice with its latest notice; the ⋮ «Rechnung öffnen», «Mahnung als PDF öffnen», «Per E-Mail senden …»; «Per E-Mail senden …» for the ticked notices; filters «Mahnlauf», «Versand», «Stufe») · «Erledigt» (nothing open any more — bezahlt, gutgeschrieben, abgeschrieben) |
 | Stammdaten › Auftragswesen › Debitoren | `/backend/finance/debtor-profile/list` | the debtor profile of a contact: payment terms, price mode, subject label, dunning block, active; the account settings |
 | Stammdaten › Auftragswesen › Zahlungskonditionen | `/backend/finance/payment-terms/list` | due days, up to two discount tiers, the printed text per language, «Standard» |
 | Stammdaten › Auftragswesen › Zahlungsziele | `/backend/finance/payment-target/list` | the company's bank accounts: IBAN / QR-IBAN, ledger account, payee |
@@ -115,8 +115,6 @@ and the read port `Services\PaymentStates`; debtor names no source module.
 
 ## Not built yet
 
-- **«Alle per E-Mail senden»** for a whole dunning run — notices are mailed one by one (⋮ per
-  notice).
 - **Dunning notice PDFs are not stored** — rendered on request; invoices and credit notes are
   archived.
 - **Payments out** — supplier invoices live in `z77/module-creditor`, not in this package.

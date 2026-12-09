@@ -16,7 +16,12 @@
  *     ADR-047, origin `region:debtor-find-list` — a save reloads this region); a SETTLED one has
  *     only «open», so its row starts with the lock that opens the document's mask (read-only, it
  *     is final) as a window, the href kept for a ctrl-click. Until 2026-12-08 the lock led every
- *     row and «Zahlung» was a text button at the row's end (cut off at the card's edge);
+ *     row and «Zahlung» was a text button at the row's end (cut off at the card's edge). The
+ *     views never mix the two (table rule 6, owner 2026-12-08): «Offen» / «Überfällig» hold open
+ *     rows only (⋮), the last tab «Bezahlt» settled rows only (lock) — one kind of row per tab;
+ *     the branch stays per row (the row's own figures decide, not the tab). «Bezahlt» has no
+ *     column «offen» and sorts by «Bezahlt am» newest first (owner 2026-12-09,
+ *     `OpenItemListing::definition(settled: true)`);
  *   - every searchable cell is a `<label for>` of its column's search field;
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C1) at the header's
  *     left: the user chooses his columns; `$definition` is the chosen one (`ColumnChoice::apply()`),
@@ -105,7 +110,7 @@ $view         = $state->extra('view');
                         <?php if ($definition->shows('settled')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3" data-field="settled"><?= $item->settled->isZero() ? '' : e($fmt($item->settled)) ?></span>
                         <?php endif; ?>
-                        <?php if ($definition->shows('f_open')): ?>
+                        <?php if ($view !== 'paid' && $definition->shows('f_open')): ?><?php /* «Bezahlt» declares no «offen» (owner 2026-12-09) — shows() answers true for an undeclared id */ ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_open')) ?>" data-field="open"><strong><?= e($fmt($item->open)) ?></strong></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_date')): ?>
@@ -126,7 +131,7 @@ $view         = $state->extra('view');
             </div>
         </div>
         <?php if ($items === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Beleg gefunden.' : ($view === 'all' ? 'Noch keine verbuchten Belege.' : 'Keine offenen Posten.') ?></p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Beleg gefunden.' : ($view === 'paid' ? 'Noch kein Beleg bezahlt.' : 'Keine offenen Posten.') ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

@@ -6,6 +6,9 @@
  * only on an «unzustellbar» row («Von der Sperrliste nehmen …») — an «abgemeldet» one keeps the cell
  * EMPTY: only the recipient takes an unsubscribe back. «Herkunft» in words (the controller's
  * `originLines()`). No title: the active tab names the list (LIST-TAB-TITLE-001). A fetch region.
+ * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's left —
+ * its own choice; `$definition` is the user's chosen one, every cell of a choosable column is
+ * wrapped in `$definition->shows('…')`; «E-Mail» is fixed.
  *
  * @var list<array{id: int, email: string, reason: string, origin: string, createdAt: \DateTimeImmutable}> $rows
  * @var list<string> $origins  «Herkunft» per row, same order
@@ -25,6 +28,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section" role="region" aria-label="Sperrliste">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <span class="be-list__section-badge" title="Gesperrte Adressen"><?= e(ImportPreview::number($paging->total)) ?></span>
         </div>
@@ -47,9 +51,15 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                         <span class="be-list__cell"></span>
                         <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($row['email']) ?></label>
+                        <?php if ($definition->shows('f_reason')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_reason')) ?>" data-field="reason"><span class="badge <?= $undeliverable ? 'badge--danger' : 'badge--muted' ?>"><?= e(SuppressionListing::REASON_LABELS[$row['reason']] ?? $row['reason']) ?></span></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('since')): ?>
                         <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-field="since"><?= e($row['createdAt']->format('d.m.Y H:i')) ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('origin')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="2" data-field="origin"><?= e($origins[$i] ?? $row['origin']) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endforeach; ?>

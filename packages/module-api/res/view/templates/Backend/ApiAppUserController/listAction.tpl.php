@@ -9,7 +9,9 @@
  *     the ⋮ that opens its CONTEXT MENU (MENU-001);
  *   - Verknüpfte Person and App-E-Mail are `<label for>` of their column's search field;
  *   - the whole list is a FETCH REGION: tabs, sort, page, search and a window's save reload only
- *     this part.
+ *     this part;
+ *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
+ *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), handed to `_row`.
  *
  * @var list<array<string, mixed>> $rows  one `_row` context per app user
  * @var \Z77\Shared\Listing\ListDefinition $definition
@@ -26,6 +28,7 @@ $view       = $state->extra('view');
     <?php /* No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001). */ ?>
     <div class="be-list__section" role="region" aria-label="<?= e($view === 'all' ? 'Alle App-Benutzer' : 'Aktive App-Benutzer') ?>">
         <div class="be-list__section-header">
+            <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <span class="be-list__section-badge" title="App-Benutzer"><?= $paging->total ?></span>
         </div>

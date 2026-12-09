@@ -110,5 +110,6 @@
     transition:    background var(--transition-fast), color var(--transition-fast);
 }
 
-.be-icon-btn:hover         { background: var(--be-line); color: var(--be-text); }
+// The soft accent, not the line colour: in Schwarz-Weiss the line is black like the glyph (MODAL-CLOSE-HOVER-001).
+.be-icon-btn:hover         { background: var(--be-accent-soft); color: var(--be-text); }
 .be-icon-btn--danger:hover { background: var(--color-danger-bg); color: var(--be-danger); }

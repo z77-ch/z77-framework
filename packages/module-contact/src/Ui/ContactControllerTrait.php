@@ -27,6 +27,7 @@ use Z77\Core\DI,
     Z77\Module\Contact\Validators\ContactValidator,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
 
@@ -128,14 +129,15 @@ trait ContactControllerTrait
      * `group`). The role filter is resolved here into ids — the role answers them
      * ({@see ListsContacts::contactIds()}), this module names none; the group filter into the
      * chosen group's subtree ({@see ContactListing::groupIds()}). «Gruppe ▾» only while a group
-     * exists.
+     * exists. The definition is the user's chosen one («Spalten», table rule 7,
+     * `ColumnChoice::apply()`, list-columns-bauplan C4) — for the request, the search and the rows.
      */
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
         $fetch      = ListDefinition::isFetch($request);
         $roles      = $this->listingRoles();
-        $definition = ContactListing::definition(array_keys($roles));
+        $definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles)));
         $state      = $definition->readRequest($request);
         [$only, $except] = self::roleFilterIds($state->extra('role'), $roles);
         $tree       = $this->contactGroups()->tree();
@@ -261,7 +263,10 @@ trait ContactControllerTrait
             // validation failed — fall through to re-render the form with errors
         }
 
-        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $this->roleVars(null, $posted), $groups);
+        // A POST that saved nothing carries the load's hash on (`_dirty_base`, «dirty forms»).
+        $dirtyBase = DI::getRequest()->isPost() ? self::postedDirtyBase(DI::getRequest()->getJsonBody()) : '';
+
+        return $this->renderContactForm($form->contact, $form->vars($this->addressTypes()), $this->roleVars(null, $posted), $groups, $dirtyBase);
     }
 
     // ── contact: edit ────────────────────────────────────────────────────
@@ -319,14 +324,14 @@ trait ContactControllerTrait
             $valid = false;
         }
         if (!$valid || $plan['unconfirmed'] !== []) {
-            return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups);
+            return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups, self::postedDirtyBase($body));
         }
 
         // (2) The contact.
         try {
             $this->contactService()->update($contact, $values);
         } catch (InvalidContactException $e) {
-            return $this->renderContactForm($e->draft, $this->editFields($e->draft, $e->validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups);
+            return $this->renderContactForm($e->draft, $this->editFields($e->draft, $e->validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups, self::postedDirtyBase($body));
         }
         if ($groups !== null) {
             $this->contactGroupService()->setGroups($contact, $groups);
@@ -368,8 +373,10 @@ trait ContactControllerTrait
      * @param array<string, mixed> $fields
      * @param array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
      * @param list<int>|null $groupIds the ticks to show (posted, after a refusal); null = the stored ones
+     * @param string $dirtyBase the posted `_dirty_base` ({@see postedDirtyBase()}) when NOTHING was saved —
+     *                          the re-rendered form still compares with its load; '' after a GET or a save
      */
-    private function renderContactForm(Contact $shown, array $fields, array $roleVars, ?array $groupIds = null): HtmlResponse
+    private function renderContactForm(Contact $shown, array $fields, array $roleVars, ?array $groupIds = null, string $dirtyBase = ''): HtmlResponse
     {
         $isNew    = $shown->getId() === null;
         $response = $this->html($fields + [
@@ -378,10 +385,24 @@ trait ContactControllerTrait
             'roleVars'     => $roleVars,
             'groupVars'    => $this->groupVars($shown->getId(), $groupIds),
             'addressCards' => $isNew ? null : $this->addressCardVars((int) $shown->getId()),
+            'dirtyBase'    => $dirtyBase,
         ]);
         $this->layoutManager->addPartials('edit', 'Backend/ContactController', self::CONTACT_NS);
 
         return $response;
+    }
+
+    /**
+     * The hash of the dialog's LOADED state that a POST brought along (`_dirty_base`, core.js
+     * «dirty forms»), echoed into a re-render that saved nothing — so the form still asks before
+     * dropping what was entered. Only a well-formed hash (8 hex); anything else → '' (the form
+     * takes its base anew). UX only: nothing is decided by it (Rule 7).
+     */
+    private static function postedDirtyBase(array $body): string
+    {
+        $posted = $body['_dirty_base'] ?? '';
+
+        return is_string($posted) && preg_match('/^[0-9a-f]{8}$/', $posted) === 1 ? $posted : '';
     }
 
     // ── contact: groups ──────────────────────────────────────────────────
@@ -799,13 +820,16 @@ trait ContactControllerTrait
             ->replaceRow('contact', (int) $contact->getId(), $this->contactRowHtml($contact));
     }
 
-    /** The contact's list row, rendered by the list's own partial. */
+    /**
+     * The contact's list row, rendered by the list's own partial — with the user's chosen columns
+     * («Spalten», `ColumnChoice::apply()`), or the row would carry more cells than the head.
+     */
     private function contactRowHtml(Contact $contact): string
     {
         return (new TemplateRenderer(self::CONTACT_NS))->partial('Backend/ContactController/_row', [
             'contact'    => $contact,
             'links'      => $this->contactAddresses()->findByContact($contact),
-            'definition' => ContactListing::definition(),
+            'definition' => ColumnChoice::apply(ContactListing::definition()),
             'actionBase' => $this->contactListBase(),
         ]);
     }

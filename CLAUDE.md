@@ -158,6 +158,15 @@ before deviating.
   `vendor/` tests the other tree); the main session merges and runs the runner on the merged
   tree. A new harness is registered in `tests/groups.php` and follows the harness contract.
 
+- **A board is checked against the rules before the owner sees it** (owner 2026-12-09). Before
+  a board on the developer canvas is shown, an agent goes through it item by item against
+  [`backend-screen.md`](docs/01-handbook/backend-screen.md) (its checklist) and against an
+  existing board of the same kind (the order list for a list screen, the order window for a
+  window): tabs, toolbar, action cell, leading cells, columns, windows and buttons look exactly
+  as there. A board invents no control or look of its own; where it must deviate, it says so as a
+  question on the board. (Two boards on 2026-12-09 drew their own tabs, value pills that looked
+  like buttons, a window docked right and a trailing pencil.)
+
 - **Backend look and layout changes from the designer come through the design lab, decided.**
   The lab (a separate project, not in this repository) exports the backend one-way into a
   prototype; the designer changes her copy; the lab compares, the owner decides; only an accepted

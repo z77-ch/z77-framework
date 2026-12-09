@@ -12,6 +12,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Jobs\JobRunner,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Mail\HtmlToText,
     Z77\Shared\Mail\Mailer
@@ -86,7 +87,8 @@ trait OutboxControllerTrait
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = OutboxListing::definition();
+        // The user's chosen columns («Spalten», table rule 7, list-columns-bauplan C4).
+        $definition = ColumnChoice::apply(OutboxListing::definition());
         $state      = $definition->readRequest($request);
         $search     = OutboxListing::search($state);
         $mails      = $this->outboxMails();

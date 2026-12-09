@@ -19,6 +19,14 @@ use Z77\Module\Api\Entities\ApiAppUser,
  * The rows live in a FILE collection (`framework/api/app_users.json`, a handful per
  * installation), so the search runs here over the whole set, not in SQL — the same contract:
  * strictly parsed values, the sort from a fixed `match`, never from input.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09):
+ * «Verknüpfte Person» and «App-E-Mail» identify the app user — both FIXED; the state icon and ⋮
+ * are leading cells. «Funktionen» (`functions`), «Geräte» (`devices`), «Zuletzt angemeldet»
+ * (`login`, the default sort — it stays the sort while hidden) and «Status» (`status`) are
+ * choosable — one choice for both tabs (Q4). The row is rendered by the list only (a window's
+ * save reloads the region), so the list action is the one place that applies the choice
+ * (`ColumnChoice::apply(definition())`); this method stays pure.
  */
 final class ApiAppUserListing
 {
@@ -34,12 +42,12 @@ final class ApiAppUserListing
         return new ListDefinition(self::ID, [
             Column::slot('App-Benutzer öffnen'),
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_person', 'Verknüpfte Person', 'minmax(9rem, 1fr)', 'person', Parsers::text()),
-            Column::search('f_email', 'App-E-Mail', 'minmax(10rem, 1.15fr)', 'email', Parsers::text()),
-            Column::plain('Funktionen', 'minmax(8rem, 0.9fr)', priority: '2'),
-            Column::plain('Geräte', '4.5rem', numeric: true, priority: '3'),
-            Column::plain('Zuletzt angemeldet', '9rem', 'login', descendingFirst: true),
-            Column::plain('Status', '6.5rem'),
+            Column::search('f_person', 'Verknüpfte Person', 'minmax(9rem, 1fr)', 'person', Parsers::text(), fixed: true),
+            Column::search('f_email', 'App-E-Mail', 'minmax(10rem, 1.15fr)', 'email', Parsers::text(), fixed: true),
+            Column::plain('Funktionen', 'minmax(8rem, 0.9fr)', priority: '2', id: 'functions'),
+            Column::plain('Geräte', '4.5rem', numeric: true, priority: '3', id: 'devices'),
+            Column::plain('Zuletzt angemeldet', '9rem', 'login', descendingFirst: true, id: 'login'),
+            Column::plain('Status', '6.5rem', id: 'status'),
         ], 'login', self::LIMIT, ['view' => self::VIEWS]);
     }
 

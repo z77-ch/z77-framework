@@ -3,7 +3,8 @@
  * Help of Newsletter › Abonnenten (ADR-048, HELP-003: attached by
  * `SubscribersControllerTrait::listAction()` / `blockedAction()` with `toolbar: true`) — what the
  * list is, the two tabs, the action cell, the row menu, the status, the consent, the Sperrliste and
- * who takes what back (board `NewsletterAbonnenten`). Also prompt material of the KI-Assistent
+ * who takes what back (board `NewsletterAbonnenten`), «Spalten» (table rule 7, list-columns-bauplan
+ * C4 — one choice per tab). Also prompt material of the KI-Assistent
  * (ADR-055). Facts: SubscriberList, SubscriberImport, NewsletterSuppression.
  */
 ?>
@@ -51,3 +52,4 @@
 
 <h3>Suchen und sortieren</h3>
 <p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte (E-Mail, Name, Status, Einwilligung); ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Die Suche in der Einwilligung findet zum Beispiel alle Abonnenten einer bestimmten Anmeldeliste. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
+<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — je Reiter eine eigene Wahl. <strong>E-Mail</strong> bleibt immer, ebenso Symbol und ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

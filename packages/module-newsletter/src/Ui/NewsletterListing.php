@@ -24,6 +24,18 @@ use Z77\Shared\Listing\Parsers;
  *   - {@see sentDefinition()} — the tab «Versand» once sent: the frozen recipients with their state.
  *     Columns: ⋮ (failed rows only) · Name ⌕ · E-Mail ⌕ · Status ⌕ · Zeit / Grund; the failed first.
  *     In PHP as well ({@see filterStatuses()}) — the state comes from the outbox, row by row.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
+ * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
+ * cells; «Betreff», «Empfänger», «Status» (`status`) and «Geändert» (`updated`, the default sort —
+ * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The two lists IN
+ * THE WINDOW offer none (exceptions, newsletter.md): the live list and the recipients of a send —
+ * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
+ * and the recipients of a send have two data columns beside the identifying name and e-mail. Every
+ * column of theirs with an id is FIXED (a search column's id is its key), the others carry none —
+ * nothing of them is choosable, so a hand-made POST cannot hide a cell their rows always render;
+ * the trait still builds every definition through `ColumnChoice::apply()` (the source scan,
+ * tests/listing.php E9). This class stays pure.
  */
 final class NewsletterListing
 {
@@ -58,11 +70,11 @@ final class NewsletterListing
         return new ListDefinition(self::ID, [
             Column::slot('Newsletter öffnen'),
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_title', 'Titel', 'minmax(10rem, 1.5fr)', 'title', Parsers::text()),
+            Column::search('f_title', 'Titel', 'minmax(10rem, 1.5fr)', 'title', Parsers::text(), fixed: true),
             Column::search('f_subject', 'Betreff', 'minmax(10rem, 2fr)', 'subject', Parsers::text(), priority: '3'),
             Column::search('f_source', 'Empfänger', '10rem', null, Parsers::text(), priority: '2'),
-            Column::plain('Status', 'minmax(9rem, 1fr)'),
-            Column::plain('Geändert', '9rem', 'updated', descendingFirst: true, priority: '2'),
+            Column::plain('Status', 'minmax(9rem, 1fr)', id: 'status'),
+            Column::plain('Geändert', '9rem', 'updated', descendingFirst: true, priority: '2', id: 'updated'),
         ], 'updated', self::LIMIT, ['view' => NewsletterSearch::VIEWS]);
     }
 
@@ -104,8 +116,8 @@ final class NewsletterListing
     {
         $columns = [
             Column::slot('Senden', '3.4rem'),
-            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
-            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text()),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
             Column::plain('Sprache', '4.5rem', priority: '3'),
         ];
         foreach (array_keys($placeholders) as $name) {
@@ -158,9 +170,9 @@ final class NewsletterListing
     {
         return new ListDefinition(self::SENT_ID, [
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
-            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text()),
-            Column::search('f_state', 'Status', '9rem', 'state', Parsers::text()),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
+            Column::search('f_state', 'Status', '9rem', 'state', Parsers::text(), fixed: true),
             Column::plain('Zeit / Grund', 'minmax(8rem, 1fr)', priority: '2'),
         ], 'state', self::LIMIT);
     }

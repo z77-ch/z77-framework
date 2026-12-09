@@ -2,7 +2,8 @@
 /**
  * Help of Service › Postausgang (ADR-048, HELP-003: attached by
  * `OutboxControllerTrait::listAction()` with `toolbar: true`) — what the outbox is for, the
- * tabs, the bands, the row menu, how and when mails leave. Also prompt material of the
+ * tabs, «Spalten» (the user's own columns, table rule 7 — list-columns-bauplan C4), the bands, the
+ * row menu, how and when mails leave. Also prompt material of the
  * KI-Assistent (ADR-055). Facts: OutboxSettings::DEFAULTS, MailOutboxJob, OutboxService.
  */
 ?>
@@ -18,6 +19,7 @@
     <li><strong>Alle</strong> — jede E-Mail, auch die abgebrochenen.</li>
 </ul>
 <p>Kommst du über «Postausgang ansehen» nach einem Versand hierher, zeigt die Liste nur die E-Mails dieses Versands (Kennzeichen <strong>Versand #…</strong> neben dem Titel); das <strong>×</strong> darin zeigt wieder alle.</p>
+<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — z.B. <strong>Quelle</strong> weg; die Wahl gilt für alle Reiter. <strong>Empfänger</strong> und <strong>Betreff</strong> bleiben immer, ebenso Symbol und ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
 
 <h3>Anzeigen, erneut senden, abbrechen</h3>
 <ul>

@@ -657,7 +657,12 @@ $renderer = new class([
         return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
     }
 };
-$render   = fn(string $tpl, array $context) => $renderer->partial("Backend/OutboxController/" . $tpl, $context);
+// The list's «Spalten» form carries the session token (partials/csrfField, list-columns C4): a CsrfService
+// double — registered at each render, since $wireDi() resets the container (DI::set() never replaces).
+$render   = function (string $tpl, array $context) use ($renderer): string {
+    DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-outbox'; } }, true);
+    return $renderer->partial("Backend/OutboxController/" . $tpl, $context);
+};
 $commands = fn($answer) => $answer instanceof \Z77\Core\Http\Response\FetchResponse ? (fn() => $this->commands)->call($answer) : [];
 
 $layout = OutboxLayout::config();
@@ -823,6 +828,40 @@ check('I20 retry / cancel / start are POST-only fetch actions; the read actions 
 check('I21 the mount URL is built in ONE place — OutboxListing::MOUNT (the trait\'s default base and the batch link other modules build, 2026-10-23)',
     substr_count((string) file_get_contents($ref->getFileName()), "'/backend/service/outbox'") === 0
     && substr_count((string) file_get_contents((new \ReflectionClass(OutboxListing::class))->getFileName()), "'/backend/service/outbox'") === 1);
+
+// The column chooser «Spalten» (list-columns-bauplan C4, 2026-12-09) — the chosen definition as
+// ColumnChoice::apply() hands it (withHidden(): the stored hidden ids).
+$spDeclared = OutboxListing::definition()->declared();
+check('I22 «Spalten»: «Empfänger» and «Betreff» fixed; the state icon and ⋮ are slots (leading cells); Erstellt, Quelle, Status (`status`), Versuche (`attempts`), Fehler (`error`) choosable — no id equals the extras `view` / `batch`',
+    array_values(array_map(fn($c) => $c->id, array_filter($spDeclared, fn($c) => $c->isChoosable()))) === ['f_created', 'f_source', 'status', 'attempts', 'error']
+    && array_values(array_map(fn($c) => $c->label, array_filter($spDeclared, fn($c) => $c->fixed))) === ['Empfänger', 'Betreff']
+    && $spDeclared[0]->isSlot() && $spDeclared[1]->isSlot());
+$useRequest(['view' => 'all', 'f_source' => 'newsletter', 'f_subject' => 'Wartet']);
+$h = $host();
+$h->listAction();
+$spDef   = OutboxListing::definition()->withHidden(['f_source', 'attempts', 'error', 'f_recipient']);
+$spState = $spDef->read(['view' => 'all', 'f_source' => 'newsletter', 'f_subject' => 'Wartet']);
+$spHtml  = $render('listAction', ['definition' => $spDef, 'state' => $spState, 'paging' => $spState->paging(count($h->context['mails']))] + $h->context);
+check('I23 a hidden set (Quelle, Versuche, Fehler; the fixed «Empfänger» ignored): head and rows carry the same six cells (icon · ⋮ · Erstellt · Empfänger · Betreff · Status); the search of the hidden «Quelle» ends, the subject search and the tab stay; «Spalten (4 von 7)» at the header\'s left, two ticked and disabled; «Übernehmen» returns to the list with its tab',
+    $spDef->isChosen() && count($spDef->columns()) === 6 && count($h->context['mails']) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $spHtml) === 6 && preg_match_all('/class="be-list__cell[ "]/', $spHtml) === 6
+    && !str_contains($spHtml, 'data-field="source"') && !str_contains($spHtml, 'data-field="attempts"') && !str_contains($spHtml, 'id="outbox-find-f_source"')
+    && $spState->value('f_source') === '' && $spState->parsed('f_subject') === 'Wartet' && $spState->extra('view') === 'all'
+    && str_contains($spHtml, '>Spalten (4 von 7) <span') && substr_count($spHtml, ' checked disabled>') === 2 && str_contains($spHtml, 'name="list" value="outbox-find"')
+    && str_contains($spHtml, 'name="csrf_token" value="tok-outbox"') && str_contains($spHtml, 'name="return" value="/backend/service/outbox/list?f_subject=Wartet&amp;view=all"')
+    && strpos($spHtml, 'popovertarget="outbox-find-columns"') < strpos($spHtml, '>Zurücksetzen</a>'),
+    mb_substr(strip_tags($spHtml), 0, 200));
+$useRequest(['view' => 'all']);
+$h = $host();
+$h->listAction();
+$spNone  = $render('listAction', $h->context);
+$spTrait = (string) file_get_contents($ref->getFileName());
+$spHelp  = $renderer->partial('Backend/OutboxController/list.help', []);
+check('I24 without a choice all nine columns and the plain «Spalten» (the head\'s count equals the rows\' per mail); the trait builds the list through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
+    !$h->context['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $spNone) === 9
+    && preg_match_all('/class="be-list__cell[ "]/', $spNone) === 9 * count($h->context['mails']) && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1
+    && str_contains($spTrait, '$definition = ColumnChoice::apply(OutboxListing::definition());')
+    && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, '<strong>Empfänger</strong> und <strong>Betreff</strong> bleiben immer'));
 
 // ── J. dashboard ─────────────────────────────────────────────────────────
 

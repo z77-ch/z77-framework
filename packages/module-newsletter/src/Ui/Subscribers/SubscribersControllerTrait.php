@@ -11,6 +11,7 @@ use Z77\Core\DI,
     Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository,
     Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
     Z77\Shared\Upload\UploadPolicy
 ;
@@ -67,11 +68,11 @@ trait SubscribersControllerTrait
 
     // ── the two lists ────────────────────────────────────────────────────
 
-    /** Tab «Abonnenten». */
+    /** Tab «Abonnenten» — with the user's chosen columns («Spalten», `ColumnChoice::apply()`). */
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = SubscriberListing::definition();
+        $definition = ColumnChoice::apply(SubscriberListing::definition());
         $state      = $definition->readRequest($request);
         $search     = SubscriberListing::search($state);
         $repository = $this->subscriberRepository();
@@ -93,11 +94,11 @@ trait SubscribersControllerTrait
         return $response;
     }
 
-    /** Tab «Sperrliste». */
+    /** Tab «Sperrliste» — with the user's chosen columns («Spalten», its own choice). */
     protected function blockedAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = SuppressionListing::definition();
+        $definition = ColumnChoice::apply(SuppressionListing::definition());
         $state      = $definition->readRequest($request);
         $search     = SuppressionListing::search($state);
         $repository = $this->suppressionRepository();

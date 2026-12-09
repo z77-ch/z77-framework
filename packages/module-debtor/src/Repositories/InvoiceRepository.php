@@ -580,9 +580,9 @@ class InvoiceRepository extends DoctrineRepository
         $where  = [];
         $params = [];
         $types  = [];
-        if ($search->view !== OpenItemSearch::VIEW_ALL) {
-            $where[] = 'open_amount > 0';
-        }
+        // «Offen» / «Überfällig» = something open; «Bezahlt» = nothing open — paid or credited, the
+        // same aggregate `PaymentStates` reads (DEBTOR-OPEN-001). The two never mix (table rule 6).
+        $where[] = $search->view === OpenItemSearch::VIEW_PAID ? 'open_amount <= 0' : 'open_amount > 0';
         if ($search->view === OpenItemSearch::VIEW_OVERDUE) {
             $where[]  = 'due_date < ?';
             $params[] = $search->today->format('Y-m-d');

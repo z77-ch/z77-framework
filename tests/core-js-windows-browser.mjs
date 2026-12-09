@@ -40,6 +40,10 @@
  *      the dialog leaves it open in <body>, a popup opened later takes it along; no «?» in a
  *      field-less popup or on a page without help; a popup's own help (2FA) wins, and its stale
  *      content offers none once the popup is closed.
+ *  11  the shared popup's «dirty forms» (owner 2026-12-08 D3): untouched, Esc and × close at once;
+ *      typed, a real Esc (twice in a row) and × ask the windows' question, «Abbrechen» keeps the
+ *      dialog, «OK» closes; a save's close-modal closes quietly; a window over the dirty dialog
+ *      takes the Esc (no question, the typed value stays); a short confirm's «Abbrechen» never asks.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -613,6 +617,62 @@ try {
     await ev(`_Z77.core.popup.show(${JSON.stringify(FORM)}, '/x')`);
     check('a page without help: no «?», also with fields', await ev(Q_HIDDEN) === true);
     await ev(`_Z77.core.popup.close()`);
+
+    console.log('11 the shared popup asks before it drops unsaved changes («dirty forms», owner 2026-12-08 D3)');
+    // The page's confirm() answers what the test says and records the question (a native one
+    // would block the page). The form is the contact dialog's shape: data-dirty="clean", its save.
+    const DIRTY_FORM = '<form data-dirty="clean"><input id="dname" name="name" value="Muster"><button type="submit" data-dirty-submit>Speichern</button>'
+        + '<button type="button" id="dopener" data-window-open="/win.html">Adresse</button></form>';
+    const OPEN = `document.querySelector('dialog').open`;
+    const ASKED = `window.__asked.length`;
+    const showDirtyForm = async () => {
+        await ev(`window.__asked = []; window.__answer = false; window.confirm = function (m) { window.__asked.push(m); return window.__answer; }`);
+        await ev(`_Z77.core.popup.show(${JSON.stringify(DIRTY_FORM)}, '/x')`);
+        await until(OPEN);
+    };
+    const typeInto = async (sel) => { await click(sel); await send('Input.insertText', { text: 'x' }); await until(`document.querySelector('form[data-dirty]').getAttribute('data-dirty') === 'dirty'`); };
+    await showDirtyForm();
+    await click('#dname');
+    await esc();
+    check('untouched: Esc closes the dialog at once, no question', await until(`!${OPEN}`) && await ev(ASKED) === 0, await ev(ASKED));
+    await showDirtyForm();
+    await click('.be-modal__close');
+    check('untouched: × closes at once, no question', await until(`!${OPEN}`) && await ev(ASKED) === 0, await ev(ASKED));
+    await showDirtyForm();
+    await typeInto('#dname');
+    await esc();
+    await sleep(150);
+    check('typed: a real Esc asks «Ungespeicherte Änderungen verwerfen?» — «Abbrechen» keeps the dialog',
+        await ev(ASKED) === 1 && await ev(`window.__asked[0]`) === 'Ungespeicherte Änderungen verwerfen?' && await ev(OPEN), [await ev(ASKED), await ev(OPEN)]);
+    await esc();
+    await sleep(150);
+    check('a second Esc right after (no click between) asks again — the browser\'s own close is never reached', await ev(ASKED) === 2 && await ev(OPEN), [await ev(ASKED), await ev(OPEN)]);
+    await click('.be-modal__close');
+    await sleep(150);
+    check('typed: a real × asks too — «Abbrechen» keeps it', await ev(ASKED) === 3 && await ev(OPEN), [await ev(ASKED), await ev(OPEN)]);
+    await ev(`window.__answer = true`);
+    await esc();
+    check('«OK» closes it', await until(`!${OPEN}`) && await ev(ASKED) === 4, await ev(ASKED));
+    await showDirtyForm();
+    await typeInto('#dname');
+    await ev(`_Z77.core.fetch.handleEnvelope({ commands: [{ action: 'close-modal' }] }, '/x')`);
+    check('after a save (close-modal): closes without a question', await until(`!${OPEN}`) && await ev(ASKED) === 0, await ev(ASKED));
+    await showDirtyForm();
+    await typeInto('#dname');
+    await click('#dopener');
+    await until(`${WINDOWS} === 1`);
+    await esc();
+    check('a window over the dirty dialog: Esc closes the window, no question about the dialog', await until(`${WINDOWS} === 0`) && await ev(ASKED) === 0 && await ev(OPEN),
+        [await ev(WINDOWS), await ev(ASKED), await ev(OPEN)]);
+    check('… the dialog keeps its typed value and stays dirty', await ev(`(function(){var v=document.getElementById('dname').value; return v.length === 7 && v.indexOf('x') >= 0;})()`)
+        && await ev(`document.querySelector('form[data-dirty]').getAttribute('data-dirty')`) === 'dirty', await ev(`document.getElementById('dname').value`));
+    await ev(`window.__answer = true`);
+    await ev(`_Z77.core.popup.close()`);
+    await until(`!${OPEN}`);
+    await ev(`window.__asked = []; _Z77.core.popup.show('<p>Wirklich entfernen?</p><form><button type="submit">Entfernen</button><button type="button" id="dno" data-popup-close>Abbrechen</button></form>', '/x')`);
+    await until(OPEN);
+    await click('#dno');
+    check('a short confirm\'s «Abbrechen» closes without a question', await until(`!${OPEN}`) && await ev(ASKED) === 0, await ev(ASKED));
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

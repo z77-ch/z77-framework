@@ -17,6 +17,13 @@ use Z77\Shared\Listing\Parsers;
  * `batch` (a PATTERN extra, listing.md — owner 2026-10-23) narrows the list to
  * one send run: the link «Postausgang ansehen» of a send action
  * ({@see batchUrl()}), shown as the chip «Versand #…» with its ×.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09):
+ * «Empfänger» and «Betreff» identify the mail — both FIXED; the state icon and ⋮ are leading
+ * cells. «Erstellt» (the default sort — it stays the sort while hidden), «Quelle», «Status»
+ * (`status`), «Versuche» (`attempts`) and «Fehler» (`error`) are choosable — one choice for every
+ * tab (Q4). The list action renders with `ColumnChoice::apply(definition())`; this method stays
+ * pure.
  */
 final class OutboxListing
 {
@@ -33,12 +40,12 @@ final class OutboxListing
             Column::slot('E-Mail anzeigen'),
             Column::slot('Aktionen', '1.6rem'),
             Column::search('f_created', 'Erstellt', '8.5rem', 'created', Parsers::dateRange(), descendingFirst: true),
-            Column::search('f_recipient', 'Empfänger', 'minmax(10rem, 1.5fr)', 'recipient', Parsers::text()),
-            Column::search('f_subject', 'Betreff', 'minmax(10rem, 2fr)', 'subject', Parsers::text()),
+            Column::search('f_recipient', 'Empfänger', 'minmax(10rem, 1.5fr)', 'recipient', Parsers::text(), fixed: true),
+            Column::search('f_subject', 'Betreff', 'minmax(10rem, 2fr)', 'subject', Parsers::text(), fixed: true),
             Column::search('f_source', 'Quelle', '8rem', 'source', Parsers::text(), priority: '3'),
-            Column::plain('Status', '7.5rem'),
-            Column::plain('Versuche', '4.5rem', numeric: true, priority: '2'),
-            Column::plain('Fehler', 'minmax(8rem, 1fr)', priority: '3'),
+            Column::plain('Status', '7.5rem', id: 'status'),
+            Column::plain('Versuche', '4.5rem', numeric: true, priority: '2', id: 'attempts'),
+            Column::plain('Fehler', 'minmax(8rem, 1fr)', priority: '3', id: 'error'),
         ], 'created', self::LIMIT, ['view' => OutboxSearch::VIEWS, 'batch' => OutboxSearch::BATCH_PATTERN]);
     }
 

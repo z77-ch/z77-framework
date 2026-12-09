@@ -14,16 +14,16 @@
  *   V. the lock on FIXED days through the trait (`accountVatLock()`): shown as soon as «Abrechnung
  *      ab» is SET — also on a day before it (owner C-A, 2026-11-25: the text names the date) —, on
  *      it, after «Abrechnung bis», not liable — account numbers as strings, with «Abrechnung ab»;
- *   L. the list: «nur MWST» with its title on exactly the three rows, «nur Modul» stays on 1100 and
+ *   L. the list: «Nur MWST» with its title on exactly the three rows, «Nur Modul» stays on 1100 and
  *      1179, the settlement account 2201 stays free; a VAT account carrying the module flag shows
- *      «nur MWST» only; the badge with a «Abrechnung ab» still ahead; none without liability,
+ *      «Nur MWST» only; the badge with a «Abrechnung ab» still ahead; none without liability,
  *      without «Abrechnung ab», after «Abrechnung bis»;
  *      the mandator names another account → the badge moves (read from the mandator, no migration);
- *   D. the dialog «Konto bearbeiten»: the fixed line with the link instead of the switch on a VAT
+ *   D. the window «Konto bearbeiten»: the fixed line with the link instead of the switch on a VAT
  *      account, also with a «Abrechnung ab» still ahead; the switch on 1100, on 2201 and on «Konto
  *      anlegen»; the switch back once the lock does not apply (not liable); the row answers (switch «aktiv», «Konto anlegen» of an account the mandator
  *      already names) carry the badge;
- *   H. the list's help names «nur MWST».
+ *   H. the list's help names «Nur MWST».
  *
  * The lock days of V use fixed dates; L / D need «today» inside or outside the lock and therefore
  * set «Abrechnung ab» / «bis» far in the past or the future. Every name here is synthetic.
@@ -268,8 +268,8 @@ $list = static function () use ($useRequest, $host, $render): string {
 };
 /** One row of the rendered list, by account number. */
 $rowOf = static function (string $html, string $number): string {
-    foreach (explode('<div class="be-tree__node', $html) as $chunk) {
-        if (str_contains($chunk, '<code>' . $number . '</code>')) {
+    foreach (explode('<div class="be-list__row', $html) as $chunk) {
+        if (str_contains($chunk, 'data-field="number">' . $number . '<')) {
             return $chunk;
         }
     }
@@ -284,7 +284,7 @@ $dialog = static function (string $number) use ($useRequest, $host, $render, $id
 
     return $render('Backend/AccountController/edit', $h->context);
 };
-$badge = static fn(string $from): string => '<span class="badge badge--info" title="MWST-Konto des Mandanten: ab ' . $from . ' nur Steuerzeilen aus MWST-Codes">nur MWST</span>';
+$badge = static fn(string $from): string => '<span class="badge badge--info" title="MWST-Konto des Mandanten: ab ' . $from . ' nur Steuerzeilen aus MWST-Codes">Nur MWST</span>';
 $line  = static fn(string $from): string => 'MWST-Konto des Mandanten — ab ' . $from . ' («Abrechnung ab») nur Steuerzeilen, die z77 aus den MWST-Codes rechnet.';
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -306,19 +306,19 @@ echo "L. The list «Kontenplan»\n";
 
 $mandator(['vat_settlement_from' => '2020-01-01']);   // the lock applies today, whatever day the harness runs
 $html = $list();
-check('L1 «nur MWST» with its title on exactly the three VAT accounts 1170 / 1171 / 2200 — beside the existing badges, in the state cell',
-    substr_count($html, '>nur MWST</span>') === 3
+check('L1 «Nur MWST» with its title on exactly the three VAT accounts 1170 / 1171 / 2200 — behind the name, in the name cell (board «Kontenplan», owner 2026-12-09)',
+    substr_count($html, '>Nur MWST</span>') === 3
     && str_contains($rowOf($html, '1170'), $badge('01.01.2020')) && str_contains($rowOf($html, '1171'), $badge('01.01.2020')) && str_contains($rowOf($html, '2200'), $badge('01.01.2020'))
-    && preg_match('~data-field="state">\s*<span class="badge badge--info" title="MWST-Konto~', $rowOf($html, '1170')) === 1,
+    && preg_match('~data-field="name">[^<]+ <span class="badge badge--info" title="MWST-Konto~', $rowOf($html, '1170')) === 1,
     $rowOf($html, '1170'));
-check('L2 «nur Modul» stays on 1100 (Debitoren) and 1179 (Vorsteuer, noch nicht abgerechnet); the settlement account 2201 and the rounding account 6945 carry no badge',
-    str_contains($rowOf($html, '1100'), '>nur Modul</span>') && str_contains($rowOf($html, '1179'), '>nur Modul</span>')
-    && !str_contains($rowOf($html, '1179'), 'nur MWST') && $rowOf($html, '2201') !== '' && !str_contains($rowOf($html, '2201'), 'badge')
-    && ($rowOf($html, '6945') === '' || !str_contains($rowOf($html, '6945'), 'nur MWST')));
+check('L2 «Nur Modul» stays on 1100 (Debitoren) and 1179 (Vorsteuer, noch nicht abgerechnet); the settlement account 2201 and the rounding account 6945 carry no badge',
+    str_contains($rowOf($html, '1100'), '>Nur Modul</span>') && str_contains($rowOf($html, '1179'), '>Nur Modul</span>')
+    && !str_contains($rowOf($html, '1179'), 'Nur MWST') && $rowOf($html, '2201') !== '' && !str_contains($rowOf($html, '2201'), 'badge')
+    && ($rowOf($html, '6945') === '' || !str_contains($rowOf($html, '6945'), 'Nur MWST')));
 $db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1170'");
 $html = $list();
-check('L3 a VAT account that also carries the module flag shows «nur MWST» only — under the lock the flag does not decide',
-    str_contains($rowOf($html, '1170'), 'nur MWST') && !str_contains($rowOf($html, '1170'), 'nur Modul'));
+check('L3 a VAT account that also carries the module flag shows «Nur MWST» only — under the lock the flag does not decide',
+    str_contains($rowOf($html, '1170'), 'Nur MWST') && !str_contains($rowOf($html, '1170'), 'Nur Modul'));
 $db->executeStatement("UPDATE account SET module_posting_only = 0 WHERE number = '1170'");
 
 $mandator(['liable_to_vat' => 0]);
@@ -331,13 +331,13 @@ $mandator(['vat_settlement_from' => '2020-01-01', 'vat_settlement_until' => '202
 $after = $list();
 $mandator(['vat_settlement_until' => null]);
 check('L4 no badge without liability, without «Abrechnung ab» or after «Abrechnung bis» (31.12.2020); with «Abrechnung ab» still ahead (01.01.2099) the badge stands on the three rows with that date (owner C-A)',
-    !str_contains($notLiable . $withoutFrom . $after, 'nur MWST') && substr_count($withoutFrom, 'data-entity="account:') > 100
-    && substr_count($ahead, '>nur MWST</span>') === 3 && str_contains($rowOf($ahead, '1170'), $badge('01.01.2099')));
+    !str_contains($notLiable . $withoutFrom . $after, 'Nur MWST') && substr_count($withoutFrom, 'data-entity="account:') > 100
+    && substr_count($ahead, '>Nur MWST</span>') === 3 && str_contains($rowOf($ahead, '1170'), $badge('01.01.2099')));
 
 $mandator(['account_vat_input_other' => '1176']);
 $html = $list();
 check('L5 the mandator names 1176 for «Vorsteuer Investitionen, übriger Betriebsaufwand»: the badge moves at once — 1176 locked, 1171 free (no flag, no migration)',
-    str_contains($rowOf($html, '1176'), 'nur MWST') && !str_contains($rowOf($html, '1171'), 'nur MWST') && substr_count($html, '>nur MWST</span>') === 3);
+    str_contains($rowOf($html, '1176'), 'Nur MWST') && !str_contains($rowOf($html, '1171'), 'Nur MWST') && substr_count($html, '>Nur MWST</span>') === 3);
 $mandator(['account_vat_input_other' => '1171']);
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -347,7 +347,7 @@ $d1170 = $dialog('1170');
 check('D1 1170: the fixed line with the badge and the link «Mandanten, Reiter «Konten»» stands where the switch was — the switch is not rendered',
     str_contains($d1170, $line('01.01.2020')) && str_contains($d1170, 'class="be-modal__alert be-modal__alert--info" data-vat-account')
     && str_contains($d1170, 'Festgelegt im <a href="' . VatReturnLayout::MANDATOR_URL . '">Mandanten, Reiter «Konten»</a>.')
-    && str_contains($d1170, '<span class="badge badge--info">nur MWST</span>')
+    && str_contains($d1170, '<span class="badge badge--info">Nur MWST</span>')
     && !str_contains($d1170, 'name="module_posting_only"') && !str_contains($d1170, 'Nur durch Module bebuchbar'), $d1170);
 $d1100 = $dialog('1100');
 $d2201 = $dialog('2201');
@@ -369,19 +369,21 @@ check('D4 with «Abrechnung ab» still ahead (01.01.2099) the dialog of 1170 alr
 
 $useRequest(['id' => (string) $idOf('1171')], true, ['value' => true]);
 $toggle = $envelope($host()->toggleActiveAction());
-check('D5 the switch «aktiv» answers with the row (replaceRow) — the badge stays on it', str_contains($toggle, 'nur MWST') && str_contains($toggle, 'MWST-Konto des Mandanten: ab 01.01.2020'), $toggle);
+check('D5 the switch «Aktiv» answers with the row (replaceRow) — the badge stays on it', str_contains($toggle, 'Nur MWST') && str_contains($toggle, 'MWST-Konto des Mandanten: ab 01.01.2020'), $toggle);
 $mandator(['account_vat_input_other' => '1172']);
 $useRequest([], true, ['number' => '1172', 'name' => 'Vorsteuer MWST übriger Betriebsaufwand (neu)', 'type' => 'asset', 'postable' => '1', 'parent_id' => (string) $idOf('114')]);
 $added = $envelope($host()->addAction());
-check('D6 «Konto anlegen» of 1172, which the mandator already names: the inserted row carries «nur MWST»', $idOf('1172') > 0 && str_contains($added, 'nur MWST'), $added);
+$afterAdd = $list();
+check('D6 «Konto anlegen» of 1172, which the mandator already names: the window closes and the tree region reloads with the path to the new row open (`reveal`, owner 2026-12-09); the reloaded list shows 1172 with «Nur MWST»',
+    $idOf('1172') > 0 && str_contains($added, 'refresh-region') && str_contains($added, '"reveal":"' . $idOf('1172') . '"') && str_contains($added, 'close-window') && str_contains($rowOf($afterAdd, '1172'), '>Nur MWST</span>'), $added);
 $mandator(['account_vat_input_other' => '1171']);
 
 // ─────────────────────────────────────────────────────────────────────────
 echo "H. The help\n";
 
 $help = $render('Backend/AccountController/list.help', []);
-check('H1 the list\'s help names «nur MWST»: read from the mandator (Reiter «Konten»), «Abrechnung ab» to «Abrechnung bis», the fixed line in the dialog, the settlement account stays free',
-    str_contains($help, '<strong>nur MWST</strong>') && str_contains($help, 'legt der Mandant fest (Reiter «Konten»)')
+check('H1 the list\'s help names «Nur MWST»: read from the mandator (Reiter «Konten»), «Abrechnung ab» to «Abrechnung bis», the fixed line in the window, the settlement account stays free',
+    str_contains($help, '<strong>Nur MWST</strong>') && str_contains($help, 'legt der Mandant fest (Reiter «Konten»)')
     && str_contains($help, '«Abrechnung ab» bis «Abrechnung bis»') && str_contains($help, 'eine feste Zeile') && str_contains($help, 'Das Abrechnungskonto MWST bleibt frei.'));
 
 echo "\n{$pass} passed, {$fail} failed\n";

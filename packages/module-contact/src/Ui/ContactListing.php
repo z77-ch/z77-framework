@@ -25,6 +25,12 @@ use Z77\Shared\Listing\Parsers;
  * ({@see GROUP_PATTERN}: the tree is read by the trait, which resolves the id into the group's
  * subtree — an id that is no group (any more) filters nothing, ui-patterns K4). The role keys come from the registry at request time, so the definition takes
  * them; a row (`_row`) needs only the id and the input names — {@see definition()} without roles.
+ *
+ * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09): «Name»
+ * identifies the contact — FIXED; «Aktiv» and the pencil are leading cells (table rule 5b) — no
+ * column of the chooser. «Ort», «E-Mail» and «Telefon» are choosable (their ids are their search
+ * keys). The list action and the row answer of a save or the switch render with
+ * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class ContactListing
 {
@@ -46,7 +52,7 @@ final class ContactListing
         return new ListDefinition(self::ID, [
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
-            Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
+            Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_city', 'Ort', 'minmax(8rem, 1fr)', null, Parsers::text()),
             Column::search('f_email', 'E-Mail', 'minmax(10rem, 1.4fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_phone', 'Telefon', '9rem', null, Parsers::text(), priority: '3'),

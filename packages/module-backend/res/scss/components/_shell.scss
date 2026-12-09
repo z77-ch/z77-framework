@@ -224,6 +224,10 @@ body.backend {
     align-items:  stretch;
 }
 .be-shell-band__slot--2 { background: var(--be-bg); padding-inline: var(--be-edge); }
+// A module toolbar fragment that groups its tabs and tools (`.be-toolbar`, first user: the chart of
+// accounts, owner 2026-12-09) is no box of its own: its children stand in the slot's one flex row
+// like any toolbar's, the help trigger after them. `--wrap` only matters on a phone (below).
+.be-toolbar { display: contents; }
 
 // ── Tab row (slot `tabs`, B10 v1.17.0) ─────────────────────────────────────
 // Which VIEW of one object you are looking at — a level above hc2, which carries the tools of
@@ -854,7 +858,11 @@ details.be-shell-add--select > summary {
     top:           calc(100% + var(--space-1));
     left:          0;
     z-index:       var(--z-dropdown);
-    width:         22.5rem;   // 360px
+    // As wide as its widest tile needs (the three columns stay equal — `1fr` tracks size to the
+    // largest max-content), at least 360px: a fixed width let «Auftragswesen» push the third
+    // column out of the panel at a larger font (SHELL-MOD-PANEL-001, owner 2026-12-09).
+    width:         max-content;
+    min-width:     22.5rem;   // 360px
     max-width:     78vw;
     padding:       var(--space-2);
     background:    var(--be-surface2);
@@ -864,7 +872,7 @@ details.be-shell-add--select > summary {
 
     &[hidden] { display: none; }   // visibility is panel-toggle.js controlled
 }
-.be-shell-mod__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); }
+.be-shell-mod__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 .be-shell-mod__tile {
     display:         flex;
     flex-direction:  column;
@@ -893,7 +901,7 @@ details.be-shell-add--select > summary {
     color:         var(--be-muted);
 }
 .be-shell-mod__tile--active .be-shell-mod__ico { background: var(--be-accent); border-color: var(--be-accent); color: var(--be-on-accent); }
-.be-shell-mod__label { font-size: var(--font-size-md); font-weight: var(--font-weight-medium); text-align: center; }
+.be-shell-mod__label { font-size: var(--font-size-md); font-weight: var(--font-weight-medium); text-align: center; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
 
 // Sandwich — hidden on desktop, shown on mobile
 .be-shell-topbar__burger {
@@ -1060,6 +1068,32 @@ details.be-shell-add--select > summary {
         scrollbar-width: none;
     }
     .be-shell-band__slot--2 .be-viewtabs__tab { flex: none; }
+
+    // A toolbar that WRAPS on a phone (`.be-toolbar--wrap`, owner 2026-12-09, the chart of accounts:
+    // ten tabs and three tools): the tabs take the first line and scroll sideways, the tools follow on
+    // a second line, «?» at its end (`margin-left: auto`, _help-host.scss) — instead of the tabs
+    // scrolling in what the tools leave. The band grows to two lines for that screen only: its grid
+    // row turns `auto`, the action square keeps its size at the top right. Opt-in — every other band
+    // stays one line (the contract above).
+    .be-shell:has(.be-toolbar--wrap) {
+        grid-template-rows: var(--shell-bar) auto auto var(--shell-crumb) minmax(0, 1fr);
+    }
+    .be-shell-band__slot--2:has(> .be-toolbar--wrap) {
+        height:         auto;
+        min-height:     var(--shell-band);
+        flex-wrap:      wrap;
+        padding-top:    0;
+        padding-bottom: var(--space-2);
+    }
+    .be-toolbar--wrap > .be-viewtabs {
+        flex:         1 0 100%;
+        height:       var(--shell-band);
+        margin-block: 0;
+    }
+    .be-shell-band:has(.be-toolbar--wrap) > .be-shell-band__slot--1 {
+        align-self: flex-start;
+        height:     var(--shell-band);
+    }
 
     // The tab row scrolls sideways rather than wrapping: four tabs do not fit a phone, and
     // a second tab line would push the content down twice as far.

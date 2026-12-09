@@ -10,6 +10,8 @@ use Z77\Module\Debtor\Entities\Invoice;
 use Z77\Module\Debtor\Invoicing\DocumentNumber;
 use Z77\Module\Debtor\Invoicing\InvoiceDraft;
 use Z77\Module\Debtor\Repositories\DebtorProfileRepository;
+use Z77\Module\Debtor\Repositories\DunnedInvoice;
+use Z77\Module\Debtor\Repositories\DunnedSearch;
 use Z77\Module\Debtor\Repositories\DunningLevelRepository;
 use Z77\Module\Debtor\Repositories\DunningNoticeRepository;
 use Z77\Module\Debtor\Repositories\InvoiceRepository;
@@ -258,6 +260,120 @@ final class DunningService
     public function levelOf(DunningNotice $notice): ?DunningLevel
     {
         return $this->levels()->findByCode($notice->getLevelCode());
+    }
+
+    // ── the dunned invoices (owner 2026-12-09, the tabs «Gemahnt» / «Erledigt») ─────────────
+
+    /**
+     * One page of the dunned invoices — one row per invoice with its latest notice, what is open
+     * today on it and on its fees, how it was settled. A plain read.
+     *
+     * @return list<DunnedInvoice>
+     */
+    public function dunned(DunnedSearch $search, int $offset, int $limit): array
+    {
+        return $this->notices()->dunnedInvoices($search, $offset, $limit);
+    }
+
+    public function countDunned(DunnedSearch $search): int
+    {
+        return $this->notices()->countDunned($search);
+    }
+
+    /**
+     * The notices among $noticeIds that are still the LATEST notice of an invoice with something
+     * open (the tab «Gemahnt») — what «Per E-Mail senden …» for a selection may send (Rule 7: the
+     * server judges every ticked id again; an older notice of the invoice, a settled invoice or an
+     * unknown id is not among them).
+     *
+     * @param list<int> $noticeIds
+     * @return list<DunningNotice> in the order of $noticeIds
+     */
+    public function openNotices(array $noticeIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $noticeIds), static fn(int $id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $open = array_map(static fn(DunnedInvoice $d) => $d->noticeId, $this->dunned(new DunnedSearch(DunnedSearch::TAB_DUNNED, noticeIds: $ids), 0, count($ids)));
+        $notices = [];
+        foreach ($ids as $id) {
+            if (in_array($id, $open, true) && ($notice = $this->notice($id)) !== null) {
+                $notices[] = $notice;
+            }
+        }
+
+        return $notices;
+    }
+
+    /** @return list<int> the latest notice of every invoice in the tab — the «Versand» filter asks the outbox about them */
+    public function latestNoticeIds(string $tab): array
+    {
+        return $this->notices()->latestNoticeIds($tab);
+    }
+
+    /** @return array<int, array{date: \DateTimeImmutable, at: \DateTimeImmutable}> the runs for the filter «Mahnlauf», newest first */
+    public function recentRuns(int $limit, ?int $include = null): array
+    {
+        return $this->notices()->recentRuns($limit, $include);
+    }
+
+    /** @return list<DunningLevel> every level of the ladder, active or not, by level — the filter «Stufe» (a notice keeps a deactivated level) */
+    public function allLevels(): array
+    {
+        $levels = $this->levels()->allInOrder();
+        usort($levels, static fn(DunningLevel $a, DunningLevel $b) => $a->getLevel() <=> $b->getLevel());
+
+        return $levels;
+    }
+
+    /**
+     * What comes next for each dunned invoice — the column «nächste Stufe» of «Gemahnt» (owner
+     * 2026-12-09, plain text): «<Stufe> fällig» once the next level is due as of $today, «<Stufe> ab
+     * <Tag>» before, «letzte Stufe» when the ladder has nothing above its level (F11 — the invoice
+     * stays in «Gemahnt», never in «Fällig»), «Mahnsperre» / «Debitor inaktiv» when the debtor
+     * stops the dunning, «Gebühr offen» when the invoice is paid and only a fee is open (F5). The
+     * same rule as {@see dueItem()} — the due list stays the one that decides.
+     *
+     * @param list<DunnedInvoice> $rows
+     * @return array<int, string> invoice id → text
+     */
+    public function outlook(array $rows, \DateTimeImmutable $today): array
+    {
+        $ladder  = $this->ladder();
+        $outlook = [];
+        foreach ($rows as $row) {
+            $outlook[$row->id] = (function () use ($row, $ladder, $today): string {
+                if (!$row->open->isPositive()) {
+                    return 'Gebühr offen';
+                }
+                if ($row->dunningBlock) {
+                    return 'Mahnsperre';
+                }
+                if (!$row->profileActive) {
+                    return 'Debitor inaktiv';
+                }
+                $next = null;
+                foreach ($ladder as $level) {
+                    if ($level->getLevel() > $row->levelNumber) {
+                        $next = $level;
+                        break;
+                    }
+                }
+                if ($next === null) {
+                    return 'letzte Stufe';
+                }
+                $since = $row->dueDate->modify('+' . $next->getDaysAfterDue() . ' days');
+                $after = $row->runDate->modify('+' . $next->getDaysAfterPrevious() . ' days');
+                if ($after > $since) {
+                    $since = $after;
+                }
+
+                return $since <= $today ? $next->getLabel() . ' fällig' : $next->getLabel() . ' ab ' . $since->format('d.m.Y');
+            })();
+        }
+
+        return $outlook;
     }
 
     // ── the rules ───────────────────────────────────────────────────────

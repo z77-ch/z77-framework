@@ -14,14 +14,14 @@
 <ul>
     <li><strong>Offen</strong> — alles, was noch nicht bezahlt ist.</li>
     <li><strong>Überfällig</strong> — offen und das Fälligkeitsdatum ist vorbei.</li>
-    <li><strong>Alle</strong> — auch die bezahlten.</li>
+    <li><strong>Bezahlt</strong> — nur die erledigten Belege: bezahlt oder durch Gutschrift ausgeglichen, die zuletzt bezahlten zuerst (nach <strong>Bezahlt am</strong>); ohne die Spalte <em>offen</em>. Offene und bezahlte stehen nie in derselben Liste.</li>
 </ul>
 <h4>OP-Total und Status</h4>
 <p><strong>OP-Total</strong> und <strong>davon überfällig</strong> rechnen über alle offenen Belege, unabhängig von Reiter und Suche.</p>
 <p><strong>Status:</strong> <em>offen</em>, <em>teilbezahlt</em> (etwas bezahlt, der Rest noch nicht fällig), <em>überfällig</em>, <em>bezahlt</em>. «M1», «M2» … daneben ist die höchste Mahnstufe des Belegs. <strong>bezahlt</strong> zählt Zahlungen, Skonto, Verlust und Gutschriften zusammen.</p>
 <p><strong>Bezahlt am</strong> ist das Datum der <strong>letzten Zahlung</strong>; «(2)» dahinter heisst: der Beleg wurde in zwei Zahlungen bezahlt. <strong>Zahlziel</strong> nennt, über welches Zahlungsziel das Geld kam (z.B. <code>lukb</code>); «+1» heisst: über ein weiteres. Beide Spalten zählen nur eingegangenes Geld — bei einem Beleg, der allein durch Skonto, Verlust oder Gutschrift erledigt ist, bleiben sie leer.</p>
 <h4>Zahlung von Hand erfassen</h4>
-<p>Bei einem offenen Beleg steht am Anfang der Zeile <strong>⋮</strong>: <strong>Beleg öffnen</strong> zeigt den Beleg im Fenster, <strong>Zahlung erfassen …</strong> öffnet sein Zahlungsformular im Fenster (Zahlung, Skonto, Verlust); nach dem Speichern zeigt die Liste den neuen offenen Betrag. Bei einem bezahlten Beleg steht dort das <strong>Schloss</strong> — es öffnet den Beleg. Zahlungen aus dem Bankauszug kommen über <strong>Zahlungseingänge</strong>, Mahnungen über <strong>Mahnungen</strong>.</p>
+<p>In <strong>Offen</strong> und <strong>Überfällig</strong> steht am Anfang jeder Zeile <strong>⋮</strong>: <strong>Beleg öffnen</strong> zeigt den Beleg im Fenster, <strong>Zahlung erfassen …</strong> öffnet sein Zahlungsformular im Fenster (Zahlung, Skonto, Verlust); nach dem Speichern zeigt die Liste den neuen offenen Betrag — ist der Beleg damit erledigt, steht er danach unter <strong>Bezahlt</strong>. In <strong>Bezahlt</strong> steht dort das <strong>Schloss</strong> — es öffnet den Beleg. Zahlungen aus dem Bankauszug kommen über <strong>Zahlungseingänge</strong>, Mahnungen über <strong>Mahnungen</strong>.</p>
 <h4>Schmaler Bildschirm</h4>
 <p>Ist das Fenster zu schmal für alle Spalten, fallen zuerst <strong>bezahlt</strong>, <strong>Re-Datum</strong> und <strong>Zahlziel</strong> weg, dann <strong>KD-Nr.</strong>, <strong>fakturiert</strong> und <strong>Bezahlt am</strong>. Status, Nummer, Name, offener Betrag und Fälligkeit bleiben stehen; was fehlt, zeigt der Beleg.</p>
 <p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst — z.B. <strong>Re-Datum</strong> dazu, <strong>bezahlt</strong> weg. Dann fällt auf dem Computer nichts mehr weg; ist die Liste zu breit, verschiebst du sie seitlich. <strong>Re-Nr.</strong> und <strong>Name</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>

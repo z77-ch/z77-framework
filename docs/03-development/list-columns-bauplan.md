@@ -3,10 +3,11 @@
 **Status:** `[APPROVED]` — 2026-12-08. Written from the owner's decision of the same day, checked once
 against the code (§10). Q1–Q4 DECIDED by the owner without a board (2026-12-08: «ja zu allen
 vier» — all four recommendations of §9). C0 (the board) SKIPPED — the owner decided without it.
-**C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests owed, see C1). **C2 BUILT
-2026-12-08** (documents, Faktura-Journal, orders, order statuses, articles; tests owed, see C2). **C3
+**C1 BUILT 2026-12-08** (the shared block + the debtor open items; tests ran green 2026-12-09, see C1). **C2 BUILT
+2026-12-08** (documents, Faktura-Journal, orders, order statuses, articles; tests partly owed, see C2). **C3
 BUILT 2026-12-08** (creditors, creditor journal, bank, change log, journal report, VAT entries, receipts;
-tests owed, see C3). C4 open.
+tests partly owed, see C3). **C4 BUILT 2026-12-09** (contacts, outbox, newsletters, subscribers + Sperrliste,
+app users; tests ran green 2026-12-09, see C4) — every stage built.
 **Date:** 2026-12-08
 **Owner decision (2026-12-08), verbatim:** «2. find ich super das wäre genau das was man braucht
 bei allen listen, man wählt was man sehen möchte perfekt. das wäre eine regel mehr».
@@ -244,6 +245,7 @@ three choosable columns.
 | module-debtor | `OpenItemListing` (`debtor-find`) | 12 | **C1** |
 | module-debtor | `InvoiceListing` (`invoice-find`, columns per view) | ≤ 10 | **C2** |
 | module-debtor | `InvoiceJournalListing` (`invoice-journal-find`, `invoice-journal-posted`) | 2 lists | **C2** |
+| module-debtor | `DunningListing` (`dunning-due`, `dunning-dunned`, `dunning-settled`) | 3 lists | new 2026-12-09 — with the chooser at once (rule 7) |
 | module-debtor | `CustomerPicker` (own `ListDefinition` in `Ui/CustomerPicker.php`) | — | exception: a picker in a window |
 | module-order | `OrderListing` (`order-find`, columns per view) | ≤ 11 | **C2** |
 | module-order | `OrderStatusListing` (`order-status`) | 7 | **C2** |
@@ -326,12 +328,8 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   round trip keeps `list_columns` through `toArray()`, the caps; `ColumnChoice::merge()` (another
   view's ids kept, reset); the partial renders nothing below three choosable columns; the source
   scan of §5.
-- **Tests owed:** `listing` (seconds), `form-actions` (< 1 s), and for the new POST action the
-  auth harnesses that judge actions — `form-post-csrf`, `state-changing-get`, `backend-access`
-  (short; durations not measured here). **`module-debtor` 41–49 min** — its listing class and
-  list template change; proposal: owed in debtor.md `## pending` and paid with the ONE long run
-  ui-patterns K6 already plans (`module-debtor` + `module-creditor` side by side ≈ 50 min), unless
-  the owner wants it at once.
+- **Tests:** ran green 2026-12-09 — `listing` 34/0, `form-post-csrf` 22/0, `state-changing-get`
+  111/0, `backend-access` 82/0, `module-debtor` 818/0. (`form-actions` ran green 2026-12-08, 40/0.)
 - **Screenshots:** `offene-posten/liste` (before / after, 1440; after also 390),
   `offene-posten/liste-spalten` (the pop-up open), `offene-posten/liste-auswahl` (a choice
   applied: «Re-Datum» visible at 1440).
@@ -339,8 +337,7 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   «Standard wiederherstellen»; a second user keeps his own columns; palette / font change does
   not lose the choice.
 - **Estimate:** 1 day.
-- **Status: BUILT 2026-12-08** (no harness run — the owner decides; the owed runs
-  above). As planned, plus: `backendConfig.inc.php` names `saveListColumnsAction`
+- **Status: BUILT 2026-12-08** (the runs above ran green 2026-12-09). As planned, plus: `backendConfig.inc.php` names `saveListColumnsAction`
   EDITOR (the controller's baseline is the module role ADMIN — without the entry an editor could
   not store his own columns); `tests/backend-access.php` pins it. «Spalten» stands at the header's
   LEFT, «Zurücksetzen» beside it (a fixed place that does not move when «Zurücksetzen» appears);
@@ -366,12 +363,12 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   row templates (`InvoiceController/listAction`, `InvoiceJournalController/listAction`,
   `OrderController/{listAction,_row}`, `OrderStatusController/{listAction,_row}`,
   `ArticleController/{listAction,_row}`); their `list.help`; the harness sections.
-- **Tests owed:** **`module-debtor` 41–49 min**, `module-order` ≈ 20 s, `module-article` (not
-  measured here), `listing` (the scan).
+- **Tests:** `module-debtor` (U14) and `listing` ran green 2026-12-09 (818/0, 34/0). **Still owed:**
+  `module-order` ≈ 20 s, `module-article` (not measured here).
 - **Screenshots:** `rechnungen/liste`, `auftraege/liste`, `artikel/liste` (+ `-spalten` once).
 - **Estimate:** 1 day.
-- **Status: BUILT 2026-12-08** (no harness run — the owner decides; the owed runs above, with
-  `module-article` ≈ 15 s and `module-debtor` paid with the ONE long run after ui-patterns K6).
+- **Status: BUILT 2026-12-08** (`module-debtor` and `listing` ran green 2026-12-09; still owed:
+  `module-order` ≈ 20 s and `module-article` ≈ 15 s).
   Fixed per list (Q2: the identifying columns, plus the cells no choice may hide):
   - documents (`invoice-find`): «Nr.», «Name»; choosable Datum · Fällig (`due`) · Betrag and in
     «Verbucht» Bezahlt am (`paid_on`) · Zahlbetrag (`paid`) · Zahlziel (`target`) — one choice for
@@ -421,16 +418,15 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   `ChangeLogController/{listAction,closesAndVat}`, `ReportController/journal`,
   `VatReturnController/entries`, `ReceiptJournalController/listAction`,
   `ReceiptTemplateController/{listAction,_row}`, `PaymentMethodController/{listAction,_row}`).
-- **Tests owed:** **`module-creditor` 24–27 min**, `module-financial` ≈ 9 min, `module-receipt`
-  ≈ 3 min, plus the small finance harnesses of the screens touched (`financial-bank`,
-  `financial-close-protocol`, `financial-vat-return` — not measured here). Side by side ≈ 27 min.
+- **Tests:** `module-creditor` 241/0, `module-financial` 602/0 and `module-receipt` 197/0 ran green
+  2026-12-09. **Still owed:** the small finance harnesses of the screens touched (`financial-bank`,
+  `financial-close-protocol`, `financial-vat-return` — not measured here).
 - **Screenshots:** `kreditoren/liste`, `kreditorenjournal/liste`, `belegjournal/liste`,
   `bank/bewegungen`.
 - **Estimate:** 1½ days. May be split per module; each part ships alone.
-- **Status: BUILT 2026-12-08** (no harness run — the owner decides; owed: `listing` seconds,
-  `module-receipt` ≈ 8 min, `module-financial` ≈ 9 min, `financial-bank` ≈ 14 min,
-  `financial-close-protocol` and `financial-vat-return-ledger` (not measured here), and
-  `module-creditor` 24–27 min paid with the ONE long run after ui-patterns K6). Fixed per list
+- **Status: BUILT 2026-12-08** (`listing`, `module-receipt`, `module-financial` and `module-creditor`
+  ran green 2026-12-09; still owed: `financial-bank` ≈ 14 min, `financial-close-protocol` and
+  `financial-vat-return-ledger` (not measured here)). Fixed per list
   (Q2: the identifying columns, plus the cells no choice may hide); the «Aktiv» switch is the
   leading cell (table rule 5b), neither offered nor counted:
   - creditors (`creditor-find`): «Kreditor»; UID · IBAN · Konto (`account`) · MWST (`vat`) ·
@@ -487,10 +483,46 @@ with a choice; the pop-up open; the phone. The owner answers Q1–Q4 there. No c
   user row); templates (`ContactController/{listAction,_row}`, `OutboxController/listAction`,
   `NewsletterController/{listAction,_delivery,_live}`, `SubscribersController/{listAction,blocked}`,
   `ApiAppUserController/{listAction,_row}`).
-- **Tests owed:** `module-contact` ≈ 2 min, `module-newsletter` ≈ 1½ min, `module-mailing`,
-  `module-api-app-users-ui` (not measured here).
+- **Tests:** ran green 2026-12-09 — `module-contact` 253/0, `module-newsletter` 352/0,
+  `module-newsletter-subscribers` 84/0, `module-mailing` 157/0, `module-api-app-users-ui` 72/0.
 - **Screenshots:** `kontakte/liste` (key exists), `postausgang/liste`, `newsletter/liste`.
 - **Estimate:** 1 day.
+- **Status: BUILT 2026-12-09** (owner 2026-12-09: «die Kontaktliste hat keine Spalten»; `listing` E9,
+  `module-contact` C4-1–C4-3, `module-newsletter` Y7b–Y7d, `module-mailing` I22–I24,
+  `module-newsletter-subscribers` Q12–Q14 and `module-api-app-users-ui` G6b–G6c ran green 2026-12-09). Fixed per list (Q2);
+  the leading cells (switch, state icon, pencil, ⋮) are neither offered nor counted:
+  - contacts (`contact-find`): «Name»; Ort · E-Mail · Telefon choosable (their search keys) —
+    exactly three, the rule's least;
+  - outbox (`outbox-find`): «Empfänger», «Betreff»; Erstellt · Quelle · Status (`status`) ·
+    Versuche (`attempts`) · Fehler (`error`) choosable — one choice for every tab (Q4);
+  - newsletters (`newsletter-find`): «Titel»; Betreff · Empfänger · Status (`status`) · Geändert
+    (`updated`) choosable — one choice for every tab;
+  - subscribers (`newsletter-subscribers`): «E-Mail»; Name · Sprache (`language`) · Status ·
+    Einwilligung choosable; Sperrliste (`newsletter-suppressions`, its own choice): «E-Mail»; Grund ·
+    Seit (`since`) · Herkunft (`origin`) choosable;
+  - app users (`api-app-user-find`): «Verknüpfte Person», «App-E-Mail»; Funktionen (`functions`) ·
+    Geräte (`devices`) · Zuletzt angemeldet (`login`) · Status (`status`) choosable — one choice for
+    both tabs.
+
+  **Not opted in — the two lists IN THE NEWSLETTER WINDOW** (the live list `newsletter-live`, the
+  recipients of a send `newsletter-sent`; the plan named `_delivery` / `_live`): taken as table rule
+  7's «a list inside a dialog». «Übernehmen» is a page-mode POST answered by a page load (§6), which
+  closes the window — and a NEW newsletter is not written before its first «Speichern» (Weg 1,
+  2026-12-08), so the page load would lose it entirely; `newsletter-sent` also has fewer than three
+  choosable columns. Their Name / E-Mail (and Status) are `fixed`, the others carry no id, so nothing
+  of them is choosable (a hand-made POST cannot hide a cell their rows always render); the trait still
+  wraps all three definitions in `apply()` (the scan). **Owner to confirm** — the alternative is the
+  fetch answer of §6 (`refresh-region`), an addition to the shared endpoint.
+
+  Beyond the plan: (1) the single-row places of §5: the contact row (`contactRowHtml()`) passes the
+  chosen definition, and `ContactController/_row` no longer builds `ContactListing::definition()` as
+  a fallback; the app user row is verified to be rendered by the list only (a window's save answers
+  `refresh-region`) — `appUserRowContext()` builds a context, no row. (2) The scan
+  (`tests/listing.php` E9) finds a controller trait one folder below `src/Ui/`
+  (`Subscribers/SubscribersControllerTrait.php`) and requires the five C4 controllers by name. (3) The
+  harnesses that render these lists register a `CsrfService` double (the chooser's token) — the
+  newsletter, subscribers, mailing and contact harnesses reset the container with `$wireDi()`, so the
+  double is set right before the render. Screenshots: not taken this stage.
 
 ## 9. Risks and open questions
 

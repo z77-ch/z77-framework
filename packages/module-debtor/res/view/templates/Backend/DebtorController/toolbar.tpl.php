@@ -1,6 +1,7 @@
 <?php
 /**
- * Debitoren (open items) — the toolbar (hc2): the three views as tabs
+ * Debitoren (open items) — the toolbar (hc2): the three views as tabs — Offen, Überfällig and
+ * LAST Bezahlt (owner 2026-12-08, table rule 6: settled never mixed with open)
  * (`.be-viewtabs`, no counts — owner 2026-10-16: «less is more»). They act on the list in the work area (ADR-033 rev. 2026-09-28); the column
  * search lives in the list's head (listing.md).
  *

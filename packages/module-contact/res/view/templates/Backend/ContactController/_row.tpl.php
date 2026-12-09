@@ -16,17 +16,20 @@
  *   - the data cells are `<label for>` of their column's search: Name (the company of an
  *     organisation with its contact person muted, a person with the company muted — named by
  *     `be-list__cell--name`, the cell an inactive row strikes through under «Alle»), Ort (zip and
- *     town of the first main address), E-Mail, Telefon.
+ *     town of the first main address), E-Mail, Telefon;
+ *   - every cell of a CHOOSABLE column (Ort, E-Mail, Telefon) is wrapped in `$definition->shows('…')`
+ *     — the user's column choice («Spalten», table rule 7, list-columns-bauplan C4): the list and
+ *     the row answer (`contactRowHtml()`) both hand the chosen definition (`ColumnChoice::apply()`);
+ *     «Name» is fixed, the switch and the pencil are leading cells.
  *
  * @var \Z77\Module\Contact\Entities\Contact $contact
  * @var list<\Z77\Module\Contact\Entities\ContactAddress> $links  in creation order
- * @var \Z77\Shared\Listing\ListDefinition|null $definition
+ * @var \Z77\Shared\Listing\ListDefinition $definition  the chosen one — the row never builds its own
  * @var string $actionBase  URL root of THIS mount
  */
 use Z77\Module\Contact\Ui\ContactListing;
 
 $actionBase      = $actionBase ?? '/backend/contact/contact';
-$definition      = $definition ?? ContactListing::definition();
 $id              = (int) $contact->getId();
 $active          = $contact->isActive();
 [$name, $beside] = ContactListing::nameParts($contact);
@@ -45,8 +48,14 @@ $place           = ContactListing::place($links ?? []);
                                 data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= $id ?>"
                                 aria-label="<?= e('Kontakt «' . $contact->displayName() . '» bearbeiten') ?>" title="Bearbeiten"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></button>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($name) ?><?php if ($beside !== ''): ?> <span class="be-list__cell--muted"><?= e($beside) ?></span><?php endif; ?></label>
+                        <?php if ($definition->shows('f_city')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_city')) ?>" data-field="place"><?= e($place) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_email')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-priority="2" data-field="email"><?= e($contact->getEmail()) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('f_phone')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_phone')) ?>" data-priority="3" data-field="phone"><?= e($contact->getPhone()) ?></label>
+                        <?php endif; ?>
                     </div>
                 </div>

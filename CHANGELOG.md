@@ -16,6 +16,37 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-debtor:** the dunning screen (Auftragswesen › Mahnungen) in three tabs «Fällig ·
+  Gemahnt · Erledigt» with counts. «Fällig» keeps the Stichtag and «Mahnlauf starten»; after a
+  run the screen shows «Gemahnt» filtered on that run. «Gemahnt» lists every dunned invoice with
+  something open (also a paid invoice whose fee is open) with its latest notice — level, date,
+  open amount today, open fee, «Versand», «nächste Stufe» (incl. «letzte Stufe») — filters
+  «Mahnlauf», «Versand», «Stufe», and «Per E-Mail senden …» for the ticked notices. «Erledigt»
+  shows settled dunned invoices as bezahlt, gutgeschrieben or abgeschrieben, filter «Zeitraum»
+  (from «letzte 90 Tage») and «Wie». The list of runs below the due list is gone.
+- **module-financial / module-debtor / module-receipt:** an account a module needs firmly can no
+  longer be switched off in the chart — «Das Konto 1100 wird von «Debitoren» gebraucht — es kann
+  nicht ausgeschaltet werden.» Modules name their accounts under the new config key
+  `requiredAccounts` («Debitoren»: the six debtor accounts and active payment targets; «MWST»: the
+  VAT accounts while liable; «Bankkonten»: active bank accounts, «Privat», the transfer account;
+  «Belege»: active payment methods; «Geschäftsjahre»: the year opening's two accounts). New `AccountService::activeLocks()` for the screen and
+  `AccountActiveLockedException`; switching on stays free.
+- **module-financial / kernel / module-backend:** the new chart of accounts screen (board
+  «Kontenplan», owner 2026-12-09). The toolbar leads with tabs «Alle» · «1 Aktiven» … «9
+  Abschluss», then the filter «Status», «Alle öffnen» / «Alle schliessen» and the help; «Alle»
+  shows every class with its head row, a class tab its tree without a head. No search field: a
+  click on an account's number or name opens that column's search, the hits shown within the tab
+  with their path open (new shared `Shared\Listing\TreeSearch`, opt-in for every tree;
+  `partials/listHead` takes `sortable => false`). Rows lead with the switch «Aktiv» (also on
+  groups) · pencil · chevron · number · name; an account a module needs shows its switch on and
+  disabled with the reason. Edit and «+ Konto» open a centred window («Konto 1100 — …», «Gruppe
+  110 — …», «Konto anlegen»; «Speichern» only, the × closes); a new account or a move reloads the
+  tree region, other saves replace the row. Badges «Nur Modul» / «Nur MWST» / «Nicht auf Belegen»
+  behind the name, the type only where it differs from its group's; no «Inaktiv» badge. On a phone
+  the toolbar wraps to a second line (`.be-toolbar--wrap`). A save that reloads the tree keeps the
+  groups that were open and opens the path to the saved row (`TreeSearch` `opened` / `reveal`;
+  core.js: `refresh-region` carries a region's `data-fetch-region-keep` values and the answer's
+  `params`).
 - **module-newsletter / module-contact:** the newsletter source «Kontakte» has a second field
   «Gruppe» — «Alle Gruppen» or one contact group, shown by its path («Kunden › Schweiz ›
   Deutsch»); a group includes its sub-groups and combines with «Rolle» (both must hold). A chosen
@@ -42,6 +73,12 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   (both tabs), the Journal under Auswertungen, the MWST entries, the Belegjournal (open and posted),
   Belegvorlagen and Zahlungsarten. Always shown: the identifying columns, and «Zustand» in both
   journals (what blocks the posting). The Journal PDF still prints every column.
+
+- **module-contact / module-mailing / module-newsletter / module-api:** «Spalten» also on Kontakte
+  («Name» always stays), the Postausgang («Empfänger» and «Betreff»; one choice for every tab),
+  Newsletter («Titel»; one choice for every tab), Abonnenten and Sperrliste (each its own; «E-Mail»)
+  and App-Benutzer («Verknüpfte Person» and «App-E-Mail»; one choice for both tabs). The lists inside
+  the newsletter window («Empfänger», «Versand») offer no «Spalten».
 
 - **module-newsletter:** the job `newsletter-retention` («Newsletter-Empfänger anonymisieren»)
   anonymises the recipient rows of every newsletter whose send ended more than 12 months ago — the
@@ -365,6 +402,28 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **kernel (core.js) / module-contact:** the shared popup asks «Ungespeicherte Änderungen
+  verwerfen?» before × / `[data-popup-close]` or Esc drop a dirty form — only after a real
+  change, the windows' question (owner rule D3 stage 1, 2026-12-09; fetch.md POPUP-ESC-001).
+  `popup.close(force)` asks through the new `_Z77.core.dirty.confirmDiscard()` (windows use it
+  too — one wording); a save's `close-modal` is forced and quiet; a short confirm never asks.
+  The Esc of a dirty dialog is taken on `keydown` before the browser closes it, so it asks every
+  time; a `cancel` without it asks while cancelable. A `[data-popup-close]` inside a window over
+  the dialog closes only that window. First user: the contact dialog — `form#contact-form`
+  renders `data-dirty="clean"` («anlegen» and «bearbeiten»), «Speichern» is its
+  `data-dirty-submit`, `_dirty_base` is echoed where a POST saved nothing; the role link
+  («Debitor bearbeiten …», which replaces the dialog) waits while it is dirty
+  (`data-dirty-locks`). Tests written, not run: `tests/core-js.mjs` Q, `tests/core-js-windows-browser.mjs`
+  11, `tests/module-contact.php` D3.
+- **module-debtor:** the open-item list «Debitoren» no longer mixes open and settled documents
+  (backend-screen.md §4 table rule 6, owner 2026-12-08): the view «Alle» (`all`) is replaced by
+  a LAST tab «Bezahlt» (`?view=paid`, `OpenItemSearch::VIEW_PAID`) with the settled documents
+  only (paid or credited — the open-item aggregates, DEBTOR-OPEN-001); «Offen» / «Überfällig»
+  show open documents only, so each tab has one kind of leading cell (⋮ or lock). An old
+  `?view=all` lands on «Offen»; `OpenItemSearch` refuses `all`. «Bezahlt» has no column «offen»
+  and sorts by «Bezahlt am», newest first (owner 2026-12-09, `OpenItemListing::definition(settled:)`;
+  the column choice stays one for every tab). Help and harness sections U1–U13 adjusted, U15 new
+  (not run).
 - **module-newsletter / kernel:** «Vorschau für» in the newsletter window waits while the window
   holds unsaved changes («Erst speichern — die Vorschau zeigt den gespeicherten Stand») — the
   preview shows the saved state. core.js `data-dirty-locks` now also sets `disabled` on a form
@@ -622,6 +681,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   abgerechnet» of the fiscal-year list — nothing ever set the state.
 
 ### Fixed
+
+- **module-backend:** the area chooser's third column no longer sticks out of its panel at a larger font
+  (the panel grows with its widest tile).
+- **module-backend:** the × (and ⤢, «?») of a dialog and an icon button no longer vanish on hover in
+  the palette Schwarz-Weiss — the hover fill is the soft accent, not the (black) line colour.
 
 - **module-newsletter / kernel:** the tab «Empfänger n» showed the SAVED list's count («Empfänger0»
   while the list below said 57) and stood glued to the word — it now shows the count line's number,

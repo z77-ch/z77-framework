@@ -1,7 +1,7 @@
 <?php
 /**
  * Help of Stammdaten › System › App-Benutzer (ADR-048, HELP-003: attached with `toolbar: true`) —
- * what the list is for, the tabs, the main actions. Also prompt material of the KI-Assistent (ADR-055).
+ * what the list is for, the tabs, the main actions, «Spalten» (table rule 7, list-columns-bauplan C4). Also prompt material of the KI-Assistent (ADR-055).
  */
 ?>
 <h3>App-Benutzer</h3>
@@ -18,3 +18,4 @@
     <li><strong>⋮</strong> öffnet «Öffnen» und «Deaktivieren …» bzw. «Aktivieren …» direkt an der Zeile.</li>
 </ul>
 <p><strong>Geräte</strong> zählt die Geräte, die sich heute anmelden können — gesperrte und abgelaufene (180 Tage nicht benutzt) nicht. <strong>Zuletzt angemeldet</strong> ist die letzte Anmeldung per Code. Eine grau dargestellte Funktion gilt nicht: die Rolle der Person reicht dafür nicht (mehr). Die Lupe bei <strong>Verknüpfte Person</strong> und <strong>App-E-Mail</strong> sucht in der Spalte.</p>
+<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst; die Wahl gilt für beide Reiter. <strong>Verknüpfte Person</strong> und <strong>App-E-Mail</strong> bleiben immer, ebenso Symbol und ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

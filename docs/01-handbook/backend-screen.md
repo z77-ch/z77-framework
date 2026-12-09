@@ -172,8 +172,12 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   read as a letter address, contact.md), names the exception and its reason in its topic doc). Reference: the order list.
   **An exception by kind — hierarchies stay a tree, permanently** (owner 2026-12-08): a hierarchy
   (entries with a parent) is shown as the hub tree, not in columns — contact groups, product
-  groups, navigation, chart of accounts, tax codes; it keeps the leading cells of rule 5, has no
-  column search and no «Spalten». It is not migrated to the standard list.
+  groups, navigation, chart of accounts, tax codes; it keeps the leading cells of rule 5 and has
+  no «Spalten». It is not migrated to the standard list. **It searches like a list** (owner
+  2026-12-09, first the chart of accounts — «einheitlich, eine Regel die wir eigentlich schon
+  haben»): no search field; a click on an entry's number or name opens the search of that field
+  (the column-search popup of the standard list), the hits shown within the open tab with their
+  path; hovering the field's head shows its magnifier (LIST-FIND-HIDE-001).
   1. A list is ALWAYS shown in columns — the standard list below. **A date is a column, not a
      group heading** (owner 2026-12-08, on the dunning runs: «wann gemahnt wurde ist eigentlich ein
      spalten datum und keine überschrift») — group headings break sorting, column search and paging
@@ -200,7 +204,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      (rule 2). **Settled items are never mixed with open ones** (owner 2026-12-08): a work list
      keeps done / settled items (paid, closed) out of the open view — they get their own LAST tab
      (or are left out); a tab «Alle» that mixes open and settled is not used (the debtor open
-     items: «Alle» becomes «Bezahlt», debtor.md `## pending`).
+     items: «Alle» became the last tab «Bezahlt» 2026-12-09, debtor.md).
   7. **The columns are the user's choice.** Every standard list offers «Spalten» in its header,
      beside «Zurücksetzen»: one checkbox per data column. Each user chooses per list which columns
      he sees; the choice is stored with his account and rendered by the server — it follows him to
@@ -291,8 +295,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   window AND every dialog with a save form asks before × / Esc close it — but only when something
   was changed, a new record too; untouched it closes at once; a short confirm never asks. The
   mechanism is the dirty form: the form opts in with `data-dirty="clean"` (core.js «dirty forms»,
-  [fetch.md](../topics/fetch.md) DIRTY-NEW-001) — no question of its own per screen. Rolled out in
-  stages, the large contact dialog first (fetch.md `## pending`).
+  [fetch.md](../topics/fetch.md) DIRTY-NEW-001) — no question of its own per screen; windows and
+  the shared popup ask the same one. Rolled out in stages: the shared popup and the contact dialog
+  built 2026-12-09, the rest by module (fetch.md `## pending`).
 - **An action that works on the SAVED state waits while there are unsaved changes** (owner
   2026-12-08, «Testmail …» / «Senden …» of the newsletter window): it carries
   `data-dirty-locks="<form id>"` with its own sentence in `data-dirty-locks-title` («Erst

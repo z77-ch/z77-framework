@@ -652,6 +652,9 @@ check('Q7 the Sperrliste: every row with address, reason, origin, since; reason 
     && $supRows[0]['createdAt'] instanceof DateTimeImmutable && isset($supRows[0]['origin'], $supRows[0]['reason'], $supRows[0]['id']),
     json_encode($emailsOf($supRows)));
 
+// The lists' «Spalten» form carries the session token (partials/csrfField, list-columns C4): a double
+// after the last $wireDi() (it resets the container; DI::set() never replaces).
+DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-sub'; } }, true);
 $state  = $sDef->read([]);
 $listHtml = $page('listAction', ['rows' => $all, 'definition' => $sDef, 'state' => $state, 'paging' => $state->paging(3)]);
 check('Q8 the list renders: a fetch region, the count, a row per subscriber with its window link and ⋮, status in words, consent «source · time»',
@@ -671,6 +674,37 @@ $editHtml = $page('edit', ['subscriber' => $annaEntity, 'suppression' => null, '
 check('Q11 the window of an existing subscriber: «Speichern», address and consent read-only, the entity token, «Angelegt am … von max.muster»',
     str_contains($editHtml, '>Speichern</button>') && substr_count($editHtml, ' readonly') === 3 && str_contains($editHtml, 'name="entity_csrf" value="tok"')
     && str_contains($editHtml, 'von max.muster') && str_contains($editHtml, 'data-window-entity="newsletterSubscriber:' . $all[0]['id'] . '"'));
+
+// The column chooser «Spalten» (list-columns-bauplan C4, 2026-12-09): one choice per tab — the chosen
+// definition as ColumnChoice::apply() hands it (withHidden(): the stored hidden ids).
+$spIds = static fn($def, bool $fixed): array => array_values(array_map(static fn($c) => $fixed ? $c->label : $c->id, array_filter($def->declared(), static fn($c) => $fixed ? $c->fixed : $c->isChoosable())));
+check('Q12 «Spalten»: the subscriber list — «E-Mail» fixed, Name, Sprache (`language`), Status, Einwilligung choosable; the Sperrliste (its own choice) — «E-Mail» fixed, Grund, Seit (`since`), Herkunft (`origin`) choosable, three: the rule\'s least',
+    $spIds($sDef, false) === ['f_name', 'language', 'f_status', 'f_consent'] && $spIds($sDef, true) === ['E-Mail']
+    && $spIds($pDef, false) === ['f_reason', 'since', 'origin'] && $spIds($pDef, true) === ['E-Mail'] && $sDef->id !== $pDef->id);
+$spSDef   = $sDef->withHidden(['f_name', 'f_consent', 'f_email']);
+$spSState = $spSDef->read(['f_consent' => 'Schwyz', 'f_status' => 'unz']);
+$spList   = $page('listAction', ['rows' => $all, 'definition' => $spSDef, 'state' => $spSState, 'paging' => $spSState->paging(3)]);
+check('Q13 the subscriber list with a hidden set (Name, Einwilligung; the fixed «E-Mail» ignored): head and every row carry the same five cells (icon · ⋮ · E-Mail · Sprache · Status); the search of the hidden «Einwilligung» ends, the status search stays; «Spalten (3 von 5)» at the header\'s left',
+    count($spSDef->columns()) === 5 && preg_match_all('/class="be-list__col[ "]/', $spList) === 5 && preg_match_all('/class="be-list__cell[ "]/', $spList) === 5 * 3
+    && !str_contains($spList, 'data-field="consent"') && !str_contains($spList, 'data-field="name"') && str_contains($spList, 'data-field="language"')
+    && $spSState->value('f_consent') === '' && $spSState->parsed('f_status') === 'undeliverable'
+    && str_contains($spList, '>Spalten (3 von 5) <span') && substr_count($spList, ' checked disabled>') === 1 && str_contains($spList, 'name="list" value="newsletter-subscribers"')
+    && str_contains($spList, 'name="csrf_token" value="tok-sub"') && str_contains($spList, 'name="return" value="' . SubscribersLayout::BASE . '/list?f_status=unz"')
+    && strpos($spList, 'popovertarget="newsletter-subscribers-columns"') < strpos($spList, '>Zurücksetzen</a>'),
+    mb_substr(strip_tags($spList), 0, 200));
+$spPDef   = $pDef->withHidden(['origin', 'since']);
+$spPState = $spPDef->read([]);
+$spBlk    = $page('blocked', ['rows' => $supRows, 'origins' => (SubscriberList::create())->originLines($supRows), 'definition' => $spPDef, 'state' => $spPState, 'paging' => $spPState->paging(count($supRows))]);
+$spTrait  = (string) file_get_contents($root . '/packages/module-newsletter/src/Ui/Subscribers/SubscribersControllerTrait.php');
+$spHelp   = $page('list.help', []);
+check('Q14 the Sperrliste with Seit and Herkunft hidden: three cells per row (⋮ · E-Mail · Grund) — the default sort «Seit» stays the order; «Spalten (2 von 4)» on its own list id; without a choice both lists show every column and the plain «Spalten»; the trait builds both lists through `ColumnChoice::apply()`; the help names «Spalten» per tab',
+    preg_match_all('/class="be-list__col[ "]/', $spBlk) === 3 && preg_match_all('/class="be-list__cell[ "]/', $spBlk) === 3 * count($supRows)
+    && !str_contains($spBlk, 'data-field="since"') && !str_contains($spBlk, 'data-field="origin"') && $spPState->sort === 'since'
+    && str_contains($spBlk, '>Spalten (2 von 4) <span') && str_contains($spBlk, 'name="list" value="newsletter-suppressions"') && str_contains($spBlk, 'action="' . \Z77\Shared\Listing\ColumnChoice::ENDPOINT . '"')
+    && preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $blkHtml) === 5 && preg_match('/>Spalten <span aria-hidden="true">/', $blkHtml) === 1
+    && str_contains($spTrait, '$definition = ColumnChoice::apply(SubscriberListing::definition());') && str_contains($spTrait, '$definition = ColumnChoice::apply(SuppressionListing::definition());')
+    && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, 'je Reiter eine eigene Wahl'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

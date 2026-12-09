@@ -23,7 +23,7 @@
 <p>Eine Rechnung nimmt erst nach «Journal verbuchen» Zahlungen an. Zahlungen von der Bank kommen über <strong>Zahlungseingänge</strong> (camt.054 einlesen, zuordnen, <strong>Verbuchen</strong> — siehe «Zahlungseingänge einlesen»). Von Hand: Auftragswesen › Debitoren › <strong>Zahlung</strong> in der Zeile, oder in der Rechnung <strong>Zahlung erfassen …</strong> — dort auch <strong>Skonto</strong>, <strong>Gebühren</strong> (Kommission eines Zahlungsanbieters, ohne MWST-Kürzung) und <strong>Verlust</strong>. Ein Skonto wird nie automatisch abgezogen. Eine falsche Zahlung lässt sich in der Rechnung (Fakten, «ändern») ändern oder löschen, solange das Geschäftsjahr offen ist.</p>
 
 <h4>5. Mahnung</h4>
-<p>Auftragswesen › Mahnungen zeigt auf einen <strong>Stichtag</strong>, welche verbuchten Rechnungen die nächste Mahnstufe erreicht haben. <strong>Mahnlauf starten</strong> erstellt die Mahnungen; trägt die Stufe eine Gebühr, entsteht ein Gebühren-Beleg — mit der MWST der gemahnten Rechnung, wenn die Firma MWST-pflichtig ist —, den der Kunde mit der Rechnung bezahlt. Jede Mahnung lässt sich als PDF öffnen oder einzeln per E-Mail senden (⋮ der Mahnung). Eine Mahnung lässt sich nicht zurücknehmen; eine falsche Gebühr wird mit einer Gutschrift auf den Gebühren-Beleg korrigiert. Stufen, Fristen und Gebühren: Stammdaten › Auftragswesen › Mahnstufen; ein Debitor mit <strong>Mahnsperre</strong> wird nie gemahnt.</p>
+<p>Auftragswesen › Mahnungen zeigt im Reiter <strong>Fällig</strong> auf einen <strong>Stichtag</strong>, welche verbuchten Rechnungen die nächste Mahnstufe erreicht haben. <strong>Mahnlauf starten</strong> erstellt die Mahnungen; trägt die Stufe eine Gebühr, entsteht ein Gebühren-Beleg — mit der MWST der gemahnten Rechnung, wenn die Firma MWST-pflichtig ist —, den der Kunde mit der Rechnung bezahlt. Danach stehen die Rechnungen im Reiter <strong>Gemahnt</strong>, bis Rechnung und Gebühr bezahlt sind, dann im Reiter <strong>Erledigt</strong>. Jede Mahnung lässt sich als PDF öffnen oder per E-Mail senden (⋮ der Mahnung); mehrere angekreuzte Mahnungen auf einmal mit <strong>Per E-Mail senden …</strong>. Eine Mahnung lässt sich nicht zurücknehmen; eine falsche Gebühr wird mit einer Gutschrift auf den Gebühren-Beleg korrigiert. Stufen, Fristen und Gebühren: Stammdaten › Auftragswesen › Mahnstufen; ein Debitor mit <strong>Mahnsperre</strong> wird nie gemahnt.</p>
 
 <h3>Eine Rechnung korrigieren</h3>
 <ul>
@@ -46,7 +46,6 @@
 
 <h3>Noch nicht verfügbar</h3>
 <ul>
-    <li>Alle Mahnungen eines Mahnlaufs auf einmal per E-Mail senden — folgt; bis dahin je Mahnung über ihr ⋮.</li>
     <li>Das <strong>Buchen der MWST-Abrechnung</strong> — folgt. Die Abrechnung selbst für die ESTV aus den verbuchten Rechnungen steht unter Finanzen › MWST-Abrechnungen (lesen, drucken, im ePortal einreichen); Rechnungen der Periode, die noch im Faktura-Journal stehen, nennt sie als sperrenden offenen Punkt.</li>
     <li><strong>Kreditoren</strong> (Rechnungen von Lieferanten erfassen und bezahlen) — ein eigenes Modul, folgt. Bis dahin werden Einkäufe in der Buchhaltung gebucht (Journal oder Belegjournal).</li>
     <li><strong>Vorauszahlung</strong> (eine Zahlung vor der Rechnung, z.B. eine Anzahlung auf einen Auftrag) — noch nicht verfügbar.</li>

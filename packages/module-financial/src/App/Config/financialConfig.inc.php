@@ -160,6 +160,17 @@ return [
     // VAT return and its reversal open the return's archived voucher (`Ledger\EntryDocuments`).
     'entryDocuments' => [\Z77\Module\Financial\Ui\VatReturnEntryDocuments::class],
 
+    // The accounts a module needs firmly cannot be switched off (owner decision 2026-12-09, «Weg 2»):
+    // `AccountService` asks every module's `requiredAccounts` (`Ledger\RequiredAccounts`). Financial's
+    // own: «MWST» (the VAT accounts while liable), «Bankkonten» (the active bank accounts' ledger
+    // accounts, «Privat» and the transfer clearing account) and «Geschäftsjahre» (the year opening's
+    // two accounts on the mandator). The order is the order of the labels.
+    'requiredAccounts' => [
+        \Z77\Module\Financial\Services\VatRequiredAccounts::class,
+        \Z77\Module\Financial\Bank\BankRequiredAccounts::class,
+        \Z77\Module\Financial\Services\YearOpeningRequiredAccounts::class,
+    ],
+
     // The backend menu asks these per ROUTE while it builds (`Z77\Shared\Navigation\MenuConditions`,
     // owner 2026-11-24): «MWST-Abrechnungen» only for a mandator that settles VAT — hidden on
     // «nicht mehrwertsteuerpflichtig» without «Abrechnung bis». A typed URL still gets the page.
