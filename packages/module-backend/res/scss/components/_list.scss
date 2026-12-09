@@ -853,6 +853,10 @@ label.be-list__cell { cursor: pointer; }
     border-bottom: 1px solid color-mix(in srgb, var(--be-line) 60%, transparent);
 }
 .be-list__cell--indent-2 { padding-left: 3rem; }
+/* A tree of FREE depth (the contact and product groups, owner 2026-12-09 — hierarchies search like
+   a list): the same step per level as `--indent` / `--indent-2`, the level from the cell's
+   `--node-depth` (0 = a root, no indent). */
+.be-list__cell--depth { padding-left: calc(var(--node-depth, 0) * 1.5rem); }
 /* An item that is ALWAYS open (a hierarchy's heading — a group of groups — and the class head of
    the chart of accounts, owner 2026-12-09): its children show without a disclosure input; it only
    structures. Declared after the hiding rule, same specificity — it wins. */

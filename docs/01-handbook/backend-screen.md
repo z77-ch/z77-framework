@@ -177,7 +177,11 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   2026-12-09, first the chart of accounts — «einheitlich, eine Regel die wir eigentlich schon
   haben»): no search field; a click on an entry's number or name opens the search of that field
   (the column-search popup of the standard list), the hits shown within the open tab with their
-  path; hovering the field's head shows its magnifier (LIST-FIND-HIDE-001).
+  path; hovering the field's head shows its magnifier (LIST-FIND-HIDE-001). Status 2026-12-09:
+  built for the chart of accounts, the contact groups and the product groups (the tree table of
+  the standard list, `TreeSearch` — listing.md). Decided by the owner the same day: the tax codes
+  are no hierarchy (no parent) and become a standard list in a later job (vat.md); the navigation
+  stays as it is for now and gets its own board later (navigation.md).
   1. A list is ALWAYS shown in columns — the standard list below. **A date is a column, not a
      group heading** (owner 2026-12-08, on the dunning runs: «wann gemahnt wurde ist eigentlich ein
      spalten datum und keine überschrift») — group headings break sorting, column search and paging

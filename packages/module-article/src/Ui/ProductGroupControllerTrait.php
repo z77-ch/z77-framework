@@ -6,6 +6,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Http\WindowOrigin,
+    Z77\Core\Services\TemplateRenderer,
     Z77\Module\Article\Entities\ProductGroup,
     Z77\Module\Article\Repositories\ProductGroupRepository,
     Z77\Module\Article\Services\InvalidProductGroupException,
@@ -30,18 +31,25 @@ use Z77\Core\DI,
  * a one-line layout config delegating to {@see ProductGroupLayout::config()}; URL
  * `/backend/order/product-group/…`.
  *
- *   - `list` — the tree as the chart of accounts shows it (the shared hub-tree rows
- *     `.be-tree--hub be-tree--lead-switch`, one step of indent per level via `--node-depth`; no
- *     second tree UI): the «Aktiv» switch, ⋮ opens the group WINDOW, the name, the defaults it
- *     gives new articles, and in the trailing tools the article count (a link to the article
- *     list filtered by this group, sub-groups included) and «+ Untergruppe» (an icon — a helper
- *     action in a row, backend-screen.md §4). The tree is a fetch region: a save reloads it.
+ *   - `list` — a HIERARCHY that searches like a list, as the chart of accounts (backend-screen.md
+ *     §4, the addendum of 2026-12-09): the tree table of the standard list
+ *     (`.be-list__table--tree`, every group always open, one step of indent per level) with the
+ *     head «Aktiv» · (⋮) · «Name» · «Vorgabe» · «Artikel»; NO search field —
+ *     «Name» searches through the standard list's column-search popup (a click on a group's name
+ *     opens it), the hits with their path ({@see ProductGroupListing::search()} over the shared
+ *     `TreeSearch`); the filter «Aktive ▾» in the toolbar (`toolbar`, hc2 — table rule 6). A row:
+ *     the «Aktiv» switch, ⋮ (the row's context menu, `actions`), the name, the defaults it gives
+ *     new articles, the article count (a link to the article list filtered by this group,
+ *     sub-groups included); no trailing icon. The tree is a fetch region: a save reloads it from
+ *     its own address (filter and search stay).
  *     Action cell: «+ Warengruppe» (backend-screen.md §2);
+ *   - `actions` — the row's ⋮ as a CONTEXT MENU (table rule 5c — two actions, owner 2026-12-09):
+ *     «Bearbeiten» and «Untergruppe anlegen», each opening the group window;
  *   - `add` / `edit` — the group WINDOW (ADR-047; a window because it carries help — ADR-048):
  *     name, parent group (indented tree options without the group's own subtree — choosing
  *     another parent MOVES the group with its articles and sub-groups), the default tax code
  *     and revenue account for NEW articles. `add?parent=<id>` starts under that group;
- *   - `toggle-active` — the inline switch;
+ *   - `toggle-active` — the inline switch; answers with the ROW (`replaceRow`, FETCH-ROW-001);
  *   - `confirm-delete` / `delete` — «Löschen …» in the window's action row: only an EMPTY group
  *     (no sub-group, no article); otherwise the refusal says what is still in it.
  *
@@ -81,21 +89,53 @@ trait ProductGroupControllerTrait
 
     protected function listAction(): HtmlResponse
     {
+        $request = DI::getRequest();
+        $fetch   = ListDefinition::isFetch($request);
+        $tree    = $this->groupRepository()->tree();
+        // The filter «Aktive ▾» and the column search «Name» out of the address (or the region's
+        // reload, which carries the page's state) — the hierarchy searches like a list (owner 2026-12-09).
+        $state   = ProductGroupListing::definition()->readRequest($request);
         // The tree's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only; a fetch of the region carries none.
-        if (!ListDefinition::isFetch(DI::getRequest())) {
+        if (!$fetch) {
             $this->help->attach('Backend/ProductGroupController/list.help', self::GROUP_NS, [], 'Hilfe: Warengruppen', toolbar: true);
         }
         $response = $this->html([
-            'tree'        => $this->groupRepository()->tree(),
+            'tree'        => $tree,
+            'state'       => $state,
+            'search'      => ProductGroupListing::search($tree, $state),
             'counts'      => $this->groupRepository()->productCounts(),
             'actionBase'  => $this->groupListBase(),
             'articleList' => $this->groupArticleListUrl(),
         ]);
-        // The fragment owns its header slot: «+ Warengruppe» → the action cell. A fetch of the
-        // region (after a save) wants the tree alone.
-        if (!ListDefinition::isFetch(DI::getRequest())) {
+        // The fragment owns its header slots: «+ Warengruppe» → the action cell, the filter → the
+        // toolbar (not on an empty tree). A fetch of the region (after a save) wants the tree alone.
+        if (!$fetch) {
             $this->layoutManager->addPartials('act', 'Backend/ProductGroupController', self::GROUP_NS, 'hc1');
+            if (!$tree->isEmpty()) {
+                $this->layoutManager->addPartials('toolbar', 'Backend/ProductGroupController', self::GROUP_NS, 'hc2');
+            }
         }
+
+        return $response;
+    }
+
+    // ── the row's context menu ───────────────────────────────────────────
+
+    /**
+     * ⋮ of a tree row — the context menu (`data-menu-open`, core.js «context menu»; table rule 5c,
+     * owner 2026-12-09 — the contact groups' shape): «Bearbeiten», «Untergruppe anlegen», each
+     * opening the group WINDOW.
+     */
+    protected function actionsAction(): HtmlResponse|FetchResponse
+    {
+        $id    = (int) DI::getRequest()->getGetParameter('id');
+        $group = $id ? $this->groupRepository()->find($id) : null;
+        if ($group === null) {
+            return $this->fetchError('Warengruppe nicht gefunden');
+        }
+
+        $response = $this->html(['group' => $group, 'actionBase' => $this->groupListBase()]);
+        $this->layoutManager->addPartials('actions', 'Backend/ProductGroupController', self::GROUP_NS);
 
         return $response;
     }
@@ -196,12 +236,37 @@ trait ProductGroupControllerTrait
             return $this->fetchError('Warengruppe nicht gefunden');
         }
 
-        // The row's dimming and badge follow; the order and the indent do not change.
+        // The switch changes ONE row (muted and struck through, or not) — the order and the indent
+        // do not change, so the row answers in place (FETCH-ROW-001, as the chart of accounts): a
+        // group switched off under «Aktive» stays in view, muted, until the next load.
         $this->messageService->pushFlash('success', ($group->isActive() ? 'Aktiv: ' : 'Inaktiv: ') . $group->getName());
-        $response = $this->fetch()->setStatus('success')->setData(['id' => $group->getId()]);
-        $response->addCommand('refresh-region', ['name' => ProductGroupLayout::REGION]);
 
-        return $response;
+        return $this->fetch()
+            ->setStatus('success')
+            ->setData(['id' => $group->getId()])
+            ->replaceRow('product-group', (int) $group->getId(), $this->groupRowHtml((int) $group->getId()));
+    }
+
+    /** The group's row, rendered by the list's own partial — depth, sub-groups and counts read from the tree. */
+    private function groupRowHtml(int $id): string
+    {
+        $tree  = $this->groupRepository()->tree();
+        $group = $tree->find($id);
+        if ($group === null) {
+            return '';
+        }
+        $counts = $this->groupRepository()->productCounts();
+
+        return (new TemplateRenderer(self::GROUP_NS))->partial('Backend/ProductGroupController/_row', [
+            'group'       => $group,
+            'depth'       => $tree->depth($id),
+            'children'    => $tree->childCount($id),
+            'products'    => (int) ($counts[$id] ?? 0),
+            'within'      => array_sum(array_map(static fn(int $g) => (int) ($counts[$g] ?? 0), $tree->subtreeIds($id))),
+            'definition'  => ProductGroupListing::definition(),
+            'actionBase'  => $this->groupListBase(),
+            'articleList' => $this->groupArticleListUrl(),
+        ]);
     }
 
     // ── delete (in the window) ───────────────────────────────────────────

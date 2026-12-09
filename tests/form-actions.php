@@ -156,6 +156,8 @@ $menus = [
     'module-financial/res/view/templates/Backend/FiscalYearController/actions.tpl.php'      => 'module-financial/res/view/templates/Backend/FiscalYearController/listAction.tpl.php',    'module-dms/res/view/templates/Documents/DriveController/_actions.tpl.php'               => 'module-dms/res/view/templates/Documents/DriveController/_list.tpl.php',
     // Stammdaten › Kontakte › Kontaktgruppen (ui-patterns K4): the tree row's ⋮ — three actions.
     'module-contact/res/view/templates/Backend/ContactGroupController/actions.tpl.php'      => 'module-contact/res/view/templates/Backend/ContactGroupController/_row.tpl.php',
+    // Stammdaten › Auftragswesen › Warengruppen (owner 2026-12-09): the tree row's ⋮ — two actions, the contact groups' shape.
+    'module-article/res/view/templates/Backend/ProductGroupController/actions.tpl.php'      => 'module-article/res/view/templates/Backend/ProductGroupController/_row.tpl.php',
 ];
 $asDialog = [];
 $badTrigger = [];
@@ -176,7 +178,7 @@ $tree = (string) file_get_contents($pkg . 'module-dms/res/view/templates/Documen
 if (preg_match('/aria-haspopup="menu" aria-expanded="false" data-menu-open="[^"]*\/drive\/actions\?type=folder/', $tree) !== 1 || str_contains($tree, 'data-modal="<?= $base ?>/drive/actions')) {
     $badTrigger[] = 'module-dms/res/view/templates/Documents/DriveController/_tree.tpl.php';
 }
-check('the twelve action hubs (with the Drive and the contact groups) render only the menu: role="menu" + menuitems, no header, no action row, no close (' . count($asDialog) . ' left)', $asDialog === []);
+check('the thirteen action hubs (with the Drive, the contact groups and the product groups) render only the menu: role="menu" + menuitems, no header, no action row, no close (' . count($asDialog) . ' left)', $asDialog === []);
 check('their ⋮ opens the menu (data-menu-open + aria-haspopup/aria-expanded), none fetches a dialog any more (' . count($badTrigger) . ' left)', $badTrigger === []);
 foreach (array_merge($asDialog, $badTrigger) as $file) {
     echo "       - packages/{$file}\n";

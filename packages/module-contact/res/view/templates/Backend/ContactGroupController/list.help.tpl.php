@@ -3,12 +3,16 @@
  * Help for Stammdaten › Kontakte › Kontaktgruppen (ADR-048, HELP-003; contact-groups-bauplan.md
  * §6.2) — attached by `listAction()` with `toolbar: true`; also the KI-Assistent's text. The group
  * dialog and the delete question are modal popups without help of their own — their «?» and F1
- * open this one above them (ui-patterns U2), so the dialog's fields are sections here. Static text.
+ * open this one above them (ui-patterns U2), so the dialog's fields are sections here; the column
+ * search «Name» / «Kürzel» (owner 2026-12-09, hierarchies search like a list) has its own
+ * paragraph. Static text.
  */
 ?>
 <h3>Kontaktgruppen</h3>
 <p>Kontakte frei einteilen — zum Beispiel <em>Kunden › Schweiz › Deutsch</em> oder <em>Partner</em>. Eine Gruppe kann Untergruppen haben, so tief wie nötig. Ein Kontakt kann in keiner, einer oder mehreren Gruppen sein; zugeteilt wird er im Kontakt selbst, im Abschnitt <strong>Gruppen</strong>.</p>
 <p><strong>Eine Gruppe umfasst immer ihre Untergruppen</strong>, wo immer sie gewählt wird: der Filter <strong>Gruppe ▾</strong> in der Kontaktliste zeigt die Kontakte der Gruppe und aller Gruppen darunter. Die Zahl in einer Zeile zählt dasselbe, jeden Kontakt einmal, und führt mit einem Klick zur Kontaktliste dieser Gruppe.</p>
+<h4>Suchen pro Feld</h4>
+<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf den Namen oder das Kürzel einer Gruppe (oder auf die Lupe im Kopf «Name» / «Kürzel») öffnet die Suche dieses Felds. Gesucht wird nach Wortteilen, gross oder klein egal: «kun sch» findet «Kunden Schweiz». Die Treffer stehen mit ihrem Pfad (die Gruppen darüber); findet die Suche eine Gruppe, zeigt sie deren Untergruppen mit. Die Zahl oben nennt die Treffer, <strong>Zurücksetzen</strong> hebt die Suche auf. Mit beiden Feldern zusammen muss beides passen.</p>
 <ul>
     <li><strong>+ Kontaktgruppe</strong> legt eine Gruppe auf der obersten Ebene an.</li>
     <li><strong>⋮</strong> in einer Zeile: <strong>Bearbeiten</strong> (umbenennen oder unter eine andere Gruppe hängen), <strong>Untergruppe anlegen</strong>, <strong>Löschen …</strong>.</li>

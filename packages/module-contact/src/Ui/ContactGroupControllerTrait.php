@@ -25,13 +25,18 @@ use Z77\Core\DI,
  * controller in the backend (ADR-018): `use ContactGroupControllerTrait` + a one-line layout config
  * delegating to {@see ContactGroupLayout::config()}; URL `/backend/contact/contact-group/…`.
  *
- *   - `list` — the tree on the backend's ONE tree UI (`.be-tree--hub be-tree--lead-menu`, one step
- *     of indent per level via `--node-depth`; a tree, not a table — the documented exception to the
- *     table rule, contact.md): ⋮ · the name (bold with sub-groups) · «12 Kontakte» (DISTINCT
- *     contacts incl. sub-groups, {@see ContactGroupRepository::memberTotals()}; a link to the
- *     contact list filtered by the group; nothing at 0). No switch (a group has no `active`, plan
- *     D3), no trailing icon. The tree is a fetch region ({@see ContactGroupLayout::REGION}) every
- *     write reloads. Action cell «+ Kontaktgruppe» (host `list.act`);
+ *   - `list` — a HIERARCHY that searches like a list (backend-screen.md §4, the addendum of
+ *     2026-12-09; the chart of accounts' pattern): the tree table of the standard list
+ *     (`.be-list__table--tree`, every group always open, one step of indent per level) with the
+ *     head (⋮) · «Name» · «Kürzel» · «Kontakte»; NO search field — «Name» and «Kürzel» search per
+ *     field through the standard list's column-search popup (a click on a group's name or Kürzel
+ *     opens it), the hits with their path ({@see ContactGroupListing::search()} over the shared
+ *     `TreeSearch`). A row: ⋮ · the name (the heading's weight with sub-groups) · the Kürzel ·
+ *     the DISTINCT contacts incl. sub-groups ({@see ContactGroupRepository::memberTotals()}; a link
+ *     to the contact list filtered by the group; nothing at 0). No switch (a group has no
+ *     `active`, plan D3), no trailing icon. The tree is a fetch region
+ *     ({@see ContactGroupLayout::REGION}) every write reloads from its own address (the search
+ *     stays). Action cell «+ Kontaktgruppe» (host `list.act`);
  *   - `actions` — the row's ⋮ as a CONTEXT MENU (backend-screen.md §4, table rule 5c — three
  *     actions): «Bearbeiten», «Untergruppe anlegen», «Löschen …»;
  *   - `add` (`?parent=<id>` starts under that group) / `edit` — the group DIALOG (a modal like the
@@ -83,8 +88,12 @@ trait ContactGroupControllerTrait
 
     protected function listAction(): HtmlResponse
     {
-        $fetch = ListDefinition::isFetch(DI::getRequest());
-        $tree  = $this->contactGroupRepo()->tree();
+        $request = DI::getRequest();
+        $fetch   = ListDefinition::isFetch($request);
+        $tree    = $this->contactGroupRepo()->tree();
+        // The column search «Name» / «Kürzel» out of the address (or the region's reload, which
+        // carries the page's state) — the hierarchy searches like a list (owner 2026-12-09).
+        $state   = ContactGroupListing::definition()->readRequest($request);
         if (!$fetch) {
             // The tree's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only; a
             // fetch of the region carries none. The dialogs are modal: their «?» / F1 open this one.
@@ -93,6 +102,8 @@ trait ContactGroupControllerTrait
 
         return $this->html([
             'tree'        => $tree,
+            'state'       => $state,
+            'search'      => ContactGroupListing::search($tree, $state),
             'totals'      => $this->contactGroupRepo()->memberTotals($tree),
             'actionBase'  => $this->contactGroupListBase(),
             'contactList' => $this->contactGroupContactListUrl(),

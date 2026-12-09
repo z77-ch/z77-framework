@@ -33,7 +33,8 @@
  *   - the contact groups (contact-groups-bauplan.md stage 1, data side): the
  *     tree, its validator and draft offline (I); create / rename / move /
  *     delete, `setGroups()` and the DISTINCT `memberTotals()` against the
- *     database (J).
+ *     database (J); the tree screen searches like a list (KT, owner
+ *     2026-12-09 — `ContactGroupListing`, the shared `TreeSearch`).
  *
  * Run: php tests/module-contact.php
  * Needs what tests/persistence-doctrine.php needs (vendor/ with Doctrine, a
@@ -1530,13 +1531,14 @@ check('K4-10 the dialog: «Gruppen» in the RIGHT column under «Rollen», befor
 
 $k4Totals = [1 => 3, 3 => 2, 5 => 0, 4 => 1, 6 => 1, 7 => 1, 2 => 0];
 $k4Tree0  = $k4R->partial('Backend/ContactGroupController/listAction', ['tree' => $cTree, 'totals' => $k4Totals, 'actionBase' => '/backend/contact/contact-group', 'contactList' => '/backend/contact/contact/list']);
-check('K4-11 the tree screen (rendered): the hub tree with the ⋮ as its ONE lead slot (be-tree--lead-menu — no switch, no trailing icon) in the fetch region; a row: ⋮ (context menu) · the name (bold with sub-groups) · «n Kontakte» linking to the contact list of the group («Alle»), nothing at 0; the empty tree says so',
-    str_contains($k4Tree0, 'class="be-tree be-tree--hub be-tree--lead-menu" data-entity-list="contactGroup"') && str_contains($k4Tree0, 'data-fetch-region="contact-group-list"')
-    && substr_count($k4Tree0, 'data-entity="contactGroup:') === 7 && str_contains($k4Tree0, '<strong>Kunden</strong>') && str_contains($k4Tree0, '<strong>Schweiz</strong>')
-    && !str_contains($k4Tree0, '<strong>Gesundheit</strong>') && str_contains($k4Tree0, 'style="--node-depth:2"')
+check('K4-11 the tree screen (rendered, since 2026-12-09 the chart\'s pattern — the tree table of the standard list): the ⋮ as its ONE leading cell (no switch, no trailing icon) in the fetch region; a row: ⋮ (context menu) · the name (the heading\'s weight with sub-groups, indented by depth) · the Kürzel · the contacts as a link to the contact list of the group («Alle»), nothing at 0; the empty tree says so',
+    str_contains($k4Tree0, 'class="be-list__table be-list__table--tree"') && str_contains($k4Tree0, 'data-entity-list="contactGroup"') && str_contains($k4Tree0, 'data-fetch-region="contact-group-list"')
+    && substr_count($k4Tree0, 'data-entity="contactGroup:') === 7 && preg_match('/be-list__row--group be-list__row--l1" data-entity="contactGroup:1"/', $k4Tree0) === 1
+    && preg_match('/be-list__row--group be-list__row--l1" data-entity="contactGroup:3"/', $k4Tree0) === 1 && str_contains($k4Tree0, '<div class="be-list__row" data-entity="contactGroup:5">')
+    && str_contains($k4Tree0, 'style="--node-depth:2"') && !str_contains($k4Tree0, 'be-tree--hub')
     && preg_match('/aria-haspopup="menu" aria-expanded="false"\s+data-menu-open="\/backend\/contact\/contact-group\/actions\?id=1"/', $k4Tree0) === 1
-    && str_contains($k4Tree0, 'href="/backend/contact/contact/list?active=all&amp;group=1">3 Kontakte</a>') && str_contains($k4Tree0, '>1 Kontakt</a>')
-    && substr_count($k4Tree0, 'class="be-tree__meta"') === 5 && !str_contains($k4Tree0, 'be-tree__switch') && !str_contains($k4Tree0, 'be-icon-btn')
+    && str_contains($k4Tree0, 'href="/backend/contact/contact/list?active=all&amp;group=1" title="3 Kontakte dieser Gruppe zeigen">3</a>') && str_contains($k4Tree0, 'title="1 Kontakt dieser Gruppe zeigen">1</a>')
+    && substr_count($k4Tree0, 'dieser Gruppe zeigen') === 5 && !str_contains($k4Tree0, 'be-switch') && !str_contains($k4Tree0, 'be-icon-btn')
     && str_contains($k4R->partial('Backend/ContactGroupController/listAction', ['tree' => new ContactGroupTree([]), 'totals' => []]), 'Noch keine Kontaktgruppe.'));
 $k4Menu = $k4R->partial('Backend/ContactGroupController/actions', ['group' => $gSchweiz, 'actionBase' => '/backend/contact/contact-group']);
 check('K4-12 the ⋮ menu: three items — «Bearbeiten», «Untergruppe anlegen» (add?parent=), «Löschen …» (danger) — each opening its MODAL dialog; no header, no action row',
@@ -1568,7 +1570,9 @@ check('K4-14 the delete question (owner Q1): the group by its PATH; with members
     && str_contains($k4Del(0, 12), 'data-fetch-post="/backend/contact/contact-group/delete"') && str_contains($k4Del(0, 12), 'name="id"          value="4"')
     && str_contains($k4Del(0, 12), 'class="z77-form-actions z77-form-actions--end"') && str_contains($k4Del(0, 12), 'be-btn--danger">Löschen<')
     && is_string($k4Refuse) && str_contains($k4Del(2, 12), '<p>' . $k4Refuse . '</p>') && !str_contains($k4Del(2, 12), '<form') && !str_contains($k4Del(2, 12), 'type="submit"') && !str_contains($k4Del(2, 12), 'Schliessen') && !str_contains($k4Del(2, 12), 'z77-form-actions'));
-$k4GSrc     = file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php');
+$k4GSrc     = str_replace("
+", "
+", file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php')); // line endings follow the checkout (core.autocrlf)
 $k4GMethods = $methodsOf(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class);
 $k4Attrs    = static fn(string $m): array => array_map(static fn(\ReflectionAttribute $a): string => $a->getName(), (new \ReflectionMethod(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class, $m))->getAttributes());
 check('K4-15 the trait: list · actions · add · edit · confirm-delete · delete (POST, fetch, entity token «contactGroup»), no switch; every write through ContactGroupService (no persist / remove / flush here); a write answers close-modal + refresh-region of the tree; memberTotals() feeds the rows and the question',
@@ -2024,6 +2028,54 @@ check('CD9 the trait: delete is a fetch POST (Fetch, HttpMethod), checks the ent
     && substr_count($cdSvc, '->getTransaction(Contact::class)->run(') === 1 && strpos($cdSvc, '$usages->release($this->em, $contact);') < strpos($cdSvc, '$this->em->remove($contact);')
     && str_contains($cdHelp, '<section data-help-field="delete">') && str_contains($cdHelp, '<h4>Kontakt löschen</h4>') && str_contains($cdHelp, '<strong>kein Beleg</strong>')
     && str_contains($cdHelp, 'bleibt sie gesperrt') && !str_contains($cdHelp, 'Gelöscht wird ein Kontakt nie'));
+
+// ── KT. Kontaktgruppen search like a list (owner 2026-12-09 — backend-screen.md §4, the chart of accounts' pattern) ─
+
+echo "KT. Contact groups: the hierarchy searches like a list — «Name» / «Kürzel» through the column search, the shared TreeSearch (owner 2026-12-09)\n";
+$ktL    = \Z77\Module\Contact\Ui\ContactGroupListing::class;
+$ktDef  = $ktL::definition();
+$ktCols = array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->key ?? ($c->ariaLabel ?? $c->label), $ktDef->columns());
+check('KT1 the definition: id «contact-group» (its region IS ContactGroupLayout::REGION, its inputs contact-group-f_…), the head ⋮ · «Name» · «Kürzel» · «Kontakte», the two search columns fixed (no «Spalten»), no extras',
+    $ktDef->id === 'contact-group' && $ktDef->region() === \Z77\Module\Contact\Ui\ContactGroupLayout::REGION && $ktDef->inputId('f_name') === 'contact-group-f_name'
+    && $ktCols === ['Aktionen', 'f_name', 'f_code', 'Kontakte'] && $ktDef->searchKeys() === ['f_name', 'f_code'] && $ktDef->extras() === []
+    && $ktDef->column('f_name')->fixed && $ktDef->column('f_code')->fixed);
+$ktShown = static function (array $query) use ($ktL, $ktDef, $cTree): array {
+    $search = $ktL::search($cTree, $ktDef->read($query));
+
+    return [array_values(array_filter(array_map(static fn(array $r): int => (int) $r['group']->getId(), $cTree->rows()), $search->shows(...))), $search->total(), $search->isSearching()];
+};
+$gSchweiz->setCode('CH');
+$gDeutschCh->setCode('CH-DE');
+check('KT2 the search (TreeSearch over the tree): at rest every group, counted; «Name» by word parts, case-insensitive — a hit with its PATH, a hit group with its sub-groups; «Kürzel» the same; both given, both must hit; nothing found = nothing shown',
+    $ktShown([]) === [[1, 3, 5, 4, 6, 7, 2], 7, false]
+    && $ktShown(['f_name' => 'deut']) === [[1, 3, 4, 6, 7], 3, true]
+    && $ktShown(['f_name' => 'SCHWEIZ']) === [[1, 3, 5, 4], 3, true]
+    && $ktShown(['f_code' => 'ch-de']) === [[1, 3, 4], 1, true]
+    && $ktShown(['f_name' => 'deutsch', 'f_code' => 'ch']) === [[1, 3, 4], 1, true]
+    && $ktShown(['f_name' => 'nirgends']) === [[], 0, true]);
+$ktHtml  = $k4R->partial('Backend/ContactGroupController/listAction', ['tree' => $cTree, 'state' => $ktDef->read(['f_name' => 'gesund']), 'search' => $ktL::search($cTree, $ktDef->read(['f_name' => 'gesund'])), 'totals' => [], 'actionBase' => '/backend/contact/contact-group']);
+$ktNone  = $k4R->partial('Backend/ContactGroupController/listAction', ['tree' => $cTree, 'state' => $ktDef->read(['f_name' => 'nirgends']), 'totals' => [], 'actionBase' => '/backend/contact/contact-group']);
+$ktRow   = $k4R->partial('Backend/ContactGroupController/_row', ['group' => $gDeutschCh, 'depth' => 2, 'hasChildren' => false, 'members' => 0, 'actionBase' => '/backend/contact/contact-group']);
+check('KT3 the screen while searching: the head through listHead WITHOUT sort links, the GET form «contact-group» (listFind), «Zurücksetzen», the badge «1 Treffer»; only the hit and its path; the region reloads from its own address WITH the search; nothing found says so; a row\'s name and Kürzel are labels of their column search',
+    str_contains($ktHtml, '<form id="contact-group" method="get" action="/backend/contact/contact-group/list" role="search" data-fetch-region-form>')
+    && str_contains($ktHtml, 'id="contact-group-f_name" popovertarget="contact-group-f_name-pop"') && str_contains($ktHtml, 'id="contact-group-f_code" popovertarget="contact-group-f_code-pop"')
+    && !str_contains($ktHtml, 'be-list__sort') && str_contains($ktHtml, '>Zurücksetzen</a>') && str_contains($ktHtml, '>1 Treffer</span>')
+    && str_contains($ktHtml, 'data-fetch-region-src="/backend/contact/contact-group/list?f_name=gesund"')
+    && substr_count($ktHtml, 'data-entity="contactGroup:') === 3 && str_contains($ktHtml, 'data-entity="contactGroup:5"') && !str_contains($ktHtml, 'data-entity="contactGroup:4"')
+    && !str_contains($ktHtml, 'be-list__disclosure') && str_contains($ktHtml, 'be-list__item be-list__item--open')
+    && str_contains($ktNone, 'Keine Kontaktgruppe gefunden.') && !str_contains($ktNone, 'data-entity="contactGroup:')
+    && str_contains($ktRow, '<label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:2" for="contact-group-f_name" data-field="name">Deutsch</label>')
+    && str_contains($ktRow, 'for="contact-group-f_code" data-field="code">CH-DE</label>'));
+$ktSrc  = (string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php');
+$ktHelp = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactGroupController/list.help.tpl.php');
+$ktScss = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_list.scss');
+$ktCss  = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+check('KT4 the trait reads the state from the request and hands the TreeSearch to the template; no search field on the screen; the help describes the column search; the free-depth indent in the SCSS source and the built base.css',
+    str_contains($ktSrc, '$state   = ContactGroupListing::definition()->readRequest($request);') && str_contains($ktSrc, "'search'      => ContactGroupListing::search(\$tree, \$state),")
+    && !str_contains((string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactGroupController/listAction.tpl.php'), 'type="search"')
+    && str_contains($ktHelp, '<h4>Suchen pro Feld</h4>') && str_contains($ktHelp, 'Ein Suchfeld gibt es nicht') && str_contains($ktHelp, '<strong>Zurücksetzen</strong>')
+    && str_contains($ktScss, '.be-list__cell--depth { padding-left: calc(var(--node-depth, 0) * 1.5rem); }')
+    && str_contains($ktCss, '.be-list__cell--depth{padding-left:calc(var(--node-depth, 0)*1.5rem)}'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

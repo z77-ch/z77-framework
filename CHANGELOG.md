@@ -425,6 +425,19 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-contact, module-article, module-backend (CSS):** the contact groups and the product
+  groups search like a list, as the chart of accounts (owner 2026-12-09, backend-screen.md §4 —
+  hierarchies search like a list). Both trees are the tree table of the standard list now (head
+  with the column search, no search field, no «Spalten»; every group always open, the levels
+  indented). Kontaktgruppen: a click on a name or «Kürzel» opens the search of that field; the
+  contacts are a column «Kontakte». Warengruppen: a click on a name opens «Name suchen»; new filter
+  «Status: Aktive ▾» (an inactive group muted and struck through under «Alle», the badge «inaktiv»
+  gone; the switch answers with the row, so a group switched off stays in view until the next
+  load; the row's ⋮ is a menu «Bearbeiten · Untergruppe anlegen», the trailing «+ Untergruppe»
+  icon is gone). The hits show with their path (shared `TreeSearch`); a save keeps the search. New
+  `ContactGroupListing`, `ProductGroupListing`; CSS `.be-list__cell--depth` (indent by
+  `--node-depth`). The navigation and the tax codes stay as they are (owner 2026-12-09: the tax
+  codes become a standard list in a later job, the navigation gets its own board).
 - **module-newsletter, kernel:** in the newsletter window, tab «Empfänger», «Senden» per recipient is
   the shared selection checkbox instead of a switch (owner 2026-12-09) — first leading cell, still
   saved per click; the head «Alle auswählen» ticks / unticks every recipient of the list as

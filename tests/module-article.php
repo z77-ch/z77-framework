@@ -47,7 +47,9 @@
  *     REFERENCED one refused by the database (a foreign key like module-order's line) and kept;
  *     the group service (create, defaults reach a NEW article only, move with the articles, a
  *     cycle refused, delete only when empty) and the list filter by group incl. sub-groups;
- *     the picker's search (every word in number, name or description; inactive left out).
+ *     the picker's search (every word in number, name or description; inactive left out);
+ *   - (T, offline) the product-group tree searches like a list (owner 2026-12-09): the
+ *     definition, the filter and the column search through the shared TreeSearch, the screen.
  *
  * Run: php tests/module-article.php
  * A, G, P, Q and K need nothing but PHP (the packages are autoloaded from the repository when vendor/
@@ -540,6 +542,68 @@ check('W3 without a choice all ten columns and the plain «Spalten»; the trait 
     && str_contains($wTrait, '$definition = ColumnChoice::apply(ArticleListing::definition($tree->ids()));') && str_contains($wTrait, "'definition' => ColumnChoice::apply(ArticleListing::definition()),")
     && str_contains($wHelp, '<strong>Spalten</strong>') && str_contains($wHelp, '<strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer, ebenso Schalter und Stift am Zeilenanfang'));
 unset($GLOBALS['z77WColumns']);
+
+// ── T. the product-group tree searches like a list (offline, owner 2026-12-09) ─
+
+echo "T. Warengruppen: the hierarchy searches like a list — «Name» through the column search, «Aktive ▾», the shared TreeSearch (offline, owner 2026-12-09)\n";
+$tL    = \Z77\Module\Article\Ui\ProductGroupListing::class;
+$tDef  = $tL::definition();
+$tCols = array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->key ?? ($c->ariaLabel ?? $c->label), $tDef->columns());
+check('T1 the definition: id «product-group» (its region IS ProductGroupLayout::REGION, its input product-group-f_name), the head «Aktiv» · ⋮ · «Name» · «Vorgabe» · «Artikel» (no trailing slot), «Name» the one search column (fixed — no «Spalten»), the extra «active» starting on «Aktive»',
+    $tDef->id === 'product-group' && $tDef->region() === \Z77\Module\Article\Ui\ProductGroupLayout::REGION && $tDef->inputId('f_name') === 'product-group-f_name'
+    && $tCols === ['Aktiv', 'Aktionen', 'f_name', 'Vorgabe', 'Artikel'] && $tDef->searchKeys() === ['f_name'] && $tDef->column('f_name')->fixed
+    && $tDef->extras() === ['active' => ['active', 'all', 'inactive']] && $tDef->read([])->extra('active') === 'active' && $tDef->read(['active' => 'x'])->extra('active') === 'active');
+$tShown = static function (array $query) use ($tL, $tDef, $tree): array {
+    $search = $tL::search($tree, $tDef->read($query));
+
+    return [array_values(array_filter(array_map(static fn(array $r): int => (int) $r['group']->getId(), $tree->rows()), $search->shows(...))), $search->total(), $search->isSearching()];
+};
+check('T2 the tree under the filter and the search (TreeSearch): «Aktive» hides the inactive «Intern», «Alle» shows it, «Inaktive» shows it with its PATH; «Name» by word parts, case-insensitive — a hit with its path, a hit group with its (kept) sub-groups; nothing found = nothing shown',
+    $tShown([]) === [[1, 2, 3, 4], 4, false]
+    && $tShown(['active' => 'all']) === [[1, 2, 3, 5, 4], 5, false]
+    && $tShown(['active' => 'inactive']) === [[2, 3, 5], 1, false]
+    && $tShown(['f_name' => 'BERA']) === [[2, 3], 1, true]
+    && $tShown(['f_name' => 'dienst', 'active' => 'all']) === [[2, 3, 5, 4], 4, true]
+    && $tShown(['f_name' => 'nirgends']) === [[], 0, true]);
+$tState = $tDef->read(['active' => 'all', 'f_name' => 'intern']);
+$tHtml  = $tplRenderer->partial('Backend/ProductGroupController/listAction', ['tree' => $tree, 'state' => $tState, 'search' => $tL::search($tree, $tState), 'counts' => [5 => 2], 'actionBase' => '/backend/order/product-group', 'articleList' => '/backend/order/article/list']);
+$tRest  = $tplRenderer->partial('Backend/ProductGroupController/listAction', ['tree' => $tree, 'counts' => [], 'actionBase' => '/backend/order/product-group', 'articleList' => '/backend/order/article/list']);
+$tRow   = $tplRenderer->partial('Backend/ProductGroupController/_row', ['group' => $intern, 'depth' => 2, 'children' => 0, 'products' => 2, 'within' => 2, 'actionBase' => '/backend/order/product-group', 'articleList' => '/backend/order/article/list']);
+check('T3 the screen: the tree table (be-list__table--tree, no hub tree) with the head through listHead WITHOUT sort links and the GET form «product-group»; searching: only the hit and its path, «1 Treffer», «Zurücksetzen», the table states its filter, the region reloads from its own address WITH filter and search; at rest: «Aktive», every active group, the headings always open',
+    str_contains($tHtml, 'class="be-list__table be-list__table--tree"') && !str_contains($tHtml, 'be-tree--hub') && !str_contains($tHtml, 'be-list__sort')
+    && str_contains($tHtml, '<form id="product-group" method="get" action="/backend/order/product-group/list" role="search" data-fetch-region-form>')
+    && str_contains($tHtml, 'id="product-group-f_name" popovertarget="product-group-f_name-pop"') && str_contains($tHtml, '>1 Treffer</span>') && str_contains($tHtml, '>Zurücksetzen</a>')
+    && str_contains($tHtml, 'data-active-filter="all"') && str_contains($tHtml, 'data-fetch-region-src="/backend/order/product-group/list?f_name=intern&amp;active=all"')
+    && substr_count($tHtml, 'data-entity="product-group:') === 3 && !str_contains($tHtml, 'data-entity="product-group:4"') && !str_contains($tHtml, 'data-entity="product-group:1"')
+    && str_contains($tRest, 'data-active-filter="active"') && substr_count($tRest, 'data-entity="product-group:') === 4 && !str_contains($tRest, 'data-entity="product-group:5"')
+    && str_contains($tRest, 'be-list__item be-list__item--open') && !str_contains($tRest, 'be-list__disclosure') && str_contains($tRest, 'data-fetch-region-src="/backend/order/product-group/list"'));
+check('T4 a row: the switch «Aktiv» first, then ⋮ (the row\'s context menu, owner 2026-12-09), the name as a label of the search «Name» indented by depth, «Vorgabe», the article count linking to the article list — no trailing icon («+ Untergruppe» is in the menu); an inactive group muted and struck through (be-list__row--inactive), no badge «inaktiv»',
+    preg_match('/<div class="be-list__row be-list__row--inactive" data-entity="product-group:5">\s*<span class="be-list__cell be-list__cell--switch">/', $tRow) === 1
+    && strpos($tRow, 'data-fetch-toggle="/backend/order/product-group/toggle-active?id=5"') < strpos($tRow, 'data-menu-open="/backend/order/product-group/actions?id=5"')
+    && str_contains($tRow, 'aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/order/product-group/actions?id=5">⋮</button>')
+    && str_contains($tRow, '<label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:2" for="product-group-f_name" data-field="name">Intern</label>')
+    && str_contains($tRow, 'href="/backend/order/article/list?group=5" title="Artikel dieser Warengruppe zeigen">2</a>')
+    && !str_contains($tRow, 'data-window-open') && !str_contains($tRow, 'be-icon-btn') && !str_contains($tRow, '/add?parent=') && !str_contains($tRow, 'inaktiv</span>'));
+$tMenu = $tplRenderer->partial('Backend/ProductGroupController/actions', ['group' => $beratung, 'actionBase' => '/backend/order/product-group']);
+$tGSrc = (string) file_get_contents($root . '/packages/module-article/src/Ui/ProductGroupControllerTrait.php');
+check('T4b the ⋮ menu (owner 2026-12-09, the contact groups\' shape): two items — «Bearbeiten» (edit?id=) and «Untergruppe anlegen» (add?parent=) — each opening the group WINDOW with the tree region as its origin; no header, no action row; the trait\'s `actions` renders it',
+    str_contains($tMenu, '<div class="be-menu" role="menu" aria-label="Aktionen — «Beratung»">') && substr_count($tMenu, 'role="menuitem"') === 2
+    && str_contains($tMenu, 'href="/backend/order/product-group/edit?id=3" data-window-open="/backend/order/product-group/edit?id=3" data-origin="region:product-group-list"')
+    && str_contains($tMenu, 'href="/backend/order/product-group/add?parent=3" data-window-open="/backend/order/product-group/add?parent=3" data-origin="region:product-group-list"')
+    && strpos($tMenu, '> Bearbeiten</a>') < strpos($tMenu, '> Untergruppe anlegen</a>') && !str_contains($tMenu, 'be-modal__') && !str_contains($tMenu, 'modalActions')
+    && str_contains($tGSrc, 'protected function actionsAction(): HtmlResponse|FetchResponse') && str_contains($tGSrc, "addPartials('actions', 'Backend/ProductGroupController', self::GROUP_NS);"));
+$tTrait   = (string) file_get_contents($root . '/packages/module-article/src/Ui/ProductGroupControllerTrait.php');
+$tToolbar = $tplRenderer->partial('Backend/ProductGroupController/toolbar', ['tree' => $tree, 'state' => $tDef->read([]), 'actionBase' => '/backend/order/product-group']);
+$tHelp    = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ProductGroupController/list.help.tpl.php');
+check('T5 the trait reads the state from the request, hands the TreeSearch to the template and adds the toolbar (hc2, not on an empty tree); the switch answers with the ROW (`_row`, replaceRow — a group switched off under «Aktive» stays in view); the toolbar is the filter «Status» (listFilter) and no search field; the help describes the column search and the filter',
+    str_contains($tTrait, '$state   = ProductGroupListing::definition()->readRequest($request);') && str_contains($tTrait, "'search'      => ProductGroupListing::search(\$tree, \$state),")
+    && str_contains($tTrait, "addPartials('toolbar', 'Backend/ProductGroupController', self::GROUP_NS, 'hc2');")
+    && str_contains($tTrait, "->replaceRow('product-group', (int) \$group->getId(), \$this->groupRowHtml((int) \$group->getId()));")
+    && str_contains($tTrait, "partial('Backend/ProductGroupController/_row', [")
+    && str_contains($tToolbar, 'id="product-group-active-filter"') && str_contains($tToolbar, '<span class="be-tree-picker__label">Status</span>') && !str_contains($tToolbar, 'type="search"')
+    && $tplRenderer->partial('Backend/ProductGroupController/toolbar', ['tree' => new ProductGroupTree([]), 'state' => $tDef->read([])]) === ''
+    && str_contains($tHelp, '<h4>Suchen pro Feld</h4>') && str_contains($tHelp, 'Ein Suchfeld gibt es nicht') && str_contains($tHelp, '<strong>Aktive / Alle / Inaktive</strong>')
+    && str_contains($tHelp, '<strong>Untergruppe anlegen</strong>') && !str_contains($tHelp, 'Ordner-Symbol'));
 
 // ── B. database ──────────────────────────────────────────────────────────
 
