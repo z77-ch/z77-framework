@@ -1,6 +1,6 @@
 # mail
 
-2026-12-07
+2026-12-09
 
 ## entry
 
@@ -610,6 +610,9 @@ the one thing that tells the doors apart.
 - **MAIL-NAME-001** (2026-10-23): don't assume a display name keeps a quote or backslash — `MimeMessage::formatAddress()` strips `"` and `\` from an ASCII name (either would end or escape the quoted word); `SenderIdentity` refuses them up front, other callers lose them silently.
 - Long non-ASCII subjects are emitted as a single RFC 2047 encoded-word (no folding) — works with common MTAs; folding is not implemented.
 - `DocumentKind::mailable()` excludes `video`/`audio` only (size); everything else is attachable. There is no per-size byte cap on attachments yet — a very large attachable document would build a large message.
+- **MAIL-FORM-RECIPIENTS-001** — open (reported by studio-vonaarburg.ch 2026-12-09 as FW-19, one of three parts; project priority 2). Don't assume `EmailService::formRecipients()` answers an unknown form key softly: it throws like `sendForm()` (documented in its docblock). A screen that shows «goes to …» for a key the installation has not configured dies. Workaround in the project: `OrderMail` catches the exception and fails soft. Undecided — owner's call (a soft variant, e.g. an empty answer or a `hasForm()` check, versus the documented throw).
+- **MAIL-LINK-ABS-001** — open (reported by studio-vonaarburg.ch 2026-12-09 as FW-19, second part; project priority 2). Don't assume a relative link in a mail's rich text (a Beleg-Mail or form text written with `/seite`) arrives usable: nothing in `Z77\Shared\Mail` turns it into an absolute URL against `canonicalBaseUrl` (checked: no absolutising step in `Message`, `EmailService`, `HtmlToText`) — in the mail client it points nowhere. Workaround in the project: absolute links in its texts. Undecided — owner's call (absolutise at render, or refuse relative links in mail texts).
+- **MAIL-TEXT-NEWLINE-001** — open (reported by studio-vonaarburg.ch 2026-12-09 as FW-19, third part; project priority 2). Don't assume one `<tr data-str="new-line">` row gives one line break in the text part: `HtmlToText::convert()` turns BOTH the opening `<tr data-str="new-line">` AND the closing `</tr>` into `\r\n`, so every such row adds an extra break and blank lines double. Not confirmed by a test; the templates using the marker (`emails/publicForm`, `statsReport`, member `confirmed-notify`) are affected alike. Workaround in the project: none named beyond `OrderMail`'s own text.
 
 ## pending
 

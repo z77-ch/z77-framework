@@ -1,6 +1,6 @@
 # backend
 
-2026-11-26
+2026-12-09
 
 ## entry
 
@@ -649,3 +649,4 @@ help of their owning module.
 - **Not built: backend-wide search / command palette** (TOPBAR-SEARCH-001 — returns as an icon when built) and a stylesheet editor for the website.
 - **Service panel label of «Cache leeren»** reads «APCu-Cache zurücksetzen», but `clearCacheAction()` also clears the page cache, the generated PHP (Doctrine) and the versioned assets — the sub-label understates it (template text, owner to word).
 - **Member accounts have no menu entry.** `MemberAccountsController` (`/backend/service/member-accounts/list`) is mounted, but no navigation seed ships an entry for it; a project adds one by hand.
+- **HELP-DOCS-001 — help documentation partly outdated** (reported by studio-vonaarburg.ch 2026-12-09 as FW-22: the `toolbar` argument of `HelpService::attach()` and `data-help-field`). Checked here: ADR-048 (its 2026-10-20 addendum: `attach(…, toolbar: true)`; «Sections per field»: `data-help-field`), `backend.md` «help» and `backend-screen.md` describe both as built; ADR-048's main example still shows `attach()` without `toolbar`. Which pages the project read is not named — ask the project, then correct those. Workaround in the project: none needed.

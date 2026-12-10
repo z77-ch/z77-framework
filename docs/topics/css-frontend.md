@@ -1,6 +1,6 @@
 # css-frontend
 
-2026-11-20
+2026-12-09
 
 ## entry
 
@@ -268,6 +268,7 @@ packages/module-frontend/res/view/templates/
 
 - **CSS-FRONTEND-LEGACY-001** — resolved 2026-05-17. Legacy `packages/module-frontend/src/scss/` deleted. `res/scss/` is the only source. (Its two source maps `res/assets/css/desktop.css.map` / `mobile.css.map` are still tracked — see `## pending`.)
 - **CSS-FRONTEND-FONTS-001** — resolved 2026-11-15 (owner decision): `partials/head/fonts.tpl.php` no longer links Inter from fonts.googleapis.com (no style used it; it sent every visitor's IP to Google and was the one foreign origin against the page CSP). The slot stays (layoutConfig `head` → `fonts`), empty on stock; a project that wants a web font overrides the partial and serves the face from its own origin, like the backend's self-hosted faces — never a foreign font host.
+- **CSS-FRONTEND-HEIGHT-001** — not found (reported by studio-vonaarburg.ch 2026-12-09 as a detail: «`html, body {height:100%}` in the frontend CSS»). Checked 2026-12-09: neither `module-frontend/res/scss` nor the built `base.css` nor the kernel's shared SCSS sets `height: 100%` on `html` / `body` (the frontend sets `body { min-height: 100vh }`). Probably the project's own or an older stylesheet; no action unless the project names the file.
 
 ## pending
 

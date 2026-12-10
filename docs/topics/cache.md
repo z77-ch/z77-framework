@@ -1,6 +1,6 @@
 # cache
 
-2026-11-14
+2026-12-09
 
 ## entry
 
@@ -254,3 +254,4 @@ whole body from the next.
 
 - FEAT-MON001: `CacheMonitorService` — log APCu hits/misses, gated by `cacheDebug=true` in bootstrap, writes to `var/cache/cache-debug.log` (v1.1)
 - FEAT-MON002: backend "Cache Monitor" view — show log + clear button (v1.1)
+- **CACHE-ASSET-001 — the page cache keeps HTML that points at the previous CSS after a build** (reported by studio-vonaarburg.ch 2026-12-09 as FW-20). Checked in code: `PageCache` entries are invalidated by entity writes and controller freshness only, never by an asset change, so a cached page keeps the old stylesheet address after `npm run build:*` until the entry expires. In production a deploy is a new release with its own empty `var/cache/pages` (ADR-035), so this bites the development installation only. Workaround in the project: its build empties `var/cache/pages`. Undecided — owner's call (document «empty the page cache after a CSS build in dev», or skip the page cache while `DEBUG`).

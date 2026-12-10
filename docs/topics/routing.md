@@ -1,6 +1,6 @@
 # routing
 
-2026-11-14
+2026-12-09
 
 ## entry
 
@@ -286,5 +286,5 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 ## pending
 
 - **ROUTE-DYN-001** — dynamic friendly detail routes (`/schweiz/stadt/basel` → one action that resolves the entity). Core shipped via ADR-015 (NavigationAlias + content slugs, `matchAlias` with opt-in `accepts_slugs`, `getSlugs`, `urlFor`; navigation.md NAV-ALIAS-001, NAV-RESOLVER-001). Deferred until the first real detail-page controller exists (decision 2026-06-09), then built on the decided designs of ADR-015 §D2–D4: PageCache key `(language, localized URL path)` (D2); entity-slug translation from an indexed store fed by entities — the action's lookup, not a URL rewrite (D3, amended 2026-09-17); metadata from the entity via an override hook (D4). See [`navigation.md`](navigation.md), [`translation.md`](translation.md), [`metadata.md`](metadata.md).
-- **ROUTE-404-PAGE-001 — a 404 has no page frame; no `errorPages` hook for a project 404 page in the site layout** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: `ExceptionHandler` answers an unknown page with its own bare response, there is no config key through which a project names a 404 page. Undecided — owner's call.
+- **ROUTE-404-PAGE-001 — a 404 has no page frame; no `errorPages` hook for a project 404 page in the site layout** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: `ExceptionHandler` answers an unknown page with its own bare response, there is no config key through which a project names a 404 page. Undecided — owner's call. *Two details reported by studio-vonaarburg.ch 2026-12-09 (earlier, beside its FW list), checked in code: (1) an unrouted URL answers with the bare message «Module not Found: <segment>» (`Request` throws `NotFoundException` with that text) — the visitor sees a developer message, not a framed 404; (2) `HtmlResponse` has no status setter (it knows only `304`), so a project action cannot render its own 404 page in the site layout with status 404 either. Workaround in the project: its own 404 handling.*
 - **ROUTE-REDIRECT-001 — no redirect layer: no old-URL 301 map, no host canonicalisation** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: the only 301 is `Request::enforceLocalizedForm()` (the localized alias form); there is no redirect map and no host (www / apex, https) canonicalisation. A migrated project needs both for its old URLs and generates an `.htaccess` block instead. Undecided — owner's call.

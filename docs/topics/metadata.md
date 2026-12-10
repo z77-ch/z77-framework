@@ -1,6 +1,6 @@
 # metadata
 
-2026-11-14
+2026-12-09
 
 ## entry
 
@@ -89,4 +89,4 @@ A `MetaData` record holds the SEO data (title, description, theme color, JSON-LD
 - **SEO-NOINDEX-001 v2 — per-view-area scoping (decided direction, design open).** v1 is one site-wide switch. v2 blocks each public view area individually, steered per module like `'public' => true` (`ModuleManager::getPublicViewAreaKeys()`, ADR-022); `SEO_NOINDEX` stays the coarse global override; `head/meta.tpl.php` decides from the current request's view area; the backend Störer names the blocked areas. Open (owner): where the per-area state lives — a deploy-controlled but invisible config flag, or a runtime toggle per area that keeps the Störer safeguard.
 - **SEO-NOINDEX-001 v2 — stronger staging riegel (later).** Add `X-Robots-Tag: noindex` (covers non-HTML too) and a `robots.txt` `Disallow: /` while the (per-area) block is active — v1's meta tag is only seen once a page is crawled. Optional: seed the initial flag from `composer.json` `extra` on a fresh install (convenience only; the Störer is the forgotten-flag safeguard).
 - **Structured JSON-LD editor** — `application_ld` is a raw JSON textarea (v1). A schema-aware editor (like the content block editor) is a possible later improvement.
-- **SEO-SITEMAP-001 — no `sitemap.xml` / `robots.txt` generation** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: neither is generated (the only `robots` output is the site-wide `noindex` meta tag, SEO-NOINDEX-001; its v2 above names a `robots.txt` only for the staging block). Undecided — owner's call.
+- **SEO-SITEMAP-001 — no `sitemap.xml` / `robots.txt` generation** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile)). **Project priority 1 of studio-vonaarburg.ch (2026-12-09, its FW-8): needed for its domain switch.** Checked in code: neither is generated (the only `robots` output is the site-wide `noindex` meta tag, SEO-NOINDEX-001; its v2 above names a `robots.txt` only for the staging block). Undecided — owner's call.

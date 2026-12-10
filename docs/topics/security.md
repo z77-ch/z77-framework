@@ -1,6 +1,6 @@
 # security
 
-2026-12-05
+2026-12-09
 
 ## entry
 
@@ -408,3 +408,4 @@ untouched and the action sees no cookie).
 - **Enforcing the page CSP** — it only observes (SEC-HEAD-001); `/app` already runs under its own enforced CSP (`AppController::CSP`). The Google Fonts link in `partials/head/fonts` is gone (owner 2026-11-15, CSS-FRONTEND-FONTS-001) — the framework's pages now load nothing from a foreign origin; still needed: a look at a real installation's console, and a project's own templates read first.
 - **Docroot/deny hardening, nginx part** — Apache is done (INST-DENY-001, [`installer.md`](installer.md)); equivalent nginx `location` deny snippets are only documentation-by-hand.
 - **Stronger backend auth, still open** (owner decisions 2026-09-22; built so far: «Passwort vergessen» LOGIN-RESET-001 and optional TOTP BACKEND-2FA-001, see [`login.md`](login.md)): passwordless sign-in by magic link, the way «selectable per user», a 2FA *mandate* (global/role-level, the only part that could ever be a config key), Passkeys/WebAuthn, and asking the recovery e-mail at setup. The `module-member` link and TOTP services are reusable ([`member.md`](member.md), [ADR-029](../02-decisions/adr-029-member-session-and-framework-acl.md)).
+- **SEC-FE-CSRF-META-001 — the frontend head renders no `csrf-token` meta** (reported by studio-vonaarburg.ch 2026-12-09 as FW-18). Checked in code: the backend and member heads render `<meta name="csrf-token">` (`partials/head/meta`), the frontend's does not — public forms carry their token as a hidden `csrf_token` input (`public-form.js`), so a project script on a frontend page that posts through the fetch contract (which reads the meta) has no token. Workaround in the project: its own head partial with the meta. Undecided — owner's call (the meta in the frontend head for non-stateless pages, or document the partial as the project's job).
