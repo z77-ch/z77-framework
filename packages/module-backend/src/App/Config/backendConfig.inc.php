@@ -64,10 +64,12 @@ return [
     ],
     // The groups of Webseiten › Inhalte (owner 2026-12-09, board «Inhalte» variant B, F7): a FIXED
     // list, key → label, in the order the content dialog offers them — no free text (a typo would
-    // open a group of its own). The key is stored once per content, for all its languages
-    // (`ContentGroup`, data/content_groups/<slug>.json), the label is shown; rename a label freely,
-    // but a removed key leaves its contents showing the bare key until they are saved again (in
-    // any language). A project replaces the whole list in its copy of this
+    // open a group of its own). The KEY ORDER is also the order of the cards on the screen (one card
+    // per group, «Ohne Gruppe» last — owner 2026-12-10, board «Inhalte-Karten» K14): a project that
+    // wants «Shop» second puts it second. The key is stored once per content, for all its languages
+    // (`ContentGroup`, data/content_groups/<slug>.json, with the content's place in its card), the
+    // label is shown; rename a label freely, but a removed key moves its contents into the card
+    // «Ohne Gruppe» until they are saved again (in any language). A project replaces the whole list in its copy of this
     // config (`override/z77/module/backend/src/App/Config/backendConfig.inc.php`); an empty list
     // hides the field in the dialog. Defaults derived from the framework's own starter contents
     // (pages, legal texts, the footer) plus mail texts kept as contents. docs/topics/content.md.
@@ -131,6 +133,8 @@ return [
                 'actions' => [
                     'savePreferencesAction' => AuthRole::EDITOR,
                     'saveListColumnsAction' => AuthRole::EDITOR,
+                    // The fold toggle of a card list (CardList, owner 2026-12-10): the user's own cards.
+                    'foldCardAction'        => AuthRole::EDITOR,
                 ],
             ],
             // The KI-Assistent (ADR-055): every logged-in backend user may ask — the lowest

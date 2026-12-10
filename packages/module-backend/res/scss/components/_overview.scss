@@ -151,6 +151,77 @@
     }
 }
 
+// ── The tile as a CARD OF A LIST (`partials/cardList`, owner 2026-12-10, board «Inhalte-Karten») ──
+// The same tile and band; what a card list adds (the rows inside: `_card-list.scss`):
+//   .be-overview__tiles--cards   the grid: at most TWO columns, a card never narrower than 36rem
+//                                (Titel · Schlüssel · Geändert need ~560px), one column below; cards
+//                                as high as their content — a stretched list would look as if rows
+//                                were missing (K1)
+//   .be-tile--list               no hover lift (a card full of controls is no link), the padding
+//                                below moves into the body, so a folded card is its band alone
+//   .be-tile__count              the number of rows beside the title («Seiten 5»)
+//   .be-tile__fold-input         the fold checkbox (checked = open): visually hidden, focusable; its
+//                                ring shows on the arrow. Off: the body is hidden — CSS, no script
+//   .be-tile__fold               the arrow at the band's right end (the checkbox's label)
+//   .be-tile__body               the rows
+.be-overview__tiles--cards {
+    grid-template-columns: repeat(auto-fill, minmax(max(36rem, calc((100% - var(--tile-gap)) / 2)), 1fr));
+    align-items:           start;
+    margin-bottom:         0;
+}
+
+.be-tile--list {
+    --be-list-ground: var(--be-surface2);
+    position:         relative;                  /* the fold checkbox's anchor */
+    gap:              0;
+    padding-bottom:   0;
+
+    &:hover { border-color: var(--be-line); box-shadow: none; }
+}
+
+.be-tile__count {
+    margin-left:          var(--space-2);
+    font-family:          var(--font-family-mono);
+    font-size:            var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    opacity:              .85;
+}
+
+.be-tile__fold-input {
+    position:  absolute;
+    width:     1px;
+    height:    1px;
+    opacity:   0;
+    clip-path: inset(50%);
+}
+
+.be-tile__fold {
+    display:       inline-grid;
+    place-items:   center;
+    flex:          none;
+    width:         1.75rem;
+    height:        1.75rem;
+    border-radius: var(--radius-sm);
+    color:         inherit;
+    cursor:        pointer;
+
+    .be-icon { transition: transform var(--transition-fast); }
+    &:hover  { background: color-mix(in srgb, var(--be-on-accent-page) 18%, transparent); }
+}
+
+.be-tile__fold-input:focus-visible ~ .be-tile__head .be-tile__fold { outline: 2px solid var(--be-on-accent-page); outline-offset: 1px; }
+.be-tile__fold-input:not(:checked) ~ .be-tile__head .be-tile__fold .be-icon { transform: rotate(-90deg); }
+.be-tile__fold-input:not(:checked) ~ .be-tile__body { display: none; }
+
+.be-tile__body {
+    min-width: 0;
+    padding:   var(--space-2) 0 var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .be-tile__fold .be-icon { transition: none; }
+}
+
 // Figures — stock numbers that are not open work (ADR-052 addendum 2026-11-22, DASH-FIGURE-001):
 // ONE quiet sub line under the head, «12 Mandanten · 2 ruhend». It never wraps; a long line ends in «…»
 // (the full text is the title) — the guard against a dashboard full of counters.

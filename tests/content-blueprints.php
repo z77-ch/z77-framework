@@ -203,6 +203,27 @@ $n = BlockSchemaValidator::normalize($schema, ['on' => '0', 'doc' => 'abc', 'mul
 check('normalize: «0» is false, a bad id null, a scalar where a list belongs []',
     $n['on'] === false && $n['doc'] === null && $n['multi'] === [] && $n['words'] === []);
 
+echo "BlockSchemaValidator::normalizeBools (FW-13, the content save)\n";
+$nb = BlockSchemaValidator::normalizeBools([
+    ['type' => 't', 'key' => 'k', 'on' => 'on', 'off' => '0', 'text' => 'x',
+     'rows' => [['n' => 'A', 'b' => 'on'], ['n' => 'B', 'b' => false], ['n' => 'C'], 'junk']],
+    ['type' => 'unknown', 'on' => 'on'],
+    ['type' => ['no string']],
+], ['t' => [
+    ['key' => 'on',   'kind' => 'bool'],
+    ['key' => 'off',  'kind' => 'bool'],
+    ['key' => 'miss', 'kind' => 'bool'],
+    ['key' => 'text', 'kind' => 'text'],
+    ['key' => 'rows', 'kind' => 'list', 'item' => [['key' => 'n', 'kind' => 'text'], ['key' => 'b', 'kind' => 'bool']]],
+]]);
+check('normalizeBools: bools top level and in object rows become bools; other keys, a missing key, a block without schema stay',
+    $nb === [
+        ['type' => 't', 'key' => 'k', 'on' => true, 'off' => false, 'text' => 'x',
+         'rows' => [['n' => 'A', 'b' => true], ['n' => 'B', 'b' => false], ['n' => 'C'], 'junk']],
+        ['type' => 'unknown', 'on' => 'on'],
+        ['type' => ['no string']],
+    ], var_export($nb, true));
+
 echo "Blueprint\n";
 $bp = new Blueprint('faq', [
     ['key' => 'intro', 'type' => 'intro', 'label' => 'Einleitung'],

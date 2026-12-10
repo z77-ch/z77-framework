@@ -8,7 +8,7 @@
  *   - the role `editor` sits at level 50, between cronJob and admin;
  *   - AuthService::requiredRole() — the ONE resolution AccessGuard and the
  *     backend menu share — over the REAL backendConfig array: the content
- *     editor, the dashboard, save-preferences, save-list-columns and the KI-Assistent are EDITOR, deleting content
+ *     editor (with the cards' move), the dashboard, save-preferences, save-list-columns, fold-card and the KI-Assistent are EDITOR, deleting content
  *     and every other backend screen stays ADMIN (or stricter), login GUEST;
  *   - the frontend admin overlay endpoint: the page editor switch is EDITOR,
  *     the other overlay toggles ADMIN (frontendConfig);
@@ -89,12 +89,15 @@ $expect = [
     ['content', 'content',    'confirm-restore', AuthRole::EDITOR],
     ['content', 'content',    'restore',         AuthRole::EDITOR],
     ['content', 'content',    'versions',        AuthRole::EDITOR],   // the window «Versionen» (2026-12-09)
+    ['content', 'content',    'move',            AuthRole::EDITOR],   // the cards' own order (2026-12-10, K5)
     ['content', 'content',    'confirm-delete',  AuthRole::ADMIN],
     ['content', 'content',    'remove',          AuthRole::ADMIN],
     ['system',  'dashboard',  'overview',        AuthRole::EDITOR],
     ['system',  'system',     'save-preferences', AuthRole::EDITOR],
     // The column chooser «Spalten» (table rule 7): every backend user stores his own columns.
     ['system',  'system',     'save-list-columns', AuthRole::EDITOR],
+    // A card list's fold (owner 2026-12-10, K11): every backend user folds his own cards.
+    ['system',  'system',     'fold-card',       AuthRole::EDITOR],
     ['system',  'system',     'toggle-debug',    AuthRole::ADMIN],
     ['system',  'system',     'toggle-noindex',  AuthRole::ADMIN],
     ['system',  'system',     'clear-cache',     AuthRole::ADMIN],

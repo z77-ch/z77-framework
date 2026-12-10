@@ -36,7 +36,14 @@
  *   - a column OFF BY DEFAULT (F, owner 2026-12-09 — the contact list's «Gruppen», the
  *     contributed «Kundennr.»): choosable only, left out of the default set, shown by a choice
  *     only when its `list_columns_shown` names it (hidden wins), never stored as hidden by the
- *     endpoint's merge, offered as `optional[]` and unticked by the partial, which counts it.
+ *     endpoint's merge, offered as `optional[]` and unticked by the partial, which counts it;
+ *   - the CARD LIST (G, owner 2026-12-10, board «Inhalte-Karten» K17 — LIST-DRAGSORT-001 for a
+ *     list grouped into cards): `ManualOrder` (entries without a position first in the fallback
+ *     order, then by position; a move by neighbour; the neighbours; dense 1…n; the end),
+ *     `CardList` (the card key shape, the fold address, the card's DOM address, the grip's track
+ *     before the two wider stages only, no folds without a user service), `UserPreferences`
+ *     `card_folds` (deviation-only, a round trip, within the caps, read leniently), the grip
+ *     partial (hidden, a button, Alt+arrow named).
  *
  * Run: php tests/listing.php
  */
@@ -371,13 +378,12 @@ foreach ($adopters as $dir => $listTpls) {
     $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/' . $defCall . '\(/', (string) $bare)
         && str_contains($rows, '->shows(') && !preg_match('/' . $defCall . '\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4), and the contents (Webseiten › Inhalte, 2026-12-09 — a screen of module-backend itself: its controller, not a trait)',
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4) — the contents (Webseiten › Inhalte) left the chooser on 2026-12-10: their cards offer no «Spalten» (K9)',
     array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
         'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
         'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController',
-        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'ApiAppUserController',
-        'ContentController'], array_keys($scan)) === []
-    && !in_array(false, $scan, true));
+        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'ApiAppUserController'], array_keys($scan)) === []
+    && !in_array(false, $scan, true) && !isset($scan['ContentController']));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 
 // ── F. a column OFF BY DEFAULT (owner 2026-12-09: the contact list's «Gruppen», the contributed «Kundennr.») ──
@@ -439,6 +445,54 @@ check('F5 ColumnChoice::apply() hands the stored shown set (Gruppen shown, Extra
     && str_contains($oPop, '>Spalten (3 von 5) <span') && !str_contains($oPop, 'name="reset"')
     && preg_match('/name="show\[\]" value="groups" checked>/', $oPopC) === 1 && str_contains($oPopC, '>Spalten (4 von 5) <span')
     && str_contains($oSys, "getPostParameter('optional')") && str_contains($oSys, 'ColumnChoice::mergeShown(') && str_contains($oSys, '$prefs->setHiddenListColumns($listId, $merged, $shown);'));
+
+echo "G. The card list (CardList, ManualOrder — owner 2026-12-10, board «Inhalte-Karten»)\n";
+$O = \Z77\Shared\Listing\ManualOrder::class;
+$C = \Z77\Shared\Listing\CardList::class;
+$byKey = static fn(string $k): string => $k;
+check('G1 ManualOrder::sort(): entries without a position (0 or none) first, in the order handed in (the fallback, e.g. by title); then by position; ties keep the handed order',
+    $O::sort(['c', 'a', 'b', 'd'], $byKey, ['a' => 2, 'b' => 1]) === ['c', 'd', 'b', 'a']
+    && $O::sort(['x', 'y'], $byKey, []) === ['x', 'y'] && $O::sort(['x', 'y', 'z'], $byKey, ['x' => 3, 'y' => 3, 'z' => -4]) === ['z', 'x', 'y']);
+check('G2 ManualOrder::move() by neighbour: before / after the target; null for an unknown key or target, the same entry, another place word',
+    $O::move(['a', 'b', 'c'], 'c', 'a', 'before') === ['c', 'a', 'b'] && $O::move(['a', 'b', 'c'], 'a', 'c', 'after') === ['b', 'c', 'a']
+    && $O::move(['a', 'b', 'c'], 'a', 'b', 'after') === ['b', 'a', 'c'] && $O::move(['a', 'b', 'c'], 'c', 'b', 'before') === ['a', 'c', 'b']
+    && $O::move(['a', 'b'], 'x', 'a', 'before') === null && $O::move(['a', 'b'], 'a', 'x', 'before') === null
+    && $O::move(['a', 'b'], 'a', 'a', 'before') === null && $O::move(['a', 'b'], 'a', 'b', 'top') === null);
+check('G3 ManualOrder::neighbours() (the ⋮ «Nach oben» / «Nach unten»): none above the first, none below the last, none for a key not shown; dense() writes 1…n once per key; end() is after the highest (1 in an empty group)',
+    $O::neighbours(['a', 'b', 'c'], 'a') === [null, 'b'] && $O::neighbours(['a', 'b', 'c'], 'c') === ['b', null]
+    && $O::neighbours(['a', 'b', 'c'], 'b') === ['a', 'c'] && $O::neighbours(['a'], 'x') === [null, null]
+    && $O::dense(['b', 'a', 'b']) === ['b' => 1, 'a' => 2] && $O::end([]) === 1 && $O::end([0, 4, 2]) === 5);
+$cardDef = new ListDefinition('cards-find', [
+    Column::plain('Aktiv', '3.5rem'), Column::slot('Aktionen', '1.6rem'),
+    Column::search('f_title', 'Titel', 'minmax(9rem, 2fr)', 'order', Parsers::text(), fixed: true),
+    Column::plain('Geändert', '8.5rem', priority: '2', id: 'changed'),
+], 'order', 10000);
+check('G4 CardList: a card key is a group key or «~» (the cards without a group); the fold address carries list and card in the query; a card\'s DOM address; the grip\'s track leads the full and the middle track list, never the phone\'s; no folded card without a user service',
+    preg_match($C::CARD_KEY, $C::NO_GROUP) === 1 && preg_match($C::CARD_KEY, 'pages') === 1 && preg_match($C::CARD_KEY, 'a b') === 0 && preg_match($C::CARD_KEY, '') === 0
+    && $C::foldUrl('cards-find', 'pages') === '/backend/system/system/fold-card?list=cards-find&card=pages'
+    && $C::target('cards-find', '~') === '[data-card="cards-find:~"]'
+    && $C::style($cardDef, true) === '--be-list-cols: 1.5rem 3.5rem 1.6rem minmax(9rem, 2fr) 8.5rem; --be-list-cols-sm: 1.5rem 3.5rem 1.6rem minmax(9rem, 2fr) 8.5rem; --be-list-cols-xs: 3.5rem 1.6rem minmax(9rem, 2fr)'
+    && $C::style($cardDef, false) === $cardDef->style()
+    && $C::folded('cards-find') === []);
+$fp = new UserPreferences(['card_folds' => ['content-cards' => ['mails', 'BAD KEY', 7, 'mails', '~'], 'Bad_List' => ['a'], 'x' => 'notalist']]);
+$fp->setCardFolded('content-cards', 'legal', true);
+$fp->setCardFolded('content-cards', 'mails', false);
+$fp->setCardFolded('other-cards', 'a', true);
+$fp->setCardFolded('other-cards', 'a', false);
+$fRound = new UserPreferences($fp->toArray());
+$fRefused = static function (string $list, string $card): bool {
+    try { (new UserPreferences())->setCardFolded($list, $card, true); } catch (\InvalidArgumentException) { return true; }
+    return false;
+};
+check('G5 UserPreferences `card_folds` (K11): list id → the FOLDED card keys only; read leniently (bad keys, a bad list id, a non-list dropped, each key once); opening the last folded card removes the list; a round trip through toArray(); refused: a list id not kebab-case, a card key off the shape; nothing written without a fold',
+    $fp->foldedCards('content-cards') === ['~', 'legal'] && $fp->foldedCards('other-cards') === [] && $fp->foldedCards('Bad_List') === []
+    && $fp->toArray()['card_folds'] === ['content-cards' => ['~', 'legal']] && $fRound->foldedCards('content-cards') === ['~', 'legal']
+    && $fRefused('Bad_List', 'a') && $fRefused('ok-list', 'a b') && $fRefused('ok-list', '')
+    && !array_key_exists('card_folds', (new UserPreferences())->toArray()));
+$grip = $renderer->partial('partials/cardGrip', ['id' => 'content-cards-grip-home', 'label' => 'Start <seite>']);
+check('G6 the grip partial (K5): the first leading cell, a button rendered hidden (core.js reveals it), data-row-grip, its id for the focus after a redraw, the name escaped, Alt+arrow named',
+    str_contains($grip, '<span class="be-list__cell be-cards__grip-cell"><button type="button" class="be-rows__grip be-cards__grip" id="content-cards-grip-home" data-row-grip hidden')
+    && str_contains($grip, 'aria-label="«Start &lt;seite&gt;» verschieben (ziehen oder Alt+Pfeil auf / ab)"') && str_contains($grip, '>⠿</button>'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

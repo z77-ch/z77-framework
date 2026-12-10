@@ -1,0 +1,83 @@
+// ── The rows of a CARD LIST (`partials/cardList`, `Z77\Shared\Listing\CardList`; owner 2026-12-10,
+// board «Inhalte-Karten») ──
+//
+// The card is the dashboard tile (`_overview.scss`: `.be-tile--list`, the band, the fold); inside
+// it a small standard list (`_list.scss`, its rows and its drop stages) — what the card list adds:
+//
+//   .be-cards                    the region: the header above the cards, the grid
+//     .be-cards__header          «Zurücksetzen» · title · count — no card of its own (K9)
+//     .be-cards__finds           the list's column searches (`partials/listFindPop`): their
+//                                magnifiers are hidden — every card's column head is a `<label for>`
+//                                of them (one search over all cards, K7); a magnifier shows only
+//                                while it holds the keyboard focus
+//     .be-cards__table           a card's table; `--grip` while it can be ordered
+//     .be-cards__grip-cell       the grip's cell (`partials/cardGrip`) — the FIRST leading cell (K5)
+//     .be-cards__open            the title as a button: opens «Bearbeiten» (K4)
+//     .be-cards__variant         the sign «Variante» after the title (an open variant, K3)
+//
+// Dragging (core.js «rows», `data-rows-post`): the dragged row is lifted on the accent with a line
+// above it (where it will land); over another card the cursor is «not allowed» and the row goes
+// back on release (K6). On a narrow card (a phone) the grip and its track go away (K5) — the ⋮
+// «Nach oben» / «Nach unten» stay. Tokens only (ADR-051).
+
+.be-cards__header { margin-bottom: var(--space-2); }
+
+.be-cards__finds {
+    .be-list__find-value { display: none; }
+
+    .be-list__find-icon:not(:focus-visible) {
+        position:  absolute;
+        width:     1px;
+        height:    1px;
+        overflow:  hidden;
+        clip-path: inset(50%);
+    }
+}
+
+.be-cards__grip-cell {
+    display:     flex;
+    align-items: center;
+    overflow:    visible;
+}
+
+.be-cards__grip {
+    width:  1.1rem;
+    height: 1.6rem;
+}
+
+// The title opens the dialog: a button that reads as the title, underlined on hover and focus.
+.be-cards__open {
+    max-width:     100%;
+    padding:       0;
+    border:        0;
+    background:    none;
+    color:         inherit;
+    font:          inherit;
+    text-align:    left;
+    overflow:      hidden;
+    text-overflow: ellipsis;
+    white-space:   nowrap;
+    cursor:        pointer;
+
+    &:hover, &:focus-visible { text-decoration: underline; text-underline-offset: .15em; }
+    &:focus-visible { outline: 2px solid var(--be-accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+}
+
+.be-cards__variant { margin-left: var(--space-2); vertical-align: middle; }
+
+// The row being dragged: the line above it marks where it lands; the rest as for any rows list.
+.be-cards__table [data-row-dragging] > .be-list__row {
+    background: var(--be-accent-soft);
+    box-shadow: inset 0 2px 0 var(--be-accent);
+}
+
+.be-cards__table[data-rows-outside] .be-cards__grip,
+.be-cards__table[data-rows-outside] .be-cards__grip:active { cursor: not-allowed; }
+
+.be-cards__table[aria-busy="true"] .be-cards__grip { cursor: progress; }
+
+// A phone-wide card (the frame is the container): no grip, no track for it — the xs track list
+// of `CardList::style()` has none.
+@container (max-width: 28rem) {
+    .be-cards__table .be-cards__grip-cell { display: none; }
+}

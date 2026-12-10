@@ -8,7 +8,8 @@
  *
  * Layout: first the editing-language switcher — tabs, the underline look of `.be-viewtabs`; then
  * the filter «Status: Aktive ▾» (backend-screen.md §4 table rule 6 — contents can be switched off,
- * so the active-state filter is there and starts on «Aktive»; owner 2026-12-09, board «Inhalte» F4):
+ * so the active-state filter is there and starts on «Aktive»; owner 2026-12-09, board «Inhalte» F4;
+ * it filters every card, 2026-12-10):
  * the shared `Z77\Shared` `partials/listFilter` over the list's extra `active`, no form, no script of
  * its own. The list's help closes the row on its own (HELP-003). The add action is the action
  * cell's (`list.act.tpl.php`, ADR-033 rev. 2026-10-08). A fetch of the list region takes `main` only.
@@ -17,7 +18,7 @@
  * @var array<int,string> $editLanguages
  * @var \Z77\Shared\Listing\ListState|null $state
  */
-use Z77\Module\Backend\Ui\Content\ContentListing;
+use Z77\Module\Backend\Ui\Content\ContentCards;
 ?>
 <?php if (count($editLanguages) > 1): ?>
 <div class="be-lang-switch" role="group" aria-label="Bearbeitungssprache">
@@ -34,5 +35,5 @@ use Z77\Module\Backend\Ui\Content\ContentListing;
 </div>
 <?php endif; ?>
 <?php if (isset($state)): ?>
-<?= $this->partial('partials/listFilter', ['state' => $state, 'key' => 'active', 'label' => 'Status', 'options' => ContentListing::ACTIVE_FILTER, 'action' => ContentListing::LIST_URL], 'Z77\\Shared') ?>
+<?= $this->partial('partials/listFilter', ['state' => $state, 'key' => 'active', 'label' => 'Status', 'options' => ContentCards::ACTIVE_FILTER, 'action' => ContentCards::LIST_URL], 'Z77\\Shared') ?>
 <?php endif; ?>

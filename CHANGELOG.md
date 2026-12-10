@@ -16,6 +16,24 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Added
 
+- **module-backend, kernel shared:** Webseiten › Inhalte shows ONE CARD PER GROUP in the dashboard
+  tile's look, with an order of the contents per card set by hand (owner decision 2026-12-10, board
+  «Inhalte-Karten» K1–K19; replaces the standard list of 2026-12-09). Cards in the config order of
+  `contentGroups`, «Ohne Gruppe» last and only when it has contents, an empty group as a card with
+  «0»; two columns on a wide pane. Per row: grip ⠿ · «Aktiv» · ⋮ · Titel (a click opens «Bearbeiten»;
+  the sign «Variante») · Schlüssel · Geändert. Move by dragging the grip inside the card, Alt+↑ /
+  Alt+↓, or ⋮ «Nach oben» / «Nach unten» — one order per website for every language, kept per slug
+  next to the group (`ContentGroup` gains `position`; old records read as «none» and sort by title,
+  no migration). A new content and a content whose group changed go to the end of their card; the
+  «+» in a card head opens «Neuer Inhalt» with the group preset; cards fold, remembered per user.
+  One search over all cards from a card's column head; no column sort, no «Spalten». A save in place
+  redraws only its row. New routes `content/content/move` and `system/system/fold-card` (EDITOR).
+- **kernel shared:** the card list — a shared, opt-in block for entries grouped into cards and
+  ordered by hand (`Listing\CardList`, `Listing\ManualOrder`, partials `cardList`, `cardListCard`,
+  `cardGrip`; `UserPreferences` `card_folds`). core.js «rows» learns `[data-rows-post]`: a rows box
+  that saves its order itself (`{key, to, place}`), puts the rows back on a refusal, Esc or a
+  release outside the box (listing.md LIST-DRAGSORT-001 closed for card lists).
+
 - **module-backend, kernel shared:** Webseiten › Inhalte is a standard list (owner decision
   2026-12-09, board «Inhalte» variant B without the column «Sprachen»). One row per content in the
   editing language: «Aktiv» · ⋮ · Titel · Gruppe · Schlüssel · Versionen · Variante · Geändert ·
@@ -753,6 +771,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-backend, kernel shared:** a switch (field kind `bool`) inside a list row of a content block
+  is saved as it is set — before, the editor read the input's value instead of its checked state, so
+  an unchecked switch in a row was stored as on. The server now also stores every `bool` field of a
+  block as a real true / false (`BlockSchemaValidator::normalizeBools()`). Rows saved before hold «on»
+  and need one check by hand (content.md CE-LIST-BOOL-001).
 - **module-debtor:** in Debitoren › «Bezahlt» the status «gutgeschrieben» is no longer cut to
   «gutgeschrieber» — the column «Status» is wider in that tab (also for «abgeschrieben» with «M2»).
 - **module-debtor, module-order, module-backend:** «abgeschrieben» no longer looks like «offen» (the
@@ -850,6 +873,10 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Docs
 
+- **Framework gaps from a client project's migration:** fourteen further gaps recorded in the topic
+  docs (navigation, content, documents, installer, mail, cache, bootstrap, security, backend, fetch,
+  routing, css-frontend), each checked against the code — open bugs under `## known issues`,
+  missing features under `## pending`, two found already available or not in the framework.
 - **VAT return:** the handbook chapter [`docs/01-handbook/vat-return.md`](docs/01-handbook/vat-return.md)
   — the return end to end for a successor and a fiduciary, one worked example per rule, «Keine
   Steuerberatung», and for whom the first version is not suitable. Topic docs financial, receipt,

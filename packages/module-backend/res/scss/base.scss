@@ -30,6 +30,7 @@
 @use 'components/shell-banner';
 @use 'components/service-panel';
 @use 'components/overview';
+@use 'components/card-list';
 @use 'components/flash-messages';
 @use 'components/popup-messages';
 // Shared structural primitive from kernel/shared (ADR-018 R5–R7) + the backend's token

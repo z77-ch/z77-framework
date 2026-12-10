@@ -75,7 +75,8 @@ packages/module-backend/res/scss/
 │   ├── _shell-banner.scss  .be-shell-banner — shared Störer band at the top of the shell; users: crawl block (SEO-NOINDEX-001) + missing installation identity (ADR-030)
 │   ├── _subnav.scss        .backend-subnav + .backend-tree-*
 │   ├── _service-panel.scss .backend-service-panel (avatar dropdown)
-│   ├── _overview.scss      .be-overview + .be-tile + .be-pending — the dashboard, ADR-052 (+ own @media responsive)
+│   ├── _overview.scss      .be-overview + .be-tile + .be-pending — the dashboard, ADR-052 (+ own @media responsive); .be-tile--list, .be-tile__fold — the card list's cards (2026-12-10)
+│   ├── _card-list.scss     .be-cards — the rows of a card list: grip, title button, one search over all cards (listing.md «The card list»)
 │   ├── _flash-messages.scss    .flash-messages — flash channel (messages.md)
 │   ├── _popup-messages.scss    .msg-popups — popup message channel (messages.md)
 │   ├── _split-host.scss        host binding: --z77-split-* → --be-* on `.be .z77-split`
@@ -182,6 +183,7 @@ itself into `public/` is NOT touched — that file belongs to the project.
 | Left sidebar (subnav tree) | `components/_subnav.scss` |
 | Avatar dropdown panel | `components/_service-panel.scss` |
 | Dashboard overview page (+ its responsive) | `components/_overview.scss` |
+| Card list (cards per group, ordered by hand — Webseiten › Inhalte) | `components/_overview.scss` (the card) + `components/_card-list.scss` (the rows) |
 | Make an embedded foreign fragment (`.dms`, later others) follow the backend palette/theme | `components/_dms-host.scss` — bind that fragment's own tokens to `--be-*`; never edit the fragment |
 | Resizable panes, pane scrolling, drag handle, narrow-screen detail overlay | `kernel/shared/res/scss/components/_split.scss` (`.z77-split`) — SHARED, host-neutral; edit only for geometry |
 | Make `.z77-split` follow the backend palette | `components/_split-host.scss` (4 tokens) |

@@ -55,6 +55,17 @@
             return out;
         }
 
+        // One field's value by its kind — the same reading for a top-level field (data-bf) and
+        // an object-row sub-field (data-bf-sub): a bool is its checked state (a switch has no
+        // value attribute, so .value is always "on" — FW-13), a multiselect its ticked values,
+        // anything else the input's value.
+        function readValue(el) {
+            var kind = el.getAttribute('data-bk');
+            if (kind === 'bool') return !!el.checked;
+            if (kind === 'multiselect') return readChoices(el);
+            return el.value;
+        }
+
         function readList(listEl) {
             var object = listEl.getAttribute('data-litem') === 'object';
             var rowsEl = listEl.querySelector('[data-ce-rows]');
@@ -65,10 +76,9 @@
                 if (object) {
                     var obj = {}, any = false;
                     row.querySelectorAll('[data-bf-sub]').forEach(function (s) {
-                        var multi = s.getAttribute('data-bk') === 'multiselect';
-                        var v = multi ? readChoices(s) : s.value;
+                        var v = readValue(s);
                         obj[s.getAttribute('data-bf-sub')] = v;
-                        if (multi ? v.length > 0 : v !== '') any = true;
+                        if (Array.isArray(v) ? v.length > 0 : v !== '' && v !== false) any = true;
                     });
                     if (any) out.push(obj);
                 } else {
@@ -91,15 +101,7 @@
             blockEl.querySelectorAll('[data-bf]').forEach(function (f) {
                 var key  = f.getAttribute('data-bf');
                 var kind = f.getAttribute('data-bk');
-                if (kind === 'list') {
-                    block[key] = readList(f);
-                } else if (kind === 'bool') {
-                    block[key] = !!f.checked;
-                } else if (kind === 'multiselect') {
-                    block[key] = readChoices(f);
-                } else {
-                    block[key] = f.value;
-                }
+                block[key] = kind === 'list' ? readList(f) : readValue(f);
             });
             return block;
         }

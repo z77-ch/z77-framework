@@ -2,35 +2,43 @@
 /**
  * Help for the content list «Webseiten › Inhalte» (ADR-048, HELP-003) — attached by
  * `ContentController::listAction()` with `toolbar: true` (page request only), opened with «Hilfe»
- * at the right end of the toolbar; the window «Versionen» attaches it too. What the list is for,
- * its columns (owner 2026-12-09, board «Inhalte» variant B), the filter, «Gruppe», live / variant /
- * version (ADR-044 addendum, ADR-045), the ⋮ menu and the window «Versionen». The edit window has
- * its own help (`edit.help`, with the field «Gruppe»), «Variante anlegen» too (`createVariant.help`);
- * the whole workflow is the unattached base knowledge `Backend/Guide/website.help`. Static text,
- * no context.
+ * at the right end of the toolbar; the window «Versionen» attaches it too. What the screen is for,
+ * the cards (owner 2026-12-10, board «Inhalte-Karten»), moving, searching, folding, the filter,
+ * live / variant / version (ADR-044 addendum, ADR-045), the ⋮ menu and the window «Versionen». The
+ * edit window has its own help (`edit.help`, with the field «Gruppe»), «Variante anlegen» too
+ * (`createVariant.help`); the whole workflow is the unattached base knowledge
+ * `Backend/Guide/website.help`. Static text, no context.
  */
 ?>
 <h3>Inhalte der Webseite</h3>
-<p>Hier änderst du die Texte der Webseite: Seite bearbeiten, Text oder Bild ändern, Inhalt ein- oder ausschalten, eine Variante mit Vorschau vorbereiten, Satz veröffentlichen, eine frühere Version wiederherstellen.</p>
+<p>Hier änderst du die Texte der Webseite: Seite bearbeiten, Text oder Bild ändern, Inhalt ein- oder ausschalten, die Reihenfolge festlegen, eine Variante mit Vorschau vorbereiten, Satz veröffentlichen, eine frühere Version wiederherstellen.</p>
 <p>Jede Zeile ist ein <strong>Inhalt</strong> (Titel und Blöcke, z.B. die Startseite «home» oder die Fusszeile «footer») in der <strong>Bearbeitungssprache</strong>. Bei mehreren Sprachen wählst du sie in der Werkzeugleiste (DE, EN …); neue Inhalte entstehen in dieser Sprache.</p>
 <ul>
     <li><strong>+ Inhalt</strong> legt einen neuen Inhalt an. Auf der Webseite erscheint er erst, wenn eine Seite ihn unter seinem Schlüssel lädt — das ist heute eine Programmänderung.</li>
     <li><strong>Status</strong> in der Werkzeugleiste: zuerst sind nur die <strong>Aktiven</strong> zu sehen; «Inaktive» zeigt die ausgeschalteten, «Alle» beide — ein ausgeschalteter Inhalt ist dann grau und durchgestrichen.</li>
     <li><strong>Schalter</strong> am Zeilenanfang: aktiv oder aus. Ein ausgeschalteter Inhalt wird auf der Webseite nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar.</li>
-    <li><strong>⋮</strong> öffnet die Aktionen der Zeile: <strong>Bearbeiten</strong>, <strong>Versionen (n) …</strong>, <strong>Variante anlegen</strong>; hat der Inhalt eine offene Variante, auch <strong>Variante … bearbeiten</strong>, <strong>Vorschau der Variante öffnen</strong> und <strong>Satz … veröffentlichen …</strong>. <strong>Löschen …</strong> und <strong>Variante … löschen …</strong> sehen nur Administratoren.</li>
+    <li><strong>Titel</strong> anklicken öffnet den Inhalt zum Bearbeiten.</li>
+    <li><strong>⋮</strong> öffnet die Aktionen der Zeile: <strong>Bearbeiten</strong>, <strong>Versionen (n) …</strong>, <strong>Variante anlegen</strong>, <strong>Nach oben</strong> / <strong>Nach unten</strong>; hat der Inhalt eine offene Variante (das Zeichen <strong>Variante</strong> hinter dem Titel), auch <strong>Variante … bearbeiten</strong>, <strong>Vorschau der Variante öffnen</strong> und <strong>Satz … veröffentlichen …</strong>. <strong>Löschen …</strong> und <strong>Variante … löschen …</strong> sehen nur Administratoren.</li>
 </ul>
 
-<h4>Die Spalten</h4>
+<h4>Die Karten</h4>
+<p>Je <strong>Gruppe</strong> eine Karte (z.B. Seiten, Rechtliches, Bausteine, Mails) — in der Folge, die die Einrichtung der Webseite festlegt. Inhalte ohne Gruppe stehen in der Karte <strong>Ohne Gruppe</strong> zuletzt; sie erscheint nur, wenn es solche gibt. Die Zahl im Kartenkopf sagt, wie viele Inhalte die Karte zeigt. Je Zeile: <strong>Titel</strong>, <strong>Schlüssel</strong> (der Kurzname, unter dem die Webseite den Inhalt lädt, z.B. «home») und <strong>Geändert</strong> (wann die Live-Fassung zuletzt gespeichert wurde). Auf dem Handy bleibt nur der Titel.</p>
+<p>Das <strong>+</strong> im Kartenkopf legt einen neuen Inhalt in dieser Gruppe an. Die Gruppe eines Inhalts änderst du beim Bearbeiten; sie gilt für alle Sprachen gleich.</p>
+
+<h4>Verschieben</h4>
+<p>In jeder Karte bestimmst du die Reihenfolge selbst, z.B. die Startseite zuerst und die AGB zuletzt. Sie gilt für die Webseite als Ganzes, in allen Sprachen.</p>
 <ul>
-    <li><strong>Titel</strong> — der Name des Inhalts; bleibt immer sichtbar.</li>
-    <li><strong>Gruppe</strong> — ordnet die Inhalte nach Art (z.B. Seiten, Rechtliches, Bausteine, Mails). Die Liste ist zuerst nach Gruppe sortiert, innerhalb der Gruppe nach Titel; Inhalte ohne Gruppe («—») stehen am Schluss. Gesetzt wird die Gruppe beim Bearbeiten des Inhalts; sie gilt für alle Sprachen gleich. Welche Gruppen es gibt, legt die Einrichtung der Webseite fest.</li>
-    <li><strong>Schlüssel</strong> — der Kurzname, unter dem die Webseite den Inhalt lädt (z.B. «home»).</li>
-    <li><strong>Versionen</strong> — wie viele frühere Stände gesichert sind; ein Klick auf die Zahl öffnet das Fenster «Versionen».</li>
-    <li><strong>Variante</strong> — der Name einer offenen Variante (noch nicht veröffentlicht), sonst «—».</li>
-    <li><strong>Geändert</strong> und <strong>von</strong> — wann und von wem die Live-Fassung zuletzt gespeichert wurde.</li>
-    <li><strong>Blöcke</strong> — wie viele Blöcke der Inhalt hat; nur sichtbar, wenn du sie unter «Spalten» einschaltest.</li>
+    <li>Am Griff <strong>⠿</strong> vorne in der Zeile ziehen und loslassen — gespeichert wird sofort. Esc bricht ab; losgelassen ausserhalb der Karte springt die Zeile zurück.</li>
+    <li>Mit der Tastatur: auf dem Griff <strong>Alt+↑</strong> / <strong>Alt+↓</strong>.</li>
+    <li>Ohne Maus oder auf dem Handy: ⋮ › <strong>Nach oben</strong> / <strong>Nach unten</strong>.</li>
 </ul>
-<p>Suchen: ein Klick in eine Zelle von Titel, Gruppe, Schlüssel oder «von» öffnet die Suche dieser Spalte; ein Klick auf einen Spaltenkopf sortiert. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf. <strong>Spalten</strong> wählt, welche Spalten du siehst.</p>
+<p>Verschoben wird nur innerhalb einer Karte; in eine andere Gruppe kommt ein Inhalt beim Bearbeiten. Ein neuer Inhalt und einer mit neuer Gruppe stehen am Ende ihrer Karte. Während einer Suche wird nicht verschoben.</p>
+
+<h4>Suchen</h4>
+<p>Ein Klick auf <strong>Titel</strong> oder <strong>Schlüssel</strong> im Kopf einer Karte (oder in eine Schlüssel-Zelle) öffnet die Suche dieser Spalte. Sie gilt für alle Karten: Karten mit Treffern zeigen nur diese, die anderen stehen mit «0». <strong>Zurücksetzen</strong> über den Karten hebt die Suche auf.</p>
+
+<h4>Einklappen</h4>
+<p>Der Pfeil rechts im Kartenkopf klappt die Karte auf ihren Kopf zu oder wieder auf. Das bleibt für dich gespeichert, auch am nächsten Computer. Eine Suche öffnet eingeklappte Karten mit Treffern, solange sie läuft.</p>
 
 <h4>Live, Version, Variante</h4>
 <p><strong>Live</strong> ist, was Besucher sehen. Jedes Speichern und jedes Umschalten sichert den bisherigen Stand als <strong>Version</strong>. Eine Version lässt sich nicht bearbeiten: <strong>Wiederherstellen</strong> macht sie wieder live, der Stand davor wird selbst zur Version.</p>

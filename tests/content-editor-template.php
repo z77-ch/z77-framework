@@ -20,11 +20,13 @@
  *     fields, posts to the slot URL, cancel talks to the parent window;
  *   - the action row (ADR-049 revision 2026-10-10): ONE `.z77-form-actions` row
  *     between header and body, «Speichern» first, no `.be-modal__footer` left;
- *   - the content list is a standard list (C1–C16, owner 2026-12-09, board «Inhalte»
- *     variant B without «Sprachen»): `ContentListing` (columns, groups, one row per
- *     content, sort with the group-less last, filter, searches), the `_row` / list /
- *     ⋮ / window «Versionen» markup, the dialog's field «Gruppe» and its save check;
- *     the group is the CONTENT's (per slug, every language — C3b, C16), not the document's;
+ *   - the content list is ONE CARD PER GROUP (C1–C17, owner 2026-12-10, board
+ *     «Inhalte-Karten» K1–K19): `ContentCards` (columns, cards in config order, «Ohne
+ *     Gruppe» last, the manual order, filter, one search over all cards, the «+», the ⋮
+ *     moves, the full order over every language), the `_row` / card list / ⋮ / window
+ *     «Versionen» markup, the dialog's field «Gruppe» and its save check, the move's
+ *     server checks (source); the group and the place are the CONTENT's (per slug, every
+ *     language — C3b, C16), not the document's;
  *   - the editor markup lives in the shared partial `Z77\Shared` `partials/blockEditor`
  *     (ADR-062): the content editor renders the same bytes as before the move, and a
  *     second block registry (a mail block schema) gets the same `data-ce-*` contract;
@@ -42,7 +44,7 @@ spl_autoload_register(static function (string $class): void {
         'Z77\\Shared\\'      => '/../packages/kernel/shared/src/',
         'Z77\\Persistence\\' => '/../packages/kernel/persistence/src/',
         'Z77\\Core\\'        => '/../packages/kernel/core/src/',
-        // The content list's definition and rows (`Ui\Content\ContentListing`, 2026-12-09).
+        // The content cards' definition and rows (`Ui\Content\ContentCards`, 2026-12-10).
         'Z77\\Module\\Backend\\' => '/../packages/module-backend/src/',
     ];
     foreach ($map as $prefix => $dir) {
@@ -341,8 +343,9 @@ check('as object-row fields: data-bf-sub, value escaped',
     str_contains($kinds, '<input type="date" data-bf-sub="when" data-bk="date" value="&quot;&gt;&lt;b&gt;">')
     && str_contains($kinds, 'data-bf-sub="pick" data-bk="multiselect" role="group"'));
 
-echo "the content list — a standard list (owner 2026-12-09, board «Inhalte» variant B without «Sprachen»)\n";
+echo "the content cards — one card per group (owner 2026-12-10, board «Inhalte-Karten», K1–K19)\n";
 $L    = \Z77\Module\Backend\Ui\Content\ContentListing::class;
+$K    = \Z77\Module\Backend\Ui\Content\ContentCards::class;
 $tdir = __DIR__ . '/../packages/module-backend/res/view/templates/Content/ContentController/';
 // The group is the CONTENT's, kept per slug (ContentGroup, owner 2026-12-09) — not a field of the
 // document: the fixture names it per slug in $groupsBySlug, the way ContentGroupService::all() hands it.
@@ -372,19 +375,22 @@ $docs = [
     $mk('danke', '', 'Shop: Danke', '', true, 'wdv-import', '2026-12-09T18:01:00+01:00'),
     $mk('entwurf', '', 'Entwurf', 'pages', false, 'anna', '2026-12-05T08:00:00+01:00'),
     $mk('alt', 'winter-x1', 'Nur Variante', 'shop'),
+    $mk('nur-en', '', 'Only English', 'pages', true, 'anna', '2026-12-01T10:00:00+01:00', 'en'),
 ];
-$def     = $L::definition();
+$def     = $K::definition();
 $entries = $L::entries($docs, 'de', $groupsBySlug);
 $slugsOf = static fn(array $rows): array => array_map(static fn($e) => $e->slug, $rows);
 $home    = array_values(array_filter($entries, static fn($e) => $e->slug === 'home'))[0];
 $orphan  = array_values(array_filter($entries, static fn($e) => $e->slug === 'alt'))[0];
 
-check('C1 the columns of variant B without «Sprachen»: «Aktiv» · ⋮ lead; Titel (fixed) · Gruppe · Schlüssel · Versionen · Variante · Geändert · von by default, «Blöcke» off by default; sorted by Gruppe ↑; the filter `active` starts on «Aktive»',
-    array_map(static fn($c) => $c->label, $def->declared()) === ['Aktiv', '', 'Titel', 'Gruppe', 'Schlüssel', 'Versionen', 'Variante', 'Blöcke', 'Geändert', 'von']
-    && array_map(static fn($c) => $c->label, $def->columns()) === ['Aktiv', '', 'Titel', 'Gruppe', 'Schlüssel', 'Versionen', 'Variante', 'Geändert', 'von']
-    && !$def->shows('blocks') && $def->defaultSort === 'group' && !$def->read([])->descending
+$keysOf  = static fn(array $cards): array => array_map(static fn(array $c): string => $c['key'], $cards);
+$rowsOf  = static fn(array $cards): array => array_combine($keysOf($cards), array_map(static fn(array $c): array => array_map(static fn($e) => $e->slug, $c['rows']), $cards));
+check('C1 the card definition (K3, K8, K9): «Aktiv» · ⋮ lead; Titel (fixed, searching) · Schlüssel (searching, priority 2) · Geändert (priority 2); no sort a head offers but the cards\' own order; no paging; the filter `active` starts on «Aktive»; region content-cards-list',
+    array_map(static fn($c) => $c->label, $def->columns()) === ['Aktiv', '', 'Titel', 'Schlüssel', 'Geändert']
+    && $def->sorts() === ['order'] && $def->defaultSort === 'order' && $def->pageSize >= 1000
+    && $def->searchKeys() === ['f_title', 'f_slug'] && $def->columns()[2]->fixed && $def->columns()[3]->priority === '2'
     && $def->read([])->extra('active') === 'active' && $def->read(['active' => 'bogus'])->extra('active') === 'active'
-    && $def->declared()[2]->fixed && !$def->declared()[0]->isChoosable() && $def->region() === 'content-find-list');
+    && $def->region() === 'content-cards-list' && $def->inputId('f_slug') === 'content-cards-f_slug');
 check('C2 groups(): key → label from the config, a key of the stored shape and a label only; a key no longer configured shows as it is',
     $groups === ['mails' => 'Mails', 'legal' => 'Rechtliches', 'pages' => 'Seiten']
     && $L::groupLabel('legal', $groups) === 'Rechtliches' && $L::groupLabel('shop', $groups) === 'shop' && $L::groupLabel('', $groups) === '');
@@ -398,78 +404,113 @@ check('C3b the group is the CONTENT\'s (owner 2026-12-09): no field of the docum
     !array_key_exists('group', (new Content())->mapToArray()) && !method_exists(Content::class, 'getGroup')
     && $enHome?->slug === 'home' && $enHome->group() === 'pages' && $home->group() === 'pages'
     && ($L::entries($docs, 'de')[0] ?? null)?->group() === '');
-$rest = $L::apply($entries, $def->read([]), $groups);
-check('C4 at rest: the active ones, by Gruppe ↑ (the label), within a group by Titel ↑, a content without a group LAST',
-    $slugsOf($rest) === ['bestell-mail', 'agb', 'datenschutz', 'kontakt', 'home', 'danke']);
-check('C5 Gruppe ↓ keeps the content without a group last; Titel ↑ / ↓; Versionen ↓ (the most first); Geändert ↓ (the newest first)',
-    $slugsOf($L::apply($entries, $def->read(['sort' => 'group', 'dir' => 'desc']), $groups)) === ['kontakt', 'home', 'agb', 'datenschutz', 'bestell-mail', 'danke']
-    && $slugsOf($L::apply($entries, $def->read(['sort' => 'title']), $groups)) === ['agb', 'datenschutz', 'kontakt', 'bestell-mail', 'danke', 'home']
-    && $slugsOf($L::apply($entries, $def->read(['sort' => 'title', 'dir' => 'desc']), $groups)) === ['home', 'danke', 'bestell-mail', 'kontakt', 'datenschutz', 'agb']
-    && $slugsOf($L::apply($entries, $def->read(['sort' => 'versions']), $groups))[0] === 'home'
-    && $slugsOf($L::apply($entries, $def->read(['sort' => 'changed']), $groups))[5] === 'datenschutz');
-check('C6 the filter «Status»: «Inaktive» the switched-off ones and the contents without a live copy, «Alle» every row; the column searches narrow by a part of the text (Gruppe over the label)',
-    $slugsOf($L::apply($entries, $def->read(['active' => 'inactive']), $groups)) === ['entwurf', 'alt']
-    && count($L::apply($entries, $def->read(['active' => 'all']), $groups)) === 8
-    && $slugsOf($L::apply($entries, $def->read(['f_group' => 'RECHT']), $groups)) === ['agb', 'datenschutz']
-    && $slugsOf($L::apply($entries, $def->read(['f_title' => 'shop']), $groups)) === ['bestell-mail', 'danke']
-    && $slugsOf($L::apply($entries, $def->read(['f_slug' => 'mail']), $groups)) === ['bestell-mail']
-    && $slugsOf($L::apply($entries, $def->read(['f_by' => 'anna']), $groups)) === ['datenschutz']);
 
-$rowOf = static fn($entry, $definition) => (new StubRenderer())->partial('Content/ContentController/_row', ['entry' => $entry, 'groups' => $groups, 'definition' => $definition], 'Z77\\Module\\Backend');
-$homeRow = $rowOf($home, $def);
-check('C7 the row: data-entity content:<slug>.<lang>; «Aktiv» the live copy\'s switch, then ⋮ (a context menu of the content), then the cells — the searching ones `<label for>` of their column search; «Versionen» a link that opens the window; «Variante» the open key; no «Blöcke» cell by default',
-    str_contains($homeRow, 'data-entity="content:home.de"')
+$rest = $K::cards($entries, $def->read([]), $groups, []);
+check('C4 at rest (K12, K14): the cards in CONFIG order (Mails · Rechtliches · Seiten), «Ohne Gruppe» (~) last — a content without a group and one whose group is no longer configured; inside a card without positions by Titel ↑; only the active ones',
+    $keysOf($rest) === ['mails', 'legal', 'pages', '~']
+    && $rowsOf($rest) === ['mails' => ['bestell-mail'], 'legal' => ['agb', 'datenschutz'], 'pages' => ['kontakt', 'home'], '~' => ['danke']]
+    && array_map(static fn(array $c): string => $c['label'], $rest) === ['Mails', 'Rechtliches', 'Seiten', 'Ohne Gruppe']
+    && $rest[3]['group'] === '' && $rest[2]['group'] === 'pages');
+check('C5 the positions (K13, K15): with positions a card follows them; a content without one stands first by Titel (the order before positions existed), a new one placed at the end stands last',
+    $rowsOf($K::cards($entries, $def->read([]), $groups, ['home' => 1, 'kontakt' => 2]))['pages'] === ['home', 'kontakt']
+    && $rowsOf($K::cards($entries, $def->read([]), $groups, ['agb' => 3, 'datenschutz' => 0]))['legal'] === ['datenschutz', 'agb']
+    && $rowsOf($K::cards($entries, $def->read(['active' => 'all']), $groups, ['home' => 1, 'kontakt' => 2, 'entwurf' => 3]))['pages'] === ['home', 'kontakt', 'entwurf']);
+$withEmpty = $K::cards($entries, $def->read([]), $L::groups(['blocks' => 'Bausteine', 'mails' => 'Mails', 'legal' => 'Rechtliches', 'pages' => 'Seiten']), []);
+$search    = $K::cards($entries, $def->read(['f_title' => 'START']), $groups, []);
+check('C6 an empty configured group is a card with «0» (K12); «Ohne Gruppe» only when it has contents after the filter; ONE search over all cards — cards without hits keep their head with «0» (K7); «Inaktive» / «Alle»',
+    $keysOf($withEmpty)[0] === 'blocks' && $withEmpty[0]['rows'] === []
+    && $rowsOf($search) === ['mails' => [], 'legal' => [], 'pages' => ['home'], '~' => []]
+    && $rowsOf($K::cards($entries, $def->read(['f_slug' => 'mail']), $groups, []))['mails'] === ['bestell-mail']
+    && $rowsOf($K::cards($entries, $def->read(['active' => 'inactive']), $groups, [])) === ['mails' => [], 'legal' => [], 'pages' => ['entwurf'], '~' => ['alt']]
+    && !in_array('~', $keysOf($K::cards(array_values(array_filter($entries, static fn($e) => $e->group() === 'pages')), $def->read([]), $groups, [])), true));
+check('C6b the «+» of a card head (K10): the dialog with the group preset, named «Inhalt in <Gruppe> anlegen»; never in «Ohne Gruppe»',
+    $rest[2]['new'] === ['href' => '/backend/content/content/add?group=pages', 'label' => 'Inhalt in Seiten anlegen', 'short' => 'Inhalt']
+    && $rest[3]['new'] === null);
+$pagesDe = array_values(array_filter($entries, static fn($e) => $e->group() === 'pages'));
+check('C6c the ⋮ moves and the full order (K5, K13): the shown neighbours in the card, none during a search; the full order of a card spans every language (this language\'s contents by Titel, then the slugs of other languages, then the positions)',
+    $K::neighbours($rest, $def->read([]), 'home') === ['kontakt', null] && $K::neighbours($rest, $def->read([]), 'kontakt') === [null, 'home']
+    && $K::neighbours($rest, $def->read([]), 'agb') === [null, 'datenschutz']
+    && $K::neighbours($search, $def->read(['f_title' => 'START']), 'home') === [null, null]
+    && $K::fullOrder($pagesDe, ['nur-en'], []) === ['entwurf', 'kontakt', 'home', 'nur-en']
+    && $K::fullOrder($pagesDe, ['nur-en'], ['home' => 1, 'kontakt' => 2]) === ['entwurf', 'nur-en', 'home', 'kontakt']);
+
+$rowOf = static fn($entry, bool $sortable = true, string $listQuery = '') => (new StubRenderer())->partial('Content/ContentController/_row', ['entry' => $entry, 'definition' => $def, 'sortable' => $sortable, 'listQuery' => $listQuery], 'Z77\\Module\\Backend');
+$homeRow = $rowOf($home);
+check('C7 the card row (K3–K5): data-entity content:<slug>.<lang>, a move row (data-row, data-row-key); the grip ⠿ first (rendered hidden), then «Aktiv» (the live copy\'s switch), then ⋮ (id, a context menu), then the title as a button that opens «Bearbeiten» with the sign «Variante», the slug a `<label for>` of its search, «Geändert»',
+    str_contains($homeRow, '<div class="be-list__item" data-row data-row-key="home" data-entity="content:home.de">')
+    && str_contains($homeRow, 'id="content-cards-grip-home" data-row-grip hidden')
     && str_contains($homeRow, 'data-fetch-toggle="/backend/content/content/toggle-active?slug=home&amp;language=de&amp;variant=" checked')
-    && preg_match('/aria-haspopup="menu" aria-expanded="false" data-menu-open="\/backend\/content\/content\/actions\?slug=home&amp;language=de&amp;variant=">⋮/', $homeRow) === 1
-    && strpos($homeRow, 'be-list__cell--switch') < strpos($homeRow, 'data-menu-open') && strpos($homeRow, 'data-menu-open') < strpos($homeRow, 'be-list__cell--name')
-    && str_contains($homeRow, 'for="content-find-f_title" data-field="name">Startseite<')
-    && str_contains($homeRow, 'for="content-find-f_group" data-field="group">Seiten<')
-    && str_contains($homeRow, 'data-window-open="/backend/content/content/versions?slug=home&amp;language=de"') && str_contains($homeRow, '>3</a>')
-    && str_contains($homeRow, 'data-field="variant">herbst-a7f3k2<') && str_contains($homeRow, 'data-field="changed">09.12.2026 18:01<')
-    && !str_contains($homeRow, 'data-field="blocks"') && !str_contains($homeRow, 'be-list__row--inactive'));
-$orphanRow = $rowOf($orphan, $def);
-$dankeRow  = $rowOf(array_values(array_filter($entries, static fn($e) => $e->slug === 'danke'))[0], $def->withHidden(['f_group', 'versions'], ['blocks']));
-check('C8 a content without a live copy: no switch, the row inactive, no versions link («0»); a choice hiding Gruppe and Versionen and showing Blöcke renders exactly that; a missing group reads «—»',
-    !str_contains($orphanRow, 'be-switch__input') && str_contains($orphanRow, 'be-list__row--inactive') && str_contains($orphanRow, 'data-field="versions">0<')
-    && str_contains($orphanRow, 'data-field="group">shop<')
-    && !str_contains($dankeRow, 'data-field="group"') && !str_contains($dankeRow, 'data-field="versions"') && str_contains($dankeRow, 'data-field="blocks">1<')
-    && str_contains($rowOf(array_values(array_filter($entries, static fn($e) => $e->slug === 'danke'))[0], $def), 'data-field="group"><span class="be-list__cell--muted">—</span>'));
+    && preg_match('/id="content-cards-menu-home"[^>]*aria-haspopup="menu" aria-expanded="false" data-menu-open="\/backend\/content\/content\/actions\?slug=home&amp;language=de&amp;variant=">⋮/', $homeRow) === 1
+    && strpos($homeRow, 'data-row-grip') < strpos($homeRow, 'be-list__cell--switch') && strpos($homeRow, 'be-list__cell--switch') < strpos($homeRow, 'data-menu-open')
+    && strpos($homeRow, 'data-menu-open') < strpos($homeRow, 'be-cards__open')
+    && str_contains($homeRow, '<button type="button" class="be-cards__open" id="content-cards-open-home" data-fetch-get="/backend/content/content/edit?slug=home&amp;language=de&amp;variant=" title="Bearbeiten">Startseite</button>')
+    && str_contains($homeRow, '<span class="badge be-cards__variant" title="Offene Variante: herbst-a7f3k2">Variante</span>')
+    && str_contains($homeRow, 'for="content-cards-f_slug" data-priority="2" data-field="slug">home<')
+    && str_contains($homeRow, 'data-field="changed">09.12.2026 18:01<')
+    && !str_contains($homeRow, 'data-field="group"') && !str_contains($homeRow, 'data-field="versions"') && !str_contains($homeRow, 'be-list__row--inactive'));
+$orphanRow = $rowOf($orphan, false, 'active=all');
+check('C8 a row during a search has no grip and no move marks (K5); the list state rides on its URLs; a content without a live copy: no switch, the title as text, the row inactive',
+    !str_contains($orphanRow, 'data-row-grip') && !str_contains($orphanRow, ' data-row ') && str_contains($orphanRow, 'data-row-key="alt"')
+    && !str_contains($orphanRow, 'be-switch__input') && !str_contains($orphanRow, 'be-cards__open') && str_contains($orphanRow, 'be-list__row--inactive')
+    && str_contains($orphanRow, 'actions?slug=alt&amp;language=de&amp;variant=&amp;active=all"'));
 
-$state = $def->read([]);
-$list  = (new StubRenderer())->render($tdir . 'listAction.tpl.php', [
-    'entries' => $rest, 'groups' => $groups, 'definition' => $def, 'state' => $state,
-    'paging' => $state->paging(count($rest)), 'editLanguage' => 'de', 'editLanguages' => ['de', 'en'],
+$state      = $def->read([]);
+$rowSpec    = ['partial' => 'Content/ContentController/_row', 'namespace' => 'Z77\\Module\\Backend', 'as' => 'entry', 'vars' => ['listQuery' => '']];
+$renderList = static fn(array $cards, $st, string $moveUrl = '/backend/content/content/move') => (new StubRenderer())->render($tdir . 'listAction.tpl.php', [
+    'cards' => $cards, 'total' => array_sum(array_map(static fn(array $c): int => count($c['rows']), $cards)), 'row' => $rowSpec,
+    'moveUrl' => $moveUrl, 'definition' => $def, 'state' => $st, 'editLanguage' => 'de', 'editLanguages' => ['de', 'en'],
 ]);
-$emptyList = (new StubRenderer())->render($tdir . 'listAction.tpl.php', [
-    'entries' => [], 'groups' => $groups, 'definition' => $def, 'state' => $state,
-    'paging' => $state->paging(0), 'editLanguage' => 'de', 'editLanguages' => ['de'],
-]);
-check('C9 the list: a fetch region, «Spalten» before «Zurücksetzen» in the header, the title «Inhalte» with the count (language tabs are no view tabs), the table states its filter, the head, one `_row` per content; no search field; empty → a notice',
-    str_contains($list, 'data-fetch-region="content-find-list"') && str_contains($list, 'popovertarget="content-find-columns"')
-    && strpos($list, 'popovertarget="content-find-columns"') < strpos($list, 'be-list__section-title')
+$list      = $renderList($rest, $state);
+$searched  = $renderList($search, $def->read(['f_title' => 'START']), '/backend/content/content/move?f_title=START');
+$emptyList = $renderList($K::cards([], $state, $groups, []), $state);
+check('C9 the card list (K1, K9, K11): a fetch region; above the cards the title «Inhalte» with the count, no «Spalten», no «Zurücksetzen» at rest; one card per group in a tile grid (the band, the count, the «+» but not in «Ohne Gruppe», the fold toggle stored per user); a card table orders itself (data-rows-post) and leads with the grip\'s track; one search pop-up per searching column, no search field',
+    str_contains($list, 'data-fetch-region="content-cards-list"') && !str_contains($list, 'content-cards-columns') && !str_contains($list, 'Zurücksetzen')
     && str_contains($list, '<h2 class="be-list__section-title">Inhalte</h2>') && str_contains($list, 'title="Inhalte">6</span>')
-    && str_contains($list, 'data-entity-list="content" data-active-filter="active"') && substr_count($list, 'data-entity="content:') === 6
-    && !str_contains($list, 'Sprachen') && substr_count($list, 'type="search"') === 4
+    && str_contains($list, 'class="be-overview__tiles be-overview__tiles--cards"') && substr_count($list, '<section class="be-tile be-tile--list" data-card="content-cards:') === 4
+    && str_contains($list, 'data-card="content-cards:pages" aria-label="Seiten"') && str_contains($list, '>Seiten <span class="be-tile__count">2</span></h2>')
+    && str_contains($list, 'data-fetch-get="/backend/content/content/add?group=pages" title="Inhalt in Seiten anlegen"') && substr_count($list, 'class="be-tile__new"') === 3
+    && str_contains($list, 'id="content-cards-fold-pages" aria-controls="content-cards-body-pages" aria-label="«Seiten» aufgeklappt" checked data-fetch-toggle="/backend/system/system/fold-card?list=content-cards&amp;card=pages"')
+    && str_contains($list, 'data-fetch-toggle="/backend/system/system/fold-card?list=content-cards&amp;card=%7E"')
+    && substr_count($list, 'data-rows="content-cards" data-rows-post="/backend/content/content/move"') === 4
+    && str_contains($list, 'style="--be-list-cols: 1.5rem 3.5rem 1.6rem minmax(9rem, 2fr) minmax(6rem, 1fr) 8.5rem;')
+    && substr_count($list, 'data-entity="content:') === 6 && substr_count($list, 'type="search"') === 2
+    && substr_count($list, 'class="be-list__col be-list__find" for="content-cards-f_title"') === 4
     && str_contains($emptyList, 'class="be-list__empty">Kein aktiver Inhalt in dieser Sprache.<'));
+check('C9b during a search (K5, K7): «Zurücksetzen», the count of hits, no ordering (no data-rows, no grip), no fold toggle stored; cards without hits are their head with «0», no table',
+    str_contains($searched, 'Zurücksetzen') && str_contains($searched, 'title="Inhalte">1</span>')
+    && !str_contains($searched, 'data-rows=') && !str_contains($searched, 'data-row-grip') && !str_contains($searched, 'fold-card')
+    && substr_count($searched, 'be-tile__body') === 1 && str_contains($searched, '>Mails <span class="be-tile__count">0</span>')
+    && str_contains($searched, 'be-list__find be-list__find--active" for="content-cards-f_title"'));
 
-$menu = static fn(array $vars) => (new StubRenderer())->render($tdir . 'actions.tpl.php', $vars);
-$rowMenu   = $menu(['row' => $home, 'previews' => ['herbst-a7f3k2' => '/?preview=herbst-a7f3k2'], 'canDelete' => true]);
-$rowMenuEd = $menu(['row' => $home, 'previews' => ['herbst-a7f3k2' => '/?preview=herbst-a7f3k2'], 'canDelete' => false]);
-check('C10 the row\'s ⋮ (board 5a): Bearbeiten · Versionen (3) … (a window) · Variante anlegen · the open variant\'s edit, preview and «Satz … veröffentlichen …» · Löschen … — the deletes only for ADMIN; no header, no action row',
+$menu      = static fn(array $vars) => (new StubRenderer())->render($tdir . 'actions.tpl.php', $vars);
+$moves     = ['moves' => ['up' => 'kontakt', 'down' => null], 'moveUrl' => '/backend/content/content/move?active=all', 'listQuery' => 'active=all'];
+$rowMenu   = $menu(['row' => $home, 'previews' => ['herbst-a7f3k2' => '/?preview=herbst-a7f3k2'], 'canDelete' => true] + $moves);
+$rowMenuEd = $menu(['row' => $home, 'previews' => ['herbst-a7f3k2' => '/?preview=herbst-a7f3k2'], 'canDelete' => false] + $moves);
+$midMenu   = $menu(['row' => $home, 'previews' => [], 'canDelete' => false, 'moves' => ['up' => 'a', 'down' => 'b'], 'moveUrl' => '/backend/content/content/move', 'listQuery' => '']);
+check('C10 the row\'s ⋮ (board 5a, 5c): Bearbeiten · Versionen (3) … (a window) · Variante anlegen · the open variant\'s edit, preview and «Satz … veröffentlichen …» · Nach oben (the last row: no «Nach unten») · Löschen … — the deletes only for ADMIN; the URLs carry the list state; no header, no action row',
     str_contains($rowMenu, '<div class="be-menu" role="menu"') && !preg_match('/be-modal__header|modalActions|Schliessen/', $rowMenu)
     && strpos($rowMenu, '> Bearbeiten<') < strpos($rowMenu, 'Versionen (3) …') && strpos($rowMenu, 'Versionen (3) …') < strpos($rowMenu, 'Variante anlegen')
-    && str_contains($rowMenu, 'data-window-open="/backend/content/content/versions?slug=home&amp;language=de"')
+    && str_contains($rowMenu, 'data-fetch-get="/backend/content/content/edit?slug=home&amp;language=de&amp;variant=&amp;active=all"')
+    && str_contains($rowMenu, 'data-window-open="/backend/content/content/versions?slug=home&amp;language=de" data-origin="region:content-cards-list"')
     && str_contains($rowMenu, 'data-fetch-get="/backend/content/content/edit?slug=home&amp;language=de&amp;variant=herbst-a7f3k2"')
     && str_contains($rowMenu, 'href="/?preview=herbst-a7f3k2"') && str_contains($rowMenu, 'confirm-publish?variant=herbst-a7f3k2')
     && str_contains($rowMenu, 'Variante herbst-a7f3k2 löschen …') && str_contains($rowMenu, '> Löschen …<')
+    && str_contains($rowMenu, '> Nach oben</button>') && !str_contains($rowMenu, 'Nach unten')
+    && strpos($rowMenu, 'Nach oben') < strpos($rowMenu, '> Löschen …<')
     && !str_contains($rowMenuEd, 'löschen') && !str_contains($rowMenuEd, 'Löschen'));
+check('C10b «Nach oben» / «Nach unten» are forms posting to the move endpoint (with the list state): key, the neighbour, before / after, focus back on the ⋮; a submit with role menuitem',
+    str_contains($rowMenu, '<form class="be-menu__form" role="none" data-fetch-post="/backend/content/content/move?active=all">')
+    && preg_match('/name="key" value="home">\s*<input type="hidden" name="to" value="kontakt">\s*<input type="hidden" name="place" value="before">\s*<input type="hidden" name="focus" value="menu">\s*<button type="submit" class="be-menu__item" role="menuitem">/', $rowMenu) === 1
+    && preg_match('/name="to" value="b">\s*<input type="hidden" name="place" value="after">/', $midMenu) === 1
+    && strpos($midMenu, 'Nach oben') < strpos($midMenu, 'Nach unten'));
 $versionMenu = $menu(['version' => $home->versions[0], 'previewUrl' => '/?preview=v-20261209-170300', 'canDelete' => true]);
 $orphanMenu  = $menu(['row' => $orphan, 'previews' => ['winter-x1' => '/?preview=winter-x1'], 'canDelete' => true]);
-check('C11 a version\'s ⋮ (the window): Vorschau öffnen · Wiederherstellen … · Löschen …, no edit; a content without a live copy offers no Bearbeiten, no «Variante anlegen», no Löschen of a live copy — its variant\'s entries stay',
+check('C11 a version\'s ⋮ (the window): Vorschau öffnen · Wiederherstellen … · Löschen …, no edit; a content without a live copy offers no Bearbeiten, no «Variante anlegen», no Löschen of a live copy — its variant\'s entries stay; without moves no «Nach oben» / «Nach unten»',
     str_contains($versionMenu, 'href="/?preview=v-20261209-170300"') && str_contains($versionMenu, 'confirm-restore?slug=home&amp;language=de&amp;variant=v-20261209-170300')
     && str_contains($versionMenu, 'confirm-delete?slug=home&amp;language=de&amp;variant=v-20261209-170300') && !str_contains($versionMenu, '/edit?')
     && !str_contains($orphanMenu, '> Bearbeiten<') && !str_contains($orphanMenu, 'Variante anlegen') && !str_contains($orphanMenu, '> Löschen …<')
-    && !str_contains($orphanMenu, 'Versionen (') && str_contains($orphanMenu, 'Variante winter-x1 bearbeiten'));
+    && !str_contains($orphanMenu, 'Versionen (') && str_contains($orphanMenu, 'Variante winter-x1 bearbeiten')
+    && !str_contains($orphanMenu, 'Nach oben') && !str_contains($orphanMenu, 'Nach unten'));
 
 $vdef   = $L::versionsDefinition();
 $vstate = $vdef->read(['slug' => 'home', 'language' => 'de']);
@@ -512,13 +553,26 @@ $gv = static function (string $group, ?array $keys): bool {
 $ctrlSrc = (string) file_get_contents(__DIR__ . '/../packages/module-backend/src/Ui/Controllers/Content/ContentController.php');
 check('C15 the save: a configured group or none passes, any other value is refused; without the list (the slot save, a variant) the group is not checked',
     $gv('legal', ['legal', 'pages']) && $gv('', ['legal']) && !$gv('shop', ['legal', 'pages']) && $gv('shop', null));
-check('C16 the controller keeps the group per slug (source): the dialog offers it for the live copy only, writes it through ContentGroupService::set() AFTER the document (a new language\'s «ohne Gruppe» leaves the content\'s group), the list reads ContentGroupService::all(), the delete of the last document forgets it',
+check('C16 the controller keeps group and place per slug (source): the dialog offers the group for the live copy only and presets the card\'s «+» group for a new content; AFTER the document a new content is added at the end of its card (ContentGroupService::add()), a changed group moves it (set()); a save in place answers with its row and the focus on its title (K16), a new content or a group change refreshes the cards; the cards read all() and positions(); the delete of the last document forgets it',
     str_contains($ctrlSrc, '$groups       = $content->isLive() ? $this->contentGroups() : [];')
-    && strpos($ctrlSrc, 'ContentVariantService::create()->saveLive($content, $this->username());') < strpos($ctrlSrc, '$groupService->set($content->getSlug(), $group);')
-    && str_contains($ctrlSrc, 'if ($groups !== [] && (!$isNew || $group !== \'\')) {')
-    && str_contains($ctrlSrc, 'ContentGroupService::create()->all()')
+    && str_contains($ctrlSrc, '$group        = $isNew ? $this->presetGroup($groups) : $groupService->of($origSlug);')
+    && strpos($ctrlSrc, 'ContentVariantService::create()->saveLive($content, $this->username());') < strpos($ctrlSrc, '$groupService->add($content->getSlug(), $group);')
+    && str_contains($ctrlSrc, '} elseif ($groups !== [] && $groupService->of($content->getSlug()) !== $group) {')
+    && str_contains($ctrlSrc, "->addCommand('focus', ['target' => '[id=\"' . ContentCards::ID . '-open-' . \$entry->slug . '\"]']);")
+    && str_contains($ctrlSrc, 'ContentListing::entries($this->repo()->findAll(), $language, $service->all())') && str_contains($ctrlSrc, '$service->positions()')
     && str_contains($ctrlSrc, "if (\$this->repo()->findBy(['slug' => \$content->getSlug()]) === []) {")
-    && !str_contains($ctrlSrc, 'setGroup(') && !str_contains($ctrlSrc, '->getGroup()'));
+    && !str_contains($ctrlSrc, '->setGroup(') && !str_contains($ctrlSrc, '->getGroup()'));
+$moveSrc = substr($ctrlSrc, (int) strpos($ctrlSrc, 'protected function moveAction()'), 3600);
+check('C17 the move is checked on the server (source, Rule 7): a POST fetch; both slugs of the slug shape, the place before / after; refused during a search; both contents exist in the editing language and stand in the SAME card (no move into another card, K6); the full order over every language is rewritten; the answer is the card again',
+    preg_match('/#\[Fetch, HttpMethod\(\'POST\'\)\]\s*protected function moveAction\(\): FetchResponse/', $ctrlSrc) === 1
+    && str_contains($moveSrc, 'preg_match(ContentListing::SLUG_PATTERN, $key) !== 1 || preg_match(ContentListing::SLUG_PATTERN, $to) !== 1')
+    && str_contains($moveSrc, '[ManualOrder::BEFORE, ManualOrder::AFTER]')
+    && strpos($moveSrc, 'if ($state->isActive()) {') < strpos($moveSrc, '->reorder(')
+    && str_contains($moveSrc, 'if (!isset($bySlug[$key], $bySlug[$to])) {')
+    && str_contains($moveSrc, 'if (ContentCards::cardKey($bySlug[$to], $groups) !== $card) {')
+    && str_contains($moveSrc, 'ManualOrder::move(ContentCards::fullOrder($members, $others, $service->positions()), $key, $to, $place)')
+    && str_contains($moveSrc, '$service->reorder(ContentCards::groupOf($card), $order);')
+    && str_contains($moveSrc, "addCommand('replace-html', ['target' => CardList::target(ContentCards::ID, \$card)"));
 
 $aliasRow = (new StubRenderer())->partial('Content/NavigationAliasController/_row', ['row' => [
     'id' => 7, 'path' => '/home', 'navLabel' => '→ Home (/home)', 'flags' => '', 'active' => true,

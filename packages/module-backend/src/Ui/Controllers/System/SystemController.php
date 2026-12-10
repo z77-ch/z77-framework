@@ -10,6 +10,7 @@ use Z77\Core\Http\Response\FetchResponse,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Attributes\Page,
+    Z77\Shared\Listing\CardList,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\Column,
     Z77\Shared\ValueObjects\UserPreferences;
@@ -100,6 +101,36 @@ class SystemController extends BackendAbstractController
         }
 
         return $this->redirect(ColumnChoice::returnPath($request->getPostParameter('return'), $hidden, is_string($sorted) ? $sorted : null), 303);
+    }
+
+    /**
+     * The fold toggle of a card in a card list (`Z77\Shared\Listing\CardList`, owner 2026-12-10,
+     * board «Inhalte-Karten» K11): stores per user whether card `card` of list `list` (both in the
+     * query) is folded — the toggle is a checkbox with `data-fetch-toggle` (checked = open), so the
+     * body is `{value}`. EDITOR like save-list-columns (backendConfig): every backend user folds his
+     * own cards. It stores inert strings of a checked shape; the list renders what it knows. CSRF:
+     * the global fetch check. Answers without a command — the card is folded by CSS already.
+     */
+    #[Fetch, HttpMethod('POST'), Csrf]
+    protected function foldCardAction(): FetchResponse
+    {
+        $request = DI::getRequest();
+        $listId  = $request->getGetParameter('list');
+        $card    = $request->getGetParameter('card');
+        $body    = $request->getJsonBody();
+        $service = DI::getCurrentUserService();
+        $prefs   = $service->getPreferences();
+        try {
+            if (!is_string($listId) || !is_string($card)) {
+                throw new \InvalidArgumentException('No list or card named');
+            }
+            $prefs->setCardFolded($listId, $card, !(bool) ($body['value'] ?? true));
+            $service->savePreferences($prefs);
+        } catch (\InvalidArgumentException) {
+            return $this->fetchError('Einklappen nicht gespeichert');
+        }
+
+        return $this->fetch()->setStatus('success');
     }
 
     #[Fetch, HttpMethod('POST')]

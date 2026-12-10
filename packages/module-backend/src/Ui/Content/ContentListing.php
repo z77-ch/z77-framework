@@ -9,41 +9,21 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * Webseiten › Inhalte as a standard list (listing.md; backend-screen.md §4 «The table rule»;
- * owner 2026-12-09: board «Inhalte», variant B WITHOUT the column «Sprachen»). One row per content
- * in the editing language ({@see ContentEntry}): «Aktiv» switch · ⋮ (several actions, table rule
- * 5c) · Titel (search, sort; fixed) · Gruppe (search, sort — a COLUMN, not a filter: F5) ·
- * Schlüssel (search, sort) · Versionen (how many; they open in the window «Versionen», F2) ·
- * Variante (the open variants by key, F3) · Blöcke (off by default) · Geändert (sort) · von
- * (search, sort). Sorted by Gruppe ↑, within a group by Titel ↑ (F8); a content without a group
- * sorts LAST in both directions («—»). No search field: searching is per column (table rule 4).
+ * The data side of Webseiten › Inhalte (content.md): the configured groups, the rows of one editing
+ * language ({@see ContentEntry} — one per content: its live copy, open variants and versions), and
+ * the window «Versionen» of one content ({@see versionsDefinition()}). The screen itself shows the
+ * rows as ONE CARD PER GROUP since 2026-12-10 ({@see ContentCards}, board «Inhalte-Karten»); from
+ * 2026-12-09 to 2026-12-10 it was a standard list whose definition lived here.
  *
- * The extra `active` is the toolbar filter «Status: Aktive ▾» (table rule 6, F4): `active` (the
- * default) · `inactive` · `all`; under «Alle» an inactive row is muted and its title struck through
- * (LIST-INACTIVE-STRIKE-001).
- *
- * «Spalten» (table rule 7): «Titel» identifies the row — FIXED; «Aktiv» and ⋮ are leading cells.
- * The list action and the row answer of the switch render with `ColumnChoice::apply(definition())`;
- * this method stays pure.
- *
- * The rows live in the DOCUMENT store (one file per slug, language, variant — content.md), so the
- * search runs here over the whole set, not in SQL — the contract of every list: strictly parsed
+ * The rows live in the DOCUMENT store (one file per slug, language, variant — content.md), so every
+ * search runs in PHP over the whole set, not in SQL — the contract of every list: strictly parsed
  * values, the sort from a fixed `match`, never from input (the address types' pattern).
- *
- * {@see versionsDefinition()} is the list in the window «Versionen» of one content.
  */
 final class ContentListing
 {
-    public const ID = 'content-find';
-
     public const LIMIT = 50;
 
-    public const LIST_URL = '/backend/content/content/list';
-
     public const VERSIONS_URL = '/backend/content/content/versions';
-
-    /** @var array<string, string> the filter «Status»: value → label, the first is the default */
-    public const ACTIVE_FILTER = ['active' => 'Aktive', 'inactive' => 'Inaktive', 'all' => 'Alle'];
 
     /** The list in the window «Versionen». */
     public const VERSIONS_ID = 'content-version-find';
@@ -56,22 +36,6 @@ final class ContentListing
 
     /** The shape of a group key (`ContentGroup::$group`, IdentFilter). */
     private const GROUP_KEY = '/^[A-Za-z0-9_-]{1,40}$/';
-
-    public static function definition(): ListDefinition
-    {
-        return new ListDefinition(self::ID, [
-            Column::plain('Aktiv', '3.5rem'),
-            Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_title', 'Titel', 'minmax(12rem, 2fr)', 'title', Parsers::text(), fixed: true),
-            Column::search('f_group', 'Gruppe', 'minmax(7rem, 0.8fr)', 'group', Parsers::text()),
-            Column::search('f_slug', 'Schlüssel', 'minmax(8rem, 1fr)', 'slug', Parsers::text(), priority: '2'),
-            Column::plain('Versionen', '5.5rem', 'versions', numeric: true, priority: '3', descendingFirst: true, id: 'versions'),
-            Column::plain('Variante', 'minmax(7rem, 0.9fr)', priority: '3', id: 'variant'),
-            Column::plain('Blöcke', '4.5rem', numeric: true, id: 'blocks', offByDefault: true),
-            Column::plain('Geändert', '9rem', 'changed', descendingFirst: true, id: 'changed'),
-            Column::search('f_by', 'von', 'minmax(6rem, 0.7fr)', 'by', Parsers::text(), priority: '2'),
-        ], 'group', self::LIMIT, ['active' => array_keys(self::ACTIVE_FILTER)]);
-    }
 
     /**
      * The configured groups (`backendConfig['contentGroups']`, key → label) — the entries with a
@@ -102,7 +66,7 @@ final class ContentListing
     /**
      * The rows of one language: every document of that language gathered per slug — the live
      * copy, the open variants by key, the versions newest first — and the content's group from
-     * the per-slug store (one value for every language). In slug order (the list sorts).
+     * the per-slug store (one value for every language). In slug order (the cards order them).
      *
      * @param iterable<Content> $documents
      * @param array<string, string> $groupsBySlug slug → group key ({@see \Z77\Shared\Services\ContentGroupService::all()})
@@ -135,61 +99,6 @@ final class ContentListing
         }
 
         return $entries;
-    }
-
-    /**
-     * The rows the state asks for: the active filter, the column searches (case-insensitive, a
-     * part of the text), then the sort — the primary key in the chosen direction, ties by title
-     * and slug A–Z. «Gruppe»: a row without a group stays LAST in both directions.
-     *
-     * @param list<ContentEntry> $entries
-     * @param array<string, string> $groups key → label
-     * @return list<ContentEntry>
-     */
-    public static function apply(array $entries, ListState $state, array $groups): array
-    {
-        $title  = self::needle($state->parsed('f_title'));
-        $group  = self::needle($state->parsed('f_group'));
-        $slug   = self::needle($state->parsed('f_slug'));
-        $by     = self::needle($state->parsed('f_by'));
-        $active = $state->extra('active');
-
-        $rows = array_values(array_filter($entries, static fn(ContentEntry $e): bool =>
-            match ($active) {
-                'inactive' => !$e->isActive(),
-                'all'      => true,
-                default    => $e->isActive(),
-            }
-            && ($title === '' || str_contains(mb_strtolower($e->title()), $title))
-            && ($group === '' || str_contains(mb_strtolower(self::groupLabel($e->group(), $groups)), $group))
-            && ($slug === '' || str_contains(mb_strtolower($e->slug), $slug))
-            && ($by === '' || str_contains(mb_strtolower($e->changedBy()), $by))));
-
-        $tie = static fn(ContentEntry $a, ContentEntry $b): int =>
-            mb_strtolower($a->title()) <=> mb_strtolower($b->title()) ?: strcmp($a->slug, $b->slug);
-        $sign = $state->descending ? -1 : 1;
-
-        usort($rows, static function (ContentEntry $a, ContentEntry $b) use ($state, $groups, $tie, $sign): int {
-            if ($state->sort === 'group') {
-                $ga = mb_strtolower(self::groupLabel($a->group(), $groups));
-                $gb = mb_strtolower(self::groupLabel($b->group(), $groups));
-                if (($ga === '') !== ($gb === '')) {
-                    return $ga === '' ? 1 : -1;
-                }
-                return $sign * ($ga <=> $gb) ?: $tie($a, $b);
-            }
-            $order = match ($state->sort) {
-                'slug'     => strcmp($a->slug, $b->slug),
-                'versions' => count($a->versions) <=> count($b->versions),
-                'changed'  => self::stamp($a->changedAt()) <=> self::stamp($b->changedAt()),
-                'by'       => mb_strtolower($a->changedBy()) <=> mb_strtolower($b->changedBy()),
-                default    => 0,
-            };
-
-            return $sign * ($order ?: ($state->sort === 'title' ? $tie($a, $b) : 0)) ?: $tie($a, $b);
-        });
-
-        return $rows;
     }
 
     /**
@@ -256,13 +165,6 @@ final class ContentListing
         $archived = \DateTimeImmutable::createFromFormat('Ymd-His', substr($version->getVariant(), 2, 15));
 
         return $archived ? $archived->format('d.m.Y H:i') : '';
-    }
-
-    private static function stamp(string $iso): int
-    {
-        $time = $iso !== '' ? strtotime($iso) : false;
-
-        return $time === false ? 0 : $time;
     }
 
     private static function needle(mixed $parsed): string

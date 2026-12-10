@@ -5,11 +5,14 @@
  * its window. Two shapes (`ContentController::actionsAction()`, owner 2026-12-09 — board «Inhalte»
  * 5a):
  *
- *   - `$row` — a row of the LIST (one content in one language): «Bearbeiten» (the live copy),
+ *   - `$row` — a row of a CARD (one content in one language): «Bearbeiten» (the live copy),
  *     «Versionen (n) …» (the window, only when there are versions), «Variante anlegen»; per open
  *     variant «Variante <key> bearbeiten», «Vorschau der Variante öffnen», «Satz <key> veröffentlichen
- *     …» and, for ADMIN, «Variante <key> löschen …» (until 2026-12-09 the variant had a list row of
- *     its own with these actions); «Löschen …» (the live copy, ADMIN);
+ *     …» and, for ADMIN, «Variante <key> löschen …»; «Nach oben» / «Nach unten» (owner 2026-12-10,
+ *     board «Inhalte-Karten» K5 — a form posting to the move endpoint: before the row above, after
+ *     the row below; none on the first / last row and none during a search); «Löschen …» (the live
+ *     copy, ADMIN). The edit and variant URLs carry the list state (`$listQuery`) so their answers
+ *     draw the row as the cards show it;
  *   - `$version` — a row of the window «Versionen»: «Vorschau öffnen», «Wiederherstellen …»,
  *     «Löschen …» (ADMIN) — no edit: a version is history.
  *
@@ -21,12 +24,19 @@
  * @var \Z77\Shared\Entities\Content|null $version
  * @var string $previewUrl  the version's preview (`$version`)
  * @var bool   $canDelete   the user may call confirm-delete/remove
+ * @var array{up: ?string, down: ?string} $moves  the slugs above / below in the card (`$row`)
+ * @var string $moveUrl     the move endpoint with the list state (`$row`)
+ * @var string $listQuery   the list state as a query (`$row`)
  */
+use Z77\Module\Backend\Ui\Content\ContentCards;
 use Z77\Module\Backend\Ui\Content\ContentListing;
+use Z77\Shared\Listing\ManualOrder;
 
 $row      = $row ?? null;
 $version  = $version ?? null;
 $previews = $previews ?? [];
+$moves    = $moves ?? ['up' => null, 'down' => null];
+$tail     = ($listQuery ?? '') !== '' ? '&' . $listQuery : '';
 $base     = '/backend/content/content/';
 $ic       = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
@@ -45,16 +55,21 @@ $ic       = fn(string $name) => '<svg class="be-icon" width="15" height="15" ari
 <?php elseif ($row !== null):
     $versions    = count($row->versions);
     $versionsUrl = ContentListing::VERSIONS_URL . '?slug=' . rawurlencode($row->slug) . '&language=' . rawurlencode($row->language);
+    // «Nach oben» = before the row above, «Nach unten» = after the row below (ManualOrder: by neighbour).
+    $shifts = array_filter([
+        ['to' => $moves['up'], 'place' => ManualOrder::BEFORE, 'label' => 'Nach oben', 'icon' => 'icon-arrow-up'],
+        ['to' => $moves['down'], 'place' => ManualOrder::AFTER, 'label' => 'Nach unten', 'icon' => 'icon-arrow-down'],
+    ], static fn(array $shift): bool => $shift['to'] !== null);
 ?>
 <div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($row->title()) ?>»">
     <?php if ($row->live !== null): ?>
-    <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'edit?' . $row->query()) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
+    <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'edit?' . $row->query() . $tail) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <?php endif; ?>
     <?php if ($versions > 0): ?>
-    <a class="be-menu__item" role="menuitem" href="<?= e($versionsUrl) ?>" data-window-open="<?= e($versionsUrl) ?>" data-origin="region:<?= e(ContentListing::definition()->region()) ?>"><?= raw($ic('icon-file-text')) ?> Versionen (<?= $versions ?>) …</a>
+    <a class="be-menu__item" role="menuitem" href="<?= e($versionsUrl) ?>" data-window-open="<?= e($versionsUrl) ?>" data-origin="region:<?= e(ContentCards::definition()->region()) ?>"><?= raw($ic('icon-file-text')) ?> Versionen (<?= $versions ?>) …</a>
     <?php endif; ?>
     <?php if ($row->live !== null): ?>
-    <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'create-variant?' . $row->query()) ?>"><?= raw($ic('icon-copy')) ?> Variante anlegen</button>
+    <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'create-variant?' . $row->query() . $tail) ?>"><?= raw($ic('icon-copy')) ?> Variante anlegen</button>
     <?php endif; ?>
     <?php foreach ($row->variantKeys() as $key): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'edit?' . $row->query($key)) ?>"><?= raw($ic('icon-edit')) ?> Variante <?= e($key) ?> bearbeiten</button>
@@ -63,6 +78,15 @@ $ic       = fn(string $name) => '<svg class="be-icon" width="15" height="15" ari
     <?php if ($canDelete): ?>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="<?= e($base . 'confirm-delete?' . $row->query($key)) ?>"><?= raw($ic('icon-trash')) ?> Variante <?= e($key) ?> löschen …</button>
     <?php endif; ?>
+    <?php endforeach; ?>
+    <?php foreach ($shifts as $shift): ?>
+    <form class="be-menu__form" role="none" data-fetch-post="<?= e($moveUrl ?? ContentCards::MOVE_URL) ?>">
+        <input type="hidden" name="key" value="<?= e($row->slug) ?>">
+        <input type="hidden" name="to" value="<?= e($shift['to']) ?>">
+        <input type="hidden" name="place" value="<?= e($shift['place']) ?>">
+        <input type="hidden" name="focus" value="menu">
+        <button type="submit" class="be-menu__item" role="menuitem"><?= raw($ic($shift['icon'])) ?> <?= e($shift['label']) ?></button>
+    </form>
     <?php endforeach; ?>
     <?php if ($canDelete && $row->live !== null): ?>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="<?= e($base . 'confirm-delete?' . $row->query()) ?>"><?= raw($ic('icon-trash')) ?> Löschen …</button>

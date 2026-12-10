@@ -21,10 +21,13 @@
  *     gets `-2`; a first save archives nothing; restore() of a version makes it
  *     live again (archiving the current live copy first) and removes it;
  *     saving a variant writes no version; versions are recognised by key only;
- *   - the group (G1–G4, owner 2026-12-09): the CONTENT's, one ContentGroup
- *     record per slug for every language, no field of the document — a variant
- *     shares it, a restore or publish never brings back an old one; «ohne Gruppe»
- *     removes the record.
+ *   - the group and the place (G1–G7, owner 2026-12-09 / 2026-12-10, board
+ *     «Inhalte-Karten» K13, K15): the CONTENT's, one ContentGroup record per slug for
+ *     every language, no field of the document — a variant shares it, a restore or
+ *     publish never brings back an old one; «ohne Gruppe» keeps the record (group '',
+ *     its place among the contents without a group); a new content and a changed
+ *     group go to the END of the card; a move rewrites one card 1…n, writing only the
+ *     records that changed.
  *
  * Run: php tests/content-variants.php
  * No DI: the classes are required through a PSR-4 map of this checkout.
@@ -396,10 +399,41 @@ check('G3 a variant shares the group (same slug); a restore of a version saved u
 $groupsS->set('impressum', 'pages');
 $unchanged = $gStore->files;
 $groupsS->set('impressum', '');
-check('G4 «ohne Gruppe» removes the record (no group = no file); forget() of a slug without one is harmless; an unchanged value writes nothing',
-    $unchanged === ['content_groups/impressum.json' => ['slug' => 'impressum', 'group' => 'pages']]
-    && $gStore->files === [] && $groupsS->of('impressum') === '' && $groupsS->all() === []
+check('G4 an unchanged value writes nothing; «ohne Gruppe» KEEPS the record (group \'\', its place at the end of the contents without a group — 2026-12-10, K15): all() leaves it out, of() reads none, positions() has it; forget() of a slug without one is harmless',
+    $unchanged === ['content_groups/impressum.json' => ['slug' => 'impressum', 'group' => 'pages', 'position' => 1]]
+    && $gStore->files === ['content_groups/impressum.json' => ['slug' => 'impressum', 'group' => '', 'position' => 1]]
+    && $groupsS->of('impressum') === '' && $groupsS->all() === [] && $groupsS->positions() === ['impressum' => 1]
     && (static function () use ($groupsS): bool { $groupsS->forget('nie-da'); return true; })());
+
+// A counting entity manager: the move must write only what changed (one flush, or none).
+$countEm = new class($gEm) {
+    public int $flushes = 0;
+    public function __construct(private MemoryEm $em) {}
+    public function persist(object $e): void { $this->em->persist($e); }
+    public function flush(): void { $this->flushes++; $this->em->flush(); }
+    public function remove(object $e): void { $this->em->remove($e); }
+};
+$groupsC = new ContentGroupService(new FileRepository(ContentGroup::class, $gStore), $countEm);
+$groupsC->add('agb', 'legal');
+$groupsC->add('datenschutz', 'legal');
+$groupsC->add('agb', '');
+$groupsC->add('neu', '');
+check('G5 add() — a NEW document (K15): a slug without a record goes to the END of its card (\'\' = «Ohne Gruppe» too); a slug with one keeps group and place on «ohne Gruppe» (a new language of an existing content)',
+    $groupsC->positions() == ['impressum' => 1, 'agb' => 1, 'datenschutz' => 2, 'neu' => 2]
+    && $groupsC->of('agb') === 'legal' && $groupsC->of('datenschutz') === 'legal' && $groupsC->of('neu') === '');
+$before = $countEm->flushes;
+$groupsC->reorder('legal', ['datenschutz', 'agb', 'nur-fr']);
+$afterMove = $countEm->flushes;
+$groupsC->reorder('legal', ['datenschutz', 'agb', 'nur-fr']);
+check('G6 reorder() — a move rewrites ONE card 1…n in the given order, ONE flush; a slug without a record gets one with the card\'s group; the same order again writes nothing; the other cards stay',
+    $groupsC->positions() == ['impressum' => 1, 'agb' => 2, 'datenschutz' => 1, 'neu' => 2, 'nur-fr' => 3]
+    && $groupsC->of('nur-fr') === 'legal' && $afterMove - $before === 1 && $countEm->flushes === $afterMove);
+$groupsC->set('agb', 'pages');
+$groupsC->set('datenschutz', '');
+check('G7 a CHANGED group goes to the end of the new card (K15) — \'\' to the end of «Ohne Gruppe»; the old card keeps its gap (the next move closes it)',
+    $groupsC->of('agb') === 'pages' && $groupsC->positions()['agb'] === 1
+    && $groupsC->of('datenschutz') === '' && $groupsC->positions()['datenschutz'] === 3
+    && $groupsC->positions()['nur-fr'] === 3);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

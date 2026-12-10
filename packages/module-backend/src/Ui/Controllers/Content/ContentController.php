@@ -7,6 +7,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Services\TemplateRenderer,
+    Z77\Module\Backend\Ui\Content\ContentCards,
     Z77\Module\Backend\Ui\Content\ContentEntry,
     Z77\Module\Backend\Ui\Content\ContentListing,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
@@ -15,12 +16,16 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Content\BlockRegistry,
+    Z77\Shared\Content\BlockSchemaValidator,
     Z77\Shared\Content\ContentExtensions,
     Z77\Shared\Content\ContentPreview,
     Z77\Shared\Content\ContentView,
     Z77\Shared\Entities\Content,
+    Z77\Shared\Listing\CardList,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListState,
+    Z77\Shared\Listing\ManualOrder,
     Z77\Shared\Repositories\ContentRepository,
     Z77\Shared\Services\ContentGroupService,
     Z77\Shared\Services\ContentVariantService,
@@ -43,10 +48,10 @@ use Z77\Core\DI,
  * from each BlockRenderer::schema(). A slug with a blueprint (ADR-044) is edited
  * in blueprint mode: fixed slots, no block add/remove/reorder, enforced on save.
  * Saves are guarded by an optimistic lock (entity_hash).
- * The list is a standard list since 2026-12-09 ({@see ContentListing}, board «Inhalte»
- * variant B): one row per content in the editing language with its group, version count
- * and open variants; the versions open in a window (versionsAction), the variant actions
- * are in the row's ⋮.
+ * The list is ONE CARD PER GROUP since 2026-12-10 ({@see ContentCards}, board «Inhalte-Karten»,
+ * K1–K19): one row per content in the editing language, in the website's own order inside its
+ * card (moveAction — drag by the grip, Alt+↑/↓, or ⋮ «Nach oben» / «Nach unten»); the versions
+ * open in a window (versionsAction), the variant actions are in the row's ⋮.
  * URL: /backend/content/content/{action}.
  */
 class ContentController extends BackendAbstractController
@@ -98,18 +103,12 @@ class ContentController extends BackendAbstractController
         }
         $language = $this->contentEditLanguage();
 
-        // A standard list (owner 2026-12-09, board «Inhalte» variant B without «Sprachen»): one row
-        // per content in the editing language — variants and versions are no rows of their own.
+        // One card per group (owner 2026-12-10, board «Inhalte-Karten»): one row per content in the
+        // editing language, in its card's own order — variants and versions are no rows of their own.
         $request    = DI::getRequest();
-        $definition = ColumnChoice::apply(ContentListing::definition());
+        $definition = ContentCards::definition();
         $state      = $definition->readRequest($request);
-        $groups     = $this->contentGroups();
-        $rows       = ContentListing::apply(
-            ContentListing::entries($this->repo()->findAll(), $language, ContentGroupService::create()->all()),
-            $state,
-            $groups
-        );
-        $paging     = $state->paging(count($rows));
+        $cards      = $this->cards($language, $state);
         $isFetch    = ListDefinition::isFetch($request);
 
         // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — a page request only.
@@ -117,11 +116,12 @@ class ContentController extends BackendAbstractController
             $this->help->attach('Content/ContentController/list.help', self::NAMESPACE, [], 'Hilfe: Inhalte', toolbar: true);
         }
         $response = $this->html([
-            'entries'       => array_slice($rows, $paging->offset(), $paging->pageSize),
-            'groups'        => $groups,
+            'cards'         => $cards,
+            'total'         => array_sum(array_map(static fn(array $card): int => count($card['rows']), $cards)),
+            'row'           => $this->rowSpec($state),
+            'moveUrl'       => $this->moveUrl($state),
             'definition'    => $definition,
             'state'         => $state,
-            'paging'        => $paging,
             'editLanguage'  => $language,
             'editLanguages' => DI::getI18n()->getLanguages(),
         ]);
@@ -164,23 +164,105 @@ class ContentController extends BackendAbstractController
         )[0] ?? null;
     }
 
-    /** One list row as HTML — the `_row` partial the list renders, for `replaceRow` (the switch). */
-    private function rowHtml(ContentEntry $entry): string
+    /**
+     * The cards of $language as $state asks for them ({@see ContentCards::cards()}) — every
+     * content with its group and place.
+     *
+     * @return list<array{key: string, label: string, group: string, rows: list<ContentEntry>, new: array<string, string>|null}>
+     */
+    private function cards(string $language, ListState $state): array
     {
-        return (new TemplateRenderer(self::NAMESPACE))->partial('Content/ContentController/_row', [
-            'entry'      => $entry,
-            'groups'     => $this->contentGroups(),
-            'definition' => ColumnChoice::apply(ContentListing::definition()),
-        ]);
+        $service = ContentGroupService::create();
+
+        return ContentCards::cards(
+            ContentListing::entries($this->repo()->findAll(), $language, $service->all()),
+            $state,
+            $this->contentGroups(),
+            $service->positions()
+        );
     }
 
     /**
-     * The list reloads its region — after a save, a create, «Variante anlegen» or a delete: the
-     * row's place depends on its title and group, and a row's counts on its variants and versions.
+     * The cards' state out of the request — the list's own address, or the one a row's URLs
+     * carry (`listQuery`): a menu, a dialog, a switch or a move answers as the cards show it.
+     */
+    private function cardsState(): ListState
+    {
+        return ContentCards::definition()->readRequest(DI::getRequest());
+    }
+
+    /** How a card renders its rows (`partials/cardListCard` → `_row`), the list state riding along. */
+    private function rowSpec(ListState $state): array
+    {
+        return [
+            'partial'   => 'Content/ContentController/_row',
+            'namespace' => self::NAMESPACE,
+            'as'        => 'entry',
+            'vars'      => ['listQuery' => $state->query()],
+        ];
+    }
+
+    /** The move endpoint with the list state — the server refuses a move during a search (K5). */
+    private function moveUrl(ListState $state): string
+    {
+        $query = $state->query();
+
+        return ContentCards::MOVE_URL . ($query !== '' ? '?' . $query : '');
+    }
+
+    /** One row as HTML — the `_row` partial a card renders, for `replaceRow` (switch, save, variant; K16). */
+    private function rowHtml(ContentEntry $entry, ListState $state): string
+    {
+        return (new TemplateRenderer(self::NAMESPACE))->partial('Content/ContentController/_row', [
+            'entry'      => $entry,
+            'definition' => ContentCards::definition(),
+            'sortable'   => !$state->isActive(),
+            'listQuery'  => $state->query(),
+        ]);
+    }
+
+    /** One card as HTML — the answer of a move (`replace-html` on its `data-card`); null when it is not shown. */
+    private function cardHtml(string $key, ListState $state, string $language): ?string
+    {
+        foreach ($this->cards($language, $state) as $card) {
+            if ($card['key'] !== $key) {
+                continue;
+            }
+
+            return (new TemplateRenderer('Z77\\Shared'))->partial('partials/cardListCard', [
+                'definition' => ContentCards::definition(),
+                'state'      => $state,
+                'card'       => $card,
+                'row'        => $this->rowSpec($state),
+                'moveUrl'    => $this->moveUrl($state),
+                'folded'     => in_array($key, CardList::folded(ContentCards::ID), true),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * The cards reload their region — after a new content, a group change or a delete: a row
+     * enters or leaves a card. A save in place, the switch and «Variante anlegen» answer with the
+     * row alone (K16).
      */
     private function refreshList(FetchResponse $response): FetchResponse
     {
-        return $response->addCommand('refresh-region', ['name' => ContentListing::definition()->region()]);
+        return $response->addCommand('refresh-region', ['name' => ContentCards::definition()->region()]);
+    }
+
+    /**
+     * The group a NEW content's dialog starts with: the card's «+» names it (`?group=`, K10) —
+     * a configured key, else none.
+     *
+     * @param array<string, string> $groups
+     */
+    private function presetGroup(array $groups): string
+    {
+        $group = DI::getRequest()->getGetParameter('group');
+
+        return is_string($group) && isset($groups[$group]) ? $group : '';
     }
 
     protected function addAction(): HtmlResponse|FetchResponse
@@ -227,7 +309,7 @@ class ContentController extends BackendAbstractController
         // it. Only the live copy's dialog offers it: a variant shares its content's group.
         $groupService = ContentGroupService::create();
         $groups       = $content->isLive() ? $this->contentGroups() : [];
-        $group        = $isNew ? '' : $groupService->of($origSlug);
+        $group        = $isNew ? $this->presetGroup($groups) : $groupService->of($origSlug);
         $storedBlocks = $content->getBlocks();     // orphans are always taken from here
         $rawBlocks    = '';
         $validator    = null;
@@ -290,6 +372,8 @@ class ContentController extends BackendAbstractController
             if ($blueprint !== null) {
                 $content->setBlocks($blueprint->enforce($content->getBlocks(), $storedBlocks, $schemas));
             }
+            // A bool field is stored as a bool, whatever type the post gave it (Rule 7; FW-13).
+            $content->setBlocks(BlockSchemaValidator::normalizeBools($content->getBlocks(), $schemas));
             $validator->useBlueprint($blueprint);
             // A CHANGED document reference must name a document the store lets stand there
             // (media-picker P2b) — the picker is the convenience, this is the gate.
@@ -308,11 +392,17 @@ class ContentController extends BackendAbstractController
                 $this->em()->persist($content);
                 $this->em()->flush();
             }
-            // The content's group, for every language at once — after the document, so a refused
-            // save writes neither. A NEW document may be a new language of an existing content:
-            // its «ohne Gruppe» (the dialog cannot know the slug in advance) leaves that group as is.
-            if ($groups !== [] && (!$isNew || $group !== '')) {
+            // The content's group and place, for every language at once — after the document, so a
+            // refused save writes neither. A NEW content goes to the END of its card (K15); a new
+            // language of an existing content keeps group and place unless the dialog named another
+            // group (its «ohne Gruppe» — the dialog cannot know the slug in advance — leaves them).
+            // A changed group moves the content to the end of the new card.
+            $moved = false;
+            if ($isNew) {
+                $groupService->add($content->getSlug(), $group);
+            } elseif ($groups !== [] && $groupService->of($content->getSlug()) !== $group) {
                 $groupService->set($content->getSlug(), $group);
+                $moved = true;
             }
 
             $flash = $isNew
@@ -324,9 +414,19 @@ class ContentController extends BackendAbstractController
                 // A variant save: the list shows no variant's title or blocks — nothing to refresh.
                 return $this->fetch()->setStatus('success')->addCommand('close-modal');
             }
-            // A new content or a live save: the list reloads its region (2026-12-09) — the row's
-            // place follows its title and group, a live save adds a version to the row's count.
-            return $this->refreshList($this->fetch()->setStatus('success')->addCommand('close-modal'));
+            $response = $this->fetch()->setStatus('success')->addCommand('close-modal');
+            $entry    = ($isNew || $moved) ? null : $this->entry($content->getSlug(), $content->getLanguage());
+            if ($entry === null) {
+                // A new content or a group change: a row enters or changes its card — the cards reload.
+                return $this->refreshList($response);
+            }
+            // A live save in place (K16): the row keeps its place (the card's own order, not the
+            // title), so only the row is drawn anew — the focus goes back to its title.
+            $state = $this->cardsState();
+
+            return $response
+                ->replaceRow('content', $entry->id(), $this->rowHtml($entry, $state))
+                ->addCommand('focus', ['target' => '[id="' . ContentCards::ID . '-open-' . $entry->slug . '"]']);
         }
 
         $entityCsrf = !$isNew ? DI::getCsrfService()->generateEntityToken('content', $origKey) : '';
@@ -450,6 +550,8 @@ class ContentController extends BackendAbstractController
                 $content->getBlocks(),
                 $schemas
             ));
+            // A bool field is stored as a bool, whatever type the post gave it (Rule 7; FW-13).
+            $content->setBlocks(BlockSchemaValidator::normalizeBools($content->getBlocks(), $schemas));
             $validator->useBlueprint($blueprint);
             $validator->useDocuments($extensions->documents(), $storedBlocks);
 
@@ -584,10 +686,11 @@ class ContentController extends BackendAbstractController
     /**
      * The ⋮ context menu (owner 2026-12-09, board «Inhalte» 5a). Two callers:
      *
-     *   - a LIST row (`variant` empty): the content in its language — «Bearbeiten», «Versionen (n) …»
+     *   - a CARD row (`variant` empty): the content in its language — «Bearbeiten», «Versionen (n) …»
      *     (the window), «Variante anlegen», per open variant «Variante … bearbeiten», «Vorschau der
-     *     Variante öffnen», «Satz … veröffentlichen …» and (ADMIN) «Variante … löschen …»; «Löschen …»
-     *     (ADMIN) — what the variant rows of the list offered until 2026-12-09 moved in here;
+     *     Variante öffnen», «Satz … veröffentlichen …» and (ADMIN) «Variante … löschen …»; «Nach oben»
+     *     / «Nach unten» (2026-12-10, K5 — not on the first / last row, not during a search; the
+     *     row's URL carries the list state); «Löschen …» (ADMIN);
      *   - a VERSION row of the window «Versionen» (`variant` = the version key): «Vorschau öffnen»,
      *     «Wiederherstellen …», «Löschen …» (ADMIN) — as the version rows of the list offered.
      */
@@ -615,10 +718,16 @@ class ContentController extends BackendAbstractController
             foreach ($entry->variants as $open) {
                 $previews[$open->getVariant()] = $this->previewUrl($open);
             }
+            // «Nach oben» / «Nach unten» (K5): the shown neighbours in the card, none during a search.
+            $state       = $this->cardsState();
+            [$up, $down] = ContentCards::neighbours($this->cards($entry->language, $state), $state, $entry->slug);
             $response = $this->html([
                 'row'       => $entry,
                 'previews'  => $previews,
                 'canDelete' => $this->canDelete(),
+                'moves'     => ['up' => $up, 'down' => $down],
+                'moveUrl'   => $this->moveUrl($state),
+                'listQuery' => $state->query(),
             ]);
         }
         $this->layoutManager->addPartials('actions', 'Content/ContentController', self::NAMESPACE);
@@ -671,6 +780,83 @@ class ContentController extends BackendAbstractController
         return $response;
     }
 
+    /**
+     * Moves a content inside its card (owner 2026-12-10, board «Inhalte-Karten» K5, K6, K13) — the
+     * grip's drag or Alt+↑/↓ (core.js «rows», `data-rows-post`) and ⋮ «Nach oben» / «Nach unten»
+     * post here. Body `{key, to, place}`: put content `key` directly `before` / `after` content `to`
+     * (by neighbour, not by index — a filter may hide rows); `focus: 'menu'` from the ⋮ entries.
+     *
+     * The server checks every move (Rule 7): both slugs are well formed and exist in the editing
+     * language, both stand in the SAME card (a group changes only in the dialog, K6), no search runs
+     * (the list state rides on the URL; the gaps would falsify the order). Access: EDITOR, like
+     * editing a content (controllerRole); CSRF: the global fetch check. The order is ONE per website
+     * (K13): the card's full order over every language ({@see ContentCards::fullOrder()}) is
+     * rewritten 1…n ({@see ContentGroupService::reorder()}). Answers with the card drawn anew
+     * (`replace-html`) — the focus comes back to the grip or ⋮ by id; a refusal changes nothing and
+     * core.js puts the dragged row back.
+     */
+    #[Fetch, HttpMethod('POST')]
+    protected function moveAction(): FetchResponse
+    {
+        $body  = DI::getRequest()->getJsonBody();
+        $key   = is_string($body['key'] ?? null) ? $body['key'] : '';
+        $to    = is_string($body['to'] ?? null) ? $body['to'] : '';
+        $place = is_string($body['place'] ?? null) ? $body['place'] : '';
+        if (preg_match(ContentListing::SLUG_PATTERN, $key) !== 1 || preg_match(ContentListing::SLUG_PATTERN, $to) !== 1
+            || !in_array($place, [ManualOrder::BEFORE, ManualOrder::AFTER], true)) {
+            return $this->fetchError('Verschieben nicht möglich');
+        }
+        $state = $this->cardsState();
+        if ($state->isActive()) {
+            return $this->fetchError('Während einer Suche wird nicht verschoben — erst «Zurücksetzen».');
+        }
+
+        $language     = $this->contentEditLanguage();
+        $service      = ContentGroupService::create();
+        $groups       = $this->contentGroups();
+        $groupsBySlug = $service->all();
+        $documents    = $this->repo()->findAll();
+        $bySlug       = [];
+        foreach (ContentListing::entries($documents, $language, $groupsBySlug) as $entry) {
+            $bySlug[$entry->slug] = $entry;
+        }
+        if (!isset($bySlug[$key], $bySlug[$to])) {
+            return $this->fetchError('Inhalt nicht gefunden');
+        }
+        $card = ContentCards::cardKey($bySlug[$key], $groups);
+        if (ContentCards::cardKey($bySlug[$to], $groups) !== $card) {
+            return $this->fetchError('Die Gruppe wechselt nur im Dialog «Bearbeiten».');
+        }
+
+        // The card's members: its contents in this language, and its slugs that exist only in others.
+        $members = array_values(array_filter($bySlug, static fn(ContentEntry $e): bool => ContentCards::cardKey($e, $groups) === $card));
+        $others  = [];
+        foreach ($documents as $document) {
+            $slug  = $document->getSlug();
+            $group = $groupsBySlug[$slug] ?? '';
+            if (!isset($bySlug[$slug]) && ($group !== '' && isset($groups[$group]) ? $group : CardList::NO_GROUP) === $card) {
+                $others[] = $slug;
+            }
+        }
+        $order = ManualOrder::move(ContentCards::fullOrder($members, $others, $service->positions()), $key, $to, $place);
+        if ($order === null) {
+            return $this->fetchError('Verschieben nicht möglich');
+        }
+        $service->reorder(ContentCards::groupOf($card), $order);
+
+        $response = $this->fetch()->setStatus('success');
+        $html     = $this->cardHtml($card, $state, $language);
+        if ($html !== null) {
+            $response->addCommand('replace-html', ['target' => CardList::target(ContentCards::ID, $card), 'html' => $html]);
+        }
+        if (($body['focus'] ?? null) === 'menu') {
+            // ⋮ «Nach oben» / «Nach unten»: on with the same ⋮ (move again with Enter and the arrows).
+            $response->addCommand('focus', ['target' => '[id="' . ContentCards::ID . '-menu-' . $key . '"]']);
+        }
+
+        return $response;
+    }
+
     #[Fetch, HttpMethod('POST')]
     protected function removeAction(): FetchResponse
     {
@@ -703,9 +889,9 @@ class ContentController extends BackendAbstractController
         }
 
         // A version leaves the window «Versionen» (its row there is `content:<slug.lang.v-…>`); the
-        // list reloads its region in every case — the row's version count, its variant, or the row
-        // itself (a live copy's variants and versions are files of their own and stay; a content
-        // left with only those keeps its row, without a switch).
+        // cards reload their region in every case — the row's variant sign, or the row itself (a
+        // live copy's variants and versions are files of their own and stay; a content left with
+        // only those keeps its row, without a switch).
         $what = $content->isLive() ? 'Inhalt' : ($content->isVersion() ? 'Version von' : 'Variante ' . $content->getVariant() . ' von');
         $this->messageService->pushFlash('success', $what . ' «' . $content->getSlug() . '» gelöscht');
         $response = $this->fetch()->setStatus('success');
@@ -722,8 +908,7 @@ class ContentController extends BackendAbstractController
      * leaves a version (ADR-045: every live save); a version itself is not switched.
      * The switch posts its new state (`value`); a state it already has writes nothing.
      * The live row answers in place with its own partial (FETCH-ROW-001): muted and struck
-     * through under «Alle», still in view under «Aktive» until the next load — its version
-     * count grows by the one this write kept.
+     * through under «Alle», still in view under «Aktive» until the next load.
      */
     #[Fetch, HttpMethod('POST')]
     protected function toggleActiveAction(): FetchResponse
@@ -751,7 +936,7 @@ class ContentController extends BackendAbstractController
         $response = $this->fetch()->setStatus('success');
         $entry    = $content->isLive() ? $this->entry($content->getSlug(), $content->getLanguage()) : null;
 
-        return $entry !== null ? $response->replaceRow('content', $entry->id(), $this->rowHtml($entry)) : $response;
+        return $entry !== null ? $response->replaceRow('content', $entry->id(), $this->rowHtml($entry, $this->cardsState())) : $response;
     }
 
     /**
@@ -796,12 +981,17 @@ class ContentController extends BackendAbstractController
                 return $this->fetchError($e->getMessage());
             }
 
-            // The row's «Variante» names the new key (and its ⋮ offers it): the list reloads its region.
+            // The row's sign «Variante» names the new key (its ⋮ is fetched fresh): only the row (K16).
             $this->messageService->pushFlash(
                 'success',
                 'Variante «' . $variant->getVariant() . '» von «' . $content->getSlug() . '» angelegt'
             );
-            return $this->refreshList($this->fetch()->setStatus('success')->addCommand('close-modal'));
+            $response = $this->fetch()->setStatus('success')->addCommand('close-modal');
+            $entry    = $this->entry($content->getSlug(), $content->getLanguage());
+
+            return $entry !== null
+                ? $response->replaceRow('content', $entry->id(), $this->rowHtml($entry, $this->cardsState()))
+                : $this->refreshList($response);
         }
 
         $this->help->attach('Content/ContentController/createVariant.help', self::NAMESPACE, [], 'Hilfe: Variante');

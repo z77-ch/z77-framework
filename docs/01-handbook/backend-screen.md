@@ -113,7 +113,7 @@ often?* That is the action cell. The target table of the existing areas is in
 
 | Kind | Use | Never |
 |---|---|---|
-| Create | `be-btn--primary` + «+» — action cell only | in the toolbar or at the end of a list |
+| Create | `be-btn--primary` + «+» — action cell only; besides it, a card of a card list may carry the dashboard tile's «+» (`.be-tile__new`) with its group preset (owner 2026-12-10, K10 — §4 «the card list») | in the toolbar or at the end of a list |
 | Confirm | `be-btn--confirm` (green) — something is written | for navigation or «open» |
 | Secondary | `be-btn--ghost` (surface + border): Drucken, Neuer Ordner | bare text buttons |
 | Danger | `be-btn--danger`, red border, label ends with «…» (a confirmation follows) | filled red |
@@ -182,6 +182,18 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   the standard list, `TreeSearch` — listing.md). Decided by the owner the same day: the tax codes
   are no hierarchy (no parent) and become a standard list in a later job (vat.md); the navigation
   stays as it is for now and gets its own board later (navigation.md).
+  **A named exception — the card list** (owner 2026-12-10, board «Inhalte-Karten» K2; first user
+  Webseiten › Inhalte, content.md «The content cards»): where a screen is READ as groups and
+  ordered BY HAND (the website's order: the start page first, the AGB last, the shop as one
+  block), its entries stand as ONE CARD PER GROUP in the dashboard tile's look (`.be-tile`,
+  band, «+» `.be-tile__new` with the group preset, a fold arrow remembered per user), each card a
+  small standard-list table — the shared block `partials/cardList` (listing.md «The card list»).
+  What it keeps: the leading cells of rule 5 with the GRIP ⠿ before them (below), the ⋮ context
+  menu, the column search (rules 2–4) — ONE search over all cards from a card's column head,
+  cards without hits stand with «0»; the toolbar filters (rule 6). What it drops: rule 1 (cards,
+  not one table), the column sort (the own order IS the sort), «Spalten» (rule 7 — «an area
+  that is not a table of columns»), paging. Its cards follow the config order; a row moves only
+  inside its card (the group changes in the dialog); no ordering during a search.
   1. A list is ALWAYS shown in columns — the standard list below. **A date is a column, not a
      group heading** (owner 2026-12-08, on the dunning runs: «wann gemahnt wurde ist eigentlich ein
      spalten datum und keine überschrift») — group headings break sorting, column search and paging
@@ -197,7 +209,10 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      contact, owner 2026-12-08: closing returns to the exact place, a save refills only the row);
      SEVERAL actions → the ⋮ context menu instead. **The count is per ROW** (owner 2026-12-08): in
      a list whose rows differ, a row with several actions shows the ⋮ and a row with one shows its
-     state icon — in the same leading cell. Then the data columns.
+     state icon — in the same leading cell. Then the data columns. **(0) The grip ⠿** comes
+     before (a) where the list has an order of its own — today only the card list (owner
+     2026-12-10, K5): drag, Alt+↑ / Alt+↓, and the ⋮ «Nach oben» / «Nach unten» as the way without
+     a mouse; no grip during a search and on a phone (and then no empty slot).
   6. **Filters vs. tabs.** A FILTER narrows which entries are shown without being a column
      (active state, group, role …); it stands in the toolbar — up to THREE filters as single
      selects side by side («Aktive ▾», «Gruppe ▾», «Rolle ▾»; a long tree through the tree picker),
@@ -220,7 +235,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      still drops to its essentials. «Standard wiederherstellen» returns to the default set. Hiding
      a column ends its search and its sort — a filter is never hidden. Exceptions, each named in
      its topic doc: an area that is not a table of columns (the Drive, the contact's address
-     cards); a picker or a list inside a dialog (customer picker, article picker); a list with
+     cards, the card list of Webseiten › Inhalte); a picker or a list inside a dialog (customer picker, article picker); a list with
      fewer than three choosable columns (address types); a hierarchy, shown as the hub tree (the
      exception by kind above). A list with a print or PDF of its rows keeps «Spalten» like any
      other (the journal report, owner 2026-12-08) — the paper prints its own fixed column set
@@ -387,7 +402,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 2. Navigation seed (area, groups, leaves; master data under Stammdaten).
 3. Per entry: the action cell (§2) — or deliberately empty; rail-top selection if a choice holds for the whole area.
 4. Toolbar: tabs first, tools after, nothing primary.
-5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; settled items in their own LAST tab, never a mixed «Alle»; «Spalten» in the header (the user's columns, rule 7 — per the stages of the list-columns plan); every row icon at the START of the row, none trailing; a date is a column, never a group heading; a hierarchy stays the hub tree; a picker as in §4 «A picker».
+5. Lists as standard lists following the table rule (§4): columns, column search, no search field; leading cells selection · switch «Aktiv» · row action (one action → its icon, opens the window — or the row's modal dialog where the area's topic doc says so, the contact, owner 2026-12-08; several → ⋮ context menu, `data-menu-open`); filters in the toolbar (≤ 3 single selects, from 4 a «Filter» panel; «Aktive» as the start of the active-state filter), view tabs only when columns or actions change; settled items in their own LAST tab, never a mixed «Alle»; «Spalten» in the header (the user's columns, rule 7 — per the stages of the list-columns plan); every row icon at the START of the row, none trailing; a date is a column, never a group heading; a hierarchy stays the hub tree; a picker as in §4 «A picker»; entries ordered by hand in groups as the card list (§4, named in the topic doc).
 6. Selection-bound actions in a bar above the list; pending steps announced at the top (`partials/listStep` when the step is done elsewhere); no section title that repeats the active tab.
 7. Forms: save in the action cell; long forms as radio tabs; no mode select (§3); a save form in a window or dialog carries `data-dirty="clean"` (§4); no closing button in a dialog with a field.
 8. Help with field sections where a field needs explaining — it is also the KI-Assistent's knowledge (ADR-055).
