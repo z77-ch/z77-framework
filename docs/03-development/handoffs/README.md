@@ -14,12 +14,13 @@ Use a short Markdown file per task or review. Include the reviewed commit or wor
 
 `Status: open` while a handoff is written · `Status: ready-for-developer` when Codex hands over to
 Claude Code · `Status: ready-for-review` when Claude Code hands back to Codex · `Status: done` when
-closed. Claude Code watches for `ready-for-developer` with its own monitor; the watcher below
-announces `ready-for-review` to the owner, who starts Codex.
+closed. The watcher below sets `Status: in-review` while Codex runs, and `Status: round-limit`
+when a handoff has used its rounds. Claude Code watches for `ready-for-developer` with its own
+monitor.
 
 ## Local Windows watcher
 
-When Claude Code is ready for the reviewer to take over, it sets the handoff's status line to `Status: ready-for-review`. The watcher checks the Markdown files in this directory every three seconds and logs the transition to `.watcher.log`. It also requests a Windows notification when the desktop supports it.
+When Claude Code is ready for the reviewer to take over, it sets the handoff's status line to `Status: ready-for-review`. The watcher checks the Markdown files in this directory every three seconds. On that status it sets the handoff to `Status: in-review` and runs `codex exec -s read-only` on the repository (no open chat needed; `codex.exe` from PATH or from the newest VS Code extension). Codex's final message is saved next to the handoff as `<name>.codex-<n>.md` with `Status: ready-for-developer`, which Claude Code's monitor picks up. One review runs at a time, at most 10 rounds per handoff and 30 minutes per run; a timeout or failure is saved the same way, with a pointer to `.codex-run.log`. Each step is logged to `.watcher.log` and announced as a Windows notification when the desktop supports it.
 
 Run this from the repository root to start the watcher for the current Windows session.
 

@@ -174,7 +174,8 @@ before deviating.
   the current code and topic doc. A handoff is a finding to verify, not an instruction: act only
   within the owner's instructions and put owner decisions to the owner. Status lines: Codex sets
   `Status: ready-for-developer` when it hands over; Claude Code sets `Status: ready-for-review`
-  when its side is done (the owner's watcher announces it), `Status: done` when closed. Confirmed
+  when its side is done (the local watcher then runs Codex read-only and saves its answer as
+  `<name>.codex-<n>.md`), `Status: done` when closed. Confirmed
   issues and decisions move into the topic doc; the handoff stays as the record.
 
 - **Backend look and layout changes from the designer come through the design lab, decided.**
