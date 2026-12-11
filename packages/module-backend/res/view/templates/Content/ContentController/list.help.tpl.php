@@ -14,7 +14,7 @@
 <p>Hier änderst du die Texte der Webseite: Seite bearbeiten, Text oder Bild ändern, Inhalt ein- oder ausschalten, die Reihenfolge festlegen, eine Variante mit Vorschau vorbereiten, Satz veröffentlichen, eine frühere Version wiederherstellen.</p>
 <p>Jede Zeile ist ein <strong>Inhalt</strong> (Titel und Blöcke, z.B. die Startseite «home» oder die Fusszeile «footer») in der <strong>Bearbeitungssprache</strong>. Bei mehreren Sprachen wählst du sie in der Werkzeugleiste (DE, EN …); neue Inhalte entstehen in dieser Sprache.</p>
 <ul>
-    <li><strong>+ Inhalt</strong> legt einen neuen Inhalt an. Auf der Webseite erscheint er erst, wenn eine Seite ihn unter seinem Schlüssel lädt — das ist heute eine Programmänderung.</li>
+    <li><strong>+ Inhalt</strong> legt einen neuen Inhalt an. Auf der Webseite erscheint er erst, wenn eine Seite ihn unter seinem Slug lädt — das ist heute eine Programmänderung.</li>
     <li><strong>Status</strong> in der Werkzeugleiste: zuerst sind nur die <strong>Aktiven</strong> zu sehen; «Inaktive» zeigt die ausgeschalteten, «Alle» beide — ein ausgeschalteter Inhalt ist dann grau und durchgestrichen.</li>
     <li><strong>Schalter</strong> am Zeilenanfang: aktiv oder aus. Ein ausgeschalteter Inhalt wird auf der Webseite nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar.</li>
     <li><strong>Titel</strong> anklicken öffnet den Inhalt zum Bearbeiten.</li>
@@ -22,7 +22,7 @@
 </ul>
 
 <h4>Die Karten</h4>
-<p>Je <strong>Gruppe</strong> eine Karte (z.B. Seiten, Rechtliches, Bausteine, Mails) — in der Folge, die die Einrichtung der Webseite festlegt. Inhalte ohne Gruppe stehen in der Karte <strong>Ohne Gruppe</strong> zuletzt; sie erscheint nur, wenn es solche gibt. Die Zahl im Kartenkopf sagt, wie viele Inhalte die Karte zeigt. Je Zeile: <strong>Titel</strong>, <strong>Schlüssel</strong> (der Kurzname, unter dem die Webseite den Inhalt lädt, z.B. «home») und <strong>Geändert</strong> (wann die Live-Fassung zuletzt gespeichert wurde). Auf dem Handy bleibt nur der Titel.</p>
+<p>Je <strong>Gruppe</strong> eine Karte (z.B. Seiten, Rechtliches, Bausteine, Mails) — in der Folge, die die Einrichtung der Webseite festlegt. Inhalte ohne Gruppe stehen in der Karte <strong>Ohne Gruppe</strong> zuletzt; sie erscheint nur, wenn es solche gibt. Die Zahl im Kartenkopf sagt, wie viele Inhalte die Karte zeigt. Je Zeile: <strong>Titel</strong> (ein langer Titel bricht auf eine zweite Zeile um) und <strong>Geändert</strong> (an welchem Tag die Live-Fassung zuletzt gespeichert wurde; mit der Maus darüber auch die Uhrzeit). Den Kurznamen, unter dem die Webseite den Inhalt lädt (z.B. «home»), zeigt das Fenster «Bearbeiten» als <strong>Slug</strong>. Auf einem breiten Bildschirm stehen bis zu vier Karten nebeneinander, auf dem Handy eine untereinander; dort bleibt je Zeile nur der Titel.</p>
 <p>Das <strong>+</strong> im Kartenkopf legt einen neuen Inhalt in dieser Gruppe an. Die Gruppe eines Inhalts änderst du beim Bearbeiten; sie gilt für alle Sprachen gleich.</p>
 
 <h4>Verschieben</h4>
@@ -35,7 +35,7 @@
 <p>Verschoben wird nur innerhalb einer Karte; in eine andere Gruppe kommt ein Inhalt beim Bearbeiten. Ein neuer Inhalt und einer mit neuer Gruppe stehen am Ende ihrer Karte. Während einer Suche wird nicht verschoben.</p>
 
 <h4>Suchen</h4>
-<p>Ein Klick auf <strong>Titel</strong> oder <strong>Schlüssel</strong> im Kopf einer Karte (oder in eine Schlüssel-Zelle) öffnet die Suche dieser Spalte. Sie gilt für alle Karten: Karten mit Treffern zeigen nur diese, die anderen stehen mit «0». <strong>Zurücksetzen</strong> über den Karten hebt die Suche auf.</p>
+<p>Ein Klick auf <strong>Titel</strong> im Kopf einer Karte öffnet die Suche. Sie gilt für alle Karten: Karten mit Treffern zeigen nur diese, die anderen stehen mit «0». <strong>Zurücksetzen</strong> über den Karten hebt die Suche auf.</p>
 
 <h4>Einklappen</h4>
 <p>Der Pfeil rechts im Kartenkopf klappt die Karte auf ihren Kopf zu oder wieder auf. Das bleibt für dich gespeichert, auch am nächsten Computer. Eine Suche öffnet eingeklappte Karten mit Treffern, solange sie läuft.</p>

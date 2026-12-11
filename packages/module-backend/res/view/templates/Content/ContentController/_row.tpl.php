@@ -16,10 +16,12 @@
  *   - ⋮ opens the row's CONTEXT MENU (`data-menu-open` → `actions`: «Bearbeiten», «Versionen (n) …»,
  *     «Variante anlegen», the open variants' entries, «Nach oben» / «Nach unten», «Löschen …»).
  *
- * Then the data (K3): «Titel» — a button that opens «Bearbeiten» (K4, a second trigger of the ⋮
- * entry; plain text without a live copy), struck through when inactive under «Alle»
- * (LIST-INACTIVE-STRIKE-001), with the sign «Variante» while one is open (the keys as its title);
- * «Schlüssel» (a `<label for>` of the slug search, K7); «Geändert» (the live copy's last save).
+ * Then the data (K3, changed 2026-12-11 by the owner): «Titel» — a button that opens «Bearbeiten»
+ * (K4, a second trigger of the ⋮ entry; plain text without a live copy; a long title wraps), struck
+ * through when inactive under «Alle» (LIST-INACTIVE-STRIKE-001), with the sign «Variante» while one
+ * is open (the keys as its title); «Geändert» (the live copy's last save: the DATE, on one line —
+ * date and time in its `title`, owner 2026-12-11, so four cards fit side by side). No
+ * «Schlüssel» cell: the slug stays the row's key (`data-row-key`, the ids) and shows in the dialog.
  * The row's URLs carry the list's state (`$listQuery` — the filter, a search) so the answers of the
  * menu, the dialog and the switch render the row as the cards show it.
  *
@@ -37,6 +39,7 @@ $active    = $entry->isActive();
 $title     = $entry->title();
 $variants  = $entry->variantKeys();
 $changed   = ContentListing::when($entry->changedAt());
+$day       = ContentListing::day($entry->changedAt());
 $query     = $entry->query() . ($listQuery !== '' ? '&' . $listQuery : '');
 $base      = '/backend/content/content/';
 ?>
@@ -56,7 +59,6 @@ $base      = '/backend/content/content/';
                         </span>
                         <span class="be-list__cell"><button type="button" class="be-tree__menu" id="<?= e($definition->id . '-menu-' . $entry->slug) ?>" title="Aktionen" aria-label="<?= e('Aktionen — «' . $title . '»') ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($query) ?>">⋮</button></span>
                         <span class="be-list__cell be-list__cell--name" data-field="name"><?php if ($live !== null): ?><button type="button" class="be-cards__open" id="<?= e($definition->id . '-open-' . $entry->slug) ?>" data-fetch-get="<?= e($base . 'edit?' . $query) ?>" title="Bearbeiten"><?= e($title) ?></button><?php else: ?><?= e($title) ?><?php endif; ?><?php if ($variants !== []): ?> <span class="badge be-cards__variant" title="<?= e('Offene Variante: ' . implode(', ', $variants)) ?>">Variante</span><?php endif; ?></span>
-                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_slug')) ?>" data-priority="2" data-field="slug"><?= e($entry->slug) ?></label>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2" data-field="changed"><?= $changed !== '' ? e($changed) : raw('<span class="be-list__cell--muted">—</span>') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2" data-field="changed"<?= $changed !== '' ? ' title="' . e($changed) . '"' : '' ?>><?= $day !== '' ? e($day) : raw('<span class="be-list__cell--muted">—</span>') ?></span>
                     </div>
                 </div>

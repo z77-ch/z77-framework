@@ -152,6 +152,12 @@ final class ContentListing
         }
     }
 
+    /** «22.09.2026» — the date of {@see when()} alone (the content cards' «Geändert», owner 2026-12-11); '' likewise. */
+    public static function day(string $iso): string
+    {
+        return substr(self::when($iso), 0, 10);
+    }
+
     /**
      * When a version's state was saved: its stamp, else (archived before ADR-045 stamped
      * documents) the archiving time its key carries; '' when neither is readable.

@@ -12,7 +12,7 @@
 //                                while it holds the keyboard focus
 //     .be-cards__table           a card's table; `--grip` while it can be ordered
 //     .be-cards__grip-cell       the grip's cell (`partials/cardGrip`) — the FIRST leading cell (K5)
-//     .be-cards__open            the title as a button: opens «Bearbeiten» (K4)
+//     .be-cards__open            the title as a button: opens «Bearbeiten» (K4); a long title wraps
 //     .be-cards__variant         the sign «Variante» after the title (an open variant, K3)
 //
 // Dragging (core.js «rows», `data-rows-post`): the dragged row is lifted on the accent with a line
@@ -45,6 +45,14 @@
     height: 1.6rem;
 }
 
+// A long title WRAPS onto a second line instead of ending in «…» (owner 2026-12-11): a card is
+// narrow, and a cut title hides what tells two contents apart. Only the title — «Geändert» stays
+// on one line (`.be-list__cell`'s nowrap). A single over-long word breaks too.
+.be-cards__table .be-list__cell--name {
+    white-space:   normal;
+    overflow-wrap: anywhere;
+}
+
 // The title opens the dialog: a button that reads as the title, underlined on hover and focus.
 .be-cards__open {
     max-width:     100%;
@@ -54,9 +62,8 @@
     color:         inherit;
     font:          inherit;
     text-align:    left;
-    overflow:      hidden;
-    text-overflow: ellipsis;
-    white-space:   nowrap;
+    white-space:   normal;
+    overflow-wrap: anywhere;
     cursor:        pointer;
 
     &:hover, &:focus-visible { text-decoration: underline; text-underline-offset: .15em; }
@@ -76,8 +83,38 @@
 
 .be-cards__table[aria-busy="true"] .be-cards__grip { cursor: progress; }
 
-// A phone-wide card (the frame is the container): no grip, no track for it — the xs track list
-// of `CardList::style()` has none.
-@container (max-width: 28rem) {
+// ── The card table's ONE narrow stage: the phone (owner 2026-12-11) ──
+// A card table does NOT take the list's drop stages (`.be-list__table--drop`: 40rem drops
+// priority 3, 28rem is the phone). Four cards side by side make a card 22.75rem and up — its
+// table (the frame: the card less its padding, plus the row bleed) 21.125rem and up — so the
+// shared 28rem stage would strip the grip and «Geändert» from every card on a desktop. A card table
+// keeps all its columns down to its own phone stage, which comes:
+//   - when the frame (the container) is 21rem or less — a card narrower than the grid's minimum,
+//     i.e. a pane narrower than one card (`min(100%, …)` in `_overview.scss`);
+//   - on a phone-wide screen (< 768px, the backend's phone breakpoint) whatever the card's width —
+//     a 414px phone gives a card of ~22rem, which the container rule alone would leave its grip.
+// There: the xs track list of `CardList::style()` (no grip track), priority 2 and 3 hidden, no grip
+// cell. The other lists keep their stages unchanged. `.be-list__table.be-cards__table` outranks
+// `.be-list__table`, which sets `--be-list-tracks` from the full track list.
+@mixin card-phone-stage {
+    .be-list__table.be-cards__table {
+        --be-list-tracks:
+            var(--be-list-disclose,)
+            var(--be-list-select,)
+            var(--be-list-state,)
+            var(--be-list-menu,)
+            var(--be-list-cols-xs, var(--be-list-cols-sm, var(--be-list-cols, minmax(0, 1fr))))
+            var(--be-list-actions,);
+    }
+
+    .be-cards__table :is(.be-list__col, .be-list__cell):is([data-priority="2"], [data-priority="3"]),
     .be-cards__table .be-cards__grip-cell { display: none; }
+}
+
+@container (max-width: 21rem) {
+    @include card-phone-stage;
+}
+
+@media (max-width: 767.98px) {
+    @include card-phone-stage;
 }

@@ -20,11 +20,13 @@ use Z77\Shared\Listing\Parsers;
  *   - inside a card the contents' own order (K13: one per website, kept per slug next to the group,
  *     `ContentGroup::$position`): those without a position first by Titel ↑, then by position
  *     ({@see ManualOrder::sort()}) — no column sort (K8);
- *   - the columns (K3): «Aktiv» · ⋮ lead (the grip ⠿ before them while the card can be ordered,
- *     K5); Titel (fixed — a click opens «Bearbeiten», K4; a «Variante» sign when one is open) ·
- *     Schlüssel · Geändert. No «Spalten» (K9), no paging;
- *   - ONE search over every card from a card's column head (Titel / Schlüssel, K7): the cards
- *     with hits show them, the others fold to «0»; no ordering during a search;
+ *   - the columns (K3, changed 2026-12-11 by the owner): «Aktiv» · ⋮ lead (the grip ⠿ before them
+ *     while the card can be ordered, K5); Titel (fixed — a click opens «Bearbeiten», K4; a
+ *     «Variante» sign when one is open; a long title wraps) · Geändert. No «Schlüssel»: the slug
+ *     means nothing to an editor — it stays the row's key and shows, locked, in the dialog. No
+ *     «Spalten» (K9), no paging;
+ *   - ONE search over every card from a card's column head «Titel» (K7): the cards with hits show
+ *     them, the others fold to «0»; no ordering during a search;
  *   - the toolbar filter «Status: Aktive ▾» (`active`, table rule 6) stays, before the search.
  */
 final class ContentCards
@@ -48,12 +50,17 @@ final class ContentCards
     public static function definition(): ListDefinition
     {
         return new ListDefinition(self::ID, [
-            Column::plain('Aktiv', '3.5rem'),
+            // The widths are measured (the shipped fonts, 1rem): four cards of 22.75rem side by side
+            // (owner 2026-12-11) leave a table of 21.125rem; these tracks take 21.1rem. A subgrid
+            // row's gap (.6rem) and padding (.5rem) lie INSIDE the tracks. «Aktiv» 3.25rem: its head
+            // is 2.49rem + the two half gaps.
+            Column::plain('Aktiv', '3.25rem'),
             Column::slot('Aktionen', '1.6rem'),
             // `order` is no sort a head offers (K8) — a ListDefinition names one; it is the cards' own order.
-            Column::search('f_title', 'Titel', 'minmax(9rem, 2fr)', 'order', Parsers::text(), fixed: true),
-            Column::search('f_slug', 'Schlüssel', 'minmax(6rem, 1fr)', null, Parsers::text(), priority: '2'),
-            Column::plain('Geändert', '8.5rem', priority: '2', id: 'changed'),
+            Column::search('f_title', 'Titel', 'minmax(7.75rem, 2fr)', 'order', Parsers::text(), fixed: true),
+            // 7rem: the date «09.12.2026» is 10 mono characters = 6rem, + the half gap and the row's
+            // padding of the last track; the time stands in the cell's title.
+            Column::plain('Geändert', '7rem', priority: '2', id: 'changed'),
         ], 'order', self::PAGE, ['active' => array_keys(self::ACTIVE_FILTER)]);
     }
 
@@ -95,7 +102,6 @@ final class ContentCards
     {
         $active = $state->extra('active');
         $title  = self::needle($state->parsed('f_title'));
-        $slug   = self::needle($state->parsed('f_slug'));
 
         $shown = array_values(array_filter($entries, static fn(ContentEntry $e): bool => match ($active) {
             'inactive' => !$e->isActive(),
@@ -115,8 +121,7 @@ final class ContentCards
         $cards = [];
         foreach ($byCard as $key => $members) {
             $hits = array_values(array_filter($members, static fn(ContentEntry $e): bool =>
-                ($title === '' || str_contains(mb_strtolower($e->title()), $title))
-                && ($slug === '' || str_contains(mb_strtolower($e->slug), $slug))));
+                $title === '' || str_contains(mb_strtolower($e->title()), $title)));
             $label   = $key === CardList::NO_GROUP ? 'Ohne Gruppe' : $groups[$key];
             $cards[] = [
                 'key'   => (string) $key,

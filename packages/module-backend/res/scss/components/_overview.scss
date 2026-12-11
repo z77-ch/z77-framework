@@ -153,10 +153,17 @@
 
 // ── The tile as a CARD OF A LIST (`partials/cardList`, owner 2026-12-10, board «Inhalte-Karten») ──
 // The same tile and band; what a card list adds (the rows inside: `_card-list.scss`):
-//   .be-overview__tiles--cards   the grid: at most TWO columns, a card never narrower than 36rem
-//                                (Titel · Schlüssel · Geändert need ~560px), one column below; cards
-//                                as high as their content — a stretched list would look as if rows
-//                                were missing (K1)
+//   .be-overview__tiles--cards   the grid: the dashboard's rule — at most FOUR columns (owner
+//                                2026-12-11: four on his pane of ~1580px), 4 → 3 → 2 → 1 by width —
+//                                with a card never narrower than 22.75rem: four fit a grid of 94rem
+//                                (1504px, a pane of ~1536px with the work edge). Its table (the card
+//                                less its padding, plus the row bleed: 22.75rem − 1.625rem =
+//                                21.125rem) holds the content cards' tracks grip · Aktiv · ⋮ · Titel
+//                                · Geändert (21.1rem) and stays above the card table's own phone
+//                                stage at 21rem (`_card-list.scss`). On a pane narrower than one card
+//                                the card takes the pane (`min(100%, …)`) and is a phone card. Cards
+//                                as high as their content, no masonry — a stretched list would look
+//                                as if rows were missing (K1)
 //   .be-tile--list               no hover lift (a card full of controls is no link), the padding
 //                                below moves into the body, so a folded card is its band alone
 //   .be-tile__count              the number of rows beside the title («Seiten 5»)
@@ -165,7 +172,7 @@
 //   .be-tile__fold               the arrow at the band's right end (the checkbox's label)
 //   .be-tile__body               the rows
 .be-overview__tiles--cards {
-    grid-template-columns: repeat(auto-fill, minmax(max(36rem, calc((100% - var(--tile-gap)) / 2)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(22.75rem, calc((100% - 3 * var(--tile-gap)) / 4))), 1fr));
     align-items:           start;
     margin-bottom:         0;
 }

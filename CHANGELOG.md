@@ -459,6 +459,15 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-backend, kernel shared (CSS):** the content cards of Webseiten › Inhalte (owner decision
+  2026-12-11, board «Inhalte-Karten» K1 and K3 changed). The column «Schlüssel» and its search are
+  gone — a row is grip ⠿ · «Aktiv» · ⋮ · Titel · Geändert; the slug stays the row's key and shows,
+  locked, in the dialog («Slug»). Up to FOUR cards side by side, the dashboard's grid (4 → 3 → 2 → 1
+  by width; four from a work pane of ~1536px), a card at least 22.75rem; on a pane narrower than one
+  card the card takes the pane instead of pushing it open. A card table no longer takes the list's
+  drop stages (40rem / 28rem) but its own phone stage (a table of 21rem or less, or a screen below
+  768px): «Aktiv» · ⋮ · Titel, no grip. A long title wraps onto a second line instead of ending in
+  «…»; «Geändert» shows the date only (date and time on hovering it).
 - **module-contact, module-article, module-backend (CSS):** the contact groups and the product
   groups search like a list, as the chart of accounts (owner 2026-12-09, backend-screen.md §4 —
   hierarchies search like a list). Both trees are the tree table of the standard list now (head

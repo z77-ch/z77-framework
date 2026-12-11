@@ -75,8 +75,8 @@ packages/module-backend/res/scss/
 │   ├── _shell-banner.scss  .be-shell-banner — shared Störer band at the top of the shell; users: crawl block (SEO-NOINDEX-001) + missing installation identity (ADR-030)
 │   ├── _subnav.scss        .backend-subnav + .backend-tree-*
 │   ├── _service-panel.scss .backend-service-panel (avatar dropdown)
-│   ├── _overview.scss      .be-overview + .be-tile + .be-pending — the dashboard, ADR-052 (+ own @media responsive); .be-tile--list, .be-tile__fold — the card list's cards (2026-12-10)
-│   ├── _card-list.scss     .be-cards — the rows of a card list: grip, title button, one search over all cards (listing.md «The card list»)
+│   ├── _overview.scss      .be-overview + .be-tile + .be-pending — the dashboard, ADR-052 (+ own @media responsive); .be-tile--list, .be-tile__fold — the card list's cards (2026-12-10; `.be-overview__tiles--cards` the dashboard's grid rule, up to four, a card ≥ 22.75rem — 2026-12-11)
+│   ├── _card-list.scss     .be-cards — the rows of a card list: grip, title button, one search over all cards, the card table's OWN phone stage (21rem container or < 768px; no list drop stages — 2026-12-11) (listing.md «The card list»)
 │   ├── _flash-messages.scss    .flash-messages — flash channel (messages.md)
 │   ├── _popup-messages.scss    .msg-popups — popup message channel (messages.md)
 │   ├── _split-host.scss        host binding: --z77-split-* → --be-* on `.be .z77-split`

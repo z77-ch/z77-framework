@@ -385,12 +385,13 @@ $orphan  = array_values(array_filter($entries, static fn($e) => $e->slug === 'al
 
 $keysOf  = static fn(array $cards): array => array_map(static fn(array $c): string => $c['key'], $cards);
 $rowsOf  = static fn(array $cards): array => array_combine($keysOf($cards), array_map(static fn(array $c): array => array_map(static fn($e) => $e->slug, $c['rows']), $cards));
-check('C1 the card definition (K3, K8, K9): «Aktiv» · ⋮ lead; Titel (fixed, searching) · Schlüssel (searching, priority 2) · Geändert (priority 2); no sort a head offers but the cards\' own order; no paging; the filter `active` starts on «Aktive»; region content-cards-list',
-    array_map(static fn($c) => $c->label, $def->columns()) === ['Aktiv', '', 'Titel', 'Schlüssel', 'Geändert']
+check('C1 the card definition (K3 as changed 2026-12-11, K8, K9): «Aktiv» · ⋮ lead; Titel (fixed, the ONLY search, at least 7.75rem) · Geändert (priority 2, 7rem — the date; four cards side by side); no «Schlüssel»; no sort a head offers but the cards\' own order; no paging; the filter `active` starts on «Aktive»; region content-cards-list',
+    array_map(static fn($c) => $c->label, $def->columns()) === ['Aktiv', '', 'Titel', 'Geändert']
     && $def->sorts() === ['order'] && $def->defaultSort === 'order' && $def->pageSize >= 1000
-    && $def->searchKeys() === ['f_title', 'f_slug'] && $def->columns()[2]->fixed && $def->columns()[3]->priority === '2'
+    && $def->searchKeys() === ['f_title'] && $def->columns()[2]->fixed && $def->columns()[3]->priority === '2' && $def->columns()[3]->width === '7rem' && $def->columns()[2]->width === 'minmax(7.75rem, 2fr)'
     && $def->read([])->extra('active') === 'active' && $def->read(['active' => 'bogus'])->extra('active') === 'active'
-    && $def->region() === 'content-cards-list' && $def->inputId('f_slug') === 'content-cards-f_slug');
+    && $def->read(['f_slug' => 'mail'])->isActive() === false
+    && $def->region() === 'content-cards-list' && $def->inputId('f_title') === 'content-cards-f_title');
 check('C2 groups(): key → label from the config, a key of the stored shape and a label only; a key no longer configured shows as it is',
     $groups === ['mails' => 'Mails', 'legal' => 'Rechtliches', 'pages' => 'Seiten']
     && $L::groupLabel('legal', $groups) === 'Rechtliches' && $L::groupLabel('shop', $groups) === 'shop' && $L::groupLabel('', $groups) === '');
@@ -417,10 +418,10 @@ check('C5 the positions (K13, K15): with positions a card follows them; a conten
     && $rowsOf($K::cards($entries, $def->read(['active' => 'all']), $groups, ['home' => 1, 'kontakt' => 2, 'entwurf' => 3]))['pages'] === ['home', 'kontakt', 'entwurf']);
 $withEmpty = $K::cards($entries, $def->read([]), $L::groups(['blocks' => 'Bausteine', 'mails' => 'Mails', 'legal' => 'Rechtliches', 'pages' => 'Seiten']), []);
 $search    = $K::cards($entries, $def->read(['f_title' => 'START']), $groups, []);
-check('C6 an empty configured group is a card with «0» (K12); «Ohne Gruppe» only when it has contents after the filter; ONE search over all cards — cards without hits keep their head with «0» (K7); «Inaktive» / «Alle»',
+check('C6 an empty configured group is a card with «0» (K12); «Ohne Gruppe» only when it has contents after the filter; ONE search over all cards — cards without hits keep their head with «0» (K7); a slug search is no longer read (2026-12-11); «Inaktive» / «Alle»',
     $keysOf($withEmpty)[0] === 'blocks' && $withEmpty[0]['rows'] === []
     && $rowsOf($search) === ['mails' => [], 'legal' => [], 'pages' => ['home'], '~' => []]
-    && $rowsOf($K::cards($entries, $def->read(['f_slug' => 'mail']), $groups, []))['mails'] === ['bestell-mail']
+    && $rowsOf($K::cards($entries, $def->read(['f_slug' => 'xyz']), $groups, [])) === $rowsOf($rest)
     && $rowsOf($K::cards($entries, $def->read(['active' => 'inactive']), $groups, [])) === ['mails' => [], 'legal' => [], 'pages' => ['entwurf'], '~' => ['alt']]
     && !in_array('~', $keysOf($K::cards(array_values(array_filter($entries, static fn($e) => $e->group() === 'pages')), $def->read([]), $groups, [])), true));
 check('C6b the «+» of a card head (K10): the dialog with the group preset, named «Inhalt in <Gruppe> anlegen»; never in «Ohne Gruppe»',
@@ -436,7 +437,7 @@ check('C6c the ⋮ moves and the full order (K5, K13): the shown neighbours in t
 
 $rowOf = static fn($entry, bool $sortable = true, string $listQuery = '') => (new StubRenderer())->partial('Content/ContentController/_row', ['entry' => $entry, 'definition' => $def, 'sortable' => $sortable, 'listQuery' => $listQuery], 'Z77\\Module\\Backend');
 $homeRow = $rowOf($home);
-check('C7 the card row (K3–K5): data-entity content:<slug>.<lang>, a move row (data-row, data-row-key); the grip ⠿ first (rendered hidden), then «Aktiv» (the live copy\'s switch), then ⋮ (id, a context menu), then the title as a button that opens «Bearbeiten» with the sign «Variante», the slug a `<label for>` of its search, «Geändert»',
+check('C7 the card row (K3–K5, K3 as changed 2026-12-11): data-entity content:<slug>.<lang>, a move row (data-row, data-row-key); the grip ⠿ first (rendered hidden), then «Aktiv» (the live copy\'s switch), then ⋮ (id, a context menu), then the title as a button that opens «Bearbeiten» with the sign «Variante», then «Geändert» as the DATE with date and time in its title (2026-12-11) — no slug cell',
     str_contains($homeRow, '<div class="be-list__item" data-row data-row-key="home" data-entity="content:home.de">')
     && str_contains($homeRow, 'id="content-cards-grip-home" data-row-grip hidden')
     && str_contains($homeRow, 'data-fetch-toggle="/backend/content/content/toggle-active?slug=home&amp;language=de&amp;variant=" checked')
@@ -445,8 +446,8 @@ check('C7 the card row (K3–K5): data-entity content:<slug>.<lang>, a move row 
     && strpos($homeRow, 'data-menu-open') < strpos($homeRow, 'be-cards__open')
     && str_contains($homeRow, '<button type="button" class="be-cards__open" id="content-cards-open-home" data-fetch-get="/backend/content/content/edit?slug=home&amp;language=de&amp;variant=" title="Bearbeiten">Startseite</button>')
     && str_contains($homeRow, '<span class="badge be-cards__variant" title="Offene Variante: herbst-a7f3k2">Variante</span>')
-    && str_contains($homeRow, 'for="content-cards-f_slug" data-priority="2" data-field="slug">home<')
-    && str_contains($homeRow, 'data-field="changed">09.12.2026 18:01<')
+    && !str_contains($homeRow, 'data-field="slug"') && !str_contains($homeRow, 'f_slug') && !str_contains($homeRow, '>home<')
+    && str_contains($homeRow, 'data-field="changed" title="09.12.2026 18:01">09.12.2026<')
     && !str_contains($homeRow, 'data-field="group"') && !str_contains($homeRow, 'data-field="versions"') && !str_contains($homeRow, 'be-list__row--inactive'));
 $orphanRow = $rowOf($orphan, false, 'active=all');
 check('C8 a row during a search has no grip and no move marks (K5); the list state rides on its URLs; a content without a live copy: no switch, the title as text, the row inactive',
@@ -463,7 +464,7 @@ $renderList = static fn(array $cards, $st, string $moveUrl = '/backend/content/c
 $list      = $renderList($rest, $state);
 $searched  = $renderList($search, $def->read(['f_title' => 'START']), '/backend/content/content/move?f_title=START');
 $emptyList = $renderList($K::cards([], $state, $groups, []), $state);
-check('C9 the card list (K1, K9, K11): a fetch region; above the cards the title «Inhalte» with the count, no «Spalten», no «Zurücksetzen» at rest; one card per group in a tile grid (the band, the count, the «+» but not in «Ohne Gruppe», the fold toggle stored per user); a card table orders itself (data-rows-post) and leads with the grip\'s track; one search pop-up per searching column, no search field',
+check('C9 the card list (K1, K9, K11): a fetch region; above the cards the title «Inhalte» with the count, no «Spalten», no «Zurücksetzen» at rest; one card per group in a tile grid (the band, the count, the «+» but not in «Ohne Gruppe», the fold toggle stored per user); a card table orders itself (data-rows-post) and leads with the grip\'s track, without the list\'s drop stages (its own phone stage, 2026-12-11); one search pop-up per searching column, no search field',
     str_contains($list, 'data-fetch-region="content-cards-list"') && !str_contains($list, 'content-cards-columns') && !str_contains($list, 'Zurücksetzen')
     && str_contains($list, '<h2 class="be-list__section-title">Inhalte</h2>') && str_contains($list, 'title="Inhalte">6</span>')
     && str_contains($list, 'class="be-overview__tiles be-overview__tiles--cards"') && substr_count($list, '<section class="be-tile be-tile--list" data-card="content-cards:') === 4
@@ -472,8 +473,9 @@ check('C9 the card list (K1, K9, K11): a fetch region; above the cards the title
     && str_contains($list, 'id="content-cards-fold-pages" aria-controls="content-cards-body-pages" aria-label="«Seiten» aufgeklappt" checked data-fetch-toggle="/backend/system/system/fold-card?list=content-cards&amp;card=pages"')
     && str_contains($list, 'data-fetch-toggle="/backend/system/system/fold-card?list=content-cards&amp;card=%7E"')
     && substr_count($list, 'data-rows="content-cards" data-rows-post="/backend/content/content/move"') === 4
-    && str_contains($list, 'style="--be-list-cols: 1.5rem 3.5rem 1.6rem minmax(9rem, 2fr) minmax(6rem, 1fr) 8.5rem;')
-    && substr_count($list, 'data-entity="content:') === 6 && substr_count($list, 'type="search"') === 2
+    && str_contains($list, 'style="--be-list-cols: 1.5rem 3.25rem 1.6rem minmax(7.75rem, 2fr) 7rem; --be-list-cols-sm: 1.5rem 3.25rem 1.6rem minmax(7.75rem, 2fr) 7rem; --be-list-cols-xs: 3.25rem 1.6rem minmax(7.75rem, 2fr)"')
+    && str_contains($list, 'class="be-list__table be-cards__table be-cards__table--grip"') && !str_contains($list, 'be-list__table--drop')
+    && substr_count($list, 'data-entity="content:') === 6 && substr_count($list, 'type="search"') === 1 && !str_contains($list, 'f_slug') && !str_contains($list, 'Schlüssel')
     && substr_count($list, 'class="be-list__col be-list__find" for="content-cards-f_title"') === 4
     && str_contains($emptyList, 'class="be-list__empty">Kein aktiver Inhalt in dieser Sprache.<'));
 check('C9b during a search (K5, K7): «Zurücksetzen», the count of hits, no ordering (no data-rows, no grip), no fold toggle stored; cards without hits are their head with «0», no table',
