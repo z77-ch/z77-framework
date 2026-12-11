@@ -224,6 +224,30 @@ final class GrossEntryBuilder
     }
 
     /**
+     * An account the USER chooses for a GENERATED posting — the bank's «Geschäftlich buchen …»
+     * contra account: {@see account()}, and not «nur durch Module bebuchbar»
+     * (`Account::$modulePostingOnly`, FIN-MODULE-ONLY-001). The ledger asks that flag of a MANUAL
+     * entry only (`PostingRules::assertManualAllowed()`); a module's generated posting passes. Where
+     * the user names the account, the generated line is his line — without this check it would put a
+     * manual amount onto a collective account (debtor's 1100) past the flag. An account the module
+     * derives itself (the bank's ledger account, a payment method's account) is not asked here.
+     *
+     * @throws GrossEntryRefusedException ACCOUNT with the German reason
+     */
+    public function chosenAccount(string $value): Account
+    {
+        $account = $this->account($value);
+        if ($account->isModulePostingOnly()) {
+            throw new GrossEntryRefusedException(
+                GrossEntryRefusedException::ACCOUNT,
+                '«' . $account->label() . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
+            );
+        }
+
+        return $account;
+    }
+
+    /**
      * min(MAX, max(MIN, PERCENT % of the computed tax)) in the currency of $computed — see
      * {@see TAX_CORRECTION_MAX}. The ONE tolerance for a typed tax against the computed one.
      */

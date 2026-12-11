@@ -57,6 +57,9 @@
  *      only while a form[data-dirty="dirty"] stands in it; clean, a short confirm and a save's
  *      `close-modal` close quietly; a used Esc, a window over the dialog and its own close controls
  *      are not the popup's — against core.js AND core.min.js
+ *   U  addresses from the envelope (Rule 7): a redirect follows http(s) only, absolute or
+ *      relative (no `javascript:` / `data:`, and says so); `load-script` appends a script from
+ *      the page's own origin only — against core.js AND core.min.js
  *
  * What it cannot prove: layout, focus, real event order — those need a browser.
  * Run: node tests/core-js.mjs
@@ -1560,6 +1563,37 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     const kept = ctx._Z77.core.windows.close(win) === false;
     check('Q16 [' + name + '] a dirty window asks the same question as the popup (one wording, dirty.confirmDiscard)',
         kept && asked.length === 1 && asked[0] === QUESTION && typeof ctx._Z77.core.dirty.confirmDiscard === 'function', { kept, asked });
+}
+
+// ── U: addresses from the envelope (Rule 7) ─────────────────────────────────
+console.log('U  redirect and load-script addresses');
+for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
+    const { ctx, document, messages, timers } = makeContext(src);
+    document.head = new El('head');
+    const follow = (url) => {
+        ctx.location.href = 'http://test/page';
+        timers.length = 0;
+        ctx._Z77.core.fetch.handleEnvelope({ redirect: { url } }, '/x');
+        timers.forEach((t) => t.fn());
+        return ctx.location.href;
+    };
+    check('U1 [' + name + '] a relative redirect is followed', follow('/weiter') === '/weiter');
+    check('U2 [' + name + '] an https redirect to another host too', follow('https://pay.example.ch/a') === 'https://pay.example.ch/a');
+    const before = messages.children.length;
+    for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'vbscript:x', '']) {
+        check('U3 [' + name + '] a redirect to ' + JSON.stringify(bad) + ' is not followed', follow(bad) === 'http://test/page');
+    }
+    check('U4 [' + name + '] …and says so', messages.children.length > before, messages.children.length - before);
+
+    const load = (srcUrl) => {
+        const n = document.head.children.length;
+        ctx._Z77.core.fetch.handleEnvelope({ commands: [{ action: 'load-script', src: srcUrl }] }, '/x');
+        return document.head.children.length > n;
+    };
+    check('U5 [' + name + '] load-script from the own origin appends the script', load('/assets/backend/js/edit.js'));
+    for (const bad of ['https://evil.example/x.js', '//evil.example/x.js', 'data:text/javascript,alert(1)', 'javascript:alert(1)']) {
+        check('U6 [' + name + '] load-script ' + JSON.stringify(bad) + ' is refused', !load(bad));
+    }
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

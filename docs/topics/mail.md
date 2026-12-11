@@ -1,6 +1,6 @@
 # mail
 
-2026-12-09
+2026-12-11
 
 ## entry
 
@@ -20,6 +20,7 @@ SOURCE=/packages/kernel/shared/src/Mail/SmtpTransport.php
 SOURCE=/packages/kernel/shared/src/Mail/PhpMailTransport.php
 SOURCE=/packages/kernel/shared/src/Mail/FileTransport.php
 SOURCE=/packages/kernel/shared/src/Mail/Mailer.php
+SOURCE=/packages/kernel/shared/src/Mail/MailConfig.php
 SOURCE=/packages/kernel/shared/src/Mail/EmailService.php
 SOURCE=/packages/kernel/shared/src/Mail/EmailMessage.php
 SOURCE=/packages/kernel/shared/src/Mail/HtmlToText.php
@@ -91,7 +92,7 @@ override-first `emailConfig`; the resolver is the single attachment point for th
 v2 backend-editable settings entity.
 
 - **Config-driven, fail-loud-when-absent.** `Mailer::create()` reads `config/client/mail.inc.php`
-  (`getBaseConfig('config/mail', throwError: false)`; installer-seeded seed-once with
+  (`MailConfig::load()` — the one read, `cachePersist: false`, MAIL-CONFIG-001; installer-seeded seed-once with
   `enabled=true`, `transport='mail'`, empty `fromAddress` to fill per project). Missing file
   or `enabled = false` → the mailer is *unconfigured* and `send()` throws a clear
   `RuntimeException` instead of failing deep in the socket layer. `isConfigured()` lets the
@@ -451,7 +452,7 @@ the one thing that tells the doors apart.
 
 ## setup check — «Ersteinrichtung» step 9 (2026-11-19)
 
-`Z77\Module\Backend\ProjectHealth\MailSenderCheck` (id `mail.sender`, slot 90, target Service › E-Mail) is open while `config/client/mail.inc.php` has `enabled = false` («E-Mail-Versand einschalten»), the transport `file` («E-Mail-Versand einrichten (Transport «file»)») or no `fromAddress` («E-Mail-Absender erfassen») — read like `Mailer::create()`, one `getBaseConfig('config/mail')`. Registered in module-backend's `projectChecks`; test `tests/mail-sender-check.php`. Plan: [`project-health-bauplan.md`](../03-development/project-health-bauplan.md).
+`Z77\Module\Backend\ProjectHealth\MailSenderCheck` (id `mail.sender`, slot 90, target Service › E-Mail) is open while `config/client/mail.inc.php` has `enabled = false` («E-Mail-Versand einschalten»), the transport `file` («E-Mail-Versand einrichten (Transport «file»)») or no `fromAddress` («E-Mail-Absender erfassen») — read like `Mailer::create()`, one `MailConfig::load()`. Registered in module-backend's `projectChecks`; test `tests/mail-sender-check.php`. Plan: [`project-health-bauplan.md`](../03-development/project-health-bauplan.md).
 
 
 ## rules
@@ -461,6 +462,7 @@ the one thing that tells the doors apart.
 - When putting any user/data-derived text into a header (subject, display name, attachment filename) → MUST route it through `Message`/`Attachment` (which reject CR/LF and sanitise); MUST NOT concatenate raw input into a header line.
 - When mailing a stored DMS document directly (not a business document — those go through the outbox, see the document-mail rule below) → MUST go through `DocumentService::send()` (it enforces the `DocumentKind::mailable()` policy + reads bytes via `BlobStorage`); MUST NOT read the blob and build the attachment in a controller.
 - When mail might be unconfigured → MUST treat `Mailer::send()` throwing `RuntimeException` as expected (surface it as a flash); MUST NOT assume `config/client/mail.inc.php` exists or `enabled = true`.
+- When reading the mail account (`config/client/mail.inc.php`: transport, SMTP credentials, sender, `redirectAllTo`) → MUST go through `Z77\Shared\Mail\MailConfig::load()`; MUST NOT call `getBaseConfig('config/mail')` itself — the default `cachePersist: true` would put the SMTP password into APCu, which every vhost of the PHP pool can read (MAIL-CONFIG-001; checked by `tests/mail-sender-check.php` M10/M11)
 - When adding a transport → MUST implement `MailTransport::send(string $sender, array $recipients, string $data)` and assert reply codes; MUST NOT trust the visible `To:`/`From:` headers for the envelope (use the `MimeMessage::build()` envelope).
 - When a public form should send its mail → MUST declare it as a `FormDefinition` and let `PublicFormHandler::process()` call `sendForm()` ([`forms.md`](forms.md)); MUST NOT call `sendForm()` from a hand-written form cascade in the controller.
 - When sending a form/notification mail from app code → MUST go through `DI::getEmailService()`. Recipient ownership (owner decision 2026-07-18, review-email-service-usage.md §2): **static, operator-defined recipients** (contact-form class) → `sendForm()` + emailConfig form key (backend-editable in v2); **dynamic, data-driven recipients** (mail to a user, an entity owner) → `send(EmailMessage)` with `->to()` in the controller. MUST NOT hardcode a static operator recipient in a controller.
@@ -478,6 +480,8 @@ the one thing that tells the doors apart.
 - When declaring a form key in `emailConfig` `forms` → the `to` MUST be a deliverable, developer-controlled test address (e.g. `webmaster@{domain}`), NOT the client's production recipient (which is set in the backend override at handover); the developer MUST ensure that address exists (mailbox/forwarding) on the staging host. Before go-live no form may still show origin «Config» on a dev address (visible in the `EmailSettingsController` list).
 
 ## known issues
+
+- **MAIL-CONFIG-001** — resolved 2026-12-11 (security verification). Five places read `config/client/mail.inc.php` with `getBaseConfig('config/mail')` and its default `cachePersist: true` — `Mailer::create()`, `MailDoor::current()`, `ZipBundleService::mailSender()`, the newsletter's `MailSetup::fromConfig()`, `MailSenderCheck`. Whichever ran first in a request persisted the whole file, SMTP password included, into APCu for a year; APCu is shared by every vhost of a PHP pool, so a co-hosted installation could read it. Now one accessor, `MailConfig::load()`, with `cachePersist: false` (read once per request, held in the local tier only); an edited file counts on the next request. An entry persisted before the change stays in the pool until the next «Cache leeren» or release switch (a release has its own pool).
 
 - **MAIL-FILE-NAME-001** — resolved 2026-12-05 (reported by a client project, F-19). `FileTransport` named a file with `substr(hrtime(true), -4)`; on Windows those digits always end in `00`, so two mails of the same second to the same address shared a name and the second overwrote the first (60 outbox mails, 58 `.eml`). It now opens the file with `fopen(..., 'x')` — never overwrites — and adds `-1`, `-2`, … on a clash. Development transport only. Verified ad hoc: 60 mails in one second, 60 files.
 - **MAIL-SETTINGS-UI-001** (2026-10-10, ADR-049 revision / ADR-047 addendum): the Service → E-Mail dialogs carry their actions in the shared row `partials/modalActions` — the edit form under the header with the «n Fehler» link (ids `es-*`; the Beleg-Mail editor the same with ids `ed-*`), the reset confirm (no input field) at the bottom (`end`). The row ⋮ is a context menu (`.be-menu`, MENU-001 — no dialog, no «Schliessen») with «Bearbeiten» / «Zurücksetzen». Save (also the first one, which creates the override), reset and the active toggle answer IN PLACE: `replaceRow('email-setting', key)` with `_row.tpl.php`, the list's own row partial (or `removeRow` when a reset leaves a key that is no longer in the config), plus an in-place flash. core.js wires the replaced row's switch, ⋮ and «Übersteuern» (FETCH-ROW-001). Don't assume the list badge «n» changes — only a reset of an entity-only key removes a row, and the count stays until the next load.

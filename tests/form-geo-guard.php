@@ -72,6 +72,13 @@ class FakeRequest
     public function getModule(): string { return 'test'; }
     public function getGroup(): string { return 'main'; }
     public function getController(): string { return 'form'; }
+    // The handler reads the client address through Request (Rule 4), as the real one does:
+    // REMOTE_ADDR, nothing else — so the sections below still steer it through $_SERVER.
+    public function getClientIp(): ?string
+    {
+        $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        return $ip === '' ? null : $ip;
+    }
 }
 
 class FakeCsrf
@@ -110,6 +117,11 @@ class PlainFormDefinition extends FormDefinition
     {
         return ['email' => ['label' => 'E-Mail', 'rules' => ['required' => true, 'email' => true]]];
     }
+}
+
+class ThrottleFormDefinition extends PlainFormDefinition
+{
+    public function formKey(): string { return 'geoThrottle'; }
 }
 
 class IdentityFormDefinition extends PlainFormDefinition
@@ -369,6 +381,44 @@ $csrf->ok = true;
 check('csrf failure re-renders', $ok === false);
 check('…and is logged',          (logLines()[0]['outcome'] ?? '') === 'csrf');
 
+echo "12. the address limit (FORM-IP-001)\n";
+$throttleDir = $work . '/' . \Z77\Shared\Forms\FormGuard::IP_THROTTLE_DIR;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.20';
+[$a] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10));
+[$b] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10));
+[$c, $handler] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10));
+check('FORM-IP-001: two sends from one address pass, a fresh session each time', $a === true && $b === true);
+check('FORM-IP-001: the third within the hour is refused with the send error', $c === false && ($handler->viewContext()['formError'] ?? '') === 'form.error.send');
+$_SERVER['REMOTE_ADDR'] = '192.0.2.21';
+[$d] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10));
+check('FORM-IP-001: another address is counted on its own', $d === true);
+[$e] = submit(new PlainFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10));
+check('FORM-IP-001: … and another form too', $e === true);
+$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::1';
+submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(10, 1));
+$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2:ffff::9';
+[$f] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(10, 1));
+check('FORM-IP-001: the daily cap holds, and an IPv6 client counts per /64 (a second address of the same /64 is refused)', $f === false);
+$_SERVER['REMOTE_ADDR'] = '2001:db8:1:3::1';
+[$g] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(10, 1));
+check('FORM-IP-001: … the next /64 is not', $g === true);
+$_SERVER['REMOTE_ADDR'] = '192.0.2.20';
+[$h] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10)->withRateLimit(3, silent: true));
+check('FORM-IP-001: silent rate limit — the address limit takes the bot shape (PRG, nothing sent)', $h === true);
+$sentBefore = false;
+[$i] = submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withIpLimit(2, 10)->withRateLimit(3, silent: true),
+    static function () use (&$sentBefore): bool { $sentBefore = true; return true; });
+check('FORM-IP-001: … and the project callback never runs', $sentBefore === false);
+// A counter store that cannot be written: refused, not unthrottled.
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+array_map('unlink', glob($throttleDir . '/*') ?: []);
+@rmdir($throttleDir);
+file_put_contents($throttleDir, 'not a directory');
+[$j, $handler] = @submit(new ThrottleFormDefinition(), ['email' => 'a@b.ch']);
+check('FORM-IP-001: a broken counter store fails CLOSED (send error, nothing sent)', $j === false && ($handler->viewContext()['formError'] ?? '') === 'form.error.send');
+@unlink($throttleDir);
+check('FORM-IP-001: the handler reads the address through Request, never $_SERVER', !str_contains((string) file_get_contents(__DIR__ . '/../packages/kernel/shared/src/Forms/PublicFormHandler.php'), '$_SERVER'));
+
 echo "\n";
 echo $fail === 0
     ? "PASS — {$pass} checks\n"
@@ -383,6 +433,11 @@ if ($fail === 0) {
     @rmdir($work . '/data/framework');
     @rmdir($work . '/data');
     @unlink($mmdbFile);
+    array_map('unlink', glob($work . '/var/lib/throttle/forms/*') ?: []);
+    @rmdir($work . '/var/lib/throttle/forms');
+    @rmdir($work . '/var/lib/throttle');
+    @rmdir($work . '/var/lib');
+    @rmdir($work . '/var');
     @rmdir($work);
 } else {
     echo "Arbeitsverzeichnis bleibt stehen: {$work}\n";

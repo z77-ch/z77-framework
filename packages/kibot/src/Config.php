@@ -81,8 +81,9 @@ final class Config
         'limits' => [
             'maxRequests'     => 30,     // per session and window
             'windowSeconds'   => 3600,
-            'ipMaxRequests'   => 60,     // per IP and window (file based); 0 = off
+            'ipMaxRequests'   => 60,     // per address and window (file based, IPv6 per /64); 0 = off
             'ipWindowSeconds' => 3600,
+            'ipMaxPerDay'     => 300,    // per address and UTC day — the daily cap; 0 = off
             'maxMsgLength'    => 2000,   // characters per message
             'maxMsgCount'     => 20,     // messages kept in the history
             'maxBodyBytes'    => 200000, // raw POST body

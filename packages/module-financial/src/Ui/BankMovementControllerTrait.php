@@ -527,8 +527,9 @@ trait BankMovementControllerTrait
             $proposal['contra']  = '';
             $proposal['taxCode'] = '';
         }
+        // An account «nur durch Module bebuchbar» is not offered — the post refuses it (FIN-MODULE-ONLY-001).
         $accounts = array_values(array_filter($em->getRepository(Account::class)->allInOrder(), static fn(Account $a) => $a->isPostable() && $a->isActive()
-            && !isset($locked[$a->getNumber()]) && !($mixed && $a->getNumber() === $private)));
+            && !$a->isModulePostingOnly() && !isset($locked[$a->getNumber()]) && !($mixed && $a->getNumber() === $private)));
         if (!$mixed) {
             // A purely business account: the two named accounts stand first (Privatbezug / Privateinlage, transfer).
             $first    = array_values(array_filter([$private, $postings->namedAccount(BankPostingService::NAMED_TRANSFER)], static fn(string $n) => $n !== ''));

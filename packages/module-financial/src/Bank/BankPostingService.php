@@ -339,14 +339,16 @@ final class BankPostingService
     /**
      * The contra account as typed, and the rules of the two named accounts — judged at the ACCOUNT,
      * not at a mode (ADR-061 addendum 2026-12-08): the private account is refused on a bank account
-     * «gemischt geführt» (decision 22); the private and the transfer account take no tax code.
+     * «gemischt geführt» (decision 22); the private and the transfer account take no tax code. An
+     * account «nur durch Module bebuchbar» is refused — the user chose it, the entry is generated, so
+     * the ledger's manual check would not see it (`GrossEntryBuilder::chosenAccount()`, FIN-MODULE-ONLY-001).
      *
      * @throws BankPostingRefusedException CONTRA | MIXED_PRIVATE | TAX_CODE
      */
     private function contraAccount(BankMovement $movement, string $contra, ?string $taxCode): Account
     {
         try {
-            $account = GrossEntryBuilder::of($this->em)->account($contra);
+            $account = GrossEntryBuilder::of($this->em)->chosenAccount($contra);
         } catch (GrossEntryRefusedException $e) {
             throw new BankPostingRefusedException(BankPostingRefusedException::CONTRA, $e->getMessage(), 'contra', $e);
         }

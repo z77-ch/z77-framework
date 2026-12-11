@@ -1,6 +1,6 @@
 # installer
 
-2026-12-09
+2026-12-11
 
 ## entry
 
@@ -325,7 +325,9 @@ After the notice, `promptAssetDeploy()` offers to write the still-undecided file
 ## deny .htaccess seed (INST-DENY-001)
 
 `seedDenyFiles()` seeds `core/res/htaccess-deny` (`Require all denied`) as `.htaccess` into
-`data/`, `config/` and `logs/` — the stores that must never be web-reachable. In the correct
+`data/`, `config/`, `logs/` and `backup/` — the stores that must never be web-reachable
+(`backup/` since 2026-12-11; it usually appears with the first backup run, which seeds the
+same file itself — backup.md BACKUP-DENY-001). In the correct
 layout (document root = `public/`) Apache never reads these files; the day a panel
 misconfiguration or a project unpacked straight into htdocs puts the project root into the
 web, they turn `data/framework/auth/SETUP_TOKEN` (admin takeover), the password hashes and
@@ -333,13 +335,13 @@ the mail credentials from URLs into 403s. Same alarm-not-fault philosophy as
 `.releases/htaccess-deny` (the release-layout twin, written into `shared/` stores by
 `deploy.php`/`switch.php`) — keep the functional blocks of the two files identical.
 
-- **Seed-once** — an existing `.htaccess` in any of the three stores is never touched.
+- **Seed-once** — an existing `.htaccess` in any of the four stores is never touched.
 - **Never into a store served through `public/`** — a deny file inside `public/media`
   (= `shared/media` in the release layout) would 403 every image. The fixed `DENY_DIRS`
   list contains no such store; keep it that way.
 - Only effective where `.htaccess` is honoured (Apache + `AllowOverride`); on nginx or
   `AllowOverride None` the correct document root remains the only defence.
-- A missing directory is skipped (`logs/` is config-driven); a missing template is a
+- A missing directory is skipped (`logs/` and `backup/` are config-driven); a missing template is a
   reported packaging defect, not a fatal error.
 
 ## AI docs + project CLAUDE.md
@@ -411,6 +413,7 @@ Installer creates the override dirs, registers the module in `moduleManager.inc.
 
 ## known issues
 
+- **SETUP-RACE-001** — resolved 2026-12-11 (security verification). Don't assume the token check alone makes the first-admin setup single-use: `SetupController` compared the submitted token with the file, stored the admin and only THEN deleted the file — two requests carrying the token at the same moment both passed and both created a `superUser`. Now `FirstAdminSetup::claimToken()` renames the token to a name only that request knows (atomic within a filesystem; the loser finds no file and gets «unavailable»), checks the claimed content again, and the controller stores the admin under the claim: `burnClaim()` after success, `releaseClaim()` (the token back) when storing throws. A request that dies holding the claim leaves no token — the installer issues a new one; `discardToken()` sweeps the leftover claim once a user exists. Verified: `tests/installer-admin-prompt.php` section F (not run).
 - **INST-SETUP-HINT-001** — built 2026-11-20 (owner). Don't assume a developer reads the installer's middle: after a non-interactive install the token path stood once between the config lines and the composer output, and the developer who opened `/backend/` found only a login. Now `reportPendingAdminSetup()` ends the run (after the docs offer) while the setup is pending — token file, setup URL, «the backend login page links to it»; the mid-run line of `provisionSetupToken()` is down to one. «Pending» is read from disk (token present, `backendUsers.json` absent), so every later run repeats it until the admin exists; an interactive docs install runs the installer once more inside and prints it there too. The login-page side: [`login.md`](login.md) LOGIN-SETUP-HINT-001; the developer's walk-through: [`../01-handbook/installer.md` → First Login](../01-handbook/installer.md#first-login). Verified: `tests/installer-admin-prompt.php` section E (notice with token and no store, none with a store or without a token, never the token, `execute()` ends with it). Not seen in a real `composer install` run.
 - **INST-MODULE-UNREGISTERED-001** — found by an install test 2026-11-19, **resolved 2026-11-19**. Don't assume an installed `z77/module-*` is active: a module is registered (`moduleManager.inc.php`, routes, migrations) only from the PROJECT's `autoload.psr-4` (`resolveModules()`), and a missing entry produced no message at all — just no screens and no tables. `reportUnregisteredModules()` now prints a WARNING after «installation complete», per package the exact `"Z77\Module\X\\": ["override/z77/module/x/src/"],` line. «Module» means the installer's sense: namespace `Z77\Module\*` (`kibot` = `Z77\KiBot`, `persistence-doctrine` = `Z77\Persistence\Doctrine` are plain packages and not reported). Warning only, nothing refused. Verified by `tests/installer-module-tree.php` section 4.
 - **INST-DEV-IPV4-001** — found by an install test 2026-11-19, **resolved 2026-11-19**. Don't assume `php -S localhost:8080` answers on `http://127.0.0.1:8080`: on Windows `localhost` binds IPv6 only (`[::1]`) and the IPv4 address hangs. `skeleton/composer.json` `scripts.dev` and `skeleton/dev.bat` now bind `127.0.0.1:8080`; guarded by `tests/installer-module-tree.php` section 5.

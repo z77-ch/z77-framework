@@ -98,7 +98,8 @@ $expect = [
     ['system',  'system',     'save-list-columns', AuthRole::EDITOR],
     // A card list's fold (owner 2026-12-10, K11): every backend user folds his own cards.
     ['system',  'system',     'fold-card',       AuthRole::EDITOR],
-    ['system',  'system',     'toggle-debug',    AuthRole::ADMIN],
+    // DEBUG is installation-wide (traces to every visitor): the governor's switch (owner 2026-12-11).
+    ['system',  'system',     'toggle-debug',    AuthRole::SUPER_USER],
     ['system',  'system',     'toggle-noindex',  AuthRole::ADMIN],
     ['system',  'system',     'clear-cache',     AuthRole::ADMIN],
     // The KI-Assistent (ADR-055): every logged-in backend user, the editor included.

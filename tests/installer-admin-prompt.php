@@ -272,6 +272,31 @@ $out = implode("\n", $io->lines);
 check('mid-run: token written, one line naming the file, no token', is_file($tmp . TOKEN) && $io->count('SETUP_TOKEN') === 1
     && !str_contains($out, trim((string) file_get_contents($tmp . TOKEN))), $out);
 
+// ── F. the token is claimed atomically before the admin is stored ──────────
+echo "F. the setup token is claimed atomically (SETUP-RACE-001)\n";
+$setup = \Z77\Shared\Auth\FirstAdminSetup::class;
+rmTree($tmp);
+@mkdir($tmp . '/data/framework/auth', 0777, true);
+$secret = bin2hex(random_bytes(32));
+file_put_contents($tmp . TOKEN, $secret . "\n");
+$claims = static fn(): array => glob($tmp . TOKEN . '.claimed-*') ?: [];
+check('SETUP-RACE-001: a wrong token claims nothing, the token stays', $setup::claimToken($tmp, 'falsch') === null && is_file($tmp . TOKEN) && $claims() === []);
+$claim = $setup::claimToken($tmp, $secret);
+check('SETUP-RACE-001: the right token is claimed, the token file is gone', $claim !== null && is_file($claim) && !is_file($tmp . TOKEN));
+check('SETUP-RACE-001: a second request with the same token at the same moment is refused', $setup::claimToken($tmp, $secret) === null);
+$setup::releaseClaim($tmp, $claim);
+check('SETUP-RACE-001: a failed store gives the token back, usable again', !is_file($claim) && $setup::readToken($tmp) === $secret && $claims() === []);
+$claim = $setup::claimToken($tmp, $secret);
+$setup::burnClaim((string) $claim);
+check('SETUP-RACE-001: burnt after the admin was stored — no token, no claim left', $claim !== null && !is_file($tmp . TOKEN) && $claims() === []);
+file_put_contents($tmp . TOKEN . '.claimed-deadbeef', $secret);
+$setup::discardToken($tmp);
+check('SETUP-RACE-001: discardToken() sweeps a claim a dead request left behind', $claims() === []);
+$ctl = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Controllers/System/SetupController.php');
+check('SETUP-RACE-001: SetupController claims before it stores the admin, burns after, gives back on failure',
+    ($c = strpos($ctl, 'FirstAdminSetup::claimToken(')) !== false && $c < (int) strpos($ctl, '->persist($user)')
+    && str_contains($ctl, 'FirstAdminSetup::burnClaim($claim)') && str_contains($ctl, 'FirstAdminSetup::releaseClaim(ABS_BASE_PATH, $claim)'));
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
 

@@ -1628,6 +1628,11 @@ final class CreditorInvoiceService
                 // Another fiscal year: the number belongs to its year — retracted and posted anew there.
                 if ($e->reason === EntryNotEditableException::FISCAL_YEAR_CHANGED) {
                     $ledger->retract($key, CreditorInvoice::SOURCE_TYPE);
+                    // The DELETE must reach the database before post(): its idempotency lookup reads the
+                    // key (unflushed, it finds the removed entry and refuses a conflict), and Doctrine
+                    // inserts before it deletes — the new row would meet the old one on the unique key.
+                    // Inside the unit of work: a later refusal rolls the delete back (CREDITOR-RC-FY-001).
+                    $this->em->flush();
                 }
                 $new = $ledger->post($request);
                 $invoice->noteTaxEntry($new->fiscalYear . '/' . $new->number);

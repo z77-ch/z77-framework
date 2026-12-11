@@ -1,6 +1,6 @@
 # creditor
 
-2026-12-09
+2026-12-11
 
 ## entry
 
@@ -286,6 +286,7 @@ A creditor is a CONTACT with a creditor profile — the debtor model (creditor p
 
 ## known issues
 
+- **CREDITOR-RC-FY-001** — resolved 2026-12-11 (security verification 14a). An unpaid invoice whose reverse-charge tax entry is posted and whose «Rechnungsdatum» moves into ANOTHER fiscal year: `LedgerService::amend()` answers `FISCAL_YEAR_CHANGED`, `syncTaxEntry()` retracts the entry and posts it anew in the new year. Without a flush between the two, `post()`'s idempotency read found the removed entry in the identity map (an `IdempotencyConflictException`, the save failed), and Doctrine inserts before it deletes — the new row would have met the old one on `uniq_journal_entry_idempotency`. `syncTaxEntry()` now flushes the retract before the post, inside the unit of work. Don't assume `retract()` then `post()` under the SAME key works without that flush in any other caller. Check: harness `creditor-vat` RC10a.
 - **CREDITOR-RC-TEXT-001** — found 2026-11-25 (VAT return wave 3). Don't expect a line text filled by «Jetzt erkennen» AFTER the reverse-charge tax entry was posted to reach that entry at once: the entry's text follows at the next save. The tax is unaffected.
 - **CREDITOR-RC-BLOCKED-001** — found 2026-11-25 (VAT return wave 3). Don't expect the run to post the tax entry of a BLOCKED (suspected duplicate) unpaid reverse-charge invoice: it is left out, and its open point blocks «MWST buchen» of that period until the duplicate is decided.
 - **CREDITOR-RC-SEEN-001** — recorded 2026-11-25 (VAT return wave 3). Don't read «Bezugsteuer unbezahlter Rechnungen» literally: `taxSeen` holds every invoice with a reverse-charge line that is not PAID IN THIS RUN — unpaid ones and those paid after the cut-off. And a reverse-charge tax entry needs the creditor («es fehlt: Kreditor» — its text names it). Both are the builder's reading of S56-14; the owner confirms ([`financial.md`](financial.md) `## pending`). **Owner 2026-11-26: stays as built.**
@@ -328,6 +329,7 @@ A creditor is a CONTACT with a creditor profile — the debtor model (creditor p
 
 ## pending
 
+- **Owed test run — CREDITOR-RC-FY-001** (written 2026-12-11, **not run**): `php tests/run.php creditor-vat` — new check RC10a (opens fiscal year 2027, moves an unpaid reverse-charge invoice from 09.11.2026 to 05.01.2027, deletes it again). The owner decides when it runs.
 - **Tests owed — creditor's `contactUsage` provider (written 2026-12-09):** `php tests/run.php module-creditor` (section CU at the end, no checkpoint). Ran 2026-12-09: 242 passed, 2 failed — CU1 green; CU2 / CU3 red by a TEST assumption: «Swisscom» had no creditor invoice left at the end of the harness, so its contact was (correctly) deleted instead of refused. Fixed: CU2 / CU3 now take the contact with the most creditor invoices at that point (`$cuWithId`); **the fixed CU2 / CU3 are NOT run** (owner 2026-12-09: no second 27-min run) — they run with the next module-creditor run. If no creditor holds an invoice by then, CU2 stays red — a fixture gap, not a code bug: give the section its own invoice. The owner's look is contact.md's.
 - **ui-patterns K1** (2026-12-08; `module-creditor` ran green 2026-12-09, 241/0): `CreditorProfileController/_row` names its name cell `be-list__cell--name` (the inactive row strikes the name only, LIST-INACTIVE-STRIKE-001). One class, no logic. Table rule 5b (2026-12-08): the «Aktiv» switch moved from the last column into the leading cell left of the state icon (`_row`, `CreditorListing`, `list.help`; no assert pinned its position).
 

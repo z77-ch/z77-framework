@@ -1,6 +1,6 @@
 # forms
 
-2026-11-14
+2026-12-11
 
 ## entry
 
@@ -186,6 +186,8 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 
 ## rules
 
+- When a public form needs the client address → MUST read it once through `Request::getClientIp()` (REMOTE_ADDR) in `PublicFormHandler::clientIp()`; MUST NOT read `$_SERVER` or a forwarded header (FORM-IP-001).
+- When a public form is opened to many people behind one address (a member login in an office) → MUST raise its address limit with `withIpLimit()`; MUST NOT switch the limit off (FORM-IP-001).
 - When building a public form → MUST declare it as a `FormDefinition` (fields + `formKey()`) and drive it with `PublicFormHandler`; MUST NOT hand-write a per-form DTO, a validator class or the CSRF/honeypot/rate-limit/PRG cascade in the controller. **Exception:** a form that lives on a FOREIGN site (an embedded widget) has no session and no token here — it posts to a cross-origin POST door (`#[CrossOriginPost]`, [`security.md`](security.md) «cross-origin POST door», CROSS-ORIGIN-POST-001), which answers JSON and never redirects; `PublicFormHandler` is for forms of the own site.
 - When a controller action uses `PublicFormHandler` → MUST treat `process() === true` as "redirect now" and return `$this->redirect(...)` itself; MUST NOT expect a Response from the handler (ADR-003) and MUST NOT distinguish the bot path from a real success.
 - When wiring the PRG target → MUST redirect to a thank-you ACTION of its own (a convention route like `/frontend/main/contact/danke` needs no navigation entry); MUST NOT redirect the form page onto itself and MUST NOT let a session flag switch the form template between form and confirmation.
@@ -207,6 +209,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 
 ## known issues
 
+- **FORM-IP-001** — resolved 2026-12-11 (security verification; defaults 20 per hour and 100 per day confirmed by the owner the same day). Don't assume the per-session limit throttles a public form: a client that drops its cookie gets a fresh session (and CSRF token) per request, so the 3 sends per hour were per cookie, not per sender. Now every valid submit is also counted per client address and form (`FormGuard::allowFromAddress()`, `FileThrottle` under `var/lib/throttle/forms`, IPv6 per /64): a fixed hour (`IP_PER_HOUR` 20) and a daily cap (`IP_PER_DAY` 100), adjustable per form with `PublicFormHandler::withIpLimit()`. Checked after the session limit (which counts nothing), before the dispatch; hitting it looks exactly like the session limit (send error, or the bot shape under `withRateLimit(silent: true)`). A counter store that cannot be written fails CLOSED (refused, logged); no usable address (CLI) counts nothing. The handler now reads the address through `Request::getClientIp()` (Rule 4) — once per submit, shared by the country gate, the log line and the limit. Verified: `tests/form-geo-guard.php` section 12 (not run).
 - **FORM-LOG-UI-001** (2026-10-10, ADR-049 revision / ADR-047 addendum, forms-actions review rows 18, 19): the Formular-Protokoll dialogs carry their actions in the shared row `partials/modalActions` — «Land sperren» (the reason is an input field) under the header, «Sperre aufheben» (no field) at the bottom (`end`). Block and unblock answer in place (`FormLogController::blocklistAnswer`): `update-html` of the country's state in the «Woher» tally (`_countryState.tpl.php`, `[data-form-log-country="<code>"]` — «gesperrt» ↔ «Land sperren») and `replace-html` of the blocklist section (`_blocked.tpl.php`, `[data-form-log-blocked]` — row, count, empty text), plus an in-place flash. Don't assume the log rows change — a block changes what comes, not what came. core.js wires the triggers (FETCH-ROW-001).
 - **PUBLIC-FORM-005 — resolved 2026-08-11.** `partials/publicForm` printed the note
   «Bitte alle Felder ausfüllen» unconditionally, so the member login — one e-mail field
@@ -301,9 +304,8 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 - Verify the `module-frontend` reference form over HTTP on a skeleton installation
   (so far only harness-rendered).
 - Consider a `phone`/`tel` format rule — the reference form only length-checks the number.
-- **Move `PublicFormHandler::origin()` onto `Request::getClientIp()`** — the accessor exists
-  now (REMOTE_ADDR only, never a forwarded header); the handler still reads `REMOTE_ADDR`
-  itself. Reverse-proxy / trusted-header handling remains a separate kernel decision.
+- `FormLog` still reads `$_SERVER['HTTP_USER_AGENT']` itself (Rule 4) — move it onto
+  `Request::getUserAgent()` (found 2026-12-11 next to FORM-IP-001, not part of it).
 - **FORM-LOG-001 — `FormLog` writes records into `logs/`, which is a log directory.**
   `FormLog::DIR = 'logs'` holds submitted enquiries — records a restore must bring back; today
   they survive only because `logs/` is in the `full` archive. Fix: move `FormLog` under

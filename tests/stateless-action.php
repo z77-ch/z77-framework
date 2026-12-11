@@ -575,6 +575,32 @@ $check('J4 Bootstrap reads the mark BEFORE the door, enters the branch and wires
 $_COOKIE = [];
 unset($_SERVER['HTTP_COOKIE'], $_SERVER['CONTENT_TYPE']);
 
+// ── K. ControllerHandler: only a declared action resolves ──
+$section('K. ControllerHandler — a URL reaches a public or protected action, nothing else (routing.md ROUTE-ACTION-001)');
+
+final class HarnessRoutableController
+{
+    protected function listAction(): void {}
+    public function showAction(): void {}
+    private function secretAction(): void {}
+    public static function staticAction(): void {}
+    protected function argAction(string $section): void {}
+    protected function optAction(string $section = ''): void {}
+}
+
+$resolves = function (string $action) use ($modules): bool {
+    $handler = new ControllerHandler($modules([]));
+    (new ReflectionProperty(ControllerHandler::class, 'currentControllerClassName'))->setValue($handler, HarnessRoutableController::class);
+    return $handler->hasAction($action);
+};
+$check('K1 a protected action resolves (the convention)', $resolves('list'));
+$check('K2 a public action resolves', $resolves('show'));
+$check('K3 a private method named *Action does not', !$resolves('secret'));
+$check('K4 a static one does not', !$resolves('static'));
+$check('K5 one that wants an argument does not (the dispatcher passes none)', !$resolves('arg'));
+$check('K6 one whose arguments are all optional does', $resolves('opt'));
+$check('K7 a missing one does not', !$resolves('nope'));
+
 // ── F. Fence ──
 $section('F. Fence — the session-free marks, named');
 

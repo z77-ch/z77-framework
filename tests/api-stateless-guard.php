@@ -17,8 +17,10 @@
  *     (the /media declaration predates the flag and must stay stateful);
  *   - ApiKeyGuard: missing header → 401, unknown key → 401 (same code — no
  *     oracle), matching key → pass + tenant; the envelope carries
- *     WWW-Authenticate and no-store; a missing, duplicate, or wrongly typed
+ *     WWW-Authenticate and no-store; a duplicate or wrongly typed
  *     apiKeyResolver declaration THROWS (config error — fail fast, not open);
+ *     a MISSING one closes the machine channel: a bearer answers the same
+ *     401 as an unknown key, through the throttle (API-GUARD-001);
  *   - ExceptionHandler on a stateless request: JSON error envelope, never
  *     HTML — even for a dotted path (FileNotFoundException short-circuit).
  *
@@ -216,9 +218,14 @@ $guard = $guardWith($declared);
 $check('D8c tenant-only resolver shape still passes, keyRef null',
     $guard->enforce() === null && $guard->getKeyRef() === null);
 
-$threw = false;
-try { $guardWith([])->enforce(); } catch (LogicException) { $threw = true; }
-$check('D9 no resolver declared → LogicException', $threw);
+// API-GUARD-001: no tenant resolver = the machine channel is off — a bearer is a 401 like an unknown key
+// (no oracle on the configuration), never an exception (an unthrottled 500 that logs on every call).
+$noResolver = null;
+try { $noResolver = $guardWith([])->enforce(); } catch (Throwable $e) { $noResolver = $e; }
+$check('D9 no resolver declared + bearer → 401 unauthorized, no exception (API-GUARD-001)',
+    $noResolver instanceof JsonResponse && $readPrivate($noResolver, 'status') === 401
+    && ($readPrivate($noResolver, 'data')['error']['code'] ?? '') === 'unauthorized'
+    && ($readPrivate($noResolver, 'headers')['WWW-Authenticate'] ?? '') === 'Bearer');
 
 $threw = false;
 try {
@@ -270,6 +277,20 @@ $check('F5 other source (/64) unaffected → still 401',
 unset($_SERVER['REMOTE_ADDR']);
 $check('F6 no usable address → 401 path, never blocked',
     $readPrivate($guardWith($declared)->enforce(), 'status') === 401);
+
+// API-GUARD-001: a bearer flood on an installation WITHOUT a tenant resolver goes through the same throttle.
+$_SERVER['REMOTE_ADDR']        = '198.51.100.23';
+$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer any-key';
+$noResolverGuard = $guardWith([]);
+$noResolver401   = true;
+for ($i = 0; $i < 30; $i++) {
+    $r = $noResolverGuard->enforce();
+    $noResolver401 = $noResolver401 && $r instanceof JsonResponse && $readPrivate($r, 'status') === 401;
+}
+$r = $noResolverGuard->enforce();
+$check('F7 no resolver declared: bearer failures answer 401 under the limit, 429 past it (API-GUARD-001)',
+    $noResolver401 && $r instanceof JsonResponse && $readPrivate($r, 'status') === 429);
+unset($_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_AUTHORIZATION']);
 
 // ── E. ExceptionHandler envelope on a stateless request (subprocess) ─────────
 

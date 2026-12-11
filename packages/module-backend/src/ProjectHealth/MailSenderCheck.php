@@ -2,14 +2,14 @@
 
 namespace Z77\Module\Backend\ProjectHealth;
 
-use Z77\Core\DI;
+use Z77\Shared\Mail\MailConfig;
 use Z77\Shared\ProjectHealth\SetupCheck;
 
 /**
  * Setup step 9 («Ersteinrichtung», owner 2026-11-19): the installation cannot send real mail —
  * `config/client/mail.inc.php` has `enabled = false` (or is absent), the transport is `file`
  * (delivery to disk, development only), or no `fromAddress` is set. Read exactly as the kernel
- * `Mailer::create()` reads it: ONE `getBaseConfig('config/mail')`. Owned by module-backend (it
+ * `Mailer::create()` reads it: ONE `MailConfig::load()`. Owned by module-backend (it
  * owns the service screens; the kernel mail has no module config). The finding is kept for
  * {@see label()}; the three causes are checked in this order, the first one names the line.
  */
@@ -44,7 +44,7 @@ final class MailSenderCheck extends SetupCheck
     {
         $get = $this->config !== null
             ? fn(string $key, mixed $default = null): mixed => $this->config[$key] ?? $default
-            : fn(string $key, mixed $default = null): mixed => DI::getConfigManager()->getBaseConfig('config/mail', throwError: false)->get($key, $default);
+            : fn(string $key, mixed $default = null): mixed => MailConfig::load()->get($key, $default);
 
         if (!(bool) $get('enabled', false)) {
             $this->label = 'E-Mail-Versand einschalten';

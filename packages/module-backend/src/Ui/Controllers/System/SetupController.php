@@ -26,8 +26,10 @@ use Z77\Core\Http\Response\HtmlResponse,
  *   1. a user already exists      → setup is permanently locked.
  *   2. no `SETUP_TOKEN` on disk    → nothing to gate against → unavailable.
  *   3. submitted token must equal the on-disk token (constant-time compare).
- * On success the admin is persisted, the token is deleted (single-use), and the
- * visitor is redirected to `/login`.
+ * Before the admin is stored the token is claimed atomically (rename, SETUP-RACE-001):
+ * of two requests passing all three gates at once only one gets it. On success the
+ * admin is persisted, the claim is burnt (single-use), and the visitor is redirected
+ * to `/login`; a failed store gives the token back.
  *
  * Reachable without auth — registered with {@see AuthRole::GUEST} in
  * `backendConfig`. No friendly URL alias by design: a one-shot bootstrap route
@@ -95,11 +97,27 @@ class SetupController extends BackendAbstractController
         }
 
         $user->setPasswordHash(password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]));
-        $this->em()->persist($user);
-        $this->em()->flush();
+
+        // Claim the token atomically before storing (SETUP-RACE-001): two requests that both
+        // passed gates 1–3 cannot both create a «first» admin — only one gets the file.
+        $claim = FirstAdminSetup::claimToken(ABS_BASE_PATH, $token);
+        if ($claim === null) {
+            return $this->html(['mode' => 'unavailable']);
+        }
+        if (FirstAdminSetup::userExists($this->repo())) {
+            FirstAdminSetup::burnClaim($claim); // an admin appeared meanwhile: gate 1 holds
+            return $this->html(['mode' => 'locked']);
+        }
+        try {
+            $this->em()->persist($user);
+            $this->em()->flush();
+        } catch (\Throwable $e) {
+            FirstAdminSetup::releaseClaim(ABS_BASE_PATH, $claim); // nothing stored: the token stays usable
+            throw $e;
+        }
 
         // Single-use: burn the token so /setup locks immediately afterwards.
-        FirstAdminSetup::discardToken(ABS_BASE_PATH);
+        FirstAdminSetup::burnClaim($claim);
 
         $this->messageService->pushFlashAfterRedirect('success', 'Administrator-Konto erstellt. Bitte melde dich an.');
         if ($user->isPasswordWeak()) {

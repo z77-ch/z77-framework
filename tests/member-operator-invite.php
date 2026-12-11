@@ -17,6 +17,9 @@
  *   (E) the sender identity (mail.md): the invitation and the release mail carry
  *       display name + Reply-To, no identity leaves both empty, one that cannot
  *       sign sends nothing and leaves no token.
+ *   (F) one link, one sign-in (MEM-TOKEN-RACE-001): four child processes redeem the same
+ *       token at the same moment, exactly one wins; a held redeem lock is not passed.
+ *       Takes ~4 s (a start barrier, one lock time-out).
  *
  * Run: php tests/member-operator-invite.php
  */
@@ -210,6 +213,63 @@ check('… logged as account.reject, and the operator\'s own device cookie is le
     str_contains($adSrc, "\$byOperator ? 'account.reject' : 'account.delete'") && str_contains($adSrc, "if (!\$byOperator) {\n            \$this->deviceKeys->revokeAll(\$account);"));
 $ctlSrc = (string) file_get_contents(__DIR__ . '/../packages/module-member/src/Ui/AccountsControllerTrait.php');
 check('the backend action shows the project\'s refusal instead of deleting', str_contains($ctlSrc, "return \$this->fetchError('Ablehnen nicht möglich: ' . \$e->getMessage());"));
+
+echo "(F) one link, one sign-in: redeem is atomic (MEM-TOKEN-RACE-001)\n";
+// Child processes, each its own PHP — the race is between requests, not inside one.
+$child = $base . '/redeem-child.php';
+file_put_contents($child, '<?php
+define("ABS_BASE_PATH", $argv[1]);
+require ' . var_export(str_replace('\\', '/', $autoload), true) . ';
+spl_autoload_register(static function (string $class): void {
+    $prefix = "Z77\\\\Module\\\\Member\\\\";
+    if (str_starts_with($class, $prefix)) {
+        $file = ' . var_export(str_replace('\\', '/', __DIR__ . '/../packages/module-member/src/'), true) . ' . str_replace("\\\\", "/", substr($class, strlen($prefix))) . ".php";
+        if (is_file($file)) { require $file; }
+    }
+});
+Z77\Core\DI::getInstance(true)->set("CacheManager", Z77\Core\Libraries\CacheManager::class, true);
+$tokens = new Z77\Module\Member\Services\TokenService(new Z77\Persistence\Resolver\UnifiedEntityManager(new Z77\Persistence\Resolver\DataSourceResolver(["file" => "File"])));
+while (microtime(true) < (float) $argv[3]) { usleep(1000); }
+try {
+    echo $tokens->redeem($argv[2], "login") !== null ? "WON" : "LOST";
+} catch (Throwable $e) {
+    echo "ERR " . get_class($e) . ": " . $e->getMessage();
+}
+');
+$spawn = static function (string $plain, float $startAt) use ($child, $base): array {
+    $cmd = [PHP_BINARY, $child, str_replace('\\', '/', $base), $plain, sprintf('%.6F', $startAt)];
+    $pipes = [];
+    $proc  = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    return [$proc, $pipes];
+};
+$collect = static function (array $run): string {
+    [$proc, $pipes] = $run;
+    $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($proc);
+    return trim($out);
+};
+
+$plain   = $tokens->issue('acc-race', 'login', 900);
+$startAt = microtime(true) + 1.5;   // every child is booted by then
+$runs    = [];
+for ($i = 0; $i < 4; $i++) {
+    $runs[] = $spawn($plain, $startAt);
+}
+$results = array_map($collect, $runs);
+$won     = count(array_filter($results, static fn(string $r): bool => $r === 'WON'));
+$lost    = count(array_filter($results, static fn(string $r): bool => $r === 'LOST'));
+check('F1 four requests with the same link at the same moment: exactly one signs in, three get the dead-link answer', $won === 1 && $lost === 3, implode(' | ', $results));
+check('F2 the link is used afterwards', $tokens->redeem($plain, 'login') === null);
+
+// While someone holds the redeem cycle, a redeem waits for it (here: until the lock's time-out).
+$plain2 = $tokens->issue('acc-race-2', 'login', 900);
+$held   = (new Z77\Persistence\File\Storage\FileStorage())->withExclusiveLock(TokenService::REDEEM_LOCK, static function () use ($spawn, $collect, $plain2): string {
+    return $collect($spawn($plain2, 0.0));
+});
+check('F3 a redeem does not pass a held redeem lock (it times out instead of reading)', str_starts_with($held, 'ERR RuntimeException') && str_contains($held, 'lock'), $held);
+check('F4 … and the link stays live for the next try', $tokens->redeem($plain2, 'login') !== null);
 
 // clean up the temp installation
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

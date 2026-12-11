@@ -148,6 +148,29 @@ class BankTransactionRepository extends DoctrineRepository
         return $out;
     }
 
+    /**
+     * The SAME credit in a message already imported — the bank's transaction reference, the amount,
+     * the currency and the value date all equal (BANK-IMPORT-DUP-001): a bank that delivers one
+     * credit again under a NEW message id (`MsgId`, the first dedup key) — a partial payment would
+     * otherwise be booked twice, the invoice still being open. Reference, amount and day together, so
+     * a reference that is no bank key («NOTPROVIDED» as `EndToEndId`) does not catch a different
+     * credit alone. Null when none. The oldest hit — the message the office finds first.
+     * Doctrine-only (SQL).
+     *
+     * @return array{message: string, importedAt: string, state: string}|null the earlier message's id
+     *         (`MsgId`), when it was imported (`Y-m-d H:i:s`), the earlier transaction's state
+     */
+    public function earlierDelivery(string $txRef, string $amount, string $currency, \DateTimeImmutable $valueDate): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT m.message_id, m.imported_at, t.state FROM bank_transaction t JOIN bank_message m ON m.id = t.message_id'
+            . ' WHERE t.tx_ref = ? AND t.amount = ? AND t.currency = ? AND t.value_date = ? ORDER BY t.id LIMIT 1',
+            [$txRef, $amount, $currency, $valueDate->format('Y-m-d')]
+        );
+
+        return $row === false ? null : ['message' => (string) $row['message_id'], 'importedAt' => (string) $row['imported_at'], 'state' => (string) $row['state']];
+    }
+
     /** @return list<string> the distinct ENTRY references of message $messageId. Doctrine-only (SQL). */
     public function entryRefsOfMessage(int $messageId): array
     {

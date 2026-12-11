@@ -177,8 +177,10 @@ check('F2 the operator\'s record keeps `facts` (snake_case key, round trip); the
     $record->mapToArray()['facts'] === ['de' => "Zeile\nzwei"] && (new \Z77\Shared\Entities\EmailDocumentSetting(['kind' => 'x']))->getFacts() === []
     && !$v->isValid() && $v->hasFieldError('facts') && !$vl->isValid() && $vl->hasFieldError('facts') && $vo->isValid());
 $editor = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/view/templates/Service/EmailSettingsController/documentEdit.tpl.php');
-check('F3 the editor (Service › E-Mail › Beleg-Mails) offers «Faktenzeile» per language (`facts[<lang>]`) and says the text opens with {briefanrede} without greeting formula or signature',
-    str_contains($editor, 'name="facts[<?= e($language) ?>]"') && str_contains($editor, 'Faktenzeile') && str_contains($editor, '{briefanrede}') && str_contains($editor, 'Gruss und Unterschrift gehören nicht hinein'));
+// The explanation moved from the screen into the help in the hint sweep of 2026-12-08 (Rule 8).
+$editorHelp = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/view/templates/Service/EmailSettingsController/list.help.tpl.php');
+check('F3 the editor (Service › E-Mail › Beleg-Mails) offers «Faktenzeile» per language (`facts[<lang>]`); its help says the text opens with {briefanrede} without greeting formula or signature',
+    str_contains($editor, 'name="facts[<?= e($language) ?>]"') && str_contains($editor, 'Faktenzeile') && str_contains($editorHelp, '{briefanrede}') && str_contains($editorHelp, 'Gruss und Unterschrift gehören nicht hinein'));
 
 // ── G. documentMail(): the filled texts, byte for byte ───────────────────
 

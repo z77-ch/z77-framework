@@ -126,7 +126,8 @@ return [
             // convention resolves /backend/system/system to a listAction that does
             // not exist → 404 by design (ADR-005). The shell calls
             // save-preferences on every page (appearance panel), so it follows the
-            // lowest backend role; cache/debug/noindex stay ADMIN (ADR-045). The column
+            // lowest backend role; cache/noindex stay ADMIN (ADR-045). Debug is SUPER_USER (owner
+            // 2026-12-11): DEBUG is installation-wide and shows traces to every visitor. The column
             // chooser «Spalten» of every standard list (listing.md, table rule 7) stores the
             // user's OWN choice — the same lowest role.
             'SystemController' => [
@@ -135,6 +136,7 @@ return [
                     'saveListColumnsAction' => AuthRole::EDITOR,
                     // The fold toggle of a card list (CardList, owner 2026-12-10): the user's own cards.
                     'foldCardAction'        => AuthRole::EDITOR,
+                    'toggleDebugAction'     => AuthRole::SUPER_USER,
                 ],
             ],
             // The KI-Assistent (ADR-055): every logged-in backend user may ask — the lowest

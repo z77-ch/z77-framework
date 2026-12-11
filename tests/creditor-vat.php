@@ -40,7 +40,8 @@
  * O4 is the source check of the two date rules (input tax by the payment date, reverse charge by the
  * invoice date — never one shared check). RC, the decision table as corrected by the delta: same day →
  * one entry; two dates → the pair at the invoice date, the expense uncoded at «bezahlt am»; unpaid at the
- * run → the pair only, the invoice stays; changed → amended in place; deleted / «ohne MWST» → retracted;
+ * run → the pair only, the invoice stays; changed → amended in place (into another fiscal year: retracted
+ * and posted anew there, RC10a); deleted / «ohne MWST» → retracted;
  * paid later → the expense only; the invoice date in a posted period (same year or not) → refused with
  * the O-8 sentence, «ohne MWST» posts; before «Abrechnung ab» → «ohne MWST»; USD with ESTV-Kurs → base
  * 88.50 / tax 7.17; the blocking open point of the period being posted only; R6 (different days refused,
@@ -721,6 +722,26 @@ check('RC10 paid later (20.11.2026, CHF 90.12 from the card): the run posts the 
     && $entryDate('creditor:' . $rc3) === '2026-11-20' && $entryLines($rcKey($rc3)) === ['1171 D7.29 BI/810/90.00/7.29', '2200 C7.29']
     && ($rowOf($rc3)['state'] ?? '') === 'posted' && ($rowOf($rc3)['tax_entry_ref'] ?? '') === $ref($rcKey($rc3)) && ($rowOf($rc3)['ledger_entry_ref'] ?? '') === $ref('creditor:' . $rc3),
     json_encode([$rcC['seen'], $rcC['blocked'], $entryLines('creditor:' . $rc3)], JSON_UNESCAPED_UNICODE));
+
+// The invoice date moved into ANOTHER fiscal year (CREDITOR-RC-FY-001): amend() answers FISCAL_YEAR_CHANGED,
+// the entry is retracted in 2026 and posted anew in 2027 — the retract flushed before the post, else the
+// post's idempotency read finds the removed entry (a conflict) and the insert meets the old row's key.
+(new \Z77\Module\Financial\Services\FiscalYearService($wire()))->open(new \Z77\Module\Financial\Entities\FiscalYear('2027', day('2027-01-01'), day('2027-12-31')));
+$rcY    = $newInvoice('rc-year-change', $rcHead('RC-Y', ['invoice_date' => '2026-11-09', 'amount' => '20.00']), [$rcLine()]);
+$rcYRun = $posting()->preview(day('2026-11-20'));
+$posting()->post(day('2026-11-20'), $rcYRun['seen'], $rcYRun['taxSeen']);
+$rcYOld   = $ref($rcKey($rcY));
+$rcYSaved = $refusedInvoice(fn() => $service()->update($rcY, $vOf($rcY), $head($rcHead('RC-Y', ['invoice_date' => '2027-01-05', 'amount' => '20.00'])), [$rcLine()]));
+$rcYNew   = $ref($rcKey($rcY));
+$rcYCount = (int) $db->fetchOne('SELECT COUNT(*) FROM journal_entry WHERE idempotency_key = ?', [$rcKey($rcY)]);
+$rcYLines = $entryLines($rcKey($rcY));
+$rcYDate  = $entryDate($rcKey($rcY));
+$rcYRow   = (string) ($rowOf($rcY)['tax_entry_ref'] ?? '');
+$service()->delete($rcY, $vOf($rcY));
+check('RC10a the invoice date moved from 09.11.2026 into 2027 (05.01.2027): the save passes, the 2026 tax entry is retracted and the pair posted anew in 2027 — ONE entry under the key, the invoice\'s reference follows; deleted → retracted in 2027 (CREDITOR-RC-FY-001)',
+    str_starts_with($rcYOld, '2026/') && $rcYSaved === ['none' => 'saved'] && str_starts_with($rcYNew, '2027/') && $rcYCount === 1
+    && $rcYDate === '2027-01-05' && $rcYLines === ['1171 D1.62 BI/810/20.00/1.62', '2200 C1.62'] && $rcYRow === $rcYNew && $rcNo($rcKey($rcY)),
+    json_encode([$rcYOld, $rcYSaved, $rcYNew, $rcYCount, $rcYDate, $rcYLines, $rcYRow], JSON_UNESCAPED_UNICODE));
 
 // Phase C — the refusals and the blocking open point.
 $rc9  = $newInvoice('rc-settled-same-year', $rcHead('RC-9', ['invoice_date' => '2026-08-20', 'amount' => '100.00', 'paid_on' => '2026-11-21']), [$rcLine()]);

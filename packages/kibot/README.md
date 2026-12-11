@@ -88,7 +88,7 @@ an array to the constructor (standalone: `kibot.config.php`, see `kibot.config.e
 | `paths.logDir` | Logs; default `logs/kibot` (rate files in `<logDir>/rate`) |
 | `api.answerModel`, `api.routingModel` | Model ids. **Anthropic retires models**; a retired model answers 404, and the error log then says `MODEL RETIRED? model=...` |
 | `budget` | `maxChars` 40'000, `maxTopics` 3 |
-| `limits` | 30 requests per session and hour, 60 per IP and hour, 2000 chars per message, 20 messages, 200'000 bytes per POST body |
+| `limits` | 30 requests per session and hour, 60 per address and hour, 300 per address and day (IPv6 per /64), 2000 chars per message, 20 messages, 200'000 bytes per POST body |
 | `log.ip` | `masked` (default, last IPv4 octet 0), `full` or `none` |
 | `widget.debug` | widget console output, default off |
 
@@ -185,8 +185,9 @@ come from z77. Details: [`docs/topics/kibot.md`](https://github.com/z77-ch/z77-f
 ## Security
 
 - The key comes from a file only — never in a log, an error message or the browser.
-- Security chain: honeypot, CSRF (`hash_equals`), rate limit, lengths. The IP limit lives in files
-  (IP hashed) and holds when the session changes.
+- Security chain: honeypot, CSRF (`hash_equals`), rate limit, lengths. The address limit lives in files
+  (address hashed, IPv6 per /64), holds when the session changes, has a daily cap, and refuses the
+  question when it cannot count (no counter directory, a file it cannot write).
 - The widget builds everything with `createElement` / `textContent`: no `innerHTML`, no HTML strings.
   Links only for `http(s)` and paths of the site, CTAs additionally `mailto:` and `tel:`. Printing via a
   print stylesheet instead of a new window; runs under a CSP that limits scripts to the own origin.

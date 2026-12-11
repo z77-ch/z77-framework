@@ -1444,6 +1444,22 @@ check('C20 refusals, each a German sentence under its field and nothing written:
     && $foreign instanceof BankRefusedException && $foreign->reason === BankRefusedException::LINK_TAKEN && str_contains($foreign->getMessage(), 'Rechnung 30') && $booksState() === $before,
     json_encode([$noContra?->getMessage(), $twice?->getMessage(), $booksState(), $before], JSON_UNESCAPED_UNICODE));
 
+// A collective account «nur durch Module bebuchbar» as contra account (FIN-MODULE-ONLY-001): the entry is generated,
+// so the ledger's manual check would not see it — the bank refuses the account the user chose, and the window does not offer it.
+$em = $wire();
+(new \Z77\Module\Financial\Services\AccountService($em))->save(new Account(['number' => '1188', 'name' => 'Sammelkonto Harness', 'type' => 'asset']));
+$db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1188'");
+$before     = $booksState();
+$moduleOnly = $postRefused(static fn($p) => $p->post($mvId('C-05'), '1188', null));
+$moduleName = $postRefused(static fn($p) => $p->post($mvId('C-05'), '1188 Sammelkonto Harness', null));
+$c20aTrait  = (string) file_get_contents($root . '/packages/module-financial/src/Ui/BankMovementControllerTrait.php');
+check('C20a an account «nur durch Module bebuchbar» is REFUSED as «Gegenkonto» (FIN-MODULE-ONLY-001) — typed or with its name, a German sentence under the field, nothing written; the window leaves such an account out of its list',
+    $moduleOnly instanceof BankPostingRefusedException && $moduleOnly->reason === BankPostingRefusedException::CONTRA && $moduleOnly->field === 'contra'
+    && $moduleOnly->getMessage() === '«1188 Sammelkonto Harness» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
+    && $moduleName instanceof BankPostingRefusedException && $moduleName->reason === BankPostingRefusedException::CONTRA && $booksState() === $before
+    && str_contains($c20aTrait, '&& !$a->isModulePostingOnly() && !isset($locked[$a->getNumber()])'),
+    json_encode([$moduleOnly?->getMessage(), $moduleName?->getMessage(), $booksState(), $before], JSON_UNESCAPED_UNICODE));
+
 // «Privat» and the transfer clearing account — the accounts stand on the MANDATOR record (stage C4; Rule 2), the chart must hold them.
 $em = $wire();
 (new \Z77\Module\Financial\Services\AccountService($em))->save(new Account(['number' => '2850', 'name' => 'Privat', 'type' => 'equity']));

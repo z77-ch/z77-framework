@@ -6,7 +6,9 @@
  * exactly once (a page fresh from a controller, a page-cache miss, hit and 304, HEAD, the error
  * pages); the reset page's `no-referrer` is not weakened; a file answer keeps DeliveryPolicy's set
  * alone; HSTS is never sent; a project switches a header off, changes one or adds one in its one
- * file, and a broken file costs nothing.
+ * file, and a broken file costs nothing. (D): the page cache keeps personal answers out of shared
+ * caches — a cookie-setting answer goes out private (cache.md CACHE-COOKIE-001), a pending flash
+ * bypasses the cache, also against a matching ETag (CACHE-FLASH-001).
  *
  * Run: php tests/security-headers.php
  */
@@ -194,9 +196,58 @@ $b = $raw($port, '/login');
 check('a file that returns no array: the defaults', $b[0] === 200 && $valuesOf($b[1], 'X-Frame-Options') === ['SAMEORIGIN']);
 unlink($projectFile);
 
+// ── (D) the page cache and personal answers ─────────────────────────────────
+// cache.md CACHE-COOKIE-001 (a cookie-setting answer is never `public`) and CACHE-FLASH-001
+// (a pending flash bypasses the page cache, also on the 304 path; the next visitor never sees it).
+echo "(D) the page cache and personal answers\n";
+$ccOf  = static fn(array $r): string => ($valuesOf($r[1], 'Cache-Control')[0] ?? '');
+$sidOf = static function (array $r) use ($valuesOf): string {
+    foreach ($valuesOf($r[1], 'Set-Cookie') as $cookie) {
+        if (preg_match('/^PHPSESSID=([^;]+)/', $cookie, $m)) {
+            return $m[1];
+        }
+    }
+    return '';
+};
+$guest = $raw($port, '/');
+$sid   = $sidOf($guest);
+check('D1 a guest\'s first visit: a page-cache HIT that starts the session', strtolower($cacheOf($guest)) === 'hit' && $sid !== '', $cacheOf($guest) . ' ' . $sid);
+check('D2 …and goes out private, never public with a Set-Cookie', $ccOf($guest) === 'private, no-cache', $ccOf($guest));
+$cookie = ['Cookie: PHPSESSID=' . $sid];
+$known  = $raw($port, '/', 'GET', $cookie);
+check('D3 with its cookie: no Set-Cookie, public again', $valuesOf($known[1], 'Set-Cookie') === [] && $ccOf($known) === 'public, no-cache' && strtolower($cacheOf($known)) === 'hit', $ccOf($known) . ' ' . implode(' | ', $valuesOf($known[1], 'Set-Cookie')));
+
+$sessFile  = $site . '/var/lib/sessions/sess_' . $sid;
+$plantFlash = static function (string $text) use ($sessFile): void {
+    file_put_contents($sessFile, (string) @file_get_contents($sessFile) . '_flash|' . serialize([['type' => 'success', 'text' => $text]]));
+};
+check('D4 the session file is where the harness plants a flash', is_file($sessFile), $sessFile);
+$plantFlash('FLASH-CACHE-PROBE-1');
+$flashed = $raw($port, '/', 'GET', $cookie);
+check('D5 a pending flash: the page renders fresh (BYPASS, no-store) and shows it', strtolower($cacheOf($flashed)) === 'bypass' && $ccOf($flashed) === 'no-store' && str_contains($flashed[2], 'FLASH-CACHE-PROBE-1'), $cacheOf($flashed) . ' ' . $ccOf($flashed));
+$other = $raw($port, '/');
+check('D6 the next visitor gets the cached page without it', strtolower($cacheOf($other)) === 'hit' && !str_contains($other[2], 'FLASH-CACHE-PROBE'), $cacheOf($other));
+$back = $raw($port, '/', 'GET', $cookie);
+check('D7 shown once: the same visitor is back on the cached page', strtolower($cacheOf($back)) === 'hit' && !str_contains($back[2], 'FLASH-CACHE-PROBE'), $cacheOf($back));
+$plantFlash('FLASH-CACHE-PROBE-2');
+$etagNow = $valuesOf($back[1], 'ETag')[0] ?? '';
+$revalid = $raw($port, '/', 'GET', array_merge($cookie, ['If-None-Match: ' . $etagNow]));
+check('D8 a pending flash beats a matching ETag: 200 with the flash, not a 304 that swallows it', $revalid[0] === 200 && str_contains($revalid[2], 'FLASH-CACHE-PROBE-2'), $revalid[0] . ' ' . $cacheOf($revalid));
+$src = (string) file_get_contents($root . '/packages/kernel/core/src/Routing/Dispatcher.php');
+check('D9 tryStore() leaves a fixed cache mode alone (CACHE-FIX-002, by source)', (bool) preg_match('/function tryStore\(.*?hasFixedCacheMode\(\).*?page\(\)->set\(/s', $src));
+
 // An uncaught error, the path that drops the half page.
 $src = (string) file_get_contents($root . '/packages/kernel/core/src/Exception/ExceptionHandler.php');
 check('every HTML error branch sends the set', substr_count($src, 'SecurityHeaders::send()') === 4 && substr_count($src, "header('Content-Type: text/html; charset=utf-8');") === 4);
+check('E1 every printed trace is escaped (its arguments are request data)', substr_count($src, 'getTraceAsString()') === substr_count($src, 'htmlspecialchars($e->getTraceAsString())'));
+
+// JSON inside a <script> block: no `<`, `>`, `&` — neither `</script>` nor `<!--` can change the parse.
+$ld = (string) file_get_contents($root . '/packages/module-frontend/res/view/templates/partials/head/structured-data.tpl.php');
+check('E2 the JSON-LD is encoded with JSON_HEX_TAG | JSON_HEX_AMP', str_contains($ld, 'JSON_HEX_TAG') && str_contains($ld, 'JSON_HEX_AMP'));
+$probe = json_encode(['t' => '</script><!--&'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP);
+check('E3 …which leaves no tag or comment opener in the block', !str_contains($probe, '<') && !str_contains($probe, '>') && !str_contains($probe, '&'), $probe);
+$html = (string) file_get_contents($root . '/packages/kernel/core/src/Http/Response/HtmlResponse.php');
+check('E4 the embedded envelope too', (bool) preg_match('/buildEnvelopeFields\(\),\s*JSON_THROW_ON_ERROR[^;]*JSON_HEX_TAG[^;]*JSON_HEX_AMP/s', $html));
 
 $serverText = (string) @file_get_contents($base . '/server.log');
 check('no PHP warning or fatal reached the server log', !preg_match('/PHP (Fatal|Parse|Warning)/', $serverText));

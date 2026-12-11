@@ -8,6 +8,10 @@
  * it comes; the real form, a fetch POST with the header as core.js sends it, still works; the GET
  * still shows the form.
  *
+ * Before the database, a source scan of every package (CSRF-SCAN-1…4): no add/create action and no
+ * action that reads a POST goes without `#[Csrf]`, `#[Fetch]`, `#[CapabilityPost]` or a token check
+ * (security.md SEC-JSONPOST-001, amended 2026-12-11).
+ *
  * Run: php tests/form-post-csrf.php
  * Needs what tests/module-contact.php needs: vendor/ with Doctrine, a reachable MariaDB, credentials
  * in `%USERPROFILE%\.z77\mariadb.txt` or Z77_TEST_DB_*.
@@ -44,6 +48,144 @@ function check(string $label, bool $ok, string $got = ''): void
     if ($ok) { $pass++; echo "  ok   {$label}\n"; }
     else     { $fail++; echo "  FAIL {$label}" . ($got !== '' ? "\n       got: {$got}" : '') . "\n"; }
 }
+
+/**
+ * Every method under packages/<pkg>/src, per file: its attribute names (short) and its own body.
+ * A token scan of the source, no autoload: a trait or a controller whose module is not installed
+ * here is read all the same.
+ *
+ * @return array<string, array<string, array{attrs: list<string>, body: string}>> file => name => method
+ */
+function sourceMethods(string $root): array
+{
+    $found = [];
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/packages', FilesystemIterator::SKIP_DOTS));
+    foreach ($files as $file) {
+        $path = str_replace('\\', '/', $file->getPathname());
+        if (!str_ends_with($path, '.php') || !str_contains($path, '/src/')) {
+            continue;
+        }
+        $t = PhpToken::tokenize((string) file_get_contents($path));
+        $n = count($t);
+        for ($i = 0; $i < $n; $i++) {
+            if ($t[$i]->id !== T_FUNCTION) {
+                continue;
+            }
+            $j = $i + 1;
+            while ($j < $n && $t[$j]->id === T_WHITESPACE) { $j++; }
+            if ($j >= $n || $t[$j]->id !== T_STRING) {
+                continue;   // a closure
+            }
+            // Attributes: walk back over modifiers, comments and whole `#[...]` blocks.
+            $attrs = [];
+            for ($k = $i - 1; $k > 0; $k--) {
+                if (in_array($t[$k]->id, [T_WHITESPACE, T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                if ($t[$k]->text !== ']') {
+                    break;
+                }
+                $depth = 0;
+                $block = '';
+                for (; $k > 0; $k--) {
+                    $block = $t[$k]->text . $block;
+                    if ($t[$k]->text === ']') { $depth++; }
+                    if ($t[$k]->text === '[' || $t[$k]->id === T_ATTRIBUTE) { $depth--; }
+                    if ($depth === 0) { break; }
+                }
+                // The names at the block's top level: `#[Fetch, HttpMethod('POST')]` → Fetch, HttpMethod.
+                $flat = (string) preg_replace('/\((?:[^()]|(?R))*\)/', '', $block);
+                preg_match_all('/([A-Za-z_\\\\]+)\s*(?=[,\]])/', $flat, $m);
+                foreach ($m[1] as $name) {
+                    $attrs[] = substr((string) strrchr('\\' . $name, '\\'), 1);
+                }
+            }
+            $b = $j;
+            while ($b < $n && $t[$b]->text !== '{' && $t[$b]->text !== ';') { $b++; }
+            if ($b >= $n || $t[$b]->text === ';') {
+                continue;   // abstract or interface
+            }
+            $depth = 0;
+            $body  = '';
+            for ($m = $b; $m < $n; $m++) {
+                $body .= $t[$m]->text;
+                if ($t[$m]->text === '{' || $t[$m]->id === T_CURLY_OPEN || $t[$m]->id === T_DOLLAR_OPEN_CURLY_BRACES) { $depth++; }
+                if ($t[$m]->text === '}' && --$depth === 0) { break; }
+            }
+            $found[substr($path, strlen($root) + 1)][$t[$j]->text] = ['attrs' => $attrs, 'body' => $body];
+        }
+    }
+    return $found;
+}
+
+/** A method's body plus the bodies of the same file's methods it calls (`$this->x(`, `self::x(`), transitively. */
+function bodyWithHelpers(array $methods, string $name, array &$seen = []): string
+{
+    if (isset($seen[$name]) || !isset($methods[$name])) {
+        return '';
+    }
+    $seen[$name] = true;
+    $body = $methods[$name]['body'];
+    preg_match_all('/(?:\$this->|self::|static::)(\w+)\s*\(/', $body, $m);
+    foreach (array_unique($m[1]) as $called) {
+        $body .= "\n" . bodyWithHelpers($methods, $called, $seen);
+    }
+    return $body;
+}
+
+// ── Source scan (no database): no state-changing action without a CSRF check ──────────
+// SEC-JSONPOST-001 named three add actions and claimed «no others»; eleven more add forms
+// (address types, content, metadata, aliases, navigation, translations, backend users, dunning
+// levels, payment targets, payment terms, tax codes) had none (2026-12-11). They delegate to a
+// shared add/edit helper whose entity token only guards the EDIT branch — an add has no record
+// to bind a token to — so a scan of «reads a POST, checks a token» does not see them. Hence two
+// rules, the first by name.
+echo "Source scan\n";
+$guardAttrs  = ['Csrf', 'Fetch', 'CapabilityPost'];
+$tokenCheck  = '/validateEntityToken\(|getCsrfService\(\)->validate\(|csrfService->validate\(|csrfIsValid\(/';
+$readsPost   = '/->isPost\(\)|getJsonBody\(\)|getPostParameter\(|getPostData\(/';
+// An action that creates a record and still needs no attribute — each with its reason.
+$createExempt = [
+    'packages/module-dms/src/Ui/DriveControllerTrait.php::addAction' => 'renders the upload modal; the upload posts to its own actions',
+];
+// An action that reads a POST and checks nothing — each with its reason.
+$postExempt = [
+    'packages/module-member/src/Ui/Controllers/Main/RegisterController.php::checkAction' => 'the blur check of one field: reads, stores nothing',
+];
+$sources     = sourceMethods(str_replace('\\', '/', dirname(__DIR__)));
+$createBare  = [];
+$postBare    = [];
+$exemptPosts = [];
+$creates     = 0;
+foreach ($sources as $file => $methods) {
+    foreach ($methods as $name => $method) {
+        if (!preg_match('/^\w+Action$/', $name)) {
+            continue;
+        }
+        $key     = "{$file}::{$name}";
+        $guarded = array_intersect($guardAttrs, $method['attrs']) !== [];
+        $full    = bodyWithHelpers($methods, $name);
+        if (preg_match('/^(add|create|new|open)([A-Z]\w*)?Action$/', $name)) {
+            $creates++;
+            // Only the action's OWN body counts as a token check here: the shared helper's entity
+            // token is the edit's (see above).
+            if (!$guarded && !preg_match($tokenCheck, $method['body'])) {
+                if (!isset($createExempt[$key])) {
+                    $createBare[] = $key;
+                } elseif (preg_match($readsPost, $full)) {
+                    $exemptPosts[] = $key;
+                }
+            }
+        }
+        if (!$guarded && preg_match($readsPost, $method['body']) && !preg_match($tokenCheck, $full) && !isset($postExempt[$key])) {
+            $postBare[] = $key;
+        }
+    }
+}
+check("CSRF-SCAN-1 the scan finds the create actions ({$creates})", $creates >= 30, (string) $creates);
+check('CSRF-SCAN-2 every add/create/new/open action carries #[Csrf], #[Fetch] or #[CapabilityPost], or checks a token in its own body', $createBare === [], implode(', ', $createBare));
+check('CSRF-SCAN-3 an exempt create action reads no POST (itself or its helpers)', $exemptPosts === [], implode(', ', $exemptPosts));
+check('CSRF-SCAN-4 every action that reads a POST carries one of those attributes or checks a token (itself or its helpers)', $postBare === [], implode(', ', $postBare));
 
 $credentials = [
     'host'     => getenv('Z77_TEST_DB_HOST') ?: 'localhost',

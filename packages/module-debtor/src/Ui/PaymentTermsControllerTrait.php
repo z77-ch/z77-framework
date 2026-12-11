@@ -15,6 +15,7 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Services\MasterDataCodeChangedException,
     Z77\Module\Debtor\Validators\PaymentTermsValidator,
     Z77\Persistence\Cleaning\BodyCleaner,
+    Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod
 ;
@@ -107,6 +108,9 @@ trait PaymentTermsControllerTrait
 
     // ── add / edit ───────────────────────────────────────────────────────
 
+    // `#[Csrf]`: the global check covers Fetch POSTs only, and the same body arrives as a page POST
+    // without the fetch header (security.md, page-mode POST). core.js sends the token as a header.
+    #[Csrf]
     protected function addAction(): HtmlResponse|FetchResponse
     {
         return $this->editTerms(new PaymentTerms(['due_days' => 30]));

@@ -82,6 +82,10 @@ const MARKERS = [
         'data-popup-help',          // the dialog's «?» and the help above the open dialog (ui-patterns U2, 2026-12-07)
         'data-dirty-locks-title',   // a control waits while its form holds unsaved changes — «Testmail …» (owner 2026-12-08)
         '_z77DirtyLocked',
+        'x.invalid',                // a redirect follows http(s) only, a load-script the own origin only (Rule 7, 2026-12-11)
+    ],
+    'packages/module-frontend/res/assets/js/lottie-figure.js' => [
+        'aspectRatio',              // the shadow DOM built through the DOM, no innerHTML (Rule 7, 2026-12-11)
     ],
     'packages/kernel/shared/res/assets/js/upload.js' => [
         'data-upload-transport',    // another wire for big files — the DMS chunked upload (F3, 2026-10-31)

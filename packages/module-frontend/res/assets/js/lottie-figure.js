@@ -73,32 +73,45 @@
     var posterImg = this.querySelector(':scope > img'); // light-DOM poster (preferred)
     var root = this.attachShadow({ mode: 'open' });
 
-    root.innerHTML =
-      '<style>' +
-        ':host{display:block;position:relative;width:100%}' +
-        '.frame{position:relative;width:100%;overflow:hidden;' +
-          'aspect-ratio:' + (ratio ? cssRatio(ratio) : '16 / 9') + '}' +
-        '.poster{position:absolute;inset:0;background-position:center;' +
-          'background-repeat:no-repeat;background-size:contain;' +
-          'transition:opacity .4s ease}' +
-        // The animation layer starts transparent and cross-fades in when ready, while the
-        // poster (slotted img or legacy div) fades out — no hard swap.
-        '.anim{position:absolute;inset:0;opacity:0;transition:opacity .4s ease}' +
-        '.anim.is-ready{opacity:1}' +
-        // The svg lottie injects carries width/height attributes = the composition size (e.g.
-        // 800) and is only resized to the container a frame later. overflow:hidden then clips
-        // that oversized first paint (looks zoomed) before it shrinks — a visible flash. Pin
-        // the svg to the box from the start so it never renders at its native size.
-        '.anim svg{display:block;width:100%!important;height:100%!important}' +
-      '</style>' +
-      '<div class="frame">' +
-        (posterImg
-          ? '<slot></slot>'
-          : '<div class="poster"' +
-              (poster ? ' style="background-image:url(' + cssUrl(poster) + ')"' : '') +
-            '></div>') +
-        '<div class="anim"></div>' +
-      '</div>';
+    // Built through the DOM, never as an HTML string (Rule 7): `ratio` and `poster` are
+    // attributes a page author or an editor sets — in markup they could close the attribute and
+    // add elements; as CSSOM values a browser drops whatever is not a valid value.
+    var style = document.createElement('style');
+    style.textContent =
+      ':host{display:block;position:relative;width:100%}' +
+      '.frame{position:relative;width:100%;overflow:hidden;aspect-ratio:16 / 9}' +
+      '.poster{position:absolute;inset:0;background-position:center;' +
+        'background-repeat:no-repeat;background-size:contain;' +
+        'transition:opacity .4s ease}' +
+      // The animation layer starts transparent and cross-fades in when ready, while the
+      // poster (slotted img or legacy div) fades out — no hard swap.
+      '.anim{position:absolute;inset:0;opacity:0;transition:opacity .4s ease}' +
+      '.anim.is-ready{opacity:1}' +
+      // The svg lottie injects carries width/height attributes = the composition size (e.g.
+      // 800) and is only resized to the container a frame later. overflow:hidden then clips
+      // that oversized first paint (looks zoomed) before it shrinks — a visible flash. Pin
+      // the svg to the box from the start so it never renders at its native size.
+      '.anim svg{display:block;width:100%!important;height:100%!important}';
+
+    var frame = document.createElement('div');
+    frame.className = 'frame';
+    if (ratio) { frame.style.aspectRatio = cssRatio(ratio); } // invalid -> the 16 / 9 above stays
+
+    var posterBox = null;
+    if (posterImg) {
+      frame.appendChild(document.createElement('slot'));
+    } else {
+      posterBox = document.createElement('div');
+      posterBox.className = 'poster';
+      if (poster) { posterBox.style.backgroundImage = 'url(' + cssUrl(poster) + ')'; }
+      frame.appendChild(posterBox);
+    }
+    var animBox = document.createElement('div');
+    animBox.className = 'anim';
+    frame.appendChild(animBox);
+
+    root.appendChild(style);
+    root.appendChild(frame);
 
     if (posterImg) {
       // Pin the slotted poster to the frame. Inline styles so no page CSS (e.g. the
@@ -108,9 +121,9 @@
         'transition:opacity .4s ease';
       this._poster = posterImg;
     } else {
-      this._poster = root.querySelector('.poster');
+      this._poster = posterBox;
     }
-    this._animBox = root.querySelector('.anim');
+    this._animBox = animBox;
 
     var src = this.getAttribute('src');
     // No source, or the user asked for reduced motion -> keep the static poster, load nothing.

@@ -43,6 +43,10 @@ use Z77\Shared\Payment\QrReference;
  *     as `ignored` with the reason, so the file is complete on the screen;
  *     the bank's transaction reference is unique within the message (the
  *     second dedup key — a bank that lists one credit twice is caught);
+ *     a credit already imported with ANOTHER message (same reference,
+ *     amount, currency and value date — a re-delivery under a new message
+ *     id) stays `unmatched` with the earlier message named, never booked
+ *     on its own (BANK-IMPORT-DUP-001);
  *     every transaction keeps its ENTRY reference (`Ntry/AcctSvcrRef`, the
  *     key to the camt.053 collective credit — ADR-061 decision 12) and the
  *     file is archived unaltered ({@see BankMessageArchive}) in the same
@@ -430,6 +434,17 @@ final class BankImportService
         }
         if ($duplicateRef) {
             $transaction->unmatch('Die Bank führt diese Transaktionsreferenz zweimal in der Meldung — prüfen, bevor sie zugeordnet wird.');
+
+            return;
+        }
+        // The same credit delivered again under a NEW message id (BANK-IMPORT-DUP-001): the message id
+        // refuses only the same file twice — a partial payment re-sent would be booked a second time
+        // (the invoice is still open). Never matched: the office decides by hand.
+        $amount  = $transaction->getAmount();
+        $earlier = $this->transactions()->earlierDelivery($transaction->getTxRef(), $amount->toDecimal(), $amount->currency, $transaction->getValueDate());
+        if ($earlier !== null) {
+            $transaction->unmatch('Dieselbe Gutschrift (Referenz ' . $transaction->getTxRef() . ', Betrag, Valuta) kam schon mit der Meldung «' . $earlier['message'] . '» vom '
+                . (new \DateTimeImmutable($earlier['importedAt']))->format('d.m.Y') . ' — wohl doppelt geliefert; prüfen, bevor sie zugeordnet wird.');
 
             return;
         }

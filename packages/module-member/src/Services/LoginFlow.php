@@ -11,6 +11,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Auth\TotpGuard;
 use Z77\Shared\Auth\TotpVault;
 use Z77\Shared\Mail\EmailMessage;
+use Z77\Shared\Security\LocalPath;
 
 /**
  * The login story of the member module (B8 spec) — magic link, no password:
@@ -160,9 +161,7 @@ final class LoginFlow
         // Own installation only: an absolute URL here would send the member off
         // the site after a successful login — a redirect target from config is
         // still a redirect target.
-        return str_starts_with($configured, '/') && !str_starts_with($configured, '//')
-            ? $configured
-            : self::DEFAULT_LANDING;
+        return LocalPath::orDefault($configured, self::DEFAULT_LANDING);
     }
 
     /**

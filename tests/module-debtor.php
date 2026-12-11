@@ -3976,6 +3976,17 @@ $bank($wireDi())->book((int) $msgT2->getId());
 check('T10c a second «Verbuchen» of the same message — from a copy loaded before the first — finds nothing left to book (nothing-to-book), no second payment; the fee is open 15.00',
     caught(fn() => $bank($emStale)->book((int) $msgT2->getId()), BankImportRefusedException::class)?->reason === BankImportRefusedException::NOTHING_TO_BOOK
     && $count('payment') === $paymentsT2 + 1 && $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal() === '15.00');
+// BANK-IMPORT-DUP-001: the bank delivers the same partial payment again under a NEW message id — the message id does not
+// catch it, the fee is still open: without the cross-message check it would be matched and booked a second time.
+$paymentsT2b = $count('payment');
+$msgT2b      = $bank($wireDi())->import($camtXml('MSG-T2-B', [['amount' => '5.00', 'date' => '2026-08-25', 'ustrd' => 'Teilzahlung Gebühr ' . $feeDoc->getNumber(), 'txid' => 'F-non']]), 'camt054-t2-b.xml');
+$txT2b       = $msgT2b->getTransactions();
+check('T10d the same partial payment re-delivered under a NEW message id (same reference, amount, value date): imported, but UNMATCHED with a note naming the earlier message — «Verbuchen» finds nothing to book, no second payment, the fee still open 15.00 (BANK-IMPORT-DUP-001)',
+    count($txT2b) === 1 && $txT2b[0]->state()->value === 'unmatched' && $txT2b[0]->getInvoice() === null
+    && str_contains((string) $txT2b[0]->getNote(), 'kam schon mit der Meldung «MSG-T2»') && str_contains((string) $txT2b[0]->getNote(), 'wohl doppelt geliefert')
+    && caught(fn() => $bank($wireDi())->book((int) $msgT2b->getId()), BankImportRefusedException::class)?->reason === BankImportRefusedException::NOTHING_TO_BOOK
+    && $count('payment') === $paymentsT2b && $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal() === '15.00',
+    json_encode([$txT2b[0]->state()->value ?? null, $txT2b[0]->getNote() ?? null], JSON_UNESCAPED_UNICODE));
 
 echo "T. … the screens: the due list with the run, the notice PDF, the history in the invoice mask\n";
 $dunHost = function () {

@@ -27,6 +27,8 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+use Z77\Shared\Backup\BackupService;
+use Z77\Shared\Backup\BackupType;
 use Z77\Shared\Backup\DbRestorerInterface;
 use Z77\Shared\Backup\RestoreService;
 
@@ -175,6 +177,31 @@ $rows = $plain->sources();
 check('db and full archives are listed, newest first', $rows !== [] && $rows[0]['file'] === $dbName);
 check('a data archive is not a restore source', !in_array('data', array_column($rows, 'type'), true));
 
+// ── the backup run's own guards (BackupService, not the restore) ─────────
+echo "\nbackup run guards\n";
+$proj = sys_get_temp_dir() . '/z77-backup-guard-' . bin2hex(random_bytes(4));
+mkdir($proj . '/data/framework', 0777, true);
+file_put_contents($proj . '/data/framework/x.json', '{}');
+mkdir($proj . '/backup/data', 0777, true);
+$oldDump   = $proj . '/backup/data/2026-01-01_000000_data.zip.sql';
+$oldTmp    = $proj . '/backup/data/2026-01-01_000000_data.zip.tmp';
+$freshDump = $proj . '/backup/data/2026-01-02_000000_data.zip.sql';
+foreach ([$oldDump, $oldTmp, $freshDump] as $leftover) {
+    file_put_contents($leftover, "-- a dump\n");
+}
+touch($oldDump, time() - 2 * 86400);
+touch($oldTmp, time() - 2 * 86400);
+$backup = new BackupService($proj, ['retention' => ['data' => 0]]);
+$backup->run(BackupType::Data, 'manual');
+check('BACKUP-DENY-001: the run seeds the deny file into the backup root', str_contains((string)@file_get_contents($proj . '/backup/.htaccess'), 'Require all denied'));
+check('BACKUP-ORPHAN-001: a dump and a .tmp archive of an aborted run, older than a day, are swept', !is_file($oldDump) && !is_file($oldTmp));
+check('BACKUP-ORPHAN-001: a fresh one (a run in progress) stays', is_file($freshDump));
+file_put_contents($proj . '/backup/.htaccess', "# the operator's own\n");
+$backup->run(BackupType::Data, 'manual');
+check('BACKUP-DENY-001: seed-once — an existing .htaccess is not touched', (string)file_get_contents($proj . '/backup/.htaccess') === "# the operator's own\n");
+$installSrc = (string)file_get_contents(__DIR__ . '/../packages/kernel/core/src/Installer/Install.php');
+check('BACKUP-DENY-001: the installer guards backup/ too (DENY_DIRS)', preg_match("~DENY_DIRS\s*=\s*\[[^\]]*'backup'~", $installSrc) === 1);
+
 // ── clean up ───────────────────────────────────────────────────────────────
 $rm = static function (string $dir) use (&$rm): void {
     foreach (array_diff(scandir($dir) ?: [], ['.', '..']) as $item) {
@@ -184,6 +211,7 @@ $rm = static function (string $dir) use (&$rm): void {
     @rmdir($dir);
 };
 $rm($root);
+$rm($proj);
 
 echo "\n{$pass} ok, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

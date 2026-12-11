@@ -220,6 +220,13 @@ $guestA = $new()->go('/');
 $guestB = $new()->go('/');
 check('a guest: the page cache serves the page', str_contains(strtolower($guestB[1]['x-z77-pagecache'] ?? ''), 'hit'), (string) ($guestB[1]['x-z77-pagecache'] ?? ''));
 check('...with no logout form, no overlay and no token of anyone', !str_contains($guestB[2], '/login/logout') && !str_contains($guestB[2], 'z77-admin-overlay__logout') && !str_contains($guestA[2], 'z77-admin-overlay__logout'));
+// SEC-REDIRECT-001: the overlay's `return` is a path on this site or `/` — `/\host` is `//host` to a
+// browser. Four toggles, so the preference ends where it started.
+$n = 0;
+foreach (['/\\evil.example' => '/', '//evil.example' => '/', "/\t/evil.example" => '/', '/?seite=1' => '/?seite=1'] as $return => $lands) {
+    $r = $admin->go('/frontend/main/admin-panel/toggle-partial-labels', ['csrf_token' => $overlayToken, 'return' => $return]);
+    check('REDIR-O' . ++$n . ' overlay toggle with `return` ' . json_encode($return) . ': lands on ' . $lands, $r[0] === 303 && ($r[1]['location'] ?? '') === $lands, $r[0] . ' ' . ($r[1]['location'] ?? ''));
+}
 $r = $admin->go('/backend/system/login/logout', ['csrf_token' => $overlayToken]);
 check('frontend overlay: its form signs out', in_array($r[0], [302, 303], true) && ($r[1]['location'] ?? '') === '/login' && !$inBackend($admin), $r[0] . ' ' . ($r[1]['location'] ?? ''));
 
@@ -356,6 +363,14 @@ $r = $b->go('/member/main/profile/mandant', ['mandant' => 'b', 'back' => '/membe
 check('mandant POST without token: refused', in_array($r[0], [302, 303], true) && $active() === 'Erste Verwaltung', $active());
 $r = $b->go('/member/main/profile/mandant', ['csrf_token' => $token, 'mandant' => 'b', 'back' => '/member/main/profile']);
 check('mandant POST with the token: switched', in_array($r[0], [302, 303], true) && $active() === 'Zweite Verwaltung', $active());
+// SEC-REDIRECT-001: `/\host` is `//host` to a browser; and a POST without the token gets no say
+// in where it lands — the token is checked before `back` is read.
+$r = $b->go('/member/main/profile/mandant', ['mandant' => 'b', 'back' => '/member/main/profile/totp']);
+check('REDIR-M1 mandant POST without token: lands on the profile, not on its `back`', ($r[1]['location'] ?? '') === '/member/main/profile', $r[0] . ' ' . ($r[1]['location'] ?? ''));
+foreach (['/\\evil.example', '//evil.example', "/\t/evil.example", 'https://evil.example'] as $i => $evil) {
+    $r = $b->go('/member/main/profile/mandant', ['csrf_token' => $token, 'mandant' => 'b', 'back' => $evil]);
+    check('REDIR-M' . ($i + 2) . ' mandant POST with `back` ' . json_encode($evil) . ': lands on the profile', ($r[1]['location'] ?? '') === '/member/main/profile', $r[0] . ' ' . ($r[1]['location'] ?? ''));
+}
 
 // device-remove
 $r = $b->go('/member/main/profile/device-remove', ['device' => 'aaaa1111']);

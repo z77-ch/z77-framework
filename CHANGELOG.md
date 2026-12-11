@@ -459,6 +459,7 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Changed
 
+- **module-backend (security):** toggling DEBUG is SUPER_USER only (was ADMIN; owner decision 2026-12-11).
 - **module-backend, kernel shared (CSS):** the content cards of Webseiten › Inhalte (owner decision
   2026-12-11, board «Inhalte-Karten» K1 and K3 changed). The column «Schlüssel» and its search are
   gone — a row is grip ⠿ · «Aktiv» · ⋮ · Titel · Geändert; the slug stays the row's key and shows,
@@ -780,6 +781,52 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **security, controllers:** eleven add forms (address types, content, metadata, navigation aliases,
+  navigation, translations, backend users, dunning levels, payment targets, payment terms, tax codes)
+  now require the CSRF token on a page-mode POST too (`#[Csrf]`, SEC-JSONPOST-001);
+  `tests/form-post-csrf.php` scans the source for the next one.
+- **security, kernel shared:** open redirect closed — the frontend overlay's `return`, the member tenant
+  switcher's `back` and `afterLoginUrl` accepted `/\host`. One shared check, `Z77\Shared\Security\LocalPath`
+  (SEC-REDIRECT-001); the tenant switcher checks the token before it reads `back`.
+- **kernel core (security):** only a public or protected, non-static action without required parameters
+  is routable; a private `*Action` helper no longer resolves (ROUTE-ACTION-001).
+- **kernel shared (security):** a member login/confirm/invite link can be redeemed only once, also under
+  concurrent requests (MEM-TOKEN-RACE-001). Backend: live polls (`X-Z77-Live`) no longer extend the idle
+  clock (FETCH-LIVE-001).
+- **kernel core (security):** page cache — a page that shows a flash or message is never stored, and a
+  pending flash is no longer swallowed by a cache HIT or 304 (CACHE-FLASH-001); a response whose controller
+  fixed its cache mode is not stored on a MISS (CACHE-FIX-002); an HTML answer that sets a cookie goes out
+  as `private, no-cache`, not `public` (CACHE-COOKIE-001).
+- **kernel core (security):** `DataCache` — the end-of-request flush no longer writes back data read before
+  another request's invalidation, such as a revoked DMS ACL (CACHE-FLUSH-001).
+- **kernel shared (security):** `config/client/mail.inc.php` is read through one place,
+  `MailConfig::load()`, and never persisted to APCu, which a co-hosted installation could read
+  (MAIL-CONFIG-001).
+- **kernel core, module-frontend (security):** JSON-LD and the embedded envelope are encoded with
+  `JSON_HEX_TAG | JSON_HEX_AMP`; the error page escapes the stack trace; `<lottie-figure>` builds its
+  shadow DOM without `innerHTML`; core.js follows envelope redirects over http(s) only and loads
+  `load-script` only from the own origin.
+- **module-documents (security):** every folder parent walk is bounded by `Folder::MAX_CHAIN` (50) and
+  fails closed beyond it; `FolderService::add()`/`move()` refuse deeper trees (DMS-DEPTH-001). Moving a
+  document or folder out of a sealed area needs ADMIN or SUPER_USER (DMS-SEAL-MOVE-001, owner 2026-12-11).
+  A member's ZIP skips inactive documents and folders; the backend ZIP is unchanged (DMS-ZIP-INACTIVE-001).
+- **kernel shared (security):** `backup/` gets a deny `.htaccess` (run and installer); dumps and `.tmp`
+  archives left by aborted runs are swept after a day (BACKUP-DENY-001, BACKUP-ORPHAN-001). The first-admin
+  setup token is claimed atomically by rename (SETUP-RACE-001).
+- **kernel shared, kibot (security):** public forms are limited per client address and form, hourly plus a
+  daily cap, IPv6 per /64, fail closed; the address is read through `Request::getClientIp()` (FORM-IP-001).
+  The KI-Bot address limit counts IPv6 per /64, has a daily cap `limits.ipMaxPerDay`, and fails closed
+  (KIBOT-IP-001).
+- **module-creditor:** changing the invoice date of an unpaid reverse-charge invoice into another fiscal
+  year moves its tax entry to that year instead of failing the save (CREDITOR-RC-FY-001).
+- **module-bank:** «Geschäftlich buchen …» refuses an account «nur durch Module bebuchbar» as contra account
+  and no longer offers it (FIN-MODULE-ONLY-001).
+- **module-debtor:** a camt.054 credit already imported under another message id is left unmatched with the
+  earlier message named, never booked twice (BANK-IMPORT-DUP-001).
+- **kernel core, api:** a Bearer request on an installation without `apiKeyResolver` answers the throttled
+  401 instead of a 500 (API-GUARD-001).
+- **module-receipt:** a capture key is answered only to the device that used it; another device gets 422
+  `capture_key` (RECEIPT-CAPTURE-KEY-001).
 - **module-debtor:** «Fakturieren …» in the invoice window no longer finalizes the stored draft while the window holds
   unsaved changes — it left the window and the typed changes were lost. Every action on the saved document waits
   («Erst speichern — …») until it is saved: «Vorschau», «Entwurf löschen …», «Fakturieren …»; in the Faktura-Journal

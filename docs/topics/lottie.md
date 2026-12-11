@@ -1,6 +1,6 @@
 # lottie
 
-2026-11-14
+2026-12-11
 
 ## entry
 
@@ -49,6 +49,7 @@ A Lottie on a page is **decoration with a static fallback**: the poster image is
 - **LOTTIE-NOEVAL-001** — resolved 2026-11-02 (owner, hardening H4). The full player evaluated expressions inside the JSON with `eval`, so whoever could write to a folder of public documents could run script on a page that plays such a file. The player is now the light build of the same version: no `eval`, no `new Function`, and `<lottie-figure>` uses nothing it lacks (`loadAnimation` with `container`, `renderer: 'svg'`, `loop`, `autoplay`, `animationData`; `play`, `pause`, `destroy`; the events `DOMLoaded`, `loopComplete`). Its `Function(` hit in a plain grep is `createRenderFunction`. It keeps the blob worker the full player has too (js-build.md), unused with `animationData`. Verified in headless Edge on real project files: pixel-identical to the full player at 25 fixed frames per file for every file without an expression, also those carrying After Effects effects the full player does not draw either (Wave Warp, Layer Control); a baked file on the light player against the original with its expressions on the full player: 204 of 204 frames pixel-identical, integer frames and subframes, the same `stroke-dashoffset` on each, also across the loop point; the real component plays, loops, stops after `max-loops`, follows hover, drops `hide-layers`, destroys on disconnect, under an ENFORCED `script-src 'self'`. Under that same policy the full player with an expression never gets ready.
   **The order of a deploy, when a project has a file with an expression: the baked file goes into the DMS FIRST, then the framework.** A baked file looks the same on the old player, so nothing changes in between; the other way round the property stands still until the file arrives. Then the assets must reach `public/` (`composer install`, `vendor-deploy`), followed by «Cache leeren»: a page in the page cache still names the old player's versioned URL. Don't assume a file with an expression fails visibly: it plays, only the property stands still; look for `"x":"` in every project's files before updating.
   **Not seen on a real installation.** Frame order alone can change a few antialiased pixels (a full-against-full control with a sparser sequence differed by at most 146 of 616,850 pixels on one file, gone with the same sequence), so comparisons must run the same sequence.
+- **LOTTIE-DOM-001** — resolved 2026-12-11 (security verification, Rule 7). `<lottie-figure>` built its shadow DOM as an HTML string: the `poster` attribute went into a `style="…"` attribute and `ratio` into the stylesheet text, so a value with a quote could close the attribute and add markup. Now `createElement` / `textContent` / CSSOM (`style.aspectRatio`, `style.backgroundImage`): an invalid value is dropped by the browser. One visible difference: an invalid `ratio` keeps the 16 / 9 default instead of no aspect ratio at all. Not seen in a browser by the builder.
 
 ## pending
 

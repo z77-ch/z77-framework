@@ -1,6 +1,6 @@
 # api
 
-2026-11-20
+2026-12-11
 
 ## entry
 
@@ -421,6 +421,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 - When signing a device out → MUST refuse while the queue holds unsent entries and MUST clear the kept answers afterwards
 - When the app shell queues or sends a submission → MUST stamp it with the app user signed in now and send only the entries of that app user; MUST clear the kept answers on a successful sign-in (another person may have used the browser before)
 - When the anonymous sign-in counts, marks or alerts per address → MUST do so only for the address of an app user; MUST NOT write a file per caller-chosen address or put a caller-chosen text into an operator mail, and MUST send every mail (code, new device, alert) through the after-response path
+- When an installation declares NO `apiKeyResolver` (device channel only) → a bearer request MUST answer the same throttled 401 as an unknown key (`ApiKeyGuard::resolver()` answers null, API-GUARD-001); MUST NOT throw — an exception is an unthrottled 500 that logs on every call. A duplicate or wrongly typed declaration still throws
 
 ## see also
 
@@ -435,11 +436,13 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 ## known issues
 
+- **API-GUARD-001** — resolved 2026-12-11 (security verification): a `Bearer` header on an installation without `apiKeyResolver` threw a `LogicException` — a 500 outside the unauthenticated throttle, a log line per call (the disk risk the throttle exists for). Now the machine channel is simply off: 401 `unauthorized`, «Invalid bearer key.», through `unauthThrottled()`. Check: harness `api-stateless-guard` D9 (changed) and F7 (new).
 - **API-012 — the app's cookies lack `Secure` behind a TLS-terminating proxy** without the HTTPS environment: `z77_api_login` and `z77_api_device` take `Secure` from `Request::isHttps()`, the same detection as the session cookie (SEC-003) — the existing rule, not changed here. A proxy that terminates TLS and forwards plain HTTP must set `HTTPS=on` (or the installation's equivalent) for the backend; otherwise the cookies go out without `Secure` (still HttpOnly, SameSite=Strict, Path `/api`).
 - **API-013 — the nonce cookie is not cleared after a successful verify**: `ApiResult::$headers` carries one value per header name and `JsonResponse::send()` replaces a header of the same name, so a second `Set-Cookie` beside the device cookie would need an envelope change. Harmless: the record behind the nonce is spent, the cookie inert and gone after 15 minutes (`DevicesService::verify()` notes it).
 
 ## pending
 
+- **Owed test run — API-GUARD-001** (written 2026-12-11, **not run**): `php tests/run.php api-stateless-guard` — D9 now expects the 401, F7 the 429 past the limit without a resolver. Seconds.
 - **Owner's look owed — `module-api-app-users-ui` G6b–G6c ran green 2026-12-09 (72/0)** (list-columns C4, 2026-12-09): the column chooser on «App-Benutzer» — the ids, the default render, a hidden set (head, list row and `_row` alone in the same six cells), the trait's `apply()` line, the help. Section G registers a `CsrfService` double before the list renders (the chooser's token); the real-stack section I renders the page with the chooser too. Owner's look: Stammdaten › System › App-Benutzer — «Spalten» left of «Zurücksetzen», hide «Funktionen», «Übernehmen», switch to «Alle»: the choice holds.
 - **API-002 — operator alerting, broker-project side**: framework `AlertService` built 2026-09-02 ([`alert.md`](alert.md)); the first client project's caller is wired and its API client swapped (API-005, done in that project's repository). Remaining: the broker project's `last_used_at` aging watch (alert.md ALERT-002) — REQUIRED before go-live; state there unverified.
 - **API-003 — contract test for v1**: `tests/api-contract-throttle.php` pins the envelope's status codes, ETag/304 and the `{"error":{code,message}}` shape; the payload field list is not pinned yet (unverified whether elsewhere). Part of the freeze after the first client pilot.

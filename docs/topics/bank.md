@@ -1,6 +1,6 @@
 # bank
 
-2026-11-25
+2026-12-11
 
 ## entry
 
@@ -217,6 +217,7 @@ The bank account service (ADR-060) keeps the bank's account statement in z77; bu
 - When changing a bank screen → MUST escape every movement value on output (bank text is foreign input) and keep the screen to labels, answers and refusals; MUST NOT add explanatory text to the screen (it goes into the help, backend-screen.md §5) and MUST NOT put matching or refusal logic into JavaScript (Rule 7).
 - When another module holds a ledger account for an IBAN of its own → MUST report a contradiction through `bankAccountHints` (`BankAccountHintInterface`); MUST NOT let financial read that module, and MUST NOT show the hint anywhere but in the bank account window.
 - When «Geschäftlich buchen …» offers or takes a contra account → MUST leave out and refuse the mandator's VAT accounts locked on the movement's booking day (`VatAccountMap::lockedAccounts()`), and MUST drop a learned proposal naming one when the window is built, with the one line pointing to the settlement account; MUST NOT migrate or delete the stored pattern (ADR-061 addendum 2026-11-25)
+- When «Geschäftlich buchen …» offers or takes a contra account → MUST leave out and refuse an account «nur durch Module bebuchbar» (`GrossEntryBuilder::chosenAccount()` in `BankPostingService::contraAccount()`, the list filter in `BankMovementControllerTrait`; FIN-MODULE-ONLY-001 in [`financial.md`](financial.md)); MUST NOT let the generated entry carry the user's choice past that flag
 
 ## known issues
 

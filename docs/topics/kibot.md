@@ -1,6 +1,6 @@
 # kibot
 
-2026-11-20
+2026-12-11
 
 ## entry
 
@@ -160,6 +160,7 @@ So a help file opens like this:
 
 ## known issues
 
+- **KIBOT-IP-001** — resolved 2026-12-11 (security verification). Don't assume the address limit in `Guard` (`limits.ipMaxRequests`) held: it counted per FULL IPv6 address (one home /64 = 2^64 counters), had no daily cap, and failed OPEN — no directory, a file that could not be opened → the question went through on the session limit alone (a fresh session per request). Now: IPv6 counts per /64 (`Guard::normalizeIp()`, the same rule as the framework's `FileThrottle::normalizeIp()`, own copy because the package imports nothing from z77); a daily cap `limits.ipMaxPerDay` (default 300 per address and UTC day) beside the window; and a limit that is on but cannot count refuses with `genericError` and an `error_log` line. Both limits set to 0 is the explicit off. The standalone `public/bot.php` still reads `REMOTE_ADDR` itself (no framework there); the z77 adapter passes `Request::getClientIp()`. Verified: `tests/kibot.php` «Guard» (not run).
 - KIBOT-SESSION-LOCK: don't assume a second request of the same visitor runs while an answer streams — the z77 file session stays locked until the ask action ends (same in the standalone endpoint).
 - KIBOT-BODY-CAP: don't assume `limits.maxBodyBytes` caps the raw upload — `Request::getJsonBody()` reads the body unbounded; the adapter checks the re-encoded size, Guard caps count and length per message.
 - KIBOT-CSRF-ENVELOPE: don't expect an SSE error when the `X-CSRF-Token` header is missing — AccessGuard answers with a FetchResponse envelope before the action runs; the widget then ends with an empty answer.

@@ -1325,6 +1325,26 @@ $wiring = static function () use ($site, $repo, $write, $wire, $blob): void {
     check('… nor list it', !in_array($ofMember['id'], array_column($real->list(), 'id'), true) && in_array($ofBackend['id'], array_column($real->list(), 'id'), true));
     check('deleteForOwner(member:7) takes the member\'s, the backend user\'s stays',
         $real->deleteForOwner(ZipBundleService::ownerKey($member)) === 1 && !is_dir($site . '/data/dms/zips/' . $ofMember['id']) && is_dir($site . '/data/dms/zips/' . $ofBackend['id']));
+
+    // ── DMS-ZIP-INACTIVE-001: a member mount leaves an inactive document out, the backend's ZIP keeps it (owner 2026-12-11) ──
+    $switched = $em->getRepository(Document::class)->find($ids[0]);
+    \Z77\Core\DI::getAuthService()->user = $member;
+    $whileActive = $real->open([$ids[0]]);
+    $real->prepare(static fn (): bool => true);
+    $real->prepare(static fn (): bool => true);
+    $switched->setActive(false);
+    $em->persist($switched);
+    $em->flush();
+    check('DMS-ZIP-INACTIVE-001: a member cannot open a ZIP of an inactive document (422, nothing packable)', $hit(fn () => $real->open([$ids[0]])) === 422);
+    check('DMS-ZIP-INACTIVE-001: … and the bundle opened while it was active stops on its next piece (403)', $hit(fn () => $real->serve($whileActive['id'], 'bytes=0-9')) === 403);
+    \Z77\Core\DI::getAuthService()->user = $backend;
+    $backendInactive = $real->open([$ids[0]]);
+    check('DMS-ZIP-INACTIVE-001: … the backend ZIP still packs it', $backendInactive['documents'] === 1 && $backendInactive['denied'] === 0, json_encode($backendInactive));
+    $real->delete($backendInactive['id']);
+    $real->deleteForOwner(ZipBundleService::ownerKey($member));
+    $switched->setActive(true);
+    $em->persist($switched);
+    $em->flush();
     $em->remove($ace);
     $em->flush();
 

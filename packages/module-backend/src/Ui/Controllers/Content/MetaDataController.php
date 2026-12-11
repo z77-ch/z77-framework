@@ -7,6 +7,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
+    Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Entities\MetaData,
@@ -135,6 +136,9 @@ class MetaDataController extends BackendAbstractController
         return $response;
     }
 
+    // `#[Csrf]`: the global check covers Fetch POSTs only, and the same body arrives as a page POST
+    // without the fetch header (security.md, page-mode POST). core.js sends the token as a header.
+    #[Csrf]
     protected function addAction(): HtmlResponse|FetchResponse
     {
         $navigationId = (int)DI::getRequest()->getGetParameter('navigation_id');

@@ -12,6 +12,7 @@ use Z77\Core\DI,
     Z77\Module\Contact\Services\AddressTypeMasterData,
     Z77\Module\Contact\Validators\AddressTypeValidator,
     Z77\Persistence\Cleaning\BodyCleaner,
+    Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Listing\ListDefinition
@@ -101,6 +102,9 @@ trait AddressTypeControllerTrait
 
     // ── add / edit ───────────────────────────────────────────────────────
 
+    // `#[Csrf]`: the global check covers Fetch POSTs only, and the same body arrives as a page POST
+    // without the fetch header (security.md, page-mode POST). core.js sends the token as a header.
+    #[Csrf]
     protected function addAction(): HtmlResponse|FetchResponse
     {
         return $this->editType(new AddressType());

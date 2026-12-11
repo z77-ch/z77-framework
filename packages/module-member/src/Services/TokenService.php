@@ -4,6 +4,7 @@ namespace Z77\Module\Member\Services;
 
 use Z77\Module\Member\Entities\MemberAccount;
 use Z77\Module\Member\Entities\MemberToken;
+use Z77\Persistence\File\Storage\FileStorage;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
@@ -25,6 +26,9 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  */
 final class TokenService
 {
+    /** The lock of the redeem cycle, under `data/` beside the token file (lock file `tokens.redeem.lock`). */
+    public const REDEEM_LOCK = 'framework/member/tokens.redeem';
+
     public function __construct(private UnifiedEntityManager $uem)
     {
     }
@@ -121,17 +125,20 @@ final class TokenService
     {
         $now ??= time();
 
-        foreach ($this->openInvitesFor($tenantRef, $now) as $token) {
-            if ($token->getId() === $tokenId) {
-                $token->setRevokedAt(date(DATE_ATOM, $now));
-                $this->uem->persist($token);
-                $this->uem->flush();
+        // Under the redeem lock: an invitation is either redeemed or revoked, never both.
+        return $this->underRedeemLock(function () use ($tokenId, $tenantRef, $now): bool {
+            foreach ($this->openInvitesFor($tenantRef, $now) as $token) {
+                if ($token->getId() === $tokenId) {
+                    $token->setRevokedAt(date(DATE_ATOM, $now));
+                    $this->uem->persist($token);
+                    $this->uem->flush();
 
-                return true;
+                    return true;
+                }
             }
-        }
 
-        return false;
+            return false;
+        });
     }
 
     /**
@@ -210,19 +217,25 @@ final class TokenService
         $now ??= time();
         $hash = hash('sha256', $plain);
 
-        $token = $this->repository()->findOneBy(['token_hash' => $hash]);
-        if (!$token instanceof MemberToken
-            || $token->getPurpose() !== $purpose
-            || $token->isDead($now)
-        ) {
-            return null;
-        }
+        // Read, check «unused», mark used — one step (MEM-TOKEN-RACE-001). Without the lock two
+        // requests with the same link (a double click, a mail scanner beside the person) both read
+        // it unused and both sign in. The repository reads the file afresh, so the second one in
+        // sees the first one's `used_at`.
+        return $this->underRedeemLock(function () use ($hash, $purpose, $now): ?MemberToken {
+            $token = $this->repository()->findOneBy(['token_hash' => $hash]);
+            if (!$token instanceof MemberToken
+                || $token->getPurpose() !== $purpose
+                || $token->isDead($now)
+            ) {
+                return null;
+            }
 
-        $token->setUsedAt(date(DATE_ATOM, $now));
-        $this->uem->persist($token);
-        $this->uem->flush();
+            $token->setUsedAt(date(DATE_ATOM, $now));
+            $this->uem->persist($token);
+            $this->uem->flush();
 
-        return $token;
+            return $token;
+        });
     }
 
     /**
@@ -319,6 +332,16 @@ final class TokenService
         ]);
 
         return array_values(array_filter($tokens, fn(MemberToken $t) => !$t->isUsed()));
+    }
+
+    /**
+     * Runs a check-then-mark cycle on a token alone. Its own lock file, NOT the token file's:
+     * the flush inside takes that one ({@see \Z77\Persistence\File\Storage\CollectionStore::persistAll()}), and a second flock on
+     * the same file from the same process would wait for itself until the lock's time-out.
+     */
+    private function underRedeemLock(callable $fn): mixed
+    {
+        return (new FileStorage())->withExclusiveLock(self::REDEEM_LOCK, $fn);
     }
 
     private function repository(): object

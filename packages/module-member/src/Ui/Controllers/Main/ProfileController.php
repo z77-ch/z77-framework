@@ -26,7 +26,8 @@ use Z77\Core\DI,
     Z77\Persistence\Resolver\DataSourceResolver,
     Z77\Persistence\Resolver\UnifiedEntityManager,
     Z77\Shared\Auth\Totp,
-    Z77\Shared\Qr\QrCode
+    Z77\Shared\Qr\QrCode,
+    Z77\Shared\Security\LocalPath
 ;
 
 /**
@@ -118,7 +119,7 @@ class ProfileController extends AbstractMemberController
                 ['label' => t('member.shell.profile')],
                 ['label' => $sections[$section]['name'], 'here' => true],
             ],
-            'shellAction' => $this->sectionAction($section, $account->hasTotp(), $devices !== []),
+            'shellAction' => $this->shellActionFor($section, $account->hasTotp(), $devices !== []),
             // A section is always chosen, so on a narrow screen the detail is
             // what one came for — it opens, and `‹ Liste` goes back.
             'detailOpen'  => true,
@@ -130,7 +131,7 @@ class ProfileController extends AbstractMemberController
      *
      * @return array{label:string, href:string, method?:string, quiet?:bool}|null
      */
-    private function sectionAction(string $section, bool $hasTotp, bool $hasDevices): ?array
+    private function shellActionFor(string $section, bool $hasTotp, bool $hasDevices): ?array
     {
         if ($section === 'konto') {
             // Opens the dialog on the page — no second route, no fragment: the
@@ -177,15 +178,13 @@ class ProfileController extends AbstractMemberController
             return $this->redirect('/member/main/login');
         }
 
+        // The token first: a request without it gets nothing of its own back, not even the
+        // redirect target it named (SEC-REDIRECT-001).
         $request = DI::getRequest();
-        $back    = (string)$request->getPostParameter('back');
-        if ($back === '' || $back[0] !== '/' || str_starts_with($back, '//')) {
-            $back = '/member/main/profile';
-        }
-
         if (!DI::getCsrfService()->validate((string)$request->getPostParameter('csrf_token'))) {
-            return $this->redirect($back);
+            return $this->redirect('/member/main/profile');
         }
+        $back = LocalPath::orDefault($request->getPostParameter('back'), '/member/main/profile');
 
         $ref = trim((string)$request->getPostParameter('mandant'));
         $choice = TenantChoice::create();

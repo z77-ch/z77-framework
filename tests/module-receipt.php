@@ -628,6 +628,11 @@ check('M12 the photo is in the DMS under Belege/2026/11 (E4), named from the SNI
 $docsBefore = count($docs());
 $again = $capture->capture('108.10', jpeg(), 'IMG_0042.jpg', 'Peter', '2026-11-03', '', 'tanken', 'kasse', 'dev-1', 'iPhone Peter', 'key-001');
 check('M13 the same capture key again answers with THAT receipt and stores nothing (E7, the offline queue)', $again->getId() === $c1->getId() && count($docs()) === $docsBefore && $count('receipt') === 1);
+$otherDevice = caught(fn() => $capture->capture('108.10', jpeg(), 'IMG_0042.jpg', 'Peter', '2026-11-03', '', 'tanken', 'kasse', 'dev-2', 'iPad Anna', 'key-001'), InvalidReceiptException::class);
+$noDevice    = caught(fn() => $capture->capture('108.10', jpeg(), 'IMG_0042.jpg', 'Peter', '2026-11-03', '', 'tanken', 'kasse', null, null, 'key-001'), InvalidReceiptException::class);
+check('M13b the key is scoped to the DEVICE (RECEIPT-CAPTURE-KEY-001): the same key from another device, or without one, is REFUSED under «capture_key» — never answered with that receipt — and stores nothing',
+    isset($otherDevice?->errors['capture_key']) && isset($noDevice?->errors['capture_key']) && count($docs()) === $docsBefore && $count('receipt') === 1,
+    json_encode([$otherDevice?->errors, $noDevice?->errors], JSON_UNESCAPED_UNICODE));
 $c2 = $capture->capture('12.40', png(), 'scan.png', 'Peter', null, 'Kugelschreiber');
 check('M14 without template, payment method and date: today (E6), incomplete — only the text', $c2->getReceiptDate()->format('Y-m-d') === (new \DateTimeImmutable())->format('Y-m-d')
     && $c2->getTemplateCode() === null && $c2->getPaymentMethodCode() === null && $c2->missing() === ['Soll', 'Haben', 'MWST'] && $c2->getDeviceId() === null);
@@ -1241,6 +1246,11 @@ check('MA2 POST receipts: 200 with the JOURNAL position (no ledger number, E1) a
 $again = (new \Z77\Module\Receipt\Api\ReceiptsService())->handle($apiRequest('post', $apiFields, jpeg(), $apiKey));
 check('MA3 the same key again (a queue resend after the gateway\'s 24 h) answers THAT receipt and stores nothing',
     ($again->data['receipt']['id'] ?? null) === ($ok->data['receipt']['id'] ?? -1) && $count('receipt') === $rowsBefore + 1);
+$foreign = (new \Z77\Module\Receipt\Api\ReceiptsService())->handle(new \Z77\Shared\Api\ApiRequest('device', [], method: 'post', body: $apiFields,
+    principal: \Z77\Shared\Auth\ApiPrincipal::device('8', 'iPad Anna', '6', 'backend', '4', 'Anna Beispiel', ['receipt.capture']), idempotencyKey: $apiKey));
+check('MA3b ANOTHER device sending the same key gets 422 under «capture_key» — not the first device\'s receipt (no id, amount, text) — and nothing is stored (RECEIPT-CAPTURE-KEY-001)',
+    $foreign->status === 422 && isset($foreign->fields['capture_key']) && !isset($foreign->data['receipt']) && $count('receipt') === $rowsBefore + 1,
+    json_encode([$foreign->status, $foreign->data, $foreign->fields], JSON_UNESCAPED_UNICODE));
 $docsBefore = count($docs());
 $bad = (new \Z77\Module\Receipt\Api\ReceiptsService())->handle($apiRequest('post', ['amount' => '0', 'date' => '2099-01-01', 'template' => 'gibtsnicht', 'payment_method' => 'bar'], null, 'c0ffee00-0000-4000-8000-000000000001'));
 check('MA4 a bad capture → 422 invalid_fields, the German message per field (amount, date, template, payment_method, photo); nothing stored',

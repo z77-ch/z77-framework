@@ -150,7 +150,7 @@ module): `'logo' => true` — the installation's logo INLINED as a `data:` URI (
 key `brandLogo`; the backend login screens, [`login.md`](login.md) LOGIN-LOGO-001);
 `'siteLogo' => true` — the PUBLIC website's logo LINKED by its address (`Site\SiteLogo`, key
 `siteLogo`, interface `SiteLogoSource`; a same-origin path only, checked by
-`SiteLogo::isLocalPath()`; module-frontend's default header and footer pass it). module-mandator
+`LocalPath::isLocal()`; module-frontend's default header and footer pass it). module-mandator
 answers both from its logo set-up window ([`mandator.md`](mandator.md) «The logo set-up
 window»): the website variant lives in the DMS's public area, so the browser caches it
 (`/media/…?v=<checksum>`). Nothing stored, any error → the wordmark; with a logo the caller's
@@ -215,7 +215,7 @@ prototype handoff.
   the mark may show comes from ONE module through the class registries `brandLogo` (inlined,
   `'logo' => true`) and `siteLogo` (a public address, `'siteLogo' => true`) — MUST NOT declare
   either twice, and MUST NOT let a `SiteLogoSource` answer an address that is not a same-origin
-  path (`SiteLogo::isLocalPath()` refuses it, the wordmark shows)
+  path (`LocalPath::isLocal()` refuses it, the wordmark shows)
 
 ## see also
 

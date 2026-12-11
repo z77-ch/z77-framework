@@ -9,6 +9,9 @@
  * "web" is this process, the "cron" is a CHILD php process with its own
  * APCu pool that writes (clearAllApcu) and dies.
  *
+ * Section 7 (CACHE-FLUSH-001): a request's end-of-request flush() never
+ * writes back what it read before another request cleared the pool.
+ *
  * Needs APCu in CLI: php -d apc.enable_cli=1 tests/apcu-stamp.php
  */
 
@@ -109,6 +112,40 @@ check('every key starts with the installation pool prefix',
     str_starts_with((new DataCache($siteA))->generateKey('X', ['k']), DataCache::poolPrefixFor($siteA) . '::'));
 $bootstrapDefaults = require __DIR__ . '/../packages/kernel/core/src/Config/bootstrap.default.inc.php';
 check('bootstrap defaults carry no dead apcuCachePrefix key', !array_key_exists('apcuCachePrefix', $bootstrapDefaults));
+
+echo "7. no write-back of a stale read (CACHE-FLUSH-001)\n";
+// Request A reads the ACL index, request B revokes a grant (entity write →
+// clearAllApcu()) and ends, A ends last: A's flush must not store the old index.
+$a = request($base, $stamp);
+$a->set('AclService', ['aces'], ['u1' => 'write'], cachePersist: true);
+$b = request($base, $stamp);
+$b->clearAllApcu();
+$b->flush();
+$a->flush();
+check('7a a flush after another request\'s clear writes nothing back', request($base, $stamp)->get('AclService', ['aces']) === null);
+$c = request($base, $stamp);
+$c->set('AclService', ['aces'], ['u1' => 'read'], cachePersist: true);
+$c->flush();
+check('7b the request after it writes as usual', request($base, $stamp)->get('AclService', ['aces']) === ['u1' => 'read']);
+$d = request($base, $stamp);
+$d->set('AclService', ['folders'], ['f1'], cachePersist: true);
+(new DataCache($base))->clear('AclService');
+$d->flush();
+check('7c a class clear() counts too', request($base, $stamp)->get('AclService', ['folders']) === null);
+$f = request($base, $stamp);
+$f->set('NavigationService', ['all'], ['v4'], cachePersist: true);
+$e = request($base, $stamp);
+$e->clearAllApcu();
+$e->set('AclService', ['aces'], ['u2' => 'read'], cachePersist: true);
+$e->flush();
+$f->flush();
+check('7d a request that cleared itself writes what it read after its clear', request($base, $stamp)->get('AclService', ['aces']) === ['u2' => 'read']);
+check('7e …while a request that started before that clear writes nothing', request($base, $stamp)->get('NavigationService', ['all']) === null);
+apcu_delete(DataCache::poolPrefixFor($base) . '::__generation');
+$g = request($base, $stamp);
+$g->set('NavigationService', ['all'], ['v5'], cachePersist: true);
+$g->flush();
+check('7f an evicted generation is created again — the pool keeps working', request($base, $stamp)->get('NavigationService', ['all']) === ['v5']);
 
 // cleanup
 (new DataCache($base))->clearAllApcu();

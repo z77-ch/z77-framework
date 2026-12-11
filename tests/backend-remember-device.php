@@ -7,7 +7,7 @@
  *   A. the policy: defaults, the config keys, a nonsense value throws, the two clocks, the
  *      collector's floor;
  *   B. AuthService enforces the clocks from the session itself: idle and absolute end the
- *      identity and leave the reason, a live request rolls «last seen», the member realm and a
+ *      identity and leave the reason, a request rolls «last seen» (a live poll does not, D3b), the member realm and a
  *      slot from before the clocks are left alone;
  *   C. the device store: only a hash on disk, rotation on every use, the grace for a second
  *      tab, a replaced token presented again removes the device, expiry, logout, «all devices»,
@@ -422,6 +422,18 @@ $age($a, 'login_at', 43201);
 check('signed in for more than 12 hours: back to the login, however active', ($s === 302 || $s === 303) && ($h['location'] ?? '') === '/login', "status {$s}");
 [, , $html] = $a->request('/login');
 check('…with the same sentence', str_contains($html, 'Aus Sicherheitsgründen abgemeldet'));
+
+// D3b — a live poll is not activity (fetch.md FETCH-LIVE-001; backend since 2026-12-11): an open
+// tab that asks every few seconds must not keep an absent user signed in.
+$a = new Browser($port);
+$login($a, 'max', false);
+check('D3b-1 signed in again', $a->request(DASHBOARD)[0] === 200);
+$age($a, 'seen_at', 3540);
+[$s] = $a->request(DASHBOARD, null, ['X-Requested-With: XMLHttpRequest', 'X-Z77-Live: 1']);
+check('D3b-2 59 minutes idle, a live poll: answered', $s === 200, "status {$s}");
+check('D3b-3 …and «last seen» stays where it was (another 61 s make it 60 min)', $age($a, 'seen_at', 61));
+[$s, $h] = $a->request(DASHBOARD);
+check('D3b-4 the next real request: back to the login, the poll did not count', ($s === 302 || $s === 303) && ($h['location'] ?? '') === '/login', "status {$s}");
 
 // D4 — with the tick.
 $a = new Browser($port);

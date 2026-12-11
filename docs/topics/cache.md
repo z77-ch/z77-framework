@@ -1,6 +1,6 @@
 # cache
 
-2026-12-09
+2026-12-11
 
 ## entry
 
@@ -27,9 +27,9 @@ SOURCE=/tests/apcu-stamp.php
 
 Three independent pools behind one facade. `DataCache` is an APCu-backed key-value store for application data; `PageCache` is full-page HTML on disk; `GeneratedPhpCache` owns the directories of compiled PHP files other packages `include()` (Doctrine's metadata cache under `var/cache/doctrine/`, ADR-039 decision 11). `CacheManager` exposes them via `data()`, `page()` and `generatedPhp()`.
 
-- `DataCache` batches writes into a local array and flushes to APCu once at request end via `flush()`.
+- `DataCache` batches writes into a local array and flushes to APCu once at request end via `flush()` — only while the pool's generation is still the one the request started with (CACHE-FLUSH-001).
 - `GeneratedPhpCache` writes nothing itself: a package asks `dir($name)` for its directory (`$name` listed in `GeneratedPhpCache::DIRS`, today `doctrine`) and compiles into it; `clearAll()` calls `opcache_invalidate($file, true)` for every file FIRST — while the file still exists at that path; OPcache resolves the path through `realpath()`, and invalidating after `unlink()` leaves the compiled copy in place (verified with `opcache.validate_timestamps = 0`, harness B10–B12) — then moves the directory aside with one atomic `rename()` and deletes the moved tree, so a web request compiling metadata at the same moment writes into a fresh tree and a file that vanished meanwhile is not an error. A registered directory that is a symlink is refused (never delete outside `var/cache`); a directory that does not exist is a no-op, so «Cache leeren» works on an installation without the Doctrine package. Never `opcache_reset()` (shared hosting). Invalidation reaches the calling process tree's OPcache only — from the backend the one that matters, from the CLI usually none (persistence-doctrine.md DOCTRINE-CACHE-001). Release-local like the rest of `var/cache`.
-- `PageCache` is auto-skipped in DEBUG, for editor and admin sessions (role >= EDITOR, ADR-045), for non-GET/HEAD, for query strings, for a content preview (`ContentPreview::key()`), for requests carrying content slugs (the `PageIdentity` has no slug dimension), and in Fetch mode.
+- `PageCache` is auto-skipped in DEBUG, for editor and admin sessions (role >= EDITOR, ADR-045), while a flash or message waits for the visitor's next page (CACHE-FLASH-001), for non-GET/HEAD, for query strings, for a content preview (`ContentPreview::key()`), for requests carrying content slugs (the `PageIdentity` has no slug dimension), and in Fetch mode.
 - Storing `null` in `DataCache` is forbidden — indistinguishable from a miss.
 - `cachePersist` is always `false` in bootstrap config.
 
@@ -44,6 +44,17 @@ $cache->clear('ClassName');
 
 Key format: `Z77-apcu-pool-{hash}::{ClassName}::{k1}::{k2}` — `{hash}` = first 12 hex of `md5(ABS_BASE_PATH)`, one pool per installation AND per release (`ABS_BASE_PATH` is the resolved `releases/<name>`). No config key: the former bootstrap default `apcuCachePrefix` was never read and was removed 2026-11-15 (`tests/apcu-stamp.php` section 6)
 Layers: local array → APCu
+
+### no write-back of a stale read (the generation)
+
+`flush()` runs at request end, long after the values were read. A request that read the DMS ACL index while another request revoked a grant (entity write → `clearAllApcu()`) used to store the old index again, and the revoked right lived on for the TTL. The pool therefore carries a **generation** (`{pool}::__generation`, a random token):
+
+- the constructor remembers the generation the request starts with (one `apcu_add` + `apcu_fetch`);
+- every `clear()` — class-level too — replaces it FIRST, then lists and deletes the keys;
+- `flush()` writes only while the generation is unchanged, and deletes what it wrote when the generation changed during the writes (a key written after the clear's listing survived it);
+- a request that cleared the pool itself (`clearAllApcu()`, the stamp sync) drops its in-process tiers with it and adopts the new generation, so what it reads afterwards is written as usual.
+
+An evicted generation key counts as changed for a request in flight (it writes nothing) and is created again by the next one. Harness: `tests/apcu-stamp.php` section 7.
 
 ### cross-process invalidation (the stamp)
 
@@ -74,6 +85,7 @@ PageCachePolicy::decide($request)
   │
   ├─ DEBUG=true                                              → NewPage  (BYPASS)
   ├─ session role >= EDITOR                                  → NewPage  (BYPASS)
+  ├─ MessageService::hasPendingForPage() (flash/message)     → NewPage  (BYPASS)
   ├─ !GET && !HEAD                                           → NewPage  (BYPASS)
   ├─ hasQueryString()                                        → NewPage  (BYPASS)
   ├─ ContentPreview::key() !== null                          → NewPage  (BYPASS)
@@ -95,6 +107,7 @@ Dispatcher::resolveResponse(decision)
   ├─ PageFromCache + get() returns null → render + tryStore() → MISS  CacheMode: ServerCached
   │                          setCacheStatus(Miss)
   │                          tryStore() throws → fallback BYPASS
+  │                          response hasFixedCacheMode() → not stored, mode + ETag kept, BYPASS
   │
   └─ NewPage              → render + setCacheMode(NoStore)         CacheMode: NoStore
                             setCacheStatus(Bypass)
@@ -106,7 +119,7 @@ Dispatcher::resolveResponse(decision)
 |---|---|---|
 | `HIT` | Body loaded from PageCache file | `PageFromCache` + `PageCache::get()` returned a response |
 | `MISS` | Cache miss → rendered fresh and stored | `PageFromCache` + `get()` was null, fallthrough to render + `tryStore()` |
-| `BYPASS` | PageCache skipped or write failed | `NewPage` (DEBUG, editor/admin session, POST, query, preview, slugs, fetch, policy disabled) OR `tryStore()` threw |
+| `BYPASS` | PageCache skipped or write failed | `NewPage` (DEBUG, editor/admin session, pending flash/message, POST, query, preview, slugs, fetch, policy disabled) OR a page that shows feedback / fixed its own mode OR `tryStore()` threw |
 
 ## module config
 
@@ -179,6 +192,19 @@ if ($response instanceof HtmlResponse && !$response->hasFixedCacheMode()) {
 
 Nothing changes for a page that says nothing — that is every existing page.
 
+The MISS path respects the same mark: `Dispatcher::tryStore()` does not store a response with a fixed mode and leaves its mode and ETag alone (CACHE-FIX-002). Before, a fixed `NoStore` was stored and turned into `public` on a cacheable route.
+
+### feedback is personal (CACHE-FLASH-001)
+
+A flash or message belongs to ONE visitor's next page. Two places keep it out of the shared cache:
+
+- `PageCachePolicy::decide()` returns `NewPage` while `MessageService::hasPendingForPage()` is true (session buffer or this request's in-place buffer). Without it a flash after a redirect was rendered into a MISS and stored, and on a HIT or a 304 it was not shown at all — it waited in the session for some later page.
+- `AbstractBaseController::html()` fixes a page that consumed feedback to `NoStore` + `BYPASS` (`fixCacheMode()`), for what the action pushed while rendering.
+
+### a cookie makes the answer private (CACHE-COOKIE-001)
+
+`ServerCached` and `NotModified` mean `public, no-cache` — a shared cache (proxy, CDN) may store the answer with its headers. An answer that sets a cookie (a guest's first visit starts the session) would hand that session id to the next caller. `HtmlResponse::sendHeaders()` reads PHP's queued headers (`headers_list()`) and sends `private, no-cache` instead when a `Set-Cookie` is among them. The body and the page cache are unaffected; only who may keep the answer changes.
+
 ### an ETag is a time OR a hash
 
 `$etag` is `int|string`, and the type says which it is:
@@ -226,7 +252,10 @@ whole body from the next.
 - When deciding where cache-like state lives → `var/cache` and `var/state` MUST stay release-local; MUST NOT appear in `target.shared`, and MUST NOT be re-introduced as a config value (CACHE-RELEASE-001, ADR-035). `check.php` refuses all three
 - When adding a dimension the rendered output depends on (a user role, a release, a tenant) → it MUST be part of the cache key or of a bypass; a `PageIdentity` that does not name it serves one visitor's page to another (three occurrences: CACHE-ADMIN-001, CACHE-CLI-001, CACHE-RELEASE-001)
 - When adding a new entity that is NOT rendered into frontend pages (logs, statistics, auth) → MUST leave `invalidatesCache` at its `false` default
-- When a controller wants a Cache-Control other than the default → MUST use `fixCacheMode()`, MUST NOT call `header('Cache-Control: …')` (CACHE-FIX-001: the raw header is overwritten by `HtmlResponse::sendHeaders()`)
+- When a controller wants a Cache-Control other than the default → MUST use `fixCacheMode()`, MUST NOT call `header('Cache-Control: …')` (CACHE-FIX-001: the raw header is overwritten by `HtmlResponse::sendHeaders()`); a fixed mode is never stored in the page cache (CACHE-FIX-002)
+- When a page shows per-visitor feedback (flash, message) → MUST NOT enter the page cache; it renders through `html()`, which fixes it to `NoStore`, and the policy bypasses while feedback waits (CACHE-FLASH-001). MUST NOT render feedback into a page by a path that bypasses `html()`'s `_flashes` / `_messages`
+- When an HTML answer may be stored as `public` → MUST NOT carry a `Set-Cookie`; `HtmlResponse::sendHeaders()` downgrades such an answer to `private` — a new cookie-setting path MUST queue its cookie before `send()` (CACHE-COOKIE-001)
+- When persisting a value read from a source (`cachePersist: true`) → it is written at `flush()` only if no `clear()` ran since the request began; MUST NOT write to APCu around `DataCache` (CACHE-FLUSH-001)
 - When a response carries a session-granted view (an owner preview, a personalised fragment) → MUST stay `NoStore` and MUST NOT answer 304; a shared cache would hand it to the next caller
 - When rendering session-dependent content for roles < EDITOR on a cacheable page → MUST NOT: only role >= EDITOR sessions bypass the PageCache (CACHE-ADMIN-001, widened from ADMIN by ADR-045 for the frontend editing buttons); guest and member renders MUST stay byte-identical. If member-specific markup ever lands on a cacheable page, the bypass MUST be widened to every logged-in session first
 
@@ -249,6 +278,10 @@ whole body from the next.
 - **CACHE-RELEASE-001** — resolved 2026-09-01. `cacheDir` pointed at `lib/cache`, and `lib` was a `target.shared` entry, so `current` and `next` wrote into ONE page cache. `PageIdentity` keys on (language, module, group, controller, action) and has no release dimension: a page rendered on the staging door was a cache HIT for production for up to the TTL (86 400 s), and every test on `next` could read production's HTML instead of the release under test. The DEBUG bypass could not help — `debug.flag` sat in the shared `data/framework/`, so arming it on one door armed both (`display_errors` included); `SEO_NOINDEX` had the same defect. The admin bypass (CACHE-ADMIN-001) held, but only for the logged-in developer: any anonymous hit on the staging door (private window, crawler, preview link) filled the shared cache. Found by review before it produced an incident; `release-structure.md` had documented «clear the cache after bending current», which covers the switch but not the testing before it. Fix: `var/cache` + `var/state` are release-local and no longer configurable (ADR-035), `var/lib` (throttle) stays shared. Migration per installation — see [`../01-handbook/release-structure.md`](../01-handbook/release-structure.md).
 - **CACHE-CLI-002** — decided 2026-08-29, superseded 2026-10-22 by CACHE-APCU-CLI-001 (the `apcu_enabled()` guard now exists). Original decision, kept for the reasoning: `DataCache` guards APCu calls with `function_exists('apcu_*')` only; with the extension loaded but `apc.enable_cli=0` the functions exist and emit `E_WARNING: apcu_store(): APC is not enabled` on every CLI run. Deliberately kept: the warning is the signal that a CLI process is running with a cache config nobody decided on. Silencing it (an `apcu_enabled()` guard) would hide exactly the state that surfaced CACHE-CLI-001. Route the noise, not the signal — cron output belongs in a log, not in a mail per minute.
 - **CACHE-FILE-001** — resolved 2026-05-17. `DataCache::filePersistPath` removed. Was dead code (no call site used the JSON-file fallback). `DataCache` is now strictly two-tier (local → APCu). `set()` parameter `$filePersistPath`, `get()` parameter `$filePersistPath`, `setCacheDir()`, `$absCacheDir` and the file branch in `flush()` are all gone. `CacheManager::setCacheDir()` no longer hands `DataCache` a cache directory — it passes the directory to `PageCache` and `GeneratedPhpCache`, and to `DataCache` only the stamp file (`setStampPath()`, CACHE-CLI-001).
+- **CACHE-FLASH-001** — resolved 2026-12-11 (security verification). A flash after a redirect (`pushFlashAfterRedirect()`) on a cacheable frontend page was rendered into a page-cache MISS and stored: the next visitors got the first visitor's feedback for up to the TTL. The reverse on a HIT or 304: the flash was not shown and waited in the session for some later page (E1). Fix: `PageCachePolicy` returns `NewPage` while `MessageService::hasPendingForPage()`; `html()` fixes a page that consumed feedback to `NoStore`. Not seen on a real installation.
+- **CACHE-FIX-002** — resolved 2026-12-11. `Dispatcher::tryStore()` ignored `hasFixedCacheMode()`: on a cacheable route a response whose controller fixed `NoStore` (or its own ETag) was stored and re-stamped `ServerCached` with the mtime ETag. Now such a response is not stored and keeps what it declared (status `BYPASS`).
+- **CACHE-COOKIE-001** — resolved 2026-12-11. A `ServerCached` / `NotModified` answer that set a cookie (a guest's first visit: `session_start()`) went out as `public, no-cache`, so a shared cache could store the session id with it. Now `private, no-cache` whenever a `Set-Cookie` is queued.
+- **CACHE-FLUSH-001** — resolved 2026-12-11. `DataCache::flush()` wrote back at request end what the request had read before another request's `clearAllApcu()` — e.g. the DMS ACL index (`AclService`, `cachePersist: true`) from before a revoke, which then lived on for the TTL. Fix: the pool generation (see «no write-back of a stale read»). Harness `tests/apcu-stamp.php` section 7 — not yet run (owed).
 
 ## pending
 

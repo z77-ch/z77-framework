@@ -38,7 +38,11 @@ use Z77\Shared\Libraries\Convention\Naming;
  *
  * Idempotency (E7, the phone's offline queue): a `captureKey` (the client's idempotency key, `[A-Za-z0-9._:-]`, at most
  * 64) that already exists answers with THAT receipt and stores nothing — the same key means the
- * same capture. Unique in the schema; two parallel first sends fail one of them at commit.
+ * same capture. Unique in the schema; two parallel first sends fail one of them at commit. The key
+ * is scoped to the DEVICE that captured (RECEIPT-CAPTURE-KEY-001, as the gateway's idempotency
+ * store is scoped to the principal): a key held by another device's receipt — or by one captured
+ * without a device — is refused under `capture_key`, never answered with that receipt (it would
+ * hand one device another's amount, date and text).
  */
 final class ReceiptCaptureService
 {
@@ -104,6 +108,11 @@ final class ReceiptCaptureService
             }
             $existing = $this->em->getRepository(Receipt::class)->findByCaptureKey($captureKey);
             if ($existing !== null) {
+                // Only the device that sent the key gets its receipt back (RECEIPT-CAPTURE-KEY-001).
+                if ($existing->getDeviceId() !== self::optional($deviceId)) {
+                    throw new InvalidReceiptException(['capture_key' => 'Dieser Wiederholungsschlüssel gehört zu einer anderen Erfassung — mit einem neuen Schlüssel senden.']);
+                }
+
                 return $existing;
             }
         }

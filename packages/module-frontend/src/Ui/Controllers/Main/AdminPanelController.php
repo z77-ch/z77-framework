@@ -6,7 +6,8 @@ use Z77\Core\DI,
     Z77\Module\Frontend\Ui\Controllers\AbstractFrontendController,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\HttpMethod,
-    Z77\Shared\Attributes\Page
+    Z77\Shared\Attributes\Page,
+    Z77\Shared\Security\LocalPath
 ;
 
 /**
@@ -39,7 +40,7 @@ class AdminPanelController extends AbstractFrontendController
         $prefs->setPartialLabelsEnabled($viewArea, !$prefs->isPartialLabelsEnabled($viewArea));
         $service->savePreferences($prefs);
 
-        return $this->redirect($this->safeReturnPath($request->getPostParameter('return')), 303);
+        return $this->redirect(LocalPath::orDefault($request->getPostParameter('return'), '/'), 303);
     }
 
     /**
@@ -60,18 +61,6 @@ class AdminPanelController extends AbstractFrontendController
         $prefs->setContentEditEnabled($viewArea, !$prefs->isContentEditEnabled($viewArea));
         $service->savePreferences($prefs);
 
-        return $this->redirect($this->safeReturnPath($request->getPostParameter('return')), 303);
-    }
-
-    /** Same-site path only (must start with '/', no '//' scheme-relative) — no open redirect. */
-    private function safeReturnPath(mixed $path): string
-    {
-        if (is_string($path)
-            && str_starts_with($path, '/')
-            && !str_starts_with($path, '//')
-        ) {
-            return $path;
-        }
-        return '/';
+        return $this->redirect(LocalPath::orDefault($request->getPostParameter('return'), '/'), 303);
     }
 }

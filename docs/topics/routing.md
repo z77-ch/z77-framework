@@ -187,7 +187,7 @@ Excerpt — the routing-relevant methods. `Request` also carries the HTTP-input 
 
 ```php
 hasController(string $module, string $group, string $controller): bool   // validates AND sets currentModule + currentGroup + currentControllerClassName
-hasAction(string $action): bool                                          // validates AND sets currentActionMethod
+hasAction(string $action): bool                                          // validates AND sets currentActionMethod; public/protected, non-static, no required parameter only (ROUTE-ACTION-001)
 lock(): void                                                             // freeze after routing — must call before Dispatcher
 getCurrentModule(): string                                               // throws LogicException if not yet resolved
 getCurrentGroup(): string                                                // throws LogicException if not yet resolved
@@ -246,6 +246,7 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 ## rules
 
 - When calling any `ControllerHandler::get*()` method → MUST call `lock()` first (LogicException otherwise)
+- When writing an action → MUST declare it `protected` (the convention) or `public`, non-static, without required parameters; a helper MUST NOT end in `Action` — a URL resolves every method that does, and only `private`, `static` or a required parameter keeps it out (ROUTE-ACTION-001)
 - When configuring a controller in module config → MUST nest its entry under its URL-group key (`controllers[$group]['{Name}Controller']`); MUST set `defaultAction` there ONLY when it deviates from the module-level `defaultAction` convention (AUTH-B003) — a module without a module-level `defaultAction` MUST give every convention-reachable controller one (NotFoundException on convention URL otherwise)
 - When declaring a group in module config → MUST list it in `groupDefaults` with its default controller (NotFoundException on convention URL otherwise)
 - When constructing a backend URL in templates or JS → MUST use the 4-segment form `/{module}/{group}/{controller}/{action}` (e.g. `/backend/system/login/login`); MUST NOT use the old 3-segment form
@@ -268,6 +269,8 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 ## known issues
 
 - **ROUTE-CASE-001** — resolved 2026-11-01 (framework-wide, found by the 2FA review). `Request` lower-cases a segment and PHP finds a method in any casing (`method_exists`), but the role lookup is exact: `/backend/system/backend-user/twoFactorReset` became `twofactorresetAction`, ran `twoFactorResetAction`, and its role entry was never read, so the controller's role decided. `ControllerHandler::resolveAction()` now hands on the declared name (`ReflectionMethod::getName()`), `resolveController()` the same for the class (`back-up` on a case-insensitive filesystem). Other casings of a URL keep working, for whoever may use the route. Nothing depended on the old behaviour: all 546 `*Action` methods of the framework and the projects already resolve to their declared name from their kebab URL, no navigation seed or `defaultAction` uses another form. Verified: `tests/backend-2fa.php` «URL casing».
+
+- **ROUTE-ACTION-001** — resolved 2026-12-11 (found by a security verification). `ControllerHandler::resolveAction()` asked only `method_exists()`, so any method ending in `Action` was a route — also a private helper: `ProfileController::sectionAction(string $section, …)` answered `/member/main/profile/section` (it crashed there: the dispatcher calls from the parent class and passes no arguments, so no harm beyond a 500, but a private helper without parameters would have run). Now a private, a static, and a method with a required parameter do not resolve (404). Protected stays the norm — 487 framework actions are protected, so «public only» was not an option. The helper is renamed `shellActionFor()`. Verified: `tests/stateless-action.php` K1–K7 (source and unit, not run yet).
 
 - **ROUTE-001** — resolved 2026-05-20. `parsePathSegments` always cascaded through `set*` methods even with 4 explicit segments, causing premature `defaultAction` resolution. Symptom: `/backend/system/system/clear-cache` (Fetch POST) threw `NotFoundException: No default action defined for controller: system`. Fixed by branching at 4-segment boundary — `assign*` + `setAction` without cascade.
 - **ROUTE-002** — resolved 2026-05-20. POST-only actions checked `isPost()` internally and returned a `FetchResponse` with error status — on browser GET this rendered raw JSON. Replaced by declarative `#[Fetch, HttpMethod('POST')]` attributes, enforced in `Dispatcher::enforceActionConstraints()` BEFORE the action runs; `ExceptionHandler` renders HTML 404 in Page mode or JSON 404 in Fetch mode.

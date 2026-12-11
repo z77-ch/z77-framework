@@ -2,7 +2,7 @@
 
 namespace Z77\Module\Newsletter\Mail;
 
-use Z77\Core\DI;
+use Z77\Shared\Mail\MailConfig;
 
 /**
  * Whether this installation can send mail at all — two of the send dialog's blocking errors
@@ -26,7 +26,7 @@ final class MailSetup
 
     public static function fromConfig(): self
     {
-        $config = DI::getConfigManager()->getBaseConfig('config/mail', throwError: false);
+        $config = MailConfig::load();
 
         return new self((bool) $config->get('enabled', false), trim((string) $config->get('fromAddress', '')));
     }
