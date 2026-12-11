@@ -10,6 +10,15 @@ $ErrorActionPreference = 'Stop'
 $logPath = Join-Path $PSScriptRoot '.watcher.log'
 $runLogPath = Join-Path $PSScriptRoot '.codex-run.log'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+
+# Codex's Windows sandbox runs as its own user, which does not see a drive made
+# with `subst` in the owner's logon: hand it the real path behind such a drive.
+foreach ($line in (& subst.exe)) {
+    if ($line -match '^([A-Za-z]:)\\: => (.+)$' -and $repoRoot.StartsWith($Matches[1], [System.StringComparison]::OrdinalIgnoreCase)) {
+        $repoRoot = $Matches[2].TrimEnd('\') + $repoRoot.Substring(2)
+        break
+    }
+}
 $readyPattern = '(?m)^Status:[ \t]*ready-for-review[ \t]*\r?$'
 $maxRounds = 10
 $reviewTimeoutMinutes = 30
