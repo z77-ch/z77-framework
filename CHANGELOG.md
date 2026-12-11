@@ -780,6 +780,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-debtor:** «Fakturieren …» in the invoice window no longer finalizes the stored draft while the window holds
+  unsaved changes — it left the window and the typed changes were lost. Every action on the saved document waits
+  («Erst speichern — …») until it is saved: «Vorschau», «Entwurf löschen …», «Fakturieren …»; in the Faktura-Journal
+  «PDF», «… löschen …», «Per E-Mail …» (core.js `data-dirty-locks`, backend-screen.md §4). The invoice form's id is
+  keyed per document (`invoice-form-<key>`), so two invoice windows no longer share one (debtor.md DEBTOR-DIRTY-ACTIONS-001).
 - **module-order:** «Fakturieren …» in the order window no longer drops unsaved changes — it left the
   window and invoiced the stored order. While the order holds unsaved changes, every action on the
   saved order waits («Erst speichern — …»): «Fakturieren …», «Neu fakturieren …», «Löschen …» and

@@ -136,6 +136,12 @@ $title      = $isEdit ? ($editable ? $document->documentName() . ' bearbeiten' :
 // An issued invoice of the mask may change its customer (owner decision O4): the picker, not the fixed name.
 $party      = !empty($customerChange) ? null : ($isEdit ? $document->getContact() : ($isCredit ? $form->creditNoteOf->getContact() : null));
 $correction = $correction ?? null;
+// The form's id is keyed per document (`invoice-form-<key>`, the order window's `order-form-<key>`): the
+// `data-dirty-locks` of the action row find their form by id across the whole page, and two invoice windows
+// side by side must not lock each other's buttons (DEBTOR-DIRTY-ACTIONS-001). A document has its id; a new
+// credit note the invoice it credits (two may be open at once); a new invoice `new` (no locks there).
+$key        = $isEdit ? (string) (int) $document->getId() : ($isCredit ? 'credit-' . (int) $form->creditNoteOf->getId() : 'new');
+$formId     = 'invoice-form-' . $key;
 $invalidIds = $form->invalidIds();
 $fieldError = static fn(string $message): string => $message === ''
     ? ''
@@ -162,25 +168,37 @@ $extra = '<span class="z77-form-actions__spacer"></span>';
 if ($isEdit) {
     $id     = (int) $document->getId();
     $pdfUrl = $actionBase . '/pdf?id=' . $id;
-    /** A link that stays in the window (ADR-047): `data-window-link`; on a page a plain link. */
-    $winBtn = static fn(string $href, string $label, string $title = ''): string
-        => '<a class="be-btn be-btn--ghost" href="' . e($href) . '" data-window-link' . ($title !== '' ? ' title="' . e($title) . '"' : '') . '>' . e($label) . '</a>';
+    // Every action of this row works on the SAVED document, and it leaves the window («Fakturieren …» is a
+    // page), replaces it (`data-window-link`) or shows the stored document in a new tab («Vorschau», «PDF») —
+    // typed changes were lost without a word and the finalize took the stored version (DEBTOR-DIRTY-ACTIONS-001,
+    // owner 2026-12-11, the order window's ORDER-DIRTY-ACTIONS-001). So each waits while the form holds unsaved
+    // changes: core.js `data-dirty-locks` (backend-screen.md §4), its title says why. A final document cannot
+    // become dirty (disabled fieldset, no «Speichern») — its buttons carry no lock. Without the script they stay
+    // active; the server reads the stored document (and `confirm-finalize` its version) anyway (Rule 7).
+    $waits     = static fn(string $why): string => $editable ? ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e($why) . '"' : '';
+    $dropWait  = $waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren');
+    /** A link that stays in the window (ADR-047): `data-window-link`; on a page a plain link. `$wait`: its lock. */
+    $winBtn = static fn(string $href, string $label, string $title = '', string $wait = ''): string
+        => '<a class="be-btn be-btn--ghost" href="' . e($href) . '" data-window-link' . ($title !== '' ? ' title="' . e($title) . '"' : '') . $wait . '>' . e($label) . '</a>';
     // «Per E-Mail …» (owner 2026-11-13): THIS document by e-mail — the confirmation in this window; sent before,
     // it says so and the button reads «Erneut senden». A document is sent again one at a time, never as a run.
-    $mailBtn = $winBtn($actionBase . '/confirm-document-mail?id=' . $id, 'Per E-Mail …', 'Diesen Beleg per E-Mail senden — auch erneut');
+    $mailBtn = $winBtn($actionBase . '/confirm-document-mail?id=' . $id, 'Per E-Mail …', 'Diesen Beleg per E-Mail senden — auch erneut', $waits('Erst speichern — gesendet wird der gespeicherte Stand'));
     if ($editable && $document->isInJournal()) {
         // An issued document in the Faktura-Journal (ADR-054, steps 4 / 6 / 8): its archived PDF, its deletion
         // (with a reason, in this window) and the mail of its current version (the result list — a page).
-        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Das abgelegte PDF der aktuellen Version (neuer Tab)">PDF</a>';
+        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Das abgelegte PDF der aktuellen Version (neuer Tab)"'
+            . $waits('Erst speichern — das PDF zeigt den gespeicherten Stand') . '>PDF</a>';
         $kindWord = $document->isCreditNote() ? 'Gutschrift' : 'Rechnung';
-        $extra .= $winBtn($actionBase . '/confirm-delete?id=' . $id, $kindWord . ' löschen …', 'Die fakturierte, noch nicht verbuchte ' . $kindWord . ' löschen — sie bleibt mit Nummer und Grund unter «Gelöscht»');
+        $extra .= $winBtn($actionBase . '/confirm-delete?id=' . $id, $kindWord . ' löschen …', 'Die fakturierte, noch nicht verbuchte ' . $kindWord . ' löschen — sie bleibt mit Nummer und Grund unter «Gelöscht»', $dropWait);
         $extra .= $mailBtn;
     } elseif ($editable) {
         // A draft (owner 2026-10-10 / 2026-10-13): the preview, the delete, and the booking print — which leaves
         // the window for its confirmation PAGE (DEBTOR-WIN-002) and then prints into a new tab.
-        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Vorschau als PDF (neuer Tab) — ohne Nummer und ohne Zahlteil">Vorschau</a>';
-        $extra .= $winBtn($actionBase . '/confirm-discard?id=' . $id, 'Entwurf löschen …', 'Den Entwurf löschen — er hat keine Nummer, nichts ist verbucht');
-        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-finalize?' . http_build_query(['doc' => [$id . ':' . (int) ($version ?? $document->getVersion())]])) . '" title="Nummer vergeben, PDF ablegen und drucken — ins Faktura-Journal, noch nicht verbucht">Fakturieren …</a>';
+        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Vorschau als PDF (neuer Tab) — ohne Nummer und ohne Zahlteil"'
+            . $waits('Erst speichern — die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>';
+        $extra .= $winBtn($actionBase . '/confirm-discard?id=' . $id, 'Entwurf löschen …', 'Den Entwurf löschen — er hat keine Nummer, nichts ist verbucht', $dropWait);
+        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-finalize?' . http_build_query(['doc' => [$id . ':' . (int) ($version ?? $document->getVersion())]])) . '" title="Nummer vergeben, PDF ablegen und drucken — ins Faktura-Journal, noch nicht verbucht"'
+            . $waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>';
     } else {
         $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Als PDF öffnen (neuer Tab)">PDF</a>';
         if ($document->isIssued()) {
@@ -199,7 +217,7 @@ if ($isEdit) {
 }
 ?>
 <div class="be-list"<?= $winAttr ?>>
-    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="invoice-form" autocomplete="off" data-dirty="clean">
+    <form method="post" action="<?= e($action) ?>" class="be-form--blocks" id="<?= e($formId) ?>" autocomplete="off" data-dirty="clean">
         <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>

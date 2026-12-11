@@ -2454,6 +2454,14 @@ check('P3C28 the mask of a DRAFT without payment part: editable (no refusal, «S
     && str_contains($plainDetail, 'href="/backend/finance/invoice/confirm-finalize?' . e(http_build_query(['doc' => [$plainInv->getId() . ':' . $invoiceRow($plainInv->getId())['version']]])) . '"')
     && preg_match('/confirm-finalize\?[^"]*"[^>]*data-window-link/', $plainDetail) === 0
     && !str_contains($plainDetail, '/payment?id=') && !str_contains($plainDetail, '/credit-note?of=') && str_contains($plainDetail, '>in Fakturierung</span>'));
+$p3c28bLock = 'data-dirty-locks="invoice-form-' . $plainInv->getId() . '"';
+check('P3C28b rendered (DEBTOR-DIRTY-ACTIONS-001): the draft\'s form is `invoice-form-<id>`, its «Vorschau», «Entwurf löschen …» and «Fakturieren …» wait for it (`data-dirty-locks` + «Erst speichern …» title); the FINAL invoice\'s mask carries no lock and no fixed `invoice-form`',
+    str_contains($plainDetail, 'id="invoice-form-' . $plainInv->getId() . '" autocomplete="off" data-dirty="clean"')
+    && substr_count($plainDetail, $p3c28bLock) === 3
+    && preg_match('/confirm-finalize\?[^"]*"[^>]*' . preg_quote($p3c28bLock, '/') . ' data-dirty-locks-title="Erst speichern — fakturiert wird der gespeicherte Stand">Fakturieren …<\/a>/u', $plainDetail) === 1
+    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">Vorschau</a>')
+    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren">Entwurf löschen …</a>')
+    && !str_contains($detail, 'data-dirty-locks') && str_contains($detail, 'id="invoice-form-' . $qrInv->getId() . '"') && !str_contains($detail . $plainDetail, 'id="invoice-form"'));
 $useRequest(['id' => (string) $plainInv->getId()]);
 $host = $invoiceHost();
 $host->detailAction();
@@ -4914,9 +4922,9 @@ check('V12 the editor wires core.js «price mode» like the order window: the po
 $vOrderTpl   = file_get_contents(dirname($package) . '/module-order/res/view/templates/Backend/OrderController/edit.tpl.php');
 $vOrderTrait = file_get_contents(dirname($package) . '/module-order/src/Ui/OrderControllerTrait.php');
 check('V14 the editor takes the order window\'s HEAD (owner 2026-10-19): cards on the ground (`be-form--blocks`, three head blocks, the positions block with «Preise» in its head), core.js «dirty forms» (`data-dirty`, `_dirty_base` echoed, `data-dirty-submit`), a quiet cancel; the head parts are debtor\'s SHARED partials (`CustomerPicker/_customerTitle`, `_terms`, `_debtorEdit`, `_fixed`) rendered by CustomerPickerTrait for both hosts and replaced by the shared choice answer — the order\'s own copies are gone; the terms option names no «neu als Debitor» any more; the card «Rechnung» shows invoiceAddressOf() read-only',
-    str_contains($vFormTpl, 'class="be-form--blocks" id="invoice-form"') && substr_count($vFormTpl, '<div class="be-form__block">') === 3
+    str_contains($vFormTpl, 'class="be-form--blocks" id="<?= e($formId) ?>"') && substr_count($vFormTpl, '<div class="be-form__block">') === 3
     // A new invoice starts compared too (owner 2026-12-08): untouched, it closes without the question.
-    && str_contains($vFormTpl, 'id="invoice-form" autocomplete="off" data-dirty="clean"') && !str_contains($vFormTpl, "? 'dirty'") && str_contains($vFormTpl, 'name="_dirty_base"')
+    && str_contains($vFormTpl, 'id="<?= e($formId) ?>" autocomplete="off" data-dirty="clean"') && !str_contains($vFormTpl, "? 'dirty'") && str_contains($vFormTpl, 'name="_dirty_base"')
     && str_contains($vFormTpl, "'data-dirty-submit' => ''") && str_contains($vFormTpl, "'cancelKind'  => 'quiet'")
     && str_contains($vFormTpl, 'raw($customerTitle)') && str_contains($vFormTpl, 'raw($termsSelect)') && str_contains($vFormTpl, 'raw($debtorEdit)') && str_contains($vFormTpl, 'raw($billAddress)')
     && str_contains($vFormTpl, "Backend/CustomerPicker/_fixed") && str_contains($vOrderTpl, "Backend/CustomerPicker/_fixed")
@@ -4928,6 +4936,23 @@ check('V14 the editor takes the order window\'s HEAD (owner 2026-10-19): cards o
     && !is_file(dirname($package) . '/module-order/res/view/templates/Backend/OrderController/_terms.tpl.php')
     && !is_file(dirname($package) . '/module-order/res/view/templates/Backend/OrderController/_customerTitle.tpl.php')
     && !str_contains($vPickTrait, "'neu als Debitor: '") && !str_contains($vFormTpl, 'neu als Debitor') && !str_contains($vOrderTrait, "'neu als Debitor: '"));
+// DEBTOR-DIRTY-ACTIONS-001 (owner 2026-12-11, the order window's ORDER-DIRTY-ACTIONS-001): «Fakturieren …» left the
+// window with the typed changes unsaved — lost, and the stored draft finalized. Every action on the SAVED document
+// waits while the form is dirty; the form id is keyed per document, so two invoice windows do not lock each other.
+$v14bCore = (string) file_get_contents(dirname($package) . '/kernel/shared/res/assets/js/core.js');
+check('V14b the invoice window\'s actions on the SAVED document wait while the form holds unsaved changes (DEBTOR-DIRTY-ACTIONS-001, backend-screen.md §4 — core.js `data-dirty-locks` on the form `invoice-form-<key>`, each with its «Erst speichern …» title): a draft «Vorschau», «Entwurf löschen …», «Fakturieren …»; a journal document «PDF», «… löschen …», «Per E-Mail …»; a final document (never dirty) carries no lock; the key is the document id, `credit-<of>` for a new credit note, `new` for a new invoice — no fixed `invoice-form` left',
+    str_contains($vFormTpl, "\$key        = \$isEdit ? (string) (int) \$document->getId() : (\$isCredit ? 'credit-' . (int) \$form->creditNoteOf->getId() : 'new');")
+    && str_contains($vFormTpl, "\$formId     = 'invoice-form-' . \$key;") && !str_contains($vFormTpl, 'id="invoice-form"')
+    && str_contains($vFormTpl, "\$waits     = static fn(string \$why): string => \$editable ? ' data-dirty-locks=\"' . e(\$formId) . '\" data-dirty-locks-title=\"' . e(\$why) . '\"' : '';")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern — die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>'")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern — das PDF zeigt den gespeicherten Stand') . '>PDF</a>'")
+    && str_contains($vFormTpl, "\$waits('Erst speichern — gesendet wird der gespeicherte Stand')")
+    && str_contains($vFormTpl, "\$dropWait  = \$waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren');")
+    && substr_count($vFormTpl, ', $dropWait);') === 2 && substr_count($vFormTpl, '$waits(\'') === 5
+    && str_contains($vFormTpl, 'title="Als PDF öffnen (neuer Tab)">PDF</a>')
+    && str_contains($v14bCore, "var ctl = e.target && e.target.closest ? e.target.closest('[data-dirty-locks]') : null;")
+    && str_contains($v14bCore, "document.querySelectorAll('[data-dirty-locks=\"' + CSS.escape(form.id) + '\"]')"));
 $vOrderSrc = file_get_contents(dirname($package) . '/module-order/src/Services/OrderService.php');
 $vFormSrc  = file_get_contents($package . '/src/Ui/InvoiceForm.php');
 check('V13 ONE conversion rule: VatCalculator::convertPrice() (20.00 net → 21.62 gross at 810, back → 20.00; the same mode unchanged; a float rate refused) — used by OrderService and InvoiceForm, neither multiplies by the rate itself',
