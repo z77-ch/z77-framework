@@ -780,6 +780,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-backend:** a status badge sits on the text baseline of its line — before, the word stood a
+  few pixels above the row's other cells and a «M1» after it sat lower (the sign's bottom edge gave
+  the badge its baseline). `.badge` aligns its word by `baseline` and centres the sign; the content
+  cards' «Variante» drops its `vertical-align: middle` (css-backend.md BADGE-BASELINE-001).
+
 - **module-backend, kernel shared:** a switch (field kind `bool`) inside a list row of a content block
   is saved as it is set — before, the editor read the input's value instead of its checked state, so
   an unchecked switch in a row was stored as on. The server now also stores every `bool` field of a

@@ -70,7 +70,9 @@
     &:focus-visible { outline: 2px solid var(--be-accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 }
 
-.be-cards__variant { margin-left: var(--space-2); vertical-align: middle; }
+// On the title's baseline like every badge (BADGE-BASELINE-001) — no `vertical-align: middle`,
+// which set it about a pixel below the title.
+.be-cards__variant { margin-left: var(--space-2); }
 
 // The row being dragged: the line above it marks where it lands; the rest as for any rows list.
 .be-cards__table [data-row-dragging] > .be-list__row {

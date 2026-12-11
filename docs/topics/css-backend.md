@@ -613,6 +613,18 @@ packages/module-backend/res/view/templates/
 
 ## known issues
 
+- **BADGE-BASELINE-001** — found and fixed 2026-12-11 (owner's screenshot, «Debitoren › Offen»:
+  the status badge's word stood a few pixels above the row's other cells, «M1» after it lower than
+  the word). An `inline-flex` box takes its baseline from its first flex item unless an item is
+  aligned by `baseline`; the first item was the empty sign `::before`, whose synthesized baseline is
+  its bottom edge — so the sign's bottom sat on the line and the word rode higher, and the taller
+  line box pushed the cell's own baseline (and «M1») down. `.badge` now aligns its items by
+  `baseline` and centres only the sign (`align-self: center`): the badge's baseline is its word's,
+  the look is unchanged (the sign is one line high). Fixed at the root for every badge; the content
+  cards' «Variante» lost its compensating `vertical-align: middle`. Checked in headless Chrome
+  (list row, section header, tree row, form fact, section legend, card title): word, «M1» and the
+  neighbours' text share one baseline.
+
 - **FORM-ROW-ERROR-001** — found and fixed 2026-12-09 (owner's screenshot of the journal's one-line
   entry: the error «1021 Consors DE21 … ist inaktiv.» under «Soll» wrapped word by word inside the
   8rem column). In a `.be-form__row` a field's error now runs on to the right (`width: max-content`,

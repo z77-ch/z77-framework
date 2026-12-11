@@ -13,9 +13,15 @@
 //                                      (a receivable written off, debtor.md DEBTOR-WRITTEN-OFF-001)
 // `--info`, `--muted` and `--primary` have no rule of their own: they ARE the base sign — so a
 // state that must not read like a neutral «offen» needs a sign of its own, not `--muted`.
+// The badge sits on the TEXT baseline of its line (BADGE-BASELINE-001, 2026-12-11): an
+// inline-flex box takes its baseline from the item(s) aligned by `baseline`, else from its first
+// item — the empty sign, whose synthesized baseline is its bottom edge, which lifted the word
+// above the row's other cells. So the word aligns by `baseline` (the container's baseline is
+// then the word's), the sign stays centred on the line by `align-self: center`. The sign is one
+// line high (`1lh`), so the word's line and the sign share their box — the look is unchanged.
 .badge {
     display:        inline-flex;
-    align-items:    center;
+    align-items:    baseline;
     gap:            .4rem;
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-semibold);
@@ -26,6 +32,7 @@
     &::before {
         @include signs.box;
         @include signs.mask(var(--be-sign-info));
+        align-self: center;
     }
 }
 
