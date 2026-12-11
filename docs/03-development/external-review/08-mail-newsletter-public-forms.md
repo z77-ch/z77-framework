@@ -139,6 +139,19 @@ Non-negotiables from `CLAUDE.md` that apply here:
 - **GEOIP-003** — a leftover `blockedCountries` config key is silently dead.
 - **security.md pending** — no rejection of a mismatching `Host` (optional hardening); capability POST errors answer JSON, not an HTML page.
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | Public forms are limited per client address and form (hourly plus daily cap, IPv6 per /64, fail closed); the address comes from `Request::getClientIp()` (question 1) — FORM-IP-001, [`forms.md`](../../topics/forms.md). |
+| 2 | The KI-Bot address limit counts IPv6 per /64, has a daily cap `limits.ipMaxPerDay` and fails closed (question 8) — KIBOT-IP-001, [`kibot.md`](../../topics/kibot.md). |
+| 3 | A global daily cap `limits.globalMaxPerDay` (default 2000 per UTC day, shared by website bot and backend assistant) bounds the AI bill (question 8) — KIBOT-GLOBAL-001, [`kibot.md`](../../topics/kibot.md). |
+| 4 | The mail account config is read through `MailConfig::load()` and never persisted to APCu — MAIL-CONFIG-001, [`mail.md`](../../topics/mail.md). |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/08-mail-newsletter-public-forms.md`. Change no

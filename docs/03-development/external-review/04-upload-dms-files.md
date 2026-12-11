@@ -215,6 +215,19 @@ than the one described.
 
 ---
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | Every folder parent walk is bounded by `Folder::MAX_CHAIN` (50) and fails closed beyond it; `FolderService::add()`/`move()` refuse deeper trees (question 2) — DMS-DEPTH-001, [`documents.md`](../../topics/documents.md). |
+| 2 | Moving a document or folder out of a sealed area needs ADMIN or SUPER_USER — DMS-SEAL-MOVE-001, [`documents.md`](../../topics/documents.md). |
+| 3 | A member's ZIP skips inactive documents and folders; the backend ZIP is unchanged (question 3, 8) — DMS-ZIP-INACTIVE-001, [`documents.md`](../../topics/documents.md). |
+| 4 | A request in flight can no longer write a revoked DMS ACL back into APCu at shutdown — CACHE-FLUSH-001 (SEC-ACL-FLUSH-001), [`cache.md`](../../topics/cache.md). |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/04-upload-dms-files.md`, area code `DMS`

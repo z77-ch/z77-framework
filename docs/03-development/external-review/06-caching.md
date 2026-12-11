@@ -147,6 +147,20 @@ Then report anything else you find in the scope above.
 
 ---
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | A flash is no longer rendered into a stored page, and a HIT or 304 no longer swallows one (question 1, 4) — CACHE-FLASH-001, [`cache.md`](../../topics/cache.md). |
+| 2 | A fixed cache mode (`fixCacheMode(NoStore)`) is respected by the page store (question 2) — CACHE-FIX-002, [`cache.md`](../../topics/cache.md). |
+| 3 | A session-starting answer is `private`, so a shared cache cannot store the session id (question 5) — CACHE-COOKIE-001, [`cache.md`](../../topics/cache.md). |
+| 4 | `DataCache::flush()` no longer writes back data read before another request's invalidation, e.g. a revoked ACE (question 8a) — CACHE-FLUSH-001, [`cache.md`](../../topics/cache.md). |
+| 5 | `config/client/mail.inc.php` is read through `MailConfig::load()` and never persisted to APCu, so the SMTP password is not in shared APCu (question 7) — MAIL-CONFIG-001, [`mail.md`](../../topics/mail.md). |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/06-caching.md`. Do not change code, tests

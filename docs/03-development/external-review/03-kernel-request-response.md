@@ -42,7 +42,7 @@ Read these. All paths are repo-relative and exist at the reviewed commit.
 
 Redirect callers outside the kernel, for question 6 only:
 `packages/kernel/shared/src/Listing/ColumnChoice.php` (`returnPath()`),
-`packages/module-frontend/src/Ui/Controllers/Main/AdminPanelController.php` (`safeReturnPath()`),
+`packages/module-frontend/src/Ui/Controllers/Main/AdminPanelController.php` (`return`; `safeReturnPath()` is gone, now `packages/kernel/shared/src/Security/LocalPath.php`),
 `packages/module-member/src/Ui/Controllers/Main/ProfileController.php` (`mandantAction()`, `back`),
 `packages/module-debtor/src/Ui/CustomerPickerTrait.php`, `InvoiceControllerTrait.php`, `DunningControllerTrait.php` (`*Back()` helpers).
 
@@ -192,6 +192,21 @@ Already recorded; report them only if you see a worse consequence than the entry
 | CROSS-ORIGIN-001 | `security.md` | `FormStamp` not single-use; shared per-IP budget; clock-hour window; `Sec-Fetch-Mode` forgeable by non-browsers; exceptions without CORS headers |
 | pending «Capability POST — an HTML error answer» | `security.md` | Errors on capability branches answer JSON to humans (accepted) |
 | SEC-004 residual | `security.md` | Behind a reverse proxy all clients share one `REMOTE_ADDR` (no trusted-proxy concept by decision) |
+
+---
+
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | A private, protected, static or parameter-requiring method ending in `Action` is no longer routable (question 1) — ROUTE-ACTION-001, [`routing.md`](../../topics/routing.md). |
+| 2 | Eleven add actions now carry `#[Csrf]` (question 4) — SEC-JSONPOST-001 (amended), [`security.md`](../../topics/security.md). |
+| 3 | Open redirect via `/\host` (`AdminPanelController` `return`, `ProfileController::mandantAction()` `back`, `LoginFlow::landingUrl()`, `SiteLogo`); one check, `Z77\Shared\Security\LocalPath` (question 6, those callers only) — SEC-REDIRECT-001, [`security.md`](../../topics/security.md). |
+| 4 | A session-starting answer is no longer `Cache-Control: public` (question 5/10) — CACHE-COOKIE-001, [`cache.md`](../../topics/cache.md). |
+| 5 | The error page escapes the stack trace (question 9); the `display_errors` gate itself stays open as SEC-002 — SEC-SCRIPT-DATA-001, [`security.md`](../../topics/security.md). |
+| 6 | Toggling DEBUG is SUPER_USER only (was ADMIN; question 9) — owner decision 2026-12-11, [`security.md`](../../topics/security.md), [`backend.md`](../../topics/backend.md). |
 
 ---
 

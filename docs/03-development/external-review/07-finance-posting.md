@@ -180,6 +180,19 @@ worse than written.
 
 ---
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | An account «nur durch Module bebuchbar» is refused as bank contra account, on receipts, templates, payment methods and creditor invoices (Soll and Haben), on save and again at posting; the account list no longer offers it (question 1) — FIN-MODULE-ONLY-001, [`financial.md`](../../topics/financial.md). |
+| 2 | A camt.054 credit already imported under another message id is left unmatched, never booked twice (question 2) — BANK-IMPORT-DUP-001, [`debtor.md`](../../topics/debtor.md). |
+| 3 | Changing the invoice date of an unpaid reverse-charge creditor invoice into another fiscal year moves its tax entry instead of failing — CREDITOR-RC-FY-001, [`creditor.md`](../../topics/creditor.md). |
+| 4 | A receipt capture key is answered only to the device that used it — RECEIPT-CAPTURE-KEY-001, [`receipt.md`](../../topics/receipt.md). |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/07-finance-posting.md` in this format. The

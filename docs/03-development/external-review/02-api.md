@@ -186,6 +186,17 @@ Already recorded; report only if you find them worse than described.
 | security.md «pending» | Rejecting a mismatching `Host` is deliberately not built |
 | ADR-058 «Consequences» | Accepted while scopes are capture-only: mailbox compromise = app access; online guessing at the stated rate; code relay by social engineering; lockout of NEW sign-ins by flooding a known address; no TOTP; the 400-day cookie on an unlocked phone; equal-rank ADMINs can change each other's app e-mail (old address notified); a send slower than the floor is measurable where the response cannot finish early |
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | A Bearer request on an installation without `apiKeyResolver` answers the throttled 401 instead of a 500 (question 2/3 area) — API-GUARD-001, [`api.md`](../../topics/api.md). |
+| 2 | A receipt capture key is answered only to the device that used it; another device gets 422 `capture_key` (question on `findByCaptureKey()`) — RECEIPT-CAPTURE-KEY-001, [`receipt.md`](../../topics/receipt.md). The unique index on `capture_key` alone stays by owner decision. |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/02-api.md`. Do not change code, tests or

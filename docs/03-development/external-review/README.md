@@ -24,7 +24,11 @@ contain no secrets, host names or client data.
    code in scope. Answer the questions, then report anything else you find in that area.
    Write the result as `docs/03-development/external-review/findings/<nn>-<area>.md` in the
    format the pack describes.»
-3. The reviewer does **not** change code, tests or docs; it writes only its findings file.
+3. The reviewer does **not** change code, tests or docs; it writes only its findings file, into
+   `docs/03-development/external-review/findings/`, and follows the repository's root
+   [`AGENTS.md`](../../../AGENTS.md) (read-only role, handoff rules).
+   Findings fixed on 2026-12-11 are listed in each pack under «Already fixed — known, skip»:
+   the reviewer may check that such a fix is complete but must not report the original finding again.
 4. One pack per session. A fresh session per pack keeps the view on one area and the
    context small.
 5. The owner triages the findings file: a confirmed finding goes into the matching topic

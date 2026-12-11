@@ -158,6 +158,19 @@ than written, and then say so.
 
 ---
 
+## Already fixed — known, skip
+
+All of these were found by our own security verification and fixed on 2026-12-11 (commits `eaa362b3`, `46a7513b`). You may still check that a fix is complete (a gap in the fix itself is a finding), but do **not** report the original finding again. Where a question in section 4 describes one of these, treat the question as answered and look for what the fix missed.
+
+| # | Fixed |
+|---|---|
+| 1 | Eleven add actions (incl. `BackendUserController::addAction()`, question 3) now carry `#[Csrf]`, with a source scan — SEC-JSONPOST-001 (amended), [`security.md`](../../topics/security.md). |
+| 2 | Member one-time tokens are redeemed under an exclusive lock (question 9) — MEM-TOKEN-RACE-001, [`member.md`](../../topics/member.md). |
+| 3 | The backend idle clock no longer counts live polls (`withinSessionClocks()` leaves `seen_at` alone, question 5) — FETCH-LIVE-001, [`fetch.md`](../../topics/fetch.md). |
+| 4 | Open redirect via `/\host` in `LoginFlow::landingUrl()` and the member tenant switcher `back` (now checked after CSRF, through `LocalPath`) — SEC-REDIRECT-001 / MEM-REDIRECT-001, [`security.md`](../../topics/security.md), [`member.md`](../../topics/member.md). |
+
+---
+
 ## 6. Output format
 
 Write `docs/03-development/external-review/findings/01-auth-sessions.md`, and nothing else:
