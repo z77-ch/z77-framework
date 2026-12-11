@@ -230,21 +230,34 @@ final class GrossEntryBuilder
      * entry only (`PostingRules::assertManualAllowed()`); a module's generated posting passes. Where
      * the user names the account, the generated line is his line — without this check it would put a
      * manual amount onto a collective account (debtor's 1100) past the flag. An account the module
-     * derives itself (the bank's ledger account, a payment method's account) is not asked here.
+     * derives itself (the bank's ledger account in its own posting, VAT, transit, settlement) is not
+     * asked here. Receipt's Soll and Haben, a payment method's account and the creditor's invoice
+     * lines and «Bezahlt mit» ask the same rule through `ReceiptFields::chosenAccount()` (field
+     * errors) and, for stored data, their postings through {@see moduleOnlyRefusal()}.
      *
      * @throws GrossEntryRefusedException ACCOUNT with the German reason
      */
     public function chosenAccount(string $value): Account
     {
         $account = $this->account($value);
-        if ($account->isModulePostingOnly()) {
-            throw new GrossEntryRefusedException(
-                GrossEntryRefusedException::ACCOUNT,
-                '«' . $account->label() . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
-            );
+        $refusal = self::moduleOnlyRefusal($account);
+        if ($refusal !== null) {
+            throw new GrossEntryRefusedException(GrossEntryRefusedException::ACCOUNT, $refusal);
         }
 
         return $account;
+    }
+
+    /**
+     * The ONE sentence that refuses an account «nur durch Module bebuchbar» as a user's choice for a
+     * generated posting ({@see chosenAccount()}) — or null when $account is not flagged. For a writer
+     * that reports a field error instead of throwing (`ReceiptFields::chosenAccount()`).
+     */
+    public static function moduleOnlyRefusal(Account $account): ?string
+    {
+        return $account->isModulePostingOnly()
+            ? '«' . $account->label() . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
+            : null;
     }
 
     /**

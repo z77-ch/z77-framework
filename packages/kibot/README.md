@@ -59,7 +59,7 @@ packages/kibot/
     StreamParser.php     SSE events assembled into one message
     Transport.php        HTTP interface (CurlTransport; a fake in the tests)
     KeyStore.php         key from a file; path via constructor, no default in code
-    Guard.php            honeypot, CSRF, rate limit (session and IP file), lengths
+    Guard.php            honeypot, CSRF, rate limit (session and IP file), lengths, global daily cap
     Log.php              conversation log (JSON lines, one file per month) and API error log
     Config.php           texts, CTAs, models, budgets, limits, paths, system prompt
   public/
@@ -88,7 +88,7 @@ an array to the constructor (standalone: `kibot.config.php`, see `kibot.config.e
 | `paths.logDir` | Logs; default `logs/kibot` (rate files in `<logDir>/rate`) |
 | `api.answerModel`, `api.routingModel` | Model ids. **Anthropic retires models**; a retired model answers 404, and the error log then says `MODEL RETIRED? model=...` |
 | `budget` | `maxChars` 40'000, `maxTopics` 3 |
-| `limits` | 30 requests per session and hour, 60 per address and hour, 300 per address and day (IPv6 per /64), 2000 chars per message, 20 messages, 200'000 bytes per POST body |
+| `limits` | 30 requests per session and hour, 60 per address and hour, 300 per address and day (IPv6 per /64), 2000 questions per day across all addresses (`globalMaxPerDay`), 2000 chars per message, 20 messages, 200'000 bytes per POST body; a limit set to 0 is off |
 | `log.ip` | `masked` (default, last IPv4 octet 0), `full` or `none` |
 | `widget.debug` | widget console output, default off |
 
@@ -188,6 +188,11 @@ come from z77. Details: [`docs/topics/kibot.md`](https://github.com/z77-ch/z77-f
 - Security chain: honeypot, CSRF (`hash_equals`), rate limit, lengths. The address limit lives in files
   (address hashed, IPv6 per /64), holds when the session changes, has a daily cap, and refuses the
   question when it cannot count (no counter directory, a file it cannot write).
+- A global daily cap (`limits.globalMaxPerDay`, default 2000 questions per UTC day, 0 = off) bounds
+  the API bill when many addresses each stay under their own limit. It is counted last (a refused
+  request does not use it up), in `<rateDir>/global.json` under a lock, and also refuses when it
+  cannot count. Once reached, the bot answers `messages.unavailable` («nicht verfügbar») until the next
+  UTC day and writes one `error_log` line. In z77 both bots share the rate directory and so the cap.
 - The widget builds everything with `createElement` / `textContent`: no `innerHTML`, no HTML strings.
   Links only for `http(s)` and paths of the site, CTAs additionally `mailto:` and `tel:`. Printing via a
   print stylesheet instead of a new window; runs under a CSP that limits scripts to the own origin.

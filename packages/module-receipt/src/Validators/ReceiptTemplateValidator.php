@@ -15,7 +15,8 @@ use Z77\Persistence\Validation\EntityValidator;
  *   - code and label ({@see ValidatesMasterDataRow});
  *   - icon: '' or `[a-z0-9-]`, at most 32 (a key, not markup);
  *   - debit REQUIRED (a template is decided in full, E2), an account that takes a new posting
- *     ({@see ReceiptFields::account()}); the credit side is the payment method's (E10) — except a
+ *     ({@see ReceiptFields::chosenAccount()} — not «nur durch Module bebuchbar»); the credit side is
+ *     the payment method's (E10) — except a
  *     «nur Steuer» template: no Soll (derived from the code at posting);
  *   - tax code: '' (without VAT) or an active code that splits a gross amount — reverse charge
  *     included (stage S6: a receipt of the template posts it as one entry) —, with «nur Steuer» an
@@ -61,7 +62,8 @@ class ReceiptTemplateValidator extends EntityValidator
             return;
         }
         $errors = [];
-        (new ReceiptFields($this->em))->account($number, 'debit_account', $errors);
+        // The template's Soll becomes a receipt's Soll — the user's choice on a generated entry (FIN-MODULE-ONLY-001).
+        (new ReceiptFields($this->em))->chosenAccount($number, 'debit_account', $errors);
         foreach ($errors as $field => $message) {
             $this->addFieldError($field, $message);
         }

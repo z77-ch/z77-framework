@@ -805,7 +805,9 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 - **kernel core, module-frontend (security):** JSON-LD and the embedded envelope are encoded with
   `JSON_HEX_TAG | JSON_HEX_AMP`; the error page escapes the stack trace; `<lottie-figure>` builds its
   shadow DOM without `innerHTML`; core.js follows envelope redirects over http(s) only and loads
-  `load-script` only from the own origin.
+  `load-script` only from the own origin. The navigation fallbacks of a failed fetch region or window
+  load (`_Z77.core.fetch.navigateFallback()`) follow http(s) or relative addresses only, otherwise they
+  show «Anfrage fehlgeschlagen» (FETCH-NAV-001).
 - **module-documents (security):** every folder parent walk is bounded by `Folder::MAX_CHAIN` (50) and
   fails closed beyond it; `FolderService::add()`/`move()` refuse deeper trees (DMS-DEPTH-001). Moving a
   document or folder out of a sealed area needs ADMIN or SUPER_USER (DMS-SEAL-MOVE-001, owner 2026-12-11).
@@ -816,11 +818,19 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 - **kernel shared, kibot (security):** public forms are limited per client address and form, hourly plus a
   daily cap, IPv6 per /64, fail closed; the address is read through `Request::getClientIp()` (FORM-IP-001).
   The KI-Bot address limit counts IPv6 per /64, has a daily cap `limits.ipMaxPerDay`, and fails closed
-  (KIBOT-IP-001).
+  (KIBOT-IP-001). A global daily cap `limits.globalMaxPerDay` (default 2000 questions per UTC day across
+  all addresses, 0 = off; website bot and backend assistant share it) bounds the AI provider bill; once
+  reached the bot answers the new `messages.unavailable` («… zur Zeit nicht verfügbar») until the next
+  UTC day, and it fails closed (KIBOT-GLOBAL-001, owner 2026-12-11).
 - **module-creditor:** changing the invoice date of an unpaid reverse-charge invoice into another fiscal
   year moves its tax entry to that year instead of failing the save (CREDITOR-RC-FY-001).
 - **module-bank:** «Geschäftlich buchen …» refuses an account «nur durch Module bebuchbar» as contra account
   and no longer offers it (FIN-MODULE-ONLY-001).
+- **module-receipt, module-creditor:** receipts, receipt templates, payment methods and creditor invoices
+  refuse an account «nur durch Module bebuchbar» on Soll and Haben (receipt Soll/Haben, template Soll,
+  payment method account, invoice lines, creditor default, «Bezahlt mit», «Als bezahlt markieren …»),
+  with the bank's sentence on save and again at posting for data stored earlier; the shared account list
+  no longer offers such accounts (FIN-MODULE-ONLY-001, owner 2026-12-11).
 - **module-debtor:** a camt.054 credit already imported under another message id is left unmatched with the
   earlier message named, never booked twice (BANK-IMPORT-DUP-001).
 - **kernel core, api:** a Bearer request on an installation without `apiKeyResolver` answers the throttled

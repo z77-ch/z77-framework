@@ -54,6 +54,11 @@ use Z77\Shared\Payment\ScorReference;
  *   - a FOREIGN currency (stage A0, owner 2026-11-15): the currency from receipt's list
  *     (`ReceiptFields::foreignCurrency()`) with the printed amount; the CHF amount (what the bank
  *     or card debited) may stay empty — the invoice is then incomplete; the rate is derived;
+ *   - a line's account and «Bezahlt mit»'s account (`credit_account`) are the user's choice on a
+ *     generated entry: `ReceiptFields::chosenAccount()` refuses one «nur durch Module bebuchbar»
+ *     (FIN-MODULE-ONLY-001; Haben since the owner decision 2026-12-11) — also a credit account the
+ *     payment method or the creditor's default fills in, and the payment method «Als bezahlt
+ *     markieren …» sets;
  *   - the creditor's DEFAULTS fill what is empty: a line without account gets the default account,
  *     a line without VAT decision the default one, an invoice without «Bezahlt mit» the default
  *     payment method (and its credit account);
@@ -295,7 +300,9 @@ final class CreditorInvoiceService
                 $errors['payment_method_code'] = 'Die Zahlungsart «' . $method->getLabel() . '» ist inaktiv.';
             }
         }
-        $credit = $fields->account($str('credit_account'), 'credit_account', $errors, $lockDate);
+        // «Bezahlt mit»'s account is the user's choice on a GENERATED entry: not «nur durch Module bebuchbar»
+        // (FIN-MODULE-ONLY-001, owner 2026-12-11) — a stored one is refused on the next save.
+        $credit = $fields->chosenAccount($str('credit_account'), 'credit_account', $errors, $lockDate);
 
         // The creditor's defaults fill what is empty (plan §5) — the payment method first.
         if ($creditor !== null && $methodCode === '' && !isset($errors['creditor'])) {
@@ -304,6 +311,13 @@ final class CreditorInvoiceService
             $credit   ??= $payment['credit'];
         } elseif ($method instanceof PaymentMethod && $credit === null && $str('credit_account') === '' && $method->getCreditAccount() !== '') {
             $credit = $method->getCreditAccount();
+        }
+        // A filled-in account (a payment method saved before the rule, or one whose account was flagged since) is
+        // refused the same, under the field the window shows it in.
+        $moduleOnly = $credit !== null && !isset($errors['credit_account']) ? $fields->moduleOnlyRefusal($credit) : null;
+        if ($moduleOnly !== null) {
+            $errors['credit_account'] = $moduleOnly;
+            $credit                   = null;
         }
 
         $lines = $this->judgeLines(self::lineRows($lineRows), $creditor, $credit, $fields, $errors, $lockDate);
@@ -496,6 +510,9 @@ final class CreditorInvoiceService
                 $errors['payment_method_code'] = $method === null ? 'Die Zahlungsart «' . $code . '» gibt es nicht.' : 'Die Zahlungsart «' . $method->getLabel() . '» ist inaktiv.';
             } elseif ($method->getCreditAccount() === '') {
                 $errors['payment_method_code'] = 'Die Zahlungsart «' . $method->getLabel() . '» hat kein Haben-Konto — unter Zahlungsarten ergänzen.';
+            } elseif (($moduleOnly = (new ReceiptFields($this->em))->moduleOnlyRefusal($method->getCreditAccount())) !== null) {
+                // Its account becomes «Bezahlt mit»'s — the user's choice on a generated entry (FIN-MODULE-ONLY-001).
+                $errors['payment_method_code'] = $moduleOnly;
             }
         }
         if ($errors !== []) {
@@ -794,7 +811,7 @@ final class CreditorInvoiceService
             // The proposal's own account / tax code (stage 2 / 3) count only when the server accepts them.
             $ignored  = [];
             $fields   = new ReceiptFields($this->em);
-            $proposed = ['account' => $fields->account($proposal['account'] ?? '', 'x', $ignored), 'taxCode' => $this->liableToVat() ? $fields->taxCode($proposal['tax_code'] ?? '', 'x', $ignored) : null];
+            $proposed = ['account' => $fields->chosenAccount($proposal['account'] ?? '', 'x', $ignored), 'taxCode' => $this->liableToVat() ? $fields->taxCode($proposal['tax_code'] ?? '', 'x', $ignored) : null];
             $defaults = $this->lineDefaults($profile, self::lockDate($invoice->getPaidOn(), $invoice->getInvoiceDate()));
             $rows     = [];
             $existing = $this->lines()->forInvoice($invoice);
@@ -1192,7 +1209,9 @@ final class CreditorInvoiceService
             }
             $account = null;
             if (!$taxOnly) {
-                $account = $fields->account($row['account'], "line_{$i}_account", $errors, $date);
+                // The line's account is the user's choice on a GENERATED entry: not «nur durch Module bebuchbar»
+                // (FIN-MODULE-ONLY-001) — a stored one is refused on the next save; «Bezahlt mit» (credit_account) the same.
+                $account = $fields->chosenAccount($row['account'], "line_{$i}_account", $errors, $date);
                 if ($row['account'] === '' && $account === null) {
                     $account = $defaults['account'];
                 }

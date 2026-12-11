@@ -96,6 +96,7 @@ final class BackendAssistant
             'rateLimited'      => 'Zu viele Fragen in kurzer Zeit. Bitte etwas später nochmals.',
             'noMessages'       => 'Keine gültige Frage.',
             'noApiKey'         => 'Der KI-Assistent ist zur Zeit nicht verfügbar. Der Hilfetext steht unter «Hilfetext anzeigen».',
+            'unavailable'      => 'Der KI-Assistent ist zur Zeit nicht verfügbar. Der Hilfetext steht unter «Hilfetext anzeigen».',
             'invalidRequest'   => 'Ungültige Anfrage.',
             'connectionFailed' => 'Keine Verbindung zum KI-Dienst. Der Hilfetext steht unter «Hilfetext anzeigen».',
             'refusal'          => 'Dazu kann ich keine Auskunft geben.',

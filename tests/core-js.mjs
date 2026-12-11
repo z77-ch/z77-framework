@@ -59,7 +59,8 @@
  *      are not the popup's — against core.js AND core.min.js
  *   U  addresses from the envelope (Rule 7): a redirect follows http(s) only, absolute or
  *      relative (no `javascript:` / `data:`, and says so); `load-script` appends a script from
- *      the page's own origin only — against core.js AND core.min.js
+ *      the page's own origin only; a fetch region or a window that fails to load falls back to
+ *      a page load of its address under the same check — against core.js AND core.min.js
  *
  * What it cannot prove: layout, focus, real event order — those need a browser.
  * Run: node tests/core-js.mjs
@@ -1566,9 +1567,9 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
 }
 
 // ── U: addresses from the envelope (Rule 7) ─────────────────────────────────
-console.log('U  redirect and load-script addresses');
+console.log('U  redirect, load-script and fallback addresses');
 for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
-    const { ctx, document, messages, timers } = makeContext(src);
+    const { ctx, document, messages, timers, fetchQueue } = makeContext(src);
     document.head = new El('head');
     const follow = (url) => {
         ctx.location.href = 'http://test/page';
@@ -1594,6 +1595,33 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     for (const bad of ['https://evil.example/x.js', '//evil.example/x.js', 'data:text/javascript,alert(1)', 'javascript:alert(1)']) {
         check('U6 [' + name + '] load-script ' + JSON.stringify(bad) + ' is refused', !load(bad));
     }
+
+    // The navigation fallbacks: a region / a window that cannot load navigates to its address
+    // — an address from the page markup, checked like a redirect (owner 2026-12-11).
+    const regionFallback = async (url) => {
+        ctx.location.href = 'http://test/page';
+        const region = new El('section', { isConnected: true });
+        region.setAttribute('data-fetch-region', 'fallback');
+        const loading = ctx._Z77.core.region.load(region, url);
+        fetchQueue[fetchQueue.length - 1].fail(new Error('offline'));
+        await loading;
+        return ctx.location.href;
+    };
+    const windowFallback = async (url) => {
+        ctx.location.href = 'http://test/page';
+        const opening = ctx._Z77.core.windows.open(url);
+        fetchQueue[fetchQueue.length - 1].fail(new Error('offline'));
+        await opening;
+        return ctx.location.href;
+    };
+    check('U7 [' + name + '] a region that fails to load navigates to its relative address', await regionFallback('/liste?page=2') === '/liste?page=2');
+    check('U8 [' + name + '] a window that fails to load navigates to its relative address', await windowFallback('/backend/contact/contact/edit?id=1') === '/backend/contact/contact/edit?id=1');
+    const beforeFallback = messages.children.length;
+    for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x']) {
+        check('U9 [' + name + '] a failed region load never navigates to ' + JSON.stringify(bad), await regionFallback(bad) === 'http://test/page');
+        check('U10 [' + name + '] a failed window load never navigates to ' + JSON.stringify(bad), await windowFallback(bad) === 'http://test/page');
+    }
+    check('U11 [' + name + '] …and says so', messages.children.length >= beforeFallback + 6, messages.children.length - beforeFallback);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

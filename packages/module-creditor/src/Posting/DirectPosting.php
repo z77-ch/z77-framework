@@ -16,6 +16,7 @@ use Z77\Module\Financial\VatReturn\InputTaxDeferral;
 use Z77\Module\Financial\VatReturn\ReverseChargeDate;
 use Z77\Module\Financial\VatReturn\ReverseChargeTiming;
 use Z77\Module\Financial\VatReturn\VatSettlement;
+use Z77\Module\Receipt\Services\ReceiptFields;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Money\AmountFormat;
 use Z77\Shared\Money\Money;
@@ -102,9 +103,22 @@ final class DirectPosting implements CreditorPostingStrategy
         }
         $reverse = [];   // index of each reverse-charge line in $lines
         $coded   = false;
+        $fields  = new ReceiptFields($this->em);
+        // «Bezahlt mit»'s account is the user's choice on a GENERATED entry too (FIN-MODULE-ONLY-001, owner 2026-12-11):
+        // the save refuses it; this catches an invoice stored before that rule or paid with a method flagged since.
+        $moduleOnly = $fields->moduleOnlyRefusal($credit);
+        if ($moduleOnly !== null) {
+            throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': Bezahlt mit: ' . $moduleOnly);
+        }
         foreach (array_values($lines) as $i => $line) {
             if ($line->getAmount() === null || ($line->getAccount() === null && !$line->isTaxOnly())) {
                 throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': Zeile ' . ($line->getPosition() + 1) . ' ohne Konto oder Betrag.');
+            }
+            // A line's account is the user's choice on a GENERATED entry — the ledger would not ask its flag «nur durch
+            // Module bebuchbar» (FIN-MODULE-ONLY-001). The save refuses it; this catches an invoice stored before that rule.
+            $moduleOnly = $line->isTaxOnly() ? null : $fields->moduleOnlyRefusal((string) $line->getAccount());
+            if ($moduleOnly !== null) {
+                throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': Zeile ' . ($line->getPosition() + 1) . ', Konto: ' . $moduleOnly);
             }
             if ($this->codes()->isReverseCharge($line->getTaxCode())) {
                 $reverse[] = $i;

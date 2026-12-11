@@ -17,7 +17,9 @@ use Z77\Module\Financial\Entities\Account,
  *   - {@see accounts()} — the accounts a field may name (postable and active, in chart order), for
  *     the shared `<datalist>` (the one-line entry's choice, `OneLineEntryForm::postableAccounts()`) —
  *     without the mandator's VAT accounts while they are locked (from «Abrechnung ab» on z77 writes
- *     them from the tax codes only, ADR-042 addendum 2 of 2026-11-25, point 7);
+ *     them from the tax codes only, ADR-042 addendum 2 of 2026-11-25, point 7) and without the
+ *     accounts «nur durch Module bebuchbar» (FIN-MODULE-ONLY-001 — `ReceiptFields::chosenAccount()`
+ *     refuses them as Soll, Haben, payment method's account and invoice line);
  *     {@see offeredAccount()} drops such an account from a stored default when it is READ (a
  *     template, a learned creditor account: the field loads empty);
  *   - {@see taxCodes()} — the codes a receipt may carry: active (plus the record's own), reverse
@@ -55,6 +57,10 @@ final class ReceiptChoices
     public function __construct(private readonly UnifiedEntityManager $em) {}
 
     /**
+     * The one list behind every account field of these windows — Soll and Haben share it. An account
+     * «nur durch Module bebuchbar» is not offered in any of them: Soll, Haben, the payment method's
+     * account and the invoice lines refuse it (`ReceiptFields::chosenAccount()`, FIN-MODULE-ONLY-001).
+     *
      * @param \DateTimeImmutable|null $date the day the account is booked on (the receipt's date); null = today
      * @return list<Account>
      */
@@ -64,14 +70,16 @@ final class ReceiptChoices
 
         return array_values(array_filter(
             $this->em->getRepository(Account::class)->allInOrder(),
-            static fn(Account $a) => $a->isPostable() && $a->isActive() && !isset($locked[$a->getNumber()])
+            static fn(Account $a) => $a->isPostable() && $a->isActive() && !$a->isModulePostingOnly() && !isset($locked[$a->getNumber()])
         ));
     }
 
     /**
-     * A stored account as a field loads it: null when it names one of the mandator's VAT accounts
-     * locked on $date (null = today) — a template or a learned default naming 1170 loads the field
-     * empty (board S4-4, part 3); every other value unchanged.
+     * A stored Soll / line account as a field loads it: null when it names one of the mandator's VAT
+     * accounts locked on $date (null = today) — a template or a learned default naming 1170 loads the
+     * field empty (board S4-4, part 3) — or an account «nur durch Module bebuchbar» (FIN-MODULE-ONLY-001:
+     * a template's or a learned creditor default's 1100 leaves Soll open at capture and on a new
+     * invoice line); every other value unchanged.
      */
     public function offeredAccount(?string $number, ?\DateTimeImmutable $date = null): ?string
     {
@@ -79,7 +87,7 @@ final class ReceiptChoices
             return $number;
         }
 
-        return $this->fields()->vatAccountRefusal($number, $date) === null ? $number : null;
+        return $this->fields()->vatAccountRefusal($number, $date) === null && $this->fields()->moduleOnlyRefusal($number) === null ? $number : null;
     }
 
     /** «Treibstoff» for '6210' (also «6210 Treibstoff»), '' when the number names no account. */

@@ -3818,6 +3818,88 @@ check('PK2 an invoice line on 1170 is refused at the line with the same sentence
     json_encode([$pkLine, $pkLineVk, $pkSaved], JSON_UNESCAPED_UNICODE));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = NULL', [$pkWasLiable ? 1 : 0]);
 
+// ── MO. an account «nur durch Module bebuchbar» on an invoice line (FIN-MODULE-ONLY-001, owner 2026-12-11) ──
+// The direct posting is a GENERATED entry; the ledger asks the flag of MANUAL entries only — so the line's account and the
+// creditor's default, the user's choices, are judged through receipt's `ReceiptFields::chosenAccount()` (financial's one
+// sentence) — and «Bezahlt mit» (credit_account) too since the owner decision 2026-12-11 (MO3–MO4). 1100 is flagged by the
+// KMU chart; 1189 / 1188 are this block's own accounts, flagged AFTER an invoice named them (data stored before the rule).
+echo "MO. Invoice line and creditor default «nur durch Module bebuchbar»: refused on save, a stored one refused again and at posting (database)\n";
+$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
+$mo1100     = $wire()->getRepository(\Z77\Module\Financial\Entities\Account::class)->findOneBy(['number' => '1100']);
+$moWas      = $pkTelRow();
+$moProfile  = $refusedFields(fn() => (new CreditorProfileService($wire(), 'Owner'))->update($pkProfile(), (int) $pkTelRow()['version'], ['default_account' => '1100'], $pkIbans));
+$db->executeStatement("UPDATE creditor_profile SET default_account = '1100' WHERE id = ?", [$telId]);   // stored before the rule
+$moKept     = $refusedFields(fn() => (new CreditorProfileService($wire(), 'Owner'))->update($pkProfile(), (int) $pkTelRow()['version'], ['default_account' => '1100', 'default_line_text' => 'Abo MO'], $pkIbans));
+$moDefaults = $invoiceOf($wire())->lineDefaults($pkProfile());
+$db->executeStatement('UPDATE creditor_profile SET default_account = ? WHERE id = ?', [$moWas['default_account'], $telId]);
+$moInvoice  = (int) $intakeOf($wire())->receive(pdfBytes('mo-module-only'), 'mo-module-only.pdf')->getId();
+$moHead     = $head(['creditor' => (string) $telId, 'invoice_number' => 'MO-1', 'amount' => '50.00', 'payment_method_code' => 'bank']);
+$moLine     = $refusedInvoice(fn() => $invoiceOf($wire())->update($moInvoice, $vOf($moInvoice), $moHead, [['text' => 'Sammelkonto', 'account' => '1100', 'tax' => '-', 'amount' => '50.00']]));
+check('MO1 1100 («nur durch Module bebuchbar» in the KMU chart) is refused as creditor default under «default_account» — also UNCHANGED (stored before the rule: the next save is refused) — and loads EMPTY as a new line\'s default; an invoice line on 1100 is refused under «line_0_account» — financial\'s sentence, the bank\'s «Gegenkonto» wording; nothing saved',
+    $mo1100 !== null && $mo1100->isModulePostingOnly()
+    && ($moProfile['default_account'] ?? '') === $moSentence($mo1100->label()) && ($moKept['default_account'] ?? '') === $moSentence($mo1100->label())
+    && $moDefaults['account'] === null && $pkTelRow()['default_account'] === $moWas['default_account']
+    && ($moLine['line_0_account'] ?? '') === $moSentence($mo1100->label()),
+    json_encode([$moProfile, $moKept, $moDefaults, $moLine], JSON_UNESCAPED_UNICODE));
+
+// Data stored BEFORE the rule: 1189 is an ordinary account while the paid invoice takes it, then it is flagged.
+(new \Z77\Module\Financial\Services\AccountService($wire()))->save(new \Z77\Module\Financial\Entities\Account(['number' => '1189', 'name' => 'Sammelkonto Harness', 'type' => 'asset']));
+$moPaidHead = $head(['creditor' => (string) $telId, 'invoice_number' => 'MO-2', 'amount' => '50.00', 'payment_method_code' => 'bank', 'paid_on' => $ymd($today)]);
+$moLines    = [['text' => 'Vorher erfasst', 'account' => '1189', 'tax' => '-', 'amount' => '50.00']];
+$moStored   = $refusedInvoice(fn() => $invoiceOf($wire())->update($moInvoice, $vOf($moInvoice), $moPaidHead, $moLines));
+$db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1189'");
+$moLabel    = '1189 Sammelkonto Harness';
+$moEm       = $wire();
+$moService  = $invoiceOf($moEm);
+$moEntity   = $moService->find($moInvoice);
+$moPost     = caught(fn() => (new DirectPosting($moEm))->paymentPosting($moEntity, $moService->linesOf($moEntity)), CreditorRefusedException::class);
+$moResave   = $refusedInvoice(fn() => $invoiceOf($wire())->update($moInvoice, $vOf($moInvoice), $moPaidHead, $moLines));
+check('MO2 a line stored before the flag does not crash and does not post: the paid invoice keeps 1189, its direct posting is refused (NOT_POSTABLE «…: Zeile 1, Konto: …» — the run lists it as blocked), its next save is refused under «line_0_account»',
+    $moStored === ['none' => 'saved'] && $db->fetchOne('SELECT account FROM creditor_invoice_line WHERE invoice_id = ?', [$moInvoice]) === '1189'
+    && $moPost instanceof CreditorRefusedException && $moPost->reason === CreditorRefusedException::NOT_POSTABLE
+    && $moPost->getMessage() === DirectPosting::name($moEntity) . ': Zeile 1, Konto: ' . $moSentence($moLabel)
+    && ($moResave['line_0_account'] ?? '') === $moSentence($moLabel),
+    json_encode([$moStored, $moPost?->getMessage(), $moResave], JSON_UNESCAPED_UNICODE));
+$invoiceOf($wire())->delete($moInvoice, $vOf($moInvoice));
+
+// «Bezahlt mit» (owner decision 2026-12-11): the same refusal on the Haben side — typed, filled from the payment method,
+// set by «Als bezahlt markieren …»; a payment method stored before the flag refused at posting and on the next save.
+$moCredInv  = (int) $intakeOf($wire())->receive(pdfBytes('mo-credit'), 'mo-credit.pdf')->getId();
+$moCredHead = $head(['creditor' => (string) $telId, 'invoice_number' => 'MO-3', 'amount' => '40.00', 'payment_method_code' => 'bank', 'credit_account' => '1100']);
+$moCredLine = [['text' => 'Haben MO', 'account' => '6500', 'tax' => '-', 'amount' => '40.00']];
+$moCredit   = $refusedInvoice(fn() => $invoiceOf($wire())->update($moCredInv, $vOf($moCredInv), $moCredHead, $moCredLine));
+check('MO3 «Bezahlt mit» (credit_account) 1100 is refused under «credit_account» with financial\'s sentence — the Haben side asks the flag as well (owner 2026-12-11); nothing saved',
+    ($moCredit['credit_account'] ?? '') === $moSentence($mo1100->label())
+    && $db->fetchOne('SELECT credit_account FROM creditor_invoice WHERE id = ?', [$moCredInv]) === null,
+    json_encode($moCredit, JSON_UNESCAPED_UNICODE));
+
+// Data stored BEFORE the rule: 1188 is an ordinary account while a payment method names it and a paid invoice takes it.
+(new \Z77\Module\Financial\Services\AccountService($wire()))->save(new \Z77\Module\Financial\Entities\Account(['number' => '1188', 'name' => 'Zahlkonto Harness', 'type' => 'asset']));
+(new PaymentMethodService($wire()))->save(new PaymentMethod(['code' => 'mo1188', 'label' => 'MO Zahlkonto', 'credit_account' => '1188', 'position' => 90]));
+$moOldInv   = (int) $intakeOf($wire())->receive(pdfBytes('mo-credit-old'), 'mo-credit-old.pdf')->getId();
+$moOldHead  = $head(['creditor' => (string) $telId, 'invoice_number' => 'MO-4', 'amount' => '40.00', 'payment_method_code' => 'mo1188', 'paid_on' => $ymd($today)]);
+$moOldSaved = $refusedInvoice(fn() => $invoiceOf($wire())->update($moOldInv, $vOf($moOldInv), $moOldHead, $moCredLine));
+$db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1188'");
+$moPmLabel  = '1188 Zahlkonto Harness';
+$moOldEm    = $wire();
+$moOldSvc   = $invoiceOf($moOldEm);
+$moOldEnt   = $moOldSvc->find($moOldInv);
+$moOldPost  = caught(fn() => (new DirectPosting($moOldEm))->paymentPosting($moOldEnt, $moOldSvc->linesOf($moOldEnt)), CreditorRefusedException::class);
+$moOldAgain = $refusedInvoice(fn() => $invoiceOf($wire())->update($moOldInv, $vOf($moOldInv), $moOldHead, $moCredLine));
+$moMarked   = $refusedInvoice(fn() => $invoiceOf($wire())->markPaid([['id' => $moCredInv, 'version' => $vOf($moCredInv)]], $ymd($today), 'mo1188'));
+check('MO4 a «Bezahlt mit» stored before the flag does not crash and does not post: the paid invoice keeps 1188 from its payment method, its direct posting is refused (NOT_POSTABLE «…: Bezahlt mit: …» — the run lists it as blocked); its next save is refused under «credit_account» (the account the payment method fills in is asked too); «Als bezahlt markieren …» with that payment method is refused under «payment_method_code»',
+    $moOldSaved === ['none' => 'saved'] && $db->fetchOne('SELECT credit_account FROM creditor_invoice WHERE id = ?', [$moOldInv]) === '1188'
+    && $moOldPost instanceof CreditorRefusedException && $moOldPost->reason === CreditorRefusedException::NOT_POSTABLE
+    && $moOldPost->getMessage() === DirectPosting::name($moOldEnt) . ': Bezahlt mit: ' . $moSentence($moPmLabel)
+    && ($moOldAgain['credit_account'] ?? '') === $moSentence($moPmLabel)
+    && ($moMarked['payment_method_code'] ?? '') === $moSentence($moPmLabel)
+    && $db->fetchOne('SELECT paid_on FROM creditor_invoice WHERE id = ?', [$moCredInv]) === null,
+    json_encode([$moOldSaved, $moOldPost?->getMessage(), $moOldAgain, $moMarked], JSON_UNESCAPED_UNICODE));
+$invoiceOf($wire())->delete($moCredInv, $vOf($moCredInv));
+$invoiceOf($wire())->delete($moOldInv, $vOf($moOldInv));
+$moPmSvc = new PaymentMethodService($wire());
+$moPmSvc->setActive($moPmSvc->find('mo1188'), false);   // a pure state change — no validation, so a flagged one can be retired
+
 // list-columns-bauplan stage C3 (owner 2026-12-08): the creditors and the Kreditorenjournal offer «Spalten» (table rule 7).
 echo "SP. Kreditoren and Kreditorenjournal: the column chooser «Spalten» (C3)\n";
 /** A signed-in user with the stored choices $lists (list id → hidden ids) — after $useRequest / $useJournal (a fresh wiring). */

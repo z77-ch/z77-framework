@@ -4,6 +4,7 @@ namespace Z77\Module\Receipt\Services;
 
 use Z77\Core\DI;
 use Z77\Module\Financial\Entities\Account;
+use Z77\Module\Financial\Services\GrossEntryBuilder;
 use Z77\Module\Financial\Services\LedgerService;
 use Z77\Module\Financial\Services\VatAccountMap;
 use Z77\Module\Financial\Ui\ManualEntryForm;
@@ -23,7 +24,8 @@ use Z77\Shared\Money\Money;
  * The parsing is financial's (`ManualEntryForm::parseDate()` / `parseAmount()` — the journal's
  * own form rules); the account rule is the one the one-line entry applies (exists, postable,
  * active) plus the lock of the VAT accounts (from «Abrechnung ab» on, the mandator's VAT accounts
- * are written by z77 from the tax codes only — ADR-042 addendum 2 of 2026-11-25, point 7); a tax
+ * are written by z77 from the tax codes only — ADR-042 addendum 2 of 2026-11-25, point 7) — and for
+ * an account the user picks, Soll or Haben ({@see chosenAccount()}), not «nur durch Module bebuchbar»; a tax
  * code must exist, be active and split a gross amount (no reverse-charge unless the caller opts in
  * — stage S6, `$reverseCharge` — and no input-tax correction VE / VK / VN, which only the
  * Sammelbuchung takes).
@@ -353,6 +355,51 @@ final class ReceiptFields
         }
 
         return null;
+    }
+
+    /**
+     * An account the USER chooses for a generated posting, on either side — Soll: a receipt's and a
+     * template's «Soll», a creditor's invoice line and its default account; Haben (owner decision
+     * 2026-12-11): a receipt's «Haben», a payment method's account, a creditor invoice's «Bezahlt mit»
+     * (`credit_account`): {@see account()}, and not «nur durch Module bebuchbar»
+     * ({@see moduleOnlyRefusal()}, FIN-MODULE-ONLY-001). The ledger asks that flag of a MANUAL entry
+     * only; a receipt or a creditor invoice posts a GENERATED one, so without this check the user's
+     * choice would put an amount onto a collective account (debtor's 1100) past the flag. An account
+     * the module derives itself (VAT, transit, settlement) never passes through here.
+     *
+     * @param array<string, string>   $errors
+     * @param \DateTimeImmutable|null $date the day the account is booked on; null = today
+     */
+    public function chosenAccount(string $value, string $field, array &$errors, ?\DateTimeImmutable $date = null): ?string
+    {
+        $number = $this->account($value, $field, $errors, $date);
+        if ($number === null) {
+            return null;
+        }
+        $refusal = $this->moduleOnlyRefusal($number);
+        if ($refusal !== null) {
+            $errors[$field] = $refusal;
+
+            return null;
+        }
+
+        return $number;
+    }
+
+    /**
+     * Financial's sentence that refuses $number as a user's choice for a generated posting — the
+     * account is «nur durch Module bebuchbar» (`GrossEntryBuilder::moduleOnlyRefusal()`, the ONE
+     * wording; the bank's «Gegenkonto» says the same) — or null (not flagged, or no such account).
+     */
+    public function moduleOnlyRefusal(string $number): ?string
+    {
+        $number = trim($number);
+        if ($number === '') {
+            return null;
+        }
+        $account = $this->em->getRepository(Account::class)->findOneBy(['number' => $number]);
+
+        return $account !== null ? GrossEntryBuilder::moduleOnlyRefusal($account) : null;
     }
 
     /**

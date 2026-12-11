@@ -17,7 +17,7 @@
  *     middle of the stream, 404 = retired model (own log line), 429 = busy, refusal,
  *     connection error — each with the right user text and a log entry;
  *   - the source root as a wall: "..", absolute paths, schemes, foreign extensions;
- *   - Guard (honeypot, CSRF, rate limits, lengths), the log line formats, and the
+ *   - Guard (honeypot, CSRF, rate limits, global daily cap, lengths), the log line formats, and the
  *     widget building DOM nodes only (no innerHTML or HTML strings).
  *
  * The transport is a fake that replays recorded JSON / SSE bodies in 7-byte chunks,
@@ -523,9 +523,35 @@ file_put_contents($dir . '/rate-is-a-file', 'x');
 check('KIBOT-IP-001: a counter store that cannot be created fails CLOSED (genericError, no question)', $guardKey(fn () => @$gx->check($bx, '198.51.100.21')) === 'genericError');
 [$gn, $bn] = $freshGuard($dayConfig, '');
 check('KIBOT-IP-001: … and so does an address limit with no directory at all', $guardKey(fn () => @$gn->check($bn, '198.51.100.21')) === 'genericError');
-$offConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0]]);
+$offConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 0]]);
 [$go, $bo] = $freshGuard($offConfig, '');
 check('KIBOT-IP-001: both limits set to 0 is an explicit off — no store needed', $guardKey(fn () => $go->check($bo, '198.51.100.21')) === null);
+
+// KIBOT-GLOBAL-001: a daily cap across all addresses, counted last, fail closed.
+check('KIBOT-GLOBAL-001: the default config has a global daily cap of 2000', (int) (new Config([]))->get('limits.globalMaxPerDay') === 2000);
+$globalConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 1, 'ipWindowSeconds' => 600, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 3]]);
+[$gg, $bg] = $freshGuard($globalConfig, $dir . '/rateglobal');
+$now = 2000000 * 86400 + 3600; // 01:00 UTC of a fresh day
+$gg->check($bg, '198.51.100.30');
+check('KIBOT-GLOBAL-001: a request refused by the address limit does not use up the day', $guardKey(fn () => $gg->check($bg, '198.51.100.30')) === 'rateLimited');
+check('KIBOT-GLOBAL-001: … nor one without a valid message', $guardKey(fn () => $gg->check(['messages' => []] + $bg, '198.51.100.31')) === 'noMessages');
+$gg->check($bg, '198.51.100.32');
+$gg->check($bg, '198.51.100.33');
+check('KIBOT-GLOBAL-001: the 4th question of the day from a 4th address is over the cap of 3 → unavailable', $guardKey(fn () => @$gg->check($bg, '198.51.100.34')) === 'unavailable');
+check('KIBOT-GLOBAL-001: … also without an address', $guardKey(fn () => $gg->check($bg)) === 'unavailable');
+check('KIBOT-GLOBAL-001: its own message key `unavailable` (not the missing key\'s `noApiKey`), the «not available» text', str_contains($globalConfig->message('unavailable'), 'nicht verfügbar') && $globalConfig->get('messages.unavailable') !== null);
+$gStore = json_decode((string) @file_get_contents($dir . '/rateglobal/' . Guard::GLOBAL_FILE), true);
+check('KIBOT-GLOBAL-001: one counter file with the UTC day', is_array($gStore) && ($gStore['day'] ?? '') === gmdate('Y-m-d', $now) && (int) ($gStore['count'] ?? 0) >= 4);
+$now += 86400;
+check('KIBOT-GLOBAL-001: … and opens again the next UTC day', $guardKey(fn () => $gg->check($bg, '198.51.100.35')) === null);
+$globalOnly = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 5]]);
+[$gq, $bq] = $freshGuard($globalOnly, '');
+check('KIBOT-GLOBAL-001: global cap on with no counter directory fails CLOSED (genericError)', $guardKey(fn () => @$gq->check($bq, '198.51.100.36')) === 'genericError');
+[$gr, $br] = $freshGuard($globalOnly, $dir . '/rate-is-a-file/sub');
+check('KIBOT-GLOBAL-001: … and so does one that cannot be created', $guardKey(fn () => @$gr->check($br, '198.51.100.36')) === 'genericError');
+@mkdir($dir . '/rate-global-dir/' . Guard::GLOBAL_FILE, 0777, true); // a directory where the counter file belongs
+[$gs, $bs] = $freshGuard($globalOnly, $dir . '/rate-global-dir');
+check('KIBOT-GLOBAL-001: … and so does a counter file that cannot be opened', $guardKey(fn () => @$gs->check($bs, '198.51.100.36')) === 'genericError');
 
 $clean = $guard->messages([
     ['role' => 'assistant', 'content' => 'Willkommen'],

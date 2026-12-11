@@ -100,6 +100,19 @@ final class ReceiptPostingBuilder
         if ($missing !== []) {
             throw new ReceiptRefusedException(ReceiptRefusedException::INCOMPLETE, self::name($receipt) . ' ist unvollständig — es fehlt: ' . implode(', ', $missing) . '.');
         }
+        // Soll and Haben are the user's choice on a GENERATED entry — the ledger would not ask its flag «nur durch Module
+        // bebuchbar» (FIN-MODULE-ONLY-001; Haben since the owner decision 2026-12-11). The save refuses it
+        // (`ReceiptFields::chosenAccount()`); this catches a receipt stored before that rule, or captured from a template or
+        // a payment method whose account was flagged later. «nur Steuer» has no Soll.
+        $fields     = new ReceiptFields($this->em);
+        $moduleOnly = $receipt->isTaxOnly() ? null : $fields->moduleOnlyRefusal((string) $receipt->getDebitAccount());
+        if ($moduleOnly !== null) {
+            throw new ReceiptRefusedException(ReceiptRefusedException::NOT_POSTABLE, self::name($receipt) . ': ' . self::FIELDS[GrossEntryRefusedException::ACCOUNT] . ': ' . $moduleOnly);
+        }
+        $moduleOnly = $fields->moduleOnlyRefusal((string) $receipt->getCreditAccount());
+        if ($moduleOnly !== null) {
+            throw new ReceiptRefusedException(ReceiptRefusedException::NOT_POSTABLE, self::name($receipt) . ': ' . self::FIELDS[GrossEntryRefusedException::COUNTER] . ': ' . $moduleOnly);
+        }
         if ($this->chargesReverse($receipt)) {
             return $this->reverseChargePosting($receipt);
         }

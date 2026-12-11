@@ -31,6 +31,10 @@
  *     grey line), across the year refused with financial's F-1 sentence, an output code never caught
  *     up; the postings pass the lock of the VAT accounts; the pickers ask the lock for the receipt's
  *     date. VS1 flipped with S5 (no longer blocked within the year).
+ *   - (MO, FIN-MODULE-ONLY-001) an account «nur durch Module bebuchbar» is not offered and not
+ *     taken as Soll (template, correction) nor as Haben (correction, payment method — owner
+ *     2026-12-11); one stored before the flag is refused on the next save and at posting, a new
+ *     capture from such a template leaves Soll open.
  *
  * Run: php tests/module-receipt.php
  * O needs the monorepo's vendor/ — `composer install` in the root. M needs a reachable MariaDB and
@@ -2245,6 +2249,96 @@ check('RC7 (O-4) the two date rules stay apart in the source: `reverseChargePost
 
 $db->executeStatement('DELETE FROM vat_return WHERE id = ?', [$rcReturn]);
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = NULL, vat_settlement_until = NULL', [$pkWasLiable ? 1 : 0]);
+
+// ── MO. an account «nur durch Module bebuchbar» as Soll (FIN-MODULE-ONLY-001, owner 2026-12-11) ──
+// A receipt posts a GENERATED entry; the ledger asks the flag of MANUAL entries only — so Soll, the user's choice, is judged
+// here (`ReceiptFields::chosenAccount()`, financial's one sentence) — and Haben too since the owner decision 2026-12-11 (MO4–MO5).
+// The KMU chart flags 1100 (debtor's collective account); 1189 is this block's own account, flagged AFTER a template and
+// a receipt named it (data stored before the rule). Last section: it runs no «Journal verbuchen».
+echo "MO. Soll «nur durch Module bebuchbar»: not offered, refused as Soll, a stored one refused on save and at posting (database)\n";
+$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
+$em         = $wire();
+$mo1100     = $em->getRepository(\Z77\Module\Financial\Entities\Account::class)->findOneBy(['number' => '1100']);
+$moChoices  = new \Z77\Module\Receipt\Ui\ReceiptChoices($em);
+$moFields   = new \Z77\Module\Receipt\Services\ReceiptFields($em);
+$moOffered  = array_map(static fn($a) => $a->getNumber(), $moChoices->accounts());
+$moSoll     = [];
+$moTaken    = $moFields->chosenAccount('1100', 'debit', $moSoll);
+$moHaben    = [];
+$moCounter  = $moFields->account('1100', 'credit', $moHaben);
+check('MO1 1100 is flagged in the KMU chart; the shared account list (`ReceiptChoices::accounts()` — receipt window, template, payment method, creditor) leaves out 1100 and 1179 and keeps 6500; `ReceiptFields::chosenAccount()` refuses 1100 with financial\'s sentence under the field — the bank\'s «Gegenkonto» wording; `account()` (the base rule under it) still takes it; `offeredAccount()` loads a stored 1100 empty',
+    $mo1100 !== null && $mo1100->isModulePostingOnly()
+    && !in_array('1100', $moOffered, true) && !in_array('1179', $moOffered, true) && in_array('6500', $moOffered, true)
+    && $moTaken === null && $moSoll === ['debit' => $moSentence($mo1100->label())] && $moCounter === '1100' && $moHaben === []
+    && $moChoices->offeredAccount('1100') === null && $moChoices->offeredAccount('6500') === '6500',
+    json_encode([$moSoll, $moHaben, $moCounter], JSON_UNESCAPED_UNICODE));
+
+$moTpl     = $pkRefused(fn() => (new ReceiptTemplateService($wire()))->save(new ReceiptTemplate(['code' => 'mo1100', 'label' => 'MO', 'position' => 90, 'debit_account' => '1100', 'tax_code' => ''])));
+$moReceipt = (new ReceiptCaptureService($wire()))->capture('30.00', jpeg(), 'mo.jpg', 'Peter', '2026-11-10', 'Sammelkonto MO', null, 'kasse');
+$moFix     = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->update((int) $moReceipt->getId(), $moReceipt->getVersion(), new ReceiptCorrection('2026-11-10', '30.00', 'Sammelkonto MO', '1100', '1000', '', true)), InvalidReceiptException::class);
+check('MO2 the writers refuse it (Rule 7): a template with Soll 1100 under «debit_account», a receipt corrected to Soll 1100 under «debit» — financial\'s sentence, nothing saved',
+    ($moTpl['debit_account'] ?? '') === $moSentence($mo1100->label()) && (new ReceiptTemplateService($wire()))->find('mo1100') === null
+    && $moFix instanceof InvalidReceiptException && ($moFix->errors['debit'] ?? '') === $moSentence($mo1100->label())
+    && $db->fetchOne('SELECT debit_account FROM receipt WHERE id = ?', [$moReceipt->getId()]) === null,
+    json_encode([$moTpl, $moFix?->errors], JSON_UNESCAPED_UNICODE));
+
+// Data stored BEFORE the rule: 1189 is an ordinary account while a template and a receipt take it, then it is flagged.
+(new \Z77\Module\Financial\Services\AccountService($wire()))->save(new \Z77\Module\Financial\Entities\Account(['number' => '1189', 'name' => 'Sammelkonto Harness', 'type' => 'asset']));
+(new ReceiptTemplateService($wire()))->save(new ReceiptTemplate(['code' => 'mo1189', 'label' => 'MO alt', 'position' => 91, 'debit_account' => '1189', 'tax_code' => '']));
+$moOld     = (new ReceiptCaptureService($wire()))->capture('31.00', jpeg(), 'mo-old.jpg', 'Peter', '2026-11-10', 'Vorher erfasst', 'mo1189', 'kasse');
+$db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1189'");
+$moLabel   = '1189 Sammelkonto Harness';
+$moNew     = (new ReceiptCaptureService($wire()))->capture('32.00', jpeg(), 'mo-new.jpg', 'Peter', '2026-11-10', 'Nachher erfasst', 'mo1189', 'kasse');
+$moOldRow  = (new ReceiptJournalService($wire()))->find((int) $moOld->getId());
+$moPost    = caught(fn() => (new \Z77\Module\Receipt\Services\ReceiptPostingBuilder($wire()))->posting($moOldRow), ReceiptRefusedException::class);
+$moResave  = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->update((int) $moOld->getId(), $moOldRow->getVersion(), new ReceiptCorrection('2026-11-10', '31.00', 'Vorher erfasst', '1189', '1000', '', true)), InvalidReceiptException::class);
+$moTplSvc  = new ReceiptTemplateService($wire());
+$moTplSave = $pkRefused(fn() => $moTplSvc->save($moTplSvc->find('mo1189')));
+check('MO3 a Soll stored before the flag does not crash and does not post: the receipt captured on it keeps 1189, its posting is refused (NOT_POSTABLE «Beleg … : Soll: …» — the run lists it as blocked), its next save is refused under «debit»; a NEW capture from the template leaves Soll open (incomplete); the template\'s next save is refused',
+    $moOld->getDebitAccount() === '1189' && $moOldRow?->getDebitAccount() === '1189'
+    && $moPost instanceof ReceiptRefusedException && $moPost->reason === ReceiptRefusedException::NOT_POSTABLE
+    && $moPost->getMessage() === \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($moOldRow) . ': Soll: ' . $moSentence($moLabel)
+    && $moResave instanceof InvalidReceiptException && ($moResave->errors['debit'] ?? '') === $moSentence($moLabel)
+    && $moNew->getDebitAccount() === null && in_array('Soll', $moNew->missing(), true)
+    && ($moTplSave['debit_account'] ?? '') === $moSentence($moLabel),
+    json_encode([$moPost?->getMessage(), $moResave?->errors, $moNew->missing(), $moTplSave], JSON_UNESCAPED_UNICODE));
+$moTplSvc = new ReceiptTemplateService($wire());
+$moTplSvc->setActive($moTplSvc->find('mo1189'), false);
+$db->executeStatement('DELETE FROM receipt WHERE id IN (?, ?, ?)', [$moReceipt->getId(), $moOld->getId(), $moNew->getId()]);
+
+// Haben (owner decision 2026-12-11): the receipt's «Haben» and a payment method's account refuse it the same — the
+// account a payment method resolves at capture is the user's choice on the generated entry, too.
+$moCash     = (new ReceiptCaptureService($wire()))->capture('34.00', jpeg(), 'mo-haben.jpg', 'Peter', '2026-11-10', 'Haben MO', null, 'kasse');
+$moHabenFix = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->update((int) $moCash->getId(), $moCash->getVersion(), new ReceiptCorrection('2026-11-10', '34.00', 'Haben MO', '6500', '1100', '', true)), InvalidReceiptException::class);
+$moPm       = $pkRefused(fn() => (new PaymentMethodService($wire()))->save(new PaymentMethod(['code' => 'mo1100', 'label' => 'MO', 'position' => 92, 'credit_account' => '1100'])));
+check('MO4 the Haben side refuses it (owner 2026-12-11): a receipt corrected to Haben 1100 under «credit», a payment method naming 1100 under «credit_account» — financial\'s sentence, nothing saved',
+    $moHabenFix instanceof InvalidReceiptException && ($moHabenFix->errors['credit'] ?? '') === $moSentence($mo1100->label()) && !isset($moHabenFix->errors['debit'])
+    && $db->fetchOne('SELECT credit_account FROM receipt WHERE id = ?', [$moCash->getId()]) === $moCash->getCreditAccount() && $moCash->getCreditAccount() !== null
+    && ($moPm['credit_account'] ?? '') === $moSentence($mo1100->label()) && (new PaymentMethodService($wire()))->find('mo1100') === null,
+    json_encode([$moHabenFix?->errors, $moPm], JSON_UNESCAPED_UNICODE));
+
+// Data stored BEFORE the rule: 1188 is an ordinary account while a payment method names it and a receipt is captured on it.
+(new \Z77\Module\Financial\Services\AccountService($wire()))->save(new \Z77\Module\Financial\Entities\Account(['number' => '1188', 'name' => 'Zahlkonto Harness', 'type' => 'asset']));
+(new PaymentMethodService($wire()))->save(new PaymentMethod(['code' => 'mo1188', 'label' => 'MO Zahlkonto', 'position' => 93, 'credit_account' => '1188']));
+$moPaid     = (new ReceiptCaptureService($wire()))->capture('35.00', jpeg(), 'mo-paid.jpg', 'Peter', '2026-11-10', 'Haben vorher', null, 'mo1188');
+$moPaidFix  = (new ReceiptJournalService($wire(), 'Owner'))->update((int) $moPaid->getId(), $moPaid->getVersion(), new ReceiptCorrection('2026-11-10', '35.00', 'Haben vorher', '6500', '1188', '', true));
+$db->executeStatement("UPDATE account SET module_posting_only = 1 WHERE number = '1188'");
+$moPmLabel  = '1188 Zahlkonto Harness';
+$moPaidRow  = (new ReceiptJournalService($wire()))->find((int) $moPaid->getId());
+$moPaidPost = caught(fn() => (new \Z77\Module\Receipt\Services\ReceiptPostingBuilder($wire()))->posting($moPaidRow), ReceiptRefusedException::class);
+$moPaidAgain = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->update((int) $moPaid->getId(), $moPaidRow->getVersion(), new ReceiptCorrection('2026-11-10', '35.00', 'Haben vorher', '6500', '1188', '', true)), InvalidReceiptException::class);
+$moPmSvc    = new PaymentMethodService($wire());
+$moPmSave   = $pkRefused(fn() => $moPmSvc->save($moPmSvc->find('mo1188')));
+check('MO5 a Haben stored before the flag does not crash and does not post: the complete receipt keeps 1188 from its payment method, its posting is refused (NOT_POSTABLE «Beleg … : Haben: …» — the run lists it as blocked), its next save is refused under «credit»; the payment method\'s next save is refused under «credit_account»',
+    $moPaid->getCreditAccount() === '1188' && $moPaidFix->getCreditAccount() === '1188' && $moPaidRow?->missing() === []
+    && $moPaidPost instanceof ReceiptRefusedException && $moPaidPost->reason === ReceiptRefusedException::NOT_POSTABLE
+    && $moPaidPost->getMessage() === \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($moPaidRow) . ': Haben: ' . $moSentence($moPmLabel)
+    && $moPaidAgain instanceof InvalidReceiptException && ($moPaidAgain->errors['credit'] ?? '') === $moSentence($moPmLabel)
+    && ($moPmSave['credit_account'] ?? '') === $moSentence($moPmLabel),
+    json_encode([$moPaidPost?->getMessage(), $moPaidAgain?->errors, $moPmSave], JSON_UNESCAPED_UNICODE));
+$moPmSvc = new PaymentMethodService($wire());
+$moPmSvc->setActive($moPmSvc->find('mo1188'), false);   // a pure state change — no validation, so a flagged one can be retired
+$db->executeStatement('DELETE FROM receipt WHERE id IN (?, ?)', [$moCash->getId(), $moPaid->getId()]);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

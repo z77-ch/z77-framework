@@ -79,8 +79,10 @@ final class ReceiptJournalService
         $text   = $fields->text($correction->text, 'text', $errors);
         // The accounts are judged on the RECEIPT's date (the lock of the VAT accounts holds from «Abrechnung ab» on);
         // «nur Steuer» has no Soll — a typed one is ignored and cleared, the posting derives it from the code (S56-2).
-        $debit  = $correction->taxOnly ? null : $fields->account($correction->debitAccount, 'debit', $errors, $date);
-        $credit = $fields->account($correction->creditAccount, 'credit', $errors, $date);
+        // Soll and Haben are the user's choice on a generated entry: not «nur durch Module bebuchbar» (FIN-MODULE-ONLY-001;
+        // Haben since the owner decision 2026-12-11) — also a stored one, refused on the next save.
+        $debit  = $correction->taxOnly ? null : $fields->chosenAccount($correction->debitAccount, 'debit', $errors, $date);
+        $credit = $fields->chosenAccount($correction->creditAccount, 'credit', $errors, $date);
         $vat    = null;
         if ($debit !== null && $debit === $credit) {
             $errors['credit'] = 'Soll und Haben sind dasselbe Konto.';

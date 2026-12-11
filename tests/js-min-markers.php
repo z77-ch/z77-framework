@@ -48,6 +48,7 @@ const MARKERS = [
         '_z77Busy',                 // busy guard against double submits (H2, 2026-10-13)
         'unusable',                 // windows / error pages through the envelope (2026-10-13)
         'js.requestFailed',
+        'navigateFallback',         // FETCH-NAV-001: a failed load navigates to http(s) / relative only (2026-12-11)
         'data-select-on-focus',     // small triggers instead of inline handlers (2026-10-13)
         'data-print',
         'data-fill-url',            // a choice fills its row — the order line's article (2026-10-15)
