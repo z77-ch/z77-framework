@@ -625,6 +625,23 @@ check('F17 a 0 total on the screens (owner 2026-10-20): the confirmation names i
     && str_contains((string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/confirmBook.tpl.php'), 'Total 0 — keine Rechnung, ausgelassen:')
     && str_contains($orderTpl, 'if ($canBook && empty($zeroTotal)) {') && str_contains($orderTpl, '<?php if ($canBook && !empty($zeroTotal)): ?>') && str_contains($orderTpl, '} elseif ($invoice !== null) {')
     && str_contains($orderTpl, 'title="Rechnung fakturiert — der Status bleibt"'));
+// ORDER-DIRTY-ACTIONS-001 (owner 2026-12-11): «Fakturieren …» left the window with the typed changes unsaved —
+// lost, and the invoice drawn from the stored order. Every action on the SAVED order waits while the form is dirty.
+$f17cShell = (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_shell.scss');
+check('F17c the window\'s actions on the SAVED order wait while the order form holds unsaved changes (ORDER-DIRTY-ACTIONS-001, backend-screen.md §4 — core.js `data-dirty-locks` on the form `order-form-<key>`, each with its «Erst speichern …» title): «Fakturieren …», «Neu fakturieren …», «Löschen …», «Drucken ▾» (summary + every item) and «Senden ▾» (summary + every item); core.js swallows the click in the capture phase; a waiting menu item is dimmed',
+    str_contains($orderTpl, "\$formId = 'order-form-' . \$key;") && str_contains($orderTpl, 'id="order-form-<?= e($key) ?>"')
+    && str_contains($orderTpl, "\$waits  = static fn(string \$why): string => ' data-dirty-locks=\"' . e(\$formId) . '\" data-dirty-locks-title=\"' . e(\$why) . '\"';")
+    && str_contains($orderTpl, ". \$waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
+    && str_contains($orderTpl, ". \$waits('Erst speichern — neu fakturiert wird der gespeicherte Stand') . '>Neu fakturieren …</a>'")
+    && str_contains($orderTpl, ". \$waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren') . '>Löschen …</a>'")
+    && str_contains($orderTpl, "\$printWaits = \$waits('Erst speichern — gedruckt wird der gespeicherte Stand');")
+    && str_contains($orderTpl, "\$sendWaits  = \$waits('Erst speichern — gesendet wird der gespeicherte Stand');")
+    && substr_count($orderTpl, "' . \$printWaits . '>") === 5 && substr_count($orderTpl, "' . \$sendWaits . '>") === 2
+    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$printWaits . '>Drucken ▾</summary>")
+    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$sendWaits . '>Senden ▾</summary>")
+    && str_contains($coreJs, "var ctl = e.target && e.target.closest ? e.target.closest('[data-dirty-locks]') : null;") && str_contains($coreJs, '}, true);')
+    && str_contains($f17cShell, '.be-shell-add__item[data-dirty-locks][aria-disabled="true"] { opacity: .45; cursor: default; }')
+    && str_contains($f17cShell, '.be-shell-add__item:where(:not(:disabled, [aria-disabled="true"])) { @include link.hover($radius: null); }'));
 $f20Help = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/edit.help.tpl.php');
 check('F20 without VAT (owner 2026-10-21): the window hides «Preise» (the mode still posted), the help gets `liableToVat` and drops the price-mode section and the MWST wording; the article help names the magnifier, no list',
     str_contains($orderTpl, "<div class=\"be-form__field\" data-z77-field-wrapper<?= \$liableToVat ? '' : ' hidden' ?>>")
@@ -1721,7 +1738,7 @@ check('M48 refused, nothing queued: the delivery note of a confirmed order («�
 $mlEdit = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/edit.tpl.php');
 $mlTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php');
 check('M49 the order window offers «Senden ▾» (the «Drucken ▾» anatomy) only for `mailDocuments` = `OrderMails::documentsOf()` of the phase and only with module-mailing; each item a `data-window-link` to confirm-mail?id=&doc=',
-    str_contains($mlEdit, '<summary class="be-btn be-btn--ghost">Senden ▾</summary>') && str_contains($mlEdit, "'/confirm-mail?id=' . \$id . '&doc=' . \$kind) . '\" data-window-link")
+    str_contains($mlEdit, '<summary class="be-btn be-btn--ghost"\' . $sendWaits . \'>Senden ▾</summary>') && str_contains($mlEdit, "'/confirm-mail?id=' . \$id . '&doc=' . \$kind) . '\" data-window-link")
     && str_contains($mlTrait, "'mailDocuments'   => \$order !== null && \$this->orderMails()->mailer()->available() ? OrderMails::documentsOf(\$order, \$status?->getPhase()) : [],"));
 
 // ── M50–M58: adopting CLOSED legacy orders (ADR-043 addendum 2026-12-04, owner 2026-12-04) ──

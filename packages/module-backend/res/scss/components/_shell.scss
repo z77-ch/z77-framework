@@ -584,8 +584,8 @@ body.backend {
 }
 // A picker item is a menu entry: the shared link hover (LINK-HOVER-001; was an accent tint with
 // accent ink). `:where()` keeps it at (0,2,0) — the current item (`[aria-current]`, later and
-// heavier) keeps its own look; a disabled item gets no ground.
-.be-shell-add__item:where(:not(:disabled)) { @include link.hover($radius: null); }
+// heavier) keeps its own look; a disabled or waiting (`aria-disabled`) item gets no ground.
+.be-shell-add__item:where(:not(:disabled, [aria-disabled="true"])) { @include link.hover($radius: null); }
 // A picker item whose action POSTs (rather than opening a modal) is wrapped in its own
 // <form>. `display:contents` keeps the wrapper out of the panel's flex column, so the
 // button still lays out as a direct panel child — no inline style in the template.
@@ -594,6 +594,10 @@ body.backend {
 // Kept visible on purpose: hiding it would silently shrink the menu and leave the user
 // wondering where the entry went; `title` carries the reason.
 .be-shell-add__item:disabled { opacity: .45; cursor: not-allowed; }
+// An item that waits for the save (core.js `data-dirty-locks` — the order window's «Drucken ▾» /
+// «Senden ▾» while the order holds unsaved changes, ORDER-DIRTY-ACTIONS-001): dimmed like a
+// disabled one, no hover ground; its title says why.
+.be-shell-add__item[data-dirty-locks][aria-disabled="true"] { opacity: .45; cursor: default; }
 
 // SELECT variant — a CSS-only picker for a SELECTION the screen is scoped to (first user: the
 // fiscal year of the finance screens — since 2026-10-08 at the top of the rail, `.be-shell-select`

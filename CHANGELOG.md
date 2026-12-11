@@ -780,6 +780,11 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Fixed
 
+- **module-order:** «Fakturieren …» in the order window no longer drops unsaved changes — it left the
+  window and invoiced the stored order. While the order holds unsaved changes, every action on the
+  saved order waits («Erst speichern — …»): «Fakturieren …», «Neu fakturieren …», «Löschen …» and
+  «Drucken ▾» / «Senden ▾» with their items (core.js `data-dirty-locks`, backend-screen.md §4); a
+  waiting menu item is dimmed (`_shell.scss`, `base.css` rebuilt) (order.md ORDER-DIRTY-ACTIONS-001).
 - **module-backend:** a status badge sits on the text baseline of its line — before, the word stood a
   few pixels above the row's other cells and a «M1» after it sat lower (the sign's bottom edge gave
   the badge its baseline). `.badge` aligns its word by `baseline` and centres the sign; the content
