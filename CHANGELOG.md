@@ -459,11 +459,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
-- **kernel shared (backup):** `.git`, `.vscode` and `.claude` are default excludes of the full
-  archive (`BackupService::DEFAULT_EXCLUDES`, seed `backup.default.inc.php`); both archive types are
-  documented as carrying credentials — the data archive the encrypted TOTP secrets AND their keys
-  (BACKUP-SCOPE-001, external review 09). Seed-once: existing installations add the three entries to
-  `config/client/backup.inc.php` → `fullExcludes` by hand.
+- **kernel shared (backup):** `.git`, `.vscode` and `.claude` are never part of a full archive —
+  fixed excludes in code (`BackupService::FIXED_EXCLUDES`, like `logs/stats`), not configurable,
+  effective on every installation without a config edit; both archive types are documented as
+  carrying credentials — the data archive the encrypted TOTP secrets AND their keys
+  (BACKUP-SCOPE-001, external review 09, owner decision 2026-12-12).
 - **module-backend (security):** toggling DEBUG is SUPER_USER only (was ADMIN; owner decision 2026-12-11).
 - **module-order (mail):** a queued order PDF mail (Offerte, Auftragsbestätigung, Lieferschein)
   is bound to the order version at queuing (`order-pdf:12@quote~v7`); any change to the order

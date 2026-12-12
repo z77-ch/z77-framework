@@ -320,6 +320,31 @@ if (PHP_OS_FAMILY === 'Windows') {
     check('BACKUP-PERMS-001: the type directory has no bits for others', (fileperms($permProj . '/backup/db') & 0007) === 0);
 }
 
+// ── fixed excludes of the full archive (BACKUP-SCOPE-001) ───────────────────
+echo "\nfixed excludes\n";
+$devDirs = ['.git', '.vscode', '.claude'];
+foreach ([['vendor'], []] as $configured) {
+    $excludes = (new BackupService($proj, ['fullExcludes' => $configured]))->fullExcludes();
+    check('BACKUP-SCOPE-001: fullExcludes ' . json_encode($configured) . ' does not bring .git/.vscode/.claude back', array_diff($devDirs, $excludes) === []);
+}
+$scopeProj = sys_get_temp_dir() . '/z77-backup-scope-' . bin2hex(random_bytes(4));
+foreach (['.git' => 'config', '.vscode' => 'sftp.json', '.claude' => 'settings.local.json', 'override' => 'Code.php'] as $sub => $file) {
+    mkdir($scopeProj . '/' . $sub, 0777, true);
+    file_put_contents($scopeProj . '/' . $sub . '/' . $file, 'x');
+}
+$scopeEntry = (new BackupService($scopeProj, ['fullExcludes' => ['vendor']]))->run(BackupType::Full, 'manual');
+$scopeZip   = new ZipArchive();
+$scopeNames = [];
+if ($scopeZip->open($scopeProj . '/backup/full/' . $scopeEntry->getFileName()) === true) {
+    for ($i = 0; $i < $scopeZip->numFiles; $i++) {
+        $scopeNames[] = (string)$scopeZip->getNameIndex($i);
+    }
+    $scopeZip->close();
+}
+check('BACKUP-SCOPE-001: the full archive carries the project files', in_array('override/Code.php', $scopeNames, true));
+check('BACKUP-SCOPE-001: and no .git, .vscode or .claude, although the configured list omits them',
+    array_filter($scopeNames, static fn(string $n): bool => preg_match('~^\.(git|vscode|claude)/~', $n) === 1) === []);
+
 // ── the mysql option file (BACKUP-MYSQL-OPTIONS-001) ───────────────────────
 /** Reads one option value back the way the MySQL/MariaDB client does (outer quotes, then the escapes). */
 function mysqlOptionValue(string $line): string
@@ -381,6 +406,7 @@ $rm($proj);
 if (isset($permProj)) {
     $rm($permProj);
 }
+$rm($scopeProj);
 
 echo "\n{$pass} ok, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
