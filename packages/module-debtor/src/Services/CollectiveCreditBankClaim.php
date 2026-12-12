@@ -14,7 +14,9 @@ use Z77\Shared\Payment\Iban;
  * ACTIVE payment target carries (plain or QR-IBAN). Such a credit is customer payments — the
  * camt.054 names them, «Bankabgleich …» links them — and it must never be set «privat»: it has
  * no counterparty, so ONE «Privat» would teach a pattern that takes every coming collective
- * credit, and a camt.054 nobody read would vanish as private.
+ * credit, and a camt.054 nobody read would vanish as private. Nor is it booked with «Geschäftlich
+ * buchen …» (owner 2026-12-12, ADR-061 decision 12: debtor stays the only path that books a customer
+ * payment — the payments would book the same money a second time).
  *
  * Declared under `bankMovementClaims` in the debtor config; loaded only when module-financial is
  * installed and asks. A bank that codes its collective credits otherwise is not recognised —
@@ -33,7 +35,8 @@ final class CollectiveCreditBankClaim implements BankMovementClaimInterface
         $iban = $movement->getBankAccount()->getIban();
         foreach ($em->getRepository(PaymentTarget::class)->allInOrder() as $target) {
             if ($target->isActive() && in_array($iban, [Iban::normalize($target->getIban()), Iban::normalize($target->getQrIban())], true)) {
-                return 'Die Gutschrift vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist ein Sammeleingang von QR-Zahlungen — sie gehört zu den Zahlungseingängen und lässt sich nicht privat setzen. '
+                // One sentence for both refusals of financial: «Privat» and «Geschäftlich buchen …» (BANK-POST-CLAIM-001).
+                return 'Die Gutschrift vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist ein Sammeleingang von QR-Zahlungen — sie gehört zu den Zahlungseingängen und wird weder privat gesetzt noch hier gebucht. '
                     . 'Zugeordnet wird sie unter Debitoren › Zahlungseingänge mit «Bankabgleich …».';
             }
         }

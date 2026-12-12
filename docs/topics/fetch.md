@@ -197,7 +197,7 @@ Two guards keep the blur-check from firing spuriously (see FETCH-CHECK-001):
 
 | Response | core.js behaviour |
 |---|---|
-| `Content-Type: text/html` | Extract embedded `[data-z77-envelope]` JSON block (if present), inject HTML into popup via `html` handler, then dispatch the embedded envelope (flashes, messages, commands incl. `load-script`) |
+| `Content-Type: text/html` | Extract the embedded `[data-z77-envelope]` JSON block — only the one at the very END of the answer, where `HtmlResponse` appends it; a block elsewhere is markup (JS-ENVELOPE-TAIL-001) — inject HTML into popup via `html` handler, then dispatch the embedded envelope (flashes, messages, commands incl. `load-script`) |
 | `Content-Type: application/json` with `html` + `commands` | Inject `html` into popup AND execute `commands` |
 | `Content-Type: application/json` with `commands` only | Execute `commands`, no popup |
 | Command with `target` + `html` | Insert HTML at `target` CSS selector, skip popup |
@@ -542,7 +542,7 @@ _Z77.scriptInit['navigation-edit'] = function (scope) {
 };
 ```
 
-First `load-script` call appends the `<script>` to `<head>` and runs `init` on load. Subsequent calls skip the network and re-run `init` against the new scope (every popup-open gets a fresh init).
+The address must be of the page's own origin AND below the asset tree (`/<assetDir>/…/*.js`, what `resolveJsPath()` returns — core.js reads the root from its own `<script src>`, fallback `/assets/`); anything else is refused with `js.scriptLoadError` (JS-LOADSCRIPT-PATH-001, Rule 7). First `load-script` call appends the `<script>` to `<head>` and runs `init` on load. Subsequent calls skip the network and re-run `init` against the new scope (every popup-open gets a fresh init).
 
 ## JS architecture (single module + lazy scripts)
 
@@ -643,6 +643,8 @@ User submits
 - When closing a popup → MUST be a deliberate discard: the × top right of the dialog (`[data-popup-close]`; since the ADR-049 addendum 2026-12-08 no «Schliessen» in the action row — a short confirm's «Abbrechen» / «Nein» is a `[data-popup-close]` too) or the ESC key (both accepted, POPUP-ESC-001); a window or dialog whose save form is dirty (`form[data-dirty]`) asks «Ungespeicherte Änderungen verwerfen?» first — only after a real change, a new record too; untouched it closes at once; a short confirm never asks (owner 2026-12-08, backend-screen.md §4 — built for windows and, since 2026-12-09, the shared popup: `popup.close()` and its Esc ask the SAME question through `dirty.confirmDiscard()`; every save form opting in is the rollout in `## pending`). MUST NOT build a question of its own per screen (`data-window-confirm-close` only for a question the controller itself wants, ADR-047 addendum 2026-12-08); a backdrop click does NOT close it (POPUP-CLOSE-001) and MUST NOT be relied on as a discard path (it discarded edits on a stray click or a text-selection drag onto the backdrop)
 - When script adds a layer that must be usable ABOVE an open modal `<dialog>` (a window, a context menu) → MUST append it INSIDE that dialog, never to `<body>` — a modal dialog is in the top layer and makes everything outside itself inert; MUST let the dialog's `close` take the layer's content along and MUST let the layer, not the dialog, answer Esc while it is open (WIN-002, `_Z77.core.windows`; MENU-001, `_Z77.core.menu`) — harness `tests/core-js-windows-browser.mjs`
 - When core.js navigates to an address it did not build itself (an envelope's `redirect`, a fetch region's or a window's address after a failed load) → MUST check it with `_httpUrl()` — http(s), absolute or relative — and show `js.requestFailed` instead of navigating otherwise (`_Z77.core.fetch.navigateFallback()` for a failed load); MUST NOT assign `window.location` from such an address unchecked (FETCH-NAV-001, Rule 7).
+- When framework JS sends a request (`_Z77.core.fetch.post/postForm/get`, the region, window, menu and live loaders) → it goes `mode: 'same-origin'`: the browser refuses a foreign address before anything (form data, the CSRF header) is sent, and no foreign answer is read as markup or an envelope. `_Z77.core.fetch.*` is same-origin only; a project that needs a foreign API MUST use its own `fetch()` without the CSRF token and MUST NOT feed its answer into the envelope machinery (JS-SAME-ORIGIN-001, Rule 7).
+- When core.js reads an embedded envelope from an HTML answer → MUST take only the block at the very end (`<script type="application/json" data-z77-envelope>` + `[^<]*` + `</script>` + whitespace + end); MUST NOT accept an envelope-shaped block elsewhere in the markup — fragment content could otherwise shadow or forge the server's commands. The server keeps it possible: `HtmlResponse` appends the block last, its JSON hex-escapes `<` (JS-ENVELOPE-TAIL-001).
 
 ## see also
 

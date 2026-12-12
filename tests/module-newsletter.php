@@ -4267,5 +4267,56 @@ check('CU2 the second contact with the SAME e-mail in the same send: deleted too
     && $cuEmpty[0] !== null && $cuEmpty[1] !== null && $cuExcl() === [''] && $cuSupp() === $cuSuppBefore,
     json_encode([$cuRecip($cuRowA), $cuRecip($cuRowB), $cuEmpty[0] === null, $cuEmpty[1] === null]));
 
+echo "\nUC. An unsubscribe withdraws the address's mails already waiting in the outbox; «Erneut senden» re-checks the suppression list (NEWSLETTER-UNSUB-CANCEL-001, ADR-062 decision 4 addendum 2026-12-12)\n";
+$sU = $mk();
+HarnessSendSource::$candidates = [$rCand('quirin@example.org', 'Quirin'), $rCand('rosa@example.org', 'Rosa')];
+$ucM = (int) ($nUM = $mkNl('Werbung wartet', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks))->getId();
+$sU->send($nUM, 'max.muster');
+$runJob($sU);
+HarnessServiceSource::$candidates = [$rCand('quirin@example.org', 'Quirin')];
+// The service source declares no placeholder — its blocks carry none ({vorname} would be refused).
+$ucS = (int) ($nUS = $mkNl('Mitteilung wartet', 'dienst', NewsletterView::BASIS_SERVICE, [['type' => 'heading', 'text' => 'Lieferung unterwegs']]))->getId();
+$sU->send($nUS, 'max.muster');
+$runJob($sU);
+$ucQM     = $rowOf($ucM, 'quirin@example.org');
+$ucQS     = $rowOf($ucS, 'quirin@example.org');
+$ucR      = $rowOf($ucM, 'rosa@example.org');
+$ucMail   = static fn(string $source): array => (array) $db->fetchAssociative('SELECT id, state FROM mail_outbox WHERE source = ? ORDER BY id DESC LIMIT 1', [$source]);
+check('UC0 before: quirin is queued in an advertising AND a service newsletter, both outbox rows waiting; rosa queued too',
+    ($ucQM['state'] ?? '') === 'queued' && ($ucQS['state'] ?? '') === 'queued' && ($ucR['state'] ?? '') === 'queued'
+    && ($ucMail((string) ($ucQM['outbox_source'] ?? ''))['state'] ?? '') === 'queued' && ($ucMail((string) ($ucQS['outbox_source'] ?? ''))['state'] ?? '') === 'queued',
+    json_encode([$ucQM['state'] ?? null, $ucQS['state'] ?? null, $ucR['state'] ?? null]));
+$ucAnswer = Unsubscriptions::create()->unsubscribe($entity($ucM)->tokens()->token((int) ($ucQM['id'] ?? 0), RecipientTokens::PURPOSE_UNSUBSCRIBE));
+check('UC1 unsubscribe by token: `done`; the advertising newsletter\'s waiting outbox row CANCELLED, its recipient settled `failed` «Abgemeldet — nicht gesendet.» (not «Versand abgebrochen»)',
+    $ucAnswer === Unsubscriptions::DONE && ($ucMail((string) $ucQM['outbox_source'])['state'] ?? '') === 'cancelled'
+    && ($rowOf($ucM, 'quirin@example.org')['state'] ?? '') === 'failed'
+    && ($rowOf($ucM, 'quirin@example.org')['reason'] ?? '') === \Z77\Module\Newsletter\Unsubscribe\QueuedMails::UNSUBSCRIBED,
+    json_encode([$ucAnswer, $ucMail((string) $ucQM['outbox_source']), $rowOf($ucM, 'quirin@example.org')['reason'] ?? null], JSON_UNESCAPED_UNICODE));
+check('UC2 … the SERVICE newsletter\'s row of the same address untouched (queued, its outbox row waiting — `unsubscribed` keeps service mail); rosa untouched',
+    ($rowOf($ucS, 'quirin@example.org')['state'] ?? '') === 'queued' && ($ucMail((string) $ucQS['outbox_source'])['state'] ?? '') === 'queued'
+    && ($rowOf($ucM, 'rosa@example.org')['state'] ?? '') === 'queued' && ($ucMail((string) $ucR['outbox_source'])['state'] ?? '') === 'queued');
+$runJob($sU);
+check('UC3 the next job pass keeps the reason; «Versand fortsetzen» does not take the withdrawn recipient up (it is no «Versand abgebrochen»)',
+    ($rowOf($ucM, 'quirin@example.org')['reason'] ?? '') === \Z77\Module\Newsletter\Unsubscribe\QueuedMails::UNSUBSCRIBED
+    && $sU->resume($entity($ucM), 'max.muster') === 0 && ($rowOf($ucM, 'quirin@example.org')['state'] ?? '') === 'failed');
+// «Erneut senden» on Service › Postausgang: three failed mails — quirin (advertising, now unsubscribed), rosa, quirin (service).
+$db->executeStatement("UPDATE mail_outbox SET state = 'failed', next_attempt_at = NULL WHERE source IN (?, ?, ?)",
+    [(string) $ucQM['outbox_source'], (string) $ucR['outbox_source'], (string) $ucQS['outbox_source']]);
+$ucOutbox = new OutboxService(DI::getUnifiedEntityManager(), null, null, new JobQueue(DI::getUnifiedEntityManager()), $prod);
+$ucRefused = caught(fn() => $ucOutbox->retry((int) $ucMail((string) $ucQM['outbox_source'])['id'], 'max.muster'), \Z77\Module\Mailing\Outbox\OutboxStateException::class);
+check('UC4 «Erneut senden» of the failed advertising mail to the unsubscribed address is REFUSED with a clear reason (newsletterConfig registers the veto for the source prefix `newsletter`); the row stays failed',
+    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('outboxRetryVetoes') ?? []) === ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class]
+    && str_contains((string) $ucRefused?->getMessage(), 'Sperrliste') && str_contains((string) $ucRefused?->getMessage(), 'quirin@example.org')
+    && ($ucMail((string) $ucQM['outbox_source'])['state'] ?? '') === 'failed', (string) $ucRefused?->getMessage());
+check('UC5 … rosa\'s failed mail is retried, and so is quirin\'s SERVICE mail (an unsubscribe keeps service mail)',
+    $ucOutbox->retry((int) $ucMail((string) $ucR['outbox_source'])['id'], 'max.muster')->getState() === 'queued'
+    && $ucOutbox->retry((int) $ucMail((string) $ucQS['outbox_source'])['id'], 'max.muster')->getState() === 'queued');
+$sU->blockAddress('Quirin@Example.org');
+check('UC6 «Adresse sperren» withdraws the waiting mails of EVERY kind (`undeliverable` keeps every mail away): the service row cancelled, its recipient `failed` «Adresse gesperrt — nicht gesendet.»',
+    ($ucMail((string) $ucQS['outbox_source'])['state'] ?? '') === 'cancelled'
+    && ($rowOf($ucS, 'quirin@example.org')['state'] ?? '') === 'failed'
+    && ($rowOf($ucS, 'quirin@example.org')['reason'] ?? '') === \Z77\Module\Newsletter\Unsubscribe\QueuedMails::BLOCKED,
+    json_encode([$ucMail((string) $ucQS['outbox_source']), $rowOf($ucS, 'quirin@example.org')['reason'] ?? null], JSON_UNESCAPED_UNICODE));
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

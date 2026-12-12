@@ -3245,8 +3245,9 @@ $service($wireDi())->finalize([$at($invD->getId())]);
 $invD = $readInvoice($invD->getId());   // numbered by the booking print — in ANOTHER unit of work's EntityManager
 $txG  = $txB[6];   // 7.00 «ohne Angabe», unmatched
 $assigned = $bank($wireDi())->assign((int) $txG->getId(), $invD->getNumber());
-check('R10 assign(): an unmatched credit named to a final invoice by document number → matched («Manuell zugeordnet»); an unknown number → invoice-unknown; a document in invoicing has NO number to name (owner 2026-10-10); a booked transaction → state',
-    $assigned->state()->value === 'matched' && $assigned->getInvoice()?->getId() === $invD->getId() && $assigned->getNote() === 'Manuell zugeordnet.'
+check('R10 assign(): an unmatched credit named to a final invoice by document number → matched — the import\'s note kept, «Manuell zugeordnet.» appended (BANK-IMPORT-DUP-002); an unknown number → invoice-unknown; a document in invoicing has NO number to name (owner 2026-10-10); a booked transaction → state',
+    $assigned->state()->value === 'matched' && $assigned->getInvoice()?->getId() === $invD->getId()
+    && str_contains((string) $assigned->getNote(), 'keine Belegnummer') && str_ends_with((string) $assigned->getNote(), '. Manuell zugeordnet.')
     && caught(fn() => $bank($wireDi())->assign((int) $txB[2]->getId(), 999999), BankImportRefusedException::class)?->reason === BankImportRefusedException::INVOICE_UNKNOWN
     && $readInvoice($stillInvoicing->getId())->getNumber() === null
     && caught(fn() => $bank($wireDi())->assign((int) $txB[0]->getId(), $invD->getNumber()), BankImportRefusedException::class)?->reason === BankImportRefusedException::STATE);
@@ -3987,6 +3988,17 @@ check('T10d the same partial payment re-delivered under a NEW message id (same r
     && caught(fn() => $bank($wireDi())->book((int) $msgT2b->getId()), BankImportRefusedException::class)?->reason === BankImportRefusedException::NOTHING_TO_BOOK
     && $count('payment') === $paymentsT2b && $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal() === '15.00',
     json_encode([$txT2b[0]->state()->value ?? null, $txT2b[0]->getNote() ?? null], JSON_UNESCAPED_UNICODE));
+// BANK-IMPORT-DUP-002 (external review EXT-FIN-02, owner 2026-12-12): the office assigns the flagged duplicate by hand — the
+// fee still has 15.00 open, so only the booking's own guard keeps the 5.00 from being booked a second time.
+$assignedT2b = $bank($wireDi())->assign((int) $txT2b[0]->getId(), $feeDoc->getNumber());
+$bank($wireDi())->book((int) $msgT2b->getId());
+$afterT2b    = $bank($wireDi())->find((int) $msgT2b->getId())->getTransactions()[0];
+check('T10e the flagged duplicate ASSIGNED by hand keeps its duplicate note («Manuell zugeordnet.» appended); «Verbuchen» then finds its twin booked under MSG-T2 and books NOTHING — no second payment, the fee still open 15.00, the transaction back to unmatched with the note naming the message (BANK-IMPORT-DUP-002)',
+    $assignedT2b->state()->value === 'matched' && str_contains((string) $assignedT2b->getNote(), 'wohl doppelt geliefert') && str_ends_with((string) $assignedT2b->getNote(), ' Manuell zugeordnet.')
+    && $afterT2b->state()->value === 'unmatched' && $afterT2b->getPayment() === null && $afterT2b->getInvoice() === null
+    && $afterT2b->getNote() === 'Dieselbe Gutschrift ist bereits mit der Meldung «MSG-T2» verbucht — nicht nochmals gebucht.'
+    && $count('payment') === $paymentsT2b && $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal() === '15.00',
+    json_encode([$assignedT2b->getNote(), $afterT2b->state()->value, $afterT2b->getNote()], JSON_UNESCAPED_UNICODE));
 
 echo "T. … the screens: the due list with the run, the notice PDF, the history in the invoice mask\n";
 $dunHost = function () {

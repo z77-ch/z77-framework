@@ -38,6 +38,9 @@
  *   - (Q) List-Unsubscribe: the Message rule, both headers when set and none
  *     when unset, problems() (https, canonical host, length), the sent mail;
  *   - (R) cancelWaiting(): the queued rows of exactly the given sources;
+ *   - (U) retry vetoes (MAILING-RETRY-VETO-001): the module that queued a failed
+ *     mail may refuse «Erneut senden» for its source prefix (the newsletter: an
+ *     address now on its suppression list); other prefixes are untouched;
  *   - (S) a 5xx to RCPT TO / the end of DATA fails at once, a 535 at AUTH
  *     keeps the retries — over the wire against a scripted SMTP child process
  *     (MAILING-CLASSIFY-001);
@@ -162,6 +165,20 @@ final class TestPdfAttachment implements AttachmentProvider
 }
 
 final class NotAProvider {}
+
+/** A retry veto as module-newsletter registers one for `newsletter`: refuses the listed addresses. */
+final class TestSuppressedVeto implements \Z77\Module\Mailing\Outbox\RetryVeto
+{
+    /** @var list<string> */
+    public static array $suppressed = [];
+
+    public function refusal(OutboxMail $mail): ?string
+    {
+        return in_array($mail->getRecipientEmail(), self::$suppressed, true)
+            ? "Nicht erneut gesendet: «{$mail->getRecipientEmail()}» steht auf der Sperrliste."
+            : null;
+    }
+}
 
 /** The inline image `logo` as module-mandator registers one — the file is whatever the check sets. */
 final class TestLogo implements \Z77\Shared\Mail\InlineImageSource
@@ -402,9 +419,10 @@ check('C7 module-debtor declares the types `invoice-pdf` and `dunning-pdf` (the 
 // The order's PDFs (owner 2026-11-13): module-order registers ONE provider for its three documents.
 $orderDeclared = (require $root . '/packages/module-order/src/App/Config/orderConfig.inc.php')['mailAttachments'] ?? null;
 $orderRegistry = is_array($orderDeclared) ? new AttachmentProviders($orderDeclared) : null;
-check('C7b module-order declares the type `order-pdf` (quote, order confirmation, delivery note — `order-pdf:<id>@<kind>`) under mailAttachments; the outbox accepts the reference shape',
+check('C7b module-order declares the type `order-pdf` (quote, order confirmation, delivery note — `order-pdf:<id>@<kind>~v<version>`, ORDER-MAIL-002) under mailAttachments; the outbox accepts the reference shape',
     $orderRegistry?->types() === ['order-pdf'] && ($orderDeclared['order-pdf'] ?? '') === 'Z77\\Module\\Order\\Mail\\OrderPdfAttachment'
-    && (string) \Z77\Module\Mailing\Attachments\AttachmentReference::parse('order-pdf:12@order-confirmation') === 'order-pdf:12@order-confirmation');
+    && (string) \Z77\Module\Mailing\Attachments\AttachmentReference::parse('order-pdf:12@order-confirmation') === 'order-pdf:12@order-confirmation'
+    && (string) \Z77\Module\Mailing\Attachments\AttachmentReference::parse('order-pdf:12@quote~v7') === 'order-pdf:12@quote~v7');
 
 // ── D. queueing ──────────────────────────────────────────────────────────
 
@@ -1144,6 +1162,35 @@ check('R2 the queued rows of exactly those sources are cancelled (3, a source tw
 check('R3 a mail already sending or sent stays as it is; another source and a prefix of the source (newsletter:9) are untouched',
     $after[$rIds[3]] === 'sending' && $after[$rIds[4]] === 'sent' && $after[$rIds[5]] === 'queued' && $after[$rIds[6]] === 'queued');
 check('R4 a second call finds nothing left to cancel', $service->cancelWaiting(['newsletter:9/1', 'newsletter:9/2']) === 0);
+$db->executeStatement('DELETE FROM mail_outbox');
+
+// ── U. retry vetoes (MAILING-RETRY-VETO-001) ─────────────────────────────
+
+echo "U. Retry vetoes: the module that queued a failed mail may refuse «Erneut senden» (MAILING-RETRY-VETO-001)\n";
+$em      = $wireDi();
+TestSuppressedVeto::$suppressed = ['gesperrt@example.ch'];
+$service = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()), null,
+    new \Z77\Module\Mailing\Outbox\RetryVetoes(['newsletter' => TestSuppressedVeto::class]));
+$uDraft  = OutboxDraft::html('x@example.ch', 'Wochenpost', '<p>x</p>');
+$uNl     = (int) $service->queue($uDraft->to('gesperrt@example.ch')->withSource('newsletter:9/1'), 'max.muster')->getId();
+$uFree   = (int) $service->queue($uDraft->to('frei@example.ch')->withSource('newsletter:9/2'), 'max.muster')->getId();
+$uOther  = (int) $service->queue($uDraft->to('gesperrt@example.ch')->withSource('invoice:42'), 'max.muster')->getId();
+$db->executeStatement("UPDATE mail_outbox SET state = 'failed', next_attempt_at = NULL WHERE id IN (?, ?, ?)", [$uNl, $uFree, $uOther]);
+$uState   = fn(int $id) => (string) $db->fetchOne('SELECT state FROM mail_outbox WHERE id = ?', [$id]);
+$uRefused = caught(fn() => $service->retry($uNl, 'max.muster'), OutboxStateException::class);
+check('U1 retry() of a failed newsletter mail to a suppressed address is refused with the veto\'s German reason; the row stays failed',
+    str_contains((string) $uRefused?->getMessage(), 'Sperrliste') && $uState($uNl) === 'failed', (string) $uRefused?->getMessage());
+check('U2 … another newsletter mail is retried, and the same address under another source prefix (invoice:) has no veto',
+    $service->retry($uFree, 'max.muster')->getState() === 'queued' && $service->retry($uOther, 'max.muster')->getState() === 'queued');
+check('U3 bad declarations fail at registration: a list, not a veto, a bad prefix, one prefix twice',
+    caught(fn() => new \Z77\Module\Mailing\Outbox\RetryVetoes([TestSuppressedVeto::class]), \RuntimeException::class) !== null
+    && caught(fn() => new \Z77\Module\Mailing\Outbox\RetryVetoes(['newsletter' => NotAProvider::class]), \RuntimeException::class) !== null
+    && caught(fn() => new \Z77\Module\Mailing\Outbox\RetryVetoes(['News:letter' => TestSuppressedVeto::class]), \RuntimeException::class) !== null);
+$nlDeclared = (require $root . '/packages/module-newsletter/src/App/Config/newsletterConfig.inc.php')['outboxRetryVetoes'] ?? null;
+check('U4 module-mailing declares no veto of its own (the key is there, empty); module-newsletter declares `newsletter` => SuppressionRetryVeto — the outbox names no newsletter class',
+    (DI::getModuleManager()->getModuleConfig('mailing')?->get('outboxRetryVetoes') ?? null) === [] && $nlDeclared === ['newsletter' => 'Z77\\Module\\Newsletter\\Unsubscribe\\SuppressionRetryVeto']
+    && !str_contains(implode('', array_map('file_get_contents', glob($package . '/src/*/*.php'))), 'Module\\Newsletter'),
+    json_encode($nlDeclared));
 $db->executeStatement('DELETE FROM mail_outbox');
 
 // ── S. a permanent SMTP refusal fails at once (MAILING-CLASSIFY-001, 0d) ──

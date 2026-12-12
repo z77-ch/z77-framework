@@ -56,7 +56,7 @@ final class BankRefusedException extends FinancialException
      * be confirmed ({@see anchorNotMixed()}).
      */
     public const NOT_MIXED          = 'not-mixed';
-    /** Another module claims the movement (`bankMovementClaims`) — it is that module's to link and cannot be set «privat». */
+    /** Another module claims the movement (`bankMovementClaims`) — it is that module's to link: it cannot be set «privat» nor booked directly. */
     public const CLAIMED            = 'claimed';
 
     /** The movement is information only: its bank account is not bank-driven on its day (ADR-061 decision 1, stage C4). */

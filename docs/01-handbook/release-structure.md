@@ -169,9 +169,13 @@ And what is NOT a signpost, deliberately — the release-local runtime state
 `deploy.php` and by the framework on first write:
 
 ```
-releases/<date>/var/cache      rendered pages, apcu.stamp
+releases/<date>/var/cache      rendered pages
 releases/<date>/var/state      debug.flag, noindex.flag
 ```
+
+The APCu stamp is NOT among them: `var/lib/apcu.stamp` sits in the shared
+branch, because it announces a change of the shared data, not of the code
+(ADR-035 amendment 2026-12-12).
 
 **The rule of thumb for `shared/`:** is it in git? Then it is code and lives
 in the release. Does it come into being on the server? Then `shared/` — unless
@@ -254,11 +258,18 @@ Why this is actually uninterrupted, and not just fast:
   OPcache once by hand. The realpath cache: keep `realpath_cache_ttl` at
   120 s, do not set it to 0 for the account (every stat gets dearer, all
   day, for two minutes per deploy).
-- **The data cache cannot go stale across the switch.** `DataCache` (APCu)
-  namespaces its pool with a hash of `ABS_BASE_PATH` — and since that is the
-  real release path, every release automatically has its own pool. The
-  resolved `FileFinder` path map of release A is invisible to release B; no
-  flush choreography needed.
+- **The data cache: one pool per release, one stamp for all.** `DataCache`
+  (APCu) namespaces its pool with a hash of `ABS_BASE_PATH` — and since that
+  is the real release path, every release has its own pool; the resolved
+  `FileFinder` path map of release A is invisible to release B. But the pools
+  cache the SHARED data, so a pool CAN go stale across releases: a write on
+  `next`, a cron on another release, or a rollback onto a release whose pool
+  is still warm. Until 2026-12-12 this document claimed it could not. The
+  cross-process stamp therefore lives in the shared `var/lib/apcu.stamp`
+  (ADR-035 amendment, [`cache.md`](../topics/cache.md)
+  CACHE-STAMP-SHARED-001): any release's invalidation wipes every release's
+  pool on its next request. Nothing to do by hand after a switch; the first
+  request of a release whose pool predates the stamp wipes it once.
 - **The file-based page cache does NOT span releases** — since ADR-035. It
   lives at `releases/<date>/var/cache/pages`, a real directory inside the
   release, so a new release starts with a cold cache and nothing has to be
@@ -452,7 +463,8 @@ REL=2026-08-28                             # today's release name
 mkdir -p $BASE/shared/{data,config/client,logs,backup,media,storage} $BASE/shared/var/lib
 chmod 700 $BASE/shared/backup          # and every secret store, e.g. .credentials
 #    NOTE: only var/lib is shared (throttle windows and the sessions in
-#    var/lib/sessions must survive a switch — nobody is signed out by a release).
+#    var/lib/sessions must survive a switch — nobody is signed out by a release;
+#    the APCu stamp var/lib/apcu.stamp must be one for all releases).
 #    var/cache and var/state belong to the release — step 4 makes them there.
 
 # 2. Seed shared/ on the very first install: config/client from the local

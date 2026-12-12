@@ -17,7 +17,8 @@
  *     middle of the stream, 404 = retired model (own log line), 429 = busy, refusal,
  *     connection error — each with the right user text and a log entry;
  *   - the source root as a wall: "..", absolute paths, schemes, foreign extensions;
- *   - Guard (honeypot, CSRF, rate limits, global daily cap, lengths), the log line formats, and the
+ *   - Guard (honeypot, CSRF, rate limits, global daily cap, the assistant's own cap, the public
+ *     concurrency slots, lengths), the log line formats, and the
  *     widget building DOM nodes only (no innerHTML or HTML strings).
  *
  * The transport is a fake that replays recorded JSON / SSE bodies in 7-byte chunks,
@@ -523,7 +524,7 @@ file_put_contents($dir . '/rate-is-a-file', 'x');
 check('KIBOT-IP-001: a counter store that cannot be created fails CLOSED (genericError, no question)', $guardKey(fn () => @$gx->check($bx, '198.51.100.21')) === 'genericError');
 [$gn, $bn] = $freshGuard($dayConfig, '');
 check('KIBOT-IP-001: … and so does an address limit with no directory at all', $guardKey(fn () => @$gn->check($bn, '198.51.100.21')) === 'genericError');
-$offConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 0]]);
+$offConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 0, 'publicMaxConcurrent' => 0]]);
 [$go, $bo] = $freshGuard($offConfig, '');
 check('KIBOT-IP-001: both limits set to 0 is an explicit off — no store needed', $guardKey(fn () => $go->check($bo, '198.51.100.21')) === null);
 
@@ -552,6 +553,61 @@ check('KIBOT-GLOBAL-001: … and so does one that cannot be created', $guardKey(
 @mkdir($dir . '/rate-global-dir/' . Guard::GLOBAL_FILE, 0777, true); // a directory where the counter file belongs
 [$gs, $bs] = $freshGuard($globalOnly, $dir . '/rate-global-dir');
 check('KIBOT-GLOBAL-001: … and so does a counter file that cannot be opened', $guardKey(fn () => @$gs->check($bs, '198.51.100.36')) === 'genericError');
+
+// KIBOT-STAFF-CAP-001: the backend assistant has its own daily cap and is not counted against the public one.
+$defaults = new Config([]);
+check('KIBOT-STAFF-CAP-001: the default config has an assistant cap of 500 per day, KIBOT-CONCURRENCY-001: 5 public questions at once',
+    (int) $defaults->get('limits.assistantMaxPerDay') === 500 && (int) $defaults->get('limits.publicMaxConcurrent') === 5);
+$staffConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 1, 'assistantMaxPerDay' => 2]]);
+$staffGuard  = static function (string $audience) use ($staffConfig, $dir, &$now): array {
+    $data = [];
+    $g    = new Guard($staffConfig, new ArraySession($data), $dir . '/ratestaff', function () use (&$now) { return $now; }, $audience);
+    return [$g, ['messages' => [['role' => 'user', 'content' => 'Frage']], 'token' => $g->issueToken(), 'website' => '']];
+};
+$now = 3000000 * 86400 + 3600;
+[$gp, $bp] = $staffGuard(Guard::AUDIENCE_PUBLIC);
+$gp->check($bp);
+$gp->release();
+check('KIBOT-STAFF-CAP-001: the public cap of 1 is used up → the next public question is unavailable', $guardKey(fn () => @$gp->check($bp)) === 'unavailable');
+[$ga, $ba] = $staffGuard(Guard::AUDIENCE_ASSISTANT);
+check('KIBOT-STAFF-CAP-001: … the assistant still answers (not counted against the public cap) — twice, its own cap of 2',
+    $guardKey(fn () => $ga->check($ba)) === null && $guardKey(fn () => $ga->check($ba)) === null);
+check('KIBOT-STAFF-CAP-001: … the third assistant question of the day is unavailable', $guardKey(fn () => @$ga->check($ba)) === 'unavailable');
+$staffGlobal = json_decode((string) @file_get_contents($dir . '/ratestaff/' . Guard::GLOBAL_FILE), true);
+$staffOwn    = json_decode((string) @file_get_contents($dir . '/ratestaff/' . Guard::ASSISTANT_FILE), true);
+check('KIBOT-STAFF-CAP-001: two counter files — the public one still at its 2 (the refused one counted, no assistant question), the assistant\'s at 3',
+    (int) ($staffGlobal['count'] ?? -1) === 2 && (int) ($staffOwn['count'] ?? -1) === 3);
+
+// KIBOT-CONCURRENCY-001: at most publicMaxConcurrent public questions at once — flock'ed slot files.
+$slotDir    = $dir . '/rateslots';
+$slotConfig = new Config(['limits' => ['maxRequests' => 100, 'ipMaxRequests' => 0, 'ipMaxPerDay' => 0, 'globalMaxPerDay' => 0, 'assistantMaxPerDay' => 0]]);
+$slotGuard  = static function (string $audience = Guard::AUDIENCE_PUBLIC) use ($slotConfig, $slotDir, &$now): array {
+    $data = [];
+    $g    = new Guard($slotConfig, new ArraySession($data), $slotDir, function () use (&$now) { return $now; }, $audience);
+    return [$g, ['messages' => [['role' => 'user', 'content' => 'Frage']], 'token' => $g->issueToken(), 'website' => '']];
+};
+@mkdir($slotDir, 0777, true);
+$held = [];
+for ($n = 1; $n <= 5; $n++) {   // five questions in progress elsewhere: their slot locks held
+    $held[$n] = fopen($slotDir . '/slot-' . $n . '.lock', 'c');
+    flock($held[$n], LOCK_EX);
+}
+[$g6th, $b6th] = $slotGuard();
+check('KIBOT-CONCURRENCY-001: with 5 slot locks held the 6th parallel public question is refused at once → unavailable', $guardKey(fn () => $g6th->check($b6th, '198.51.100.40')) === 'unavailable');
+[$gStaff, $bStaff] = $slotGuard(Guard::AUDIENCE_ASSISTANT);
+check('KIBOT-CONCURRENCY-001: … the backend assistant is not bound by the public slots', $guardKey(fn () => $gStaff->check($bStaff)) === null);
+flock($held[3], LOCK_UN);
+fclose($held[3]);
+check('KIBOT-CONCURRENCY-001: … one question done → the next one gets its slot', $guardKey(fn () => $g6th->check($b6th, '198.51.100.40')) === null);
+[$g7th, $b7th] = $slotGuard();
+$refusedWhileHeld = $guardKey(fn () => $g7th->check($b7th, '198.51.100.41'));
+$g6th->release();
+check('KIBOT-CONCURRENCY-001: … the Guard holds its slot until release() — refused meanwhile, free afterwards',
+    $refusedWhileHeld === 'unavailable' && $guardKey(fn () => $g7th->check($b7th, '198.51.100.41')) === null);
+$g7th->release();
+foreach ($held as $h) {
+    if (is_resource($h)) { flock($h, LOCK_UN); fclose($h); }
+}
 
 $clean = $guard->messages([
     ['role' => 'assistant', 'content' => 'Willkommen'],

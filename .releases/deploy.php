@@ -43,8 +43,10 @@ if ($release === '' || str_starts_with($release, '--')) {
     fwrite(STDERR, "Usage: php .releases/deploy.php <release> [--replace]\n");
     exit(1);
 }
-if (!preg_match('~' . $target['release_name'] . '~', $release) || str_contains($release, '/') || str_contains($release, '..')) {
-    fwrite(STDERR, "release name '$release' does not match target.release_name '{$target['release_name']}'\n");
+// RELEASES-PATHS-001: a fixed directory-name pattern in code AND the configured one.
+$nameError = releases_releaseNameError($release, (string) $target['release_name']);
+if ($nameError !== null) {
+    fwrite(STDERR, $nameError . "\n");
     exit(1);
 }
 
@@ -80,6 +82,9 @@ if ($target['link_target'] === 'release' && $rootDenies) {
 foreach ($target['release_dirs'] as $dir) {
     if (!is_dir("$projectRoot/$dir")) {
         $bad[] = "release_dirs: '$dir' does not exist locally";
+    } elseif (!releases_isInside("$projectRoot/$dir", $projectRoot)) {
+        // RELEASES-PATHS-001: resolved — a link out of the checkout is not packed.
+        $bad[] = "release_dirs: '$dir' resolves outside the checkout ($projectRoot)";
     }
 }
 if ($bad !== []) {
@@ -254,13 +259,17 @@ $remote2 = "set -eu\n"
     . 'printf "  %-22s -> %s\n" "var/cache" "(release-local)"' . "\n"
     . 'printf "  %-22s -> %s\n" "var/state" "(release-local, DEBUG / noindex)"' . "\n"
     . 'echo' . "\n";
+// Every value reaches the remote shell as a quoted literal — the diagnostic text
+// included (RELEASES-PATHS-001): host, root and the local path are config, not
+// shell source.
 foreach ($generatedConfigs as $cfg => $info) {
-    $remote2 .= 'if [ -f shared/config/' . $cfg . ' ]; then' . "\n"
-        . '  if [ "$(md5sum < shared/config/' . $cfg . ' | cut -d" " -f1)" = ' . $q($info['md5']) . ' ]; then' . "\n"
-        . '    echo "  shared/config/' . $cfg . ': same as local"' . "\n"
+    $remoteFile = 'shared/config/' . $cfg;
+    $remote2 .= 'if [ -f ' . $q($remoteFile) . ' ]; then' . "\n"
+        . '  if [ "$(md5sum < ' . $q($remoteFile) . ' | cut -d" " -f1)" = ' . $q($info['md5']) . ' ]; then' . "\n"
+        . '    echo ' . $q("  $remoteFile: same as local") . "\n"
         . '  else' . "\n"
-        . '    echo "  ATTENTION shared/config/' . $cfg . ' DIFFERS from local ' . $info['localRel'] . ' — composer install regenerated it; copy by hand (CHECKLIST 1):"' . "\n"
-        . '    echo "    scp ' . $info['localRel'] . ' ' . $host . ':' . $root . '/shared/config/' . $cfg . '"' . "\n"
+        . '    echo ' . $q("  ATTENTION $remoteFile DIFFERS from local {$info['localRel']} — composer install regenerated it; copy by hand (CHECKLIST 1):") . "\n"
+        . '    echo ' . $q("    scp {$info['localRel']} $host:$root/$remoteFile") . "\n"
         . '  fi' . "\n"
         . 'fi' . "\n";
 }

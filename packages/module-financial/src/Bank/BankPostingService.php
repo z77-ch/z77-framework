@@ -49,7 +49,9 @@ use Z77\Shared\Money\Money;
  *      voucher (decision 16) — the entry's origin names movement and statement file;
  *   3. a `BankPosting` row (the owner), the LINK through `BankLinkService::link()` — the same
  *      port every owning module uses; it locks the movement row and refuses a movement that is
- *      linked already —, the pattern (`BankMovementStates::booked()`: the proposal learned,
+ *      linked already —, under that lock the refusal of a movement another module CLAIMS
+ *      (`BankMovementStates::claimOn()` — debtor's collective credit; ADR-061 decision 12, debtor
+ *      stays the only path that books a customer payment), the pattern (`BankMovementStates::booked()`: the proposal learned,
  *      decision 8 asked), the generated entry through `LedgerService::post()` (source
  *      `bank`, one idempotency key per posting row), the file into the write-once archive
  *      ({@see BankVoucherArchive}).
@@ -75,10 +77,11 @@ final class BankPostingService
     private ?string $actor;
 
     /**
-     * @param string|null $actor    who books; null = the logged-in backend user
-     * @param string|null $basePath the installation root for the voucher archive; null = `ABS_BASE_PATH`
+     * @param string|null             $actor    who books; null = the logged-in backend user
+     * @param string|null             $basePath the installation root for the voucher archive; null = `ABS_BASE_PATH`
+     * @param BankMovementClaims|null $claims   the modules' claims on a movement; null = what the installed modules declare
      */
-    public function __construct(private readonly UnifiedEntityManager $em, ?string $actor = null, private readonly ?string $basePath = null)
+    public function __construct(private readonly UnifiedEntityManager $em, ?string $actor = null, private readonly ?string $basePath = null, private readonly ?BankMovementClaims $claims = null)
     {
         $this->actor = $actor !== null ? Actor::normalize($actor) : null;
     }
@@ -207,8 +210,8 @@ final class BankPostingService
      * @param array{name: string, bytes: string}|null $voucher the attached file
      * @param bool|null   $patternAnswer the answer to decision 8 when a private pattern takes the movement: true «Ja», false «Nein»
      * @throws BankPostingRefusedException CONTRA | MIXED_PRIVATE | TAX_CODE | VOUCHER | PERIOD | ENTRY
-     * @throws BankRefusedException        LINK_GONE | LINK_TAKEN | PATTERN_QUESTION | NOT_DRIVEN (the bank account is not
-     *                                     bank-driven on the movement's day — information only, ADR-061 decision 1)
+     * @throws BankRefusedException        LINK_GONE | LINK_TAKEN | CLAIMED (another module's movement — its sentence) | PATTERN_QUESTION |
+     *                                     NOT_DRIVEN (the bank account is not bank-driven on the movement's day — information only, ADR-061 decision 1)
      */
     public function post(int $movementId, string $contra, ?string $taxCode, string $text = '', ?array $voucher = null, ?bool $patternAnswer = null): BankPosting
     {
@@ -263,7 +266,14 @@ final class BankPostingService
                 $links = new BankLinkService($this->em, $this->actor());
                 // Locks the movement row; refuses a movement that is linked already (one link per movement).
                 $links->link((int) $movement->getId(), BankPosting::OWNER_TYPE, $posting->ownerKey(), 'Buchung · ' . $account->label(), BankLink::BASIS_MANUAL);
-                (new BankMovementStates($this->em, $this->actor()))->booked($movement, $account->getNumber(), $taxCode, $patternAnswer);
+                $states = new BankMovementStates($this->em, $this->actor(), $this->claims);
+                // A movement another module claims (debtor's collective credit of QR payments) is that module's to link —
+                // a direct posting would book the same money twice (ADR-061 decision 12, BANK-POST-CLAIM-001). Asked under the lock.
+                $claim = $states->claimOn($movement);
+                if ($claim !== null) {
+                    throw new BankRefusedException(BankRefusedException::CLAIMED, $claim);
+                }
+                $states->booked($movement, $account->getNumber(), $taxCode, $patternAnswer);
                 try {
                     $ref = (new LedgerService($this->em, $this->actor()))->post(PostingRequest::generated($date, $text, BankPosting::SOURCE_TYPE, self::sourceRef($movement), $posting->idempotencyKey(), $lines));
                 } catch (PostingRefusedException $e) {

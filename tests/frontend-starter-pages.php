@@ -307,6 +307,16 @@ check('text is escaped', str_contains($html, '&lt;script&gt;') && !str_contains(
 
 $bad  = view(['blocks' => [['type' => 'cta', 'key' => 'cta', 'title' => 't', 'text' => '', 'label' => 'Go', 'href' => 'javascript:alert(1)']]] + $docs['home.de'], $schemas);
 check('cta: an unsafe target renders no button', PageSections::cta($bad, 'cta')['href'] === '');
+// CONTENT-LOCALPATH-001 (owner 2026-12-12): a page path only through LocalPath — a browser reads
+// `/\host` and `/<TAB>/host` as `//host`.
+foreach (['//evil.example', '/\\evil.example', "/\t/evil.example", '/\\/evil.example'] as $hostile) {
+    $cta = view(['blocks' => [['type' => 'cta', 'key' => 'cta', 'title' => 't', 'text' => '', 'label' => 'Go', 'href' => $hostile]]] + $docs['home.de'], $schemas);
+    check('cta: target ' . json_encode($hostile) . ' renders no button', PageSections::cta($cta, 'cta')['href'] === '');
+    $img = view(['blocks' => [['type' => 'image-text', 'key' => 'image', 'title' => 't', 'image' => $hostile, 'alt' => 'a']]] + $docs['about.de'], $schemas);
+    check('image-text: image ' . json_encode($hostile) . ' is dropped', PageSections::imageText($img, 'image')['image'] === '');
+}
+$okCta = view(['blocks' => [['type' => 'cta', 'key' => 'cta', 'title' => 't', 'text' => '', 'label' => 'Go', 'href' => '/contact?x=1#f']]] + $docs['home.de'], $schemas);
+check('cta: a local path with query and fragment is still localised', PageSections::cta($okCta, 'cta')['href'] === '/en/contact?x=1#f');
 
 // ── contact form ────────────────────────────────────────────────────────────
 echo "contact form\n";

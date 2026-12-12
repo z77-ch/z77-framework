@@ -361,7 +361,7 @@ final class BankMovementStates
         }
     }
 
-    /** The sentence of the module that claims $movement — it cannot be set «privat» — or null. */
+    /** The sentence of the module that claims $movement — it cannot be set «privat» nor booked directly — or null. */
     public function claimOn(BankMovement $movement): ?string
     {
         $this->claims ??= BankMovementClaims::fromModules(DI::getModuleManager());

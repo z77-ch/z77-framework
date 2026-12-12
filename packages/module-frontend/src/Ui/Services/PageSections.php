@@ -4,6 +4,7 @@ namespace Z77\Module\Frontend\Ui\Services;
 
 use Z77\Shared\Content\BlockView;
 use Z77\Shared\Content\ContentView;
+use Z77\Shared\Security\LocalPath;
 
 /**
  * Content slot → section partial data, one shape per section partial
@@ -140,11 +141,12 @@ final class PageSections
     private static function target(string $href): string
     {
         $href = trim($href);
-        if ($href === '' || str_starts_with($href, '//')) {
+        if ($href === '') {
             return '';
         }
         if ($href[0] === '/') {
-            return localizedUrl($href);
+            // A path only through LocalPath: not //host, /\host (CONTENT-LOCALPATH-001).
+            return LocalPath::isLocal($href) ? localizedUrl($href) : '';
         }
         if ($href[0] === '#') {
             return $href;
@@ -153,14 +155,11 @@ final class PageSections
         return preg_match('~^(https?://|mailto:|tel:)~i', $href) === 1 ? $href : '';
     }
 
-    /** Image address: site-relative (not //) or http(s), otherwise ''. */
+    /** Image address: a LocalPath site path (not //, /\ — CONTENT-LOCALPATH-001) or http(s), otherwise ''. */
     private static function safeSrc(string $src): string
     {
         $src = trim($src);
-        if ($src === '' || str_starts_with($src, '//')) {
-            return '';
-        }
 
-        return $src[0] === '/' || preg_match('~^https?://~i', $src) === 1 ? $src : '';
+        return LocalPath::isLocal($src) || preg_match('~^https?://~i', $src) === 1 ? $src : '';
     }
 }

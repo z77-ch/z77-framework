@@ -12,8 +12,13 @@ namespace Z77\KiBot;
  *                  a window and a daily cap, IPv6 per /64, failing closed when it cannot count
  *   4. messages  — only user/assistant with string content, at most maxMsgCount,
  *                  each cut to maxMsgLength, the last one from the user
- *   5. global cap — questions per UTC day across all addresses (`limits.globalMaxPerDay`),
- *                  counted last so a refused request never uses it up; fails closed too
+ *   5. slot       — PUBLIC questions only: at most `limits.publicMaxConcurrent` at the same
+ *                  time (flock'ed slot files), held until {@see release()} — a question occupies
+ *                  a worker across its upstream calls (KIBOT-CONCURRENCY-001)
+ *   6. daily cap  — counted last so a refused request never uses it up; fails closed too. The
+ *                  PUBLIC bot counts against `limits.globalMaxPerDay`; the backend assistant
+ *                  against its own `limits.assistantMaxPerDay` (KIBOT-STAFF-CAP-001) — public
+ *                  traffic can no longer use up the staff's day, nor the staff the public's
  *
  * check() throws a GuardException naming the message key; nothing is echoed here.
  */
@@ -29,12 +34,31 @@ final class Guard
      */
     public const GLOBAL_FILE = 'global.json';
 
+    /** The backend assistant's day counter (KIBOT-STAFF-CAP-001), beside the public one. */
+    public const ASSISTANT_FILE = 'assistant.json';
+
+    /** Who asks: the public website bot (the default, also the standalone endpoint) or the backend assistant. */
+    public const AUDIENCE_PUBLIC    = 'public';
+    public const AUDIENCE_ASSISTANT = 'assistant';
+
+    /** The concurrency slot files: `slot-<n>.lock` in the rate directory — never `*.json`, so the address clean-up leaves them. */
+    private const SLOT_PREFIX = 'slot-';
+
+    /** @var resource|null the slot this question holds (public only) */
+    private $slot = null;
+
     public function __construct(
         private readonly Config $config,
         private readonly SessionStore $session,
         private readonly string $rateDir = '',
         private readonly ?\Closure $clock = null,
+        private readonly string $audience = self::AUDIENCE_PUBLIC,
     ) {
+    }
+
+    public function __destruct()
+    {
+        $this->release();
     }
 
     public function issueToken(): string
@@ -67,9 +91,32 @@ final class Guard
             $this->rateLimitIp($ip);
         }
         $messages = $this->messages($body['messages'] ?? null);
-        $this->globalDailyCap();
+        if ($this->audience === self::AUDIENCE_ASSISTANT) {
+            $this->dailyCap('limits.assistantMaxPerDay', self::ASSISTANT_FILE, 'assistant');
+        } else {
+            $this->occupySlot();
+            try {
+                $this->dailyCap('limits.globalMaxPerDay', self::GLOBAL_FILE, 'global');
+            } catch (GuardException $e) {
+                $this->release();
+                throw $e;
+            }
+        }
 
         return $messages;
+    }
+
+    /**
+     * Frees the concurrency slot of this question — call it when the answer is done. Idempotent;
+     * the destructor calls it too, and the operating system drops the lock when the process ends.
+     */
+    public function release(): void
+    {
+        if (is_resource($this->slot)) {
+            flock($this->slot, LOCK_UN);
+            fclose($this->slot);
+        }
+        $this->slot = null;
     }
 
     /** @return list<array{role: string, content: string}> */
@@ -173,10 +220,43 @@ final class Guard
     }
 
     /**
-     * The global daily cap (KIBOT-GLOBAL-001): at most `limits.globalMaxPerDay` questions per
-     * UTC day across ALL addresses — it bounds the AI provider bill when many addresses each
-     * stay under their own limit. 0 = off. Both bots of a z77 installation share the rate
-     * directory and so this one counter.
+     * The concurrency bound of the PUBLIC bot (KIBOT-CONCURRENCY-001): at most
+     * `limits.publicMaxConcurrent` questions at the same time. A question holds one of that many
+     * slot files under a non-blocking exclusive lock until {@see release()}; when every slot is
+     * taken the question is refused with `unavailable` at once — it never waits. 0 = off.
+     * FAILS CLOSED like the counters: a slot file that cannot be opened refuses with `genericError`.
+     *
+     * @throws GuardException
+     */
+    private function occupySlot(): void
+    {
+        $max = (int) $this->config->get('limits.publicMaxConcurrent');
+        if ($max <= 0 || is_resource($this->slot)) {
+            return;   // off — or this Guard already holds one (one question per instance)
+        }
+        $this->ensureRateDir();
+        for ($n = 1; $n <= $max; $n++) {
+            $file = $this->rateDir . '/' . self::SLOT_PREFIX . $n . '.lock';
+            $fh   = @fopen($file, 'c');
+            if ($fh === false) {
+                $this->storeFailed('cannot open ' . $file);
+            }
+            if (flock($fh, LOCK_EX | LOCK_NB)) {
+                $this->slot = $fh;
+                return;
+            }
+            fclose($fh);
+        }
+        throw new GuardException('unavailable');
+    }
+
+    /**
+     * A daily cap: at most `$limitKey` questions per UTC day in the counter `$file`. 0 = off.
+     *
+     *   - `limits.globalMaxPerDay` (KIBOT-GLOBAL-001) — the PUBLIC bot across ALL addresses; it
+     *     bounds the AI provider bill when many addresses each stay under their own limit;
+     *   - `limits.assistantMaxPerDay` (KIBOT-STAFF-CAP-001) — the backend assistant on its own,
+     *     so public traffic can never use up the staff's questions (and the reverse).
      *
      * Runs after every other check, so a request refused by the session or address limit or
      * with no valid message never uses up the day. Once the cap is passed the bot answers the
@@ -185,15 +265,15 @@ final class Guard
      *
      * @throws GuardException
      */
-    private function globalDailyCap(): void
+    private function dailyCap(string $limitKey, string $file, string $label): void
     {
-        $max = (int) $this->config->get('limits.globalMaxPerDay');
+        $max = (int) $this->config->get($limitKey);
         if ($max <= 0) {
             return;
         }
         $this->ensureRateDir();
         $today = gmdate('Y-m-d', $this->now());
-        $data  = $this->countUnderLock($this->rateDir . '/' . self::GLOBAL_FILE, static function (array $data) use ($today): array {
+        $data  = $this->countUnderLock($this->rateDir . '/' . $file, static function (array $data) use ($today): array {
             if (($data['day'] ?? '') !== $today) {
                 $data = ['day' => $today, 'count' => 0];
             }
@@ -202,7 +282,7 @@ final class Guard
         });
         if ($data['count'] > $max) {
             if ($data['count'] === $max + 1) {
-                error_log('[kibot] global daily cap of ' . $max . ' questions reached for UTC day ' . $today
+                error_log('[kibot] ' . $label . ' daily cap of ' . $max . ' questions reached for UTC day ' . $today
                     . '; the bot answers «not available» until the next UTC day');
             }
             throw new GuardException('unavailable');

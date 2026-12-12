@@ -1561,9 +1561,10 @@ check('M41b {briefanrede} from the billing snapshot (stored in `bill_letter_salu
 
 $mlBatch = $mlMails->queue($mlQuote, 'quote', 'harness', $mlSender, 42);
 $mlRows  = $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source = ? ORDER BY id', ['quote:' . $mlQuote->getId()]);
-check('M42 queued: ONE outbox row in its own batch — source quote:<id>, the attachment ONLY as the reference order-pdf:<id>@quote (no bytes, no path), the identity as sender (user 42), the body `emails/documentMail` with the text; the job is queued',
+$mlQuoteVersion = (int) $db->fetchOne('SELECT version FROM sales_order WHERE id = ?', [$mlQuote->getId()]);
+check('M42 queued: ONE outbox row in its own batch — source quote:<id>, the attachment ONLY as the reference order-pdf:<id>@quote~v<version> (no bytes, no path; the version since ORDER-MAIL-002), the identity as sender (user 42), the body `emails/documentMail` with the text; the job is queued',
     count($mlRows) === 1 && $mlRows[0]['batch_id'] === $mlBatch && strlen($mlBatch) === 32
-    && json_decode($mlRows[0]['attachments'], true) === ['order-pdf:' . $mlQuote->getId() . '@quote'] && $mlRows[0]['recipient_email'] === 'rechnung@muster.ch'
+    && json_decode($mlRows[0]['attachments'], true) === ['order-pdf:' . $mlQuote->getId() . '@quote~v' . $mlQuoteVersion] && $mlRows[0]['recipient_email'] === 'rechnung@muster.ch'
     && $mlRows[0]['subject'] === 'Offerte ' . $mlNr . ' — ' . $mlCompany && $mlRows[0]['template'] === 'Z77\\Shared:emails/documentMail'
     && $mlRows[0]['sender_name'] === 'Sabine Sachbearbeiter' && (int) $mlRows[0]['sender_user_id'] === 42 && $mlRows[0]['state'] === 'queued'
     && str_contains($mlRows[0]['html_body'], 'Die Offerte ' . $mlNr . ' liegt als PDF bei.') && !str_contains($mlRows[0]['attachments'], '.pdf')
@@ -1572,7 +1573,29 @@ check('M42 queued: ONE outbox row in its own batch — source quote:<id>, the at
     && (new \Z77\Shared\Jobs\JobQueue($em))->hasOpenEntry('mail-outbox'),
     json_encode(array_map(fn($r) => [$r['source'], $r['attachments'], $r['subject']], $mlRows), JSON_UNESCAPED_UNICODE));
 
+// ORDER-MAIL-002 (ADR-053 decision 7 addendum 2026-12-12): the order changes after queueing (another billing
+// e-mail) and the queued reference no longer resolves. The version is read BEFORE the update: `$mlChg` is the
+// managed entity that update() writes, so its getVersion() moves along.
+$mlChg     = $mlSvc->create(new $D($contactId, '2026-11-13', 'Mailwechsel', priceMode: 'gross', lines: [$L::article($grossId, '1')], billingAddress: $m37Bill));
+$mlChg     = $em->getRepository(SalesOrder::class)->withLines((int) $mlChg->getId());
+$mlMails->queue($mlChg, 'quote', 'harness', $mlSender, 42);
+$mlChgV1   = $mlChg->getVersion();
+$mlChgRef  = (string) (json_decode((string) $db->fetchOne('SELECT attachments FROM mail_outbox WHERE source = ? ORDER BY id DESC LIMIT 1', ['quote:' . $mlChg->getId()]), true)[0] ?? '');
+$mlChgProv = \Z77\Module\Mailing\Attachments\AttachmentProviders::fromModules(\Z77\Core\DI::getModuleManager());
+$mlChgFresh = $mlChgProv->resolve($mlChgRef);
+$mlNewBill = new \Z77\Module\Debtor\Entities\AddressSnapshot('', '', '', 'Muster AG', 'Buchhaltung', 'Postfach', '9', '6000', 'Luzern', 'CH', 'andere@muster.ch', '041 000 00 01');
+$mlChg2    = $mlSvc->update((int) $mlChg->getId(), $mlChgV1, new $D($contactId, '2026-11-13', 'Mailwechsel', priceMode: 'gross',
+    lines: [$L::article($grossId, '1', id: (int) $mlChg->getLines()[0]->getId())], billingAddress: $mlNewBill));
+$mlChgErr  = null;
+try { $mlChgProv->resolve($mlChgRef); } catch (\RuntimeException $e) { $mlChgErr = $e->getMessage(); }
+check('M42b ORDER-MAIL-002: the queued reference carries the version (`~v<n>`) and resolves while the order is unchanged; after the billing e-mail changed (the version moved) resolve() REFUSES «Order changed after queuing — send again» (in the outbox: last_error, retries, then failed)',
+    preg_match('/^order-pdf:' . $mlChg->getId() . '@quote~v(\d+)$/', $mlChgRef, $mlChgM) === 1 && (int) $mlChgM[1] === $mlChgV1
+    && str_starts_with($mlChgFresh->bytes, '%PDF-') && $mlChg2->getVersion() !== (int) $mlChgM[1]
+    && $mlChgErr !== null && str_contains($mlChgErr, 'Order changed after queuing — send again'),
+    json_encode([$mlChgRef, $mlChg2->getVersion(), $mlChgErr], JSON_UNESCAPED_UNICODE));
+
 // The provider builds the PDF at SEND time from the order as it then stands; the KIND names it (not the phase).
+// (A reference WITHOUT a version — queued before ORDER-MAIL-002 — resolves as before, live; the three below are such.)
 $mlProviders = \Z77\Module\Mailing\Attachments\AttachmentProviders::fromModules(\Z77\Core\DI::getModuleManager());
 $mlConfirmed = $mlSvc->printConfirmation((int) $mlQuote->getId(), $mlQuote->getVersion());   // the quote moves on after queueing
 $mlQuotePdf  = $mlProviders->resolve('order-pdf:' . $mlQuote->getId() . '@quote');
@@ -1681,8 +1704,9 @@ $host = $mlHost();
 $mlAnswer = $host->mailAction();
 $mlConfRows = $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source = ? ORDER BY id', ['order-confirmation:' . $mlId]);
 $mlCmds = $mlAnswer instanceof \Z77\Core\Http\Response\FetchResponse ? $mlCommands($mlAnswer) : [];
-check('M46 the POST queues ONE mail as the CHOSEN identity (index 1 «Verkauf») — source order-confirmation:<id>, attachment order-pdf:<id>@order-confirmation —, answers the order back into the window (open-window, replace) with «Auftragsbestätigung <nr>: E-Mail im Postausgang — Versand 10 pro Minute.»',
-    count($mlConfRows) === 1 && $mlConfRows[0]['sender_name'] === 'Verkauf' && json_decode($mlConfRows[0]['attachments'], true) === ['order-pdf:' . $mlId . '@order-confirmation']
+check('M46 the POST queues ONE mail as the CHOSEN identity (index 1 «Verkauf») — source order-confirmation:<id>, attachment order-pdf:<id>@order-confirmation~v<version> —, answers the order back into the window (open-window, replace) with «Auftragsbestätigung <nr>: E-Mail im Postausgang — Versand 10 pro Minute.»',
+    count($mlConfRows) === 1 && $mlConfRows[0]['sender_name'] === 'Verkauf'
+    && json_decode($mlConfRows[0]['attachments'], true) === ['order-pdf:' . $mlId . '@order-confirmation~v' . (int) $db->fetchOne('SELECT version FROM sales_order WHERE id = ?', [$mlId])]
     && $mlConfRows[0]['created_by'] === 'sachbearbeiter'
     && ($mlCmds[0]['action'] ?? '') === 'open-window' && ($mlCmds[0]['url'] ?? '') === '/backend/order/order/edit?id=' . $mlId
     && ($host->messageService->flashes[0] ?? []) === ['success', 'Auftragsbestätigung ' . $mlNr . ': E-Mail im Postausgang — Versand 10 pro Minute.', 'in-place'],

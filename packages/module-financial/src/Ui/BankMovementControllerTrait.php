@@ -556,6 +556,8 @@ trait BankMovementControllerTrait
             'keyPattern'  => $states->patternOf($movement),
             // Decision 8 is asked only where the movement has a state — not for one that is information only (stage C4).
             'questionOpen' => $movement->getBankAccount()->drives($movement->getBookingDate()) && $states->isQuestionOpen($movement),
+            // Another module's movement (debtor's collective credit): no «Buchen» — its sentence instead; post() refuses too (BANK-POST-CLAIM-001).
+            'claim'       => $states->claimOn($movement),
             'question'    => $pattern === null ? null : BankMovementStates::question($pattern, $states->othersOf($movement, $pattern)),
             'form'        => $form,
             'errors'      => $errors,

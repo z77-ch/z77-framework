@@ -178,6 +178,10 @@ discriminator.
   delete keys/canonicals, not just edit values. Trade-off accepted: a key without a
   matching `t()` call is dead weight; a deleted key still referenced in code falls back
   to the key name (a visible miss). The tool does not scan code for key usage.
+- **`…Html` keys are not editable here** (ADR-056 addendum 2026-12-12, TRANS-HTML-KEYS-001): a
+  save — also a rename onto such a key — is refused with `shared.translation.htmlKeyRefused`; the
+  value is printed raw, so its markup stays in code (package dictionary or the project's
+  `override/`). A delete stays possible: it only brings the package value back.
 - **UI value semantics:** the default-language value is always written (master); a
   non-default value left empty drops that key from the language file so `t()` falls back
   to the default (vs. storing an empty string). "Missing" in the grid = absent in a
@@ -199,6 +203,7 @@ discriminator.
 - When a MODULE adds strings → MUST put them into its package dictionary `res/i18n/{lang}.json` under the module's namespace (`member.*`, `dms.*`); MUST NOT add them to the core `*.default.json` seeds, which never reach an installed project (TRANS-SEED-001). When a PROJECT adds strings → MUST put them into `override/z77/<ns>/res/i18n/{lang}.json` under its own namespace (`<project>.*`); MUST NOT hand-edit `data/framework/i18n/*.json` for it (that is the operator's layer, not versioned).
 - When a mail goes to a person → MUST set `EmailMessage::language($code)` to the recipient's language (an account's: `MemberLanguage::of()`; none known: leave it null = the current one) and MUST translate the subject with the same code, `t($key, $params, $code)`; MUST NOT rely on the request's language in a job, an API call or a backend action that mails a member.
 - When a sentence needs markup around a placeholder → MUST name the key `…Html`, escape every placeholder value at the call (`e()`) and print the result with `raw()`; MUST NOT put markup into a key without that suffix, whose callers escape the whole sentence.
+- When a `…Html` sentence must change for one installation → MUST change it in code (the project's `override/z77/<ns>/res/i18n/{lang}.json`); the backend translation tool refuses a runtime value for a key ending in `Html` — raw markup is developer territory, not a translator's (TRANS-HTML-KEYS-001, ADR-056 addendum 2026-12-12)
 - When rendering a navigation entry's display name → MUST use `t('nav.' . $entry->getAction())`; MUST NOT read `$entry->getName()` for display (that is the canonical/default identifier).
 - When displaying a LANGUAGE NAME (not its bare code) → MUST use `t('lang.' . $code)` for the name in the current UI language, or `t('lang.' . $code, [], $code)` for the ENDONYM (each language in its own name — the standard for a language switcher, forced by the target-language 3rd arg); MUST add `lang.<code>` to each dictionary (the frontend switch uses this — `partials/header.tpl.php`, both the topbar and the mobile overlay). MUST NOT hard-wire the names in a template and MUST NOT inject a parallel `$langLabels` map (it duplicates `t()` and needs plumbing). A bare `strtoupper($code)` is acceptable ONLY for a deliberately compact code-only switcher.
 - When rendering an internal link to a navigation entry → MUST take the canonical URL from `NavigationService::urlFor($entry)` (alias-aware, ADR-015) and pass it through `localizedUrl()` for the current language; MUST NOT emit `$entry->getUrl()` raw (that is the 4-tuple path, not the public URL). For the page's own canonical/hreflang use `AbstractBaseController::currentCanonicalPath()`.
@@ -215,6 +220,7 @@ discriminator.
 
 ## known issues
 
+- **TRANS-HTML-KEYS-001** — resolved 2026-12-12 (external review, challenge to ADR-056 in [05-rendering-escaping](../03-development/external-review/findings/05-rendering-escaping.md), owner decision). `TranslationCatalog::saveUiEntry()` stored any key, so an admin could put markup into a raw-printed `…Html` sentence through the runtime layer. It now refuses such a key (message `shared.translation.htmlKeyRefused` in `kernel/shared` `res/i18n`). Details: [`security.md`](security.md) TRANS-HTML-KEYS-001. Verified: `tests/translation-catalog.php` (D1–D5) — written, not run yet.
 - **TRANS-ALIAS-001** — resolved 2026-09-17 (amendment to ADR-014 + ADR-015; build plan
   `docs/03-development/plan-alias-first-routing.md`). Don't assume slug translation is
   global any more: it applies to the ALIAS PART of a URL and to nothing else. Before,

@@ -14,6 +14,11 @@
  * a full backup of a release archived ONE code file and silently dropped the
  * whole linked data/ tree — no error, no hint.
  *
+ * Following is bounded (BACKUP-SYMLINK-002): a target outside the allowed
+ * roots — here `rel/` and `shared/`, in BackupService the project root and the
+ * release layout's `shared/` — is skipped and reported, and an excluded tree
+ * stays out under a second name too.
+ *
  * Links are created as symlink() where the platform allows it, and as an NTFS
  * junction (`mklink /J`) on Windows, where plain symlinks need privileges —
  * both are followed by path resolution the same way.
@@ -37,6 +42,8 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+use Z77\Shared\Backup\BackupService;
+use Z77\Shared\Backup\BackupType;
 use Z77\Shared\Backup\ZipArchiver;
 
 $pass = 0;
@@ -163,7 +170,8 @@ $expected     = [
     'public/media/img/logo.webp',
 ];
 
-$a = new ZipArchiver();
+// The release layout's allowed roots: the release itself and the shared/ it links into.
+$a = new ZipArchiver([$work . '/rel', $work . '/shared']);
 
 echo "1. a flat tree behaves as before (no links anywhere)\n";
 @mkdir($work . '/flat/data/framework/member', 0777, true);
@@ -177,7 +185,7 @@ file_put_contents($work . '/flat/public/media/img/logo.webp', 'RIFF');
 file_put_contents($work . '/flat/override/Code.php', '<?php');
 file_put_contents($work . '/flat/var/cache/x', 'scratch');
 
-$n = $a->zipDirectory($work . '/flat', $work . '/flat.zip', $fullExcludes);
+$n = (new ZipArchiver())->zipDirectory($work . '/flat', $work . '/flat.zip', $fullExcludes);
 check('three files packed',              $n === 3);
 check('names as expected',               zipNames($work . '/flat.zip') === $expected);
 
@@ -211,6 +219,49 @@ clearstatcache(true);
 $n = $a->zipDirectory($work . '/rel', $work . '/dangling.zip', $fullExcludes);
 check('archive unchanged',               $n === 3);
 removeLink($work . '/rel/dangling');
+
+echo "6. a link to a neighbouring directory outside the allowed roots is skipped and listed (BACKUP-SYMLINK-002)\n";
+@mkdir($work . '/neighbour', 0777, true);
+file_put_contents($work . '/neighbour/secret.txt', 'another application');
+makeDirLink($work . '/neighbour', $work . '/rel/override/neighbour');
+$n = $a->zipDirectory($work . '/rel', $work . '/neighbour.zip', $fullExcludes);
+check('still the three files',            $n === 3);
+check('nothing from the neighbour in the archive',
+    count(array_filter(zipNames($work . '/neighbour.zip'), fn($p) => str_contains($p, 'secret.txt'))) === 0);
+check('the skipped link is reported',     $a->skippedOutside() === ['override/neighbour']);
+removeLink($work . '/rel/override/neighbour');
+
+echo "7. the shared stores are followed only because they are named as allowed roots\n";
+$sourceOnly = new ZipArchiver();
+$n = $sourceOnly->zipDirectory($work . '/rel', $work . '/source-only.zip', $fullExcludes);
+check('without shared/ as a root only the release code is packed', $n === 1 && zipNames($work . '/source-only.zip') === ['override/Code.php']);
+$skipped = $sourceOnly->skippedOutside();
+sort($skipped);
+check('the links into shared/ are reported as outside', $skipped === ['data', 'public/media']);
+
+echo "8. an excluded tree reached under a second name stays excluded\n";
+makeDirLink($work . '/shared/data/framework/jobs', $work . '/rel/jobs-alias');
+$n = $a->zipDirectory($work . '/rel', $work . '/alias.zip', $fullExcludes);
+check('still the three files',            $n === 3);
+check('queue.json is not packed under the second name',
+    !in_array('jobs-alias/queue.json', zipNames($work . '/alias.zip'), true));
+removeLink($work . '/rel/jobs-alias');
+
+echo "9. BackupService derives the allowed roots from the release layout\n";
+@mkdir($work . '/site/releases/r1/override', 0777, true);
+@mkdir($work . '/site/shared/data', 0777, true);
+file_put_contents($work . '/site/releases/r1/override/Code.php', '<?php');
+file_put_contents($work . '/site/shared/data/x.json', '{}');
+makeDirLink($work . '/site/shared/data', $work . '/site/releases/r1/data');
+makeDirLink($work . '/neighbour', $work . '/site/releases/r1/override/other');
+$entry = (new BackupService($work . '/site/releases/r1', ['retention' => ['full' => 0]]))->run(BackupType::Full, 'manual');
+$names = zipNames($work . '/site/releases/r1/backup/full/' . $entry->getFileName());
+check('the store behind data -> ../../shared/data is in the archive', in_array('data/x.json', $names, true));
+check('the release code is in the archive', in_array('override/Code.php', $names, true));
+check('the link to the neighbour is not followed', count(array_filter($names, fn($p) => str_starts_with($p, 'override/other'))) === 0);
+check('the sidecar names what was skipped', ($entry->getMeta()['skipped_outside'] ?? null) === ['override/other']);
+removeLink($work . '/site/releases/r1/override/other');
+removeLink($work . '/site/releases/r1/data');
 
 echo "\n";
 echo $fail === 0

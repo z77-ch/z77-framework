@@ -84,6 +84,12 @@ const MARKERS = [
         'data-dirty-locks-title',   // a control waits while its form holds unsaved changes — «Testmail …» (owner 2026-12-08)
         '_z77DirtyLocked',
         'x.invalid',                // a redirect follows http(s) only, a load-script the own origin only (Rule 7, 2026-12-11)
+        'same-origin',              // every framework request is mode same-origin (JS-SAME-ORIGIN-001, 2026-12-12)
+        '([^<]*)<\/script>\s*$',     // only the trailing envelope is dispatched (JS-ENVELOPE-TAIL-001, 2026-12-12)
+        'currentScript',            // load-script only below the asset root read from core.js's own tag (JS-LOADSCRIPT-PATH-001, 2026-12-12)
+    ],
+    'packages/module-frontend/res/assets/js/content-edit.js' => [
+        '/backend/content/content/slot', // a marker opens only the slot editor of the own origin (CE-FRAME-ORIGIN-001, 2026-12-12)
     ],
     'packages/module-frontend/res/assets/js/lottie-figure.js' => [
         'aspectRatio',              // the shadow DOM built through the DOM, no innerHTML (Rule 7, 2026-12-11)

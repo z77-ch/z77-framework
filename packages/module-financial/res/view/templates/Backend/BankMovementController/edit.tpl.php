@@ -15,7 +15,9 @@
  *     («privat»);
  *   - «geschäftlich» by a direct posting: the entry, its contra account, tax code and file —
  *     and «Buchung zurücknehmen»;
- *   - «geschäftlich» by a link of another module: what it is linked to.
+ *   - «geschäftlich» by a link of another module: what it is linked to;
+ *   - CLAIMED by another module (debtor's collective credit, `$claim`): no «Buchen», no «Privat …»,
+ *     no form — the module's sentence as a state line (BANK-POST-CLAIM-001).
  *   Where a private pattern takes a «geschäftlich» movement and decision 8 is not answered yet,
  *   the question stands in the window with «Ja» / «Nein» (their own sibling form, `op` = answer).
  *
@@ -33,6 +35,7 @@
  * @var \Z77\Module\Financial\Entities\BankPattern|null $keyPattern  the pattern of its key, whatever it says
  * @var string|null $question  the sentence of decision 8 (with $pattern)
  * @var bool $questionOpen  linked, private pattern, not answered yet
+ * @var string|null $claim  the sentence of the module that claims the movement (it is not booked here), or null
  * @var array{contra: string, tax_code: string, text: string, flip: string} $form
  * @var array<string, string> $errors  field → sentence; '' = the whole form
  * @var array<string, string> $notes  field → a line under it that is no error (a learned proposal dropped: a locked VAT account, or the private account on a mixed account)
@@ -49,6 +52,7 @@ use Z77\Shared\Money\AmountFormat;
 
 $actionBase = $actionBase ?? \Z77\Module\Financial\Ui\BankLayout::MOVEMENT_BASE;
 $window     = !empty($window);
+$claim      = $claim ?? null;
 $id         = (int) $movement->getId();
 $action     = $actionBase . '/edit?id=' . $id;
 $flat       = static fn(string $text): string => trim((string) preg_replace('/\s+/u', ' ', $text));
@@ -82,10 +86,12 @@ if ($business) {
         ? '<button type="submit" form="bank-movement-answer" name="flip" value="yes" class="be-btn be-btn--primary">' . e(\Z77\Module\Financial\Bank\BankMovementStates::ANSWER_YES) . '</button>'
             . '<button type="submit" form="bank-movement-answer" name="flip" value="no" class="be-btn be-btn--ghost">' . e(\Z77\Module\Financial\Bank\BankMovementStates::ANSWER_NO) . '</button>' : ''];
 } else {
-    $main  = ['op' => 'book', 'submit' => 'Buchen', 'kind' => 'confirm', 'extra' => $private
+    // A movement another module claims (debtor's collective credit) is neither booked nor set private here: no «Buchen»,
+    // no «Privat …», no form — markPrivate() and post() refuse it too (BANK-POST-CLAIM-001, owner 2026-12-12).
+    $main  = ['op' => 'book', 'submit' => $claim === null ? 'Buchen' : '', 'kind' => 'confirm', 'extra' => $private
         ? $button('Zu prüfen', 'bank-movement-review') . ($pattern !== null ? $button('Muster aufheben', 'bank-movement-lift') : '')
         // «Privat …» only on a mixed account (owner 2026-11-19): the confirmation of the list's selection, for this movement (addendum 2026-12-08)
-        : ($movement->getBankAccount()->isMixedUse() ? '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-private?mv[]=' . $id) . '" data-window-link data-movement-private>Privat …</a>' : '')];
+        : ($claim === null && $movement->getBankAccount()->isMixedUse() ? '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-private?mv[]=' . $id) . '" data-window-link data-movement-private>Privat …</a>' : '')];
 }
 ?>
 <div class="be-list"<?= $winAttr ?> data-movement-window="<?= e($state) ?>">
@@ -138,7 +144,9 @@ if ($business) {
         <?php if (isset($errors['flip'])): ?><div class="be-modal__alert be-modal__alert--error"><?= e($errors['flip']) ?></div><?php endif; ?>
         <?php endif; ?>
 
-        <?php if (!$business): ?>
+        <?php if (!$business && $claim !== null): ?>
+        <div class="be-modal__alert be-modal__alert--info" data-movement-claim><?= e($claim) ?></div>
+        <?php elseif (!$business): ?>
         <datalist id="bank-movement-accounts">
             <?php foreach ($accounts as $account): ?>
             <option value="<?= e($account->getNumber()) ?>"><?= e($account->label()) ?></option>

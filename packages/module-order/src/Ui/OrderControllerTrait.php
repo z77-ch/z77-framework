@@ -1050,7 +1050,8 @@ trait OrderControllerTrait
      * The POST of the confirmation (`#[Csrf]`): the order and the document re-judged (Rule 7 — the
      * document must still be one the order has, the identity one of the CURRENT user's, the address
      * there), then ONE outbox mail (`OrderMails::queue()`, source `<kind>:<id>`, attachment
-     * `order-pdf:<id>@<kind>` — the PDF rendered at send time). Success: the order back into the
+     * `order-pdf:<id>@<kind>~v<version>` — the PDF rendered at send time, refused there when the
+     * order changed since, ORDER-MAIL-002). Success: the order back into the
      * window with the flash «Offerte 12: E-Mail im Postausgang — Versand 10 pro Minute.»; a refusal
      * stays in the window (error flash). Without the script: flash and the order as a page.
      */

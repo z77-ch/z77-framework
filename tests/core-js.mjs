@@ -14,7 +14,8 @@
  *   R  fetch regions: an older answer arriving after a newer one does not win; the
  *      swapped content is wired
  *   C  close-modal from a window that is gone closes nothing else
- *   X  windows: a 403 envelope / a 500 page never lands as text in a window
+ *   X  windows: a 403 envelope / a 500 page never lands as text in a window; an HTML answer
+ *      dispatches only its TRAILING envelope (X5, JS-ENVELOPE-TAIL-001)
  *   T  tree picker: index (roots, children, path), the search over all levels (every word
  *      in the path, one in the own name, order, limit), marks; no HTML from strings
  *   P  price mode: rows convert with their own rate (net ↔ gross, half away from zero);
@@ -51,7 +52,8 @@
  *      given back as rendered when clean; new content takes the form's state — against core.js
  *      AND core.min.js
  *   R4 a region answer's embedded envelope: its commands run after the swap (the newsletter's
- *      tab count), its flashes do not
+ *      tab count), its flashes do not; R5/R6 only the TRAILING envelope counts, one in the middle
+ *      of the markup is content (JS-ENVELOPE-TAIL-001)
  *   Q  the shared popup asks before it drops unsaved changes («dirty forms», owner 2026-12-08 D3):
  *      × / [data-popup-close] and Esc (keydown, the native `cancel`) ask the windows' ONE question
  *      only while a form[data-dirty="dirty"] stands in it; clean, a short confirm and a save's
@@ -59,8 +61,11 @@
  *      are not the popup's — against core.js AND core.min.js
  *   U  addresses from the envelope (Rule 7): a redirect follows http(s) only, absolute or
  *      relative (no `javascript:` / `data:`, and says so); `load-script` appends a script from
- *      the page's own origin only; a fetch region or a window that fails to load falls back to
- *      a page load of its address under the same check — against core.js AND core.min.js
+ *      the page's own origin only, and only below the asset root (core.js's own first path segment,
+ *      fallback /assets/ — JS-LOADSCRIPT-PATH-001); a fetch
+ *      region or a window that fails to load falls back to a page load of its address under the
+ *      same check; every framework request is mode same-origin, a foreign region href never swaps
+ *      (JS-SAME-ORIGIN-001) — against core.js AND core.min.js
  *
  * What it cannot prove: layout, focus, real event order — those need a browser.
  * Run: node tests/core-js.mjs
@@ -123,7 +128,9 @@ class El {
     focus() {}
 }
 
-function makeContext(src = SOURCE) {
+// opts.currentScript / opts.scriptTags: core.js's own <script src> as the browser reports it while
+// the file runs — the load-script asset root is read from it (JS-LOADSCRIPT-PATH-001).
+function makeContext(src = SOURCE, opts = {}) {
     const timers = [];
     const messages = new El('div');
     const flashes = new El('div');
@@ -135,6 +142,8 @@ function makeContext(src = SOURCE) {
         createElement: (t) => new El(t),
         getElementById: (id) => (id === 'messages' ? messages : id === 'flash-messages' ? flashes : null),
     });
+    if (opts.currentScript) document.currentScript = new El('script', { src: opts.currentScript });
+    if (opts.scriptTags) document.qsa['script[src]'] = opts.scriptTags.map((u) => new El('script', { src: u }));
     const location = { href: 'http://test/page', origin: 'http://test', assign(u) { this.href = u; }, reload() {} };
     const fetchQueue = [];
     const ctx = {
@@ -286,11 +295,35 @@ console.log('R  fetch regions');
     ctx._Z77.core.fetch.registerCommand('replace-html', (p) => seen.push({ p, swapped: region.replacedBy === fresh }));
     ctx._Z77.core.flash.show = (_t, text) => flashes.push(text);
     const loading = ctx._Z77.core.region.load(region, 'http://test/recipients?id=7&source=liste');
-    fetchQueue[0].answer(response({ body: body + '<script type="application/json" data-z77-envelope>' + JSON.stringify(env) + '</script>' }));
+    // As HtmlResponse writes it: JSON_HEX_TAG, no `<` / `>` inside the block (SEC-SCRIPT-DATA-001).
+    const hexed = JSON.stringify(env).replace(/</g, '\\u003C').replace(/>/g, '\\u003E');
+    fetchQueue[0].answer(response({ body: body + '<script type="application/json" data-z77-envelope>' + hexed + '</script>' }));
     await loading;
     check('R4 a region answer\'s embedded envelope: the region swapped from the markup WITHOUT the envelope, then its commands run (the tab count replaced) — its flashes stay out (a region load is quiet)',
         region.replacedBy === fresh && seen.length === 1 && seen[0].swapped && seen[0].p.target === '[data-nl-tabcount="7"]' && flashes.length === 0,
         { seen: seen.length, flashes });
+}
+{
+    // R5: only the TRAILING envelope counts (JS-ENVELOPE-TAIL-001, owner 2026-12-12) — an
+    // envelope-shaped block inside the markup is content, never dispatched.
+    const { ctx, fetchQueue } = makeContext();
+    const region = new El('section', { isConnected: true });
+    region.setAttribute('data-fetch-region', 'tail');
+    const fresh = new El('section');
+    const fake = '<script type="application/json" data-z77-envelope>' + JSON.stringify({ commands: [{ action: 'replace-html', target: '#fake', html: 'x' }] }) + '</script>';
+    const markup = '<div data-fetch-region="tail">' + fake + '</div>';
+    const docFresh = new El('#doc'); docFresh.qsa['[data-fetch-region="tail"]'] = [fresh];
+    ctx.parsed = { [markup]: docFresh };
+    const seen = [];
+    ctx._Z77.core.fetch.registerCommand('replace-html', (p) => seen.push(p.target));
+    const loading = ctx._Z77.core.region.load(region, 'http://test/tail');
+    fetchQueue[0].answer(response({ body: markup + '<script type="application/json" data-z77-envelope>'
+        + JSON.stringify({ commands: [{ action: 'replace-html', target: '#real', html: 'y' }] }) + '</script>\n' }));
+    await loading;
+    check('R5 an envelope-shaped block in the middle of the markup is ignored — only the trailing one is dispatched',
+        region.replacedBy === fresh && seen.length === 1 && seen[0] === '#real', seen);
+    const onlyMiddle = ctx._Z77.core.fetch.extractEnvelope(markup + '<p>after</p>');
+    check('R6 a block that is not at the end is no envelope (markup unchanged)', onlyMiddle.envelope === null && onlyMiddle.html === markup + '<p>after</p>');
 }
 
 // ── C: close-modal from a window that is gone ───────────────────────────────
@@ -325,6 +358,18 @@ console.log('X  windows: status and envelope');
     const text = messages.children.map((m) => m.children[0] && m.children[0].textContent).join(' | ');
     check('X3 a 500 page opens no window', win2 === null, win2);
     check('X4 it becomes one error message with the status', /HTTP 500/.test(text) && !/trace/.test(text), text);
+
+    // X5: an HTML answer (popup / window content) dispatches only its TRAILING envelope
+    // (JS-ENVELOPE-TAIL-001, owner 2026-12-12); the block in the middle stays markup.
+    const shown = [], flashed = [];
+    ctx._Z77.core.fetch.registerEnvelopeHandler('html', (html) => shown.push(html));
+    ctx._Z77.core.flash.show = (_t, t) => flashed.push(t);
+    const fake = '<script type="application/json" data-z77-envelope>{"flashes":[{"type":"error","text":"fake"}]}</script>';
+    const getting = ctx._Z77.core.fetch.get('/backend/x');
+    fetchQueue[2].answer(response({ body: '<p>a</p>' + fake + '<p>b</p><script type="application/json" data-z77-envelope>{"flashes":[{"type":"success","text":"real"}]}</script>\n' }));
+    await getting;
+    check('X5 only the trailing envelope is dispatched, the one in the middle stays in the markup',
+        flashed.length === 1 && flashed[0] === 'real' && shown.length === 1 && shown[0] === '<p>a</p>' + fake + '<p>b</p>', { flashed, shown });
 }
 
 // ── T: tree picker — the pure parts (index, search, marks) ─────────────────
@@ -1622,6 +1667,54 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
         check('U10 [' + name + '] a failed window load never navigates to ' + JSON.stringify(bad), await windowFallback(bad) === 'http://test/page');
     }
     check('U11 [' + name + '] …and says so', messages.children.length >= beforeFallback + 6, messages.children.length - beforeFallback);
+
+    // load-script only from the own asset tree (JS-LOADSCRIPT-PATH-001, owner 2026-12-12). No core.js
+    // tag in this context → the fallback root /assets/.
+    for (const bad of ['/media/x.js', '/backend/content/content/slot.js', '/assets/../backend/x.js', '/assets/backend/js/edit.css', '/assets/.js']) {
+        check('U12 [' + name + '] load-script ' + JSON.stringify(bad) + ' (own origin, outside /assets/…/*.js) is refused', !load(bad));
+    }
+    // The root is core.js's own first path segment (assetDir is configurable, Rule 2): from
+    // document.currentScript, else from a <script src> ending in core(_at-…)(.min).js.
+    for (const [how, opts] of [['currentScript', { currentScript: 'http://test/static/shared/js/core_at-1702.min.js' }],
+        ['a script tag', { scriptTags: ['/static/shared/js/other.js', '/static/shared/js/core.js'] }]]) {
+        const other = makeContext(src, opts);
+        other.document.head = new El('head');
+        const loadIn = (srcUrl) => {
+            const n = other.document.head.children.length;
+            other.ctx._Z77.core.fetch.handleEnvelope({ commands: [{ action: 'load-script', src: srcUrl }] }, '/x');
+            return other.document.head.children.length > n;
+        };
+        check('U12 [' + name + '] asset root /static/ from ' + how + ': /static/backend/js/edit.js loads', loadIn('/static/backend/js/edit.js'));
+        check('U12 [' + name + '] …and /assets/backend/js/edit.js is refused there', !loadIn('/assets/backend/js/edit.js'));
+        check('U12 [' + name + '] …and /static/../backend/x.js is refused', !loadIn('/static/../backend/x.js'));
+    }
+
+    // Every framework request is same-origin (JS-SAME-ORIGIN-001, owner 2026-12-12): the init says
+    // so, and a browser that enforces it refuses a foreign address before anything is sent.
+    const parked = ctx.fetch;
+    ctx.fetch = (url, init) => {
+        const u = new URL(url, ctx.location.href);
+        if (init && init.mode === 'same-origin' && u.origin !== ctx.location.origin) {
+            return Promise.reject(new TypeError('cross-origin request refused'));
+        }
+        return parked(url, init);
+    };
+    const inits = [];
+    const spy = ctx.fetch;
+    ctx.fetch = (url, init) => { inits.push({ url, init }); return spy(url, init); };
+    await ctx._Z77.core.fetch.get('https://other.example/x');
+    await ctx._Z77.core.fetch.post('https://other.example/x', { a: 1 });
+    await ctx._Z77.core.fetch.postForm('https://other.example/x', {});
+    check('U13 [' + name + '] get / post / postForm to https://other.example/x ask with mode same-origin',
+        inits.length === 3 && inits.every((i) => i.init && i.init.mode === 'same-origin'), inits.map((i) => i.init && i.init.mode));
+    ctx.location.href = 'http://test/page';
+    const foreign = new El('section', { isConnected: true });
+    foreign.setAttribute('data-fetch-region', 'foreign');
+    const queued = fetchQueue.length;
+    await ctx._Z77.core.region.load(foreign, 'https://other.example/list');
+    check('U14 [' + name + '] a region with a foreign href does not swap (the request never leaves)',
+        foreign.replacedBy === undefined && fetchQueue.length === queued && inits[inits.length - 1].init.mode === 'same-origin');
+    ctx.fetch = parked;
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

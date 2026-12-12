@@ -266,6 +266,12 @@ foreach (['javascript:alert(1)', '//evil.example', 'data:text/html,x', ' JaVaScR
     $out = $image->render(['documentId' => 10, 'alt' => 'A', 'link' => $bad], $md);
     check("link '{$bad}' → no link, image stays", !str_contains($out, '<a ') && str_contains($out, '<img '), $out);
 }
+// safeHref through LocalPath (CONTENT-LOCALPATH-001, owner 2026-12-12): a browser reads `/\host`
+// and `/<TAB>/host` as `//host`.
+foreach (['/\\evil.example', "/\t/evil.example", '/\\/evil.example'] as $bad) {
+    $out = $image->render(['documentId' => 10, 'alt' => 'A', 'link' => $bad], $md);
+    check('safeHref: link ' . json_encode($bad) . ' → no link, image stays', !str_contains($out, '<a ') && str_contains($out, '<img '), $out);
+}
 
 // ── (F) preserved original, unmeasured image ────────────────────────────────────────────
 

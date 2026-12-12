@@ -171,6 +171,25 @@ class BankTransactionRepository extends DoctrineRepository
         return $row === false ? null : ['message' => (string) $row['message_id'], 'importedAt' => (string) $row['imported_at'], 'state' => (string) $row['state']];
     }
 
+    /**
+     * The same credit (reference, amount, currency, value date — the key of {@see earlierDelivery()})
+     * ALREADY BOOKED by another transaction than $excludeId, in any message (BANK-IMPORT-DUP-002):
+     * the booking's own guard, so a duplicate the office assigned by hand is not booked a second
+     * time. Read inside the booking's unit of work, after its locks. Doctrine-only (SQL).
+     *
+     * @return string|null the booked twin's message id (`MsgId`), or null when none
+     */
+    public function bookedTwin(string $txRef, string $amount, string $currency, \DateTimeImmutable $valueDate, int $excludeId): ?string
+    {
+        $message = $this->connection()->fetchOne(
+            'SELECT m.message_id FROM bank_transaction t JOIN bank_message m ON m.id = t.message_id'
+            . ' WHERE t.tx_ref = ? AND t.amount = ? AND t.currency = ? AND t.value_date = ? AND t.state = ? AND t.id <> ? ORDER BY t.id LIMIT 1',
+            [$txRef, $amount, $currency, $valueDate->format('Y-m-d'), TransactionState::Booked->value, $excludeId]
+        );
+
+        return $message === false ? null : (string) $message;
+    }
+
     /** @return list<string> the distinct ENTRY references of message $messageId. Doctrine-only (SQL). */
     public function entryRefsOfMessage(int $messageId): array
     {

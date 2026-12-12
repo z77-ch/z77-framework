@@ -7,6 +7,7 @@ use Z77\Core\DI,
     Z77\Core\Libraries\FileFinder,
     Z77\Core\Services\HelpAddition,
     Z77\KiBot\Config,
+    Z77\KiBot\Guard,
     Z77\KiBot\Log,
     Z77\KiBot\Transport
 ;
@@ -157,7 +158,8 @@ final class BackendAssistant
         $overrides = KibotEndpoint::overrides($base);
         return $overrides === null
             ? null
-            : new KibotEndpoint(self::config($overrides), $base, $transport, self::TOPICS_KEY);
+            // Its own daily cap, not the website's global one (KIBOT-STAFF-CAP-001).
+            : new KibotEndpoint(self::config($overrides), $base, $transport, self::TOPICS_KEY, Guard::AUDIENCE_ASSISTANT);
     }
 
     /**

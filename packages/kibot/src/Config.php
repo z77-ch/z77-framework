@@ -84,7 +84,9 @@ final class Config
             'ipMaxRequests'   => 60,     // per address and window (file based, IPv6 per /64); 0 = off
             'ipWindowSeconds' => 3600,
             'ipMaxPerDay'     => 300,    // per address and UTC day — the daily cap; 0 = off
-            'globalMaxPerDay' => 2000,   // per UTC day across all addresses — bounds the bill; 0 = off
+            'globalMaxPerDay' => 2000,   // PUBLIC questions per UTC day across all addresses — bounds the bill; 0 = off
+            'assistantMaxPerDay'  => 500, // backend assistant questions per UTC day, its own counter (KIBOT-STAFF-CAP-001); 0 = off
+            'publicMaxConcurrent' => 5,   // PUBLIC questions answered at the same time (KIBOT-CONCURRENCY-001); 0 = off
             'maxMsgLength'    => 2000,   // characters per message
             'maxMsgCount'     => 20,     // messages kept in the history
             'maxBodyBytes'    => 200000, // raw POST body
@@ -98,7 +100,8 @@ final class Config
             'rateLimited'      => 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.',
             'noMessages'       => 'Keine gültigen Nachrichten.',
             'noApiKey'         => 'Der Assistent ist zur Zeit nicht verfügbar.',
-            // The global daily cap is reached (limits.globalMaxPerDay) — until the next UTC day.
+            // A daily cap is reached (limits.globalMaxPerDay / assistantMaxPerDay) — until the next
+            // UTC day; or every public slot is busy (limits.publicMaxConcurrent).
             'unavailable'      => 'Der Assistent ist zur Zeit nicht verfügbar.',
             'invalidRequest'   => 'Ungültige Anfrage.',
             'connectionFailed' => 'Verbindung zum KI-Service fehlgeschlagen.',

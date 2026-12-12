@@ -88,7 +88,7 @@ an array to the constructor (standalone: `kibot.config.php`, see `kibot.config.e
 | `paths.logDir` | Logs; default `logs/kibot` (rate files in `<logDir>/rate`) |
 | `api.answerModel`, `api.routingModel` | Model ids. **Anthropic retires models**; a retired model answers 404, and the error log then says `MODEL RETIRED? model=...` |
 | `budget` | `maxChars` 40'000, `maxTopics` 3 |
-| `limits` | 30 requests per session and hour, 60 per address and hour, 300 per address and day (IPv6 per /64), 2000 questions per day across all addresses (`globalMaxPerDay`), 2000 chars per message, 20 messages, 200'000 bytes per POST body; a limit set to 0 is off |
+| `limits` | 30 requests per session and hour, 60 per address and hour, 300 per address and day (IPv6 per /64), 2000 public questions per day across all addresses (`globalMaxPerDay`), 5 public questions at the same time (`publicMaxConcurrent`), 500 backend-assistant questions per day (`assistantMaxPerDay`, z77 only), 2000 chars per message, 20 messages, 200'000 bytes per POST body; a limit set to 0 is off |
 | `log.ip` | `masked` (default, last IPv4 octet 0), `full` or `none` |
 | `widget.debug` | widget console output, default off |
 
@@ -192,7 +192,13 @@ come from z77. Details: [`docs/topics/kibot.md`](https://github.com/z77-ch/z77-f
   the API bill when many addresses each stay under their own limit. It is counted last (a refused
   request does not use it up), in `<rateDir>/global.json` under a lock, and also refuses when it
   cannot count. Once reached, the bot answers `messages.unavailable` («nicht verfügbar») until the next
-  UTC day and writes one `error_log` line. In z77 both bots share the rate directory and so the cap.
+  UTC day and writes one `error_log` line. It counts the PUBLIC bot only: in z77 the backend assistant
+  has its own daily cap (`limits.assistantMaxPerDay`, default 500, `<rateDir>/assistant.json`), so
+  public traffic cannot use up the staff's questions.
+- At most `limits.publicMaxConcurrent` public questions (default 5, 0 = off) are answered at the same
+  time: each holds one of that many lock files (`<rateDir>/slot-<n>.lock`, `flock`, non-blocking)
+  until its answer is done; a further question gets `messages.unavailable` at once. A question
+  occupies a PHP worker across its upstream calls, also after the visitor closed the tab.
 - The widget builds everything with `createElement` / `textContent`: no `innerHTML`, no HTML strings.
   Links only for `http(s)` and paths of the site, CTAs additionally `mailto:` and `tel:`. Printing via a
   print stylesheet instead of a new window; runs under a CSP that limits scripts to the own origin.

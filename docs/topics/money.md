@@ -1,6 +1,6 @@
 # money
 
-2026-11-14
+2026-12-12
 
 ## entry
 
@@ -24,7 +24,7 @@ SOURCE=/packages/kernel/shared/src/Listing/Parsers.php
 - `allocate()` splits by ratios with the largest remainder method: the parts always add up to the whole, for negative amounts too.
 - `roundTo(5)` is the Swiss 0.05 rounding of a document total; it is a document concern (debtor), not a VAT one.
 - `fromDecimal()` / `toDecimal()` are the bridge to `DECIMAL(15,2)` columns and forms; more than two decimals is refused, not rounded.
-- Integer overflow raises `OverflowException` instead of turning the result into a float.
+- Integer overflow raises `OverflowException` instead of turning the result into a float; `of(PHP_INT_MIN)` is refused the same way (MONEY-INT-MIN-001).
 - Operations across currencies throw; `equals()` is simply false.
 
 - **How a screen writes an amount**: `Z77\Shared\Money\AmountFormat::of()` — Swiss grouping with an apostrophe, two decimals, a leading Unicode minus (`−`), no currency, `''` for null; string work on `toDecimal()`. `AmountFormat::field()` is the form value: the plain decimal, `''` for zero. Moved here from module-financial in P3 part 3, when debtor's document screens showed amounts too (Rule 8).
@@ -41,7 +41,7 @@ SOURCE=/packages/kernel/shared/src/Listing/Parsers.php
 
 ## known issues
 
-- None documented.
+- **MONEY-INT-MIN-001** — resolved 2026-12-12 (external review [EXT-FIN-03](../03-development/external-review/findings/07-finance-posting.md), owner decision). `Money::of()` accepted `PHP_INT_MIN`, whose magnitude is no int — `toDecimal()`, `negate()`, `allocate()` and the subtraction of it then failed with type or overflow errors far from the input. Now `of(PHP_INT_MIN)` throws `OverflowException`; `-PHP_INT_MAX` is the smallest amount `of()` takes. module-receipt's API takes the amount as an exact decimal string or an int only (`ReceiptsService`, a JSON float is treated as missing). Don't assume the whole range is closed: the owner's decision covers `of()` only — `add()`, `subtract()`, `multiply()` and `roundTo()` can still produce `PHP_INT_MIN` from two accepted operands at the very edge (e.g. `-PHP_INT_MAX` minus 1); far outside every real amount (`DECIMAL(15,2)` ends at about 10^13 minor units). Check: harness `money` «of(PHP_INT_MIN) refused».
 
 ## pending
 

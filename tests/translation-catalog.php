@@ -8,7 +8,9 @@
  *       value drops it, an add onto an existing key is refused, a rename moves the key;
  *   (B) real parallel saves of DIFFERENT keys by several processes all survive — without the
  *       lock two processes read the same {lang}.json and the later write dropped the other key;
- *   (C) the lock is FileStorage's own (`data/framework/i18n/catalog.lock`), not a new mechanism.
+ *   (C) the lock is FileStorage's own (`data/framework/i18n/catalog.lock`), not a new mechanism;
+ *   (D) an `…Html` key is refused with an i18n message (its markup is developer territory,
+ *       TRANS-HTML-KEYS-001), a plain key still saves, a delete of an `…Html` entry stays allowed.
  *
  * Run: php tests/translation-catalog.php
  */
@@ -97,6 +99,32 @@ check('rename moves the key', $catalog->saveUiEntry('nav.start', ['de' => 'Start
 $catalog->deleteUiEntry('nav.start');
 check('delete removes it', !array_key_exists('nav.start', $storage->load('framework/i18n/de.json')));
 check('(C) the lock file is FileStorage\'s', is_file($base . '/data/framework/i18n/catalog.lock'));
+
+// ── (D) `…Html` keys are developer territory (TRANS-HTML-KEYS-001, ADR-056 addendum 2026-12-12) ──
+echo "(D) Html keys\n";
+// The refusal reads its text through the Translator; a stand-in answers with the key and its params.
+\Z77\Core\DI::getInstance()->set('Translator', new class {
+    public function t(string $key, array $params = [], ?string $language = null): string { return $key . ' ' . json_encode($params); }
+}, true);
+$refused = $catalog->saveUiEntry('member.welcomeHtml', ['de' => '<b>Hallo</b>', 'fr' => '<b>Salut</b>']);
+check('D1 a change to an …Html key is refused, with the i18n message naming the key',
+    count($refused) === 1 && str_starts_with($refused[0], 'shared.translation.htmlKeyRefused') && str_contains($refused[0], 'member.welcomeHtml'),
+    json_encode($refused));
+check('D2 …and nothing is written', !array_key_exists('member.welcomeHtml', $storage->load('framework/i18n/de.json'))
+    && !array_key_exists('member.welcomeHtml', $storage->load('framework/i18n/fr.json')));
+check('D3 a plain key still works', $catalog->saveUiEntry('member.welcome', ['de' => 'Hallo', 'fr' => 'Salut']) === []
+    && $storage->load('framework/i18n/de.json')['member.welcome'] === 'Hallo');
+check('D4 a rename onto an …Html key is refused, the plain key stays',
+    $catalog->saveUiEntry('member.welcomeHtml', ['de' => '<i>x</i>'], 'member.welcome') !== []
+    && ($storage->load('framework/i18n/de.json')['member.welcome'] ?? null) === 'Hallo'
+    && !array_key_exists('member.welcomeHtml', $storage->load('framework/i18n/de.json')));
+$de = $storage->load('framework/i18n/de.json');
+$de['member.introHtml'] = '<b>alt</b>';
+$storage->save('framework/i18n/de.json', $de);
+$catalog->deleteUiEntry('member.introHtml');
+check('D5 deleting a runtime …Html entry stays allowed (the package value comes back)',
+    !array_key_exists('member.introHtml', $storage->load('framework/i18n/de.json')));
+$catalog->deleteUiEntry('member.welcome');
 
 // ── (B) real parallel saves ──────────────────────────────────────────────────
 echo "(B) parallel\n";

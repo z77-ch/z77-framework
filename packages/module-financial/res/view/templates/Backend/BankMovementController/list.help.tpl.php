@@ -22,7 +22,7 @@ $from = isset($voucherFrom) ? AmountFormat::of($voucherFrom) . ' ' . $voucherFro
 <h3>Privat merken</h3>
 <p>Öffne eine Bewegung (Symbol links) und wähle <strong>Privat …</strong> — oder kreuze mehrere an und wähle über der Liste <strong>Privat …</strong>. z77 merkt sich dabei den <strong>Empfänger oder das Geschäft</strong>: alle Bewegungen desselben Geschäfts sind damit privat, auch die künftigen. Einmal «Privat» beim Lebensmittelladen genügt.</p>
 <p>Eine <strong>Rechnung geht vor</strong>: findet eine Lieferantenrechnung ihre Zahlung bei einem Geschäft, das du als privat gemerkt hast, ist diese Bewegung geschäftlich. Über der Liste steht dann ein roter Hinweis — mit «Entscheiden …» sagst du, ob das Geschäft künftig geprüft werden soll.</p>
-<p>Eine <strong>Sammelgutschrift von QR-Zahlungen</strong> auf dem Konto der Zahlungseingänge lässt sich nicht privat setzen: das sind Kundenzahlungen. Zugeordnet werden sie unter Debitoren › Zahlungseingänge mit «Bankabgleich …».</p>
+<p>Eine <strong>Sammelgutschrift von QR-Zahlungen</strong> auf dem Konto der Zahlungseingänge lässt sich weder privat setzen noch hier buchen: das sind Kundenzahlungen, die Debitoren verbucht. Zugeordnet werden sie unter Debitoren › Zahlungseingänge mit «Bankabgleich …».</p>
 <h3>Buchen</h3>
 <p>Für Bewegungen ohne Rechnung im Kreditorenjournal — Bankspesen, Zinsen, ein Einkauf mit Karte, ein Privatbezug: Bewegung öffnen, Gegenkonto wählen, <strong>Buchen</strong>. Die Einzelheiten stehen in der Hilfe des Fensters. Eine falsche Buchung nimmst du im selben Fenster mit «Buchung zurücknehmen» wieder zurück.</p>
 <p>Mit MWST-Code und ab <?= e($from) ?> braucht die Buchung einen <strong>Beleg</strong> (PDF oder Foto).</p>

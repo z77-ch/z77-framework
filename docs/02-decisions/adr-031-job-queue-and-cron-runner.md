@@ -177,3 +177,16 @@ fulfils a duty**, removing personal data on time. It deletes only this job's own
 leftovers under `data/dms/zips`, never a document, and the seeded schedule belongs to the operator like
 any other. `JobSchedules::seed()` creates the record on an existing installation's next pass.
 Rule: [`jobs.md`](../topics/jobs.md) JOBS-SCHED-001; the job: [`documents.md`](../topics/documents.md).
+
+## Addendum 2026-12-12 — a backup also takes the backup type's own lock (approved by the owner)
+
+Decision 5's per-job lock serialises a backup job with itself, and nothing else: `z77-backup`, the
+backend's «Jetzt sichern» and the safety backup in front of a restore call `BackupService::run()`
+directly, and all of them derived the same scratch and final file names from the type and the second
+(external review EXT-OPS-02). The coordination therefore moved INTO the service: `run()` takes a
+non-blocking `flock` on `<backupRoot>/.<type>.lock` in the shared backup root, whoever calls it. A
+backup job thus holds two locks — its job key (decision 5) and the backup type — and a manual run or a
+restore's safety backup that meets a running job of the same type is refused (`BackupRunningException`);
+the job fails with the message when it meets a manual run. The job lock is unchanged; the backup lock
+is the one that covers every entry point. Rule and reasoning: [`backup.md`](../topics/backup.md)
+BACKUP-LOCK-001.

@@ -35,8 +35,9 @@ use Z77\Shared\Money\AmountFormat;
  *     the language debtor gives the order's invoice); placeholders `{nummer}`, `{kunde}`, `{betrag}`
  *     (the stored total «CHF 1'234.50»), `{datum}` (the order date; the delivery note's «Lieferdatum»
  *     = «Leistung von», else today — as the PDF prints it), `{absender}`, `{anzeigename}`;
- *   - the ATTACHMENT is `order-pdf:<order id>@<kind>` ({@see OrderPdfAttachment}) — the PDF rendered
- *     at SEND time from the order as it then stands, never a stored file; the SOURCE is
+ *   - the ATTACHMENT is `order-pdf:<order id>@<kind>~v<version>` ({@see OrderPdfAttachment}) — the
+ *     PDF rendered at SEND time, never a stored file, and refused when the order was written since
+ *     the click (ORDER-MAIL-002: the recipient and body are the click's); the SOURCE is
  *     `<kind>:<order id>` (`quote:12`), how the outbox tells what went out for that document.
  *
  * Sending again is allowed — the confirmation says what went out before.

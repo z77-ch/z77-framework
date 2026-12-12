@@ -81,6 +81,7 @@ check('factor with ten decimals refused', throws(fn() => chf('1')->multiply('0.0
 check('denominator 0 refused', throws(fn() => chf('1')->multiplyByRatio(1, 0), \DivisionByZeroError::class));
 check('overflow refused, not a float', throws(fn() => Money::of(PHP_INT_MAX, 'CHF')->multiply(2), \OverflowException::class));
 check('overflow in add refused', throws(fn() => Money::of(PHP_INT_MAX, 'CHF')->add(Money::of(1, 'CHF')), \OverflowException::class));
+check('of(PHP_INT_MIN) refused (MONEY-INT-MIN-001), -PHP_INT_MAX still accepted', throws(fn() => Money::of(PHP_INT_MIN, 'CHF'), \OverflowException::class) && Money::of(-PHP_INT_MAX, 'CHF')->minor === -PHP_INT_MAX);
 
 echo "Allocation\n";
 $neg = chf('-100.00')->allocate([1, 1, 1]);

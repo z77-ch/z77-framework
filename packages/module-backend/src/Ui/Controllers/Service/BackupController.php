@@ -10,6 +10,7 @@ use Z77\Core\DI,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Backup\BackupRunningException,
     Z77\Shared\Backup\BackupService,
     Z77\Shared\Backup\BackupType
 ;
@@ -91,7 +92,12 @@ class BackupController extends BackendAbstractController
 
         try {
             $entry = $service->run($type, 'manual');
-        } catch (\RuntimeException $e) {
+        } catch (BackupRunningException) {
+            // BACKUP-LOCK-001: the cron, a job or another admin is writing this type right now.
+            return $this->fetchError('Es läuft bereits ein Backup dieses Typs — bitte warten, bis es fertig ist, und dann erneut sichern');
+        } catch (\RuntimeException | \InvalidArgumentException $e) {
+            // InvalidArgumentException: a connection value the mysql option file cannot carry
+            // (BACKUP-MYSQL-OPTIONS-001) — refused before any client runs.
             return $this->fetchError('Backup fehlgeschlagen: ' . $e->getMessage());
         }
 

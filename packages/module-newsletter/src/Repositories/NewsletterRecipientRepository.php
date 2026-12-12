@@ -142,6 +142,34 @@ class NewsletterRecipientRepository extends DoctrineRepository
         ) > 0;
     }
 
+    /**
+     * The QUEUED rows of one address across every newsletter — what an unsubscribe or «Adresse
+     * sperren» withdraws from the outbox (NEWSLETTER-UNSUB-CANCEL-001). The address is compared
+     * normalised (trimmed, lower case — the suppression list's key); never a test or an
+     * anonymised row, never a row without an outbox source.
+     *
+     * @param string|null $kind `marketing` = only advertising newsletters (an unsubscribe keeps
+     *                          service mail, decision 13); null = every kind (undeliverable)
+     * @return array<int, string> recipient id => outbox source of its current attempt
+     */
+    public function queuedSourcesOf(string $email, ?string $kind): array
+    {
+        $sql = 'SELECT r.id, r.outbox_source FROM ' . self::TABLE . ' r JOIN newsletter n ON n.id = r.newsletter_id'
+            . ' WHERE LOWER(r.email) = ? AND r.state = ? AND r.test_to = ? AND r.anonymized_at IS NULL AND r.outbox_source <> ?';
+        $params = [mb_strtolower(trim($email)), RecipientView::STATE_QUEUED, '', ''];
+        if ($kind !== null) {
+            $sql     .= ' AND n.kind = ?';
+            $params[] = $kind;
+        }
+
+        $out = [];
+        foreach ($this->connection()->fetchAllKeyValue($sql . ' ORDER BY r.id', $params) as $id => $source) {
+            $out[(int) $id] = (string) $source;
+        }
+
+        return $out;
+    }
+
     // ── transitions ──────────────────────────────────────────────────────
 
     /** `pending → queued` with the source of its outbox row. */

@@ -23,6 +23,7 @@ use Z77\Module\Newsletter\RecipientView;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
+use Z77\Module\Newsletter\Unsubscribe\QueuedMails;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Jobs\JobQueue;
 use Z77\Shared\Mail\Message;
@@ -272,6 +273,9 @@ final class NewsletterSending
      * «Adresse sperren» (S3): the address goes onto the suppression list as `undeliverable` (every
      * kind); an address that only unsubscribed is widened. `$origin` as the entity documents it:
      * `backend` for the operator's step, `newsletter:<id>` from a failed recipient of a send.
+     * After the write, the address's mails still waiting in the outbox — every kind, as
+     * `undeliverable` keeps every mail away — are withdrawn ({@see QueuedMails},
+     * NEWSLETTER-UNSUB-CANCEL-001).
      */
     public function blockAddress(string $email, string $origin = 'backend', ?\DateTimeImmutable $now = null): NewsletterSuppression
     {
@@ -291,6 +295,7 @@ final class NewsletterSending
         }
         $this->em->persist($row);
         $this->em->flush();
+        (new QueuedMails($this->em, $this->outbox))->withdraw($email, null, QueuedMails::BLOCKED);
 
         return $row;
     }

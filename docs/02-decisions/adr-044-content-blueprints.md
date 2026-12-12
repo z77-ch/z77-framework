@@ -262,6 +262,26 @@ framework's frontend without overrides (z77.ch) must move their pages into `over
 `topics/content.md` pending STARTER-Z77CH-001). The brand mark still defaults to «z77»
 (STARTER-BRAND-001, open).
 
+## Addendum 2026-12-12 — History keys are editor-only; variant previews stay shareable
+
+**Problem** (external review, challenge to ADR-044/045 in
+[05-rendering-escaping](../03-development/external-review/findings/05-rendering-escaping.md)). A
+version (ADR-045 §3) is an ordinary one-document variant, and the preview lookup accepted its key
+from anyone. The key is a timestamp (`v-YYYYMMDD-HHMMSS`), guessable, and the version keeps the old
+`active` flag: a page taken offline or a withdrawn text stayed readable for a visitor with
+`?preview=v-…`.
+
+**Decision (Peter, 2026-12-12).** `ContentPreview::key()` honours a version key
+(`ContentPreview::isVersionKey()`) only for a signed-in user with at least `editor`; for anyone else
+it is treated as absent. The page shows live, a withdrawn (inactive) page stays a 404, the preview
+bar and `localizedUrl()` carry nothing. Variant previews (`<name>-<6 hex>`) stay public: they are
+the client's look at a writer delivery before it goes live, shared by link. The gate sits in
+`key()`, the one place the parameter is read, so `PageContent`, the preview bar, the noindex head
+and `localizedUrl()` agree. → [`security.md`](../topics/security.md) CONTENT-VERSION-GATE-001.
+
+**Not done:** revocable, high-entropy share links for previews (the review's second suggestion) —
+a variant key's random tail stays the only protection, as before.
+
 ## Rejected Alternatives
 
 | Option | Why rejected |

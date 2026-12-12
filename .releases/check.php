@@ -77,6 +77,14 @@ if ($pattern !== '' && @preg_match('~' . $pattern . '~', '') === false) {
     $pattern = '';
 }
 $shared = array_map('strval', (array) ($target['shared'] ?? []));
+// RELEASES-PATHS-001: the validation deploy.php and switch.php enforce at load time.
+$pathErrors = array_merge(
+    releases_pathListErrors('shared', $target['shared'] ?? [], true),
+    releases_pathListErrors('release_dirs', $target['release_dirs'] ?? [], false)
+);
+foreach ($pathErrors as $pathError) {
+    $warn("target.json: $pathError — deploy.php and switch.php refuse this");
+}
 
 // --- rule 3: the link convention is recorded, and the root .htaccess fits it ---
 $linkTarget = $target['link_target'] ?? null;

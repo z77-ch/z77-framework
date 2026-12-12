@@ -1,6 +1,6 @@
 # geoip
 
-2026-11-14
+2026-12-12
 
 ## entry
 
@@ -100,8 +100,9 @@ run, scheduled) are the worked example.
 **What a run does, in order:** read `config/client/geoip.inc.php` → no key, say so
 and stop → database younger than `maxAgeDays`, say so and stop → not enough
 time left in this pass, return `again()` → download the `tar.gz` → walk the
-tar and take the single `.mmdb` → **open it with `MmdbReader`** → rename it
-over the target → delete every other `*.mmdb`.
+tar and take the single `.mmdb` → **open it with `MmdbReader`** → **look up two
+known public addresses in it (`PROBE_IPS` 8.8.8.8, 1.1.1.1 — each must answer a
+country)** → rename it over the target → delete every other `*.mmdb`.
 
 - ⚠️ **The integrity check is the reader, not a checksum.** Opening the
   candidate catches a truncated transfer, a gzip that is really an HTML error
@@ -173,6 +174,19 @@ installation without a key runs fine and simply answers no country.
   override and nothing can tell an intentional key from a leftover. A project
   carrying one has to re-enter its countries on Service → Formular-Protokoll;
   the leftover key should then be deleted so the next reader is not misled.
+- **GEOIP-DECODE-BOUND-001** — resolved 2026-12-12 (owner decision, external review 08
+  EXT-PUBLIC-03, [`findings/08`](../03-development/external-review/findings/08-mail-newsletter-public-forms.md)).
+  Don't assume a hostile or corrupt MMDB can only cost the «unknown» answer: maps, arrays and
+  pointers re-entered `MmdbReader::decode()` without a limit — a pointer to itself recursed until
+  the worker died, before `CountryLookup::of()` could fail open. Now `decode()` / `decodePointer()`
+  carry the depth (a pointer counts as a level) and throw a RuntimeException beyond 32
+  (`MAX_DEPTH`); a map or array announcing more than 4096 entries (`MAX_ENTRIES`) throws before
+  it loops; a record may decode at most 100'000 values (`MAX_VALUES`, the cumulative budget
+  against a map-of-pointers explosion the first two limits allow). `CountryLookup::of()` turns
+  each into null as before. `GeoIpUpdateJob::install()` probes two known addresses in a downloaded
+  file before it activates it — metadata that parses over a broken tree no longer replaces a
+  working database. Verified: `tests/form-geo-guard.php` section 14 (self-pointer, nesting 40,
+  a 16.8M-entry map → null, not run). The prerequisite stays control over the local file.
 - **GEOIP-004** (open, found 2026-11-14 in the doc audit): don't assume every surface that
   shows countries carries the attribution. The statistics report (`StatsController`,
   `Service/StatsController/_report.tpl.php`, table «Sprache und Land», also the client

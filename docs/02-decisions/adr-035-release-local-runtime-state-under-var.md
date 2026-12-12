@@ -1,6 +1,6 @@
 # ADR-035 — Release-local runtime state, and `lib/` becomes `var/`
 
-Date: 2026-09-01 · Status: accepted · Amends: [ADR-034](adr-034-disposable-runtime-state-under-lib.md)
+Date: 2026-09-01 · Status: accepted, amended 2026-12-12 (the APCu stamp, see the end) · Amends: [ADR-034](adr-034-disposable-runtime-state-under-lib.md)
 
 ## Context
 
@@ -54,9 +54,9 @@ survives a release switch.**
 ```
 releases/<name>/
     var/
-        cache/      RELEASE-LOCAL   rendered pages, apcu.stamp
+        cache/      RELEASE-LOCAL   rendered pages (apcu.stamp until 2026-12-12)
         state/      RELEASE-LOCAL   debug.flag, noindex.flag
-        lib/    ->  ../../../shared/var/lib      throttle counters
+        lib/    ->  ../../../shared/var/lib      throttle counters, apcu.stamp (since 2026-12-12)
 ```
 
 ADR-034's test is unchanged and still decides what may live under `var/` at
@@ -64,7 +64,7 @@ all. The new question is decided by the second level:
 
 | | may be deleted mid-flight | survives a release switch | location |
 |---|---|---|---|
-| Rendered pages, APCu stamp | yes | **no** — describes this release's code | `var/cache` |
+| Rendered pages (the APCu stamp until the amendment below) | yes | **no** — describes this release's code | `var/cache` |
 | Release switches (DEBUG, noindex) | yes | **no** — belongs to the door | `var/state` |
 | Throttle / lock-out windows | yes | **yes** — a switch must not free a locked account | `var/lib` |
 
@@ -140,7 +140,8 @@ project preference.
   `deploy.php` creates the link's parent directory before `ln -s`.
   `check.php` refuses `var`, `var/cache` and `var/state` as shared entries
   and warns when `var/lib` is missing from them.
-- **The APCu stamp becomes release-local, and that is an improvement.** Web
+- **The APCu stamp becomes release-local, and that is an improvement.**
+  *(Reversed by the amendment of 2026-12-12 below.)* Web
   and cron resolve the same `ABS_BASE_PATH` (both reach the release through
   a symlink, both end at `releases/<name>`), so CACHE-CLI-001 keeps working
   — while a cron running on the staging release stops wiping production's
@@ -164,3 +165,37 @@ project preference.
 | Move `logs/` to `var/log` (full FHS) | The form log lives there (`FormLog::DIR`) and holds submitted enquiries — records. Under `var/` it would be excluded from the full backup as part of the tree, silently. Doing it properly requires moving `FormLog` into `data/` first and migrating the existing `form-*.jsonl` in two installations; that is a separate change with its own risk, tracked in `topics/forms.md`. |
 | Exclude `var/log` individually from the backup instead | Breaks ADR-034's rule 1: the exclude list would name three members instead of one tree, and a `var/tmp` added tomorrow would be in every archive until someone remembers the list exists. That is the exact failure BACKUP-LIB-001 was. |
 | Make `cacheDir` configurable but validate it at boot | The framework cannot see `shared/` — it would have to compare `realpath()` against the release root on every request and then decide what to do with a violation. A log line per request is noise; an exception takes the site down. Removing the setting removes the question. |
+
+## Amendment 2026-12-12: the stamp follows the data, not the code
+
+Owner decision 2026-12-12, after the external review
+([`06-caching.md`](../03-development/external-review/findings/06-caching.md),
+challenge «ADR-035, release-local authorization caches»). Rule
+CACHE-STAMP-SHARED-001 in [`cache.md`](../topics/cache.md).
+
+**What was wrong.** The consequence «the APCu stamp becomes release-local, and
+that is an improvement» judged the stamp by the code it sat next to. But the
+stamp does not describe the code — it announces that the SHARED `data/`
+changed. Every release writes the same `data/`; each release has its own
+APCu pool (`md5(ABS_BASE_PATH)`). With the stamp in `var/cache`:
+
+- a write on the staging release (`next` — tested against the real shared
+  data) advanced only `next`'s stamp, and production's pool kept the old
+  navigation index, metadata or DMS ACL index for up to the TTL;
+- a cron that does not go through `current`, or runs on an older release,
+  did the same in the other direction;
+- a rollback bent `current` onto an older release whose pool was still warm —
+  filled before the writes that happened on the newer release.
+
+**Decision.** The stamp lives at `var/lib/apcu.stamp`, the shared branch.
+`CacheManager::setCacheDir()` derives it from the cache directory's sibling
+`var/lib` (one place) and creates that directory when it is missing; in the
+release layout `deploy.php` makes `var/lib` a link to `shared/var/lib`. The
+pools stay per release; one shared stamp makes every release's pool wipe on
+its next request after any release invalidated. Rendered pages, compiled
+PHP and the DEBUG / noindex switches stay release-local — they describe the
+code or the door.
+
+**Cost.** A cron on the staging release now wipes production's pool too.
+Intended: it changed production's data. The price is one cold pool per
+invalidation, the same as a backend write.

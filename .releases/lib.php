@@ -291,11 +291,134 @@ function releases_target(string $releasesDir): array
         fwrite(STDERR, "target.json: 'link_target' must be 'public' or 'release', got '{$t['link_target']}'\n");
         exit(1);
     }
+    // RELEASES-PATHS-001: the path lists are validated here, before anything is
+    // packed or a remote host is contacted — not merely quoted later.
+    $errors = array_merge(
+        releases_pathListErrors('shared', $t['shared'], true),
+        releases_pathListErrors('release_dirs', $t['release_dirs'] ?? [], false)
+    );
+    if ($errors !== []) {
+        fwrite(STDERR, "target.json: invalid path list entries — nothing was packed or sent:\n");
+        foreach ($errors as $error) {
+            fwrite(STDERR, "  - $error\n");
+        }
+        exit(1);
+    }
     $t['root']         = $root;
     $t['shared']       = array_map('strval', (array) $t['shared']);
     $t['release_dirs'] = array_map('strval', (array) ($t['release_dirs'] ?? []));
     $t['hosts']        = array_map('strval', (array) ($t['hosts'] ?? []));
     return $t;
+}
+
+/**
+ * Problems of one configured path list of `target.json` (RELEASES-PATHS-001).
+ * Every entry must be a plain relative path below the checkout resp. the
+ * release: forward slashes, no empty, `.` or `..` component (so no leading or
+ * trailing slash either), no absolute path, no drive letter, no backslash, no
+ * control character, no duplicate. For `shared` the names under `shared/`
+ * ({@see releases_sharedStoreName()}) must be distinct too — `media` and
+ * `public/media` would be one store.
+ *
+ * Pure: returns the messages, the caller decides (fatal in the loader, a
+ * warning in check.php).
+ *
+ * @return list<string>
+ */
+function releases_pathListErrors(string $key, mixed $entries, bool $sharedStores): array
+{
+    if (!is_array($entries)) {
+        return ["$key: must be a list of relative paths"];
+    }
+    $errors = [];
+    $seen   = [];
+    $stores = [];
+    foreach ($entries as $entry) {
+        if (!is_string($entry)) {
+            $errors[] = "$key: every entry must be a string, got " . get_debug_type($entry);
+            continue;
+        }
+        $shown = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($entry === '' || preg_match('/[\x00-\x1F\x7F]/', $entry) === 1) {
+            $errors[] = "$key: $shown is empty or contains a control character";
+            continue;
+        }
+        if (str_contains($entry, '\\')) {
+            $errors[] = "$key: $shown contains a backslash — use forward slashes";
+            continue;
+        }
+        if (str_starts_with($entry, '/') || preg_match('~^[A-Za-z]:~', $entry) === 1) {
+            $errors[] = "$key: $shown is absolute — entries are relative to the checkout / the release";
+            continue;
+        }
+        foreach (explode('/', $entry) as $component) {
+            if ($component === '' || $component === '.' || $component === '..') {
+                $errors[] = "$key: $shown has an empty, '.' or '..' component";
+                continue 2;
+            }
+        }
+        if (isset($seen[$entry])) {
+            $errors[] = "$key: $shown is listed twice";
+            continue;
+        }
+        $seen[$entry] = true;
+        if ($sharedStores) {
+            $store = releases_sharedStoreName($entry);
+            if (isset($stores[$store])) {
+                $errors[] = "$key: $shown and " . json_encode($stores[$store], JSON_UNESCAPED_SLASHES)
+                    . " both map to shared/$store";
+                continue;
+            }
+            $stores[$store] = $entry;
+        }
+    }
+
+    return $errors;
+}
+
+/**
+ * Why a release name is refused, or null (RELEASES-PATHS-001). Two tests, both
+ * must pass: a FIXED pattern in code — one directory name, starting with a
+ * letter or digit, at most 64 characters of `A-Z a-z 0-9 . _ -`, full match —
+ * which holds whatever `target.release_name` says, and the configured pattern
+ * as before (the project's naming convention).
+ */
+function releases_releaseNameError(string $release, string $configured): ?string
+{
+    if (preg_match('~^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$~D', $release) !== 1) {
+        return "release name '$release' is not a plain directory name (letters, digits, '.', '_', '-'; max 64; starting with a letter or digit)";
+    }
+    $match = @preg_match('~' . $configured . '~', $release);
+    if ($match === false) {
+        return "target.release_name '$configured' is not a valid regex";
+    }
+    if ($match !== 1) {
+        return "release name '$release' does not match target.release_name '$configured'";
+    }
+
+    return null;
+}
+
+/**
+ * True when $dir resolves to a directory inside $root — component-wise, both
+ * resolved, case-insensitive on Windows (RELEASES-PATHS-001: a `release_dirs`
+ * entry that is a link out of the checkout is not packed).
+ */
+function releases_isInside(string $dir, string $root): bool
+{
+    $real = realpath($dir);
+    $base = realpath($root);
+    if ($real === false || $base === false) {
+        return false;
+    }
+    $norm = static function (string $p): string {
+        $p = rtrim(str_replace('\\', '/', $p), '/');
+        return PHP_OS_FAMILY === 'Windows' ? strtolower($p) : $p;
+    };
+    $real = $norm($real);
+    $base = $norm($base);
+
+    return $real !== $base && str_starts_with($real, $base . '/');
 }
 
 /**
@@ -315,8 +438,9 @@ function releases_switchArgs(array $argv, array $target): array
         fwrite(STDERR, "door must be 'next' or 'current', got '$door'\n");
         exit(1);
     }
-    if (!preg_match('~' . $target['release_name'] . '~', $release) || str_contains($release, '/') || str_contains($release, '..')) {
-        fwrite(STDERR, "release name '$release' does not match target.release_name '{$target['release_name']}'\n");
+    $nameError = releases_releaseNameError($release, (string) $target['release_name']);
+    if ($nameError !== null) {
+        fwrite(STDERR, $nameError . "\n");
         exit(1);
     }
     return [$release, $door];

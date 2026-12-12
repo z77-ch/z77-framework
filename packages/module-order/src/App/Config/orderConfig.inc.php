@@ -57,8 +57,9 @@ return [
     // module-backend collects every module's `dashboard` list (`DashboardContributors`).
     'dashboard' => [\Z77\Module\Order\Dashboard\OrderDashboard::class],
 
-    // The order's PDFs as outbox attachments (owner 2026-11-13): `order-pdf:<id>@<kind>`, rendered at
-    // send time. Read only where module-mailing is installed (order only SUGGESTS it).
+    // The order's PDFs as outbox attachments (owner 2026-11-13): `order-pdf:<id>@<kind>~v<version>`,
+    // rendered at send time, refused when the order changed since (ORDER-MAIL-002). Read only where
+    // module-mailing is installed (order only SUGGESTS it).
     'mailAttachments' => [
         \Z77\Module\Order\Mail\OrderPdfAttachment::TYPE => \Z77\Module\Order\Mail\OrderPdfAttachment::class,
     ],

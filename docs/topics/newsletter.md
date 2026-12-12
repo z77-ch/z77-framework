@@ -1,6 +1,6 @@
 # newsletter
 
-2026-12-09
+2026-12-12
 
 ## entry
 
@@ -75,6 +75,8 @@ SOURCE=/packages/module-newsletter/src/Editing/NewsletterDrafts.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientTokens.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientResolver.php
 SOURCE=/packages/module-newsletter/src/Unsubscribe/Unsubscriptions.php
+SOURCE=/packages/module-newsletter/src/Unsubscribe/QueuedMails.php
+SOURCE=/packages/module-newsletter/src/Unsubscribe/SuppressionRetryVeto.php
 SOURCE=/packages/module-newsletter/src/Ui/Controllers/Main/UnsubscribeController.php
 SOURCE=/packages/module-newsletter/src/Ui/Config/layoutConfig.inc.php
 SOURCE=/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php
@@ -119,7 +121,7 @@ SOURCE=/docs/03-development/newsletter-sources-bauplan.md
 - **The Art** (`newsletter.basis`, select «Art» on tab «Empfänger», every source): `opt_in` «Werbung mit Einwilligung», `customer` «Werbung an Kunden», `service` «Mitteilung (keine Werbung)». `kind` is derived (`opt_in` / `customer` → `marketing`, `service` → `service`) and means only «advertising or not».
 - **Candidate basis** (`RecipientCandidate::$basis`, contract v1.1): `opt_in` | `customer` | `none`; `null` = mapping of the source's `kind()` (`marketing` → `opt_in`, `service` → `none`). Contacts: recorded consent → `opt_in`, else a `ListsContacts` role with `provesCustomer()` (active debtor OR creditor profile) → `customer`, else `none`. Members: always `none`.
 - **The rank rule** (`Mail\Exclusions::apply()`): candidate `none` 0 < `customer` 1 < `opt_in` 2; the Art needs 2 / 1 / 0; below → «keine Einwilligung» (`opt_in`) or «keine Kundenbeziehung» (`customer`). One reason per candidate, precedence: source's own `excludedReason` (final) → «manuell ausgeschlossen» → suppression → basis. Excluded candidates stay visible with their reason.
-- **Suppression (Q5):** `undeliverable` keeps every mail away; `unsubscribed` keeps both advertising Arten away, never a `service` mail. One refusal per address for all advertising; a later consent on a contact does not lift it. The suppression is re-checked per recipient when the job renders; the basis is not (it is part of the frozen list).
+- **Suppression (Q5):** `undeliverable` keeps every mail away; `unsubscribed` keeps both advertising Arten away, never a `service` mail. One refusal per address for all advertising; a later consent on a contact does not lift it. The suppression is re-checked per recipient when the job renders; the basis is not (it is part of the frozen list). A mail already QUEUED in the outbox is withdrawn when its address is suppressed (ADR-062 addendum 2026-12-12, `Unsubscribe\QueuedMails`): an unsubscribe cancels the address's waiting marketing rows, «Adresse sperren» every row; the recipient settles `failed` «Abgemeldet — nicht gesendet.» / «Adresse gesperrt — nicht gesendet.». A manual «Erneut senden» of a failed newsletter mail in the outbox asks the suppression again (`SuppressionRetryVeto`, declared in `newsletterConfig` → `outboxRetryVetoes`, mailing.md MAILING-RETRY-VETO-001).
 - **The new draft's Art:** the source's `kind()` mapping (`marketing` → `opt_in`, `service` → `service`); a copy keeps the original's; a source change without fitting fields resets to the new default; `draft()`: explicit `$basis` > copied > source default.
 - **Seven built-in blocks** (`newsletterBlocks`): `heading`, `text`, `image`, `image-text`, `columns` («Spalten»: two fixed 258 px cells, side by side on every client, no stacking, no third column), `button`, `divider`. Each renders an HTML and a text half with the same number of URLs (`URI_COUNT_ODD`).
 - **Placeholders** (`Z77\Shared\Mail\Placeholders`, shared with document mails): replaced after render in ONE pass, known names only; an unknown name blocks the send naming the block; an empty value is a counted warning; a placeholder in a URL field is refused.
@@ -149,6 +151,7 @@ job `newsletter` (every:1m) per sending newsletter:
   → closes at links_until
 ```
 
+- Unsubscribe (page, one-click, backend «Abmelden …») → suppression committed → `QueuedMails::withdraw(e-mail, marketing)`: waiting outbox rows of the address's queued marketing recipients cancelled, recipient `failed` «Abgemeldet — nicht gesendet.» (a row the outbox already picked up is not caught). «Adresse sperren» → the same for every Art, «Adresse gesperrt — nicht gesendet.».
 - «Versand abbrechen»: waiting outbox rows cancelled, not-yet-queued recipients `failed` «Versand abgebrochen — nicht gesendet.», newsletter `sent`; «Versand fortsetzen» takes exactly those up again (same content).
 - `close()`: idempotent, cancels waiting mails («Newsletter abgeschlossen — nicht gesendet.»), `closed` event; a scheduled one closes unsent; a draft refuses.
 - «Erneut senden» (also to a corrected address) and «Adresse sperren» (S3) from a failed recipient.
@@ -188,6 +191,7 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## known issues
 
+- **NEWSLETTER-UNSUB-CANCEL-001** — resolved 2026-12-12 (owner decision, external review 08 EXT-PUBLIC-01, [`findings/08`](../03-development/external-review/findings/08-mail-newsletter-public-forms.md); ADR-062 addendum 2026-12-12). Don't assume an unsubscribe stops only the NEXT newsletter: the suppression was checked when the job rendered, so mail already queued in the outbox (paced, retried after a temporary error, or put back by «Erneut senden») still went out after the click. Now `Unsubscriptions` / `SubscriberList` (after the commit) and `NewsletterSending::blockAddress()` call `QueuedMails::withdraw()`: `OutboxService::cancelWaiting()` of the sources from `NewsletterRecipientRepository::queuedSourcesOf()`, then each recipient whose last delivery is cancelled settles `failed` with the reason (in one transaction; the job's settle keeps it, «Versand fortsetzen» does not take it up). A manual retry of a failed newsletter mail is refused with «Nicht erneut gesendet: «…» steht auf der Sperrliste des Newsletters (…).» (`SuppressionRetryVeto`). Don't assume a mail the outbox worker already holds (`sending`) is stopped — it goes out; and a withdrawal that fails after the committed unsubscribe leaves the suppression in place (the job re-check still holds). Verified: `tests/module-newsletter.php` section UC, `tests/module-mailing.php` section U (not run).
 - **NEWSLETTER-SELECT-001** — built 2026-12-09 (owner: the «Senden» switch is a selection for the send → the shared selection checkbox, «Alle auswählen» in one request; `## screens`). Don't assume «Alle auswählen» acts on the page only: it acts on every page of the list as SEARCHED (a column search narrows it; the help says so). Don't assume it changes a locked recipient (unsubscribed, blocked, the source's own reason, the Art) — never. Don't assume the head's state counts rows hidden by a column search — it counts the searched list (this page plus `data-check-all-more`). Don't assume it works while the fields are unsaved or in a new window — disabled, like the rows. Not seen in a browser yet (`## pending`).
 - **NEWSLETTER-NEW-001** — resolved 2026-12-08 (owner: «wenn ich +neuer newsletter klicke dann wird sofort ein newsletter angelegt obwohl ich noch gar nicht speichern geklickt habe» → «ja, Weg 1 starten»): a new newsletter is written only on its first «Speichern» (mental model, screens; ADR-062 addendum 2026-12-08 (2)). Don't assume a new window has an id: it has a key `new-<hex>`, the tab «Empfänger» loads by `recipients?new=<key>&from=…`. Don't assume the preview of an unsaved copy shows its photos — the blocks with a picture wait for the save. Don't assume a refused first «Speichern» left a draft behind — it writes nothing. Not seen in a browser yet (the demo has no module-newsletter): the manual check on z77.ch is in `## pending`.
 - **NEWSLETTER-SENDER-001** — resolved 2026-12-07 (owner): the send dialog and the test mail dialog offer «Senden als» (the debtor documents' shared picker); the click's identity is stored with the send and signs every mail. Don't assume a newsletter sent or scheduled BEFORE this release carries one — those keep what was stored then — usually nothing, i.e. the account's own name —, also for «Erneut senden» / «Versand fortsetzen». Don't assume a draft's `sender_*` columns mean anything: a copy no longer carries them, only the send writes them.

@@ -1,6 +1,6 @@
 # ADR-039 — The Doctrine driver: own package, reached through `UnifiedEntityManager`
 
-**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-08 (owner decisions on deploy, extendable entities, project migrations and `setup`, below)
+**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-08 (owner decisions on deploy, extendable entities, project migrations and `setup`, below); addendum 2026-12-12 (the lock order across modules precised, below)
 **Date:** 2026-09-21
 
 ---
@@ -112,7 +112,7 @@ How the code works today, and what this ADR builds on: `RepositoryInterface` car
       be written again.
     - **No retry, no sleep, no persister class.** A double trigger is solved by idempotency (plan §4b,
       §7). A deadlock surfaces as an error; the fix is lock order — `NumberRange` is always locked
-      first.
+      first (inside the ledger; across modules see the addendum 2026-12-12).
     - Inside the unit of work, only Doctrine writes are atomic. A File write in it happens at once and
       is **not** rolled back (see 9).
     - A single `flush()` is one Doctrine transaction and needs no port. The port is for DBAL SQL and
@@ -347,3 +347,20 @@ keyword since MariaDB 12.3, a fresh install failed there. Accepted by the owner 
 internal to the bank screens and the window between `migrate` and the release switch is seconds —
 a camt.053 import in exactly that window fails with a column error and can simply be repeated.
 The rule itself stands; this is no precedent for tables other modules or projects read.
+
+## Addendum 2026-12-12 — the lock order across modules (owner)
+
+The external review ([`07-finance-posting.md`](../03-development/external-review/findings/07-finance-posting.md),
+challenge «ADR-039, advertised lock order») read «`NumberRange` is always locked first» (decision
+10 above) as a rule for every unit of work, while the modules lock their own rows before they enter
+the ledger. The statement is precised; nothing is rebuilt:
+
+**Inside the ledger the number range is locked first** (`LedgerService::post()` / `reverse()`: range
+→ accounts → year → period → `vat_return`, [`financial.md`](../topics/financial.md) «Lock order as
+built»). **A module locks its own ranges and rows before it enters the ledger and draws the journal
+range last** — debtor's lock order (its `document.YYMM` ranges, profiles, the bank message, the
+invoices, then `journal-entry.*`, [`debtor.md`](../topics/debtor.md) «Lock order of the module»), the
+bank's direct posting (the movement row through `BankLinkService::link()`, then the ledger), and
+creditor's cross-year reverse-charge correction (the old entry retracted, then the new number
+drawn). The static trace of the review found no closed wait cycle across these flows; a database
+harness proving it is not part of this addendum.

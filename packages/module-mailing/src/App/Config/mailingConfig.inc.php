@@ -63,6 +63,11 @@ return [
     // debtor: 'invoice-pdf' => InvoicePdfAttachment::class. None of our own.
     'mailAttachments' => [],
 
+    // Retry vetoes, source prefix => class (MAILING-RETRY-VETO-001) — a module that must
+    // re-check something before «Erneut senden» of a failed mail it queued registers here in
+    // THEIR config (`outboxRetryVetoes`), e.g. newsletter: 'newsletter' => SuppressionRetryVeto::class.
+    'outboxRetryVetoes' => [],
+
     // The backend dashboard (ADR-052): failed mails, mails waiting too long.
     'dashboard' => [\Z77\Module\Mailing\Dashboard\MailingDashboard::class],
 

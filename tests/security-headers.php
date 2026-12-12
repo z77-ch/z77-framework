@@ -248,6 +248,12 @@ check('D10 a stateful Fetch GET JSON under session.cache_limiter=public: JSON, a
     json_decode($json[2], true) !== null && $sidOf($json) !== '' && str_contains($jsonCc, 'no-store') && !str_contains($jsonCc, 'public'),
     $json[0] . ' ' . $jsonCc . ' ' . substr($json[2], 0, 120));
 
+// PAGE-CACHE-TOKEN-001 (EXT-CACHE-05): a MISS render that carries the session's CSRF token (a
+// public form mounted on a cacheable action) is not stored. By source: the comparison comes
+// before the write.
+check('D11 tryStore() compares the session CSRF token with the HTML before page()->set() (PAGE-CACHE-TOKEN-001, by source)',
+    (bool) preg_match('/function tryStore\(.*?getCsrfService\(\)->getToken\(\).*?str_contains\(\$response->getHtml\(\), \$token\).*?page\(\)->set\(/s', $src));
+
 // An uncaught error, the path that drops the half page.
 $src = (string) file_get_contents($root . '/packages/kernel/core/src/Exception/ExceptionHandler.php');
 check('every HTML error branch sends the set', substr_count($src, 'SecurityHeaders::send()') === 4 && substr_count($src, "header('Content-Type: text/html; charset=utf-8');") === 4);

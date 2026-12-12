@@ -55,7 +55,9 @@ out, hammer the SMTP server and leave no record of what went out or failed.
    `mailAttachments` (type => class), or a project through the extension file
    `App/Config/mailAttachmentsConfig.inc.php` — the registry pattern of `dashboard` /
    `openWorkChecks`. `accepts(id)` is asked at queue time, `resolve(id): Attachment` at send time;
-   a throw there is a retry. A type declared by two classes is refused.
+   a throw there is a retry. A type declared by two classes is refused. (Addendum 2026-12-12: a
+   live-rendered document carries the version of its source in the reference and refuses at send
+   time when the source changed — see the addendum at the end.)
 8. **Settings at ONE place:** module config `outbox` (`batchSize` 10, `pauseSeconds` 60,
    `maxAttempts` 3, `retryMinutes` [5, 15, 60]); a project records only its deviation in
    `override/z77/module/mailing/src/App/Config/outboxConfig.inc.php`, merged key by key.
@@ -183,3 +185,22 @@ one batch per runner pass.
 
 Rejected: a fixed pause after the last sent mail (also delays a lone invoice by up to `pauseSeconds`);
 a `notBefore` computed by every caller (each caller would have to know the window).
+
+## Addendum 2026-12-12 — a live-rendered attachment is bound to its source's version (owner)
+
+External review 08 (challenge to decision 7 / ORDER-MAIL-001,
+`docs/03-development/external-review/findings/08-mail-newsletter-public-forms.md`): the order's PDFs
+(`order-pdf:<id>@<kind>`) are rendered at SEND time from the order as it then stands, while the
+recipient and the body are taken at the click. An order changed between queueing and sending — another
+customer, another billing address or e-mail — sent the NEW document to the OLD recipient. Owner decision
+2026-12-12 (ORDER-MAIL-002):
+
+1. **The reference carries the source's version:** `order-pdf:12@quote~v7` — the order's optimistic-lock
+   version at the click (`OrderPdfAttachment::reference()`; every write of an order moves it).
+2. **`resolve()` refuses a changed source:** when the order's version differs, the provider throws
+   «Order changed after queuing — send again (…)». Decision 7's contract applies unchanged: the outbox
+   records it as `last_error`, retries, and after `maxAttempts` the mail is `failed`. The operator sends
+   the document again from the order window (a new reference, the current recipient).
+3. **Old rows:** a reference without a version (queued before this release) resolves as before (live).
+4. **Revision-bound attachments are untouched:** the invoice's `invoice-pdf:<id>@<revision>` already reads
+   the archived bytes of that revision (ADR-054 decision 21).

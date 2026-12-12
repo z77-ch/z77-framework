@@ -21,6 +21,9 @@
  *     gets `-2`; a first save archives nothing; restore() of a version makes it
  *     live again (archiving the current live copy first) and removes it;
  *     saving a variant writes no version; versions are recognised by key only;
+ *   - the version gate (V1–V7, ADR-044 addendum 2026-12-12): `?preview=v-…` counts
+ *     only for a signed-in editor or higher — a guest sees live, a withdrawn page
+ *     stays a 404; a variant preview stays public;
  *   - the group and the place (G1–G7, owner 2026-12-09 / 2026-12-10, board
  *     «Inhalte-Karten» K13, K15): the CONTENT's, one ContentGroup record per slug for
  *     every language, no field of the document — a variant shares it, a restore or
@@ -368,6 +371,44 @@ check('restore refuses an ordinary variant', $threw !== '', $threw);
 $pub = $svc->publish('v-20260922-143000-2', 'dora', new DateTimeImmutable('2026-09-23 12:00:00'));
 check('publish of a version run restores all its documents', $repo->findBySlug('home', 'de')->getTitle() === 'Home alt'
     && $repo->findBySlug('home', 'fr')->getTitle() === 'Accueil alt' && $pub['archive'] === 'v-20260923-120000', $pub['archive']);
+
+// ── The version gate (ADR-044 addendum 2026-12-12, CONTENT-VERSION-GATE-001) ──
+// A history key (v-…) is honoured only for a signed-in editor or higher; for anyone else
+// ContentPreview::key() treats it as absent. Variant previews stay public.
+echo "Version gate\n";
+$gate = new class {
+    public \Z77\Shared\Auth\AuthUser $user;
+    public function getCurrentUser(): \Z77\Shared\Auth\AuthUser { return $this->user; }
+};
+$gate->user = new \Z77\Shared\Auth\AuthUser();   // a guest
+\Z77\Core\DI::getInstance()->set('AuthService', $gate, true);
+\Z77\Core\DI::getInstance()->set('I18n', new class {
+    public function getDefaultLanguage(): string { return 'de'; }
+}, true);
+$store->persistAll([
+    doc('preise', 'de', '', 'Preise neu'), doc('preise', 'de', 'v-20261201-100000', 'Preise alt'),
+    doc('preise', 'de', 'herbst-c3', 'Preise Herbst'),
+    doc('angebot', 'de', '', 'Angebot zurückgezogen', false), doc('angebot', 'de', 'v-20261201-100000', 'Angebot alt'),
+]);
+$contents = new \Z77\Shared\Services\ContentService($repo, new \Z77\Shared\Content\ContentRenderer(
+    new \Z77\Shared\Content\BlockRegistry(new \Z77\Shared\Content\InlineMarkdown())
+));
+// What a page shows: PageContent::find() hands ContentPreview::key() to the service.
+$shown = static fn(string $slug): ?string => $contents->find($slug, 'de', ContentPreview::key())?->getTitle();
+
+$_GET = ['preview' => 'v-20261201-100000'];
+check('V1 guest with ?preview=v-…: the version key counts as absent', ContentPreview::key() === null, (string) ContentPreview::key());
+check('V2 guest sees the live text', $shown('preise') === 'Preise neu', (string) $shown('preise'));
+check('V3 guest gets nothing for a withdrawn (inactive) page — a 404, not the archived version', $shown('angebot') === null, (string) $shown('angebot'));
+$_GET = ['preview' => 'herbst-c3'];
+check('V4 a variant preview stays public (guest)', ContentPreview::key() === 'herbst-c3' && $shown('preise') === 'Preise Herbst');
+$gate->user = new \Z77\Shared\Auth\AuthUser(['id' => 7, 'user_name' => 'eva', 'roles' => [\Z77\Core\Config\AuthRole::EDITOR]]);
+$_GET = ['preview' => 'v-20261201-100000'];
+check('V5 editor: the version key counts', ContentPreview::key() === 'v-20261201-100000');
+check('V6 editor sees the version — also of a withdrawn page', $shown('preise') === 'Preise alt' && $shown('angebot') === 'Angebot alt');
+$gate->user = new \Z77\Shared\Auth\AuthUser(['id' => 8, 'user_name' => 'mia', 'roles' => [\Z77\Core\Config\AuthRole::MEMBER]]);
+check('V7 signed in below editor (a member): the version key counts as absent again', ContentPreview::key() === null);
+$_GET = [];
 
 // ── The group (Webseiten › Inhalte, owner 2026-12-09 — board «Inhalte» variant B) ──
 // The group is the CONTENT's: one ContentGroup record per slug, the same for every language and

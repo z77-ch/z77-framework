@@ -1327,6 +1327,36 @@ check('C9b a movement another module CLAIMS (`bankMovementClaims`, owner 2026-11
     && $stand('C-12') === $claimBefore && $badClaim instanceof \RuntimeException && (new \Z77\Module\Financial\Bank\BankMovementClaims())->claimOn($wire()->getRepository(BankMovement::class)->find($mvId('C-12')), $wire()) === null,
     json_encode([$claimed?->getMessage(), $claimedMany, $claimBefore], JSON_UNESCAPED_UNICODE));
 
+// BANK-POST-CLAIM-001 (external review EXT-FIN-01, owner 2026-12-12): a claimed movement is not booked directly either.
+$claimBooks   = static fn(): array => [$count('journal_entry'), $count('bank_posting'), $count('bank_link'), $count('bank_pattern'), (string) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'journal-entry.2026'")];
+$claimBooked  = $claimBooks();
+$claimedPost  = caught(fn() => (new BankPostingService($wire(), 'tester', null, new \Z77\Module\Financial\Bank\BankMovementClaims([HarnessBankClaim::class])))->post($mvId('C-12'), '3200', null), BankRefusedException::class);
+check('C9c «Geschäftlich buchen …» on a CLAIMED movement (ADR-061 decision 12 — the module\'s own path books that money): refused under the movement lock with the module\'s sentence (claimed) — no bank_posting row, no journal entry, no link, no pattern, no number drawn; the state unchanged',
+    $claimedPost?->reason === BankRefusedException::CLAIMED && $claimedPost->getMessage() === 'Die Gutschrift gehört dem Testmodul — nicht privat.'
+    && $claimBooks() === $claimBooked && $count('bank_posting', 'movement_id = ' . $mvId('C-12')) === 0 && $stand('C-12') === $claimBefore,
+    json_encode([$claimedPost?->getMessage(), $claimBooks(), $claimBooked], JSON_UNESCAPED_UNICODE));
+
+// BANK-POST-CLAIM-001 follow-up (owner 2026-12-12): the window of a claimed movement offers neither «Buchen» nor «Privat …».
+$claimHost = fn() => new class {
+    use BankScreenHostDouble;
+    use \Z77\Module\Financial\Ui\BankMovementControllerTrait { editAction as public; }
+    private function bankMovementStates(): \Z77\Module\Financial\Bank\BankMovementStates { return new \Z77\Module\Financial\Bank\BankMovementStates($this->em(), 'tester', new \Z77\Module\Financial\Bank\BankMovementClaims([HarnessBankClaim::class])); }
+    private function bankPostings(): \Z77\Module\Financial\Bank\BankPostingService { return new \Z77\Module\Financial\Bank\BankPostingService($this->em(), 'tester', null, new \Z77\Module\Financial\Bank\BankMovementClaims([HarnessBankClaim::class])); }
+};
+$useRequest(['id' => (string) $mvId('C-12')], null, true);
+$host = $movementHost();
+$host->editAction();
+$freeWindow = $render('Backend/BankMovementController/edit', $host->context);
+$useRequest(['id' => (string) $mvId('C-12')], null, true);
+$host = $claimHost();
+$host->editAction();
+$claimWindow = $render('Backend/BankMovementController/edit', $host->context);
+check('C9d the WINDOW of a CLAIMED movement (mixed account, «zu prüfen»): no «Buchen», no «Privat …» (no link to confirm-private), no booking form — the module\'s sentence as a state line; the same movement unclaimed offers «Buchen» and «Privat …»',
+    $claimBefore === ['review'] && str_contains($freeWindow, '>Buchen</button>') && str_contains($freeWindow, 'confirm-private?mv[]=' . $mvId('C-12') . '" data-window-link data-movement-private>Privat …</a>') && !str_contains($freeWindow, 'data-movement-claim')
+    && str_contains($claimWindow, 'data-movement-claim>Die Gutschrift gehört dem Testmodul — nicht privat.</div>') && !str_contains($claimWindow, '>Buchen</button>')
+    && !str_contains($claimWindow, 'data-movement-private') && !str_contains($claimWindow, 'confirm-private') && !str_contains($claimWindow, 'name="contra"'),
+    $claimWindow);
+
 // ── a document beats a pattern (decisions 7, 8) ──
 $inUnit(static fn($em) => $linksOf($em)->link($mvId('C-11'), 'creditor', 'creditor:77', 'Rechnung 77 · Garage Beispiel AG', 'proposal'));
 $em        = $wire();

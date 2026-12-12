@@ -17,7 +17,9 @@
  *   - PageEditing (the ONE decision PageContent and AbstractFrontendController
  *     both read): markers only for editor-and-up on a full page WITH the switch
  *     «Seite bearbeiten» on for that view area — off is the default, also for
- *     an admin; the preference round-trips through UserPreferences.
+ *     an admin; the preference round-trips through UserPreferences;
+ *   - content-edit.js opens only the slot editor of the page's own origin
+ *     (source fence, CE-FRAME-ORIGIN-001).
  *
  * Run: php tests/content-page-editor.php
  * No DI: the classes are required through a PSR-4 map of this checkout.
@@ -125,6 +127,16 @@ echo "slotEditorUrl\n";
 $url = ContentView::slotEditorUrl('a b', 'de', '', 'x&y', null);
 parse_str((string)parse_url($url, PHP_URL_QUERY), $q);
 check('special characters survive the round trip', $q['slug'] === 'a b' && $q['slot'] === 'x&y' && !isset($q['preview']), $url);
+
+// CE-FRAME-ORIGIN-001 (owner 2026-12-12): content-edit.js takes a marker only when its address is
+// the slot editor of the page's own origin — a source fence (the browser behaviour needs a browser).
+echo "content-edit.js — the frame loads only the slot editor\n";
+$script = (string)file_get_contents(__DIR__ . '/../packages/module-frontend/res/assets/js/content-edit.js');
+check('the script mirrors ContentView::SLOT_EDITOR', str_contains($script, "var SLOT_EDITOR = '" . ContentView::SLOT_EDITOR . "';"));
+check('a marker URL is parsed against the page and must keep its origin AND the slot path',
+    str_contains($script, 'new URL(value, window.location.href)')
+    && str_contains($script, 'u.origin === window.location.origin && u.pathname === SLOT_EDITOR'));
+check('init takes the marker only through that check', str_contains($script, "editorUrl(el.getAttribute('data-content-edit') || '')"));
 
 echo "PageEditing — the switch «Seite bearbeiten»\n";
 $editor = new AuthUser(['id' => 2, 'user_name' => 'anna', 'roles' => [AuthRole::EDITOR]]);

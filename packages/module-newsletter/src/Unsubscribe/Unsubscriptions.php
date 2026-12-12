@@ -10,6 +10,7 @@ use Z77\Module\Newsletter\NewsletterListeners;
 use Z77\Module\Newsletter\RecipientAccess;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
+use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Tokens\RecipientResolver;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
@@ -26,6 +27,10 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *   - otherwise, in ONE unit of work: the suppression row `unsubscribed` with origin
  *     `newsletter:<id>` (an address on the list already keeps its row — `undeliverable` is the
  *     wider reason) and the address's ACTIVE subscriber row → `unsubscribed`;
+ *   - after the commit, the address's mails still WAITING in the outbox for an advertising
+ *     newsletter are cancelled and their recipients settled «Abgemeldet — nicht gesendet.»
+ *     ({@see QueuedMails}, NEWSLETTER-UNSUB-CANCEL-001) — the job's re-check before rendering
+ *     cannot reach a mail that is already queued; idempotent, so it runs on every real POST;
  *   - something changed → the `unsubscribed` event AFTER the commit → {@see DONE}; nothing
  *     changed → {@see ALREADY}, no event. So it is idempotent: a repeated POST, a mail client's
  *     one-click after the button, two at the same moment — one event.
@@ -48,6 +53,7 @@ final class Unsubscriptions
         private UnifiedEntityManager $em,
         private RecipientResolver $resolver,
         private NewsletterListeners $listeners,
+        private ?QueuedMails $queued = null,
     ) {
     }
 
@@ -55,7 +61,7 @@ final class Unsubscriptions
     {
         $em = DI::getUnifiedEntityManager();
 
-        return new self($em, new RecipientResolver($em), NewsletterListeners::fromModules(DI::getModuleManager()));
+        return new self($em, new RecipientResolver($em), NewsletterListeners::fromModules(DI::getModuleManager()), QueuedMails::create());
     }
 
     /** What the link opens — an `unsubscribe` or a `test` token; null = unknown. */
@@ -90,6 +96,7 @@ final class Unsubscriptions
 
             return $added || $left;
         });
+        ($this->queued ??= QueuedMails::create())->withdraw($email, RecipientSource::MARKETING, QueuedMails::UNSUBSCRIBED);
         if (!$changed) {
             return self::ALREADY;
         }

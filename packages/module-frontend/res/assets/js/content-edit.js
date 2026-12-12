@@ -25,7 +25,8 @@
  *     `post-message`) and this page reloads — what you then see is what the
  *     server renders from the stored document.
  *   Messages are accepted only from this page's own origin AND from the open
- *   iframe's window.
+ *   iframe's window. A marker is taken only when its address is the slot
+ *   editor (SLOT_EDITOR) on this page's own origin — the frame loads nothing else.
  *
  * Stacking (2026-09-22): the pencils sit in TWO fixed layers, both below the
  * admin overlay (z-index 2147483000 — its panel covers them):
@@ -49,6 +50,10 @@
 
     var MSG_SAVED = 'z77:content-saved';
     var MSG_CLOSE = 'z77:content-edit-close';
+
+    /* The slot editor route — mirrors ContentView::SLOT_EDITOR (kernel/shared); change both
+     * together. Only that page of this origin opens in the frame (CE-FRAME-ORIGIN-001). */
+    var SLOT_EDITOR = '/backend/content/content/slot';
 
     var CSS = ''
         + '.z77-ce-layer{position:fixed;top:0;left:0;width:0;height:0;z-index:var(--z77-ce-z,2147482999)}'
@@ -252,6 +257,15 @@
         }
     }
 
+    /* The marker's address as the frame may load it, or null: this page's origin and the
+     * slot editor's path only (EXT-RENDER-04). A marker from project HTML or imported markup
+     * that names anything else — another host, `javascript:`, another route — gets no pencil. */
+    function editorUrl(value) {
+        var u;
+        try { u = new URL(value, window.location.href); } catch (e) { return null; }
+        return u.origin === window.location.origin && u.pathname === SLOT_EDITOR ? u.href : null;
+    }
+
     /* «<label> bearbeiten» — the accessible name of a pencil and its dialog. */
     function name(label) {
         return (label || 'Abschnitt') + ' bearbeiten';
@@ -272,7 +286,7 @@
         fixedLayer.appendChild(frame);
 
         Array.prototype.forEach.call(marked, function (el) {
-            var url   = el.getAttribute('data-content-edit');
+            var url   = editorUrl(el.getAttribute('data-content-edit') || '');
             var label = el.getAttribute('data-content-edit-label') || '';
             if (!url) return;
 

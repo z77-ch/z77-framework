@@ -106,7 +106,7 @@ lists «Debitoren» and «Rechnungen › Verbucht» (DEBTOR-PAID-001).
 | `contactRoles` | the role «Debitor» in the contact editor |
 | `dashboard` | `DebtorDashboard` — overdue invoices, due notices, unbooked bank credits, drafts, the unposted (or blocked) journal, no payment target with an IBAN |
 | `bankEntryOwners` | `DebtorBankEntryOwner` — financial's bank check asks which posting belongs to which linked camt.054 entry |
-| `bankMovementClaims` | `CollectiveCreditBankClaim` — debtor claims the QR collective credit on a payment target's bank account: it is linked through «Bankabgleich …» and cannot be set «Privat» |
+| `bankMovementClaims` | `CollectiveCreditBankClaim` — debtor claims the QR collective credit on a payment target's bank account: it is linked through «Bankabgleich …» and cannot be set «Privat» nor booked with «Geschäftlich buchen …» |
 | `mailAttachments`, `documentMails` | `invoice-pdf`, `dunning-pdf`; the mail kinds «Rechnung», «Rechnung (ersetzt eine frühere)», «Gutschrift», «Mahnung» (texts editable under Service › E-Mail › Beleg-Mails) |
 
 A source that is its own draft (module-order) uses `InvoicingService::preview()`,

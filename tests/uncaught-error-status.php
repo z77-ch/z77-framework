@@ -25,7 +25,10 @@
  *   - a real fatal with `display_errors` off gets the same generic body as
  *     the exception path, without the half-rendered page;
  *   - TemplateRenderer closes every buffer down to the level it found when a
- *     template throws — its own and any the template opened.
+ *     template throws — its own and any the template opened;
+ *   - the JSON error answer in DEBUG carries the trace WITHOUT the frames'
+ *     arguments — a password handed to a function never leaves in a response
+ *     (DEBUG-TRACE-ARGS-001).
  *
  * Runs each case in PHP's built-in web server (a real SAPI with real status
  * codes). Run: php tests/uncaught-error-status.php
@@ -111,6 +114,17 @@ switch ($_GET['case'] ?? '') {
         echo json_encode(['data' => ['ok' => true]]);
         exit;
 
+    case 'json-trace-args':          // DEBUG JSON answer: the trace, never the arguments
+        ini_set('display_errors', '1');
+        ini_set('zend.exception_ignore_args', '0');
+        function z77_secret_arg(string $password): void { throw new RuntimeException('TRACE-PROBE'); }
+        try {
+            z77_secret_arg('SECRET-ARG');
+        } catch (Throwable $e) {
+            ExceptionHandler::handle($e, 'json');
+        }
+        break;
+
     case 'fatal-production':
         ini_set('display_errors', '0');
         ini_set('log_errors', '0');
@@ -194,6 +208,14 @@ if ($up) {
     check('debug-stateless-warning: the body parses as JSON', json_decode($body, true) === ['data' => ['ok' => true]], $st . ' ' . $body);
     check('debug-stateless-warning: no HTML box (<div) in the answer', !str_contains($body, '<div'), $body);
     check('debug-stateless-warning: the warning is in the log', str_contains($log, 'WARN_PROBE') && str_contains($log, 'Warning'), $log);
+
+    echo "DEBUG JSON trace\n";
+    [$st, $body] = $get('json-trace-args');
+    $json   = json_decode($body, true);
+    $frames = is_array($json['details'] ?? null) ? $json['details'] : [];
+    check('json-trace-args: the trace is there (file/line/function kept)', ($frames[0]['function'] ?? '') === 'z77_secret_arg' && isset($frames[0]['line']), $st . ' ' . $body);
+    check('json-trace-args: no frame carries an args key', $frames !== [] && array_filter($frames, static fn($f) => is_array($f) && array_key_exists('args', $f)) === [], $body);
+    check('json-trace-args: the argument value is not in the body', !str_contains($body, 'SECRET-ARG'), $body);
 
     echo "Real fatal\n";
     [$st, $body] = $get('fatal-production');

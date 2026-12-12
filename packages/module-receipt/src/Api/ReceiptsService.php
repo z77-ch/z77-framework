@@ -69,9 +69,10 @@ final class ReceiptsService implements ScopedApiServiceInterface
             }
         }
 
+        // Exact decimal strings or ints only: a JSON float was already parsed in binary before the decimal check saw it (MONEY-INT-MIN-001).
         $value = static function (string $field) use ($request): string {
             $raw = $request->body[$field] ?? '';
-            return is_string($raw) || is_int($raw) || is_float($raw) ? trim((string) $raw) : '';
+            return is_string($raw) || is_int($raw) ? trim((string) $raw) : '';
         };
 
         try {

@@ -77,6 +77,11 @@ return [
     // loads nothing).
     'contactUsage' => [\Z77\Module\Newsletter\Usage\NewsletterContactUsage::class],
 
+    // «Erneut senden» on Service › Postausgang (NEWSLETTER-UNSUB-CANCEL-001): module-mailing's
+    // registry `outboxRetryVetoes` asks the veto of the source prefix — a failed newsletter mail
+    // to an address now on the suppression list is not sent again.
+    'outboxRetryVetoes' => ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class],
+
     // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;
     // `columns` since the addendum 2026-12-06).
     'newsletterBlocks' => [

@@ -25,7 +25,8 @@ use Z77\Shared\Mail\Message;
  *     batch id, then makes sure the job is queued;
  *   - {@see queue()} — one draft, a batch of one;
  *   - {@see retry()} / {@see cancel()} — the operator's two corrections, each
- *     a conditional transition ({@see OutboxMailRepository});
+ *     a conditional transition ({@see OutboxMailRepository}); a retry first asks
+ *     the {@see RetryVeto} of the mail's source prefix (MAILING-RETRY-VETO-001);
  *   - {@see cancelWaiting()} — the waiting mails of given sources, for a
  *     caller that withdraws what it queued (a closed newsletter);
  *   - {@see counts()} and {@see isJobQueued()} for the screen.
@@ -61,6 +62,7 @@ final class OutboxService
         private ?EmailService $emailService = null,
         private ?JobQueue $jobs = null,
         private ?MailDoor $door = null,
+        private ?RetryVetoes $retryVetoes = null,
     ) {
     }
 
@@ -140,11 +142,18 @@ final class OutboxService
     /**
      * «Erneut senden» of a failed mail: back to `queued`, due now, a full new
      * round of attempts; the job is queued when it is not waiting already.
+     * The module that queued it may object first ({@see RetryVetoes}) — the
+     * newsletter refuses an address that is now on its suppression list.
      *
-     * @throws OutboxStateException the mail is not (or no longer) failed
+     * @throws OutboxStateException the mail is not (or no longer) failed, or its module objects
      */
     public function retry(int $id, string $actor): OutboxMail
     {
+        $mail = $this->mails()->fresh($id);
+        if ($mail !== null && $mail->getState() === OutboxMail::STATE_FAILED
+            && ($refusal = $this->retryVetoes()->refusal($mail)) !== null) {
+            throw new OutboxStateException($refusal);
+        }
         if (!$this->mails()->requeue($id, new \DateTimeImmutable())) {
             throw new OutboxStateException('Nur eine fehlgeschlagene E-Mail kann erneut gesendet werden — der Zustand hat sich inzwischen geändert.');
         }
@@ -411,6 +420,11 @@ final class OutboxService
     private function providers(): AttachmentProviders
     {
         return $this->providers ??= AttachmentProviders::fromModules(DI::getModuleManager());
+    }
+
+    private function retryVetoes(): RetryVetoes
+    {
+        return $this->retryVetoes ??= RetryVetoes::fromModules(DI::getModuleManager());
     }
 
     private function emailService(): EmailService

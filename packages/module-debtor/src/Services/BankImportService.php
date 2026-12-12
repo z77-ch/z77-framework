@@ -63,7 +63,8 @@ use Z77\Shared\Payment\QrReference;
  *     n», «Gebühr n»; the labels come from `InvoiceKind`, a credit note is
  *     not paid) — the office confirms by booking;
  *   - **assign / ignore** — the office names the invoice for an unmatched
- *     credit (by document number, final invoices only), or sets a credit
+ *     credit (by document number, final invoices only) — the import's note
+ *     on it stays, «Manuell zugeordnet.» appended —, or sets a credit
  *     aside with a note; a booked transaction is never touched again (its
  *     payment is corrected instead);
  *   - **book** — every `matched` transaction of a message, in file order,
@@ -76,8 +77,10 @@ use Z77\Shared\Payment\QrReference;
  *     the transaction's REMAINDER (an overpayment the office settles by
  *     hand — a refund, a transfer to another invoice); a credit on an
  *     invoice already settled books nothing and goes back to `unmatched`
- *     with the reason. One unit of work: a refusal of the ledger (period
- *     closed) rolls the whole booking back.
+ *     with the reason, and so does a credit whose twin (same reference,
+ *     amount, currency, value date) another message already BOOKED — a
+ *     duplicate assigned by hand (BANK-IMPORT-DUP-002). One unit of work: a
+ *     refusal of the ledger (period closed) rolls the whole booking back.
  *
  * Lock order (debtor.md «Lock order», review 2026-10-13 H4): the MESSAGE
  * row first (book, assign and ignore all take it — a double «Verbuchen»
@@ -238,7 +241,11 @@ final class BankImportService
         return $this->em->getTransaction(BankMessage::class)->run(function () use ($transactionId, $messageId, $invoice): BankTransaction {
             $this->messages()->lockRow($messageId);   // the FIRST lock — see the class docblock
             $transaction = $this->openTransaction($transactionId);
-            $transaction->matchTo($invoice, 'Manuell zugeordnet.');
+            // What the import found on an unmatched credit stays readable — a duplicate delivery above all
+            // (BANK-IMPORT-DUP-002); the office's act is appended. A re-assignment of a matched one starts afresh.
+            $assigned = 'Manuell zugeordnet.';
+            $found    = $transaction->state() === TransactionState::Unmatched ? trim((string) $transaction->getNote()) : '';
+            $transaction->matchTo($invoice, $found !== '' ? $found . ' ' . $assigned : $assigned);
             $this->em->persist($transaction);
 
             return $transaction;
@@ -325,6 +332,14 @@ final class BankImportService
                 $invoice = $transaction->getInvoice();
                 $open    = $invoicing->openAmount($invoice);
                 $credit  = $transaction->getAmount();
+                // The same credit already booked under another message (BANK-IMPORT-DUP-002): a re-delivery the office
+                // assigned by hand is never booked a second time — the booking's own guard, read after the locks.
+                $twin = $this->transactions()->bookedTwin($transaction->getTxRef(), $credit->toDecimal(), $credit->currency, $transaction->getValueDate(), (int) $transaction->getId());
+                if ($twin !== null) {
+                    $transaction->unmatch('Dieselbe Gutschrift ist bereits mit der Meldung «' . $twin . '» verbucht — nicht nochmals gebucht.');
+                    $this->em->persist($transaction);
+                    continue;
+                }
                 if (!$open->isPositive()) {
                     $transaction->unmatch($invoice->documentName() . ' ist bereits beglichen — nichts gebucht, Betrag ' . $credit->toDecimal() . ' manuell behandeln.');
                     $this->em->persist($transaction);

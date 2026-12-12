@@ -17,7 +17,13 @@
  *   - the log line: guard off → no line; guard on → a line for EVERY outcome,
  *     with the country even while the blocklist is empty (the evidence a
  *     block is later decided from), `identity` only where the definition
- *     opts in, `extra` and the flow's note() riding along.
+ *     opts in, `extra` and the flow's note() riding along;
+ *   - the log stays BOUNDED (FORM-LOG-BOUND-001): the identity cut to 254,
+ *     10 lines per address and hour (then only a counter), recent() reads
+ *     the tail only;
+ *   - a hostile MMDB never takes the worker down (GEOIP-DECODE-BOUND-001):
+ *     a pointer cycle, nesting beyond the depth limit, a giant map — the
+ *     lookup answers null.
  *
  * The MMDB fixture is built by hand (IPv4-only, record_size 24): a chain of
  * tree nodes per /32 entry, the 16-byte gap, one country record per ISO code,
@@ -132,8 +138,12 @@ class IdentityFormDefinition extends PlainFormDefinition
 
 // ── MMDB fixture (IPv4-only, record_size 24) ────────────────────────────────
 
-/** @param array<string,string> $entries ip => ISO code */
-function mmdbBuild(array $entries): string
+/**
+ * @param array<string,string> $entries ip => ISO code
+ * @param string|null          $rawData a data section of its own — every entry then points at
+ *                                      its offset 0 (the hostile fixtures, GEOIP-DECODE-BOUND-001)
+ */
+function mmdbBuild(array $entries, ?string $rawData = null): string
 {
     // Data section: one {"country":{"iso_code":XX}} record per distinct code.
     $data = '';
@@ -142,6 +152,10 @@ function mmdbBuild(array $entries): string
         $dataOffset[$iso] = strlen($data);
         $data .= "\xE1" . chr(0x40 | 7) . 'country'
                . "\xE1" . chr(0x40 | 8) . 'iso_code' . chr(0x40 | 2) . $iso;
+    }
+    if ($rawData !== null) {
+        $data       = $rawData;
+        $dataOffset = array_fill_keys(array_keys($dataOffset), 0);
     }
 
     // Search tree: a trie over the 32 address bits, one node per prefix.
@@ -186,6 +200,20 @@ function mmdbBuild(array $entries): string
 
     return $tree . str_repeat("\x00", 16) . $data
          . "\xAB\xCD\xEF" . 'MaxMind.com' . $meta;
+}
+
+/**
+ * A database whose record for 203.0.113.5 is hostile (GEOIP-DECODE-BOUND-001): a pointer to itself
+ * (`0x20 0x00` = pointer, offset 0), 40 nested one-entry maps (`0xE1` + key «a»), or a map that
+ * announces 65821 + 0xFFFFFF ≈ 16.8M entries (`0xFF` = map, size marker 31, three size bytes).
+ */
+function mmdbHostile(string $kind): string
+{
+    return mmdbBuild(['203.0.113.5' => 'XX'], match ($kind) {
+        'self-pointer' => "\x20\x00",
+        'deep'         => str_repeat("\xE1" . chr(0x40 | 1) . 'a', 40) . chr(0x40 | 1) . 'a',
+        'huge-map'     => "\xFF\xFF\xFF\xFF",
+    });
 }
 
 $mmdbFile = $work . '/test-country.mmdb';
@@ -419,6 +447,67 @@ check('FORM-IP-001: a broken counter store fails CLOSED (send error, nothing sen
 @unlink($throttleDir);
 check('FORM-IP-001: the handler reads the address through Request, never $_SERVER', !str_contains((string) file_get_contents(__DIR__ . '/../packages/kernel/shared/src/Forms/PublicFormHandler.php'), '$_SERVER'));
 
+echo "13. the log stays bounded (FORM-LOG-BOUND-001)\n";
+clearLog();
+$_SERVER['REMOTE_ADDR'] = '192.0.2.41';
+$csrf->ok = false;
+submit(new IdentityFormDefinition(), ['email' => str_repeat('a', 10240) . '@b.ch'], static fn($h) => $h->withGeoGuard());
+$csrf->ok = true;
+$line = logLines()[0] ?? [];
+check('FORM-LOG-BOUND-001: a POST without CSRF and 10 KB in the identity field is logged (csrf), the identity cut to at most 254 characters',
+    ($line['outcome'] ?? '') === 'csrf' && is_string($line['identity'] ?? null) && mb_strlen($line['identity']) <= FormLog::IDENTITY_LENGTH && FormLog::IDENTITY_LENGTH === 254);
+clearLog();
+$secondsLeft = 3600 - time() % 3600;
+if ($secondsLeft < 10) {
+    sleep($secondsLeft + 1); // the quota counts per fixed hour — do not let the loop straddle two
+}
+$_SERVER['REMOTE_ADDR'] = '192.0.2.40';
+for ($n = 0; $n <= FormLog::PER_IP_PER_HOUR; $n++) {
+    submit(new PlainFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withGeoGuard());
+}
+$dropped = $work . '/' . FormLog::THROTTLE_DIR . '/' . hash('sha256', 'formlog:192.0.2.40:dropped') . '-' . intdiv(time(), 3600);
+check('FORM-LOG-BOUND-001: N+1 attempts from one address within the hour → N lines (N = 10) …',
+    count(array_filter(logLines(), static fn(array $l): bool => ($l['ip'] ?? '') === '192.0.2.40')) === FormLog::PER_IP_PER_HOUR && FormLog::PER_IP_PER_HOUR === 10);
+check('FORM-LOG-BOUND-001: … and the attempt beyond only increments the counter (1)', is_file($dropped) && trim((string) file_get_contents($dropped)) === '1');
+$_SERVER['REMOTE_ADDR'] = '192.0.2.42';
+submit(new PlainFormDefinition(), ['email' => 'a@b.ch'], static fn($h) => $h->withGeoGuard());
+check('FORM-LOG-BOUND-001: another address still writes its line', count(array_filter(logLines(), static fn(array $l): bool => ($l['ip'] ?? '') === '192.0.2.42')) === 1);
+// recent() reads the tail only: a month file far beyond TAIL_BYTES still answers its newest lines, newest first.
+clearLog();
+$big = $work . '/logs/form-' . date('Y-m') . '.jsonl';
+$fh  = fopen($big, 'wb');
+for ($n = 0; $n < 30000; $n++) {
+    fwrite($fh, json_encode(['n' => $n, 'pad' => str_repeat('x', 40)]) . "\n");
+}
+fclose($fh);
+$recent = FormLog::recent(100000);
+check('FORM-LOG-BOUND-001: recent() on a file larger than TAIL_BYTES answers the newest lines first and never the whole file',
+    filesize($big) > FormLog::TAIL_BYTES && ($recent[0]['n'] ?? null) === 29999 && ($recent[1]['n'] ?? null) === 29998
+    && count($recent) < 30000 && count(FormLog::recent(5)) === 5);
+clearLog();
+
+echo "14. a hostile MMDB never takes the worker down (GEOIP-DECODE-BOUND-001)\n";
+foreach ([
+    'a pointer to itself'              => mmdbHostile('self-pointer'),
+    'nesting beyond the depth limit'   => mmdbHostile('deep'),
+    'a map announcing 16M entries'     => mmdbHostile('huge-map'),
+] as $label => $bytes) {
+    CountryLookup::forget(); // releases the previous reader's handle (Windows)
+    $hostile = $work . '/hostile-' . md5($label) . '.mmdb';
+    file_put_contents($hostile, $bytes);
+    CountryLookup::useFile($hostile);
+    $answer = 'unset';
+    try {
+        $answer = CountryLookup::of('203.0.113.5');
+    } catch (\Throwable $e) {
+        $answer = 'threw ' . get_class($e);
+    }
+    check("GEOIP-DECODE-BOUND-001: {$label} → CountryLookup::of() answers null, no fatal", $answer === null);
+}
+CountryLookup::useFile($mmdbFile);
+array_map('unlink', glob($work . '/hostile-*.mmdb') ?: []);
+check('GEOIP-DECODE-BOUND-001: the sound fixture still resolves afterwards', CountryLookup::of('203.0.113.5') === 'RU');
+
 echo "\n";
 echo $fail === 0
     ? "PASS — {$pass} checks\n"
@@ -435,6 +524,8 @@ if ($fail === 0) {
     @unlink($mmdbFile);
     array_map('unlink', glob($work . '/var/lib/throttle/forms/*') ?: []);
     @rmdir($work . '/var/lib/throttle/forms');
+    array_map('unlink', glob($work . '/var/lib/throttle/formlog/*') ?: []);
+    @rmdir($work . '/var/lib/throttle/formlog');
     @rmdir($work . '/var/lib/throttle');
     @rmdir($work . '/var/lib');
     @rmdir($work . '/var');

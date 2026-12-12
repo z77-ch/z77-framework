@@ -58,7 +58,8 @@ one all-or-nothing transaction; the recipient name does not reach `To:`; the out
 4. **No «Empfänger berechnen» step.** In a draft the recipient list is computed live («Stand
    10:42 · Aktualisieren»); manual exclusions are kept by e-mail + reference. The list is FROZEN
    at the send click (a scheduled send: at its due time). Suppression is re-checked per recipient
-   at render.
+   at render. (Addendum 2026-12-12: an unsubscribe also withdraws mails already queued, and the
+   outbox's manual «Erneut senden» re-checks the list — see the addendum at the end.)
 5. **One confirm dialog** shows the count, the duration (`OutboxSettings::rateText()`), the
    warnings (a placeholder empty for n recipients), the blocking errors (unknown placeholder
    naming the block, no recipients, mail not configured, empty `fromAddress`, empty
@@ -188,7 +189,10 @@ pattern) — a project registers without overriding a framework file.
 - **The door is the host:** `next` and `current` share config and data, and the cron runs only
   through `current`; a release-local flag would be fail-open and travel with the release. The host
   is intrinsic, needs no setup, and the only thing a forged Host can cause is a redirect to the
-  configured test address.
+  configured test address. The reverse direction is not covered by the code (precision 2026-12-12,
+  external review 08): a `next` docroot that ALSO answers the canonical host would classify its
+  web-triggered queues as production. Name-based virtual hosts route the canonical host to
+  `current`; the hosting MUST NOT map the canonical host to `next` — a deploy rule, not a code check.
 
 ## Consequences
 
@@ -583,3 +587,32 @@ for editing; an untouched window left a draft in «Entwürfe».
    still creates at once — a project's own button that prepares a newsletter for the operator wants
    it in the list. Only the screens follow «Weg 1». The former POSTs `create` / `copy` remain and
    write nothing: they answer by opening the unsaved window (a page loaded before the update).
+
+## Addendum 2026-12-12 — an unsubscribe withdraws queued marketing mail; a manual retry re-checks (owner)
+
+External review 08 (EXT-PUBLIC-01, `docs/03-development/external-review/findings/08-mail-newsletter-public-forms.md`):
+decision 4 re-checks the suppression list only when the job RENDERS a recipient — a mail already
+queued in the outbox, or waiting for an automatic retry, went out after the unsubscribe committed.
+Owner decision 2026-12-12 (NEWSLETTER-UNSUB-CANCEL-001):
+
+1. **Decision 4 extended — the unsubscribe withdraws.** After the commit of every writer of the
+   suppression list — the unsubscribe link (`Unsubscriptions::unsubscribe()`), «Abmelden …» on the
+   subscribers screen (`SubscriberList::unsubscribe()`) and «Adresse sperren»
+   (`NewsletterSending::blockAddress()`) — the outbox sources of the address's `queued` recipient
+   rows are looked up (`NewsletterRecipientRepository::queuedSourcesOf()`) and their waiting rows
+   cancelled (`OutboxService::cancelWaiting()`); each recipient whose outbox row is cancelled settles
+   `failed` with its own reason «Abgemeldet — nicht gesendet.» («Adresse gesperrt — nicht gesendet.»
+   for the block) — never «Versand abgebrochen», so «Versand fortsetzen» does not take it up. One unit
+   of work (`Unsubscribe\QueuedMails`). The unsubscribe withdraws only newsletters of kind `marketing`
+   (`unsubscribed` keeps service mail, decision 13 / Q5); «Adresse sperren» withdraws every kind
+   (`undeliverable` keeps every mail away — the same rule the render-time re-check applies). A mail the
+   outbox job has already claimed (`sending`) cannot be called back; the job settles it as before.
+2. **A manual retry re-checks.** The outbox's «Erneut senden» (`OutboxService::retry()`) of a failed
+   mail whose source starts with `newsletter:` asks the suppression list (`Exclusions::suppressionReasons()`
+   for the newsletter's kind, the address the mail was meant for) and refuses with «Nicht erneut
+   gesendet: «…» steht auf der Sperrliste des Newsletters (…).». Module-agnostic (Rule 9): module-mailing
+   exposes a veto registry `outboxRetryVetoes` (source prefix ⇒ `Outbox\RetryVeto`, MAILING-RETRY-VETO-001);
+   newsletter registers `newsletter` ⇒ `Unsubscribe\SuppressionRetryVeto`. Mailing names no newsletter class.
+3. **Not changed:** the outbox row carries no marketing flag of its own (the newsletter's kind is read
+   through the source); the job's automatic retries of a waiting row are covered by point 1 (the row is
+   `queued` until its next attempt, so the withdrawal cancels it).

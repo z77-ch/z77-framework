@@ -459,7 +459,26 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **kernel shared (backup):** `.git`, `.vscode` and `.claude` are default excludes of the full
+  archive (`BackupService::DEFAULT_EXCLUDES`, seed `backup.default.inc.php`); both archive types are
+  documented as carrying credentials — the data archive the encrypted TOTP secrets AND their keys
+  (BACKUP-SCOPE-001, external review 09). Seed-once: existing installations add the three entries to
+  `config/client/backup.inc.php` → `fullExcludes` by hand.
 - **module-backend (security):** toggling DEBUG is SUPER_USER only (was ADMIN; owner decision 2026-12-11).
+- **module-order (mail):** a queued order PDF mail (Offerte, Auftragsbestätigung, Lieferschein)
+  is bound to the order version at queuing (`order-pdf:12@quote~v7`); any change to the order
+  before the outbox sends it — also a status move — makes the mail fail in Service › Postausgang
+  with «Order changed after queuing — send again (…)»; the operator sends it again from the order.
+  References queued before this release still resolve live (ORDER-MAIL-002, ADR-053 addendum,
+  owner 2026-12-12).
+- **kibot, module-backend:** the backend KI-Assistent has its own daily cap
+  `limits.assistantMaxPerDay` (default 500) and no longer counts against `globalMaxPerDay`; the
+  website bot answers at most `limits.publicMaxConcurrent` questions at once (default 5, `flock`
+  slot files in the rate directory) — the sixth gets «zur Zeit nicht verfügbar»
+  (KIBOT-STAFF-CAP-001, KIBOT-CONCURRENCY-001, owner 2026-12-12). `Guard` takes an audience as
+  5th constructor argument, `KibotEndpoint` passes it through.
+- **docs:** ADR-062 «the door is the host» states that the hosting must not map the canonical host
+  onto the `next` docroot; mail.md «mail redirect» names it (owner 2026-12-12).
 - **module-backend, kernel shared (CSS):** the content cards of Webseiten › Inhalte (owner decision
   2026-12-11, board «Inhalte-Karten» K1 and K3 changed). The column «Schlüssel» and its search are
   gone — a row is grip ⠿ · «Aktiv» · ⋮ · Titel · Geändert; the slug stays the row's key and shows,
@@ -782,6 +801,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   projects: `php vendor/bin/z77-db migrate`).
 - **module-financial:** `PeriodState::VatSettled` (`vat-settled`) and the month badge «MWST
   abgerechnet» of the fiscal-year list — nothing ever set the state.
+- **kernel core (cache):** `DataCache::debug()` and `CacheManager::debug()` with their hit
+  counters — no stock caller, and the dump could read every APCu prefix on the host
+  (CACHE-DEBUG-REMOVED-001, external review 06).
 
 ### Fixed
 
@@ -958,6 +980,53 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Security
 
+- **kernel shared (backup), module-backend, kernel bin:** backup and restore hardening after
+  external review 09 (owner 2026-12-12). A restore proves the extracted dump complete — bytes
+  copied, flush/close, size and CRC32 against the ZIP entry — before any table is dropped, and
+  refuses otherwise (BACKUP-RESTORE-VERIFY-001, EXT-OPS-01). One backup per type at a time:
+  `BackupService::run()` holds a non-blocking lock `<backupRoot>/.<type>.lock` for the CLI, the
+  backend button, scheduled jobs and the restore's safety backup; a second run is refused with
+  `BackupRunningException` (CLI exit 1, backend error «Es läuft bereits ein Backup dieses Typs …»,
+  job failed); the archive name is reserved under the lock (unchanged format), and every run has its
+  own scratch files `<final>.zip.<random>.sql` / `.tmp` (BACKUP-LOCK-001, EXT-OPS-02, ADR-031
+  addendum). Backup directories `0750`, dump and scratch archive under `umask 0077`, archive `0640`
+  (BACKUP-PERMS-001, EXT-OPS-03). The archive walk packs only what resolves inside the project
+  root or the release layout's `shared/`; a link elsewhere is skipped and listed in the sidecar's
+  `skipped_outside`, and excludes apply to resolved targets too (BACKUP-SYMLINK-002, EXT-OPS-04).
+  The mysql option file quotes and escapes every value through one encoder and refuses a control
+  character (`InvalidArgumentException`) before the client runs (BACKUP-MYSQL-OPTIONS-001,
+  EXT-OPS-06).
+- **kernel core (installer):** the setup token, the interactive backend user store and every
+  installer-generated config are written `0640` under umask `0027` (`writePrivateFile()`); deploy,
+  web and cron under different users share one group (INST-PERMS-001, EXT-OPS-03). Existing files
+  keep their mode.
+- **kernel core (errors):** the JSON error answer in DEBUG carries the trace without the frames'
+  `args` (DEBUG-TRACE-ARGS-001, external review 09).
+- **.releases:** `target.json` path lists (`shared`, `release_dirs`) are validated before packing or
+  contacting the host — no empty, `.` or `..` component, no absolute path, drive letter, backslash
+  or duplicate, distinct shared store names; a release name must also match the fixed pattern
+  `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`; `deploy.php` refuses a `release_dirs` entry resolving outside
+  the checkout and passes its config-compare diagnostic to the remote shell as quoted data;
+  `check.php` warns about the same entries (RELEASES-PATHS-001, EXT-OPS-05). Copy `lib.php`,
+  `deploy.php`, `check.php` into every project.
+- **kernel core (cache):** cache hardening after external review 06 (owner 2026-12-12).
+  `DataCache` stores every APCu value as an envelope of the pool generation and reads another
+  generation (or a value from before) as a miss, so a request starting in the middle of a wipe can
+  no longer derive a right from a revoked DMS ACL index (CACHE-GEN-ENVELOPE-001, EXT-CACHE-01);
+  a failed stamp touch raises one `E_USER_WARNING` naming the path (CACHE-STAMP-WARN-001,
+  EXT-CACHE-02); key components are `rawurlencode()`d instead of collapsed to `_`
+  (CACHE-KEY-ENCODE-001, EXT-CACHE-07). The APCu stamp moved from the release-local
+  `var/cache/apcu.stamp` to the shared `var/lib/apcu.stamp` — an invalidation on any release now
+  reaches every release's pool (CACHE-STAMP-SHARED-001, ADR-035 amended). `PageCache` carries a
+  generation marker (`var/cache/pages.generation`): a render that started before an invalidation
+  is not stored, the mtime ETag is strictly increasing across invalidations, and deleting never
+  follows a link (a `pages/` root that is a link is refused) (PAGE-CACHE-GEN-001, EXT-CACHE-03,
+  -04, -06). `Dispatcher::tryStore()` does not store a render that contains the session CSRF
+  token (BYPASS, one log line) (PAGE-CACHE-TOKEN-001, EXT-CACHE-05). **Deploy effect:** the
+  first request after the deploy wipes the APCu pool once (old entries have no envelope, and the
+  stamp is a new file); `var/lib` must exist — `deploy.php` links it to `shared/var/lib`, and
+  `CacheManager` creates it on installations without the release layout; a dangling `var/lib`
+  shows as the stamp warning in the PHP error log.
 - **module-dms:** a chunked upload checks the free-space floor on every piece for the rest still to
   come (507) and a person may hold at most 10 open chunked uploads (429, config
   `maxOpenChunkedUploadsPerPerson`) — concurrent uploads can no longer fill the disk
@@ -977,6 +1046,40 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   next sweep. ADR-017 amendment 2026-12-12 (DMS-PUBLIC-CACHE-001).
 - **module-dms:** the management preview/download (`DocumentService::serveFor()`) delivers to a
   non-backend identity only documents in the active chain (DMS-DELIVERY-ACTIVE-001).
+- **kernel shared (core.js):** every framework request (`_Z77.core.fetch.post/postForm/get`, the
+  region, window, menu and live loaders) goes `mode: 'same-origin'` — a foreign address is refused
+  by the browser before form data or the CSRF header leave; a project with a foreign API uses its own
+  `fetch()` (JS-SAME-ORIGIN-001, EXT-RENDER-01). Only the envelope block at the very END of an HTML
+  answer is dispatched, an envelope-shaped block inside the markup stays inert
+  (JS-ENVELOPE-TAIL-001, EXT-RENDER-02). `load-script` loads only `*.js` below the own asset root
+  (read from core.js's own `<script src>`, fallback `/assets/`) (JS-LOADSCRIPT-PATH-001). External review 05, owner 2026-12-12.
+- **kernel shared, module-frontend, module-dms (content):** every site path in content — inline links,
+  `kind: url` fields, the image block's `src`, the starter sections' buttons and images, the DMS
+  media blocks' link — goes through `LocalPath::isLocal()`, so `/\host` and `/<TAB>/host` are
+  refused like `//host` (the image block had no `//` check at all); `ContentPreview::carry()` adds
+  the preview only to a local path (CONTENT-LOCALPATH-001, EXT-RENDER-03). `InlineMarkdown` keeps
+  links behind placeholders while bold / italic / break run: an href is never rewritten
+  (INLINE-LINK-001, EXT-RENDER-05). `content-edit.js` opens only the own slot editor
+  (`ContentView::SLOT_EDITOR` on the page's origin) (CE-FRAME-ORIGIN-001, EXT-RENDER-04).
+  `?preview=v-…` (a version) counts only for a signed-in editor or higher — a visitor sees live, a
+  withdrawn page stays a 404; variant previews stay public (CONTENT-VERSION-GATE-001, ADR-044
+  addendum 2026-12-12). **Behaviour change:** a site path with a space, a quote or a backslash is
+  no link any more.
+- **kernel core (translations):** the backend translation tool refuses a runtime value for a key
+  ending in `Html` (printed raw — developer territory); new key `shared.translation.htmlKeyRefused`
+  (TRANS-HTML-KEYS-001, ADR-056 addendum 2026-12-12).
+- **kernel shared (forms, GeoIP), module-newsletter, module-mailing:** public paths after external
+  review 08 (owner 2026-12-12). `FormLog` cuts the identity to 254 characters, writes at most 10
+  lines per client address and hour (beyond that only a counter, `var/lib/throttle/formlog`) and
+  `recent()` reads only the newest 512 KB (FORM-LOG-BOUND-001, EXT-PUBLIC-02). `MmdbReader` throws
+  beyond nesting depth 32, on a map or array of more than 4096 entries and beyond 100'000 values
+  per record — the lookup answers «unknown» instead of exhausting the worker; `GeoIpUpdateJob`
+  activates a downloaded database only when 8.8.8.8 and 1.1.1.1 answer a country
+  (GEOIP-DECODE-BOUND-001, EXT-PUBLIC-03). An unsubscribe cancels the address's waiting marketing
+  mail in the outbox (recipient «Abgemeldet — nicht gesendet.»), «Adresse sperren» every waiting
+  mail of the address; «Erneut senden» in Service › Postausgang refuses a newsletter mail whose
+  address is on the Sperrliste — new module-agnostic registry `outboxRetryVetoes` (`RetryVeto`)
+  (NEWSLETTER-UNSUB-CANCEL-001, MAILING-RETRY-VETO-001, EXT-PUBLIC-01, ADR-062 addendum).
 - **module-api:** a code sign-in reads the app user again after issuing the device and revokes it
   when the app user is gone, inactive or changed meanwhile (API-VERIFY-RECHECK-001) — a
   deactivation and reactivation during one verify no longer leave a live device.
@@ -1050,6 +1153,19 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   whole segments, and an unparsable Host no longer raises a `TypeError`.
   `Request::getRawRequestUri()` returns the request target still percent-encoded; the member
   language links keep an encoded query (`?token=a%26b`) (ROUTE-DECODE-001).
+- **module-financial:** «Geschäftlich buchen …» refuses a movement another module claims (debtor's
+  QR collective credit) under the movement lock — `claimed`, with the module's sentence — and the
+  movement window shows that sentence instead of «Buchen»; a customer payment is booked only by
+  debtor (ADR-061 decision 12) (BANK-POST-CLAIM-001, external review EXT-FIN-01).
+- **module-financial:** the window of a claimed movement hides «Privat …» as well — it only led to
+  `markPrivate()`'s refusal (BANK-POST-CLAIM-001, owner 2026-12-12).
+- **module-debtor:** camt.054 «Verbuchen» books nothing for a credit whose twin (same reference,
+  amount, currency, value date) is already booked under another message — back to «offen» with the
+  message named; «Zuordnen» keeps the import's note (the duplicate warning) and appends «Manuell
+  zugeordnet.» (new `BankTransactionRepository::bookedTwin()`) (BANK-IMPORT-DUP-002, EXT-FIN-02).
+- **kernel shared, module-receipt:** `Money::of(PHP_INT_MIN)` throws `OverflowException`; the receipt
+  API takes amounts as exact decimal strings or ints only, a JSON float counts as missing
+  (MONEY-INT-MIN-001, EXT-FIN-03).
 
 ### Docs
 
@@ -1081,6 +1197,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **deploy:** a TLS-terminating proxy in front must make the server set `HTTPS=on` — the session
   and app cookies take `Secure` from PHP's `HTTPS` marker only (release-structure.md «Requirements»,
   security.md SEC-003, api.md API-012).
+- **ADR-039 addendum 2026-12-12:** the lock order precised — inside the ledger the number range is
+  locked first; a module locks its own ranges and rows before it enters the ledger and draws the
+  journal range last (debtor, the bank's direct posting, creditor's reverse-charge correction;
+  external review 07, challenge to ADR-039).
 
 ## [2.1.1] — 2026-11-22
 

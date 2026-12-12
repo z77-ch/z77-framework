@@ -1,6 +1,6 @@
 # mail
 
-2026-12-11
+2026-12-12
 
 ## entry
 
@@ -448,6 +448,10 @@ the one thing that tells the doors apart.
 - **Deploy note:** a staging door or a DEBUG-on release without `redirectAllTo`
   can no longer queue ANY outbox mail, document mails included. Set the key
   before using `next` or DEBUG.
+- **The reverse direction is a hosting rule, not a code check** (ADR-062 reasoning, precision
+  2026-12-12, external review 08): a `next` docroot that also answers the canonical host would
+  classify as production and send for real — name-based vhosts route the canonical host to
+  `current`; the hosting MUST NOT map the canonical host to `next`.
 - Harness `tests/mail-redirect.php`.
 
 ## setup check — «Ersteinrichtung» step 9 (2026-11-19)

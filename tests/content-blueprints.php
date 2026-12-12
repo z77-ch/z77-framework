@@ -10,7 +10,11 @@
  *     existing site renders through it;
  *   - a schema-aware field WITHOUT `inline` is plain text: markdown stays literal;
  *   - link targets are gated per field; `//host` is never a link (it was, in
- *     legacy — the content rule already forbade it);
+ *     legacy — the content rule already forbade it); nor are `/\host` and
+ *     `/<TAB>/host` — every path goes through LocalPath, in the formatter, the
+ *     validator and the image renderer (CONTENT-LOCALPATH-001);
+ *   - links sit behind placeholders while bold / italic / break run: an href is
+ *     never rewritten, a label is formatted on its own (INLINE-LINK-001);
  *   - `localize` runs page links (only) through the localiser; media, external
  *     and anchors are untouched;
  *   - `action:<name>` renders the declared fallback + attributes; an unknown
@@ -28,7 +32,8 @@
  */
 
 $src = __DIR__ . '/../packages/kernel/shared/src/Content/';
-foreach (['InlineProfile', 'InlineMarkdown', 'BlockView', 'BlockSchemaValidator', 'Blueprint'] as $class) {
+require __DIR__ . '/../packages/kernel/shared/src/Security/LocalPath.php';
+foreach (['InlineProfile', 'InlineMarkdown', 'BlockView', 'BlockSchemaValidator', 'Blueprint', 'BlockRenderer', 'Renderer/ImageRenderer'] as $class) {
     require $src . $class . '.php';
 }
 
@@ -57,6 +62,13 @@ $out = $md->toHtml('**fett** *kursiv* [Seite](/wohnen) <b>x</b>');
 check('bold, italic, link, escaped html', $out === '<strong>fett</strong> <em>kursiv</em> <a href="/wohnen">Seite</a> &lt;b&gt;x&lt;/b&gt;', $out);
 $out = $md->toHtml('[böse](javascript:alert(1)) [pr](//evil.example)');
 check('javascript: and //host stay literal', !str_contains($out, '<a'), $out);
+// CONTENT-LOCALPATH-001 (owner 2026-12-12): a browser reads `/\host` and `/<TAB>/host` as `//host`.
+foreach (['/\\evil.example', "/\t/evil.example", '/\\/evil.example'] as $bad) {
+    $out = $md->toHtml('[x](' . $bad . ')');
+    check('legacy: ' . json_encode($bad) . ' is no link', !str_contains($out, '<a'), $out);
+}
+$out = $md->toHtml('[x](/&#92;evil)');
+check('legacy: a typed entity stays text inside a local path (href="/&amp;#92;evil")', $out === '<a href="/&amp;#92;evil">x</a>', $out);
 $out = $md->toHtml("Zeile 1\nZeile 2");
 check('legacy has no <br>', !str_contains($out, '<br>'), $out);
 
@@ -90,6 +102,29 @@ $out = $md->toHtml('[x](action:nope)', $act);
 check('unknown action → literal', $out === '[x](action:nope)', $out);
 $out = $md->toHtml('[x](//evil.example)', new InlineProfile(['link'], InlineProfile::TARGETS));
 check('//host rejected under every profile', !str_contains($out, '<a'), $out);
+$every = new InlineProfile(['link'], InlineProfile::TARGETS, true, $actions, $fr);
+foreach (['/\\evil.example', "/\t/evil.example", '/media/\\..\\x', "/media/\t/evil"] as $bad) {
+    $out = $md->toHtml('[x](' . $bad . ')', $every);
+    check('profile: ' . json_encode($bad) . ' rejected under every profile', !str_contains($out, '<a'), $out);
+}
+check('profile: /media/ and an anchor still link', $md->toHtml('[P](/media/a.pdf) [A](#top)', $every) === '<a href="/media/a.pdf">P</a> <a href="#top">A</a>');
+
+echo "InlineMarkdown — links behind placeholders (INLINE-LINK-001)\n";
+$out = $md->toHtml('[Bild](/media/a*b*c.jpg) und *kursiv*');
+check('legacy: an href with *…* stays unchanged, the text is formatted',
+    $out === '<a href="/media/a*b*c.jpg">Bild</a> und <em>kursiv</em>', $out);
+$out = $md->toHtml('[Seite](https://x.ch/**a**) **fett**', new InlineProfile(['link', 'bold'], ['external']));
+check('profile: an href with **…** stays unchanged', $out === '<a href="https://x.ch/**a**">Seite</a> <strong>fett</strong>', $out);
+$out = $md->toHtml("[Zeile 1\nZeile 2](https://x.ch/a\nb) und\nmehr", new InlineProfile(['link', 'break'], ['external']));
+check('no <br> inside an href (the label breaks, the text breaks)',
+    !preg_match('/href="[^"]*<br>/', $out) && str_contains($out, '>Zeile 1<br>Zeile 2</a>') && str_ends_with($out, 'und<br>mehr'), $out);
+$out = $md->toHtml('**[fett](/a)** *a [b](/x) c* [**L**](/y)');
+check('nesting stays valid: emphasis around a link, a formatted label',
+    $out === '<strong><a href="/a">fett</a></strong> <em>a <a href="/x">b</a> c</em> <a href="/y"><strong>L</strong></a>', $out);
+$out = $md->toHtml('*a [b*](/x)');
+check('a star pair split by a link boundary never crosses the anchor', $out === '*a <a href="/x">b*</a>', $out);
+$out = $md->toHtml("x\x000\x00 [L](/y)");
+check('a typed NUL placeholder cannot pull in a link', $out === 'x0 <a href="/y">L</a>', $out);
 
 echo "InlineProfile::fromDescriptor\n";
 $p = InlineProfile::fromDescriptor(['key' => 'copy']);
@@ -128,6 +163,21 @@ $schema = [
 check('valid block → no errors', $v->errors(['title' => 'Hallo', 'link' => '/x', 'rows' => [['term' => 'A']]], $schema) === []);
 $errors = $v->errors(['title' => '', 'link' => '//evil', 'rows' => []], $schema, 'Intro');
 check('required, url, min reported with context', count($errors) === 3 && str_starts_with($errors[0], 'Intro: «Titel»'), implode(' | ', $errors));
+foreach (['/\\evil', "/\t/evil", '/\\/evil', '/a b'] as $bad) {
+    check('validator: url ' . json_encode($bad) . ' refused (CONTENT-LOCALPATH-001)',
+        count($v->errors(['title' => 'Hallo', 'link' => $bad, 'rows' => [['term' => 'A']]], $schema)) === 1);
+}
+check('validator: /x?a=1&b=2, #top, https and mailto still pass', array_merge(...array_map(
+    static fn(string $ok): array => $v->errors(['title' => 'Hallo', 'link' => $ok, 'rows' => [['term' => 'A']]], $schema),
+    ['/x?a=1&b=2', '#top', 'https://example.com', 'mailto:a@b.ch']
+)) === []);
+
+echo "ImageRenderer (CONTENT-LOCALPATH-001)\n";
+$img = new \Z77\Shared\Content\Renderer\ImageRenderer();
+foreach (['//evil.example/a.jpg', '/\\evil.example/a.jpg', "/\t/evil.example/a.jpg"] as $bad) {
+    check('image src ' . json_encode($bad) . ' → nothing rendered', $img->render(['src' => $bad, 'alt' => 'A'], $md) === '');
+}
+check('image src /media/a.jpg still renders', $img->render(['src' => '/media/a.jpg', 'alt' => 'A'], $md) === '<img src="/media/a.jpg" alt="A">');
 $errors = $v->errors(['title' => 'Viel zu langer Titel', 'rows' => [['term' => 'A'], ['term' => ''], ['term' => 'C']]], $schema);
 check('maxLength, max and row field reported', count($errors) === 3, implode(' | ', $errors));
 

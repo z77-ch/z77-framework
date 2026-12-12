@@ -5,7 +5,9 @@
  * `releases_exportCommit`, packaging.md PKG-EXPORT-001. What is load-bearing: a release holds the
  * last commit and nothing else. No gitignored file, no untracked file, no uncommitted change, a
  * deleted-but-committed file is there, a subfolder exports alone, an unchanged file keeps its
- * mtime (asset versions), and the build stamp is not dirty for a committed build.
+ * mtime (asset versions), and the build stamp is not dirty for a committed build. Also the
+ * `target.json` checks of the same lib (RELEASES-PATHS-001): path lists, release names, local
+ * containment — pure functions, no server.
  *
  * Run: php tests/releases-export.php
  */
@@ -87,6 +89,35 @@ $a = json_decode((string) file_get_contents("$base/a.json"), true);
 $b = json_decode((string) file_get_contents("$base/b.json"), true);
 $check('stamp --committed: a commit, not dirty', ($a['framework']['dirty'] ?? null) === false && preg_match('/^[0-9a-f]{40}$/', (string) ($a['framework']['commit'] ?? '')) === 1);
 $check('stamp without it: still reports the tree as dirty', ($b['framework']['dirty'] ?? null) === true);
+
+// ── target.json path lists and release names (RELEASES-PATHS-001) ──────────
+echo "\ntarget.json path lists and release names (RELEASES-PATHS-001)\n";
+$defaultShared = ['data', 'config/client', 'logs', 'backup', 'public/media', 'public/storage', 'var/lib'];
+$check('the documented shared list passes', releases_pathListErrors('shared', $defaultShared, true) === []);
+$check('the documented release_dirs pass', releases_pathListErrors('release_dirs', ['vendor', 'public', 'override', 'cron', 'config'], false) === []);
+foreach (['../outside', 'a/../b', './a', 'a/.', 'a//b', 'a/', '/abs', 'C:/x', 'c:x', 'a\\b', '', "a\nb"] as $bad) {
+    $check('refused: ' . json_encode($bad), count(releases_pathListErrors('release_dirs', [$bad], false)) === 1);
+}
+$check('refused: an entry listed twice', count(releases_pathListErrors('release_dirs', ['vendor', 'vendor'], false)) === 1);
+$check('refused: two shared entries that map to one store (media, public/media)', count(releases_pathListErrors('shared', ['media', 'public/media'], true)) === 1);
+$check('the store-name collision applies to shared only', releases_pathListErrors('release_dirs', ['media', 'public/media'], false) === []);
+$check('refused: not a list at all', releases_pathListErrors('shared', 'data', true) !== []);
+$check('refused: a non-string entry', releases_pathListErrors('shared', [['data']], true) !== []);
+
+$pattern = '^\d{4}-\d{2}-\d{2}(-\d+)?$';
+$check('release name: a date passes', releases_releaseNameError('2026-12-12', $pattern) === null);
+$check('release name: a date with -N passes', releases_releaseNameError('2026-12-12-2', $pattern) === null);
+foreach (['../2026-12-12', '2026-12-12/..', '.hidden', 'a b', "2026-12-12\n", str_repeat('a', 65)] as $badName) {
+    $check('release name refused by the fixed pattern: ' . json_encode($badName), releases_releaseNameError($badName, '.*') !== null);
+}
+$check('release name: the configured pattern still applies', releases_releaseNameError('release-1', $pattern) !== null);
+$check('release name: an invalid configured regex is an error, not a match', releases_releaseNameError('2026-12-12', '(') !== null);
+
+mkdir("$base/checkout/public", 0777, true);
+mkdir("$base/sibling", 0777, true);
+$check('local containment: a directory in the checkout is inside', releases_isInside("$base/checkout/public", "$base/checkout"));
+$check('local containment: a sibling reached through .. is not', !releases_isInside("$base/checkout/../sibling", "$base/checkout"));
+$check('local containment: the checkout itself is not a release dir', !releases_isInside("$base/checkout", "$base/checkout"));
 
 // git writes its objects read-only, and Windows refuses to delete those.
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS)) as $file) {

@@ -90,6 +90,22 @@ the language would get lost on the first internal link, and a job has no URL at 
 - German grammar of the tenant noun (`TenantNoun`) stays German; other languages get the
   bare word and phrase their sentences without an agreeing article.
 
+## Addendum 2026-12-12 — `…Html` keys are developer territory
+
+**Problem** (external review, challenge to ADR-056 in
+[05-rendering-escaping](../03-development/external-review/findings/05-rendering-escaping.md)). A
+`…Html` value is printed raw, and the runtime layer (`data/framework/i18n/`) overrides the package
+value. Editing such a key in the backend translation tool was therefore a page-markup capability for
+an administrator — more than a translator's authority; escaping the placeholders does not constrain
+the markup of the sentence itself.
+
+**Decision (Peter, 2026-12-12).** The translation tool (`TranslationCatalog::saveUiEntry()`) refuses
+to store a runtime value for a key ending in `Html` — also as the target of a rename — with an i18n
+message (`shared.translation.htmlKeyRefused`). Such sentences change in code: the package dictionary
+or the project's `override/z77/<ns>/res/i18n/`. Deleting a runtime `…Html` entry stays allowed — it
+only brings the package value back. → [`security.md`](../topics/security.md) TRANS-HTML-KEYS-001,
+[`translation.md`](../topics/translation.md).
+
 ## Rejected Alternatives
 
 | Option | Why rejected |
