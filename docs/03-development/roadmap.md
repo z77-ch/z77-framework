@@ -32,6 +32,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-11-20 | 2.1.0 — logo set-up window, backend session lifetime and «Auf diesem Gerät angemeldet bleiben», the pending state for every server action; `dev-main` aliased `2.x-dev`. |
 | 2026-11-22 | 2.1.1 — backend shell: the rail starts directly under the action cell (SHELL-RAIL-TOP-001), the action cell's menu grows with its longest item (SHELL-ADD-WIDTH-001), no sideways scroll on a phone. |
 | 2026-12-12 | 2.2.0 — the VAT return end to end, the newsletter module (first tag), contact groups, «Spalten», dunning, content cards; the security release after the external review (Codex / GPT-6, packages 01–09) and the own verification. Full run `all` on 2d03b52b: 130 harnesses, 128 ok, 2 known reds (SHELL-MENU-TOP-001, TEST-PDF-RENDER-FLAKE-001). |
+| 2026-12-12 | 2.3.0 — DMS image variants: quality setting, progressive JPEG, sharpening switch, rebuild CLI (DMS-VARIANT-QUALITY-001; built in a worktree beside the security release, merged after 2.2.0). Groups dms + content + module-newsletter on the merge 43643f5b: 25 harnesses, 25 ok. |
 
 ## Open items — prioritized list
 

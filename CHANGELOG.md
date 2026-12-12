@@ -14,6 +14,16 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-12
+
+The DMS image variants, handed over by a client project: the quality of computed variants as a
+setting (installation-wide and per variant), progressive JPEG, a sharpening switch per image
+profile, and a CLI that recomputes the stored variants. **Upgrading from 2.2.0:** nothing to run —
+no migration, no config change needed (`imageVariantQuality` is 90 when absent, the pixels as
+before). New uploads get progressive variants at once; stored variants change only through
+`php vendor/z77/module-dms/bin/dms-rebuild-variants.php` (trial run; `--apply` writes). An own
+`BlobStorage` implementation must add `deleteVariant()`.
+
 ### Added
 
 - **module-dms:** the quality of computed image variants is a setting, and JPEG variants are
