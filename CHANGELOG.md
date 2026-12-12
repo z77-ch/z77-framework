@@ -14,6 +14,27 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-12
+
+Three weeks of the business suite in daily use, plus the security release: the VAT return end to
+end (computation, «MWST buchen» / «Aufheben», reverse charge, corrections of earlier periods, the
+yearly overview, the account lock), the newsletter module (first tag of `z77/module-newsletter`),
+contact groups and the column chooser «Spalten» on every standard list, the dunning screen, the
+content cards of Webseiten › Inhalte, «Schliessen» gone from the windows — and the fixes of the
+external security review (packages 01–09, Codex / GPT-6, 2026-12-11/12) and of the own security
+verification: member sessions and 2FA, the API device channel, request decoding and CSRF, DMS
+delivery, page and data cache, bank claims, public forms and GeoIP, backup and restore.
+**Upgrading from 2.1.1:** run `php vendor/bin/z77-db migrate` (24 migrations: financial, mandator,
+creditor, receipt, contact, mailing, newsletter, order) and `composer install` (assets, `base.css`).
+The APCu stamp moves to `shared/var/lib/apcu.stamp` (`deploy.php` creates the directory; the pool
+is cleared once) and the page cache repopulates once (`var/cache/pages.generation`). API idempotency
+records of the old namespace are orphaned once; a resend still in flight may answer 409 for up to
+24 h. Copy the new `.releases/lib.php`, `deploy.php` and `check.php` into every project —
+`target.json` entries with a trailing slash or duplicate shared-store names are refused from now on.
+A backup root gets one `.<type>.lock` per backup type. `LocalFiles` / `LocalFileResolver` are gone
+(a project that called `LocalFiles::path()` needs its own constrained reader). A TLS-terminating proxy in
+front of the server must set `HTTPS=on`.
+
 ### Added
 
 - **module-backend, kernel shared:** Webseiten › Inhalte shows ONE CARD PER GROUP in the dashboard

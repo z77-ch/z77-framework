@@ -62,7 +62,7 @@ What `packages/*` holds, as `split.yml` and each `composer.json` show it (checke
 | `z77/module-contact` | `z77-ch/module-contact`, 2.0.0 | kernel, persistence-doctrine |
 | `z77/module-mandator` | `z77-ch/module-mandator`, 2.0.0 | kernel, persistence-doctrine |
 | `z77/module-mailing` | `z77-ch/module-mailing`, 2.0.0 | kernel, persistence-doctrine |
-| `z77/module-newsletter` | `z77-ch/module-newsletter`, split since 2026-12-04, no tag yet | kernel, persistence-doctrine, mailing, dms, mandator |
+| `z77/module-newsletter` | `z77-ch/module-newsletter`, split since 2026-12-04, tagged from 2.2.0 (2026-12-12) | kernel, persistence-doctrine, mailing, dms, mandator |
 | `z77/module-article` | `z77-ch/module-article`, 2.0.0 | kernel, persistence-doctrine, vat, mandator |
 | `z77/module-financial` | `z77-ch/module-financial`, 2.0.0 | kernel, persistence-doctrine, vat, mandator |
 | `z77/module-debtor` | `z77-ch/module-debtor`, 2.0.0 | kernel, persistence-doctrine, vat, contact, mandator |
