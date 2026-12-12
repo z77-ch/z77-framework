@@ -13,6 +13,10 @@ namespace Z77\Module\Dms\Images;
  * a width the image is scaled proportionally; with both, {@see $fit} decides between
  * letterbox-fit (`contain`) and crop-to-fill (`cover`). `format` is null in v1 (= keep
  * the source format); a later opt-in sets `webp`/`avif` per variant.
+ *
+ * `quality` (config key `q`, 1–100) is this variant's deviation from the installation's
+ * `dmsConfig['imageVariantQuality']`; null = that default. It applies to the lossy
+ * formats (JPEG, WebP) only — PNG and GIF are lossless and ignore it.
  */
 final class VariantSpec
 {
@@ -25,6 +29,7 @@ final class VariantSpec
         public readonly ?int $height = null,
         public readonly string $fit = self::FIT_CONTAIN,
         public readonly ?string $format = null,
+        public readonly ?int $quality = null,
     ) {
         if (!preg_match('/^[a-z0-9_-]+$/i', $name)) {
             throw new \InvalidArgumentException("VariantSpec: invalid variant name '{$name}'.");
@@ -37,6 +42,9 @@ final class VariantSpec
         }
         if ($fit !== self::FIT_CONTAIN && $fit !== self::FIT_COVER) {
             throw new \InvalidArgumentException("VariantSpec '{$name}': fit must be 'contain' or 'cover', got '{$fit}'.");
+        }
+        if ($quality !== null && !self::isQuality($quality)) {
+            throw new \InvalidArgumentException("VariantSpec '{$name}': quality 'q' must be an integer from 1 to 100, got {$quality}.");
         }
     }
 
@@ -55,6 +63,31 @@ final class VariantSpec
             height: isset($cfg['h']) ? (int) $cfg['h'] : null,
             fit: (string) ($cfg['fit'] ?? self::FIT_CONTAIN),
             format: isset($cfg['format']) ? (string) $cfg['format'] : null,
+            quality: self::qualityFromConfig($name, $cfg['q'] ?? null),
         );
+    }
+
+    /** Whether $value is a usable lossy-encoder quality (shared with the installation default). */
+    public static function isQuality(mixed $value): bool
+    {
+        return is_int($value) && $value >= 1 && $value <= 100;
+    }
+
+    /**
+     * A config `q` is taken strictly: an integer from 1 to 100, nothing cast. A typo
+     * (`'78'`, `0.78`, `780`) must fail loudly instead of silently encoding at another quality.
+     */
+    private static function qualityFromConfig(string $name, mixed $q): ?int
+    {
+        if ($q === null) {
+            return null;
+        }
+        if (!self::isQuality($q)) {
+            throw new \InvalidArgumentException(
+                "VariantSpec '{$name}': quality 'q' must be an integer from 1 to 100, got " . var_export($q, true) . '.'
+            );
+        }
+
+        return $q;
     }
 }

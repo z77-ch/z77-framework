@@ -37,7 +37,7 @@ return [
         'dms' => [
             'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',
             'dms-chunked-upload', 'dms-media-invalidate', 'dms-media-picker', 'dms-principal-roles', 'dms-seal-depth', 'dms-upload-types',
-            'dms-zip-bundle', 'dms-zip-layout', 'file-delivery-browser', 'file-delivery-policy', 'file-response-range',
+            'dms-variant-quality', 'dms-zip-bundle', 'dms-zip-layout', 'file-delivery-browser', 'file-delivery-policy', 'file-response-range',
             'upload-component', 'zip-archiver-symlinks',
         ],
         // Structured content and the public frontend.

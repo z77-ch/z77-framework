@@ -1,7 +1,7 @@
 # DMS Images in a Project
 
 **Status:** `[CURRENT]`
-**Last updated:** 2026-07-13
+**Last updated:** 2026-12-12
 
 Consumer guide for client projects: how to define **image sizes** for DMS uploads and how to
 **display** DMS-managed images in frontend templates. Framework internals live in
@@ -65,13 +65,33 @@ Variant spec fields:
 | `w` | yes | target width in px (also the `srcset` width) |
 | `h` | no | target height; without it the image scales proportionally |
 | `fit` | no | `contain` (letterbox, default) or `cover` (crop to fill) — only meaningful with `w` + `h` |
+| `q` | no | quality of THIS variant, an integer from 1 to 100, for JPEG and WebP; without it the installation's value applies (see «Quality» below) |
 
 Rules:
 
 - Profile name **`default`** is reserved as the per-partition fallback.
 - Profile name **`admin`** is forbidden — it is the framework-fixed tool profile.
 - Variant names: `[a-z0-9_-]`. Avoid `s` and `m` (used by the framework tool sizes).
-- Generation is **downscale-only** (never upscales), keeps the source format, JPEG q90.
+- Generation is **downscale-only** (never upscales) and keeps the source format. JPEG variants are
+  written progressive.
+
+### Quality
+
+One value for the installation, one optional deviation per variant:
+
+| Level | Where | Example |
+|---|---|---|
+| installation | `imageVariantQuality` in the project's `dmsConfig.inc.php` (default 90) | `'imageVariantQuality' => 82,` |
+| one variant | `q` on the variant in `imageProfilesConfig.inc.php` | `'w1400' => ['w' => 1400, 'q' => 78],` |
+
+- Applies to JPEG and WebP. PNG and GIF are lossless and ignore it.
+- An integer from 1 to 100. Anything else (`'78'`, `0.78`, `0`, `120`) stops the upload with an
+  error naming the key — it is never silently corrected.
+- Without either setting the quality is 90, as before.
+- `dmsConfig.inc.php` is overridden as a whole file (the first one found wins, nothing is merged):
+  a project that has its own copy adds the key there.
+- A lower quality applies to new uploads. For the images already stored, see «Recomputing the
+  variants of stored images».
 
 ### Assigning a profile to a folder
 
@@ -93,9 +113,28 @@ original  +  your profile variants (e.g. mobile/tablet/desktop)  +  s (160) + m 
 Without any project profile the full framework ladder `s/m/l/xl` (160/480/1024/2048) is generated
 instead.
 
-**Not retroactive:** changing sizes or assignments affects FUTURE uploads only. To regenerate an
-existing image, delete it in the Drive and upload it again (re-uploading without deleting is
-skipped as a checksum-identical duplicate).
+**Not retroactive by itself:** changing sizes, quality or assignments affects FUTURE uploads only.
+The images already stored follow with the command below — no new upload needed.
+
+### Recomputing the variants of stored images
+
+From the project root:
+
+```text
+php vendor/z77/module-dms/bin/dms-rebuild-variants.php            trial run: lists what would change, writes nothing
+php vendor/z77/module-dms/bin/dms-rebuild-variants.php --apply    writes the changed variants
+php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document only (with or without --apply)
+```
+
+- Every live image is recomputed from its stored original by the rules as they stand now: the
+  folder's profile, the quality, progressive JPEG. Originals, addresses and access stay.
+- It compares bytes: a second `--apply` reports every image as `unchanged` and writes nothing.
+- The public address of a variant keeps its path; its `?v=` token changes when — and only when —
+  the variant's bytes changed, so a browser that cached the old file for a year fetches the new one.
+- Not recomputed: the poster variants of a video, and an image too large for the memory limit of
+  the PHP that runs the command (listed as `skipped`; its variants stay as they are).
+- Run it once after the framework update that introduced progressive JPEG, and after every change
+  of `imageVariantQuality`, of a profile's sizes or `q`, or of a folder's profile.
 
 **After editing the config:** in dev with `debug: true` it applies immediately; otherwise clear
 the cache (any DMS write does it, or the backend cache tool).
@@ -122,7 +161,8 @@ URLs blindly: a non-public document yields a URL that 404s.
   Drive, NOT the raw upload filename (umlauts etc. are slugified).
 - `$variant` = a variant name of the document (`desktop`, `mobile`, `s`, …); `null` = original.
 - Returns the public URL **with content-version token** (`/media/…?v=abc12345` — safe for
-  long-lived browser caching; the token changes when the bytes change), or **`null`** when the
+  long-lived browser caching; the token changes when the bytes of THIS file change: the original's
+  with a replaced upload, a variant's also when the variants are recomputed), or **`null`** when the
   path does not resolve. **Always null-guard and `e()`-escape.**
 
 ### `mediaImage()` — URL + alt/caption/dimensions
