@@ -50,6 +50,7 @@ return [
             'w800'  => ['w' => 800],
         ],
         'slider' => [                         // a named profile — assign it to a folder
+            'sharpen' => false,               // optional: no sharpening for this profile (see below)
             'mobile'  => ['w' => 768],
             'tablet'  => ['w' => 1280],
             'desktop' => ['w' => 1920],
@@ -71,6 +72,7 @@ Rules:
 
 - Profile name **`default`** is reserved as the per-partition fallback.
 - Profile name **`admin`** is forbidden — it is the framework-fixed tool profile.
+- `preserveOriginal` and `sharpen` are profile switches, not variant names.
 - Variant names: `[a-z0-9_-]`. Avoid `s` and `m` (used by the framework tool sizes).
 - Generation is **downscale-only** (never upscales) and keeps the source format. JPEG variants are
   written progressive.
@@ -92,6 +94,22 @@ One value for the installation, one optional deviation per variant:
   a project that has its own copy adds the key there.
 - A lower quality applies to new uploads. For the images already stored, see «Recomputing the
   variants of stored images».
+
+### Sharpening
+
+After the downscale every variant is sharpened slightly. That keeps detail crisp, and it costs
+weight: about 40 % of a variant's bytes. A profile switches it off for all its variants:
+
+```php
+'slider' => [
+    'sharpen' => false,
+    'w1400'   => ['w' => 1400, 'q' => 78],
+],
+```
+
+- A switch of the PROFILE, `true` or `false` (default `true`). On a single variant it is an error.
+- Worth trying for large photos; keep it on for small images, text and line art.
+- Like the quality it applies to new uploads; stored images follow with the command below.
 
 ### Assigning a profile to a folder
 
@@ -134,7 +152,7 @@ php vendor/z77/module-dms/bin/dms-rebuild-variants.php --id=42    one document o
 - Not recomputed: the poster variants of a video, and an image too large for the memory limit of
   the PHP that runs the command (listed as `skipped`; its variants stay as they are).
 - Run it once after the framework update that introduced progressive JPEG, and after every change
-  of `imageVariantQuality`, of a profile's sizes or `q`, or of a folder's profile.
+  of `imageVariantQuality`, of a profile's sizes, `q` or `sharpen`, or of a folder's profile.
 
 **After editing the config:** in dev with `debug: true` it applies immediately; otherwise clear
 the cache (any DMS write does it, or the backend cache tool).

@@ -17,6 +17,9 @@ namespace Z77\Module\Dms\Images;
  * `quality` (config key `q`, 1–100) is this variant's deviation from the installation's
  * `dmsConfig['imageVariantQuality']`; null = that default. It applies to the lossy
  * formats (JPEG, WebP) only — PNG and GIF are lossless and ignore it.
+ *
+ * `sharpen` is NOT a variant setting: it is the profile's switch ({@see ImageProfile::$sharpen}),
+ * handed to each of its variants so the processor, which sees specs only, can follow it.
  */
 final class VariantSpec
 {
@@ -30,6 +33,7 @@ final class VariantSpec
         public readonly string $fit = self::FIT_CONTAIN,
         public readonly ?string $format = null,
         public readonly ?int $quality = null,
+        public readonly bool $sharpen = true,
     ) {
         if (!preg_match('/^[a-z0-9_-]+$/i', $name)) {
             throw new \InvalidArgumentException("VariantSpec: invalid variant name '{$name}'.");
@@ -50,9 +54,13 @@ final class VariantSpec
 
     /**
      * Build a spec from one config entry, e.g. `fromConfig('thumb', ['w' => 200, 'h' => 200, 'fit' => 'cover'])`.
+     * `$sharpen` comes from the profile the entry belongs to, never from the entry itself.
      */
-    public static function fromConfig(string $name, array $cfg): self
+    public static function fromConfig(string $name, array $cfg, bool $sharpen = true): self
     {
+        if (array_key_exists('sharpen', $cfg)) {
+            throw new \InvalidArgumentException("VariantSpec '{$name}': 'sharpen' is a switch of the profile, not of a variant.");
+        }
         if (!isset($cfg['w'])) {
             throw new \InvalidArgumentException("VariantSpec '{$name}': config is missing required width 'w'.");
         }
@@ -64,6 +72,7 @@ final class VariantSpec
             fit: (string) ($cfg['fit'] ?? self::FIT_CONTAIN),
             format: isset($cfg['format']) ? (string) $cfg['format'] : null,
             quality: self::qualityFromConfig($name, $cfg['q'] ?? null),
+            sharpen: $sharpen,
         );
     }
 

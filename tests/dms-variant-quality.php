@@ -4,10 +4,12 @@
  * Image variants: quality, progressive JPEG and the rebuild of stored documents
  * (documents.md DMS-VARIANT-QUALITY-001). What is load-bearing:
  *
- *   (A) a variant's `q` is an integer from 1 to 100, nothing cast; a typo throws;
+ *   (A) a variant's `q` is an integer from 1 to 100, nothing cast; a typo throws; `sharpen` is a
+ *       boolean of the PROFILE, handed to its variants;
  *   (B) the processor: without any setting quality 90 as before, the same pixels, only
  *       progressive; the installation value applies where a variant names none, the
- *       variant's own `q` wins; PNG stays lossless and not interlaced;
+ *       variant's own `q` wins; PNG stays lossless and not interlaced; a profile without
+ *       sharpening gives lighter variants, with it the bytes are as before;
  *   (C) the rebuild through the real CLI entry on a temp installation: the trial run writes
  *       nothing; `--apply` writes the variants the rules produce now, removes one no longer
  *       produced and the static copies, leaves original and checksum alone; a second
@@ -141,6 +143,15 @@ foreach (['0' => 0, '101' => 101, '-5' => -5, "'78'" => '78', '7.5' => 7.5, 'tru
 check('A. the constructor refuses a quality out of range too', thrown(static fn () => new VariantSpec('w800', 800, quality: 0)) === \InvalidArgumentException::class);
 $profile = ImageProfile::fromConfig('slider', ['w1400' => ['w' => 1400, 'q' => 78], 'w800' => ['w' => 800]]);
 check('A. a profile carries the `q` of each variant', $profile->variant('w1400')?->quality === 78 && $profile->variant('w800')?->quality === null);
+check('A. a profile sharpens unless it says otherwise', $profile->sharpen === true && $profile->variant('w800')?->sharpen === true);
+$soft = ImageProfile::fromConfig('slider', ['sharpen' => false, 'w800' => ['w' => 800]]);
+check('A. `sharpen` false on the profile reaches its variants and is no variant itself', $soft->sharpen === false && $soft->variantNames() === ['w800'] && $soft->variant('w800')?->sharpen === false);
+foreach (["'no'" => 'no', '0' => 0, '1' => 1, 'null' => null] as $label => $bad) {
+    $got = thrown(static fn () => ImageProfile::fromConfig('slider', ['sharpen' => $bad, 'w800' => ['w' => 800]]));
+    // null reads as «not set» (the `??` default), every other non-boolean throws
+    check("A. profile `sharpen` {$label} " . ($bad === null ? 'is «not set»' : 'throws'), $bad === null ? $got === '' : $got === \InvalidArgumentException::class, $got);
+}
+check('A. `sharpen` on a single variant throws: the switch belongs to the profile', thrown(static fn () => ImageProfile::fromConfig('slider', ['w800' => ['w' => 800, 'sharpen' => false]])) === \InvalidArgumentException::class);
 check('A. a profile with an invalid `q` throws', thrown(static fn () => ImageProfile::fromConfig('slider', ['w800' => ['w' => 800, 'q' => 120]])) === \InvalidArgumentException::class);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
@@ -169,6 +180,11 @@ check('B. … and the variant\'s own `q` wins over it', $inst['w800']->bytes ===
 foreach ([0, 101, -1] as $bad) {
     check("B. an installation quality {$bad} throws", thrown(static fn () => new GdImageProcessor($bad)) === \InvalidArgumentException::class);
 }
+
+$plain = (new GdImageProcessor())->generate($jpeg, 'jpg', [new VariantSpec('w800', 800, sharpen: false)])['w800'];
+check('B. a variant without sharpening is clearly lighter (below 90 %) and progressive', strlen($plain->bytes) < 0.9 * strlen($std['w800']->bytes) && isProgressiveJpeg($plain->bytes), strlen($plain->bytes) . ' / ' . strlen($std['w800']->bytes));
+check('B. … with sharpening named explicitly the bytes are those of the default', (new GdImageProcessor())->generate($jpeg, 'jpg', [new VariantSpec('w800', 800, sharpen: true)])['w800']->bytes === $std['w800']->bytes);
+check('B. … a variant at the source size is the same either way (nothing was scaled)', (new GdImageProcessor())->generate($jpeg, 'jpg', [new VariantSpec('full', 1800, sharpen: false)])['full']->bytes === $same->bytes);
 
 $pngStd = (new GdImageProcessor())->generate($png, 'png', [new VariantSpec('s', 160)])['s'];
 $pngLow = (new GdImageProcessor(40))->generate($png, 'png', [new VariantSpec('s', 160, quality: 20)])['s'];

@@ -9,7 +9,7 @@ use Z77\Core\DI;
  * PHP extension (no Composer dependency). Quality is pushed well past GD defaults to
  * narrow the visible gap to professional tools — `imagecopyresampled`, quality 90 unless
  * the installation or the variant names another ({@see VariantSpec::$quality}), and a mild
- * unsharp-mask after each downscale; the per-image `showOriginal` /
+ * unsharp-mask after each downscale (a profile can switch it off); the per-image `showOriginal` /
  * per-profile `preserveOriginal` escape hatch (handled by the caller) covers the cases
  * where even that is not sharp enough.
  *
@@ -95,8 +95,8 @@ final class GdImageProcessor implements ImageProcessor
                 $this->preserveAlpha($dst, $ext);
                 imagecopyresampled($dst, $src, 0, 0, $cropX, $cropY, $destW, $destH, $cropW, $cropH);
 
-                // Sharpen only when the image was actually scaled down.
-                if ($destW < $cropW || $destH < $cropH) {
+                // Sharpen only when the image was actually scaled down, and the profile wants it.
+                if ($spec->sharpen && ($destW < $cropW || $destH < $cropH)) {
                     $this->unsharp($dst);
                 }
 

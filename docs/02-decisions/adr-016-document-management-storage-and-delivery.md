@@ -189,8 +189,10 @@ the paragraphs above are refined, the rest stands:
   the original and its checksum do not change then, each variant carries its own content stamp
   as the `?v=` token of its address.
 
-The unsharp mask is unchanged. Its cost (about 40 % of a variant's bytes, measured on a synthetic
-photo) is recorded in the topic as an open owner decision.
+The unsharp mask stays the default. Because it costs about 40 % of a variant's bytes (measured on
+a synthetic photo), a profile can switch it off with `'sharpen' => false` (owner decision
+2026-12-12). Handing out the original's bytes as a variant that came out heavier was considered
+and left out (owner decision the same day): the variant would carry the original's EXIF.
 
 **Blob layout refinement (still B, not a reversal): per-`id` directory.**
 ```text

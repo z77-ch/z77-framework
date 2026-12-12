@@ -21,6 +21,8 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   as before) is the installation's value for JPEG and WebP; `'q' => N` on a variant in the project's
   `imageProfilesConfig.inc.php` is that variant's deviation. Integers from 1 to 100; anything else
   throws. Without a setting a project gets the same pixels as before, only progressive.
+- **module-dms:** `'sharpen' => false` on an image profile switches the sharpening after the
+  downscale off for that profile's variants (default on, as before) — about 40 % lighter files.
 - **module-dms:** `php vendor/z77/module-dms/bin/dms-rebuild-variants.php` recomputes the variants
   of the images already stored — trial run by default, `--apply` writes, `--id=N` for one document.
   Idempotent; originals and addresses stay. A variant's `/media` address now carries the variant's
