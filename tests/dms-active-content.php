@@ -152,6 +152,7 @@ $blob = new class ($source) implements BlobStorage {
     public function path(int $id, string $variant, string $ext): ?string { $this->pathCalls++; return $this->file; }
     public function exists(int $id, string $variant, string $ext): bool { return true; }
     public function size(int $id, string $variant, string $ext): ?int { return 1; }
+    public function deleteVariant(int $id, string $variant, string $ext): void {}
     public function delete(int $id): void {}
 };
 

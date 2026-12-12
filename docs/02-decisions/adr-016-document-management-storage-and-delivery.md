@@ -176,6 +176,24 @@ Format v1 = source format; per-variant `format` (WebP/AVIF) is a later opt-in. P
 changes are **not** retroactive (old images keep old widths); a reprocess command is a
 later phase.
 
+**Addendum 2026-12-12 (owner order, documents.md DMS-VARIANT-QUALITY-001).** Three points of
+the paragraphs above are refined, the rest stands:
+
+- **Quality is a setting, 90 its default.** `dmsConfig['imageVariantQuality']` holds the
+  installation's value for the lossy formats (JPEG, WebP); a single variant deviates with `q`
+  in its profile. Reason: at a fixed 90 a variant of a well-compressed photo came out heavier
+  than the original.
+- **JPEG variants are progressive.** Same pixels, fewer bytes, an early first pass in the browser.
+- **The reprocess command exists:** `bin/dms-rebuild-variants.php`. Profile and quality changes
+  are still not retroactive by themselves; the command makes the stored images follow. Because
+  the original and its checksum do not change then, each variant carries its own content stamp
+  as the `?v=` token of its address.
+
+The unsharp mask stays the default. Because it costs about 40 % of a variant's bytes (measured on
+a synthetic photo), a profile can switch it off with `'sharpen' => false` (owner decision
+2026-12-12). Handing out the original's bytes as a variant that came out heavier was considered
+and left out (owner decision the same day): the variant would carry the original's EXIF.
+
 **Blob layout refinement (still B, not a reversal): per-`id` directory.**
 ```text
 data/blobs/<shard>/<id>/orig.<ext>

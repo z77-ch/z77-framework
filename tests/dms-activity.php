@@ -931,6 +931,7 @@ $failing = new class implements BlobStorage {
     public function path(int $id, string $variant, string $ext): ?string { return null; }
     public function exists(int $id, string $variant, string $ext): bool { return false; }
     public function size(int $id, string $variant, string $ext): ?int { return null; }
+    public function deleteVariant(int $id, string $variant, string $ext): void {}
     public function delete(int $id): void {}
 };
 $save = new SaveService($failing, DI::getUnifiedEntityManager(), ImageProfileRegistry::fromConfig(), new GdImageProcessor());
