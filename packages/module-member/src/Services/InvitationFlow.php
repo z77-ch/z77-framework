@@ -403,7 +403,17 @@ final class InvitationFlow
         }
 
         // Consume only now: a failure above must leave the link usable.
-        $this->tokens->redeemToken((string)$plainToken, MemberToken::PURPOSE_INVITE, $now);
+        // The locked redemption is the PRECONDITION for everything after it
+        // (security.md MEM-INVITE-REDEEM-001): when it refuses, a revocation or
+        // a second submit won the token lock since inspect() above. The account
+        // just born is taken back, so no orphan waits in the operator's queue,
+        // and neither the project nor the operator hears of a redemption that
+        // did not happen. It never had a session, so nothing is announced.
+        if ($this->tokens->redeemToken((string)$plainToken, MemberToken::PURPOSE_INVITE, $now) === null) {
+            $this->accounts->delete($account);
+
+            return $this->outcome(self::DEAD);
+        }
 
         // The project attaches — AFTER the account exists, so the hook can
         // reference it, and after the token is consumed, so a hook that throws
@@ -473,7 +483,9 @@ final class InvitationFlow
     /**
      * The known-address half of redeem(): the existing account joins. «Already
      * here» — whatever state — consumes the link and answers ALREADY_TAKEN, so
-     * a link cannot be sat on either.
+     * a link cannot be sat on either. Both answers need the locked redemption
+     * to succeed (MEM-INVITE-REDEEM-001): when it refuses — revoked or used
+     * since inspect() — the answer is DEAD and the project is not told.
      *
      * @return array{outcome: string, account: ?MemberAccount}
      */
@@ -485,12 +497,16 @@ final class InvitationFlow
         int $now
     ): array {
         if ($this->holds !== null && ($this->holds)($existing, $tenantRef)) {
-            $this->tokens->redeemToken($plainToken, MemberToken::PURPOSE_INVITE, $now);
+            if ($this->tokens->redeemToken($plainToken, MemberToken::PURPOSE_INVITE, $now) === null) {
+                return $this->outcome(self::DEAD);
+            }
 
             return $this->outcome(self::ALREADY_TAKEN);
         }
 
-        $this->tokens->redeemToken($plainToken, MemberToken::PURPOSE_INVITE, $now);
+        if ($this->tokens->redeemToken($plainToken, MemberToken::PURPOSE_INVITE, $now) === null) {
+            return $this->outcome(self::DEAD);
+        }
         $this->tellJoined($existing, $tenantRef, $token->getInvitedBy());
 
         ($this->notifyUs)($existing, $this->notifyContext($token, $tenantRef, true));

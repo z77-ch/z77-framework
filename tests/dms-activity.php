@@ -26,7 +26,10 @@
  *       framework's own config leaves it off;
  *   (H) real services on the installation without a request: no session and a job report an empty
  *       actor, a member-realm identity its key; `serveFor(download: true)` as a project's own
- *       controller calls it; `saveGenerated`, `ModuleDrive`, `rootFolder`; `ModuleDrive::read()` only
+ *       controller calls it, refused (404) for an inactive document, the backend still served
+ *       (DMS-DELIVERY-ACTIVE-001); a member's upload onto an inactive document of the same name
+ *       answers the name conflict for the same and for other bytes (DMS-CONFLICT-HIDDEN-001);
+ *       `saveGenerated`, `ModuleDrive`, `rootFolder`; `ModuleDrive::read()` only
  *       inside the module's own partition (another module's, a person's, a trashed, an altered
  *       document: null) and unreported; a blob that cannot be
  *       written reports nothing; a rename or a move to where it already is reports nothing.
@@ -732,15 +735,17 @@ final class ActivityFakeAuth
     public function __construct(public AuthUser $user) {}
     public function getCurrentUser(): AuthUser { $this->asked++; return $this->user; }
 }
-/** The three headers the count reads. */
+/** The headers the count reads. */
 final class ActivityFakeRequest
 {
     public bool $head = false;
     public ?string $inm = null;
     public string $range = '';
+    public ?string $ifRange = null;
     public function isHead(): bool { return $this->head; }
     public function getIfNoneMatch(): ?string { return $this->inm; }
     public function getRange(): string { return $this->range; }
+    public function getIfRange(): ?string { return $this->ifRange; }
 }
 $guest  = new AuthUser(['id' => 0, 'user_name' => 'guest', 'roles' => [\Z77\Core\Config\AuthRole::GUEST]]);
 $auth   = new ActivityFakeAuth($guest);
@@ -755,6 +760,8 @@ $wire   = static function () use ($auth, $req, $site): void {
         ->set('DataSourceResolver', fn () => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File']), true)
         ->set('UnifiedEntityManager', fn ($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true)
         ->set('AuthService', fn () => $auth, true)
+        // UploadService answers a conflict / duplicate with translated text (t(), as the traits show it).
+        ->set('Translator', fn () => new \Z77\Core\Services\Translator(), true)
         ->set('Request', fn () => $req, true);
     DI::getCacheManager()->setCacheDir($site . '/var/cache');
     ActivityLog::reset();
@@ -846,6 +853,52 @@ check('… a move too', $refused(static fn () => DocumentService::create()->move
 check('… a purge too', $refused(static fn () => DocumentService::create()->purge(6)));
 check('… a new folder too', $refused(static fn () => FolderService::create()->add(5, 'Nein')));
 check('… not reported', $take() === []);
+
+// Inactive for a member (DMS-DELIVERY-ACTIVE-001, ADR-017 amendment 2026-12-12): serveFor() asks a
+// non-backend identity for the active chain, as the member ZIP does (DMS-ZIP-INACTIVE-001); the
+// backend still previews an inactive document.
+$auth->user = $super;
+$docs->setActive(7, false);
+$take();
+$auth->user = $member;
+check('serveFor, a member session, an inactive document: 404, as an unknown one', $refused($own));
+check('… not reported', $take() === []);
+$auth->user = $super;
+check('… the backend still serves the inactive document', DocumentService::create()->serveFor(7, null, true) instanceof FileResponse);
+$take();
+
+// A member's upload meets an inactive document of the same name (DMS-CONFLICT-HIDDEN-001): the plain
+// name conflict whether the bytes match or not, never `duplicate`, which would confirm the content.
+$docs->grant('folder', 5, 'role', 'customer', 'write');
+$take();
+$attempt = static function (string $bytes) use ($site): string {
+    $tmp = $site . '/var/lib/upload-' . bin2hex(random_bytes(4));
+    file_put_contents($tmp, $bytes);
+    try {
+        \Z77\Module\Dms\Services\UploadService::create()->saveAssembled(new \Z77\Shared\ValueObjects\UploadedFile('mitglied.pdf', $tmp, strlen($bytes)), 5);
+        return 'stored';
+    } catch (\Z77\Module\Dms\Services\DuplicateUploadException $e) {
+        return 'duplicate: ' . $e->getMessage();
+    } catch (\Z77\Module\Dms\Services\NameConflictException $e) {
+        return 'conflict: ' . $e->getMessage();
+    } finally {
+        @unlink($tmp);
+    }
+};
+$auth->user = $member;
+$same = $attempt($pdf);
+$diff = $attempt($pdf . ' anders');
+check('a member uploads the same bytes as an inactive document of that name: the name conflict', str_starts_with($same, 'conflict: '), $same);
+check('… different bytes: exactly the same answer', $diff === $same, $diff);
+check('… nothing reported', $take() === []);
+$auth->user = $super;
+check('… a backend upload of the same bytes onto the inactive document: still the duplicate', str_starts_with($attempt($pdf), 'duplicate: '));
+$docs->setActive(7, true);
+$take();
+$auth->user = $member;
+check('… the member onto the ACTIVE document: the duplicate as before', str_starts_with($attempt($pdf), 'duplicate: '));
+$auth->user = $super;
+$take();
 
 $auth->user = $super;
 $anyDoc = $docs->get(1);

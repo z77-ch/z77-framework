@@ -12,8 +12,9 @@
  *     its dialog to it; true for the list itself, for an action that keeps
  *     the pin alone (the mandator form), for one that replaced `main`
  *     (journal / invoice / report pages), and before / outside page mode;
- *   - AbstractBaseController::dialogPageFallback() — the requested URL with
- *     its action segment replaced by `list`, status 303, query dropped;
+ *   - AbstractBaseController::dialogPageFallback() — 303 to `list` of the
+ *     RESOLVED route (language prefix, module, group, controller), query
+ *     dropped, never the raw path (SEC-REDIRECT-002: `//host@…` stays local);
  *     `confirm-delete` matches `confirmDeleteAction`; an alias spelling or the
  *     list itself stays the error it is (no redirect loop);
  *   - run() asks hasPage() for every HtmlResponse.
@@ -101,16 +102,32 @@ check('H9 fetch mode / never initialized → page (the question does not arise)'
     (new ReflectionClass(LayoutManager::class))->newInstanceWithoutConstructor()->hasPage() === true);
 
 echo "\ndialogPageFallback()\n";
+/** Request stub: the raw URI plus the route it resolved to (module, group, controller, language). */
 $request = new class {
     public string $uri = '';
+    public array $route = [];
+    public string $language = 'de';
+    public bool $languageFromUrl = false;
     public function getRawRequestUri(): string { return $this->uri; }
+    public function getModule(): string { return $this->route[0]; }
+    public function getGroup(): string { return $this->route[1]; }
+    public function getController(): string { return $this->route[2]; }
+    public function getLanguage(): string { return $this->language; }
+    public function isLanguageFromUrl(): bool { return $this->languageFromUrl; }
+    public function isLanguageFromAccount(): bool { return false; }
 };
 DI::getInstance()->set('Request', $request, true);
 
-function fallback(string $action, string $uri): RedirectResponse|string
+/** @param string $route `module/group/controller` as routing resolved it; `fr:` in front = language prefix from the URL */
+function fallback(string $action, string $uri, string $route): RedirectResponse|string
 {
     global $request;
-    $request->uri = $uri;
+    $request->uri             = $uri;
+    $request->languageFromUrl = str_contains($route, ':');
+    if ($request->languageFromUrl) {
+        [$request->language, $route] = explode(':', $route, 2);
+    }
+    $request->route = explode('/', $route);
     $controller = new class($action) extends AbstractBaseController {};
     $ref = new ReflectionClass(AbstractBaseController::class);
     // Outside a session pushFlashAfterRedirect() does nothing — enough here.
@@ -128,16 +145,26 @@ function target(RedirectResponse|string $r): string
     return $ref->getProperty('status')->getValue($r) . ' ' . $ref->getProperty('url')->getValue($r);
 }
 
-$t = target(fallback('editAction', '/backend/finance/payment-terms/edit?id=1'));
+$t = target(fallback('editAction', '/backend/finance/payment-terms/edit?id=1', 'backend/finance/payment-terms'));
 check('P1 edit?id=1 → 303 to …/list, the query dropped', $t === '303 /backend/finance/payment-terms/list', $t);
-$t = target(fallback('confirmDeleteAction', '/backend/content/navigation/confirm-delete?id=4'));
+$t = target(fallback('confirmDeleteAction', '/backend/content/navigation/confirm-delete?id=4', 'backend/content/navigation'));
 check('P2 confirm-delete matches confirmDeleteAction', $t === '303 /backend/content/navigation/list', $t);
-$t = target(fallback('addAction', '/backend/contact/contact/add/'));
+$t = target(fallback('addAction', '/backend/contact/contact/add/', 'backend/contact/contact'));
 check('P3 a trailing slash is ignored', $t === '303 /backend/contact/contact/list', $t);
-$t = target(fallback('editAction', '/kontakt-bearbeiten'));
+$t = target(fallback('editAction', '/kontakt-bearbeiten', 'contact/main/contact'));
 check('P4 an alias spelling (no action segment) stays an error', str_starts_with($t, 'exception: '), $t);
-$t = target(fallback('listAction', '/backend/finance/payment-terms/list'));
+$t = target(fallback('listAction', '/backend/finance/payment-terms/list', 'backend/finance/payment-terms'));
 check('P5 the list itself without a page stays an error (no redirect loop)', str_starts_with($t, 'exception: '), $t);
+// SEC-REDIRECT-002: routing drops empty segments and cleans names (`@1.2.3.4` goes), so these
+// resolve to backend/content/navigation/add — the raw path would answer `Location: //backend@1.2.3.4/…`.
+$t = target(fallback('addAction', '//backend@1.2.3.4/content/navigation/add', 'backend/content/navigation'));
+check('P6 //backend@1.2.3.4/…/add → the resolved route, never a network path',
+    !str_starts_with(substr($t, 4), '//') && $t === '303 /backend/content/navigation/list', $t);
+$t = target(fallback('addAction', '/\\backend@1.2.3.4/content/navigation/add', 'backend/content/navigation'));
+check('P7 /\\backend@1.2.3.4/…/add → the resolved route, no backslash',
+    !str_contains($t, '\\') && $t === '303 /backend/content/navigation/list', $t);
+$t = target(fallback('editAction', '/fr/backend/finance/payment-terms/edit?id=2', 'fr:backend/finance/payment-terms'));
+check('P8 a language prefix from the URL is kept', $t === '303 /fr/backend/finance/payment-terms/list', $t);
 
 echo "\nwiring\n";
 $base = (string) file_get_contents(__DIR__ . '/../packages/kernel/core/src/Controller/AbstractBaseController.php');

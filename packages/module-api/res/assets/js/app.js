@@ -6,7 +6,8 @@
  *                    `Idempotency-Key` of a submission, ETag revalidation with an offline copy
  *   _Z77.app.queue   the offline queue: a submission is stored BEFORE it is sent and removed only
  *                    when the server confirmed it (E7); a resend carries the same key; an entry
- *                    goes out only under the app user that captured it (S1)
+ *                    goes out only under the app user that captured it (S1) and names that app
+ *                    user (`X-Z77-App-User`), which the server checks (API-QUEUE-OWNER-001)
  *   _Z77.app.shell   the code sign-in, the device («me»), which screens to show, the banner,
  *                    the sign-out, the worker
  *
@@ -109,6 +110,7 @@ _Z77.app.api = (function () {
         opts = opts || {};
         var headers = { 'X-Z77-App': '1', 'Accept': 'application/json' };
         if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+        if (opts.appUser) headers['X-Z77-App-User'] = String(opts.appUser);
         if (opts.etag) headers['If-None-Match'] = opts.etag;
         var init = { method: method, headers: headers, credentials: 'same-origin', cache: 'no-store' };
         if (opts.body !== undefined) {
@@ -196,10 +198,17 @@ _Z77.app.queue = (function () {
      * queue belongs to the browser, not to a person: an entry carries the app user it was
      * captured by and goes out only under that sign-in (security review S1) — after another
      * person signs in on this browser, the entries of before wait as «foreign» until discarded.
-     * The server cannot tell (the capture would simply be booked to whoever sends it).
+     * The server checks it too: a send names the entry's app user (`X-Z77-App-User`), and a
+     * device signed in as another one gets 409 `app_user_mismatch` (API-QUEUE-OWNER-001) — the
+     * case of a sign-in switched in another tab while this page still believes the old one.
      */
     function owner(appUserId) {
         _owner = appUserId ? String(appUserId) : null;
+    }
+
+    /** The app user signed in now as the queue knows it (a string), or null. */
+    function ownerId() {
+        return _owner;
     }
 
     /** Captured by the app user signed in now? An entry without a stamp is nobody's — foreign. */
@@ -223,9 +232,12 @@ _Z77.app.queue = (function () {
 
     /**
      * Sends one entry with its own key. Confirmed → removed. No network / 429 / 5xx → stays
-     * waiting. 401 → stays (the shell signs in anew, the entry goes after it). Any other
-     * refusal: `immediate` (the form is open, it shows the errors) removes it, otherwise it stays
-     * as «refused» with the server's errors until the person edits or discards it.
+     * waiting. 401 → stays (the shell signs in anew, the entry goes after it). 409
+     * `app_user_mismatch` → stays untouched, nothing of this page is anybody's any more, and the
+     * page starts anew (the cookie belongs to another app user now; the entry is «foreign» then).
+     * Any other refusal: `immediate` (the form is open, it shows the errors) removes it,
+     * otherwise it stays as «refused» with the server's errors until the person edits or
+     * discards it.
      */
     function send(entry, immediate) {
         var body = new FormData();
@@ -233,8 +245,14 @@ _Z77.app.queue = (function () {
         if (entry.file) {
             body.append(entry.fileField || 'file', new Blob([entry.file.bytes], { type: entry.file.type }), entry.file.name);
         }
-        return api.request('POST', entry.endpoint, { body: body, idempotencyKey: entry.key }).then(function (r) {
+        return api.request('POST', entry.endpoint, { body: body, idempotencyKey: entry.key, appUser: entry.appUser }).then(function (r) {
             _offline = r.status === 0;
+            if (isForeignAnswer(r)) {
+                _owner = null;
+                changed();
+                window.location.replace('/app/');
+                return r;
+            }
             if (r.ok) {
                 return remove(entry.key).then(function () {
                     document.dispatchEvent(new CustomEvent('z77:app-sent', { detail: { entry: entry, data: r.data } }));
@@ -250,6 +268,11 @@ _Z77.app.queue = (function () {
             entry.error = r.error;
             return store.put(entry).catch(function () {}).then(function () { changed(); return r; });
         });
+    }
+
+    /** The server says the device is signed in as another app user than the entry's. */
+    function isForeignAnswer(r) {
+        return r.status === 409 && !!r.error && r.error.code === 'app_user_mismatch';
     }
 
     /**
@@ -268,7 +291,7 @@ _Z77.app.queue = (function () {
                         window.location.replace('/app/login');
                         return null;
                     }
-                    if (api.isTransient(r)) return null;
+                    if (api.isTransient(r) || isForeignAnswer(r)) return null;
                     return step(i + 1);
                 });
             };
@@ -282,6 +305,7 @@ _Z77.app.queue = (function () {
         send: send,
         flush: flush,
         owner: owner,
+        ownerId: ownerId,
         isMine: isMine,
         all: store.all,
         isOffline: function () { return _offline; }
@@ -348,11 +372,25 @@ _Z77.app.shell = (function () {
         });
     }
 
+    /**
+     * The device answers as the app user this page started with? Signed in as another one
+     * meanwhile (another tab, API-QUEUE-OWNER-001): nothing of the queue is sent under it any
+     * more, and the page starts anew — it then shows the old entries as «foreign».
+     */
+    function sameOwner(device) {
+        var now = device.appUser ? String(device.appUser) : null;
+        if (now === queue.ownerId()) return true;
+        queue.owner(null);
+        window.location.replace('/app/');
+        return false;
+    }
+
     /** Back in front: the scopes may have changed or the access may be gone. */
     function recheck() {
         if (!_device) return;
         askMe().then(function (device) {
             if (!device || device === 'away') return;
+            if (!sameOwner(device)) return;
             _device = device;
             showDevice(device);
             if (!revealScreens(device.scopes || [])) {
@@ -371,6 +409,7 @@ _Z77.app.shell = (function () {
     function allows(scope) {
         return askMe().then(function (device) {
             if (!device || device === 'away') return false;
+            if (!sameOwner(device)) return false;
             _device = device;
             showDevice(device);
             revealScreens(device.scopes || []);

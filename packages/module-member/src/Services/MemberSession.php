@@ -23,6 +23,8 @@ final class MemberSession
 
     private const KEY_ACCOUNT      = 'member.accountId';
     private const KEY_LAST_SEEN    = 'member.lastSeenAt';
+    /** The account's session generation at sign-in (MEM-SESSION-EPOCH-001), compared by MemberAuth. */
+    private const KEY_EPOCH        = 'member.sessionEpoch';
     private const KEY_TOTP_PENDING = 'member.totpPendingId';
     private const KEY_TOTP_SINCE   = 'member.totpPendingAt';
     private const KEY_TOTP_REMEMBER = 'member.totpPendingRemember';
@@ -56,8 +58,12 @@ final class MemberSession
      * The tenant choice is cleared here too: it belonged to whoever was signed
      * in before, and a fresh sign-in (also the device-key resume) starts on
      * the home. A choice must never survive an account switch.
+     *
+     * $epoch is the account's session generation ({@see \Z77\Module\Member\Entities\MemberAccount::getSessionEpoch()}):
+     * a caller that leaves it out stamps 0, which an account with a raised
+     * generation refuses — forgetting it signs out, it never lets in.
      */
-    public function start(string $accountId, ?int $now = null): void
+    public function start(string $accountId, ?int $now = null, int $epoch = 0): void
     {
         $this->regenerate();
         $this->session->remove('auth_user');
@@ -65,6 +71,27 @@ final class MemberSession
         $this->clearTotpEnrolment();
         $this->session->set(self::KEY_ACCOUNT, $accountId);
         $this->session->set(self::KEY_LAST_SEEN, $now ?? time());
+        $this->session->set(self::KEY_EPOCH, $epoch);
+    }
+
+    /** The session generation this session was started under; 0 for a session from before the field. */
+    public function epoch(): int
+    {
+        return (int)$this->session->get(self::KEY_EPOCH, 0);
+    }
+
+    /**
+     * The account raised its generation from THIS session and this session is to stay (2FA
+     * switched on or off): it takes the new stamp and a fresh id, so the same cookie copied
+     * elsewhere ends too. Nothing happens when the session belongs to another account or none.
+     */
+    public function renewEpoch(string $accountId, int $epoch): void
+    {
+        if ($this->session->get(self::KEY_ACCOUNT) !== $accountId) {
+            return;
+        }
+        $this->regenerate();
+        $this->session->set(self::KEY_EPOCH, $epoch);
     }
 
     /**
@@ -109,6 +136,7 @@ final class MemberSession
     {
         $this->session->remove(self::KEY_ACCOUNT);
         $this->session->remove(self::KEY_LAST_SEEN);
+        $this->session->remove(self::KEY_EPOCH);
         $this->session->remove(self::KEY_ACTIVE_TENANT);
         $this->clearTotpEnrolment();
         $this->clearTotpPending();

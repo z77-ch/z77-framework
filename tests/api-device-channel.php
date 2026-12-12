@@ -19,12 +19,18 @@
  *       one generic 403 for no nonce, a wrong code, a nobody's record, a spent code; the right
  *       code sets the device cookie (HttpOnly, SameSite=Strict, Path=/api), only its hash and the
  *       app user land in devices.json, nothing in the idempotency store; 20 verifies per /64;
+ *       a header-less flood and an anonymous call past the gateway limit stop writing api.log
+ *       lines (API-LOG-ANON-001);
  *   (C) a device: `me`, X-Z77-App and Origin enforced (403), GET without Origin allowed, scope
  *       enforced (403), plain services closed to devices, POST needs an Idempotency-Key, a
  *       resend replays without executing twice, the same key with another body is a 409, a
  *       tampered/garbage cookie a 401, the hourly last_used_at write, idle expiry, the LIVE
  *       scope filter (the person's role drops → the scope stops), an ADR-057 row without
  *       app_user_id → 401, re-login revokes the old row, sign-out, the per-app-user cap;
+ *       the idempotency namespace is a typed tuple (API-IDEM-NAMESPACE-001), the fingerprint holds
+ *       query and upload status (API-IDEM-FINGERPRINT-001), `X-Z77-App-User` of another app user
+ *       is a 409 before store and service (API-QUEUE-OWNER-001), the record file is never
+ *       unlinked while it may be held (API-IDEM-LOCK-001);
  *   (D) invalid_fields and the receipt targets through the gateway;
  *   (E) the login flow itself (ApiAppLogin): mails (code, device, time, German; new device),
  *       lockout immunity, 5/h + 15/day per address silently, the daily-cap alert and its
@@ -77,6 +83,7 @@ use Z77\Module\Api\Services\ApiAppUsers;
 use Z77\Module\Api\Services\ApiDeviceScopes;
 use Z77\Module\Api\Services\ApiDevices;
 use Z77\Module\Api\Services\DevicesService;
+use Z77\Module\Api\Services\IdempotencyStore;
 use Z77\Module\Api\Ui\Controllers\Main\GatewayController;
 use Z77\Persistence\Resolver\DataSourceResolver;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
@@ -129,6 +136,22 @@ final class HarnessKeyResolver implements TenantKeyResolverInterface
     {
         return hash_equals(hash('sha256', 'machine-key'), hash('sha256', $plainKey))
             ? new ApiPrincipal('client-a', 'pilot')
+            : null;
+    }
+}
+
+/**
+ * A project resolver whose connection reference happens to read like a device: tenant `device`,
+ * keyRef = a device id — `label()` gives `device:<id>` for both (API-IDEM-NAMESPACE-001).
+ */
+final class HarnessCollidingKeyResolver implements TenantKeyResolverInterface
+{
+    public static string $keyRef = '3';
+
+    public function resolve(string $plainKey): ?ApiPrincipal
+    {
+        return hash_equals(hash('sha256', 'colliding-key'), hash('sha256', $plainKey))
+            ? new ApiPrincipal(ApiPrincipal::DEVICE_TENANT, self::$keyRef)
             : null;
     }
 }
@@ -261,21 +284,22 @@ $readPrivate = fn(object $obj, string $prop) => (new ReflectionProperty($obj::cl
  *
  * @return array{status:int, data:array, headers:array}
  */
-$call = function (string $method, string $path, array $h = [], string|array|null $cookie = null, array $post = [], array $files = [], ?ModuleManager $mm = null)
+$call = function (string $method, string $path, array $h = [], string|array|null $cookie = null, array $post = [], array $files = [], ?ModuleManager $mm = null, array $query = [])
     use ($channelOn, $readPrivate): array {
-    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'HTTP_X_Z77_APP', 'HTTP_ORIGIN', 'HTTP_IDEMPOTENCY_KEY', 'REMOTE_ADDR', 'HTTPS'] as $k) {
+    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'HTTP_X_Z77_APP', 'HTTP_X_Z77_APP_USER', 'HTTP_ORIGIN', 'HTTP_IDEMPOTENCY_KEY', 'REMOTE_ADDR', 'HTTPS'] as $k) {
         unset($_SERVER[$k]);
     }
     $_SERVER['HTTP_HOST'] = 'example.ch';
     $map = ['Authorization' => 'HTTP_AUTHORIZATION', 'X-Z77-App' => 'HTTP_X_Z77_APP', 'Origin' => 'HTTP_ORIGIN',
-            'Idempotency-Key' => 'HTTP_IDEMPOTENCY_KEY', 'Remote-Addr' => 'REMOTE_ADDR', 'User-Agent' => 'HTTP_USER_AGENT'];
+            'Idempotency-Key' => 'HTTP_IDEMPOTENCY_KEY', 'Remote-Addr' => 'REMOTE_ADDR', 'User-Agent' => 'HTTP_USER_AGENT',
+            'X-Z77-App-User' => 'HTTP_X_Z77_APP_USER'];
     foreach ($h as $name => $value) {
         $_SERVER[$map[$name]] = $value;
     }
     $_COOKIE = is_array($cookie) ? $cookie : ($cookie === null ? [] : [ApiKeyGuard::DEVICE_COOKIE => $cookie]);
     $_POST   = $post;
     $_FILES  = $files;
-    $_GET    = [];
+    $_GET    = $query;
 
     $r = (new ReflectionClass(Request::class))->newInstanceWithoutConstructor();
     (new ReflectionProperty(Request::class, 'method'))->setValue($r, $method);
@@ -436,6 +460,25 @@ for ($i = 0; $i < ApiAppLogin::VERIFIES_PER_HOUR_PER_NET + 1; $i++) {
 check('B21 twenty verifies per /64 → 403 each, the 21st 429',
     array_slice($statuses, 0, 20) === array_fill(0, 20, 403) && $statuses[20] === 429, implode(',', $statuses));
 
+// API-LOG-ANON-001: an origin/header denial counts against the anonymous budget (30 per /64 and
+// hour, shared with the 401s); past it — and past the gateway's own anonymous limit — no log line.
+$logLines  = fn(): int => substr_count((string) @file_get_contents($base . '/logs/api.log'), "\n");
+$logBefore = $logLines();
+$statuses  = [];
+for ($i = 0; $i < 31; $i++) {
+    $statuses[] = $call('post', '/api/v1/devices/login', ['Origin' => 'https://example.ch', 'Remote-Addr' => '192.0.2.44'], null, ['email' => 'peter@example.ch'])['status'];
+}
+check('B22 thirty sign-in POSTs without X-Z77-App → 403 and a log line each; the 31st → 429, no line (API-LOG-ANON-001)',
+    array_slice($statuses, 0, 30) === array_fill(0, 30, 403) && $statuses[30] === 429 && $logLines() === $logBefore + 30,
+    implode(',', $statuses) . ' / lines +' . ($logLines() - $logBefore));
+$tight     = $fakeModuleManager(['api' => ['rateLimitPerHour' => 1] + $apiConfig]);
+$logBefore = $logLines();
+$first     = $call('post', '/api/v1/devices/verify', $app + ['Remote-Addr' => '192.0.2.45'], null, ['code' => '123456'], [], $tight);
+$second    = $call('post', '/api/v1/devices/verify', $app + ['Remote-Addr' => '192.0.2.45'], null, ['code' => '123456'], [], $tight);
+check('B23 an anonymous call past the gateway\'s hourly limit → 429 without a log line (the one before it is logged)',
+    $first['status'] === 403 && $second['status'] === 429 && $logLines() === $logBefore + 1,
+    $first['status'] . ',' . $second['status'] . ' / lines +' . ($logLines() - $logBefore));
+
 // ── C. a signed-in device ────────────────────────────────────────────────────
 echo "C. device requests\n";
 
@@ -483,6 +526,63 @@ $other = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $key], $
 check('C15 same key, different body → 409 idempotency_conflict', $other['status'] === 409 && $code($other) === 'idempotency_conflict');
 $next = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $key . '-2'], $cookie, ['amount' => '99.00'], $upload);
 check('C16 a new key runs again', $next['status'] === 200 && HarnessReceiptsService::$executed === 2);
+
+// API-IDEM-NAMESPACE-001: a machine connection whose label reads `device:<id>` (tenant `device`,
+// keyRef = this device's id) sends the device's key with the same request — its own run, no replay.
+HarnessCollidingKeyResolver::$keyRef = (string) $deviceId;
+$colliding = $fakeModuleManager(['api' => ['apiKeyResolver' => HarnessCollidingKeyResolver::class] + $apiConfig]);
+$ranBefore = HarnessReceiptsService::$executed;
+$r = $call('post', '/api/v1/receipts', ['Authorization' => 'Bearer colliding-key', 'Idempotency-Key' => $key], null, ['amount' => '12.50'], $upload, $colliding);
+check('C16a a machine principal labelled like device ' . $deviceId . ' with the device\'s key → the service runs, nothing of the device is replayed',
+    (new ApiPrincipal(ApiPrincipal::DEVICE_TENANT, (string) $deviceId))->label() === 'device:' . $deviceId
+    && $r['status'] === 200 && HarnessReceiptsService::$executed === $ranBefore + 1 && array_key_exists('device', $r['data']) && $r['data']['device'] === null, json_encode($r['data']));
+
+// API-IDEM-FINGERPRINT-001: query and upload status belong to «the same request».
+$qKey = 'c0ffee00-0000-4000-8000-000000000001';
+$r1 = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $qKey], $cookie, ['amount' => '5.00'], $upload, null, ['mode' => 'a']);
+$r2 = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $qKey], $cookie, ['amount' => '5.00'], $upload, null, ['mode' => 'b']);
+check('C16b same key and body, another query → 409 idempotency_conflict', $r1['status'] === 200 && $r2['status'] === 409 && $code($r2) === 'idempotency_conflict', json_encode([$r1['status'], $r2['data']]));
+$uKey    = 'c0ffee00-0000-4000-8000-000000000002';
+$partial = ['photo' => ['error' => UPLOAD_ERR_PARTIAL] + $upload['photo']];
+$r1 = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $uKey], $cookie, ['amount' => '6.00'], $upload);
+$r2 = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => $uKey], $cookie, ['amount' => '6.00'], $partial);
+check('C16c same key, the same file but another upload status → 409', $r1['status'] === 200 && $r2['status'] === 409 && $code($r2) === 'idempotency_conflict', json_encode([$r1['status'], $r2['data']]));
+
+// API-QUEUE-OWNER-001: a queued capture names its app user; under another sign-in it is refused
+// before the idempotency store and the service.
+$idemFiles = fn(): int => count(glob($base . '/var/lib/api/idempotency/*.json') ?: []);
+$filesBefore = $idemFiles();
+$ranBefore   = HarnessReceiptsService::$executed;
+$r = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => 'c0ffee00-0000-4000-8000-000000000003', 'X-Z77-App-User' => '999'], $cookie, ['amount' => '7.00'], $upload);
+check('C16d X-Z77-App-User names another app user → 409 app_user_mismatch, no receipt, no idempotency record',
+    $r['status'] === 409 && $code($r) === 'app_user_mismatch' && HarnessReceiptsService::$executed === $ranBefore && $idemFiles() === $filesBefore, json_encode($r['data']));
+$r = $call('post', '/api/v1/receipts', $app + ['Idempotency-Key' => 'c0ffee00-0000-4000-8000-000000000003', 'X-Z77-App-User' => (string) $peterApp->getId()], $cookie, ['amount' => '7.00'], $upload);
+check('C16e … the app user signed in → runs as before (the same key was not burnt by the refusal)', $r['status'] === 200 && HarnessReceiptsService::$executed === $ranBefore + 1);
+
+// API-IDEM-LOCK-001: the record file is the lock — never unlinked while somebody may hold it.
+$idemDir = $base . '/var/lib/api/idem-lock';
+$store   = new IdempotencyStore($idemDir);
+$store->run('scope', 'key-5xx-0001', 'fp', fn(): ApiResult => ApiResult::error('internal', 500, 'Internal error.'));
+$file5xx = $idemDir . '/' . hash('sha256', "scope\nkey-5xx-0001") . '.json';
+clearstatcache();
+check('C16f after a 5xx run the record file stays (empty = «not stored», the sweep removes it after 24 h)', is_file($file5xx) && filesize($file5xx) === 0);
+$ranAgain = false;
+$store->run('scope', 'key-5xx-0001', 'fp', function () use (&$ranAgain): ApiResult { $ranAgain = true; return ApiResult::payload(['ok' => true]); });
+check('C16g … and a resend runs again', $ranAgain);
+$heldFile  = $idemDir . '/' . hash('sha256', "scope\nkey-held-0001") . '.json';
+$staleFile = $idemDir . '/' . hash('sha256', "scope\nkey-stale-0001") . '.json';
+file_put_contents($heldFile, '{"fingerprint":"fp","created_at":0,"result":{}}');
+file_put_contents($staleFile, '{"fingerprint":"fp","created_at":0,"result":{}}');
+touch($heldFile, time() - 25 * 3600);
+touch($staleFile, time() - 25 * 3600);
+$held = fopen($heldFile, 'c+');
+flock($held, LOCK_EX);
+$store->run('scope', 'key-other-0001', 'fp', fn(): ApiResult => ApiResult::payload([]));
+clearstatcache();
+check('C16h the sweep skips a 25 h old record another request holds locked, and removes an unlocked one',
+    is_file($heldFile) && !is_file($staleFile));
+flock($held, LOCK_UN);
+fclose($held);
 
 $r = $call('get', '/api/v1/devices/me', $bearer + $app, $cookie);
 check('C17 bearer + cookie → the bearer wins (machine principal, no `me`)', $r['status'] === 403);

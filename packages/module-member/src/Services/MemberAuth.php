@@ -38,8 +38,9 @@ final class MemberAuth
     }
 
     /**
-     * The signed-in account, or null (nobody, idle-expired, or meanwhile
-     * deleted). When the short session is gone, the «angemeldet
+     * The signed-in account, or null (nobody, idle-expired, meanwhile
+     * deleted, or started under an older session generation of the account).
+     * When the short session is gone, the «angemeldet
      * bleiben» device key gets its say: a valid key resumes the session right
      * here — that is the whole point of the key (B8 stage C), and it makes
      * every page guard inherit the behaviour without knowing about it.
@@ -64,6 +65,15 @@ final class MemberAuth
             return null;
         }
 
+        if ($account->getSessionEpoch() !== $this->session->epoch()) {
+            // The account raised its generation since this session began (sign-out of all
+            // devices, 2FA on/off, operator reset — MEM-SESSION-EPOCH-001): this session is over.
+            // A still valid device key may start a fresh one, exactly as after the idle timeout.
+            $this->session->end();
+
+            return $this->resume($now);
+        }
+
         return $account;
     }
 
@@ -82,7 +92,7 @@ final class MemberAuth
             return null;
         }
 
-        $this->session->start((string)$account->getId(), $now);
+        $this->session->start((string)$account->getId(), $now, $account->getSessionEpoch());
 
         return $account;
     }

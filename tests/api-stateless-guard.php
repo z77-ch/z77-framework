@@ -22,7 +22,9 @@
  *     a MISSING one closes the machine channel: a bearer answers the same
  *     401 as an unknown key, through the throttle (API-GUARD-001);
  *   - ExceptionHandler on a stateless request: JSON error envelope, never
- *     HTML — even for a dotted path (FileNotFoundException short-circuit).
+ *     HTML — even for a dotted path (FileNotFoundException short-circuit);
+ *   - the device cookie named twice in the raw Cookie header (one planted from a
+ *     sibling host, PHP keeps the first silently) → 401 (API-COOKIE-DUP-001).
  *
  * Run: php tests/api-stateless-guard.php
  */
@@ -56,6 +58,7 @@ use Z77\Core\Http\Response\JsonResponse;
 use Z77\Core\Services\ApiKeyGuard;
 use Z77\Core\Services\ModuleManager;
 use Z77\Shared\Auth\ApiPrincipal;
+use Z77\Shared\Auth\DeviceKeyResolverInterface;
 use Z77\Shared\Auth\TenantKeyResolverInterface;
 
 // ── child mode: ExceptionHandler calls exit, so it runs in a subprocess ──────
@@ -291,6 +294,40 @@ $r = $noResolverGuard->enforce();
 $check('F7 no resolver declared: bearer failures answer 401 under the limit, 429 past it (API-GUARD-001)',
     $noResolver401 && $r instanceof JsonResponse && $readPrivate($r, 'status') === 429);
 unset($_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_AUTHORIZATION']);
+
+// ── G. the device cookie named twice (API-COOKIE-DUP-001) ───────────────────
+
+final class HarnessDeviceResolver implements DeviceKeyResolverInterface
+{
+    public function resolve(string $cookieValue): ?ApiPrincipal
+    {
+        return $cookieValue === 'good-cookie'
+            ? ApiPrincipal::device('3', 'Phone', '7', 'backend', '1', 'Anna', [])
+            : null;
+    }
+}
+$deviceDeclared = ['api' => ['apiDeviceResolver' => HarnessDeviceResolver::class]];
+
+$_SERVER['HTTP_X_Z77_APP'] = '1';
+$_SERVER['HTTP_HOST']      = 'example.ch';
+$_COOKIE                   = [ApiKeyGuard::DEVICE_COOKIE => 'good-cookie'];
+$_SERVER['HTTP_COOKIE']    = ApiKeyGuard::DEVICE_COOKIE . '=good-cookie; other=1';
+$guard = $guardWith($deviceDeclared);
+$check('G1 the device cookie once in the raw header → pass, the device principal',
+    $guard->enforce() === null && $guard->getPrincipal()?->deviceId === '3');
+
+$_SERVER['HTTP_COOKIE'] = ApiKeyGuard::DEVICE_COOKIE . '=good-cookie; other=1; ' . ApiKeyGuard::DEVICE_COOKIE . '=planted';
+$r = $guardWith($deviceDeclared)->enforce();
+$check('G2 the device cookie named twice in HTTP_COOKIE → 401 unauthorized (one of them was planted)',
+    $r instanceof JsonResponse && $readPrivate($r, 'status') === 401
+    && ($readPrivate($r, 'data')['error']['code'] ?? '') === 'unauthorized');
+
+$_SERVER['HTTP_COOKIE'] = 'z77%5Fapi.device=planted; ' . ApiKeyGuard::DEVICE_COOKIE . '=good-cookie';
+$r = $guardWith($deviceDeclared)->enforce();
+$check('G3 … also when the second name only becomes the same in PHP (URL-encoded, `.` read as `_`) → 401',
+    $r instanceof JsonResponse && $readPrivate($r, 'status') === 401);
+unset($_SERVER['HTTP_X_Z77_APP'], $_SERVER['HTTP_COOKIE']);
+$_COOKIE = [];
 
 // ── E. ExceptionHandler envelope on a stateless request (subprocess) ─────────
 

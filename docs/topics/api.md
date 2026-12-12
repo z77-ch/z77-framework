@@ -1,6 +1,6 @@
 # api
 
-2026-12-11
+2026-12-12
 
 ## entry
 
@@ -112,7 +112,8 @@ can hold several CONNECTIONS, each delivering a different selection, each the
 unit of revocation (the widget established the pattern). The resolver
 therefore answers with an `ApiPrincipal` — tenant plus optional `keyRef`, the
 project-assigned identity of the connection. `keyRef` is opaque to the
-framework (passed into `ApiRequest`, the throttle key `key:{tenant}:{ref}` —
+framework (passed into `ApiRequest`, the throttle key `key:["tenant","ref"]` (a
+JSON tuple since 2026-12-12, API-IDEM-NAMESPACE-001) —
 a chatty connection must not eat a sibling's quota — and the `api.log`
 principal column `8:widget-a`, which is what answers a rotation's "which key
 called?"). A project resolving tenants only returns `keyRef: null` and runs
@@ -129,11 +130,16 @@ CHANGELOG in this repo): ADR-057's `ownerId` is gone from `ApiPrincipal`, and th
 fields are set only through `ApiPrincipal::device()` or named constructor arguments — a caller
 that built a device principal positionally must switch. The cookie path is a
 CSRF surface: `X-Z77-App: 1` is mandatory, an `Origin` must be this host, a POST
-must send one (403). Services open themselves to POST and to devices by
+must send one (403, counted against the anonymous budget like a 401); the cookie name
+twice in the raw `Cookie` header is a 401 (API-COOKIE-DUP-001). Services open themselves to POST and to devices by
 implementing `ScopedApiServiceInterface` (`scopeFor($method, $slugs)`: scope,
 `NO_SCOPE`, or null = 405); a plain service stays GET/HEAD and machine-only. A
 device POST needs `Idempotency-Key`; `IdempotencyStore` replays a resend instead of
-running it twice. `ApiRequest` carries `method`, `body`, `files`, `principal`,
+running it twice — scoped by the principal's typed tuple (`[d|m, tenant, keyRef, deviceId]`,
+never the log label), fingerprinted over method, path, query, body and files incl. upload
+status (2026-12-12). A request with `X-Z77-App-User` (the app's queue) must come from that app
+user: 409 `app_user_mismatch` before idempotency and dispatch (API-QUEUE-OWNER-001, envelope
+addition 2026-12-12). `ApiRequest` carries `method`, `body`, `files`, `principal`,
 `idempotencyKey` (named, with neutral defaults — positional callers unchanged). A
 refusal of VALUES is `ApiResult::invalidFields()`: 422 `invalid_fields` with
 `error.fields` (field → German message), replayed with its fields by the
@@ -196,6 +202,10 @@ Unauthenticated floods are capped BEFORE they reach the log: the ApiKeyGuard
 throttles failed auth per source /64 (30/h) — past the limit the answer is a
 429 with `Retry-After` and NO log line. Not a guessing risk (32 random bytes),
 a disk risk on shared hosting: the flood itself must stop reaching the disk.
+The same budget counts the device channel's 403s (missing `X-Z77-App`, missing or
+foreign `Origin`), and the gateway writes no line for an anonymous 429 — its own
+hourly limit or the sign-in's throttles (API-LOG-ANON-001, 2026-12-12). Logged
+anonymous traffic is thus bounded per /64; a 429 of a known principal is still logged.
 
 ## app users and the code sign-in (ADR-058)
 
@@ -227,16 +237,19 @@ a disk risk on shared hosting: the flood itself must stop reaching the disk.
   counts against one shared bucket without a limit (the same file work). `verify(nonce, code,
   net, currentCookie, userAgent)`: 20/h per /64; the store judges; app user and person asked
   again; the device whose live cookie this browser holds is revoked — whichever app user's
-  (S1: the cookie proves possession; the app keeps the queues apart); a device issued; «Neues
-  Gerät angemeldet» mailed. The daily cap raises an alert (`AlertService`, Service › E-Mail
+  (S1: the cookie proves possession; the app keeps the queues apart); a device issued; the app
+  user read AGAIN after the issue — gone, inactive or `changed_at` moved → the new device is
+  revoked and the answer fails (API-VERIFY-RECHECK-001; residual: seconds resolution, ADR-058);
+  «Neues Gerät angemeldet» mailed. The daily cap raises an alert (`AlertService`, Service › E-Mail
   entry `apiLoginCap`) AFTER the response like the mails, the next allowed request of the
   address recovers it. `devices/verify` and `devices/me` answer `device.appUser` (the app
   user's id) — the app's queue stamps its entries with it.
 - **`LoginCodeStore`** (kernel, `Z77\Shared\Auth`, beside `TotpGuard`) — `issue(subject)` →
   nonce + code + stored; `verify(nonce, code)` → subject or null (5 tries, 15 min, spent on
   success, all under `flock`; a spent record is a tombstone first, unlinked after the lock — a
-  Windows handle cannot delete an open file); `forgetSubject` (reads each record under its
-  lock), `sweep` (by file time). Two quotas (security review S2): 5000 live records of a
+  Windows handle cannot delete an open file; the subject only once the tombstone is written,
+  else null + a log line, API-CODE-SPENT-001); `forgetSubject` (reads each record under its
+  lock, counts only a written tombstone), `sweep` (by file time). Two quotas (security review S2): 5000 live records of a
   subject under `var/lib/api/login/sha256(nonce).json`, 5000 of nobody under
   `var/lib/api/login/nobody/` — a flood for unknown addresses no longer stops real sign-ins;
   issue and verify stat, sweep and count both directories whatever they touch (no timing
@@ -349,7 +362,10 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
   copy, UUID keys), `queue` (stored BEFORE sending, stamped with the app user signed in now
   (`appUser` of `me` / `verify`) and sent ONLY under that app user — an entry of another one, or
   one without a stamp, shows «Von einem anderen Zugang erfasst — verwerfen» and is never sent
-  (security review S1); a successful sign-in clears the kept answers `kv` first; removed only on 2xx; no network / 429 / 5xx
+  (security review S1); each send names the entry's app user (`X-Z77-App-User`) — a 409
+  `app_user_mismatch` (the cookie was switched to another app user, e.g. in another tab) leaves
+  the entry untouched and reloads `/app/`, and `recheck()` / `allows()` reload the same way when
+  `me` names another app user than the queue's (API-QUEUE-OWNER-001); a successful sign-in clears the kept answers `kv` first; removed only on 2xx; no network / 429 / 5xx
   → waits; 401 → sign in again, entry kept; other refusal → `refused` with the server's errors,
   «Bearbeiten» / «Verwerfen»), `shell` (sign-in, `me`, the queue banner — «n Belege werden gesendet …»,
   offline «Kein Netz — n Belege warten auf Netz», the noun from the entry —, sign-out, worker). The
@@ -396,6 +412,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 - When adding an API endpoint → MUST implement `ApiServiceInterface` in project code and declare it under `apiServices` in the project's apiConfig override; MUST NOT add endpoint knowledge to the gateway
 - When returning from an API service → MUST return `ApiResult` (payload+etag or typed error); MUST NOT touch `header()`, echo, or session-bound services (unregistered on the stateless path — fail-fast). A service header goes into `ApiResult::payload(…, $headers)`, named `X-<Project>-*`; MUST NOT name `Cache-Control`, `ETag` or `Retry-After` (envelope-owned; the first two are overwritten, the third belongs to errors)
+- When a service answers a request WITH a principal (machine or device, POST with `Idempotency-Key`) → MUST NOT put a secret (token, key, cookie value) into a response header: `IdempotencyStore` keeps the result's headers for 24 h (EXT-API-06). A secret-bearing answer belongs to an anonymous call (`ANONYMOUS_SLUGS`, owner decision)
 - When mapping an ApiResult to a response → MUST go through `ApiResponder`; MUST NOT hand-build the error body or status mapping anywhere else
 - When declaring the `/api` route → MUST set `stateless: true` and `cache.enabled: false` (all of `/api/*` shares ONE 4-tuple; the tenant is a header — D2 collision, [`routing.md`](routing.md))
 - When writing an API action or service → MUST NOT carry `#[Fetch]`/`#[Page]` attributes (API requests are mode-agnostic)
@@ -419,7 +436,9 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 - When a module offers a screen to the phone → MUST declare it under `appScreens` in its own config (scope, title, template and scripts of that module) and build its lists with DOM nodes + `textContent`; MUST NOT add a screen to module-api, MUST NOT write inline script or `style=` (the app CSP is enforced)
 - When the app shell stores something on the device → MUST store only what the screens show and the waiting submissions; MUST NOT store a credential, token or role flag (the device cookie is HttpOnly and stays so); MUST delete a queue entry only after the server confirmed it
 - When signing a device out → MUST refuse while the queue holds unsent entries and MUST clear the kept answers afterwards
-- When the app shell queues or sends a submission → MUST stamp it with the app user signed in now and send only the entries of that app user; MUST clear the kept answers on a successful sign-in (another person may have used the browser before)
+- When the app shell queues or sends a submission → MUST stamp it with the app user signed in now and send only the entries of that app user, with `X-Z77-App-User: <entry.appUser>`; on 409 `app_user_mismatch` MUST keep the entry untouched (neither resend nor drop) and reload; MUST clear the kept answers on a successful sign-in (another person may have used the browser before)
+- When keying idempotency records or throttle counters by a principal → MUST use an unambiguous typed tuple (`json_encode([…])`); MUST NOT use `ApiPrincipal::label()` — it is for the log, and two principals can share it (API-IDEM-NAMESPACE-001)
+- When cleaning idempotency records → MUST NOT unlink a record file outside the sweep (it is the key's lock; an empty one reads as «not stored»), and the sweep MUST take `LOCK_EX|LOCK_NB` first and skip a held file (API-IDEM-LOCK-001)
 - When the anonymous sign-in counts, marks or alerts per address → MUST do so only for the address of an app user; MUST NOT write a file per caller-chosen address or put a caller-chosen text into an operator mail, and MUST send every mail (code, new device, alert) through the after-response path
 - When an installation declares NO `apiKeyResolver` (device channel only) → a bearer request MUST answer the same throttled 401 as an unknown key (`ApiKeyGuard::resolver()` answers null, API-GUARD-001); MUST NOT throw — an exception is an unthrottled 500 that logs on every call. A duplicate or wrongly typed declaration still throws
 
@@ -436,12 +455,14 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 ## known issues
 
+- **API-EXT-2026-12-12** — resolved 2026-12-12 (external review [`findings/02-api.md`](../03-development/external-review/findings/02-api.md), owner decisions): EXT-API-01…07 and two challenges, one entry each in [`security.md`](security.md) `## known issues` — API-VERIFY-RECHECK-001, API-QUEUE-OWNER-001, API-IDEM-NAMESPACE-001, API-LOG-ANON-001, API-IDEM-LOCK-001, API-IDEM-FINGERPRINT-001, API-CODE-SPENT-001, API-COOKIE-DUP-001, CROSS-ORIGIN-STATELESS-001. Written, harnesses not run yet (`api-device-channel`, `api-stateless-guard`, `login-code-store`, `cross-origin-post`, `app-queue.mjs`) — see `## pending`.
 - **API-GUARD-001** — resolved 2026-12-11 (security verification): a `Bearer` header on an installation without `apiKeyResolver` threw a `LogicException` — a 500 outside the unauthenticated throttle, a log line per call (the disk risk the throttle exists for). Now the machine channel is simply off: 401 `unauthorized`, «Invalid bearer key.», through `unauthThrottled()`. Check: harness `api-stateless-guard` D9 (changed) and F7 (new).
 - **API-012 — the app's cookies lack `Secure` behind a TLS-terminating proxy** without the HTTPS environment: `z77_api_login` and `z77_api_device` take `Secure` from `Request::isHttps()`, the same detection as the session cookie (SEC-003) — the existing rule, not changed here. A proxy that terminates TLS and forwards plain HTTP must set `HTTPS=on` (or the installation's equivalent) for the backend; otherwise the cookies go out without `Secure` (still HttpOnly, SameSite=Strict, Path `/api`).
 - **API-013 — the nonce cookie is not cleared after a successful verify**: `ApiResult::$headers` carries one value per header name and `JsonResponse::send()` replaces a header of the same name, so a second `Set-Cookie` beside the device cookie would need an envelope change. Harmless: the record behind the nonce is spent, the cookie inert and gone after 15 minutes (`DevicesService::verify()` notes it).
 
 ## pending
 
+- **Owed run — external review fixes 2026-12-12** (API-EXT-2026-12-12): `php tests/api-device-channel.php` (B22–B23, C16a–C16h), `php tests/api-stateless-guard.php` (G1–G3), `php tests/login-code-store.php` (E1–E2), `php tests/cross-origin-post.php` (E2), `node tests/app-queue.mjs` (S2a–S2e). No harness covers the verify re-read (API-VERIFY-RECHECK-001 — no seam between the first read and `devices->issue()`). Deploy side effects: the idempotency records and machine-connection throttle counters of before orphan once (new key); a resend in flight at deploy time may get 409 `idempotency_conflict` for up to 24 h (new fingerprint).
 - **Owner's look owed — `module-api-app-users-ui` G6b–G6c ran green 2026-12-09 (72/0)** (list-columns C4, 2026-12-09): the column chooser on «App-Benutzer» — the ids, the default render, a hidden set (head, list row and `_row` alone in the same six cells), the trait's `apply()` line, the help. Section G registers a `CsrfService` double before the list renders (the chooser's token); the real-stack section I renders the page with the chooser too. Owner's look: Stammdaten › System › App-Benutzer — «Spalten» left of «Zurücksetzen», hide «Funktionen», «Übernehmen», switch to «Alle»: the choice holds.
 - **API-002 — operator alerting, broker-project side**: framework `AlertService` built 2026-09-02 ([`alert.md`](alert.md)); the first client project's caller is wired and its API client swapped (API-005, done in that project's repository). Remaining: the broker project's `last_used_at` aging watch (alert.md ALERT-002) — REQUIRED before go-live; state there unverified.
 - **API-003 — contract test for v1**: `tests/api-contract-throttle.php` pins the envelope's status codes, ETag/304 and the `{"error":{code,message}}` shape; the payload field list is not pinned yet (unverified whether elsewhere). Part of the freeze after the first client pilot.

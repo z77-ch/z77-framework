@@ -8,7 +8,8 @@
  * alone; HSTS is never sent; a project switches a header off, changes one or adds one in its one
  * file, and a broken file costs nothing. (D): the page cache keeps personal answers out of shared
  * caches — a cookie-setting answer goes out private (cache.md CACHE-COOKIE-001), a pending flash
- * bypasses the cache, also against a matching ETag (CACHE-FLASH-001).
+ * bypasses the cache, also against a matching ETag (CACHE-FLASH-001); a stateful JSON answer stays
+ * no-store under a host php.ini with session.cache_limiter=public (SESSION-CACHE-LIMITER-001).
  *
  * Run: php tests/security-headers.php
  */
@@ -235,6 +236,17 @@ $revalid = $raw($port, '/', 'GET', array_merge($cookie, ['If-None-Match: ' . $et
 check('D8 a pending flash beats a matching ETag: 200 with the flash, not a 304 that swallows it', $revalid[0] === 200 && str_contains($revalid[2], 'FLASH-CACHE-PROBE-2'), $revalid[0] . ' ' . $cacheOf($revalid));
 $src = (string) file_get_contents($root . '/packages/kernel/core/src/Routing/Dispatcher.php');
 check('D9 tryStore() leaves a fixed cache mode alone (CACHE-FIX-002, by source)', (bool) preg_match('/function tryStore\(.*?hasFixedCacheMode\(\).*?page\(\)->set\(/s', $src));
+
+// SESSION-CACHE-LIMITER-001 (EXT-KERNEL-04): a stateful JSON answer sets no cache policy of its
+// own and relies on the session limiter, which SessionManager pins to `nocache` — a host whose
+// php.ini says `public` must not make it storable. A second server over the same site with that
+// php.ini; a Fetch GET of a guest JSON action on the stateful path (the blur check answers 405 JSON).
+$publicPort = realFlowServer($site, $base . '/sessions', $base . '/server-public.log', ['session.cache_limiter' => 'public']);
+$json = $raw($publicPort, '/frontend/main/index/check', 'GET', ['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest']);
+$jsonCc = implode(' | ', $valuesOf($json[1], 'Cache-Control'));
+check('D10 a stateful Fetch GET JSON under session.cache_limiter=public: JSON, a session, Cache-Control no-store and never public',
+    json_decode($json[2], true) !== null && $sidOf($json) !== '' && str_contains($jsonCc, 'no-store') && !str_contains($jsonCc, 'public'),
+    $json[0] . ' ' . $jsonCc . ' ' . substr($json[2], 0, 120));
 
 // An uncaught error, the path that drops the half page.
 $src = (string) file_get_contents($root . '/packages/kernel/core/src/Exception/ExceptionHandler.php');

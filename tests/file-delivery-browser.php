@@ -132,6 +132,8 @@ spl_autoload_register(static function (string $class): void {
         if (is_file($file)) { require $file; }
     }
 });
+require getenv('Z77_ROOT') . '/tests/support/BareRequest.php';
+BareRequest::register(); // FileResponse reads the request through DI (Rule 4, FILE-RESPONSE-HEAD-001)
 $work = getenv('Z77_WORK');
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path === '/marker') {

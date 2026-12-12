@@ -3,6 +3,23 @@
 **Status:** `[APPROVED]` — supersedes ADR-016; scope model partly superseded by ADR-020
 **Date:** 2026-06-17 (revised 2026-06-20)
 
+> **Amendment 2026-12-12 — one day instead of one year; members see only active documents (owner
+> decision, external review [`04-upload-dms-files.md`](../03-development/external-review/findings/04-upload-dms-files.md)).**
+> (1) **Cache lifetime.** A public `/media` answer was `public, max-age=31536000, immutable`: a
+> document taken off `public` (deactivated, narrowed to `protected`, deleted) lost its static copy at
+> once, but a browser or proxy that had it kept serving it for up to a year — the `?v=` token renews
+> the URL after a replace, it cannot revoke a copy already cached. Now the PHP fallback sends
+> `public, max-age=86400` (one day, no `immutable`): **revocability wins over the cache hit rate.**
+> The static copy now carries the same header explicitly — the partition guard
+> (`public/media/<partition>/.htaccess`) sets `Header set Cache-Control "public, max-age=86400"`
+> under `mod_headers`, so neither the host's nor a project's default (a deploy `.htaccess` giving
+> images a year) decides it. `?v=<checksum8>` stays as it is (DMS-PUBLIC-CACHE-001).
+> (2) **Management delivery.** §6 lets the management surface show inactive documents; that holds
+> for the backend. A project's member mount of the same delivery (`DocumentService::serveFor()`)
+> answers a non-backend identity only for a document that is active on an active chain — the same
+> 404 as the structural route, the rule the member ZIP already follows (DMS-ZIP-INACTIVE-001,
+> DMS-DELIVERY-ACTIVE-001).
+
 > **Revision 2026-11-02 — only inert types materialize (DMS-ACTIVE-001, owner approved).** The web
 > server types a static copy by extension, with no PHP and no login, so a public HTML or SVG was
 > active on the domain. A copy is now written only for a safe extension with a safe MIME; every other
@@ -112,7 +129,7 @@ openness ladder that decides where the bytes may live and how they are delivered
 |---|---|---|---|
 | **sealed** | only `data/blobs` — **never** the docroot | per byte request | PHP `readfile`, `Cache-Control: private` |
 | **protected** | only `data/blobs` | per byte request | PHP `readfile`, `private` |
-| **public** | `data/blobs` **+ materialized** to `public/media/…` | **not at all** | static, by the web server (`public, immutable` + `ETag`) |
+| **public** | `data/blobs` **+ materialized** to `public/media/…` | **not at all** | static, by the web server (`public, max-age=86400` + `ETag`; until the amendment 2026-12-12 `public, immutable`, one year) |
 
 - **`sealed` is a structural lock (the vault):** `publish()` **and** `share()` throw; the UI does
   not offer the actions. A sealed document can never have bytes in the docroot — the guarantee that
@@ -186,7 +203,8 @@ ShareItem : id, shareId, documentId, relPath(path under public/share/<hash>/)
 materialization mode. Public output and the normal listing require `active = true` (self +
 ancestors) **AND** (for protected) effective `READ`; the management surface (owner / `MANAGE` /
 admin) still shows inactive items so they can be toggled back on. Consistent with
-`Navigation.active`.
+`Navigation.active`. *Amendment 2026-12-12:* «the management surface» is the backend's; a
+non-backend identity on a project's mount of the management delivery gets inactive items as 404.
 
 ### 7. `visibility` and `publicPath` are removed
 

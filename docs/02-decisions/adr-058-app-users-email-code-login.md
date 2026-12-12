@@ -116,6 +116,16 @@ NOT ride on this login alone — it needs a new decision (a second factor).
   and `devices/verify`) and sends only those of the app user signed in now; another person's
   entries show «Von einem anderen Zugang erfasst — verwerfen». A successful sign-in clears the
   kept answers first.
+  *Amended 2026-12-12 (external review EXT-API-02, owner decision, API-QUEUE-OWNER-001):* the
+  client's view was the only check — a send carried no app user, so «the server cannot tell» held,
+  and a sign-in switched in another tab while a flush ran could book an old entry to the new app
+  user. Now the server checks too: a queued send carries `X-Z77-App-User: <entry.appUser>`, and the
+  gateway answers 409 `app_user_mismatch` (envelope v1, additive) when it differs from the
+  principal's app user — before the idempotency store and the service. The client keeps such an
+  entry untouched (not sent under the other sign-in, not dropped) and reloads `/app/`, where it
+  shows as «foreign»; `shell.recheck()` / `allows()` reload the same way when `devices/me` names
+  another app user than the queue's. The header is a precondition, never a credential: the
+  principal behind the cookie stays the authority.
 
 ## Reasoning
 
@@ -143,6 +153,14 @@ NOT ride on this login alone — it needs a new decision (a second factor).
   measurable (it is logged); a well-formed address that is no app user's runs a little less work
   than an app user's (no person lookup) — the same as before the review, not measured as a
   usable difference.
+- **Verify against a deactivation in flight** (external review EXT-API-01, owner 2026-12-12,
+  API-VERIFY-RECHECK-001): `ApiAppLogin::verify()` reads the app user once more AFTER
+  `devices->issue()` and revokes the new device (failed outcome) when the app user is gone,
+  inactive or its `changed_at` differs from the first read. That closes the double race
+  «deactivate → reactivate» within one verify, which slipped past both revocation passes of S3.
+  Residual: `changed_at` has seconds resolution — a deactivation AND reactivation inside the same
+  second as the first read, both finished before the re-read, still look unchanged. No
+  authentication generation per app user (the review's proposal) for now.
 - **Equal-rank ADMINs manage each other's app users** — the existing backend rule
   (`ApiDeviceAccess::mayActFor()` refuses only a person ABOVE the actor). An ADMIN may thus change
   the app e-mail of another ADMIN's app user and receive its codes; the OLD address gets the

@@ -17,7 +17,8 @@
  *      and #[Csrf] / #[Page] on the door.
  *   D. Request: not stateless by default, stateless after enterCrossOriginPost(); content type
  *      without its parameters; content length only as a number.
- *   E. Fence: no action under packages/ carries #[CrossOriginPost] — the framework ships no door.
+ *   E. Fence: no action under packages/ carries #[CrossOriginPost] — the framework ships no door;
+ *      and a door never sits on a reserved stateless route (CROSS-ORIGIN-STATELESS-001).
  *
  * Not covered (needs a web server and a browser): that no session cookie goes out, and the
  * foreign-origin fetch itself. See security.md for the browser check.
@@ -391,6 +392,20 @@ foreach ($it as $file) {
     }
 }
 $check('E1 no framework action carries #[CrossOriginPost]' . ($users === [] ? '' : ': ' . implode(', ', $users)), $users === []);
+
+// CROSS-ORIGIN-STATELESS-001: a correctly declared door on a request that is already stateless (a
+// reserved stateless route such as /api) throws — the route's own guard decides there.
+$check('E2 a door on a reserved stateless route → throws (a public door never replaces the API\'s credentials)',
+    $throws(function () use ($modules, $requestWith, $setPrivate, $entry) {
+        $request = $requestWith('post', RequestMode::Fetch);
+        $setPrivate($request, 'statelessRoute', true);
+        $handler = new ControllerHandler($modules([]));
+        $setPrivate($handler, 'currentModule', 'frontend');
+        $setPrivate($handler, 'currentGroup', 'main');
+        $setPrivate($handler, 'currentControllerClassName', HarnessWidgetController::class);
+        $setPrivate($handler, 'currentActionMethod', 'enquiryAction');
+        CrossOriginPostDoor::policyFor($request, $handler, $modules($entry));
+    }));
 
 // ── cleanup ──────────────────────────────────────────────────────────────────
 

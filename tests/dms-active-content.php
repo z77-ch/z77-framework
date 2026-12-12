@@ -300,7 +300,10 @@ check('the block is byte-identical to the old guard\'s', str_ends_with($oldBase,
 check('partition guard: nothing at the top level, it took images and PDFs along on a real host', $topLevel($partBody) === [], json_encode($topLevel($partBody)));
 check('partition guard: no type but the one inside the executable block', substr_count($partBody, 'ForceType') === 1 && !str_contains($partBody, 'ForceType None'), $partBody);
 check('partition guard: the verified block on the executable extensions', str_contains($partBody, $execBlock), $partBody);
-check('partition guard: nosniff, guarded by the module', str_contains($partBody, "<IfModule mod_headers.c>\n    Header always set X-Content-Type-Options \"nosniff\"\n</IfModule>"), $partBody);
+check('partition guard: nosniff and the one-day cache, guarded by the module (DMS-PUBLIC-CACHE-001)',
+    str_contains($partBody, "<IfModule mod_headers.c>\n    Header always set X-Content-Type-Options \"nosniff\"\n    Header set Cache-Control \"public, max-age=86400\"\n</IfModule>"), $partBody);
+check('partition guard: the cache line is the PHP fallback\'s value, never immutable',
+    str_contains($partBody, 'Header set Cache-Control "' . DocumentService::PUBLIC_CACHE_CONTROL . '"') && DocumentService::PUBLIC_CACHE_CONTROL === 'public, max-age=86400' && !str_contains($partBody, 'immutable'), $partBody);
 foreach (['base' => [$baseBody, ['FilesMatch', 'ForceType', 'SetHandler']], 'partition' => [$partBody, ['FilesMatch', 'ForceType', 'Header', 'IfModule', 'SetHandler']]] as $name => [$body, $want]) {
     $directives = [];
     foreach (explode("\n", $body) as $line) {

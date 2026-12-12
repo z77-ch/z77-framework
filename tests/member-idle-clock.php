@@ -92,6 +92,45 @@ check('the clock counts from the last real activity', $listener->current($start 
 $session->start($id, $start);
 check('MemberSession alone: the default still refreshes', $session->currentAccountId($start + 5) === $id && $_SESSION['member.lastSeenAt'] === $start + 5);
 
+// ── «Alle Geräte abmelden» ends every live session (MEM-SESSION-EPOCH-001, owner 2026-12-12) ──
+echo "(S) the session generation\n";
+// Two browsers: each MemberSession over its own session array, one account store.
+$browser = static fn(): SessionManager => new class extends SessionManager {
+    private array $data = [];
+    public function get(string $key, mixed $default = null): mixed { return $this->data[$key] ?? $default; }
+    public function set(string $key, mixed $value): void { $this->data[$key] = $value; }
+    public function has(string $key): bool { return isset($this->data[$key]); }
+    public function remove(string $key): void { unset($this->data[$key]); }
+};
+$sessionA = new MemberSession($browser());
+$sessionB = new MemberSession($browser());
+$authA    = new MemberAuth($sessionA, $accounts, $keys);
+$authB    = new MemberAuth($sessionB, $accounts, $keys);
+$fresh    = $accounts->findById($id);
+$sessionA->start($id, $start, $fresh->getSessionEpoch());
+$sessionB->start($id, $start, $fresh->getSessionEpoch());
+check('S1 two browsers signed in to the same account', $authA->current($start + 1)?->getId() === $id && $authB->current($start + 1)?->getId() === $id);
+
+$keys->revokeAll($accounts->findById($id));
+check('S2 after «Alle Geräte abmelden» from A: B\'s current() is null', $authB->current($start + 2) === null);
+check('S3 … and A\'s is null too (the initiating session ends as well)', $authA->current($start + 2) === null);
+check('S4 … both sessions are gone, not just refused', !$sessionA->hasTraces() && !$sessionB->hasTraces());
+check('S5 the generation is in the store as session_epoch', ($accounts->findById($id)?->getSessionEpoch() ?? 0) === $fresh->getSessionEpoch() + 1);
+
+$again = $accounts->findById($id);
+$sessionA->start($id, $start + 3, $again->getSessionEpoch());
+check('S6 a fresh sign-in under the new generation works', $authA->current($start + 4)?->getId() === $id);
+$stale = new MemberSession($browser());
+$stale->start($id, $start + 3); // a caller that forgets the generation stamps 0
+check('S7 a session stamped with an old generation is refused', (new MemberAuth($stale, $accounts, $keys))->current($start + 4) === null);
+
+$fromForm = new Z77\Module\Member\Entities\MemberAccount();
+$fromForm->mapFromArray(['session_epoch' => 99]);
+check('S8 a form body cannot set the generation (no setter)', $fromForm->getSessionEpoch() === 0);
+
+$profile = (string) file_get_contents(__DIR__ . '/../packages/module-member/src/Ui/Controllers/Main/ProfileController.php');
+check('S9 the profile action ends its own session after revokeAll()', (bool) preg_match('/revokeAll\(\$account\);\s*\(new MemberSession\(DI::getSessionManager\(\)\)\)->end\(\);/', $profile));
+
 $auth = (string) file_get_contents(__DIR__ . '/../packages/module-member/src/Services/MemberAuth.php');
 check('production wiring: the request decides', str_contains($auth, '!DI::getRequest()->isLiveRequest()'));
 

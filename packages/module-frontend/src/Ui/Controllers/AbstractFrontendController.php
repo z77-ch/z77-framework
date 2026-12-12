@@ -80,6 +80,7 @@ abstract class AbstractFrontendController extends AbstractBaseController
             );
             // The overlay's switches are plain form POSTs to AdminPanelController
             // (hidden CSRF + return path, 303 back here) — the overlay stays JS-free.
+            // The return path is the URI as sent, still encoded (ROUTE-DECODE-001).
             $context['overlayForm'] = [
                 'returnPath' => $request->getRawRequestUri(),
                 'csrfToken'  => DI::getCsrfService()->getToken(),

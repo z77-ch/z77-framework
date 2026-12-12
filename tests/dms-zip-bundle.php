@@ -1436,6 +1436,7 @@ $wiring = static function () use ($site, $repo, $write, $wire, $blob): void {
         public function getGetParameter(string $k): mixed { return $this->get[$k] ?? null; }
         public function getRange(): string { return $this->range; }
         public function getIfNoneMatch(): ?string { return null; }
+        public function getIfRange(): ?string { return null; }
     };
     \Z77\Core\DI::getInstance()->set('Request', fn () => $request, true);
     $host = new ZipHarnessHost();

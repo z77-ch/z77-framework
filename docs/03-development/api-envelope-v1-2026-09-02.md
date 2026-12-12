@@ -47,7 +47,9 @@ Additive — nothing above changes for a machine client. Decision and reasoning:
   a bearer always wins, and a bearer that fails is a 401 without trying the cookie.
 - **Mandatory on every cookie request:** `X-Z77-App: 1`. An `Origin` header, when
   sent, must name the installation's own host (`host[:port]`); a POST must send
-  one. Violations: 403 `forbidden`.
+  one. Violations: 403 `forbidden` — counted like a failed credential: past 30 per
+  source /64 and hour 429 `throttled` (added 2026-12-12). The device cookie named
+  twice in the `Cookie` header is a 401 `unauthorized` (added 2026-12-12).
 - **Sign-in (ADR-058)** — the only two calls without a credential; same header/Origin
   rule; a device cookie the browser still carries does not make them a device call:
   - `POST /api/v1/devices/login` with `{"email": "…"}` (JSON or form field): **always
@@ -79,7 +81,14 @@ Additive — nothing above changes for a machine client. Decision and reasoning:
   `[A-Za-z0-9_-]`, a UUID fits), else 400 `bad_request`; a machine POST MAY. Within
   24 h the same key + the same request returns the first answer without running
   again; the same key with a different request is 409 `idempotency_conflict`. A
-  5xx is not kept — retrying it runs again.
+  5xx is not kept — retrying it runs again. «The same request» = method, path,
+  query, body, and each file's name, size, hash and upload status (query and upload
+  status added 2026-12-12).
+- **Expected app user** (added 2026-12-12, ADR-058 amendment): a request MAY send
+  `X-Z77-App-User: <app user id>` — the app user it was captured by (the app's
+  queue sends it). When it differs from the calling device's app user the answer is
+  409 `app_user_mismatch`, before idempotency and the service: nothing runs, nothing
+  is kept. A precondition, never a credential.
 - **Revocation:** a revoked device gets 401 `unauthorized` on its next request,
   like an unknown cookie (no oracle) — also when its app user was deactivated or the
   linked person deleted, and for a device row from the pairing era.
@@ -100,7 +109,7 @@ Additive — nothing above changes for a machine client. Decision and reasoning:
 | 403 | valid key, but endpoint/dataset not allowed for this tenant; device channel: scope missing, endpoint not open to devices, `X-Z77-App`/`Origin` rule violated, sign-in code refused (one answer for every reason) | error body |
 | 404 | unknown version, endpoint, or dataset | error body |
 | 405 | method not allowed on this endpoint | error body |
-| 409 | `Idempotency-Key` reused for a different request (added 2026-11-12) | error body |
+| 409 | `Idempotency-Key` reused for a different request (added 2026-11-12); `X-Z77-App-User` names another app user than the calling device's (`app_user_mismatch`, added 2026-12-12) | error body |
 | 422 | the request was well-formed but a service refused its VALUES (added 2026-11-12, device channel: `POST /api/v1/receipts`) | error body + `error.fields` |
 | 429 | rate limit exceeded | error body + `Retry-After: <seconds>` |
 | 500 | service/upstream failure not covered above | error body (never a stack trace, never HTML) |
@@ -136,7 +145,7 @@ Every non-2xx/304 response has exactly this shape:
   `unknown_version`, `unknown_endpoint`, `unknown_dataset`,
   `method_not_allowed`, `throttled`, `snapshot_pending`, `internal`;
   added 2026-11-12 (device channel): `bad_request`, `idempotency_conflict`,
-  `invalid_fields` (422).
+  `invalid_fields` (422); added 2026-12-12: `app_user_mismatch` (409).
   New codes may be added; existing codes never change meaning.
 - `message` is human-readable English, not frozen, never parsed by clients.
 - **`fields`** (added 2026-11-12) — only on 422 `invalid_fields`: an object
@@ -181,7 +190,8 @@ resolver names the calling connection (`ApiPrincipal`), or `device:<id>` on the
 device channel — with two keys on
 one tenant, WHICH one called is exactly the question a rotation asks.
 A stretch of failures must be visible, not silent (GeoGuard logging
-philosophy). Log rotation follows the framework's existing log handling.
+philosophy) — up to a budget: an anonymous 429 writes no line (2026-12-12).
+Log rotation follows the framework's existing log handling.
 
 ## see also
 

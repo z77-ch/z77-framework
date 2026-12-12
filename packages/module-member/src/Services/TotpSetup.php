@@ -9,6 +9,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Auth\Totp;
 use Z77\Shared\Auth\TotpGuard;
 use Z77\Shared\Auth\TotpVault;
+use Z77\Shared\Mail\EmailMessage;
 
 /**
  * 2FA lifecycle on the profile (B8 spec). A running setup waits in the session, as ciphertext, not
@@ -21,6 +22,14 @@ use Z77\Shared\Auth\TotpVault;
  * guess the code without limit to drop the factor. resetByOperator() is the backend handgrip for
  * the lost-device case: no code, the customer sets up anew.
  *
+ * Every change of the factor (owner 2026-12-12, security.md MEM-SESSION-EPOCH-001,
+ * MEM-TOTP-KEYS-001, MEM-TOTP-NOTIFY-001) raises the account's session generation, so every
+ * other live session ends; switching on and off keeps the session that did it (new stamp, new id),
+ * the operator's reset keeps none. Switching on and the operator's reset also clear every
+ * remembered device key: a key issued under the weaker policy must not resume a session under the
+ * stronger one, and a key issued under the code must not outlive it. And the account
+ * owner gets a notice mail, without a link, as the backend's «2FA wurde eingerichtet».
+ *
  * A secret an earlier version left pending in the store (`hasPendingTotpSetup()`) is never confirmed
  * any more: it is overwritten by the next switch-on and cleared by an operator reset.
  */
@@ -30,11 +39,16 @@ final class TotpSetup
 
     private TotpCodeCheck $check;
 
+    /**
+     * @param ?\Closure(EmailMessage): bool $sendMail the notice to the account owner; null = none
+     *        (a harness that does not look at mails)
+     */
     public function __construct(
         private MemberAccounts $accounts,
         private TotpVault $vault,
         private TotpGuard $guard,
         private MemberSession $session,
+        private ?\Closure $sendMail = null,
     ) {
         $this->check = new TotpCodeCheck($accounts, $vault, $guard);
     }
@@ -46,6 +60,7 @@ final class TotpSetup
             MemberTotp::vault(),
             MemberTotp::guard(),
             new MemberSession(DI::getSessionManager()),
+            static fn(EmailMessage $mail): bool => DI::getEmailService()->send($mail),
         );
     }
 
@@ -85,6 +100,10 @@ final class TotpSetup
      * The confirming app code: only now does anything reach the store, and the code is spent with
      * it. False = wrong code, nothing pending in this session, the page too old, 2FA already on or
      * dead counters; 2FA stays as it was.
+     *
+     * On success, in the same write: every remembered device key is gone (MEM-TOTP-KEYS-001, the
+     * member ticks «angemeldet bleiben» again at the next login) and the session generation rises
+     * (MEM-SESSION-EPOCH-001) — this session takes the new stamp, every other one ends.
      */
     public function confirm(MemberAccount $account, string $code, ?int $now = null): bool
     {
@@ -114,33 +133,47 @@ final class TotpSetup
                 return false; // another session of this person got there first
             }
             $this->enable($fresh, $ciphertext, $now, $step);
+            $fresh->setDeviceKeys([]);
+            $fresh->bumpSessionEpoch();
             $this->accounts->save($fresh);
         } finally {
             $this->guard->release($lock);
         }
 
+        // The caller's copy follows the factor and the keys; its generation is NOT raised a second
+        // time: it is a #[Counter], a later save of this object would add the raise again.
         $this->enable($account, $ciphertext, $now, $step);
+        $account->setDeviceKeys([]);
         $this->session->clearTotpEnrolment();
+        $this->session->renewEpoch($accountId, $fresh->getSessionEpoch());
         $this->guard->reset($accountId);
         MemberLog::write('totp.on', $accountId);
+        $this->notify($fresh, 'on');
 
         return true;
     }
 
     /**
      * Removing 2FA demands a valid, unspent code, judged like a login's: a wrong one counts towards
-     * the lock.
+     * the lock. A removal raises the session generation like a switch-on: this session stays with
+     * the new stamp, every other one ends; the owner gets the notice.
      *
      * @return TotpCodeCheck::PASSED|TotpCodeCheck::WRONG|TotpCodeCheck::LOCKED|TotpCodeCheck::UNAVAILABLE|TotpCodeCheck::GONE
      */
     public function removeWithCode(MemberAccount $account, string $code, ?int $now = null): string
     {
-        $outcome = $this->check->judge((string) $account->getId(), $code, $now ?? time(), static function (MemberAccount $fresh): void {
+        $saved   = null;
+        $outcome = $this->check->judge((string) $account->getId(), $code, $now ?? time(), static function (MemberAccount $fresh) use (&$saved): void {
             $fresh->clearTotp();
+            $fresh->bumpSessionEpoch();
+            $saved = $fresh;
         });
-        if ($outcome === TotpCodeCheck::PASSED) {
+        if ($outcome === TotpCodeCheck::PASSED && $saved instanceof MemberAccount) {
             $account->clearTotp();
+            // Read after judge() saved it: the store has put the generation on disk back into it.
+            $this->session->renewEpoch((string) $account->getId(), $saved->getSessionEpoch());
             MemberLog::write('totp.off', (string) $account->getId());
+            $this->notify($saved, 'off');
         }
 
         return $outcome;
@@ -149,7 +182,9 @@ final class TotpSetup
     /**
      * Backend handgrip (lost device): no code — the customer re-runs the setup. On the account read
      * fresh under the lock; without the lock it runs anyway, with a log line: it judges no guess, and
-     * it is the way out of dead counters.
+     * it is the way out of dead counters. When a factor was active: every live session of the
+     * account ends (the generation rises, no session is kept — the operator has none of the
+     * member's), every remembered device key is cleared, and the owner gets the notice.
      */
     public function resetByOperator(MemberAccount $account): void
     {
@@ -163,6 +198,12 @@ final class TotpSetup
             $had   = $fresh?->hasTotp() ?? false;
             if ($fresh !== null) {
                 $fresh->clearTotp();
+                if ($had) {
+                    // Every session AND every remembered device ends, as the backend's reset
+                    // (owner 2026-12-12): a key issued under the code must not outlive it.
+                    $fresh->setDeviceKeys([]);
+                    $fresh->bumpSessionEpoch();
+                }
                 $this->accounts->save($fresh);
             }
         } finally {
@@ -172,10 +213,43 @@ final class TotpSetup
         }
 
         $account->clearTotp();
+        if ($had) {
+            $account->setDeviceKeys([]);
+        }
         $this->guard->reset($accountId);
         if ($had) {
             // Who cleared it comes from the request's actor (`operator`).
             MemberLog::write('totp.off', $accountId);
+            $this->notify($fresh, 'reset');
+        }
+    }
+
+    /**
+     * The notice to the account owner (MEM-TOTP-NOTIFY-001): 'on', 'off' or 'reset', in the
+     * account's language, deliberately without a link. Never throws: the change is done, a lost
+     * mail is a log line.
+     */
+    private function notify(MemberAccount $account, string $change): void
+    {
+        if ($this->sendMail === null || $account->getEmail() === '') {
+            return;
+        }
+
+        try {
+            $language = MemberLanguage::of($account);
+            $sent     = ($this->sendMail)((new EmailMessage())
+                ->to($account->getEmail())
+                ->language($language)
+                ->subject(t('member.mail.totp.' . $change . '.subject', [], $language))
+                ->template('emails/totp-changed', 'Z77\\Module\\Member', [
+                    'account' => $account,
+                    'change'  => $change,
+                ]));
+            if (!$sent) {
+                error_log('MemberTotp: notice «' . $change . '» not sent for account id ' . $account->getId());
+            }
+        } catch (\Throwable $e) {
+            error_log('MemberTotp: notice «' . $change . '» failed — ' . get_class($e) . ': ' . $e->getMessage());
         }
     }
 

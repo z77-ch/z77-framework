@@ -27,7 +27,7 @@
 <p><strong>Ablehnen</strong> (bei jedem Konto, das noch nicht aktiv ist) <strong>löscht</strong> das Konto nach einer Bestätigung. Es geht <strong>keine</strong> E-Mail hinaus — willst du der Person absagen, schreib ihr selbst. Ein aktives Konto lässt sich hier nicht löschen; die Person löscht es selbst in ihrem Profil.</p>
 
 <h3>2FA zurücksetzen</h3>
-<p><strong>2FA-Reset</strong> (nur bei einem Konto mit eingerichtetem Zwei-Faktor-Schutz) entfernt den Schutz nach einer Bestätigung. Das Konto bleibt, wie es ist; die Person meldet sich danach nur mit dem Link per E-Mail an, bis sie im Profil wieder einen Zwei-Faktor-Schutz einrichtet. Es geht keine E-Mail hinaus — prüfe vorher, dass wirklich die Person selbst darum bittet.</p>
+<p><strong>2FA-Reset</strong> (nur bei einem Konto mit eingerichtetem Zwei-Faktor-Schutz) entfernt den Schutz nach einer Bestätigung. Das Konto bleibt, wie es ist; die Person meldet sich danach nur mit dem Link per E-Mail an, bis sie im Profil wieder einen Zwei-Faktor-Schutz einrichtet. Ihre laufenden Anmeldungen enden, und sie bekommt eine Mitteilung per E-Mail (ohne Link) — prüfe vorher, dass wirklich die Person selbst darum bittet.</p>
 
 <h3>Wie man in den Mitgliederbereich kommt</h3>
 <p>Angemeldet wird ohne Passwort: die Person gibt ihre E-Mail ein und bekommt einen Anmelde-Link per E-Mail. Neue Konten entstehen über die Registrierung auf der Website (danach Freischaltung hier) oder über eine Einladung.</p>

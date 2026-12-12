@@ -8,9 +8,11 @@
  * it comes; the real form, a fetch POST with the header as core.js sends it, still works; the GET
  * still shows the form.
  *
- * Before the database, a source scan of every package (CSRF-SCAN-1…4): no add/create action and no
+ * Before the database, a source scan of every package (CSRF-SCAN-1…5): no add/create action and no
  * action that reads a POST goes without `#[Csrf]`, `#[Fetch]`, `#[CapabilityPost]` or a token check
- * (security.md SEC-JSONPOST-001, amended 2026-12-11).
+ * (security.md SEC-JSONPOST-001, amended 2026-12-11); a `#[Fetch]`-only action reads its body under
+ * isPost(). Through the stack: a Fetch PUT / DELETE / PATCH without the header is refused by the
+ * guard (security.md CSRF-METHOD-001).
  *
  * Run: php tests/form-post-csrf.php
  * Needs what tests/module-contact.php needs: vendor/ with Doctrine, a reachable MariaDB, credentials
@@ -185,7 +187,34 @@ foreach ($sources as $file => $methods) {
 check("CSRF-SCAN-1 the scan finds the create actions ({$creates})", $creates >= 30, (string) $creates);
 check('CSRF-SCAN-2 every add/create/new/open action carries #[Csrf], #[Fetch] or #[CapabilityPost], or checks a token in its own body', $createBare === [], implode(', ', $createBare));
 check('CSRF-SCAN-3 an exempt create action reads no POST (itself or its helpers)', $exemptPosts === [], implode(', ', $exemptPosts));
-check('CSRF-SCAN-4 every action that reads a POST carries one of those attributes or checks a token (itself or its helpers)', $postBare === [], implode(', ', $postBare));
+// #[Fetch] counts as a guard in SCAN-2/4 because AccessGuard's global Fetch check covers EVERY
+// non-read method, not only POST (CSRF-METHOD-001, 2026-12-12) — held by source here.
+$guardSrc        = (string) file_get_contents(dirname(__DIR__) . '/packages/kernel/core/src/Services/AccessGuard.php');
+$globalCoversAll = str_contains($guardSrc, '$request->getMode() === RequestMode::Fetch && !$request->isReadMethod()');
+check('CSRF-SCAN-4 every action that reads a POST carries one of those attributes or checks a token (itself or its helpers); #[Fetch] counts because the global Fetch check covers every non-read method (AccessGuard, by source)',
+    $postBare === [] && $globalCoversAll, implode(', ', $postBare) . ($globalCoversAll ? '' : ' | AccessGuard: the global Fetch check is not on !isReadMethod()'));
+
+// SCAN-5: an action with only #[Fetch] — no #[HttpMethod], #[Csrf] or #[CapabilityPost] — answers
+// every method in Fetch mode; whatever it reads from a body it reads under isPost(), the write branch
+// the token check guards. Each exemption with its reason.
+$fetchOnlyExempt = [
+    'packages/module-dms/src/Ui/ChunkedUploadTrait.php::chunkStatusAction' => 'a status read: takes the upload id from the query or the body, writes nothing',
+];
+$readsBody     = '/getJsonBody\(\)|getPostParameter\(|getPostParameters\(|getPostData\(|getUploadedFiles?\(/';
+$fetchOnlyBare = [];
+foreach ($sources as $file => $methods) {
+    foreach ($methods as $name => $method) {
+        if (!preg_match('/^\w+Action$/', $name) || !in_array('Fetch', $method['attrs'], true)
+            || array_intersect(['HttpMethod', 'Csrf', 'CapabilityPost'], $method['attrs']) !== []) {
+            continue;
+        }
+        $full = bodyWithHelpers($methods, $name);
+        if (preg_match($readsBody, $full) && !preg_match('/->isPost\(\)/', $full) && !isset($fetchOnlyExempt["{$file}::{$name}"])) {
+            $fetchOnlyBare[] = "{$file}::{$name}";
+        }
+    }
+}
+check('CSRF-SCAN-5 an action with only #[Fetch] (no #[HttpMethod(\'POST\')]) reads its body only under isPost()', $fetchOnlyBare === [], implode(', ', $fetchOnlyBare));
 
 $credentials = [
     'host'     => getenv('Z77_TEST_DB_HOST') ?: 'localhost',
@@ -313,6 +342,29 @@ foreach ($cases as $case) {
         : $b->fetchPost($url, $body, $token);
     check('the real form, a fetch POST with the header: it works', $r[0] === 200 && $count($table) === $before + 1, $r[0] . ' rows ' . $count($table) . ' ' . substr($r[2], 0, 300));
 }
+
+// CSRF-METHOD-001: a Fetch write is token-checked whatever its method. The job schedule is a
+// #[Fetch]-only action: without the header the guard answers, not the action («Unbekannter Job»).
+echo "Fetch writes other than POST (CSRF-METHOD-001)\n";
+$fetchWrite = static function (string $method, string $path, string $json) use ($port, $b): array {
+    $pairs = [];
+    foreach ($b->cookies as $k => $v) {
+        $pairs[] = "{$k}={$v}";
+    }
+    $body = (string) @file_get_contents("http://127.0.0.1:{$port}{$path}", false, stream_context_create(['http' => [
+        'ignore_errors' => true, 'timeout' => 30, 'follow_location' => 0, 'method' => $method, 'content' => $json,
+        'header' => implode("\r\n", ['Sec-Fetch-Mode: cors', 'Content-Type: application/json', 'Cookie: ' . implode('; ', $pairs)]),
+    ]]));
+    return [$body];
+};
+foreach (['PUT', 'DELETE', 'PATCH'] as $method) {
+    [$body] = $fetchWrite($method, '/backend/service/job/schedule', (string) json_encode(['job' => 'nope', 'expression' => '@daily']));
+    check("a Fetch {$method} without X-CSRF-Token: the guard's error envelope, the action not reached",
+        str_contains($body, 'CSRF token invalid') && !str_contains($body, 'Unbekannter Job'), substr($body, 0, 160));
+}
+$before = $count('contact');
+[$body] = $fetchWrite('PUT', '/backend/contact/contact/add', (string) json_encode($cases[0][3]));
+check('a Fetch PUT without X-CSRF-Token on an add form: refused, nothing changed', str_contains($body, 'CSRF token invalid') && $count('contact') === $before, substr($body, 0, 160));
 
 $log = (string) @file_get_contents($site . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log');
 check('no PHP fatal in the logs', !preg_match('/PHP Fatal/', $log), (string) (preg_match('/.*PHP Fatal.*/', $log, $m) ? $m[0] : ''));

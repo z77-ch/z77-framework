@@ -517,8 +517,11 @@ class ProfileController extends AbstractMemberController
     }
 
     /**
-     * «Alle Geräte abmelden» — every device key dies, this one included; the
-     * current session stays (the customer is standing on this page).
+     * «Alle Geräte abmelden» — every device key dies and every live session of
+     * the account ends, THIS one included (owner 2026-12-12, security.md
+     * MEM-SESSION-EPOCH-001): the person lands on the login page and signs in
+     * again with a fresh link. The flash survives: ending the member session
+     * removes its keys only, not the kernel session that carries the flash.
      */
     #[HttpMethod('POST')]
     protected function deviceRemoveAllAction(): RedirectResponse
@@ -528,15 +531,20 @@ class ProfileController extends AbstractMemberController
             return $this->redirect('/member/main/login');
         }
 
-        if (DI::getCsrfService()->validate((string)DI::getRequest()->getPostParameter('csrf_token'))) {
-            DeviceKeys::create()->revokeAll($account);
-            $this->messageService->pushFlashAfterRedirect(
-                'success',
-                t('member.profile.allRemoved')
-            );
+        if (!DI::getCsrfService()->validate((string)DI::getRequest()->getPostParameter('csrf_token'))) {
+            return $this->redirect('/member/main/profile?bereich=geraete');
         }
 
-        return $this->redirect('/member/main/profile?bereich=geraete');
+        DeviceKeys::create()->revokeAll($account);
+        (new MemberSession(DI::getSessionManager()))->end();
+        MemberLog::write('logout.all', (string)$account->getId());
+        $this->messageService->pushFlashAfterRedirect(
+            'success',
+            t('member.profile.allRemoved')
+        );
+
+        // A guest now; the door keeps her language through the URL (ADR-056), as after a deletion.
+        return $this->redirect(localizedUrl('/member/main/login', DI::getTranslator()->currentLanguage()));
     }
 
     /**

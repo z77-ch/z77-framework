@@ -23,7 +23,9 @@
  *   (E) the field partial (`partials/mediaField`): the hidden input, the address of «Auswählen»,
  *       the thumbnail of a chosen image, a missing one, the empty frame and its template;
  *   (F) `ModuleDrive::ensurePublic()`: makes the partition public, a second call writes nothing,
- *       a sealed partition is refused and stays sealed.
+ *       a sealed partition is refused and stays sealed;
+ *   (H) the shared upload helper `storeUpload()` under a member-realm identity (a project's
+ *       mount, stood in by a script in the web root): stored, owner and `createdBy` null.
  *
  * Run: php tests/dms-media-picker.php
  */
@@ -435,6 +437,79 @@ foreach ([['editor', 'own'], ['', 'read'], ['a b', 'read']] as [$r, $x]) {
     try { $drive->grantRole($r, $x); } catch (\InvalidArgumentException) { $bad++; }
 }
 check('an unknown right or a malformed role name: refused', $bad === 3 && count($acesOf()) === 2);
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "(H) the shared upload helper under a member session (EXT-DMS-02, DMS-UPLOAD-OWNER-001)\n";
+// A project's member mount of DriveControllerTrait::storeUpload() — the helper the picker and the
+// Drive share. No member route exists in the framework (the backend gates cap a member below its
+// roles), so a script in the temp site's web root stands in for the project's controller: the
+// identity exactly as AuthService::establishMemberIdentity() builds it (string id, member realm),
+// the REAL HTTP upload (move_uploaded_file needs one), the real services behind it.
+$aces   = json_decode((string) file_get_contents($site . '/data/documents/access_control.json'), true) ?: [];
+$aces[] = ['id' => 900, 'resource_type' => 'folder', 'resource_id' => 3, 'subject_type' => 'role', 'subject_id' => 'customer', 'rights' => 'write'];
+file_put_contents($site . '/data/documents/access_control.json', json_encode($aces, JSON_PRETTY_PRINT));
+removeTree($site . '/var/cache');
+$helper = var_export($repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php', true);
+file_put_contents($site . '/public/z77-member-upload.php', <<<PHP
+<?php
+define('ABS_BASE_PATH', dirname(__DIR__));
+require ABS_BASE_PATH . '/vendor/autoload.php';
+require_once {$helper};
+
+final class MemberUploadHost
+{
+    use \\Z77\\Module\\Dms\\Ui\\DriveControllerTrait;
+
+    protected function fetch(): \\Z77\\Core\\Http\\Response\\FetchResponse
+    {
+        return new \\Z77\\Core\\Http\\Response\\FetchResponse();
+    }
+}
+
+\$member = new \\Z77\\Shared\\Auth\\AuthUser(['id' => 'm-ab12', 'user_name' => 'Mia Muster', 'roles' => ['customer'], 'realm' => \\Z77\\Shared\\Auth\\AuthUser::REALM_MEMBER]);
+\$auth   = new class (\$member) {
+    public function __construct(private \\Z77\\Shared\\Auth\\AuthUser \$user) {}
+    public function getCurrentUser(): \\Z77\\Shared\\Auth\\AuthUser { return \$this->user; }
+};
+\$request = new class {
+    public function getPostParameter(string \$name): mixed { return null; }
+};
+\\Z77\\Core\\DI::getInstance(true)
+    ->set('CacheManager', \\Z77\\Core\\Libraries\\CacheManager::class, true)
+    ->set('FileFinder', fn (\$c) => new \\Z77\\Core\\Libraries\\FileFinder(\$c->get('CacheManager')), true)
+    ->set('ConfigManager', fn (\$c) => new \\Z77\\Core\\Libraries\\ConfigManager(\$c->get('FileFinder'), \$c->get('CacheManager')), true)
+    ->set('ModuleManager', fn (\$c) => new \\Z77\\Core\\Services\\ModuleManager(\$c->get('ConfigManager')), true)
+    ->set('I18n', fn (\$c) => new \\Z77\\Core\\Services\\I18n(\$c->get('ConfigManager')), true)
+    ->set('DataSourceResolver', fn () => new \\Z77\\Persistence\\Resolver\\DataSourceResolver(['file' => 'File']), true)
+    ->set('UnifiedEntityManager', fn (\$c) => new \\Z77\\Persistence\\Resolver\\UnifiedEntityManager(\$c->get('DataSourceResolver')), true)
+    ->set('AuthService', fn () => \$auth, true)
+    ->set('Request', fn () => \$request, true);
+\\Z77\\Core\\DI::getCacheManager()->setCacheDir(ABS_BASE_PATH . '/var/cache');
+
+\$f    = \$_FILES['file'] ?? [];
+\$file = new \\Z77\\Shared\\ValueObjects\\UploadedFile((string) (\$f['name'] ?? ''), (string) (\$f['tmp_name'] ?? ''), (int) (\$f['size'] ?? 0), '', (int) (\$f['error'] ?? UPLOAD_ERR_NO_FILE));
+\$host = new MemberUploadHost();
+try {
+    (new ReflectionMethod(\$host, 'storeUpload'))
+        ->invoke(\$host, \$file, 3, false, static fn (): \\Z77\\Core\\Http\\Response\\FetchResponse => new \\Z77\\Core\\Http\\Response\\FetchResponse())
+        ->send();
+} catch (\\Throwable \$e) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['status' => 'thrown', 'data' => ['message' => get_class(\$e) . ': ' . \$e->getMessage()]]);
+}
+PHP);
+$memberPdf = "%PDF-1.4\n" . bin2hex(random_bytes(40));
+$boundary  = 'z77' . bin2hex(random_bytes(8));
+$body      = "--{$boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"Mitglied.pdf\"\r\nContent-Type: application/pdf\r\n\r\n{$memberPdf}\r\n--{$boundary}--\r\n";
+[$s, $raw] = $browser()('/z77-member-upload.php', $body, ["Content-Type: multipart/form-data; boundary={$boundary}"]);
+$env   = (array) json_decode($raw, true);
+$newId = (int) ($env['data']['id'] ?? 0);
+$row   = array_values(array_filter($storeDocs(), static fn (array $r): bool => (int) $r['id'] === $newId))[0] ?? [];
+check('a member-realm identity uploads through storeUpload(): success, no error', $s === 200 && ($env['status'] ?? '') === 'success' && $newId > 0, "{$s} {$raw}");
+check('… owner and createdBy null (a member id never lands in the backend id space)',
+    $row !== [] && ($row['created_by'] ?? null) === null && ($row['owner_id'] ?? null) === null && (int) ($row['folder_id'] ?? 0) === 3, json_encode($row));
+check('… the helper derives createdBy like ChunkedUploadService (backend realm and an int id)',
+    str_contains((string) file_get_contents($repo . '/packages/module-dms/src/Ui/DriveControllerTrait.php'), '$user !== null && $user->isBackendRealm() && is_int($user->getId()) ? $user->getId() : null'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 if ($fail > 0) {

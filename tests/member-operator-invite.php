@@ -19,7 +19,9 @@
  *       sign sends nothing and leaves no token.
  *   (F) one link, one sign-in (MEM-TOKEN-RACE-001): four child processes redeem the same
  *       token at the same moment, exactly one wins; a held redeem lock is not passed.
- *       Takes ~4 s (a start barrier, one lock time-out).
+ *       Takes ~4 s (a start barrier, one lock time-out). F5–F9 (MEM-INVITE-REDEEM-001): an
+ *       invitation revoked before or between inspect() and the locked redemption answers DEAD
+ *       at all three call sites — no join hook, no operator notice, no account left behind.
  *
  * Run: php tests/member-operator-invite.php
  */
@@ -270,6 +272,93 @@ $held   = (new Z77\Persistence\File\Storage\FileStorage())->withExclusiveLock(To
 });
 check('F3 a redeem does not pass a held redeem lock (it times out instead of reading)', str_starts_with($held, 'ERR RuntimeException') && str_contains($held, 'lock'), $held);
 check('F4 … and the link stays live for the next try', $tokens->redeem($plain2, 'login') !== null);
+
+// MEM-INVITE-REDEEM-001: the locked redemption is the precondition for the join hook, the
+// operator notice and the account. The race is staged in one process: the accounts of this flow
+// read through a resolver that runs a callback ONCE before the next account lookup — redeem()'s
+// first lookup comes after inspect() and before the locked redemption, which is exactly the window
+// a concurrent revocation hits.
+$raceResolver = new class(['file' => 'File']) extends DataSourceResolver {
+    public ?Closure $beforeAccountLookup = null;
+
+    public function resolveEntity(string $className): Z77\Shared\Attributes\Entity
+    {
+        if ($className === MemberAccount::class && $this->beforeAccountLookup !== null) {
+            $run = $this->beforeAccountLookup;
+            $this->beforeAccountLookup = null;
+            $run();
+        }
+
+        return parent::resolveEntity($className);
+    }
+};
+$raceJoins   = [];
+$raceNotices = 0;
+$raceHolds   = false;
+$raceMails   = [];
+$raceFlow    = new InvitationFlow(
+    new MemberAccounts(new UnifiedEntityManager($raceResolver)),
+    $tokens,
+    new MemberThrottle($base . '/throttle-f'),
+    static function (EmailMessage $mail) use (&$raceMails): bool { $raceMails[] = $mail; return true; },
+    static function (MemberAccount $a, array $i) use (&$raceNotices): bool { $raceNotices++; return true; },
+    'https://example.test/member/main/register',
+    static fn(string $ref): string => 'Projekt ' . $ref,
+    static function (MemberAccount $a, string $ref) use (&$raceHolds): bool { return $raceHolds; },
+    static function (MemberAccount $a, string $ref, ?string $by) use (&$raceJoins): void { $raceJoins[] = [$a->getEmail(), $ref, $by]; },
+);
+$invitePlain = static function (string $ref, string $email) use ($raceFlow, &$raceMails): string {
+    $raceMails = [];
+    $raceFlow->inviteAsOperator('Adrian Muster', 7, $ref, $email);
+    return tokenFrom($raceMails[0] ?? new EmailMessage());
+};
+$revokeOnLookup = static function (string $plain, string $ref) use ($raceFlow, $raceResolver, $tokens): void {
+    $id = (int) $raceFlow->inspect($plain)?->getId();
+    $raceResolver->beforeAccountLookup = static function () use ($tokens, $id, $ref): void {
+        $tokens->revokeInvite($id, $ref);
+    };
+};
+
+// The owner's sequence: create, inspect, revoke, redeem.
+$plain5 = $invitePlain('p50', 'f5@example.ch');
+$live5  = $raceFlow->inspect($plain5) !== null;
+$raceFlow->revoke('p50', (int) $raceFlow->inspect($plain5)?->getId());
+$out5   = $raceFlow->redeem($plain5, 'Fünf', 'Person');
+check('F5 create, inspect, revoke, redeem → DEAD, the join hook not called, no account',
+    $live5 && $out5['outcome'] === InvitationFlow::DEAD && $raceJoins === [] && $raceNotices === 0 && $accounts->findByEmail('f5@example.ch') === null,
+    json_encode([$live5, $out5['outcome'], $raceJoins, $raceNotices]));
+
+// New address, revoked between inspect() and the locked redemption.
+$plain6 = $invitePlain('p51', 'f6@example.ch');
+$revokeOnLookup($plain6, 'p51');
+$out6 = $raceFlow->redeem($plain6, 'Sechs', 'Person');
+check('F6 new address, revoked after inspect(): DEAD, join hook 0×, no operator notice, the account just born is gone',
+    $out6['outcome'] === InvitationFlow::DEAD && $raceJoins === [] && $raceNotices === 0 && $accounts->findByEmail('f6@example.ch') === null,
+    json_encode([$out6['outcome'], $raceJoins, $raceNotices, $accounts->findByEmail('f6@example.ch')?->getId()]));
+
+// Known address (the join), revoked between inspect() and the locked redemption.
+$known7 = $accounts->register('f7@example.ch', null, 'Sieben', 'Person');
+$plain7 = $invitePlain('p52', 'f7@example.ch');
+$revokeOnLookup($plain7, 'p52');
+$out7 = $raceFlow->redeem($plain7, null, null);
+check('F7 known address, revoked after inspect(): DEAD, join hook 0×, no notice, the account untouched',
+    $out7['outcome'] === InvitationFlow::DEAD && $raceJoins === [] && $raceNotices === 0 && $accounts->findByEmail('f7@example.ch') !== null,
+    json_encode([$out7['outcome'], $raceJoins, $raceNotices]));
+
+// «Already holds», revoked between inspect() and the locked redemption: DEAD, not ALREADY_TAKEN.
+$plain8    = $invitePlain('p53', 'f7@example.ch');
+$raceHolds = true;
+$revokeOnLookup($plain8, 'p53');
+$out8      = $raceFlow->redeem($plain8, null, null);
+$raceHolds = false;
+check('F8 «already holds», revoked after inspect(): DEAD, join hook 0×', $out8['outcome'] === InvitationFlow::DEAD && $raceJoins === [], json_encode([$out8['outcome'], $raceJoins]));
+
+// Control: the same flow without a revocation redeems and tells the project once.
+$plain9 = $invitePlain('p54', 'f9@example.ch');
+$out9   = $raceFlow->redeem($plain9, 'Neun', 'Person');
+check('F9 control: without a revocation the same flow redeems, join hook 1×, one notice',
+    $out9['outcome'] === InvitationFlow::REDEEMED && $raceJoins === [['f9@example.ch', 'p54', 'operator:7']] && $raceNotices === 1,
+    json_encode([$out9['outcome'], $raceJoins, $raceNotices]));
 
 // clean up the temp installation
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

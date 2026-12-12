@@ -21,7 +21,9 @@ use Z77\Shared\Auth\DeviceLabel;
  * dropped whenever the account is touched.
  *
  * Revocation is the whole point: a single device from the profile list, all
- * of them with «alle Geräte abmelden», and this device on logout.
+ * of them with «alle Geräte abmelden» (which ends every live session too), and
+ * this device on logout. Switching 2FA on clears every key as well
+ * ({@see TotpSetup::confirm()}).
  */
 final class DeviceKeys
 {
@@ -168,10 +170,15 @@ final class DeviceKeys
         return $found;
     }
 
-    /** «Alle Geräte abmelden» — every key dies, including this device's. */
+    /**
+     * «Alle Geräte abmelden» — every key dies, including this device's, and the account's session
+     * generation rises, so every live session of it ends at its next request, the asking one
+     * included (MEM-SESSION-EPOCH-001). The caller closes the asking session at once.
+     */
     public function revokeAll(MemberAccount $account): void
     {
         $account->setDeviceKeys([]);
+        $account->bumpSessionEpoch();
         $this->accounts->save($account);
         $this->cookie->clear();
     }

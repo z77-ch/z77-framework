@@ -11,8 +11,8 @@ use Z77\Shared\Api\ApiResult;
  *
  *   key  = the client's `Idempotency-Key` header, scoped to the principal
  *          (two devices may pick the same UUID without meeting)
- *   kept = the request's fingerprint (method, path, body, files) + the result,
- *          for TTL_SECONDS
+ *   kept = the request's fingerprint (method, path, query, body, files) + the
+ *          result, for TTL_SECONDS
  *
  * Same key + same fingerprint → the stored result, the service does not run.
  * Same key + different fingerprint → 409 `idempotency_conflict` (a client bug:
@@ -21,6 +21,10 @@ use Z77\Shared\Api\ApiResult;
  * One small file per key under var/lib/api/idempotency (disposable, like the
  * throttle counters). The file is LOCKED while the service runs, so two
  * parallel sends of one key are serialised: the second waits, then replays.
+ * The file is the lock, so it is never removed while somebody may hold it
+ * (API-IDEM-LOCK-001): an empty record (5xx, exception, failed write) stays and
+ * reads as «not stored»; the sweep removes old files only when it gets their
+ * lock at once.
  */
 final class IdempotencyStore
 {
@@ -34,7 +38,7 @@ final class IdempotencyStore
     }
 
     /**
-     * @param string                $principal  whose key it is (`device:3`)
+     * @param string                $principal  whose key it is — an unambiguous identity, not a log label
      * @param callable(): ApiResult $execute    the service call, run only on the first send
      */
     public function run(string $principal, string $key, string $fingerprint, callable $execute, ?int $now = null): ApiResult
@@ -69,35 +73,67 @@ final class IdempotencyStore
             $result = $execute();
 
             if ($result->status < 500) {
-                rewind($fh);
-                ftruncate($fh, 0);
-                fwrite($fh, json_encode([
+                self::write($fh, $file, json_encode([
                     'fingerprint' => $fingerprint,
                     'created_at'  => $now,
                     'result'      => self::export($result),
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
-                fflush($fh);
             }
 
             return $result;
         } finally {
+            // An empty record is NOT unlinked here: a request that already opened the file and
+            // waits for its lock would then serialise on a file the next one no longer sees.
             flock($fh, LOCK_UN);
             fclose($fh);
-            clearstatcache(true, $file);
-            if (@filesize($file) === 0) {
-                @unlink($file); // nothing stored (5xx, exception) — no empty husk
-            }
             $this->sweep(time()); // file age is wall-clock, whatever $now a caller passed
-
         }
     }
 
-    /** Removes records past the TTL — few files, cheap enough on every call. */
+    /**
+     * The record, complete or not at all. A failed or short write leaves the file empty
+     * («not stored» — a resend runs again) and says so in the log.
+     *
+     * @param resource $fh locked
+     */
+    private static function write($fh, string $file, string $json): void
+    {
+        if (rewind($fh) && ftruncate($fh, 0) && fwrite($fh, $json) === strlen($json) && fflush($fh)) {
+            return;
+        }
+        ftruncate($fh, 0);
+        error_log("IdempotencyStore: could not write {$file} — a resend of this key runs again");
+    }
+
+    /**
+     * Removes records past the TTL — few files, cheap enough on every call. A file somebody
+     * holds locked is skipped (a run is replaying or refreshing it right now); the age is read
+     * again under the lock, since a run may have rewritten it in between.
+     */
     private function sweep(int $now): void
     {
         foreach (glob($this->dir . '/*.json') ?: [] as $file) {
             $mtime = @filemtime($file);
-            if ($mtime !== false && $mtime + self::TTL_SECONDS < $now) {
+            if ($mtime === false || $mtime + self::TTL_SECONDS >= $now) {
+                continue;
+            }
+            $fh = @fopen($file, 'r');
+            if ($fh === false) {
+                continue;
+            }
+            if (!flock($fh, LOCK_EX | LOCK_NB)) {
+                fclose($fh);
+                continue;
+            }
+            clearstatcache(true, $file);
+            $mtime = @filemtime($file);
+            $dead  = $mtime !== false && $mtime + self::TTL_SECONDS < $now;
+            // Removed under the lock where the system allows it; a Windows handle cannot delete
+            // an open file — there it goes right after the lock is released.
+            $gone = $dead && @unlink($file);
+            flock($fh, LOCK_UN);
+            fclose($fh);
+            if ($dead && !$gone) {
                 @unlink($file);
             }
         }

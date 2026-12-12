@@ -46,6 +46,8 @@ spl_autoload_register(static function (string $class): void {
 });
 use Z77\Core\Http\Response\BytesResponse;
 use Z77\Core\Http\Response\FileResponse;
+require getenv('Z77_ROOT') . '/tests/support/BareRequest.php';
+BareRequest::register(); // FileResponse reads the request through DI (Rule 4, FILE-RESPONSE-HEAD-001)
 $payload = getenv('Z77_WORK') . '/payload.bin';
 $mime    = array_key_exists('nomime', $_GET) ? null : (string) ($_GET['m'] ?? '');
 $inline  = ($_GET['d'] ?? 'inline') === 'inline';

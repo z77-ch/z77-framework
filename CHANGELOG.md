@@ -9,7 +9,7 @@ This file starts on 2026-11-15. Earlier history lives in the git log and in the 
 
 **How entries are added:** one line per user-visible change, written in the SAME commit as the
 change, under `## [Unreleased]` in the matching group (Added / Changed / Fixed / Removed /
-Docs). Name the package or area first. No commit hashes, no client names. At a release the
+Security / Docs). Name the package or area first. No commit hashes, no client names. At a release the
 `[Unreleased]` block becomes `## [x.y.z] — YYYY-MM-DD`.
 
 ## [Unreleased]
@@ -744,6 +744,10 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
 
 ### Removed
 
+- **kernel shared, module-dms:** `LocalFiles`, the `LocalFileResolver` interface, `MediaFileResolver`
+  and the `localFileResolvers` config key — no stock consumer, and the fallback read any readable
+  file under the installation root (LOCALFILES-REMOVED-001, external review 04). A project that
+  called `LocalFiles::path()` needs its own constrained reader.
 - **module-newsletter:** the foot line of a «Mitteilung» («Diese Nachricht gehört zu einem
   bezogenen Dienst und wird darum ohne Abmeldelink versandt.») — not understandable for a reader
   (owner 2026-12-08). A Mitteilung ends with the company; the window's help still says why it has
@@ -952,6 +956,101 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   `Version20261124160000` (the column defaults to 6940). **Projects:** run
   `php vendor/bin/z77-db migrate`.
 
+### Security
+
+- **module-dms:** a chunked upload checks the free-space floor on every piece for the rest still to
+  come (507) and a person may hold at most 10 open chunked uploads (429, config
+  `maxOpenChunkedUploadsPerPerson`) — concurrent uploads can no longer fill the disk
+  (DMS-CHUNK-SPACE-001, external review EXT-DMS-01).
+- **module-dms:** the multipart picker/Drive upload sets `created_by` only for a backend user, null
+  for a member (DMS-UPLOAD-OWNER-001, EXT-DMS-02).
+- **module-dms:** a member upload onto the name of an inactive document answers only «name
+  conflict», never «duplicate» — the content of a hidden document is no longer revealed
+  (DMS-CONFLICT-HIDDEN-001, EXT-DMS-03).
+- **kernel core:** `FileResponse` reads its conditional headers through `DI::getRequest()`, answers
+  HEAD without a body (and without opening the file), and honours a Range only under a matching
+  strong `If-Range`; `ByteSourceResponse` and the DMS ZIP bundle follow the same rule (new
+  `Request::getIfRange()`, `ByteRange::underIfRange()`) (FILE-RESPONSE-HEAD-001, EXT-DMS-05).
+- **module-dms:** public documents are cached one day instead of one year `immutable`, in PHP and in
+  the partition guard `.htaccess` (`DocumentService::PUBLIC_CACHE_CONTROL`); a document turned
+  private no longer stays in caches for a year. The new guard body replaces every guard on the
+  next sweep. ADR-017 amendment 2026-12-12 (DMS-PUBLIC-CACHE-001).
+- **module-dms:** the management preview/download (`DocumentService::serveFor()`) delivers to a
+  non-backend identity only documents in the active chain (DMS-DELIVERY-ACTIVE-001).
+- **module-api:** a code sign-in reads the app user again after issuing the device and revokes it
+  when the app user is gone, inactive or changed meanwhile (API-VERIFY-RECHECK-001) — a
+  deactivation and reactivation during one verify no longer leave a live device.
+- **module-api:** the app's queue names the app user of each capture (`X-Z77-App-User`); the gateway
+  answers 409 `app_user_mismatch` when the device is signed in as another app user, before
+  idempotency and the service; the app keeps such an entry as «foreign» and reloads, and reloads
+  too when `devices/me` names another app user (API-QUEUE-OWNER-001; envelope v1 addition).
+- **module-api:** the idempotency namespace is the principal's typed tuple, no longer its log label,
+  and the machine-connection throttle key a JSON tuple (API-IDEM-NAMESPACE-001). Deploy: stored
+  idempotency records and connection counters orphan once (a resend within 24 h of the deploy runs
+  the service again; the hourly counters start anew).
+- **kernel core, module-api:** the device channel's 403s (missing `X-Z77-App`, missing or foreign
+  `Origin`) count against the anonymous 30/h budget and answer the unlogged 429 past it; an
+  anonymous 429 of the gateway writes no `api.log` line (API-LOG-ANON-001).
+- **module-api:** the idempotency record file is no longer unlinked after a failed run, the sweep
+  skips a file another request holds locked, and a failed record write is logged
+  (API-IDEM-LOCK-001).
+- **module-api:** the idempotency fingerprint includes the query and each file's upload status and
+  is encoded with `serialize()` (API-IDEM-FINGERPRINT-001, ADR-057 §8). Deploy: a resend in flight
+  at deploy time gets 409 `idempotency_conflict` for up to 24 h.
+- **kernel shared:** `LoginCodeStore` answers a correct code only once its spent marker is written;
+  `forgetSubject()` counts only written markers and logs a failed one (API-CODE-SPENT-001).
+- **kernel core:** a device cookie named twice in the raw `Cookie` header (one planted from a sibling
+  host) is a 401 (API-COOKIE-DUP-001, ADR-057 amendment; new `Request::countCookie()`).
+- **kernel core:** a `#[CrossOriginPost]` door on a reserved stateless route throws at boot
+  (CROSS-ORIGIN-STATELESS-001).
+- **module-member:** an invitation acts only on a successful locked redemption
+  (MEM-INVITE-REDEEM-001). When a revocation or a second submit wins the token between the page
+  check and the redemption, the answer is the dead-link page: the project's `joinHook` is not called,
+  the operator is not notified, and an account just created for a new address is deleted again.
+- **module-member:** «Alle Geräte abmelden» now ends every live member session of the account, the
+  one that asked included, and lands on the login page (MEM-SESSION-EPOCH-001, owner decision). New
+  account field `session_epoch` (`MemberAccount::bumpSessionEpoch()`, no setter, `#[Counter]`),
+  stamped into the member session at sign-in and compared by `MemberAuth::current()`. Switching 2FA
+  on or off raises it too (other sessions end, the one that made the change keeps up), and so does
+  the operator's 2FA reset (every session ends). Existing rows and sessions read 0: a deploy signs
+  nobody out.
+- **module-member:** switching 2FA on and the operator's 2FA reset clear every remembered device key
+  of the account (MEM-TOTP-KEYS-001); the member ticks «angemeldet bleiben» again at the next login.
+- **module-member:** the account owner gets a notice mail, without a link, when 2FA is switched on,
+  removed, or reset by the operator (MEM-TOTP-NOTIFY-001; template `emails/totp-changed`, keys
+  `member.mail.totp.*` in de/fr/en). Previously the operator's reset sent no mail.
+- **kernel shared:** the member realm never carries a role at or above `member`
+  (MEM-REALM-CAP-001, ADR-029 amendment 2026-12-12): `AuthService::establishMemberIdentity()` drops
+  such roles from the projection and logs one line, so a project hook that puts a backend role on a
+  member account cannot open backend routes.
+- **kernel core:** the dialog fallback (a dialog action opened as a page → 303 to its list,
+  MODAL-PAGE-001) builds its target from the resolved route — language prefix, module, group,
+  controller, `/list` — instead of the raw request path, and passes it through `LocalPath::isLocal()`
+  (SEC-REDIRECT-002). `//backend@1.2.3.4/content/navigation/add` answered
+  `Location: //backend@1.2.3.4/content/navigation/list`, a redirect to another host; it now answers
+  `/backend/content/navigation/list`.
+- **kernel core:** the dispatcher checks the action constraints and runs the guard before it
+  constructs the controller; a controller constructor no longer runs for a refused request
+  (DISPATCH-ORDER-001).
+- **kernel core:** `SessionManager` pins `session_cache_limiter('nocache')`, so a stateful JSON or
+  Fetch answer stays `no-store` whatever the host's php.ini says (SESSION-CACHE-LIMITER-001).
+- **kernel core:** in DEBUG, a warning or fatal on a stateless request (`/api`, also without
+  `Sec-Fetch-Mode`) is logged instead of printed as an HTML box into the JSON
+  (DEBUG-STATELESS-001).
+- **kernel core:** the global Fetch CSRF check covers every non-read method — PUT, PATCH and DELETE
+  too, not only POST (CSRF-METHOD-001). A project script that sends such a Fetch request must send
+  `X-CSRF-Token`.
+- **kernel core:** a controller that redeclares an inherited or trait action without its
+  `#[Csrf]`, `#[HttpMethod]`, `#[Fetch]`, `#[Page]` or `#[Stateless]` now fails with a
+  `LogicException` instead of silently dropping the guard; a class-level `#[Stateless]` covers
+  subclasses (CSRF-REDECLARE-001, ADR-006 amendment 2026-12-12). **Projects:** an override that
+  redeclares a framework action must repeat its guard attributes.
+- **kernel core:** the request path is split before it is decoded and without the Host header; a
+  segment decoding to `/`, `\` or a control character answers 404, the base path is removed only as
+  whole segments, and an unparsable Host no longer raises a `TypeError`.
+  `Request::getRawRequestUri()` returns the request target still percent-encoded; the member
+  language links keep an encoded query (`?token=a%26b`) (ROUTE-DECODE-001).
+
 ### Docs
 
 - **Framework gaps from a client project's migration:** fourteen further gaps recorded in the topic
@@ -979,6 +1078,9 @@ Docs). Name the package or area first. No commit hashes, no client names. At a r
   reverse charge (stage S6) — no deploy of stage S2 alone, no tag before (owner decision 17 of
   2026-11-25); FIN-VAT-CLOSE-001 needs no change. FIN-PROTOCOL-YEAR-001 resolved: the year filter
   of the protocol «Abschlüsse und MWST» is by what a row is about, as built.
+- **deploy:** a TLS-terminating proxy in front must make the server set `HTTPS=on` — the session
+  and app cookies take `Secure` from PHP's `HTTPS` marker only (release-structure.md «Requirements»,
+  security.md SEC-003, api.md API-012).
 
 ## [2.1.1] — 2026-11-22
 

@@ -245,3 +245,39 @@ Touched files:
 Documentation:
 
 - `docs/topics/routing.md` — new "action constraints (attributes)" section + rule + known issues ROUTE-001/ROUTE-002.
+
+---
+
+## Amendment 2026-12-12: redeclaration must repeat the guard attributes; the dispatcher fails fast
+
+External review [03-kernel-request-response](../03-development/external-review/findings/03-kernel-request-response.md),
+challenge to this ADR; owner decisions of 2026-12-12.
+
+**Context.** PHP does not inherit attributes. A method redeclared in a subclass, or in a class
+over a method of a trait it uses, carries only its own attributes: a redeclaration that omits
+`#[Csrf, HttpMethod('POST')]` turns a token-checked POST-only write into an action that answers a
+GET without a token, silently. An unchanged inherited or trait method keeps its attributes. A
+class-level `#[Stateless]` was likewise lost on an unmarked subclass, while `#[UrlLanguage]`
+already walked the parent classes.
+
+**Decision.**
+
+1. A redeclaration MUST repeat the guard attributes of the declaration it replaces: `#[Csrf]`,
+   `#[HttpMethod]`, `#[Fetch]`, `#[Page]`, `#[Stateless]`.
+2. `Dispatcher::enforceActionConstraints()` checks it on every request
+   (`assertGuardAttributesKept()`): when a parent class or a used trait declares the same,
+   non-private method with one of these attributes and the effective declaration lacks it, it
+   throws a `LogicException` naming the method and the missing attribute. Fail fast, a 500 — the
+   mistake is in the code, not in the request. Only the presence of an attribute is compared, not
+   its arguments (a redeclaration may narrow `#[HttpMethod]`).
+3. A class-level `#[Stateless]` covers subclasses (`StatelessAction::applies()` walks the parent
+   classes, as `#[UrlLanguage]` does).
+4. The constraints and the guard run on the class name, before the controller is constructed
+   (security.md DISPATCH-ORDER-001); the global Fetch token check covers every non-read method,
+   not only POST (security.md CSRF-METHOD-001). The opt-in semantics above stay: an action
+   without attributes still handles dispatch itself.
+
+**Consequences.** A project override that redeclares a framework action must copy its guard
+attributes; forgetting them is a 500 on the first request, not an open write. A scan of the
+bundled actions found no redeclaration that drops one (2026-12-12). Detail: security.md
+CSRF-REDECLARE-001, routing.md «action constraints». Verified: `tests/stateless-action.php` (L).

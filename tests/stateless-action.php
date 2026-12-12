@@ -26,6 +26,9 @@
  *      are gone (DeviceCookie and getCookie() read nothing).
  *   J. The branch through the Dispatcher: inside the action no cookie, no session, no session
  *      service; Bootstrap's order (mark before the door, all before any session service).
+ *   L. Dispatcher: the guard runs before the controller is constructed (DISPATCH-ORDER-001); a
+ *      redeclared action that drops a parent or trait guard attribute throws, an unchanged inherited
+ *      one passes; a class-level #[Stateless] covers an unmarked subclass (CSRF-REDECLARE-001).
  *   F. Fence (B5): the framework actions carrying #[Stateless] / #[CapabilityPost] are exactly the
  *      named ones — the newsletter's unsubscribe page and its POST.
  *
@@ -600,6 +603,142 @@ $check('K4 a static one does not', !$resolves('static'));
 $check('K5 one that wants an argument does not (the dispatcher passes none)', !$resolves('arg'));
 $check('K6 one whose arguments are all optional does', $resolves('opt'));
 $check('K7 a missing one does not', !$resolves('nope'));
+
+// ── L. Dispatcher: guard before construction, guard attributes kept on redeclaration ──
+$section('L. Dispatcher — no controller before the guard (DISPATCH-ORDER-001), a redeclaration keeps its guard attributes (CSRF-REDECLARE-001)');
+
+$dispatcherSrc = (string) file_get_contents(__DIR__ . '/../packages/kernel/core/src/Routing/Dispatcher.php');
+$execRef       = new ReflectionMethod(Dispatcher::class, 'execute');
+$execBody      = implode("\n", array_slice(explode("\n", $dispatcherSrc), $execRef->getStartLine() - 1, $execRef->getEndLine() - $execRef->getStartLine() + 1));
+$runRef        = new ReflectionMethod(Dispatcher::class, 'runAction');
+$runBody       = implode("\n", array_slice(explode("\n", $dispatcherSrc), $runRef->getStartLine() - 1, $runRef->getEndLine() - $runRef->getStartLine() + 1));
+$posEnforce    = strpos($execBody, '$this->guard->enforce()');
+$posRun        = strpos($execBody, '$this->runAction()');
+$check('L1 Dispatcher::execute(): guard->enforce() precedes getCurrentControllerInstance() — the instance is made only in runAction(), called after the guard',
+    $posEnforce !== false && $posRun !== false && $posEnforce < $posRun
+    && !str_contains($execBody, 'getCurrentControllerInstance()')
+    && str_contains($runBody, 'getCurrentControllerInstance()')
+    && substr_count($dispatcherSrc, 'getCurrentControllerInstance()') === 1);
+
+final class HarnessConstructorProbe
+{
+    public static int $constructed = 0;
+}
+
+final class HarnessGuardedController
+{
+    public function __construct(private string $action)
+    {
+        HarnessConstructorProbe::$constructed++;
+    }
+
+    public function writeAction(): void {}
+
+    public function run(): ResponseInterface
+    {
+        return new class implements ResponseInterface {
+            public function send(): void {}
+        };
+    }
+}
+
+$guardReturning = fn(?ResponseInterface $answer) => new class($answer) implements \Z77\Core\Services\RequestGuardInterface {
+    public function __construct(private ?ResponseInterface $answer) {}
+    public function enforce(): ?ResponseInterface
+    {
+        return $this->answer;
+    }
+};
+$refusal = new class implements ResponseInterface {
+    public function send(): void {}
+};
+$dispatchGuarded = function (?ResponseInterface $answer) use ($requestWith, $handlerFor, $guardReturning, $cache): ?string {
+    HarnessConstructorProbe::$constructed = 0;
+    $requestWith('post');
+    DI::getInstance()->set('ControllerHandler', $handlerFor(HarnessGuardedController::class, 'writeAction'), true);
+    try {
+        (new Dispatcher($cache, null, $guardReturning($answer), stateless: true))->execute();
+    } catch (Throwable $e) {
+        return $e->getMessage();
+    }
+    return null;
+};
+$err = $dispatchGuarded($refusal);
+$check('L2 a guard refusal: the controller is never constructed' . ($err === null ? '' : ': ' . $err),
+    $err === null && HarnessConstructorProbe::$constructed === 0);
+$err = $dispatchGuarded(null);
+$check('L3 a guard pass: the controller is constructed once, then runs' . ($err === null ? '' : ': ' . $err),
+    $err === null && HarnessConstructorProbe::$constructed === 1);
+
+trait HarnessWriteTrait
+{
+    #[Csrf, HttpMethod('POST')]
+    protected function saveAction(): void {}
+
+    #[Csrf, HttpMethod('POST')]
+    protected function keepAction(): void {}
+}
+
+final class HarnessTraitDropsController
+{
+    use HarnessWriteTrait;
+
+    // Redeclared without the trait's attributes — would answer a GET without token.
+    protected function saveAction(): void {}
+}
+
+final class HarnessTraitRepeatsController
+{
+    use HarnessWriteTrait;
+
+    #[Csrf, HttpMethod('POST')]
+    protected function saveAction(): void {}
+}
+
+class HarnessGuardParentController
+{
+    #[Fetch, HttpMethod('POST')]
+    protected function moveAction(): void {}
+}
+
+final class HarnessGuardChildDropsController extends HarnessGuardParentController
+{
+    #[Fetch]
+    protected function moveAction(): void {}
+}
+
+final class HarnessGuardChildInheritsController extends HarnessGuardParentController {}
+
+#[Stateless]
+class HarnessStatelessParentController
+{
+    public function listAction(): void {}
+}
+
+final class HarnessStatelessChildController extends HarnessStatelessParentController {}
+
+$constraintsFor = function (string $class, string $method) use ($requestWith, $handlerFor, $guardReturning, $cache): ?string {
+    $requestWith('post');   // Fetch mode, POST: every declared constraint of the fixtures is met
+    DI::getInstance()->set('ControllerHandler', $handlerFor($class, $method), true);
+    $dispatcher = new Dispatcher($cache, null, $guardReturning(null), stateless: true);
+    try {
+        (new ReflectionMethod(Dispatcher::class, 'enforceActionConstraints'))->invoke($dispatcher, $class, DI::getRequest());
+    } catch (LogicException $e) {
+        return $e->getMessage();
+    }
+    return null;
+};
+$msg = $constraintsFor(HarnessTraitDropsController::class, 'saveAction');
+$check('L4 a trait #[Csrf, HttpMethod(POST)] action redeclared without attributes → LogicException naming method and attribute',
+    $msg !== null && str_contains($msg, 'saveAction') && str_contains($msg, '#[Csrf]'));
+$check('L5 the same redeclaration repeating the attributes passes', $constraintsFor(HarnessTraitRepeatsController::class, 'saveAction') === null);
+$check('L6 an unchanged trait method passes', $constraintsFor(HarnessTraitDropsController::class, 'keepAction') === null);
+$msg = $constraintsFor(HarnessGuardChildDropsController::class, 'moveAction');
+$check('L7 a subclass redeclaring a parent action without its #[HttpMethod] → LogicException',
+    $msg !== null && str_contains($msg, 'moveAction') && str_contains($msg, '#[HttpMethod]'));
+$check('L8 an unchanged inherited method passes', $constraintsFor(HarnessGuardChildInheritsController::class, 'moveAction') === null);
+$check('L9 an unmarked subclass of a class-level #[Stateless] controller is stateless',
+    $applies(HarnessStatelessChildController::class, 'listAction'));
 
 // ── F. Fence ──
 $section('F. Fence — the session-free marks, named');

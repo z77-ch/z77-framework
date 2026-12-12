@@ -10,7 +10,10 @@
  *   (B) replay: a spent code and an older one within the drift are refused and counted;
  *   (C) removal: through the guard, counted, locked, spent codes refused;
  *   (D) the running setup: in the session as ciphertext, nothing in the store until the code, a new
- *       secret per open, too old refused, the confirming code spent;
+ *       secret per open, too old refused, the confirming code spent; switching on clears every
+ *       remembered device key (MEM-TOTP-KEYS-001), raises the session generation and keeps this
+ *       session (MEM-SESSION-EPOCH-001), and sends the owner one notice (MEM-TOTP-NOTIFY-001);
+ *       the operator's reset of an active factor clears the device keys and ends every session;
  *   (E) dead counters fail closed at every door that judges a code, with the backend's message and
  *       log line form, and recover by themselves; an account without 2FA notices nothing;
  *   (F) the login mail: IP limit first, neutral answer, waiting record either way;
@@ -32,6 +35,7 @@ use Z77\Module\Member\Services\DeviceCookie;
 use Z77\Module\Member\Services\DeviceKeys;
 use Z77\Module\Member\Services\LoginFlow;
 use Z77\Module\Member\Services\MemberAccounts;
+use Z77\Module\Member\Services\MemberAuth;
 use Z77\Module\Member\Services\MemberSession;
 use Z77\Module\Member\Services\MemberThrottle;
 use Z77\Module\Member\Services\MemberTotp;
@@ -132,7 +136,8 @@ $accounts = new MemberAccounts($uem);
 $vault    = MemberTotp::vault();
 $guard    = MemberTotp::guard();
 $msession = new MemberSession($session);
-$setup    = new TotpSetup($accounts, $vault, $guard, $msession);
+$totpMails = [];   // the owner's notices of a factor change (MEM-TOTP-NOTIFY-001)
+$setup    = new TotpSetup($accounts, $vault, $guard, $msession, static function ($mail) use (&$totpMails): bool { $totpMails[] = $mail; return true; });
 $mails    = [];
 $flow     = new LoginFlow(
     $accounts,
@@ -240,8 +245,10 @@ $stale = $accounts->findById($staleId);
 check('an old pending secret: 2FA off', !$stale->hasTotp() && $stale->hasPendingTotpSetup());
 check('...its code confirms nothing', !$setup->confirm($stale, $code($t0), $t0) && !$accounts->findById($staleId)->hasTotp());
 check('...it opens no login', $signIn($staleId, $t0, $code($t0)) === LoginFlow::DEAD);
+$mailsBefore = count($totpMails);
 $setup->resetByOperator($stale);
 check('...an operator reset clears it', $accounts->findById($staleId)->getTotpSecret() === null);
+check('...a reset of a factor that was never active sends no notice', count($totpMails) === $mailsBefore);
 
 // ── (B) replay ──────────────────────────────────────────────────────────────
 echo "(B) replay\n";
@@ -306,7 +313,12 @@ check('while locked the right code is refused too', $setup->removeWithCode($rem,
 $after = $t0 + TotpGuard::LOCK_SECONDS + 1;
 check('after the lock a login spends a code', $signIn($remId, $after, $code($after)) === LoginFlow::SESSION);
 check('that spent code cannot remove', $setup->removeWithCode($rem, $code($after), $after) === TotpCodeCheck::WRONG && $accounts->findById($remId)->hasTotp());
+$mailsBefore = count($totpMails);
 check('the next code removes', $setup->removeWithCode($rem, $code($after + 30), $after + 30) === TotpCodeCheck::PASSED);
+$offMails = array_slice($totpMails, $mailsBefore);
+check('...the owner gets one notice «Zwei-Faktor-Schutz entfernt» (MEM-TOTP-NOTIFY-001)', count($offMails) === 1
+    && $offMails[0]->getTo() === 'entfernt@example.ch' && $offMails[0]->getSubject() === 'Zwei-Faktor-Schutz entfernt',
+    count($offMails) . ' ' . ($offMails[0] ?? null)?->getSubject());
 $gone = $row($remId);
 check('removed: secret, date and step gone from the store', ($gone['totp_secret'] ?? null) === null && ($gone['totp_activated_at'] ?? null) === null && ($gone['totp_last_step'] ?? 0) === 0, json_encode($gone));
 check('an account without 2FA has nothing to remove', $setup->removeWithCode($rem, $code($after + 60), $after + 60) === TotpCodeCheck::GONE);
@@ -325,8 +337,35 @@ check('the earlier one is gone', !$setup->confirm($enr, $code($t0, $s1), $t0));
 check('a wrong code keeps the running one', !$setup->confirm($enr, '000000', $t0) && $setup->running($enr, $t0) === $s2);
 check('another account cannot confirm it', !$setup->confirm($newAccount('fremd@example.ch'), $code($t0, $s2), $t0));
 check('too old: refused and gone', !$setup->confirm($enr, $code($t0 + TotpSetup::ENROLMENT_SECONDS, $s2), $t0 + TotpSetup::ENROLMENT_SECONDS) && $setup->running($enr, $t0) === null);
+// A device remembered BEFORE the switch-on, and this browser signed in.
+$devKeys = new DeviceKeys($accounts, new DeviceCookie());
+$devKeys->issueFor($accounts->findById($enrId), 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0', $t0);
+$oldCookie = (string) ($_COOKIE[DeviceCookie::NAME] ?? '');
+$epochBefore = $accounts->findById($enrId)->getSessionEpoch();
+$msession->start($enrId, $t0, $epochBefore);
+$elsewhere = new MemberSession(new class extends SessionManager {
+    private array $data = [];
+    public function get(string $key, mixed $default = null): mixed { return $this->data[$key] ?? $default; }
+    public function set(string $key, mixed $value): void { $this->data[$key] = $value; }
+    public function remove(string $key): void { unset($this->data[$key]); }
+});
+$elsewhere->start($enrId, $t0, $epochBefore);
+$mailsBefore = count($totpMails);
 $s3 = $setup->begin($enr, $t0);
 check('the right code switches on', $setup->confirm($enr, $code($t0, $s3), $t0) && $accounts->findById($enrId)->hasTotp());
+$onMails = array_slice($totpMails, $mailsBefore);
+check('D1 exactly one notice to the account address after confirm (MEM-TOTP-NOTIFY-001)', count($onMails) === 1
+    && $onMails[0]->getTo() === 'neu@example.ch' && $onMails[0]->getSubject() === 'Zwei-Faktor-Schutz eingerichtet',
+    count($onMails) . ' ' . ($onMails[0] ?? null)?->getTo() . ' ' . ($onMails[0] ?? null)?->getSubject());
+check('D2 …its template carries no link', ($onMails[0] ?? null)?->getTemplate() === 'emails/totp-changed'
+    && !str_contains((string) file_get_contents(__DIR__ . '/../packages/module-member/res/view/templates/emails/totp-changed.tpl.php'), 'href'));
+check('D3 every remembered device key is gone from the store (MEM-TOTP-KEYS-001)', ($row($enrId)['device_keys'] ?? null) === [], json_encode($row($enrId)['device_keys'] ?? null));
+$_COOKIE[DeviceCookie::NAME] = $oldCookie;
+check('D4 restore() with the cookie from before the switch-on → null', $oldCookie !== '' && $devKeys->restore($t0 + 1) === null);
+check('D5 the session generation rose by one (MEM-SESSION-EPOCH-001)', ($row($enrId)['session_epoch'] ?? 0) === $epochBefore + 1, json_encode($row($enrId)['session_epoch'] ?? null));
+check('D6 the session that switched on keeps up with the new stamp', $msession->epoch() === $epochBefore + 1
+    && (new MemberAuth($msession, $accounts, $devKeys))->current($t0 + 1)?->getId() === $enrId);
+check('D7 another live session of the account ends', (new MemberAuth($elsewhere, $accounts, $devKeys))->current($t0 + 1) === null);
 check('ciphertext in the store, under the member key', ($row($enrId)['totp_secret'] ?? '') !== $s3 && $vault->decrypt((string) $row($enrId)['totp_secret']) === $s3);
 check('the session holds nothing any more', $setup->running($enr, $t0) === null && !str_contains((string) json_encode($_SESSION), 'totpEnrolment'));
 check('the confirming code is spent', $signIn($enrId, $t0 + 1, $code($t0, $s3)) === LoginFlow::TOTP_INVALID);
@@ -340,6 +379,21 @@ check('login clears a running setup', !isset($_SESSION['member.totpEnrolment']))
 $_SESSION = [];
 $setup->begin($enr, $t0);
 check('with 2FA on, a second confirm changes nothing', !$setup->confirm($enr, $code($t0 + 30, $setup->running($enr, $t0)), $t0 + 30) && $vault->decrypt((string) $row($enrId)['totp_secret']) === $s3);
+
+// The operator's reset of an active factor (owner 2026-12-12): every session and every remembered device ends.
+$devKeys->issueFor($accounts->findById($enrId), 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0', $t0 + 40);
+$resetCookie = (string) ($_COOKIE[DeviceCookie::NAME] ?? '');
+check('D8 a device remembered after the switch-on', $resetCookie !== '' && count($row($enrId)['device_keys'] ?? []) === 1);
+$epochBefore = (int) ($row($enrId)['session_epoch'] ?? 0);
+$mailsBefore = count($totpMails);
+$setup->resetByOperator($accounts->findById($enrId));
+check('D9 operator reset: every remembered device key is gone from the store', ($row($enrId)['device_keys'] ?? null) === [] && ($row($enrId)['totp_secret'] ?? null) === null, json_encode($row($enrId)['device_keys'] ?? null));
+$_COOKIE[DeviceCookie::NAME] = $resetCookie;
+check('D10 … restore() with the cookie from before the reset → null', $devKeys->restore($t0 + 41) === null);
+check('D11 … the session generation rose by one', ($row($enrId)['session_epoch'] ?? 0) === $epochBefore + 1);
+$resetMails = array_slice($totpMails, $mailsBefore);
+check('D12 … one notice «Zwei-Faktor-Schutz zurückgesetzt» to the account address', count($resetMails) === 1
+    && $resetMails[0]->getTo() === 'neu@example.ch' && $resetMails[0]->getSubject() === 'Zwei-Faktor-Schutz zurückgesetzt');
 
 // ── (E) dead counters ───────────────────────────────────────────────────────
 echo "(E) dead counters fail closed\n";

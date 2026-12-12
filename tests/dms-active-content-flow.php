@@ -146,7 +146,7 @@ if ($up) {
     check('zeichnung.svg: stays image/svg+xml without script', $st === 200 && $typeOf($h) === 'image/svg+xml' && str_starts_with($h['content-security-policy'] ?? '', 'sandbox; default-src'), json_encode($h));
     check('zeichnung.svg: the bytes are the file', str_contains($b, '<script>alert(1)</script>'));
     check('zeichnung.svg: no static copy', !is_file("{$media}/offen/zeichnung.svg"));
-    check('public cache headers stay', ($h['cache-control'] ?? '') === 'public, max-age=31536000, immutable', $h['cache-control'] ?? '');
+    check('public cache header: one day, no immutable (DMS-PUBLIC-CACHE-001)', ($h['cache-control'] ?? '') === 'public, max-age=86400' && !str_contains($h['cache-control'] ?? '', 'immutable'), $h['cache-control'] ?? '');
 
     echo "(B) /media, public, a safe type: copied, the next hit is static\n";
     foreach ([['foto.jpg', 'image/jpeg', null], ['schrift.pdf', 'application/pdf', null]] as [$name, $type]) {

@@ -81,7 +81,9 @@ abstract class AbstractMemberController extends AbstractBaseController
         $this->addAreas($context);
 
         // The guest's language switch keeps the query (ADR-056): an invitation or a login
-        // link carries its token there, and a new language must not lose it.
+        // link carries its token there, and a new language must not lose it. The query goes
+        // back exactly as sent, still encoded — never decoded and reassembled, which turned
+        // `?token=a%26b` into two parameters (ROUTE-DECODE-001).
         if (!array_key_exists('memberQuery', $context)) {
             $uri = DI::getRequest()->getRawRequestUri();
             $cut = strpos($uri, '?');

@@ -20,6 +20,8 @@
  *     php.ini-development/-production ship (4096);
  *   - the DEBUG handler on a stateless route (/api) answers the JSON envelope,
  *     not its HTML box — the API contract does not change with DEBUG;
+ *   - a warning on a stateless route in DEBUG (Page mode, no Sec-Fetch-Mode) goes to
+ *     the log, never as an HTML box into the JSON (DEBUG-STATELESS-001);
  *   - a real fatal with `display_errors` off gets the same generic body as
  *     the exception path, without the half-rendered page;
  *   - TemplateRenderer closes every buffer down to the level it found when a
@@ -93,6 +95,21 @@ switch ($_GET['case'] ?? '') {
         require getenv('Z77_ROOT') . '/packages/kernel/core/src/autoload/debug/php/Functions.php';
         setOwnExceptionHandler();
         throw new RuntimeException('SECRET-MESSAGE');
+
+    case 'debug-stateless-warning':  // DEBUG on /api in Page mode: a warning, then the JSON answer
+        ini_set('display_errors', '1');
+        ini_set('error_log', dirname(getenv('Z77_FATAL')) . '/stateless-warning.log');
+        $request = (new ReflectionClass(Z77\Core\Http\Request::class))->newInstanceWithoutConstructor();
+        (new ReflectionProperty(Z77\Core\Http\Request::class, 'statelessRoute'))->setValue($request, true);
+        (new ReflectionProperty(Z77\Core\Http\Request::class, 'mode'))->setValue($request, Z77\Core\Http\RequestMode::Page);
+        Z77\Core\DI::getInstance(true)->set('Request', $request, true);
+        require getenv('Z77_ROOT') . '/packages/kernel/core/src/autoload/debug/php/Functions.php';
+        setOwnExceptionHandler();
+        $none  = [];
+        $probe = $none['WARN_PROBE'];   // E_WARNING: Undefined array key
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['data' => ['ok' => true]]);
+        exit;
 
     case 'fatal-production':
         ini_set('display_errors', '0');
@@ -169,6 +186,14 @@ if ($up) {
     check('stateless + DEBUG → 500', $st === 500, (string)$st);
     check('stateless + DEBUG → JSON envelope, not the HTML box', ($json['error']['code'] ?? null) === 'internal' && !str_contains($body, 'Fatal Error'), $body);
     check('stateless + DEBUG → no message in the envelope', !str_contains($body, 'SECRET-MESSAGE'), $body);
+
+    echo "DEBUG warning on a stateless route\n";
+    @unlink($work . '/stateless-warning.log');
+    [$st, $body] = $get('debug-stateless-warning');
+    $log = (string) @file_get_contents($work . '/stateless-warning.log');
+    check('debug-stateless-warning: the body parses as JSON', json_decode($body, true) === ['data' => ['ok' => true]], $st . ' ' . $body);
+    check('debug-stateless-warning: no HTML box (<div) in the answer', !str_contains($body, '<div'), $body);
+    check('debug-stateless-warning: the warning is in the log', str_contains($log, 'WARN_PROBE') && str_contains($log, 'Warning'), $log);
 
     echo "Real fatal\n";
     [$st, $body] = $get('fatal-production');

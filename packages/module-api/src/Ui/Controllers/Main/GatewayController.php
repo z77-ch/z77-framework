@@ -44,7 +44,9 @@ use Z77\Core\DI,
  * Access: a machine (bearer) principal passes as before — the service decides
  * by tenant. A device principal needs a scoped service and the named scope
  * (403 otherwise). A device POST needs an `Idempotency-Key` (400 otherwise);
- * a key is honoured for any principal ({@see IdempotencyStore}).
+ * a key is honoured for any principal ({@see IdempotencyStore}). A request that
+ * names an app user (`X-Z77-App-User`, the app's queue) must come from it (409
+ * `app_user_mismatch` otherwise, before idempotency and dispatch).
  */
 final class GatewayController
 {
@@ -93,7 +95,11 @@ final class GatewayController
 
         // Log the full principal (`8`, `8:widget-a`, `device:3`) — with two keys on
         // one tenant, WHICH one called is exactly the question a rotation asks.
-        ApiLog::line($principal?->label(), $response->getStatus(), (microtime(true) - $started) * 1000);
+        // An anonymous 429 (the gateway's or the sign-in's own limit) writes nothing: past
+        // its budget an anonymous flood must stop reaching the disk (API-LOG-ANON-001).
+        if ($principal !== null || $response->getStatus() !== 429) {
+            ApiLog::line($principal?->label(), $response->getStatus(), (microtime(true) - $started) * 1000);
+        }
 
         return $response;
     }
@@ -115,6 +121,14 @@ final class GatewayController
         $throttled = $this->throttle($apiRequest->principal, $request);
         if ($throttled !== null) {
             return $throttled;
+        }
+
+        // A queued capture names the app user it was captured by (`X-Z77-App-User`): sent under
+        // another sign-in it is refused before anything judges or stores it — the client keeps it
+        // as «foreign» (API-QUEUE-OWNER-001). A precondition only; the principal stays the authority.
+        $expected = $request->getExpectedAppUser();
+        if ($expected !== null && $apiRequest->principal !== null && $expected !== (string) $apiRequest->principal->appUserId) {
+            return ApiResult::error('app_user_mismatch', 409, 'This request was captured under another app user.');
         }
 
         $endpoint = $slugs[1] ?? '';
@@ -148,7 +162,7 @@ final class GatewayController
             }
 
             return (new IdempotencyStore(self::varLib() . '/api/idempotency'))->run(
-                $apiRequest->principal->label(),
+                self::idempotencyScope($apiRequest->principal),
                 $key,
                 self::fingerprint($endpoint, $apiRequest),
                 static fn(): ApiResult => $service->handle($apiRequest)
@@ -210,7 +224,8 @@ final class GatewayController
         $counterKey = match (true) {
             $principal === null          => 'anon:' . (FileThrottle::normalizeIp((string) ($request->getClientIp() ?? '')) ?? '-'),
             $principal->isDevice()       => 'device:' . $principal->deviceId,
-            $principal->keyRef !== null  => 'key:' . $principal->tenantId . ':' . $principal->keyRef,
+            // A typed tuple, not `tenant:ref` — the parts are the project's and may hold `:` (API-IDEM-NAMESPACE-001).
+            $principal->keyRef !== null  => 'key:' . json_encode([$principal->tenantId, $principal->keyRef], JSON_THROW_ON_ERROR),
             default                      => 'tenant:' . $principal->tenantId,
         };
 
@@ -239,20 +254,36 @@ final class GatewayController
         return $fields !== [] ? $fields : $request->getJsonBody();
     }
 
-    /** What makes two sends "the same request": method, path, body, and each file's name, size and hash. */
+    /**
+     * Whose idempotency keys these are: the typed tuple (machine or device, tenant, connection,
+     * device) — never `label()`, whose `tenant:ref` / `device:3` two different principals can
+     * share (API-IDEM-NAMESPACE-001). The label stays the log's.
+     */
+    private static function idempotencyScope(ApiPrincipal $principal): string
+    {
+        return json_encode(
+            [$principal->isDevice() ? 'd' : 'm', $principal->tenantId, $principal->keyRef, $principal->deviceId],
+            JSON_THROW_ON_ERROR
+        );
+    }
+
+    /**
+     * What makes two sends "the same request" (ADR-057 §8): method, path, query, body, and each
+     * file's name, size, hash and upload status. serialize(), not a partial JSON — every value
+     * counts, none is dropped silently (API-IDEM-FINGERPRINT-001).
+     */
     private static function fingerprint(string $endpoint, ApiRequest $apiRequest): string
     {
         $files = [];
         foreach ($apiRequest->files as $field => $list) {
             foreach ($list as $file) {
-                $files[$field][] = [$file->originalName, $file->size, $file->sha256()];
+                $files[$field][] = [$file->originalName, $file->size, $file->sha256(), $file->error];
             }
         }
 
-        return hash('sha256', json_encode(
-            [$apiRequest->method, $endpoint, $apiRequest->slugs, $apiRequest->body, $files],
-            JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR
-        ) ?: '');
+        return hash('sha256', serialize(
+            [$apiRequest->method, $endpoint, $apiRequest->slugs, $apiRequest->params, $apiRequest->body, $files]
+        ));
     }
 
     private static function methodNotAllowed(): ApiResult

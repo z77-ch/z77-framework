@@ -83,6 +83,13 @@ with [«Before you use this on another host»](#before-you-use-this-on-another-h
 - **Both doors answer over HTTPS with a valid certificate**, including the
   test subdomain. `switch.php` proves and probes over `https://` with peer
   verification. *Missing:* the proof never succeeds; the switch is unproven.
+- **PHP sees `HTTPS=on` when TLS ends at a proxy in front.** The session
+  cookie and the app's cookies take `Secure` from `Request::isHttps()`, which
+  reads only PHP's `HTTPS` marker (security.md SEC-003, api.md API-012) — the
+  framework trusts no `X-Forwarded-Proto`. A TLS-terminating proxy or load
+  balancer that forwards plain HTTP must have the server set `HTTPS=on` (e.g.
+  Apache `SetEnvIf X-Forwarded-Proto https HTTPS=on` on a trusted proxy, nginx
+  `fastcgi_param HTTPS on`). *Missing:* the cookies go out without `Secure`.
 - **`realpath_cache_ttl` at most ~120 s** (the PHP default). `switch.php`
   watches for `X-Z77-Release` for 150 s. *Longer:* the switch still happens,
   later — `switch.php` reports a STOP it should not; re-run it.

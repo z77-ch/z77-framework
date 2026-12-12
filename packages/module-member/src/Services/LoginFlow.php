@@ -371,7 +371,7 @@ final class LoginFlow
             return self::TOTP_REQUIRED;
         }
 
-        $this->session->start((string)$account->getId(), $now);
+        $this->session->start((string)$account->getId(), $now, $account->getSessionEpoch());
         MemberLog::write('login', (string)$account->getId(), ['detail' => 'device']);
         if ($remember) {
             $this->deviceKeys->issueFor($account, null, $now);
@@ -422,7 +422,7 @@ final class LoginFlow
             return self::TOTP_REQUIRED;
         }
 
-        $this->session->start((string)$account->getId(), $now);
+        $this->session->start((string)$account->getId(), $now, $account->getSessionEpoch());
         MemberLog::write('login', (string)$account->getId(), ['detail' => 'redeem']);
         if ($token->wantsRemember()) {
             $this->deviceKeys->issueFor($account, null, $now);
@@ -466,12 +466,18 @@ final class LoginFlow
         }
 
         $remember = $this->session->totpPendingRemember();
+        // Read after the code was spent: the session takes the account's CURRENT generation.
+        $account  = $this->accounts->findById($accountId);
+        if ($account === null) {
+            $this->session->clearTotpPending();
+
+            return self::DEAD; // deleted between the code check and here
+        }
 
         $this->session->clearTotpPending();
-        $this->session->start($accountId, $now);
+        $this->session->start($accountId, $now, $account->getSessionEpoch());
         MemberLog::write('login', $accountId, ['detail' => 'totp']);
-        $account = $remember ? $this->accounts->findById($accountId) : null;
-        if ($account !== null) {
+        if ($remember) {
             $this->deviceKeys->issueFor($account, null, $now);
         }
 
@@ -497,13 +503,16 @@ final class LoginFlow
     }
 
     /**
-     * «Alle Geräte abmelden» (profile): every device key of the account dies,
-     * this one included. The current session stays — the customer is standing
-     * on the profile page and asked for the OTHER devices to be locked out.
+     * «Alle Geräte abmelden» (profile): every device key of the account dies and
+     * every live session ends, THIS one included (owner 2026-12-12,
+     * MEM-SESSION-EPOCH-001): revokeAll() raises the account's session generation,
+     * and the session asking is closed here right away. The person signs in
+     * again with a fresh link.
      */
     public function logoutAllDevices(MemberAccount $account): void
     {
         $this->deviceKeys->revokeAll($account);
+        $this->session->end();
         MemberLog::write('logout.all', (string)$account->getId());
     }
 

@@ -18,7 +18,8 @@ $previewKey = ContentPreview::key();
 if ($previewKey === null) {
     return;
 }
-// The URI through Request (Rule 4), like the other same-page return links.
+// The URI through Request (Rule 4), like the other same-page return links — encoded as
+// sent, so the other parameters go back unchanged (ROUTE-DECODE-001).
 $liveUrl = ContentPreview::withoutPreview(\Z77\Core\DI::getRequest()->getRawRequestUri());
 ?>
 <aside class="preview-bar" role="status">

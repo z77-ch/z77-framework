@@ -192,8 +192,8 @@ Example — a project's own contact role:
 return ['partner' => \Z77\Module\Contact\Roles\PartnerContactRole::class];  // key: [a-z][a-z0-9-], 2–32 chars
 ```
 
-Kernel registries outside the business suite (`accountRemovedListeners`, `localFileResolvers`,
-`statsEvents`) follow the same pattern — see their topic docs.
+Kernel registries outside the business suite (`accountRemovedListeners`, `statsEvents`) follow
+the same pattern — see their topic docs.
 
 ### 1.6 Jobs
 

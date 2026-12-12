@@ -387,8 +387,10 @@ $r = $b->go('/member/main/profile/device-remove-all', ['x' => '1']);
 check('device-remove-all POST without token: refused', in_array($r[0], [302, 303], true) && $deviceIds('acc-plain') !== []);
 $r = $b->go('/member/main/profile/device-remove-all', ['csrf_token' => $token]);
 check('device-remove-all POST with the token: all gone', $deviceIds('acc-plain') === [], implode(',', $deviceIds('acc-plain')));
+check('device-remove-all ends this session too, to the login (MEM-SESSION-EPOCH-001)', in_array($r[0], [302, 303], true)
+    && str_ends_with((string) ($r[1]['location'] ?? ''), '/member/main/login') && !$isSignedIn($b), $r[0] . ' ' . ($r[1]['location'] ?? ''));
 
-// member logout with the token, after everything above kept the session
+// member logout with the token: the session already ended above, the logout still answers the login
 $r = $b->go('/member/main/logout', ['csrf_token' => $token]);
 check('member logout POST with the token: to the login', in_array($r[0], [302, 303], true) && ($r[1]['location'] ?? '') === '/member/main/login', $r[0] . ' ' . ($r[1]['location'] ?? ''));
 check('member logout POST with the token: signed out', !$isSignedIn($b));

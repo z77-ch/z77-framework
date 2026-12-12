@@ -27,7 +27,7 @@
 <h4>5. Was das Backend tun kann</h4>
 <ul>
     <li><strong>Freischalten</strong> und <strong>Ablehnen</strong> wartender Konten (Service › Member-Konten).</li>
-    <li><strong>2FA-Reset</strong>, wenn jemand sein Handy mit der Authenticator-App verloren hat — danach meldet er sich nur mit dem Link an, bis er den Schutz neu einrichtet. Nur auf Bitte der Person selbst; es geht keine E-Mail hinaus.</li>
+    <li><strong>2FA-Reset</strong>, wenn jemand sein Handy mit der Authenticator-App verloren hat — danach meldet er sich nur mit dem Link an, bis er den Schutz neu einrichtet. Nur auf Bitte der Person selbst; ihre laufenden Anmeldungen enden, und sie bekommt eine Mitteilung per E-Mail.</li>
     <li>Ein <strong>aktives</strong> Konto löscht nur die Person selbst in ihrem Profil.</li>
 </ul>
 

@@ -15,7 +15,10 @@
  *   (D) forgetSubject spends a subject's records and leaves the others, reading each under its
  *       lock; sweep drops old files; the caps refuse a write (stored=false) with the same shape of
  *       answer — two quotas (review S2): a full nobody quota never stops a subject's record; the
- *       over-cap log line comes once per window and directory.
+ *       over-cap log line comes once per window and directory;
+ *   (E) a source fence (no seam for a failing write): the correct-code branch returns the subject
+ *       only once the spent marker is written, forgetSubject counts only a written marker
+ *       (API-CODE-SPENT-001).
  *
  * Run: php tests/login-code-store.php
  */
@@ -186,6 +189,14 @@ $forgot = trim((string) stream_get_contents($fp[1])) . trim((string) stream_get_
 proc_close($proc);
 check('D8 forgetSubject waits for the record\'s lock, then spends it (an unlocked read saw an empty file and skipped it)',
     $forgot === '1' && $store->verify($m['nonce'], $m['code'], $now) === null, $forgot);
+
+// ── E. the spent marker is checked (source fence) ────────────────────────────
+echo "E. spent marker checked\n";
+$source = (string) file_get_contents(__DIR__ . '/../packages/kernel/shared/src/Auth/LoginCodeStore.php');
+check('E1 the correct-code branch checks the spent rewrite and answers null when it failed, before `return $subject`',
+    preg_match('/if \(\$right \|\| [^{]+\{.*?if \(!self::rewrite\(\$handle, \[\'spent\' => true\]\)\)\s*\{.*?return null;\s*\}\s*return \$subject;/s', $source) === 1);
+check('E2 forgetSubject counts a record as spent only when its rewrite succeeded',
+    preg_match('/if \(self::rewrite\(\$handle, \[\'spent\' => true\]\)\)\s*\{\s*\$spent\+\+;/', $source) === 1);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

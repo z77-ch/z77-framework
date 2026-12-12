@@ -165,6 +165,34 @@ check('gate: editor refused on delete', !AuthService::hasSufficientRole($editor,
 check('gate: admin passes delete', AuthService::hasSufficientRole($admin, $role('content', 'content', 'remove')));
 check('gate: unknown required role denies (fail-secure kept)', !AuthService::hasSufficientRole($admin, ''));
 
+// The member realm is capped below `member` (ADR-029 amendment 2026-12-12, MEM-REALM-CAP-001): the
+// projection drops a backend-level role a project hook put on a member account. CLI: SessionManager
+// is the plain $_SESSION, and establishMemberIdentity() needs nothing of the ControllerHandler.
+$_SESSION  = [];
+$memberSvc = new AuthService(
+    new Z77\Core\Session\SessionManager(),
+    (new ReflectionClass(Z77\Core\Controller\ControllerHandler::class))->newInstanceWithoutConstructor()
+);
+$capLog = sys_get_temp_dir() . '/z77-realm-cap-' . bin2hex(random_bytes(4)) . '.log';
+$prevLog = ini_set('error_log', $capLog);
+$memberSvc->establishMemberIdentity('m-1', 'kunde@example.ch', [AuthRole::ADMIN, AuthRole::CUSTOMER]);
+ini_set('error_log', (string) $prevLog);
+$memberAdmin = $memberSvc->getCurrentUser();
+check('gate: a member-realm identity given role admin fails an ADMIN route', $memberAdmin->getRealm() === AuthUser::REALM_MEMBER
+    && !AuthService::hasSufficientRole($memberAdmin, $role('content', 'content', 'remove')), json_encode($memberAdmin->getRoles()));
+check('… the role is dropped from the projection, customer stays', $memberAdmin->getRoles() === [AuthRole::CUSTOMER] && ($_SESSION['auth_user']['roles'] ?? null) === [AuthRole::CUSTOMER], json_encode($_SESSION['auth_user']['roles'] ?? null));
+check('… one log line names what was dropped', substr_count((string) @file_get_contents($capLog), 'carried roles at or above member') === 1);
+@unlink($capLog);
+$_SESSION  = [];
+$memberSvc = new AuthService(
+    new Z77\Core\Session\SessionManager(),
+    (new ReflectionClass(Z77\Core\Controller\ControllerHandler::class))->newInstanceWithoutConstructor()
+);
+$memberSvc->establishMemberIdentity('m-2', 'kunde2@example.ch', [AuthRole::CUSTOMER]);
+check('gate: a member with customer still passes a CUSTOMER route', AuthService::hasSufficientRole($memberSvc->getCurrentUser(), AuthRole::CUSTOMER));
+check('… and still fails a MEMBER route (customer is level 15)', !AuthService::hasSufficientRole($memberSvc->getCurrentUser(), AuthRole::MEMBER));
+$_SESSION  = [];
+
 // ── the menu rule ───────────────────────────────────────────────────────────
 echo "BackendMenu\n";
 

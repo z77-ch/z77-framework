@@ -1,6 +1,6 @@
 # ADR-029 — Member Session and Framework ACL
 
-**Status:** `[DECIDED 2026-08-07]` — second decision taken with client-a B10 (the first role-based member application), see «Second decision» below
+**Status:** `[DECIDED 2026-08-07]` — second decision taken with client-a B10 (the first role-based member application), see «Second decision» below; amended 2026-12-12 (the member realm is capped below `member`)
 **Date:** 2026-08-07
 
 ---
@@ -118,6 +118,18 @@ module config (self-guarding controllers keep working but are no longer the guar
 MEM-001 in `member.md` is resolved; the page-cache rule (CACHE-ADMIN-001) is unchanged —
 customer sessions stay below ADMIN and share the anonymous cache, so member-specific
 markup still must not appear on cacheable pages.
+
+## Amendment 2026-12-12 — the member realm is capped below `member`
+
+An external review challenged the projection: it took the account's role list as-is, and a
+project's activation hook receives a mutable account before it is saved. Since the gate compares
+levels across realms, a backend-level role on a member account would open matching backend
+routes. Owner decision: the member realm never carries a role at or above `AuthRole::MEMBER`.
+`AuthService::establishMemberIdentity()` drops every such role from the projection and writes one
+log line naming what it dropped; a role the hierarchy does not know stays (the gate counts it as
+level 0). Project member authorization stays extensible below that line — `customer` and project
+roles under level 20 pass as before. Recorded as `security.md` MEM-REALM-CAP-001; harness
+`tests/backend-access.php`.
 
 ## Rejected Alternatives
 

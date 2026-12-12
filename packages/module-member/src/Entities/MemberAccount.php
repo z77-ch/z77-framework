@@ -3,6 +3,7 @@
 namespace Z77\Module\Member\Entities;
 
 use Z77\Shared\Attributes\Clean;
+use Z77\Shared\Attributes\Counter;
 use Z77\Shared\Attributes\Entity;
 use Z77\Shared\Traits\ArrayMappable;
 
@@ -140,6 +141,22 @@ class MemberAccount
     private int $totpLastStep = 0;
 
     /**
+     * Session generation (security.md MEM-SESSION-EPOCH-001): copied into the member session at
+     * sign-in ({@see \Z77\Module\Member\Services\MemberSession::start()}) and compared on every
+     * read ({@see \Z77\Module\Member\Services\MemberAuth::current()}), so raising it ends every
+     * live session of the account — there is no server-side session list. Raised by «Alle Geräte
+     * abmelden», by switching 2FA on or off and by the operator's 2FA reset. A row written before
+     * the field reads 0, like a session without the stamp, so a deploy signs nobody out.
+     *
+     * ⚠️ Deliberately WITHOUT a setter, like the backend's `auth_epoch`: a form body carrying
+     * `session_epoch` has no effect; the only way up is {@see bumpSessionEpoch()}. A #[Counter]:
+     * a raise holds against a parallel save, the store adds it to what is on disk
+     * (persistence-file.md DATA-MERGE-001).
+     */
+    #[Counter]
+    private int $sessionEpoch = 0;
+
+    /**
      * Appearance: 'light', 'dark' — or null, which is not a third look but the
      * absence of a decision, and then the system's `prefers-color-scheme`
      * decides (the stylesheet is written that way round).
@@ -254,6 +271,10 @@ class MemberAccount
     public function getTotpLastStep(): int { return $this->totpLastStep; }
     /** A code was accepted: its time step cannot be used again. */
     public function recordTotpStep(int $step): void { $this->totpLastStep = $step; }
+
+    public function getSessionEpoch(): int { return $this->sessionEpoch; }
+    /** Ends every live session of the account at its next request (MEM-SESSION-EPOCH-001). */
+    public function bumpSessionEpoch(): void { $this->sessionEpoch++; }
 
     /** 2FA is off: removed with a code, or reset by an operator. */
     public function clearTotp(): void

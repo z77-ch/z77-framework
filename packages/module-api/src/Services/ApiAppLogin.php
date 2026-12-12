@@ -169,6 +169,16 @@ final class ApiAppLogin
         }
 
         $issued = $this->devices->issue($appUser, $userAgent, $now);
+
+        // Asked once more AFTER the device exists (API-VERIFY-RECHECK-001): a deactivation — or a
+        // deactivation and reactivation — that ran between the question above and this write missed
+        // the new row in its revocations. Gone, inactive or changed since → the row goes again.
+        $fresh = $this->appUsers->find((int) $appUser->getId());
+        if ($fresh === null || !$fresh->isActive() || $fresh->getChangedAt() !== $appUser->getChangedAt()) {
+            $this->devices->revoke((int) $issued['device']->getId(), $now);
+            return ['status' => 'failed'];
+        }
+
         $this->appUsers->recordLogin($appUser, $now);
 
         $mail = $this->newDeviceMail($appUser, $person['name'], $issued['device']->getLabel(), $now);

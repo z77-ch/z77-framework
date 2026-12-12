@@ -6,8 +6,13 @@
  * stack with the member door in it.
  */
 
-/** Starts a server over $site and waits for it; it ends with the harness. Returns its port. */
-function realFlowServer(string $site, string $sessions, string $log): int
+/**
+ * Starts a server over $site and waits for it; it ends with the harness. Returns its port.
+ *
+ * @param array<string, string> $ini extra `-d` settings for the server (a host's php.ini the
+ *                                   framework must not depend on, e.g. `session.cache_limiter`)
+ */
+function realFlowServer(string $site, string $sessions, string $log, array $ini = []): int
 {
     if (!is_dir($sessions)) {
         mkdir($sessions, 0777, true);
@@ -15,8 +20,12 @@ function realFlowServer(string $site, string $sessions, string $log): int
     $probe = stream_socket_server('tcp://127.0.0.1:0');
     $port  = (int) substr(strrchr(stream_socket_get_name($probe, false), ':'), 1);
     fclose($probe);
+    $flags = ['-d', 'session.save_path=' . $sessions];
+    foreach ($ini as $key => $value) {
+        array_push($flags, '-d', $key . '=' . $value);
+    }
     $server = proc_open(
-        [PHP_BINARY, '-d', 'session.save_path=' . $sessions, '-S', "127.0.0.1:{$port}", '-t', $site . '/public', $site . '/router.php'],
+        [PHP_BINARY, ...$flags, '-S', "127.0.0.1:{$port}", '-t', $site . '/public', $site . '/router.php'],
         [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
         $pipes,
         $site

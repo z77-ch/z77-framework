@@ -20,7 +20,10 @@
  *     navigation and the same slugs;
  *   - a dangling alias is a miss on BOTH sides;
  *   - `localizedUrl()` carries ?query and #fragment, leaves technical and external
- *     URLs alone, and works with pullUpServices()-level services only (CLI/mail).
+ *     URLs alone, and works with pullUpServices()-level services only (CLI/mail);
+ *   - the request target (ROUTE-DECODE-001): the path is cut before decoding and without
+ *     Host, decoded per segment, a segment decoding to `/`, `\` or a control character is a
+ *     404, the base path goes only as whole segments, getRawRequestUri() stays encoded.
  *
  * Run: php tests/routing-alias-first.php
  */
@@ -43,6 +46,8 @@ spl_autoload_register(static function (string $class): void {
 });
 
 use Z77\Core\DI;
+use Z77\Core\Exception\NotFoundException;
+use Z77\Core\Http\Request;
 use Z77\Core\Routing\AliasPathResolver;
 use Z77\Core\Routing\Router;
 use Z77\Core\Services\I18n;
@@ -231,6 +236,71 @@ $check('… and is its own single form (no 301 loop)', ['habiter'], $hit['locali
 echo "entity\n";
 $check('accepts_slugs defaults to false for a row without the key', false, (new NavigationAlias(['path' => '/x']))->acceptsSlugs());
 $check('accepts_slugs is persisted under its snake_case key', true, (new NavigationAlias(['path' => '/x', 'accepts_slugs' => true]))->mapToArray()['accepts_slugs']);
+
+echo "request target — split before decoding, no Host, base path by segment (ROUTE-DECODE-001)\n";
+// Request built from $_SERVER the way its constructor does it, without the DI services the
+// constructor fetches: setRawRequestUri() + setPathSegments() by reflection.
+if (!defined('REL_INDEX_PATH')) {
+    define('REL_INDEX_PATH', '/shop/');   // an installation under a subdirectory
+}
+$target = static function (string $uri, string $host = 'example.ch'): array {
+    $_SERVER['REQUEST_URI'] = $uri;
+    $_SERVER['HTTP_HOST']   = $host;
+    $r = (new ReflectionClass(Request::class))->newInstanceWithoutConstructor();
+    $error = null;
+    try {
+        (new ReflectionMethod(Request::class, 'setRawRequestUri'))->invoke($r);
+        (new ReflectionMethod(Request::class, 'setPathSegments'))->invoke($r);
+    } catch (Throwable $e) {
+        $error = get_class($e);
+    }
+    return [
+        'segments' => $error === null ? (new ReflectionProperty(Request::class, 'pathSegments'))->getValue($r) : null,
+        'rejected' => (new ReflectionProperty(Request::class, 'pathRejected'))->getValue($r),
+        'error'    => $error,
+        'request'  => $r,
+    ];
+};
+$notFound = static function (Request $r): bool {
+    try {
+        $r->runParsing();
+    } catch (NotFoundException) {
+        return true;
+    } catch (Throwable) {
+        return false;
+    }
+    return false;
+};
+$t = $target('/backend%3F/x');
+$check('/backend%3F/x: the `?` stays inside its segment — two segments, never [backend]', ['backend?', 'x'], $t['segments']);
+$check('… not rejected as malformed (the convention router 404s on group `x`)', false, $t['rejected']);
+$t = $target('/backend%23/x');
+$check('/backend%23/x: an encoded `#` does not end the path', ['backend#', 'x'], $t['segments']);
+$t = $target('/frontend/main?x=%2F..%2Fbackend');
+$check('the query is cut before decoding: a `%2F` in it stays out of the path', ['frontend', 'main'], $t['segments']);
+$t = $target('/frontend/main/index/home', 'a:99999');
+$check('Host a:99999: no TypeError, the path resolves as without it', [null, ['frontend', 'main', 'index', 'home']], [$t['error'], $t['segments']]);
+$t = $target('/frontend', 'http://[');
+$check('Host http://[: no error either', [null, ['frontend']], [$t['error'], $t['segments']]);
+$check('/shopping under base /shop: unchanged (whole segments only)', ['shopping'], $target('/shopping')['segments']);
+$check('/shop/frontend/main under base /shop: the base removed', ['frontend', 'main'], $target('/shop/frontend/main')['segments']);
+$check('/shop under base /shop: no segment left', [], $target('/shop')['segments']);
+foreach (['/a%2Fb' => 'an encoded /', '/a%5Cb' => 'an encoded \\', '/a%0Ab' => 'an encoded newline', '/x/%00' => 'a NUL byte', '/a%7F' => 'DEL'] as $uri => $what) {
+    $t = $target($uri);
+    $check("{$uri} ({$what}): rejected, runParsing() answers NotFoundException (404)", [true, true], [$t['rejected'], $notFound($t['request'])]);
+}
+$check('/caf%C3%A9/a+b: decoded per segment, `+` stays a plus', ['café', 'a+b'], $target('/caf%C3%A9/a+b')['segments']);
+$check('/referenzen/0: the slug "0" survives', ['referenzen', '0'], $target('/referenzen/0')['segments']);
+$t = $target('/fr/member/main/invite?token=a%26b&x=%C3%A9');
+$check('getRawRequestUri(): the target as sent, still encoded', '/fr/member/main/invite?token=a%26b&x=%C3%A9', $t['request']->getRawRequestUri());
+// What AbstractMemberController hands the language links as memberQuery: the query cut from
+// getRawRequestUri(), never decoded and reassembled.
+$uri = $t['request']->getRawRequestUri();
+$check('the member language link keeps %26 (memberQuery)', '?token=a%26b&x=%C3%A9', substr($uri, (int) strpos($uri, '?')));
+$memberSrc = (string) file_get_contents(__DIR__ . '/../packages/module-member/src/Ui/Controllers/AbstractMemberController.php');
+$block = preg_match("/if \\(!array_key_exists\\('memberQuery'.*?\\n\\s*\\}/s", $memberSrc, $m) === 1 ? $m[0] : '';
+$check('… and AbstractMemberController builds memberQuery from getRawRequestUri() without decoding (by source)',
+    [true, false], [str_contains($block, 'getRawRequestUri()'), (bool) preg_match('/decode|http_build_query|parse_str/', $block)]);
 
 echo $failed === 0 ? "\nALL OK\n" : "\n{$failed} FAILED\n";
 exit($failed === 0 ? 0 : 1);

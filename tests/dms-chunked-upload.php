@@ -25,7 +25,10 @@
  *       sweeps them too; the job is registered without a schedule;
  *   (J) wiring: one pipeline in UploadService (save + saveAssembled), the assembled file
  *       is RENAMED into the blob (LocalBlobStorage, real), endpoints are #[Fetch], the
- *       Drive mounts the trait, the client sends the CSRF header and builds no HTML.
+ *       Drive mounts the trait, the client sends the CSRF header and builds no HTML;
+ *   (K) staging bounds (DMS-CHUNK-SPACE-001): every append is refused (507) when the disk
+ *       would keep less than the reserve after the bytes still expected (simulated disk);
+ *       an 11th open upload of one person is refused (429), another person still begins.
  *
  * Run: php tests/dms-chunked-upload.php
  */
@@ -112,7 +115,7 @@ $pipeline = static function (UploadTypes $types): Closure {
     return static fn (UploadedFile $f): array => $classify->invoke($svc, $f);
 };
 
-$makeService = static function (UploadTypes $types = new UploadTypes(), int $chunk = 1000, ?int $max = null) use ($root, &$writable, &$who, &$stored, &$storeMode, $pipeline): ChunkedUploadService {
+$makeService = static function (UploadTypes $types = new UploadTypes(), int $chunk = 1000, ?int $max = null, int $maxOpen = ChunkedUploadService::DEFAULT_MAX_OPEN_PER_OWNER, ?Closure $free = null) use ($root, &$writable, &$who, &$stored, &$storeMode, $pipeline): ChunkedUploadService {
     $classify = $pipeline($types);
     return new ChunkedUploadService(
         $root . '/chunks',
@@ -144,6 +147,8 @@ $makeService = static function (UploadTypes $types = new UploadTypes(), int $chu
             $doc->setOriginalName($file->originalName);
             return $doc;
         },
+        $maxOpen,
+        $free,
     );
 };
 
@@ -328,6 +333,48 @@ check('client: CSRF header, no HTML insertion, no storage, no eval',
 check('client: registers the dms-chunk transport, the upload component offers transports',
     str_contains($js, "transport('dms-chunk'") && str_contains($src('packages/kernel/shared/res/assets/js/upload.js'), 'function transport(name, impl)'));
 check('client: .min.js present', is_file(__DIR__ . '/../packages/module-dms/res/assets/js/documents/chunk-upload.min.js'));
+
+echo "(K) staging bounds (EXT-DMS-01, DMS-CHUNK-SPACE-001)\n";
+// A simulated disk: begin and every append ask it, the real disk is never filled.
+$freeBytes = 1.0e12;
+$disk      = static function (string $dir) use (&$freeBytes): float { return $freeBytes; };
+$bounded   = $makeService(new UploadTypes(), 1000, null, 10, $disk);
+rrmdir($root . '/chunks');
+mkdir($root . '/chunks', 0777, true);
+$id = $bounded->begin(7, 'gross.pdf', 2500);
+$bounded->append($id, 0, ...$chunk(str_repeat('a', 1000)));
+$reserve = 64 * 1024 * 1024;
+$freeBytes = (float) ($reserve + 1500 - 1);  // one byte short of the 1500 still expected + reserve
+check('low free space → append refused (507), nothing recorded',
+    refused(fn () => $bounded->append($id, 1, ...$chunk(str_repeat('b', 1000))), 507) && $bounded->status($id)['received'] === [0]);
+$freeBytes = (float) ($reserve + 1500);
+check('… exactly enough → the chunk goes (the chunks already in do not count again)',
+    $bounded->append($id, 1, ...$chunk(str_repeat('b', 1000))) === 2);
+$freeBytes = (float) ($reserve + 499);
+check('… the last chunk counts only its own rest', refused(fn () => $bounded->append($id, 2, ...$chunk(str_repeat('c', 500))), 507));
+$freeBytes = 1.0e12;
+$bounded->abort($id);
+$freeBytes = (float) ($reserve + 99);
+check('low free space → begin refused (507), no upload directory', refused(fn () => $bounded->begin(7, 'x.pdf', 100), 507)
+    && count(array_filter(scandir($root . '/chunks') ?: [], static fn ($e) => preg_match('/^[a-f0-9]{32}$/', $e) === 1)) === 0);
+$freeBytes = 1.0e12;
+
+$who  = 'backend:1';
+$open = [];
+for ($i = 0; $i < 10; $i++) {
+    $open[] = $bounded->begin(7, "teil-{$i}.pdf", 10);
+}
+check('10 open uploads of one person are accepted', count($open) === 10);
+check('the 11th begin of the same person → refused (429), no upload directory',
+    refused(fn () => $bounded->begin(7, 'elf.pdf', 10), 429)
+    && count(array_filter(scandir($root . '/chunks') ?: [], static fn ($e) => preg_match('/^[a-f0-9]{32}$/', $e) === 1)) === 10);
+$who = 'backend:2';
+check('another person may still begin', is_string($bounded->begin(7, 'andere.pdf', 10)));
+$who = 'backend:1';
+$bounded->abort(array_pop($open));
+check('after one abort the same person may begin again', is_string($bounded->begin(7, 'wieder.pdf', 10)));
+check('config: maxOpenChunkedUploadsPerPerson 10, the service default the same',
+    ($cfg['maxOpenChunkedUploadsPerPerson'] ?? null) === 10 && ChunkedUploadService::DEFAULT_MAX_OPEN_PER_OWNER === 10);
 
 rrmdir($root);
 

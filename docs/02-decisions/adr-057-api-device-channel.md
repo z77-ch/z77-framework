@@ -82,6 +82,9 @@ live, and what the envelope says about cookies.
    result for 24 h under `var/lib/api/idempotency`, scoped to the principal, and locks the
    key while the service runs: a resend gets the first answer without a second execution; the
    same key with another request is 409 `idempotency_conflict`. A 5xx is not kept.
+   *Amended 2026-12-12 (external review, see the amendment below):* the fingerprint is method,
+   path, **query**, body, and each file's name/size/sha256 **and upload status**; the scope is
+   the principal's typed identity, not its log label.
 9. **Envelope v1, additively** (T5, open question 7): new error codes `bad_request` (400) and
    `idempotency_conflict` (409); POST on scoped endpoints; the device section in the envelope
    doc. Every POST that does not reach a scoped service still answers 405, as all POSTs did —
@@ -181,3 +184,29 @@ fixes where every later phone screen goes.
 Tested by `tests/app-shell.php` (real stack) and the D section of `tests/api-device-channel.php`;
 the receipt targets by `tests/module-receipt.php` (O17–O21, MA1–MA6). Not yet run on a phone
 (`topics/api.md` API-008).
+
+---
+
+## Amendment 2026-12-12 — external review (owner decisions)
+
+From the external review of package 02
+([`findings/02-api.md`](../03-development/external-review/findings/02-api.md)); details and checks
+in [`topics/security.md`](../topics/security.md) `## known issues`.
+
+1. **Decision 8, the fingerprint** (EXT-API-06, API-IDEM-FINGERPRINT-001): method, path, query,
+   body, and each file's name, size, sha256 and upload status, encoded with `serialize()` — no
+   partial JSON that drops a value. The idempotency scope is the typed tuple
+   `[machine|device, tenant, keyRef, deviceId]`, never `ApiPrincipal::label()` (EXT-API-03,
+   API-IDEM-NAMESPACE-001). A service on the principal path must not put a secret into a response
+   header: the store keeps headers for 24 h.
+2. **Decision 2, the cookie — duplicate refusal instead of `__Host-`** (challenge «cookie and origin
+   boundaries», API-COOKIE-DUP-001). A sibling host under the parent domain can plant a
+   `z77_api_device` that the browser sends beside the real one; PHP keeps the first of two equal
+   names silently. The guard now counts the name in the raw `Cookie` header (`Request::countCookie()`,
+   names compared as PHP stores them) and answers a 401 when it appears more than once — throttled
+   like any failed credential. The cookie keeps its name and `Path=/api`: a `__Host-` prefix would
+   require `Path=/` and hand the credential to every page request, which decision 2 and addendum
+   point 2 rule out. The Origin check stays scheme-less (`host[:port]`).
+3. **Decision 3, denials count** (EXT-API-04, API-LOG-ANON-001): every 403 of the header/Origin rule
+   counts against the same anonymous budget as a 401 (30 per /64 and hour) and past it answers the
+   unlogged 429; the gateway writes no log line for an anonymous 429.

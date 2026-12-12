@@ -19,9 +19,14 @@
  *   (E) 416 with `bytes *\/size` for an unsatisfiable range, an empty file and `bytes=-`;
  *       an unparsable / multi-range header falls back to 200 (as before);
  *   (F) the ETag stays on every answer and If-None-Match still answers 304;
- *   (G) the bytes of every slice are the bytes of the file at that offset.
+ *   (G) the bytes of every slice are the bytes of the file at that offset;
+ *   (H) HEAD (FILE-RESPONSE-HEAD-001): the headers of the whole, no body, `Range` ignored (200),
+ *       and the file is never opened for its bytes (a path that records its opening);
+ *   (I) If-Range: this strong ETag keeps the slice (206); another tag, a weak one or a date
+ *       answers the whole (200) — `ByteRange::underIfRange()` alone and through the server.
  *
- * (A)–(G) run in PHP's built-in web server (real status codes and headers).
+ * (A)–(I) run in PHP's built-in web server (real status codes and headers), the request read
+ * through the real `Request` in DI (tests/support/BareRequest.php).
  * Run: php tests/file-response-range.php
  */
 
@@ -32,7 +37,9 @@ $work = str_replace('\\', '/', sys_get_temp_dir()) . '/z77-file-range-' . getmyp
 require $root . '/packages/kernel/core/src/Http/Response/ResponseInterface.php';
 require $root . '/packages/kernel/core/src/Http/Response/ByteRange.php';
 require $root . '/packages/kernel/core/src/Http/Response/FileResponse.php';
+require $root . '/packages/kernel/core/src/Http/Response/Etag.php';
 
+use Z77\Core\Http\Response\ByteRange;
 use Z77\Core\Http\Response\FileResponse;
 
 $pass = 0;
@@ -74,6 +81,11 @@ foreach ($cases as [$label, $header, $size, $want]) {
 }
 check('production cap: bytes=0- on 1 GiB → 256 MiB', $byteRange->invoke(null, 'bytes=0-', 1 << 30) === [0, FileResponse::RANGE_MAX_BYTES - 1]);
 check('production cap: 32 MiB client piece untouched', $byteRange->invoke(null, 'bytes=33554432-67108863', 1 << 30) === [33554432, 67108863]);
+check('underIfRange: no If-Range → the Range as sent', ByteRange::underIfRange('bytes=5-9', null, 'e1') === 'bytes=5-9' && ByteRange::underIfRange('bytes=5-9', ' ', 'e1') === 'bytes=5-9');
+check('underIfRange: the strong tag → the Range as sent', ByteRange::underIfRange('bytes=5-9', '"e1"', 'e1') === 'bytes=5-9');
+check('underIfRange: another tag, a weak one, a date, no own tag → the whole',
+    ByteRange::underIfRange('bytes=5-9', '"e2"', 'e1') === '' && ByteRange::underIfRange('bytes=5-9', 'W/"e1"', 'e1') === ''
+    && ByteRange::underIfRange('bytes=5-9', 'Wed, 21 Oct 2015 07:28:00 GMT', 'e1') === '' && ByteRange::underIfRange('bytes=5-9', '"e1"', null) === '');
 
 // ── the files for the real server: 2.5 MiB of deterministic bytes, and an empty one ──
 $piece = 1024 * 1024;
@@ -94,9 +106,38 @@ spl_autoload_register(static function (string $class): void {
         if (is_file($file)) { require $file; }
     }
 });
-$file = ($_GET['f'] ?? '') === 'empty' ? 'empty.bin' : 'big.bin';
+require getenv('Z77_ROOT') . '/tests/support/BareRequest.php';
+BareRequest::register();
+
+/** `z77probe://<name>`: the file in the work directory, and a flag file once it is opened for its bytes. */
+final class ProbeStream
+{
+    public $context;
+    private $handle;
+    private static function real(string $path): string { return getenv('Z77_WORK') . '/' . substr($path, strlen('z77probe://')); }
+    public function url_stat(string $path, int $flags): array|false { return @stat(self::real($path)); }
+    public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool
+    {
+        file_put_contents(getenv('Z77_WORK') . '/opened.flag', '1');
+        $this->handle = fopen(self::real($path), $mode);
+        return $this->handle !== false;
+    }
+    public function stream_read(int $count): string|false { return fread($this->handle, $count); }
+    public function stream_eof(): bool { return feof($this->handle); }
+    public function stream_seek(int $offset, int $whence): bool { return fseek($this->handle, $offset, $whence) === 0; }
+    public function stream_tell(): int { return ftell($this->handle); }
+    public function stream_stat(): array|false { return fstat($this->handle); }
+    public function stream_close(): void { fclose($this->handle); }
+}
+stream_wrapper_register('z77probe', ProbeStream::class);
+
+$file = match ($_GET['f'] ?? '') {
+    'empty' => getenv('Z77_WORK') . '/empty.bin',
+    'probe' => 'z77probe://big.bin',
+    default => getenv('Z77_WORK') . '/big.bin',
+};
 (new Z77\Core\Http\Response\FileResponse(
-    path: getenv('Z77_WORK') . '/' . $file,
+    path: $file,
     filename: 'Muster Datei.bin',
     mimeType: 'application/octet-stream',
     etag: 'abc123-original',
@@ -113,10 +154,11 @@ $cmd    = [PHP_BINARY, '-S', "127.0.0.1:{$port}", $work . '/router.php'];
 $server = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $work . '/server.log', 'w'], 2 => ['file', $work . '/server.log', 'a']], $pipes, $work, $env);
 
 /** @return array{0: int, 1: array<string, string>, 2: string} status, headers (lower-case names), body */
-$get = function (array $headers = [], string $query = '') use ($port): array {
+$get = function (array $headers = [], string $query = '', string $method = 'GET') use ($port): array {
     $ctx = stream_context_create(['http' => [
         'ignore_errors' => true,
         'timeout'       => 20,
+        'method'        => $method,
         'header'        => implode("\r\n", $headers),
     ]]);
     $body   = @file_get_contents("http://127.0.0.1:{$port}/{$query}", false, $ctx);
@@ -193,6 +235,27 @@ if ($up) {
     check('ETag on a 206', ($h['etag'] ?? '') === '"abc123-original"', $h['etag'] ?? '(none)');
     [$st, $h, $body] = $get(['If-None-Match: "abc123-original"']);
     check('If-None-Match → 304, no body', $st === 304 && $body === '', (string) $st);
+
+    echo "(H) HEAD (FILE-RESPONSE-HEAD-001)\n";
+    [$st, $h, $body] = $get([], '', 'HEAD');
+    check('HEAD: 200, Content-Length of the whole, no body', $st === 200 && ($h['content-length'] ?? '') === (string) $size && $body === '', $st . ' ' . ($h['content-length'] ?? '(none)') . ' ' . strlen($body));
+    check('HEAD: the ETag and Accept-Ranges are there', ($h['etag'] ?? '') === '"abc123-original"' && ($h['accept-ranges'] ?? '') === 'bytes');
+    [$st, $h, $body] = $get(['Range: bytes=100-199'], '', 'HEAD');
+    check('HEAD + Range → 200, no Content-Range, the length of the whole', $st === 200 && !isset($h['content-range']) && ($h['content-length'] ?? '') === (string) $size && $body === '', $st . ' ' . ($h['content-range'] ?? ''));
+    @unlink($work . '/opened.flag');
+    [$st, $h, $body] = $get([], '?f=probe', 'HEAD');
+    check('HEAD: the file is not opened for its bytes', $st === 200 && $body === '' && !is_file($work . '/opened.flag'), $st . ' flag: ' . (is_file($work . '/opened.flag') ? 'yes' : 'no'));
+    [$st, , $body] = $get(['Range: bytes=0-9'], '?f=probe');
+    check('… control: a GET through the same path opens it and sends the bytes', $st === 206 && $body === substr($bytes, 0, 10) && is_file($work . '/opened.flag'), (string) $st);
+    @unlink($work . '/opened.flag');
+
+    echo "(I) If-Range\n";
+    [$st, $h, $body] = $get(['Range: bytes=100-199', 'If-Range: "abc123-original"']);
+    check('If-Range = the strong ETag → 206 the slice', $st === 206 && $body === substr($bytes, 100, 100), (string) $st);
+    foreach (['another tag' => '"abc123-replaced"', 'the weak tag' => 'W/"abc123-original"', 'a date' => 'Wed, 21 Oct 2015 07:28:00 GMT'] as $label => $value) {
+        [$st, $h, $body] = $get(['Range: bytes=100-199', 'If-Range: ' . $value]);
+        check("If-Range with {$label} → 200, the whole file, no Content-Range", $st === 200 && $body === $bytes && !isset($h['content-range']), $st . ' / ' . strlen($body));
+    }
 }
 
 proc_terminate($server);

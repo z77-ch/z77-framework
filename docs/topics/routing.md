@@ -1,6 +1,6 @@
 # routing
 
-2026-12-09
+2026-12-12
 
 ## entry
 
@@ -179,6 +179,7 @@ getPostParameter(string $key): mixed
 getIfNoneMatch(): ?string   raw If-None-Match header value
 isStateless(): bool         true when a reserved route declared `stateless` matched
 getPathWithoutLanguage(): string   canonical path without the language prefix (language-switch links)
+getRawRequestUri(): string  the request target as sent, STILL PERCENT-ENCODED, query included (ROUTE-DECODE-001) — goes back into a link, Location or log line as is; never decode and reassemble it
 ```
 
 Excerpt — the routing-relevant methods. `Request` also carries the HTTP-input accessors (uploads, JSON body, cookies, client IP, bearer token …); see [`security.md`](security.md) and [`fetch.md`](fetch.md).
@@ -230,6 +231,8 @@ protected function clearCacheAction(): FetchResponse { ... }
 
 Enforcement point: `Dispatcher::enforceActionConstraints()`. Error rendering: `ExceptionHandler::handle()` reads the `RequestMode` and serves HTML 404 for Page or JSON 404 for Fetch (`format='auto'` default).
 
+Constraints and the guard run on the class name, before the controller is constructed — the instance is made only once nothing refused, right before `run()` (security.md DISPATCH-ORDER-001). PHP does not inherit attributes: a method redeclared in a subclass or over a trait method carries only its own. The dispatcher therefore throws a `LogicException` when a redeclaration lacks a `#[Csrf]`, `#[HttpMethod]`, `#[Fetch]`, `#[Page]` or `#[Stateless]` of the parent or trait declaration; an unchanged inherited method keeps its attributes and passes (ADR-006 amendment 2026-12-12, security.md CSRF-REDECLARE-001). A class-level `#[Stateless]` covers subclasses, like `#[UrlLanguage]`.
+
 ## exceptions thrown during routing
 
 | Exception | When |
@@ -258,6 +261,8 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 - When an alias must serve a path remainder (a detail page) → MUST set `accepts_slugs` on it, and the action MUST answer an unknown slug or a wrong slug count with `NotFoundException`; MUST NOT rely on the old unconditional prefix match (`/kontakt/foo` is a 404 now) and MUST NOT translate the remainder — it arrives raw
 - When building an internal URL in PHP or a template → MUST pass the canonical path through `localizedUrl()` (which asks `AliasPathResolver` whether it is an alias); MUST NOT prepend `/{lang}` by hand and MUST NOT translate single segments with `SlugTranslator` outside that resolver
 - When an action accepts only a specific HTTP method or mode → SHOULD declare it via `#[Fetch]` / `#[Page]` / `#[HttpMethod(...)]`; MUST NOT duplicate the check with `if (!isPost())` inside the action
+- When redeclaring an inherited or trait action → MUST repeat its guard attributes (`#[Csrf]`, `#[HttpMethod]`, `#[Fetch]`, `#[Page]`, `#[Stateless]`); the dispatcher fails fast with a `LogicException` otherwise (ADR-006 amendment 2026-12-12, CSRF-REDECLARE-001)
+- When building a same-page link, a return path or a log line from the request → MUST use `Request::getRawRequestUri()` as it is (encoded as sent); MUST NOT decode it and put it back together — `?token=a%26b` stays `a%26b` (ROUTE-DECODE-001)
 
 ## see also
 
@@ -271,6 +276,8 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 - **ROUTE-CASE-001** — resolved 2026-11-01 (framework-wide, found by the 2FA review). `Request` lower-cases a segment and PHP finds a method in any casing (`method_exists`), but the role lookup is exact: `/backend/system/backend-user/twoFactorReset` became `twofactorresetAction`, ran `twoFactorResetAction`, and its role entry was never read, so the controller's role decided. `ControllerHandler::resolveAction()` now hands on the declared name (`ReflectionMethod::getName()`), `resolveController()` the same for the class (`back-up` on a case-insensitive filesystem). Other casings of a URL keep working, for whoever may use the route. Nothing depended on the old behaviour: all 546 `*Action` methods of the framework and the projects already resolve to their declared name from their kebab URL, no navigation seed or `defaultAction` uses another form. Verified: `tests/backend-2fa.php` «URL casing».
 
 - **ROUTE-ACTION-001** — resolved 2026-12-11 (found by a security verification). `ControllerHandler::resolveAction()` asked only `method_exists()`, so any method ending in `Action` was a route — also a private helper: `ProfileController::sectionAction(string $section, …)` answered `/member/main/profile/section` (it crashed there: the dispatcher calls from the parent class and passes no arguments, so no harm beyond a 500, but a private helper without parameters would have run). Now a private, a static, and a method with a required parameter do not resolve (404). Protected stays the norm — 487 framework actions are protected, so «public only» was not an option. The helper is renamed `shellActionFor()`. Verified: `tests/stateless-action.php` K1–K7 (source and unit, not run yet).
+
+- **ROUTE-DECODE-001** — resolved 2026-12-12 (external review [EXT-KERNEL-02](../03-development/external-review/findings/03-kernel-request-response.md), owner decision). **What:** `Request` decoded the whole request target first and then parsed it as a URL behind an origin built from `Host`: an encoded `%3F` / `%23` ended the path (`/backend%3F/x` routed as `[backend]`, the rest ignored), an encoded `%2F` became a structural separator, the base path was stripped as a text prefix (`/shopping` under `/shop` became `ping`), and a Host `parse_url()` could not read (`a:99999`) raised a `TypeError`. A front server and the router could thus disagree about which path a request names. **Where:** `Request::setRawRequestUri()`, `setPathSegments()`, `removeBasePath()`, `runParsing()`; `requestOrigin()` / `parseUrl()` removed. **Decision:** the path is cut from the raw `REQUEST_URI` at the first `?` or `#` before any decoding, without Host; it is split on `/` (empty segments dropped, `"0"` kept), each segment is `rawurldecode`d; a segment that decodes to `/`, `\` or a control character (`\x00`–`\x1F`, `\x7F`) marks the request, and `runParsing()` throws `NotFoundException` (404, the routing path Bootstrap already catches); the base path is removed only as whole leading segments. The cleaning and casing of segments stay as they were (ROUTE-CLEAN-001, ROUTE-CASE-001). **`getRawRequestUri()` contract (owner):** the original request target as sent, still percent-encoded, query included — callers put it back as is: the frontend overlay's `returnPath`, the preview bar's live link, the member tenant switch's `back`, the member language links' query (`memberQuery`: `?token=a%26b` stays `a%26b`, it used to be decoded and reinserted as two parameters) and the API log (an encoded newline can no longer split a line). The dialog fallback (SEC-REDIRECT-002) reads only the last segment of it, which carries no encoding for a real action name. Verified: `tests/routing-alias-first.php` «request target» section — written, not run yet. *Not decided, left as is:* a literal or encoded dot segment (`.`, `..`, `%2e%2e`) still reaches a reserved route or a slug-accepting alias as a slug (the finding's «dot-segment policy for slug consumers»); a single segment like `/backend%3F` is cleaned to `backend` by ROUTE-CLEAN-001.
 
 - **ROUTE-001** — resolved 2026-05-20. `parsePathSegments` always cascaded through `set*` methods even with 4 explicit segments, causing premature `defaultAction` resolution. Symptom: `/backend/system/system/clear-cache` (Fetch POST) threw `NotFoundException: No default action defined for controller: system`. Fixed by branching at 4-segment boundary — `assign*` + `setAction` without cascade.
 - **ROUTE-002** — resolved 2026-05-20. POST-only actions checked `isPost()` internally and returned a `FetchResponse` with error status — on browser GET this rendered raw JSON. Replaced by declarative `#[Fetch, HttpMethod('POST')]` attributes, enforced in `Dispatcher::enforceActionConstraints()` BEFORE the action runs; `ExceptionHandler` renders HTML 404 in Page mode or JSON 404 in Fetch mode.
