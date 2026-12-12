@@ -161,6 +161,10 @@ check('«Ja» to the question really overwrites: the item remembers it and the q
     str_contains($js, 'item.overwrite = true;') && str_contains($js, 'this.send(next, !!next.overwrite)'));
 check('the four conflict modes are handled',
     str_contains($js, "'overwrite'") && str_contains($js, "'skip'") && str_contains($js, "'error'") && str_contains($js, "item.state = 'asking'"));
+check('the run\'s summary flash goes out once: done() is reached from finish() AND pump(), a flag holds it, a new run re-opens it (hand check 2026-12-12: the toast came twice)',
+    str_contains($js, '|| this.announced) return;') && str_contains($js, 'this.announced = true;') && substr_count($js, 'this.announced = false;') === 2);
+check('a refusal shows the short state at the name and its reason in the wrapping message line — a long reason in the one-line status was cut off (hand check 2026-12-12)',
+    str_contains($js, "state === 'error' ? _tr('js.upload.notSaved'") && str_contains($scss, 'overflow-wrap: anywhere'));
 
 echo "\nthe backend host binding\n";
 $host = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_upload-host.scss');
@@ -278,7 +282,10 @@ check('on a failed run only commands that leave the rows alone run (owner 2026-1
     && preg_match("/leavesRows = function \(cmd\) \{\s*if \(!cmd \|\| cmd\.action !== 'replace-html'/", $js) === 1
     && str_contains($js, '!target.contains(this.form) && !(this.list && target.contains(this.list))'));
 check('a refusal may carry a region update — kept like the commands of a success', substr_count($js, 'this.keepCommands(answer.commands);') === 2);
-check('a success shows the message of the endpoint in the row, not a bare «fertig» (owner 2026-11-14)', str_contains($js, 'item.row.text.textContent = message;') && !str_contains($js, "? 'fertig'"));
+check('a success shows the message of the endpoint in the row, not a bare «fertig» (owner 2026-11-14)',
+    str_contains($js, "'nicht gespeichert') : message;") && str_contains($js, 'item.row.text.textContent = label;') && !str_contains($js, "? 'fertig'"));
+check('the last file\'s commands are kept BEFORE finish() reaches done() (hand check 2026-12-12)',
+    preg_match("/this\.keepCommands\(answer\.commands\);\s*this\.finish\(item, 'done'/", $js) === 1);
 
 echo "\nthe Drive gave up its own uploader\n";
 $driveTrait = (string) file_get_contents(__DIR__ . '/../packages/module-dms/src/Ui/DriveControllerTrait.php');

@@ -485,10 +485,16 @@ try {
     check('× closes it: the journal is visible, nothing of the run left in the page', await until(`${WINDOWS} === 0`) && await ev(ROWS_IN_PAGE) === 0);
     await click('.z77-upload__cell');
     check('after the run a click on the button opens the file dialog again', await until(`${WINDOWS} === 0`) && await (async () => { await sleep(300); return choosers === 1; })(), choosers);
+    // The run's summary flash: the last file's `settle()` reaches `done()` through `finish()`
+    // AND `pump()` — it must announce once (hand check 2026-12-12: the toast came twice).
+    await ev(`(function(){window.__flashes=[];var f=_Z77.core.flash,o=f.show;f.show=function(t,x){window.__flashes.push(t+': '+x);return o.apply(this,arguments);};return true;})()`);
     await send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [pdfs[0]] });
     check('a new run starts its window empty: one row, «· n von 1»', await until(`${WINDOWS} === 1`)
         && await ev(`document.querySelectorAll('[data-z77-window] .z77-upload-row').length`) === 1 && /von 1$/.test(await ev(TITLE)), [await ev(TITLE)]);
     await until(`(document.querySelector('.z77-window__title')||{}).textContent === 'PDF hochladen · 1 von 1'`, 5000);
+    await sleep(300);
+    check('… its summary flash goes out ONCE, not once from finish() and again from pump()',
+        await ev(`JSON.stringify(window.__flashes)`) === JSON.stringify(['success: Datei hochgeladen']), await ev(`JSON.stringify(window.__flashes)`));
     await esc();
     check('Esc closes the finished one', await until(`${WINDOWS} === 0`));
 

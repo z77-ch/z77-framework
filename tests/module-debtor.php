@@ -3444,7 +3444,22 @@ $GLOBALS['z77TestFetch']  = false;
 $GLOBALS['z77TestUpload'] = [];
 $zipJson = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
 check('R22 a ZIP with a file that is no camt.054 (fetch mode): ONE error envelope for the ZIP that names the refused file — no reload command',
-    is_array($zipJson) && ($zipJson['status'] ?? '') === 'error' && str_contains($zipJson['message'] ?? '', 'kaputt.xml:') && !isset($zipJson['commands']));
+    is_array($zipJson) && ($zipJson['status'] ?? '') === 'error' && str_contains($zipJson['message'] ?? '', 'nicht übernommen: kaputt.xml') && !isset($zipJson['commands']));
+$zip053 = $zipOf(['auszug-053.xml' => '<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt>'
+    . '<GrpHdr><MsgId>STMT-R22C</MsgId><CreDtTm>2026-07-31T06:00:00</CreDtTm></GrpHdr>'
+    . '<Stmt><Id>STMT-R22C-1</Id><Acct><Id><IBAN>CH5604835012345678009</IBAN></Id><Ccy>CHF</Ccy></Acct></Stmt></BkToCstmrStmt></Document>']);
+$GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('auszug.zip', $zip053, filesize($zip053), 'application/zip')];
+$GLOBALS['z77TestFetch']  = true;
+$useRequest([], []);
+$host   = $bankHost();
+$answer = $host->uploadAction();
+$GLOBALS['z77TestFetch']  = false;
+$GLOBALS['z77TestUpload'] = [];
+$j053 = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
+check('R22c a ZIP holding only a camt.053 (fetch mode): the row says «keine camt.054-Meldung in dieser Datei» and names the file once — never «keine neue Meldung — alle 0 waren bereits eingelesen» (hand check 2026-12-12, BANK-IMPORT-ZIP-SUMMARY-001)',
+    is_array($j053) && ($j053['status'] ?? '') === 'error'
+    && ($j053['message'] ?? '') === 'auszug.zip: keine camt.054-Meldung in dieser Datei — nicht übernommen: auszug-053.xml'
+    && !str_contains($j053['message'] ?? '', 'alle 0'), $j053['message'] ?? $j053);
 $zipMixed = $zipOf(['MSG-R6.xml' => $camtXml('MSG-R6', []), 'kaputt.xml' => '<Document>nicht camt</Document>']);
 $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('gemischt.zip', $zipMixed, filesize($zipMixed), 'application/zip')];
 $GLOBALS['z77TestFetch']  = true;

@@ -1975,12 +1975,20 @@ $useRequest(['id' => (string) $txFree->getId()], null, true);
 $host = $journalHost();
 $host->editAction();
 $txFreeHtml = $render('Backend/ReceiptJournalController/edit', $host->context);
+$txFreeStored = $wire()->getRepository(Receipt::class)->find((int) $txFree->getId());
 $db->executeStatement('UPDATE mandator SET liable_to_vat = 1');
+$txLiable = (new ReceiptCaptureService($wire()))->capture('20.00', jpeg(), 'pflichtig.jpg', 'Peter', '2026-10-07', 'Pflichtig', null, 'kasse');
 (new ReceiptJournalService($wire(), 'Owner'))->delete((int) $txFree->getId(), $versionOf((int) $txFree->getId()));
-check('TX9 a mandator NOT liable: «VM — nur Steuer» refused under the field («Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.»); the window offers «ohne MWST» only',
+(new ReceiptJournalService($wire(), 'Owner'))->delete((int) $txLiable->getId(), $versionOf((int) $txLiable->getId()));
+check('TX9 a mandator NOT liable: «VM — nur Steuer» refused under the field («Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.»); the window offers «ohne MWST» only — selected, the capture decided it (RECEIPT-VAT-002)',
     ($txFreeHost->context['errors'] ?? []) === ['tax_code' => 'Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.']
-    && str_contains($txFreeHtml, '<option value="-">ohne MWST</option>') && !str_contains($txFreeHtml, 'nur-steuer') && !str_contains($txFreeHtml, '<optgroup'),
+    && str_contains($txFreeHtml, '<option value="-" selected>ohne MWST</option>') && !str_contains($txFreeHtml, 'nur-steuer') && !str_contains($txFreeHtml, '<optgroup'),
     json_encode($txFreeHost->context['errors'] ?? null, JSON_UNESCAPED_UNICODE));
+check('TX9b RECEIPT-VAT-002 (hand check 2026-12-12): a mandator NOT liable, captured without a template → «ohne MWST» from the start, «MWST» not missing (stored so); a LIABLE mandator, same capture → the VAT stays undecided («MWST» missing)',
+    $txFree->isWithoutVat() && $txFree->getTaxCode() === null && !in_array('MWST', $txFree->missing(), true)
+    && $txFreeStored !== null && $txFreeStored->isWithoutVat()
+    && !$txLiable->isWithoutVat() && $txLiable->getTaxCode() === null && in_array('MWST', $txLiable->missing(), true),
+    json_encode([$txFree->missing(), $txLiable->missing()], JSON_UNESCAPED_UNICODE));
 
 $useRequest(['id' => (string) $txStored->getId(), '_origin' => 'region:receipt-template-list'], null, true);
 $host     = $templateHost();

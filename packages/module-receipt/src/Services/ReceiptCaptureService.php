@@ -164,12 +164,18 @@ final class ReceiptCaptureService
         }
 
         $documentId = $this->storePhoto($photoBytes, $photoName, $mime, $day, $text, $template, $capturedBy);
+        // No template decided the VAT: a mandator not liable to VAT has only «ohne MWST» to offer,
+        // so the receipt starts with it instead of «MWST fehlt» (RECEIPT-VAT-002, as the creditor
+        // intake does).
+        $withoutVat = $template === null && !$fields->liableToVat();
 
-        return $this->em->getTransaction(Receipt::class)->run(function () use ($day, $money, $text, $documentId, $capturedBy, $now, $deviceId, $deviceName, $captureKey, $template, $method): Receipt {
+        return $this->em->getTransaction(Receipt::class)->run(function () use ($day, $money, $text, $documentId, $capturedBy, $now, $deviceId, $deviceName, $captureKey, $template, $method, $withoutVat): Receipt {
             $receipt = new Receipt($day, $money, $text, $documentId, $capturedBy, $now, $deviceId, $deviceName, $captureKey);
             if ($template !== null) {
                 // A template naming a VAT account locked on the receipt's day leaves Soll open (ADR-042 addendum 2 of 2026-11-25, point 7).
                 $receipt->applyTemplate($template, (new ReceiptChoices($this->em))->offeredAccount($template->getDebitAccount(), $day) !== null);
+            } elseif ($withoutVat) {
+                $receipt->applyWithoutVat();
             }
             if ($method !== null) {
                 $receipt->applyPaymentMethod($method);

@@ -258,6 +258,7 @@ trait BankImportControllerTrait
         $imported = 0;
         $skipped  = 0;
         $failed  = [];
+        $notCamt = [];   // the entries refused as «no camt.054» — by name
         foreach ($files as $entry) {
             try {
                 $this->bankImportService()->import($entry['xml'], $entry['name']);
@@ -267,6 +268,9 @@ trait BankImportControllerTrait
                     $skipped++;
                 } else {
                     $failed[] = $entry['name'] . ': ' . $e->getMessage();
+                    if ($e->reason === BankImportRefusedException::NOT_CAMT054) {
+                        $notCamt[] = $entry['name'];
+                    }
                 }
             } catch (DebtorException $e) {
                 $failed[] = $entry['name'] . ': ' . $e->getMessage();
@@ -274,10 +278,21 @@ trait BankImportControllerTrait
         }
 
         // Owner 2026-11-14: a ZIP of messages read before must SAY so — «keine neue Meldung».
-        $summary = $imported === 0
-            ? 'keine neue Meldung — ' . ($skipped === 1 ? 'sie war bereits eingelesen' : 'alle ' . $skipped . ' waren bereits eingelesen')
-            : ($imported === 1 ? '1 Meldung importiert' : $imported . ' Meldungen importiert')
-                . ($skipped > 0 ? ', ' . $skipped . ' bereits vorhanden' : '');
+        if ($imported === 0 && $skipped === 0) {
+            // Nothing read and nothing read before: «alle 0 waren bereits eingelesen» said the
+            // opposite (hand check 2026-12-12, BANK-IMPORT-ZIP-SUMMARY-001). When every entry is
+            // no camt.054 that IS the headline, and the names suffice — not the reason N times.
+            $everyNotCamt = count($notCamt) === count($failed);
+            $summary      = $everyNotCamt ? 'keine camt.054-Meldung in dieser Datei' : 'keine Meldung eingelesen';
+            if ($everyNotCamt) {
+                $failed = $notCamt;
+            }
+        } else {
+            $summary = $imported === 0
+                ? 'keine neue Meldung — ' . ($skipped === 1 ? 'sie war bereits eingelesen' : 'alle ' . $skipped . ' waren bereits eingelesen')
+                : ($imported === 1 ? '1 Meldung importiert' : $imported . ' Meldungen importiert')
+                    . ($skipped > 0 ? ', ' . $skipped . ' bereits vorhanden' : '');
+        }
         if ($failed !== []) {
             $message = $zipName . ': ' . $summary . ' — nicht übernommen: ' . implode(' · ', $failed);
             if ($fetch && $imported > 0) {

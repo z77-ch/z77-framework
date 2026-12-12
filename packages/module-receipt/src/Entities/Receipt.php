@@ -307,6 +307,16 @@ class Receipt
         $this->setVat($template->isWithoutVat() ? null : $template->getTaxCode(), $template->isWithoutVat(), $taxOnly);
     }
 
+    /**
+     * «ohne MWST» from the start — at capture, when the mandator is not liable to VAT and no
+     * template decided (ReceiptCaptureService, RECEIPT-VAT-002). The entity cannot ask the mandator.
+     */
+    public function applyWithoutVat(): void
+    {
+        $this->assertCaptured('mark without VAT');
+        $this->setVat(null, true);
+    }
+
     /** The payment method's credit account, resolved — at capture (E10). */
     public function applyPaymentMethod(PaymentMethod $method): void
     {

@@ -14,6 +14,25 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Fixed
+
+- **kernel shared (upload):** a refused file's long reason no longer runs out of its row with a
+  horizontal scrollbar — the row shows the short state «nicht gespeichert» at the name, the reason
+  wraps in the line under it.
+- **kernel shared (upload):** the summary flash at the end of a run appeared twice — it goes out
+  once now, also when the first file of a drop is refused at once.
+- **module-debtor:** a ZIP without any camt.054 in it (e.g. a camt.053) said «keine neue Meldung —
+  alle 0 waren bereits eingelesen»; it says «keine camt.054-Meldung in dieser Datei» now
+  (BANK-IMPORT-ZIP-SUMMARY-001).
+- **module-receipt:** a mandator not liable to VAT gets a receipt captured without a template as
+  «ohne MWST» instead of «MWST fehlt»; receipts captured earlier and still undecided keep «fehlt»
+  (RECEIPT-VAT-002).
+
+### Docs
+
+- **module-dms:** the `xl` variant of a source no wider than 2048 px can be heavier than the source
+  — cause and options recorded for the owner (documents.md DMS-VARIANT-XL-SOURCE-001).
+
 ## [2.3.0] — 2026-12-12
 
 The DMS image variants, handed over by a client project: the quality of computed variants as a
