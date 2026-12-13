@@ -14,6 +14,20 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **module-dms:** the built-in `admin` profile's `xl` variant encodes at quality 82 (was the
+  installation's 90): a source no wider than 2048 px is not downscaled, and its re-encode at 90
+  came out heavier than the source (DMS-VARIANT-XL-SOURCE-001, owner 2026-12-13). Stored images
+  follow after `bin/dms-rebuild-variants.php`; a project profile sets its own `'q'` on `xl`.
+- **module-dms:** the partition guard (`public/media/<slug>/.htaccess`) unsets a host's `Expires` beside
+  its one-day `Cache-Control`, so a static copy carries one lifetime (DMS-PUBLIC-CACHE-001 addendum,
+  owner 2026-12-13). The changed guard is rewritten and each partition swept once on the first
+  `/media` request that reaches PHP after the deploy.
+- **tests:** `file-delivery-browser` gives the headless PDF viewer 12 tries at a 10 s virtual-time
+  budget (were 8 at 5 s) — one of the two PDF checks stayed grey in about one run of three
+  (TEST-PDF-RENDER-FLAKE-001, owner 2026-12-13).
+
 ### Fixed
 
 - **kernel shared (upload):** a refused file's long reason no longer runs out of its row with a
@@ -27,6 +41,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-receipt:** a mandator not liable to VAT gets a receipt captured without a template as
   «ohne MWST» instead of «MWST fehlt»; receipts captured earlier and still undecided keep «fehlt»
   (RECEIPT-VAT-002).
+- **tests:** `backend-shell-browser` follows RAIL-ALIGN-001 — the rail's first menu entry is checked
+  on the line of the work side's first text line (a list card), not right under «Dashboard»; the
+  dashboard page carries its real `--sections` rail (SHELL-MENU-TOP-001 closed, SCSS untouched).
 
 ### Docs
 

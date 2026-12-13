@@ -6,16 +6,21 @@
  * The REAL shell skeleton (`html-shell-skeleton.tpl.php`) with the REAL compiled `base.css`,
  * written as static pages into a temp dir and opened over file:// (no server, no port). A script
  * at the end of each page measures the boxes and writes them into the DOM; `--dump-dom` hands
- * them back. The slot contents are minimal stand-ins (an action button, a crumb, tree nodes).
+ * them back. The slot contents are minimal stand-ins (an action button, a crumb, tree nodes, a
+ * list card; on the dashboard page its section rows and «Angemeldet als …»).
  * What is load-bearing (owner 2026-11-21):
  *
  *   D  desktop 1360×900: the rail starts DIRECTLY under the action cell — «Dashboard» is its first
- *      row, the first menu entry right under it — at the SAME y on a page with a tab row and on
- *      one without; with a rail-top selection «Dashboard» still comes first; tab row and crumb
- *      line stand in the work column only; the drag handle spans the rail's rows; the action cell
- *      is as high as the top bar, empty or not (R2);
+ *      row, at the SAME y on a page with a tab row and on one without; with a rail-top selection
+ *      «Dashboard» still comes first. The MENU below them starts so its first entry's text stands
+ *      on the line of the work side's first text line — the header line of the first card
+ *      (RAIL-ALIGN-001, owner 2026-11-27): a tab row moves the menu down exactly as far as the
+ *      work side, a rail-top selection leaves it directly under the selection (the offset clamps
+ *      to 0). Tab row and crumb line stand in the work column only; the drag handle spans the
+ *      rail's rows; the action cell is as high as the top bar, empty or not (R2);
  *   B  the dashboard exception (`be-shell--bare`, owner 2026-10-22 / 2026-11-21): no band, no
- *      «Dashboard» link, the rail starts right under the top bar;
+ *      «Dashboard» link, the rail starts right under the top bar; its first row (the dashboard's
+ *      `--sections` tree) stands on the line of «Angemeldet als …» (`--dash-top`, 2026-11-27);
  *   M  phone (a window 390 wide): a wide toolbar and a wide list do not make the page wider than the screen
  *      (the grid column is `minmax(0, 1fr)`), the action square stays on screen, «Dashboard»
  *      travels in the drawer (inside the rail).
@@ -94,6 +99,16 @@ $probe = <<<'HTML'
         var r = el.getBoundingClientRect();
         return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) };
     };
+    // The box of an element's TEXT (a Range over its contents: the font's content area, not the
+    // line box) — RAIL-ALIGN-001 compares where text stands, whatever box holds it.
+    var text = function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return null;
+        var range = document.createRange();
+        range.selectNodeContents(el);
+        var r = range.getBoundingClientRect();
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    };
     var rail = document.querySelector('.be-shell-col--1');
     // F: computed font size in px (2 decimals), and whether an element keeps ONE line and stays
     // inside its fixed-height container (nowrap must not change its height; no overflow).
@@ -125,6 +140,8 @@ $probe = <<<'HTML'
         home: box('.be-shell-home'),
         select: box('.be-shell-select'),
         firstEntry: box('.be-shell-col--1 .backend-tree-node'),
+        firstEntryText: text('.be-shell-col--1 .backend-tree-node__label'),
+        firstLineText: text('[data-line="first"]'),
         resizer: box('.be-shell__resizer'),
         trigger: box('.be-shell-band__slot--1 .be-shell-add > .be-btn'),
         panel: box('.be-shell-band__slot--1 .be-shell-add__panel'),
@@ -169,13 +186,25 @@ $select = '<details class="be-shell-add be-shell-add--select"><summary class="be
 $menu   = static fn (string $long): string => '<div class="be-shell-add"><button type="button" class="be-btn be-btn--primary"><span class="be-btn__label">Aktionen</span></button>'
         . '<div class="be-shell-add__panel" role="menu"><button type="button" class="be-shell-add__item" role="menuitem">Kurz</button>'
         . '<button type="button" class="be-shell-add__item" role="menuitem" data-long>' . $long . '</button></div></div>';
+// The work side's first text line (RAIL-ALIGN-001): a standard list's card with its header line —
+// the line the rail's first menu entry stands on.
+$card   = '<div class="be-list"><div class="be-list__section"><div class="be-list__section-header">'
+        . '<h2 class="be-list__section-title" data-line="first">Liste</h2></div><p>Inhalt</p></div></div>';
+// The dashboard's real rail (partials/subnav.tpl.php, `$railSections`) and the first line of its work
+// side (DashboardController/overviewAction.tpl.php) — both read `--dash-top` (owner 2026-11-27).
+$sections = '<nav class="backend-subnav" aria-label="Übersicht"><div class="backend-subnav__tree backend-subnav__tree--sections">'
+        . str_repeat('<a href="#" class="backend-tree-node backend-tree-node--section"><span class="backend-tree-node__icon" aria-hidden="true">'
+            . '<svg class="be-icon" width="16" height="16"><use href="#icon-folder"/></svg></span><span class="backend-tree-node__label">Bereich</span></a>', 4)
+        . '</div></nav>';
+$overview = '<div class="be-overview"><div class="be-overview__header"><h1 class="be-overview__title">Übersicht</h1>'
+        . '<div class="be-overview__signed-in" data-line="first">Angemeldet als: admin · 13.12.2026</div></div></div>';
 $wide   = '<table><tr>' . str_repeat('<td style="white-space:nowrap;padding:0 1rem">eine breite Spalte einer Liste</td>', 8) . '</tr></table>';
 
 $base = [
     'bePalette' => 'salbei', 'beTheme' => 'light', 'beFontScale' => 1.0,
     'head' => '<meta charset="utf-8"><title>shell</title>', 'css' => $css, 'shellTopbar' => $topbar,
     'hc1' => $act, 'hc2' => '<span>Werkzeuge</span>', 'hc3' => '<nav class="be-crumb"><span class="be-crumb__here">Seite</span></nav>',
-    'crumbRoot' => '/backend/system/dashboard/overview', 'subnav' => $subnav, 'main' => '<p>Inhalt</p>', 'jsFooter' => $probe,
+    'crumbRoot' => '/backend/system/dashboard/overview', 'subnav' => $subnav, 'main' => $card, 'jsFooter' => $probe,
 ];
 $pages = [
     'plain'       => $base,
@@ -183,7 +212,7 @@ $pages = [
     'select'      => $base + ['railSelect' => $select],
     'select-tabs' => $base + ['railSelect' => $select, 'tabs' => $tabs],
     'empty-act'   => ['hc1' => ''] + $base,
-    'bare'        => ['crumbRoot' => '', 'shellBare' => true, 'hc1' => '', 'hc2' => ''] + $base,
+    'bare'        => ['crumbRoot' => '', 'shellBare' => true, 'hc1' => '', 'hc2' => '', 'subnav' => $sections, 'main' => $overview] + $base,
     'menu-short'  => ['hc1' => $menu('Neu')] + $base,
     // Long, but under the 24rem cap at slider 1.0 (16px baseline since 2026-11-26) — the former
     // «… und alle Daten entfernen …» wraps there since the font tokens grew (FONT-SCALE-LINEAR-001).
@@ -268,19 +297,31 @@ check('«Dashboard» is the first row of the rail', ($plain['firstRailChild'] ??
 check('«Dashboard» at the rail\'s top, as high as the crumb line',
     $at($plain, 'home', 'top') === $at($plain, 'rail', 'top') && $at($plain, 'home', 'height') === $at($plain, 'crumb', 'height'),
     $show($plain['home'] ?? null, $plain['crumb'] ?? null));
-check('the first menu entry directly under «Dashboard»', $at($plain, 'firstEntry', 'top') === $at($plain, 'home', 'bottom'),
-    $show($plain['firstEntry'] ?? null, $plain['home'] ?? null));
+// RAIL-ALIGN-001 (owner 2026-11-27): the menu no longer starts directly under «Dashboard» — its first
+// entry's text stands on the line of the work side's first text line, the first card's header line.
+check('the first menu entry\'s text on the line of the work side\'s first text line (RAIL-ALIGN-001)',
+    $at($plain, 'firstEntryText', 'top') !== null && $at($plain, 'firstLineText', 'top') !== null
+    && abs($at($plain, 'firstEntryText', 'top') - $at($plain, 'firstLineText', 'top')) <= 1,
+    $show($plain['firstEntryText'] ?? null, $plain['firstLineText'] ?? null));
 check('«Dashboard» at the same y with and without tabs', $at($plain, 'home', 'top') !== null && $at($plain, 'home', 'top') === $at($tabsP, 'home', 'top'),
     $show($at($plain, 'home', 'top'), $at($tabsP, 'home', 'top')));
-check('the first menu entry at the same y with and without tabs (R1)',
-    $at($plain, 'firstEntry', 'top') !== null && $at($plain, 'firstEntry', 'top') === $at($tabsP, 'firstEntry', 'top'),
-    $show($at($plain, 'firstEntry', 'top'), $at($tabsP, 'firstEntry', 'top')));
+// A tab row pushes the work side down; the menu follows by exactly as much (`--rail-tabs`) — it keeps
+// its line, not its y (RAIL-ALIGN-001 deliberately breaks R1's «same y» for the menu).
+check('with a tab row the menu moves down exactly as far as the work side (R1, RAIL-ALIGN-001)',
+    $at($plain, 'firstEntry', 'top') !== null && $at($tabsP, 'firstEntry', 'top') !== null && $at($tabsP, 'work', 'top') > $at($plain, 'work', 'top')
+    && $at($tabsP, 'firstEntry', 'top') - $at($plain, 'firstEntry', 'top') === $at($tabsP, 'work', 'top') - $at($plain, 'work', 'top'),
+    $show($at($plain, 'firstEntry', 'top'), $at($tabsP, 'firstEntry', 'top'), $at($plain, 'work', 'top'), $at($tabsP, 'work', 'top')));
 check('with a rail-top selection «Dashboard» still comes first, the selection under it',
     ($m['select']['firstRailChild'] ?? '') === 'be-shell-home' && $at($m['select'], 'select', 'top') === $at($m['select'], 'home', 'bottom'),
     $show($m['select']['firstRailChild'] ?? null, $m['select']['select'] ?? null, $m['select']['home'] ?? null));
 check('the rail-top selection at the same y with and without tabs',
     $at($m['select'], 'select', 'top') !== null && $at($m['select'], 'select', 'top') === $at($m['select-tabs'], 'select', 'top'),
     $show($at($m['select'], 'select', 'top'), $at($m['select-tabs'], 'select', 'top')));
+// The selection (3rem) is higher than what lies above the work side's first line: the offset goes
+// negative and clamps to 0 — the menu stands right under the selection, not on the line.
+check('with a rail-top selection the menu stands directly under it (the offset clamps to 0, RAIL-ALIGN-001)',
+    $at($m['select'], 'firstEntry', 'top') !== null && $at($m['select'], 'firstEntry', 'top') === $at($m['select'], 'select', 'bottom'),
+    $show($m['select']['firstEntry'] ?? null, $m['select']['select'] ?? null));
 check('tab row and crumb line stand in the work column only',
     $at($tabsP, 'tabs', 'left') === $at($tabsP, 'work', 'left') && $at($tabsP, 'crumb', 'left') === $at($tabsP, 'work', 'left')
     && $at($tabsP, 'tabs', 'left') >= $at($tabsP, 'rail', 'right'),
@@ -320,8 +361,12 @@ $bare = $m['bare'];
 check('no «Dashboard» link on the dashboard', ($bare['homeCount'] ?? -1) === 0, $show($bare['homeCount'] ?? null));
 check('the rail starts right under the top bar', $at($bare, 'rail', 'top') === $at($bare, 'topbar', 'bottom'),
     $show($bare['rail'] ?? null, $bare['topbar'] ?? null));
-check('the first menu entry is the rail\'s first row', $at($bare, 'firstEntry', 'top') === $at($bare, 'rail', 'top'),
-    $show($bare['firstEntry'] ?? null));
+// The dashboard's tree (`--sections`) has its own offset, `--dash-top` − .375rem (owner 2026-11-27):
+// its first row's text stands on the line of «Angemeldet als …», the work side's first line.
+check('the first row\'s text on the line of «Angemeldet als …» (--dash-top)',
+    $at($bare, 'firstEntryText', 'top') !== null && $at($bare, 'firstLineText', 'top') !== null
+    && abs($at($bare, 'firstEntryText', 'top') - $at($bare, 'firstLineText', 'top')) <= 1,
+    $show($bare['firstEntryText'] ?? null, $bare['firstLineText'] ?? null, $bare['rail'] ?? null));
 
 echo "M. Phone — no page wider than the screen, «Dashboard» in the drawer
 ";

@@ -241,12 +241,15 @@ $redPixels = static function (string $file): int {
 // first of a few tries that shows red counts. Without a virtual-time budget the screenshot is
 // taken at load, before the viewer paints: Edge 157 on a busy machine then showed grey in every
 // try, the raw control included (2026-11-20). With the budget about 4 of 5 tries show red.
-$shot = function (string $path, string $name) use ($browser, $work, $port, $redPixels): int {
+// The PDF viewer is slower still: with 8 tries at 5 s one of the two PDF checks stayed grey in
+// about one run of three, the raw control grey too (TEST-PDF-RENDER-FLAKE-001) — the PDF shots
+// get 12 tries at 10 s (owner 2026-12-13); the SVG keeps the short budget.
+$shot = function (string $path, string $name, int $tries = 8, int $budgetMs = 5000) use ($browser, $work, $port, $redPixels): int {
     $file = "{$work}/{$name}.png";
     $red  = -1;
-    for ($try = 0; $try < 8 && $red <= 1000; $try++) {
+    for ($try = 0; $try < $tries && $red <= 1000; $try++) {
         @unlink($file);
-        browse($browser, $work, ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--virtual-time-budget=5000', '--screenshot=' . $file], "http://127.0.0.1:{$port}{$path}");
+        browse($browser, $work, ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--virtual-time-budget=' . $budgetMs, '--screenshot=' . $file], "http://127.0.0.1:{$port}{$path}");
         $red = $redPixels($file);
     }
     return $red;
@@ -277,15 +280,15 @@ if ($up) {
     check('«Öffnen» on HTML: the source as text', str_contains($dom, '&lt;script&gt;') && str_contains($dom, '<pre'), substr($dom, 0, 300));
     $svgRed = $shot('/file/svg', 'svg-policy');
     check('an SVG through the policy still draws', $svgRed > 1000, "red pixels: {$svgRed}");
-    $pdfRed = $shot('/file/pdf', 'pdf-file');
+    $pdfRed = $shot('/file/pdf', 'pdf-file', 12, 10000);
     check('a PDF inline through FileResponse renders', $pdfRed > 1000, "red pixels: {$pdfRed}");
-    $pdfBytes = $shot('/bytes/pdf', 'pdf-bytes');
+    $pdfBytes = $shot('/bytes/pdf', 'pdf-bytes', 12, 10000);
     check('a PDF inline through BytesResponse renders', $pdfBytes > 1000, "red pixels: {$pdfBytes}");
-    $pdfRaw = $shot('/raw/pdf', 'pdf-raw');
+    $pdfRaw = $shot('/raw/pdf', 'pdf-raw', 12, 10000);
     echo "  info PDF red pixels: raw {$pdfRaw}, FileResponse {$pdfRed}, BytesResponse {$pdfBytes}\n";
-    $pdfSandbox = $shot('/raw-sandbox/pdf', 'pdf-sandbox');
+    $pdfSandbox = $shot('/raw-sandbox/pdf', 'pdf-sandbox', 12, 10000);
     echo "  info PDF under `Content-Security-Policy: sandbox`: red pixels {$pdfSandbox} ("
-        . ($pdfSandbox > 1000 ? 'renders in this browser' : 'not seen in 8 tries') . ")\n";
+        . ($pdfSandbox > 1000 ? 'renders in this browser' : 'not seen in 12 tries') . ")\n";
 
     echo "(C) what the application consumes\n";
     [$markers] = $visit('/consumers');

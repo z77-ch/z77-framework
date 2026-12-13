@@ -644,7 +644,7 @@ packages/module-backend/res/view/templates/
   Now `--be-accent-soft`, as the help panel's buttons. A fill behind a glyph never uses the line
   colour. Not seen in a browser yet.
 
-- **SHELL-MENU-TOP-001** — open, found 2026-12-08. `tests/backend-shell-browser.php` is red with 3 checks (76 passed): «the first menu entry directly under «Dashboard»», «… at the same y with and without tabs (R1)», «… is the rail's first row» — the first entry stands about 20px lower than the harness expects (149 vs 128 / 69 vs 96 …). NOT from the work of 2026-12-08: the same 3 fail with the committed `base.css` of 9d7e6ff7, 960580c4 and 5bd8fda7. Cause not looked into (a template or skeleton change since the harness was last green, or the harness's expectation). Owner to decide when to look.
+- **SHELL-MENU-TOP-001** — **closed 2026-12-13: cause RAIL-ALIGN-001 of 2026-11-27, the harness followed the rule; SCSS untouched** (owner 2026-12-13). Found 2026-12-08: `tests/backend-shell-browser.php` was red with 3 checks (76 passed): «the first menu entry directly under «Dashboard»», «… at the same y with and without tabs (R1)», «… is the rail's first row» — the first entry stood about 20px lower than the harness expected (149 vs 128 / 69 vs 96 …). NOT from the work of 2026-12-08: the same 3 failed with the committed `base.css` of 9d7e6ff7, 960580c4 and 5bd8fda7. The harness still checked the geometry before RAIL-ALIGN-001 (21px = `--be-work-top` 12 + 1px + `--be-card-top` 12 − .25rem; with a tab row 39px = `--shell-tabs` + 1px), and its bare page carried a plain tree instead of the dashboard's `--sections` rail. The new checks (80 passed): D «the first menu entry's text on the line of the work side's first text line (RAIL-ALIGN-001)» (the plain page's `main` holds a list card, its header line is probed; text tops ±1px), «with a tab row the menu moves down exactly as far as the work side (R1, RAIL-ALIGN-001)», «with a rail-top selection the menu stands directly under it (the offset clamps to 0, RAIL-ALIGN-001)»; B «the first row's text on the line of «Angemeldet als …» (--dash-top)» (the bare page has the dashboard's real rail and overview header).
 
 - **BADGE-CANCELLED-001** — added 2026-12-09 (owner's check on z77.ch: «abgeschrieben» in «Debitoren ›
   Bezahlt» read bold with ⓘ — the look of «offen»; debtor.md DEBTOR-WRITTEN-OFF-001). Don't assume
@@ -761,9 +761,11 @@ packages/module-backend/res/view/templates/
   right under the selection, 1.75rem − 1px lower than the line; aligning it would need the content to
   move, so it is left (no per-screen hack). A work area that does not start with a standard list's
   card (a form page, the Drive, an alert above the first card) gets the same offset, not measured.
-  Phone: 0. Fence to update: `tests/backend-shell-browser.php` section D («the first menu entry
-  directly under «Dashboard»», «the first menu entry at the same y with and without tabs (R1)»)
-  checks the old geometry. **Not seen in a browser yet.**
+  Phone: 0. Fence: `tests/backend-shell-browser.php` follows the rule since 2026-12-13
+  (SHELL-MENU-TOP-001 closed) — section D checks the first entry's text on the list card's header
+  line, the tab row moving menu and work side by the same amount and the menu right under a
+  rail-top selection; section B the dashboard's first row on «Angemeldet als …». **Not seen in a
+  browser yet.**
 - **LIST-TAB-TITLE-001 / LIST-FIND-HIDE-001 / VIEWTABS-SW-001** — added 2026-11-27 (owner, the order
   list as the reference). A list with view tabs lost its section title (8 templates: orders, open
   items, documents, Faktura-Journal, Belegjournal, Kreditorenjournal, outbox, app users — the card is
