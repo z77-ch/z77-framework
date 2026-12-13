@@ -14,6 +14,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Fixed
+
+- **kernel core (FileResponse, ByteSourceResponse):** a `public` answer no longer carries the session
+  limiter's `Expires: 1981` and `Pragma: no-cache` beside its `Cache-Control` — seen on the first
+  `/media` hit of a not-yet-materialized variant (DMS-PUBLIC-CACHE-001 addendum 2).
+
 ## [2.3.1] — 2026-12-13
 
 The owner's hand check of 2.3.0 on a live project and the decisions of the next morning: the
