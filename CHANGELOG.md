@@ -14,6 +14,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.3.2] — 2026-12-13
+
+One fix after the 2.3.1 deploys, tagged on the commit a project already runs (the tag sits on the
+fix itself; this changelog cut follows it). **Upgrading from 2.3.1:** nothing to run.
+
 ### Fixed
 
 - **kernel core (FileResponse, ByteSourceResponse):** a `public` answer no longer carries the session
