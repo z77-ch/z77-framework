@@ -33,6 +33,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-11-22 | 2.1.1 — backend shell: the rail starts directly under the action cell (SHELL-RAIL-TOP-001), the action cell's menu grows with its longest item (SHELL-ADD-WIDTH-001), no sideways scroll on a phone. |
 | 2026-12-12 | 2.2.0 — the VAT return end to end, the newsletter module (first tag), contact groups, «Spalten», dunning, content cards; the security release after the external review (Codex / GPT-6, packages 01–09) and the own verification. Full run `all` on 2d03b52b: 130 harnesses, 128 ok, 2 known reds (SHELL-MENU-TOP-001, TEST-PDF-RENDER-FLAKE-001). |
 | 2026-12-12 | 2.3.0 — DMS image variants: quality setting, progressive JPEG, sharpening switch, rebuild CLI (DMS-VARIANT-QUALITY-001; built in a worktree beside the security release, merged after 2.2.0). Groups dms + content + module-newsletter on the merge 43643f5b: 25 harnesses, 25 ok. |
+| 2026-12-13 | 2.3.1 — hand check of 2.3.0 on z77.ch and the owner's decisions: upload row wraps the reason, one summary flash, camt ZIP summary, «ohne MWST» for a non-VAT mandator's receipt (RECEIPT-VAT-002), admin `xl` at q 82, guard unsets `Expires`, PDF browser budget, shell harness follows RAIL-ALIGN-001 (SHELL-MENU-TOP-001 and TEST-PDF-RENDER-FLAKE-001 closed). Runs: module-debtor 833/0, module-receipt 205/0, upload-component 125/0, core-js-windows-browser 100/0, dms + content harnesses touched 7/7, file-delivery-browser 3× green. |
 
 ## Open items — prioritized list
 

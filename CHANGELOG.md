@@ -14,6 +14,18 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.3.1] — 2026-12-13
+
+The owner's hand check of 2.3.0 on a live project and the decisions of the next morning: the
+upload row and its summary flash, the camt ZIP summary, «ohne MWST» for a receipt of a mandator not
+liable to VAT, the `xl` variant's quality, the partition guard's `Expires`, and two test harnesses
+that coloured every full run red. **Upgrading from 2.3.0:** nothing to run — no migration, no
+config change. After the deploy the first `/media` request that reaches PHP rewrites each
+partition guard and sweeps the partition once (log «[dms] media guard written to …»). Stored `xl`
+variants keep their bytes until `php vendor/z77/module-dms/bin/dms-rebuild-variants.php --apply`;
+a project with its own `xl` in `imageProfilesConfig.inc.php` sets `'q' => 82` there itself if it
+wants the same. Receipts captured before and still «MWST fehlt» stay so — pick «ohne MWST» once.
+
 ### Changed
 
 - **module-dms:** the built-in `admin` profile's `xl` variant encodes at quality 82 (was the
