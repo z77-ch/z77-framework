@@ -14,6 +14,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **module-backend (top bar):** the switch between frontend and backend is an icon button («Ansicht
+  wechseln») in the same square as the help button beside it; its menu shows an icon per view and
+  marks the current one with a ground and a check mark.
+
 ## [2.4.1] — 2026-12-15
 
 No text is set in capitals any more. **Upgrading from 2.4.0:** nothing to run — no migration, no

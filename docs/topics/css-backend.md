@@ -331,10 +331,16 @@ label.
 
 ⚠️ **The help trigger is the icon alone, on every screen size** (owner 2026-11-27, replaces the
 «? Hilfe» measurement above for this one control): a square button, a ringed «?» in the text
-colour, the frame of the «Umgebung» button beside it (`_help-host.scss`). The button's accessible
+colour, the frame of the view switcher beside it (`_help-host.scss`). The button's accessible
 name and tooltip stay «Hilfe (F1)» (`aria-label` on the button, the word span is `aria-hidden`).
 The KI-Assistent variant is its «✦» alone in the same square (owner 2026-11-27, same day), name
 «KI-Assistent» kept; the window title bar keeps the word «Hilfe».
+
+⚠️ **The view switcher (frontend | backend) is the icon alone too** (owner 2026-12-15, replaces the
+pill with dot, word and chevron): `.backend-topbar__env`, the same square, the filled glyph
+`icon-view-switch`, name and tooltip «Ansicht wechseln». Its menu shows one icon per view
+(`ViewAreaIcons`, a new view area adds its entry there, else the grid icon) and marks the current view by
+ground, weight AND check mark.
 
 | Kind | Class | Look |
 |---|---|---|

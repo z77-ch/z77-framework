@@ -1138,7 +1138,7 @@ details.be-shell-add--select > summary {
     }
     .be-shell.is-drawer-l .be-shell__backdrop { opacity: 1; pointer-events: auto; }
 
-    // Topbar right cluster on mobile: hide the env pill (avatar + burger stay).
+    // Topbar right cluster on mobile: hide the view switcher (avatar + burger stay).
     // Relocated from the retired layout/_nav-mobile.scss.
     .backend-topbar__env { display: none; }
 }
@@ -1153,66 +1153,44 @@ details.be-shell-add--select > summary {
 // avoid touching the topbar markup + its `data-panel-open-class`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Environment pill
+// View switcher (frontend | backend) — the glyph alone in a square, the frame of the help
+// button beside it (owner 2026-12-15, replaces the pill with dot, word and chevron)
 .backend-topbar__env {
-    display:       flex;
-    align-items:   center;
-    gap:           var(--space-1);
-    height:        1.875rem;   // 30px — grows with the slider
-    padding:       0 var(--space-2);
-    background:    transparent;   // no grey ground (owner 2026-11-27) — the frame alone, like the help button beside it
-    border:        1px solid var(--be-line);
-    border-radius: var(--radius-md);
-    color:         var(--be-text);
-    cursor:        pointer;
-    font-family:   inherit;
-    font-size:     var(--font-size-sm);   // the flat baseline — no small caps label any more (ADR-051 addendum 2026-12-15)
-    flex-shrink:   0;
-    transition:    background var(--transition-fast);
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    width:           1.875rem;   // 30px — grows with the slider
+    height:          1.875rem;
+    padding:         0;
+    background:      transparent;   // no grey ground (owner 2026-11-27) — the frame alone, like the help button beside it
+    border:          1px solid var(--be-line);
+    border-radius:   var(--radius-md);
+    color:           var(--be-text);
+    cursor:          pointer;
+    flex-shrink:     0;
+    transition:      background var(--transition-fast);
+
+    &:hover { background: var(--be-surface); }
+    &[aria-expanded="true"] { background: var(--be-accent-soft); }
+    &:focus-visible { outline: 2px solid var(--be-accent); outline-offset: 2px; }
 }
 
-.backend-topbar__env:hover {
-    background: var(--be-surface);
-}
-
-.backend-topbar__env-dot {
-    width:         6px;
-    height:        6px;
-    border-radius: 50%;
-    background:    var(--be-accent);
-    flex-shrink:   0;
-}
-
-.backend-topbar__env--frontend .backend-topbar__env-dot {
-    background: var(--be-warn);
-}
-
-// Environment switcher — trigger label + chevron
 .backend-topbar__env-wrap {
     position:    relative;
     flex-shrink: 0;
 }
 
-.backend-topbar__env-chevron {
-    color:      var(--be-muted);
-    transition: transform var(--transition-fast);
-}
-
-.backend-topbar__env[aria-expanded="true"] .backend-topbar__env-chevron {
-    transform: rotate(180deg);
-}
-
-// Environment switcher — dropdown menu
+// View switcher — dropdown menu
 .backend-topbar__env-menu {
     position:      absolute;
-    top:           calc(100% + var(--space-1));
+    top:           calc(100% + var(--space-2));
     right:         0;
     min-width:     11.25rem;   // 180px
-    padding:       var(--space-1);
-    background:    var(--be-surface);
+    padding:       .375rem;
+    background:    var(--be-surface2);
     border:        1px solid var(--be-line);
-    border-radius: var(--radius-md);
-    box-shadow:    var(--shadow-md);
+    border-radius: var(--radius-card);
+    box-shadow:    var(--shadow-lg);
     z-index:       var(--z-dropdown);
     display:       flex;
     flex-direction: column;
@@ -1227,8 +1205,8 @@ details.be-shell-add--select > summary {
 .backend-topbar__env-item {
     display:       flex;
     align-items:   center;
-    gap:           var(--space-2);
-    padding:       var(--space-1) var(--space-2);
+    gap:           .625rem;
+    padding:       .5rem .625rem;
     border-radius: var(--radius-sm);
     color:         var(--be-text);
     text-decoration: none;
@@ -1239,7 +1217,9 @@ details.be-shell-add--select > summary {
 // The shared link hover (LINK-HOVER-001; was `--be-bg`).
 .backend-topbar__env-item { @include link.hover($radius: null); }
 
+// The current view: ground, weight and the check mark (markup) — never colour alone.
 .backend-topbar__env-item--active {
+    background-color: var(--be-accent-soft);
     color:       var(--be-accent);
     font-weight: var(--font-weight-medium);
 }

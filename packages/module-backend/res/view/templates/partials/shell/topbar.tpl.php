@@ -1,6 +1,7 @@
 <?php
 use Z77\Module\Backend\App\Config\ModuleIcons;
 use Z77\Module\Backend\App\Config\Palettes;
+use Z77\Module\Backend\App\Config\ViewAreaIcons;
 use Z77\Shared\Build\BuildInfo;
 
 /** @var \Z77\Module\Backend\Ui\BackendMenu|null $backendMenu  the menu as this user may see it (ADR-045) */
@@ -87,27 +88,21 @@ foreach ($sections as $item) {
 
     <!-- Right cluster — always visible -->
     <div class="be-shell-topbar__right">
-        <?php
-        $viewAreas    = $backendMenu->viewAreas();
-        $currentArea  = $backendMenu->currentViewAreaName();
-        $currentLabel = '';
-        foreach ($viewAreas as $va) {
-            if ($va['active']) { $currentLabel = $va['label']; break; }
-        }
-        ?>
+        <?php /* The view switcher: the glyph alone, in the square frame of the help button beside it
+                 (owner 2026-12-15) — one is in the backend whenever this bar shows, so a word would
+                 only repeat that. The menu names the views and marks the current one. */ ?>
         <div class="backend-topbar__env-wrap" data-panel-root>
-            <button type="button" class="backend-topbar__env backend-topbar__env--<?= e($currentArea ?? '') ?>"
-                    title="Umgebung wechseln" data-panel-trigger aria-haspopup="true" aria-expanded="false">
-                <span class="backend-topbar__env-dot" aria-hidden="true"></span>
-                <span class="backend-topbar__env-label"><?= e($currentLabel !== '' ? $currentLabel : 'Umgebung') ?></span>
-                <svg class="be-icon backend-topbar__env-chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+            <button type="button" class="backend-topbar__env" title="Ansicht wechseln" aria-label="Ansicht wechseln"
+                    data-panel-trigger aria-haspopup="true" aria-expanded="false">
+                <svg class="be-icon" width="18" height="18" aria-hidden="true"><use href="#icon-view-switch"/></svg>
             </button>
-            <div class="backend-topbar__env-menu" hidden data-panel role="menu" aria-label="Umgebung wechseln">
-                <?php foreach ($viewAreas as $va): ?>
+            <div class="backend-topbar__env-menu" hidden data-panel role="menu" aria-label="Ansicht wechseln">
+                <?php foreach ($backendMenu->viewAreas() as $va): ?>
                 <a href="<?= e($va['url']) ?>" role="menuitem"
-                   class="backend-topbar__env-item backend-topbar__env--<?= e($va['key']) ?><?= $va['active'] ? ' backend-topbar__env-item--active' : '' ?>">
-                    <span class="backend-topbar__env-dot" aria-hidden="true"></span>
+                   class="backend-topbar__env-item<?= $va['active'] ? ' backend-topbar__env-item--active' : '' ?>"<?= $va['active'] ? ' aria-current="true"' : '' ?>>
+                    <svg class="be-icon" width="18" height="18" aria-hidden="true"><use href="#<?= e(ViewAreaIcons::forArea($va['key'])) ?>"/></svg>
                     <span class="backend-topbar__env-item-label"><?= e($va['label']) ?></span>
+                    <?php if ($va['active']): ?><svg class="be-icon" width="16" height="16" aria-hidden="true"><use href="#icon-check"/></svg><?php endif; ?>
                 </a>
                 <?php endforeach; ?>
             </div>

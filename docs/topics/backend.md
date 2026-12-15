@@ -373,7 +373,7 @@ said «Backend», which is useless with several tabs open and was finding 8 of t
 
 ## service panels (topbar)
 
-The topbar's environment switcher and the avatar service panel are click-toggle
+The topbar's view switcher («Ansicht wechseln» — the icon alone, css-backend.md) and the avatar service panel are click-toggle
 dropdowns driven by the shared, data-attribute `panel-toggle.js` (`Z77\Shared`) —
 no per-panel JS.
 
