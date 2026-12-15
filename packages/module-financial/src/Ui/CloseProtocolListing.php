@@ -14,7 +14,7 @@ use Z77\Shared\Listing\Parsers;
  * VAT return protocol (post, lift) in ONE list, since stage S7 (owner C-D of 2026-11-25) with the
  * storings of the yearly overview («Jahresübersicht abgelegt»), newest first, read only. Columns:
  * the voucher slot (the archived VAT return PDF of that revision, the stored PDF of an overview —
- * only when the list can have it, see {@see definition()}) · Zeit · Wer · Was · Betrifft · Grund / Angaben; four of them searched in the
+ * only when the list can have it, see {@see definition()}) · Zeitpunkt · Von · Was · Betrifft · Grund / Angaben; four of them searched in the
  * database, strictly parsed; 50 per page. The extra `all` is «Alle Jahre» of the year selection at
  * the top of the rail, as on the first tab.
  *
@@ -53,8 +53,8 @@ final class CloseProtocolListing
     public static function definition(bool $voucher = true): ListDefinition
     {
         return new ListDefinition(self::ID, array_merge($voucher ? [Column::slot('Beleg')] : [], [
-            Column::search('f_at', 'Zeit', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true, fixed: true),
-            Column::search('f_who', 'Wer', '7rem', null, Parsers::text(), priority: '3'),
+            Column::search('f_at', 'Zeitpunkt', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true, fixed: true),
+            Column::search('f_who', 'Von', '7rem', null, Parsers::text(), priority: '3'),
             Column::search('f_what', 'Was', '9.5rem', null, self::kindParser(), fixed: true),
             Column::search('f_subject', 'Betrifft', 'minmax(9rem, 1fr)', null, Parsers::dateRange()),
             Column::plain('Grund / Angaben', 'minmax(10rem, 2fr)', priority: '2', id: 'detail'),

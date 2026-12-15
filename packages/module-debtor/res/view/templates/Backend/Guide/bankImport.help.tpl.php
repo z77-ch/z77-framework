@@ -40,4 +40,4 @@
     <li><strong>Fremdwährung</strong>: eine Gutschrift in einer anderen Währung lässt sich nicht verbuchen und hält das Verbuchen der ganzen Meldung auf — zuerst ignorieren, dann verbuchen.</li>
     <li><strong>Falsch verbucht</strong>: eine verbuchte Transaktion bleibt; die Zahlung wird in der Rechnung geändert oder gelöscht.</li>
 </ul>
-<p>Was noch offen ist, zeigt die Startseite («Zahlungseingänge nicht verbucht») und das Register «Offen» der Liste je Meldung (Spalten «offen» und «zugeordnet»). <strong>Noch nicht verfügbar:</strong> eine Liste aller offenen Zahlungseingänge über alle Meldungen — bis dahin Meldung für Meldung.</p>
+<p>Was noch offen ist, zeigt die Startseite («Zahlungseingänge nicht verbucht») und das Register «Offen» der Liste je Meldung (Spalten «Offen» und «Zugeordnet»). <strong>Noch nicht verfügbar:</strong> eine Liste aller offenen Zahlungseingänge über alle Meldungen — bis dahin Meldung für Meldung.</p>

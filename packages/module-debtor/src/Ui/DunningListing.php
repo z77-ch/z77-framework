@@ -28,7 +28,7 @@ use Z77\Shared\Listing\Parsers;
  *     starting on «letzte 90 Tage» — F7) and «Wie» (`how`, F6).
  *
  * The view (`?view=`) is an extra of every definition, «Fällig» first — so its plain `/list` is
- * the default and every link of another tab keeps its tab. «Re-Nr.» and «Debitor» identify the
+ * the default and every link of another tab keeps its tab. «Re-Nr.» and «Kunde» identify the
  * row and are FIXED. The controller renders with `ColumnChoice::apply(…Definition())`; these
  * methods stay pure.
  */
@@ -63,12 +63,12 @@ final class DunningListing
             Column::slot('Auswahl', '2rem'),
             Column::slot('Rechnung öffnen', '2rem'),
             Column::plain('Re-Nr.', '6.5rem', 'number', numeric: true, descendingFirst: true, id: 'number', fixed: true),
-            Column::plain('Debitor', 'minmax(10rem, 2fr)', 'name', id: 'name', fixed: true),
-            Column::plain('fällig am', '6.5rem', 'due', priority: '3', id: 'due'),
-            Column::plain('offen', '7.5rem', 'open', numeric: true, descendingFirst: true, id: 'open'),
-            Column::plain('bisher', '10rem', 'current', priority: '2', id: 'current'),
-            Column::plain('nächste Stufe', '10rem', 'next', id: 'next'),
-            Column::plain('fällig seit', '7rem', 'since', id: 'since'),
+            Column::plain('Kunde', 'minmax(10rem, 2fr)', 'name', id: 'name', fixed: true),
+            Column::plain('Fällig am', '6.5rem', 'due', priority: '3', id: 'due'),
+            Column::plain('Offen', '7.5rem', 'open', numeric: true, descendingFirst: true, id: 'open'),
+            Column::plain('Bisher', '10rem', 'current', priority: '2', id: 'current'),
+            Column::plain('Nächste Stufe', '10rem', 'next', id: 'next'),
+            Column::plain('Fällig seit', '7rem', 'since', id: 'since'),
             Column::plain('Gebühr', '5.5rem', 'fee', numeric: true, priority: '2', descendingFirst: true, id: 'fee'),
         ], 'since', self::LIMIT, self::views() + ['as_of' => self::DAY]);
     }
@@ -80,15 +80,15 @@ final class DunningListing
             Column::checkAll('dunning-mail', 'Auswahl'),
             Column::slot('Aktionen', '2.5rem'),
             Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
-            Column::search('f_name', 'Debitor', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
-            Column::search('f_date', 'gemahnt am', '8rem', 'date', Parsers::dateRange(), descendingFirst: true),
+            Column::search('f_date', 'Gemahnt am', '8rem', 'date', Parsers::dateRange(), descendingFirst: true),
             Column::plain('Mahnlauf', '10rem', priority: '3', id: 'run_by'),
-            Column::search('f_open', 'offen', '7.5rem', 'open', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
+            Column::search('f_open', 'Offen', '7.5rem', 'open', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
             Column::plain('Gebühr offen', '7rem', 'fee', numeric: true, priority: '2', descendingFirst: true, id: 'fee'),
             Column::plain('Versand', '9.5rem', id: 'shipping'),
             Column::plain('E-Mail', 'minmax(9rem, 1.2fr)', priority: '3', id: 'email'),
-            Column::plain('nächste Stufe', '10rem', id: 'next'),
+            Column::plain('Nächste Stufe', '10rem', id: 'next'),
         ], 'date', self::LIMIT, self::views() + ['run' => self::RUN, 'sent' => array_map('strval', array_keys(self::SENT_FILTER)), 'stage' => self::STAGE]);
     }
 
@@ -98,11 +98,11 @@ final class DunningListing
         return new ListDefinition('dunning-settled', [
             Column::slot('Rechnung öffnen', '2rem'),
             Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
-            Column::search('f_name', 'Debitor', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
-            Column::plain('höchste Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
-            Column::search('f_date', 'zuletzt gemahnt', '8.5rem', 'date', Parsers::dateRange(), priority: '2', descendingFirst: true),
-            Column::search('f_settled', 'erledigt am', '8rem', 'settled', Parsers::dateRange(), descendingFirst: true),
-            Column::plain('wie', '8rem', id: 'settlement'),
+            Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
+            Column::plain('Höchste Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
+            Column::search('f_date', 'Zuletzt gemahnt', '8.5rem', 'date', Parsers::dateRange(), priority: '2', descendingFirst: true),
+            Column::search('f_settled', 'Erledigt am', '8rem', 'settled', Parsers::dateRange(), descendingFirst: true),
+            Column::plain('Wie', '8rem', id: 'settlement'),
             Column::plain('Gebühr', '6rem', 'fee', numeric: true, priority: '3', descendingFirst: true, id: 'fee'),
         ], 'settled', self::LIMIT, self::views() + ['period' => array_keys(self::PERIOD_FILTER), 'how' => array_map('strval', array_keys(self::HOW_FILTER))]);
     }

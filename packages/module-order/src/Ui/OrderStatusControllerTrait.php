@@ -31,11 +31,11 @@ use Z77\Core\DI,
  * delegating to {@see OrderStatusLayout::config()}; URL `/backend/order/order-status/…`.
  *
  *   - `list` — a STANDARD LIST ({@see OrderStatusListing}) along the ladder: the state icon opens
- *     the status WINDOW, then code, label, phase, «Sortierung», «Wird gesetzt durch» and the «Aktiv» switch.
+ *     the status WINDOW, then code, label, phase, «Reihenfolge», «Wird gesetzt durch» and the «Aktiv» switch.
  *     Action cell: «+ Status»;
  *   - `add` / `edit` — the status WINDOW (ADR-047; a window, not a modal popup, because it carries
  *     help — ADR-048, the article model; deviation from plan §9.5's «⋮ → edit dialog»): code
- *     (fixed after creation), label, phase (a select of the fixed phases), «Sortierung» and the default switch
+ *     (fixed after creation), label, phase (a select of the fixed phases), «Reihenfolge» and the default switch
  *     worded by the phase («Startstatus für neue Aufträge», «Wird gesetzt beim …» — the status an action sets); a second active default of a phase is a field error;
  *   - `toggle-active` — the inline switch; deactivate always, activate only when the cross-row
  *     rule holds (one active default per phase). There is NO delete.

@@ -70,7 +70,7 @@ $errCount   = (int) isset($errors['paid_on']) + (int) isset($errors['payment_met
                 <span class="be-list__col">Rechnung</span>
                 <span class="be-list__col">Kreditor</span>
                 <span class="be-list__col be-list__col--num">Betrag</span>
-                <span class="be-list__col">bisher</span>
+                <span class="be-list__col">Bisher</span>
             </div>
             <?php foreach ($invoices as $invoice): ?>
             <div class="be-list__item" data-paid-invoice="<?= (int) $invoice->getId() ?>"><div class="be-list__row">

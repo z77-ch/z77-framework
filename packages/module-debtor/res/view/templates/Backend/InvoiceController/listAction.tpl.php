@@ -19,7 +19,7 @@
  *     left: the user chooses his columns — ONE choice for every view (Q4); `$definition` is the
  *     chosen one (`ColumnChoice::apply()`), so the head, the search form and the tracks follow by
  *     themselves — this template wraps the cell of every CHOOSABLE column in
- *     `$definition->shows('…')` (the leading cells, «Nr.» and «Name» are fixed, always rendered);
+ *     `$definition->shows('…')` (the leading cells, «Nr.» and «Kunde» are fixed, always rendered);
  *   - in the invoicing view each row carries a checkbox of the form
  *     `#invoice-finalize` (GET to `confirm-finalize`) with the value
  *     `{id}:{version}` — the version THIS row shows, so a document re-issued

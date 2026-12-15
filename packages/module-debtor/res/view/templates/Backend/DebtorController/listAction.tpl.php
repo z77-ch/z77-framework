@@ -20,13 +20,13 @@
  *     views never mix the two (table rule 6, owner 2026-12-08): «Offen» / «Überfällig» hold open
  *     rows only (⋮), the last tab «Bezahlt» settled rows only (lock) — one kind of row per tab;
  *     the branch stays per row (the row's own figures decide, not the tab). «Bezahlt» has no
- *     column «offen» and sorts by «Bezahlt am» newest first (owner 2026-12-09,
+ *     column «Offen» and sorts by «Bezahlt am» newest first (owner 2026-12-09,
  *     `OpenItemListing::definition(settled: true)`);
  *   - every searchable cell is a `<label for>` of its column's search field;
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C1) at the header's
  *     left: the user chooses his columns; `$definition` is the chosen one (`ColumnChoice::apply()`),
  *     so the head, the search form and the tracks follow by themselves — this template wraps the
- *     cell of every CHOOSABLE column in `$definition->shows('…')` (the slot, «Re-Nr.» and «Name»
+ *     cell of every CHOOSABLE column in `$definition->shows('…')` (the slot, «Re-Nr.» and «Kunde»
  *     are fixed and always rendered);
  *   - the table drops columns EARLY (`be-list__table--drop-wide`, css-backend.md
  *     LIST-DROP-WIDE-001): twelve columns do not fit the shared stages — but only WITHOUT a stored
@@ -117,7 +117,7 @@ $view         = $state->extra('view');
                         <?php if ($definition->shows('settled')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3" data-field="settled"><?= $item->settled->isZero() ? '' : e($fmt($item->settled)) ?></span>
                         <?php endif; ?>
-                        <?php if ($view !== 'paid' && $definition->shows('f_open')): ?><?php /* «Bezahlt» declares no «offen» (owner 2026-12-09) — shows() answers true for an undeclared id */ ?>
+                        <?php if ($view !== 'paid' && $definition->shows('f_open')): ?><?php /* «Bezahlt» declares no «Offen» (owner 2026-12-09) — shows() answers true for an undeclared id */ ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_open')) ?>" data-field="open"><strong><?= e($fmt($item->open)) ?></strong></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_date')): ?>

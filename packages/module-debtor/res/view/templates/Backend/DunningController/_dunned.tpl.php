@@ -3,7 +3,7 @@
  * «Gemahnt» — one row per dunned invoice with its LATEST notice and something open on the invoice
  * or its fees (owner 2026-12-09, F1 / F3 / F5 / F9 / F10 / F11; the board, picture 3). A full
  * STANDARD LIST (`DunningListing::dunnedDefinition()`): column search in the database, sort, 50 a
- * page, «Spalten» («Re-Nr.» and «Debitor» fixed). The notice date is a COLUMN — never a heading
+ * page, «Spalten» («Re-Nr.» and «Kunde» fixed). The notice date is a COLUMN — never a heading
  * (table rule 1); who started the run is the column «Mahnlauf» and the date's tooltip.
  *
  *   - the leading cells (table rule 5): the checkbox of the form `#dunning-mail` (the head ticks all,
@@ -13,7 +13,7 @@
  *     outbox (module-mailing) and rows;
  *   - «offen» is the invoice's open amount TODAY (F9 — the amount at the notice is on its PDF);
  *     «Gebühr offen» what its fee documents still owe (F5: a paid invoice with an open fee stays
- *     here); «Versand» short, the full line as its tooltip; «nächste Stufe» plain text from
+ *     here); «Versand» short, the full line as its tooltip; «Nächste Stufe» plain text from
  *     `DunningService::outlook()` («… fällig», «… ab …», «letzte Stufe» — F11, «Mahnsperre» …);
  *   - every searched cell is a `<label for>` of its column's search; no section title
  *     (LIST-TAB-TITLE-001).

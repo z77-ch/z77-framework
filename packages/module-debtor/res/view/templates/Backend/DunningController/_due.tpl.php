@@ -3,13 +3,13 @@
  * «Fällig» — the due list as of the Stichtag (owner 2026-12-09, F1 / F8 / F10; the board, picture 2):
  * every invoice a notice is due for, computed in PHP (`DunningService::dueList()`), sorted by the
  * column titles, no column search and no paging (the named exception of debtor.md — few rows, every
- * one pre-ticked for the run). «Spalten» chooses the columns; «Re-Nr.» and «Debitor» are fixed.
+ * one pre-ticked for the run). «Spalten» chooses the columns; «Re-Nr.» and «Kunde» are fixed.
  *
  *   - the leading cells (table rule 5): the checkbox of the form `#dunning-run` (pre-ticked), then
  *     the lock — the invoice is posted, read only — that opens its WINDOW (ADR-047);
  *   - «Mahnlauf starten» is bound to the selection, so it stands in the selection bar ABOVE the list
  *     (green — it writes notices and posts fees), with its fact line;
- *   - «nächste Stufe» is plain text like every cell; a refusal of the due list (no level, a
+ *   - «Nächste Stufe» is plain text like every cell; a refusal of the due list (no level, a
  *     backdated or future day) stands as the error line instead of a list;
  *   - no section title: the active tab names the list (LIST-TAB-TITLE-001); no explanation on the
  *     screen — it is in the help (D7).

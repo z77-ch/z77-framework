@@ -32,4 +32,4 @@
 <h4>Suchen und sortieren</h4>
 <p>Ein Klick auf einen Spaltentitel sortiert, ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Ein Datum lässt sich als Tag, Monat (<code>06.2026</code>) oder Jahr suchen. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf, der Reiter bleibt.</p>
 <h4>Spalten</h4>
-<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst — z.B. <strong>Zahlziel</strong> weg. Die Auswahl gilt für alle Reiter: eine Spalte, die du ausblendest, fehlt überall. <strong>Nr.</strong> und <strong>Name</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst — z.B. <strong>Zahlziel</strong> weg. Die Auswahl gilt für alle Reiter: eine Spalte, die du ausblendest, fehlt überall. <strong>Nr.</strong> und <strong>Kunde</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>

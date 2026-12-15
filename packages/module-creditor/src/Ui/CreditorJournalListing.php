@@ -13,14 +13,14 @@ use Z77\Shared\Listing\Parsers;
  *
  *   - {@see definition()} — the tabs «Im Journal» (`?view=open`, the default) and «Gesperrt»
  *     (`?view=blocked`, the suspected duplicates): state icon · PDF · Kreditor · Re-Nr. ·
- *     Datum · fällig · Betrag · Konto · MWST · bezahlt am · Zustand (both lead with the checkbox
+ *     Datum · Fällig · Betrag · Konto · MWST · Bezahlt am · Zustand (both lead with the checkbox
  *     of the selection — «Bezahlt am …» (not in «Gesperrt»), «Löschen …» — and «alle» in the head,
  *     `Column::checkAll()`, owner 2026-11-16); creditor, number, date and
  *     amount searched in the database ({@see CreditorInvoiceSearch}), sorted by the invoice date
  *     (an invoice not read yet has none and stands first), 50 per page. On a narrow screen MWST,
- *     «fällig» and «bezahlt am» go first, then Konto;
+ *     «Fällig» and «Bezahlt am» go first, then Konto;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting protocols,
- *     newest first — Verbucht · von · Rechnungen · Total (written by «Journal verbuchen»);
+ *     newest first — Verbucht · Von · Rechnungen · Total (written by «Journal verbuchen»);
  *   - {@see intakeDefinition()} — tab «Nicht eingelesen» (`?view=intake`, stage 2): the folder files the
  *     intake refused, waiting in `failed/` — Eingang · Datei · Grund · «Erneut versuchen» /
  *     «Entfernen»; led by the checkbox of its own selection with «alle» in the head — «Entfernen …»
@@ -34,7 +34,7 @@ use Z77\Shared\Listing\Parsers;
  * tabs): «Kreditor» and «Re-Nr.» identify the invoice and are FIXED, and so is «Zustand» — it
  * carries «Doppel?» and what is missing, the reasons an invoice cannot be posted, which no user
  * choice may hide (as «Hinweis» in the Faktura-Journal); Datum, fällig (`due`), Betrag, Konto, MWST,
- * bezahlt am (`paid_on`) and Erkannt (`recognized`) are choosable. «Verbuchte Journale»: «Verbucht»
+ * Bezahlt am (`paid_on`) and Erkannt (`recognized`) are choosable. «Verbuchte Journale»: «Verbucht»
  * fixed, von · Rechnungen · Total choosable. «Nicht eingelesen» has two data columns besides the file
  * and its actions — fewer than three choosable, no chooser (table rule 7's exception, creditor.md).
  * The controller renders with `ColumnChoice::apply(…)`; these methods stay pure.
@@ -68,11 +68,11 @@ final class CreditorJournalListing
             Column::search('f_creditor', 'Kreditor', 'minmax(9rem, 2fr)', null, Parsers::text(), fixed: true),
             Column::search('f_number', 'Re-Nr.', 'minmax(6rem, 1fr)', null, Parsers::text(), fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
-            Column::plain('fällig', '6.5rem', priority: '3', id: 'due'),
+            Column::plain('Fällig', '6.5rem', priority: '3', id: 'due'),
             Column::search('f_amount', 'Betrag', '7rem', 'amount', Parsers::amount($currency), numeric: true, inputMode: 'decimal'),
             Column::plain('Konto', '4.5rem', priority: '2', id: 'account'),
             Column::plain('MWST', '4rem', priority: '3', id: 'vat'),
-            Column::plain('bezahlt am', '6.5rem', priority: '3', id: 'paid_on'),
+            Column::plain('Bezahlt am', '6.5rem', priority: '3', id: 'paid_on'),
             Column::plain('Erkannt', '5.5rem', priority: '3', id: 'recognized'),
             Column::plain('Zustand', '9rem', fixed: true),
         ], 'date', self::LIMIT, ['view' => self::VIEWS]);
@@ -99,7 +99,7 @@ final class CreditorJournalListing
     {
         return new ListDefinition(self::POSTED_ID, [
             Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
             Column::plain('Rechnungen', '7rem', numeric: true, id: 'count'),
             Column::plain('Total', '8rem', numeric: true, id: 'total'),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);

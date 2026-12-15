@@ -50,7 +50,7 @@ foreach ($inputFields as $number) {
                 <span class="be-list__col">Bezeichnung</span>
                 <span class="be-list__col be-list__col--num">Bewegung</span>
                 <span class="be-list__col" data-priority="3">Ziffer</span>
-                <span class="be-list__col be-list__col--num" data-priority="3">deklariert</span>
+                <span class="be-list__col be-list__col--num" data-priority="3">Deklariert</span>
                 <span class="be-list__col be-list__col--num" data-priority="3">Rundung</span>
                 <span class="be-list__col be-list__col--num">Rest</span>
             </div>
@@ -100,9 +100,9 @@ foreach ($inputFields as $number) {
             <div class="be-list__head">
                 <span class="be-list__col">Ziffer</span>
                 <span class="be-list__col">Bezeichnung</span>
-                <span class="be-list__col be-list__col--num" data-priority="3">deklariert</span>
+                <span class="be-list__col be-list__col--num" data-priority="3">Deklariert</span>
                 <span class="be-list__col be-list__col--num" data-priority="3">Korrekturen</span>
-                <span class="be-list__col be-list__col--num">neu</span>
+                <span class="be-list__col be-list__col--num">Neu</span>
             </div>
             <?php foreach ($inputRows as $f): ?>
             <div class="be-list__item">

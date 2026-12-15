@@ -837,7 +837,7 @@ $wIds = static fn(\Z77\Shared\Listing\ListDefinition $d, bool $choosable): array
     array_filter($d->declared(), static fn($c) => !$c->isSlot() && $c->isChoosable() === $choosable)
 ));
 $wStatusDef = \Z77\Module\Order\Ui\OrderStatusListing::definition();
-check('W1 the ids: the orders — «Nr.» and «Kunde» fixed, the other data columns choosable («Zahlung» = `payment`, only in «Fakturiert» / «Gebucht»); the order statuses — «Bezeichnung» fixed, the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed), Code · Phase · Sortierung · Wird gesetzt durch choosable',
+check('W1 the ids: the orders — «Nr.» and «Kunde» fixed, the other data columns choosable («Zahlung» = `payment`, only in «Fakturiert» / «Gebucht»); the order statuses — «Bezeichnung» fixed, the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed), Code · Phase · Reihenfolge · Wird gesetzt durch choosable',
     $wIds(OrderListing::definition('CHF', 'invoiced'), true) === ['f_date', 'f_service', 'f_subject', 'f_status', 'f_invoice', 'f_amount', 'payment']
     && $wIds(OrderListing::definition('CHF', 'invoiced'), false) === ['Nr.', 'Kunde']
     && $wIds(OrderListing::definition('CHF', 'confirmed'), true) === ['f_date', 'f_service', 'f_subject', 'f_status', 'f_invoice', 'f_amount']

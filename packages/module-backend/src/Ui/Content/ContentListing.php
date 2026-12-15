@@ -103,7 +103,7 @@ final class ContentListing
 
     /**
      * The list in the window «Versionen» of one content (board «Inhalte» 5b): ⋮ (the version's
-     * actions) · Gespeichert (sort, newest first) · von (search, sort) · Blöcke. The content is
+     * actions) · Gespeichert (sort, newest first) · Von (search, sort) · Blöcke. The content is
      * named by two PATTERN extras `slug` and `language`, so every link and the search form of the
      * window carry it. A list inside a window: no «Spalten» (table rule 7, a named exception).
      */
@@ -112,7 +112,7 @@ final class ContentListing
         return new ListDefinition(self::VERSIONS_ID, [
             Column::slot('Aktionen', '1.6rem'),
             Column::plain('Gespeichert', '10rem', 'saved', descendingFirst: true),
-            Column::search('f_by', 'von', 'minmax(8rem, 1fr)', 'by', Parsers::text()),
+            Column::search('f_by', 'Von', 'minmax(8rem, 1fr)', 'by', Parsers::text()),
             Column::plain('Blöcke', '5rem', numeric: true),
         ], 'saved', self::LIMIT, ['slug' => self::SLUG_PATTERN, 'language' => self::LANGUAGE_PATTERN]);
     }

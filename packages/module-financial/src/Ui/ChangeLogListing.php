@@ -13,7 +13,7 @@ use Z77\Shared\Listing\Parsers;
  * es geht nur darum, etwas nachvollziehen zu können»): one row per
  * {@see \Z77\Module\Financial\Entities\EntryChange} — every edit and every
  * delete of a journal entry. Columns: the state icon (opens the change as a
- * window) · Zeitpunkt · Nr. · Art · Text · Wer — four of them searched in the
+ * window) · Zeitpunkt · Nr. · Art · Text · Von — four of them searched in the
  * database, strictly parsed; newest change first, 50 per page. The extra
  * `all` is «Alle Jahre» of the year selection at the top of the rail.
  *
@@ -36,7 +36,7 @@ final class ChangeLogListing
             Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, inputMode: 'numeric', fixed: true),
             Column::plain('Art', '6rem', priority: '2', id: 'kind'),
             Column::search('f_text', 'Text', 'minmax(10rem, 2fr)', 'text', Parsers::text()),
-            Column::search('f_who', 'Wer', '8rem', 'who', Parsers::text(), priority: '3'),
+            Column::search('f_who', 'Von', '8rem', 'who', Parsers::text(), priority: '3'),
         ], 'at', self::LIMIT, ['all' => ['', '1']]);
     }
 

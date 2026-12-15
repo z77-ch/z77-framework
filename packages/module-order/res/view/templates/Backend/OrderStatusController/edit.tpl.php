@@ -2,7 +2,7 @@
 /**
  * The order-status window (plan §9.5; ADR-043 addendum 2026-10-15) — one form, one save: code
  * (fixed after creation), label, PHASE (a select of the fixed phases — the phase carries all
- * behaviour), the sort order within the phase («Sortierung») and the default switch (the status an action sets). No
+ * behaviour), the sort order within the phase («Reihenfolge») and the default switch (the status an action sets). No
  * behaviour switches: a status is a label. A plain form, no JavaScript of its own (Rule 7):
  * `csrf_token` (`#[Csrf]`), an edit also carries the entity token.
  *
@@ -95,7 +95,7 @@ $winAttr    = $window
                 <?= raw($fieldError('phase')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label for="order-status-position">Sortierung</label>
+                <label for="order-status-position">Reihenfolge</label>
                 <input type="number" id="order-status-position" name="position" value="<?= (int) $entry->getPosition() ?>" min="0" max="<?= \Z77\Module\Order\Validators\OrderStatusValidator::MAX_POSITION ?>" required aria-invalid="<?= $invalid('position') ?>">
                 <?= raw($fieldError('position')) ?>
             </div>

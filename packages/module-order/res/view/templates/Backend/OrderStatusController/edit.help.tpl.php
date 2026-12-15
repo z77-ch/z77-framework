@@ -35,7 +35,7 @@
 </section>
 
 <section data-help-field="position">
-<h3>Sortierung</h3>
+<h3>Reihenfolge</h3>
 <p>Nur die Anzeige: in welcher Folge die Status einer Phase in dieser Liste und in den Auswahlen stehen (z.B. «Bereitgestellt» vor «Geliefert»). Mehrere Status dürfen dieselbe Zahl haben. Auf das Verhalten hat die Zahl keinen Einfluss.</p>
 </section>
 

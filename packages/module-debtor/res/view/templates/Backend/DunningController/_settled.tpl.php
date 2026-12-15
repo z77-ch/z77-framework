@@ -6,7 +6,7 @@
  *
  *   - one leading cell: the lock that opens the invoice WINDOW (ADR-047) — no selection, no ⋮;
  *   - «wie» is how the invoice was settled (F6, read in the repository — never decided here):
- *     «bezahlt», «gutgeschrieben», «abgeschrieben»; «erledigt am» the last payment or credit note on
+ *     «bezahlt», «gutgeschrieben», «abgeschrieben»; «Erledigt am» the last payment or credit note on
  *     the invoice or its fees; «Gebühr» what its notices charged;
  *   - the filter «Zeitraum» (toolbar) starts on «letzte 90 Tage» (F7).
  *

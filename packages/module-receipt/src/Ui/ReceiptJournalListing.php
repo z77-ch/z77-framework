@@ -17,7 +17,7 @@ use Z77\Shared\Listing\Parsers;
  *     database ({@see ReceiptSearch}), sorted by date ascending (the posting order), 50 per page.
  *     On a narrow screen Haben, MWST and Vorlage go first, then Soll, «Bezahlt mit», «Erfasst von»;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting protocols,
- *     newest first — Verbucht · von · Belege · Total.
+ *     newest first — Verbucht · Von · Belege · Total.
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08): the
  * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: a receipt has no number —
@@ -67,7 +67,7 @@ final class ReceiptJournalListing
     {
         return new ListDefinition(self::POSTED_ID, [
             Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
             Column::plain('Belege', '6rem', numeric: true, id: 'count'),
             Column::plain('Total', '8rem', numeric: true, id: 'total'),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`

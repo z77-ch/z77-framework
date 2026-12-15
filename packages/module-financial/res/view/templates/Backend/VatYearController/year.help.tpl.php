@@ -33,12 +33,12 @@
 
 <section data-help-field="year_sum">
 <h3>Summe pro Ziffer</h3>
-<p><strong>deklariert</strong> (die gebuchten Abrechnungen), <strong>Korrekturen</strong> (die Blöcke) und <strong>neu</strong>. Die Spalte «Korrekturen» tippst du im ePortal in die Jahresabstimmung (Berichtigungsabrechnung). Unter jedem Steuerbetrag steht klein der exakte Wert, damit jede Summe nachgerechnet werden kann; «neu» ist einmal aus den exakten Werten gerundet. Die Zahllast ist die Summe der gebuchten Zahllasten plus die Differenz Zahllast der Korrekturen — sie wird nicht neu gerundet.</p>
+<p><strong>Deklariert</strong> (die gebuchten Abrechnungen), <strong>Korrekturen</strong> (die Blöcke) und <strong>Neu</strong>. Die Spalte «Korrekturen» tippst du im ePortal in die Jahresabstimmung (Berichtigungsabrechnung). Unter jedem Steuerbetrag steht klein der exakte Wert, damit jede Summe nachgerechnet werden kann; «Neu» ist einmal aus den exakten Werten gerundet. Die Zahllast ist die Summe der gebuchten Zahllasten plus die Differenz Zahllast der Korrekturen — sie wird nicht neu gerundet.</p>
 </section>
 
 <section data-help-field="pending">
 <h3>Erfasst, noch nicht abgerechnet</h3>
-<p>Korrekturbuchungen für dieses Jahr, deren Abrechnung noch nicht gebucht ist — «kommt mit» nennt sie. Sie sind noch nicht in der Summe pro Ziffer. Vor dem Einreichen der Jahresabstimmung abwarten: sie geht nur einmal pro Steuerjahr; was später kommt, geht als Korrekturabrechnung der Periode.</p>
+<p>Korrekturbuchungen für dieses Jahr, deren Abrechnung noch nicht gebucht ist — «Kommt mit» nennt sie. Sie sind noch nicht in der Summe pro Ziffer. Vor dem Einreichen der Jahresabstimmung abwarten: sie geht nur einmal pro Steuerjahr; was später kommt, geht als Korrekturabrechnung der Periode.</p>
 </section>
 
 <section data-help-field="deadlines">

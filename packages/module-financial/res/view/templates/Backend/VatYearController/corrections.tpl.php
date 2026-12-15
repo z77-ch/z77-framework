@@ -52,7 +52,7 @@ $withCorrections = $overview->hasCorrections() || array_filter($overview->fields
                 <span class="be-list__col">Gebucht am</span>
                 <span class="be-list__col" data-priority="3">Buchung</span>
                 <span class="be-list__col be-list__col--num">Zahllast</span>
-                <span class="be-list__col" data-priority="3">fällig bis</span>
+                <span class="be-list__col" data-priority="3">Fällig bis</span>
             </div>
             <?php foreach ($overview->periods as $p): ?>
             <?php $r = $p->return; ?>
@@ -100,11 +100,11 @@ $withCorrections = $overview->hasCorrections() || array_filter($overview->fields
                 <span class="be-list__col">Ziffer</span>
                 <span class="be-list__col">Bezeichnung</span>
                 <span class="be-list__col be-list__col--num" data-priority="3">Umsatz ursprünglich</span>
-                <?php if ($earlier): ?><span class="be-list__col be-list__col--num" data-priority="3">frühere Korrekturen</span><?php endif; ?>
+                <?php if ($earlier): ?><span class="be-list__col be-list__col--num" data-priority="3">Frühere Korrekturen</span><?php endif; ?>
                 <span class="be-list__col be-list__col--num" data-priority="3">Korrektur</span>
                 <span class="be-list__col be-list__col--num">Umsatz neu</span>
                 <span class="be-list__col be-list__col--num" data-priority="3">Steuer ursprünglich</span>
-                <?php if ($earlier): ?><span class="be-list__col be-list__col--num" data-priority="3">frühere Korrekturen</span><?php endif; ?>
+                <?php if ($earlier): ?><span class="be-list__col be-list__col--num" data-priority="3">Frühere Korrekturen</span><?php endif; ?>
                 <span class="be-list__col be-list__col--num" data-priority="3">Korrektur</span>
                 <span class="be-list__col be-list__col--num">Steuer neu</span>
             </div>
@@ -204,10 +204,10 @@ $withCorrections = $overview->hasCorrections() || array_filter($overview->fields
             <div class="be-list__head">
                 <span class="be-list__col">Buchung</span>
                 <span class="be-list__col" data-priority="3">Datum</span>
-                <span class="be-list__col">korrigiert</span>
+                <span class="be-list__col">Korrigiert</span>
                 <span class="be-list__col" data-priority="3">Ziffern</span>
                 <span class="be-list__col be-list__col--num">Zahllast</span>
-                <span class="be-list__col" data-priority="3">kommt mit</span>
+                <span class="be-list__col" data-priority="3">Kommt mit</span>
             </div>
             <?php foreach ($overview->pending as $p): ?>
             <?php

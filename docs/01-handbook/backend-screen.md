@@ -289,9 +289,13 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   again. Only a column whose cells do something else on a click (the customer picker's «Name») keeps
   a magnifier in its head.
 - **One title per fact** (owner 2026-12-15, LIST-TITLE-001): the same fact has the same column title
-  in every list — the customer number «Kd-Nr.», the invoice number «Re-Nr.» (a supplier's too). The
-  list that IS the invoices, orders or entries names its own number «Nr.». Forms, help texts and PDFs
-  write the word out («Kundennummer», «Rechnungsnummer»).
+  in every list — the customer number «Kd-Nr.», the invoice number «Re-Nr.» (a supplier's too), the
+  customer «Kunde» (never «Name» or «Debitor»; a list of contacts, and the window «Kunde wählen»,
+  keeps «Name»), who did it «Von» («Erfasst von» where «Von» already means the posting), when it
+  happened «Zeitpunkt», the manual order «Reihenfolge». The list that IS the invoices, orders or
+  entries names its own number «Nr.». Forms, help texts and PDFs write the word out
+  («Kundennummer», «Rechnungsnummer»). A title starts with a capital letter («Fällig», «Bezahlt am»);
+  a status value in a badge stays lower case («bezahlt»).
 - **Left or right — by what the column holds** (owner 2026-12-15, LIST-ALIGN-001). RIGHT: amounts,
   counts, rates and running numbers (entry, invoice, order, customer). LEFT: everything else — text,
   dates, status, and identifiers even when they are digits (account, article number, IBAN, UID, VAT

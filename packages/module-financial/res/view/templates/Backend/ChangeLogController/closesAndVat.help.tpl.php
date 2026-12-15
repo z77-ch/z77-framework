@@ -24,13 +24,13 @@
 </ul>
 <p>Fährt man mit der Maus über «Grund / Angaben», erscheint der ganze Text, bei mehreren bestätigten Warnungen jede einzeln.</p>
 <h4>Spalten</h4>
-<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Zeit</strong> und <strong>Was</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Zeitpunkt</strong> und <strong>Was</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>
 <section data-help-field="f_at">
-<h3>Zeit</h3>
+<h3>Zeitpunkt</h3>
 <p>Wann abgeschlossen, geöffnet, gebucht oder aufgehoben wurde. Suche: Tag (<code>15.11.2026</code>), Monat (<code>11.2026</code>) oder Jahr.</p>
 </section>
 <section data-help-field="f_who">
-<h3>Wer</h3>
+<h3>Von</h3>
 <p>Der Benutzername, der es getan hat. Suche: ein Teil des Namens.</p>
 </section>
 <section data-help-field="f_what">

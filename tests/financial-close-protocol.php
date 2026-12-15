@@ -97,10 +97,10 @@ echo "O. The standard list, the «Was» parser, the search object, source guards
 
 $def   = CloseProtocolListing::definition();
 $plain = CloseProtocolListing::definition(false);
-check('O1 a standard list: id close-protocol-find, region close-protocol-find-list; the voucher slot · Zeit · Wer · Was · Betrifft · Grund / Angaben; four searched fields; Zeit the one sort, newest first; 50 per page; the extra «all» — without a voucher action the slot is not there at all',
+check('O1 a standard list: id close-protocol-find, region close-protocol-find-list; the voucher slot · Zeitpunkt · Von · Was · Betrifft · Grund / Angaben; four searched fields; Zeitpunkt the one sort, newest first; 50 per page; the extra «all» — without a voucher action the slot is not there at all',
     $def->id === 'close-protocol-find' && $def->region() === 'close-protocol-find-list'
-    && array_map(fn($c) => $c->label, $def->columns()) === ['', 'Zeit', 'Wer', 'Was', 'Betrifft', 'Grund / Angaben'] && $def->columns()[0]->isSlot()
-    && array_map(fn($c) => $c->label, $plain->columns()) === ['Zeit', 'Wer', 'Was', 'Betrifft', 'Grund / Angaben']
+    && array_map(fn($c) => $c->label, $def->columns()) === ['', 'Zeitpunkt', 'Von', 'Was', 'Betrifft', 'Grund / Angaben'] && $def->columns()[0]->isSlot()
+    && array_map(fn($c) => $c->label, $plain->columns()) === ['Zeitpunkt', 'Von', 'Was', 'Betrifft', 'Grund / Angaben']
     && $def->searchKeys() === ['f_at', 'f_who', 'f_what', 'f_subject'] && $def->sorts() === ['at'] && $def->defaultSort === 'at' && $def->descendingFirst('at')
     && $def->pageSize === 50 && $def->extras() === ['all' => ['', '1']]);
 $parse = CloseProtocolListing::kindParser();

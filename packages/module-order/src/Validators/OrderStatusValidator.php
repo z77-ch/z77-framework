@@ -55,7 +55,7 @@ class OrderStatusValidator extends EntityValidator
     public function validatePosition(int $position): void
     {
         if ($position < 0 || $position > self::MAX_POSITION) {
-            $this->addFieldError('position', 'Sortierung: 0 bis ' . self::MAX_POSITION . '.');
+            $this->addFieldError('position', 'Reihenfolge: 0 bis ' . self::MAX_POSITION . '.');
         }
     }
 

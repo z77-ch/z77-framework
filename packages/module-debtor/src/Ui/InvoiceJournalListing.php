@@ -17,7 +17,7 @@ use Z77\Shared\Listing\Parsers;
  *     database (the document list's `InvoiceSearch`, view `journal`), sorted by number ascending
  *     (the posting order), 50 per page;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting
- *     protocols, newest first — the journal list (PDF icon) · Verbucht · von · Dokumente · Nummern · Total.
+ *     protocols, newest first — the journal list (PDF icon) · Verbucht · Von · Dokumente · Nummern · Total.
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08): the
  * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: «Nr.» and «Kunde»
@@ -66,7 +66,7 @@ final class InvoiceJournalListing
         return new ListDefinition(self::POSTED_ID, [
             Column::slot('Journalliste (PDF)'),   // the row icon leads (owner 2026-11-20, backend-screen.md §4)
             Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('von', 'minmax(8rem, 1fr)', id: 'posted_by'),
+            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
             Column::plain('Dokumente', '6rem', numeric: true, id: 'count'),
             Column::plain('Nummern', 'minmax(9rem, 1fr)', priority: '2', id: 'numbers'),
             Column::plain('Total', '8rem', numeric: true, id: 'total'),

@@ -24,10 +24,10 @@ $view       = $view ?? 'open';
             <span class="be-list__col">Importiert</span>
             <span class="be-list__col">Meldung</span>
             <span class="be-list__col">Konto</span>
-            <span class="be-list__col be-list__col--num">offen</span>
-            <span class="be-list__col be-list__col--num">zugeordnet</span>
-            <span class="be-list__col be-list__col--num">verbucht</span>
-            <span class="be-list__col be-list__col--num">ignoriert</span>
+            <span class="be-list__col be-list__col--num">Offen</span>
+            <span class="be-list__col be-list__col--num">Zugeordnet</span>
+            <span class="be-list__col be-list__col--num">Verbucht</span>
+            <span class="be-list__col be-list__col--num">Ignoriert</span>
         </div>
         <?php foreach ($messages as $message): $counts = $message->countPerState(); ?>
         <div class="be-list__item">

@@ -4276,7 +4276,7 @@ check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and
     str_contains($opHtml, 'OP-Total') && str_contains($opHtml, 'davon überfällig') && substr_count($opHtml, 'data-open-item=') === min(50, count($openU))
     && str_contains($opHtml, 'data-menu-open="/backend/finance/debtor/actions?id=' . $feeDoc->getId() . '"')
     && !str_contains($opHtml, '/backend/finance/invoice/payment?id=')
-    && str_contains($opHtml, '>fakturiert<') && str_contains($opHtml, '>offen<') && str_contains($opHtml, '>Fällig<') && str_contains($opHtml, '>Kd-Nr.<')
+    && str_contains($opHtml, '>Fakturiert<') && str_contains($opHtml, '>Offen<') && str_contains($opHtml, '>Fällig<') && str_contains($opHtml, '>Kd-Nr.<')
     && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/DebtorController/toolbar'] && !isset($host->layoutManager->sections['hc1'])
     && !preg_match('/be-list__toggles[^>]*>\s*<span data-field="open-total"/', $opHtml) && strpos($opHtml, 'data-field="open-total"') < strpos($opHtml, 'be-list__section-badge')
     && str_contains($opHtml, 'data-fetch-region="debtor-find-list"') && str_contains($opHtml, '<form id="debtor-find" method="get"') && substr_count($opHtml, 'form="debtor-find"') === 16   // input + «Suchen» per column (listFindPop, 2026-10-16; «Bezahlt am» since 2026-11-19)
@@ -4596,7 +4596,7 @@ $u15Sorted   = $u15Dates; rsort($u15Sorted);
 check('U15d «Bezahlt» has its own column set and order (owner 2026-12-09): no column «offen» (no head, no cell, no search), sorted by «Bezahlt am» newest first by default; «Offen» / «Überfällig» unchanged (twelve columns, due date oldest first, the cell «offen»); the column choice stays ONE for every tab — «offen» is not offered in «Bezahlt», `merge()` keeps it hidden when «Bezahlt» is saved',
     !in_array('f_open', $u15SetDef->searchKeys(), true) && count($u15SetDef->columns()) === 11 && in_array('paid', $u15SetDef->sorts(), true) && $u15SetDef->descendingFirst('paid')
     && $u15SetCtx['state']->sort === 'paid' && $u15SetCtx['state']->descending && $u15Dates === $u15Sorted && $u15SetCtx['items'] !== []
-    && !str_contains($u15SetHtml, 'data-field="open"') && !str_contains($u15SetHtml, 'id="debtor-find-f_open"') && !str_contains($u15SetHtml, '>offen</a>')
+    && !str_contains($u15SetHtml, 'data-field="open"') && !str_contains($u15SetHtml, 'id="debtor-find-f_open"') && !str_contains($u15SetHtml, '>Offen</a>')
     && count($dU->columns()) === 12 && in_array('f_open', $dU->searchKeys(), true) && $dU->read([])->sort === 'due' && !$dU->read([])->descending
     && ($u15OverRows === 0 || substr_count($u15OverHtml, 'data-field="open"') === $u15OverRows)
     && !in_array('f_open', $u15Offered, true) && count($u15Offered) === 8

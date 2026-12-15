@@ -2756,9 +2756,9 @@ check('S15 the fetch region is the shared core.js contract (module-agnostic): li
 
 echo "CL. the change log screen: Finanzen › Änderungsprotokoll (owner 2026-10-08)\n";
 $clDefinition = \Z77\Module\Financial\Ui\ChangeLogListing::definition();
-check('CL1 the change log is a standard list: id change-log-find, region change-log-find-list, the state slot · Zeitpunkt · Nr. · Art · Text · Wer, four searched fields, newest change first, 50 per page, the extra «all»',
+check('CL1 the change log is a standard list: id change-log-find, region change-log-find-list, the state slot · Zeitpunkt · Nr. · Art · Text · Von, four searched fields, newest change first, 50 per page, the extra «all»',
     $clDefinition->id === 'change-log-find' && $clDefinition->region() === 'change-log-find-list'
-    && array_map(fn($c) => $c->label, $clDefinition->columns()) === ['', 'Zeitpunkt', 'Nr.', 'Art', 'Text', 'Wer']
+    && array_map(fn($c) => $c->label, $clDefinition->columns()) === ['', 'Zeitpunkt', 'Nr.', 'Art', 'Text', 'Von']
     && $clDefinition->searchKeys() === ['f_at', 'f_nr', 'f_text', 'f_who'] && $clDefinition->sorts() === ['at', 'number', 'text', 'who']
     && $clDefinition->defaultSort === 'at' && $clDefinition->descendingFirst('at') && $clDefinition->pageSize === 50 && $clDefinition->extras() === ['all' => ['', '1']]);
 $clState = $clDefinition->read(['f_at' => '10.2030', 'f_nr' => 'sieben', 'f_who' => 'buch', 'sort' => 'number']);

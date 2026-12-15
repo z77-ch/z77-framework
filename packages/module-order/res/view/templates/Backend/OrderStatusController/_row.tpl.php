@@ -9,7 +9,7 @@
  *     no delete (orders reference the code);
  *   - the state icon opens the status WINDOW (ADR-047, `data-window-open`; the origin is the list
  *     region it stands in);
- *   - «Phase»: the fixed phase it belongs to (ADR-043 addendum 2026-10-15), «Sortierung» within it,
+ *   - «Phase»: the fixed phase it belongs to (ADR-043 addendum 2026-10-15), «Reihenfolge» within it,
  *     «Wird gesetzt durch»: the action that sets it (neuer Auftrag, Auftragsbestätigung, Lieferschein,
  *     Buchungsdruck) when it is its phase's default;
  *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column

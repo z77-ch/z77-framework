@@ -10,12 +10,12 @@
  *   - the form in field order under the form's own sections (I Umsatz, II Steuerberechnung, III
  *     Vorsteuer, then the payable amount): ONLY the fields with an amount and the totals
  *     (`VatReturnField::$shown`); labels from the country pack. Umsatz and Steuer to the Rappen; the
- *     posted tax («gebucht») and the difference only at the total owed and at the payable amount;
+ *     posted tax («Gebucht») and the difference only at the total owed and at the payable amount;
  *     the exact figures are the PDF's. A negative field carries the word «negativ» (E9: shown and
  *     warned, not refused).
  *
  * NOT a standard list on purpose (listing.md): the form is a fixed sheet of at most ~25 rows —
- * a v2 table with its columns declared here; «gebucht» and «Differenz» drop on a narrow pane.
+ * a v2 table with its columns declared here; «Gebucht» and «Differenz» drop on a narrow pane.
  *
  * Stage S2 (owner decisions 4–6 of 2026-11-25): an OPEN period lists the open points of the PLAN —
  * the posting preconditions first (`not-elapsed`, `not-next`, …), so the first row says why the
@@ -83,7 +83,7 @@ $blocking = count(array_filter($findingRows, static fn(array $r): bool => $r['fi
                     <span class="be-list__col">Bezeichnung</span>
                     <span class="be-list__col be-list__col--num">Umsatz</span>
                     <span class="be-list__col be-list__col--num">Steuer</span>
-                    <span class="be-list__col be-list__col--num" data-priority="3" title="Die Steuer, wie die Belege sie gebucht haben">gebucht</span>
+                    <span class="be-list__col be-list__col--num" data-priority="3" title="Die Steuer, wie die Belege sie gebucht haben">Gebucht</span>
                     <span class="be-list__col be-list__col--num" data-priority="3" title="Gebucht minus abgerechnet">Differenz</span>
                 </div>
                 <?php $section = null; ?>

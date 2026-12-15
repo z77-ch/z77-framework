@@ -14,6 +14,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **backend lists:** the same fact has the same title in every list. The customer is «Kunde» (was
+  «Name» in Debitoren and Rechnungen, «Debitor» in Mahnungen), the person behind an entry «Von» (was
+  «Wer» in the change logs), its time «Zeitpunkt» (was «Zeit» in «Abschlüsse und MWST»), the manual
+  order of the order statuses «Reihenfolge» (was «Sortierung»).
+- **backend lists:** every column title starts with a capital letter («Fällig», «Offen», «Bezahlt am»,
+  «Nächste Stufe», «Deklariert»). Status values in a badge stay lower case.
+
 ## [2.4.3] — 2026-12-15
 
 Quieter column heads in every backend list, and the same title for the same number everywhere.

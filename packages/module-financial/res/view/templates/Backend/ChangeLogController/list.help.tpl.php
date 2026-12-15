@@ -31,6 +31,6 @@
 <p>Der Buchungstext. Suche: ein Teil des Textes.</p>
 </section>
 <section data-help-field="f_who">
-<h3>Wer</h3>
+<h3>Von</h3>
 <p>Der Benutzername, der geändert hat (bei einem Modul der Name des Ablaufs). Suche: ein Teil des Namens.</p>
 </section>
