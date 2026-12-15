@@ -14,8 +14,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.7.0] — 2026-12-15
+
 A new installation is a demo until somebody takes the flag out.
-**Upgrading:** no migration. An existing installation has no `isDemo` in `config/client/systemConfig.inc.php` (the file is never
+**Upgrading from 2.6.0:** no migration. An existing installation has no `isDemo` in `config/client/systemConfig.inc.php` (the file is never
 overwritten) and stays a real one, its PDFs do not change. An existing DEMO needs the line `'isDemo' => true,` added there by hand.
 ⚠️ A NEW installation is seeded with `isDemo = true`: remove it at go-live, before the first real invoice — an issued invoice is
 archived as it was printed, with the stamp.

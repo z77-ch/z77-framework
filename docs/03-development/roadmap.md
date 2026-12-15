@@ -42,6 +42,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-12-15 | 2.4.4 — backend look (owner): one title per fact and a capital first letter in every list (LIST-TITLE-001 — «Kunde», «Von», «Zeitpunkt», «Reihenfolge»); the action button left-aligned, area name, button, rail-top selection and menu on one line (ACTION-CELL-LEFT-001). Titles, texts and CSS only, no harness run; owed: the adapted checks, listing.md `## pending`. |
 | 2026-12-15 | 2.5.0 — sign-in log (owner): every sign-in, refusal and change of access of the backend, the members and the app in `logs/access*-YYYY-MM.jsonl`, 12 months, screen Stammdaten › System › Anmeldeprotokoll; alarm mails `accessAlarm` (many refusals, copied device) and `errorAlarm` (error 500), both without a recipient until one is named ([access-log.md](../topics/access-log.md)). 22 harnesses green; owed: both mails on a real host. |
 | 2026-12-15 | 2.6.0 — Service › Logs (owner): download the files in `logs/`, SUPER_USER only, without the raw statistics ([backend.md](../topics/backend.md) `LogFileController`); the upload hint no longer reads 20 MB as 2 MB. Four harnesses green. |
+| 2026-12-15 | 2.7.0 — demo installation (owner): `isDemo` in systemConfig, seeded true, missing = real ([bootstrap.md](../topics/bootstrap.md)); every PDF stamped «Demo» over its content ([pdf.md](../topics/pdf.md)), the QR-bill with a sample IBAN ([debtor.md](../topics/debtor.md)), «Demo» in the top bar. pdf 71/0, fresh-install-setup 25/0, module-debtor 835/0. |
 
 ## Open items — prioritized list
 
