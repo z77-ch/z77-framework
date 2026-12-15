@@ -14,6 +14,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-15
+
+The log files can be downloaded in the backend.
 **Upgrading from 2.5.0:** no migration. `composer install` / `update` adds the menu entry «Logs» at the end of Service; on a
 server in the release layout it has to be added there (INST-NAV-SHARED-001). A project with its own `backendConfig` adds
 `LogFileController` with `SUPER_USER` to the group `service`, else an ADMIN can open the page too.
