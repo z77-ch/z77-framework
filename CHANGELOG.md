@@ -14,6 +14,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.4.1] — 2026-12-15
+
+No text is set in capitals any more. **Upgrading from 2.4.0:** nothing to run — no migration, no
+config change. The stylesheets changed: the project's `composer install` / `update` copies them to
+`public/assets/`. A project that compiles its own stylesheet or overrides a template keeps its capitals
+until it changes them there.
+
 ### Changed
 
 - **all modules:** no text is set in capitals any more — block titles, labels, the environment
