@@ -18,7 +18,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 Who signed in, when and from where: a sign-in log for the backend, the member area and the app, and two alarm mails.
 **Upgrading from 2.4.4:** no migration. `composer install` / `update` adds the menu entry «Anmeldeprotokoll» at the
-end of Stammdaten › System by itself; unwanted, switch it inactive (deleted, the next run brings it back). A project with
+end of Stammdaten › System by itself; unwanted, switch it inactive (deleted, the next run brings it back). ⚠️ Not on a server
+in the release layout: `data/` is shared there and composer never runs, so the entry has to be added on the server, by hand
+under Stammdaten › Navigation or by a merge of the seeds (`docs/topics/installer.md` INST-NAV-SHARED-001). A project with
 its own `emailConfig` copies the entries `accessAlarm` and `errorAlarm` from the framework's file, else nobody can be named
 for the two alarm mails. A project with its own `memberConfig` or `apiConfig` copies the key `accessLogNames`, or declares
 it in `App/Config/accessLogNamesConfig.inc.php`; without it the list shows «Mitglied 17» instead of the name. The log holds
