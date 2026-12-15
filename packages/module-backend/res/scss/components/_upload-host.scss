@@ -59,15 +59,16 @@
     > .z77-upload__cell {
         width: 100%;
         height: 100%;
-        justify-content: center;
+        gap: .35rem;   // as `.be-btn` — glyph and word stand like in every other action cell
     }
+    .z77-upload__arrow { width: .875rem; }   // the 14px glyph box of the other buttons (ACTION-CELL-LEFT-001)
 }
 
 // On a phone the cell is a square at the right end of the band (SHELL-ACTION-STANDARD-001
 // part d): the shell hides `.be-btn__label` there, which this label carries, so what is
 // left is the ↑ — and that is the whole upload, reachable from the toolbar.
 @media (max-width: 767px) {
-    .be .be-shell-band__slot--1 > .z77-upload--cell > .z77-upload__cell { padding: 0; }
+    .be .be-shell-band__slot--1 > .z77-upload--cell > .z77-upload__cell { padding: 0; justify-content: center; }
     .be .z77-upload--cell .z77-upload__arrow { font-size: 1.15rem; }
     // While a run lasts the square carries its count («3 / 20», UPLOAD-DIALOG-001) instead of
     // the ↑ — the window with the rows may be closed, the count says the run goes on.

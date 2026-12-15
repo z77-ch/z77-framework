@@ -22,6 +22,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   order of the order statuses «Reihenfolge» (was «Sortierung»).
 - **backend lists:** every column title starts with a capital letter («Fällig», «Offen», «Bezahlt am»,
   «Nächste Stufe», «Deklariert»). Status values in a badge stay lower case.
+- **module-backend (left column):** the button of the action cell («Neuer Auftrag», «Journal verbuchen …»,
+  «Daten sichern», uploads, pickers) is left-aligned instead of centred; the area's name, the button,
+  «Dashboard», the fiscal-year and bank-account selection and the menu entries start on one line.
 
 ## [2.4.3] — 2026-12-15
 
