@@ -314,20 +314,19 @@ body.backend {
 }
 
 // Schwarz-Weiss only (owner 2026-11-27, VIEWTABS-SW-001): the active tab is a solid FILL, white on
-// black as the primary button (owner 2026-12-15, was «Fernblau»; `--be-active` / `--be-on-active`, declared in this palette's blocks only, tokens/_colors.scss) —
+// black as the primary button (owner 2026-12-15, was «Fernblau»; `--be-active` / `--be-on-active`,
+// declared in this palette's blocks only, tokens/_colors.scss) —
 // no underline, not grey: in this palette muted = text, so an underline in the black accent did not
 // set the active tab apart. The other palettes keep the underline. In the band the tabs are inset by
 // the slot's vertical padding, so the fill is a rounded block with air above and below, not a
 // band-high bar; every tab gets the inset (no jump when one becomes active) and loses the 2px line
-// slot. The first tab keeps its padding and takes it back as a negative margin: its TEXT stays on
-// the edge (EDGE-001), the fill bleeds into the slot's padding.
+// slot. The first tab keeps its padding: its FILL stands on the edge, flush with the cards below, the text
+// one padding further in, as in a card (EDGE-001, owner 2026-12-15; until then the text stood on the
+// edge and the fill bled out to the left).
 [data-be-palette="schwarzweiss"] {
     .be-viewtabs__tab { border-bottom: 0; border-radius: var(--radius-sm); }
     .be-shell-band__slot .be-viewtabs__tab { margin-block: var(--space-2); }
-    .be-shell-band__slot .be-viewtabs:first-child .be-viewtabs__tab:first-child {
-        padding-left: var(--space-3);
-        margin-left:  calc(-1 * var(--space-3));
-    }
+    .be-shell-band__slot .be-viewtabs:first-child .be-viewtabs__tab:first-child { padding-left: var(--space-3); }
     .be-viewtabs__tab.is-active {
         background: var(--be-active);
         color:      var(--be-on-active);

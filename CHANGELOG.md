@@ -20,7 +20,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   wechseln») in the same square as the help button beside it; its menu shows an icon per view and
   marks the current one with a ground and a check mark.
 - **module-backend (Schwarz-Weiss):** the active tab is white on black, like the primary button,
-  instead of blue. Dark mode and the other palettes are unchanged.
+  instead of blue, and the first tab's fill starts flush with the cards below. The other palettes
+  are unchanged.
 
 ## [2.4.1] — 2026-12-15
 

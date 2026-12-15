@@ -779,8 +779,8 @@ packages/module-backend/res/view/templates/
   `role="region"` with the former title as `aria-label`); the header without title lays itself out
   in `_list.scss`. The column magnifier is `opacity: 0` at rest (the journal list uses the same
   partial, so it follows). In Schwarz-Weiss the active view tab is a fill («Fernblau», black since 2026-12-15): the band's
-  tabs get `margin-block: var(--space-2)` and no 2px line in that palette, the first tab takes its
-  padding back as a negative margin (text on the edge, EDGE-001). **Not seen in a browser yet.**
+  tabs get `margin-block: var(--space-2)` and no 2px line in that palette, the first tab's
+  FILL stands on the edge, flush with the cards (owner 2026-12-15; before, its text did and the fill bled out). **Not seen in a browser yet.**
 - **STATUS-SIGNS-001** — added 2026-11-27 (design-lab handoff «Statuszeichen, Schritt 1», owner
   decisions the same day). A status is a sign before its word — badges, dashboard tile rows, flash
   messages, field / form / dialog errors; tokens, places and decisions in [status signs](#status-signs).
