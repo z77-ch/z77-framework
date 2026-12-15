@@ -483,11 +483,13 @@ check('L6 widths are the embedded font\'s, lineCount() counts the lines paragrap
 $pdf   = PdfDocument::create('missing')->withoutCompression()->addPage();
 $plain = $pdf->font('', 10)->text(20, 20, 'Müller 12 m²')->enc('Müller 12 m²');
 $bold  = $pdf->font('B', 10)->text(20, 30, 'Müller 12 m²')->enc('Müller 12 m²');
-$bytes = $pdf->output();
+$apart = abs($pdf->textWidth('ü') - $pdf->textWidth('ue'));
+$signs = $pdf->font('', 10)->enc('Šik ‰');
+$bytes = $pdf->output();   // closes the document: no font can be selected on it any more
 check('L7 a character the font lacks prints as its plain spelling, per font: «ü» stays in the text font and is «ue» in the strong one, «²» is «2» in both; measured as drawn',
     $plain === "M\xFCller 12 m2" && $bold === 'Mueller 12 m2' && str_contains($bytes, "(M\xFCller 12 m2)") && str_contains($bytes, '(Mueller 12 m2)')
-    && abs($pdf->font('B', 10)->textWidth('ü') - $pdf->textWidth('ue')) < 0.0001);
-check('L8 … an accented letter its base letter, a sign without any spelling «?»', $pdf->font('', 10)->enc('Šik ‰') === 'Sik ?');
+    && $apart < 0.0001);
+check('L8 … an accented letter its base letter, a sign without any spelling «?»', $signs === 'Sik ?');
 
 // The payment part: Helvetica for all of it, the project's font before, after and in the footer.
 $slip = static function (PdfDocument $pdf): void {
