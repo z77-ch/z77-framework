@@ -431,9 +431,20 @@
    it works without JavaScript and survives a reload. */
 a.be-list__col:hover { color: var(--be-text); }
 /* Only the ACTIVE sort shows its arrow (owner 2026-12-15, LIST-SORT-SIGN-001): every list has a
-   default sort, so one column carries it from the start; the other titles are plain words. */
-.be-list__col[data-sort="asc"]::after  { content: " ↑"; font-size: .9em; color: var(--be-accent); }
-.be-list__col[data-sort="desc"]::after { content: " ↓"; font-size: .9em; color: var(--be-accent); }
+   default sort, so one column carries it from the start; the other titles are plain words.
+   The arrow stands on the title's INNER side (LIST-ALIGN-001, owner 2026-12-15): after a
+   left-aligned title, before a right-aligned one — so the title always keeps the edge of its
+   cells. `:is()` covers both head shapes: the title IS the column (`.be-list__col`) or stands
+   in it (`.be-list__sort`). */
+:is(.be-list__col, .be-list__sort):is([data-sort="asc"], [data-sort="desc"])::after { font-size: .9em; color: var(--be-accent); }
+:is(.be-list__col, .be-list__sort)[data-sort="asc"]::after  { content: " ↑"; }
+:is(.be-list__col, .be-list__sort)[data-sort="desc"]::after { content: " ↓"; }
+:is(.be-list__col--num, .be-list__col--num .be-list__sort):is([data-sort="asc"], [data-sort="desc"]) {
+    &::after  { content: none; }
+    &::before { font-size: .9em; color: var(--be-accent); }
+}
+:is(.be-list__col--num, .be-list__col--num .be-list__sort)[data-sort="asc"]::before  { content: "↑ "; }
+:is(.be-list__col--num, .be-list__col--num .be-list__sort)[data-sort="desc"]::before { content: "↓ "; }
 
 /* ── Column search (`.be-list__find`, FIN-JOURNAL-CAPTURE-001) ──
  * A header cell that sorts AND searches: the title is the sort link
@@ -466,8 +477,6 @@ a.be-list__col:hover { color: var(--be-text); }
 .be-list__find.be-list__col--num { justify-content: flex-end; }
 .be-list__sort { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .be-list__sort:hover { color: var(--be-text); }
-.be-list__sort[data-sort="asc"]::after  { content: " ↑"; font-size: .9em; color: var(--be-accent); }
-.be-list__sort[data-sort="desc"]::after { content: " ↓"; font-size: .9em; color: var(--be-accent); }
 .be-list__find-icon {
     display:     inline-flex;
     flex:        none;

@@ -288,6 +288,12 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   shows its value after the title (a filter is never hidden), and a click on the value opens it
   again. Only a column whose cells do something else on a click (the customer picker's «Name») keeps
   a magnifier in its head.
+- **Left or right — by what the column holds** (owner 2026-12-15, LIST-ALIGN-001). RIGHT: amounts,
+  counts, rates and running numbers (entry, invoice, order, customer). LEFT: everything else — text,
+  dates, status, and identifiers even when they are digits (account, article number, IBAN, UID, VAT
+  code). Title and cells always share the side. The sort arrow stands on the inner side: RIGHT of a
+  left-aligned title («Datum ↓»), LEFT of a right-aligned one («↓ Nr.») — the title keeps the edge of
+  its cells.
 - A log or history is its **own navigation entry** (read-only list), not a toggle on another list
   («Änderungsprotokoll», not «gelöschte zeigen»).
 - A form's save is in the action cell, never at the end of the body.

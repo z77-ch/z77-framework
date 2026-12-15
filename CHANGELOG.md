@@ -22,6 +22,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   while a search is active; an unreadable search value is shown in red with a wavy line. The window
   «Kunde wählen» keeps the magnifier at «Name», because a click on a name takes the customer. The
   help texts say so.
+- **backend lists:** the sort arrow stands right of a left-aligned column title and left of a
+  right-aligned one («↓ Nr.»), so a title keeps the edge of its cells.
 - **kernel (list head):** `partials/listHead` takes the optional `shownFinds` — the search keys whose
   head keeps the magnifier, for a column whose cells cannot open the search.
 
