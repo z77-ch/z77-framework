@@ -12,6 +12,7 @@
  * @var array<string, \Z77\Module\Debtor\Entities\AddressSnapshot|null> $cases  choice → its address (null = none);
  *                                              the lines, then e-mail · phone small (2026-10-22, not on the PDF)
  * @var string                      $selected
+ * @var bool                        $chosen    a customer is chosen — without one the billing card asks for it
  * @var bool                        $adjusted  the stored snapshot («keep») is none of the customer's addresses
  * @var string                      $fields    the «angepasst» fields (HTML) — '' while the card is not adjusted
  */
@@ -25,7 +26,7 @@ use Z77\Module\Order\Ui\OrderForm;
         <?php if ($value === OrderForm::ADDRESS_CUSTOM): ?>
         <?= raw($fields) ?>
         <?php elseif ($lines === []): ?>
-        <div class="be-form__fact"><?= e(OrderForm::ADDRESS_NONE[$field] ?? '') ?></div>
+        <div class="be-form__fact"><?= e($field === 'bill' && !$chosen ? OrderForm::ADDRESS_NO_CUSTOMER : (OrderForm::ADDRESS_NONE[$field] ?? '')) ?></div>
         <?php else: ?>
         <?php if ($adjusted && $value === OrderForm::SHIP_KEEP): ?><div><span class="badge badge--warning">angepasst</span></div><?php endif; ?>
         <div class="be-form__address"><?php foreach ($lines as $line): ?><div><?= e($line) ?></div><?php endforeach; ?></div>

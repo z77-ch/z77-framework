@@ -61,6 +61,9 @@ final class OrderForm
         'ship' => 'Lieferung an die Rechnungsadresse.',
     ];
 
+    /** The billing card before a customer is chosen — nothing is missing yet (owner 2026-12-15). */
+    public const ADDRESS_NO_CUSTOMER = 'Zuerst einen Kunden wählen.';
+
     /** The snapshot's fields in `AddressSnapshot`'s constructor order (the posted names after the prefix; e-mail and phone 2026-10-22). */
     /** The snapshot's constructor order — `customAddress()` spreads the values into it. */
     private const ADDRESS_FIELDS = ['salutation', 'title', 'first_name', 'name', 'address_row', 'street', 'house_no', 'zip', 'city', 'country', 'email', 'phone', 'letter_salutation'];

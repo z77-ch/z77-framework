@@ -739,6 +739,7 @@ trait OrderControllerTrait
             $cases = $renderer->partial('Backend/OrderController/_addressCases', [
                 'field'    => $field,
                 'cases'    => $this->orderAddressCases($field, (string) $contact->getId(), null, null),
+                'chosen'   => true,
                 'selected' => '',
                 'adjusted' => false,
                 'fields'   => '',

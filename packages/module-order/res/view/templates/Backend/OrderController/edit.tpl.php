@@ -348,6 +348,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                     <?= $this->partial('Backend/OrderController/_addressCases', [
                         'field'    => $field,
                         'cases'    => $cases,
+                        'chosen'   => ctype_digit($form->header('contact')),
                         'selected' => $form->header($field),
                         'adjusted' => $adjusted,
                         'fields'   => $form->header($field) === OrderForm::ADDRESS_CUSTOM ? $addressFields($field) : '',
