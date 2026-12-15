@@ -117,7 +117,7 @@ often?* That is the action cell. The target table of the existing areas is in
 | Confirm | `be-btn--confirm` (green) — something is written | for navigation or «open» |
 | Secondary | `be-btn--ghost` (surface + border): Drucken, Neuer Ordner | bare text buttons |
 | Danger | `be-btn--danger`, red border, label ends with «…» (a confirmation follows) | filled red |
-| Tabs | `.be-viewtabs` — text with accent underline: language, mode, view; in the Schwarz-Weiss palette the active tab is a «Fernblau» fill instead (owner 2026-11-27, VIEWTABS-SW-001) | boxes or pills |
+| Tabs | `.be-viewtabs` — text with accent underline: language, mode, view; in the Schwarz-Weiss palette the active tab is a black fill with white text instead, as the primary button (owner 2026-12-15, VIEWTABS-SW-001) | boxes or pills |
 | On/off | `be-switch` — the ONLY on/off form; a switch for a CSS reveal is a `<label for>` of the checkbox (`.be-switch--for`). Track and label on ONE line, track left, also in a form; only in a one-line form row (`.be-form__row`, the journal's «MwSt») the label is the caption above (owner 2026-12-07, SWITCH-FIELD-001). On / off reads WITHOUT colour: ON = filled dark track, knob right, a ✓; OFF = light outlined track, knob left, empty; an inactive list row's text is muted (owner 2026-12-08, SWITCH-NOCOLOR-001) | checkbox links, text toggles; a track above or below its label; on / off told by colour alone |
 | Area choice | the rail-top select (`railSelect`) — a floating tinted card | a dropdown in the toolbar |
 | List filter over a long tree | the tree picker in the toolbar (`Z77\Shared` `partials/treePicker`) — a field with the chosen path, search over all levels, one level at a time | the rail-top select (it is not an area choice) |

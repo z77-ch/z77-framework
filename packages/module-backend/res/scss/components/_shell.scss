@@ -313,8 +313,8 @@ body.backend {
     border-bottom-color: var(--be-accent);
 }
 
-// Schwarz-Weiss only (owner 2026-11-27, VIEWTABS-SW-001): the active tab is a solid FILL in «Fernblau»
-// (`--be-active` / `--be-on-active`, declared in this palette's blocks only, tokens/_colors.scss) —
+// Schwarz-Weiss only (owner 2026-11-27, VIEWTABS-SW-001): the active tab is a solid FILL, white on
+// black as the primary button (owner 2026-12-15, was «Fernblau»; `--be-active` / `--be-on-active`, declared in this palette's blocks only, tokens/_colors.scss) —
 // no underline, not grey: in this palette muted = text, so an underline in the black accent did not
 // set the active tab apart. The other palettes keep the underline. In the band the tabs are inset by
 // the slot's vertical padding, so the fill is a rounded block with air above and below, not a

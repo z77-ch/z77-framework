@@ -320,8 +320,8 @@
      the formula (toward the text) would lift it. Light keeps the derived values.
    --be-line-strong derives to black / white by itself.
    --be-active / --be-on-active (owner 2026-11-27, VIEWTABS-SW-001): the fill and ink of the ACTIVE
-   view tab — «Fernblau» with white ink in light, white with black ink in dark (the design lab's
-   tokens). Declared in this palette only; used only by palette-scoped rules (`_shell.scss`,
+   view tab — black with white ink in light, white with black ink in dark, as the primary button
+   (owner 2026-12-15; was «Fernblau» #4d6f8f). Declared in this palette only; used only by palette-scoped rules (`_shell.scss`,
    `_radiotabs.scss`), the other palettes keep the underline and never read them. */
 [data-be-palette="schwarzweiss"] {
     --be-bg:          #e4e4e3;
@@ -339,7 +339,7 @@
     --be-warn:        #000000;
     --be-confirm:     #1a7f4b;
     --be-confirm-ink: #1a7f4b;
-    --be-active:      #4d6f8f;
+    --be-active:      #000000;
     --be-on-active:   #ffffff;
 }
 [data-be-palette="schwarzweiss"][data-be-theme="dark"] {
