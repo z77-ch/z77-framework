@@ -41,7 +41,7 @@ html:has(.fe-nav-toggle:checked) {
 
 .fe-nav-overlay__link--active { text-decoration: underline; text-underline-offset: 6px; }
 
-/* Language switch inside the overlay — a horizontal row of uppercase codes,
+/* Language switch inside the overlay — a horizontal row of names,
    separated from the main nav list by a top divider. */
 .fe-nav-overlay__list--lang {
     flex-direction: row;
@@ -52,6 +52,4 @@ html:has(.fe-nav-toggle:checked) {
 
 .fe-nav-overlay__link--lang {
     font-size:      var(--fe-fs-lg);
-    text-transform: uppercase;
-    letter-spacing: var(--fe-track-wide);
 }

@@ -21,8 +21,6 @@
 .be-lang-switch__label {
     font-size:      var(--font-size-md);
     font-weight:    600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color:          var(--be-accent);
 }
 
@@ -43,8 +41,6 @@
     padding:        var(--space-1) var(--space-3);
     font-size:      var(--font-size-md);
     font-weight:    600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
     color:          var(--be-muted);
     background:     var(--be-surface);
     border:         1px solid var(--be-line);

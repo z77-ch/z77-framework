@@ -40,8 +40,6 @@
 .ce-block__type {
     font-size: .72rem;
     font-weight: 600;
-    letter-spacing: .03em;
-    text-transform: uppercase;
     color: var(--be-muted, #64748b);
 }
 .ce-block__tools { display: flex; gap: .2rem; }

@@ -6,11 +6,9 @@
 }
 
 .fe-hero__eyebrow {
-    font-size:      var(--fe-fs-xs);
+    font-size:      var(--fe-fs-sm);
     font-weight:    var(--fe-fw-medium);
     color:          var(--fe-muted);
-    text-transform: uppercase;
-    letter-spacing: var(--fe-track-wide);
     margin-bottom:  var(--fe-space-5);
 }
 

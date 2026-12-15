@@ -180,7 +180,7 @@
 }
 .za-input:focus { outline: none; border-color: var(--za-accent); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15); }
 .za-amount { font-size: 24px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.za-code { font-size: 22px; font-weight: 600; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
+.za-code { font-size: 22px; font-weight: 600; letter-spacing: 0.12em; text-align: center; }
 .za-error { margin: 0; color: var(--za-error); font-size: 13px; }
 
 .za-primary, .za-secondary {

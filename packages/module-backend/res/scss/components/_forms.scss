@@ -162,21 +162,18 @@
 
 /* ── Section heading inside modal forms ─────────────────────────────────── */
 /* The block title of the order-window draft (ADR-051 addendum 2026-10-17) — the same look as
-   `.be-list__section-title`: small, uppercase, letter-spaced, bold, in the accent. A `<small>`
+   `.be-list__section-title`: bold, in the accent, in normal
+   case (no capitals, ADR-051 addendum 2026-12-15). A `<small>`
    in it is a plain muted remark. */
 .be-form__section {
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: .09em;
     color:          var(--be-accent);
     margin:         1rem 0 .5rem;
 }
 .be-form__section small {
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-normal);
-    text-transform: none;
-    letter-spacing: 0;
     color:          var(--be-muted);
 }
 
@@ -603,8 +600,6 @@ select.be-input option {
 .be-form__card .be-form__card-label {
     font-size:      var(--font-size-md);
     font-weight:    var(--font-weight-semibold);
-    letter-spacing: .06em;
-    text-transform: uppercase;
     color:          var(--be-muted);
 }
 .be-form__address > :first-child { font-weight: var(--font-weight-semibold); }
@@ -679,7 +674,7 @@ a.be-status-field:hover,
 .be-status-field:focus-within { border-color: var(--be-accent); }
 .be-status-field[aria-invalid="true"],
 .be-status-field:has(select[aria-invalid="true"]) { border-color: var(--be-danger); }
-.be-status-field__label { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); letter-spacing: .06em; text-transform: uppercase; color: var(--be-muted); }
+.be-status-field__label { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--be-muted); }
 .be-status-field__dot   { width: .5rem; height: .5rem; border-radius: 50%; background: var(--be-status-tone); flex: none; }
 .be-status-field__name,
 .be-status-field select { font-weight: var(--font-weight-semibold); }

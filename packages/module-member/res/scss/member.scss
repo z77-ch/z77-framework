@@ -873,9 +873,7 @@ button.me-account__row {
     &__head {
         margin: 1rem 0 0.25rem;
         padding: 0 0.5rem;
-        font-size: 0.6875rem;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+        font-size: 0.75rem;
         color: var(--rail-2, #{$fb-text-2});
 
         // The first group sits at the top of the column, where a row would.

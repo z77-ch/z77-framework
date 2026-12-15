@@ -348,8 +348,7 @@ shipped block; every token it reads exists:
 ```scss
 // override/z77/module/frontend/res/scss/components/_teaser.scss (pattern example)
 .fe-teaser            { padding: var(--fe-space-6) 0; border-top: 1px solid var(--fe-line); }
-.fe-teaser__eyebrow   { font-size: var(--fe-fs-xs); color: var(--fe-muted);
-                        text-transform: uppercase; letter-spacing: var(--fe-track-wide); }
+.fe-teaser__eyebrow   { font-size: var(--fe-fs-sm); color: var(--fe-muted); }
 .fe-teaser__title     { font-size: var(--fe-fs-h3); font-weight: var(--fe-fw-bold);
                         line-height: var(--fe-lh-snug); }
 .fe-teaser--dark      { background: var(--fe-bg-dark); color: var(--fe-on-dark-text); }
@@ -414,6 +413,7 @@ by `--fe-topbar-height`. A project's own sticky or fixed element takes its layer
 
 ### Never
 
+- Set text in capitals (`text-transform: uppercase`, or a word typed in capitals) — it is hard to read; abbreviations and codes (MWST, IBAN, DE) stay (owner 2026-12-15, [ADR-051 addendum](../02-decisions/adr-051-backend-cards-on-ground.md))
 - Declare design tokens on `:root` — they belong on the viewArea wrapper (only `@font-face` / `color-scheme` stay global, ADR-018)
 - Hardcode color values (`#333`, `rgba(...)`) outside of `tokens/_colors.scss`
 - Use `!important` — if needed, the specificity is wrong

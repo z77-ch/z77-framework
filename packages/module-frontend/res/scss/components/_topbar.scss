@@ -71,7 +71,7 @@
     border-color: var(--fe-text);
 }
 
-/* Language switch — a compact, uppercase group set apart from the main nav
+/* Language switch — a compact group set apart from the main nav
    by a left divider. Carries fe-topbar__nav, so it shows/hides with the nav
    per breakpoint (mobile/tablet route the switch into the overlay instead). */
 .fe-topbar__nav--lang {
@@ -81,9 +81,7 @@
 }
 
 .fe-topbar__link--lang {
-    font-size:      var(--fe-fs-xs);
-    text-transform: uppercase;
-    letter-spacing: var(--fe-track-wide);
+    font-size:      var(--fe-fs-sm);
 }
 
 /* Hidden checkbox — drives overlay open/close via :has() / sibling selectors.

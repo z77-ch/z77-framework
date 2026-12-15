@@ -12,7 +12,7 @@
  * nothing else is printed there, the footer included).
  *
  * A DRAFT (`invoicing`, no number yet) prints as a PREVIEW (owner
- * 2026-10-10): every page carries a large light diagonal «VORSCHAU» behind
+ * 2026-10-10): every page carries a large light diagonal «Vorschau» behind
  * the content and a red line at the top, the title has no number, and instead
  * of the payment part a short note says it follows with «Fakturieren» (ADR-054;
  * the booking print until 2026-10-23). An issued document prints its number, its
@@ -61,8 +61,8 @@ $pdf->onPageStart(static function ($pdf) use ($name, $left, $right, $width, $pre
         // Drawn FIRST on every page (the page-start hook runs before any content), so the content
         // lies on top of the light watermark — diagonal across the page centre, 45° bottom-left to
         // top-right (owner 2026-10-13).
-        $pdf->font('B', 110)->textColor(228)->rotatedText($pdf->pageWidth() / 2, $pdf->pageHeight() / 2, 'VORSCHAU', 45)->textColor(0);
-        $pdf->font('B', 8)->textColor(180, 0, 0)->text($left, 6, 'VORSCHAU — kein gültiges Dokument: ohne Belegnummer und ohne Zahlteil. Beides kommt mit dem Fakturieren.', 'C', $width)->textColor(0);
+        $pdf->font('B', 110)->textColor(228)->rotatedText($pdf->pageWidth() / 2, $pdf->pageHeight() / 2, 'Vorschau', 45)->textColor(0);
+        $pdf->font('B', 8)->textColor(180, 0, 0)->text($left, 6, 'Vorschau — kein gültiges Dokument: ohne Belegnummer und ohne Zahlteil. Beides kommt mit dem Fakturieren.', 'C', $width)->textColor(0);
     }
     if ($pdf->sectionPageNo() > 1) {
         $pdf->font('', 8)->textColor(110)->text($left, 12, $name . '  ·  Seite ' . $pdf->sectionPageNo() . ' von ' . $pdf->sectionPageCount())->textColor(0);

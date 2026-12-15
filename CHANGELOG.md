@@ -14,6 +14,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **all modules:** no text is set in capitals any more — block titles, labels, the environment
+  pill, table heads, the Drive's badges, the frontend's eyebrows, form labels and language links, the
+  member area's rail headings, the statistics report. Small labels went up one size. Abbreviations and codes
+  (MWST, IBAN, DE) stay. A project with its own stylesheet keeps its own look (ADR-051 addendum).
+- **module-debtor (PDF):** the watermark and the note of an invoice preview read «Vorschau»
+  instead of «VORSCHAU».
+
 ## [2.4.0] — 2026-12-15
 
 A project sets its PDFs in its own fonts. **Upgrading from 2.3.2:** nothing to run — no migration,

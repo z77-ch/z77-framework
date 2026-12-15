@@ -30,7 +30,7 @@ $dev   = $overlayDev ?? null;    // admins, only under DEBUG (controller-gated)
             <span class="z77-admin-overlay__avatar"><?= e($overlayUser['initials']) ?></span>
             <span class="z77-admin-overlay__id-text">
                 <span class="z77-admin-overlay__name"><?= e($overlayUser['name']) ?></span>
-                <span class="z77-admin-overlay__role"><?= e($overlayUser['role']) ?></span>
+                <span class="z77-admin-overlay__role"><?= e(ucfirst($overlayUser['role'])) ?></span>
             </span>
         </div>
 

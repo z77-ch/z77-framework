@@ -856,7 +856,7 @@ trait OrderControllerTrait
 
     /**
      * «Rechnungsvorschau» (plan §10) — the invoice the booking print would issue TODAY, from debtor's
-     * `preview()` drawn with debtor's PREVIEW layout («VORSCHAU», no number, no payment part). No
+     * `preview()` drawn with debtor's PREVIEW layout («Vorschau», no number, no payment part). No
      * side effect.
      */
     protected function invoicePreviewAction(): BytesResponse|HtmlResponse|RedirectResponse

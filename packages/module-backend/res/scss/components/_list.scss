@@ -124,22 +124,18 @@
     padding:       0 0 .5rem;
     margin-bottom: .25rem;
 }
-/* The draft's block title: small, uppercase, letter-spaced, bold, in the accent. A `<small>` in
-   it is a plain muted remark («· Geschäftsjahr 2026»). */
+/* The block title: bold, in the accent, in normal case — capitals are hard to read (ADR-051
+   addendum 2026-12-15). A `<small>` in it is a plain muted remark («· Geschäftsjahr 2026»). */
 .be-list__section-title {
     flex:           1;
     margin:         0;
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: .09em;
     color:          var(--be-accent);
 }
 .be-list__section-title small {
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-normal);
-    text-transform: none;
-    letter-spacing: 0;
     color:          var(--be-muted);
 }
 .be-list__section-badge {
@@ -292,8 +288,6 @@
     margin:         0;
     font-size:      var(--font-size-md);
     font-weight:    var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: .07em;
     color:          var(--be-muted);
     font-family:    var(--font-family-mono);
 }
@@ -507,12 +501,10 @@ a.be-list__col:hover { color: var(--be-text); }
     text-overflow:  ellipsis;
     font-size:      var(--font-size-sm);
     font-weight:    400;
-    text-transform: none;
-    letter-spacing: normal;
     color:          var(--be-accent);
 }
 /* The pop-up: a small panel in the top layer, centred on the screen by the browser's popover
-   defaults (inset 0, margin auto), a little higher. Its text is not the header's caps. */
+   defaults (inset 0, margin auto), a little higher. */
 .be-list__find-pop {
     width:          min(22rem, calc(100vw - 2rem));
     margin:         18vh auto auto;
@@ -523,8 +515,6 @@ a.be-list__col:hover { color: var(--be-text); }
     color:          var(--be-text);
     box-shadow:     var(--shadow-lg);
     text-align:     left;
-    text-transform: none;
-    letter-spacing: normal;
     font-weight:    400;
 }
 .be-list__find-pop::backdrop { background: rgb(0 0 0 / .15); }
@@ -594,8 +584,6 @@ a.be-list__col:hover { color: var(--be-text); }
     color:          var(--be-text);
     box-shadow:     var(--shadow-lg);
     text-align:     left;
-    text-transform: none;
-    letter-spacing: normal;
     font-weight:    400;
 }
 .be-list__columns-pop::backdrop { background: rgb(0 0 0 / .15); }
@@ -741,7 +729,7 @@ label.be-list__cell { cursor: pointer; }
 /* ── Hierarchy by weight, not by indent (owner 2026-10-10, the balance sheet) ──
  * A statement's depth is already in the account number (1 → 10 → 100 → 1020); an indent said
  * it a second time and made the block restless. Three weight steps are what the eye tells
- * apart: class (`--l0`) bold and one size up with the head's letter-spacing, main group
+ * apart: class (`--l0`) bold and slightly letter-spaced, main group
  * (`--l1`) bold, group (`--l2`) semibold; an account row is plain. A total is bold with a
  * rule above it, on the same edge as everything else. */
 .be-list__row--group .be-list__cell { color: var(--be-text); }
@@ -1123,8 +1111,6 @@ label.be-list__cell { cursor: pointer; }
     color:          var(--be-accent);
     font-size:      var(--font-size-md);
     font-weight:    var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: .04em;
 }
 
 /* ── Print ──

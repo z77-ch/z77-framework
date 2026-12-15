@@ -36,9 +36,7 @@
 
 .fe-form__row label,
 .fe-form__row legend {
-    font-size:      var(--fe-fs-xs);
-    text-transform: uppercase;
-    letter-spacing: var(--fe-track-wide);
+    font-size:      var(--fe-fs-sm);
     color:          var(--fe-muted);
     padding:        0;
 }
@@ -66,8 +64,6 @@
     display:        flex;
     gap:            var(--fe-space-3);
     align-items:    center;
-    text-transform: none;
-    letter-spacing: normal;
     font-size:      var(--fe-fs-md);
     color:          var(--fe-text);
 }

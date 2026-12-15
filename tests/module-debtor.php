@@ -2793,8 +2793,8 @@ $journalPv    = $journalCount();
 $rangesPv     = $db->fetchAllKeyValue("SELECT name, last_number FROM number_range WHERE name LIKE 'document.%'");
 $pvPdf        = \Z77\Module\Debtor\Pdf\InvoicePdf::of($readInvoice($previewDraft->getId()), $wireDi())->withoutCompression();
 $pvBin        = $pvPdf->output();
-check('P3E1 the PDF of a DRAFT is a PREVIEW: watermark «VORSCHAU» and the red top line, the title «Rechnung — Vorschau» without a number, NO payment part (no receipt, no QR) but the note that it follows with «Fakturieren»',
-    str_starts_with($pvBin, '%PDF-') && str_contains($pvBin, '(VORSCHAU)') && str_contains($pvBin, 'kein g') && str_contains($pvBin, 'Fakturieren')
+check('P3E1 the PDF of a DRAFT is a PREVIEW: watermark «Vorschau» and the red top line, the title «Rechnung — Vorschau» without a number, NO payment part (no receipt, no QR) but the note that it follows with «Fakturieren»',
+    str_starts_with($pvBin, '%PDF-') && str_contains($pvBin, '(Vorschau)') && str_contains($pvBin, 'kein g') && str_contains($pvBin, 'Fakturieren')
     && str_contains($pvBin, '(Zahlteil folgt mit dem Fakturieren.)') && !str_contains($pvBin, 'Buchungsdruck') && !str_contains($pvBin, '(Empfangsschein)') && !str_contains($pvBin, '(Vor der Einzahlung abzutrennen)')
     && str_contains($pvBin, '(Rechnung ' . $pdfDoc->enc('—') . ' Vorschau)') && preg_match('/\(Rechnung 26\d{6}\)/', $pvBin) === 0);
 $useRequest(['id' => $previewDraft->getId()]);

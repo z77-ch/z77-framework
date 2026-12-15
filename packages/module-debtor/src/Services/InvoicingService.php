@@ -503,7 +503,7 @@ final class InvoicingService
      * into a TRANSIENT `Invoice` in state `invoicing`: never persisted, no id, no number,
      * nothing locked, nothing written. The ONE computation a source uses for its totals and
      * its preview PDF (plan D11): `Pdf\InvoicePdf::render()` draws it with the existing
-     * PREVIEW layout (watermark «VORSCHAU», no number, no payment part).
+     * PREVIEW layout (watermark «Vorschau», no number, no payment part).
      *
      * $openProfile composes a contact WITHOUT a debtor profile against the unsaved profile with
      * the default terms ({@see profileToOpen()}) — the booking-print preview of an OLD order whose

@@ -307,7 +307,7 @@ trait InvoiceControllerTrait
 
     /**
      * The document as PDF, inline. A DRAFT renders as a PREVIEW (owner 2026-10-10): watermarked
-     * «VORSCHAU», without a number and without the payment part — any number of times, without a
+     * «Vorschau», without a number and without the payment part — any number of times, without a
      * side effect; it changes with a re-issue. An ISSUED document is its ARCHIVED file (ADR-054
      * decision 25, owner 2026-10-23 — `InvoiceArchive::pdf()`, the file «Fakturieren» stored,
      * SHA-256 checked, never re-rendered); a missing or altered file goes back to the mask with

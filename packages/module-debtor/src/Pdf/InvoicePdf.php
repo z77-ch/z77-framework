@@ -39,7 +39,7 @@ use Z77\Shared\Pdf\PdfDocument;
  *
  * A DRAFT (`invoicing`) renders as a PREVIEW (owner 2026-10-10: «a printed
  * invoice with a number IS a document»): the same layout, watermarked
- * «VORSCHAU», without a number and without the payment part — it has
+ * «Vorschau», without a number and without the payment part — it has
  * neither before the booking print. Rendering it has no side effect. A
  * booked document renders the real PDF with number and QR-bill, any time,
  * identical each time.

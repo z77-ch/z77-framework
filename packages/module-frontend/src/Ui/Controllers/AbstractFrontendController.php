@@ -68,7 +68,7 @@ abstract class AbstractFrontendController extends AbstractBaseController
                 'initials' => mb_strtoupper(mb_substr($user->getUserName(), 0, 2)),
                 'name'     => $user->getUserName(),
                 'role'     => $user->getHighestRole(),
-                'rail'     => $isAdmin ? 'admin' : 'redaktion',
+                'rail'     => $isAdmin ? 'Admin' : 'Redaktion',
             ];
             $context['viewAreas'] = $nav->getViewAreas(
                 fn(Navigation $entry): bool => NavigationService::entryAllowedIn(

@@ -84,8 +84,6 @@
     color:          var(--be-muted);
     font-size:      var(--font-size-xs);
     font-weight:    var(--font-weight-semibold);
-    letter-spacing: .04em;
-    text-transform: uppercase;
 }
 // The edit window opens from the help window, which stands ABOVE the windows layer (260 over
 // 250, read beside a form). While the addition editor is open the layer comes to the front,

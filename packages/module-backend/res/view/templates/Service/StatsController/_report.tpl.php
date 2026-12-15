@@ -35,7 +35,7 @@ $daysCount = count($days);
     .z77-report__head h1 { font-size:22px; margin:0 0 2px; color:var(--r-ink); }
     .z77-report__head p { margin:0; color:var(--r-muted); font-size:14px; }
     .z77-report__meta { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; color:var(--r-muted); margin:10px 0 24px; }
-    .z77-report h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; margin:30px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--r-line); color:var(--r-ink); }
+    .z77-report h2 { font-size:16px; margin:30px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--r-line); color:var(--r-ink); }
     .z77-report__kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
     .z77-report__kpi { background:var(--r-panel); border-radius:8px; padding:14px 16px; }
     .z77-report__kpi .l { font-size:12px; color:var(--r-muted); }
@@ -45,7 +45,7 @@ $daysCount = count($days);
     .z77-report__kpi .d.down { color:#c0392b; }
     .z77-report table { width:100%; border-collapse:collapse; font-size:14px; }
     .z77-report th, .z77-report td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--r-line); vertical-align:baseline; color:var(--r-ink); background:none; }
-    .z77-report th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--r-muted); font-weight:600; }
+    .z77-report th { font-size:13px; color:var(--r-muted); font-weight:600; }
     .z77-report thead { display:table-header-group; }
     .z77-report .num { text-align:right; white-space:nowrap; }
     .z77-report .bar { width:35%; padding-right:0; }

@@ -21,7 +21,7 @@ $when  = static function (?string $iso): string {
 
     <?php if ($blockedBroken): ?>
         <div class="be-modal__alert be-modal__alert--error">
-            <strong>Sperrliste unlesbar — die Regel ist derzeit AUS.</strong><br>
+            <strong>Sperrliste unlesbar — die Regel ist derzeit aus.</strong><br>
             Die Datei <code>data/framework/forms/blocked-countries.json</code>
             kann nicht gelesen werden. Die Formulare laufen weiter (die Regel
             fällt offen aus), aber kein Land wird gesperrt, bis die Datei

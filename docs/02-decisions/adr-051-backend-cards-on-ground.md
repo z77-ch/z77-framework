@@ -97,3 +97,16 @@ draft's look itself is wanted, not its layout on today's tokens. Decided (owner 
 5. Open from the first board (2026-10-17): in Citrus, Lagune and Sonne light the card
    (`--be-surface2`, tinted) barely differs from the ground; Citrus and Sonne accents carry white
    text poorly. Owner to decide after seeing Salbei built.
+
+## Addendum 2026-12-15 — no capitals (owner, after the designer's remark)
+
+Text set in capitals is hard to read. Replaces «uppercase, letter-spaced» in decision 3 of the
+addendum 2026-10-17, and applies to EVERY module, not only the backend:
+
+1. No label, title, tab, pill or watermark is set in capitals — neither by `text-transform`
+   nor by writing the word in capitals. The letter-spacing that went with the capitals is gone too.
+2. A block title stays bold and in the accent; weight and colour carry the hierarchy.
+3. Where the capitals excused a smaller size (the environment pill, the frontend's eyebrows and
+   form labels, the admin overlay), the size went up one step.
+4. Unchanged: abbreviations and codes that ARE written in capitals — MWST, IBAN, QR, PDF, CHF,
+   the language tag DE / FR, a person's initials.

@@ -51,8 +51,6 @@
         text-orientation: mixed;
         padding:         10px 0;
         font-size:       11px;
-        letter-spacing:  0.14em;
-        text-transform:  uppercase;
         color:           var(--ao-muted);
         border-right:    1px solid var(--ao-line);
         user-select:     none;
@@ -84,10 +82,10 @@
     }
     &__id-text { display: flex; flex-direction: column; min-width: 0; }
     &__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    &__role { color: var(--ao-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    &__role { color: var(--ao-muted); font-size: 12px; }
 
     &__section { margin-bottom: 10px; }
-    &__label   { color: var(--ao-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 5px; }
+    &__label   { color: var(--ao-muted); font-size: 12px; margin: 0 0 5px; }
 
     &__env {
         display:       flex;
