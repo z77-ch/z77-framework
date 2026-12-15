@@ -14,6 +14,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.4.3] — 2026-12-15
+
+Quieter column heads in every backend list, and the same title for the same number everywhere.
+**Upgrading from 2.4.2:** nothing to run — no migration, no config change; `composer install` /
+`update` copies the new stylesheet. Stored column choices stay valid. A project with its own override
+of module-order's `OrderController/edit` passes the new `chosen` to `_addressCases`; a project list
+whose cells are no `<label for>` of their column's search names that column in `shownFinds`, otherwise
+its search can only be reached with the keyboard.
+
 ### Changed
 
 - **backend lists:** a column head shows no magnifier and no ↕ any more; only the column the list is
