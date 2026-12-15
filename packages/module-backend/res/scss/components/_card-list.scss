@@ -25,6 +25,7 @@
 .be-cards__finds {
     .be-list__find-value { display: none; }
 
+    // Here the button stands in no head, so it shows itself while it holds the keyboard focus.
     .be-list__find-icon:not(:focus-visible) {
         position:  absolute;
         width:     1px;

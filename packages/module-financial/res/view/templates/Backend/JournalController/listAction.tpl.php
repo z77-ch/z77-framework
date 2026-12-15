@@ -5,7 +5,7 @@
  * first, paged by server links, searchable per column in the database:
  *
  *   - every header cell of a searchable column is a `.be-list__find`: the title
- *     sorts (a link, `?sort=` / `?dir=`), the magnifier beside it opens the
+ *     sorts (a link, `?sort=` / `?dir=`), a click on a cell opens the
  *     column's search pop-up (the kernel's `partials/listFindPop`, the HTML
  *     popover — no JavaScript). All fields belong to the GET form `#journal-find`;
  *     Enter searches, over one fiscal year or — «Alle Jahre», the last entry

@@ -3,7 +3,7 @@
  * Journal report (plan §5.5): the entries of the range, each with its lines — the journal on
  * the screen (paper is the PDF: what the list shows — search and sort —, not paged; owner
  * 2026-10-16). «Zurücksetzen» before the title drops the search and the sort. A STANDARD LIST since 2026-10-15
- * (`Ui\JournalReportListing`, listing.md): the column titles sort, the magnifiers search in the
+ * (`Ui\JournalReportListing`, listing.md): the column titles sort, a click on a cell searches its column in the
  * database within the range, the list is a fetch region (sort, page and search reload only it;
  * the range form above keeps what is typed). One page of `LedgerReports::JOURNAL_PAGE_SIZE`
  * entries; count, Σ Soll and Σ Haben (each its own SQL sum) cover every entry the search finds
@@ -69,7 +69,8 @@ $pdfQuery = $rangeQuery + $listQuery;
                         <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($inputFor('f_date')) ?>"><strong><?= e($entry->getDate()->format('d.m.Y')) ?></strong></label>
                         <?php endif; ?>
-                        <span class="be-list__cell be-list__cell--num be-list__cell--mono"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $entry->getId()) ?>"><?= $entry->getNumber() ?></a></span>
+                        <?php /* The number leads to the entry; beside it the cell opens the column's search. */ ?>
+                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $entry->getId()) ?>"><?= $entry->getNumber() ?></a></label>
                         <?php if ($definition->shows('f_account')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <label class="be-list__cell be-list__cell--wrap" for="<?= e($inputFor('f_text')) ?>"><strong><?= e($entry->getText()) ?></strong><?= $entry->isReversal() ? ' <span class="badge badge--warning">Storno von ' . e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) . '</span>' : '' ?></label>
                         <?php if ($definition->shows('vat')): ?><span class="be-list__cell" data-priority="2"></span><?php endif; ?>
@@ -90,7 +91,7 @@ $pdfQuery = $rangeQuery + $listQuery;
                         <span class="be-list__cell be-list__cell--muted" data-priority="2"><?= $line->hasTax() ? e($line->getTaxCode() . ' ' . \Z77\Module\Financial\Ui\ManualEntryForm::percent((int) $line->getTaxRate()) . ' · ' . $fmt($line->getTaxAmount())) : '' ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_amount')): ?>
-                        <span class="be-list__cell be-list__cell--num"><?= $line->getDebit()->isZero() ? '' : e($fmt($line->getDebit())) ?></span>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($inputFor('f_amount')) ?>"><?= $line->getDebit()->isZero() ? '' : e($fmt($line->getDebit())) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('credit')): ?>
                         <span class="be-list__cell be-list__cell--num"><?= $line->getCredit()->isZero() ? '' : e($fmt($line->getCredit())) ?></span>

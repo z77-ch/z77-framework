@@ -15,7 +15,7 @@
 <p><strong>Alle</strong> zeigt alle Klassen untereinander, jede mit ihrem Kopf (Nummer, Name, Anzahl Konten und Stift). Die Reiter <strong>1 Aktiven</strong> bis <strong>9 Abschluss</strong> zeigen je eine Klasse; ihr voller Name steht im Tooltip des Reiters.</p>
 <p>Innerhalb einer Klasse gliedern Gruppen den Plan: eine Gruppe, die nur Gruppen enthält, ist eine Überschrift und immer offen; eine Gruppe mit Konten klappt auf und zu (Pfeil oder Klick auf Nummer und Name der Gruppe). <strong>Alle öffnen</strong> und <strong>Alle schliessen</strong> in der Werkzeugzeile klappen alle Gruppen auf einmal.</p>
 <h4>Suchen pro Feld</h4>
-<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf die Nummer oder den Namen eines Kontos (oder auf die Lupe im Kopf «Nr.» / «Bezeichnung») öffnet die Suche dieses Felds. Gesucht wird im offenen Reiter — in «Alle» im ganzen Kontenplan. Die Treffer stehen mit ihrem Pfad (Klasse, Gruppe); die Gruppen darüber sind offen, die Zahl oben rechts nennt die Treffer. Findet die Suche eine Gruppe, zeigt sie deren Konten mit. <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
+<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf die Nummer oder den Namen eines Kontos öffnet die Suche dieses Felds. Gesucht wird im offenen Reiter — in «Alle» im ganzen Kontenplan. Die Treffer stehen mit ihrem Pfad (Klasse, Gruppe); die Gruppen darüber sind offen, die Zahl oben rechts nennt die Treffer. Findet die Suche eine Gruppe, zeigt sie deren Konten mit. <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
 <section data-help-field="f_number">
 <h4>Nr. suchen</h4>
 <p>Von vorne: «220» findet die Gruppe 220 und die Konten 2200, 2201 … — nur Ziffern.</p>

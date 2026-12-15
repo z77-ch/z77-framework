@@ -12,7 +12,7 @@
 <ul>
     <li><strong>+ Adresstyp</strong> legt einen neuen Typ an, der <strong>Stift</strong> in einer Zeile öffnet einen bestehenden.</li>
     <li><strong>Aktiv</strong> — ein deaktivierter Typ wird für neue Adressen nicht mehr angeboten; bestehende Adressen behalten ihn. Gelöscht wird ein Typ nie.</li>
-    <li><strong>Aktive ▾</strong> oben zeigt die aktiven Typen; <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide. Gesucht wird in der Spalte: ein Klick in eine Bezeichnung oder die Lupe im Spaltenkopf. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</li>
+    <li><strong>Aktive ▾</strong> oben zeigt die aktiven Typen; <strong>Inaktive</strong> die deaktivierten, <strong>Alle</strong> beide. Gesucht wird in der Spalte: ein Klick in eine Bezeichnung öffnet die Suche. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</li>
 </ul>
 <p>Ein Newsletter an Kontakte geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse. Ein neuer Typ aus einer späteren Version kommt nicht von selbst in eine bestehende Installation: fehlt «Newsletter», ihn mit <strong>+ Adresstyp</strong> und genau dieser Bezeichnung anlegen — daraus wird der Code <code>newsletter</code>.</p>
 <section data-help-field="code">

@@ -16,5 +16,5 @@
     <li><strong>Artikel</strong> zählt die Artikel der Gruppe samt Untergruppen; ein Klick zeigt sie in der Artikelliste.</li>
 </ul>
 <h4>Suchen pro Feld</h4>
-<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf den Namen einer Gruppe (oder auf die Lupe im Kopf «Name») öffnet die Suche. Gesucht wird nach Wortteilen im Namen, gross oder klein egal: «dienst» findet «Dienstleistungen» mit ihren Untergruppen, «ber» die Gruppe «Beratung» darunter. Die Treffer stehen mit ihrem Pfad (die Gruppen darüber); findet die Suche eine Gruppe, zeigt sie deren Untergruppen mit. Die Zahl oben nennt die Treffer, <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
+<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf den Namen einer Gruppe öffnet die Suche. Gesucht wird nach Wortteilen im Namen, gross oder klein egal: «dienst» findet «Dienstleistungen» mit ihren Untergruppen, «ber» die Gruppe «Beratung» darunter. Die Treffer stehen mit ihrem Pfad (die Gruppen darüber); findet die Suche eine Gruppe, zeigt sie deren Untergruppen mit. Die Zahl oben nennt die Treffer, <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
 <p>Eine neue oder verschobene Gruppe steht am Ende ihrer Ebene; die Gruppen einer Ebene lassen sich noch nicht umsortieren.</p>

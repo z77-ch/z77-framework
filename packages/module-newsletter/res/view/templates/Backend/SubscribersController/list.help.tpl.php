@@ -51,5 +51,5 @@
 <p><strong>Seit</strong> sagt, wann die Adresse auf die Sperrliste kam, <strong>Herkunft</strong> wodurch: der Abmeldelink oder «Adresse sperren» in einem bestimmten Newsletter, ein Schritt von Hand hier, ein Import.</p>
 
 <h3>Suchen und sortieren</h3>
-<p>Ein Spaltentitel sortiert, die Lupe daneben sucht in der Spalte (E-Mail, Name, Status, Einwilligung); ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Die Suche in der Einwilligung findet zum Beispiel alle Abonnenten einer bestimmten Anmeldeliste. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
+<p>Ein Klick auf einen Spaltentitel sortiert, ein Klick auf eine Zelle öffnet die Suche ihrer Spalte (E-Mail, Name, Status, Einwilligung). Die Suche in der Einwilligung findet zum Beispiel alle Abonnenten einer bestimmten Anmeldeliste. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — je Reiter eine eigene Wahl. <strong>E-Mail</strong> bleibt immer, ebenso Symbol und ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

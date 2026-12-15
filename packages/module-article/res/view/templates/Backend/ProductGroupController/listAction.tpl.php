@@ -5,7 +5,7 @@
  * «The chart screen»): the tree table of the standard list (`.be-list__table--tree`, LIST-TREE-001)
  * with the head «Aktiv» · (⋮) · «Name» · «Vorgabe» · «Artikel» — the kernel's
  * `partials/listHead` without sort links (a tree keeps its order) and `partials/listFind`: a click
- * on a group's name, or the magnifier of the head, opens the search «Name». No search field, no
+ * on a group's name opens the search «Name». No search field, no
  * «Spalten».
  *
  * Every group is a HEADING in the chart's sense (a group of groups; the articles are not rows of

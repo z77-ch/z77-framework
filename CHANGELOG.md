@@ -14,6 +14,22 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **backend lists:** a column head shows no magnifier and no ↕ any more; only the column the list is
+  sorted by carries an arrow (↑ or ↓), from the start because every list has a default sort. The
+  search of a column opens by a click on one of its cells, or on the search value after the title
+  while a search is active; an unreadable search value is shown in red with a wavy line. The window
+  «Kunde wählen» keeps the magnifier at «Name», because a click on a name takes the customer. The
+  help texts say so.
+- **kernel (list head):** `partials/listHead` takes the optional `shownFinds` — the search keys whose
+  head keeps the magnifier, for a column whose cells cannot open the search.
+
+### Fixed
+
+- **module-financial (journal report):** a click on a cell of «Nr.» (beside the number) or «Soll»
+  opens the search of that column, as in the other lists.
+
 ## [2.4.2] — 2026-12-15
 
 The backend's view switcher is an icon, and the active tab in Schwarz-Weiss is black. **Upgrading from

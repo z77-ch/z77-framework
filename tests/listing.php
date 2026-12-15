@@ -208,7 +208,7 @@ check('D1 the head: the slot with its aria-label, four find cells each with a po
 check('D2 the sort links carry the state and the keep, the sorted column says its direction, the others offer theirs; the find marks active and invalid; priorities and inputmode are on',
     str_contains($head, 'href="/backend/x/list?mode=sammel&amp;f_nr=x&amp;f_name=M%C3%BCller&amp;view=final&amp;sort=date&amp;dir=asc"') && str_contains($head, 'data-sort="desc">Datum</a>')
     && str_contains($head, 'data-sort>Nr.</a>') && str_contains($head, 'be-list__find--active') && str_contains($head, 'be-list__find--invalid') && str_contains($head, 'aria-invalid="true"') && str_contains($head, 'value="Müller"')
-    && str_contains($head, 'class="be-list__find-value" title="Name: Müller">Müller</span>')
+    && str_contains($head, '<label for="doc-find-f_name" class="be-list__find-value" title="Name: Müller">Müller</label>')
     && str_contains($head, 'data-priority="3"') && str_contains($head, 'data-priority="2"') && str_contains($head, 'inputmode="decimal"') && str_contains($head, 'data-fetch-region-link'));
 $find = $renderer->partial('partials/listFind', ['definition' => $definition, 'state' => $s, 'action' => '/backend/x/list', 'keep' => ['mode' => 'sammel']]);
 check('D3 the find form: GET to the list, the id the inputs name, the keep and the non-default state hidden (a sort in its first direction carries no dir), no field, the region form marker',

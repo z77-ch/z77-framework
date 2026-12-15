@@ -177,7 +177,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   2026-12-09, first the chart of accounts — «einheitlich, eine Regel die wir eigentlich schon
   haben»): no search field; a click on an entry's number or name opens the search of that field
   (the column-search popup of the standard list), the hits shown within the open tab with their
-  path; hovering the field's head shows its magnifier (LIST-FIND-HIDE-001). Status 2026-12-09:
+  path. Status 2026-12-09:
   built for the chart of accounts, the contact groups and the product groups (the tree table of
   the standard list, `TreeSearch` — listing.md). Decided by the owner the same day: the tax codes
   are no hierarchy (no parent) and become a standard list in a later job (vat.md); the navigation
@@ -199,7 +199,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      spalten datum und keine überschrift») — group headings break sorting, column search and paging
      of the standard list.
   2. A click into a column's cell opens the search of that column (the cell is a `<label for>` of
-     its column search); 3. hovering a column head shows its magnifier (LIST-FIND-HIDE-001).
+     its column search); 3. a column head shows no magnifier and no
+     arrow pair — only the column the list is sorted by carries ↑ or ↓ (owner 2026-12-15,
+     LIST-FIND-HIDE-001 / LIST-SORT-SIGN-001).
   4. No separate search field above or beside the list — searching is per column.
   5. The LEADING cells of a row, in this order, each only when the list has it: **(a) selection
      checkbox** (a selection-bound action exists, e.g. booking orders) · **(b) «Aktiv» switch**
@@ -243,7 +245,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
      2026-12-08; the lists move in stages — the debtor open items first,
      [list-columns-bauplan](../03-development/list-columns-bauplan.md) §8)
 - **Every table is a standard list** — `Z77\Shared\Listing`: columns declared once
-  (`{X}Listing::definition()`), sort and magnifier search per column in the database, 50 per
+  (`{X}Listing::definition()`), sort and search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
 - **A picker** (owner 2026-12-08; reference: the customer picker, debtor.md «The customer
   picker») is a standard list in a window. The leading cell holds ONE icon «Übernehmen»; the name
@@ -279,9 +281,13 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   already says what the list shows; a section title repeating it («TERMIN» under the tab «Termin»)
   goes. The header keeps «Zurücksetzen» and the count; the card is a named region (`role="region"`,
   `aria-label`). A list without tabs keeps its title.
-- **The column magnifier shows itself on demand** (owner 2026-11-27, LIST-FIND-HIDE-001): invisible
-  at rest, visible on hover of its column head and on keyboard focus, always visible while that
-  column is searched — a filter is never hidden.
+- **A column head is words, plus ONE arrow** (owner 2026-12-15, LIST-FIND-HIDE-001 /
+  LIST-SORT-SIGN-001; until then a magnifier on hover and ↕ on every sortable title): no magnifier,
+  no ↕. The arrow ↑ / ↓ stands at the column the list is sorted by — every list has a default sort,
+  so it shows from the start. The search opens by a click on a cell of the column; an active search
+  shows its value after the title (a filter is never hidden), and a click on the value opens it
+  again. Only a column whose cells do something else on a click (the customer picker's «Name») keeps
+  a magnifier in its head.
 - A log or history is its **own navigation entry** (read-only list), not a toggle on another list
   («Änderungsprotokoll», not «gelöschte zeigen»).
 - A form's save is in the action cell, never at the end of the body.

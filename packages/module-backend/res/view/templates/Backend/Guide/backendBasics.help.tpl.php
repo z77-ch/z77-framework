@@ -36,8 +36,8 @@
 
 <h4>Listen: suchen, sortieren, blättern</h4>
 <ul>
-    <li>Ein Klick auf einen <strong>Spaltentitel</strong> sortiert, ein zweiter dreht die Richtung.</li>
-    <li>Die <strong>Lupe</strong> neben dem Titel öffnet die Suche in dieser Spalte; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Ein Datum lässt sich als Tag, Monat (<code>11.2026</code>) oder Jahr suchen, ein Betrag als Zahl.</li>
+    <li>Ein Klick auf einen <strong>Spaltentitel</strong> sortiert, ein zweiter dreht die Richtung; der Pfeil zeigt, wonach sortiert ist.</li>
+    <li>Ein Klick auf eine <strong>Zelle</strong> öffnet die Suche ihrer Spalte. Ein Datum lässt sich als Tag, Monat (<code>11.2026</code>) oder Jahr suchen, ein Betrag als Zahl.</li>
     <li><strong>Zurücksetzen</strong> hebt Suche und Sortierung auf; der gewählte Reiter bleibt.</li>
     <li>Lange Listen zeigen meist 50 Zeilen pro Seite (Journale mehr), darunter die Seitenzahlen.</li>
     <li>Das <strong>Symbol am Zeilenanfang</strong> öffnet den Eintrag im Fenster (Stift = bearbeitbar, Schloss = nur ansehen). Ein <strong>Schalter</strong> in der Spalte «Aktiv» schaltet den Eintrag sofort ein oder aus.</li>

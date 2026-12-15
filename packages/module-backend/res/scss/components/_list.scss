@@ -430,28 +430,26 @@
 /* A sortable header is a plain link — sorting is a server round-trip (`?sort=`/`?dir=`), so
    it works without JavaScript and survives a reload. */
 a.be-list__col:hover { color: var(--be-text); }
-.be-list__col[data-sort]::after {
-    content:     " ↕";
-    opacity:     .4;
-    font-size:   .9em;
-}
-.be-list__col[data-sort="asc"]::after  { content: " ↑"; opacity: 1; color: var(--be-accent); }
-.be-list__col[data-sort="desc"]::after { content: " ↓"; opacity: 1; color: var(--be-accent); }
+/* Only the ACTIVE sort shows its arrow (owner 2026-12-15, LIST-SORT-SIGN-001): every list has a
+   default sort, so one column carries it from the start; the other titles are plain words. */
+.be-list__col[data-sort="asc"]::after  { content: " ↑"; font-size: .9em; color: var(--be-accent); }
+.be-list__col[data-sort="desc"]::after { content: " ↓"; font-size: .9em; color: var(--be-accent); }
 
 /* ── Column search (`.be-list__find`, FIN-JOURNAL-CAPTURE-001) ──
  * A header cell that sorts AND searches: the title is the sort link
- * (`.be-list__sort`, same `data-sort` contract as above), the magnifier beside it opens the
+ * (`.be-list__sort`, same `data-sort` contract as above); a click on a CELL of the column (a
+ * `<label for>` of the search button) or on the active search's value opens the
  * column's search POP-UP (owner 2026-10-16: «ein richtiges Popupfenster mit der Bezeichnung,
  * nach was gesucht wird» — the field in the column was too small and a numeric column's field
- * was cut off at the frame). No JavaScript: the magnifier is a button with `popovertarget`, the
- * pop-up the HTML `popover` (top layer — never clipped by the scroll frame; Esc or a click
+ * was cut off at the frame). No JavaScript: the search is a button with `popovertarget` (not
+ * shown, owner 2026-12-15), the pop-up the HTML `popover` (top layer — never clipped by the scroll frame; Esc or a click
  * outside closes it). The field belongs to the list's GET form through `form="…"`, so Enter
  * and «Suchen» search — on the server, over the whole data set. An active search shows its
  * value after the title. Markup: the kernel's `partials/listFindPop`.
  *
  *   <span class="be-list__col be-list__find be-list__find--active">
  *     <a class="be-list__sort" data-sort="desc" href="?sort=date&dir=asc">Datum</a>
- *     <span class="be-list__find-value">03.2026</span>
+ *     <label for="find-date" class="be-list__find-value">03.2026</label>
  *     <button class="be-list__find-icon" id="find-date" popovertarget="find-date-pop">…search…</button>
  *     <div class="be-list__find-pop" id="find-date-pop" popover>
  *       <label class="be-list__find-pop-label" for="find-date-value">Datum suchen</label>
@@ -460,6 +458,7 @@ a.be-list__col:hover { color: var(--be-text); }
  *   </span>
  */
 .be-list__find {
+    position:    relative;   // the unseen search button stays inside its head
     display:     flex;
     align-items: center;
     gap:         var(--space-1);
@@ -467,9 +466,8 @@ a.be-list__col:hover { color: var(--be-text); }
 .be-list__find.be-list__col--num { justify-content: flex-end; }
 .be-list__sort { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .be-list__sort:hover { color: var(--be-text); }
-.be-list__sort[data-sort]::after         { content: " ↕"; opacity: .4; font-size: .9em; }
-.be-list__sort[data-sort="asc"]::after  { content: " ↑"; opacity: 1; color: var(--be-accent); }
-.be-list__sort[data-sort="desc"]::after { content: " ↓"; opacity: 1; color: var(--be-accent); }
+.be-list__sort[data-sort="asc"]::after  { content: " ↑"; font-size: .9em; color: var(--be-accent); }
+.be-list__sort[data-sort="desc"]::after { content: " ↓"; font-size: .9em; color: var(--be-accent); }
 .be-list__find-icon {
     display:     inline-flex;
     flex:        none;
@@ -478,25 +476,28 @@ a.be-list__col:hover { color: var(--be-text); }
     background:  none;
     cursor:      pointer;
     color:       var(--be-muted);
-    // Invisible at rest (owner 2026-11-27, LIST-FIND-HIDE-001): it appears on hover of its column
-    // head and on keyboard focus. `opacity`, not `display` / `visibility`: the button keeps its
-    // place (no jump in the head), stays in the tab order and stays the target of the row cells'
-    // `<label for>` — a click on a cell still opens the search.
-    opacity:     0;
-    transition:  opacity var(--transition-fast);
 }
-// `:where()` keeps this at (0,2,0), so the rules below (same weight, later) win while hovering.
-.be-list__find:where(:hover, :focus-within) .be-list__find-icon { opacity: .6; }
-// The icon itself under the pointer or focused, and an active or unreadable search — the last two
-// stay visible at rest: a filter is never hidden.
-.be-list__find-icon:hover,
-.be-list__find-icon:focus-visible,
-.be-list__find--active .be-list__find-icon { opacity: 1; color: var(--be-accent); }
-.be-list__find--invalid .be-list__find-icon { opacity: 1; color: var(--be-danger); }
+// No magnifier in a head (owner 2026-12-15, LIST-FIND-HIDE-001 — until then it showed on hover). The
+// button is out of sight and takes no room, but it STAYS: it is the target of the row cells'
+// `<label for>` and the keyboard's way to the search. Never `display: none` — it must stay focusable.
+// `--shown`: a column whose cells cannot open the search (the customer picker's «Name»: a click takes
+// the customer) keeps its magnifier (`partials/listHead` `$shownFinds`).
+.be-list__find:not(.be-list__find--shown) > .be-list__find-icon {
+    position:  absolute;
+    width:     1px;
+    height:    1px;
+    overflow:  hidden;
+    clip-path: inset(50%);
+}
+// Keyboard focus marks the whole head — the button itself cannot be seen.
+.be-list__find:has(> .be-list__find-icon:focus-visible) { outline: 2px solid var(--be-accent); outline-offset: -2px; }
+/* An unreadable search (it narrows nothing): its value in red with a wavy line — not by colour alone. */
+.be-list__find--invalid .be-list__find-value { color: var(--be-danger); text-decoration: underline wavy; }
 /* The active search's value after the title — cut with an ellipsis in a narrow column; the
-   whole value is its title. */
+   whole value is its title; a click on it opens the search again (the only way when no row is left). */
 .be-list__find-value {
     min-width:      0;
+    cursor:         pointer;
     overflow:       hidden;
     text-overflow:  ellipsis;
     font-size:      var(--font-size-sm);

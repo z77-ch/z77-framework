@@ -8,14 +8,15 @@
  * addendum 2026-12-08). As a page «Zurück» leads back to the editor.
  *
  * Below: a STANDARD LIST (listing.md, `Ui\CustomerPicker::definition()`) — the titles sort, the
- * magnifiers search in the database, the list is a fetch region inside the window. Every link
+ * columns search in the database, the list is a fetch region inside the window. Every link
  * and the search form carry `_origin` and `back` (`$keep`). The rows belong to ONE POST form:
  * the row action (table rule 5c — ONE action, its icon in the leading cell, named «Übernehmen»)
  * and the NAME are both submits that send `contact=<id>` (owner 2026-12-08); the answer replaces
  * the editor's customer field and closes this window — or, for a contact without a debtor
  * profile, shows «Debitor anlegen» first. The name is therefore the one cell that is no
  * `<label for>` of its column's search (a picker's exception to table rule 2, debtor.md); the
- * other cells are.
+ * other cells are. Its head therefore SHOWS the magnifier (`shownFinds`, owner 2026-12-15: no other
+ * head does).
  *
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
@@ -58,7 +59,7 @@ $extra    = '<a class="be-btn be-btn--ghost" href="' . e($newContactUrl . ($wind
         </form>
         <div class="be-list__frame">
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
-                <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $pickUrl, 'keep' => $keep], 'Z77\\Shared') ?>
+                <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $pickUrl, 'keep' => $keep, 'shownFinds' => ['f_name']], 'Z77\\Shared') ?>
                 <?php if ($rows === []): ?>
                 <p class="be-list__empty"><?= $state->isActive() ? 'Kein Kunde gefunden — mit «+ Neuer Kontakt» erfassen.' : 'Noch kein Kontakt — mit «+ Neuer Kontakt» erfassen.' ?></p>
                 <?php endif; ?>

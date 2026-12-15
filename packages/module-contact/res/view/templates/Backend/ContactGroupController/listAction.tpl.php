@@ -5,7 +5,7 @@
  * of accounts' pattern, financial.md «The chart screen»): the tree table of the standard list
  * (`.be-list__table--tree`, LIST-TREE-001) with the head (⋮) · «Name» · «Kürzel» · «Kontakte» — the
  * kernel's `partials/listHead` without sort links (a tree keeps its order) and `partials/listFind`:
- * a click on a group's name or Kürzel, or the magnifier of the head, opens the search of that
+ * a click on a group's name or Kürzel opens the search of that
  * field. No search field, no «Spalten».
  *
  * Every group is a HEADING in the chart's sense (a group of groups; the contacts are not rows of

@@ -44,7 +44,7 @@
 <p><strong>«Bildschirm»</strong> zeigt die Auswertung hier; lange Kontoblätter und das Journal sind in Seiten geteilt. <strong>«PDF»</strong> öffnet dieselbe Auswertung als PDF in einem neuen Tab — mit allen Zeilen und dem Namen des Mandanten im Kopf, zum Speichern oder Drucken. Beim Journal enthält das PDF die aktuelle Suche und Sortierung.</p>
 
 <h3>Journal durchsuchen</h3>
-<p>Im Journal sortiert ein Klick auf Datum, Nr., Text oder Soll; die Lupe daneben sucht in der Spalte: Datum (Tag, Monat, Jahr), Nr. (genau), Konto (eine Buchung mit diesem Konto im Soll oder Haben), Text (ein Teil) und Soll (der Betrag der Buchung). Die Totale gelten für alles Gefundene. «Zurücksetzen» hebt Suche und Sortierung auf.</p>
+<p>Im Journal sortiert ein Klick auf Datum, Nr., Text oder Soll; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte: Datum (Tag, Monat, Jahr), Nr. (genau), Konto (eine Buchung mit diesem Konto im Soll oder Haben), Text (ein Teil) und Soll (der Betrag der Buchung). Die Totale gelten für alles Gefundene. «Zurücksetzen» hebt Suche und Sortierung auf.</p>
 <p>Mit <strong>Spalten</strong> links im Kopf des Journals wählst du selbst, welche Spalten du siehst; <strong>Nr.</strong> und <strong>Text</strong> bleiben immer. Eine ausgeblendete Spalte sucht nicht mehr. Das PDF zeigt immer alle Spalten. Mehr dazu in der Hilfe «Listen bedienen».</p>
 
 <h3>MWST-Abrechnung</h3>

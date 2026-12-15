@@ -1260,7 +1260,7 @@ check('K1-15 the address types follow: the switch in the left leading cell, «Be
     && str_contains($k1TypeList, 'data-active-filter=') && !str_contains($k1TypeBar, '<form') && !str_contains($k1TypeBar, 'Anzeigen') && !str_contains($k1TypeBar, 'INTERIM')
     && preg_match('~class="be-list__cell be-list__cell--name" for="<\?= e\(\$definition->inputId\(\'f_name\'\)\) \?>"~', $k1Article) === 1);
 check('K1-16 the help: the list paragraph names the columns, the magnifier / a click into a cell, «Aktive ▾» and «Rolle ▾», «Zurücksetzen» keeping the filters; no search field and no 200-limit any more',
-    str_contains($k1Help, '<strong>Aktive ▾</strong>') && str_contains($k1Help, '<strong>Rolle ▾</strong>') && str_contains($k1Help, 'Lupe')
+    str_contains($k1Help, '<strong>Aktive ▾</strong>') && str_contains($k1Help, '<strong>Rolle ▾</strong>') && str_contains($k1Help, 'ein Klick in eine Zelle öffnet die Suche') && !str_contains($k1Help, 'Lupe')
     && str_contains($k1Help, 'ohne Rolle') && str_contains($k1Help, '<strong>Zurücksetzen</strong>')
     && !str_contains($k1Help, 'Das Suchfeld') && !str_contains($k1Help, 'höchstens 200') && !str_contains($k1Help, 'blättert noch nicht'));
 
