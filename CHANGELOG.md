@@ -14,6 +14,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-15
+
+Who signed in, when and from where: a sign-in log for the backend, the member area and the app, and two alarm mails.
 **Upgrading from 2.4.4:** no migration. `composer install` / `update` adds the menu entry «Anmeldeprotokoll» at the
 end of Stammdaten › System by itself; unwanted, switch it inactive (deleted, the next run brings it back). A project with
 its own `emailConfig` copies the entries `accessAlarm` and `errorAlarm` from the framework's file, else nobody can be named
