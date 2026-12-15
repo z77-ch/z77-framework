@@ -14,12 +14,18 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-15
+
+A project sets its PDFs in its own fonts. **Upgrading from 2.3.2:** nothing to run — no migration,
+no config change; without an entry in `pdfConfig` every PDF stays in Helvetica. Update all `z77/*`
+packages together: `module-debtor` 2.4.0 calls a method the kernel has only since 2.4.0. How a
+project sets up its fonts: `docs/topics/pdf.md`, «set up the project's fonts».
+
 ### Added
 
 - **kernel shared (PDF):** a project sets all its PDFs in its own fonts. `pdfConfig` `fonts` names a
   font per role (`text` and `strong` required; `textItalic`, `strongItalic`, `accent`, `mono`
-  optional), and the new command `vendor/bin/z77-pdf-font` converts a TTF (after the update:
-  `composer update z77/kernel`). A character the font lacks prints as its plain spelling. Without
+  optional), and the new command `vendor/bin/z77-pdf-font` converts a TTF. A character the font lacks prints as its plain spelling. Without
   an entry every PDF stays in Helvetica (PDF-FONT-002, `docs/topics/pdf.md`).
 - **kernel shared (PdfDocument):** `font('M')` and `mono()` for a project's own layouts,
   `withCoreFont()` for a block that must stay in Helvetica.
