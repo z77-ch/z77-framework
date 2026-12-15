@@ -1699,9 +1699,9 @@ check('D3-3 _dirty_base is echoed ONLY where nothing was saved (source): the edi
     && $d3Posted(['_dirty_base' => '0a1b2c3d']) === '0a1b2c3d' && $d3Posted(['_dirty_base' => '0A1B2C3D']) === '' && $d3Posted(['_dirty_base' => '"><x']) === ''
     && $d3Posted(['_dirty_base' => ['x']]) === '' && $d3Posted([]) === '');
 
-// ── KG. «Kürzel» of a group, the columns «Gruppen» and «Kundennr.» on the contact list (owner 2026-12-09) ─
+// ── KG. «Kürzel» of a group, the columns «Gruppen» and «Kd-Nr.» on the contact list (owner 2026-12-09) ─
 
-echo "KG. The group «Kürzel», the columns «Gruppen» and the contributed «Kundennr.» on the contact list (owner 2026-12-09)\n";
+echo "KG. The group «Kürzel», the columns «Gruppen» and the contributed «Kd-Nr.» on the contact list (owner 2026-12-09)\n";
 $kgEm  = $wireDi();
 $kgGs  = new ContactGroupService($kgEm);
 $kgVipG  = $kgGs->create(new ContactGroupDraft('KG Premium', 0, ' VIP '));
@@ -1740,10 +1740,10 @@ check('KG3 the column «Gruppen» searches in the database over the DIRECT group
     $kgFind(['f_groups' => 'ch-de']) === ['alpha', 'beta'] && $kgFind(['f_groups' => 'VIP']) === ['alpha'] && $kgFind(['f_groups' => 'Lieferanten']) === ['alpha']
     && $kgFind(['f_groups' => 'Premium']) === [] && $kgFind(['f_groups' => 'XYZ']) === []
     && $k4L::definition()->read(['f_groups' => 'VIP'])->parsed('f_groups') === null);
-// A contributed column as a role module would register it (module-debtor's «Kundennr.» — here a stub over the contact table:
+// A contributed column as a role module would register it (module-debtor's «Kd-Nr.» — here a stub over the contact table:
 // a number for the K1 organisations, NULL for the person) — module-contact knows no module.
 $kgStub = new class implements \Z77\Module\Contact\Columns\ContactColumnInterface {
-    public function label(): string { return 'Kundennr.'; }
+    public function label(): string { return 'Kd-Nr.'; }
     public function width(): string { return '6.5rem'; }
     public function numeric(): bool { return true; }
     public function parser(): \Closure { return \Z77\Shared\Listing\Parsers::integer(9); }
@@ -1754,11 +1754,11 @@ $kgCols    = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' =
 $kgNoCols  = \Z77\Module\Contact\Columns\ContactColumns::fromModules(\Z77\Core\DI::getModuleManager());
 $kgDecl    = $k4L::definition([], $kgCols);
 $kgShown   = $kgDecl->withHidden([], ['f_customer_number']);
-check('KG4 «Kundennr.» only with a contributing module: without one (this installation: module-contact alone) the registry is empty and the list has no such column; with one it stands right after «Name» — a search column f_customer_number sorted by customer_number, numeric, OFF by default (not in the default set, offered in «Spalten»); a bad registration fails loudly',
+check('KG4 «Kd-Nr.» only with a contributing module: without one (this installation: module-contact alone) the registry is empty and the list has no such column; with one it stands right after «Name» — a search column f_customer_number sorted by customer_number, numeric, OFF by default (not in the default set, offered in «Spalten»); a bad registration fails loudly',
     $kgNoCols->all() === [] && $kgNoCols->listColumns() === [] && count($k4L::definition()->declared()) === 7
     && array_map(static fn($c) => $c->id, $kgDecl->declared()) === [null, null, 'f_name', 'f_customer_number', 'f_city', 'f_email', 'f_phone', 'f_groups']
     && $kgDecl->column('f_name')->fixed && !$kgDecl->shows('f_customer_number') && !in_array('f_customer_number', $kgDecl->searchKeys(), true)
-    && $kgShown->shows('f_customer_number') && $kgShown->column('f_customer_number')->label === 'Kundennr.' && $kgShown->column('f_customer_number')->numeric
+    && $kgShown->shows('f_customer_number') && $kgShown->column('f_customer_number')->label === 'Kd-Nr.' && $kgShown->column('f_customer_number')->numeric
     && in_array('customer_number', $kgShown->sorts(), true) && $kgShown->descendingFirst('customer_number') && $kgShown->column('f_customer_number')->offByDefault
     && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['Bad-Id' => $kgStub]), \RuntimeException::class)
     && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['x_id' => \stdClass::class]), \RuntimeException::class)
@@ -1788,7 +1788,7 @@ $kgListHtml = $k4R->partial('Backend/ContactController/listAction', [
 ]);
 $kgDefault = $k4R->partial('Backend/ContactController/_row', ['contact' => $kgAlpha, 'links' => $kgLinks, 'definition' => $kgDecl, 'actionBase' => '/backend/contact/contact',
     'columns' => $kgCols->shown($kgDecl), 'values' => ['customer_number' => '5001'], 'groupCell' => ['VIP', 'KG Premium']]);
-check('KG6 the row with both columns chosen (Telefon hidden): Aktiv · pencil · Name · Kundennr. (right-aligned mono, a label of its search, through the shared partials/contactColumnCells) · Ort · E-Mail · Gruppen («VIP · CH-DE», the paths as the title) — head and row the same seven cells; in the default set neither cell exists',
+check('KG6 the row with both columns chosen (Telefon hidden): Aktiv · pencil · Name · Kd-Nr. (right-aligned mono, a label of its search, through the shared partials/contactColumnCells) · Ort · E-Mail · Gruppen («VIP · CH-DE», the paths as the title) — head and row the same seven cells; in the default set neither cell exists',
     preg_match_all('/class="be-list__cell[ "]/', $kgRow) === 7 && preg_match_all('/class="be-list__col[ "]/', $kgListHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $kgListHtml) === 7
     && str_contains($kgRow, '<label class="be-list__cell be-list__cell--num be-list__cell--mono" for="contact-find-f_customer_number" data-field="customer_number">5001</label>')
     && str_contains($kgRow, 'for="contact-find-f_groups" data-priority="3" data-field="groups" title="KG Premium' . "\n" . 'KG Premium › KG Deutschschweiz">VIP · CH-DE</label>')
@@ -1806,7 +1806,7 @@ check('KG7 the trait reads both columns only while shown (contactRowCells(): the
     && str_contains($kgTraitSrc, '$definition->shows(ContactListing::GROUPS)') && substr_count($kgTraitSrc, '$this->contactRowCells(') === 2
     && str_contains($kgEditTpl, 'name="code" value="VIP" maxlength="8"') && strpos($kgEditTpl, 'name="name"') < strpos($kgEditTpl, 'name="code"') && strpos($kgEditTpl, 'name="code"') < strpos($kgEditTpl, 'name="parent_id"')
     && str_contains($kgGHelp, '<section data-help-field="code">') && str_contains($kgGHelp, '<h4>Kürzel</h4>')
-    && str_contains($kgCHelp, 'Zwei Spalten sind zuerst aus') && str_contains($kgCHelp, '<strong>Kundennr.</strong>') && str_contains($kgCHelp, 'nach dem <strong>Kürzel</strong>'));
+    && str_contains($kgCHelp, 'Zwei Spalten sind zuerst aus') && str_contains($kgCHelp, '<strong>Kd-Nr.</strong>') && str_contains($kgCHelp, 'nach dem <strong>Kürzel</strong>'));
 
 // ── CD. deleting a contact without documents (owner 2026-12-09, CONTACT-ERASURE-001 part 1) ─
 // The modules holding documents answer through `contactUsage` (Usage\ContactUsages); this harness installs

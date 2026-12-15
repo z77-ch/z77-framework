@@ -22,7 +22,7 @@ use Z77\Shared\Listing\Parsers;
  *     hidden `contact`, and «Kunde wählen …» — one element `#invoice-contact` that a choice
  *     replaces in the editor window (`replace-html`, scoped to the origin);
  *   - THE PICKER (`CustomerPickerTrait::customerPickAction()`, `Backend/CustomerPicker/pick`): a
- *     window over the editor with a STANDARD LIST (listing.md) — Name · Ort · Kundennr. ·
+ *     window over the editor with a STANDARD LIST (listing.md) — Name · Ort · Kd-Nr. ·
  *     E-Mail, searched in the database ({@see DebtorProfileRepository::searchCustomers()}),
  *     paged, a fetch region inside the window; per row the icon «Übernehmen» (or a click on the
  *     name — owner 2026-12-08); «+ Neuer Kontakt» loads
@@ -46,7 +46,7 @@ final class CustomerPicker
             Column::slot('Übernehmen'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
             Column::search('f_city', 'Ort', 'minmax(7rem, 1fr)', null, Parsers::text(), priority: '2'),
-            Column::search('f_number', 'Kundennr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
+            Column::search('f_number', 'Kd-Nr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
             Column::search('f_email', 'E-Mail', 'minmax(8rem, 1fr)', null, Parsers::text(), priority: '3'),
         ], 'name', self::PAGE_SIZE);
     }
@@ -75,7 +75,7 @@ final class CustomerPicker
     /** One line about a customer: name and its debtor state — the field and the list say the same. */
     public static function label(Contact $contact, ?DebtorProfile $profile): string
     {
-        return $contact->displayName() . ' · ' . ($profile !== null ? 'Kundennr. ' . $profile->getCustomerNumber() : 'noch kein Debitor');
+        return $contact->displayName() . ' · ' . ($profile !== null ? 'Kd-Nr. ' . $profile->getCustomerNumber() : 'noch kein Debitor');
     }
 
     /**
@@ -83,7 +83,7 @@ final class CustomerPicker
      *
      * @param string $pickUrl  the host's `customer-pick` URL
      * @param string $back        where the picker returns without the script (the editor's own URL)
-     * @param bool   $showNumber  false: no «Kundennr. …» line under the name — for a host that shows
+     * @param bool   $showNumber  false: no «Kd-Nr. …» line under the name — for a host that shows
      *                            the number elsewhere (the order window: in the block title); «noch kein
      *                            Debitor» (an older document) stays, it is a state, not the number
      */
@@ -98,7 +98,7 @@ final class CustomerPicker
             'contact' => $contact,
             'label'   => $contact !== null ? self::label($contact, $profile) : '',
             'name'    => $contact !== null ? $contact->displayName() : '',
-            'note'    => $contact === null ? '' : ($profile === null ? 'noch kein Debitor' : ($showNumber ? 'Kundennr. ' . $profile->getCustomerNumber() : '')),
+            'note'    => $contact === null ? '' : ($profile === null ? 'noch kein Debitor' : ($showNumber ? 'Kd-Nr. ' . $profile->getCustomerNumber() : '')),
             'pickUrl' => $pickUrl,
             'back'    => $back,
             'invalid' => $invalid,

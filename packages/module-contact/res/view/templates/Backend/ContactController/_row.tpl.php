@@ -22,7 +22,7 @@
  *     the row answer (`contactRowHtml()`) both hand the chosen definition (`ColumnChoice::apply()`);
  *     «Name» is fixed, the switch and the pencil are leading cells;
  *   - two columns off by default (owner 2026-12-09): after «Name» the columns other modules
- *     contribute («Kundennr.») — the shared partial `partials/contactColumnCells` over `columns`
+ *     contribute («Kd-Nr.») — the shared partial `partials/contactColumnCells` over `columns`
  *     (the SHOWN ones) and `values`; last «Gruppen» — the contact's direct groups by «Kürzel»
  *     («VIP · CH-DE»), the full paths as the title (`groupCell`, `ContactListing::groupCell()`).
  *

@@ -24,6 +24,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   help texts say so.
 - **backend lists:** the sort arrow stands right of a left-aligned column title and left of a
   right-aligned one («↓ Nr.»), so a title keeps the edge of its cells.
+- **backend lists:** the customer number is titled «Kd-Nr.» in every list (was «KD-Nr.» or
+  «Kundennr.»), the invoice number «Re-Nr.» (was also «Rechnung» in orders and dunning,
+  «Rechnungs-Nr.» in the Kreditorenjournal).
 - **kernel (list head):** `partials/listHead` takes the optional `shownFinds` — the search keys whose
   head keeps the magnifier, for a column whose cells cannot open the search.
 

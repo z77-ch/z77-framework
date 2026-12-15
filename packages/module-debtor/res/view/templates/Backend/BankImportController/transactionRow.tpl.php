@@ -73,7 +73,7 @@ $ignore = $actionBase . '/ignore?id=' . (int) $messageId;
             <form method="post" action="<?= e($assign) ?>" data-fetch-post="<?= e($assign) ?>" class="be-list__form">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
                 <input type="hidden" name="transaction" value="<?= (int) $t->getId() ?>">
-                <input class="be-input be-input--sm be-input--short" type="text" name="number" inputmode="numeric" placeholder="Rechnung Nr." aria-label="Rechnungsnummer" value="<?= $t->getSuggestedInvoice()?->getNumber() !== null ? (int) $t->getSuggestedInvoice()->getNumber() : '' ?>">
+                <input class="be-input be-input--sm be-input--short" type="text" name="number" inputmode="numeric" placeholder="Re-Nr." aria-label="Rechnungsnummer" value="<?= $t->getSuggestedInvoice()?->getNumber() !== null ? (int) $t->getSuggestedInvoice()->getNumber() : '' ?>">
                 <button type="submit" class="be-btn be-btn--ghost be-btn--sm">Zuordnen</button>
             </form>
             <form method="post" action="<?= e($ignore) ?>" data-fetch-post="<?= e($ignore) ?>" class="be-list__form">

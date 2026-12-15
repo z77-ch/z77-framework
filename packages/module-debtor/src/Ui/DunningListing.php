@@ -28,7 +28,7 @@ use Z77\Shared\Listing\Parsers;
  *     starting on «letzte 90 Tage» — F7) and «Wie» (`how`, F6).
  *
  * The view (`?view=`) is an extra of every definition, «Fällig» first — so its plain `/list` is
- * the default and every link of another tab keeps its tab. «Rechnung» and «Debitor» identify the
+ * the default and every link of another tab keeps its tab. «Re-Nr.» and «Debitor» identify the
  * row and are FIXED. The controller renders with `ColumnChoice::apply(…Definition())`; these
  * methods stay pure.
  */
@@ -62,7 +62,7 @@ final class DunningListing
         return new ListDefinition('dunning-due', [
             Column::slot('Auswahl', '2rem'),
             Column::slot('Rechnung öffnen', '2rem'),
-            Column::plain('Rechnung', '6.5rem', 'number', numeric: true, descendingFirst: true, id: 'number', fixed: true),
+            Column::plain('Re-Nr.', '6.5rem', 'number', numeric: true, descendingFirst: true, id: 'number', fixed: true),
             Column::plain('Debitor', 'minmax(10rem, 2fr)', 'name', id: 'name', fixed: true),
             Column::plain('fällig am', '6.5rem', 'due', priority: '3', id: 'due'),
             Column::plain('offen', '7.5rem', 'open', numeric: true, descendingFirst: true, id: 'open'),
@@ -79,7 +79,7 @@ final class DunningListing
         return new ListDefinition('dunning-dunned', [
             Column::checkAll('dunning-mail', 'Auswahl'),
             Column::slot('Aktionen', '2.5rem'),
-            Column::search('f_nr', 'Rechnung', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_name', 'Debitor', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
             Column::search('f_date', 'gemahnt am', '8rem', 'date', Parsers::dateRange(), descendingFirst: true),
@@ -97,7 +97,7 @@ final class DunningListing
     {
         return new ListDefinition('dunning-settled', [
             Column::slot('Rechnung öffnen', '2rem'),
-            Column::search('f_nr', 'Rechnung', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
             Column::search('f_name', 'Debitor', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('höchste Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
             Column::search('f_date', 'zuletzt gemahnt', '8.5rem', 'date', Parsers::dateRange(), priority: '2', descendingFirst: true),

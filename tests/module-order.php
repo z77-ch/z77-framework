@@ -421,8 +421,8 @@ check('V5 the columns: the selection checkbox in the bookable tabs («Termin», 
     && array_keys(OrderListing::VIEWS) === ['new', 'confirmed', 'delivered', 'invoiced', 'booked', 'done', 'cancelled', 'all', 'deleted']);
 $v5bLabels = array_values(array_filter($cols('booked'), static fn(string $l) => !str_starts_with($l, '[')));
 $v5bSearch = OrderListing::search(OrderListing::definition('CHF', 'all')->read(['view' => 'all', 'f_invoice' => '2610001', 'sort' => 'invoice']), $seed);
-check('V5b «Rechnung» is its own column between Status and Betrag in every tab (owner 2026-10-22), searched by number and sortable; «Zahlung» no longer carries the number',
-    array_slice($v5bLabels, array_search('Status', $v5bLabels, true), 3) === ['Status', 'Rechnung', 'Betrag'] && in_array('Rechnung', $cols('confirmed'), true)
+check('V5b «Re-Nr.» is its own column between Status and Betrag in every tab (owner 2026-10-22), searched by number and sortable; «Zahlung» no longer carries the number',
+    array_slice($v5bLabels, array_search('Status', $v5bLabels, true), 3) === ['Status', 'Re-Nr.', 'Betrag'] && in_array('Re-Nr.', $cols('confirmed'), true)
     && OrderListing::definition('CHF')->column('f_invoice')->isSearchable() && $v5bSearch->invoiceNumber === 2610001 && $v5bSearch->sort === 'invoice'
     && !str_contains((string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/_row.tpl.php'), '<small class="be-list__cell--muted"><?= e((string) $order->getInvoice()->getNumber())'));
 $svc = OrderListing::search(OrderListing::definition('CHF', 'confirmed')->read(['view' => 'confirmed', 'f_service' => '11.2026', 'sort' => 'service']), $seed);
@@ -857,7 +857,7 @@ $wList = function (string $view, array $get, ?array $hidden) use ($wApply, $wRen
 };
 $wHidden = ['f_service', 'f_subject', 'payment', 'f_nr', 'gone'];
 [$wDef, $wState, $wHtml, $wHeads, $wCells] = $wList('invoiced', ['f_subject' => 'Ap', 'sort' => 'service'], $wHidden);
-check('W2 «Fakturiert» with a hidden set (Leistung, Betreff, Zahlung; a fixed «Nr.» and an unknown id ignored): head and row carry the same seven cells (state icon · Nr. · Datum · Kunde · Status · Rechnung · Betrag); the search of the hidden «Betreff» and the sort by «Leistung» end; «Spalten (6 von 9)» before «Zurücksetzen» with «Nr.» and «Kunde» ticked and disabled, a POST to the shared endpoint',
+check('W2 «Fakturiert» with a hidden set (Leistung, Betreff, Zahlung; a fixed «Nr.» and an unknown id ignored): head and row carry the same seven cells (state icon · Nr. · Datum · Kunde · Status · Re-Nr. · Betrag); the search of the hidden «Betreff» and the sort by «Leistung» end; «Spalten (6 von 9)» before «Zurücksetzen» with «Nr.» and «Kunde» ticked and disabled, a POST to the shared endpoint',
     $wDef->isChosen() && !$wDef->shows('payment') && $wDef->shows('f_nr') && count($wDef->columns()) === 7 && $wHeads === 7 && $wCells === 7
     && $wState->value('f_subject') === '' && $wState->sort === 'number' && !str_contains($wHtml, 'id="order-find-f_service"') && !str_contains($wHtml, 'class="badge')
     && str_contains($wHtml, '>Spalten (6 von 9) <span') && substr_count($wHtml, ' checked disabled>') === 2 && str_contains($wHtml, 'name="list" value="order-find"')
@@ -865,7 +865,7 @@ check('W2 «Fakturiert» with a hidden set (Leistung, Betreff, Zahlung; a fixed 
     && strpos($wHtml, 'popovertarget="order-find-columns"') < strpos($wHtml, 'be-list__section-badge'));
 [$wTDef, , $wTHtml, $wTHeads, $wTCells] = $wList('confirmed', [], $wHidden);
 [, , $wNone, $wNoneHeads, $wNoneCells] = $wList('confirmed', [], null);
-check('W3 ONE choice for every tab (Q4): «Termin» hides the same Leistung and Betreff (eight heads and cells: selection · state · Nr. · Datum · Kunde · Status · Rechnung · Betrag) and offers its own six choosable columns; without a choice all ten, the plain «Spalten» and the muted line on the drop stages',
+check('W3 ONE choice for every tab (Q4): «Termin» hides the same Leistung and Betreff (eight heads and cells: selection · state · Nr. · Datum · Kunde · Status · Re-Nr. · Betrag) and offers its own six choosable columns; without a choice all ten, the plain «Spalten» and the muted line on the drop stages',
     $wTHeads === 8 && $wTCells === 8 && substr_count($wTHtml, 'name="offered[]"') === 6 && str_contains($wTHtml, '>Spalten (6 von 8) <span')
     && $wNoneHeads === 10 && $wNoneCells === 10 && preg_match('/>Spalten <span aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'be-list__columns-note') && !str_contains($wNone, 'name="reset"'));
 $wsDef  = $wApply($wStatusDef, ['code', 'set_by']);
@@ -885,7 +885,7 @@ $wHelp       = (string) file_get_contents($root . '/packages/module-order/res/vi
 check('W5 the order row is rendered by the list alone (no row answer of its own), the list builds its definition through `ColumnChoice::apply()`; both helps name «Spalten» and what stays fixed — the orders\' choice holds for every tab',
     !str_contains($wOrderTrait, 'OrderController/_row') && str_contains($wOrderTrait, '$definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view, $columns));')
     && substr_count($wHelp, '<strong>Spalten</strong>') === 2 && str_contains($wHelp, 'gilt für alle Reiter') && str_contains($wHelp, '<strong>Bezeichnung</strong> bleibt immer, ebenso Schalter und Stift am Zeilenanfang'));
-// «Kundennr.» (owner 2026-12-09): module-debtor contributes the customer number through module-contact's
+// «Kd-Nr.» (owner 2026-12-09): module-debtor contributes the customer number through module-contact's
 // ContactColumns — declared after «Kunde», off by default, the cell through the shared partial.
 $wKnCols  = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class]);
 $wKnDecl  = OrderListing::definition('CHF', 'invoiced', $wKnCols);
@@ -897,7 +897,7 @@ $wKnList  = static fn(\Z77\Shared\Listing\ListDefinition $def): string => $wRend
 ]);
 $wKnHtml  = $wKnList($wKnShown);
 $wKnNone  = $wKnList($wKnDecl);
-check('W6 «Kundennr.» on the orders (owner 2026-12-09): with module-debtor\'s column the list declares f_customer_number right after «Kunde» — numeric, sorted by customer_number, OFF by default («Spalten (9 von 10)», posted as optional[]); chosen, head and row carry it (eleven), the cell right-aligned mono from customerValues; without the registry (W1–W3) the column does not exist',
+check('W6 «Kd-Nr.» on the orders (owner 2026-12-09): with module-debtor\'s column the list declares f_customer_number right after «Kunde» — numeric, sorted by customer_number, OFF by default («Spalten (9 von 10)», posted as optional[]); chosen, head and row carry it (eleven), the cell right-aligned mono from customerValues; without the registry (W1–W3) the column does not exist',
     array_values(array_map(static fn($c) => $c->id, array_filter($wKnDecl->declared(), static fn($c) => !$c->isSlot() && $c->id !== null)))
         === ['f_nr', 'f_date', 'f_service', 'f_name', 'f_customer_number', 'f_subject', 'f_status', 'f_invoice', 'f_amount', 'payment']
     && !$wKnDecl->shows('f_customer_number') && $wKnShown->shows('f_customer_number') && $wKnShown->column('f_customer_number')->offByDefault
@@ -1885,7 +1885,7 @@ check('M59 raiseOrderNumbers(): raises the range to the legacy counter, never lo
     && $rnNext->getNumber() === $rnBefore + 51,
     json_encode([$rnBefore, $rnUp, $rnLower, $rnNext->getNumber()]));
 
-// M60: «Kundennr.» on the order list in the database (owner 2026-12-09) — module-debtor's column over the
+// M60: «Kd-Nr.» on the order list in the database (owner 2026-12-09) — module-debtor's column over the
 // customer, contributed through module-contact's ContactColumns: searched exactly, sorted, the page's values in one query.
 $db->insert('contact', ['kind' => 'organisation', 'company' => 'Kundennr AG', 'first_name' => '', 'last_name' => '', 'language' => 'de', 'email' => '', 'phone' => '', 'active' => 1]);
 $knContactId = (int) $db->lastInsertId();
@@ -1909,7 +1909,7 @@ $knSorted = static function (array $nrs, bool $up): bool {
     $up ? sort($s) : rsort($s);
     return $s === $valued && array_slice($nrs, 0, count($valued)) === $valued;
 };
-check('M60 «Kundennr.» on the order list (module-debtor\'s column through ContactColumns): the exact customer number finds the orders of that customer alone (count agrees); sorted by it ascending and descending, the orders of a customer without one LAST either way; the page\'s values in ONE query (columnValues(): contact id → the number)',
+check('M60 «Kd-Nr.» on the order list (module-debtor\'s column through ContactColumns): the exact customer number finds the orders of that customer alone (count agrees); sorted by it ascending and descending, the orders of a customer without one LAST either way; the page\'s values in ONE query (columnValues(): contact id → the number)',
     $knNr($knContactId) > 0 && $knNr($knContactId) !== $knNr($contactId)
     && array_map(static fn(SalesOrder $o): int => (int) $o->getId(), $knHit) === [(int) $knOrder->getId()]
     && $knRepo->countSearch($knSearch(['f_customer_number' => (string) $knNr($knContactId)])) === 1

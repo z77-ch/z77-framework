@@ -288,6 +288,10 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   shows its value after the title (a filter is never hidden), and a click on the value opens it
   again. Only a column whose cells do something else on a click (the customer picker's «Name») keeps
   a magnifier in its head.
+- **One title per fact** (owner 2026-12-15, LIST-TITLE-001): the same fact has the same column title
+  in every list — the customer number «Kd-Nr.», the invoice number «Re-Nr.» (a supplier's too). The
+  list that IS the invoices, orders or entries names its own number «Nr.». Forms, help texts and PDFs
+  write the word out («Kundennummer», «Rechnungsnummer»).
 - **Left or right — by what the column holds** (owner 2026-12-15, LIST-ALIGN-001). RIGHT: amounts,
   counts, rates and running numbers (entry, invoice, order, customer). LEFT: everything else — text,
   dates, status, and identifiers even when they are digits (account, article number, IBAN, UID, VAT

@@ -12,11 +12,11 @@
  *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column
  *     choice («Spalten», table rule 7); `$definition` is the chosen one (`ColumnChoice::apply()`);
  *     the leading cells, «Nr.» and «Kunde» are fixed;
- *   - after «Kunde» the columns other modules contribute about the customer («Kundennr.», owner
+ *   - after «Kunde» the columns other modules contribute about the customer («Kd-Nr.», owner
  *     2026-12-09) — module-contact's shared `partials/contactColumnCells` over the SHOWN ones;
  *   - Betrag: the gross total the last save stored from debtor's preview (D11), «–» when the
  *     preview refused the order as it stood;
- *   - Rechnung: the booked invoice's number, its own column (searched, sorted — owner 2026-10-22)
+ *   - Re-Nr.: the booked invoice's number, its own column (searched, sorted — owner 2026-10-22)
  *   - Zahlung («Fakturiert» and «Gebucht» only — `OrderListing::showsPayment()`): the payment state of the order's invoice, asked from debtor
  *     (`PaymentStates` — posted invoices only); an invoice still in the Faktura-Journal shows
  *     «nicht verbucht» (ADR-054: not payable before the posting).

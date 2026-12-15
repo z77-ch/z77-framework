@@ -3957,7 +3957,7 @@ $spJDef  = $host->context['definition'];
 $spJHtml = $render('Backend/CreditorJournalController/listAction', $host->context);
 [$spJHeads, $spJCells] = $spCount($spJHtml);
 $spJRows = substr_count($spJHtml, 'data-creditor-invoice=');
-check('SP4 «Im Journal» without fällig, MWST, Erkannt: head and every row carry the same cells; «Kreditor», «Rechnungs-Nr.» and «Zustand» fixed (three ticked and disabled — «Zustand» carries what blocks the posting); «Spalten (7 von 10)»',
+check('SP4 «Im Journal» without fällig, MWST, Erkannt: head and every row carry the same cells; «Kreditor», «Re-Nr.» and «Zustand» fixed (three ticked and disabled — «Zustand» carries what blocks the posting); «Spalten (7 von 10)»',
     $spJDef->id === 'creditor-journal-find' && $spJDef->isChosen() && !$spJDef->shows('due') && !$spJDef->shows('vat') && !$spJDef->shows('recognized')
     && $spJHeads === count($spJDef->columns()) && $spJCells === $spJRows * $spJHeads && $spJRows === min(50, $host->context['paging']->total)
     && !str_contains($spJHtml, 'data-recognition=') && str_contains($spJHtml, '>Spalten (7 von 10) <span') && substr_count($spJHtml, ' checked disabled>') === 3

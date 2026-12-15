@@ -32,7 +32,7 @@
  * journal tabs («Im Journal» / «Gesperrt» — one list, one choice) and «Verbuchte Journale» are two
  * lists, each with its own choice; `$definition` is the chosen one (`ColumnChoice::apply()`), so the
  * head and the tracks follow by themselves — this template wraps the cell of every CHOOSABLE column
- * in `$definition->shows('…')` (fixed: the leading cells, «Kreditor», «Rechnungs-Nr.», «Zustand»;
+ * in `$definition->shows('…')` (fixed: the leading cells, «Kreditor», «Re-Nr.», «Zustand»;
  * «Verbucht» in the posted tab). «Nicht eingelesen» has too few columns: the partial renders nothing.
  *
  * A FETCH REGION (sort / page / search reload only it; a save in a window opened from here

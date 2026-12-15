@@ -34,7 +34,7 @@ use Z77\Shared\Listing\Parsers;
  * `ColumnChoice::apply(definition())`; this method stays pure.
  *
  * Two columns OFF by default (owner 2026-12-09 — offered in «Spalten», shown only when ticked):
- *   - the columns OTHER modules contribute ({@see ContactColumns} — «Kundennr.» from module-debtor),
+ *   - the columns OTHER modules contribute ({@see ContactColumns} — «Kd-Nr.» from module-debtor),
  *     right after «Name», each searched and sorted in the database over its SQL expression; without
  *     a contributing module there is none;
  *   - «Gruppen» (`f_groups`) last: the contact's DIRECTLY assigned groups by their «Kürzel»

@@ -4276,7 +4276,7 @@ check('U7 the screen: OP-Total and overdue in the header, the kernel\'s head and
     str_contains($opHtml, 'OP-Total') && str_contains($opHtml, 'davon überfällig') && substr_count($opHtml, 'data-open-item=') === min(50, count($openU))
     && str_contains($opHtml, 'data-menu-open="/backend/finance/debtor/actions?id=' . $feeDoc->getId() . '"')
     && !str_contains($opHtml, '/backend/finance/invoice/payment?id=')
-    && str_contains($opHtml, '>fakturiert<') && str_contains($opHtml, '>offen<') && str_contains($opHtml, '>Fällig<') && str_contains($opHtml, '>KD-Nr.<')
+    && str_contains($opHtml, '>fakturiert<') && str_contains($opHtml, '>offen<') && str_contains($opHtml, '>Fällig<') && str_contains($opHtml, '>Kd-Nr.<')
     && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/DebtorController/toolbar'] && !isset($host->layoutManager->sections['hc1'])
     && !preg_match('/be-list__toggles[^>]*>\s*<span data-field="open-total"/', $opHtml) && strpos($opHtml, 'data-field="open-total"') < strpos($opHtml, 'be-list__section-badge')
     && str_contains($opHtml, 'data-fetch-region="debtor-find-list"') && str_contains($opHtml, '<form id="debtor-find" method="get"') && substr_count($opHtml, 'form="debtor-find"') === 16   // input + «Suchen» per column (listFindPop, 2026-10-16; «Bezahlt am» since 2026-11-19)
@@ -4359,7 +4359,7 @@ echo "U12. Debitoren: the row action leads the row, the list drops columns early
 $remU = fn(string $tracks): float => array_sum(array_map('floatval', preg_match_all('/([\d.]+)rem/', $tracks, $mU) ? $mU[1] : []));
 [$allTU, $smTU, $xsTU] = $dU->tracks();
 $colsU = $dU->columns();
-check('U12a the listing: the row action is the FIRST slot («Aktionen», 2.5rem — the ⋮ button fits), no trailing action column (the last column is «Zahlziel»); the widths hold a head\'s label + sort arrow + magnifier (KD-Nr. 5.5rem, Re-Datum 7.5rem, Bezahlt am 8rem), the status badge with «M2» (9.5rem), eight digits with «Geb.» (7.5rem); the arithmetic of `--drop-wide`: every track ≤ 84rem, without priority 3 ≤ 64rem',
+check('U12a the listing: the row action is the FIRST slot («Aktionen», 2.5rem — the ⋮ button fits), no trailing action column (the last column is «Zahlziel»); the widths hold a head\'s label + sort arrow + magnifier (Kd-Nr. 5.5rem, Re-Datum 7.5rem, Bezahlt am 8rem), the status badge with «M2» (9.5rem), eight digits with «Geb.» (7.5rem); the arithmetic of `--drop-wide`: every track ≤ 84rem, without priority 3 ≤ 64rem',
     $colsU[0]->ariaLabel === 'Aktionen' && $colsU[0]->width === '2.5rem' && end($colsU)->label === 'Zahlziel'
     && array_filter($colsU, fn($c) => $c->label === '' && $c !== $colsU[0]) === []
     && $remU($allTU) <= 84 && $remU($smTU) <= 64 && $remU($allTU) === 83.0 && $remU($smTU) === 63.5,
@@ -4451,11 +4451,11 @@ $u13Def   = $u13Ctx['definition'];
 $u13Rows  = substr_count($u13Html, 'data-open-item=');
 $u13Heads = preg_match_all('/class="be-list__col[ "]/', $u13Html);
 $u13Cells = preg_match_all('/class="be-list__cell[ "]/', $u13Html);
-check('U13a a hidden set (KD-Nr., bezahlt, Re-Datum; a fixed «Re-Nr.» and an unknown id ignored): the request works with the chosen definition — head and every row carry the same eight cells («Bezahlt» declares no «offen», owner 2026-12-09), the hidden columns have no head, no cell, no search pop-up; «Re-Nr.» and «Name» stay; the early drop stages are off (no `--drop-wide`), the tracks are the chosen ones',
+check('U13a a hidden set (Kd-Nr., bezahlt, Re-Datum; a fixed «Re-Nr.» and an unknown id ignored): the request works with the chosen definition — head and every row carry the same eight cells («Bezahlt» declares no «offen», owner 2026-12-09), the hidden columns have no head, no cell, no search pop-up; «Re-Nr.» and «Name» stay; the early drop stages are off (no `--drop-wide`), the tracks are the chosen ones',
     $u13Def->isChosen() && !$u13Def->shows('f_customer') && !$u13Def->shows('settled') && !$u13Def->shows('f_date') && $u13Def->shows('f_nr') && count($u13Def->columns()) === 8
     && $u13Rows === min(50, $u13All) && $u13Heads === 8 && $u13Cells === $u13Rows * 8 && !str_contains($u13Html, 'data-field="open"')
     && !str_contains($u13Html, 'data-field="customer"') && !str_contains($u13Html, 'data-field="settled"') && !str_contains($u13Html, 'data-field="date"')
-    && !str_contains($u13Html, 'id="debtor-find-f_customer"') && !str_contains($u13Html, '>KD-Nr.</a>') && str_contains($u13Html, 'data-field="number"') && str_contains($u13Html, 'data-field="name"')
+    && !str_contains($u13Html, 'id="debtor-find-f_customer"') && !str_contains($u13Html, '>Kd-Nr.</a>') && str_contains($u13Html, 'data-field="number"') && str_contains($u13Html, 'data-field="name"')
     && str_contains($u13Html, 'class="be-list__table be-list__table--drop" style="' . e($u13Def->style()) . '"') && !str_contains($u13Html, '--drop-wide'),
     json_encode([$u13Rows, $u13All, $u13Heads, $u13Cells]));
 check('U13b the search and the sort of a hidden column end: `f_customer=1000` no longer narrows the list (every document of «Bezahlt» is there), `sort=date` falls back to the tab\'s default — «Bezahlt am», newest first (owner 2026-12-09); without a choice the same address narrows to the customer\'s documents',
@@ -7260,7 +7260,7 @@ $f7Row = $renderer->partial('Backend/BankImportController/transactionRow', ['t' 
     'invoiceBase' => '/backend/finance/invoice', 'fmt' => static fn($m) => \Z77\Shared\Money\AmountFormat::of($m), 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']);
 check('FJ71 the manual assignment row pre-selects the successor: a one-click «Zuordnen zu Rechnung C» (the number as a hidden field) and the number pre-filled in the manual field',
     str_contains($f7Row, 'data-suggested-invoice="' . $f7C . '"') && str_contains($f7Row, 'Zuordnen zu Rechnung ' . $f7NumC) && str_contains($f7Row, 'name="number" value="' . $f7NumC . '"')
-    && str_contains($f7Row, 'placeholder="Rechnung Nr." aria-label="Rechnungsnummer" value="' . $f7NumC . '"'));
+    && str_contains($f7Row, 'placeholder="Re-Nr." aria-label="Rechnungsnummer" value="' . $f7NumC . '"'));
 $f7AssignA = caught(fn() => $f7Bank()->assign((int) $f7Tx[0]['id'], $f7NumA), \Z77\Module\Debtor\Services\BankImportRefusedException::class)?->getMessage();
 $f7AssignC = caught(fn() => $f7Bank()->assign((int) $f7Tx[0]['id'], $f7NumC), \Z77\Module\Debtor\Services\BankImportRefusedException::class)?->getMessage();
 check('FJ72 the server re-checks (Rule 7): assigning the replaced A is refused naming C («ist ersetzt durch Rechnung C — … zuordnen»); C itself is refused while it is still issued («noch nicht verbucht … erst «Journal verbuchen»», O6)',
@@ -8297,10 +8297,10 @@ check('DS7 F6: nothing open on invoice or fee → «Erledigt», «wie» from the
     && !isset($dsStill[$dsG]) && !isset($dsStill[$dsH]) && !isset($dsStill[$dsK]) && $dsLatest < $dsNotice($dsK),
     json_encode([[$dsOpen($dsG), $dsOpen($dsH), $dsOpen($dsK)], array_map(fn($r) => [$r->id, $r->settlement, $r->settledOn?->format('Y-m-d')], array_values(array_intersect_key($dsRows, array_flip([$dsG, $dsH, $dsK]))))]));
 
-// ── KN. «Kundennr.» — the customer number as a column of every list of contacts (owner 2026-12-09) ──
+// ── KN. «Kd-Nr.» — the customer number as a column of every list of contacts (owner 2026-12-09) ──
 // module-debtor's provider (Columns\DebtorCustomerNumberColumn) in debtorConfig → contactColumns, read by
 // module-contact's ContactColumns. Self-contained (contacts and a profile of its own), so `--from=CN` reaches it.
-echo "KN. «Kundennr.»: the debtor's customer number as a contributed contact column (module-contact's ContactColumns)\n";
+echo "KN. «Kd-Nr.»: the debtor's customer number as a contributed contact column (module-contact's ContactColumns)\n";
 $knDebtor = new Contact(['kind' => 'person', 'first_name' => 'Kn', 'last_name' => 'Debitor', 'language' => 'de']);
 $knOther  = new Contact(['kind' => 'person', 'first_name' => 'Kn', 'last_name' => 'Kein Debitor', 'language' => 'de']);
 (new ContactService($wireDi()))->save($knDebtor);
@@ -8315,10 +8315,10 @@ $knValues  = $knRepo->columnValues($knAll, [(int) $knDebtor->getId(), (int) $knO
 $knDef     = \Z77\Module\Contact\Ui\ContactListing::definition([], $knColumns)->withHidden([], ['f_customer_number']);
 $knFound   = array_map(static fn(Contact $c): int => (int) $c->getId(), $knRepo->findBySearch(
     \Z77\Module\Contact\Ui\ContactListing::search($knDef->read(['f_customer_number' => (string) $knNumber]), null, [], null, $knColumns), 0, 10));
-check('KN1 debtorConfig registers contactColumns → customer_number (DebtorCustomerNumberColumn, «Kundennr.»); ContactColumns::fromModules() offers it; the value of a debtor is his customer number, of a contact without a profile \'\'; the contact list finds the debtor by his exact number',
+check('KN1 debtorConfig registers contactColumns → customer_number (DebtorCustomerNumberColumn, «Kd-Nr.»); ContactColumns::fromModules() offers it; the value of a debtor is his customer number, of a contact without a profile \'\'; the contact list finds the debtor by his exact number',
     (DI::getModuleManager()->getModuleConfig('debtor')?->get('contactColumns') ?? []) === ['customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class]
     && array_keys($knAll) === ['customer_number'] && $knAll['customer_number'] instanceof \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn
-    && $knAll['customer_number']->label() === 'Kundennr.' && $knNumber > 0
+    && $knAll['customer_number']->label() === 'Kd-Nr.' && $knNumber > 0
     && $knValues == [(int) $knDebtor->getId() => ['customer_number' => (string) $knNumber], (int) $knOther->getId() => ['customer_number' => '']]
     && $knFound === [(int) $knDebtor->getId()],
     json_encode([$knNumber, $knValues, $knFound]));

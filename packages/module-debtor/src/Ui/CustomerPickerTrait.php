@@ -43,7 +43,7 @@ use Z77\Core\DI,
  * ({@see customerDebtorEditHtml()}, `_debtorEdit`) and the terms select
  * ({@see customerTermsHtml()}, `_terms`; reloaded by {@see customerTermsAction()}). Their ids carry
  * the host's {@see customerHeadPrefix()}; a choice replaces all three in the editor window. The
- * field shows no «Kundennr.» line (`fieldHtml(showNumber: false)`) — the number is in the title.
+ * field shows no «Kd-Nr.» line (`fieldHtml(showNumber: false)`) — the number is in the title.
  *
  * The using trait provides `customerPickBase()` (its URL root), `customerHeadPrefix()` and
  * `customerChosenCommands()` (what else the editor needs after a choice — the order's

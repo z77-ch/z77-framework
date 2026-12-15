@@ -7,7 +7,7 @@ use Doctrine\DBAL\ParameterType;
 
 /**
  * A column ANOTHER module contributes to the lists of contacts (owner 2026-12-09, «Spalten»; Rule 9:
- * a shared, opt-in block) — «Kundennr.» from module-debtor first. module-contact names no module:
+ * a shared, opt-in block) — «Kd-Nr.» from module-debtor first. module-contact names no module:
  * a module registers its column under its config key `contactColumns` ({@see ContactColumns}), and
  * every list that shows contacts — the contact list, the order list (its customer) — offers it in
  * «Spalten», OFF by default (`Column::$offByDefault`). Without the module the column does not exist.
@@ -22,7 +22,7 @@ use Doctrine\DBAL\ParameterType;
  */
 interface ContactColumnInterface
 {
-    /** The column title, short — «Kundennr.». */
+    /** The column title, short — «Kd-Nr.». */
     public function label(): string;
 
     /** The grid track (`Column` width), e.g. `6.5rem`. */

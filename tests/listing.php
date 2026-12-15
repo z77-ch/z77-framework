@@ -34,7 +34,7 @@
  *     where a single row is rendered alone) and wraps its cells in `shows()` — the stage C1,
  *     C2 and C3 lists by name;
  *   - a column OFF BY DEFAULT (F, owner 2026-12-09 — the contact list's «Gruppen», the
- *     contributed «Kundennr.»): choosable only, left out of the default set, shown by a choice
+ *     contributed «Kd-Nr.»): choosable only, left out of the default set, shown by a choice
  *     only when its `list_columns_shown` names it (hidden wins), never stored as hidden by the
  *     endpoint's merge, offered as `optional[]` and unticked by the partial, which counts it;
  *   - the CARD LIST (G, owner 2026-12-10, board «Inhalte-Karten» K17 — LIST-DRAGSORT-001 for a
@@ -386,7 +386,7 @@ check('E9 the source scan: every list that renders `partials/listColumns` builds
     && !in_array(false, $scan, true) && !isset($scan['ContentController']));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 
-// ── F. a column OFF BY DEFAULT (owner 2026-12-09: the contact list's «Gruppen», the contributed «Kundennr.») ──
+// ── F. a column OFF BY DEFAULT (owner 2026-12-09: the contact list's «Gruppen», the contributed «Kd-Nr.») ──
 echo "F. A column off by default (Column::offByDefault, list_columns_shown)\n";
 $optCols = static fn(): array => [
     Column::slot('Status'),

@@ -12,7 +12,7 @@ use Z77\Shared\Listing\Parsers;
  * The «Kreditorenjournal» as standard lists (listing.md, creditor plan §8):
  *
  *   - {@see definition()} — the tabs «Im Journal» (`?view=open`, the default) and «Gesperrt»
- *     (`?view=blocked`, the suspected duplicates): state icon · PDF · Kreditor · Rechnungs-Nr. ·
+ *     (`?view=blocked`, the suspected duplicates): state icon · PDF · Kreditor · Re-Nr. ·
  *     Datum · fällig · Betrag · Konto · MWST · bezahlt am · Zustand (both lead with the checkbox
  *     of the selection — «Bezahlt am …» (not in «Gesperrt»), «Löschen …» — and «alle» in the head,
  *     `Column::checkAll()`, owner 2026-11-16); creditor, number, date and
@@ -31,7 +31,7 @@ use Z77\Shared\Listing\Parsers;
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08): the
  * tabs are three LISTS with three ids. «Im Journal» / «Gesperrt» (one list, one choice for both
- * tabs): «Kreditor» and «Rechnungs-Nr.» identify the invoice and are FIXED, and so is «Zustand» — it
+ * tabs): «Kreditor» and «Re-Nr.» identify the invoice and are FIXED, and so is «Zustand» — it
  * carries «Doppel?» and what is missing, the reasons an invoice cannot be posted, which no user
  * choice may hide (as «Hinweis» in the Faktura-Journal); Datum, fällig (`due`), Betrag, Konto, MWST,
  * bezahlt am (`paid_on`) and Erkannt (`recognized`) are choosable. «Verbuchte Journale»: «Verbucht»
@@ -66,7 +66,7 @@ final class CreditorJournalListing
             Column::slot('Status'),
             Column::slot('PDF', '2.25rem'),
             Column::search('f_creditor', 'Kreditor', 'minmax(9rem, 2fr)', null, Parsers::text(), fixed: true),
-            Column::search('f_number', 'Rechnungs-Nr.', 'minmax(6rem, 1fr)', null, Parsers::text(), fixed: true),
+            Column::search('f_number', 'Re-Nr.', 'minmax(6rem, 1fr)', null, Parsers::text(), fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
             Column::plain('fällig', '6.5rem', priority: '3', id: 'due'),
             Column::search('f_amount', 'Betrag', '7rem', 'amount', Parsers::amount($currency), numeric: true, inputMode: 'decimal'),

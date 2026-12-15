@@ -11,7 +11,7 @@ use Z77\Shared\Listing\Parsers;
  * The open-item list «Debitoren» as a standard list (listing.md; built
  * 2026-10-07 after wdv-630, on the shared block since 2026-10-08): the
  * VIEW (`?view=open|overdue|paid`) as an extra, the columns Status · Re-Nr.
- * · KD-Nr. · Name · fakturiert · bezahlt · offen · Re-Datum · Fällig ·
+ * · Kd-Nr. · Name · fakturiert · bezahlt · offen · Re-Datum · Fällig ·
  * Bezahlt am · Zahlziel (the last two since 2026-11-19, owner) —
  * eight of them searched in the database, strictly parsed — sorted by the
  * due date oldest first, 50 per page.
@@ -67,7 +67,7 @@ final class OpenItemListing
             // the room: it has no «offen» (7rem).
             Column::plain('Status', $settled ? '12rem' : '9.5rem', id: 'status'),
             Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
-            Column::search('f_customer', 'KD-Nr.', '5.5rem', 'customer', Parsers::integer(6), numeric: true, priority: '2'),
+            Column::search('f_customer', 'Kd-Nr.', '5.5rem', 'customer', Parsers::integer(6), numeric: true, priority: '2'),
             Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_gross', 'fakturiert', '7rem', 'gross', Parsers::amount($currency), numeric: true, priority: '2', descendingFirst: true, inputMode: 'decimal'),
             Column::plain('bezahlt', '7rem', numeric: true, priority: '3', id: 'settled'),

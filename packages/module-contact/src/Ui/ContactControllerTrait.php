@@ -132,7 +132,7 @@ trait ContactControllerTrait
         return ContactUsages::fromModules(DI::getModuleManager());
     }
 
-    /** The list columns other modules contribute («Kundennr.» …) — empty when no installed module registers one. */
+    /** The list columns other modules contribute («Kd-Nr.» …) — empty when no installed module registers one. */
     private function contactColumns(): ContactColumns
     {
         return ContactColumns::fromModules(DI::getModuleManager());

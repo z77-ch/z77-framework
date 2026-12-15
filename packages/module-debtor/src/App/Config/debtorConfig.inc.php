@@ -186,7 +186,7 @@ return [
         'debtor' => DebtorContactRole::class,
     ],
 
-    // «Kundennr.» as a column of the lists of contacts — the contact list, the order list (owner
+    // «Kd-Nr.» as a column of the lists of contacts — the contact list, the order list (owner
     // 2026-12-09): module-contact's registry `contactColumns` collects it, off by default in «Spalten».
     'contactColumns' => [
         'customer_number' => \Z77\Module\Debtor\Columns\DebtorCustomerNumberColumn::class,

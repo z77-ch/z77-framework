@@ -11,7 +11,7 @@ use Z77\Module\Contact\Columns\ContactColumnSearch;
  * value is bound; the sort key selects from a fixed map ({@see SalesOrderRepository::search()}),
  * never from input. Plain data.
  *
- * The columns other modules contribute about the customer (owner 2026-12-09, «Kundennr.») arrive as
+ * The columns other modules contribute about the customer (owner 2026-12-09, «Kd-Nr.») arrive as
  * `$contactColumns` (module-contact's {@see ContactColumnSearch}): their searches, and the sort when
  * the list is sorted by one of them — the only sort besides {@see SORTS} accepted.
  */

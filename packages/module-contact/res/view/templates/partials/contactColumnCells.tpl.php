@@ -1,7 +1,7 @@
 <?php
 /**
  * The cells of the columns OTHER modules contribute to a list of contacts (owner 2026-12-09 —
- * «Kundennr.» from module-debtor; `Columns\ContactColumns`, Rule 9): one `<label for>` of the
+ * «Kd-Nr.» from module-debtor; `Columns\ContactColumns`, Rule 9): one `<label for>` of the
  * column's search per SHOWN contributed column, in registration order. The shared partial of every
  * row that carries them — the contact list's `_row`, module-order's order row — so the cell looks
  * the same everywhere. Renders nothing without a contributing module, or while the user's choice

@@ -7,7 +7,7 @@ use Z77\Module\Contact\Columns\ContactColumnInterface;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * «Kundennr.» — the debtor profile's customer number as a column of every list of contacts (owner
+ * «Kd-Nr.» — the debtor profile's customer number as a column of every list of contacts (owner
  * 2026-12-09, «Spalten»): the contact list and the order list (its customer). Registered in
  * `debtorConfig` → `contactColumns` → `customer_number`; module-contact renders it without knowing
  * this module ({@see \Z77\Module\Contact\Columns\ContactColumns}) — off by default, offered in
@@ -23,7 +23,7 @@ final class DebtorCustomerNumberColumn implements ContactColumnInterface
 {
     public function label(): string
     {
-        return 'Kundennr.';
+        return 'Kd-Nr.';
     }
 
     public function width(): string

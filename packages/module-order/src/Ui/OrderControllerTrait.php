@@ -215,7 +215,7 @@ trait OrderControllerTrait
         }
         // The user's column choice («Spalten», table rule 7) — ONE for every tab (Q4): the request works
         // with the chosen definition, a hidden column's head, cells, search and sort are gone together.
-        // The columns other modules contribute about the customer («Kundennr.», module-contact's
+        // The columns other modules contribute about the customer («Kd-Nr.», module-contact's
         // ContactColumns, owner 2026-12-09) are declared with it, off by default.
         $columns    = ContactColumns::fromModules(DI::getModuleManager());
         $definition = ColumnChoice::apply(OrderListing::definition(DebtorCurrency::base(), $view, $columns));
