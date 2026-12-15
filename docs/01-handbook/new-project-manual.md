@@ -105,6 +105,8 @@ Placeholders used below (z77.ch values as the example):
    `port`, `name`, `user`, `password`.
 4. **System config** — `config/client/systemConfig.inc.php`: `installationName` (shown in the
    logo when the frontend has no `site.name`), `canonicalBaseUrl` = `http://localhost:<port>`.
+   `isDemo` = `true` is the seed: every PDF is stamped «Demo», a QR-bill prints a sample IBAN.
+   Leave it until go-live.
 5. **Create the schema:**
    ```
    php vendor/bin/z77-db status
@@ -258,6 +260,9 @@ the backend work on `next`.
 
 - **Go live:** `.releases/CHECKLIST.md` step 5 (`switch.php <rel> current`), `canonicalBaseUrl`
   to `https://<domain>`, the production domain's document root to `<root>/current`.
+- **Take `isDemo` out of `shared/config/client/systemConfig.inc.php`** before the first real
+  invoice — it is archived as printed, with the stamp. «Demo» then disappears from the backend's
+  top bar. Look at one invoice PDF: no stamp, your own IBAN.
 - **Cron** (only through `current`, never a release path): hosting panel
   `<php-8.4-binary> <root>/current/cron/run.php` — [release-structure.md](release-structure.md).
 - **Every further release:** `.releases/CHECKLIST.md`, steps 1–6.

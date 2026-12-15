@@ -449,7 +449,7 @@ composer install
                     ├── 16. Seed deny .htaccess files into stores that must never be web-reachable
                     ├── 17. Seed the project CLAUDE.md (seed-once)
                     │
-                    ├── 18. Notices: missing canonicalBaseUrl, asset drift, opt-in asset deploy
+                    ├── 18. Notices: missing canonicalBaseUrl, demo installation (isDemo), asset drift, opt-in asset deploy
                     ├── 19. Offer `composer require --dev z77/docs` (interactive)
                     └── 20. While the first admin is pending: token file + setup URL (last lines)
 ```

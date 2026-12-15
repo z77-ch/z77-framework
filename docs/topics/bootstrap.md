@@ -14,6 +14,7 @@ SOURCE=/packages/kernel/core/src/Bootstrap.php
 SOURCE=/packages/kernel/core/src/DI.php
 SOURCE=/packages/kernel/core/src/Config/bootstrap.default.inc.php
 SOURCE=/packages/kernel/core/src/Config/systemConfig.default.inc.php
+SOURCE=/packages/kernel/shared/src/Site/Installation.php
 SOURCE=/packages/kernel/core/src/Libraries/ConfigManager.php
 SOURCE=/packages/kernel/core/src/Libraries/FileFinder.php
 SOURCE=/packages/kernel/core/src/Services/ModuleManager.php
@@ -181,6 +182,24 @@ fails loudly (500, message names `config/client/systemConfig.inc.php`) — never
 or empty canonical. `buildSiteIdentity()` stays eager: it only asks for the origin when the
 module has a `site` block, which the backend has not.
 
+`isDemo` — whether this installation is a DEMO (owner 2026-12-15), read through
+`Z77\Shared\Site\Installation::isDemo()`, never directly. It is a statement on the server and never derived
+from data: a demo's visitor is an admin there and can enter a real company, logo and IBAN. No screen changes it.
+
+| In the file | The installation is |
+|---|---|
+| `'isDemo' => true` — the SEED, so every new installation | a demo |
+| no such key — every file written before 2026-12-15, or the key taken out at go-live | real |
+| `'isDemo' => false` | real |
+| anything else (`'false'` in quotes, 0, null) | a demo: a typo must not take the stamp off, and the top bar shows it |
+
+Why the seed says «demo» and a missing key «real»: a forgotten switch on a new installation shows at once (a stamp on a
+document), a demo that prints real-looking invoices does not show at all; and an update must never stamp the documents of
+a running installation. What follows from it: the stamp on every PDF ([`pdf.md`](pdf.md)), the sample account of the
+QR-bill ([`debtor.md`](debtor.md)), «Demo» in the top bar and the superUser's dashboard line
+([`backend.md`](backend.md)), the installer's closing notice. NOT the mail: a new installation has to send before it
+goes live. It protects an installation somebody else tries out, not the code: whoever runs the files can take it out.
+
 `installationName` — what this installation calls itself in the backend topbar (added
 2026-09-24). Chrome, not identity: a backend tab looks the same in every project, and with
 several open — parallel dev servers, a client's test and live door — nothing on the screen says
@@ -227,6 +246,8 @@ Both kernel handlers also tell the operator by mail when a recipient is named (`
 - When a value in the shared page context (`AbstractBaseController::html()`) needs `Request::getBaseUrl()` → MUST defer it to the first read (like `SeoLinks`) unless every layout prints it; MUST NOT build it eagerly (takes down the backend and the setup on an installation without `canonicalBaseUrl`) and MUST NOT catch the throw into an empty or Host-derived value (SEC-005)
 - When a message, comment or living doc names a config file → MUST name its split location (`config/client/…` or `config/vendor/…`, ADR-036); `tests/fresh-install-setup.php` fails on a bare `config/X.inc.php` in `packages/` and `docs/` — ADRs (`docs/02-decisions/`) are excluded as historical records, and a dated plan/review that must keep the flat path MUST be added to the harness allowlist WITH its reason
 - When a setting is per USER → MUST put it on `BackendUser` (ADR-022), not in `systemConfig`; when it is transient runtime state (a lock held while a job runs) → MUST NOT put it in `systemConfig` at all, or a restore resurrects it on a machine where nothing is running
+
+- When something has to behave differently in a demo → MUST ask `Installation::isDemo()`; MUST NOT read the key elsewhere, derive «demo» from a domain, an IBAN or DEBUG, or offer a switch for it in the backend
 
 ## see also
 

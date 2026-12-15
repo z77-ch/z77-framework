@@ -2189,6 +2189,25 @@ $service($wireDi())->finalize([$at($bothInv->getId())]);
 check('P3C12 a target with BOTH numbers: an invoice has a reference → the QR-IBAN + QRR (never the QR-IBAN with NON); the holder\'s own name and country on the bill',
     $invoiceRow($bothInv->getId())['pay_reference_type'] === 'QRR' && $invoiceRow($bothInv->getId())['pay_account'] === $withIid('30001')
     && explode("\n", QrBill::of($readInvoice($bothInv->getId()))->payload())[5] === 'Hans u/o Anna Muster' && explode("\n", QrBill::of($readInvoice($bothInv->getId()))->payload())[10] === 'LI');
+// A demo installation prints a sample account (owner 2026-12-15): nothing it creates is payable to an entered IBAN.
+$systemReal = file_get_contents($base . '/config/systemConfig.inc.php');
+$write('config/systemConfig.inc.php', "<?php return ['canonicalBaseUrl' => '', 'baseCurrency' => 'CHF', 'isDemo' => true];");
+$wireDi();
+$demoQr  = QrBill::of($readInvoice($qrInv->getId()));
+$demoNon = QrBill::of($readInvoice($nonInv->getId()));
+$demoQrEl  = explode("\n", $demoQr->payload());
+$demoNonEl = explode("\n", $demoNon->payload());
+$realIbans = ['CH9300762011623852957', $lower];
+check('P3C12b isDemo: the QR code and the printed line carry the SAMPLE account of the reference type, the rest of the bill as booked and within the specification; the entered IBAN is nowhere on it, the snapshot keeps it',
+    $demoQrEl[3] === QrBill::SAMPLE_QR_IBAN && $demoNonEl[3] === QrBill::SAMPLE_IBAN && Iban::isQrIban(QrBill::SAMPLE_QR_IBAN) && !Iban::isQrIban(QrBill::SAMPLE_IBAN)
+    && $specErrors($demoQr->payload()) === [] && $specErrors($demoNon->payload()) === []
+    && $demoQr->formattedAccount() === Iban::format(QrBill::SAMPLE_QR_IBAN) && $demoNon->formattedAccount() === Iban::format(QrBill::SAMPLE_IBAN)
+    && array_diff_key($demoQrEl, [3 => 1]) === array_diff_key($el, [3 => 1]) && $demoQr->printsSample()
+    && array_filter($realIbans, static fn(string $iban) => str_contains($demoQr->payload() . $demoNon->payload(), $iban)) === []
+    && $demoQr->account === $lower && $invoiceRow($qrInv->getId())['pay_account'] === $lower);
+file_put_contents($base . '/config/systemConfig.inc.php', $systemReal);
+$wireDi();
+check('P3C12c … and a real installation prints the document\'s own again', explode("\n", QrBill::of($readInvoice($qrInv->getId()))->payload())[3] === $lower && !QrBill::of($readInvoice($qrInv->getId()))->printsSample());
 $plainInv = $service($wireDi())->invoice($withTarget(''));
 $plainBill = QrBill::of($readInvoice($plainInv->getId()));
 check('P3C13 no target → no payment part (every pay_* column empty); the bill says why instead of throwing', $invoiceRow($plainInv->getId())['pay_reference_type'] === '' && !$plainBill->isPrintable()

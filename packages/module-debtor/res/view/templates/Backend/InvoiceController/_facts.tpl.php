@@ -133,7 +133,7 @@ $mask       = static fn(int $id): string => $actionBase . '/edit?id=' . $id;
     <span class="be-form__card-label">Zahlteil (QR-Rechnung)</span>
     <div class="be-list__table" style="--be-list-cols: 11rem minmax(12rem, 1fr)" data-qr-bill="<?= $bill->isPending() ? 'pending' : ($bill->isPrintable() ? 'printable' : 'missing') ?>">
         <?php if ($payment->hasPaymentPart()): ?>
-        <?= raw($row('Konto', e($bill->formattedAccount()) . ' <span class="badge ' . (Iban::isQrIban($payment->getAccount()) ? 'badge--success">QR-IBAN' : 'badge--muted">IBAN') . '</span> <small class="be-list__cell--muted">· Zahlungsziel ' . e($payment->getTargetCode()) . '</small>')) ?>
+        <?= raw($row('Konto', e($bill->formattedAccount()) . ' <span class="badge ' . (Iban::isQrIban($payment->getAccount()) ? 'badge--success">QR-IBAN' : 'badge--muted">IBAN') . '</span> <small class="be-list__cell--muted">' . ($bill->printsSample() ? '· Muster-IBAN der Demo ' : '') . '· Zahlungsziel ' . e($payment->getTargetCode()) . '</small>')) ?>
         <?= raw($row('Zahlbar an', e(implode(', ', array_filter([$payment->getCreditorName(), trim($payment->getCreditorStreet() . ' ' . $payment->getCreditorHouseNo()), trim($payment->getCreditorCountry() . ' ' . $payment->getCreditorZip() . ' ' . $payment->getCreditorCity())]))))) ?>
         <?php if ($bill->isPending()): ?>
         <?= raw($row('Referenz', 'folgt mit der Belegnummer beim Fakturieren' . ($payment->getReferenceType() === 'QRR' ? ' (QR-Referenz)' : ' (keine Referenz, NON — die Mitteilung nennt das Dokument)'))) ?>

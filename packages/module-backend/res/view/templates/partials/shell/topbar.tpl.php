@@ -10,6 +10,7 @@ use Z77\Shared\Build\BuildInfo;
 /** @var \Z77\Shared\ValueObjects\UserPreferences|null $userPreferences */
 /** @var string $navSlot */
 /** @var string|null $installationName  what this installation calls itself — systemConfig, else the host */
+/** @var bool|null $isDemo  a demo installation: its PDFs are stamped (systemConfig) */
 // Data-presence check only — no chrome without an authenticated user (mirrors the old header).
 if (empty($headerUser) || empty($backendMenu)) return;
 
@@ -83,6 +84,9 @@ foreach ($sections as $item) {
     <div class="be-shell-topbar__mid">
         <?php if ($installation !== ''): ?>
         <span class="be-shell-topbar__install" title="Diese Installation"><?= e($installation) ?></span>
+        <?php endif; ?>
+        <?php if (!empty($isDemo)): ?>
+        <span class="badge" title="Demo-Installation: Alle PDFs tragen den Stempel «Demo», der Zahlteil eine Muster-IBAN">Demo</span>
         <?php endif; ?>
     </div>
 

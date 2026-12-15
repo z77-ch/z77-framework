@@ -27,7 +27,9 @@
  *     nothing embedded; a file stands behind a ROLE, whatever its weight; only the fonts used are
  *     embedded; widths and breaks are measured on the text that is drawn, substitutes included;
  *     `withCoreFont()` and the QR-bill's payment part stay in Helvetica; a wrong entry throws.
- *     Fixture: `fixtures/pdf-fonts/` — Instrument Sans (OFL) from the backend's own web fonts,
+ *     the demo stamp (M): with `isDemo` in systemConfig every page of every file is stamped OVER
+ *     its content, in any page size, also when files are joined; without it nothing changes.
+ *     Fixture for L: `fixtures/pdf-fonts/` — Instrument Sans (OFL) from the backend's own web fonts,
  *     reduced to cp1252; the 700 has no «ü» on purpose. The real converter runs on it.
  *
  * Run: php tests/pdf.php
@@ -568,6 +570,55 @@ check('L14 the converter refuses a web font, a cut file and a name with a path, 
     && throws(fn() => \Z77\Shared\Pdf\PdfFontConverter::convert(__DIR__ . '/fixtures/pdf-fonts/instrument-sans-400.ttf', $fontDir, '../x'), \InvalidArgumentException::class)
     && glob($fontDir . '/{web,cut,x}*', GLOB_BRACE) === []);
 check('L15 an unknown style is refused', throws(function () use ($configure) { $configure([]); PdfDocument::create('x')->font('X'); }, \InvalidArgumentException::class));
+
+echo "M. The demo installation: every page stamped, over the content\n";
+$configure([]);
+$demo = static function (?string $value) use ($write, $base, $configure): void {
+    $value === null ? @unlink($base . '/config/client/systemConfig.inc.php') : $write('config/client/systemConfig.inc.php', "<?php return [{$value}];");
+    $configure([]);   // a fresh ConfigManager reads the file again
+};
+$make = static function (string $orientation = 'P'): string {
+    $pdf = PdfDocument::create('demo', '', $orientation)->withoutCompression()
+        ->onPageStart(fn(PdfDocument $p) => $p->font('', 8)->text(20, 10, 'Kopf'))->addPage()->font('', 10)->text(20, 40, 'Seite eins');
+    $pdf->startSection()->addPage()->fillColor(200, 200, 200)->rect(0, 0, 400, 400, true, false)->font('', 10)->text(20, 40, 'Letzter Inhalt');
+    return $pdf->output();
+};
+$line = "(Demo-Dokument: ung\xFCltig und nicht zahlbar) Tj";
+$demo(null);
+$without = $make();
+$demo("'canonicalBaseUrl' => '', 'isDemo' => false");
+$real = $make();
+$undated = static fn(string $pdf): string => (string) preg_replace('/\/CreationDate \([^)]*\)/', '', $pdf);
+check('M1 no systemConfig, or isDemo false: no stamp, no transparency, PDF 1.3 — and both files are the same',
+    !str_contains($without, '(Demo') && !str_contains($without, 'GSdemo') && str_starts_with($without, '%PDF-1.3') && $undated($without) === $undated($real));
+$demo("'canonicalBaseUrl' => ''");
+check('M2 a systemConfig from before the key existed is a real installation', !str_contains($make(), '(Demo'));
+$demo("'isDemo' => true");
+$stamped = $make();
+check('M3 isDemo true: the word and the line on EVERY page, a page of a second section (its hooks cleared) included; the transparency is declared once, PDF 1.4',
+    substr_count($stamped, '(Demo) Tj') === 2 && substr_count($stamped, $line) === 2 && substr_count($stamped, '/ExtGState <</GSdemo') === 1 && str_starts_with($stamped, '%PDF-1.4'));
+check('M4 the stamp is the LAST thing on the page — a filled area or a picture cannot hide it — and its state is closed',
+    strpos($stamped, '(Letzter Inhalt) Tj') < strrpos($stamped, '(Demo) Tj') && strpos($stamped, '(Seite eins) Tj') < strpos($stamped, '(Demo) Tj')
+    && preg_match_all('/^q /m', $stamped) === substr_count($stamped, " Q\n") && substr_count($stamped, '/GSdemo gs') === 2);
+$centre = static function (string $pdf): array {   // where the middle of the word lies, from its text matrix
+    preg_match('/Tf ([\d.-]+) ([\d.-]+) [\d.-]+ [\d.-]+ ([\d.-]+) ([\d.-]+) Tm \(Demo\)/', $pdf, $m);
+    preg_match('/BT 0 Tw \/F\d+ ([\d.]+) Tf [^\n]*\(Demo\)/', $pdf, $s);
+    $half = 2.611 * (float) $s[1] / 2;   // Helvetica-Bold: D 722 + e 556 + m 889 + o 611, less the rounding below
+    return [(float) $m[3] + $half * (float) $m[1], (float) $m[4] + $half * (float) $m[2], rad2deg(atan2((float) $m[2], (float) $m[1]))];
+};
+[$px, $py, $pa] = $centre($stamped);
+[$lx, $ly, $la] = $centre($make('L'));
+check('M5 along the diagonal through the middle of the page, portrait (' . round($pa) . '°) and landscape (' . round($la) . '°)',
+    $pa > 54 && $pa < 55.5 && $la > 34.5 && $la < 36 && abs($px - 297.6) < 80 && abs($py - 420.9) < 80 && abs($lx - 420.9) < 80 && abs($ly - 297.6) < 80);
+$joined = \Z77\Shared\Pdf\PdfConcat::of([$stamped, $without], 'beide');
+check('M6 joined files keep what they carry: the stamped pages their stamp and its transparency, an unstamped file stays as it was archived; the result reads back',
+    substr_count($joined, '(Demo) Tj') === 2 && substr_count($joined, '/ExtGState <</GSdemo') === 1 && str_starts_with($joined, '%PDF-1.4')
+    && substr_count($joined, "/Type /Page\n") === 4 && str_starts_with(\Z77\Shared\Pdf\PdfConcat::of([$joined]), '%PDF-1.4'));
+$demo("'isDemo' => 'false'");
+check('M7 a typo does not take the stamp off: anything but a missing key or exactly false is a demo', str_contains($make(), '(Demo) Tj'));
+$demo("'isDemo' => true");
+$configure(['text' => 'sans-400', 'strong' => 'sans-700']);
+check('M8 the stamp is Helvetica also when the project has its own fonts', $fontOf($make(), '(Demo)') === 'Helvetica-Bold');
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

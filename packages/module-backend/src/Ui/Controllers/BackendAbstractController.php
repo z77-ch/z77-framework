@@ -12,6 +12,7 @@ use Z77\Core\Controller\AbstractBaseController,
     Z77\Shared\Auth\LoginThrottle,
     Z77\Shared\Auth\PasswordTier,
     Z77\Shared\Controller\RouteInfoTrait,
+    Z77\Shared\Site\Installation,
     Z77\Shared\Site\InstallationLabel
 ;
 
@@ -141,6 +142,8 @@ abstract class BackendAbstractController extends AbstractBaseController
             // project, and that cost real time in the P2 exit check (S5: a dev
             // server of ANOTHER project on another port was read as this one).
             $context['installationName'] ??= self::installationLabel();
+            // … and whether its documents count: «Demo» in the top bar (systemConfig `isDemo`).
+            $context['isDemo'] ??= Installation::isDemo();
 
             // The «Dashboard» link, the rail's first row (owner 2026-10-22; in the rail since 2026-11-21,
             // SHELL-RAIL-TOP-001) — its URL when this user

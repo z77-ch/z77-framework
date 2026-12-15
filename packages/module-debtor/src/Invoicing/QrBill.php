@@ -8,6 +8,7 @@ use Z77\Module\Debtor\Entities\PaymentSnapshot;
 use Z77\Shared\Payment\Iban;
 use Z77\Shared\Payment\QrReference;
 use Z77\Shared\Money\Money;
+use Z77\Shared\Site\Installation;
 
 /**
  * The Swiss QR-bill of a document — built from the document's SNAPSHOT only
@@ -54,9 +55,22 @@ use Z77\Shared\Money\Money;
  * (`InvoicingService::bookingBill()` → `bookedPaymentPart()`: the target
  * and the mandator as they read now), not from the part stored with the
  * draft.
+ *
+ * On a DEMO installation ({@see Installation::isDemo()}) the bill prints and encodes a SAMPLE
+ * account instead of the document's: a visitor can enter a real IBAN, and no demo document may be
+ * payable to it. Every rule is checked against the entered account, so the problems are those of a
+ * real installation, and the stored snapshot keeps it.
  */
 final class QrBill
 {
+    /**
+     * The accounts a demo prints — shape and check digits valid, so the bill is complete, but no
+     * account: the bank number 00000 does not exist, 31999 (a QR-IBAN, for the bill with a
+     * reference) is the one SIX uses in its own examples; the account number is all zeros.
+     */
+    public const SAMPLE_IBAN    = 'CH3600000000000000000';
+    public const SAMPLE_QR_IBAN = 'CH4531999000000000000';
+
     public const TYPE    = 'SPC';
     public const VERSION = '0200';
     public const CODING  = '1';
@@ -83,6 +97,9 @@ final class QrBill
     /** @var array<string, string> */
     private array $creditor;
 
+    /** The account printed and encoded: {@see $account}, on a demo installation a sample. */
+    private string $printedAccount;
+
     /** The payment part this bill was built from (the document's, or the one the booking print will write). */
     private PaymentSnapshot $paymentPart;
 
@@ -98,6 +115,11 @@ final class QrBill
     ) {
         $this->creditor = $creditor;
         $this->debtor   = $debtor;
+        $this->printedAccount = match (true) {
+            !Installation::isDemo()                             => $account,
+            $referenceType === PaymentSnapshot::REFERENCE_QRR   => self::SAMPLE_QR_IBAN,
+            default                                             => self::SAMPLE_IBAN,
+        };
     }
 
     /**
@@ -229,10 +251,16 @@ final class QrBill
         return $this->debtor;
     }
 
-    /** «CH44 3199 9123 0008 8901 2» — as the payment part prints the account. */
+    /** «CH44 3199 9123 0008 8901 2» — as the payment part prints the account (a demo: the sample). */
     public function formattedAccount(): string
     {
-        return Iban::format($this->account);
+        return Iban::format($this->printedAccount);
+    }
+
+    /** Whether a sample account is printed instead of the document's (a demo installation). */
+    public function printsSample(): bool
+    {
+        return $this->printedAccount !== $this->account;
     }
 
     /** The QR reference in blocks of five, '' with NON. */
@@ -265,7 +293,7 @@ final class QrBill
 
         return [
             self::TYPE, self::VERSION, self::CODING,
-            $bill->account,
+            $bill->printedAccount,
             ...$address($bill->creditor),
             '', '', '', '', '', '', '',                                 // UltmtCdtr — reserved, empty
             $bill->amount === null ? '' : $bill->amount->toDecimal(),

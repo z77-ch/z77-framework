@@ -933,7 +933,7 @@ details.be-shell-add--select > summary {
 // Which installation this is — the name from systemConfig, else the host of
 // canonicalBaseUrl. Text, not a control: it answers «which project am I in»
 // when several backends are open, and there is nothing to click.
-.be-shell-topbar__mid { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: var(--space-3); }
+.be-shell-topbar__mid { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding-left: var(--space-3); }
 .be-shell-topbar__install {
     min-width:     0;
     overflow:      hidden;

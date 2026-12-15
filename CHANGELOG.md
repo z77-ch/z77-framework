@@ -14,6 +14,21 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+A new installation is a demo until somebody takes the flag out.
+**Upgrading:** no migration. An existing installation has no `isDemo` in `config/client/systemConfig.inc.php` (the file is never
+overwritten) and stays a real one, its PDFs do not change. An existing DEMO needs the line `'isDemo' => true,` added there by hand.
+⚠️ A NEW installation is seeded with `isDemo = true`: remove it at go-live, before the first real invoice — an issued invoice is
+archived as it was printed, with the stamp.
+
+### Added
+
+- **demo installation (kernel):** `isDemo` in `config/client/systemConfig.inc.php`. While it is set, every page of every PDF the
+  framework creates carries «Demo» across the content and the line «Demo-Dokument: ungültig und nicht zahlbar» at the top.
+- **module-debtor:** on a demo installation the payment part prints and encodes a sample IBAN instead of the entered one (invoice
+  and dunning notice), so nothing is payable to a real account.
+- **module-backend:** «Demo» in the top bar, beside the name of the installation; the SUPER_USER's dashboard names the open step.
+- **installer:** says so after a run while the installation is a demo.
+
 ## [2.6.0] — 2026-12-15
 
 The log files can be downloaded in the backend.

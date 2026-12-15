@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Backend\Dashboard;
 
+use Z77\Core\Config\AuthRole;
 use Z77\Core\DI;
 use Z77\Shared\Auth\AuthUser;
 use Z77\Shared\Backup\BackupService;
@@ -9,6 +10,7 @@ use Z77\Shared\Dashboard\DashboardEntry;
 use Z77\Shared\Dashboard\Severity;
 use Z77\Shared\Entities\JobRun;
 use Z77\Shared\Jobs\JobQueue;
+use Z77\Shared\Site\Installation;
 
 /**
  * The service section's entries on the backend dashboard (ADR-052),
@@ -20,9 +22,11 @@ use Z77\Shared\Jobs\JobQueue;
  *     daily), or there is none — todo → Backup. The backup screen is
  *     SUPER_USER, so the dashboard's `canReach()` shows it to no one else;
  *   - job runs that FAILED in the last {@see FAILED_DAYS} days — URGENT →
- *     Jobs (SUPER_USER as well).
+ *     Jobs (SUPER_USER as well);
+ *   - the installation is a demo (`isDemo`) — todo, for the SUPER_USER only: going live is his
+ *     step on the server, and whoever tries a demo out (an ADMIN) has nothing to do there.
  *
- * Both are file reads (the backup directory, the job queue file), no
+ * All are file reads (the backup directory, the job queue file, systemConfig), no
  * database.
  */
 final class ServiceDashboard implements DashboardContributor
@@ -36,8 +40,17 @@ final class ServiceDashboard implements DashboardContributor
 
         return array_merge(
             self::backupEntries(BackupService::fromProjectRoot(ABS_BASE_PATH), $now),
-            self::jobEntries((new JobQueue(DI::getUnifiedEntityManager()))->all(), $now)
+            self::jobEntries((new JobQueue(DI::getUnifiedEntityManager()))->all(), $now),
+            self::demoEntries(Installation::isDemo(), $user)
         );
+    }
+
+    /** @return list<DashboardEntry> no target: the switch is a line in a file, not a screen */
+    public static function demoEntries(bool $isDemo, AuthUser $user): array
+    {
+        return $isDemo && $user->hasAtLeast(AuthRole::SUPER_USER)
+            ? [DashboardEntry::notice(Severity::Todo, 'Demo-Installation: für den echten Betrieb «isDemo» aus der systemConfig nehmen')]
+            : [];
     }
 
     /** @return list<DashboardEntry> pure over the service — the harness passes its own root */
