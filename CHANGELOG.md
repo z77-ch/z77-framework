@@ -14,6 +14,22 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Added
+
+- **kernel shared (PDF):** a project sets all its PDFs in its own fonts. `pdfConfig` `fonts` names a
+  font per role (`text` and `strong` required; `textItalic`, `strongItalic`, `accent`, `mono`
+  optional), and the new command `vendor/bin/z77-pdf-font` converts a TTF (after the update:
+  `composer update z77/kernel`). A character the font lacks prints as its plain spelling. Without
+  an entry every PDF stays in Helvetica (PDF-FONT-002, `docs/topics/pdf.md`).
+- **kernel shared (PdfDocument):** `font('M')` and `mono()` for a project's own layouts,
+  `withCoreFont()` for a block that must stay in Helvetica.
+
+### Changed
+
+- **module-debtor (`pdf/qrBill`):** the payment part is drawn in Helvetica whatever font the project
+  configures. A project with its own override of `pdf/qrBill` wraps its drawing in
+  `$pdf->withCoreFont()` before it configures a font.
+
 ## [2.3.2] — 2026-12-13
 
 One fix after the 2.3.1 deploys, tagged on the commit a project already runs (the tag sits on the

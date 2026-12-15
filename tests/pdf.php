@@ -22,7 +22,13 @@
  *     the cursor below; `pdf/addressWindow` places the lines in the window;
  *   - `rotatedText()` turns the text inside a saved graphics state (`q cm … Q`,
  *     balanced), a stamp drawn in the page-start hook lies under every page's
- *     content and is absent when the layout does not draw it (J).
+ *     content and is absent when the layout does not draw it (J);
+ *   - a project's own fonts (`pdfConfig`, PDF-FONT-002, L): none configured = Helvetica and
+ *     nothing embedded; a file stands behind a ROLE, whatever its weight; only the fonts used are
+ *     embedded; widths and breaks are measured on the text that is drawn, substitutes included;
+ *     `withCoreFont()` and the QR-bill's payment part stay in Helvetica; a wrong entry throws.
+ *     Fixture: `fixtures/pdf-fonts/` — Instrument Sans (OFL) from the backend's own web fonts,
+ *     reduced to cp1252; the 700 has no «ü» on purpose. The real converter runs on it.
  *
  * Run: php tests/pdf.php
  * Needs the Composer autoloader (FPDF classmap, the kernel facade) and a
@@ -81,8 +87,9 @@ $kernel = str_replace('\\', '/', dirname(__DIR__)) . '/packages/kernel';
 // The FileFinder config the installer generates (ADR-036 split layout): the kernel's shared
 // namespace and a harness namespace with its own templates (written in section E).
 $write('config/vendor/fileFinder.inc.php', "<?php return ['resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'], 'namespaces' => [\n"
-    . "'Z77\\\\Shared\\\\' => ['sourcePaths' => ['{$kernel}/shared']],\n'Harness\\\\' => ['sourcePaths' => ['{$base}/harness']],\n]];");
+    . "'Z77\\\\Shared\\\\' => ['sourcePaths' => ['{$base}/override/z77/shared', '{$kernel}/shared']],\n'Harness\\\\' => ['sourcePaths' => ['{$base}/harness']],\n]];");
 $write('var/cache/.keep', '');
+$write('override/z77/shared/src/.keep', '');   // the project's tier, empty until section L
 
 $wired = false;
 $wire  = static function () use ($base, &$wired): void {
@@ -395,6 +402,170 @@ check('K3 the result is in the writer\'s shape again (a classic xref that PdfCon
         }
         return true;
     })());
+
+// ── L. The project's own fonts (PDF-FONT-002) ─────────────────────────────
+echo "L. The project's own fonts: roles, fallbacks, widths, substitutes, the pinned payment part, refusals\n";
+$fontDir = $base . '/override/z77/shared/' . \Z77\Shared\Pdf\PdfFonts::DIR;
+mkdir($fontDir, 0777, true);
+$made = [];
+foreach ([400, 500, 600, 700] as $cut) {
+    $made[$cut] = \Z77\Shared\Pdf\PdfFontConverter::convert(__DIR__ . "/fixtures/pdf-fonts/instrument-sans-{$cut}.ttf", $fontDir, "sans-{$cut}");
+}
+$definition = static fn(string $name): array => json_decode((string) file_get_contents("{$fontDir}/{$name}.json"), true);
+check('L1 the converter writes definition and font file and names what the font lacks: «²» in both, «ü» only in the 700',
+    is_file($made[700]['font']) && $definition('sans-700')['enc'] === 'cp1252' && $definition('sans-700')['file'] === 'sans-700.z'
+    && in_array('²', $made[400]['missing'], true) && !in_array('ü', $made[400]['missing'], true)
+    && in_array('ü', $made[700]['missing'], true) && in_array(0xFC, $definition('sans-700')['missing'], true));
+
+/** The project writes its pdfConfig; a fresh container, so nothing cached of the previous one answers. */
+$configure = static function (mixed $fonts) use ($write, $base): void {
+    $write('override/z77/shared/src/Config/pdfConfig.inc.php', '<?php return ' . var_export(['fonts' => $fonts], true) . ';');
+    DI::getInstance(true)
+        ->set('CacheManager', CacheManager::class, true)
+        ->set('FileFinder', fn($c) => new FileFinder($c->get('CacheManager')), true)
+        ->set('ConfigManager', fn($c) => new ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true);
+    DI::getCacheManager()->setCacheDir($base . '/var/cache');
+};
+/** The PostScript name of the font $needle is drawn in (the last `Tf` before it, through the page's resources). */
+$fontOf = static function (string $bytes, string $needle) use ($fontBefore): string {
+    $tag = $fontBefore($bytes, $needle);
+    if ($tag === '' || preg_match('/\/' . $tag . ' (\d+) 0 R/', $bytes, $ref) !== 1 || preg_match('/\n' . $ref[1] . ' 0 obj\n(.*?)endobj/s', $bytes, $object) !== 1) {
+        return '';
+    }
+    return preg_match('/\/BaseFont \/([\w+-]+)/', $object[1], $name) === 1 ? $name[1] : '';
+};
+$roles = static function (): string {
+    $pdf = PdfDocument::create('roles')->withoutCompression()->addPage();
+    foreach (['' => 'normal', 'B' => 'stark', 'I' => 'kursiv', 'BI' => 'starkkursiv', 'M' => 'dritter'] as $style => $text) {
+        $pdf->font($style, 10)->text(20, 20, $text);
+    }
+    return $pdf->mono(10)->text(20, 20, 'fest')->output();
+};
+
+$configure([]);
+$bytes = $roles();
+check('L2 no font configured: Helvetica as before, nothing embedded; the third cut and mono are its regular',
+    !str_contains($bytes, '/FontFile2') && $fontOf($bytes, '(normal)') === 'Helvetica' && $fontOf($bytes, '(stark)') === 'Helvetica-Bold'
+    && $fontOf($bytes, '(kursiv)') === 'Helvetica-Oblique' && $fontOf($bytes, '(starkkursiv)') === 'Helvetica-BoldOblique'
+    && $fontOf($bytes, '(dritter)') === 'Helvetica' && $fontOf($bytes, '(fest)') === 'Helvetica');
+
+$configure(['text' => 'sans-400', 'strong' => 'sans-700', 'accent' => 'sans-500', 'mono' => 'sans-600']);
+$bytes = $roles();
+check('L3 every role in its own file, embedded; without italic cuts «I» is the text font and «BI» the strong one',
+    str_ends_with($fontOf($bytes, '(normal)'), 'InstrumentSans-Regular') && str_ends_with($fontOf($bytes, '(stark)'), 'InstrumentSans-Bold')
+    && str_ends_with($fontOf($bytes, '(dritter)'), 'InstrumentSans-Medium') && str_ends_with($fontOf($bytes, '(fest)'), 'InstrumentSans-SemiBold')
+    && str_ends_with($fontOf($bytes, '(kursiv)'), 'InstrumentSans-Regular') && str_ends_with($fontOf($bytes, '(starkkursiv)'), 'InstrumentSans-Bold')
+    && preg_match_all('/\/FontFile2 /', $bytes) === 4 && !str_contains($bytes, 'Helvetica'));
+$one = PdfDocument::create('one')->withoutCompression()->addPage()->text(20, 20, 'nur Text')->output();
+check('L4 only the fonts a document uses are embedded: one role drawn, one font file', preg_match_all('/\/FontFile2 /', $one) === 1);
+
+// The pair alone, and ANY file behind either role: a role is a use, not a weight (studio brief 2026-12-15).
+$configure(['text' => 'sans-700', 'strong' => 'sans-400']);
+$bytes = $roles();
+check('L5 the required pair is enough and takes arbitrary files — the heavier one behind the text, the lighter behind «B»; accent and mono fall back to the text font',
+    str_ends_with($fontOf($bytes, '(normal)'), 'InstrumentSans-Bold') && str_ends_with($fontOf($bytes, '(stark)'), 'InstrumentSans-Regular')
+    && str_ends_with($fontOf($bytes, '(dritter)'), 'InstrumentSans-Bold') && str_ends_with($fontOf($bytes, '(fest)'), 'InstrumentSans-Bold')
+    && preg_match_all('/\/FontFile2 /', $bytes) === 2);
+
+$configure(['text' => 'sans-400', 'strong' => 'sans-700']);
+$pdf     = PdfDocument::create('widths')->withoutCompression()->addPage()->font('', 10);
+$widths  = $definition('sans-400')['cw'];
+$wanted  = array_sum(array_map(static fn(string $c): float => (float) $widths[ord($c)], str_split("Gr\xF6sse"))) * (10 / 72 * 25.4) / 1000;
+$regular = $pdf->textWidth('Grösse');
+$flow    = str_repeat('Fliesstext mit 25 m² Fläche und ± Toleranz. ', 12);
+$counted = $pdf->lineCount($flow, 80);
+$drawn   = (int) round(($pdf->paragraph(20, 20, 80, $flow, 5) - 20) / 5);
+$cut     = $pdf->fit('Ein Titel, der für diese Spalte zu lang ist', 40);
+check('L6 widths are the embedded font\'s, lineCount() counts the lines paragraph() draws, fit() cuts by them', abs($regular - $wanted) < 0.001
+    && abs($regular - $pdf->font('B', 10)->textWidth('Grösse')) > 0.01 && $counted === $drawn && $counted > 5
+    && str_ends_with($cut, '…') && $pdf->font('', 10)->textWidth($cut) <= 40);
+
+$pdf   = PdfDocument::create('missing')->withoutCompression()->addPage();
+$plain = $pdf->font('', 10)->text(20, 20, 'Müller 12 m²')->enc('Müller 12 m²');
+$bold  = $pdf->font('B', 10)->text(20, 30, 'Müller 12 m²')->enc('Müller 12 m²');
+$bytes = $pdf->output();
+check('L7 a character the font lacks prints as its plain spelling, per font: «ü» stays in the text font and is «ue» in the strong one, «²» is «2» in both; measured as drawn',
+    $plain === "M\xFCller 12 m2" && $bold === 'Mueller 12 m2' && str_contains($bytes, "(M\xFCller 12 m2)") && str_contains($bytes, '(Mueller 12 m2)')
+    && abs($pdf->font('B', 10)->textWidth('ü') - $pdf->textWidth('ue')) < 0.0001);
+check('L8 … an accented letter its base letter, a sign without any spelling «?»', $pdf->font('', 10)->enc('Šik ‰') === 'Sik ?');
+
+// The payment part: Helvetica for all of it, the project's font before, after and in the footer.
+$slip = static function (PdfDocument $pdf): void {
+    $bill = new class {
+        public function creditor(): array { return ['name' => 'Muster AG', 'street' => 'Musterstrasse', 'house_no' => '1', 'zip' => '8000', 'city' => 'Zürich']; }
+        public function debtor(): ?array { return null; }
+        public function formattedAccount(): string { return 'CH44 3199 9123 0008 8901 2'; }
+        public function formattedReference(): string { return '21 00000 00003 13947 14300 09017'; }
+        public function payload(): string { return "SPC\n0200\n1"; }
+    };
+    $payment = new class {
+        public function getReferenceType(): string { return 'QRR'; }
+        public function getMessage(): string { return 'Rechnung 3139, 12 m²'; }
+    };
+    $document = new class ($payment) {
+        public function __construct(private object $payment) {}
+        public function getPayment(): object { return $this->payment; }
+        public function getGrossTotal(): \Z77\Shared\Money\Money { return \Z77\Shared\Money\Money::of(123450, 'CHF'); }
+        public function getCurrency(): string { return 'CHF'; }
+    };
+    include __DIR__ . '/../packages/module-debtor/res/view/templates/pdf/qrBill.tpl.php';
+};
+$pdf = PdfDocument::create('slip')->withoutCompression()->onPageEnd(fn(PdfDocument $p) => $p->font('', 7)->text(20, 290, 'Fusszeile'))->addPage();
+$pdf->font('B', 9)->text(20, 20, 'davor');
+$slip($pdf);
+$pdf->text(20, 100, 'danach');
+$bytes = $pdf->output();
+check('L9 the payment part is Helvetica throughout (its «²» too), the text before and after it and the footer are the project\'s',
+    $fontOf($bytes, '(Empfangsschein)') === 'Helvetica-Bold' && $fontOf($bytes, '(CH44 3199 9123 0008 8901 2)') === 'Helvetica'
+    && $fontOf($bytes, "(Rechnung 3139, 12 m\xB2)") === 'Helvetica' && $fontOf($bytes, '(Zahlteil)') === 'Helvetica-Bold'
+    && str_ends_with($fontOf($bytes, '(davor)'), 'InstrumentSans-Bold') && str_ends_with($fontOf($bytes, '(danach)'), 'InstrumentSans-Bold')
+    && str_ends_with($fontOf($bytes, '(Fusszeile)'), 'InstrumentSans-Regular'));
+$pdf = PdfDocument::create('pin')->withoutCompression()->onPageStart(fn(PdfDocument $p) => $p->font('', 8)->text(20, 10, 'Kopf'))->addPage()->font('B', 9);
+$thrown = throws(fn() => $pdf->withCoreFont(function () use ($pdf): void {
+    $pdf->addPage()->font('B', 9)->text(20, 20, 'innen');
+    throw new \DomainException('mitten drin');
+}), \DomainException::class);
+$bytes = $pdf->text(20, 30, 'wieder')->output();
+check('L10 withCoreFont() gives the project\'s font back after an exception, and a page turned inside it keeps the project\'s running header',
+    $thrown && $fontOf($bytes, '(innen)') === 'Helvetica-Bold' && str_ends_with($fontOf($bytes, '(wieder)'), 'InstrumentSans-Bold')
+    && str_ends_with($fontOf(substr($bytes, (int) strpos($bytes, '(Kopf)') + 6), '(Kopf)'), 'InstrumentSans-Regular'));
+
+// Archived files: an old one in Helvetica and new ones with embedded fonts, joined untouched.
+$withFonts = $roles();
+$joined    = \Z77\Shared\Pdf\PdfConcat::of([$k1Bytes, $withFonts, $k2Bytes, $withFonts], 'gemischt');
+preg_match_all('/\/FontFile2 (\d+) 0 R/', $joined, $files);
+$sound = array_filter($files[1], static fn(string $n) => preg_match('/\n' . $n . ' 0 obj\n<<\/Length (\d+)\n\/Filter \/FlateDecode\n\/Length1 (\d+)\n>>\nstream\n/', $joined, $m, PREG_OFFSET_CAPTURE) === 1
+    && strlen((string) @gzuncompress(substr($joined, $m[0][1] + strlen($m[0][0]), (int) $m[1][0]))) === (int) $m[2][0]);
+check('L11 PdfConcat joins Helvetica-only files with files that embed fonts: every font reference leads to its intact font file, and the result reads back',
+    count($files[1]) === 4 && count($sound) === 4 && substr_count($joined, "/Type /Page\n") === 5
+    && substr_count(\Z77\Shared\Pdf\PdfConcat::of([$joined, $withFonts]), "/Type /Page\n") === 6);
+
+// Refusals: the message names the key (and the file); no PDF in another font than the configured one.
+$refusal = static function (mixed $fonts) use ($configure): string {
+    $configure($fonts);
+    try { PdfDocument::create('x'); } catch (\RuntimeException $e) { return $e->getMessage(); }
+    return '';
+};
+$broken = static function (string $name, array $change) use ($definition, $fontDir): string {
+    file_put_contents("{$fontDir}/{$name}.json", json_encode(array_merge($definition('sans-400'), $change)));
+    return $name;
+};
+check('L12 refused at create(), naming the key: a missing «strong», a weight as key, a path, a definition that does not exist',
+    str_contains($refusal(['text' => 'sans-400']), "fonts.strong") && str_contains($refusal(['regular' => 'sans-400', 'bold' => 'sans-700']), "'regular', 'bold'")
+    && str_contains($refusal(['text' => '../sans-400', 'strong' => 'sans-700']), 'fonts.text') && str_contains($refusal(['text' => 'sans-400', 'strong' => 'nope']), 'nope.json'));
+check('L13 … another encoding, a font file that is not there, a definition without the list of missing characters, a broken one behind an optional role nobody draws',
+    str_contains($refusal(['text' => $broken('greek', ['enc' => 'cp1253']), 'strong' => 'sans-700']), 'cp1253')
+    && str_contains($refusal(['text' => $broken('gone', ['file' => 'gone.z']), 'strong' => 'sans-700']), 'gone.z')
+    && str_contains($refusal(['text' => $broken('plain', ['missing' => null]), 'strong' => 'sans-700']), 'z77-pdf-font')
+    && str_contains($refusal(['text' => 'sans-400', 'strong' => 'sans-700', 'mono' => 'greek']), 'fonts.mono'));
+file_put_contents($base . '/cut.ttf', substr((string) file_get_contents(__DIR__ . '/fixtures/pdf-fonts/instrument-sans-400.ttf'), 0, 4000));
+$web = __DIR__ . '/../packages/module-backend/res/assets/fonts/instrument-sans/instrument-sans-latin-400-normal.woff2';
+check('L14 the converter refuses a web font, a cut file and a name with a path, and writes nothing',
+    throws(fn() => \Z77\Shared\Pdf\PdfFontConverter::convert($web, $fontDir, 'web'), \InvalidArgumentException::class)
+    && throws(fn() => \Z77\Shared\Pdf\PdfFontConverter::convert($base . '/cut.ttf', $fontDir, 'cut'), \InvalidArgumentException::class)
+    && throws(fn() => \Z77\Shared\Pdf\PdfFontConverter::convert(__DIR__ . '/fixtures/pdf-fonts/instrument-sans-400.ttf', $fontDir, '../x'), \InvalidArgumentException::class)
+    && glob($fontDir . '/{web,cut,x}*', GLOB_BRACE) === []);
+check('L15 an unknown style is refused', throws(function () use ($configure) { $configure([]); PdfDocument::create('x')->font('X'); }, \InvalidArgumentException::class));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

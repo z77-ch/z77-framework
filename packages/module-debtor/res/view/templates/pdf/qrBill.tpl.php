@@ -6,7 +6,7 @@
  * left, the PAYMENT PART (Zahlteil, 148 mm) on the right, a perforation
  * line above and between them with the separation hint the guidelines ask
  * for on plain paper. The QR code is 46 × 46 mm with the Swiss cross, drawn
- * as vectors by the facade; Helvetica in the prescribed sizes (titles
+ * as vectors by the facade; Helvetica — always, see `withCoreFont()` — in the prescribed sizes (titles
  * 11 pt bold; receipt headings 6 pt bold / values 8 pt; payment-part
  * headings 8 pt bold / values 10 pt; «Zusätzliche Informationen» 10 pt /
  * 7 pt for a long message). Everything printed comes from the SNAPSHOT
@@ -48,58 +48,62 @@ $cornerBox = static function (float $x, float $y, float $w, float $h) use ($pdf)
     }
 };
 
-// ── perforation and the separation hint ────────────────────────────────
-$pdf->drawColor(0)->lineWidth(0.2)->dashedLine(0, $top, 210, $top)->dashedLine(62, $top, 62, $top + 105);
-$pdf->font('', 7)->textColor(0)->text(0, $top - 4, 'Vor der Einzahlung abzutrennen', 'C', 210);
+// The guidelines allow few fonts for this part: Helvetica for all of it, also when the project has
+// its own (pdf.md PDF-FONT-002). An override of this partial keeps this wrapper.
+$pdf->withCoreFont(static function () use ($pdf, $bill, $top, $amount, $currency, $creditor, $debtor, $hasRef, $message, $cornerBox): void {
+    // ── perforation and the separation hint ────────────────────────────────
+    $pdf->drawColor(0)->lineWidth(0.2)->dashedLine(0, $top, 210, $top)->dashedLine(62, $top, 62, $top + 105);
+    $pdf->font('', 7)->textColor(0)->text(0, $top - 4, 'Vor der Einzahlung abzutrennen', 'C', 210);
 
-// ── receipt (x 0–62) ───────────────────────────────────────────────────
-$rx = 5.0;
-$pdf->font('B', 11)->text($rx, $top + 5, 'Empfangsschein');
-$y = $top + 12;
-$pdf->font('B', 6)->text($rx, $y, 'Konto / Zahlbar an');
-$pdf->font('', 8);
-$y = $pdf->lines($rx, $y + 2.8, array_merge([$bill->formattedAccount()], $creditor), 3.3) + 1.2;
-if ($hasRef) {
-    $pdf->font('B', 6)->text($rx, $y, 'Referenz');
-    $pdf->font('', 8)->text($rx, $y + 2.8, $bill->formattedReference());
-    $y += 2.8 + 3.3 + 1.2;
-}
-$pdf->font('B', 6)->text($rx, $y, $debtor !== null ? 'Zahlbar durch' : 'Zahlbar durch (Name/Adresse)');
-if ($debtor !== null) {
-    $pdf->font('', 8)->lines($rx, $y + 2.8, $debtor, 3.3);
-} else {
-    $cornerBox($rx, $y + 3, 52, 20);
-}
-$pdf->font('B', 6)->text($rx, $top + 68, 'Währung')->text($rx + 15, $top + 68, 'Betrag');
-$pdf->font('', 8)->text($rx, $top + 71, $currency)->text($rx + 15, $top + 71, $amount);
-$pdf->font('B', 6)->text($rx, $top + 82, 'Annahmestelle', 'R', 52);
+    // ── receipt (x 0–62) ───────────────────────────────────────────────────
+    $rx = 5.0;
+    $pdf->font('B', 11)->text($rx, $top + 5, 'Empfangsschein');
+    $y = $top + 12;
+    $pdf->font('B', 6)->text($rx, $y, 'Konto / Zahlbar an');
+    $pdf->font('', 8);
+    $y = $pdf->lines($rx, $y + 2.8, array_merge([$bill->formattedAccount()], $creditor), 3.3) + 1.2;
+    if ($hasRef) {
+        $pdf->font('B', 6)->text($rx, $y, 'Referenz');
+        $pdf->font('', 8)->text($rx, $y + 2.8, $bill->formattedReference());
+        $y += 2.8 + 3.3 + 1.2;
+    }
+    $pdf->font('B', 6)->text($rx, $y, $debtor !== null ? 'Zahlbar durch' : 'Zahlbar durch (Name/Adresse)');
+    if ($debtor !== null) {
+        $pdf->font('', 8)->lines($rx, $y + 2.8, $debtor, 3.3);
+    } else {
+        $cornerBox($rx, $y + 3, 52, 20);
+    }
+    $pdf->font('B', 6)->text($rx, $top + 68, 'Währung')->text($rx + 15, $top + 68, 'Betrag');
+    $pdf->font('', 8)->text($rx, $top + 71, $currency)->text($rx + 15, $top + 71, $amount);
+    $pdf->font('B', 6)->text($rx, $top + 82, 'Annahmestelle', 'R', 52);
 
-// ── payment part (x 62–210) ────────────────────────────────────────────
-$px = 67.0;                                   // 5 mm inside the part
-$pdf->font('B', 11)->text($px, $top + 5, 'Zahlteil');
-$pdf->qrCode($bill->payload(), $px, $top + 17, 46, 'M', true);
-$pdf->font('B', 8)->text($px, $top + 68, 'Währung')->text($px + 20, $top + 68, 'Betrag');
-$pdf->font('', 10)->text($px, $top + 72, $currency)->text($px + 20, $top + 72, $amount);
+    // ── payment part (x 62–210) ────────────────────────────────────────────
+    $px = 67.0;                                   // 5 mm inside the part
+    $pdf->font('B', 11)->text($px, $top + 5, 'Zahlteil');
+    $pdf->qrCode($bill->payload(), $px, $top + 17, 46, 'M', true);
+    $pdf->font('B', 8)->text($px, $top + 68, 'Währung')->text($px + 20, $top + 68, 'Betrag');
+    $pdf->font('', 10)->text($px, $top + 72, $currency)->text($px + 20, $top + 72, $amount);
 
-$ix = 118.0;                                  // the information section
-$y  = $top + 5;
-$pdf->font('B', 8)->text($ix, $y, 'Konto / Zahlbar an');
-$pdf->font('', 10);
-$y = $pdf->lines($ix, $y + 3.5, array_merge([$bill->formattedAccount()], $creditor), 3.9) + 1.5;
-if ($hasRef) {
-    $pdf->font('B', 8)->text($ix, $y, 'Referenz');
-    $pdf->font('', 10)->text($ix, $y + 3.5, $bill->formattedReference());
-    $y += 3.5 + 3.9 + 1.5;
-}
-if ($message !== '') {
-    $pdf->font('B', 8)->text($ix, $y, 'Zusätzliche Informationen');
+    $ix = 118.0;                                  // the information section
+    $y  = $top + 5;
+    $pdf->font('B', 8)->text($ix, $y, 'Konto / Zahlbar an');
     $pdf->font('', 10);
-    $y = $pdf->paragraph($ix, $y + 3.5, 87, $message, 3.9) + 1.5;
-}
-$pdf->font('B', 8)->text($ix, $y, $debtor !== null ? 'Zahlbar durch' : 'Zahlbar durch (Name/Adresse)');
-if ($debtor !== null) {
-    $pdf->font('', 10)->lines($ix, $y + 3.5, $debtor, 3.9);
-} else {
-    $cornerBox($ix, $y + 4, 65, 25);
-}
-$pdf->textColor(0)->font('', 10);
+    $y = $pdf->lines($ix, $y + 3.5, array_merge([$bill->formattedAccount()], $creditor), 3.9) + 1.5;
+    if ($hasRef) {
+        $pdf->font('B', 8)->text($ix, $y, 'Referenz');
+        $pdf->font('', 10)->text($ix, $y + 3.5, $bill->formattedReference());
+        $y += 3.5 + 3.9 + 1.5;
+    }
+    if ($message !== '') {
+        $pdf->font('B', 8)->text($ix, $y, 'Zusätzliche Informationen');
+        $pdf->font('', 10);
+        $y = $pdf->paragraph($ix, $y + 3.5, 87, $message, 3.9) + 1.5;
+    }
+    $pdf->font('B', 8)->text($ix, $y, $debtor !== null ? 'Zahlbar durch' : 'Zahlbar durch (Name/Adresse)');
+    if ($debtor !== null) {
+        $pdf->font('', 10)->lines($ix, $y + 3.5, $debtor, 3.9);
+    } else {
+        $cornerBox($ix, $y + 4, 65, 25);
+    }
+    $pdf->textColor(0)->font('', 10);
+});
