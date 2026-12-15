@@ -8,6 +8,7 @@ use Z77\Module\Backend\PasswordReset\PasswordResetTokens;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Alert\AlertService;
 use Z77\Shared\Alert\EmailAlertChannel;
+use Z77\Shared\Auth\AccessLog;
 use Z77\Shared\Auth\Totp;
 use Z77\Shared\Auth\TotpGuard;
 use Z77\Shared\Auth\TotpVault;
@@ -135,6 +136,7 @@ final class BackendTwoFactor
             $this->session->remove(self::ENROLMENT_KEY);
             $this->guard->reset((string) $user->getId());
             error_log('BackendTwoFactor: 2FA switched on for user id ' . $user->getId());
+            AccessLog::write('totp.on', AccessLog::BACKEND, $user->getId(), $user->getUsername());
             $this->notify($user, '2FA wurde eingerichtet', 'emails/twoFactorEnabled');
         }
 
@@ -161,6 +163,7 @@ final class BackendTwoFactor
         });
         if ($result === TotpCheck::Passed) {
             error_log('BackendTwoFactor: 2FA switched off for user id ' . $user->getId());
+            AccessLog::write('totp.off', AccessLog::BACKEND, $user->getId(), $user->getUsername());
             $this->notify($user, '2FA wurde entfernt', 'emails/twoFactorDisabled');
         }
 
@@ -196,6 +199,7 @@ final class BackendTwoFactor
 
         $this->guard->reset((string) $id);
         error_log('BackendTwoFactor: 2FA of user id ' . $id . ' reset by user id ' . $actorId);
+        AccessLog::write('totp.reset', AccessLog::BACKEND, $id, $done->getUsername(), actor: $actorId);
         $this->notify($done, '2FA wurde zurückgesetzt', 'emails/twoFactorReset');
 
         return true;
@@ -244,13 +248,31 @@ final class BackendTwoFactor
         return false;
     }
 
+    /** {@see judge()} with a line in the sign-in log for every refusal, whatever the code was asked for. */
+    private function spend(BackendUser $user, string $code, int $now, callable $onPass): TotpCheck
+    {
+        // The wrong code that closes the door answers «locked» although it WAS judged: in the log
+        // it is a wrong one, because a judged guess is never left out (access-log.md).
+        $wasLocked = $this->guard->isLocked((string) $user->getId(), $now);
+        $result    = $this->judge($user, $code, $now, $onPass);
+        if ($result !== TotpCheck::Passed) {
+            AccessLog::write('code.refused', AccessLog::BACKEND, $user->getId(), $user->getUsername(), match (true) {
+                $result === TotpCheck::Unavailable             => 'unavailable',
+                $result === TotpCheck::Locked && $wasLocked   => 'locked',
+                default                                        => 'wrong',
+            });
+        }
+
+        return $result;
+    }
+
     /**
      * The one way a code is judged: under the lock, against the guard, then $onPass and a save.
      * ⚠️ Fails closed: without a counter there is no limit on guesses, so every code is refused, the
      * right one too. An account without 2FA never comes here. The disk is asked FIRST: a right code
      * clears the counter and would never find out that a wrong one could not be counted.
      */
-    private function spend(BackendUser $user, string $code, int $now, callable $onPass): TotpCheck
+    private function judge(BackendUser $user, string $code, int $now, callable $onPass): TotpCheck
     {
         $id = (int) $user->getId();
         if (!$this->guard->canCount((string) $id)) {

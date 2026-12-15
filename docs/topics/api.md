@@ -1,6 +1,6 @@
 # api
 
-2026-12-12
+2026-12-15
 
 ## entry
 
@@ -190,6 +190,10 @@ them (a broker project: `X-<Project>-Retry-After` while another process rebuilds
 | `/api/v1/receipts` | module-receipt (`Api\ReceiptsService`) | POST multipart, device with `receipt.capture`: capture into the receipt journal; 422 `invalid_fields` with German `error.fields` |
 
 ## request log
+
+The app's SIGN-INS (and a person created, switched off or on) are not here but in the sign-in log
+([`access-log.md`](access-log.md)); an error the gateway catches (500 `internal`) also raises the mail
+`errorAlarm`, because the kernel's handler never sees it.
 
 One line per request, `logs/api.log`, written by `ApiLog` — guard denials
 (principal `-`, 401) and everything past the guard (principal, method, URI,
@@ -450,6 +454,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 - [`security.md`](security.md) — the device cookie follows the session cookie's hardening (HttpOnly, Secure on HTTPS) plus SameSite=Strict and Path `/api`
 - [`../03-development/gateway-app-kanal-bauplan.md`](../03-development/gateway-app-kanal-bauplan.md) — the plan behind the device channel and its first target (receipt capture)
 - [`../03-development/app-user-bauplan.md`](../03-development/app-user-bauplan.md) — the app users and the code sign-in (ADR-058): owner decisions, security rules §4, steps 1–5 built (§9)
+- [`access-log.md`](access-log.md) — the app's lines in the sign-in log; `accessLogNames` in `apiConfig` tells it who an app user's id is
 - [`alert.md`](alert.md) — the daily-cap alert of the sign-in (`apiLoginCap`) rides on `AlertService`
 - [`login.md`](login.md) — the member login's anti-oracle model the app sign-in follows; `TotpGuard` beside `LoginCodeStore`
 

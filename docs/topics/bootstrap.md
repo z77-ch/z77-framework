@@ -1,6 +1,6 @@
 # bootstrap
 
-2026-12-09
+2026-12-15
 
 ## entry
 
@@ -209,6 +209,10 @@ first step (web SAPIs only — a CLI binary keeps PHP's own report and exit code
 throws, closes every buffer down to that level — its own and any the template opened — so
 nested partials no longer leave half a page in open buffers.
 
+Both kernel handlers also tell the operator by mail when a recipient is named (`ErrorAlarm`, entry
+`errorAlarm`, after the answer, silent in DEBUG; what it cannot see:
+[`access-log.md`](access-log.md) «alarm mails»).
+
 ## rules
 
 - When initializing the DI container → MUST do it in `Bootstrap::__construct` exactly once; subsequent calls MUST NOT re-init
@@ -226,6 +230,7 @@ nested partials no longer leave half a page in open buffers.
 
 ## see also
 
+- [`access-log.md`](access-log.md) — the mail an uncaught error raises, its bounds and blind spots
 - [`backend.md`](backend.md) — Debug-Toggle button is wired in `SystemController::toggleDebugAction()`
 - [`cache.md`](cache.md) — DEBUG=true forces every page response to BYPASS (`PageCachePolicy::decide()` short-circuits before any cache lookup)
 - [`installer.md`](installer.md) — `Install::writeDebugFlag()` maintains the flag based on `composer.json`

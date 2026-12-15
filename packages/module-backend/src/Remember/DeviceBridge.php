@@ -5,6 +5,7 @@ namespace Z77\Module\Backend\Remember;
 use Z77\Core\DI;
 use Z77\Module\Backend\TwoFactor\BackendTwoFactor;
 use Z77\Module\Backend\Ui\Controllers\System\LoginController;
+use Z77\Shared\Auth\AccessLog;
 use Z77\Shared\Auth\AuthBridgeInterface;
 use Z77\Shared\Auth\DeviceCookie;
 use Z77\Shared\Auth\LoginThrottle;
@@ -102,6 +103,7 @@ final class DeviceBridge implements AuthBridgeInterface
         }
         if (!$result->accepted()) {
             $cookie->clear();
+            AccessLog::write('device.refused', AccessLog::BACKEND);
             return; // stays counted
         }
 
@@ -132,6 +134,7 @@ final class DeviceBridge implements AuthBridgeInterface
                 'remember'   => false,
                 'device'     => true,
             ]);
+            AccessLog::write('login.pending', AccessLog::BACKEND, $user->getId(), $user->getUsername(), 'device');
             return;
         }
 
@@ -151,6 +154,7 @@ final class DeviceBridge implements AuthBridgeInterface
     private function endEverythingOf(int $userId): void
     {
         error_log('DeviceBridge: a replaced device token was presented again — sessions and remembered devices of user id ' . $userId . ' ended');
+        AccessLog::write('device.reused', AccessLog::BACKEND, $userId); // raises the alarm mail too
 
         $em   = DI::getUnifiedEntityManager();
         $user = $em->getRepository(BackendUser::class)->find($userId);

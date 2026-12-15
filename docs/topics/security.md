@@ -1,6 +1,6 @@
 # security
 
-2026-12-12
+2026-12-15
 
 ## entry
 
@@ -382,6 +382,7 @@ untouched and the action sees no cookie).
 
 ## see also
 
+- [`access-log.md`](access-log.md) — the sign-in log of every door, what never stands in it, the mail when a door is under attack, the privacy paragraph for projects
 - [`login.md`](login.md) — `AuthService`, `AccessGuard`, role hierarchy, login flow that pushes the nag
 - [`backend.md`](backend.md) — `BackendUserController` user management (password meter + weak-flag on add/edit)
 - [`installer.md`](installer.md) — install flow, data-file seeding, debug flag

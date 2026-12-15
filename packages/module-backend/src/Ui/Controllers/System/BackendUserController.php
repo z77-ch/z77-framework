@@ -17,6 +17,7 @@ use Z77\Core\Http\Response\HtmlResponse,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Auth\AccessLog,
     Z77\Shared\Auth\AccountRemovedListeners,
     Z77\Shared\Auth\AuthUser,
     Z77\Shared\Auth\PasswordPolicy,
@@ -225,6 +226,7 @@ class BackendUserController extends BackendAbstractController
                     return $this->fetchError(self::LAST_SUPER_USER);
                 }
 
+                $this->logSave($user, $isNew, $password !== '', $rolesChanged ? $originalRoles : null, $user->getEmail() !== $originalEmail);
                 if (!$isNew) {
                     $this->afterAccountSave($user, $password !== '', $rolesChanged, $user->getEmail() !== $originalEmail);
                 }
@@ -275,6 +277,36 @@ class BackendUserController extends BackendAbstractController
             'scope' => '[data-z77-popup-body]',
         ]);
         return $response;
+    }
+
+    /**
+     * The save in the sign-in log (access-log.md): who can get in now and could not before. A
+     * changed recovery address is a way to take an account over, so it is named, without the address.
+     *
+     * @param ?string[] $rolesBefore null = unchanged
+     */
+    private function logSave(BackendUser $user, bool $isNew, bool $passwordChanged, ?array $rolesBefore, bool $emailChanged): void
+    {
+        if ($isNew) {
+            $this->log('user.created', $user, implode(', ', $user->getRoles()));
+            return;
+        }
+        if ($rolesBefore !== null) {
+            $this->log('user.roles', $user, implode(', ', $rolesBefore) . ' → ' . implode(', ', $user->getRoles()));
+        }
+        if ($emailChanged) {
+            $this->log('user.email', $user);
+        }
+        if ($passwordChanged) {
+            $this->log('password.changed', $user, 'form');
+        }
+    }
+
+    /** One line about $user; the signed-in user is named as the actor when it is somebody else. */
+    private function log(string $event, BackendUser $user, ?string $detail = null): void
+    {
+        $actor = (int) DI::getAuthService()->getCurrentUser()->getId();
+        AccessLog::write($event, AccessLog::BACKEND, $user->getId(), $user->getUsername(), $detail, $actor !== $user->getId() ? $actor : null);
     }
 
     /**
@@ -457,6 +489,7 @@ class BackendUserController extends BackendAbstractController
             return $this->fetch()->setStatus('error')->setField('tf_password', false, 'Zu viele Fehlversuche, bitte in 15 Minuten erneut versuchen.');
         }
         if (!password_verify($password, $user->getPasswordHash())) {
+            $this->log('password.refused', $user);
             return $this->fetch()->setStatus('error')->setField('tf_password', false, 'Das Passwort stimmt nicht.');
         }
         $throttle->succeeded($user->getUsername(), $ip);
@@ -642,6 +675,7 @@ class BackendUserController extends BackendAbstractController
             return $this->fetchError(self::LAST_SUPER_USER);
         }
 
+        $this->log('user.deleted', $user);
         // What hangs on the id goes with the user. The store hands out no deleted id, but a row
         // removed by hand leaves no mark, so a later user could still get this one.
         try {

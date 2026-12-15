@@ -307,6 +307,7 @@ default first), the panel anchors right inside the viewport.
 | Stammdaten › Adresstypen | «+ Adresstyp» | create (built) |
 | Stammdaten › Kontaktgruppen | «+ Kontaktgruppe» (opens the group dialog for a root group; a sub-group from its parent's ⋮ «Untergruppe anlegen»; built 2026-12-08, `contact.md`) | create (built) |
 | Stammdaten › Benutzer | «+ Benutzer» | create (built) |
+| Stammdaten › Anmeldeprotokoll | — | n/a |
 | Stammdaten › App-Benutzer | «+ App-Benutzer» (opens the window of a new app user — person first; built 2026-11-12, `api.md`; replaces «Geräte» and its «+ Gerät koppeln») | create (built) |
 | Service › Backup | «↓ Daten sichern \| ▾» (main part = Daten) | split picker (built) |
 | Service › E-Mail | — | n/a |

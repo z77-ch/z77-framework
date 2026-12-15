@@ -3,10 +3,12 @@
 namespace Z77\Module\Api\Services;
 
 use Z77\Core\DI,
+    Z77\Core\Http\AfterResponse,
     Z77\Module\Api\Entities\ApiAppUser,
     Z77\Module\Api\Entities\ApiDevice,
     Z77\Shared\Alert\AlertService,
     Z77\Shared\Alert\EmailAlertChannel,
+    Z77\Shared\Auth\AccessLog,
     Z77\Shared\Auth\LoginCodeStore,
     Z77\Shared\Mail\EmailMessage,
     Z77\Shared\Throttle\FileThrottle
@@ -89,7 +91,7 @@ final class ApiAppLogin
         $scopes  = new ApiDeviceScopes(DI::getModuleManager());
         $devices = new ApiDevices($uem, $scopes);
         $codes   = new LoginCodeStore(ApiAppUsers::loginCodeDir());
-        $early   = self::canFinishEarly();
+        $early   = AfterResponse::canFinishEarly();
 
         return new self(
             new ApiAppUsers($uem, $scopes, $devices, $codes),
@@ -98,7 +100,7 @@ final class ApiAppLogin
             new FileThrottle($base . '/var/lib/throttle/api'),
             $base . '/var/lib/api/login-cap',
             static fn(EmailMessage $mail): bool => DI::getEmailService()->send($mail),
-            $early ? self::deferToShutdown(...) : static function (\Closure $job): void { $job(); },
+            $early ? AfterResponse::run(...) : static function (\Closure $job): void { $job(); },
             self::operatorAlert(...),
             $early ? 0.0 : self::FLOOR_SECONDS,
         );
@@ -149,6 +151,7 @@ final class ApiAppLogin
     {
         $now = $now ?? time();
         if (!$this->throttle->allow('app-verify-net:' . ($net ?? 'unknown'), self::VERIFIES_PER_HOUR_PER_NET, 3600, $now)) {
+            AccessLog::write('login.refused', AccessLog::APP, detail: 'throttled');
             return ['status' => 'throttled', 'retryAfter' => $this->throttle->retryAfter(3600, $now)];
         }
 
@@ -156,6 +159,7 @@ final class ApiAppLogin
         $appUser = $subject !== null ? $this->appUsers->find((int) $subject) : null;
         $person  = $appUser !== null && $appUser->isActive() ? $this->appUsers->linkedPerson($appUser) : null;
         if ($person === null) {
+            AccessLog::write('login.refused', AccessLog::APP, $appUser?->getId(), detail: 'code');
             return ['status' => 'failed'];
         }
 
@@ -176,10 +180,12 @@ final class ApiAppLogin
         $fresh = $this->appUsers->find((int) $appUser->getId());
         if ($fresh === null || !$fresh->isActive() || $fresh->getChangedAt() !== $appUser->getChangedAt()) {
             $this->devices->revoke((int) $issued['device']->getId(), $now);
+            AccessLog::write('login.refused', AccessLog::APP, $appUser->getId(), detail: 'code');
             return ['status' => 'failed'];
         }
 
         $this->appUsers->recordLogin($appUser, $now);
+        AccessLog::write('login', AccessLog::APP, $appUser->getId(), detail: 'code');
 
         $mail = $this->newDeviceMail($appUser, $person['name'], $issued['device']->getLabel(), $now);
         ($this->afterResponse)(fn() => $this->send($mail, 'new device mail'));
@@ -318,25 +324,6 @@ final class ApiAppLogin
             return;
         }
         error_log(sprintf('ApiAppLogin: a login request took %.2f s, over the %.1f s floor — its time is measurable (mail sent inline)', $took, $this->floorSeconds));
-    }
-
-    /** PHP-FPM and LiteSpeed can end the response and keep running. */
-    private static function canFinishEarly(): bool
-    {
-        return function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
-    }
-
-    /** The job runs at shutdown, after the response has been handed to the client. */
-    private static function deferToShutdown(\Closure $job): void
-    {
-        register_shutdown_function(static function () use ($job): void {
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            } elseif (function_exists('litespeed_finish_request')) {
-                litespeed_finish_request();
-            }
-            $job();
-        });
     }
 
     /** Edge-triggered operator mail (AlertService); nobody named in Service › E-Mail = nothing. */

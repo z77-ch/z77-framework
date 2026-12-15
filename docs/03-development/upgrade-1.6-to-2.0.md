@@ -209,7 +209,7 @@ the missing top-level keys, `forms` and `jobs`. What 2.0 added:
 | `dmsConfig` | `localFileResolvers`, `contentBlocks`, `contentDocuments`, `principalRolesHook`, `extraUploadTypes`, `chunkBytes`, `maxUploadBytes`, `chunkedDownloadFrom`, `downloadChunkBytes`, `zip*`, `accountRemovedListeners`, `activityHook`, jobs `dms-chunk-cleanup`, `dms-zip-prepare`, `dms-zip-cleanup` (ships `daily@03:50`) | the code defaults apply to most; media blocks and the media picker are missing, ZIP leftovers are never cleaned |
 | `frontendConfig` | `contentBlueprints` (B3), blocks `TextSection`, `Cards`, `ImageText`, `Cta`, `Form`, `Footer`; `navSlots` `route`; `AdminPanelController` action `toggleContentEdit` (EDITOR); `languages` default changed (B4) | starter pages 404, `/thanks` has no slot, editors cannot switch page editing |
 | frontend `Ui/Config/layoutConfig` | body slot `preview` | no preview notice |
-| `emailConfig` (shared) | forms `statsReport`, `backendCodeLock`, `apiLoginCap` | the statistics mail has no recipients; the 2FA lock alarm goes to nobody |
+| `emailConfig` (shared) | forms `statsReport`, `backendCodeLock`, `apiLoginCap`, `accessAlarm`, `errorAlarm` (the last two after 2.4.4) | the statistics mail has no recipients; the 2FA lock alarm goes to nobody; no mail for a sign-in door under attack or an error 500 |
 
 ### B14 — Every mail carries the e-mail standard (kernel mail)
 

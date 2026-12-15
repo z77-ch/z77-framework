@@ -7,6 +7,7 @@ use Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Config\AuthRole,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
+    Z77\Shared\Auth\AccessLog,
     Z77\Shared\Auth\FirstAdminSetup,
     Z77\Shared\Auth\PasswordPolicy,
     Z77\Shared\Entities\BackendUser,
@@ -118,6 +119,7 @@ class SetupController extends BackendAbstractController
 
         // Single-use: burn the token so /setup locks immediately afterwards.
         FirstAdminSetup::burnClaim($claim);
+        AccessLog::write('user.created', AccessLog::BACKEND, $user->getId(), $user->getUsername(), 'setup');
 
         $this->messageService->pushFlashAfterRedirect('success', 'Administrator-Konto erstellt. Bitte melde dich an.');
         if ($user->isPasswordWeak()) {

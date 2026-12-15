@@ -984,6 +984,17 @@ check('F12 the accountRemovedListeners entry deactivates the app user and revoke
     $appUsers->find((int) $doomedApp->getId())?->isActive() === false && $devices->find((int) explode('.', $doomedDev['cookie'])[0])?->isRevoked() === true);
 check('F13 module-api declares the listener', in_array(ApiAppUserAccountListener::class, (require $root . '/packages/module-api/src/App/Config/apiConfig.inc.php')['accountRemovedListeners'] ?? [], true));
 
+// The sign-in log (access-log.md): ApiAppLogin::verify() writes both outcomes, ids only.
+$logLines = static fn(string $kind): array => array_map(
+    static fn(string $l): array => (array) json_decode($l, true),
+    file($base . '/logs/' . $kind . '-' . date('Y-m') . '.jsonl', FILE_IGNORE_NEW_LINES) ?: []
+);
+$signedIn = array_filter($logLines('access'), static fn(array $r): bool => $r['realm'] === 'app' && $r['event'] === 'login');
+$refusals = array_filter($logLines('access-refused'), static fn(array $r): bool => $r['realm'] === 'app' && $r['event'] === 'login.refused' && $r['detail'] === 'code');
+check('F14 a code sign-in is a line of the sign-in log, a wrong code a refused one; no address in either',
+    $signedIn !== [] && array_filter($signedIn, static fn(array $r): bool => !is_int($r['user']) || $r['name'] !== null) === []
+    && $refusals !== [] && !str_contains((string) json_encode([$signedIn, $refusals]), '@'), count($signedIn) . '/' . count($refusals));
+
 // ── result ───────────────────────────────────────────────────────────────────
 
 $_COOKIE = $_POST = $_FILES = [];

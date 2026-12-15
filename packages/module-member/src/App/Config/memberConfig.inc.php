@@ -132,6 +132,10 @@ return [
     // a confirmation fails.
     'notifyRowsHook' => '',
 
+    // The backend screen «Anmeldeprotokoll» asks here who a member id is: the sign-in log holds
+    // the id only (docs/topics/access-log.md).
+    'accessLogNames' => ['member' => \Z77\Module\Member\Services\MemberAccessNames::class],
+
     // Background jobs this module offers to the runner (ADR-031). The key is
     // what a queue entry stores — never a class name or a script path, so a
     // backend form can only ever pick from this list.

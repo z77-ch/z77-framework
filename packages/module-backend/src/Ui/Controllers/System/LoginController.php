@@ -11,6 +11,7 @@ use Z77\Core\Http\Response\HtmlResponse,
     Z77\Module\Backend\TwoFactor\BackendTwoFactor,
     Z77\Module\Backend\TwoFactor\TotpCheck,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
+    Z77\Shared\Auth\AccessLog,
     Z77\Shared\Auth\DeviceLabel,
     Z77\Shared\Auth\FirstAdminSetup,
     Z77\Shared\Auth\PasswordPolicy,
@@ -234,6 +235,7 @@ class LoginController extends BackendAbstractController
         $this->em()->flush();
         // The raised stamp already ends every remembered device; this removes their rows.
         RememberedDevices::revokeQuietly((int) $user->getId());
+        AccessLog::write('password.changed', AccessLog::BACKEND, $user->getId(), $user->getUsername(), 'link');
 
         PasswordRecovery::create()->notifyPasswordChanged($user);
         $this->loginThrottle()->forgive($user->getUsername(), DI::getRequest()->getClientIp());
@@ -299,6 +301,7 @@ class LoginController extends BackendAbstractController
         $ip       = $request->getClientIp();
         $now      = time();
         if (!$throttle->tryAttempt($username, $ip, $now)) {
+            AccessLog::write('login.refused', AccessLog::BACKEND, detail: 'throttled');
             return $this->renderForm(['error' => self::THROTTLED_MESSAGE, 'username' => $username]);
         }
 
@@ -306,6 +309,9 @@ class LoginController extends BackendAbstractController
         $auth = $user !== null ? DI::getAuthService()->canLogin($user, $password) : null;
 
         if ($auth === null) {
+            // ⚠️ Never what was typed when nobody has that name: it may be a password (access-log.md).
+            AccessLog::write('login.refused', AccessLog::BACKEND, $user?->getId(), $user?->getUsername(), $user !== null ? 'password' : 'unknown-user');
+
             return $this->renderForm(['error' => 'Ungültige Anmeldedaten.', 'username' => $username]);
         }
 
@@ -321,6 +327,7 @@ class LoginController extends BackendAbstractController
                 'auth_epoch' => $user->getAuthEpoch(),
                 'remember'   => $this->rememberRequested(), // travels to the code page, the device is remembered there
             ]);
+            AccessLog::write('login.pending', AccessLog::BACKEND, $user->getId(), $user->getUsername(), 'password');
 
             return $this->redirect('/backend/system/login/code');
         }

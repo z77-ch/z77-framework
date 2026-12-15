@@ -1,6 +1,6 @@
 # backend
 
-2026-12-09
+2026-12-15
 
 ## entry
 
@@ -139,6 +139,7 @@ Backend groups exist for UI organisation only — they are NOT business-domain b
 | `FormLogController` | `service` | `list` | The geo-guard surface: every submit of every geo-guarded public form (country, outcome, identity, origin) with two tallies and a `?form=` filter, and EDITS the country blocklist from them: `confirm-block` / `block` / `confirm-unblock` / `unblock`, entity-CSRF guarded, reason prefilled from the tally (window named). Logic + templates live HERE (like `BackupController` — log and blocklist are kernel data, no ADR-018 mount). An unreadable blocklist renders as a visible failure state («Regel ist AUS»), never a 500 — the write side still throws. Role ADMIN (module default — the page shows IPs and, where a form opted in, addresses). URL: `/backend/service/form-log/{action}`. Navigation seed key `form-log` («Formular-Protokoll» under Service, `kernel.json`). See [`forms.md`](forms.md) / [`geoip.md`](geoip.md). |
 | `OutboxController` | `service` | `list` | The mail outbox «Postausgang» (module-mailing, ADR-053): a thin ADR-018-pattern mount of `OutboxControllerTrait` — standard list with the tabs Wartend · Gesendet · Fehlgeschlagen · Alle, bands (sending not configured / job not queued with «Versand starten» / cron heartbeat stale), row ⋮ context menu (Anzeigen · Erneut senden · Abbrechen), the mail window (HTML in a sandboxed `srcdoc` iframe). Layout `Ui/Config/Service/outboxControllerConfig.inc.php`. Role ADMIN (module default, no config entry). URL: `/backend/service/outbox/{list,actions,detail,retry,cancel,start}`. Navigation seed key `outbox` in `module-mailing.json`. Reachable only in projects that install z77/module-mailing. See [`mailing.md`](mailing.md). |
 | `BackendUserController` | `system` | `list` | Stammdaten › System › Benutzer: the backend accounts — flat list with drag & drop order, «+ Benutzer» (window), row ⋮ (Bearbeiten · 2FA zurücksetzen · Löschen). ADMIN; the own-account 2FA actions EDITOR, the 2FA reset SUPER_USER (`backendConfig`). See «user management» below and [`login.md`](login.md). Help: `list.help`, `edit.help`. |
+| `AccessLogController` | `system` | `list` | Stammdaten › System › Anmeldeprotokoll: the sign-in log of backend, member and app, read only, filters «Ergebnis» and «Bereich». ADMIN. See [`access-log.md`](access-log.md). |
 | `SetupController` | `system` | `setup` | Token-gated first-run admin creation, GUEST; see «first-run setup» below. |
 | `ContentController` | `content` | `list` | Webseiten › Inhalte: the content documents (list, window editor, variants, publish, versions, the page editor on the website). EDITOR; deleting ADMIN. See [`content.md`](content.md). |
 | `NavigationAliasController` | `content` | `list` | Webseiten › Navigation › Nav Alias: the URL aliases of navigation entries (list, add, edit, delete). ADMIN. URL `/backend/content/navigation-alias/{action}` (the seed stores the controller as `navigation_alias`, seed key `nav-alias`). See [`navigation.md`](navigation.md). |
@@ -604,6 +605,7 @@ help of their owning module.
 - [`routing.md`](routing.md) — 4-segment URL schema, convention fallback, group resolution
 - [`../02-decisions/adr-005-module-architecture-and-url-grouping.md`](../02-decisions/adr-005-module-architecture-and-url-grouping.md) — rationale for groups + URL schema
 - [`login.md`](login.md) — `AuthService`, role hierarchy, `AccessGuard`
+- [`access-log.md`](access-log.md) — the screen «Anmeldeprotokoll» and what the user administration writes into it
 - [`fetch.md`](fetch.md) — `FetchResponse` + CSRF
 - [`bootstrap.md`](bootstrap.md) — DEBUG flag mechanism
 - [`stylesheet.md`](stylesheet.md) — `AssetCleaner`, versioning, cache-clear

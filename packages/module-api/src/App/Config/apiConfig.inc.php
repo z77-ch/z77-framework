@@ -7,7 +7,7 @@ use Z77\Core\Config\AuthRole;
 // override must carry the FULL config, not just the added keys. What a project
 // typically adds: `apiKeyResolver`, `apiServices`, `rateLimitPerHour`; it keeps
 // `apiDeviceResolver` when the installation offers the device channel (ADR-057),
-// `accountRemovedListeners` (ADR-058) and the route `/app/login` (an override still
+// `accountRemovedListeners` (ADR-058), `accessLogNames` (access-log.md) and the route `/app/login` (an override still
 // carrying `/app/pair` must replace it — ADR-058 removed pairing).
 return [
     'defaultGroup'  => 'main',
@@ -97,6 +97,9 @@ return [
 
     // A deleted backend user's app user is deactivated: devices revoked, codes spent (ADR-058).
     'accountRemovedListeners' => [\Z77\Module\Api\Services\ApiAppUserAccountListener::class],
+
+    // The backend screen «Anmeldeprotokoll» asks here who an app user's id is (access-log.md).
+    'accessLogNames' => ['app' => \Z77\Module\Api\Services\ApiAccessNames::class],
 
     'controllers' => [
         'main' => [

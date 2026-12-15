@@ -2,6 +2,9 @@
 
 namespace Z77\Module\Member\Services;
 
+use Z77\Core\DI;
+use Z77\Shared\Auth\AccessLog;
+
 /**
  * The account log: one line per thing that happened TO or THROUGH a member
  * account — sign-in, a change to the person's data, a change to what she may
@@ -34,6 +37,9 @@ namespace Z77\Module\Member\Services;
  * `logout.all`, `profile.update`, `totp.on`, `totp.off`, `device.remove`,
  * `account.delete`. A project adds its own (memberships, tenant changes)
  * through the same method — one file, one shape.
+ *
+ * The six sign-in events ({@see self::ACCESS_EVENTS}) also go to the sign-in log of all doors
+ * ({@see AccessLog}): this file answers what happened to ONE account, that one who signs in here.
  */
 final class MemberLog
 {
@@ -41,6 +47,9 @@ final class MemberLog
     public const DIR = 'logs';
     /** Twelve months — the horizon of «when did that happen» questions. */
     public const RETENTION_DAYS = 365;
+
+    /** Forwarded to the sign-in log — here, so every place that writes one is covered. */
+    private const ACCESS_EVENTS = ['login', 'logout', 'logout.all', 'totp.on', 'totp.off', 'device.remove'];
 
     private static ?string $actor = null;
 
@@ -74,6 +83,9 @@ final class MemberLog
                 'detail' => isset($ctx['detail']) && trim((string)$ctx['detail']) !== '' ? mb_substr(trim((string)$ctx['detail']), 0, 250) : null,
                 'ip'     => self::ip(),
             ];
+            if (in_array($row['event'], self::ACCESS_EVENTS, true)) {
+                AccessLog::write($row['event'], AccessLog::MEMBER, $row['member'], detail: $row['detail'], actor: self::backendActor($row['actor']));
+            }
             $line = json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $file = self::file();
             if ($line === false || $file === null) {
@@ -140,12 +152,25 @@ final class MemberLog
         return $rows;
     }
 
-    /** REMOTE_ADDR and nothing else — the same rule as the form log. */
+    /** The connection's address, no header (Request::getClientIp()); null on the CLI. */
     private static function ip(): ?string
     {
-        $ip = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        return DI::getInstance()->has('Request') ? DI::getRequest()->getClientIp() : null;
+    }
 
-        return $ip !== '' ? $ip : null;
+    /** `operator` is the signed-in backend user; every other actor is no backend user. */
+    private static function backendActor(string $actor): ?int
+    {
+        if ($actor !== 'operator') {
+            return null;
+        }
+        try {
+            $user = DI::getAuthService()->getCurrentUser();
+
+            return $user->isBackendRealm() && $user->isLoggedIn() ? (int) $user->getId() : null;
+        } catch (\Throwable) {
+            return null; // the line is worth more than the name on it
+        }
     }
 
     private static function file(): ?string

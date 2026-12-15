@@ -1,6 +1,6 @@
 # mail
 
-2026-12-12
+2026-12-15
 
 ## entry
 
@@ -306,8 +306,10 @@ Absender, Beleg-Mails, Postausgang» is module-mailing's `Backend/Guide/emailFlo
   offers the recipients only; `'note'` says in the list and the mask what it is for.
   First user: `backendCodeLock` ([`login.md`](login.md) «code refused»); second:
   `apiLoginCap` (an address reached the daily limit of z77 App sign-in codes,
-  [`api.md`](api.md) «app users», ADR-058). A project with its own `emailConfig` copies
-  the entries, the whole file wins.
+  [`api.md`](api.md) «app users», ADR-058); third and fourth:
+  `accessAlarm` (a sign-in door under attack) and `errorAlarm` (a page answered 500), both
+  [`access-log.md`](access-log.md) «alarm mails», each with a template of its own. A project with
+  its own `emailConfig` copies the entries, the whole file wins.
 
 ## document mail kinds — «Beleg-Mails» (step 3 of the mail plan, 2026-10-22)
 
@@ -636,6 +638,7 @@ the one thing that tells the doors apart.
 
 ## see also
 
+- [`access-log.md`](access-log.md) — the two alarm mails `accessAlarm` and `errorAlarm`, and `AfterResponse`, which sends them after the answer
 - [`forms.md`](forms.md) — the public-form standard: a project declares fields + template, the framework owns validation, the submit cascade and the call into `sendForm()` (see «developer setup» step B)
 - [`security.md`](security.md) — `FormGuard` (public-form abuse protection: time-trap, rate limit) + the CSRF contract (`#[Csrf]` / `X-CSRF-Token`) every mail-sending form endpoint needs (see «developer setup» step C)
 - [`backend.md`](backend.md) — `EmailSettingsController` (Service → E-Mail): the backend editor for the per-form to/cc/subject/routes override + active toggle («developer setup» step E)

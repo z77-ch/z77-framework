@@ -9,6 +9,7 @@ use Z77\Core\DI,
     Z77\Core\Services\ApiKeyGuard,
     Z77\Module\Api\Services\IdempotencyStore,
     Z77\Module\Api\Services\ServiceRegistry,
+    Z77\Shared\Alert\ErrorAlarm,
     Z77\Shared\Api\ApiLog,
     Z77\Shared\Api\ApiRequest,
     Z77\Shared\Api\ApiResult,
@@ -171,6 +172,7 @@ final class GatewayController
             // The envelope never leaks internals; the real error goes to the
             // PHP error log for the operator.
             error_log("api: service for '{$endpoint}' failed: " . $e->getMessage());
+            ErrorAlarm::raise($e); // caught here, so the kernel's exception handler never sees it
             return ApiResult::error('internal', 500, 'Internal error.');
         }
     }

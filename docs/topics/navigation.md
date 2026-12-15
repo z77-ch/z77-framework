@@ -1,6 +1,6 @@
 # navigation
 
-2026-12-09
+2026-12-15
 
 ## entry
 
@@ -344,7 +344,7 @@ hand without a key is recognised by its route.
 |---|---|---|
 | kernel | Webseiten (`webseiten`) — Inhalte (`inhalte`) · Metadaten (`metadaten`) · Übersetzungen (`uebersetzungen`) · Navigation (`navigation`, opener: ref-to-self child via `ref_key`, Nav Alias `nav-alias`) | root 2 |
 | kernel | Stammdaten (`stammdaten`) | root 6 |
-| kernel | System (`stammdaten-system`) — Benutzer (`benutzer`) | `stammdaten` (4) |
+| kernel | System (`stammdaten-system`) — Benutzer (`benutzer`) · Anmeldeprotokoll (`access-log`, added 2026-12-15) | `stammdaten` (4) |
 | kernel | Service (`service`) — Backup · E-Mail · Jobs · Import · Formular-Protokoll · Statistik (`backup`, `email`, `jobs`, `import`, `form-log`, `stats` — added 2026-10-09) | root 5 |
 | module-financial | Finanzen (`finanzen`) — Journal (`journal`) · Auswertungen (`auswertungen`) · Änderungsprotokoll (`aenderungsprotokoll`, added 2026-10-08) | root 4 |
 | module-financial | Finanzen (`stammdaten-finanzen`) — Geschäftsjahre (`geschaeftsjahre`) · Kontenplan (`kontenplan`) | `stammdaten` |

@@ -118,6 +118,7 @@ Every table in the backend is a STANDARD LIST (owner 2026-10-08, after the journ
 
 ## see also
 
+- [`access-log.md`](access-log.md) — «Anmeldeprotokoll»: a standard list over files, with two named exceptions (search and paging over a window of the files, fixed order without sort links)
 - [`css-backend.md`](css-backend.md) — `.be-list` v2, `.be-list__find`, the drop stages (LIST-DROP-STAGES-001), `.be-pagination`
 - [`fetch.md`](fetch.md) — FETCH-REGION-001: how the region reloads from the same URLs
 - [`financial.md`](financial.md) — the journal list, the first consumer of the column search (FIN-JOURNAL-CAPTURE-001); the change log screen (`ChangeLogListing`, a year scope as the extra `all` driven by the rail-top year selection)

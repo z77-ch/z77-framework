@@ -93,6 +93,7 @@ final class MemberAuth
         }
 
         $this->session->start((string)$account->getId(), $now, $account->getSessionEpoch());
+        MemberLog::write('login', (string)$account->getId(), ['detail' => 'remembered']);
 
         return $account;
     }

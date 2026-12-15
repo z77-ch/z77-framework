@@ -8,6 +8,7 @@ use Z77\Module\Member\Entities\MemberPendingLogin;
 use Z77\Module\Member\Entities\MemberToken;
 use Z77\Persistence\Resolver\DataSourceResolver;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Shared\Auth\AccessLog;
 use Z77\Shared\Auth\TotpGuard;
 use Z77\Shared\Auth\TotpVault;
 use Z77\Shared\Mail\EmailMessage;
@@ -187,6 +188,7 @@ final class LoginFlow
         if (!$origin) {
             // The visitor must see nothing, the operator must: without an address, the log is not a list of people.
             error_log('LoginFlow: login mail held back, this origin is over its hourly limit (' . $this->mailsPerIp . ')');
+            AccessLog::write('login.refused', AccessLog::MEMBER, detail: 'throttled');
         }
         $allowed = $origin && $this->throttle->allow($email, $now);
         $account = $allowed ? $this->accounts->findByEmail($email) : null;
@@ -448,16 +450,25 @@ final class LoginFlow
         }
 
         $check   = new TotpCodeCheck($this->accounts, $this->totpVault, $this->totpGuard);
+        // The wrong code that closes the door answers «locked» too; in the log it is a wrong one,
+        // because a judged guess is never left out (access-log.md).
+        $wasLocked = $this->totpGuard->isLocked($accountId, $now);
         $outcome = $check->judge($accountId, $code, $now, static function (MemberAccount $fresh, int $step): void {
             $fresh->recordTotpStep($step);
         });
 
         switch ($outcome) {
             case TotpCodeCheck::LOCKED:
+                AccessLog::write('code.refused', AccessLog::MEMBER, $accountId, detail: $wasLocked ? 'locked' : 'wrong');
+
                 return self::TOTP_LOCKED;
             case TotpCodeCheck::WRONG:
+                AccessLog::write('code.refused', AccessLog::MEMBER, $accountId, detail: 'wrong');
+
                 return self::TOTP_INVALID;
             case TotpCodeCheck::UNAVAILABLE:
+                AccessLog::write('code.refused', AccessLog::MEMBER, $accountId, detail: 'unavailable');
+
                 return self::TOTP_UNAVAILABLE;
             case TotpCodeCheck::GONE:
                 $this->session->clearTotpPending();

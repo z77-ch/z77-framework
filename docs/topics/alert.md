@@ -119,6 +119,7 @@ recipient constant:
 
 - [`api.md`](api.md) — API-002: the consumer side of this service (client-triggered), plus the upstream API's `last_used_at` counterpart; the app sign-in's operator alert
 - [`mail.md`](mail.md) — `EmailService`, the HTTP-free transport the email channel rides on
+- [`access-log.md`](access-log.md) — the two alarm mails that are NOT outages (a sign-in door under attack, an error 500): no start and no end, so they do not use `AlertService`
 - [`jobs.md`](jobs.md) — cron shape: alerts must be dispatchable without a request
 
 ## known issues

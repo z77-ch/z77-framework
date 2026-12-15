@@ -14,6 +14,28 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+**Upgrading from 2.4.4:** no migration. `composer install` / `update` adds the menu entry «Anmeldeprotokoll» at the
+end of Stammdaten › System by itself; unwanted, switch it inactive (deleted, the next run brings it back). A project with
+its own `emailConfig` copies the entries `accessAlarm` and `errorAlarm` from the framework's file, else nobody can be named
+for the two alarm mails. A project with its own `memberConfig` or `apiConfig` copies the key `accessLogNames`, or declares
+it in `App/Config/accessLogNamesConfig.inc.php`; without it the list shows «Mitglied 17» instead of the name. The log holds
+personal data for 12 months: a paragraph for the project's privacy text stands in `docs/topics/access-log.md`.
+
+### Added
+
+- **sign-in log (kernel, module-backend, module-member, module-api):** every sign-in, refusal and change of access in the
+  backend, the member area and the app is recorded, with time, address and device: `logs/access-YYYY-MM.jsonl` and
+  `logs/access-refused-YYYY-MM.jsonl`, deleted after 12 months. New screen Stammdaten › System › Anmeldeprotokoll (ADMIN),
+  with the filters «Ergebnis» and «Bereich». No password, code or e-mail address is stored, nor a user name that does not exist.
+- **alarm mails (kernel):** Service › E-Mail has two new entries, both without a recipient until somebody is named.
+  `accessAlarm`: 20 refused sign-ins within an hour, or a remembered device that was possibly copied. `errorAlarm`: a page
+  answered with an error 500 (the place of the error, never its message).
+
+### Changed
+
+- **module-member:** resuming through a remembered device is now a `login` in the member's account log too, with detail
+  `remembered`.
+
 ## [2.4.4] — 2026-12-15
 
 The same title for the same fact in every backend list, and one left line in the backend's left column.

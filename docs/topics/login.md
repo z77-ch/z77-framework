@@ -1,6 +1,6 @@
 # login
 
-2026-11-20
+2026-12-15
 
 ## entry
 
@@ -134,6 +134,9 @@ if (!hasSufficientRole($authUser, $requiredRole))  → redirect /login (alias fo
 `LoginController` passes the same check: its required role resolves to GUEST (`backendConfig` → `controllers.system.LoginController`), which every session satisfies.
 
 ## flows
+
+Every sign-in, refusal, code, remembered device, password and 2FA change below writes one line into the
+sign-in log (`AccessLog`, [`access-log.md`](access-log.md) «events»); the flows do not repeat it.
 
 ### GET `/backend/system/login/login` (or alias `/login`)
 
@@ -563,6 +566,7 @@ guard never sends a customer to the admin login. Details: `member.md`
 - [`member.md`](member.md) — the SECOND identity: passwordless customer accounts with their own session and their own guard. It never writes `auth_user`, so `AccessGuard` sees a signed-in customer as a guest; the separation is ADR-029
 - [`mail.md`](mail.md) — `EmailService::send()`, the template + derived text the two reset mails use, the default system sender
 - [`jobs.md`](jobs.md) — `password-reset-cleanup`, and why it ships no schedule
+- [`access-log.md`](access-log.md) — what each door writes into the sign-in log, and the alarm mail for many refused attempts or a reused device
 - [`backend.md`](backend.md) «user management» — the `email` field and the 2FA section in the user form, the row's «2FA zurücksetzen»
 
 ## known issues

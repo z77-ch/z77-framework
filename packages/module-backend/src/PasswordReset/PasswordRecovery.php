@@ -3,6 +3,7 @@
 namespace Z77\Module\Backend\PasswordReset;
 
 use Z77\Core\DI;
+use Z77\Shared\Auth\AccessLog;
 use Z77\Shared\Entities\BackendUser;
 use Z77\Shared\Mail\EmailMessage;
 use Z77\Shared\Repositories\BackendUserRepository;
@@ -94,7 +95,9 @@ final class PasswordRecovery
 
             if (!$sent) {
                 error_log('PasswordRecovery: reset mail not sent for user id ' . $user->getId());
+                return;
             }
+            AccessLog::write('password.requested', AccessLog::BACKEND, $user->getId(), $user->getUsername());
         } catch (\Throwable $e) {
             error_log('PasswordRecovery: request failed — ' . get_class($e) . ': ' . $e->getMessage());
         }

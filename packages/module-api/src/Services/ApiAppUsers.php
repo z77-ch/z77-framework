@@ -6,6 +6,7 @@ use Z77\Core\DI,
     Z77\Module\Api\Entities\ApiAppUser,
     Z77\Module\Api\Ui\ApiDeviceAccess,
     Z77\Persistence\Resolver\UnifiedEntityManager,
+    Z77\Shared\Auth\AccessLog,
     Z77\Shared\Auth\LoginCodeStore,
     Z77\Shared\Entities\BackendUser,
     Z77\Shared\Mail\EmailMessage
@@ -207,7 +208,7 @@ final class ApiAppUsers
         $scopes = $this->assignable($scopes, [], $realm, $person->getRoles(), $actor);
 
         // Check and write under one lock: two parallel creates must not both find «free».
-        return $this->locked(function () use ($realm, $person, $email, $scopes, $now, $actorId): ApiAppUser {
+        $created = $this->locked(function () use ($realm, $person, $email, $scopes, $now, $actorId): ApiAppUser {
             if ($this->findLinked($realm, (string) $person->getId()) !== null) {
                 throw new \InvalidArgumentException('This person already has an app user.');
             }
@@ -225,6 +226,9 @@ final class ApiAppUsers
 
             return $appUser;
         });
+        AccessLog::write('user.created', AccessLog::APP, $created->getId(), actor: $actorId);
+
+        return $created;
     }
 
     /**
@@ -304,6 +308,7 @@ final class ApiAppUsers
         $appUser->setChangedAt(date(DATE_ATOM, $now));
         $appUser->setChangedBy($actorId);
         $this->save($appUser);
+        AccessLog::write('user.on', AccessLog::APP, $appUser->getId(), actor: $actorId);
 
         return $appUser;
     }
@@ -333,6 +338,7 @@ final class ApiAppUsers
         $this->save($appUser);
         $this->devices()->revokeAllFor((int) $appUser->getId(), $now);
         $this->codes()->forgetSubject((string) $appUser->getId());
+        AccessLog::write('user.off', AccessLog::APP, $appUser->getId(), actor: $actorId ?: null); // 0 = the system
 
         return $appUser;
     }
