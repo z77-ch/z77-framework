@@ -39,6 +39,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-12-15 | 2.4.1 — no text in capitals in any module (ADR-051 addendum 2026-12-15): `text-transform: uppercase` and its letter-spacing removed, small labels one size up, the PDF preview stamp reads «Vorschau». No harness run (owner: no long tests for a text and style change); owed: module-debtor P3E1 (PDF-STAMP-CASE-001). |
 | 2026-12-15 | 2.4.2 — backend look (owner): the frontend / backend switch is an icon button with icons and a check mark in its menu (`ViewAreaIcons`); in Schwarz-Weiss the active tab is white on black and the first tab's fill stands flush with the cards (VIEWTABS-SW-001). Template and CSS only, no harness run. |
 | 2026-12-15 | 2.4.3 — backend lists (owner): no magnifier and no ↕ in a column head, one arrow at the sorted column on the title's inner side (LIST-FIND-HIDE-001, LIST-SORT-SIGN-001, LIST-ALIGN-001); «Kd-Nr.» and «Re-Nr.» in every list (LIST-TITLE-001); the order window's address selects start with «Adresse». No harness run (owner: titles, texts and CSS only); owed: the adapted checks, listing.md `## pending`. |
+| 2026-12-15 | 2.4.4 — backend look (owner): one title per fact and a capital first letter in every list (LIST-TITLE-001 — «Kunde», «Von», «Zeitpunkt», «Reihenfolge»); the action button left-aligned, area name, button, rail-top selection and menu on one line (ACTION-CELL-LEFT-001). Titles, texts and CSS only, no harness run; owed: the adapted checks, listing.md `## pending`. |
 
 ## Open items — prioritized list
 

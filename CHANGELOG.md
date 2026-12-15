@@ -14,6 +14,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.4.4] — 2026-12-15
+
+The same title for the same fact in every backend list, and one left line in the backend's left column.
+**Upgrading from 2.4.3:** nothing to run — no migration, no config change; `composer install` /
+`update` copies the new stylesheet. Stored column choices stay valid.
+
 ### Changed
 
 - **backend lists:** the same fact has the same title in every list. The customer is «Kunde» (was
