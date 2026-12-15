@@ -37,6 +37,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-12-13 | 2.3.2 — a `public` FileResponse / ByteSourceResponse drops the session limiter's `Expires` and `Pragma` (DMS-PUBLIC-CACHE-001 addendum 2, seen on the first /media hit after the 2.3.1 deploy). Tagged on 7eace31c, the commit z77.ch deployed; changelog cut in the commit after. dms-active-content-flow 52/0, file-delivery-policy 2700/0, file-response-range 75/0. |
 | 2026-12-15 | 2.4.0 — a project sets its PDFs in its own fonts (PDF-FONT-002): a font per role in `pdfConfig`, the converter `z77-pdf-font`, the QR-bill's payment part pinned to Helvetica. pdf 63/0, creditor-recognition 94/0, module-order 175/0, module-mandator 171/0, module-financial 602/0, module-creditor 248/0, module-debtor 833/0. |
 | 2026-12-15 | 2.4.1 — no text in capitals in any module (ADR-051 addendum 2026-12-15): `text-transform: uppercase` and its letter-spacing removed, small labels one size up, the PDF preview stamp reads «Vorschau». No harness run (owner: no long tests for a text and style change); owed: module-debtor P3E1 (PDF-STAMP-CASE-001). |
+| 2026-12-15 | 2.4.2 — backend look (owner): the frontend / backend switch is an icon button with icons and a check mark in its menu (`ViewAreaIcons`); in Schwarz-Weiss the active tab is white on black and the first tab's fill stands flush with the cards (VIEWTABS-SW-001). Template and CSS only, no harness run. |
 
 ## Open items — prioritized list
 

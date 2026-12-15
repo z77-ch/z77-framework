@@ -14,6 +14,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.4.2] — 2026-12-15
+
+The backend's view switcher is an icon, and the active tab in Schwarz-Weiss is black. **Upgrading from
+2.4.1:** nothing to run — no migration, no config change; `composer install` / `update` copies the
+new stylesheet. A project with its own override of `partials/shell/topbar` takes the new switcher
+markup over: the old pill's styles (dot, chevron) are gone.
+
 ### Changed
 
 - **module-backend (top bar):** the switch between frontend and backend is an icon button («Ansicht
