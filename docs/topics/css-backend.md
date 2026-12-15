@@ -315,6 +315,7 @@ default first), the panel anchors right inside the viewport.
 | Service › Import | «Plan berechnen» (only while no plan exists — then «Übernehmen» / «Verwerfen» stand in the toolbar and the cell is empty) | target confirm; built as `be-btn--primary` with `icon-plus` (pending) |
 | Service › Formular-Protokoll | — | n/a |
 | Service › Statistik | — | n/a |
+| Service › Logs | — | n/a |
 | Service › Postausgang | — (a log of the outbox; «Versand starten» is the pending-step band above the list, built 2026-10-22, `mailing.md`) | n/a |
 
 ## buttons, tabs, switch

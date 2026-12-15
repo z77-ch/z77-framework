@@ -258,6 +258,10 @@ return [
             'ImportController' => [
                 'controllerRole' => AuthRole::SUPER_USER,
             ],
+            // The files in `logs/`: personal data, and an error trace can hold anything.
+            'LogFileController' => [
+                'controllerRole' => AuthRole::SUPER_USER,
+            ],
             // Statistics report (docs/topics/stats.md): the page and «jetzt
             // senden» are ADMIN (module baseline). `reportAction` is the LINK
             // door behind the reserved route /stats/report/{token} — GUEST,

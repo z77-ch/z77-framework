@@ -110,6 +110,8 @@ $expect = [
     ['content', 'navigation', 'list',            AuthRole::ADMIN],
     ['content', 'meta-data',  'list',            AuthRole::ADMIN],
     ['service', 'backup',     'list',            AuthRole::SUPER_USER],
+    ['service', 'log-file',   'list',            AuthRole::SUPER_USER],   // the files in logs/ (2026-12-15)
+    ['service', 'log-file',   'download',        AuthRole::SUPER_USER],
     // The Faktura-Journal (ADR-054 step 3): no own rule — the module role ADMIN, like every debtor screen; posting included.
     ['finance', 'invoice-journal', 'list',       AuthRole::ADMIN],
     ['finance', 'invoice-journal', 'post',       AuthRole::ADMIN],

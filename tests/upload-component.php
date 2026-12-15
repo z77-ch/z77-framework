@@ -90,6 +90,7 @@ check('no maxBytes = the transport cap',
     (new UploadPolicy(endpoint: '/u'))->effectiveMaxBytes() === UploadPolicy::transportMaxBytes());
 check('5 MB formats as «5 MB»',   UploadPolicy::formatBytes(5 * 1024 * 1024) === '5 MB');
 check('900 KB formats as KB',     UploadPolicy::formatBytes(900 * 1024) === '900 KB');
+check('a whole number keeps its zeros', array_map(UploadPolicy::formatBytes(...), [20 * 1048576, 100 * 1048576]) === ['20 MB', '100 MB']);
 throws('an empty endpoint',       static fn() => new UploadPolicy(endpoint: ''));
 throws('an unknown shape',        static fn() => new UploadPolicy(endpoint: '/u', shape: 'balloon'));
 throws('an unknown conflict mode', static fn() => new UploadPolicy(endpoint: '/u', onConflict: 'maybe'));

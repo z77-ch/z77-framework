@@ -14,6 +14,20 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+**Upgrading from 2.5.0:** no migration. `composer install` / `update` adds the menu entry «Logs» at the end of Service; on a
+server in the release layout it has to be added there (INST-NAV-SHARED-001). A project with its own `backendConfig` adds
+`LogFileController` with `SUPER_USER` to the group `service`, else an ADMIN can open the page too.
+
+### Added
+
+- **module-backend:** Service › Logs: download the installation's log files (technical errors, sign-ins, forms, API,
+  KI-Assistent). SUPER_USER only; nothing is shown, changed or deleted there.
+
+### Fixed
+
+- **uploads (kernel):** a size limit that ends in a zero lost it in the hint and the error message: «bis 20 MB» read «bis 2 MB»,
+  100 MB read «1 MB». Only the text was wrong, the limit itself was right.
+
 ## [2.5.0] — 2026-12-15
 
 Who signed in, when and from where: a sign-in log for the backend, the member area and the app, and two alarm mails.

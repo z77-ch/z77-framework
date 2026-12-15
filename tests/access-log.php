@@ -512,8 +512,32 @@ check('I5 an order in the address changes nothing, a page past the end answers',
 check('I6 the words are German, the raw event names stay out', str_contains($html, 'Anmeldung abgewiesen') && !str_contains($html, 'login.refused'));
 $r = $e->go($list);
 check('I7 an editor is signed in and does not see the log', $evaIn && !str_contains($r[2], 'access-log-find-list'), ($evaIn ? '' : 'not signed in ') . $r[0]);
+
+echo "J. Service › Logs, the download\n";
+@mkdir($site . '/logs/stats', 0777, true);
+@mkdir($site . '/logs/kibot', 0777, true);
+file_put_contents($site . '/logs/stats/2026-12-15.jsonl', 'roh');
+file_put_contents($site . '/logs/kibot/kibot-api-error.log', "Zeile <b>1</b>\n");
+file_put_contents($site . '/logs/.htaccess', 'Require all denied');
+$logs = '/backend/service/log-file/';
+$page = $b->go($logs . 'list');
+check('J1 the list: the files and one level below, no statistics, no other file', $page[0] === 200 && str_contains($page[2], "access-{$month}.jsonl") && str_contains($page[2], 'kibot/kibot-api-error.log')
+    && !str_contains($page[2], 'stats/') && !str_contains($page[2], 'htaccess'), (string) $page[0]);
+$r = $b->go($logs . 'download?file=kibot%2Fkibot-api-error.log');
+check('J2 a file comes whole, as an attachment', $r[0] === 200 && $r[2] === "Zeile <b>1</b>\n" && str_contains(json_encode($r[1], JSON_UNESCAPED_SLASHES), 'attachment'), $r[0] . ' ' . json_encode($r[1]));
+$leaks = [];
+foreach (['../config/fileFinder.inc.php', '..%2Fdata%2Fframework%2Fauth%2FbackendUsers.json', 'stats%2F2026-12-15.jsonl', '.htaccess', 'kibot%2F..%2F..%2Fconfig%2FfileFinder.inc.php', ''] as $name) {
+    $r = $b->go($logs . 'download?file=' . $name);
+    if (!str_contains($r[2], 'Datei nicht gefunden')) {
+        $leaks[] = $name;
+    }
+}
+$r = $b->go($logs . 'download?file[]=x');
+check('J3 nothing outside the list: no path, no statistics, no array', $leaks === [] && str_contains($r[2], 'Datei nicht gefunden'), implode(' ', $leaks));
+$r = $e->go($logs . 'download?file=access-' . $month . '.jsonl');
+check('J4 an editor gets no file', $evaIn && !str_contains($r[2], '"realm"'), (string) $r[0]);
 $noise = (string) file_get_contents($serverLog);
-check('I8 no warning of the new classes in the server log', !preg_match('/PHP (Warning|Notice|Deprecated|Parse error).*(AccessLog|AccessAlarm|ErrorAlarm|AfterResponse)/', $noise));
+check('I8 no warning of the new classes in the server log', !preg_match('/PHP (Warning|Notice|Deprecated|Parse error).*(AccessLog|AccessAlarm|ErrorAlarm|AfterResponse|LogFile)/', $noise));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

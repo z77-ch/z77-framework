@@ -67,7 +67,7 @@ Structure is enforced by `npm run docs:check` ([docs-lint/STANDARD.md](../docs-l
 
 | You are working on / keywords | Read |
 |---|---|
-| sign-in log / Anmeldeprotokoll, who signed in, refused sign-ins, `AccessLog`, `logs/access-*.jsonl`, alarm mail for attacks / error 500, `accessAlarm`, `errorAlarm`, `AfterResponse` | [topics/access-log.md](topics/access-log.md) |
+| sign-in log / Anmeldeprotokoll, who signed in, refused sign-ins, `AccessLog`, `logs/access-*.jsonl`, alarm mail for attacks / error 500, `accessAlarm`, `errorAlarm`, `AfterResponse`, log files / Logs herunterladen (`LogFileController`, [backend.md](topics/backend.md)) | [topics/access-log.md](topics/access-log.md) |
 | alert, alarm, outage notification, operator mail/SMS, escalation, monitoring signal | [topics/alert.md](topics/alert.md) |
 | API, /api, module-api, bearer key, tenant key, stateless route, ApiKeyGuard, JSON endpoint, data broker, device channel, device pairing (removed), app user, App-Benutzer, e-mail code, Anmeldecode, devices/login, devices/verify, LoginCodeStore, z77 App, /app/login, scope, minimum role, Idempotency-Key, Geräte (removed — devices in the app user's window), api-app-user, ApiAppUserControllerTrait, Funktionen-Schalter, Gerät sperren, apiDeviceScopes | [topics/api.md](topics/api.md) |
 | new backend area / screen, action cell, Aktionszelle, where does a button go, toolbar, tabs, switch, help button | [01-handbook/backend-screen.md](01-handbook/backend-screen.md) |
