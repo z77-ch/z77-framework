@@ -715,7 +715,7 @@ trait OrderControllerTrait
     /**
      * After a choice the order window's delivery-address select shows THAT customer's addresses
      * (usability review 2026-10-15, C2 — before, the choices came only after a save); the choice
-     * starts at «wie Rechnungsadresse».
+     * starts at «Adresse» (= the billing address).
      */
     protected function customerChosenCommands(FetchResponse $response, Contact $contact, string $origin): void
     {
@@ -1492,7 +1492,7 @@ trait OrderControllerTrait
     /** @return array<string, string> the same choices as German labels for the select */
     private function orderShipLabels(string $contactId, ?SalesOrder $order): array
     {
-        return $this->orderAddressLabels('wie Rechnungsadresse', $order?->deliveryAddress(), $contactId);
+        return $this->orderAddressLabels($order?->deliveryAddress(), $contactId);
     }
 
     /**
@@ -1518,19 +1518,21 @@ trait OrderControllerTrait
     /** @return array<string, string> */
     private function orderBillLabels(string $contactId, ?SalesOrder $order): array
     {
-        return $this->orderAddressLabels('Rechnungsadresse des Kunden', $order?->billingAddress(), $contactId);
+        return $this->orderAddressLabels($order?->billingAddress(), $contactId);
     }
 
     /**
      * Short labels as in the owner's draft — «Hauptadresse · Bahnhofstrasse 1, Zürich»: the type (or
-     * «wie gespeichert») and street, city; the card below the select shows the whole address.
+     * «wie gespeichert») and street, city; the card below the select shows the whole address. The
+     * default is just «Adresse» on both cards (owner 2026-12-15): the card's title says «Rechnung» /
+     * «Lieferung», the text below which address it is.
      *
      * @return array<string, string>
      */
-    private function orderAddressLabels(string $none, ?AddressSnapshot $kept, string $contactId): array
+    private function orderAddressLabels(?AddressSnapshot $kept, string $contactId): array
     {
         $short = static fn(AddressSnapshot $a): string => trim($a->getStreet() . ' ' . $a->getHouseNo()) . ($a->getCity() !== '' ? ', ' . $a->getCity() : '');
-        $labels = ['' => $none];
+        $labels = ['' => 'Adresse'];
         if ($kept !== null) {
             $labels[OrderForm::SHIP_KEEP] = 'wie gespeichert · ' . $short($kept);
         }
@@ -1545,7 +1547,7 @@ trait OrderControllerTrait
     /**
      * The address a card shows for its current choice — where «anpassen» starts: the chosen one;
      * none chosen = the customer's invoice address (billing) or the billing card's (delivery,
-     * «wie Rechnungsadresse»).
+     * the default «Adresse»).
      */
     private function orderShownAddress(OrderForm $form, ?SalesOrder $order, string $field): ?AddressSnapshot
     {
@@ -1564,7 +1566,7 @@ trait OrderControllerTrait
     /**
      * Every choice of an address card → the address it shows (`_addressCases`: its lines, and its
      * e-mail · phone small underneath, 2026-10-22): a chosen address its own; none chosen = the
-     * customer's invoice / main address (billing) or nothing (delivery, «wie Rechnungsadresse»);
+     * customer's invoice / main address (billing) or nothing (delivery, the default «Adresse»);
      * «angepasst» while the card's fields are open (null — the fields show).
      *
      * @return array<string, AddressSnapshot|null>

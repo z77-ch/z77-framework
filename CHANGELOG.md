@@ -27,6 +27,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **backend lists:** the customer number is titled «Kd-Nr.» in every list (was «KD-Nr.» or
   «Kundennr.»), the invoice number «Re-Nr.» (was also «Rechnung» in orders and dunning,
   «Rechnungs-Nr.» in the Kreditorenjournal).
+- **module-order (order window):** the address selects of the cards «Rechnung» and «Lieferung» start
+  with the short «Adresse» (was «Rechnungsadresse des Kunden» / «wie Rechnungsadresse»); the card
+  shows below which address it is.
 - **kernel (list head):** `partials/listHead` takes the optional `shownFinds` — the search keys whose
   head keeps the magnifier, for a column whose cells cannot open the search.
 

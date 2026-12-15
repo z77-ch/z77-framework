@@ -56,7 +56,7 @@
  * @var string $dirtyBase  the posted `_dirty_base` echoed back (core.js «dirty forms»), '' on a GET
  * @var list<string> $billShown  the billing card's address lines for the CURRENT choice — not the
  *                               preview's, which fails while the order has no lines (2026-10-18)
- * @var list<string> $shipShown  the delivery card's, empty for «wie Rechnungsadresse»
+ * @var list<string> $shipShown  the delivery card's, empty for the default «Adresse»
  * @var list<\Z77\Module\Vat\Entities\TaxCode> $taxCodes
  * @var array<string, string> $taxRates  code → the rate shown («8.1 %») on the SERVICE date («Leistung von», else the order date)
  * @var array<string, list<array{0: string, 1: string}>> $rateSchedule  code → [[valid from, rate], …] for core.js «dated rates»

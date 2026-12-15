@@ -67,12 +67,12 @@ $vat = $liableToVat ?? true;
 
 <section data-help-field="bill">
 <h3>Rechnungsadresse</h3>
-<p>Wohin die Rechnung geht und an welche E-Mail-Adresse Offerte, Auftragsbestätigung und Lieferschein gesendet werden. «Rechnungsadresse des Kunden» = die Adresse, die beim Fakturieren aus dem Kontakt genommen wird (Typ «Rechnungsadresse», sonst die Hauptadresse, sonst die erste). Sonst eine der Adressen des Kunden — sie wird beim Speichern als Kopie in den Auftrag übernommen; ändert sie sich später beim Kontakt, bleibt der Auftrag, wie er ist. <strong>anpassen</strong> öffnet die Felder der Adresse nur für diesen Auftrag (z.B. ein anderer Empfänger, eine andere E-Mail-Adresse oder Briefanrede); nach dem Speichern zeigt die Karte «angepasst».</p>
+<p>Wohin die Rechnung geht und an welche E-Mail-Adresse Offerte, Auftragsbestätigung und Lieferschein gesendet werden. «Adresse» = die Adresse, die beim Fakturieren aus dem Kontakt genommen wird (Typ «Rechnungsadresse», sonst die Hauptadresse, sonst die erste). Sonst eine der Adressen des Kunden — sie wird beim Speichern als Kopie in den Auftrag übernommen; ändert sie sich später beim Kontakt, bleibt der Auftrag, wie er ist. <strong>anpassen</strong> öffnet die Felder der Adresse nur für diesen Auftrag (z.B. ein anderer Empfänger, eine andere E-Mail-Adresse oder Briefanrede); nach dem Speichern zeigt die Karte «angepasst».</p>
 </section>
 
 <section data-help-field="ship">
 <h3>Lieferadresse</h3>
-<p>Wohin der Lieferschein geht. «wie Rechnungsadresse» = die Adresse der Rechnung. Sonst eine der Adressen des Kunden — sie wird beim Speichern als Kopie in den Auftrag übernommen; ändert sie sich später beim Kontakt, bleibt der Auftrag, wie er ist. Wird ein anderer Kunde gewählt, stehen gleich dessen Adressen zur Auswahl. <strong>anpassen</strong> wie bei der Rechnungsadresse. Die Rechnung geht immer an die Rechnungsadresse.</p>
+<p>Wohin der Lieferschein geht. «Adresse» = dieselbe Adresse wie die Rechnung. Sonst eine der Adressen des Kunden — sie wird beim Speichern als Kopie in den Auftrag übernommen; ändert sie sich später beim Kontakt, bleibt der Auftrag, wie er ist. Wird ein anderer Kunde gewählt, stehen gleich dessen Adressen zur Auswahl. <strong>anpassen</strong> wie bei der Rechnungsadresse. Die Rechnung geht immer an die Rechnungsadresse.</p>
 </section>
 <?php // The fields of an «anpassen» card: contact's ONE text for the shared address block (ui-patterns U4). ?>
 <?= raw($this->partial('Backend/ContactController/_addressFieldsHelp', ['withLink' => false], 'Z77\\Module\\Contact')) ?>
