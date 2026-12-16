@@ -625,6 +625,8 @@ packages/module-backend/res/view/templates/
 
 ## known issues
 
+- **ROW-MENU-CENTRE-001** — fixed 2026-12-16 (owner: on hover the ⋮ is not centred, in every list). A v2 list's cell is narrower than its track: the row's subgrid takes its `.6rem` gap (and in the first column the row's padding) out of it, so a `1.6rem` track leaves a 16px cell for the 25.6px `.be-tree__menu`, which the cell clipped on the right. Now `.be-list__cell:has(> .be-tree__menu)` centres the button and lets it reach into the gap (`@media screen` — on paper the cell is a `table-cell`). Don't assume a track width is the cell's width. Measured in Chrome with tracks 1.6 / 2 / 2.5rem, as first and second column: off-centre 3–6px before, 0 after, row height unchanged. Hub rows (`.be-tree--hub`) have their own grid and were not affected.
+
 - **BADGE-BASELINE-001** — found and fixed 2026-12-11 (owner's screenshot, «Debitoren › Offen»:
   the status badge's word stood a few pixels above the row's other cells, «M1» after it lower than
   the word). An `inline-flex` box takes its baseline from its first flex item unless an item is

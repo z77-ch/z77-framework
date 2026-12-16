@@ -18,6 +18,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 - **module-newsletter:** the green button in «Senden …» sends at the time in the field «Senden am»; until now it ignored the time and
   sent at once. Sending at once is its own button, «Sofort senden».
+- **module-backend:** the ⋮ of a list row stands centred in its hover field again; in most lists the field was cut off on the right.
 
 ## [2.8.0] — 2026-12-16
 

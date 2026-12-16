@@ -1101,6 +1101,20 @@ label.be-list__cell { cursor: pointer; }
 }
 .be-tree__menu:hover,
 .be-tree__menu[aria-expanded="true"] { background: var(--be-surface2); color: var(--be-text); }   /* its context menu is open (_menu.scss) */
+/* In a v2 list the ⋮ stands in a CELL, and a cell is narrower than its track: the subgrid takes the
+   row's gap (and, in the first column, the row's padding) out of it — 1.6rem leaves about 1rem. The
+   cell clips, so the button lost its right side and the ⋮ stood off-centre on hover
+   (ROW-MENU-CENTRE-001, owner 2026-12-16). The button is centred on the cell and may reach into the
+   gap. Screen only: on paper the cell is a `table-cell`. */
+@media screen {
+    .be-list__cell:has(> .be-tree__menu) {
+        display:         flex;
+        align-items:     center;
+        justify-content: center;
+        overflow:        visible;
+    }
+    .be-list__cell > .be-tree__menu { flex-shrink: 0; }
+}
 /* Holds the ⋮'s place where a row has no actions, so the titles stay in one line. */
 .be-tree__menu--placeholder { visibility: hidden; }
 
