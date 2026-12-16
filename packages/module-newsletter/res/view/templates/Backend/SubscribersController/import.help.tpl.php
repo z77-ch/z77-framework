@@ -18,7 +18,7 @@
 <h3>Die Vorschau</h3>
 <ul>
     <li><strong>neu</strong> — wird beim Übernehmen Abonnent.</li>
-    <li><strong>schon Abonnent</strong> — steht schon in der Liste; bleibt unverändert, auch Name und Sprache.</li>
+    <li><strong>schon Abonnent</strong> — steht schon in der Liste; bleibt unverändert, auch Name, Sprache und Briefanrede.</li>
     <li><strong>auf der Sperrliste (bleiben gesperrt)</strong> — hat sich abgemeldet oder ist unzustellbar. Ein Import nimmt eine solche Adresse nie wieder auf: eine Abmeldung nimmt nur der Empfänger selbst zurück, eine unzustellbare Adresse wird im Reiter «Sperrliste» freigegeben.</li>
     <li><strong>ungültig</strong> — keine E-Mail-Adresse.</li>
     <li><strong>doppelt</strong> — dieselbe Adresse kommt im Import mehrmals vor; übernommen wird die erste.</li>
@@ -32,7 +32,7 @@
 
 <section data-help-field="file">
 <h3>CSV-Datei</h3>
-<p>Eine Datei aus Excel («CSV» speichern) oder einem anderen Programm, getrennt mit Strichpunkt, Komma oder Tab, höchstens 2 MB und 10'000 Zeilen. Die <strong>erste Zeile</strong> muss die Spalten benennen: <strong>E-Mail</strong> (Pflicht), <strong>Name</strong> (oder Vorname und Nachname), <strong>Sprache</strong>. Weitere Spalten werden nicht beachtet. Umlaute aus älteren Excel-Dateien werden richtig gelesen.</p>
+<p>Eine Datei aus Excel («CSV» speichern) oder einem anderen Programm, getrennt mit Strichpunkt, Komma oder Tab, höchstens 2 MB und 10'000 Zeilen. Die <strong>erste Zeile</strong> muss die Spalten benennen: <strong>E-Mail</strong> (Pflicht), <strong>Name</strong> (oder Vorname und Nachname), <strong>Sprache</strong>, <strong>Briefanrede</strong> («Liebe Anna»). Eine Spalte «Anrede» (Herr, Frau) ist nicht die Briefanrede und wird nicht gelesen. Weitere Spalten werden nicht beachtet. Umlaute aus älteren Excel-Dateien werden richtig gelesen.</p>
 <p>Nach dem Prüfen ist die Datei gelesen («Gelesen: …»); zum Übernehmen muss sie nicht nochmals gewählt werden.</p>
 </section>
 

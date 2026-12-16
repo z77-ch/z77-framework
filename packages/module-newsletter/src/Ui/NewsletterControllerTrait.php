@@ -76,6 +76,9 @@ use Z77\Core\DI,
  */
 trait NewsletterControllerTrait
 {
+    /** «Später senden» in the send dialog: how far ahead of now its field is filled. */
+    private const SEND_PROPOSAL = '+5 minutes';
+
     private ?NewsletterSending $newsletterSendingService = null;
 
     private ?NewsletterDrafts $newsletterDraftsService = null;
@@ -641,6 +644,9 @@ trait NewsletterControllerTrait
      * current user's identities, the first preselected; the POSTED index is resolved again with
      * `SenderIdentities::choose()` and stored with the send; a user without one gets no button and
      * his POST is refused. The From address stays the account's.
+     *
+     * «Später senden» is filled with now + {@see SEND_PROPOSAL} (the server's clock, owner
+     * 2026-12-16); a time that has passed by the click is refused and the field proposes anew.
      */
     #[Csrf]
     protected function sendAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -653,7 +659,8 @@ trait NewsletterControllerTrait
         $sending = $this->newsletterSending();
         $senders = $this->newsletterSenders();
         $errors  = [];
-        $at      = '';
+        $propose = fn(): string => $this->newsletterNow()->modify(self::SEND_PROPOSAL)->format('Y-m-d\TH:i');
+        $at      = $propose();
         if ($request->isPost()) {
             $post   = $request->getPostParameters();
             $when   = (string) ($post['when'] ?? 'now');
@@ -668,15 +675,20 @@ trait NewsletterControllerTrait
                 if ($time === null) {
                     $errors[] = 'Datum und Zeit für die Planung fehlen.';
                 } elseif ($time <= $this->newsletterNow()) {
-                    $errors[] = 'Die geplante Zeit liegt in der Vergangenheit — «Jetzt senden» oder eine spätere Zeit wählen.';
+                    $at       = $propose();
+                    $errors[] = 'Die geplante Zeit ist schon vorbei — unten steht ein neuer Vorschlag.';
                 }
             }
             if ($errors === []) {
                 try {
-                    $count = $sending->send($newsletter, $this->newsletterActor(), $time, $this->newsletterNow(), $sender, $senders->userId());
-                    $flash = $time !== null
+                    $sending->send($newsletter, $this->newsletterActor(), $time, $this->newsletterNow(), $sender, $senders->userId());
+                    // Who gets it — without the excluded, the number the button named.
+                    $frozen = $time !== null ? [] : $this->newsletterRecipients()->countByState((int) $newsletter->getId());
+                    $count  = array_sum($frozen) - ($frozen['excluded'] ?? 0);
+                    $flash  = ($time !== null
                         ? 'Newsletter «' . $newsletter->getTitle() . '» geplant für ' . $time->format('d.m.Y H:i')
-                        : 'Newsletter «' . $newsletter->getTitle() . '» wird versendet — ' . $count . ' Empfänger';
+                        : 'Newsletter «' . $newsletter->getTitle() . '» wird versendet — ' . $count . ' Empfänger')
+                        . ', zu finden im Reiter «' . NewsletterListing::VIEWS['sending'] . '»';
 
                     return $this->newsletterChildDone($flash, (int) $newsletter->getId());
                 } catch (SendRefused $e) {
@@ -971,9 +983,13 @@ trait NewsletterControllerTrait
         $isNew    = $ref['isNew'];
         $isDraft  = $newsletter->getState() === NewsletterView::STATE_DRAFT;
         $statuses = $isDraft ? [] : $this->newsletterSending()->statuses($newsletter);
-        $tab    ??= in_array((string) $request->getGetParameter('tab'), $isNew ? ['1', '2'] : ['1', '2', '3'], true)
-            ? (int) $request->getGetParameter('tab')
-            : ($isDraft ? 1 : 3);
+        // Once planned or sent the window opens on «Versand», whatever tab its address still names: the
+        // draft's «Speichern» on «Empfänger» left `tab=2` there, and «Senden …» reloads that address.
+        $tab    ??= match (true) {
+            !$isDraft => 3,
+            in_array((string) $request->getGetParameter('tab'), $isNew ? ['1', '2'] : ['1', '2', '3'], true) => (int) $request->getGetParameter('tab'),
+            default   => 1,
+        };
         // The tab «Empfänger» for what the form holds — a refused save shows what was typed.
         $recipients = $this->newsletterRecipientsContext($newsletter, $form['source'] ?? null, $form['params'] ?? null, $form['paramsOf'] ?? null, $form['basis'] ?? null, $ref);
         $live       = $recipients['live'];
@@ -1316,7 +1332,9 @@ trait NewsletterControllerTrait
         $settings  = $this->newsletterOutbox();
         $moving    = in_array($newsletter->getState(), [NewsletterView::STATE_SCHEDULED, NewsletterView::STATE_SENDING], true) && !$newsletter->isTemplate();
         $now       = $this->newsletterNow();
-        $overdue   = $newsletter->getState() === NewsletterView::STATE_SCHEDULED && $newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now;
+        $scheduled = $newsletter->getState() === NewsletterView::STATE_SCHEDULED && !$newsletter->isTemplate();
+        $overdue   = $scheduled && $newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now;
+        [$candidates, $listProblems] = $scheduled ? $this->newsletterMails()->listCheck($newsletter) : [[], []];
 
         return SendStatus::of(
             $newsletter,
@@ -1327,7 +1345,8 @@ trait NewsletterControllerTrait
             $newsletter->getState() === NewsletterView::STATE_SENDING ? $this->newsletterMails()->mailProblems() : [],
             $this->newsletterLinkLabel($newsletter),
             $now,
-            $overdue ? $this->newsletterMails()->listCheck($newsletter)[1] : [],
+            $overdue ? $listProblems : [],
+            $scheduled && $listProblems === [] ? LiveList::included($candidates) : null,
         );
     }
 

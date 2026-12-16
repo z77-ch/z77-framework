@@ -5,6 +5,8 @@
  * (`SendCheck`); the click checks AGAIN on the server.
  *
  *   - the button names the count and is green (here is written): «448 E-Mails senden»;
+ *   - Enter never sends at once: the form's FIRST submit button is a hidden «planen» (the browser
+ *     takes the first one), so Enter in a field plans at most (owner 2026-12-16);
  *   - «Testbetrieb: alle Mails gehen an …» on a non-production door — the newsletter is a
  *     «Testversand» then;
  *   - «Senden nicht möglich (n)» — the blocking errors; no button then;
@@ -14,7 +16,7 @@
  *   - «Senden als» (NEWSLETTER-SENDER-001 — the shared `partials/senderIdentityField`, as the debtor
  *     documents): the user's identities, the first preselected; none → the hint and NO button
  *     (neither «senden» nor «planen»), the POST refuses as well;
- *   - «Später senden»: date and time, «… planen» — the recipients are computed again at that time,
+ *   - «Später senden»: date and time — now + 5 minutes is filled in —, «… planen» — the recipients are computed again at that time,
  *     the ones excluded by hand stay out.
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
@@ -41,13 +43,15 @@ $blocked  = $check->problems !== [];
 $senders  = $senders ?? ['identities' => []];
 $canSend  = !$blocked && $senders['identities'] !== [];
 $n        = $check->recipients;
+$mails    = $n === 1 ? '1 E-Mail' : $n . ' E-Mails';
 ?>
 <div class="be-list"<?= $winAttr ?>>
     <form method="post" action="<?= e($actionBase . '/send?id=' . $id) ?>" class="be-list__section" autocomplete="off" novalidate>
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
+        <?php if ($canSend): ?><button type="submit" name="when" value="at" hidden tabindex="-1" aria-hidden="true" data-nl-enter></button><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
-            'submit'      => $canSend ? $n . ' E-Mails senden' : '',
+            'submit'      => $canSend ? $mails . ' senden' : '',
             'kind'        => 'confirm',
             'submitAttrs' => ['name' => 'when', 'value' => 'now'],
             'cancel'      => $window ? '' : 'Zurück',
@@ -86,7 +90,7 @@ $n        = $check->recipients;
             <label for="nl-send-<?= $id ?>-at">Am</label>
             <input type="datetime-local" id="nl-send-<?= $id ?>-at" name="at" value="<?= e($at) ?>">
         </div>
-        <div><button type="submit" class="be-btn be-btn--ghost" name="when" value="at"><?= $n ?> E-Mails planen</button></div>
+        <div style="margin-top:var(--space-4)"><button type="submit" class="be-btn be-btn--ghost" name="when" value="at"><?= e($mails) ?> planen</button></div>
         <?php endif; ?>
     </form>
 </div>

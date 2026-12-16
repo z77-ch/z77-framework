@@ -20,14 +20,14 @@
 
 <h3>Anlegen und importieren</h3>
 <ul>
-    <li><strong>+ Abonnent</strong> öffnet das Fenster für einen einzelnen Abonnenten: E-Mail, Name, Sprache und die Einwilligung.</li>
+    <li><strong>+ Abonnent</strong> öffnet das Fenster für einen einzelnen Abonnenten: E-Mail, Name, Briefanrede, Sprache und die Einwilligung.</li>
     <li><strong>▾ › Adressen einfügen / CSV importieren …</strong> nimmt viele Adressen auf einmal: aus der Zwischenablage (z.B. aus Excel) oder aus einer CSV-Datei. Das Fenster zeigt zuerst, was übernommen würde, und schreibt erst beim Klick auf «… übernehmen».</li>
 </ul>
 <p>Eine Adresse auf der Sperrliste lässt sich weder anlegen noch importieren — sie bleibt gesperrt.</p>
 
 <h3>Öffnen, abmelden, löschen</h3>
 <ul>
-    <li>Das <strong>Symbol</strong> am Anfang einer Zeile (oder <strong>⋮ › Öffnen</strong>) öffnet den Abonnenten. Ändern lassen sich Name und Sprache; die E-Mail-Adresse und die Einwilligung bleiben, wie sie erfasst wurden — sie sind der Nachweis.</li>
+    <li>Das <strong>Symbol</strong> am Anfang einer Zeile (oder <strong>⋮ › Öffnen</strong>) öffnet den Abonnenten. Ändern lassen sich Name, Briefanrede und Sprache; die E-Mail-Adresse und die Einwilligung bleiben, wie sie erfasst wurden — sie sind der Nachweis.</li>
     <li><strong>⋮ › Abmelden …</strong> — die Adresse bekommt keinen Newsletter mehr und kommt auf die Sperrliste («Von Hand abgemeldet»). Zurücknehmen kann das nur der Empfänger selbst, mit einer neuen Anmeldung.</li>
     <li><strong>⋮ › Löschen …</strong> — der Abonnent wird mit seiner Einwilligung gelöscht, zum Beispiel wenn jemand verlangt, dass seine Daten gelöscht werden. Steht die Adresse auf der Sperrliste, bleibt sie dort.</li>
 </ul>

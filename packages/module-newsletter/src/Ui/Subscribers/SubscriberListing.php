@@ -10,13 +10,13 @@ use Z77\Shared\Listing\Parsers;
 /**
  * Newsletter › Abonnenten as a standard list (listing.md; board `NewsletterAbonnenten`, owner
  * 2026-12-04): one row per ACTIVE subscriber. Columns: the state icon (opens the subscriber as a
- * window) · ⋮ (the row's context menu) · E-Mail · Name · Sprache · Status · Einwilligung — Quelle ·
+ * window) · ⋮ (the row's context menu) · E-Mail · Name · Briefanrede · Sprache · Status · Einwilligung — Quelle ·
  * Zeit. Four of them searched in the database; the status strictly parsed («aktiv»,
  * «unzustellbar», «abgemeldet» — a beginning is enough). E-Mail A–Z first, 50 per page.
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09):
  * «E-Mail» identifies the subscriber — FIXED; the state icon and ⋮ are leading cells. «Name»,
- * «Sprache» (`language`), «Status» and «Einwilligung» are choosable. The list action renders with
+ * «Briefanrede» (`letter`), «Sprache» (`language`), «Status» and «Einwilligung» are choosable. The list action renders with
  * `ColumnChoice::apply(definition())`; this method stays pure.
  */
 final class SubscriberListing
@@ -39,6 +39,7 @@ final class SubscriberListing
             Column::slot('Aktionen', '1.6rem'),
             Column::search('f_email', 'E-Mail', 'minmax(12rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
             Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
+            Column::plain('Briefanrede', 'minmax(8rem, 1fr)', priority: '3', id: 'letter'),
             Column::plain('Sprache', '4.5rem', priority: '2', id: 'language'),
             Column::search('f_status', 'Status', '8.5rem', null, self::statusParser()),
             Column::search('f_consent', 'Einwilligung — Quelle · Zeit', 'minmax(12rem, 1.5fr)', 'consent', Parsers::text(), priority: '3', descendingFirst: true),

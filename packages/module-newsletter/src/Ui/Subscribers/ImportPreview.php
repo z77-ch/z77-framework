@@ -11,7 +11,7 @@ final class ImportPreview
 {
     /**
      * @param int $read        data lines read (empty lines and a header line not counted)
-     * @param list<array{line: int, email: string, name: string, language: string}> $new  what «Übernehmen» writes, in line order
+     * @param list<array{line: int, email: string, name: string, language: string, letter?: string}> $new  what «Übernehmen» writes, in line order
      * @param int $subscribed  already an active subscriber — left as it is
      * @param int $blocked     on the suppression list (or unsubscribed) — NOT subscribed again
      * @param int $invalid     no valid e-mail address
@@ -38,7 +38,7 @@ final class ImportPreview
     public function fingerprint(): string
     {
         return hash('sha256', (string) json_encode(array_map(
-            static fn(array $r): array => [$r['email'], $r['name'], $r['language']],
+            static fn(array $r): array => [$r['email'], $r['name'], $r['language'], $r['letter'] ?? ''],
             $this->new
         )));
     }

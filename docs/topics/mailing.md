@@ -1,6 +1,6 @@
 # mailing
 
-2026-12-12
+2026-12-16
 
 ## entry
 
@@ -119,7 +119,7 @@ final class InvoicePdfAttachment implements \Z77\Module\Mailing\Attachments\Atta
 | Piece | Detail |
 |---|---|
 | Route | `/backend/service/outbox/list` — host `module-backend` `Service/OutboxController` (`use OutboxControllerTrait`), layout `Service/outboxControllerConfig.inc.php` → `OutboxLayout::config()`; role ADMIN (module default, no deviation) |
-| List | standard list `OutboxListing` (state icon → window · ⋮ · Erstellt · Empfänger · Betreff · Quelle · Status · Versuche · Fehler), tabs Wartend · Gesendet · Fehlgeschlagen · Alle (extra `view`), 50 per page, fetch region `outbox-find-list`; action cell empty. «Status» = the state badge, a sent mail with its time («gesendet 23.10. 08:05»); the queue time is «Erstellt», a failure's reason «Fehler». **«Spalten»** (table rule 7, list-columns-bauplan C4, 2026-12-09) at the header's left: «Empfänger» and «Betreff» fixed; Erstellt · Quelle · Status (`status`) · Versuche (`attempts`) · Fehler (`error`) choosable — one choice for every tab; the list action renders with `ColumnChoice::apply(OutboxListing::definition())` (no single-row render — retry / cancel reload the region) |
+| List | standard list `OutboxListing` (state icon → window · ⋮ · Erstellt · Empfänger · Betreff · Quelle · Status · Versuche · Fehler), tabs Wartend · Gesendet · Fehlgeschlagen · Alle (extra `view`), 50 per page, fetch region `outbox-find-list`; action cell empty. «Status» = the state badge, a sent mail with its time («gesendet 23.10. 08:05»); the queue time is «Erstellt», a failure's reason «Fehler». Nothing waiting: the empty list links to the sent mails (owner 2026-12-16 — a mail just sent is there). **«Spalten»** (table rule 7, list-columns-bauplan C4, 2026-12-09) at the header's left: «Empfänger» and «Betreff» fixed; Erstellt · Quelle · Status (`status`) · Versuche (`attempts`) · Fehler (`error`) choosable — one choice for every tab; the list action renders with `ColumnChoice::apply(OutboxListing::definition())` (no single-row render — retry / cancel reload the region) |
 | One send run (owner 2026-10-23) | `?batch=<32 hex>` — the PATTERN extra `batch` (listing.md, `OutboxSearch::BATCH_PATTERN`, `m.batch_id = ?` on `idx_mail_outbox_batch`): exactly the mails of one `queueBatch()`. A send action links it as «Postausgang ansehen» through `OutboxListing::batchUrl($batch)` (`view=all`); the list shows the chip «Versand #<first 8 hex>» beside the title, its × a plain page link without the batch; the tabs keep the batch. A value off the pattern narrows nothing. The mount URL lives once: `OutboxListing::MOUNT` (the trait's `outboxBase()` default) |
 | Pace text | `OutboxSettings::rateText()` — «10 pro Minute» (`batchSize` per `pauseSeconds`; «20 alle 5 Minuten», «5 alle 30 Sekunden», «50 je Durchgang»): what a send action says after queueing, read from the ONE setting; exact since the sliding window (2026-12-05) |
 | Bands (in the region) | sending not configured · job not queued → green «Versand starten» (`start`, POST) · cron heartbeat older than 15 min |

@@ -216,6 +216,7 @@ trait SubscribersControllerTrait
         $form    = [
             'email'          => $subscriber?->getEmail() ?? '',
             'name'           => $subscriber?->getName() ?? '',
+            'letter_salutation' => $subscriber?->getLetterSalutation() ?? '',
             'language'       => ($subscriber?->getLanguage() ?: $list->defaultLanguage),
             'consent_source' => $subscriber?->getConsentSource() ?? '',
             'consent_at'     => ($subscriber?->getConsentAt() ?? $now)->format('Y-m-d\TH:i'),
@@ -223,8 +224,8 @@ trait SubscribersControllerTrait
 
         if ($request->isPost()) {
             $post = $request->getPostParameters();
-            // An existing subscriber: name and language only — address and consent are the record.
-            foreach ($subscriber === null ? array_keys($form) : ['name', 'language'] as $key) {
+            // An existing subscriber: name, Briefanrede and language only — address and consent are the record.
+            foreach ($subscriber === null ? array_keys($form) : ['name', 'letter_salutation', 'language'] as $key) {
                 $form[$key] = trim((string) ($post[$key] ?? ''));
             }
             if ($subscriber !== null && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSubscriber', (int) $subscriber->getId())) {
@@ -236,11 +237,11 @@ trait SubscribersControllerTrait
                     if ($consentAt === false) {
                         throw new SubscriberRefused('Bitte Datum und Zeit angeben (z.B. 04.12.2026 10:20).', 'consent_at');
                     }
-                    $added = $list->add($form['email'], $form['name'], $form['language'], $form['consent_source'], $consentAt, $this->subscribersActor(), $now);
+                    $added = $list->add($form['email'], $form['name'], $form['language'], $form['consent_source'], $consentAt, $this->subscribersActor(), $now, $form['letter_salutation']);
 
                     return $this->subscribersDone('Abonnent «' . $added->getEmail() . '» angelegt.');
                 }
-                $list->change((int) $subscriber->getId(), $form['name'], $form['language'], $now);
+                $list->change((int) $subscriber->getId(), $form['name'], $form['language'], $now, $form['letter_salutation']);
 
                 return $this->subscribersDone('Abonnent «' . $subscriber->getEmail() . '» gespeichert.');
             } catch (SubscriberRefused $e) {
@@ -342,7 +343,7 @@ trait SubscribersControllerTrait
      *
      * @param array<string, string> $form by reference: `csv_rows` / `csv_name` follow a new file
      * @param list<string> $languages
-     * @return list<array{line: int, email: string, name: string, language: string, langNote: string}>
+     * @return list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}>
      * @throws SubscriberRefused
      */
     private function subscriberImportRows(string $mode, array &$form, array $languages, UploadPolicy $policy): array
@@ -384,7 +385,7 @@ trait SubscribersControllerTrait
             onConflict: UploadPolicy::CONFLICT_ERROR,
             shape:      'field',
             label:      'CSV-Datei hierher ziehen oder',
-            hint:       'Spalten E-Mail, Name, Sprache — erkannt an der Kopfzeile',
+            hint:       'Spalten E-Mail, Name, Sprache, Briefanrede — erkannt an der Kopfzeile',
         );
     }
 

@@ -13,6 +13,8 @@ use Z77\Shared\Attributes\Entity;
  * `state` is `active` or `unsubscribed`; an unsubscribe also writes a suppression row (decision
  * 13), the subscriber row stays as the record. `consent_source` and `consent_at` record where and
  * when the address was given (S5: paste / CSV import in v1 asks for both; double opt-in later).
+ * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
+ * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
  * One row per address — unique e-mail, case-insensitive by the column collation.
  */
 #[Entity('doctrine')]
@@ -31,6 +33,7 @@ class NewsletterSubscriber
     public const LANGUAGE_LENGTH = 5;
     public const CONSENT_LENGTH  = 190;
     public const ACTOR_LENGTH    = 80;
+    public const LETTER_LENGTH   = 120;
 
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
     private ?int $id = null;
@@ -67,6 +70,10 @@ class NewsletterSubscriber
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
 
+    /** «Briefanrede» — how the mail greets this person; '' = the language's greeting alone. */
+    #[ORM\Column(name: 'letter_salutation', length: self::LETTER_LENGTH, options: ['default' => ''])]
+    private string $letterSalutation = '';
+
     public function __construct(
         string $email,
         string $name,
@@ -75,6 +82,7 @@ class NewsletterSubscriber
         ?\DateTimeImmutable $consentAt,
         string $actor,
         \DateTimeImmutable $now,
+        string $letterSalutation = '',
     ) {
         $this->email         = mb_substr(mb_strtolower(trim($email)), 0, self::EMAIL_LENGTH);
         $this->name          = mb_substr(trim($name), 0, self::NAME_LENGTH);
@@ -83,6 +91,7 @@ class NewsletterSubscriber
         $this->consentAt     = $consentAt;
         $this->createdAt     = $this->updatedAt = $now;
         $this->createdBy     = mb_substr($actor, 0, self::ACTOR_LENGTH);
+        $this->letterSalutation = mb_substr(trim($letterSalutation), 0, self::LETTER_LENGTH);
     }
 
     /** Idempotent: the first unsubscribe keeps its time. */
@@ -96,18 +105,20 @@ class NewsletterSubscriber
     }
 
     /**
-     * The operator's edit (Newsletter › Abonnenten, stage 5): name and language. The address and
+     * The operator's edit (Newsletter › Abonnenten, stage 5): name, language and Briefanrede (null = as it is). The address and
      * the consent are the record of WHO agreed WHERE and WHEN — they never change; a new address
      * is a new subscriber with its own consent. `updated_at` moves only when something changed.
      */
-    public function change(string $name, string $language, \DateTimeImmutable $now): void
+    public function change(string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null): void
     {
         $name     = mb_substr(trim($name), 0, self::NAME_LENGTH);
         $language = mb_substr($language, 0, self::LANGUAGE_LENGTH);
-        if ($name !== $this->name || $language !== $this->language) {
-            $this->name      = $name;
-            $this->language  = $language;
-            $this->updatedAt = $now;
+        $letter   = $letterSalutation === null ? $this->letterSalutation : mb_substr(trim($letterSalutation), 0, self::LETTER_LENGTH);
+        if ($name !== $this->name || $language !== $this->language || $letter !== $this->letterSalutation) {
+            $this->name             = $name;
+            $this->language         = $language;
+            $this->letterSalutation = $letter;
+            $this->updatedAt        = $now;
         }
     }
 
@@ -115,6 +126,7 @@ class NewsletterSubscriber
     public function getEmail(): string { return $this->email; }
     public function getName(): string { return $this->name; }
     public function getLanguage(): string { return $this->language; }
+    public function getLetterSalutation(): string { return $this->letterSalutation; }
     public function getState(): string { return $this->state; }
     public function isActive(): bool { return $this->state === self::STATE_ACTIVE; }
     public function getConsentSource(): string { return $this->consentSource; }

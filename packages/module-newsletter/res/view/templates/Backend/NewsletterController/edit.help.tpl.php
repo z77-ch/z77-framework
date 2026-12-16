@@ -35,7 +35,7 @@
 
 <section data-help-field="placeholders">
 <h3>Platzhalter</h3>
-<p>Ein Klick auf einen Platzhalter kopiert ihn; im Text einfügen (Ctrl+V). In der Mail steht dafür der Wert des Empfängers: <strong>{name}</strong> immer, {vorname}, {briefanrede} und weitere nur, wenn die gewählte Quelle sie liefert. In einer Adresse (URL) gibt es keine Platzhalter — dafür haben Button und Bild den <strong>Empfänger-Link</strong>. Ein unbekannter Platzhalter wird beim Speichern angenommen, sperrt aber das Senden (der Block wird genannt).</p>
+<p>Ein Klick auf einen Platzhalter kopiert ihn; im Text einfügen (Ctrl+V). In der Mail steht dafür der Wert des Empfängers: <strong>{name}</strong> immer, {briefanrede} bei Abonnenten und Kontakten (ohne eigene Briefanrede steht dort «Guten Tag»), {vorname} und weitere nur, wenn die gewählte Quelle sie liefert. In einer Adresse (URL) gibt es keine Platzhalter — dafür haben Button und Bild den <strong>Empfänger-Link</strong>. Ein unbekannter Platzhalter wird beim Speichern angenommen, sperrt aber das Senden (der Block wird genannt).</p>
 </section>
 
 <section data-help-field="blocks">
@@ -93,7 +93,7 @@
 
 <section data-help-field="at">
 <h3>Später senden</h3>
-<p>Datum und Zeit wählen, dann <strong>… planen</strong>. Zur Zeit wird die Liste neu gerechnet; von Hand Ausgeschlossene bleiben draussen. Bis dahin: «Planung aufheben».</p>
+<p>Vorgeschlagen ist jetzt plus 5 Minuten; Datum und Zeit anpassen, dann <strong>… planen</strong>. Ist die Zeit beim Klick schon vorbei, steht ein neuer Vorschlag da. Danach zeigt das Fenster den Reiter «Versand», und der Newsletter steht in der Liste unter <strong>Geplant / Versand</strong>. Zur Zeit wird die Liste neu gerechnet; von Hand Ausgeschlossene bleiben draussen. Bis dahin: «Planung aufheben».</p>
 </section>
 
 <section data-help-field="links_until">

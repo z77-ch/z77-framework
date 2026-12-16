@@ -1,11 +1,11 @@
 <?php
 /**
  * The subscriber WINDOW (ADR-047; board `NewsletterAbonnenten`: «E-Mail, Name, Sprache,
- * Einwilligung») — one form, one save, the action row first (ADR-049, `partials/modalActions`).
+ * Einwilligung»; Briefanrede owner 2026-12-16) — one form, one save, the action row first (ADR-049, `partials/modalActions`).
  *
- *   - NEW («+ Abonnent»): E-Mail, Name, Sprache, Einwilligung — Quelle (required) and — Zeit (now,
+ *   - NEW («+ Abonnent»): E-Mail, Name, Briefanrede, Sprache, Einwilligung — Quelle (required) and — Zeit (now,
  *     changeable: a consent given on paper last week);
- *   - EXISTING (state icon, ⋮ › Öffnen): Name and Sprache; the address and the consent are the
+ *   - EXISTING (state icon, ⋮ › Öffnen): Name, Briefanrede and Sprache; the address and the consent are the
  *     record of who agreed where and when — shown, not editable. An address on the suppression
  *     list says so in one line.
  *
@@ -14,7 +14,7 @@
  *
  * @var \Z77\Module\Newsletter\Entities\NewsletterSubscriber|null $subscriber
  * @var \Z77\Module\Newsletter\Entities\NewsletterSuppression|null $suppression
- * @var array{email: string, name: string, language: string, consent_source: string, consent_at: string} $form
+ * @var array{email: string, name: string, letter_salutation: string, language: string, consent_source: string, consent_at: string} $form
  * @var array<string, string> $errors  field → sentence; '' = the whole form
  * @var list<string> $languages
  * @var string $entityCsrf
@@ -31,7 +31,7 @@ $isNew      = $subscriber === null;
 $window     = !empty($window);
 $title      = $isNew ? 'Abonnent anlegen' : 'Abonnent «' . $subscriber->getEmail() . '»';
 $action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . (int) $subscriber->getId());
-$fields     = ['email', 'name', 'language', 'consent_source', 'consent_at'];
+$fields     = ['email', 'name', 'letter_salutation', 'language', 'consent_source', 'consent_at'];
 $invalidIds = array_values(array_map(static fn(string $f) => 'newsletter-subscriber-' . $f, array_filter($fields, static fn(string $f) => isset($errors[$f]))));
 $fieldError = static fn(string $name): string => isset($errors[$name])
     ? '<small class="be-form__field-error" data-z77-field-error>' . e($errors[$name]) . '</small>'
@@ -79,6 +79,11 @@ $winAttr    = $window
                 <label for="newsletter-subscriber-name">Name</label>
                 <input type="text" id="newsletter-subscriber-name" name="name" value="<?= e($form['name']) ?>" maxlength="<?= NewsletterSubscriber::NAME_LENGTH ?>" aria-invalid="<?= $invalid('name') ?>">
                 <?= raw($fieldError('name')) ?>
+            </div>
+            <div class="be-form__field" data-z77-field-wrapper>
+                <label for="newsletter-subscriber-letter_salutation">Briefanrede</label>
+                <input type="text" id="newsletter-subscriber-letter_salutation" name="letter_salutation" value="<?= e($form['letter_salutation']) ?>" maxlength="<?= NewsletterSubscriber::LETTER_LENGTH ?>" placeholder="z. B. Liebe Anna" aria-invalid="<?= $invalid('letter_salutation') ?>">
+                <?= raw($fieldError('letter_salutation')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="newsletter-subscriber-language">Sprache</label>

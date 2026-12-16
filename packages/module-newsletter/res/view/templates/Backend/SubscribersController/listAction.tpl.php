@@ -16,7 +16,7 @@
  *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), every cell of a
  *     choosable column is wrapped in `$definition->shows('…')`; «E-Mail» is fixed.
  *
- * @var list<array{id: int, email: string, name: string, language: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}> $rows
+ * @var list<array{id: int, email: string, name: string, language: string, letterSalutation: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}> $rows
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var \Z77\Shared\Listing\ListState $state
  * @var \Z77\Shared\Paging\Paging $paging
@@ -65,6 +65,9 @@ $badges     = [
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($row['email']) ?></label>
                         <?php if ($definition->shows('f_name')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($row['name']) ?></label>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('letter')): ?>
+                        <span class="be-list__cell" data-priority="3" data-field="letter"><?= e($row['letterSalutation']) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('language')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="language"><?= e($row['language']) ?></span>

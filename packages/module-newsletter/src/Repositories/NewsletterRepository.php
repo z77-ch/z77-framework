@@ -154,6 +154,7 @@ class NewsletterRepository extends DoctrineRepository
         $order = match ($search->sort) {
             'title'   => "n.title {$dir}, n.id {$dir}",
             'subject' => "n.subject {$dir}, n.id {$dir}",
+            'send'    => "COALESCE(n.sent_at, n.send_started_at, n.scheduled_at) {$dir}, n.id {$dir}",
             default   => "n.updated_at {$dir}, n.id {$dir}",
         };
         $ids = array_map('intval', $this->connection()->fetchFirstColumn(

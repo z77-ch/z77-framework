@@ -14,6 +14,27 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+**Upgrading from 2.7.1:** a migration (module-newsletter, one new column): `vendor/bin/z77-db migrate`.
+
+### Added
+
+- **module-newsletter:** a subscriber has a «Briefanrede» («Liebe Anna»), editable in the window and read from the CSV column
+  «Briefanrede». `{briefanrede}` now works for the source «Abonnenten» as well; empty greets with «Guten Tag» in the subscriber's language.
+- **module-newsletter:** the newsletter list has a column «Versand»: the planned time, then the time it was sent. «Titel» and
+  «Betreff» are narrower, «Geändert» is wide enough for name and time.
+
+### Changed
+
+- **module-newsletter:** after «senden» or «planen» the window shows the tab «Versand» («Geplant für Mi 16.12. 10:50, an 12 Empfänger»),
+  and the message names the list's tab where the newsletter is found.
+- **module-newsletter:** the send window proposes now + 5 minutes for «Später senden»; a time already past gets a new proposal.
+  Enter in the window no longer sends at once. One recipient reads «1 E-Mail senden».
+- **module-mailing:** an empty «Wartend» leads to the sent e-mails.
+
+### Fixed
+
+- **module-newsletter:** the message after sending counted the excluded recipients too.
+
 ### Docs
 
 - **README:** installing straight on a server over SSH, without PHP or Composer on the PC — what to watch for.

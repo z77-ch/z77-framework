@@ -265,7 +265,7 @@ $many = caught(fn() => SubscriberImport::readPaste(str_repeat("x@example.ch\n", 
 check('I6 paste: more than 10\'000 lines refused on the field «text» with Swiss grouping',
     $many?->field === 'text' && str_contains($many->getMessage(), "10'000"), (string) $many?->getMessage());
 
-$csv = SubscriberImport::readCsv("\xEF\xBB\xBF" . "Vorname;Nachname;E-Mail-Adresse;Sprache;Notiz\r\nAnna;Muster;ANNA@example.ch;FR;x\r\n;;;;\r\nBeat;;beat@example.ch;it;\r\n\"Rossi; Carla\";;carla@example.ch;;\r\n", $languages);
+$csv = SubscriberImport::readCsv("\xEF\xBB\xBF" . "Vorname;Nachname;E-Mail-Adresse;Sprache;Anrede;Brief-Anrede\r\nAnna;Muster;ANNA@example.ch;FR;Frau;Liebe Anna\r\n;;;;;\r\nBeat;;beat@example.ch;it;Herr;\r\n\"Rossi; Carla\";;carla@example.ch;;;\r\n", $languages);
 check('I7 CSV: BOM stripped, «;» detected, the header decides (E-Mail-Adresse, Vorname + Nachname, Sprache), other columns ignored, an empty row skipped',
     array_column($csv, 'email') === ['anna@example.ch', 'beat@example.ch', 'carla@example.ch'] && $csv[0]['name'] === 'Anna Muster' && $csv[0]['language'] === 'fr',
     json_encode($csv));
@@ -273,6 +273,8 @@ check('I8 CSV: the line number is the file\'s record (header = 1), a quoted deli
     $csv[0]['line'] === 2 && $csv[1]['line'] === 4 && $csv[2]['name'] === 'Rossi; Carla', json_encode(array_column($csv, 'line')));
 check('I9 CSV: an unknown language («it») → empty with a note, no language → empty without a note',
     $csv[1]['language'] === '' && $csv[1]['langNote'] === 'it' && $csv[2]['language'] === '' && $csv[2]['langNote'] === '');
+check('I9a CSV: the column «Briefanrede» is read, «Anrede» (Frau, Herr) is not taken for it; the pasted lines carry none',
+    array_column($csv, 'letter') === ['Liebe Anna', '', ''] && array_unique(array_column($paste, 'letter')) === [''], json_encode($csv, JSON_UNESCAPED_UNICODE));
 $win = SubscriberImport::readCsv(mb_convert_encoding("Name,Email\nJürg Müller,juerg@example.ch\n", 'Windows-1252', 'UTF-8'), $languages);
 check('I10 CSV: a Windows-1252 export (Excel) is read as UTF-8, «,» detected, column «Name» wins', $win[0]['name'] === 'Jürg Müller' && $win[0]['email'] === 'juerg@example.ch', json_encode($win));
 $noMail = caught(fn() => SubscriberImport::readCsv("Name;Telefon\nAnna;123\n", $languages), SubscriberRefused::class);
@@ -281,8 +283,8 @@ check('I11 CSV: no e-mail column / no address refused on the field «file»',
     $noMail?->field === 'file' && str_contains($noMail->getMessage(), 'Spalte «E-Mail»') && $empty?->field === 'file' && str_contains($empty->getMessage(), 'keine Adressen'));
 $carried = SubscriberImport::encodeRows($csv);
 check('I12 the rows carried by the form round-trip', SubscriberImport::decodeRows($carried, $languages) === $csv);
-$tampered = base64_encode((string) json_encode([[2, 'a@example.ch', 'A', 'xx', '']]));
-$wrongShape = base64_encode((string) json_encode([['2', 'a@example.ch', 'A', 'de', '']]));
+$tampered = base64_encode((string) json_encode([[2, 'a@example.ch', 'A', 'xx', '', '']]));
+$wrongShape = base64_encode((string) json_encode([['2', 'a@example.ch', 'A', 'de', '', '']]));
 check('I13 carried rows are untrusted: garbage or another shape refused (file); a language outside the installation becomes the default (empty)',
     caught(fn() => SubscriberImport::decodeRows('%%%', $languages), SubscriberRefused::class)?->field === 'file'
     && caught(fn() => SubscriberImport::decodeRows($wrongShape, $languages), SubscriberRefused::class)?->field === 'file'
@@ -303,17 +305,19 @@ $one = new ImportPreview(1, [], 0, 1, 0, 2, []);
 check('P3 zeros left out except «neu»; one blocked «bleibt gesperrt»; «doppelt»; «1 Zeile gelesen»',
     $one->countLine() === '0 neu · 1 auf der Sperrliste (bleibt gesperrt) · 2 doppelt' && $one->readLine() === '1 Zeile gelesen', $one->countLine());
 check('P4 singular button «1 Abonnent übernehmen»; Swiss grouping 1\'284', (new ImportPreview(1, $newRows(1), 0, 0, 0, 0, []))->submitLabel() === '1 Abonnent übernehmen' && ImportPreview::number(1284) === "1'284");
-check('P5 the fingerprint: same new rows → same; another name / language / address → another; the other buckets do not count',
+check('P5 the fingerprint: same new rows → same; another name / language / address / Briefanrede → another; the other buckets do not count',
     $board->fingerprint() === (new ImportPreview(999, $newRows(409), 0, 0, 0, 0, []))->fingerprint()
     && $board->fingerprint() !== (new ImportPreview(415, $newRows(408), 2, 3, 1, 0, []))->fingerprint()
     && (new ImportPreview(1, [['line' => 2, 'email' => 'a@x.ch', 'name' => 'A', 'language' => 'de']], 0, 0, 0, 0, []))->fingerprint()
-        !== (new ImportPreview(1, [['line' => 2, 'email' => 'a@x.ch', 'name' => 'A', 'language' => 'fr']], 0, 0, 0, 0, []))->fingerprint());
+        !== (new ImportPreview(1, [['line' => 2, 'email' => 'a@x.ch', 'name' => 'A', 'language' => 'fr']], 0, 0, 0, 0, []))->fingerprint()
+    && (new ImportPreview(1, [['line' => 2, 'email' => 'a@x.ch', 'name' => 'A', 'language' => 'de', 'letter' => 'Liebe A']], 0, 0, 0, 0, []))->fingerprint()
+        !== (new ImportPreview(1, [['line' => 2, 'email' => 'a@x.ch', 'name' => 'A', 'language' => 'de', 'letter' => '']], 0, 0, 0, 0, []))->fingerprint());
 
 // ── T. templates ─────────────────────────────────────────────────────────
 
 echo "T. Templates (render, window ids, help sections)\n";
 $policy = new UploadPolicy(endpoint: SubscribersLayout::BASE . '/import?mode=csv', field: 'file', multiple: false, accept: ['.csv', '.txt'],
-    maxBytes: SubscriberImport::MAX_BYTES, onConflict: UploadPolicy::CONFLICT_ERROR, shape: 'field', label: 'CSV-Datei hierher ziehen oder', hint: 'Spalten E-Mail, Name, Sprache — erkannt an der Kopfzeile');
+    maxBytes: SubscriberImport::MAX_BYTES, onConflict: UploadPolicy::CONFLICT_ERROR, shape: 'field', label: 'CSV-Datei hierher ziehen oder', hint: 'Spalten E-Mail, Name, Sprache, Briefanrede — erkannt an der Kopfzeile');
 $importForm = ['text' => "a@example.ch\nb@example.ch", 'language' => 'de', 'consent_source' => 'Markt 2026', 'csv_rows' => '', 'csv_name' => ''];
 $imp = $page('import', ['mode' => 'paste', 'form' => $importForm, 'preview' => $board, 'notice' => '', 'errors' => [], 'languages' => $languages,
     'uploadPolicy' => $policy, 'window' => true, 'origin' => 'region:x']);
@@ -337,12 +341,12 @@ $impNotes = $page('import', ['mode' => 'paste', 'form' => $importForm, 'preview'
 check('T4 nothing new: no «übernehmen»; 20 notes, then «… und 5 weitere»; the notice; as a page the title',
     !str_contains($impNotes, 'value="apply"') && substr_count($impNotes, '<li>Zeile ') === 20 && str_contains($impNotes, '… und 5 weitere')
     && str_contains($impNotes, 'Geändert.') && str_contains($impNotes, 'be-list__section-title'));
-$newForm = ['email' => '', 'name' => '', 'language' => 'de', 'consent_source' => '', 'consent_at' => '2026-12-05T10:00'];
+$newForm = ['email' => '', 'name' => '', 'letter_salutation' => '', 'language' => 'de', 'consent_source' => '', 'consent_at' => '2026-12-05T10:00'];
 $edit = $page('edit', ['subscriber' => null, 'suppression' => null, 'form' => $newForm, 'errors' => ['email' => 'Keine gültige E-Mail-Adresse.'],
     'languages' => $languages, 'entityCsrf' => '', 'window' => true, 'origin' => 'region:r']);
-check('T5 subscriber window (new): id, POST to /add, «Anlegen», the five fields editable, the field error with the «1 Fehler» link',
+check('T5 subscriber window (new): id, POST to /add, «Anlegen», the six fields editable, the field error with the «1 Fehler» link',
     str_contains($edit, 'data-window="newsletter-subscriber-edit"') && str_contains($edit, 'action="' . SubscribersLayout::BASE . '/add"')
-    && str_contains($edit, '>Anlegen</button>') && !str_contains($edit, 'readonly') && substr_count($edit, 'data-z77-field-wrapper') === 5
+    && str_contains($edit, '>Anlegen</button>') && !str_contains($edit, 'readonly') && substr_count($edit, 'data-z77-field-wrapper') === 6
     && str_contains($edit, 'Keine gültige E-Mail-Adresse.') && str_contains($edit, 'newsletter-subscriber-email'));
 $act = $page('act', ['listRegion' => 'region-x']);
 check('T6 action cell: split picker — «+ Abonnent» opens the window, ▾ holds «Adressen einfügen / CSV importieren …»',
@@ -362,7 +366,7 @@ $helpSections = static function (string $name) use ($package): array {
     preg_match_all('/data-help-field="([a-z_]+)"/', (string) file_get_contents($package . '/res/view/templates/' . SubscribersLayout::TPL . '/' . $name . '.help.tpl.php'), $m);
     return $m[1];
 };
-check('T9 help: every field of the subscriber window has its section', $helpSections('edit') === ['email', 'name', 'language', 'consent_source', 'consent_at'], json_encode($helpSections('edit')));
+check('T9 help: every field of the subscriber window has its section', $helpSections('edit') === ['email', 'name', 'letter_salutation', 'language', 'consent_source', 'consent_at'], json_encode($helpSections('edit')));
 check('T10 help: every field of the import window has its section (text, file, consent_source, language)',
     $helpSections('import') === ['text', 'file', 'consent_source', 'language'], json_encode($helpSections('import')));
 check('T11 help of the list: no field sections, the Sperrliste rule («nur der Empfänger selbst») is there',
@@ -478,6 +482,12 @@ $changed = $list->change((int) $anna->getId(), ' Anna M. ', 'de', $later);
 $row     = $subscriberRow('anna@example.ch');
 check('S7 change: name and language, updated_at; address and consent untouched', $row['name'] === 'Anna M.' && $row['language'] === 'de'
     && str_starts_with((string) $row['updated_at'], '2026-12-05 11:00') && $row['consent_source'] === 'Anmeldeliste Markt Schwyz 2026' && $row['email'] === 'anna@example.ch');
+$kept = $list->change((int) $anna->getId(), 'Anna M.', 'de', $later, ' Liebe Anna ')->getLetterSalutation();
+$list->change((int) $anna->getId(), 'Anna M.', 'de', $later);
+$keptRow = $subscriberRow('anna@example.ch')['letter_salutation'];
+$list->change((int) $anna->getId(), 'Anna M.', 'de', $later, '');
+check('S7a change: the Briefanrede is written trimmed, stays when none is given (null), and can be emptied',
+    $row['letter_salutation'] === '' && $kept === 'Liebe Anna' && $keptRow === 'Liebe Anna' && $subscriberRow('anna@example.ch')['letter_salutation'] === '');
 check('S8 change refuses an unknown language and an unknown subscriber',
     caught(fn() => $list->change((int) $anna->getId(), 'A', 'it', $later), SubscriberRefused::class)?->field === 'language'
     && caught(fn() => $list->change(999999, 'A', 'de', $later), SubscriberRefused::class) !== null);
@@ -607,6 +617,11 @@ $import = SubscriberImport::create();
 $changedE = caught(fn() => $import->apply($rows2, 'Markt', $preview2->fingerprint(), 'max.muster', $later), ImportChanged::class);
 check('M9 changed between check and apply (an address unsubscribed meanwhile): nothing written, the new preview «1 neu · 1 auf der Sperrliste»',
     $changedE?->preview->countLine() === '1 neu · 1 auf der Sperrliste (bleibt gesperrt)' && $subscriberRow('neu4@example.ch') === null, (string) $changedE?->preview->countLine());
+$rows3 = SubscriberImport::decodeRows(SubscriberImport::encodeRows(SubscriberImport::readCsv("E-Mail;Name;Briefanrede\nneu6@example.ch;Nora;Liebe Nora\nanna@example.ch;Anna;Hallo Anna\n", $languages)), $languages);
+$import->apply($rows3, 'Markt', $import->check($rows3)->fingerprint(), 'max.muster', $later);
+$letters = [$subscriberRow('neu6@example.ch')['letter_salutation'] ?? null, $subscriberRow('anna@example.ch')['letter_salutation']];
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email = 'neu6@example.ch'");
+check('M9a the import writes the Briefanrede of a NEW address; an existing subscriber stays as it is', $letters === ['Liebe Nora', ''], json_encode($letters));
 check('M10 a CSV row with an unknown language gets the installation default (empty) and a note',
     in_array('Zeile 2: Sprache «it» gibt es hier nicht — die Standardsprache gilt',
         $import->check(SubscriberImport::readCsv("E-Mail;Sprache\nneu5@example.ch;it\n", $languages))->notes, true));
@@ -669,7 +684,7 @@ $annaEntity = $subs->find((int) $all[0]['id']);
 $menu = $page('actions', ['subscriber' => $annaEntity, 'region' => $sDef->region()]);
 check('Q10 the row ⋮: «Öffnen», «Abmelden …», «Löschen …» (red) as windows answering the list region',
     str_contains($menu, 'Öffnen') && str_contains($menu, 'Abmelden …') && str_contains($menu, 'be-menu__item--danger') && substr_count($menu, 'data-origin="region:' . $sDef->region() . '"') === 3);
-$editHtml = $page('edit', ['subscriber' => $annaEntity, 'suppression' => null, 'form' => ['email' => 'anna@example.ch', 'name' => 'Anna M.', 'language' => 'de',
+$editHtml = $page('edit', ['subscriber' => $annaEntity, 'suppression' => null, 'form' => ['email' => 'anna@example.ch', 'name' => 'Anna M.', 'letter_salutation' => 'Liebe Anna', 'language' => 'de',
     'consent_source' => 'Anmeldeliste Markt Schwyz 2026', 'consent_at' => '2026-11-28T09:30'], 'errors' => [], 'languages' => $languages, 'entityCsrf' => 'tok', 'window' => true, 'origin' => 'region:r']);
 check('Q11 the window of an existing subscriber: «Speichern», address and consent read-only, the entity token, «Angelegt am … von max.muster»',
     str_contains($editHtml, '>Speichern</button>') && substr_count($editHtml, ' readonly') === 3 && str_contains($editHtml, 'name="entity_csrf" value="tok"')
@@ -678,17 +693,17 @@ check('Q11 the window of an existing subscriber: «Speichern», address and cons
 // The column chooser «Spalten» (list-columns-bauplan C4, 2026-12-09): one choice per tab — the chosen
 // definition as ColumnChoice::apply() hands it (withHidden(): the stored hidden ids).
 $spIds = static fn($def, bool $fixed): array => array_values(array_map(static fn($c) => $fixed ? $c->label : $c->id, array_filter($def->declared(), static fn($c) => $fixed ? $c->fixed : $c->isChoosable())));
-check('Q12 «Spalten»: the subscriber list — «E-Mail» fixed, Name, Sprache (`language`), Status, Einwilligung choosable; the Sperrliste (its own choice) — «E-Mail» fixed, Grund, Seit (`since`), Herkunft (`origin`) choosable, three: the rule\'s least',
-    $spIds($sDef, false) === ['f_name', 'language', 'f_status', 'f_consent'] && $spIds($sDef, true) === ['E-Mail']
+check('Q12 «Spalten»: the subscriber list — «E-Mail» fixed, Name, Briefanrede (`letter`), Sprache (`language`), Status, Einwilligung choosable; the Sperrliste (its own choice) — «E-Mail» fixed, Grund, Seit (`since`), Herkunft (`origin`) choosable, three: the rule\'s least',
+    $spIds($sDef, false) === ['f_name', 'letter', 'language', 'f_status', 'f_consent'] && $spIds($sDef, true) === ['E-Mail']
     && $spIds($pDef, false) === ['f_reason', 'since', 'origin'] && $spIds($pDef, true) === ['E-Mail'] && $sDef->id !== $pDef->id);
-$spSDef   = $sDef->withHidden(['f_name', 'f_consent', 'f_email']);
+$spSDef   = $sDef->withHidden(['f_name', 'letter', 'f_consent', 'f_email']);
 $spSState = $spSDef->read(['f_consent' => 'Schwyz', 'f_status' => 'unz']);
 $spList   = $page('listAction', ['rows' => $all, 'definition' => $spSDef, 'state' => $spSState, 'paging' => $spSState->paging(3)]);
-check('Q13 the subscriber list with a hidden set (Name, Einwilligung; the fixed «E-Mail» ignored): head and every row carry the same five cells (icon · ⋮ · E-Mail · Sprache · Status); the search of the hidden «Einwilligung» ends, the status search stays; «Spalten (3 von 5)» at the header\'s left',
+check('Q13 the subscriber list with a hidden set (Name, Briefanrede, Einwilligung; the fixed «E-Mail» ignored): head and every row carry the same five cells (icon · ⋮ · E-Mail · Sprache · Status); the search of the hidden «Einwilligung» ends, the status search stays; «Spalten (3 von 6)» at the header\'s left',
     count($spSDef->columns()) === 5 && preg_match_all('/class="be-list__col[ "]/', $spList) === 5 && preg_match_all('/class="be-list__cell[ "]/', $spList) === 5 * 3
     && !str_contains($spList, 'data-field="consent"') && !str_contains($spList, 'data-field="name"') && str_contains($spList, 'data-field="language"')
     && $spSState->value('f_consent') === '' && $spSState->parsed('f_status') === 'undeliverable'
-    && str_contains($spList, '>Spalten (3 von 5) <span') && substr_count($spList, ' checked disabled>') === 1 && str_contains($spList, 'name="list" value="newsletter-subscribers"')
+    && str_contains($spList, '>Spalten (3 von 6) <span') && substr_count($spList, ' checked disabled>') === 1 && str_contains($spList, 'name="list" value="newsletter-subscribers"')
     && str_contains($spList, 'name="csrf_token" value="tok-sub"') && str_contains($spList, 'name="return" value="' . SubscribersLayout::BASE . '/list?f_status=unz"')
     && strpos($spList, 'popovertarget="newsletter-subscribers-columns"') < strpos($spList, '>Zurücksetzen</a>'),
     mb_substr(strip_tags($spList), 0, 200));
@@ -701,7 +716,7 @@ check('Q14 the Sperrliste with Seit and Herkunft hidden: three cells per row (�
     preg_match_all('/class="be-list__col[ "]/', $spBlk) === 3 && preg_match_all('/class="be-list__cell[ "]/', $spBlk) === 3 * count($supRows)
     && !str_contains($spBlk, 'data-field="since"') && !str_contains($spBlk, 'data-field="origin"') && $spPState->sort === 'since'
     && str_contains($spBlk, '>Spalten (2 von 4) <span') && str_contains($spBlk, 'name="list" value="newsletter-suppressions"') && str_contains($spBlk, 'action="' . \Z77\Shared\Listing\ColumnChoice::ENDPOINT . '"')
-    && preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $listHtml) === 8 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
     && preg_match_all('/class="be-list__col[ "]/', $blkHtml) === 5 && preg_match('/>Spalten <span aria-hidden="true">/', $blkHtml) === 1
     && str_contains($spTrait, '$definition = ColumnChoice::apply(SubscriberListing::definition());') && str_contains($spTrait, '$definition = ColumnChoice::apply(SuppressionListing::definition());')
     && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, 'je Reiter eine eigene Wahl'));

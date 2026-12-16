@@ -747,6 +747,10 @@ $useRequest([], null, true);
 $h = $host();
 $h->listAction();
 check('I9 a FETCH of the region adds no toolbar slot and no help', !isset($h->layoutManager->sections['hc2']) && $h->help->attached === null);
+$emptyQueue = $render('listAction', ['mails' => []] + $h->context);
+check('I9a nothing waiting: the empty list leads to the sent mails; a list with a waiting mail does not',
+    str_contains($emptyQueue, 'Keine E-Mail wartet auf den Versand. <a href="/backend/service/outbox/list?view=sent">Gesendete E-Mails ansehen</a>')
+    && !str_contains($render('listAction', $h->context), 'Gesendete E-Mails ansehen'));
 
 // One send run as its own list (owner 2026-10-23): `?batch=` — the «Postausgang ansehen» of a send action.
 $runRows  = $service->queueBatch([OutboxDraft::html('r1@example.ch', 'Lauf 1', '<p>1</p>'), OutboxDraft::html('r2@example.ch', 'Lauf 2', '<p>2</p>')], 'max.muster');

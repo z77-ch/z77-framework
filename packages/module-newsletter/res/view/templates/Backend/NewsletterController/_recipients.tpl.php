@@ -77,6 +77,11 @@ $part = fn(string $name, array $context): string => $this->partial(\Z77\Module\N
     <?php elseif ($newsletter->isTemplate()): ?>
     <p class="be-form__hint">Eine Vorlage hat keine Empfängerliste.</p>
     <?php else: ?>
-    <p class="be-form__hint">Die Empfänger sind seit dem Versand eingefroren.</p>
+    <?php $toSend = '<label for="nl-' . e($key) . '-tab-3" style="cursor:pointer;text-decoration:underline">Versand</label>'; ?>
+    <?php if ($newsletter->getState() === \Z77\Module\Newsletter\NewsletterView::STATE_SCHEDULED): ?>
+    <p class="be-form__hint" data-nl-recipients-at>Die Liste wird zur geplanten Zeit neu gerechnet; danach steht jeder Empfänger unter <?= raw($toSend) ?>.</p>
+    <?php else: ?>
+    <p class="be-form__hint" data-nl-recipients-at>Die Empfänger stehen seit dem Versand fest — wer die Mail bekam, steht unter <?= raw($toSend) ?>.</p>
+    <?php endif; ?>
     <?php endif; ?>
 </div>

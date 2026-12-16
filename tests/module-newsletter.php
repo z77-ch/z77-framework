@@ -806,12 +806,12 @@ check('R2 module role EDITOR (decision 9), no view area, the five entities annou
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class]);
 $sources = RecipientSources::fromModules($modules);
-check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters / placeholders; `contacts` and `members` are skipped while module-contact / module-member is installed but not registered (OptionalSource::available() false, no error)',
+check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters, one placeholder `{briefanrede}`; `contacts` and `members` are skipped while module-contact / module-member is installed but not registered (OptionalSource::available() false, no error)',
     $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false
     && !$sources->has('members') && class_exists(\Z77\Module\Member\Services\MemberAccounts::class) && MemberSource::available() === false
     && $sources->get('subscribers')->label() === 'Abonnenten'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
-    && $sources->get('subscribers')->placeholders() === []);
+    && array_keys($sources->get('subscribers')->placeholders()) === ['briefanrede']);
 check('R4 from the modules: the seven built-in block types in order; no links, no listeners of our own',
     MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider'] &&NewsletterLinks::fromModules($modules)->names() === []
     && NewsletterListeners::fromModules($modules)->classes() === []);
@@ -1400,6 +1400,9 @@ check('A10 newsletter_recipient: reference VARCHAR(128), placeholder_values TEXT
     && ($rtypes['test_to'] ?? '') === 'varchar(254)'
     && $db->fetchOne("SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_recipient' AND COLUMN_NAME = 'test_to'", [$dbName]) === "''",
     json_encode($rtypes));
+$letterColumn = $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_subscriber' AND COLUMN_NAME = 'letter_salutation'", [$dbName]);
+check('A10a newsletter_subscriber.letter_salutation (Version20261216120000): VARCHAR(120) NOT NULL DEFAULT \'\' — the running release inserts without it',
+    $letterColumn !== false && $letterColumn['COLUMN_TYPE'] === 'varchar(120)' && $letterColumn['IS_NULLABLE'] === 'NO' && in_array($letterColumn['COLUMN_DEFAULT'], ["''", ''], true), json_encode($letterColumn));
 $fks = $db->fetchFirstColumn("SELECT REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'newsletter%' AND REFERENCED_TABLE_NAME IS NOT NULL", [$dbName]);
 check('A11 no foreign key (newsletter_id is a plain column)', $fks === []);
 [$code, $out] = $run(['command' => 'migrate']);
@@ -1529,7 +1532,7 @@ check('E9 the dedupe key holds in the database case-insensitively: (newsletter, 
         'placeholder_values' => '{}', 'state' => 'pending', 'reason' => '', 'outbox_source' => '', 'created_at' => '2026-12-04 10:00:00']));
 
 $em->persist(new NewsletterExclusion($nlId, 'Bert@Example.ch', '', 'max.muster', $now));
-$em->persist(new NewsletterSubscriber('Anna@Example.ch', 'Anna Muster', 'de', 'CSV-Import Kundenliste', $now, 'max.muster', $now));
+$em->persist(new NewsletterSubscriber('Anna@Example.ch', 'Anna Muster', 'de', 'CSV-Import Kundenliste', $now, 'max.muster', $now, ' Liebe Anna '));
 $em->persist(new NewsletterSubscriber('carla@example.ch', 'Carla', '', 'Anmeldeformular', null, 'max.muster', $now));
 $gone = new NewsletterSubscriber('dora@example.ch', 'Dora', '', 'Anmeldeformular', null, 'max.muster', $now);
 $gone->unsubscribe($now);
@@ -1562,9 +1565,11 @@ $candidates = iterator_to_array(RecipientSources::fromModules(DI::getModuleManag
 check('F1 the active subscribers in id order — the unsubscribed one is not among them',
     array_map(fn(RecipientCandidate $c) => $c->email, $candidates) === ['anna@example.ch', 'carla@example.ch', 'emil@example.ch'],
     json_encode(array_map(fn(RecipientCandidate $c) => $c->email, $candidates)));
-check('F2 a candidate carries name and language, reference \'\', no values, no excluded reason',
+check('F2 a candidate carries name and language, reference \'\', no excluded reason; `{briefanrede}` = the subscriber\'s own, else the greeting of his language (none: the installation\'s) — never empty',
     $candidates[0]->name === 'Anna Muster' && $candidates[0]->language === 'de' && $candidates[2]->language === 'fr'
-    && $candidates[0]->reference === '' && $candidates[0]->values === [] && $candidates[0]->excludedReason === null);
+    && $candidates[0]->reference === '' && $candidates[0]->excludedReason === null
+    && array_map(fn(RecipientCandidate $c) => $c->values, $candidates) === [['briefanrede' => 'Liebe Anna'], ['briefanrede' => 'Guten Tag'], ['briefanrede' => 'Bonjour']],
+    json_encode(array_map(fn(RecipientCandidate $c) => $c->values, $candidates), JSON_UNESCAPED_UNICODE));
 check('F3 the suppressed address (carla, undeliverable) is still yielded — suppression is applied at the freeze, for every source alike (decision 13)',
     ($candidates[1]->email ?? '') === 'carla@example.ch' && $candidates[1]->excludedReason === null);
 check('F4 recipients() is lazy (a generator) and asks no session or request', RecipientSources::fromModules(DI::getModuleManager())->get('subscribers')->recipients([]) instanceof \Generator
@@ -3080,8 +3085,8 @@ check('Y7 tab «Vorlagen» and the magnifier on «Empfänger» (the source\'s LA
 $nlL        = \Z77\Module\Newsletter\Ui\NewsletterListing::class;
 $nlDeclared = $nlL::definition()->declared();
 $nlChoosable = static fn($def): array => array_values(array_map(static fn($c) => $c->id, array_filter($def->declared(), static fn($c) => $c->isChoosable())));
-check('Y7b «Spalten» on the newsletter list: «Titel» fixed, the state icon and ⋮ slots; Betreff, Empfänger, Status (`status`), Geändert (`updated`) choosable. The window\'s live list and the recipients of a send: NOTHING choosable (Name / E-Mail / Status fixed, the others without an id) — a hand-made POST cannot hide a cell their rows always render',
-    $nlChoosable($nlL::definition()) === ['f_subject', 'f_source', 'status', 'updated']
+check('Y7b «Spalten» on the newsletter list: «Titel» fixed, the state icon and ⋮ slots; Betreff, Empfänger, Status (`status`), Versand (`send`), Geändert (`updated`) choosable. The window\'s live list and the recipients of a send: NOTHING choosable (Name / E-Mail / Status fixed, the others without an id) — a hand-made POST cannot hide a cell their rows always render',
+    $nlChoosable($nlL::definition()) === ['f_subject', 'f_source', 'status', 'send', 'updated']
     && array_values(array_map(static fn($c) => $c->label, array_filter($nlDeclared, static fn($c) => $c->fixed))) === ['Titel'] && $nlDeclared[0]->isSlot() && $nlDeclared[1]->isSlot()
     && $nlChoosable($nlL::liveDefinition(['briefanrede' => 'Briefanrede'])) === [] && $nlChoosable($nlL::sentDefinition()) === []
     && count($nlL::liveDefinition(['briefanrede' => 'Briefanrede'])->withHidden(['f_name', 'f_email'])->columns()) === 6
@@ -3093,19 +3098,19 @@ $nlRows  = count($host->context['newsletters']);
 $nlDef   = $nlL::definition()->withHidden(['f_subject', 'updated', 'f_title']);
 $nlState = $nlDef->read(['f_subject' => 'Lieferung', 'f_title' => 'Woche']);
 $nlHtml  = $render('listAction', ['definition' => $nlDef, 'state' => $nlState, 'paging' => $nlState->paging($nlRows)] + $host->context);
-check('Y7c a hidden set (Betreff, Geändert; the fixed «Titel» ignored): head and every row carry the same five cells (icon · ⋮ · Titel · Empfänger · Status); the search of the hidden «Betreff» ends, the title search stays; «Spalten (3 von 5)» at the header\'s left, «Titel» ticked and disabled',
-    $nlRows >= 1 && $nlDef->isChosen() && count($nlDef->columns()) === 5
-    && preg_match_all('/class="be-list__col[ "]/', $nlHtml) === 5 && preg_match_all('/class="be-list__cell[ "]/', $nlHtml) === 5 * $nlRows
+check('Y7c a hidden set (Betreff, Geändert; the fixed «Titel» ignored): head and every row carry the same six cells (icon · ⋮ · Titel · Empfänger · Status · Versand); the search of the hidden «Betreff» ends, the title search stays; «Spalten (4 von 6)» at the header\'s left, «Titel» ticked and disabled',
+    $nlRows >= 1 && $nlDef->isChosen() && count($nlDef->columns()) === 6
+    && preg_match_all('/class="be-list__col[ "]/', $nlHtml) === 6 && preg_match_all('/class="be-list__cell[ "]/', $nlHtml) === 6 * $nlRows
     && !str_contains($nlHtml, 'data-field="subject"') && !str_contains($nlHtml, 'data-field="updated"') && str_contains($nlHtml, 'data-field="state"')
     && $nlState->value('f_subject') === '' && $nlState->parsed('f_title') === 'Woche'
-    && str_contains($nlHtml, '>Spalten (3 von 5) <span') && substr_count($nlHtml, ' checked disabled>') === 1 && str_contains($nlHtml, 'name="list" value="newsletter-find"')
+    && str_contains($nlHtml, '>Spalten (4 von 6) <span') && substr_count($nlHtml, ' checked disabled>') === 1 && str_contains($nlHtml, 'name="list" value="newsletter-find"')
     && str_contains($nlHtml, 'name="return" value="/backend/newsletter/newsletter/list?f_title=Woche"')
     && strpos($nlHtml, 'popovertarget="newsletter-find-columns"') < strpos($nlHtml, '>Zurücksetzen</a>'),
     mb_substr(strip_tags($nlHtml), 0, 200));
 $nlTpl   = $root . '/packages/module-newsletter/res/view/templates/Backend/NewsletterController/';
 $nlTrait = (string) file_get_contents($root . '/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php');
-check('Y7d without a choice all seven columns and the plain «Spalten» (Y6\'s render); the trait builds all three definitions through `ColumnChoice::apply()`; `_live` and `_delivery` render no «Spalten»; the help names it and the window\'s exception',
-    preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
+check('Y7d without a choice all eight columns and the plain «Spalten» (Y6\'s render); the trait builds all three definitions through `ColumnChoice::apply()`; `_live` and `_delivery` render no «Spalten»; the help names it and the window\'s exception',
+    preg_match_all('/class="be-list__col[ "]/', $listHtml) === 8 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
     && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::definition());') && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders, $ref[\'key\']));')
     && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::sentDefinition());')
     && !str_contains((string) file_get_contents($nlTpl . '_live.tpl.php'), 'partials/listColumns') && !str_contains((string) file_get_contents($nlTpl . '_delivery.tpl.php'), 'partials/listColumns')
@@ -3449,9 +3454,11 @@ $useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
 $host = $nlHost();
 $host->sendAction();
 $sendHtml = $render('send', $host->context);
-check('Y16 «Senden …» ready: the button names the count (green), the duration from the outbox pace, Betreff, Empfänger with the parameters in words, the fact line «Art: …» (no tick, Q8), warnings shown only, «Später senden»',
+check('Y16 «Senden …» ready: the button names the count (green), the duration from the outbox pace, Betreff, Empfänger with the parameters in words, the fact line «Art: …» (no tick, Q8), warnings shown only, «Später senden» filled with now + 5 minutes; the form\'s FIRST submit button is the hidden «planen» — Enter never sends at once',
     !$host->context['check']->blocks() && str_contains($sendHtml, '3 E-Mails senden') && str_contains($sendHtml, 'be-btn--confirm') && str_contains($sendHtml, 'Dauer etwa 1 Minute')
     && str_contains($sendHtml, 'Frisch für {vorname}') && str_contains($sendHtml, 'Gruppe: VIP') && str_contains($sendHtml, '3 E-Mails planen') && str_contains($sendHtml, 'name="when" value="now"')
+    && abs((new DateTimeImmutable($host->context['at']))->getTimestamp() - time() - 300) <= 90 && str_contains($sendHtml, 'name="at" value="' . $host->context['at'] . '"')
+    && preg_match('/<button type="submit"[^>]*>/', $sendHtml, $firstSubmit) === 1 && str_contains($firstSubmit[0], 'value="at"') && str_contains($firstSubmit[0], ' hidden ')
     && preg_match('/data-nl-basis><span class="be-list__cell--muted">Art:<\/span> Werbung mit Einwilligung</', $sendHtml) === 1 && !str_contains($sendHtml, 'type="checkbox"'),
     mb_substr(strip_tags($sendHtml), 0, 400));
 check('Y16a «Senden als» in the send dialog (NEWSLETTER-SENDER-001 — the debtor documents\' shared picker): the user\'s identities «Name <email>» by index, the FIRST preselected, inside the one form (both buttons post it); the explanation is the help\'s field section, not a hint on the screen',
@@ -3493,14 +3500,34 @@ check('Y16c a forged «Senden als» index (5 of two, an address instead of an in
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '2020-01-01T08:00']);
 $host = $nlHost();
 $past = $host->sendAction();
+$pastErrors = $host->context['errors'];
+$pastAt     = $host->context['at'];
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i'), 'sender' => '1']);
-$planned = $nlHost()->sendAction();
+$planHost = $nlHost();
+$planned  = $planHost->sendAction();
 $plannedState = $entity($lid)->getState();
 $plannedRow   = $nlRow($lid);
+$plannedFlash = json_encode($planHost->messageService->flashes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+// The window's address still names the draft's tab (`tab=2`): planned, it opens on «Versand» all the same.
+$useRequest(['id' => (string) $lid, 'tab' => '2']);
+$host = $nlHost();
+$host->editAction();
+$planCtx  = $host->context;
+$planHtml = $render('edit', $planCtx);
+$useRequest(['view' => 'sending', 'sort' => 'send', 'dir' => 'desc'], null, true);
+$host = $nlHost();
+$host->listAction();
+$planList = $render('listAction', $host->context);
 $useRequest([], ['id' => (string) $lid]);
 $unsch = $nlHost()->unscheduleAction();
-check('Y17 «Am …» in the past is refused in the dialog; a future time PLANS (close the dialog, the newsletter window and the list reload); «Planung aufheben» takes it back into the draft',
-    $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit liegt in der Vergangenheit — «Jetzt senden» oder eine spätere Zeit wählen.', $host->context['errors'], true)
+check('Y17a planned: the window opens on «Versand» whatever tab its address names, the card says when and to how many («Geplant für …, an 3 Empfänger»), the tab count too; «Empfänger» says the list is computed again and points to «Versand»; the flash names the list\'s tab; the list shows «Geplant» and the time in «Versand»',
+    $planCtx['tab'] === 3 && preg_match('/^Geplant für (So|Mo|Di|Mi|Do|Fr|Sa) \d\d\.\d\d\. \d\d:\d\d, an 3 Empfänger$/u', $planCtx['status']->sentence) === 1 && $planCtx['status']->total === 3
+    && str_contains($planHtml, 'Die Liste wird zur geplanten Zeit neu gerechnet') && str_contains($planHtml, '<label for="nl-' . $lid . '-tab-3" style=')
+    && str_contains($plannedFlash, 'zu finden im Reiter «Geplant / Versand»')
+    && str_contains($planList, 'data-field="state">Geplant</span>') && preg_match('/data-field="send" title="Geplant für [0-9. :]+">(So|Mo|Di|Mi|Do|Fr|Sa) \d\d\.\d\d\. \d\d:\d\d</u', $planList) === 1,
+    json_encode([$planCtx['tab'], $planCtx['status']->sentence, $plannedFlash, $planCtx['status']->total, strip_tags($planList)], JSON_UNESCAPED_UNICODE));
+check('Y17 «Am …» in the past is refused in the dialog with a new proposal in the field; a future time PLANS (close the dialog, the newsletter window and the list reload); «Planung aufheben» takes it back into the draft',
+    $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit ist schon vorbei — unten steht ein neuer Vorschlag.', $pastErrors, true) && new DateTimeImmutable($pastAt) > new DateTimeImmutable()
     && $plannedState === 'scheduled' && $acts($planned) === ['close-window', 'refresh-window', 'refresh-region'] && ($cmd($planned, 'refresh-window')['window'] ?? '') === '4'
     && $entity($lid)->getState() === 'draft' && $acts($unsch) === ['refresh-window', 'refresh-region']
     && $plannedRow['sender_name'] === 'Newsletter-Team' && $plannedRow['sender_email'] === 'team@muster.ch' && (int) $plannedRow['sender_user_id'] === 42,
@@ -3511,7 +3538,7 @@ $sentNow = $host->sendAction();
 $sending = $entity($lid);
 check('Y18 «3 E-Mails senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
     $sending->getState() === 'sending' && count($rowsOf($lid)) === 4 && $acts($sentNow) === ['close-window', 'refresh-window', 'refresh-region']
-    && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE), 'versendet'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
+    && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'versendet — 3 Empfänger, zu finden im Reiter «Geplant / Versand»'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
 check('Y18a «Senden als» of THIS click stored with the freeze (the identity chosen at the earlier «planen» replaced): name, address, the user id',
     $nlRow($lid)['sender_name'] === 'Rita Redaktor' && $nlRow($lid)['sender_email'] === 'rita@muster.ch' && (int) $nlRow($lid)['sender_user_id'] === 42,
     json_encode(array_intersect_key($nlRow($lid), ['sender_name' => 1, 'sender_email' => 1, 'sender_user_id' => 1])));
@@ -3524,6 +3551,7 @@ $sw   = $host->context;
 $swHtml = $render('edit', $sw);
 check('Y19 the window of a send: tab «Versand» first, read-only content (no editor, no Speichern), «Versand abbrechen …»; the status card «Wird versendet: x von n · noch etwa N Minuten» with a bar, live while it runs',
     $sw['tab'] === 3 && !$sw['editable'] && $sw['status']->state === 'sending' && $sw['status']->live
+    && str_contains($swHtml, 'wer die Mail bekam, steht unter <label for="nl-' . $lid . '-tab-3"')
     && str_contains($swHtml, 'Wird versendet: 0 von 3') && str_contains($swHtml, '<progress') && str_contains($swHtml, 'data-fetch-live="/backend/newsletter/newsletter/status?id=' . $lid . '&amp;stamp=')
     && !str_contains($swHtml, 'data-ce-editor') && !str_contains($swHtml, '>Speichern<') && str_contains($swHtml, 'confirm?op=abort&amp;id=' . $lid) && !str_contains($swHtml, 'send?id='),
     mb_substr(strip_tags($swHtml), 0, 300));
@@ -3691,6 +3719,7 @@ check('Y28a the test mail is signed like the send: the picker «Senden als» in 
 $sNl = new Newsletter('S', 'send', NewsletterView::BASIS_OPT_IN, 'x', new DateTimeImmutable());
 (fn() => [$this->state = 'scheduled', $this->scheduledAt = new DateTimeImmutable('2026-12-10 08:00')])->call($sNl);
 $soon = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [], 10, 60, [], [], '', new DateTimeImmutable('2026-12-09 08:00'));
+$soonOne = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [], 10, 60, [], [], '', new DateTimeImmutable('2026-12-09 08:00'), [], 1);
 $late = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [], 10, 60, ['Der automatische Versand läuft nicht.'], [], '', new DateTimeImmutable('2026-12-11 08:00'));
 (fn() => [$this->state = 'sent', $this->sentAt = new DateTimeImmutable('2026-12-04 09:12'), $this->redirectTo = 'test@muster.example'])->call($sNl);
 $rv = static fn(int $id, string $state): \Z77\Module\Newsletter\Sending\RecipientStatus => new \Z77\Module\Newsletter\Sending\RecipientStatus(
@@ -3698,6 +3727,7 @@ $rv = static fn(int $id, string $state): \Z77\Module\Newsletter\Sending\Recipien
 $testSend = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [$rv(1, 'sent'), $rv(2, 'sent')], 10, 60, [], [], '', new DateTimeImmutable());
 check('Y29 the status card in words: «Geplant für Do 10.12. 08:00»; overdue with the reason; a test send «Testversand — alle 2 Mails gingen an …»; never «Job», «Queue», «Outbox»',
     $soon->sentence === 'Geplant für Do 10.12. 08:00' && $late->tone === 'warn' && $late->problems === ['Der automatische Versand läuft nicht.'] && str_contains($late->sentence, 'überfällig')
+    && $soonOne->sentence === 'Geplant für Do 10.12. 08:00, an 1 Empfänger' && $soonOne->total === 1
     && $testSend->sentence === 'Testversand — alle 2 Mails gingen an test@muster.example' && $testSend->label === 'Testversand'
     && preg_match('/Job|Queue|Outbox/i', $soon->sentence . $late->sentence . $testSend->sentence . implode('', $testSend->lines)) === 0
     && str_contains(implode(' ', $linkStatus->lines) . $linkStatus->sentence, 'Noch nicht gesendet'),

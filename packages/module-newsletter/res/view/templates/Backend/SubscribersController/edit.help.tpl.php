@@ -5,8 +5,8 @@
  */
 ?>
 <h3>Abonnent</h3>
-<p>Einen Abonnenten des Newsletters von Hand anlegen oder ändern: E-Mail, Name, Sprache und die Einwilligung — wo und wann die Person zugestimmt hat.</p>
-<p>Beim Anlegen sind alle Felder offen. Danach lassen sich nur noch <strong>Name</strong> und <strong>Sprache</strong> ändern; E-Mail-Adresse und Einwilligung bleiben, wie sie erfasst wurden, denn sie sind der Nachweis. Hat jemand eine neue Adresse, den alten Abonnenten löschen und den neuen mit seiner eigenen Einwilligung anlegen.</p>
+<p>Einen Abonnenten des Newsletters von Hand anlegen oder ändern: E-Mail, Name, Briefanrede, Sprache und die Einwilligung — wo und wann die Person zugestimmt hat.</p>
+<p>Beim Anlegen sind alle Felder offen. Danach lassen sich nur noch <strong>Name</strong>, <strong>Briefanrede</strong> und <strong>Sprache</strong> ändern; E-Mail-Adresse und Einwilligung bleiben, wie sie erfasst wurden, denn sie sind der Nachweis. Hat jemand eine neue Adresse, den alten Abonnenten löschen und den neuen mit seiner eigenen Einwilligung anlegen.</p>
 <p>Steht die Adresse auf der Sperrliste, sagt das Fenster es in einer Zeile oben — sie bekommt dann keinen Newsletter, auch wenn sie hier als Abonnent steht.</p>
 
 <section data-help-field="email">
@@ -17,6 +17,12 @@
 <section data-help-field="name">
 <h3>Name</h3>
 <p>Wie die Person heisst — für die Liste und den Platzhalter <code>{name}</code> im Newsletter. Darf leer bleiben.</p>
+</section>
+
+<section data-help-field="letter_salutation">
+<h3>Briefanrede</h3>
+<p>Wie der Newsletter diese Person begrüsst, so geschrieben, wie es in der Mail stehen soll: «Liebe Anna», «Sehr geehrter Herr Meier». Das Komma gehört in den Text der Mail, nicht hierher.</p>
+<p>Im Newsletter steht sie dort, wo der Platzhalter <code>{briefanrede}</code> ist. Leer: die Person wird in ihrer Sprache mit «Guten Tag» begrüsst.</p>
 </section>
 
 <section data-help-field="language">

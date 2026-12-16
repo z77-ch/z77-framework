@@ -16,7 +16,7 @@ use Z77\Shared\Listing\Parsers;
  *
  *   - {@see definition()} — Newsletter › Newsletter: one row per newsletter. Columns: the state icon
  *     (opens the window) · ⋮ · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ (the source's label) · Status (in
- *     words) · Geändert ↓; the extra `view` is the toolbar's tabs ({@see NewsletterSearch::VIEWS}).
+ *     words) · Versand (the planned time, then the time it was sent) · Geändert ↓; the extra `view` is the toolbar's tabs ({@see NewsletterSearch::VIEWS}).
  *     Searched and sorted in the database, 50 per page;
  *   - {@see liveDefinition()} — the tab «Empfänger» of a draft: the LIVE list the source gives now.
  *     Columns: Senden (the selection checkbox, «Alle auswählen» in the head) · Name ⌕ · E-Mail ⌕ · Sprache · one column per
@@ -28,7 +28,7 @@ use Z77\Shared\Listing\Parsers;
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
- * cells; «Betreff», «Empfänger», «Status» (`status`) and «Geändert» (`updated`, the default sort —
+ * cells; «Betreff», «Empfänger», «Status» (`status`), «Versand» (`send`) and «Geändert» (`updated`, the default sort —
  * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The two lists IN
  * THE WINDOW offer none (exceptions, newsletter.md): the live list and the recipients of a send —
  * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
@@ -71,11 +71,12 @@ final class NewsletterListing
         return new ListDefinition(self::ID, [
             Column::slot('Newsletter öffnen'),
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_title', 'Titel', 'minmax(10rem, 1.5fr)', 'title', Parsers::text(), fixed: true),
-            Column::search('f_subject', 'Betreff', 'minmax(10rem, 2fr)', 'subject', Parsers::text(), priority: '3'),
-            Column::search('f_source', 'Empfänger', '10rem', null, Parsers::text(), priority: '2'),
+            Column::search('f_title', 'Titel', 'minmax(8rem, 1.2fr)', 'title', Parsers::text(), fixed: true),
+            Column::search('f_subject', 'Betreff', 'minmax(8rem, 1.2fr)', 'subject', Parsers::text(), priority: '3'),
+            Column::search('f_source', 'Empfänger', '8rem', null, Parsers::text(), priority: '2'),
             Column::plain('Status', 'minmax(9rem, 1fr)', id: 'status'),
-            Column::plain('Geändert', '9rem', 'updated', descendingFirst: true, priority: '2', id: 'updated'),
+            Column::plain('Versand', '8.5rem', 'send', descendingFirst: true, id: 'send'),
+            Column::plain('Geändert', '12rem', 'updated', descendingFirst: true, priority: '2', id: 'updated'),
         ], 'updated', self::LIMIT, ['view' => NewsletterSearch::VIEWS]);
     }
 

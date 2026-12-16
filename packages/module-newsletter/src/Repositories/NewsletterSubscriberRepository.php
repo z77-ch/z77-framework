@@ -24,22 +24,23 @@ class NewsletterSubscriberRepository extends DoctrineRepository
     private const CHUNK = 1000;
 
     /** The subscriber list's row: the subscriber and the reason of its suppression row ('' = none). */
-    private const LIST_SELECT = "SELECT s.id, s.email, s.name, s.language, s.consent_source, s.consent_at, COALESCE(p.reason, '') AS suppression"
+    private const LIST_SELECT = "SELECT s.id, s.email, s.name, s.language, s.letter_salutation, s.consent_source, s.consent_at, COALESCE(p.reason, '') AS suppression"
         . ' FROM ' . self::TABLE . ' s LEFT JOIN newsletter_suppression p ON p.email = s.email';
 
-    /** @return list<array{id: int, email: string, name: string, language: string}> the active subscribers, oldest first */
+    /** @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string}> the active subscribers, oldest first */
     public function activeRows(): array
     {
         $rows = $this->connection()->fetchAllAssociative(
-            'SELECT id, email, name, language FROM ' . self::TABLE . ' WHERE state = ? ORDER BY id',
+            'SELECT id, email, name, language, letter_salutation FROM ' . self::TABLE . ' WHERE state = ? ORDER BY id',
             [NewsletterSubscriber::STATE_ACTIVE]
         );
 
         return array_map(static fn(array $r): array => [
-            'id'       => (int) $r['id'],
-            'email'    => (string) $r['email'],
-            'name'     => (string) $r['name'],
-            'language' => (string) $r['language'],
+            'id'               => (int) $r['id'],
+            'email'            => (string) $r['email'],
+            'name'             => (string) $r['name'],
+            'language'         => (string) $r['language'],
+            'letterSalutation' => (string) $r['letter_salutation'],
         ], $rows);
     }
 
@@ -48,7 +49,7 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      * match, each with the reason of its suppression row ('' = none) — the status the list shows
      * («aktiv», «unzustellbar»). Doctrine-only.
      *
-     * @return list<array{id: int, email: string, name: string, language: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}>
+     * @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}>
      */
     public function search(SubscriberSearch $search, int $offset, int $limit): array
     {
@@ -136,6 +137,7 @@ class NewsletterSubscriberRepository extends DoctrineRepository
             'email'         => (string) $r['email'],
             'name'          => (string) $r['name'],
             'language'      => (string) $r['language'],
+            'letterSalutation' => (string) $r['letter_salutation'],
             'consentSource' => (string) $r['consent_source'],
             'consentAt'     => $r['consent_at'] !== null ? new \DateTimeImmutable((string) $r['consent_at']) : null,
             'suppression'   => (string) $r['suppression'],

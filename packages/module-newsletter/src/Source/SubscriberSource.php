@@ -5,6 +5,7 @@ namespace Z77\Module\Newsletter\Source;
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
+use Z77\Shared\Mail\LetterSalutation;
 
 /**
  * The built-in source `subscribers` («Abonnenten»): every ACTIVE row of the installation's own
@@ -16,8 +17,10 @@ use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
  * alike at the freeze and re-checked per recipient at render (ADR-062 decisions 4 and 13), so a
  * suppressed address shows in the list as excluded with its reason instead of vanishing.
  *
- * Reference '' — the e-mail is unique in the list, so it alone is the dedupe key. No parameters,
- * no placeholders of its own (the framework's `{name}` is the subscriber's name).
+ * Reference '' — the e-mail is unique in the list, so it alone is the dedupe key. No parameters.
+ * One placeholder beside the framework's `{name}`: `{briefanrede}` (owner 2026-12-16) — the subscriber's
+ * «Briefanrede», else the greeting of his language alone («Guten Tag»), never empty. Same name and same
+ * rule ({@see LetterSalutation}) as the source «Kontakte», so one text fits both.
  */
 final class SubscriberSource implements RecipientSource
 {
@@ -40,7 +43,7 @@ final class SubscriberSource implements RecipientSource
 
     public function placeholders(): array
     {
-        return [];
+        return ['briefanrede' => 'Briefanrede des Abonnenten, sonst «Guten Tag»'];
     }
 
     /** @return iterable<RecipientCandidate> */
@@ -48,8 +51,15 @@ final class SubscriberSource implements RecipientSource
     {
         /** @var NewsletterSubscriberRepository $subscribers */
         $subscribers = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
+        $default = DI::getI18n()->getDefaultLanguage();
         foreach ($subscribers->activeRows() as $row) {
-            yield new RecipientCandidate(email: $row['email'], name: $row['name'], language: $row['language'], basis: RecipientCandidate::BASIS_OPT_IN);
+            yield new RecipientCandidate(
+                email: $row['email'],
+                name: $row['name'],
+                language: $row['language'],
+                values: ['briefanrede' => LetterSalutation::resolve($row['letterSalutation'], '', '', '', $row['language'] ?: $default)],
+                basis: RecipientCandidate::BASIS_OPT_IN,
+            );
         }
     }
 }

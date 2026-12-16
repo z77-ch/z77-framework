@@ -9,8 +9,9 @@
  *   - every row starts with its state icon, which opens the newsletter as a WINDOW (ADR-047,
  *     `data-window-open`; the href stays for a ctrl-click), then the ⋮ (MENU-001) — a newsletter
  *     being sent has none: nothing to copy or delete while it runs, its window shows the state;
- *   - the status in WORDS (never «Job», «Queue», «Outbox»): Entwurf · Geplant Do 08:00 · Wird
+ *   - the status in WORDS (never «Job», «Queue», «Outbox»): Entwurf · Geplant · Wird
  *     versendet 312 / 450 · Versendet 446 with «2 fehlgeschlagen» / «Testversand» · Abgeschlossen;
+ *   - «Versand»: when it is due, then when it was sent — empty for a draft and a template;
  *   - «Geändert»: who and when;
  *   - the whole list is a FETCH REGION: tabs, sort, page and search reload only this part;
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
@@ -64,6 +65,7 @@ $icons      = [
                 $count   = $counts[$id] ?? [];
                 $failed  = $count['failed'] ?? 0;
                 $word    = SendStatus::listWord($newsletter, $count, $now);
+                $sendAt  = SendStatus::sendTime($newsletter);
                 ?>
                 <div class="be-list__item" data-newsletter-id="<?= $id ?>">
                     <div class="be-list__row">
@@ -79,8 +81,11 @@ $icons      = [
                         <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="state"><?= e($word) ?><?php if ($failed > 0 && $nState !== 'sending'): ?> <span class="badge badge--danger"><?= $failed ?> fehlgeschlagen</span><?php endif; ?><?php if ($newsletter->isTestSend() && in_array($nState, ['sending', 'sent', 'closed'], true)): ?> <span class="badge badge--muted" title="Alle Mails gingen an <?= e($newsletter->getRedirectTo()) ?>">Testversand</span><?php endif; ?></span>
                         <?php endif; ?>
+                        <?php if ($definition->shows('send')): ?>
+                        <span class="be-list__cell" data-field="send"<?php if ($sendAt !== null): ?> title="<?= e(($nState === 'scheduled' ? 'Geplant für ' : 'Versendet am ') . $sendAt->format('d.m.Y H:i')) ?>"<?php endif; ?>><?= $sendAt !== null ? e(SendStatus::timeWord($sendAt)) : '' ?></span>
+                        <?php endif; ?>
                         <?php if ($definition->shows('updated')): ?>
-                        <span class="be-list__cell be-list__cell--muted" data-priority="2" data-field="updated"><?= e($newsletter->getUpdatedBy()) ?> · <?= e($newsletter->getUpdatedAt()->format('d.m. H:i')) ?></span>
+                        <span class="be-list__cell be-list__cell--muted" data-priority="2" data-field="updated" title="<?= e($newsletter->getUpdatedBy() . ' · ' . $newsletter->getUpdatedAt()->format('d.m.Y H:i')) ?>"><?= e($newsletter->getUpdatedBy()) ?> · <?= e($newsletter->getUpdatedAt()->format('d.m. H:i')) ?></span>
                         <?php endif; ?>
                     </div>
                 </div>

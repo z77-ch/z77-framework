@@ -18,12 +18,12 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * The operator's steps on Newsletter › Abonnenten (ADR-062 S5, board `NewsletterAbonnenten`), one
  * place for the rules the screen and its harness rely on:
  *
- *   - {@see add()} «+ Abonnent»: address, name, language, consent source (required) and time (the
+ *   - {@see add()} «+ Abonnent»: address, name, language, Briefanrede, consent source (required) and time (the
  *     operator's, else now). An address that is a subscriber already, or on the suppression list,
  *     is REFUSED with the reason: an unsubscribe is taken back only by the recipient himself (a new
  *     sign-up, later — double opt-in, S5 second half), an undeliverable address first leaves the
  *     list by «Von der Sperrliste nehmen …»;
- *   - {@see change()} — name and language; the address and the consent are the record and stay;
+ *   - {@see change()} — name, language and Briefanrede; the address and the consent are the record and stay;
  *   - {@see unsubscribe()} «Abmelden …» — as the recipient's own unsubscribe link does it: the
  *     suppression row `unsubscribed` (origin `backend`) and the subscriber `unsubscribed`, in one
  *     unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
@@ -72,7 +72,7 @@ final class SubscriberList
      *
      * @throws SubscriberRefused a field's refusal, nothing written
      */
-    public function add(string $email, string $name, string $language, string $consentSource, ?\DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): NewsletterSubscriber
+    public function add(string $email, string $name, string $language, string $consentSource, ?\DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = ''): NewsletterSubscriber
     {
         $email = mb_strtolower(trim($email));
         if (!SubscriberImport::isEmail($email)) {
@@ -89,7 +89,7 @@ final class SubscriberList
         if ($refusal !== null) {
             throw new SubscriberRefused($refusal, 'email');
         }
-        $subscriber = new NewsletterSubscriber($email, $name, $language, $consentSource, $consentAt ?? $now, $actor, $now);
+        $subscriber = new NewsletterSubscriber($email, $name, $language, $consentSource, $consentAt ?? $now, $actor, $now, $letterSalutation);
         try {
             $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($subscriber): void {
                 $this->em->persist($subscriber);
@@ -103,15 +103,15 @@ final class SubscriberList
     }
 
     /**
-     * Name and language of a subscriber.
+     * Name, language and Briefanrede of a subscriber (null = the Briefanrede stays).
      *
      * @throws SubscriberRefused unknown subscriber, an unknown language
      */
-    public function change(int $id, string $name, string $language, \DateTimeImmutable $now): NewsletterSubscriber
+    public function change(int $id, string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null): NewsletterSubscriber
     {
         $subscriber = $this->subscriber($id);
         $this->assertLanguage($language);
-        $subscriber->change($name, $language, $now);
+        $subscriber->change($name, $language, $now, $letterSalutation);
         $this->em->persist($subscriber);
         $this->em->flush();
 

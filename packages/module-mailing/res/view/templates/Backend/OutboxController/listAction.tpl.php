@@ -23,6 +23,7 @@
  *   - the status cell says when: «gesendet» with the sent time, «wartend» /
  *     «fehlgeschlagen» with the error in its own column, the queue time in
  *     «Erstellt»;
+ *   - nothing waiting: the empty list leads to the sent mails — a mail just sent is there;
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C4) at the header's
  *     left: `$definition` is the user's chosen one (`ColumnChoice::apply()`), every cell of a
  *     choosable column is wrapped in `$definition->shows('…')`; «Empfänger» and «Betreff» are
@@ -134,7 +135,7 @@ $titles     = ['queued' => 'Wartende E-Mails', 'sent' => 'Gesendete E-Mails', 'f
             'sent'   => 'Noch keine E-Mail versendet.',
             'failed' => 'Keine fehlgeschlagene E-Mail.',
             default  => 'Der Postausgang ist leer.',
-        } ?></p>
+        } ?><?php if ($view === 'queued' && !$state->isActive()): ?> <a href="<?= e($link(['view' => 'sent'])) ?>">Gesendete E-Mails ansehen</a><?php endif; ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

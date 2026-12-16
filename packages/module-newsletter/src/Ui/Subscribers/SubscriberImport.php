@@ -20,10 +20,11 @@ use Z77\Shared\Mail\Message;
  *     language), or the mail-client form «Anna Muster <anna@example.ch>»; a first line «E-Mail, Name»
  *     is a header and not counted;
  *   - {@see readCsv()} — a CSV file whose HEADER names the columns (E-Mail, Name — or Vorname and
- *     Nachname —, Sprache, in any order and case); `;`, `,` or a tab, UTF-8 or Windows-1252 (an Excel
+ *     Nachname —, Sprache, Briefanrede, in any order and case); `;`, `,` or a tab, UTF-8 or Windows-1252 (an Excel
  *     export), a BOM ignored.
  *
- * Both give the same rows `{line, email, name, language, langNote}`. {@see check()} sorts every row
+ * Both give the same rows `{line, email, name, language, langNote, letter}` (`letter` = the Briefanrede,
+ * from the CSV only). {@see check()} sorts every row
  * into one bucket of {@see ImportPreview}: new · already a subscriber · on the suppression list ·
  * invalid · repeated. {@see apply()} writes the NEW rows only, in one unit of work, after the check
  * was run AGAIN and gave the same result as the preview the operator saw (its fingerprint) —
@@ -51,6 +52,8 @@ final class SubscriberImport
     private const FIRST_HEADERS    = ['vorname', 'firstname', 'prenom'];
     private const LAST_HEADERS     = ['nachname', 'familienname', 'lastname', 'surname'];
     private const LANGUAGE_HEADERS = ['sprache', 'language', 'lang', 'langue'];
+    /** Not «Anrede»: an address list means «Herr» / «Frau» by it, and no mail greets with that alone. */
+    private const LETTER_HEADERS   = ['briefanrede', 'lettersalutation'];
 
     public function __construct(private UnifiedEntityManager $em)
     {
@@ -67,7 +70,7 @@ final class SubscriberImport
      * The pasted text → rows. `$language` is the language of a line that names none.
      *
      * @param list<string> $languages the installation's languages
-     * @return list<array{line: int, email: string, name: string, language: string, langNote: string}>
+     * @return list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}>
      * @throws SubscriberRefused more than {@see MAX_ROWS} lines
      */
     public static function readPaste(string $text, string $language, array $languages): array
@@ -111,7 +114,7 @@ final class SubscriberImport
      * installation does not know is left empty (the installation's default) with a note.
      *
      * @param list<string> $languages the installation's languages
-     * @return list<array{line: int, email: string, name: string, language: string, langNote: string}>
+     * @return list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}>
      * @throws SubscriberRefused no header with an e-mail column, no address, too many rows
      */
     public static function readCsv(string $bytes, array $languages): array
@@ -135,7 +138,7 @@ final class SubscriberImport
         foreach (is_array($header) ? $header : [] as $index => $cell) {
             $key = self::headerKey((string) $cell);
             foreach (['email' => self::EMAIL_HEADERS, 'name' => self::NAME_HEADERS, 'first' => self::FIRST_HEADERS,
-                      'last' => self::LAST_HEADERS, 'language' => self::LANGUAGE_HEADERS] as $field => $names) {
+                      'last' => self::LAST_HEADERS, 'language' => self::LANGUAGE_HEADERS, 'letter' => self::LETTER_HEADERS] as $field => $names) {
                 if (!isset($map[$field]) && in_array($key, $names, true)) {
                     $map[$field] = $index;
                 }
@@ -143,7 +146,7 @@ final class SubscriberImport
         }
         if (!isset($map['email'])) {
             fclose($stream);
-            throw new SubscriberRefused('In der Kopfzeile der Datei fehlt die Spalte «E-Mail» — die erste Zeile muss die Spalten benennen (E-Mail, Name, Sprache).', 'file');
+            throw new SubscriberRefused('In der Kopfzeile der Datei fehlt die Spalte «E-Mail» — die erste Zeile muss die Spalten benennen (E-Mail, Name, Sprache, Briefanrede).', 'file');
         }
         $cell = static fn(array $cells, string $field): string => isset($map[$field]) ? trim((string) ($cells[$map[$field]] ?? '')) : '';
         $rows   = [];
@@ -166,7 +169,7 @@ final class SubscriberImport
             if ($language !== '' && !in_array($language, $languages, true)) {
                 [$note, $language] = [$language, ''];
             }
-            $rows[] = self::row($record, $cell($cells, 'email'), $name, $language, $note);
+            $rows[] = self::row($record, $cell($cells, 'email'), $name, $language, $note, $cell($cells, 'letter'));
         }
         fclose($stream);
         if ($rows === []) {
@@ -180,7 +183,7 @@ final class SubscriberImport
     public static function encodeRows(array $rows): string
     {
         return base64_encode((string) json_encode(array_map(
-            static fn(array $r): array => [$r['line'], $r['email'], $r['name'], $r['language'], $r['langNote']],
+            static fn(array $r): array => [$r['line'], $r['email'], $r['name'], $r['language'], $r['langNote'], $r['letter']],
             $rows
         ), JSON_UNESCAPED_UNICODE));
     }
@@ -190,7 +193,7 @@ final class SubscriberImport
      * and the language checked again; the e-mail is validated by {@see check()} anyway.
      *
      * @param list<string> $languages
-     * @return list<array{line: int, email: string, name: string, language: string, langNote: string}>
+     * @return list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}>
      * @throws SubscriberRefused not what {@see encodeRows()} wrote
      */
     public static function decodeRows(string $data, array $languages): array
@@ -201,11 +204,11 @@ final class SubscriberImport
         }
         $rows = [];
         foreach ($list as $item) {
-            if (!is_array($item) || count($item) !== 5 || !is_int($item[0]) || array_filter(array_slice($item, 1), static fn($v): bool => !is_string($v)) !== []) {
+            if (!is_array($item) || count($item) !== 6 || !is_int($item[0]) || array_filter(array_slice($item, 1), static fn($v): bool => !is_string($v)) !== []) {
                 throw new SubscriberRefused('Die gelesene Datei ist nicht mehr lesbar — bitte die Datei nochmals wählen.', 'file');
             }
             $language = in_array($item[3], $languages, true) ? $item[3] : '';
-            $rows[]   = self::row($item[0], $item[1], $item[2], $language, mb_substr($item[4], 0, 16));
+            $rows[]   = self::row($item[0], $item[1], $item[2], $language, mb_substr($item[4], 0, 16), $item[5]);
         }
 
         return $rows;
@@ -213,7 +216,7 @@ final class SubscriberImport
 
     // ── checking and writing ─────────────────────────────────────────────
 
-    /** @param list<array{line: int, email: string, name: string, language: string, langNote: string}> $rows */
+    /** @param list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}> $rows */
     public function check(array $rows): ImportPreview
     {
         $valid = [];
@@ -256,7 +259,7 @@ final class SubscriberImport
             if ($row['langNote'] !== '') {
                 $notes[] = $at . 'Sprache «' . $row['langNote'] . '» gibt es hier nicht — die Standardsprache gilt';
             }
-            $new[] = ['line' => $row['line'], 'email' => $email, 'name' => $row['name'], 'language' => $row['language']];
+            $new[] = ['line' => $row['line'], 'email' => $email, 'name' => $row['name'], 'language' => $row['language'], 'letter' => $row['letter']];
         }
 
         return new ImportPreview(count($rows), $new, $counts['subscribed'], $counts['blocked'], $counts['invalid'], $counts['duplicate'], $notes);
@@ -266,7 +269,7 @@ final class SubscriberImport
      * «Übernehmen»: the check again; when it gives the preview the operator saw (`$fingerprint`),
      * its NEW rows become subscribers — consent source as given, consent time = `$now` (the click).
      *
-     * @param list<array{line: int, email: string, name: string, language: string, langNote: string}> $rows
+     * @param list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}> $rows
      * @return int subscribers written
      * @throws SubscriberRefused the consent source is missing
      * @throws ImportChanged     the result is not the previewed one — nothing written
@@ -287,7 +290,7 @@ final class SubscriberImport
         try {
             $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($preview, $consentSource, $actor, $now): void {
                 foreach ($preview->new as $row) {
-                    $this->em->persist(new NewsletterSubscriber($row['email'], $row['name'], $row['language'], $consentSource, $now, $actor, $now));
+                    $this->em->persist(new NewsletterSubscriber($row['email'], $row['name'], $row['language'], $consentSource, $now, $actor, $now, $row['letter']));
                 }
                 $this->em->flush();
             });
@@ -316,8 +319,8 @@ final class SubscriberImport
         }
     }
 
-    /** @return array{line: int, email: string, name: string, language: string, langNote: string} */
-    private static function row(int $line, string $email, string $name, string $language, string $langNote): array
+    /** @return array{line: int, email: string, name: string, language: string, langNote: string, letter: string} */
+    private static function row(int $line, string $email, string $name, string $language, string $langNote, string $letter = ''): array
     {
         $email = trim($email, " \t\"'");
         if (stripos($email, 'mailto:') === 0) {
@@ -330,6 +333,7 @@ final class SubscriberImport
             'name'     => mb_substr(trim($name, " \t\"'"), 0, NewsletterSubscriber::NAME_LENGTH),
             'language' => $language,
             'langNote' => $langNote,
+            'letter'   => mb_substr(trim($letter, " \t\"'"), 0, NewsletterSubscriber::LETTER_LENGTH),
         ];
     }
 

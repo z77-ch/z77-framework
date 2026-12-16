@@ -53,6 +53,8 @@ final class SendStatus
      * @param list<string>          $mailProblems   `MailSetup::problems()`
      * @param list<string>          $listProblems   an overdue scheduled send: why its list is refused at its due time
      * @param string                $linkLabel      the label of the recipient link the newsletter carries, '' = none
+     * @param int|null              $expected       a scheduled send: how many its list gives NOW (computed again at
+     *                                              its time); null = not known, the sentence names no number
      */
     public static function of(
         Newsletter $newsletter,
@@ -64,6 +66,7 @@ final class SendStatus
         string $linkLabel,
         \DateTimeImmutable $now,
         array $listProblems = [],
+        ?int $expected = null,
     ): self {
         $total = $delivered = $failed = $aborted = $waiting = 0;
         foreach ($statuses as $status) {
@@ -81,8 +84,11 @@ final class SendStatus
                 $aborted++;
             }
         }
+        if ($newsletter->getState() === NewsletterView::STATE_SCHEDULED) {
+            $total = $expected ?? 0;   // no rows before the freeze: what the list gives now
+        }
         $at    = static fn(?\DateTimeImmutable $d): string => $d === null ? '' : $d->format('d.m. H:i');
-        $day   = static fn(?\DateTimeImmutable $d): string => $d === null ? '' : self::weekday($d) . ' ' . $d->format('d.m. H:i');
+        $day   = static fn(?\DateTimeImmutable $d): string => $d === null ? '' : self::timeWord($d);
         $tally = $delivered . ' zugestellt' . ($failed > 0 ? ', ' . $failed . ' fehlgeschlagen' : '');
         $lines = [];
         $make  = static fn(string $state, string $label, string $tone, string $sentence, array $lines = [], array $problems = [], ?array $progress = null, bool $live = false): self
@@ -108,7 +114,7 @@ final class SendStatus
             case NewsletterView::STATE_SCHEDULED:
                 $due = $newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now;
                 if (!$due) {
-                    return $make('scheduled', 'Geplant', 'info', 'Geplant für ' . $day($newsletter->getScheduledAt()), $lines);
+                    return $make('scheduled', 'Geplant', 'info', 'Geplant für ' . $day($newsletter->getScheduledAt()) . ($expected !== null ? ', an ' . $expected . ' Empfänger' : ''), $lines);
                 }
                 $problems = array_values(array_unique([...$runnerProblems, ...$listProblems]));
 
@@ -166,12 +172,31 @@ final class SendStatus
         return match (true) {
             $newsletter->isTemplate()                                     => 'Vorlage',
             $newsletter->getState() === NewsletterView::STATE_DRAFT       => 'Entwurf',
-            $newsletter->getState() === NewsletterView::STATE_SCHEDULED   => 'Geplant ' . ($newsletter->getScheduledAt() !== null ? self::weekday($newsletter->getScheduledAt()) . ' ' . $newsletter->getScheduledAt()->format('d.m. H:i') : '')
+            $newsletter->getState() === NewsletterView::STATE_SCHEDULED   => 'Geplant'
                 . ($newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now ? ' (überfällig)' : ''),
             $newsletter->getState() === NewsletterView::STATE_SENDING     => 'Wird versendet ' . $done . ' / ' . $included,
             $newsletter->getState() === NewsletterView::STATE_SENT        => 'Versendet ' . ($counts['sent'] ?? 0),
             default                                                        => 'Abgeschlossen',
         };
+    }
+
+    /**
+     * The time of the send for the list's column «Versand»: planned → when it is due, sending → when
+     * it began, sent → when it was done; null for a draft and a template.
+     */
+    public static function sendTime(Newsletter $newsletter): ?\DateTimeImmutable
+    {
+        return $newsletter->isTemplate() ? null : match ($newsletter->getState()) {
+            NewsletterView::STATE_DRAFT     => null,
+            NewsletterView::STATE_SCHEDULED => $newsletter->getScheduledAt(),
+            default                         => $newsletter->getSentAt() ?? $newsletter->getSendStartedAt(),
+        };
+    }
+
+    /** «Mi 16.12. 10:50» — a send's time as the card and the list write it. */
+    public static function timeWord(\DateTimeImmutable $at): string
+    {
+        return self::weekday($at) . ' ' . $at->format('d.m. H:i');
     }
 
     private static function weekday(\DateTimeImmutable $d): string

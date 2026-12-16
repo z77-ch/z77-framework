@@ -26,7 +26,8 @@
 <p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; die Wahl gilt für alle Reiter. <strong>Titel</strong> bleibt immer, ebenso Symbol und ⋮ am Zeilenanfang. Die Listen im Fenster (Empfänger, Versand) haben keine eigene Wahl. Mehr dazu in der Hilfe «Listen bedienen».</p>
 
 <h4>Status</h4>
-<p>Entwurf · Geplant (mit Zeit; «überfällig», wenn der Versand zur Zeit nicht beginnen konnte) · Wird versendet (gesendet / alle) · Versendet (Anzahl), dazu «n fehlgeschlagen» und «Testversand» (alle Mails gingen auf dem Testserver an eine Testadresse) · Abgeschlossen (die persönlichen Links führen nicht mehr zur Seite des Projekts).</p>
+<p>Entwurf · Geplant («überfällig», wenn der Versand zur Zeit nicht beginnen konnte) · Wird versendet (gesendet / alle) · Versendet (Anzahl), dazu «n fehlgeschlagen» und «Testversand» (alle Mails gingen auf dem Testserver an eine Testadresse) · Abgeschlossen (die persönlichen Links führen nicht mehr zur Seite des Projekts).</p>
+<p>Die Spalte <strong>Versand</strong> zeigt bei einem geplanten Newsletter, wann er hinausgeht, danach, wann er versendet wurde. Ist er versendet, steht er unter <strong>Gesendet</strong>.</p>
 
 <h4>Das Menü ⋮ einer Zeile</h4>
 <p><strong>Öffnen</strong>, <strong>Kopieren</strong> (ein neuer Entwurf «… (Kopie)», angelegt erst mit «Speichern»), <strong>Als Vorlage speichern</strong> (der Newsletter bleibt, wie er ist; die Vorlage steht unter «Vorlagen»), <strong>Löschen …</strong> nur bei einem Entwurf oder einer Vorlage. Eine Vorlage bietet <strong>Neuer Newsletter aus Vorlage</strong>. Ein Newsletter im Versand hat kein ⋮ — sein Fenster zeigt den Stand.</p>
