@@ -14,6 +14,16 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **module-newsletter:** «Vorschautext im Posteingang» is now «Kurztext neben dem Betreff», «Vorschau für» is «Mail anzeigen für» —
+  two different things no longer share the word «Vorschau».
+
+### Fixed
+
+- **module-newsletter:** «Planung aufheben», «Versand fortsetzen», «erneut senden», «Adresse sperren» and «Als Vorlage speichern»
+  answered «Newsletter nicht gefunden»; they work now.
+
 ## [2.8.1] — 2026-12-16
 
 The green send button of a newsletter keeps to the chosen time; the ⋮ of the lists is centred.

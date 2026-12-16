@@ -28,7 +28,7 @@
 </section>
 
 <section data-help-field="preheader">
-<h3>Vorschautext im Posteingang</h3>
+<h3>Kurztext neben dem Betreff</h3>
 <p>Der kurze graue Text, den die meisten Mailprogramme in der Liste des Posteingangs neben oder unter dem Betreff zeigen — ein zweiter Satz, der zum Öffnen einlädt, z. B. «Diese Woche: frische Kirschen und der neue Liefertag». In der Mail selbst ist er nicht zu sehen.</p>
 <p>Kurz halten: etwa 40 bis 90 Zeichen; was länger ist, schneidet das Mailprogramm ab. Freiwillig — leer zeigt das Mailprogramm stattdessen den Anfang der Mail.</p>
 </section>
@@ -45,8 +45,8 @@
 </section>
 
 <section data-help-field="preview">
-<h3>Vorschau</h3>
-<p>Die echte Mail für einen Empfänger aus der Liste — seine Anrede, seine Werte. «Vorschau für» wählt einen anderen. Die Vorschau zeigt die gespeicherte Fassung; nach «Speichern» ist sie neu. Ungespeichertes geht beim Wechsel des Empfängers verloren — vorher speichern.</p>
+<h3>Mail anzeigen für</h3>
+<p>Die echte Mail für einen Empfänger aus der Liste — seine Anrede, seine Werte. Die Auswahl zeigt sie für einen anderen. Die Vorschau zeigt die gespeicherte Fassung; nach «Speichern» ist sie neu. Ungespeichertes geht beim Wechsel des Empfängers verloren — vorher speichern.</p>
 </section>
 
 <section data-help-field="source">

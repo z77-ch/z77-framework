@@ -309,7 +309,7 @@ trait NewsletterControllerTrait
     #[Fetch, HttpMethod('POST')]
     protected function createAction(): FetchResponse
     {
-        $post = DI::getRequest()->getPostParameters();
+        $post = DI::getRequest()->getJsonBody();
         $from = (string) ($post['from'] ?? 'last');
         $url  = $this->newsletterBase() . '/add?' . http_build_query(match ($from) {
             'empty' => ['from' => 'empty'],
@@ -328,7 +328,7 @@ trait NewsletterControllerTrait
     #[Fetch, HttpMethod('POST')]
     protected function copyAction(): FetchResponse
     {
-        $query = ['from' => 'copy', 'copy' => $this->newsletterPostedId()] + (!empty(DI::getRequest()->getPostParameters()['fresh']) ? ['fresh' => 1] : []);
+        $query = ['from' => 'copy', 'copy' => $this->newsletterPostedId()] + (!empty(DI::getRequest()->getJsonBody()['fresh']) ? ['fresh' => 1] : []);
 
         return $this->fetch()->setStatus('success')
             ->addCommand('open-window', ['url' => $this->newsletterBase() . '/add?' . http_build_query($query)]);
@@ -902,7 +902,7 @@ trait NewsletterControllerTrait
         if ($newsletter === null) {
             return $this->fetchError('Newsletter nicht gefunden');
         }
-        $which   = (string) (DI::getRequest()->getPostParameters()['r'] ?? '');
+        $which   = (string) (DI::getRequest()->getJsonBody()['r'] ?? '');
         $sending = $this->newsletterSending();
         $ids     = $which === 'failed'
             ? array_map(static fn(RecipientStatus $s): int => $s->recipient->id, self::newsletterFailed($sending->statuses($newsletter)))
@@ -930,7 +930,7 @@ trait NewsletterControllerTrait
         if ($newsletter === null) {
             return $this->fetchError('Newsletter nicht gefunden');
         }
-        $row = $this->newsletterRecipients()->rowOf((int) $newsletter->getId(), (int) (DI::getRequest()->getPostParameters()['r'] ?? 0));
+        $row = $this->newsletterRecipients()->rowOf((int) $newsletter->getId(), (int) (DI::getRequest()->getJsonBody()['r'] ?? 0));
         if ($row === null) {
             return $this->fetchError('Empfänger nicht gefunden');
         }
@@ -1614,11 +1614,13 @@ trait NewsletterControllerTrait
         return $id > 0 ? $this->newsletterDrafts()->find($id) : null;
     }
 
+    /**
+     * The id of a small POST (`data-fetch-post`): core.js sends the form's fields as a JSON body, so
+     * `getPostParameters()` is empty there (NEWSLETTER-FETCHPOST-001).
+     */
     private function newsletterPostedId(): int
     {
-        $request = DI::getRequest();
-
-        return (int) ($request->getPostParameters()['id'] ?? $request->getGetParameter('id') ?? 0);
+        return (int) (DI::getRequest()->getJsonBody()['id'] ?? 0);
     }
 
     private function newsletterRepository(): NewsletterRepository

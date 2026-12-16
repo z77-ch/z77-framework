@@ -1487,7 +1487,7 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     check('D4 [' + name + '] set back to the loaded value: clean, the control as rendered again (aria-disabled removed, its own title back), its click passes',
         form.getAttribute('data-dirty') === 'clean' && test.getAttribute('aria-disabled') === null && test.getAttribute('title') === 'Sofort eine Testmail an eine Adresse' && !click().prevented,
         [form.getAttribute('data-dirty'), test.getAttribute('aria-disabled'), test.getAttribute('title')]);
-    // A form control («Vorschau für»): a swallowed click does not stop a select — it is disabled too.
+    // A form control («Mail anzeigen für»): a swallowed click does not stop a select — it is disabled too.
     const pick = new El('select');
     pick.disabled = false;
     pick.setAttribute('data-dirty-locks', 'nl-form-7');

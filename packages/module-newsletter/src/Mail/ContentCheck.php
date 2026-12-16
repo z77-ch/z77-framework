@@ -61,7 +61,7 @@ final class ContentCheck
         if (!$this->environment->sources->has($newsletter->getSourceKey())) {
             $problems[] = 'Die Empfängerquelle «' . $newsletter->getSourceKey() . '» gibt es nicht (mehr).';
         }
-        foreach (['Betreff' => $newsletter->getSubject(), 'Vorschautext' => $newsletter->getPreheader()] as $where => $text) {
+        foreach (['Betreff' => $newsletter->getSubject(), 'Kurztext neben dem Betreff' => $newsletter->getPreheader()] as $where => $text) {
             $this->names($text, $where, $known, $used, $problems);
         }
 

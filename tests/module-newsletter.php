@@ -3004,7 +3004,8 @@ check('Y4 «+ Wie letzter Newsletter»: the GET resolves «last» to the newest 
     && $nlCount() === $nlBefore + 1
     && $like->getSourceKey() === 'liste' && $like->getBlocks() === $sentNl->getBlocks() && $like->getBlocks() !== $listNl->getBlocks() && $like->getSubject() === $sentNl->getSubject() && $like->getTitle() === 'Liste ' . date('d.m.Y'),
     json_encode([$likeCtx['newQuery'], $nlAfterGet, $nlBefore, $likeTabCmd, $like->getSourceKey(), $like->getTitle(), $like->getBlocks(), $like->getSubject()], JSON_UNESCAPED_UNICODE));
-$useRequest([], ['id' => (string) $listNl->getId()]);
+// The small POSTs are `data-fetch-post` forms: core.js sends their fields as a JSON body, `$_POST` stays empty (NEWSLETTER-FETCHPOST-001).
+$useRequest([], [], true, ['id' => (string) $listNl->getId()]);
 $tplAnswer = $nlHost()->templateAction();
 $tplId     = (int) $db->fetchOne('SELECT MAX(id) FROM newsletter WHERE is_template = 1');
 $fromTpl   = $entity($newVia(['from' => 'copy', 'copy' => (string) $tplId, 'fresh' => '1']));
@@ -3014,9 +3015,9 @@ check('Y5 «Als Vorlage speichern» (a template copied, the newsletter unchanged
     && !$fromTpl->isTemplate() && $fromTpl->getTitle() === 'Liste ' . date('d.m.Y') && $fromTpl->getBlocks() === $listNl->getBlocks()
     && $copy->getTitle() === 'Wochenangebot KW 51 (Kopie)');
 $nlBefore = $nlCount();
-$useRequest([], ['from' => 'copy', 'copy' => (string) $tplId, '_origin' => 'window:3']);
+$useRequest([], ['_origin' => 'window:3'], true, ['from' => 'copy', 'copy' => (string) $tplId]);
 $staleCreate = $nlHost()->createAction();
-$useRequest([], ['id' => (string) $listNl->getId(), 'fresh' => '1']);
+$useRequest([], [], true, ['id' => (string) $listNl->getId(), 'fresh' => '1']);
 $staleCopy = $nlHost()->copyAction();
 $useRequest(['from' => 'copy', 'copy' => '999999']);
 $goneRes = $nlHost()->addAction();
@@ -3528,7 +3529,7 @@ $useRequest(['view' => 'sending', 'sort' => 'send', 'dir' => 'desc'], null, true
 $host = $nlHost();
 $host->listAction();
 $planList = $render('listAction', $host->context);
-$useRequest([], ['id' => (string) $lid]);
+$useRequest([], [], true, ['id' => (string) $lid]);
 $unsch = $nlHost()->unscheduleAction();
 check('Y17a planned: the window opens on «Versand» whatever tab its address names, the card says when and to how many («Geplant für …, an 3 Empfänger»), the tab count too; «Empfänger» says the list is computed again and points to «Versand»; the flash names the list\'s tab; the list shows «Geplant» and the time in «Versand»',
     $planCtx['tab'] === 3 && preg_match('/^Geplant für (So|Mo|Di|Mi|Do|Fr|Sa) \d\d\.\d\d\. \d\d:\d\d, an 3 Empfänger$/u', $planCtx['status']->sentence) === 1 && $planCtx['status']->total === 3
@@ -3602,7 +3603,7 @@ check('Y22 the ⋮ of a failed recipient (Erneut senden, An andere Adresse sende
     && str_contains($resendForm, 'name="to" value="') && $acts($resent) === ['close-window', 'refresh-window', 'refresh-region']
     && $db->fetchAssociative('SELECT email, state FROM newsletter_recipient WHERE id = ?', [$abortedRow]) === ['email' => 'anna.privat@example.org', 'state' => 'pending'],
     json_encode($db->fetchAssociative('SELECT email, state FROM newsletter_recipient WHERE id = ?', [$abortedRow])));
-$useRequest([], ['id' => (string) $lid]);
+$useRequest([], [], true, ['id' => (string) $lid]);
 $resumed = $nlHost()->resumeAction();
 check('Y23 «Versand fortsetzen»: the stopped recipients queued again, the window reloads', $acts($resumed) === ['refresh-window', 'refresh-region'] && $entity($lid)->getState() === 'sending'
     && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'failed'", [$lid]) === 0);
@@ -3643,9 +3644,9 @@ $useRequest(['id' => (string) $lid]);
 $host = $nlHost();
 $host->editAction();
 $failHtml = $render('edit', $host->context);
-$useRequest([], ['id' => (string) $lid, 'r' => (string) $failRow]);
+$useRequest([], [], true, ['id' => (string) $lid, 'r' => (string) $failRow]);
 $blocked = $nlHost()->blockAction();
-$useRequest([], ['id' => (string) $lid, 'r' => 'failed']);
+$useRequest([], [], true, ['id' => (string) $lid, 'r' => 'failed']);
 $again = $nlHost()->resendAction();
 check('Y25 a failed recipient: listed FIRST with its reason, the green «1 fehlgeschlagene erneut senden»; «Adresse sperren» → the Sperrliste (unzustellbar); «erneut senden» queues it again',
     strpos($failHtml, 'carla@example.ch') < (int) strpos($failHtml, 'bert@example.ch') && str_contains($failHtml, 'Postfach voll') && str_contains($failHtml, '1 fehlgeschlagene erneut senden')

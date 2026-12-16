@@ -205,7 +205,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                             <input type="text" id="nl-<?= e($key) ?>-subject" name="subject" value="<?= e($fieldValue('subject')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::SUBJECT_LENGTH ?>">
                         </div>
                         <div class="be-form__field" data-z77-field-wrapper>
-                            <label for="nl-<?= e($key) ?>-preheader">Vorschautext im Posteingang</label>
+                            <label for="nl-<?= e($key) ?>-preheader">Kurztext neben dem Betreff</label>
                             <input type="text" id="nl-<?= e($key) ?>-preheader" name="preheader" value="<?= e($fieldValue('preheader')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::PREHEADER_LENGTH ?>">
                         </div>
                     <?php if ($editable): ?>
@@ -237,7 +237,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         <input type="hidden" name="<?= e($qName) ?>" value="<?= e($qValue) ?>">
                         <?php endforeach; ?>
                         <input type="hidden" name="tab" value="1">
-                        <label for="nl-<?= e($key) ?>-pv">Vorschau für</label>
+                        <label for="nl-<?= e($key) ?>-pv">Mail anzeigen für</label>
                         <?php // The preview renders the SAVED state: it waits while the form holds
                               // unsaved changes (core.js `data-dirty-locks`, owner 2026-12-08). ?>
                         <select id="nl-<?= e($key) ?>-pv" name="pv" data-help-key="preview" data-dirty-locks="<?= e($formId) ?>" data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">
@@ -254,7 +254,7 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <div class="be-list__facts">
                         <div><span class="be-list__cell--muted">An:</span> <?= e($previewTo) ?></div>
                         <div><span class="be-list__cell--muted">Betreff:</span> <?= e($preview->subject) ?></div>
-                        <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Vorschautext:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
+                        <?php if ($newsletter->getPreheader() !== ''): ?><div><span class="be-list__cell--muted">Kurztext:</span> <?= e($newsletter->getPreheader()) ?></div><?php endif; ?>
                     </div>
                     <iframe class="be-sticky-pane__fill" title="Vorschau der Mail" sandbox="" referrerpolicy="no-referrer" loading="lazy" style="display:block;width:100%;border:1px solid var(--be-line);border-radius:var(--radius-sm);background:#fff" srcdoc="<?= e($preview->html) ?>"></iframe>
                     <?php elseif ($previewError !== ''): ?>
