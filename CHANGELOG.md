@@ -14,6 +14,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.7.1] — 2026-12-16
+
+The backend says which release is running.
+**Upgrading from 2.7.0:** no migration, no configuration.
+
 ### Changed
 
 - **module-backend:** the last line of the user menu names the release («z77 · 2.7.0», with later commits «2.7.0 + 3 Änderungen»)
