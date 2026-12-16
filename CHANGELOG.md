@@ -14,6 +14,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.8.1] — 2026-12-16
+
+The green send button of a newsletter keeps to the chosen time; the ⋮ of the lists is centred.
+**Upgrading from 2.8.0:** no migration, no configuration.
+
 ### Fixed
 
 - **module-newsletter:** the green button in «Senden …» sends at the time in the field «Senden am»; until now it ignored the time and
