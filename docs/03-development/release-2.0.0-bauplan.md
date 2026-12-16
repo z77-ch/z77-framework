@@ -451,6 +451,7 @@ run, it never cancels (PKG-004). **Check:** both runs green;
       the framework from Packagist has none, so the backend footer shows «unbekannt» /
       «Entwicklung» instead of a version. **Check:** what the footer shows in the 5.2 project; if
       it is wrong, record it in `packaging.md` `## known issues` (do not fix in this release).
+      *2026-12-16: the footer shows the version from Composer; the missing `build.json` stays open (`packaging.md` `## pending`).*
 
 ---
 

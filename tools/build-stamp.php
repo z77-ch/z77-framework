@@ -88,8 +88,14 @@ foreach ($sources as $name => $path) {
     $branch = $git($path, 'rev-parse --abbrev-ref HEAD');
     $time   = $git($path, 'log -1 --format=%ct');
     $status = $git($path, 'status --porcelain');
+    // «2.7.0-3-g6bfb446»: the last release tag and the commits made since. No tag = no version,
+    // the commit alone then names the state.
+    $release = $git($path, 'describe --tags --long --match "[0-9]*"');
+    $tagged  = $release !== null && preg_match('/^(\d\S*)-(\d+)-g[0-9a-f]+$/', $release, $tag) === 1;
 
     $stamp[$name] = [
+        'version'      => $tagged ? $tag[1] : null,
+        'ahead'        => $tagged ? (int)$tag[2] : null,
         'commit'       => $commit,
         'branch'       => ($branch === null || $branch === '' || $branch === 'HEAD') ? null : $branch,
         'dirty'        => !$committed && is_string($status) && trim($status) !== '',
@@ -121,6 +127,7 @@ foreach ($sources as $name => $path) {
     }
     $line = '  build-stamp: ' . $name . ' = ' . substr($entry['commit'], 0, 7)
         . ($entry['dirty'] ? '+ (LOKAL GEAENDERT)' : '')
+        . ($entry['version'] !== null ? ' = ' . $entry['version'] . ($entry['ahead'] > 0 ? ' + ' . $entry['ahead'] : '') : '')
         . ($entry['branch'] !== null ? ' auf ' . $entry['branch'] : '')
         . ($entry['committed_at'] !== null ? ' vom ' . date('d.m.Y', $entry['committed_at']) : '');
     echo $line . "\n";

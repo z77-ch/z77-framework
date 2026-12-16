@@ -187,8 +187,8 @@ php .releases/deploy.php <rel>           # tar over ssh into releases/<rel>, sig
 - `check.php` before `vendor-deploy.php` reports «no build.json» and the dev dependencies —
   normal; `vendor-deploy.php` resolves them. It stamps the build only from path repositories
   (framework development, [dev-environment.md §7](dev-environment.md#7-working-on-the-framework-itself-path-repositories)):
-  on a project that takes the framework from Packagist it ends with «build.json missing» and the
-  backend footer shows no version — open point of the 2.0.0 release
+  on a project that takes the framework from Packagist it ends with «build.json missing»; the
+  backend footer then takes the version from Composer, without a date — the missing file is an open point of the 2.0.0 release
   ([`release-2.0.0-bauplan.md`](../03-development/release-2.0.0-bauplan.md) step 5.5).
 - `deploy.php` refuses an existing or running release; a second release on the same day is
   `<date>-2`.

@@ -249,14 +249,17 @@ foreach ($sections as $item) {
                 </div>
 
                 <?php
-                // Provenance of the installed vendor/, not a release number: the
-                // packages ship as dev-main, so a fixed version here would be a
-                // claim nobody maintains (it read "1.0.0" for months). No stamp =
-                // development checkout — say that rather than a stale deploy date.
+                // The release of the installed vendor/ — never a number written here (it
+                // read "1.0.0" for months): from the deploy stamp (git tag), else from
+                // Composer (a project on Packagist). Neither = development checkout — say
+                // that rather than a stale deploy date. The commit is in the tooltip.
                 $build      = BuildInfo::current();
-                $buildLeft  = 'z77 · ' . ($build?->label(BuildInfo::FRAMEWORK) ?? 'Entwicklung');
+                $packaged   = $build?->has(BuildInfo::FRAMEWORK) ? null : BuildInfo::packagedVersion();
+                $buildLeft  = 'z77 · ' . ($packaged ?? $build?->label(BuildInfo::FRAMEWORK) ?? 'Entwicklung');
                 $buildRight = '';
-                $buildTitle = 'Kein Deploy-Stempel — dieses vendor/ zeigt auf den Arbeitsbaum.';
+                $buildTitle = $packaged !== null
+                    ? 'Von Composer installiert (Packagist), ohne Deploy-Stempel.'
+                    : 'Kein Deploy-Stempel — dieses vendor/ zeigt auf den Arbeitsbaum.';
                 // The installation root, resolved: PHP expands symlinks in
                 // __FILE__, so under a release structure this names
                 // releases/<name>, not current/ — the one line that proves

@@ -416,8 +416,10 @@ a.backend-service-panel__row {
 // Footer
 .backend-service-panel__footer {
     display:          flex;
+    flex-wrap:        wrap;   // «2.7.0 + 3 Änderungen» leaves no room for the date beside it
     align-items:      center;
     justify-content:  space-between;
+    column-gap:       var(--space-3);
     padding:          var(--space-2) 14px;
     background:       var(--be-surface2);
     border-top:       1px solid var(--be-line);

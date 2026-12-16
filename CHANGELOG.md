@@ -14,6 +14,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Changed
+
+- **module-backend:** the last line of the user menu names the release («z77 · 2.7.0», with later commits «2.7.0 + 3 Änderungen»)
+  instead of the commit, which stays in the tooltip. A project that takes z77 from Packagist sees its version there too, not «Entwicklung».
+
 ## [2.7.0] — 2026-12-15
 
 A new installation is a demo until somebody takes the flag out.
