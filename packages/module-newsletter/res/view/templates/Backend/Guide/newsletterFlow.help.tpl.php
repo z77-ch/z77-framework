@@ -19,7 +19,7 @@
 <p>Reiter «Empfänger»: die Quelle (Abonnenten oder eine Quelle des Projekts) und ihre Felder. Die Liste darunter zeigt, wer die Mail bekäme. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter; einzelne Empfänger lassen sich mit ihrem Kästchen ausschliessen, alle auf einmal mit «Alle auswählen» im Kopf der Liste.</p>
 
 <h4>4. Senden oder planen</h4>
-<p><strong>Senden …</strong> prüft alles und zeigt die Zahl, die Dauer, Warnungen und Fehler. Grün «448 E-Mails senden» sendet sofort; «Am …» mit Datum und Zeit plant. Hinaus gehen die Mails im Hintergrund, im Tempo des Postausgangs (z. B. 10 pro Minute). Auf einem Testserver gehen alle Mails an eine Testadresse («Testversand»).</p>
+<p><strong>Senden …</strong> prüft alles und zeigt die Zahl, die Dauer, Warnungen und Fehler. Grün «448 E-Mails senden» sendet zur Zeit im Feld «Senden am» (vorgeschlagen: in 5 Minuten); «Sofort senden» wartet nicht. Hinaus gehen die Mails im Hintergrund, im Tempo des Postausgangs (z. B. 10 pro Minute). Auf einem Testserver gehen alle Mails an eine Testadresse («Testversand»).</p>
 
 <h4>5. Den Versand verfolgen</h4>
 <p>Reiter «Versand»: die Statuskarte (wird versendet x von n, noch etwa N Minuten) und alle Empfänger mit Stand. Fehlgeschlagene: <strong>erneut senden</strong>, <strong>an andere Adresse senden</strong> oder <strong>Adresse sperren</strong>. <strong>Versand abbrechen …</strong> hält an, <strong>Versand fortsetzen</strong> schickt den Rest später. Das Dashboard meldet Newsletter mit fehlgeschlagenen Empfängern und einen Versand, der nicht läuft.</p>

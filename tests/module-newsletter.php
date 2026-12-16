@@ -3448,17 +3448,17 @@ $useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
 $host = $nlHost(['sending' => ['setup' => new MailSetup(false, 'x@example.ch')]]);
 $host->sendAction();
 $blockedHtml = $render('send', $host->context);
-check('Y15 «Senden …» with a blocking error (mail not configured): «Senden nicht möglich (n)», no send button, no «planen»',
-    $host->context['check']->blocks() && str_contains($blockedHtml, 'Senden nicht möglich') && !str_contains($blockedHtml, 'E-Mails senden') && !str_contains($blockedHtml, 'planen'));
+check('Y15 «Senden …» with a blocking error (mail not configured): «Senden nicht möglich (n)», no send button, no «Sofort senden»',
+    $host->context['check']->blocks() && str_contains($blockedHtml, 'Senden nicht möglich') && !str_contains($blockedHtml, 'E-Mails senden') && !str_contains($blockedHtml, 'Sofort senden'));
 $useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
 $host = $nlHost();
 $host->sendAction();
 $sendHtml = $render('send', $host->context);
-check('Y16 «Senden …» ready: the button names the count (green), the duration from the outbox pace, Betreff, Empfänger with the parameters in words, the fact line «Art: …» (no tick, Q8), warnings shown only, «Später senden» filled with now + 5 minutes; the form\'s FIRST submit button is the hidden «planen» — Enter never sends at once',
+check('Y16 «Senden …» ready: the button names the count (green), the duration from the outbox pace, Betreff, Empfänger with the parameters in words, the fact line «Art: …» (no tick, Q8), warnings shown only, «Senden am» filled with now + 5 minutes; the green button sends at THAT time (`when=at`) and is the form\'s FIRST submit button — Enter never sends at once; «Sofort senden» is its own button',
     !$host->context['check']->blocks() && str_contains($sendHtml, '3 E-Mails senden') && str_contains($sendHtml, 'be-btn--confirm') && str_contains($sendHtml, 'Dauer etwa 1 Minute')
-    && str_contains($sendHtml, 'Frisch für {vorname}') && str_contains($sendHtml, 'Gruppe: VIP') && str_contains($sendHtml, '3 E-Mails planen') && str_contains($sendHtml, 'name="when" value="now"')
+    && str_contains($sendHtml, 'Frisch für {vorname}') && str_contains($sendHtml, 'Gruppe: VIP') && preg_match('/name="when" value="now"[^>]*>Sofort senden</', $sendHtml) === 1 && substr_count($sendHtml, 'name="when"') === 2
     && abs((new DateTimeImmutable($host->context['at']))->getTimestamp() - time() - 300) <= 90 && str_contains($sendHtml, 'name="at" value="' . $host->context['at'] . '"')
-    && preg_match('/<button type="submit"[^>]*>/', $sendHtml, $firstSubmit) === 1 && str_contains($firstSubmit[0], 'value="at"') && str_contains($firstSubmit[0], ' hidden ')
+    && preg_match('/<button type="submit"[^>]*>/', $sendHtml, $firstSubmit) === 1 && str_contains($firstSubmit[0], 'value="at"') && str_contains($firstSubmit[0], 'be-btn--confirm') && !str_contains($firstSubmit[0], ' hidden ')
     && preg_match('/data-nl-basis><span class="be-list__cell--muted">Art:<\/span> Werbung mit Einwilligung</', $sendHtml) === 1 && !str_contains($sendHtml, 'type="checkbox"'),
     mb_substr(strip_tags($sendHtml), 0, 400));
 check('Y16a «Senden als» in the send dialog (NEWSLETTER-SENDER-001 — the debtor documents\' shared picker): the user\'s identities «Name <email>» by index, the FIRST preselected, inside the one form (both buttons post it); the explanation is the help\'s field section, not a hint on the screen',
@@ -3466,7 +3466,7 @@ check('Y16a «Senden als» in the send dialog (NEWSLETTER-SENDER-001 — the deb
     && str_contains($sendHtml, '<option value="0" selected>Rita Redaktor &lt;rita@muster.ch&gt;</option>') && str_contains($sendHtml, '<option value="1">Newsletter-Team &lt;team@muster.ch&gt;</option>')
     && strpos($sendHtml, 'data-sender-identity') < (int) strpos($sendHtml, '</form>') && preg_match('~<section data-help-field="sender">.*?Senden als.*?Anzeigenamen.*?Mail-Kontos.*?Testmail.*?</section>~s', (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php')) === 1,
     mb_substr($sendHtml, (int) strpos($sendHtml, 'data-sender-identity') - 40, 400));
-// A user WITHOUT an identity: the hint, no button (neither «senden» nor «planen»); his POST is refused — nothing frozen, nothing planned.
+// A user WITHOUT an identity: the hint, no button (neither the green one nor «Sofort senden»); his POST is refused — nothing frozen, nothing planned.
 $useRequest(['id' => (string) $lid, '_origin' => 'window:4']);
 $host = $nlHost(['user' => new \Z77\Shared\Entities\BackendUser(['username' => 'ohne'])]);
 $host->sendAction();
@@ -3478,8 +3478,8 @@ $noIdErrors = $host->context['errors'] ?? [];
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i')]);
 $host = $nlHost(['user' => null]);
 $noUserPlan = $host->sendAction();
-check('Y16b a user WITHOUT a sender identity (or none logged in): the dialog shows «Erfasse zuerst eine E-Mail an deinem User.», no «E-Mails senden», no «planen»; the POST «Jetzt» and «planen» are refused on the server — the newsletter stays a draft, no recipient frozen, no sender stored',
-    str_contains($noIdHtml, 'data-sender-missing') && str_contains($noIdHtml, SenderIdentities::MISSING) && !str_contains($noIdHtml, 'E-Mails senden') && !str_contains($noIdHtml, 'planen')
+check('Y16b a user WITHOUT a sender identity (or none logged in): the dialog shows «Erfasse zuerst eine E-Mail an deinem User.», no «E-Mails senden», no «Sofort senden»; the POST of either button is refused on the server — the newsletter stays a draft, no recipient frozen, no sender stored',
+    str_contains($noIdHtml, 'data-sender-missing') && str_contains($noIdHtml, SenderIdentities::MISSING) && !str_contains($noIdHtml, 'E-Mails senden') && !str_contains($noIdHtml, 'Sofort senden')
     && $noIdPost instanceof \Z77\Core\Http\Response\HtmlResponse && in_array(SenderIdentities::MISSING, $noIdErrors, true)
     && $noUserPlan instanceof \Z77\Core\Http\Response\HtmlResponse && in_array(SenderIdentities::MISSING, $host->context['errors'] ?? [], true)
     && $nlRow($lid)['state'] === 'draft' && $rowsOf($lid) === [] && $nlRow($lid)['sender_name'] === '',
@@ -3502,6 +3502,16 @@ $host = $nlHost();
 $past = $host->sendAction();
 $pastErrors = $host->context['errors'];
 $pastAt     = $host->context['at'];
+// An empty (or half-filled — the browser posts '') time, and a POST that names no button: refused, never a send at once.
+$emptyAt = [];
+foreach ([['when' => 'at', 'at' => ''], ['at' => '']] as $emptyPost) {
+    $useRequest(['id' => (string) $lid], $emptyPost + ['_origin' => 'window:4', 'sender' => '0']);
+    $host = $nlHost();
+    $host->sendAction();
+    $emptyAt[] = [$host->context['errors'] ?? [], $nlRow($lid)['state'], count($rowsOf($lid))];
+}
+check('Y16d an empty time, and a POST without a button, are refused («Datum und Zeit für die Planung fehlen.») — never read as «now»: still a draft, nobody frozen',
+    $emptyAt === array_fill(0, 2, [['Datum und Zeit für die Planung fehlen.'], 'draft', 0]), json_encode($emptyAt, JSON_UNESCAPED_UNICODE));
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => (new DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i'), 'sender' => '1']);
 $planHost = $nlHost();
 $planned  = $planHost->sendAction();
@@ -3536,7 +3546,7 @@ $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 
 $host    = $nlHost();
 $sentNow = $host->sendAction();
 $sending = $entity($lid);
-check('Y18 «3 E-Mails senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
+check('Y18 «Sofort senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
     $sending->getState() === 'sending' && count($rowsOf($lid)) === 4 && $acts($sentNow) === ['close-window', 'refresh-window', 'refresh-region']
     && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'versendet — 3 Empfänger, zu finden im Reiter «Geplant / Versand»'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
 check('Y18a «Senden als» of THIS click stored with the freeze (the identity chosen at the earlier «planen» replaced): name, address, the user id',

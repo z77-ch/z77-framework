@@ -76,7 +76,7 @@ use Z77\Core\DI,
  */
 trait NewsletterControllerTrait
 {
-    /** «Später senden» in the send dialog: how far ahead of now its field is filled. */
+    /** «Senden am» in the send dialog: how far ahead of now its field is filled. */
     private const SEND_PROPOSAL = '+5 minutes';
 
     private ?NewsletterSending $newsletterSendingService = null;
@@ -645,7 +645,10 @@ trait NewsletterControllerTrait
      * `SenderIdentities::choose()` and stored with the send; a user without one gets no button and
      * his POST is refused. The From address stays the account's.
      *
-     * «Später senden» is filled with now + {@see SEND_PROPOSAL} (the server's clock, owner
+     * The green button posts `when=at` (the time in «Senden am»), «Sofort senden» `when=now`; a
+     * POST that names neither is read as `at` — a send at once is always said (owner 2026-12-16).
+     *
+     * «Senden am» is filled with now + {@see SEND_PROPOSAL} (the server's clock, owner
      * 2026-12-16); a time that has passed by the click is refused and the field proposes anew.
      */
     #[Csrf]
@@ -663,14 +666,14 @@ trait NewsletterControllerTrait
         $at      = $propose();
         if ($request->isPost()) {
             $post   = $request->getPostParameters();
-            $when   = (string) ($post['when'] ?? 'now');
+            $when   = (string) ($post['when'] ?? 'at');
             $at     = trim((string) ($post['at'] ?? ''));
             $time   = null;
             $sender = $senders->choose($post[SenderIdentities::FIELD] ?? null);
             if ($sender === null) {
                 $errors[] = self::newsletterSenderRefusal($senders);
             }
-            if ($when === 'at') {
+            if ($when !== 'now') {
                 $time = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $at) ?: null;
                 if ($time === null) {
                     $errors[] = 'Datum und Zeit für die Planung fehlen.';

@@ -5,8 +5,11 @@
  * (`SendCheck`); the click checks AGAIN on the server.
  *
  *   - the button names the count and is green (here is written): «448 E-Mails senden»;
- *   - Enter never sends at once: the form's FIRST submit button is a hidden «planen» (the browser
- *     takes the first one), so Enter in a field plans at most (owner 2026-12-16);
+ *   - ONE time, one green button (owner 2026-12-16): it sends at the time in «Senden am» (POST
+ *     `when=at`) — a time in the field is never ignored. An empty or half-filled field is refused,
+ *     never read as «now» (the browser posts both as '');
+ *   - «Sofort senden» is its own, secondary button (`when=now`) under the field. The green one is the
+ *     form's FIRST submit button, so Enter in a field never sends at once;
  *   - «Testbetrieb: alle Mails gehen an …» on a non-production door — the newsletter is a
  *     «Testversand» then;
  *   - «Senden nicht möglich (n)» — the blocking errors; no button then;
@@ -15,9 +18,9 @@
  *     Art (the fact line of newsletter-sources-bauplan Q8 — shown, not ticked off);
  *   - «Senden als» (NEWSLETTER-SENDER-001 — the shared `partials/senderIdentityField`, as the debtor
  *     documents): the user's identities, the first preselected; none → the hint and NO button
- *     (neither «senden» nor «planen»), the POST refuses as well;
- *   - «Später senden»: date and time — now + 5 minutes is filled in —, «… planen» — the recipients are computed again at that time,
- *     the ones excluded by hand stay out.
+ *     (neither the green one nor «Sofort senden»), the POST refuses as well;
+ *   - «Senden am»: date and time, now + 5 minutes is filled in — the recipients are computed again
+ *     at that time, the ones excluded by hand stay out.
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var \Z77\Module\Newsletter\Mail\CheckResult $check
@@ -49,11 +52,10 @@ $mails    = $n === 1 ? '1 E-Mail' : $n . ' E-Mails';
     <form method="post" action="<?= e($actionBase . '/send?id=' . $id) ?>" class="be-list__section" autocomplete="off" novalidate>
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
-        <?php if ($canSend): ?><button type="submit" name="when" value="at" hidden tabindex="-1" aria-hidden="true" data-nl-enter></button><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'      => $canSend ? $mails . ' senden' : '',
             'kind'        => 'confirm',
-            'submitAttrs' => ['name' => 'when', 'value' => 'now'],
+            'submitAttrs' => ['name' => 'when', 'value' => 'at'],
             'cancel'      => $window ? '' : 'Zurück',
             'cancelHref'  => $window ? '' : $actionBase . '/edit?id=' . $id,
         ], 'Z77\\Shared') ?>
@@ -85,12 +87,12 @@ $mails    = $n === 1 ? '1 E-Mail' : $n . ' E-Mails';
         <?= $this->partial('partials/senderIdentityField', $senders, 'Z77\\Shared') ?>
 
         <?php if ($canSend): ?>
-        <div class="be-form__section">Später senden</div>
+        <div class="be-form__section">Wann senden</div>
         <div class="be-form__field" data-z77-field-wrapper data-help-key="at">
-            <label for="nl-send-<?= $id ?>-at">Am</label>
+            <label for="nl-send-<?= $id ?>-at">Senden am</label>
             <input type="datetime-local" id="nl-send-<?= $id ?>-at" name="at" value="<?= e($at) ?>">
         </div>
-        <div style="margin-top:var(--space-4)"><button type="submit" class="be-btn be-btn--ghost" name="when" value="at"><?= e($mails) ?> planen</button></div>
+        <div style="margin-top:var(--space-4)"><button type="submit" class="be-btn be-btn--ghost" name="when" value="now" title="Ohne die Zeit im Feld — der Versand beginnt gleich">Sofort senden</button></div>
         <?php endif; ?>
     </form>
 </div>
