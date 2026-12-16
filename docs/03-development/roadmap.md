@@ -44,6 +44,7 @@ lived elsewhere and is recorded here so the start is not lost (owner 2026-11-20)
 | 2026-12-15 | 2.6.0 — Service › Logs (owner): download the files in `logs/`, SUPER_USER only, without the raw statistics ([backend.md](../topics/backend.md) `LogFileController`); the upload hint no longer reads 20 MB as 2 MB. Four harnesses green. |
 | 2026-12-15 | 2.7.0 — demo installation (owner): `isDemo` in systemConfig, seeded true, missing = real ([bootstrap.md](../topics/bootstrap.md)); every PDF stamped «Demo» over its content ([pdf.md](../topics/pdf.md)), the QR-bill with a sample IBAN ([debtor.md](../topics/debtor.md)), «Demo» in the top bar. pdf 71/0, fresh-install-setup 25/0, module-debtor 835/0. |
 | 2026-12-16 | 2.7.1 — the user menu names the release instead of the commit (owner): from the git tag in the deploy stamp, on a Packagist project from Composer ([packaging.md](../topics/packaging.md) `## build stamp`). Checked with throwaway data, no harness run. |
+| 2026-12-16 | 2.8.0 — newsletter (owner): column «Versand», the window opens on «Versand» after planning or sending, the send window proposes now + 5 minutes and Enter never sends at once; «Briefanrede» per subscriber with `{briefanrede}` and the CSV column, migration `Version20261216120000` ([newsletter.md](../topics/newsletter.md)). module-newsletter 370/0, module-newsletter-subscribers 87/0, module-mailing 162/0. |
 
 ## Open items — prioritized list
 

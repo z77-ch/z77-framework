@@ -14,6 +14,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.8.0] — 2026-12-16
+
+A newsletter shows when it goes out and where it is found; a subscriber has a Briefanrede.
 **Upgrading from 2.7.1:** a migration (module-newsletter, one new column): `vendor/bin/z77-db migrate`.
 
 ### Added
