@@ -14,6 +14,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Docs
+
+- **README:** installing straight on a server over SSH, without PHP or Composer on the PC — what to watch for.
+
 ## [2.7.1] — 2026-12-16
 
 The backend says which release is running.

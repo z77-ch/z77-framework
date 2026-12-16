@@ -142,6 +142,26 @@ seeds a runnable starter site.
 [z77-ch/z77-skeleton](https://github.com/z77-ch/z77-skeleton) → **Use this template** →
 clone your new repo → `composer install` → `composer dev`.
 
+**Straight on a server, nothing installed on your PC?** Over SSH the same
+`composer create-project z77/skeleton my-project` works on the host (PHP 8.2+ and Composer
+there). A download of this repository is not installable — it holds the packages, not a
+project. What to watch for:
+
+- **Document root** — point the domain at `my-project/public`, never at the project folder
+  (`config/` and `data/` lie beside it).
+- **HTTPS** — the shipped `public/.htaccess` redirects to it, so the domain needs a
+  certificate. It is written for Apache / LiteSpeed; nginx needs the same rewrites in its own
+  configuration.
+- **Debug mode off** — the skeleton starts with it on. Set `"debug": false` in
+  `composer.json` (`extra.core-bootstrap`) and run `composer install` again.
+- **`canonicalBaseUrl`** — set it in `config/client/systemConfig.inc.php`
+  (`https://your-domain`); until then the website pages answer with an error 500.
+- **First admin** — the installer asks for the password. If it could not ask, open
+  `/backend/system/setup/setup` and enter the code from `data/framework/auth/SETUP_TOKEN`.
+
+For a site that stays and gets updates, use the release layout instead:
+[new-project-manual.md](docs/01-handbook/new-project-manual.md).
+
 You write your project in `override/z77/…`; the framework packages stay untouched in
 `vendor/`. Add your first page by following
 [docs/01-handbook/create-page.md](docs/01-handbook/create-page.md).
