@@ -3184,7 +3184,7 @@ $hostConfig = (string) file_get_contents($root . '/packages/module-backend/src/U
 $backendCfg = require $root . '/packages/module-backend/src/App/Config/backendConfig.inc.php';
 $seed       = json_decode((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), true);
 $seedByKey  = array_column($seed, null, 'key');
-check('Y1 the mount (ADR-018): a thin host guarded by trait_exists, its layout config one line, group `newsletter` in the backend with BOTH screens EDITOR (ADR-062 decision 9); the menu area «Newsletter» after «Kontakte» with «Newsletter» and «Abonnenten»',
+check('Y1 the mount (ADR-018): a thin host guarded by trait_exists, its layout config one line, group `newsletter` in the backend with BOTH screens EDITOR (ADR-062 decision 9); the menu area «Newsletter» after «Kontakte» with «Newsletter» and «Marketing-Datensätze»',
     str_contains($hostFile, 'if (trait_exists(NewsletterControllerTrait::class))') && str_contains($hostFile, 'use NewsletterControllerTrait;') && str_contains($hostFile, 'extends BackendAbstractController')
     && str_contains($hostConfig, 'NewsletterLayout::config()')
     && ($backendCfg['groupDefaults']['newsletter'] ?? '') === 'newsletter'
@@ -3192,7 +3192,7 @@ check('Y1 the mount (ADR-018): a thin host guarded by trait_exists, its layout c
     && ($backendCfg['controllers']['newsletter']['NewsletterSubscribersController']['controllerRole'] ?? '') === AuthRole::EDITOR
     && ($seedByKey['newsletter']['slot'] ?? '') === 'backend-main' && ($seedByKey['newsletter']['sort_key'] ?? null) === 3
     && ($seedByKey['newsletter-liste']['controller'] ?? '') === 'newsletter' && ($seedByKey['newsletter-liste']['parent_key'] ?? '') === 'newsletter'
-    && ($seedByKey['newsletter-subscribers']['controller'] ?? '') === 'newsletter-subscribers' && ($seedByKey['newsletter-subscribers']['group'] ?? '') === 'newsletter'
+    && ($seedByKey['newsletter-subscribers']['name'] ?? '') === 'Marketing-Datensätze' && ($seedByKey['newsletter-subscribers']['controller'] ?? '') === 'newsletter-subscribers' && ($seedByKey['newsletter-subscribers']['group'] ?? '') === 'newsletter'
     && \Z77\Module\Newsletter\Ui\NewsletterLayout::config()['levelElements']['body']['main'][0]['path'] === 'Backend/NewsletterController');
 
 // F-17 — additive to contract v1.
@@ -5079,8 +5079,9 @@ check('MR3 the first recipient list (DraftMails::create(), any source) gives EVE
         ['team@gamma.example', 'Gamma GmbH', '', 'de', '', 'never_asked', 'marketing:contacts'],
     ], json_encode($mrFirst, JSON_UNESCAPED_UNICODE));
 $mrRepo = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
-check('MR4 nobody sees them: the source «Abonnenten» and the list Newsletter › Abonnenten stay empty, the list «Kontakte» is the same as without records; answer() says never asked',
-    DraftMails::create()->candidates($mrDraft('subscribers')) === [] && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch()) === 0
+check('MR4 no mail reaches them by it: the source «Abonnenten» stays empty, the list «Kontakte» is the same as without records; Newsletter › Marketing-Datensätze shows every one of them as never asked; answer() says the same',
+    DraftMails::create()->candidates($mrDraft('subscribers')) === [] && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch()) === count($mrFirst)
+    && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch(answer: 'never_asked')) === count($mrFirst)
     && $mrContactList == $mrPlain && count($mrPlain) > 5 && MarketingRecords::create()->answer('carl@kontakt.example') === MarketingRecords::NEVER_ASKED);
 
 $mrBefore = $mrAll();

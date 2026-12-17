@@ -1,6 +1,7 @@
 <?php
 namespace Z77\Module\Newsletter\Ui\Subscribers;
 
+use Z77\Module\Newsletter\Marketing\MarketingLists;
 use Z77\Module\Newsletter\Repositories\SubscriberSearch;
 use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ListDefinition;
@@ -8,16 +9,19 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * Newsletter › Abonnenten as a standard list (listing.md; board `NewsletterAbonnenten`, owner
- * 2026-12-04): one row per ACTIVE subscriber. Columns: the state icon (opens the subscriber as a
- * window) · ⋮ (the row's context menu) · E-Mail · Name · Briefanrede · Sprache · Status · Einwilligung — Quelle ·
- * Zeit. Four of them searched in the database; the status strictly parsed («aktiv»,
- * «unzustellbar», «abgemeldet» — a beginning is enough). E-Mail A–Z first, 50 per page.
+ * Newsletter › Marketing-Datensätze as a standard list (listing.md; board `MarketingDatensaetze`, owner
+ * 2026-12-17): one row per marketing record, whatever it answered. Columns: ⋮ (the row's context menu) ·
+ * E-Mail · Name · Sprache · Werbung (the answer) · Herkunft · Zeitpunkt — of the answer, yes and no alike,
+ * empty for a record never asked. E-Mail, Name and Herkunft are searched in the database, the origin as it
+ * is shown. E-Mail A–Z first, 50 per page.
  *
- * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09):
- * «E-Mail» identifies the subscriber — FIXED; the state icon and ⋮ are leading cells. «Name»,
- * «Briefanrede» (`letter`), «Sprache» (`language`), «Status» and «Einwilligung» are choosable. The list action renders with
- * `ColumnChoice::apply(definition())`; this method stays pure.
+ * One toolbar filter (table rule 6), the list extra `answer`: «Alle» ('') · «ja» · «nein» · «nie gefragt».
+ *
+ * The column chooser «Spalten» (table rule 7): «E-Mail» is the record — FIXED; ⋮ is a leading cell. Off by
+ * default: «Briefanrede» (`letter`), «Periodizität» (`periodicity`), «Interessen» (`interests`) — the last
+ * two only where the project defines such a list, which is why the definition takes the lists; without them
+ * ({@see definition()} for the id and the region alone) they are left out. The list action renders with
+ * `ColumnChoice::apply(definition($lists))`; this method stays pure.
  */
 final class SubscriberListing
 {
@@ -25,55 +29,73 @@ final class SubscriberListing
 
     public const LIMIT = 50;
 
-    /** The status in words — PRESENTATION ONLY; the keys are {@see SubscriberSearch::STATUSES}. */
-    public const STATUS_LABELS = [
-        SubscriberSearch::STATUS_ACTIVE        => 'aktiv',
-        SubscriberSearch::STATUS_UNDELIVERABLE => 'unzustellbar',
-        SubscriberSearch::STATUS_UNSUBSCRIBED  => 'abgemeldet',
+    /** The answer in words — PRESENTATION ONLY; the keys are {@see SubscriberSearch::ANSWERS}. */
+    public const ANSWER_LABELS = [
+        SubscriberSearch::YES         => 'ja',
+        SubscriberSearch::NO          => 'nein',
+        SubscriberSearch::NEVER_ASKED => 'nie gefragt',
     ];
 
-    public static function definition(): ListDefinition
+    /** The answer's badge (css-backend.md, the status signs). */
+    public const ANSWER_BADGES = [
+        SubscriberSearch::YES         => 'badge--success',
+        SubscriberSearch::NO          => 'badge--cancelled',
+        SubscriberSearch::NEVER_ASKED => 'badge--muted',
+    ];
+
+    /** @var array<string, string> the filter «Werbung ▾»: value → label, the first is the default */
+    public const ANSWER_FILTER = ['' => 'Alle'] + self::ANSWER_LABELS;
+
+    /** What stands for a stored key its project list no longer holds. */
+    public const GONE = '— nicht mehr vorhanden —';
+
+    public static function definition(?MarketingLists $lists = null): ListDefinition
     {
-        return new ListDefinition(self::ID, [
-            Column::slot('Abonnent öffnen'),
+        $columns = [
             Column::slot('Aktionen', '1.6rem'),
-            Column::search('f_email', 'E-Mail', 'minmax(12rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
-            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text()),
-            Column::plain('Briefanrede', 'minmax(8rem, 1fr)', priority: '3', id: 'letter'),
-            Column::plain('Sprache', '4.5rem', priority: '2', id: 'language'),
-            Column::search('f_status', 'Status', '8.5rem', null, self::statusParser()),
-            Column::search('f_consent', 'Einwilligung — Quelle · Zeit', 'minmax(12rem, 1.5fr)', 'consent', Parsers::text(), priority: '3', descendingFirst: true),
-        ], 'email', self::LIMIT);
+            Column::search('f_email', 'E-Mail', 'minmax(12rem, 1fr)', 'email', Parsers::text(), fixed: true),
+            Column::search('f_name', 'Name', 'minmax(8rem, .75fr)', 'name', Parsers::text(), priority: '2'),   // a phone shows address and answer
+            Column::plain('Briefanrede', 'minmax(8rem, .75fr)', priority: '3', id: 'letter', offByDefault: true),
+            Column::plain('Sprache', '5.2rem', priority: '2', id: 'language'),
+            Column::plain('Werbung', '11.5rem', id: 'advertising'),
+            Column::search('f_origin', 'Herkunft', 'minmax(12rem, 1.45fr)', 'origin', Parsers::text(), priority: '3'),
+            Column::plain('Zeitpunkt', '9.5rem', 'at', priority: '3', descendingFirst: true, id: 'at'),
+        ];
+        if ($lists !== null && $lists->periodicities() !== []) {
+            $columns[] = Column::plain('Periodizität', '8.5rem', priority: '3', id: 'periodicity', offByDefault: true);
+        }
+        if ($lists !== null && $lists->interests() !== []) {
+            $columns[] = Column::plain('Interessen', 'minmax(8rem, 1fr)', priority: '3', id: 'interests', offByDefault: true);
+        }
+
+        return new ListDefinition(self::ID, $columns, 'email', self::LIMIT, ['answer' => array_map(strval(...), array_keys(self::ANSWER_FILTER))]);
     }
 
     /** What the repository is asked for. */
     public static function search(ListState $state): SubscriberSearch
     {
+        $answer = $state->extra('answer');
+
         return new SubscriberSearch(
             $state->parsed('f_email'),
             $state->parsed('f_name'),
-            $state->parsed('f_status'),
-            $state->parsed('f_consent'),
+            $answer === '' ? null : $answer,
+            $state->parsed('f_origin'),
             $state->sort,
             $state->descending,
         );
     }
 
-    /** The status word as typed → its key; null = not a status (the field is marked invalid, the list not narrowed). */
-    public static function statusParser(): \Closure
+    /**
+     * Stored keys → the project's labels, in the order of its list; a key the list no longer holds last.
+     *
+     * @param list<string> $keys
+     * @param array<string, string> $list key => label
+     */
+    public static function labels(array $keys, array $list): string
     {
-        return static function (string $value): ?string {
-            $typed = mb_strtolower(trim($value));
-            if ($typed === '') {
-                return null;
-            }
-            foreach (self::STATUS_LABELS as $key => $label) {
-                if (str_starts_with($label, $typed)) {
-                    return $key;
-                }
-            }
+        $known = array_intersect_key($list, array_flip($keys));
 
-            return null;
-        };
+        return implode(', ', [...array_values($known), ...array_fill(0, count($keys) - count($known), self::GONE)]);
     }
 }

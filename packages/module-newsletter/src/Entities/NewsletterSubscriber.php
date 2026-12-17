@@ -12,8 +12,8 @@ use Z77\Shared\Attributes\Entity;
  * was only the subscriber list). `state` is the person's answer to advertising:
  *
  *   - `active` — yes. `consent_source` and `consent_at` record where and when it was given (S5:
- *     paste / CSV import asks for both). Only these rows are on Newsletter › Abonnenten and in the
- *     built-in source `subscribers` ({@see \Z77\Module\Newsletter\Source\SubscriberSource});
+ *     paste / CSV import asks for both). Only these rows are in the built-in source `subscribers`
+ *     ({@see \Z77\Module\Newsletter\Source\SubscriberSource});
  *   - `unsubscribed` — no. `refused_source` and `unsubscribed_at` record where and when ('' = a «no»
  *     whose origin was not recorded). A «no» also writes a suppression row (ADR-062 decision 13);
  *     every «no» goes through {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::refuse()};
@@ -21,11 +21,12 @@ use Z77\Shared\Attributes\Entity;
  *     {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::reconcile()} only, for the addresses
  *     the providers list (every active contact); `created_by` is then `marketing:<provider key>`.
  *
+ * All of them are on Newsletter › Marketing-Datensätze.
  * The record keeps the last yes AND the last no; there is no history.
  * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
  * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
- * `first_name` is the contact's, copied when the record was created; nothing reads it yet (ADR-063
- * decision 13: `{vorname}`).
+ * `name` is the full name, `first_name` the first name alone — the contact's, copied when the record was
+ * created, or as typed; only the screen reads it (ADR-063 decision 13: `{vorname}`).
  * `periodicity`, the dates ({@see NewsletterSubscriberDate}) and the interests
  * ({@see NewsletterSubscriberInterest}) are the project's fields: stored, never evaluated here, written
  * by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::setFields()} only.
@@ -134,21 +135,52 @@ class NewsletterSubscriber
     }
 
     /**
-     * The operator's edit (Newsletter › Abonnenten, stage 5): name, language and Briefanrede (null = as it is). The address and
-     * the consent are the record of WHO agreed WHERE and WHEN — they never change; a new address
-     * is a new subscriber with its own consent. `updated_at` moves only when something changed.
+     * The operator's edit (Newsletter › Marketing-Datensätze): full name, language, Briefanrede and first
+     * name (null = as it is). The address and the answer are the record of WHO answered WHERE and WHEN —
+     * they never change here. `updated_at` moves only when something changed.
      */
-    public function change(string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null): void
+    public function change(string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null, ?string $firstName = null): void
     {
         $name     = mb_substr(trim($name), 0, self::NAME_LENGTH);
         $language = mb_substr($language, 0, self::LANGUAGE_LENGTH);
         $letter   = $letterSalutation === null ? $this->letterSalutation : mb_substr(trim($letterSalutation), 0, self::LETTER_LENGTH);
-        if ($name !== $this->name || $language !== $this->language || $letter !== $this->letterSalutation) {
+        $first    = $firstName === null ? $this->firstName : mb_substr(trim($firstName), 0, self::NAME_LENGTH);
+        if ($name !== $this->name || $language !== $this->language || $letter !== $this->letterSalutation || $first !== $this->firstName) {
             $this->name             = $name;
             $this->language         = $language;
             $this->letterSalutation = $letter;
+            $this->firstName        = $first;
             $this->updatedAt        = $now;
         }
+    }
+
+    /**
+     * The full name of the two fields «Vorname» and «Name». A name that already holds the first name
+     * («Muster Anna», «Anna Muster») is the full name as it is.
+     */
+    public static function fullName(string $firstName, string $name): string
+    {
+        $first = trim($firstName);
+        $name  = trim($name);
+        if ($first === '' || $name === '') {
+            return $first . $name;
+        }
+
+        return $name !== $first && str_contains(' ' . $name . ' ', ' ' . $first . ' ') ? $name : $first . ' ' . $name;
+    }
+
+    /** The name beside the first name: the full name without the first name in front of it, else the full name. */
+    public function getNameAfterFirst(): string
+    {
+        if ($this->firstName === '') {
+            return $this->name;
+        }
+
+        return match (true) {
+            $this->name === $this->firstName                        => '',
+            str_starts_with($this->name, $this->firstName . ' ')    => ltrim(substr($this->name, strlen($this->firstName))),
+            default                                                 => $this->name,
+        };
     }
 
     public function getId(): ?int { return $this->id; }

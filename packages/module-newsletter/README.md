@@ -24,7 +24,8 @@ button and the RFC 8058 one-click of `List-Unsubscribe` — it unsubscribes only
 `List-Unsubscribe=One-Click`, else 400) —, and
 `Newsletters::resolveToken()` / `find()` / `recipients()`. **Stage 5:** the backend screens —
 Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, test mail and send
-dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
+dialogs) and Newsletter › Marketing-Datensätze (every address with its answer to advertising, Sperrliste,
+paste / CSV import), a dashboard entry, and
 for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
 **The advertising page** (ADR-063 decision 17, 2026-12-17): `GET /mail-einstellungen/<token>` and its POST

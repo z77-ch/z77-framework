@@ -15,26 +15,31 @@ use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
- * The operator's steps on Newsletter › Abonnenten (ADR-062 S5, board `NewsletterAbonnenten`), one
- * place for the rules the screen and its harness rely on:
+ * The operator's steps on Newsletter › Marketing-Datensätze (ADR-062 S5, ADR-063; board
+ * `MarketingDatensaetze`), one place for the rules the screen and its harness rely on:
  *
- *   - {@see add()} «+ Abonnent»: address, name, language, Briefanrede, consent source (required) and time (the
- *     operator's, else now), written through {@see MarketingRecords::recordConsent()}: a contact's record that was
- *     never asked becomes the subscriber. An address that is a subscriber already, or on the suppression list,
- *     is REFUSED with the reason: an unsubscribe is taken back only by the recipient himself (a new
- *     sign-up, later — double opt-in, S5 second half), an undeliverable address first leaves the
- *     list by «Von der Sperrliste nehmen …»;
- *   - {@see change()} — name, language and Briefanrede; the address and the consent are the record and stay;
+ *   - {@see add()} «+ Datensatz»: an address with its yes — origin (required) and time (the
+ *     operator's, else now) —, the person and the project's fields, written through
+ *     {@see MarketingRecords::recordConsent()}: a record that was never asked becomes the yes, and what the
+ *     operator leaves empty it keeps. An address that has answered already or is undeliverable is REFUSED
+ *     with the reason: a «no» is taken back only by the person itself;
+ *   - {@see consent()} «Einwilligung erfassen …» — the yes of a record never asked, origin and time only;
+ *   - {@see change()} — the person and the project's fields, whatever the record answered; the address and
+ *     the answer stay;
  *   - {@see unsubscribe()} «Abmelden …» — as the recipient's own unsubscribe link does it
  *     ({@see MarketingRecords::refuse()}): the suppression row `unsubscribed` (origin `backend`)
- *     and the subscriber `unsubscribed`, in one unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
+ *     and the record `unsubscribed`, in one unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
  *     after the commit the address's mails still waiting for an advertising newsletter are
  *     withdrawn (NEWSLETTER-UNSUB-CANCEL-001);
- *   - {@see delete()} «Löschen …» — the subscriber row goes (with its consent record, its dates and interests); a
- *     suppression row of the address stays;
+ *   - {@see delete()} «Löschen …» — a record that answered goes (with its consent, its dates and interests); a
+ *     suppression row of the address stays. One never asked cannot be deleted: it exists because a
+ *     provider lists the address and would come back at once (owner 2026-12-17);
  *   - {@see release()} «Von der Sperrliste nehmen …» — only an `undeliverable` row; an address
- *     that unsubscribed (the row's flag, or its subscriber row `unsubscribed`) keeps the row as
- *     `unsubscribed` — its unsubscribe stays, also when the subscriber row was deleted.
+ *     that unsubscribed (the row's flag, or its record `unsubscribed`) keeps the row as
+ *     `unsubscribed` — its unsubscribe stays, also when the record was deleted.
+ *
+ * add(), consent(), change() and delete() run behind the writers' lock
+ * ({@see MarketingRecords::exclusively()}, NEWSLETTER-RECORD-LOCK-001) and check the record there.
  *
  * @internal the screen's service ({@see SubscribersControllerTrait})
  */
@@ -43,13 +48,18 @@ final class SubscriberList
     /** The origin of what the operator does here (the entity's vocabulary: `backend`). */
     public const ORIGIN = 'backend';
 
+    private const GONE = 'Diesen Marketing-Datensatz gibt es nicht mehr — die Liste neu laden.';
+
+    /** A record without the project's fields, as {@see MarketingRecords::fields()} gives it. */
+    private const NO_FIELDS = ['periodicity' => '', 'dates' => [], 'interests' => []];
+
     /**
      * @param list<string> $languages the installation's languages
      */
     public function __construct(
         private UnifiedEntityManager $em,
         private NewsletterListeners $listeners,
-        private MarketingRecords $records,
+        public readonly MarketingRecords $records,
         public readonly array $languages,
         public readonly string $defaultLanguage,
     ) {
@@ -69,56 +79,122 @@ final class SubscriberList
     }
 
     /**
-     * «+ Abonnent».
+     * «+ Datensatz».
      *
+     * @param string $name   the name beside the first name ({@see NewsletterSubscriber::fullName()})
+     * @param array<string, mixed>|null $fields the posted project fields ({@see fields()}); null = none. On a
+     *                       record never asked they come ON TOP of the stored ones: the operator did not see those
      * @throws SubscriberRefused a field's refusal, nothing written
      */
-    public function add(string $email, string $name, string $language, string $consentSource, ?\DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = ''): NewsletterSubscriber
+    public function add(string $email, string $name, string $language, string $consentSource, ?\DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = '', string $firstName = '', ?array $fields = null): NewsletterSubscriber
     {
         $email = mb_strtolower(trim($email));
         if (!SubscriberImport::isEmail($email)) {
             throw new SubscriberRefused($email === '' ? 'Bitte eine E-Mail-Adresse angeben.' : 'Keine gültige E-Mail-Adresse.', 'email');
         }
         $this->assertLanguage($language);
-        if (trim($consentSource) === '') {
-            throw new SubscriberRefused('Bitte angeben, wo die Einwilligung gegeben wurde.', 'consent_source');
-        }
-        if ($consentAt !== null && $consentAt > $now) {
-            throw new SubscriberRefused('Die Einwilligung kann nicht in der Zukunft liegen.', 'consent_at');
-        }
-        $refusal = $this->refusalFor($email);
-        if ($refusal !== null) {
-            throw new SubscriberRefused($refusal, 'email');
-        }
-        if (!$this->records->recordConsent($email, $name, $language, $consentSource, $consentAt ?? $now, $actor, $now, $letterSalutation)) {
+        self::assertConsent($consentSource, $consentAt, $now);
+
+        $added = $this->records->exclusively(function () use ($email, $name, $language, $consentSource, $consentAt, $actor, $now, $letterSalutation, $firstName, $fields): bool {
+            $refusal = $this->refusalFor($email);
+            if ($refusal !== null) {
+                throw new SubscriberRefused($refusal, 'email');
+            }
+            $known  = $this->subscribers()->ofEmail($email)?->getId();
+            $wanted = null;
+            if ($fields !== null) {
+                $stored = $known === null ? self::NO_FIELDS : $this->records->fields($known);
+                $given  = $this->fields($fields, self::NO_FIELDS);
+                $wanted = [
+                    'periodicity' => $given['periodicity'] !== '' ? $given['periodicity'] : $stored['periodicity'],
+                    'dates'       => $given['dates'] + $stored['dates'],
+                    'interests'   => array_values(array_unique([...$stored['interests'], ...$given['interests']])),
+                ];
+            }
+
+            return (bool) $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($email, $name, $language, $consentSource, $consentAt, $actor, $now, $letterSalutation, $firstName, $wanted): bool {
+                if (!$this->records->recordConsent($email, NewsletterSubscriber::fullName($firstName, $name), $language, $consentSource, $consentAt ?? $now, $actor, $now, $letterSalutation, $firstName)) {
+                    return false;
+                }
+                if ($wanted !== null) {
+                    $id = $this->subscribers()->ofEmail($email)?->getId() ?? throw new \LogicException("No marketing record of {$email} after its consent was recorded.");
+                    $this->records->setFields($id, $wanted['periodicity'], $wanted['dates'], $wanted['interests'], $now);
+                }
+
+                return true;
+            });
+        });
+        if (!$added) {
             // Someone answered for this address in the same moment.
-            throw new SubscriberRefused($this->refusalFor($email) ?? 'Ist schon Abonnent.', 'email');
+            throw new SubscriberRefused($this->refusalFor($email) ?? 'Hat schon geantwortet.', 'email');
         }
 
         return $this->subscribers()->ofEmail($email) ?? throw new \LogicException("No marketing record of {$email} after its consent was recorded.");
     }
 
     /**
-     * Name, language and Briefanrede of a subscriber (null = the Briefanrede stays).
+     * «Einwilligung erfassen …» — the yes of a record never asked; the person and the project's fields stay.
      *
-     * @throws SubscriberRefused unknown subscriber, an unknown language
+     * @throws SubscriberRefused unknown record, one that has answered, an undeliverable address, the origin or time — nothing written
      */
-    public function change(int $id, string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null): NewsletterSubscriber
+    public function consent(int $id, string $consentSource, ?\DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): NewsletterSubscriber
     {
-        $subscriber = $this->subscriber($id);
-        $this->assertLanguage($language);
-        $subscriber->change($name, $language, $now, $letterSalutation);
-        $this->em->persist($subscriber);
-        $this->em->flush();
+        self::assertConsent($consentSource, $consentAt, $now);
 
-        return $subscriber;
+        return $this->records->exclusively(function () use ($id, $consentSource, $consentAt, $actor, $now): NewsletterSubscriber {
+            $email   = $this->subscriber($id)->getEmail();
+            $refusal = $this->refusalFor($email);
+            if ($refusal !== null || !$this->records->recordConsent($email, '', '', $consentSource, $consentAt ?? $now, $actor, $now)) {
+                throw new SubscriberRefused($refusal ?? $this->refusalFor($email) ?? 'Hat schon geantwortet.');
+            }
+
+            return $this->subscriber($id);
+        });
+    }
+
+    /**
+     * The person and the project's fields of a record, in one unit of work.
+     *
+     * @param string $name     the name beside $firstName; the full name when $firstName is null
+     * @param string|null $letterSalutation null = stays
+     * @param string|null $firstName        null = stays
+     * @param array<string, mixed>|null $fields the posted project fields ({@see fields()}); null = stay
+     * @throws SubscriberRefused unknown record, an unknown language, a field's value — nothing written
+     */
+    public function change(int $id, string $name, string $language, \DateTimeImmutable $now, ?string $letterSalutation = null, ?string $firstName = null, ?array $fields = null): NewsletterSubscriber
+    {
+        return $this->records->exclusively(function () use ($id, $name, $language, $now, $letterSalutation, $firstName, $fields): NewsletterSubscriber {
+            $record = $this->subscriber($id);
+            if ($language !== $record->getLanguage()) {
+                $this->assertLanguage($language);   // a contact's language the website does not have stays
+            }
+            $wanted = $fields === null ? null : $this->fields($fields, $this->records->fields($id));
+
+            return $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($id, $name, $language, $now, $letterSalutation, $firstName, $wanted): NewsletterSubscriber {
+                // Takes the record's row: the unit of work's first read (MarketingRecords::setFields()).
+                if ($wanted !== null) {
+                    $this->records->setFields($id, $wanted['periodicity'], $wanted['dates'], $wanted['interests'], $now);
+                }
+                $record = $this->subscriber($id);
+                if ($firstName !== null) {
+                    // The two fields as shown: the stored name stays, however it is written.
+                    $name = trim($firstName) === $record->getFirstName() && trim($name) === $record->getNameAfterFirst()
+                        ? $record->getName()
+                        : NewsletterSubscriber::fullName($firstName, $name);
+                }
+                $record->change($name, $language, $now, $letterSalutation, $firstName);
+                $this->em->persist($record);
+
+                return $record;
+            });
+        });
     }
 
     /**
      * «Abmelden …» — idempotent.
      *
      * @return bool whether something changed (the event is announced only then)
-     * @throws SubscriberRefused unknown subscriber
+     * @throws SubscriberRefused unknown record
      */
     public function unsubscribe(int $id, \DateTimeImmutable $now): bool
     {
@@ -135,22 +211,42 @@ final class SubscriberList
      * «Löschen …».
      *
      * @return string the address deleted
-     * @throws SubscriberRefused unknown subscriber
+     * @throws SubscriberRefused unknown record, or one never asked
      */
     public function delete(int $id): string
     {
-        $subscriber = $this->subscriber($id);
-        $email      = $subscriber->getEmail();
         // No foreign keys in the module: the child rows go here. The record first — its row lock lets a
         // MarketingRecords::setFields() of the same record finish before its rows are removed.
-        $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($subscriber, $id): void {
+        return $this->records->exclusively(fn(): string => $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($id): string {
+            $subscriber = $this->subscriber($id);
+            $email      = $subscriber->getEmail();
+            if ($this->records->answer($email) === MarketingRecords::NEVER_ASKED) {
+                throw new SubscriberRefused('«' . $email . '» wurde nie gefragt — der Datensatz besteht, solange ein Kontakt die Adresse hat.');
+            }
             $this->em->remove($subscriber);
             $this->em->flush();
             $this->em->getRepository(NewsletterSubscriberDate::class)->removeOf($id);
             $this->em->getRepository(NewsletterSubscriberInterest::class)->removeOf($id);
-        });
 
-        return $email;
+            return $email;
+        }));
+    }
+
+    /**
+     * The answer the address has again after {@see delete()} — null when its record does not come back
+     * (no provider lists the address, or the providers cannot be asked now).
+     *
+     * @return string|null {@see MarketingRecords::NO} | {@see MarketingRecords::NEVER_ASKED}
+     */
+    public function answerAfterDelete(string $email): ?string
+    {
+        try {
+            $listed = $this->records->listedBy($email) !== null;
+        } catch (\Throwable) {
+            return null;   // a project's broken provider must not stop a person's data from being deleted
+        }
+
+        return !$listed ? null : ($this->suppressions()->holdsRefusal($email) ? MarketingRecords::NO : MarketingRecords::NEVER_ASKED);
     }
 
     /**
@@ -169,7 +265,7 @@ final class SubscriberList
             throw new SubscriberRefused('Diese Adresse steht nicht mehr auf der Sperrliste — die Liste neu laden.');
         }
         if ($row->getReason() !== NewsletterSuppression::REASON_UNDELIVERABLE) {
-            throw new SubscriberRefused('Eine Abmeldung nimmt nur der Empfänger selbst zurück — mit einer neuen Anmeldung.');
+            throw new SubscriberRefused('Eine Abmeldung nimmt nur die Person selbst zurück.');
         }
         $email = $row->getEmail();
         // The flag holds the recipient's «no» even when the subscriber row is gone; the subscriber's
@@ -188,23 +284,22 @@ final class SubscriberList
         return $row;
     }
 
-    /** Why an address cannot be added — null when it can. */
+    /** Why the operator cannot record a yes for the address — null when he can. */
     public function refusalFor(string $email): ?string
     {
-        $email  = mb_strtolower(trim($email));
-        $reason = $this->suppressions()->reasonsFor([$email])[$email] ?? null;
-        if ($reason === NewsletterSuppression::REASON_UNDELIVERABLE) {
-            return 'Steht als unzustellbar auf der Sperrliste — zuerst dort «Von der Sperrliste nehmen …».';
+        $email = mb_strtolower(trim($email));
+        if ($this->suppressions()->isUndeliverable($email)) {
+            return 'Steht als unzustellbar auf der Sperrliste.';
         }
-        $state = $this->subscribers()->statesOf([$email])[$email] ?? null;
-        if ($reason === NewsletterSuppression::REASON_UNSUBSCRIBED || $state === NewsletterSubscriber::STATE_UNSUBSCRIBED) {
-            return 'Hat sich abgemeldet — das nimmt nur der Empfänger selbst zurück, mit einer neuen Anmeldung.';
-        }
-        if ($state === NewsletterSubscriber::STATE_ACTIVE) {
-            return 'Ist schon Abonnent.';
+        $record = $this->subscribers()->ofEmail($email);
+        $on     = static fn(?\DateTimeImmutable $at): string => $at === null ? '' : 'am ' . $at->format('d.m.Y') . ' ';
+        if ($record?->getState() === NewsletterSubscriber::STATE_UNSUBSCRIBED || $this->suppressions()->holdsRefusal($email)) {
+            $at = $record?->getUnsubscribedAt() ?? $this->suppressions()->ofEmail($email)?->getCreatedAt();
+
+            return 'Hat ' . $on($at) . 'nein gesagt — das ändert nur die Person selbst.';
         }
 
-        return null;
+        return $record?->isActive() === true ? 'Hat ' . $on($record->getConsentAt()) . 'schon ja gesagt.' : null;
     }
 
     /**
@@ -233,7 +328,7 @@ final class SubscriberList
             $unsubscribed = $row['reason'] === NewsletterSuppression::REASON_UNSUBSCRIBED;
             if (preg_match('/^newsletter:(\d+)$/', $row['origin'], $m) === 1) {
                 $title   = isset($titles[(int) $m[1]]) ? 'Newsletter «' . $titles[(int) $m[1]] . '»' : 'Newsletter Nr. ' . $m[1];
-                $lines[] = ($unsubscribed ? 'Abmeldelink · ' : '«Adresse sperren» nach Fehlschlag · ') . $title;
+                $lines[] = ($unsubscribed ? '' : '«Adresse sperren» nach Fehlschlag · ') . $title;
             } elseif ($row['origin'] === self::ORIGIN) {
                 $lines[] = $unsubscribed ? 'Von Hand abgemeldet' : 'Von Hand gesperrt';
             } elseif ($row['origin'] === 'import') {
@@ -246,15 +341,72 @@ final class SubscriberList
         return $lines;
     }
 
+    /**
+     * The posted project fields → what {@see MarketingRecords::setFields()} takes. A list the project
+     * does not define has no field on the screen: its stored value stays. A stored key that left its list
+     * stays while it is posted unchanged.
+     *
+     * @param array<string, mixed> $posted `periodicity` string · `dates` label key => Y-m-d · `interests` list of keys
+     * @param array{periodicity: string, dates: array<string, \DateTimeImmutable>, interests: list<string>} $stored
+     * @return array{periodicity: string, dates: array<string, \DateTimeImmutable>, interests: list<string>}
+     * @throws SubscriberRefused on `periodicity`, `date_<label>` or `interests`
+     */
+    private function fields(array $posted, array $stored): array
+    {
+        $lists  = $this->records->lists();
+        $wanted = $stored;
+        if ($lists->periodicities() !== [] && is_string($posted['periodicity'] ?? null)) {
+            $key = $posted['periodicity'];
+            if ($key !== '' && $key !== $stored['periodicity'] && !isset($lists->periodicities()[$key])) {
+                throw new SubscriberRefused('Diese Periodizität gibt es nicht mehr — bitte neu wählen.', 'periodicity');
+            }
+            $wanted['periodicity'] = $key;
+        }
+        foreach ($lists->dateLabels() === [] || !is_array($posted['dates'] ?? null) ? [] : $posted['dates'] as $label => $day) {
+            $label = (string) $label;
+            if ((!isset($lists->dateLabels()[$label]) && !isset($stored['dates'][$label])) || !is_string($day)) {
+                continue;   // no field of this window
+            }
+            if (trim($day) === '') {
+                unset($wanted['dates'][$label]);
+                continue;
+            }
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', trim($day));
+            if ($date === false || $date->format('Y-m-d') !== trim($day) || trim($day) < '1000') {
+                throw new SubscriberRefused('Bitte ein Datum angeben (z. B. 17.05.1984).', 'date_' . $label);
+            }
+            if (!isset($lists->dateLabels()[$label]) && $date != $stored['dates'][$label]) {
+                throw new SubscriberRefused('Dieses Datum führt das Projekt nicht mehr — unverändert lassen oder leeren.', 'date_' . $label);
+            }
+            $wanted['dates'][$label] = $date;
+        }
+        if ($lists->interests() !== [] && is_array($posted['interests'] ?? null)) {
+            $wanted['interests'] = array_values(array_unique(array_filter($posted['interests'], is_string(...))));
+            foreach ($wanted['interests'] as $key) {
+                if (!isset($lists->interests()[$key]) && !in_array($key, $stored['interests'], true)) {
+                    throw new SubscriberRefused('Dieses Interesse gibt es nicht mehr — bitte neu wählen.', 'interests');
+                }
+            }
+        }
+
+        return $wanted;
+    }
+
     /** @throws SubscriberRefused */
     private function subscriber(int $id): NewsletterSubscriber
     {
-        $subscriber = $id > 0 ? $this->subscribers()->find($id) : null;
-        if (!$subscriber instanceof NewsletterSubscriber || !$subscriber->isActive()) {
-            throw new SubscriberRefused('Diesen Abonnenten gibt es nicht mehr — die Liste neu laden.');
-        }
+        return $this->subscribers()->ofId($id) ?? throw new SubscriberRefused(self::GONE);
+    }
 
-        return $subscriber;
+    /** @throws SubscriberRefused */
+    private static function assertConsent(string $consentSource, ?\DateTimeImmutable $consentAt, \DateTimeImmutable $now): void
+    {
+        if (trim($consentSource) === '') {
+            throw new SubscriberRefused('Bitte angeben, woher die Einwilligung kommt.', 'consent_source');
+        }
+        if ($consentAt !== null && $consentAt > $now) {
+            throw new SubscriberRefused('Die Einwilligung kann nicht in der Zukunft liegen.', 'consent_at');
+        }
     }
 
     /** @throws SubscriberRefused */

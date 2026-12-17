@@ -30,6 +30,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   «Werbung ein- / ausschalten», `/mail-einstellungen/<token>`). A yes is taken until 60 days after the send and lifts an earlier unsubscribe, a no always.
   A project words the page its own way with the sentences that differ (`advertisingTexts`), without copying a template.
   The module now reserves the address `/mail-einstellungen`: a website page of that address is no longer reached; a project link named `mail-einstellungen` is refused. No migration.
+- **module-newsletter:** Newsletter › «Marketing-Datensätze» replaces «Abonnenten»: every address with its answer to advertising
+  (ja / nein / nie gefragt), its origin and time, a filter «Werbung», the project's fields (Periodizität, Daten, Interessen) in the
+  window, and «Einwilligung erfassen …» for an address that was never asked. An existing installation keeps the old menu name until it
+  is renamed under System › Navigation. No migration.
 
 ### Fixed
 

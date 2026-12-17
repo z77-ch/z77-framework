@@ -4,13 +4,13 @@
  * `NewsletterAbonnenten` dialog 2). Action row first (ADR-049), then the two kinds as tabs
  * («Einfügen» · «CSV-Datei» — window links, `?mode=`), then the fields and the preview:
  *
- *   - Einfügen: the addresses (one per line, the name after a comma or a tab), «Einwilligung —
- *     Quelle», «Sprache» (of the lines that name none);
- *   - CSV-Datei: the file (`partials/uploadField` — one file that travels with the form), «Einwilligung
- *     — Quelle». A read file's rows travel on as `csv_rows`, so «Übernehmen» does not need the file again;
+ *   - Einfügen: the addresses (one per line, the name after a comma or a tab), «Herkunft»,
+ *     «Sprache» (of the lines that name none);
+ *   - CSV-Datei: the file (`partials/uploadField` — one file that travels with the form), «Herkunft».
+ *     A read file's rows travel on as `csv_rows`, so «Übernehmen» does not need the file again;
  *   - «Prüfen» reads and classifies, nothing is written; the preview: «n Zeilen gelesen», the buckets
- *     (neu · schon Abonnent · auf der Sperrliste · ungültig · doppelt) and one line per line not taken;
- *   - with something new, the green «n Abonnenten übernehmen» — it writes exactly the previewed
+ *     (neu · bisher nie gefragt · schon ja · auf der Sperrliste · ungültig · doppelt) and one line per line not taken;
+ *   - with something new, the green «n Adressen übernehmen» — it writes exactly the previewed
  *     result (the `fingerprint`), else it shows the new preview and writes nothing.
  *
  * Labels only — the explanations (formats, columns, consent, why an address stays blocked) are in
@@ -98,8 +98,8 @@ $winAttr    = $window ? ' data-window="newsletter-subscriber-import" data-window
         </div>
         <div class="be-form__grid be-form__grid--single">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label for="newsletter-import-consent_source">Einwilligung — Quelle</label>
-                <input type="text" id="newsletter-import-consent_source" name="consent_source" value="<?= e($form['consent_source']) ?>" maxlength="<?= NewsletterSubscriber::CONSENT_LENGTH ?>" placeholder="z. B. Anmeldeliste Markt Schwyz 2026" required aria-invalid="<?= $invalid('consent_source') ?>">
+                <label for="newsletter-import-consent_source">Herkunft</label>
+                <input type="text" id="newsletter-import-consent_source" name="consent_source" value="<?= e($form['consent_source']) ?>" maxlength="<?= NewsletterSubscriber::CONSENT_LENGTH ?>" placeholder="z. B. Anmeldeliste Markt 2026" required aria-invalid="<?= $invalid('consent_source') ?>">
                 <?= raw($fieldError('consent_source')) ?>
             </div>
         </div>
@@ -111,8 +111,8 @@ $winAttr    = $window ? ' data-window="newsletter-subscriber-import" data-window
         </div>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label for="newsletter-import-consent_source">Einwilligung — Quelle</label>
-                <input type="text" id="newsletter-import-consent_source" name="consent_source" value="<?= e($form['consent_source']) ?>" maxlength="<?= NewsletterSubscriber::CONSENT_LENGTH ?>" placeholder="z. B. Anmeldeliste Markt Schwyz 2026" required aria-invalid="<?= $invalid('consent_source') ?>">
+                <label for="newsletter-import-consent_source">Herkunft</label>
+                <input type="text" id="newsletter-import-consent_source" name="consent_source" value="<?= e($form['consent_source']) ?>" maxlength="<?= NewsletterSubscriber::CONSENT_LENGTH ?>" placeholder="z. B. Anmeldeliste Markt 2026" required aria-invalid="<?= $invalid('consent_source') ?>">
                 <?= raw($fieldError('consent_source')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>

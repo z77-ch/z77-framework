@@ -34,7 +34,7 @@ use Z77\Module\Newsletter\Source\SubscriberSource;
  * `Newsletters::close()` / `draft()`); stage 4 the public pages and the token API (the unsubscribe
  * page `/abmelden/<token>` + its POST `/abmelden/bestaetigen/<token>`, `Newsletters::resolveToken()`,
  * `find()`, `recipients()`); stage 5 the backend screens Newsletter › Newsletter (`Ui\NewsletterControllerTrait`,
- * host `module-backend` `Newsletter/NewsletterController`, role EDITOR there) and Newsletter › Abonnenten
+ * host `module-backend` `Newsletter/NewsletterController`, role EDITOR there) and Newsletter › Marketing-Datensätze
  * (`Ui\Subscribers`, host `Newsletter/NewsletterSubscribersController`), the menu area «Newsletter»
  * (`data/framework/routing/navigation.d/module-newsletter.json`), the dashboard entries and
  * `Newsletters::windowUrl()` / `findBySource()` (F-17).

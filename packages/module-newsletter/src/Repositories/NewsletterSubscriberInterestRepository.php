@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Newsletter\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
@@ -22,6 +23,28 @@ class NewsletterSubscriberInterestRepository extends DoctrineRepository
             'SELECT interest_key FROM ' . self::TABLE . ' WHERE subscriber_id = ? ORDER BY interest_key',
             [$subscriberId]
         );
+    }
+
+    /**
+     * The interests of several records — one page of the list.
+     *
+     * @param list<int> $subscriberIds
+     * @return array<int, list<string>> record id => interest keys, sorted; a record without one is left out
+     */
+    public function ofMany(array $subscriberIds): array
+    {
+        $out = [];
+        if ($subscriberIds !== []) {
+            foreach ($this->connection()->fetchAllNumeric(
+                'SELECT subscriber_id, interest_key FROM ' . self::TABLE . ' WHERE subscriber_id IN (?) ORDER BY subscriber_id, interest_key',
+                [$subscriberIds],
+                [ArrayParameterType::INTEGER]
+            ) as [$id, $interest]) {
+                $out[(int) $id][] = (string) $interest;
+            }
+        }
+
+        return $out;
     }
 
     /**

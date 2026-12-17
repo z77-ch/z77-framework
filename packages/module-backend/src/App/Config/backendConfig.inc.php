@@ -23,7 +23,7 @@ return [
         // the group's default; the article master (module-article) and the order statuses join
         // it. The mounts resolve only in projects that install the modules.
         'order'     => 'order',
-        // Newsletter › Newsletter / Abonnenten (module-newsletter, ADR-062 stage 5). Same mount pattern.
+        // Newsletter › Newsletter / Marketing-Datensätze (module-newsletter, ADR-062 stage 5). Same mount pattern.
         'newsletter' => 'newsletter',
     ],
     // View area: this module owns a layout and is a top-level UI environment.

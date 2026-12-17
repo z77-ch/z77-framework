@@ -8,7 +8,7 @@ use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Shared\Attributes\Entity;
 
 /**
- * The suppression list (ADR-062 decision 13, Newsletter › Abonnenten › Sperrliste): an address
+ * The suppression list (ADR-062 decision 13, Newsletter › Marketing-Datensätze › Sperrliste): an address
  * that receives no newsletter of the kinds its reason covers — `undeliverable` every kind,
  * `unsubscribed` `marketing` only. Applied at the freeze and re-checked per recipient at render.
  *

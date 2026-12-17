@@ -15,7 +15,7 @@ final class SubscribersLayout
     /** Template folder of the fragment (independent of the host's name). */
     public const TPL = 'Backend/SubscribersController';
 
-    /** URL root of the backend mount (Newsletter › Abonnenten): host `Newsletter/NewsletterSubscribersController`. */
+    /** URL root of the backend mount (Newsletter › Marketing-Datensätze): host `Newsletter/NewsletterSubscribersController`. */
     public const BASE = '/backend/newsletter/newsletter-subscribers';
 
     /** @return array<string, mixed> */

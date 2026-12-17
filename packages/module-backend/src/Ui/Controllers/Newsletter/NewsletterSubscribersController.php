@@ -5,7 +5,7 @@ use Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Module\Newsletter\Ui\Subscribers\SubscribersControllerTrait;
 
 /**
- * Backend mount of Newsletter › Abonnenten (ADR-062 stage 5, ADR-018 pattern): all logic and
+ * Backend mount of Newsletter › Marketing-Datensätze (ADR-062 stage 5, ADR-018 pattern): all logic and
  * templates live in `module-newsletter` ({@see SubscribersControllerTrait}); this host only mounts
  * it under the backend route + auth + shell. The layout is pinned to `module-newsletter` via
  * `Ui/Config/Newsletter/newsletterSubscribersControllerConfig.inc.php`.

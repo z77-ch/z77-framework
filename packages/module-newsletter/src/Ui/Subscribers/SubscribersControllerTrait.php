@@ -7,7 +7,9 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Http\WindowOrigin,
     Z77\Module\Newsletter\Entities\NewsletterSubscriber,
+    Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest,
     Z77\Module\Newsletter\Entities\NewsletterSuppression,
+    Z77\Module\Newsletter\Marketing\MarketingRecords,
     Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository,
     Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository,
     Z77\Shared\Attributes\Csrf,
@@ -17,34 +19,41 @@ use Z77\Core\DI,
 ;
 
 /**
- * Newsletter › Abonnenten (ADR-062 S5, stage 5; board `NewsletterAbonnenten`, owner 2026-12-04) —
- * the installation's own subscriber list and the suppression list. Mounted by a thin host
- * controller in the backend (ADR-018): `use SubscribersControllerTrait` + a one-line layout config
- * delegating to {@see SubscribersLayout::config()}; URL `/backend/newsletter/newsletter-subscribers/…`.
+ * Newsletter › Marketing-Datensätze (ADR-062 S5, ADR-063, marketing-record-bauplan stage 5; board
+ * `MarketingDatensaetze`, owner 2026-12-17) — every address the installation knows with its answer to
+ * advertising, and the suppression list. Mounted by a thin host controller in the backend (ADR-018):
+ * `use SubscribersControllerTrait` + a one-line layout config delegating to
+ * {@see SubscribersLayout::config()}; URL `/backend/newsletter/newsletter-subscribers/…`.
  *
- *   - `list` — the ACTIVE subscribers as a STANDARD LIST ({@see SubscriberListing}): the state icon
- *     opens the subscriber WINDOW, the ⋮ its context menu (Öffnen · Abmelden … · Löschen …); status
- *     in words («aktiv», «unzustellbar»), the consent (source · time) in every row;
+ *   - `list` — every marketing record as a STANDARD LIST ({@see SubscriberListing}), after the
+ *     reconciliation with the address providers: the ⋮ opens the row's menu, which offers what the
+ *     answer allows; the answer with its origin (in words) and time;
  *   - `blocked` — the tab «Sperrliste» ({@see SuppressionListing}): who gets no newsletter, why,
  *     since when, from where; the ⋮ only on «unzustellbar» (Von der Sperrliste nehmen …);
- *   - toolbar: the tabs «Abonnenten» · «Sperrliste», then the help («KI-Assistent») — HELP-003;
- *   - action cell: the split picker «+ Abonnent | ▾» — the main part opens the subscriber window,
- *     the menu «Abonnent» and «Adressen einfügen / CSV importieren …»;
- *   - `add` / `edit` — the subscriber WINDOW (ADR-047, action row first — ADR-049);
- *   - `import` — the import WINDOW: tabs «Einfügen» · «CSV-Datei», consent source, «Prüfen» →
- *     the preview (new · already · blocked · invalid), «n Abonnenten übernehmen» ({@see SubscriberImport});
+ *   - toolbar: the tabs «Marketing-Datensätze» · «Sperrliste», the filter «Werbung ▾» of the first, then
+ *     the help («KI-Assistent») — HELP-003;
+ *   - action cell: the split picker «+ Datensatz | ▾» — the main part opens the record window,
+ *     the menu «Marketing-Datensatz» and «Adressen einfügen / CSV importieren …»;
+ *   - `add` / `edit` — the record WINDOW (ADR-047, action row first — ADR-049);
+ *   - `consent` — «Einwilligung erfassen …», the yes of a record never asked: origin and time;
+ *   - `import` — the import WINDOW: tabs «Einfügen» · «CSV-Datei», the origin, «Prüfen» → the preview,
+ *     «n Adressen übernehmen» ({@see SubscriberImport});
  *   - `confirm-unsubscribe` / `confirm-delete` / `confirm-release` — the confirmations as windows:
  *     GET the question, POST (`#[Csrf]` + the entity token) the step ({@see SubscriberList}).
  *
- * Every save answers by closing the window and reloading the list region it was opened from
- * (WindowOrigin); without the script the forms are pages that redirect to the list. No JavaScript
- * of its own (Rule 7); the server checks every posted value. The using class MUST provide (via its
+ * Every step answers by closing its window, showing the window it was opened from anew (a deletion
+ * closes it) and reloading the list (WindowOrigin); without the script the forms are pages that redirect
+ * to the list. No JavaScript of its own (Rule 7); the server checks every posted value and what the
+ * record's answer allows. The using class MUST provide (via its
  * host base): `html()`, `fetch()`, `fetchError()`, `redirect()`, `em()`, `$layoutManager`,
  * `$messageService`, `$help`. Role: the screen's `controllerRole` EDITOR (ADR-062 decision 9),
  * declared in the backend config.
  */
 trait SubscribersControllerTrait
 {
+    private const SUBSCRIBER_GONE    = 'Diesen Marketing-Datensatz gibt es nicht mehr — die Liste neu laden.';
+    private const SUBSCRIBER_CHANGED = 'Der Marketing-Datensatz wurde inzwischen geändert — bitte neu laden.';
+
     /** URL root of THIS mount — every link of the fragment is built from it. */
     protected function subscribersBase(): string
     {
@@ -68,20 +77,26 @@ trait SubscribersControllerTrait
 
     // ── the two lists ────────────────────────────────────────────────────
 
-    /** Tab «Abonnenten» — with the user's chosen columns («Spalten», `ColumnChoice::apply()`). */
+    /** Tab «Marketing-Datensätze» — with the user's chosen columns («Spalten», `ColumnChoice::apply()`). */
     protected function listAction(): HtmlResponse
     {
         $request    = DI::getRequest();
-        $definition = ColumnChoice::apply(SubscriberListing::definition());
+        $records    = MarketingRecords::create();
+        $this->subscribersReconcile($records);
+        $lists      = $records->lists();
+        $definition = ColumnChoice::apply(SubscriberListing::definition($lists));
         $state      = $definition->readRequest($request);
         $search     = SubscriberListing::search($state);
         $repository = $this->subscriberRepository();
         $total      = $repository->countSearch($search);
         $paging     = $state->paging($total);
+        $rows       = $total === 0 ? [] : $repository->search($search, $paging->offset(), $paging->pageSize);
 
         $this->subscribersPageHelp($request);
         $response = $this->html([
-            'rows'          => $total === 0 ? [] : $repository->search($search, $paging->offset(), $paging->pageSize),
+            'rows'          => $rows,
+            'interests'     => $lists->interests() !== [] && $definition->shows('interests') ? $this->em()->getRepository(NewsletterSubscriberInterest::class)->ofMany(array_column($rows, 'id')) : [],
+            'lists'         => $lists,
             'definition'    => $definition,
             'state'         => $state,
             'paging'        => $paging,
@@ -92,6 +107,20 @@ trait SubscribersControllerTrait
         $this->subscribersPageSlots($request);
 
         return $response;
+    }
+
+    /**
+     * The list is what the providers list NOW (a contact created a moment ago, the record of a contact
+     * that was just deleted). A provider that throws leaves the list as it was and says so: the records
+     * must stay reachable.
+     */
+    private function subscribersReconcile(MarketingRecords $records): void
+    {
+        try {
+            $records->reconcile();
+        } catch (\Throwable $e) {
+            $this->messageService->pushFlash('error', 'Die Datensätze konnten nicht mit den Kontakten abgeglichen werden — die Liste zeigt den letzten Stand: ' . $e->getMessage());
+        }
     }
 
     /** Tab «Sperrliste» — with the user's chosen columns («Spalten», its own choice). */
@@ -117,7 +146,7 @@ trait SubscribersControllerTrait
             'listRegion'    => $definition->region(),
             'actionBase'    => $this->subscribersBase(),
         ]);
-        // Its own page body (the layout pins `main` to the subscriber list): replaced in both
+        // Its own page body (the layout pins `main` to the records): replaced in both
         // modes, so a region load answers this list, not the pinned one.
         $this->layoutManager->removeSection('main');
         $this->layoutManager->addPartials('blocked', SubscribersLayout::TPL, SubscribersLayout::NS);
@@ -130,7 +159,7 @@ trait SubscribersControllerTrait
     private function subscribersPageHelp(object $request): void
     {
         if (!ListDefinition::isFetch($request)) {
-            $this->help->attach(SubscribersLayout::TPL . '/list.help', SubscribersLayout::NS, [], 'Hilfe: Abonnenten', toolbar: true);
+            $this->help->attach(SubscribersLayout::TPL . '/list.help', SubscribersLayout::NS, [], 'Hilfe: Marketing-Datensätze', toolbar: true);
         }
     }
 
@@ -145,16 +174,15 @@ trait SubscribersControllerTrait
 
     // ── row menus ────────────────────────────────────────────────────────
 
-    /** The subscriber row's ⋮ — only the `.be-menu` items. */
+    /** A record's ⋮ — only the `.be-menu` items. */
     protected function actionsAction(): HtmlResponse|FetchResponse
     {
-        $id         = (int) DI::getRequest()->getGetParameter('id');
-        $subscriber = $id > 0 ? $this->subscriberRepository()->find($id) : null;
-        if (!$subscriber instanceof NewsletterSubscriber || !$subscriber->isActive()) {
-            return $this->fetchError('Diesen Abonnenten gibt es nicht mehr — die Liste neu laden.');
+        $record = $this->subscriberRepository()->record((int) DI::getRequest()->getGetParameter('id'));
+        if ($record === null) {
+            return $this->fetchError(self::SUBSCRIBER_GONE);
         }
         $response = $this->html([
-            'subscriber' => $subscriber,
+            'record'     => $record,
             'region'     => SubscriberListing::definition()->region(),
             'actionBase' => $this->subscribersBase(),
         ]);
@@ -182,7 +210,7 @@ trait SubscribersControllerTrait
         return $response;
     }
 
-    // ── the subscriber window ────────────────────────────────────────────
+    // ── the record window ────────────────────────────────────────────────
 
     #[Csrf]
     protected function addAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -193,79 +221,155 @@ trait SubscribersControllerTrait
     #[Csrf]
     protected function editAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
-        $id         = (int) DI::getRequest()->getGetParameter('id');
-        $subscriber = $id > 0 ? $this->subscriberRepository()->find($id) : null;
-        if (!$subscriber instanceof NewsletterSubscriber || !$subscriber->isActive()) {
-            return $this->subscribersRefuse('Diesen Abonnenten gibt es nicht mehr — die Liste neu laden.');
-        }
+        $subscriber = $this->subscriberRepository()->ofId((int) DI::getRequest()->getGetParameter('id'));
 
-        return $this->subscriberWindow($subscriber);
+        return $subscriber === null ? $this->subscribersRefuse(self::SUBSCRIBER_GONE) : $this->subscriberWindow($subscriber);
     }
 
     /**
-     * GET renders the window, POST saves through {@see SubscriberList}: a new one with address,
-     * name, language and consent; an existing one name and language. A refusal re-renders the
-     * window with the sentence under its field and what was typed.
+     * GET renders the window, POST saves through {@see SubscriberList}: a new one with address and yes,
+     * the person and the project's fields; an existing one the person and the project's fields. A refusal
+     * re-renders the window with the sentence under its field and what was typed.
      */
     private function subscriberWindow(?NewsletterSubscriber $subscriber): HtmlResponse|FetchResponse|RedirectResponse
     {
         $request = DI::getRequest();
         $list    = $this->subscriberList();
         $now     = new \DateTimeImmutable();
+        $id      = (int) $subscriber?->getId();
         $errors  = [];
+        $stored  = $subscriber === null ? ['periodicity' => '', 'dates' => [], 'interests' => []] : $list->records->fields($id);
         $form    = [
-            'email'          => $subscriber?->getEmail() ?? '',
-            'name'           => $subscriber?->getName() ?? '',
+            'email'             => $subscriber?->getEmail() ?? '',
+            'first_name'        => $subscriber?->getFirstName() ?? '',
+            'name'              => $subscriber?->getNameAfterFirst() ?? '',
             'letter_salutation' => $subscriber?->getLetterSalutation() ?? '',
-            'language'       => ($subscriber?->getLanguage() ?: $list->defaultLanguage),
-            'consent_source' => $subscriber?->getConsentSource() ?? '',
-            'consent_at'     => ($subscriber?->getConsentAt() ?? $now)->format('Y-m-d\TH:i'),
+            'language'          => ($subscriber?->getLanguage() ?: $list->defaultLanguage),
+            'consent_source'    => '',
+            'consent_at'        => $now->format('Y-m-d\TH:i'),
         ];
+        $fields  = [
+            'periodicity' => $stored['periodicity'],
+            'dates'       => array_map(static fn(\DateTimeImmutable $day): string => $day->format('Y-m-d'), $stored['dates']),
+            'interests'   => $stored['interests'],
+        ];
+        $dirtyBase = '';
 
         if ($request->isPost()) {
             $post = $request->getPostParameters();
-            // An existing subscriber: name, Briefanrede and language only — address and consent are the record.
-            foreach ($subscriber === null ? array_keys($form) : ['name', 'letter_salutation', 'language'] as $key) {
-                $form[$key] = trim((string) ($post[$key] ?? ''));
+            // An existing record: the person and the project's fields — address and answer are the record.
+            foreach ($subscriber === null ? array_keys($form) : ['first_name', 'name', 'letter_salutation', 'language'] as $key) {
+                $form[$key] = is_string($post[$key] ?? null) ? trim($post[$key]) : '';
             }
-            if ($subscriber !== null && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSubscriber', (int) $subscriber->getId())) {
-                return $this->subscribersRefuse('Der Abonnent wurde inzwischen geändert — bitte neu laden.');
+            $strings = static fn(mixed $values): array => is_array($values) ? array_filter($values, is_string(...)) : [];
+            $fields  = [
+                'periodicity' => is_string($post['periodicity'] ?? null) ? $post['periodicity'] : $fields['periodicity'],
+                'dates'       => $strings($post['dates'] ?? null) + $fields['dates'],
+                'interests'   => array_values($strings($post['interests'] ?? null)),
+            ];
+            $dirtyBase = self::subscriberDirtyBase($post);
+            if ($subscriber !== null && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSubscriber', $id)) {
+                return $this->subscribersRefuse(self::SUBSCRIBER_CHANGED);
             }
             try {
                 if ($subscriber === null) {
-                    $consentAt = $form['consent_at'] === '' ? null : self::subscriberMinute($form['consent_at']);
-                    if ($consentAt === false) {
-                        throw new SubscriberRefused('Bitte Datum und Zeit angeben (z.B. 04.12.2026 10:20).', 'consent_at');
-                    }
-                    $added = $list->add($form['email'], $form['name'], $form['language'], $form['consent_source'], $consentAt, $this->subscribersActor(), $now, $form['letter_salutation']);
+                    $added = $list->add($form['email'], $form['name'], $form['language'], $form['consent_source'], self::subscriberConsentAt($form['consent_at']), $this->subscribersActor(), $now, $form['letter_salutation'], $form['first_name'], $fields);
 
-                    return $this->subscribersDone('Abonnent «' . $added->getEmail() . '» angelegt.');
+                    return $this->subscribersDone('Einwilligung von «' . $added->getEmail() . '» erfasst.');
                 }
-                $list->change((int) $subscriber->getId(), $form['name'], $form['language'], $now, $form['letter_salutation']);
+                $list->change($id, $form['name'], $form['language'], $now, $form['letter_salutation'], $form['first_name'], $fields);
 
-                return $this->subscribersDone('Abonnent «' . $subscriber->getEmail() . '» gespeichert.');
+                return $this->subscribersDone('Marketing-Datensatz «' . $subscriber->getEmail() . '» gespeichert.');
             } catch (SubscriberRefused $e) {
                 $errors[$e->field] = $e->getMessage();
             }
         }
 
-        $suppression = $subscriber === null ? null : $this->suppressionRepository()->ofEmail($subscriber->getEmail());
-        $this->help->attach(SubscribersLayout::TPL . '/edit.help', SubscribersLayout::NS, [], 'Hilfe: Abonnent');
+        $this->help->attach(SubscribersLayout::TPL . '/edit.help', SubscribersLayout::NS, [], 'Hilfe: Marketing-Datensatz');
         $response = $this->html([
-            'subscriber'  => $subscriber,
-            'suppression' => $suppression,
-            'form'        => $form,
-            'errors'      => $errors,
-            'languages'   => $list->languages,
-            'entityCsrf'  => $subscriber === null ? '' : DI::getCsrfService()->generateEntityToken('newsletterSubscriber', (int) $subscriber->getId()),
-            'window'      => ListDefinition::isFetch($request),
-            'origin'      => WindowOrigin::of($request),
-            'actionBase'  => $this->subscribersBase(),
+            'record'     => $subscriber === null ? null : $this->subscriberRepository()->record($id),
+            'form'       => $form,
+            'fields'     => $fields,
+            'stored'     => $stored,
+            'lists'      => $list->records->lists(),
+            'errors'     => $errors,
+            'languages'  => $list->languages,
+            'entityCsrf' => $subscriber === null ? '' : DI::getCsrfService()->generateEntityToken('newsletterSubscriber', $id),
+            'window'     => ListDefinition::isFetch($request),
+            'origin'     => WindowOrigin::of($request),
+            'dirtyBase'  => $dirtyBase,
+            'actionBase' => $this->subscribersBase(),
         ]);
         $this->layoutManager->removeSection('main');
         $this->layoutManager->addPartials('edit', SubscribersLayout::TPL, SubscribersLayout::NS);
 
         return $response;
+    }
+
+    /** «Einwilligung erfassen …» (⋮ and window of a record never asked): origin and time of the yes. */
+    #[Csrf]
+    protected function consentAction(): HtmlResponse|FetchResponse|RedirectResponse
+    {
+        $request = DI::getRequest();
+        $id      = (int) $request->getGetParameter('id');
+        $record  = $this->subscriberRepository()->record($id);
+        if ($record === null) {
+            return $this->subscribersRefuse(self::SUBSCRIBER_GONE);
+        }
+        $list    = $this->subscriberList();
+        $refusal = $list->refusalFor($record['email']);
+        if ($refusal !== null) {
+            return $this->subscribersRefuse('«' . $record['email'] . '»: ' . $refusal);
+        }
+        $now       = new \DateTimeImmutable();
+        $form      = ['consent_source' => '', 'consent_at' => $now->format('Y-m-d\TH:i')];
+        $errors    = [];
+        $dirtyBase = '';
+        if ($request->isPost()) {
+            $post = $request->getPostParameters();
+            foreach (array_keys($form) as $key) {
+                $form[$key] = is_string($post[$key] ?? null) ? trim($post[$key]) : '';
+            }
+            $dirtyBase = self::subscriberDirtyBase($post);
+            if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSubscriber', $id)) {
+                return $this->subscribersRefuse(self::SUBSCRIBER_CHANGED);
+            }
+            try {
+                $list->consent($id, $form['consent_source'], self::subscriberConsentAt($form['consent_at']), $this->subscribersActor(), $now);
+
+                return $this->subscribersDone('Einwilligung von «' . $record['email'] . '» erfasst.');
+            } catch (SubscriberRefused $e) {
+                $errors[$e->field] = $e->getMessage();
+            }
+        }
+
+        $this->help->attach(SubscribersLayout::TPL . '/consent.help', SubscribersLayout::NS, [], 'Hilfe: Einwilligung erfassen');
+        $response = $this->html([
+            'record'     => $record,
+            'form'       => $form,
+            'errors'     => $errors,
+            'entityCsrf' => DI::getCsrfService()->generateEntityToken('newsletterSubscriber', $id),
+            'window'     => ListDefinition::isFetch($request),
+            'origin'     => WindowOrigin::of($request),
+            'dirtyBase'  => $dirtyBase,
+            'actionBase' => $this->subscribersBase(),
+        ]);
+        $this->layoutManager->removeSection('main');
+        $this->layoutManager->addPartials('consent', SubscribersLayout::TPL, SubscribersLayout::NS);
+
+        return $response;
+    }
+
+    /**
+     * The time of a consent as typed — null = not given (the service takes now).
+     *
+     * @throws SubscriberRefused not a date and time
+     */
+    private static function subscriberConsentAt(string $value): ?\DateTimeImmutable
+    {
+        $at = $value === '' ? null : self::subscriberMinute($value);
+
+        return $at === false ? throw new SubscriberRefused('Bitte Datum und Zeit angeben (z. B. 04.12.2026 10:20).', 'consent_at') : $at;
     }
 
     // ── the import window ────────────────────────────────────────────────
@@ -301,8 +405,8 @@ trait SubscribersControllerTrait
                         $written = $import->apply($rows, $form['consent_source'], (string) ($post['fingerprint'] ?? ''), $this->subscribersActor(), new \DateTimeImmutable());
 
                         return $this->subscribersDone($written === 0
-                            ? 'Nichts übernommen — alle Adressen sind schon Abonnenten oder gesperrt.'
-                            : ($written === 1 ? '1 Abonnent übernommen.' : ImportPreview::number($written) . ' Abonnenten übernommen.'));
+                            ? 'Nichts übernommen — alle Adressen haben schon ja gesagt oder sind gesperrt.'
+                            : ($written === 1 ? '1 Adresse übernommen.' : ImportPreview::number($written) . ' Adressen übernommen.'));
                     } catch (ImportChanged $e) {
                         $preview = $e->preview;
                         $notice  = 'Die Adressen haben sich seit der Prüfung geändert — neu geprüft, nichts übernommen.';
@@ -391,14 +495,14 @@ trait SubscribersControllerTrait
 
     // ── confirmations ────────────────────────────────────────────────────
 
-    /** «Abmelden …» (⋮ of a subscriber). */
+    /** «Abmelden …» (⋮ and window of a record that did not say no). */
     #[Csrf]
     protected function confirmUnsubscribeAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
         return $this->subscriberConfirm('unsubscribe');
     }
 
-    /** «Löschen …» (⋮ of a subscriber). */
+    /** «Löschen …» (⋮ and window of a record that answered). */
     #[Csrf]
     protected function confirmDeleteAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
@@ -444,27 +548,28 @@ trait SubscribersControllerTrait
 
     private function subscriberConfirm(string $kind): HtmlResponse|FetchResponse|RedirectResponse
     {
-        $request    = DI::getRequest();
-        $id         = (int) $request->getGetParameter('id');
-        $subscriber = $id > 0 ? $this->subscriberRepository()->find($id) : null;
-        if (!$subscriber instanceof NewsletterSubscriber || !$subscriber->isActive()) {
-            return $this->subscribersRefuse('Diesen Abonnenten gibt es nicht mehr — die Liste neu laden.');
+        $request = DI::getRequest();
+        $id      = (int) $request->getGetParameter('id');
+        $record  = $this->subscriberRepository()->record($id);
+        if ($record === null) {
+            return $this->subscribersRefuse(self::SUBSCRIBER_GONE);
         }
-        $email = $subscriber->getEmail();
+        $email = $record['email'];
+        $list  = $this->subscriberList();
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSubscriber', $id)) {
-                return $this->subscribersRefuse('Der Abonnent wurde inzwischen geändert — bitte neu laden.');
+                return $this->subscribersRefuse(self::SUBSCRIBER_CHANGED);
             }
             try {
                 if ($kind === 'unsubscribe') {
-                    $this->subscriberList()->unsubscribe($id, new \DateTimeImmutable());
+                    $list->unsubscribe($id, new \DateTimeImmutable());
 
-                    return $this->subscribersDone('«' . $email . '» ist abgemeldet und steht auf der Sperrliste.');
+                    return $this->subscribersDone('«' . $email . '» ist von Werbung abgemeldet.');
                 }
-                $this->subscriberList()->delete($id);
+                $list->delete($id);
 
-                return $this->subscribersDone('Abonnent «' . $email . '» gelöscht.');
+                return $this->subscribersDone('Marketing-Datensatz «' . $email . '» gelöscht.', closesOrigin: true);
             } catch (SubscriberRefused $e) {
                 return $this->subscribersRefuse($e->getMessage());
             }
@@ -474,8 +579,10 @@ trait SubscribersControllerTrait
             'kind'       => $kind,
             'mask'       => 'newsletter-subscriber-' . $kind,
             'entity'     => 'newsletterSubscriber:' . $id,
-            'title'      => $kind === 'unsubscribe' ? 'Abonnent abmelden' : 'Abonnent löschen',
+            'title'      => $kind === 'unsubscribe' ? 'Von Werbung abmelden' : 'Marketing-Datensatz löschen',
             'email'      => $email,
+            'answer'     => $record['answer'],
+            'after'      => $kind === 'delete' ? $list->answerAfterDelete($email) : null,
             'submit'     => $kind === 'unsubscribe' ? 'Abmelden' : 'Löschen',
             'danger'     => true,
             'action'     => $this->subscribersBase() . '/confirm-' . $kind . '?id=' . $id,
@@ -502,10 +609,11 @@ trait SubscribersControllerTrait
     // ── answers ──────────────────────────────────────────────────────────
 
     /**
-     * Close the window and reload the list region it came from; without the script: flash + the
-     * list (`$tab` = the action of the list to return to).
+     * Close the window and reload the list; a window it was opened from shows the new state, or closes
+     * ($closesOrigin — the record it shows is gone). Without the script: flash + the list (`$tab` = the
+     * action of the list to return to).
      */
-    private function subscribersDone(string $flash, string $tab = 'list'): FetchResponse|RedirectResponse
+    private function subscribersDone(string $flash, string $tab = 'list', bool $closesOrigin = false): FetchResponse|RedirectResponse
     {
         $request = DI::getRequest();
         if (!ListDefinition::isFetch($request)) {
@@ -516,9 +624,12 @@ trait SubscribersControllerTrait
         $this->messageService->pushFlash('success', $flash);
         $response = $this->fetch()->setStatus('success')->addCommand('close-window');
         $origin   = WindowOrigin::of($request);
-        if (str_starts_with($origin, 'region:')) {
-            $response->addCommand('refresh-region', ['name' => substr($origin, strlen('region:'))]);
+        if (str_starts_with($origin, 'window:')) {
+            $response->addCommand($closesOrigin ? 'close-window' : 'refresh-window', ['window' => substr($origin, strlen('window:'))]);
         }
+        $response->addCommand('refresh-region', ['name' => str_starts_with($origin, 'region:')
+            ? substr($origin, strlen('region:'))
+            : ($tab === 'blocked' ? SuppressionListing::definition()->region() : SubscriberListing::definition()->region())]);
 
         return $response;
     }
@@ -531,6 +642,14 @@ trait SubscribersControllerTrait
         $this->messageService->pushFlashAfterRedirect('error', $message);
 
         return $this->redirect($this->subscribersBase() . '/list', 303);
+    }
+
+    /** The hash of the LOADED form a refused POST brings along, echoed into the re-render (core.js «dirty forms»); UX only. */
+    private static function subscriberDirtyBase(array $post): string
+    {
+        $posted = $post['_dirty_base'] ?? '';
+
+        return is_string($posted) && preg_match('/^[0-9a-f]{8}$/', $posted) === 1 ? $posted : '';
     }
 
     private function subscribersActor(): string

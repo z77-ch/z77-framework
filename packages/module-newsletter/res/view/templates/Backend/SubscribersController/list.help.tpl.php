@@ -1,55 +1,56 @@
 <?php
 /**
- * Help of Newsletter › Abonnenten (ADR-048, HELP-003: attached by
- * `SubscribersControllerTrait::listAction()` / `blockedAction()` with `toolbar: true`) — what the
- * list is, the two tabs, the action cell, the row menu, the status, the consent, the Sperrliste and
- * who takes what back (board `NewsletterAbonnenten`), «Spalten» (table rule 7, list-columns-bauplan
- * C4 — one choice per tab). Also prompt material of the KI-Assistent
- * (ADR-055). Facts: SubscriberList, SubscriberImport, NewsletterSuppression.
+ * Help of Newsletter › Marketing-Datensätze (ADR-048, HELP-003: attached by
+ * `SubscribersControllerTrait::listAction()` / `blockedAction()` with `toolbar: true`) — what a record is
+ * and where it comes from, the two tabs, the answer, origin and time, the action cell, the row menu, the
+ * Sperrliste and who takes what back (board `MarketingDatensaetze`), the filter, «Spalten» (table rule 7 —
+ * one choice per tab). Also prompt material of the KI-Assistent (ADR-055). Facts: MarketingRecords,
+ * SubscriberList, SubscriberImport, NewsletterSuppression.
  */
 ?>
-<h3>Abonnenten</h3>
-<p>Wer den Newsletter bekommt: jede Adresse mit Name, Sprache und der <strong>Einwilligung</strong> — wo und wann die Person zugestimmt hat. Abonnenten von Hand anlegen, Adressen einfügen oder eine CSV-Datei importieren, jemanden abmelden, sperren oder löschen.</p>
-<p>Die Anmeldung über ein Formular auf der Website (mit Bestätigungs-E-Mail, «Double-Opt-in») folgt später. Heute kommen Abonnenten nur über diesen Bildschirm in die Liste.</p>
+<h3>Marketing-Datensätze</h3>
+<p>Jede E-Mail-Adresse, die wir kennen, mit der Antwort der Person auf die Frage: <strong>Will sie Werbung?</strong> Pro Adresse gibt es einen Datensatz.</p>
+<p>Die Adressen der aktiven Kontakte stehen von selbst hier, zuerst als «nie gefragt»; es gilt die Newsletter-Adresse des Kontakts, sonst die Hauptadresse, sonst die E-Mail des Kontakts. Hat kein Kontakt die Adresse mehr, verschwindet ein «nie gefragt» wieder; ein Ja oder ein Nein bleibt. Weitere Adressen kommen von Hand, durch einen Import oder von der Person selbst über die Seite «Werbung» aus einer Mail.</p>
 
-<h3>Reiter: Abonnenten, Sperrliste</h3>
+<h3>Werbung: ja, nein, nie gefragt</h3>
 <ul>
-    <li><strong>Abonnenten</strong> — alle, die angemeldet sind. Wer sich abgemeldet hat, verlässt diese Liste und steht nur noch auf der Sperrliste.</li>
-    <li><strong>Sperrliste</strong> — wer keinen Newsletter bekommt, auch wenn die Adresse irgendwo noch als Abonnent steht oder wieder importiert wird: abgemeldete und unzustellbare Adressen.</li>
+    <li><strong>ja</strong> — die Person will Werbung.</li>
+    <li><strong>nein</strong> — die Person will keine Werbung. Das ändert nur sie selbst.</li>
+    <li><strong>nie gefragt</strong> — es gibt keine Antwort. «Werbung mit Einwilligung» geht nicht an diese Adresse.</li>
+    <li><strong>unzustellbar</strong> steht neben der Antwort: Die Adresse ist gesperrt, weil Mails nicht ankommen. Sie bekommt keinen Newsletter, bis sie im Reiter «Sperrliste» freigegeben wird.</li>
+</ul>
+<p><strong>Herkunft</strong> und <strong>Zeitpunkt</strong> gehören zur Antwort, beim Ja und beim Nein: wo und wann die Person geantwortet hat. Das ist der Nachweis, falls jemand fragt. «Seite «Werbung»» heisst: Die Person hat Werbung selbst eingeschaltet, über einen Link in einer Mail. «Newsletter «…»» heisst: Sie hat sich in diesem Newsletter abgemeldet oder über seinen Link Werbung ausgeschaltet. «Von Hand abgemeldet» war ein Schritt hier im Backend.</p>
+
+<h3>Reiter: Marketing-Datensätze, Sperrliste</h3>
+<ul>
+    <li><strong>Marketing-Datensätze</strong> — alle Adressen mit ihrer Antwort. Der Filter <strong>Werbung</strong> zeigt nur ja, nein oder nie gefragt.</li>
+    <li><strong>Sperrliste</strong> — wer keinen Newsletter bekommt: abgemeldete und unzustellbare Adressen. Sie gilt auch, wenn der Datensatz gelöscht ist oder die Adresse wieder importiert wird.</li>
 </ul>
 
-<h3>Anlegen und importieren</h3>
+<h3>Ein Ja erfassen</h3>
 <ul>
-    <li><strong>+ Abonnent</strong> öffnet das Fenster für einen einzelnen Abonnenten: E-Mail, Name, Briefanrede, Sprache und die Einwilligung.</li>
-    <li><strong>▾ › Adressen einfügen / CSV importieren …</strong> nimmt viele Adressen auf einmal: aus der Zwischenablage (z.B. aus Excel) oder aus einer CSV-Datei. Das Fenster zeigt zuerst, was übernommen würde, und schreibt erst beim Klick auf «… übernehmen».</li>
+    <li><strong>+ Datensatz</strong> — eine einzelne Adresse mit ihrer Einwilligung.</li>
+    <li><strong>⋮ › Einwilligung erfassen …</strong> — die Person steht schon als «nie gefragt» in der Liste und hat jetzt zugestimmt: nur Herkunft und Zeitpunkt eintragen.</li>
+    <li><strong>▾ › Adressen einfügen / CSV importieren …</strong> nimmt viele Adressen auf einmal: aus der Zwischenablage (z. B. aus Excel) oder aus einer CSV-Datei. Das Fenster zeigt zuerst, was übernommen würde, und schreibt erst beim Klick auf «… übernehmen».</li>
 </ul>
-<p>Eine Adresse auf der Sperrliste lässt sich weder anlegen noch importieren — sie bleibt gesperrt.</p>
+<p>Ohne Herkunft geht keiner dieser Wege, und keiner macht aus einem Nein ein Ja.</p>
 
 <h3>Öffnen, abmelden, löschen</h3>
 <ul>
-    <li>Das <strong>Symbol</strong> am Anfang einer Zeile (oder <strong>⋮ › Öffnen</strong>) öffnet den Abonnenten. Ändern lassen sich Name, Briefanrede und Sprache; die E-Mail-Adresse und die Einwilligung bleiben, wie sie erfasst wurden — sie sind der Nachweis.</li>
-    <li><strong>⋮ › Abmelden …</strong> — die Adresse bekommt keinen Newsletter mehr und kommt auf die Sperrliste («Von Hand abgemeldet»). Zurücknehmen kann das nur der Empfänger selbst, mit einer neuen Anmeldung.</li>
-    <li><strong>⋮ › Löschen …</strong> — der Abonnent wird mit seiner Einwilligung gelöscht, zum Beispiel wenn jemand verlangt, dass seine Daten gelöscht werden. Steht die Adresse auf der Sperrliste, bleibt sie dort.</li>
+    <li><strong>⋮ › Öffnen</strong> — das Fenster des Datensatzes: die Antwort, der Name, die Briefanrede, die Sprache und, wenn das Projekt sie führt, die Vorlieben.</li>
+    <li><strong>⋮ › Abmelden …</strong> (bei «ja» und «nie gefragt») — aus der Antwort wird «nein», die Adresse kommt auf die Sperrliste. Zurücknehmen kann das nur die Person selbst.</li>
+    <li><strong>⋮ › Löschen …</strong> (bei «ja» und «nein») — der Datensatz geht mit seiner Einwilligung, zum Beispiel wenn jemand verlangt, dass seine Daten gelöscht werden. Ein Nein bleibt auf der Sperrliste. Hat ein Kontakt die Adresse, kommt der Datensatz wieder: als «nein», wenn die Person nein gesagt hat, sonst als «nie gefragt». Sollen die Daten ganz weg, zuerst den Kontakt löschen.</li>
 </ul>
-
-<h3>Status</h3>
-<ul>
-    <li><strong>aktiv</strong> — bekommt den nächsten Newsletter.</li>
-    <li><strong>unzustellbar</strong> — die Adresse steht als unzustellbar auf der Sperrliste und bekommt keinen Newsletter, bis sie dort wieder herausgenommen wird.</li>
-    <li><strong>abgemeldet</strong> — die Adresse hat sich abgemeldet, steht auf der Sperrliste und bekommt keinen Newsletter.</li>
-</ul>
-
-<h3>Einwilligung</h3>
-<p>Wer einen Newsletter bekommt, muss zugestimmt haben. Jede Zeile zeigt deshalb <strong>Quelle</strong> und <strong>Zeit</strong> der Einwilligung — zum Beispiel «Anmeldeliste Markt Schwyz 2026 · 12.04.2026 10:15». Das ist der Nachweis, falls jemand fragt, woher seine Adresse kommt. Ohne Quelle lässt sich kein Abonnent anlegen und nichts importieren.</p>
+<p>Ein «nie gefragt» lässt sich nicht löschen: Es steht nur hier, weil ein Kontakt die Adresse hat.</p>
 
 <h3>Sperrliste</h3>
-<p>Auf der Sperrliste steht jede Adresse, die keinen Newsletter bekommt. Sie gilt vor allem anderen: Beim Versand wird jede Adresse übersprungen, die dort steht.</p>
+<p>Beim Versand wird jede Adresse übersprungen, die für ihn gesperrt ist: eine unzustellbare bei jedem Newsletter, eine abgemeldete bei Werbung.</p>
 <ul>
-    <li><strong>abgemeldet</strong> — über den Abmeldelink in einem Newsletter oder von Hand mit «Abmelden …». Das nimmt nur der Empfänger selbst zurück, mit einer neuen Anmeldung. Darum hat eine abgemeldete Adresse kein ⋮.</li>
-    <li><strong>unzustellbar</strong> — nach einem Fehlschlag beim Versand mit «Adresse sperren» gesperrt (z.B. Adresse unbekannt, Postfach voll). <strong>⋮ › Von der Sperrliste nehmen …</strong> gibt die Adresse wieder frei, etwa wenn sie korrigiert ist oder das Postfach wieder geht. Hatte sich die Adresse früher abgemeldet, bleibt sie als abgemeldet auf der Sperrliste.</li>
+    <li><strong>abgemeldet</strong> — über den Link in einem Newsletter oder von Hand mit «Abmelden …». Das nimmt nur die Person selbst zurück. Darum hat eine abgemeldete Adresse hier kein ⋮.</li>
+    <li><strong>unzustellbar</strong> — nach einem Fehlschlag beim Versand mit «Adresse sperren» gesperrt (z. B. Adresse unbekannt, Postfach voll). <strong>⋮ › Von der Sperrliste nehmen …</strong> gibt die Adresse wieder frei, etwa wenn sie korrigiert ist oder das Postfach wieder geht. Hatte die Person früher nein gesagt, bleibt sie als abgemeldet auf der Sperrliste.</li>
 </ul>
-<p><strong>Seit</strong> sagt, wann die Adresse auf die Sperrliste kam, <strong>Herkunft</strong> wodurch: der Abmeldelink oder «Adresse sperren» in einem bestimmten Newsletter, ein Schritt von Hand hier, ein Import.</p>
+<p><strong>Seit</strong> sagt, wann die Adresse auf die Sperrliste kam, <strong>Herkunft</strong> wodurch.</p>
 
 <h3>Suchen und sortieren</h3>
-<p>Ein Klick auf einen Spaltentitel sortiert, ein Klick auf eine Zelle öffnet die Suche ihrer Spalte (E-Mail, Name, Status, Einwilligung). Die Suche in der Einwilligung findet zum Beispiel alle Abonnenten einer bestimmten Anmeldeliste. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
-<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — je Reiter eine eigene Wahl. <strong>E-Mail</strong> bleibt immer, ebenso Symbol und ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>
+<p>Ein Klick auf einen Spaltentitel sortiert, ein Klick auf eine Zelle öffnet die Suche ihrer Spalte (E-Mail, Name, Herkunft). Die Suche in der Herkunft findet, was in der Spalte steht: alle Adressen einer Anmeldeliste, oder alle, die sich in einem bestimmten Newsletter abgemeldet haben. <strong>Zurücksetzen</strong> hebt Suche und Sortierung auf.</p>
+<p><strong>Spalten</strong> links im Kopf der Liste: du wählst selbst, welche Spalten du siehst — je Reiter eine eigene Wahl. Am Anfang aus sind Briefanrede und, wenn das Projekt sie führt, Periodizität und Interessen. <strong>E-Mail</strong> bleibt immer, ebenso ⋮ am Zeilenanfang. Mehr dazu in der Hilfe «Listen bedienen».</p>

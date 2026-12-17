@@ -3,20 +3,21 @@ namespace Z77\Module\Newsletter\Ui\Subscribers;
 
 /**
  * What an import WOULD do (S5, board `NewsletterAbonnenten` dialog 2): every line read is in exactly
- * one bucket — new, already a subscriber, on the suppression list (stays blocked), invalid, or a
- * repetition of an earlier line. Only the NEW rows are written by «Übernehmen»; the button names
- * their number, and {@see fingerprint()} binds the click to exactly this result.
+ * one bucket — new, never asked so far (its record becomes a yes), a yes already, on the suppression
+ * list (stays blocked), invalid, or a repetition of an earlier line. Only the first two are written by
+ * «Übernehmen»; the button names their number, and {@see fingerprint()} binds the click to exactly this result.
  */
 final class ImportPreview
 {
     /**
      * @param int $read        data lines read (empty lines and a header line not counted)
      * @param list<array{line: int, email: string, name: string, language: string, letter?: string}> $new  what «Übernehmen» writes, in line order
-     * @param int $subscribed  already an active subscriber — left as it is
-     * @param int $blocked     on the suppression list (or unsubscribed) — NOT subscribed again
+     * @param int $subscribed  said yes already — left as it is
+     * @param int $blocked     on the suppression list (or a «no») — NOT switched on again
      * @param int $invalid     no valid e-mail address
      * @param int $duplicate   the same address as an earlier line
      * @param list<string> $notes  one German sentence per line that is not taken, and per note (an unknown language), in line order
+     * @param int $unanswered  of $new: the address has a record that was never asked
      */
     public function __construct(
         public readonly int $read,
@@ -26,6 +27,7 @@ final class ImportPreview
         public readonly int $invalid,
         public readonly int $duplicate,
         public readonly array $notes,
+        public readonly int $unanswered = 0,
     ) {
     }
 
@@ -43,12 +45,15 @@ final class ImportPreview
         )));
     }
 
-    /** «409 neu · 2 schon Abonnent · 3 auf der Sperrliste (bleiben gesperrt) · 1 ungültig» — a bucket of 0 is left out, «neu» never. */
+    /** «400 neu · 9 bisher nie gefragt · 2 schon ja · 3 auf der Sperrliste (bleiben gesperrt) · 1 ungültig» — a bucket of 0 is left out, «neu» never. */
     public function countLine(): string
     {
-        $parts = [self::number($this->newCount()) . ' neu'];
+        $parts = [self::number($this->newCount() - $this->unanswered) . ' neu'];
+        if ($this->unanswered > 0) {
+            $parts[] = self::number($this->unanswered) . ' bisher nie gefragt';
+        }
         if ($this->subscribed > 0) {
-            $parts[] = self::number($this->subscribed) . ' schon Abonnent';
+            $parts[] = self::number($this->subscribed) . ' schon ja';
         }
         if ($this->blocked > 0) {
             $parts[] = self::number($this->blocked) . ' auf der Sperrliste (' . ($this->blocked === 1 ? 'bleibt' : 'bleiben') . ' gesperrt)';
@@ -69,10 +74,10 @@ final class ImportPreview
         return $this->read === 1 ? '1 Zeile gelesen' : self::number($this->read) . ' Zeilen gelesen';
     }
 
-    /** The submit's label — the number that is really written: «409 Abonnenten übernehmen». */
+    /** The submit's label — the number that is really written: «409 Adressen übernehmen». */
     public function submitLabel(): string
     {
-        return $this->newCount() === 1 ? '1 Abonnent übernehmen' : self::number($this->newCount()) . ' Abonnenten übernehmen';
+        return $this->newCount() === 1 ? '1 Adresse übernehmen' : self::number($this->newCount()) . ' Adressen übernehmen';
     }
 
     /** Swiss grouping: 1'284. */

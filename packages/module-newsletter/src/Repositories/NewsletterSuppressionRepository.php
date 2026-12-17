@@ -39,7 +39,7 @@ class NewsletterSuppressionRepository extends DoctrineRepository
     }
 
     /**
-     * The suppression list's page (Newsletter › Abonnenten › Sperrliste, stage 5). Doctrine-only.
+     * The suppression list's page (Newsletter › Marketing-Datensätze › Sperrliste). Doctrine-only.
      *
      * @return list<array{id: int, email: string, reason: string, origin: string, createdAt: \DateTimeImmutable}>
      */

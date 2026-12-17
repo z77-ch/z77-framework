@@ -283,7 +283,7 @@ default first), the panel anchors right inside the viewport.
 | Aufträge › Mahnungen | — (the toolbar carries the tabs «Fällig» · «Gemahnt» · «Erledigt» and the tab's tools — «Stichtag» or the filters; «Mahnlauf starten» the selection bar of «Fällig», «Per E-Mail senden …» of «Gemahnt»; built 2026-12-09, `debtor.md`) | n/a |
 | Kontakte › Kontakte | «+ Kontakt» | create (built) |
 | Newsletter › Newsletter | «+ Wie letzter Newsletter \| ▾» (split: Leer, Aus Vorlage …, Aus Newsletter …; built 2026-12-05, ADR-062 stage 5) | create (built) |
-| Newsletter › Abonnenten | «+ Abonnent \| ▾» (split: Adressen einfügen / CSV importieren …; built 2026-12-05, ADR-062 stage 5) | create (built) |
+| Newsletter › Marketing-Datensätze | «+ Datensatz \| ▾» (split: Adressen einfügen / CSV importieren …; built 2026-12-05, renamed 2026-12-17, ADR-063) | create (built) |
 | Drive › Dokumente | «+ Hochladen» | create (built) |
 | Stammdaten › Mandant | «Speichern» («Mandant anlegen» while there is no record) | accent (ADR-033 addendum 2026-10-16); built as `confirm` — `editAct.tpl.php` still carries `be-btn--confirm` (pending) |
 | Stammdaten › Geschäftsjahre | «+ Geschäftsjahr» (`openButton`) | create (built) |

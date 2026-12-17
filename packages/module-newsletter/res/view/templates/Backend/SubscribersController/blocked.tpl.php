@@ -1,6 +1,6 @@
 <?php
 /**
- * Newsletter › Abonnenten — tab «Sperrliste» (board `NewsletterAbonnenten`): who gets no newsletter
+ * Newsletter › Marketing-Datensätze — tab «Sperrliste» (board `NewsletterAbonnenten`): who gets no newsletter
  * (ADR-062 decision 13 — «unzustellbar» keeps every kind away, «abgemeldet» the marketing ones). A
  * STANDARD LIST over {@see \Z77\Module\Newsletter\Ui\Subscribers\SuppressionListing}; the leading ⋮
  * only on an «unzustellbar» row («Von der Sperrliste nehmen …») — an «abgemeldet» one keeps the cell
@@ -55,7 +55,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_reason')) ?>" data-field="reason"><span class="badge <?= $undeliverable ? 'badge--danger' : 'badge--muted' ?>"><?= e(SuppressionListing::REASON_LABELS[$row['reason']] ?? $row['reason']) ?></span></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('since')): ?>
-                        <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-field="since"><?= e($row['createdAt']->format('d.m.Y H:i')) ?></span>
+                        <span class="be-list__cell" data-field="since"><?= e($row['createdAt']->format('d.m.Y H:i')) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('origin')): ?>
                         <span class="be-list__cell be-list__cell--muted" data-priority="2" data-field="origin"><?= e($origins[$i] ?? $row['origin']) ?></span>

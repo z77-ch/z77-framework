@@ -4,6 +4,7 @@ namespace Z77\Module\Newsletter\Repositories;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\Query;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Marketing\MarketingAddress;
@@ -15,8 +16,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  * read the built-in source makes: the active subscribers as plain rows, in a stable order, on
  * the DBAL connection of the same EntityManager (a list of hundreds is read, never edited, so
  * nothing is hydrated); since stage 4, the «no» of an address as one conditional
- * UPDATE ({@see refuse()}); since stage 5, the subscriber list's search with the status
- * from the suppression list ({@see search()}) and the import's classification ({@see statesOf()});
+ * UPDATE ({@see refuse()}); the list Newsletter › Marketing-Datensätze with the answer, its origin in
+ * words and its time ({@see search()}, {@see record()}) and the import's classification ({@see statesOf()});
  * since the marketing record, the yes of an address ({@see recordConsent()} by the operator,
  * {@see consentByPerson()} by the person) and the statements of
  * {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::reconcile()}. Doctrine-only.
@@ -38,9 +39,39 @@ class NewsletterSubscriberRepository extends DoctrineRepository
     /** A suppression row `p` that holds a «no» (ADR-063 decision 15). */
     private const HOLDS_REFUSAL = "(p.reason = '" . NewsletterSuppression::REASON_UNSUBSCRIBED . "' OR p.unsubscribed = 1)";
 
-    /** The subscriber list's row: the subscriber and the reason of its suppression row ('' = none). */
-    private const LIST_SELECT = "SELECT s.id, s.email, s.name, s.language, s.letter_salutation, s.consent_source, s.consent_at, COALESCE(p.reason, '') AS suppression"
-        . ' FROM ' . self::TABLE . ' s LEFT JOIN newsletter_suppression p ON p.email = s.email';
+    /** The «no» stands on the suppression list alone — until the next reconciliation brings it into the record. */
+    private const ONLY_LISTED = "(s.state <> '" . NewsletterSubscriber::STATE_UNSUBSCRIBED . "' AND COALESCE(" . self::HOLDS_REFUSAL . ', FALSE))';
+
+    /** The answer, a «no» in either store being a «no» (ADR-063 decision 15) — the rule of `MarketingRecords::answer()`. */
+    private const ANSWER = "CASE WHEN s.state = '" . NewsletterSubscriber::STATE_UNSUBSCRIBED . "' OR COALESCE(" . self::HOLDS_REFUSAL . ", FALSE) THEN '" . SubscriberSearch::NO . "'"
+        . " WHEN s.state = '" . NewsletterSubscriber::STATE_ACTIVE . "' THEN '" . SubscriberSearch::YES . "' ELSE '" . SubscriberSearch::NEVER_ASKED . "' END";
+
+    /** Origin (as stored) and time of the last «no». */
+    private const REFUSED_RAW = '(CASE WHEN ' . self::ONLY_LISTED . " THEN IF(p.reason = '" . NewsletterSuppression::REASON_UNSUBSCRIBED . "', p.origin, '') ELSE s.refused_source END)";
+    private const REFUSED_AT  = '(CASE WHEN ' . self::ONLY_LISTED . ' THEN p.created_at ELSE s.unsubscribed_at END)';
+
+    /**
+     * The origins IN WORDS — built here and not in the screen, because the column «Herkunft» is searched
+     * and sorted by what it shows. `newsletter:<id>` of a yes can only be the page where a person switches
+     * advertising on; of a «no» it is the unsubscribe link or that page, which the stored value does not
+     * tell apart (NEWSLETTER-ORIGIN-001).
+     */
+    private const CONSENT_TEXT = "IF(s.consent_source REGEXP '^newsletter:[0-9]+$', 'Seite «Werbung»', s.consent_source)";
+    private const REFUSED_TEXT = '(CASE WHEN ' . self::REFUSED_RAW . " REGEXP '^newsletter:[0-9]+$'"
+        . " THEN CONCAT('Newsletter ', COALESCE(CONCAT('«', n.title, '»'), CONCAT('Nr. ', SUBSTRING(" . self::REFUSED_RAW . ', 12))))'
+        . ' WHEN ' . self::REFUSED_RAW . " = 'backend' THEN 'Von Hand abgemeldet' ELSE " . self::REFUSED_RAW . ' END)';
+
+    /** Origin and time of the answer that holds now; a record never asked has neither. */
+    private const ORIGIN = '(CASE ' . self::ANSWER . " WHEN '" . SubscriberSearch::NO . "' THEN " . self::REFUSED_TEXT . " WHEN '" . SubscriberSearch::YES . "' THEN " . self::CONSENT_TEXT . " ELSE '' END)";
+    private const AT     = '(CASE ' . self::ANSWER . " WHEN '" . SubscriberSearch::NO . "' THEN " . self::REFUSED_AT . " WHEN '" . SubscriberSearch::YES . "' THEN s.consent_at ELSE NULL END)";
+
+    /** A record with its suppression row and the newsletter its «no» came from. */
+    private const LIST_FROM = ' FROM ' . self::TABLE . ' s LEFT JOIN newsletter_suppression p ON p.email = s.email'
+        . ' LEFT JOIN newsletter n ON n.id = IF(' . self::REFUSED_RAW . " REGEXP '^newsletter:[0-9]+$', CAST(SUBSTRING(" . self::REFUSED_RAW . ', 12) AS UNSIGNED), NULL)';
+
+    private const LIST_SELECT = 'SELECT s.id, s.email, s.name, s.language, s.letter_salutation, s.periodicity, s.consent_at, ' . self::ANSWER . ' AS answer, '
+        . self::ORIGIN . ' AS origin, ' . self::AT . ' AS answered_at, ' . self::CONSENT_TEXT . ' AS consent_text, ' . self::REFUSED_TEXT . ' AS refused_text, '
+        . self::REFUSED_AT . " AS refused_at, COALESCE(p.reason = '" . NewsletterSuppression::REASON_UNDELIVERABLE . "', FALSE) AS undeliverable" . self::LIST_FROM;
 
     /** @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string}> the active subscribers, oldest first */
     public function activeRows(): array
@@ -60,20 +91,21 @@ class NewsletterSubscriberRepository extends DoctrineRepository
     }
 
     /**
-     * The subscriber list's page (Newsletter › Abonnenten, stage 5): the ACTIVE subscribers that
-     * match, each with the reason of its suppression row ('' = none) — the status the list shows
-     * («aktiv», «unzustellbar»). Doctrine-only.
+     * A page of Newsletter › Marketing-Datensätze: the records that match, each with its answer, the
+     * origin (in words) and time of that answer, and whether the address is blocked as undeliverable.
+     * Doctrine-only.
      *
-     * @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string, consentSource: string, consentAt: ?\DateTimeImmutable, suppression: string}>
+     * @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string, periodicity: string, answer: string, origin: string, at: ?\DateTimeImmutable, undeliverable: bool, yesOrigin: string, yesAt: ?\DateTimeImmutable, noOrigin: string, noAt: ?\DateTimeImmutable}>
      */
     public function search(SubscriberSearch $search, int $offset, int $limit): array
     {
         [$where, $params, $types] = $this->searchWhere($search);
         $dir   = $search->descending ? 'DESC' : 'ASC';
         $order = match ($search->sort) {
-            'name'    => "s.name {$dir}, s.email {$dir}",
-            'consent' => "s.consent_at {$dir}, s.id {$dir}",
-            default   => "s.email {$dir}",
+            'name'   => "s.name {$dir}, s.email {$dir}",
+            'origin' => "origin {$dir}, s.email {$dir}",
+            'at'     => "answered_at {$dir}, s.id {$dir}",
+            default  => "s.email {$dir}",
         };
         $rows = $this->connection()->fetchAllAssociative(
             self::LIST_SELECT . "{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
@@ -84,13 +116,21 @@ class NewsletterSubscriberRepository extends DoctrineRepository
         return array_map(self::listRow(...), $rows);
     }
 
+    /** One record as {@see search()} gives it — the window shows the same words as the list; null = no such record. */
+    public function record(int $id): ?array
+    {
+        $row = $this->connection()->fetchAssociative(self::LIST_SELECT . ' WHERE s.id = ?', [$id], [ParameterType::INTEGER]);
+
+        return $row === false ? null : self::listRow($row);
+    }
+
     /** How many rows match — the pager and the badge. Doctrine-only. */
     public function countSearch(SubscriberSearch $search): int
     {
         [$where, $params, $types] = $this->searchWhere($search);
 
         return (int) $this->connection()->fetchOne(
-            'SELECT COUNT(*) FROM ' . self::TABLE . ' s LEFT JOIN newsletter_suppression p ON p.email = s.email' . $where,
+            'SELECT COUNT(*)' . self::LIST_FROM . $where,
             $params,
             $types
         );
@@ -120,42 +160,44 @@ class NewsletterSubscriberRepository extends DoctrineRepository
         return $out;
     }
 
-    /** @return array{0: string, 1: list<mixed>, 2: list<mixed>} WHERE, its values, their types */
+    /** @return array{0: string, 1: list<mixed>, 2: list<mixed>} WHERE ('' = none), its values, their types */
     private function searchWhere(SubscriberSearch $search): array
     {
-        $parts  = ['s.state = ?'];
-        $params = [NewsletterSubscriber::STATE_ACTIVE];
-        $types  = [ParameterType::STRING];
-        foreach (['s.email' => $search->email, 's.name' => $search->name, 's.consent_source' => $search->consent] as $column => $value) {
+        $parts = $params = [];
+        foreach (['s.email' => $search->email, 's.name' => $search->name, self::ORIGIN => $search->origin] as $column => $value) {
             if ($value !== null && $value !== '') {
                 $parts[]  = "{$column} LIKE ?";
                 $params[] = '%' . addcslashes($value, '%_\\') . '%';
-                $types[]  = ParameterType::STRING;
             }
         }
-        if ($search->status === SubscriberSearch::STATUS_ACTIVE) {
-            $parts[] = 'p.id IS NULL';
-        } elseif ($search->status !== null) {
-            $parts[]  = 'p.reason = ?';
-            $params[] = $search->status;
-            $types[]  = ParameterType::STRING;
+        if ($search->answer !== null) {
+            $parts[]  = self::ANSWER . ' = ?';
+            $params[] = $search->answer;
         }
 
-        return [' WHERE ' . implode(' AND ', $parts), $params, $types];
+        return [$parts === [] ? '' : ' WHERE ' . implode(' AND ', $parts), $params, array_fill(0, count($params), ParameterType::STRING)];
     }
 
     /** @param array<string, mixed> $r */
     private static function listRow(array $r): array
     {
+        $at = static fn(mixed $value): ?\DateTimeImmutable => $value === null ? null : new \DateTimeImmutable((string) $value);
+
         return [
-            'id'            => (int) $r['id'],
-            'email'         => (string) $r['email'],
-            'name'          => (string) $r['name'],
-            'language'      => (string) $r['language'],
+            'id'               => (int) $r['id'],
+            'email'            => (string) $r['email'],
+            'name'             => (string) $r['name'],
+            'language'         => (string) $r['language'],
             'letterSalutation' => (string) $r['letter_salutation'],
-            'consentSource' => (string) $r['consent_source'],
-            'consentAt'     => $r['consent_at'] !== null ? new \DateTimeImmutable((string) $r['consent_at']) : null,
-            'suppression'   => (string) $r['suppression'],
+            'periodicity'      => (string) $r['periodicity'],
+            'answer'           => (string) $r['answer'],
+            'origin'           => (string) $r['origin'],
+            'at'               => $at($r['answered_at']),
+            'undeliverable'    => (bool) $r['undeliverable'],
+            'yesOrigin'        => (string) $r['consent_text'],
+            'yesAt'            => $at($r['consent_at']),
+            'noOrigin'         => (string) $r['refused_text'],
+            'noAt'             => $at($r['refused_at']),
         ];
     }
 
@@ -205,27 +247,39 @@ class NewsletterSubscriberRepository extends DoctrineRepository
     /** The record of an address as the database holds it now, or null. */
     public function ofEmail(string $email): ?NewsletterSubscriber
     {
-        $record = $this->findOneBy(['email' => mb_strtolower(trim($email))]);
-        if (!$record instanceof NewsletterSubscriber) {
-            return null;
-        }
-        $this->em()->refresh($record);   // the statements here pass an entity loaded before by
+        return $this->fresh('email', mb_strtolower(trim($email)));
+    }
 
-        return $record;
+    /** The record as the database holds it now, or null. */
+    public function ofId(int $id): ?NewsletterSubscriber
+    {
+        return $this->fresh('id', $id);
+    }
+
+    /**
+     * Read with a query, the loaded entity overwritten: the statements of this repository pass it by, and
+     * an entity whose row another process has deleted is not found any more (`refresh()` would keep it).
+     */
+    private function fresh(string $field, int|string $value): ?NewsletterSubscriber
+    {
+        return $this->em()->createQueryBuilder()
+            ->select('s')->from(NewsletterSubscriber::class, 's')->where("s.{$field} = :value")->setParameter('value', $value)
+            ->getQuery()->setHint(Query::HINT_REFRESH, true)->getOneOrNullResult();
     }
 
     /**
      * The yes of an address, recorded by the operator: a new `active` row, or its `never_asked` row
-     * becomes `active` with this origin and time and the name, language and Briefanrede given. ONE
-     * statement — an `active` or `unsubscribed` row, also one written a moment ago, stays as it is.
+     * becomes `active` with this origin and time and the name, first name, language and Briefanrede
+     * given — an empty one is none given, the record keeps what it has. ONE statement — an `active` or
+     * `unsubscribed` row, also one written a moment ago, stays as it is.
      * Called by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::recordConsent()} only.
      *
      * @return bool whether the yes was recorded
      * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
      */
-    public function recordConsent(string $email, string $name, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): bool
+    public function recordConsent(string $email, string $name, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $firstName = ''): bool
     {
-        return $this->writeYes("state = '" . NewsletterSubscriber::STATE_NEVER_ASKED . "'", ['name', 'language', 'letter_salutation'], $email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now);
+        return $this->writeYes("state = '" . NewsletterSubscriber::STATE_NEVER_ASKED . "'", ['name', 'first_name', 'language', 'letter_salutation'], $email, $name, $firstName, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now);
     }
 
     /**
@@ -242,30 +296,34 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      */
     public function consentByPerson(string $email, string $name, string $language, string $origin, \DateTimeImmutable $now, bool $again): bool
     {
-        return $this->writeYes($again ? 'TRUE' : "state <> '" . NewsletterSubscriber::STATE_ACTIVE . "'", [], $email, $name, $language, '', $origin, $now, $origin, $now) || $again;
+        return $this->writeYes($again ? 'TRUE' : "state <> '" . NewsletterSubscriber::STATE_ACTIVE . "'", [], $email, $name, '', $language, '', $origin, $now, $origin, $now) || $again;
     }
 
     /**
      * A new `active` row, or the address's row takes the consent and the given columns where $when holds.
      *
      * @param string $when a condition on the existing row
-     * @param list<string> $taken the columns beside the consent an existing row takes over
+     * @param list<string> $taken the columns beside the consent an existing row takes over, each unless the value given is ''
      */
-    private function writeYes(string $when, array $taken, string $email, string $name, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): bool
+    private function writeYes(string $when, array $taken, string $email, string $name, string $firstName, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): bool
     {
         // `state` last: MariaDB assigns from left to right, the conditions before it read the old one.
         $set = [];
-        foreach ([...$taken, 'consent_source', 'consent_at', 'updated_at', 'state'] as $column) {
+        foreach ($taken as $column) {
+            $set[] = "{$column} = IF(({$when}) AND VALUES({$column}) <> '', VALUES({$column}), {$column})";
+        }
+        foreach (['consent_source', 'consent_at', 'updated_at', 'state'] as $column) {
             $set[] = "{$column} = IF({$when}, VALUES({$column}), {$column})";
         }
         $at = $now->format('Y-m-d H:i:s');
 
         return $this->write(
-            'INSERT INTO ' . self::TABLE . ' (email, name, language, letter_salutation, state, consent_source, consent_at, created_at, created_by, updated_at)'
-                . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE " . implode(', ', $set),
+            'INSERT INTO ' . self::TABLE . ' (email, name, first_name, language, letter_salutation, state, consent_source, consent_at, created_at, created_by, updated_at)'
+                . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE " . implode(', ', $set),
             [
                 self::email($email),
                 self::cut($name, NewsletterSubscriber::NAME_LENGTH),
+                self::cut($firstName, NewsletterSubscriber::NAME_LENGTH),
                 self::cut($language, NewsletterSubscriber::LANGUAGE_LENGTH),
                 self::cut($letterSalutation, NewsletterSubscriber::LETTER_LENGTH),
                 NewsletterSubscriber::STATE_ACTIVE,

@@ -26,9 +26,10 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     backend ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList});
  *   - {@see consentByPerson()} — a yes the PERSON gives on the advertising page: the only one that
  *     takes an earlier «no» back;
- *   - {@see recordConsent()} — a yes the OPERATOR records («+ Abonnent», the import), never over a «no»;
+ *   - {@see recordConsent()} — a yes the OPERATOR records («+ Datensatz», «Einwilligung
+ *     erfassen …», the import), never over a «no»;
  *   - {@see reconcile()} — who has a record: every address a provider lists ({@see MarketingProviders},
- *     built in: the active contacts), before every recipient list;
+ *     built in: the active contacts), before every recipient list and on Newsletter › Marketing-Datensätze;
  *   - {@see answer()} — the answer in one word. The suppression list keeps a «no» as well (it
  *     outlives a deleted record), so a «no» in EITHER store is a «no» (decision 15);
  *   - {@see fields()} / {@see setFields()} — the project's fields of a record: periodicity, dates,
@@ -98,14 +99,15 @@ final class MarketingRecords
     /**
      * A yes the operator records, with its origin and time (owner Q3: required, the caller checks).
      * The address gets an `active` record, or its `never_asked` record becomes one and takes the name,
-     * language and Briefanrede given. An `active` or `unsubscribed` record is never touched, nor is
+     * first name, language and Briefanrede given — an empty one is none given, the record keeps what it
+     * has. An `active` or `unsubscribed` record is never touched, nor is
      * the suppression list — the caller refuses such an address with the reason before.
      *
      * @return bool whether the yes was recorded; false = the address has an answer already
      */
-    public function recordConsent(string $email, string $name, string $language, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = ''): bool
+    public function recordConsent(string $email, string $name, string $language, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = '', string $firstName = ''): bool
     {
-        return $this->exclusively(fn(): bool => $this->subscribers()->recordConsent($email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now));
+        return $this->exclusively(fn(): bool => $this->subscribers()->recordConsent($email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now, $firstName));
     }
 
     /**
@@ -136,9 +138,11 @@ final class MarketingRecords
     }
 
     /**
-     * Runs the work while no other process writes yes, no or a reconciliation ({@see NewsletterSubscriberRepository::lockWriters()}).
+     * Runs the work while no other process writes a record — yes, no, a reconciliation, the fields, the
+     * operator's edit or deletion ({@see NewsletterSubscriberRepository::lockWriters()}).
      * A unit of work that records several answers takes it around the WHOLE unit: its rows stay locked
-     * until the commit ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberImport::apply()}).
+     * until the commit ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberImport::apply()},
+     * {@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList}).
      *
      * @template T
      * @param callable(): T $work
@@ -163,8 +167,8 @@ final class MarketingRecords
 
     /**
      * Every address a provider lists has a record (ADR-063 decisions 5–8 and 15). Called by the one
-     * computation of a recipient list ({@see \Z77\Module\Newsletter\Mail\LiveList::candidates()}), so
-     * also in a GET; when nothing changed it only reads.
+     * computation of a recipient list ({@see \Z77\Module\Newsletter\Mail\LiveList::candidates()}) and by
+     * the list of the records, so also in a GET; when nothing changed it only reads.
      *
      *   1. every provider is asked to the end BEFORE the first write — one that throws aborts the call;
      *   2. an address without a record gets one, `never_asked`, with the provider's name, first name,
@@ -185,7 +189,7 @@ final class MarketingRecords
     {
         $now ??= new \DateTimeImmutable();
         // Read here, not in create(): a broken registry of the project must not stop an unsubscribe.
-        $providers = ($this->providers ??= MarketingProviders::fromModules(DI::getModuleManager()))->all();
+        $providers = $this->providers();
         $records   = $this->subscribers();
         // The records BEFORE the addresses: one that another process creates meanwhile is not in this
         // list and so never looks like a record nobody lists.
@@ -203,6 +207,25 @@ final class MarketingRecords
             $records->adoptRefusals($now);
             $records->removeUnanswered(array_map(strval(...), array_keys(array_filter($gone, static fn(array $record): bool => !isset($held[$record['id']])))));
         });
+    }
+
+    /**
+     * The provider that lists the address: its record comes back after a deletion ({@see reconcile()}).
+     *
+     * @return string|null the provider's key (`contacts`); null = none lists it
+     * @throws \Throwable whatever a provider throws, a broken registry
+     */
+    public function listedBy(string $email): ?string
+    {
+        $entry = self::listed($this->providers())[mb_strtolower(trim($email))] ?? null;
+
+        return $entry === null ? null : substr($entry['createdBy'], strlen(self::CREATED_BY));
+    }
+
+    /** @return array<string, AddressProvider> */
+    private function providers(): array
+    {
+        return ($this->providers ??= MarketingProviders::fromModules(DI::getModuleManager()))->all();
     }
 
     /**
@@ -248,6 +271,12 @@ final class MarketingRecords
         return $state === NewsletterSubscriber::STATE_ACTIVE ? self::YES : self::NEVER_ASKED;
     }
 
+    /** The project's three lists — what the screen offers and {@see setFields()} checks against. */
+    public function lists(): MarketingLists
+    {
+        return $this->lists ??= MarketingLists::fromModules(DI::getModuleManager());
+    }
+
     /**
      * The project's fields of a record, as stored — also a key its list no longer holds.
      *
@@ -268,7 +297,8 @@ final class MarketingRecords
      * Replaces the project's fields of a record in one unit of work. Every key must be in its list;
      * a stored key that left the list stays when it is passed again unchanged (a date: the same
      * label with the same day) and goes when it is left out. An interest passed twice is stored
-     * once. `updated_at` moves only when something changed. The last of two writers wins as a whole.
+     * once. `updated_at` moves only when something changed. The last of two writers wins as a whole;
+     * they queue behind {@see exclusively()}.
      *
      * Writes on the connection: a {@see NewsletterSubscriber} loaded before keeps its old
      * `getPeriodicity()` — read {@see fields()} afterwards.
@@ -284,8 +314,8 @@ final class MarketingRecords
         $days      = self::days($dates);
         $interests = self::keys($interests);
         // Read here, not in create(): a broken list of the project must not stop an unsubscribe.
-        $lists = $this->lists ??= MarketingLists::fromModules(DI::getModuleManager());
-        $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($recordId, $periodicity, $days, $interests, $lists, $now): void {
+        $lists = $this->lists();
+        $this->exclusively(fn() => $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($recordId, $periodicity, $days, $interests, $lists, $now): void {
             $stored = $this->subscribers()->periodicityOf($recordId, true) ?? throw self::unknown($recordId);
             if ($periodicity !== '' && $periodicity !== $stored) {
                 self::assertListed([$periodicity], $lists->periodicities(), MarketingLists::PERIODICITIES);
@@ -298,7 +328,7 @@ final class MarketingRecords
             if ($changed || $periodicity !== $stored) {
                 $this->subscribers()->writePeriodicity($recordId, $periodicity, $now);
             }
-        });
+        }));
     }
 
     /**

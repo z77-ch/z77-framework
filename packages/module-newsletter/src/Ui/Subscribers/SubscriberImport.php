@@ -12,7 +12,7 @@ use Z77\Shared\Mail\Message;
 
 /**
  * «Adressen einfügen / CSV importieren …» (ADR-062 S5, board `NewsletterAbonnenten` dialog 2): many
- * addresses into the subscriber list at once, each with the same consent source and the time of the
+ * addresses at once, each with its yes to advertising: the same consent source and the time of the
  * click. Two readers, one result:
  *
  *   - {@see readPaste()} — one address per line, the name after a comma, a semicolon or a tab
@@ -25,19 +25,19 @@ use Z77\Shared\Mail\Message;
  *
  * Both give the same rows `{line, email, name, language, langNote, letter}` (`letter` = the Briefanrede,
  * from the CSV only). {@see check()} sorts every row
- * into one bucket of {@see ImportPreview}: new · already a subscriber · on the suppression list ·
+ * into one bucket of {@see ImportPreview}: new · never asked so far · a yes already · on the suppression list ·
  * invalid · repeated. {@see apply()} writes the NEW rows only, in one unit of work, after the check
  * was run AGAIN and gave the same result as the preview the operator saw (its fingerprint) —
  * otherwise nothing is written and the new preview is shown ({@see ImportChanged}).
  *
- * An address with a marketing record that was never asked (a contact's) is NEW: the import records the
- * yes on that record ({@see MarketingRecords::recordConsent()}).
+ * An address with a marketing record that was never asked (a contact's) is taken too, counted on its own: the
+ * import records the yes on that record; what a line leaves empty the record keeps ({@see MarketingRecords::recordConsent()}).
  *
- * Idempotent: a second run of the same list finds every address «schon Abonnent».
+ * Idempotent: a second run of the same list finds every address «schon ja».
  *
  * An address on the suppression list is NOT subscribed again (owner decision 6 «no re-include» is
- * made for the sources; for the import the same rule holds — an unsubscribe is taken back only by
- * the recipient himself, an undeliverable address only by «Von der Sperrliste nehmen …»). An
+ * made for the sources; for the import the same rule holds — a «no» is taken back only by
+ * the person itself, an undeliverable address only by «Von der Sperrliste nehmen …»). An
  * address whose subscriber row is `unsubscribed` counts the same.
  *
  * @internal the screen's service ({@see SubscribersControllerTrait})
@@ -234,7 +234,7 @@ final class SubscriberImport
         $new    = [];
         $notes  = [];
         $seen   = [];
-        $counts = ['subscribed' => 0, 'blocked' => 0, 'invalid' => 0, 'duplicate' => 0];
+        $counts = ['unanswered' => 0, 'subscribed' => 0, 'blocked' => 0, 'invalid' => 0, 'duplicate' => 0];
         foreach ($rows as $row) {
             $at    = 'Zeile ' . $row['line'] . ': ';
             $email = $row['email'];
@@ -262,18 +262,21 @@ final class SubscriberImport
             if ($row['langNote'] !== '') {
                 $notes[] = $at . 'Sprache «' . $row['langNote'] . '» gibt es hier nicht — die Standardsprache gilt';
             }
+            if (isset($states[$email])) {
+                $counts['unanswered']++;   // the one state left: never asked
+            }
             $new[] = ['line' => $row['line'], 'email' => $email, 'name' => $row['name'], 'language' => $row['language'], 'letter' => $row['letter']];
         }
 
-        return new ImportPreview(count($rows), $new, $counts['subscribed'], $counts['blocked'], $counts['invalid'], $counts['duplicate'], $notes);
+        return new ImportPreview(count($rows), $new, $counts['subscribed'], $counts['blocked'], $counts['invalid'], $counts['duplicate'], $notes, $counts['unanswered']);
     }
 
     /**
      * «Übernehmen»: the check again; when it gives the preview the operator saw (`$fingerprint`),
-     * its NEW rows become subscribers — consent source as given, consent time = `$now` (the click).
+     * its NEW rows become a yes — consent source as given, consent time = `$now` (the click).
      *
      * @param list<array{line: int, email: string, name: string, language: string, langNote: string, letter: string}> $rows
-     * @return int subscribers written
+     * @return int addresses written
      * @throws SubscriberRefused the consent source is missing
      * @throws ImportChanged     the result is not the previewed one — nothing written
      */
@@ -281,7 +284,7 @@ final class SubscriberImport
     {
         $consentSource = trim($consentSource);
         if ($consentSource === '') {
-            throw new SubscriberRefused('Bitte angeben, wo die Einwilligung gegeben wurde — ohne Quelle wird nichts übernommen.', 'consent_source');
+            throw new SubscriberRefused('Bitte angeben, woher die Einwilligung kommt.', 'consent_source');
         }
         $preview = $this->check($rows);
         if (!hash_equals($preview->fingerprint(), $fingerprint)) {

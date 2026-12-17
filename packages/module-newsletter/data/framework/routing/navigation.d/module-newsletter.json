@@ -27,7 +27,7 @@
     },
     {
         "key": "newsletter-subscribers",
-        "name": "Abonnenten",
+        "name": "Marketing-Datensätze",
         "module": "backend",
         "group": "newsletter",
         "controller": "newsletter-subscribers",

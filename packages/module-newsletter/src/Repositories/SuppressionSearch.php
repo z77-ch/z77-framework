@@ -5,7 +5,7 @@ namespace Z77\Module\Newsletter\Repositories;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 
 /**
- * What the suppression list (Newsletter › Abonnenten › Sperrliste) searches for — the address
+ * What the suppression list (Newsletter › Marketing-Datensätze › Sperrliste) searches for — the address
  * and the reason, each optional, combined (AND). Built by
  * {@see \Z77\Module\Newsletter\Ui\Subscribers\SuppressionListing::search()}; read by
  * {@see NewsletterSuppressionRepository::search()} / {@see NewsletterSuppressionRepository::countSearch()}.

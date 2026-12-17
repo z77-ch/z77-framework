@@ -1,23 +1,31 @@
 <?php
 /**
- * The confirmations of Newsletter › Abonnenten as WINDOWS (ADR-047), opened from a row's ⋮:
- * «Abmelden …», «Löschen …» (a subscriber) and «Von der Sperrliste nehmen …» (an undeliverable
+ * The confirmations of Newsletter › Marketing-Datensätze as WINDOWS (ADR-047; board
+ * `MarketingDatensaetze` 3a–3c), opened from a row's ⋮ or the record window: «Abmelden …», «Löschen …» and «Von der Sperrliste nehmen …» (an undeliverable
  * address). A question and its answer, no input field — the one shape whose action row may stand at
  * the BOTTOM (ADR-049, `end`). POST `#[Csrf]` + the entity token to the same URL. The sentence names
- * only what cannot be undone; the rest is in the help.
+ * only what cannot be undone, and that a contact brings the record back; the rest is in the help.
  *
- * @var array{kind: string, mask: string, entity: string, title: string, email: string, submit: string, danger: bool, action: string, entityCsrf: string} $confirm
+ * @var array{kind: string, mask: string, entity: string, title: string, email: string, answer?: string, after?: string|null, submit: string, danger: bool, action: string, entityCsrf: string} $confirm
  * @var string $csrfToken
  * @var bool   $window
  * @var string $origin
  * @var string $actionBase
  */
+use Z77\Module\Newsletter\Repositories\SubscriberSearch;
+
 $actionBase = $actionBase ?? \Z77\Module\Newsletter\Ui\Subscribers\SubscribersLayout::BASE;
 $window     = !empty($window);
 $email      = $confirm['email'];
+// A deleted record of an address a contact has comes back with the next list, its answer from the suppression list.
+$after      = match ($confirm['after'] ?? null) {
+    SubscriberSearch::NO          => 'Ein Kontakt hat die Adresse: sie kommt als «nein» zurück.',
+    SubscriberSearch::NEVER_ASKED => 'Ein Kontakt hat die Adresse: sie kommt als «nie gefragt» zurück.',
+    default                       => 'Das lässt sich nicht rückgängig machen.',
+};
 $question   = match ($confirm['kind']) {
-    'unsubscribe' => '«' . $email . '» abmelden? Die Adresse bekommt keinen Newsletter mehr und steht auf der Sperrliste — zurücknehmen kann das nur der Empfänger selbst, mit einer neuen Anmeldung.',
-    'delete'      => '«' . $email . '» mit der Einwilligung löschen? Das lässt sich nicht rückgängig machen.',
+    'unsubscribe' => '«' . $email . '» von Werbung abmelden? Zurücknehmen kann das nur die Person selbst.',
+    'delete'      => '«' . $email . '» ' . (($confirm['answer'] ?? '') === SubscriberSearch::YES ? 'mit der Einwilligung ' : '') . 'löschen? ' . $after,
     default       => '«' . $email . '» von der Sperrliste nehmen? Die Adresse bekommt danach wieder Newsletter.',
 };
 $winAttr    = $window ? ' data-window="' . e($confirm['mask']) . '" data-window-entity="' . e($confirm['entity']) . '" data-window-title="' . e($confirm['title']) . '" data-window-width="34rem"' : '';

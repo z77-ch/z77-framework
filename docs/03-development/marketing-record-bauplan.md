@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
 (approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
-group `mail` green; stage 4 is built, the owner approved the look of the page;** nothing else is built.
+group `mail` green; stage 4 is built, the owner approved the look of the page; stage 5 is built (2026-12-17), the owner's look is owed;** nothing else is built.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -510,7 +510,25 @@ would), a no is today's unsubscribe.
   board). Docs: `security.md` needs no new exception (the same pair); the newsletter.md pending
   item «Sign-up button `/anmelden/<token>`» is closed as replaced.
 
-### Stage 5 — screen «Marketing-Datensätze» 
+### Stage 5 — screen «Marketing-Datensätze»
+
+**Built 2026-12-17** — group `mail` green (module-newsletter 438/0, module-newsletter-subscribers 119/0). No migration. Settled while building:
+
+- **«Herkunft» is words, in SQL.** Search and sort work on what the column shows; the stored
+  `newsletter:<id>` finds nothing. A «no» over a newsletter reads «Newsletter «…»», also when
+  it came from the page: the two are stored alike (NEWSLETTER-ORIGIN-001).
+- **Two name fields, one stored full name.** The contact's record has `name` (full) and `first_name`; the
+  window shows «Vorname» and «Name» (the full name without the first name in front) and puts them together
+  again; untouched, the stored name stays («Muster Anna»).
+- **What the operator leaves empty stays** on a record never asked (the question stage 3 left open): name,
+  Briefanrede, and the project's fields come on top of the stored ones.
+- **NEWSLETTER-RECORD-LOCK-001 is closed:** the operator's steps and `setFields()` queue behind the writers' lock.
+- **«Einwilligung erfassen …» is not offered for an undeliverable address**; «Löschen …» of a «no» whose
+  contact still has the address comes back as «nein», not as «nie gefragt» — the question says which.
+- **The menu name changes in new installations only** (the seed is add-only, ADR-050 §3); an existing one is
+  renamed by hand. The controller, the URL and the source's label «Abonnenten» keep their names; the source goes in stage 6.
+- **A provider that throws** stops no one from reaching the records: message, the list as it was.
+- Not run, not released: `listing`, `stateless-action`.
 
 - **Board 1** on the developer canvas, checked against `backend-screen.md` and the board
   `NewsletterAbonnenten` before the owner sees it: the name of the menu entry and the screen, the
