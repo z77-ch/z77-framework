@@ -20,6 +20,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   two different things no longer share the word «Vorschau».
 - **module-newsletter:** a subscriber's unsubscribe now records where it came from (the newsletter or the backend); existing ones are filled
   where it is known. No screen changes. Needs the migration (one new column): `vendor/bin/z77-db migrate`.
+- **module-newsletter:** a subscriber can hold a periodicity, dates and interests; a project defines the choices in
+  `marketingPeriodicities`, `marketingDateLabels` and `marketingInterests` (all shipped empty). Storage only, no screen shows them yet.
+  Needs the migration (one new column, two new tables): `vendor/bin/z77-db migrate`.
 
 ### Fixed
 

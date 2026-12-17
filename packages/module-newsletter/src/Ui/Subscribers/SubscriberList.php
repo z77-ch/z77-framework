@@ -5,6 +5,8 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\NewsletterEvent;
@@ -28,7 +30,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     and the subscriber `unsubscribed`, in one unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
  *     after the commit the address's mails still waiting for an advertising newsletter are
  *     withdrawn (NEWSLETTER-UNSUB-CANCEL-001);
- *   - {@see delete()} «Löschen …» — the subscriber row goes (with its consent record); a
+ *   - {@see delete()} «Löschen …» — the subscriber row goes (with its consent record, its dates and interests); a
  *     suppression row of the address stays;
  *   - {@see release()} «Von der Sperrliste nehmen …» — only an `undeliverable` row; an address
  *     that unsubscribed (the row's flag, or its subscriber row `unsubscribed`) keeps the row as
@@ -144,8 +146,14 @@ final class SubscriberList
     {
         $subscriber = $this->subscriber($id);
         $email      = $subscriber->getEmail();
-        $this->em->remove($subscriber);
-        $this->em->flush();
+        // No foreign keys in the module: the child rows go here. The record first — its row lock lets a
+        // MarketingRecords::setFields() of the same record finish before its rows are removed.
+        $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($subscriber, $id): void {
+            $this->em->remove($subscriber);
+            $this->em->flush();
+            $this->em->getRepository(NewsletterSubscriberDate::class)->removeOf($id);
+            $this->em->getRepository(NewsletterSubscriberInterest::class)->removeOf($id);
+        });
 
         return $email;
     }

@@ -1,8 +1,8 @@
 # Newsletter — the marketing record as the only recipient — build plan
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
-(approved) and reviewed against the code the same day. **Stage 1 is built (2026-12-17), group
-`mail` green;** nothing else is built.
+(approved) and reviewed against the code the same day. **Stages 1 and 2 are built (2026-12-17),
+group `mail` green;** nothing else is built.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -118,7 +118,7 @@ the recommendation is built. Q11 is open.
   for a target that already holds a «no». **Blocks nothing (stage 3 builds the recommendation).**
 - **Q8 — the list of periodicities.** Not named in the decision. *Recommendation: defined by the
   project like interests and date labels (a third registry `marketingPeriodicities`).*
-  **Blocks stage 5** (stage 2 stores the key either way).
+  **Blocks stage 5.** Answered as recommended; the registry is built with stage 2.
 - **Q9 — member accounts.** The decision names contacts. *Recommendation: nothing for members
   until a project asks; the source «Members» goes with stage 6.* **Blocks nothing.**
 - **Q10 — when the contact's consent columns are dropped.** Off the screen and unread from stage
@@ -167,7 +167,7 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 | Stage | What | Waits for |
 |---|---|---|
 | 1 | The answer: third state, one writer of the «no» | **built 2026-12-17, tests green** |
-| 2 | The project's fields: periodicity, dates, interests | nothing — buildable now |
+| 2 | The project's fields: periodicity, dates, interests | **built 2026-12-17, tests green** |
 | 3 | Every contact has a record | nothing — buildable now |
 | 4 | The person's page `/werbung/<token>` | owner's look at the page |
 | 5 | Screen «Marketing-Datensätze» | board 1 |
@@ -235,6 +235,21 @@ No behaviour change: no `never_asked` row exists yet, every screen and mail beha
 
 ### Stage 2 — the project's fields: periodicity, dates, interests
 
+**Built 2026-12-17** — group `mail` green (module-newsletter 389/0,
+module-newsletter-subscribers 89/0). `Version20261217150000`. Points settled while building:
+
+- No `setPeriodicity()` on the entity and no constructor on the two child entities: they are read
+  only, `setFields()` is the one writer (a setter would be a way past the lists).
+- `setFields()` takes the record's row first (`SELECT … FOR UPDATE`), so two writers of one record,
+  or a writer and a deletion, wait for each other; a record that does not exist throws
+  `\OutOfBoundsException` (`fields()` too), so no child row is written without its record.
+- A date whose label left the list is «unchanged» only with the same day; an interest passed twice
+  is stored once; `updated_at` moves only when something changed.
+- The lists are read in `setFields()`, not in `MarketingRecords::create()`: a broken list of a
+  project must not stop an unsubscribe.
+- For stage 3: `removeOf()` of the two child repositories takes ONE record; `reconcile()` step 3
+  needs it for many.
+
 Storage and service only; no screen. Safe alone: nothing reads the fields yet.
 
 - **Migration** (expand-only):
@@ -250,26 +265,27 @@ Storage and service only; no screen. Safe alone: nothing reads the fields yet.
     idx_newsletter_subscriber_interest_key (interest_key), PRIMARY KEY (id))`.
   - No foreign keys (as everywhere in the module): deleting a record deletes its child rows in
     code — `SubscriberList::delete()` in this stage.
-- **Entities:** `NewsletterSubscriber::$periodicity` (getter, `setPeriodicity()`);
+- **Entities:** `NewsletterSubscriber::$periodicity` (getter);
   `Entities\NewsletterSubscriberDate` (`subscriberId` int, `labelKey` string 32, `date`
   `DATE_IMMUTABLE`); `Entities\NewsletterSubscriberInterest` (`subscriberId` int, `interestKey`
   string 32); both added to `doctrineEntities` in `src/App/Config/newsletterConfig.inc.php`.
 - **Registries** — `src/Marketing/MarketingLists.php`, read through
-  `Registry\ModuleDeclarations::collect()`: config keys `marketingInterests` and
-  `marketingDateLabels` (each `key ⇒ label`, shipped `[]`, extension file
-  `App/Config/<key>Config.inc.php`). A key matches `NewsletterLinks::NAME_PATTERN` and is at most
+  `Registry\ModuleDeclarations::collect()`: config keys `marketingInterests`,
+  `marketingDateLabels` and `marketingPeriodicities` (Q8), each `key ⇒ label`, shipped `[]`, with
+  the extension file `App/Config/<key>Config.inc.php`. A key matches `NewsletterLinks::NAME_PATTERN` and is at most
   32 characters; a bad key or a key declared twice with another label fails at registration
-  naming its origin. Methods `interests(): array<string,string>`, `dateLabels(): array<string,string>`.
+  naming its origin. Methods `interests()`, `dateLabels()`, `periodicities()`, each
+  `array<string,string>`.
 - **`MarketingRecords`:** `fields(int $recordId): array{periodicity: string, dates:
   array<string, \DateTimeImmutable>, interests: list<string>}`; `setFields(int $recordId, string
   $periodicity, array $dates, array $interests, \DateTimeImmutable $now): void` — replaces the
-  record's rows in one unit of work; a date label or an interest that is not in its list throws
-  `\InvalidArgumentException`; a stored key that left the list is kept when it is passed again
-  unchanged. `periodicity` is checked against the key pattern only (Q8).
+  record's rows in one unit of work; a periodicity, a date label or an interest that is not in its
+  list throws `\InvalidArgumentException`; a stored key that left the list is kept when it is passed
+  again unchanged. The periodicity `''` (not set) is always allowed.
 - **Checks** — `tests/module-newsletter.php`: section A (column, two tables, `diff` clean), R
-  (the two registries: empty by default, an extension file, a bad key, a duplicate), E (round
-  trip of `setFields()` / `fields()`, an unknown key refused, a key that left the list kept,
-  delete removes the child rows).
+  (the three registries: empty by default, an extension file, a bad key, a duplicate), E (round
+  trip of `setFields()` / `fields()`, an unknown key refused, a key that left the list kept).
+  `tests/module-newsletter-subscribers.php`: S (delete removes the child rows, in one unit of work).
 - **Harnesses to ask for:** `module-newsletter`; `module-newsletter-subscribers` (delete); before
   the commit the group `mail` once.
 - **Acceptance:** a project file `marketingInterestsConfig.inc.php` makes its keys writable; the
@@ -403,8 +419,7 @@ would), a no is today's unsubscribe.
   `SubscribersControllerTrait` (the list reconciles when it opens), the templates under
   `res/view/templates/Backend/SubscribersController/` and their help; the window writes the
   fields through `MarketingRecords::setFields()` (a field whose list is empty is not shown);
-  «+» and the import per Q3; «Abmelden …» for every record that is not a «no»; the third
-  registry per Q8; the menu name in `data/framework/routing/navigation.d/module-newsletter.json`
+  «+» and the import per Q3; «Abmelden …» for every record that is not a «no»; the menu name in `data/framework/routing/navigation.d/module-newsletter.json`
   and the host titles in module-backend if the board renames them.
 - **Harnesses to ask for:** `module-newsletter-subscribers`, `module-newsletter`; group `mail`.
 - **Manual check (deploy):** the list with each filter; a record's window; a contact's record is

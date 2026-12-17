@@ -25,7 +25,7 @@
  *     future consent, language, already a subscriber, on the Sperrliste either way), change of name
  *     and language only, unsubscribe (Sperrliste `unsubscribed` origin `backend`, the subscriber
  *     `unsubscribed` with `refused_source` `backend`, the event once, idempotent), delete (a
- *     Sperrliste row stays), release (an undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
+ *     Sperrliste row stays; the record's dates and interests go with it, in one unit of work), release (an undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
  *   - (M) the import against the database: the buckets, a Sperrliste address is NEVER written and
  *     is named with its reason, apply writes exactly the previewed new rows with the consent source
  *     and the click as time, a second run writes nothing, a changed result writes nothing
@@ -74,6 +74,8 @@ use Z77\Core\Services\ModuleManager;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Marketing\MarketingLists;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterListener;
 use Z77\Module\Newsletter\NewsletterView;
@@ -89,6 +91,7 @@ use Z77\Module\Newsletter\Ui\Subscribers\SubscriberRefused;
 use Z77\Module\Newsletter\Ui\Subscribers\SubscribersControllerTrait;
 use Z77\Module\Newsletter\Ui\Subscribers\SubscribersLayout;
 use Z77\Module\Newsletter\Ui\Subscribers\SuppressionListing;
+use Z77\Module\Newsletter\Unsubscribe\QueuedMails;
 use Z77\Persistence\Doctrine\Bootstrap as DoctrineBootstrap;
 use Z77\Persistence\Doctrine\Console\MigrationDirectories;
 use Z77\Persistence\Doctrine\Console\MigrationsApplication;
@@ -510,6 +513,25 @@ $suppress('dora@example.ch', NewsletterSuppression::REASON_UNDELIVERABLE, 'newsl
 $doraId = (int) $subscriberRow('dora@example.ch')['id'];
 check('S11 delete: the subscriber row goes, a Sperrliste row of the address stays',
     $list->delete($doraId) === 'dora@example.ch' && $subscriberRow('dora@example.ch') === null && $suppressionRow('dora@example.ch')['reason'] === 'undeliverable');
+// The project's fields of a marketing record (marketing-record-bauplan stage 2): no foreign keys, the delete takes the child rows along.
+$withFields = new MarketingRecords($em, QueuedMails::create(), new MarketingLists(['recipes' => 'Rezepte'], ['birthday' => 'Geburtstag'], ['monthly' => 'Monatlich']));
+$list->add('finn@example.ch', '', 'de', 'Q', null, 'max.muster', $now);
+$list->add('gina@example.ch', '', 'de', 'Q', null, 'max.muster', $now);
+$finnId = (int) $subscriberRow('finn@example.ch')['id'];
+$ginaId = (int) $subscriberRow('gina@example.ch')['id'];
+foreach ([$finnId, $ginaId] as $withId) { $withFields->setFields($withId, 'monthly', ['birthday' => new DateTimeImmutable('1980-01-01')], ['recipes'], $now); }
+$childRows = static fn(int $id): array => [(int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_subscriber_date WHERE subscriber_id = ?', [$id]), (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_subscriber_interest WHERE subscriber_id = ?', [$id])];
+$finnBefore = $childRows($finnId);
+$db->executeStatement('CREATE TABLE harness_refuse (interest_id INT NOT NULL, FOREIGN KEY (interest_id) REFERENCES newsletter_subscriber_interest (id)) ENGINE = InnoDB');
+$db->executeStatement('INSERT INTO harness_refuse SELECT id FROM newsletter_subscriber_interest WHERE subscriber_id = ?', [$finnId]);
+$finnFailed = caught(fn() => $list->delete($finnId), \Throwable::class) !== null;
+$db->executeStatement('DROP TABLE harness_refuse');
+$finnKept = $subscriberRow('finn@example.ch') !== null && $childRows($finnId) === $finnBefore;
+check('S11a delete: the record\'s dates and interests go with it, another record keeps its own; when one of them cannot be removed, record and rows all stay (one unit of work)',
+    $finnBefore === [1, 1] && $finnFailed && $finnKept && $list->delete($finnId) === 'finn@example.ch' && $subscriberRow('finn@example.ch') === null
+    && $childRows($finnId) === [0, 0] && $childRows($ginaId) === [1, 1] && $subscriberRow('gina@example.ch')['periodicity'] === 'monthly',
+    json_encode([$finnBefore, $finnFailed, $finnKept, $childRows($finnId), $childRows($ginaId)]));
+$list->delete($ginaId);
 
 $em = $wireDi();
 $list = SubscriberList::create();

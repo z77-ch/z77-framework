@@ -186,4 +186,46 @@ class NewsletterSubscriberRepository extends DoctrineRepository
             throw $e;
         }
     }
+
+    /**
+     * The periodicity of a marketing record ('' = not set); null = no such record.
+     *
+     * @param bool $lock takes the record's row (`SELECT … FOR UPDATE`) until the unit of work ends:
+     *                   two writers of one record's fields, or a writer and a deletion, wait for each
+     *                   other. MUST be the unit of work's first read, so that the reads after it see
+     *                   what the other one committed
+     */
+    public function periodicityOf(int $id, bool $lock = false): ?string
+    {
+        $periodicity = $this->connection()->fetchOne(
+            'SELECT periodicity FROM ' . self::TABLE . ' WHERE id = ?' . ($lock ? ' FOR UPDATE' : ''),
+            [$id],
+            [ParameterType::INTEGER]
+        );
+
+        return $periodicity === false ? null : (string) $periodicity;
+    }
+
+    /**
+     * The record's fields changed: its periodicity and `updated_at`. Called by
+     * {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::setFields()} only, which checked the
+     * key and writes the dates and interests in the same unit of work.
+     *
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function writePeriodicity(int $id, string $periodicity, \DateTimeImmutable $now): void
+    {
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException('Newsletter subscribers: refused to write — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.');
+        }
+        try {
+            $this->connection()->executeStatement(
+                'UPDATE ' . self::TABLE . ' SET periodicity = ?, updated_at = ? WHERE id = ?',
+                [$periodicity, $now->format('Y-m-d H:i:s'), $id]
+            );
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
 }

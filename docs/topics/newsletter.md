@@ -20,15 +20,20 @@ SOURCE=/packages/module-newsletter/res/migrations/Version20261205160000.php
 SOURCE=/packages/module-newsletter/res/migrations/Version20261206120000.php
 SOURCE=/packages/module-newsletter/res/migrations/Version20261216120000.php
 SOURCE=/packages/module-newsletter/res/migrations/Version20261217120000.php
+SOURCE=/packages/module-newsletter/res/migrations/Version20261217150000.php
 SOURCE=/packages/module-newsletter/src/Entities/Newsletter.php
 SOURCE=/packages/module-newsletter/src/Entities/NewsletterRecipient.php
 SOURCE=/packages/module-newsletter/src/Entities/NewsletterExclusion.php
 SOURCE=/packages/module-newsletter/src/Entities/NewsletterSubscriber.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterSubscriberDate.php
+SOURCE=/packages/module-newsletter/src/Entities/NewsletterSubscriberInterest.php
 SOURCE=/packages/module-newsletter/src/Entities/NewsletterSuppression.php
 SOURCE=/packages/module-newsletter/src/Repositories/NewsletterRepository.php
 SOURCE=/packages/module-newsletter/src/Repositories/NewsletterRecipientRepository.php
 SOURCE=/packages/module-newsletter/src/Repositories/NewsletterExclusionRepository.php
 SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSubscriberRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSubscriberDateRepository.php
+SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSubscriberInterestRepository.php
 SOURCE=/packages/module-newsletter/src/Repositories/NewsletterSuppressionRepository.php
 SOURCE=/packages/module-newsletter/src/Newsletters.php
 SOURCE=/packages/module-newsletter/src/NewsletterView.php
@@ -77,6 +82,7 @@ SOURCE=/packages/module-newsletter/src/Editing/NewsletterDrafts.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientTokens.php
 SOURCE=/packages/module-newsletter/src/Tokens/RecipientResolver.php
 SOURCE=/packages/module-newsletter/src/Marketing/MarketingRecords.php
+SOURCE=/packages/module-newsletter/src/Marketing/MarketingLists.php
 SOURCE=/packages/module-newsletter/src/Unsubscribe/Unsubscriptions.php
 SOURCE=/packages/module-newsletter/src/Unsubscribe/QueuedMails.php
 SOURCE=/packages/module-newsletter/src/Unsubscribe/SuppressionRetryVeto.php
@@ -117,7 +123,8 @@ SOURCE=/docs/03-development/newsletter-sources-bauplan.md
 
 `z77/module-newsletter` (ADR-062) sits on top of module-mailing's outbox: a newsletter is a list of blocks rendered into ONE layout (`emails/newsletter`), sent to the recipient list of ONE source. In a draft the list is computed LIVE; at the send click (or a scheduled send's due time) it is FROZEN into `newsletter_recipient` rows, and the job `newsletter` renders and queues them chunk by chunk into the outbox, which sends them throttled. Every newsletter states its Art (`basis`); every candidate carries what its source can prove for that person, and one rank comparison decides who is reached. Unsubscribe and «undeliverable» live on one suppression list per address. A project plugs in through four registries (sources, blocks, links, listeners) without overriding a framework file.
 
-- **Tables** (five, migration `Version20261204162334` + five expand-only ones): `newsletter` (content as blocks JSON, source key + parameters, `basis` + derived `kind`, state, `secret`, `links_until`, `scheduled_at`, `send_started_at`, `redirect_to`, `is_template`), `newsletter_recipient` (the frozen snapshot row, state, reason, outbox source; test rows state `test`), `newsletter_exclusion` (manual exclusions of a draft, e-mail + reference), `newsletter_subscriber` (one row per address; since 2026-12-16 with `letter_salutation`, the «Briefanrede»; since 2026-12-17 with `refused_source`, where a «no» came from; `state` `active` | `unsubscribed` | `never_asked` — the third is declared, no code writes it yet), `newsletter_suppression` (reason `unsubscribed` | `undeliverable` + flag `unsubscribed`).
+- **Tables** (seven, migration `Version20261204162334` + six expand-only ones): `newsletter` (content as blocks JSON, source key + parameters, `basis` + derived `kind`, state, `secret`, `links_until`, `scheduled_at`, `send_started_at`, `redirect_to`, `is_template`), `newsletter_recipient` (the frozen snapshot row, state, reason, outbox source; test rows state `test`), `newsletter_exclusion` (manual exclusions of a draft, e-mail + reference), `newsletter_subscriber` (one row per address; since 2026-12-16 with `letter_salutation`, the «Briefanrede»; since 2026-12-17 with `refused_source`, where a «no» came from, and `periodicity`; `state` `active` | `unsubscribed` | `never_asked` — the third is declared, no code writes it yet), `newsletter_subscriber_date` (one day per record and label key) and `newsletter_subscriber_interest` (interest keys of a record) — no foreign keys, deleting a record deletes both in code —, `newsletter_suppression` (reason `unsubscribed` | `undeliverable` + flag `unsubscribed`).
+- **The project's fields of a marketing record** (ADR-063 decisions 3 + 4, 2026-12-17; storage only, no screen yet): periodicity, dates, interests. Their keys come from three lists, `marketingPeriodicities`, `marketingDateLabels`, `marketingInterests` (each key ⇒ label, shipped empty, config key + extension file `App/Config/<key>Config.inc.php`, read by `Marketing\MarketingLists`; a key is kebab, at most 32 characters). `MarketingRecords::setFields()` is the one writer: it replaces all three in one unit of work and refuses a key that is not in its list; a stored key that left the list stays while it is passed again unchanged. The framework evaluates none of them.
 - **A new newsletter of the screens is written only on its first «Speichern»** («Weg 1», owner 2026-12-08, ADR-062 addendum 2026-12-08 (2)): every entry point opens the window on a TRANSIENT draft (`NewsletterDrafts::buildBlank()` / `buildCopy()`, never persisted); `createFrom()` checks content AND recipients, then writes once. Project code's `Newsletters::draft()` still creates at once.
 - **States:** newsletter `draft → scheduled → sending → sent`, plus `closed`; content frozen from `scheduled`. Recipient `excluded`, `pending`, `queued`, `sent`, `failed`, `test` (never queued, never counted).
 - **Sources** (`newsletterSources`, key ⇒ class): `subscribers` («Abonnenten», `kind()` marketing, active rows only; placeholder `{briefanrede}` = the subscriber's «Briefanrede», else the greeting of his language alone — the rule and the name of `contacts`, `LetterSalutation`, owner 2026-12-16), `contacts` («Kontakte», module-contact; parameters «Rolle» and — with a module-contact that has contact groups, also while the tree is empty — «Gruppe»: «Alle Gruppen» or ONE group by its path («Kunden › Schweiz › Deutsch»), its sub-groups included, ANDed with the role; a stored group that was deleted blocks through `ChecksParameters` «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.», the window shows it as «— nicht mehr vorhanden —» and a save refuses it — ui-patterns K8, 2026-12-08), `members` («Members», module-member, active accounts, no parameters), a project's own. `contacts` / `members` implement the internal `Source\OptionalSource` — skipped while their package is not installed AND registered (composer `suggest`, never `require`).
@@ -214,8 +221,9 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## pending
 
-- **Approved, only stage 1 built — the marketing record (owner decisions 2026-12-17):** [ADR-063](../02-decisions/adr-063-marketing-record.md) (approved) and its build plan [`marketing-record-bauplan.md`](../03-development/marketing-record-bauplan.md) (owner questions answered, boards still owed for stages 5–7); until a stage is built this document describes the code. It replaces the item «Sign-up button `/anmelden/<token>`» below.
+- **Approved, only stages 1 and 2 built — the marketing record (owner decisions 2026-12-17):** [ADR-063](../02-decisions/adr-063-marketing-record.md) (approved) and its build plan [`marketing-record-bauplan.md`](../03-development/marketing-record-bauplan.md) (owner questions answered, boards still owed for stages 5–7); until a stage is built this document describes the code. It replaces the item «Sign-up button `/anmelden/<token>`» below.
 - **Owner's look owed — marketing record stage 1 (2026-12-17):** group `mail` green (module-newsletter 377/0, module-newsletter-subscribers 88/0). After the deploy `vendor/bin/z77-db migrate`; then Abonnenten → «Abmelden …» on a test subscriber: gone from the list, on the «Sperrliste» as before.
+- **Marketing record stage 2 (2026-12-17) — nothing visible, no look owed:** group `mail` green (module-newsletter 389/0, module-newsletter-subscribers 89/0). After the deploy only `vendor/bin/z77-db migrate` (one column, two tables) must run clean.
 - **Owner's look owed — NEWSLETTER-FETCHPOST-001 (2026-12-16):** harness green (module-newsletter 371/0); «Planung aufheben» confirmed by the owner. Still to look at: «Als Vorlage speichern» in the ⋮ of the list; after «Versand abbrechen» «Versand fortsetzen»; on a failed recipient «erneut senden» and «Adresse sperren».
 - **Owner's look owed — NEWSLETTER-SENDTIME-001 (2026-12-16):** harness green (module-newsletter 371/0: Y15, Y16, Y16b, Y16d, Y18). Look: «Senden …» → set a time → the green button → the list says «Geplant» with that time; «Sofort senden» → «Wird versendet».
 - **Open (owner's test mail 2026-12-16):** Gmail's inbox list shows the start of the mail, not the preheader — cause not established (only the HTML half carries it; hidden by `display:none`). The labels were changed the same day (owner: two different things were both called «Vorschau»): the preheader is «Kurztext neben dem Betreff», the recipient choice «Mail anzeigen für»; «Vorschau» means only the view of the mail. Owner's look owed.

@@ -30,6 +30,9 @@
  * The marketing record, stage 1 (marketing-record-bauplan.md, 2026-12-17): the column
  * `refused_source` with its back-fill (A16), the third state and the origin of a «no» (E14, E15),
  * `MarketingRecords::answer()` / `refuse()` (E16, E17), the origin after the link (W6a).
+ * Stage 2, the project's fields: the three lists `marketingInterests`, `marketingDateLabels`,
+ * `marketingPeriodicities` (R20–R23), the column `periodicity` and the two child tables (A17),
+ * `MarketingRecords::fields()` / `setFields()` (E18–E24).
  *
  * Stage 2 (rendering, preview, test mail — 2026-12-05):
  *
@@ -217,6 +220,7 @@ use Z77\Module\Newsletter\Mail\LiveList;
 use Z77\Module\Newsletter\Mail\MailEnvironment;
 use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\Mail\RecipientNotSendable;
+use Z77\Module\Newsletter\Marketing\MarketingLists;
 use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Shared\Mail\HtmlToText;
@@ -237,6 +241,8 @@ use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterExclusion;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterLinks;
@@ -255,6 +261,7 @@ use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController;
+use Z77\Module\Newsletter\Unsubscribe\QueuedMails;
 use Z77\Module\Newsletter\Unsubscribe\Unsubscriptions;
 use Z77\Core\Controller\ControllerHandler;
 use Z77\Core\Services\CapabilityPostAction;
@@ -807,9 +814,10 @@ check('R1 newsletterConfig.inc.php declares the four keys; built-in sources `sub
     $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class, 'members' => MemberSource::class]
     && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
-check('R2 module role EDITOR (decision 9), no view area, the five entities announced',
+check('R2 module role EDITOR (decision 9), no view area, the seven entities announced (the two child tables of the marketing record since stage 2)',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
-    && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class]);
+    && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class,
+        NewsletterSubscriberDate::class, NewsletterSubscriberInterest::class]);
 $sources = RecipientSources::fromModules($modules);
 check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters, one placeholder `{briefanrede}`; `contacts` and `members` are skipped while module-contact / module-member is installed but not registered (OptionalSource::available() false, no error)',
     $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false
@@ -930,6 +938,46 @@ check('R19 an extension file that cannot be read skips THAT module (logged); the
 @unlink($override . '/src/App/Config/newsletterListenersConfig.inc.php');
 @unlink($shop . '/src/App/Config/newsletterListenersConfig.inc.php');
 $em = $wireDi();
+
+// The project's lists for the marketing record (ADR-063 decision 4, Q8): three registries of one shape.
+$lists = MarketingLists::fromModules(DI::getModuleManager());
+check('R20 the three lists of the marketing record are declared and shipped EMPTY',
+    DI::getModuleManager()->getModuleConfig('newsletter')?->get('marketingInterests') === [] && DI::getModuleManager()->getModuleConfig('newsletter')->get('marketingDateLabels') === []
+    && DI::getModuleManager()->getModuleConfig('newsletter')->get('marketingPeriodicities') === []
+    && $lists->interests() === [] && $lists->dateLabels() === [] && $lists->periodicities() === []);
+$write('project/shop/src/App/Config/marketingInterestsConfig.inc.php', "<?php return ['recipes' => ' Rezepte ', 'events' => 'Anlässe'];");
+$write('project/shop/src/App/Config/marketingDateLabelsConfig.inc.php', "<?php return ['birthday' => 'Geburtstag'];");
+$write('project/shop/src/App/Config/marketingPeriodicitiesConfig.inc.php', "<?php return ['monthly' => 'Monatlich', 'every-2-weeks' => 'Alle 2 Wochen'];");
+$write('override/module/newsletter/src/App/Config/marketingInterestsConfig.inc.php', "<?php return ['news' => 'Neuheiten', 'recipes' => 'Rezepte'];");
+$em = $wireDi();
+$lists = MarketingLists::fromModules(DI::getModuleManager());
+check('R21 each list from its own extension file, key => trimmed label, merged over the modules in module order; the same key with the same label twice is no conflict',
+    $lists->interests() === ['news' => 'Neuheiten', 'recipes' => 'Rezepte', 'events' => 'Anlässe'] && $lists->dateLabels() === ['birthday' => 'Geburtstag']
+    && $lists->periodicities() === ['monthly' => 'Monatlich', 'every-2-weeks' => 'Alle 2 Wochen'],
+    json_encode([$lists->interests(), $lists->dateLabels(), $lists->periodicities()], JSON_UNESCAPED_UNICODE));
+$listFaults = [];
+foreach (['marketingInterests' => 'interests', 'marketingDateLabels' => 'dateLabels', 'marketingPeriodicities' => 'periodicities'] as $listKey => $listMethod) {
+    @unlink($override . '/src/App/Config/marketingInterestsConfig.inc.php');
+    $write("override/module/newsletter/src/App/Config/{$listKey}Config.inc.php", "<?php return ['a-key' => 'Eins'];");
+    $write("project/shop/src/App/Config/{$listKey}Config.inc.php", "<?php return ['a-key' => 'Zwei'];");
+    $em = $wireDi();
+    $listFaults["{$listKey} twice"] = $msg(fn() => MarketingLists::fromModules(DI::getModuleManager()));
+    $write("project/shop/src/App/Config/{$listKey}Config.inc.php", "<?php return ['Bad_Key' => 'x'];");
+    $em = $wireDi();
+    $listFaults["{$listKey} bad key"] = $msg(fn() => MarketingLists::fromModules(DI::getModuleManager()));
+    @unlink($override . "/src/App/Config/{$listKey}Config.inc.php");
+    @unlink($shop . "/src/App/Config/{$listKey}Config.inc.php");
+}
+$em = $wireDi();
+check('R22 in each of the three: a key declared twice with another label, and a bad key, fail at registration naming the file',
+    count($listFaults) === 6 && array_filter($listFaults, static fn(string $m, string $case): bool => str_contains($m, strtok($case, ' ') . 'Config.inc.php')
+        && str_contains($m, str_ends_with($case, 'twice') ? "'a-key' is already declared with another label" : "'Bad_Key' must be lower-case kebab"), ARRAY_FILTER_USE_BOTH) === $listFaults,
+    json_encode($listFaults, JSON_UNESCAPED_UNICODE));
+check('R23 a list instead of key => label, a key over 32 characters (32 pass), a number, a line break after the key, an empty label, a label that is no string — refused',
+    str_contains($msg(fn() => new MarketingLists(['Rezepte'])), "key => 'label'")
+    && str_contains($msg(fn() => new MarketingLists([str_repeat('a', 33) => 'x'])), 'at most 32') && (new MarketingLists([str_repeat('a', 32) => 'x']))->interests() !== []
+    && str_contains($msg(fn() => new MarketingLists([], [7 => 'x'])), 'kebab') && str_contains($msg(fn() => new MarketingLists([], ["birthday\n" => 'x'])), 'kebab')
+    && str_contains($msg(fn() => new MarketingLists([], [], ['monthly' => ' '])), 'non-empty label') && str_contains($msg(fn() => new MarketingLists([], [], ['monthly' => ['x']])), 'non-empty label'));
 
 // ── T. tokens ────────────────────────────────────────────────────────────
 
@@ -1351,7 +1399,7 @@ $db = DriverManager::getConnection(['driver' => 'pdo_mysql', 'dbname' => $dbName
     'host' => $credentials['host'], 'user' => $credentials['user'], 'password' => $credentials['password'],
 ]);
 $tables = fn() => array_map('strtolower', $db->createSchemaManager()->listTableNames());
-$ours   = ['newsletter', 'newsletter_exclusion', 'newsletter_recipient', 'newsletter_subscriber', 'newsletter_suppression'];
+$ours   = ['newsletter', 'newsletter_exclusion', 'newsletter_recipient', 'newsletter_subscriber', 'newsletter_subscriber_date', 'newsletter_subscriber_interest', 'newsletter_suppression'];
 
 /** Runs one z77-db command in-process on a fresh application; returns [exit code, output]. */
 $run = static function (array $input): array {
@@ -1379,10 +1427,10 @@ check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : 
 $executed = $db->fetchFirstColumn('SELECT version FROM schema_migration');
 check('A4 Version20261204162334 and Version20261205100000 (stage 2, the test rows) ran', in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261204162334', $executed, true)
     && in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261205100000', $executed, true), implode(', ', $executed));
-check('A5 the five tables exist', array_values(array_intersect($ours, $tables())) === $ours, implode(', ', $tables()));
+check('A5 the seven tables exist', array_values(array_intersect($ours, $tables())) === $ours, implode(', ', $tables()));
 $info = $db->fetchAllKeyValue("SELECT TABLE_NAME, CONCAT(ENGINE, '/', TABLE_COLLATION) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'newsletter%'", [$dbName]);
 check('A6 every table is InnoDB / utf8mb4_unicode_ci although the database default is general_ci',
-    count($info) === 5 && array_unique(array_values($info)) === ['InnoDB/utf8mb4_unicode_ci'], json_encode($info));
+    count($info) === 7 && array_unique(array_values($info)) === ['InnoDB/utf8mb4_unicode_ci'], json_encode($info));
 $indexes = fn(string $table) => $db->fetchAllKeyValue(
     "SELECT INDEX_NAME, CONCAT(IF(NON_UNIQUE = 0, 'U:', ''), GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? GROUP BY INDEX_NAME, NON_UNIQUE ORDER BY INDEX_NAME",
     [$dbName, $table]);
@@ -1480,6 +1528,31 @@ check('A16 the origin of a «no» (Version20261217120000, expand only): newslett
     && $refusedStates === ['abgemeldet@alt.example' => 'unsubscribed|2026-12-05 10:00:00', 'aktiv@alt.example' => 'active|2026-12-05 10:00:00',
         'gesperrt@alt.example' => 'unsubscribed|2026-12-05 10:00:00', 'ohne@alt.example' => 'unsubscribed|2026-12-05 10:00:00'],
     trim($rOutUp) . json_encode([$refusedUp, $refusedDown, $refusedFilled, $refusedStates], JSON_UNESCAPED_UNICODE));
+
+// The project's fields (marketing-record-bauplan stage 2, Version20261217150000).
+$fieldShape = static fn(): array => [
+    $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_subscriber' AND COLUMN_NAME = 'periodicity'", [$dbName]),
+    $db->fetchAllKeyValue("SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME), CONCAT(REPLACE(COLUMN_TYPE, '(11)', ''), '/', IS_NULLABLE) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('newsletter_subscriber_date', 'newsletter_subscriber_interest') ORDER BY TABLE_NAME, ORDINAL_POSITION", [$dbName]),
+    $indexes('newsletter_subscriber_date'), $indexes('newsletter_subscriber_interest'),
+];
+$fieldsUp = $fieldShape();
+$oldSubscriber('vorher@alt.example', 'active');
+[$fCodeDown]  = $run(['command' => 'migrate', 'version' => 'Z77\Module\Newsletter\Migrations\Version20261217120000']);
+$fieldsDown   = $fieldShape();
+$oldSubscriber('waehrend@alt.example', 'active');
+[$fCodeUp, $fOutUp] = $run(['command' => 'migrate']);
+$oldSubscriber('danach@alt.example', 'active');   // the running release inserts without the column
+$fieldRows    = $db->fetchAllKeyValue("SELECT email, CONCAT(state, '|', periodicity, '|', updated_at) FROM newsletter_subscriber WHERE email LIKE '%@alt.example' ORDER BY email");
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@alt.example'");
+check('A17 the project\'s fields (Version20261217150000, expand only): newsletter_subscriber.periodicity VARCHAR(32) NOT NULL DEFAULT \'\'; newsletter_subscriber_date and _interest with their unique keys and the index by key; down() removes them, up() brings them back; existing rows and an insert without the column get \'\', nothing else changes',
+    $fieldsUp[0] !== false && $fieldsUp[0]['COLUMN_TYPE'] === 'varchar(32)' && $fieldsUp[0]['IS_NULLABLE'] === 'NO' && in_array($fieldsUp[0]['COLUMN_DEFAULT'], ["''", ''], true)
+    && $fieldsUp[1] === ['newsletter_subscriber_date.id' => 'int/NO', 'newsletter_subscriber_date.subscriber_id' => 'int/NO', 'newsletter_subscriber_date.label_key' => 'varchar(32)/NO', 'newsletter_subscriber_date.date_value' => 'date/NO',
+        'newsletter_subscriber_interest.id' => 'int/NO', 'newsletter_subscriber_interest.subscriber_id' => 'int/NO', 'newsletter_subscriber_interest.interest_key' => 'varchar(32)/NO']
+    && $fieldsUp[2] === ['idx_newsletter_subscriber_date_key' => 'label_key,date_value', 'PRIMARY' => 'U:id', 'uniq_newsletter_subscriber_date' => 'U:subscriber_id,label_key']
+    && $fieldsUp[3] === ['idx_newsletter_subscriber_interest_key' => 'interest_key', 'PRIMARY' => 'U:id', 'uniq_newsletter_subscriber_interest' => 'U:subscriber_id,interest_key']
+    && $fCodeDown === 0 && $fieldsDown === [false, [], [], []] && $fCodeUp === 0 && $fieldShape() == $fieldsUp
+    && $fieldRows === ['danach@alt.example' => 'active||2026-12-05 10:00:00', 'vorher@alt.example' => 'active||2026-12-05 10:00:00', 'waehrend@alt.example' => 'active||2026-12-05 10:00:00'],
+    trim($fOutUp) . json_encode([$fieldsUp, $fieldsDown, $fieldRows], JSON_UNESCAPED_UNICODE));
 
 // ── E. entities ──────────────────────────────────────────────────────────
 
@@ -1652,6 +1725,114 @@ check('E17 refuse(): a `never_asked` record too becomes `unsubscribed` with time
     && $refuse4 && $mrRow('unzustellbar@marke.example')['refused_source'] === 'newsletter:4' && $blockedS !== false && $blockedS['reason'] === 'undeliverable' && (int) $blockedS['unsubscribed'] === 1
     && $records->answer('unzustellbar@marke.example') === MarketingRecords::NO,
     json_encode([$refuse1, $refused, $refuse2, $refusedS, $refuse3, $refuse4, $blockedS]));
+
+// The project's fields of a record (stage 2): what a project may write, what stays when its list shrinks.
+$write('project/shop/src/App/Config/marketingInterestsConfig.inc.php', "<?php return ['recipes' => 'Rezepte', 'events' => 'Anlässe', 'news' => 'Neuheiten'];");
+$write('project/shop/src/App/Config/marketingDateLabelsConfig.inc.php', "<?php return ['birthday' => 'Geburtstag', 'customer-since' => 'Kunde seit'];");
+$write('project/shop/src/App/Config/marketingPeriodicitiesConfig.inc.php', "<?php return ['monthly' => 'Monatlich', 'yearly' => 'Jährlich'];");
+$em = $wireDi();
+$mrRecord('felder@marke.example', NewsletterSubscriber::STATE_NEVER_ASKED);
+$mrRecord('nachbar@marke.example', NewsletterSubscriber::STATE_ACTIVE);
+$idOf     = static fn(string $email): int => (int) $db->fetchOne('SELECT id FROM newsletter_subscriber WHERE email = ?', [$email]);
+$fieldsId = $idOf('felder@marke.example');
+$nextId   = $idOf('nachbar@marke.example');
+$day      = static fn(string $d): DateTimeImmutable => new DateTimeImmutable($d);
+$plain    = static function (MarketingRecords $r, int $id): array {
+    $f = $r->fields($id);
+    return [$f['periodicity'], array_map(static fn(DateTimeImmutable $d): string => $d->format('Y-m-d H:i:s'), $f['dates']), $f['interests']];
+};
+$rowsOf   = static fn(int $id): array => [$db->fetchAllKeyValue('SELECT label_key, id FROM newsletter_subscriber_date WHERE subscriber_id = ? ORDER BY label_key', [$id]),
+    $db->fetchAllKeyValue('SELECT interest_key, id FROM newsletter_subscriber_interest WHERE subscriber_id = ? ORDER BY interest_key', [$id]),
+    $db->fetchAssociative('SELECT state, periodicity, updated_at FROM newsletter_subscriber WHERE id = ?', [$id])];
+$records  = MarketingRecords::create();
+$emptyF   = $records->fields($fieldsId);
+$records->setFields($nextId, 'yearly', ['birthday' => $day('1990-01-02')], ['events'], $now);
+$nextRows = $rowsOf($nextId);
+$records->setFields($fieldsId, 'monthly', ['customer-since' => $day('2020-05-06 23:59:59'), 'birthday' => $day('1980-02-29')], ['recipes', 'events', 'recipes'], $day('2026-12-05 08:00:00'));
+$firstF   = $plain($records, $fieldsId);
+$firstR   = $rowsOf($fieldsId);
+$dateRow  = $em->getRepository(NewsletterSubscriberDate::class)->findOneBy(['subscriberId' => $fieldsId, 'labelKey' => 'birthday']);
+$interestRow = $em->getRepository(NewsletterSubscriberInterest::class)->findOneBy(['subscriberId' => $fieldsId, 'interestKey' => 'recipes']);
+check('E18 a new record has no fields; setFields() → fields(): periodicity, one day per label (the time of day dropped), each interest once although passed twice; `updated_at` moves, the answer does not; the entities read the rows',
+    $emptyF === ['periodicity' => '', 'dates' => [], 'interests' => []]
+    && $firstF === ['monthly', ['birthday' => '1980-02-29 00:00:00', 'customer-since' => '2020-05-06 00:00:00'], ['events', 'recipes']]
+    && $firstR[2] === ['state' => 'never_asked', 'periodicity' => 'monthly', 'updated_at' => '2026-12-05 08:00:00']
+    && $em->getRepository(NewsletterSubscriber::class)->find($fieldsId)->getPeriodicity() === 'monthly'
+    && $dateRow instanceof NewsletterSubscriberDate && $dateRow->getDate() == $day('1980-02-29') && $dateRow->getLabelKey() === 'birthday' && $dateRow->getSubscriberId() === $fieldsId
+    && $interestRow instanceof NewsletterSubscriberInterest && $interestRow->getInterestKey() === 'recipes' && $interestRow->getSubscriberId() === $fieldsId,
+    json_encode([$firstF, $firstR]));
+$records->setFields($fieldsId, 'monthly', ['birthday' => $day('1980-02-29'), 'customer-since' => $day('2020-05-06')], ['events', 'recipes'], $day('2026-12-06 08:00:00'));
+$sameR    = $rowsOf($fieldsId);
+$records->setFields($fieldsId, '', ['birthday' => $day('1981-03-01')], ['recipes', 'news'], $day('2026-12-07 08:00:00'));
+$secondF  = $plain($records, $fieldsId);
+$secondR  = $rowsOf($fieldsId);
+check('E19 the same fields again write nothing (`updated_at` stays); other ones REPLACE: a label and an interest left out go, a changed day keeps its row, periodicity \'\' is always allowed; the neighbour record is untouched',
+    $sameR === $firstR && $secondF === ['', ['birthday' => '1981-03-01 00:00:00'], ['news', 'recipes']]
+    && $secondR[0] === ['birthday' => $firstR[0]['birthday']] && $secondR[1]['recipes'] === $firstR[1]['recipes'] && $secondR[2]['updated_at'] === '2026-12-07 08:00:00'
+    && $rowsOf($nextId) === $nextRows, json_encode([$sameR, $secondF, $secondR]));
+$refused = [];
+foreach ([
+    'periodicity' => ['daily', [], []],
+    'date label'  => ['monthly', ['wedding' => $day('2000-01-01')], []],
+    'interest'    => ['monthly', ['birthday' => $day('2000-01-01')], ['recipes', 'cars']],
+    'case'        => ['Monthly', [], []],
+    'string date' => ['', ['birthday' => '2000-01-01'], []],
+    'number key'  => ['', [$day('2000-01-01')], []],
+    'year'        => ['', ['birthday' => $day('2000-01-01')->setDate(12026, 1, 1)], []],
+    'no list'     => ['', [], ['recipes' => 'on']],
+    'no string'   => ['', [], [['recipes']]],
+    'empty key'   => ['', [], ['']],
+] as $case => [$p, $d, $i]) {
+    $refused[$case] = caught(fn() => $records->setFields($fieldsId, $p, $d, $i, $now), \InvalidArgumentException::class) !== null && $rowsOf($fieldsId) === $secondR;
+}
+$ghost = caught(fn() => $records->setFields(999999, '', [], [], $now), \OutOfBoundsException::class) !== null && caught(fn() => $records->fields(999999), \OutOfBoundsException::class) !== null
+    && caught(fn() => $records->setFields(999999, '', ['birthday' => $day('2000-01-01')], ['recipes'], $now), \OutOfBoundsException::class) !== null && $rowsOf(999999) === [[], [], false];
+check('E20 refused with NOTHING written: a periodicity, a date label, an interest that is not in its list (another case too), a date that is a string or has no label or a year over 9999, interests that are no list of strings; a record that does not exist — no orphan row',
+    array_filter($refused) === $refused && count($refused) === 10 && $ghost, json_encode([$refused, $ghost]));
+// The project takes keys off its lists: what is stored stays readable and may be passed again as it is.
+$records->setFields($fieldsId, 'monthly', ['birthday' => $day('1981-03-01'), 'customer-since' => $day('2020-05-06')], ['recipes', 'news'], $now);
+$shrunk = new MarketingRecords($em, QueuedMails::create(), new MarketingLists(['events' => 'Anlässe'], ['customer-since' => 'Kunde seit'], ['yearly' => 'Jährlich']));
+$shrunkF = $plain($shrunk, $fieldsId);
+$shrunk->setFields($fieldsId, 'monthly', ['birthday' => $day('1981-03-01'), 'customer-since' => $day('2021-01-01')], ['recipes', 'news', 'events'], $now);
+$keptF   = $plain($shrunk, $fieldsId);
+$keptR   = $rowsOf($fieldsId);
+$leftMoved = caught(fn() => $shrunk->setFields($fieldsId, 'monthly', ['birthday' => $day('1981-03-02')], [], $now), \InvalidArgumentException::class) !== null && $rowsOf($fieldsId) === $keptR;
+$shrunk->setFields($fieldsId, 'yearly', [], ['news'], $now);
+$leftGone  = $plain($shrunk, $fieldsId);
+$leftBack  = [caught(fn() => $shrunk->setFields($fieldsId, 'monthly', [], [], $now), \InvalidArgumentException::class) !== null,
+    caught(fn() => $shrunk->setFields($fieldsId, '', ['birthday' => $day('1981-03-01')], [], $now), \InvalidArgumentException::class) !== null,
+    caught(fn() => $shrunk->setFields($fieldsId, '', [], ['recipes'], $now), \InvalidArgumentException::class) !== null];
+check('E21 a stored key that left its list: fields() still names it; passed again unchanged it stays, beside new keys of the list; its day cannot be changed; left out it goes, and cannot be set again — periodicity, date and interest alike',
+    $shrunkF === ['monthly', ['birthday' => '1981-03-01 00:00:00', 'customer-since' => '2020-05-06 00:00:00'], ['news', 'recipes']]
+    && $keptF === ['monthly', ['birthday' => '1981-03-01 00:00:00', 'customer-since' => '2021-01-01 00:00:00'], ['events', 'news', 'recipes']]
+    && $leftMoved && $leftGone === ['yearly', [], ['news']] && $leftBack === [true, true, true],
+    json_encode([$shrunkF, $keptF, $leftMoved, $leftGone, $leftBack]));
+// One unit of work: a statement that fails takes the ones before it back; and the record's row is held until the end.
+$beforeFail = $rowsOf($fieldsId);
+$db->executeStatement("ALTER TABLE newsletter_subscriber_interest ADD CONSTRAINT harness_refuse CHECK (interest_key <> 'events' OR subscriber_id <> {$fieldsId})");
+$failed = caught(fn() => $records->setFields($fieldsId, 'monthly', ['birthday' => $day('1999-09-09')], ['news', 'events'], $now), \Doctrine\DBAL\Exception::class) !== null;
+$db->executeStatement('ALTER TABLE newsletter_subscriber_interest DROP CONSTRAINT harness_refuse');
+check('E22 one unit of work: the dates are written, the interests fail — the dates are taken back, periodicity and `updated_at` stay',
+    $failed && $rowsOf($fieldsId) === $beforeFail, json_encode([$failed, $beforeFail, $rowsOf($fieldsId)]));
+$db->executeStatement('SET innodb_lock_wait_timeout = 1');
+$heldOwn = $heldNext = null;
+$em->getTransaction(NewsletterSubscriber::class)->run(function () use ($records, $fieldsId, $nextId, $now, $db, &$heldOwn, &$heldNext): void {
+    $records->setFields($fieldsId, 'yearly', [], ['news'], $now);   // unchanged: only the lock
+    $heldOwn  = caught(fn() => $db->executeStatement("UPDATE newsletter_subscriber SET periodicity = 'x' WHERE id = ?", [$fieldsId]), \Doctrine\DBAL\Exception\LockWaitTimeoutException::class) !== null;
+    $heldNext = caught(fn() => $db->executeStatement("UPDATE newsletter_subscriber SET periodicity = 'yearly' WHERE id = ?", [$nextId]), \Throwable::class) === null;
+});
+$db->executeStatement('SET innodb_lock_wait_timeout = DEFAULT');
+check('E23 setFields() holds the record\'s row until its unit of work ends — a second writer of the same record waits, one of another record does not',
+    $heldOwn === true && $heldNext === true, json_encode([$heldOwn, $heldNext]));
+$write('project/shop/src/App/Config/marketingInterestsConfig.inc.php', "<?php return ['Bad_Key' => 'x'];");
+$em = $wireDi();
+check('E24 a broken list of the project stops setFields() only: fields(), answer() and a «no» still work',
+    caught(fn() => MarketingRecords::create()->setFields($fieldsId, '', [], [], $now), \RuntimeException::class) !== null
+    && MarketingRecords::create()->fields($fieldsId)['periodicity'] === 'yearly' && MarketingRecords::create()->refuse('felder@marke.example', 'backend', $now)
+    && MarketingRecords::create()->answer('felder@marke.example') === MarketingRecords::NO && $rowsOf($fieldsId)[1] !== []);
+foreach (['Interests', 'DateLabels', 'Periodicities'] as $listFile) { @unlink($shop . "/src/App/Config/marketing{$listFile}Config.inc.php"); }
+$db->executeStatement('DELETE FROM newsletter_subscriber_date');
+$db->executeStatement('DELETE FROM newsletter_subscriber_interest');
 $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@marke.example'");
 $db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@marke.example'");
 $em = $wireDi();

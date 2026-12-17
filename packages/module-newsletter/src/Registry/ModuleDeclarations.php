@@ -12,7 +12,7 @@ use Z77\Core\Services\ModuleManager;
  * block, link or listener in such a file under its own override path — without copying a
  * framework config (Rule 2).
  *
- * @internal shared by the four readers of this module
+ * @internal shared by the registry readers of this module
  */
 final class ModuleDeclarations
 {

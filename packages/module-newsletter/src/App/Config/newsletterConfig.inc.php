@@ -13,6 +13,8 @@ use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterExclusion;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
+use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Source\ContactSource;
 use Z77\Module\Newsletter\Source\MemberSource;
@@ -59,6 +61,8 @@ return [
         NewsletterExclusion::class,
         NewsletterSubscriber::class,
         NewsletterSuppression::class,
+        NewsletterSubscriberDate::class,
+        NewsletterSubscriberInterest::class,
     ],
 
     // Seam 1 — recipient sources, key => class. The built-in ones: the subscriber list, the
@@ -100,6 +104,14 @@ return [
 
     // Seam 4 — listeners, a list of classes. None of our own.
     'newsletterListeners' => [],
+
+    // The project's lists for the marketing record (ADR-063 decision 4), each key => label, read by
+    // `Marketing\MarketingLists` the way the seams are: the key here plus the extension file
+    // `App/Config/<key>Config.inc.php` of any module. Shipped empty; the framework stores the keys
+    // and evaluates none.
+    'marketingInterests'     => [],
+    'marketingDateLabels'    => [],
+    'marketingPeriodicities' => [],
 
     // The job that sends (ADR-062 decision 7, bauplan stage 3): starts due scheduled sends (the
     // freeze), queues each sending newsletter's next chunk into the outbox — only while fewer than

@@ -4,6 +4,7 @@ namespace Z77\Module\Newsletter\Entities;
 
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Z77\Module\Newsletter\Marketing\MarketingLists;
 use Z77\Shared\Attributes\Entity;
 
 /**
@@ -22,6 +23,9 @@ use Z77\Shared\Attributes\Entity;
  * The record keeps the last yes AND the last no; there is no history.
  * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
  * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
+ * `periodicity`, the dates ({@see NewsletterSubscriberDate}) and the interests
+ * ({@see NewsletterSubscriberInterest}) are the project's fields: stored, never evaluated here, written
+ * by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::setFields()} only.
  * One row per address — unique e-mail, case-insensitive by the column collation.
  */
 #[Entity('doctrine')]
@@ -87,6 +91,10 @@ class NewsletterSubscriber
     #[ORM\Column(name: 'refused_source', length: self::REFUSED_LENGTH, options: ['default' => ''])]
     private string $refusedSource = '';
 
+    /** How often the person wants mail — a key of the project's list `marketingPeriodicities`; '' = not set. */
+    #[ORM\Column(length: MarketingLists::KEY_LENGTH, options: ['default' => ''])]
+    private string $periodicity = '';
+
     public function __construct(
         string $email,
         string $name,
@@ -147,6 +155,7 @@ class NewsletterSubscriber
     public function getConsentAt(): ?\DateTimeImmutable { return $this->consentAt; }
     public function getUnsubscribedAt(): ?\DateTimeImmutable { return $this->unsubscribedAt; }
     public function getRefusedSource(): string { return $this->refusedSource; }
+    public function getPeriodicity(): string { return $this->periodicity; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getCreatedBy(): string { return $this->createdBy; }
     public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
