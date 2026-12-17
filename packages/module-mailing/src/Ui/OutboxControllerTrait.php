@@ -222,11 +222,10 @@ trait OutboxControllerTrait
         return $response;
     }
 
+    /** The id of a ⋮ action: a `data-fetch-post` form, core.js sends its fields as a JSON body (MAILING-FETCHPOST-001). */
     private function outboxPostedId(): int
     {
-        $request = DI::getRequest();
-
-        return (int) ($request->getPostParameters()['id'] ?? $request->getGetParameter('id') ?? 0);
+        return (int) (DI::getRequest()->getJsonBody()['id'] ?? 0);
     }
 
     private function outboxActor(): string

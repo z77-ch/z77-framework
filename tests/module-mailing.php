@@ -619,13 +619,15 @@ $job()->run($context());
 
 echo "I. The screen — the fragment rendered through its trait with a host double\n";
 $em = $wireDi();
-$useRequest = function (array $get, ?array $post = null, bool $fetch = false): void {
+$useRequest = function (array $get, ?array $post = null, bool $fetch = false, array $json = []): void {
+    $GLOBALS['z77Json']  = $json;
     $GLOBALS['z77Get']   = $get;
     $GLOBALS['z77Post']  = $post ?? [];
     $GLOBALS['z77Fetch'] = $fetch;
     DI::getInstance()->set('Request', fn() => new class {
         public function getGetParameter(string $p): mixed { return $GLOBALS['z77Get'][$p] ?? null; }
         public function getPostParameters(): array { return $GLOBALS['z77Post']; }
+        public function getJsonBody(): array { return $GLOBALS['z77Json']; }
         public function isPost(): bool { return $GLOBALS['z77Post'] !== []; }
         public function getMode(): \Z77\Core\Http\RequestMode { return $GLOBALS['z77Fetch'] ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
     }, true);
@@ -816,7 +818,8 @@ $h = $host();
 $h->detailAction();
 check('I15 the detail of an unknown id in page mode redirects to the list (303) with an error flash', $h->redirectedTo === '/backend/service/outbox/list' && ($h->messageService->flashes[0][0] ?? '') === 'error');
 
-$useRequest([], ['id' => (string) $hostile->getId()], true);
+// `data-fetch-post` forms: core.js sends the fields as a JSON body, `$_POST` stays empty (MAILING-FETCHPOST-001).
+$useRequest([], null, true, ['id' => (string) $hostile->getId()]);
 $h = $host();
 $answer = $h->retryAction();
 check('I16 «Erneut senden» (POST): the mail is queued again, a success flash, the list region reloads', $db->fetchOne('SELECT state FROM mail_outbox WHERE id = ?', [$hostile->getId()]) === 'queued'
@@ -824,7 +827,7 @@ check('I16 «Erneut senden» (POST): the mail is queued again, a success flash, 
 $h = $host();
 $h->retryAction();
 check('I17 … a second «Erneut senden» of the same (now queued) mail is a fetch error with the German reason', str_contains((string) $h->error, 'fehlgeschlagene'));
-$useRequest([], ['id' => (string) $queued->getId()], true);
+$useRequest([], null, true, ['id' => (string) $queued->getId()]);
 $h = $host();
 $answer = $h->cancelAction();
 check('I18 «Abbrechen» (POST): cancelled, the region reloads', $db->fetchOne('SELECT state FROM mail_outbox WHERE id = ?', [$queued->getId()]) === 'cancelled' && $commands($answer) !== []);

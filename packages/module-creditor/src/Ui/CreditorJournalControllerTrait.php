@@ -973,8 +973,10 @@ trait CreditorJournalControllerTrait
     private static function creditorPostedId(): int
     {
         $request = DI::getRequest();
+        // `data-fetch-post` sends the form's fields as a JSON body, the page POST without script as form fields (CREDITOR-FETCHPOST-001).
+        $body = $request->getMode() === RequestMode::Fetch ? $request->getJsonBody() : $request->getPostParameters();
 
-        return (int) ($request->getPostParameters()['id'] ?? $request->getGetParameter('id') ?? 0);
+        return (int) ($body['id'] ?? 0);
     }
 
     /**

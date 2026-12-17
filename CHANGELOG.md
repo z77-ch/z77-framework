@@ -23,6 +23,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 - **module-newsletter:** «Planung aufheben», «Versand fortsetzen», «erneut senden», «Adresse sperren» and «Als Vorlage speichern»
   answered «Newsletter nicht gefunden»; they work now.
+- **module-mailing:** «Erneut senden» and «Abbrechen» in the ⋮ of the Postausgang find their e-mail (the same fault).
+- **module-creditor:** «Erneut versuchen» and «Entfernen» of a file on «Nicht eingelesen» find their file (the same fault).
 
 ## [2.8.1] — 2026-12-16
 

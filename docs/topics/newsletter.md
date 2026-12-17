@@ -212,7 +212,7 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## pending
 
-- **Owner's look owed — NEWSLETTER-FETCHPOST-001 (2026-12-16):** harness green (module-newsletter 371/0). Look: «Planung aufheben» on a planned newsletter; «Als Vorlage speichern» in the ⋮ of the list; after «Versand abbrechen» «Versand fortsetzen»; on a failed recipient «erneut senden» and «Adresse sperren».
+- **Owner's look owed — NEWSLETTER-FETCHPOST-001 (2026-12-16):** harness green (module-newsletter 371/0); «Planung aufheben» confirmed by the owner. Still to look at: «Als Vorlage speichern» in the ⋮ of the list; after «Versand abbrechen» «Versand fortsetzen»; on a failed recipient «erneut senden» and «Adresse sperren».
 - **Owner's look owed — NEWSLETTER-SENDTIME-001 (2026-12-16):** harness green (module-newsletter 371/0: Y15, Y16, Y16b, Y16d, Y18). Look: «Senden …» → set a time → the green button → the list says «Geplant» with that time; «Sofort senden» → «Wird versendet».
 - **Open (owner's test mail 2026-12-16):** Gmail's inbox list shows the start of the mail, not the preheader — cause not established (only the HTML half carries it; hidden by `display:none`). The labels were changed the same day (owner: two different things were both called «Vorschau»): the preheader is «Kurztext neben dem Betreff», the recipient choice «Mail anzeigen für»; «Vorschau» means only the view of the mail. Owner's look owed.
 

@@ -1225,17 +1225,17 @@ check('M36 the list search in SQL: the open tab by invoice date (unread first), 
 
 // ── SM, stage 1b: the Kreditorenjournal through a host double ──
 echo "SM. Kreditorenjournal — list, upload, window, release, delete (database)\n";
-$useJournal = function (array $get, ?array $post = null, bool $fetch = false, ?\Z77\Shared\ValueObjects\UploadedFile $file = null) use ($wire): void {
+$useJournal = function (array $get, ?array $post = null, bool $fetch = false, ?\Z77\Shared\ValueObjects\UploadedFile $file = null, ?array $json = null) use ($wire): void {
     $wire();
-    \Z77\Core\DI::getInstance()->set('Request', fn() => new class($get, $post, $fetch, $file) {
-        public function __construct(private array $get, private ?array $post, private bool $fetch, private ?\Z77\Shared\ValueObjects\UploadedFile $file) {}
+    \Z77\Core\DI::getInstance()->set('Request', fn() => new class($get, $post, $fetch, $file, $json) {
+        public function __construct(private array $get, private ?array $post, private bool $fetch, private ?\Z77\Shared\ValueObjects\UploadedFile $file, private ?array $json) {}
         public function getGetParameter(string $p): mixed { return $this->get[$p] ?? null; }
         public function getQueryParameters(): array { return $this->get; }
         public function isPost(): bool { return $this->post !== null; }
         public function getPostParameters(): array { return $this->post ?? []; }
         public function getMode(): \Z77\Core\Http\RequestMode { return $this->fetch ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
         public function getUploadedFile(string $field): ?\Z77\Shared\ValueObjects\UploadedFile { return $field === 'file' ? $this->file : null; }
-        public function getJsonBody(): array { return $this->fetch ? ($this->post ?? []) : []; }
+        public function getJsonBody(): array { return $this->json ?? ($this->fetch ? ($this->post ?? []) : []); }
     }, true);
     // The column chooser «Spalten» in the list header carries the session's CSRF field (list-columns C3).
     \Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class {
@@ -2013,13 +2013,14 @@ check('SM25 tab «Nicht eingelesen»: the failed files with their reason and «E
     && str_contains($inTab, 'data-fetch-post="/backend/finance/creditor-journal/intake-retry"') && str_contains($inTab, 'data-fetch-post="/backend/finance/creditor-journal/intake-remove"')
     && str_contains($inBar, 'Nicht eingelesen (3)') && !str_contains($inBar, '>Eingang') && str_contains($openTab, 'data-intake-failed="3"') && str_contains($openTab, '3 Dateien nicht eingelesen')
     && str_contains($openTab, 'data-recognition='), mb_substr(strip_tags($inTab), 0, 400));
-$useJournal([], ['id' => (string) $failedIds[0], 'csrf_token' => 'tok-session'], true);
+// `data-fetch-post` forms: core.js sends the fields as a JSON body, `$_POST` stays empty (CREDITOR-FETCHPOST-001).
+$useJournal([], [], true, null, ['id' => (string) $failedIds[0], 'csrf_token' => 'tok-session']);
 $host  = $journalHost();
 $retry = $host->intakeRetryAction();
-$useJournal([], ['id' => (string) $failedIds[1], 'csrf_token' => 'tok-session'], true);
+$useJournal([], [], true, null, ['id' => (string) $failedIds[1], 'csrf_token' => 'tok-session']);
 $host2  = $journalHost();
 $remove = $host2->intakeRemoveAction();
-$useJournal([], ['id' => (string) $failedIds[1], 'csrf_token' => 'tok-session'], true);
+$useJournal([], [], true, null, ['id' => (string) $failedIds[1], 'csrf_token' => 'tok-session']);
 $again = $journalHost()->intakeRemoveAction();
 check('SM26 «Erneut versuchen» moves the file back into the folder and removes its row; «Entfernen» deletes the file in failed/ and its row; both reload the region «Nicht eingelesen»; a second «Entfernen» of the same row is refused',
     is_file($dir . '/kaputt.pdf') && !is_file($dir . '/failed/kaputt.pdf') && !is_file($dir . '/failed/notiz.txt')
