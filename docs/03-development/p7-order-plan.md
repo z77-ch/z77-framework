@@ -359,6 +359,25 @@ reason (`stocktake`, `shrinkage`, `breakage`, `correction`, `opening balance`), 
 report, the stocktake process with its block through `openWorkChecks` scope `stocktake` (order
 registers «stock-relevant orders not booked»), the stock column on the article list.
 
+**Storage places: prepared, not built (owner 2026-12-17).** A shop may keep one article in several
+places (shop, cellar, external store); whether an installation needs it is open. So P7b builds no
+place and no screen for one, but must not block it (amends A7 «no storage locations» of
+[`order-debtor-financial-bauplan.md`](order-debtor-financial-bauplan.md) only in this respect).
+Proposed for the P7b plan:
+
+- `stock_movement` carries a place key from the start, always the one default place (the main
+  store); the difference booking keys on line, variant AND place. The balance of an article is the
+  sum over all places, as if there were none.
+- `StockLineTarget` can take an optional place later; without it the default place — no source has
+  to change.
+- The reservation stays on the article as a whole.
+- Not prepared: choosing the place per order line, splitting a line over places, transfers.
+
+wdv (6.2.1 – 6.3.0, read 2026-12-17) had it: `Warehouse` (title, acronym, main store) →
+`StorageLocation` (one article's quantity at one place) → `Storage` (how much of an order or
+purchase line comes from which place); the reservation was on the article. Its weakness was not the
+model but the counters (§8.4).
+
 ### 8.3 Calls in order (the only places)
 
 `OrderService::create`, `update`, `changeStatus`, `printDeliveryNote`, `book` — each ends in
