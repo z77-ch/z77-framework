@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
 (approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
-group `mail` green; stage 4 is built, the owner approved the look of the page; stage 5 is built (2026-12-17), the owner's look is owed;** nothing else is built.
+group `mail` green; stage 4 is built, the owner approved the look of the page; stages 5 and 6 are built (2026-12-17), the owner's look is owed;** stages 7 and 8 are open.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -191,8 +191,8 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 | 2 | The project's fields: periodicity, dates, interests | **built 2026-12-17, tests green** |
 | 3 | Every contact has a record | **built 2026-12-17, tests green** |
 | 4 | The person's page `/mail-einstellungen/<token>` | **built 2026-12-17, tests green** — look approved by the owner |
-| 5 | Screen «Marketing-Datensätze» | nothing — board 1 approved |
-| 6 | The gate, two Arten, one list; the contact's switch leaves | the consuming project informed before the deploy |
+| 5 | Screen «Marketing-Datensätze» | **built 2026-12-17, tests green** |
+| 6 | The gate, two Arten, one list; the contact's switch leaves | **built 2026-12-17, tests green** — the consuming project informed BEFORE the deploy |
 | 7 | Contact dialog, section «Marketing» | nothing — board 3 approved |
 | 8 | Docs and release | stages 1–7 |
 
@@ -461,7 +461,7 @@ Invisible on the screens (the list shows `active` rows only) and in what is sent
 - The target is offered wherever the shared select is: button, image, image + text, «Spalten».
 - Left for stages 5 and 6: the raw origin `newsletter:<id>` in the column «Einwilligung»; the help texts and
   refusals «mit einer neuen Anmeldung».
-- Not run: `stateless-action`, whose fence names the two new actions.
+- `stateless-action`, whose fence names the two new actions, ran green 2026-12-17 (79/0).
 
 Safe alone: a yes makes an `active` record (a recipient of «Abonnenten», as a manual entry
 would), a no is today's unsubscribe.
@@ -528,7 +528,7 @@ would), a no is today's unsubscribe.
 - **The menu name changes in new installations only** (the seed is add-only, ADR-050 §3); an existing one is
   renamed by hand. The controller, the URL and the source's label «Abonnenten» keep their names; the source goes in stage 6.
 - **A provider that throws** stops no one from reaching the records: message, the list as it was.
-- Not run, not released: `listing`, `stateless-action`.
+- `listing` (46/0) and `stateless-action` (79/0) ran green 2026-12-17.
 
 - **Board 1** on the developer canvas, checked against `backend-screen.md` and the board
   `NewsletterAbonnenten` before the owner sees it: the name of the menu entry and the screen, the
@@ -548,6 +548,30 @@ would), a no is today's unsubscribe.
   there as «nie gefragt».
 
 ### Stage 6 — the gate, two Arten, one list; the contact's switch leaves 
+
+**Built 2026-12-17** — group `mail` green (module-newsletter 460/0, module-newsletter-subscribers 120/0), module-contact 274/0.
+One migration, data only (`Version20261217210000`). Where it differs from the text below:
+
+- **The gate is asked again in full, not the suppression list alone** (the plan: «unchanged»): at the render of every recipient —
+  after one `reconcile()` per pass —, before a mail is sent again to a corrected address and before the outbox retries one
+  (`Exclusions::refusals()` replaces `suppressionReasons()`). An answer given after the send click counts. Price: the
+  waiting rows of a send from a removed source («Members») read «kein Marketing-Datensatz» after the deploy — let running sends finish first.
+- **A scheduled newsletter of a removed source is BLOCKED, not empty.** Without it the freeze would have found no recipients and
+  marked the newsletter «versendet»; now it stays «Geplant», overdue, with the sentence «Die Empfängerquelle «…» gibt es nicht (mehr).».
+- **A consent is carried over only with origin AND time, and each origin + time once** — so a yes does not follow a contact to its new
+  address (Q7), also when a project changes the column itself. `ContactService` clears the old consent when the e-mail changes.
+- **Deleting the record of a contact with a recorded consent** brings the yes back; «Löschen …» says so (`answerAfterDelete()`, it replaces `listedBy()`).
+- **Copies of sent newsletters of removed sources:** «Kontakte» → the one list with its filters and the Art of the original; «Members» → the
+  one list as «Werbung mit Einwilligung» (its «all accounts» would otherwise have become a notice to every record).
+- **Role AND group must hold on ONE contact** — two contacts sharing an address do not add up.
+- **The list shows `{vorname}` too** (one column per placeholder, the rule of the list; the board draws `{briefanrede}` only). The reasons
+  of the count line stand by number, the largest first, as on the board. «Hinweis» is searchable (owner, B3), «Alle auswählen» follows it.
+- **`ContactValidator` keeps its two consent rules** for code that still writes the deprecated columns; `applyConsentRule()` is gone.
+- **The contact dialog without roles and groups has no right column** until stage 7 puts the section «Marketing» there.
+- `module-debtor --from=CN` (23/0), `module-creditor` (248/0) and group `sales` ran green 2026-12-17: they render the contact dialog
+  and the «+ Kontakt» form.
+- **Between migrate and the switch of the release nobody sends:** the release before reads a migrated draft of «Kontakte» as «Abonnenten»
+  and ignores its Rolle and Gruppe — only people who said yes, but all of them.
 
 The behaviour change. One commit across module-newsletter and module-contact so that no screen
 shows a consent nobody reads.
@@ -653,5 +677,6 @@ shows a consent nobody reads.
 Not verified by running:
 
 - The retention job and the frozen recipient rows are not touched by any stage.
-- Templates (`is_template = 1`) are assumed to be rows in state `draft` — verify before writing
-  the stage 6 migration.
+
+Verified at stage 6: templates (`is_template = 1`) are rows in state `draft`; the migration moves them
+(harness A19).

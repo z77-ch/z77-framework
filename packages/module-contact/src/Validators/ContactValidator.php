@@ -10,24 +10,14 @@ use Z77\Persistence\Validation\EntityValidator;
  * Validates a {@see Contact}. Which name part is required follows the kind:
  * an organisation needs a company, a person a last name; the other is
  * optional. Language is ISO 639-1; e-mail optional but deliverable when set.
- * The newsletter consent: the source at most 190 characters, the time not in
- * the future (that the two go together is `ContactService`'s rule).
+ * The deprecated newsletter consent ({@see Contact}): the source at most 190
+ * characters, the time not in the future.
  */
 class ContactValidator extends EntityValidator
 {
     public function __construct(Contact $contact)
     {
         parent::__construct($contact);
-    }
-
-    /**
-     * A refusal only the FORM can see — the newsletter consent switched on without a source
-     * (`Ui\ContactForm::consentWithoutSource()`, ui-patterns K2): the entity holds a source, not
-     * the switch. No rule of this validator changes; call it after {@see isValid()}, which resets.
-     */
-    public function flagFieldError(string $field, string $message): void
-    {
-        $this->addFieldError($field, $message);
     }
 
     public function validateKind(string $kind): void
@@ -86,13 +76,13 @@ class ContactValidator extends EntityValidator
         $this->validate('phone', 'Telefon', $phone)->maxLength(40);
     }
 
-    /** Where the newsletter consent was given — free text; '' = no consent. */
+    /** Deprecated with the column, {@see Contact}. */
     public function validateNewsletterConsentSource(string $source): void
     {
         $this->validate('newsletter_consent_source', 'Einwilligung (woher)', $source)->maxLength(Contact::CONSENT_SOURCE_LENGTH);
     }
 
-    /** When the consent was given — never in the future (a consent cannot be recorded ahead). */
+    /** Deprecated with the column, {@see Contact}. */
     public function validateNewsletterConsentAt(?\DateTimeImmutable $at): void
     {
         if ($at !== null && $at > new \DateTimeImmutable()) {

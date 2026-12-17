@@ -10,6 +10,8 @@ board's proposals: an own menu area «Newsletter» (entries «Newsletter», «Ab
 in the send dialog are shown, not ticked off; the suppression list is a tab of «Abonnenten».
 **Date:** 2026-12-04
 **Topic:** [`newsletter.md`](../topics/newsletter.md) (since 2026-12-07), [`mailing.md`](../topics/mailing.md) (step 4), [`mail.md`](../topics/mail.md).
+**Changed by:** [ADR-063](adr-063-marketing-record.md) (2026-12-17, built) — who may get a newsletter: the marketing record of the
+address decides; the sources «Kontakte» / «Members», the Art «Werbung an Kunden» and the basis a source proves are superseded.
 **Builds on:** [ADR-053](adr-053-mail-outbox-and-attachment-providers.md) (the outbox; step 4 =
 the newsletter), [ADR-030](adr-030-system-configuration.md) (`canonicalBaseUrl`),
 [ADR-031](adr-031-job-queue-and-cron-runner.md) (jobs).

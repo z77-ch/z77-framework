@@ -17,7 +17,7 @@ use Z77\Module\Newsletter\Ui\NewsletterLayout;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
- * The service a project calls (ADR-062, contract v1): resolve a recipient link, read a
+ * The service a project calls (ADR-062, contract v1.2): resolve a recipient link, read a
  * newsletter and its frozen recipients, close it — and, since stage 3 (addendum 5, additive),
  * create a draft from project code. Works without a session, request or current user — in a
  * capability page, a listener, a project job or the cron process.
@@ -116,12 +116,13 @@ final class Newsletters
      *
      * The Art (`$basis`, contract v1.1 — the LAST argument, 2026-12-06): an explicit value beats the
      * copied newsletter's Art, which beats the source's default (the mapping of its `kind()`:
-     * `marketing` → `opt_in`, `service` → `service`).
+     * `marketing` → `opt_in`, `service` → `service`). `customer` — given, or the copied newsletter's — is
+     * stored as `opt_in` (contract v1.2, ADR-063 decision 11).
      *
      * @param array<string, mixed> $parameters the source's parameter values
      * @param string               $actor      who creates it (stored as created_by — no current user here)
      * @param string               $title      the operator's name for it; '' = «<source label> <date>»
-     * @param string|null          $basis      opt_in | customer | service; null = the copy's Art, else the source's default
+     * @param string|null          $basis      opt_in | service (customer is read as opt_in); null = the copy's Art, else the source's default
      * @throws \InvalidArgumentException an unknown source, parameters its schema refuses (the German errors in the message), an unknown basis
      * @throws \OutOfBoundsException     `$copyOf` names no newsletter
      */
@@ -129,7 +130,7 @@ final class Newsletters
     {
         $sources = RecipientSources::fromModules(DI::getModuleManager());
         if (!$sources->has($sourceKey)) {
-            throw new \InvalidArgumentException("Die Empfängerquelle «{$sourceKey}» gibt es nicht.");
+            throw new \InvalidArgumentException(RecipientSources::unknown($sourceKey));
         }
         if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
             throw new \InvalidArgumentException(NewsletterDrafts::unknownBasis($basis));

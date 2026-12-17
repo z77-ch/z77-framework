@@ -300,8 +300,7 @@ trait ContactControllerTrait
      * submitted values) is what the form shows again.
      *
      * The roles are fields of this form (ui-patterns K2, owner 2026-12-08 Q1), in this order:
-     *   1. the draft of the posted values is checked first — the contact's validator, the consent
-     *      switch on without a source ({@see ContactForm::consentWithoutSource()}) — and the roles
+     *   1. the draft of the posted values is checked first — the contact's validator — and the roles
      *      planned ({@see rolePlan()}); an «off» whose state names `offConfirm` without its tick
      *      `roles_confirm[<key>]`, or any field error → NOTHING is saved, the dialog comes back with
      *      the posted values, the question and the errors;
@@ -341,10 +340,6 @@ trait ContactControllerTrait
         $draft     = ContactService::draftOf($contact, $values);
         $validator = new ContactValidator($draft);
         $valid     = $validator->isValid();
-        if (ContactForm::consentWithoutSource($body)) {
-            $validator->flagFieldError('newsletter_consent_source', ContactForm::CONSENT_SOURCE_MISSING);
-            $valid = false;
-        }
         if (!$valid || $plan['unconfirmed'] !== []) {
             return $this->renderContactForm($draft, $this->editFields($draft, $validator), $this->roleVars($contact, $posted, $plan['refused'], $plan['confirm'], $confirmed), $groups, self::postedDirtyBase($body));
         }
@@ -387,7 +382,7 @@ trait ContactControllerTrait
      * `_contactFields` and, on «edit», the address cards (`_addressCards`, ui-patterns K3), on
      * «add» the optional `_addressFields` left; `_roles` (the roles other modules contribute,
      * nothing when none is registered), the collapsed «Gruppen» (`_groupFields`, ui-patterns K4 —
-     * nothing while no group exists) and the newsletter consent right. The field variables come
+     * nothing while no group exists) right. The field variables come
      * from {@see ContactForm::vars()}, the role variables from {@see roleVars()}, the cards from
      * {@see addressCardVars()} — read by the id, so a re-rendered draft shows the stored addresses —,
      * the groups from {@see groupVars()}.

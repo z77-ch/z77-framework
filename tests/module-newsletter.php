@@ -102,17 +102,23 @@
  * S / V (RecipientCandidate::$basis, NewsletterView::$basis, draft()'s $basis — all last and
  * optional), the foot line of both advertising Arten (P), the migration filling every row from its
  * kind (A15), the stored Art with the derived kind and the '' / older-release fallback (E5b–E5d),
- * (Q) the accept rule 3 × 3 with the precedence R2, Q5 and a v1 source, draft()'s precedence (M5b),
- * the select «Art» in the follow region, the save, the copy, the send dialog's fact line (Y14h–k).
+ * draft()'s precedence (M5b), the select «Art» in the follow region, the save, the copy, the send
+ * dialog's fact line (Y14h–k).
  *
- * The source «Kontakte» (newsletter-sources-bauplan.md stage 3, 2026-12-07) — (O), at the end, with
- * module-contact and its migrations added to the installation and three project roles (two that list
- * their holders, one that does not): `OptionalSource` skipped before the entry checks (a fake source;
- * R3: `contacts` absent while module-contact is not registered), the select «Rolle», inactive
- * contacts never, the address chain Newsletter → main → contact.email, «keine E-Mail-Adresse», the
- * three bases independent of the filter, R5, the values, the query count, the live list. The select
- * «Gruppe» (ui-patterns K8, 2026-12-08 — O12–O18): path labels in tree order, sub-groups included,
- * AND with the role, +2 queries, a draft without `group`, a deleted group refused, the help.
+ * The gate and the one list (ADR-063, marketing-record-bauplan.md stage 6, 2026-12-17):
+ *
+ *   - (Q) THE GATE: {no record, never asked, yes, no, undeliverable} × {advertising, notice} — for the
+ *     built-in list and for a project's own source whatever basis it claims; a stored «Werbung an
+ *     Kunden» needs the yes; the stop between freeze and render, end to end through the outbox;
+ *     a re-send to a corrected address (K4a), the retry veto (UC5a);
+ *   - (O) with module-contact and its migrations added to the installation and three project roles
+ *     (two that list their holders, one that does not): `OptionalSource` (a fake source), the filters
+ *     Rolle and Gruppe alone and together, path labels, sub-groups, a deleted group, the gate behind
+ *     the filters, the query count, the send dialog's words; what is left of the removed sources
+ *     `contacts` / `members` (a sent row, a scheduled one, a copy), the help;
+ *   - (A19–A19b) the migration: drafts and templates moved, sent and scheduled rows untouched, twice;
+ *   - (MR) who has a record: the providers, `reconcile()`, the «no» of the suppression list, the yes
+ *     carried over from a contact (MR18–MR20), concurrency, the cost.
  *
  * Retention (ADR-062 decision 15, NEWSLETTER-RETENTION-001, 2026-12-07) — (D), the last section: the
  * job `newsletter-retention` (no schedule) anonymises every recipient row — test rows included — of
@@ -269,8 +275,6 @@ use Z77\Module\Newsletter\Newsletters;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\RecipientAccess;
 use Z77\Module\Newsletter\RecipientView;
-use Z77\Module\Newsletter\Source\ContactSource;
-use Z77\Module\Newsletter\Source\MemberSource;
 use Z77\Module\Newsletter\Source\OptionalSource;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
 use Z77\Module\Newsletter\Source\RecipientSource;
@@ -757,8 +761,9 @@ check('S12 stage 3 is ADDITIVE: ChecksParameters::problems(array $parameters, ?i
     && (new \ReflectionMethod(Newsletters::class, 'draft'))->getParameters()[5]->getDefaultValue() === null
     && $sig(Newsletters::class, 'close') === 'close(int $newsletterId, string $actor): void');
 $v1View = new NewsletterView(5, 'Woche 49', 'S', 'draft', 'abo', [], RecipientSource::SERVICE, false, null, null, null);   // positional, eleven arguments: a v1 caller
-check('S13 contract v1.1 (2026-12-06, additive): the three Arten opt_in | customer | service on NewsletterView, the three candidate bases opt_in | customer | none on RecipientCandidate; RecipientSource unchanged (kind() stays, no OffersBases / ChecksBasis); a NewsletterView built WITHOUT basis derives it from kind (marketing → opt_in, service → service)',
+check('S13 contract v1.1 / v1.2: what a stored newsletter may hold is opt_in | customer | service on NewsletterView, what can be CHOSEN is opt_in | service, and every write turns customer into opt_in (writableBasis(), ADR-063 decision 11); the three candidate bases stay on RecipientCandidate; RecipientSource unchanged (kind() stays, no OffersBases / ChecksBasis); a NewsletterView built WITHOUT basis derives it from kind (marketing → opt_in, service → service)',
     NewsletterView::BASES === ['opt_in', 'customer', 'service'] && RecipientCandidate::BASES === ['opt_in', 'customer', 'none']
+    && NewsletterView::SELECTABLE_BASES === ['opt_in', 'service'] && array_map(NewsletterView::writableBasis(...), NewsletterView::BASES) === ['opt_in', 'opt_in', 'service']
     && count((new \ReflectionClass(RecipientSource::class))->getMethods()) === 5
     && !interface_exists('Z77\Module\Newsletter\Source\OffersBases') && !interface_exists('Z77\Module\Newsletter\Source\ChecksBasis')
     && $v1View->basis === 'service' && $newsletterView()->basis === 'opt_in'
@@ -791,7 +796,7 @@ check('V6 NewsletterView refuses an unknown state and an unknown kind — v1.1: 
     && caught(fn() => $newsletterView(5, 'sent', ['basis' => 'service']), \InvalidArgumentException::class) !== null
     && caught(fn() => $newsletterView(5, 'sent', ['kind' => 'service', 'basis' => 'customer']), \InvalidArgumentException::class) !== null
     && $newsletterView(5, 'draft')->state === 'draft');
-check('V6b RecipientCandidate::$basis (v1.1): opt_in, customer, none or null accepted, another string refused; basisOfKind(): marketing → opt_in, service → none',
+check('V6b RecipientCandidate::$basis (v1.1, deprecated since v1.2 — nothing reads it): opt_in, customer, none or null accepted, another string refused; basisOfKind(): marketing → opt_in, service → none',
     (new RecipientCandidate('a@example.ch', basis: 'customer'))->basis === 'customer' && (new RecipientCandidate('a@example.ch', basis: 'none'))->basis === 'none'
     && caught(fn() => new RecipientCandidate('a@example.ch', basis: 'service'), \InvalidArgumentException::class) !== null
     && caught(fn() => new RecipientCandidate('a@example.ch', basis: 'OPT_IN'), \InvalidArgumentException::class) !== null
@@ -828,8 +833,8 @@ check('V12 MailImage: an absolute http(s) URL and a size of at least 1 px; a rel
 echo "R. The four registries (module config key + extension file, merged over all modules)\n";
 $modules = DI::getModuleManager();
 $config  = $modules->getModuleConfig('newsletter');
-check('R1 newsletterConfig.inc.php declares the four keys; built-in sources `subscribers`, `contacts` and `members` (a literal, newsletter-sources-bauplan stages 3 + 4), the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
-    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class, 'members' => MemberSource::class]
+check('R1 newsletterConfig.inc.php declares the four keys; ONE built-in source, `subscribers` (ADR-063 decision 13), the seven built-in blocks (stage 2 + `columns`), no links / listeners; brand = no deviation',
+    $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class]
     && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
 check('R2 module role EDITOR (decision 9), no view area, the seven entities announced (the two child tables of the marketing record since stage 2)',
@@ -837,12 +842,16 @@ check('R2 module role EDITOR (decision 9), no view area, the seven entities anno
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class,
         NewsletterSubscriberDate::class, NewsletterSubscriberInterest::class]);
 $sources = RecipientSources::fromModules($modules);
-check('R3 sources from the modules: `subscribers` = «Abonnenten», marketing, no parameters, one placeholder `{briefanrede}`; `contacts` and `members` are skipped while module-contact / module-member is installed but not registered (OptionalSource::available() false, no error)',
-    $sources->keys() === ['subscribers'] && !$sources->has('contacts') && ContactSource::available() === false
-    && !$sources->has('members') && class_exists(\Z77\Module\Member\Services\MemberAccounts::class) && MemberSource::available() === false
-    && $sources->get('subscribers')->label() === 'Abonnenten'
+check('R3 sources from the modules: the one list `subscribers` = «Marketing-Datensätze», marketing, `{vorname}` and `{briefanrede}`; no filter while module-contact is installed but not registered (ContactAddresses::available() false, no error). The former sources `contacts` / `members` are gone — a newsletter that still names one reads «gibt es nicht (mehr)»',
+    $sources->keys() === ['subscribers'] && !$sources->has('contacts') && !$sources->has('members')
+    && \Z77\Module\Newsletter\Marketing\ContactAddresses::available() === false
+    && $sources->get('subscribers')->label() === 'Marketing-Datensätze'
     && $sources->get('subscribers')->kind() === RecipientSource::MARKETING && $sources->get('subscribers')->parameters() === []
-    && array_keys($sources->get('subscribers')->placeholders()) === ['briefanrede']);
+    && array_keys($sources->get('subscribers')->placeholders()) === ['vorname', 'briefanrede']
+    && RecipientSources::REMOVED === ['contacts' => 'Kontakte', 'members' => 'Members']
+    && caught(fn() => $sources->get('contacts'), \OutOfBoundsException::class) !== null
+    && RecipientSources::unknown('contacts') === 'Die Empfängerquelle «contacts» gibt es nicht (mehr).',
+    json_encode([$sources->keys(), RecipientSources::unknown('contacts')], JSON_UNESCAPED_UNICODE));
 check('R4 from the modules: the seven built-in block types in order; no links, no listeners of our own',
     MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider'] &&NewsletterLinks::fromModules($modules)->names() === []
     && NewsletterListeners::fromModules($modules)->classes() === []);
@@ -1326,10 +1335,15 @@ check('P7 a SERVICE mail: no foot line at all (owner 2026-12-08: the service sen
     !str_contains($service->html, 'bezogenen Dienst') && !str_contains($service->text, 'bezogenen Dienst') && !str_contains($service->html, 'Keine weiteren Nachrichten')
     && !str_contains($service->html, '/abmelden/') && $service->listUnsubscribe === '' && $hrefs($service->html) === 0,
     $service->text);
-$customerMail = $renderer->render($offline([['type' => 'text', 'text' => 'Unser Angebot']], 'Angebot', 'liste', 'customer'), $anna);
+$storedCustomer = static function (array $blocks) use ($offline): Newsletter {   // a row written before ADR-063: nothing writes «customer» any more
+    $n = $offline($blocks, 'Angebot');
+    (new \ReflectionProperty(Newsletter::class, 'basis'))->setValue($n, 'customer');
+    return $n;
+};
+$customerMail = $renderer->render($storedCustomer([['type' => 'text', 'text' => 'Unser Angebot']]), $anna);
 $serviceOfList = $renderer->render($offline([['type' => 'text', 'text' => 'Betriebsferien']], 'Ferien', 'liste', 'service'), $anna);
-check('P7b Q5 (newsletter-sources-bauplan stage 1): a «Werbung an Kunden» mail is advertising — the derived kind marketing, List-Unsubscribe and the foot link like opt_in; a «Mitteilung» on a marketing source neither (the newsletter\'s Art decides, not the source)',
-    $offline([], 'x', 'liste', 'customer')->getKind() === 'marketing' && $offline([], 'x', 'liste', 'customer')->view()->basis === 'customer'
+check('P7b Q5 (newsletter-sources-bauplan stage 1): a STORED «Werbung an Kunden» is advertising — the derived kind marketing, List-Unsubscribe and the foot link like opt_in; a «Mitteilung» on a marketing source neither (the newsletter\'s Art decides, not the source)',
+    $storedCustomer([])->getKind() === 'marketing' && $storedCustomer([])->view()->basis === 'customer' && $offline([], 'x', 'liste', 'customer')->getBasis() === 'opt_in'
     && $customerMail->listUnsubscribe === 'https://newsletter.example/abmelden/bestaetigen/' . $unsubscribeToken
     && str_contains($customerMail->html, 'Keine weiteren Nachrichten dieser Art erhalten: <a href="https://newsletter.example/abmelden/' . $unsubscribeToken . '"')
     && $serviceOfList->listUnsubscribe === '' && !str_contains($serviceOfList->html, '/abmelden/') && !str_contains($serviceOfList->html, 'Keine weiteren Nachrichten')
@@ -1653,6 +1667,73 @@ check('A18 the first name (Version20261217180000, expand only): newsletter_subsc
     && $firstRows === ['danach@alt.example' => 'active||2026-12-05 10:00:00', 'vorher@alt.example' => 'active||2026-12-05 10:00:00'],
     trim($nOutUp . $nOutDiff) . json_encode([$firstUp, $firstDown, $firstRows], JSON_UNESCAPED_UNICODE));
 
+// Two Arten, one list (marketing-record-bauplan stage 6, Version20261217210000): data only. The rows of the
+// release before, the migration, its empty down(), what that release writes while both run — and up() AGAIN.
+$oldNl = static function (string $title, string $source, string $basis, string $state, int $template = 0, string $parameters = '{}') use ($db): int {
+    $db->insert('newsletter', ['title' => $title, 'subject' => '', 'preheader' => '', 'blocks' => '[]', 'sender_name' => '', 'sender_email' => '', 'source_key' => $source,
+        'source_parameters' => $parameters, 'kind' => $basis === 'service' ? 'service' : 'marketing', 'basis' => $basis, 'state' => $state, 'secret' => str_repeat('c', 64), 'closed_by' => '', 'redirect_to' => '',
+        'is_template' => $template, 'created_at' => '2026-12-05 10:00:00', 'created_by' => 'x', 'updated_at' => '2026-12-05 10:00:00', 'updated_by' => 'x']);
+    return (int) $db->lastInsertId();
+};
+$oldExclusion = static fn(int $id, string $email, string $reference) => $db->insert('newsletter_exclusion', ['newsletter_id' => $id, 'email' => $email, 'reference' => $reference, 'created_at' => '2026-12-05 10:00:00', 'created_by' => 'x']);
+$prevRelease  = 'Z77\Module\Newsletter\Migrations\Version20261217180000';
+[$sCodeDown]  = $run(['command' => 'migrate', 'version' => $prevRelease]);
+$filter = '{"role":"debitor","group":"7"}';
+$sid = [
+    'Entwurf Kontakte'         => $oldNl('Entwurf Kontakte', 'contacts', 'customer', 'draft', 0, $filter),
+    'Entwurf Mitteilung'       => $oldNl('Entwurf Mitteilung', 'contacts', 'service', 'draft'),
+    'Vorlage Kontakte'         => $oldNl('Vorlage Kontakte', 'contacts', 'opt_in', 'draft', 1),
+    'Vorlage Abonnenten'       => $oldNl('Vorlage Abonnenten', 'subscribers', 'customer', 'draft', 1),
+    'Entwurf Projekt'          => $oldNl('Entwurf Projekt', 'abo-lieferung', 'service', 'draft', 0, '{"tag":"mo"}'),
+    'Entwurf Projekt Kunden'   => $oldNl('Entwurf Projekt Kunden', 'abo-lieferung', 'customer', 'draft'),
+    'Entwurf Members'          => $oldNl('Entwurf Members', 'members', 'service', 'draft'),
+    'Geplant Kontakte'         => $oldNl('Geplant Kontakte', 'contacts', 'customer', 'scheduled', 0, $filter),
+    'Im Versand Kontakte'      => $oldNl('Im Versand Kontakte', 'contacts', 'customer', 'sending'),
+    'Gesendet Kunden'          => $oldNl('Gesendet Kunden', 'contacts', 'customer', 'sent', 0, $filter),
+    'Abgeschlossen Members'    => $oldNl('Abgeschlossen Members', 'members', 'service', 'closed'),
+];
+// Excluded by hand: one person, two contacts with ONE address, one that was excluded without a reference too — and a project's draft.
+$oldExclusion($sid['Entwurf Kontakte'], 'eine@alt.example', 'contact:3');
+$oldExclusion($sid['Entwurf Kontakte'], 'zwei@alt.example', 'contact:4');
+$oldExclusion($sid['Entwurf Kontakte'], 'zwei@alt.example', 'contact:5');
+$oldExclusion($sid['Entwurf Kontakte'], 'drei@alt.example', '');
+$oldExclusion($sid['Entwurf Kontakte'], 'drei@alt.example', 'contact:6');
+$oldExclusion($sid['Entwurf Projekt'], 'eine@alt.example', 'contact:3');
+$oldExclusion($sid['Geplant Kontakte'], 'eine@alt.example', 'contact:3');
+$sIn     = implode(',', $sid);
+$sNow    = static fn(): array => $db->fetchAllKeyValue("SELECT title, CONCAT_WS('|', source_key, basis, kind, state, source_parameters, updated_at) FROM newsletter WHERE id IN ({$sIn}) ORDER BY id");
+$sExcl   = static fn(): array => $db->fetchFirstColumn("SELECT CONCAT_WS('|', n.title, e.email, e.reference) FROM newsletter_exclusion e JOIN newsletter n ON n.id = e.newsletter_id WHERE n.id IN ({$sIn}) ORDER BY n.id, e.email, e.reference");
+$sBefore = $sNow();
+[$sCode1, $sOut1] = $run(['command' => 'migrate']);
+$sFirst  = [$sNow(), $sExcl()];
+$sWant   = array_replace($sBefore, [
+    'Entwurf Kontakte'       => "subscribers|opt_in|marketing|draft|{$filter}|2026-12-05 10:00:00",
+    'Entwurf Mitteilung'     => 'subscribers|service|service|draft|{}|2026-12-05 10:00:00',
+    'Vorlage Kontakte'       => 'subscribers|opt_in|marketing|draft|{}|2026-12-05 10:00:00',
+    'Vorlage Abonnenten'     => 'subscribers|opt_in|marketing|draft|{}|2026-12-05 10:00:00',
+    'Entwurf Projekt Kunden' => 'abo-lieferung|opt_in|marketing|draft|{}|2026-12-05 10:00:00',
+]);
+check('A19 two Arten, one list (Version20261217210000, data only): DRAFTS and TEMPLATES — «Werbung an Kunden» → opt_in, also a project source\'s; the source «Kontakte» → the marketing records, its Rolle and Gruppe and its Art kept. Planned, going out, sent, closed and a draft of «Members» exactly as before',
+    $sCodeDown === 0 && $sCode1 === 0 && $sFirst[0] === $sWant, trim($sOut1) . json_encode(array_diff_assoc($sFirst[0], $sWant), JSON_UNESCAPED_UNICODE));
+check('A19a … whom the operator had excluded by hand stays excluded: the reference contact:<id> goes (the one list has none), two contacts with one address become one row; the exclusions of a project\'s draft and of a planned newsletter untouched',
+    $sFirst[1] === ['Entwurf Kontakte|drei@alt.example|', 'Entwurf Kontakte|eine@alt.example|', 'Entwurf Kontakte|zwei@alt.example|', 'Entwurf Projekt|eine@alt.example|contact:3', 'Geplant Kontakte|eine@alt.example|contact:3'],
+    json_encode($sFirst[1], JSON_UNESCAPED_UNICODE));
+[$sCodeBack] = $run(['command' => 'migrate', 'version' => $prevRelease]);
+$sBack = [$sNow(), $sExcl()];
+[$sCode2] = $run(['command' => 'migrate']);
+$sTwice = [$sNow(), $sExcl()];
+// What the release before still writes while `next` and `current` share the database.
+$run(['command' => 'migrate', 'version' => $prevRelease]);
+$sLate = $oldNl('Entwurf danach', 'contacts', 'customer', 'draft', 0, $filter);
+$oldExclusion($sLate, 'eine@alt.example', 'contact:3');
+[$sCode3] = $run(['command' => 'migrate']);
+$sLateRow = $db->fetchOne("SELECT CONCAT_WS('|', source_key, basis, kind) FROM newsletter WHERE id = ?", [$sLate]) . '|' . json_encode($db->fetchFirstColumn('SELECT reference FROM newsletter_exclusion WHERE newsletter_id = ?', [$sLate]));
+check('A19b … down() changes nothing, and the migration RUN TWICE changes nothing more; a draft the release before writes in between is taken by the next run; `diff` still reports no change (A18 ran it)',
+    $sCodeBack === 0 && $sBack === $sFirst && $sCode2 === 0 && $sTwice === $sFirst && $sCode3 === 0 && $sNow() === $sFirst[0] && $sLateRow === 'subscribers|opt_in|marketing|[""]',
+    json_encode([$sTwice === $sFirst, $sLateRow], JSON_UNESCAPED_UNICODE));
+$db->executeStatement("DELETE FROM newsletter_exclusion WHERE newsletter_id IN ({$sIn}, {$sLate})");
+$db->executeStatement("DELETE FROM newsletter WHERE id IN ({$sIn}, {$sLate})");
+
 // ── E. entities ──────────────────────────────────────────────────────────
 
 echo "E. Entities (round trip, views, unique keys)\n";
@@ -1679,9 +1760,9 @@ check('E5 a newsletter of an unknown basis is refused — a kind is no basis any
     caught(fn() => new Newsletter('x', 'subscribers', 'promo', 'x', $now), \InvalidArgumentException::class) !== null
     && caught(fn() => new Newsletter('x', 'subscribers', 'marketing', 'x', $now), \InvalidArgumentException::class) !== null);
 $basisOf = static fn(int $id): string => (string) $db->fetchOne('SELECT CONCAT(kind, \'/\', basis) FROM newsletter WHERE id = ?', [$id]);
-check('E5b the Art is STORED and kind DERIVED on every write (R1): opt_in / customer → marketing, service → service; the row carries both',
+check('E5b the Art is STORED and kind DERIVED on every write (R1): opt_in → marketing, service → service; the row carries both; «customer» is written as opt_in (ADR-063 decision 11)',
     $basisOf($nlId) === 'marketing/opt_in' && $loaded->getBasis() === 'opt_in'
-    && (new Newsletter('x', 'subscribers', 'customer', 'x', $now))->getKind() === 'marketing' && (new Newsletter('x', 'subscribers', 'service', 'x', $now))->getKind() === 'service');
+    && (new Newsletter('x', 'subscribers', 'customer', 'x', $now))->getKind() === 'marketing' && (new Newsletter('x', 'subscribers', 'customer', 'x', $now))->getBasis() === 'opt_in' && (new Newsletter('x', 'subscribers', 'service', 'x', $now))->getKind() === 'service');
 // What an OLDER release writes while `next` and `current` share the database: a row without basis, a kind changed alone.
 $insertOld = static function (string $kind) use ($db): int {
     $db->insert('newsletter', ['title' => 'Alt', 'subject' => '', 'preheader' => '', 'blocks' => '[]', 'sender_name' => '', 'sender_email' => '', 'source_key' => 'subscribers',
@@ -1694,6 +1775,9 @@ $oldMk = $insertOld('marketing');
 $customerNl = new Newsletter('Kunden', 'subscribers', 'customer', 'x', $now);
 $em->persist($customerNl);
 $em->flush();
+$db->executeStatement("UPDATE newsletter SET basis = 'customer' WHERE id = ?", [$customerNl->getId()]);   // written before ADR-063
+$customerOld = $em->getRepository(Newsletter::class)->fresh((int) $customerNl->getId());
+$customerOld = [$customerOld->getBasis(), $customerOld->getKind(), $customerOld->view()->basis];
 $db->executeStatement("UPDATE newsletter SET kind = 'service' WHERE id = ?", [$customerNl->getId()]);   // the older release's changeSource() to a service source
 $em = $wireDi();
 $repo = $em->getRepository(Newsletter::class);
@@ -1702,16 +1786,18 @@ check('E5c a row WITHOUT basis (\'\' — inserted by an older release after the 
     && $repo->find($oldId)->getBasis() === 'service' && $repo->find($oldId)->view()->basis === 'service'
     && $repo->find($oldMk)->getBasis() === 'opt_in' && $repo->find($oldMk)->view()->kind === 'marketing'
     && $repo->find((int) $customerNl->getId())->getBasis() === 'service' && $repo->find((int) $customerNl->getId())->view()->basis === 'service');
+check('E5c2 a row STORED as «Werbung an Kunden» before ADR-063 still loads and says so — basis customer, kind marketing (advertising)',
+    $customerOld === ['customer', 'marketing', 'customer'], json_encode($customerOld));
 $artNl = $repo->find($oldId);
-$artNl->setBasis('customer', 'redaktor', new DateTimeImmutable('2026-12-06 11:00:00'));
+$artNl->setBasis('opt_in', 'redaktor', new DateTimeImmutable('2026-12-06 11:00:00'));
 $em->flush();
 $artSet = $basisOf($oldId) . '|' . $db->fetchOne('SELECT updated_by FROM newsletter WHERE id = ?', [$oldId]);
-$artNl->setBasis('customer', 'zweiter', new DateTimeImmutable('2026-12-06 12:00:00'));
+$artNl->setBasis('customer', 'zweiter', new DateTimeImmutable('2026-12-06 12:00:00'));   // = opt_in
 $em->flush();
 $db->executeStatement("UPDATE newsletter SET state = 'sent' WHERE id = ?", [$oldId]);
 $em = $wireDi();
-check('E5d setBasis() of a draft writes basis AND kind (customer → marketing/customer) and touches; the same Art again changes nothing; refused once no longer a draft (part of what `scheduled` freezes) and for an unknown Art',
-    $artSet === 'marketing/customer|redaktor' && $db->fetchOne('SELECT updated_by FROM newsletter WHERE id = ?', [$oldId]) === 'redaktor'
+check('E5d setBasis() of a draft writes basis AND kind (opt_in → marketing/opt_in) and touches; the same Art again — also as «customer» — changes nothing; refused once no longer a draft (part of what `scheduled` freezes) and for an unknown Art',
+    $artSet === 'marketing/opt_in|redaktor' && $basisOf($oldId) === 'marketing/opt_in' && $db->fetchOne('SELECT updated_by FROM newsletter WHERE id = ?', [$oldId]) === 'redaktor'
     && caught(fn() => $em->getRepository(Newsletter::class)->find($oldId)->setBasis('service', 'x', $now), \LogicException::class) !== null
     && caught(fn() => (new Newsletter('x', 'subscribers', 'opt_in', 'x', $now))->setBasis('none', 'x', $now), \InvalidArgumentException::class) !== null,
     $artSet);
@@ -1783,10 +1869,11 @@ $mrRow    = static fn(string $email): array|false => $db->fetchAssociative('SELE
 $mrRecord('nie@marke.example', NewsletterSubscriber::STATE_NEVER_ASKED);
 $mrRepo   = $em->getRepository(NewsletterSubscriber::class);
 $mrLoaded = $mrRepo->findOneBy(['email' => 'nie@marke.example']);
-check('E15 the third state `never_asked`: stored whole, loads, not active, no origin; statesOf() names it, isActive() is false, activeRows() (what the source and the list read) leaves it out',
+check('E15 the third state `never_asked`: stored whole, loads, not active, no origin; statesOf() names it, isActive() is false; allRows() (what the one list reads) has every record whatever it answered',
     NewsletterSubscriber::STATES === ['active', 'unsubscribed', 'never_asked'] && $mrLoaded instanceof NewsletterSubscriber && $mrLoaded->getState() === 'never_asked' && !$mrLoaded->isActive()
     && $mrLoaded->getRefusedSource() === '' && $mrRepo->statesOf(['NIE@marke.example', 'anna@example.ch', 'dora@example.ch']) == ['nie@marke.example' => 'never_asked', 'anna@example.ch' => 'active', 'dora@example.ch' => 'unsubscribed']
-    && !$mrRepo->isActive('nie@marke.example') && !in_array('nie@marke.example', array_column($mrRepo->activeRows(), 'email'), true));
+    && !$mrRepo->isActive('nie@marke.example') && array_column($mrRepo->allRows(), 'email') === ['anna@example.ch', 'carla@example.ch', 'dora@example.ch', 'emil@example.ch', 'nie@marke.example'],
+    json_encode($mrRepo->allRows(), JSON_UNESCAPED_UNICODE));
 $records = MarketingRecords::create();
 $answers = [];
 foreach ([
@@ -1938,15 +2025,16 @@ $em = $wireDi();
 
 // ── F. the built-in source ───────────────────────────────────────────────
 
-echo "F. The source `subscribers` (through the registry, as the freeze will call it)\n";
+echo "F. The one list `subscribers` = «Marketing-Datensätze» (through the registry, as the freeze will call it)\n";
+$db->executeStatement("UPDATE newsletter_subscriber SET first_name = 'Anna' WHERE email = 'anna@example.ch'");
 $candidates = iterator_to_array(RecipientSources::fromModules(DI::getModuleManager())->get('subscribers')->recipients([]), false);
-check('F1 the active subscribers in id order — the unsubscribed one is not among them',
-    array_map(fn(RecipientCandidate $c) => $c->email, $candidates) === ['anna@example.ch', 'carla@example.ch', 'emil@example.ch'],
+check('F1 EVERY record in id order, whatever it answered — the unsubscribed dora too: the gate leaves her out of advertising with the reason, a notice reaches her',
+    array_map(fn(RecipientCandidate $c) => $c->email, $candidates) === ['anna@example.ch', 'carla@example.ch', 'dora@example.ch', 'emil@example.ch'],
     json_encode(array_map(fn(RecipientCandidate $c) => $c->email, $candidates)));
-check('F2 a candidate carries name and language, reference \'\', no excluded reason; `{briefanrede}` = the subscriber\'s own, else the greeting of his language (none: the installation\'s) — never empty',
-    $candidates[0]->name === 'Anna Muster' && $candidates[0]->language === 'de' && $candidates[2]->language === 'fr'
+check('F2 a candidate carries name and language, reference \'\', no excluded reason, no basis; `{vorname}` = the record\'s first name (may be empty); `{briefanrede}` = the record\'s own, else the greeting of his language (none: the installation\'s) — never empty',
+    $candidates[0]->name === 'Anna Muster' && $candidates[0]->language === 'de' && $candidates[3]->language === 'fr' && $candidates[0]->basis === null
     && $candidates[0]->reference === '' && $candidates[0]->excludedReason === null
-    && array_map(fn(RecipientCandidate $c) => $c->values, $candidates) === [['briefanrede' => 'Liebe Anna'], ['briefanrede' => 'Guten Tag'], ['briefanrede' => 'Bonjour']],
+    && array_map(fn(RecipientCandidate $c) => $c->values, $candidates) === [['vorname' => 'Anna', 'briefanrede' => 'Liebe Anna'], ['vorname' => '', 'briefanrede' => 'Guten Tag'], ['vorname' => '', 'briefanrede' => 'Guten Tag'], ['vorname' => '', 'briefanrede' => 'Bonjour']],
     json_encode(array_map(fn(RecipientCandidate $c) => $c->values, $candidates), JSON_UNESCAPED_UNICODE));
 check('F3 the suppressed address (carla, undeliverable) is still yielded — suppression is applied at the freeze, for every source alike (decision 13)',
     ($candidates[1]->email ?? '') === 'carla@example.ch' && $candidates[1]->excludedReason === null);
@@ -2181,6 +2269,15 @@ $mkNl = static function (string $title, string $source, string $basis, ?array $b
     return $n;
 };
 $cand    = static fn(string $email, string $name = '', string $ref = '', ?string $excluded = null): RecipientCandidate => new RecipientCandidate($email, $name, 'de', $ref, [], $excluded);
+/** A marketing record as it stands in the table (ADR-063: without one no newsletter mail goes out); an address that has one keeps it. */
+$record  = static fn(string $email, string $state = NewsletterSubscriber::STATE_ACTIVE): int => (int) $db->executeStatement(
+    "INSERT IGNORE INTO newsletter_subscriber (email, name, language, state, consent_source, created_at, created_by, updated_at) VALUES (?, '', '', ?, 'Harness', NOW(), 'harness', NOW())", [mb_strtolower(trim($email)), $state]);
+/** The candidates of a source, each address with a recorded yes — the sections that are not about the gate. */
+$withYes = static function (array $candidates) use ($record): array {
+    foreach ($candidates as $c) { $record($c->email); }
+    return $candidates;
+};
+$withYes([$cand('runde@example.ch'), $cand('anna@example.ch'), $cand('bert@example.ch'), $cand('carla@example.ch')]);   // the fixed lists of «param» and «liste»
 $rowsOf  = static fn(int $id): array => $db->fetchAllAssociative("SELECT * FROM newsletter_recipient WHERE newsletter_id = ? AND state <> 'test' ORDER BY id", [$id]);
 $rowOf   = static fn(int $id, string $email, string $ref = ''): array => $db->fetchAssociative("SELECT * FROM newsletter_recipient WHERE newsletter_id = ? AND email = ? AND reference = ? AND test_to = ''", [$id, $email, $ref]) ?: [];
 $outbox  = static fn(int $id): array => $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE source LIKE ? ORDER BY id', ["newsletter:{$id}/%"]);
@@ -2214,17 +2311,17 @@ $aId = (int) $nA->getId();
 $em->persist(new NewsletterExclusion($aId, 'Fritz@Example.ch', '', 'max.muster', new DateTimeImmutable()));
 $em->persist(NewsletterRecipient::forTest($aId, $cand('anna@example.ch', 'Anna'), 'test@muster.ch', new DateTimeImmutable()));
 $em->flush();
-HarnessSendSource::$candidates = [
+HarnessSendSource::$candidates = $withYes([
     $cand('anna@example.ch', 'Anna'), $cand('ANNA@Example.ch', 'Anna doppelt'), $cand('anna@example.ch', 'Anna', 'abo:2'),
     $cand('nicht-gueltig', 'Ohne At'), $cand('kaputt@example.ch', 'Kaputt'), $cand('bert@example.ch', 'Bert'),
     $cand('dora@example.ch', 'Dora', '', 'pausiert'), $cand('carla@example.ch', 'Carla'), $cand('emil@example.ch', 'Emil'),
     $cand('fritz@example.ch', 'Fritz'), $cand('gerda@example.ch', 'Gerda'), $cand('hans@example.ch', 'Hans'),
-];
+]);
 $sA   = $mk();
 $live = array_map(fn(RecipientCandidate $c) => $c->email . '|' . $c->reference . '=' . ($c->excludedReason ?? ''), $sA->check()->drafts()->candidates($nA));
 check('N1 the LIVE list is the send\'s: deduplicated by lower-cased e-mail + reference (ANNA@… dropped, anna with abo:2 kept), the manual exclusion, the suppression list (undeliverable; unsubscribed on marketing), the source\'s own reason kept',
     $live === ['anna@example.ch|=', 'anna@example.ch|abo:2=', 'nicht-gueltig|=', 'kaputt@example.ch|=', 'bert@example.ch|=', 'dora@example.ch|=pausiert',
-        'carla@example.ch|=Adresse gesperrt (unzustellbar)', 'emil@example.ch|=abgemeldet', 'fritz@example.ch|=manuell ausgeschlossen', 'gerda@example.ch|=', 'hans@example.ch|='],
+        'carla@example.ch|=unzustellbar', 'emil@example.ch|=abgemeldet', 'fritz@example.ch|=manuell ausgeschlossen', 'gerda@example.ch|=', 'hans@example.ch|='],
     json_encode($live, JSON_UNESCAPED_UNICODE));
 $pre = $sA->check()->check($nA);
 check('N2 the pre-send check of a clean draft: nothing blocks; the counts of that list (7 included, 4 excluded), the pace «3 pro Minute» (read from OutboxSettings), no redirect on production',
@@ -2242,7 +2339,7 @@ check('N3 «Senden» now: 11 rows frozen (one per dedupe key), the newsletter `s
 $aStates = array_map(fn(array $r) => $r['email'] . '|' . $r['reference'] . '=' . $r['state'] . ($r['excluded_reason'] !== null ? ':' . $r['excluded_reason'] : ''), $aRows);
 check('N4 the excluded candidates are frozen as `excluded` with their reason, the others `pending` — the source order kept',
     $aStates === ['anna@example.ch|=pending', 'anna@example.ch|abo:2=pending', 'nicht-gueltig|=pending', 'kaputt@example.ch|=pending', 'bert@example.ch|=pending',
-        'dora@example.ch|=excluded:pausiert', 'carla@example.ch|=excluded:Adresse gesperrt (unzustellbar)', 'emil@example.ch|=excluded:abgemeldet',
+        'dora@example.ch|=excluded:pausiert', 'carla@example.ch|=excluded:unzustellbar', 'emil@example.ch|=excluded:abgemeldet',
         'fritz@example.ch|=excluded:manuell ausgeschlossen', 'gerda@example.ch|=pending', 'hans@example.ch|=pending'], json_encode($aStates, JSON_UNESCAPED_UNICODE));
 check('N5 TEST rows are never frozen nor counted: the test row of anna stands untouched beside her frozen row; countOf() = 11',
     $db->fetchFirstColumn("SELECT state FROM newsletter_recipient WHERE newsletter_id = ? AND test_to <> ''", [$aId]) === ['test']
@@ -2257,11 +2354,11 @@ check('N8 a second «Senden» is refused (no longer a draft) and freezes nothing
     && $nlRow($aId)['sender_name'] === 'Max Muster' && (int) $nlRow($aId)['sender_user_id'] === 3);
 $nS = $mkNl('Lieferung', 'dienst', NewsletterView::BASIS_SERVICE);
 $sId = (int) $nS->getId();
-HarnessServiceSource::$candidates = [$cand('emil@example.ch', 'Emil'), $cand('carla@example.ch', 'Carla'), $cand('ida@example.ch', 'Ida')];
+HarnessServiceSource::$candidates = $withYes([$cand('emil@example.ch', 'Emil'), $cand('carla@example.ch', 'Carla'), $cand('ida@example.ch', 'Ida')]);
 $sA->send($nS, 'max.muster');
 check('N9 the suppression rule (decision 13) on a SERVICE newsletter: unsubscribed emil still receives it, undeliverable carla does not',
     ($rowOf($sId, 'emil@example.ch')['state'] ?? '') === 'pending' && ($rowOf($sId, 'ida@example.ch')['state'] ?? '') === 'pending'
-    && ($rowOf($sId, 'carla@example.ch')['excluded_reason'] ?? '') === 'Adresse gesperrt (unzustellbar)');
+    && ($rowOf($sId, 'carla@example.ch')['excluded_reason'] ?? '') === 'unzustellbar');
 
 // ── J. the job ───────────────────────────────────────────────────────────
 
@@ -2312,7 +2409,7 @@ $runJob($sA);
 check('J8 IDEMPOTENT after a crash between chunk and row update: gerda\'s source is known to the outbox — her row is marked `queued`, NO second outbox row',
     (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox WHERE source = ?', ["newsletter:{$aId}/{$gerdaId}"]) === 1
     && ($rowOf($aId, 'gerda@example.ch')['state'] ?? '') === 'queued' && ($rowOf($aId, 'gerda@example.ch')['outbox_source'] ?? '') === "newsletter:{$aId}/{$gerdaId}");
-check('J9 the suppression is re-checked at render (decision 4): hans, unsubscribed after the freeze, is `excluded` «abgemeldet» and never queued; the delivered rows settled `sent`',
+check('J9 the gate is asked again at render (decision 4; every reason: Q8): hans, unsubscribed after the freeze, is `excluded` «abgemeldet» and never queued; the delivered rows settled `sent`',
     ($rowOf($aId, 'hans@example.ch')['state'] ?? '') === 'excluded' && ($rowOf($aId, 'hans@example.ch')['excluded_reason'] ?? '') === 'abgemeldet'
     && !in_array('hans@example.ch', array_column($outbox($aId), 'recipient_email'), true)
     && ($rowOf($aId, 'anna@example.ch')['state'] ?? '') === 'sent' && ($rowOf($aId, 'bert@example.ch')['state'] ?? '') === 'sent');
@@ -2326,64 +2423,154 @@ check('J11 the marketing newsletter: `queued` when every included recipient was 
 $idle = $runJob($sA);
 check('J12 an idle pass is `done` and quiet (no event, nothing queued)', $idle->isDone() && $idle->getNote() === '0 started, 0 queued, 0 closed' && count(HarnessEventLog::$events) === 6, $idle->getNote());
 
-// ── Q. the Art per newsletter ────────────────────────────────────────────
+// ── Q. the gate ──────────────────────────────────────────────────────────
 
-echo "Q. The Art per newsletter (newsletter-sources-bauplan stage 1): the accept rule, the precedence R2, Q5, a v1 source\n";
-// The suppression list now: carla undeliverable (E), emil and hans unsubscribed (N, J); q5 unsubscribed here.
-$em = DI::getUnifiedEntityManager();
-$em->persist(new NewsletterSuppression('q5@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1', new DateTimeImmutable()));
-$em->flush();
-$artCand = static fn(string $email, ?string $basis, ?string $excluded = null): RecipientCandidate => new RecipientCandidate($email, '', 'de', '', [], $excluded, $basis);
-HarnessSendSource::$candidates = [
-    $artCand('o@example.ch', 'opt_in'), $artCand('c@example.ch', 'customer'), $artCand('n@example.ch', 'none'), $artCand('d@example.ch', null),
-    $artCand('emil@example.ch', 'none'), $artCand('q5@example.ch', 'customer'), $artCand('carla@example.ch', 'opt_in'),
-    $artCand('p@example.ch', 'none', 'pausiert'), $artCand('m@example.ch', 'none'),
+echo "Q. THE GATE (ADR-063 decisions 10–12): no marketing record — no mail; advertising only with the yes; a notice to every record but an undeliverable address — for every source\n";
+/** who => [state of the record (null = none), reason on the suppression list (null = not listed), advertising, notice] */
+$gate = [
+    'ja'               => ['active', null, '', ''],
+    'nie-gefragt'      => ['never_asked', null, 'Werbung nicht eingeschaltet', ''],
+    'nein'             => ['unsubscribed', null, 'abgemeldet', ''],
+    'ohne'             => [null, null, 'kein Marketing-Datensatz', 'kein Marketing-Datensatz'],
+    'unzustellbar'     => ['active', 'undeliverable', 'unzustellbar', 'unzustellbar'],
+    // a «no» in EITHER store is a no (decision 15); undeliverable wins whatever the record says
+    'nein-liste'       => ['active', 'unsubscribed', 'abgemeldet', ''],
+    'nie-nein-liste'   => ['never_asked', 'unsubscribed', 'abgemeldet', ''],
+    'nein-unzust'      => ['unsubscribed', 'undeliverable', 'unzustellbar', 'unzustellbar'],
+    'ohne-nein-liste'  => [null, 'unsubscribed', 'abgemeldet', 'kein Marketing-Datensatz'],
+    'ohne-unzust'      => [null, 'undeliverable', 'unzustellbar', 'unzustellbar'],
 ];
-HarnessServiceSource::$candidates = [$cand('s1@example.ch', 'S1'), $cand('s2@example.ch', 'S2')];   // a v1 service source: no basis
-$artNls = [];
-$v1Nls  = [];
-foreach (NewsletterView::BASES as $art) {
-    $artNls[$art] = $mkNl('Art ' . $art, 'send', $art);
-    $v1Nls[$art]  = $mkNl('v1 ' . $art, 'dienst', $art);
-    $em->persist(new NewsletterExclusion((int) $artNls[$art]->getId(), 'm@example.ch', '', 'max.muster', new DateTimeImmutable()));
+$gateFixture = static function () use ($db, $gate, $record): void {
+    $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@tor.example'");
+    $db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@tor.example'");
+    foreach ($gate as $who => [$state, $reason]) {
+        if ($state !== null) { $record("{$who}@tor.example", $state); }
+        if ($reason !== null) { $db->insert('newsletter_suppression', ['email' => "{$who}@tor.example", 'reason' => $reason, 'origin' => 'backend', 'created_at' => '2026-12-05 10:00:00']); }
+    }
+};
+$gateFixture();
+$artCand  = static fn(string $who, ?string $basis = null, string $ref = '', ?string $excluded = null): RecipientCandidate => new RecipientCandidate("{$who}@tor.example", '', 'de', $ref, [], $excluded, $basis);
+/** The live list of a newsletter as «who|reference» => reason ('' = gets it) — what the freeze takes. */
+$artLive  = static function (Newsletter $n) use ($sA): array {
+    $out = [];
+    foreach ($sA->check()->drafts()->candidates($n) as $c) {
+        if (str_ends_with($c->email, '@tor.example')) { $out[strstr($c->email, '@', true) . ($c->reference !== '' ? '|' . $c->reference : '')] = $c->excludedReason ?? ''; }
+    }
+    return $out;
+};
+$artOf = static function (string $source, string $basis) use ($mkNl, $db, $entity): Newsletter {
+    $n = $mkNl("Tor {$source} {$basis}", $source, $basis === 'customer' ? 'opt_in' : $basis);
+    if ($basis === 'customer') { $db->update('newsletter', ['basis' => 'customer'], ['id' => $n->getId()]); }   // a row written before ADR-063
+    return $entity((int) $n->getId());
+};
+$gateIds  = [];
+$wanted   = ['opt_in' => array_map(static fn(array $g): string => $g[2], $gate), 'customer' => array_map(static fn(array $g): string => $g[2], $gate), 'service' => array_map(static fn(array $g): string => $g[3], $gate)];
+$seen     = [];
+// A PROJECT source, marketing and service; what it claims for its candidates (basis) changes nothing.
+foreach (['send' => [null, 'opt_in', 'customer', 'none'], 'dienst' => [null, 'none', 'opt_in']] as $key => $claims) {
+    foreach ($claims as $claim) {
+        HarnessSendSource::$candidates = HarnessServiceSource::$candidates = array_map(static fn(string $who): RecipientCandidate => $artCand($who, $claim), array_keys($gate));
+        foreach (NewsletterView::BASES as $art) {
+            $n = $artOf($key, $art);
+            $gateIds[] = (int) $n->getId();
+            $seen[$art][] = $artLive($n);
+        }
+    }
 }
+foreach (['opt_in' => 'ADVERTISING («Werbung mit Einwilligung»)', 'service' => 'a NOTICE («Mitteilung»)'] as $art => $name) {
+    foreach (['ohne' => 'no marketing record', 'nie-gefragt' => 'never asked', 'ja' => 'yes', 'nein' => 'no', 'unzustellbar' => 'undeliverable'] as $who => $state) {
+        $want = $wanted[$art][$who];
+        check("Q1 gate: {$name} × {$state} → " . ($want === '' ? 'GETS IT' : "nothing, «{$want}»") . ' — from a project source, marketing and service, whatever it claims',
+            count($seen[$art]) === 7 && array_unique(array_column($seen[$art], $who)) === [$want], json_encode($seen[$art], JSON_UNESCAPED_UNICODE));
+    }
+}
+$gateHolds = static fn(string $art): bool => array_filter($seen[$art], static fn(array $l): bool => $l !== $wanted[$art]) === [];
+check('Q2 … and both stores together: a «no» on the suppression list alone counts for advertising, also over an `active` record; undeliverable beats everything; a notice needs the record even for an address that said no; the whole lists in the source\'s order',
+    $gateHolds('opt_in') && $gateHolds('service'), json_encode($seen, JSON_UNESCAPED_UNICODE));
+check('Q3 a STORED «Werbung an Kunden» needs the yes like any advertising — the same lists as «Werbung mit Einwilligung», also for candidates the source calls customers',
+    $gateHolds('customer') && $seen['customer'] === $seen['opt_in'], json_encode($seen['customer'], JSON_UNESCAPED_UNICODE));
+$own = [];
+foreach (NewsletterView::BASES as $art) {
+    $n = $artOf('subscribers', $art);
+    $gateIds[] = (int) $n->getId();
+    $own[$art] = $artLive($n);
+}
+$withRecord = static fn(array $list): array => array_filter($list, static fn(string $who): bool => $gate[$who][0] !== null, ARRAY_FILTER_USE_KEY);
+check('Q4 the built-in list: the same gate — it holds the records only, so an address without one is not in it at all',
+    $own['opt_in'] == $withRecord($wanted['opt_in']) && $own['customer'] == $withRecord($wanted['customer']) && $own['service'] == $withRecord($wanted['service']), json_encode($own, JSON_UNESCAPED_UNICODE));
+// One address twice (two subscriptions), the source's own reason and the operator's, each before the gate.
+HarnessSendSource::$candidates = [$artCand('ja', null, 'abo:1'), $artCand('ja', null, 'abo:2'), $artCand('ohne', null, 'abo:3'), $artCand('ohne', null, 'abo:4'),
+    $artCand('nein', 'opt_in', '', 'pausiert'), $artCand('nie-gefragt', 'opt_in'), $artCand('ja', 'none', 'abo:5')];
+$nMix = $artOf('send', 'opt_in');
+$gateIds[] = (int) $nMix->getId();
+$em = DI::getUnifiedEntityManager();
+$em->persist(new NewsletterExclusion((int) $nMix->getId(), 'nie-gefragt@tor.example', '', 'max.muster', new DateTimeImmutable()));
+$em->persist(new NewsletterExclusion((int) $nMix->getId(), 'ja@tor.example', 'abo:5', 'max.muster', new DateTimeImmutable()));
 $em->flush();
-$artCands = static fn(Newsletter $n): array => $sA->check()->drafts()->candidates($n);
-$artLive  = static fn(Newsletter $n): array => array_map(static fn(RecipientCandidate $c): string => explode('@', $c->email)[0] . '=' . ($c->excludedReason ?? ''), $artCands($n));
-[$lOpt, $lCus, $lSrv] = [$artLive($artNls['opt_in']), $artLive($artNls['customer']), $artLive($artNls['service'])];
-check('Q1 the accept rule (D2, one rank comparison): «Werbung mit Einwilligung» takes opt_in only («keine Einwilligung» for customer and none), «Werbung an Kunden» opt_in and customer («keine Kundenbeziehung» for none), «Mitteilung» everyone — in the live list, its counts and (the same computation) the freeze',
-    array_slice($lOpt, 0, 3) === ['o=', 'c=keine Einwilligung', 'n=keine Einwilligung']
-    && array_slice($lCus, 0, 3) === ['o=', 'c=', 'n=keine Kundenbeziehung']
-    && array_slice($lSrv, 0, 3) === ['o=', 'c=', 'n='],
-    json_encode([$lOpt, $lCus, $lSrv], JSON_UNESCAPED_UNICODE));
-check('Q2 ONE reason per candidate, precedence R2: the source\'s own reason → manual → suppression → basis (p «pausiert», m «manuell ausgeschlossen», emil «abgemeldet», carla «Adresse gesperrt» — never «keine Einwilligung»); one newsletter shows at most one of the two new reasons',
-    array_slice($lOpt, 4) === ['emil=abgemeldet', 'q5=abgemeldet', 'carla=Adresse gesperrt (unzustellbar)', 'p=pausiert', 'm=manuell ausgeschlossen']
-    && array_slice($lSrv, 4) === ['emil=', 'q5=', 'carla=Adresse gesperrt (unzustellbar)', 'p=pausiert', 'm=manuell ausgeschlossen']
-    && !in_array('n=keine Kundenbeziehung', $lOpt, true) && !array_filter($lCus, static fn(string $l): bool => str_ends_with($l, '=keine Einwilligung')),
-    json_encode([$lOpt, $lSrv], JSON_UNESCAPED_UNICODE));
-check('Q3 Q5 — an unsubscribe keeps BOTH advertising Arten away, never a Mitteilung: q5 (a customer, unsubscribed) is «abgemeldet» on «Werbung an Kunden», included on «Mitteilung»; the customer newsletter\'s derived kind is marketing',
-    in_array('q5=abgemeldet', $lCus, true) && in_array('emil=abgemeldet', $lCus, true) && in_array('q5=', $lSrv, true)
-    && $artNls['customer']->getKind() === 'marketing' && $artNls['service']->getKind() === 'service',
-    json_encode($lCus, JSON_UNESCAPED_UNICODE));
-$optCands = $artCands($artNls['opt_in']);
-check('Q4 a candidate WITHOUT basis from a marketing source is opt_in (d included on «Werbung mit Einwilligung»); a rebuilt (excluded) candidate keeps its basis — Exclusions passes it on',
-    $lOpt[3] === 'd=' && $optCands[3]->basis === null && $optCands[1]->basis === 'customer' && $optCands[1]->excludedReason === 'keine Einwilligung'
-    && $optCands[2]->basis === 'none' && $optCands[4]->basis === 'none' && $optCands[4]->excludedReason === 'abgemeldet');
-$v1Opt   = $artLive($v1Nls['opt_in']);
-$v1Check = $sA->check()->check($v1Nls['opt_in']);
-check('Q5 a v1 SERVICE source (no basis — its candidates are none) under an advertising Art needs no special case: everyone «keine Einwilligung» / «keine Kundenbeziehung», the send blocked with «Die Empfängerliste ist leer.»; as «Mitteilung» everyone is taken (the consuming project\'s case)',
-    $v1Opt === ['s1=keine Einwilligung', 's2=keine Einwilligung'] && $artLive($v1Nls['customer']) === ['s1=keine Kundenbeziehung', 's2=keine Kundenbeziehung']
-    && $artLive($v1Nls['service']) === ['s1=', 's2='] && $v1Check->recipients === 0 && in_array('Die Empfängerliste ist leer.', $v1Check->problems, true),
-    json_encode([$v1Opt, $v1Check->problems], JSON_UNESCAPED_UNICODE));
-$artIds = implode(',', array_map(static fn(Newsletter $n): int => (int) $n->getId(), [...array_values($artNls), ...array_values($v1Nls)]));
-$db->executeStatement("DELETE FROM newsletter_exclusion WHERE newsletter_id IN ({$artIds})");
-$db->executeStatement("DELETE FROM newsletter WHERE id IN ({$artIds})");
-$db->executeStatement("DELETE FROM newsletter_suppression WHERE email = 'q5@example.ch'");
+$mix = $artLive($nMix);
+check('Q5 a project source that delivers one address for TWO subscriptions keeps both rows, in or out together; ONE reason per row, in this order: the source\'s own → the operator\'s → the gate\'s',
+    $mix === ['ja|abo:1' => '', 'ja|abo:2' => '', 'ohne|abo:3' => 'kein Marketing-Datensatz', 'ohne|abo:4' => 'kein Marketing-Datensatz', 'nein' => 'pausiert', 'nie-gefragt' => 'manuell ausgeschlossen', 'ja|abo:5' => 'manuell ausgeschlossen'],
+    json_encode($mix, JSON_UNESCAPED_UNICODE));
+HarnessSendSource::$candidates = [$artCand('ohne'), $artCand('nie-gefragt'), $artCand('nein')];
+$nNone = $artOf('send', 'opt_in');
+$gateIds[] = (int) $nNone->getId();
+$noneCheck = $sA->check()->check($nNone);
+check('Q6 nobody passes: the send is refused with «Die Empfängerliste ist leer.», nothing frozen',
+    $noneCheck->recipients === 0 && $noneCheck->excluded === 3 && in_array('Die Empfängerliste ist leer.', $noneCheck->problems, true)
+    && caught(fn() => $sA->send($nNone, 'max.muster'), SendRefused::class) !== null && $rowsOf((int) $nNone->getId()) === [], json_encode($noneCheck->problems, JSON_UNESCAPED_UNICODE));
+// The whole way: freeze, job, outbox — WHO gets a mail, for both Arten at once.
+$sBig = $mk(['settings' => new OutboxSettings(batchSize: 50)]);
+HarnessSendSource::$candidates = HarnessServiceSource::$candidates = array_map(static fn(string $who): RecipientCandidate => $artCand($who), array_keys($gate));
+[$nAd, $nNotice] = [$artOf('send', 'opt_in'), $artOf('dienst', 'service')];
+array_push($gateIds, (int) $nAd->getId(), (int) $nNotice->getId());
+$sBig->send($nAd, 'max.muster');
+$sBig->send($nNotice, 'max.muster');
+$runJob($sBig);
+$mailedTo = static fn(Newsletter $n): array => array_map(static fn(array $r): string => (string) strstr($r['recipient_email'], '@', true), $outbox((int) $n->getId()));
+$rowsWhy  = static function (Newsletter $n) use ($rowsOf): array {
+    $out = [];
+    foreach ($rowsOf((int) $n->getId()) as $r) { $out[(string) strstr($r['email'], '@', true)] = $r['state'] === 'excluded' ? (string) $r['excluded_reason'] : ''; }
+    return $out;
+};
+check('Q7 END TO END, freeze → job → outbox: the advertising mail goes to the ONE address with a yes; the notice to the yes, the never asked and every «no» with a record — to nobody else; every other row stands `excluded` with its reason',
+    $mailedTo($nAd) === ['ja'] && $rowsWhy($nAd) === $wanted['opt_in']
+    && $mailedTo($nNotice) === ['ja', 'nie-gefragt', 'nein', 'nein-liste', 'nie-nein-liste'] && $rowsWhy($nNotice) === $wanted['service'],
+    json_encode([$mailedTo($nAd), $mailedTo($nNotice), $rowsWhy($nAd)], JSON_UNESCAPED_UNICODE));
+// Between the freeze and the render: the answers change while the rows are `pending`.
+$gateFixture();
+$late = ['bleibt', 'abgemeldet', 'gesperrt', 'geloescht', 'neu-ungefragt'];
+foreach ($late as $who) { $record("{$who}@tor.example"); }
+HarnessSendSource::$candidates = HarnessServiceSource::$candidates = array_map(static fn(string $who): RecipientCandidate => $artCand($who), $late);
+[$nAd2, $nNotice2] = [$artOf('send', 'opt_in'), $artOf('dienst', 'service')];
+array_push($gateIds, (int) $nAd2->getId(), (int) $nNotice2->getId());
+$sBig->send($nAd2, 'max.muster');
+$sBig->send($nNotice2, 'max.muster');
+$frozenLate = [array_count_values(array_column($rowsOf((int) $nAd2->getId()), 'state')), array_count_values(array_column($rowsOf((int) $nNotice2->getId()), 'state'))];
+MarketingRecords::create()->refuse('abgemeldet@tor.example', 'backend');
+$sBig->blockAddress('gesperrt@tor.example');
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email = 'geloescht@tor.example'");
+$db->executeStatement("UPDATE newsletter_subscriber SET state = 'never_asked' WHERE email = 'neu-ungefragt@tor.example'");   // deleted and taken up again
+$runJob($sBig);
+check('Q8 THE STOP between freeze and render: five addresses frozen `pending`, then one says no, one is blocked, one loses its record, one is never asked again — the job asks the gate again: the advertising mail reaches the one that kept its yes only, the others turn `excluded` with the reason',
+    $frozenLate === [['pending' => 5], ['pending' => 5]] && $mailedTo($nAd2) === ['bleibt']
+    && $rowsWhy($nAd2) === ['bleibt' => '', 'abgemeldet' => 'abgemeldet', 'gesperrt' => 'unzustellbar', 'geloescht' => 'kein Marketing-Datensatz', 'neu-ungefragt' => 'Werbung nicht eingeschaltet'],
+    json_encode([$frozenLate, $mailedTo($nAd2), $rowsWhy($nAd2)], JSON_UNESCAPED_UNICODE));
+check('Q9 … the notice frozen at the same time still reaches the «no» and the never asked, not the blocked address and not the one without a record',
+    $mailedTo($nNotice2) === ['bleibt', 'abgemeldet', 'neu-ungefragt']
+    && $rowsWhy($nNotice2) === ['bleibt' => '', 'abgemeldet' => '', 'gesperrt' => 'unzustellbar', 'geloescht' => 'kein Marketing-Datensatz', 'neu-ungefragt' => ''],
+    json_encode([$mailedTo($nNotice2), $rowsWhy($nNotice2)], JSON_UNESCAPED_UNICODE));
+$gateIn = implode(',', $gateIds);
+foreach ($gateIds as $id) { $db->executeStatement('DELETE FROM mail_outbox WHERE source LIKE ?', ["newsletter:{$id}/%"]); }
+$db->executeStatement("DELETE FROM newsletter_recipient WHERE newsletter_id IN ({$gateIn})");
+$db->executeStatement("DELETE FROM newsletter_exclusion WHERE newsletter_id IN ({$gateIn})");
+$db->executeStatement("DELETE FROM newsletter WHERE id IN ({$gateIn})");
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@tor.example'");
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@tor.example'");
 
 // ── K. close, abort, resume, re-send, block ──────────────────────────────
 
 echo "K. Close, «Versand abbrechen» / «fortsetzen», re-send to a corrected address, «Adresse sperren»\n";
-HarnessSendSource::$candidates = array_map(fn(int $i) => $cand("c{$i}@example.org", "C{$i}"), range(1, 5));
+HarnessSendSource::$candidates = $withYes(array_map(fn(int $i) => $cand("c{$i}@example.org", "C{$i}"), range(1, 5)));
 $nC = $mkNl('Abbruch', 'send', NewsletterView::BASIS_OPT_IN);
 $cId = (int) $nC->getId();
 $sA->send($nC, 'max.muster');
@@ -2413,6 +2600,22 @@ check('K3 … the SAME content goes out as new outbox rows (the cancelled ones s
     $cStates === ['cancelled' => 3, 'sent' => 5] && array_unique(array_column($rowsOf($cId), 'state')) === ['sent'] && $nlRow($cId)['state'] === 'sent'
     && $nlRow($cId)['sent_at'] === $firstSentAt && HarnessEventLog::of($cId) === ['recipients-frozen', 'sent', 'queued'], json_encode([$cStates, HarnessEventLog::of($cId)]));
 $badId = (int) ($rowOf($aId, 'nicht-gueltig')['id'] ?? 0);
+$db->executeStatement("INSERT INTO newsletter_suppression (email, reason, origin, created_at) VALUES ('neu-gesperrt@example.ch', 'undeliverable', 'backend', NOW())");
+$record('neu-gesperrt@example.ch');
+$record('neu-nie@example.ch', NewsletterSubscriber::STATE_NEVER_ASKED);
+$record('neu-nein@example.ch', NewsletterSubscriber::STATE_UNSUBSCRIBED);
+$noGate = [];
+foreach (['neu-ohne', 'neu-nie', 'neu-nein', 'neu-gesperrt'] as $who) {
+    $noGate[$who] = caught(fn() => $sA->resend($entity($aId), $badId, 'max.muster', "{$who}@example.ch"), SendRefused::class)?->getMessage();
+}
+$badNow = $rowOf($aId, 'nicht-gueltig');
+check('K4a a CORRECTED address goes through the gate at the click: without a marketing record, never asked, a «no», undeliverable → refused with the reason, the row as it was (failed, the old address), nothing queued',
+    $noGate === ['neu-ohne' => '«neu-ohne@example.ch» bekommt diesen Newsletter nicht: kein Marketing-Datensatz.', 'neu-nie' => '«neu-nie@example.ch» bekommt diesen Newsletter nicht: Werbung nicht eingeschaltet.',
+        'neu-nein' => '«neu-nein@example.ch» bekommt diesen Newsletter nicht: abgemeldet.', 'neu-gesperrt' => '«neu-gesperrt@example.ch» bekommt diesen Newsletter nicht: unzustellbar.']
+    && ($badNow['state'] ?? '') === 'failed' && (int) ($badNow['id'] ?? 0) === $badId && $nlRow($aId)['state'] === 'sent', json_encode([$noGate, $badNow['state'] ?? null], JSON_UNESCAPED_UNICODE));
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email = 'neu-gesperrt@example.ch'");
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE 'neu-%@example.ch'");
+$record('neu@example.ch');
 $again = $sA->resend($entity($aId), $badId, 'max.muster', 'neu@example.ch');
 $runJob($sA);
 $resent = $db->fetchAssociative('SELECT * FROM mail_outbox WHERE source = ?', ["newsletter:{$aId}/{$badId}/2"]) ?: [];
@@ -2444,7 +2647,7 @@ check('K8 «Adresse sperren» (S3): a new address → `undeliverable` with its o
     && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_suppression WHERE email = 'emil@example.ch'") === 1
     && caught(fn() => $sA->blockAddress('kein mail'), \InvalidArgumentException::class) !== null);
 
-HarnessSendSource::$candidates = array_map(fn(int $i) => $cand("d{$i}@example.org", "D{$i}"), range(1, 4));
+HarnessSendSource::$candidates = $withYes(array_map(fn(int $i) => $cand("d{$i}@example.org", "D{$i}"), range(1, 4)));
 $nD = $mkNl('Abschluss', 'send', NewsletterView::BASIS_OPT_IN);
 $dId = (int) $nD->getId();
 $sA->send($nD, 'max.muster');
@@ -2463,7 +2666,7 @@ check('K10 close() is IDEMPOTENT: a second close changes nothing and tells nothi
     $nlRow($dId)['closed_by'] === 'max.muster' && HarnessEventLog::of($dId) === ['recipients-frozen', 'closed'] && count($outbox($dId)) === 3
     && caught(fn() => $api->close((int) $mkNl('Entwurf', 'send', 'opt_in')->getId(), 'x'), \LogicException::class) !== null
     && caught(fn() => $api->close(999999, 'x'), \OutOfBoundsException::class) !== null);
-HarnessServiceSource::$candidates = [$cand('e1@example.org', 'E1')];
+HarnessServiceSource::$candidates = $withYes([$cand('e1@example.org', 'E1')]);
 $nE = $mkNl('Runde', 'dienst', NewsletterView::BASIS_SERVICE);
 $eId = (int) $nE->getId();
 $sA->send($nE, 'max.muster');
@@ -2483,7 +2686,7 @@ echo "L. The redirect: decided at the click on a non-production door, stamped, a
 $db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = NOW() - INTERVAL 1 DAY, next_attempt_at = NULL WHERE state = 'queued'");
 $staging = new MailDoor('https://newsletter.example', 'next.newsletter.example', false, 'test-inbox@muster.ch');
 $sStage  = $mk(['door' => $staging]);
-HarnessSendSource::$candidates = [$cand('lena@example.ch', 'Lena'), $cand('moritz@example.ch', 'Moritz')];
+HarnessSendSource::$candidates = $withYes([$cand('lena@example.ch', 'Lena'), $cand('moritz@example.ch', 'Moritz')]);
 $nR  = $mkNl('Test-Tür', 'send', NewsletterView::BASIS_OPT_IN);
 $rId = (int) $nR->getId();
 $preR = $sStage->check()->check($nR);
@@ -2544,20 +2747,23 @@ check('M4b draft() with $copyOf = a draft copies that one',
 check('M5 draft() refuses an unknown source and a $copyOf that names no newsletter',
     caught(fn() => $api->draft('gibts-nicht', [], 'x'), \InvalidArgumentException::class) !== null && caught(fn() => $api->draft('param', [], 'x', 999999), \OutOfBoundsException::class) !== null);
 // The Art of a draft from project code (v1.1, the LAST argument): explicit > the copied newsletter's > the source's default.
-$custTpl = $mkNl('Vorlage Kunden', 'send', NewsletterView::BASIS_CUSTOMER);
-$db->update('newsletter', ['is_template' => 1], ['id' => $custTpl->getId()]);
+$custTpl = $mkNl('Vorlage Kunden', 'send', NewsletterView::BASIS_OPT_IN);
+$db->update('newsletter', ['is_template' => 1, 'basis' => 'customer'], ['id' => $custTpl->getId()]);   // written before ADR-063
+$optTpl  = $mkNl('Vorlage Werbung', 'send', NewsletterView::BASIS_OPT_IN);
+$db->update('newsletter', ['is_template' => 1], ['id' => $optTpl->getId()]);
 $bCount    = $countNl();
 $bBad      = caught(fn() => $api->draft('param', [], 'projekt-job', null, '', 'werbung'), \InvalidArgumentException::class);
 $bBadCount = $countNl();
 $bExplicit = $api->draft('param', [], 'projekt-job', null, '', 'customer');
 $bCopied   = $api->draft('param', [], 'projekt-job', (int) $custTpl->getId());
-$bBoth     = $api->draft('param', [], 'projekt-job', (int) $custTpl->getId(), '', 'opt_in');
-check('M5b draft() and the Art (v1.1): the source\'s default without a copy (param is service → «Mitteilung»); an explicit $basis; the copied newsletter\'s Art beats the source\'s default (a customer template onto a service source); an explicit $basis beats the copy; kind derived; an unknown Art refused, nothing stored',
-    $v1->basis === 'service' && $bExplicit->basis === 'customer' && $bExplicit->kind === 'marketing'
-    && $bCopied->basis === 'customer' && $nlRow($bCopied->id)['basis'] === 'customer' && $bBoth->basis === 'opt_in' && $nlRow($bBoth->id)['kind'] === 'marketing'
+$bOpt      = $api->draft('param', [], 'projekt-job', (int) $optTpl->getId());
+$bBoth     = $api->draft('param', [], 'projekt-job', (int) $optTpl->getId(), '', 'service');
+check('M5b draft() and the Art (v1.1): the source\'s default without a copy (param is service → «Mitteilung»); an explicit $basis; the copied newsletter\'s Art beats the source\'s default (an advertising template onto a service source); an explicit $basis beats the copy; kind derived; an unknown Art refused, nothing stored. v1.2: «customer» — asked for or copied from a stored row — is written as opt_in',
+    $v1->basis === 'service' && $bExplicit->basis === 'opt_in' && $bExplicit->kind === 'marketing' && $nlRow($bExplicit->id)['basis'] === 'opt_in'
+    && $bCopied->basis === 'opt_in' && $nlRow($bCopied->id)['basis'] === 'opt_in' && $bOpt->basis === 'opt_in' && $bBoth->basis === 'service' && $nlRow($bBoth->id)['kind'] === 'service'
     && $bBad !== null && $bBad->getMessage() === 'Die Art «werbung» gibt es nicht.' && $bBadCount === $bCount,
     json_encode([$v1->basis, $bExplicit->basis, $bCopied->basis, $bBoth->basis, $bBad?->getMessage()], JSON_UNESCAPED_UNICODE));
-$db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?, ?, ?)', [$bExplicit->id, $bCopied->id, $bBoth->id, (int) $custTpl->getId()]);
+$db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?, ?, ?, ?, ?)', [$bExplicit->id, $bCopied->id, $bOpt->id, $bBoth->id, (int) $custTpl->getId(), (int) $optTpl->getId()]);
 $pNl = $entity($v3->id);
 HarnessParamSource::$checked = [];
 HarnessParamSource::$checkedIds = [];
@@ -2705,6 +2911,7 @@ check('U7 an ANONYMISED row (decision 15) resolves to null — nobody is left to
 
 echo "W. The unsubscribe link: suppression + subscriber state, the event once, test links write nothing (criterion 6)\n";
 $em = DI::getUnifiedEntityManager();
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email IN ('bert@example.ch', 'kaputt@example.ch')");   // this section records them itself
 $em->persist(new NewsletterSubscriber('Bert@Example.ch', 'Bert', 'de', 'Messe 2026', new DateTimeImmutable('-1 year'), 'import', new DateTimeImmutable('-1 year')));
 $em->flush();
 $suppCount = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression');
@@ -2746,7 +2953,7 @@ check('W6 an address already BLOCKED (undeliverable) keeps the wider reason; its
 check('W6a the record keeps where the «no» came from: `refused_source` newsletter:<id> for bert (the second POST changed nothing) and for the blocked address',
     $db->fetchOne("SELECT refused_source FROM newsletter_subscriber WHERE email = 'bert@example.ch'") === "newsletter:{$aId}"
     && $db->fetchOne("SELECT refused_source FROM newsletter_subscriber WHERE email = 'kaputt@example.ch'") === "newsletter:{$aId}");
-HarnessSendSource::$candidates = [$cand('bert@example.ch', 'Bert'), $cand('xaver@example.ch', 'Xaver')];
+HarnessSendSource::$candidates = $withYes([$cand('bert@example.ch', 'Bert'), $cand('xaver@example.ch', 'Xaver')]);
 $nU = $mkNl('Nach der Abmeldung', 'send', NewsletterView::BASIS_OPT_IN);
 $uId = (int) $nU->getId();
 $sA->send($nU, 'max.muster');
@@ -3312,6 +3519,16 @@ $newVia   = static function (array $get, array $change = []) use ($addOpen, $add
     return $newId($res);
 };
 
+// The people of the two fixed lists «liste» and «param» as these screens need them, whatever the sections
+// before made of them: anna, bert and carla said yes, the recipient of «Runde» was never asked.
+$listAnswers = static function () use ($db, $record): void {
+    $db->executeStatement("DELETE FROM newsletter_suppression WHERE email IN ('anna@example.ch', 'bert@example.ch', 'carla@example.ch', 'dora@example.ch', 'runde@example.ch')");
+    $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email IN ('anna@example.ch', 'bert@example.ch', 'carla@example.ch', 'dora@example.ch', 'runde@example.ch')");
+    foreach (['anna', 'bert', 'carla'] as $who) { $record("{$who}@example.ch"); }
+    $record('runde@example.ch', NewsletterSubscriber::STATE_NEVER_ASKED);
+};
+$listAnswers();
+
 // ── new drafts («Weg 1») ──
 $nlBefore = $nlCount();
 [$blankOpen, $blankCtx] = $addOpen(['from' => 'empty', '_origin' => 'region:newsletter-find-list']);
@@ -3321,7 +3538,7 @@ $nlAfterGet = $nlCount();
 [$created, , $createdHost] = $addSave($blankCtx);
 $blankId = $newId($created);
 $blank   = $entity($blankId);
-check('Y3 «Leer» (action cell), «Weg 1» (owner 2026-12-08): the GET opens the UNSAVED window — nothing written, no id; no record mark but its own key `new-<hex>`, the form posts to `add` with its build (no stamp), «Speichern» without data-dirty-submit, Testmail / Senden disabled «Erst nach dem ersten Speichern», no tab «Versand», the region and the editor\'s script keyed on the key; the untouched «Speichern» writes ONE draft of «Abonnenten», «Abonnenten <date>», «… angelegt», the saved window replaces the new one, the list reloads',
+check('Y3 «Leer» (action cell), «Weg 1» (owner 2026-12-08): the GET opens the UNSAVED window — nothing written, no id; no record mark but its own key `new-<hex>`, the form posts to `add` with its build (no stamp), «Speichern» without data-dirty-submit, Testmail / Senden disabled «Erst nach dem ersten Speichern», no tab «Versand», the region and the editor\'s script keyed on the key; the untouched «Speichern» writes ONE draft of «Marketing-Datensätze», «Marketing-Datensätze <date>», «… angelegt», the saved window replaces the new one, the list reloads',
     $nlAfterGet === $nlBefore && $blankCtx['isNew'] === true && $blankCtx['newsletter']->getId() === null && preg_match('/^new-[0-9a-f]{8}$/', $blankKey) === 1
     && str_contains($blankHtml, 'data-window="newsletter-edit" data-nl-window="' . $blankKey . '"') && !str_contains($blankHtml, 'data-window-entity')
     && str_contains($blankHtml, 'action="/backend/newsletter/newsletter/add" id="nl-form-' . $blankKey . '"') && str_contains($blankHtml, 'name="_from" value="empty"') && !str_contains($blankHtml, 'name="stamp"')
@@ -3332,9 +3549,9 @@ check('Y3 «Leer» (action cell), «Weg 1» (owner 2026-12-08): the GET opens th
     && str_contains($blankHtml, 'data-fetch-region-src="/backend/newsletter/newsletter/recipients?new=' . $blankKey . '&amp;from=empty"') && str_contains($blankHtml, 'id="nl-' . $blankKey . '-title"')
     && ($cmd($blankOpen, 'load-script')['scope'] ?? '') === '[data-nl-window="' . $blankKey . '"]'
     && $nlCount() === $nlBefore + 1
-    && $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Abonnenten ' . date('d.m.Y')
+    && $blank->getState() === 'draft' && $blank->getSourceKey() === 'subscribers' && $blank->getTitle() === 'Marketing-Datensätze ' . date('d.m.Y') && $blank->getBasis() === 'opt_in'
     && $acts($created) === ['open-window', 'refresh-region'] && ($cmd($created, 'open-window')['replace'] ?? false) === true && ($cmd($created, 'refresh-region')['name'] ?? '') === 'newsletter-find-list'
-    && in_array(['success', 'Newsletter «Abonnenten ' . date('d.m.Y') . '» angelegt', 'in-place'], $createdHost->messageService->flashes, true),
+    && in_array(['success', 'Newsletter «Marketing-Datensätze ' . date('d.m.Y') . '» angelegt', 'in-place'], $createdHost->messageService->flashes, true),
     json_encode([$nlBefore, $nlAfterGet, $nlCount(), $blankKey, $cmds($created), $createdHost->messageService->flashes], JSON_UNESCAPED_UNICODE));
 [, $twoA] = $addOpen(['from' => 'empty']);
 [, $twoB] = $addOpen(['from' => 'empty']);
@@ -3676,7 +3893,23 @@ check('Y14r exclude-all carries the same marks as the row\'s exclude: a FETCH PO
     && in_array(\Z77\Shared\Attributes\HttpMethod::class . '["POST"]', $attrs('excludeAllAction'), true)
     && !preg_match('/data-check-all-post="[^"]*(?:%40|@|&amp;e=)/', $selHtml),
     json_encode($attrs('excludeAllAction')));
-$db->executeStatement("DELETE FROM newsletter_suppression WHERE email = 'carla@example.ch'");
+$listAnswers();   // carla's «no» had reached her record as well
+
+// «Hinweis» is searchable (owner 2026-12-17): the reason of an excluded row or the empty placeholders of an included one — and «Alle auswählen» then means the rows found.
+$noteRows = static fn(string $html): array => preg_match_all('/aria-label="Senden an ([^"]+)"/', $html, $nm) ? $nm[1] : [];
+$db->executeStatement("UPDATE newsletter_subscriber SET state = 'never_asked' WHERE email = 'carla@example.ch'");
+$noteHtml  = array_map(static fn(string $q): string => $liveHtml(['id' => (string) $lid, 'f_note' => $q]), ['nicht EINGESCHALTET', 'pausiert', '{briefanrede}', 'gibt es nicht']);
+$noteFound = array_map($noteRows, $noteHtml);
+$noteBulk  = $bulk(['id' => (string) $lid, 'f_note' => 'leer'], false);
+$noteExcl  = $exclOf($lid);
+$bulk(['id' => (string) $lid], true);
+check('Y14s the column «Hinweis» is SEARCHABLE (owner 2026-12-17, board B3): a reason in any case («Werbung nicht eingeschaltet» → carla, «pausiert» → dora) and the empty placeholders of an included recipient ({briefanrede} → bert); nothing found = no row; the count line stays the whole list\'s; «Zurücksetzen» appears, «Alle auswählen» carries the search and changes the rows found only',
+    $noteFound === [['carla@example.ch'], ['dora@example.ch'], ['bert@example.ch'], []]
+    && str_contains($noteHtml[0], 'name="f_note"') && str_contains($noteHtml[0], 'Zurücksetzen') && str_contains($noteHtml[0], '2 Empfänger · 2 ausgeschlossen (1 ')
+    && str_contains($noteHtml[0], 'exclude-all?id=' . $lid . '&amp;f_note=nicht')
+    && ($envelope($noteBulk)['status'] ?? '') === 'success' && $noteExcl === ['bert@example.ch'] && $exclOf($lid) === [],
+    json_encode([$noteFound, $noteExcl], JSON_UNESCAPED_UNICODE) . ' ' . mb_substr(strip_tags($noteHtml[0]), 0, 300));
+$listAnswers();
 $db->executeStatement('DELETE FROM newsletter WHERE id = ?', [(int) $frozen->getId()]);   // later sections count the newsletters
 
 // ── F-22: the tab «Empfänger» follows the form — the preview of values NOT saved ──
@@ -3712,7 +3945,7 @@ check('Y14c … a combination the source cannot read: its refusal IN PLACE of th
     $pv2['live']['problems'] === ['Die Gruppe «Gesperrt» bekommt keine Post.'] && $pv2['live']['candidates'] === [] && str_contains($pv2Html, 'data-nl-list-problems') && str_contains($pv2Html, 'Die Gruppe «Gesperrt» bekommt keine Post.')
     && !str_contains($pv2Html, 'be-modal__alert--error') && !str_contains($pv2Html, 'data-nl-count=') && !str_contains($pv2Html, 'be-list__table')
     && str_contains(implode(' ', $pv3['live']['problems']), '«Gruppe» ist keine gültige Auswahl') && $pv3['live']['candidates'] === []
-    && $pv4['live']['problems'] === ['Die Empfängerquelle «gibts-nicht» gibt es nicht.'] && str_contains($pv4Html, '«gibts-nicht» (unbekannt)') && !str_contains($pv4Html, 'name="p['),
+    && $pv4['live']['problems'] === ['Die Empfängerquelle «gibts-nicht» gibt es nicht (mehr).'] && str_contains($pv4Html, '«gibts-nicht» (unbekannt)') && !str_contains($pv4Html, 'name="p['),
     json_encode([$pv2['live']['problems'], $pv3['live']['problems'], $pv4['live']['problems']], JSON_UNESCAPED_UNICODE));
 [$pv5, $pv5Html] = $preview(['id' => (string) $lid, 'source' => 'leer', '_psource' => 'leer']);
 [$pv6, $pv6Html] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'liste', 'p' => ['gruppe' => 'vip', 'nur_aktive' => '1']]);
@@ -3734,15 +3967,15 @@ $stored = ['gruppe' => 'vip', 'nur_aktive' => '1'];
 [$pa3, $pa3Html] = $preview(['id' => (string) $lid, 'source' => 'param', '_psource' => 'liste', 'basis' => 'opt_in', 'p' => $stored]);
 [$pa4, $pa4Html] = $preview(['id' => (string) $lid, 'source' => 'liste', '_psource' => 'liste', 'basis' => 'werbung', 'p' => $stored]);
 [$pa5]           = $preview(['id' => (string) $lid, 'source' => 'liste', '_psource' => 'liste', 'basis' => 'opt_in', 'p' => $stored]);
-check('Y14h the select «Art» BELOW «Quelle» on the tab, always the same three options, part of the follow region: the stored Art shown («Werbung mit Einwilligung» for a marketing source); another Art of the same source = «changed», computed on the detached copy (the list\'s links carry it)',
+check('Y14h the select «Art» BELOW «Quelle» on the tab, always the same TWO options (ADR-063 decision 11 — no «Werbung an Kunden»), part of the follow region: the stored Art shown («Werbung mit Einwilligung» for a marketing source); another Art of the same source = «changed», computed on the detached copy (the list\'s links carry it)',
     $pa5['basis'] === 'opt_in' && $pa5['changed'] === false
-    && preg_match('/name="source".*?<select id="nl-' . $lid . '-basis" name="basis" form="nl-form-' . $lid . '">\s*<option value="opt_in">Werbung mit Einwilligung<\/option>\s*<option value="customer">Werbung an Kunden<\/option>\s*<option value="service" selected>Mitteilung \(keine Werbung\)<\/option>/s', $pa1Html) === 1
+    && preg_match('/name="source".*?<select id="nl-' . $lid . '-basis" name="basis" form="nl-form-' . $lid . '">\s*<option value="opt_in">Werbung mit Einwilligung<\/option>\s*<option value="service" selected>Mitteilung \(keine Werbung\)<\/option>\s*<\/select>/s', $pa1Html) === 1
     && strpos($pa1Html, 'name="basis"') < strpos($pa1Html, 'name="p[gruppe]"')
     && $pa1['basis'] === 'service' && $pa1['changed'] === true && str_contains($pa1Html, '<p class="be-form__hint" data-nl-unsaved>Nicht gespeichert.</p>')
     && str_contains($pa1Html, '&amp;basis=service'),
     json_encode([$pa5['basis'], $pa5['changed'], $pa1['basis'], $pa1['changed']]) . ' ' . mb_substr(strip_tags($pa1Html), 0, 200));
-check('Y14i … the probe GET applies the Art: «Werbung mit Einwilligung» on a service source → «keine Einwilligung», 0 included; a source change with the OLD source\'s fields (`_psource`) resets the Art to the new source\'s default (param → «Mitteilung»); an unknown Art: its refusal in place of the list',
-    $pa2['basis'] === 'opt_in' && $pa2['live']['included'] === 0 && str_contains($pa2Html, 'keine Einwilligung')
+check('Y14i … the probe GET applies the Art: «Werbung mit Einwilligung» on a service source whose recipient was never asked → «Werbung nicht eingeschaltet», 0 included; a source change with the OLD source\'s fields (`_psource`) resets the Art to the new source\'s default (param → «Mitteilung»); an unknown Art: its refusal in place of the list',
+    $pa2['basis'] === 'opt_in' && $pa2['live']['included'] === 0 && str_contains($pa2Html, 'Werbung nicht eingeschaltet')
     && $pa3['basis'] === 'service' && $pa3['live']['included'] === 1
     && in_array('Die Art «werbung» gibt es nicht.', $pa4['live']['problems'], true) && $pa4['live']['candidates'] === [] && str_contains($pa4Html, 'Die Art «werbung» gibt es nicht.')
     && $pa4['basis'] === 'opt_in',
@@ -3797,20 +4030,23 @@ $db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?)', [(int) $f22->
 // The Art through «Speichern» (stage 1): the posted Art counts when the fields were rendered for the chosen source.
 $artW  = $mkNl('Art im Fenster', 'liste', NewsletterView::BASIS_OPT_IN, [['type' => 'heading', 'text' => 'Hallo']]);
 $awId  = (int) $artW->getId();
-[$aw1] = $f22Post($awId, ['source' => 'liste', '_psource' => 'liste', 'basis' => 'customer', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '0']]);
+[$aw1] = $f22Post($awId, ['source' => 'liste', '_psource' => 'liste', 'basis' => 'service', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '0']]);
 $aw1State = $nlState($awId);
 $useRequest(['id' => (string) $awId]);
 $awCopy = $entity($newVia(['from' => 'copy', 'copy' => (string) $awId]));
-[$aw2] = $f22Post($awId, ['source' => 'param', '_psource' => 'liste', 'basis' => 'customer', 'p' => ['gruppe' => 'alle']]);
+[$aw1b] = $f22Post($awId, ['source' => 'liste', '_psource' => 'liste', 'basis' => 'customer', 'p' => ['gruppe' => 'alle', 'nur_aktive' => '0']]);   // a window opened before the update
+$aw1bState = $nlState($awId);
+[$aw2] = $f22Post($awId, ['source' => 'param', '_psource' => 'liste', 'basis' => 'opt_in', 'p' => ['gruppe' => 'alle']]);
 $aw2State = $nlState($awId);
 [$aw3, $aw3Ctx] = $f22Post($awId, ['source' => 'param', '_psource' => 'param', 'basis' => 'werbung', 'p' => ['gruppe' => 'b']]);
 $aw3Html  = $aw3 instanceof \Z77\Core\Http\Response\HtmlResponse ? $render('edit', $aw3Ctx) : '';
 $aw3State = $nlState($awId);
 $artKeys  = ['source_key' => 1, 'source_parameters' => 1, 'kind' => 1, 'basis' => 1];   // the content of that click is saved first (as before)
 [$aw4] = $f22Post($awId, ['source' => 'param', '_psource' => 'param', 'basis' => 'opt_in', 'p' => ['gruppe' => 'b']]);
-check('Y14j «Speichern» stores the Art (basis + the derived kind): the posted Art of the same source; «Kopieren» keeps the original\'s Art; a source change without fitting fields sets the new source\'s default (param → service); an unknown Art is refused — nothing stored, the error in the window; a fitting Art on the stored source again',
-    $acts($aw1) === ['open-window'] && $aw1State['basis'] === 'customer' && $aw1State['kind'] === 'marketing'
-    && $awCopy->getBasis() === 'customer' && $awCopy->getKind() === 'marketing'
+check('Y14j «Speichern» stores the Art (basis + the derived kind): the posted Art of the same source; «Kopieren» keeps the original\'s Art; a source change without fitting fields sets the new source\'s default (param → service); an unknown Art is refused — nothing stored, the error in the window; a fitting Art on the stored source again; «customer» posted by a window opened before the update is stored as opt_in',
+    $acts($aw1) === ['open-window'] && $aw1State['basis'] === 'service' && $aw1State['kind'] === 'service'
+    && $awCopy->getBasis() === 'service' && $awCopy->getKind() === 'service'
+    && $acts($aw1b) === ['open-window'] && $aw1bState['basis'] === 'opt_in' && $aw1bState['kind'] === 'marketing'
     && $acts($aw2) === ['open-window'] && $aw2State['source_key'] === 'param' && $aw2State['basis'] === 'service' && $aw2State['kind'] === 'service'
     && $aw3 instanceof \Z77\Core\Http\Response\HtmlResponse && array_intersect_key($aw3State, $artKeys) === array_intersect_key($aw2State, $artKeys) && str_contains($aw3Html, 'Die Art «werbung» gibt es nicht.')
     && $acts($aw4) === ['open-window'] && $entity($awId)->getBasis() === 'opt_in' && $entity($awId)->getKind() === 'marketing'
@@ -3819,10 +4055,11 @@ check('Y14j «Speichern» stores the Art (basis + the derived kind): the posted 
 $db->executeStatement('DELETE FROM newsletter WHERE id IN (?, ?)', [$awId, (int) $awCopy->getId()]);
 $editHelp = (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php');
 $artHelp  = preg_match('~<section data-help-field="basis">(.*?)</section>~s', $editHelp, $hm) === 1 ? $hm[1] : '';
-check('Y14k the explanation is the HELP\'s (one field section «Art», backend-screen.md — no hint text on the screen): the three Arten, «Quelle … wen, Art … was», the two reasons, who is a customer (Rolle «Debitor»), the safe-side start, what an unsubscribe does and that it is final, the operator\'s judgement (R4)',
-    $artHelp !== '' && str_contains($artHelp, 'Werbung mit Einwilligung') && str_contains($artHelp, 'Werbung an Kunden') && str_contains($artHelp, 'Mitteilung (keine Werbung)')
-    && str_contains($artHelp, '<strong>wen</strong>') && str_contains($artHelp, '<strong>was</strong>') && str_contains($artHelp, '«keine Einwilligung»') && str_contains($artHelp, '«keine Kundenbeziehung»')
-    && str_contains($artHelp, 'Rolle «Debitor»') && str_contains($artHelp, 'sichere Seite') && str_contains($artHelp, 'Mitteilungen bekommt er weiter') && str_contains($artHelp, 'entscheidet der Absender')
+check('Y14k the explanation is the HELP\'s (one field section «Art», backend-screen.md — no hint text on the screen): the two Arten and whom each reaches, who gets neither, every reason under «Hinweis», the safe-side start, that an answer during the send counts, the operator\'s judgement (R4), what became of «Werbung an Kunden»',
+    $artHelp !== '' && substr_count($artHelp, '<li>') === 2 && str_contains($artHelp, '<li><strong>Werbung mit Einwilligung</strong>') && str_contains($artHelp, '<li><strong>Mitteilung (keine Werbung)</strong>')
+    && array_filter([Exclusions::NOT_ASKED, Exclusions::UNSUBSCRIBED, Exclusions::UNDELIVERABLE, Exclusions::NO_RECORD, Exclusions::MANUAL], static fn(string $r): bool => !str_contains($artHelp, "«{$r}»")) === []
+    && str_contains($artHelp, 'Auch Kunden bekommen Werbung nur mit einem Ja') && str_contains($artHelp, 'sicheren Seite') && str_contains($artHelp, 'während der Newsletter hinausgeht') && str_contains($artHelp, 'entscheidet der Absender')
+    && str_contains($artHelp, '«Werbung an Kunden» gibt es nicht mehr')
     && !str_contains($pa1Html, 'Einwilligung</p>') && !preg_match('/be-form__hint[^>]*>[^<]*(Werbung|Einwilligung)/', $pa1Html));
 
 // ── the send dialog ──
@@ -3978,7 +4215,16 @@ $host = $nlHost();
 $host->resendToAction();
 $resendForm = $render('resendTo', $host->context);
 $useRequest(['id' => (string) $lid], ['r' => (string) $abortedRow, 'to' => 'anna.privat@example.org', '_origin' => 'window:4']);
+$host = $nlHost();
+$noRecordTo   = $host->resendToAction();
+$noRecordHtml = $render('resendTo', $host->context);
+$noRecordRow  = $db->fetchOne('SELECT state FROM newsletter_recipient WHERE id = ?', [$abortedRow]);
+$record('anna.privat@example.org');
+$useRequest(['id' => (string) $lid], ['r' => (string) $abortedRow, 'to' => 'anna.privat@example.org', '_origin' => 'window:4']);
 $resent = $nlHost()->resendToAction();
+check('Y22a … an address without a marketing record: the window again, what was typed kept, the reason in it; the row stays failed',
+    $noRecordTo instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($noRecordHtml, '«anna.privat@example.org» bekommt diesen Newsletter nicht: kein Marketing-Datensatz.')
+    && str_contains($noRecordHtml, 'value="anna.privat@example.org"') && $noRecordRow === 'failed', mb_substr(strip_tags($noRecordHtml), 0, 300));
 check('Y22 the ⋮ of a failed recipient (Erneut senden, An andere Adresse senden …, Adresse sperren); «An andere Adresse senden …»: the field «an» prefilled — sent: the row\'s address replaced, pending again',
     str_contains($rMenu, 'Erneut senden') && str_contains($rMenu, 'resend-to?id=' . $lid . '&amp;r=' . $abortedRow) && str_contains($rMenu, 'Adresse sperren')
     && str_contains($resendForm, 'name="to" value="') && $acts($resent) === ['close-window', 'refresh-window', 'refresh-region']
@@ -4137,7 +4383,7 @@ check('Y30 the dashboard (ADR-052): «Newsletter-Versand läuft nicht» (urgent)
     && in_array('Newsletter mit fehlgeschlagenen Empfängern', $labels($withProblem), true) === ((int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient r JOIN newsletter n ON n.id = r.newsletter_id WHERE r.state = 'failed' AND n.state = 'sent' AND n.closed_at IS NULL AND r.reason NOT IN (?, ?)", [NewsletterSending::ABORTED, NewsletterSending::CLOSED]) > 0),
     json_encode($labels($withProblem), JSON_UNESCAPED_UNICODE));
 
-// ── O. the source «Kontakte» ─────────────────────────────────────────────
+// ── O. the one list and its filters ──────────────────────────────────────
 
 /** A role a project registers that can list its holders — one query on the EM's connection (a harness table). */
 abstract class HarnessListedRole implements \Z77\Module\Contact\Roles\ContactRoleInterface, \Z77\Module\Contact\Roles\ListsContacts
@@ -4155,7 +4401,7 @@ abstract class HarnessListedRole implements \Z77\Module\Contact\Roles\ContactRol
     public function switchOff(\Z77\Module\Contact\Entities\Contact $contact): void { throw new \LogicException('not asked by the newsletter'); }
 }
 
-/** Holding it is a customer relationship (like «Debitor», «Kreditor»). */
+/** Holding it is a customer relationship (like «Debitor», «Kreditor») — nothing in the newsletter asks that any more. */
 final class HarnessCustomerRole extends HarnessListedRole
 {
     protected function code(): string { return 'kunde'; }
@@ -4205,7 +4451,7 @@ final class HarnessUnavailableNeedsArgs implements RecipientSource, OptionalSour
     public function recipients(array $parameters): iterable { return []; }
 }
 
-echo "\nO. The source «Kontakte» (newsletter-sources-bauplan stage 3): OptionalSource, Rolle, the address chain, the basis, R5, the query count; Gruppe (K8)\n";
+echo "\nO. The one list «Marketing-Datensätze» with module-contact: the filters Rolle and Gruppe, the record's values, the gate behind them, the cost; what became of the sources «Kontakte» and «Members»\n";
 HarnessOptionalSource::$available = false;
 $skipped = new RecipientSources(['optional' => HarnessOptionalSource::class, 'broken' => HarnessUnavailableNeedsArgs::class]);
 HarnessOptionalSource::$available = true;
@@ -4233,6 +4479,7 @@ $write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
 $write('project/shop/src/App/Config/contactRolesConfig.inc.php', "<?php return ['kunde' => \\HarnessCustomerRole::class, 'interessent' => \\HarnessProspectRole::class, 'notiz' => \\HarnessPlainRole::class];");
 $rm($base . '/var/cache');
 $em = $wireDi();
+DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-session'; } }, true);
 [$oCode, $oOut] = $run(['command' => 'migrate']);
 $db->executeStatement('CREATE TABLE harness_role_holder (contact_id INT NOT NULL, role VARCHAR(16) NOT NULL)');
 
@@ -4274,93 +4521,72 @@ $o['emil'] = $oContact(['first_name' => 'Emil', 'last_name' => 'Egli']);
 // Fritz: INACTIVE — never, though with consent and a customer.
 $o['fritz'] = $oContact(['first_name' => 'Fritz', 'last_name' => 'Frei', 'email' => 'fritz@kontakt.example', 'active' => 0, 'newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
 $oHold($o['fritz'], 'kunde');
-// R5 — one address, three contacts: Gamma GmbH (customer), Hans (consent, a higher id: the strongest basis wins), Ida (none).
+// One address, three contacts: Gamma GmbH (customer), Hans (a consent recorded on the contact), Ida (none).
 $o['gamma'] = $oContact(['kind' => 'organisation', 'company' => 'Gamma GmbH', 'email' => 'team@gamma.example']);
 $oHold($o['gamma'], 'kunde');
 $o['hans'] = $oContact(['first_name' => 'Hans', 'last_name' => 'Huber', 'email' => 'Team@Gamma.example', 'newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
 $o['ida']  = $oContact(['first_name' => 'Ida', 'last_name' => 'Imhof', 'email' => 'team@gamma.example']);
-// R5 with equal bases: the lower id wins.
+// One address, two contacts.
 $o['jo']  = $oContact(['first_name' => 'Jo', 'last_name' => 'Jost', 'email' => 'same@kontakt.example']);
 $o['kim'] = $oContact(['first_name' => 'Kim', 'last_name' => 'Keller', 'email' => 'same@kontakt.example']);
 // Lutz AG: no person name, no address → the company is the name.
 $o['lutz'] = $oContact(['kind' => 'organisation', 'company' => 'Lutz AG', 'email' => 'info@lutz.example']);
 
+// Every active contact has its record (section MR proves how): the list is computed from the records alone.
+MarketingRecords::create()->reconcile();
+// Fritz said yes before he became inactive; somebody who never was a contact is there too (the harness's own people).
+$record('fritz@kontakt.example');
+// In record order: the reconciliation writes its new records by e-mail, Fritz came after it.
+$oMail = ['anna' => 'anna-news@kontakt.example', 'carl' => 'carl@kontakt.example', 'dora' => 'dora@kontakt.example', 'beta' => 'info@beta.example', 'lutz' => 'info@lutz.example',
+    'jo' => 'same@kontakt.example', 'gamma' => 'team@gamma.example', 'fritz' => 'fritz@kontakt.example'];
+/** The addresses of $who, in record order. */
+$oMails = static fn(string ...$who): array => array_values(array_intersect_key($oMail, array_flip($who)));
+
 $oSources = RecipientSources::fromModules(DI::getModuleManager());
-$oSource  = $oSources->has('contacts') ? $oSources->get('contacts') : null;
-$oParams  = $oSource?->parameters() ?? [];
-check('O2 with module-contact registered: `contacts` = «Kontakte» after `subscribers`, marketing (a new draft starts «Werbung mit Einwilligung»), placeholders vorname / briefanrede; a required select «Rolle»: «Alle Kontakte» (default) + every role that lists its holders («Notiz» cannot — not offered); after it the required select «Gruppe», present with an EMPTY tree (only «Alle Gruppen», the default — K8)' . ($oCode !== 0 ? " — migrate exit {$oCode}: " . trim($oOut) : ''),
-    $oCode === 0 && ContactSource::available() && $oSource instanceof ContactSource && array_slice($oSources->keys(), 0, 2) === ['subscribers', 'contacts']
-    && $oSource->label() === 'Kontakte' && $oSource->kind() === RecipientSource::MARKETING && array_keys($oSource->placeholders()) === ['vorname', 'briefanrede']
-    && count($oParams) === 2 && $oParams[0]['key'] === 'role' && $oParams[0]['kind'] === 'select' && $oParams[0]['label'] === 'Rolle' && !empty($oParams[0]['required'])
-    && $oParams[0]['default'] === 'all' && $oParams[0]['options'] === ['all' => 'Alle Kontakte', 'kunde' => 'Kunde', 'interessent' => 'Interessent']
-    && $oParams[1]['key'] === ContactSource::GROUP && $oParams[1]['kind'] === 'select' && $oParams[1]['label'] === 'Gruppe' && !empty($oParams[1]['required'])
-    && $oParams[1]['default'] === 'all' && $oParams[1]['options'] === ['all' => 'Alle Gruppen'],
+$oSource  = $oSources->get('subscribers');
+$oParams  = $oSource->parameters();
+check('O2 with module-contact registered the ONE built-in list has two filters (owner Q1), both required selects at rest on «Alle»: «Rolle» with every role that lists its holders («Notiz» cannot — not offered), then «Gruppe», present with an EMPTY tree; no source «Kontakte» beside it' . ($oCode !== 0 ? " — migrate exit {$oCode}: " . trim($oOut) : ''),
+    $oCode === 0 && ContactAddresses::available() && $oSource instanceof SubscriberSource && !$oSources->has('contacts') && !$oSources->has('members')
+    && $oSource->label() === 'Marketing-Datensätze' && $oSource->kind() === RecipientSource::MARKETING && array_keys($oSource->placeholders()) === ['vorname', 'briefanrede']
+    && count($oParams) === 2 && $oParams[0]['key'] === ContactAddresses::ROLE && $oParams[0]['kind'] === 'select' && $oParams[0]['label'] === 'Rolle' && !empty($oParams[0]['required'])
+    && $oParams[0]['default'] === 'all' && $oParams[0]['options'] === ['all' => 'Alle', 'kunde' => 'Kunde', 'interessent' => 'Interessent']
+    && $oParams[1]['key'] === ContactAddresses::GROUP && $oParams[1]['kind'] === 'select' && $oParams[1]['label'] === 'Gruppe' && !empty($oParams[1]['required'])
+    && $oParams[1]['default'] === 'all' && $oParams[1]['options'] === ['all' => 'Alle'],
     json_encode([$oCode, $oSources->keys(), $oParams], JSON_UNESCAPED_UNICODE));
 
 $oConn     = (fn() => $this->connection())->call(DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Contact\Entities\Contact::class));
 $oQuestion = static fn(): int => (int) $oConn->fetchNumeric("SHOW SESSION STATUS LIKE 'Questions'")[1];
-/** The candidates for $role and how many statements the source sent (the second SHOW counts itself once). */
-$oList = static function (string $role) use ($oSource, $oQuestion): array {
-    $start = $oQuestion();
-    $list  = $oSource !== null ? iterator_to_array($oSource->recipients(['role' => $role]), false) : [];
+/** The list as a new request computes it (role and tree are read once per instance), and the statements the source sent (the second SHOW counts itself once). */
+$oList = static function (string $role = 'all', string $group = 'all') use ($oQuestion): array {
+    $source = RecipientSources::fromModules(DI::getModuleManager())->get('subscribers');
+    $start  = $oQuestion();
+    $list   = iterator_to_array($source->recipients([ContactAddresses::ROLE => $role, ContactAddresses::GROUP => $group]), false);
     return [$list, $oQuestion() - $start - 1];
 };
-$oRef    = static fn(string $who): string => 'contact:' . $o[$who];
-$oRefs   = static fn(array $list): array => array_map(static fn(RecipientCandidate $c): string => $c->reference, $list);
-$oShow   = static fn(array $list): string => json_encode(array_map(static fn(RecipientCandidate $c): array => [$c->reference, $c->email, $c->name, $c->language, $c->values, $c->excludedReason, $c->basis], $list), JSON_UNESCAPED_UNICODE);
-[$oAll, $oAllQ] = $oList('all');
-$oBy = array_column(array_map(static fn(RecipientCandidate $c): array => ['ref' => $c->reference, 'c' => $c], $oAll), 'c', 'ref');
-$oIs = static fn(string $who, string $email, string $name, string $language, array $values, ?string $excluded, string $basis): bool => isset($oBy[$oRef($who)])
-    && $oBy[$oRef($who)]->email === $email && $oBy[$oRef($who)]->name === $name && $oBy[$oRef($who)]->language === $language
-    && $oBy[$oRef($who)]->values === $values && $oBy[$oRef($who)]->excludedReason === $excluded && $oBy[$oRef($who)]->basis === $basis;
-
-check('O3 «Alle Kontakte»: every ACTIVE contact once, in id order, reference contact:<id> — the inactive Fritz never; one mail per address (R5): Gamma / Hans / Ida → Hans, Jo / Kim → Jo',
-    $oRefs($oAll) === array_map($oRef, ['anna', 'beta', 'carl', 'dora', 'emil', 'hans', 'jo', 'lutz']), $oShow($oAll));
-check('O4 the address chain: the first «Newsletter» link with an e-mail (before an earlier main link); a «Newsletter» link without e-mail → the main one; no address → contact.email; a main address without e-mail → contact.email',
-    ($oBy[$oRef('anna')] ?? null)?->email === 'anna-news@kontakt.example' && ($oBy[$oRef('beta')] ?? null)?->email === 'info@beta.example'
-    && ($oBy[$oRef('carl')] ?? null)?->email === 'carl@kontakt.example' && ($oBy[$oRef('dora')] ?? null)?->email === 'dora@kontakt.example', $oShow($oAll));
-check('O5 the values: {name} from the chosen address, else the person, else the company; {vorname} the address\'s, else the contact\'s; {briefanrede} the address\'s own, else LetterSalutation in the contact\'s language (fr: «Bonjour»), with contact.email the main address greets («Guten Tag Frau Dr. Dubach»), without any «Guten Tag»',
-    $oIs('anna', 'anna-news@kontakt.example', 'Anna Aebi', 'de', ['vorname' => 'Anna', 'briefanrede' => 'Liebe Anna'], null, RecipientCandidate::BASIS_OPT_IN)
-    && $oIs('beta', 'info@beta.example', 'Bruno Berger', 'fr', ['vorname' => 'Bruno', 'briefanrede' => 'Bonjour'], null, RecipientCandidate::BASIS_CUSTOMER)
-    && $oIs('carl', 'carl@kontakt.example', 'Carl Christen', 'de', ['vorname' => 'Carl', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE)
-    && $oIs('dora', 'dora@kontakt.example', 'Dora Dubach', 'de', ['vorname' => 'Dora', 'briefanrede' => 'Guten Tag Frau Dr. Dubach'], null, RecipientCandidate::BASIS_CUSTOMER)
-    && $oIs('lutz', 'info@lutz.example', 'Lutz AG', 'de', ['vorname' => '', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE), $oShow($oAll));
-check('O6 no e-mail at all: the contact stays in the list, excluded «keine E-Mail-Adresse»; the three bases: consent → opt_in (Anna, Hans), a customer role → customer (Beta, Dora), else none (Carl — a prospect role proves nothing, Jo)',
-    $oIs('emil', '', 'Emil Egli', 'de', ['vorname' => 'Emil', 'briefanrede' => 'Guten Tag'], ContactSource::NO_EMAIL, RecipientCandidate::BASIS_NONE)
-    && $oIs('hans', 'Team@Gamma.example', 'Hans Huber', 'de', ['vorname' => 'Hans', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_OPT_IN)
-    && ($oBy[$oRef('jo')] ?? null)?->basis === RecipientCandidate::BASIS_NONE && ContactSource::NO_EMAIL === 'keine E-Mail-Adresse', $oShow($oAll));
-[$oKunde, $oKundeQ] = $oList('kunde');
+$oTo   = static fn(array $list): array => array_map(static fn(RecipientCandidate $c): string => $c->email, $list);
+$oShow = static fn(array $list): string => json_encode(array_map(static fn(RecipientCandidate $c): array => [$c->email, $c->name, $c->language, $c->values], $list), JSON_UNESCAPED_UNICODE);
+[$oAll, $oAllQ] = $oList();
+$oBy = array_column(array_map(static fn(RecipientCandidate $c): array => ['to' => $c->email, 'c' => $c], $oAll), 'c', 'to');
+check('O3 «Alle»: EVERY marketing record once, in record order — also those no contact has (a yes outlives its contact, owner Q6): the people of the sections before, the inactive Fritz; one per address (Gamma / Hans / Ida, Jo / Kim); Emil without an address has no record',
+    $oTo($oAll) === $db->fetchFirstColumn('SELECT email FROM newsletter_subscriber ORDER BY id') && isset($oBy['anna@example.ch'], $oBy['fritz@kontakt.example'])
+    && array_values(array_intersect($oTo($oAll), $oMail)) === $oMails('anna', 'beta', 'carl', 'dora', 'gamma', 'jo', 'lutz', 'fritz'), $oShow($oAll));
+$oIs = static fn(string $who, string $name, string $language, array $values): bool => isset($oBy[$oMail[$who]]) && $oBy[$oMail[$who]]->name === $name && $oBy[$oMail[$who]]->language === $language
+    && $oBy[$oMail[$who]]->values === $values && $oBy[$oMail[$who]]->reference === '' && $oBy[$oMail[$who]]->excludedReason === null && $oBy[$oMail[$who]]->basis === null;
+check('O4 name, language and values are the RECORD\'s: {vorname} its first name (empty for a company), {briefanrede} its own, else the greeting of its language (fr: «Bonjour») — never empty; reference \'\'; the source claims nothing about a consent',
+    $oIs('anna', 'Anna Aebi', 'de', ['vorname' => 'Anna', 'briefanrede' => 'Liebe Anna']) && $oIs('beta', 'Bruno Berger', 'fr', ['vorname' => 'Bruno', 'briefanrede' => 'Bonjour'])
+    && $oIs('dora', 'Dora Dubach', 'de', ['vorname' => 'Dora', 'briefanrede' => 'Guten Tag Frau Dr. Dubach']) && $oIs('lutz', 'Lutz AG', 'de', ['vorname' => '', 'briefanrede' => 'Guten Tag']), $oShow($oAll));
+[$oKunde, $oKundeQ]       = $oList('kunde');
 [$oProspect, $oProspectQ] = $oList('interessent');
-$oKundeBy = array_column(array_map(static fn(RecipientCandidate $c): array => ['ref' => $c->reference, 'c' => $c], $oKunde), 'c', 'ref');
-$oProspectBases = array_map(static fn(RecipientCandidate $c): string => (string) $c->basis, $oProspect);
-check('O7 the role filter: «Kunde» = its ACTIVE holders (Fritz inactive) — Gamma now alone at its address (R5 within the list); «Interessent» = Carl and Dora, Dora still `customer` (the basis does not follow the filter)',
-    $oRefs($oKunde) === array_map($oRef, ['beta', 'dora', 'gamma']) && ($oKundeBy[$oRef('gamma')]->email ?? '') === 'team@gamma.example'
-    && ($oKundeBy[$oRef('gamma')]->basis ?? '') === RecipientCandidate::BASIS_CUSTOMER
-    && $oRefs($oProspect) === array_map($oRef, ['carl', 'dora']) && $oProspectBases === [RecipientCandidate::BASIS_NONE, RecipientCandidate::BASIS_CUSTOMER],
-    $oShow($oKunde) . ' / ' . $oShow($oProspect));
-check('O8 the cost: 2 queries + one per role asked — «Alle Kontakte» 3 (the prospect role proves nothing and is not the filter: not asked), «Kunde» 3, «Interessent» 4; never per contact',
-    $oAllQ === 3 && $oKundeQ === 3 && $oProspectQ === 4, json_encode([$oAllQ, $oKundeQ, $oProspectQ]));
+check('O5 the filter «Rolle»: the records whose address is the MARKETING address of an active holder — «Kunde» = Beta (its main address), Dora and the shared address of Gamma, not the inactive Fritz although he said yes; «Interessent» = Carl and Dora; nobody without a contact',
+    $oTo($oKunde) === $oMails('beta', 'dora', 'gamma') && $oTo($oProspect) === $oMails('carl', 'dora'), $oShow($oKunde) . ' / ' . $oShow($oProspect));
+check('O6 the cost: ONE query without a filter; with a role 4 (its holders, the contacts, their addresses, the records) — never per contact',
+    $oAllQ === 1 && $oKundeQ === 4 && $oProspectQ === 4, json_encode([$oAllQ, $oKundeQ, $oProspectQ]));
 $oGone = caught(fn() => $oList('weg'), \RuntimeException::class);
-check('O9 a stored role that is not registered (any more) is refused with its name — «Empfängerliste konnte nicht berechnet werden: …» on the screen',
-    $oGone !== null && str_contains($oGone->getMessage(), '«weg»'));
-$oNl   = new Newsletter('Kontakte', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
-$oLive = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))->candidates($oNl);
-$oWhy  = array_combine($oRefs($oLive), array_map(static fn(RecipientCandidate $c): ?string => $c->excludedReason, $oLive));
-check('O10 through the live list, «Werbung an Kunden» with the stored default «Alle Kontakte»: consent and customers included, the others «keine Kundenbeziehung», the source\'s own «keine E-Mail-Adresse» first (R2)',
-    $oWhy === [$oRef('anna') => null, $oRef('beta') => null, $oRef('carl') => Exclusions::NO_CUSTOMER, $oRef('dora') => null, $oRef('emil') => ContactSource::NO_EMAIL,
-        $oRef('hans') => null, $oRef('jo') => Exclusions::NO_CUSTOMER, $oRef('lutz') => Exclusions::NO_CUSTOMER],
-    json_encode($oWhy, JSON_UNESCAPED_UNICODE));
-$oHelp     = (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php');
-$oSrcHelp  = preg_match('~<section data-help-field="source">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
-$oRoleHelp = preg_match('~<section data-help-field="p-role">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
-$oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php')
-    . (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/AddressTypeController/list.help.tpl.php');
-check('O11 the help: «Quelle» names «Kontakte» with the address chain, «keine E-Mail-Adresse» and one mail per address; a section «Rolle» for the parameter field (`p-role`); module-contact\'s two helps no longer say the newsletter is not available',
-    str_contains($oSrcHelp, '<strong>Kontakte</strong>') && str_contains($oSrcHelp, 'sonst an die Hauptadresse') && str_contains($oSrcHelp, '«keine E-Mail-Adresse»') && str_contains($oSrcHelp, 'nur eine Mail')
-    && str_contains($oRoleHelp, 'Alle Kontakte') && !str_contains($oContactHelp, 'Noch nicht verfügbar:</strong> der Newsletter'));
+check('O7 a stored role that is not registered (any more) is refused with its name — never widened to «Alle»; problems() says the same',
+    $oGone !== null && str_contains($oGone->getMessage(), '«weg»') && $oSource->problems([ContactAddresses::ROLE => 'weg'], null) === [$oGone->getMessage()], (string) $oGone?->getMessage());
 
-// K8 — the parameter «Gruppe» (contact-groups-bauplan §7 / stage 2). The tree, through module-contact's
-// one write path: Kunden › Schweiz › Deutsch, and Lieferanten; the memberships as rows of the link table.
+// «Gruppe» (contact-groups-bauplan §7). The tree, through module-contact's one write path:
+// Kunden › Schweiz › Deutsch, and Lieferanten; the memberships as rows of the link table.
 $oGroups = new \Z77\Module\Contact\Services\ContactGroupService(DI::getUnifiedEntityManager());
 $oG = [];
 $oG['kunden']      = (int) $oGroups->create(new \Z77\Module\Contact\Services\ContactGroupDraft('Kunden'))->getId();
@@ -4371,135 +4597,150 @@ $oMember = static fn(string $who, string $group) => $db->insert('contact_group_m
 $oMember('anna', 'kunden');                 // Anna in Kunden AND in Kunden › Schweiz › Deutsch — once
 $oMember('beta', 'kunden');
 $oMember('dora', 'schweiz');
-$oMember('gamma', 'schweiz');               // Gamma's address is Hans's too — Hans is in no group
+$oMember('gamma', 'schweiz');               // Gamma's address is Ida's and Hans's too
 $oMember('carl', 'deutsch');
 $oMember('anna', 'deutsch');
 $oMember('lutz', 'lieferanten');
+$oMember('ida', 'lieferanten');             // the shared address again, another contact
 $oMember('fritz', 'lieferanten');           // inactive — never
-/** A source as a new request builds it (the tree is read once per instance), its candidates for role + group and the statements sent. */
-$oGroupList = static function (string $role, string $group) use ($oQuestion): array {
-    $source = RecipientSources::fromModules(DI::getModuleManager())->get('contacts');
-    $start  = $oQuestion();
-    $list   = iterator_to_array($source->recipients(['role' => $role, ContactSource::GROUP => $group]), false);
-    return [$list, $oQuestion() - $start - 1];
-};
-$oGroupParams = RecipientSources::fromModules(DI::getModuleManager())->get('contacts')->parameters();
-check('O12 «Gruppe» lists every group by its PATH in tree order (roots by sort key, each followed by its subtree), «Alle Gruppen» first and the default; the keys are the group ids',
-    ($oGroupParams[1]['options'] ?? null) === ['all' => 'Alle Gruppen', $oG['kunden'] => 'Kunden', $oG['schweiz'] => 'Kunden › Schweiz',
+$oGroupParams = RecipientSources::fromModules(DI::getModuleManager())->get('subscribers')->parameters();
+check('O12 «Gruppe» lists every group by its PATH in tree order (roots by sort key, each followed by its subtree), «Alle» first and the default; the keys are the group ids',
+    ($oGroupParams[1]['options'] ?? null) === ['all' => 'Alle', $oG['kunden'] => 'Kunden', $oG['schweiz'] => 'Kunden › Schweiz',
         $oG['deutsch'] => 'Kunden › Schweiz › Deutsch', $oG['lieferanten'] => 'Lieferanten'] && ($oGroupParams[1]['default'] ?? null) === 'all',
     json_encode($oGroupParams[1] ?? null, JSON_UNESCAPED_UNICODE));
-[$oKunden, $oKundenQ] = $oGroupList('all', (string) $oG['kunden']);
-[$oSchweiz]           = $oGroupList('all', (string) $oG['schweiz']);
-[$oDeutsch]           = $oGroupList('all', (string) $oG['deutsch']);
-[$oLief]              = $oGroupList('all', (string) $oG['lieferanten']);
-[$oNoGroup, $oNoGroupQ] = $oGroupList('all', 'all');
-check('O13 a group includes its sub-groups, a contact in two of them once: Kunden = Anna, Beta, Carl, Dora, Gamma (Gamma alone at its address now — R5 within the list); Schweiz = Anna (via Deutsch), Carl, Dora, Gamma; Deutsch = Anna, Carl; Lieferanten = Lutz (Fritz inactive); «Alle Gruppen» = the list of O3',
-    $oRefs($oKunden) === array_map($oRef, ['anna', 'beta', 'carl', 'dora', 'gamma']) && $oRefs($oSchweiz) === array_map($oRef, ['anna', 'carl', 'dora', 'gamma'])
-    && $oRefs($oDeutsch) === array_map($oRef, ['anna', 'carl']) && $oRefs($oLief) === array_map($oRef, ['lutz']) && $oRefs($oNoGroup) === $oRefs($oAll),
+[$oKunden, $oKundenQ] = $oList('all', (string) $oG['kunden']);
+[$oSchweiz]           = $oList('all', (string) $oG['schweiz']);
+[$oDeutsch]           = $oList('all', (string) $oG['deutsch']);
+[$oLief]              = $oList('all', (string) $oG['lieferanten']);
+check('O13 a group includes its sub-groups, a contact in two of them once: Kunden = Anna, Beta, Carl, Dora, Gamma; Schweiz = Anna (via Deutsch), Carl, Dora, Gamma; Deutsch = Anna, Carl; Lieferanten = the shared address (through Ida) and Lutz, not the inactive Fritz',
+    $oTo($oKunden) === $oMails('anna', 'beta', 'carl', 'dora', 'gamma') && $oTo($oSchweiz) === $oMails('anna', 'carl', 'dora', 'gamma')
+    && $oTo($oDeutsch) === $oMails('anna', 'carl') && $oTo($oLief) === $oMails('gamma', 'lutz'),
     $oShow($oKunden) . ' / ' . $oShow($oSchweiz) . ' / ' . $oShow($oDeutsch) . ' / ' . $oShow($oLief));
-[$oKundeKunden]       = $oGroupList('kunde', (string) $oG['kunden']);
-[$oKundeDeutsch]      = $oGroupList('kunde', (string) $oG['deutsch']);
-[$oProspectSchweiz]   = $oGroupList('interessent', (string) $oG['schweiz']);
-check('O14 group AND role: «Kunde» + Kunden = Beta, Dora, Gamma; «Kunde» + Deutsch = nobody (Anna and Carl hold no customer role); «Interessent» + Schweiz = Carl, Dora',
-    $oRefs($oKundeKunden) === array_map($oRef, ['beta', 'dora', 'gamma']) && $oRefs($oKundeDeutsch) === []
-    && $oRefs($oProspectSchweiz) === array_map($oRef, ['carl', 'dora']),
-    $oShow($oKundeKunden) . ' / ' . $oShow($oKundeDeutsch) . ' / ' . $oShow($oProspectSchweiz));
-check('O15 the cost of a group: +2 queries (the tree, its members) — «Alle Kontakte» + Kunden 5; «Alle Gruppen» still 3',
-    $oKundenQ === 5 && $oNoGroupQ === 3, json_encode([$oKundenQ, $oNoGroupQ]));
-$oOld = new Newsletter('Alt', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
-$oOld->setSourceParameters(['role' => 'kunde'], 'max.muster', new DateTimeImmutable());   // saved before K8: no `group`
+[$oKundeKunden]     = $oList('kunde', (string) $oG['kunden']);
+[$oKundeDeutsch]    = $oList('kunde', (string) $oG['deutsch']);
+[$oKundeLief]       = $oList('kunde', (string) $oG['lieferanten']);
+[$oProspectSchweiz] = $oList('interessent', (string) $oG['schweiz']);
+check('O14 group AND role, on ONE contact: «Kunde» + Kunden = Beta, Dora, Gamma; «Kunde» + Deutsch = nobody; «Kunde» + Lieferanten = nobody — the shared address holds the role through Gamma and the group through Ida; «Interessent» + Schweiz = Carl, Dora',
+    $oTo($oKundeKunden) === $oMails('beta', 'dora', 'gamma') && $oTo($oKundeDeutsch) === [] && $oTo($oKundeLief) === [] && $oTo($oProspectSchweiz) === $oMails('carl', 'dora'),
+    $oShow($oKundeKunden) . ' / ' . $oShow($oKundeDeutsch) . ' / ' . $oShow($oKundeLief) . ' / ' . $oShow($oProspectSchweiz));
+check('O15 the cost of a group: 5 (the tree, its members, the contacts, their addresses, the records)', $oKundenQ === 5, json_encode($oKundenQ));
+
+// A role is no consent. Dora says yes, Carl no; Beta was never asked; Hans's consent on the contact was carried over (MR18).
+MarketingRecords::create()->recordConsent($oMail['dora'], '', '', 'Messe', new DateTimeImmutable(), 'max.muster', new DateTimeImmutable());
+MarketingRecords::create()->refuse($oMail['carl'], 'backend');
+$oLiveOf = static function (string $basis, array $parameters) : array {
+    $n = new Newsletter('Filter', 'subscribers', $basis, 'max.muster', new DateTimeImmutable());
+    $n->setSourceParameters($parameters, 'max.muster', new DateTimeImmutable());
+    return array_column(array_map(static fn(RecipientCandidate $c): array => [$c->email, $c->excludedReason], DraftMails::create()->candidates($n)), 1, 0);
+};
+$oAdKunde = $oLiveOf('opt_in', ['role' => 'kunde']);
+$oNtKunde = $oLiveOf('service', ['role' => 'kunde']);
+$oAdProsp = $oLiveOf('opt_in', ['role' => 'interessent']);
+$oNtProsp = $oLiveOf('service', ['role' => 'interessent', 'group' => (string) $oG['deutsch']]);
+check('O16 the filters choose, the gate decides: advertising to the role «Kunde» reaches the two with a yes, Beta reads «Werbung nicht eingeschaltet» — being a customer is no consent (ADR-063 decision 11); the notice to the same role reaches all three; Carl\'s «no» keeps advertising away, not a notice',
+    $oAdKunde === [$oMail['dora'] => null, $oMail['beta'] => Exclusions::NOT_ASKED, $oMail['gamma'] => null] && $oNtKunde === [$oMail['dora'] => null, $oMail['beta'] => null, $oMail['gamma'] => null]
+    && $oAdProsp === [$oMail['carl'] => Exclusions::UNSUBSCRIBED, $oMail['dora'] => null] && $oNtProsp === [$oMail['carl'] => null],
+    json_encode([$oAdKunde, $oNtKunde, $oAdProsp, $oNtProsp], JSON_UNESCAPED_UNICODE));
+$oSend = $mk(['settings' => new OutboxSettings(batchSize: 50), 'records' => MarketingRecords::create()]);
+$oNl   = $mkNl('An Kunden', 'subscribers', NewsletterView::BASIS_OPT_IN, [['type' => 'heading', 'text' => 'Hallo {vorname}'], ['type' => 'text', 'text' => '{briefanrede}']]);
+$oNl->setSourceParameters(['role' => 'kunde', 'group' => (string) $oG['kunden']], 'max.muster', new DateTimeImmutable());
+DI::getUnifiedEntityManager()->persist($oNl);
+DI::getUnifiedEntityManager()->flush();
+$useRequest(['id' => (string) $oNl->getId(), '_origin' => 'window:4']);
+$oDialog = $nlHost();
+$oDialog->sendAction();
+$oFacts  = (string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($render('send', $oDialog->context))));
+$oSend->send($oNl, 'max.muster');
+$runJob($oSend);
+$oOut = $outbox((int) $oNl->getId());
+check('O17 END TO END: the send dialog names the list, both filters and the Art in words; the mail reaches exactly Dora and the shared address, {vorname} and {briefanrede} from the record',
+    str_contains($oFacts, 'Marketing-Datensätze · Rolle: Kunde · Gruppe: Kunden') && str_contains($oFacts, 'Art: Werbung mit Einwilligung') && str_contains($oFacts, '2 E-Mails senden')
+    && array_column($oOut, 'recipient_email') === $oMails('dora', 'gamma') && str_contains((string) $oOut[0]['html_body'], 'Hallo Dora') && str_contains((string) $oOut[0]['html_body'], 'Guten Tag Frau Dr. Dubach'),
+    json_encode([array_column($oOut, 'recipient_email'), mb_substr($oFacts, 0, 400)], JSON_UNESCAPED_UNICODE));
+$oNl2 = $mkNl('An alle', 'subscribers', NewsletterView::BASIS_SERVICE);
+$useRequest(['id' => (string) $oNl2->getId(), '_origin' => 'window:4']);
+$oDialog = $nlHost();
+$oDialog->sendAction();
+$oFacts2 = (string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($render('send', $oDialog->context))));
+check('O17a … filters at rest are not named: «Empfänger: Marketing-Datensätze», the Art «Mitteilung (keine Werbung)»',
+    str_contains($oFacts2, 'Marketing-Datensätze') && !str_contains($oFacts2, 'Rolle:') && !str_contains($oFacts2, 'Gruppe:') && str_contains($oFacts2, 'Art: Mitteilung (keine Werbung)'), mb_substr($oFacts2, 0, 400));
+
+// What was saved before: without `group`, with a deleted group, with a source that is gone.
+$oOld = new Newsletter('Alt', 'subscribers', NewsletterView::BASIS_OPT_IN, 'max.muster', new DateTimeImmutable());
+$oOld->setSourceParameters(['role' => 'kunde'], 'max.muster', new DateTimeImmutable());   // a draft of the former source «Kontakte» saved before K8, as the migration hands it over
 $oOldSources = RecipientSources::fromModules(DI::getModuleManager());
-$oOldList    = new LiveList($oOldSources);
-check('O16 a draft saved before the field (no `group`) reads «Alle Gruppen» — its list is unchanged, no problem',
-    LiveList::parameters($oOldSources->get('contacts'), $oOld) === ['role' => 'kunde', ContactSource::GROUP => 'all']
-    && $oRefs($oOldList->candidates($oOld)) === array_map($oRef, ['beta', 'dora', 'gamma']) && $oOldList->problems($oOld) === []);
-$oGoneNl = new Newsletter('Weg', 'contacts', NewsletterView::BASIS_CUSTOMER, 'max.muster', new DateTimeImmutable());
-$oGoneNl->setSourceParameters(['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
+check('O18 a draft saved before the field «Gruppe» reads «Alle» — its list is unchanged, no problem',
+    LiveList::parameters($oOldSources->get('subscribers'), $oOld) === ['role' => 'kunde', ContactAddresses::GROUP => 'all']
+    && $oTo((new LiveList($oOldSources))->candidates($oOld)) === $oMails('beta', 'dora', 'gamma') && (new LiveList($oOldSources))->problems($oOld) === []);
+$oGoneNl = new Newsletter('Weg', 'subscribers', NewsletterView::BASIS_OPT_IN, 'max.muster', new DateTimeImmutable());
+$oGoneNl->setSourceParameters(['role' => 'all', ContactAddresses::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
 $oBeforeGone = (new LiveList(RecipientSources::fromModules(DI::getModuleManager())))->problems($oGoneNl);
 (new \Z77\Module\Contact\Services\ContactGroupService(DI::getUnifiedEntityManager()))->delete($oG['deutsch']);
 $oGoneSources = RecipientSources::fromModules(DI::getModuleManager());
+$oGoneOne     = $oGoneSources->get('subscribers');
 $oGoneProblems = (new LiveList($oGoneSources))->problems($oGoneNl);
-$oGoneThrow    = caught(fn() => iterator_to_array($oGoneSources->get('contacts')->recipients(['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']]), false), \RuntimeException::class);
-$oGoneSave     = LiveList::saveParameters($oGoneNl, $oGoneSources->get('contacts'), ['role' => 'all', ContactSource::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
-check('O17 a chosen group deleted in the meantime: the source\'s own problem (ChecksParameters — blocking in the recipient card, the send dialog, a scheduled send) «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»; recipients() throws the same sentence; it is never widened to all groups; a save with it is refused; a value that is no id is refused too',
-    $oBeforeGone === [] && $oGoneProblems === [ContactSource::GROUP_GONE] && ContactSource::GROUP_GONE === 'Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.'
-    && $oGoneThrow !== null && $oGoneThrow->getMessage() === ContactSource::GROUP_GONE && $oGoneSave !== []
-    && ($oGoneNl->getSourceParameters()[ContactSource::GROUP] ?? null) === (string) $oG['deutsch']
-    && $oGoneSources->get('contacts')->problems(['role' => 'all', ContactSource::GROUP => 'abc'], null) === [ContactSource::GROUP_GONE]
-    && $oGoneSources->get('contacts')->problems(['role' => 'all', ContactSource::GROUP => (string) $oG['kunden']], null) === [],
+$oGoneThrow    = caught(fn() => iterator_to_array($oGoneOne->recipients(['role' => 'all', ContactAddresses::GROUP => (string) $oG['deutsch']]), false), \RuntimeException::class);
+$oGoneSave     = LiveList::saveParameters($oGoneNl, $oGoneOne, ['role' => 'all', ContactAddresses::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
+check('O19 a chosen group deleted in the meantime: the source\'s own problem (ChecksParameters — blocking in the recipient card, the send dialog, a scheduled send) «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»; recipients() throws the same sentence; it is never widened to everybody; a save with it is refused; a value that is no id is refused too',
+    $oBeforeGone === [] && $oGoneProblems === [ContactAddresses::GROUP_GONE] && ContactAddresses::GROUP_GONE === 'Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.'
+    && $oGoneThrow !== null && $oGoneThrow->getMessage() === ContactAddresses::GROUP_GONE && $oGoneSave !== []
+    && ($oGoneNl->getSourceParameters()[ContactAddresses::GROUP] ?? null) === (string) $oG['deutsch']
+    && $oGoneOne->problems(['role' => 'all', ContactAddresses::GROUP => 'abc'], null) === [ContactAddresses::GROUP_GONE]
+    && $oGoneOne->problems(['role' => 'all', ContactAddresses::GROUP => (string) $oG['kunden']], null) === [],
     json_encode([$oBeforeGone, $oGoneProblems, $oGoneThrow?->getMessage(), $oGoneSave], JSON_UNESCAPED_UNICODE));
-$oGroupHelp = preg_match('~<section data-help-field="p-group">(.*?)</section>~s', $oHelp, $om) === 1 ? $om[1] : '';
-check('O18 the help: «Quelle» names the group, a section «Gruppe» for the parameter field (`p-group`) — the path, sub-groups included, AND with the role, the deleted group\'s sentence',
-    str_contains($oSrcHelp, '<strong>Gruppe</strong>') && str_contains($oGroupHelp, 'Alle Gruppen') && str_contains($oGroupHelp, 'Untergruppen')
-    && str_contains($oGroupHelp, 'Rolle') && str_contains($oGroupHelp, ContactSource::GROUP_GONE));
 
-// ── Z. the source «Members» ──────────────────────────────────────────────
-
-echo "\nZ. The source «Members» (newsletter-sources-bauplan stage 4): only active accounts, the language, the basis none, the default Art «Mitteilung»\n";
-// The installation gains module-member (file storage only, no migration); its accounts in the file store, in this order.
-$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
-    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
-    'modules' => ['newsletter' => [], 'shop' => [], 'dms' => [], 'mailing' => [], 'contact' => [], 'member' => []],
-], true) . ';');
-$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
-    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
-    'namespaces'  => [
-        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$override, $package]],
-        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$shop]],
-        'Z77\\Module\\Dms\\'        => ['sourcePaths' => [$root . '/packages/module-dms']],
-        'Z77\\Module\\Mailing\\'    => ['sourcePaths' => [$root . '/packages/module-mailing']],
-        'Z77\\Module\\Contact\\'    => ['sourcePaths' => [$root . '/packages/module-contact']],
-        'Z77\\Module\\Member\\'     => ['sourcePaths' => [$root . '/packages/module-member']],
-        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
-    ],
-], true) . ';');
-$write('data/framework/member/accounts.json', json_encode([
-    ['id' => 'm-anna', 'email' => 'anna@member.example', 'first_name' => 'Anna', 'last_name' => 'Aebi', 'state' => 'active', 'roles' => ['customer'], 'language' => 'fr'],
-    ['id' => 'm-cleo', 'email' => 'cleo@member.example', 'first_name' => 'Cleo', 'last_name' => 'Christen', 'state' => 'registered'],
-    ['id' => 'm-bert', 'email' => 'bert@member.example', 'first_name' => 'Bert', 'state' => 'active', 'roles' => ['customer']],
-    ['id' => 'm-dani', 'email' => 'dani@member.example', 'first_name' => 'Dani', 'last_name' => 'Dubach', 'state' => 'confirmed', 'language' => 'de'],
-    ['id' => 'm-emma', 'email' => 'emma@member.example', 'state' => 'active', 'roles' => ['customer'], 'language' => 'en'],
-], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-$rm($base . '/var/cache');
-$em = $wireDi();
-
-$zSources = RecipientSources::fromModules(DI::getModuleManager());
-$zSource  = $zSources->has('members') ? $zSources->get('members') : null;
-check('Z1 with module-member registered: `members` = «Members» after `contacts`, service — a new draft starts «Mitteilung (keine Werbung)»; no parameters; placeholders vorname / briefanrede',
-    // The harness config also registers the earlier sections' fake sources after the three built-ins.
-    MemberSource::available() && $zSource instanceof MemberSource && array_slice($zSources->keys(), 0, 3) === ['subscribers', 'contacts', 'members']
-    && $zSource->label() === 'Members' && $zSource->kind() === RecipientSource::SERVICE && NewsletterView::basisOfKind($zSource->kind()) === NewsletterView::BASIS_SERVICE
-    && $zSource->parameters() === [] && array_keys($zSource->placeholders()) === ['vorname', 'briefanrede'],
-    json_encode($zSources->keys()));
-
-$zList = $zSource !== null ? iterator_to_array($zSource->recipients([]), false) : [];
-$zRow  = static fn(RecipientCandidate $c): array => [$c->reference, $c->email, $c->name, $c->language, $c->values, $c->excludedReason, $c->basis];
-$zShow = static fn(array $list): string => json_encode(array_map($zRow, $list), JSON_UNESCAPED_UNICODE);
-check('Z2 only ACTIVE accounts, in the store\'s order (registered Cleo, confirmed Dani never); reference member:<id>; {name} first + last name; the account\'s language, else \'\'; {briefanrede} the greeting of the language alone (fr «Bonjour», en «Hello», none «Guten Tag»); every basis `none`',
-    array_map($zRow, $zList) === [
-        ['member:m-anna', 'anna@member.example', 'Anna Aebi', 'fr', ['vorname' => 'Anna', 'briefanrede' => 'Bonjour'], null, RecipientCandidate::BASIS_NONE],
-        ['member:m-bert', 'bert@member.example', 'Bert', '', ['vorname' => 'Bert', 'briefanrede' => 'Guten Tag'], null, RecipientCandidate::BASIS_NONE],
-        ['member:m-emma', 'emma@member.example', '', 'en', ['vorname' => '', 'briefanrede' => 'Hello'], null, RecipientCandidate::BASIS_NONE],
-    ], $zShow($zList));
-
-/** The live list of an unsaved members newsletter with $basis: reference => excluded reason. */
-$zWhy = static function (string $basis): array {
-    $live = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))
-        ->candidates(new Newsletter('Members', 'members', $basis, 'max.muster', new DateTimeImmutable()));
-    return array_combine(array_map(static fn(RecipientCandidate $c): string => $c->reference, $live), array_map(static fn(RecipientCandidate $c): ?string => $c->excludedReason, $live));
+// Newsletters of the removed sources: planned ones, sent ones, their copies.
+$oFilter  = json_encode(['role' => 'kunde', 'group' => (string) $oG['kunden']]);
+$oContent = ['subject' => 'Hallo', 'blocks' => json_encode([['type' => 'heading', 'text' => 'Hallo']])];
+$oPlanned = [$oldNl('Geplant Kontakte', 'contacts', 'customer', 'scheduled', 0, $oFilter), $oldNl('Geplant Members', 'members', 'service', 'scheduled')];
+foreach ($oPlanned as $oId) { $db->update('newsletter', $oContent + ['scheduled_at' => (new DateTimeImmutable('-1 hour'))->format('Y-m-d H:i:s')], ['id' => $oId]); }
+$oPass    = $runJob($oSend);
+$oAfter   = array_map(static fn(int $id): array => [$nlRow($id)['state'], count($rowsOf($id)), count($outbox($id))], $oPlanned);
+$oSend->unschedule($entity($oPlanned[0]), 'max.muster');
+$oTaken   = $oSend->check()->check($entity($oPlanned[0]));
+check('O20 a newsletter PLANNED with a removed source does not start at its time: nothing frozen, nothing sent, it stays `scheduled` (shown as overdue) and never becomes an empty «sent» one; taken back to a draft the source itself is the problem — «Die Empfängerquelle «contacts» gibt es nicht (mehr).»',
+    $oPass->isDone() && $oAfter === [['scheduled', 0, 0], ['scheduled', 0, 0]] && $nlRow($oPlanned[0])['state'] === 'draft' && in_array(RecipientSources::unknown('contacts'), $oTaken->problems, true),
+    json_encode([$oAfter, $oTaken->problems], JSON_UNESCAPED_UNICODE));
+$oSent = [$oldNl('Herbstaktion', 'contacts', 'customer', 'sent', 0, $oFilter), $oldNl('Info an Members', 'members', 'service', 'sent', 0, '{"alt":"x"}')];
+foreach ($oSent as $oId) { $db->update('newsletter', $oContent + ['send_started_at' => '2026-12-05 10:00:00', 'sent_at' => '2026-12-05 10:05:00'], ['id' => $oId]); }
+$oWindow = static function (int $id) use ($useRequest, $nlHost, $render): string {
+    $useRequest(['id' => (string) $id]);
+    $host = $nlHost();
+    $host->editAction();
+    return $render('edit', $host->context);
 };
-$zOptIn    = $zWhy(NewsletterView::BASIS_OPT_IN);
-$zCustomer = $zWhy(NewsletterView::BASIS_CUSTOMER);
-$zService  = $zWhy(NewsletterView::BASIS_SERVICE);
-$zRefs     = ['member:m-anna', 'member:m-bert', 'member:m-emma'];
-check('Z3 through the live list: «Werbung mit Einwilligung» excludes everyone «keine Einwilligung», «Werbung an Kunden» everyone «keine Kundenbeziehung» (no special case — the accept rule); «Mitteilung» takes all three',
-    $zOptIn === array_fill_keys($zRefs, Exclusions::NO_CONSENT) && $zCustomer === array_fill_keys($zRefs, Exclusions::NO_CUSTOMER)
-    && $zService === array_fill_keys($zRefs, null),
-    json_encode([$zOptIn, $zCustomer, $zService], JSON_UNESCAPED_UNICODE));
-$zSrcHelp = preg_match('~<section data-help-field="source">(.*?)</section>~s', (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php'), $zm) === 1 ? $zm[1] : '';
-check('Z4 the help: «Quelle» names «Members» — active accounts, a Mitteilung only, an advertising Art lists everyone «keine Einwilligung»',
-    str_contains($zSrcHelp, '<strong>Members</strong>') && str_contains($zSrcHelp, 'aktiven Member-Konten') && str_contains($zSrcHelp, '<strong>Mitteilung</strong>')
-    && str_contains($zSrcHelp, '«keine Einwilligung»'));
+$oOldHtml = $oWindow($oSent[0]);
+$oOldTab  = [preg_match('/<select[^>]*name="source"[^>]*>.*?<\/select>/s', $oOldHtml, $om) === 1 ? $om[0] : '', preg_match('/<select[^>]*name="basis"[^>]*>.*?<\/select>/s', $oOldHtml, $om) === 1 ? $om[0] : ''];
+$oMemHtml = $oWindow($oSent[1]);
+$useRequest(['view' => 'sent'], null, true);
+$oSentList = $nlHost();
+$oSentList->listAction();
+$oSentHtml = $render('listAction', $oSentList->context);
+check('O21 HISTORY stays readable: a sent «Werbung an Kunden» of the source «Kontakte» opens with both names, its selects disabled, no filter fields, «Die Empfänger stehen seit dem Versand fest»; one of «Members» too; the list of sent newsletters names both sources',
+    str_contains($oOldTab[0], ' disabled') && str_contains($oOldTab[0], '<option value="contacts" selected>Kontakte</option>') && str_contains($oOldTab[1], ' disabled') && str_contains($oOldTab[1], '<option value="customer" selected>Werbung an Kunden</option>')
+    && !str_contains($oOldHtml, 'name="p[') && str_contains($oOldHtml, 'Die Empfänger stehen seit dem Versand fest') && str_contains($oMemHtml, '<option value="members" selected>Members</option>')
+    && str_contains($oSentHtml, 'Kontakte') && str_contains($oSentHtml, 'Members') && !str_contains($oSentHtml, 'unbekannt'), json_encode($oOldTab, JSON_UNESCAPED_UNICODE));
+$oCopies = array_map(static fn(int $id): Newsletter => $entity($newVia(['from' => 'copy', 'copy' => (string) $id])), $oSent);
+$oCopy1  = [$oCopies[0]->getSourceKey(), $oCopies[0]->getBasis(), $oCopies[0]->getSourceParameters()];
+$oCopy2  = [$oCopies[1]->getSourceKey(), $oCopies[1]->getBasis(), array_filter($oCopies[1]->getSourceParameters(), static fn(mixed $v): bool => $v !== 'all')];
+check('O22 «Kopieren» takes the one list: from «Kontakte» with its Rolle and Gruppe, «Werbung an Kunden» as «Werbung mit Einwilligung»; from «Members» without a filter and as ADVERTISING — a notice to the members must not become one to everybody. draft() of project code refuses the removed keys',
+    $oCopy1 === ['subscribers', 'opt_in', ['role' => 'kunde', 'group' => (string) $oG['kunden']]] && $oCopy2 === ['subscribers', 'opt_in', []]
+    && caught(fn() => Newsletters::create()->draft('contacts', [], 'projekt-job'), \InvalidArgumentException::class) !== null && caught(fn() => Newsletters::create()->draft('members', [], 'projekt-job'), \InvalidArgumentException::class) !== null,
+    json_encode([$oCopy1, $oCopy2], JSON_UNESCAPED_UNICODE));
+
+$oHelp      = (string) file_get_contents($package . '/res/view/templates/Backend/NewsletterController/edit.help.tpl.php');
+$oSection   = static fn(string $field): string => preg_match('~<section data-help-field="' . $field . '">(.*?)</section>~s', $oHelp, $m) === 1 ? $m[1] : '';
+$oContactHelp = (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php')
+    . (string) file_get_contents($root . '/packages/module-contact/res/view/templates/Backend/AddressTypeController/list.help.tpl.php');
+check('O23 the help: «Quelle» names the one list and that an address without a record gets nothing; «Rolle» says that a role replaces no consent; «Gruppe» the path, the sub-groups, AND with the role, the deleted group\'s sentence; module-contact\'s helps name the address chain and the marketing record',
+    str_contains($oSection('source'), '<strong>Marketing-Datensätze</strong>') && str_contains($oSection('source'), 'Eine Adresse ohne Datensatz bekommt nichts') && !str_contains($oSection('source'), '<strong>Kontakte</strong>')
+    && str_contains($oSection('p-role'), '<strong>Alle</strong>') && str_contains($oSection('p-role'), 'Eine Einwilligung ersetzt sie nicht')
+    && str_contains($oSection('p-group'), '<strong>Alle</strong>') && str_contains($oSection('p-group'), 'Untergruppen') && str_contains($oSection('p-group'), 'Rolle') && str_contains($oSection('p-group'), ContactAddresses::GROUP_GONE)
+    && str_contains($oContactHelp, 'sonst an die Hauptadresse') && str_contains($oContactHelp, 'Marketing-Datensatz'));
+$oIds = implode(',', array_map(intval(...), [(int) $oNl->getId(), (int) $oNl2->getId(), ...$oPlanned, ...$oSent, (int) $oCopies[0]->getId(), (int) $oCopies[1]->getId()]));
+$db->executeStatement("DELETE FROM newsletter_recipient WHERE newsletter_id IN ({$oIds})");
+$db->executeStatement("DELETE FROM newsletter WHERE id IN ({$oIds})");
+$db->executeStatement('DELETE FROM mail_outbox WHERE source LIKE ?', ["newsletter:{$oNl->getId()}/%"]);
 
 // ── D. retention (decision 15) ───────────────────────────────────────────
 
@@ -4541,24 +4782,25 @@ check('D0 the job `newsletter-retention` is declared: NewsletterRetentionJob, ru
     && array_key_exists(NewsletterRetentionJob::KEY, DI::getModuleManager()->getJobs()), json_encode($retDef));
 
 // R1 «old»: sent 13 months ago — a sent, an excluded, a refused recipient (its reason quotes the address) and a test row.
-HarnessSendSource::$candidates = [$rCand('rita@example.org', 'Rita', 'abo:7'), $rCand('rolf@example.org', 'Rolf'), $rCand('ohne-at', 'Ohne'), $rCand('ruth@example.org', 'Ruth', '', 'pausiert')];
+HarnessSendSource::$candidates = $withYes([$rCand('rita@example.org', 'Rita', 'abo:7'), $rCand('rolf@example.org', 'Rolf'), $rCand('ohne-at', 'Ohne'), $rCand('ruth@example.org', 'Ruth', '', 'pausiert')]);
 $nR1 = $mkNl('Retention alt', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks);
 $r1  = (int) $nR1->getId();
 $em->persist(NewsletterRecipient::forTest($r1, $rCand('rita@example.org', 'Rita', 'abo:7'), 'test@muster.ch', new DateTimeImmutable()));
 $em->flush();
 $sendThrough($nR1);
 // R2 «young»: sent 11 months ago.
-HarnessSendSource::$candidates = [$rCand('jana@example.org', 'Jana')];
+HarnessSendSource::$candidates = $withYes([$rCand('jana@example.org', 'Jana')]);
 $r2 = $sendThrough($mkNl('Retention jung', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks));
 // R3 «running»: sent 13 months ago, a re-send in flight (`sending`, its row `pending`).
-HarnessSendSource::$candidates = [$rCand('lars@example.org', 'Lars'), $rCand('lars-ohne-at', 'Lars')];
+HarnessSendSource::$candidates = $withYes([$rCand('lars@example.org', 'Lars'), $rCand('lars-ohne-at', 'Lars')]);
+$record('lars2@example.org');   // the corrected address of the re-send below
 $r3 = $sendThrough($mkNl('Retention laeuft', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks));
 $db->update('newsletter', ['sent_at' => $ago('-13 months')], ['id' => $r1]);
 $db->update('newsletter', ['sent_at' => $ago('-11 months')], ['id' => $r2]);
 $db->update('newsletter', ['sent_at' => $ago('-13 months')], ['id' => $r3]);
 $sR->resend($entity($r3), $idOf($snap($r3), 'lars-ohne-at'), 'max.muster', 'lars2@example.org');
 // R4 «closed before it was ever sent»: frozen, closed at once (no sent_at), closed 13 months ago.
-HarnessSendSource::$candidates = [$rCand('kurt@example.org', 'Kurt'), $rCand('kara@example.org', 'Kara')];
+HarnessSendSource::$candidates = $withYes([$rCand('kurt@example.org', 'Kurt'), $rCand('kara@example.org', 'Kara')]);
 $nR4 = $mkNl('Retention abgeschlossen', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks);
 $r4  = (int) $nR4->getId();
 $sR->send($nR4, 'max.muster');
@@ -4643,13 +4885,14 @@ check('D11 IDEMPOTENT: once rolf\'s row is settled the next pass anonymises exac
     json_encode([$res2->getNote(), $res3->getNote()]));
 
 echo "\nCU. Deleting a contact (module-contact's contactUsage, owner 2026-12-09): a send never blocks — the rows lose the link and keep their copy, the exclusions go, the suppression stays\n";
-// Newsletter\Usage\NewsletterContactUsage on the installation of section Z (module-contact registered). Two contacts
+// Newsletter\Usage\NewsletterContactUsage on the installation of section O (module-contact registered). The rows are
+// those of a send from before ADR-063, when the source «Kontakte» wrote the reference contact:<id>. Two contacts
 // with the SAME e-mail in the young send R2 (the unique key holds e-mail + reference), an exclusion of A, a
 // suppression of the shared address, and a subscriber row of the same address (reference '').
 $cuA     = $oContact(['kind' => 'organisation', 'company' => 'CU Alpha AG', 'email' => 'doppelt@example.org']);
 $cuB     = $oContact(['kind' => 'organisation', 'company' => 'CU Beta AG', 'email' => 'doppelt@example.org']);
-$cuRefA  = \Z77\Module\Newsletter\Source\ContactSource::reference($cuA);
-$cuRefB  = \Z77\Module\Newsletter\Source\ContactSource::reference($cuB);
+$cuRefA  = 'contact:' . $cuA;
+$cuRefB  = 'contact:' . $cuB;
 $cuRow   = static function (string $reference, string $name) use ($db, $r2): int {
     $db->insert('newsletter_recipient', ['newsletter_id' => $r2, 'email' => 'doppelt@example.org', 'name' => $name, 'language' => 'de', 'reference' => $reference,
         'placeholder_values' => '{}', 'excluded_reason' => null, 'state' => 'sent', 'reason' => '', 'outbox_source' => '', 'test_to' => '', 'created_at' => date('Y-m-d H:i:s'), 'anonymized_at' => null]);
@@ -4689,13 +4932,13 @@ check('CU2 the second contact with the SAME e-mail in the same send: deleted too
     && $cuEmpty[0] !== null && $cuEmpty[1] !== null && $cuExcl() === [''] && $cuSupp() === $cuSuppBefore,
     json_encode([$cuRecip($cuRowA), $cuRecip($cuRowB), $cuEmpty[0] === null, $cuEmpty[1] === null]));
 
-echo "\nUC. An unsubscribe withdraws the address's mails already waiting in the outbox; «Erneut senden» re-checks the suppression list (NEWSLETTER-UNSUB-CANCEL-001, ADR-062 decision 4 addendum 2026-12-12)\n";
+echo "\nUC. An unsubscribe withdraws the address's mails already waiting in the outbox; «Erneut senden» asks the gate again (NEWSLETTER-UNSUB-CANCEL-001, ADR-062 decision 4 addendum 2026-12-12; ADR-063)\n";
 $sU = $mk();
-HarnessSendSource::$candidates = [$rCand('quirin@example.org', 'Quirin'), $rCand('rosa@example.org', 'Rosa')];
+HarnessSendSource::$candidates = $withYes([$rCand('quirin@example.org', 'Quirin'), $rCand('rosa@example.org', 'Rosa')]);
 $ucM = (int) ($nUM = $mkNl('Werbung wartet', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks))->getId();
 $sU->send($nUM, 'max.muster');
 $runJob($sU);
-HarnessServiceSource::$candidates = [$rCand('quirin@example.org', 'Quirin')];
+HarnessServiceSource::$candidates = $withYes([$rCand('quirin@example.org', 'Quirin')]);
 // The service source declares no placeholder — its blocks carry none ({vorname} would be refused).
 $ucS = (int) ($nUS = $mkNl('Mitteilung wartet', 'dienst', NewsletterView::BASIS_SERVICE, [['type' => 'heading', 'text' => 'Lieferung unterwegs']]))->getId();
 $sU->send($nUS, 'max.muster');
@@ -4728,11 +4971,20 @@ $ucOutbox = new OutboxService(DI::getUnifiedEntityManager(), null, null, new Job
 $ucRefused = caught(fn() => $ucOutbox->retry((int) $ucMail((string) $ucQM['outbox_source'])['id'], 'max.muster'), \Z77\Module\Mailing\Outbox\OutboxStateException::class);
 check('UC4 «Erneut senden» of the failed advertising mail to the unsubscribed address is REFUSED with a clear reason (newsletterConfig registers the veto for the source prefix `newsletter`); the row stays failed',
     (DI::getModuleManager()->getModuleConfig('newsletter')?->get('outboxRetryVetoes') ?? []) === ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class]
-    && str_contains((string) $ucRefused?->getMessage(), 'Sperrliste') && str_contains((string) $ucRefused?->getMessage(), 'quirin@example.org')
+    && $ucRefused?->getMessage() === 'Nicht erneut gesendet: «quirin@example.org» bekommt diesen Newsletter nicht (abgemeldet).'
     && ($ucMail((string) $ucQM['outbox_source'])['state'] ?? '') === 'failed', (string) $ucRefused?->getMessage());
 check('UC5 … rosa\'s failed mail is retried, and so is quirin\'s SERVICE mail (an unsubscribe keeps service mail)',
     $ucOutbox->retry((int) $ucMail((string) $ucR['outbox_source'])['id'], 'max.muster')->getState() === 'queued'
     && $ucOutbox->retry((int) $ucMail((string) $ucQS['outbox_source'])['id'], 'max.muster')->getState() === 'queued');
+$ucGone = [];
+foreach (['never_asked' => "UPDATE newsletter_subscriber SET state = 'never_asked' WHERE email = 'rosa@example.org'", 'none' => "DELETE FROM newsletter_subscriber WHERE email = 'rosa@example.org'"] as $ucHow => $ucSql) {
+    $db->executeStatement($ucSql);
+    $db->executeStatement("UPDATE mail_outbox SET state = 'failed', next_attempt_at = NULL WHERE source = ?", [(string) $ucR['outbox_source']]);
+    $ucGone[$ucHow] = caught(fn() => $ucOutbox->retry((int) $ucMail((string) $ucR['outbox_source'])['id'], 'max.muster'), \Z77\Module\Mailing\Outbox\OutboxStateException::class)?->getMessage();
+}
+check('UC5a … the whole gate, not the suppression list alone: rosa\'s failed advertising mail is refused once she has no yes any more, and without a marketing record',
+    $ucGone === ['never_asked' => 'Nicht erneut gesendet: «rosa@example.org» bekommt diesen Newsletter nicht (Werbung nicht eingeschaltet).', 'none' => 'Nicht erneut gesendet: «rosa@example.org» bekommt diesen Newsletter nicht (kein Marketing-Datensatz).'],
+    json_encode($ucGone, JSON_UNESCAPED_UNICODE));
 $sU->blockAddress('Quirin@Example.org');
 check('UC6 «Adresse sperren» withdraws the waiting mails of EVERY kind (`undeliverable` keeps every mail away): the service row cancelled, its recipient `failed` «Adresse gesperrt — nicht gesendet.»',
     ($ucMail((string) $ucQS['outbox_source'])['state'] ?? '') === 'cancelled'
@@ -4744,10 +4996,12 @@ check('UC6 «Adresse sperren» withdraws the waiting mails of EVERY kind (`undel
 
 echo "\nAD. The page «Werbung ein- / ausschalten» (ADR-063 decision 17, marketing-record-bauplan stage 4): the answer in both stores, then the page on the REAL stack of section H\n";
 $sAd = $mk(['settings' => new OutboxSettings(batchSize: 50)]);
-HarnessSendSource::$candidates = array_map(static fn(string $n): RecipientCandidate => $rCand("{$n}@ad.example", ucfirst($n)),
-    ['neu', 'nein', 'kontakt', 'ja', 'gesperrt', 'flag', 'schief', 'alt', 'zu', 'ende', 'web', 'weg']);
+HarnessSendSource::$candidates = $withYes(array_map(static fn(string $n): RecipientCandidate => $rCand("{$n}@ad.example", ucfirst($n)),
+    ['neu', 'nein', 'kontakt', 'ja', 'gesperrt', 'flag', 'schief', 'alt', 'zu', 'ende', 'web', 'weg']));
 $adId = (int) ($nAd = $mkNl('Werbung fragen', 'send', NewsletterView::BASIS_OPT_IN, [['type' => 'button', 'label' => 'Ihre Antwort', 'link' => 'mail-einstellungen']]))->getId();
 $sAd->send($nAd, 'max.muster');
+// Frozen with a yes each (no advertising goes out without one); what the person finds behind the link LATER is set below — here no record at all.
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@ad.example'");
 $adInsert = static fn(string $name, string $state, string $source = '') => $db->insert('newsletter_subscriber', ['email' => "{$name}@ad.example", 'name' => 'Alter Name', 'language' => 'fr', 'state' => $state,
     'consent_source' => $source, 'consent_at' => $source !== '' ? '2025-01-01 08:00:00' : null, 'created_at' => '2025-01-01 08:00:00', 'created_by' => 'max.muster', 'updated_at' => '2025-01-01 08:00:00', 'letter_salutation' => 'Liebe Alte']);
 $adTokens  = $entity($adId)->tokens();
@@ -4813,7 +5067,7 @@ check('AD4 a YES after a NO is right in BOTH stores (owner Q5): the suppression 
     && $adYes['nein'] === 'done' && $adSupp('nein') === [] && array_slice($adRecord('nein'), 0, 5) === $adConsent + ['refused_source' => 'newsletter:1', 'unsubscribed_at' => '2026-12-02 09:00:00']
     && $adYes['schief'] === 'done' && $adSupp('schief') === [] && array_slice($adRecord('schief'), 0, 3) === $adConsent
     && $adAnswers->current('nein@ad.example') === MarketingRecords::YES && !Unsubscriptions::create()->isUnsubscribed('nein@ad.example')
-    && (new Exclusions(DI::getUnifiedEntityManager()))->suppressionReasons(['nein@ad.example', 'schief@ad.example'], RecipientSource::MARKETING) === [],
+    && (new Exclusions(DI::getUnifiedEntityManager()))->refusals(['nein@ad.example', 'schief@ad.example'], RecipientSource::MARKETING) === [],
     json_encode([$adYes, $adNoBefore, $adSupp('nein'), $adRecord('nein'), $adRecord('schief')]));
 MarketingRecords::create()->reconcile();
 check('AD4a … and it stays so: the next reconciliation finds no «no» to take over',
@@ -4868,6 +5122,8 @@ check('AD8 the mask: the first character and the domain, the length of the name 
     array_map(AdvertisingAnswers::masked(...), ['karin@example.ch', 'k@example.ch', 'änne@example.ch', '@example.ch', 'kein-at']) === ['k…@example.ch', 'k…@example.ch', 'ä…@example.ch', '…', '…']);
 
 // The queued mail, and what a no withdraws.
+$adInsert('weg', 'active', 'Messe 2025');
+$adInsert('web', 'active', 'Messe 2025');
 $runJob($sAd);
 $adWeg   = $rowOf($adId, 'weg@ad.example');
 $adMailRow = $db->fetchAssociative('SELECT html_body, text_body, list_unsubscribe FROM mail_outbox WHERE source = ?', [(string) ($adWeg['outbox_source'] ?? '')]) ?: [];
@@ -4882,6 +5138,7 @@ check('AD9 the queued mail carries the page in both halves and the unsubscribe P
 // it could not withdraw a waiting one; AD9 is that proof).
 $deliver($adId);
 $runJob($sAd);
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email = 'web@ad.example'");   // since then the record was deleted: never asked
 $adPath   = '/mail-einstellungen/' . $adTok('web');
 $adPost   = '/mail-einstellungen/bestaetigen/' . $adTok('web');
 $sBefore  = $sessions();
@@ -5063,26 +5320,31 @@ $oLink($o['lang'], 'main', ['salutation' => 'Frau', 'title' => str_repeat('T', 4
 $o['ungueltig'] = $oContact(['first_name' => 'Ugo', 'last_name' => 'Ungültig', 'email' => 'kein-at-zeichen']);
 $mrContacts(array_diff_key($o, ['fritz' => 1]));
 $mrDraft = static fn(string $source, string $basis = NewsletterView::BASIS_SERVICE): Newsletter => new Newsletter('MR', $source, $basis, 'max.muster', new DateTimeImmutable());
-$mrPlain = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))->candidates($mrDraft('contacts'));
+$mrPlain = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))->candidates($mrDraft('subscribers'));
 $mrEmpty = $mrRows();
-$mrContactList = DraftMails::create()->candidates($mrDraft('contacts'));
+$mrNotice = DraftMails::create()->candidates($mrDraft('subscribers'));
 $mrFirst = $mrRows();
-check('MR3 the first recipient list (DraftMails::create(), any source) gives EVERY active contact its record, `never_asked`, created by `marketing:contacts`: one per address (of several contacts the lowest id names it), name, first name, language and Briefanrede as the source «Kontakte» computes them — a bare greeting and one over 120 characters stay empty; none for the inactive Fritz, for Emil without an address, for an invalid address',
+check('MR3 the first recipient list (DraftMails::create(), any source) gives EVERY active contact its record, created by `marketing:contacts`: one per address (of several contacts the lowest id names it), name, first name, language and Briefanrede as the contact has them — a bare greeting and one over 120 characters stay empty; `never_asked`, and `active` where the contact holds a recorded yes (Anna, Hans — with its origin and time: MR18); none for the inactive Fritz, for Emil without an address, for an invalid address',
     $mrEmpty === [] && $mrFirst === [
-        ['anna-news@kontakt.example', 'Anna Aebi', 'Anna', 'de', 'Liebe Anna', 'never_asked', 'marketing:contacts'],
+        ['anna-news@kontakt.example', 'Anna Aebi', 'Anna', 'de', 'Liebe Anna', 'active', 'marketing:contacts'],
         ['carl@kontakt.example', 'Carl Christen', 'Carl', 'de', '', 'never_asked', 'marketing:contacts'],
         ['dora@kontakt.example', 'Dora Dubach', 'Dora', 'de', 'Guten Tag Frau Dr. Dubach', 'never_asked', 'marketing:contacts'],
         ['info@beta.example', 'Bruno Berger', 'Bruno', 'fr', '', 'never_asked', 'marketing:contacts'],
         ['info@lutz.example', 'Lutz AG', '', 'de', '', 'never_asked', 'marketing:contacts'],
         ['lang@kontakt.example', 'Lara Lang', 'Lara', 'de', '', 'never_asked', 'marketing:contacts'],
         ['same@kontakt.example', 'Jo Jost', 'Jo', 'de', '', 'never_asked', 'marketing:contacts'],
-        ['team@gamma.example', 'Gamma GmbH', '', 'de', '', 'never_asked', 'marketing:contacts'],
+        ['team@gamma.example', 'Gamma GmbH', '', 'de', '', 'active', 'marketing:contacts'],
     ], json_encode($mrFirst, JSON_UNESCAPED_UNICODE));
 $mrRepo = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
-check('MR4 no mail reaches them by it: the source «Abonnenten» stays empty, the list «Kontakte» is the same as without records; Newsletter › Marketing-Datensätze shows every one of them as never asked; answer() says the same',
-    DraftMails::create()->candidates($mrDraft('subscribers')) === [] && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch()) === count($mrFirst)
-    && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch(answer: 'never_asked')) === count($mrFirst)
-    && $mrContactList == $mrPlain && count($mrPlain) > 5 && MarketingRecords::create()->answer('carl@kontakt.example') === MarketingRecords::NEVER_ASKED);
+$mrAdvert = DraftMails::create()->candidates($mrDraft('subscribers', NewsletterView::BASIS_OPT_IN));
+$mrReach  = static fn(array $list): array => array_values(array_map(static fn(RecipientCandidate $c): string => $c->email, array_filter($list, static fn(RecipientCandidate $c): bool => $c->excludedReason === null)));
+check('MR4 a record alone gets no advertising: without records the list is empty; with them an advertising newsletter reaches only the two with a yes, the others read «Werbung nicht eingeschaltet», a notice reaches all eight; Newsletter › Marketing-Datensätze shows them all; answer() says the same',
+    $mrPlain === [] && count($mrNotice) === 8 && count($mrReach($mrNotice)) === 8
+    && $mrReach($mrAdvert) === ['anna-news@kontakt.example', 'team@gamma.example'] && count(array_filter($mrAdvert, static fn(RecipientCandidate $c): bool => $c->excludedReason === Exclusions::NOT_ASKED)) === 6
+    && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch()) === count($mrFirst)
+    && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch(answer: 'never_asked')) === 6
+    && MarketingRecords::create()->answer('carl@kontakt.example') === MarketingRecords::NEVER_ASKED && MarketingRecords::create()->answer('anna-news@kontakt.example') === MarketingRecords::YES,
+    json_encode([count($mrPlain), $mrReach($mrNotice), $mrReach($mrAdvert)]));
 
 $mrBefore = $mrAll();
 [$mrQ, $mrW] = $mrCost(static fn() => MarketingRecords::create()->reconcile(new DateTimeImmutable('+1 day')));
@@ -5091,13 +5353,13 @@ check('MR5 IDEMPOTENT: the next list writes nothing — no row, no time, no writ
 
 // A contact that comes in after the send was scheduled.
 $mrJob = $mk(['records' => MarketingRecords::create()]);
-$mrNl  = $mkNl('Geplant an Kontakte', 'contacts', NewsletterView::BASIS_SERVICE, [['type' => 'heading', 'text' => 'Hallo {name}']]);
+$mrNl  = $mkNl('Geplant an alle', 'subscribers', NewsletterView::BASIS_SERVICE, [['type' => 'heading', 'text' => 'Hallo {name}']]);
 $mrAt  = new DateTimeImmutable('+1 hour');
 $mrJob->send($mrNl, 'max.muster', $mrAt);
 $o['neu'] = $oContact(['first_name' => 'Nico', 'last_name' => 'Neu', 'email' => 'Nico@Kontakt.example']);
 $mrNone = $mrStates()['nico@kontakt.example'] ?? null;
 $runJob($mrJob, $mrAt->modify('+1 minute'));
-$mrFrozen = array_column($rowsOf((int) $mrNl->getId()), 'state', 'reference')['contact:' . $o['neu']] ?? null;
+$mrFrozen = array_column($rowsOf((int) $mrNl->getId()), 'state', 'email')['nico@kontakt.example'] ?? null;
 check('MR6 a contact created AFTER the newsletter was scheduled: the freeze at its due time computes the list anew — he is a recipient and has his record, stored lower-cased',
     $mrNone === null && ($mrStates()['nico@kontakt.example'] ?? null) === 'never_asked' && in_array($mrFrozen, ['pending', 'queued'], true)
     && $nlRow((int) $mrNl->getId())['state'] === 'sending', json_encode([$mrNone, $mrFrozen, $mrStates(), $nlRow((int) $mrNl->getId())['state']]));
@@ -5374,6 +5636,78 @@ $mrTook = microtime(true) - $mrFrom;
 $db->fetchOne("SELECT RELEASE_LOCK({$mrName})");
 check('MR16a the writers\' lock is free after the work; held by someone for longer than 10 seconds it stops nobody — an unsubscribe waits that long and is then written',
     $mrFree === 1 && $mrDone && $mrTook >= 9.5 && $mrTook < 20 && $mrNo('k250@mr.example')[0] === 'unsubscribed', json_encode([$mrFree, $mrDone, $mrTook]));
+
+// A yes recorded on the contact (decision 19): carried over once, with its origin and time, never over a «no».
+$mrReset();
+$mrGiven = static fn(string $email, string $source, ?string $at): MarketingAddress => new MarketingAddress($email, consentSource: $source, consentAt: $at !== null ? new DateTimeImmutable($at) : null);
+$mrGives = [
+    $mrGiven('frisch@mr.example', ' Messe Bern ', '2026-11-03 09:15:00'),
+    $mrGiven('offen@mr.example', 'Telefon', '2026-11-04 10:00:00'),
+    $mrGiven('nein-liste@mr.example', 'Telefon', '2026-11-05 10:00:00'),
+    $mrGiven('nein-beides@mr.example', 'Telefon', '2026-11-05 11:00:00'),
+    $mrGiven('nein-satz@mr.example', 'Telefon', '2026-11-05 12:00:00'),
+    $mrGiven('ja@mr.example', 'Telefon', '2026-11-06 10:00:00'),
+    $mrGiven('ohne-zeit@mr.example', 'Telefon', null),
+    $mrGiven('ohne-woher@mr.example', '  ', '2026-11-07 10:00:00'),
+    $mrGiven('tot@mr.example', 'Telefon', '2026-11-08 10:00:00'),
+    $mrGiven('liste-1@mr.example', 'Altbestand', '2026-01-01 00:00:00'),
+    $mrGiven('liste-2@mr.example', 'Altbestand', '2026-01-01 00:00:00'),
+    $mrAddress('zwei@mr.example', 'Ohne Einwilligung'),
+    $mrGiven('Zwei@mr.example', 'Telefon', '2026-11-09 10:00:00'),
+];
+HarnessAddresses::$give = static fn(): array => [$mrAddress('offen@mr.example')];
+$mrCarry = static fn(): MarketingRecords => $mrWith(['abo' => HarnessAddresses::class]);
+$mrCarry()->reconcile($mrDay);
+$mrCarry()->recordConsent('ja@mr.example', 'Ja', 'de', 'Formular', new DateTimeImmutable('2026-10-01 08:00:00'), 'max.muster', $mrDay);
+$mrCarry()->refuse('nein-beides@mr.example', 'newsletter:4', $mrDay);
+$mrInsert('nein-satz@mr.example', '', 'unsubscribed', 'max.muster');
+$mrBlock('nein-liste@mr.example', 'unsubscribed', 'newsletter:9', 1);
+$mrBlock('tot@mr.example', 'undeliverable', 'newsletter:8', 0);
+HarnessAddresses::$give = static fn(): array => $mrGives;
+$mrCarry()->reconcile($mrDay);
+$mrYeses = static fn(): array => $db->fetchAllKeyValue("SELECT email, CONCAT(consent_source, ' ', consent_at) FROM newsletter_subscriber WHERE state = 'active' ORDER BY email");
+$mrGot   = [$mrYeses(), $mrStates()];
+$mrGate  = (new Exclusions(DI::getUnifiedEntityManager()))->refusals(array_keys($mrStates()), \Z77\Module\Newsletter\Source\RecipientSource::MARKETING);
+$mrBefore = $mrAll();
+[, $mrW]  = $mrCost(static fn() => $mrCarry()->reconcile($mrDay->modify('+1 hour')));
+check('MR18 a yes recorded on the contact becomes the yes of its record with ITS origin and time — a new record and one never asked before, all of a shared origin and time, the second contact of an address; never over a «no» (on the list, in the record, in both), never in place of an answer given since; without a time or an origin it is none; the undeliverable address has its yes and still gets nothing; the next call writes nothing',
+    $mrGot[0] === ['frisch@mr.example' => 'Messe Bern 2026-11-03 09:15:00', 'ja@mr.example' => 'Formular 2026-10-01 08:00:00', 'liste-1@mr.example' => 'Altbestand 2026-01-01 00:00:00', 'liste-2@mr.example' => 'Altbestand 2026-01-01 00:00:00',
+        'offen@mr.example' => 'Telefon 2026-11-04 10:00:00', 'tot@mr.example' => 'Telefon 2026-11-08 10:00:00', 'zwei@mr.example' => 'Telefon 2026-11-09 10:00:00']
+    && array_keys($mrGot[1], 'unsubscribed', true) === ['nein-beides@mr.example', 'nein-liste@mr.example', 'nein-satz@mr.example'] && array_keys($mrGot[1], 'never_asked', true) === ['ohne-woher@mr.example', 'ohne-zeit@mr.example']
+    && $mrGate === ['nein-beides@mr.example' => Exclusions::UNSUBSCRIBED, 'nein-liste@mr.example' => Exclusions::UNSUBSCRIBED, 'nein-satz@mr.example' => Exclusions::UNSUBSCRIBED,
+        'ohne-woher@mr.example' => Exclusions::NOT_ASKED, 'ohne-zeit@mr.example' => Exclusions::NOT_ASKED, 'tot@mr.example' => Exclusions::UNDELIVERABLE]
+    && $mrAll() === $mrBefore && $mrW === 0, json_encode([$mrGot, $mrGate, $mrW], JSON_UNESCAPED_UNICODE));
+
+// What «Löschen» announces is what happens: the prediction beside the outcome, one address after the other.
+$mrSaidOf = [];
+$mrCameOf = [];
+foreach (['frisch@mr.example', 'liste-1@mr.example', 'nein-liste@mr.example', 'ohne-zeit@mr.example', 'fremd@mr.example'] as $mrEmail) {
+    $mrSaidOf[$mrEmail] = $mrCarry()->answerAfterDelete(' ' . strtoupper($mrEmail));
+    $db->delete('newsletter_subscriber', ['email' => $mrEmail]);
+    $mrCarry()->reconcile($mrDay);
+    $mrCameOf[$mrEmail] = $mrCarry()->answer($mrEmail);
+}
+check('MR19 answerAfterDelete() says what a deleted record comes back as, and it does: the yes of the contact again; never asked where another record holds the same origin and time; the «no» of the list; null for an address nobody lists',
+    $mrSaidOf === ['frisch@mr.example' => MarketingRecords::YES, 'liste-1@mr.example' => MarketingRecords::NEVER_ASKED, 'nein-liste@mr.example' => MarketingRecords::NO, 'ohne-zeit@mr.example' => MarketingRecords::NEVER_ASKED, 'fremd@mr.example' => null]
+    && $mrCameOf === $mrSaidOf, json_encode([$mrSaidOf, $mrCameOf]));
+
+// The contact gets another address (owner Q7: a yes is for the address it was given for) — on the dialog's way and past it.
+$mrReset();
+$o['umzug'] = $oContact(['first_name' => 'Uma', 'last_name' => 'Umzug', 'email' => 'uma@kontakt-mr.ch', 'newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => '2026-11-10 10:00:00']);
+$o['roh']   = $oContact(['first_name' => 'Rolf', 'last_name' => 'Roh', 'email' => 'rolf@kontakt-mr.ch', 'newsletter_consent_source' => 'Formular', 'newsletter_consent_at' => '2026-11-11 10:00:00']);
+$mrContacts([$o['umzug'], $o['roh']]);
+$wireDi();
+MarketingRecords::create()->reconcile($mrDay);
+$mrThen = $mrStates();
+$mrEm   = DI::getUnifiedEntityManager();
+(new \Z77\Module\Contact\Services\ContactService($mrEm))->update($mrEm->getRepository(\Z77\Module\Contact\Entities\Contact::class)->find($o['umzug']), ['email' => 'uma-neu@kontakt-mr.ch']);
+$db->update('contact', ['email' => 'rolf-neu@kontakt-mr.ch'], ['id' => $o['roh']]);
+$wireDi();
+MarketingRecords::create()->reconcile($mrDay);
+check('MR20 a contact\'s new address was never asked: the carried yes stays with the old address and does not follow — neither when the contact is saved by its service nor when a project writes the column itself',
+    $mrThen === ['rolf@kontakt-mr.ch' => 'active', 'uma@kontakt-mr.ch' => 'active']
+    && $mrStates() === ['rolf-neu@kontakt-mr.ch' => 'never_asked', 'rolf@kontakt-mr.ch' => 'active', 'uma-neu@kontakt-mr.ch' => 'never_asked', 'uma@kontakt-mr.ch' => 'active'], json_encode([$mrThen, $mrStates()]));
+$mrContacts([]);
 
 // The cost (the plan's measurement): 2000 contacts, half of them with a main address; then 10 000.
 $mrCosts = [];

@@ -5,8 +5,8 @@
  * «?» and F1 open THIS help above the dialog (ui-patterns U2). The address WINDOW above the dialog
  * (ui-patterns K3) carries its own, `editAddress.help` — a window does not fall back to this one.
  * This help explains the list, the contact dialog — one `data-help-field`
- * section per field that needs a word (ui-patterns U4: the dialogs carry labels only), incl.
- * «Newsletter» (the consent, 2026-12-06) —, the addresses (the shared sections of
+ * section per field that needs a word (ui-patterns U4: the dialogs carry labels only) —, where the
+ * answer to advertising stands (Newsletter › Marketing-Datensätze, 2026-12-17), the addresses (the shared sections of
  * `_addressFieldsHelp`, also rendered by module-order's window help) and the roles another
  * module registers (`contactRoles`) — generically: contact knows no module (contact.md rules),
  * so no role is named here; the debtor role is explained by module-order's
@@ -22,7 +22,7 @@
  */
 ?>
 <h3>Kontakte</h3>
-<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, Newsletter-Einwilligung festhalten, eine Rolle festlegen, Kontakt deaktivieren, Kontakt ohne Belege löschen, Kontakt suchen.</p>
+<p>Kunden, Geschäftspartner und Personen erfassen: Kontakt anlegen, Adresse hinzufügen oder ändern, Briefanrede für E-Mails festlegen, eine Rolle festlegen, Kontakt deaktivieren, Kontakt ohne Belege löschen, Kontakt suchen.</p>
 <p>Ein <strong>Kontakt</strong> ist eine Person oder eine Organisation mit beliebig vielen <strong>Adressen</strong>, jede mit einem Typ (Hauptadresse, Rechnungsadresse, Lieferadresse …). Es gibt keinen eigenen «Kunden» neben dem Kontakt: ein Beleg nimmt sich die Adresse, die er braucht, und speichert davon eine <strong>Kopie</strong> — eine spätere Änderung am Kontakt ändert keinen bestehenden Beleg.</p>
 
 <h4>Liste</h4>
@@ -34,7 +34,7 @@
 <p>Zwei Spalten sind zuerst aus und lassen sich unter «Spalten» einschalten. <strong>Gruppen</strong> zeigt die Kontaktgruppen, in denen der Kontakt direkt ist, mit ihrem Kürzel (eine Gruppe ohne Kürzel mit ihrem gekürzten Namen); fährst du darüber, erscheint der ganze Pfad. Gesucht wird darin nach dem <strong>Kürzel</strong>, bei einer Gruppe ohne Kürzel nach ihrem Namen. Andere Bereiche können eine Spalte beitragen — z.B. <strong>Kd-Nr.</strong>, die Kundennummer eines Debitors (leer bei einem Kontakt, der kein Debitor ist); welche es gibt, hängt von der Installation ab.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und den <strong>Newsletter</strong>. Alles darin — auch Rollen, Gruppen und Einwilligung — gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
+<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong> und seine <strong>Gruppen</strong>. Alles darin, auch Rollen und Gruppen, gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
 <p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen kommen nach dem Anlegen dazu, im Dialog des Kontakts.</p>
 <section data-help-field="kind">
 <h4>Art</h4>
@@ -58,20 +58,8 @@
 </section>
 
 <h4>Newsletter</h4>
-<p>Ein Newsletter an Kontakte geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts; ein deaktivierter Kontakt bekommt keinen.</p>
-<p>Ein Kontakt hat eine Einwilligung, ohne Verlauf: eine Änderung überschreibt die bisherige. Eine <strong>Abmeldung</strong> ist stärker: wer sich von Newslettern abgemeldet hat, erhält keine Werbung mehr — auch wenn hier eine Einwilligung steht oder später eine eingetragen wird. Hier lässt sich eine Abmeldung nicht aufheben.</p>
-<section data-help-field="newsletter_consent">
-<h4>Einwilligung</h4>
-<p>Der Schalter sagt, ob der Kontakt eingewilligt hat. Eingeschaltet erscheinen <strong>Einwilligung (woher)</strong> und <strong>Einwilligung am</strong>; «woher» muss ausgefüllt sein, sonst wird nicht gespeichert. Ausgeschaltet und gespeichert ist die Einwilligung entfernt, beide Felder mit ihr.</p>
-</section>
-<section data-help-field="newsletter_consent_source">
-<h4>Einwilligung (woher)</h4>
-<p>Wo und wie der Kontakt ausdrücklich zugestimmt hat, Newsletter mit Werbung zu erhalten, z.B. «Anmeldeliste Messe Bern 2026» oder «Telefon mit Frau Meier».</p>
-</section>
-<section data-help-field="newsletter_consent_at">
-<h4>Einwilligung am</h4>
-<p>Wann der Kontakt zugestimmt hat. Leer gelassen, gilt der Zeitpunkt des Speicherns; ein Zeitpunkt in der Zukunft geht nicht.</p>
-</section>
+<p>Ein Newsletter geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts. Diese Adresse hat einen <strong>Marketing-Datensatz</strong>: Dort steht, ob die Person Werbung will, und dort wird eine Einwilligung erfasst (Newsletter › Marketing-Datensätze, wenn die Installation den Newsletter hat).</p>
+<p>Bekommt der Kontakt eine neue E-Mail-Adresse, beginnt diese als «nie gefragt». Ein Ja gilt nur für die Adresse, für die es gegeben wurde.</p>
 
 <h4>Adressen</h4>
 <p>Im Kontakt-Dialog steht jede Adresse als Karte, so wie sie auf einem Brief steht, oben ihr Typ. <strong>Bearbeiten</strong> auf der Karte und <strong>+ Adresse</strong> öffnen die Adresse in einem Fenster über dem Dialog; <strong>Speichern</strong> dort ändert die Karte sofort, was im Dialog schon eingetippt ist, bleibt stehen. Das Fenster hat eine eigene Hilfe zu den Feldern.</p>

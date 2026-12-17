@@ -20,6 +20,7 @@ $email      = $confirm['email'];
 // A deleted record of an address a contact has comes back with the next list, its answer from the suppression list.
 $after      = match ($confirm['after'] ?? null) {
     SubscriberSearch::NO          => 'Ein Kontakt hat die Adresse: sie kommt als «nein» zurück.',
+    SubscriberSearch::YES         => 'Ein Kontakt hat die Adresse und eine Einwilligung: sie kommt als «ja» zurück.',
     SubscriberSearch::NEVER_ASKED => 'Ein Kontakt hat die Adresse: sie kommt als «nie gefragt» zurück.',
     default                       => 'Das lässt sich nicht rückgängig machen.',
 };

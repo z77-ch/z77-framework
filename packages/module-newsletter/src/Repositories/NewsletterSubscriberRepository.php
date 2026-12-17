@@ -13,7 +13,7 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
  * Convention repository for {@see NewsletterSubscriber}. The deviation of this repository is the
- * read the built-in source makes: the active subscribers as plain rows, in a stable order, on
+ * read the built-in source makes: every record as a plain row, in a stable order, on
  * the DBAL connection of the same EntityManager (a list of hundreds is read, never edited, so
  * nothing is hydrated); since stage 4, the «no» of an address as one conditional
  * UPDATE ({@see refuse()}); the list Newsletter › Marketing-Datensätze with the answer, its origin in
@@ -73,18 +73,17 @@ class NewsletterSubscriberRepository extends DoctrineRepository
         . self::ORIGIN . ' AS origin, ' . self::AT . ' AS answered_at, ' . self::CONSENT_TEXT . ' AS consent_text, ' . self::REFUSED_TEXT . ' AS refused_text, '
         . self::REFUSED_AT . " AS refused_at, COALESCE(p.reason = '" . NewsletterSuppression::REASON_UNDELIVERABLE . "', FALSE) AS undeliverable" . self::LIST_FROM;
 
-    /** @return list<array{id: int, email: string, name: string, language: string, letterSalutation: string}> the active subscribers, oldest first */
-    public function activeRows(): array
+    /** @return list<array{email: string, name: string, firstName: string, language: string, letterSalutation: string}> every record whatever it answered, oldest first */
+    public function allRows(): array
     {
         $rows = $this->connection()->fetchAllAssociative(
-            'SELECT id, email, name, language, letter_salutation FROM ' . self::TABLE . ' WHERE state = ? ORDER BY id',
-            [NewsletterSubscriber::STATE_ACTIVE]
+            'SELECT email, name, first_name, language, letter_salutation FROM ' . self::TABLE . ' ORDER BY id'
         );
 
         return array_map(static fn(array $r): array => [
-            'id'               => (int) $r['id'],
             'email'            => (string) $r['email'],
             'name'             => (string) $r['name'],
+            'firstName'        => (string) $r['first_name'],
             'language'         => (string) $r['language'],
             'letterSalutation' => (string) $r['letter_salutation'],
         ], $rows);
@@ -482,6 +481,62 @@ class NewsletterSubscriberRepository extends DoctrineRepository
                 [ParameterType::STRING, ParameterType::STRING, ArrayParameterType::STRING, ParameterType::STRING]
             );
         }
+    }
+
+    /**
+     * The consents a record of a provider holds — each was carried over once (or equals one that was).
+     *
+     * @param string $createdBy the beginning of `created_by` such a record has
+     * @param string $without   an address whose record is left out
+     * @return array<string, true> "origin\ntime" => true
+     */
+    public function carriedConsents(string $createdBy, string $without = ''): array
+    {
+        $out = [];
+        foreach ($this->connection()->fetchAllNumeric(
+            'SELECT DISTINCT consent_source, consent_at FROM ' . self::TABLE . " WHERE consent_at IS NOT NULL AND created_by LIKE ? AND email <> ?",
+            [addcslashes($createdBy, '%_\\') . '%', $without]
+        ) as [$source, $at]) {
+            $out[$source . "\n" . $at] = true;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A consent recorded on a contact becomes the yes of its address's record (ADR-063 decision 19) — only
+     * of one that is still `never_asked`, and not while the suppression list holds a «no». The address is
+     * compared letter by letter: a consent for `josé@…` is none for the record of `jose@…`. All or nothing:
+     * {@see carriedConsents()} would take a rest with the same origin and time for done.
+     *
+     * @param array<string, array{source: string, at: string}> $consents by lower-cased e-mail
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function carryConsents(array $consents, \DateTimeImmutable $now): void
+    {
+        if ($consents === []) {
+            return;
+        }
+        ksort($consents, SORT_STRING);
+        $at = $now->format('Y-m-d H:i:s');
+        // The connection's transaction, not the unit of work's: that one would flush what the caller
+        // has changed in memory — a list is computed for a draft that is not saved yet.
+        $this->connection()->transactional(function () use ($consents, $at): void {
+            foreach (array_chunk($consents, self::WRITE_CHUNK, true) as $chunk) {
+                $params = [];
+                foreach ($chunk as $email => $consent) {
+                    array_push($params, (string) $email, $consent['source'], $consent['at']);
+                }
+                $given = 'SELECT ? AS email, ? AS source, ? AS at' . str_repeat(' UNION ALL SELECT ?, ?, ?', count($chunk) - 1);
+                $this->write(
+                    "UPDATE ({$given}) a STRAIGHT_JOIN " . self::TABLE . ' s FORCE INDEX (uniq_newsletter_subscriber_email) ON s.email = a.email COLLATE ' . EntityManagerFactory::COLLATION
+                        . ' SET s.state = ?, s.consent_source = a.source, s.consent_at = a.at, s.updated_at = ?'
+                        . ' WHERE s.state = ? AND BINARY s.email = BINARY a.email'
+                        . ' AND NOT EXISTS (SELECT 1 FROM newsletter_suppression p WHERE p.email = s.email AND ' . self::HOLDS_REFUSAL . ')',
+                    [...$params, NewsletterSubscriber::STATE_ACTIVE, $at, NewsletterSubscriber::STATE_NEVER_ASKED]
+                );
+            }
+        });
     }
 
     /**

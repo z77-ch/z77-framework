@@ -26,7 +26,7 @@ use Z77\Shared\Attributes\Entity;
  * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
  * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
  * `name` is the full name, `first_name` the first name alone — the contact's, copied when the record was
- * created, or as typed; only the screen reads it (ADR-063 decision 13: `{vorname}`).
+ * created, or as typed: the placeholder `{vorname}` (ADR-063 decision 13).
  * `periodicity`, the dates ({@see NewsletterSubscriberDate}) and the interests
  * ({@see NewsletterSubscriberInterest}) are the project's fields: stored, never evaluated here, written
  * by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::setFields()} only.

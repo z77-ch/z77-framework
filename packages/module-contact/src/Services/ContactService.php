@@ -32,8 +32,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     deactivated one (owner, 2026-09-21);
  *   - an address row goes when its LAST link goes — never while another
  *     link still points at it;
- *   - the newsletter consent keeps source and time together
- *     ({@see applyConsentRule()}, owner 2026-12-06).
+ *   - the deprecated newsletter consent does not follow the contact to a new
+ *     e-mail address ({@see withoutOldConsent()}).
  *
  * Validate BEFORE mutating a managed entity (ADR-039 decision 9, flush
  * scope): Doctrine writes every managed entity that changed, whether or not
@@ -108,7 +108,6 @@ final class ContactService
         if ($contact->getId() !== null) {
             throw new \LogicException('save() takes a NEW contact — an existing one is changed through update($contact, $values) so nothing is applied before validation');
         }
-        self::applyConsentRule($contact);
         $this->assertContactValid($contact);
         foreach ($contact->getAddresses() as $link) {
             $this->assertLinkValid($link, requireActiveType: true);
@@ -148,9 +147,8 @@ final class ContactService
         if ($contact->getId() === null) {
             throw new \LogicException('update() takes an existing contact — a new one goes through save()');
         }
-        $draft = self::draftOf($contact, $values);
-        // The consent rule's own values win over the posted ones, so the managed entity gets the same.
-        $values = self::applyConsentRule($draft) + $values;
+        $values = self::withoutOldConsent($contact, $values);
+        $draft  = self::draftOf($contact, $values);
         $this->assertContactValid($draft);
 
         $contact->mapFromArray($values);
@@ -301,28 +299,22 @@ final class ContactService
     }
 
     /**
-     * The newsletter consent keeps source and time together (owner 2026-12-06, Q1): consent is
-     * given when the source is not empty; a source without a time gets NOW (to the minute — what
-     * the editor shows and posts back, so a re-save changes nothing); clearing the source clears
-     * the time. Applied to $contact; returns the values it set (snake_case), [] when none.
+     * A consent recorded on the contact (deprecated, {@see Contact}) was given for the e-mail address the
+     * contact had: with another one it goes, unless $values bring a consent themselves. Otherwise the
+     * newsletter's carry-over would take it for a yes of the new address (ADR-063, owner Q7).
      *
-     * @return array<string, \DateTimeImmutable|null>
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
      */
-    private static function applyConsentRule(Contact $contact): array
+    private static function withoutOldConsent(Contact $contact, array $values): array
     {
-        $given = $contact->getNewsletterConsentSource() !== '';
-        $at    = $contact->getNewsletterConsentAt();
-        if ($given && $at === null) {
-            $now = new \DateTimeImmutable();
-            $at  = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
-        } elseif (!$given && $at !== null) {
-            $at = null;
-        } else {
-            return [];
+        $old = mb_strtolower($contact->getEmail());
+        if ($old === '' || $contact->getNewsletterConsentSource() === '' || !array_key_exists('email', $values)
+            || mb_strtolower(trim((string) $values['email'])) === $old || array_key_exists('newsletter_consent_source', $values)) {
+            return $values;
         }
-        $contact->setNewsletterConsentAt($at);
 
-        return ['newsletter_consent_at' => $at];
+        return ['newsletter_consent_source' => '', 'newsletter_consent_at' => null] + $values;
     }
 
     /** @throws InvalidContactException */

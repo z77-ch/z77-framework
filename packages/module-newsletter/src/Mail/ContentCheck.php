@@ -4,6 +4,7 @@ namespace Z77\Module\Newsletter\Mail;
 
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
+use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Shared\Content\BlockSchemaValidator;
 use Z77\Shared\Mail\Placeholders;
 
@@ -59,7 +60,7 @@ final class ContentCheck
             $problems[] = 'CANONICAL_BASE_URL ist leer — Links und Bilder im Newsletter würden ins Leere zeigen.';
         }
         if (!$this->environment->sources->has($newsletter->getSourceKey())) {
-            $problems[] = 'Die Empfängerquelle «' . $newsletter->getSourceKey() . '» gibt es nicht (mehr).';
+            $problems[] = RecipientSources::unknown($newsletter->getSourceKey());
         }
         foreach (['Betreff' => $newsletter->getSubject(), 'Kurztext neben dem Betreff' => $newsletter->getPreheader()] as $where => $text) {
             $this->names($text, $where, $known, $used, $problems);

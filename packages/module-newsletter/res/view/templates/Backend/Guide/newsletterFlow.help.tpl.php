@@ -7,7 +7,7 @@
  */
 ?>
 <h3>Newsletter: schreiben, senden, nachverfolgen</h3>
-<p>Einen Newsletter an Abonnenten oder an eine Liste des Projekts senden, testen, planen, den Versand verfolgen, fehlgeschlagene Empfänger erneut senden, Adressen sperren und Abmeldungen.</p>
+<p>Einen Newsletter an die Marketing-Datensätze oder an eine Liste des Projekts senden, testen, planen, den Versand verfolgen, fehlgeschlagene Empfänger erneut senden, Adressen sperren und Abmeldungen.</p>
 
 <h4>1. Wo</h4>
 <p>Im Bereich <strong>Newsletter</strong>: <strong>Newsletter</strong> (die Liste, jeder Newsletter in einem Fenster) und <strong>Marketing-Datensätze</strong> (jede Adresse mit ihrer Antwort zu Werbung, und die Sperrliste). Schreiben und senden darf jede Person mit Backend-Zugang (Rolle Redaktor). Postausgang und Jobs (Service) sieht nur der Admin.</p>
@@ -16,7 +16,7 @@
 <p>Newsletter › Newsletter → <strong>+ Wie letzter Newsletter</strong> (oder ▾ Leer / Aus Vorlage … / Aus Newsletter …). Im Fenster Betreff, Kurztext neben dem Betreff und Blöcke schreiben, <strong>Speichern</strong> — der neue Newsletter wird erst damit angelegt; wer vorher schliesst, hinterlässt nichts. Rechts steht die Vorschau für einen Empfänger. <strong>Testmail …</strong> schickt sofort eine Mail an eine Adresse, mit den Daten des Vorschau-Empfängers; ihre Links ändern nichts.</p>
 
 <h4>3. Empfänger</h4>
-<p>Reiter «Empfänger»: die Quelle (Abonnenten — alle, die ja zu Werbung gesagt haben — oder eine Quelle des Projekts) und ihre Felder. Die Liste darunter zeigt, wer die Mail bekäme. Abgemeldete und gesperrte Adressen bekommen nie einen Newsletter; einzelne Empfänger lassen sich mit ihrem Kästchen ausschliessen, alle auf einmal mit «Alle auswählen» im Kopf der Liste.</p>
+<p>Reiter «Empfänger»: die Quelle (die Marketing-Datensätze, mit den Filtern Rolle und Gruppe, oder eine Quelle des Projekts) und die Art. <strong>Werbung mit Einwilligung</strong> bekommt nur, wer ja gesagt hat; eine <strong>Mitteilung (keine Werbung)</strong> bekommen auch «nein» und «nie gefragt». Unzustellbare Adressen und solche ohne Marketing-Datensatz bekommen nichts. Die Liste darunter zeigt, wer die Mail bekäme, und bei den andern unter «Hinweis», warum nicht; einzelne Empfänger lassen sich mit ihrem Kästchen ausschliessen, alle auf einmal mit «Alle auswählen» im Kopf der Liste.</p>
 
 <h4>4. Senden oder planen</h4>
 <p><strong>Senden …</strong> prüft alles und zeigt die Zahl, die Dauer, Warnungen und Fehler. Grün «448 E-Mails senden» sendet zur Zeit im Feld «Senden am» (vorgeschlagen: in 5 Minuten); «Sofort senden» wartet nicht. Hinaus gehen die Mails im Hintergrund, im Tempo des Postausgangs (z. B. 10 pro Minute). Auf einem Testserver gehen alle Mails an eine Testadresse («Testversand»).</p>

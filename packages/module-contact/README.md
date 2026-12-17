@@ -14,8 +14,8 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 ## What it does
 
 - **Entities** (Doctrine, tables `contact`, `address`, `contact_address`): `Contact` (kind,
-  company, first / last name, language, e-mail, phone, active, the newsletter consent — source and
-  time), `Address` (salutation, title,
+  company, first / last name, language, e-mail, phone, active; the two newsletter consent columns are
+  deprecated until 3.0 — the answer stands on the marketing record of `z77/module-newsletter`), `Address` (salutation, title,
   first name, name, address row, street, house number, zip, city, country, e-mail, phone,
   «Briefanrede» — the greeting of a mail to this address), `ContactAddress` (the typed link with
   an optional title; two links may share one address row).
@@ -47,7 +47,7 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
   rename and move —, `delete()` — refused with sub-groups, removes the memberships —,
   `setGroups()` for a contact); `ContactGroupRepository::tree()` / `memberTotals()` (distinct
   contacts incl. sub-groups) / `groupIdsOf()` / `contactIdsIn()` (the distinct contacts of a set of
-  groups — the newsletter's parameter «Gruppe» passes a subtree). Screens: Stammdaten › Kontakte ›
+  groups — the newsletter's filter «Gruppe» passes a subtree). Screens: Stammdaten › Kontakte ›
   Kontaktgruppen, «Gruppen» in the contact dialog, the group filter of the contact list.
 
 ```php

@@ -25,7 +25,8 @@ interface ListsContacts
     /**
      * Whether holding this role IS an existing customer relationship (fixed in code, no query) —
      * «Debitor» and «Kreditor» answer true (owner 2026-12-06, Q2), a prospect role would answer
-     * false. Whether that is enough for advertising without consent is the operator's judgement.
+     * false. Nothing in the framework reads it since 2026-12-17 (ADR-063 decision 11: advertising
+     * needs the person's yes, also for a customer); it stays until 3.0 for the classes that implement it.
      */
     public function provesCustomer(): bool;
 }

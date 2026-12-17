@@ -21,7 +21,7 @@
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var \Z77\Module\Newsletter\Source\RecipientSource|null $source
  * @var string $sourceKey
- * @var string $basis    the Art shown (opt_in | customer | service — as typed, or the stored one)
+ * @var string $basis    the Art shown (opt_in | service — as typed, or the stored one; customer in history)
  * @var array<string, mixed> $values   the fields' values (as typed, or the stored ones)
  * @var bool   $changed  the fields differ from the stored recipients
  * @var array<string, mixed>|null $live the live list's context (a draft), null otherwise
@@ -30,7 +30,7 @@
  * @var string $formId
  * @var bool   $editable
  * @var array<string, string> $sourceLabels
- * @var array<string, string> $basisLabels  basis => label (NewsletterListing::BASIS_LABELS)
+ * @var array<string, string> $basisLabels  basis => label (NewsletterListing::basisLabels())
  * @var string $region
  * @var string $actionBase
  */

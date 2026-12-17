@@ -36,7 +36,9 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     interests (decisions 3 and 4), checked against the project's lists ({@see MarketingLists}).
  *     Stored only: nothing in the framework decides by them.
  *
- * @internal until source contract v1.2 (marketing-record-bauplan.md §4)
+ * Part of the source contract v1.2 (marketing-record-bauplan.md §4): {@see answer()}, {@see fields()} and
+ * {@see lists()}. Who may get a newsletter is not decided here but at the gate,
+ * {@see \Z77\Module\Newsletter\Mail\Exclusions}.
  */
 final class MarketingRecords
 {
@@ -175,7 +177,11 @@ final class MarketingRecords
      *      language and Briefanrede;
      *   3. a record whose address carries a «no» on the suppression list becomes `unsubscribed`, also
      *      one of step 2;
-     *   4. a `never_asked` record whose address no provider lists any more goes, with its dates and
+     *   4. a `never_asked` record whose address is listed with a consent recorded on the CONTACT becomes
+     *      `active` with that origin and time (decision 19) — after step 3, so never over a «no». Each
+     *      consent counts ONCE: one that a record a provider created holds already is not used again, so
+     *      it does not follow a contact to its new address (owner Q7). Goes with the contact's columns (Q10);
+     *   5. a `never_asked` record whose address no provider lists any more goes, with its dates and
      *      interests — only one a provider asked in this call had created: the records of a package that
      *      is missing at the moment stay.
      *
@@ -198,28 +204,47 @@ final class MarketingRecords
         $missing  = array_diff_key($listed, $known);
         $creators = array_map(static fn(string $key): string => self::CREATED_BY . $key, array_keys($providers));
         $gone     = array_filter(array_diff_key($known, $listed), static fn(array $record): bool => $record['state'] === NewsletterSubscriber::STATE_NEVER_ASKED && in_array($record['createdBy'], $creators, true));
-        if ($missing === [] && $gone === [] && !$records->hasRefusalsToAdopt()) {
+        $consents = array_filter(
+            array_map(static fn(array $entry): ?array => $entry['consent'], $listed),
+            static fn(?array $consent, string $email): bool => $consent !== null && ($known[$email]['state'] ?? NewsletterSubscriber::STATE_NEVER_ASKED) === NewsletterSubscriber::STATE_NEVER_ASKED,
+            ARRAY_FILTER_USE_BOTH
+        );
+        if ($consents !== []) {
+            $used     = $records->carriedConsents(self::CREATED_BY);
+            $consents = array_filter($consents, static fn(array $consent): bool => !isset($used[$consent['source'] . "\n" . $consent['at']]));
+        }
+        if ($missing === [] && $gone === [] && $consents === [] && !$records->hasRefusalsToAdopt()) {
             return;
         }
-        $this->exclusively(static function () use ($records, $missing, $gone, $now): void {
+        $this->exclusively(static function () use ($records, $missing, $gone, $consents, $now): void {
             // An address new to PHP may have a record for the database (an accent): that one is held too.
             $held = array_flip($records->addUnanswered($missing, $now));
             $records->adoptRefusals($now);
+            $records->carryConsents($consents, $now);
             $records->removeUnanswered(array_map(strval(...), array_keys(array_filter($gone, static fn(array $record): bool => !isset($held[$record['id']])))));
         });
     }
 
     /**
-     * The provider that lists the address: its record comes back after a deletion ({@see reconcile()}).
+     * The answer the address has again when its record is deleted now and {@see reconcile()} runs.
      *
-     * @return string|null the provider's key (`contacts`); null = none lists it
+     * @return string|null {@see YES} (a consent recorded on the contact is carried over again) | {@see NO} |
+     *                     {@see NEVER_ASKED}; null = no provider lists the address, the record stays away
      * @throws \Throwable whatever a provider throws, a broken registry
      */
-    public function listedBy(string $email): ?string
+    public function answerAfterDelete(string $email): ?string
     {
-        $entry = self::listed($this->providers())[mb_strtolower(trim($email))] ?? null;
+        $email = mb_strtolower(trim($email));
+        $entry = self::listed($this->providers())[$email] ?? null;
+        if ($entry === null) {
+            return null;
+        }
+        if ($this->suppressions()->holdsRefusal($email)) {
+            return self::NO;
+        }
+        $consent = $entry['consent'];
 
-        return $entry === null ? null : substr($entry['createdBy'], strlen(self::CREATED_BY));
+        return $consent !== null && !isset($this->subscribers()->carriedConsents(self::CREATED_BY, $email)[$consent['source'] . "\n" . $consent['at']]) ? self::YES : self::NEVER_ASKED;
     }
 
     /** @return array<string, AddressProvider> */
@@ -230,8 +255,9 @@ final class MarketingRecords
 
     /**
      * @param array<string, AddressProvider> $providers
-     * @return array<string, array{address: MarketingAddress, createdBy: string}> lower-cased e-mail => the first
-     *         one listed; an address the column cannot hold ('' or too long) is left out
+     * @return array<string, array{address: MarketingAddress, createdBy: string, consent: array{source: string, at: string}|null}>
+     *         lower-cased e-mail => the first one listed, with the first consent any of them brings (origin AND
+     *         time, as the record stores them); an address the column cannot hold ('' or too long) is left out
      */
     private static function listed(array $providers): array
     {
@@ -243,7 +269,11 @@ final class MarketingRecords
                 }
                 $email = mb_strtolower(trim($address->email));
                 if ($email !== '' && mb_strlen($email) <= NewsletterSubscriber::EMAIL_LENGTH) {
-                    $listed[$email] ??= ['address' => $address, 'createdBy' => self::CREATED_BY . $key];
+                    $listed[$email] ??= ['address' => $address, 'createdBy' => self::CREATED_BY . $key, 'consent' => null];
+                    $source = mb_substr(trim($address->consentSource), 0, NewsletterSubscriber::CONSENT_LENGTH);
+                    if ($source !== '' && $address->consentAt !== null) {
+                        $listed[$email]['consent'] ??= ['source' => $source, 'at' => $address->consentAt->format('Y-m-d H:i:s')];
+                    }
                 }
             }
         }

@@ -99,7 +99,7 @@ class ContactGroupRepository extends DoctrineRepository
     /**
      * The contacts in ANY of $groupIds, DISTINCT and ascending — a contact in two of them is
      * listed once. The caller passes a whole subtree (`ContactGroupTree::subtreeIds()`) when a
-     * group includes its sub-groups: the newsletter source «Kontakte», parameter «Gruppe»
+     * group includes its sub-groups: the newsletter's filter «Gruppe»
      * (contact-groups-bauplan.md §7). ONE query; `[]` → `[]` without a query. Inactive contacts
      * are included — filtering them is the caller's.
      *

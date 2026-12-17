@@ -4,7 +4,7 @@
  * the window, inside the tab's fetch region (`_recipients`; search, sort, page and «Aktualisieren»
  * reload the region from `recipients?id=` — with the form's values in `$keep` when they are not
  * saved, F-22). Computed when the window opens and whenever the fields change: the source asked
- * now, the Sperrliste and the manual exclusions applied — no «Empfänger berechnen»; the send
+ * now, the gate applied (`Mail\Exclusions`) — no «Empfänger berechnen»; the send
  * computes again and freezes.
  *
  *   - the COUNT LINE first (`_count`): who gets the mail, who does not and why, «Stand 10:42 ·
@@ -16,7 +16,7 @@
  *     until then), saved at once by its click (`data-fetch-toggle` → `exclude`): unticked = excluded
  *     by hand, kept by e-mail + reference, so it stays after every refresh. The rows join the
  *     window's own empty selection form by `form=` (no name — the region's «follow» ignores them);
- *     a locked candidate (unsubscribed, blocked, the source's own reason, the Art —
+ *     a locked candidate (the source's own reason, the gate's —
  *     `NewsletterListing::isSelectable()`) is disabled, the reason its title and in «Hinweis»;
  *   - «Alle auswählen» in the head (`Column::checkAll()`, `partials/listHead` with `checkAll`):
  *     ONE POST to `exclude-all` with the list's search, sort and page — the server ticks / unticks
@@ -25,8 +25,8 @@
  *     While the fields above are NOT saved (`$changed`) every checkbox and «Alle auswählen» are
  *     disabled: the list is a preview, «Speichern» first; so are they all in a NEW window (`$isNew` —
  *     no newsletter to keep an exclusion yet, «Erst nach dem ersten Speichern»);
- *   - one column per placeholder the source provides; an empty one is a quiet hint here (the
- *     warning comes in the send dialog);
+ *   - one column per placeholder the source provides; an empty one is a quiet «Hinweis» here (the
+ *     warning comes in the send dialog). «Hinweis» is searched by what it shows (`NewsletterListing::hint()`);
  *   - the excluded stand at the end.
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
@@ -106,10 +106,7 @@ $checkAll = $waits !== null ? ['disabled' => true, 'title' => $waits] : [
                     <?php foreach ($placeholders as $name): ?>
                     <span class="be-list__cell" data-priority="3"><?= e((string) ($c->values[$name] ?? '')) ?></span>
                     <?php endforeach; ?>
-                    <span class="be-list__cell be-list__cell--muted" data-priority="2"><?php
-                        $empty = array_values(array_filter($placeholders, static fn(string $n): bool => trim((string) ($c->values[$n] ?? '')) === ''));
-                        echo e($c->excludedReason ?? ($empty !== [] ? '{' . implode('}, {', $empty) . '} leer' : ''));
-                    ?></span>
+                    <label class="be-list__cell be-list__cell--muted" for="<?= e($definition->inputId('f_note')) ?>" data-priority="2"><?= e(\Z77\Module\Newsletter\Ui\NewsletterListing::hint($c, $placeholders)) ?></label>
                 </div>
             </div>
             <?php endforeach; ?>

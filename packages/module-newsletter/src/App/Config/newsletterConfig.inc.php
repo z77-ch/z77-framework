@@ -17,8 +17,6 @@ use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Marketing\ContactAddresses;
-use Z77\Module\Newsletter\Source\ContactSource;
-use Z77\Module\Newsletter\Source\MemberSource;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 
 /**
@@ -66,14 +64,10 @@ return [
         NewsletterSubscriberInterest::class,
     ],
 
-    // Seam 1 — recipient sources, key => class. The built-in ones: the subscriber list, the
-    // contacts of module-contact and the active accounts of module-member (`Source\OptionalSource`:
-    // each skipped while its package is not installed and registered — a literal here, no
-    // class_exists(), newsletter-sources-bauplan §4.3).
+    // Seam 1 — recipient sources, key => class. The one built-in: the marketing records (ADR-063
+    // decision 13), with the filters «Rolle» and «Gruppe» while module-contact is installed.
     'newsletterSources' => [
         SubscriberSource::KEY => SubscriberSource::class,
-        'contacts'            => ContactSource::class,
-        'members'             => MemberSource::class,
     ],
 
     // Deleting a contact (owner 2026-12-09): module-contact's registry `contactUsage` asks every

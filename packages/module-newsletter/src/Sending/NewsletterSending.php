@@ -38,7 +38,7 @@ use Z77\Shared\Mail\SenderIdentity;
  * THE FREEZE (send click «Jetzt», or the job at a scheduled send's due time):
  *
  * ```text
- * the list as the send takes it (LiveList: source, dedupe, manual exclusions, suppression)
+ * the list as the send takes it (LiveList: source, dedupe, the gate — Exclusions)
  *   → blocking list problems (ChecksParameters, a throwing source, nobody included) refuse
  *   → ONE unit of work: the claim (send_started_at, the redirect stamp, «Senden als») + a row per candidate
  *     (an excluded one with its reason, state `excluded`; test rows untouched — never counted)
@@ -61,7 +61,9 @@ use Z77\Shared\Mail\SenderIdentity;
  *      setting is READ (one place, Rule 2), never copied.
  *   3. QUEUE the chunk: a recipient whose outbox source `deliveriesOf()` already knows is only
  *      marked (idempotent — the recipient row and the outbox row are two transactions; a crash
- *      between them is healed here); the suppression list is checked again (decision 4); each
+ *      between them is healed here); the gate is asked again (decision 4, ADR-063 decisions 10–12:
+ *      whatever the freeze allowed, an address that is undeliverable, has no marketing record or — for
+ *      advertising — no yes NOW gets nothing, its row becomes `excluded` with the reason); each
  *      mail is rendered (a throw → «nicht versendbar: …») and pre-checked with
  *      `OutboxService::problems()` — a refused recipient is marked with the reason and the send
  *      goes on, so `queueBatch()` (all-or-nothing) gets only drafts it accepts. `List-Unsubscribe`
@@ -109,6 +111,7 @@ final class NewsletterSending
         private NewsletterListeners $listeners,
         private Exclusions $exclusions,
         private ?JobQueue $jobs = null,
+        private ?MarketingRecords $records = null,
     ) {
     }
 
@@ -233,8 +236,11 @@ final class NewsletterSending
     /**
      * «Erneut senden» of a failed recipient — also to a CORRECTED address (the row's e-mail is
      * replaced). A new outbox row; the recipient id, and so its link and unsubscribe tokens, stay.
+     * A corrected address the gate does not let through — it usually has no marketing record yet — is
+     * refused here, with the reason; the old one is asked when the job renders it.
      *
-     * @throws SendRefused closed / not sent / the recipient is not failed / anonymised / the address is taken
+     * @throws SendRefused closed / not sent / the recipient is not failed / anonymised / the address is
+     *                     taken or does not get this newsletter
      * @throws \InvalidArgumentException not an e-mail address
      */
     public function resend(Newsletter $newsletter, int $recipientId, string $actor, ?string $correctedAddress = null, ?\DateTimeImmutable $now = null): RecipientView
@@ -259,6 +265,12 @@ final class NewsletterSending
             }
             if ($this->recipients()->keyTaken($id, $address, $row['view']->reference, $recipientId)) {
                 throw new SendRefused(["«{$address}» ist in diesem Newsletter schon Empfänger."]);
+            }
+            $this->records()->reconcile($now);
+            $kind   = ($this->newsletters()->fresh($id) ?? $newsletter)->getKind();
+            $reason = $this->exclusions->refusals([$address], $kind)[mb_strtolower($address)] ?? null;
+            if ($reason !== null) {
+                throw new SendRefused(["«{$address}» bekommt diesen Newsletter nicht: {$reason}."]);
             }
         }
         if (!$this->recipients()->requeue($recipientId, self::nextSource($id, $recipientId, $row['outboxSource']), $address)) {
@@ -562,8 +574,12 @@ final class NewsletterSending
             }
         }
 
-        // The suppression re-checked per recipient (decision 4): an unsubscribe since the freeze counts.
-        $suppressed = $this->exclusions->suppressionReasons(array_map(static fn(RecipientView $r): string => $r->email, $render), $newsletter->getKind());
+        // The gate asked again per recipient: an answer since the freeze counts, and so does a row that a
+        // release before ADR-063 froze — hence the records first (a consent of a contact is carried over).
+        if ($render !== []) {
+            $this->records()->reconcile();
+        }
+        $suppressed = $this->exclusions->refusals(array_map(static fn(RecipientView $r): string => $r->email, $render), $newsletter->getKind());
         $renderer   = $this->check->drafts()->renderer();
         $drafts     = [];
         $owners     = [];
@@ -719,6 +735,11 @@ final class NewsletterSending
     private static function last(array $deliveries): ?array
     {
         return $deliveries === [] ? null : $deliveries[array_key_last($deliveries)];
+    }
+
+    private function records(): MarketingRecords
+    {
+        return $this->records ??= new MarketingRecords($this->em, new QueuedMails($this->em, $this->outbox));
     }
 
     private function idOf(Newsletter $newsletter): int

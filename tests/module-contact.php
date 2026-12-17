@@ -27,8 +27,8 @@
  *   - the list search finds by company, name (either order) and e-mail;
  *   - the list limit comes from contactConfig `contactListLimit` (default
  *     200), a project override wins, anything but a positive int throws;
- *   - the newsletter consent (source + time, kept together by the service)
- *     and the read API for a mailing (`activeMailRows()`,
+ *   - the deprecated newsletter consent (ADR-063): off every form, still accepted by the
+ *     service, gone with a changed e-mail address; and the read API for a mailing (`activeMailRows()`,
  *     `mailRowsByType()`): scalar rows, one query each;
  *   - the contact groups (contact-groups-bauplan.md stage 1, data side): the
  *     tree, its validator and draft offline (I); create / rename / move /
@@ -716,29 +716,22 @@ check('G11 the repository honours the limit it is given', count($em13->getReposi
 
 // ── H. newsletter consent and the read API for a mailing (newsletter-sources-bauplan.md stage 2) ─
 
-echo "H. Newsletter consent (Q1) and the mail rows\n";
+echo "H. The deprecated newsletter consent (ADR-063 decision 19) and the mail rows\n";
 $emH  = $wireDi();
 $svcH = new ContactService($emH);
 $addr = static fn(string $name, string $email, array $more = []) => new Address($more + ['name' => $name, 'street' => 'Weg', 'house_no' => '1', 'zip' => '3000', 'city' => 'Bern', 'country' => 'CH', 'email' => $email]);
-$before = new \DateTimeImmutable();
-$meier  = new Contact(['kind' => 'person', 'first_name' => 'Vreni', 'last_name' => 'Meier', 'language' => 'de', 'email' => 'vreni@example.ch', 'newsletter_consent_source' => '  Messe Bern 2026 ']);
+$meier  = new Contact(['kind' => 'person', 'first_name' => 'Vreni', 'last_name' => 'Meier', 'language' => 'de', 'email' => 'vreni@example.ch', 'newsletter_consent_source' => '  Messe Bern 2026 ', 'newsletter_consent_at' => new \DateTimeImmutable('2026-11-01 08:00:00')]);
 $meier->addAddress(new ContactAddress($meier, 'newsletter', $addr('Meier', 'news1@example.ch', ['salutation' => 'Frau', 'title' => 'Dr.', 'first_name' => 'Vreni', 'letter_salutation' => 'Liebe Vreni'])));
 $meier->addAddress(new ContactAddress($meier, 'main', $addr('Meier', 'haupt@example.ch')));
 $meier->addAddress(new ContactAddress($meier, 'newsletter', $addr('Meier Büro', 'news2@example.ch')));
 $svcH->save($meier);
 $hRead = $wireDi()->getRepository(Contact::class)->find($meier->getId());
-check('H1 a consent source without a time gets NOW, to the minute (seconds 0, what the editor posts back); the source is trimmed; both read back from the database',
-    $hRead->getNewsletterConsentSource() === 'Messe Bern 2026' && $hRead->getNewsletterConsentAt() !== null
-    && $hRead->getNewsletterConsentAt()->format('s') === '00' && $hRead->getNewsletterConsentAt() <= new \DateTimeImmutable()
-    && $hRead->getNewsletterConsentAt()->format('Y-m-d H:i') >= $before->format('Y-m-d H:i'));
+check('H1 the service still accepts the deprecated consent fields of a new contact: source (trimmed) and time read back from the database',
+    $hRead->getNewsletterConsentSource() === 'Messe Bern 2026' && $hRead->getNewsletterConsentAt()?->format('Y-m-d H:i:s') === '2026-11-01 08:00:00');
 $emH2 = $wireDi();
 (new ContactService($emH2))->update($emH2->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => 'Telefon', 'newsletter_consent_at' => new \DateTimeImmutable('2026-11-30 09:15:00')]);
 $hRow = $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]);
-check('H2 a given past time is kept as it is', $hRow['newsletter_consent_source'] === 'Telefon' && $hRow['newsletter_consent_at'] === '2026-11-30 09:15:00');
-$emH3 = $wireDi();
-(new ContactService($emH3))->update($emH3->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => '']);
-$hRow = $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]);
-check('H3 clearing the source clears the time (no consent = no time)', $hRow['newsletter_consent_source'] === '' && $hRow['newsletter_consent_at'] === null);
+check('H2 … and of a change', $hRow['newsletter_consent_source'] === 'Telefon' && $hRow['newsletter_consent_at'] === '2026-11-30 09:15:00');
 $emH4 = $wireDi();
 (new ContactService($emH4))->update($emH4->getRepository(Contact::class)->find($meier->getId()), ['newsletter_consent_source' => 'Anmeldeliste', 'newsletter_consent_at' => new \DateTimeImmutable('2026-12-01 10:00:00')]);
 $emH4b = $wireDi();
@@ -751,24 +744,30 @@ check('H5 refused: a consent time in the future (newsletter_consent_at), a sourc
     $future !== null && $future->validator->hasFieldError('newsletter_consent_at') && $long !== null && $long->validator->hasFieldError('newsletter_consent_source')
     && (new ContactValidator(new Contact(['kind' => 'person', 'last_name' => 'X', 'language' => 'de', 'newsletter_consent_source' => str_repeat('x', 190)])))->isValid()
     && $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]) === ['newsletter_consent_source' => 'Anmeldeliste', 'newsletter_consent_at' => '2026-12-01 10:00:00']);
-$timeOnly = new Contact(['kind' => 'organisation', 'company' => 'Ohne Adresse AG', 'language' => 'fr', 'email' => 'info@ohne.ch', 'newsletter_consent_at' => new \DateTimeImmutable('2026-01-01 08:00:00')]);
-(new ContactService($wireDi()))->save($timeOnly);
-check('H6 a time without a source is no consent — the new contact is saved without it', $db->fetchOne('SELECT newsletter_consent_at FROM contact WHERE id = ?', [$timeOnly->getId()]) === null);
-$posted = ContactForm::contactValues(['last_name' => 'X', 'newsletter_consent_source' => ' Messe ', 'newsletter_consent_at' => '2026-12-01T09:15']);
-check('H7 the form path: ContactForm::contactValues() turns the datetime-local string into the minute; \'\' and a non-minute are null (the service then applies its rule); an absent key stays absent',
-    $posted['newsletter_consent_source'] === 'Messe' && $posted['newsletter_consent_at'] instanceof \DateTimeImmutable && $posted['newsletter_consent_at']->format('Y-m-d H:i:s') === '2026-12-01 09:15:00'
-    && ContactForm::contactValues(['newsletter_consent_at' => ''])['newsletter_consent_at'] === null
-    && ContactForm::contactValues(['newsletter_consent_at' => '1.12.2026 9:15'])['newsletter_consent_at'] === null
-    && ContactForm::contactValues(['newsletter_consent_at' => '2026-02-30T09:15'])['newsletter_consent_at'] === null
-    && !array_key_exists('newsletter_consent_at', ContactForm::contactValues(['last_name' => 'X'])));
-$fieldsTpl = file_get_contents($contactTpl . 'ContactController/_contactFields.tpl.php');
-$helpTpl   = file_get_contents($contactTpl . 'ContactController/list.help.tpl.php');
-check('H8 the contact dialog (and only it — `newsletter` is opt-in, the «+ Kontakt» of another screen passes none) shows the section «Newsletter» with «Einwilligung (woher)» and «Einwilligung am»; the help explains both as field sections; no hint text, no module named',
-    str_contains($fieldsTpl, "if (!empty(\$newsletter))") && str_contains($fieldsTpl, 'name="newsletter_consent_source"') && str_contains($fieldsTpl, 'type="datetime-local" name="newsletter_consent_at"')
-    && str_contains($fieldsTpl, '>Einwilligung (woher)<') && str_contains($fieldsTpl, '>Einwilligung am<')
-    && str_contains(file_get_contents($contactTpl . 'ContactController/edit.tpl.php'), "'newsletter' => true")
-    && str_contains($helpTpl, '<section data-help-field="newsletter_consent_source">') && str_contains($helpTpl, '<section data-help-field="newsletter_consent_at">')
-    && !str_contains($fieldsTpl . $helpTpl, 'module-newsletter'));
+$hConsent = static fn(): array => array_values((array) $db->fetchAssociative('SELECT newsletter_consent_source, newsletter_consent_at FROM contact WHERE id = ?', [$meier->getId()]));
+$hUpdate  = static function (array $values) use ($wireDi, $meier): void {
+    $em = $wireDi();
+    (new ContactService($em))->update($em->getRepository(Contact::class)->find($meier->getId()), $values);
+};
+$hUpdate(['email' => ' VRENI@example.ch ']);
+$hSame = $hConsent();
+$hUpdate(['email' => 'neu@example.ch', 'newsletter_consent_source' => 'Telefon neu', 'newsletter_consent_at' => new \DateTimeImmutable('2026-12-02 10:00:00')]);
+$hOwn = $hConsent();
+$hUpdate(['email' => 'vreni@example.ch']);
+check('H3 another e-mail address leaves the recorded consent behind (owner Q7: a yes is for the address it was given for) — the same address in other letters keeps it, a change that brings its own consent keeps that',
+    $hSame === ['Anmeldeliste', '2026-12-01 10:00:00'] && $hOwn === ['Telefon neu', '2026-12-02 10:00:00'] && $hConsent() === ['', null]);
+$hUpdate(['newsletter_consent_source' => 'Anmeldeliste', 'newsletter_consent_at' => new \DateTimeImmutable('2026-12-01 10:00:00')]);
+$plain = new Contact(['kind' => 'organisation', 'company' => 'Ohne Adresse AG', 'language' => 'fr', 'email' => 'info@ohne.ch']);
+(new ContactService($wireDi()))->save($plain);
+$stale = ContactForm::contactValues(['last_name' => 'X', 'newsletter_consent' => true, 'newsletter_consent_source' => ' Messe ', 'newsletter_consent_at' => '2026-12-01T09:15']);
+$staleForm = (new ContactForm(addressRequired: false))->fromPost(['kind' => 'person', 'last_name' => 'X', 'language' => 'de', 'newsletter_consent_source' => 'Messe', 'newsletter_consent_at' => '2026-12-01T09:15']);
+check('H6 no form writes the consent any more: what a dialog opened before the update still posts (switch, source, time) is dropped — neither a yes nor a deletion',
+    $stale === ['last_name' => 'X'] && $staleForm->contact->getNewsletterConsentSource() === '' && $staleForm->contact->getNewsletterConsentAt() === null);
+$hTpls   = implode('', array_map(file_get_contents(...), glob($contactTpl . 'ContactController/*.tpl.php')));
+$helpTpl = file_get_contents($contactTpl . 'ContactController/list.help.tpl.php');
+check('H8 no contact template shows the consent (no switch, no «woher», no «am»); the help says where the answer stands and names no module',
+    !str_contains($hTpls, 'newsletter_consent') && !str_contains($hTpls, 'Einwilligung (woher)') && !str_contains($hTpls, 'CONSENT_')
+    && str_contains($helpTpl, 'Newsletter › Marketing-Datensätze') && str_contains($helpTpl, 'nie gefragt') && !str_contains($helpTpl, 'module-newsletter'));
 
 $inactive = new Contact(['kind' => 'person', 'last_name' => 'Ruhend', 'language' => 'de', 'email' => 'ruht@example.ch']);
 $inactive->addAddress(new ContactAddress($inactive, 'newsletter', $addr('Ruhend', 'ruht-news@example.ch')));
@@ -791,19 +790,19 @@ $queries  = static function (callable $fn) use ($question): array {
 $rowById = array_column($rows, null, 'id');
 check('H9 activeMailRows(): every ACTIVE contact as a scalar row in id order — inactive ones (the deactivated Müller AG, «Ruhend») are not there; ONE query',
     $nRows === 1 && array_keys($rowById) === array_map('intval', $db->fetchFirstColumn('SELECT id FROM contact WHERE active = 1 ORDER BY id'))
-    && !isset($rowById[$musterId]) && !isset($rowById[(int) $inactive->getId()]) && isset($rowById[(int) $timeOnly->getId()]));
+    && !isset($rowById[$musterId]) && !isset($rowById[(int) $inactive->getId()]) && isset($rowById[(int) $plain->getId()]));
 check('H10 … a row carries exactly id (int), kind, company, first / last name, language, e-mail and the two consent fields — no entity',
     array_keys($rowById[(int) $meier->getId()]) === ['id', 'kind', 'company', 'first_name', 'last_name', 'language', 'email', 'newsletter_consent_source', 'newsletter_consent_at']
     && $rowById[(int) $meier->getId()]['id'] === (int) $meier->getId() && $rowById[(int) $meier->getId()]['email'] === 'vreni@example.ch'
     && $rowById[(int) $meier->getId()]['newsletter_consent_source'] === 'Anmeldeliste' && $rowById[(int) $meier->getId()]['newsletter_consent_at'] === '2026-12-01 10:00:00'
-    && $rowById[(int) $timeOnly->getId()]['newsletter_consent_source'] === '' && $rowById[(int) $timeOnly->getId()]['newsletter_consent_at'] === null
-    && $rowById[(int) $timeOnly->getId()]['language'] === 'fr');
+    && $rowById[(int) $plain->getId()]['newsletter_consent_source'] === '' && $rowById[(int) $plain->getId()]['newsletter_consent_at'] === null
+    && $rowById[(int) $plain->getId()]['language'] === 'fr');
 [$links, $nLinks] = $queries(fn() => $lRepo->mailRowsByType(['newsletter', 'main']));
 $mine = $links[(int) $meier->getId()] ?? [];
 check('H11 mailRowsByType([newsletter, main]): contact id ⇒ its links of those types in link-id order — two «newsletter» links and the main one; a contact without any address has no key; ONE query',
     $nLinks === 1 && array_column($mine, 'type_code') === ['newsletter', 'main', 'newsletter'] && array_column($mine, 'email') === ['news1@example.ch', 'haupt@example.ch', 'news2@example.ch']
     && array_column($mine, 'link_id') === array_map('intval', $db->fetchFirstColumn("SELECT id FROM contact_address WHERE contact_id = ? ORDER BY id", [$meier->getId()]))
-    && !isset($links[(int) $timeOnly->getId()]));
+    && !isset($links[(int) $plain->getId()]));
 check('H12 … a row carries the link id (int), the type and the address\'s salutation, title, first name, name, e-mail and letter salutation',
     $mine[0] === ['link_id' => $mine[0]['link_id'], 'type_code' => 'newsletter', 'salutation' => 'Frau', 'title' => 'Dr.', 'first_name' => 'Vreni', 'name' => 'Meier', 'email' => 'news1@example.ch', 'letter_salutation' => 'Liebe Vreni']
     && is_int($mine[0]['link_id']));
@@ -1264,9 +1263,9 @@ check('K1-16 the help: the list paragraph names the columns, the magnifier / a c
     && str_contains($k1Help, 'ohne Rolle') && str_contains($k1Help, '<strong>Zurücksetzen</strong>')
     && !str_contains($k1Help, 'Das Suchfeld') && !str_contains($k1Help, 'höchstens 200') && !str_contains($k1Help, 'blättert noch nicht'));
 
-// ── K2. The contact dialog: large, two columns, one scroll area, roles with «Speichern», the consent switch (ui-patterns-bauplan K2) ─
+// ── K2. The contact dialog: large, two columns, one scroll area, roles with «Speichern» (ui-patterns-bauplan K2) ─
 
-echo "K2. The contact dialog: two columns, roles saved with «Speichern», the newsletter switch (ui-patterns K2, owner 2026-12-08)\n";
+echo "K2. The contact dialog: two columns, roles saved with «Speichern» (ui-patterns K2, owner 2026-12-08)\n";
 $k2Host = new class { use ContactControllerTrait; };
 $k2Call = static fn(string $method, mixed ...$args): mixed => (new \ReflectionMethod($k2Host, $method))->invoke(null, ...$args);
 $k2State = static fn(bool $on, string $offConfirm = '', bool $switchable = true, string $reason = ''): \Z77\Module\Contact\Roles\ContactRoleState
@@ -1327,32 +1326,16 @@ check('K2-4 the edit save in order (source): the posted draft checked and the ro
     && str_contains($k2EditFn, "->addCommand('replace-html', ['target' => FetchResponse::rowTarget('contact'")
     && substr_count($k2EditFn, "addCommand('close-modal')") === 1 && str_contains($k2EditFn, "\$plan['refused'] + \$this->applyRoles(")
     && !str_contains($k2Src, 'applyRolesToNew') && !str_contains($k2Src, 'rolesAnswer') && !str_contains($k2Src, "'contactRole.'"));
-$k2EmBefore = $count('contact');
-$k2On   = (new ContactForm(addressRequired: false))->fromPost(['kind' => 'person', 'last_name' => 'K2 Ohne Quelle', 'language' => 'de', ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => '  ']);
-$k2Off  = ContactForm::contactValues(['last_name' => 'X', ContactForm::CONSENT_SWITCH => false, 'newsletter_consent_source' => 'Messe', 'newsletter_consent_at' => '2026-12-01T09:15']);
-$k2Keep = ContactForm::contactValues(['last_name' => 'X', ContactForm::CONSENT_SWITCH => '1', 'newsletter_consent_source' => 'Messe', 'newsletter_consent_at' => '2026-12-01T09:15']);
-check('K2-5 the newsletter consent as a switch (open point 4): OFF empties source and time whatever the hidden panel posts; ON keeps them; ON without a source refuses the save on «woher» (nothing written); without the switch (debtor\'s «+ Kontakt», an import) the fields are taken as posted',
-    $k2Off['newsletter_consent_source'] === '' && $k2Off['newsletter_consent_at'] === null
-    && $k2Keep['newsletter_consent_source'] === 'Messe' && $k2Keep['newsletter_consent_at'] instanceof \DateTimeImmutable
-    && ContactForm::contactValues(['newsletter_consent_source' => 'Messe'])['newsletter_consent_source'] === 'Messe'
-    && ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => ' ']) && !ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => true, 'newsletter_consent_source' => 'Telefon'])
-    && !ContactForm::consentWithoutSource([ContactForm::CONSENT_SWITCH => '0']) && !ContactForm::consentWithoutSource(['newsletter_consent_source' => ''])
-    && !$k2On->save(new ContactService($wireDi())) && $k2On->validator?->getFieldError('newsletter_consent_source') === ContactForm::CONSENT_SOURCE_MISSING
-    && $k2On->contact->getId() === null && $count('contact') === $k2EmBefore);
 $k2Tpl    = __DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/';
 $k2Edit   = file_get_contents($k2Tpl . 'edit.tpl.php');
 $k2Roles  = file_get_contents($k2Tpl . '_roles.tpl.php');
-$k2Fields = file_get_contents($k2Tpl . '_contactFields.tpl.php');
-check('K2-6 the dialog: ONE body (be-modal__body--blocks) in ONE form, two columns of blocks with declared measures (--be-form-blocks); left Kontakt (+ Erste Adresse on «add»), right Rollen and Newsletter; the role line: hidden 0, the switch NEVER disabled, the summary only for a role that is on, the link; the question as a tick roles_confirm[<key>] «Ja, <Rolle> entfernen»; the refusal under the line; the consent switch a be-reveal toggle drawn as be-switch--for, «woher» / «am» in its panel',
+check('K2-6 the dialog: ONE body (be-modal__body--blocks) in ONE form, two columns of blocks with declared measures (--be-form-blocks); left Kontakt (+ Erste Adresse on «add»), right Rollen and Gruppen, without either no right column; the role line: hidden 0, the switch NEVER disabled, the summary only for a role that is on, the link; the question as a tick roles_confirm[<key>] «Ja, <Rolle> entfernen»; the refusal under the line',
     substr_count($k2Edit, 'class="be-modal__body') === 1 && str_contains($k2Edit, 'class="be-modal__body be-modal__body--blocks"') && str_contains($k2Edit, '--be-form-blocks:')
-    && substr_count($k2Edit, 'class="be-form__column"') === 2 && strpos($k2Edit, '>Kontakt</h3>') < strpos($k2Edit, "partial('Backend/ContactController/_roles'")
-    && strpos($k2Edit, "partial('Backend/ContactController/_roles'") < strpos($k2Edit, '>Newsletter</h3>') && str_contains($k2Edit, "'withFields' => false, 'newsletter' => true")
+    && substr_count($k2Edit, 'class="be-form__column"') === 2 && strpos($k2Edit, '>Kontakt</h3>') < strpos($k2Edit, '<div class="be-form__column"><?= raw($right) ?></div>')
+    && strpos($k2Edit, "partial('Backend/ContactController/_roles'") < strpos($k2Edit, "partial('Backend/ContactController/_groupFields'") && str_contains($k2Edit, "<?php if (\$right !== ''): ?>")
     && !str_contains($k2Roles, 'disabled') && str_contains($k2Roles, "\$state->on && \$state->summary !== ''") && str_contains($k2Roles, 'name="roles_confirm[')
     && str_contains($k2Roles, '>Ja, <?= e($role[\'label\']) ?> entfernen<') && str_contains($k2Roles, 'data-z77-field-error><?= e($role[\'error\']) ?>')
-    && !str_contains($k2Roles, '<form') && !str_contains($k2Roles, 'sofort')
-    && str_contains($k2Fields, 'class="be-reveal__toggle" type="checkbox" id="contact-newsletter-consent" name="<?= e(\Z77\Module\Contact\Ui\ContactForm::CONSENT_SWITCH) ?>"')
-    && str_contains($k2Fields, 'class="be-switch be-switch--for" for="contact-newsletter-consent"') && strpos($k2Fields, 'class="be-reveal__panel"') < strpos($k2Fields, 'name="newsletter_consent_source"')
-    && str_contains($k2Fields, "<?php if (\$withFields ?? true): ?>"));
+    && !str_contains($k2Roles, '<form') && !str_contains($k2Roles, 'sofort'));
 $k2Modal = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_modal.scss');
 $k2Forms = file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_forms.scss');
 $k2Css   = file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
@@ -1364,11 +1347,11 @@ check('K2-7 «as large as its content needs» (backend-screen.md §4): the block
     && str_contains($k2Css, '.be-modal:has(.be-modal__body--blocks){width:fit-content;max-width:95vw}') && str_contains($k2Css, '.be-form__column{'));
 $k2Help = file_get_contents($k2Tpl . 'list.help.tpl.php');
 // Without the «Adressen» part: since K3 an address IS saved at once in its own window (the help says so,
-// «sofort») — the «no sofort» guards the dialog's own fields, roles and consent, which wait for «Speichern».
+// «sofort») — the «no sofort» guards the dialog's own fields and roles, which wait for «Speichern».
 $k2HelpDialog = substr($k2Help, 0, (int) strpos($k2Help, '<h4>Adressen</h4>')) . substr($k2Help, (int) strpos($k2Help, '<section data-help-field="roles">'));
-check('K2-8 the help: roles and the consent switch are taken with «Speichern» — no «sofort», no greyed switch; a section for the roles and one for the switch «Einwilligung» (F1 on them)',
+check('K2-8 the help: roles are taken with «Speichern» — no «sofort», no greyed switch; a section for the roles (F1 on them)',
     str_contains($k2Help, '<h4>Adressen</h4>') && !str_contains($k2HelpDialog, 'sofort') && !str_contains($k2Help, 'ausgegraut') && str_contains($k2Help, '<section data-help-field="roles">')
-    && str_contains($k2Help, '<section data-help-field="newsletter_consent">') && str_contains($k2Help, 'Ja, … entfernen'));
+    && str_contains($k2Help, 'Ja, … entfernen'));
 
 // ── K3. Addresses as cards, the address window in three groups, the «Aktionen» dialog gone (ui-patterns-bauplan K3) ─
 
@@ -1401,7 +1384,7 @@ check('K3-2 the cards (an exception to the table rule — contact.md): ONE block
 check('K3-3 the dialog shows the cards on «edit» only, in the LEFT column after «Kontakt» (before the right column); «add» keeps «Erste Adresse»; the trait reads the cards by the contact id (a re-rendered draft shows the stored addresses)',
     str_contains($k3Edit, "<?php if (!\$isNew && !empty(\$addressCards)): ?>") && strpos($k3Edit, '>Kontakt</h3>') < strpos($k3Edit, "partial('Backend/ContactController/_addressCards'")
     && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, '>Erste Adresse</h3>')
-    && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, "partial('Backend/ContactController/_roles'")
+    && strpos($k3Edit, "partial('Backend/ContactController/_addressCards'") < strpos($k3Edit, '<div class="be-form__column"><?= raw($right) ?></div>')
     && str_contains($k3Src, "'addressCards' => \$isNew ? null : \$this->addressCardVars((int) \$shown->getId())") && str_contains($k3Src, '$contact = $this->contacts()->find($contactId);'));
 check('K3-4 the address editor is a WINDOW (WIN-002 — the popup holds the contact): root data-window="contact-address" with its title, no .be-modal__header; the action row Speichern · «Entfernen …» (edit only, data-window-link to the question), no «Schliessen» (the × of the window); the fields grouped; the question loads into the same window, its warning kept, «Abbrechen» back to the editor, the row at the end',
     str_contains($k3Window, ' data-window="contact-address"') && str_contains($k3Window, 'data-window-title="') && !str_contains($codeOf($k3Window), 'be-modal__header')
@@ -1523,11 +1506,12 @@ check('K4-9 «Gruppen» (rendered): ALWAYS collapsed — a .be-reveal toggle WIT
     && str_contains($k4R->partial('Backend/ContactController/_groupFields', ['tree' => $cTree, 'checked' => []]), '>keine</span>')
     && $k4R->partial('Backend/ContactController/_groupFields', ['tree' => new ContactGroupTree([]), 'checked' => []]) === '');
 $k4EditTpl = file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/edit.tpl.php');
-check('K4-10 the dialog: «Gruppen» in the RIGHT column under «Rollen», before «Newsletter», inside the one form, only with groupVars (a tree)',
+check('K4-10 the dialog: «Gruppen» in the RIGHT column under «Rollen», inside the one form, only with groupVars (a tree); without a role and a group there is no right column — the block «Newsletter» is gone (ADR-063)',
     strpos($k4EditTpl, "partial('Backend/ContactController/_roles'") < strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'")
-    && strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'") < strpos($k4EditTpl, '>Newsletter</h3>')
-    && strpos($k4EditTpl, "partial('Backend/ContactController/_groupFields'") < strpos($k4EditTpl, '</form>')
-    && str_contains($k4EditTpl, "<?php if (!empty(\$groupVars)): ?>"));
+    && str_contains($k4EditTpl, "(!empty(\$groupVars) ? \$this->partial('Backend/ContactController/_groupFields'") && !str_contains($k4EditTpl, '>Newsletter</h3>')
+    && str_contains($k4EditTpl, "<?= \$right !== '' ? ' minmax(0, 28rem)' : '' ?>")
+    && strpos($k4EditTpl, '<?= raw($right) ?>') < strpos($k4EditTpl, '</form>')
+    && strrpos(substr($k4EditTpl, 0, (int) strpos($k4EditTpl, '<?= raw($right) ?>')), "<?php if (\$right !== ''): ?>") !== false);
 
 $k4Totals = [1 => 3, 3 => 2, 5 => 0, 4 => 1, 6 => 1, 7 => 1, 2 => 0];
 $k4Tree0  = $k4R->partial('Backend/ContactGroupController/listAction', ['tree' => $cTree, 'totals' => $k4Totals, 'actionBase' => '/backend/contact/contact-group', 'contactList' => '/backend/contact/contact/list']);

@@ -19,9 +19,8 @@ use Z77\Shared\Content\BlockSchemaValidator;
  * the marketing records reconciled with the addresses that have one (ADR-063 decision 6)
  *   → the source asked now, with its parameters NORMALIZED (addendum 4)
  *   → deduplicated by lower-cased e-mail + reference (the first one wins — one row per key)
- *   → the framework's exclusions ({@see Exclusions}: manual exclusions of the draft, the
- *     suppression list by the newsletter's kind, the candidate's basis against the newsletter's
- *     Art — a candidate without one takes the source's kind()) — when an Exclusions is given
+ *   → THE GATE ({@see Exclusions}: manual exclusions of the draft, the suppression list, the marketing
+ *     record of the address — no record, no mail; advertising only with its yes) — when an Exclusions is given
  * ```
  *
  * The reconciliation ({@see MarketingRecords::reconcile()}) is HERE because there is no other way to a
@@ -67,7 +66,7 @@ final class LiveList
             $out[] = $candidate;
         }
 
-        return $this->exclusions?->apply($newsletter, $out, $source->kind()) ?? $out;
+        return $this->exclusions?->apply($newsletter, $out) ?? $out;
     }
 
     /**

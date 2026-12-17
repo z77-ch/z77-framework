@@ -23,8 +23,8 @@ use Z77\Shared\Attributes\Entity;
  *     send dialog, NEWSLETTER-SENDER-001) — empty on a new draft and a copy; all empty = the
  *     account's own name;
  *   - the RECIPIENTS' origin: the source key and its parameters (JSON);
- *   - the ART the operator chose, `basis` (`opt_in` | `customer` | `service` — ADR-062 addendum
- *     2026-12-06, reversing decision 13 in part), and the `kind` DERIVED from it on every write
+ *   - the ART the operator chose, `basis` (`opt_in` | `service`; `customer` in a row written before
+ *     contract v1.2 — every write stores `opt_in` for it, ADR-063 decision 11), and the `kind` DERIVED from it on every write
  *     (`opt_in` / `customer` → `marketing`, `service` → `service`) — `kind` keeps its one meaning
  *     «advertising or not» for the unsubscribe side and for an older release reading the row;
  *   - the STATE `draft → scheduled → sending → sent`, plus `closed` (decision 6), with the times
@@ -102,7 +102,7 @@ class Newsletter
     private string $kind;
 
     /**
-     * The Art the operator chose (opt_in | customer | service). '' = a row an older release inserted
+     * The Art the operator chose (opt_in | service; customer in history). '' = a row an older release inserted
      * after the migration (expand only — `next` and `current` share the database): read as the
      * mapping of `kind` ({@see getBasis()}).
      */
@@ -155,7 +155,7 @@ class Newsletter
     /** A new draft with its own secret. @throws \InvalidArgumentException a basis that is none of opt_in, customer, service */
     public function __construct(string $title, string $sourceKey, string $basis, string $actor, \DateTimeImmutable $now)
     {
-        self::assertBasis($basis);
+        $basis           = self::writableBasis($basis);
         $this->title     = mb_substr(trim($title), 0, self::TITLE_LENGTH);
         $this->sourceKey = $sourceKey;
         $this->basis     = $basis;
@@ -293,7 +293,7 @@ class Newsletter
         if ($this->state !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
         }
-        self::assertBasis($basis);
+        $basis                  = self::writableBasis($basis);
         $this->sourceKey        = $sourceKey;
         $this->basis            = $basis;
         $this->kind             = NewsletterView::kindOfBasis($basis);
@@ -313,7 +313,7 @@ class Newsletter
         if ($this->state !== NewsletterView::STATE_DRAFT) {
             throw new \LogicException("Newsletter {$this->id} is '{$this->state}' — its recipients are frozen from 'scheduled' on.");
         }
-        self::assertBasis($basis);
+        $basis = self::writableBasis($basis);
         if ($basis === $this->getBasis()) {
             return;
         }
@@ -335,12 +335,14 @@ class Newsletter
         $this->touch($actor, $now);
     }
 
-    /** @throws \InvalidArgumentException */
-    private static function assertBasis(string $basis): void
+    /** What is stored for $basis. @throws \InvalidArgumentException none of opt_in, customer, service */
+    private static function writableBasis(string $basis): string
     {
         if (!in_array($basis, NewsletterView::BASES, true)) {
             throw new \InvalidArgumentException("Unknown newsletter basis '{$basis}' (" . implode('|', NewsletterView::BASES) . ').');
         }
+
+        return NewsletterView::writableBasis($basis);
     }
 
     private function touch(string $actor, \DateTimeImmutable $now): void

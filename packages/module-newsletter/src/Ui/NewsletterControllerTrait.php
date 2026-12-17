@@ -15,6 +15,7 @@ use Z77\Core\DI,
     Z77\Module\Newsletter\Entities\NewsletterRecipient,
     Z77\Module\Newsletter\Mail\DraftMails,
     Z77\Module\Newsletter\Mail\LiveList,
+    Z77\Module\Newsletter\Marketing\ContactAddresses,
     Z77\Module\Newsletter\NewsletterLinks,
     Z77\Module\Newsletter\NewsletterView,
     Z77\Module\Newsletter\RecipientView,
@@ -26,6 +27,8 @@ use Z77\Core\DI,
     Z77\Module\Newsletter\Sending\SendRefused,
     Z77\Module\Newsletter\Source\RecipientCandidate,
     Z77\Module\Newsletter\Source\RecipientSource,
+    Z77\Module\Newsletter\Source\RecipientSources,
+    Z77\Module\Newsletter\Source\SubscriberSource,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
@@ -168,7 +171,7 @@ trait NewsletterControllerTrait
     {
         $request    = DI::getRequest();
         $drafts     = $this->newsletterDrafts();
-        $labels     = $drafts->sourceLabels();
+        $labels     = $drafts->historyLabels();
         // The user's chosen columns («Spalten», table rule 7, list-columns-bauplan C4).
         $definition = ColumnChoice::apply(NewsletterListing::definition());
         $state      = $definition->readRequest($request);
@@ -295,7 +298,7 @@ trait NewsletterControllerTrait
         return $this->newsletterPage('choose', [
             'kind'         => $kind,
             'rows'         => array_slice($rows, 0, NewsletterListing::LIMIT),
-            'sourceLabels' => $this->newsletterDrafts()->sourceLabels(),
+            'sourceLabels' => $this->newsletterDrafts()->historyLabels(),
             'window'       => ListDefinition::isFetch(DI::getRequest()),
             'origin'       => WindowOrigin::of(DI::getRequest()),
         ]);
@@ -533,9 +536,9 @@ trait NewsletterControllerTrait
      * «Alle auswählen» in the head of the live list (owner 2026-12-09; core.js «check all»,
      * `data-check-all-post`, `{value}`): on = every candidate of the list gets the mail, off = every
      * one excluded by hand — in ONE request. «The list» is what the SERVER computes for the stored
-     * newsletter, narrowed by the list's own search in this address (`f_name`, `f_email`) — every
+     * newsletter, narrowed by the list's own search in this address (`f_name`, `f_email`, `f_note`) — every
      * page of it, not only the one shown; no address from the client is trusted. A locked candidate
-     * (the source's own reason, the Sperrliste, the Art — {@see NewsletterListing::isSelectable()})
+     * (the source's own reason, the gate's — {@see NewsletterListing::isSelectable()})
      * never changes. The same rules as the row's checkbox ({@see excludeAction()}): a draft only,
      * never a template. The answer replaces the list (count line, rows, the head's state) and the tab
      * count; the list keeps its search, sort and page.
@@ -558,7 +561,7 @@ trait NewsletterControllerTrait
             return $this->fetchError(implode(' ', $before['problems'] ?? ['Die Empfängerliste lässt sich nicht rechnen.']));
         }
         $targets = [];
-        foreach (NewsletterListing::filterCandidates($before['candidates'], $before['state']) as $row) {
+        foreach (NewsletterListing::filterCandidates($before['candidates'], $before['state'], $before['placeholders']) as $row) {
             if (NewsletterListing::isSelectable($row['candidate'])) {
                 $targets[] = $row['candidate'];
             }
@@ -709,9 +712,9 @@ trait NewsletterControllerTrait
             'errors'       => $errors,
             'at'           => $at,
             'minutes'      => self::newsletterMinutes($check->recipients, $settings),
-            'sourceLabel'  => $this->newsletterDrafts()->sourceLabels()[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey(),
+            'sourceLabel'  => $this->newsletterDrafts()->historyLabels()[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey(),
             'parameters'   => $this->newsletterParameterSummary($newsletter),
-            'basisLabel'   => NewsletterListing::BASIS_LABELS[$newsletter->getBasis()],
+            'basisLabel'   => NewsletterListing::BASIS_LABELS[NewsletterView::writableBasis($newsletter->getBasis())],
             'senders'      => $senders->viewModel(),
             'window'       => ListDefinition::isFetch($request),
             'origin'       => WindowOrigin::of($request),
@@ -1153,11 +1156,11 @@ trait NewsletterControllerTrait
             $values = $key === $stored ? null : [];   // the fields were another source's
         }
         $badBasis = $basis !== null && !in_array($basis, NewsletterView::BASES, true);
-        $shown    = NewsletterDrafts::basisFor($newsletter, $key, $source?->kind() ?? RecipientSource::MARKETING, $fitting, $badBasis ? null : $basis);
+        $shown    = !$isDraft ? $newsletter->getBasis() : NewsletterDrafts::basisFor($newsletter, $key, $source?->kind() ?? RecipientSource::MARKETING, $fitting, $badBasis ? null : $basis);
         $refusal    = [];
         $normalized = $current;
         if ($source === null) {
-            $refusal = ["Die Empfängerquelle «{$key}» gibt es nicht."];
+            $refusal = [RecipientSources::unknown($key)];
         } elseif ($values !== null) {
             $refusal    = (new BlockSchemaValidator())->errors($values, $source->parameters(), 'Empfänger');
             $normalized = BlockSchemaValidator::normalize($source->parameters(), $values);
@@ -1165,7 +1168,7 @@ trait NewsletterControllerTrait
         if ($badBasis) {
             $refusal[] = NewsletterDrafts::unknownBasis((string) $basis);
         }
-        $changed = $key !== $stored || $normalized != $current || $shown !== $newsletter->getBasis();
+        $changed = $key !== $stored || $normalized != $current || ($isDraft && $shown !== NewsletterView::writableBasis($newsletter->getBasis()));
 
         $live = null;
         if ($isDraft && !$newsletter->isTemplate()) {
@@ -1203,6 +1206,8 @@ trait NewsletterControllerTrait
      */
     private function newsletterRecipientsView(Newsletter $newsletter, array $context): array
     {
+        $editable = $newsletter->getState() === NewsletterView::STATE_DRAFT;
+
         return $context + [
             'newsletter'   => $newsletter,
             'key'          => $context['ref']['key'],
@@ -1210,17 +1215,17 @@ trait NewsletterControllerTrait
             // The region's own address: `recipients?id=` — or, for a new window, its key and build.
             'regionSrc'    => $this->newsletterBase() . '/recipients?' . http_build_query($context['ref']['query']),
             'isNew'        => $context['ref']['isNew'],
-            'editable'     => $newsletter->getState() === NewsletterView::STATE_DRAFT,
-            'sourceLabels' => $this->newsletterDrafts()->sourceLabels(),
-            'basisLabels'  => NewsletterListing::BASIS_LABELS,
+            'editable'     => $editable,
+            // What a newsletter that went out has is named, even when it cannot be chosen any more.
+            'sourceLabels' => $editable ? $this->newsletterDrafts()->sourceLabels() : $this->newsletterDrafts()->historyLabels(),
+            'basisLabels'  => NewsletterListing::basisLabels($editable ? '' : $newsletter->getBasis()),
             'region'       => NewsletterListing::liveDefinition()->region(),
             'actionBase'   => $this->newsletterBase(),
         ];
     }
 
     /**
-     * The live list's context: the candidates the source gives now (manual exclusions and the
-     * Sperrliste applied), the refusal in place of the list, the page shown. `$probe`: the detached
+     * The live list's context: the candidates the source gives now (through the gate), the refusal in place of the list, the page shown. `$probe`: the detached
      * copy with unsaved values (F-22), else the stored newsletter is asked. An empty list of a
      * readable combination is no refusal (the list says so quietly — the send dialog blocks it).
      *
@@ -1248,7 +1253,7 @@ trait NewsletterControllerTrait
         // it stands here for the rule «every definition through apply()» (tests/listing.php E9).
         $definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders, $ref['key']));
         $state      = $definition->readRequest(DI::getRequest());
-        $rows       = NewsletterListing::filterCandidates($candidates, $state);
+        $rows       = NewsletterListing::filterCandidates($candidates, $state, array_keys($placeholders));
         $paging     = $state->paging(count($rows));
         $reasons    = [];
         foreach ($candidates as $candidate) {
@@ -1256,6 +1261,7 @@ trait NewsletterControllerTrait
                 $reasons[$candidate->excludedReason] = ($reasons[$candidate->excludedReason] ?? 0) + 1;
             }
         }
+        arsort($reasons);
         // «Alle auswählen» acts on the whole searched list, not the page: its head counts the
         // selectable rows of the OTHER pages too (core.js `data-check-all-more`, ticked / not).
         $page = array_slice($rows, $paging->offset(), $paging->pageSize, true);
@@ -1372,7 +1378,10 @@ trait NewsletterControllerTrait
         return $found;
     }
 
-    /** «Lieferlauf Do 17.12.2026 · alle Routen» — the stored parameters in words for the send dialog. */
+    /**
+     * «Lieferlauf Do 17.12.2026 · alle Routen» — the stored parameters in words for the send dialog; a
+     * filter of the marketing records at rest on «Alle» is none.
+     */
     private function newsletterParameterSummary(Newsletter $newsletter): string
     {
         $drafts = $this->newsletterDrafts();
@@ -1385,7 +1394,7 @@ trait NewsletterControllerTrait
         foreach ($source->parameters() as $field) {
             $key = (string) ($field['key'] ?? '');
             $raw = $values[$key] ?? null;
-            if ($key === '' || $raw === null || $raw === '' || $raw === []) {
+            if ($key === '' || $raw === null || $raw === '' || $raw === [] || ($source instanceof SubscriberSource && $raw === ContactAddresses::ALL)) {
                 continue;
             }
             $options = is_array($field['options'] ?? null) ? $field['options'] : [];

@@ -4,12 +4,11 @@ namespace Z77\Module\Newsletter\Source;
 
 /**
  * Where the recipients of a newsletter come from — seam 1 of ADR-062 (contract v1, sent to the
- * first consuming project 2026-12-04; v1.1 2026-12-06, additive). A module or a project
+ * first consuming project 2026-12-04; v1.1 2026-12-06, additive; v1.2 2026-12-17). A module or a project
  * registers a source under the module config key `newsletterSources` (key ⇒ class), or in its
  * extension file
  * `App/Config/newsletterSourcesConfig.inc.php`; {@see RecipientSources} merges them over all
- * modules. The framework ships `subscribers` ({@see SubscriberSource}) and, while their package is
- * installed and registered, `contacts` ({@see ContactSource}) and `members` ({@see MemberSource}).
+ * modules. The framework ships one, `subscribers` ({@see SubscriberSource}): the marketing records.
  *
  * Rules: a no-arg constructor (services through DI); no session, no request, no current user —
  * `recipients()` is called in a backend request (the live list of a draft) AND in the cron
@@ -17,13 +16,19 @@ namespace Z77\Module\Newsletter\Source;
  * from `sending` on. Dedupe key = lower-cased e-mail + reference: one address with two
  * subscriptions gets two mails.
  *
- * Contract v1.1 (ADR-062 addendum 2026-12-06 (2), additive — nothing here changes its signature):
- * the NEWSLETTER states its Art, one of three, on every source — «Werbung mit Einwilligung»
- * (`opt_in`), «Werbung an Kunden» (`customer`), «Mitteilung (keine Werbung)» (`service`). The
- * source never restricts that choice; it reports per candidate what it can PROVE
- * ({@see RecipientCandidate::$basis}: `opt_in` | `customer` | `none`), and the framework leaves out,
- * with the reason, whom the Art does not cover. A source that sets no basis keeps working: its
- * candidates take the mapping of its `kind()`.
+ * Contract v1.2 (ADR-063, marketing-record-bauplan.md §4): no signature changes, the BEHAVIOUR does. The
+ * newsletter states its Art on every source — «Werbung mit Einwilligung» (`opt_in`) or «Mitteilung (keine
+ * Werbung)» (`service`). Who gets it is decided by the marketing record of the candidate's ADDRESS
+ * ({@see \Z77\Module\Newsletter\Mail\Exclusions}), never by the source:
+ *
+ *   - an address without a record gets nothing («kein Marketing-Datensatz») — a project whose recipients
+ *     are not active contacts registers an {@see \Z77\Module\Newsletter\Marketing\AddressProvider};
+ *   - advertising goes only where the record says yes, a notice also where it says no or nothing;
+ *   - an undeliverable address gets nothing;
+ *   - what a candidate claims ({@see RecipientCandidate::$basis}) is accepted and not read;
+ *   - several candidates of one address (with different references) pass or fail together.
+ *
+ * Filters of its own, parameters, placeholders, references and excluded reasons work as before.
  */
 interface RecipientSource
 {
@@ -34,11 +39,9 @@ interface RecipientSource
     public function label(): string;
 
     /**
-     * self::MARKETING | self::SERVICE — fixed in code; in doubt `marketing`. Since v1.1 it no
-     * longer fixes the newsletter's kind (the operator chooses the Art per newsletter); it says two
-     * things: the Art a NEW draft of this source starts with (`marketing` → «Werbung mit
-     * Einwilligung», `service` → «Mitteilung (keine Werbung)»), and the basis of a candidate that
-     * states none (`marketing` → `opt_in`, `service` → `none`). Not deprecated.
+     * self::MARKETING | self::SERVICE — fixed in code; in doubt `marketing`. It says one thing: the Art a
+     * NEW draft of this source starts with (`marketing` → «Werbung mit Einwilligung», `service` →
+     * «Mitteilung (keine Werbung)»); the operator may choose the other one.
      */
     public function kind(): string;
 
@@ -49,8 +52,7 @@ interface RecipientSource
     public function placeholders(): array;
 
     /**
-     * @return iterable<RecipientCandidate> — called in a backend request AND in the cron process;
-     *         each candidate may carry its basis (opt_in | customer | none, v1.1)
+     * @return iterable<RecipientCandidate> — called in a backend request AND in the cron process
      */
     public function recipients(array $parameters): iterable;
 }

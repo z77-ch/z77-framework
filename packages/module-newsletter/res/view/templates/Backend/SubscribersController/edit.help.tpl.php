@@ -12,13 +12,13 @@
 <ul>
     <li><strong>ja</strong> — die Person will Werbung. <strong>Herkunft</strong> und <strong>Zeitpunkt</strong> sind der Nachweis.</li>
     <li><strong>nein</strong> — die Person will keine Werbung. Herkunft und Zeitpunkt sagen, wie und wann sie es gesagt hat.</li>
-    <li><strong>nie gefragt</strong> — es gibt keine Antwort, zum Beispiel bei einem Kontakt, dessen Adresse hier von selbst steht. «Werbung mit Einwilligung» geht nicht an diese Adresse.</li>
+    <li><strong>nie gefragt</strong> — es gibt keine Antwort, zum Beispiel bei einem Kontakt, dessen Adresse hier von selbst steht. Sie bekommt Mitteilungen, aber keine Werbung.</li>
 </ul>
 <p>Die Antwort lässt sich hier nicht umschreiben. Gespeichert sind das letzte Ja und das letzte Nein; hat es beide gegeben, steht das ältere darunter. Einen weiteren Verlauf gibt es nicht. Steht <strong>unzustellbar</strong> daneben, ist die Adresse für jeden Newsletter gesperrt, bis sie im Reiter «Sperrliste» freigegeben wird.</p>
 <ul>
     <li><strong>Einwilligung erfassen …</strong> (bei «nie gefragt») — die Person hat am Telefon oder auf Papier zugestimmt: Herkunft und Zeitpunkt eintragen, aus «nie gefragt» wird «ja».</li>
     <li><strong>Abmelden …</strong> (bei «ja» und «nie gefragt») — die Person will keine Werbung. Aus der Antwort wird «nein», die Adresse kommt auf die Sperrliste. Zurücknehmen kann das nur die Person selbst, über die Seite «Werbung» aus einer Mail.</li>
-    <li><strong>Löschen …</strong> (bei «ja» und «nein») — der Datensatz geht mit allem, was in diesem Fenster steht. Ein Nein bleibt auf der Sperrliste. Hat ein Kontakt die Adresse, kommt der Datensatz wieder: als «nein», wenn die Person nein gesagt hat, sonst als «nie gefragt».</li>
+    <li><strong>Löschen …</strong> (bei «ja» und «nein») — der Datensatz geht mit allem, was in diesem Fenster steht. Ein Nein bleibt auf der Sperrliste. Hat ein Kontakt die Adresse, kommt der Datensatz wieder: als «nein», wenn die Person nein gesagt hat, als «ja», wenn beim Kontakt früher eine Einwilligung stand, sonst als «nie gefragt».</li>
 </ul>
 <p>Solange im Fenster etwas nicht gespeichert ist, warten diese drei Knöpfe.</p>
 
@@ -42,7 +42,7 @@
 
 <section data-help-field="first_name">
 <h3>Vorname</h3>
-<p>Der Vorname allein. Darf leer bleiben.</p>
+<p>Der Vorname allein; im Newsletter der Platzhalter <code>{vorname}</code>. Darf leer bleiben.</p>
 </section>
 
 <section data-help-field="name">

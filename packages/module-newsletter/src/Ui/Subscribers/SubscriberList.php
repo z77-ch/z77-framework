@@ -236,17 +236,15 @@ final class SubscriberList
      * The answer the address has again after {@see delete()} — null when its record does not come back
      * (no provider lists the address, or the providers cannot be asked now).
      *
-     * @return string|null {@see MarketingRecords::NO} | {@see MarketingRecords::NEVER_ASKED}
+     * @return string|null {@see MarketingRecords::answerAfterDelete()}
      */
     public function answerAfterDelete(string $email): ?string
     {
         try {
-            $listed = $this->records->listedBy($email) !== null;
+            return $this->records->answerAfterDelete($email);
         } catch (\Throwable) {
             return null;   // a project's broken provider must not stop a person's data from being deleted
         }
-
-        return !$listed ? null : ($this->suppressions()->holdsRefusal($email) ? MarketingRecords::NO : MarketingRecords::NEVER_ASKED);
     }
 
     /**

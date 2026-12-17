@@ -10,7 +10,7 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  *
  * ```php
  * // newsletterConfig.inc.php (the built-in one)
- * 'newsletterSources' => ['subscribers' => SubscriberSource::class, 'contacts' => ContactSource::class, 'members' => MemberSource::class],
+ * 'newsletterSources' => ['subscribers' => SubscriberSource::class],
  * // a project: override/z77/module/<its module>/src/App/Config/newsletterSourcesConfig.inc.php
  * return ['abo-delivery' => \Project\Newsletter\DeliverySource::class];
  * ```
@@ -20,9 +20,9 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  * declared by two different classes — which source would win is not a question for the boot
  * order. A source's `kind()` is checked when it is first used.
  *
- * A built-in source that reads another package ({@see OptionalSource}, `contacts`, `members`) is asked
- * `available()` BEFORE these checks and skipped while that package is missing — its key is then
- * simply not there (a stored one reads as an unknown source).
+ * A source that reads another package ({@see OptionalSource}) is asked `available()` BEFORE these checks
+ * and skipped while that package is missing — its key is then simply not there (a stored one reads as an
+ * unknown source, like the keys the framework had once: {@see REMOVED}).
  */
 final class RecipientSources
 {
@@ -31,6 +31,12 @@ final class RecipientSources
     /** A source key as stored on the newsletter (`source_key`). */
     public const KEY_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
     public const KEY_LENGTH  = 64;
+
+    /**
+     * Built-in sources that are gone (ADR-063 decision 13), key => their last label: a newsletter sent
+     * from one keeps its name in the lists. Their keys are free — a project may declare one.
+     */
+    public const REMOVED = ['contacts' => 'Kontakte', 'members' => 'Members'];
 
     /** @var array<string, class-string<RecipientSource>> */
     private array $classes = [];
@@ -85,6 +91,12 @@ final class RecipientSources
         }
 
         return $this->instances[$key];
+    }
+
+    /** «Die Empfängerquelle «x» gibt es nicht (mehr).» — why a newsletter of an unknown source is not sent. */
+    public static function unknown(string $key): string
+    {
+        return "Die Empfängerquelle «{$key}» gibt es nicht (mehr).";
     }
 
     private function add(mixed $classesByKey, string $origin): void

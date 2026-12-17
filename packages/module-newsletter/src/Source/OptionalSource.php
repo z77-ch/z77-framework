@@ -3,10 +3,10 @@
 namespace Z77\Module\Newsletter\Source;
 
 /**
- * A built-in {@see RecipientSource} — or address provider of the marketing records
- * ({@see \Z77\Module\Newsletter\Marketing\MarketingProviders}) — that reads ANOTHER package, which may be missing
- * (newsletter-sources-bauplan.md §4.3, owner decision Q4): the source lives here, the other
- * package is a composer `suggest`, never a `require`. {@see RecipientSources} asks
+ * An address provider of the marketing records ({@see \Z77\Module\Newsletter\Marketing\MarketingProviders};
+ * today {@see \Z77\Module\Newsletter\Marketing\ContactAddresses}) — or a {@see RecipientSource} — that reads
+ * ANOTHER package, which may be missing (newsletter-sources-bauplan.md §4.3, owner decision Q4): the class
+ * lives here, the other package is a composer `suggest`, never a `require`. The registry asks
  * {@see available()} BEFORE it checks the entry and skips the key when it answers false — the
  * config stays a literal (no `class_exists()` there: it is true for a package that is installed
  * but not registered, and the deploy check reads config keys without running code).
@@ -16,7 +16,7 @@ namespace Z77\Module\Newsletter\Source;
  * A stored `source_key` whose source is not available is today's «unknown source» (blocking in the
  * send dialog, the draft stays editable).
  *
- * @internal for the framework's own optional sources — not part of the source contract (§8)
+ * @internal for the framework's own optional classes — not part of the source contract (§8)
  */
 interface OptionalSource
 {

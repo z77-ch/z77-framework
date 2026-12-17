@@ -4,31 +4,33 @@ namespace Z77\Module\Newsletter\Source;
 
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
+use Z77\Module\Newsletter\Marketing\ContactAddresses;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
-use Z77\Shared\Mail\LetterSalutation;
 
 /**
- * The built-in source `subscribers` («Abonnenten»): every ACTIVE row of the installation's own
- * subscriber list. Marketing by nature — the addresses gave their consent to a newsletter, and an
- * unsubscribe takes them out: every candidate carries the basis `opt_in` (contract v1.1), and a new
- * draft of this source starts as «Werbung mit Einwilligung».
+ * The ONE built-in source, «Marketing-Datensätze» (ADR-063 decision 13): every marketing record,
+ * whatever it answered — {@see \Z77\Module\Newsletter\Mail\Exclusions} then leaves out, with the reason,
+ * whom the newsletter's Art does not reach. The key stays `subscribers` so that stored newsletters keep
+ * resolving. A new draft starts as «Werbung mit Einwilligung».
  *
- * It applies NO suppression: the suppression list is applied by the framework for every source
- * alike at the freeze and re-checked per recipient at render (ADR-062 decisions 4 and 13), so a
- * suppressed address shows in the list as excluded with its reason instead of vanishing.
+ * Name, language and «Briefanrede» are the RECORD's, never the contact's. Reference '' — one record per
+ * address. Placeholders beside the framework's `{name}`: `{briefanrede}` (the record's, else the greeting of
+ * its language, «Guten Tag» — never empty) and `{vorname}` (may be empty: the send dialog warns).
  *
- * Reference '' — the e-mail is unique in the list, so it alone is the dedupe key. No parameters.
- * One placeholder beside the framework's `{name}`: `{briefanrede}` (owner 2026-12-16) — the subscriber's
- * «Briefanrede», else the greeting of his language alone («Guten Tag»), never empty. Same name and same
- * rule ({@see LetterSalutation}) as the source «Kontakte», so one text fits both.
+ * While module-contact is installed the list has two filters, «Rolle» and «Gruppe» (owner Q1), both at rest on
+ * «Alle»: a record whose address is the marketing address of an ACTIVE contact they name
+ * ({@see ContactAddresses::emailsOf()}). Without a filter a record counts whether a contact has its address
+ * or not — a yes outlives its contact (owner Q6).
  */
-final class SubscriberSource implements RecipientSource
+final class SubscriberSource implements RecipientSource, ChecksParameters
 {
     public const KEY = 'subscribers';
 
+    private ?ContactAddresses $contacts = null;
+
     public function label(): string
     {
-        return 'Abonnenten';
+        return 'Marketing-Datensätze';
     }
 
     public function kind(): string
@@ -38,28 +40,52 @@ final class SubscriberSource implements RecipientSource
 
     public function parameters(): array
     {
-        return [];
+        return $this->contacts()?->filterFields() ?? [];
+    }
+
+    /** A stored role or group that does not exist any more blocks — it never widens the list to everyone. */
+    public function problems(array $parameters, ?int $newsletterId): array
+    {
+        return $this->contacts()?->filterProblems($parameters) ?? [];
     }
 
     public function placeholders(): array
     {
-        return ['briefanrede' => 'Briefanrede des Abonnenten, sonst «Guten Tag»'];
+        return [
+            'vorname'     => 'Vorname im Marketing-Datensatz',
+            'briefanrede' => 'Briefanrede im Marketing-Datensatz, sonst «Guten Tag»',
+        ];
     }
 
-    /** @return iterable<RecipientCandidate> */
+    /**
+     * @return iterable<RecipientCandidate>
+     * @throws \RuntimeException the chosen role or group does not exist any more
+     */
     public function recipients(array $parameters): iterable
     {
-        /** @var NewsletterSubscriberRepository $subscribers */
-        $subscribers = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
+        $named = $this->contacts()?->emailsOf($parameters);
+        /** @var NewsletterSubscriberRepository $records */
+        $records = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
         $default = DI::getI18n()->getDefaultLanguage();
-        foreach ($subscribers->activeRows() as $row) {
+        foreach ($records->allRows() as $row) {
+            if ($named !== null && !isset($named[mb_strtolower($row['email'])])) {
+                continue;
+            }
             yield new RecipientCandidate(
                 email: $row['email'],
                 name: $row['name'],
                 language: $row['language'],
-                values: ['briefanrede' => LetterSalutation::resolve($row['letterSalutation'], '', '', '', $row['language'] ?: $default)],
-                basis: RecipientCandidate::BASIS_OPT_IN,
+                values: [
+                    'vorname'     => $row['firstName'],
+                    'briefanrede' => $row['letterSalutation'] !== '' ? $row['letterSalutation'] : ContactAddresses::greeting($row['language'] ?: $default),
+                ],
             );
         }
+    }
+
+    /** The contacts behind the filters; null while module-contact is not installed and registered. */
+    private function contacts(): ?ContactAddresses
+    {
+        return ContactAddresses::available() ? $this->contacts ??= new ContactAddresses() : null;
     }
 }

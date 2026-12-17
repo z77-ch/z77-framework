@@ -18,7 +18,7 @@
 <h3>Die Vorschau</h3>
 <ul>
     <li><strong>neu</strong> — die Adresse gibt es hier noch nicht; sie bekommt einen Datensatz mit «ja».</li>
-    <li><strong>bisher nie gefragt</strong> — die Adresse steht schon hier, meistens wegen eines Kontakts, und hat nie geantwortet. Ihr Datensatz wird zum Ja. Name, Sprache und Briefanrede aus dem Import ersetzen die bisherigen; was im Import fehlt, bleibt.</li>
+    <li><strong>bisher nie gefragt</strong> — die Adresse steht schon hier, meistens wegen eines Kontakts, und hat nie geantwortet. Ihr Datensatz wird zum Ja. Name, Vorname, Sprache und Briefanrede aus dem Import ersetzen die bisherigen; was im Import fehlt, bleibt.</li>
     <li><strong>schon ja</strong> — hat schon ja gesagt; bleibt unverändert, auch Name, Sprache und Briefanrede.</li>
     <li><strong>auf der Sperrliste (bleiben gesperrt)</strong> — hat nein gesagt oder ist unzustellbar. Ein Import macht daraus nie ein Ja: Ein Nein nimmt nur die Person selbst zurück, eine unzustellbare Adresse wird im Reiter «Sperrliste» freigegeben.</li>
     <li><strong>ungültig</strong> — keine E-Mail-Adresse.</li>
@@ -33,7 +33,7 @@
 
 <section data-help-field="file">
 <h3>CSV-Datei</h3>
-<p>Eine Datei aus Excel («CSV» speichern) oder einem anderen Programm, getrennt mit Strichpunkt, Komma oder Tab, höchstens 2 MB und 10'000 Zeilen. Die <strong>erste Zeile</strong> muss die Spalten benennen: <strong>E-Mail</strong> (Pflicht), <strong>Name</strong> (oder Vorname und Nachname), <strong>Sprache</strong>, <strong>Briefanrede</strong> («Liebe Anna»). Eine Spalte «Anrede» (Herr, Frau) ist nicht die Briefanrede und wird nicht gelesen. Weitere Spalten werden nicht beachtet. Umlaute aus älteren Excel-Dateien werden richtig gelesen.</p>
+<p>Eine Datei aus Excel («CSV» speichern) oder einem anderen Programm, getrennt mit Strichpunkt, Komma oder Tab, höchstens 2 MB und 10'000 Zeilen. Die <strong>erste Zeile</strong> muss die Spalten benennen: <strong>E-Mail</strong> (Pflicht), <strong>Vorname</strong> und <strong>Name</strong> (oder Nachname; der Vorname steht im Newsletter beim Platzhalter <code>{vorname}</code>), <strong>Sprache</strong>, <strong>Briefanrede</strong> («Liebe Anna»). Eine Spalte «Anrede» (Herr, Frau) ist nicht die Briefanrede und wird nicht gelesen. Weitere Spalten werden nicht beachtet. Umlaute aus älteren Excel-Dateien werden richtig gelesen.</p>
 <p>Nach dem Prüfen ist die Datei gelesen («Gelesen: …»); zum Übernehmen muss sie nicht nochmals gewählt werden.</p>
 </section>
 

@@ -2,7 +2,7 @@
 
 The **newsletter** of z77 (step 4 of the mail plan, [ADR-062](https://github.com/z77-ch/z77-framework/blob/main/docs/02-decisions/adr-062-newsletter-module.md)):
 newsletters built from blocks in one layout, templates by copy, a recipient list from a source,
-sent through the outbox of `z77/module-mailing` by one job, an unsubscribe page, a subscriber list
+sent through the outbox of `z77/module-mailing` by one job, an unsubscribe page, the marketing records
 and a suppression list. No open or click tracking.
 
 Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework) monorepo
@@ -57,42 +57,41 @@ months ago — the counts stay, e-mail, name, reference and values go; its links
 ships WITHOUT a schedule: switch it on in Service › Jobs (e.g. weekly). The suppression list and the
 subscribers are not touched.
 
-**The Art per newsletter** (2026-12-06, `docs/03-development/newsletter-sources-bauplan.md` stage 1,
-ADR-062 addendum 2026-12-06 (2)): every newsletter states one of three Arten — «Werbung mit
-Einwilligung» (`opt_in`), «Werbung an Kunden» (`customer`), «Mitteilung (keine Werbung)» (`service`)
-— in the select «Art» on the tab «Empfänger», on every source. The source reports per recipient what
-it can prove; whom the Art does not cover stays in the list, excluded «keine Einwilligung» / «keine
-Kundenbeziehung». `kind` (`marketing` | `service`) is derived from the Art: both advertising Arten
-carry `List-Unsubscribe`, the foot link «Keine weiteren Nachrichten dieser Art erhalten: Abmelden»,
-and an unsubscribe keeps them away; a Mitteilung has no unsubscribe link.
+**The marketing record decides who gets a newsletter** (ADR-063, stage 6, 2026-12-17). One record per
+e-mail address (`newsletter_subscriber`) holds the person's answer to advertising: yes, no, never asked. Every
+newsletter states one of two Arten in the select «Art» on the tab «Empfänger» — «Werbung mit Einwilligung»
+(`opt_in`) or «Mitteilung (keine Werbung)» (`service`) — and the gate (`Mail\Exclusions`) asks the record of
+every address, whatever source delivered it:
 
-**The source «Kontakte»** (`contacts`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
-stage 3): every ACTIVE contact of `z77/module-contact` — a composer `suggest`, not a `require`; without
-it (or while it is not registered) the source is not offered (`Source\OptionalSource`, internal).
-Parameter «Rolle»: «Alle Kontakte» or the holders of one role another module registers whose class
-implements `Z77\Module\Contact\Roles\ListsContacts` («Debitor», «Kreditor»). Parameter «Gruppe»
-(2026-12-08, with a module-contact that has contact groups — also while the tree is empty): «Alle
-Gruppen» or one group, shown by its path («Kunden › Schweiz › Deutsch»), its sub-groups included;
-group AND role. A stored group that was deleted blocks the send («Die gewählte Gruppe gibt es nicht
-mehr — bitte eine andere wählen.», `Source\ChecksParameters`). The address: the first
-«Newsletter» address with an e-mail, else the first main address with one, else the contact's own
-e-mail; none → listed, excluded «keine E-Mail-Adresse». The basis per contact: a consent recorded on
-the contact → `opt_in`; else holding a role whose `provesCustomer()` is true (an active debtor or
-creditor profile) → `customer`; else `none`. Placeholders `{vorname}`, `{briefanrede}` (the
-address's «Briefanrede», `LetterSalutation`); reference `contact:<id>`. Contacts sharing one address
-get ONE mail (the strongest basis, then the lowest id). 2 queries + at most one per listing role; a
-group adds 2.
+| The address | Advertising | Notice |
+|---|---|---|
+| has no marketing record | nothing — «kein Marketing-Datensatz» | nothing — «kein Marketing-Datensatz» |
+| was never asked | nothing — «Werbung nicht eingeschaltet» | gets it |
+| said no | nothing — «abgemeldet» | gets it |
+| said yes | gets it | gets it |
+| is undeliverable | nothing — «unzustellbar» | nothing — «unzustellbar» |
 
-**The source «Members»** (`members`, 2026-12-07, `docs/03-development/newsletter-sources-bauplan.md`
-stage 4): every ACTIVE account of `z77/module-member` (one read of `framework/member/accounts.json`)
-— a composer `suggest`, not a `require`; without it (or while it is not registered) the source is not
-offered (`Source\OptionalSource`). No parameters. The basis of every account is `none` (an account
-records no consent and no customer relationship): a members newsletter is a «Mitteilung» — a new
-draft starts as one (`kind()` = service); with an advertising Art everyone is excluded «keine
-Einwilligung». Name = first + last name, language = the account's (else the default), placeholders
-`{vorname}` and `{briefanrede}` (the greeting of the language alone — an account has no salutation);
-reference `member:<id>`. A project's own pause of a membership (ADR-038) is not known here — a
-project that must leave paused members out registers its own source.
+An excluded recipient stays in the list with the reason. The gate is asked again for every recipient when
+the job renders the mail, before a mail is sent again to a corrected address and before the outbox retries one: an
+answer given after the send click counts. «Werbung an Kunden» (`customer`) is history: a sent newsletter keeps
+showing it, nothing writes it any more, and one that still holds it needs the yes. `kind` (`marketing` |
+`service`) is derived from the Art: advertising carries `List-Unsubscribe` and the foot link «Keine weiteren
+Nachrichten dieser Art erhalten: Abmelden», a notice has no unsubscribe link.
+
+**Who has a record:** every address a provider lists (`Marketing\AddressProvider`, config key
+`marketingAddresses`), whoever the operator adds or imports, whoever answers on the advertising page. Built in,
+while `z77/module-contact` is registered: the ACTIVE contacts — the first «Newsletter» address with an e-mail,
+else the first main address with one, else the contact's own e-mail. The records are brought up to date before
+every recipient list (`MarketingRecords::reconcile()`): a new address is «nie gefragt», an unanswered record
+nobody lists any more goes, an answer is never lost. A consent recorded on a contact before this release is
+carried over once, with its origin and time, never over a «no». Member accounts without a contact have no
+record for now.
+
+**The one list «Marketing-Datensätze»** (`subscribers`) is the only source the framework ships; the sources
+«Kontakte» (`contacts`) and «Members» (`members`) are gone. With `z77/module-contact` it has the filters «Rolle»
+(«Alle» or the holders of one role whose class implements `Z77\Module\Contact\Roles\ListsContacts`) and «Gruppe»
+(«Alle» or one contact group with its sub-groups); both set, one contact must meet both. A stored group that was
+deleted blocks the send. Placeholders `{vorname}` and `{briefanrede}` come from the record.
 
 **Built-in blocks (seven):** Überschrift (`heading`), Text (`text`), Bild (`image`), Bild und Text
 (`image-text`), Spalten (`columns`, since 2026-12-06 — `docs/03-development/newsletter-sources-bauplan.md`
@@ -112,7 +111,7 @@ Rendering uses the template helpers (`e()`, `raw()`): a CLI script that renders 
 outside `vendor/bin/z77-run` calls `Bootstrap::loadTemplateHelpers()` after `pullUpServices()`
 first, like any template mail from the command line.
 
-## The four seams
+## The seams
 
 Each is a key of the module config plus the extension file `App/Config/<key>Config.inc.php` of
 any module, merged over all modules — a project registers under its own override path without
@@ -120,10 +119,11 @@ copying a framework file.
 
 | Key | Holds | Contract |
 |---|---|---|
-| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers`, `contacts` and `members` (contract v1.1, below) |
+| `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` (contract v1.2, below) |
 | `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique |
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
+| `marketingAddresses` | key ⇒ class | `Marketing\AddressProvider` → `iterable<Marketing\MarketingAddress>`; built-in `contacts` |
 
 The service a project calls: `Newsletters::create()` → `resolveToken()`, `find()`, `recipients()`,
 `close()`, `draft()` (a new draft from project code, copied from a template or — without `$copyOf`
@@ -135,19 +135,28 @@ and the static `windowUrl()` (the backend window's address); a token resolves to
 source may also implement `Source\ChecksParameters` (`problems(array $parameters, ?int $newsletterId)`,
 the id null before the newsletter exists) — its problems block the send.
 
-**Source contract v1.1** (2026-12-06, additive — a v1 source keeps working unchanged):
+**Source contract v1.2** (2026-12-17, ADR-063) — no signature changed, the behaviour did:
 
-- `RecipientCandidate` takes a LAST optional argument `basis`: `RecipientCandidate::BASIS_OPT_IN`
-  (`opt_in`, an explicit consent), `BASIS_CUSTOMER` (`customer`, an existing customer relationship)
-  or `BASIS_NONE` (`none`); another string throws. `null` = the mapping of the source's `kind()`:
-  `marketing` → `opt_in`, `service` → `none`. The newsletter takes a candidate whose basis covers its
-  Art (`opt_in` needs `opt_in`; `customer` needs `customer` or `opt_in`; `service` takes everyone).
-- `RecipientSource::kind()` stays: it is the Art a NEW draft of the source starts with (`marketing`
-  → «Werbung mit Einwilligung», `service` → «Mitteilung») and the basis of a candidate without one.
-  The source never restricts the operator's choice of the Art.
-- `NewsletterView::$basis` (`opt_in` | `customer` | `service`; a LAST optional constructor argument,
-  null → derived from `$kind`). `Newsletters::draft()` takes a LAST optional `$basis`: an explicit
-  value beats the copied newsletter's Art, which beats the source's default.
+- The marketing record of a candidate's ADDRESS decides (the table above), never the source. A candidate whose
+  address has no record gets nothing. Several candidates of one address (different references, one mail each)
+  pass or fail together.
+- A project whose recipients are not active contacts registers a provider, or its newsletter reaches nobody:
+
+  ```php
+  // override/z77/module/<a module>/src/App/Config/marketingAddressesConfig.inc.php
+  return ['contracts' => \App\Marketing\ContractAddresses::class];
+  ```
+
+  The class implements `Marketing\AddressProvider::addresses(): iterable` and yields
+  `new MarketingAddress($email, $name, $firstName, $language, $letterSalutation)` for ALL its addresses at every
+  call — it runs in the backend and in the cron process, without session or request — and THROWS when it cannot: a
+  shorter list would remove unanswered records. A consent the project already holds goes in as `consentSource:` and
+  `consentAt:` (both, or it counts as none).
+- `RecipientCandidate::$basis` is accepted, checked and not read — deprecated, like `BASIS_*` and
+  `basisOfKind()`. `RecipientSource::kind()` says one thing: the Art a NEW draft starts with.
+- `Newsletters::draft(…, basis: 'customer')` creates an `opt_in` draft; so does a copy of a «Werbung an Kunden».
+- `Marketing\MarketingRecords::create()` is the public service of the records: `answer($email)` (`yes` | `no` |
+  `never_asked` | null = no record), `fields($id)`, `lists()`.
 
 A listener runs where the event happens, so it must not count on a request: `recipients-frozen`,
 `queued`, `sent` and `closed` come from a backend request or the cron job, and `unsubscribed` comes
@@ -159,7 +168,7 @@ registered. It reads the event, nothing else.
 
 - PHP ≥ 8.4, `z77/kernel`, `z77/persistence-doctrine`, `z77/module-mailing`, `z77/module-dms`,
   `z77/module-mandator` (all ^2.0) with a database.
-- Optional: `z77/module-contact` — the source «Kontakte»; `z77/module-member` — the source «Members».
+- Optional: `z77/module-contact` — every active contact has a marketing record; the filters «Rolle» and «Gruppe».
 
 ## Enabling it in a project
 
@@ -170,7 +179,7 @@ registered. It reads the event, nothing else.
 ## Documentation
 
 - Topic (current state, rules, open items): `docs/topics/newsletter.md`
-- Decision: ADR-062; build plans: `docs/03-development/newsletter-bauplan.md`, `docs/03-development/newsletter-sources-bauplan.md`
+- Decisions: ADR-062, ADR-063 (the marketing record); build plans: `docs/03-development/newsletter-bauplan.md`, `docs/03-development/newsletter-sources-bauplan.md`, `docs/03-development/marketing-record-bauplan.md`
 - Harnesses: `tests/module-newsletter.php`, `tests/module-newsletter-subscribers.php`
 
 ## License

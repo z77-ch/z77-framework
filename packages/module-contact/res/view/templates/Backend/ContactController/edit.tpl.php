@@ -6,9 +6,8 @@
  * (`_addressFields` — leave it empty for a contact without an address, fill any field and the
  * whole block is validated); right `_roles` (the roles other modules contribute, «Debitor» …,
  * owner 2026-10-12 — nothing without a registered role), the COLLAPSED «Gruppen» (`_groupFields`,
- * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists) and the
- * newsletter consent (`_contactFields` with `newsletter`, the switch — owner 2026-12-06 /
- * 2026-12-08). Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
+ * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists). Without
+ * either there is no right column. Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
  * closing with the × (or Esc) changes nothing; no «Schliessen» button (ADR-049 addendum 2026-12-08).
  *
  * «dirty forms» (core.js, owner 2026-12-08 D3 — the shared popup's first user): the form renders
@@ -65,6 +64,8 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
 // «Löschen …» (owner 2026-12-09): the question replaces this dialog, so it waits while the form is dirty.
 $delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" data-fetch-get="' . e($actionBase . '/confirm-delete?id=' . (int) $entry->getId()) . '"'
     . ' data-dirty-locks="contact-form" data-dirty-locks-title="' . e('Erst speichern oder schliessen — die Frage ersetzt den Dialog, die Änderungen gingen verloren') . '" data-help-key="delete">Löschen …</button>';
+$right = trim($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase, 'formId' => 'contact-form'], $tplNs)
+    . (!empty($groupVars) ? $this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs) : ''));
 ?>
 <form id="contact-form" data-fetch-post="<?= e($actionBase) ?>/<?= $isNew ? 'add' : 'edit?id=' . e((string) $entry->getId()) ?>" data-dirty="clean">
     <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
@@ -85,7 +86,7 @@ $delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" dat
         </div>
         <?php endif; ?>
         <?php // The column measures (rule (a)): the contact's two-field rows left, the role lines right. ?>
-        <div class="be-form__blocks" style="--be-form-blocks: minmax(0, 36rem) minmax(0, 28rem)">
+        <div class="be-form__blocks" style="--be-form-blocks: minmax(0, 36rem)<?= $right !== '' ? ' minmax(0, 28rem)' : '' ?>">
             <div class="be-form__column">
                 <div class="be-form__block">
                     <div class="be-form__block-head"><h3 class="be-list__section-title">Kontakt</h3></div>
@@ -109,16 +110,9 @@ $delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" dat
                 </div>
                 <?php endif; ?>
             </div>
-            <div class="be-form__column">
-                <?= raw($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase, 'formId' => 'contact-form'], $tplNs)) ?>
-                <?php if (!empty($groupVars)): ?>
-                <?= raw($this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs)) ?>
-                <?php endif; ?>
-                <div class="be-form__block">
-                    <div class="be-form__block-head"><h3 class="be-list__section-title">Newsletter</h3></div>
-                    <?= raw($this->partial('Backend/ContactController/_contactFields', $fieldVars + ['withFields' => false, 'newsletter' => true], $tplNs)) ?>
-                </div>
-            </div>
+            <?php if ($right !== ''): ?>
+            <div class="be-form__column"><?= raw($right) ?></div>
+            <?php endif; ?>
         </div>
     </div>
 </form>

@@ -16,6 +16,22 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- ⚠️ **BEHAVIOUR CHANGE — module-newsletter: the marketing record decides who gets a newsletter.**
+  Advertising reaches only an address whose recorded answer is «ja»; a «Mitteilung» reaches every address with a record, also «nein» and
+  «nie gefragt»; an undeliverable address and an address without a record get nothing. «Werbung an Kunden» can no longer be chosen; a stored one needs the yes.
+  Every other recipient stays in the list with the reason. It is checked again when the job renders each mail and before a mail is sent again.
+  **Steps for an existing installation:**
+  1. Before the update: let running sends finish, and take every scheduled newsletter back («Planung aufheben»).
+  2. Update, then `vendor/bin/z77-db migrate` (data only: drafts and templates move to the new list; sent and scheduled newsletters are not touched).
+     Send nothing until the new release runs: the old one knows the new list without «Rolle» and «Gruppe» and would send such a draft to every subscriber.
+  3. Open each draft, tab «Empfänger»: Quelle and Art, then read the count line — an advertising list is much shorter than before.
+  4. A project with its own recipient source whose addresses are not active contacts registers a class under `marketingAddresses`
+     (module README, «Source contract v1.2»), else that newsletter reaches nobody.
+- **module-newsletter:** one recipient list, «Marketing-Datensätze», with the filters «Rolle» and «Gruppe»; `{vorname}` and `{briefanrede}` come from the
+  record. The column «Hinweis» can be searched. The CSV import reads a column «Vorname».
+- **module-newsletter:** a consent recorded on a contact is taken over into its marketing record, with its origin and time, never over a «nein».
+- **module-contact:** the switch «Einwilligung» with «woher» and «am» is gone from the contact dialog; the answer stands under
+  Newsletter › Marketing-Datensätze. The two columns stay until 3.0, deprecated. A contact's new e-mail address does not inherit the old consent.
 - **module-newsletter:** «Vorschautext im Posteingang» is now «Kurztext neben dem Betreff», «Vorschau für» is «Mail anzeigen für» —
   two different things no longer share the word «Vorschau».
 - **module-newsletter:** a subscriber's unsubscribe now records where it came from (the newsletter or the backend); existing ones are filled
@@ -34,6 +50,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   (ja / nein / nie gefragt), its origin and time, a filter «Werbung», the project's fields (Periodizität, Daten, Interessen) in the
   window, and «Einwilligung erfassen …» for an address that was never asked. An existing installation keeps the old menu name until it
   is renamed under System › Navigation. No migration.
+
+### Removed
+
+- **module-newsletter:** the recipient sources «Kontakte» (`contacts`) and «Members» (`members`) with their classes `ContactSource` and `MemberSource`.
+  Member accounts without a contact have no marketing record for now. What a source claims in `RecipientCandidate::$basis` is no longer read (deprecated).
 
 ### Fixed
 

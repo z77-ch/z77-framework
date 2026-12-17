@@ -43,7 +43,7 @@ class Contact
 {
     use ArrayMappable;
 
-    /** Longest newsletter consent source the column holds — the validator refuses longer ones. */
+    /** @deprecated with the column `newsletter_consent_source` — the longest source it holds. */
     public const CONSENT_SOURCE_LENGTH = 190;
 
     /** Server-controlled — no setter; the database assigns it. */
@@ -88,21 +88,19 @@ class Contact
     private bool $active = true;
 
     /**
-     * Where the contact agreed to receive newsletters (owner decision 2026-12-06, Q1 of
-     * newsletter-sources-bauplan.md): «Messe Bern 2026», «Telefon mit Frau Meier». Consent is
-     * GIVEN when this is not empty. Names the newsletter CONCEPT, not a module — this module
-     * knows none. One consent per contact, no history: a change overwrites the old record.
-     * NOT NULL DEFAULT '' so a running older release keeps inserting.
+     * Where the contact agreed to receive newsletters. DEPRECATED since 2026-12-17 (ADR-063 decision
+     * 19) with {@see $newsletterConsentAt} and the accessors of both, until 3.0: the answer to
+     * advertising stands on the marketing record of the E-MAIL ADDRESS, in the newsletter module. No
+     * screen shows or writes it; `ContactRepository::activeMailRows()` reads it so that a consent
+     * recorded here is carried over once. NOT NULL DEFAULT '' so a running older release keeps inserting.
      */
     #[ORM\Column(name: 'newsletter_consent_source', length: self::CONSENT_SOURCE_LENGTH, options: ['default' => ''])]
     #[Clean('text')]
     private string $newsletterConsentSource = '';
 
     /**
-     * When the consent was given, to the minute. `ContactService` keeps it in step with the
-     * source: a source without a time gets now, clearing the source clears the time. No
-     * `#[Clean]` — a form posts a string, `ContactForm::contactValues()` turns it into the
-     * object (there is no date filter in the body cleaner).
+     * When the consent was given. DEPRECATED, {@see $newsletterConsentSource}; without a time a consent
+     * is not carried over.
      */
     #[ORM\Column(name: 'newsletter_consent_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $newsletterConsentAt = null;

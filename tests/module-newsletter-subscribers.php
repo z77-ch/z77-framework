@@ -296,6 +296,9 @@ check('I9 CSV: an unknown language («it») → empty with a note, no language �
     $csv[1]['language'] === '' && $csv[1]['langNote'] === 'it' && $csv[2]['language'] === '' && $csv[2]['langNote'] === '');
 check('I9a CSV: the column «Briefanrede» is read, «Anrede» (Frau, Herr) is not taken for it; the pasted lines carry none',
     array_column($csv, 'letter') === ['Liebe Anna', '', ''] && array_unique(array_column($paste, 'letter')) === [''], json_encode($csv, JSON_UNESCAPED_UNICODE));
+check('I9b CSV: the column «Vorname» is the first name of the record beside the full name (`{vorname}`, ADR-063 stage 6); without it none — it is never guessed from «Name»; a pasted line carries none',
+    array_column($csv, 'first') === ['Anna', 'Beat', 'Rossi; Carla'] && SubscriberImport::readCsv("Vorname;Name;E-Mail\nEva;Eva Egli;eva@example.ch\n;Max Meier;max@example.ch\n", $languages)[0]['first'] === 'Eva'
+    && SubscriberImport::readCsv("Name;E-Mail\nMax Meier;max@example.ch\n", $languages)[0]['first'] === '' && array_unique(array_column($paste, 'first')) === [''], json_encode(array_column($csv, 'first')));
 $win = SubscriberImport::readCsv(mb_convert_encoding("Name,Email\nJürg Müller,juerg@example.ch\n", 'Windows-1252', 'UTF-8'), $languages);
 check('I10 CSV: a Windows-1252 export (Excel) is read as UTF-8, «,» detected, column «Name» wins', $win[0]['name'] === 'Jürg Müller' && $win[0]['email'] === 'juerg@example.ch', json_encode($win));
 $noMail = caught(fn() => SubscriberImport::readCsv("Name;Telefon\nAnna;123\n", $languages), SubscriberRefused::class);
@@ -304,11 +307,12 @@ check('I11 CSV: no e-mail column / no address refused on the field «file»',
     $noMail?->field === 'file' && str_contains($noMail->getMessage(), 'Spalte «E-Mail»') && $empty?->field === 'file' && str_contains($empty->getMessage(), 'keine Adressen'));
 $carried = SubscriberImport::encodeRows($csv);
 check('I12 the rows carried by the form round-trip', SubscriberImport::decodeRows($carried, $languages) === $csv);
-$tampered = base64_encode((string) json_encode([[2, 'a@example.ch', 'A', 'xx', '', '']]));
-$wrongShape = base64_encode((string) json_encode([['2', 'a@example.ch', 'A', 'de', '', '']]));
+$tampered = base64_encode((string) json_encode([[2, 'a@example.ch', 'A', 'xx', '', '', 'A']]));
+$wrongShape = base64_encode((string) json_encode([['2', 'a@example.ch', 'A', 'de', '', '', 'A']]));
 check('I13 carried rows are untrusted: garbage or another shape refused (file); a language outside the installation becomes the default (empty)',
     caught(fn() => SubscriberImport::decodeRows('%%%', $languages), SubscriberRefused::class)?->field === 'file'
     && caught(fn() => SubscriberImport::decodeRows($wrongShape, $languages), SubscriberRefused::class)?->field === 'file'
+    && caught(fn() => SubscriberImport::decodeRows(base64_encode((string) json_encode([[2, 'a@example.ch', 'A', 'de', '', '']])), $languages), SubscriberRefused::class)?->field === 'file'
     && SubscriberImport::decodeRows($tampered, $languages)[0]['language'] === '');
 check('I14 isEmail(): the outbox\'s rule — a plain address yes, no «@» / empty / over 254 no',
     SubscriberImport::isEmail('a@example.ch') && !SubscriberImport::isEmail('kein-at-zeichen') && !SubscriberImport::isEmail('')
@@ -421,6 +425,7 @@ check('T8 confirmation: a window, the question names the address and who takes i
 check('T8a «Löschen» says what comes back: a yes of a contact as «nie gefragt», a «no» of a contact as «nein», without a contact nothing — and only a yes goes «mit der Einwilligung»',
     str_contains($confirmPage('delete', ['answer' => 'yes', 'after' => 'never_asked']), '«a@example.ch» mit der Einwilligung löschen? Ein Kontakt hat die Adresse: sie kommt als «nie gefragt» zurück.')
     && str_contains($confirmPage('delete', ['answer' => 'no', 'after' => 'no']), '«a@example.ch» löschen? Ein Kontakt hat die Adresse: sie kommt als «nein» zurück.')
+    && str_contains($confirmPage('delete', ['answer' => 'yes', 'after' => 'yes']), 'Ein Kontakt hat die Adresse und eine Einwilligung: sie kommt als «ja» zurück.')
     && str_contains($confirmPage('delete', ['answer' => 'yes', 'after' => null]), '«a@example.ch» mit der Einwilligung löschen? Das lässt sich nicht rückgängig machen.'));
 $helpSections = static function (string $name) use ($package): array {
     preg_match_all('/data-help-field="([a-z_]+)"/', (string) file_get_contents($package . '/res/view/templates/' . SubscribersLayout::TPL . '/' . $name . '.help.tpl.php'), $m);
@@ -747,11 +752,11 @@ $import = SubscriberImport::create();
 $changedE = caught(fn() => $import->apply($rows2, 'Markt', $preview2->fingerprint(), 'max.muster', $later), ImportChanged::class);
 check('M9 changed between check and apply (an address unsubscribed meanwhile): nothing written, the new preview «1 neu · 1 auf der Sperrliste»',
     $changedE?->preview->countLine() === '1 neu · 1 auf der Sperrliste (bleibt gesperrt)' && $subscriberRow('neu4@example.ch') === null, (string) $changedE?->preview->countLine());
-$rows3 = SubscriberImport::decodeRows(SubscriberImport::encodeRows(SubscriberImport::readCsv("E-Mail;Name;Briefanrede\nneu6@example.ch;Nora;Liebe Nora\nanna@example.ch;Anna;Hallo Anna\n", $languages)), $languages);
+$rows3 = SubscriberImport::decodeRows(SubscriberImport::encodeRows(SubscriberImport::readCsv("E-Mail;Name;Briefanrede;Vorname\nneu6@example.ch;Nora;Liebe Nora;Nora\nanna@example.ch;Anna;Hallo Anna;Anna\n", $languages)), $languages);
 $import->apply($rows3, 'Markt', $import->check($rows3)->fingerprint(), 'max.muster', $later);
-$letters = [$subscriberRow('neu6@example.ch')['letter_salutation'] ?? null, $subscriberRow('anna@example.ch')['letter_salutation']];
+$letters = [$subscriberRow('neu6@example.ch')['letter_salutation'] ?? null, $subscriberRow('anna@example.ch')['letter_salutation'], $subscriberRow('neu6@example.ch')['first_name'] ?? null, $subscriberRow('anna@example.ch')['first_name']];
 $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email = 'neu6@example.ch'");
-check('M9a the import writes the Briefanrede of a NEW address; an existing subscriber stays as it is', $letters === ['Liebe Nora', ''], json_encode($letters));
+check('M9a the import writes the Briefanrede and the first name of a NEW address; an existing subscriber stays as it is', $letters === ['Liebe Nora', '', 'Nora', ''], json_encode($letters));
 $mayaId = $neverAsked('maya@example.ch');
 $rows4  = SubscriberImport::readPaste("maya@example.ch, Maya Meier\nneu7@example.ch, Neu Sieben", 'de', $languages);
 $check4 = $import->check($rows4);
@@ -902,15 +907,18 @@ check('Q14 the Sperrliste with Seit and Herkunft hidden: three cells per row (�
 // ── R. the marketing record: yes, person, project fields, deletion, lock ─
 
 echo "R. The marketing record (consent of a record never asked, the two name fields, the project's fields, the deletion, the lock)\n";
-/** An address provider of the project: $emails as it lists them, null = it throws. */
+/** An address provider of the project: $emails as it lists them, null = it throws; $consents: the yes recorded on a contact, by address. */
 final class SubscribersHarnessAddresses implements \Z77\Module\Newsletter\Marketing\AddressProvider
 {
     /** @var list<string>|null */
     public static ?array $emails = [];
+    /** @var array<string, array{string, string}> source, time */
+    public static array $consents = [];
     public function addresses(): iterable
     {
         foreach (self::$emails ?? throw new \RuntimeException('Adressliste nicht erreichbar.') as $email) {
-            yield new \Z77\Module\Newsletter\Marketing\MarketingAddress($email, 'Aus der Liste', 'Lia', 'fr', 'Liebe Lia');
+            yield new \Z77\Module\Newsletter\Marketing\MarketingAddress($email, 'Aus der Liste', 'Lia', 'fr', 'Liebe Lia',
+                self::$consents[$email][0] ?? '', isset(self::$consents[$email]) ? new \DateTimeImmutable(self::$consents[$email][1]) : null);
         }
     }
 }
@@ -1011,7 +1019,10 @@ $list = SubscriberList::create();
 $children = static fn(int $id): int => (int) $db->fetchOne('SELECT (SELECT COUNT(*) FROM newsletter_subscriber_interest WHERE subscriber_id = ?) + (SELECT COUNT(*) FROM newsletter_subscriber_date WHERE subscriber_id = ?)', [$id, $id]);
 $lisaId   = $neverAsked('lisa@example.ch');
 SubscribersHarnessAddresses::$emails = ['Mia@Example.ch', 'ruth@example.ch'];
-$comes = [$list->answerAfterDelete('mia@example.ch'), $list->answerAfterDelete('ruth@example.ch'), $list->answerAfterDelete('new@example.ch'), $list->records->listedBy('MIA@example.ch'), $list->records->listedBy('new@example.ch')];
+$comes = [$list->answerAfterDelete('mia@example.ch'), $list->answerAfterDelete('ruth@example.ch'), $list->answerAfterDelete('new@example.ch')];
+SubscribersHarnessAddresses::$consents = ['Mia@Example.ch' => ['Messe', '2026-11-03 09:15:00'], 'ruth@example.ch' => ['Messe', '2026-11-03 09:15:00']];
+array_push($comes, $list->answerAfterDelete('mia@example.ch'), $list->answerAfterDelete('ruth@example.ch'));
+SubscribersHarnessAddresses::$consents = [];
 SubscribersHarnessAddresses::$emails = null;
 $comes[] = $list->answerAfterDelete('mia@example.ch');
 SubscribersHarnessAddresses::$emails = ['Mia@Example.ch', 'ruth@example.ch'];
@@ -1024,8 +1035,8 @@ $back = $subscriberRow('mia@example.ch');
 $list->delete($ruthId);
 $list->records->reconcile($later);
 $ruth = $subscriberRow('ruth@example.ch');
-check('R7 delete: refused for a record never asked; a yes goes with its dates and interests; the provider lists the address still — it comes back as never asked, a «no» on the Sperrliste as a «no», exactly what the confirmation announced (a provider that throws: nothing announced)',
-    $comes === ['never_asked', 'no', null, 'abo', null, null] && str_contains($refusedDelete, 'wurde nie gefragt') && $subscriberRow('lisa@example.ch') !== null
+check('R7 delete: refused for a record never asked; a yes goes with its dates and interests; the provider lists the address still — it comes back as never asked, a «no» on the Sperrliste as a «no», exactly what the confirmation announced — with a yes recorded on the contact it would come back as a yes, never over the «no» (a provider that throws: nothing announced)',
+    $comes === ['never_asked', 'no', null, 'yes', 'no', null] && str_contains($refusedDelete, 'wurde nie gefragt') && $subscriberRow('lisa@example.ch') !== null
     && $had === 4 && $goneMia === [null, 0] && [$back['state'], $back['consent_source'], $back['name']] === ['never_asked', '', 'Aus der Liste'] && $ruth['state'] === 'unsubscribed', json_encode([$comes, $refusedDelete, $had, $back, $ruth], JSON_UNESCAPED_UNICODE));
 
 // Behind the writers' lock (NEWSLETTER-RECORD-LOCK-001): another process holds it and deletes the record.

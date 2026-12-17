@@ -20,7 +20,7 @@ use Z77\Shared\Listing\Parsers;
  *     Searched and sorted in the database, 50 per page;
  *   - {@see liveDefinition()} — the tab «Empfänger» of a draft: the LIVE list the source gives now.
  *     Columns: Senden (the selection checkbox, «Alle auswählen» in the head) · Name ⌕ · E-Mail ⌕ · Sprache · one column per
- *     placeholder of the source · Hinweis. The source answers with the whole list, so search, sort
+ *     placeholder of the source · Hinweis ⌕ (owner 2026-12-17). The source answers with the whole list, so search, sort
  *     and paging run in PHP ({@see filterCandidates()}); the excluded stand at the end;
  *   - {@see sentDefinition()} — the tab «Versand» once sent: the frozen recipients with their state.
  *     Columns: ⋮ (failed rows only) · Name ⌕ · E-Mail ⌕ · Status ⌕ · Zeit / Grund; the failed first.
@@ -51,12 +51,24 @@ final class NewsletterListing
     /**
      * The Art of a newsletter, basis => label — the select «Art» on the tab «Empfänger» and the
      * send dialog's fact line (newsletter-sources-bauplan stage 1; wording R4, owner 2026-12-06).
+     * «Werbung an Kunden» names a newsletter sent before ADR-063; a draft cannot choose it
+     * ({@see basisLabels()}).
      */
     public const BASIS_LABELS = [
         NewsletterView::BASIS_OPT_IN   => 'Werbung mit Einwilligung',
         NewsletterView::BASIS_CUSTOMER => 'Werbung an Kunden',
         NewsletterView::BASIS_SERVICE  => 'Mitteilung (keine Werbung)',
     ];
+
+    /**
+     * What the select «Art» offers: the two Arten, and beside them the one a newsletter that is no draft has.
+     *
+     * @return array<string, string> basis => label
+     */
+    public static function basisLabels(string $stored = ''): array
+    {
+        return array_intersect_key(self::BASIS_LABELS, array_flip([...NewsletterView::SELECTABLE_BASES, $stored]));
+    }
 
     /** The toolbar tabs, view => label (the keys are {@see NewsletterSearch::VIEWS}). */
     public const VIEWS = [
@@ -73,7 +85,7 @@ final class NewsletterListing
             Column::slot('Aktionen', '1.6rem'),
             Column::search('f_title', 'Titel', 'minmax(8rem, 1.2fr)', 'title', Parsers::text(), fixed: true),
             Column::search('f_subject', 'Betreff', 'minmax(8rem, 1.2fr)', 'subject', Parsers::text(), priority: '3'),
-            Column::search('f_source', 'Empfänger', '8rem', null, Parsers::text(), priority: '2'),
+            Column::search('f_source', 'Empfänger', '11rem', null, Parsers::text(), priority: '2'),
             Column::plain('Status', 'minmax(9rem, 1fr)', id: 'status'),
             Column::plain('Versand', '8.5rem', 'send', descendingFirst: true, id: 'send'),
             Column::plain('Geändert', '12rem', 'updated', descendingFirst: true, priority: '2', id: 'updated'),
@@ -125,12 +137,12 @@ final class NewsletterListing
             Column::checkAll(self::selectionForm($key), 'Senden'),
             Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
-            Column::plain('Sprache', '4.5rem', priority: '3'),
+            Column::plain('Sprache', '5.5rem', priority: '3'),
         ];
         foreach (array_keys($placeholders) as $name) {
             $columns[] = Column::plain("{" . $name . "}", 'minmax(7rem, 1fr)', priority: '3');
         }
-        $columns[] = Column::plain('Hinweis', 'minmax(8rem, 1fr)', priority: '2');
+        $columns[] = Column::search('f_note', 'Hinweis', 'minmax(8rem, 1.5fr)', null, Parsers::text(), priority: '2', fixed: true);
 
         return new ListDefinition(self::LIVE_ID, $columns, 'name', self::LIMIT);
     }
@@ -143,7 +155,7 @@ final class NewsletterListing
 
     /**
      * Whether the operator may tick / untick a live-list candidate: it gets the mail, or it was
-     * excluded BY HAND. Every other reason (the source's own, the Sperrliste, the Art) is final —
+     * excluded BY HAND. Every other reason (the source's own, the gate's) is final —
      * the row's checkbox is disabled and «Alle auswählen» passes it by.
      */
     public static function isSelectable(RecipientCandidate $candidate): bool
@@ -152,23 +164,41 @@ final class NewsletterListing
     }
 
     /**
-     * The live list as shown: searched by name / e-mail (case-insensitive, contains), sorted, the
+     * The cell «Hinweis» of the live list: why the candidate gets no mail, else which of the source's
+     * placeholders are empty for it ('' = nothing to say).
+     *
+     * @param list<string> $placeholders their names
+     */
+    public static function hint(RecipientCandidate $candidate, array $placeholders): string
+    {
+        $empty = array_filter($placeholders, static fn(string $name): bool => trim($candidate->values[$name] ?? '') === '');
+
+        return $candidate->excludedReason ?? ($empty !== [] ? '{' . implode('}, {', $empty) . '} leer' : '');
+    }
+
+    /**
+     * The live list as shown: searched by name / e-mail / «Hinweis» (case-insensitive, contains), sorted, the
      * EXCLUDED at the end (board: they stand last), the original index kept — it is the preview's
      * and the test mail's candidate number.
      *
      * @param list<RecipientCandidate> $candidates
+     * @param list<string> $placeholders the names of the source's placeholders ({@see hint()})
      * @return list<array{index: int, candidate: RecipientCandidate}>
      */
-    public static function filterCandidates(array $candidates, ListState $state): array
+    public static function filterCandidates(array $candidates, ListState $state, array $placeholders): array
     {
         $name  = (string) ($state->parsed('f_name') ?? '');
         $email = (string) ($state->parsed('f_email') ?? '');
+        $note  = (string) ($state->parsed('f_note') ?? '');
         $rows  = [];
         foreach ($candidates as $index => $candidate) {
             if ($name !== '' && mb_stripos($candidate->name, $name) === false) {
                 continue;
             }
             if ($email !== '' && mb_stripos($candidate->email, $email) === false) {
+                continue;
+            }
+            if ($note !== '' && mb_stripos(self::hint($candidate, $placeholders), $note) === false) {
                 continue;
             }
             $rows[] = ['index' => $index, 'candidate' => $candidate];

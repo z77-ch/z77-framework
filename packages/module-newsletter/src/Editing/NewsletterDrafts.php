@@ -31,7 +31,9 @@ use Z77\Shared\Content\DocumentReferences;
  * parameter the source no longer accepts — last week's delivery run — shows on the recipient tab and
  * blocks the send, it does not stop the copy); the manual exclusions and the test rows are NOT
  * copied (they belong to that send), and neither is «Senden als» — whoever sends the copy signs it,
- * chosen in the send dialog (NEWSLETTER-SENDER-001, owner 2026-12-07). A new newsletter's title is «<source label> <date>», a copy of
+ * chosen in the send dialog (NEWSLETTER-SENDER-001, owner 2026-12-07). «Werbung an Kunden» becomes «Werbung
+ * mit Einwilligung» in every copy, and a copy of a newsletter of a removed source takes the marketing
+ * records ({@see copyOf()}). A new newsletter's title is «<source label> <date>», a copy of
  * one row «<title> (Kopie)», a template keeps the title.
  *
  * Every write is the draft's alone: a scheduled or sent newsletter is refused by the entity
@@ -74,7 +76,7 @@ final class NewsletterDrafts
     // AND the recipients first and then writes ONCE. `Newsletters::draft()` (project code) is not
     // this path — it creates at once on purpose.
 
-    /** An empty draft of the built-in source «Abonnenten» (else the first source a module provides) — not written. */
+    /** An empty draft of the built-in source «Marketing-Datensätze» (else the first source a module provides) — not written. */
     public function buildBlank(string $actor, ?\DateTimeImmutable $now = null): Newsletter
     {
         $now    = $now ?? new \DateTimeImmutable();
@@ -105,7 +107,7 @@ final class NewsletterDrafts
     {
         $now      = $now ?? new \DateTimeImmutable();
         $original = $this->find($fromId) ?? throw new \OutOfBoundsException("No newsletter {$fromId} to copy.");
-        $title    = $freshTitle ? $this->newTitle($original->getSourceKey(), $now) : $original->getTitle() . ' (Kopie)';
+        $title    = $freshTitle ? $this->newTitle($this->sourceOfCopy($original), $now) : $original->getTitle() . ' (Kopie)';
 
         return $this->copyOf($original, $title, $actor, $now);
     }
@@ -213,10 +215,10 @@ final class NewsletterDrafts
      * The Art follows the same rule ({@see basisFor()}): the posted `$basis` counts when the fields
      * were rendered for the chosen source; a source change without fitting fields sets the new
      * source's default (the mapping of its `kind()`); null = keep (or the default on a change). A
-     * string that is none of the three is refused before anything changes.
+     * string that is no Art is refused before anything changes.
      *
      * @param array<string, mixed> $parameters
-     * @param string|null          $basis opt_in | customer | service as posted; null = not posted
+     * @param string|null          $basis opt_in | service as posted; null = not posted
      * @return list<string> German errors; [] = stored
      * @throws \LogicException the newsletter is no draft
      */
@@ -363,19 +365,31 @@ final class NewsletterDrafts
     }
 
     /**
+     * The labels of {@see sourceLabels()} and of the sources the framework had once — to NAME the source of a
+     * newsletter that is there already, never to offer it.
+     *
+     * @return array<string, string>
+     */
+    public function historyLabels(): array
+    {
+        return $this->sourceLabels() + RecipientSources::REMOVED;
+    }
+
+    /**
      * The Art a draft gets for the chosen source (the save and the tab's preview, F-22): the posted
      * `$posted` when the fields were rendered for that source (`$fitting`), else — or when nothing
      * was posted — the stored Art for the stored source, the default of a new one (the mapping of
-     * its `kind()`: «in doubt advertising», decision 13). `$posted` must be one of the three.
+     * its `kind()`: «in doubt advertising», decision 13). «Werbung an Kunden», stored or posted by a window
+     * opened before ADR-063, becomes «Werbung mit Einwilligung». `$posted` must be a known Art.
      */
     public static function basisFor(Newsletter $newsletter, string $sourceKey, string $sourceKind, bool $fitting, ?string $posted): string
     {
         $kept = $sourceKey === $newsletter->getSourceKey() ? $newsletter->getBasis() : NewsletterView::basisOfKind($sourceKind);
 
-        return $fitting && $posted !== null ? $posted : $kept;
+        return NewsletterView::writableBasis($fitting && $posted !== null ? $posted : $kept);
     }
 
-    /** «Die Art «x» gibt es nicht.» — a posted Art that is none of the three. */
+    /** «Die Art «x» gibt es nicht.» — a posted Art that is none. */
     public static function unknownBasis(string $basis): string
     {
         return "Die Art «{$basis}» gibt es nicht.";
@@ -423,7 +437,7 @@ final class NewsletterDrafts
     private function applyRecipients(Newsletter $newsletter, string $sourceKey, array $parameters, string $actor, \DateTimeImmutable $now, ?string $parametersOf, ?string $basis): array
     {
         if (!$this->sources->has($sourceKey)) {
-            return [["Die Empfängerquelle «{$sourceKey}» gibt es nicht."], false];
+            return [[RecipientSources::unknown($sourceKey)], false];
         }
         if ($basis !== null && !in_array($basis, NewsletterView::BASES, true)) {
             return [[self::unknownBasis($basis)], false];
@@ -456,14 +470,28 @@ final class NewsletterDrafts
         return [$errors, $errors === [] || $changed];
     }
 
+    /**
+     * The Art is the original's (a copy is the same mail). A removed source becomes the marketing records
+     * (ADR-063 decision 13): «Kontakte» with its Rolle and Gruppe — the same people —, «Members» without a filter
+     * and as ADVERTISING whatever it was: a notice to the members must not become one to everybody.
+     */
     private function copyOf(Newsletter $original, string $title, string $actor, \DateTimeImmutable $now): Newsletter
     {
-        $key  = $original->getSourceKey();
-        $copy = new Newsletter($title, $key, $original->getBasis(), $actor, $now);   // the Art is the original's (a copy is the same mail)
+        $key     = $this->sourceOfCopy($original);
+        $members = $key !== $original->getSourceKey() && $original->getSourceKey() === 'members';
+        $copy    = new Newsletter($title, $key, $members ? NewsletterView::BASIS_OPT_IN : $original->getBasis(), $actor, $now);
         $copy->setContent($original->getSubject(), $original->getPreheader(), $original->getBlocks(), $actor, $now);
-        $copy->setSourceParameters($original->getSourceParameters(), $actor, $now);
+        $copy->setSourceParameters($members ? [] : $original->getSourceParameters(), $actor, $now);
 
         return $copy;
+    }
+
+    /** The source a copy starts with: the original's, or the marketing records for one the framework has removed. */
+    private function sourceOfCopy(Newsletter $original): string
+    {
+        $key = $original->getSourceKey();
+
+        return !$this->sources->has($key) && isset(RecipientSources::REMOVED[$key]) && $this->sources->has(SubscriberSource::KEY) ? SubscriberSource::KEY : $key;
     }
 
     private function newTitle(string $sourceKey, \DateTimeImmutable $now): string

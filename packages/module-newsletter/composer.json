@@ -32,8 +32,7 @@
         "z77/module-mandator": "^2.0"
     },
     "suggest": {
-        "z77/module-contact": "The recipient source «Kontakte»: active contacts, filtered by a role (Debitor, Kreditor) and a contact group, each with its consent or customer relationship; without it the source is not offered.",
-        "z77/module-member": "The recipient source «Members»: the active member accounts, for a «Mitteilung» (an account records no consent); without it the source is not offered."
+        "z77/module-contact": "Every active contact gets a marketing record; the recipient list gains the filters «Rolle» and «Gruppe». Without it the records are the ones added, imported or listed by a project's own provider."
     },
     "support": {
         "issues": "https://github.com/z77-ch/z77-framework/issues",

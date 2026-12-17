@@ -10,6 +10,7 @@ use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
+use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Mail\InlineImages;
 use Z77\Shared\Mail\Mailer;
@@ -41,8 +42,7 @@ use Z77\Shared\Mail\SenderIdentity;
  * «Mail configured» is checked BEFORE the test row is written (bauplan stage 3, {@see mailProblems()}):
  * an installation that cannot send leaves no row behind and says why.
  *
- * The live list is the SEND's ({@see LiveList}: deduplicated, the manual exclusions and the
- * suppression list applied — stage 3), so the preview, the test mail and the warnings count what
+ * The live list is the SEND's ({@see LiveList}: deduplicated, through the gate — stage 3), so the preview, the test mail and the warnings count what
  * the freeze will take.
  *
  * No `List-Unsubscribe` difference: a marketing test mail carries the header like the real one (with
@@ -112,19 +112,20 @@ final class DraftMails
         $content = (new ContentCheck($this->renderer->environment()))->check($newsletter, $candidates, $this->renderer->knownNames($newsletter));
         $included = LiveList::included($candidates);
 
-        return new CheckResult([...$content->problems, ...$listProblems], $content->warnings, $included, count($candidates) - $included);
+        return new CheckResult(array_values(array_unique([...$content->problems, ...$listProblems])), $content->warnings, $included, count($candidates) - $included);
     }
 
     /**
      * The list part alone — what the freeze of a scheduled send asks again at its due time: the
-     * source's parameter problems, its failure, an empty list.
+     * source's absence, its parameter problems, its failure, an empty list.
      *
      * @return array{0: list<RecipientCandidate>, 1: list<string>} [the live list, blocking problems]
      */
     public function listCheck(Newsletter $newsletter): array
     {
         if (!$this->renderer->environment()->sources->has($newsletter->getSourceKey())) {
-            return [[], []];   // ContentCheck names the unknown source
+            // A problem here too: a scheduled send of a source that is gone would else freeze an empty list.
+            return [[], [RecipientSources::unknown($newsletter->getSourceKey())]];
         }
         $problems = $this->liveList->problems($newsletter);
         if ($problems !== []) {

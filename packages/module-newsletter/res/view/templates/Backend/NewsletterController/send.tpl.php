@@ -29,7 +29,7 @@
  * @var int    $minutes
  * @var string $sourceLabel
  * @var string $parameters
- * @var string $basisLabel «Werbung mit Einwilligung» | «Werbung an Kunden» | «Mitteilung (keine Werbung)»
+ * @var string $basisLabel «Werbung mit Einwilligung» | «Mitteilung (keine Werbung)»
  * @var array{identities: array<int, string>, selected: int, missing: string, editUrl: string, field: string} $senders
  *      «Senden als» (`SenderIdentities::viewModel()`)
  * @var bool   $window
