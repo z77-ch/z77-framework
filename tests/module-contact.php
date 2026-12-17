@@ -1570,9 +1570,7 @@ check('K4-14 the delete question (owner Q1): the group by its PATH; with members
     && str_contains($k4Del(0, 12), 'data-fetch-post="/backend/contact/contact-group/delete"') && str_contains($k4Del(0, 12), 'name="id"          value="4"')
     && str_contains($k4Del(0, 12), 'class="z77-form-actions z77-form-actions--end"') && str_contains($k4Del(0, 12), 'be-btn--danger">Löschen<')
     && is_string($k4Refuse) && str_contains($k4Del(2, 12), '<p>' . $k4Refuse . '</p>') && !str_contains($k4Del(2, 12), '<form') && !str_contains($k4Del(2, 12), 'type="submit"') && !str_contains($k4Del(2, 12), 'Schliessen') && !str_contains($k4Del(2, 12), 'z77-form-actions'));
-$k4GSrc     = str_replace("
-", "
-", file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php')); // line endings follow the checkout (core.autocrlf)
+$k4GSrc     = str_replace("\r\n", "\n", file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactGroupControllerTrait.php')); // line endings follow the checkout (core.autocrlf)
 $k4GMethods = $methodsOf(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class);
 $k4Attrs    = static fn(string $m): array => array_map(static fn(\ReflectionAttribute $a): string => $a->getName(), (new \ReflectionMethod(\Z77\Module\Contact\Ui\ContactGroupControllerTrait::class, $m))->getAttributes());
 check('K4-15 the trait: list · actions · add · edit · confirm-delete · delete (POST, fetch, entity token «contactGroup»), no switch; every write through ContactGroupService (no persist / remove / flush here); a write answers close-modal + refresh-region of the tree; memberTotals() feeds the rows and the question',
