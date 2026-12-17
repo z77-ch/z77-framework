@@ -100,7 +100,8 @@ return [
     ],
 
     // Seam 3 — recipient links, name => ['path' => '/…/{token}', 'label' => '…']. The framework's
-    // own unsubscribe page is a fixed route (`reservedRoutes` below), not an entry here.
+    // own pages are fixed routes (`reservedRoutes` below), not entries here: the unsubscribe page, and
+    // the advertising page, which the target select offers as `mail-einstellungen` (a name no entry may take).
     'newsletterLinks' => [],
 
     // Seam 4 — listeners, a list of classes. None of our own.
@@ -113,6 +114,12 @@ return [
     'marketingInterests'     => [],
     'marketingDateLabels'    => [],
     'marketingPeriodicities' => [],
+
+    // The texts of the page «Werbung per E-Mail» (ADR-063 decision 17): only the DEVIATION from the
+    // defaults in code (`Marketing\AdvertisingTexts::DEFAULTS`, which lists the keys), key => whole
+    // sentence, e.g. ['yesHeading' => 'Produktinformationen sind eingeschaltet'] — in a project's
+    // extension file `App/Config/advertisingTextsConfig.inc.php` of any module.
+    'advertisingTexts' => [],
 
     // Who has a marketing record (ADR-063 decisions 5 and 7): the address providers, key => class
     // implementing `Marketing\AddressProvider`, read the same way. The built-in one lists the active
@@ -171,6 +178,21 @@ return [
             'controller' => 'unsubscribe',
             'action'     => 'confirm',
         ],
+        // The page where the person switches advertising on or off (ADR-063 decision 17) — the same pair:
+        // `/mail-einstellungen` the stateless GET page, `/mail-einstellungen/bestaetigen` the capability POST
+        // (Mail\NewsletterRenderer::ADVERTISING_PAGE / ADVERTISING_POST).
+        '/mail-einstellungen' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'advertising',
+            'action'     => 'page',
+        ],
+        '/mail-einstellungen/bestaetigen' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'advertising',
+            'action'     => 'confirm',
+        ],
     ],
 
     // The group of the public pages — the router admits a reserved route's target only into a
@@ -184,6 +206,9 @@ return [
     'controllers' => [
         'main' => [
             'UnsubscribeController' => [
+                'controllerRole' => AuthRole::GUEST,
+            ],
+            'AdvertisingController' => [
                 'controllerRole' => AuthRole::GUEST,
             ],
         ],

@@ -16,6 +16,7 @@ use Z77\Module\Newsletter\Jobs\NewsletterJob;
 use Z77\Module\Newsletter\Mail\Exclusions;
 use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\Mail\RecipientNotSendable;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterListeners;
 use Z77\Module\Newsletter\NewsletterView;
@@ -287,15 +288,22 @@ final class NewsletterSending
         }
         /** @var NewsletterSuppressionRepository $suppressions */
         $suppressions = $this->em->getRepository(NewsletterSuppression::class);
-        $row = $suppressions->ofEmail($email);
-        if ($row === null) {
-            $row = new NewsletterSuppression($email, NewsletterSuppression::REASON_UNDELIVERABLE, $origin, $now ?? new \DateTimeImmutable());
-        } else {
-            $row->widenToUndeliverable($origin);
-        }
-        $this->em->persist($row);
-        $this->em->flush();
-        (new QueuedMails($this->em, $this->outbox))->withdraw($email, null, QueuedMails::BLOCKED);
+        $queued = new QueuedMails($this->em, $this->outbox);
+        // Behind the writers' lock: a yes of the person deletes an `unsubscribed` row — between the read
+        // and the write here, the block would go to a row that is gone.
+        $row = (new MarketingRecords($this->em, $queued))->exclusively(function () use ($suppressions, $email, $origin, $now): NewsletterSuppression {
+            $row = $suppressions->ofEmail($email);
+            if ($row === null) {
+                $row = new NewsletterSuppression($email, NewsletterSuppression::REASON_UNDELIVERABLE, $origin, $now ?? new \DateTimeImmutable());
+            } else {
+                $row->widenToUndeliverable($origin);
+            }
+            $this->em->persist($row);
+            $this->em->flush();
+
+            return $row;
+        });
+        $queued->withdraw($email, null, QueuedMails::BLOCKED);
 
         return $row;
     }

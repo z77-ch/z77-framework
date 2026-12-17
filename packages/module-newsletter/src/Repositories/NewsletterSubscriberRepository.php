@@ -17,7 +17,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  * nothing is hydrated); since stage 4, the «no» of an address as one conditional
  * UPDATE ({@see refuse()}); since stage 5, the subscriber list's search with the status
  * from the suppression list ({@see search()}) and the import's classification ({@see statesOf()});
- * since the marketing record, the yes of an address ({@see recordConsent()}) and the statements of
+ * since the marketing record, the yes of an address ({@see recordConsent()} by the operator,
+ * {@see consentByPerson()} by the person) and the statements of
  * {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::reconcile()}. Doctrine-only.
  */
 class NewsletterSubscriberRepository extends DoctrineRepository
@@ -224,16 +225,44 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      */
     public function recordConsent(string $email, string $name, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): bool
     {
+        return $this->writeYes("state = '" . NewsletterSubscriber::STATE_NEVER_ASKED . "'", ['name', 'language', 'letter_salutation'], $email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now);
+    }
+
+    /**
+     * The yes of an address, given by the person: its record, whatever it answered before → `active` with
+     * this origin and time. Its name, language and Briefanrede stay; an address without a record gets one
+     * with the name and language given. The last «no» stays in `refused_source` / `unsubscribed_at`. ONE
+     * statement; a record that is `active` already keeps its first yes, unless $again.
+     * Called by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::consentByPerson()} only, which takes
+     * the «no» off the suppression list in the same unit of work.
+     *
+     * @param bool $again the address carried a «no» beside its `active` record: this yes is the one that counts
+     * @return bool whether the yes was recorded
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function consentByPerson(string $email, string $name, string $language, string $origin, \DateTimeImmutable $now, bool $again): bool
+    {
+        return $this->writeYes($again ? 'TRUE' : "state <> '" . NewsletterSubscriber::STATE_ACTIVE . "'", [], $email, $name, $language, '', $origin, $now, $origin, $now) || $again;
+    }
+
+    /**
+     * A new `active` row, or the address's row takes the consent and the given columns where $when holds.
+     *
+     * @param string $when a condition on the existing row
+     * @param list<string> $taken the columns beside the consent an existing row takes over
+     */
+    private function writeYes(string $when, array $taken, string $email, string $name, string $language, string $letterSalutation, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now): bool
+    {
         // `state` last: MariaDB assigns from left to right, the conditions before it read the old one.
-        $set = '';
-        foreach (['name', 'language', 'letter_salutation', 'consent_source', 'consent_at', 'updated_at', 'state'] as $column) {
-            $set .= ($set === '' ? '' : ', ') . "{$column} = IF(state = '" . NewsletterSubscriber::STATE_NEVER_ASKED . "', VALUES({$column}), {$column})";
+        $set = [];
+        foreach ([...$taken, 'consent_source', 'consent_at', 'updated_at', 'state'] as $column) {
+            $set[] = "{$column} = IF({$when}, VALUES({$column}), {$column})";
         }
         $at = $now->format('Y-m-d H:i:s');
 
         return $this->write(
             'INSERT INTO ' . self::TABLE . ' (email, name, language, letter_salutation, state, consent_source, consent_at, created_at, created_by, updated_at)'
-                . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE {$set}",
+                . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE " . implode(', ', $set),
             [
                 self::email($email),
                 self::cut($name, NewsletterSubscriber::NAME_LENGTH),

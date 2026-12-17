@@ -21,8 +21,11 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * answer; no session, no request, no current user.
  *
  *   - {@see refuse()} — a «no» from the unsubscribe link
- *     ({@see \Z77\Module\Newsletter\Unsubscribe\Unsubscriptions}) and from «Abmelden …» in the
+ *     ({@see \Z77\Module\Newsletter\Unsubscribe\Unsubscriptions}), from the advertising page
+ *     ({@see AdvertisingAnswers}) and from «Abmelden …» in the
  *     backend ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList});
+ *   - {@see consentByPerson()} — a yes the PERSON gives on the advertising page: the only one that
+ *     takes an earlier «no» back;
  *   - {@see recordConsent()} — a yes the OPERATOR records («+ Abonnent», the import), never over a «no»;
  *   - {@see reconcile()} — who has a record: every address a provider lists ({@see MarketingProviders},
  *     built in: the active contacts), before every recipient list;
@@ -39,6 +42,11 @@ final class MarketingRecords
     public const YES         = 'yes';
     public const NO          = 'no';
     public const NEVER_ASKED = 'never_asked';
+
+    /** What {@see consentByPerson()} did. */
+    public const DONE    = 'done';      // the yes is recorded
+    public const ALREADY = 'already';   // it was a yes before — nothing changed
+    public const BLOCKED = 'blocked';   // the address is `undeliverable` — nothing written
 
     /** `created_by` of a record a provider's address created: this and the provider's key. */
     public const CREATED_BY = 'marketing:';
@@ -98,6 +106,33 @@ final class MarketingRecords
     public function recordConsent(string $email, string $name, string $language, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = ''): bool
     {
         return $this->exclusively(fn(): bool => $this->subscribers()->recordConsent($email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now));
+    }
+
+    /**
+     * The PERSON says yes to advertising — the caller has the proof that it is the person (the token of
+     * a mail to that address, {@see AdvertisingAnswers}). In ONE unit of work the address's «no» goes from
+     * the suppression list and its record becomes `active` with origin and time; an address without a
+     * record gets one. So after it neither store holds a «no» (decision 15), and the record still shows
+     * when the last one was. Idempotent: a yes given before keeps its origin and time.
+     *
+     * An `undeliverable` address stays blocked, also when it carries the flag `unsubscribed`.
+     *
+     * @param string $origin `newsletter:<id>`
+     * @param string $name     for a new record only — an existing one keeps its name and language
+     * @return string {@see DONE} | {@see ALREADY} | {@see BLOCKED}
+     */
+    public function consentByPerson(string $email, string $origin, string $name = '', string $language = '', ?\DateTimeImmutable $now = null): string
+    {
+        $now ??= new \DateTimeImmutable();
+
+        return $this->exclusively(fn(): string => (string) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $name, $language, $now): string {
+            $lifted = $this->suppressions()->removeUnsubscribed($email);
+            if ($this->suppressions()->isUndeliverable($email)) {
+                return self::BLOCKED;   // one row per address, of another reason: nothing was removed
+            }
+
+            return $this->subscribers()->consentByPerson($email, $name, $language, $origin, $now, $lifted) ? self::DONE : self::ALREADY;
+        }));
     }
 
     /**

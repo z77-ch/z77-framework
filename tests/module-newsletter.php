@@ -39,6 +39,11 @@
  * when nothing changed, a changed address, the «no» of the suppression list, a provider that throws
  * or is missing, addresses equal for the database only, writes in between and real concurrent
  * processes, the caller's unit of work, the cost with 2000 and 10 000 contacts (printed `measured:`).
+ * Stage 4, the person's page `/mail-einstellungen/<token>` — the purpose `advertising` (T12), the reserved link name
+ * (R17a), its texts and a project's own (R25–R27, AD19, AD20), the target of button and image (B13, B13a),
+ * and (AD), before MR: the yes and the no in both
+ * stores, the 60 days, a blocked address, the page on the real stack (a GET changes nothing, what it
+ * tells and what not); yes, no and «Adresse sperren» at once in real processes (MR16b).
  *
  * Stage 2 (rendering, preview, test mail — 2026-12-05):
  *
@@ -227,6 +232,8 @@ use Z77\Module\Newsletter\Mail\MailEnvironment;
 use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\Mail\RecipientNotSendable;
 use Z77\Module\Newsletter\Marketing\AddressProvider;
+use Z77\Module\Newsletter\Marketing\AdvertisingAnswers;
+use Z77\Module\Newsletter\Marketing\AdvertisingTexts;
 use Z77\Module\Newsletter\Marketing\ContactAddresses;
 use Z77\Module\Newsletter\Marketing\MarketingAddress;
 use Z77\Module\Newsletter\Marketing\MarketingLists;
@@ -270,6 +277,7 @@ use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Source\RecipientSources;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
+use Z77\Module\Newsletter\Ui\Controllers\Main\AdvertisingController;
 use Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController;
 use Z77\Module\Newsletter\Unsubscribe\QueuedMails;
 use Z77\Module\Newsletter\Unsubscribe\Unsubscriptions;
@@ -925,6 +933,8 @@ check('R17 links: the own site only — no {token}, two {token}, another brace, 
     && str_contains($msg(fn() => new NewsletterLinks(['Order' => ['path' => '/b/{token}', 'label' => 'x']])), 'kebab')
     && (new NewsletterLinks(['order' => ['path' => '/b/{token}?x=1', 'label' => 'x']]))->has('order')
     && caught(fn() => (new NewsletterLinks())->path('nope'), \OutOfBoundsException::class) !== null);
+check('R17a the link name `mail-einstellungen` is the framework\'s own target — a project that declares it is refused with that reason',
+    str_contains($msg(fn() => new NewsletterLinks(['mail-einstellungen' => ['path' => '/b/{token}', 'label' => 'x']])), "the link name 'mail-einstellungen' is the framework's own"));
 $write('project/shop/src/App/Config/newsletterListenersConfig.inc.php', "<?php return ['a' => \\HarnessSecondListener::class];");
 $write('override/module/newsletter/src/App/Config/newsletterListenersConfig.inc.php', "<?php return [\\HarnessNotASource::class, \\HarnessListener::class];");
 $em = $wireDi();
@@ -993,6 +1003,46 @@ check('R24 the registry of address providers (stage 3): `marketingAddresses` dec
     DI::getModuleManager()->getModuleConfig('newsletter')?->get('marketingAddresses') === ['contacts' => ContactAddresses::class]
     && ContactAddresses::available() === false && MarketingProviders::fromModules(DI::getModuleManager())->all() === []);
 
+// The texts of the person's page (ADR-063 decision 17): defaults in code, a project declares the ones that differ.
+$pageInline = '';
+foreach (token_get_all((string) file_get_contents(__DIR__ . '/../packages/module-newsletter/res/view/templates/Main/AdvertisingController/_page.tpl.php')) as $pageToken) {
+    $pageInline .= is_array($pageToken) && $pageToken[0] === T_INLINE_HTML ? $pageToken[1] : ' ';
+}
+$controllerCode = (string) file_get_contents(__DIR__ . '/../packages/module-newsletter/src/Ui/Controllers/Main/AdvertisingController.php');
+check('R25 the advertising page: `advertisingTexts` shipped EMPTY, the defaults in ONE place — the template holds no word of its own between its tags, the controller no browser-tab title',
+    DI::getModuleManager()->getModuleConfig('newsletter')?->get('advertisingTexts') === [] && AdvertisingTexts::fromModules(DI::getModuleManager())->all() === AdvertisingTexts::DEFAULTS
+    && preg_match('/\pL/u', strip_tags($pageInline)) === 0 && array_filter(['title', 'testHeading', 'expiredHeading', 'invalidHeading'], static fn(string $k): bool => str_contains($controllerCode, "'" . AdvertisingTexts::DEFAULTS[$k] . "'")) === [],
+    trim(strip_tags($pageInline)));
+$write('project/shop/src/App/Config/advertisingTextsConfig.inc.php', "<?php return ['yesHeading' => ' Produktinformationen sind eingeschaltet ', 'question' => 'Dürfen wir {adresse} anschreiben?'];");
+$write('override/module/newsletter/src/App/Config/advertisingTextsConfig.inc.php', "<?php return ['noButton' => 'Nein danke', 'yesHeading' => 'Produktinformationen sind eingeschaltet'];");
+$em = $wireDi();
+$ownTexts = AdvertisingTexts::fromModules(DI::getModuleManager())->all();
+check('R26 a project\'s text REPLACES the default, trimmed, from the extension file of any module (here two); every other text stays the default; the same text declared twice is no conflict',
+    $ownTexts === array_replace(AdvertisingTexts::DEFAULTS, ['yesHeading' => 'Produktinformationen sind eingeschaltet', 'question' => 'Dürfen wir {adresse} anschreiben?', 'noButton' => 'Nein danke']),
+    json_encode(array_diff_assoc($ownTexts, AdvertisingTexts::DEFAULTS), JSON_UNESCAPED_UNICODE));
+$write('override/module/newsletter/src/App/Config/advertisingTextsConfig.inc.php', "<?php return ['yesHeading' => 'Werbung läuft'];");
+$em = $wireDi();
+$textTwice = $msg(fn() => AdvertisingTexts::fromModules(DI::getModuleManager()));
+@unlink($override . '/src/App/Config/advertisingTextsConfig.inc.php');
+$write('project/shop/src/App/Config/advertisingTextsConfig.inc.php', "<?php return ['yesHeding' => 'Tippfehler'];");
+$em = $wireDi();
+$textTypo   = $msg(fn() => AdvertisingTexts::fromModules(DI::getModuleManager()));
+$typoTarget = (new ButtonBlock())->problems(['label' => 'x', 'link' => 'mail-einstellungen'], $newsletterView());
+$typoOther  = (new ButtonBlock())->problems(['label' => 'x', 'url' => 'https://a.example'], $newsletterView());
+@unlink($shop . '/src/App/Config/advertisingTextsConfig.inc.php');
+$em = $wireDi();
+$textOf = static fn(mixed $texts): string => $msg(fn() => new AdvertisingTexts(['prüfung' => $texts]));
+check('R27 a wrong text fails naming the file: an unknown key (with the known ones), two modules with two wordings; an empty text, no string, no UTF-8, a list, {adresse} where the page must not tell the address, another placeholder — and the content check reports it before a send, only for a block that leads to the page',
+    str_contains($textTypo, "unknown text 'yesHeding'") && str_contains($textTypo, 'yesHeading|') && str_contains($textTypo, 'advertisingTextsConfig.inc.php')
+    && str_contains($textTwice, "'yesHeading' is already declared with another text") && str_contains($textTwice, 'advertisingTextsConfig.inc.php')
+    && str_contains($textOf(['yesText' => '  ']), "'yesText' needs a non-empty text") && str_contains($textOf(['yesText' => null]), 'non-empty') && str_contains($textOf(['yesText' => "\xFC"]), 'UTF-8')
+    && str_contains($textOf(['Ja']), "unknown text '0'") && str_contains($textOf('Ja'), "key => 'text'")
+    && array_filter(array_diff(array_keys(AdvertisingTexts::DEFAULTS), AdvertisingTexts::WITH_ADDRESS), static fn(string $k): bool => !str_contains($textOf([$k => 'An {adresse}']), "'{$k}' holds {adresse}")) === []
+    && array_intersect(['expiredHeading', 'expiredText', 'expiredNoText', 'testText', 'invalidText', 'yesButton', 'noButton'], AdvertisingTexts::WITH_ADDRESS) === []
+    && str_contains($textOf(['yesText' => 'Hallo {name}']), '{name}')
+    && count($typoTarget) === 1 && str_contains($typoTarget[0], "unknown text 'yesHeding'") && $typoOther === [],
+    json_encode([$textTypo, $textTwice, $typoTarget, $typoOther], JSON_UNESCAPED_UNICODE));
+
 // ── T. tokens ────────────────────────────────────────────────────────────
 
 echo "T. Recipient tokens (HMAC-SHA256(secret, purpose | recipientId), derived, never stored)\n";
@@ -1028,6 +1078,11 @@ check('T10 refused: a secret under 32 characters, an unknown purpose, a recipien
 check('T11 the comparison is constant-time (hash_equals) and the secret is a #[SensitiveParameter]',
     str_contains((string) file_get_contents($package . '/src/Tokens/RecipientTokens.php'), 'hash_equals(')
     && (new \ReflectionParameter([RecipientTokens::class, '__construct'], 'secret'))->getAttributes(\SensitiveParameter::class) !== []);
+
+$ad42 = $tokens->token(42, RecipientTokens::PURPOSE_ADVERTISING);
+check('T12 the purpose `advertising` (ADR-063 decision 17) derives a token of its own: none of the other three matches it, and it matches none of them',
+    $tokens->matches($ad42, 'advertising') && !$tokens->matches($ad42, 'link') && !$tokens->matches($ad42, 'unsubscribe') && !$tokens->matches($ad42, 'test')
+    && !$tokens->matches($link, 'advertising') && !$tokens->matches($tokens->token(42, 'unsubscribe'), 'advertising') && !$tokens->matches($tokens->token(42, 'test'), 'advertising'));
 
 // ── stage 2: the set-up of the render sections ───────────────────────────
 
@@ -1134,9 +1189,22 @@ check('B12 divider: one thin line, no field, no link; a dash line in the text ha
     str_contains($divider->render([], $ctx), 'border-top:1px solid #e0e0e0') && $divider->schema() === [] && $divider->renderText([], $ctx) === '----------');
 $linkField = fn(MailBlock $b) => array_values(array_filter($b->schema(), fn($f) => ($f['key'] ?? '') === 'link'))[0] ?? [];
 check('B13 the target of button, image and image-text is a SELECT of the declared recipient links (never typed text), next to an optional address',
-    ($linkField($button)['kind'] ?? '') === 'select' && ($linkField($button)['options'] ?? []) === ['' => '— kein Empfänger-Link —', 'order' => 'Bestellseite']
+    ($linkField($button)['kind'] ?? '') === 'select' && ($linkField($button)['options'] ?? []) === ['' => '— kein Empfänger-Link —', 'order' => 'Bestellseite', 'mail-einstellungen' => 'Werbung ein- / ausschalten']
     && ($linkField($image)['options'] ?? []) === ($linkField($button)['options'] ?? null) && ($linkField($imageText)['kind'] ?? '') === 'select'
     && in_array('url', array_column($button->schema(), 'kind'), true));
+$adUrl  = 'https://newsletter.example/mail-einstellungen/';
+$adMail = $renderer->render($offline([['type' => 'button', 'label' => 'Ihre Antwort', 'link' => 'mail-einstellungen']]), $anna);
+check('B13a the target `mail-einstellungen` of button and image (ADR-063 decision 17): the page with a token of the purpose `advertising` in both halves; no problem in the content; a test mail gives the `test` token, the preview the inert one; never in List-Unsubscribe; linkUrl() does not know it',
+    str_contains($button->render(['label' => 'x', 'link' => 'mail-einstellungen'], $ctx), 'href="' . $adUrl . $nl5->tokens()->token(11, 'advertising') . '"')
+    && $button->renderText(['label' => 'x', 'link' => 'mail-einstellungen'], $ctx) === 'x: ' . $adUrl . $nl5->tokens()->token(11, 'advertising')
+    && $image->renderText(['document' => 7, 'alt' => 'Fest', 'link' => 'mail-einstellungen'], $ctx) === 'Fest (' . $adUrl . $nl5->tokens()->token(11, 'advertising') . ')'
+    && $button->problems(['label' => 'x', 'link' => 'mail-einstellungen'], $nl5->view()) === [] && $image->problems(['document' => 7, 'alt' => 'x', 'link' => 'mail-einstellungen'], $nl5->view()) === []
+    && str_contains($button->problems(['label' => 'x', 'link' => 'mail-einstellungen', 'url' => 'https://a.example'], $nl5->view())[0] ?? '', 'nicht beides')
+    && $ctxFor($nl5, $anna, MailRenderContext::PURPOSE_TEST)->advertisingUrl() === $adUrl . $nl5->tokens()->token(11, 'test')
+    && $ctxFor($nl5, $recipientView(5, ['id' => 0]))->advertisingUrl() === $adUrl . RecipientTokens::PREVIEW_TOKEN
+    && substr_count($adMail->html, $adUrl) === 1 && substr_count($adMail->text, $adUrl) === 1
+    && str_starts_with($adMail->listUnsubscribe, 'https://newsletter.example/abmelden/bestaetigen/') && !str_contains($adMail->listUnsubscribe, 'mail-einstellungen')
+    && caught(fn() => $ctx->linkUrl('mail-einstellungen'), \OutOfBoundsException::class) !== null, $adMail->text);
 $parity = true;
 $parityDetail = '';
 $cases = [
@@ -4672,6 +4740,246 @@ check('UC6 «Adresse sperren» withdraws the waiting mails of EVERY kind (`undel
     && ($rowOf($ucS, 'quirin@example.org')['reason'] ?? '') === \Z77\Module\Newsletter\Unsubscribe\QueuedMails::BLOCKED,
     json_encode([$ucMail((string) $ucQS['outbox_source']), $rowOf($ucS, 'quirin@example.org')['reason'] ?? null], JSON_UNESCAPED_UNICODE));
 
+// ── AD. the person's page ────────────────────────────────────────────────
+
+echo "\nAD. The page «Werbung ein- / ausschalten» (ADR-063 decision 17, marketing-record-bauplan stage 4): the answer in both stores, then the page on the REAL stack of section H\n";
+$sAd = $mk(['settings' => new OutboxSettings(batchSize: 50)]);
+HarnessSendSource::$candidates = array_map(static fn(string $n): RecipientCandidate => $rCand("{$n}@ad.example", ucfirst($n)),
+    ['neu', 'nein', 'kontakt', 'ja', 'gesperrt', 'flag', 'schief', 'alt', 'zu', 'ende', 'web', 'weg']);
+$adId = (int) ($nAd = $mkNl('Werbung fragen', 'send', NewsletterView::BASIS_OPT_IN, [['type' => 'button', 'label' => 'Ihre Antwort', 'link' => 'mail-einstellungen']]))->getId();
+$sAd->send($nAd, 'max.muster');
+$adInsert = static fn(string $name, string $state, string $source = '') => $db->insert('newsletter_subscriber', ['email' => "{$name}@ad.example", 'name' => 'Alter Name', 'language' => 'fr', 'state' => $state,
+    'consent_source' => $source, 'consent_at' => $source !== '' ? '2025-01-01 08:00:00' : null, 'created_at' => '2025-01-01 08:00:00', 'created_by' => 'max.muster', 'updated_at' => '2025-01-01 08:00:00', 'letter_salutation' => 'Liebe Alte']);
+$adTokens  = $entity($adId)->tokens();
+$adRowId   = static fn(string $name): int => (int) ($rowOf($adId, "{$name}@ad.example")['id'] ?? 0);
+$adTok     = static fn(string $name): string => $adTokens->token($adRowId($name), RecipientTokens::PURPOSE_ADVERTISING);
+$adAnswers = AdvertisingAnswers::create();
+$adRecord  = static fn(string $name): array => $db->fetchAssociative('SELECT state, consent_source, consent_at, refused_source, unsubscribed_at, name, language, letter_salutation FROM newsletter_subscriber WHERE email = ?', ["{$name}@ad.example"]) ?: [];
+$adSupp    = static fn(string $name): array => array_map(strval(...), array_values($db->fetchAssociative('SELECT reason, origin, unsubscribed FROM newsletter_suppression WHERE email = ?', ["{$name}@ad.example"]) ?: []));
+$adBlock   = static fn(string $name, string $reason, int $flag) => $db->insert('newsletter_suppression', ['email' => "{$name}@ad.example", 'reason' => $reason, 'origin' => 'newsletter:1', 'created_at' => '2026-12-01 08:00:00', 'unsubscribed' => $flag]);
+/** Every row an answer could touch — «nothing was written» is the comparison of two of these. */
+$adAll     = static fn(): string => (string) json_encode(array_map(static fn(string $t): array => $db->fetchAllAssociative("SELECT * FROM {$t} ORDER BY id"), ['newsletter', 'newsletter_recipient', 'newsletter_subscriber', 'newsletter_suppression', 'mail_outbox']));
+$adOrigin  = "newsletter:{$adId}";
+$adNow     = new DateTimeImmutable('2026-12-17 15:00:00');
+HarnessEventLog::$unsubscribed = [];
+
+$adRoutes = DI::getModuleManager()->getReservedRoutes();
+$adPageOf = new \ReflectionMethod(AdvertisingController::class, 'pageAction');
+$adPostOf = new \ReflectionMethod(AdvertisingController::class, 'confirmAction');
+check('AD1 the routes are the ones the mail carries, GUEST; the page #[Stateless] without #[HttpMethod], the POST #[CapabilityPost] without #[Csrf]',
+    NewsletterRenderer::ADVERTISING_PAGE === '/mail-einstellungen/{token}' && NewsletterRenderer::ADVERTISING_POST === '/mail-einstellungen/bestaetigen/{token}'
+    && [$adRoutes['/mail-einstellungen']['module'] ?? '', $adRoutes['/mail-einstellungen']['group'] ?? '', $adRoutes['/mail-einstellungen']['controller'] ?? '', $adRoutes['/mail-einstellungen']['action'] ?? ''] === ['newsletter', 'main', 'advertising', 'page']
+    && [$adRoutes['/mail-einstellungen/bestaetigen']['controller'] ?? '', $adRoutes['/mail-einstellungen/bestaetigen']['action'] ?? ''] === ['advertising', 'confirm']
+    && $adPageOf->getAttributes(Stateless::class) !== [] && $adPageOf->getAttributes(HttpMethod::class) === []
+    && $adPostOf->getAttributes(CapabilityPost::class) !== [] && $adPostOf->getAttributes(Csrf::class) === [] && $adPostOf->getAttributes(Stateless::class) === []
+    && AuthService::requiredRole(AuthRole::EDITOR, DI::getModuleManager()->getModuleConfig('newsletter')?->get('controllers') ?? [], 'main', 'AdvertisingController', 'confirmAction') === AuthRole::GUEST);
+
+$adBad = [
+    $adTokens->token($adRowId('neu'), RecipientTokens::PURPOSE_UNSUBSCRIBE), $adTokens->token($adRowId('neu'), RecipientTokens::PURPOSE_LINK),
+    (new RecipientTokens(RecipientTokens::newSecret()))->token($adRowId('neu'), RecipientTokens::PURPOSE_ADVERTISING),
+    $adTokens->token(999999, RecipientTokens::PURPOSE_ADVERTISING), RecipientTokens::PREVIEW_TOKEN, '',
+];
+$adBefore = $adAll();
+$adBadSaid = [];
+foreach ($adBad as $adToken) {
+    array_push($adBadSaid, $adAnswers->answer($adToken, MarketingRecords::YES), $adAnswers->answer($adToken, MarketingRecords::NO));
+}
+check('AD2 only its own purpose opens it: an UNSUBSCRIBE token, a project\'s LINK token, another secret, an unknown row, the preview token, nothing — `invalid` for yes and for no, nothing written; and an advertising token neither unsubscribes nor opens a project\'s link; another answer throws',
+    array_unique($adBadSaid) === [AdvertisingAnswers::INVALID]
+    && Unsubscriptions::create()->unsubscribe($adTok('neu')) === Unsubscriptions::INVALID && Newsletters::create()->resolveToken($adTok('neu')) === null
+    && $adAnswers->resolve($adTok('neu')) !== null && caught(static fn() => $adAnswers->answer($adTok('neu'), 'never_asked'), \InvalidArgumentException::class) !== null && $adAll() === $adBefore,
+    json_encode($adBadSaid));
+
+// The yes, from every answer before.
+$adInsert('kontakt', 'never_asked');
+$adInsert('ja', 'active', 'Messe 2025');
+$adInsert('nein', 'active', 'Messe 2025');
+$adInsert('schief', 'active', 'Messe 2025');
+$adBlock('schief', 'unsubscribed', 1);
+$adRefused  = MarketingRecords::create()->refuse('nein@ad.example', 'newsletter:1', new DateTimeImmutable('2026-12-02 09:00:00'));
+$adNoBefore = [$adAnswers->current('nein@ad.example'), $adSupp('nein')];
+$adYes = [];
+foreach (['neu', 'kontakt', 'ja', 'nein', 'schief'] as $adName) {
+    $adYes[$adName] = $adAnswers->answer($adTok($adName), MarketingRecords::YES, $adNow);
+}
+$adConsent = ['state' => 'active', 'consent_source' => $adOrigin, 'consent_at' => '2026-12-17 15:00:00'];
+check('AD3 the YES: an address without a record gets one (the name and language of the mail); «never asked» becomes a yes and keeps ITS name, language and Briefanrede; a yes given before keeps its origin and time (`already`)',
+    $adYes['neu'] === 'done' && $adRecord('neu') === $adConsent + ['refused_source' => '', 'unsubscribed_at' => null, 'name' => 'Neu', 'language' => 'de', 'letter_salutation' => '']
+    && $adYes['kontakt'] === 'done' && $adRecord('kontakt') === $adConsent + ['refused_source' => '', 'unsubscribed_at' => null, 'name' => 'Alter Name', 'language' => 'fr', 'letter_salutation' => 'Liebe Alte']
+    && $adYes['ja'] === 'already' && $adRecord('ja')['consent_source'] === 'Messe 2025' && $adRecord('ja')['consent_at'] === '2025-01-01 08:00:00',
+    json_encode([$adYes, $adRecord('neu'), $adRecord('kontakt')], JSON_UNESCAPED_UNICODE));
+check('AD4 a YES after a NO is right in BOTH stores (owner Q5): the suppression row gone, the record `active` with the new origin and time, the last «no» still readable in it; also where the two stores disagreed (an `active` record beside a «no» on the list)',
+    $adRefused && $adNoBefore === [MarketingRecords::NO, ['unsubscribed', 'newsletter:1', '1']]
+    && $adYes['nein'] === 'done' && $adSupp('nein') === [] && array_slice($adRecord('nein'), 0, 5) === $adConsent + ['refused_source' => 'newsletter:1', 'unsubscribed_at' => '2026-12-02 09:00:00']
+    && $adYes['schief'] === 'done' && $adSupp('schief') === [] && array_slice($adRecord('schief'), 0, 3) === $adConsent
+    && $adAnswers->current('nein@ad.example') === MarketingRecords::YES && !Unsubscriptions::create()->isUnsubscribed('nein@ad.example')
+    && (new Exclusions(DI::getUnifiedEntityManager()))->suppressionReasons(['nein@ad.example', 'schief@ad.example'], RecipientSource::MARKETING) === [],
+    json_encode([$adYes, $adNoBefore, $adSupp('nein'), $adRecord('nein'), $adRecord('schief')]));
+MarketingRecords::create()->reconcile();
+check('AD4a … and it stays so: the next reconciliation finds no «no» to take over',
+    $adRecord('nein')['state'] === 'active' && $adRecord('schief')['state'] === 'active' && $adRecord('neu')['state'] === 'active');
+
+$adBlock('gesperrt', 'undeliverable', 0);
+$adBlock('flag', 'undeliverable', 1);
+$adInsert('flag', 'unsubscribed');
+$adBefore      = $adAll();
+$adBlocked     = [$adAnswers->answer($adTok('gesperrt'), 'yes', $adNow), $adAnswers->answer($adTok('flag'), 'yes', $adNow)];
+$adBlockedSame = $adAll() === $adBefore;
+$adBlockedNo   = $adAnswers->answer($adTok('gesperrt'), 'no', $adNow);
+check('AD5 an UNDELIVERABLE address stays blocked: a yes is `blocked` and writes nothing, also where the person had unsubscribed (the flag); its no is taken (the flag set, the wider reason kept)',
+    $adBlocked === ['blocked', 'blocked'] && $adBlockedSame && $adSupp('gesperrt') === ['undeliverable', 'newsletter:1', '1']
+    && $adAnswers->current('gesperrt@ad.example') === MarketingRecords::NO, json_encode([$adBlocked, $adBlockedSame, $adBlockedNo, $adSupp('gesperrt')]));
+
+// 60 days, «Links gültig bis», closed; test links.
+$adInsert('alt', 'active', 'Messe 2025');
+$adLate    = (new DateTimeImmutable((string) $nlRow($adId)['send_started_at']))->modify('+60 days');
+$adAccess  = $adAnswers->resolve($adTok('alt'));
+$adTimes   = [$adAnswers->mayConsent($adAccess, $adLate), $adAnswers->mayConsent($adAccess, $adLate->modify('+1 second'))];
+$adBefore  = $adAll();
+$adLateYes = $adAnswers->answer($adTok('alt'), 'yes', $adLate->modify('+1 second'));
+$adLateSame = $adAll() === $adBefore;
+HarnessEventLog::$unsubscribed = [];
+$adLateNo  = [$adAnswers->answer($adTok('alt'), 'no', $adLate->modify('+200 days')), $adAnswers->answer($adTok('alt'), 'no', $adLate->modify('+201 days'))];
+check('AD6 a yes until 60 days after the send STARTED, to the second — then `expired`, nothing written; a NO long after that: done, the `unsubscribed` event once, the second `already`',
+    $adTimes === [true, false] && $adLateYes === AdvertisingAnswers::EXPIRED && $adLateSame
+    && $adLateNo === ['done', 'already'] && $adRecord('alt')['state'] === 'unsubscribed' && $adRecord('alt')['refused_source'] === $adOrigin && $adSupp('alt') === ['unsubscribed', $adOrigin, '1']
+    && HarnessEventLog::$unsubscribed === ["alt@ad.example|{$adRowId('alt')}"], json_encode([$adTimes, $adLateYes, $adLateSame, $adLateNo, HarnessEventLog::$unsubscribed]));
+$db->update('newsletter', ['links_until' => (new DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s')], ['id' => $adId]);
+$adEnded = [$adAnswers->answer($adTok('ende'), 'yes'), $adAnswers->answer($adTok('ende'), 'no')];
+$db->update('newsletter', ['links_until' => null, 'closed_at' => date('Y-m-d H:i:s')], ['id' => $adId]);
+$adClosed = [$adAnswers->answer($adTok('zu'), 'yes'), $adAnswers->answer($adTok('zu'), 'no')];
+$db->update('newsletter', ['closed_at' => null], ['id' => $adId]);
+$adEm   = DI::getUnifiedEntityManager();
+$adTest = NewsletterRecipient::forTest($adId, $rCand('weg@ad.example', 'Weg'), 'test@ad.example', new DateTimeImmutable());
+$adEm->persist($adTest);
+$adEm->flush();
+$adTestTok  = $adTokens->token((int) $adTest->getId(), RecipientTokens::PURPOSE_TEST);
+$adBefore   = $adAll();
+$adTested   = [$adAnswers->answer($adTestTok, 'yes'), $adAnswers->answer($adTestTok, 'no')];
+$adTestSame = $adAll() === $adBefore;
+$db->update('newsletter', ['redirect_to' => 'alle@ad.example'], ['id' => $adId]);
+$adBefore   = $adAll();
+array_push($adTested, $adAnswers->answer($adTok('weg'), 'yes'), $adAnswers->answer($adTok('weg'), 'no'));
+$adTestSame = $adTestSame && $adAll() === $adBefore;
+$db->update('newsletter', ['redirect_to' => ''], ['id' => $adId]);
+check('AD7 past «Links gültig bis» and on a CLOSED newsletter a yes is `expired`, a no is taken; a TEST link (the test mail\'s, a send under a redirect) writes neither',
+    $adEnded === ['expired', 'done'] && $adClosed === ['expired', 'done'] && $adTested === ['test', 'test', 'test', 'test'] && $adTestSame, json_encode([$adEnded, $adClosed, $adTested, $adTestSame]));
+check('AD8 the mask: the first character and the domain, the length of the name hidden',
+    array_map(AdvertisingAnswers::masked(...), ['karin@example.ch', 'k@example.ch', 'änne@example.ch', '@example.ch', 'kein-at']) === ['k…@example.ch', 'k…@example.ch', 'ä…@example.ch', '…', '…']);
+
+// The queued mail, and what a no withdraws.
+$runJob($sAd);
+$adWeg   = $rowOf($adId, 'weg@ad.example');
+$adMailRow = $db->fetchAssociative('SELECT html_body, text_body, list_unsubscribe FROM mail_outbox WHERE source = ?', [(string) ($adWeg['outbox_source'] ?? '')]) ?: [];
+$adWegNo = $adAnswers->answer($adTok('weg'), 'no');
+check('AD9 the queued mail carries the page in both halves and the unsubscribe POST alone in List-Unsubscribe; a no withdraws the address\'s waiting advertising mail, as the unsubscribe link does',
+    ($adWeg['state'] ?? '') === 'queued' && str_contains((string) ($adMailRow['html_body'] ?? ''), 'href="' . $baseUrl . '/mail-einstellungen/' . $adTok('weg') . '"') && str_contains((string) ($adMailRow['text_body'] ?? ''), $baseUrl . '/mail-einstellungen/' . $adTok('weg'))
+    && str_contains((string) ($adMailRow['list_unsubscribe'] ?? ''), '/abmelden/bestaetigen/') && !str_contains((string) ($adMailRow['list_unsubscribe'] ?? ''), 'mail-einstellungen')
+    && $adWegNo === 'done' && ($ucMail((string) $adWeg['outbox_source'])['state'] ?? '') === 'cancelled' && ($rowOf($adId, 'weg@ad.example')['reason'] ?? '') === QueuedMails::UNSUBSCRIBED,
+    json_encode([$adWeg['state'] ?? null, $adMailRow['list_unsubscribe'] ?? null, $adWegNo]));
+
+// The page on the real stack — the mail has arrived (the site of section H has no module-mailing, so
+// it could not withdraw a waiting one; AD9 is that proof).
+$deliver($adId);
+$runJob($sAd);
+$adPath   = '/mail-einstellungen/' . $adTok('web');
+$adPost   = '/mail-einstellungen/bestaetigen/' . $adTok('web');
+$sBefore  = $sessions();
+$adEvents = count($events());
+$adBefore = $adAll();
+$adGets   = [$scanner()->go($adPath), $scanner()->go($adPath), $scanner()->go($adPost), $scanner()->go($adPath . '?erledigt=1'), $scanner()->go($adPath . '?answer=yes'), $scanner()->go($adPost . '?answer=yes')];
+check('AD10 a GET changes NOTHING (a mail scanner follows every link, twice, also the POST\'s address and with ?answer=yes): 200 the page, 303 from the POST\'s address to it; no cookie, no session; no-store, noindex, no-referrer; no script',
+    array_column($adGets, 0) === [200, 200, 303, 200, 200, 303] && ($adGets[2][1]['location'] ?? '') === $adPath && $adAll() === $adBefore && $sessions() === $sBefore && count($events()) === $adEvents
+    && array_filter($adGets, static fn(array $r): bool => isset($r[1]['set-cookie']) || ($r[1]['referrer-policy'] ?? '') !== 'no-referrer' || ($r[1]['cache-control'] ?? '') !== 'no-store') === []
+    && ($adGets[0][1]['x-robots-tag'] ?? '') === 'noindex, nofollow' && preg_match('~<script(?![^>]*type="application/json")~', $adGets[0][2]) !== 1, json_encode(array_column($adGets, 0)));
+check('AD11 the page of an address never asked: the MASKED address, never the whole one; two buttons `answer` = yes | no posting to the confirm path; the display flag says nothing that is not stored',
+    str_contains($adGets[0][2], 'Dürfen wir Ihnen Werbung an <strong class="nl-address">w…@ad.example</strong> senden?') && !str_contains($adGets[0][2], 'web@ad.example')
+    && str_contains($adGets[0][2], 'action="' . $adPost . '"') && str_contains($adGets[0][2], 'name="answer" value="yes">') && str_contains($adGets[0][2], 'name="answer" value="no">')
+    && !str_contains($adGets[3][2], 'Gespeichert'), substr(strip_tags($adGets[0][2]), 0, 400));
+$adNone = [
+    $scanner()->go($adPost, ['x' => '1']), $scanner()->go($adPost, ['answer' => 'ja']), $scanner()->go($adPost, ['answer' => ['yes']]), $scanner()->go($adPost, ['List-Unsubscribe' => 'One-Click']),
+    $scanner()->go($adPath, ['answer' => 'yes']),
+    $scanner()->go('/mail-einstellungen/bestaetigen/' . $adTokens->token($adRowId('web'), RecipientTokens::PURPOSE_UNSUBSCRIBE), ['answer' => 'yes']),
+    $scanner()->go('/mail-einstellungen/bestaetigen/' . $adTokens->token($adRowId('web'), RecipientTokens::PURPOSE_LINK), ['answer' => 'yes']),
+    $scanner()->go('/mail-einstellungen/bestaetigen/' . $adTestTok, ['answer' => 'yes']),
+    $scanner()->go('/abmelden/bestaetigen/' . $adTok('web'), ['List-Unsubscribe' => 'One-Click']),
+];
+check('AD12 a POST that is no answer writes nothing: no field, another word, a list, the RFC 8058 body → 400 and the page; a POST on the page → 405; an unsubscribe token, a link token → 404; a test link → 409 with its notice; the advertising token unsubscribes nobody (404)',
+    array_column($adNone, 0) === [400, 400, 400, 400, 405, 404, 404, 409, 404] && str_contains($adNone[0][2], 'Werbung per E-Mail') && str_contains($adNone[7][2], 'hier wird nichts geändert')
+    && !str_contains($adNone[7][2], 'ad.example') && $adAll() === $adBefore && count($events()) === $adEvents, json_encode(array_column($adNone, 0)));
+$adOn      = $scanner()->go($adPost, ['answer' => 'yes']);
+$adOnRec   = $adRecord('web');
+$adOnAgain = $withJar()->go($adPost, ['answer' => 'yes']);
+$adOnPage  = [$scanner()->go($adPath . '?erledigt=1'), $scanner()->go($adPath)];
+check('AD13 the button «Ja»: 303 to the page (no cookie, no session file), the record `active` with origin newsletter:<id>; pressed again nothing changes; the page says it from the database, «Gespeichert» only with the flag; the button of the answer given is disabled',
+    $adOn[0] === 303 && ($adOn[1]['location'] ?? '') === $adPath . '?erledigt=1' && !isset($adOn[1]['set-cookie']) && $sessions() === $sBefore && $adOnRec['state'] === 'active' && $adOnRec['consent_source'] === $adOrigin
+    && $adOnAgain[0] === 303 && $adRecord('web') === $adOnRec && count($events()) === $adEvents
+    && str_contains($adOnPage[0][2], 'Werbung ist eingeschaltet') && str_contains($adOnPage[0][2], 'Gespeichert. ') && !str_contains($adOnPage[1][2], 'Gespeichert') && str_contains($adOnPage[1][2], 'value="yes" disabled>') && str_contains($adOnPage[1][2], 'value="no">'),
+    json_encode([$adOn[0], $adOnRec, $adOnAgain[0]]));
+$adOff     = $scanner()->go($adPost, ['answer' => 'no']);
+$adOffPage = $scanner()->go($adPath . '?erledigt=1');
+$adOffAll  = [$adRecord('web')['state'], $adRecord('web')['refused_source'], $adSupp('web')];
+$adBack    = $scanner()->go($adPost, ['answer' => 'yes']);
+check('AD14 «Nein»: 303, the record `unsubscribed` and the suppression row with origin newsletter:<id>, the event once from the server; the page «Werbung ist ausgeschaltet»; then «Ja» again: both stores say yes',
+    $adOff[0] === 303 && $adOffAll === ['unsubscribed', $adOrigin, ['unsubscribed', $adOrigin, '1']] && array_slice($events(), $adEvents) === ["unsubscribed|web@ad.example|{$adRowId('web')}"]
+    && str_contains($adOffPage[2], 'Werbung ist ausgeschaltet') && str_contains($adOffPage[2], 'value="no" disabled>')
+    && $adBack[0] === 303 && $adRecord('web')['state'] === 'active' && $adSupp('web') === [], json_encode([$adOff[0], $adOffAll, array_slice($events(), $adEvents), $adBack[0]]));
+$adGone    = $scanner()->go('/mail-einstellungen/' . $adTok('gesperrt'));
+$adGoneYes = $scanner()->go('/mail-einstellungen/bestaetigen/' . $adTok('gesperrt'), ['answer' => 'yes']);
+check('AD15 a blocked address: the page says that no mail goes there and takes no yes (the button disabled, a POST 409, nothing written)',
+    $adGone[0] === 200 && str_contains($adGone[2], 'können wir zurzeit keine E-Mails senden') && str_contains($adGone[2], 'value="yes" disabled>') && $adGoneYes[0] === 409 && $adSupp('gesperrt')[0] === 'undeliverable' && $adRecord('gesperrt') === []);
+$db->update('newsletter', ['send_started_at' => (new DateTimeImmutable('-61 days'))->format('Y-m-d H:i:s')], ['id' => $adId]);
+$adBefore  = $adAll();
+$adOld     = [$scanner()->go($adPath), $scanner()->go($adPath . '?erledigt=1'), $scanner()->go('/mail-einstellungen/' . $adTok('alt')), $scanner()->go($adPost, ['answer' => 'yes'])];
+$adOldSame = $adAll() === $adBefore;
+$adOldNo   = $scanner()->go($adPost, ['answer' => 'no']);
+/** A page without the token in its form — to compare two pages. */
+$adPlain   = static fn(array $r): string => (string) preg_replace('~/mail-einstellungen/[^"]*~', '', $r[2]);
+check('AD16 an EXPIRED link tells neither the address nor the answer: the same page for a yes and for a no, also with the flag; a yes → 409, nothing written; a no is taken and its result shown at once, without the address',
+    array_column($adOld, 0) === [200, 200, 200, 409] && count(array_unique(array_map($adPlain, $adOld))) === 1 && str_contains($adOld[0][2], 'Link abgelaufen') && !str_contains($adOld[0][2], 'ad.example')
+    && str_contains($adOld[0][2], 'value="yes" disabled>') && str_contains($adOld[0][2], 'value="no">') && $adOldSame
+    && $adOldNo[0] === 200 && str_contains($adOldNo[2], 'Gespeichert. Wir senden keine Werbung an Ihre Adresse.') && !str_contains($adOldNo[2], 'ad.example') && $adRecord('web')['state'] === 'unsubscribed' && $adSupp('web') === ['unsubscribed', $adOrigin, '1'],
+    json_encode([array_column($adOld, 0), $adOldSame, $adOldNo[0], strip_tags($adOldNo[2])], JSON_UNESCAPED_UNICODE));
+$adAnonId = $adRowId('neu');
+$db->executeStatement("UPDATE newsletter_recipient SET anonymized_at = NOW(), email = CONCAT('anonymized-', id, '@invalid') WHERE id = ?", [$adAnonId]);
+$adTamper  = substr($adTok('web'), 0, -2) . (str_ends_with(substr($adTok('web'), 0, -1), 'A') ? 'B' : 'A') . substr($adTok('web'), -1);
+$adStrange = array_map(static fn(string $t): array => $scanner()->go('/mail-einstellungen/' . $t), [$adTamper, $adTokens->token(999999, 'advertising'), $adTokens->token($adAnonId, 'advertising'), $adTokens->token($adRowId('web'), 'unsubscribe'), RecipientTokens::PREVIEW_TOKEN, $adTok('web') . '/mehr']);
+check('AD17 a WRONG link tells nothing, not even what is wrong: tampered, unknown, anonymised, an unsubscribe token, the preview\'s, a second segment → 404 and the same page «Link ungültig»',
+    array_column($adStrange, 0) === [404, 404, 404, 404, 404, 404] && count(array_unique(array_map($adPlain, $adStrange))) === 1 && str_contains($adStrange[0][2], 'Dieser Link ist ungültig') && !str_contains($adStrange[0][2], 'ad.example') && !str_contains($adStrange[0][2], '<form'),
+    json_encode(array_column($adStrange, 0)));
+$adBefore  = $adAll();
+$adFormer  = [$scanner()->go('/werbung/' . $adTok('web')), $scanner()->go('/werbung/bestaetigen/' . $adTok('web'), ['answer' => 'yes'])];
+check('AD18 the address is /mail-einstellungen/… alone: the one it was planned with, /werbung/…, is no route — neither shows the page nor takes an answer',
+    !isset($adRoutes['/werbung']) && !isset($adRoutes['/werbung/bestaetigen']) && min(array_column($adFormer, 0)) >= 400 && !str_contains($adFormer[0][2] . $adFormer[1][2], 'name="answer"') && $adAll() === $adBefore,
+    json_encode(array_column($adFormer, 0)));
+
+// A project's own texts, on the real stack: the link of the mail is still expired.
+$siteWrite('project/shop/src/App/Config/advertisingTextsConfig.inc.php', <<<'PHP'
+<?php return [
+    'title'       => 'Produktinformationen & Angebote',
+    'noHeading'   => 'Produktinformationen sind <b>ausgeschaltet</b>',
+    'noText'      => '<script>x</script> Nichts mehr an {adresse}, "{adresse}".',
+    'expiredText' => 'Einschalten geht <i>nicht</i> mehr.',
+];
+PHP);
+$adOwnOld  = [$scanner()->go($adPath), $scanner()->go('/mail-einstellungen/' . $adTok('gesperrt')), $scanner()->go($adPath . '?erledigt=1')];
+check('AD19 an EXPIRED link with a project\'s own text still tells nothing: the same page for a no and for a blocked address, no address, no placeholder; the project\'s sentence escaped, the rest the default',
+    array_column($adOwnOld, 0) === [200, 200, 200] && count(array_unique(array_map($adPlain, $adOwnOld))) === 1 && !str_contains($adOwnOld[0][2], 'ad.example') && !str_contains($adOwnOld[0][2], '{adresse}') && !str_contains($adOwnOld[0][2], 'nl-address">')
+    && str_contains($adOwnOld[0][2], 'Einschalten geht &lt;i&gt;nicht&lt;/i&gt; mehr.') && str_contains($adOwnOld[0][2], '<h1>Link abgelaufen</h1>') && str_contains($adOwnOld[0][2], '<title>Link abgelaufen</title>') && !str_contains($adOwnOld[0][2], 'Mit diesem Link'),
+    substr(strip_tags($adOwnOld[0][2]), 0, 400));
+$db->update('newsletter', ['send_started_at' => date('Y-m-d H:i:s')], ['id' => $adId]);
+$adOwn = $scanner()->go($adPath);
+@unlink($site . '/project/shop/src/App/Config/advertisingTextsConfig.inc.php');
+$adOwnGone = $scanner()->go($adPath);
+check('AD20 a project\'s texts on the page: heading, sentence and browser tab its own, HTML in them escaped, {adresse} the masked address in its <strong>; the texts it does not word are the default; without its file all are',
+    $adOwn[0] === 200 && str_contains($adOwn[2], '<title>Produktinformationen &amp; Angebote</title>') && str_contains($adOwn[2], '<h1>Produktinformationen sind &lt;b&gt;ausgeschaltet&lt;/b&gt;</h1>')
+    && str_contains($adOwn[2], '&lt;script&gt;x&lt;/script&gt; Nichts mehr an <strong class="nl-address">w…@ad.example</strong>,') && !str_contains($adOwn[2], '<script>x') && !str_contains($adOwn[2], 'web@ad.example') && !str_contains($adOwn[2], '{adresse}')
+    && str_contains($adOwn[2], '>Ja, Werbung einschalten</button>')
+    && str_contains($adOwnGone[2], '<h1>Werbung ist ausgeschaltet</h1>') && str_contains($adOwnGone[2], 'Wir senden keine Werbung an <strong class="nl-address">w…@ad.example</strong>. Mitteilungen ohne Werbung können Sie weiterhin erhalten.') && str_contains($adOwnGone[2], '<title>Werbung per E-Mail</title>'),
+    substr(strip_tags($adOwn[2], '<h1><title>'), 0, 500));
+$adLog = (string) @file_get_contents($site . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log');
+check('AD21 no PHP fatal / warning in the server\'s logs', !preg_match('/PHP (Fatal|Warning)/', $adLog), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $adLog, $m) ? $m[0] : ''));
+
 // ── MR. every contact has a record ───────────────────────────────────────
 
 /** A project's address provider: $give returns (or yields) the addresses, may throw, may write in between. */
@@ -4941,7 +5249,7 @@ check('MR14 what a project\'s provider gets wrong: an empty address and one over
 // Real concurrent processes, each with its own connection.
 $write('marketing-worker.php', <<<'PHP'
 <?php
-// argv: installation, repository, start time, what (reconcile | refuse | consent), how often
+// argv: installation, repository, start time, what (reconcile | refuse | person | block | consent), how often
 [, $base, $root, $start, $what, $n] = $argv;
 define('ABS_BASE_PATH', $base);
 define('DEBUG', false);
@@ -4967,10 +5275,19 @@ try {
     if (microtime(true) > (float) $start) { echo 'late '; }
     while (microtime(true) < (float) $start) { usleep(500); }
     $now = new DateTimeImmutable('2026-12-17 13:00:00');
+    // «Adresse sperren» needs these two only; create() would ask for the harness's own blocks and sources.
+    $sending = static function (): \Z77\Module\Newsletter\Sending\NewsletterSending {
+        $service = (new ReflectionClass(\Z77\Module\Newsletter\Sending\NewsletterSending::class))->newInstanceWithoutConstructor();
+        $em      = DI::getUnifiedEntityManager();
+        (function () use ($em): void { $this->em = $em; $this->outbox = new \Z77\Module\Mailing\Outbox\OutboxService($em); })->call($service);
+        return $service;
+    };
     for ($i = 0; $i < (int) $n; $i++) {
         match ($what) {
             'reconcile' => $records->reconcile($now),
             'refuse'    => $records->refuse("k{$i}@mr.example", 'newsletter:1', $now),
+            'person'    => $records->consentByPerson("k{$i}@mr.example", 'newsletter:2', '', '', $now),
+            'block'     => $sending()->blockAddress("k{$i}@mr.example"),
             'consent'   => $records->recordConsent('k' . (100 + $i) . '@mr.example', 'Ja', 'de', 'Messe', $now, 'max.muster', $now),
         };
     }
@@ -5031,6 +5348,21 @@ for ($mrRound = 0; $mrRound < 3; $mrRound++) {
 }
 check('MR16 three processes computing lists while one takes 100 unsubscribes, one records 100 consents and 100 contacts go inactive and come back, three rounds: no deadlock (one writer at a time: MarketingRecords::exclusively()), no error; afterwards every address has its record once and every answer is the person\'s',
     $mrRounds === ['ok', 'ok', 'ok'], json_encode($mrRounds));
+
+$mrMixed = [];
+for ($mrRound = 0; $mrRound < 3; $mrRound++) {
+    $mrReset();
+    $mrSaid  = $mrRace([['person', 100], ['refuse', 100], ['reconcile', 25], ['person', 100], ['refuse', 100]]);
+    // One answer per address: a yes without a «no» on the list, or a no with one.
+    $mrAsked = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_subscriber WHERE CAST(SUBSTRING(email, 2) AS UNSIGNED) < 100');
+    $mrSplit = (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_subscriber s LEFT JOIN newsletter_suppression p ON p.email = s.email WHERE CAST(SUBSTRING(s.email, 2) AS UNSIGNED) < 100"
+        . " AND NOT ((s.state = 'active' AND p.id IS NULL) OR (s.state = 'unsubscribed' AND p.id IS NOT NULL))");
+    $mrBlocked = $mrRace([['person', 100], ['block', 100], ['refuse', 100]]);
+    $mrBlocks  = (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_suppression WHERE reason = 'undeliverable'");
+    $mrMixed[] = $mrCalm($mrSaid) && $mrCalm($mrBlocked) && $mrAsked === 100 && $mrSplit === 0 && $mrBlocks === 100 ? 'ok' : [$mrSaid, $mrBlocked, $mrAsked, $mrSplit, $mrBlocks];
+}
+check('MR16b the person\'s yes and no for the SAME 100 addresses from four processes at once beside a reconciliation, three rounds: no error, both stores say the same for every address; «Adresse sperren» beside a yes and a no: all 100 blocks stand (none went to a row the yes had removed)',
+    $mrMixed === ['ok', 'ok', 'ok'], json_encode($mrMixed));
 
 $mrName = "CONCAT('z77-newsletter-records-', MD5(DATABASE()))";
 $mrFree = (int) $db->fetchOne("SELECT IS_FREE_LOCK({$mrName})");

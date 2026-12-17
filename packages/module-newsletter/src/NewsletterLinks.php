@@ -19,7 +19,7 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  * The path is the own site: it starts with ONE `/`, holds exactly one `{token}` and nothing
  * else in braces, no whitespace, no backslash; the origin is `CANONICAL_BASE_URL`. A bad entry
  * fails at registration naming its origin; a name declared twice with a different definition
- * too.
+ * too. The name `mail-einstellungen` is the framework's own target ({@see ADVERTISING}) and refused.
  */
 final class NewsletterLinks
 {
@@ -28,6 +28,13 @@ final class NewsletterLinks
     public const NAME_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
 
     public const TOKEN = '{token}';
+
+    /**
+     * The fixed entry of the target select that is no declared link: the framework's page where the
+     * recipient switches advertising on or off (ADR-063 decision 17). Its token has a purpose of its own,
+     * so it goes through `MailRenderContext::advertisingUrl()`, never through {@see url()}.
+     */
+    public const ADVERTISING = 'mail-einstellungen';
 
     /** @var array<string, array{path: string, label: string}> */
     private array $links = [];
@@ -100,6 +107,9 @@ final class NewsletterLinks
         foreach ($links as $name => $definition) {
             if (!is_string($name) || preg_match(self::NAME_PATTERN, $name) !== 1) {
                 throw new \RuntimeException("❌ {$origin}: link name " . var_export($name, true) . ' must be lower-case kebab (e.g. order).');
+            }
+            if ($name === self::ADVERTISING) {
+                throw new \RuntimeException("❌ {$origin}: the link name '{$name}' is the framework's own (the page «Werbung ein- / ausschalten»).");
             }
             $path  = is_array($definition) ? ($definition['path'] ?? null) : null;
             $label = is_array($definition) ? ($definition['label'] ?? null) : null;

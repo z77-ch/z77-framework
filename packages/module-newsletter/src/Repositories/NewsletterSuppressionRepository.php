@@ -108,6 +108,12 @@ class NewsletterSuppressionRepository extends DoctrineRepository
         return $this->reasonsFor([$email]) !== [];
     }
 
+    /** Whether the address is blocked: no mail of any kind goes there, and nobody can switch advertising on. */
+    public function isUndeliverable(string $email): bool
+    {
+        return in_array(NewsletterSuppression::REASON_UNDELIVERABLE, $this->reasonsFor([$email]), true);
+    }
+
     /**
      * Whether the list holds the address's «no» to advertising: the reason `unsubscribed`, or an
      * `undeliverable` row with the flag `unsubscribed`. Read on the DBAL connection — an entity
@@ -148,6 +154,31 @@ class NewsletterSuppressionRepository extends DoctrineRepository
                     $now->format('Y-m-d H:i:s'),
                 ]
             ) === 1;
+        } catch (\Throwable $e) {
+            $this->markTransactionRollbackOnly();
+            throw $e;
+        }
+    }
+
+    /**
+     * The person takes the «no» back: the address's row goes, only while its reason is `unsubscribed` —
+     * an `undeliverable` one stays with its flag. Called by
+     * {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::consentByPerson()} only, which writes the
+     * yes in the same unit of work.
+     *
+     * @return bool whether there was one
+     * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function removeUnsubscribed(string $email): bool
+    {
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException('Newsletter suppression: refused to write — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.');
+        }
+        try {
+            return (int) $this->connection()->executeStatement(
+                'DELETE FROM newsletter_suppression WHERE email = ? AND reason = ?',
+                [mb_strtolower(trim($email)), NewsletterSuppression::REASON_UNSUBSCRIBED]
+            ) > 0;
         } catch (\Throwable $e) {
             $this->markTransactionRollbackOnly();
             throw $e;

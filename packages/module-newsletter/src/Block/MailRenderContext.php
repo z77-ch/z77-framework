@@ -3,6 +3,7 @@
 namespace Z77\Module\Newsletter\Block;
 
 use Z77\Module\Newsletter\Mail\MailEnvironment;
+use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
@@ -13,8 +14,8 @@ use Z77\Module\Newsletter\Tokens\RecipientTokens;
  * alike, so the preview is byte-identical to the queued body.
  *
  * Filled in stage 2 (2026-12-05). The constructor is the framework's (internal): a block never
- * builds a context. Without a render environment (the stage-1 shape, a harness) the four methods
- * throw a `LogicException`.
+ * builds a context. Without a render environment (the stage-1 shape, a harness) the methods throw a
+ * `LogicException`.
  *
  * TOKENS in a link: the recipient row's own (`link` purpose for a recipient link) — a TEST mail
  * carries `test` tokens of its test row instead; the PREVIEW of a draft renders for a transient
@@ -74,6 +75,17 @@ final class MailRenderContext
     public function unsubscribeUrl(string $path): string
     {
         return $this->baseUrl() . str_replace('{token}', rawurlencode($this->token(RecipientTokens::PURPOSE_UNSUBSCRIBE)), $path);
+    }
+
+    /**
+     * The page where this recipient switches advertising on or off (ADR-063 decision 17) — the target
+     * «Werbung ein- / ausschalten» of the built-in button and image; a project's block may offer it too.
+     *
+     * @throws \RuntimeException `CANONICAL_BASE_URL` is empty (a link would point nowhere)
+     */
+    public function advertisingUrl(): string
+    {
+        return $this->baseUrl() . str_replace('{token}', rawurlencode($this->token(RecipientTokens::PURPOSE_ADVERTISING)), NewsletterRenderer::ADVERTISING_PAGE);
     }
 
     /**

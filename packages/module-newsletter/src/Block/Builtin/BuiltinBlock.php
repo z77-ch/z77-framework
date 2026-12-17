@@ -6,6 +6,7 @@ use Z77\Core\DI;
 use Z77\Module\Newsletter\Block\AbstractMailBlock;
 use Z77\Module\Newsletter\Block\MailImage;
 use Z77\Module\Newsletter\Block\MailRenderContext;
+use Z77\Module\Newsletter\Marketing\AdvertisingTexts;
 use Z77\Module\Newsletter\NewsletterLinks;
 use Z77\Shared\Content\BlockSchemaValidator;
 
@@ -14,7 +15,8 @@ use Z77\Shared\Content\BlockSchemaValidator;
  * the picked photo.
  *
  * A target is EITHER a recipient link — a select of the declared `newsletterLinks` names (the
- * recipient's own page, its token added by {@see MailRenderContext::linkUrl()}; never typed text) —
+ * recipient's own page, its token added by {@see MailRenderContext::linkUrl()}; never typed text) and
+ * the framework's «Werbung ein- / ausschalten» ({@see MailRenderContext::advertisingUrl()}) —
  * OR a typed address for everyone (`https://…`, `mailto:…`, a site path `/…` made absolute on
  * `CANONICAL_BASE_URL`). A placeholder in the address is refused (ADR-062): the render throws, the
  * send dialog reports it first ({@see \Z77\Module\Newsletter\Mail\ContentCheck}).
@@ -28,7 +30,7 @@ abstract class BuiltinBlock extends AbstractMailBlock
 
     protected const FONT = 'font-family:Arial,Helvetica,sans-serif;';
 
-    /** The `link` field: the declared recipient links, '' = none. */
+    /** The `link` field: the declared recipient links and the framework's advertising page, '' = none. */
     protected static function linkField(): array
     {
         $options = ['' => '— kein Empfänger-Link —'];
@@ -36,6 +38,7 @@ abstract class BuiltinBlock extends AbstractMailBlock
         foreach ($links->names() as $name) {
             $options[$name] = $links->label($name);
         }
+        $options[NewsletterLinks::ADVERTISING] = 'Werbung ein- / ausschalten';
 
         return ['key' => 'link', 'kind' => 'select', 'label' => 'Empfänger-Link', 'options' => $options, 'default' => ''];
     }
@@ -76,6 +79,9 @@ abstract class BuiltinBlock extends AbstractMailBlock
     protected function target(array $data, MailRenderContext $context): ?string
     {
         $link = self::str($data, 'link');
+        if ($link === NewsletterLinks::ADVERTISING) {
+            return $context->advertisingUrl();
+        }
         if ($link !== '') {
             return $context->linkUrl($link);
         }
@@ -95,7 +101,14 @@ abstract class BuiltinBlock extends AbstractMailBlock
         if ($link !== '' && $typed !== '') {
             return ['Entweder ein Empfänger-Link oder eine Adresse — nicht beides.'];
         }
-        if ($link !== '' && !NewsletterLinks::fromModules(DI::getModuleManager())->has($link)) {
+        if ($link === NewsletterLinks::ADVERTISING) {
+            // A wrong text of the project would answer every recipient with an error page: say it before the send.
+            try {
+                AdvertisingTexts::fromModules(DI::getModuleManager());
+            } catch (\RuntimeException $e) {
+                return ['Die Texte der Seite «Werbung ein- / ausschalten» sind fehlerhaft: ' . $e->getMessage()];
+            }
+        } elseif ($link !== '' && !NewsletterLinks::fromModules(DI::getModuleManager())->has($link)) {
             return ["Der Empfänger-Link «{$link}» ist nicht (mehr) deklariert."];
         }
         if ($typed !== '' && preg_match('~^(https?://|mailto:|/(?!/))~i', $typed) !== 1) {

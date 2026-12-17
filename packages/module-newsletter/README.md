@@ -27,6 +27,29 @@ Newsletter › Newsletter (list, the window with Inhalt / Empfänger / Versand, 
 dialogs) and Newsletter › Abonnenten (list, Sperrliste, paste / CSV import), a dashboard entry, and
 for a project's own button `Newsletters::windowUrl()` / `findBySource()`.
 
+**The advertising page** (ADR-063 decision 17, 2026-12-17): `GET /mail-einstellungen/<token>` and its POST
+`/mail-einstellungen/bestaetigen/<token>` — the same pair as the unsubscribe page — let the recipient switch
+advertising on or off. The target «Werbung ein- / ausschalten» of the button and image blocks leads there;
+a project's own block uses `MailRenderContext::advertisingUrl()`. A yes is taken until 60 days after the send
+started and only while the newsletter's links are open, a no always; a yes lifts an earlier unsubscribe,
+never an `undeliverable` block. For another look the template `Main/AdvertisingController/_page` is
+override-first; for other words no template is copied — a project declares only the texts that differ, the
+rest stays the default (the keys: `Marketing\AdvertisingTexts::DEFAULTS`):
+
+```php
+// override/z77/module/<a module>/src/App/Config/advertisingTextsConfig.inc.php
+return [
+    'title'      => 'Produktinformationen und Angebote per E-Mail',
+    'question'   => 'Dürfen wir Ihnen Produktinformationen und Angebote an {adresse} senden?',
+    'yesHeading' => 'Produktinformationen und Angebote sind eingeschaltet',
+];
+```
+
+Whole sentences in plain text; `{adresse}` is the masked address, only in `question`, `yesText`, `noText` and
+`blockedText`. An unknown key or an empty text fails with the name of the file. The text must say plainly what
+the yes is for.
+`/mail-einstellungen` is a reserved route, `mail-einstellungen` a reserved name in `newsletterLinks`.
+
 **Retention** (ADR-062 decision 15, 2026-12-07): the job `newsletter-retention` («Newsletter-Empfänger
 anonymisieren») anonymises the recipient rows of every newsletter whose send ended more than 12
 months ago — the counts stay, e-mail, name, reference and values go; its links then open nothing. It

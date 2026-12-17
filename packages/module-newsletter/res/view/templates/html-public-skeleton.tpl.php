@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <?php
-/** Public skeleton of module-newsletter (Ui/Config/layoutConfig) — the unsubscribe page and, if a
- *  project wants it, its own capability pages. A plain document: the brand mark, the page, no
+/** Public skeleton of module-newsletter (Ui/Config/layoutConfig) — the unsubscribe page, the advertising
+ *  page and, if a project wants it, its own capability pages. A plain document: the brand mark, the page, no
  *  script, no csrf meta (the pages run without a session). Its few styles are inline, so the
  *  module ships no asset. A project overrides the layoutConfig (its skeleton and CSS) or this file.
  *
@@ -22,8 +22,11 @@
         .nl-page { max-width: 34rem; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: .5rem; }
         .nl-brand { display: inline-block; margin-bottom: 1.5rem; color: inherit; font-weight: 600; text-decoration: none; }
         .nl-brand img { max-height: 3rem; width: auto; }
-        .nl-page h1 { margin: 0 0 1rem; font-size: 1.5rem; }
+        .nl-page h1 { margin: 0 0 1rem; font-size: 1.5rem; text-wrap: balance; }
         .nl-page button { padding: .6rem 1.4rem; border: 0; border-radius: .3rem; background: #222; color: #fff; font: inherit; cursor: pointer; }
+        .nl-page button:disabled { background: #e4e4e4; color: #595959; cursor: default; }
+        .nl-address { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+        .nl-answers { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
         .nl-note { padding: .75rem 1rem; background: #fff6d6; border-radius: .3rem; }
     </style>
     <?= $css ?? '' ?>

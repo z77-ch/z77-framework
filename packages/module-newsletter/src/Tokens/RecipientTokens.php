@@ -5,15 +5,17 @@ namespace Z77\Module\Newsletter\Tokens;
 /**
  * The recipient tokens of ONE newsletter (ADR-062 decision 10): DERIVED, never stored —
  * `HMAC-SHA256(newsletter secret, purpose | recipientId)`, purposes `link` (a declared recipient
- * link), `unsubscribe` (the unsubscribe page and the one-click POST) and `test` (the links of a
- * test mail, which resolve with `isTest`).
+ * link), `unsubscribe` (the unsubscribe page and the one-click POST), `advertising` (the page that
+ * switches advertising on and off, ADR-063 decision 17) and `test` (the links of a test mail, which
+ * resolve with `isTest`).
  *
  * A token is `{recipientId}.{signature}`: the recipient row's id in decimal and the 32-byte MAC in
  * base64url without padding (43 characters, 256 bits) — URL-safe, the shape of the statistics
  * report token. The id is readable on purpose: it is no secret, it tells the resolver which row
  * (and so which newsletter's secret) to check against, and the MAC alone carries the authority.
  * The purpose is NOT in the token: the caller says which purpose it accepts, so an unsubscribe
- * token opens no recipient link and a link token unsubscribes nobody.
+ * token opens no recipient link and a link token unsubscribes nobody — and neither of the two, which
+ * travel in a mail header and in a project's URLs, can switch advertising on.
  *
  * Why derived: the rendered body with its links sits in the outbox in clear text anyway, so a
  * stored hash would protect nothing; a derived token keeps the preview byte-identical to the
@@ -26,9 +28,10 @@ final class RecipientTokens
 {
     public const PURPOSE_LINK        = 'link';
     public const PURPOSE_UNSUBSCRIBE = 'unsubscribe';
+    public const PURPOSE_ADVERTISING = 'advertising';
     public const PURPOSE_TEST        = 'test';
 
-    public const PURPOSES = [self::PURPOSE_LINK, self::PURPOSE_UNSUBSCRIBE, self::PURPOSE_TEST];
+    public const PURPOSES = [self::PURPOSE_LINK, self::PURPOSE_UNSUBSCRIBE, self::PURPOSE_ADVERTISING, self::PURPOSE_TEST];
 
     /**
      * What a link carries in the PREVIEW of a draft (ADR-062 addendum 8): the transient recipient

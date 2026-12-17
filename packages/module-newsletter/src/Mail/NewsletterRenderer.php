@@ -49,6 +49,14 @@ final class NewsletterRenderer
     public const UNSUBSCRIBE_PAGE = '/abmelden/{token}';
     public const UNSUBSCRIBE_POST = '/abmelden/bestaetigen/{token}';
 
+    /**
+     * The page where the person switches advertising on or off, and its POST (ADR-063 decision 17) —
+     * in a mail only as the target of a block ({@see MailRenderContext::advertisingUrl()}), NEVER in the
+     * `List-Unsubscribe` header: a mail client posts to that one unasked.
+     */
+    public const ADVERTISING_PAGE = '/mail-einstellungen/{token}';
+    public const ADVERTISING_POST = '/mail-einstellungen/bestaetigen/{token}';
+
     /** The framework's own placeholder: the recipient's display name. */
     public const NAME_PLACEHOLDER = 'name';
 

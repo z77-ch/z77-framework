@@ -177,9 +177,9 @@ ADR-062 lets a newsletter take its recipients from several sources, and each sou
 ### The person's page
 
 17. **The person switches advertising on or off on a page of the framework:** `GET
-    /werbung/<token>` (`#[Stateless]`: shows the masked address, the current answer and two
+    /mail-einstellungen/<token>` (`#[Stateless]`: shows the masked address, the current answer and two
     buttons, changes nothing — a mail scanner that follows the link starts nothing) and `POST
-    /werbung/bestaetigen/<token>` (`#[CapabilityPost]`, body field `answer` = `yes` | `no`; any
+    /mail-einstellungen/bestaetigen/<token>` (`#[CapabilityPost]`, body field `answer` = `yes` | `no`; any
     other body writes nothing) — the pair of the unsubscribe page (ADR-062 decision 10).
     - The token is a derived recipient token with its own purpose `advertising`: an unsubscribe
       token (it also travels in the `List-Unsubscribe` header) and a project's link token cannot
@@ -194,7 +194,10 @@ ADR-062 lets a newsletter take its recipients from several sources, and each sou
     - A yes on this page lifts an earlier unsubscribe, as on the sign-up form **(owner, Q5)**.
     - The operator places the link as the target «Werbung ein- / ausschalten» of a button or
       image block — no new block.
-18. **A project extends the page** by overriding its template (wording, layout) or by its own
+    - **Address changed by the owner 2026-12-17**, before anything shipped: it was decided as «werbung»,
+      now `/mail-einstellungen/` — a project may call its advertising something else.
+18. **A project extends the page** by its own wording — it declares only the sentences that differ
+    (`advertisingTexts`, owner 2026-12-17) —, by overriding its template (layout) or by its own
     recipient-link page (`newsletterLinks`) that calls `MarketingRecords` — for example to ask
     the interests with the yes. The framework's page knows yes and no only.
 

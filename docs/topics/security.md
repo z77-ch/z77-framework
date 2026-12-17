@@ -260,9 +260,10 @@ THROWS when the action's required role is not `guest` (the branch has no AccessG
 check), or when the same method also carries `#[CrossOriginPost]`, `#[CapabilityPost]`, `#[Csrf]` or
 an `#[HttpMethod]` that allows a write. A `#[CrossOriginPost]` or `#[CapabilityPost]` method inside a
 marked class takes its own branch. `StatelessGuard` answers every method but GET / HEAD with 405
-(`Allow: GET, HEAD`). The framework ships exactly one stateless action, the newsletter's
-unsubscribe page `UnsubscribeController::pageAction` (ADR-062 decision 10); the fence
-(`tests/stateless-action.php` F1) names it and fails on any other.
+(`Allow: GET, HEAD`). The framework ships exactly two stateless actions, the newsletter's
+unsubscribe page `UnsubscribeController::pageAction` (ADR-062 decision 10) and its advertising page
+`AdvertisingController::pageAction` (ADR-063 decision 17); the fence
+(`tests/stateless-action.php` F1) names them and fails on any other.
 
 **Every helper works, with a session-free context.** `html()` renders as usual — layout, a
 fragment in fetch mode, navigation (resolved without the session's ref memory), language, site,
@@ -330,8 +331,10 @@ user, no flash, no cookie. `getenv('HTTP_COOKIE')` / `getallheaders()` may still
 under some SAPIs — no framework code reads those, an action MUST NOT either.
 
 **Users:** the newsletter's `UnsubscribeController::confirmAction` (`/abmelden/bestaetigen/<token>`,
-unsubscribes only with the RFC 8058 body `List-Unsubscribe=One-Click`, else 400). Fence:
-`tests/stateless-action.php` F1 names it. Harnesses: `tests/stateless-action.php` G–J (attribute,
+unsubscribes only with the RFC 8058 body `List-Unsubscribe=One-Click`, else 400) and
+`AdvertisingController::confirmAction` (`/mail-einstellungen/bestaetigen/<token>`, writes only with the body field
+`answer` = `yes` | `no`, else 400; a token purpose of its own). Fence:
+`tests/stateless-action.php` F1 names them. Harnesses: `tests/stateless-action.php` G–J (attribute,
 guard, cookie drop, the Dispatcher branch), `tests/module-newsletter.php` H (the real stack: no
 `Set-Cookie`, no session file, a request with a session and a device cookie leaves that session
 untouched and the action sees no cookie).

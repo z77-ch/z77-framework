@@ -26,6 +26,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-newsletter:** every active contact with an e-mail address now has a marketing record («never asked»); it is created before a
   recipient list is computed. No screen and no mail changes. A project can list more addresses with a class under `marketingAddresses`.
   Needs the migration (one new column): `vendor/bin/z77-db migrate`.
+- **module-newsletter:** a button or image can lead to a page where the recipient switches advertising on or off himself («Empfänger-Link» ›
+  «Werbung ein- / ausschalten», `/mail-einstellungen/<token>`). A yes is taken until 60 days after the send and lifts an earlier unsubscribe, a no always.
+  A project words the page its own way with the sentences that differ (`advertisingTexts`), without copying a template.
+  The module now reserves the address `/mail-einstellungen`: a website page of that address is no longer reached; a project link named `mail-einstellungen` is refused. No migration.
 
 ### Fixed
 

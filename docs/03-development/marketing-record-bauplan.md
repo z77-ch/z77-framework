@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
 (approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
-group `mail` green;** nothing else is built.
+group `mail` green; stage 4 is built, the owner approved the look of the page;** nothing else is built.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -127,6 +127,9 @@ the recommendation is built. Q11 is open.
 - **Q11 — is the request itself advertising?** (open since 2026-12-09) *Recommendation: the
   owner's lawyer; the framework does not block it (ADR-062 R4).* Blocks the first real request
   mail, not the build.
+  - Open with it (2026-12-17): a project may word the page «Produktinformationen» instead of
+    «Werbung» — does that yes cover advertising? Until it is answered, the project's text must say
+    plainly what the yes is for.
 
 **Boards 1–3 approved 2026-12-17** («Marketing-Datensatz · 1–3» on the developer canvas), with four
 answers, all as drawn:
@@ -187,7 +190,7 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 | 1 | The answer: third state, one writer of the «no» | **built 2026-12-17, tests green** |
 | 2 | The project's fields: periodicity, dates, interests | **built 2026-12-17, tests green** |
 | 3 | Every contact has a record | **built 2026-12-17, tests green** |
-| 4 | The person's page `/werbung/<token>` | owner's look at the page |
+| 4 | The person's page `/mail-einstellungen/<token>` | **built 2026-12-17, tests green** — look approved by the owner |
 | 5 | Screen «Marketing-Datensätze» | nothing — board 1 approved |
 | 6 | The gate, two Arten, one list; the contact's switch leaves | the consuming project informed before the deploy |
 | 7 | Contact dialog, section «Marketing» | nothing — board 3 approved |
@@ -434,7 +437,31 @@ Invisible on the screens (the list shows `active` rows only) and in what is sent
   «+ Abonnent» answers «Ist schon Abonnent.» for such an address, its import refuses the file
   («changed»). Nothing wrong is written; switch the older release over soon.
 
-### Stage 4 — the person's page `/werbung/<token>` — waits for the owner's look at the page
+### Stage 4 — the person's page `/mail-einstellungen/<token>`
+
+**Built 2026-12-17** — group `mail` green (module-newsletter 438/0, module-newsletter-subscribers 94/0). No migration. Settled while building:
+
+- **Owner 2026-12-17, after seeing the page:** the look is approved, the button of the answer given stays
+  visible and grey. The address is `/mail-einstellungen/…` instead of the planned «werbung» (nothing had
+  shipped: no redirect, no alias); the link name in the target select follows it. Every text of the page is in
+  `Marketing\AdvertisingTexts::DEFAULTS`; a project replaces single sentences with `advertisingTexts`. The backend
+  keeps the word «Werbung».
+- **An expired link tells neither the address nor the answer.** Its no is answered with 200 and the result
+  at once, not with the 303 of the text below: the page it would lead to could not say what was stored.
+- **A refused yes is 409** (expired, blocked address, test link), the page again.
+- **The button of the answer already given is disabled**, so the two buttons of ADR-063 stay in every state.
+- **The token logic sits in `Marketing\AdvertisingAnswers`**, as `Unsubscriptions` beside its controller; the
+  template gets the address masked only.
+- **`consentByPerson()` keeps the name, language and Briefanrede of an existing record;** those of the mail go
+  into a new one. A yes given before keeps its origin and time, unless the suppression list held a «no»
+  beside it. The last «no» stays in `refused_source` / `unsubscribed_at`. The constants are `DONE`,
+  `ALREADY`, `BLOCKED`; there is no `REFUSED` (Q5a = yes).
+- **«Adresse sperren» waits for the writers' lock too** (`NewsletterSending::blockAddress()`): since a yes deletes
+  a suppression row, a block that had read that row would have been written to nothing.
+- The target is offered wherever the shared select is: button, image, image + text, «Spalten».
+- Left for stages 5 and 6: the raw origin `newsletter:<id>` in the column «Einwilligung»; the help texts and
+  refusals «mit einer neuen Anmeldung».
+- Not run: `stateless-action`, whose fence names the two new actions.
 
 Safe alone: a yes makes an `active` record (a recipient of «Abonnenten», as a manual entry
 would), a no is today's unsubscribe.
@@ -442,12 +469,12 @@ would), a no is today's unsubscribe.
 - **Token:** `RecipientTokens::PURPOSE_ADVERTISING = 'advertising'` (in `PURPOSES`);
   `RecipientResolver::resolve()` accepts it as a third route purpose (a `test` token beside it);
   `MailRenderContext::advertisingUrl(): string` (path constant
-  `NewsletterRenderer::ADVERTISING_PAGE = '/werbung/{token}'`, `ADVERTISING_POST =
-  '/werbung/bestaetigen/{token}'`); the preview carries the inert `PREVIEW_TOKEN` as for every
+  `NewsletterRenderer::ADVERTISING_PAGE = '/mail-einstellungen/{token}'`, `ADVERTISING_POST =
+  '/mail-einstellungen/bestaetigen/{token}'`); the preview carries the inert `PREVIEW_TOKEN` as for every
   link.
-- **Button / image target:** `BuiltinBlock::linkField()` adds the fixed option `werbung` ⇒
+- **Button / image target:** `BuiltinBlock::linkField()` adds the fixed option `mail-einstellungen` ⇒
   «Werbung ein- / ausschalten»; `target()` maps it to `advertisingUrl()`; `targetProblems()`
-  accepts it; `NewsletterLinks` refuses a project link named `werbung` at registration.
+  accepts it; `NewsletterLinks` refuses a project link named `mail-einstellungen` at registration.
 - **`MarketingRecords::consentByPerson(string $email, string $origin, string $name = '', string
   $language = '', ?\DateTimeImmutable $now = null): string`** — `BLOCKED` when the suppression
   row is `undeliverable` (nothing written); else in one unit of work: delete the suppression row
@@ -464,9 +491,10 @@ would), a no is today's unsubscribe.
   `sendStartedAt` + `YES_DAYS` (constant, 60), else the page says the link has
   expired; 303 back to the page; `Referrer-Policy: no-referrer` and `X-Robots-Tag` on every
   answer. The URL is never put into a `List-Unsubscribe` header.
-- **Config:** `reservedRoutes` `/werbung` and `/werbung/bestaetigen`; `controllers.main.
+- **Config:** `reservedRoutes` `/mail-einstellungen` and `/mail-einstellungen/bestaetigen`; `controllers.main.
   AdvertisingController` → `controllerRole` GUEST.
-- **Templates** `res/view/templates/Main/AdvertisingController/` in the module's public skeleton.
+- **Templates** `res/view/templates/Main/AdvertisingController/` in the module's public skeleton; no text in
+  them, see `AdvertisingTexts` above.
 - **Checks** — `tests/module-newsletter.php`: T (the new purpose: an `unsubscribe` and a `link`
   token do not resolve for it, and the reverse); a new section beside H on the real stack: GET
   changes nothing (also when fetched twice); POST yes / no; POST without `answer` 400, nothing
