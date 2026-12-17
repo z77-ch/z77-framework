@@ -3,6 +3,7 @@
 namespace Z77\Module\Newsletter\Mail;
 
 use Z77\Module\Newsletter\Entities\Newsletter;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Source\ChecksParameters;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
 use Z77\Module\Newsletter\Source\RecipientSource;
@@ -15,15 +16,20 @@ use Z77\Shared\Content\BlockSchemaValidator;
  * preview's «Vorschau als …», the test mail AND the freeze (stage 3):
  *
  * ```text
- * the source asked now, with its parameters NORMALIZED (addendum 4)
+ * the marketing records reconciled with the addresses that have one (ADR-063 decision 6)
+ *   → the source asked now, with its parameters NORMALIZED (addendum 4)
  *   → deduplicated by lower-cased e-mail + reference (the first one wins — one row per key)
  *   → the framework's exclusions ({@see Exclusions}: manual exclusions of the draft, the
  *     suppression list by the newsletter's kind, the candidate's basis against the newsletter's
  *     Art — a candidate without one takes the source's kind()) — when an Exclusions is given
  * ```
  *
+ * The reconciliation ({@see MarketingRecords::reconcile()}) is HERE because there is no other way to a
+ * recipient list: an address that came in a second ago has its record. It writes only what changed —
+ * also in a GET —, and when it fails the list fails; a shorter list is never sent.
+ *
  * Candidates keep their order; an excluded one stays in the list with its reason. Without an
- * {@see Exclusions} (a harness without a database) only the source and the dedupe apply.
+ * {@see Exclusions} and {@see MarketingRecords} (a harness without a database) only the source and the dedupe apply.
  *
  * {@see problems()} is the source's own check of its parameters (`ChecksParameters`, addendum 2) —
  * blocking for the send dialog and for a scheduled send at its due time.
@@ -32,18 +38,22 @@ use Z77\Shared\Content\BlockSchemaValidator;
  */
 final class LiveList
 {
-    public function __construct(private RecipientSources $sources, private ?Exclusions $exclusions = null)
-    {
+    public function __construct(
+        private RecipientSources $sources,
+        private ?Exclusions $exclusions = null,
+        private ?MarketingRecords $records = null,
+    ) {
     }
 
     /**
      * @return list<RecipientCandidate>
      * @throws \OutOfBoundsException no module provides the newsletter's source
-     * @throws \Throwable            whatever the source throws («Empfängerliste konnte nicht berechnet werden: …»)
+     * @throws \Throwable            whatever the source or an address provider throws («Empfängerliste konnte nicht berechnet werden: …»)
      */
     public function candidates(Newsletter $newsletter): array
     {
         $source = $this->sources->get($newsletter->getSourceKey());
+        $this->records?->reconcile();
         $out    = [];
         $seen   = [];
         foreach ($source->recipients(self::parameters($source, $newsletter)) as $candidate) {

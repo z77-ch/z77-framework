@@ -4,16 +4,14 @@ namespace Z77\Module\Newsletter\Source;
 
 use Z77\Core\DI;
 use Z77\Module\Contact\Entities\Contact;
-use Z77\Module\Contact\Entities\ContactAddress;
 use Z77\Module\Contact\Entities\ContactGroup;
-use Z77\Module\Contact\Repositories\ContactAddressRepository;
 use Z77\Module\Contact\Repositories\ContactGroupRepository;
 use Z77\Module\Contact\Repositories\ContactRepository;
 use Z77\Module\Contact\Roles\ContactRoleInterface;
 use Z77\Module\Contact\Roles\ContactRoles;
 use Z77\Module\Contact\Roles\ListsContacts;
 use Z77\Module\Contact\Services\ContactGroupTree;
-use Z77\Shared\Mail\LetterSalutation;
+use Z77\Module\Newsletter\Marketing\ContactAddresses;
 
 /**
  * The built-in source `contacts` («Kontakte», newsletter-sources-bauplan.md stage 3): every ACTIVE
@@ -78,10 +76,6 @@ final class ContactSource implements RecipientSource, OptionalSource, ChecksPara
     {
         return 'contact:' . $contactId;
     }
-
-    /** The address types read, in the order of the chain (codes of module-contact's seed). */
-    private const NEWSLETTER = 'newsletter';
-    private const MAIN       = 'main';
 
     /** R5: which candidate wins an address shared by several contacts. */
     private const RANK = [RecipientCandidate::BASIS_NONE => 0, RecipientCandidate::BASIS_CUSTOMER => 1, RecipientCandidate::BASIS_OPT_IN => 2];
@@ -191,9 +185,7 @@ final class ContactSource implements RecipientSource, OptionalSource, ChecksPara
         $em = DI::getUnifiedEntityManager();
         /** @var ContactRepository $contacts */
         $contacts = $em->getRepository(Contact::class);
-        /** @var ContactAddressRepository $addresses */
-        $addresses = $em->getRepository(ContactAddress::class);
-        $links     = $addresses->mailRowsByType([self::NEWSLETTER, self::MAIN]);
+        $links    = ContactAddresses::links();
 
         $byId    = [];   // contact id => candidate, the order of the list
         $byEmail = [];   // lower-cased e-mail => contact id of the candidate kept (R5)
@@ -226,66 +218,28 @@ final class ContactSource implements RecipientSource, OptionalSource, ChecksPara
     }
 
     /**
-     * One contact as a candidate: the address chain, the name, the two placeholders.
+     * One contact as a candidate: the address chain, the name, the two placeholders — read by
+     * {@see ContactAddresses::of()}, so its marketing record starts with the same values.
      *
      * @param array<string, mixed>       $contact a row of `ContactRepository::activeMailRows()`
-     * @param list<array<string, mixed>> $links   its `newsletter` / `main` links in link order
+     * @param list<array<string, mixed>> $links   its rows of {@see ContactAddresses::links()}
      */
     private function candidate(array $contact, array $links, string $basis): RecipientCandidate
     {
-        $chosen = self::firstWithEmail($links, self::NEWSLETTER) ?? self::firstWithEmail($links, self::MAIN);
-        $email  = $chosen !== null ? trim((string) $chosen['email']) : trim((string) $contact['email']);
-        // The address that greets: the chosen one; with contact.email the first main address, if any.
-        $greets = $chosen;
-        if ($chosen === null) {
-            foreach ($links as $link) {
-                if ($link['type_code'] === self::MAIN) {
-                    $greets = $link;
-                    break;
-                }
-            }
-        }
-        $language = (string) $contact['language'];
-        $name     = $chosen !== null ? self::join((string) $chosen['first_name'], (string) $chosen['name']) : '';
-        if ($name === '') {
-            $name = self::join((string) $contact['first_name'], (string) $contact['last_name']);
-        }
-        if ($name === '') {
-            $name = trim((string) $contact['company']);
-        }
-        $firstName = $chosen !== null ? trim((string) $chosen['first_name']) : '';
+        $address = ContactAddresses::of($contact, $links);
 
         return new RecipientCandidate(
-            email: $email,
-            name: $name,
-            language: $language,
+            email: $address->email,
+            name: $address->name,
+            language: $address->language,
             reference: self::reference((int) $contact['id']),
             values: [
-                'vorname'     => $firstName !== '' ? $firstName : trim((string) $contact['first_name']),
-                'briefanrede' => $greets !== null
-                    ? LetterSalutation::resolve((string) $greets['letter_salutation'], (string) $greets['salutation'], (string) $greets['title'], (string) $greets['name'], $language)
-                    : LetterSalutation::resolve('', '', '', '', $language),
+                'vorname'     => $address->firstName,
+                'briefanrede' => $address->letterSalutation !== '' ? $address->letterSalutation : ContactAddresses::greeting($address->language),
             ],
-            excludedReason: $email === '' ? self::NO_EMAIL : null,
+            excludedReason: $address->email === '' ? self::NO_EMAIL : null,
             basis: $basis,
         );
-    }
-
-    /** @param list<array<string, mixed>> $links @return array<string, mixed>|null the first link of $type with an e-mail */
-    private static function firstWithEmail(array $links, string $type): ?array
-    {
-        foreach ($links as $link) {
-            if ($link['type_code'] === $type && trim((string) $link['email']) !== '') {
-                return $link;
-            }
-        }
-
-        return null;
-    }
-
-    private static function join(string $first, string $last): string
-    {
-        return trim(trim($first) . ' ' . trim($last));
     }
 
     /**

@@ -16,6 +16,7 @@ use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Marketing\ContactAddresses;
 use Z77\Module\Newsletter\Source\ContactSource;
 use Z77\Module\Newsletter\Source\MemberSource;
 use Z77\Module\Newsletter\Source\SubscriberSource;
@@ -112,6 +113,13 @@ return [
     'marketingInterests'     => [],
     'marketingDateLabels'    => [],
     'marketingPeriodicities' => [],
+
+    // Who has a marketing record (ADR-063 decisions 5 and 7): the address providers, key => class
+    // implementing `Marketing\AddressProvider`, read the same way. The built-in one lists the active
+    // contacts of module-contact (skipped while that package is not installed and registered).
+    'marketingAddresses' => [
+        'contacts' => ContactAddresses::class,
+    ],
 
     // The job that sends (ADR-062 decision 7, bauplan stage 3): starts due scheduled sends (the
     // freeze), queues each sending newsletter's next chunk into the outbox — only while fewer than

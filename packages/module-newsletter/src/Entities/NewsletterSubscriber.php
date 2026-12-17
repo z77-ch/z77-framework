@@ -17,12 +17,15 @@ use Z77\Shared\Attributes\Entity;
  *   - `unsubscribed` — no. `refused_source` and `unsubscribed_at` record where and when ('' = a «no»
  *     whose origin was not recorded). A «no» also writes a suppression row (ADR-062 decision 13);
  *     every «no» goes through {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::refuse()};
- *   - `never_asked` — no answer yet: no recipient of advertising. No code writes it so far (the
- *     marketing record's build plan, stage 3).
+ *   - `never_asked` — no answer yet: no recipient of advertising. Created and removed by
+ *     {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::reconcile()} only, for the addresses
+ *     the providers list (every active contact); `created_by` is then `marketing:<provider key>`.
  *
  * The record keeps the last yes AND the last no; there is no history.
  * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
  * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
+ * `first_name` is the contact's, copied when the record was created; nothing reads it yet (ADR-063
+ * decision 13: `{vorname}`).
  * `periodicity`, the dates ({@see NewsletterSubscriberDate}) and the interests
  * ({@see NewsletterSubscriberInterest}) are the project's fields: stored, never evaluated here, written
  * by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::setFields()} only.
@@ -95,6 +98,10 @@ class NewsletterSubscriber
     #[ORM\Column(length: MarketingLists::KEY_LENGTH, options: ['default' => ''])]
     private string $periodicity = '';
 
+    /** The first name alone ({vorname}); '' = not known. `name` is the full name. */
+    #[ORM\Column(name: 'first_name', length: self::NAME_LENGTH, options: ['default' => ''])]
+    private string $firstName = '';
+
     public function __construct(
         string $email,
         string $name,
@@ -147,6 +154,7 @@ class NewsletterSubscriber
     public function getId(): ?int { return $this->id; }
     public function getEmail(): string { return $this->email; }
     public function getName(): string { return $this->name; }
+    public function getFirstName(): string { return $this->firstName; }
     public function getLanguage(): string { return $this->language; }
     public function getLetterSalutation(): string { return $this->letterSalutation; }
     public function getState(): string { return $this->state; }

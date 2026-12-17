@@ -23,6 +23,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-newsletter:** a subscriber can hold a periodicity, dates and interests; a project defines the choices in
   `marketingPeriodicities`, `marketingDateLabels` and `marketingInterests` (all shipped empty). Storage only, no screen shows them yet.
   Needs the migration (one new column, two new tables): `vendor/bin/z77-db migrate`.
+- **module-newsletter:** every active contact with an e-mail address now has a marketing record («never asked»); it is created before a
+  recipient list is computed. No screen and no mail changes. A project can list more addresses with a class under `marketingAddresses`.
+  Needs the migration (one new column): `vendor/bin/z77-db migrate`.
 
 ### Fixed
 

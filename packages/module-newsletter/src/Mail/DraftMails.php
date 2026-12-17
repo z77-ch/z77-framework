@@ -6,6 +6,7 @@ use Z77\Core\DI;
 use Z77\Module\Newsletter\Block\MailRenderContext;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterRecipient;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\RecipientView;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Module\Newsletter\Source\RecipientCandidate;
@@ -65,15 +66,16 @@ final class DraftMails
         private ?InlineImages $inlineImages = null,
         ?Exclusions $exclusions = null,
         private ?MailSetup $setup = null,
+        ?MarketingRecords $records = null,
     ) {
-        $this->liveList = new LiveList($renderer->environment()->sources, $exclusions);
+        $this->liveList = new LiveList($renderer->environment()->sources, $exclusions, $records);
     }
 
     public static function create(): self
     {
         $em = DI::getUnifiedEntityManager();
 
-        return new self(NewsletterRenderer::create(), $em, exclusions: new Exclusions($em));
+        return new self(NewsletterRenderer::create(), $em, exclusions: new Exclusions($em), records: MarketingRecords::create());
     }
 
     public function liveList(): LiveList

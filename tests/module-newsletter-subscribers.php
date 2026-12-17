@@ -22,14 +22,16 @@
  *     field of a window has its help section (`data-help-field`);
  *   - (A) the module's migration on an empty database;
  *   - (S) the operator's steps ({@see SubscriberList}): add with its refusals (address, consent,
- *     future consent, language, already a subscriber, on the Sperrliste either way), change of name
+ *     future consent, language, already a subscriber, on the Sperrliste either way), a contact's
+ *     record that was never asked becomes the subscriber, another process is faster, change of name
  *     and language only, unsubscribe (Sperrliste `unsubscribed` origin `backend`, the subscriber
  *     `unsubscribed` with `refused_source` `backend`, the event once, idempotent), delete (a
  *     Sperrliste row stays; the record's dates and interests go with it, in one unit of work), release (an undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
  *   - (M) the import against the database: the buckets, a Sperrliste address is NEVER written and
  *     is named with its reason, apply writes exactly the previewed new rows with the consent source
  *     and the click as time, a second run writes nothing, a changed result writes nothing
- *     (ImportChanged with the new preview), no consent source = nothing written;
+ *     (ImportChanged with the new preview), no consent source = nothing written, a record never asked
+ *     counts as new, an answer given in the same moment rolls the import back;
  *   - (Q) the repository searches behind the lists: the active subscribers only, each column's
  *     search, the status from the Sperrliste, the sorts, paging, `statesOf()`; the Sperrliste's
  *     search by address and reason, newest first; the lists rendered from real rows;
@@ -468,6 +470,53 @@ check('S2 add: lower-cased address, name, language, consent source and the given
     && str_starts_with((string) $row['consent_at'], '2026-11-28 09:30') && $row['state'] === 'active' && $row['created_by'] === 'max.muster', json_encode($row));
 $list->add('beat@example.ch', '', 'de', 'Telefon', null, 'max.muster', $now);
 check('S3 add without a consent time: the time is now', str_starts_with((string) $subscriberRow('beat@example.ch')['consent_at'], '2026-12-05 10:00'));
+// A contact's marketing record that was never asked (marketing-record-bauplan stage 3).
+$neverAsked = static function (string $email) use ($db): int {
+    $db->insert('newsletter_subscriber', ['email' => $email, 'name' => 'Aus dem Kontakt', 'first_name' => 'Kora', 'language' => 'fr', 'letter_salutation' => 'Liebe Kora', 'state' => 'never_asked',
+        'consent_source' => '', 'created_at' => '2026-12-01 08:00:00', 'created_by' => 'marketing:contacts', 'updated_at' => '2026-12-01 08:00:00']);
+    return (int) $db->lastInsertId();
+};
+$koraId = $neverAsked('kora@example.ch');
+$kora   = $list->add('Kora@example.ch', '', 'de', 'Telefon', null, 'max.muster', $now);
+$row    = $subscriberRow('kora@example.ch');
+check('S3a add for an address whose record was never asked: the yes is recorded on THAT record — active with consent source and time, name, language and Briefanrede as typed (also empty); its first name and who created it stay',
+    (int) $row['id'] === $koraId && $kora->getId() === $koraId && $kora->getState() === 'active' && $kora->getName() === '' && $row['state'] === 'active' && $row['consent_source'] === 'Telefon'
+    && str_starts_with((string) $row['consent_at'], '2026-12-05 10:00') && [$row['name'], $row['language'], $row['letter_salutation'], $row['first_name'], $row['created_by']] === ['', 'de', '', 'Kora', 'marketing:contacts'], json_encode($row));
+$records   = MarketingRecords::create();
+$activeRow = $subscriberRow('kora@example.ch');
+$again     = $records->recordConsent('KORA@example.ch', 'Andere', 'fr', 'Messe', $later, 'x', $later, 'Hallo');
+$db->update('newsletter_subscriber', ['state' => 'unsubscribed', 'refused_source' => 'newsletter:3'], ['id' => $koraId]);
+$refusedRow = $subscriberRow('kora@example.ch');
+check('S3b recordConsent() never touches a record with an answer: false for an active and for an unsubscribed one, not a column changed',
+    $again === false && $refusedRow === array_replace($activeRow, ['state' => 'unsubscribed', 'refused_source' => 'newsletter:3'])
+    && $records->recordConsent('kora@example.ch', 'Andere', 'fr', 'Messe', $later, 'x', $later) === false && $subscriberRow('kora@example.ch') === $refusedRow, json_encode($refusedRow));
+$write('holder.php', <<<'PHP'
+<?php
+// argv: repository, installation, e-mail — another operator: subscribes the address, commits a second later.
+require $argv[1] . '/vendor/autoload.php';
+$c  = require $argv[2] . '/config/client/database.inc.php';
+$db = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_mysql', 'host' => $c['host'], 'user' => $c['user'], 'password' => $c['password'], 'dbname' => $c['name']]);
+$db->beginTransaction();
+$db->executeStatement("INSERT INTO newsletter_subscriber (email, name, language, state, consent_source, created_at, created_by, updated_at) VALUES (?, 'Schneller', 'de', 'active', 'Messe', NOW(), 'x', NOW()) ON DUPLICATE KEY UPDATE state = 'active', name = 'Schneller'", [$argv[3]]);
+echo "ready\n";
+usleep(1000000);
+$db->commit();
+PHP);
+/** Runs $fn while another process has subscribed $email and not yet committed — $fn cannot see it before it writes. */
+$meanwhile = static function (string $email, callable $fn) use ($base, $root): mixed {
+    $proc = proc_open([PHP_BINARY, $base . '/holder.php', $root, $base, $email], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+    $said = trim((string) fgets($pipes[1]));
+    $out  = $said === 'ready' ? $fn() : $said;
+    stream_get_contents($pipes[1]);
+    proc_close($proc);
+    return $out;
+};
+$neverAsked('lena@example.ch');
+$lost = $meanwhile('lena@example.ch', static fn() => caught(static fn() => $list->add('lena@example.ch', 'Lena', 'de', 'Telefon', null, 'max.muster', $now), SubscriberRefused::class));
+check('S3c someone else subscribes the same address in the same moment: refused «Ist schon Abonnent.» on the address, the other one\'s row stays',
+    $lost instanceof SubscriberRefused && $lost->field === 'email' && $lost->getMessage() === 'Ist schon Abonnent.' && $subscriberRow('lena@example.ch')['name'] === 'Schneller',
+    is_string($lost) ? $lost : json_encode($subscriberRow('lena@example.ch')));
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email IN ('kora@example.ch', 'lena@example.ch')");
 $refused = fn(string $email, string $consent = 'Q', ?DateTimeImmutable $at = null, string $lang = 'de'): ?SubscriberRefused
     => caught(fn() => $list->add($email, '', $lang, $consent, $at, 'max.muster', $now), SubscriberRefused::class);
 check('S4 add refuses: no / an invalid address (email), no consent source (consent_source), a consent in the future (consent_at), an unknown language (language)',
@@ -646,6 +695,21 @@ $import->apply($rows3, 'Markt', $import->check($rows3)->fingerprint(), 'max.must
 $letters = [$subscriberRow('neu6@example.ch')['letter_salutation'] ?? null, $subscriberRow('anna@example.ch')['letter_salutation']];
 $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email = 'neu6@example.ch'");
 check('M9a the import writes the Briefanrede of a NEW address; an existing subscriber stays as it is', $letters === ['Liebe Nora', ''], json_encode($letters));
+$mayaId = $neverAsked('maya@example.ch');
+$rows4  = SubscriberImport::readPaste("maya@example.ch, Maya Meier\nneu7@example.ch, Neu Sieben", 'de', $languages);
+$check4 = $import->check($rows4);
+$count4 = $import->apply($rows4, 'Markt', $check4->fingerprint(), 'max.muster', $later);
+$maya   = $subscriberRow('maya@example.ch');
+check('M9b an address whose marketing record was never asked counts as NEW: the import records the yes on that record, the other address gets its own',
+    $check4->countLine() === '2 neu' && $count4 === 2 && (int) $maya['id'] === $mayaId && $maya['state'] === 'active' && $maya['name'] === 'Maya Meier' && $maya['language'] === 'de'
+    && $maya['consent_source'] === 'Markt' && str_starts_with((string) $maya['consent_at'], '2026-12-05 11:00') && $maya['first_name'] === 'Kora' && $subscriberRow('neu7@example.ch')['state'] === 'active', json_encode([$check4->countLine(), $maya]));
+$neverAsked('nils@example.ch');
+$rows5 = SubscriberImport::readPaste("neu8@example.ch, Neu Acht\nnils@example.ch, Nils", 'de', $languages);
+$lost5 = $meanwhile('nils@example.ch', static fn() => caught(static fn() => $import->apply($rows5, 'Markt', $import->check($rows5)->fingerprint(), 'max.muster', $later), ImportChanged::class));
+check('M9c one of the addresses gets its answer in the same moment: NOTHING of the import is written (the first row rolled back), the new preview «1 neu · 1 schon Abonnent»',
+    $lost5 instanceof ImportChanged && $lost5->preview->countLine() === '1 neu · 1 schon Abonnent' && $subscriberRow('neu8@example.ch') === null && $subscriberRow('nils@example.ch')['name'] === 'Schneller',
+    is_string($lost5) ? $lost5 : (string) $lost5?->preview->countLine());
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email IN ('maya@example.ch', 'neu7@example.ch', 'nils@example.ch')");
 check('M10 a CSV row with an unknown language gets the installation default (empty) and a note',
     in_array('Zeile 2: Sprache «it» gibt es hier nicht — die Standardsprache gilt',
         $import->check(SubscriberImport::readCsv("E-Mail;Sprache\nneu5@example.ch;it\n", $languages))->notes, true));

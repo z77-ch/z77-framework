@@ -33,6 +33,12 @@
  * Stage 2, the project's fields: the three lists `marketingInterests`, `marketingDateLabels`,
  * `marketingPeriodicities` (R20–R23), the column `periodicity` and the two child tables (A17),
  * `MarketingRecords::fields()` / `setFields()` (E18–E24).
+ * Stage 3, every contact has a record — (MR), the last section, with module-contact registered: the
+ * registry `marketingAddresses` (R24, MR1, MR2), the column `first_name` (A18), the reconciliation
+ * before every recipient list: who gets a record and with what, invisible everywhere, nothing written
+ * when nothing changed, a changed address, the «no» of the suppression list, a provider that throws
+ * or is missing, addresses equal for the database only, writes in between and real concurrent
+ * processes, the caller's unit of work, the cost with 2000 and 10 000 contacts (printed `measured:`).
  *
  * Stage 2 (rendering, preview, test mail — 2026-12-05):
  *
@@ -220,7 +226,11 @@ use Z77\Module\Newsletter\Mail\LiveList;
 use Z77\Module\Newsletter\Mail\MailEnvironment;
 use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\Mail\RecipientNotSendable;
+use Z77\Module\Newsletter\Marketing\AddressProvider;
+use Z77\Module\Newsletter\Marketing\ContactAddresses;
+use Z77\Module\Newsletter\Marketing\MarketingAddress;
 use Z77\Module\Newsletter\Marketing\MarketingLists;
+use Z77\Module\Newsletter\Marketing\MarketingProviders;
 use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Shared\Mail\HtmlToText;
@@ -979,6 +989,10 @@ check('R23 a list instead of key => label, a key over 32 characters (32 pass), a
     && str_contains($msg(fn() => new MarketingLists([], [7 => 'x'])), 'kebab') && str_contains($msg(fn() => new MarketingLists([], ["birthday\n" => 'x'])), 'kebab')
     && str_contains($msg(fn() => new MarketingLists([], [], ['monthly' => ' '])), 'non-empty label') && str_contains($msg(fn() => new MarketingLists([], [], ['monthly' => ['x']])), 'non-empty label'));
 
+check('R24 the registry of address providers (stage 3): `marketingAddresses` declares `contacts` → ContactAddresses, skipped while module-contact is installed but not registered; without a provider the reconciliation has nobody to ask',
+    DI::getModuleManager()->getModuleConfig('newsletter')?->get('marketingAddresses') === ['contacts' => ContactAddresses::class]
+    && ContactAddresses::available() === false && MarketingProviders::fromModules(DI::getModuleManager())->all() === []);
+
 // ── T. tokens ────────────────────────────────────────────────────────────
 
 echo "T. Recipient tokens (HMAC-SHA256(secret, purpose | recipientId), derived, never stored)\n";
@@ -1554,6 +1568,23 @@ check('A17 the project\'s fields (Version20261217150000, expand only): newslette
     && $fieldRows === ['danach@alt.example' => 'active||2026-12-05 10:00:00', 'vorher@alt.example' => 'active||2026-12-05 10:00:00', 'waehrend@alt.example' => 'active||2026-12-05 10:00:00'],
     trim($fOutUp) . json_encode([$fieldsUp, $fieldsDown, $fieldRows], JSON_UNESCAPED_UNICODE));
 
+// The first name (marketing-record-bauplan stage 3, Version20261217180000).
+$firstColumn = static fn(): array|false => $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_subscriber' AND COLUMN_NAME = 'first_name'", [$dbName]);
+$firstUp = $firstColumn();
+[$nCodeDown] = $run(['command' => 'migrate', 'version' => 'Z77\Module\Newsletter\Migrations\Version20261217150000']);
+$firstDown   = $firstColumn();
+$oldSubscriber('vorher@alt.example', 'active');
+[$nCodeUp, $nOutUp] = $run(['command' => 'migrate']);
+$oldSubscriber('danach@alt.example', 'active');   // the running release inserts without the column
+[$nCodeDiff, $nOutDiff] = $run(['command' => 'diff', '--namespace' => 'Z77\Module\Newsletter\Migrations']);
+$firstRows = $db->fetchAllKeyValue("SELECT email, CONCAT(state, '|', first_name, '|', updated_at) FROM newsletter_subscriber WHERE email LIKE '%@alt.example' ORDER BY email");
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@alt.example'");
+check('A18 the first name (Version20261217180000, expand only): newsletter_subscriber.first_name VARCHAR(190) NOT NULL DEFAULT \'\'; down() drops it, up() brings it back; an existing row and an insert without the column get \'\', nothing else changes; `diff` after it reports no change',
+    $firstUp !== false && $firstUp['COLUMN_TYPE'] === 'varchar(190)' && $firstUp['IS_NULLABLE'] === 'NO' && in_array($firstUp['COLUMN_DEFAULT'], ["''", ''], true)
+    && $nCodeDown === 0 && $firstDown === false && $nCodeUp === 0 && $firstColumn() == $firstUp && stripos($nOutDiff, 'No changes detected') !== false
+    && $firstRows === ['danach@alt.example' => 'active||2026-12-05 10:00:00', 'vorher@alt.example' => 'active||2026-12-05 10:00:00'],
+    trim($nOutUp . $nOutDiff) . json_encode([$firstUp, $firstDown, $firstRows], JSON_UNESCAPED_UNICODE));
+
 // ── E. entities ──────────────────────────────────────────────────────────
 
 echo "E. Entities (round trip, views, unique keys)\n";
@@ -2067,7 +2098,7 @@ $mk = static function (array $o = []) use ($prod, $okSetup, $batch3, $heartbeat,
     $em       = DI::getUnifiedEntityManager();
     $setup    = $o['setup'] ?? $okSetup;
     $settings = $o['settings'] ?? $batch3;
-    $drafts   = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), $em, $o['mailer'] ?? null, null, new Exclusions($em), $setup);
+    $drafts   = new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), $em, $o['mailer'] ?? null, null, new Exclusions($em), $setup, $o['records'] ?? null);
     $check    = new SendCheck($drafts, $setup, $o['door'] ?? $prod, $settings, $o['lastPass'] ?? $heartbeat, $o['jobOn'] ?? static fn(): bool => true, $o['clock'] ?? null);
 
     return new NewsletterSending($em, $check, new OutboxService($em, null, null, new JobQueue($em), $prod), $settings, NewsletterListeners::fromModules(DI::getModuleManager()), new Exclusions($em));
@@ -4640,6 +4671,404 @@ check('UC6 «Adresse sperren» withdraws the waiting mails of EVERY kind (`undel
     && ($rowOf($ucS, 'quirin@example.org')['state'] ?? '') === 'failed'
     && ($rowOf($ucS, 'quirin@example.org')['reason'] ?? '') === \Z77\Module\Newsletter\Unsubscribe\QueuedMails::BLOCKED,
     json_encode([$ucMail((string) $ucQS['outbox_source']), $rowOf($ucS, 'quirin@example.org')['reason'] ?? null], JSON_UNESCAPED_UNICODE));
+
+// ── MR. every contact has a record ───────────────────────────────────────
+
+/** A project's address provider: $give returns (or yields) the addresses, may throw, may write in between. */
+final class HarnessAddresses implements AddressProvider
+{
+    /** @var (\Closure(): iterable<mixed>)|null */
+    public static ?\Closure $give = null;
+    public function addresses(): iterable { return self::$give !== null ? (self::$give)() : []; }
+}
+final class HarnessOtherAddresses implements AddressProvider
+{
+    /** @var (\Closure(): iterable<mixed>)|null */
+    public static ?\Closure $give = null;
+    public function addresses(): iterable { return self::$give !== null ? (self::$give)() : []; }
+}
+/** A provider of a package that is missing: skipped before its constructor is looked at. */
+final class HarnessAbsentAddresses implements AddressProvider, OptionalSource
+{
+    public function __construct(private string $needed) {}
+    public static function available(): bool { return false; }
+    public function addresses(): iterable { return [$this->needed]; }
+}
+
+echo "\nMR. Every contact has a marketing record (ADR-063 decisions 5–8 and 15, marketing-record-bauplan stage 3): the providers, the reconciliation before every recipient list\n";
+$mrAddress = static fn(string $email, string $name = ''): MarketingAddress => new MarketingAddress($email, $name);
+/** The records with the given providers, as a new request builds them. */
+$mrWith = static fn(array $providers): MarketingRecords => new MarketingRecords(DI::getUnifiedEntityManager(), QueuedMails::create(), null, new MarketingProviders($providers));
+$mrMessage = static fn(callable $fn): string => (string) caught($fn, \RuntimeException::class)?->getMessage();
+
+$mrShipped = MarketingProviders::fromModules(DI::getModuleManager());
+$write('project/shop/src/App/Config/marketingAddressesConfig.inc.php', "<?php return ['abo' => \\HarnessAddresses::class, 'fehlt' => \\HarnessAbsentAddresses::class];");
+$wireDi();
+$mrMerged = MarketingProviders::fromModules(DI::getModuleManager());
+$write('project/shop/src/App/Config/marketingAddressesConfig.inc.php', "<?php return ['contacts' => \\HarnessAddresses::class];");
+$wireDi();
+$mrTwice = $mrMessage(static fn() => MarketingProviders::fromModules(DI::getModuleManager()));
+// A broken registry of the project: the list fails, the unsubscribe does not.
+$mrStillNo = caught(static fn() => MarketingRecords::create()->refuse('trotzdem@mr.example', 'backend'), \Throwable::class);
+@unlink($shop . '/src/App/Config/marketingAddressesConfig.inc.php');
+$wireDi();
+check('MR1 the registry `marketingAddresses`: built in `contacts` → ContactAddresses (skipped without module-contact: R24); a project adds its provider in its extension file, the one of a missing package is skipped before it is checked; a key of two classes is refused naming both — an unsubscribe works in spite of it',
+    array_map(get_class(...), $mrShipped->all()) === [ContactAddresses::KEY => ContactAddresses::class]
+    && array_map(get_class(...), $mrMerged->all()) === ['contacts' => ContactAddresses::class, 'abo' => HarnessAddresses::class]
+    && str_contains($mrTwice, "address provider 'contacts' is already provided by " . ContactAddresses::class) && str_contains($mrTwice, 'marketingAddressesConfig.inc.php') && $mrStillNo === null,
+    json_encode([array_keys($mrMerged->all()), $mrTwice, $mrStillNo?->getMessage()], JSON_UNESCAPED_UNICODE));
+check('MR2 a list, a bad key, a missing class, not a provider — each refused naming the problem',
+    str_contains($mrMessage(static fn() => new MarketingProviders([HarnessAddresses::class])), 'key =>') && str_contains($mrMessage(static fn() => new MarketingProviders(['Abo_1' => HarnessAddresses::class])), 'kebab')
+    && str_contains($mrMessage(static fn() => new MarketingProviders(['abo' => 'Nope\\Missing'])), 'non-existent') && str_contains($mrMessage(static fn() => new MarketingProviders(['abo' => HarnessNotASource::class])), 'does not implement'));
+
+// The contacts of section O that are active, and nothing else: no records, no suppression list.
+$mrReset = static function () use ($db): void {
+    foreach (['newsletter_subscriber', 'newsletter_subscriber_date', 'newsletter_subscriber_interest', 'newsletter_suppression'] as $table) {
+        $db->executeStatement("DELETE FROM {$table}");
+    }
+};
+$mrContacts = static fn(array $ids) => $db->executeStatement('UPDATE contact SET active = (id IN (?))', [array_values($ids) ?: [0]], [\Doctrine\DBAL\ArrayParameterType::INTEGER]);
+/** Every row of the four tables — «nothing was written» is the comparison of two of these. */
+$mrAll = static fn(): array => array_map(static fn(string $t): array => $db->fetchAllAssociative("SELECT * FROM {$t} ORDER BY id"), ['newsletter_subscriber', 'newsletter_subscriber_date', 'newsletter_subscriber_interest', 'newsletter_suppression']);
+$mrRows   = static fn(): array => array_map(array_values(...), $db->fetchAllAssociative('SELECT email, name, first_name, language, letter_salutation, state, created_by FROM newsletter_subscriber ORDER BY email'));
+$mrStates = static fn(): array => $db->fetchAllKeyValue('SELECT email, state FROM newsletter_subscriber ORDER BY email');
+$mrBlock  = static fn(string $email, string $reason, string $origin, int $flag) => $db->insert('newsletter_suppression', ['email' => $email, 'reason' => $reason, 'origin' => $origin, 'created_at' => '2026-12-01 08:00:00', 'unsubscribed' => $flag]);
+$mrNo     = static fn(string $email): array => array_values($db->fetchAssociative('SELECT state, refused_source, unsubscribed_at FROM newsletter_subscriber WHERE email = ?', [$email]) ?: []);
+$mrConn   = static fn() => (fn() => $this->connection())->call(DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class));
+/** Runs $fn: [statements sent, writing statements among them, milliseconds] on the connection of the records. */
+$mrCost = static function (callable $fn) use ($mrConn): array {
+    $conn   = $mrConn();
+    $count  = static fn(): array => $conn->fetchAllKeyValue("SHOW SESSION STATUS WHERE Variable_name IN ('Questions', 'Com_insert', 'Com_insert_select', 'Com_update', 'Com_update_multi', 'Com_delete', 'Com_delete_multi', 'Com_replace')");
+    $before = $count();
+    $start  = hrtime(true);
+    $fn();
+    $ms     = (hrtime(true) - $start) / 1e6;
+    $after  = $count();
+    $diff   = static fn(string $name): int => (int) $after[$name] - (int) $before[$name];
+    return [$diff('Questions') - 1, array_sum(array_map($diff, array_diff(array_keys($after), ['Questions']))), $ms];
+};
+$mrDay = new DateTimeImmutable('2026-12-17 12:00:00');
+
+$mrReset();
+$o['lang'] = $oContact(['first_name' => 'Lara', 'last_name' => 'Lang', 'email' => 'lang@kontakt.example']);
+$oLink($o['lang'], 'main', ['salutation' => 'Frau', 'title' => str_repeat('T', 40), 'first_name' => 'Lara', 'name' => str_repeat('N', 70)]);
+$o['ungueltig'] = $oContact(['first_name' => 'Ugo', 'last_name' => 'Ungültig', 'email' => 'kein-at-zeichen']);
+$mrContacts(array_diff_key($o, ['fritz' => 1]));
+$mrDraft = static fn(string $source, string $basis = NewsletterView::BASIS_SERVICE): Newsletter => new Newsletter('MR', $source, $basis, 'max.muster', new DateTimeImmutable());
+$mrPlain = (new LiveList(RecipientSources::fromModules(DI::getModuleManager()), new Exclusions(DI::getUnifiedEntityManager())))->candidates($mrDraft('contacts'));
+$mrEmpty = $mrRows();
+$mrContactList = DraftMails::create()->candidates($mrDraft('contacts'));
+$mrFirst = $mrRows();
+check('MR3 the first recipient list (DraftMails::create(), any source) gives EVERY active contact its record, `never_asked`, created by `marketing:contacts`: one per address (of several contacts the lowest id names it), name, first name, language and Briefanrede as the source «Kontakte» computes them — a bare greeting and one over 120 characters stay empty; none for the inactive Fritz, for Emil without an address, for an invalid address',
+    $mrEmpty === [] && $mrFirst === [
+        ['anna-news@kontakt.example', 'Anna Aebi', 'Anna', 'de', 'Liebe Anna', 'never_asked', 'marketing:contacts'],
+        ['carl@kontakt.example', 'Carl Christen', 'Carl', 'de', '', 'never_asked', 'marketing:contacts'],
+        ['dora@kontakt.example', 'Dora Dubach', 'Dora', 'de', 'Guten Tag Frau Dr. Dubach', 'never_asked', 'marketing:contacts'],
+        ['info@beta.example', 'Bruno Berger', 'Bruno', 'fr', '', 'never_asked', 'marketing:contacts'],
+        ['info@lutz.example', 'Lutz AG', '', 'de', '', 'never_asked', 'marketing:contacts'],
+        ['lang@kontakt.example', 'Lara Lang', 'Lara', 'de', '', 'never_asked', 'marketing:contacts'],
+        ['same@kontakt.example', 'Jo Jost', 'Jo', 'de', '', 'never_asked', 'marketing:contacts'],
+        ['team@gamma.example', 'Gamma GmbH', '', 'de', '', 'never_asked', 'marketing:contacts'],
+    ], json_encode($mrFirst, JSON_UNESCAPED_UNICODE));
+$mrRepo = DI::getUnifiedEntityManager()->getRepository(NewsletterSubscriber::class);
+check('MR4 nobody sees them: the source «Abonnenten» and the list Newsletter › Abonnenten stay empty, the list «Kontakte» is the same as without records; answer() says never asked',
+    DraftMails::create()->candidates($mrDraft('subscribers')) === [] && $mrRepo->countSearch(new \Z77\Module\Newsletter\Repositories\SubscriberSearch()) === 0
+    && $mrContactList == $mrPlain && count($mrPlain) > 5 && MarketingRecords::create()->answer('carl@kontakt.example') === MarketingRecords::NEVER_ASKED);
+
+$mrBefore = $mrAll();
+[$mrQ, $mrW] = $mrCost(static fn() => MarketingRecords::create()->reconcile(new DateTimeImmutable('+1 day')));
+check('MR5 IDEMPOTENT: the next list writes nothing — no row, no time, no writing statement; 4 reads (the records, the contacts and their addresses, the suppression list)',
+    $mrAll() === $mrBefore && $mrW === 0 && $mrQ === 4, json_encode([$mrQ, $mrW]));
+
+// A contact that comes in after the send was scheduled.
+$mrJob = $mk(['records' => MarketingRecords::create()]);
+$mrNl  = $mkNl('Geplant an Kontakte', 'contacts', NewsletterView::BASIS_SERVICE, [['type' => 'heading', 'text' => 'Hallo {name}']]);
+$mrAt  = new DateTimeImmutable('+1 hour');
+$mrJob->send($mrNl, 'max.muster', $mrAt);
+$o['neu'] = $oContact(['first_name' => 'Nico', 'last_name' => 'Neu', 'email' => 'Nico@Kontakt.example']);
+$mrNone = $mrStates()['nico@kontakt.example'] ?? null;
+$runJob($mrJob, $mrAt->modify('+1 minute'));
+$mrFrozen = array_column($rowsOf((int) $mrNl->getId()), 'state', 'reference')['contact:' . $o['neu']] ?? null;
+check('MR6 a contact created AFTER the newsletter was scheduled: the freeze at its due time computes the list anew — he is a recipient and has his record, stored lower-cased',
+    $mrNone === null && ($mrStates()['nico@kontakt.example'] ?? null) === 'never_asked' && in_array($mrFrozen, ['pending', 'queued'], true)
+    && $nlRow((int) $mrNl->getId())['state'] === 'sending', json_encode([$mrNone, $mrFrozen, $mrStates(), $nlRow((int) $mrNl->getId())['state']]));
+
+// Changed addresses, a contact set inactive, two deleted; records with dates and interests; one that has answered.
+$mrId = static fn(string $email): int => (int) $db->fetchOne('SELECT id FROM newsletter_subscriber WHERE email = ?', [$email]);
+foreach (['same@kontakt.example', 'info@lutz.example', 'info@beta.example'] as $mrEmail) {
+    $db->insert('newsletter_subscriber_date', ['subscriber_id' => $mrId($mrEmail), 'label_key' => 'birthday', 'date_value' => '2000-01-01']);
+    $db->insert('newsletter_subscriber_interest', ['subscriber_id' => $mrId($mrEmail), 'interest_key' => 'recipes']);
+}
+$mrKept = $mrId('info@beta.example');
+$mrYes  = MarketingRecords::create()->recordConsent('carl@kontakt.example', 'Carl Christen', 'de', 'Messe', $mrDay, 'max.muster', $mrDay);
+$db->update('contact', ['email' => 'carl-neu@kontakt.example', 'last_name' => 'Christen-Neu'], ['id' => $o['carl']]);
+$db->update('contact', ['email' => 'lutz-neu@lutz.example'], ['id' => $o['lutz']]);
+$db->update('contact', ['last_name' => 'Anders'], ['id' => $o['neu']]);
+$db->update('contact', ['active' => 0], ['id' => $o['dora']]);
+$db->delete('contact', ['id' => $o['jo']]);
+$db->delete('contact', ['id' => $o['kim']]);
+MarketingRecords::create()->reconcile();
+$mrNow = $mrStates();
+check('MR7 the address changed, the contact inactive or deleted: the unanswered record of the old address goes with its dates and interests (a kept one keeps them), the new address has one; a record with an answer stays; a contact\'s changed name changes no record',
+    $mrYes && ($mrNow['carl@kontakt.example'] ?? null) === 'active' && ($mrNow['carl-neu@kontakt.example'] ?? null) === 'never_asked'
+    && array_intersect_key($mrNow, array_flip(['info@lutz.example', 'dora@kontakt.example', 'same@kontakt.example'])) === [] && ($mrNow['lutz-neu@lutz.example'] ?? null) === 'never_asked'
+    && array_map(intval(...), $db->fetchFirstColumn('SELECT subscriber_id FROM newsletter_subscriber_date')) === [$mrKept] && array_map(intval(...), $db->fetchFirstColumn('SELECT subscriber_id FROM newsletter_subscriber_interest')) === [$mrKept]
+    && $db->fetchOne("SELECT name FROM newsletter_subscriber WHERE email = 'nico@kontakt.example'") === 'Nico Neu', json_encode($mrNow));
+
+// The «no» on the suppression list wins (decision 15).
+$mrReset();
+HarnessAddresses::$give = static fn(): array => array_map($mrAddress, ['neu-nein@mr.example', 'neu-gesperrt@mr.example', 'neu-unzustellbar@mr.example', 'offen@mr.example', 'ja@mr.example', 'frueher@mr.example']);
+$mrAbo = $mrWith(['abo' => HarnessAddresses::class]);
+$mrAbo->recordConsent('ja@mr.example', 'Ja', 'de', 'Messe', $mrDay, 'max.muster', $mrDay);
+$mrAbo->recordConsent('frueher@mr.example', 'Früher', 'de', 'Messe', $mrDay, 'max.muster', $mrDay);
+$mrAbo->refuse('frueher@mr.example', 'newsletter:7', $mrDay);
+$db->insert('newsletter_subscriber', ['email' => 'weg@mr.example', 'name' => '', 'language' => '', 'state' => 'never_asked', 'consent_source' => '', 'created_at' => '2026-12-01 08:00:00', 'created_by' => 'marketing:abo', 'updated_at' => '2026-12-01 08:00:00']);
+$mrBlock('neu-nein@mr.example', 'unsubscribed', 'newsletter:9', 1);
+$mrBlock('neu-gesperrt@mr.example', 'undeliverable', 'newsletter:8', 1);
+$mrBlock('neu-unzustellbar@mr.example', 'undeliverable', 'newsletter:8', 0);
+$mrBlock('ja@mr.example', 'unsubscribed', 'backend', 1);
+$mrBlock('weg@mr.example', 'unsubscribed', 'newsletter:3', 1);
+$mrAbo->reconcile($mrDay);
+$mrBefore = $mrAll();
+[, $mrW] = $mrCost(static fn() => $mrAbo->reconcile($mrDay->modify('+1 hour')));
+check('MR8 a «no» on the suppression list is the record\'s answer: `unsubscribed` with the list\'s time — new records and an active one alike; the origin only from a row with the reason `unsubscribed`, \'\' from an `undeliverable` one with the flag; an undeliverable address without a «no» was never asked; an address nobody lists any more with a «no» is answered and stays; an earlier «no» keeps its own origin and time; the next call writes nothing',
+    $mrNo('neu-nein@mr.example') === ['unsubscribed', 'newsletter:9', '2026-12-01 08:00:00'] && $mrNo('neu-gesperrt@mr.example') === ['unsubscribed', '', '2026-12-01 08:00:00']
+    && $mrNo('neu-unzustellbar@mr.example') === ['never_asked', '', null] && $mrNo('offen@mr.example') === ['never_asked', '', null]
+    && $mrNo('ja@mr.example') === ['unsubscribed', 'backend', '2026-12-01 08:00:00'] && $mrNo('weg@mr.example') === ['unsubscribed', 'newsletter:3', '2026-12-01 08:00:00']
+    && $mrNo('frueher@mr.example') === ['unsubscribed', 'newsletter:7', '2026-12-17 12:00:00'] && $mrAll() === $mrBefore && $mrW === 0, json_encode($mrAll()[0]));
+
+// A provider that fails: nothing at all is written.
+$mrReset();
+HarnessAddresses::$give      = static fn(): array => array_map($mrAddress, ['a@mr.example', 'b@mr.example']);
+HarnessOtherAddresses::$give = static fn(): array => [$mrAddress('c@mr.example')];
+$mrBoth = ['abo' => HarnessAddresses::class, 'other' => HarnessOtherAddresses::class];
+$mrWith($mrBoth)->reconcile($mrDay);
+$mrBlock('a@mr.example', 'unsubscribed', 'backend', 1);   // the third step would have something to write
+$mrBefore = $mrAll();
+HarnessAddresses::$give      = static fn(): array => [$mrAddress('neu@mr.example')];
+HarnessOtherAddresses::$give = static function () use ($mrAddress): \Generator { yield $mrAddress('d@mr.example'); throw new \RuntimeException('Die Abos sind nicht erreichbar.'); };
+$mrThrown = caught(static fn() => $mrWith($mrBoth)->reconcile($mrDay), \RuntimeException::class);
+$mrListed = (new DraftMails(new NewsletterRenderer(MailEnvironment::fromModules(DI::getModuleManager(), $baseUrl, new HarnessImages())), DI::getUnifiedEntityManager(), exclusions: new Exclusions(DI::getUnifiedEntityManager()), records: $mrWith($mrBoth)))
+    ->listCheck($mrDraft('subscribers', NewsletterView::BASIS_OPT_IN));
+HarnessOtherAddresses::$give = static fn(): array => ['e@mr.example'];
+$mrShape = caught(static fn() => $mrWith($mrBoth)->reconcile($mrDay), \UnexpectedValueException::class);
+check('MR9 a provider that throws, also in the middle of its list, or yields something else aborts the call with NOTHING written (nothing added, no «no» taken over, nothing removed); the recipient list fails with «Empfängerliste konnte nicht berechnet werden: …» — blocking for a send',
+    $mrThrown?->getMessage() === 'Die Abos sind nicht erreichbar.' && $mrListed === [[], ['Empfängerliste konnte nicht berechnet werden: Die Abos sind nicht erreichbar.']]
+    && str_contains((string) $mrShape?->getMessage(), 'HarnessOtherAddresses yielded string') && $mrAll() === $mrBefore, json_encode([$mrThrown?->getMessage(), $mrListed, $mrStates()], JSON_UNESCAPED_UNICODE));
+
+// A provider that is missing: its records stay.
+$mrWith([])->reconcile($mrDay);
+$mrNoProvider = $mrStates();
+$mrWith(['abo' => HarnessAbsentAddresses::class])->reconcile($mrDay);
+$mrAbsent = $mrStates();
+HarnessAddresses::$give = static fn(): array => [];
+$mrWith(['abo' => HarnessAddresses::class, 'other' => HarnessAbsentAddresses::class])->reconcile($mrDay);
+check('MR10 no provider available (none declared, or the package is missing): nothing is removed, the «no» of the suppression list is still taken over; with one of two missing only the records of the one asked can go — the other\'s stay',
+    $mrNoProvider === ['a@mr.example' => 'unsubscribed', 'b@mr.example' => 'never_asked', 'c@mr.example' => 'never_asked'] && $mrAbsent === $mrNoProvider
+    && $mrStates() === ['a@mr.example' => 'unsubscribed', 'c@mr.example' => 'never_asked'], json_encode([$mrNoProvider, $mrAbsent, $mrStates()]));
+
+// Addresses equal for the database and different for PHP.
+$mrReset();
+$mrAbo = $mrWith(['abo' => HarnessAddresses::class]);
+HarnessAddresses::$give = static fn(): array => array_map($mrAddress, ['jose@mr.example', 'josé@mr.example', ' JOSE@MR.example ', 'müller@mr.example', 'straße@mr.example', 'strasse@mr.example'], ['Erster', 'Zweiter', 'Dritter', '', '', '']);
+$mrAbo->reconcile($mrDay);
+$mrTwins  = $db->fetchAllKeyValue('SELECT email, name FROM newsletter_subscriber ORDER BY id');
+$mrBefore = $mrAll();
+[, $mrW]  = $mrCost(static fn() => $mrAbo->reconcile($mrDay->modify('+1 hour')));
+HarnessAddresses::$give = static fn(): array => array_map($mrAddress, ['José@mr.example', 'muller@mr.example', 'strasse@mr.example']);
+[, $mrW2] = $mrCost(static fn() => $mrAbo->reconcile($mrDay->modify('+2 hours')));
+$mrSame   = $mrAll() === $mrBefore;
+$mrBlock('josè@mr.example', 'unsubscribed', 'backend', 1);
+$mrAbo->reconcile($mrDay);
+check('MR11 addresses that differ only by case, an accent or ß / ss are ONE address for the database: one record named by the first one listed, no error; the next call writes nothing; an address that gains an accent keeps its record (not removed, not made again); a «no» reaches it under either spelling',
+    count($mrTwins) === 3 && ($mrTwins['jose@mr.example'] ?? null) === 'Erster' && isset($mrTwins['müller@mr.example']) && $mrW === 0 && $mrW2 === 0 && $mrSame && $mrNo('jose@mr.example')[0] === 'unsubscribed',
+    json_encode([$mrTwins, $mrW, $mrW2, $mrSame, $mrStates()], JSON_UNESCAPED_UNICODE));
+
+// Someone writes between the reading and the writing.
+$mrReset();
+HarnessAddresses::$give = static fn(): array => array_map($mrAddress, ['bleibt@mr.example', 'geht@mr.example', 'sagt-ja@mr.example', 'sagt-nein@mr.example']);
+$mrAbo->reconcile($mrDay);
+$mrInsert = static fn(string $email, string $name, string $state, string $actor) => $db->insert('newsletter_subscriber', ['email' => $email, 'name' => $name, 'language' => 'de', 'state' => $state,
+    'consent_source' => '', 'created_at' => '2026-12-17 12:00:00', 'created_by' => $actor, 'updated_at' => '2026-12-17 12:00:00']);
+HarnessAddresses::$give = static function () use ($mrAddress, $db, $mrBlock, $mrInsert): \Generator {
+    yield $mrAddress('bleibt@mr.example');
+    $mrInsert('eben@mr.example', 'Eben Angemeldet', 'active', 'max.muster');
+    $mrInsert('fremd@mr.example', '', 'never_asked', 'marketing:abo');
+    $db->executeStatement("UPDATE newsletter_subscriber SET state = 'active' WHERE email = 'sagt-ja@mr.example'");
+    $db->executeStatement("UPDATE newsletter_subscriber SET state = 'unsubscribed', refused_source = 'newsletter:5' WHERE email = 'sagt-nein@mr.example'");
+    $mrBlock('eben-nein@mr.example', 'unsubscribed', 'newsletter:6', 1);
+    yield $mrAddress('eben@mr.example', 'Aus dem Kontakt');
+    yield $mrAddress('eben-nein@mr.example');
+};
+$mrAbo->reconcile($mrDay);
+check('MR12 written by someone else between the reading and the writing: a yes given meanwhile on a listed address stays as it is (no duplicate, no error); an answer given meanwhile keeps the record that would have gone; a «no» that arrived meanwhile is taken over in the same call; a record another call created meanwhile is not taken for one nobody lists',
+    $mrStates() === ['bleibt@mr.example' => 'never_asked', 'eben-nein@mr.example' => 'unsubscribed', 'eben@mr.example' => 'active', 'fremd@mr.example' => 'never_asked', 'sagt-ja@mr.example' => 'active', 'sagt-nein@mr.example' => 'unsubscribed']
+    && $db->fetchOne("SELECT name FROM newsletter_subscriber WHERE email = 'eben@mr.example'") === 'Eben Angemeldet' && $mrNo('sagt-nein@mr.example')[1] === 'newsletter:5', json_encode($mrStates()));
+
+// Inside a unit of work of the caller, and with a changed entity around.
+$mrReset();
+HarnessAddresses::$give = static fn(): array => [$mrAddress('x@mr.example')];
+$mrNew = static fn(): MarketingRecords => $mrWith(['abo' => HarnessAddresses::class]);
+$mrRun = static fn(callable $work) => DI::getUnifiedEntityManager()->getTransaction(NewsletterSubscriber::class)->run($work);
+$mrRolled = caught(static fn() => $mrRun(static function () use ($mrNew, $mrDay): void {
+    $mrNew()->reconcile($mrDay);
+    throw new \DomainException('abgebrochen');
+}), \DomainException::class);
+$mrAfterRollback = $mrStates();
+$mrRefused = caught(static fn() => $mrRun(static function () use ($mrNew, $mrRun, $mrDay): void {
+    try { $mrRun(static fn() => throw new \DomainException('innen')); } catch (\DomainException) {}
+    $mrNew()->reconcile($mrDay);
+}), \LogicException::class);
+$mrAfterRefusal = $mrStates();
+$mrRun(static function () use ($mrNew, $mrDay): void { $mrNew()->reconcile($mrDay); $mrNew()->reconcile($mrDay); });
+$mrDirty = $mkNl('Unverändert', 'subscribers', NewsletterView::BASIS_OPT_IN, []);
+$mrDirty->setContent('Noch nicht gespeichert', '', [], 'max.muster', $mrDay);
+HarnessAddresses::$give = static fn(): array => array_map($mrAddress, ['x@mr.example', 'y@mr.example']);
+$mrNew()->reconcile($mrDay);
+check('MR13 inside the caller\'s unit of work the writes belong to it: rolled back with it, committed with it (two calls in one = one record); in one already marked rollback-only it refuses with nothing written; a list never saves an entity that was changed and not saved',
+    $mrRolled !== null && $mrAfterRollback === [] && str_contains((string) $mrRefused?->getMessage(), 'rollback-only') && $mrAfterRefusal === []
+    && $mrStates() === ['x@mr.example' => 'never_asked', 'y@mr.example' => 'never_asked'] && $nlRow((int) $mrDirty->getId())['subject'] === 'Woche 51 für {name}',
+    json_encode([$mrAfterRollback, $mrRefused?->getMessage(), $mrAfterRefusal, $mrStates(), $nlRow((int) $mrDirty->getId())['subject']], JSON_UNESCAPED_UNICODE));
+$wireDi();
+
+$mrReset();
+HarnessAddresses::$give = static fn(): array => [$mrAddress(''), $mrAddress('   '), $mrAddress(str_repeat('a', 250) . '@mr.example'),
+    new MarketingAddress('lang@mr.example', str_repeat('ä', 300), str_repeat('V', 300), 'de-CH-x', str_repeat('B', 300))];
+$mrNew()->reconcile($mrDay);
+check('MR14 what a project\'s provider gets wrong: an empty address and one over 254 characters are left out, values longer than their column are cut',
+    $mrRows() === [['lang@mr.example', str_repeat('ä', 190), str_repeat('V', 190), 'de-CH', str_repeat('B', 120), 'never_asked', 'marketing:abo']], json_encode($mrRows(), JSON_UNESCAPED_UNICODE));
+
+// Real concurrent processes, each with its own connection.
+$write('marketing-worker.php', <<<'PHP'
+<?php
+// argv: installation, repository, start time, what (reconcile | refuse | consent), how often
+[, $base, $root, $start, $what, $n] = $argv;
+define('ABS_BASE_PATH', $base);
+define('DEBUG', false);
+require $root . '/vendor/autoload.php';
+require_once $root . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
+spl_autoload_register(static function (string $class) use ($root): void {
+    $prefix = 'Z77\\Module\\Newsletter\\';
+    if (str_starts_with($class, $prefix) && is_file($file = $root . '/packages/module-newsletter/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php')) { require $file; }
+});
+use Z77\Core\DI;
+DI::getInstance(true)
+    ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
+    ->set('FileFinder', fn($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
+    ->set('ConfigManager', fn($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
+    ->set('ModuleManager', fn($c) => new \Z77\Core\Services\ModuleManager($c->get('ConfigManager')), true)
+    ->set('I18n', fn($c) => new \Z77\Core\Services\I18n($c->get('ConfigManager')), true)
+    ->set('DataSourceResolver', fn() => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File', 'doctrine' => 'Doctrine']), true)
+    ->set('UnifiedEntityManager', fn($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true);
+DI::getCacheManager()->setCacheDir($base . '/var/cache-worker-' . getmypid());
+try {
+    $records = \Z77\Module\Newsletter\Marketing\MarketingRecords::create();
+    $records->answer('warm@mr.example');
+    if (microtime(true) > (float) $start) { echo 'late '; }
+    while (microtime(true) < (float) $start) { usleep(500); }
+    $now = new DateTimeImmutable('2026-12-17 13:00:00');
+    for ($i = 0; $i < (int) $n; $i++) {
+        match ($what) {
+            'reconcile' => $records->reconcile($now),
+            'refuse'    => $records->refuse("k{$i}@mr.example", 'newsletter:1', $now),
+            'consent'   => $records->recordConsent('k' . (100 + $i) . '@mr.example', 'Ja', 'de', 'Messe', $now, 'max.muster', $now),
+        };
+    }
+    echo 'ok';
+} catch (\Throwable $e) {
+    echo $what . ': ' . $e->getMessage();
+}
+PHP);
+/** Starts every [what, how often] at the same moment, $during runs meanwhile; what each one said. */
+$mrRace = static function (array $jobs, ?callable $during = null) use ($base, $root): array {
+    $start = microtime(true) + 4.0;
+    $procs = $pipes = [];
+    foreach ($jobs as $i => [$what, $n]) {
+        $procs[$i] = proc_open([PHP_BINARY, $base . '/marketing-worker.php', $base, $root, (string) $start, $what, (string) $n], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes[$i]);
+    }
+    if ($during !== null) {
+        while (microtime(true) < $start) { usleep(1000); }
+        $during();
+    }
+    $said = [];
+    foreach ($procs as $i => $proc) {
+        $said[] = trim((string) stream_get_contents($pipes[$i][1]));
+        proc_close($proc);
+    }
+    return $said;
+};
+/** The workers without an error; `late` = one started after the common moment (a slow machine), no fault of the code. */
+$mrCalm = static fn(array $said): bool => array_filter($said, static fn(string $s): bool => !in_array($s, ['ok', 'late ok'], true)) === [];
+$mrBulk = static function (int $count, string $prefix) use ($db): void {
+    foreach (array_chunk(range(0, $count - 1), 500) as $chunk) {
+        $db->executeStatement('INSERT INTO contact (kind, company, first_name, last_name, language, email, phone, active, newsletter_consent_source) VALUES '
+            . implode(', ', array_map(static fn(int $i): string => "('person', '', 'Vorname{$i}', 'Name{$i}', 'de', '{$prefix}{$i}@mr.example', '', 1, '')", $chunk)));
+    }
+};
+$mrReset();
+$mrContacts([]);
+$mrBulk(300, 'k');
+$mrSaid  = $mrRace(array_fill(0, 6, ['reconcile', 1]));
+$mrRaced = $db->fetchAssociative("SELECT COUNT(*) AS n, SUM(state = 'never_asked') AS open FROM newsletter_subscriber");
+check('MR15 six processes reconcile the same 300 new contacts at the same moment: every one ends without an error, 300 records, none twice',
+    $mrCalm($mrSaid) && array_map(intval(...), $mrRaced) === ['n' => 300, 'open' => 300], json_encode([$mrSaid, $mrRaced]));
+$mrRounds = [];
+for ($mrRound = 0; $mrRound < 3; $mrRound++) {
+    $mrReset();
+    $mrSaid = $mrRace([['reconcile', 25], ['reconcile', 25], ['reconcile', 25], ['refuse', 100], ['consent', 100]], static function () use ($db): void {
+        // Contacts leave and come back while the lists are computed.
+        for ($r = 0; $r < 10; $r++) {
+            $db->executeStatement("UPDATE contact SET active = 0 WHERE email LIKE 'k2__@mr.example'");
+            usleep(20000);
+            $db->executeStatement("UPDATE contact SET active = 1 WHERE email LIKE 'k2__@mr.example'");
+            usleep(20000);
+        }
+    });
+    MarketingRecords::create()->reconcile();
+    $mrWrong = $db->fetchAllKeyValue("SELECT email, state FROM newsletter_subscriber WHERE state <> CASE WHEN CAST(SUBSTRING(email, 2) AS UNSIGNED) < 100 THEN 'unsubscribed' WHEN CAST(SUBSTRING(email, 2) AS UNSIGNED) < 200 THEN 'active' ELSE 'never_asked' END");
+    $mrRounds[] = $mrCalm($mrSaid) && $mrWrong === [] && (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_subscriber') === 300
+        && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_subscriber WHERE refused_source = 'newsletter:1'") === 100 ? 'ok' : [$mrSaid, array_slice($mrWrong, 0, 5)];
+}
+check('MR16 three processes computing lists while one takes 100 unsubscribes, one records 100 consents and 100 contacts go inactive and come back, three rounds: no deadlock (one writer at a time: MarketingRecords::exclusively()), no error; afterwards every address has its record once and every answer is the person\'s',
+    $mrRounds === ['ok', 'ok', 'ok'], json_encode($mrRounds));
+
+$mrName = "CONCAT('z77-newsletter-records-', MD5(DATABASE()))";
+$mrFree = (int) $db->fetchOne("SELECT IS_FREE_LOCK({$mrName})");
+$db->fetchOne("SELECT GET_LOCK({$mrName}, 0)");
+$mrFrom = microtime(true);
+$mrDone = MarketingRecords::create()->refuse('k250@mr.example', 'newsletter:2');
+$mrTook = microtime(true) - $mrFrom;
+$db->fetchOne("SELECT RELEASE_LOCK({$mrName})");
+check('MR16a the writers\' lock is free after the work; held by someone for longer than 10 seconds it stops nobody — an unsubscribe waits that long and is then written',
+    $mrFree === 1 && $mrDone && $mrTook >= 9.5 && $mrTook < 20 && $mrNo('k250@mr.example')[0] === 'unsubscribed', json_encode([$mrFree, $mrDone, $mrTook]));
+
+// The cost (the plan's measurement): 2000 contacts, half of them with a main address; then 10 000.
+$mrCosts = [];
+foreach ([2000, 10000] as $mrCount) {
+    $mrReset();
+    $db->executeStatement("DELETE ca FROM contact_address ca JOIN contact c ON c.id = ca.contact_id WHERE c.email LIKE '%@mr.example'");
+    $db->executeStatement("DELETE FROM address WHERE email LIKE '%@mr.example'");
+    $db->executeStatement("DELETE FROM contact WHERE email LIKE '%@mr.example'");
+    $mrBulk($mrCount, 'm');
+    $db->executeStatement("INSERT INTO address (salutation, title, first_name, name, address_row, street, house_no, zip, city, country, email, phone, letter_salutation)"
+        . " SELECT 'Frau', '', first_name, last_name, '', '', '', '', '', 'CH', email, '', '' FROM contact WHERE email LIKE 'm%@mr.example' AND id % 2 = 0");
+    $db->executeStatement("INSERT INTO contact_address (type_code, title, contact_id, address_id) SELECT 'main', '', c.id, a.id FROM contact c CROSS JOIN address a WHERE c.id % 2 = 0 AND c.email LIKE 'm%@mr.example' AND a.email LIKE 'm%@mr.example' AND a.email = c.email");
+    $wireDi();
+    $mrRecords = MarketingRecords::create();
+    $mrRecords->answer('warm@mr.example');
+    $mrCall  = static fn(): array => $mrCost(static fn() => $mrRecords->reconcile());
+    $mrCosts[$mrCount] = ['the first call' => $mrCall(), 'nothing changed' => min([$mrCall(), $mrCall(), $mrCall()]), 'records' => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_subscriber')];
+    $db->executeStatement("UPDATE contact SET email = 'anders@mr.example' WHERE email = 'm1@mr.example'");
+    $db->executeStatement("UPDATE address SET email = 'anders@mr.example' WHERE email = 'm1@mr.example'");
+    $mrCosts[$mrCount]['one address changed'] = $mrCall();
+    foreach (['the first call', 'nothing changed', 'one address changed'] as $mrWhat) {
+        printf("       measured: %d contacts, %s — %d statements (%d writing), %.1f ms\n", $mrCount, $mrWhat, ...$mrCosts[$mrCount][$mrWhat]);
+    }
+}
+$mrSent = static fn(int $count, string $what): array => array_slice($mrCosts[$count][$what], 0, 2);
+check('MR17 the cost with 2000 contacts: 4 statements when nothing changed (10 000: 4), 14 for the first call (4 comparisons and 4 INSERTs of 500 rows), 9 when one address changed — never one per contact',
+    $mrCosts[2000]['records'] === 2000 && $mrSent(2000, 'the first call') === [14, 4] && $mrSent(2000, 'nothing changed') === [4, 0] && $mrSent(2000, 'one address changed') === [9, 2]
+    && $mrCosts[10000]['records'] === 10000 && $mrSent(10000, 'nothing changed') === [4, 0], json_encode($mrCosts));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

@@ -1,7 +1,7 @@
 # Newsletter — the marketing record as the only recipient — build plan
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
-(approved) and reviewed against the code the same day. **Stages 1 and 2 are built (2026-12-17),
+(approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
 group `mail` green;** nothing else is built.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
@@ -128,6 +128,24 @@ the recommendation is built. Q11 is open.
   owner's lawyer; the framework does not block it (ADR-062 R4).* Blocks the first real request
   mail, not the build.
 
+**Boards 1–3 approved 2026-12-17** («Marketing-Datensatz · 1–3» on the developer canvas), with four
+answers, all as drawn:
+
+- **B1** — a yes for a «nie gefragt» record is recorded on it: «Einwilligung erfassen …» in the ⋮ and
+  in its window, a window of its own that asks «Herkunft» and «Zeitpunkt» only (stage 5).
+- **B2** — a «nie gefragt» record has no «Löschen …»: it would come back at once (stage 5).
+- **B3** — the column «Hinweis» of the recipient list is searchable (stage 6).
+- **B4** — after a changed e-mail address the contact does not show that the yes stayed on the old
+  one; the help says it (stage 7).
+
+Consequences for the build, from drawing them: the words are «Werbung» (ja / nein / nie gefragt),
+«Herkunft», «Zeitpunkt» on every screen; the e-mail of a record is text, not a field; a name left
+empty when a yes is recorded must not blank the name the record has (stage 5); sent newsletters of
+the removed sources keep the labels «Kontakte» / «Members», and a copy of one starts on
+«Marketing-Datensätze» with «Werbung mit Einwilligung» (stage 6); the contact's section works like
+the address card — `data-window-open`, the answer `replaceRow()` and `close-window` — so typed input
+in the contact dialog stays (stage 7).
+
 Settled in ADR-063 without the owner (technical; he may overrule): table and entity keep their
 names, the answer is `state` with a third value, child tables, records by reconciliation inside
 the list computation, an unanswered record goes with its address, an own token purpose, the
@@ -168,11 +186,11 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 |---|---|---|
 | 1 | The answer: third state, one writer of the «no» | **built 2026-12-17, tests green** |
 | 2 | The project's fields: periodicity, dates, interests | **built 2026-12-17, tests green** |
-| 3 | Every contact has a record | nothing — buildable now |
+| 3 | Every contact has a record | **built 2026-12-17, tests green** |
 | 4 | The person's page `/werbung/<token>` | owner's look at the page |
-| 5 | Screen «Marketing-Datensätze» | board 1 |
-| 6 | The gate, two Arten, one list; the contact's switch leaves | board 2 |
-| 7 | Contact dialog, section «Marketing» | board 3 |
+| 5 | Screen «Marketing-Datensätze» | nothing — board 1 approved |
+| 6 | The gate, two Arten, one list; the contact's switch leaves | the consuming project informed before the deploy |
+| 7 | Contact dialog, section «Marketing» | nothing — board 3 approved |
 | 8 | Docs and release | stages 1–7 |
 
 ### Stage 1 — the answer: third state, one writer of the «no»
@@ -182,8 +200,8 @@ the text below:
 
 - The back-fill takes the origin only from a suppression row whose `reason` is `unsubscribed`. An
   `undeliverable` row carries the origin of «Adresse sperren» (`widenToUndeliverable()` overwrites
-  it), not of the «no»; those records keep `refused_source` `''` = not recorded. Stage 3 (steps 2
-  and 4 of `reconcile()`) meets the same rows — to be decided there.
+  it), not of the «no»; those records keep `refused_source` `''` = not recorded. Stage 3
+  (`reconcile()`) takes the same rule.
 - `answer()` asks the suppression list through a new
   `NewsletterSuppressionRepository::holdsRefusal()`. An address without a record answers null,
   whatever the suppression list says.
@@ -294,11 +312,68 @@ Storage and service only; no screen. Safe alone: nothing reads the fields yet.
 
 ### Stage 3 — every contact has a record
 
+**Built 2026-12-17** — group `mail` green (module-newsletter 409/0, module-newsletter-subscribers
+94/0). `Version20261217180000`. The text below is the plan, corrected in two points (the origin of
+a «no» taken over; `first_name` moved here from stage 6). Settled while building:
+
+- **Order: insert, take over the «no», delete** (the plan deleted before). An unanswered record
+  whose address has a «no» on the list is answered, so it is never deleted. A new address with a
+  «no» is inserted `never_asked` and set by the next statement of the same call — one place for
+  the rule.
+- **Deleted is only a record a provider asked in THIS call had created** (`created_by`
+  `marketing:<key>`). With two providers of which one is missing, the missing one's records stay.
+- **The records are read before the providers are asked**, so a record another process creates
+  meanwhile is never taken for one that nobody lists.
+- **No unit of work.** A list is also computed in a GET; `run()` would write every entity the
+  request has changed and not saved (DOCTRINE-TX-007). Each step is one statement that checks its
+  condition again, and the next call finishes what a broken one left. Inside a caller's unit of
+  work the steps belong to it.
+- **One writer at a time.** The check with real processes (MR16) found deadlocks: a reconciliation
+  inserting many addresses against one consent recorded in the same milliseconds — with two causes
+  found one after the other: a DELETE by id that walked the index of `state` (the e-mail index is
+  forced now), and a second one whose exact lock cycle was not determined (the test user may not
+  read the server's deadlock report). There is no automatic retry (ADR-039 decision 10), so
+  `MarketingRecords::exclusively()` queues the writers of yes, no and reconciliation behind a named
+  database lock (`GET_LOCK`, per schema): after it 30 of 30 rounds clean, before 27 of 30. A
+  reconciliation takes it only when it has something to write; the import holds it for its whole
+  unit of work; not free within 10 s → the work goes on without it (it only prevents deadlocks, the
+  statements check themselves).
+- **The database decides whether two addresses are one** (§7): what PHP does not find is compared
+  once more in SQL. No endless insert, no delete and insert in turns for `é` / `e`. The built-in
+  provider cannot list such an address (`SubscriberImport::isEmail()` refuses it), a project's can.
+- **`recordConsent()` returns bool** (the plan: void): false = the address has an answer already. «+
+  Abonnent» refuses then with its reason, the import rolls back and shows the new preview. On a
+  `never_asked` record it takes the name, language and Briefanrede given, also empty ones, so the
+  screen shows what the operator typed; `first_name` and `created_by` stay. Stage 5 decides
+  whether its window should keep the contact's name instead.
+- **`ContactSource` reads a contact through `ContactAddresses::of()`** — one computation of address,
+  name, `{vorname}` and Briefanrede for the list and the record.
+- A greeting over 120 characters is stored as `''`. Values of a project's provider that are too long
+  are cut; an address that is empty or over 254 characters is left out.
+- **Visible in one case only:** an `active` subscriber whose address carries a «no» on the suppression
+  list alone (old or foreign data; every «no» since stage 1 writes both) becomes `unsubscribed` and
+  leaves «Abonnenten» at the first list. It got no advertising before either.
+
+**Measured** (harness MR17, the maintainer's machine, MariaDB on the same host; half of the contacts
+with a main address):
+
+| Contacts | First call | Nothing changed | One address changed |
+|---|---|---|---|
+| 2 000 | 14 statements, 80 to 100 ms | 4 statements (reads only), about 12 ms | 9 statements, about 15 ms |
+| 10 000 | 46 statements, 210 to 280 ms | 4 statements (reads only), about 65 ms | 9 statements, about 72 ms |
+
+Below the 100 ms of §7 for every usual call, so it runs at every list, not once per request. Only the
+first call reaches or passes it, and that comes once per installation.
+
 Invisible on the screens (the list shows `active` rows only) and in what is sent
 (`SubscriberSource` reads `active` rows only).
 
+- **Migration** (expand-only; Q2): `ALTER TABLE newsletter_subscriber ADD first_name VARCHAR(190)
+  DEFAULT '' NOT NULL`, property `firstName` with getter. Records are created from contacts here,
+  so the first name is filled here (as `ContactSource` computes `{vorname}`); nothing reads it
+  before stage 6. `name` stays the full name.
 - **New in `src/Marketing/`:**
-  - `MarketingAddress` — value object: `email`, `name = ''`, `language = ''`,
+  - `MarketingAddress` — value object: `email`, `name = ''`, `firstName = ''`, `language = ''`,
     `letterSalutation = ''`.
   - `AddressProvider` — `addresses(): iterable<MarketingAddress>`.
   - `MarketingProviders` — the registry `marketingAddresses` (key ⇒ class, through
@@ -319,19 +394,20 @@ Invisible on the screens (the list shows `active` rows only) and in what is sent
      `never_asked`, `consent_source` `''`, `consent_at` NULL, `created_by` `marketing:<provider
      key>`. An address whose suppression row carries a «no» (`reason` `unsubscribed` or the flag)
      is inserted as `unsubscribed` with `unsubscribed_at` = the row's `created_at` and
-     `refused_source` = its `origin`.
+     `refused_source` = its `origin` when its `reason` is `unsubscribed`, else `''` (the origin of
+     an `undeliverable` row is the blocking's — as the back-fill of stage 1).
   3. Delete the `never_asked` records whose address no provider listed (`DELETE … WHERE id IN (…)
      AND state = 'never_asked'`, then their child rows) — skipped when no provider is available.
   4. Align: one `UPDATE newsletter_subscriber s JOIN newsletter_suppression p ON p.email =
-     s.email` setting `state` `unsubscribed`, `unsubscribed_at`, `refused_source` where the list
-     carries a «no» and `s.state <> 'unsubscribed'`.
+     s.email` setting `state` `unsubscribed`, `unsubscribed_at`, `refused_source` (the rule of step
+     2) where the list carries a «no» and `s.state <> 'unsubscribed'`.
 - **The guarantee (decision 6):** `Mail\LiveList` gets an optional third constructor argument
   `?MarketingRecords`; `candidates()` calls `reconcile()` before it asks the source;
   `DraftMails` passes it. A harness that builds a `LiveList` without a database passes none.
 - **The two inserts learn the third state** (otherwise the stage is not deployable alone):
   `MarketingRecords::recordConsent(string $email, string $name, string $language, string
   $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string
-  $letterSalutation = ''): void` — inserts an `active` row, or turns the `never_asked` row of that
+  $letterSalutation = ''): bool` — inserts an `active` row, or turns the `never_asked` row of that
   address into `active` with that origin and time (one statement); never touches an
   `unsubscribed` or `active` row. `SubscriberList::add()` and `SubscriberImport` (check: a
   `never_asked` address counts as «new»; apply) write through it. Their refusals are unchanged.
@@ -406,7 +482,7 @@ would), a no is today's unsubscribe.
   board). Docs: `security.md` needs no new exception (the same pair); the newsletter.md pending
   item «Sign-up button `/anmelden/<token>`» is closed as replaced.
 
-### Stage 5 — screen «Marketing-Datensätze» — waits for board 1
+### Stage 5 — screen «Marketing-Datensätze» 
 
 - **Board 1** on the developer canvas, checked against `backend-screen.md` and the board
   `NewsletterAbonnenten` before the owner sees it: the name of the menu entry and the screen, the
@@ -425,7 +501,7 @@ would), a no is today's unsubscribe.
 - **Manual check (deploy):** the list with each filter; a record's window; a contact's record is
   there as «nie gefragt».
 
-### Stage 6 — the gate, two Arten, one list; the contact's switch leaves — waits for board 2
+### Stage 6 — the gate, two Arten, one list; the contact's switch leaves 
 
 The behaviour change. One commit across module-newsletter and module-contact so that no screen
 shows a consent nobody reads.
@@ -445,8 +521,8 @@ shows a consent nobody reads.
   `customer`; `NewsletterListing::BASIS_LABELS` keeps the label for history.
 - **One list:** `Source\SubscriberSource` — label «Marketing-Datensätze», every record (new
   `NewsletterSubscriberRepository::allRows()`), reference `''`, `kind()` marketing, values
-  `briefanrede` (and `vorname` per Q2: migration `first_name VARCHAR(190) DEFAULT '' NOT NULL`,
-  `MarketingAddress::$firstName`, the import's «Vorname», the record's window); filters «Rolle»
+  `briefanrede` and `vorname` (Q2: the column `first_name` exists and is filled since stage 3; here
+  the placeholder, the import's «Vorname», the record's window); filters «Rolle»
   / «Gruppe» per Q1 (`ChecksParameters`, the rule «a deleted group is refused», the selection
   logic moved from `ContactSource` into `ContactAddresses`); Q6 as decided.
   `Source\ContactSource`, `Source\MemberSource` and their `newsletterSources` entries are
@@ -486,7 +562,7 @@ shows a consent nobody reads.
   a notice and an advertising newsletter to the same list with the reasons in the live list; an
   old draft of «Kontakte»; the contact dialog without the switch.
 
-### Stage 7 — contact dialog, section «Marketing» — waits for board 3
+### Stage 7 — contact dialog, section «Marketing» 
 
 - **Board 3:** what the section shows (address, answer with origin and time), the link into the
   record's window, a contact without e-mail, two contacts with one record, a changed address
@@ -520,20 +596,16 @@ shows a consent nobody reads.
   an answer with a changed address (Q7).
 - Renaming the table or the entity.
 
-## 7. Check at build (not verified by running)
+## 7. Check at build
 
-- **Cost of `reconcile()`** with several thousand contacts: two contact queries (as
-  `ContactSource` today), one look-up per 1 000 addresses, one read of the `never_asked` rows,
-  one alignment statement; writes only for changes. Measure in stage 3 with 2 000 and 10 000
-  contacts; if one call costs more than about 100 ms, run it once per request, not per list.
-- **The first reconciliation** on an installation with many contacts inserts all rows inside the
-  first list computation — chunked inserts; measure.
-- **Collation:** `utf8mb4_unicode_ci` treats `é` and `e` as equal, PHP's lower-casing does not.
-  Two addresses that differ only so share one row for the database and are two keys in PHP — the
-  second would be inserted (a no-op) at every call. Decide in stage 3 whether to key by the
-  database's answer; a difference in case only is covered.
-- **Two processes reconciling at once**, and a reconciliation meeting a person's click: the
-  unique index and the conditional statements must make every loser a no-op, never an error.
+- **Cost of `reconcile()`**, the first call, the collation and concurrent processes — answered in
+  stage 3: measured there, harness checks MR11 (accents), MR12, MR15 to MR16a (writes in between,
+  real processes).
+- **Open: the cost on the installation's host.** The numbers of stage 3 are the maintainer's
+  machine; a shared host is slower. Above about 100 ms per call → once per request, not per list.
+
+Not verified by running:
+
 - The retention job and the frozen recipient rows are not touched by any stage.
 - Templates (`is_template = 1`) are assumed to be rows in state `draft` — verify before writing
   the stage 6 migration.

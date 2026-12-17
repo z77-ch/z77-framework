@@ -17,12 +17,15 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
  * The marketing records (ADR-063): one row of `newsletter_subscriber` per e-mail address holds the
- * person's answer to advertising. This is the one writer of the «no» and the one reader of the
+ * person's answer to advertising. This is the one writer and the one reader of the
  * answer; no session, no request, no current user.
  *
  *   - {@see refuse()} — a «no» from the unsubscribe link
  *     ({@see \Z77\Module\Newsletter\Unsubscribe\Unsubscriptions}) and from «Abmelden …» in the
  *     backend ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList});
+ *   - {@see recordConsent()} — a yes the OPERATOR records («+ Abonnent», the import), never over a «no»;
+ *   - {@see reconcile()} — who has a record: every address a provider lists ({@see MarketingProviders},
+ *     built in: the active contacts), before every recipient list;
  *   - {@see answer()} — the answer in one word. The suppression list keeps a «no» as well (it
  *     outlives a deleted record), so a «no» in EITHER store is a «no» (decision 15);
  *   - {@see fields()} / {@see setFields()} — the project's fields of a record: periodicity, dates,
@@ -37,10 +40,17 @@ final class MarketingRecords
     public const NO          = 'no';
     public const NEVER_ASKED = 'never_asked';
 
+    /** `created_by` of a record a provider's address created: this and the provider's key. */
+    public const CREATED_BY = 'marketing:';
+
+    /** Whether {@see exclusively()} runs now. */
+    private bool $exclusive = false;
+
     public function __construct(
         private UnifiedEntityManager $em,
         private QueuedMails $queued,
         private ?MarketingLists $lists = null,
+        private ?MarketingProviders $providers = null,
     ) {
     }
 
@@ -66,15 +76,121 @@ final class MarketingRecords
     public function refuse(string $email, string $origin, ?\DateTimeImmutable $now = null): bool
     {
         $now   ??= new \DateTimeImmutable();
-        $changed = (bool) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $now): bool {
+        $changed = $this->exclusively(fn(): bool => (bool) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $now): bool {
             $added = $this->suppressions()->addUnsubscribed($email, $origin, $now);
             $left  = $this->subscribers()->refuse($email, $origin, $now);
 
             return $added || $left;
-        });
+        }));
         $this->queued->withdraw($email, RecipientSource::MARKETING, QueuedMails::UNSUBSCRIBED);
 
         return $changed;
+    }
+
+    /**
+     * A yes the operator records, with its origin and time (owner Q3: required, the caller checks).
+     * The address gets an `active` record, or its `never_asked` record becomes one and takes the name,
+     * language and Briefanrede given. An `active` or `unsubscribed` record is never touched, nor is
+     * the suppression list — the caller refuses such an address with the reason before.
+     *
+     * @return bool whether the yes was recorded; false = the address has an answer already
+     */
+    public function recordConsent(string $email, string $name, string $language, string $consentSource, \DateTimeImmutable $consentAt, string $actor, \DateTimeImmutable $now, string $letterSalutation = ''): bool
+    {
+        return $this->exclusively(fn(): bool => $this->subscribers()->recordConsent($email, $name, $language, $letterSalutation, $consentSource, $consentAt, $actor, $now));
+    }
+
+    /**
+     * Runs the work while no other process writes yes, no or a reconciliation ({@see NewsletterSubscriberRepository::lockWriters()}).
+     * A unit of work that records several answers takes it around the WHOLE unit: its rows stay locked
+     * until the commit ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberImport::apply()}).
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public function exclusively(callable $work): mixed
+    {
+        if ($this->exclusive) {
+            return $work();
+        }
+        $locked          = $this->subscribers()->lockWriters();
+        $this->exclusive = true;   // also when the lock was not free: waited once, not once per answer
+        try {
+            return $work();
+        } finally {
+            $this->exclusive = false;
+            if ($locked) {
+                $this->subscribers()->unlockWriters();
+            }
+        }
+    }
+
+    /**
+     * Every address a provider lists has a record (ADR-063 decisions 5–8 and 15). Called by the one
+     * computation of a recipient list ({@see \Z77\Module\Newsletter\Mail\LiveList::candidates()}), so
+     * also in a GET; when nothing changed it only reads.
+     *
+     *   1. every provider is asked to the end BEFORE the first write — one that throws aborts the call;
+     *   2. an address without a record gets one, `never_asked`, with the provider's name, first name,
+     *      language and Briefanrede;
+     *   3. a record whose address carries a «no» on the suppression list becomes `unsubscribed`, also
+     *      one of step 2;
+     *   4. a `never_asked` record whose address no provider lists any more goes, with its dates and
+     *      interests — only one a provider asked in this call had created: the records of a package that
+     *      is missing at the moment stay.
+     *
+     * A record with an answer is never deleted, and only step 3 changes one. No unit of work: each
+     * step is right on its own, and the next call finishes what a broken one left. Inside an open
+     * unit of work the steps belong to it.
+     *
+     * @throws \Throwable whatever a provider throws, a broken registry, a failed statement
+     */
+    public function reconcile(?\DateTimeImmutable $now = null): void
+    {
+        $now ??= new \DateTimeImmutable();
+        // Read here, not in create(): a broken registry of the project must not stop an unsubscribe.
+        $providers = ($this->providers ??= MarketingProviders::fromModules(DI::getModuleManager()))->all();
+        $records   = $this->subscribers();
+        // The records BEFORE the addresses: one that another process creates meanwhile is not in this
+        // list and so never looks like a record nobody lists.
+        $known    = $providers === [] ? [] : $records->overview();
+        $listed   = self::listed($providers);
+        $missing  = array_diff_key($listed, $known);
+        $creators = array_map(static fn(string $key): string => self::CREATED_BY . $key, array_keys($providers));
+        $gone     = array_filter(array_diff_key($known, $listed), static fn(array $record): bool => $record['state'] === NewsletterSubscriber::STATE_NEVER_ASKED && in_array($record['createdBy'], $creators, true));
+        if ($missing === [] && $gone === [] && !$records->hasRefusalsToAdopt()) {
+            return;
+        }
+        $this->exclusively(static function () use ($records, $missing, $gone, $now): void {
+            // An address new to PHP may have a record for the database (an accent): that one is held too.
+            $held = array_flip($records->addUnanswered($missing, $now));
+            $records->adoptRefusals($now);
+            $records->removeUnanswered(array_map(strval(...), array_keys(array_filter($gone, static fn(array $record): bool => !isset($held[$record['id']])))));
+        });
+    }
+
+    /**
+     * @param array<string, AddressProvider> $providers
+     * @return array<string, array{address: MarketingAddress, createdBy: string}> lower-cased e-mail => the first
+     *         one listed; an address the column cannot hold ('' or too long) is left out
+     */
+    private static function listed(array $providers): array
+    {
+        $listed = [];
+        foreach ($providers as $key => $provider) {
+            foreach ($provider->addresses() as $address) {
+                if (!$address instanceof MarketingAddress) {
+                    throw new \UnexpectedValueException('The address provider ' . $provider::class . ' yielded ' . get_debug_type($address) . ', not a ' . MarketingAddress::class . '.');
+                }
+                $email = mb_strtolower(trim($address->email));
+                if ($email !== '' && mb_strlen($email) <= NewsletterSubscriber::EMAIL_LENGTH) {
+                    $listed[$email] ??= ['address' => $address, 'createdBy' => self::CREATED_BY . $key];
+                }
+            }
+        }
+
+        return $listed;
     }
 
     /**

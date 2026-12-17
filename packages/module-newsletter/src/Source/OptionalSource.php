@@ -3,7 +3,8 @@
 namespace Z77\Module\Newsletter\Source;
 
 /**
- * A built-in {@see RecipientSource} that reads ANOTHER package, which may be missing
+ * A built-in {@see RecipientSource} — or address provider of the marketing records
+ * ({@see \Z77\Module\Newsletter\Marketing\MarketingProviders}) — that reads ANOTHER package, which may be missing
  * (newsletter-sources-bauplan.md §4.3, owner decision Q4): the source lives here, the other
  * package is a composer `suggest`, never a `require`. {@see RecipientSources} asks
  * {@see available()} BEFORE it checks the entry and skips the key when it answers false — the

@@ -1,10 +1,10 @@
 <?php
 namespace Z77\Module\Newsletter\Ui\Subscribers;
 
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
@@ -29,6 +29,9 @@ use Z77\Shared\Mail\Message;
  * invalid · repeated. {@see apply()} writes the NEW rows only, in one unit of work, after the check
  * was run AGAIN and gave the same result as the preview the operator saw (its fingerprint) —
  * otherwise nothing is written and the new preview is shown ({@see ImportChanged}).
+ *
+ * An address with a marketing record that was never asked (a contact's) is NEW: the import records the
+ * yes on that record ({@see MarketingRecords::recordConsent()}).
  *
  * Idempotent: a second run of the same list finds every address «schon Abonnent».
  *
@@ -55,13 +58,13 @@ final class SubscriberImport
     /** Not «Anrede»: an address list means «Herr» / «Frau» by it, and no mail greets with that alone. */
     private const LETTER_HEADERS   = ['briefanrede', 'lettersalutation'];
 
-    public function __construct(private UnifiedEntityManager $em)
+    public function __construct(private UnifiedEntityManager $em, private MarketingRecords $records)
     {
     }
 
     public static function create(): self
     {
-        return new self(DI::getUnifiedEntityManager());
+        return new self(DI::getUnifiedEntityManager(), MarketingRecords::create());
     }
 
     // ── reading ──────────────────────────────────────────────────────────
@@ -288,14 +291,15 @@ final class SubscriberImport
             return 0;
         }
         try {
-            $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($preview, $consentSource, $actor, $now): void {
+            $this->records->exclusively(fn() => $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($preview, $consentSource, $actor, $now): void {
                 foreach ($preview->new as $row) {
-                    $this->em->persist(new NewsletterSubscriber($row['email'], $row['name'], $row['language'], $consentSource, $now, $actor, $now, $row['letter']));
+                    if (!$this->records->recordConsent($row['email'], $row['name'], $row['language'], $consentSource, $now, $actor, $now, $row['letter'])) {
+                        throw new ImportChanged($preview);
+                    }
                 }
-                $this->em->flush();
-            });
-        } catch (UniqueConstraintViolationException) {
-            // Someone added one of the addresses in the same moment — the unit of work is rolled back.
+            }));
+        } catch (ImportChanged) {
+            // Someone answered for one of the addresses in the same moment — the unit of work is rolled back.
             throw new ImportChanged($this->check($rows));
         }
 

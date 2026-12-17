@@ -1,7 +1,6 @@
 <?php
 namespace Z77\Module\Newsletter\Ui\Subscribers;
 
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
@@ -20,7 +19,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * place for the rules the screen and its harness rely on:
  *
  *   - {@see add()} «+ Abonnent»: address, name, language, Briefanrede, consent source (required) and time (the
- *     operator's, else now). An address that is a subscriber already, or on the suppression list,
+ *     operator's, else now), written through {@see MarketingRecords::recordConsent()}: a contact's record that was
+ *     never asked becomes the subscriber. An address that is a subscriber already, or on the suppression list,
  *     is REFUSED with the reason: an unsubscribe is taken back only by the recipient himself (a new
  *     sign-up, later — double opt-in, S5 second half), an undeliverable address first leaves the
  *     list by «Von der Sperrliste nehmen …»;
@@ -90,17 +90,12 @@ final class SubscriberList
         if ($refusal !== null) {
             throw new SubscriberRefused($refusal, 'email');
         }
-        $subscriber = new NewsletterSubscriber($email, $name, $language, $consentSource, $consentAt ?? $now, $actor, $now, $letterSalutation);
-        try {
-            $this->em->getTransaction(NewsletterSubscriber::class)->run(function () use ($subscriber): void {
-                $this->em->persist($subscriber);
-                $this->em->flush();
-            });
-        } catch (UniqueConstraintViolationException) {
-            throw new SubscriberRefused('Ist schon Abonnent.', 'email');
+        if (!$this->records->recordConsent($email, $name, $language, $consentSource, $consentAt ?? $now, $actor, $now, $letterSalutation)) {
+            // Someone answered for this address in the same moment.
+            throw new SubscriberRefused($this->refusalFor($email) ?? 'Ist schon Abonnent.', 'email');
         }
 
-        return $subscriber;
+        return $this->subscribers()->ofEmail($email) ?? throw new \LogicException("No marketing record of {$email} after its consent was recorded.");
     }
 
     /**
