@@ -11,8 +11,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  * Convention repository for {@see NewsletterSubscriber}. The deviation of this repository is the
  * read the built-in source makes: the active subscribers as plain rows, in a stable order, on
  * the DBAL connection of the same EntityManager (a list of hundreds is read, never edited, so
- * nothing is hydrated); since stage 4, the unsubscribe link's write as one conditional
- * UPDATE ({@see unsubscribe()}); since stage 5, the subscriber list's search with the status
+ * nothing is hydrated); since stage 4, the «no» of an address as one conditional
+ * UPDATE ({@see refuse()}); since stage 5, the subscriber list's search with the status
  * from the suppression list ({@see search()}) and the import's classification ({@see statesOf()}).
  * Doctrine-only.
  */
@@ -86,7 +86,7 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      * (one query per {@see CHUNK} addresses, never a hydrated entity).
      *
      * @param list<string> $emails
-     * @return array<string, string> lower-cased e-mail => `active` | `unsubscribed`
+     * @return array<string, string> lower-cased e-mail => `active` | `unsubscribed` | `never_asked`
      */
     public function statesOf(array $emails): array
     {
@@ -154,14 +154,16 @@ class NewsletterSubscriberRepository extends DoctrineRepository
     }
 
     /**
-     * The unsubscribe link (stage 4): an ACTIVE subscriber row of the address → `unsubscribed`
-     * with its time — the rule of {@see NewsletterSubscriber::unsubscribe()} as ONE conditional
-     * UPDATE, so a repeated or a parallel POST changes nothing (the first time stays).
+     * The «no» of an address: its record, whatever it answered before → `unsubscribed` with time
+     * and origin — the rule of {@see NewsletterSubscriber::unsubscribe()} as ONE conditional
+     * UPDATE, so a repeated or a parallel POST changes nothing (the first time and origin stay).
+     * Called by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::refuse()} only, which
+     * writes the suppression row in the same unit of work.
      *
-     * @return bool whether a row changed (false: no such subscriber, or unsubscribed already)
+     * @return bool whether a row changed (false: no such record, or unsubscribed already)
      * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
      */
-    public function unsubscribe(string $email, \DateTimeImmutable $now): bool
+    public function refuse(string $email, string $origin, \DateTimeImmutable $now): bool
     {
         if ($this->isTransactionRollbackOnly()) {
             throw new \LogicException('Newsletter subscribers: refused to write — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.');
@@ -169,8 +171,15 @@ class NewsletterSubscriberRepository extends DoctrineRepository
         $at = $now->format('Y-m-d H:i:s');
         try {
             return (int) $this->connection()->executeStatement(
-                'UPDATE ' . self::TABLE . ' SET state = ?, unsubscribed_at = ?, updated_at = ? WHERE email = ? AND state = ?',
-                [NewsletterSubscriber::STATE_UNSUBSCRIBED, $at, $at, mb_strtolower(trim($email)), NewsletterSubscriber::STATE_ACTIVE]
+                'UPDATE ' . self::TABLE . ' SET state = ?, unsubscribed_at = ?, refused_source = ?, updated_at = ? WHERE email = ? AND state <> ?',
+                [
+                    NewsletterSubscriber::STATE_UNSUBSCRIBED,
+                    $at,
+                    mb_substr($origin, 0, NewsletterSubscriber::REFUSED_LENGTH),
+                    $at,
+                    mb_strtolower(trim($email)),
+                    NewsletterSubscriber::STATE_UNSUBSCRIBED,
+                ]
             ) > 0;
         } catch (\Throwable $e) {
             $this->markTransactionRollbackOnly();

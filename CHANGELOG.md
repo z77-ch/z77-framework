@@ -18,6 +18,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 - **module-newsletter:** «Vorschautext im Posteingang» is now «Kurztext neben dem Betreff», «Vorschau für» is «Mail anzeigen für» —
   two different things no longer share the word «Vorschau».
+- **module-newsletter:** a subscriber's unsubscribe now records where it came from (the newsletter or the backend); existing ones are filled
+  where it is known. No screen changes. Needs the migration (one new column): `vendor/bin/z77-db migrate`.
 
 ### Fixed
 

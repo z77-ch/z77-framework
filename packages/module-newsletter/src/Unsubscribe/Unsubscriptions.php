@@ -5,12 +5,12 @@ namespace Z77\Module\Newsletter\Unsubscribe;
 use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterListeners;
 use Z77\Module\Newsletter\RecipientAccess;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
-use Z77\Module\Newsletter\Source\RecipientSource;
 use Z77\Module\Newsletter\Tokens\RecipientResolver;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
@@ -24,10 +24,10 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *
  *   - resolves the token AGAIN (`unsubscribe` or `test` purpose) — the GET proved nothing;
  *   - a TEST link (a test mail, a send under a redirect) writes nothing → {@see TEST};
- *   - otherwise, in ONE unit of work: the suppression row `unsubscribed` with origin
- *     `newsletter:<id>` (an address on the list already keeps its row — `undeliverable` is the
- *     wider reason) and the address's ACTIVE subscriber row → `unsubscribed`;
- *   - after the commit, the address's mails still WAITING in the outbox for an advertising
+ *   - otherwise {@see MarketingRecords::refuse()} with origin `newsletter:<id>`, in ONE unit of
+ *     work: the suppression row `unsubscribed` (an address on the list already keeps its row —
+ *     `undeliverable` is the wider reason) and the address's record → `unsubscribed`;
+ *   - there, after the commit, the address's mails still WAITING in the outbox for an advertising
  *     newsletter are cancelled and their recipients settled «Abgemeldet — nicht gesendet.»
  *     ({@see QueuedMails}, NEWSLETTER-UNSUB-CANCEL-001) — the job's re-check before rendering
  *     cannot reach a mail that is already queued; idempotent, so it runs on every real POST;
@@ -53,7 +53,7 @@ final class Unsubscriptions
         private UnifiedEntityManager $em,
         private RecipientResolver $resolver,
         private NewsletterListeners $listeners,
-        private ?QueuedMails $queued = null,
+        private MarketingRecords $records,
     ) {
     }
 
@@ -61,7 +61,7 @@ final class Unsubscriptions
     {
         $em = DI::getUnifiedEntityManager();
 
-        return new self($em, new RecipientResolver($em), NewsletterListeners::fromModules(DI::getModuleManager()), QueuedMails::create());
+        return new self($em, new RecipientResolver($em), NewsletterListeners::fromModules(DI::getModuleManager()), MarketingRecords::create());
     }
 
     /** What the link opens — an `unsubscribe` or a `test` token; null = unknown. */
@@ -86,18 +86,8 @@ final class Unsubscriptions
         if ($access->isTest) {
             return self::TEST;
         }
-        $now  ??= new \DateTimeImmutable();
-        $email  = $access->recipient->email;
-        $origin = 'newsletter:' . $access->newsletter->id;
-
-        $changed = (bool) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $now): bool {
-            $added = $this->suppressions()->addUnsubscribed($email, $origin, $now);
-            $left  = $this->subscribers()->unsubscribe($email, $now);
-
-            return $added || $left;
-        });
-        ($this->queued ??= QueuedMails::create())->withdraw($email, RecipientSource::MARKETING, QueuedMails::UNSUBSCRIBED);
-        if (!$changed) {
+        $email = $access->recipient->email;
+        if (!$this->records->refuse($email, 'newsletter:' . $access->newsletter->id, $now)) {
             return self::ALREADY;
         }
         $this->listeners->announce(new NewsletterEvent(NewsletterEvent::UNSUBSCRIBED, $access->newsletter, $access->recipient, $email));

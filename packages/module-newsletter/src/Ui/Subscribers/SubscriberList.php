@@ -6,12 +6,11 @@ use Z77\Core\DI;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\NewsletterEvent;
 use Z77\Module\Newsletter\NewsletterListeners;
 use Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository;
 use Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository;
-use Z77\Module\Newsletter\Source\RecipientSource;
-use Z77\Module\Newsletter\Unsubscribe\QueuedMails;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
@@ -24,11 +23,11 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     sign-up, later — double opt-in, S5 second half), an undeliverable address first leaves the
  *     list by «Von der Sperrliste nehmen …»;
  *   - {@see change()} — name, language and Briefanrede; the address and the consent are the record and stay;
- *   - {@see unsubscribe()} «Abmelden …» — as the recipient's own unsubscribe link does it: the
- *     suppression row `unsubscribed` (origin `backend`) and the subscriber `unsubscribed`, in one
- *     unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
+ *   - {@see unsubscribe()} «Abmelden …» — as the recipient's own unsubscribe link does it
+ *     ({@see MarketingRecords::refuse()}): the suppression row `unsubscribed` (origin `backend`)
+ *     and the subscriber `unsubscribed`, in one unit of work; the `unsubscribed` event without a newsletter (the contract allows it), once;
  *     after the commit the address's mails still waiting for an advertising newsletter are
- *     withdrawn ({@see QueuedMails}, NEWSLETTER-UNSUB-CANCEL-001);
+ *     withdrawn (NEWSLETTER-UNSUB-CANCEL-001);
  *   - {@see delete()} «Löschen …» — the subscriber row goes (with its consent record); a
  *     suppression row of the address stays;
  *   - {@see release()} «Von der Sperrliste nehmen …» — only an `undeliverable` row; an address
@@ -48,9 +47,9 @@ final class SubscriberList
     public function __construct(
         private UnifiedEntityManager $em,
         private NewsletterListeners $listeners,
+        private MarketingRecords $records,
         public readonly array $languages,
         public readonly string $defaultLanguage,
-        private ?QueuedMails $queued = null,
     ) {
     }
 
@@ -61,9 +60,9 @@ final class SubscriberList
         return new self(
             DI::getUnifiedEntityManager(),
             NewsletterListeners::fromModules(DI::getModuleManager()),
+            MarketingRecords::create(),
             $i18n->getLanguages(),
             $i18n->getDefaultLanguage(),
-            QueuedMails::create(),
         );
     }
 
@@ -127,13 +126,7 @@ final class SubscriberList
     public function unsubscribe(int $id, \DateTimeImmutable $now): bool
     {
         $email   = $this->subscriber($id)->getEmail();
-        $changed = (bool) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $now): bool {
-            $added = $this->suppressions()->addUnsubscribed($email, self::ORIGIN, $now);
-            $left  = $this->subscribers()->unsubscribe($email, $now);
-
-            return $added || $left;
-        });
-        ($this->queued ??= QueuedMails::create())->withdraw($email, RecipientSource::MARKETING, QueuedMails::UNSUBSCRIBED);
+        $changed = $this->records->refuse($email, self::ORIGIN, $now);
         if ($changed) {
             $this->listeners->announce(new NewsletterEvent(NewsletterEvent::UNSUBSCRIBED, null, null, $email));
         }

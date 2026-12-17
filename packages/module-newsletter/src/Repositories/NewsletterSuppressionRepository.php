@@ -109,6 +109,19 @@ class NewsletterSuppressionRepository extends DoctrineRepository
     }
 
     /**
+     * Whether the list holds the address's «no» to advertising: the reason `unsubscribed`, or an
+     * `undeliverable` row with the flag `unsubscribed`. Read on the DBAL connection — an entity
+     * loaded before {@see addUnsubscribed()} would still carry the old flag.
+     */
+    public function holdsRefusal(string $email): bool
+    {
+        return (int) $this->connection()->fetchOne(
+            'SELECT COUNT(*) FROM newsletter_suppression WHERE email = ? AND (reason = ? OR unsubscribed = 1)',
+            [mb_strtolower(trim($email)), NewsletterSuppression::REASON_UNSUBSCRIBED]
+        ) > 0;
+    }
+
+    /**
      * The unsubscribe link (stage 4): the address goes onto the list as `unsubscribed` — unless it
      * is there already (either reason; `undeliverable` is the wider one and stays, but the row is
      * flagged `unsubscribed`, so a later release narrows it instead of freeing it — stage 5). ONE

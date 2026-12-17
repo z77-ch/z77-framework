@@ -14,11 +14,12 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 /**
  * Withdraws the mails of one address that already WAIT in the outbox (NEWSLETTER-UNSUB-CANCEL-001,
  * ADR-062 decision 4 addendum 2026-12-12). The job re-checks the suppression list only before it
- * renders a recipient; a mail queued before the unsubscribe would still go out. So the three writers
+ * renders a recipient; a mail queued before the unsubscribe would still go out. So the two writers
  * of the suppression list call this AFTER their commit:
  *
- *   - the unsubscribe link ({@see Unsubscriptions::unsubscribe()}) and «Abmelden …» on the
- *     subscribers screen — advertising newsletters only (`unsubscribed` keeps service mail);
+ *   - the «no» of the unsubscribe link and of «Abmelden …» on the subscribers screen
+ *     ({@see \Z77\Module\Newsletter\Marketing\MarketingRecords::refuse()}) — advertising
+ *     newsletters only (`unsubscribed` keeps service mail);
  *   - «Adresse sperren» (`NewsletterSending::blockAddress()`) — every kind (`undeliverable`
  *     keeps every mail away, Q5).
  *

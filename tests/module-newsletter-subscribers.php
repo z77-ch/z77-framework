@@ -24,8 +24,8 @@
  *   - (S) the operator's steps ({@see SubscriberList}): add with its refusals (address, consent,
  *     future consent, language, already a subscriber, on the Sperrliste either way), change of name
  *     and language only, unsubscribe (Sperrliste `unsubscribed` origin `backend`, the subscriber
- *     `unsubscribed`, the event once, idempotent), delete (a Sperrliste row stays), release (an
- *     undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
+ *     `unsubscribed` with `refused_source` `backend`, the event once, idempotent), delete (a
+ *     Sperrliste row stays), release (an undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
  *   - (M) the import against the database: the buckets, a Sperrliste address is NEVER written and
  *     is named with its reason, apply writes exactly the previewed new rows with the consent source
  *     and the click as time, a second run writes nothing, a changed result writes nothing
@@ -503,6 +503,8 @@ check('S9 unsubscribe: Sperrliste `unsubscribed` origin `backend`, the subscribe
     && $subscriberRow('beat@example.ch')['state'] === 'unsubscribed' && str_starts_with((string) $subscriberRow('beat@example.ch')['unsubscribed_at'], '2026-12-05 11:00'));
 check('S10 unsubscribe: the `unsubscribed` event once, without a newsletter; a second unsubscribe changes nothing and announces nothing',
     !$list->unsubscribe($beatId, $later) && SubscribersHarnessListener::$heard === ['beat@example.ch|-'], json_encode(SubscribersHarnessListener::$heard));
+check('S10a the subscriber row keeps where the «no» came from: `refused_source` `backend`, the same after the second unsubscribe; an active one has none',
+    $subscriberRow('beat@example.ch')['refused_source'] === 'backend' && $subscriberRow('anna@example.ch')['refused_source'] === '');
 $list->add('dora@example.ch', 'Dora', 'de', 'Q', null, 'max.muster', $now);
 $suppress('dora@example.ch', NewsletterSuppression::REASON_UNDELIVERABLE, 'newsletter:2');
 $doraId = (int) $subscriberRow('dora@example.ch')['id'];

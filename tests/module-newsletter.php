@@ -27,6 +27,10 @@
  *   - (F) the source `subscribers` yields the active rows, suppression is
  *     NOT its job (decision 13: applied at the freeze).
  *
+ * The marketing record, stage 1 (marketing-record-bauplan.md, 2026-12-17): the column
+ * `refused_source` with its back-fill (A16), the third state and the origin of a «no» (E14, E15),
+ * `MarketingRecords::answer()` / `refuse()` (E16, E17), the origin after the link (W6a).
+ *
  * Stage 2 (rendering, preview, test mail — 2026-12-05):
  *
  *   - (B) the seven built-in blocks: both halves, escaping, the target as a
@@ -213,6 +217,7 @@ use Z77\Module\Newsletter\Mail\LiveList;
 use Z77\Module\Newsletter\Mail\MailEnvironment;
 use Z77\Module\Newsletter\Mail\NewsletterRenderer;
 use Z77\Module\Newsletter\Mail\RecipientNotSendable;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
 use Z77\Shared\Mail\HtmlToText;
 use Z77\Shared\Mail\InlineImage;
@@ -1446,6 +1451,36 @@ check('A15 the Art (Version20261206120000, expand only): newsletter.basis VARCHA
     && $bCodeDiff !== 0 && str_contains($bOutDiff, 'No changes detected'),
     trim($bOutUp . $bOutDiff) . json_encode([$basisUp, $basisDown, $filled], JSON_UNESCAPED_UNICODE));
 
+// The origin of a «no» (marketing-record-bauplan stage 1, Version20261217120000): back to the migration
+// before it, rows written while the column is gone stand for the rows of the running release, up() fills them.
+$refusedColumn = static fn(): array|false => $db->fetchAssociative("SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_subscriber' AND COLUMN_NAME = 'refused_source'", [$dbName]);
+$refusedUp = $refusedColumn();
+[$rCodeDown]  = $run(['command' => 'migrate', 'version' => 'Z77\Module\Newsletter\Migrations\Version20261216120000']);
+$refusedDown  = $refusedColumn();
+$oldSubscriber = static fn(string $email, string $state) => $db->insert('newsletter_subscriber', ['email' => $email, 'name' => '', 'language' => '', 'state' => $state, 'consent_source' => 'Messe',
+    'created_at' => '2026-12-05 10:00:00', 'created_by' => 'x', 'updated_at' => '2026-12-05 10:00:00']);
+$oldBlock = static fn(string $email, string $reason, string $origin, int $flag) => $db->insert('newsletter_suppression', ['email' => $email, 'reason' => $reason, 'origin' => $origin,
+    'created_at' => '2026-12-05 10:00:00', 'unsubscribed' => $flag]);
+$oldSubscriber('abgemeldet@alt.example', 'unsubscribed');
+$oldBlock('abgemeldet@alt.example', 'unsubscribed', 'newsletter:7', 1);
+$oldSubscriber('gesperrt@alt.example', 'unsubscribed');
+$oldBlock('gesperrt@alt.example', 'undeliverable', 'newsletter:8', 1);
+$oldSubscriber('ohne@alt.example', 'unsubscribed');
+$oldSubscriber('aktiv@alt.example', 'active');
+$oldBlock('aktiv@alt.example', 'unsubscribed', 'backend', 1);
+[$rCodeUp, $rOutUp] = $run(['command' => 'migrate']);
+$refusedFilled = $db->fetchAllKeyValue("SELECT email, refused_source FROM newsletter_subscriber WHERE email LIKE '%@alt.example' ORDER BY email");
+$refusedStates = $db->fetchAllKeyValue("SELECT email, CONCAT(state, '|', updated_at) FROM newsletter_subscriber WHERE email LIKE '%@alt.example' ORDER BY email");
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@alt.example'");
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@alt.example'");
+check('A16 the origin of a «no» (Version20261217120000, expand only): newsletter_subscriber.refused_source VARCHAR(128) NOT NULL DEFAULT \'\'; down() drops it, up() brings it back and fills an `unsubscribed` row from its suppression row — not from an `undeliverable` one (its origin is the blocking\'s), not without one, never an `active` row; nothing else of the rows changes',
+    $refusedUp !== false && $refusedUp['COLUMN_TYPE'] === 'varchar(128)' && $refusedUp['IS_NULLABLE'] === 'NO' && in_array($refusedUp['COLUMN_DEFAULT'], ["''", ''], true)
+    && $rCodeDown === 0 && $refusedDown === false && $rCodeUp === 0 && $refusedColumn() == $refusedUp
+    && $refusedFilled === ['abgemeldet@alt.example' => 'newsletter:7', 'aktiv@alt.example' => '', 'gesperrt@alt.example' => '', 'ohne@alt.example' => '']
+    && $refusedStates === ['abgemeldet@alt.example' => 'unsubscribed|2026-12-05 10:00:00', 'aktiv@alt.example' => 'active|2026-12-05 10:00:00',
+        'gesperrt@alt.example' => 'unsubscribed|2026-12-05 10:00:00', 'ohne@alt.example' => 'unsubscribed|2026-12-05 10:00:00'],
+    trim($rOutUp) . json_encode([$refusedUp, $refusedDown, $refusedFilled, $refusedStates], JSON_UNESCAPED_UNICODE));
+
 // ── E. entities ──────────────────────────────────────────────────────────
 
 echo "E. Entities (round trip, views, unique keys)\n";
@@ -1557,6 +1592,69 @@ $unsubscribed  = new NewsletterSuppression('y@example.ch', NewsletterSuppression
 check('E13 suppression rule (decision 13): undeliverable suppresses every kind, unsubscribed marketing only; an unknown reason refused',
     $undeliverable->suppresses('marketing') && $undeliverable->suppresses('service') && $unsubscribed->suppresses('marketing') && !$unsubscribed->suppresses('service')
     && caught(fn() => new NewsletterSuppression('z@example.ch', 'bounced', 'x', $now), \InvalidArgumentException::class) !== null);
+
+// The marketing record (ADR-063, marketing-record-bauplan stage 1): the third state, the origin of a «no», the one answer.
+$withOrigin = new NewsletterSubscriber('origin@marke.example', '', '', 'Messe', null, 'x', $now);
+$originNew  = $withOrigin->getRefusedSource();
+$withOrigin->unsubscribe($now, 'newsletter:3');
+$withOrigin->unsubscribe(new DateTimeImmutable('2027-01-01'), 'backend');
+$longOrigin = new NewsletterSubscriber('lang@marke.example', '', '', 'Messe', null, 'x', $now);
+$longOrigin->unsubscribe($now, str_repeat('ä', 200));
+check('E14 the entity\'s unsubscribe() stores the origin of the FIRST «no» (a second one keeps origin and time), cut to 128 characters; none given = \'\'',
+    $originNew === '' && $withOrigin->getRefusedSource() === 'newsletter:3' && $withOrigin->getUnsubscribedAt() == $now
+    && $longOrigin->getRefusedSource() === str_repeat('ä', NewsletterSubscriber::REFUSED_LENGTH) && $gone->getRefusedSource() === '');
+$mrRecord = static fn(string $email, string $state) => $db->insert('newsletter_subscriber', ['email' => $email, 'name' => '', 'language' => '', 'state' => $state, 'consent_source' => '',
+    'created_at' => '2026-12-04 10:00:00', 'created_by' => 'x', 'updated_at' => '2026-12-04 10:00:00']);
+$mrBlock  = static fn(string $email, string $reason, int $flag) => $db->insert('newsletter_suppression', ['email' => $email, 'reason' => $reason, 'origin' => 'newsletter:1',
+    'created_at' => '2026-12-04 10:00:00', 'unsubscribed' => $flag]);
+$mrRow    = static fn(string $email): array|false => $db->fetchAssociative('SELECT state, unsubscribed_at, refused_source, updated_at FROM newsletter_subscriber WHERE email = ?', [$email]);
+$mrRecord('nie@marke.example', NewsletterSubscriber::STATE_NEVER_ASKED);
+$mrRepo   = $em->getRepository(NewsletterSubscriber::class);
+$mrLoaded = $mrRepo->findOneBy(['email' => 'nie@marke.example']);
+check('E15 the third state `never_asked`: stored whole, loads, not active, no origin; statesOf() names it, isActive() is false, activeRows() (what the source and the list read) leaves it out',
+    NewsletterSubscriber::STATES === ['active', 'unsubscribed', 'never_asked'] && $mrLoaded instanceof NewsletterSubscriber && $mrLoaded->getState() === 'never_asked' && !$mrLoaded->isActive()
+    && $mrLoaded->getRefusedSource() === '' && $mrRepo->statesOf(['NIE@marke.example', 'anna@example.ch', 'dora@example.ch']) == ['nie@marke.example' => 'never_asked', 'anna@example.ch' => 'active', 'dora@example.ch' => 'unsubscribed']
+    && !$mrRepo->isActive('nie@marke.example') && !in_array('nie@marke.example', array_column($mrRepo->activeRows(), 'email'), true));
+$records = MarketingRecords::create();
+$answers = [];
+foreach ([
+    'ja'            => ['active', null, 0],
+    'nein'          => ['unsubscribed', null, 0],
+    'liste'         => ['active', 'unsubscribed', 1],
+    'liste-alt'     => ['active', 'unsubscribed', 0],     // the flag is not asked when the reason says it
+    'flag'          => ['active', 'undeliverable', 1],
+    'unzustellbar'  => ['active', 'undeliverable', 0],
+    'gefragt-nicht' => ['never_asked', null, 0],
+    'gefragt-nein'  => ['never_asked', 'unsubscribed', 1],
+    'ohne-record'   => [null, 'unsubscribed', 1],
+    'unbekannt'     => [null, null, 0],
+] as $who => [$state, $reason, $flag]) {
+    if ($state !== null) { $mrRecord("{$who}@marke.example", $state); }
+    if ($reason !== null) { $mrBlock("{$who}@marke.example", $reason, $flag); }
+    $answers[$who] = $records->answer(' ' . strtoupper($who) . '@Marke.example');
+}
+check('E16 answer(): a «no» in EITHER store is «no» (ADR-063 decision 15) — record unsubscribed; record active + suppression `unsubscribed`; record active + `undeliverable` with the flag; `undeliverable` WITHOUT the flag keeps the yes; never asked; no record = null, whatever the suppression list says; any case',
+    $answers === ['ja' => MarketingRecords::YES, 'nein' => MarketingRecords::NO, 'liste' => MarketingRecords::NO, 'liste-alt' => MarketingRecords::NO, 'flag' => MarketingRecords::NO,
+        'unzustellbar' => MarketingRecords::YES, 'gefragt-nicht' => MarketingRecords::NEVER_ASKED, 'gefragt-nein' => MarketingRecords::NO, 'ohne-record' => null, 'unbekannt' => null],
+    json_encode($answers));
+$refuse1  = $records->refuse('Nie@Marke.example', 'newsletter:' . str_repeat('9', 200), $now);
+$refused  = $mrRow('nie@marke.example');
+$refuse2  = $records->refuse('nie@marke.example', 'backend', new DateTimeImmutable('2027-01-01'));
+$refusedS = $db->fetchAssociative("SELECT reason, unsubscribed FROM newsletter_suppression WHERE email = 'nie@marke.example'");
+$refuse3  = [$records->refuse('fremd@marke.example', 'backend', $now), $records->refuse('fremd@marke.example', 'backend', $now)];
+$refuse4  = $records->refuse('unzustellbar@marke.example', 'newsletter:4', $now);
+$blockedS = $db->fetchAssociative("SELECT reason, unsubscribed FROM newsletter_suppression WHERE email = 'unzustellbar@marke.example'");
+check('E17 refuse(): a `never_asked` record too becomes `unsubscribed` with time and origin (cut to 128), its suppression row written; a second «no» changes nothing and answers false; an address without a record gets the suppression row only, once; an `undeliverable` row keeps its reason, gets the flag, and the record the origin of the «no»',
+    $refuse1 && $refused === ['state' => 'unsubscribed', 'unsubscribed_at' => '2026-12-04 10:00:00', 'refused_source' => 'newsletter:' . str_repeat('9', 117), 'updated_at' => '2026-12-04 10:00:00']
+    && !$refuse2 && $mrRow('nie@marke.example') === $refused && $refusedS !== false && $refusedS['reason'] === 'unsubscribed' && (int) $refusedS['unsubscribed'] === 1
+    && $records->answer('nie@marke.example') === MarketingRecords::NO
+    && $refuse3 === [true, false] && $mrRow('fremd@marke.example') === false && $records->answer('fremd@marke.example') === null
+    && $refuse4 && $mrRow('unzustellbar@marke.example')['refused_source'] === 'newsletter:4' && $blockedS !== false && $blockedS['reason'] === 'undeliverable' && (int) $blockedS['unsubscribed'] === 1
+    && $records->answer('unzustellbar@marke.example') === MarketingRecords::NO,
+    json_encode([$refuse1, $refused, $refuse2, $refusedS, $refuse3, $refuse4, $blockedS]));
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@marke.example'");
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@marke.example'");
+$em = $wireDi();
 
 // ── F. the built-in source ───────────────────────────────────────────────
 
@@ -2365,6 +2463,9 @@ $w6 = $unsubs->unsubscribe($kaputtUnsub);
 check('W6 an address already BLOCKED (undeliverable) keeps the wider reason; its active subscriber row is unsubscribed — that is a change: `done`, one event',
     $w6 === Unsubscriptions::DONE && $db->fetchOne("SELECT reason FROM newsletter_suppression WHERE email = 'kaputt@example.ch'") === 'undeliverable'
     && $db->fetchOne("SELECT state FROM newsletter_subscriber WHERE email = 'kaputt@example.ch'") === 'unsubscribed' && $unsubs->unsubscribe($kaputtUnsub) === Unsubscriptions::ALREADY);
+check('W6a the record keeps where the «no» came from: `refused_source` newsletter:<id> for bert (the second POST changed nothing) and for the blocked address',
+    $db->fetchOne("SELECT refused_source FROM newsletter_subscriber WHERE email = 'bert@example.ch'") === "newsletter:{$aId}"
+    && $db->fetchOne("SELECT refused_source FROM newsletter_subscriber WHERE email = 'kaputt@example.ch'") === "newsletter:{$aId}");
 HarnessSendSource::$candidates = [$cand('bert@example.ch', 'Bert'), $cand('xaver@example.ch', 'Xaver')];
 $nU = $mkNl('Nach der Abmeldung', 'send', NewsletterView::BASIS_OPT_IN);
 $uId = (int) $nU->getId();

@@ -7,12 +7,19 @@ use Doctrine\ORM\Mapping as ORM;
 use Z77\Shared\Attributes\Entity;
 
 /**
- * One address of the installation's own subscriber list (Newsletter › Abonnenten) — what the
- * built-in source `subscribers` sends to ({@see \Z77\Module\Newsletter\Source\SubscriberSource}).
+ * The marketing record of one e-mail address (ADR-063; table and class keep the name from when it
+ * was only the subscriber list). `state` is the person's answer to advertising:
  *
- * `state` is `active` or `unsubscribed`; an unsubscribe also writes a suppression row (decision
- * 13), the subscriber row stays as the record. `consent_source` and `consent_at` record where and
- * when the address was given (S5: paste / CSV import in v1 asks for both; double opt-in later).
+ *   - `active` — yes. `consent_source` and `consent_at` record where and when it was given (S5:
+ *     paste / CSV import asks for both). Only these rows are on Newsletter › Abonnenten and in the
+ *     built-in source `subscribers` ({@see \Z77\Module\Newsletter\Source\SubscriberSource});
+ *   - `unsubscribed` — no. `refused_source` and `unsubscribed_at` record where and when ('' = a «no»
+ *     whose origin was not recorded). A «no» also writes a suppression row (ADR-062 decision 13);
+ *     every «no» goes through {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::refuse()};
+ *   - `never_asked` — no answer yet: no recipient of advertising. No code writes it so far (the
+ *     marketing record's build plan, stage 3).
+ *
+ * The record keeps the last yes AND the last no; there is no history.
  * `letter_salutation` («Briefanrede», owner 2026-12-16) is how a newsletter greets the person, free
  * text; '' = the greeting of the subscriber's language alone ({@see \Z77\Shared\Mail\LetterSalutation}).
  * One row per address — unique e-mail, case-insensitive by the column collation.
@@ -25,8 +32,9 @@ class NewsletterSubscriber
 {
     public const STATE_ACTIVE       = 'active';
     public const STATE_UNSUBSCRIBED = 'unsubscribed';
+    public const STATE_NEVER_ASKED  = 'never_asked';
 
-    public const STATES = [self::STATE_ACTIVE, self::STATE_UNSUBSCRIBED];
+    public const STATES = [self::STATE_ACTIVE, self::STATE_UNSUBSCRIBED, self::STATE_NEVER_ASKED];
 
     public const EMAIL_LENGTH    = 254;
     public const NAME_LENGTH     = 190;
@@ -34,6 +42,7 @@ class NewsletterSubscriber
     public const CONSENT_LENGTH  = 190;
     public const ACTOR_LENGTH    = 80;
     public const LETTER_LENGTH   = 120;
+    public const REFUSED_LENGTH  = 128;
 
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
     private ?int $id = null;
@@ -74,6 +83,10 @@ class NewsletterSubscriber
     #[ORM\Column(name: 'letter_salutation', length: self::LETTER_LENGTH, options: ['default' => ''])]
     private string $letterSalutation = '';
 
+    /** Where the «no» came from (`newsletter:<id>`, `backend`); '' = no «no», or its origin is not recorded. */
+    #[ORM\Column(name: 'refused_source', length: self::REFUSED_LENGTH, options: ['default' => ''])]
+    private string $refusedSource = '';
+
     public function __construct(
         string $email,
         string $name,
@@ -94,12 +107,13 @@ class NewsletterSubscriber
         $this->letterSalutation = mb_substr(trim($letterSalutation), 0, self::LETTER_LENGTH);
     }
 
-    /** Idempotent: the first unsubscribe keeps its time. */
-    public function unsubscribe(\DateTimeImmutable $now): void
+    /** Idempotent: the first unsubscribe keeps its time and its origin. */
+    public function unsubscribe(\DateTimeImmutable $now, string $origin = ''): void
     {
         if ($this->state !== self::STATE_UNSUBSCRIBED) {
             $this->state          = self::STATE_UNSUBSCRIBED;
             $this->unsubscribedAt = $now;
+            $this->refusedSource  = mb_substr($origin, 0, self::REFUSED_LENGTH);
             $this->updatedAt      = $now;
         }
     }
@@ -132,6 +146,7 @@ class NewsletterSubscriber
     public function getConsentSource(): string { return $this->consentSource; }
     public function getConsentAt(): ?\DateTimeImmutable { return $this->consentAt; }
     public function getUnsubscribedAt(): ?\DateTimeImmutable { return $this->unsubscribedAt; }
+    public function getRefusedSource(): string { return $this->refusedSource; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getCreatedBy(): string { return $this->createdBy; }
     public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
