@@ -358,6 +358,7 @@ cached balance row only if a measured need appears), the difference booking, cor
 reason (`stocktake`, `shrinkage`, `breakage`, `correction`, `opening balance`), the dated balance
 report, the stocktake process with its block through `openWorkChecks` scope `stocktake` (order
 registers «stock-relevant orders not booked»), the stock column on the article list.
+Build plan (draft 2026-12-18, questions open): [`p7b-stock-plan.md`](p7b-stock-plan.md).
 
 **Storage places: prepared, not built (owner 2026-12-17).** A shop may keep one article in several
 places (shop, cellar, external store); whether an installation needs it is open. So P7b builds no
