@@ -837,10 +837,10 @@ check('R1 newsletterConfig.inc.php declares the four keys; ONE built-in source, 
     $config?->get('newsletterSources') === ['subscribers' => SubscriberSource::class]
     && $config->get('newsletterBlocks') === [HeadingBlock::class, TextBlock::class, ImageBlock::class, ImageTextBlock::class, ColumnsBlock::class, ButtonBlock::class, DividerBlock::class]
     && $config->get('newsletterLinks') === [] && $config->get('newsletterListeners') === [] && $config->get('brand') === []);
-check('R2 module role EDITOR (decision 9), no view area, the seven entities announced (the two child tables of the marketing record since stage 2)',
+check('R2 module role EDITOR (decision 9), no view area, the nine entities announced (the two child tables of the marketing record since stage 2; the sign-up\'s request and mail since ADR-064 stage 1)',
     $config->get('moduleRole') === 'editor' && $config->get('viewArea') === false
     && $config->get('doctrineEntities') === [Newsletter::class, NewsletterRecipient::class, NewsletterExclusion::class, NewsletterSubscriber::class, NewsletterSuppression::class,
-        NewsletterSubscriberDate::class, NewsletterSubscriberInterest::class]);
+        NewsletterSubscriberDate::class, NewsletterSubscriberInterest::class, \Z77\Module\Newsletter\SignUp\Entities\SignUpRequest::class, \Z77\Module\Newsletter\SignUp\Entities\SignUpMail::class]);
 $sources = RecipientSources::fromModules($modules);
 check('R3 sources from the modules: the one list `subscribers` = «Marketing-Datensätze», marketing, `{vorname}` and `{briefanrede}`; no filter while module-contact is installed but not registered (ContactAddresses::available() false, no error). The former sources `contacts` / `members` are gone — a newsletter that still names one reads «gibt es nicht (mehr)»',
     $sources->keys() === ['subscribers'] && !$sources->has('contacts') && !$sources->has('members')
