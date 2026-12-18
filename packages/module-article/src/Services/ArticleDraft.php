@@ -21,6 +21,8 @@ use Z77\Module\Vat\Entities\TaxCode;
  *   - `revenueAccount` the chart's number — type «Ertrag», «auf Belegen wählbar» (soft)
  *   - `stockRelevant`  «führt Bestand»
  *   - `productGroup`   the id of the ONE product group (A1, mandatory — 0 = none chosen)
+ *   - `costPrice`      the cost price («Einstandswert») of the default variant as typed — '' = none
+ *                      (P7b stage 2, plan §4.4: optional, never negative, the price field's rule)
  *
  * `mapToArray()` gives the validator its keys (the `EntityValidator` convention, snake_case).
  */
@@ -38,6 +40,7 @@ final class ArticleDraft
         public readonly bool $stockRelevant = false,
         public readonly int $productGroup = 0,
         public readonly string $description = '',
+        public readonly string $costPrice = '',
     ) {}
 
     /**
@@ -63,6 +66,7 @@ final class ArticleDraft
             stockRelevant:  in_array(strtolower($text('stock_relevant')), ['1', 'on', 'true', 'yes'], true),
             productGroup:   ctype_digit($text('product_group')) ? (int) $text('product_group') : 0,
             description:    str_replace(["\r\n", "\r"], "\n", $text('description')),
+            costPrice:      $text('cost_price'),
         );
     }
 
@@ -85,6 +89,7 @@ final class ArticleDraft
             stockRelevant:  $this->stockRelevant,
             productGroup:   $this->productGroup,
             description:    $this->description,
+            costPrice:      $this->costPrice,
         );
     }
 
@@ -103,6 +108,7 @@ final class ArticleDraft
             'stock_relevant'  => $this->stockRelevant,
             'product_group'   => $this->productGroup,
             'description'     => $this->description,
+            'cost_price'      => $this->costPrice,
         ];
     }
 }

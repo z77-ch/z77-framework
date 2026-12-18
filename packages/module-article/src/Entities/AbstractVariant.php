@@ -3,6 +3,8 @@
 namespace Z77\Module\Article\Entities;
 
 use Doctrine\ORM\Mapping as ORM;
+use Z77\Persistence\Doctrine\Type\MoneyType;
+use Z77\Shared\Money\Money;
 
 /**
  * The VARIANT stage of an article (plan §4b A3) — the stock, price and invoicing unit: the
@@ -18,6 +20,12 @@ use Doctrine\ORM\Mapping as ORM;
  *
  * The variant OPTIONS (vintage, size, colour) are data, not code (plan §4b) — not built in P6
  * slim; `label` tells a second variant apart until they are.
+ *
+ * The COST PRICE («Einstandswert», P7b stage 2 — owner Q12 2026-12-18, p7b-stock-plan.md §4.4) is
+ * a standard field of the variant, where its stock (the journal is keyed by variant id) and its
+ * sales price are: ONE current value per unit in the base currency, no history, null = none
+ * entered. Master data, not a stock figure — no movement carries a value; only the valued
+ * stocktake list reads it (stage 5), and it snapshots the value itself.
  */
 #[ORM\MappedSuperclass]
 abstract class AbstractVariant
@@ -49,6 +57,10 @@ abstract class AbstractVariant
     #[ORM\Column]
     protected bool $active = true;
 
+    /** The cost price per unit («Einstandswert», base currency) — null = none entered (§4.4). */
+    #[ORM\Column(name: 'cost_price', type: MoneyType::NAME, nullable: true)]
+    protected ?Money $costPrice = null;
+
     public function __construct(Product $product, string $label = '')
     {
         $this->product = $product;
@@ -62,6 +74,7 @@ abstract class AbstractVariant
     public function getUnit(): string { return $this->unit; }
     public function isActive(): bool { return $this->active; }
     public function isDefault(): bool { return $this->label === ''; }
+    public function getCostPrice(): ?Money { return $this->costPrice; }
 
     /** The name a line or a picker shows: the product's name, the label of a non-default variant behind it. */
     public function displayName(): string
@@ -87,6 +100,16 @@ abstract class AbstractVariant
     {
         $this->number = $number;
         $this->unit   = $unit;
+    }
+
+    /**
+     * The cost price as the one save writes it — after the draft passed its validator; null = none
+     * (an emptied field removes it: one current value, no history — plan §4.4). Called only by
+     * `ArticleService` (the rule of `identify()`).
+     */
+    public function setCostPrice(?Money $costPrice): void
+    {
+        $this->costPrice = $costPrice;
     }
 
     public function setActive(bool $active): void { $this->active = $active; }

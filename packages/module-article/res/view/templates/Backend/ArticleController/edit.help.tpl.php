@@ -9,7 +9,7 @@
  */
 ?>
 <h3>Artikel</h3>
-<p>Artikel anlegen oder ändern: Nummer, Bezeichnung, Beschreibung, Einheit, Preis mit «gültig ab» (Preisänderung, Preisverlauf), MWST-Code, Ertragskonto und Warengruppe; Artikel deaktivieren oder löschen.</p>
+<p>Artikel anlegen oder ändern: Nummer, Bezeichnung, Beschreibung, Einheit, Preis mit «gültig ab» (Preisänderung, Preisverlauf), MWST-Code, Ertragskonto und Warengruppe, im Abschnitt «Lager» Bestand führen und Einstandswert; Artikel deaktivieren oder löschen.</p>
 <p>Ein Artikel ist das, was eine Auftragsposition vorschlägt; jede Position mit Preis ist ein Artikel. Die Position übernimmt die Werte bei der Wahl des Artikels als Kopie — ändert der Artikel später, bleiben bestehende Aufträge und Rechnungen, wie sie sind. Text und Preis lassen sich auf der Position überschreiben; MWST-Code und Konto kommen immer vom Artikel (ein anderes Konto ist ein anderer Artikel).</p>
 <p>Ein Artikel wird <strong>deaktiviert</strong> (Schalter «Aktiv» in der Liste), sobald er nicht mehr angeboten werden soll — bestehende Positionen behalten ihn. <strong>Löschen …</strong> geht nur, solange ihn keine Position verwendet; wird er verwendet, bleibt er stehen — dann mit dem Schalter «Aktiv» deaktivieren.</p>
 
@@ -70,5 +70,13 @@
 
 <section data-help-field="stock_relevant">
 <h3>Führt Bestand</h3>
-<p>Ob für diesen Artikel ein Lagerbestand geführt wird (Ware) oder nicht (Dienstleistung, Gebühr); die Artikelliste zeigt es in der Spalte «Bestand» (ja / nein). <strong>Lager: noch nicht verfügbar — folgt.</strong> Der Schalter wird gespeichert, wirkt aber erst mit der Lagerbuchhaltung: dann reserviert ein bestätigter Auftrag den Bestand und ein gelieferter bucht ihn ab; ein später ausgeschalteter Bestand gibt Reservierungen wieder frei. Heute wird kein Bestand gebucht und keiner angezeigt.</p>
+<p>Ob für diesen Artikel ein Lagerbestand geführt wird (Ware) oder nicht (Dienstleistung, Gebühr). Mit «Führt Bestand» zeigt der Abschnitt «Lager» darunter den <strong>Bestand</strong> (was an Lager ist), das <strong>Reservierte</strong> (was bestätigte Aufträge noch brauchen) und das <strong>Verfügbare</strong> (Bestand minus Reserviert); die Artikelliste zeigt den Bestand in der Spalte «Bestand», und der Artikel steht unter Auftragswesen › Lager › Bestand. <strong>Bewegungen</strong> rechts in der Aktionszeile öffnet Lager › Bewegungen mit allen Buchungen dieses Artikels.</p>
+<p>Ein bestätigter Auftrag reserviert die Menge, ein gelieferter bucht sie ab. Gebucht wird jede Artikelposition, auch ohne «Führt Bestand» — der Schalter entscheidet nur, ob der Bestand gezeigt wird. Wird er später eingeschaltet, stimmen die Zahlen darum sofort.</p>
+<p>Ein Bestand darf <strong>negativ</strong> werden (rot): die Ware ist geliefert, der Eingang noch nicht erfasst. Wareneingänge, Korrekturen und die Inventur folgen; bis dahin entsteht Bestand nur aus Aufträgen.</p>
+</section>
+
+<section data-help-field="cost_price">
+<h3>Einstandswert</h3>
+<p>Was eine Einheit im Einkauf kostet — ohne MWST, wenn die Vorsteuer abgezogen wird. Freiwillig. Es gibt <strong>einen</strong> Wert, ohne Verlauf: ein neuer Wert ersetzt den bisherigen, ein geleertes Feld entfernt ihn.</p>
+<p>Der Einstandswert bewertet den Bestand: unter Lager › Bestand zeigen die Spalten «Einstandswert» und «Wert» (Bestand × Einstandswert), die Inventurliste wird später damit bewertet. Gebucht wird nichts — die Bewertung ist eine Liste für die Treuhand.</p>
 </section>

@@ -50,6 +50,9 @@ use Z77\Shared\Money\Money;
  *     REPLACED, otherwise a NEW row is written when the price valid that day says something else,
  *     and nothing when it already says the same (owner Q3, 2026-10-14); an EMPTY price writes
  *     nothing — the history stays as it is (owner 2026-11-20);
+ *   - the COST PRICE («Einstandswert», P7b stage 2, plan §4.4) on the default variant: optional,
+ *     ONE current value, no history — an emptied field removes it (unlike the price, whose empty
+ *     field keeps the history);
  *   - setActive: product and its variants together (a referenced article is deactivated, never
  *     deleted — the reference rule applied to rows);
  *   - delete: only while nothing references a variant. Article does not know who references it
@@ -89,10 +92,11 @@ final class ArticleService
         $draft = $this->withGroupDefaults($draft);
         $this->assertValid($draft, null);
         $price = $this->priceOf($draft);
+        $cost  = ArticleValidator::costPrice($draft, self::currency());
 
         $product = null;
-        $this->refuseNumberRace($draft, function () use ($draft, $price, &$product): void {
-            $this->em->getTransaction(Product::class)->run(function () use ($draft, $price, &$product): void {
+        $this->refuseNumberRace($draft, function () use ($draft, $price, $cost, &$product): void {
+            $this->em->getTransaction(Product::class)->run(function () use ($draft, $price, $cost, &$product): void {
                 $product = new Product($this->actor, new \DateTimeImmutable());
                 $product->describe($draft->name, $draft->taxCode, $draft->revenueAccount, $draft->stockRelevant, $draft->description);
                 $product->placeIn($this->group($draft->productGroup));
@@ -100,6 +104,7 @@ final class ArticleService
 
                 $variant = new Variant($product);
                 $variant->identify($draft->number, $draft->unit);
+                $variant->setCostPrice($cost);
                 $this->em->persist($variant);
 
                 if ($price !== null) {
@@ -125,16 +130,19 @@ final class ArticleService
 
         $this->assertValid($draft, $product);
         $price = $this->priceOf($draft);
+        $cost  = ArticleValidator::costPrice($draft, self::currency());
 
         try {
-            $this->refuseNumberRace($draft, function () use ($product, $variant, $draft, $price): void {
-                $this->em->getTransaction(Product::class)->run(function () use ($product, $variant, $draft, $price): void {
+            $this->refuseNumberRace($draft, function () use ($product, $variant, $draft, $price, $cost): void {
+                $this->em->getTransaction(Product::class)->run(function () use ($product, $variant, $draft, $price, $cost): void {
                     $product->describe($draft->name, $draft->taxCode, $draft->revenueAccount, $draft->stockRelevant, $draft->description);
                     $product->placeIn($this->group($draft->productGroup));
                     // Always stamped: the product row is written on every save, so its version moves
                     // even when only the price changed — a form rendered before is then stale.
                     $product->touch($this->actor, new \DateTimeImmutable());
                     $variant->identify($draft->number, $draft->unit);
+                    // One current value, no history (plan §4.4): an emptied field removes it.
+                    $variant->setCostPrice($cost);
                     // An empty price writes nothing: the history stays (owner 2026-11-20).
                     if ($price !== null) {
                         $this->writePrice($variant, $price[2], $price[0], $price[1]);

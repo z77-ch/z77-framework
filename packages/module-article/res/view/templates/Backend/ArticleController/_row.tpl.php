@@ -15,6 +15,10 @@
  *   - Preis: the price valid today from the history (A4) — a gross price says «brutto»; a price
  *     that only starts later shows its day («ab …»); none (a price set on the order line — owner
  *     2026-11-20) shows a muted «–», as the article picker does;
+ *   - Bestand (P7b stage 2, board «Lager · 4»): the stock on hand of the default variant,
+ *     right-aligned, a NEGATIVE figure red (`be-list__cell--negative`, owner Q2); a muted «–» for an
+ *     article without «führt Bestand». «Reserviert», «Verfügbar» (a reservation of zero is an empty
+ *     cell, as in Lager › Bestand) and «Einstandswert» are choosable columns, off by default;
  *   - every cell of a CHOOSABLE column is wrapped in `$definition->shows('…')` — the user's column
  *     choice («Spalten», table rule 7): the list and the row answer both hand the chosen definition
  *     (`ColumnChoice::apply()`); «Nr.» and «Bezeichnung» are fixed, the switch is a leading cell.
@@ -23,9 +27,11 @@
  * @var \Z77\Module\Article\Entities\Variant|null $variant  the default variant
  * @var \Z77\Module\Article\Entities\Price|null $price      the price shown
  * @var string $path                                         the group path
+ * @var \Z77\Module\Article\Stock\StockFigure|null $figure   the stock figures — null without «führt Bestand»
  * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var string $actionBase
  */
+use Z77\Module\Article\Stock\QuantityFormat;
 use Z77\Module\Vat\Calculation\PriceMode;
 use Z77\Shared\Money\AmountFormat;
 
@@ -35,6 +41,10 @@ $url        = $actionBase . '/edit?id=' . $id;
 $active     = $product->isActive();
 $later      = $price !== null && $price->getValidFrom() > new \DateTimeImmutable('today');
 $state      = $active ? 'Artikel öffnen — bearbeitbar' : 'Artikel öffnen — inaktiv, wird für neue Positionen nicht angeboten';
+$figure     = $product->isStockRelevant() ? ($figure ?? null) : null;
+$num        = static fn(int $value): string => 'be-list__cell be-list__cell--num' . ($value < 0 ? ' be-list__cell--negative' : '');
+$noStock    = '<span class="be-list__cell--muted" title="Führt keinen Bestand">–</span>';
+$cost       = $variant?->getCostPrice();
 ?>
                 <div class="be-list__item" data-entity="article:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
@@ -64,7 +74,16 @@ $state      = $active ? 'Artikel öffnen — bearbeitbar' : 'Artikel öffnen —
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_account')) ?>" data-priority="3"><?= e($product->getRevenueAccount()) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('stock')): ?>
-                        <span class="be-list__cell" data-priority="2"><?= $product->isStockRelevant() ? 'ja' : '<span class="be-list__cell--muted">nein</span>' ?></span>
+                        <span class="<?= $num($figure?->onHand ?? 0) ?>" data-priority="2"><?= $figure !== null ? e(QuantityFormat::of($figure->onHand)) : $noStock ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('reserved')): ?>
+                        <span class="<?= $num($figure?->reserved ?? 0) ?>" data-priority="2"><?= $figure !== null ? ($figure->reserved !== 0 ? e(QuantityFormat::of($figure->reserved)) : '') : $noStock ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('available')): ?>
+                        <span class="<?= $num($figure?->available() ?? 0) ?>" data-priority="2"><?= $figure !== null ? e(QuantityFormat::of($figure->available())) : $noStock ?></span>
+                        <?php endif; ?>
+                        <?php if ($definition->shows('cost_price')): ?>
+                        <span class="be-list__cell be-list__cell--num" data-priority="3"><?= $cost !== null ? e(AmountFormat::of($cost)) : '<span class="be-list__cell--muted" title="Kein Einstandswert erfasst">–</span>' ?></span>
                         <?php endif; ?>
                     </div>
                 </div>

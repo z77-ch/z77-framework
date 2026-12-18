@@ -32,8 +32,20 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   movements cannot be deleted any more, only deactivated. Orders already in Termin / Geliefert before the update are not in the journal
   until the step «Lager in Betrieb nehmen» (stage 4). A project that overrides `articleConfig.inc.php` must add
   `Stock\Entities\StockMovement` to its `doctrineEntities`.
+- **module-article — stock figures, the screens Lager › Bestand and Lager › Bewegungen (P7b stage 2).** A new menu group «Lager» under
+  Auftragswesen: **Bestand** lists every article that «führt Bestand» with Bestand · Reserviert · Verfügbar (negative red), filters
+  Warengruppe, «Bestand: negativ» and «Status», sorts by each figure, and offers Einstandswert / Wert under «Spalten»; ⋮ opens the
+  article's movements or the article. **Bewegungen** is the stock journal, newest first — date, article, kind, quantity, reservation,
+  document and reason; the lock of an order movement opens the order (module-order declares the new registry `stockSourceLinks`).
+  The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
+  column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
+  `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
 
 ### Changed
+
+- **module-article — Stammdaten › Artikel shows the stock.** The column «Bestand» shows the stock on hand (negative red, «–» for an
+  article without «Führt Bestand») instead of «ja / nein»; «Spalten» offers Reserviert, Verfügbar and Einstandswert. The article window
+  has a new section «Lager» with «Führt Bestand» (moved out of the MWST row), «Einstandswert», the figures and a «Bewegungen» link.
 
 - **module-backend — System › Navigation: «Verweis» can be searched.** The field in «Neuer Eintrag» / «Neues Kind in …» / «Eintrag
   bearbeiten» shows the whole menu (Bereich › Slot › Einträge) with a search over all levels and the path of each entry; «×» or

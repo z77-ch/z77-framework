@@ -22,6 +22,8 @@ use Z77\Core\DI,
     Z77\Module\Article\Services\InvalidArticleException,
     Z77\Module\Article\Services\ProductGroupTree,
     Z77\Module\Article\Validators\ArticleValidator,
+    Z77\Module\Article\Stock\StockFigure,
+    Z77\Module\Article\Stock\StockFigures,
     Z77\Module\Mandator\Services\CurrentMandator,
     Z77\Module\Mandator\Services\LedgerAccountCheck,
     Z77\Module\Vat\Entities\TaxCode,
@@ -43,7 +45,8 @@ use Z77\Core\DI,
  *
  *   - `list` — a STANDARD LIST ({@see ArticleListing}, listing.md): the state icon opens the
  *     article WINDOW, then Nr., Bezeichnung, Warengruppe (the path), Einheit, Preis, MWST, Konto,
- *     Bestand and the «Aktiv» switch; the list is a fetch region. Action cell: «+ Artikel»
+ *     Bestand (the stock on hand — P7b stage 2; Reserviert, Verfügbar, Einstandswert choosable)
+ *     and the «Aktiv» switch; the list is a fetch region. Action cell: «+ Artikel»
  *     (backend-screen.md §2, the most frequent action of the entry) — with the chosen group, so
  *     the new article starts in it with its defaults. The product-group filter is a FIELD in the
  *     toolbar (`groupPicker`, hc2 — the shared tree picker `partials/treePicker`, owner
@@ -55,7 +58,9 @@ use Z77\Core\DI,
  *     unit, price + «gültig ab» + net / gross, tax code (the shared picker
  *     of module-vat; tax code and net / gross are hidden while the mandator is NOT liable to VAT —
  *     the stored values travel as hidden fields), price and tax code optional (owner 2026-11-20), revenue account (module-mandator's datalist of the accounts «auf Belegen
- *     wählbar»), «führt Bestand»; below the form the price history, read-only. The save answers
+ *     wählbar»), the section «Lager» — «führt Bestand», «Einstandswert» and, for a saved article
+ *     that führt Bestand, its stock figures and the quiet «Bewegungen» link (P7b stage 2); below
+ *     the form the price history, read-only. The save answers
  *     with commands (close the window, reload the list region it came from; an edit also
  *     replaces its row — FETCH-ROW-001); without the script it is a page form;
  *   - `toggle-active` — the inline switch (product and variants together);
@@ -213,6 +218,7 @@ trait ArticleControllerTrait
         }
 
         $ledger  = new LedgerAccountCheck($this->em());
+        $stocked = $product !== null && $variant !== null && $product->isStockRelevant();
         $context = [
             'window'      => ListDefinition::isFetch($request),
             'origin'      => WindowOrigin::of($request),
@@ -229,6 +235,10 @@ trait ArticleControllerTrait
             // service asks the same answer, so the rule is the server's, not the template's.
             'liableToVat' => (new CurrentMandator($this->em()))->liableToVat(),
             'history'     => $variant !== null ? $this->articlePrices()->historyOf($variant) : [],
+            // Section «Lager» (P7b stage 2): the STORED article's figures and its movements — only
+            // when it «führt Bestand» (ADR-043 addendum point 3: the flag decides what is shown).
+            'figure'        => $stocked ? (new StockFigures($this->em()))->ofVariant((int) $variant->getId()) : null,
+            'movementsHref' => $stocked ? StockLayout::MOVEMENTS_BASE . '/list?' . http_build_query(['f_number' => $variant->getNumber()]) : '',
             'fmt'         => static fn($money) => AmountFormat::of($money),
             'entityCsrf'  => $product !== null ? DI::getCsrfService()->generateEntityToken('article', $product->getId()) : '',
             'actionBase'  => $this->articleListBase(),
@@ -278,6 +288,7 @@ trait ArticleControllerTrait
             stockRelevant:  $product->isStockRelevant(),
             productGroup:   (int) $product->getProductGroup()->getId(),
             description:    $product->getDescription(),
+            costPrice:      $variant->getCostPrice()?->toDecimal() ?? '',
         );
     }
 
@@ -399,16 +410,24 @@ trait ArticleControllerTrait
 
     /**
      * Per product what its row shows: the default variant, the price valid today (else the
-     * next one, «ab …») and the path of its group. Two queries for a page (no N+1); the tree is
-     * read once by the caller.
+     * next one, «ab …»), the path of its group and — for an article that «führt Bestand» — the
+     * stock figures of its default variant (P7b stage 2, {@see StockFigures}). Three queries for a
+     * page (no N+1); the tree is read once by the caller.
      *
      * @param list<Product> $products
-     * @return array<int, array{variant: ?Variant, price: ?Price, path: string}> product id → row data
+     * @return array<int, array{variant: ?Variant, price: ?Price, path: string, figure: ?StockFigure}> product id → row data
      */
     private function articleRows(array $products, ProductGroupTree $tree): array
     {
         $variants = $this->articleVariants()->defaultsFor($products);
         $prices   = $this->articlePrices()->shownAt(array_values($variants), new \DateTimeImmutable('today'));
+        $stocked  = [];
+        foreach ($products as $product) {
+            if ($product->isStockRelevant() && isset($variants[$product->getId()])) {
+                $stocked[] = (int) $variants[$product->getId()]->getId();
+            }
+        }
+        $figures  = (new StockFigures($this->em()))->of($stocked);
         $rows     = [];
         foreach ($products as $product) {
             $variant = $variants[$product->getId()] ?? null;
@@ -416,6 +435,7 @@ trait ArticleControllerTrait
                 'variant' => $variant,
                 'price'   => $variant !== null ? ($prices[$variant->getId()] ?? null) : null,
                 'path'    => $tree->path((int) $product->getProductGroup()->getId()),
+                'figure'  => $variant !== null ? ($figures[$variant->getId()] ?? null) : null,
             ];
         }
 
@@ -435,6 +455,7 @@ trait ArticleControllerTrait
             'variant'    => $row['variant'],
             'price'      => $row['price'],
             'path'       => $row['path'],
+            'figure'     => $row['figure'],
             // The user's column choice, as the list renders it — else the row has more cells than the head.
             'definition' => ColumnChoice::apply(ArticleListing::definition()),
             'actionBase' => $this->articleListBase(),

@@ -1,0 +1,32 @@
+<?php
+
+namespace Z77\Module\Article\Stock;
+
+/**
+ * How a stock quantity is written on a backend screen (P7b stage 2, board «Lager · 1»): thousandths
+ * in, text out — a whole number without decimals («24», «1'200»), any other with its three places
+ * («14.250», «0.750»); Swiss grouping with an apostrophe, a leading «−» (the minus sign, as
+ * `AmountFormat`). {@see signed()} adds «+» to a positive change (Lager › Bewegungen). No float.
+ */
+final class QuantityFormat
+{
+    private function __construct()
+    {
+    }
+
+    public static function of(int $thousandths): string
+    {
+        $abs     = abs($thousandths);
+        $units   = (string) intdiv($abs, 1000);
+        $grouped = strrev(implode("'", str_split(strrev($units), 3)));
+        $rest    = $abs % 1000;
+
+        return ($thousandths < 0 ? '−' : '') . $grouped . ($rest !== 0 ? '.' . str_pad((string) $rest, 3, '0', STR_PAD_LEFT) : '');
+    }
+
+    /** A change: «+24», «−6», «0». */
+    public static function signed(int $thousandths): string
+    {
+        return ($thousandths > 0 ? '+' : '') . self::of($thousandths);
+    }
+}

@@ -9,7 +9,7 @@
  * (`ColumnChoice::apply()`), handed to `_row`. No CSS and no JavaScript of its own.
  *
  * @var list<\Z77\Module\Article\Entities\Product> $products
- * @var array<int, array{variant: ?\Z77\Module\Article\Entities\Variant, price: ?\Z77\Module\Article\Entities\Price, path: string}> $rows
+ * @var array<int, array{variant: ?\Z77\Module\Article\Entities\Variant, price: ?\Z77\Module\Article\Entities\Price, path: string, figure: ?\Z77\Module\Article\Stock\StockFigure}> $rows
  * @var \Z77\Module\Article\Services\ProductGroupTree $tree
  * @var int|null $group  the group the list is filtered by (the toolbar's tree picker), null = all
  * @var \Z77\Shared\Listing\ListDefinition $definition
@@ -41,6 +41,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                     'variant'    => $rows[$product->getId()]['variant'] ?? null,
                     'price'      => $rows[$product->getId()]['price'] ?? null,
                     'path'       => $rows[$product->getId()]['path'] ?? '',
+                    'figure'     => $rows[$product->getId()]['figure'] ?? null,
                     'definition' => $definition,
                     'actionBase' => $actionBase,
                 ], 'Z77\\Module\\Article') ?>

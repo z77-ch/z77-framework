@@ -275,6 +275,33 @@ check('A24 lineText(): the name alone without a description; else name, "\n", th
     $plain === 'Beratung' && $lineVariant->lineText() === "Beratung\nAnalyse und Konzept\nvor Ort"
     && $lineLabeled->displayName() === 'Beratung 75 cl' && $lineLabeled->lineText() === "Beratung 75 cl\nAnalyse und Konzept\nvor Ort");
 
+// The cost price «Einstandswert» (P7b stage 2, plan §4.4, owner Q12 / board answer 10): optional,
+// one value per variant, a non-negative amount with two decimals at most.
+check('A25 the cost price is optional; «30», «1\'250.50», «12,5», «0» are amounts; empty → no money',
+    errorsOf(draft(['costPrice' => ''])) === [] && errorsOf(draft(['costPrice' => '30'])) === [] && errorsOf(draft(['costPrice' => "1'250.50"])) === []
+    && errorsOf(draft(['costPrice' => '12,5'])) === [] && errorsOf(draft(['costPrice' => '0'])) === []
+    && ArticleValidator::costPrice(draft(['costPrice' => '']), 'CHF') === null
+    && ArticleValidator::costPrice(draft(['costPrice' => "1'250.50"]), 'CHF')?->toDecimal() === '1250.50');
+check('A26 a negative cost price and a non-amount are refused on the field `cost_price`, each with its reason',
+    str_contains(errorsOf(draft(['costPrice' => '-5']))['cost_price'] ?? '', 'nicht negativ')
+    && str_contains(errorsOf(draft(['costPrice' => 'abc']))['cost_price'] ?? '', 'kein Betrag')
+    && isset(errorsOf(draft(['costPrice' => '1.234']))['cost_price']));
+$costBody = ArticleDraft::fromArray(['cost_price' => ' 30.00 ']);
+check('A27 the draft reads `cost_price` from a form body (trimmed, missing = empty), keeps it through the group defaults and maps it back',
+    $costBody->costPrice === '30.00' && ArticleDraft::fromArray([])->costPrice === ''
+    && draft(['costPrice' => '30', 'taxCode' => ''])->withDefaults('UN', '3200')->costPrice === '30'
+    && ($costBody->mapToArray()['cost_price'] ?? null) === '30.00');
+check('A28 the variant carries the cost price as money, nullable (column `cost_price`, MoneyType)',
+    (static function () use ($lineProduct): bool {
+        $p = new \ReflectionProperty(\Z77\Module\Article\Entities\AbstractVariant::class, 'costPrice');
+        $v = new \Z77\Module\Article\Entities\Variant($lineProduct);
+        $before = $v->getCostPrice();
+        $v->setCostPrice(\Z77\Shared\Money\Money::fromDecimal('30.00', 'CHF'));
+        $set = $v->getCostPrice()?->toDecimal();
+        $v->setCostPrice(null);
+        return $p->getType()?->allowsNull() === true && $before === null && $set === '30.00' && $v->getCostPrice() === null;
+    })());
+
 // ── G. the product-group tree (offline) ───────────────────────────────────
 
 echo "G. Product-group tree (offline)\n";
@@ -753,8 +780,21 @@ check('K39 at the limit: a target of ±999999999.999 books exactly; a movement B
     $kShape($kBook([new StockLineTarget('41', 5, '0', '-999999999.999')])) === [['41', 5, 'main', Thousandths::MAX, 0, false]]
     && throws(fn() => $kBook([new StockLineTarget('41', 5, '0', '999999999.999')], new StockConfirmation('x')), \RangeException::class)
     && $kJournal->figures(5) === [Thousandths::MAX, 0]);
-check('K40 Q3: the difference never reads «führt Bestand» — no stock-relevance name in the stock code (every article line is journalled)',
-    $named($codeOf($root . '/packages/module-article/src/Stock'), 'tockRelevant') === [] && $named($codeOf($root . '/packages/module-article/src/Stock'), 'stock_relevant') === []);
+// Since stage 2 the journal's repository also carries the SCREEN queries (Lager › Bestand / Bewegungen),
+// which show only the articles that «führen Bestand» — the flag decides what is shown (Q3). The write
+// path (the difference, the writer, the ledger and the repository's `heldBy()`) and the figures never read it.
+$k40Code  = $codeOf($root . '/packages/module-article/src/Stock');
+$k40Repo  = $root . '/packages/module-article/src/Stock/Repositories/StockMovementRepository.php';
+$k40Parts = [];
+foreach (preg_split('/\bfunction\s+/', $k40Code[$k40Repo] ?? '') as $k40Part) {
+    $k40Parts[(string) strtok($k40Part, '(')] = $k40Part;
+}
+$k40Flag  = static fn(string $c): bool => str_contains($c, 'tockRelevant') || str_contains($c, 'stock_relevant');
+check('K40 Q3: the difference never reads «führt Bestand» — no stock-relevance name in the stock code (every article line is journalled); only the repository\'s screen queries (stage 2) filter by it',
+    array_keys(array_filter(array_diff_key($k40Code, [$k40Repo => true]), $k40Flag)) === []
+    && isset($k40Parts['heldBy'], $k40Parts['sumsOf'], $k40Parts['onHandAt'], $k40Parts['stockListQuery'], $k40Parts['movementWhere'])
+    && !$k40Flag($k40Parts['heldBy']) && !$k40Flag($k40Parts['sumsOf']) && !$k40Flag($k40Parts['onHandAt'])
+    && $k40Flag($k40Parts['stockListQuery']) && $k40Flag($k40Parts['movementWhere']));
 
 // ── N. the one write path and the selection (offline, P7b stage 1) ───────
 
@@ -789,8 +829,9 @@ $wApply = static function (\Z77\Shared\Listing\ListDefinition $d, ?array $hidden
     return \Z77\Shared\Listing\ColumnChoice::apply($d);
 };
 $wDeclared = \Z77\Module\Article\Ui\ArticleListing::definition($tree->ids())->declared();
-check('W1 the ids: «Nr.» and «Bezeichnung» fixed; the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed); Warengruppe (`group_path` — never `group`, the filter\'s key), Einheit, Preis, MWST, Konto, Bestand choosable; hiding «Warengruppe» keeps the group filter in the address',
-    array_values(array_map(static fn($c) => $c->id, array_filter($wDeclared, static fn($c) => $c->isChoosable()))) === ['group_path', 'unit', 'price', 'f_tax', 'f_account', 'stock']
+check('W1 the ids: «Nr.» and «Bezeichnung» fixed; the switch «Aktiv» the FIRST cell (table rule 5b, owner 2026-12-08) and no column of the chooser (no id, not fixed); Warengruppe (`group_path` — never `group`, the filter\'s key), Einheit, Preis, MWST, Konto, Bestand choosable — and Reserviert, Verfügbar, Einstandswert (P7b stage 2), off by default; hiding «Warengruppe» keeps the group filter in the address',
+    array_values(array_map(static fn($c) => $c->id, array_filter($wDeclared, static fn($c) => $c->isChoosable()))) === ['group_path', 'unit', 'price', 'f_tax', 'f_account', 'stock', 'reserved', 'available', 'cost_price']
+    && array_values(array_map(static fn($c) => $c->id, array_filter($wDeclared, static fn($c) => $c->offByDefault))) === ['reserved', 'available', 'cost_price']
     && array_values(array_map(static fn($c) => $c->label, array_filter($wDeclared, static fn($c) => $c->fixed))) === ['Nr.', 'Bezeichnung']
     && $wDeclared[0]->label === 'Aktiv' && $wDeclared[0]->id === null && !$wDeclared[0]->fixed && $wDeclared[1]->isSlot()
     && \Z77\Shared\Listing\ColumnChoice::returnPath('/backend/order/article/list?group=3&f_account=3200', ['group_path', 'f_account']) === '/backend/order/article/list?group=3');
@@ -808,12 +849,12 @@ $wHtml  = $tplRenderer->partial('Backend/ArticleController/listAction', [
     'tree' => $tree, 'group' => 3, 'actionBase' => '/backend/order/article',
 ]);
 $wAlone = $tplRenderer->partial('Backend/ArticleController/_row', ['product' => $wProduct] + $wRow + ['definition' => $wDef, 'actionBase' => '/backend/order/article']);
-check('W2 a hidden set (Warengruppe, Preis, Konto; a fixed «Nr.» ignored): head and row carry the same seven cells (Aktiv · state icon · Nr. · Bezeichnung · Einheit · MWST · Bestand — the switch LEFT of the state icon, table rule 5b) — the row a save or the switch answers with alone (`_row`, FETCH-ROW-001) too; the search of the hidden «Konto» ends, the group filter and the name search stay; «Spalten (5 von 8)» before «Zurücksetzen» (the switch is not counted), two ticked and disabled; the chooser returns to the list with its group',
+check('W2 a hidden set (Warengruppe, Preis, Konto; a fixed «Nr.» ignored): head and row carry the same seven cells (Aktiv · state icon · Nr. · Bezeichnung · Einheit · MWST · Bestand — the switch LEFT of the state icon, table rule 5b) — the row a save or the switch answers with alone (`_row`, FETCH-ROW-001) too; the search of the hidden «Konto» ends, the group filter and the name search stay; «Spalten (5 von 11)» before «Zurücksetzen» (the switch is not counted), two ticked and disabled; the chooser returns to the list with its group',
     $wDef->isChosen() && $wDef->shows('f_number') && !$wDef->shows('group_path') && count($wDef->columns()) === 7
     && preg_match_all('/class="be-list__col[ "]/', $wHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $wHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $wAlone) === 7
     && !str_contains($wHtml, 'Pfad-W2') && !str_contains($wHtml, 'id="article-find-f_account"') && $wState->value('f_account') === '' && $wState->parsed('f_name') === 'Wein' && $wState->extra('group') === '3'
     && preg_match('/<div class="be-list__row[^"]*">\s*<span class="be-list__cell be-list__cell--switch">/', $wAlone) === 1 && strpos($wAlone, 'data-fetch-toggle=') < strpos($wAlone, 'be-list__state') && !str_contains($wAlone, 'be-list__cell--actions')
-    && str_contains($wHtml, '>Spalten (5 von 8) <span') && substr_count($wHtml, ' checked disabled>') === 2 && !str_contains($wHtml, '>Aktiv</span></label>') && str_contains($wHtml, 'name="list" value="article-find"')
+    && str_contains($wHtml, '>Spalten (5 von 11) <span') && substr_count($wHtml, ' checked disabled>') === 2 && !str_contains($wHtml, '>Aktiv</span></label>') && str_contains($wHtml, 'name="list" value="article-find"')
     && str_contains($wHtml, 'name="return" value="/backend/order/article/list?f_name=Wein&amp;group=3"')
     && strpos($wHtml, 'popovertarget="article-find-columns"') < strpos($wHtml, 'be-list__section-title'));
 $wNone = $tplRenderer->partial('Backend/ArticleController/listAction', [
@@ -822,11 +863,135 @@ $wNone = $tplRenderer->partial('Backend/ArticleController/listAction', [
 ]);
 $wTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/ArticleControllerTrait.php');
 $wHelp  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/list.help.tpl.php');
-check('W3 without a choice all ten columns and the plain «Spalten»; the trait builds the list AND the row answer through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
-    preg_match_all('/class="be-list__col[ "]/', $wNone) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wNone) === 10 && preg_match('/>Spalten <span aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'Pfad-W2')
+check('W3 without a choice the ten default columns and «Spalten (8 von 11)» — the three stock columns off by default (P7b stage 2) tell that there is more; the trait builds the list AND the row answer through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
+    preg_match_all('/class="be-list__col[ "]/', $wNone) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wNone) === 10 && str_contains($wNone, '>Spalten (8 von 11) <span aria-hidden="true">') && str_contains($wNone, 'Pfad-W2')
     && str_contains($wTrait, '$definition = ColumnChoice::apply(ArticleListing::definition($tree->ids()));') && str_contains($wTrait, "'definition' => ColumnChoice::apply(ArticleListing::definition()),")
     && str_contains($wHelp, '<strong>Spalten</strong>') && str_contains($wHelp, '<strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer, ebenso Schalter und Stift am Zeilenanfang'));
+
+// The stock figures in the article list (P7b stage 2, board «Lager · 4» B5).
+$wFigure  = new \Z77\Module\Article\Stock\StockFigure(41, -3000, 6000);
+$wVariant->setCostPrice(\Z77\Shared\Money\Money::fromDecimal('30.00', 'CHF'));
+$wStock   = \Z77\Module\Article\Ui\ArticleListing::definition($tree->ids())->withHidden(['group_path', 'unit', 'price', 'f_tax', 'f_account'], ['reserved', 'available', 'cost_price']);
+$wFigRow  = $tplRenderer->partial('Backend/ArticleController/_row', ['product' => $wProduct, 'figure' => $wFigure] + $wRow + ['definition' => $wStock, 'actionBase' => '/backend/order/article']);
+$wService = new \Z77\Module\Article\Entities\Product('test', new \DateTimeImmutable());
+$wService->describe('Beratung', 'UN', '3400', false, '');
+(new \ReflectionProperty(AbstractProduct::class, 'id'))->setValue($wService, 32);
+$wSvcVar  = new \Z77\Module\Article\Entities\Variant($wService);
+$wSvcRow  = $tplRenderer->partial('Backend/ArticleController/_row', ['product' => $wService, 'variant' => $wSvcVar, 'price' => null, 'path' => '', 'figure' => new \Z77\Module\Article\Stock\StockFigure(0, 5000, 0), 'definition' => $wStock, 'actionBase' => '/backend/order/article']);
+check('W4 «Bestand» is the stock on hand, right-aligned — negative red with the minus sign («−3»); the chosen «Reserviert» / «Verfügbar» (−9, red) / «Einstandswert» (30.00); an article WITHOUT «führt Bestand» shows a muted «–» in every figure (never a number, even if the journal holds one — Q3)',
+    preg_match_all('/class="be-list__cell[ "]/', $wFigRow) === 8
+    && str_contains($wFigRow, '<span class="be-list__cell be-list__cell--num be-list__cell--negative" data-priority="2">−3</span>')
+    && str_contains($wFigRow, '<span class="be-list__cell be-list__cell--num" data-priority="2">6</span>')
+    && str_contains($wFigRow, '<span class="be-list__cell be-list__cell--num be-list__cell--negative" data-priority="2">−9</span>')
+    && str_contains($wFigRow, '>30.00</span>') && !str_contains($wFigRow, '>ja<')
+    && substr_count($wSvcRow, 'title="Führt keinen Bestand">–</span>') === 3 && !str_contains($wSvcRow, '>5</span>') && !str_contains($wSvcRow, '>nein<'));
+check('W5 the trait reads the figures of a page in ONE call for the stock-keeping articles (StockFigures::of), hands them to the list and to the row answer',
+    str_contains($wTrait, '$figures  = (new StockFigures($this->em()))->of($stocked);') && str_contains($wTrait, "'figure'     => \$row['figure'],")
+    && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/listAction.tpl.php'), "'figure'     => \$rows[\$product->getId()]['figure'] ?? null,")
+    && str_contains($wHelp, 'negativ in Rot') && !str_contains($wHelp, 'noch nicht verfügbar'));
 unset($GLOBALS['z77WColumns']);
+
+// ── S. the stock screens (offline, P7b stage 2) ──────────────────────────
+
+echo "S. Stock screens — Lager › Bestand and Bewegungen, the figures, the article window's section «Lager» (offline, P7b stage 2)\n";
+$qf = \Z77\Module\Article\Stock\QuantityFormat::class;
+check('S1 a quantity: whole without decimals, else three places; «\'» groups thousands; the minus sign «−»; a change carries «+»',
+    $qf::of(24000) === '24' && $qf::of(14250) === '14.250' && $qf::of(750) === '0.750' && $qf::of(1200000) === "1'200" && $qf::of(-3000) === '−3'
+    && $qf::of(-1234567) === "−1'234.567" && $qf::of(0) === '0' && $qf::signed(24000) === '+24' && $qf::signed(-6000) === '−6' && $qf::signed(0) === '0');
+$sFig = new \Z77\Module\Article\Stock\StockFigure(7, 24000, 6000);
+check('S2 the figures: available = on hand − reserved; none() is zero',
+    $sFig->available() === 18000 && \Z77\Module\Article\Stock\StockFigure::none(7)->available() === 0 && (new \Z77\Module\Article\Stock\StockFigure(7, -3000, 2000))->available() === -5000);
+$sKind = \Z77\Module\Article\Stock\StockKind::class;
+check('S3 the kinds in words (plan §4.1, owner Q6 — goods receipt is a kind); an unknown kind shows as stored; a source movement is «Beleg» until its source answers',
+    $sKind::label('receipt') === 'Wareneingang' && $sKind::label('stocktake') === 'Inventur' && $sKind::label('opening') === 'Anfangsbestand' && $sKind::label('xyz') === 'xyz'
+    && array_keys($sKind::LABELS) === ['receipt', 'correction', 'shrinkage', 'breakage', 'opening', 'stocktake'] && $sKind::SOURCE_FALLBACK === 'Beleg');
+$sDef  = \Z77\Module\Article\Ui\StockListing::definition($tree->ids());
+$sCols = array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->id ?? ($c->ariaLabel ?? $c->label), $sDef->declared());
+check('S4 Lager › Bestand: id «stock»; ⋮ · Nr. · Bezeichnung (fixed) · Warengruppe · Einheit · Bestand · Reserviert · Verfügbar (numbers, sortable, the larger first) · Einstandswert · Wert (off by default); filters group, «Bestand» (Alle / negativ), «Status» (Aktive first); sorted by number',
+    $sDef->id === 'stock' && $sCols === ['Aktionen', 'f_number', 'f_name', 'group_path', 'unit', 'on_hand', 'reserved', 'available', 'cost_price', 'value']
+    && array_values(array_map(static fn($c) => $c->id, array_filter($sDef->declared(), static fn($c) => $c->offByDefault))) === ['cost_price', 'value']
+    && $sDef->read([])->extra('stock') === 'all' && $sDef->read([])->extra('active') === 'active' && $sDef->read(['stock' => 'x'])->extra('stock') === 'all'
+    && $sDef->read([])->sort === 'number');
+$sSearch = \Z77\Module\Article\Ui\StockListing::search($sDef->read(['group' => '2', 'stock' => 'negative', 'active' => 'all', 'f_number' => ' W-1 ', 'sort' => 'available', 'dir' => 'desc']), $tree);
+$sPlain  = \Z77\Module\Article\Ui\StockListing::search($sDef->read([]), $tree);
+check('S5 what Bestand asks: the group WITH its sub-groups, «negativ», the status, the text trimmed, the sort by a figure; only a sort or filter by a figure needs the figures of every article',
+    $sSearch->groupIds === $tree->subtreeIds(2) && $sSearch->negativeOnly && $sSearch->active === 'all' && $sSearch->number === 'W-1' && $sSearch->sort === 'available'
+    && $sSearch->needsAllFigures() && !$sPlain->needsAllFigures() && $sPlain->groupIds === null
+    && throws(fn() => new \Z77\Module\Article\Stock\Repositories\StockListSearch(sort: 'price'), \InvalidArgumentException::class));
+$sLinks = ['order' => new class implements \Z77\Module\Article\Stock\StockSourceLink {
+    public function sourceType(): string { return 'order'; }
+    public function kindLabel(): string { return 'Auftrag'; }
+    public function documents(UnifiedEntityManager $em, array $refs): array { return []; }
+    public function steps(UnifiedEntityManager $em, array $triggers): array { return []; }
+}];
+$sKinds = \Z77\Module\Article\Ui\StockMovementListing::kindOptions($sLinks);
+$sMDef  = \Z77\Module\Article\Ui\StockMovementListing::definition($tree->ids(), $sKinds);
+$sMCols = array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->id ?? ($c->ariaLabel ?? $c->label), $sMDef->declared());
+$sMS    = \Z77\Module\Article\Ui\StockMovementListing::search($sMDef->read(['kind' => 'source:order', 'f_time' => '12.2026', 'f_name' => 'Barolo']), $tree);
+$sMR    = \Z77\Module\Article\Ui\StockMovementListing::search($sMDef->read(['kind' => 'receipt']), $tree);
+check('S6 Lager › Bewegungen: id «stock-movement»; lock · Zeitpunkt · Art.-Nr. · Bezeichnung (fixed) · Art · Menge · Reserviert · Beleg · Grund · Von; «Art» = Alle, each source by its word («Auftrag»), then the kinds; a source choice asks by source type, a kind by kind; «Zeitpunkt» takes a period (a month); newest first',
+    $sMDef->id === 'stock-movement' && $sMCols === ['Beleg öffnen', 'f_time', 'f_number', 'f_name', 'kind_label', 'quantity', 'reserved', 'document', 'reason', 'actor']
+    && $sKinds === ['all' => 'Alle', 'source:order' => 'Auftrag'] + $sKind::LABELS
+    && $sMS->sourceType === 'order' && $sMS->kind === null && $sMS->period === ['2026-12-01', '2026-12-31'] && $sMS->name === 'Barolo' && $sMS->descending
+    && $sMR->kind === 'receipt' && $sMR->sourceType === null && $sMDef->read(['kind' => 'nope'])->extra('kind') === 'all');
+$sRowN  = new \Z77\Module\Article\Stock\StockListRow(41, 31, 'W-1011', 'Petite Arvine 2023', 'Fl.', 3, true, new \Z77\Module\Article\Stock\StockFigure(41, -3000, 0), \Z77\Shared\Money\Money::fromDecimal('20.00', 'CHF'));
+$sRowP  = new \Z77\Module\Article\Stock\StockListRow(42, 32, 'K-3001', 'Bergkäse', 'kg', 3, false, new \Z77\Module\Article\Stock\StockFigure(42, 14250, 2000), null);
+$sAll   = $sDef->withHidden([], ['cost_price', 'value']);
+$sHtmlN = $tplRenderer->partial('Backend/StockController/_row', ['row' => $sRowN, 'path' => 'Wein › Weisswein', 'definition' => $sAll, 'actionBase' => '/backend/order/stock']);
+$sHtmlP = $tplRenderer->partial('Backend/StockController/_row', ['row' => $sRowP, 'path' => 'Käse', 'definition' => $sAll, 'actionBase' => '/backend/order/stock']);
+check('S7 a Bestand row: ⋮ opens the row\'s menu; a NEGATIVE stock and available red with «−»; a reservation of zero an empty cell; Wert = Bestand × Einstandswert (red when negative); without a cost price «–»; an inactive article struck through',
+    str_contains($sHtmlN, 'data-menu-open="/backend/order/stock/actions?id=41"') && preg_match_all('/class="be-list__cell[ "]/', $sHtmlN) === 10
+    && substr_count($sHtmlN, 'be-list__cell--negative">−3</span>') === 2 && str_contains($sHtmlN, 'data-priority="2"></span>')
+    && str_contains($sHtmlN, '>20.00</span>') && str_contains($sHtmlN, 'be-list__cell--negative">−60.00</span>')
+    && str_contains($sHtmlP, '>14.250</span>') && str_contains($sHtmlP, '>2</span>') && str_contains($sHtmlP, '>12.250</span>') && substr_count($sHtmlP, 'title="Kein Einstandswert erfasst">–</span>') === 2
+    && str_contains($sHtmlP, 'be-list__row--inactive') && !str_contains($sHtmlP, 'be-list__cell--negative'));
+$sMenu = $tplRenderer->partial('Backend/StockController/actions', ['variant' => $wVariant, 'movementsHref' => '/backend/order/stock-movement/list?f_number=W-1011', 'articleHref' => '/backend/order/article/edit?id=31']);
+check('S8 the ⋮ menu: «Bewegungen» (the movements searched by the number) and «Artikel öffnen» (the article window, back into the stock list region); nothing of stage 3 or later',
+    substr_count($sMenu, 'role="menuitem"') === 2 && str_contains($sMenu, 'href="/backend/order/stock-movement/list?f_number=W-1011"')
+    && str_contains($sMenu, 'data-window-open="/backend/order/article/edit?id=31" data-origin="region:stock-list"') && !str_contains($sMenu, 'Inventur') && !str_contains($sMenu, 'Stichtag'));
+$sMove  = new \Z77\Module\Article\Stock\StockMovementRow(9, new \DateTimeImmutable('2026-12-18 14:05'), 41, 'W-1011', 'Petite Arvine 2023', 'Fl.', $sKind::SOURCE, 'order', '17', 'status:termin>geliefert', null, 'peter', -6000, -6000);
+$sBack  = new \Z77\Module\Article\Stock\StockMovementRow(10, new \DateTimeImmutable('2026-12-18 15:00'), 41, 'W-1011', 'Petite Arvine 2023', 'Fl.', $sKind::SOURCE, 'order', '17', 'lines', 'Falsch geliefert', 'peter', 2000, 0);
+$sWords = ['kind' => 'Auftrag', 'document' => 'Auftrag 1042', 'href' => '/backend/order/order/edit?id=17', 'step' => 'Termin → Geliefert'];
+$sMAll  = $sMDef->withHidden([]);
+$sMHtml = $tplRenderer->partial('Backend/StockMovementController/_row', ['row' => $sMove, 'words' => $sWords, 'definition' => $sMAll]);
+$sMBack = $tplRenderer->partial('Backend/StockMovementController/_row', ['row' => $sBack, 'words' => ['href' => null, 'step' => 'Positionen geändert'] + $sWords, 'definition' => $sMAll]);
+check('S9 a movement row: the lock opens the order window (back into the movement region); Zeitpunkt d.m.Y H:i; the changes signed and NOT red; Beleg «Auftrag 1042»; the step muted in «Grund»; a reversal shows «Rückbuchung: <reason>»; nothing to open = an empty cell; a zero change an empty cell',
+    str_contains($sMHtml, 'href="/backend/order/order/edit?id=17" data-window-open="/backend/order/order/edit?id=17" data-origin="region:stock-movement-list"') && str_contains($sMHtml, '#icon-lock')
+    && str_contains($sMHtml, '>18.12.2026 14:05</label>') && substr_count($sMHtml, '>−6</span>') === 2 && !str_contains($sMHtml, 'negative')
+    && str_contains($sMHtml, '>Auftrag 1042</span>') && str_contains($sMHtml, 'be-list__cell--muted" data-priority="3" title="Termin → Geliefert">Termin → Geliefert</span>')
+    && str_contains($sMBack, '>Rückbuchung: Falsch geliefert</span>') && str_contains($sMBack, '>+2</span>') && !str_contains($sMBack, 'be-list__state') && str_contains($sMBack, '<span class="be-list__cell be-list__cell--num" data-priority="2"></span>'));
+$sOrderCfg = (string) file_get_contents($root . '/packages/module-order/src/App/Config/orderConfig.inc.php');
+$sLinkSrc  = (string) file_get_contents($root . '/packages/module-order/src/Stock/OrderStockSourceLink.php');
+$sNav      = json_decode((string) file_get_contents($root . '/packages/module-article/data/framework/routing/navigation.d/module-article.json'), true);
+$sNavBy    = array_column($sNav, null, 'key');
+check('S10 the source link: module-order declares `stockSourceLinks` (article names no order — K13); the menu group «Lager» under Auftragswesen with Bestand and Bewegungen (owner Q9)',
+    str_contains($sOrderCfg, "'stockSourceLinks' => [\\Z77\\Module\\Order\\Stock\\OrderStockSourceLink::class],") && str_contains($sLinkSrc, 'implements StockSourceLink')
+    && \Z77\Module\Article\Stock\StockSourceLinks::CONFIG_KEY === 'stockSourceLinks'
+    && ($sNavBy['lager']['parent_key'] ?? '') === 'auftraege' && ($sNavBy['lager']['name'] ?? '') === 'Lager'
+    && ($sNavBy['lager-bestand']['controller'] ?? '') === 'stock' && ($sNavBy['lager-bestand']['parent_key'] ?? '') === 'lager'
+    && ($sNavBy['lager-bewegungen']['controller'] ?? '') === 'stock-movement' && ($sNavBy['lager-bewegungen']['parent_key'] ?? '') === 'lager');
+
+$sWin = static fn(array $extra, ArticleDraft $d) => $tplRenderer->partial('Backend/ArticleController/edit', [
+    'product' => $wProduct, 'variant' => $wVariant, 'draft' => $d, 'version' => 3, 'validator' => $fArticleValidator($d), 'codes' => [], 'groups' => $fTree->selectableNodes(),
+    'accounts' => [], 'ledger' => false, 'liableToVat' => false, 'history' => [], 'fmt' => static fn($m) => (string) $m, 'entityCsrf' => 'x',
+    'csrfToken' => 'tok', 'window' => true, 'origin' => 'page', 'actionBase' => '/backend/order/article',
+] + $extra);
+$sWinStock = $sWin(['figure' => new \Z77\Module\Article\Stock\StockFigure(41, 24000, 30000), 'movementsHref' => '/backend/order/stock-movement/list?f_number=WG-1'], draft(['costPrice' => '30.00', 'stockRelevant' => true]));
+$sWinNone  = $sWin(['figure' => null, 'movementsHref' => ''], draft(['costPrice' => '', 'stockRelevant' => false]));
+$sWinBad   = $sWin([], draft(['costPrice' => '-1']));
+check('S11 the article window: the section «Lager» holds «Führt Bestand» (moved out of the tax row) and «Einstandswert» (placeholder «z. B. 30.00»); with «führt Bestand» the figures below in the unit, a negative one red; «Bewegungen» quiet behind the separator, waiting while the form is dirty',
+    str_contains($sWinStock, '<div class="be-form__section">Lager</div>') && strpos($sWinStock, '>Lager</div>') < strpos($sWinStock, 'id="article-stock_relevant"')
+    && strpos($sWinStock, 'id="article-stock_relevant"') < strpos($sWinStock, 'id="article-cost_price"')
+    && str_contains($sWinStock, 'name="cost_price" value="30.00" inputmode="decimal" placeholder="z. B. 30.00"')
+    && str_contains($sWinStock, 'Bestand:</span> 24 Stk</div>') && str_contains($sWinStock, 'Reserviert:</span> 30 Stk</div>')
+    && str_contains($sWinStock, 'Verfügbar:</span> <span class="be-list__cell--negative">−6 Stk</span>')
+    && preg_match('#<span class="z77-form-actions__sep" aria-hidden="true"></span><a class="be-btn be-btn--quiet" href="/backend/order/stock-movement/list\?f_number=WG-1"[^>]* data-dirty-locks="article-form"[^>]*>Bewegungen</a>#', $sWinStock) === 1
+    && strpos($sWinStock, 'Löschen …') < strpos($sWinStock, '>Bewegungen</a>'));
+check('S12 without «führt Bestand» (and for a new article): the section with switch and «Einstandswert», no figures, no «Bewegungen»; a refused cost price shows its error on the field',
+    str_contains($sWinNone, '>Lager</div>') && str_contains($sWinNone, 'id="article-cost_price"') && !str_contains($sWinNone, 'be-list__facts') && !str_contains($sWinNone, '>Bewegungen</a>')
+    && !str_contains($fNew, 'be-list__facts') && str_contains($fNew, 'id="article-cost_price"')
+    && str_contains($sWinBad, 'aria-invalid="true">') && str_contains($sWinBad, 'nicht negativ') && str_contains($sWinBad, 'data-z77-field-error')
+    && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/edit.help.tpl.php'), '<section data-help-field="cost_price">'));
 
 // ── T. the product-group tree searches like a list (offline, owner 2026-12-09) ─
 
@@ -1031,6 +1196,20 @@ check('B6a a new article without a description stores \'\' (the column of Versio
 $product = $service->update((int) $product->getId(), $product->getVersion(), $draft(['validFrom' => '2026-10-01', 'description' => "Analyse\nKonzept"]));
 check('B6b the description is saved multi-line; the variant\'s line text is name + description', $db->fetchOne('SELECT description FROM article_product WHERE id = ?', [$product->getId()]) === "Analyse\nKonzept"
     && $variants->defaultOf($product)?->lineText() === "Beratung\nAnalyse\nKonzept");
+// The cost price «Einstandswert» (P7b stage 2, migration Version20261218170000): on the DEFAULT variant,
+// one value — a new one replaces it, an emptied field removes it; the price history is not touched.
+$bCost   = static fn(): mixed => $db->fetchOne('SELECT cost_price FROM article_variant WHERE id = ?', [$variant->getId()]);
+$bBefore = $bCost();
+$product = $service->update((int) $product->getId(), $product->getVersion(), $draft(['validFrom' => '2026-10-01', 'description' => "Analyse\nKonzept", 'costPrice' => "1'250.5"]));
+$bSet    = $bCost();
+$product = $service->update((int) $product->getId(), $product->getVersion(), $draft(['validFrom' => '2026-10-01', 'description' => "Analyse\nKonzept", 'costPrice' => '30']));
+$bNew    = $bCost();
+$bRead   = $em->getRepository(\Z77\Module\Article\Entities\Variant::class)->find((int) $variant->getId())?->getCostPrice()?->toDecimal();
+$product = $service->update((int) $product->getId(), $product->getVersion(), $draft(['validFrom' => '2026-10-01', 'description' => "Analyse\nKonzept", 'costPrice' => '']));
+$bCostBad = caught(fn() => $service->update((int) $product->getId(), $product->getVersion(), $draft(['validFrom' => '2026-10-01', 'costPrice' => '-1'])), \Z77\Module\Article\Services\InvalidArticleException::class);
+check('B6c the cost price is stored on the default variant (DECIMAL(15,2), NULL without one): «1\'250.5» → 1250.50, «30» replaces it (read back as money), an emptied field removes it, a negative one is refused on the field; no price row is written',
+    $bBefore === null && $bSet === '1250.50' && $bNew === '30.00' && $bRead === '30.00' && $bCost() === null
+    && isset($bCostBad?->validator->getFieldErrors()['cost_price']) && $count('article_price') === 1);
 
 $v = $product->getVersion();
 $product = $service->update((int) $product->getId(), $v, $draft(['price' => '150.00', 'validFrom' => '2026-10-20']));

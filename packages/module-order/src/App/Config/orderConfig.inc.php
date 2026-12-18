@@ -53,6 +53,11 @@ return [
     // module. The customer of an order (any phase) stays — «Hat Aufträge».
     'contactUsage' => [\Z77\Module\Order\Usage\OrderContactUsage::class],
 
+    // The stock screens (P7b stage 2, module-article's registry `stockSourceLinks`): Lager ›
+    // Bewegungen shows an order's movements as «Auftrag <number>» with the step in words; its lock
+    // opens the order window.
+    'stockSourceLinks' => [\Z77\Module\Order\Stock\OrderStockSourceLink::class],
+
     // The backend dashboard (ADR-052): this module's pending work and «+ Neu» buttons —
     // module-backend collects every module's `dashboard` list (`DashboardContributors`).
     'dashboard' => [\Z77\Module\Order\Dashboard\OrderDashboard::class],

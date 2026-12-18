@@ -35,6 +35,9 @@ use Z77\Shared\Money\Money;
  * code that IS given is judged as always. The creditor profile's model (owner decision 5,
  * 2026-11-15).
  *
+ * The COST PRICE («Einstandswert», P7b stage 2, plan §4.4) is optional and follows the price
+ * field's rule — not negative, at most two decimals, «'» groups; empty = none.
+ *
  * The reference rule (ADR-043 decision 19): a NEW reference needs an ACTIVE tax code; an
  * article that KEEPS its code ($keptTaxCode) keeps it although it was deactivated since. The
  * same for the group: an inactive group is not offered, the article that hangs there keeps it
@@ -146,6 +149,30 @@ class ArticleValidator extends EntityValidator
                 ? 'Der Preis ist nicht negativ — eine Rücknahme ist eine Position mit negativer Menge.'
                 : 'Der Preis ist kein Betrag (z.B. 120.00 oder 1\'250.50).');
         }
+    }
+
+    /** Optional (P7b stage 2, plan §4.4): empty = none; else the price field's rule. */
+    public function validateCostPrice(string $costPrice): void
+    {
+        if (trim($costPrice) === '') {
+            return;
+        }
+        if (self::normalizePrice($costPrice) === null) {
+            $this->addFieldError('cost_price', str_starts_with(trim($costPrice), '-')
+                ? 'Der Einstandswert ist nicht negativ.'
+                : 'Der Einstandswert ist kein Betrag (z.B. 30.00 oder 1\'250.50).');
+        }
+    }
+
+    /** The validated cost price as money in $currency, null when none was typed — call only after {@see isValid()}. */
+    public static function costPrice(ArticleDraft $draft, string $currency): ?Money
+    {
+        if (trim($draft->costPrice) === '') {
+            return null;
+        }
+        $decimal = self::normalizePrice($draft->costPrice) ?? throw new \LogicException('The cost price was not validated');
+
+        return Money::fromDecimal($decimal, $currency);
     }
 
     public function validatePriceMode(string $mode): void
