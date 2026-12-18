@@ -1,0 +1,121 @@
+<?php
+
+namespace Z77\Module\Newsletter\SignUp;
+
+use Z77\Core\Services\ModuleManager;
+use Z77\Module\Newsletter\Registry\ModuleDeclarations;
+
+/**
+ * The sentences of the public sign-up (ADR-064 decision 16, build plan §4) — the pattern of
+ * `Marketing\AdvertisingTexts`. {@see DEFAULTS} is the one place they are written; a project writes ONLY
+ * the ones it words differently, whole sentences, plain text, in the extension file
+ * `App/Config/signUpTextsConfig.inc.php` of any module:
+ *
+ * ```php
+ * // a project: override/z77/module/<its module>/src/App/Config/signUpTextsConfig.inc.php
+ * return ['blockedText' => 'An diese Adresse senden wir zurzeit nichts. «{titel}» bleibt darum aus.'];
+ * ```
+ *
+ * The list grows with the stages that show a text: the confirmation mail (stage 3), the confirmation page
+ * (stage 4), the default form and its thank-you page (stage 6). Stage 2 ships the sentence of its default
+ * hand-over.
+ *
+ * Plain text, escaped on output. A placeholder is accepted only in the texts {@see PLACEHOLDERS} names for
+ * it: {@see TITLE} the hand-over's title, {@see ADDRESS} the masked address (on the page only), {@see UNTIL}
+ * the end of the link's validity. A declaration REPLACES the default. Wrong entries fail here, naming their
+ * origin: an unknown key (a typo would silently keep the default), an empty text, a placeholder the text
+ * does not fill, two modules that word the same text differently.
+ */
+final class SignUpTexts
+{
+    public const CONFIG_KEY = 'signUpTexts';
+
+    /** The hand-over's title («Newsletter»). */
+    public const TITLE = '{titel}';
+
+    /** The masked address («k…@example.ch») — on the confirmation page only, never in a stored text. */
+    public const ADDRESS = '{adresse}';
+
+    /** The end of the link's validity. */
+    public const UNTIL = '{bis}';
+
+    /** key => text. */
+    public const DEFAULTS = [
+        // The default hand-over's refusal for an undeliverable address (decision 10): stored as the
+        // request's result and shown to the person on the confirmation page — so no address in it.
+        'blockedText' => 'An diese Adresse können wir zurzeit keine E-Mails senden. Die Anmeldung für «{titel}» lässt sich darum nicht abschliessen.',
+    ];
+
+    /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */
+    public const PLACEHOLDERS = [
+        'blockedText' => [self::TITLE],
+    ];
+
+    /** @var array<string, string> key => text, every key of {@see DEFAULTS} */
+    private array $texts = self::DEFAULTS;
+
+    /** @param array<string, mixed> $declarations origin => [key => text], as {@see ModuleDeclarations::collect()} returns them */
+    public function __construct(array $declarations = [])
+    {
+        $origins = [];
+        foreach ($declarations as $origin => $texts) {
+            if (!is_array($texts)) {
+                throw new \RuntimeException("❌ {$origin} must be an array of key => 'text'.");
+            }
+            foreach ($texts as $key => $text) {
+                $text = self::checked($key, $text, (string) $origin);
+                if (isset($origins[$key]) && $this->texts[$key] !== $text) {
+                    throw new \RuntimeException("❌ {$origin}: '{$key}' is already declared with another text ({$origins[$key]}).");
+                }
+                $this->texts[$key] = $text;
+                $origins[$key] ??= $origin;
+            }
+        }
+    }
+
+    /** The defaults, each replaced by what a module's config or extension file declares. */
+    public static function fromModules(ModuleManager $modules): self
+    {
+        return new self(ModuleDeclarations::collect($modules, self::CONFIG_KEY));
+    }
+
+    /** @return array<string, string> key => plain text, every key of {@see DEFAULTS}; NOT escaped, placeholders unfilled */
+    public function all(): array
+    {
+        return $this->texts;
+    }
+
+    /**
+     * One text with its placeholders filled.
+     *
+     * @param array<string, string> $values placeholder => value, e.g. [SignUpTexts::TITLE => 'Newsletter']
+     * @return string plain text, NOT escaped
+     * @throws \OutOfBoundsException an unknown key
+     */
+    public function text(string $key, array $values = []): string
+    {
+        if (!isset($this->texts[$key])) {
+            throw new \OutOfBoundsException("There is no sign-up text '{$key}'.");
+        }
+
+        return strtr($this->texts[$key], array_intersect_key($values, array_flip(self::PLACEHOLDERS[$key])));
+    }
+
+    /** @throws \RuntimeException naming the origin */
+    private static function checked(int|string $key, mixed $text, string $origin): string
+    {
+        if (!array_key_exists($key, self::DEFAULTS)) {
+            throw new \RuntimeException("❌ {$origin}: unknown sign-up text '{$key}' (" . implode('|', array_keys(self::DEFAULTS)) . ').');
+        }
+        if (!is_string($text) || trim($text) === '' || !mb_check_encoding($text, 'UTF-8')) {
+            throw new \RuntimeException("❌ {$origin}: '{$key}' needs a non-empty text (UTF-8).");
+        }
+        $rest = str_replace(self::PLACEHOLDERS[$key], '', $text);
+        if (preg_match('/\{[^{}]*\}/', $rest, $found) === 1) {
+            $allowed = self::PLACEHOLDERS[$key] === [] ? 'none' : 'only ' . implode(', ', self::PLACEHOLDERS[$key]);
+            throw new \RuntimeException("❌ {$origin}: '{$key}' holds {$found[0]}, which this text does not fill — {$allowed}.");
+        }
+
+        return trim($text);
+    }
+}

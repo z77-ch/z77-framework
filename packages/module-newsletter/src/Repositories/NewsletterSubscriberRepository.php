@@ -54,9 +54,11 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      * The origins IN WORDS — built here and not in the screen, because the column «Herkunft» is searched
      * and sorted by what it shows. `newsletter:<id>` of a yes can only be the page where a person switches
      * advertising on; of a «no» it is the unsubscribe link or that page, which the stored value does not
-     * tell apart (NEWSLETTER-ORIGIN-001).
+     * tell apart (NEWSLETTER-ORIGIN-001). `signup:<request id>` of a yes is the person's click on the link of
+     * a sign-up's confirmation mail (ADR-064, build plan S8) — «Anmeldung».
      */
-    private const CONSENT_TEXT = "IF(s.consent_source REGEXP '^newsletter:[0-9]+$', 'Seite «Werbung»', s.consent_source)";
+    private const CONSENT_TEXT = "(CASE WHEN s.consent_source REGEXP '^newsletter:[0-9]+$' THEN 'Seite «Werbung»'"
+        . " WHEN s.consent_source REGEXP '^signup:[0-9]+$' THEN 'Anmeldung' ELSE s.consent_source END)";
     private const REFUSED_TEXT = '(CASE WHEN ' . self::REFUSED_RAW . " REGEXP '^newsletter:[0-9]+$'"
         . " THEN CONCAT('Newsletter ', COALESCE(CONCAT('«', n.title, '»'), CONCAT('Nr. ', SUBSTRING(" . self::REFUSED_RAW . ', 12))))'
         . ' WHEN ' . self::REFUSED_RAW . " = 'backend' THEN 'Von Hand abgemeldet' ELSE " . self::REFUSED_RAW . ' END)';
@@ -291,9 +293,10 @@ class NewsletterSubscriberRepository extends DoctrineRepository
 
     /**
      * The yes of an address, given by the person: its record, whatever it answered before → `active` with
-     * this origin and time. Its name, language and Briefanrede stay; an address without a record gets one
-     * with the name and language given. The last «no» stays in `refused_source` / `unsubscribed_at`. ONE
-     * statement; a record that is `active` already keeps its first yes, unless $again.
+     * this origin and time. Its name, first name, language and Briefanrede stay; an address without a record
+     * gets one with the name, first name, language and Briefanrede given. The last «no» stays in
+     * `refused_source` / `unsubscribed_at`. ONE statement; a record that is `active` already keeps its first
+     * yes, unless $again.
      * Called by {@see \Z77\Module\Newsletter\Marketing\MarketingRecords::consentByPerson()} only, which takes
      * the «no» off the suppression list in the same unit of work.
      *
@@ -301,9 +304,9 @@ class NewsletterSubscriberRepository extends DoctrineRepository
      * @return bool whether the yes was recorded
      * @throws \LogicException inside a unit of work already marked rollback-only (DOCTRINE-TX-008)
      */
-    public function consentByPerson(string $email, string $name, string $language, string $origin, \DateTimeImmutable $now, bool $again): bool
+    public function consentByPerson(string $email, string $name, string $language, string $origin, \DateTimeImmutable $now, bool $again, string $firstName = '', string $letterSalutation = ''): bool
     {
-        return $this->writeYes($again ? 'TRUE' : "state <> '" . NewsletterSubscriber::STATE_ACTIVE . "'", [], $email, $name, '', $language, '', $origin, $now, $origin, $now) || $again;
+        return $this->writeYes($again ? 'TRUE' : "state <> '" . NewsletterSubscriber::STATE_ACTIVE . "'", [], $email, $name, $firstName, $language, $letterSalutation, $origin, $now, $origin, $now) || $again;
     }
 
     /**

@@ -23,6 +23,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
   their entities in the new namespace `SignUp\`. Storage only — nothing reads or writes them yet. **Upgrade:** `vendor/bin/z77-db migrate`
   (`Version20261218120000`, two new tables, expand-only).
+- **module-newsletter — public sign-up, stage 2: the hand-over registry, the texts, the default hand-over (ADR-064).** A library for
+  the coming sign-up, called by nothing yet: the registry `signUpHandOvers` (key ⇒ class implementing `SignUp\SignUpHandOver`, built in
+  `newsletter` ⇒ `Marketing\NewsletterSignUp`, the marketing record's yes), the text list `signUpTexts` (shipped empty, defaults in
+  `SignUp\SignUpTexts`), the mail veto `SignUp\MailVeto` over the suppression list. Additive in `MarketingRecords`: `operatorRefusal()`
+  (the operator's refusal sentences, now used by Marketing-Datensätze too — unchanged) and `consentByPerson()` takes a first name and a
+  Briefanrede for a new record. A yes stored as `signup:<id>` reads «Anmeldung» in the column «Herkunft». No migration, nothing visible.
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

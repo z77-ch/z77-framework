@@ -282,22 +282,13 @@ final class SubscriberList
         return $row;
     }
 
-    /** Why the operator cannot record a yes for the address — null when he can. */
+    /**
+     * Why the operator cannot record a yes for the address — null when he can. The rule and its sentences
+     * are {@see MarketingRecords::operatorRefusal()}'s (the release of a sign-up request uses them too).
+     */
     public function refusalFor(string $email): ?string
     {
-        $email = mb_strtolower(trim($email));
-        if ($this->suppressions()->isUndeliverable($email)) {
-            return 'Steht als unzustellbar auf der Sperrliste.';
-        }
-        $record = $this->subscribers()->ofEmail($email);
-        $on     = static fn(?\DateTimeImmutable $at): string => $at === null ? '' : 'am ' . $at->format('d.m.Y') . ' ';
-        if ($record?->getState() === NewsletterSubscriber::STATE_UNSUBSCRIBED || $this->suppressions()->holdsRefusal($email)) {
-            $at = $record?->getUnsubscribedAt() ?? $this->suppressions()->ofEmail($email)?->getCreatedAt();
-
-            return 'Hat ' . $on($at) . 'nein gesagt — das ändert nur die Person selbst.';
-        }
-
-        return $record?->isActive() === true ? 'Hat ' . $on($record->getConsentAt()) . 'schon ja gesagt.' : null;
+        return $this->records->operatorRefusal($email);
     }
 
     /**
