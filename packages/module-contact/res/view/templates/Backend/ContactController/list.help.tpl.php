@@ -5,8 +5,9 @@
  * «?» and F1 open THIS help above the dialog (ui-patterns U2). The address WINDOW above the dialog
  * (ui-patterns K3) carries its own, `editAddress.help` — a window does not fall back to this one.
  * This help explains the list, the contact dialog — one `data-help-field`
- * section per field that needs a word (ui-patterns U4: the dialogs carry labels only) —, where the
- * answer to advertising stands (Newsletter › Marketing-Datensätze, 2026-12-17), the addresses (the shared sections of
+ * section per field that needs a word (ui-patterns U4: the dialogs carry labels only) —, the sections
+ * other modules add (`contactSections`, the section `sections`; «Marketing» is the user's word for the
+ * example, no module is named in code), the addresses (the shared sections of
  * `_addressFieldsHelp`, also rendered by module-order's window help) and the roles another
  * module registers (`contactRoles`) — generically: contact knows no module (contact.md rules),
  * so no role is named here; the debtor role is explained by module-order's
@@ -34,7 +35,7 @@
 <p>Zwei Spalten sind zuerst aus und lassen sich unter «Spalten» einschalten. <strong>Gruppen</strong> zeigt die Kontaktgruppen, in denen der Kontakt direkt ist, mit ihrem Kürzel (eine Gruppe ohne Kürzel mit ihrem gekürzten Namen); fährst du darüber, erscheint der ganze Pfad. Gesucht wird darin nach dem <strong>Kürzel</strong>, bei einer Gruppe ohne Kürzel nach ihrem Namen. Andere Bereiche können eine Spalte beitragen — z.B. <strong>Kd-Nr.</strong>, die Kundennummer eines Debitors (leer bei einem Kontakt, der kein Debitor ist); welche es gibt, hängt von der Installation ab.</p>
 
 <h4>Kontakt anlegen und bearbeiten</h4>
-<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong> und seine <strong>Gruppen</strong>. Alles darin, auch Rollen und Gruppen, gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen nicht: jede wird in ihrem eigenen Fenster gespeichert (unten).</p>
+<p>Der Dialog zeigt links die Angaben des Kontakts und seine <strong>Adressen</strong>, rechts seine <strong>Rollen</strong>, seine <strong>Gruppen</strong> und, wenn die Installation den Newsletter hat, den Abschnitt <strong>Marketing</strong>. Alles darin, auch Rollen und Gruppen, gilt erst mit <strong>Speichern</strong>; das <strong>×</strong> oben rechts (oder Esc) schliesst den Dialog und ändert nichts. Nur die Adressen und der Marketing-Datensatz nicht: sie haben ihr eigenes Fenster und werden dort gespeichert (unten).</p>
 <p><strong>Erste Adresse</strong> (nur beim Anlegen) ist freiwillig: leer lassen für einen Kontakt ohne Adresse; ist ein Feld ausgefüllt, wird die ganze Adresse geprüft. Weitere Adressen kommen nach dem Anlegen dazu, im Dialog des Kontakts.</p>
 <section data-help-field="kind">
 <h4>Art</h4>
@@ -57,9 +58,14 @@
 <p>Die des Kontakts selbst (Suche, Übersicht). Belege gehen an die E-Mail-Adresse der Rechnungsadresse, nicht an diese.</p>
 </section>
 
-<h4>Newsletter</h4>
-<p>Ein Newsletter geht an die Adresse vom Typ «Newsletter», sonst an die Hauptadresse, sonst an die E-Mail des Kontakts. Diese Adresse hat einen <strong>Marketing-Datensatz</strong>: Dort steht, ob die Person Werbung will, und dort wird eine Einwilligung erfasst (Newsletter › Marketing-Datensätze, wenn die Installation den Newsletter hat).</p>
-<p>Bekommt der Kontakt eine neue E-Mail-Adresse, beginnt diese als «nie gefragt». Ein Ja gilt nur für die Adresse, für die es gegeben wurde.</p>
+<section data-help-field="sections">
+<h4>Marketing</h4>
+<p>Den Abschnitt gibt es, wenn die Installation den Newsletter hat, und nur bei einem gespeicherten Kontakt. Er zeigt, ob die Person Werbung will: <strong>ja</strong>, <strong>nein</strong> oder <strong>nie gefragt</strong>, darunter, wo und wann sie geantwortet hat. Steht <strong>unzustellbar</strong> daneben, bekommt die Adresse keinen Newsletter.</p>
+<p>Die Antwort gehört zur E-Mail-Adresse, nicht zum Kontakt. Es gilt die Adresse vom Typ «Newsletter», sonst die Hauptadresse, sonst die E-Mail des Kontakts; welche es ist, steht oben auf der Karte. Haben mehrere Kontakte dieselbe Adresse, gilt eine Antwort für alle: «Gilt auch für: …» nennt die anderen aktiven.</p>
+<p><strong>Bearbeiten</strong> öffnet den Marketing-Datensatz in einem Fenster über dem Dialog, dort wird auch eine Einwilligung erfasst. Was du dort speicherst, bleibt gespeichert, auch wenn du den Kontakt danach mit dem × schliesst; was im Dialog schon eingetippt ist, bleibt stehen.</p>
+<p><strong>Neue E-Mail-Adresse:</strong> Nach dem Speichern zeigt der Abschnitt den Datensatz der neuen Adresse, meistens «nie gefragt». Ein Ja oder Nein geht nicht mit. Es bleibt bei der alten Adresse, und mit einem Ja bekommt sie weiter Werbung, bis du sie unter Newsletter › Marketing-Datensätze abmeldest oder löschst.</p>
+<p>«Keine E-Mail-Adresse.» heisst: Der Kontakt bekommt keinen Newsletter. «Kein Marketing-Datensatz.» steht bei einem deaktivierten Kontakt, der nie geantwortet hat; aktivierst du ihn, ist der Datensatz wieder da. Hat ein deaktivierter Kontakt ja gesagt, bekommt er weiter Werbung, bis du ihn abmeldest.</p>
+</section>
 
 <h4>Adressen</h4>
 <p>Im Kontakt-Dialog steht jede Adresse als Karte, so wie sie auf einem Brief steht, oben ihr Typ. <strong>Bearbeiten</strong> auf der Karte und <strong>+ Adresse</strong> öffnen die Adresse in einem Fenster über dem Dialog; <strong>Speichern</strong> dort ändert die Karte sofort, was im Dialog schon eingetippt ist, bleibt stehen. Das Fenster hat eine eigene Hilfe zu den Feldern.</p>

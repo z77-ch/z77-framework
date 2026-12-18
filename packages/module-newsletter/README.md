@@ -87,6 +87,10 @@ nobody lists any more goes, an answer is never lost. A consent recorded on a con
 carried over once, with its origin and time, never over a «no». Member accounts without a contact have no
 record for now.
 
+**On the contact:** with `z77/module-contact` the contact dialog has a section «Marketing» (`Marketing\ContactMarketingSection`, registered
+under that module's `contactSections`): the record of the contact's address — answer, origin, time, the other contacts with the same
+address — and «Bearbeiten» into the record's window for a user who may open it.
+
 **The one list «Marketing-Datensätze»** (`subscribers`) is the only source the framework ships; the sources
 «Kontakte» (`contacts`) and «Members» (`members`) are gone. With `z77/module-contact` it has the filters «Rolle»
 («Alle» or the holders of one role whose class implements `Z77\Module\Contact\Roles\ListsContacts`) and «Gruppe»
@@ -168,7 +172,7 @@ registered. It reads the event, nothing else.
 
 - PHP ≥ 8.4, `z77/kernel`, `z77/persistence-doctrine`, `z77/module-mailing`, `z77/module-dms`,
   `z77/module-mandator` (all ^2.0) with a database.
-- Optional: `z77/module-contact` — every active contact has a marketing record; the filters «Rolle» and «Gruppe».
+- Optional: `z77/module-contact` — every active contact has a marketing record; the filters «Rolle» and «Gruppe»; the section «Marketing» in the contact dialog.
 
 ## Enabling it in a project
 

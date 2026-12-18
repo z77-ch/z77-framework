@@ -76,6 +76,10 @@ return [
     // loads nothing).
     'contactUsage' => [\Z77\Module\Newsletter\Usage\NewsletterContactUsage::class],
 
+    // The section «Marketing» of the contact dialog (ADR-063 decision 20): module-contact's registry
+    // `contactSections` asks every module. Read only where module-contact is installed, as above.
+    'contactSections' => [\Z77\Module\Newsletter\Marketing\ContactMarketingSection::class],
+
     // «Erneut senden» on Service › Postausgang (NEWSLETTER-UNSUB-CANCEL-001): module-mailing's
     // registry `outboxRetryVetoes` asks the veto of the source prefix — a failed newsletter mail
     // to an address now on the suppression list is not sent again.

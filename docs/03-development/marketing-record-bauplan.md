@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
 (approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
-group `mail` green; stage 4 is built, the owner approved the look of the page; stages 5 and 6 are built (2026-12-17), the owner's look is owed;** stages 7 and 8 are open.
+group `mail` green; stage 4 is built, the owner approved the look of the page; stages 5 to 7 are built (2026-12-17), the owner's look is owed;** stage 8 is open.
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -193,7 +193,7 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 | 4 | The person's page `/mail-einstellungen/<token>` | **built 2026-12-17, tests green** — look approved by the owner |
 | 5 | Screen «Marketing-Datensätze» | **built 2026-12-17, tests green** |
 | 6 | The gate, two Arten, one list; the contact's switch leaves | **built 2026-12-17, tests green** — the consuming project informed BEFORE the deploy |
-| 7 | Contact dialog, section «Marketing» | nothing — board 3 approved |
+| 7 | Contact dialog, section «Marketing» | **built 2026-12-17, tests green** |
 | 8 | Docs and release | stages 1–7 |
 
 ### Stage 1 — the answer: third state, one writer of the «no»
@@ -567,7 +567,7 @@ One migration, data only (`Version20261217210000`). Where it differs from the te
 - **The list shows `{vorname}` too** (one column per placeholder, the rule of the list; the board draws `{briefanrede}` only). The reasons
   of the count line stand by number, the largest first, as on the board. «Hinweis» is searchable (owner, B3), «Alle auswählen» follows it.
 - **`ContactValidator` keeps its two consent rules** for code that still writes the deprecated columns; `applyConsentRule()` is gone.
-- **The contact dialog without roles and groups has no right column** until stage 7 puts the section «Marketing» there.
+- **The contact dialog without roles and groups has no right column** until stage 7 puts the section «Marketing» there (built, see there).
 - `module-debtor --from=CN` (23/0), `module-creditor` (248/0) and group `sales` ran green 2026-12-17: they render the contact dialog
   and the «+ Kontakt» form.
 - **Between migrate and the switch of the release nobody sends:** the release before reads a migrated draft of «Kontakte» as «Abonnenten»
@@ -643,6 +643,23 @@ shows a consent nobody reads.
   registered under `contactSections`, reconciles before it shows.
 - **Harnesses to ask for:** `module-contact`, `module-newsletter`; the contact checkpoints of
   `module-debtor` / `module-creditor` as in stage 6.
+
+**Built 2026-12-17. Settled while building:**
+
+- **What a section answers** is a small object, `Sections\ContactSectionState`: rows, and beside the plan's «rows, optional window
+  address» a title and badges — the board draws the address as the card's head and the answer as a badge. No title = plain sentences, no card.
+- **The contact id travels in the address** (`&contact=<id>`) of the record's window and of everything opened from it. A question opened
+  from that window knows only the window as its origin, not the dialog beneath.
+- **The section is replaced like the address cards** (`replaceRow('contactSections', …)`), also after an address was saved in its window.
+  A fetch region would have written the address bar and left the page on an error — with the typed input.
+- **A failure never keeps the contact closed:** a section that throws says «Kann im Moment nicht angezeigt werden.», a reconciliation that
+  fails leaves the last state with «Abgleich mit den Kontakten fehlgeschlagen — letzter Stand.», a broken registry is a message. Not on the board.
+- **The fresh section goes only to a user who may open the contact dialog:** the newsletter's role (`EDITOR`) is below the contacts' (`ADMIN`).
+- **The origin reads as in the list of stage 5:** a «no» from a mail is «Newsletter «…»»; the board wrote «Abmeldelink · Newsletter «…»».
+- **«Gilt auch für»** names ACTIVE contacts only, as the contact list writes them (last name first; the board: first name first), at most five, then «und n weitere».
+- **A long address breaks inside the card** (one SCSS rule for a card title beside its action); the board had only short ones.
+- **The cost:** opening the dialog of a contact runs the reconciliation (4 reads when nothing changed) and two more contact queries.
+- No migration. The dialogs of `module-debtor`, `module-creditor` and `module-order` render the shared partials, not this dialog.
 
 ### Stage 8 — docs and release
 

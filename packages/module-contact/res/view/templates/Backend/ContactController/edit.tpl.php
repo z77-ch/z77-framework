@@ -6,8 +6,9 @@
  * (`_addressFields` — leave it empty for a contact without an address, fill any field and the
  * whole block is validated); right `_roles` (the roles other modules contribute, «Debitor» …,
  * owner 2026-10-12 — nothing without a registered role), the COLLAPSED «Gruppen» (`_groupFields`,
- * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists). Without
- * either there is no right column. Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
+ * ui-patterns K4 — its head line the ticked groups' paths; nothing while no group exists) and, on
+ * «edit», the sections other modules add (`_sections`, ADR-063 decision 20 — facts, no fields; nothing
+ * without a registered one). Without any of them there is no right column. Everything, the roles and the groups included, is taken with «Speichern» (Q1) —
  * closing with the × (or Esc) changes nothing; no «Schliessen» button (ADR-049 addendum 2026-12-08).
  *
  * «dirty forms» (core.js, owner 2026-12-08 D3 — the shared popup's first user): the form renders
@@ -16,7 +17,8 @@
  * verwerfen?» only after a real change. `_dirty_base` carries the load's hash through a POST that
  * re-renders WITHOUT saving (field errors, a role «off» still to confirm — the trait echoes the
  * posted value); a re-render after a save starts clean. The address window over the dialog saves
- * on its own and swaps only the cards (no named field): the dialog's state stays as it was. A
+ * on its own and swaps only the cards (no named field): the dialog's state stays as it was; a
+ * section's window does the same with the sections. A
  * role link (`_roles`, still `data-fetch-get` until K6) would REPLACE this dialog, so it waits
  * while the form is dirty (`data-dirty-locks`).
  *
@@ -30,12 +32,13 @@
  * REPLACES this dialog in the shared popup (`data-fetch-get`, like the role link), so it waits
  * while the form is dirty (`data-dirty-locks`); a contact with documents is refused there with the
  * reasons, and is deactivated on the list row instead. The variables come from
- * `Ui\ContactForm::vars()`, the trait's `roleVars()` and, on «edit», `addressCards`. No hint
+ * `Ui\ContactForm::vars()`, the trait's `roleVars()` and, on «edit», `addressCards` and `sectionsHtml`. No hint
  * text (U4): the explanations are the field sections of `list.help`.
  *
  * @var array{contactId: int|null, roles: list<array<string, mixed>>} $roleVars
  * @var array{tree: \Z77\Module\Contact\Services\ContactGroupTree, checked: list<int>}|null $groupVars  null = no group exists
  * @var array{contactId: int, links: list<\Z77\Module\Contact\Entities\ContactAddress>, addressTypes: \Z77\Module\Contact\Services\AddressTypes}|null $addressCards  «edit» only
+ * @var string $sectionsHtml  `ContactSections::html()`, '' = none; «edit» only
  * @var \Z77\Module\Contact\Entities\Contact $entry
  * @var string $entityCsrf
  * @var \Z77\Persistence\Validation\EntityValidator $validator
@@ -65,7 +68,8 @@ $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($a
 $delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" data-fetch-get="' . e($actionBase . '/confirm-delete?id=' . (int) $entry->getId()) . '"'
     . ' data-dirty-locks="contact-form" data-dirty-locks-title="' . e('Erst speichern oder schliessen — die Frage ersetzt den Dialog, die Änderungen gingen verloren') . '" data-help-key="delete">Löschen …</button>';
 $right = trim($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase, 'formId' => 'contact-form'], $tplNs)
-    . (!empty($groupVars) ? $this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs) : ''));
+    . (!empty($groupVars) ? $this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs) : '')
+    . ($isNew ? '' : $sectionsHtml ?? ''));
 ?>
 <form id="contact-form" data-fetch-post="<?= e($actionBase) ?>/<?= $isNew ? 'add' : 'edit?id=' . e((string) $entry->getId()) ?>" data-dirty="clean">
     <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">

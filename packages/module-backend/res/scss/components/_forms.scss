@@ -742,6 +742,8 @@ a.be-status-field:hover,
     min-width:       0;
 }
 .be-form__card-head > select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 75%; }
+// A long title (an e-mail address) breaks inside the card instead of pushing the action out of it.
+.be-form__card-label:has(+ .be-form__card-action) { min-width: 0; overflow-wrap: anywhere; }
 // A card's own action at its foot, right — the address card's «anpassen» (a submit in the link look
 // of «Kunde wechseln»).
 .be-form__card-action {

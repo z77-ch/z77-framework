@@ -1216,5 +1216,22 @@ $lstHtml = $page('listAction', $wList->context);
 check('W6 the templates take what the actions give: the refused window with its typed values and the error link, the refused consent, the list',
     str_contains($winHtml, 'value="Nele@example.ch"') && str_contains($winHtml, '1 Fehler') && str_contains($winHtml, 'name="_dirty_base" value="abcdef01"') && str_contains($refHtml, 'Bitte angeben, woher die Einwilligung kommt.') && substr_count($lstHtml, '>nie gefragt<') === 2);
 
+$neleId      = (int) $nele['id'];
+$over        = static fn(mixed $c): array => ['id' => $neleId, 'contact' => $c];
+$overPages   = [];
+foreach (['edit', 'consent', 'confirmUnsubscribe', 'confirmDelete'] as $a) {
+    $overPages[$a] = $call($a, ($a === 'consent' ? ['id' => (int) $liaBack['id']] : []) + $over('12'))[0]->context;
+}
+$overHtml    = $page('edit', $overPages['edit']);
+$overCons    = $page('consent', $overPages['consent']);
+$overOdd     = array_map(static fn(mixed $c): string => $call('edit', $over($c))[0]->context['contact'], ['0', '-3', '1 OR 1', '"><x', ['7'], '12345678901', null]);
+[, $overC]   = $call('edit', $over('12'), ['entity_csrf' => $tok($neleId), 'first_name' => 'Nele', 'name' => 'Neu', 'letter_salutation' => '', 'language' => 'de', '_origin' => 'page']);
+check('W7 the window over the contact dialog: `contact=` goes with every address of the window — its form, «Abmelden …», «Löschen …», «Einwilligung erfassen …» and the questions; only a plain number; without module-contact (here) a step answers as ever',
+    $overPages['edit']['contact'] === '&contact=12' && substr_count($overHtml, '/edit?id=' . $neleId . '&amp;contact=12"') === 1 && str_contains($overHtml, '/confirm-unsubscribe?id=' . $neleId . '&amp;contact=12"') && str_contains($overHtml, '/confirm-delete?id=' . $neleId . '&amp;contact=12"')
+    && str_contains($overCons, '/consent?id=' . (int) $liaBack['id'] . '&amp;contact=12"')
+    && str_ends_with($overPages['confirmUnsubscribe']['confirm']['action'], '/confirm-unsubscribe?id=' . $neleId . '&contact=12') && str_ends_with($overPages['confirmDelete']['confirm']['action'], '/confirm-delete?id=' . $neleId . '&contact=12')
+    && $overOdd === array_fill(0, 7, '') && !str_contains($winHtml, 'contact=') && $overC[0] === 'close-window:' && !in_array('replace-html:', $overC, true),
+    json_encode([$overOdd, $overC, $overPages['confirmDelete']], JSON_UNESCAPED_UNICODE));
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

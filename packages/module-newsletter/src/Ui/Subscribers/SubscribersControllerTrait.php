@@ -6,9 +6,11 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Http\WindowOrigin,
+    Z77\Module\Contact\Sections\ContactSections,
     Z77\Module\Newsletter\Entities\NewsletterSubscriber,
     Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest,
     Z77\Module\Newsletter\Entities\NewsletterSuppression,
+    Z77\Module\Newsletter\Marketing\ContactAddresses,
     Z77\Module\Newsletter\Marketing\MarketingRecords,
     Z77\Module\Newsletter\Repositories\NewsletterSubscriberRepository,
     Z77\Module\Newsletter\Repositories\NewsletterSuppressionRepository,
@@ -43,7 +45,8 @@ use Z77\Core\DI,
  *
  * Every step answers by closing its window, showing the window it was opened from anew (a deletion
  * closes it) and reloading the list (WindowOrigin); without the script the forms are pages that redirect
- * to the list. No JavaScript of its own (Rule 7); the server checks every posted value and what the
+ * to the list. The record window also opens over the contact dialog ({@see subscribersContact()}); a step
+ * there shows the dialog's section «Marketing» anew. No JavaScript of its own (Rule 7); the server checks every posted value and what the
  * record's answer allows. The using class MUST provide (via its
  * host base): `html()`, `fetch()`, `fetchError()`, `redirect()`, `em()`, `$layoutManager`,
  * `$messageService`, `$help`. Role: the screen's `controllerRole` EDITOR (ADR-062 decision 9),
@@ -58,6 +61,26 @@ trait SubscribersControllerTrait
     protected function subscribersBase(): string
     {
         return SubscribersLayout::BASE;
+    }
+
+    /**
+     * The contact over whose dialog the window stands — `contact=` in the link of
+     * {@see \Z77\Module\Newsletter\Marketing\ContactMarketingSection}, 0 = none. Every address of the window
+     * carries it on ({@see subscribersContactQuery()}): a question opened from the window answers to the
+     * window, and would not know the contact.
+     */
+    private function subscribersContact(): int
+    {
+        $id = DI::getRequest()->getGetParameter('contact');
+
+        return is_string($id) && preg_match('/^[1-9]\d{0,9}$/', $id) === 1 ? (int) $id : 0;
+    }
+
+    private function subscribersContactQuery(): string
+    {
+        $id = $this->subscribersContact();
+
+        return $id > 0 ? '&contact=' . $id : '';
     }
 
     private function subscriberList(): SubscriberList
@@ -292,6 +315,7 @@ trait SubscribersControllerTrait
             'fields'     => $fields,
             'stored'     => $stored,
             'lists'      => $list->records->lists(),
+            'contact'    => $this->subscribersContactQuery(),
             'errors'     => $errors,
             'languages'  => $list->languages,
             'entityCsrf' => $subscriber === null ? '' : DI::getCsrfService()->generateEntityToken('newsletterSubscriber', $id),
@@ -346,6 +370,7 @@ trait SubscribersControllerTrait
         $this->help->attach(SubscribersLayout::TPL . '/consent.help', SubscribersLayout::NS, [], 'Hilfe: Einwilligung erfassen');
         $response = $this->html([
             'record'     => $record,
+            'contact'    => $this->subscribersContactQuery(),
             'form'       => $form,
             'errors'     => $errors,
             'entityCsrf' => DI::getCsrfService()->generateEntityToken('newsletterSubscriber', $id),
@@ -585,7 +610,7 @@ trait SubscribersControllerTrait
             'after'      => $kind === 'delete' ? $list->answerAfterDelete($email) : null,
             'submit'     => $kind === 'unsubscribe' ? 'Abmelden' : 'Löschen',
             'danger'     => true,
-            'action'     => $this->subscribersBase() . '/confirm-' . $kind . '?id=' . $id,
+            'action'     => $this->subscribersBase() . '/confirm-' . $kind . '?id=' . $id . $this->subscribersContactQuery(),
             'entityCsrf' => DI::getCsrfService()->generateEntityToken('newsletterSubscriber', $id),
         ]);
     }
@@ -610,7 +635,8 @@ trait SubscribersControllerTrait
 
     /**
      * Close the window and reload the list; a window it was opened from shows the new state, or closes
-     * ($closesOrigin — the record it shows is gone). Without the script: flash + the list (`$tab` = the
+     * ($closesOrigin — the record it shows is gone); over the contact dialog its section «Marketing» shows
+     * the new state, what is typed there stays. Without the script: flash + the list (`$tab` = the
      * action of the list to return to).
      */
     private function subscribersDone(string $flash, string $tab = 'list', bool $closesOrigin = false): FetchResponse|RedirectResponse
@@ -622,7 +648,12 @@ trait SubscribersControllerTrait
             return $this->redirect($this->subscribersBase() . '/' . $tab, 303);
         }
         $this->messageService->pushFlash('success', $flash);
-        $response = $this->fetch()->setStatus('success')->addCommand('close-window');
+        $response = $this->fetch()->setStatus('success');
+        $contact  = $this->subscribersContact();
+        if ($contact > 0 && class_exists(ContactSections::class) && ContactAddresses::available()) {
+            ContactSections::refresh($response, $contact);
+        }
+        $response->addCommand('close-window');
         $origin   = WindowOrigin::of($request);
         if (str_starts_with($origin, 'window:')) {
             $response->addCommand($closesOrigin ? 'close-window' : 'refresh-window', ['window' => substr($origin, strlen('window:'))]);

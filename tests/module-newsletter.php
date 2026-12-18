@@ -5709,6 +5709,164 @@ check('MR20 a contact\'s new address was never asked: the carried yes stays with
     && $mrStates() === ['rolf-neu@kontakt-mr.ch' => 'never_asked', 'rolf@kontakt-mr.ch' => 'active', 'uma-neu@kontakt-mr.ch' => 'never_asked', 'uma@kontakt-mr.ch' => 'active'], json_encode([$mrThen, $mrStates()]));
 $mrContacts([]);
 
+// ── CS. the section «Marketing» of the contact dialog ────────────────────
+
+echo "\nCS. The section «Marketing» of the contact dialog (module-contact's contactSections, ADR-063 decision 20, marketing-record-bauplan stage 7)\n";
+$csAuth = new class { public array $closed = []; public array $asked = []; public function getCurrentUser(): object { return new class { public function getUserName(): string { return 'max.muster'; } }; }
+    public function canReach(mixed $user, string $area, string $module, string $controller, string $action): bool { $this->asked[$controller] = [$area, $module, $action]; return !in_array($controller, $this->closed, true); } };
+/** A new request with the signed-in user and, for the window's actions, its GET and POST. */
+$csRequest = static function (array $get = [], ?array $post = null) use ($wireDi, $csAuth): void {
+    $wireDi();
+    DI::getInstance()->set('AuthService', fn() => $csAuth, true);
+    DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok'; } public function generateEntityToken(string $t, int $id): string { return "{$t}:{$id}"; } public function validateEntityToken(string $x, string $t, int $id): bool { return $x === "{$t}:{$id}"; } }, true);
+    DI::getInstance()->set('Request', fn() => new class($get, $post) {
+        public function __construct(private array $get, private ?array $post) {}
+        public function getGetParameter(string $p): mixed { return $this->get[$p] ?? null; }
+        public function isPost(): bool { return $this->post !== null; }
+        public function getPostParameters(): array { return $this->post ?? []; }
+        public function getMode(): \Z77\Core\Http\RequestMode { return \Z77\Core\Http\RequestMode::Fetch; }
+    }, true);
+};
+$csEntity = static fn(int $id): \Z77\Module\Contact\Entities\Contact => DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Contact\Entities\Contact::class)->find($id);
+/** What the dialog of contact $id shows, as a new request: the state of the ONE registered section. */
+$csShows  = static function (int $id) use ($csRequest, $csEntity): \Z77\Module\Contact\Sections\ContactSectionState {
+    $csRequest();
+    return \Z77\Module\Contact\Sections\ContactSections::fromModules(DI::getModuleManager())->of($csEntity($id))[0]['state'];
+};
+$csFacts  = static fn(\Z77\Module\Contact\Sections\ContactSectionState $s): array => [$s->title, $s->badges, $s->rows];
+$csRecId  = static fn(string $email): int => (int) $db->fetchOne('SELECT id FROM newsletter_subscriber WHERE email = ?', [$email]);
+
+$mrReset();
+$cs = [
+    'ja'      => $oContact(['first_name' => 'Jana', 'last_name' => 'Ja', 'email' => 'Jana@cs.example']),
+    'nie'     => $oContact(['first_name' => 'Nils', 'last_name' => 'Nie', 'email' => 'nils@cs.example']),
+    'nein'    => $oContact(['first_name' => 'Nora', 'last_name' => 'Nein', 'email' => 'nora@cs.example']),
+    'tot'     => $oContact(['first_name' => 'Toni', 'last_name' => 'Tot', 'email' => 'toni@cs.example']),
+    'ohne'    => $oContact(['first_name' => 'Olga', 'last_name' => 'Ohne']),
+    'ruht'    => $oContact(['first_name' => 'Rita', 'last_name' => 'Ruht', 'email' => 'rita@cs.example', 'active' => 0]),
+    'ruht-ja' => $oContact(['first_name' => 'Rolf', 'last_name' => 'Ruht', 'email' => 'rolf@cs.example', 'active' => 0]),
+    'eins'    => $oContact(['first_name' => 'Eva', 'last_name' => 'Eins', 'email' => 'haus@cs.example']),
+    'zwei'    => $oContact(['first_name' => 'Zoe', 'last_name' => 'Zwei', 'email' => 'zoe@cs.example']),
+];
+$oLink($cs['zwei'], 'main', ['name' => 'Zwei', 'email' => 'zoe-haupt@cs.example']);
+$oLink($cs['zwei'], 'newsletter', ['name' => 'Zwei', 'email' => 'Haus@cs.example']);
+$csActive = array_diff_key($cs, ['ruht' => 1, 'ruht-ja' => 1]);
+$mrContacts($csActive);
+foreach (['jana@cs.example' => '2026-12-12 11:42:00', 'toni@cs.example' => '2026-10-03 14:05:00', 'rolf@cs.example' => '2026-12-10 08:31:00', 'haus@cs.example' => '2026-12-04 10:20:00'] as $csMail => $csAt) {
+    $wireDi();
+    MarketingRecords::create()->recordConsent($csMail, '', 'de', 'Formular Website', new DateTimeImmutable($csAt), 'max.muster', $mrDay);
+}
+MarketingRecords::create()->refuse('nora@cs.example', 'backend', new DateTimeImmutable('2026-12-14 21:40:00'));
+$mrBlock('toni@cs.example', 'undeliverable', 'newsletter:8', 0);
+
+$csRequest();
+$csLabels = array_column(\Z77\Module\Contact\Sections\ContactSections::fromModules(DI::getModuleManager())->of($csEntity($cs['ohne'])), 'label');
+$csJa     = $csShows($cs['ja']);
+check('CS1 newsletterConfig registers the section under `contactSections`; a yes: the address as the title, «ja», its origin and time, «Bearbeiten» into the window of the record with the contact in the address',
+    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('contactSections') ?? []) === [\Z77\Module\Newsletter\Marketing\ContactMarketingSection::class] && $csLabels === ['Marketing']
+    && $csFacts($csJa) === ['jana@cs.example', ['ja' => 'success'], ['Formular Website · 12.12.2026 11:42']]
+    && $csJa->windowUrl === '/backend/newsletter/newsletter-subscribers/edit?id=' . $csRecId('jana@cs.example') . '&contact=' . $cs['ja'] && str_contains($csJa->windowLabel, 'jana@cs.example'),
+    json_encode([$csLabels, $csFacts($csJa), $csJa->windowUrl], JSON_UNESCAPED_UNICODE));
+$csNie = $csShows($cs['nie']);
+check('CS2 never asked: the record is there because the section reconciled first — the badge alone, no line',
+    $csFacts($csNie) === ['nils@cs.example', ['nie gefragt' => substr(\Z77\Module\Newsletter\Ui\Subscribers\SubscriberListing::ANSWER_BADGES['never_asked'], 7)], []] && $csNie->windowUrl !== '', json_encode($csFacts($csNie), JSON_UNESCAPED_UNICODE));
+$csNein = $csShows($cs['nein']);
+$csTot  = $csShows($cs['tot']);
+check('CS3 a «no» with its origin and time; an undeliverable address keeps its answer and carries the second badge',
+    $csNein->title === 'nora@cs.example' && array_keys($csNein->badges) === ['nein'] && $csNein->rows === ['Von Hand abgemeldet · 14.12.2026 21:40']
+    && $csFacts($csTot) === ['toni@cs.example', ['ja' => 'success', 'unzustellbar' => 'danger'], ['Formular Website · 03.10.2026 14:05']], json_encode([$csFacts($csNein), $csFacts($csTot)], JSON_UNESCAPED_UNICODE));
+check('CS4 one sentence, no card, no window: a contact without an e-mail; a deactivated contact that never answered. A deactivated contact with a yes still shows it — the yes is still sent to',
+    $csFacts($csShows($cs['ohne'])) === ['', [], ['Keine E-Mail-Adresse.']] && $csShows($cs['ohne'])->windowUrl === ''
+    && $csFacts($csShows($cs['ruht'])) === ['', [], ['Kein Marketing-Datensatz.']] && $csFacts($csShows($cs['ruht-ja'])) === ['rolf@cs.example', ['ja' => 'success'], ['Formular Website · 10.12.2026 08:31']]);
+$csEins = $csShows($cs['eins']);
+$csZwei = $csShows($cs['zwei']);
+$mrContacts(array_diff_key($csActive, ['zwei' => 1]));
+$csAlone = $csShows($cs['eins']);
+$mrContacts($csActive);
+check('CS5 two contacts, one address (the second one\'s of the type «Newsletter» before its main address): ONE record, the same answer, each names the other; a deactivated one is not named',
+    $csEins->title === 'haus@cs.example' && $csZwei->title === 'haus@cs.example' && $csEins->badges === $csZwei->badges
+    && $csEins->rows === ['Formular Website · 04.12.2026 10:20', 'Gilt auch für: Zwei Zoe'] && $csZwei->rows === ['Formular Website · 04.12.2026 10:20', 'Gilt auch für: Eins Eva']
+    && $csAlone->rows === ['Formular Website · 04.12.2026 10:20'], json_encode([$csFacts($csEins), $csFacts($csZwei), $csAlone->rows], JSON_UNESCAPED_UNICODE));
+
+$wireDi();
+$csEm = DI::getUnifiedEntityManager();
+(new \Z77\Module\Contact\Services\ContactService($csEm))->update($csEntity($cs['ja']), ['email' => 'jana-neu@cs-neu.ch']);
+$csNeu = $csShows($cs['ja']);
+check('CS6 the contact has a new address (Q7, B4): its section shows the new record, never asked, and says nothing of the yes — which stays with the old address',
+    $csFacts($csNeu)[0] === 'jana-neu@cs-neu.ch' && array_keys($csNeu->badges) === ['nie gefragt'] && $csNeu->rows === [] && $mrStates()['jana@cs.example'] === 'active', json_encode($csFacts($csNeu), JSON_UNESCAPED_UNICODE));
+
+$csAuth->closed = ['newsletter-subscribers'];
+$csNoRole = $csShows($cs['nein']);
+$csAuth->closed = [];
+check('CS7 «Bearbeiten» only for a user who reaches the window (asked: the route of the window\'s action); the answer is shown to every user of the dialog',
+    $csNoRole->windowUrl === '' && $csNoRole->title === 'nora@cs.example' && $csNoRole->rows === $csNein->rows && $csAuth->asked['newsletter-subscribers'] === ['backend', 'newsletter', 'edit'], json_encode($csAuth->asked));
+
+// A provider of the project that throws, then the whole module unreadable.
+$csLog = ini_set('error_log', $base . '/cs.log');
+$write('project/shop/src/App/Config/marketingAddressesConfig.inc.php', "<?php return ['abo' => \\HarnessAddresses::class];");
+HarnessAddresses::$give = static fn() => throw new \RuntimeException('Adressliste nicht erreichbar');
+$csNeuId  = $oContact(['first_name' => 'Nina', 'last_name' => 'Neu', 'email' => 'nina@cs.example']);
+$csStale  = $csShows($cs['nein']);
+$csUnread = $csShows($csNeuId);
+@unlink($shop . '/src/App/Config/marketingAddressesConfig.inc.php');
+$db->executeStatement('RENAME TABLE newsletter_subscriber TO newsletter_subscriber_weg');
+$csGone = $csShows($cs['nein']);
+$db->executeStatement('RENAME TABLE newsletter_subscriber_weg TO newsletter_subscriber');
+ini_set('error_log', (string) $csLog);
+$csWhy = (string) file_get_contents($base . '/cs.log');
+check('CS8 the contact opens whatever fails: a provider that throws leaves the last state with a sentence (a contact without a record: the sentence alone); the table gone, the section says so and nothing else; the reason is in the error log',
+    $csStale->title === 'nora@cs.example' && $csStale->rows === ['Von Hand abgemeldet · 14.12.2026 21:40', 'Abgleich mit den Kontakten fehlgeschlagen — letzter Stand.']
+    && $csFacts($csUnread) === ['', [], ['Abgleich mit den Kontakten fehlgeschlagen.']] && $csFacts($csGone) === ['', [], [\Z77\Module\Contact\Sections\ContactSections::FAILED]]
+    && str_contains($csWhy, 'Adressliste nicht erreichbar') && str_contains($csWhy, 'ContactMarketingSection failed'), json_encode([$csFacts($csStale), $csFacts($csUnread), $csFacts($csGone)], JSON_UNESCAPED_UNICODE));
+
+// The window of the record over the contact dialog: what its steps answer.
+$csHost = static fn() => new class {
+    use \Z77\Module\Newsletter\Ui\Subscribers\SubscribersControllerTrait { editAction as public; consentAction as public; confirmUnsubscribeAction as public; confirmDeleteAction as public; }
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public function __construct()
+    {
+        $this->help           = new \Z77\Core\Services\HelpService();
+        $this->layoutManager  = new class { public function removeSection(string $s): void {} public function addPartials(string $n, string $p, string $ns, string $s = 'main'): void {} };
+        $this->messageService = new class { public function pushFlash(string $t, string $m): void {} };
+    }
+    protected function em() { return DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { return $this->fetch()->setStatus('error'); }
+};
+/** POSTs an action of the window: its commands. */
+$csPost = static function (string $action, int $record, mixed $contact, array $post = []) use ($csRequest, $csHost): array {
+    $csRequest(['id' => $record] + ($contact === null ? [] : ['contact' => $contact]), $post + ['entity_csrf' => 'newsletterSubscriber:' . $record, '_origin' => 'window:3']);
+    return (fn() => $this->build())->call($csHost()->{$action . 'Action'}())['commands'] ?? [];
+};
+$csNames = static fn(array $commands): array => array_column($commands, 'action');
+$csSaid  = static fn(array $commands): string => (string) ($commands[0]['html'] ?? '');
+$csNils  = $csRecId('nils@cs.example');
+$csSave  = $csPost('edit', $csNils, (string) $cs['nie'], ['first_name' => 'Nils', 'name' => 'Nie', 'letter_salutation' => '', 'language' => 'de']);
+$csYes   = $csPost('consent', $csNils, (string) $cs['nie'], ['consent_source' => 'Telefon', 'consent_at' => '2026-12-15T10:00']);
+$csOff   = $csPost('confirmUnsubscribe', $csNils, (string) $cs['nie']);
+$csDel   = $csPost('confirmDelete', $csRecId('haus@cs.example'), (string) $cs['eins']);
+check('CS9 saved, consent, «Abmelden …», «Löschen …» in the window over the contact dialog: the FIRST command replaces the section with the new state, then the window closes — no reload, so what is typed in the contact stays; a deleted record comes back as never asked',
+    array_map(static fn(array $c): string => $csNames($c)[0] ?? '', [$csSave, $csYes, $csOff, $csDel]) === array_fill(0, 4, 'replace-html') && array_map(static fn(array $c): string => $csNames($c)[1] ?? '', [$csSave, $csYes, $csOff, $csDel]) === array_fill(0, 4, 'close-window')
+    && !in_array('reload', [...$csNames($csSave), ...$csNames($csYes), ...$csNames($csOff), ...$csNames($csDel)], true)
+    && $csSave[0]['target'] === \Z77\Core\Http\Response\FetchResponse::rowTarget('contactSections', $cs['nie']) && str_contains($csSaid($csSave), '>nie gefragt<')
+    && str_contains($csSaid($csYes), '>ja<') && str_contains($csSaid($csYes), 'Telefon · 15.12.2026 10:00') && str_contains($csSaid($csOff), '>nein<') && str_contains($csSaid($csDel), '>nie gefragt<'),
+    json_encode([$csNames($csSave), $csNames($csYes), $csNames($csOff), $csNames($csDel)]));
+$csAuth->closed = ['contact'];
+$csLower = $csPost('edit', $csNils, (string) $cs['nie'], ['first_name' => 'Nils', 'name' => 'Nie', 'letter_salutation' => '', 'language' => 'de']);
+$csAuth->closed = [];
+$csOdd   = array_map(static fn(mixed $c): string => $csNames($csPost('edit', $csNils, $c, ['first_name' => 'Nils', 'name' => 'Nie', 'letter_salutation' => '', 'language' => 'de']))[0] ?? '', [null, '0', '-1', 'x', ['1'], '99999999999', '999999999']);
+check('CS10 … nothing of a contact for a user who may not open the contact dialog (the window\'s role is the lower one), without a contact in the address, or with one that is none or not there: the window just closes',
+    $csNames($csLower)[0] === 'close-window' && $csOdd === array_fill(0, 7, 'close-window'), json_encode([$csNames($csLower), $csOdd]));
+$mrReset();
+$db->executeStatement("DELETE ca FROM contact_address ca JOIN contact c ON c.id = ca.contact_id WHERE c.email LIKE '%@cs.example'");
+$db->executeStatement("DELETE FROM address WHERE email LIKE '%@cs.example'");
+$db->executeStatement('DELETE FROM contact WHERE id IN (' . implode(',', [...array_values($cs), $csNeuId]) . ')');
+$mrContacts([]);
+$wireDi();
+
 // The cost (the plan's measurement): 2000 contacts, half of them with a main address; then 10 000.
 $mrCosts = [];
 foreach ([2000, 10000] as $mrCount) {

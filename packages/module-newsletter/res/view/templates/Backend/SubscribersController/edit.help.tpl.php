@@ -7,6 +7,7 @@
 ?>
 <h3>Marketing-Datensatz</h3>
 <p>Pro E-Mail-Adresse gibt es einen Datensatz. Er sagt, ob die Person Werbung will, und hält fest, wie sie heisst und was sie mag. Die E-Mail-Adresse ist der Schlüssel des Datensatzes und bleibt; hat jemand eine neue Adresse, bekommt diese einen eigenen Datensatz mit eigener Einwilligung.</p>
+<p>Das Fenster öffnet sich aus der Liste «Marketing-Datensätze» und aus einem Kontakt, dort mit «Bearbeiten» im Abschnitt «Marketing». Es ist derselbe Datensatz, und was du hier speicherst, gilt sofort.</p>
 
 <h3>Werbung: die Antwort</h3>
 <ul>

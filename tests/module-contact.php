@@ -34,7 +34,9 @@
  *     tree, its validator and draft offline (I); create / rename / move /
  *     delete, `setGroups()` and the DISTINCT `memberTotals()` against the
  *     database (J); the tree screen searches like a list (KT, owner
- *     2026-12-09 — `ContactGroupListing`, the shared `TreeSearch`).
+ *     2026-12-09 — `ContactGroupListing`, the shared `TreeSearch`);
+ *   - the sections other modules add to the dialog (SE, ADR-063 decision 20): the registry
+ *     `contactSections`, a section that throws, the markup, `refresh()`.
  *
  * Run: php tests/module-contact.php
  * Needs what tests/persistence-doctrine.php needs (vendor/ with Doctrine, a
@@ -1392,9 +1394,9 @@ check('K3-4 the address editor is a WINDOW (WIN-002 — the popup holds the cont
     && str_contains($k3Window, "'grouped'          => true") && str_contains($k3Window, 'data-fetch-post="<?= e($target) ?>"')
     && str_contains($k3Remove, ' data-window="contact-address"') && str_contains($k3Remove, 'Bereits erstellte Belege behalten ihre Kopie.')
     && str_contains($k3Remove, "'cancelHref' => \$actionBase . '/edit-address?id='") && str_contains($k3Remove, "'end' => true") && !str_contains($codeOf($k3Remove), 'be-modal__header'));
-$k3Answer = substr($k3Src, strpos($k3Src, 'private function addressesAnswer('), 400);
+$k3Answer = substr($k3Src, strpos($k3Src, 'private function addressesAnswer('), 700);
 check('K3-5 a save in the window (add, edit, remove) answers with the cards replaced in place (replaceRow contactAddresses), the contact\'s list row (its «Ort» follows) and close-window — never close-modal: the dialog beneath stays with what was typed',
-    str_contains($k3Answer, "\$this->contactRowAnswer(\$contact)") && str_contains($k3Answer, "->replaceRow('contactAddresses', (int) \$contact->getId(), \$this->addressCardsHtml(")
+    str_contains($k3Answer, "\$this->contactRowAnswer(\$contact)") && str_contains($k3Answer, "->replaceRow('contactAddresses', \$id, \$this->addressCardsHtml(")
     && str_contains($k3Answer, "->addCommand('close-window')") && substr_count($k3Src, 'return $this->addressesAnswer(') === 3
     && substr_count($k3Src, "addCommand('close-modal')") === 3 /* the contact dialog's save, the role answer, the deleted contact (2026-12-09) */ && str_contains($k3Src, "partial('Backend/ContactController/_addressCards'"));
 check('K3-6 three groups as an OPT-IN of the shared block (Rule 9): «Empfänger» before Anrede, «Anschrift» before Strasse, «Erreichbar unter» before E-Mail, each only under `grouped` (default false); no «Firma» field; only the address window sets it — «Erste Adresse», debtor\'s «+ Kontakt», the order\'s cards, creditor\'s adoption do not',
@@ -2058,6 +2060,123 @@ check('KT4 the trait reads the state from the request and hands the TreeSearch t
     && str_contains($ktHelp, '<h4>Suchen pro Feld</h4>') && str_contains($ktHelp, 'Ein Suchfeld gibt es nicht') && str_contains($ktHelp, '<strong>Zurücksetzen</strong>')
     && str_contains($ktScss, '.be-list__cell--depth { padding-left: calc(var(--node-depth, 0) * 1.5rem); }')
     && str_contains($ktCss, '.be-list__cell--depth{padding-left:calc(var(--node-depth, 0)*1.5rem)}'));
+
+// ── SE. the sections other modules add to the dialog (`contactSections`, ADR-063 decision 20, owner 2026-12-17) ─
+
+echo "SE. The sections of other modules in the contact dialog: the registry, a section that throws, the markup, the places that render them (owner 2026-12-17)\n";
+
+/** A section the harness sets: its label and what it answers (or throws). */
+final class HarnessSection implements \Z77\Module\Contact\Sections\ContactSection
+{
+    public function __construct(private string $label = 'Probe', private ?\Closure $answer = null) {}
+    public function label(): string { return $this->label; }
+    public function state(Contact $contact): \Z77\Module\Contact\Sections\ContactSectionState { return ($this->answer ?? static fn() => new \Z77\Module\Contact\Sections\ContactSectionState(['Nichts da.']))($contact); }
+}
+/** A section that cannot be built without arguments — refused at registration. */
+final class HarnessSectionNeedsArgs implements \Z77\Module\Contact\Sections\ContactSection
+{
+    public function __construct(public int $x) {}
+    public function label(): string { return ''; }
+    public function state(Contact $contact): \Z77\Module\Contact\Sections\ContactSectionState { return new \Z77\Module\Contact\Sections\ContactSectionState([]); }
+}
+/** A ModuleManager double: `contactSections` of each module, and the extension files of the last one. */
+$seModules = static function (array $declared, array $extensions = []): ModuleManager {
+    $mm = new class extends ModuleManager {
+        public array $declared = [];
+        public array $extensions = [];
+        public function __construct() {}
+        public function getModuleKeys(): array { return array_keys($this->declared); }
+        public function getModuleConfig(string $moduleKey): ?\Z77\Core\Config\Config { return new \Z77\Core\Config\Config(['contactSections' => $this->declared[$moduleKey]]); }
+        public function getConfigExtensions(string $moduleKey, string $configKey): array { return $configKey === 'contactSections' && $moduleKey === array_key_last($this->declared) ? $this->extensions : []; }
+    };
+    $mm->declared   = $declared;
+    $mm->extensions = $extensions;
+
+    return $mm;
+};
+$seAll   = \Z77\Module\Contact\Sections\ContactSections::class;
+$seState = \Z77\Module\Contact\Sections\ContactSectionState::class;
+$seSaid  = static fn(callable $fn): string => (string) caught($fn, \RuntimeException::class)?->getMessage();
+$seOwn   = static fn(array $sections, Contact $contact): array => array_map(static fn(array $s): array => [$s['label'], $s['state']->title, $s['state']->rows], (new $seAll($sections))->of($contact));
+check('SE1 the registry `contactSections`: the lists of every module and its extension files, each class once, in that order; none declared = no section; a map, a missing class, not a section, one that needs arguments — each refused naming where it stands',
+    count($seAll::fromModules($seModules(['a' => [HarnessSection::class], 'b' => []], ['b/contactSectionsConfig.inc.php' => [HarnessSection::class]]))->of($cdEntry)) === 1
+    && $seAll::fromModules($seModules(['a' => [], 'b' => []]))->of($cdEntry) === []
+    && str_contains($seSaid(fn() => $seAll::fromModules($seModules(['a' => ['x' => HarnessSection::class]]))), "contactSections of module 'a' must be a list")
+    && str_contains($seSaid(fn() => $seAll::fromModules($seModules(['a' => []], ['a/contactSectionsConfig.inc.php' => ['Nope\\Missing']]))), 'a/contactSectionsConfig.inc.php names a non-existent class')
+    && str_contains($seSaid(fn() => $seAll::fromModules($seModules(['a' => [HarnessCdUsage::class]]))), 'does not implement')
+    && str_contains($seSaid(fn() => $seAll::fromModules($seModules(['a' => [HarnessSectionNeedsArgs::class]]))), 'without arguments'));
+
+$seLog    = ini_set('error_log', ABS_BASE_PATH . '/sections.log');
+$seBroken = $seOwn([new HarnessSection('Bricht', static fn() => throw new \LogicException('geheim')), new HarnessSection('Falsch', static fn() => new $seState(badges: ['ja' => 'lila'])), new HarnessSection('Geht')], $cdEntry);
+$seWhy    = (string) file_get_contents(ABS_BASE_PATH . '/sections.log');
+ini_set('error_log', (string) $seLog);
+check('SE2 a section that throws, or answers a badge there is none of, keeps its block with one sentence and hides no other; the reason is in the error log only',
+    $seBroken === [['Bricht', '', [$seAll::FAILED]], ['Falsch', '', [$seAll::FAILED]], ['Geht', '', ['Nichts da.']]]
+    && str_contains($seWhy, 'HarnessSection failed') && str_contains($seWhy, 'geheim') && str_contains($seWhy, 'lila'), json_encode([$seBroken, $seWhy], JSON_UNESCAPED_UNICODE));
+
+$seHtml = $k4R->partial('Backend/ContactController/_sections', ['contactId' => 7, 'sections' => [
+    ['label' => 'Wer<b>', 'state' => new $seState(['Formular · 12.12.2026', 'Gilt auch für: <i>X</i>'], 'a&b@example.ch', ['ja' => 'success', 'unzustellbar' => 'danger'], '/backend/x/edit?id=3&contact=7', 'Datensatz «a&b» bearbeiten')],
+    ['label' => 'Ohne Fenster', 'state' => new $seState([], 'Titel')],
+    ['label' => 'Satz', 'state' => new $seState(['Keine E-Mail-Adresse.'])],
+]]);
+check('SE3 the markup: ONE node contactSections:<contact id>, a block per section; a title makes the card of an address (head with «Bearbeiten» as a window above the dialog, badges, lines), without a window address no «Bearbeiten», without a title plain sentences and no card; everything escaped; no field, no form; nothing at all without a section',
+    substr_count($seHtml, 'data-entity="contactSections:7"') === 1 && substr_count($seHtml, 'class="be-form__block"') === 3 && substr_count($seHtml, 'class="be-form__card"') === 2
+    && substr_count($seHtml, '<button type="button" class="be-form__card-action" data-window-open="/backend/x/edit?id=3&amp;contact=7"') === 1 && substr_count($seHtml, '>Bearbeiten</button>') === 1
+    && str_contains($seHtml, 'aria-label="Datensatz «a&amp;b» bearbeiten"') && str_contains($seHtml, '<span class="be-form__card-label">a&amp;b@<wbr>example.ch</span>')
+    && str_contains($seHtml, '<span class="badge badge--success">ja</span>&nbsp; <span class="badge badge--danger">unzustellbar</span>')
+    && str_contains($seHtml, 'Wer&lt;b&gt;') && str_contains($seHtml, '&lt;i&gt;X&lt;/i&gt;') && str_contains($seHtml, '<p class="be-form__fact">Keine E-Mail-Adresse.</p>')
+    && !str_contains($seHtml, '<input') && !str_contains($seHtml, '<form') && !str_contains($seHtml, 'data-fetch-get')
+    && trim($k4R->partial('Backend/ContactController/_sections', ['contactId' => 7, 'sections' => []])) === '', $seHtml);
+
+$sePlain = $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [], ''));
+$seEdit  = $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [], '') + ['sectionsHtml' => $seHtml]);
+$seRole  = $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [$d3Role(true)], '') + ['sectionsHtml' => $seHtml]);
+$seNew   = $k4R->partial('Backend/ContactController/edit', $d3Vars(new Contact(['kind' => 'person', 'language' => 'de']), [], '') + ['sectionsHtml' => $seHtml]);
+check('SE4 the dialog: the sections under «Rollen» in the right column, which stands for them alone, too; without a section the dialog is what it was, without a right column; none on «Kontakt anlegen»',
+    strpos($seRole, '>Rollen<') < strpos($seRole, 'data-entity="contactSections:7"') && substr_count($seRole, 'data-entity="contactSections:7"') === 1
+    && str_contains($seEdit, 'minmax(0, 28rem)') && str_contains($seEdit, 'data-entity="contactSections:7"')
+    && !str_contains($sePlain, 'minmax(0, 28rem)') && !str_contains($sePlain, 'contactSections') && !str_contains($seNew, 'contactSections')
+    && $sePlain === $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [], '') + ['sectionsHtml' => '']));
+
+// The answer of a section's window: the node in place, before the window closes — for who may open the contact.
+$seAuth = new class { public bool $may = true; public array $asked = []; public function getCurrentUser(): object { return new \stdClass(); }
+    public function canReach(mixed $user, string ...$route): bool { $this->asked = $route; return $this->may; } };
+$seGive = static function (ModuleManager $modules, int $id) use ($wireDi, $seAuth, $seAll): array {
+    $wireDi();
+    DI::getInstance()->set('AuthService', fn() => $seAuth, true);
+    DI::getInstance()->set('ModuleManager', fn() => $modules, true);
+    DI::getInstance()->set('FileFinder', fn() => new class { public function __call(string $n, array $a): mixed { throw new \LogicException('not needed: ' . $n); } }, true);
+    $response = new \Z77\Core\Http\Response\FetchResponse();
+    $seAll::refresh($response, $id);
+
+    return (fn() => $this->build())->call($response)['commands'] ?? [];
+};
+$seLog  = ini_set('error_log', ABS_BASE_PATH . '/sections.log');
+$seNone = $seGive($seModules(['a' => []]), $cdZId);
+$seLost = $seGive($seModules(['a' => [HarnessSection::class]]), 99999999);
+$seBad  = $seGive($seModules(['a' => ['Nope\\Missing']]), $cdZId);
+$seAuth->may = false;
+$seLow  = $seGive($seModules(['a' => [HarnessSection::class]]), $cdZId);
+ini_set('error_log', (string) $seLog);
+$wireDi();
+check('SE5 ContactSections::refresh() for a section\'s window: no command without a section, for a contact that is gone, for a user who may not open the contact dialog (asked: backend/contact/contact/edit); a broken registry fails nothing — the window has saved already',
+    [$seNone, $seLost, $seBad, $seLow] === [[], [], [], []] && $seAuth->asked === ['backend', 'contact', 'contact', 'edit'], json_encode([$seNone, $seLost, $seBad, $seLow, $seAuth->asked]));
+
+$seSrc    = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
+$seAnswer = substr($seSrc, (int) strpos($seSrc, 'private function addressesAnswer('), 900);
+$seRead   = substr($seSrc, (int) strpos($seSrc, 'private function contactSections('), 500);
+$seHtmlFn = substr($seSrc, (int) strpos($seSrc, 'private function sectionsHtml('), 300);
+$seTree   = implode('', array_map(file_get_contents(...), array_merge(glob(__DIR__ . '/../packages/module-contact/src/*/*.php'), glob(__DIR__ . '/../packages/module-contact/src/App/Config/*.php'))));
+$seHelp   = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
+check('SE6 the trait: the STORED contact is shown, not the draft; a broken registry is said and logged, the contact opens; an address saved in its window shows the sections anew before the window closes; module-contact names no module it would need; the help explains the section, with the answer that stays at the old address',
+    str_contains($seHtmlFn, '$this->contacts()->find($contactId)') && str_contains($seRead, 'catch (\Throwable $e)') && str_contains($seRead, 'error_log(') && str_contains($seRead, 'return new ContactSections();')
+    && strpos($seAnswer, '->replaceRow(ContactSections::ENTITY, $id, $sections)') !== false && strpos($seAnswer, '->replaceRow(ContactSections::ENTITY') < strpos($seAnswer, "->addCommand('close-window')")
+    && !str_contains($seTree, 'Z77\\Module\\Newsletter')
+    && preg_match('~<section data-help-field="sections">.*?<h4>Marketing</h4>.*?bleibt bei der alten Adresse.*?</section>~s', $seHelp) === 1);
+$seScss = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_forms.scss');
+$seCss  = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/assets/css/base.css');
+check('SE7 a long card title breaks inside the card and leaves «Bearbeiten» in it — in the SCSS source and the built base.css',
+    str_contains($seScss, '.be-form__card-label:has(+ .be-form__card-action) { min-width: 0; overflow-wrap: anywhere; }') && str_contains($seCss, '.be-form__card-label:has(+.be-form__card-action){min-width:0;overflow-wrap:anywhere}'));
 
 echo "\n" . ($fail === 0 ? "PASS — {$pass} checks" : "FAIL — {$fail} of " . ($pass + $fail) . " checks") . "\n";
 exit($fail === 0 ? 0 : 1);

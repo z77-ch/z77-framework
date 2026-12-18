@@ -21,6 +21,7 @@
  * @var array{periodicity: string, dates: array<string, string>, interests: list<string>} $fields  as stored, or as typed
  * @var array{periodicity: string, dates: array<string, \DateTimeImmutable>, interests: list<string>} $stored
  * @var \Z77\Module\Newsletter\Marketing\MarketingLists $lists
+ * @var string $contact  `&contact=<id>` while the window stands over a contact dialog, else ''
  * @var array<string, string> $errors  field → sentence (`date_<label>` for a date); '' = the whole form
  * @var list<string> $languages
  * @var string $entityCsrf
@@ -40,7 +41,7 @@ $window     = !empty($window);
 $formId     = 'newsletter-subscriber-form-' . ($isNew ? 'new' : $record['id']);
 $prefix     = 'newsletter-subscriber-' . ($isNew ? '' : $record['id'] . '-');
 $title      = $isNew ? 'Marketing-Datensatz anlegen' : 'Marketing-Datensatz «' . $record['email'] . '»';
-$action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . $record['id']);
+$action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . $record['id'] . ($contact ?? ''));
 
 // A field of «Vorlieben» per list; the stored keys a list no longer holds come after it.
 $periodicities = $lists->periodicities();
@@ -68,8 +69,9 @@ $fact       = static fn(string $label, string $value): string
 $extra = '';
 if (!$isNew) {
     $answer = $record['answer'];
+    $query  = '?id=' . $record['id'] . ($contact ?? '');
     $open   = static fn(string $path, string $label, string $class): string
-        => '<a class="be-btn ' . $class . '" href="' . e($actionBase . '/' . $path . '?id=' . $record['id']) . '" data-window-open="' . e($actionBase . '/' . $path . '?id=' . $record['id'])
+        => '<a class="be-btn ' . $class . '" href="' . e($actionBase . '/' . $path . $query) . '" data-window-open="' . e($actionBase . '/' . $path . $query)
             . '" data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="Erst speichern">' . e($label) . '</a>';
     if ($answer === SubscriberSearch::NEVER_ASKED && !$record['undeliverable']) {
         $extra .= $open('consent', 'Einwilligung erfassen …', 'be-btn--ghost');

@@ -51,6 +51,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   window, and «Einwilligung erfassen …» for an address that was never asked. An existing installation keeps the old menu name until it
   is renamed under System › Navigation. No migration.
 
+### Added
+
+- **module-newsletter:** the contact dialog shows a section «Marketing»: the address, its answer to advertising with origin and time, and the other
+  contacts the answer holds for. «Bearbeiten» opens the marketing record above the dialog; what is typed in the contact stays. No migration.
+- **module-contact:** a module can add a read-only section to the contact dialog with a class under `contactSections`
+  (`Sections\ContactSection`). Without one the dialog is as before.
+
 ### Removed
 
 - **module-newsletter:** the recipient sources «Kontakte» (`contacts`) and «Members» (`members`) with their classes `ContactSource` and `MemberSource`.

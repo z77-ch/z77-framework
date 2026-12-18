@@ -272,7 +272,7 @@ final class ContactAddresses implements AddressProvider, OptionalSource
             : '';
 
         return new MarketingAddress(
-            email: $chosen !== null ? trim((string) $chosen['email']) : trim((string) $contact['email']),
+            email: self::emailOf($contact, $links),
             name: $name,
             firstName: $firstName !== '' ? $firstName : trim((string) $contact['first_name']),
             language: $language,
@@ -280,6 +280,45 @@ final class ContactAddresses implements AddressProvider, OptionalSource
             consentSource: trim((string) ($contact['newsletter_consent_source'] ?? '')),
             consentAt: ($contact['newsletter_consent_at'] ?? null) !== null ? new \DateTimeImmutable((string) $contact['newsletter_consent_at']) : null,
         );
+    }
+
+    /**
+     * The marketing address of ONE contact, active or not, and who shares it — for the contact dialog
+     * ({@see ContactMarketingSection}). 2 queries, like {@see addresses()}.
+     *
+     * @return array{email: string, others: list<int>} the address lower-cased, '' = none; the ids of the other
+     *                                                 ACTIVE contacts whose marketing address it is, too
+     */
+    public static function shared(Contact $contact): array
+    {
+        $links  = self::links();
+        $own    = (int) $contact->getId();
+        $email  = mb_strtolower(self::emailOf(['email' => $contact->getEmail()], $links[$own] ?? []));
+        $others = [];
+        if ($email !== '') {
+            /** @var ContactRepository $contacts */
+            $contacts = DI::getUnifiedEntityManager()->getRepository(Contact::class);
+            foreach ($contacts->activeMailRows() as $row) {
+                if ($row['id'] !== $own && mb_strtolower(self::emailOf($row, $links[$row['id']] ?? [])) === $email) {
+                    $others[] = $row['id'];
+                }
+            }
+        }
+
+        return ['email' => $email, 'others' => $others];
+    }
+
+    /**
+     * The chain alone, the rule of {@see of()}.
+     *
+     * @param array<string, mixed>       $contact
+     * @param list<array<string, mixed>> $links
+     */
+    private static function emailOf(array $contact, array $links): string
+    {
+        $chosen = self::firstWithEmail($links, self::NEWSLETTER) ?? self::firstWithEmail($links, self::MAIN);
+
+        return trim((string) ($chosen ?? $contact)['email']);
     }
 
     /** The greeting of a language alone («Guten Tag») — what an empty Briefanrede stands for. */

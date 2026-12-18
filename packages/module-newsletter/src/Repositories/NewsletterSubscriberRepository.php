@@ -123,6 +123,14 @@ class NewsletterSubscriberRepository extends DoctrineRepository
         return $row === false ? null : self::listRow($row);
     }
 
+    /** The record of an address as {@see record()} gives it — the section «Marketing» of the contact dialog; null = none. */
+    public function recordOf(string $email): ?array
+    {
+        $row = $this->connection()->fetchAssociative(self::LIST_SELECT . ' WHERE s.email = ?', [self::email($email)]);
+
+        return $row === false ? null : self::listRow($row);
+    }
+
     /** How many rows match — the pager and the badge. Doctrine-only. */
     public function countSearch(SubscriberSearch $search): int
     {

@@ -10,7 +10,7 @@
 ?>
 <h3>Marketing-Datensätze</h3>
 <p>Jede E-Mail-Adresse, die wir kennen, mit der Antwort der Person auf die Frage: <strong>Will sie Werbung?</strong> Pro Adresse gibt es einen Datensatz.</p>
-<p>Die Adressen der aktiven Kontakte stehen von selbst hier, zuerst als «nie gefragt»; es gilt die Newsletter-Adresse des Kontakts, sonst die Hauptadresse, sonst die E-Mail des Kontakts. Hat kein Kontakt die Adresse mehr, verschwindet ein «nie gefragt» wieder; ein Ja oder ein Nein bleibt. Stand bei einem Kontakt früher eine Einwilligung, hat sein Datensatz sie übernommen, mit Herkunft und Zeitpunkt. Eine Adresse ohne Datensatz bekommt keinen Newsletter. Weitere Adressen kommen von Hand, durch einen Import oder von der Person selbst über die Seite «Werbung» aus einer Mail.</p>
+<p>Die Adressen der aktiven Kontakte stehen von selbst hier, zuerst als «nie gefragt»; es gilt die Newsletter-Adresse des Kontakts, sonst die Hauptadresse, sonst die E-Mail des Kontakts. Im Kontakt steht derselbe Datensatz im Abschnitt «Marketing». Hat kein Kontakt die Adresse mehr, verschwindet ein «nie gefragt» wieder; ein Ja oder ein Nein bleibt. Stand bei einem Kontakt früher eine Einwilligung, hat sein Datensatz sie übernommen, mit Herkunft und Zeitpunkt. Eine Adresse ohne Datensatz bekommt keinen Newsletter. Weitere Adressen kommen von Hand, durch einen Import oder von der Person selbst über die Seite «Werbung» aus einer Mail.</p>
 
 <h3>Werbung: ja, nein, nie gefragt</h3>
 <ul>

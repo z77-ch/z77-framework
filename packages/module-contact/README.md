@@ -32,6 +32,11 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 - **Contact-usage registry** (`Usage\ContactUsages`): a module that references contacts registers
   `contactUsage` → classes implementing `Usage\ContactUsageInterface` — `blockers()` (its
   documents, as German reasons) and `release()` (its own non-document rows, inside the delete).
+- **Contact-section registry** (`Sections\ContactSections`): a module that has facts about a contact registers
+  `contactSections` → classes implementing `Sections\ContactSection` — `label()` and `state()` (a title, badges,
+  lines, the address of the module's own window). The contact dialog shows them read-only, in the look of its address
+  cards; the module's window calls `ContactSections::refresh()` in its answer to show the new state. A section that throws never
+  keeps the contact from opening.
 - **Validation** (`Validators\*`): the name part the kind requires (organisation → company,
   person → last name), ISO language and country, zip four digits for CH, deliverable e-mail.
 - **Building blocks for other modules**: `Ui\ContactForm` and the partials `_contactFields`,

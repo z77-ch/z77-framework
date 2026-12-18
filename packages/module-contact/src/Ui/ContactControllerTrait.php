@@ -19,6 +19,7 @@ use Z77\Core\DI,
     Z77\Module\Contact\Roles\ContactRoleState,
     Z77\Module\Contact\Roles\ContactRoles,
     Z77\Module\Contact\Roles\ListsContacts,
+    Z77\Module\Contact\Sections\ContactSections,
     Z77\Module\Contact\Services\AddressTypes,
     Z77\Module\Contact\Services\ContactGroupService,
     Z77\Module\Contact\Services\ContactGroupTree,
@@ -71,7 +72,10 @@ use Z77\Core\DI,
  *   - tick the contact's GROUPS in the dialog's collapsed section «Gruppen» (contact-groups-bauplan
  *     §6.3, ui-patterns K4) — fields of the same form, taken with «Speichern» and written AFTER the
  *     contact through {@see ContactGroupService::setGroups()} (a group is no field of the contact,
- *     contact.md); nothing is rendered while no group exists.
+ *     contact.md); nothing is rendered while no group exists;
+ *   - show the SECTIONS other modules add to the dialog of an existing contact («Marketing» …,
+ *     ADR-063 decision 20) — read-only, each with an optional link into that module's window above
+ *     the dialog. This trait knows no section: it renders what {@see ContactSections} answers.
  *
  * Every write goes through {@see ContactService}, which runs the validators
  * and holds the rules; the trait only maps the request and renders. A
@@ -130,6 +134,23 @@ trait ContactControllerTrait
     private function contactUsages(): ContactUsages
     {
         return ContactUsages::fromModules(DI::getModuleManager());
+    }
+
+    /**
+     * The sections other modules add to the dialog — empty when no installed module registers one. A broken
+     * registration is said and the contact opens without sections: they are facts beside the contact,
+     * never a condition for editing it.
+     */
+    private function contactSections(): ContactSections
+    {
+        try {
+            return ContactSections::fromModules(DI::getModuleManager());
+        } catch (\Throwable $e) {
+            error_log('ContactSections: not read — ' . $e->getMessage());
+            $this->messageService->pushFlash('error', 'Weitere Abschnitte des Kontakts können nicht angezeigt werden.');
+
+            return new ContactSections();
+        }
     }
 
     /** The list columns other modules contribute («Kd-Nr.» …) — empty when no installed module registers one. */
@@ -382,7 +403,8 @@ trait ContactControllerTrait
      * `_contactFields` and, on «edit», the address cards (`_addressCards`, ui-patterns K3), on
      * «add» the optional `_addressFields` left; `_roles` (the roles other modules contribute,
      * nothing when none is registered), the collapsed «Gruppen» (`_groupFields`, ui-patterns K4 —
-     * nothing while no group exists) right. The field variables come
+     * nothing while no group exists) and, on «edit», the sections of other modules (`_sections` —
+     * of the STORED contact, also when a draft is shown) right. The field variables come
      * from {@see ContactForm::vars()}, the role variables from {@see roleVars()}, the cards from
      * {@see addressCardVars()} — read by the id, so a re-rendered draft shows the stored addresses —,
      * the groups from {@see groupVars()}.
@@ -402,6 +424,7 @@ trait ContactControllerTrait
             'roleVars'     => $roleVars,
             'groupVars'    => $this->groupVars($shown->getId(), $groupIds),
             'addressCards' => $isNew ? null : $this->addressCardVars((int) $shown->getId()),
+            'sectionsHtml' => $isNew ? '' : $this->sectionsHtml((int) $shown->getId()),
             'dirtyBase'    => $dirtyBase,
         ]);
         $this->layoutManager->addPartials('edit', 'Backend/ContactController', self::CONTACT_NS);
@@ -953,15 +976,21 @@ trait ContactControllerTrait
     /**
      * The answer of a save in the address window (add, edit, remove — ui-patterns K3): the cards
      * of the contact dialog beneath replaced in place (`_addressCards`, one node
-     * `data-entity="contactAddresses:<id>"`), the contact's list row with them (its «Ort» follows
-     * the main address), then `close-window` — never `close-modal`: the dialog stays open with
+     * `data-entity="contactAddresses:<id>"`), the sections of other modules (one may show a fact of an
+     * address), the contact's list row with them (its «Ort» follows the main address), then `close-window` — never `close-modal`: the dialog stays open with
      * whatever was typed into it. Push the flash BEFORE calling (as {@see contactRowAnswer()}).
      */
     private function addressesAnswer(Contact $contact): FetchResponse
     {
-        return $this->contactRowAnswer($contact)
-            ->replaceRow('contactAddresses', (int) $contact->getId(), $this->addressCardsHtml((int) $contact->getId()))
-            ->addCommand('close-window');
+        $id       = (int) $contact->getId();
+        $sections = $this->sectionsHtml($id);   // before the answer: it may push a flash
+        $response = $this->contactRowAnswer($contact)
+            ->replaceRow('contactAddresses', $id, $this->addressCardsHtml($id));
+        if ($sections !== '') {
+            $response->replaceRow(ContactSections::ENTITY, $id, $sections);
+        }
+
+        return $response->addCommand('close-window');
     }
 
     /**
@@ -979,6 +1008,14 @@ trait ContactControllerTrait
             'links'        => $contact === null ? [] : $this->contactAddresses()->findByContact($contact),
             'addressTypes' => $this->addressTypes(),
         ];
+    }
+
+    /** The sections of other modules for the STORED contact with $contactId, '' = none ({@see ContactSections::html()}). */
+    private function sectionsHtml(int $contactId): string
+    {
+        $contact = $this->contacts()->find($contactId);
+
+        return $contact === null ? '' : $this->contactSections()->html($contact);
     }
 
     /** The block «Adressen» of the contact dialog, rendered by its own partial. */

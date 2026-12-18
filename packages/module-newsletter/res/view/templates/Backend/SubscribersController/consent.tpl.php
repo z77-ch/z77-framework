@@ -6,6 +6,7 @@
  * action row first (ADR-049). Labels only — the explanations are in the help (`consent.help`).
  *
  * @var array{id: int, email: string} $record
+ * @var string $contact  `&contact=<id>` while the window stands over a contact dialog, else ''
  * @var array{consent_source: string, consent_at: string} $form
  * @var array<string, string> $errors  field → sentence; '' = the whole form
  * @var string $entityCsrf
@@ -29,7 +30,7 @@ $winAttr    = $window
     : '';
 ?>
 <div class="be-list"<?= $winAttr ?>>
-    <form method="post" action="<?= e($actionBase . '/consent?id=' . $record['id']) ?>" class="be-list__section" autocomplete="off" novalidate data-dirty="clean">
+    <form method="post" action="<?= e($actionBase . '/consent?id=' . $record['id'] . ($contact ?? '')) ?>" class="be-list__section" autocomplete="off" novalidate data-dirty="clean">
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <input type="hidden" name="_dirty_base" value="<?= e($dirtyBase ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
