@@ -31,8 +31,8 @@ return [
             'module-debtor', 'module-financial', 'module-mandator', 'module-receipt', 'module-vat', 'money', 'pdf',
             'project-health', 'project-health-fresh',
         ],
-        // Sales side: article, order, contact, mailing (outbox).
-        'sales' => ['module-article', 'module-contact', 'module-mailing', 'module-order'],
+        // Sales side: article (and its stock journal), order, contact, mailing (outbox).
+        'sales' => ['module-article', 'module-article-stock', 'module-contact', 'module-mailing', 'module-order'],
         // DMS, uploads, file delivery, ZIP.
         'dms' => [
             'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',

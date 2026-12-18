@@ -18,17 +18,18 @@ namespace Z77\Module\Article\Stock;
  *     request no longer names (a deleted line, a line whose variant changed — keyed by line AND
  *     variant) is brought to zero;
  *   - QUANTITIES cross the boundary, never a status: article never knows `OrderStatus`, the
- *     source never reads the stock flag — the ledger decides per variant whether stock is kept
- *     (`stock_relevant`), a non-stock variant counts as target zero;
+ *     source never reads the stock flag. EVERY article line is booked — «führt Bestand»
+ *     (`stock_relevant`) decides only what is shown and counted, never what is journalled
+ *     (ADR-043 addendum 2026-12-18 point 3); a negative reservation counts as zero (point 4);
  *   - a change that would bring CONSUMED stock back is refused with
  *     {@see StockReasonRequiredException} unless the request carries a {@see StockConfirmation}
  *     (reason + confirmed — decision 14);
  *   - it JOINS the caller's open unit of work (decision 13) and never commits; it never posts
  *     (decision 18).
  *
- * Selection: {@see StockLedgers::default()}. P7 slim: {@see PendingStockLedger} (validates,
- * books nothing). P7b: the journal implementation behind the same interface — P7b changes
- * article only.
+ * Selection: {@see StockLedgers::default()} — since P7b stage 1 the {@see JournalStockLedger}
+ * (the journal `stock_movement`, p7b-stock-plan.md). {@see PendingStockLedger} (books nothing)
+ * stays as a harness double only.
  */
 interface StockLedger
 {

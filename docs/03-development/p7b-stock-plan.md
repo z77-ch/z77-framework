@@ -3,7 +3,8 @@
 **Status:** `[APPROVED]` — 2026-12-18. Drafted the same day; the owner answered Q1–Q12 (§13, Q12
 against the recommendation); the answers are recorded in the
 [ADR-043 addendum 2026-12-18](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner)
-and worked into this plan; §14 is worked off. **Nothing is built.** Triage
+and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the journal ledger —
+§12 «Settled while building»); stages 2–7 not built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -512,6 +513,47 @@ owner's deploy. Effort: S = up to a day, M = a few days, L = a week or more.
 
 Stages 1–4 are the usable minimum (stock moves with the orders, goods come in, figures are
 visible); 5–6 can follow in a later release.
+
+### Settled while building
+
+**Stage 1 (2026-12-18)** — `stock_movement` (migration `Version20261218150000`, schema only),
+`Stock\Entities\StockMovement`, `Stock\Repositories\StockMovementRepository::heldBy()`,
+`StockDifference`, `StockDelta`, `MovementWriter`, `JournalStockLedger`, `StockPlace`,
+`Thousandths`; `StockLedgers::default()` returns the journal ledger; the `StockLineTarget` comment
+(§14 item 7). Harness `tests/module-article.php` K17–K40 / N1–N5, `tests/module-article-stock.php`
+O / J / R (new, group `sales`), `tests/module-order.php` M63–M72. Decided at build:
+
+1. **The reversal rule for returns (P5) — reported to the owner, `article.md` `## pending`.** A
+   reason is asked only where the journal holds a POSITIVE consumption for the key and the target
+   lies below it. Read literally, P5 («consumed target lower than what the journal holds») would
+   ask a «Grund der Rückbuchung» whenever a return (negative quantity) reaches Geliefert (held 0,
+   target −1) or grows — nothing consumed comes back there (ADR-043 decision 14), and §5.2 books a
+   return in Geliefert as a plain inflow. P5's own second sentence (a return edited down needs
+   none) holds. A line edited from +2 to −1 in Geliefert asks (consumed stock comes back).
+2. **Namespaces.** The entity and its repository live in `Stock\Entities` / `Stock\Repositories`
+   — the repository convention (`…\Entities\X` → `…\Repositories\XRepository`) needs the
+   `Entities` segment; the whole journal stays under `Z77\Module\Article\Stock` (a later
+   `module-stock` is still a namespace move).
+3. **The variant index.** `z77-db diff` adds Doctrine's own index for the foreign key
+   (`IDX_…` on `variant_id`) beside `idx_stock_movement_variant` (`variant_id`, `place_code`,
+   `effective_at`); kept, so `diff` stays clean.
+4. **A movement beyond `DECIMAL(12,3)`** (a key moved from −999 999 999.999 to +999 999 999.999)
+   is refused with `\RangeException` before anything is written — not split into two rows.
+5. **The actor.** The movements carry the REQUEST's actor (mandatory there);
+   `StockLedgers::default()` keeps its `$actor` parameter for the signature the sources call.
+6. **`PendingStockLedger` stays** — as a harness double (`tests/module-debtor.php` wraps it in
+   section O / F5); production never uses it.
+7. **The ledger joins the caller's unit of work through the transaction port** (`run()` — nested
+   joins, depth 0 opens its own) and flushes its inserts, so a second call in the same unit of work
+   reads the first (harness J14). The difference is computed BEFORE anything is persisted; a
+   refusal writes nothing.
+8. **«Fakturieren» with the real ledger** is not driven by `tests/module-order.php` M (no payment
+   set-up there); `tests/module-debtor.php` O books orders through the default ledger since this
+   stage — owed run (not released for stage 1).
+9. **What an installation experiences before stage 4:** the journal starts empty; an order that
+   stood in Termin / Geliefert before the update books its difference on its next write
+   (consumption late, no reservation release) and asks no reason when moved back. Nothing is shown;
+   stage 4's resync makes the journal whole. Recorded in `article.md` `## stock journal`.
 
 ---
 

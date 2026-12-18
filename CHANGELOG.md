@@ -23,6 +23,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
   their entities in the new namespace `SignUp\`. Storage only — nothing reads or writes them yet. **Upgrade:** `vendor/bin/z77-db migrate`
   (`Version20261218120000`, two new tables, expand-only).
+- **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
+  (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
+  nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,
+  a service too («führt Bestand» decides later what is shown); a return in Termin reserves nothing; negative stock is allowed. No screen
+  yet. **Visible now:** bringing consumed stock back (a delivered order moved back, a quantity lowered in Geliefert, «Abgelegt» after
+  Geliefert) asks for the «Grund der Rückbuchung» in the order window — until now that question never came. An article that has stock
+  movements cannot be deleted any more, only deactivated. Orders already in Termin / Geliefert before the update are not in the journal
+  until the step «Lager in Betrieb nehmen» (stage 4). A project that overrides `articleConfig.inc.php` must add
+  `Stock\Entities\StockMovement` to its `doctrineEntities`.
 
 ### Changed
 
