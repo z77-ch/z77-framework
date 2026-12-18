@@ -413,6 +413,26 @@ Told to the consuming project with stage 8; it is new API, nothing existing chan
   link goes (a plain-text sentence cannot carry one — a project overrides the template, or a config URL).
   Reference: the website's contact page and its thank-you page (`/contact`, `/thanks`). Drawn after §0 Q4.
 
+**Board answers (owner 2026-12-18)** — boards AnmeldungListe, AnmeldungBestaetigung, AnmeldungFormular (drawn
+2026-12-18, not on the canvas yet):
+
+1. The list is its own menu entry «Newsletter › Anmeldungen» (ADMIN), not a tab of «Marketing-Datensätze».
+2. Tabs «Offen · Erledigt» plus a filter «Status», not one tab per state.
+3. **The screen shows FOUR states, in the operator's words** (owner: «ein Mensch weiss unmöglich, was die Begriffe heissen — das
+   kommt nur alle paar Wochen vor»). The goal of the list: at a glance, must I do something, and what. **wartet** (mail sent, no
+   click, link valid) → «Freigeben …»; **nicht bestätigt** (7 days without a click) → «Freigeben …»; **Fehler** (one plain
+   sentence what went wrong and what to do, e.g. «Die Person hat bestätigt, das Abo konnte nicht angelegt werden.») → «Nochmals
+   versuchen …»; **erledigt** (signed up, or refused on purpose with its reason). The stored states of the plan stay as they are
+   (`pending`, `confirmed`, `handed_over`, `failed`, `expired`, refused); the screen maps them — «unterbrochen» and
+   «gescheitert» are both «Fehler», since for the operator they mean the same: try again.
+4. **The word «Übergabe» never appears on a screen** — it stays a term of the code. The column and filter say WHAT the person
+   signed up for: «Anmeldung für» (e.g. «Newsletter», a project's «Geschenkabo»); shown only when more than one hand-over is
+   registered.
+5. The dashboard row counts every «Fehler».
+6. A privacy line under the button links to the website's existing privacy page; without such a page, no line.
+7. The thank-you page, the same for every address: «Fast geschafft» — «Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.»
+8. The button stays «Senden» (the shared form part, unchanged).
+
 ## 6. Stages
 
 **Every stage is one commit that is safe to deploy on its own** — the owner deploys the last commit of
