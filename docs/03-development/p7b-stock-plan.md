@@ -523,7 +523,7 @@ visible); 5–6 can follow in a later release.
 (§14 item 7). Harness `tests/module-article.php` K17–K40 / N1–N5, `tests/module-article-stock.php`
 O / J / R (new, group `sales`), `tests/module-order.php` M63–M72. Decided at build:
 
-1. **The reversal rule for returns (P5) — reported to the owner, `article.md` `## pending`.** A
+1. **The reversal rule for returns (P5) — confirmed by the owner 2026-12-18.** A
    reason is asked only where the journal holds a POSITIVE consumption for the key and the target
    lies below it. Read literally, P5 («consumed target lower than what the journal holds») would
    ask a «Grund der Rückbuchung» whenever a return (negative quantity) reaches Geliefert (held 0,
