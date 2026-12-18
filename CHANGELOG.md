@@ -14,6 +14,18 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+### Added
+
+- **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
+  filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
+  `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.
+
+### Changed
+
+- **module-backend — System › Navigation: «Verweis» can be searched.** The field in «Neuer Eintrag» / «Neues Kind in …» / «Eintrag
+  bearbeiten» shows the whole menu (Bereich › Slot › Einträge) with a search over all levels and the path of each entry; «×» or
+  «— kein Verweis» removes the ref. The same targets as before can be chosen, and the server checks them as before.
+
 ## [2.9.0] — 2026-12-18
 
 The marketing record (ADR-063): one record per e-mail address decides who gets a newsletter — advertising only with a yes, a notice to every

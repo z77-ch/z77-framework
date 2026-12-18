@@ -3,7 +3,7 @@
 /** @var \Z77\Shared\Entities\Navigation|null $parent */
 /** @var ?string $lockedSlot */
 /** @var array<string, string> $navSlots slug => label (config, ADR-022) */
-/** @var \Z77\Shared\Entities\Navigation[] $refTargets */
+/** @var list<array<string, mixed>> $refNodes the whole menu as tree-picker nodes, the ref targets choosable (NavigationController::refNodes()) */
 /** @var string $entityCsrf */
 /** @var string $entityHash stored-state hash (optimistic locking) — '' for new entities */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
@@ -77,14 +77,25 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__section">Verweis</div>
         <div class="be-form__field" data-z77-field-wrapper>
-            <select name="ref">
-                <option value="">— kein Verweis</option>
-                <?php foreach ($refTargets as $target): ?>
-                <option value="<?= e($target->getId()) ?>"<?= $currentRef === $target->getId() ? ' selected' : '' ?>>
-                    #<?= e($target->getId()) ?> · <?= e($target->getName()) ?> (<?= e($target->getUrl()) ?>)
-                </option>
-                <?php endforeach; ?>
-            </select>
+            <?php // The shared tree picker as a FORM FIELD: a search over the whole menu with the path;
+                  // without the script a plain select. Posts `ref` = the target's id, as before. ?>
+            <?= $this->partial('partials/treePicker', [
+                'id'       => 'navigation-ref',
+                'name'     => 'ref',
+                'label'    => 'Verweis',
+                'allLabel' => '— kein Verweis',
+                'nodes'    => $refNodes,
+                'value'    => $currentRef,
+                'labels'   => [
+                    'search' => 'Eintrag suchen …',
+                    'top'    => 'Alle Bereiche',
+                    'allIn'  => 'Verweis auf «%s»',
+                    'open'   => 'Unterpunkte öffnen',
+                    'none'   => 'Kein Eintrag gefunden.',
+                    'level'  => '%d Einträge',
+                    'clear'  => 'Verweis entfernen',
+                ],
+            ], 'Z77\\Shared') ?>
             <?= raw($fieldError('ref')) ?>
         </div>
         <div data-section="routing">

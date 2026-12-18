@@ -552,7 +552,7 @@ console.log('K  pick list, add-row, window context');
     check('K6 windows: [data-window-with] fields ride along at the click, [autofocus] takes the focus, an Esc a control used itself keeps the window; a tree picker in a region reloads the region; a region keeps what was typed',
         SOURCE.includes("open(_withFields(opener, opener.getAttribute('data-window-open'))") && SOURCE.includes("win.querySelector('[autofocus]')")
         && SOURCE.includes("e.key !== 'Escape' || e.defaultPrevented") && SOURCE.includes("if (inRegion) pick.setAttribute('data-fetch-region-link', '')")
-        && SOURCE.includes('if (link) link.click();') && !SOURCE.includes('window.location.assign(link.href)') && SOURCE.includes('el.value = typed;'));
+        && SOURCE.includes('if (pick) pick.click();') && !SOURCE.includes('window.location.assign(link.href)') && SOURCE.includes('el.value = typed;'));
 
     // «+ Artikel» keeps the picker open (owner 2026-10-20): add-row without `focus` hands the
     // focus back to where it was (the picker's button), not into the new row behind.

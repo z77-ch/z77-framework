@@ -44,6 +44,12 @@
  *      typed, a real Esc (twice in a row) and × ask the windows' question, «Abbrechen» keeps the
  *      dialog, «OK» closes; a save's close-modal closes quietly; a window over the dirty dialog
  *      takes the Esc (no question, the typed value stays); a short confirm's «Abbrechen» never asks.
+ *  12  the tree picker as a FORM FIELD in the shared popup (the «Verweis» of a navigation entry,
+ *      NAV-REF-PICK-001, owner 2026-12-18): the script hides the select and shows the field; a real
+ *      click opens the search; typed words find an entry on any level with its path; Enter writes
+ *      its id into the select (a `change` follows, the form posts it), the field shows the
+ *      shortened path, the popover closes and the popup stays; a node that only groups is no
+ *      choice (Enter opens it); Esc closes the popover only; × and «— kein Verweis» clear it.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -679,6 +685,74 @@ try {
     await until(OPEN);
     await click('#dno');
     check('a short confirm\'s «Abbrechen» closes without a question', await until(`!${OPEN}`) && await ev(ASKED) === 0, await ev(ASKED));
+
+    console.log('12 the tree picker as a form field in the shared popup (NAV-REF-PICK-001)');
+    // The markup `partials/treePicker` writes with `name` (tests/navigation-ref-field.php checks it).
+    const TP_DATA = { value: null, all: { label: '— kein Verweis' }, text: { search: 'Eintrag suchen …', top: 'Alle Bereiche', allIn: 'Verweis auf «%s»',
+        open: 'Unterpunkte öffnen', hits: '%d Treffer in allen Stufen', max: 'die ersten %d Treffer in allen Stufen', none: 'Kein Eintrag gefunden.', level: '%d Einträge', foot: '', clear: 'Verweis entfernen' },
+        nodes: [{ id: 'area:backend', parent: null, name: 'Backend', pick: false }, { id: 8, parent: 'area:backend', name: 'Login', note: '/backend/system/login/login' },
+            { id: 'area:frontend', parent: null, name: 'Frontend', pick: false }, { id: 40, parent: 'area:frontend', name: 'Angebot', pick: false },
+            { id: 41, parent: 40, name: 'Kurse', note: '/frontend/main/index/kurse' }, { id: 42, parent: 41, name: 'Yoga', note: '/frontend/main/index/yoga' }] };
+    const TP_FORM = '<form id="navform"><input name="name" value="Zum Yoga"><div class="be-form__field" data-z77-field-wrapper>'
+        + '<div class="be-tree-picker be-tree-picker--field" id="navigation-ref" data-tree-picker data-tree-picker-field>'
+        + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">— kein Verweis</span><span class="be-tree-picker__caret" aria-hidden="true">▼</span></summary>'
+        + '<div class="be-tree-picker__panel be-tree-picker__fallback" aria-label="Verweis" data-tree-picker-fallback></div></details>'
+        + '<button type="button" class="be-tree-picker__clear" data-tree-picker-clear title="Verweis entfernen" aria-label="Verweis: Verweis entfernen" hidden>×</button>'
+        + '<select class="be-tree-picker__select" name="ref" aria-label="Verweis" data-tree-picker-select><option value="" selected>— kein Verweis</option>'
+        + '<option value="8">Backend › Login (/backend/system/login/login)</option><option value="41">Frontend › Angebot › Kurse (/frontend/main/index/kurse)</option>'
+        + '<option value="42">Frontend › Angebot › Kurse › Yoga (/frontend/main/index/yoga)</option></select>'
+        + '<script type="application/json" data-tree-picker-data>' + JSON.stringify(TP_DATA).replace(/</g, '\\u003C') + '</script></div></div></form>';
+    await send('Page.navigate', { url: BASE + '/shell.html' });
+    await until(`!!(window._Z77 && _Z77.core && _Z77.core.treePicker && document.readyState === 'complete')`);
+    await ev(`window.__changes = 0; document.addEventListener('change', function (e) { if (e.target.name === 'ref') window.__changes++; })`);
+    await ev(`_Z77.core.popup.show(${JSON.stringify(TP_FORM)}, '/x')`);
+    const TP = `document.getElementById('navigation-ref')`;
+    const TP_SEL = `document.querySelector('#navform select[name=ref]')`;
+    const TP_SHOWN = `document.querySelector('#navigation-ref .be-tree-picker__value').textContent`;
+    const TP_OPEN = `document.querySelector('#navigation-ref details').open`;
+    const TP_ROWS = `[...document.querySelectorAll('#navigation-ref .be-tree-picker__row')].map(function (r) { var p = r.querySelector('.be-tree-picker__pick'); return p.tagName + ':' + p.textContent; }).join(' | ')`;
+    const tpType = async (t) => { await send('Input.insertText', { text: t }); await sleep(120); };
+    const tpKey = async (k, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk }); await sleep(80); };
+    const tpOpen = async () => { await click('#navigation-ref .be-tree-picker__field'); await until(TP_OPEN); await until(`document.activeElement && document.activeElement.type === 'search'`); };
+    check('the script hides the select and shows the field', await until(`${TP}.hasAttribute('data-tree-picker-on')`)
+        && await ev(`${TP_SEL}.hidden && !${TP}.querySelector('details').hidden && ${TP}.querySelector('.be-tree-picker__field').getBoundingClientRect().width > 200`),
+        await ev(`[${TP_SEL}.hidden, ${TP}.querySelector('details').hidden]`));
+    await click('#navigation-ref .be-tree-picker__field');
+    check('a real click opens the popover, the focus in its search', await until(TP_OPEN) && await until(`document.activeElement && document.activeElement.type === 'search'`));
+    check('the top level: «— kein Verweis», then the areas — a group is no choice (no button)', await ev(TP_ROWS) === 'BUTTON:— kein Verweis | SPAN:Backend | SPAN:Frontend', await ev(TP_ROWS));
+    await tpType('yog');
+    check('typing finds an entry on a deep level, with its address and its path', await until(`${TP_ROWS} === 'BUTTON:Yoga (/frontend/main/index/yoga)Frontend › Angebot › Kurse'`), await ev(TP_ROWS));
+    await tpKey('Enter', 'Enter', 13);
+    check('Enter writes its id into the select, a change follows', await until(`${TP_SEL}.value === '42'`) && await ev(`window.__changes`) === 1, [await ev(`${TP_SEL}.value`), await ev(`window.__changes`)]);
+    check('… the field shows the shortened path, the full path as its title, × is there', await ev(TP_SHOWN) === 'Frontend › … › Yoga'
+        && await ev(`${TP}.querySelector('summary').title`) === 'Frontend › Angebot › Kurse › Yoga' && await ev(`!${TP}.querySelector('[data-tree-picker-clear]').hidden`), await ev(TP_SHOWN));
+    check('… the popover closes, the popup stays, the form posts `ref`, not the search', !await ev(TP_OPEN) && await ev(`document.querySelector('dialog').open`)
+        && await ev(`(function(){var d=_z77CollectFormData(document.getElementById('navform')); return d.ref === '42' && Object.keys(d).join(',') === 'name,ref';})()`),
+        await ev(`JSON.stringify(_z77CollectFormData(document.getElementById('navform')))`));
+    await tpOpen();
+    check('opened again: at the level of the choice, «Verweis auf «Kurse»» first, the choice marked',
+        await until(`${TP_ROWS} === 'BUTTON:Verweis auf «Kurse» | BUTTON:Yoga (/frontend/main/index/yoga)'`) && await ev(`${TP}.querySelector('.be-tree-picker__pick[aria-current]').textContent.indexOf('Yoga') === 0`), await ev(TP_ROWS));
+    await tpKey('Escape', 'Escape', 27);
+    check('Esc closes the popover only — the popup stays', await until(`!${TP_OPEN}`) && await ev(`document.querySelector('dialog').open`) && await ev(`${TP_SEL}.value`) === '42');
+    await tpOpen();
+    await tpType('angebot');
+    check('a group is found too (no choice, «›» opens it)', await until(`${TP_ROWS} === 'SPAN:AngebotFrontend'`), await ev(TP_ROWS));
+    await tpKey('Enter', 'Enter', 13);
+    check('Enter on a group opens it: its children, no «Verweis auf» row', await until(`${TP_ROWS} === 'BUTTON:Kurse (/frontend/main/index/kurse)'`) && await ev(`${TP_SEL}.value`) === '42', await ev(TP_ROWS));
+    await tpKey('Escape', 'Escape', 27);
+    await click('#navigation-ref [data-tree-picker-clear]');
+    check('× clears it: the empty value, «— kein Verweis» shown, a change follows, × gone', await until(`${TP_SEL}.value === ''`)
+        && await ev(TP_SHOWN) === '— kein Verweis' && await ev(`window.__changes`) === 2 && await ev(`${TP}.querySelector('[data-tree-picker-clear]').hidden`), [await ev(TP_SHOWN), await ev(`window.__changes`)]);
+    await tpOpen();
+    await tpType('login');
+    await tpKey('Enter', 'Enter', 13);
+    await until(`${TP_SEL}.value === '8'`);
+    await tpOpen();
+    await tpKey('ArrowLeft', 'ArrowLeft', 37);   // from the level of «Login» (Backend) up to the top
+    const TP_NONE = `[...document.querySelectorAll('#navigation-ref .be-tree-picker__pick')].find(function (p) { return p.textContent === '— kein Verweis'; })`;
+    check('«— kein Verweis» at the top level is a choice: back to the empty value', await until(`!!${TP_NONE}`)
+        && (await ev(`${TP_NONE}.click(), true`)) && await until(`${TP_SEL}.value === ''`) && await ev(TP_SHOWN) === '— kein Verweis', await ev(TP_ROWS));
+    await ev(`_Z77.core.popup.close()`);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

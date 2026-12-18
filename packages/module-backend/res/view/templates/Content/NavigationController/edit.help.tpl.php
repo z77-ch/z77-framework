@@ -26,6 +26,7 @@
 <section data-help-field="ref">
 <h3>Verweis</h3>
 <p>Freiwillig. Zeigt auf einen bestehenden Eintrag, statt selbst eine Seite zu sein — dieselbe Seite erscheint so an einem zweiten Ort im Menü. Mit Verweis bleiben die Routing-Felder leer und werden ausgeblendet. Ein Verweis hat keine Untereinträge und zeigt nicht auf einen anderen Verweis.</p>
+<p>Das Feld öffnet das ganze Menü: ein Suchfeld findet einen Eintrag auf allen Ebenen (mit seinem Pfad und seiner Adresse), «›» öffnet die nächste Ebene, «×» oder «— kein Verweis» entfernt den Verweis. Wählbar sind nur Einträge mit einer Adresse; Bereiche, Menüs ohne Adresse und andere Verweise stehen nur im Pfad.</p>
 </section>
 
 <section data-help-field="module">

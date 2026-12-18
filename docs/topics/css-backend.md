@@ -1,6 +1,6 @@
 # css-backend
 
-2026-12-08
+2026-12-18
 
 ## entry
 
@@ -63,7 +63,7 @@ packages/module-backend/res/scss/
 │   ├── _tables.scss
 │   ├── _list.scss          .be-list / .be-tree / .be-tabs — shared backend listing/tree (all list views)
 │   ├── _rows.scss          .be-rows — rows to add / remove / move / indent in a form (ROWS-001; core.js «rows»)
-│   ├── _tree-picker.scss   .be-tree-picker — a filter over a long tree as a toolbar FIELD (kernel `partials/treePicker` + core.js «tree picker»)
+│   ├── _tree-picker.scss   .be-tree-picker — a filter over a long tree as a toolbar FIELD (kernel `partials/treePicker` + core.js «tree picker»); `--field` = the same in a form
 │   ├── _pick-list.scss     .be-pick — a searching choice window (toolbar, active row; core.js «pick list») + .be-rows__article / __pick (the order row's magnifier)
 │   ├── _modal.scss
 │   ├── _menu.scss          .z77-menu / .be-menu — the row ⋮ context menu (core.js «context menu», `data-menu-open`)
@@ -172,7 +172,7 @@ itself into `public/` is NOT touched — that file belongs to the project.
 | Group tabs, section headers, empty state, section hint | `components/_list.scss` (`.be-tabs`, `.be-list__section-*`, `.be-list__empty`; a header without title — a list with view tabs, LIST-TAB-TITLE-001 — keeps «Zurücksetzen» left and the count right by itself) |
 | The open STEP at the top of a list's card (sign, bold title, one line, «→», the whole box a link) | `components/_list.scss` (`.be-list__step` / `--urgent` / `__step-body` / `__step-title` / `__step-text` / `__step-go`) — markup the kernel's `partials/listStep` ([`listing.md`](listing.md)); first user the order list's open Faktura-Journal |
 | Pager for a v2 list | `components/_pagination.scss` (`.be-pagination`) |
-| A list FILTER over a long tree (the article list's product group): the field, «×», the no-script link list, the popover (search, path, one level, counts, «›», `mark`) | `components/_tree-picker.scss` (`.be-tree-picker` / `__field` / `__panel` / `__pop` / `__row` …) — markup from the kernel's `partials/treePicker`, behaviour core.js «tree picker» |
+| A list FILTER over a long tree (the article list's product group): the field, «×», the no-script link list, the popover (search, path, one level, counts, «›», `mark`); its FORM FIELD variant (the «Verweis» of a navigation entry, 2026-12-18): `--field` — as wide and tall as the form's inputs, the value in their weight, the card in the flow under the field, a row's `__pick` a button, `[aria-disabled]` a node that only groups | `components/_tree-picker.scss` (`.be-tree-picker` / `__field` / `__panel` / `__pop` / `__row` / `--field` …) — markup from the kernel's `partials/treePicker`, behaviour core.js «tree picker» |
 | A searching CHOICE window (the article picker over the order window, 2026-10-19): toolbar with tree picker + search field, the compact list whose number button picks and whose cells are its labels, the active row on the accent; the order row's magnifier beside the article number | `components/_pick-list.scss` (`.be-pick` / `__bar` / `__find` / `__item`, `.be-rows__article` / `__pick`) — markup module-article's `Backend/ArticlePicker/pick`, behaviour core.js «pick list» |
 | A header cell that sorts AND searches (a click on a cell opens the column's search pop-up — HTML `popover`, «{Spalte} suchen», no JS, owner 2026-10-16), a row state icon, scope toggles as links | `components/_list.scss` (`.be-list__find` / `__sort` / `__find-icon` / `__find-value` / `__find-pop` / `__find-input`, `.be-list__state--*`, `.be-list__toggle`) — first consumer: the journal list (FIN-JOURNAL-CAPTURE-001); rendered by the kernel's `partials/listHead` over a `ListDefinition` since 2026-10-08 — [`listing.md`](listing.md) |
 | A document beside the record it belongs to (the photo of a receipt left, its fields right; one column on a narrow window), a document's small picture in a list cell, «— fehlt» at the label of a field a next step needs, a field across the whole two-column grid | `components/_docview.scss` (`.be-docview` / `__media` / `__frame` / `__meta` / `__fields`), `components/_list.scss` (`.be-list__thumb`; `.be-list__preview` — a picture shown WHOLE, not cropped, at most 2.5rem × 12rem, e.g. a logo, 2026-11-20), `components/_forms.scss` (`.be-form__missing` + `[data-missing]`, `.be-form__field--full`) — first consumer: module-receipt's «Belegjournal» (2026-11-12, `receipt.md`) |

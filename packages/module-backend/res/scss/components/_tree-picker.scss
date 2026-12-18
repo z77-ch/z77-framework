@@ -13,6 +13,11 @@
 //                                   the popover (`__pop`): `__search`, `__path` (`__step`, `__sep`,
 //                                   `__here`), `__list` of `__row` (`__pick` → `__name`, `__where`,
 //                                   `mark`; `__count`; `__in` «›»), `__foot`
+//   .be-tree-picker--field          the FORM FIELD variant (`$name` given; the «Verweis» of a
+//                                   navigation entry, 2026-12-18): the field as wide and as tall as
+//                                   the form's inputs, the value in their weight; a row's `__pick`
+//                                   is a button; `__select` is the value (the control without JS)
+//   [aria-disabled] __pick / __link a node that only groups (`pick: false`) — muted, no hover
 //
 // Tokens only — every palette and both themes follow.
 
@@ -117,7 +122,8 @@
     grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 .be-tree-picker__search { padding: 10px 10px 6px; }
-.be-tree-picker__search input {
+// `.be-tree-picker` in front: in a form the field rule (`.be-form__field input`) would win otherwise.
+.be-tree-picker .be-tree-picker__search input {
     @include look.rest;
     width:     100%;
     padding:   6px 9px;
@@ -176,6 +182,20 @@
     &[aria-current] .be-tree-picker__name { color: var(--be-accent); font-weight: var(--font-weight-bold); }
     &:focus-visible { outline: 2px solid var(--be-accent); outline-offset: -2px; }
 }
+button.be-tree-picker__pick {   // the form field's row: a button that looks like the link
+    width:      100%;
+    border:     0;
+    background: none;
+    font:       inherit;
+    text-align: left;
+    cursor:     pointer;
+}
+.be-tree-picker__pick[aria-disabled],
+.be-tree-picker__link[aria-disabled] {
+    color:            var(--be-muted);
+    cursor:           default;
+    background-image: none;
+}
 .be-tree-picker__name,
 .be-tree-picker__where {
     overflow:      hidden;
@@ -210,4 +230,35 @@
     border-top:      1px solid var(--be-line);
     color:           var(--be-muted);
     font-size:       var(--font-size-xs);
+}
+
+// The FORM FIELD: in a form the field is an input among inputs — the full width of its column,
+// the inputs' padding and size, the value in their weight (the toolbar's bold value marks an
+// active FILTER). The select is the value; the script hides it. The card opens IN the flow, under
+// the field and as wide as it: a dialog's body scrolls (`overflow-y: auto`) and would clip a card
+// that hangs over its end — in the flow it pushes the fields below down and the dialog grows.
+.be-tree-picker--field {
+    display:     flex;
+    align-items: flex-start;
+    width:       100%;
+
+    .be-tree-picker__details { flex: 1 1 auto; min-width: 0; }
+    .be-tree-picker__panel {
+        position:   relative;
+        top:        auto;
+        width:      100%;
+        margin-top: 6px;
+    }
+    .be-tree-picker__clear { margin-top: .5rem; }
+    .be-tree-picker__field {
+        display:   flex;
+        max-width: none;
+        padding:   .45rem .65rem;
+        font-size: var(--font-size-md);
+    }
+    .be-tree-picker__value {
+        flex:        1 1 auto;
+        font-weight: var(--font-weight-normal);
+    }
+    .be-tree-picker__select { flex: 1 1 auto; }
 }
