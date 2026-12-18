@@ -68,9 +68,11 @@ Both screens and both windows carry German help (`res/view/templates/Backend/*/*
 
 ## Not built yet
 
-- **Stock** — the stock journal (plan step P7b): stock levels, reservations, corrections with a
-  reason, stocktake. Today `StockLedgers::default()` returns `PendingStockLedger`, which accepts
-  every request and books nothing; «führt Bestand» is stored but has no effect yet, and the list's
+- **Stock — screens and figures** (P7b, `docs/03-development/p7b-stock-plan.md`). Built (stage 1):
+  the journal `stock_movement` behind `StockLedgers::default()` (`JournalStockLedger`) — every
+  order write books its reservation and consumption, a reversal asks for a reason. Not built yet:
+  stock levels on screen, goods receipt and corrections, the stocktake, the go-live step «Lager in
+  Betrieb nehmen». «führt Bestand» is stored but decides nothing visible yet, and the list's
   «Bestand» column only says ja / nein. The help says «Lager: noch nicht verfügbar — folgt».
 - Variants with options (vintage, size), shop categories (an article in several categories),
   per-customer prices, article numbers from a number range, reordering sibling groups.
@@ -80,8 +82,9 @@ Both screens and both windows carry German help (`res/view/templates/Backend/*/*
 - Topic: [`docs/topics/article.md`](https://github.com/z77-ch/z77-framework/blob/main/docs/topics/article.md) — model, the stock-seam contract,
   rules, known issues, pending.
 - Decisions: ADR-039 (Doctrine driver, extendable entities), ADR-040, ADR-043 (stock movements);
-  plan `docs/03-development/p7-order-plan.md`.
-- Harness: `tests/module-article.php` (offline sections; section B needs the `z77test` database).
+  plans `docs/03-development/p7-order-plan.md`, `docs/03-development/p7b-stock-plan.md`.
+- Harness: `tests/module-article.php` (offline sections; section B needs the `z77test` database);
+  `tests/module-article-stock.php` (the stock journal; J and R need the database).
 
 ## License
 

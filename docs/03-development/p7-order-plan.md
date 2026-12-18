@@ -334,9 +334,11 @@ final class StockLineTarget { string $lineRef; int $variantId; string $reserved;
   text lines are not sent. Whatever the journal holds for this source and is NOT in the request
   (a deleted line, a line whose article changed — keyed by line AND variant) is brought to zero.
   One method, one shape, for status change and position change alike (O5).
-- **The service decides per variant** whether stock is kept (`stock_relevant`); a non-stock
-  variant is treated as target zero — so switching the flag off later still releases what the
-  journal holds. Order never reads the stock flag.
+- **Every article line is journalled** (P7b stage 1, ADR-043 addendum 2026-12-18 point 3 —
+  *replaces* «the service decides per variant whether stock is kept; a non-stock variant is
+  treated as target zero»): the ledger never reads `stock_relevant`; the flag decides only what is
+  shown and counted. A negative reserved target counts as zero (point 4). Order never reads the
+  stock flag.
 - **Quantities, never a status** cross the boundary (ADR-043 decision 11); article never knows
   `OrderStatus`.
 - **Reversal**: a change that would bring CONSUMED stock back is refused with
@@ -346,8 +348,8 @@ final class StockLineTarget { string $lineRef; int $variantId; string $reserved;
   reason field and resubmits with the confirmation; the reason is written to the log row.
 - **Same unit of work** as the order's write (ADR-043 decision 13); joins it, never commits.
 - **Selection**: `StockLedgers::default(UnifiedEntityManager, actor)` in module-article. P7 slim
-  returns `PendingStockLedger` (validates the request, books nothing, never refuses); P7b returns
-  `JournalStockLedger`. Order's services take an optional `StockLedger` in the constructor (the
+  returned `PendingStockLedger` (validates the request, books nothing, never refuses — kept as a
+  harness double); since P7b stage 1 (2026-12-18) it returns `JournalStockLedger`. Order's services take an optional `StockLedger` in the constructor (the
   harness injects a spy / a refusing double — the `AccountingGateway` model) and use the default
   otherwise. **P7b changes article only.**
 
@@ -356,13 +358,15 @@ final class StockLineTarget { string $lineRef; int $variantId; string $reserved;
 Tables keyed by variant id (`stock_movement` journal; balance and reservation as SUMS of it, a
 cached balance row only if a measured need appears), the difference booking, corrections with
 reason (`stocktake`, `shrinkage`, `breakage`, `correction`, `opening balance`), the dated balance
-report, the stocktake process with its block through `openWorkChecks` scope `stocktake` (order
-registers «stock-relevant orders not booked»), the stock column on the article list.
+report, the stocktake process with its WARNING through `openWorkChecks` scope `stocktake` (order
+registers the orders in Termin that hold stock articles — a warning, not a block: ADR-043 addendum
+2026-12-18 point 7), the stock column on the article list.
 Build plan (approved 2026-12-18): [`p7b-stock-plan.md`](p7b-stock-plan.md). The
 [ADR-043 addendum 2026-12-18](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner)
 replaces two sentences of this section for P7b: the «non-stock variant is treated as target zero»
 of §8.1 (point 3 — every article line is journalled, «führt Bestand» decides what is shown and
-counted) and the stocktake «block» above (point 7 — a warning); both are rewritten at P7b stage 1.
+counted) and the stocktake «block» above (point 7 — a warning); both rewritten at P7b stage 1
+(2026-12-18), when the journal ledger was built.
 
 **Storage places: prepared, not built (owner 2026-12-17).** A shop may keep one article in several
 places (shop, cellar, external store); whether an installation needs it is open. So P7b builds no

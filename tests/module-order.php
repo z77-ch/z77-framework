@@ -28,7 +28,11 @@
  *     the confirmation); D7 (final → read-only; with an invoice: backward barred, edit refused,
  *     forward allowed); the delivery-note status forward only, a reprint writes nothing;
  *     M50–M59 `adoptClosed()` / `raiseOrderNumbers()` — a closed legacy order adopted (number kept, range raised, idempotent,
- *     closed status only, a posted invoice of the customer, the lines as billed, never a stock call).
+ *     closed status only, a posted invoice of the customer, the lines as billed, never a stock call);
+ *     M63–M72 the REAL stock ledger (P7b stage 1 — no ledger injected, `StockLedgers::default()`):
+ *     the journal after create, Termin, a quantity edit, the delivery note (and its reprint), a
+ *     quantity raised / lowered in Geliefert (refused without a reason, nothing saved), a return
+ *     line, «Erledigt», back to Termin with a reason, «Löschen …»; an exempt order books nothing.
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -1950,6 +1954,85 @@ check('M62 a debtor without an order or a document: no blocker, deleted — its 
     && (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE contact_id = ?', [$cuFreeId]) === 0
     && $count('sales_order') === $cuOrdersBefore,
     json_encode([$cuFreeId, $cuOrdersBefore, $count('sales_order')]));
+
+// ── M63–M71: the REAL stock ledger behind OrderService (P7b stage 1) ────────
+// No ledger injected → `StockLedgers::default()` → the journal (`stock_movement`). What the order's
+// writes leave in the journal, per (line, variant): the sums equal the targets of the PHASE.
+// «Fakturieren» (`book()`) is not driven here (no payment set-up in this installation) — module-debtor O
+// books through the real default ledger.
+echo "M. … the REAL stock ledger behind OrderService (P7b stage 1 — the journal)\n";
+$real  = new \Z77\Module\Order\Services\OrderService($em, 'harness');
+$sHeld = static fn(int $orderId): array => array_map(
+    static fn(array $r): array => [(int) $r['line_ref'], (int) $r['variant_id'], $r['r'], $r['c']],
+    $db->fetchAllAssociative("SELECT line_ref, variant_id, SUM(reserved_delta) AS r, 0 - SUM(quantity_delta) AS c FROM stock_movement WHERE source_type = 'order' AND source_ref = ?
+        GROUP BY line_ref, variant_id HAVING r <> 0 OR c <> 0 ORDER BY CAST(line_ref AS UNSIGNED), variant_id", [(string) $orderId]));
+$sRows    = static fn(int $orderId): int => (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE source_type = 'order' AND source_ref = ?", [(string) $orderId]);
+$sOnHand  = static fn(int $variant): string => number_format((float) $db->fetchOne('SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movement WHERE variant_id = ?', [$variant]), 3, '.', '');
+$sLast    = static fn(int $orderId): array => $db->fetchAssociative("SELECT trigger_text, reason, actor, kind, place_code FROM stock_movement WHERE source_type = 'order' AND source_ref = ? ORDER BY id DESC LIMIT 1", [(string) $orderId]) ?: [];
+$sVersion = static fn(int $orderId): int => (int) $db->fetchOne('SELECT version FROM sales_order WHERE id = ?', [$orderId]);
+$sOnHandBefore = $sOnHand($variantId);
+
+$s1 = $real->create(new $D($contactId, '2026-12-18', 'Lager', lines: [$L::article($variantId, '2'), $L::article($degId, '1'), $L::text('Hinweis')]));
+[$s1a, $s1b] = [(int) $s1->getLines()[0]->getId(), (int) $s1->getLines()[1]->getId()];
+check('M63 the journal exists on the order installation (article\'s migration); a new order in Eröffnet books NOTHING',
+    $db->createSchemaManager()->tablesExist(['stock_movement']) && $sRows((int) $s1->getId()) === 0);
+$s1 = $real->changeStatus((int) $s1->getId(), $s1->getVersion(), 'scheduled');
+check('M64 → Termin: reserved per ARTICLE line — the service «Degustation» too (journalled, never shown — Q3), the text line not; the row: trigger `status:opened>scheduled`, kind `source`, place `main`, the actor',
+    $sHeld((int) $s1->getId()) === [[$s1a, $variantId, '2.000', '0.000'], [$s1b, $degId, '1.000', '0.000']]
+    && $sLast((int) $s1->getId()) === ['trigger_text' => 'status:opened>scheduled', 'reason' => null, 'actor' => 'harness', 'kind' => 'source', 'place_code' => 'main'],
+    json_encode([$sHeld((int) $s1->getId()), $sLast((int) $s1->getId())]));
+$s1 = $real->update((int) $s1->getId(), $s1->getVersion(), new $D($contactId, '2026-12-18', 'Lager', lines: [$L::article($variantId, '3', id: $s1a), $L::article($degId, '1', id: $s1b)]));
+check('M65 a quantity edit in Termin: ONE movement (+1 reserved, trigger `lines`); the unchanged line books nothing',
+    $sHeld((int) $s1->getId()) === [[$s1a, $variantId, '3.000', '0.000'], [$s1b, $degId, '1.000', '0.000']] && $sRows((int) $s1->getId()) === 3 && $sLast((int) $s1->getId())['trigger_text'] === 'lines');
+$s1 = $real->printDeliveryNote((int) $s1->getId(), $s1->getVersion());
+$sAfterNote = $sRows((int) $s1->getId());
+$real->printDeliveryNote((int) $s1->getId(), $s1->getVersion());
+check('M66 the delivery note → Geliefert: the reservation released AND the stock taken (one row per line); the stock on hand −3 — negative is booked (Q2); a reprint books nothing',
+    $sHeld((int) $s1->getId()) === [[$s1a, $variantId, '0.000', '3.000'], [$s1b, $degId, '0.000', '1.000']] && $sAfterNote === 5 && $sRows((int) $s1->getId()) === 5
+    && number_format((float) $sOnHandBefore - 3, 3, '.', '') === $sOnHand($variantId), json_encode([$sHeld((int) $s1->getId()), $sOnHandBefore, $sOnHand($variantId)]));
+$s1 = $real->update((int) $s1->getId(), $s1->getVersion(), new $D($contactId, '2026-12-18', 'Lager', lines: [$L::article($variantId, '4', id: $s1a), $L::article($degId, '1', id: $s1b)]));
+// The refused save rolls back; the entity object it touched is detached and still carries the rolled-back version —
+// the next write takes the version from the database (as the screen's reload does).
+$sV       = $s1->getVersion();
+$sRefused = $refusedBy(fn() => $real->update((int) $s1->getId(), $sV, new $D($contactId, '2026-12-18', 'Lager', lines: [$L::article($variantId, '2', id: $s1a), $L::article($degId, '1', id: $s1b)])));
+check('M67 Geliefert: a quantity RAISED books −1 without a question; LOWERED without a reason → `StockReasonRequiredException` (the screens ask «Grund der Rückbuchung»), NOTHING saved — the line, the version and the journal unchanged',
+    $sRefused === StockReasonRequiredException::class && $sHeld((int) $s1->getId())[0] === [$s1a, $variantId, '0.000', '4.000']
+    && (string) $db->fetchOne('SELECT quantity FROM sales_order_line WHERE id = ?', [$s1a]) === '4.000' && $sVersion((int) $s1->getId()) === $sV);
+$s1 = $real->update((int) $s1->getId(), $sV, new $D($contactId, '2026-12-18', 'Lager', lines: [$L::article($variantId, '2', id: $s1a), $L::article($degId, '1', id: $s1b), $L::article($variantId, '-1', 'Rücknahme')]), new StockConfirmation('Zwei Flaschen zurück ins Regal'));
+$s1c = (int) $s1->getLines()[2]->getId();
+check('M68 … with the reason: saved — the stock back (+2) with the reason on that row; a NEW return line (−1) is an inflow (+1) without a reason',
+    $sHeld((int) $s1->getId()) === [[$s1a, $variantId, '0.000', '2.000'], [$s1b, $degId, '0.000', '1.000'], [$s1c, $variantId, '0.000', '-1.000']]
+    && $db->fetchAllKeyValue("SELECT line_ref, COALESCE(reason, '-') FROM stock_movement WHERE source_ref = ? ORDER BY id DESC LIMIT 2", [(string) $s1->getId()]) == [(string) $s1a => 'Zwei Flaschen zurück ins Regal', (string) $s1c => '-'],
+    json_encode($sHeld((int) $s1->getId())));
+$sRowsBefore = $sRows((int) $s1->getId());
+$s1 = $real->changeStatus((int) $s1->getId(), $s1->getVersion(), 'done');
+check('M69 Geliefert → «Erledigt» (closed by hand): the same consumption — nothing booked', $s1->getStatusCode() === 'done' && $sRows((int) $s1->getId()) === $sRowsBefore);
+$sBack = $refusedBy(fn() => $real->changeStatus((int) $s1->getId(), $s1->getVersion(), 'scheduled'));
+$s1x   = $db->fetchOne('SELECT status_code FROM sales_order WHERE id = ?', [$s1->getId()]);
+$s1    = $real->changeStatus((int) $s1->getId(), $sVersion((int) $s1->getId()), 'scheduled', new StockConfirmation('Doch nicht geliefert'));
+check('M70 BACK «Erledigt» → Termin (no invoice): refused without a reason (status unchanged); with it — the consumption back, the reservation set again (the return line reserves nothing, Q4), the reason in the log row and on the journal rows',
+    $sBack === StockReasonRequiredException::class && $s1x === 'done' && $s1->getStatusCode() === 'scheduled'
+    && $sHeld((int) $s1->getId()) === [[$s1a, $variantId, '2.000', '0.000'], [$s1b, $degId, '1.000', '0.000']]
+    && $db->fetchOne('SELECT reason FROM sales_order_status_change WHERE order_id = ? ORDER BY id DESC LIMIT 1', [$s1->getId()]) === 'Doch nicht geliefert'
+    && $sLast((int) $s1->getId())['trigger_text'] === 'status:done>scheduled'
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE source_ref = ? AND trigger_text = 'status:done>scheduled' AND reason = 'Doch nicht geliefert'", [(string) $s1->getId()]) === 2,
+    json_encode([$sBack, $s1x, $s1->getStatusCode(), $sHeld((int) $s1->getId()), $db->fetchOne('SELECT reason FROM sales_order_status_change WHERE order_id = ? ORDER BY id DESC LIMIT 1', [$s1->getId()]),
+        $sLast((int) $s1->getId()), $db->fetchAllAssociative('SELECT line_ref, trigger_text, reason FROM stock_movement WHERE source_ref = ? ORDER BY id DESC LIMIT 3', [(string) $s1->getId()])], JSON_UNESCAPED_UNICODE));
+$s1 = $real->printDeliveryNote((int) $s1->getId(), $s1->getVersion());
+$s1 = $real->delete((int) $s1->getId(), $s1->getVersion(), 'Doppelt erfasst');
+check('M71 «Löschen …» from Geliefert: every key of the order to ZERO, the deletion\'s reason on the rows that bring consumed stock back (not on the return line\'s); the stock on hand as before the order',
+    $sHeld((int) $s1->getId()) === [] && $sOnHand($variantId) === $sOnHandBefore
+    && $db->fetchAllKeyValue("SELECT line_ref, COALESCE(reason, '-') FROM stock_movement WHERE source_ref = ? AND trigger_text = 'delete'", [(string) $s1->getId()])
+        == [(string) $s1a => 'Auftrag ' . $s1->documentNumber() . ' gelöscht: Doppelt erfasst', (string) $s1b => 'Auftrag ' . $s1->documentNumber() . ' gelöscht: Doppelt erfasst', (string) $s1c => '-'],
+    json_encode([$sHeld((int) $s1->getId()), $sOnHand($variantId), $sOnHandBefore]));
+// An adopted legacy order (`stock_exempt`) through the REAL ledger: nothing, on any write.
+$sAdNr = (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'") + 500;
+$sAd   = $real->adoptClosed(new $D($contactId, '2026-06-30', 'Altauftrag Lager', lines: [new $L('service', $variantId, 'Alt-Wein', '1', 'Fl.', '99.00', taxCode: 'UN', revenueAccount: '3999')]), $sAdNr, 'done');
+$sAd   = $real->changeStatus((int) $sAd->getId(), $sAd->getVersion(), 'scheduled');
+$sAd   = $real->update((int) $sAd->getId(), $sAd->getVersion(), new $D($contactId, '2026-06-30', 'Altauftrag Lager', lines: [$L::article($variantId, '4')]));
+$sAd   = $real->changeStatus((int) $sAd->getId(), $sAd->getVersion(), 'delivered');
+check('M72 an exempt order (`adoptClosed()`) books NOTHING in the journal — adopted, back to Termin, edited, on to Geliefert',
+    $sAd->isStockExempt() && $sAd->getStatusCode() === 'delivered' && $sRows((int) $sAd->getId()) === 0 && $sOnHand($variantId) === $sOnHandBefore);
 
 $db->executeStatement('DELETE FROM mandator');
 

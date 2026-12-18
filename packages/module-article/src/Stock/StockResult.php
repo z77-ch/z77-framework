@@ -4,9 +4,9 @@ namespace Z77\Module\Article\Stock;
 
 /**
  * What one {@see StockLedger::bringTo()} did: how many movements it journalled — 0 when the
- * journal already held the target (a repeated call), and always 0 for the pending ledger of P7
- * slim, which journals nothing. The movements themselves are the journal's (P7b); a source does
- * not read them back.
+ * journal already held the target (a repeated call), and always 0 for {@see PendingStockLedger},
+ * which journals nothing. The movements themselves are the journal's ({@see JournalStockLedger});
+ * a source does not read them back.
  */
 final class StockResult
 {
@@ -14,13 +14,13 @@ final class StockResult
     {
     }
 
-    /** Nothing was booked — the target was already held, or no journal exists yet (P7 slim). */
+    /** Nothing was booked — the journal already held the target (or a ledger that journals nothing). */
     public static function none(): self
     {
         return new self(0);
     }
 
-    /** $count movements were journalled (P7b). */
+    /** $count movements were journalled. */
     public static function booked(int $count): self
     {
         if ($count < 0) {

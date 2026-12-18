@@ -43,10 +43,18 @@
  *     the source's prices), escaping, the page without the script; the trait knows no source;
  *   - (K, offline) the stock seam: `StockLineTarget` quantities (three places, sign kept, no
  *     float, nothing else), `StockRequest` (origin, trigger, actor required, a line listed once,
- *     an empty state valid), `StockConfirmation` (reason + confirmed), `PendingStockLedger`
- *     books nothing and never refuses, `StockLedgers::default()` returns it; article never names
- *     module-order or `OrderStatus` in code (tokens, comments excluded), the stock seam names no
- *     financial class (stock never posts), no superglobal in the package;
+ *     an empty state valid), `StockConfirmation` (reason + confirmed), `PendingStockLedger` (a
+ *     harness double) books nothing and never refuses, `StockLedgers::default()` returns the
+ *     JOURNAL ledger (P7b stage 1); article never names module-order or `OrderStatus` in code
+ *     (tokens, comments excluded), the stock seam names no financial class (stock never posts),
+ *     no superglobal in the package; since P7b stage 1 (K17–K40) the difference booking
+ *     `StockDifference` against an in-memory journal — every row of p7b-stock-plan.md §5.2,
+ *     idempotence, the reversal rule (a reason only where CONSUMED stock comes back), the key
+ *     with a changed variant, Q3 (no flag read) and Q4 (a negative reservation counts as zero),
+ *     thousandths at the `DECIMAL(12,3)` limits;
+ *   - (N, offline, P7b stage 1) one write path: a `StockMovement` is created only in
+ *     `MovementWriter`; the stock code names no order and takes no lock; the journal ledger is
+ *     the default; the movement is insert-only and announced;
  *   - (B, database) the migration on an empty schema (`diff` clean afterwards; the root group
  *     «Allgemein» exists); create = product in its group + DEFAULT variant + one price; the price
  *     history (same day replaces, a later day adds, an
@@ -60,7 +68,7 @@
  *     definition, the filter and the column search through the shared TreeSearch, the screen.
  *
  * Run: php tests/module-article.php
- * A, G, P, F, Q and K need nothing but PHP (the packages are autoloaded from the repository when vendor/
+ * A, G, P, F, Q, K and N need nothing but PHP (the packages are autoloaded from the repository when vendor/
  * is missing). B needs what tests/module-debtor.php needs — vendor/ with Doctrine, a reachable
  * MariaDB and the `z77test` credentials in `%USERPROFILE%\.z77\mariadb.txt` or Z77_TEST_DB_*;
  * without them B is reported SKIPPED and the exit code reflects A, G, P, Q and K only. The schema
@@ -99,13 +107,19 @@ use Z77\Module\Article\Entities\ProductGroup;
 use Z77\Module\Article\Services\ArticleDraft;
 use Z77\Module\Article\Services\ProductGroupDraft;
 use Z77\Module\Article\Services\ProductGroupTree;
+use Z77\Module\Article\Stock\JournalStockLedger;
 use Z77\Module\Article\Stock\PendingStockLedger;
 use Z77\Module\Article\Stock\StockConfirmation;
+use Z77\Module\Article\Stock\StockDelta;
+use Z77\Module\Article\Stock\StockDifference;
 use Z77\Module\Article\Stock\StockLedger;
 use Z77\Module\Article\Stock\StockLedgers;
 use Z77\Module\Article\Stock\StockLineTarget;
+use Z77\Module\Article\Stock\StockPlace;
+use Z77\Module\Article\Stock\StockReasonRequiredException;
 use Z77\Module\Article\Stock\StockRequest;
 use Z77\Module\Article\Stock\StockResult;
+use Z77\Module\Article\Stock\Thousandths;
 use Z77\Module\Article\Ui\ArticlePicker;
 use Z77\Module\Article\Validators\ArticleValidator;
 use Z77\Module\Article\Validators\ProductGroupValidator;
@@ -593,8 +607,8 @@ check('K9 a reversal confirmation needs a reason and a yes', (new StockConfirmat
 $pending = new PendingStockLedger();
 $result  = $pending->bringTo($request);
 $again   = $pending->bringTo(new StockRequest('order', '42', 'status:delivered>done-no-stock', 'harness', [new StockLineTarget('17', 5)]));
-check('K10 the pending ledger books nothing and never refuses (no reason demanded in slim)', $pending instanceof StockLedger && $result instanceof StockResult && !$result->hasMovements() && $result->movements === 0 && !$again->hasMovements());
-check('K11 StockLedgers::default() is the pending ledger in P7 slim', StockLedgers::default(new UnifiedEntityManager(new DataSourceResolver(['file' => 'File'])), 'harness') instanceof PendingStockLedger);
+check('K10 the pending ledger (a harness double since P7b) books nothing and never refuses', $pending instanceof StockLedger && $result instanceof StockResult && !$result->hasMovements() && $result->movements === 0 && !$again->hasMovements());
+check('K11 StockLedgers::default() is the JOURNAL ledger since P7b stage 1 (always on, owner Q5)', StockLedgers::default(new UnifiedEntityManager(new DataSourceResolver(['file' => 'File'])), 'harness') instanceof JournalStockLedger);
 check('K12 a movement count is never negative', throws(fn() => StockResult::booked(-1), \InvalidArgumentException::class) && StockResult::booked(2)->hasMovements());
 
 /** The code of every PHP file under $dir without its comments — what a grep for a NAME must look at. */
@@ -627,6 +641,140 @@ check('K16 the entities follow ADR-039 addendum (b): Product and Variant are EMP
     && (new \ReflectionClass(\Z77\Module\Article\Entities\Variant::class))->getParentClass()->getName() === \Z77\Module\Article\Entities\AbstractVariant::class
     && array_filter((new \ReflectionClass(\Z77\Module\Article\Entities\Product::class))->getMethods(), static fn($m) => $m->getDeclaringClass()->getName() === \Z77\Module\Article\Entities\Product::class) === []
     && array_filter((new \ReflectionClass(\Z77\Module\Article\Entities\Variant::class))->getProperties(), static fn($p) => $p->getDeclaringClass()->getName() === \Z77\Module\Article\Entities\Variant::class) === []);
+
+// ── K (continued). the difference booking, P7b stage 1 (offline) ─────────
+// `StockDifference` against an in-memory journal: every row of p7b-stock-plan.md §5.2, the reversal
+// rule (§2 P5, read at build: a reason only where CONSUMED stock comes back), Q3 (no flag), Q4 (a
+// negative reservation counts as zero), the thousandths at the DECIMAL(12,3) limits.
+
+echo "K. … the difference booking of the journal ledger (offline, P7b stage 1)\n";
+/** An in-memory journal of ONE source: key → [line, variant, place, reserved, consumed] (thousandths). */
+$kJournal = new class {
+    public array $keys = [];
+    public function held(): array
+    {
+        return array_values(array_map(static fn(array $k): array => ['line_ref' => $k[0], 'variant_id' => $k[1], 'place_code' => $k[2], 'reserved' => $k[3], 'consumed' => $k[4]], $this->keys));
+    }
+    /** @param list<StockDelta> $deltas */
+    public function apply(array $deltas): void
+    {
+        foreach ($deltas as $d) {
+            $key = $d->lineRef . '|' . $d->variantId . '|' . $d->place;
+            $this->keys[$key] ??= [$d->lineRef, $d->variantId, $d->place, 0, 0];
+            $this->keys[$key][3] += $d->reservedDelta;
+            $this->keys[$key][4] -= $d->quantityDelta;
+        }
+    }
+    /** Σ quantity_delta of a variant (the stock on hand) and Σ reserved_delta, in thousandths. */
+    public function figures(int $variant): array
+    {
+        $onHand = 0;
+        $reserved = 0;
+        foreach ($this->keys as $k) {
+            if ($k[1] === $variant) {
+                $onHand -= $k[4];
+                $reserved += $k[3];
+            }
+        }
+        return [$onHand, $reserved];
+    }
+};
+/** The targets of the PHASE (owner S1 — the harness's own copy of module-order's rule; article knows no order). */
+$kTarget = static fn(string $ref, int $variant, string $qty, string $phase): StockLineTarget => new StockLineTarget($ref, $variant,
+    $phase === 'confirmed' ? $qty : '0', in_array($phase, ['delivered', 'closed'], true) ? $qty : '0');
+$kBook = static function (array $lines, ?StockConfirmation $confirmation = null, string $ref = '7') use ($kJournal): array {
+    $deltas = StockDifference::of(new StockRequest('order', $ref, 'harness', 'harness', $lines, $confirmation), $kJournal->held());
+    $kJournal->apply($deltas);
+    return $deltas;
+};
+$kShape = static fn(array $deltas): array => array_map(static fn(StockDelta $d): array => [$d->lineRef, $d->variantId, $d->place, $d->quantityDelta, $d->reservedDelta, $d->bringsBack], $deltas);
+$kLines = static fn(string $phase, string $q1 = '2', string $q2 = '1') => [$kTarget('11', 5, $q1, $phase), $kTarget('12', 6, $q2, $phase)];
+
+check('K17 Eröffnet: a new order books NOTHING (no row)', $kBook($kLines('new')) === [] && $kJournal->keys === []);
+check('K18 Eröffnet → Termin: per article line ONE row, reserved + quantity, stock untouched, the place `main`',
+    $kShape($kBook($kLines('confirmed'))) === [['11', 5, StockPlace::MAIN, 0, 2000, false], ['12', 6, StockPlace::MAIN, 0, 1000, false]]);
+check('K19 the same request again books nothing — idempotent by construction (decision 12)', $kBook($kLines('confirmed')) === []);
+check('K20 quantity changed in Termin: the reservation ± the difference', $kShape($kBook($kLines('confirmed', '3.5'))) === [['11', 5, 'main', 0, 1500, false]]
+    && $kShape($kBook($kLines('confirmed', '2'))) === [['11', 5, 'main', 0, -1500, false]]);
+check('K21 Termin → Geliefert: ONE row per line — the reservation released, the stock − quantity',
+    $kShape($kBook($kLines('delivered'))) === [['11', 5, 'main', -2000, -2000, false], ['12', 6, 'main', -1000, -1000, false]] && $kJournal->figures(5) === [-2000, 0]);
+check('K22 Geliefert → Abgeschlossen: nothing (the same target); the posting of the invoice sends no call at all', $kBook($kLines('closed')) === []);
+check('K23 quantity RAISED in Geliefert: stock − the difference, no reason', $kShape($kBook($kLines('delivered', '3'))) === [['11', 5, 'main', -1000, 0, false]]);
+$kBack = caught(fn() => $kBook($kLines('delivered', '1')), StockReasonRequiredException::class);
+check('K24 quantity LOWERED in Geliefert: refused without a confirmation, naming the line; nothing applied', $kBack?->lineRefs === ['11'] && $kJournal->figures(5) === [-3000, 0]);
+check('K25 … with a confirmation: stock + the difference, the row marked as bringing stock back (it carries the reason)',
+    $kShape($kBook($kLines('delivered', '1'), new StockConfirmation('Zu viel geliefert'))) === [['11', 5, 'main', 2000, 0, true]]);
+$kBack = caught(fn() => $kBook($kLines('confirmed', '1')), StockReasonRequiredException::class);
+check('K26 BACK Geliefert → Termin: a reason for every line that held consumed stock', $kBack?->lineRefs === ['11', '12']);
+check('K27 … with the confirmation: stock + quantity AND the reservation set again — one row per line',
+    $kShape($kBook($kLines('confirmed', '1'), new StockConfirmation('Fehlklick'))) === [['11', 5, 'main', 1000, 1000, true], ['12', 6, 'main', 1000, 1000, true]]
+    && $kJournal->figures(5) === [0, 1000] && $kJournal->figures(6) === [0, 1000]);
+check('K28 back Termin → Eröffnet: the reservation released, no reason', $kShape($kBook($kLines('new', '1'))) === [['11', 5, 'main', 0, -1000, false], ['12', 6, 'main', 0, -1000, false]]);
+$kJournal->keys = [];
+$kBook($kLines('new'));
+check('K29 Eröffnet → Geliefert directly: stock − quantity, no reservation in between', $kShape($kBook($kLines('delivered'))) === [['11', 5, 'main', -2000, 0, false], ['12', 6, 'main', -1000, 0, false]]);
+check('K30 any phase → Abgelegt (or «Löschen …»: an EMPTY state, every key the journal holds to zero): from Geliefert a reason is required',
+    caught(fn() => $kBook([]), StockReasonRequiredException::class)?->lineRefs === ['11', '12']
+    && $kShape($kBook($kLines('cancelled'), new StockConfirmation('Storno'))) === [['11', 5, 'main', 2000, 0, true], ['12', 6, 'main', 1000, 0, true]]
+    && $kJournal->figures(5) === [0, 0]);
+$kJournal->keys = [];
+$kBook($kLines('confirmed'));
+check('K31 Termin → Abgeschlossen directly («Fakturieren» of a service order, «Erledigt»): the reservation released, stock − quantity',
+    $kShape($kBook($kLines('closed'))) === [['11', 5, 'main', -2000, -2000, false], ['12', 6, 'main', -1000, -1000, false]]);
+$kBack = caught(fn() => $kBook([$kTarget('11', 9, '2', 'closed'), $kTarget('12', 6, '1', 'closed')]), StockReasonRequiredException::class);
+check('K32 the ARTICLE of a consuming line changed: keyed by line AND variant — the old (line, variant) back to zero needs a reason …', $kBack?->lineRefs === ['11']);
+check('K33 … with it: the new variant consumed, the old one brought back; Termin: the same without a reason',
+    $kShape($kBook([$kTarget('11', 9, '2', 'closed'), $kTarget('12', 6, '1', 'closed')], new StockConfirmation('Falscher Artikel'))) === [['11', 9, 'main', -2000, 0, false], ['11', 5, 'main', 2000, 0, true]]
+    && (function () use ($kJournal, $kBook, $kTarget, $kShape): bool {
+        $kJournal->keys = [];
+        $kBook([$kTarget('11', 5, '2', 'confirmed')]);
+        return $kShape($kBook([$kTarget('11', 9, '2', 'confirmed')])) === [['11', 9, 'main', 0, 2000, false], ['11', 5, 'main', 0, -2000, false]];
+    })());
+$kJournal->keys = [];
+check('K34 Q4: a RETURN (negative quantity) in Termin reserves NOTHING — a negative reservation counts as zero', $kBook([$kTarget('21', 5, '-2', 'confirmed')]) === []);
+check('K35 the return reaches Geliefert: an INFLOW, stock + quantity — no «Grund der Rückbuchung» (nothing consumed comes back; reading of P5 at build)',
+    $kShape($kBook([$kTarget('21', 5, '-2', 'delivered')])) === [['21', 5, 'main', 2000, 0, false]] && $kJournal->figures(5) === [2000, 0]);
+check('K36 P5: a return made bigger (−2 → −3) and a return edited down (−3 → −1) need no reason; the stock follows',
+    $kShape($kBook([$kTarget('21', 5, '-3', 'delivered')])) === [['21', 5, 'main', 1000, 0, false]]
+    && $kShape($kBook([$kTarget('21', 5, '-1', 'delivered')])) === [['21', 5, 'main', -2000, 0, false]] && $kJournal->figures(5) === [1000, 0]);
+check('K37 a line edited from a delivery (2) to a return (−1) brings consumed stock back — a reason', (function () use ($kJournal, $kBook, $kTarget): bool {
+    $kJournal->keys = [];
+    $kBook([$kTarget('31', 5, '2', 'delivered')]);
+    return caught(fn() => $kBook([$kTarget('31', 5, '-1', 'delivered')]), StockReasonRequiredException::class)?->lineRefs === ['31'];
+})());
+check('K38 thousandths: «999999999.999» / «-999999999.999» / «0.001» / a SQL sum «-12.000» ↔ int, round trip; junk refused',
+    Thousandths::of('999999999.999') === Thousandths::MAX && Thousandths::of('-999999999.999') === -Thousandths::MAX && Thousandths::of('0.001') === 1
+    && Thousandths::of('-12.000') === -12000 && Thousandths::of('2') === 2000 && Thousandths::format(-1) === '-0.001' && Thousandths::format(0) === '0.000'
+    && Thousandths::format(Thousandths::MAX) === '999999999.999' && Thousandths::format(-1500) === '-1.500'
+    && throws(fn() => Thousandths::of('1.0001'), \InvalidArgumentException::class) && throws(fn() => Thousandths::of('1e3'), \InvalidArgumentException::class)
+    && Thousandths::fits(Thousandths::MAX) && !Thousandths::fits(Thousandths::MAX + 1) && !Thousandths::fits(-Thousandths::MAX - 1));
+$kJournal->keys = [];
+check('K39 at the limit: a target of ±999999999.999 books exactly; a movement BEYOND DECIMAL(12,3) (−max → +max) is refused before anything is written',
+    $kShape($kBook([new StockLineTarget('41', 5, '0', '-999999999.999')])) === [['41', 5, 'main', Thousandths::MAX, 0, false]]
+    && throws(fn() => $kBook([new StockLineTarget('41', 5, '0', '999999999.999')], new StockConfirmation('x')), \RangeException::class)
+    && $kJournal->figures(5) === [Thousandths::MAX, 0]);
+check('K40 Q3: the difference never reads «führt Bestand» — no stock-relevance name in the stock code (every article line is journalled)',
+    $named($codeOf($root . '/packages/module-article/src/Stock'), 'tockRelevant') === [] && $named($codeOf($root . '/packages/module-article/src/Stock'), 'stock_relevant') === []);
+
+// ── N. the one write path and the selection (offline, P7b stage 1) ───────
+
+echo "N. Stock journal — one write path, no lock, the journal ledger selected (offline, P7b stage 1)\n";
+$nAll = $codeOf($root . '/packages');
+$nNew = array_keys(array_filter($nAll, static fn(string $c) => preg_match('/new\s+(?:\\\\?Z77\\\\Module\\\\Article\\\\Stock\\\\Entities\\\\)?StockMovement\s*\(/', $c) === 1));
+check('N1 a StockMovement is created ONLY in MovementWriter (§2 P4 — one write path, ADR-040)',
+    $nNew === [$root . '/packages/module-article/src/Stock/MovementWriter.php']);
+$nStock = $codeOf($root . '/packages/module-article/src/Stock');
+check('N2 the stock code names no order (`Module\\Order`, `OrderStatus`, `OrderPhase`) and no financial class',
+    $named($nStock, 'Module\\Order') === [] && $named($nStock, 'OrderStatus') === [] && $named($nStock, 'OrderPhase') === [] && $named($nStock, 'Financial') === []);
+check('N3 no stock lock: no locking read in the stock code (journal only, negative stock allowed — addendum 2026-12-18 points 1, 2)',
+    array_filter($nStock, static fn(string $c) => preg_match('/FOR\s+UPDATE|LOCK\s+IN\s+SHARE|PESSIMISTIC|lockIds/i', $c) === 1) === []);
+check('N4 StockLedgers::default() returns the JournalStockLedger; it implements the seam', StockLedgers::default(new UnifiedEntityManager(new DataSourceResolver(['file' => 'File'])), 'harness') instanceof JournalStockLedger
+    && (new \ReflectionClass(JournalStockLedger::class))->implementsInterface(StockLedger::class));
+$nMovement = new \ReflectionClass(\Z77\Module\Article\Stock\Entities\StockMovement::class);
+check('N5 the movement is INSERT ONLY: no setter, no version column; announced in the module config (ADR-039 decision 5)',
+    array_filter($nMovement->getMethods(\ReflectionMethod::IS_PUBLIC), static fn($m) => str_starts_with($m->getName(), 'set')) === []
+    && !str_contains((string) file_get_contents($nMovement->getFileName()), 'ORM\\Version')
+    && in_array(\Z77\Module\Article\Stock\Entities\StockMovement::class, (require $root . '/packages/module-article/src/App/Config/articleConfig.inc.php')['doctrineEntities'], true));
 
 // ── W. the column chooser «Spalten» (offline, list-columns-bauplan C2) ───
 
@@ -851,12 +999,13 @@ $run = static function (array $input): array {
 };
 
 $config = \Z77\Core\DI::getModuleManager()->getModuleConfig('article');
-check('B1 the module config announces ProductGroup, Product, Variant and Price — and nothing else', $config?->get('doctrineEntities') === [
+check('B1 the module config announces ProductGroup, Product, Variant, Price and the journal StockMovement (P7b stage 1) — and nothing else', $config?->get('doctrineEntities') === [
     ProductGroup::class, \Z77\Module\Article\Entities\Product::class, \Z77\Module\Article\Entities\Variant::class, \Z77\Module\Article\Entities\Price::class,
+    \Z77\Module\Article\Stock\Entities\StockMovement::class,
 ]);
 [$code, $out] = $run(['command' => 'migrate']);
 check('B2 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('B3 the four tables exist', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price'], $tables()) === []);
+check('B3 the five tables exist (the journal `stock_movement` since P7b stage 1)', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price', 'stock_movement'], $tables()) === []);
 $allgemein = (int) $db->fetchOne("SELECT id FROM article_product_group WHERE parent_id IS NULL AND name = 'Allgemein'");
 check('B3a the data step created the root group «Allgemein» into the empty tree — and only it', $allgemein > 0 && $count('article_product_group') === 1);
 $migrations = glob($packages['Article'] . '/res/migrations/Version*.php');

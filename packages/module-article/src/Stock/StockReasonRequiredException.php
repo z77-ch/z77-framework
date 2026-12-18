@@ -9,7 +9,7 @@ namespace Z77\Module\Article\Stock;
  * screen re-opens its confirm with a mandatory reason field and resubmits with the confirmation
  * (plan §8.1) — never silently.
  *
- * Thrown by the journal ledger of P7b; the pending ledger of P7 slim never refuses.
+ * Thrown by {@see JournalStockLedger} (P7b); {@see PendingStockLedger} never refuses.
  */
 final class StockReasonRequiredException extends \RuntimeException
 {

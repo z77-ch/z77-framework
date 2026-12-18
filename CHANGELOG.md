@@ -19,6 +19,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
   filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
   `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.
+- **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
+  (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
+  nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,
+  a service too («führt Bestand» decides later what is shown); a return in Termin reserves nothing; negative stock is allowed. No screen
+  yet. **Visible now:** bringing consumed stock back (a delivered order moved back, a quantity lowered in Geliefert, «Abgelegt» after
+  Geliefert) asks for the «Grund der Rückbuchung» in the order window — until now that question never came. An article that has stock
+  movements cannot be deleted any more, only deactivated. Orders already in Termin / Geliefert before the update are not in the journal
+  until the step «Lager in Betrieb nehmen» (stage 4). A project that overrides `articleConfig.inc.php` must add
+  `Stock\Entities\StockMovement` to its `doctrineEntities`.
 
 ### Changed
 
