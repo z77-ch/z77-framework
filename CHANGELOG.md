@@ -25,6 +25,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-backend — System › Navigation: «Verweis» can be searched.** The field in «Neuer Eintrag» / «Neues Kind in …» / «Eintrag
   bearbeiten» shows the whole menu (Bereich › Slot › Einträge) with a search over all levels and the path of each entry; «×» or
   «— kein Verweis» removes the ref. The same targets as before can be chosen, and the server checks them as before.
+- **module-article — «Warengruppe» and «Übergeordnete Gruppe» can be searched.** The article window's group and the group window's
+  parent are the same field as «Verweis»: the whole group tree with a search over all levels and the path of each group. The same groups
+  as before can be chosen (active ones, the group an article already has, never a group's own sub-groups as its parent), and the server
+  checks them as before; «Warengruppe» offers no empty choice any more (it was refused anyway). The kernel's form-field picker takes a
+  «none» value of its own, a required mode, the form's label and its error.
 
 ## [2.9.0] — 2026-12-18
 

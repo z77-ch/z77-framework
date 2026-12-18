@@ -11,7 +11,8 @@
  * existing group — the confirmation loads into the same window) · Abbrechen · «N Fehler».
  *
  * The parent picker offers the tree WITHOUT the group's own subtree (`ProductGroupTree::
- * selectable(without:)`); choosing another parent moves the group with everything in it. An
+ * selectableNodes(without:)`, the shared searchable field `partials/productGroupField`); choosing
+ * another parent moves the group with everything in it. An
  * empty default says what is inherited from above in its «none» option / placeholder — the
  * explanation itself is in the help (ADR-048, `edit.help`).
  *
@@ -19,7 +20,7 @@
  * @var \Z77\Module\Article\Services\ProductGroupDraft $draft
  * @var int $version
  * @var \Z77\Module\Article\Validators\ProductGroupValidator $validator
- * @var list<array{group: \Z77\Module\Article\Entities\ProductGroup, depth: int}> $parents
+ * @var list<array<string, mixed>> $parents  the choosable parents as tree-picker nodes
  * @var array{taxCode: string, revenueAccount: string} $inherited  what the parent chain gives
  * @var string $path   the group's path (edit)
  * @var list<\Z77\Module\Vat\Entities\TaxCode> $codes
@@ -88,10 +89,17 @@ $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actio
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="group-parent_id">Übergeordnete Gruppe</label>
-                <select id="group-parent_id" name="parent_id" aria-invalid="<?= $invalid('parent_id') ?>">
-                    <option value="0"<?= $draft->parentId === 0 ? ' selected' : '' ?>>– keine (oberste Ebene) –</option>
-                    <?= $this->partial('partials/productGroupOptions', ['rows' => $parents, 'selected' => $draft->parentId], 'Z77\\Module\\Article') ?>
-                </select>
+                <?= $this->partial('partials/productGroupField', [
+                    'id'        => 'group-parent_id-picker',
+                    'name'      => 'parent_id',
+                    'selectId'  => 'group-parent_id',
+                    'label'     => 'Übergeordnete Gruppe',
+                    'nodes'     => $parents,
+                    'selected'  => $draft->parentId,
+                    'noneLabel' => '– keine (oberste Ebene) –',
+                    'invalid'   => $validator->hasFieldError('parent_id'),
+                    'labels'    => ['allIn' => 'Unter «%s»', 'clear' => 'Auf die oberste Ebene'],
+                ], 'Z77\\Module\\Article') ?>
                 <?= raw($fieldError('parent_id')) ?>
             </div>
         </div>

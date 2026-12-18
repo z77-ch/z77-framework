@@ -20,6 +20,7 @@
 <section data-help-field="parent_id">
 <h3>Übergeordnete Gruppe</h3>
 <p>Unter welcher Gruppe diese hängt; «keine» macht sie zur obersten Ebene. Eine andere Wahl <strong>verschiebt</strong> die Gruppe mit allen Untergruppen und Artikeln — an den Artikeln selbst ändert sich nichts. Eine Gruppe kann nicht unter sich selbst oder eine ihrer Untergruppen gehängt werden; darum fehlen diese in der Auswahl.</p>
+<p>Das Feld öffnet den ganzen Baum: ein Suchfeld findet eine Gruppe auf allen Ebenen (mit ihrem Pfad), «›» öffnet die nächste Ebene, «×» stellt die Gruppe auf die oberste Ebene.</p>
 </section>
 
 <section data-help-field="default_tax_code">

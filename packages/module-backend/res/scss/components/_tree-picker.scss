@@ -16,7 +16,8 @@
 //   .be-tree-picker--field          the FORM FIELD variant (`$name` given; the «Verweis» of a
 //                                   navigation entry, 2026-12-18): the field as wide and as tall as
 //                                   the form's inputs, the value in their weight; a row's `__pick`
-//                                   is a button; `__select` is the value (the control without JS)
+//                                   is a button; `__select` is the value (the control without JS);
+//                                   a select with `aria-invalid` gives the field the error border
 //   [aria-disabled] __pick / __link a node that only groups (`pick: false`) — muted, no hover
 //
 // Tokens only — every palette and both themes follow.
@@ -261,4 +262,6 @@ button.be-tree-picker__pick {   // the form field's row: a button that looks lik
         font-weight: var(--font-weight-normal);
     }
     .be-tree-picker__select { flex: 1 1 auto; }
+    // A field error lies on the (hidden) select — the field shows it as every input does.
+    &:has(.be-tree-picker__select[aria-invalid="true"]) .be-tree-picker__field { border-color: var(--be-danger); }
 }

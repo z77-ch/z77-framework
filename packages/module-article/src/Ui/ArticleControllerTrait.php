@@ -222,7 +222,7 @@ trait ArticleControllerTrait
             'version'     => $version,
             'validator'   => $validator,
             'codes'       => $this->articleTaxCodes()->selectable($product !== null ? [$product->getTaxCode()] : []),
-            'groups'      => $tree->selectable(keep: $product !== null ? (int) $product->getProductGroup()->getId() : null),
+            'groups'      => $tree->selectableNodes(keep: $product !== null ? (int) $product->getProductGroup()->getId() : null),
             'accounts'    => $ledger->documentAccounts(),
             'ledger'      => $ledger->available(),
             // Not liable to VAT → the window hides «MWST-Code» and «Preis ist» (owner 2026-11-20); the

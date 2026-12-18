@@ -27,6 +27,14 @@
  *     «×»), the no-script fallback (every group a link with the list's state), the JSON data
  *     island (value, «all», nodes with parent / count / link), escaping (no `</script>`
  *     breakout), the trait adds it to hc2 and no longer to the rail;
+ *   - (F, offline) the group FIELDS of the article window («Warengruppe») and the group window
+ *     («Übergeordnete Gruppe») — the shared tree picker as a form field (owner 2026-12-18):
+ *     `ProductGroupTree::selectableNodes()` (choosable = selectable(), an inactive group above an
+ *     active one only in the path, the own subtree left out), the rendered field (label, select
+ *     with its name / id / «none» value 0, the options = the groups of before, named by path, the
+ *     island, required = no «none» row and no «×», the error), escaping, and the server unchanged
+ *     (every offered value accepted, 0 / inactive / a cycle refused with the messages of before);
+ *     B28 / B29 save a posted choice over the stored tree;
  *   - (Q, offline) the article PICKER (owner 2026-10-19, `Ui\ArticlePicker` /
  *     `ArticlePickerTrait`): the address state (search, group of the tree, the target a plain
  *     id, the context plain), the search (one text, choosable only, the group with sub-groups),
@@ -52,7 +60,7 @@
  *     definition, the filter and the column search through the shared TreeSearch, the screen.
  *
  * Run: php tests/module-article.php
- * A, G, P, Q and K need nothing but PHP (the packages are autoloaded from the repository when vendor/
+ * A, G, P, F, Q and K need nothing but PHP (the packages are autoloaded from the repository when vendor/
  * is missing). B needs what tests/module-debtor.php needs — vendor/ with Doctrine, a reachable
  * MariaDB and the `z77test` credentials in `%USERPROFILE%\.z77\mariadb.txt` or Z77_TEST_DB_*;
  * without them B is reported SKIPPED and the exit code reflects A, G, P, Q and K only. The schema
@@ -323,7 +331,12 @@ $tplRenderer = new class($root) {
     public function __construct(private string $root) {}
     public function partial(string $path, array $context = [], ?string $ns = null): string
     {
-        $dir = $ns === 'Z77\\Shared' ? $this->root . '/packages/kernel/shared/res/view/templates/' : $this->root . '/packages/module-article/res/view/templates/';
+        $dir = match ($ns) {
+            'Z77\\Shared'          => $this->root . '/packages/kernel/shared/res/view/templates/',
+            'Z77\\Module\\Vat'      => $this->root . '/packages/module-vat/res/view/templates/',
+            'Z77\\Module\\Mandator' => $this->root . '/packages/module-mandator/res/view/templates/',
+            default                => $this->root . '/packages/module-article/res/view/templates/',
+        };
         return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
     }
 };
@@ -370,6 +383,130 @@ $traitSource = (string) file_get_contents($root . '/packages/module-article/src/
 check('P8 the list puts the picker in the TOOLBAR (hc2), not at the top of the rail (owner 2026-10-18); the old rail template is gone',
     str_contains($traitSource, "addPartials('groupPicker', 'Backend/ArticleController', self::ARTICLE_NS, 'hc2')")
     && !str_contains($traitSource, "'railSelect')") && !is_file($root . '/packages/module-article/res/view/templates/Backend/ArticleController/groupSelect.tpl.php'));
+
+// ── F. the group FIELDS of the two windows (offline, owner 2026-12-18) ──────
+
+echo "F. «Warengruppe» and «Übergeordnete Gruppe» as the searchable tree field (offline, owner 2026-12-18)\n";
+// A tree with an inactive leaf (Intern) and an inactive group ABOVE an active one (Alt › Workshop).
+$fAllg     = group(1, 'Allgemein', null, 0);
+$fDienst   = group(2, 'Dienstleistungen', null, 1);
+$fBeratung = group(3, 'Beratung', $fDienst, 0);
+$fHosting  = group(4, 'Hosting', $fDienst, 1);
+$fIntern   = group(5, 'Intern', $fBeratung, 0, false);
+$fAlt      = group(6, 'Alt', $fBeratung, 1, false);
+$fWorkshop = group(7, 'Workshop', $fAlt, 0);
+$fTree     = new ProductGroupTree([$fWorkshop, $fHosting, $fAlt, $fIntern, $fAllg, $fBeratung, $fDienst]);
+$fIds      = static fn(array $rows): array => array_map(static fn(array $r): int => (int) $r['group']->getId(), $rows);
+$fPick     = static fn(array $nodes): array => array_values(array_map(static fn(array $n): int => $n['id'], array_filter($nodes, static fn(array $n): bool => ($n['pick'] ?? true) !== false)));
+check('F1 selectableNodes(): the choosable nodes are EXACTLY selectable() in tree order; an inactive group above an active one stays in the path (pick: false, «inaktiv»), an inactive leaf is left out',
+    $fTree->selectableNodes() === [
+        ['id' => 1, 'parent' => null, 'name' => 'Allgemein'], ['id' => 2, 'parent' => null, 'name' => 'Dienstleistungen'], ['id' => 3, 'parent' => 2, 'name' => 'Beratung'],
+        ['id' => 6, 'parent' => 3, 'name' => 'Alt', 'note' => 'inaktiv', 'pick' => false], ['id' => 7, 'parent' => 6, 'name' => 'Workshop'], ['id' => 4, 'parent' => 2, 'name' => 'Hosting'],
+    ] && $fPick($fTree->selectableNodes()) === $fIds($fTree->selectable()));
+check('F2 the kept group (an article that hangs in an inactive group) is choosable with «inaktiv»; the same set as selectable(keep:)',
+    in_array(['id' => 5, 'parent' => 3, 'name' => 'Intern', 'note' => 'inaktiv'], $fTree->selectableNodes(keep: 5), true)
+    && $fPick($fTree->selectableNodes(keep: 5)) === $fIds($fTree->selectable(keep: 5)) && $fPick($fTree->selectableNodes(keep: 6)) === $fIds($fTree->selectable(keep: 6)));
+check('F3 the parent field leaves out the group itself and its whole subtree (a cycle) — also as a path; a kept inactive parent is choosable',
+    array_column($fTree->selectableNodes(keep: 2, without: 3), 'id') === [1, 2, 4] && $fPick($fTree->selectableNodes(keep: 2, without: 3)) === $fIds($fTree->selectable(keep: 2, without: 3))
+    && array_column($fTree->selectableNodes(without: 2), 'id') === [1]
+    && array_column($fTree->selectableNodes(keep: 3, without: 6), 'id') === [1, 2, 3, 4]
+    && $fPick($fTree->selectableNodes(keep: 6, without: 7)) === [1, 2, 3, 6, 4] && $fIds($fTree->selectable(keep: 6, without: 7)) === [1, 2, 3, 6, 4]);
+
+$fSelect = static function (string $html, string $name): array {
+    preg_match('#<select class="be-tree-picker__select" name="' . $name . '"[^>]*>(.*?)</select>#s', $html, $m);
+    preg_match_all('#<option value="([^"]*)"( selected)?>([^<]*)</option>#', $m[1] ?? '', $o, PREG_SET_ORDER);
+    return array_map(static fn(array $x): array => ['value' => $x[1], 'selected' => $x[2] !== '', 'text' => html_entity_decode($x[3], ENT_QUOTES, 'UTF-8')], $o);
+};
+$fIsland = static function (string $html, string $id): ?array {
+    return preg_match('#id="' . $id . '"[^>]*>.*?<script type="application/json" data-tree-picker-data>(.*?)</script>#s', $html, $m) ? json_decode($m[1], true) : null;
+};
+$fArticleValidator = static function (ArticleDraft $d, int $kept = 0) use ($fTree): ArticleValidator {
+    $v = new ArticleValidator($d, numberTaken: static fn(string $n): bool => false, taxCode: static fn(string $c): ?TaxCode => $c === 'UN' ? taxCode('UN', true) : null,
+        group: static fn(int $id): ?ProductGroup => $fTree->find($id), keptGroup: $kept);
+    $v->isValid();
+    return $v;
+};
+$fArticle = static fn(ArticleDraft $d, array $nodes, int $kept = 0): string => $tplRenderer->partial('Backend/ArticleController/edit', [
+    'product' => null, 'variant' => null, 'draft' => $d, 'version' => 0, 'validator' => $fArticleValidator($d, $kept), 'codes' => [], 'groups' => $nodes,
+    'accounts' => [], 'ledger' => false, 'liableToVat' => false, 'history' => [], 'fmt' => static fn($m) => (string) $m, 'entityCsrf' => '',
+    'csrfToken' => 'tok', 'window' => true, 'origin' => 'page', 'actionBase' => '/backend/order/article',
+]);
+$fNew  = $fArticle(draft(['productGroup' => 0]), $fTree->selectableNodes());
+$fOpts = $fSelect($fNew, 'product_group');
+check('F4 the article window: «Warengruppe» is the shared tree picker as a form field — its <label for> on the select, no bare select any more',
+    str_contains($fNew, '<label for="article-product_group">Warengruppe</label>')
+    && str_contains($fNew, '<div class="be-tree-picker be-tree-picker--field" id="article-product_group-picker" data-tree-picker data-tree-picker-field>')
+    && str_contains($fNew, '<details class="be-tree-picker__details" hidden>')
+    && str_contains($fNew, '<select class="be-tree-picker__select" name="product_group" id="article-product_group" aria-label="Warengruppe" aria-invalid="true" data-tree-picker-select>')
+    && !str_contains($fNew, '<select id="article-product_group"'));
+check('F5 …the options: «– wählen –» = 0 first (chosen for a new article), then EXACTLY the groups of before (selectable(), tree order), each named by its path',
+    ($fOpts[0] ?? null) === ['value' => '0', 'selected' => true, 'text' => '– wählen –']
+    && array_map('intval', array_slice(array_column($fOpts, 'value'), 1)) === $fIds($fTree->selectable())
+    && array_column($fOpts, 'text') === ['– wählen –', 'Allgemein', 'Dienstleistungen', 'Dienstleistungen › Beratung', 'Dienstleistungen › Beratung › Alt › Workshop', 'Dienstleistungen › Hosting']);
+$fData = $fIsland($fNew, 'article-product_group-picker');
+check('F6 …required: no «×», «– wählen –» is no choice in the popover (all: value 0, pick false — the server refuses 0); the island carries the nodes, no link',
+    !str_contains($fNew, 'data-tree-picker-clear')
+    && ($fData['all'] ?? null) === ['label' => '– wählen –', 'value' => '0', 'pick' => false] && $fData['value'] === null
+    && $fData['nodes'] === $fTree->selectableNodes() && !str_contains((string) json_encode($fData), '"href"')
+    && ($fData['text']['allIn'] ?? '') === 'In «%s»' && ($fData['text']['search'] ?? '') === 'Gruppe suchen …');
+check('F7 …an error: the select aria-invalid (the field draws the border), the message under it, «1 Fehler» points at the select',
+    str_contains($fNew, 'Eine Warengruppe wählen — jeder Artikel hängt in genau einer.') && str_contains($fNew, '<label class="z77-form-actions__errors" for="article-product_group">1 Fehler</label>'));
+$fKept = $fArticle(draft(['productGroup' => 5]), $fTree->selectableNodes(keep: 5), 5);
+$fKeptOpts = array_values(array_filter($fSelect($fKept, 'product_group'), static fn(array $o): bool => $o['selected']));
+check('F8 an article in an inactive group keeps it: chosen, «(inaktiv)», the field shows the shortened path; no error',
+    $fKeptOpts === [['value' => '5', 'selected' => true, 'text' => 'Dienstleistungen › Beratung › Intern (inaktiv)']]
+    && str_contains($fKept, '<span class="be-tree-picker__value"><span class="be-tree-picker__up">Dienstleistungen › … › </span>Intern</span>')
+    && str_contains($fKept, 'title="Dienstleistungen › Beratung › Intern"') && !str_contains($fKept, 'aria-invalid="true" data-tree-picker-select'));
+
+$fGroup = static fn(ProductGroup $g, int $parent, array $nodes, ?ProductGroupValidator $v = null): string => $tplRenderer->partial('Backend/ProductGroupController/edit', [
+    'group' => $g, 'draft' => new ProductGroupDraft($g->getName(), $parent), 'version' => 1, 'validator' => $v ?? new ProductGroupValidator(new ProductGroupDraft($g->getName(), $parent)),
+    'parents' => $nodes, 'inherited' => ['taxCode' => '', 'revenueAccount' => ''], 'path' => $fTree->path((int) $g->getId()), 'codes' => [], 'accounts' => [],
+    'entityCsrf' => 'x', 'csrfToken' => 'tok', 'window' => true, 'origin' => 'page', 'actionBase' => '/backend/order/product-group',
+]);
+$fGHtml = $fGroup($fBeratung, 2, $fTree->selectableNodes(keep: 2, without: 3));
+$fGOpts = $fSelect($fGHtml, 'parent_id');
+$fGData = $fIsland($fGHtml, 'group-parent_id-picker');
+check('F9 the group window: «Übergeordnete Gruppe» is the same field — label for the select, «– keine (oberste Ebene) –» = 0 first, then EXACTLY the parents of before (the own subtree left out), the current parent chosen',
+    str_contains($fGHtml, '<label for="group-parent_id">Übergeordnete Gruppe</label>')
+    && str_contains($fGHtml, '<select class="be-tree-picker__select" name="parent_id" id="group-parent_id" aria-label="Übergeordnete Gruppe" data-tree-picker-select>')
+    && ($fGOpts[0] ?? null) === ['value' => '0', 'selected' => false, 'text' => '– keine (oberste Ebene) –']
+    && array_map('intval', array_slice(array_column($fGOpts, 'value'), 1)) === $fIds($fTree->selectable(keep: 2, without: 3))
+    && array_column(array_filter($fGOpts, static fn(array $o): bool => $o['selected']), 'value') === ['2']
+    && !in_array('3', array_column($fGOpts, 'value'), true) && !in_array('7', array_column($fGOpts, 'value'), true));
+check('F10 …«none» is a choice there (all: value 0, no pick:false), «×» puts the group on the top level; no node of its own subtree in the island',
+    ($fGData['all'] ?? null) === ['label' => '– keine (oberste Ebene) –', 'value' => '0'] && $fGData['value'] === 2
+    && preg_match('#<button type="button" class="be-tree-picker__clear" data-tree-picker-clear title="Auf die oberste Ebene" [^>]*hidden>×</button>#', $fGHtml) === 1
+    && array_column($fGData['nodes'], 'id') === [1, 2, 4] && ($fGData['text']['allIn'] ?? '') === 'Unter «%s»');
+$fRoot = $fGroup($fAllg, 0, $fTree->selectableNodes(without: 1));
+check('F11 a root group: «– keine (oberste Ebene) –» chosen, the field shows it, no «×» shown',
+    ($fSelect($fRoot, 'parent_id')[0] ?? null) === ['value' => '0', 'selected' => true, 'text' => '– keine (oberste Ebene) –']
+    && str_contains($fRoot, '<span class="be-tree-picker__value">– keine (oberste Ebene) –</span>'));
+$fEvilTree = new ProductGroupTree([group(1, '</script><img src=x onerror=alert(1)>'), group(2, 'A & «B»', null, 1)]);
+$fEvil = $fArticle(draft(['productGroup' => 1]), $fEvilTree->selectableNodes());
+check('F12 names travel escaped — in the options, the field and the island (no </script> breakout, no markup from data, no inline handler)',
+    !str_contains($fEvil, '<img') && str_contains($fEvil, '&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;</option>')
+    && str_contains($fEvil, '>A &amp; «B»</option>') && preg_match('#data-tree-picker-data>[^<]*\\\\u003C/script\\\\u003E\\\\u003Cimg#', $fEvil) === 1
+    && !preg_match('/\son[a-z]+\s*=\s*["\']/i', $fNew . $fGHtml));
+// The server, unchanged: what the field posts is the option's value, judged by the same validators.
+$fArticleErr = static fn(string $posted, int $kept = 0): ?string => $fArticleValidator(draft(['productGroup' => ArticleDraft::fromArray(['product_group' => $posted])->productGroup]), $kept)->getFieldErrors()['product_group'] ?? null;
+check('F13 the article: every offered option value is accepted as posted; 0 («– wählen –»), an inactive group (Intern, Alt — not offered) and an unknown id are refused with the messages of before; the kept one is accepted',
+    array_filter(array_slice(array_column($fOpts, 'value'), 1), static fn(string $v): bool => $fArticleErr($v) !== null) === []
+    && str_contains((string) $fArticleErr('0'), 'genau einer') && str_contains((string) $fArticleErr('5'), 'inaktiv') && str_contains((string) $fArticleErr('6'), 'inaktiv')
+    && str_contains((string) $fArticleErr('99'), 'gibt es nicht mehr') && $fArticleErr('5', 5) === null);
+$fParentErr = static function (string $posted) use ($fTree, $fBeratung): ?string {
+    $v = new ProductGroupValidator(ProductGroupDraft::fromArray(['name' => 'Beratung', 'parent_id' => $posted]), $fTree, $fBeratung);
+    $v->isValid();
+    return $v->getFieldErrors()['parent_id'] ?? null;
+};
+check('F14 the parent: every offered option value and 0 are accepted as posted; the group itself and its subtree (3, 5, 6, 7 — not offered) are refused as a cycle, an unknown id as gone',
+    array_filter(array_column($fGOpts, 'value'), static fn(string $v): bool => $fParentErr($v) !== null) === []
+    && array_filter(['3', '5', '6', '7'], static fn(string $v): bool => !str_contains((string) $fParentErr($v), 'unter sich selbst')) === []
+    && str_contains((string) $fParentErr('99'), 'gibt es nicht mehr'));
+$fHelpA = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/edit.help.tpl.php');
+$fHelpG = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ProductGroupController/edit.help.tpl.php');
+check('F15 the old indented options are gone (one field for both windows, Rule 9); the help of both fields names the search',
+    !is_file($root . '/packages/module-article/res/view/templates/partials/productGroupOptions.tpl.php')
+    && str_contains($fHelpA, 'ein Suchfeld findet eine Gruppe auf allen Ebenen') && str_contains($fHelpG, 'ein Suchfeld findet eine Gruppe auf allen Ebenen'));
 
 // ── Q. the article picker (offline) ──────────────────────────────────────
 
@@ -822,6 +959,30 @@ $service->setActive((int) $host->getId(), false);
 check('B27 the picker\'s search: every word in the number, the name or the description (case-insensitive, LIKE characters literal); an inactive article is not offered',
     $pickAll && $pickIn('web') === 0
     && $productsRepo->countSearch(new \Z77\Module\Article\Repositories\ArticleSearch(groupIds: $treeNow->subtreeIds($allgemein), text: 'web')) === 1);
+
+// The two windows' group FIELDS over the stored tree (owner 2026-12-18): what the field posts is saved.
+$treeNow = $em->getRepository(ProductGroup::class)->tree();
+$hosting = $em->getRepository(ProductGroup::class)->find((int) $hosting->getId());
+$bWindow = $tplRenderer->partial('Backend/ProductGroupController/edit', [
+    'group' => $hosting, 'draft' => new ProductGroupDraft('Hosting', $allgemein, '', '3420'), 'version' => $hosting->getVersion(),
+    'validator' => new ProductGroupValidator(new ProductGroupDraft('Hosting', $allgemein)), 'parents' => $treeNow->selectableNodes(keep: $allgemein, without: (int) $hosting->getId()),
+    'inherited' => ['taxCode' => '', 'revenueAccount' => ''], 'path' => $treeNow->path((int) $hosting->getId()), 'codes' => [], 'accounts' => [],
+    'entityCsrf' => 'x', 'csrfToken' => 'tok', 'window' => true, 'origin' => 'page', 'actionBase' => '/backend/order/product-group',
+]);
+preg_match_all('#<option value="(\d+)"[^>]*>([^<]*)</option>#', (string) (preg_match('#name="parent_id"[^>]*>(.*?)</select>#s', $bWindow, $bm) ? $bm[1] : ''), $bOpts);
+$bTo = (string) ($bOpts[1][array_search('Dienstleistungen', $bOpts[2], true)] ?? '');
+$groups->update((int) $hosting->getId(), $hosting->getVersion(), ProductGroupDraft::fromArray(['name' => 'Hosting', 'parent_id' => $bTo, 'default_revenue_account' => '3420']));
+check('B28 the group window over the stored tree offers the parents of before (0 first, the group itself not); the posted option «Dienstleistungen» moves the group',
+    array_map('intval', $bOpts[1]) === array_merge([0], array_map(static fn(array $r): int => (int) $r['group']->getId(), $treeNow->selectable(keep: $allgemein, without: (int) $hosting->getId())))
+    && !in_array((string) $hosting->getId(), $bOpts[1], true) && $bTo === (string) $dienst->getId()
+    && $em->getRepository(ProductGroup::class)->tree()->path((int) $hosting->getId()) === 'Dienstleistungen › Hosting');
+$bBody = static fn(string $group): array => ['number' => 'F-1', 'name' => 'Feldtest', 'unit' => 'Stk', 'price' => '', 'price_mode' => 'net', 'valid_from' => '2026-12-18',
+    'tax_code' => 'UN', 'revenue_account' => '3400', 'product_group' => $group];
+$bRefused = caught(fn() => $service->create(ArticleDraft::fromArray($bBody('0'))), \Z77\Module\Article\Services\InvalidArticleException::class);
+$bSaved   = $service->create(ArticleDraft::fromArray($bBody((string) $hosting->getId())));
+check('B29 the article: «– wählen –» (0) posted is refused as before; a posted group option places the new article there',
+    str_contains($bRefused?->validator->getFieldErrors()['product_group'] ?? '', 'genau einer')
+    && (int) $db->fetchOne('SELECT product_group_id FROM article_product WHERE id = ?', [$bSaved->getId()]) === (int) $hosting->getId());
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

@@ -50,6 +50,11 @@
  *      its id into the select (a `change` follows, the form posts it), the field shows the
  *      shortened path, the popover closes and the popup stays; a node that only groups is no
  *      choice (Enter opens it); Esc closes the popover only; × and «— kein Verweis» clear it.
+ *  13  the same field with a «none» value of its own (`0`), required, labelled and invalid (the
+ *      article window's «Warengruppe», the group window's «Übergeordnete Gruppe», owner 2026-12-18):
+ *      the error border on the field, a real click on the form's <label for> and on «1 Fehler»
+ *      focuses the field, a required field offers no «none» row and no ×, a choice posts the id;
+ *      the optional one's × writes `0`, its top level offers «none».
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -752,6 +757,74 @@ try {
     const TP_NONE = `[...document.querySelectorAll('#navigation-ref .be-tree-picker__pick')].find(function (p) { return p.textContent === '— kein Verweis'; })`;
     check('«— kein Verweis» at the top level is a choice: back to the empty value', await until(`!!${TP_NONE}`)
         && (await ev(`${TP_NONE}.click(), true`)) && await until(`${TP_SEL}.value === ''`) && await ev(TP_SHOWN) === '— kein Verweis', await ev(TP_ROWS));
+    await ev(`_Z77.core.popup.close()`);
+    await until(`!document.querySelector('dialog').open`);
+
+    console.log('13 the tree picker field with a «none» value of its own, required, labelled and invalid (the article\'s «Warengruppe», the group\'s «Übergeordnete Gruppe», 2026-12-18)');
+    // The markup module-article's `partials/productGroupField` writes (tests/module-article.php F checks it).
+    const GP_TEXT = { search: 'Gruppe suchen …', top: 'Alle Warengruppen', allIn: 'In «%s»', open: 'Untergruppen öffnen', hits: '%d Treffer in allen Stufen',
+        max: 'die ersten %d Treffer in allen Stufen', none: 'Keine Gruppe gefunden.', level: '%d Gruppen', foot: '', clear: 'Warengruppe entfernen' };
+    const GP_NODES = [{ id: 1, parent: null, name: 'Allgemein' }, { id: 2, parent: null, name: 'Dienstleistungen' }, { id: 3, parent: 2, name: 'Beratung' },
+        { id: 6, parent: 3, name: 'Alt', note: 'inaktiv', pick: false }, { id: 7, parent: 6, name: 'Workshop' }];
+    const gpField = (id, name, selectId, label, none, required, invalid, value) => {
+        const data = { value, all: required ? { label: none, value: '0', pick: false } : { label: none, value: '0' }, nodes: GP_NODES, text: GP_TEXT };
+        return '<div class="be-form__field" data-z77-field-wrapper><label for="' + selectId + '">' + label + '</label>'
+            + '<div class="be-tree-picker be-tree-picker--field" id="' + id + '" data-tree-picker data-tree-picker-field>'
+            + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">' + none + '</span><span class="be-tree-picker__caret" aria-hidden="true">▼</span></summary>'
+            + '<div class="be-tree-picker__panel be-tree-picker__fallback" aria-label="' + label + '" data-tree-picker-fallback></div></details>'
+            + (required ? '' : '<button type="button" class="be-tree-picker__clear" data-tree-picker-clear title="x" aria-label="x" hidden>×</button>')
+            + '<select class="be-tree-picker__select" name="' + name + '" id="' + selectId + '" aria-label="' + label + '"' + (invalid ? ' aria-invalid="true"' : '') + ' data-tree-picker-select>'
+            + '<option value="0"' + (value === null ? ' selected' : '') + '>' + none + '</option><option value="1">Allgemein</option><option value="2">Dienstleistungen</option>'
+            + '<option value="3">Dienstleistungen › Beratung</option><option value="7"' + (value === 7 ? ' selected' : '') + '>Dienstleistungen › Beratung › Alt › Workshop</option></select>'
+            + '<script type="application/json" data-tree-picker-data>' + JSON.stringify(data).replace(/</g, '\\u003C') + '</script></div></div>';
+    };
+    const GP_FORM = '<form id="gpform" novalidate><label class="z77-form-actions__errors" id="gperrors" for="article-product_group">1 Fehler</label>'
+        + gpField('article-product_group-picker', 'product_group', 'article-product_group', 'Warengruppe', '– wählen –', true, true, null)
+        + gpField('group-parent_id-picker', 'parent_id', 'group-parent_id', 'Übergeordnete Gruppe', '– keine (oberste Ebene) –', false, false, 7) + '</form>';
+    await ev(`_Z77.core.popup.show(${JSON.stringify(GP_FORM)}, '/x')`);
+    const GP = `document.getElementById('article-product_group-picker')`;
+    const GP_SEL = `document.getElementById('article-product_group')`;
+    const GP_ROWS = `[...document.querySelectorAll('#article-product_group-picker .be-tree-picker__row')].map(function (r) { var p = r.querySelector('.be-tree-picker__pick'); return p.tagName + ':' + p.textContent; }).join(' | ')`;
+    const GP_SUMMARY_FOCUSED = `document.activeElement === ${GP}.querySelector('summary')`;
+    check('the required field: enhanced, «– wählen –» shown, no ×, the field drawn with the error border of an invalid input',
+        await until(`${GP}.hasAttribute('data-tree-picker-on')`) && await ev(`${GP_SEL}.hidden`) && await ev(`${GP}.querySelector('.be-tree-picker__value').textContent`) === '– wählen –'
+        && await ev(`!${GP}.querySelector('[data-tree-picker-clear]')`)
+        && await ev(`(function () { var probe = document.createElement('span'); probe.style.color = 'var(--be-danger)'; document.body.appendChild(probe);
+            var danger = getComputedStyle(probe).color; probe.remove();
+            return getComputedStyle(${GP}.querySelector('.be-tree-picker__field')).borderTopColor === danger
+                && getComputedStyle(document.querySelector('#group-parent_id-picker .be-tree-picker__field')).borderTopColor !== danger; })()`),
+        await ev(`getComputedStyle(${GP}.querySelector('.be-tree-picker__field')).borderTopColor`));
+    await click('label[for="article-product_group"]:not(#gperrors)');
+    check('a real click on the form\'s <label for> focuses the field (the select is hidden)', await until(GP_SUMMARY_FOCUSED) && !await ev(`${GP}.querySelector('details').open`));
+    await ev(`document.activeElement.blur()`);
+    await click('#gperrors');
+    check('… and so does «1 Fehler» (a label of the same select)', await until(GP_SUMMARY_FOCUSED));
+    const gpOpen = async (sel) => { await click(sel + ' .be-tree-picker__field'); await until(`document.querySelector('${sel} details').open`); await until(`document.activeElement && document.activeElement.type === 'search' && !!document.activeElement.closest('${sel}')`); };
+    await gpOpen('#article-product_group-picker');
+    check('the top level offers no «– wählen –» row (the server refuses it): only the groups', await until(`${GP_ROWS} === 'BUTTON:Allgemein | BUTTON:Dienstleistungen'`), await ev(GP_ROWS));
+    await tpType('work');
+    check('a group under an inactive one is found with its path; the inactive one is in the path only',
+        await until(`${GP_ROWS} === 'BUTTON:WorkshopDienstleistungen › Beratung › Alt'`), await ev(GP_ROWS));
+    await tpKey('Enter', 'Enter', 13);
+    check('Enter writes the group id into the select; the form posts `product_group`',
+        await until(`${GP_SEL}.value === '7'`) && await ev(`_z77CollectFormData(document.getElementById('gpform')).product_group`) === '7', await ev(`${GP_SEL}.value`));
+    await gpOpen('#article-product_group-picker');
+    await tpKey('ArrowLeft', 'ArrowLeft', 37);
+    await tpKey('ArrowLeft', 'ArrowLeft', 37);
+    await tpKey('ArrowLeft', 'ArrowLeft', 37);
+    check('… at the top again still no «– wählen –» row', await until(`${GP_ROWS} === 'BUTTON:Allgemein | BUTTON:Dienstleistungen'`), await ev(GP_ROWS));
+    await tpKey('Escape', 'Escape', 27);
+    const PP_SEL = `document.getElementById('group-parent_id')`;
+    check('the parent field (not required): its group shown, × there', await ev(`document.querySelector('#group-parent_id-picker .be-tree-picker__value').textContent`) === 'Dienstleistungen › … › Workshop'
+        && await ev(`!document.querySelector('#group-parent_id-picker [data-tree-picker-clear]').hidden`));
+    await click('#group-parent_id-picker [data-tree-picker-clear]');
+    check('× writes its OWN empty value «0» (not \'\'), «– keine (oberste Ebene) –» shown, the form posts parent_id=0',
+        await until(`${PP_SEL}.value === '0'`) && await ev(`document.querySelector('#group-parent_id-picker .be-tree-picker__value').textContent`) === '– keine (oberste Ebene) –'
+        && await ev(`_z77CollectFormData(document.getElementById('gpform')).parent_id`) === '0', await ev(`${PP_SEL}.value`));
+    await gpOpen('#group-parent_id-picker');
+    const PP_ROWS = `[...document.querySelectorAll('#group-parent_id-picker .be-tree-picker__pick')].map(function (p) { return p.tagName + ':' + p.textContent; }).join(' | ')`;
+    check('… its top level offers «– keine (oberste Ebene) –» as a choice', await until(`${PP_ROWS} === 'BUTTON:– keine (oberste Ebene) – | BUTTON:Allgemein | BUTTON:Dienstleistungen'`), await ev(PP_ROWS));
+    await tpKey('Escape', 'Escape', 27);
     await ev(`_Z77.core.popup.close()`);
 } catch (e) {
     fail++;

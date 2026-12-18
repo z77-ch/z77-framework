@@ -208,7 +208,7 @@ trait ProductGroupControllerTrait
             'draft'      => $draft,
             'version'    => $version,
             'validator'  => $validator,
-            'parents'    => $tree->selectable(keep: $parent, without: $group?->getId()),
+            'parents'    => $tree->selectableNodes(keep: $parent, without: $group?->getId()),
             'inherited'  => $parent !== null ? $tree->defaultsFor($parent) : ['taxCode' => '', 'revenueAccount' => ''],
             'path'       => $group !== null ? $tree->path((int) $group->getId()) : '',
             'codes'      => $codes->selectable($group !== null && $group->getDefaultTaxCode() !== '' ? [$group->getDefaultTaxCode()] : []),

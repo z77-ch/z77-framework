@@ -16,6 +16,7 @@
 <section data-help-field="product_group">
 <h3>Warengruppe</h3>
 <p>Jeder Artikel hängt in genau <strong>einer</strong> Warengruppe — in einer Hauptgruppe oder in einer Untergruppe, jede Ebene ist erlaubt. Die Warengruppen werden unter Stammdaten › Auftragswesen › Warengruppen gepflegt; angeboten werden die aktiven, eine inaktiv gestellte bleibt für den Artikel, der schon darin hängt.</p>
+<p>Das Feld öffnet den ganzen Baum: ein Suchfeld findet eine Gruppe auf allen Ebenen (mit ihrem Pfad), «›» öffnet die nächste Ebene. Eine inaktive Gruppe, unter der aktive hängen, steht nur im Pfad.</p>
 <p>Ein <strong>neuer</strong> Artikel übernimmt MWST-Code und Ertragskonto, die die Warengruppe vorgibt (oder die nächste Gruppe darüber, die etwas vorgibt): vorausgefüllt, wenn «+ Artikel» bei gewählter Warengruppe geöffnet wird, und beim Anlegen für ein leer gelassenes Feld. Bestehende Artikel ändern sich nie, wenn eine Vorgabe ändert. Wird eine Warengruppe verschoben, wandern ihre Artikel mit.</p>
 </section>
 

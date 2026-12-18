@@ -24,7 +24,7 @@
  * @var int $version
  * @var \Z77\Module\Article\Validators\ArticleValidator $validator
  * @var list<\Z77\Module\Vat\Entities\TaxCode> $codes      `TaxCodeRepository::selectable()`
- * @var list<array{group: \Z77\Module\Article\Entities\ProductGroup, depth: int}> $groups  `ProductGroupTree::selectable()`
+ * @var list<array<string, mixed>> $groups  the choosable groups as tree-picker nodes, `ProductGroupTree::selectableNodes()`
  * @var list<array{number: string, label: string}> $accounts  `LedgerAccountCheck::documentAccounts()`
  * @var bool $ledger      module-financial is there — the account is checked
  * @var bool $liableToVat the mandator is liable to VAT (none saved = liable)
@@ -91,10 +91,20 @@ $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actio
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="article-product_group">Warengruppe</label>
-                <select id="article-product_group" name="product_group" required aria-invalid="<?= $invalid('product_group') ?>">
-                    <option value="0"<?= $draft->productGroup === 0 ? ' selected' : '' ?>>– wählen –</option>
-                    <?= $this->partial('partials/productGroupOptions', ['rows' => $groups, 'selected' => $draft->productGroup], 'Z77\\Module\\Article') ?>
-                </select>
+                <?php // The shared tree picker as a FORM FIELD (owner 2026-12-18): a search over the tree
+                      // with the path; without the script a plain select. Posts `product_group` as before. ?>
+                <?= $this->partial('partials/productGroupField', [
+                    'id'        => 'article-product_group-picker',
+                    'name'      => 'product_group',
+                    'selectId'  => 'article-product_group',
+                    'label'     => 'Warengruppe',
+                    'nodes'     => $groups,
+                    'selected'  => $draft->productGroup,
+                    'noneLabel' => '– wählen –',
+                    'required'  => true,
+                    'invalid'   => $validator->hasFieldError('product_group'),
+                    'labels'    => ['allIn' => 'In «%s»', 'clear' => 'Warengruppe entfernen'],
+                ], 'Z77\\Module\\Article') ?>
                 <?= raw($fieldError('product_group')) ?>
             </div>
         </div>

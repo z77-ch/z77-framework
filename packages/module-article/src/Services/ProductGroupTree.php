@@ -196,4 +196,48 @@ final class ProductGroupTree
         return array_values(array_filter($this->rows(), static fn(array $row) =>
             !isset($excluded[$row['group']->getId()]) && ($row['group']->isActive() || $row['group']->getId() === $keep)));
     }
+
+    /**
+     * The same choice as {@see selectable()} as the nodes of a FORM FIELD — the shared tree picker
+     * with `name` (`Z77\Shared` `partials/treePicker`; the article window's «Warengruppe» and the
+     * group window's «Übergeordnete Gruppe», owner 2026-12-18). Choosable are EXACTLY the groups
+     * selectable() offers. A group that is not offered itself (inactive) but lies above an offered
+     * one stays in the path as `pick: false` — found and opened, never chosen; every other group
+     * is left out (the own subtree of $without included, nothing below it is offered). An inactive
+     * group says «inaktiv» as its note. Tree order, a parent before its children.
+     *
+     * @return list<array{id: int, parent: int|null, name: string, note?: string, pick?: false}>
+     */
+    public function selectableNodes(?int $keep = null, ?int $without = null): array
+    {
+        $offered = [];
+        foreach ($this->selectable($keep, $without) as $row) {
+            $offered[(int) $row['group']->getId()] = true;
+        }
+        $shown = [];   // the offered groups and every group above one of them
+        foreach (array_keys($offered) as $id) {
+            foreach ($this->chain($id) as $above) {
+                $shown[(int) $above->getId()] = true;
+            }
+        }
+        $nodes = [];
+        foreach ($this->rows() as $row) {
+            $group = $row['group'];
+            $id    = (int) $group->getId();
+            if (!isset($shown[$id])) {
+                continue;
+            }
+            $parent = $group->getParentId();
+            $node   = ['id' => $id, 'parent' => $parent !== null && isset($shown[$parent]) ? $parent : null, 'name' => $group->getName()];
+            if (!$group->isActive()) {
+                $node['note'] = 'inaktiv';
+            }
+            if (!isset($offered[$id])) {
+                $node['pick'] = false;
+            }
+            $nodes[] = $node;
+        }
+
+        return $nodes;
+    }
 }
