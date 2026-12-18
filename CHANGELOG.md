@@ -14,6 +14,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-18
+
+The marketing record (ADR-063): one record per e-mail address decides who gets a newsletter — advertising only with a yes, a notice to every
+address with a record; the page `/mail-einstellungen/<token>`, the screen «Marketing-Datensätze» and the section «Marketing» in the contact dialog.
+**Upgrading from 2.8.1:** before, let running sends finish and take scheduled newsletters back («Planung aufheben»); then `vendor/bin/z77-db migrate`
+(four migrations of module-newsletter) and send nothing until the new release runs. A project with its own recipient source: source contract v1.2
+(module README). Rename the menu item «Abonnenten» under System › Navigation by hand.
+
 ### Changed
 
 - ⚠️ **BEHAVIOUR CHANGE — module-newsletter: the marketing record decides who gets a newsletter.**
