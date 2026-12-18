@@ -358,7 +358,11 @@ cached balance row only if a measured need appears), the difference booking, cor
 reason (`stocktake`, `shrinkage`, `breakage`, `correction`, `opening balance`), the dated balance
 report, the stocktake process with its block through `openWorkChecks` scope `stocktake` (order
 registers «stock-relevant orders not booked»), the stock column on the article list.
-Build plan (draft 2026-12-18, questions open): [`p7b-stock-plan.md`](p7b-stock-plan.md).
+Build plan (approved 2026-12-18): [`p7b-stock-plan.md`](p7b-stock-plan.md). The
+[ADR-043 addendum 2026-12-18](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner)
+replaces two sentences of this section for P7b: the «non-stock variant is treated as target zero»
+of §8.1 (point 3 — every article line is journalled, «führt Bestand» decides what is shown and
+counted) and the stocktake «block» above (point 7 — a warning); both are rewritten at P7b stage 1.
 
 **Storage places: prepared, not built (owner 2026-12-17).** A shop may keep one article in several
 places (shop, cellar, external store); whether an installation needs it is open. So P7b builds no

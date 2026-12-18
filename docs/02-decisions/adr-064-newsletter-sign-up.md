@@ -1,6 +1,12 @@
 # ADR-064 — Public sign-up: a request, a confirmation link, a hand-over registry
 
 **Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); nothing is built, the build plan follows. Open: the lawyer's question (Q11/R4).
+Changed 2026-12-18 (owner, on the build plan's questions Q1–Q3): the default form uses the blur
+check like every public form and stands in the website's skeleton; it gets NO reserved route — a
+project reaches it through a navigation entry with its own alias; only the confirmation pair stays
+reserved; who may release, resend, repeat or discard is the config's role per controller action, not
+a declaration of the hand-over. Decisions 7, 9, 12, 21, 22, 23 and the answers to Q8 and Q9 carry the
+change; the earlier wording stays readable beside it.
 Points marked **(owner)** are decided (2026-12-16 / 2026-12-17). Points marked **(proposed)** are
 this draft's proposal and wait for the owner. Points marked **(Qn)** depend on a question of the
 section «Questions for the owner». Where the draft is not sure, it asks instead of deciding.
@@ -118,6 +124,10 @@ a subscriber, or directly a contact and a customer».
    - An unknown, malformed or deleted link: one page «Link ungültig» (404). An expired one: «Link
      abgelaufen», without address and without payload. Every answer carries `Referrer-Policy:
      no-referrer` and `X-Robots-Tag: noindex, nofollow`.
+   - **Changed 2026-12-18 (owner):** the paths are `/bestaetigung/<token>` and
+     `/bestaetigung/bestaetigen/<token>` (Q9), and they are the ONLY reserved routes of the sign-up:
+     a link in a mail must work on every installation whatever its website calls its pages, like
+     `/abmelden`. The form, its thank-you step and its blur check are ordinary actions (decision 21).
 8. **Expiry (Q2):** the link is valid for a fixed time after the submit — proposed 7 days, the
    value module-member uses. After it the POST is refused; only the operator can still release the
    request (decision 12).
@@ -129,6 +139,9 @@ a subscriber, or directly a contact and a customer».
    the address cap of decision 14. `request()` takes the same path for all of them: store the
    request, decide about the mail, return. The decision about the mail is not visible to the
    visitor. The hand-over runs in the POST of the link, where only the holder of the address is.
+   *Changed 2026-12-18 (owner):* for the default form the PRG target is its thank-you action, an
+   action of the same controller (no reserved `/newsletter/danke`); the blur check answers a field's
+   format only and never looks the address up (decision 23).
 10. **What the default hand-over does at the click (owner; verified against `consentByPerson()`):**
     - no record → a new `active` record with origin `signup:<request id>` and the time;
     - a `never_asked` record → `active`; its name, first name, language and letter salutation stay;
@@ -156,6 +169,11 @@ a subscriber, or directly a contact and a customer».
       method that matches who confirmed.
     Whether a hand-over offers a release at all is its declaration (Q6). The operator may also
     queue the confirmation mail once more (Q6).
+    **Who may (owner 2026-12-18):** the role is config, as everywhere — `controllerRole` and
+    `actions` per controller action of the operator's list in the config of the module that hosts
+    it (module-backend, group `newsletter`; build plan S11). Default ADMIN; a
+    project that wants another role changes its config. The hand-over declares no role. The role is
+    therefore per action and the same for every hand-over of an installation.
 
 ### Abuse
 
@@ -224,14 +242,31 @@ a subscriber, or directly a contact and a customer».
     repeat), the token, the two pages with their texts, the confirmation mail, the registry, the
     default hand-over «marketing record», the caps, the operator's list with release, the cleanup,
     and a default newsletter sign-up form (Q8).
+    *Changed 2026-12-18 (owner):* the default form is an ordinary action of module-newsletter
+    (module, group `main`, controller, action) with a thank-you action and a check action beside it
+    — no reserved route. A project reaches it through a navigation entry with its own alias
+    (Webseiten › Navigation, routing fields Modul / Group / Controller / Action, and its alias): the
+    website keeps every path, nothing collides, the project chooses the path. The form stands in the
+    website's skeleton (module-frontend) with the shared form partial `partials/publicForm` and its
+    `data-public-form` contract, so the blur check works as on every public form. module-newsletter
+    does not require module-frontend: it borrows the partial and the script by namespace (as
+    module-member does); without module-frontend there is no website and no default form. HOW the
+    action wears the website's skeleton is open — the build plan's §0 Q4.
 22. **A project writes** for its own sign-up: a `FormDefinition` with its fields and its template
     (as for every public form), a controller action that drives `PublicFormHandler` and calls
     `request()` in `process($onValid)`, a hand-over class with its registry line, and the sentences
     that differ. It validates its own payload twice: in the form, and again in the hand-over — the
     payload was stored days ago and the project's data may have changed since (a product no longer
     offered, a postcode no longer served).
-23. **JavaScript (Rule 7):** none is needed. The form uses the existing blur check; the
-    confirmation page is a plain form with one button.
+    *Changed 2026-12-18 (owner):* its form has the blur check like every public form (a check action
+    with `PublicFormCheckTrait`), and the project reaches it through a navigation entry and alias of
+    its own, as the default form.
+23. **JavaScript (Rule 7):** ~~none is needed~~ *changed 2026-12-18 (owner): the blur check is the
+    norm, in the framework too.* The default form uses the existing blur check: module-frontend's
+    `public-form.js` posts one field to the form's check action, which runs the SAME validator as the
+    submit on the server (`PublicFormCheckTrait`) and answers the field's verdict only; the server
+    validates the whole submit again. No validation, no address look-up and no rule lives in the
+    script. The confirmation page stays a plain form with one button and no script.
 
 ## Open — not answered here
 
@@ -278,9 +313,18 @@ a subscriber, or directly a contact and a customer».
    framework ships the definition only. *Recommendation: (a), with e-mail as the only mandatory
    field. Whether it also asks first name, name or interests is your call — each extra field
    needs an answer for a known record (kept, not overwritten).*
+   *Changed 2026-12-18 (owner):* not its own template in the module's public skeleton — the shared
+   partial `partials/publicForm` in the website's skeleton, with the blur check (decisions 21, 23).
+   «Usable without project code» stays; the project adds the navigation entry and its alias.
 9. **Answered 2026-12-18 (owner): one neutral pair `/bestaetigung/<token>` + `/bestaetigung/bestaetigen/<token>`; the default form at `/newsletter`.** **The paths.** One neutral pair for every hand-over, e.g. `/bestaetigung/<token>` and
    `/bestaetigung/bestaetigen/<token>`, or a path per hand-over. And the path of the default form
    (e.g. `/newsletter`). *Recommendation: one neutral pair; you name the words.*
+   *Changed 2026-12-18 (owner):* the default form at `/newsletter` is withdrawn — no reserved route
+   for the form, its thank-you step or its check (`/newsletter`, `/newsletter/danke`,
+   `/newsletter/pruefen` are not declared). A reserved route is the router's first rule on every
+   installation and would hide a website page of that name; the form is an ordinary action the
+   project links through a navigation entry with its own alias (decision 21). The confirmation pair
+   stays reserved (decision 7).
 10. **Answered 2026-12-18 (owner): outbox.** **Outbox or direct send for the confirmation mail?** Outbox: retry, visible in Postausgang,
     up to a pass of delay. Direct (`EmailService::send()`, as module-member): at once, no retry, not
     visible. *Recommendation: outbox.*
@@ -306,6 +350,26 @@ a subscriber, or directly a contact and a customer».
   module-frontend (the partial `partials/publicForm` lives there; module-newsletter does not
   require that package).
 - Whether an outbox draft can be queued from a guest request (the `actor` argument of `queue()`).
+
+Verified 2026-12-18 in the code — the build plan [`newsletter-sign-up-bauplan.md`](../03-development/newsletter-sign-up-bauplan.md):
+
+- verified 2026-12-18: a nested `run()` joins the open unit and `exclusively()` is a session-level
+  `GET_LOCK`, so they can share one unit — but decision 18 forbids it for the click; three units (click,
+  hand-over behind the lock, `failed`) → plan §2.1, stage 4.
+- verified 2026-12-18: `recordConsent()` gives NO refusal — for an `undeliverable` address it inserts an
+  `active` record; the rule of `SubscriberList::refusalFor()` moves into `MarketingRecords::operatorRefusal()`;
+  it also replaces a never-asked record's language (Q11 a) → plan §2.2, stage 2.
+- verified 2026-12-18: not needed for the default form (e-mail only, Q8); needed additively for a project's
+  hand-over that creates a contact in the same unit → plan §2.3, stage 2.
+- verified 2026-12-18: the skeleton can render the form, the partial of module-frontend cannot be relied on
+  → own template, no blur check (owner question Q1 of the plan), explicit check URL → plan §2.4, stage 6.
+  *Changed 2026-12-18 (owner):* the blur check is the norm — the form stands in the website's skeleton
+  with the shared partial and module-frontend's script, borrowed by namespace without a composer
+  requirement (module-member's way); the check URL is derived from the navigation entry's routing
+  target, no explicit one. Open: how a module-newsletter action wears the website's skeleton — the
+  layout, the site identity and the language switch follow the module of the request → plan §0 Q4.
+- verified 2026-12-18: yes — the actor is a plain string, no user or session is read; a test door without
+  `redirectAllTo` refuses the draft, `request()` records it → plan §2.5, stage 3.
 
 ## Reasoning
 
@@ -338,6 +402,13 @@ a subscriber, or directly a contact and a customer».
   cap, gets no mail and no hint. The operator's list is where that is seen.
 - newsletter.md `## pending` «public sign-up with double opt-in» is replaced by this record once
   it is approved; the build plan follows the approval.
+- The default form appears on a website only when the project adds a navigation entry and an
+  alias for it (owner 2026-12-18); the framework seeds neither — where it sits in the menu and under
+  which path is the project's choice. module-newsletter names module-frontend as a suggestion, not a
+  requirement.
+- Who may release is one role per action for the whole installation (owner 2026-12-18): a project
+  that wants editors to release newsletter sign-ups but only admins to release its subscriptions
+  cannot say so per hand-over with the shipped list.
 
 ## Rejected Alternatives
 
@@ -352,3 +423,6 @@ a subscriber, or directly a contact and a customer».
 | A hook or a closure in the config instead of a registry | The module's seams are registries with checked entries; a closure cannot be validated at registration |
 | The typed name or message in the confirmation mail | Lets anyone mail their own text to a stranger's address |
 | An installation-wide cap of confirmation mails | An attacker fills it and locks out every real sign-up (forms.md) |
+| A reserved route `/newsletter` (and `/newsletter/danke`, `/newsletter/pruefen`) for the default form | The router's first rule on every installation with the module: it hides a website page of that name and everything under it; the project cannot choose the path (owner 2026-12-18) |
+| The default form without the blur check, in the module's script-free public skeleton | The blur check is the norm for every public form, the framework's included (owner 2026-12-18) |
+| A role declared by the hand-over (`releaseRole()`) | Roles are config per controller action everywhere in the framework; a second source of roles in code (owner 2026-12-18) |

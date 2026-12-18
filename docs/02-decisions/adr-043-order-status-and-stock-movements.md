@@ -1,6 +1,6 @@
 # ADR-043 — Order status as data, and the stock movements it controls
 
-**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner); addendum 2026-12-04 (adopting closed legacy orders — approved by the owner)
+**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner); addendum 2026-12-04 (adopting closed legacy orders — approved by the owner); addendum 2026-12-18 (P7b stock — the owner's answers to the build plan's twelve questions)
 **Date:** 2026-09-21
 
 ---
@@ -57,7 +57,7 @@ The design was reviewed on 2026-09-20; the review's objections are worked in (pl
    No controller, repository, import, form or run touches balance or reservation directly. It knows no
    caller; the trigger arrives as an opaque reference, like `LedgerService::post()`.
 10. **Own tables keyed by variant id** for balance, reservation and movement journal — not columns on
-    the variant — so a later `module-stock` is a namespace move.
+    the variant — so a later `module-stock` is a namespace move. *(Amended — one journal table, balance and reservation as its sums: addendum 2026-12-18.)*
 11. **The status change is the only trigger.** order turns the target status' flags into **target
     quantities** per line (`reservesStock` → reserved = line quantity, `consumesStock` → consumed = line
     quantity, neither → zero) and asks the service to bring the line there. It passes quantities, never
@@ -74,14 +74,14 @@ The design was reviewed on 2026-09-20; the review's objections are worked in (pl
 15. **Every movement is journalled** — variant, quantity, direction, trigger (order and status change
     from → to, or a correction reason), time, who. The sum of the movements **is** the balance.
 16. **Correction without an order** is the one other way in: the same service, a mandatory reason
-    (stocktake, shrinkage, breakage, correction, opening balance) and a free text.
+    (stocktake, shrinkage, breakage, correction, opening balance) and a free text. *(Amended — goods receipt as a sixth kind: addendum 2026-12-18.)*
 17. **Stocktaking is a process:** count list with a timestamp → count → enter → differences → release
     → book. Expected quantity at count time = current balance − movements after the count time. It is
     **blocked while stock-relevant orders are unbooked**, through the open-work check registry
-    (ADR-039).
+    (ADR-039). *(Amended — a warning instead of the block, one open stocktake, scope, uncounted lines: addendum 2026-12-18.)*
 18. **Stock never posts.** Inventory valuation is judgement (Q10); the system prints a dated balance
     per variant, and the bookkeeper enters the result as a manual journal entry. article needs no
-    dependency on financial.
+    dependency on financial. *(Amended — a cost price on the variant and a valued stocktake list, still no posting: addendum 2026-12-18.)*
 
 ### Referencing file-based master data from database rows
 
@@ -544,3 +544,81 @@ they differ for an adopted order, this addendum applies.
    raises the range `order` to the legacy system's counter when it stands above the highest adopted
    number (orders deleted or never closed there) — its own unit of work, never lowers; the twin of
    debtor's `raiseCustomerNumbers()` (owner 2026-12-04).
+
+## Addendum 2026-12-18 — P7b stock (owner)
+
+Decided by the owner on 2026-12-18 by answering the twelve questions of the stock build plan
+([`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §13; Q12 against the recommendation),
+on top of the owner decisions of 2026-12-17 (the PHASE controls reservation and stock; storage
+places prepared, not built; legacy import is the project's matter — plan §2 S1–S3). It amends
+decisions 10, 16, 17 and 18, the sentence on non-stock lines of the addendum 2026-10-15 point 2, and
+the «non-stock variant counts as target zero» of [`p7-order-plan.md`](../03-development/p7-order-plan.md)
+§8.1; their text stays as written, and where it and this addendum differ, this addendum applies.
+Decisions 9, 11–15 and the reference rule (19) are unchanged. The build design below the owner's
+answers (one row = two signed deltas, the journal key, one movement writer, stock documents) is the
+plan's, §2 P2–P8.
+
+1. **Decision 10 — the journal is the only truth (Q1).** ONE table, `stock_movement`, keyed by
+   variant id, holds the movement journal; the balance (Σ quantity) and the reservation (Σ reserved)
+   are SUMS over it — no balance row, no counter. The purpose of decision 10 stands: nothing is a
+   column on the variant, a later `module-stock` stays a namespace move. A cached balance row comes
+   only on a measured need (the plan's measurement, stage 2). Consequence: the order's write takes
+   NO stock lock — the ledger reads only the journal of the one order, which the order's row lock
+   already protects, and writes only inserts; the slot «stock rows by variant id» of the order's lock
+   order stays empty. Every movement carries a place code from the start, always the main place
+   (owner 2026-12-17: storage places prepared, not built); every figure sums over all places.
+2. **Negative stock is allowed and shown red (Q2).** A delivery for more than the system holds is
+   booked; nothing refuses on stock. «Verfügbar» on a screen is the figure of the moment it was read,
+   not a promise.
+3. **Every article line is journalled; «führt Bestand» decides what is shown and counted (Q3).** The
+   ledger books every article line a source sends, whatever the article's flag
+   (`article_product.stock_relevant`, a column of the PRODUCT); the flag decides only whether the
+   article appears on the stock screens, in the stocktake, in the warnings and in the dated list.
+   Switching the flag books nothing and breaks nothing: no false «Grund der Rückbuchung», no
+   remainder nobody can explain, reservations right from the first minute; an article that starts
+   keeping stock is counted once. **Replaces** «a non-stock variant counts as target zero» (plan
+   §8.1, `article.md` «stock seam») and narrows the addendum 2026-10-15 point 2: a service line is
+   journalled but never shown or counted; a text line and an old free line are still never sent.
+4. **A negative reservation counts as zero (Q4).** A return (decision 7, negative quantity) in a
+   reserving phase reserves nothing — goods not yet back are not available; the inflow shows only
+   when the return reaches a consuming phase. The source still sends the quantity with its sign; the
+   ledger applies the rule.
+5. **Always on (Q5).** The journal ledger replaces the pending one with the update, on every
+   installation; there is no setting. An installation that already holds orders takes the announced
+   step **«Lager in Betrieb nehmen»**: the resync of the open orders (reservations of Termin,
+   consumption of Geliefert — each order through the one stock call, idempotent), then the opening
+   stocktake. Without stock articles the journal harms nothing.
+6. **Decision 16 — goods receipt is a sixth kind (Q6).** The manual kinds are: goods receipt
+   («Wareneingang»), correction, shrinkage, breakage, opening balance — and the stocktake difference
+   (point 7). Each with a mandatory note, through the same service. Own use stays a correction with
+   its note until someone needs the figure.
+7. **Decision 17 — the stocktake WARNS instead of blocking (Q7).** With phases, «unbooked orders»
+   can only mean orders in Termin, and a running shop always has some — a block would make the
+   stocktake impossible. The orders in Termin that hold stock articles are LISTED before counting
+   (still through the open-work check registry, scope `stocktake`); the user decides. Also decided:
+   **at most one open stocktake** per installation; the **scope** is all stock articles or ONE
+   product group with its sub-groups; **lines not counted are left untouched** (no difference is
+   booked for them). The formula of decision 17 stands: expected at count time = the movements
+   effective up to the count time.
+8. **Legacy discrepancies are a stock movement, not a ledger account (Q8).** The «special account»
+   of the owner decision 2026-12-17 (S3) is read in stock terms: the project's import writes
+   differences as a manual stock movement of a stock kind (the opening balance) with a note saying
+   what it is, through the one write path. No ledger account — decision 18 stands. Reservations are never imported; they
+   follow from the open orders.
+9. **The screens (Q9)** are an own group «Lager» in the area Auftragswesen: Bestand · Bewegungen ·
+   Inventur. Master data (the article) stays where it is.
+10. **«Verfügbar» in the order window (Q10).** Per article line a quiet hint when the quantity
+    exceeds what is available — a hint, never a refusal (point 2).
+11. **Partial delivery and collective orders — later (Q11).** A partial delivery stays an order
+    split (decision 8); P7b builds nothing for it. The «erledigt, nicht lagerwirksam» for collective
+    orders named in the addendum 2026-12-04 point 8 stays to be described WITH the collective order;
+    the `stock_exempt` flag of that addendum is all that exists of it.
+12. **Decision 18 — a cost price on the variant and a valued stocktake list (Q12, against the
+    recommendation).** The VARIANT carries a **cost price** («Einstandswert») — where its stock and its
+    sales price are (`article_price` references the variant; the variant is the stock, price and
+    invoicing unit). It is article master data, not a stock figure, so it sits on the variant row
+    without touching decision 10. The **stocktake list is valued**: quantity × cost price per line,
+    and the total. The value is information only — it blocks nothing, corrects nothing and posts
+    nothing. Stock still never posts: the fiduciary takes the total and writes down a share of it in
+    the books (the Swiss tax practice of the goods reserve); article still needs no dependency on
+    financial.
