@@ -1,8 +1,8 @@
 # Newsletter — the marketing record as the only recipient — build plan
 
 **Status:** `[PLAN]` — 2026-12-17, written with [ADR-063](../02-decisions/adr-063-marketing-record.md)
-(approved) and reviewed against the code the same day. **Stages 1 to 3 are built (2026-12-17),
-group `mail` green; stage 4 is built, the owner approved the look of the page; stages 5 to 7 are built (2026-12-17), the owner's look is owed;** stage 8 is open.
+(approved) and reviewed against the code the same day. **Stages 1 to 8 are built (2026-12-17 / -18),
+group `mail` green; the owner approved the look of the page (stage 4); the owner's look of stages 5 to 7 is owed.**
 The owner's answers are in (§3); what a stage still waits for is a board or the owner's look.
 Follows ADR-062 (`newsletter-bauplan.md`, `newsletter-sources-bauplan.md` — both built).
 **Date:** 2026-12-17
@@ -194,7 +194,7 @@ can meet (the pattern of `addUnsubscribed()`); the entity mapping must match the
 | 5 | Screen «Marketing-Datensätze» | **built 2026-12-17, tests green** |
 | 6 | The gate, two Arten, one list; the contact's switch leaves | **built 2026-12-17, tests green** — the consuming project informed BEFORE the deploy |
 | 7 | Contact dialog, section «Marketing» | **built 2026-12-17, tests green** |
-| 8 | Docs and release | stages 1–7 |
+| 8 | Docs and release | **built 2026-12-18** (docs only) |
 
 ### Stage 1 — the answer: third state, one writer of the «no»
 

@@ -1,11 +1,11 @@
 # ADR-063 — The marketing record: one row per e-mail address decides what the newsletter may send
 
-**Status:** `[APPROVED]` — owner decisions of 2026-12-17 (the «Decided by the owner» list below),
+**Status:** `[APPROVED]` — built 2026-12-17 (stages 1–8 of the build plan); owner decisions of 2026-12-17 (the «Decided by the owner» list below),
 worked out and reviewed against the code the same day; the owner's questions Q1–Q3 and Q5–Q9 of the
 build plan, §3, answered the same day, all as recommended, marked **(owner, Qn)** here. Still open:
 Q4 and Q10 (the recommendation is built) and Q11. Points marked **(settled here)** are technical
-choices of this record. What is built stands in the build plan; until a stage is built, ADR-062 with
-its addenda describes the code.
+choices of this record. What differs from the text while building stands in the build plan, stage by
+stage; this record and [`newsletter.md`](../topics/newsletter.md) describe the code.
 **Date:** 2026-12-17
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`contact.md`](../topics/contact.md).
 **Builds on / changes:** [ADR-062](adr-062-newsletter-module.md) (the newsletter module — what is
@@ -286,8 +286,8 @@ ADR-062 lets a newsletter take its recipients from several sources, and each sou
   columns are not dropped in the same release.
 - While an older release still runs on the shared database, its import does not know
   `never_asked`: an import that contains such an address is refused there (nothing written).
-- When approved: an addendum line in ADR-062 points here; newsletter.md, contact.md and member.md
-  are rewritten in the plan's last stage.
+- Done with stage 8 (2026-12-18): the line «Changed by» in ADR-062 points here; newsletter.md, contact.md,
+  member.md and the see-also lines of debtor.md / creditor.md follow the code.
 
 ## Rejected Alternatives
 

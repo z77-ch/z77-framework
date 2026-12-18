@@ -37,10 +37,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-newsletter:** a subscriber's unsubscribe now records where it came from (the newsletter or the backend); existing ones are filled
   where it is known. No screen changes. Needs the migration (one new column): `vendor/bin/z77-db migrate`.
 - **module-newsletter:** a subscriber can hold a periodicity, dates and interests; a project defines the choices in
-  `marketingPeriodicities`, `marketingDateLabels` and `marketingInterests` (all shipped empty). Storage only, no screen shows them yet.
-  Needs the migration (one new column, two new tables): `vendor/bin/z77-db migrate`.
+  `marketingPeriodicities`, `marketingDateLabels` and `marketingInterests` (all shipped empty); they are edited in the record's window
+  (Marketing-Datensätze). Needs the migration (one new column, two new tables): `vendor/bin/z77-db migrate`.
 - **module-newsletter:** every active contact with an e-mail address now has a marketing record («never asked»); it is created before a
-  recipient list is computed. No screen and no mail changes. A project can list more addresses with a class under `marketingAddresses`.
+  recipient list is computed. A project can list more addresses with a class under `marketingAddresses`.
   Needs the migration (one new column): `vendor/bin/z77-db migrate`.
 - **module-newsletter:** a button or image can lead to a page where the recipient switches advertising on or off himself («Empfänger-Link» ›
   «Werbung ein- / ausschalten», `/mail-einstellungen/<token>`). A yes is taken until 60 days after the send and lifts an earlier unsubscribe, a no always.

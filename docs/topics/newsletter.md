@@ -1,6 +1,6 @@
 # newsletter
 
-2026-12-17
+2026-12-18
 
 ## entry
 
@@ -250,7 +250,7 @@ job `newsletter` (every:1m) per sending newsletter:
 
 ## pending
 
-- **Approved, stages 1 to 7 built — the marketing record (owner decisions 2026-12-17):** [ADR-063](../02-decisions/adr-063-marketing-record.md) (approved) and its build plan [`marketing-record-bauplan.md`](../03-development/marketing-record-bauplan.md) (stage 8, docs and release, is open); until a stage is built this document describes the code.
+- **The marketing record is built — stages 1 to 8 (owner decisions 2026-12-17):** [ADR-063](../02-decisions/adr-063-marketing-record.md) and its build plan [`marketing-record-bauplan.md`](../03-development/marketing-record-bauplan.md); this document describes the code as built. What stays open of it: the owner's looks below, Q11 / R4 (the lawyer), the dropping of the contact's consent columns with 3.0 (Q10), the host timing of `reconcile()` and ADR-064 (sign-up and hand-over, not built).
 - **Owner's look owed — marketing record stage 1 (2026-12-17):** group `mail` green (module-newsletter 377/0, module-newsletter-subscribers 88/0). After the deploy `vendor/bin/z77-db migrate`; then Marketing-Datensätze → «Abmelden …» on a test record: «nein» there, on the «Sperrliste» as before.
 - **Marketing record stage 2 (2026-12-17) — nothing visible, no look owed:** group `mail` green (module-newsletter 389/0, module-newsletter-subscribers 89/0). After the deploy only `vendor/bin/z77-db migrate` (one column, two tables) must run clean.
 - **Marketing record stage 3 (2026-12-17) — owner's look owed:** group `mail` green (module-newsletter 409/0, module-newsletter-subscribers 94/0). After the deploy `vendor/bin/z77-db migrate` (one column); then open a draft → tab «Empfänger» lists as before, the first time a moment slower; «+ Datensatz» with the address of a contact works. While an OLDER release runs on the same database, its «+ Abonnent» answers «Ist schon Abonnent.» for a contact's address — switch it over soon.
@@ -274,13 +274,13 @@ job `newsletter` (every:1m) per sending newsletter:
 - **Owner release steps** (newsletter-bauplan stage 6): GitHub repo `z77-ch/module-newsletter` and Packagist submission — packaging.md records the split since 2026-12-04, no tag yet; confirm and tick off.
 - **Owner — DKIM check of the hoster** for the list headers (`List-Unsubscribe`, `List-Unsubscribe-Post` must be signed / survive) — deploy check, not code.
 - **F-18 — docs tag:** projects read `vendor/z77/docs` (tagged 2.0.0); ADR-062, its addenda and this topic reach them only with a new tag — owner decides the timing.
-- **Consuming project informed** of the versions of the sources plan (stage-1 commit 47f33fb8 and later; its session was not reachable) — main session / owner.
+- **Consuming project — informed 2026-12-17** of source contract v1.2 before its deploy (stage 6 commit and migrations); it checked its recipients locally against stage 6 (every address had a record, no `AddressProvider` needed). Still owed: the earlier versions of the sources plan were not confirmed by it (stage-1 commit 47f33fb8 and later) — main session / owner.
 - **Owner's look at the screens** (release point B of newsletter-bauplan) and the board deviations listed there (menu sort 3 vs board 4, state pill in the action row, «Löschen …» only from the list's ⋮, chooser shows the newest 50 without search).
-- **R4 — wording check** of the three Art labels, the two reasons and the advertising foot line by the owner (his call: a lawyer) — the foot line decided 2026-12-06, the rest not recorded as checked.
+- **R4 — wording check** of the two Art labels (`opt_in`, `service`; `customer` is history), the reasons and the advertising foot line by the owner (his call: a lawyer) — the foot line decided 2026-12-06, the rest not recorded as checked.
 - **Per installation — switch on `newsletter-retention`** (Service › Jobs › «Zeitplan setzen», e.g. `weekly@mon,03:30`): the operator's step; nothing anonymises before it.
 - **Manual check on z77.ch** (owner): the label «Kurztext neben dem Betreff» and its help section; the gap above «Platzhalter»; the first tab «Inhalt» not cut off at the left in Schwarz-Weiss (the fill keeps its padding — cause found in the code, not seen in a browser: the demo installation has no module-newsletter).
 - **F-23** (low): a block declares the source / parameter it needs, the editor warns when it is added.
-- **Deferred by the owner (2026-12-06, «später»):** `Source\ChecksBasis` (a source's own refusal sentence for an Art, additive); the config switch `memberSource.basis` (`customer` for members who are customers).
+- **Deferred by the owner (2026-12-06, «später»), void since 2026-12-17:** `Source\ChecksBasis` (a source's own refusal sentence for an Art) and the config switch `memberSource.basis` — a source no longer proves an Art (ADR-063), and the source «Members» is gone; nothing to build unless a project asks.
 - **Later (not v1):** topics / lists for subscribers (Q6); public sign-up with double opt-in ; records for member accounts (Q9 of the marketing record: none for now); a consent history; `cards` block; stacking / three columns; bounce mailbox; outbox priority; name in `To:` (G7); a general header API; language variants; several sends of one newsletter; a column «Art» on the list.
 
 ## see also
@@ -297,4 +297,6 @@ job `newsletter` (every:1m) per sending newsletter:
 - [`css-backend.md`](css-backend.md) — the action cells of the two screens
 - [`../02-decisions/adr-062-newsletter-module.md`](../02-decisions/adr-062-newsletter-module.md) — every decision with its addenda (contract v1.1, the Art, the sources, «Spalten»)
 - [`../03-development/newsletter-bauplan.md`](../03-development/newsletter-bauplan.md) — stages 0–6 of the module, the consuming project's findings F-15…F-24
-- [`../03-development/newsletter-sources-bauplan.md`](../03-development/newsletter-sources-bauplan.md) — the Art, the sources «Kontakte» / «Members», «Spalten»; owner decisions Q1–Q8
+- [`../03-development/newsletter-sources-bauplan.md`](../03-development/newsletter-sources-bauplan.md) — the Art, the sources «Kontakte» / «Members» (both removed by ADR-063), «Spalten»; owner decisions Q1–Q8
+- [`../02-decisions/adr-063-marketing-record.md`](../02-decisions/adr-063-marketing-record.md) — the marketing record: the gate, two Arten, the one list, the page `/mail-einstellungen/<token>`, the contact section; the table of what of ADR-062 it supersedes
+- [`../03-development/marketing-record-bauplan.md`](../03-development/marketing-record-bauplan.md) — its eight stages with what was settled while building, the questions Q1–Q11 and the contract change v1.1 → v1.2
