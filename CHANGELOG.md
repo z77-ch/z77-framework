@@ -19,6 +19,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
   filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
   `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.
+- **module-newsletter — public sign-up, stage 1: the data model (ADR-064).** Two new tables, `signup_request` (one row per sign-up
+  request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
+  their entities in the new namespace `SignUp\`. Storage only — nothing reads or writes them yet. **Upgrade:** `vendor/bin/z77-db migrate`
+  (`Version20261218120000`, two new tables, expand-only).
 
 ### Changed
 

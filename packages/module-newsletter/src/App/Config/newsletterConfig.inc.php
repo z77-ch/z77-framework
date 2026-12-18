@@ -17,6 +17,8 @@ use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Marketing\ContactAddresses;
+use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
+use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
 use Z77\Module\Newsletter\Source\SubscriberSource;
 
 /**
@@ -62,6 +64,10 @@ return [
         NewsletterSuppression::class,
         NewsletterSubscriberDate::class,
         NewsletterSubscriberInterest::class,
+        // The public sign-up (ADR-064, newsletter-sign-up-bauplan.md stage 1): its requests and the
+        // confirmation mails counted per address. Storage only until stage 3.
+        SignUpRequest::class,
+        SignUpMail::class,
     ],
 
     // Seam 1 — recipient sources, key => class. The one built-in: the marketing records (ADR-063

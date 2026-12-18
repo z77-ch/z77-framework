@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
-day (§2). Nothing is built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+day (§2). Stage 1 built 2026-12-18 (data model and migration, §6); stages 2–8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -463,6 +463,32 @@ the harness contract of testing.md, its own schema and temp installation; the re
 | 8 | Docs and release | all; the lawyer before the first real use |
 
 ### Stage 1 — data model and migration
+
+**Built 2026-12-18** — group `mail` green (module-newsletter-signup 34/0, module-newsletter 470/0,
+module-newsletter-subscribers 121/0). `Version20261218120000` (schema only, two tables). Harness
+`tests/module-newsletter-signup.php` sections E and A; `tests/module-newsletter.php` R2 lists the two new
+entities. Points settled while building:
+
+- The entities `SignUp\Entities\SignUpRequest` and `SignUp\Entities\SignUpMail` have a constructor and
+  getters only — no setters: the ORM writes a row once, at the insert; every later change (click, release,
+  result, repeat, emptying the payload) is a conditional statement of the repository (stages 3–5).
+- The two repositories (`SignUp\Repositories\SignUpRequestRepository`, `SignUpMailRepository`) ship
+  EMPTY: the plan's «with the conditional statements stages 3–5 need (written there)» is read as «written
+  in those stages». They exist now so that the convention resolves them.
+- The constructor of a request checks only what the columns hold — a key of 1 to 32 characters, an address
+  of 1 to 254 after trim and lower-case, a language of at most 5, hash and secret as 64 lower-case hex, an
+  expiry after the submit. Whether the key is REGISTERED (decision 15) and the key's kebab shape are the
+  registry's and `request()`'s (stages 2–3): `NewsletterLinks::NAME_PATTERN` is the newsletter's, and
+  `SignUp\` uses nothing of the newsletter (S2).
+- The payload is stored as `json_encode()` of the field values (unicode and slashes unescaped); the
+  CANONICAL form that `payload_hash` is built from is stage 3's. `getPayload()` reads '' as `[]`.
+- No database defaults on the columns: the tables are new, nothing of the running release inserts into
+  them. A later column comes with a default (expand-only).
+- `signup_mail` has only the plan's index `(email, handover_key, queued_at)`; deleting a request's mail
+  rows (stages 5 and 7) filters by `request_id` without an index — add one there if it is measured slow
+  (expand-only).
+- The harness creates the database with `utf8mb4_general_ci`, so that A5 proves the tables name their own
+  collation.
 
 Storage only; nothing reads or writes it yet.
 
