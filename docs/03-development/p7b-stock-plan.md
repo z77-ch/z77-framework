@@ -368,6 +368,28 @@ at stage 1.
 
 ## 8. Screens — items, boards owed
 
+**Board answers (owner 2026-12-18)** — the eleven questions on the boards LagerBestand, LagerBewegungen, LagerInventur,
+LagerArtikel, LagerAuftrag (drawn 2026-12-18, not on the canvas yet), each the drawn option:
+1. Bestand: the row's leading cell is a ⋮ (Bewegungen · Artikel öffnen · Wareneingang … · Korrektur …).
+2. «Bestand per Stichtag» also shows Einstandswert, Wert per line and the total.
+3. The lock of an order movement opens the order (module-order registers the resolver).
+4. The action cell of Bewegungen is the same as in Bestand.
+5. No Einstandswert in the goods receipt — only in the article.
+6. Soll and Differenz are shown in the count window; the printed count list has no Soll.
+7. Uncounted articles are on the valued list with the stock at the count time, marked.
+8. **Answered 2026-12-18 (owner):** the booked stocktake is FROZEN — its lines keep quantity, expected quantity and
+   the cost price of the closing day, so its valued list never changes; the dated balance list (B7) is computed on every
+   call with today's cost price and is a working tool, not the year-end list. «Booking» writes quantity differences into
+   the STOCK journal only; the fiduciary posts the change of inventory by hand (decision 18). The owner's way of working,
+   which the design must carry: a rolling count over the year (manual corrections or a stocktake of one product group);
+   in January a stocktake «all» with the count time 31.12. in the PAST, only the corrections entered, closed = frozen.
+   **A later correction** (bottles forgotten) is a NEW stocktake with the same count time; when two booked stocktakes
+   have the same count time, the older one is shown «ersetzt durch Inventur <n>» — readable, no longer valid; the
+   fiduciary gets the newest. A booked stocktake is never reopened. The button is «Inventur abschliessen» (owner: «abschliessen oder einfrieren»; «abschliessen» matches the tab «Abgeschlossen»), never «buchen»
+9. «Führt Bestand» moves into the new section «Lager» of the article window.
+10. The cost price is one value, no history.
+11. The «verfügbar» hint shows only when the quantity exceeds it.
+
 Every screen follows [`backend-screen.md`](../01-handbook/backend-screen.md); each gets a board on
 the developer canvas BEFORE it is built, checked item by item against the checklist and against
 the existing board of the same kind (the order list for a list, the order window for a window).

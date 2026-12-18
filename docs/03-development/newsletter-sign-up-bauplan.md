@@ -3,7 +3,7 @@
 **Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
 day (§2). Nothing is built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
-§0 Q4 is open and blocks stage 6 only. Before stages 4, 5 and 6: their boards (§5).
+§0 Q4 is answered (b, 2026-12-18). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
 [`security.md`](../topics/security.md). Model: [`marketing-record-bauplan.md`](marketing-record-bauplan.md).
@@ -40,7 +40,7 @@ consequence he may not have seen, it is asked here and not decided.
   another role changes its config. No
   `releaseRole()` on the interface. Consequence: the role is per action, the same for every hand-over of
   an installation (S11).
-- **Q4 — how does the default form wear the website's skeleton? (open, new 2026-12-18) — blocks stage
+- **Q4 — answered 2026-12-18 (owner): (b), «if it does not get too complicated» — the build of stage 6a states its size first; if it grows beyond a small kernel addition, back to the owner.** **How does the default form wear the website's skeleton? (new 2026-12-18) — blocks stage
   6.** Verified in the code: no package outside module-frontend renders in the website's skeleton today.
   The layout follows the MODULE OF THE REQUEST — `LayoutManager` takes its namespace from the routed module
   (`packages/kernel/core/src/Services/LayoutManager.php:77`) and reads that module's `Ui/Config/layoutConfig`
