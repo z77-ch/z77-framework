@@ -33,6 +33,10 @@
  *     the journal after create, Termin, a quantity edit, the delivery note (and its reprint), a
  *     quantity raised / lowered in Geliefert (refused without a reason, nothing saved), a return
  *     line, «Erledigt», back to Termin with a reason, «Löschen …»; an exempt order books nothing.
+ *     M73–M81 the GO-LIVE (P7b stage 4): orders that stood in Termin / Geliefert while the journal was
+ *     empty are brought in by `OrderService::resyncStock()` — what counts as missing, one order
+ *     locked by somebody else, the repeat, a reversal that needs a reason, the time limit, the window's
+ *     actions, and the duration per order (`Z77_TEST_RESYNC_ORDERS=<n>` for a larger run).
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -2033,6 +2037,179 @@ $sAd   = $real->update((int) $sAd->getId(), $sAd->getVersion(), new $D($contactI
 $sAd   = $real->changeStatus((int) $sAd->getId(), $sAd->getVersion(), 'delivered');
 check('M72 an exempt order (`adoptClosed()`) books NOTHING in the journal — adopted, back to Termin, edited, on to Geliefert',
     $sAd->isStockExempt() && $sAd->getStatusCode() === 'delivered' && $sRows((int) $sAd->getId()) === 0 && $sOnHand($variantId) === $sOnHandBefore);
+
+// ── M73–M81: go-live — «Lager in Betrieb nehmen» (P7b stage 4) ──────────────
+echo "M. … go-live: the orders from before the journal (P7b stage 4)\n";
+// Two fresh orders with a return line / in Geliefert, then the journal EMPTIED: every order this
+// harness wrote now stands as on an installation that has just updated.
+$gA = $real->create(new $D($contactId, '2026-12-19', 'Altbestand Termin', lines: [$L::article($variantId, '6'), $L::article($degId, '1'), $L::article($variantId, '-1', 'Rücknahme')]));
+$gA = $real->changeStatus((int) $gA->getId(), $gA->getVersion(), 'scheduled');
+$gB = $real->create(new $D($contactId, '2026-12-19', 'Altbestand Geliefert', lines: [$L::article($variantId, '3')]));
+$gB = $real->changeStatus((int) $gB->getId(), $gB->getVersion(), 'scheduled');
+$gB = $real->printDeliveryNote((int) $gB->getId(), $gB->getVersion());
+$gC = $real->create(new $D($contactId, '2026-12-19', 'Altbestand erledigt', lines: [$L::article($variantId, '9')]));
+$gC = $real->changeStatus((int) $gC->getId(), $gC->getVersion(), 'done');
+$gD = $real->create(new $D($contactId, '2026-12-19', 'Altbestand gelöscht', lines: [$L::article($variantId, '9')]));
+$gD = $real->changeStatus((int) $gD->getId(), $gD->getVersion(), 'scheduled');
+$gD = $real->delete((int) $gD->getId(), $gD->getVersion(), 'Harness');
+[$gAId, $gBId, $gCId, $gDId] = array_map(static fn($o): int => (int) $o->getId(), [$gA, $gB, $gC, $gD]);
+$db->executeStatement('DELETE FROM stock_movement');
+$gPhase = [];   // status code → phase, from the master data
+foreach ($real->statuses()->all() as $gStatus) { $gPhase[$gStatus->getCode()] = $gStatus->getPhase(); }
+// The expectation from plain SQL: open orders that move stock, with a line whose target is not zero (a return in Termin reserves nothing).
+$gExpected = static function () use ($db, $gPhase): array {
+    $ids = [];
+    foreach ($db->fetchAllAssociative('SELECT o.id, o.status_code, l.type, l.quantity FROM sales_order o JOIN sales_order_line l ON l.order_id = o.id WHERE l.variant_id IS NOT NULL AND o.deleted_at IS NULL AND o.stock_exempt = 0 ORDER BY o.id') as $r) {
+        $q = $r['type'] === 'lump-sum' ? 1.0 : (float) $r['quantity'];
+        if (($gPhase[$r['status_code']] === OrderPhase::Confirmed && $q > 0) || ($gPhase[$r['status_code']] === OrderPhase::Delivered && $q != 0.0)) {
+            $ids[(int) $r['id']] = $gPhase[$r['status_code']]->label();
+        }
+    }
+
+    return $ids;
+};
+$gOpen    = $gExpected();
+$gSources = \Z77\Module\Article\Stock\StockSources::fromModules(\Z77\Core\DI::getModuleManager());
+$gLive    = new \Z77\Module\Article\Stock\StockGoLive($em, $gSources);
+$gGroups  = $gLive->pending();
+$gCounts  = array_count_values($gOpen);
+check('M73 module-order is registered under `stockSources`; with an EMPTY journal the step counts exactly the orders in Termin and Geliefert that hold stock — not the closed, deleted or exempt one —, in words «n Aufträge in Termin, m in Geliefert»',
+    array_keys($gSources) === ['order'] && isset($gOpen[$gAId], $gOpen[$gBId]) && !isset($gOpen[$gCId]) && !isset($gOpen[$gDId]) && !isset($gOpen[(int) $sAd->getId()])
+    && array_map(static fn($g) => [$g->group, $g->count, $g->reserves], $gGroups) === [['Termin', $gCounts['Termin'], true], ['Geliefert', $gCounts['Geliefert'], false]]
+    && \Z77\Module\Article\Stock\StockPendingGroup::line($gGroups) === $gCounts['Termin'] . ' Aufträge in Termin, ' . $gCounts['Geliefert'] . ' in Geliefert',
+    json_encode([$gCounts, array_map(static fn($g) => $g->text(), $gGroups)], JSON_UNESCAPED_UNICODE));
+
+// The host double of the stock screen (the trait's two actions); the run books as the logged-in user.
+\Z77\Core\DI::getInstance()->set('AuthService', fn() => new class {
+    public function getCurrentUser(): object { return new class { public function getUserName(): string { return 'lagerchef'; } }; }
+}, true);
+$gHost = static fn() => new class {
+    use \Z77\Module\Article\Ui\StockControllerTrait { confirmGoLiveAction as public; goLiveAction as public; }
+    public array $context = [];
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public ?string $redirectedTo = null;
+    public function __construct()
+    {
+        $this->help = new \Z77\Core\Services\HelpService();
+        $this->layoutManager = new class {
+            public array $main = [];
+            public function removeSection(string $s): void { $this->main = []; }
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->main[] = $path . '/' . $name; }
+        };
+        $this->messageService = new class {
+            public array $flashes = [];
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+            public function pushFlash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+        };
+    }
+    protected function em() { return \Z77\Core\DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { return (new \Z77\Core\Http\Response\FetchResponse())->setStatus('error'); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+};
+$gTpl = new class($root . '/packages') {
+    public function __construct(private string $pkg) {}
+    public function partial(string $path, array $context = [], ?string $ns = null): string
+    {
+        $dir = $this->pkg . ($ns === 'Z77\\Shared' ? '/kernel/shared' : '/module-article') . '/res/view/templates/';
+        return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
+    }
+};
+$gCommands = static fn(object $r): array => (new \ReflectionProperty($r, 'commands'))->getValue($r);
+$gHeldAll  = static fn(): int => (int) $db->fetchOne("SELECT COUNT(DISTINCT source_ref) FROM stock_movement WHERE source_type = 'order'");
+
+$mlUseRequest(['_origin' => 'region:stock-list']);
+$host = $gHost();
+$host->confirmGoLiveAction();
+$gConfirm = $gTpl->partial($host->layoutManager->main[0], $host->context);
+check('M74 the confirmation is the shared window (partials/postConfirm): what is reserved, what is taken, the green button «Lager in Betrieb nehmen», the POST to /go-live with the origin; looking books nothing',
+    $host->layoutManager->main === ['Backend/StockController/confirmGoLive'] && str_contains($gConfirm, 'data-window="stock-go-live"') && str_contains($gConfirm, 'action="/backend/order/stock/go-live"')
+    && str_contains($gConfirm, 'Wird reserviert') && str_contains($gConfirm, $gCounts['Termin'] . ' Aufträge in Termin') && str_contains($gConfirm, 'Wird abgebucht') && str_contains($gConfirm, $gCounts['Geliefert'] . ' Auftr')
+    && preg_match('#be-btn--confirm"[^>]*>Lager in Betrieb nehmen</button>#', $gConfirm) === 1 && str_contains($gConfirm, 'name="_origin" value="region:stock-list"') && $gHeldAll() === 0, strip_tags($gConfirm));
+
+// Somebody else holds ONE order (a second connection); the run passes it by at once and names it.
+$gVersions = $db->fetchAllKeyValue('SELECT id, version FROM sales_order');
+$gLog      = $count('sales_order_status_change');
+$gOther    = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_mysql', 'dbname' => $dbName, 'host' => $credentials['host'], 'user' => $credentials['user'], 'password' => $credentials['password']]);
+$gOther->beginTransaction();
+$gOther->fetchOne('SELECT version FROM sales_order WHERE id = ? FOR UPDATE', [$gAId]);
+$mlUseRequest([], ['_origin' => 'region:stock-list']);
+$host   = $gHost();
+$gStart = microtime(true);
+$gAnswer = $host->goLiveAction();
+$gTook   = microtime(true) - $gStart;
+$gOther->rollBack();
+$gResult = $gTpl->partial($host->layoutManager->main[0] ?? 'Backend/StockController/goLiveResult', $host->context);
+check('M75 ONE order held by somebody else does not stop the run and is not waited for: every other order is in the journal; the window shows how many, the order with its number as a link to its window and why, and «Nochmals versuchen»; the list behind reloads',
+    $gAnswer instanceof \Z77\Core\Http\Response\HtmlResponse && $host->layoutManager->main === ['Backend/StockController/goLiveResult'] && $gTook < 15.0
+    && $host->context['result']['taken'] === count($gOpen) - 1 && $host->context['result']['left'] === 0 && $gHeldAll() === count($gOpen) - 1 && $sRows($gAId) === 0
+    && str_contains($gResult, (count($gOpen) - 1) . ' Aufträge übernommen.') && str_contains($gResult, 'data-window-open="/backend/order/order/edit?id=' . $gAId . '">Auftrag ' . $gA->documentNumber() . '</a> — wird gerade von jemand anderem bearbeitet')
+    && str_contains($gResult, '>Nochmals versuchen</button>') && $gCommands($gAnswer) === [['action' => 'refresh-region', 'name' => 'stock-list']],
+    json_encode([$host->context['result'] ?? null, $gTook, $gHeldAll(), $gCommands($gAnswer)], JSON_UNESCAPED_UNICODE));
+check('M76 what a run books: the targets of the phase (Geliefert: consumed 3), trigger `resync`, the logged-in user, no reason; the ORDERS are untouched — every version and the status log as before; closed, deleted and exempt orders hold nothing; the step still counts the one left',
+    $sHeld($gBId) === [[(int) $gB->getLines()[0]->getId(), $variantId, '0.000', '3.000']] && $sLast($gBId) === ['trigger_text' => 'resync', 'reason' => null, 'actor' => 'lagerchef', 'kind' => 'source', 'place_code' => 'main']
+    && $db->fetchAllKeyValue('SELECT id, version FROM sales_order') === $gVersions && $count('sales_order_status_change') === $gLog
+    && $sRows($gCId) === 0 && $sRows($gDId) === 0 && $sRows((int) $sAd->getId()) === 0
+    && \Z77\Module\Article\Stock\StockPendingGroup::line((new \Z77\Module\Article\Stock\StockGoLive($em, $gSources))->pending()) === '1 Auftrag in Termin',
+    json_encode([$sHeld($gBId), $sLast($gBId)]));
+
+$host    = $gHost();
+$gAnswer = $host->goLiveAction();
+$gRowsA  = $count('stock_movement');
+check('M77 the repeat takes only what was missing (the return line in Termin reserves nothing — Q4): flash «Lager in Betrieb genommen — 1 Auftrag übernommen.», the window closes, the list reloads, NOTHING is pending any more; `resyncStock()` over every order again books nothing',
+    $sHeld($gAId) === [[(int) $gA->getLines()[0]->getId(), $variantId, '6.000', '0.000'], [(int) $gA->getLines()[1]->getId(), $degId, '1.000', '0.000']]
+    && $host->messageService->flashes === [['success', 'Lager in Betrieb genommen — 1 Auftrag übernommen.']] && $gCommands($gAnswer) === [['action' => 'close-window'], ['action' => 'refresh-region', 'name' => 'stock-list']]
+    && $gLive->pending() === [] && ($gAgain = (new \Z77\Module\Order\Services\OrderService($em, 'harness'))->resyncStock())->movements === 0 && $gAgain->isComplete() && $gAgain->taken >= count($gOpen) && $count('stock_movement') === $gRowsA,
+    json_encode([$sHeld($gAId), $host->messageService->flashes, $gCommands($gAnswer)], JSON_UNESCAPED_UNICODE));
+$gStep = static fn(array $groups): string => $gTpl->partial('Backend/StockController/_goLiveStep', ['groups' => $groups, 'region' => 'stock-list', 'actionBase' => '/backend/order/stock']);
+check('M78 the bar above the list: «Lager noch nicht in Betrieb · 1 Auftrag in Termin» with the green «Lager in Betrieb nehmen …» opening the window — and nothing at all once nothing is missing',
+    str_contains($gStep([new \Z77\Module\Article\Stock\StockPendingGroup('order', 'Termin', 'Auftrag', 1, true)]), '<strong>Lager noch nicht in Betrieb</strong> · 1 Auftrag in Termin</span>')
+    && str_contains($gStep([new \Z77\Module\Article\Stock\StockPendingGroup('order', 'Termin', 'Auftrag', 1, true)]), 'data-window-open="/backend/order/stock/confirm-go-live" data-origin="region:stock-list">Lager in Betrieb nehmen …</a>')
+    && trim($gStep($gLive->pending())) === '');
+
+// Consumed stock would come back: the order stands in Termin again without a write of its own (its STATUS
+// was moved to another phase in the master data — here by SQL). The run does not decide that.
+$db->executeStatement("UPDATE sales_order SET status_code = 'scheduled' WHERE id = ?", [$gBId]);
+$gBack = $gLive->run('lagerchef')['order'] ?? null;
+$gBo   = $em->getRepository(SalesOrder::class)->withLines($gBId);
+$real->update($gBId, $sVersion($gBId), new $D($contactId, '2026-12-19', 'Altbestand Geliefert', lines: [$L::article($variantId, '3', id: (int) $gBo->getLines()[0]->getId())]), new StockConfirmation('Nie ausgeliefert'));
+check('M79 an order whose consumed goods would come back is NOT booked by the run (a reason is the user\'s): named with what to do; opened and saved with the reason it is in step, and nothing is pending',
+    $gBack !== null && $gBack->taken === 0 && $gBack->failures === [['ref' => (string) $gBId, 'message' => 'bereits abgebuchte Ware käme ins Lager zurück — den Auftrag öffnen, speichern und den Grund angeben.']]
+    && $sHeld($gBId) === [[(int) $gBo->getLines()[0]->getId(), $variantId, '3.000', '0.000']] && $gLive->pending() === [],
+    json_encode([$gBack, $sHeld($gBId)], JSON_UNESCAPED_UNICODE));
+check('M80 not inside another unit of work — each order is its own (\LogicException)',
+    $refusedBy(fn() => $em->getTransaction(SalesOrder::class)->run(fn() => $real->resyncStock([$gAId]))) === \LogicException::class);
+
+// The duration: copies of order A (three article lines) written by SQL, unknown to the journal.
+$gMany  = max(60, (int) (getenv('Z77_TEST_RESYNC_ORDERS') ?: 300));
+$gCols  = static fn(string $table): array => $db->fetchFirstColumn('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME <> ? ORDER BY ORDINAL_POSITION', [$dbName, $table, 'id']);
+$gDigit = '(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
+$gOc    = $gCols('sales_order');
+$db->executeStatement('INSERT INTO sales_order (`' . implode('`, `', $gOc) . '`) SELECT ' . implode(', ', array_map(static fn(string $c): string => match ($c) { 'number' => '900000 + n.k', 'subject' => "'Messauftrag'", default => "o.`{$c}`" }, $gOc))
+    . " FROM sales_order o JOIN (SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS k FROM {$gDigit} a, {$gDigit} b, {$gDigit} c, {$gDigit} e) n WHERE o.id = ? AND n.k < {$gMany}", [$gAId]);
+$gLc = $gCols('sales_order_line');
+$db->executeStatement('INSERT INTO sales_order_line (`' . implode('`, `', $gLc) . '`) SELECT ' . implode(', ', array_map(static fn(string $c): string => $c === 'order_id' ? 'o.id' : "l.`{$c}`", $gLc))
+    . " FROM sales_order_line l JOIN sales_order o ON o.subject = 'Messauftrag' WHERE l.order_id = ?", [$gAId]);
+$gT     = hrtime(true);
+$gPend  = $gLive->pending();
+$gPendMs = (hrtime(true) - $gT) / 1e6;
+$gPart  = (new \Z77\Module\Order\Services\OrderService($em, 'harness'))->resyncStock($em->getRepository(SalesOrder::class)->stockIds(['scheduled']), (static function () { $n = 0; return static function () use (&$n): bool { return $n++ < 50; }; })());
+$gLeft  = \Z77\Module\Article\Stock\StockPendingGroup::line($gLive->pending());
+$gT     = hrtime(true);
+$gPeak  = memory_get_usage();
+$gFull  = $gLive->run('lagerchef', 3600.0)['order'];
+$gRunMs = (hrtime(true) - $gT) / 1e6;
+$gT     = hrtime(true);
+$gNone  = $gLive->pending();
+$gNoneMs = (hrtime(true) - $gT) / 1e6;
+printf("  …  %d orders missing: counting %.0f ms · run %.1f s for %d orders = %.1f ms per order, +%.1f MB · counting when done %.0f ms\n", $gMany, $gPendMs, $gRunMs / 1000, $gFull->taken, $gRunMs / max(1, $gFull->taken), (memory_get_usage() - $gPeak) / 1048576, $gNoneMs);
+check('M81 a run stops when its time is up and the next one goes on with the rest — nothing lost, nothing twice (2 movements per order); an order takes below 100 ms',
+    $gPend[0]->count === $gMany && $gPart->left > 0 && !$gPart->isComplete() && $gPart->taken === 50 && str_contains($gLeft, 'in Termin') && $gFull->isComplete() && $gNone === []
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement m JOIN sales_order o ON m.source_ref = CAST(o.id AS CHAR) WHERE o.subject = 'Messauftrag'") === 2 * $gMany
+    && $gRunMs / max(1, $gFull->taken) < 100, json_encode([$gPend, $gPart, $gLeft, $gFull]));
 
 $db->executeStatement('DELETE FROM mandator');
 

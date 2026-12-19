@@ -59,6 +59,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
   column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
   `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
+- **module-article, module-order — «Lager in Betrieb nehmen» (P7b stage 4).** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …»
+  while orders in Termin or Geliefert are missing in the stock journal (after the update: the orders from before it). The button opens a
+  last look, then reserves the Termin orders and consumes the Geliefert ones; the orders themselves are not changed. An order that cannot
+  be taken is named with its reason, the others are in; repeating never books twice; a new installation never sees the step. No
+  migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
+  `stockSources` (else the bar never appears and the old orders stay out of the stock).
 
 ### Changed
 

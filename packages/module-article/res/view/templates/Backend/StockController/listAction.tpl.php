@@ -15,6 +15,7 @@
  * @var \Z77\Shared\Listing\ListState $state
  * @var \Z77\Shared\Paging\Paging $paging
  * @var string $actionBase
+ * @var list<\Z77\Module\Article\Stock\StockPendingGroup> $goLive  the step «Lager in Betrieb nehmen» — empty = done (stage 4)
  */
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\StockLayout::BASE;
 $listUrl    = $actionBase . '/list';
@@ -22,6 +23,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
 ?>
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
+        <?= $this->partial('Backend/StockController/_goLiveStep', ['groups' => $goLive ?? [], 'region' => $definition->region(), 'actionBase' => $actionBase], 'Z77\\Module\\Article') ?>
         <div class="be-list__section-header">
             <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>

@@ -42,25 +42,26 @@ final class OrderStockTargets
             if ($line->getId() === null || $line->getVariant()?->getId() === null) {
                 throw new \LogicException('An article line reaches the stock seam with its id and its variant id — flush first');
             }
-            $quantity = self::quantityOf($line);
-            $targets[] = new StockLineTarget(
-                (string) $line->getId(),
-                (int) $line->getVariant()->getId(),
-                $phase->reservesStock() ? $quantity : StockLineTarget::ZERO,
-                $phase->consumesStock() ? $quantity : StockLineTarget::ZERO,
-            );
+            $targets[] = self::target((int) $line->getId(), (int) $line->getVariant()->getId(), $line->type(), $line->getQuantity(), $phase);
         }
 
         return $targets;
     }
 
-    /** The line's quantity in stock terms — a lump-sum article line counts as one unit. */
-    public static function quantityOf(SalesOrderLine $line): string
+    /**
+     * The target of ONE article line from its stored values — the rule {@see of()} applies, for a
+     * reader that has the rows and not the entities ({@see OrderStockSource::documents()}).
+     */
+    public static function target(int $lineId, int $variantId, LineType $type, ?string $quantity, OrderPhase $phase): StockLineTarget
     {
-        if ($line->type() === LineType::LumpSum) {
-            return '1.000';
-        }
+        // A lump-sum article line counts as one unit.
+        $quantity = $type === LineType::LumpSum ? '1.000' : StockLineTarget::quantity((string) $quantity);
 
-        return StockLineTarget::quantity((string) $line->getQuantity());
+        return new StockLineTarget(
+            (string) $lineId,
+            $variantId,
+            $phase->reservesStock() ? $quantity : StockLineTarget::ZERO,
+            $phase->consumesStock() ? $quantity : StockLineTarget::ZERO,
+        );
     }
 }

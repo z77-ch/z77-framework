@@ -70,9 +70,10 @@ Both screens and both windows carry German help (`res/view/templates/Backend/*/*
 
 - **Stock — screens and figures** (P7b, `docs/03-development/p7b-stock-plan.md`). Built (stage 1):
   the journal `stock_movement` behind `StockLedgers::default()` (`JournalStockLedger`) — every
-  order write books its reservation and consumption, a reversal asks for a reason. Not built yet:
-  stock levels on screen, goods receipt and corrections, the stocktake, the go-live step «Lager in
-  Betrieb nehmen». «führt Bestand» is stored but decides nothing visible yet, and the list's
+  order write books its reservation and consumption, a reversal asks for a reason — and the go-live
+  step «Lager in Betrieb nehmen» on Lager › Bestand (stage 4: brings the open orders from before
+  the journal in; registry `stockSources`). Not built yet:
+  goods receipt and corrections, the stocktake. «führt Bestand» is stored but decides nothing visible yet, and the list's
   «Bestand» column only says ja / nein. The help says «Lager: noch nicht verfügbar — folgt».
 - Variants with options (vintage, size), shop categories (an article in several categories),
   per-customer prices, article numbers from a number range, reordering sibling groups.

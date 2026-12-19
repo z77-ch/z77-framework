@@ -91,6 +91,16 @@ enum OrderPhase: string
         return $this === self::Delivered || $this === self::Closed;
     }
 
+    /**
+     * The order holds stock and is still OPEN (Termin, Geliefert) — what «Lager in Betrieb nehmen» brings
+     * into the stock journal (P7b stage 4, p7b-stock-plan.md §6.5). A closed order is not: its goods
+     * were gone before the opening stocktake, which counts what is there.
+     */
+    public function holdsOpenStock(): bool
+    {
+        return ($this->reservesStock() || $this->consumesStock()) && !$this->isLocked();
+    }
+
     /** The order is still a quote — the PDF says «Offerte», the order confirmation moves it on. */
     public function isQuote(): bool
     {

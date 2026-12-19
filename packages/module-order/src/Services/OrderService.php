@@ -6,9 +6,12 @@ use Z77\Module\Article\Entities\Price;
 use Z77\Module\Article\Entities\Variant;
 use Z77\Module\Article\Repositories\PriceRepository;
 use Z77\Module\Article\Stock\StockConfirmation;
+use Z77\Module\Article\Stock\StockGoLive;
 use Z77\Module\Article\Stock\StockLedger;
 use Z77\Module\Article\Stock\StockLedgers;
+use Z77\Module\Article\Stock\StockReasonRequiredException;
 use Z77\Module\Article\Stock\StockRequest;
+use Z77\Module\Article\Stock\StockResyncResult;
 use Z77\Module\Contact\Entities\Address;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Validators\AddressValidator;
@@ -23,6 +26,7 @@ use Z77\Module\Debtor\Services\DebtorCurrency;
 use Z77\Module\Debtor\Services\DebtorException;
 use Z77\Module\Debtor\Services\DebtorProfileService;
 use Z77\Module\Debtor\Services\InvoicingService;
+use Z77\Module\Debtor\Services\LockConflict;
 use Z77\Module\Order\Entities\OrderPhase;
 use Z77\Module\Order\Entities\OrderStatus;
 use Z77\Module\Order\Entities\SalesOrder;
@@ -885,6 +889,86 @@ final class OrderService
         return null;
     }
 
+    // ── go-live of the stock journal ─────────────────────────────────────
+
+    /**
+     * Brings orders that stood in Termin or Geliefert before the stock journal existed INTO it (P7b
+     * stage 4, p7b-stock-plan.md §6.5 point 1 — the step «Lager in Betrieb nehmen», reached through
+     * `Stock\OrderStockSource`): per order the complete targets of its phase through the one
+     * {@see syncStock()}, trigger `resync`. The ORDER itself is not written — no version, no log row.
+     *
+     * Each order is its OWN unit of work: the row locked (not waited for — a row somebody is
+     * saving right now is a failure of this run, not its brake), read again and judged again under
+     * the lock (an order meanwhile closed, filed or deleted has booked itself and is passed over).
+     * Idempotent: an order the journal holds already books nothing. A failure rolls back that one
+     * order, is named in the result and the run goes on; a lost connection ends it.
+     *
+     * @param list<int>|null $ids   the orders; null = every one in Termin / Geliefert that is neither deleted nor `stock_exempt`
+     * @param (\Closure(): bool)|null $goOn asked before every order; false stops the run, the rest is counted as `left`
+     * @throws \LogicException inside an open unit of work
+     */
+    public function resyncStock(?array $ids = null, ?\Closure $goOn = null): StockResyncResult
+    {
+        $tx = $this->em->getTransaction(SalesOrder::class);
+        if ($tx->isOpen()) {
+            throw new \LogicException('resyncStock() writes each order in its own unit of work — not inside another one');
+        }
+        $statuses = $this->statuses();
+        $ids ??= $this->orders()->stockIds(array_values(array_map(
+            static fn(OrderStatus $s): string => $s->getCode(),
+            array_filter($statuses->all(), static fn(OrderStatus $s): bool => $s->getPhase()->holdsOpenStock())
+        )));
+        $taken     = 0;
+        $movements = 0;
+        $failures  = [];
+        $left      = 0;
+        foreach (array_values($ids) as $i => $id) {
+            if ($goOn !== null && !$goOn()) {
+                $left = count($ids) - $i;
+                break;
+            }
+            try {
+                $movements += $tx->run(function () use ($id, $statuses): int {
+                    if ($this->orders()->lockIds([$id], wait: false) === []) {
+                        return 0;
+                    }
+                    $order = $this->orders()->withLines($id);
+                    if ($order === null || $order->isDeleted()) {
+                        return 0;
+                    }
+                    $status = $this->statusOf($order, $statuses);
+
+                    return $status->getPhase()->holdsOpenStock() ? $this->syncStock($order, $status, StockGoLive::TRIGGER, null) : 0;
+                });
+                $taken++;
+            } catch (\Doctrine\DBAL\Exception\ConnectionException $e) {
+                throw $e;   // no database — nothing more to try
+            } catch (\Throwable $e) {
+                $failures[] = ['ref' => (string) $id, 'message' => self::resyncFailure($e, $id)];
+            }
+            $this->orders()->forgetLoaded();   // thousands of orders: no flush compares the ones before
+        }
+
+        return new StockResyncResult($taken, $movements, $failures, $left);
+    }
+
+    /** Why one order is not in the journal yet, and what the user does — a sentence for the result window. */
+    private static function resyncFailure(\Throwable $e, int $id): string
+    {
+        if (LockConflict::is($e)) {
+            return 'wird gerade von jemand anderem bearbeitet — nochmals versuchen.';
+        }
+        if ($e instanceof StockReasonRequiredException) {
+            return 'bereits abgebuchte Ware käme ins Lager zurück — den Auftrag öffnen, speichern und den Grund angeben.';
+        }
+        if ($e instanceof OrderException) {
+            return $e->getMessage();
+        }
+        error_log('order stock resync: order ' . $id . ': ' . get_class($e) . ': ' . $e->getMessage());
+
+        return 'unerwarteter Fehler — die Ursache steht im Fehlerprotokoll.';
+    }
+
     // ── the steps ────────────────────────────────────────────────────────
 
     /** Status + log row + stock — one transition inside the caller's unit of work. */
@@ -901,23 +985,26 @@ final class OrderService
      * THE stock call (plan §8.3) — the only one: the COMPLETE target state of the order in the
      * PHASE of $status (ADR-043 addendum 2026-10-15), in the caller's unit of work. Nothing for an
      * order flagged `stock_exempt` ({@see adoptClosed()}).
+     *
+     * @return int how many movements were booked
      */
-    private function syncStock(SalesOrder $order, OrderStatus $status, string $trigger, ?StockConfirmation $confirmation, ?OrderPhase $targets = null): void
+    private function syncStock(SalesOrder $order, OrderStatus $status, string $trigger, ?StockConfirmation $confirmation, ?OrderPhase $targets = null): int
     {
         // $targets: the phase whose targets apply instead of the status' — a deleted order's are those of
         // `cancelled` (nothing reserved, nothing consumed — ADR-054 decision 14).
         if ($order->isStockExempt()) {
-            return;   // an adopted legacy order never moves stock (ADR-043 addendum 2026-12-04) — on no write
+            return 0;   // an adopted legacy order never moves stock (ADR-043 addendum 2026-12-04) — on no write
         }
         $this->stock ??= StockLedgers::default($this->em, $this->actor);
-        $this->stock->bringTo(new StockRequest(
+
+        return $this->stock->bringTo(new StockRequest(
             'order',
             (string) $order->getId(),
             $trigger,
             $this->actor,
             OrderStockTargets::of($order->getLines(), $targets ?? $status->getPhase()),
             $confirmation,
-        ));
+        ))->movements;
     }
 
     /** D11: the totals from debtor's preview — the one computation; null when it refuses. */

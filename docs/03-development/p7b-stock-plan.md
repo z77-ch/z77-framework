@@ -6,7 +6,8 @@ against the recommendation); the answers are recorded in the
 and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the journal ledger —
 §12 «Settled while building»); **stage 2 built 2026-12-18** (figures, cost price, Lager › Bestand /
 Bewegungen, the article list and window, the measurement — branch `stock-stage-2`, not merged; its
-readings in §12 «Settled while building», for the owner's look); stages 3–7 not built. Triage
+readings in §12 «Settled while building», for the owner's look); **stage 4 built 2026-12-19**
+(go-live — branch `stock-4`); stages 3 and 5–7 not built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -611,6 +612,37 @@ owner confirms or corrects them at his look (none changes what is booked):
 12. **K40** (stage 1's «no stock code reads «führt Bestand»») is narrowed to the write path: the
     repository's two screen queries filter by the flag (what is SHOWN, Q3); `heldBy()`, `sumsOf()`
     and `onHandAt()` still never read it.
+
+**Stage 4 (2026-12-19)** — the registry `stockSources` (`StockSource`, `StockSources`,
+`StockSourceDocument`, `StockResyncResult`), `StockGoLive` / `StockPendingGroup`,
+`StockMovementRepository::heldByEach()`, `Ui\StockGoLiveTrait` with three templates; module-order's
+`OrderStockSource`, `OrderService::resyncStock()`, `OrderPhase::holdsOpenStock()`. No migration, no
+setting. Harness `tests/module-article.php` S10a, `tests/module-article-stock.php` G1–G6,
+`tests/module-order.php` M73–M81. Settled while building (details: `article.md` `## stock go-live`):
+
+1. **«Done» is derived, not stored**: the step stands while the journal misses the target of an order
+   in Termin or Geliefert. A new installation never sees it; a failed order keeps it with the
+   remaining count. It also returns when a status is moved to another phase in the master data —
+   the effect is right (those orders are out of step), the words «noch nicht in Betrieb» are not
+   quite: a question for the owner.
+2. **The confirmation is a window** (`partials/postConfirm`, the rule for a batch after a last look),
+   not a modal question: its result links orders, which open as windows. The partial got an
+   optional `backLabel` (default «Zum Journal»).
+3. **One failure does not stop the run.** A locked order is passed by without waiting; an order whose
+   consumed goods would come back is named («den Auftrag öffnen, speichern und den Grund angeben»)
+   — the run has no reason to give. Repeat = the same button.
+4. **Web request, not a job**: 4.7 ms per order measured, 5000 orders 23 s. A run starts no new order
+   after 20 s; «Weiter» takes the rest. No cron entry is needed for a one-time step.
+5. **The orders are not written** — no version, no row in «Verlauf». The movements carry trigger
+   `resync`, the user who clicked and the time of the run.
+6. **Service lines count**: an order with only service lines is missing in the journal too (Q3 — every
+   article line is journalled) and is part of the figures in the bar.
+7. **Closed orders are not taken** (§6.5, §11 name Termin and Geliefert). One that is written later
+   books its consumption then — a question for the owner.
+8. **Left to stage 5**: the board's box «Inventur — Anfangsinventur noch nicht gebucht →» that
+   follows the step (it needs the stocktake table), and the order of the steps: the count time of
+   the opening stocktake must lie AFTER the go-live, else delivered orders are deducted twice.
+   Stages 3 and 5 can ask `StockGoLive::pending()`; nothing enforces it yet.
 
 ---
 

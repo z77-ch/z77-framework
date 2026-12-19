@@ -84,9 +84,9 @@ Kunden erfassen») feed the backend assistant (ADR-055).
 
 - **Stock screens** (plan P7b) — since stage 1 every order write books into module-article's
   stock journal (Termin reserves, Geliefert / Abgeschlossen consume) and bringing consumed stock
-  back asks for a «Grund der Rückbuchung». Not built yet: stock figures on any screen, the go-live
-  step «Lager in Betrieb nehmen» for orders that stood in Termin / Geliefert before the update, the
-  stocktake warning, the «verfügbar» hint. The help says «Lager: noch nicht verfügbar — folgt».
+  back asks for a «Grund der Rückbuchung». Orders that stood in Termin / Geliefert before
+  the update come in with «Lager in Betrieb nehmen» (Lager › Bestand, `OrderService::resyncStock()`).
+  Not built yet: the stocktake warning, the «verfügbar» hint. The help says «Lager: noch nicht verfügbar — folgt».
 - **The quote is not archived** (owner decision 2026-11-13): its PDF is always rendered from the
   order as it stands. To keep what was offered, a second order with the quote's content is
   captured by hand and parked in a status of phase «Abgelegt»; there is no copy action.
