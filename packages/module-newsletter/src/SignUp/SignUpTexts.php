@@ -54,6 +54,13 @@ final class SignUpTexts
         'mailFallback' => 'Falls die Schaltfläche nicht funktioniert, öffnen Sie diese Adresse in Ihrem Browser:',
         'mailValidity' => 'Der Link ist gültig bis {bis}.',
         'mailIgnore'   => 'Haben Sie sich nicht selbst angemeldet? Dann löschen Sie diese E-Mail einfach. Ohne Ihre Bestätigung geschieht nichts.',
+
+        // The default form and its thank-you page (stage 6, board S3). The lead says what the person says yes to
+        // (R4); the thank-you text is the same for every submit — it must not hint at what became of it (decision 9).
+        'formHeading'   => 'Newsletter',
+        'formLead'      => 'Neuigkeiten aus dem Laden, etwa einmal im Monat. Sie können den Newsletter jederzeit wieder abbestellen.',
+        'thanksHeading' => 'Fast geschafft',
+        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.',
     ];
 
     /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */
@@ -67,6 +74,11 @@ final class SignUpTexts
         'mailFallback' => [self::TITLE, self::UNTIL],
         'mailValidity' => [self::TITLE, self::UNTIL],
         'mailIgnore'   => [self::TITLE, self::UNTIL],
+        // The form's page names its subject itself.
+        'formHeading'   => [],
+        'formLead'      => [],
+        'thanksHeading' => [],
+        'thanksText'    => [],
     ];
 
     /** @var array<string, string> key => text, every key of {@see DEFAULTS} */
