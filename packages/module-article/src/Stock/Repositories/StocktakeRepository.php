@@ -99,17 +99,39 @@ class StocktakeRepository extends DoctrineRepository
     }
 
     /**
+     * The cost prices FROZEN on the lists of closed stocktakes, counted or not; an article without one
+     * there is left out.
+     *
+     * @param list<int> $stocktakeIds
+     * @return array<int, string> variant id → price; on several lists: the newest that has one
+     */
+    public function frozenCostPrices(array $stocktakeIds): array
+    {
+        if ($stocktakeIds === []) {
+            return [];
+        }
+
+        return array_map(strval(...), $this->connection()->fetchAllKeyValue(
+            'SELECT variant_id, cost_price FROM stocktake_line WHERE stocktake_id IN (?) AND cost_price IS NOT NULL ORDER BY stocktake_id',
+            [$stocktakeIds],
+            [ArrayParameterType::INTEGER]
+        ));
+    }
+
+    /**
      * The articles an OPEN stocktake may list, by number: every variant of an article that keeps stock
-     * in $groupIds (null = all), and whatever was counted already. Raw rows — the stock at the count
+     * in $groupIds (null = all), whatever was counted already, and every article on the lists of the
+     * closed stocktakes $replaces it corrects (`listed_before`). Raw rows — the stock at the count
      * time is the journal's, {@see \Z77\Module\Article\Stock\StocktakeReader} joins it.
      *
      * @param list<int>|null $groupIds
-     * @return list<array{variant_id: int, number: string, name: string, unit: string, active: bool, counted: ?int, cost_price: ?string}>
+     * @param list<int> $replaces ids of closed stocktakes
+     * @return list<array{variant_id: int, number: string, name: string, unit: string, active: bool, counted: ?int, cost_price: ?string, listed_before: bool}>
      */
-    public function liveArticles(int $stocktakeId, ?array $groupIds): array
+    public function liveArticles(int $stocktakeId, ?array $groupIds, array $replaces = []): array
     {
-        $params = [$stocktakeId];
-        $types  = [ParameterType::INTEGER];
+        $params = [$stocktakeId, $replaces !== [] ? $replaces : [0]];
+        $types  = [ParameterType::INTEGER, ArrayParameterType::INTEGER];
         $scope  = 'p.stock_relevant = 1';
         if ($groupIds === []) {
             $scope = '1 = 0';   // the group is gone — only what was counted stays
@@ -119,22 +141,24 @@ class StocktakeRepository extends DoctrineRepository
             $types[]  = ArrayParameterType::INTEGER;
         }
         $rows = $this->connection()->fetchAllAssociative(
-            'SELECT v.id AS variant_id, v.number, v.label, p.name, v.unit, p.active AS product_active, v.active AS variant_active, v.cost_price, l.counted'
+            'SELECT v.id AS variant_id, v.number, v.label, p.name, v.unit, p.active AS product_active, v.active AS variant_active, v.cost_price, l.counted, o.variant_id AS listed_before'
             . ' FROM article_variant v JOIN article_product p ON p.id = v.product_id'
             . ' LEFT JOIN stocktake_line l ON l.variant_id = v.id AND l.stocktake_id = ?'
-            . " WHERE l.counted IS NOT NULL OR ({$scope}) ORDER BY v.number, v.id",
+            . ' LEFT JOIN (SELECT DISTINCT variant_id FROM stocktake_line WHERE stocktake_id IN (?)) o ON o.variant_id = v.id'
+            . " WHERE l.counted IS NOT NULL OR o.variant_id IS NOT NULL OR ({$scope}) ORDER BY v.number, v.id",
             $params,
             $types
         );
 
         return array_map(static fn(array $r): array => [
-            'variant_id' => (int) $r['variant_id'],
-            'number'     => (string) $r['number'],
-            'name'       => trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
-            'unit'       => (string) $r['unit'],
-            'active'     => (bool) $r['product_active'] && (bool) $r['variant_active'],
-            'counted'    => $r['counted'] !== null ? Thousandths::of((string) $r['counted']) : null,
-            'cost_price' => $r['cost_price'] !== null ? (string) $r['cost_price'] : null,
+            'variant_id'    => (int) $r['variant_id'],
+            'number'        => (string) $r['number'],
+            'name'          => trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
+            'unit'          => (string) $r['unit'],
+            'active'        => (bool) $r['product_active'] && (bool) $r['variant_active'],
+            'counted'       => $r['counted'] !== null ? Thousandths::of((string) $r['counted']) : null,
+            'cost_price'    => $r['cost_price'] !== null ? (string) $r['cost_price'] : null,
+            'listed_before' => $r['listed_before'] !== null,
         ], $rows);
     }
 

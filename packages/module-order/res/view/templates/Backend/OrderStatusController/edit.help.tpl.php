@@ -31,6 +31,7 @@
     <li><strong>Abgelegt</strong> — beendet ohne Warenbewegung und aufbewahrt (z.B. Status «Storniert», «Abgelehnt», «Offerte angenommen»): nichts reserviert oder abgebucht, nicht mehr bearbeitbar. Mit einer Rechnung nicht möglich.</li>
 </ul>
 <p>Reserviert und abgebucht wird jede Position <strong>mit Artikel</strong>; eine Position ohne Artikel nie. Der Schalter «Führt Bestand» im Artikel entscheidet nur, ob der Bestand unter Auftragswesen › Lager <strong>gezeigt</strong> wird — bei einer Dienstleistung bleibt er aus. Geht ein Auftrag von «Geliefert» oder «Abgeschlossen» in eine frühere Phase oder auf «Abgelegt» zurück, kommt die Ware zurück ins Lager, und der Auftrag fragt nach dem <strong>Grund der Rückbuchung</strong>.</p>
+<p>Bekommt ein Status, in dem schon Aufträge stehen, eine andere Phase, erscheint unter Lager › Bestand für sie der Schritt «Lager in Betrieb nehmen». Er sperrt eine Inventur für einen früheren Zeitpunkt — eine solche, z.B. per Jahresende, darum <strong>zuerst</strong> abschliessen.</p>
 <p>Von Hand lässt sich der Status eines Auftrags frei ändern — vorwärts, zurück oder in eine andere Phase —, solange zum Auftrag keine Rechnung besteht; mit Rechnung bleibt er. Den Status von «Wird gesetzt beim Fakturieren» und von «Wird gesetzt beim Verbuchen» kann man nie von Hand wählen.</p>
 </section>
 

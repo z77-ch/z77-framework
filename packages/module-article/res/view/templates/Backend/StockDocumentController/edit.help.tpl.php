@@ -12,7 +12,7 @@
     <li><strong>Wareneingang</strong> — Ware ist gekommen: die Menge kommt zum Bestand dazu.</li>
     <li><strong>Korrektur</strong> — der Bestand stimmt nicht: die Menge mit Vorzeichen, «3» dazu, «-3» weg.</li>
     <li><strong>Schwund</strong> und <strong>Bruch</strong> — Ware ist verdorben, fehlt oder ist zerbrochen: die Menge wird abgezogen.</li>
-    <li><strong>Anfangsbestand</strong> — was beim Start der Lagerbuchhaltung am Lager ist: die Menge kommt zum Bestand dazu. Sie ersetzt ihn nicht.</li>
+    <li><strong>Anfangsbestand</strong> — was beim Start der Lagerbuchhaltung am Lager ist: die Menge kommt zum Bestand dazu. Sie ersetzt ihn nicht. Wer stattdessen zuerst eine Inventur macht, braucht keinen Anfangsbestand: die Inventur setzt den Bestand selbst, und er käme noch einmal dazu.</li>
 </ul>
 <p>Zeigt Lager › Bestand oben noch den Schritt <strong>Lager in Betrieb nehmen</strong>, geht nur der Wareneingang. Die anderen Arten sind so lange gesperrt: In einer vorher gezählten Menge fehlt die schon gelieferte Ware bereits, und der Schritt würde sie nochmals abziehen.</p>
 <p><strong>Buchen</strong> schreibt einen Lagerbeleg mit einer eigenen Nummer und ändert den Bestand sofort; Datum und Uhrzeit sind der Moment des Buchens. Ein Lagerbeleg wird <strong>nie geändert oder gelöscht</strong>. War er falsch: Lager › Bewegungen, das Schloss der Zeile, <strong>Stornieren …</strong> — das bucht einen Gegenbeleg mit umgekehrten Mengen; danach neu erfassen.</p>

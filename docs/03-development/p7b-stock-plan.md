@@ -714,6 +714,11 @@ extended), `tests/module-order.php` C3 / M82, `tests/navigation-seeds.php`. Deci
    counted quantities of every closed one it replaces (owner 2026-12-19, instead of empty; an article
    counted in several: the newest wins): unchanged they give
    no difference, so only the wrong figure is typed. The opening window says it beforehand.
+   **The closed list never changes, in nothing; the correction takes over its rest too** (review and owner
+   2026-12-19): every article that stood there stays on the new list, also when it keeps no stock any
+   more or moved to another group, and is valued with the cost price frozen there — from the newest
+   replaced list that has one, from the opening on; only an article without one there takes the
+   article's. A cost price wrong at that time cannot be repaired this way. Harness C11–C16.
 4. **An article a LATER stocktake already counted** takes no difference at an earlier count time
    (refused per article at saving and closing): the later count set its stock, a second difference
    before it would move today's stock away from what was counted. The same quantity is accepted, and so
@@ -746,7 +751,11 @@ extended), `tests/module-order.php` C3 / M82, `tests/navigation-seeds.php`. Deci
     QUANTITY after it (trigger `resync`), for any article of the scope at opening, for the counted ones at
     closing. Reservations do no harm. Else delivered goods are deducted twice. So an Inventur per year end needs
     the step done before that day (said in the help). Harness `module-order` M76d, M77b;
-    `module-article-stock` I20a, L1–L4. Limit: `article.md` ARTICLE-STOCKTAKE-002.
+    `module-article-stock` I20a, L1–L4. Limits: `article.md` ARTICLE-STOCKTAKE-002, -003.
+12. **Never before an «Anfangsbestand» either (review 2026-12-19)**: the same refusal for a count time before
+    an opening balance that is not reversed — counted and added, it doubled the stock. An article a later
+    stocktake counted is exempt from 11 and 12: no difference is booked for it at the earlier time.
+    Harness I20b, L5–L8.
 
 **Stage 6 (2026-12-19)** — B6: `StockFigures::availableFor()`, module-order's `Stock\AvailabilityHints`,
 `OrderControllerTrait::stockHintsAction()`, core.js «row hints». B7: `Stock\StockAtList`,

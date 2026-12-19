@@ -106,7 +106,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-article, module-order — «Lager in Betrieb nehmen» (P7b stage 4).** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …»
   while orders in Termin or Geliefert are missing in the stock journal (after the update: the orders from before it). The button opens a
   last look, then reserves the Termin orders and consumes the Geliefert ones; the orders themselves are not changed. An order that cannot
-  be taken is named with its reason, the others are in; repeating never books twice; a new installation never sees the step. No
+  be taken is named with its reason (also one somebody is saving at that moment, on MariaDB and MySQL 8 alike), the others are in; repeating never books twice; a new installation never sees the step. No
   migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
   `stockSources` (else the bar never appears and the old orders stay out of the stock).
 - **module-article — the stocktake, Lager › Inventur (P7b stage 5).** «+ Inventur» opens one for a count time (also in the past) over
@@ -116,7 +116,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   is a new stocktake with the same count time: it starts with the counted quantities of the old one (or of all it replaces), so
   only the wrong figure is changed; the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
   None is opened or closed until «Lager in Betrieb nehmen» is done, and its count time must lie after that step: for an Inventur per
-  year end take the step before the year ends.
+  year end take the step before the year ends. Nor may it lie before an «Anfangsbestand» that is not reversed (the stock would double):
+  whoever counts first needs none. A correction keeps every article of the old list and its cost prices, so nothing but the changed figure
+  changes; a closed stocktake itself never changes.
   **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219130000`, two new tables, expand-only); the menu entry comes from the
   navigation seed. A project that overrides `orderConfig.inc.php` must add `'stocktake'` to `openWorkChecks`, one that overrides
   `articleConfig.inc.php` the two entities.

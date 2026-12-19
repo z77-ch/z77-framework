@@ -2,12 +2,13 @@
 
 namespace Z77\Module\Debtor\Services;
 
+use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\RetryableException;
 
 /**
  * Tells a lock conflict of the database (deadlock 1213, lock wait timeout
- * 1205) apart from any other failure, so a screen answers it with a German
- * «try again» instead of a 500 (review 2026-10-13 H4).
+ * 1205, {@see NOWAIT} 3572) apart from any other failure, so a screen answers
+ * it with a German «try again» instead of a 500 (review 2026-10-13 H4).
  *
  * The lock order of the module (debtor.md «Lock order») keeps two of its
  * own writes from deadlocking each other; a conflict can still come from a
@@ -23,10 +24,17 @@ final class LockConflict
 {
     public const MESSAGE = 'Jemand anderes hat gleichzeitig an denselben Belegen gearbeitet — nichts gespeichert. Bitte die Seite neu laden und nochmals versuchen.';
 
+    /**
+     * MySQL 8 answers a row lock refused at once (`FOR UPDATE NOWAIT`) with its own error,
+     * ER_LOCK_NOWAIT; MariaDB with 1205. DBAL 4 maps only the latter to a `RetryableException`, so
+     * the driver's number is read here.
+     */
+    private const NOWAIT = 3572;
+
     public static function is(\Throwable $e): bool
     {
         for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
-            if ($cause instanceof RetryableException) {
+            if ($cause instanceof RetryableException || ($cause instanceof DriverException && $cause->getCode() === self::NOWAIT)) {
                 return true;
             }
         }
