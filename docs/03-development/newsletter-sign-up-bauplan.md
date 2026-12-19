@@ -992,7 +992,7 @@ settled while building:
   - the history says «Nochmals angemeldet, Mail erneut gesendet» / «Besucher» («… Mail gesendet» for a first mail);
   - texts: a section in the list's help, the end of the link in the window's help, the 24 hours in the help of «Freigeben …»,
     and one sentence more on the thank-you page (board S3, answer 7): «Eine weitere E-Mail senden wir frühestens 24 Stunden
-    nach der letzten.» — the person's pages that say «melden Sie sich nochmals an» lead there. Owner's look owed.
+    nach der letzten.» — the person's pages that say «melden Sie sich nochmals an» lead there. Approved by the owner 2026-12-19.
 
 ### Stage 8 — docs and release
 

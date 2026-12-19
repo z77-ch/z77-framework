@@ -375,7 +375,6 @@ Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §8 B6 / B7, boa
 
 ## pending
 
-- **Tests owed — stage 4**: `module-debtor` (its section O books through `OrderService`; `partials/postConfirm` got the optional `backLabel`), `module-receipt` and `module-creditor` (the same partial) — not run by the builder.
 - **Owner's look — P7b stage 6 (built 2026-12-19)**: Auftragswesen › Lager › Bestand → «Bestand per Stichtag …»: the window, «PDF» and «CSV» with today and an earlier day, with a product group; the CSV opened in Excel (columns, umlauts, the numbers calculate). The order window's hint: order.md.
 - **Owner's look — P7b stage 2 (built 2026-12-18)**: Auftragswesen › Lager › Bestand (filters «Bestand: negativ», «Status», sorts by Bestand / Verfügbar, «Spalten» → Einstandswert / Wert, ⋮ → «Bewegungen» / «Artikel öffnen»); Lager › Bewegungen (the lock opens the order; «Art: Auftrag»; Zeitpunkt «12.2026»); Stammdaten › Artikel (Bestand a number, negative red, «–» for a service; the window's section «Lager» with «Einstandswert», the figures and «Bewegungen»). The owner approved the four screens as static views 2026-12-19 (quantities «14.25», not «14.250»); owed is the live click-through after the deploy.
 
