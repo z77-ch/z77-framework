@@ -39,6 +39,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                 $open   = $actionBase . '/detail?id=' . $id;
                 $by     = SignUpWords::by($signUp);
                 $result = SignUpWords::result($signUp, $row['status']);
+                $subject = $titles[$signUp->getHandOverKey()] ?? $signUp->getHandOverKey();
                 ?>
                 <div class="be-list__item" data-entity="signUpRequest:<?= e($id) ?>">
                     <div class="be-list__row">
@@ -46,9 +47,9 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                         <?php if ($definition->shows('created')): ?>
                         <span class="be-list__cell" data-field="created"><?= e($signUp->getCreatedAt()->format('d.m.Y H:i')) ?></span>
                         <?php endif; ?>
-                        <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($signUp->getEmail()) ?></label>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email" title="<?= e($signUp->getEmail()) ?>"><?= e($signUp->getEmail()) ?></label>
                         <?php if (count($titles) > 1 && $definition->shows('subject')): ?>
-                        <span class="be-list__cell" data-field="subject"><?= e($titles[$signUp->getHandOverKey()] ?? $signUp->getHandOverKey()) ?></span>
+                        <span class="be-list__cell" data-field="subject" title="<?= e($subject) ?>"><?= e($subject) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('status_word')): ?>
                         <span class="be-list__cell" data-field="status"><span class="<?= e(trim('badge ' . SignUpWords::badge($row['status'], $signUp))) ?>"><?= e(SignUpWords::STATUS[$row['status']]) ?></span></span>
