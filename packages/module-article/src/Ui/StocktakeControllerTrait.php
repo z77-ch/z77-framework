@@ -13,6 +13,8 @@ use Z77\Core\DI,
     Z77\Module\Article\Stock\Entities\Stocktake,
     Z77\Module\Article\Stock\InvalidStocktakeException,
     Z77\Module\Article\Stock\Repositories\StocktakeRepository,
+    Z77\Module\Article\Stock\StockGoLive,
+    Z77\Module\Article\Stock\StockSources,
     Z77\Module\Article\Stock\StocktakeConflictException,
     Z77\Module\Article\Stock\StocktakeListRow,
     Z77\Module\Article\Stock\StocktakeOpenWork,
@@ -36,11 +38,12 @@ use Z77\Core\DI,
  *   - `add` — the window «Inventur eröffnen»: the count time and the scope, under them the orders in
  *     Termin that hold goods of that scope (a warning, {@see StocktakeOpenWork}) and, when they meet a
  *     closed stocktake, which ones it corrects; both follow the two fields through the fetch region's
- *     «follow», core.js. While one is open it only says so;
+ *     «follow», core.js. While one is open, or «Lager in Betrieb nehmen» is not done, it only says so;
  *   - `edit` — the stocktake's window: open = the COUNT WINDOW (Soll, Gezählt, Differenz, value; one
  *     page at a time is typed and saved, {@see StocktakeService::enter()}), closed or discarded = the
  *     same list read only, from its frozen lines;
- *   - `confirm-close` / `confirm-discard` — the question, loaded into the same window, and its POST;
+ *   - `confirm-close` / `confirm-discard` — the question, loaded into the same window, and its POST
+ *     (closing waits for «Lager in Betrieb nehmen» as opening does, {@see stocktakeGoLivePending()});
  *   - `pdf` — `?doc=count` the count list (no Soll), `?doc=valued` the valued list ({@see StocktakePdf}).
  *
  * Every write goes through {@see StocktakeService} with the logged-in user as actor and the version
@@ -76,6 +79,20 @@ trait StocktakeControllerTrait
     private function stocktakeService(): StocktakeService
     {
         return new StocktakeService($this->em(), DI::getAuthService()->getCurrentUser()->getUserName());
+    }
+
+    /**
+     * Whether documents from before the journal are still missing in it ({@see StockGoLiveTrait}). Then
+     * nothing is opened or closed (owner 2026-12-19): the step deducts goods the count no longer saw.
+     */
+    private function stocktakeGoLivePending(): bool
+    {
+        return (new StockGoLive($this->em(), StockSources::fromModules(DI::getModuleManager())))->pending() !== [];
+    }
+
+    private static function stocktakeGoLiveMessage(string $what): string
+    {
+        return $what . ' ist gesperrt, bis unter Lager › Bestand der Schritt «Lager in Betrieb nehmen» erledigt ist.';
     }
 
     // ── list ─────────────────────────────────────────────────────────────
@@ -135,7 +152,8 @@ trait StocktakeControllerTrait
         if (is_string($asked) && self::stocktakeTime($asked) !== null) {
             $typed = $asked;   // the region follows the field: the window's hints for the chosen moment
         }
-        if ($request->isPost()) {
+        $waits = $this->stocktakes()->findOpen() === null && $this->stocktakeGoLivePending();
+        if ($request->isPost() && !$waits) {
             $post  = $request->getPostParameters();
             $typed = is_string($post['count_time'] ?? null) ? trim($post['count_time']) : '';
             $group = max(0, (int) (is_string($post['group'] ?? null) ? $post['group'] : 0));
@@ -161,17 +179,24 @@ trait StocktakeControllerTrait
         $tree     = $this->stocktakeGroups()->tree();
         $findings = [];
         $corrects = [];
+        $blocked  = match (true) {
+            $open !== null => StocktakeService::openMessage($open),
+            $waits         => self::stocktakeGoLiveMessage('Inventur'),
+            default        => '',
+        };
         if ($open === null) {
+            $this->help->attach('Backend/StocktakeController/add.help', self::STOCKTAKE_NS, [], 'Hilfe: Inventur eröffnen');
+        }
+        if ($blocked === '') {
             $group    = $tree->find($group) !== null ? $group : 0;
             $time     = self::stocktakeTime($typed) ?? $now;
             $corrects = $this->stocktakeService()->corrects($time, $group > 0 ? $tree->find($group) : null);
             $findings = StocktakeOpenWork::of((new StocktakeReader($this->em()))->preview($group > 0 ? $tree->subtreeIds($group) : null, $time), $time);
-            $this->help->attach('Backend/StocktakeController/add.help', self::STOCKTAKE_NS, [], 'Hilfe: Inventur eröffnen');
         }
 
         return $this->stocktakePage('add', [
-            'open'      => $open,
-            'error'     => $open !== null ? StocktakeService::openMessage($open) : $error,
+            'blocked'   => $blocked,
+            'error'     => $error,
             'errors'    => $errors,
             'countTime' => $typed,
             'group'     => $group,
@@ -274,6 +299,9 @@ trait StocktakeControllerTrait
     protected function confirmCloseAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
         return $this->stocktakeConfirm('confirmClose', function (int $id, int $version): string {
+            if ($this->stocktakeGoLivePending()) {
+                throw new StocktakeRefusedException(self::stocktakeGoLiveMessage('Abschliessen'));
+            }
             $this->stocktakeService()->book($id, $version);
 
             return 'Inventur ' . $id . ' abgeschlossen';
@@ -319,14 +347,18 @@ trait StocktakeControllerTrait
                 $error = self::stocktakeLockMessage($e);
             }
             $stocktake = $this->stocktakes()->find($id) ?? $stocktake;
-        } elseif ($template === 'confirmClose' && $stocktake->getCountTime() > new \DateTimeImmutable()) {
-            $error = StocktakeService::aheadMessage($stocktake);
+        }
+        $sheet   = (new StocktakeReader($this->em()))->sheet($stocktake);
+        $blocked = '';
+        if ($template === 'confirmClose') {
+            $blocked = $this->stocktakeGoLivePending() ? self::stocktakeGoLiveMessage('Abschliessen') : (string) $this->stocktakeService()->closingBlocked($stocktake, $sheet);
         }
 
         return $this->stocktakePage($template, [
             'stocktake'  => $stocktake,
-            'sheet'      => (new StocktakeReader($this->em()))->sheet($stocktake),
-            'error'      => $error,
+            'sheet'      => $sheet,
+            'error'      => $error !== '' ? $error : $blocked,
+            'blocked'    => $blocked !== '',
             'entityCsrf' => DI::getCsrfService()->generateEntityToken('stocktake', $id),
         ]);
     }

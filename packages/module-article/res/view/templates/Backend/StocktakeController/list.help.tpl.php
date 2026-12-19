@@ -12,6 +12,7 @@
     <li>Die gezählten Mengen eintragen und speichern, so oft wie nötig — auch über mehrere Tage.</li>
     <li><strong>Inventur abschliessen …</strong>: der Bestand wird um die Differenzen berichtigt.</li>
 </ol>
+<p>Steht unter Lager › Bestand oben noch der Schritt <strong>Lager in Betrieb nehmen</strong>, zuerst diesen erledigen. So lange lässt sich keine Inventur eröffnen oder abschliessen, und ihr Zählzeitpunkt muss danach liegen.</p>
 <p>Es ist immer nur <strong>eine</strong> Inventur offen. Solange gezählt wird, darf normal weitergearbeitet werden: was nach dem Zählzeitpunkt geliefert wird oder hereinkommt, stört das Ergebnis nicht.</p>
 <p><strong>Reiter:</strong> «Offen» zeigt die laufende Inventur, «Abgeschlossen» alle früheren mit Wert und Status. Der <strong>Stift</strong> öffnet die offene Inventur zum Zählen, das <strong>Schloss</strong> eine abgeschlossene zum Lesen und Drucken.</p>
 <ul>

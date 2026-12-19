@@ -2,14 +2,15 @@
 /**
  * «Inventur eröffnen» (P7b stage 5, board «Lager · 3» 4a / 4b) — the window behind «+ Inventur»: the
  * count time and the scope, under them the orders in Termin that hold goods of that scope — a
- * warning, not a block (owner Q7). While one is open only the refusal stands here.
+ * warning, not a block (owner Q7). While one is open, or «Lager in Betrieb nehmen» is not done, only
+ * the refusal stands here.
  *
  * The scope field, the sentence «Korrektur von Inventur n» and the orders are ONE fetch region that
  * follows both fields (core.js «follow»): a chosen group or moment reloads it, saves nothing. The
  * count time stands OUTSIDE the region (`data-fetch-region-field`), so typing it is never
  * interrupted; the region is `display: contents` — its parts lie in the form's grid like any field.
  *
- * @var \Z77\Module\Article\Stock\Entities\Stocktake|null $open  the open one — then nothing can be opened
+ * @var string $blocked    why nothing can be opened now, '' = it can
  * @var string $error
  * @var array<string, string> $errors  `count_time` / `group` → message
  * @var string $countTime  the `datetime-local` value
@@ -24,16 +25,16 @@
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\StockLayout::STOCKTAKE_BASE;
 $window     = !empty($window);
 $title      = 'Inventur eröffnen';
-$winAttr    = $window ? ' data-window="stocktake-open" data-window-title="' . e($title) . '" data-window-width="' . ($open !== null ? '32rem' : '40rem') . '"' : '';
+$winAttr    = $window ? ' data-window="stocktake-open" data-window-title="' . e($title) . '" data-window-width="' . ($blocked !== '' ? '32rem' : '40rem') . '"' : '';
 $invalid    = static fn(string $field): string => isset($errors[$field]) ? 'true' : 'false';
 $fieldError = static fn(string $field): string => isset($errors[$field]) ? '<small class="be-form__field-error" data-z77-field-error>' . e($errors[$field]) . '</small>' : '';
 $targets    = ['count_time' => 'stocktake-count_time', 'group' => 'stocktake-group'];
 $first      = array_key_first($errors);
 ?>
 <div class="be-list"<?= $winAttr ?>>
-    <?php if ($open !== null): ?>
+    <?php if ($blocked !== ''): ?>
     <div class="be-list__section">
-        <div class="be-modal__alert be-modal__alert--error"><?= e($error) ?></div>
+        <div class="be-modal__alert be-modal__alert--error"><?= e($blocked) ?></div>
         <?php if (!$window): ?><p><a href="<?= e($actionBase . '/list') ?>">Zur Liste</a></p><?php endif; ?>
     </div>
     <?php else: ?>

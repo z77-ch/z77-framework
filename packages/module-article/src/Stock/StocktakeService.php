@@ -7,8 +7,10 @@ use Z77\Module\Article\Entities\ProductGroup;
 use Z77\Module\Article\Entities\Variant;
 use Z77\Module\Article\Repositories\ProductGroupRepository;
 use Z77\Module\Article\Repositories\VariantRepository;
+use Z77\Module\Article\Stock\Entities\StockMovement;
 use Z77\Module\Article\Stock\Entities\Stocktake;
 use Z77\Module\Article\Stock\Entities\StocktakeLine;
+use Z77\Module\Article\Stock\Repositories\StockMovementRepository;
 use Z77\Module\Article\Stock\Repositories\StocktakeRepository;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
@@ -58,7 +60,8 @@ final class StocktakeService
      *
      * @param int $groupId 0 = all stock articles, else the product group (with its sub-groups)
      * @throws StocktakeRefusedException one is open already
-     * @throws InvalidStocktakeException an unknown or empty scope, or one smaller than the stocktake it would correct
+     * @throws InvalidStocktakeException an unknown or empty scope, one smaller than the stocktake it would correct,
+     *                                   or a count time before «Lager in Betrieb nehmen»
      */
     public function open(\DateTimeImmutable $countTime, int $groupId = 0): Stocktake
     {
@@ -81,8 +84,15 @@ final class StocktakeService
             }
         }
         $takenOver = $this->countedIn($this->corrects($countTime, $group));
-        if ($takenOver === [] && $reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->total() === 0) {
+        $broughtIn = $this->movements()->broughtInAfter($countTime);
+        $listed    = $takenOver === [] || $broughtIn !== []
+            ? self::variantIds($reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->rows) : [];
+        if ($takenOver === [] && $listed === []) {
             throw new InvalidStocktakeException(['group' => 'Hier gibt es keinen Artikel, der Bestand führt.']);
+        }
+        $tooEarly = self::beforeGoLiveMessage($broughtIn, [...$listed, ...array_keys($takenOver)]);
+        if ($tooEarly !== null) {
+            throw new InvalidStocktakeException(['count_time' => $tooEarly]);
         }
 
         $stocktake = new Stocktake($countTime, $group, $group !== null ? $tree->path($groupId) : '', $this->actor, new \DateTimeImmutable());
@@ -185,20 +195,37 @@ final class StocktakeService
     }
 
     /**
+     * Why the open $stocktake cannot be closed now, whatever was counted: its count time is ahead, or
+     * lies before «Lager in Betrieb nehmen» for a COUNTED article. Null = it can.
+     */
+    public function closingBlocked(Stocktake $stocktake, StocktakeSheet $sheet): ?string
+    {
+        if ($stocktake->getCountTime() > new \DateTimeImmutable()) {
+            return self::aheadMessage($stocktake);
+        }
+
+        return self::beforeGoLiveMessage(
+            $this->movements()->broughtInAfter($stocktake->getCountTime()),
+            self::variantIds(array_values(array_filter($sheet->rows, static fn(StocktakeRow $r): bool => $r->counted !== null)))
+        );
+    }
+
+    /**
      * Closes the stocktake: one movement per counted article with a difference, the list frozen, the
      * older stocktakes of the same count time it covers marked as replaced.
      *
      * @throws StocktakeConflictException
-     * @throws StocktakeRefusedException the count time is still ahead, or an article was counted later already
+     * @throws StocktakeRefusedException {@see closingBlocked()}, or an article was counted later already
      */
     public function book(int $stocktakeId, int $version): Stocktake
     {
         return $this->locked($stocktakeId, $version, function (Stocktake $stocktake): void {
-            $now = new \DateTimeImmutable();
-            if ($stocktake->getCountTime() > $now) {
-                throw new StocktakeRefusedException(self::aheadMessage($stocktake));
+            $now     = new \DateTimeImmutable();
+            $sheet   = (new StocktakeReader($this->em))->sheet($stocktake);
+            $blocked = $this->closingBlocked($stocktake, $sheet);
+            if ($blocked !== null) {
+                throw new StocktakeRefusedException($blocked);
             }
-            $sheet = (new StocktakeReader($this->em))->sheet($stocktake);
             $later = $this->stocktakes()->countedLater($stocktake->getCountTime());
             $kept  = $later !== [] ? $this->takenOver($stocktake) : [];
             $twice = array_values(array_filter($sheet->rows, static fn(StocktakeRow $r): bool => ($r->difference() ?? 0) !== 0 && isset($later[$r->variantId]) && $r->counted !== ($kept[$r->variantId] ?? null)));
@@ -328,6 +355,26 @@ final class StocktakeService
         return $counted;
     }
 
+    /**
+     * «Lager in Betrieb nehmen» books delivered orders with the moment of the run. Counted before it,
+     * their goods are missing on the shelf already AND deducted afterwards — twice (owner 2026-12-19).
+     *
+     * @param array<int, \DateTimeImmutable> $broughtIn {@see StockMovementRepository::broughtInAfter()}
+     * @param list<int> $variantIds the articles it concerns
+     */
+    private static function beforeGoLiveMessage(array $broughtIn, array $variantIds): ?string
+    {
+        $moments = array_intersect_key($broughtIn, array_flip($variantIds));
+
+        return $moments === [] ? null : 'Der Zählzeitpunkt muss nach dem Schritt «Lager in Betrieb nehmen» liegen (' . max($moments)->format('d.m.Y H:i') . ').';
+    }
+
+    /** @param list<StocktakeRow> $rows @return list<int> */
+    private static function variantIds(array $rows): array
+    {
+        return array_map(static fn(StocktakeRow $r): int => $r->variantId, $rows);
+    }
+
     private function within(ProductGroup $group, ProductGroup $root): bool
     {
         /** @var ProductGroupRepository $groups */
@@ -391,6 +438,11 @@ final class StocktakeService
     private function variants(): VariantRepository
     {
         return $this->em->getRepository(Variant::class);
+    }
+
+    private function movements(): StockMovementRepository
+    {
+        return $this->em->getRepository(StockMovement::class);
     }
 
     private function stocktakes(): StocktakeRepository

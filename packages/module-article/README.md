@@ -75,7 +75,8 @@ Auftragswesen › Lager › Inventur: open one for a count time (also in the pas
 or one product group, print the count list, enter the quantities, close it. Closing corrects the stock
 by the differences at the count time and freezes the valued list (quantity × cost price) for the
 accounts; nothing is posted to the books. A closed stocktake is corrected by a new one with the same
-count time. Other modules can warn about open documents through the open-work scope `stocktake`.
+count time; it starts with the quantities counted before. None is opened or closed while «Lager in
+Betrieb nehmen» is pending, and its count time lies after that step. Other modules can warn about open documents through the open-work scope `stocktake`.
 
 ## Not built yet
 

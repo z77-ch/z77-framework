@@ -42,7 +42,9 @@
  *     its size: 2 000 articles over the rows of V (the window is paged because of `max_input_vars`);
  *     I23–I26 drive the real trait and templates with a doubled backend host;
  *   - (C, database — owner 2026-12-19) a correcting stocktake starts with the counted quantities of the
- *     corrected one: unchanged books nothing, also for an article counted later since.
+ *     corrected one: unchanged books nothing, also for an article counted later since;
+ *   - (L, database — owner 2026-12-19; I20a) no count time before «Lager in Betrieb nehmen»: refused at
+ *     opening for any article of the scope, at closing for a counted one; a pure reservation is harmless.
  *
  * Run: php tests/module-article-stock.php   (group `sales`; through `php tests/run.php`)
  * O needs nothing but PHP. J and R need vendor/ with Doctrine, a reachable MariaDB and the
@@ -997,6 +999,12 @@ check('I19 the prints: the valued list with quantity, total and the marks ¹ ² 
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Article\\Migrations']);
 check('I20 diff after the writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'), trim($out));
 
+// G brought delivered goods in (`resync`, now): a count time before that is refused over all articles (L1 and on: each rule apart).
+$iE = caught(fn() => $iSvc->open(new \DateTimeImmutable('-2 days')), $iInvalid);
+check('I20a a count time BEFORE «Lager in Betrieb nehmen» is refused on «Zählzeitpunkt» (owner 2026-12-19); nothing is opened',
+    array_keys($iE?->errors ?? []) === ['count_time'] && str_starts_with($iE->errors['count_time'], 'Der Zählzeitpunkt muss nach dem Schritt «Lager in Betrieb nehmen» liegen (') && $iRepo->findOpen() === null, json_encode($iE?->errors, JSON_UNESCAPED_UNICODE));
+$db->executeStatement("DELETE FROM stock_movement WHERE source_type = 'golive'");
+
 // The size question (stage 5): all 2 000 articles in one stocktake over the 500 000 rows of V.
 $iBudget = 3000;   // ms for a window, a save of one page, a print
 $iTimes  = [];
@@ -1221,6 +1229,51 @@ $iSvc->book($cAll, $iFind($cAll)->getVersion());
 check('C10 closed: the changed figure is the one movement, both are replaced by it; three read «Inventur a, b und c»',
     $cBooked($cAll) === [['U', '-1.000']] && $iFind($cWine)->getReplacedById() === $cAll && $iFind($cCheese)->getReplacedById() === $cAll
     && $iQ::named([$iFind($cWine), $iFind($cCheese), $iFind($cAll)]) === "Inventur {$cWine}, {$cCheese} und {$cAll}" && $iQ::named([$iFind($cAll)]) === "Inventur {$cAll}", json_encode($cBooked($cAll)));
+
+// ── L. the count time and «Lager in Betrieb nehmen» (owner 2026-12-19) ────
+
+echo "L. No count time before the go-live step — opening: any article of the scope, closing: the counted ones\n";
+$lRoot = $iNew('Anlauf');
+$lOne  = $iNew('Anlauf 1', $lRoot);
+$lTwo  = $iNew('Anlauf 2', $lRoot);
+$lVar  = [];
+foreach (['X' => $lOne, 'Y' => $lTwo] as $lKey => $lGroup) {
+    $lVar[$lKey] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('L-' . $lKey, 'Anlauf ' . $lKey, $lGroup))->getId()]);
+}
+$lStep = new \DateTimeImmutable(date('Y-m-d', strtotime('-3 days')) . ' 14:05:30');   // the run
+$lRun  = static fn(string $key, string $quantity, string $reserved) => $db->insert('stock_movement', ['variant_id' => $lVar[$key], 'place_code' => 'main', 'quantity_delta' => $quantity, 'reserved_delta' => $reserved, 'kind' => 'source',
+    'source_type' => 'order', 'source_ref' => 'l', 'line_ref' => $key, 'trigger_text' => \Z77\Module\Article\Stock\StockGoLive::TRIGGER, 'actor' => 'harness', 'booked_at' => $lStep->format('Y-m-d H:i:s'), 'effective_at' => $lStep->format('Y-m-d H:i:s')]);
+$lSays = 'Der Zählzeitpunkt muss nach dem Schritt «Lager in Betrieb nehmen» liegen (' . $lStep->format('d.m.Y') . ' 14:05).';
+$lAt   = $lStep->modify('-1 day')->setTime(18, 0);
+$lDrop = static fn(int $id) => $iSvc->discard($id, $iFind($id)->getVersion());
+
+// Opened before the step ran, then it ran: X was delivered and not booked out, Y is only reserved.
+$lId1 = (int) $iSvc->open($lAt, $lRoot)->getId();
+$iSvc->enter($lId1, $iFind($lId1)->getVersion(), [$lVar['Y'] => '3']);
+$lRun('X', '-2', '0');
+$lRun('Y', '0', '1');
+[$lAsk] = $iGo('confirmClose', ['id' => (string) $lId1]);
+check('L1 closing asks for the COUNTED articles only: X, which the step deducted, is not counted, Y was only reserved — the question has its button',
+    $iSvc->closingBlocked($iFind($lId1), $iSheet($lId1)) === null && str_contains($lAsk, '>Abschliessen</button>'));
+$iSvc->enter($lId1, $iFind($lId1)->getVersion(), [$lVar['X'] => '5']);
+[$lAsk]  = $iGo('confirmClose', ['id' => (string) $lId1]);
+[$lSent] = $iGo('confirmClose', ['id' => (string) $lId1], ['entity_csrf' => "tok-stocktake-{$lId1}", 'version' => (string) $iFind($lId1)->getVersion()]);
+$lE      = caught(fn() => $iSvc->book($lId1, $iFind($lId1)->getVersion()), $iRefused);
+check('L2 … with X counted it cannot be closed: its goods were missing on the shelf and are deducted by the step, twice — the question says the sentence and has no button, the POST and the service refuse, nothing is booked, it stays open and can be discarded',
+    $lE?->getMessage() === $lSays && str_contains($lAsk, $lSays) && str_contains($lSent, $lSays) && !str_contains($lAsk . $lSent, '>Abschliessen</button>')
+    && $iOwn($lId1) === [] && $iFind($lId1)->isOpen() && $lDrop($lId1)->isDiscarded(), json_encode($lE?->getMessage(), JSON_UNESCAPED_UNICODE));
+$lOpen   = static fn(\DateTimeImmutable $at, int $group): ?array => caught(static fn() => $iSvc->open($at, $group), $iInvalid)?->errors;
+[$lForm] = $iGo('add', [], ['count_time' => $lAt->format('Y-m-d\TH:i'), 'group' => (string) $lRoot]);
+check('L3 opening is refused when ANY article of the scope was deducted later, on «Zählzeitpunkt», the typed time stays; the same minute as the step is still too early',
+    $lOpen($lAt, $lRoot) === ['count_time' => $lSays] && $lOpen($lAt, $lOne) === ['count_time' => $lSays] && $lOpen($lStep->setTime(14, 5), $lOne) === ['count_time' => $lSays]
+    && str_contains($lForm, $lSays . '</small>') && str_contains($lForm, 'value="' . $lAt->format('Y-m-d\TH:i') . '"') && str_contains($lForm, '>Eröffnen</button>') && $iRepo->findOpen() === null, json_encode($lOpen($lAt, $lRoot), JSON_UNESCAPED_UNICODE));
+$lId2 = (int) $iSvc->open($lAt, $lTwo)->getId();   // only a reservation: harmless
+$lDrop($lId2);
+$lId3 = (int) $iSvc->open($lStep->setTime(14, 6), $lRoot)->getId();
+$iSvc->enter($lId3, $iFind($lId3)->getVersion(), [$lVar['X'] => '5']);
+check('L4 a pure reservation does no harm (its group opens for the earlier moment); a minute after the step everything goes: X counted 5 against −2, one movement, 5 today',
+    $iFind($lId2)->isDiscarded() && $iSvc->book($lId3, $iFind($lId3)->getVersion())->isBooked() && array_column($iOwn($lId3), 'quantity_delta') === ['7.000']
+    && (string) $db->fetchOne('SELECT SUM(quantity_delta) FROM stock_movement WHERE variant_id = ?', [$lVar['X']]) === '5.000', json_encode($iOwn($lId3)));
 
 printf("  …  slowest of the driven requests: %s %.0f ms, after a cold start of Doctrine of %.0f ms on average\n", $GLOBALS['iSlowest'][1], $GLOBALS['iSlowest'][0], array_sum($GLOBALS['iCold']) / count($GLOBALS['iCold']));
 

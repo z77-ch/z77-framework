@@ -5,6 +5,7 @@ namespace Z77\Module\Article\Stock\Repositories;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Article\Stock\StockFigure;
+use Z77\Module\Article\Stock\StockGoLive;
 use Z77\Module\Article\Stock\StockKind;
 use Z77\Module\Article\Stock\StockListRow;
 use Z77\Module\Article\Stock\StockMovementRow;
@@ -156,6 +157,22 @@ class StockMovementRepository extends DoctrineRepository
         }
 
         return $sums;
+    }
+
+    /**
+     * The variants whose STOCK «Lager in Betrieb nehmen» moved after $moment ({@see StockGoLive::TRIGGER};
+     * a movement that only reserves does not count) — with the latest such movement. Usually none.
+     *
+     * @return array<int, \DateTimeImmutable> variant id → effective_at
+     */
+    public function broughtInAfter(\DateTimeImmutable $moment): array
+    {
+        $rows = $this->connection()->fetchAllKeyValue(
+            'SELECT variant_id, MAX(effective_at) FROM stock_movement WHERE effective_at > ? AND trigger_text = ? AND quantity_delta <> 0 GROUP BY variant_id',
+            [$moment->format('Y-m-d H:i:s'), StockGoLive::TRIGGER]
+        );
+
+        return array_map(static fn(mixed $at): \DateTimeImmutable => new \DateTimeImmutable((string) $at), $rows);
     }
 
     /**

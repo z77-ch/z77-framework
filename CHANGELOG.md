@@ -115,6 +115,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   valued list as PDF. «Inventur abschliessen» corrects the stock by the differences at the count time and freezes the list; a correction
   is a new stocktake with the same count time: it starts with the counted quantities of the old one (or of all it replaces), so
   only the wrong figure is changed; the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
+  None is opened or closed until «Lager in Betrieb nehmen» is done, and its count time must lie after that step: for an Inventur per
+  year end take the step before the year ends.
   **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219130000`, two new tables, expand-only); the menu entry comes from the
   navigation seed. A project that overrides `orderConfig.inc.php` must add `'stocktake'` to `openWorkChecks`, one that overrides
   `articleConfig.inc.php` the two entities.

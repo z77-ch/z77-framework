@@ -38,7 +38,8 @@
  *     empty are brought in by `OrderService::resyncStock()` — what counts as missing, one order
  *     locked by somebody else, the repeat, a reversal that needs a reason, the time limit, the window's
  *     actions, and the duration per order (`Z77_TEST_RESYNC_ORDERS=<n>` for a larger run); M76a–M76c
- *     while the step is pending the window «Lagerbewegung» takes a goods receipt only.
+ *     while the step is pending the window «Lagerbewegung» takes a goods receipt only; M76d, M77b no
+ *     stocktake is opened or closed until it is done.
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -2351,6 +2352,60 @@ check('M76c … «Stornieren …» stays open for EVERY document — the goods r
     && (float) $db->fetchOne("SELECT SUM(quantity_delta) FROM stock_movement WHERE source_type = 'stock-document'") === 0.0
     && \Z77\Module\Article\Stock\StockPendingGroup::line($gLive->pending()) === '1 Auftrag in Termin', json_encode([$gBackIn, $gBackImp, $gTwice, $gOutAll]));
 
+// The stocktake while the step is pending (owner 2026-12-19): nothing is opened, nothing is closed.
+$gTakeHost = static fn() => new class {
+    use \Z77\Module\Article\Ui\StocktakeControllerTrait { addAction as public; confirmCloseAction as public; confirmDiscardAction as public; }
+    public array $context = [];
+    public array $templates = [];
+    public array $flashes = [];
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public function __construct()
+    {
+        $host = $this;
+        $this->help = new \Z77\Core\Services\HelpService();
+        $this->layoutManager = new class($host) {
+            public function __construct(private object $host) {}
+            public function removeSection(string $s): void {}
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->host->templates[] = $name; }
+        };
+        $this->messageService = new class($host) {
+            public function __construct(private object $host) {}
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+            public function pushFlash(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+        };
+    }
+    protected function em() { return \Z77\Core\DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->flashes[] = ['error', $text]; return $this->fetch()->setStatus('error'); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+};
+$gTake = static function (string $action, array $get = [], ?array $post = null) use ($gTakeHost, $mlUseRequest): object {
+    $mlUseRequest($get, $post);
+    $host = $gTakeHost();
+    $host->{$action . 'Action'}();
+
+    return $host;
+};
+$gTakeSvc  = new \Z77\Module\Article\Stock\StocktakeService($em, 'harness');
+$gTakePost = static fn(int $id): array => ['entity_csrf' => 'stocktake-' . $id, 'version' => (string) $db->fetchOne('SELECT version FROM stocktake WHERE id = ?', [$id])];
+$gAhead    = ['count_time' => (new \DateTimeImmutable('+1 day'))->format('Y-m-d\TH:i'), 'group' => '0'];
+$gNoOpen   = [$gTake('add'), $gTake('add', [], $gAhead)];
+$gNoOpened = $count('stocktake');
+$gTakeId   = (int) $gTakeSvc->open(new \DateTimeImmutable())->getId();   // opened before an order went missing: still open when the step returns
+$gIsOpen   = $gTake('add')->context['blocked'];
+$gTakeMoves = $count('stock_movement');
+$gNoClose  = [$gTake('confirmClose', ['id' => (string) $gTakeId]), $gTake('confirmClose', ['id' => (string) $gTakeId], $gTakePost($gTakeId))];
+check('M76d … «Inventur eröffnen» shows only the sentence that names the step (opened and sent) and opens none; an open one is not closed either — the question and its POST say so, without a button; counting goes on, discarding stays open; while one is open the opening window says THAT',
+    array_map(static fn(object $h): array => [$h->templates, $h->context['blocked'], $h->context['errors']], $gNoOpen) === array_fill(0, 2, [['add'], $gSentence('Inventur'), []]) && $gNoOpened === 0
+    && $gIsOpen === "Inventur {$gTakeId} ist noch offen — erst abschliessen oder verwerfen."
+    && array_map(static fn(object $h): array => [$h->templates, $h->context['error'], $h->context['blocked'], $h->flashes], $gNoClose) === array_fill(0, 2, [['confirmClose'], $gSentence('Abschliessen'), true, []])
+    && $gTake('confirmDiscard', ['id' => (string) $gTakeId])->context['blocked'] === false
+    && $gTakeSvc->enter($gTakeId, (int) $gTakePost($gTakeId)['version'], [$variantId => ''])->isOpen() && $count('stock_movement') === $gTakeMoves,
+    json_encode([array_map(static fn(object $h): array => [$h->templates, $h->context['blocked'] ?? null], $gNoOpen), $gIsOpen, array_map(static fn(object $h): array => [$h->context['error'] ?? null, $h->flashes], $gNoClose)], JSON_UNESCAPED_UNICODE));
+
 $mlUseRequest([], ['_origin' => 'region:stock-list']);
 $host    = $gHost();
 $gAnswer = $host->goLiveAction();
@@ -2363,6 +2418,14 @@ check('M77 the repeat takes only what was missing (the return line in Termin res
 check('M77a … and the window «Lagerbewegung» takes every kind again',
     array_unique(array_map(static fn(string $kind): string => implode(',', $gDoc('add', ['kind' => $kind])->templates), \Z77\Module\Article\Stock\StockKind::MANUAL)) === ['edit']
     && ($gDoc('add', ['kind' => 'correction'], $gFilled('-1'))->flashes[0][0] ?? '') === 'success');
+$gAskClose = $gTake('confirmClose', ['id' => (string) $gTakeId]);
+$gClosed   = $gTake('confirmClose', ['id' => (string) $gTakeId], $gTakePost($gTakeId));
+$gAnew     = $gTake('add', [], $gAhead);
+$gAnewId   = (int) $db->fetchOne('SELECT MAX(id) FROM stocktake');
+check('M77b … and the stocktake closes and opens again',
+    $gAskClose->context['blocked'] === false && $gAskClose->context['error'] === '' && $gClosed->flashes === [['success', "Inventur {$gTakeId} abgeschlossen"]]
+    && $gAnewId > $gTakeId && $gAnew->flashes === [['success', "Inventur {$gAnewId} eröffnet"]] && $gTakeSvc->discard($gAnewId, (int) $gTakePost($gAnewId)['version'])->isDiscarded(),
+    json_encode([$gAskClose->context['error'] ?? null, $gClosed->flashes, $gAnew->flashes, $gAnew->context['errors'] ?? null], JSON_UNESCAPED_UNICODE));
 $gStep = static fn(array $groups): string => $gTpl->partial('Backend/StockController/_goLiveStep', ['groups' => $groups, 'region' => 'stock-list', 'actionBase' => '/backend/order/stock']);
 check('M78 the bar above the list: «Lager noch nicht in Betrieb · 1 Auftrag in Termin» with the green «Lager in Betrieb nehmen …» opening the window — and nothing at all once nothing is missing',
     str_contains($gStep([new \Z77\Module\Article\Stock\StockPendingGroup('order', 'Termin', 'Auftrag', 1, true)]), '<strong>Lager noch nicht in Betrieb</strong> · 1 Auftrag in Termin</span>')

@@ -679,10 +679,11 @@ setting. Harness `tests/module-article.php` S10a, `tests/module-article-stock.ph
    article line is journalled) and is part of the figures in the bar.
 7. **Closed orders are not taken over (owner 2026-12-19)** — §6.5, §11 name Termin and Geliefert.
    One that is written later books its consumption then; that is corrected by hand.
-8. **Left to stage 5**: the board's box «Inventur — Anfangsinventur noch nicht gebucht →» that
+8. **Left to stage 5 (the order of the steps: done 2026-12-19)**: the board's box «Inventur — Anfangsinventur noch nicht gebucht →» that
    follows the step (it needs the stocktake table), and the order of the steps: the count time of
    the opening stocktake must lie AFTER the go-live, else delivered orders are deducted twice.
-   The window «Lagerbewegung» asks `StockGoLive::pending()` (stage 3, point 9); stage 5 has to ask it too.
+   The window «Lagerbewegung» asks `StockGoLive::pending()` (stage 3, point 9). The ORDER of the steps is
+   built with stage 5 (its point 11); the box is not built — the bar and its window name the count already.
 9. **Name and screen approved (owner 2026-12-19):** «Lager in Betrieb nehmen», the bar and its window.
 
 **Stage 5 (2026-12-19)** — `stocktake` / `stocktake_line` (migration `Version20261219130000`, schema
@@ -716,8 +717,8 @@ extended), `tests/module-order.php` C3 / M82, `tests/navigation-seeds.php`. Deci
 4. **An article a LATER stocktake already counted** takes no difference at an earlier count time
    (refused per article at saving and closing): the later count set its stock, a second difference
    before it would move today's stock away from what was counted. The same quantity is accepted, and so
-   is one taken over by a correction and left as it is (it books nothing). To
-   confirm by the owner; the alternative is a counter movement at the later count time.
+   is one taken over by a correction and left as it is (it books nothing).
+   **Owner 2026-12-19: the refusal stays** (the alternative was a counter movement at the later count time).
 5. **The count time may be ahead** (planned, printed, counted) — closing is refused until it is over.
    Closing with nothing counted is allowed: it yields the valued list.
 6. **2 000 articles** (harness I21 over the 500 000 rows of V): one form with all of them would lose
@@ -739,6 +740,13 @@ extended), `tests/module-order.php` C3 / M82, `tests/navigation-seeds.php`. Deci
     a correction by hand after the count time that repairs the same mistake doubles it. The live
     scope follows the group tree; a stocktake whose group was deleted is replaced by one over
     everything only.
+11. **Never before «Lager in Betrieb nehmen» (owner 2026-12-19)**: (a) while `StockGoLive::pending()` finds
+    anything no stocktake is opened — one sentence names the step, as in «Lagerbewegung»; (b) closing asks
+    again, because the step can return; (c) a count time before the step is refused: when the step booked a
+    QUANTITY after it (trigger `resync`), for any article of the scope at opening, for the counted ones at
+    closing. Reservations do no harm. Else delivered goods are deducted twice. So an Inventur per year end needs
+    the step done before that day (said in the help). Harness `module-order` M76d, M77b;
+    `module-article-stock` I20a, L1–L4. Limit: `article.md` ARTICLE-STOCKTAKE-002.
 
 **Stage 6 (2026-12-19)** — B6: `StockFigures::availableFor()`, module-order's `Stock\AvailabilityHints`,
 `OrderControllerTrait::stockHintsAction()`, core.js «row hints». B7: `Stock\StockAtList`,

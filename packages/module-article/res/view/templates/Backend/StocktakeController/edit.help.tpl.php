@@ -28,6 +28,6 @@
 </section>
 <p><strong>Aufträge in Termin:</strong> Ihre Ware liegt noch im Lager und wird mitgezählt. Ist sie schon ausgeliefert, der Auftrag aber noch in «Termin», die Menge trotzdem mitzählen — sonst zieht sie zuerst die Inventur und dann der Auftrag ab.</p>
 <p><strong>Korrekturen von Hand</strong> am Bestand, die schon beheben, was hier gezählt wird, nicht noch einmal eintragen — sonst wirkt die Differenz doppelt.</p>
-<p><strong>Verwerfen …</strong> beendet die Inventur, ohne den Bestand zu ändern. Sie bleibt unter «Abgeschlossen» als «verworfen» sichtbar.</p>
+<p><strong>Verwerfen …</strong> beendet die Inventur, ohne den Bestand zu ändern. Sie bleibt unter «Abgeschlossen» als «verworfen» sichtbar. Liegt ihr Zählzeitpunkt vor dem Schritt «Lager in Betrieb nehmen», lässt sie sich nicht abschliessen: verwerfen und mit einem späteren Zeitpunkt neu eröffnen.</p>
 <?php endif; ?>
 <p><strong>Drucken ▾:</strong> <?= $open ? 'die <strong>Zählliste</strong> zum Mitnehmen (ohne Soll) und ' : '' ?>die <strong>Inventurliste</strong> mit Menge, Einstandswert, Wert und Total für den Abschluss.</p>

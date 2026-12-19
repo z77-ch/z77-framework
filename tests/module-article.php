@@ -1197,14 +1197,14 @@ check('I2 a row: the PENCIL opens the open one (who opened it), the LOCK a close
 $iFinding = \Z77\Persistence\Doctrine\OpenWork\Finding::warning('Auftrag 1040 …', 'sales-order:15', ['number' => '1040', 'party' => 'Muster & Co', 'date' => '17.12.2026', 'articles' => 'Merlot · 12', 'href' => '/backend/order/order/edit?id=15']);
 $iPlain   = \Z77\Persistence\Doctrine\OpenWork\Finding::warning('Etwas anderes hält Ware.', 'x:1');
 $iCommon  = ['csrfToken' => 'tok', 'entityCsrf' => 'ent', 'window' => true, 'actionBase' => $iBase];
-$iAdd     = static fn(array $c): string => $tplRenderer->partial($iNs . 'add', $c + $iCommon + ['open' => null, 'error' => '', 'errors' => [], 'countTime' => '2026-12-31T18:00', 'group' => 0, 'groups' => $fTree->selectableNodes(), 'findings' => []]);
+$iAdd     = static fn(array $c): string => $tplRenderer->partial($iNs . 'add', $c + $iCommon + ['blocked' => '', 'error' => '', 'errors' => [], 'countTime' => '2026-12-31T18:00', 'group' => 0, 'groups' => $fTree->selectableNodes(), 'findings' => []]);
 $iAddHtml = $iAdd(['findings' => [$iFinding, $iPlain]]);
-$iAddOpen = $iAdd(['open' => $iTake(4), 'error' => 'Inventur 4 ist noch offen — erst abschliessen oder verwerfen.']);
+$iAddOpen = $iAdd(['blocked' => 'Inventur 4 ist noch offen — erst abschliessen oder verwerfen.']);
 check('I3 «Inventur eröffnen»: the count time OUTSIDE the region that follows the scope, the scope «Alle Warengruppen» (the words of every group filter, owner 2026-12-19) or a group; the orders in Termin as a table, each number opens its order (a warning — «Eröffnen» stays); a finding without facts shows its sentence; escaped',
     strpos($iAddHtml, 'name="count_time"') < strpos($iAddHtml, 'data-fetch-region="stocktake-scope"') && str_contains($iAddHtml, 'data-fetch-region-follow') && str_contains($iAddHtml, 'value="2026-12-31T18:00"')
     && str_contains($iAddHtml, 'name="group"') && str_contains($iAddHtml, '<option value="0" selected>Alle Warengruppen</option>') && !str_contains($iAddHtml, 'Alle Lagerartikel') && str_contains($iAddHtml, '<strong>2 Aufträge in Termin</strong> halten Artikel dieser Inventur.')
     && str_contains($iAddHtml, 'data-window-open="/backend/order/order/edit?id=15"') && str_contains($iAddHtml, 'Muster &amp; Co') && str_contains($iAddHtml, '>Etwas anderes hält Ware.</span>') && str_contains($iAddHtml, '>Eröffnen</button>'));
-check('I4 while one is open the window only says so — no form, no button', str_contains($iAddOpen, 'be-modal__alert--error">Inventur 4 ist noch offen — erst abschliessen oder verwerfen.</div>') && !str_contains($iAddOpen, '<form') && !str_contains($iAddOpen, '<button'));
+check('I4 while one is open (or «Lager in Betrieb nehmen» is not done) the window only says so — no form, no button', str_contains($iAddOpen, 'be-modal__alert--error">Inventur 4 ist noch offen — erst abschliessen oder verwerfen.</div>') && !str_contains($iAddOpen, '<form') && !str_contains($iAddOpen, '<button'));
 $iEdit = static function ($take, $sheet, array $c = [], array $query = []) use ($tplRenderer, $iNs, $iCommon, $iList): string {
     $state  = $iList::sheet()->read($query);
     $paging = $state->paging($sheet->total());
@@ -1237,14 +1237,15 @@ $iBig = $iEdit($iTake(6), new \Z77\Module\Article\Stock\StocktakeSheet($iMany, '
 check('I9 2 000 articles are PAGED by 100: the page posts 100 quantities (PHP drops what exceeds `max_input_vars`, 1000 by default, without a word), the form comes back to its page, the total says it is of all',
     substr_count($iBig, ' name="counted[') === 100 && str_contains($iBig, 'name="counted[201]"') && !str_contains($iBig, 'name="counted[200]"') && preg_match('#action="/backend/order/stocktake/edit\?id=6&amp;[^"]*page=3#', $iBig) === 1
     && str_contains($iBig, 'Total Warenwert (alle 2000 Artikel)') && str_contains($iBig, 'Seite 3 von 20') && strlen($iBig) < 300000, (string) strlen($iBig));
-$iAsk   = static fn(string $tpl, $take, string $error = ''): string => $tplRenderer->partial($iNs . $tpl, ['stocktake' => $take, 'sheet' => $iSheet, 'error' => $error] + $iCommon);
+$iAsk   = static fn(string $tpl, $take, string $error = '', bool $blocked = false): string => $tplRenderer->partial($iNs . $tpl, ['stocktake' => $take, 'sheet' => $iSheet, 'error' => $error, 'blocked' => $blocked] + $iCommon);
 $iClose = $iAsk('confirmClose', $iTake(4, 'Wein'));
 $iEarly = $iAsk('confirmClose', $iTake(4, 'Wein', null, null, '2099-12-31 18:00'), 'zu früh');
+$iShutQ = $iAsk('confirmClose', $iTake(4, 'Wein'), 'gesperrt', true);
 $iDrop  = $iAsk('confirmDiscard', $iTake(4, 'Wein'));
-check('I10 the questions: closing says how many are counted and differ, what happens to the rest and that it is final, the button «Abschliessen»; before the count time no button; discarding «Verwerfen»; both carry the version and the token',
+check('I10 the questions: closing says how many are counted and differ, what happens to the rest and that it is final, the button «Abschliessen»; before the count time, or while it is blocked («Lager in Betrieb nehmen»), no button; discarding «Verwerfen»; both carry the version and the token',
     str_contains($iClose, '3 von 4 Artikeln gezählt, 3 mit Differenz. Der Bestand wird um die Differenzen berichtigt, per 30.11.2026 18:00. Nicht gezählte Artikel bleiben unverändert und stehen mit dem Soll in der Liste. Danach lässt sich diese Inventur nicht mehr ändern.')
     && str_contains($iClose, '>Abschliessen</button>') && str_contains($iClose, 'name="version" value="1"') && str_contains($iClose, 'name="entity_csrf" value="ent"') && stripos($iClose, 'buch') === false
-    && !str_contains($iEarly, 'Abschliessen</button>') && str_contains($iEarly, 'zu früh') && str_contains($iDrop, '>Verwerfen</button>') && str_contains($iDrop, 'Der Bestand bleibt, wie er ist.'));
+    && !str_contains($iEarly, 'Abschliessen</button>') && str_contains($iEarly, 'zu früh') && !str_contains($iShutQ, 'Abschliessen</button>') && str_contains($iShutQ, 'gesperrt') && str_contains($iDrop, '>Verwerfen</button>') && str_contains($iDrop, 'Der Bestand bleibt, wie er ist.'));
 $iTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/StocktakeControllerTrait.php');
 $iHost  = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Controllers/Order/StocktakeController.php');
 check('I11 the trait: every write guarded by `#[Csrf]` and the entity token, all of them through StocktakeService; the host controller only mounts it; the helps are attached and explain the fields; no financial class behind the stocktake',
