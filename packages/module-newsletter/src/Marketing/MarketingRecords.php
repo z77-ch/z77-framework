@@ -24,10 +24,11 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     ({@see \Z77\Module\Newsletter\Unsubscribe\Unsubscriptions}), from the advertising page
  *     ({@see AdvertisingAnswers}) and from «Abmelden …» in the
  *     backend ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList});
- *   - {@see consentByPerson()} — a yes the PERSON gives on the advertising page: the only one that
- *     takes an earlier «no» back;
+ *   - {@see consentByPerson()} — a yes the PERSON gives on the advertising page or by the link of a
+ *     sign-up's confirmation mail (ADR-064): the only one that takes an earlier «no» back;
  *   - {@see recordConsent()} — a yes the OPERATOR records («+ Datensatz», «Einwilligung
- *     erfassen …», the import), never over a «no»;
+ *     erfassen …», the import, the release of a sign-up request), never over a «no»; {@see operatorRefusal()}
+ *     says why he cannot;
  *   - {@see reconcile()} — who has a record: every address a provider lists ({@see MarketingProviders},
  *     built in: the active contacts), before every recipient list and on Newsletter › Marketing-Datensätze;
  *   - {@see answer()} — the answer in one word. The suppression list keeps a «no» as well (it
@@ -121,22 +122,53 @@ final class MarketingRecords
      *
      * An `undeliverable` address stays blocked, also when it carries the flag `unsubscribed`.
      *
-     * @param string $origin `newsletter:<id>`
-     * @param string $name     for a new record only — an existing one keeps its name and language
+     * Callers: the advertising page and the public sign-up's hand-overs when the PERSON clicked the
+     * confirmation link (ADR-064, {@see NewsletterSignUp}) — never a backend screen or an import.
+     *
+     * @param string $origin `newsletter:<id>` | `signup:<request id>`
+     * @param string $name     the full name; for a new record only — an existing one keeps its name and language
+     * @param string $firstName        for a new record only (ADR-064 build plan §2.3: a project's hand-over that
+     *                                 creates the contact in the same unit of work, before any reconciliation)
+     * @param string $letterSalutation for a new record only, as $firstName
      * @return string {@see DONE} | {@see ALREADY} | {@see BLOCKED}
      */
-    public function consentByPerson(string $email, string $origin, string $name = '', string $language = '', ?\DateTimeImmutable $now = null): string
+    public function consentByPerson(string $email, string $origin, string $name = '', string $language = '', ?\DateTimeImmutable $now = null, string $firstName = '', string $letterSalutation = ''): string
     {
         $now ??= new \DateTimeImmutable();
 
-        return $this->exclusively(fn(): string => (string) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $name, $language, $now): string {
+        return $this->exclusively(fn(): string => (string) $this->em->getTransaction(NewsletterSuppression::class)->run(function () use ($email, $origin, $name, $language, $now, $firstName, $letterSalutation): string {
             $lifted = $this->suppressions()->removeUnsubscribed($email);
             if ($this->suppressions()->isUndeliverable($email)) {
                 return self::BLOCKED;   // one row per address, of another reason: nothing was removed
             }
 
-            return $this->subscribers()->consentByPerson($email, $name, $language, $origin, $now, $lifted) ? self::DONE : self::ALREADY;
+            return $this->subscribers()->consentByPerson($email, $name, $language, $origin, $now, $lifted, $firstName, $letterSalutation) ? self::DONE : self::ALREADY;
         }));
+    }
+
+    /**
+     * Why the OPERATOR cannot record a yes for the address — null when he can ({@see recordConsent()} would
+     * write). In this order: undeliverable, a «no» in either store (only the person takes it back), a yes
+     * already. The one wording of the operator's refusal: Newsletter › Marketing-Datensätze
+     * ({@see \Z77\Module\Newsletter\Ui\Subscribers\SubscriberList::refusalFor()}) and the release of a
+     * sign-up request ({@see NewsletterSignUp}). A caller that writes after it takes {@see exclusively()}
+     * around both.
+     */
+    public function operatorRefusal(string $email): ?string
+    {
+        $email = mb_strtolower(trim($email));
+        if ($this->suppressions()->isUndeliverable($email)) {
+            return 'Steht als unzustellbar auf der Sperrliste.';
+        }
+        $record = $this->subscribers()->ofEmail($email);
+        $on     = static fn(?\DateTimeImmutable $at): string => $at === null ? '' : 'am ' . $at->format('d.m.Y') . ' ';
+        if ($record?->getState() === NewsletterSubscriber::STATE_UNSUBSCRIBED || $this->suppressions()->holdsRefusal($email)) {
+            $at = $record?->getUnsubscribedAt() ?? $this->suppressions()->ofEmail($email)?->getCreatedAt();
+
+            return 'Hat ' . $on($at) . 'nein gesagt — das ändert nur die Person selbst.';
+        }
+
+        return $record?->isActive() === true ? 'Hat ' . $on($record->getConsentAt()) . 'schon ja gesagt.' : null;
     }
 
     /**

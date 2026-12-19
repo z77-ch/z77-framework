@@ -17,6 +17,7 @@ use Z77\Module\Newsletter\Entities\NewsletterSubscriberDate;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriberInterest;
 use Z77\Module\Newsletter\Entities\NewsletterSuppression;
 use Z77\Module\Newsletter\Marketing\ContactAddresses;
+use Z77\Module\Newsletter\Marketing\NewsletterSignUp;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
 use Z77\Module\Newsletter\Source\SubscriberSource;
@@ -88,8 +89,12 @@ return [
 
     // «Erneut senden» on Service › Postausgang (NEWSLETTER-UNSUB-CANCEL-001): module-mailing's
     // registry `outboxRetryVetoes` asks the veto of the source prefix — a failed newsletter mail
-    // to an address now on the suppression list is not sent again.
-    'outboxRetryVetoes' => ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class],
+    // to an address now on the suppression list is not sent again; a failed confirmation mail of the
+    // public sign-up (ADR-064) only while its request is still open and its link valid.
+    'outboxRetryVetoes' => [
+        'newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class,
+        'signup'     => \Z77\Module\Newsletter\SignUp\SignUpRetryVeto::class,
+    ],
 
     // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;
     // `columns` since the addendum 2026-12-06).
@@ -124,6 +129,20 @@ return [
     // sentence, e.g. ['yesHeading' => 'Produktinformationen sind eingeschaltet'] — in a project's
     // extension file `App/Config/advertisingTextsConfig.inc.php` of any module.
     'advertisingTexts' => [],
+
+    // The public sign-up (ADR-064 decision 16, newsletter-sign-up-bauplan.md §4): what a confirmed request
+    // becomes, key => class implementing `SignUp\SignUpHandOver`, read by `SignUp\SignUpHandOvers` the way the
+    // seams are (the key here plus the extension file `App/Config/signUpHandOversConfig.inc.php` of any module).
+    // The built-in one gives the marketing record's yes. `SignUp\SignUpRequests::request()` takes a request
+    // for a key (stage 3); its click runs the hand-over (stage 4).
+    'signUpHandOvers' => [
+        'newsletter' => NewsletterSignUp::class,
+    ],
+
+    // The sentences of the sign-up's mail, page and form: only the DEVIATION from the defaults in code
+    // (`SignUp\SignUpTexts::DEFAULTS`, which lists the keys and their placeholders), key => whole sentence —
+    // in a project's extension file `App/Config/signUpTextsConfig.inc.php` of any module.
+    'signUpTexts' => [],
 
     // Who has a marketing record (ADR-063 decisions 5 and 7): the address providers, key => class
     // implementing `Marketing\AddressProvider`, read the same way. The built-in one lists the active

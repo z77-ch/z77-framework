@@ -1194,8 +1194,8 @@ check('U3 bad declarations fail at registration: a list, not a veto, a bad prefi
     && caught(fn() => new \Z77\Module\Mailing\Outbox\RetryVetoes(['newsletter' => NotAProvider::class]), \RuntimeException::class) !== null
     && caught(fn() => new \Z77\Module\Mailing\Outbox\RetryVetoes(['News:letter' => TestSuppressedVeto::class]), \RuntimeException::class) !== null);
 $nlDeclared = (require $root . '/packages/module-newsletter/src/App/Config/newsletterConfig.inc.php')['outboxRetryVetoes'] ?? null;
-check('U4 module-mailing declares no veto of its own (the key is there, empty); module-newsletter declares `newsletter` => SuppressionRetryVeto — the outbox names no newsletter class',
-    (DI::getModuleManager()->getModuleConfig('mailing')?->get('outboxRetryVetoes') ?? null) === [] && $nlDeclared === ['newsletter' => 'Z77\\Module\\Newsletter\\Unsubscribe\\SuppressionRetryVeto']
+check('U4 module-mailing declares no veto of its own (the key is there, empty); module-newsletter declares `newsletter` => SuppressionRetryVeto (and `signup` => SignUpRetryVeto, ADR-064) — the outbox names no newsletter class',
+    (DI::getModuleManager()->getModuleConfig('mailing')?->get('outboxRetryVetoes') ?? null) === [] && $nlDeclared === ['newsletter' => 'Z77\\Module\\Newsletter\\Unsubscribe\\SuppressionRetryVeto', 'signup' => 'Z77\\Module\\Newsletter\\SignUp\\SignUpRetryVeto']
     && !str_contains(implode('', array_map('file_get_contents', glob($package . '/src/*/*.php'))), 'Module\\Newsletter'),
     json_encode($nlDeclared));
 $db->executeStatement('DELETE FROM mail_outbox');

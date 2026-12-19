@@ -1,0 +1,332 @@
+<?php
+
+namespace Z77\Module\Newsletter\SignUp;
+
+use Z77\Core\DI;
+use Z77\Module\Mailing\Outbox\InvalidOutboxMailException;
+use Z77\Module\Mailing\Outbox\OutboxDraft;
+use Z77\Module\Mailing\Outbox\OutboxService;
+use Z77\Module\Newsletter\Marketing\UndeliverableVeto;
+use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
+use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest as SignUpRequestRow;
+use Z77\Module\Newsletter\SignUp\Repositories\SignUpMailRepository;
+use Z77\Module\Newsletter\SignUp\Repositories\SignUpRequestRepository;
+use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Shared\Mail\MailDoor;
+use Z77\Shared\Mail\Message;
+
+/**
+ * The request service of the public sign-up (ADR-064; build plan `newsletter-sign-up-bauplan.md` stage 3).
+ *
+ *   - {@see request()} — the one call a sign-up form makes (sign-up contract v1, plan §4): stores a REQUEST
+ *     and decides about the confirmation mail. It returns nothing the visitor could be told (decision 9):
+ *     a known address, an undeliverable one, one over the cap and a test door without a redirect all take
+ *     the same path and end the same way;
+ *   - {@see resolve()} — the request a confirmation link names (stage 4's pages);
+ *   - {@see resend()} — the operator queues the mail once more (owner Q6), counted against the cap.
+ *
+ * Stages 4 and 5 add the click, the release, the repeat and the discard.
+ *
+ * The mail goes through the outbox (decision 6, owner Q10) with the actor `signup` and the source
+ * `signup:<request id>/<n>`, from the installation's default sender, without `List-Unsubscribe` (it is no
+ * advertising). It carries fixed text from {@see SignUpTexts} and the link — no payload value and no typed
+ * name (decision 5). Its retry on Service › Postausgang is checked by {@see SignUpRetryVeto}.
+ *
+ * Called inside a guest request: no session, no current user is read. A hand-over key that is not
+ * registered is a programming error and throws (decision 15); everything about the address is decided
+ * silently and recorded on the request's `mail_note`.
+ */
+final class SignUpRequests
+{
+    /** The outbox actor and the prefix of the outbox source (`signup:<id>/<n>`). */
+    public const ACTOR = 'signup';
+
+    /** The confirmation page (stage 4 routes it): the mail's link and the page's address from one place. */
+    public const PAGE = '/bestaetigung/{token}';
+
+    public const TEMPLATE = 'emails/signUpConfirmation';
+    public const TEMPLATE_NAMESPACE = 'Z77\\Module\\Newsletter';
+
+    /** The keys of {@see SignUpTexts} the mail renders, in the template's order. */
+    private const MAIL_TEXTS = ['greeting' => 'mailGreeting', 'lead' => 'mailLead', 'button' => 'mailButton',
+        'fallback' => 'mailFallback', 'validity' => 'mailValidity', 'ignore' => 'mailIgnore'];
+
+    /** Why the operator's resend queued no mail — by the mail note it would have left (German, for the operator). */
+    private const RESEND_REFUSALS = [
+        SignUpRequestRow::MAIL_NOTE_UNDELIVERABLE => 'Keine Mail gesendet: Die Adresse ist als unzustellbar gesperrt.',
+        SignUpRequestRow::MAIL_NOTE_CAP           => 'Keine Mail gesendet: An diese Adresse sind in der letzten Zeit schon so viele Bestätigungs-Mails gegangen, wie erlaubt sind. Bitte später nochmals versuchen.',
+        SignUpRequestRow::MAIL_NOTE_DOOR          => 'Keine Mail gesendet: Auf dieser Installation (Testbetrieb) ist keine Umleitungsadresse gesetzt (mail.redirectAllTo).',
+        SignUpRequestRow::MAIL_NOTE_OUTBOX        => 'Keine Mail gesendet: Der Postausgang hat die Mail nicht angenommen.',
+    ];
+
+    /**
+     * @param string $baseUrl      `CANONICAL_BASE_URL` — the link's origin; '' = no link can be built, no mail
+     * @param string $mailLanguage the language the mail's frame renders in (its closing note) — the
+     *                             installation's default, the language the texts are written in
+     */
+    public function __construct(
+        private UnifiedEntityManager $em,
+        private SignUpHandOvers $handOvers,
+        private SignUpTexts $texts,
+        private OutboxService $outbox,
+        private MailVeto $veto,
+        private MailDoor $door,
+        private string $baseUrl,
+        private string $mailLanguage = 'de',
+    ) {
+        $this->baseUrl = rtrim(trim($baseUrl), '/');
+    }
+
+    /**
+     * The installation's service: the registry and the texts of every module, the outbox and the mail
+     * door of this process, the suppression list's veto (plan S7 — the newsletter's part, handed in here).
+     */
+    public static function create(): self
+    {
+        $modules = DI::getModuleManager();
+        $em      = DI::getUnifiedEntityManager();
+        $door    = MailDoor::current();
+
+        return new self(
+            $em,
+            SignUpHandOvers::fromModules($modules),
+            SignUpTexts::fromModules($modules),
+            new OutboxService($em, null, null, null, $door),
+            UndeliverableVeto::create(),
+            $door,
+            defined('CANONICAL_BASE_URL') ? (string) CANONICAL_BASE_URL : '',
+            DI::getI18n()->getDefaultLanguage(),
+        );
+    }
+
+    /**
+     * A valid submit of a sign-up form. Behind the lock of the address (plan S6) and in ONE unit of work:
+     * an identical submit whose request is still open → nothing (decision 2); else a new `pending` request
+     * whose link is valid for the hand-over's `linkHours()`, then the mail — not to an address the
+     * installation marked undeliverable (decision 11), not over the hand-over's cap (decision 14), not when
+     * the outbox refuses it (a test door without `mail.redirectAllTo`); the reason is the request's
+     * `mail_note`. The request is stored in every case.
+     *
+     * @param string               $email    as typed — trimmed and lower-cased here
+     * @param string               $language the language of the submit ('' = none known)
+     * @param array<string, mixed> $payload  the validated field values of the form (JSON-encodable)
+     * @throws \InvalidArgumentException the hand-over key is not registered (decision 15 — a programming error)
+     */
+    public function request(string $handOverKey, string $email, string $language, array $payload): void
+    {
+        $handOver = $this->handOvers->get($handOverKey)
+            ?? throw new \InvalidArgumentException("There is no sign-up hand-over '{$handOverKey}' (signUpHandOvers).");
+        $email    = mb_strtolower(trim($email));
+        $hash     = self::payloadHash($handOverKey, $email, $payload);
+        $requests = $this->requests();
+        $locked   = $requests->lockAddress($email);
+        try {
+            $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($handOver, $handOverKey, $email, $language, $payload, $hash, $requests): void {
+                $now = self::now();
+                if ($requests->hasOpenIdentical($hash, $now)) {
+                    return;
+                }
+                $row = new SignUpRequestRow(
+                    $handOverKey, $email, $language, $payload, $hash, RequestTokens::newSecret(),
+                    $now, $now->modify('+' . $handOver->linkHours() . ' hours')
+                );
+                $this->em->persist($row);
+                $this->em->flush();
+
+                $note = $this->refusalNote($row, $handOver, $now) ?? $this->queueMail($row, $handOver, $now, self::ACTOR);
+                if ($note !== '') {
+                    $requests->noteMail((int) $row->getId(), $note, $now);
+                }
+            });
+        } finally {
+            if ($locked) {
+                $requests->unlockAddress($email);
+            }
+        }
+    }
+
+    /**
+     * The request a confirmation link names — as the database has it now, expired or not.
+     *
+     * @return SignUpRequestRow|null null: malformed, unknown, deleted, or a token this request's secret did not sign
+     */
+    public function resolve(string $token): ?SignUpRequestRow
+    {
+        $id = RequestTokens::requestId($token);
+        if ($id === null) {
+            return null;
+        }
+        $row = $this->requests()->fresh($id);
+
+        return $row !== null && (new RequestTokens($row->getSecret()))->matches($token) ? $row : null;
+    }
+
+    /**
+     * «Mail erneut senden …» (owner Q6): the same link once more — only while the request is `pending` and
+     * its link valid, and counted against the hand-over's cap like every confirmation mail; the undeliverable
+     * veto holds as for a submit. Behind the address's lock and in one unit of work; a refusal writes nothing.
+     * The outbox row names $actor as the one who queued it.
+     *
+     * @throws SignUpRefused the reason, German, for the operator
+     */
+    public function resend(int $id, string $actor): void
+    {
+        $row = $this->requests()->fresh($id) ?? throw new SignUpRefused('Diese Anmeldung gibt es nicht mehr.');
+        $handOver = $this->handOvers->get($row->getHandOverKey())
+            ?? throw new SignUpRefused("Diese Anmeldung lässt sich nicht mehr bestätigen: «{$row->getHandOverKey()}» ist nicht mehr eingerichtet.");
+        $requests = $this->requests();
+        $locked   = $requests->lockAddress($row->getEmail());
+        try {
+            $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($id, $row, $handOver, $requests, $actor): void {
+                $now = self::now();
+                if (!$requests->claimResend($id, $now)) {
+                    $current = $requests->fresh($id);
+                    throw new SignUpRefused(match (true) {
+                        $current === null                                       => 'Diese Anmeldung gibt es nicht mehr.',
+                        $current->getState() !== SignUpRequestRow::STATE_PENDING => 'Diese Anmeldung ist schon bestätigt — eine Bestätigungs-Mail braucht es nicht mehr.',
+                        default                                                 => 'Der Link dieser Anmeldung ist abgelaufen — eine neue Mail würde denselben, abgelaufenen Link enthalten.',
+                    });
+                }
+                $note = $this->refusalNote($row, $handOver, $now) ?? $this->queueMail($row, $handOver, $now, $actor);
+                if ($note !== '') {
+                    throw new SignUpRefused(self::RESEND_REFUSALS[$note]);
+                }
+            });
+        } finally {
+            if ($locked) {
+                $requests->unlockAddress($row->getEmail());
+            }
+        }
+    }
+
+    /**
+     * The hash an identical submit is found by (decision 2): SHA-256 hex of the hand-over key, the address
+     * (trimmed, lower-cased) and the CANONICAL payload — its keys sorted at every level (a list keeps its
+     * order), JSON with unicode and slashes unescaped. Two submits that differ only in the order of their
+     * fields are identical; `"1"` and `1` are not.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function payloadHash(string $handOverKey, string $email, array $payload): string
+    {
+        return hash('sha256', $handOverKey . "\n" . mb_strtolower(trim($email)) . "\n"
+            . json_encode(self::canonical($payload), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * The reason no mail may go, before the outbox is asked: the address is undeliverable (decision 11) or
+     * the hand-over's cap is reached in any of its windows (decision 14). null = a mail may go.
+     */
+    private function refusalNote(SignUpRequestRow $row, SignUpHandOver $handOver, \DateTimeImmutable $now): ?string
+    {
+        if ($this->veto->isUndeliverable($row->getEmail())) {
+            return SignUpRequestRow::MAIL_NOTE_UNDELIVERABLE;
+        }
+        if ($this->mails()->capReached($row->getEmail(), $row->getHandOverKey(), $handOver->mailCap(), $now)) {
+            return SignUpRequestRow::MAIL_NOTE_CAP;
+        }
+
+        return null;
+    }
+
+    /**
+     * Queues the confirmation mail and counts it ({@see SignUpMail}); '' when queued, else the mail note.
+     * The outbox joins the caller's unit of work; a draft it refuses writes nothing.
+     *
+     * @param string $actor the outbox row's «queued by»: `signup` for a submit, the operator for a resend
+     */
+    private function queueMail(SignUpRequestRow $row, SignUpHandOver $handOver, \DateTimeImmutable $now, string $actor): string
+    {
+        $id = (int) $row->getId();
+        if ($this->baseUrl === '') {
+            error_log("SignUpRequests: no confirmation mail for sign-up request {$id} — CANONICAL_BASE_URL is empty, the link would point nowhere.");
+
+            return SignUpRequestRow::MAIL_NOTE_OUTBOX;
+        }
+        $draft = $this->draft($row, $handOver)->withSource(self::ACTOR . ':' . $id . '/' . ($this->mails()->countOf($id) + 1));
+        try {
+            $this->outbox->queue($draft, $actor);
+        } catch (InvalidOutboxMailException $e) {
+            if ($this->isClosedDoor()) {
+                return SignUpRequestRow::MAIL_NOTE_DOOR;
+            }
+            error_log("SignUpRequests: the outbox refused the confirmation mail of sign-up request {$id} — " . $e->getMessage());
+
+            return SignUpRequestRow::MAIL_NOTE_OUTBOX;
+        }
+        $this->em->persist(new SignUpMail($id, $row->getEmail(), $row->getHandOverKey(), $now));
+        $this->em->flush();
+
+        return '';
+    }
+
+    /**
+     * The mail: subject and body from {@see SignUpTexts} with the hand-over's title and the link's end, the
+     * link — nothing the visitor typed, no `List-Unsubscribe`, no sender identity (the installation's).
+     */
+    private function draft(SignUpRequestRow $row, SignUpHandOver $handOver): OutboxDraft
+    {
+        $values = [
+            SignUpTexts::TITLE => $handOver->title(),
+            SignUpTexts::UNTIL => $row->getExpiresAt()->format('d.m.Y, H:i') . ' Uhr',
+        ];
+        $token = (new RequestTokens($row->getSecret()))->token((int) $row->getId());
+        $texts = [];
+        foreach (self::MAIL_TEXTS as $name => $key) {
+            $texts[$name] = $this->texts->text($key, $values);
+        }
+
+        return OutboxDraft::template(
+            $row->getEmail(),
+            $this->texts->text('mailSubject', $values),
+            self::TEMPLATE,
+            self::TEMPLATE_NAMESPACE,
+            [
+                'title' => $handOver->title(),
+                'url'   => $this->baseUrl . str_replace('{token}', rawurlencode($token), self::PAGE),
+                'until' => $values[SignUpTexts::UNTIL],
+                'texts' => $texts,
+            ]
+        )->withLanguage($this->mailLanguage);
+    }
+
+    /** A non-production door without a usable `mail.redirectAllTo` — the outbox refuses every draft there. */
+    private function isClosedDoor(): bool
+    {
+        if ($this->door->isProduction()) {
+            return false;
+        }
+        try {
+            (new Message())->to($this->door->redirectAllTo());
+        } catch (\InvalidArgumentException) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /** @param array<mixed> $value */
+    private static function canonical(array $value): array
+    {
+        if (!array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        }
+
+        return array_map(static fn(mixed $v): mixed => is_array($v) ? self::canonical($v) : $v, $value);
+    }
+
+    private static function now(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable(date('Y-m-d H:i:s'));   // whole seconds, as the DATETIME columns hold them
+    }
+
+    private function requests(): SignUpRequestRepository
+    {
+        return $this->em->getRepository(SignUpRequestRow::class);
+    }
+
+    private function mails(): SignUpMailRepository
+    {
+        return $this->em->getRepository(SignUpMail::class);
+    }
+}

@@ -2,7 +2,7 @@
 
 **Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
-day (§2). Stage 1 built 2026-12-18 (data model and migration, §6); stages 2–8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default hand-over; request service, token, confirmation mail — §6); stages 4–8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -517,6 +517,47 @@ Storage only; nothing reads or writes it yet.
 
 ### Stage 2 — hand-over registry, texts, default hand-over
 
+**Built 2026-12-18** — green (module-newsletter-signup 67/0, module-newsletter-subscribers 123/0,
+module-newsletter 470/0). No migration. Points settled while building:
+
+- **S2 read as «nothing of the newsletter but what the contract names».** `SignUp\` names three types of the
+  module outside itself: `Marketing\MarketingRecords` (§4 fixes it as the parameter of `handOver()`),
+  `Registry\ModuleDeclarations` and `Source\OptionalSource` (the registry rules this stage names). The key's
+  kebab shape is `SignUpHandOvers::KEY_PATTERN`, the same regex as `NewsletterLinks::NAME_PATTERN` written
+  again, so that `SignUp\` does not read the newsletter's link registry. Harness R16 fences it (code tokens,
+  comments aside).
+- **`SignUpTexts` ships one key now, `blockedText`** — the only sentence stage 2 uses (the default hand-over's
+  refusal). The texts of the mail, the page and the form come with stages 3, 4 and 6 (stage 6 names its four);
+  a new key is additive, a project cannot have declared it before. Which placeholder a text takes is
+  `SignUpTexts::PLACEHOLDERS` per key; `blockedText` takes `{titel}` only — it is stored as the request's
+  result and shown on the list, so it never names the address. Its wording («An diese Adresse können wir
+  zurzeit keine E-Mails senden. Die Anmeldung für «{titel}» lässt sich darum nicht abschliessen.») is a draft
+  for board S2. `text($key, $values)` fills the placeholders of that key.
+- **The declarations checked at registration:** a non-empty `title()`, `linkHours()` 1–168, `mailCap()` with at
+  least one window, each `int` seconds ≥ 1 ⇒ `int` mails ≥ 1 (a string count is refused). `SignUpHandOvers`
+  also has `all()` (stage 5 shows «Anmeldung für» only when more than one hand-over is registered).
+- **`HandOverResult`** — `done()` / `refused()`, the text trimmed, 1 to 500 characters (the column
+  `result_text`); a longer or empty one throws — in stage 4 that is «failed», not a silent cut.
+- **`SignUp\SignUpRequest`** (the value object, beside the entity of the same short name) — `final readonly`,
+  `PERSON` / `OPERATOR` are the row's words (`person` / `operator`), the constructor refuses an id below 1,
+  another confirmer, an empty address or origin; `byPerson()`.
+- **`MailVeto::isUndeliverable(string $email): bool`** — the method name. `Marketing\UndeliverableVeto` has a
+  `create()` and no config entry: stage 3's `SignUpRequests::create()` wires it.
+- **The default hand-over:** the person's path passes the request's `origin` (`signup:<id>`) and the click's
+  time to `consentByPerson()`; DONE and ALREADY both answer `done('Marketing-Datensatz #<id>')`. The operator's
+  path: an `active` record that is not undeliverable → `done('Marketing-Datensatz #<id> (hatte schon ja
+  gesagt)')`, except when the record's yes IS this release's (same origin and time) — then the plain
+  reference, so a repeat answers as the first call did. `recordConsent()` gets the release's time as the
+  consent time and the wall clock as `now`; when it returns false behind the lock (cannot happen, as on the
+  screen) the refusal is `operatorRefusal()` or «Hat schon geantwortet.». The record id is read through the
+  repository — no new `MarketingRecords` method. Both reference wordings are drafts for board S1.
+- **`operatorRefusal()`** is `refusalFor()`'s body moved unchanged; it reads through the `MarketingRecords`
+  instance's entity manager. `CONSENT_TEXT` translates `signup:<digits>` only (`signup:x` stays as stored).
+  The help of Marketing-Datensätze does not name «Anmeldung» yet — nothing stores it before stage 4.
+- **Harness placement:** the subscribers harness checks sit as S6a (the sentences) and Q4b (the origin words —
+  section Q is where the column's words are tested), not S / R. `tests/module-newsletter.php` needed no
+  change: its `consentByPerson()` call keeps working with the two added optional parameters.
+
 Library only; nothing calls it yet except the harness.
 
 - **New in `src/SignUp/`:** `SignUpHandOver`, `AbstractSignUpHandOver`, `SignUpRequest`, `HandOverResult`
@@ -550,6 +591,53 @@ Library only; nothing calls it yet except the harness.
 - **Owner looks at:** nothing visible. **Manual check (deploy):** none.
 
 ### Stage 3 — request service, token, confirmation mail
+
+**Built 2026-12-18** — module-newsletter-signup 97/0 (sections T and Q; R14 and R16 adjusted). No migration. The owner
+saw the rendered mail before the commit. Points settled while building:
+
+- **No `MarketingRecords` in the service yet.** The plan's «`create()` wires … the `MarketingRecords` instance» is read as
+  «when it is used»: stage 3 has no hand-over call, so the constructor takes the entity manager, the registry, the texts,
+  the outbox, the veto, the mail door, the base URL and the mail language; stage 4 adds the records instance with
+  `confirm()`.
+- **`create()` names `Marketing\UndeliverableVeto`** — the one place `SignUp\` hands the newsletter's veto in (S7, as
+  stage 2 left it: no config entry). Harness R16 allows exactly this name in `SignUpRequests.php`.
+- **The canonical payload of `payload_hash`:** SHA-256 hex of the key, a line break, the trimmed lower-cased address, a line
+  break and `json_encode()` (unicode and slashes unescaped) of the payload with the keys of every associative level sorted
+  (`SORT_STRING`); a list keeps its order; `"1"` and `1` differ. `SignUpRequests::payloadHash()` is public (the harness and
+  later stages compare with it).
+- **`mail_note` for a mail that could not be built or queued:** `door` only when the door is not production AND
+  `redirectAllTo` is not a usable address; any other refusal of the outbox → `outbox` (logged with the outbox's sentence);
+  an empty `CANONICAL_BASE_URL` → `outbox` too (logged), no new note value — the link would point nowhere. The order of the
+  decision: veto, cap, then the outbox. The cap counts `signup_mail` rows of the address and key whose `queued_at` lies
+  within the last N seconds of each window (a mail exactly N seconds old no longer counts).
+- **The identical-submit check is inside the unit and behind the lock**, before the insert; it does not ask the veto, so a
+  double click costs no read of the suppression list.
+- **The mail:** subject and six sentences as new `SignUpTexts` keys (`mailSubject`, `mailGreeting`, `mailLead`,
+  `mailButton`, `mailFallback`, `mailValidity`, `mailIgnore`); each takes `{titel}` and `{bis}`, none `{adresse}` (the mail
+  never names its address). `{bis}` is the expiry as `d.m.Y, H:i` + « Uhr», in the server's time zone. The template gets
+  `title`, `url`, `until` and `texts` (filled, not escaped — the template escapes). The wording is a draft for the owner's
+  look and the lawyer (R4).
+- **The text half is derived** by `HtmlToText` when the outbox sends (as for every template mail) — no second template; the
+  button becomes «Anmeldung bestätigen (<link>)», so both halves carry the link twice (harness Q3).
+- **The mail's language** is the installation's default language (`I18n::getDefaultLanguage()`), not the visitor's: the
+  texts are one set (§7, no language variants), and the frame's closing note must match them.
+- **`resend()`** — a missing request or a hand-over no longer registered is refused before the lock; then, in the unit, a
+  `SELECT … FOR UPDATE` claim of a `pending`, unexpired row (an UPDATE's count cannot be used: MariaDB counts CHANGED rows),
+  the veto, the cap and the outbox; any refusal throws `SignUp\SignUpRefused` (German, new tiny class beside
+  `SubscriberRefused`) and rolls the claim back, so nothing is written. A resend that queues clears the mail note; the outbox
+  row's actor is the operator. The sentences are drafts for board S1.
+- **`SignUpRetryVeto`** refuses «Erneut senden» on Postausgang for a source `signup:<id>/<n>` when the request is gone, not
+  `pending`, or expired — the plan's two conditions plus «gone»; it does not ask the suppression list (the plan does not
+  name it; the operator's explicit retry of a mail that already counted). A retry adds no `signup_mail` row.
+- **`SignUpRequestRepository::fresh()`** answers null for a row deleted in between (it detaches the copy the entity manager
+  still holds) — the retry veto and `resolve()` need that within one process.
+- **§8 «cost under the lock»:** measured in Q24 — with 10 000 more requests and 10 000 mail rows (100 per address) a
+  `request()` stays well under a second. **§8 «template rendering in a guest request»:** run in section Q through the real
+  `OutboxService` → `EmailService` path (no session, no current user).
+- **Two other harnesses assert the declared retry vetoes exactly** (`module-mailing` U4, `module-newsletter` UC4): adjusted
+  to the second entry `signup`, not run in this stage (not released) — owed with the next run of the group `mail`.
+- **`SignUpRequests::PAGE`** (`/bestaetigung/{token}`) is defined now, because the mail needs it; `POST` and the routes
+  come with stage 4. Until then a link in a queued mail leads to no page — nothing calls `request()` before stage 6.
 
 `request()` exists for project code; no route calls it yet.
 

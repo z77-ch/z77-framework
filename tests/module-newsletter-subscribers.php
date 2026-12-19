@@ -27,6 +27,7 @@
  *     and language, unsubscribe (Sperrliste `unsubscribed` origin `backend`, the subscriber
  *     `unsubscribed` with `refused_source` `backend`, the event once, idempotent), delete (a
  *     Sperrliste row stays; the record's dates and interests go with it, in one unit of work), release (an undeliverable row only; an unsubscribed subscriber keeps an `unsubscribed` row), «Herkunft»;
+ *     the refusal sentences are `MarketingRecords::operatorRefusal()`'s (ADR-064 stage 2);
  *   - (M) the import against the database: the buckets, a Sperrliste address is NEVER written and
  *     is named with its reason, apply writes exactly the previewed new rows with the consent source
  *     and the click as time, a second run writes nothing, a changed result writes nothing
@@ -38,7 +39,7 @@
  *   - (W) the actions themselves (the trait on a host double): GET and POST of the windows, the commands
  *     a child window answers with, the refusals, the reconciliation in the list;
  *   - (Q) the repository searches behind the lists: every record with its answer, each column's
- *     search, the origin in words, the sorts, paging, `statesOf()`; the Sperrliste's
+ *     search, the origin in words (a sign-up's `signup:<id>` «Anmeldung», ADR-064), the sorts, paging, `statesOf()`; the Sperrliste's
  *     search by address and reason, newest first; the lists rendered from real rows;
  *   - (H) the backend host: declared, uses the trait, every POST action `#[Csrf]`.
  *
@@ -591,6 +592,18 @@ $suppress('kaputt@example.ch', NewsletterSuppression::REASON_UNDELIVERABLE, 'new
 check('S6 add refuses a Sperrliste address: a «no» (also without a record) → its day and who takes it back; undeliverable → says so; nothing written',
     $refused('weg@example.ch')?->getMessage() === 'Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.'
     && $refused('kaputt@example.ch')?->getMessage() === 'Steht als unzustellbar auf der Sperrliste.' && $subscriberRow('weg@example.ch') === null);
+// ADR-064 stage 2: the rule moved into MarketingRecords::operatorRefusal() — the release of a sign-up request uses it too.
+$operatorRefusals = [];
+foreach (['ANNA@example.ch', 'weg@example.ch', 'kaputt@example.ch', 'c@example.ch'] as $address) {
+    $operatorRefusals[$address] = [$list->refusalFor($address), MarketingRecords::create()->operatorRefusal($address)];
+}
+check('S6a refusalFor() gives the sentences of MarketingRecords::operatorRefusal(), unchanged: a yes (any case), a «no», undeliverable, and null for an address without an answer',
+    $operatorRefusals === [
+        'ANNA@example.ch'   => ['Hat am 28.11.2026 schon ja gesagt.', 'Hat am 28.11.2026 schon ja gesagt.'],
+        'weg@example.ch'    => ['Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.', 'Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.'],
+        'kaputt@example.ch' => ['Steht als unzustellbar auf der Sperrliste.', 'Steht als unzustellbar auf der Sperrliste.'],
+        'c@example.ch'      => [null, null],
+    ], json_encode($operatorRefusals, JSON_UNESCAPED_UNICODE));
 
 $changed = $list->change((int) $anna->getId(), ' Anna M. ', 'de', $later);
 $row     = $subscriberRow('anna@example.ch');
@@ -824,7 +837,14 @@ check('Q4a the origin in words and searched AS SHOWN: a «no» over a newsletter
     $words === ['Newsletter «Woche 49»', 'Newsletter Nr. 99999', 'Von Hand abgemeldet', '', 'newsletter:x'] && $wordOf('neu2@example.ch') === 'Seite «Werbung»'
     && $found === [['beat@example.ch'], ['neu2@example.ch'], 0, 1] && $sorted[0] === 'neu2@example.ch' && $sorted[4] === 'nora@example.ch', json_encode([$words, $found, $sorted], JSON_UNESCAPED_UNICODE));
 $setOrigin('beat@example.ch', ['refused_source' => $beatWas]);
+// ADR-064 (plan S8): the person's click on a sign-up's confirmation link stores `signup:<request id>`.
+$signUpWords = [];
+foreach (['signup:17', 'signup:x', 'signup:'] as $stored) { $setOrigin('neu2@example.ch', ['consent_source' => $stored]); $signUpWords[] = $wordOf('neu2@example.ch'); }
+$setOrigin('neu2@example.ch', ['consent_source' => 'signup:17']);
+$signUpFound = [$emailsOf($subs->search(new SubscriberSearch(origin: 'anmeldung'), 0, 50)), $subs->countSearch(new SubscriberSearch(origin: 'signup:')), $subs->record((int) $subscriberRow('neu2@example.ch')['id'])['yesOrigin'] ?? null];
 $setOrigin('neu2@example.ch', ['consent_source' => $neu2Was]);
+check('Q4b a yes stored as `signup:<id>` reads «Anmeldung» — in the column, searched as shown (the stored `signup:` finds nothing), in the window\'s «Letztes Ja»; `signup:` without a number stays as stored',
+    $signUpWords === ['Anmeldung', 'signup:x', 'signup:'] && $signUpFound === [['neu2@example.ch'], 0, 'Anmeldung'], json_encode([$signUpWords, $signUpFound], JSON_UNESCAPED_UNICODE));
 check('Q5 sorts: name descending, time of the answer descending (never asked last); paging (offset, limit)',
     $emailsOf($subs->search(new SubscriberSearch(sort: 'name', descending: true), 0, 50))[0] === 'neu2@example.ch'
     && array_slice($emailsOf($subs->search(new SubscriberSearch(sort: 'at', descending: true), 0, 50)), 3) === ['anna@example.ch', 'nora@example.ch']
