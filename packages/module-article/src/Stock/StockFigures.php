@@ -51,6 +51,34 @@ final class StockFigures
     }
 
     /**
+     * What is available FOR ONE SOURCE DOCUMENT (P7b stage 6, the hint of the order window): on hand
+     * minus what OTHERS reserve — the document's own reservation is not counted against it.
+     * $sourceRef null = a document that is not saved yet (it holds nothing).
+     *
+     * A variant whose stock was NEVER RECORDED is left out ({@see StockMovementRepository::recorded()}):
+     * its sum says nothing about the shelf, only what documents took. One brought to 0 by a stocktake
+     * is in.
+     *
+     * @param list<int> $variantIds
+     * @return array<int, int> variant id → thousandths, only variants with a recorded stock
+     */
+    public function availableFor(array $variantIds, string $sourceType, ?string $sourceRef): array
+    {
+        $recorded  = $this->journal()->recorded(array_values(array_unique($variantIds)));
+        $available = array_map(static fn(StockFigure $figure): int => $figure->available(), $this->of($recorded));
+        if ($available === [] || $sourceRef === null) {
+            return $available;
+        }
+        foreach ($this->journal()->heldBy($sourceType, $sourceRef) as $held) {
+            if (isset($available[$held['variant_id']])) {
+                $available[$held['variant_id']] += $held['reserved'];
+            }
+        }
+
+        return $available;
+    }
+
+    /**
      * The stock on hand at $moment («Bestand am Stichtag», §4.2): Σ `quantity_delta` of the
      * movements whose `effective_at` ≤ $moment — a stocktake difference counts at its count time
      * (P6). For a DAY pass its last second (`23:59:59`). $variantIds null = every variant that

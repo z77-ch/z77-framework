@@ -97,6 +97,20 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   be taken is named with its reason, the others are in; repeating never books twice; a new installation never sees the step. No
   migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
   `stockSources` (else the bar never appears and the old orders stay out of the stock).
+- **module-article — «Bestand per Stichtag …» (P7b stage 6).** A new tool in the toolbar of Lager › Bestand: choose a day (today or
+  earlier) and a product group, «PDF» or «CSV» downloads the stock at the end of that day with Einstandswert, Wert per line and the total.
+  A working list, not the year-end list — computed on every call with TODAY's cost price, and it says so. Books nothing. No migration.
+- **module-order — the hint «verfügbar 18 Fl.» in the order window (P7b stage 6).** The quantity of an article line gets a frame in
+  the warning colour while it is greater than what is available for this order — its own reservation is not counted
+  against it; the hover title says «verfügbar 18 Fl.». It follows the typing and never refuses anything. Only for articles with «Führt
+  Bestand» whose stock was recorded at least once (goods receipt, correction, opening or stocktake), only until the order is delivered.
+  A project that overrides `OrderController/edit.tpl.php` shows none.
+- **kernel — core.js «row hints».** `data-row-hints="<url>"` on a rows container: a field per row the server has something to say about
+  is marked (`data-warn`), the text is its title — asked again while the rows are edited (contract in `fetch.md`).
+- **module-backend — field marks are one family: the field's frame.** Red (`aria-invalid`) = an error, does not save; the warning
+  colour = saves anyway: `data-warn` (new, a hint of the server) and `data-missing` (a value the next step needs; its focus ring is now
+  in the warning colour too, so the mark stays while typing). In a table row the red frame of an error now stays on hover and has the
+  red ring on focus, as in a form. See `css-backend.md`.
 
 ### Changed
 

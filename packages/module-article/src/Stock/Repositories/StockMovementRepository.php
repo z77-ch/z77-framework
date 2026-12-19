@@ -111,6 +111,26 @@ class StockMovementRepository extends DoctrineRepository
     }
 
     /**
+     * Which of $variantIds have a RECORDED stock: at least one movement that does not come from a
+     * source document — any kind but `source` (goods receipt, correction, opening, stocktake …).
+     *
+     * @param list<int> $variantIds
+     * @return list<int>
+     */
+    public function recorded(array $variantIds): array
+    {
+        if ($variantIds === []) {
+            return [];
+        }
+
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT DISTINCT variant_id FROM stock_movement WHERE variant_id IN (' . implode(', ', array_fill(0, count($variantIds), '?')) . ') AND kind <> ? ORDER BY variant_id',
+            [...array_values($variantIds), StockKind::SOURCE],
+            [...array_fill(0, count($variantIds), ParameterType::INTEGER), ParameterType::STRING]
+        ));
+    }
+
+    /**
      * The stock on hand at $moment: Σ `quantity_delta` with `effective_at` ≤ $moment, per variant
      * (§4.2 «Bestand am Stichtag»); $variantIds null = every variant with a movement until then.
      *
@@ -180,6 +200,39 @@ class StockMovementRepository extends DoctrineRepository
                 $r['cost_price'] !== null ? Money::fromDecimal((string) $r['cost_price'], $currency) : null,
             );
         }, $rows);
+    }
+
+    /**
+     * Every variant of the articles that keep stock, by number — the articles of «Bestand per
+     * Stichtag» (P7b stage 6, {@see \Z77\Module\Article\Stock\StockAtList}), active or not, with
+     * TODAY's cost price; not paged, the figures come from {@see onHandAt()}.
+     *
+     * @param list<int>|null $groupIds null = all product groups
+     * @return list<array{variant_id: int, product_id: int, number: string, name: string, unit: string, group_id: int, active: bool, cost_price: ?string}>
+     */
+    public function stockArticles(?array $groupIds = null): array
+    {
+        $where  = ['p.stock_relevant = 1'];
+        $params = [];
+        $types  = [];
+        $this->textAndGroups(null, null, $groupIds, $where, $params, $types);
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT v.id AS variant_id, p.id AS product_id, v.number, v.label, p.name, v.unit, p.product_group_id, p.active AS product_active, v.active AS variant_active, v.cost_price'
+            . ' FROM article_product p JOIN article_variant v ON v.product_id = p.id WHERE ' . implode(' AND ', $where) . ' ORDER BY v.number ASC, v.id ASC',
+            $params,
+            $types
+        );
+
+        return array_map(static fn(array $r): array => [
+            'variant_id' => (int) $r['variant_id'],
+            'product_id' => (int) $r['product_id'],
+            'number'     => (string) $r['number'],
+            'name'       => trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
+            'unit'       => (string) $r['unit'],
+            'group_id'   => (int) $r['product_group_id'],
+            'active'     => (bool) $r['product_active'] && (bool) $r['variant_active'],
+            'cost_price' => $r['cost_price'] !== null ? (string) $r['cost_price'] : null,
+        ], $rows);
     }
 
     /** How many variants Lager › Bestand shows for $search — the pager and the badge. */

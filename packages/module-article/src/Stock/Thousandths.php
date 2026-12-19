@@ -6,7 +6,8 @@ namespace Z77\Module\Article\Stock;
  * Stock quantities as THOUSANDTHS in an int (p7b-stock-plan.md §2 P2): the journal's columns are
  * `DECIMAL(12,3)`, PHP computes in whole thousandths — no float, no `bcmath`. «-1.500» ↔ -1500.
  *
- * @internal the journal's arithmetic — a source sends three-place strings ({@see StockLineTarget})
+ * The journal's arithmetic: a source SENDS three-place strings ({@see StockLineTarget}); it reads a quantity
+ * as thousandths only to compare it with a figure of {@see StockFigures} (module-order's «verfügbar» hint).
  */
 final class Thousandths
 {

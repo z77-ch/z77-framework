@@ -142,9 +142,19 @@
 }
 
 /* What a record still needs before its next step (a receipt before «Journal verbuchen»): «— fehlt»
-   at the label, the control's border in the warning colour. A field error (`aria-invalid`) wins. */
+   at the label, the control's frame below. */
 .be-form__missing { color: var(--be-warn); font-weight: 500; }
-.be-form__field [data-missing] { border-color: var(--be-warn); }
+
+/* Field marks are ONE family, always the field's own frame (owner 2026-12-19): red (`aria-invalid`,
+ * above) = an error, does not save; the warning colour = saves anyway — `data-missing` a value the next
+ * step still needs, `data-warn` a hint of the server (core.js «row hints»: an order line's quantity above
+ * the stock). Same focus as the error: the mark's line and its soft ring. An error wins. A quiet control of
+ * a table row shows the frame too: the hover rule repeats the conditions of `look.quiet`'s to beat it. */
+:is(input, select, textarea):is([data-warn], [data-missing]):not([aria-invalid="true"]) {
+    &,
+    &:hover:not(:disabled):not([readonly]) { border-color: var(--be-warn); }
+    &:focus { border-color: var(--be-warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--be-warn) 15%, transparent); }
+}
 
 /* A rule between two parts of a modal form (the Drive's edit: texts · delivery · access). */
 .be-form__divider {

@@ -31,6 +31,7 @@
  *   [data-balance]                a balance after a typed change, display only (see «balance»)
  *   select[data-rate-schedule-ref] its options' rates follow a date field of the form (see «dated rates»)
  *   [data-price-mode]             its rows convert their prices when the price mode changes (see «price mode»)
+ *   [data-row-hints="<url>"]      the server's hint per row, asked again while the rows are edited (see «row hints»)
  *   [data-tree-picker]            a tree filter as a field: <details> + the JSON island
  *                                 script[data-tree-picker-data] → search + one level at a time (see «tree picker»)
  *   [data-pick-list]              a searching choice list: [data-pick-search] types, ↑/↓ move over
@@ -3700,6 +3701,96 @@ _Z77.core.priceMode = (function () {
     return { bind: bind };
 })();
 
+/* ── row hints ──────────────────────────────────────────────────────────────
+ * A field of a row is MARKED while the SERVER has something to say about it, the text is its hover
+ * title (first user: the quantity of an order line that asks for more than the stock holds,
+ * «verfügbar 18 Fl.», P7b stage 6, owner 2026-12-19). The script only asks and sets the text as
+ * attributes (Rule 7: no markup, no comparing here). The server renders the marks with the page;
+ * without the script they stand as rendered and follow at the next save.
+ *
+ * Contract:
+ *   [data-row-hints="<url>"]      on the [data-rows] container: when a watched field changes or rows
+ *                                 are added, moved or removed, ONE POST {rows: [{<key>: value}, …]}
+ *                                 — every [data-row] in order, a row without watched fields as {}
+ *     [data-row-hint-key="<key>"] a watched field of a row
+ *     [data-row-hint]             the row's field the hint is about: with a text it gets
+ *                                 [data-warn] (the marked look, _forms.scss), the text as `title`
+ *                                 and as `aria-description`; without one all three go. The field
+ *                                 has no title of its own.
+ * The answer is plain JSON { hints: ['', 'verfügbar 18 Fl.', …] }, one text per row sent, '' =
+ * none. The request waits until the typing rests; the same rows are not asked twice; an older
+ * answer never wins. Nobody pressed anything for it, so it is quiet: no pending state, no message
+ * when it fails (an expired session included) — the marks stay as they are.
+ */
+_Z77.core.rowHints = (function () {
+    var REST_MS = 300;
+
+    function _rowsOf(box) {
+        return Array.prototype.filter.call(box.children, function (el) { return el.hasAttribute('data-row'); });
+    }
+
+    function _show(row, text) {
+        var field = row.querySelector('[data-row-hint]');
+        if (!field) return;
+        if (text === '') {
+            ['data-warn', 'title', 'aria-description'].forEach(function (name) { field.removeAttribute(name); });
+            return;
+        }
+        field.setAttribute('data-warn', '');
+        field.setAttribute('title', text);
+        field.setAttribute('aria-description', text);
+    }
+
+    function _ask(box) {
+        if (!box.isConnected) return;
+        var rows = _rowsOf(box);
+        var body = JSON.stringify({ rows: rows.map(function (row) {
+            var values = {};
+            row.querySelectorAll('[data-row-hint-key]').forEach(function (field) {
+                values[field.getAttribute('data-row-hint-key')] = field.value;
+            });
+            return values;
+        }) });
+        if (body === box._z77HintsAsked) return;
+        box._z77HintsAsked = body;
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        fetch(box.getAttribute('data-row-hints'), {
+            method:  'POST',
+            mode:    'same-origin',
+            headers: {
+                'Content-Type':     'application/json',
+                'X-CSRF-Token':     meta ? meta.getAttribute('content') : '',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body
+        }).then(function (r) {
+            return r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1 ? r.json() : null;
+        }).then(function (answer) {
+            if (body !== box._z77HintsAsked) return;                     // a newer question is on its way
+            if (!answer || !Array.isArray(answer.hints)) { box._z77HintsAsked = null; return; }
+            rows.forEach(function (row, i) { _show(row, typeof answer.hints[i] === 'string' ? answer.hints[i] : ''); });
+        }).catch(function () { if (body === box._z77HintsAsked) box._z77HintsAsked = null; });
+    }
+
+    function _soon(box) {
+        clearTimeout(box._z77HintsTimer);
+        box._z77HintsTimer = setTimeout(function () { _ask(box); }, REST_MS);
+    }
+
+    function bind() {
+        ['input', 'change'].forEach(function (type) {
+            document.addEventListener(type, function (e) {
+                var t = e.target;
+                if (!t.matches || !t.matches('[data-row-hint-key], [data-row-hints]')) return;
+                var box = t.closest('[data-row-hints]');
+                if (box) _soon(box);
+            });
+        });
+    }
+
+    return { bind: bind };
+})();
+
 /* ── tree picker ────────────────────────────────────────────────────────────
  * A FILTER over a long tree as a field (first user: the product group of the article list,
  * owner 2026-10-18 — a few hundred groups on up to four levels, which a flat list of links
@@ -4525,6 +4616,7 @@ document.addEventListener('DOMContentLoaded', function () {
     _Z77.core.balance.bind();
     _Z77.core.datedRates.bind();
     _Z77.core.priceMode.bind();
+    _Z77.core.rowHints.bind();
     _Z77.core.windows.bind();
     _Z77.core.menu.bind();
     _Z77.core.help.bind();

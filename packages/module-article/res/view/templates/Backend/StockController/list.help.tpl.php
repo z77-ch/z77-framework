@@ -2,7 +2,8 @@
 /**
  * Help for Auftragswesen › Lager › Bestand (ADR-048, HELP-003) — attached by `listAction()` with
  * `toolbar: true`. What the list shows, the three figures, the action cell, the filters, the row menu,
- * «Spalten», and the step «Lager in Betrieb nehmen» (P7b stage 4; its window carries this help too).
+ * «Bestand per Stichtag …», «Spalten», and the step «Lager in Betrieb nehmen» (P7b stage 4; its window
+ * carries this help too).
  * Static text.
  */
 ?>
@@ -22,6 +23,7 @@
     <li>Ist alles übernommen, verschwindet der Balken. Der Bestand kann danach negativ sein — er stimmt erst, wenn die Ware gezählt und erfasst ist.</li>
 </ul>
 <p><strong>Filter</strong> in der Werkzeugzeile: <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen), <strong>Bestand</strong> (Alle oder nur negative) und <strong>Status</strong> (Aktive, Alle, Inaktive — beginnt auf «Aktive»; unter «Alle» steht ein inaktiver Artikel grau und durchgestrichen).</p>
+<p><strong>Bestand per Stichtag …</strong> in der Werkzeugzeile: der Bestand am Ende eines Tages als PDF oder CSV, mit Einstandswert, Wert und Total. Eine Arbeitsliste, nicht die Jahresendliste: der Einstandswert ist immer der von heute.</p>
 <p><strong>⋮</strong> am Zeilenanfang: <strong>Wareneingang …</strong> und <strong>Korrektur …</strong> öffnen das Fenster mit diesem Artikel in der ersten Zeile; <strong>Bewegungen</strong> öffnet Lager › Bewegungen, gesucht nach dieser Artikelnummer; <strong>Artikel öffnen</strong> öffnet den Artikel.</p>
 <p><strong>Suchen und sortieren:</strong> Nr. und Bezeichnung suchen einen Teil; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Nr., Bezeichnung, Bestand, Reserviert und Verfügbar sortieren.</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: <strong>Einstandswert</strong> (aus dem Artikel) und <strong>Wert</strong> (Bestand × Einstandswert, ohne Einstandswert «–») lassen sich dazunehmen; <strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>

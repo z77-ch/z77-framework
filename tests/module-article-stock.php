@@ -24,6 +24,8 @@
  *   - (F, database — stage 2) the read model: `StockFigures` (on hand, reserved, available, at a
  *     moment) and the queries of Lager › Bestand / Bewegungen — only articles that «führen Bestand»
  *     are shown (Q3), filters, sorts and counts agree with the journal;
+ *     F601–F604 (stage 6): what ONE document finds (`availableFor()`), «Bestand per Stichtag»
+ *     (`StockAtList`) and its action — the window, the two files, the refused days and groups;
  *   - (U, database — stage 3) manual movements through `StockBook`: every kind with its sign, the
  *     document and its movements in one unit of work, what is refused (nothing written), the
  *     counter document (once — the unique key holds against a second user too), an article with
@@ -212,7 +214,7 @@ $packages = [
     'Mandator' => $root . '/packages/module-mandator',
     'Article'  => $root . '/packages/module-article',
 ];
-$namespaces = '';
+$namespaces = "'Z77\\\\Shared\\\\' => ['sourcePaths' => ['{$root}/packages/kernel/shared']],\n";   // the PDF layout of F604
 foreach ($packages as $name => $path) {
     $namespaces .= "'Z77\\\\Module\\\\{$name}\\\\' => ['sourcePaths' => ['{$path}']],\n";
 }
@@ -428,6 +430,88 @@ check('F7 the movement filters: a source type, a kind (no receipt yet), the peri
     && $fMoves(['period' => ['2026-01-11', '2026-01-11']]) === []
     && array_unique(array_map(static fn($r) => $r->number, $fMoves(['number' => 'G-']))) === ['G-1']);
 
+// ── F6xx. what stage 6 reads: available for ONE order, the stock of a day ─
+
+$f6Tx = static fn(string $ref, string $reserved, string $consumed) => $tx->run(fn() => $ledger->bringTo(new StockRequest('order', $ref, 'lines', 'harness', [new StockLineTarget('1', $fV3, $reserved, $consumed)])));
+$f6Count = static fn(int $variant, string $quantity, string $kind) => $db->insert('stock_movement', ['variant_id' => $variant, 'place_code' => 'main', 'kind' => $kind, 'quantity_delta' => $quantity, 'reserved_delta' => '0.000',
+    'source_type' => '', 'source_ref' => '', 'line_ref' => '', 'trigger_text' => 'harness', 'reason' => null, 'effective_at' => date('Y-m-d H:i:s'), 'booked_at' => date('Y-m-d H:i:s'), 'actor' => 'harness']);
+$f6Never = $fFigures->availableFor([$v1, $fV3], 'order', null);
+$f6Count($fV3, '1.000', 'receipt');
+$f6Count($fV3, '-1.000', 'correction');
+$f6Tx('601', '5', '0');
+$f6Tx('602', '3', '0');
+check('F601 availableFor(): what ONE document finds — its own reservation is not counted against it, the others\' are; a document not saved yet (null) and an unknown one hold nothing; a variant whose stock was NEVER RECORDED (only movements of documents, or none) is left out — owner 2026-12-19',
+    $f6Never === [] && $fFigures->ofVariant($fV3)->available() === 4000 && $fFigures->availableFor([$fV3, $v1, $fV3, 999999], 'order', '601') === [$fV3 => 9000]
+    && $fFigures->availableFor([$fV3], 'order', '602') === [$fV3 => 7000] && $fFigures->availableFor([$fV3], 'order', null) === [$fV3 => 4000]
+    && $fFigures->availableFor([$fV3], 'other', '601') === [$fV3 => 4000] && $fFigures->availableFor([], 'order', '601') === [],
+    json_encode([$f6Never, $fFigures->availableFor([$fV3, $v1, 999999], 'order', '601')]));
+$f6Count($v1, number_format(-$fFigures->ofVariant($v1)->onHand / 1000, 3, '.', ''), 'stocktake');
+check('F601b a stocktake that brings an article to 0 records its stock: it is answered now, on hand 0 minus what is reserved',
+    $fFigures->ofVariant($v1)->onHand === 0 && $fFigures->availableFor([$v1], 'order', null) === [$v1 => -1000], json_encode($fFigures->availableFor([$v1], 'order', null)));
+$db->executeStatement("DELETE FROM stock_movement WHERE kind = 'stocktake' AND variant_id = ?", [$v1]);   // the checks below count on v1's own stock
+$f6Day  = static fn(string $day, ?array $groups = null) => \Z77\Module\Article\Stock\StockAtList::read($em, new \DateTimeImmutable($day), $groups, '', 'CHF', new \DateTimeImmutable('now'));
+$f6Show = static fn(\Z77\Module\Article\Stock\StockAtList $l): array => array_map(static fn($r) => [$r->number, $r->figure->onHand, $r->value()?->toDecimal()], $l->rows);
+$f6Now  = $f6Day(date('Y-m-d'));
+$f6Then = $f6Day('2026-01-10');
+check('F602 «Bestand per Stichtag»: today = the stock of now, an earlier day = the movements up to and INCLUDING that day; only articles that «führen Bestand», also with stock 0; no reservation in it; the total only of what has a cost price',
+    $f6Show($f6Now) === [['G-1', 12000, '30.00'], ['W-1', -3750, null]] && $f6Now->total()->toDecimal() === '30.00' && $f6Now->withoutCostPrice() === 1 && $f6Now->rows[0]->figure->reserved === 0
+    && $f6Show($f6Then) === [['G-1', 0, '0.00'], ['W-1', -1250, null]] && $f6Show($f6Day('2026-01-09')) === [['G-1', 0, '0.00'], ['W-1', 0, null]],
+    json_encode([$f6Show($f6Now), $f6Show($f6Then)]));
+$db->executeStatement('UPDATE article_variant SET cost_price = ? WHERE id = ?', ['3.00', $fV3]);
+$articles->setActive((int) $fGlass->getId(), false);
+check('F603 computed on every call with TODAY\'s cost price; an inactive article only while it held stock that day; the product group narrows it',
+    $f6Show($f6Day(date('Y-m-d')))[0] === ['G-1', 12000, '36.00'] && $f6Show($f6Day('2026-01-10')) === [['W-1', -1250, null]]
+    && count($f6Day(date('Y-m-d'), [$group])->rows) === 2 && $f6Day(date('Y-m-d'), [])->rows === []);
+$articles->setActive((int) $fGlass->getId(), true);
+
+// The action itself, over the real list, templates and files.
+$f6Host = new class($em) {
+    use \Z77\Module\Article\Ui\StockControllerTrait { atDateAction as public; }
+    public array $context = [];
+    public object $help;
+    public object $layoutManager;
+    public function __construct(private UnifiedEntityManager $uem)
+    {
+        $this->help          = new class { public function attach(mixed ...$a): void {} };
+        $this->layoutManager = new class { public function removeSection(string $s): void {} public function addPartials(string ...$a): void {} };
+    }
+    protected function em(): UnifiedEntityManager { return $this->uem; }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function bytes(string $content, string $filename, string $mimeType, bool $inline = true): \Z77\Core\Http\Response\BytesResponse
+    {
+        $this->context = ['content' => $content, 'name' => $filename, 'mime' => $mimeType, 'inline' => $inline];
+        return new \Z77\Core\Http\Response\BytesResponse($content, $filename, $mimeType, $inline);
+    }
+};
+// The ONE request double of this harness (F604, U): `DI::set()` keeps the FIRST registration of a name.
+\Z77\Core\DI::getInstance()->set('Request', fn() => new class {
+    public function getGetParameter(string $p): mixed { return $_GET[$p] ?? null; }
+    public function isPost(): bool { return $GLOBALS['z77UPost'] ?? false; }
+    public function getPostParameters(): array { return $_POST; }
+    public function getMode(): \Z77\Core\Http\RequestMode { return ($GLOBALS['z77UFetch'] ?? false) ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
+}, true);
+$f6Ask = static function (array $get) use ($f6Host): array {
+    $_GET = $get;
+    $f6Host->atDateAction();
+
+    return $f6Host->context;
+};
+$f6Today = date('Y-m-d');
+$f6Csv   = $f6Ask(['date' => $f6Today, 'group' => (string) $group, 'format' => 'csv']);
+$f6Pdf   = $f6Ask(['date' => '2026-01-10', 'format' => 'pdf']);
+$f6Open  = $f6Ask(['group' => (string) $group]);
+$f6Late  = $f6Ask(['date' => date('Y-m-d', strtotime('+1 day')), 'format' => 'pdf']);
+$f6None  = $f6Ask(['date' => '2026-02-30', 'format' => 'csv']);
+$f6Gone  = $f6Ask(['date' => $f6Today, 'group' => '999999', 'format' => 'csv']);
+check('F604 the action: the window with today and the list\'s group; «CSV» and «PDF» answer a download of that day; a day in the future, one that does not exist and an unknown group answer the form with the error at its field — no file',
+    $f6Csv['name'] === 'bestand-per-' . $f6Today . '.csv' && $f6Csv['inline'] === false && str_contains($f6Csv['content'], "\r\nG-1;Glas;Stk;12;3.00;36.00\r\n") && str_contains($f6Csv['content'], 'Warengruppe: ')
+    && $f6Pdf['name'] === 'bestand-per-2026-01-10.pdf' && $f6Pdf['mime'] === 'application/pdf' && $f6Pdf['inline'] === false && str_starts_with($f6Pdf['content'], '%PDF-')
+    && $f6Open['date'] === $f6Today && $f6Open['group'] === $group && $f6Open['errors'] === []
+    && ($f6Late['errors']['date'] ?? '') === 'Der Stichtag liegt in der Zukunft — höchstens heute.' && ($f6None['errors']['date'] ?? '') === 'Ein Datum wählen.' && ($f6Gone['errors']['group'] ?? '') === 'Diese Warengruppe gibt es nicht mehr.',
+    json_encode([$f6Csv['name'] ?? null, $f6Csv['content'] ?? null, $f6Pdf['name'] ?? null, $f6Open['date'] ?? null, $f6Late['errors'] ?? null, $f6None['errors'] ?? null, $f6Gone['errors'] ?? null], JSON_UNESCAPED_UNICODE));
+// The movements of this section go again: U counts receipts, corrections and order movements of the journal.
+$db->executeStatement("DELETE FROM stock_movement WHERE source_type = '' OR (source_type = 'order' AND source_ref IN ('601', '602'))");
+
 // ── U. manual movements (stage 3) ────────────────────────────────────────
 
 echo "U. Manual movements — StockBook, the stock document, its counter document (stage 3)\n";
@@ -508,15 +592,9 @@ check('U9 Bewegungen finds them: the filters «Wareneingang» and «Korrektur»;
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Article\\Migrations']);
 check('U10 diff after the manual movements still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'), trim($out));
 
-// The real actions (Ui\StockDocumentControllerTrait) in a host double: what the window sends and gets back.
+// The real actions (Ui\StockDocumentControllerTrait) in a host double: what the window sends and gets back (the request: F604).
 $GLOBALS['z77USession'] = [];
 \Z77\Core\DI::getInstance()
-    ->set('Request', fn() => new class {
-        public function getGetParameter(string $p): mixed { return $_GET[$p] ?? null; }
-        public function isPost(): bool { return $GLOBALS['z77UPost']; }
-        public function getPostParameters(): array { return $_POST; }
-        public function getMode(): \Z77\Core\Http\RequestMode { return $GLOBALS['z77UFetch'] ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
-    }, true)
     ->set('AuthService', fn() => new class {
         public function getCurrentUser(): object { return new class { public function getUserName(): string { return 's.tester'; } }; }
     }, true)

@@ -1010,6 +1010,66 @@ check('S12 without «führt Bestand» (and for a new article): the section with 
     && str_contains($sWinBad, 'aria-invalid="true">') && str_contains($sWinBad, 'nicht negativ') && str_contains($sWinBad, 'data-z77-field-error')
     && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/edit.help.tpl.php'), '<section data-help-field="cost_price">'));
 
+// ── S6xx. «Bestand per Stichtag» (offline, P7b stage 6) ───────────────────
+
+echo "S. … «Bestand per Stichtag»: the list, the CSV, the PDF, the window (offline, P7b stage 6)\n";
+$xFig  = static fn(int $id, int $onHand) => new \Z77\Module\Article\Stock\StockFigure($id, $onHand, 0);
+$xChf  = static fn(string $d) => \Z77\Shared\Money\Money::fromDecimal($d, 'CHF');
+$xRow  = static fn(int $id, string $number, string $name, string $unit, int $onHand, ?\Z77\Shared\Money\Money $cost) => new \Z77\Module\Article\Stock\StockListRow($id, $id, $number, $name, $unit, 3, true, $xFig($id, $onHand), $cost);
+$xList = static fn(array $rows, string $path = '') => new \Z77\Module\Article\Stock\StockAtList(new \DateTimeImmutable('2026-12-31'), new \DateTimeImmutable('2027-01-04 09:12'), $path, 'CHF', $rows);
+$xAll  = $xList([
+    $xRow(1, 'K-3001', 'Bergkäse; "alt"', 'kg', 14250, $xChf('24.00')),
+    $xRow(2, '=1+1', '+Wein', '@Fl.', -3000, $xChf('20.00')),
+    $xRow(3, 'W-9', 'Ohne Wert', 'Fl.', 1000, null),
+    $xRow(4, 'W-10', 'Leer', 'Fl.', 0, null),
+]);
+check('S601 the list: the title, the note on every output (a working list, not the year-end list; the quantities of the day, TODAY\'s cost price), Wert = Bestand × Einstandswert, a negative one subtracts; an article with stock but without a cost price is counted and named, not in the total — one with stock 0 is not missing',
+    $xAll->title() === 'Bestand per 31.12.2026' && $xAll->note() === 'Arbeitsliste, nicht die Jahresendliste. Mengen per 31.12.2026, gerechnet mit dem Einstandswert von heute (04.01.2027).'
+    && $xAll->total()->toDecimal() === '282.00' && $xAll->withoutCostPrice() === 1 && $xAll->missingNote() === '1 Artikel mit Bestand ohne Einstandswert — nicht im Total'
+    && $xList([])->total()->toDecimal() === '0.00' && $xList([])->missingNote() === '' && $xAll->fileName('csv') === 'bestand-per-2026-12-31.csv');
+$xCsv   = \Z77\Module\Article\Stock\StockAtCsv::of($xAll);
+$xLines = explode("\r\n", $xCsv);
+check('S602 the CSV: BOM, «;», CRLF; title, note and product group above the head; plain numbers; a cell with «;» or «"» quoted; no cost price = empty cells; the total and the missing articles below',
+    str_starts_with($xCsv, "\xEF\xBB\xBFBestand per 31.12.2026\r\nArbeitsliste, nicht die Jahresendliste. ") && $xLines[2] === 'Warengruppe: alle' && $xLines[3] === ''
+    && $xLines[4] === 'Art.-Nr.;Bezeichnung;Einheit;Bestand;Einstandswert CHF;Wert CHF' && $xLines[5] === 'K-3001;"Bergkäse; ""alt""";kg;14.25;24.00;342.00'
+    && $xLines[7] === 'W-9;Ohne Wert;Fl.;1;;' && $xLines[8] === 'W-10;Leer;Fl.;0;;' && $xLines[9] === ';Total Warenwert;;;;282.00' && $xLines[10] === ';1 Artikel mit Bestand ohne Einstandswert — nicht im Total' && $xLines[11] === '' && count($xLines) === 12);
+$xText = static fn(string $v): string => \Z77\Module\Article\Stock\StockAtCsv::text($v);
+check('S603 a typed cell never starts a formula: `=`, `+`, `-`, `@` — also after blanks, control characters or in full width — gets a leading apostrophe; a line break becomes a blank; other text stays; the numbers the class writes itself stay numbers (−3 → «-3»)',
+    $xLines[6] === "'=1+1;'+Wein;'@Fl.;-3;20.00;-60.00"
+    && array_map($xText, ['=A1', ' +1', "\t=A1", "\r\n@x", '-2', "\u{00A0}=A1", "\u{FF1D}A1", "\u{FF20}x"]) === ["'=A1", "'+1", "'=A1", "'@x", "'-2", "'\u{00A0}=A1", "'\u{FF1D}A1", "'\u{FF20}x"]
+    && $xText("Wein\nRot") === 'Wein Rot' && $xText('W-1=2') === 'W-1=2' && $xText('') === '' && str_contains(\Z77\Module\Article\Stock\StockAtCsv::of($xList([], '=Wein')), 'Warengruppe: =Wein'));
+if ($vendor) {
+    // The PDF partial asks the FileFinder for its template — here the package's own file (B wires the real one).
+    \Z77\Core\DI::getInstance()->set('FileFinder', fn() => new class($root) {
+        public function __construct(private string $root) {}
+        public function getFirstTplMatch(string $fileName, string $nameSpace): string { return $this->root . '/packages/kernel/shared/res/view/templates/' . $fileName; }
+    }, true);
+    $xPdf   = \Z77\Module\Article\Pdf\StockAtPdf::render($xAll, 'Muster AG')->withoutCompression()->output();
+    $xEmpty = \Z77\Module\Article\Pdf\StockAtPdf::render($xList([]), '')->withoutCompression()->output();
+    check('S604 the PDF draws through the shared report layout: title, the note, the figures of a line, the total and the missing articles are on the page; an empty list says so',
+        str_starts_with($xPdf, '%PDF-') && str_contains($xPdf, 'Bestand per 31.12.2026') && str_contains($xPdf, 'Arbeitsliste, nicht die Jahresendliste.') && str_contains($xPdf, 'Einstandswert von heute')
+        && str_contains($xPdf, '(14.25)') && str_contains($xPdf, '(342.00)') && str_contains($xPdf, 'Total Warenwert CHF') && str_contains($xPdf, '(282.00)') && str_contains($xPdf, '1 Artikel mit Bestand ohne Einstandswert')
+        && str_contains($xEmpty, 'Kein Artikel gefunden.'));
+}
+$xPdfSrc = (string) file_get_contents($root . '/packages/module-article/src/Pdf/StockAtPdf.php');
+$xTrait  = (string) file_get_contents($root . '/packages/module-article/src/Ui/StockControllerTrait.php');
+check('S605 the PDF carries the note above the table and the missing articles below it; both files are downloads, nothing is stored; the day is checked on the server (a real day, not in the future)',
+    str_contains($xPdfSrc, '$list->note()') && str_contains($xPdfSrc, '$list->missingNote()') && substr_count($xTrait, 'inline: false') === 2
+    && str_contains($xTrait, "'Ein Datum wählen.'") && str_contains($xTrait, "'Der Stichtag liegt in der Zukunft — höchstens heute.'") && str_contains($xTrait, "'Diese Warengruppe gibt es nicht mehr.'"));
+$xWin = static fn(array $extra = []) => $tplRenderer->partial('Backend/StockController/atDate', $extra + [
+    'window' => true, 'date' => '2026-12-19', 'today' => '2026-12-19', 'group' => 2, 'groups' => $tree->selectableNodes(), 'errors' => [], 'actionBase' => '/backend/order/stock']);
+$xHtml = $xWin();
+$xBad  = $xWin(['window' => false, 'errors' => ['date' => 'Ein Datum wählen.']]);
+$xBar  = $tplRenderer->partial('Backend/StockController/toolbar', ['tree' => $tree, 'state' => $sDef->read([]), 'group' => 2, 'counts' => [], 'actionBase' => '/backend/order/stock']);
+$xHelp = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockController/atDate.help.tpl.php');
+check('S606 the window (board B7): a GET form of its own — «PDF» primary, «CSV» beside it, nothing pending after a download; Stichtag at most today; the product group preset; an error at its field; the tool in the toolbar opens it with the list\'s group; the help says what the list is not',
+    str_contains($xHtml, 'data-window="stock-at-date" data-window-title="Bestand per Stichtag"') && preg_match('#<form method="get" action="/backend/order/stock/at-date"[^>]* data-no-pending>#', $xHtml) === 1
+    && preg_match('#<button type="submit"[^>]*name="format"[^>]*value="pdf"[^>]*>PDF</button>#', $xHtml) === 1 && str_contains($xHtml, 'name="format" value="csv">CSV</button>')
+    && str_contains($xHtml, 'name="date" value="2026-12-19" max="2026-12-19" required') && str_contains($xHtml, 'name="group"') && !str_contains($xHtml, 'data-window-form')
+    && str_contains($xBad, 'data-z77-field-error>Ein Datum wählen.</small>') && str_contains($xBad, '>Zur Liste</a>')
+    && str_contains($xBar, 'data-window-open="/backend/order/stock/at-date?group=2">Bestand per Stichtag …</a>')
+    && str_contains($xHelp, 'Das ist eine Arbeitsliste, nicht die Jahresendliste.') && str_contains($xHelp, '<section data-help-field="date">') && str_contains($xHelp, '<section data-help-field="group">'));
+
 // ── M. manual movements: the window, the document, its counter document (offline, P7b stage 3) ─
 
 echo "M. Manual movements — the window «Lagerbewegung», the stock document, «Stornieren …» (offline, P7b stage 3)\n";

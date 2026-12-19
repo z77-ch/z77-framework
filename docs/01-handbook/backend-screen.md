@@ -374,6 +374,9 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   A shared field partial gives its controls a `data-help-key` that does not depend on its name
   prefix and brings its help sections as a partial of its own, which every help of a form that
   renders it includes (`_addressFields` → `_addressFieldsHelp`, contact.md).
+- **A mark on a field is its frame** (owner 2026-12-19): red = an error, does not save; the warning
+  colour = a hint or a value still missing, saves anyway. No tint, bar or icon of a screen's own →
+  [`css-backend.md`](../topics/css-backend.md) (field marks).
 - **The KI-Assistent stands where «Hilfe» stood** (owner 2026-10-25, [ADR-055](../02-decisions/adr-055-ki-assistent-instead-of-help-button.md)):
   with the assistant configured, the trigger reads «✦ KI-Assistent» and opens a chat panel
   that answers from ALL help texts, starting with the current screen's. Its discreet link

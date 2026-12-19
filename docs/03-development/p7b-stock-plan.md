@@ -9,7 +9,8 @@ Bewegungen, the article list and window, the measurement; its
 readings in §12 «Settled while building», for the owner's look); **stage 3 built 2026-12-19**
 (manual movements, the window «Lagerbewegung», the help texts); **stage 4 built 2026-12-19**
 (go-live, «Lager in Betrieb nehmen») — both approved by the owner 2026-12-19, stage 3 with a guard
-until the go-live step is done (§12 stage 3 point 9); stages 5–7 not built. Triage
+until the go-live step is done (§12 stage 3 point 9); **stage 6 built 2026-12-19** (the «verfügbar»
+hint, «Bestand per Stichtag»); stages 5 and 7 not built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -683,6 +684,43 @@ setting. Harness `tests/module-article.php` S10a, `tests/module-article-stock.ph
    the opening stocktake must lie AFTER the go-live, else delivered orders are deducted twice.
    The window «Lagerbewegung» asks `StockGoLive::pending()` (stage 3, point 9); stage 5 has to ask it too.
 9. **Name and screen approved (owner 2026-12-19):** «Lager in Betrieb nehmen», the bar and its window.
+
+**Stage 6 (2026-12-19)** — B6: `StockFigures::availableFor()`, module-order's `Stock\AvailabilityHints`,
+`OrderControllerTrait::stockHintsAction()`, core.js «row hints». B7: `Stock\StockAtList`,
+`Stock\StockAtCsv`, `Pdf\StockAtPdf`, `StockControllerTrait::atDateAction()` with its window and help.
+No migration. Harness `module-article` S601–S606, `module-article-stock` F601–F604 (F601b), `module-order`
+T601–T604, F601, M601–M603, `core-js` H1–H7. Built 2026-12-19, settled while building — the owner
+confirms or corrects:
+
+1. **Mark instead of a line** — the owner's decision of 2026-12-19 at his look, against the approved board «Lager · 5»
+   (a grey line under the row): the QUANTITY itself is marked while typing by a frame in the warning colour — the same family
+   of field marks as the red frame of an error (css-backend.md) —, «verfügbar 18 Fl.» is its hover title and its description for screen readers. A phone shows the mark
+   only (no hover).
+1b. **No hint without a recorded stock** (2026-12-19, proposed to the owner, who was informed; also not on the board): an article
+   that has no movement of a kind other than `source` shows nothing — before the opening stocktake every row would have been
+   marked. No setting, no tie to stage 4. One brought to 0 by a stocktake does get the hint. For stage 5: a count WITHOUT a
+   difference writes no movement (a movement moves something, §4.1), so an article counted 0 at stock 0 stays unrecorded.
+2. **Own reservation**: what THIS order holds in Termin is added back (board: «120 verfügbar inklusive
+   der eigenen Reservierung»). The whole order's, not the row's: moving a quantity between two rows changes nothing.
+3. **Two rows of one article share the figure**: the rows above are deducted first, so the second may
+   read «verfügbar 5 Fl.» or a negative figure. Returns, empty and unreadable quantities take nothing.
+4. **The phases** are a new order, Eröffnet and Termin, judged by the STORED status — a status chosen
+   in the select and not saved yet changes nothing. Exempt, deleted and locked orders show none.
+5. **When it refreshes**: the board says the figure comes with the article and is compared while typing.
+   Built instead: the browser sends the rows (300 ms after the last key) and the server compares — Rule 7,
+   and the only way two rows and the own reservation come out right. The unit is the ARTICLE's.
+6. **Stichtag**: today by default, a future day refused («Der Stichtag liegt in der Zukunft — höchstens
+   heute.»). For today the stock is the one of now.
+7. **What is listed**: every article that «führt Bestand», also with stock 0; an inactive one only while
+   it held stock that day. Without a cost price «–» (CSV empty), not in the total; the number of such
+   articles stands below the total. §9's year-end wording does not apply — the note «Arbeitsliste, nicht
+   die Jahresendliste. …» stands on PDF and CSV (board answer 8).
+8. **Warengruppe** in the window is the module's tree field (NAV-REF-PICK-001, decided after the board),
+   not the board's plain select.
+9. **The PDF** uses the shared report layout `pdf/report` (title right, company left, time and page in
+   the foot), not the board's drawn head; a negative figure is not red there.
+10. **CSV**: there was no CSV export in the framework to follow (EXPORT-SHEET-001 is open). UTF-8 with BOM, `;`,
+    title, note and product group above the head; a typed cell that would start a formula gets a leading apostrophe.
 
 ---
 
