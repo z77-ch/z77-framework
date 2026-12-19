@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <?php
 /** Public skeleton of module-newsletter (Ui/Config/layoutConfig) — the unsubscribe page, the advertising
- *  page and, if a project wants it, its own capability pages. A plain document: the brand mark, the page, no
+ *  page, the sign-up's confirmation page and, if a project wants it, its own capability pages. A plain document: the brand mark, the page, no
  *  script, no csrf meta (the pages run without a session). Its few styles are inline, so the
  *  module ships no asset. A project overrides the layoutConfig (its skeleton and CSS) or this file.
  *

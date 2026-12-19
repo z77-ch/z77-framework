@@ -13,7 +13,9 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  *
  *   - stage 3 (the request service): the named lock per address, the identical-submit look-up, the
  *     mail note of a new request, the resend's claim of a request that is still open;
- *   - stages 4–5 add the click, the release, the result, a repeat and emptying the payload.
+ *   - stage 4 (the confirmation): the click ({@see claimClick()}) and the two ends of a hand-over run —
+ *     {@see finish()} (the result, the payload emptied) and {@see fail()};
+ *   - stage 5 adds the claims of a release and a repeat; both end with the same `finish()` / `fail()`.
  *
  * Doctrine-only.
  */
@@ -103,6 +105,62 @@ class SignUpRequestRepository extends DoctrineRepository
         }
 
         return $open;
+    }
+
+    /**
+     * The CLICK (ADR-064 decision 3): `pending` → `confirmed` by the person, only while the link is valid.
+     * One conditional statement — of two POSTs of one link exactly one gets true and owns the hand-over; the
+     * row lock lets the other wait and find the request no longer pending. Call it OUTSIDE a unit of work:
+     * the click must be committed before the hand-over runs (decision 18).
+     *
+     * `attempts` rises with every claim of a hand-over run (here the first); its number names the run in
+     * {@see finish()} and {@see fail()}.
+     *
+     * @param string $actor the row's `actor` for a click
+     * @return bool true: this call recorded the click; false: gone, expired, or confirmed before
+     */
+    public function claimClick(int $id, string $actor, \DateTimeImmutable $now): bool
+    {
+        return $this->connection()->executeStatement(
+            'UPDATE signup_request SET state = ?, confirmed_at = ?, confirmed_by = ?, actor = ?, attempts = attempts + 1, updated_at = ?'
+            . ' WHERE id = ? AND state = ? AND expires_at > ?',
+            [
+                SignUpRequest::STATE_CONFIRMED, $now->format(self::DATETIME), SignUpRequest::CONFIRMED_BY_PERSON, $actor, $now->format(self::DATETIME),
+                $id, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME),
+            ]
+        ) > 0;
+    }
+
+    /**
+     * The hand-over answered (done or refused, plan S4): `confirmed` → `handed_over` with its result, the
+     * payload emptied (decision 19), an earlier run's error cleared. Belongs into the unit of work of the
+     * hand-over, so that its writes and this row commit together.
+     *
+     * @param int    $attempt the run's number ({@see SignUpRequest::getAttempts()} after the claim)
+     * @param string $result  {@see SignUpRequest::RESULT_DONE} | {@see SignUpRequest::RESULT_REFUSED}
+     * @return bool false: the request is gone or another run claimed it meanwhile — the caller must roll back
+     */
+    public function finish(int $id, int $attempt, string $result, string $text, \DateTimeImmutable $now): bool
+    {
+        return $this->connection()->executeStatement(
+            "UPDATE signup_request SET state = ?, result = ?, result_text = ?, payload = '', error = '', updated_at = ? WHERE id = ? AND state = ? AND attempts = ?",
+            [SignUpRequest::STATE_HANDED_OVER, $result, $text, $now->format(self::DATETIME), $id, SignUpRequest::STATE_CONFIRMED, $attempt]
+        ) > 0;
+    }
+
+    /**
+     * The hand-over failed: `confirmed` → `failed` with the error for the operator. The click and the payload
+     * stay, so it can be repeated (decision 18).
+     *
+     * @param int $attempt as {@see finish()}
+     * @return bool false: the request is gone or another run claimed it meanwhile — its state is that run's
+     */
+    public function fail(int $id, int $attempt, string $error, \DateTimeImmutable $now): bool
+    {
+        return $this->connection()->executeStatement(
+            'UPDATE signup_request SET state = ?, error = ?, updated_at = ? WHERE id = ? AND state = ? AND attempts = ?',
+            [SignUpRequest::STATE_FAILED, mb_substr(mb_scrub($error, 'UTF-8'), 0, SignUpRequest::ERROR_LENGTH), $now->format(self::DATETIME), $id, SignUpRequest::STATE_CONFIRMED, $attempt]
+        ) > 0;
     }
 
     /**

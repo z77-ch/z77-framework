@@ -3,8 +3,8 @@
 **Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
 day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
-hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout) — §6;
-stages 4, 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout), stage 4
+built 2026-12-19 (the confirmation page) — §6; stages 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -371,7 +371,7 @@ Told to the consuming project with stage 8; it is new API, nothing existing chan
 - **`signUpTexts`** — the sentences of the page, the mail and the default form; defaults in
   `SignUp\SignUpTexts::DEFAULTS`; a project declares only the ones it words differently, whole sentences,
   plain text, in `App/Config/signUpTextsConfig.inc.php`. Placeholders: `{titel}`, `{adresse}` (masked on the
-  page), `{bis}` (expiry); a wrong key or placeholder fails naming file and key.
+  page), `{bis}` (expiry), since stage 4 `{datum}` (day of the confirmation) and `{dauer}` (validity of the link); a wrong key or placeholder fails naming file and key.
 - **`SignUp\SignUpRequests::request(string $handOverKey, string $email, string $language, array $payload): void`**
   — the one call a project's form makes. It returns nothing the visitor could be told (decision 9); an
   unknown key throws `\InvalidArgumentException` (decision 15 — a programming error, not a visitor's).
@@ -683,6 +683,44 @@ saw the rendered mail before the commit. Points settled while building:
 
 ### Stage 4 — the confirmation pages `/bestaetigung/<token>`
 
+**Built 2026-12-19** — module-newsletter-signup 125/0 (sections C and P), stateless-action 79/0. No migration. Board
+S2 as approved; pictures of every state for the owner. Points settled while building:
+
+- **The units, for stage 5:** `confirm()` = the claim `SignUpRequestRepository::claimClick()` (unit 1, one autocommitted
+  statement) + the private `SignUpRequests::handOver(int $id)` (units 2 and 3). `handOver()` takes any CLAIMED row — state
+  `confirmed`, `attempts` raised — and reads confirmer, origin (`release_origin` for an operator), time and actor from it.
+  Stage 5 adds `claimRelease()` and `claimRepeat()` beside `claimClick()` and calls the same method; `finish()` and
+  `fail()` need no change. Harness C7 and C8 run a `failed` and a left-over `confirmed` request through it again.
+- **`attempts` names the run:** every claim raises it, `finish()` / `fail()` write only while it is still the run's number.
+  A run overtaken by a repeat (a slow process, the repeat after 10 minutes) rolls its own writes back and leaves the row
+  to the other one (C9).
+- **`confirm()` returns a word** (`CONFIRMED`, `ALREADY`, `EXPIRED`, `INVALID`), not the result: the page reads it from the row.
+  It throws only when the click itself could not be stored; the action catches that too and answers 303 to the page, which
+  then still shows the button.
+- **The second of two POSTs waits** for the running hand-over (it passes the marketing records' writers' lock once), so a
+  double click does not read «Bestätigt — wir melden uns» of the moment in between. `confirmed` without a result reads
+  as that page otherwise (the process died).
+- **`?erledigt=1` only from the POST that confirmed.** A later POST is sent to the page without the flag and reads «wurde am …
+  bestätigt» (board states 3 and 4).
+- **The constructor** takes the `MarketingRecords` instance as a LAST, optional parameter (null = `create()` at the first
+  hand-over), so existing calls keep working and a `request()` builds none.
+- **Texts:** 14 keys `page…` in `SignUpTexts`, worded as the board; two new placeholders, `{datum}` (the day of the
+  confirmation) and `{dauer}` («7 Tage», «1 Tag», «36 Stunden» — the validity THIS link had, from the request, since a
+  hand-over may declare a shorter one). A heading is the browser tab too and takes no `{adresse}`.
+- **The blocked address has two sentences.** The stored reason `blockedText` names no address (stage 2: it is shown on the
+  operator's list); the board's sentence names the masked one. The page shows `pageBlockedText` when the stored reason is
+  `blockedText` as worded now, else the stored reason as it is. A project that words one differently words both.
+- **The error of a missing hand-over** reads «geschenkabo» ist nicht mehr eingerichtet. — not «Übergabe … ist nicht
+  registriert» as below: the word «Übergabe» appears on no screen (board answer 4), and `resend()` says it the same way. Any
+  other error is the exception's message, cut to 1000 characters; the full one is in the error log.
+- **The masking** is `Marketing\AdvertisingAnswers::masked()`, called by the controller (`Ui\`), not by `SignUp\`.
+- **Open for stage 5:** the page does not tell a person's confirmation from an operator's release. After a release that was
+  REFUSED the holder of the link would read the operator's sentence («Hat am … nein gesagt — das ändert nur die Person
+  selbst.»), after a failed one «Ihre Bestätigung ist gespeichert». No such row exists before stage 5; its wording is the
+  owner's.
+- **Open for the owner:** the board's phone picture has a margin around the card, the shared skeleton has none below 34 rem.
+  Not changed here: it would change «Abmelden» and «Werbung per E-Mail» as well.
+
 The pair of ADR-062 decision 10, the shape of `AdvertisingController`. Board S2 first.
 
 - **Controller** `src/Ui/Controllers/Main/ConfirmationController.php`:
@@ -695,7 +733,7 @@ The pair of ADR-062 decision 10, the shape of `AdvertisingController`. Board S2 
   - Every answer `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`; the template gets the
     address masked only; texts from `SignUpTexts`; the module's public skeleton.
 - **`SignUpRequests::confirm()`** — the three units of §2.1; `confirmed_by = person`, origin
-  `signup:<id>`; the hand-over not registered any more → `failed` «Übergabe «…» ist nicht registriert»;
+  `signup:<id>`; the hand-over not registered any more → `failed` «Übergabe «…» ist nicht registriert» (built with another sentence, above);
   after `done` or `refused` the payload is emptied (decision 19); a second POST finds the request no longer
   pending and shows its result (owner Q12).
 - **Config:** `reservedRoutes` `/bestaetigung` → `confirmation/page`, `/bestaetigung/bestaetigen` →

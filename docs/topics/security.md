@@ -260,9 +260,10 @@ THROWS when the action's required role is not `guest` (the branch has no AccessG
 check), or when the same method also carries `#[CrossOriginPost]`, `#[CapabilityPost]`, `#[Csrf]` or
 an `#[HttpMethod]` that allows a write. A `#[CrossOriginPost]` or `#[CapabilityPost]` method inside a
 marked class takes its own branch. `StatelessGuard` answers every method but GET / HEAD with 405
-(`Allow: GET, HEAD`). The framework ships exactly two stateless actions, the newsletter's
-unsubscribe page `UnsubscribeController::pageAction` (ADR-062 decision 10) and its advertising page
-`AdvertisingController::pageAction` (ADR-063 decision 17); the fence
+(`Allow: GET, HEAD`). The framework ships exactly three stateless actions, the newsletter's
+unsubscribe page `UnsubscribeController::pageAction` (ADR-062 decision 10), its advertising page
+`AdvertisingController::pageAction` (ADR-063 decision 17) and the public sign-up's confirmation page
+`ConfirmationController::pageAction` (ADR-064 decision 7); the fence
 (`tests/stateless-action.php` F1) names them and fails on any other.
 
 **Every helper works, with a session-free context.** `html()` renders as usual — layout, a
@@ -331,13 +332,16 @@ user, no flash, no cookie. `getenv('HTTP_COOKIE')` / `getallheaders()` may still
 under some SAPIs — no framework code reads those, an action MUST NOT either.
 
 **Users:** the newsletter's `UnsubscribeController::confirmAction` (`/abmelden/bestaetigen/<token>`,
-unsubscribes only with the RFC 8058 body `List-Unsubscribe=One-Click`, else 400) and
+unsubscribes only with the RFC 8058 body `List-Unsubscribe=One-Click`, else 400),
 `AdvertisingController::confirmAction` (`/mail-einstellungen/bestaetigen/<token>`, writes only with the body field
-`answer` = `yes` | `no`, else 400; a token purpose of its own). Fence:
+`answer` = `yes` | `no`, else 400; a token purpose of its own) and
+`ConfirmationController::confirmAction` (`/bestaetigung/bestaetigen/<token>`, the public sign-up: no body field,
+the conditional claim of the request makes a second POST a no-op; it catches what a hand-over throws, so the
+person never gets the JSON envelope). Fence:
 `tests/stateless-action.php` F1 names them. Harnesses: `tests/stateless-action.php` G–J (attribute,
 guard, cookie drop, the Dispatcher branch), `tests/module-newsletter.php` H (the real stack: no
 `Set-Cookie`, no session file, a request with a session and a device cookie leaves that session
-untouched and the action sees no cookie).
+untouched and the action sees no cookie), `tests/module-newsletter-signup.php` P (the confirmation pair).
 
 ## rules
 
