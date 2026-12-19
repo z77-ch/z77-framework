@@ -2,8 +2,10 @@
 
 namespace Z77\Module\Newsletter\SignUp\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
+use Z77\Module\Newsletter\SignUp\Jobs\SignUpRetentionJob;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
@@ -15,7 +17,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  *     mail note of a new request, the resend's claim of a request that is still open;
  *   - stage 4 (the confirmation): the click ({@see claimClick()}) and the two ends of a hand-over run —
  *     {@see finish()} (the result, the payload emptied) and {@see fail()};
- *   - stage 5 adds the claims of a release and a repeat; both end with the same `finish()` / `fail()`.
+ *   - stage 5 adds the claims of a release and a repeat; both end with the same `finish()` / `fail()`;
+ *   - stage 7 (retention): {@see deleteOverdue()} — the job and the sweep of a new request.
  *
  * Doctrine-only.
  */
@@ -183,5 +186,72 @@ class SignUpRequestRepository extends DoctrineRepository
         }
 
         return $request instanceof SignUpRequest ? $request : null;
+    }
+
+    // ── retention (decision 19) ──────────────────────────────────────────
+
+    /**
+     * Which requests are overdue, per state — the states missing here (`failed`, an interrupted
+     * `confirmed`) are never deleted by the cleanup. Every `?` is «now».
+     *
+     *   - `pending`: {@see SignUpRetentionJob::PENDING_DAYS} days after the submit;
+     *   - `handed_over` (done or refused): {@see SignUpRetentionJob::PROOF_MONTHS} months after the
+     *     confirmation. Without a confirmation time no end is known: such a row stays (NULL is never <=).
+     *     `created_at` adds nothing to the rule — nobody confirms before the submit —, it lets the
+     *     look-up use the index (state, created_at) instead of reading every proof row.
+     *
+     * The database subtracts the months: it stops at the end of a shorter month (29.2. → 28.2.), where
+     * PHP's `-12 months` runs on to the 1.3. and would delete a proof one day early.
+     */
+    private const OVERDUE = [
+        SignUpRequest::STATE_PENDING     => 'r.created_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PENDING_DAYS . ' DAY)',
+        SignUpRequest::STATE_HANDED_OVER => 'r.confirmed_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PROOF_MONTHS . ' MONTH)'
+            . ' AND r.created_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PROOF_MONTHS . ' MONTH)',
+    ];
+
+    /**
+     * Deletes up to $limit overdue requests for good, each with its `signup_mail` rows — the job
+     * `signup-retention` and the sweep of a new request. Per state ONE DELETE over both tables that asks the
+     * whole condition again: a request the operator released in between stays, with its mail rows.
+     *
+     * @return int overdue requests taken on (fewer than $limit = none is left); one released in between counts
+     */
+    public function deleteOverdue(\DateTimeImmutable $now, int $limit): int
+    {
+        $taken = 0;
+        foreach (self::OVERDUE as $state => $overdue) {
+            if ($taken >= $limit) {
+                break;
+            }
+            $condition = 'r.state = ? AND ' . $overdue;
+            $params    = [$state, ...array_fill(0, substr_count($overdue, '?'), $now->format(self::DATETIME))];
+            $types     = array_fill(0, count($params), ParameterType::STRING);
+            $ids       = array_map('intval', $this->connection()->fetchFirstColumn(
+                'SELECT r.id FROM signup_request r WHERE ' . $condition . ' ORDER BY r.created_at, r.id LIMIT ?',
+                [...$params, $limit - $taken],
+                [...$types, ParameterType::INTEGER]
+            ));
+            if ($ids === []) {
+                continue;
+            }
+            if ($this->isTransactionRollbackOnly()) {
+                throw new \LogicException(
+                    'Sign-up requests: refused to delete — the unit of work is already marked rollback-only (DOCTRINE-TX-008). Nothing was written.'
+                );
+            }
+            try {
+                $this->connection()->executeStatement(
+                    'DELETE r, m FROM signup_request r LEFT JOIN signup_mail m ON m.request_id = r.id WHERE r.id IN (?) AND ' . $condition,
+                    [$ids, ...$params],
+                    [ArrayParameterType::INTEGER, ...$types]
+                );
+            } catch (\Throwable $e) {
+                $this->markTransactionRollbackOnly();
+                throw $e;
+            }
+            $taken += count($ids);
+        }
+
+        return $taken;
     }
 }

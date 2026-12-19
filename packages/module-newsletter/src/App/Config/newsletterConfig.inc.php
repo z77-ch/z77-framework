@@ -176,6 +176,16 @@ return [
             'runAs'       => AuthRole::CRON_JOB,
             'maxAttempts' => 2,
         ],
+        // Retention of the public sign-up (ADR-064 decision 19): deletes requests nobody confirmed 30
+        // days after the submit and handed-over ones 12 months after the confirmation — never a failed
+        // or interrupted one. No 'defaultSchedule', as above: it deletes. Every new request sweeps up to
+        // 100 overdue ones with the same rule. Literal key (= SignUpRetentionJob::KEY).
+        'signup-retention' => [
+            'class'       => \Z77\Module\Newsletter\SignUp\Jobs\SignUpRetentionJob::class,
+            'label'       => 'Anmeldungen aufräumen',
+            'runAs'       => AuthRole::CRON_JOB,
+            'maxAttempts' => 2,
+        ],
     ],
 
     // The brand of the newsletter layout — only the DEVIATION from the defaults in code

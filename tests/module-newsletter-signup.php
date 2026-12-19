@@ -67,7 +67,16 @@
  *     CSRF token, a wrong address; the language; nothing reserved (`/newsletter` stays the website's); the
  *     thank-you page at its entry or its convention path; without the website → 404 and nothing stored.
  *
- * Later stages add their sections (O, D — the plan's §6).
+ * Stage 7 — retention (2026-12-19):
+ *
+ *   - (D) the job `signup-retention` (no schedule) and the sweep of every new request: each state a day (and a
+ *     second) before and after its end; `confirmed_at` NULL; `failed` and an interrupted `confirmed` of two
+ *     years stay; the 29th of February; the mail rows go with their request and with no other; a request
+ *     released between the look-up and the DELETE stays; batches, `again()` when the time is up; the
+ *     sweep's limit of 100, its failure does not spoil the submit; a deleted request's link resolves to
+ *     nothing; the index on `signup_mail.request_id` with 20 000 rows.
+ *
+ * Later stages add their sections (O — the plan's §6).
  *
  * Run: php tests/module-newsletter-signup.php   (or php tests/run.php module-newsletter-signup)
  * The offline section (E) runs without a database; the DB sections need a reachable MariaDB with
@@ -122,6 +131,7 @@ use Z77\Module\Newsletter\SignUp\AbstractSignUpHandOver;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
 use Z77\Module\Newsletter\SignUp\HandOverResult;
+use Z77\Module\Newsletter\SignUp\Jobs\SignUpRetentionJob;
 use Z77\Module\Newsletter\SignUp\MailVeto;
 use Z77\Module\Newsletter\SignUp\RequestTokens;
 use Z77\Module\Newsletter\SignUp\Repositories\SignUpMailRepository;
@@ -142,6 +152,8 @@ use Z77\Persistence\Resolver\DataSourceResolver;
 use Z77\Persistence\Resolver\RepositoryConvention;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Core\Services\CapabilityPostGuard;
+use Z77\Shared\Auth\AuthUser;
+use Z77\Shared\Jobs\JobContext;
 use Z77\Shared\Jobs\JobQueue;
 use Z77\Shared\Mail\EmailService;
 use Z77\Shared\Mail\HtmlToText;
@@ -346,8 +358,8 @@ check('E3 the request maps the three indexes of the plan — (email, handover_ke
         'idx_signup_request_state'   => ['state', 'created_at'],
         'idx_signup_request_payload' => ['payload_hash', 'state'],
     ] && $requestMap['unique'] === 0, json_encode($requestMap));
-check('E4 the mail row maps (email, handover_key, queued_at) and no unique constraint',
-    $mailMap['indexes'] === ['idx_signup_mail_email' => ['email', 'handover_key', 'queued_at']] && $mailMap['unique'] === 0, json_encode($mailMap));
+check('E4 the mail row maps (email, handover_key, queued_at), (request_id) for the cleanup (stage 7) and no unique constraint',
+    $mailMap['indexes'] === ['idx_signup_mail_email' => ['email', 'handover_key', 'queued_at'], 'idx_signup_mail_request' => ['request_id']] && $mailMap['unique'] === 0, json_encode($mailMap));
 
 $secret = bin2hex(random_bytes(32));
 $fresh  = new SignUpRequest('newsletter', '  Anna.Muster@Example.CH ', 'fr', ['email' => 'anna.muster@example.ch', 'note' => 'Grüsse / «x»'], $hashOf('a'), $secret, $now, $week);
@@ -657,7 +669,8 @@ check('A2 the database is empty', $tables() === []);
 [$code, $out] = $run(['command' => 'migrate']);
 check('A3 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
 $executed = $db->fetchFirstColumn('SELECT version FROM schema_migration');
-check('A4 Version20261218120000 ran', in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261218120000', $executed, true), implode(', ', $executed));
+check('A4 Version20261218120000 and Version20261219100000 (stage 7, the index on signup_mail.request_id) ran', in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261218120000', $executed, true)
+    && in_array('Z77\\Module\\Newsletter\\Migrations\\Version20261219100000', $executed, true), implode(', ', $executed));
 $info = $db->fetchAllKeyValue("SELECT TABLE_NAME, CONCAT(ENGINE, '/', TABLE_COLLATION) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'signup%' ORDER BY TABLE_NAME", [$dbName]);
 check('A5 both tables exist, InnoDB / utf8mb4_unicode_ci although the database default is general_ci (the address compares as the marketing records do)',
     $info === ['signup_mail' => 'InnoDB/utf8mb4_unicode_ci', 'signup_request' => 'InnoDB/utf8mb4_unicode_ci'], json_encode($info));
@@ -673,9 +686,9 @@ check('A6 signup_request: the columns and types of the plan, only confirmed_at n
 $mailColumns = $columns('signup_mail');
 check('A7 signup_mail: id, request_id, email VARCHAR(254), handover_key VARCHAR(32), queued_at',
     $mailColumns === ['id' => 'int(11)', 'request_id' => 'int(11)', 'email' => 'varchar(254)', 'handover_key' => 'varchar(32)', 'queued_at' => 'datetime'], json_encode($mailColumns));
-check('A8 the indexes: signup_request (email, handover_key, created_at), (state, created_at), (payload_hash, state); signup_mail (email, handover_key, queued_at)',
+check('A8 the indexes: signup_request (email, handover_key, created_at), (state, created_at), (payload_hash, state); signup_mail (email, handover_key, queued_at), (request_id)',
     $indexes('signup_request') === ['idx_signup_request_email' => 'email,handover_key,created_at', 'idx_signup_request_payload' => 'payload_hash,state', 'idx_signup_request_state' => 'state,created_at', 'PRIMARY' => 'U:id']
-    && $indexes('signup_mail') === ['idx_signup_mail_email' => 'email,handover_key,queued_at', 'PRIMARY' => 'U:id'],
+    && $indexes('signup_mail') === ['idx_signup_mail_email' => 'email,handover_key,queued_at', 'idx_signup_mail_request' => 'request_id', 'PRIMARY' => 'U:id'],
     json_encode([$indexes('signup_request'), $indexes('signup_mail')]));
 $unique = $db->fetchFirstColumn("SELECT DISTINCT CONCAT(TABLE_NAME, '.', INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME LIKE 'signup%' AND NON_UNIQUE = 0 AND INDEX_NAME <> 'PRIMARY'", [$dbName]);
 check('A9 no unique index besides the primary key — in particular none on the address (decision 2)', $unique === [], implode(', ', $unique));
@@ -692,11 +705,17 @@ $source = (string) file_get_contents($package . '/res/migrations/Version20261218
 $up     = substr($source, 0, (int) strpos($source, 'function down'));
 check('A13 the migration is expand-only and schema only: two CREATE TABLE in up(), no DROP, no ALTER, no data statement',
     substr_count($up, 'CREATE TABLE') === 2 && preg_match('/\b(DROP|ALTER|INSERT|UPDATE|DELETE)\b/', $up) !== 1);
+$source = (string) file_get_contents($package . '/res/migrations/Version20261219100000.php');
+$up     = substr($source, (int) strpos($source, 'function up'), (int) strpos($source, 'function down') - (int) strpos($source, 'function up'));
+check('A13a the stage 7 migration is expand-only and schema only: one CREATE INDEX in up()',
+    substr_count($up, 'addSql') === 1 && str_contains($up, 'CREATE INDEX idx_signup_mail_request ON signup_mail (request_id)'));
 [$downCode, $downOut] = $run(['command' => 'migrate', 'version' => 'prev']);
+check('A13b its down() drops the index only (development only)', $downCode === 0 && array_keys($indexes('signup_mail')) === ['idx_signup_mail_email', 'PRIMARY'], trim($downOut));
+[$downCode, $downOut] = $run(['command' => 'migrate', 'version' => 'Z77\\Module\\Newsletter\\Migrations\\Version20261217210000']);
 $afterDown = array_values(array_intersect($ours, $tables()));
 [$upCode, $upOut] = $run(['command' => 'migrate']);
-check('A14 down() drops both tables (development only), up() brings them back',
-    $downCode === 0 && $afterDown === [] && $upCode === 0 && array_values(array_intersect($ours, $tables())) === $ours, trim($downOut . $upOut));
+check('A14 down() drops both tables (development only), up() brings them back, the index too',
+    $downCode === 0 && $afterDown === [] && $upCode === 0 && array_values(array_intersect($ours, $tables())) === $ours && array_key_exists('idx_signup_mail_request', $indexes('signup_mail')), trim($downOut . $upOut));
 
 $em = $wireDi();
 $first  = $newRequest(' Hans@Example.ch', ['email' => 'hans@example.ch', 'gift' => 'Anna']);
@@ -990,7 +1009,8 @@ check('Q6 the IDENTICAL submit while its request is open (a double click — the
     && SignUpRequests::payloadHash('x', 'a@b.ch', ['a' => '1']) !== SignUpRequests::payloadHash('x', 'a@b.ch', ['a' => 1])
     && SignUpRequests::payloadHash('x', 'a@b.ch', ['l' => [1, 2]]) !== SignUpRequests::payloadHash('x', 'a@b.ch', ['l' => [2, 1]])
     && SignUpRequests::payloadHash('x', 'a@b.ch', []) !== SignUpRequests::payloadHash('y', 'a@b.ch', []));
-$db->executeStatement("UPDATE signup_request SET expires_at = '2026-01-01 00:00:00', created_at = '2025-12-25 00:00:00' WHERE email = 'anna@q.example'");
+// Expired yesterday — not older than 30 days, or the next submit's sweep would delete it (section D).
+$db->executeStatement("UPDATE signup_request SET expires_at = ?, created_at = ? WHERE email = 'anna@q.example'", [date('Y-m-d H:i:s', time() - 86400), date('Y-m-d H:i:s', time() - 8 * 86400)]);
 $service->request('newsletter', 'anna@q.example', 'fr', []);
 $anna = $requestsOf('anna@q.example');
 check('Q7 the same submit after its link expired is a NEW request — and the default hand-over\'s cap (one mail per address and day) holds: the row with `cap`, no second mail',
@@ -1784,6 +1804,219 @@ check('F13 config: GUEST, the module never page-cached, no navigation seed; the 
     && array_keys((new \Z77\Module\Newsletter\Marketing\NewsletterSignUpForm())->fields()) === ['email']
     && isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['suggest']['z77/module-frontend'])
     && !isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['require']['z77/module-frontend']));
+
+// ── D. retention ─────────────────────────────────────────────────────────
+
+echo "D. Retention (stage 7): the job signup-retention and the sweep of every new request\n";
+$jobDef = DI::getModuleManager()->getModuleConfig('newsletter')?->get('jobs')[SignUpRetentionJob::KEY] ?? [];
+check('D1 the job `signup-retention` («Anmeldungen aufräumen») is declared: SignUpRetentionJob, runAs CRON_JOB, NO defaultSchedule (it deletes — the operator switches it on); 30 days, 12 months, batches of 500, a sweep of 100; known to the runner\'s registry',
+    ($jobDef['class'] ?? '') === SignUpRetentionJob::class && ($jobDef['label'] ?? '') === 'Anmeldungen aufräumen' && !array_key_exists('defaultSchedule', $jobDef)
+    && ($jobDef['runAs'] ?? null) === AuthRole::CRON_JOB && SignUpRetentionJob::KEY === 'signup-retention' && SignUpRetentionJob::PENDING_DAYS === 30
+    && SignUpRetentionJob::PROOF_MONTHS === 12 && SignUpRetentionJob::BATCH === 500 && SignUpRequests::SWEEP === 100
+    && array_key_exists(SignUpRetentionJob::KEY, DI::getModuleManager()->getJobs()), json_encode($jobDef));
+
+$wipe = static function () use ($db): void {
+    $db->executeStatement('DELETE FROM signup_request');
+    $db->executeStatement('DELETE FROM signup_mail');
+};
+/** A stored request of any state and age, with $mails mail rows; returns its id. */
+$stored = static function (string $name, string $state, string $created, ?string $confirmed = null, array $more = [], int $mails = 1) use ($db): int {
+    $email = $name . '@d.example';
+    $db->insert('signup_request', $more + ['handover_key' => 'newsletter', 'email' => $email, 'language' => 'de', 'payload' => $state === 'handed_over' ? '' : '[]',
+        'payload_hash' => hash('sha256', $name), 'secret' => RequestTokens::newSecret(), 'state' => $state, 'created_at' => $created,
+        'expires_at' => (new DateTimeImmutable($created))->modify('+7 days')->format('Y-m-d H:i:s'), 'confirmed_at' => $confirmed, 'confirmed_by' => $confirmed === null ? '' : 'person',
+        'release_origin' => '', 'actor' => '', 'result' => $state === 'handed_over' ? 'done' : '', 'result_text' => '', 'error' => '', 'attempts' => 0, 'mail_note' => '', 'updated_at' => $created]);
+    $id = (int) $db->lastInsertId();
+    for ($i = 0; $i < $mails; $i++) {
+        $db->insert('signup_mail', ['request_id' => $id, 'email' => $email, 'handover_key' => 'newsletter', 'queued_at' => $created]);
+    }
+
+    return $id;
+};
+/** @return list<string> the names left, sorted; a request without its mail row, or the reverse, is marked */
+$left = static function () use ($db): array {
+    $requests = $db->fetchAllKeyValue('SELECT id, email FROM signup_request');
+    $mailed   = array_map('intval', $db->fetchFirstColumn('SELECT DISTINCT request_id FROM signup_mail'));
+    $names    = [];
+    foreach ($requests as $id => $email) { $names[] = strstr($email, '@', true) . (in_array((int) $id, $mailed, true) ? '' : ' (mail rows lost)'); }
+    foreach (array_diff($mailed, array_keys($requests)) as $id) { $names[] = "orphan mail row of {$id}"; }
+    sort($names);
+
+    return $names;
+};
+$cron = new AuthUser(['id' => 0, 'user_name' => 'cron', 'roles' => [AuthRole::CRON_JOB], 'realm' => AuthUser::REALM_CRON]);
+/** One pass of the job as the runner calls it, at the time $at; $deadline time() = no time left. */
+$tidy = static fn(string $at, ?int $deadline = null) => (new SignUpRetentionJob(DI::getUnifiedEntityManager(), static fn() => new DateTimeImmutable($at)))
+    ->run(new JobContext(SignUpRetentionJob::KEY, [], null, 1, $deadline ?? time() + 120, $cron));
+
+// now = 19.12.2026 10:00 → not confirmed: submitted up to 19.11.2026 10:00; confirmed: up to 19.12.2025 10:00.
+$at = '2026-12-19 10:00:00';
+$wipe();
+$stored('pending-day-before', 'pending', '2026-11-20 10:00:00');
+$stored('pending-second-before', 'pending', '2026-11-19 10:00:01');
+$stored('pending-exactly', 'pending', '2026-11-19 10:00:00');
+$stored('pending-day-after', 'pending', '2026-11-18 10:00:00', null, [], 3);
+$stored('pending-no-mail', 'pending', '2026-11-18 10:00:00', null, ['mail_note' => 'undeliverable'], 0);
+$result = $tidy($at);
+check('D2 not confirmed: 30 days after the submit the request goes with all its mail rows — exactly 30 days and a day after, with three mails or none; a second and a day before its end it stays, with its mail row',
+    $result->isDone() && $left() === ['pending-day-before', 'pending-second-before'] && str_starts_with($result->getNote(), '3 sign-up request(s) deleted'), json_encode([$left(), $result->getNote()]));
+
+$wipe();
+$stored('proof-day-before', 'handed_over', '2025-12-18 09:00:00', '2025-12-20 10:00:00');
+$stored('proof-second-before', 'handed_over', '2025-12-13 09:00:00', '2025-12-19 10:00:01');
+$stored('proof-exactly', 'handed_over', '2025-12-19 09:00:00', '2025-12-19 10:00:00');
+$stored('proof-day-after', 'handed_over', '2025-12-18 08:00:00', '2025-12-18 10:00:00');
+$stored('refused-day-after', 'handed_over', '2025-12-18 08:00:00', '2025-12-18 10:00:00', ['result' => 'refused', 'result_text' => 'x']);
+$stored('refused-day-before', 'handed_over', '2025-12-18 08:00:00', '2025-12-20 10:00:00', ['result' => 'refused', 'result_text' => 'x']);
+$stored('released-late', 'handed_over', '2025-11-25 08:00:00', '2025-12-24 10:00:00', ['confirmed_by' => 'operator', 'release_origin' => 'Telefon']);
+$stored('proof-young', 'handed_over', '2026-11-01 08:00:00', '2026-11-01 09:00:00');
+$result = $tidy($at);
+check('D3 handed over (done or refused): 12 months after the CONFIRMATION, not after the submit — exactly 12 months and a day after it goes; a second and a day before its end it stays, one released by the operator weeks after its submit too',
+    $result->isDone() && $left() === ['proof-day-before', 'proof-second-before', 'proof-young', 'refused-day-before', 'released-late'] && str_starts_with($result->getNote(), '3 '), json_encode([$left(), $result->getNote()]));
+
+$wipe();
+$stored('failed-two-years', 'failed', '2024-12-01 08:00:00', '2024-12-01 09:00:00', ['error' => 'x']);
+$stored('interrupted-two-years', 'confirmed', '2024-12-01 08:00:00', '2024-12-01 09:00:00');
+$stored('failed-no-time', 'failed', '2024-12-01 08:00:00');
+$stored('interrupted-no-time', 'confirmed', '2024-12-01 08:00:00');
+$stored('proof-no-time', 'handed_over', '2024-12-01 08:00:00');
+$stored('unknown-state', 'neu', '2024-12-01 08:00:00', '2024-12-01 09:00:00');
+$stored('pending-with-time', 'pending', '2026-12-01 08:00:00', '2024-12-01 09:00:00');
+$stored('pending-two-years', 'pending', '2024-12-01 08:00:00');
+$everyKept = ['failed-no-time', 'failed-two-years', 'interrupted-no-time', 'interrupted-two-years', 'pending-with-time', 'proof-no-time', 'unknown-state'];
+$tidy($at);
+check('D4 NEVER by the job, however old: `failed`, an interrupted `confirmed` — with and without a confirmation time —, a handed-over row without a confirmation time (NULL: no end is known), a state it does not know; a pending one goes by its submit alone',
+    $left() === $everyKept, json_encode($left()));
+$whole = static fn(): array => [$db->fetchAllAssociative('SELECT * FROM signup_request ORDER BY id'), $db->fetchAllAssociative('SELECT * FROM signup_mail ORDER BY id')];
+$before = $whole();
+$again  = $tidy($at);
+check('D5 idempotent: a second pass finds nothing and changes nothing', $again->isDone() && str_starts_with($again->getNote(), '0 ') && $whole() === $before, $again->getNote());
+
+// 29.2.2028 — PHP's «-12 months» would be 1.3.2027 and delete the proof of 28.2. evening to 1.3. too early.
+$wipe();
+$stored('confirmed-28-feb', 'handed_over', '2027-02-28 07:00:00', '2027-02-28 08:00:00');
+$stored('confirmed-28-feb-late', 'handed_over', '2027-02-28 07:00:00', '2027-02-28 23:00:00');
+$stored('confirmed-1-march', 'handed_over', '2027-02-28 07:00:00', '2027-03-01 08:00:00');
+$tidy('2028-02-29 10:00:00');
+$leap = $left();
+$tidy('2028-03-01 07:59:59');
+$leapBefore = $left();
+$tidy('2028-03-01 08:00:00');
+$leapAfter = $left();
+$stored('confirmed-29-feb', 'handed_over', '2028-02-29 07:00:00', '2028-02-29 08:00:00');
+$tidy('2029-02-28 23:59:59');
+$leapDay = $left();
+$tidy('2029-03-01 00:00:00');
+check('D6 the 29th of February shortens no proof: on 29.2.2028 a confirmation of 1.3.2027 stays until 1.3.2028 08:00; one given on 29.2.2028 is kept through 28.2.2029',
+    $leap === ['confirmed-1-march', 'confirmed-28-feb-late'] && $leapBefore === ['confirmed-1-march'] && $leapAfter === [] && $leapDay === ['confirmed-29-feb'] && $left() === [],
+    json_encode([$leap, $leapBefore, $leapAfter, $leapDay, $left()]));
+
+// A release between the look-up and the DELETE: a second process holds the row with its state changed and
+// commits later, so the look-up still reads `pending` and the DELETE has to wait for it.
+$wipe();
+$racing = $stored('released-meanwhile', 'pending', '2026-11-01 08:00:00');
+$stored('overdue', 'pending', '2026-11-01 09:00:00');
+$racer = $base . '/racer.php';
+file_put_contents($racer, '<?php $c = json_decode(stream_get_contents(STDIN), true);'
+    . ' $p = new PDO("mysql:host={$c["host"]};dbname={$c["db"]}", $c["user"], $c["password"], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);'
+    . ' $p->beginTransaction();'
+    . ' $p->exec("UPDATE signup_request SET state = \'confirmed\', confirmed_at = NOW(), confirmed_by = \'operator\' WHERE id = " . (int) $c["id"]);'
+    . ' echo "locked\n"; usleep(1500000); $p->commit();');
+$proc = proc_open([PHP_BINARY, $racer], [['pipe', 'r'], ['pipe', 'w'], ['file', $base . '/racer.log', 'a']], $pipes);
+fwrite($pipes[0], json_encode(['host' => $credentials['host'], 'db' => $dbName, 'user' => $credentials['user'], 'password' => $credentials['password'], 'id' => $racing]));
+fclose($pipes[0]);
+$locked  = trim((string) fgets($pipes[1]));
+$started = microtime(true);
+$tidy($at);
+$waited = microtime(true) - $started;
+fclose($pipes[1]);
+proc_close($proc);
+check('D7 a request released while the job deletes: the DELETE waits for the release, asks the state again and leaves the request and its mail row; the other overdue one goes',
+    $locked === 'locked' && $waited > 0.5 && $left() === ['released-meanwhile'], json_encode([$locked, $waited, $left()]));
+
+// Batches and the time budget: 1 201 overdue requests, two mails each; 3 that stay.
+$bulk = static function (int $n, string $created) use ($db): void {
+    $db->executeStatement('INSERT INTO signup_request (handover_key, email, language, payload, payload_hash, secret, state, created_at, expires_at, confirmed_by, release_origin, actor, result, result_text, error, attempts, mail_note, updated_at)'
+        . " SELECT 'newsletter', CONCAT('viele', seq, '@d.example'), 'de', '[]', SHA2(CONCAT('d', seq), 256), SHA2(CONCAT('e', seq), 256), 'pending', ?, ?, '', '', '', '', '', '', 0, '', ? FROM seq_1_to_{$n}", [$created, $created, $created]);
+    $db->executeStatement("INSERT INTO signup_mail (request_id, email, handover_key, queued_at) SELECT r.id, r.email, 'newsletter', r.created_at FROM signup_request r JOIN seq_1_to_2 WHERE r.email LIKE 'viele%'");
+};
+$requestCount = static fn(): int => (int) $db->fetchOne("SELECT COUNT(*) FROM signup_request WHERE email LIKE 'viele%'");
+$wipe();
+$kept = ['bleibt-gescheitert', 'bleibt-jung', 'bleibt-nachweis'];
+$stored('bleibt-jung', 'pending', '2026-12-18 08:00:00');
+$stored('bleibt-gescheitert', 'failed', '2024-12-01 08:00:00', '2024-12-01 09:00:00');
+$stored('bleibt-nachweis', 'handed_over', '2026-06-01 08:00:00', '2026-06-01 09:00:00');
+$bulk(1201, '2026-10-01 08:00:00');
+$noTime      = $tidy($at, time());
+$afterNoTime = $requestCount();
+// The oldest row of the first batch is slow to delete (a trigger): the time is up before the second batch.
+$db->executeStatement("CREATE TRIGGER signup_slow BEFORE DELETE ON signup_request FOR EACH ROW BEGIN IF OLD.email = 'viele1@d.example' THEN DO SLEEP(4); END IF; END");
+$partly      = $tidy($at, time() + 8);
+$afterPartly = $requestCount();
+$db->executeStatement('DROP TRIGGER signup_slow');
+$rest = $tidy($at);
+check('D8 the time budget: no time left → `again()`, nothing deleted; time up after the first batch → `again()` with 500 of 1 201 deleted; the next pass deletes the rest over two batches and is done — the others and their mail rows stay',
+    $noTime->wantsMore() && $noTime->getNotBefore() === 0 && $afterNoTime === 1201 && $partly->wantsMore() && $afterPartly === 701 && str_starts_with($partly->getNote(), '500 ')
+    && $rest->isDone() && str_starts_with($rest->getNote(), '701 ') && $left() === $kept, json_encode([$afterNoTime, $afterPartly, $partly->getNote(), $rest->getNote(), count($left())]));
+
+// The sweep of a new request — by the wall clock.
+$wipe();
+$days  = static fn(string $modify): string => (new DateTimeImmutable($modify))->format('Y-m-d H:i:s');
+$ghost = $stored('sweep-pending-old', 'pending', $days('-31 days'));
+$ghostLink = $tokenOf($linkOf($db->fetchAssociative('SELECT * FROM signup_request WHERE id = ?', [$ghost])));
+$resolvedBefore = $service->resolve($ghostLink)?->getId();
+$stored('sweep-pending-young', 'pending', $days('-29 days'));
+$stored('sweep-proof-old', 'handed_over', $days('-13 months'), $days('-12 months -3 days'));
+$stored('sweep-proof-young', 'handed_over', $days('-13 months'), $days('-12 months +3 days'));
+$stored('sweep-failed', 'failed', $days('-2 years'), $days('-2 years'));
+$stored('sweep-interrupted', 'confirmed', $days('-2 years'), $days('-2 years'));
+$service->request('newsletter', 'neu@d.example', 'de', []);
+check('D9 a new request sweeps by the same rule: a pending one of 31 days and a proof of 12 months and 3 days go with their mail rows; 29 days, 12 months less 3 days, `failed`, interrupted and the new request itself stay',
+    $left() === ['neu', 'sweep-failed', 'sweep-interrupted', 'sweep-pending-young', 'sweep-proof-young'], json_encode($left()));
+check('D10 the link of a deleted request resolves to nothing (it did before) — the page answers 404 (stage 4)',
+    $resolvedBefore === $ghost && $service->resolve($ghostLink) === null);
+
+$wipe();
+$stored('proof-old', 'handed_over', $days('-14 months'), $days('-13 months'));
+$bulk(99, $days('-40 days'));
+$service->request('newsletter', 'neu@d.example', 'de', []);
+$mixed = $requestCount() === 0 && $left() === ['neu'];
+$wipe();
+$bulk(150, $days('-40 days'));
+$service->request('newsletter', 'neu@d.example', 'de', []);
+$afterFirst = $requestCount();
+$service->request('newsletter', 'neu@d.example', 'de', []);   // a double click sweeps too
+check('D11 at most 100 per request, over both states together: 99 and 1 → all gone; of 150 the first request deletes 100, the next one the rest',
+    $mixed && $afterFirst === 50 && $left() === ['neu'], json_encode([$mixed, $afterFirst, count($left())]));
+
+$wipe();
+$stored('overdue', 'pending', $days('-40 days'));
+$tx = DI::getUnifiedEntityManager()->getTransaction(SignUpRequest::class);
+$tx->run(static fn() => $service->request('newsletter', 'innen@d.example', 'de', []));
+$inUnit = $left();
+$db->executeStatement("CREATE TRIGGER signup_broken BEFORE DELETE ON signup_request FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'harness: no delete'");
+$broken = thrown(static fn() => $service->request('newsletter', 'trotzdem@d.example', 'de', []));
+$db->executeStatement('DROP TRIGGER signup_broken');
+$logged = (string) @file_get_contents($errorLog);
+check('D12 the sweep never spoils a submit: inside a caller\'s open unit of work it waits for the next request; a DELETE that fails is logged (without an address) — the request is stored and its mail queued, the overdue one stays whole',
+    $inUnit === ['innen', 'overdue'] && $broken === '' && $left() === ['innen', 'overdue', 'trotzdem'] && count($outboxOf('trotzdem@d.example')) === 1
+    && str_contains($logged, 'the sweep of overdue sign-up requests failed') && !str_contains($logged, 'overdue@d.example'), json_encode([$inUnit, $broken, $left()]));
+
+// The index on signup_mail.request_id: 20 000 requests with a mail each, 100 of them overdue.
+$wipe();
+$db->executeStatement('INSERT INTO signup_request (handover_key, email, language, payload, payload_hash, secret, state, created_at, expires_at, confirmed_at, confirmed_by, release_origin, actor, result, result_text, error, attempts, mail_note, updated_at)'
+    . " SELECT 'newsletter', CONCAT('viele', seq, '@d.example'), 'de', '', SHA2(CONCAT('f', seq), 256), SHA2(CONCAT('g', seq), 256), 'handed_over', c, c, c, 'person', '', '', 'done', '', '', 0, '', c"
+    . ' FROM (SELECT seq, IF(seq <= 100, ?, ?) c FROM seq_1_to_20000) x', [$days('-13 months'), $days('-3 months')]);
+$db->executeStatement("INSERT INTO signup_mail (request_id, email, handover_key, queued_at) SELECT id, email, 'newsletter', created_at FROM signup_request");
+$repository = DI::getUnifiedEntityManager()->getRepository(SignUpRequest::class);
+$started = microtime(true);
+$swept   = $repository->deleteOverdue(new DateTimeImmutable(), 100);
+$took    = microtime(true) - $started;
+$started = microtime(true);
+$none    = $repository->deleteOverdue(new DateTimeImmutable(), 100);
+$tookNone = microtime(true) - $started;
+check('D13 with 20 000 requests and mail rows the sweep of 100 takes well under the 0.4 s it took without the index on signup_mail.request_id, and the look-up that finds nothing costs next to nothing',
+    $swept === 100 && $none === 0 && $requestCount() === 19900 && $took < 0.2 && $tookNone < 0.1, sprintf('%d, %d, %.3f s, %.3f s', $swept, $none, $took, $tookNone));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

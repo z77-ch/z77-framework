@@ -13,11 +13,13 @@ use Z77\Shared\Attributes\Entity;
  * row cannot be used — on a test door its recipient is the redirect address.
  *
  * A row is written when the mail is queued and never changed; it goes with its request. No foreign
- * key, as everywhere in the module: `request_id` is a plain column.
+ * key, as everywhere in the module: `request_id` is a plain column — with an index, because the cleanup
+ * deletes by it (stage 7).
  */
 #[Entity('doctrine')]
 #[ORM\Entity, ORM\Table(name: 'signup_mail')]
 #[ORM\Index(name: 'idx_signup_mail_email', columns: ['email', 'handover_key', 'queued_at'])]
+#[ORM\Index(name: 'idx_signup_mail_request', columns: ['request_id'])]
 class SignUpMail
 {
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
