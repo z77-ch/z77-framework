@@ -5,8 +5,9 @@ namespace Z77\Module\Newsletter\Ui\Config;
  * Layout of the module's PUBLIC pages (the unsubscribe page and the advertising page) — deliberately minimal and
  * neutral, the member area's approach: a lean skeleton with the installation's brand mark, its
  * few styles inline, NO script (Rule 7: the page is a link and a form, nothing for a script to do)
- * and no navigation. The module does not depend on module-frontend, so it cannot borrow the
- * website's layout.
+ * and no navigation. They stay lean on purpose and work without module-frontend: the link in a
+ * mail must always open. An action that should stand in the website's layout names it in its
+ * CONTROLLER config (`'layoutModule' => 'frontend'`, view-layer.md LAYOUT-MODULE-001), not here.
  *
  * A project that wants its own look overrides THIS FILE whole
  * (override/z77/module/newsletter/src/Ui/Config/layoutConfig.inc.php — first FileFinder match
