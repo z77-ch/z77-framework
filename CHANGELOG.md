@@ -71,7 +71,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   is marked (`data-warn`), the text is its title — asked again while the rows are edited (contract in `fetch.md`).
 - **module-backend — field marks are one family: the field's frame.** Red (`aria-invalid`) = an error, does not save; the warning
   colour = saves anyway: `data-warn` (new, a hint of the server) and `data-missing` (a value the next step needs; its focus ring is now
-  in the warning colour too, so the mark stays while typing). See `css-backend.md`.
+  in the warning colour too, so the mark stays while typing). In a table row the red frame of an error now stays on hover and has the
+  red ring on focus, as in a form. See `css-backend.md`.
 
 ### Changed
 

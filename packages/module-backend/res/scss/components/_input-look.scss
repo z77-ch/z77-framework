@@ -43,6 +43,15 @@
         background-color: var(--be-field);
         border-color:     var(--be-accent);
     }
-    // An error stays visible at rest — the quiet look must not swallow it.
-    &[aria-invalid="true"] { border-color: var(--be-danger); }
+    // An error keeps its red frame in every state, as in a form (`_forms.scss`): at rest, on hover
+    // (the conditions repeated, to beat the hover line above) and on focus with the red ring.
+    &[aria-invalid="true"] {
+        &,
+        &:hover:not(:disabled):not([readonly]) { border-color: var(--be-danger); }
+        &:focus,
+        &:focus-visible {
+            border-color: var(--be-danger);
+            box-shadow:   0 0 0 2px color-mix(in srgb, var(--be-danger) 15%, transparent);
+        }
+    }
 }
