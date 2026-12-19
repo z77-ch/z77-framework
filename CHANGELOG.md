@@ -42,6 +42,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   text from `signUpTexts` (new keys `mail…`) and the link only — no typed value, no `List-Unsubscribe`. «Erneut senden» on Postausgang
   of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). Nothing
   calls `request()` yet: the confirmation page follows with stage 4, the form with stage 6. No migration, no deploy step.
+- **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
+  sign-up requests for good: not confirmed 30 days after the submit, handed over 12 months after the confirmation; a failed or
+  interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new request also deletes up to
+  100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

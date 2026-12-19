@@ -4,7 +4,8 @@
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
 day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
 hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout) — §6;
-stages 4, 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+stage 7 (retention) built 2026-12-19 — §6;
+stages 4, 5, 6 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -823,6 +824,32 @@ website's skeleton.*
   shows the message before «Senden»; a submit lands on the thank-you page; the request is on the list.
 
 ### Stage 7 — retention
+
+**Built 2026-12-19** — module-newsletter-signup 112/0 (new section D; E4, A4, A8, A13a/b, A14 and one fixture row of Q
+adjusted). One migration, `Version20261219100000`: the index `idx_signup_mail_request` on `signup_mail (request_id)`.
+Built beside stage 4 (in parallel): the harness creates the confirmed and handed-over rows itself, and checks a deleted
+request's link through `resolve()` (null); the 404 of the page is checked once both stages are merged. Points settled
+while building:
+
+- **One rule, one place:** `SignUpRequestRepository::deleteOverdue($now, $limit)`, used by the job and by the sweep; the
+  two periods are the job's constants. Per state one look-up and ONE `DELETE` over both tables that asks the whole
+  condition again — a request released in between stays, with its mail rows (harness D7).
+- **At exactly 30 days / 12 months the row goes;** a second earlier it stays. The end of a proof counts from
+  `confirmed_at`, not from the submit; a refused hand-over is `handed_over` too (S4) and goes with the same rule.
+- **`confirmed_at` NULL on a `handed_over` row → never deleted:** without a confirmation time no end is known. No code
+  path writes such a row; if one exists, somebody has to look at it.
+- **The database subtracts the months, not PHP:** on a 29.2. PHP's `-12 months` is the 1.3. of the year before and
+  would delete a proof a day early; `DATE_SUB` stops at the 28.2.
+- **The index was measured** (MariaDB 11.4, one mail row per request): a batch of 100 took 43 / 419 / 1 988 ms with
+  2 000 / 20 000 / 100 000 requests without it and locked the whole of `signup_mail` meanwhile — a submit of another
+  visitor waited; with it 1 to 2 ms and no wait. The look-up needs no new index: `created_at` is asked beside
+  `confirmed_at`, so (state, created_at) serves it.
+- **The sweep** runs at the end of every `request()` that did not throw (an identical submit too), after the unit and the
+  address's lock, up to 100 rows over both states together (`SignUpRequests::SWEEP`). A failure is logged and does not
+  reach the visitor. Inside a caller's open unit of work it does nothing — its locks would last until the caller's commit;
+  the next request or the job takes the rows.
+- **Not touched:** the rendered confirmation mail in the outbox holds the address beyond the request
+  (MAILING-RETENTION-001).
 
 - **Job** `signup-retention` («Anmeldungen aufräumen», `SignUp\Jobs\SignUpRetentionJob`, `runAs`
   `CRON_JOB`, NO `defaultSchedule` — it deletes, jobs.md): not confirmed → deleted 30 days after the submit

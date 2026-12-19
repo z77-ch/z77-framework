@@ -25,7 +25,8 @@ use Z77\Shared\Mail\Message;
  *   - {@see resolve()} — the request a confirmation link names (stage 4's pages);
  *   - {@see resend()} — the operator queues the mail once more (owner Q6), counted against the cap.
  *
- * Stages 4 and 5 add the click, the release, the repeat and the discard.
+ * Stages 4 and 5 add the click, the release, the repeat and the discard. Every {@see request()} also sweeps
+ * up to {@see SWEEP} overdue requests (decision 19, stage 7).
  *
  * The mail goes through the outbox (decision 6, owner Q10) with the actor `signup` and the source
  * `signup:<request id>/<n>`, from the installation's default sender, without `List-Unsubscribe` (it is no
@@ -43,6 +44,9 @@ final class SignUpRequests
 
     /** The confirmation page (stage 4 routes it): the mail's link and the page's address from one place. */
     public const PAGE = '/bestaetigung/{token}';
+
+    /** Overdue requests one new request deletes — the job `signup-retention` takes the rest. */
+    public const SWEEP = 100;
 
     public const TEMPLATE = 'emails/signUpConfirmation';
     public const TEMPLATE_NAMESPACE = 'Z77\\Module\\Newsletter';
@@ -142,6 +146,25 @@ final class SignUpRequests
             if ($locked) {
                 $requests->unlockAddress($email);
             }
+        }
+        $this->sweepOverdue();
+    }
+
+    /**
+     * The sweep of every new request (decision 19): the table stays clean while the job `signup-retention` is
+     * off. After the request's own unit and lock, in statements of its own; it never spoils the submit — the
+     * request is stored and its mail queued, so a failure is logged and left to the next one. Inside a
+     * caller's open unit of work it does nothing: it would hold its locks until the caller commits.
+     */
+    private function sweepOverdue(): void
+    {
+        if ($this->em->getTransaction(SignUpRequestRow::class)->isOpen()) {
+            return;
+        }
+        try {
+            $this->requests()->deleteOverdue(self::now(), self::SWEEP);
+        } catch (\Throwable $e) {
+            error_log('SignUpRequests: the sweep of overdue sign-up requests failed — ' . $e->getMessage());
         }
     }
 

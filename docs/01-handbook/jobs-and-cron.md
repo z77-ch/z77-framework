@@ -75,6 +75,7 @@ A project's **own** job: see [`customize-business-module.md`](customize-business
 | `debtor-bank-link` | debtor | Links camt.054 entries to their camt.053 collective credit | `every:1m` |
 | `newsletter` | newsletter | Starts due sends, queues each send into the outbox in paced chunks, closes at `links_until` | `every:1m` |
 | `newsletter-retention` | newsletter | Anonymises the recipient rows of sends that ended more than 12 months ago | none |
+| `signup-retention` | newsletter | Deletes public sign-up requests: not confirmed 30 days after the submit, handed over 12 months after the confirmation | none |
 
 Keys, labels and schedules live in `jobs` of each module config (`packages/*/src/App/Config/*Config.inc.php`). A seeded schedule belongs to the operator afterwards; an update never switches it back on.
 
