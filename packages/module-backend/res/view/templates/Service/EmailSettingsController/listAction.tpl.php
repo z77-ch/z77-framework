@@ -16,7 +16,8 @@
  * (`replaceRow`).
  *
  * @var list<array{key: string, to: list<string>, subject: string, routes: int,
- *                 origin: string, hasEntity: bool, hasConfig: bool, active: bool}> $rows
+ *                 origin: string, hasEntity: bool, hasConfig: bool, active: bool,
+ *                 recipientsOnly: bool, note: string}> $rows
  * @var list<array<string, mixed>> $documentRows  the «Beleg-Mails» section (`_documentRow.tpl.php`,
  *      step 3 of the mail plan) — one row per document mail kind a module declares
  */

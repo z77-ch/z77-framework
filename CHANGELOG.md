@@ -163,6 +163,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-backend — Service › E-Mail says when nobody is entered.** A form without a recipient shows the warning «kein Empfänger, wird
+  nicht gesendet» (its visitors get a send error), an alarm without one the quiet text «kein Empfänger, niemand wird benachrichtigt».
+  Recipients given as a list in `emailConfig` are shown as addresses, in the list and in «Übersteuern».
 - **kernel/shared — PDF tables: a ruled row at the very bottom of a page no longer splits over two pages.** A total whose line just did
   not fit printed its first cell on one page and the rest on the next.
 - **kernel/shared — PDF tables: all cells of a row stand on one line.** Beside a column that may wrap, figures and codes stood about

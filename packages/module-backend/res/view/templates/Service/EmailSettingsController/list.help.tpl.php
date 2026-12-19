@@ -28,6 +28,7 @@
 <section data-help-field="to">
 <h4>Empfänger</h4>
 <p>Eine Adresse pro Zeile; mindestens eine.</p>
+<p>Steht in der Liste <strong>«kein Empfänger, wird nicht gesendet»</strong>, geht die E-Mail dieses Formulars nicht hinaus: wer das Formular abschickt, bekommt eine Fehlermeldung. Mit <strong>Übersteuern</strong> einen Empfänger erfassen. Bei <strong>«kein Empfänger, nur mit Route gesendet»</strong> gilt das für jede Anfrage ohne passende Route. Bei einer Alarm-Meldung heisst <strong>«kein Empfänger, niemand wird benachrichtigt»</strong>: der Alarm ist nicht eingerichtet — das darf so sein.</p>
 </section>
 <section data-help-field="cc">
 <h4>CC</h4>
