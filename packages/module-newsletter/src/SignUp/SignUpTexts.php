@@ -99,7 +99,7 @@ final class SignUpTexts
         'formHeading'   => 'Newsletter',
         'formLead'      => 'Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder abbestellen.',
         'thanksHeading' => 'Fast geschafft',
-        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.',
+        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen. Eine weitere E-Mail senden wir frühestens 24 Stunden nach der letzten.',
     ];
 
     /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */

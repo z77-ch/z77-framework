@@ -63,6 +63,12 @@ final class SignUpRequests
     /** {@see confirm()}: no such link — nothing written. */
     public const INVALID   = 'invalid';
 
+    /**
+     * An identical submit gets the mail of its open request again at the earliest this many seconds after the
+     * last one — whatever the hand-over's cap allows: a double click is one mail for a shop's higher cap too.
+     */
+    public const MAIL_AGAIN_SECONDS = 86400;
+
     /** Overdue requests one new request deletes — the job `signup-retention` takes the rest. */
     public const SWEEP = 100;
 
@@ -131,11 +137,12 @@ final class SignUpRequests
 
     /**
      * A valid submit of a sign-up form. Behind the lock of the address (plan S6) and in ONE unit of work:
-     * an identical submit whose request is still open → nothing (decision 2); else a new `pending` request
+     * an identical submit whose request is still open → no second request, at most its mail again
+     * ({@see mailAgain()}, decision 2); else a new `pending` request
      * whose link is valid for the hand-over's `linkHours()`, then the mail — not to an address the
      * installation marked undeliverable (decision 11), not over the hand-over's cap (decision 14), not when
      * the outbox refuses it (a test door without `mail.redirectAllTo`); the reason is the request's
-     * `mail_note`. The request is stored in every case.
+     * `mail_note`, for the operator. The caller learns nothing: the form answers every submit the same (decision 9).
      *
      * @param string               $email    as typed — trimmed and lower-cased here
      * @param string               $language the language of the submit ('' = none known)
@@ -153,7 +160,10 @@ final class SignUpRequests
         try {
             $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($handOver, $handOverKey, $email, $language, $payload, $hash, $requests): void {
                 $now = self::now();
-                if ($requests->hasOpenIdentical($hash, $now)) {
+                $open = $requests->openIdentical($hash, $now);
+                if ($open !== null) {
+                    $this->mailAgain($open, $handOver, $now);
+
                     return;
                 }
                 $row = new SignUpRequestRow(
@@ -174,6 +184,34 @@ final class SignUpRequests
             }
         }
         $this->sweepOverdue();
+    }
+
+    /**
+     * The identical submit of a request that is still open (decision 2, addendum 2026-12-19): the person tries
+     * again because she has no mail — she gets it again, when the last one is {@see MAIL_AGAIN_SECONDS} old (or
+     * none ever went) and neither the veto nor the hand-over's cap holds it back. The link is the SAME one (it is
+     * derived from the request), valid for `linkHours()` from now: one door, open as long as the newest mail
+     * says. Without a mail nothing is written — neither the end of the link nor the mail note. Queued by
+     * {@see ACTOR}: the form asked for it, no operator. Inside the caller's unit of work and address lock.
+     */
+    private function mailAgain(int $id, SignUpHandOver $handOver, \DateTimeImmutable $now): void
+    {
+        $requests = $this->requests();
+        if (!$requests->lockOpen($id, $now)) {
+            return;   // clicked or released this very moment
+        }
+        $row   = $requests->fresh($id) ?? throw new \LogicException("Sign-up request {$id} is locked but not there.");
+        $times = $this->mails()->timesOf($id);
+        if ($times !== [] && max($times) > $now->modify('-' . self::MAIL_AGAIN_SECONDS . ' seconds')) {
+            return;
+        }
+        if ($this->refusalNote($row, $handOver, $now) !== null) {
+            return;
+        }
+        $until = max($row->getExpiresAt(), $now->modify('+' . $handOver->linkHours() . ' hours'));   // never shorter than a mail before said
+        if ($this->queueMail($row, $handOver, $now, self::ACTOR, $until) === '') {
+            $requests->renewLink($id, $until, $now);
+        }
     }
 
     /**
@@ -554,9 +592,10 @@ final class SignUpRequests
      * Queues the confirmation mail and counts it ({@see SignUpMail}); '' when queued, else the mail note.
      * The outbox joins the caller's unit of work; a draft it refuses writes nothing.
      *
-     * @param string $actor the outbox row's «queued by»: `signup` for a submit, the operator for a resend
+     * @param string                  $actor the outbox row's «queued by»: `signup` for a submit, the operator for a resend
+     * @param \DateTimeImmutable|null $until the end of the link the mail names; null = the row's
      */
-    private function queueMail(SignUpRequestRow $row, SignUpHandOver $handOver, \DateTimeImmutable $now, string $actor): string
+    private function queueMail(SignUpRequestRow $row, SignUpHandOver $handOver, \DateTimeImmutable $now, string $actor, ?\DateTimeImmutable $until = null): string
     {
         $id = (int) $row->getId();
         if ($this->baseUrl === '') {
@@ -564,7 +603,7 @@ final class SignUpRequests
 
             return SignUpRequestRow::MAIL_NOTE_OUTBOX;
         }
-        $draft = $this->draft($row, $handOver)->withSource(self::ACTOR . ':' . $id . '/' . ($this->mails()->countOf($id) + 1));
+        $draft = $this->draft($row, $handOver, $until ?? $row->getExpiresAt())->withSource(self::ACTOR . ':' . $id . '/' . ($this->mails()->countOf($id) + 1));
         try {
             $this->outbox->queue($draft, $actor);
         } catch (InvalidOutboxMailException $e) {
@@ -585,11 +624,11 @@ final class SignUpRequests
      * The mail: subject and body from {@see SignUpTexts} with the hand-over's title and the link's end, the
      * link — nothing the visitor typed, no `List-Unsubscribe`, no sender identity (the installation's).
      */
-    private function draft(SignUpRequestRow $row, SignUpHandOver $handOver): OutboxDraft
+    private function draft(SignUpRequestRow $row, SignUpHandOver $handOver, \DateTimeImmutable $until): OutboxDraft
     {
         $values = [
             SignUpTexts::TITLE => $handOver->title(),
-            SignUpTexts::UNTIL => $row->getExpiresAt()->format('d.m.Y, H:i') . ' Uhr',
+            SignUpTexts::UNTIL => $until->format('d.m.Y, H:i') . ' Uhr',
         ];
         $token = (new RequestTokens($row->getSecret()))->token((int) $row->getId());
         $texts = [];

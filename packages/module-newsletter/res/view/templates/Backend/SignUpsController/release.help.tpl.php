@@ -10,6 +10,7 @@
 
 <h3>Wenn die Freigabe abgelehnt wird</h3>
 <p>Hat die Person früher nein gesagt, gilt das weiter: ein Nein nimmt nur sie selbst zurück. Auch eine unzustellbare Adresse lässt sich nicht freigeben. Der Grund steht dann oben im Fenster, und die Anmeldung ist als «Abgelehnt» erledigt. Ihr Link gilt nicht mehr: will die Person sich doch anmelden, füllt sie das Formular nochmals aus und klickt auf den Link in der neuen Mail. Damit hebt sie ihr Nein selbst auf.</p>
+<p>Beim Newsletter geht die neue Mail frühestens 24 Stunden nach der letzten Bestätigungsmail hinaus. Meldet sich die Person früher an, steht ihre Anmeldung mit «keine · Obergrenze» in der Liste. Sie bekommt die Mail dann, wenn sie sich nach Ablauf der 24 Stunden nochmals anmeldet oder wenn du «Mail erneut senden …» wählst.</p>
 
 <section data-help-field="release_origin">
 <h3>Herkunft</h3>

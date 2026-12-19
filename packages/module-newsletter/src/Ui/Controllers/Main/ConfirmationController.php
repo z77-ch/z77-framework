@@ -113,7 +113,7 @@ class ConfirmationController extends AbstractBaseController
                 $said[$key] = $texts->text($key, [
                     SignUpTexts::TITLE    => $title,
                     SignUpTexts::DATE     => $request?->getConfirmedAt()?->format('d.m.Y') ?? '',
-                    SignUpTexts::DURATION => $request === null ? '' : self::duration($request),
+                    SignUpTexts::DURATION => $request === null ? '' : self::duration($request, $handOver?->linkHours()),
                 ]);
             }
         }
@@ -182,10 +182,15 @@ class ConfirmationController extends AbstractBaseController
         }
     }
 
-    /** The validity the link HAD, from the request itself (a hand-over may have changed its hours since): «7 Tage», «1 Stunde». */
-    private static function duration(SignUpRequest $request): string
+    /**
+     * The validity the link HAD, from the request itself (a hand-over may have changed its hours since): «7 Tage»,
+     * «1 Stunde». A link renewed by the same sign-up sent again ended the hand-over's hours after that mail — the
+     * time since the first submit («199 Stunden») would fit no mail the person has.
+     */
+    private static function duration(SignUpRequest $request, ?int $linkHours): string
     {
         $hours = max(1, (int) round(($request->getExpiresAt()->getTimestamp() - $request->getCreatedAt()->getTimestamp()) / 3600));
+        $hours = $linkHours === null ? $hours : min($hours, $linkHours);
         if ($hours % 24 !== 0) {
             return $hours === 1 ? '1 Stunde' : "{$hours} Stunden";
         }

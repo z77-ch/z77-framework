@@ -74,9 +74,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   Every valid submit gets the same answer, whatever the address. The sentences are four new keys of `signUpTexts` (`formHeading`,
   `formLead`, `thanksHeading`, `thanksText`); the menu words (`nav.subscribe`, `nav.thanks`) and the privacy line are UI texts. Title and
   description of both pages are entered in Webseiten › Metadaten. Without module-frontend the pages answer 404. When a submit cannot be
-  stored (the database fails), the form shows its ordinary error and the reason is in the error log. No migration.
+  stored (the database fails), the form shows its ordinary error and the reason is in the error log. No migration. Whoever sends the same
+  sign-up again while the first is open gets the confirmation mail again — 24 hours after the last one at the earliest, the same link,
+  valid anew (every form that calls `SignUpRequests::request()`); the list keeps one sign-up, its history names the visitor.
 - **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
-  sign-up requests for good: not confirmed 30 days after the submit, handed over 12 months after the confirmation; a failed or
+  sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the confirmation; a failed or
   interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new request also deletes up to
   100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`

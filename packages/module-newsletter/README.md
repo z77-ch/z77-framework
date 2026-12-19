@@ -58,7 +58,7 @@ ships WITHOUT a schedule: switch it on in Service › Jobs (e.g. weekly). The su
 subscribers are not touched.
 
 **Retention of sign-up requests** (ADR-064 decision 19, 2026-12-19): the job `signup-retention` («Anmeldungen
-aufräumen») deletes a public sign-up request nobody confirmed 30 days after the submit, a handed-over one 12
+aufräumen») deletes a public sign-up request nobody confirmed 30 days after the submit (never while its link is valid), a handed-over one 12
 months after the confirmation — a failed or interrupted one never. It ships WITHOUT a schedule as well; every
 new request deletes up to 100 overdue ones by the same rule, so the table stays clean while it is off.
 

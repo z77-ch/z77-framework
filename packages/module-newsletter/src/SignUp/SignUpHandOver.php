@@ -32,7 +32,7 @@ interface SignUpHandOver
     /** The thing signed up for, for the confirmation page and mail («Newsletter», «Geschenkabo»). Plain text. */
     public function title(): string;
 
-    /** How long the confirmation link is valid after the submit, in hours: 1 to 168 (owner Q2: 7 days by default). */
+    /** How long the confirmation link is valid after the submit — the first, or the same one again that got its mail again —, in hours: 1 to 168 (owner Q2: 7 days by default). */
     public function linkHours(): int;
 
     /**

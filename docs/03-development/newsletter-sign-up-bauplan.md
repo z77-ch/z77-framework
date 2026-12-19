@@ -655,7 +655,7 @@ saw the rendered mail before the commit. Points settled while building:
   `MarketingRecords` instance):
   - `request()` — the hand-over by key (unknown → throws, decision 15); the address trimmed and lower-cased;
     behind the per-address lock (S6) and in ONE unit of work: an identical OPEN request (same `payload_hash`,
-    `pending`, not expired) → nothing (decision 2); else insert the row with `expires_at` = now +
+    `pending`, not expired) → nothing (decision 2; since 2026-12-19 its mail again after 24 hours, «After the merge»); else insert the row with `expires_at` = now +
     `linkHours()`; then the mail decision — `MailVeto` says undeliverable → `mail_note = undeliverable`
     (decision 11, owner Q5 a); the hand-over's cap reached in any of its windows (count of `signup_mail` rows of
     address + key) → `cap` (decision 14); else queue the mail and add a `signup_mail` row. An
@@ -981,6 +981,18 @@ settled while building:
   release asks `operatorRefusal()` every time. Not covered: a second «no» of an address that held one before the click —
   its time is not stored (NEWSLETTER-SIGNUP-NO-001).
 - **An exception while a request is stored was a 500.** `SignUpController` logs it and the form shows its ordinary error.
+- **The same sign-up again sends the mail again** (owner 2026-12-19; ADR-064, second addendum). `request()` finds the open
+  request (`openIdentical()`, a plain read — a locking one over the hash would lock the gap beside it), locks it by its id
+  (`lockOpen()`, shared with the resend) and queues its mail (`mailAgain()`). Settled while building:
+  - the 24 hours are counted on the request's own last mail, besides the hand-over's cap (`MAIL_AGAIN_SECONDS`);
+  - the validity starts anew with the mail (`renewLink()`, after the outbox took it), never shorter than before; the
+    same link, no new secret; a submit that sends no mail writes nothing, not even another mail note;
+  - `OVERDUE` of `pending` asks for an expired link as well — the request could be older than 30 days with a valid link;
+  - the page of an expired link names the hand-over's hours, not the time since the first submit;
+  - the history says «Nochmals angemeldet, Mail erneut gesendet» / «Besucher» («… Mail gesendet» for a first mail);
+  - texts: a section in the list's help, the end of the link in the window's help, the 24 hours in the help of «Freigeben …»,
+    and one sentence more on the thank-you page (board S3, answer 7): «Eine weitere E-Mail senden wir frühestens 24 Stunden
+    nach der letzten.» — the person's pages that say «melden Sie sich nochmals an» lead there. Owner's look owed.
 
 ### Stage 8 — docs and release
 

@@ -1,7 +1,8 @@
 # ADR-064 — Public sign-up: a request, a confirmation link, a hand-over registry
 
 **Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); nothing is built, the build plan follows. Open: the lawyer's question (Q11/R4).
-**Addendum 2026-12-19:** how the default form wears the website's layout — see «Addendum» at the end.
+**Addenda 2026-12-19:** how the default form wears the website's layout; an identical submit of an open request sends its
+mail again (decisions 2, 8 and 19) — see the two addenda at the end.
 Changed 2026-12-18 (owner, on the build plan's questions Q1–Q3): the default form uses the blur
 check like every public form and stands in the website's skeleton; it gets NO reserved route — a
 project reaches it through a navigation entry with its own alias; only the confirmation pair stays
@@ -96,6 +97,7 @@ a subscriber, or directly a contact and a customer».
    each confirmed and handed over on its own. Exception **(proposed)**: an IDENTICAL submit (same
    hand-over, same address, same payload) while its request is still open creates no second row
    and no second mail — a double click on «Senden» is one request.
+   *Changed 2026-12-19 (owner):* after 24 hours its mail goes again — second addendum at the end.
 3. **States (proposed):** `pending` → `confirmed` (the click, or the operator's release) →
    `handed_over` | `failed`; `pending` → `expired` is computed from `expires_at`, never written by
    a job. A request is handed over ONCE: the transition out of `pending` is taken under a row lock,
@@ -449,3 +451,27 @@ small kernel addition. Built the same day as stage 6a of the plan:
 
 Contract, rules and limits: [`view-layer.md`](../topics/view-layer.md) «wearing another module's layout»,
 LAYOUT-MODULE-001.
+
+## Addendum 2026-12-19 — the same sign-up again: its mail goes again (decisions 2, 8, 19)
+
+Owner 2026-12-19: a second identical submit while the first request is still open sends the confirmation mail
+again, when the 24-hour cap and the veto allow it. Until then the person who signed up again because she had no
+mail got none for as long as the link was valid (7 days) — also when the first mail had been held back by the cap.
+
+- **No second request.** The open one gets its mail queued again, as «Mail erneut senden …» does, behind the same
+  lock, with the same veto and cap. Origin is the form (actor `signup`), not an operator.
+- **24 hours, whatever the hand-over's cap.** The last mail of THIS request must be 24 hours old, else a shop's
+  cap (three mails an hour) would let a double click send two. A request that never got a mail waits for the
+  hand-over's cap only.
+- **The link is valid anew (decision 8)** for the hand-over's hours from this mail; the mail names the new end. It is the
+  SAME link — derived from the request, which keeps its secret —, so the old mail and the new one open one
+  door, once. Only a queued mail renews it: a submit that sends none writes nothing at all. An operator's resend
+  does not renew it.
+- **Retention (decision 19):** an unconfirmed request is still deleted 30 days after the submit, but never while its
+  link is valid.
+- **What a stranger can do with an address:** at most one newsletter mail a day, the cap of decision 14 as decided;
+  before, an identical submit reached it once per 7 days.
+- The form's answer stays the same in every case (decision 9). The thank-you text says, for everybody, that another mail
+  goes 24 hours after the last one at the earliest.
+- Rejected: a new request with a link of its own per try (two valid links for one wish); the old end kept (a try on day 6
+  would bring a link for one day); a new secret with the mail (the first mail, perhaps only late, would lead to «Link ungültig»).

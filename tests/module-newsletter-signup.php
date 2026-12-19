@@ -38,7 +38,8 @@
  *     secret, a recipient token of `Tokens\RecipientTokens` (even under the same secret) refused, 45
  *     characters or more, the capability guard's minimum;
  *   - (Q) `SignUp\SignUpRequests` with module-mailing's outbox in the same schema: a request per submit; two
- *     different submits of one address → two rows, two links; the identical submit → one row, one mail; an
+ *     different submits of one address → two rows, two links; the identical submit → one row, one mail, and its
+ *     mail again after 24 hours (decision 2, addendum 2026-12-19); an
  *     unknown key throws; undeliverable → row, no mail; the cap per window and per hand-over (a shop's
  *     `[3600 => 3, 86400 => 6]`: the third mail and not the fourth); two `request()` at once in two
  *     processes → one mail under the default cap; a test door without `redirectAllTo` → row with `door`; the
@@ -1251,6 +1252,89 @@ $took = microtime(true) - $started;
 check('Q24 with 10 000 more requests and 10 000 mail rows (100 per address) a submit takes well under a second — the two reads use their indexes',
     $took < 1.0 && ($requestsOf('bulk7@q.example')[1]['mail_note'] ?? '?') === 'cap', sprintf('%.3f s', $took));
 
+// The identical submit of an open request, later (decision 2, addendum 2026-12-19). PHP's clock, as the code writes.
+$clock = static fn(int $seconds): string => date('Y-m-d H:i:s', time() + $seconds);
+/** Moves the mails of an address into the past and, if given, its requests' submit and the end of their links. */
+$age = static function (string $email, int $mailAge, ?int $submitted = null, ?int $left = null) use ($db, $clock): void {
+    $db->executeStatement('UPDATE signup_mail SET queued_at = ? WHERE email = ?', [$clock(-$mailAge), $email]);
+    if ($submitted !== null) {
+        $db->executeStatement('UPDATE signup_request SET created_at = ?, updated_at = ?, expires_at = ? WHERE email = ?', [$clock(-$submitted), $clock(-$submitted), $clock($left), $email]);
+    }
+};
+$stateOf = static fn(string $email): array => [$requestsOf($email), $mailsOf($email), count($outboxOf($email))];
+$day     = 86400;
+$service->request('newsletter', 'nochmal@q.example', 'de', []);
+$first = $stateOf('nochmal@q.example');
+$service->request('newsletter', 'nochmal@q.example', 'de', []);
+$double = $stateOf('nochmal@q.example') === $first && count($first[0]) === 1 && $first[2] === 1;
+$age('nochmal@q.example', $day - 60, 6 * $day, $day);
+$before = $stateOf('nochmal@q.example');
+$service->request('newsletter', 'nochmal@q.example', 'de', []);
+$tooEarly = $stateOf('nochmal@q.example') === $before;
+$age('nochmal@q.example', 6 * $day, 6 * $day, $day);   // day 6 of 7
+$before = $requestsOf('nochmal@q.example')[0];
+$service->request('newsletter', ' Nochmal@Q.example', 'de', []);
+$after  = $requestsOf('nochmal@q.example');
+$mailed = $outboxOf('nochmal@q.example');
+$until  = (new DateTimeImmutable($after[0]['expires_at']))->format('d.m.Y, H:i') . ' Uhr';
+check('Q25 the IDENTICAL submit while its request is open: within 24 hours of the last mail (a double click, a minute before the day is over) nothing at all is written; on day 6 of 7 the request stays the only one and its mail goes again — `signup:<id>/2`, queued by `signup`, counted, the SAME link, valid for 168 hours from now, and the mail names that end',
+    $double && $tooEarly && count($after) === 1 && count($mailsOf('nochmal@q.example')) === 2 && array_column($mailed, 'source') === ["signup:{$before['id']}/1", "signup:{$before['id']}/2"]
+    && $mailed[1]['created_by'] === 'signup' && str_contains($mailed[1]['html_body'], htmlspecialchars($linkOf($before))) && str_contains($mailed[0]['html_body'], htmlspecialchars($linkOf($before)))
+    && abs(strtotime($after[0]['expires_at']) - time() - 7 * $day) < 30 && str_contains((new HtmlToText())->convert($mailed[1]['html_body']), "Der Link ist gültig bis {$until}.")
+    && array_diff_key($after[0], ['expires_at' => 0, 'updated_at' => 0]) === array_diff_key($before, ['expires_at' => 0, 'updated_at' => 0]),
+    json_encode([$double, $tooEarly, $after, array_column($mailed, 'source')]));
+$before = $stateOf('nochmal@q.example');
+$service->request('newsletter', 'nochmal@q.example', 'de', []);
+$onceMore = $stateOf('nochmal@q.example') === $before;
+
+// A shop's cap would allow the double click a second mail: the 24 hours of the same request hold all the same.
+$service->request('geschenkabo', 'shopklick@q.example', 'de', ['gift' => 'Tee']);
+$before = $stateOf('shopklick@q.example');
+$age('shopklick@q.example', 7200);
+$service->request('geschenkabo', 'shopklick@q.example', 'de', ['gift' => 'Tee']);
+check('Q26 … and the double click after the second mail is none again; a shop\'s cap of three mails an hour does not let the same sign-up have a second mail within the day',
+    $onceMore && $before[2] === 1 && $stateOf('shopklick@q.example')[0] === $before[0] && $stateOf('shopklick@q.example')[2] === 1);
+
+// What holds the mail back writes nothing: not the end of the link, not the note.
+$held = [];
+foreach (['spaeter-gesperrt', 'andere-mail', 'tuere-zu', 'ohne-adresse'] as $who) {
+    $email = "{$who}@q.example";
+    $service->request('newsletter', $email, 'de', []);
+    $age($email, 2 * $day, 2 * $day, 5 * $day);
+    if ($who === 'spaeter-gesperrt') { $listUndeliverable($email); }
+    if ($who === 'andere-mail') { $service->request('newsletter', $email, 'de', ['anders' => '1']); }   // another sign-up of the address took today's mail
+    $before = $stateOf($email);
+    $mkService(match ($who) { 'tuere-zu' => ['door' => $closedDoor], 'ohne-adresse' => ['baseUrl' => ''], default => [] })->request('newsletter', $email, 'de', []);
+    $held[$who] = $stateOf($email) === $before;
+}
+check('Q27 no mail, nothing written — neither a longer link nor a mail note: the address is undeliverable since, another sign-up of the address had the mail of the day (the cap), a closed test door, no site address',
+    $held === array_fill_keys(array_keys($held), true) && count($held) === 4, json_encode($held));
+
+// A request that never got a mail: the next try after the cap sends its first one.
+$service->request('newsletter', 'ohne@q.example', 'de', ['n' => '1']);
+$service->request('newsletter', 'ohne@q.example', 'de', ['n' => '2']);
+$service->request('newsletter', 'ohne@q.example', 'de', ['n' => '2']);
+$capNotes = array_column($requestsOf('ohne@q.example'), 'mail_note');
+$capMails = count($outboxOf('ohne@q.example'));
+$age('ohne@q.example', $day, 3 * $day, 4 * $day);
+$service->request('newsletter', 'ohne@q.example', 'de', ['n' => '2']);
+$late     = $requestsOf('ohne@q.example');
+$lateMail = $outboxOf('ohne@q.example')[1] ?? ['source' => '', 'html_body' => ''];
+$listUndeliverable('wieder-da@q.example');
+$service->request('newsletter', 'wieder-da@q.example', 'de', []);
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email = 'wieder-da@q.example'");
+$service->request('newsletter', 'wieder-da@q.example', 'de', []);
+check('Q28 a request without a mail: over the cap the same submit again changes nothing; exactly 24 hours after the last mail it sends the first one, `signup:<id>/1` with the link of THIS request, the note cleared, the link valid from now; one refused as undeliverable gets its mail at the next try once the address is free',
+    $capNotes === ['', 'cap'] && $capMails === 1 && count($late) === 2 && $late[1]['mail_note'] === '' && $lateMail['source'] === "signup:{$late[1]['id']}/1" && str_contains($lateMail['html_body'], htmlspecialchars($linkOf($late[1])))
+    && abs(strtotime($late[1]['expires_at']) - time() - 7 * $day) < 30 && abs(strtotime($late[0]['expires_at']) - time() - 4 * $day) < 30
+    && array_column($requestsOf('wieder-da@q.example'), 'mail_note') === [''] && count($outboxOf('wieder-da@q.example')) === 1, json_encode([$capNotes, $capMails, $late, $lateMail['source']]));
+
+$service->request('newsletter', 'zwilling@q.example', 'de', []);
+$age('zwilling@q.example', 2 * $day, 2 * $day, 5 * $day);
+$said = $race('zwilling@q.example', ['-', '-']);
+check('Q29 the identical submit twice at the same moment in two processes, a day after the first: ONE more mail, still one request',
+    $calm($said) && count($requestsOf('zwilling@q.example')) === 1 && count($mailsOf('zwilling@q.example')) === 2 && count($outboxOf('zwilling@q.example')) === 2, json_encode([$said, count($outboxOf('zwilling@q.example'))]));
+
 // ── C. the units of a confirmation ───────────────────────────────────────
 
 echo "C. SignUpRequests::confirm() — the click, the hand-over and its result, the failure (build plan §2.1)\n";
@@ -1435,6 +1519,24 @@ $first = [$mkService()->confirm($token), $subscriber('sofort@c.example')['state'
 check('C15 a «no» from BEFORE the click is lifted as ever: by the repeat of a failed run (the yes with the time of the click) and by the click itself',
     $older[0][1] === 'done' && $older[1]['state'] === 'active' && $older[1]['consent_source'] === "signup:{$older[3]}" && $older[1]['consent_at'] === $clicked->format('Y-m-d H:i:s') && $older[2] === []
     && $olderListed === ['done', 'active', []] && $first === [SignUpRequests::CONFIRMED, 'active', []], json_encode([$older, $olderListed, $first], JSON_UNESCAPED_UNICODE));
+
+// Refused on the operator's release, then the person signs up again — within the day of the first mail (decisions 2 and 14).
+$known('doch@c.example');
+MarketingRecords::create()->refuse('doch@c.example', 'newsletter:8', $ago('-3 days'));
+$service->request('newsletter', 'doch@c.example', 'de', []);
+$refusedRow = $mkService()->release((int) $requestsOf('doch@c.example')[0]['id'], 'Telefon', 'max.muster');
+$service->request('newsletter', 'doch@c.example', 'de', []);
+$service->request('newsletter', 'doch@c.example', 'de', []);
+$within = [$refusedRow->getResult(), array_column($requestsOf('doch@c.example'), 'mail_note'), count($outboxOf('doch@c.example'))];
+$age('doch@c.example', $day + 60);
+$service->request('newsletter', 'doch@c.example', 'de', []);
+$second = $requestsOf('doch@c.example');
+$sentTo = $outboxOf('doch@c.example')[1] ?? ['source' => '', 'html_body' => ''];
+$noKept = $noOf('doch@c.example') !== [];
+$click  = $mkService()->confirm($tokenOf($linkOf($second[1])));
+check('C17 a release refused because of a «no», the person signs up again within the day: the cap holds the mail back, a second try too; her next try after 24 hours brings it, and only the click on ITS link lifts the «no»',
+    $within === ['refused', ['', 'cap'], 1] && count($second) === 2 && $second[1]['mail_note'] === '' && $sentTo['source'] === "signup:{$second[1]['id']}/1" && str_contains($sentTo['html_body'], htmlspecialchars($linkOf($second[1]))) && $noKept
+    && $click === SignUpRequests::CONFIRMED && $subscriber('doch@c.example')['state'] === 'active' && $noOf('doch@c.example') === [], json_encode([$within, $second, $sentTo['source'], $click], JSON_UNESCAPED_UNICODE));
 
 $known('hinundher@c.example');
 [$id] = $clickedRequest('hinundher@c.example');
@@ -1702,6 +1804,19 @@ check('O16 under the cap: the question, then the same link once more in the outb
     && $sent->flashes === [['success', 'Bestätigungsmail an «shop@o.example» liegt im Postausgang.']] && array_column($outboxOf('shop@o.example'), 'created_by') === ['max.muster', 'max.muster'] && str_contains($shopCells, '2× gesendet')
     && array_column($winSent->context['history'], 'by') === ['Besucher', 'max.muster', 'max.muster'] && $winSent->context['history'][1]['what'] === 'Mail erneut gesendet', json_encode([$sent->flashes, $shopCells, $winSent->context['history']], JSON_UNESCAPED_UNICODE));
 
+// The person herself had it sent again (decision 2, addendum 2026-12-19).
+$historyOf = static fn(string $email): array => array_map(static fn(array $l): string => $l['what'] . ' / ' . $l['by'], $call('detail', ['id' => (string) $requestsOf($email)[0]['id']])[0]->context['history']);
+foreach (['zweimal', 'spaete-mail'] as $who) {
+    $service->request('newsletter', "{$who}@h.example", 'de', []);
+    $age("{$who}@h.example", 2 * $day, 2 * $day, 5 * $day);
+}
+$db->executeStatement("DELETE FROM signup_mail WHERE email = 'spaete-mail@h.example'");
+$db->executeStatement("DELETE FROM mail_outbox WHERE recipient_email = 'spaete-mail@h.example'");
+foreach (['zweimal', 'spaete-mail'] as $who) { $service->request('newsletter', "{$who}@h.example", 'de', []); }
+$histories = [$historyOf('zweimal@h.example'), $historyOf('spaete-mail@h.example')];
+check('O16a the same sign-up sent again: the history names the visitor for the second mail, no operator and not the system; so for the first mail of a request that had none at its submit',
+    $histories === [['Eingang über das Formular / Besucher', 'Mail in den Postausgang / System', 'Nochmals angemeldet, Mail erneut gesendet / Besucher'], ['Eingang über das Formular / Besucher', 'Nochmals angemeldet, Mail gesendet / Besucher']], json_encode($histories, JSON_UNESCAPED_UNICODE));
+
 // Repeat and discard.
 $errorsBefore = $em->getRepository(SignUpRequest::class)->countErrors(new DateTimeImmutable());
 $dashOf       = static fn(): array => array_values(array_filter([...(new \Z77\Module\Newsletter\Dashboard\NewsletterDashboard(static fn(): array => []))->entries($user)], static fn(\Z77\Shared\Dashboard\DashboardEntry $e): bool => $e->label === 'Anmeldungen mit Fehler'));
@@ -1750,8 +1865,9 @@ check('O20 a release whose sign-up failed stays recorded and says so; «Verwerfe
 check('O21 without the script each step is a page that leads back to the list with its message',
     $noScriptDone->redirectedTo === SignUpsLayout::BASE . '/list' && $noScriptDone->flashes[0][0] === 'error' && $noScriptSent->redirectedTo === SignUpsLayout::BASE . '/list' && $noScriptSent->flashes[0] === ['success', 'Anmeldung von «shop@o.example» freigegeben.', 'redirect']);
 $helps = array_map(static fn(string $h): string => $page($h, []), ['list.help', 'detail.help', 'release.help']);
-check('O22 the help: where an «unzustellbar» request is seen (owner Q5), who may do what and that the config decides it, that a resend counts, how long a request stays; the field «Herkunft» has its section; no «Übergabe»',
+check('O22 the help: where an «unzustellbar» request is seen (owner Q5), who may do what and that the config decides it, that a resend counts, what a second sign-up brings and when, how long a request stays; the field «Herkunft» has its section; no «Übergabe»',
     str_contains($helps[0], 'unzustellbar') && str_contains($helps[0], 'du siehst es nur hier') && str_contains($helps[0], 'Wer darf was?') && str_contains($helps[0], 'Konfiguration des Projekts') && str_contains($helps[0], 'zählt zur Obergrenze') && str_contains($helps[0], '30 Tage') && str_contains($helps[0], '12 Monate') && str_contains($helps[0], 'von selbst bei jeder neuen Anmeldung')
+    && str_contains($helps[0], 'Wenn sich jemand nochmals anmeldet') && str_contains($helps[0], 'nicht, solange ihr Link gültig ist') && str_contains($helps[1], 'gilt der Link ab dann neu') && str_contains($helps[2], 'frühestens 24 Stunden nach der letzten Bestätigungsmail')
     && str_contains($helps[2], 'data-help-field="release_origin"') && !str_contains(implode('', $helps), 'Übergabe') && !str_contains(implode('', $helps), 'ß'));
 
 // ── P. the confirmation page on the real stack ───────────────────────────
@@ -1954,6 +2070,12 @@ check('P12 an EXPIRED link (board 8): 200 the page, 409 for the POST, nothing wr
     && array_filter($expired, static fn(array $r): bool => preg_match('/p\.example|Newsletter»|Geschenkabo|Käse|<form/', $r[2]) === 1 || !str_starts_with($r[1]['content-type'] ?? '', 'text/html') || isset($r[1]['set-cookie'])) === []
     && $world() === $before && $runsOf($old2Id) === 0, json_encode([array_column($expired, 0), $plainOf($expired[0]), $plainOf($expired[3])], JSON_UNESCAPED_UNICODE));
 
+[$renewedId, $renewedToken] = $mkRequest('newsletter', 'erneuert@p.example');   // submitted 200 hours ago, sent again 31 hours later
+$db->executeStatement('UPDATE signup_request SET created_at = ?, expires_at = ? WHERE id = ?', [$clock(-200 * 3600), $clock(-3600), $renewedId]);
+$renewedPage = $visit($pageUrl($renewedToken));
+check('P12a a link renewed by the same sign-up sent again, then expired: the page names the validity the mail had, not the hours since the first submit',
+    $plainOf($renewedPage) === 'Link abgelaufen Dieser Link war 7 Tage gültig. Bitte melden Sie sich nochmals an.', $plainOf($renewedPage));
+
 [$goneId, $goneToken] = $mkRequest('newsletter', 'weg@p.example');
 $goneSecret = $rowOf($goneId)['secret'];
 $flipped    = substr($goneToken, 0, -2) . ($goneToken[strlen($goneToken) - 2] === 'A' ? 'B' : 'A') . substr($goneToken, -1);
@@ -2140,6 +2262,9 @@ $wrong   = $submit($round['falsch'], '/anmeldung', 'falsch@f');
 $inFr    = $submit($round['fr'], '/fr/anmeldung', 'fr@f.example.ch');
 $inB     = $submit($round['b'], '/newsletter', 'b@f.example.ch');
 
+// The same sign-up again: `neu@` at once (no mail), `bekannt@` two days later (its mail again).
+$age('bekannt@f.example.ch', 2 * $day, 2 * $day, 5 * $day);
+foreach (['neu', 'bekannt'] as $who) { $round[$who][1] = $tokenIn($round[$who][0]->go('/anmeldung')[2]); }
 // Round two: `deckel@` again after its request is settled (its mail of today counts); `viel@`'s session sent three times within the hour.
 $db->executeStatement("UPDATE signup_request SET state = 'handed_over' WHERE email = 'deckel@f.example.ch'");
 $round['deckel'] = $opened($portA, '/anmeldung');
@@ -2153,25 +2278,27 @@ foreach (array_merge(glob($base . '/form-a/var/lib/sessions/sess_*') ?: [], glob
 }
 sleep(4);
 $answers['über der Obergrenze']  = $submit($round['deckel'], '/anmeldung', 'deckel@f.example.ch');
+$answers['nochmals sofort']     = $submit($round['neu'], '/anmeldung', 'neu@f.example.ch');
+$answers['nochmals, mit Mail']  = $submit($round['bekannt'], '/anmeldung', 'bekannt@f.example.ch');
 $answers['viertes der Sitzung'] = $submit($round['viel'], '/anmeldung', 'viel-4@f.example.ch');
 
 /** What a visitor gets: status, every header but the date and the session cookie, the body. */
 $seen = static fn(array $r): string => json_encode([$r[0], array_diff_key($r[1], ['date' => 0, 'set-cookie' => 0]), $r[2]]);
 $distinct = array_unique(array_map($seen, $answers));
-check('F7 EVERY valid submit gets the same answer — unknown, known, unsubscribed, undeliverable, over the cap, honeypot, too fast, the fourth of a session: 303 to the thank-you page\'s entry, the same headers',
-    count($answers) === 10 && count($distinct) === 1 && $answers['neu'][0] === 303 && ($answers['neu'][1]['location'] ?? '') === '/anmeldung-danke',
+check('F7 EVERY valid submit gets the same answer — unknown, known, unsubscribed, undeliverable, over the cap, honeypot, too fast, the fourth of a session, the same sign-up again with and without a second mail: 303 to the thank-you page\'s entry, the same headers',
+    count($answers) === 12 && count($distinct) === 1 && $answers['neu'][0] === 303 && ($answers['neu'][1]['location'] ?? '') === '/anmeldung-danke',
     json_encode([count($answers), array_values($distinct)]));
 $pages = [];
 foreach (['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'falle', 'viel'] as $who) { $pages[$who] = $round[$who][0]->go('/anmeldung-danke'); }
 $thanks = $pages['neu'];
 check('F8 … and the same thank-you page, byte for byte: «Fast geschafft» with the board\'s text, in the website\'s layout, nothing of the address',
     $thanks[0] === 200 && count(array_unique(array_column($pages, 2))) === 1 && str_contains($thanks[2], '<h1 class="fe-hero__title">Fast geschafft</h1>')
-    && str_contains($thanks[2], '<p class="fe-hero__subline">Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.</p>')
+    && str_contains($thanks[2], '<p class="fe-hero__subline">Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen. Eine weitere E-Mail senden wir frühestens 24 Stunden nach der letzten.</p>')
     && str_contains($thanks[2], '<header class="fe-topbar">') && !str_contains($thanks[2], 'f.example.ch'), json_encode(array_map(static fn(array $r): array => [$r[0], md5($r[2])], $pages)));
 $left = static fn(string $who): array => array_map(static fn(array $r): string => $r['mail_note'], $requestsOf($who . '@f.example.ch'));
-check('F9 what each left behind: one `pending` request of the hand-over `newsletter` with an empty payload and its mail queued; undeliverable and over the cap a request without a mail; the bot traps and the fourth submit nothing',
+check('F9 what each left behind: one `pending` request of the hand-over `newsletter` with an empty payload and its mail queued; undeliverable and over the cap a request without a mail; the bot traps and the fourth submit nothing; the same sign-up again no second request, its mail again only after the day',
     $left('neu') === [''] && $left('bekannt') === [''] && $left('nein') === [''] && $left('kaputt') === ['undeliverable'] && $left('deckel') === ['', 'cap']
-    && $left('viel') === [''] && $sends === 1 && $left('viel-4') === [] && $left('falle') === [] && $left('schnell') === []
+    && count($outboxOf('neu@f.example.ch')) === 1 && count($outboxOf('bekannt@f.example.ch')) === 2 && $left('viel') === [''] && $sends === 1 && $left('viel-4') === [] && $left('falle') === [] && $left('schnell') === []
     && array_intersect_key($requestsOf('neu@f.example.ch')[0], ['handover_key' => 0, 'state' => 0, 'language' => 0, 'payload' => 0]) === ['handover_key' => 'newsletter', 'language' => 'de', 'payload' => '[]', 'state' => 'pending']
     && count($outboxOf('neu@f.example.ch')) === 1, json_encode([array_map($left, ['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'viel', 'viel-4', 'falle', 'schnell']), $sends, $requestsOf('neu@f.example.ch')]));
 check('F10 a submit under /fr/ stores the language `fr` and lands on /fr/…; without an entry the thank-you page is its convention path — also when the form itself sits at /newsletter',
@@ -2314,6 +2441,14 @@ $everyKept = ['failed-no-time', 'failed-two-years', 'interrupted-no-time', 'inte
 $tidy($at);
 check('D4 NEVER by the job, however old: `failed`, an interrupted `confirmed` — with and without a confirmation time —, a handed-over row without a confirmation time (NULL: no end is known), a state it does not know; a pending one goes by its submit alone',
     $left() === $everyKept, json_encode($left()));
+$wipe();
+$stored('renewed-valid', 'pending', '2026-11-10 08:00:00', null, ['expires_at' => '2026-12-19 10:00:01'], 2);
+$stored('renewed-over', 'pending', '2026-11-10 08:00:00', null, ['expires_at' => '2026-12-19 10:00:00'], 2);
+$stored('renewed-young', 'pending', '2026-12-01 08:00:00', null, ['expires_at' => '2026-12-18 10:00:00'], 2);
+$tidy($at);
+check('D4a a request the person sent again after weeks stays as long as its link is valid, however old its submit; with the link over the 30 days since the submit count',
+    $left() === ['renewed-valid', 'renewed-young'], json_encode($left()));
+$stored('proof-no-time', 'handed_over', '2024-12-01 08:00:00');
 $whole = static fn(): array => [$db->fetchAllAssociative('SELECT * FROM signup_request ORDER BY id'), $db->fetchAllAssociative('SELECT * FROM signup_mail ORDER BY id')];
 $before = $whole();
 $again  = $tidy($at);

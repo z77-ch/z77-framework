@@ -11,7 +11,7 @@
 <p>Steht oben eine rote Zeile, ist die Anmeldung bestätigt, konnte aber nicht angelegt werden. Die Zeile nennt den Grund und wie oft es versucht wurde. <strong>Nochmals versuchen …</strong> genügt, wenn der Grund vorbei ist (z. B. die Datenbank war kurz nicht erreichbar). Kommt derselbe Grund wieder, braucht es jemanden, der die Website betreut.</p>
 
 <h3>Link gültig bis</h3>
-<p>Bis dann kann die Person die Anmeldung mit dem Link aus der Mail bestätigen. Eine erneut gesendete Mail ändert daran nichts. Danach geht es nur noch mit «Freigeben …», oder die Person meldet sich nochmals an.</p>
+<p>Bis dann kann die Person die Anmeldung mit dem Link aus der Mail bestätigen. Sendest du die Mail erneut, ändert das daran nichts. Meldet sich die Person selbst nochmals gleich an und bekommt die Mail wieder, gilt der Link ab dann neu. Nach dem Ablauf geht es nur noch mit «Freigeben …», oder die Person meldet sich nochmals an.</p>
 
 <h3>Eingabe</h3>
 <p>Was das Formular gespeichert hat. Beim Newsletter ist das nur die E-Mail. Ist die Anmeldung erledigt, sind diese Angaben gelöscht: was es braucht, steht dann im angelegten Datensatz.</p>
