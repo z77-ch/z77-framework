@@ -24,7 +24,7 @@
 <p>Die gezählte Menge, bis drei Nachkommastellen («14.25»). <strong>Leer heisst: nicht gezählt</strong> — der Artikel bleibt, wie er ist, und steht mit dem Soll in der Inventurliste, dort als «nicht gezählt» markiert. Ist nichts mehr da, <strong>0</strong> eintragen.</p>
 <p>Über hundert Artikel stehen auf mehreren Seiten. Erst speichern, dann blättern oder suchen. Ein Klick auf eine Art.-Nr. oder Bezeichnung öffnet die Suche der Spalte.</p>
 <p>Wurde ein Artikel in einer <strong>späteren</strong> Inventur schon gezählt, nimmt er hier keine Differenz mehr an: sie würde den Bestand ein zweites Mal ändern. Eine übernommene Menge darf stehen bleiben; für sie wird dann nichts gebucht.</p>
-<p>Steht oben <strong>Korrektur von</strong>, sind die gezählten Mengen jener Inventur schon eingetragen. Nur ändern, was falsch ist: eine unveränderte Menge ergibt keine neue Differenz, weil das Soll die alten Differenzen schon enthält.</p>
+<p>Steht oben <strong>Korrektur von</strong>, sind die dort gezählten Mengen schon eingetragen. Nur ändern, was falsch ist: eine unveränderte Menge ergibt keine neue Differenz, weil das Soll die alten Differenzen schon enthält.</p>
 </section>
 <p><strong>Aufträge in Termin:</strong> Ihre Ware liegt noch im Lager und wird mitgezählt. Ist sie schon ausgeliefert, der Auftrag aber noch in «Termin», die Menge trotzdem mitzählen — sonst zieht sie zuerst die Inventur und dann der Auftrag ab.</p>
 <p><strong>Korrekturen von Hand</strong> am Bestand, die schon beheben, was hier gezählt wird, nicht noch einmal eintragen — sonst wirkt die Differenz doppelt.</p>

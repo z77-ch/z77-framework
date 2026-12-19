@@ -35,7 +35,7 @@ use Z77\Core\DI,
  *     tabs «Offen» · «Abgeschlossen»; «+ Inventur» in the action cell;
  *   - `add` — the window «Inventur eröffnen»: the count time and the scope, under them the orders in
  *     Termin that hold goods of that scope (a warning, {@see StocktakeOpenWork}) and, when they meet a
- *     closed stocktake, which one it corrects; both follow the two fields through the fetch region's
+ *     closed stocktake, which ones it corrects; both follow the two fields through the fetch region's
  *     «follow», core.js. While one is open it only says so;
  *   - `edit` — the stocktake's window: open = the COUNT WINDOW (Soll, Gezählt, Differenz, value; one
  *     page at a time is typed and saved, {@see StocktakeService::enter()}), closed or discarded = the
@@ -160,7 +160,7 @@ trait StocktakeControllerTrait
         $open     = $this->stocktakes()->findOpen();
         $tree     = $this->stocktakeGroups()->tree();
         $findings = [];
-        $corrects = null;
+        $corrects = [];
         if ($open === null) {
             $group    = $tree->find($group) !== null ? $group : 0;
             $time     = self::stocktakeTime($typed) ?? $now;
@@ -261,7 +261,7 @@ trait StocktakeControllerTrait
             'error'      => $error,
             'version'    => $version,
             'dirtyBase'  => $base,
-            'corrects'   => $stocktake->isOpen() ? $this->stocktakeService()->correctedBy($stocktake) : null,
+            'corrects'   => $stocktake->isOpen() ? $this->stocktakeService()->correctedBy($stocktake) : [],
             'findings'   => $stocktake->isOpen() ? StocktakeOpenWork::of($sheet, $stocktake->getCountTime()) : [],
             'entityCsrf' => DI::getCsrfService()->generateEntityToken('stocktake', $id),
         ]);
