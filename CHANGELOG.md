@@ -21,6 +21,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   stylesheets, scripts, site identity and language switch — the project's own ones where it overrides them; the page content stays the
   module's. A layout module that is not installed answers 404. Without the key every page is as before; nothing to do on an update
   (ADR-064 addendum, the base for the public newsletter sign-up form).
+- **module-backend — metadata for a page in another module's layout.** A navigation entry whose controller names a `layoutModule` is
+  listed under that module's view area in Webseiten › Metadaten (a module's public form under the website), so its title, description,
+  theme colour and JSON-LD can be entered per language; the page prints them. Without such a page the list is as before; nothing to do
+  on an update (ADR-022 addendum, META-LAYOUT-001).
 - **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
   filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
   `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.

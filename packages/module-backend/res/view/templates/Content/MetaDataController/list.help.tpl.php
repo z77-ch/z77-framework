@@ -8,7 +8,7 @@
 ?>
 <h3>Metadaten für Google</h3>
 <p>Seitentitel und Beschreibung für Google und den Browser-Tab festlegen: pro Seite der Webseite und pro Sprache, dazu Theme-Color und strukturierte Daten (JSON-LD). Zeigt, welchen Seiten die Metadaten noch fehlen.</p>
-<p>Jede Zeile ist eine <strong>Seite</strong> der öffentlichen Webseite (aus dem Menü, Webseiten › Navigation), gruppiert nach Bereich. Rechts steht der Stand in der <strong>Bearbeitungssprache</strong>: «✓ vorhanden · Titel» oder blass «✗ fehlt».</p>
+<p>Jede Zeile ist eine <strong>Seite</strong> der öffentlichen Webseite (aus dem Menü, Webseiten › Navigation), gruppiert nach Bereich. Rechts steht der Stand in der <strong>Bearbeitungssprache</strong>: «✓ vorhanden · Titel» oder blass «✗ fehlt». Auch eine Seite eines anderen Moduls steht hier, wenn sie im Aussehen dieses Bereichs erscheint, z.B. ein Anmeldeformular.</p>
 <ul>
     <li><strong>⋮</strong> — <strong>Metadaten anlegen</strong>, wo sie fehlen; sonst <strong>Bearbeiten</strong> und <strong>Löschen</strong>.</li>
     <li>Werkzeugleiste: die <strong>Bearbeitungssprache</strong> (bei mehreren Sprachen) und die Reiter <strong>Alle</strong> / je Bereich (bei mehreren öffentlichen Bereichen).</li>
