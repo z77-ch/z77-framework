@@ -5,6 +5,7 @@ use Z77\Core\DI,
     Z77\Core\Http\RequestMode,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\FetchResponse,
+    Z77\Core\Services\LayoutManager,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Shared\Attributes\Csrf,
@@ -12,6 +13,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Entities\MetaData,
     Z77\Shared\Entities\Navigation,
+    Z77\Shared\Libraries\Convention\Naming,
     Z77\Shared\Repositories\MetaDataRepository,
     Z77\Shared\Repositories\NavigationRepository,
     Z77\Shared\Validators\MetaDataValidator
@@ -56,9 +58,10 @@ class MetaDataController extends BackendAbstractController
         $lang = $this->contentEditLanguage();
         // SEO metadata only applies to PUBLIC view areas (modules whose config
         // carries `'public' => true`). The admin backend is a view area but not
-        // public → excluded. A view area's name === its module key (invariant), so a
-        // page belongs to the view area named after its module. View areas + their
-        // labels are config now (ModuleManager, ADR-022), not NavigationGroup rows.
+        // public → excluded. A view area's name === its module key (invariant); a page
+        // is listed under the view area whose layout it wears ({@see viewAreaOf()}) —
+        // normally its own module's. View areas + their labels are config now
+        // (ModuleManager, ADR-022), not NavigationGroup rows.
         $mm         = DI::getModuleManager();
         $publicKeys = $mm->getPublicViewAreaKeys();
 
@@ -76,6 +79,11 @@ class MetaDataController extends BackendAbstractController
             fn(Navigation $n) => $n->getRef() === null && $n->getCanonicalUrl() !== ''
         );
 
+        $areaOf = [];   // navigation id => view area the page is listed under
+        foreach ($pages as $page) {
+            $areaOf[$page->getId()] = $this->viewAreaOf($page);
+        }
+
         // One section per public view area (config order), each carrying its pages
         // (sorted by name) + metadata status. The filter bar lists every public view
         // area (independent of the active filter).
@@ -86,7 +94,7 @@ class MetaDataController extends BackendAbstractController
 
             if ($envFilter !== '' && $name !== $envFilter) continue;     // active filter
 
-            $envPages = array_values(array_filter($pages, fn(Navigation $n) => $n->getModule() === $name));
+            $envPages = array_values(array_filter($pages, fn(Navigation $n) => $areaOf[$n->getId()] === $name));
             usort($envPages, fn(Navigation $a, Navigation $b) => strcasecmp($a->getName(), $b->getName()));
 
             $rows = [];
@@ -113,6 +121,26 @@ class MetaDataController extends BackendAbstractController
             'editLanguages' => DI::getI18n()->getLanguages(),
         ]);
         return $response;
+    }
+
+    /**
+     * The view area a page is listed under: the module whose layout it wears — its own, unless its
+     * controller's layout config names another (LAYOUT-MODULE-001, ADR-022 addendum 2026-12-19).
+     * A named module that is not installed is no view area: the page answers 404 and is not listed.
+     */
+    private function viewAreaOf(Navigation $page): string
+    {
+        $class = Naming::toControllerClassName(
+            DI::getModuleManager()->getNamespacePrefix($page->getModule()),
+            $page->getGroup(),
+            $page->getController()
+        );
+
+        return LayoutManager::layoutModuleOf(
+            $page->getModule(),
+            Naming::toControllerGroupSegment($class),
+            Naming::toClassBaseName($class)
+        );
     }
 
     /**

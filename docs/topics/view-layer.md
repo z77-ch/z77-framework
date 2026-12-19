@@ -119,8 +119,10 @@ return [
 
 - Order: the layout module's `layoutConfig`, then the own controller config on top (it adds sections and
   assets, and replaces the skeleton when it names one). The own module's `layoutConfig` is not read.
-- Read by `LayoutManager::getLayoutModule()` — the one question; the key counts in a controller config
-  only, not in a module's `layoutConfig` (no chains).
+- Read by `LayoutManager::layoutModuleOf()` alone, for any controller; `getLayoutModule()` is its answer for the
+  running request (and the 404). The backend's metadata list asks it too, so such a page is listed under the
+  website ([`metadata.md`](metadata.md) META-LAYOUT-001); menu, switcher and statistics keep to the requested
+  module. The key counts in a controller config only, not in a module's `layoutConfig` (no chains).
 - The module is not installed → `NotFoundException`, a 404 in page and fetch mode.
 - Fetch mode answers `main` alone, as ever.
 - Not worn: the website's admin overlay — it is `AbstractFrontendController::html()`'s, not the layout's.

@@ -1,7 +1,7 @@
 # ADR-022 — View Areas and Navigation Slots in Module Config
 
 **Status:** `APPROVED`
-**Date:** 2026-07-05
+**Date:** 2026-07-05 · addendum 2026-12-19 (the metadata list goes by the layout a page wears)
 
 ---
 
@@ -192,3 +192,24 @@ Supersedes/revises: ADR-007 §1–3 (the group layer is config, not a tag tree) 
 "separate registry" rejection; ADR-009 (the `NavigationGroupController` split is void).
 Touches ADR-008 (`TreeService` keeps only the `Navigation` consumer). Operational SSOT
 after implementation: [`../topics/navigation.md`](../topics/navigation.md).
+
+---
+
+## Addendum 2026-12-19 — the metadata list goes by the layout a page wears (owner decision)
+
+Since 2026-12-19 an action can stand in another module's layout (`layoutModule`,
+[`view-layer.md`](../topics/view-layer.md) LAYOUT-MODULE-001). Its module need not be a view area, so
+the list of per-page metadata, which took a page's view area from its module, did not show it.
+
+**Decided by the owner:** pages of another module that wear the website's layout appear in the backend's
+metadata list, so that a title and a description can be entered for them.
+
+- The list shows a page under the view area whose layout it wears: the module named by `layoutModule` in
+  its controller's layout config, else its own. One reader of the key:
+  `LayoutManager::layoutModuleOf()`.
+- Everything decided above stays: a view area is a module with `'viewArea' => true`, its name is the
+  module key, its slots are config. A module does not become a view area by wearing one's layout.
+
+**Not decided, unchanged:** every other place that takes the view area from the module keeps doing so —
+`NavigationService::getCurrentViewAreaName()` (switcher, backend menu), the statistics' `public` check,
+the admin panel's preferences. Extending the rule to one of them is a decision of its own.

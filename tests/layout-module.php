@@ -18,6 +18,9 @@
  *   D. A layout module that is not installed → a clean 404, page and fetch mode — also when it is the
  *      installation's configured default module.
  *   E. Without the key: the page of the fixture module, as recorded.
+ *   F. The backend's metadata list (metadata.md): a page is listed under the view area whose layout it
+ *      wears, override-first, and what is entered there is printed on the page, per language. Every other
+ *      entry is listed as by its own module.
  *   R. Optional, `Z77_LAYOUT_REFERENCE=<git revision>`: the framework's own pages are byte-identical to the
  *      ones the three production files of that revision render (424d9a24 = the last one before the key).
  *
@@ -116,6 +119,7 @@ return [
 ];
 PHP,
     'src/Ui/Config/Main/aliasControllerConfig.inc.php'  => "<?php\nreturn ['layoutModule' => 'frontend'];\n",
+    'src/Ui/Config/Main/orderFormControllerConfig.inc.php' => "<?php\nreturn ['layoutModule' => 'member'];\n",
     'src/Ui/Config/Main/orphanControllerConfig.inc.php' => "<?php\nreturn ['layoutModule' => 'nowhere'];\n",
     'res/view/templates/probe-skeleton.tpl.php' => <<<'PHP'
 <!DOCTYPE html>
@@ -144,7 +148,7 @@ PHP,
     'res/view/templates/partials/aside.tpl.php'  => '<aside class="probe-aside"></aside>',
     'res/view/templates/partials/badge.tpl.php'  => '<b>badge of probe</b>',
 ];
-foreach (['WornController', 'AliasController', 'SkeletonController', 'OrphanController', 'PlainController'] as $name) {
+foreach (['WornController', 'AliasController', 'SkeletonController', 'OrphanController', 'OrderFormController', 'PlainController'] as $name) {
     $probe['src/Ui/Controllers/Main/' . $name . '.php'] = $controller($name);
     $probe['res/view/templates/Main/' . $name . '/showAction.tpl.php'] = $page;
 }
@@ -365,6 +369,62 @@ foreach (['de' => '', 'fr' => '/fr'] as $language => $prefix) {
     $html = $stable($b->go($prefix . '/probe/main/plain/show')[2]);
     check("E1 {$language}: the module's own layout, no identity, no languages, as recorded", $html === $stable($expect($language, $prefix)), $html);
 }
+
+// ── F ───────────────────────────────────────────────────────────────────────
+echo "F. The metadata list\n";
+$metaPort  = $makeSite('metadata', ['probe/src/Ui/Config/Main/skeletonControllerConfig.inc.php' => "<?php\nreturn [];\n"]);
+$store = $base . '/metadata/data/framework/routing/navigation.json';
+$rows  = json_decode((string) file_get_contents($store), true);
+foreach (['plain' => 901, 'skeleton' => 902, 'orphan' => 903, 'order-form' => 904] as $name => $id) {
+    $rows[] = ['id' => $id, 'name' => 'Probe ' . $name, 'controller' => $name] + $rows[array_key_last($rows)];
+}
+$write($store, (string) json_encode($rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+$b4 = new RealFlowBrowser($metaPort);
+$b4->go('/backend/system/login/login', ['csrf_token' => $b4->pageToken('/login'), 'username' => 'max', 'password' => 'Passwort-Sehr-Lang-1']);
+/** @return array<string, list<int>> section title => navigation ids, as the list shows them */
+$listed = static function (string $query = '') use ($b4, $all): array {
+    $out = [];
+    foreach (array_slice(explode('<section class="be-list__section">', $b4->go('/backend/content/meta-data/list' . $query)[2]), 1) as $section) {
+        $out[$all('#be-list__section-title">([^<]*)<#', $section)[0] ?? '?'] = array_map('intval', $all('#data-entity="navigation:(\d+)"#', $section));
+    }
+    return $out;
+};
+/** The rule without the key: an entry belongs to its own module. */
+$ofModule = static function (string $module) use ($rows): array {
+    $own = array_values(array_filter($rows, static fn(array $r): bool => $r['ref'] === null && $r['module'] === $module));
+    usort($own, static fn(array $a, array $z): int => strcasecmp($a['name'], $z['name']));
+    return array_column($own, 'id');
+};
+$list = $listed();
+[$web, $member] = [$list['Frontend'] ?? [], array_values(array_diff_key($list, ['Frontend' => 1]))[0] ?? []];
+check('F1 a page in the website\'s layout is listed under the website, one in the member area\'s under that (controller `order-form`)',
+    in_array(900, $web, true) && in_array(904, $member, true) && !in_array(900, $member, true) && !in_array(904, $web, true), $list);
+check('F2 not listed: without the key, the key dropped by the project, the named module not installed',
+    count($list) === 2 && array_intersect([901, 902, 903], [...$web, ...$member]) === [], $list);
+check('F3 every other entry as by its own module, in the same order',
+    $ofModule('frontend') !== [] && array_values(array_diff($web, [900])) === $ofModule('frontend') && array_values(array_diff($member, [904])) === $ofModule('member'), $list);
+$one = $listed('?env=frontend');
+check('F4 the filter on the website keeps it', array_keys($one) === ['Frontend'] && $one['Frontend'] === $web, $one);
+
+$token = $b4->pageToken('/backend/content/meta-data/list');
+foreach (['de' => 'Anmeldung zum Rundbrief', 'fr' => 'Inscription à la lettre'] as $language => $title) {
+    $b4->go('/backend/content/meta-data/list?language=' . $language);
+    $r = $b4->fetchPost('/backend/content/meta-data/add?navigation_id=900', ['navigation_id' => '900', 'title' => $title, 'description' => "Text {$language}",
+        'theme_color' => '#123456', 'application_ld' => '{"@type": "WebPage", "name": "ld-' . $language . '"}'], $token);
+    check("F5 {$language}: «Metadaten anlegen» saves", $r[0] === 200 && (json_decode($r[2], true)['status'] ?? '') === 'success', [$r[0], substr($r[2], 0, 300)]);
+    $row = $cut($b4->go('/backend/content/meta-data/list')[2], 'data-entity="navigation:900"', 'data-field="status">[^<]*<');
+    check("F6 {$language}: … and the list says so", str_contains($row, '✓ vorhanden · ' . $title), $row);
+}
+$visitor = new RealFlowBrowser($metaPort);
+foreach (['/anmeldung' => ['de', 'Anmeldung zum Rundbrief'], '/fr/anmeldung' => ['fr', 'Inscription à la lettre'], '/probe/main/alias/show' => ['de', 'Anmeldung zum Rundbrief']] as $path => [$language, $title]) {
+    $html = $visitor->go($path)[2];
+    $want = ["<title>{$title}</title>", "name=\"description\" content=\"Text {$language}\"", "og:title\" content=\"{$title}\"", "og:description\" content=\"Text {$language}\"",
+        "twitter:title\" content=\"{$title}\"", 'theme-color" content="#123456"', "\"name\": \"ld-{$language}\""];
+    $miss = array_values(array_filter($want, static fn(string $tag): bool => !str_contains($html, $tag)));
+    check("F7 {$path} prints title, description, link preview, theme colour and JSON-LD", $miss === [], $miss);
+}
+$html = $visitor->go('/en/anmeldung')[2];
+check('F8 a language without an entry: the site name, no other language\'s text', str_contains($html, '<title>Beispiel AG</title>') && !str_contains($html, 'Rundbrief') && !str_contains($html, 'Inscription'));
 
 // ── R ───────────────────────────────────────────────────────────────────────
 $reference = (string) getenv('Z77_LAYOUT_REFERENCE');
