@@ -834,6 +834,20 @@ check('C3 the stocktake\'s warning (P7b stage 5): registered under the scope `st
     && $resOne->facts['number'] === '1040' && $resOne->facts['articles'] === 'Chasselas · 12, Bergkäse · 1.25' && str_ends_with($resOne->facts['href'], '/edit?id=15')
     && $resNo->facts['date'] === '' && $resNo->message === 'Auftrag 1041 ist noch nicht geliefert: Barolo · 6.', json_encode([$resOne->message, $resOne->facts]));
 
+// What the database answers, through DBAL's own driver exception and converter (no server needed).
+$lcError = static function (int $code): \Throwable {
+    $pdo = new \PDOException('SQLSTATE[HY000]: General error: ' . $code);
+    $pdo->errorInfo = ['HY000', $code, 'harness'];
+
+    return (new \Doctrine\DBAL\Driver\API\MySQL\ExceptionConverter())->convert(\Doctrine\DBAL\Driver\PDO\Exception::new($pdo), null);
+};
+$lcIs = \Z77\Module\Debtor\Services\LockConflict::is(...);
+check('C4 debtor\'s LockConflict: deadlock (1213), lock wait timeout (1205, also MariaDB\'s answer to NOWAIT) and MySQL 8\'s own error for NOWAIT (3572), bare or down the chain; a duplicate key (1062) and a number on an exception that is not the driver\'s are none',
+    $lcIs($lcError(1213)) && $lcIs($lcError(1205)) && $lcIs($lcError(3572)) && $lcIs(new \RuntimeException('SAVEPOINT DOCTRINE_2 does not exist', 0, $lcError(3572)))
+    && !$lcIs($lcError(1062)) && !$lcIs(new \RuntimeException('x', 3572)));
+check('C5 … so the go-live step names an order somebody else is saving on MySQL 8 too, instead of «unerwarteter Fehler»',
+    (new \ReflectionMethod(\Z77\Module\Order\Services\OrderService::class, 'resyncFailure'))->invoke(null, $lcError(3572), 7) === 'wird gerade von jemand anderem bearbeitet — nochmals versuchen.');
+
 // ── H. the list's help (offline) ─────────────────────────────────────────
 
 echo "H. The order list's help in the toolbar (offline, HELP-003)\n";
