@@ -138,7 +138,7 @@ if (($argv[1] ?? '') === '--worker') {
             public function check(string $scope, array $parameters): iterable {
                 file_put_contents($GLOBALS["workerBase"] . "/holdclose.ready", "1");
                 for ($t = 0; $t < 200; $t++) {
-                    if ((int) $GLOBALS["workerWatcher"]->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND INFO LIKE \'%FROM fiscal_year WHERE id =%LOCK IN SHARE MODE%\'") > 0) {
+                    if ((int) $GLOBALS["workerWatcher"]->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = DATABASE() AND INFO LIKE \'%FROM fiscal_year WHERE id =%LOCK IN SHARE MODE%\'") > 0) {
                         usleep(200000);
                         $GLOBALS["workerWaited"] = true;
                         break;
@@ -188,7 +188,7 @@ if (($argv[1] ?? '') === '--worker') {
                     ? "(INFO LIKE '%FROM fiscal_year ORDER BY start_date FOR UPDATE%' OR INFO LIKE '%FROM fiscal_period%FOR UPDATE%')"
                     : "INFO LIKE '%FROM account WHERE id =%FOR UPDATE%'";
                 for ($t = 0; $t < 200; $t++) {
-                    if ((int) $watcher->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND {$pattern}") > 0) {
+                    if ((int) $watcher->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = DATABASE() AND {$pattern}") > 0) {
                         usleep(200000);   // let the waiter settle in its wait, then commit
                         return true;
                     }
@@ -2302,8 +2302,8 @@ try {
     $poster = proc_open([PHP_BINARY, __FILE__, '--worker', $base, 'post1', '1099', '2032-11-11', 'tp'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $posterPipes);
     for ($t = 0; $t < 200 && !$sawWait; $t++) {
         usleep(100000);
-        // The poster's share lock still EXECUTING = waiting on our row lock (same-user sessions are visible).
-        $sawWait = (int) $admin->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND INFO LIKE '%FROM account WHERE number IN%LOCK IN SHARE MODE%'") > 0;
+        // The poster's share lock still EXECUTING = waiting on our row lock (same-user sessions are visible; $admin has no database of its own, TEST-WATCH-001).
+        $sawWait = (int) $admin->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = ? AND INFO LIKE '%FROM account WHERE number IN%LOCK IN SHARE MODE%'", [$dbName]) > 0;
     }
     usleep(200000);
 } finally {

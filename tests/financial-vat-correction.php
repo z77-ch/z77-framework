@@ -63,12 +63,12 @@ function harnessDi(string $base): \Z77\Persistence\Resolver\UnifiedEntityManager
     return \Z77\Core\DI::getUnifiedEntityManager();
 }
 
-/** Waits (at most $seconds) until ANOTHER session of this user executes one statement for 300 ms or more — a lock wait. */
+/** Waits (at most $seconds) until ANOTHER session in this database (TEST-WATCH-001) executes one statement for 300 ms or more — a lock wait. */
 function awaitWaiter(\Doctrine\DBAL\Connection $watcher, float $seconds = 20.0): ?string
 {
     $until = microtime(true) + $seconds;
     while (microtime(true) < $until) {
-        $info = $watcher->fetchOne("SELECT INFO FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND COMMAND <> 'Sleep' AND INFO IS NOT NULL AND TIME_MS >= 300 LIMIT 1");
+        $info = $watcher->fetchOne("SELECT INFO FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = DATABASE() AND COMMAND <> 'Sleep' AND INFO IS NOT NULL AND TIME_MS >= 300 LIMIT 1");
         if ($info !== false) {
             usleep(200000);
             return (string) $info;

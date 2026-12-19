@@ -114,7 +114,7 @@ function harnessDi(string $base): \Z77\Persistence\Resolver\UnifiedEntityManager
 
 /**
  * Waits (at most $seconds) until ANOTHER session of this user has been executing one statement for
- * 300 ms or more — a lock wait (PROCESSLIST shows the user's own sessions without the PROCESS
+ * 300 ms or more IN THIS DATABASE (other harnesses run beside it, TEST-WATCH-001) — a lock wait (PROCESSLIST shows the user's own sessions without the PROCESS
  * privilege; MariaDB's TIME_MS; a native prepared statement runs as «Execute», not «Query»).
  * Answers the statement the waiter waits in (pdo_mysql emulates prepares, so the values are in
  * it — `… VALUES ('vat-return', 0) …` names the row), null when none waited; the holder then commits.
@@ -123,7 +123,7 @@ function awaitWaiter(\Doctrine\DBAL\Connection $watcher, float $seconds = 20.0):
 {
     $until = microtime(true) + $seconds;
     while (microtime(true) < $until) {
-        $info = $watcher->fetchOne("SELECT INFO FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND COMMAND <> 'Sleep' AND INFO IS NOT NULL AND TIME_MS >= 300 LIMIT 1");
+        $info = $watcher->fetchOne("SELECT INFO FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = DATABASE() AND COMMAND <> 'Sleep' AND INFO IS NOT NULL AND TIME_MS >= 300 LIMIT 1");
         if ($info !== false) {
             usleep(200000);   // let the waiter settle in its wait, then release
             return (string) $info;
@@ -352,7 +352,7 @@ if (($argv[1] ?? '') === '--worker') {
         $waited = false;
         for ($t = 0; $t < 200; $t++) {
             // A statement still executing = it waits (PROCESSLIST shows the same user's sessions without the PROCESS privilege).
-            if ((int) $watcher->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND (INFO LIKE '%INTO number\\_range%' OR INFO LIKE '%FROM fiscal\\_period WHERE id =%LOCK IN SHARE MODE%')") > 0) {
+            if ((int) $watcher->fetchOne("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = DATABASE() AND (INFO LIKE '%INTO number\\_range%' OR INFO LIKE '%FROM fiscal\\_period WHERE id =%LOCK IN SHARE MODE%')") > 0) {
                 usleep(200000);   // let the waiter settle in its wait, then commit
                 $waited = true;
                 break;
