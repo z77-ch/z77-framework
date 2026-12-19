@@ -54,7 +54,7 @@ final class StocktakeService
     }
 
     /**
-     * Opens one — as a correction ({@see corrects()}) with the counted quantities of the corrected one.
+     * Opens one — as a correction ({@see corrects()}) with the counted quantities of those it corrects.
      *
      * @param int $groupId 0 = all stock articles, else the product group (with its sub-groups)
      * @throws StocktakeRefusedException one is open already
@@ -80,8 +80,7 @@ final class StocktakeService
                     . '). Eine Korrektur muss mindestens denselben Umfang haben.']);
             }
         }
-        $corrected = $this->corrects($countTime, $group);
-        $takenOver = $corrected !== null ? $this->stocktakes()->countedIn((int) $corrected->getId()) : [];
+        $takenOver = $this->countedIn($this->corrects($countTime, $group));
         if ($takenOver === [] && $reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->total() === 0) {
             throw new InvalidStocktakeException(['group' => 'Hier gibt es keinen Artikel, der Bestand führt.']);
         }
@@ -109,24 +108,24 @@ final class StocktakeService
     }
 
     /**
-     * The closed stocktake one of this count time and scope (null = all) corrects: the same moment,
-     * covered by the scope, not replaced yet — the newest. Null = it corrects none.
+     * The closed stocktakes one of this count time and scope (null = all) corrects: the same moment,
+     * covered by the scope, not replaced yet — oldest first. Several when it spans groups counted
+     * apart (Wein and Käse, then everything).
+     *
+     * @return list<Stocktake>
      */
-    public function corrects(\DateTimeImmutable $countTime, ?ProductGroup $group): ?Stocktake
+    public function corrects(\DateTimeImmutable $countTime, ?ProductGroup $group): array
     {
-        foreach (array_reverse($this->stocktakes()->bookedAt($countTime)) as $earlier) {
-            if ($earlier->getReplacedById() === null && $this->coversScope($group, $earlier)) {
-                return $earlier;
-            }
-        }
-
-        return null;
+        return array_values(array_filter(
+            $this->stocktakes()->bookedAt($countTime),
+            fn(Stocktake $earlier): bool => $earlier->getReplacedById() === null && $this->coversScope($group, $earlier)
+        ));
     }
 
-    /** The closed stocktake the OPEN one $open corrects — null also when its group was deleted meanwhile. */
-    public function correctedBy(Stocktake $open): ?Stocktake
+    /** @return list<Stocktake> the closed ones the OPEN one $open corrects — none when its group was deleted meanwhile */
+    public function correctedBy(Stocktake $open): array
     {
-        return $this->scopeIsGone($open) ? null : $this->corrects($open->getCountTime(), $open->getScopeGroup());
+        return $this->scopeIsGone($open) ? [] : $this->corrects($open->getCountTime(), $open->getScopeGroup());
     }
 
     /**
@@ -252,6 +251,15 @@ final class StocktakeService
         return Thousandths::of($m[1] . (isset($m[2]) ? '.' . $m[2] : ''));
     }
 
+    /** «Inventur 4», «Inventur 4 und 5», «Inventur 4, 5 und 6». @param non-empty-list<Stocktake> $stocktakes */
+    public static function named(array $stocktakes): string
+    {
+        $numbers = array_map(static fn(Stocktake $s): string => (string) $s->getId(), $stocktakes);
+        $last    = array_pop($numbers);
+
+        return 'Inventur ' . ($numbers !== [] ? implode(', ', $numbers) . ' und ' : '') . $last;
+    }
+
     public static function openMessage(Stocktake $open): string
     {
         return 'Inventur ' . $open->getId() . ' ist noch offen — erst abschliessen oder verwerfen.';
@@ -295,12 +303,29 @@ final class StocktakeService
         return !$stocktake->coversAll() && $stocktake->getScopeGroup() === null;
     }
 
-    /** @return array<int, int> variant id → what the stocktake $open corrects had counted */
+    /**
+     * What closed stocktakes of $open's moment counted, whatever their scope: an untouched quantity
+     * must pass also when the group was deleted or moved since the opening.
+     *
+     * @return array<int, int> variant id → thousandths
+     */
     private function takenOver(Stocktake $open): array
     {
-        $corrected = $this->correctedBy($open);
+        return $this->countedIn($this->corrects($open->getCountTime(), null));
+    }
 
-        return $corrected !== null ? $this->stocktakes()->countedIn((int) $corrected->getId()) : [];
+    /**
+     * @param list<Stocktake> $stocktakes oldest first — an article counted in several: the newest wins
+     * @return array<int, int> variant id → thousandths
+     */
+    private function countedIn(array $stocktakes): array
+    {
+        $counted = [];
+        foreach ($stocktakes as $stocktake) {
+            $counted = array_replace($counted, $this->stocktakes()->countedIn((int) $stocktake->getId()));
+        }
+
+        return $counted;
     }
 
     private function within(ProductGroup $group, ProductGroup $root): bool

@@ -1158,9 +1158,10 @@ $iSvc->book($cLater, $iFind($cLater)->getVersion());
 $cMove('T', '-1', '2026-11-20 08:00:00');
 $cAdd('N', $cA);
 $cGroupOf = static fn(int $id) => $em->getRepository(\Z77\Module\Article\Entities\ProductGroup::class)->find($id);
+$cIds = static fn(array $stocktakes): array => array_map(static fn($s): int => (int) $s->getId(), $stocktakes);
 check('C1 which one a new stocktake corrects: the same moment and a scope that covers it (the group itself, the wider one, all); another moment or a scope beside it corrects none',
-    $iSvc->corrects($cAt, $cGroupOf($cA))?->getId() === $cId1 && $iSvc->corrects($cAt, $cGroupOf($cKorb))?->getId() === $cId1 && $iSvc->corrects($cAt, null)?->getId() === $cId1
-    && $iSvc->corrects($cAt->modify('+1 minute'), $cGroupOf($cA)) === null && $iSvc->corrects($cAt, $cGroupOf($cB)) === null);
+    $cIds($iSvc->corrects($cAt, $cGroupOf($cA))) === [$cId1] && $cIds($iSvc->corrects($cAt, $cGroupOf($cKorb))) === [$cId1] && $cIds($iSvc->corrects($cAt, null)) === [$cId1]
+    && $iSvc->corrects($cAt->modify('+1 minute'), $cGroupOf($cA)) === [] && $iSvc->corrects($cAt, $cGroupOf($cB)) === []);
 
 [$cWin]   = $iGo('add', ['count_time' => '2026-11-30T19:00', 'group' => (string) $cKorb]);
 [$cOther] = $iGo('add', ['count_time' => '2026-11-30T19:01', 'group' => (string) $cKorb]);
@@ -1190,15 +1191,36 @@ check('C5 an article counted LATER: another quantity is refused, the one taken o
 $cId3 = (int) $iSvc->open($cAt, $cKorb)->getId();
 $cR3  = $iRows($iSheet($cId3));
 $iSvc->book($cId3, $iFind($cId3)->getVersion());
-check('C6 of several closed ones the newest not replaced is taken (P 8, not 9); closed untouched: no movement at all, its list counts the same articles',
+check('C6 a replaced one gives nothing any more, its correction does (P 8, not 9); closed untouched: no movement at all, its list counts the same articles',
     $cR3['C-P'] === [8000, 8000, 0] && $cR3['C-Q'] === [0, 0, 0] && $cBooked($cId3) === [] && $cStock('P') === '8.000' && $iSheet($cId3)->counted === 3
     && $iFind($cId2)->getReplacedById() === $cId3 && $iFind($cId1)->getReplacedById() === $cId3, json_encode($cR3));
 $cId4 = (int) $iSvc->open($cAt->modify('+1 minute'), $cKorb)->getId();
 check('C7 one that corrects nothing starts empty as before', $iSheet($cId4)->counted === 0 && $iSvc->discard($cId4, $iFind($cId4)->getVersion())->isDiscarded());
 $cId5 = (int) $iSvc->open($cAt, $cKorb)->getId();
 $db->executeStatement('UPDATE stocktake SET scope_group_id = NULL WHERE id = ?', [$cId5]);   // what deleting the group does (ON DELETE SET NULL)
-check('C8 its group deleted while it is open: no group does not read as «all» — it corrects none, closing replaces none',
-    $iSvc->correctedBy($iFind($cId5)) === null && $iSvc->book($cId5, $iFind($cId5)->getVersion())->isBooked() && $iFind($cId3)->getReplacedById() === null);
+check('C8 its group deleted while it is open: no group does not read as «all» — it corrects none, closing replaces none; the untouched quantity of T does not block it either',
+    $iSvc->correctedBy($iFind($cId5)) === [] && $iSvc->book($cId5, $iFind($cId5)->getVersion())->isBooked() && $iFind($cId3)->getReplacedById() === null);
+
+// Two groups counted apart at one moment, then one correction over «Alle Warengruppen».
+$cTwo  = new \DateTimeImmutable('2026-11-30 20:00');
+$cWine = (int) $iSvc->open($cTwo, $cA)->getId();
+$iSvc->enter($cWine, $iFind($cWine)->getVersion(), [$cVar['P'] => '6', $cVar['R'] => '7']);
+$iSvc->book($cWine, $iFind($cWine)->getVersion());
+$cCheese = (int) $iSvc->open($cTwo, $cB)->getId();
+$iSvc->enter($cCheese, $iFind($cCheese)->getVersion(), [$cVar['U'] => '3']);
+$iSvc->book($cCheese, $iFind($cCheese)->getVersion());
+[$cWin] = $iGo('add', ['count_time' => '2026-11-30T20:00', 'group' => '0']);
+$cAll   = (int) $iSvc->open($cTwo, 0)->getId();
+[$cEd]  = $iGo('edit', ['id' => (string) $cAll]);
+$cR     = $iRows($iSheet($cAll));
+check('C9 two groups counted apart, corrected over «Alle Warengruppen»: both named in the opening and the count window, the quantities of BOTH taken over without a difference, what neither counted stays empty',
+    str_contains($cWin, "Korrektur von Inventur {$cWine} und {$cCheese}: {$cSays}") && str_contains($cEd, "Korrektur von:</span> Inventur {$cWine} und {$cCheese}<")
+    && $cR['C-P'] === [6000, 6000, 0] && $cR['C-R'] === [7000, 7000, 0] && $cR['C-U'] === [3000, 3000, 0] && $cR['C-N'][1] === null && $iSheet($cAll)->counted === 3, json_encode([$cR['C-P'], $cR['C-R'], $cR['C-U']]));
+$iSvc->enter($cAll, $iFind($cAll)->getVersion(), [$cVar['U'] => '2']);
+$iSvc->book($cAll, $iFind($cAll)->getVersion());
+check('C10 closed: the changed figure is the one movement, both are replaced by it; three read «Inventur a, b und c»',
+    $cBooked($cAll) === [['U', '-1.000']] && $iFind($cWine)->getReplacedById() === $cAll && $iFind($cCheese)->getReplacedById() === $cAll
+    && $iQ::named([$iFind($cWine), $iFind($cCheese), $iFind($cAll)]) === "Inventur {$cWine}, {$cCheese} und {$cAll}" && $iQ::named([$iFind($cAll)]) === "Inventur {$cAll}", json_encode($cBooked($cAll)));
 
 printf("  …  slowest of the driven requests: %s %.0f ms, after a cold start of Doctrine of %.0f ms on average\n", $GLOBALS['iSlowest'][1], $GLOBALS['iSlowest'][0], array_sum($GLOBALS['iCold']) / count($GLOBALS['iCold']));
 

@@ -710,7 +710,8 @@ extended), `tests/module-order.php` C3 / M82, `tests/navigation-seeds.php`. Deci
    expected quantity (their `effective_at` IS that time) and books only what is new. It must cover at
    least what the first covered (refused on «Umfang»), so a list is valid or replaced as a whole;
    the older one always points to the NEWEST correction. The correction starts with the
-   counted quantities of the one it corrects (owner 2026-12-19, instead of empty): unchanged they give
+   counted quantities of every closed one it replaces (owner 2026-12-19, instead of empty; an article
+   counted in several: the newest wins): unchanged they give
    no difference, so only the wrong figure is typed. The opening window says it beforehand.
 4. **An article a LATER stocktake already counted** takes no difference at an earlier count time
    (refused per article at saving and closing): the later count set its stock, a second difference

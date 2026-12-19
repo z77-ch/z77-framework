@@ -15,7 +15,7 @@
  * @var string $countTime  the `datetime-local` value
  * @var int $group         0 = all stock articles
  * @var list<array<string, mixed>> $groups  `ProductGroupTree::selectableNodes()`
- * @var \Z77\Module\Article\Stock\Entities\Stocktake|null $corrects  the closed one it would correct (same moment, scope covered)
+ * @var list<\Z77\Module\Article\Stock\Entities\Stocktake> $corrects  the closed ones it would correct (same moment, scope covered)
  * @var list<\Z77\Persistence\Doctrine\OpenWork\Finding> $findings
  * @var string $csrfToken
  * @var bool   $window
@@ -72,8 +72,8 @@ $first      = array_key_first($errors);
                     ], 'Z77\\Module\\Article') ?>
                     <?= raw($fieldError('group')) ?>
                 </div>
-                <?php if (($corrects ?? null) !== null): ?>
-                <div class="be-modal__alert be-modal__alert--info" role="status" style="grid-column: 1 / -1">Korrektur von Inventur <?= (int) $corrects->getId() ?>: die gezählten Mengen werden übernommen.</div>
+                <?php if (($corrects ?? []) !== []): ?>
+                <div class="be-modal__alert be-modal__alert--info" role="status" style="grid-column: 1 / -1">Korrektur von <?= e(\Z77\Module\Article\Stock\StocktakeService::named($corrects)) ?>: die gezählten Mengen werden übernommen.</div>
                 <?php endif; ?>
                 <?php if ($findings !== []): ?>
                 <div style="grid-column: 1 / -1">
