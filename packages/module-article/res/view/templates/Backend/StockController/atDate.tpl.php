@@ -52,7 +52,7 @@ $fieldError = static fn(string $name): string => isset($errors[$name])
                     'label'     => 'Warengruppe',
                     'nodes'     => $groups,
                     'selected'  => $group,
-                    'noneLabel' => 'Alle',
+                    'noneLabel' => 'Alle Warengruppen',
                     'invalid'   => isset($errors['group']),
                     'labels'    => ['clear' => 'Alle Warengruppen'],
                 ], 'Z77\\Module\\Article') ?>
