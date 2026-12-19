@@ -44,8 +44,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   it), `resolve()` (the request a link names), `resend()` (the operator's «Mail erneut senden», counted against the cap). The link
   `/bestaetigung/<token>` carries a token derived per request (`SignUp\RequestTokens`); the mail `emails/signUpConfirmation` has fixed
   text from `signUpTexts` (new keys `mail…`) and the link only — no typed value, no `List-Unsubscribe`. «Erneut senden» on Postausgang
-  of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). Nothing
-  calls `request()` yet: the confirmation page follows with stage 4, the form with stage 6. No migration, no deploy step.
+  of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). The page
+  behind the link is stage 4, the form that calls `request()` stage 6 (below). No migration, no deploy step.
 - **module-newsletter — public sign-up, stage 4: the confirmation page (ADR-064).** The link of the confirmation mail works:
   `/bestaetigung/<token>` shows what is being confirmed, the masked address and one button (a GET changes nothing, so a mail scanner
   confirms nothing); the button posts to `/bestaetigung/bestaetigen/<token>`, which records the click and runs the hand-over — by default
@@ -59,8 +59,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   slot, plus an alias of your choice; optionally a second entry with Action `thanks` (slot «Ohne Menü») for the thank-you page's address.
   Nothing is reserved. Under the button one line links the website's privacy page (the active entry with Action `privacy`; none → no line).
   Every valid submit gets the same answer, whatever the address. The sentences are four new keys of `signUpTexts` (`formHeading`,
-  `formLead`, `thanksHeading`, `thanksText`); the menu word (`nav.subscribe`) and the privacy line are UI texts. Without module-frontend
-  the pages answer 404. No migration.
+  `formLead`, `thanksHeading`, `thanksText`); the menu words (`nav.subscribe`, `nav.thanks`) and the privacy line are UI texts. Title and
+  description of both pages are entered in Webseiten › Metadaten. Without module-frontend the pages answer 404. No migration.
 - **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
   sign-up requests for good: not confirmed 30 days after the submit, handed over 12 months after the confirmation; a failed or
   interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new request also deletes up to

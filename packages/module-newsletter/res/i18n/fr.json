@@ -1,5 +1,6 @@
 {
     "nav.subscribe": "Newsletter",
+    "nav.thanks": "Merci",
     "newsletter.signup.privacy": "Pour en savoir plus, consultez notre {$link}.",
     "newsletter.signup.privacyLink": "déclaration de confidentialité"
 }

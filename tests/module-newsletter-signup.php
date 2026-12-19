@@ -65,7 +65,8 @@
  *     and the privacy line; the blur check; the SAME answer to every valid submit (unknown, known, unsubscribed,
  *     undeliverable, over the cap, bot traps, too fast, fourth of a session) and what each left behind; a missing
  *     CSRF token, a wrong address; the language; nothing reserved (`/newsletter` stays the website's); the
- *     thank-you page at its entry or its convention path; without the website → 404 and nothing stored.
+ *     thank-you page at its entry or its convention path; without the website → 404 and nothing stored; the
+ *     backend's metadata list takes title and description for both pages (META-LAYOUT-001).
  *
  * Stage 7 — retention (2026-12-19):
  *
@@ -1612,7 +1613,7 @@ $formSite = static function (string $name, array $entries, array $aliases, bool 
     $rel  = 'form-' . $name;
     $site = $base . '/' . $rel;
     @mkdir($site, 0777, true);
-    realFlowSite($site, $root, []);
+    realFlowSite($site, $root, [['id' => 1, 'username' => 'max', 'email' => 'max.muster@example.ch', 'password_hash' => password_hash('Passwort-Sehr-Lang-1', PASSWORD_BCRYPT, ['cost' => 4]), 'roles' => ['superUser'], 'sort_key' => 0]]);
     $write($rel . '/config/client/database.inc.php', '<?php return ' . var_export(['host' => $credentials['host'], 'port' => null, 'name' => $dbName, 'user' => $credentials['user'], 'password' => $credentials['password']], true) . ';');
     $write($rel . '/config/i18n.inc.php', "<?php return ['defaultLanguage' => 'de', 'languages' => ['de', 'fr', 'en']];");
     // The server's door is no production: every mail goes to the redirect, so a submit queues one.
@@ -1805,6 +1806,23 @@ check('F13 config: GUEST, the module never page-cached, no navigation seed; the 
     && isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['suggest']['z77/module-frontend'])
     && !isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['require']['z77/module-frontend']));
 
+// The metadata list with the real pages (tests/layout-module.php F proves the rule on a fixture module).
+$desk = new RealFlowBrowser($portA);
+$desk->go('/backend/system/login/login', ['csrf_token' => $desk->pageToken('/login'), 'username' => 'max', 'password' => 'Passwort-Sehr-Lang-1']);
+$metaList = $desk->go('/backend/content/meta-data/list?env=frontend');
+$metaName = static fn(int $id): string => preg_match('~data-entity="navigation:' . $id . '".*?be-tree__name">([^<]*)<~s', $metaList[2], $m) === 1 ? $m[1] : '(fehlt)';
+$metaCsrf = $desk->pageToken('/backend/content/meta-data/list');
+$metaSave = static fn(int $id, string $title): array => $desk->fetchPost('/backend/content/meta-data/add?navigation_id=' . $id, ['navigation_id' => (string) $id, 'title' => $title, 'description' => "Text zu {$title}", 'theme_color' => '', 'application_ld' => ''], $metaCsrf);
+$metaSaved = [$metaSave(900, 'Newsletter abonnieren'), $metaSave(901, 'Fast geschafft')];
+$visitor   = new RealFlowBrowser($portA);
+$metaPages = [$visitor->go('/anmeldung')[2], $visitor->go('/anmeldung-danke')[2]];
+check('F14 both pages stand in the backend\'s metadata list under the website, named «Newsletter» and «Danke» (no raw key); a title and a description saved there are printed by the form and by the thank-you page',
+    $metaList[0] === 200 && [$metaName(900), $metaName(901)] === ['Newsletter', 'Danke'] && !str_contains($metaList[2], 'nav.thanks')
+    && array_map(static fn(array $r): string => json_decode($r[2], true)['status'] ?? '', $metaSaved) === ['success', 'success']
+    && str_contains($metaPages[0], '<title>Newsletter abonnieren</title>') && str_contains($metaPages[0], 'name="description" content="Text zu Newsletter abonnieren"') && str_contains($metaPages[0], 'data-public-form')
+    && str_contains($metaPages[1], '<title>Fast geschafft</title>') && str_contains($metaPages[1], 'name="description" content="Text zu Fast geschafft"'),
+    json_encode([$metaList[0], $metaName(900), $metaName(901), array_map(static fn(array $r): string => substr($r[2], 0, 200), $metaSaved), array_map(static fn(string $h): string => preg_match('~<title>[^<]*</title>~', $h, $m) ? $m[0] : '', $metaPages)], JSON_UNESCAPED_UNICODE));
+
 // ── D. retention ─────────────────────────────────────────────────────────
 
 echo "D. Retention (stage 7): the job signup-retention and the sweep of every new request\n";
@@ -1965,6 +1983,7 @@ $days  = static fn(string $modify): string => (new DateTimeImmutable($modify))->
 $ghost = $stored('sweep-pending-old', 'pending', $days('-31 days'));
 $ghostLink = $tokenOf($linkOf($db->fetchAssociative('SELECT * FROM signup_request WHERE id = ?', [$ghost])));
 $resolvedBefore = $service->resolve($ghostLink)?->getId();
+$ghostPages     = [$visit($pageUrl($ghostLink)), $visit($postUrl($ghostLink), [])];   // section P's servers, the same database
 $stored('sweep-pending-young', 'pending', $days('-29 days'));
 $stored('sweep-proof-old', 'handed_over', $days('-13 months'), $days('-12 months -3 days'));
 $stored('sweep-proof-young', 'handed_over', $days('-13 months'), $days('-12 months +3 days'));
@@ -1973,8 +1992,11 @@ $stored('sweep-interrupted', 'confirmed', $days('-2 years'), $days('-2 years'));
 $service->request('newsletter', 'neu@d.example', 'de', []);
 check('D9 a new request sweeps by the same rule: a pending one of 31 days and a proof of 12 months and 3 days go with their mail rows; 29 days, 12 months less 3 days, `failed`, interrupted and the new request itself stay',
     $left() === ['neu', 'sweep-failed', 'sweep-interrupted', 'sweep-pending-young', 'sweep-proof-young'], json_encode($left()));
-check('D10 the link of a deleted request resolves to nothing (it did before) — the page answers 404 (stage 4)',
-    $resolvedBefore === $ghost && $service->resolve($ghostLink) === null);
+$ghostGone = [$visit($pageUrl($ghostLink)), $visit($postUrl($ghostLink), [])];
+check('D10 the link of a request the sweep deleted: before, the page «Link abgelaufen» (200, the POST 409); after, it resolves to nothing and page and POST answer 404 «Link ungültig», nothing of the address',
+    $resolvedBefore === $ghost && $service->resolve($ghostLink) === null && array_column($ghostPages, 0) === [200, 409] && str_starts_with($plainOf($ghostPages[0]), 'Link abgelaufen')
+    && array_column($ghostGone, 0) === [404, 404] && array_unique(array_map($plainOf, $ghostGone)) === ['Link ungültig Dieser Link ist ungültig. Bitte prüfen Sie, ob er vollständig aus der E-Mail übernommen wurde.']
+    && !str_contains($ghostGone[0][2], 'd.example'), json_encode([array_column($ghostPages, 0), array_column($ghostGone, 0), $plainOf($ghostGone[0])], JSON_UNESCAPED_UNICODE));
 
 $wipe();
 $stored('proof-old', 'handed_over', $days('-14 months'), $days('-13 months'));

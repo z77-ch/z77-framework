@@ -827,15 +827,17 @@ while building:
   `newsletter.signup.privacyLink`; de, en, fr). «The website's privacy page» = the first ACTIVE navigation entry with the
   action `privacy` in a slot of module-frontend, references skipped. Whether its content document exists is not asked: the
   footer links the same entry.
-- **`nav.subscribe`** («Newsletter») comes from the new `res/i18n/{de,en,fr}.json` of the module — live, not seeded.
+- **`nav.subscribe`** («Newsletter») comes from the new `res/i18n/{de,en,fr}.json` of the module — live, not seeded. Beside it
+  since the merge **`nav.thanks`** («Danke», «Thank you», «Merci»): an entry for the thank-you page showed the raw key in the
+  metadata list. Neutral on purpose — the key is `nav.<action>`, and the website's own page `/thanks` has the same action.
 - **The redirect is a 303** (the website's contact form answers 302). A thank-you entry that is switched off counts as none.
 - **The check for the website comes first in all three actions**, also in `thanksAction()`: one private method, one answer.
 - **An exception of `request()`** (no database) is not caught: an error page, the same for every address.
 - **A guard-refused blur check** (no `X-CSRF-Token`) answers the kernel's fetch envelope `status: error` with HTTP 200, as
   for every fetch POST — the harness checks that no verdict comes back.
-- **Title and meta tags today:** `<title>`, `og:title` and `twitter:title` are the site's name, the description is empty, the
-  canonical and hreflang are the alias's. An entry of module `newsletter` is not on the backend's metadata list
-  (`MetaDataController`); left as it is, the owner is asked.
+- **Title and meta tags:** without metadata `<title>`, `og:title` and `twitter:title` are the site's name, the description is
+  empty; the canonical and hreflang are the alias's. Both pages stand in the backend's metadata list under the website (owner
+  2026-12-19, META-LAYOUT-001; harness F14) — the thank-you page only where the project gave it an entry of its own.
 
 Board S3 first; §0 Q1 and Q2 answered 2026-12-18, Q4 confirmed 2026-12-19: the website's layout by
 `layoutModule` (stage 6a, built) in `src/Ui/Config/Main/signUpControllerConfig.inc.php`. The first stage a
@@ -888,9 +890,9 @@ website's skeleton.*
 
 **Built 2026-12-19** — module-newsletter-signup 112/0 (new section D; E4, A4, A8, A13a/b, A14 and one fixture row of Q
 adjusted). One migration, `Version20261219100000`: the index `idx_signup_mail_request` on `signup_mail (request_id)`.
-Built beside stage 4 (in parallel): the harness creates the confirmed and handed-over rows itself, and checks a deleted
-request's link through `resolve()` (null); the 404 of the page is checked once both stages are merged. Points settled
-while building:
+Built beside stage 4 (in parallel): the harness creates the confirmed and handed-over rows itself. On the merged tree it
+also opens the page of a request the sweep deleted: before «Link abgelaufen», after 404 «Link ungültig» (D10). Points
+settled while building:
 
 - **One rule, one place:** `SignUpRequestRepository::deleteOverdue($now, $limit)`, used by the job and by the sweep; the
   two periods are the job's constants. Per state one look-up and ONE `DELETE` over both tables that asks the whole
