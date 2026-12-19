@@ -42,9 +42,12 @@
  *     its size: 2 000 articles over the rows of V (the window is paged because of `max_input_vars`);
  *     I23–I26 drive the real trait and templates with a doubled backend host;
  *   - (C, database — owner 2026-12-19) a correcting stocktake starts with the counted quantities of the
- *     corrected one: unchanged books nothing, also for an article counted later since;
+ *     corrected one: unchanged books nothing, also for an article counted later since; what it did not
+ *     count stays on the list, whatever became of the article (C11, C12); valued with the cost prices
+ *     frozen on the list it replaces (C13–C16);
  *   - (L, database — owner 2026-12-19; I20a) no count time before «Lager in Betrieb nehmen»: refused at
- *     opening for any article of the scope, at closing for a counted one; a pure reservation is harmless.
+ *     opening for any article of the scope, at closing for a counted one; a pure reservation is harmless,
+ *     so is an article counted later (L5); the same rule for an «Anfangsbestand» that stands (I20b, L6–L8).
  *
  * Run: php tests/module-article-stock.php   (group `sales`; through `php tests/run.php`)
  * O needs nothing but PHP. J and R need vendor/ with Doctrine, a reachable MariaDB and the
@@ -1004,6 +1007,15 @@ $iE = caught(fn() => $iSvc->open(new \DateTimeImmutable('-2 days')), $iInvalid);
 check('I20a a count time BEFORE «Lager in Betrieb nehmen» is refused on «Zählzeitpunkt» (owner 2026-12-19); nothing is opened',
     array_keys($iE?->errors ?? []) === ['count_time'] && str_starts_with($iE->errors['count_time'], 'Der Zählzeitpunkt muss nach dem Schritt «Lager in Betrieb nehmen» liegen (') && $iRepo->findOpen() === null, json_encode($iE?->errors, JSON_UNESCAPED_UNICODE));
 $db->executeStatement("DELETE FROM stock_movement WHERE source_type = 'golive'");
+// U booked two opening balances that stand (+5, −1.5), now: the same rule (L6 and on: each rule apart).
+$iE = caught(fn() => $iSvc->open(new \DateTimeImmutable('-2 days')), $iInvalid);
+foreach ($db->fetchFirstColumn("SELECT d.id FROM stock_document d LEFT JOIN stock_document c ON c.reverses_id = d.id WHERE d.kind = 'opening' AND c.id IS NULL") as $iDoc) {
+    $uBook->reverse((int) $iDoc, 'Harness', 'harness');
+}
+$iFree = $iSvc->open(new \DateTimeImmutable('-2 days'));
+check('I20b a count time BEFORE an «Anfangsbestand» is refused as well, with a sentence of the same form; every one reversed, it opens',
+    preg_match('/^Der Zählzeitpunkt muss nach dem gebuchten Anfangsbestand liegen \(\d\d\.\d\d\.\d{4} \d\d:\d\d\)\.$/', $iE?->errors['count_time'] ?? '') === 1
+    && $iSvc->discard((int) $iFree->getId(), $iFree->getVersion())->isDiscarded(), json_encode($iE?->errors, JSON_UNESCAPED_UNICODE));
 
 // The size question (stage 5): all 2 000 articles in one stocktake over the 500 000 rows of V.
 $iBudget = 3000;   // ms for a window, a save of one page, a print
@@ -1230,6 +1242,98 @@ check('C10 closed: the changed figure is the one movement, both are replaced by 
     $cBooked($cAll) === [['U', '-1.000']] && $iFind($cWine)->getReplacedById() === $cAll && $iFind($cCheese)->getReplacedById() === $cAll
     && $iQ::named([$iFind($cWine), $iFind($cCheese), $iFind($cAll)]) === "Inventur {$cWine}, {$cCheese} und {$cAll}" && $iQ::named([$iFind($cAll)]) === "Inventur {$cAll}", json_encode($cBooked($cAll)));
 
+// The rest of the old list: what was NOT counted must not drop out because the article changed since.
+$cOld  = new \DateTimeImmutable('2026-11-30 21:00');
+$cId6  = (int) $iSvc->open($cOld, $cA)->getId();
+$iSvc->enter($cId6, $iFind($cId6)->getVersion(), [$cVar['P'] => '6']);
+$iSvc->book($cId6, $iFind($cId6)->getVersion());
+$cWas  = array_keys($iRows($iSheet($cId6)));
+$cProductOf = static function (string $key) use (&$cVar, $db): int { return (int) $db->fetchOne('SELECT product_id FROM article_variant WHERE id = ?', [$cVar[$key]]); };
+$db->executeStatement('UPDATE article_product SET stock_relevant = 0 WHERE id = ?', [$cProductOf('R')]);
+$db->executeStatement('UPDATE article_product SET product_group_id = ? WHERE id = ?', [$cB, $cProductOf('Q')]);
+$db->executeStatement('UPDATE article_product SET active = 0 WHERE id = ?', [$cProductOf('N')]);   // and its stock was 0
+$cNone = $iRows($iRead->preview($cGroupOf($cA), $cOld->modify('+1 minute')));   // corrects nothing: the master data of today decide
+$cPrev = $iRows($iRead->preview($cGroupOf($cA), $cOld));
+$cId7  = (int) $iSvc->open($cOld, $cA)->getId();
+$cNow  = $iRows($iSheet($cId7));
+check('C11 an article NOT counted on the corrected list stays on the correction\'s — «Führt Bestand» switched off since (R), moved to another group (Q), deactivated without stock (N): the same articles as before, uncounted, with their Soll; one that corrects nothing does not list them',
+    $cWas === ['C-N', 'C-P', 'C-Q', 'C-R', 'C-T'] && array_keys($cNow) === $cWas && array_keys($cPrev) === $cWas && array_keys($cNone) === ['C-P', 'C-T']
+    && $cNow['C-N'] === [0, null, null] && $cNow['C-Q'][1] === null && $cNow['C-R'] === [7000, null, null] && $cNow['C-P'] === [6000, 6000, 0], json_encode([$cWas, $cNow, $cNone]));
+$iSvc->enter($cId7, $iFind($cId7)->getVersion(), [$cVar['R'] => '5']);
+$iSvc->book($cId7, $iFind($cId7)->getVersion());
+$cId8 = (int) $iSvc->open($cOld, $cKorb)->getId();
+check('C12 … it can be counted there, closing books it and freezes all of them; the next correction over a wider scope takes them from THAT list',
+    $cBooked($cId7) === [['R', '-2.000']] && array_keys($iRows($iSheet($cId7))) === $cWas && $iFind($cId6)->getReplacedById() === $cId7
+    && array_keys($iRows($iSheet($cId8))) === [...$cWas, 'C-U'] && $iRows($iSheet($cId8))['C-R'] === [5000, 5000, 0] && $iSvc->discard($cId8, $iFind($cId8)->getVersion())->isDiscarded(),
+    json_encode([$cBooked($cId7), $iRows($iSheet($cId8))]));
+
+// The cost prices: those frozen on the replaced list, not today's (owner 2026-12-19). Preis › Preis A (E, F without a price, G), Preis B (H).
+$pRoot = $iNew('Preis');
+$pA    = $iNew('Preis A', $pRoot);
+$pB    = $iNew('Preis B', $pRoot);
+foreach (['E' => [$pA, '5.00', '10'], 'F' => [$pA, '', '4'], 'G' => [$pA, '7.50', '3'], 'H' => [$pB, '1.15', '2.345']] as $cKey => [$cGroup, $cCost, $cQty]) {
+    $cVar[$cKey] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('C-' . $cKey, 'Preis ' . $cKey, $cGroup, $cCost))->getId()]);
+    $cMove($cKey, $cQty, '2026-11-02 08:00:00');
+}
+$pCost  = static function (array $prices) use (&$cVar, $db): void {
+    foreach ($prices as $key => $price) {
+        $db->executeStatement('UPDATE article_variant SET cost_price = ? WHERE id = ?', [$price, $cVar[$key]]);
+    }
+};
+$pRows  = static fn($sheet): array => array_column(array_map(static fn($r): array => [$r->number, $r->costPrice?->toDecimal()], $sheet->rows), 1, 0);
+$pClose = static function (int $group, array $typed) use ($iSvc, $iFind): int {
+    $id = (int) $iSvc->open(new \DateTimeImmutable('2026-11-30 22:00'), $group)->getId();
+    $iSvc->enter($id, $iFind($id)->getVersion(), $typed);
+    $iSvc->book($id, $iFind($id)->getVersion());
+
+    return $id;
+};
+$pId1 = $pClose($pA, [$cVar['E'] => '9']);
+$pId2 = $pClose($pB, [$cVar['H'] => '2.345']);
+$pOld = [$iSheet($pId1), $iSheet($pId2)];
+$pCost(['E' => '6.00', 'G' => '8.00', 'H' => '99.00']);
+$db->executeStatement('UPDATE article_product SET stock_relevant = 0 WHERE id = ?', [$cProductOf('G')]);
+$pId3 = (int) $iSvc->open(new \DateTimeImmutable('2026-11-30 22:00'), $pA)->getId();
+$pAt  = $iSheet($pId3);
+$iSvc->book($pId3, $iFind($pId3)->getVersion());
+check('C13 a correction values with the prices FROZEN on the replaced list, not today\'s — also an article that keeps no stock any more (G): closed unchanged, its total is the old total to the Rappen, while open and afterwards',
+    $pRows($pAt) === ['C-E' => '5.00', 'C-F' => null, 'C-G' => '7.50'] && $pOld[0]->value->toDecimal() === '67.50' && $pAt->value->equals($pOld[0]->value) && $iSheet($pId3)->value->equals($pOld[0]->value)
+    && $pRows($iSheet($pId3)) === $pRows($pAt) && $iOwn($pId3) === [], json_encode([$pRows($pAt), $pOld[0]->value->toDecimal(), $pAt->value->toDecimal()]));
+
+$pCost(['F' => '9.00']);   // a missing price filled in later
+$cVar['J'] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('C-J', 'Preis J', $pA, '3.00'))->getId()]);
+$pId4 = (int) $iSvc->open(new \DateTimeImmutable('2026-11-30 22:00'), $pRoot)->getId();
+$pAt  = $iSheet($pId4);
+$pCost(['E' => '50.00', 'G' => '60.00', 'H' => '70.00']);   // more prices change while it is open
+[$pWin] = $iGo('edit', ['id' => (string) $pId4]);
+$pOpen  = $iSheet($pId4);
+$pPrint = $iBytes($iPdf::valuedList($iFind($pId4), $pOpen, 'Harness AG', '19.12.2026 10:00'));
+$iSvc->enter($pId4, $iFind($pId4)->getVersion(), [$cVar['E'] => '8']);
+$iSvc->book($pId4, $iFind($pId4)->getVersion());
+$pDone  = $iSheet($pId4);
+$pAfter = $iBytes($iPdf::valuedList($iFind($pId4), $pDone, 'Harness AG', '19.12.2026 10:00'));
+check('C14 over the wider scope, replacing TWO lists: each article keeps the price of its list; one that had none there (F) and one on neither list (J) take the article\'s; prices changed while it is open change nothing — window, both valued prints, the closed list',
+    $pRows($pAt) === ['C-E' => '5.00', 'C-F' => '9.00', 'C-G' => '7.50', 'C-H' => '1.15', 'C-J' => '3.00'] && $pRows($pOpen) === $pRows($pAt) && $pRows($pDone) === $pRows($pAt)
+    && $pAt->value->toDecimal() === '106.20' && $pOpen->value->equals($pAt->value) && $pDone->value->toDecimal() === '101.20'
+    && array_filter([$pWin, $pPrint, $pAfter], static fn(string $out): bool => !str_contains($out, '7.50') || str_contains($out, '50.00') || str_contains($out, '60.00')) === []
+    && str_contains($pWin, '106.20') && str_contains($pPrint, '106.20') && str_contains($pAfter, '101.20'), json_encode([$pRows($pDone), $pAt->value->toDecimal(), $pDone->value->toDecimal()]));
+check('C15 the replaced lists themselves are unchanged, in quantities, prices and totals; they only say by what they are replaced',
+    $iSheet($pId1) == $pOld[0] && $iSheet($pId2) == $pOld[1] && $iFind($pId1)->getReplacedById() === $pId4 && $iFind($pId2)->getReplacedById() === $pId4);
+
+// The same article on two lists that stand side by side: it moved to the other group between them.
+$pTwo  = new \DateTimeImmutable('2026-11-30 23:00');
+$pId5  = (int) $iSvc->open($pTwo, $pA)->getId();
+$iSvc->book($pId5, $iFind($pId5)->getVersion());   // E 50.00, F 9.00
+$pCost(['E' => '51.00', 'F' => null]);
+$db->executeStatement('UPDATE article_product SET product_group_id = ? WHERE id IN (?, ?)', [$pB, $cProductOf('E'), $cProductOf('F')]);
+$pId6  = (int) $iSvc->open($pTwo, $pB)->getId();
+$iSvc->book($pId6, $iFind($pId6)->getVersion());   // E 51.00, F none
+$pCost(['E' => '52.00', 'F' => '10.00']);
+$pBoth = $iSvc->open($pTwo, $pRoot);
+$pAt   = $pRows($iSheet((int) $pBoth->getId()));
+check('C16 on several replaced lists the newest price wins (E), one without a price there does not displace an older one (F) — as with the quantities',
+    $iFind($pId5)->getReplacedById() === null && $pAt['C-E'] === '51.00' && $pAt['C-F'] === '9.00' && $iSvc->discard((int) $pBoth->getId(), $pBoth->getVersion())->isDiscarded(), json_encode($pAt));
+
 // ── L. the count time and «Lager in Betrieb nehmen» (owner 2026-12-19) ────
 
 echo "L. No count time before the go-live step — opening: any article of the scope, closing: the counted ones\n";
@@ -1274,6 +1378,48 @@ $iSvc->enter($lId3, $iFind($lId3)->getVersion(), [$lVar['X'] => '5']);
 check('L4 a pure reservation does no harm (its group opens for the earlier moment); a minute after the step everything goes: X counted 5 against −2, one movement, 5 today',
     $iFind($lId2)->isDiscarded() && $iSvc->book($lId3, $iFind($lId3)->getVersion())->isBooked() && array_column($iOwn($lId3), 'quantity_delta') === ['7.000']
     && (string) $db->fetchOne('SELECT SUM(quantity_delta) FROM stock_movement WHERE variant_id = ?', [$lVar['X']]) === '5.000', json_encode($iOwn($lId3)));
+$lId4 = (int) $iSvc->open($lAt, $lRoot)->getId();   // X was counted at a LATER moment (L4) — refused before that (L3)
+$lE   = caught(fn() => $iSvc->enter($lId4, $iFind($lId4)->getVersion(), [$lVar['X'] => '5']), $iInvalid);
+$iSvc->enter($lId4, $iFind($lId4)->getVersion(), [$lVar['X'] => '0', $lVar['Y'] => '3']);
+check('L5 an article a later stocktake counted no longer stands in the way of the earlier moment: it takes no difference there, so nothing is deducted twice — only Y is booked, X keeps its 5',
+    str_starts_with($lE?->errors[$lVar['X']] ?? '', "Schon gezählt in Inventur {$lId3} ") && $iSvc->book($lId4, $iFind($lId4)->getVersion())->isBooked()
+    && array_map(static fn(array $r): array => [(int) $r['variant_id'], $r['quantity_delta']], $iOwn($lId4)) === [[$lVar['Y'], '3.000']]
+    && (string) $db->fetchOne('SELECT SUM(quantity_delta) FROM stock_movement WHERE variant_id = ?', [$lVar['X']]) === '5.000', json_encode([$lE?->errors, $iOwn($lId4)], JSON_UNESCAPED_UNICODE));
+
+// An «Anfangsbestand» (StockBook, booked now) after the count time: counted AND added — twice.
+$lThree = $iNew('Anfang');
+foreach (['Z', 'W'] as $lKey) {
+    $lVar[$lKey] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('L-' . $lKey, 'Anfang ' . $lKey, $lThree))->getId()]);
+}
+$lEarly = new \DateTimeImmutable(date('Y-m-d H:i', strtotime('-1 hour')));
+$lId5   = (int) $iSvc->open($lEarly, $lThree)->getId();
+$iSvc->enter($lId5, $iFind($lId5)->getVersion(), [$lVar['W'] => '2']);
+$lDoc   = $uBook->record($uDraft('opening', [[$lVar['Z'], 100000]], 'Anfangsbestand'));
+$lSays  = 'Der Zählzeitpunkt muss nach dem gebuchten Anfangsbestand liegen (' . $lDoc->getCreatedAt()->format('d.m.Y H:i') . ').';
+$lFree  = $iSvc->closingBlocked($iFind($lId5), $iSheet($lId5));
+$iSvc->enter($lId5, $iFind($lId5)->getVersion(), [$lVar['Z'] => '100']);
+[$lAsk] = $iGo('confirmClose', ['id' => (string) $lId5]);
+$lE     = caught(fn() => $iSvc->book($lId5, $iFind($lId5)->getVersion()), $iRefused);
+check('L6 an «Anfangsbestand» booked after the count time: closing is refused once that article is COUNTED (the other one alone does not mind) — the sentence of the same form in the question, no button, nothing booked',
+    $lFree === null && $lE?->getMessage() === $lSays && str_contains($lAsk, $lSays) && !str_contains($lAsk, '>Abschliessen</button>') && $iOwn($lId5) === [], json_encode([$lFree, $lE?->getMessage()], JSON_UNESCAPED_UNICODE));
+$lCounter = $uBook->reverse((int) $lDoc->getId(), 'zuerst gezählt', 'harness');
+$lOnce    = $iSvc->closingBlocked($iFind($lId5), $iSheet($lId5));
+$lAgain   = $uBook->reverse((int) $lCounter->getId(), 'doch nicht', 'harness');
+$lTwice   = $iSvc->closingBlocked($iFind($lId5), $iSheet($lId5));
+$uBook->reverse((int) $lAgain->getId(), 'zuerst gezählt', 'harness');
+check('L7 reversed it does no harm, its reversal reversed it counts again, and so on; then the stocktake closes and the stock is the 100 counted, not 200',
+    $lOnce === null && $lTwice === $lSays && $iSvc->book($lId5, $iFind($lId5)->getVersion())->isBooked()
+    && (string) $db->fetchOne('SELECT SUM(quantity_delta) FROM stock_movement WHERE variant_id = ?', [$lVar['Z']]) === '100.000', json_encode([$lOnce, $lTwice], JSON_UNESCAPED_UNICODE));
+$lFour = $iNew('Anfang 2');
+$lVar['O'] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('L-O', 'Anfang O', $lFour))->getId()]);
+$uBook->record($uDraft('receipt', [[$lVar['O'], 1000]]));
+$lId6  = (int) $iSvc->open($lEarly, $lFour)->getId();   // a goods receipt after the count time is a real inflow: harmless
+$lDrop($lId6);
+$lDoc  = $uBook->record($uDraft('opening', [[$lVar['O'], -1500]], 'Übernahmedifferenz'));
+$lSays = 'Der Zählzeitpunkt muss nach dem gebuchten Anfangsbestand liegen (' . $lDoc->getCreatedAt()->format('d.m.Y H:i') . ').';
+check('L8 opening a stocktake for a moment before it is refused on «Zählzeitpunkt», either sign (an import\'s «Übernahmedifferenz»); a goods receipt after the count time does not matter, nor does the opening balance of another group',
+    $iFind($lId6)->isDiscarded() && $lOpen($lEarly, $lFour) === ['count_time' => $lSays] && ($lId7 = (int) $iSvc->open($lEarly, $lThree)->getId()) > 0 && $lDrop($lId7)->isDiscarded(),
+    json_encode($lOpen($lEarly, $lFour), JSON_UNESCAPED_UNICODE));
 
 printf("  …  slowest of the driven requests: %s %.0f ms, after a cold start of Doctrine of %.0f ms on average\n", $GLOBALS['iSlowest'][1], $GLOBALS['iSlowest'][0], array_sum($GLOBALS['iCold']) / count($GLOBALS['iCold']));
 

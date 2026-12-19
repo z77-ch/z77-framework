@@ -176,6 +176,60 @@ class StockMovementRepository extends DoctrineRepository
     }
 
     /**
+     * The variants an «Anfangsbestand» was booked for after $moment — with the latest one. One that was
+     * reversed does not count: document and counter document add up to nothing. Usually none.
+     *
+     * @return array<int, \DateTimeImmutable> variant id → effective_at
+     */
+    public function openedAfter(\DateTimeImmutable $moment): array
+    {
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT variant_id, source_ref, effective_at FROM stock_movement WHERE effective_at > ? AND kind = ? ORDER BY effective_at',
+            [$moment->format('Y-m-d H:i:s'), StockKind::OPENING]
+        );
+        if ($rows === []) {
+            return [];
+        }
+        $stands = $this->standing(array_map(static fn(array $r): int => (int) $r['source_ref'], $rows));
+        $opened = [];
+        foreach ($rows as $row) {
+            if ($stands[(int) $row['source_ref']]) {
+                $opened[(int) $row['variant_id']] = new \DateTimeImmutable((string) $row['effective_at']);
+            }
+        }
+
+        return $opened;
+    }
+
+    /**
+     * Whether each manual document still stands. A reversed one does not; it does again when its
+     * counter document was reversed in turn, and so on along the chain.
+     *
+     * @param list<int> $documentIds
+     * @return array<int, bool> document id → stands
+     */
+    private function standing(array $documentIds): array
+    {
+        $stands = array_fill_keys($documentIds, true);
+        $ends   = array_combine($documentIds, $documentIds);   // last document of a chain → the one asked for
+        while ($ends !== []) {
+            $next = [];
+            foreach ($this->connection()->fetchAllKeyValue(
+                'SELECT id, reverses_id FROM stock_document WHERE reverses_id IN (?)',
+                [array_keys($ends)],
+                [ArrayParameterType::INTEGER]
+            ) as $counterId => $reversedId) {
+                $asked            = $ends[(int) $reversedId];
+                $stands[$asked]   = !$stands[$asked];
+                $next[$counterId] = $asked;
+            }
+            $ends = $next;
+        }
+
+        return $stands;
+    }
+
+    /**
      * One page of Lager › Bestand: the variants of the articles that keep stock, with their
      * figures and cost price, in the asked order. Sorted or filtered by a figure, the page joins
      * the sums of the WHOLE journal (grouped by variant); otherwise it reads the page first and

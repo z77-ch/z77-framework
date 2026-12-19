@@ -26,7 +26,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *   - closing FREEZES the list ({@see StocktakeLine::freeze()}), counted or not; nothing reopens it.
  *     A correction is a new stocktake with the SAME count time: the differences of the first are part
  *     of its expected quantity, and the first is marked «ersetzt durch Inventur n». It must cover at
- *     least what the first covered, so a closed list is valid as a whole or replaced as a whole. It
+ *     least what the first covered, so a closed list is valid as a whole or replaced as a whole; every
+ *     article of the first stays on its list ({@see StocktakeReader}). It
  *     STARTS with the quantities the first counted ({@see corrects()}, owner 2026-12-19): left as they
  *     are they give no difference, so only the wrong figure is typed;
  *   - an article a closed stocktake with a LATER count time counted already takes no difference at an
@@ -61,7 +62,7 @@ final class StocktakeService
      * @param int $groupId 0 = all stock articles, else the product group (with its sub-groups)
      * @throws StocktakeRefusedException one is open already
      * @throws InvalidStocktakeException an unknown or empty scope, one smaller than the stocktake it would correct,
-     *                                   or a count time before «Lager in Betrieb nehmen»
+     *                                   or a count time before «Lager in Betrieb nehmen» or an «Anfangsbestand»
      */
     public function open(\DateTimeImmutable $countTime, int $groupId = 0): Stocktake
     {
@@ -76,21 +77,20 @@ final class StocktakeService
         if ($groupId > 0 && $group === null) {
             throw new InvalidStocktakeException(['group' => 'Diese Warengruppe gibt es nicht mehr.']);
         }
-        $reader = new StocktakeReader($this->em);
+        $reader = $this->reader();
         foreach ($this->stocktakes()->bookedAt($countTime) as $earlier) {
-            if ($earlier->getReplacedById() === null && $this->covers($earlier, $group) && !$this->coversScope($group, $earlier)) {
+            if ($earlier->getReplacedById() === null && $reader->covers($earlier, $group) && !$reader->coversScope($group, $earlier)) {
                 throw new InvalidStocktakeException(['group' => 'Inventur ' . $earlier->getId() . ' hat denselben Zählzeitpunkt und umfasst mehr (' . $earlier->scopeText()
                     . '). Eine Korrektur muss mindestens denselben Umfang haben.']);
             }
         }
         $takenOver = $this->countedIn($this->corrects($countTime, $group));
-        $broughtIn = $this->movements()->broughtInAfter($countTime);
-        $listed    = $takenOver === [] || $broughtIn !== []
-            ? self::variantIds($reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->rows) : [];
+        $booked    = $this->bookedAfter($countTime);
+        $listed    = $takenOver === [] || $booked !== [] ? self::variantIds($reader->preview($group, $countTime)->rows) : [];
         if ($takenOver === [] && $listed === []) {
             throw new InvalidStocktakeException(['group' => 'Hier gibt es keinen Artikel, der Bestand führt.']);
         }
-        $tooEarly = self::beforeGoLiveMessage($broughtIn, [...$listed, ...array_keys($takenOver)]);
+        $tooEarly = self::tooEarlyMessage($booked, [...$listed, ...array_keys($takenOver)]);
         if ($tooEarly !== null) {
             throw new InvalidStocktakeException(['count_time' => $tooEarly]);
         }
@@ -117,25 +117,16 @@ final class StocktakeService
         return $stocktake;
     }
 
-    /**
-     * The closed stocktakes one of this count time and scope (null = all) corrects: the same moment,
-     * covered by the scope, not replaced yet — oldest first. Several when it spans groups counted
-     * apart (Wein and Käse, then everything).
-     *
-     * @return list<Stocktake>
-     */
+    /** @return list<Stocktake> {@see StocktakeReader::corrects()} */
     public function corrects(\DateTimeImmutable $countTime, ?ProductGroup $group): array
     {
-        return array_values(array_filter(
-            $this->stocktakes()->bookedAt($countTime),
-            fn(Stocktake $earlier): bool => $earlier->getReplacedById() === null && $this->coversScope($group, $earlier)
-        ));
+        return $this->reader()->corrects($countTime, $group);
     }
 
-    /** @return list<Stocktake> the closed ones the OPEN one $open corrects — none when its group was deleted meanwhile */
+    /** @return list<Stocktake> {@see StocktakeReader::correctedBy()} */
     public function correctedBy(Stocktake $open): array
     {
-        return $this->scopeIsGone($open) ? [] : $this->corrects($open->getCountTime(), $open->getScopeGroup());
+        return $this->reader()->correctedBy($open);
     }
 
     /**
@@ -149,7 +140,7 @@ final class StocktakeService
     public function enter(int $stocktakeId, int $version, array $typed): Stocktake
     {
         return $this->locked($stocktakeId, $version, function (Stocktake $stocktake) use ($typed): void {
-            $rows   = (new StocktakeReader($this->em))->sheet($stocktake)->byVariant();
+            $rows   = $this->reader()->sheet($stocktake)->byVariant();
             $later  = $this->stocktakes()->countedLater($stocktake->getCountTime());
             $kept   = $later !== [] ? $this->takenOver($stocktake) : [];
             $errors = $counted = [];
@@ -196,7 +187,7 @@ final class StocktakeService
 
     /**
      * Why the open $stocktake cannot be closed now, whatever was counted: its count time is ahead, or
-     * lies before «Lager in Betrieb nehmen» for a COUNTED article. Null = it can.
+     * lies before «Lager in Betrieb nehmen» or an «Anfangsbestand» for a COUNTED article. Null = it can.
      */
     public function closingBlocked(Stocktake $stocktake, StocktakeSheet $sheet): ?string
     {
@@ -204,8 +195,8 @@ final class StocktakeService
             return self::aheadMessage($stocktake);
         }
 
-        return self::beforeGoLiveMessage(
-            $this->movements()->broughtInAfter($stocktake->getCountTime()),
+        return self::tooEarlyMessage(
+            $this->bookedAfter($stocktake->getCountTime()),
             self::variantIds(array_values(array_filter($sheet->rows, static fn(StocktakeRow $r): bool => $r->counted !== null)))
         );
     }
@@ -221,7 +212,7 @@ final class StocktakeService
     {
         return $this->locked($stocktakeId, $version, function (Stocktake $stocktake): void {
             $now     = new \DateTimeImmutable();
-            $sheet   = (new StocktakeReader($this->em))->sheet($stocktake);
+            $sheet   = $this->reader()->sheet($stocktake);
             $blocked = $this->closingBlocked($stocktake, $sheet);
             if ($blocked !== null) {
                 throw new StocktakeRefusedException($blocked);
@@ -245,7 +236,7 @@ final class StocktakeService
             (new MovementWriter($this->em))->forStocktake((int) $stocktake->getId(), $stocktake->getCountTime(), $this->actor, $deltas, $now);
 
             foreach ($this->stocktakes()->bookedAt($stocktake->getCountTime()) as $earlier) {
-                if (!$this->scopeIsGone($stocktake) && $this->coversScope($stocktake->getScopeGroup(), $earlier)) {
+                if (!$this->reader()->scopeIsGone($stocktake) && $this->reader()->coversScope($stocktake->getScopeGroup(), $earlier)) {
                     $earlier->replaceBy((int) $stocktake->getId());   // always the newest correction
                 }
             }
@@ -257,7 +248,7 @@ final class StocktakeService
     public function discard(int $stocktakeId, int $version): Stocktake
     {
         return $this->locked($stocktakeId, $version, function (Stocktake $stocktake): void {
-            $this->freeze($stocktake, (new StocktakeReader($this->em))->sheet($stocktake));
+            $this->freeze($stocktake, $this->reader()->sheet($stocktake));
             $stocktake->settle(Stocktake::STATE_DISCARDED, $this->actor, new \DateTimeImmutable());
         });
     }
@@ -304,32 +295,6 @@ final class StocktakeService
         return 'Schon gezählt in Inventur ' . $later['id'] . ' per ' . $later['count_time']->format('d.m.Y H:i') . ' — eine Differenz vorher würde den Bestand doppelt ändern.';
     }
 
-    /** Whether the closed stocktake $earlier covers the scope of $group (null = all). */
-    private function covers(Stocktake $earlier, ?ProductGroup $group): bool
-    {
-        if ($earlier->coversAll()) {
-            return true;
-        }
-
-        return $group !== null && $earlier->getScopeGroup() !== null && $this->within($group, $earlier->getScopeGroup());
-    }
-
-    /** Whether the scope of $group (null = all) covers everything $earlier covered. */
-    private function coversScope(?ProductGroup $group, Stocktake $earlier): bool
-    {
-        if ($group === null) {
-            return true;
-        }
-
-        return !$earlier->coversAll() && $earlier->getScopeGroup() !== null && $this->within($earlier->getScopeGroup(), $group);
-    }
-
-    /** Whether the group it was opened for was deleted since — no group would otherwise read as «all». */
-    private function scopeIsGone(Stocktake $stocktake): bool
-    {
-        return !$stocktake->coversAll() && $stocktake->getScopeGroup() === null;
-    }
-
     /**
      * What closed stocktakes of $open's moment counted, whatever their scope: an untouched quantity
      * must pass also when the group was deleted or moved since the opening.
@@ -356,31 +321,55 @@ final class StocktakeService
     }
 
     /**
-     * «Lager in Betrieb nehmen» books delivered orders with the moment of the run. Counted before it,
-     * their goods are missing on the shelf already AND deducted afterwards — twice (owner 2026-12-19).
+     * What was booked AFTER $countTime although it says something about the stock from before — counted
+     * for an earlier moment, it would take effect twice:
      *
-     * @param array<int, \DateTimeImmutable> $broughtIn {@see StockMovementRepository::broughtInAfter()}
-     * @param list<int> $variantIds the articles it concerns
+     *   - «Lager in Betrieb nehmen» (owner 2026-12-19) books delivered orders with the moment of the run: their goods are
+     *     missing on the shelf already and would be deducted afterwards;
+     *   - an «Anfangsbestand» adds what lies there: the count has that on the shelf already.
+     *
+     * An article a later stocktake counted is left out: {@see book()} books no difference for it here, so
+     * nothing can take effect twice. That is how far the rule can be narrowed (ARTICLE-STOCKTAKE-003).
+     *
+     * @return array<string, array<int, \DateTimeImmutable>> what (in the dative) → variant id → the latest moment
      */
-    private static function beforeGoLiveMessage(array $broughtIn, array $variantIds): ?string
+    private function bookedAfter(\DateTimeImmutable $countTime): array
     {
-        $moments = array_intersect_key($broughtIn, array_flip($variantIds));
+        $booked = array_filter([
+            'dem Schritt «Lager in Betrieb nehmen»' => $this->movements()->broughtInAfter($countTime),
+            'dem gebuchten Anfangsbestand'          => $this->movements()->openedAfter($countTime),
+        ]);
+        if ($booked === []) {
+            return [];
+        }
+        $later = $this->stocktakes()->countedLater($countTime);
 
-        return $moments === [] ? null : 'Der Zählzeitpunkt muss nach dem Schritt «Lager in Betrieb nehmen» liegen (' . max($moments)->format('d.m.Y H:i') . ').';
+        return array_filter(array_map(static fn(array $moments): array => array_diff_key($moments, $later), $booked));
+    }
+
+    /**
+     * The sentence for the LATEST of these bookings that concerns one of $variantIds; null = none does.
+     *
+     * @param array<string, array<int, \DateTimeImmutable>> $booked {@see bookedAfter()}
+     * @param list<int> $variantIds
+     */
+    private static function tooEarlyMessage(array $booked, array $variantIds): ?string
+    {
+        $latest = $what = null;
+        foreach ($booked as $name => $moments) {
+            $moments = array_intersect_key($moments, array_flip($variantIds));
+            if ($moments !== [] && ($latest === null || max($moments) > $latest)) {
+                [$latest, $what] = [max($moments), $name];
+            }
+        }
+
+        return $latest === null ? null : "Der Zählzeitpunkt muss nach {$what} liegen (" . $latest->format('d.m.Y H:i') . ').';
     }
 
     /** @param list<StocktakeRow> $rows @return list<int> */
     private static function variantIds(array $rows): array
     {
         return array_map(static fn(StocktakeRow $r): int => $r->variantId, $rows);
-    }
-
-    private function within(ProductGroup $group, ProductGroup $root): bool
-    {
-        /** @var ProductGroupRepository $groups */
-        $groups = $this->em->getRepository(ProductGroup::class);
-
-        return $groups->tree()->isWithin((int) $group->getId(), (int) $root->getId());
     }
 
     // ── the unit of work ─────────────────────────────────────────────────
@@ -428,6 +417,11 @@ final class StocktakeService
         $this->em->flush();
 
         return $lines;
+    }
+
+    private function reader(): StocktakeReader
+    {
+        return new StocktakeReader($this->em);
     }
 
     private function variant(int $variantId): Variant

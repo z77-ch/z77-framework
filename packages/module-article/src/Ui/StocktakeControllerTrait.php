@@ -191,7 +191,7 @@ trait StocktakeControllerTrait
             $group    = $tree->find($group) !== null ? $group : 0;
             $time     = self::stocktakeTime($typed) ?? $now;
             $corrects = $this->stocktakeService()->corrects($time, $group > 0 ? $tree->find($group) : null);
-            $findings = StocktakeOpenWork::of((new StocktakeReader($this->em()))->preview($group > 0 ? $tree->subtreeIds($group) : null, $time), $time);
+            $findings = StocktakeOpenWork::of((new StocktakeReader($this->em()))->preview($group > 0 ? $tree->find($group) : null, $time), $time);
         }
 
         return $this->stocktakePage('add', [
