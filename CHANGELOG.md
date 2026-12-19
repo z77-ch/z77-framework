@@ -87,6 +87,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 - **kernel/shared — PDF tables: a ruled row at the very bottom of a page no longer splits over two pages.** A total whose line just did
   not fit printed its first cell on one page and the rest on the next.
+- **kernel/shared — PDF tables: all cells of a row stand on one line.** Beside a column that may wrap, figures and codes stood about
+  0.35 mm higher than the text; they move down by that much on every newly rendered invoice, order PDF, delivery note, dunning notice,
+  Faktura-Journal, ledger and VAT print. Row heights and page breaks stay; issued invoices already archived are not touched.
 
 ## [2.9.0] — 2026-12-18
 
