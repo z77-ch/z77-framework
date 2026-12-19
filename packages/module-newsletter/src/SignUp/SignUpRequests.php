@@ -25,9 +25,12 @@ use Z77\Shared\Mail\Message;
  *     the same path and end the same way;
  *   - {@see resolve()} — the request a confirmation link names (the confirmation pages);
  *   - {@see confirm()} — the person's click on that page (stage 4): records it, then runs the hand-over;
- *   - {@see resend()} — the operator queues the mail once more (owner Q6), counted against the cap.
+ *   - {@see resend()} — the operator queues the mail once more (owner Q6), counted against the cap;
+ *   - {@see release()} — the operator confirms a request whose click is missing, with a typed origin (stage 5);
+ *   - {@see repeat()} / {@see discard()} — what he can do with a request whose hand-over failed (stage 5).
  *
- * Stage 5 adds the release, the repeat and the discard: a claim of its own, then the same {@see handOver()}.
+ * Click, release and repeat each claim the row, then run the same {@see handOver()}. WHO may do the operator's
+ * steps is the config's role per controller action (plan S11), checked before they are called.
  *
  * The mail goes through the outbox (decision 6, owner Q10) with the actor `signup` and the source
  * `signup:<request id>/<n>`, from the installation's default sender, without `List-Unsubscribe` (it is no
@@ -66,10 +69,15 @@ final class SignUpRequests
     private const MAIL_TEXTS = ['greeting' => 'mailGreeting', 'lead' => 'mailLead', 'button' => 'mailButton',
         'fallback' => 'mailFallback', 'validity' => 'mailValidity', 'ignore' => 'mailIgnore'];
 
-    /** Why the operator's resend queued no mail — by the mail note it would have left (German, for the operator). */
+    private const GONE             = 'Diese Anmeldung gibt es nicht mehr.';
+    private const CONFIRMED_BEFORE = 'Diese Anmeldung ist schon bestätigt.';
+
+    /**
+     * Why the operator's resend queued no mail — by the mail note it would have left (German, for the operator).
+     * The cap's sentence names the time: {@see resendSentence()}.
+     */
     private const RESEND_REFUSALS = [
         SignUpRequestRow::MAIL_NOTE_UNDELIVERABLE => 'Keine Mail gesendet: Die Adresse ist als unzustellbar gesperrt.',
-        SignUpRequestRow::MAIL_NOTE_CAP           => 'Keine Mail gesendet: An diese Adresse sind in der letzten Zeit schon so viele Bestätigungs-Mails gegangen, wie erlaubt sind. Bitte später nochmals versuchen.',
         SignUpRequestRow::MAIL_NOTE_DOOR          => 'Keine Mail gesendet: Auf dieser Installation (Testbetrieb) ist keine Umleitungsadresse gesetzt (mail.redirectAllTo).',
         SignUpRequestRow::MAIL_NOTE_OUTBOX        => 'Keine Mail gesendet: Der Postausgang hat die Mail nicht angenommen.',
     ];
@@ -238,25 +246,19 @@ final class SignUpRequests
      */
     public function resend(int $id, string $actor): void
     {
-        $row = $this->requests()->fresh($id) ?? throw new SignUpRefused('Diese Anmeldung gibt es nicht mehr.');
-        $handOver = $this->handOvers->get($row->getHandOverKey())
-            ?? throw new SignUpRefused("Diese Anmeldung lässt sich nicht mehr bestätigen: «{$row->getHandOverKey()}» ist nicht mehr eingerichtet.");
+        $row      = $this->requests()->fresh($id) ?? throw new SignUpRefused(self::GONE);
+        $handOver = $this->registered($row);
         $requests = $this->requests();
         $locked   = $requests->lockAddress($row->getEmail());
         try {
             $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($id, $row, $handOver, $requests, $actor): void {
                 $now = self::now();
                 if (!$requests->claimResend($id, $now)) {
-                    $current = $requests->fresh($id);
-                    throw new SignUpRefused(match (true) {
-                        $current === null                                       => 'Diese Anmeldung gibt es nicht mehr.',
-                        $current->getState() !== SignUpRequestRow::STATE_PENDING => 'Diese Anmeldung ist schon bestätigt — eine Bestätigungs-Mail braucht es nicht mehr.',
-                        default                                                 => 'Der Link dieser Anmeldung ist abgelaufen — eine neue Mail würde denselben, abgelaufenen Link enthalten.',
-                    });
+                    throw new SignUpRefused(self::notOpenSentence($requests->fresh($id)));
                 }
                 $note = $this->refusalNote($row, $handOver, $now) ?? $this->queueMail($row, $handOver, $now, $actor);
                 if ($note !== '') {
-                    throw new SignUpRefused(self::RESEND_REFUSALS[$note]);
+                    throw new SignUpRefused($this->resendSentence($row, $handOver, $note, $now));
                 }
             });
         } finally {
@@ -267,9 +269,172 @@ final class SignUpRequests
     }
 
     /**
+     * Why {@see resend()} would refuse this request now — the window says it before it asks (board 4e). The
+     * step checks again; what only the outbox can tell is known then.
+     *
+     * @return string|null the sentence; null = a mail may go
+     */
+    public function resendRefusal(SignUpRequestRow $row): ?string
+    {
+        $now = self::now();
+        if ($row->getState() !== SignUpRequestRow::STATE_PENDING || $row->getExpiresAt() <= $now) {
+            return self::notOpenSentence($row);
+        }
+        $handOver = $this->handOverOf($row);
+        if ($handOver === null) {
+            return self::unregisteredSentence($row);
+        }
+        $note = $this->refusalNote($row, $handOver, $now);
+
+        return $note === null ? null : $this->resendSentence($row, $handOver, $note, $now);
+    }
+
+    /**
+     * «Freigeben …» (owner Q6 b, decision 12): the operator confirms a request whose click is missing — also one
+     * whose link has expired (decision 8) — where the hand-over allows it, with the origin he typed. Like the
+     * click: the release is committed on its own, then {@see handOver()} runs and tells the hand-over that the
+     * OPERATOR confirmed. The hand-over may refuse (a recorded «no», an undeliverable address); the request then
+     * ends `handed_over` with `refused` and the reason, as every refusal does (decision 18).
+     *
+     * MUST NOT be called inside an open unit of work.
+     *
+     * @param string $origin where the release comes from («Telefon vom 18.12.») — mandatory
+     * @param string $actor  the signed-in operator
+     * @return SignUpRequestRow the request as the hand-over left it: done, refused or failed
+     * @throws SignUpRefused nothing written: gone, confirmed before, no release for this hand-over, no origin
+     */
+    public function release(int $id, string $origin, string $actor): SignUpRequestRow
+    {
+        $row     = $this->requests()->fresh($id) ?? throw new SignUpRefused(self::GONE);
+        $refusal = $this->releaseRefusal($row);
+        if ($refusal !== null) {
+            throw new SignUpRefused($refusal);
+        }
+        $origin = trim(mb_scrub($origin, 'UTF-8'));
+        if ($origin === '') {
+            throw new SignUpRefused('Bitte angeben, woher die Freigabe kommt.', SignUpRefused::FIELD_ORIGIN);
+        }
+        if (mb_strlen($origin) > SignUpRequestRow::ORIGIN_LENGTH) {
+            throw new SignUpRefused('Bitte kürzer fassen: höchstens ' . SignUpRequestRow::ORIGIN_LENGTH . ' Zeichen.', SignUpRefused::FIELD_ORIGIN);
+        }
+        if (!$this->requests()->claimRelease($id, $origin, mb_substr($actor, 0, SignUpRequestRow::ACTOR_LENGTH), self::now())) {
+            throw new SignUpRefused($this->requests()->fresh($id) === null ? self::GONE : self::CONFIRMED_BEFORE);
+        }
+
+        return $this->outcome($id);
+    }
+
+    /** Why this request cannot be released — null = it can ({@see release()} checks the same, then the origin). */
+    public function releaseRefusal(SignUpRequestRow $row): ?string
+    {
+        if ($row->getState() !== SignUpRequestRow::STATE_PENDING) {
+            return self::CONFIRMED_BEFORE;
+        }
+        $handOver = $this->handOverOf($row);
+        if ($handOver === null) {
+            return self::unregisteredSentence($row);
+        }
+
+        return $handOver->allowsRelease() ? null : 'Eine Anmeldung für «' . $handOver->title() . '» lässt sich hier nicht freigeben — nur die Person selbst kann sie bestätigen.';
+    }
+
+    /**
+     * «Nochmals versuchen …»: runs the hand-over of a request with the status {@see SignUpStatus::ERROR} once more.
+     * Who confirmed, when and from where stays what it was. MUST NOT be called inside an open unit of work.
+     *
+     * @return SignUpRequestRow the request as the hand-over left it: done, refused or failed again
+     * @throws SignUpRefused nothing written: gone, done, not confirmed, or another attempt is under way
+     */
+    public function repeat(int $id): SignUpRequestRow
+    {
+        if (!$this->requests()->claimRepeat($id, self::now())) {
+            throw new SignUpRefused($this->noErrorSentence($id));
+        }
+
+        return $this->outcome($id);
+    }
+
+    /**
+     * «Verwerfen …»: deletes a request with the status {@see SignUpStatus::ERROR} and its mail rows, in one unit
+     * of work. What a failed run of the hand-over wrote was rolled back with it.
+     *
+     * @throws SignUpRefused nothing written: gone, done, not confirmed, or another attempt is under way
+     */
+    public function discard(int $id): void
+    {
+        $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($id): void {
+            if (!$this->requests()->discard($id, self::now())) {
+                throw new SignUpRefused($this->noErrorSentence($id));
+            }
+            $this->mails()->removeOf($id);
+        });
+    }
+
+    /** Runs the hand-over of a request just claimed and reads what became of it. */
+    private function outcome(int $id): SignUpRequestRow
+    {
+        $this->handOver($id);
+
+        return $this->requests()->fresh($id) ?? throw new SignUpRefused(self::GONE);
+    }
+
+    /** @throws SignUpRefused the hand-over of the request is not registered any more */
+    private function registered(SignUpRequestRow $row): SignUpHandOver
+    {
+        return $this->handOverOf($row) ?? throw new SignUpRefused(self::unregisteredSentence($row));
+    }
+
+    private static function unregisteredSentence(SignUpRequestRow $row): string
+    {
+        return "Diese Anmeldung lässt sich nicht mehr bestätigen: «{$row->getHandOverKey()}» ist nicht mehr eingerichtet.";
+    }
+
+    /** Why no mail goes to a request that does not wait for its click. */
+    private static function notOpenSentence(?SignUpRequestRow $current): string
+    {
+        return match (true) {
+            $current === null                                        => self::GONE,
+            $current->getState() !== SignUpRequestRow::STATE_PENDING => 'Diese Anmeldung ist schon bestätigt — eine Bestätigungsmail braucht es nicht mehr.',
+            default                                                  => 'Der Link dieser Anmeldung ist abgelaufen — eine neue Mail würde denselben, abgelaufenen Link enthalten.',
+        };
+    }
+
+    /** Why a request can be neither repeated nor discarded. */
+    private function noErrorSentence(int $id): string
+    {
+        $current = $this->requests()->fresh($id);
+
+        return match ($current?->getState()) {
+            null                                => self::GONE,
+            SignUpRequestRow::STATE_HANDED_OVER => 'Diese Anmeldung ist schon erledigt.',
+            SignUpRequestRow::STATE_PENDING     => 'Diese Anmeldung ist noch nicht bestätigt.',
+            default                             => 'Diese Anmeldung wird gerade angelegt — bitte in ein paar Minuten nochmals nachsehen.',
+        };
+    }
+
+    /** The operator's sentence for a mail note; for the cap with the time from which a mail may go again (board 4e). */
+    private function resendSentence(SignUpRequestRow $row, SignUpHandOver $handOver, string $note, \DateTimeImmutable $now): string
+    {
+        $reached = $note === SignUpRequestRow::MAIL_NOTE_CAP
+            ? $this->mails()->reachedCap($row->getEmail(), $row->getHandOverKey(), $handOver->mailCap(), $now)
+            : null;
+        if ($reached === null) {
+            return self::RESEND_REFUSALS[$note] ?? self::RESEND_REFUSALS[SignUpRequestRow::MAIL_NOTE_OUTBOX];
+        }
+        $window = match (true) {
+            $reached['seconds'] === 3600     => 'in der letzten Stunde',
+            $reached['seconds'] % 3600 === 0 => 'in den letzten ' . intdiv($reached['seconds'], 3600) . ' Stunden',
+            default                          => 'in den letzten ' . (int) ceil($reached['seconds'] / 60) . ' Minuten',
+        };
+
+        return "An «{$row->getEmail()}» " . ($reached['mails'] === 1 ? "ging {$window} schon eine Bestätigungsmail" : "gingen {$window} schon {$reached['mails']} Bestätigungsmails")
+            . '. Wieder möglich ab ' . $reached['free']->format('d.m.Y H:i') . '.';
+    }
+
+    /**
      * Runs the hand-over of a request its caller has CLAIMED: `confirmed`, with `attempts` raised by that
-     * claim — the person's click today, the operator's release and repeat in stage 5. Who confirmed, the
-     * origin and the time are read from the row. Units 2 and 3 of build plan §2.1:
+     * claim — the person's click, the operator's release or repeat. Who confirmed, the origin and the time
+     * are read from the row. Units 2 and 3 of build plan §2.1:
      *
      *   2. behind the marketing records' writers' lock, taken BEFORE the transaction: what the hand-over
      *      writes, the result on the request and the emptied payload — all or nothing. The hand-over gets the

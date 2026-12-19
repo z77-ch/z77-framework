@@ -3,7 +3,9 @@
 namespace Z77\Module\Newsletter\SignUp\Repositories;
 
 use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\Query;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
+use Z77\Module\Newsletter\SignUp\SignUpStatus;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
 
 /**
@@ -15,7 +17,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  *     mail note of a new request, the resend's claim of a request that is still open;
  *   - stage 4 (the confirmation): the click ({@see claimClick()}) and the two ends of a hand-over run —
  *     {@see finish()} (the result, the payload emptied) and {@see fail()};
- *   - stage 5 adds the claims of a release and a repeat; both end with the same `finish()` / `fail()`.
+ *   - stage 5 (the operator's list): the claims of a release and a repeat — both end with the same
+ *     `finish()` / `fail()` —, the discard, and the list's search.
  *
  * Doctrine-only.
  */
@@ -129,6 +132,128 @@ class SignUpRequestRepository extends DoctrineRepository
                 $id, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME),
             ]
         ) > 0;
+    }
+
+    /**
+     * The operator's RELEASE (stage 5): `pending` → `confirmed` by the operator with the origin he typed — a
+     * link that expired too (decision 8). As {@see claimClick()}: one conditional statement outside a unit
+     * of work; of a click and a release at once exactly one gets true.
+     *
+     * @return bool true: this call recorded the release; false: gone, or confirmed before
+     */
+    public function claimRelease(int $id, string $origin, string $actor, \DateTimeImmutable $now): bool
+    {
+        return $this->connection()->executeStatement(
+            'UPDATE signup_request SET state = ?, confirmed_at = ?, confirmed_by = ?, release_origin = ?, actor = ?, attempts = attempts + 1, updated_at = ?'
+            . ' WHERE id = ? AND state = ?',
+            [
+                SignUpRequest::STATE_CONFIRMED, $now->format(self::DATETIME), SignUpRequest::CONFIRMED_BY_OPERATOR, $origin, $actor, $now->format(self::DATETIME),
+                $id, SignUpRequest::STATE_PENDING,
+            ]
+        ) > 0;
+    }
+
+    /**
+     * The REPEAT's claim (stage 5): a request with the status {@see SignUpStatus::ERROR} → `confirmed` for a new
+     * run. Who confirmed, when and from where stays. Outside a unit of work; of two operators at once exactly
+     * one gets true — the other finds the request `confirmed` this moment.
+     *
+     * @return bool false: gone, done, not confirmed at all, or a run is under way
+     */
+    public function claimRepeat(int $id, \DateTimeImmutable $now): bool
+    {
+        [$error, $params] = SignUpStatus::condition(SignUpStatus::ERROR, $now);
+
+        return $this->connection()->executeStatement(
+            "UPDATE signup_request SET state = ?, error = '', attempts = attempts + 1, updated_at = ? WHERE id = ? AND {$error}",
+            [SignUpRequest::STATE_CONFIRMED, $now->format(self::DATETIME), $id, ...$params]
+        ) > 0;
+    }
+
+    /**
+     * The DISCARD (stage 5): deletes a request with the status {@see SignUpStatus::ERROR}. Its mail rows are the
+     * caller's, in the same unit of work. A slow run that ends later finds no row and rolls back.
+     *
+     * @return bool false: gone, or no longer an error
+     */
+    public function discard(int $id, \DateTimeImmutable $now): bool
+    {
+        [$error, $params] = SignUpStatus::condition(SignUpStatus::ERROR, $now);
+
+        return $this->connection()->executeStatement("DELETE FROM signup_request WHERE id = ? AND {$error}", [$id, ...$params]) > 0;
+    }
+
+    /**
+     * A page of the operator's list: the requests of the search with the number of their confirmation mails.
+     *
+     * @return list<array{request: SignUpRequest, mails: int}>
+     */
+    public function search(SignUpSearch $search, \DateTimeImmutable $now, int $offset, int $limit): array
+    {
+        [$where, $params] = self::searchWhere($search, $now);
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $order = match ($search->sort) {
+            'email'     => "email {$dir}, id {$dir}",
+            'confirmed' => "confirmed_at {$dir}, id {$dir}",
+            default     => "created_at {$dir}, id {$dir}",
+        };
+        $mails = $this->connection()->fetchAllKeyValue(
+            'SELECT id, (SELECT COUNT(*) FROM signup_mail m WHERE m.request_id = signup_request.id)'
+            . " FROM signup_request WHERE {$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            [...$params, max(1, $limit), max(0, $offset)],
+            [...array_fill(0, count($params), ParameterType::STRING), ParameterType::INTEGER, ParameterType::INTEGER]
+        );
+        if ($mails === []) {
+            return [];
+        }
+        // HINT_REFRESH: a copy in memory is stale after a conditional statement ({@see fresh()}).
+        $byId = [];
+        foreach ($this->em()->createQuery('SELECT r FROM ' . SignUpRequest::class . ' r WHERE r.id IN (:ids)')
+            ->setParameter('ids', array_keys($mails))->setHint(Query::HINT_REFRESH, true)->getResult() as $request) {
+            $byId[(int) $request->getId()] = $request;
+        }
+        $rows = [];
+        foreach ($mails as $id => $count) {
+            if (isset($byId[$id])) {
+                $rows[] = ['request' => $byId[$id], 'mails' => (int) $count];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** How many requests match — the pager and the badge. */
+    public function countSearch(SignUpSearch $search, \DateTimeImmutable $now): int
+    {
+        [$where, $params] = self::searchWhere($search, $now);
+
+        return (int) $this->connection()->fetchOne("SELECT COUNT(*) FROM signup_request WHERE {$where}", $params);
+    }
+
+    /** How many requests have the status {@see SignUpStatus::ERROR} — the dashboard's row (owner 2026-12-18: every one). */
+    public function countErrors(\DateTimeImmutable $now): int
+    {
+        return $this->countSearch(new SignUpSearch(status: SignUpStatus::ERROR), $now);
+    }
+
+    /** @return array{0: string, 1: list<string>} the condition and its values */
+    private static function searchWhere(SignUpSearch $search, \DateTimeImmutable $now): array
+    {
+        if ($search->status !== null) {
+            [$sql, $params] = SignUpStatus::condition($search->status, $now);
+        } else {
+            [$sql, $params] = ['state ' . ($search->done ? '=' : '<>') . ' ?', [SignUpRequest::STATE_HANDED_OVER]];
+        }
+        if ($search->email !== null && $search->email !== '') {
+            $sql     .= ' AND email LIKE ?';
+            $params[] = '%' . addcslashes($search->email, '%_\\') . '%';
+        }
+        if ($search->handOverKey !== null) {
+            $sql     .= ' AND handover_key = ?';
+            $params[] = $search->handOverKey;
+        }
+
+        return [$sql, $params];
     }
 
     /**

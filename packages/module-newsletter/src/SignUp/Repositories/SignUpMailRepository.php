@@ -25,30 +25,68 @@ class SignUpMailRepository extends DoctrineRepository
      */
     public function capReached(string $email, string $handOverKey, array $cap, \DateTimeImmutable $now): bool
     {
+        return $this->reachedCap($email, $handOverKey, $cap, $now) !== null;
+    }
+
+    /**
+     * The same with what the operator is told: the window that holds back longest, the mails counted in it and
+     * when the next one may go.
+     *
+     * @param array<int, int> $cap as {@see capReached()}
+     * @return array{seconds: int, mails: int, free: \DateTimeImmutable}|null null = one more mail may go now
+     */
+    public function reachedCap(string $email, string $handOverKey, array $cap, \DateTimeImmutable $now): ?array
+    {
         if ($cap === []) {
-            return false;
+            return null;
         }
         $since  = $now->modify('-' . max(array_keys($cap)) . ' seconds');
         $queued = array_map(
             static fn(string $at): int => (new \DateTimeImmutable($at))->getTimestamp(),
             $this->connection()->fetchFirstColumn(
-                'SELECT queued_at FROM signup_mail WHERE email = ? AND handover_key = ? AND queued_at > ?',
+                'SELECT queued_at FROM signup_mail WHERE email = ? AND handover_key = ? AND queued_at > ? ORDER BY queued_at DESC',
                 [$email, $handOverKey, $since->format(self::DATETIME)]
             )
         );
+        $reached = null;
         foreach ($cap as $seconds => $mails) {
-            $from = $now->getTimestamp() - $seconds;
-            if (count(array_filter($queued, static fn(int $at): bool => $at > $from)) >= $mails) {
-                return true;
+            $from    = $now->getTimestamp() - $seconds;
+            $counted = array_values(array_filter($queued, static fn(int $at): bool => $at > $from));
+            if (count($counted) < $mails) {
+                continue;
+            }
+            $free = $now->setTimestamp($counted[$mails - 1] + $seconds);   // newest first: with this one out of the window, fewer than $mails are left
+            if ($reached === null || $free > $reached['free']) {
+                $reached = ['seconds' => $seconds, 'mails' => count($counted), 'free' => $free];
             }
         }
 
-        return false;
+        return $reached;
     }
 
     /** How many confirmation mails this request has had — the next one is number + 1 in its outbox source. */
     public function countOf(int $requestId): int
     {
         return (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM signup_mail WHERE request_id = ?', [$requestId]);
+    }
+
+    /**
+     * When each confirmation mail of a request was queued, oldest first — the n-th is the outbox source
+     * `signup:<id>/<n>` (the window's «Verlauf», stage 5).
+     *
+     * @return list<\DateTimeImmutable>
+     */
+    public function timesOf(int $requestId): array
+    {
+        return array_map(
+            static fn(string $at): \DateTimeImmutable => new \DateTimeImmutable($at),
+            $this->connection()->fetchFirstColumn('SELECT queued_at FROM signup_mail WHERE request_id = ? ORDER BY id', [$requestId])
+        );
+    }
+
+    /** Deletes the mail rows of a discarded request — in the caller's unit of work. */
+    public function removeOf(int $requestId): void
+    {
+        $this->connection()->executeStatement('DELETE FROM signup_mail WHERE request_id = ?', [$requestId]);
     }
 }

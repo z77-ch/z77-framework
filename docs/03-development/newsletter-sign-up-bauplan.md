@@ -4,7 +4,7 @@
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
 day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
 hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout), stage 4
-built 2026-12-19 (the confirmation page) — §6; stages 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+built 2026-12-19 (the confirmation page), stage 5 built 2026-12-19 (the operator's list) — §6; stages 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -756,6 +756,34 @@ The pair of ADR-062 decision 10, the shape of `AdvertisingController`. Board S2 
   fixture is needed to reach the page until stage 6.
 
 ### Stage 5 — the operator's list: release, resend, repeat
+
+**Built 2026-12-19** — module-newsletter-signup 148/0 (section O), navigation-seeds 44/0, listing 46/0, backend-dashboard 52/0, backend-access 100/0. No migration. Board S1 (`AnmeldungListe`) as approved; pictures of every state for the
+owner. The board answers of §5 replace the older words below. Points settled while building:
+
+- **The four words** live in `SignUp\SignUpStatus` only, once for a row and once as SQL. A `confirmed` row younger than
+  10 minutes is being created right now: «wartet», result «Wird gerade angelegt.», ⋮ only «Öffnen». Older, it is «Fehler».
+- **«Verwerfen …» is offered for every «Fehler»**, also for the interrupted one (`confirmed`, older than 10 minutes), not
+  only for `failed`: the operator sees one word, so it has one set of actions (board).
+- **Question and step are one action each** (GET asks, POST does), as on the other screens: there is no
+  `confirmReleaseAction`; `releaseAction` and `repeatAction` are the two pinned ones. The tabs are the actions `list` / `done`.
+- **`repeat(int $id)` without an actor:** nothing records who repeated; who confirmed stays.
+- **A refused release ends the request** (`handed_over` / `refused`, decision 18): the dialog stays with the reason and the
+  typed origin, the row moves to «Erledigt». The link in the person's mail is then used up; to take back a «no» the
+  person signs up again (said in the help). An undeliverable address is refused the same way.
+- **What the person reads afterwards** on the own link (open since stage 4), by `confirmed_by = operator`: refused →
+  «Anmeldung nicht möglich» / «Diese Anmeldung konnten wir nicht abschliessen. Bitte melden Sie sich nochmals an.»; failed
+  or interrupted → «Wir melden uns» / «Ihre Anmeldung «{titel}» ist bei uns in Bearbeitung. Wir melden uns bei Ihnen.»;
+  done → unchanged, «bestätigt am …». Keys `pageReleasedRefusedText`, `pageReleasedFailedHeading`,
+  `pageReleasedFailedText`; the operator's sentence never reaches the page. The wording is the owner's.
+- **`blockedText` and `pageBlockedText`:** the list needs no third text. It shows «Abgelehnt: » and the stored reason; that
+  one names no address, the page's names the masked one.
+- **Framework words for the board's «Abo»** (a hand-over may be anything): list «Nicht angelegt. Nochmals versuchen.»,
+  window «Die Person hat bestätigt, die Anmeldung für «…» konnte aber nicht angelegt werden. Grund: … (Versuch n).» — after a
+  release «Die Anmeldung für «…» ist freigegeben, konnte aber nicht angelegt werden. Grund: … (Versuch n).».
+- **«Eingabe»** shows a project form's fields under their payload keys («Beschenkte person»): the contract has no labels.
+- **The cap's sentence** says when the next mail is possible («Wieder möglich ab …»), and the window already says it
+  instead of asking.
+- **`tests/listing.php`** scans `src/SignUp/Ui/` as well (the trait stands there, not below `src/Ui/`).
 
 Board S1 first; §0 Q3 answered 2026-12-18 (roles by config, S11).
 

@@ -49,6 +49,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   and the error on the request. Two new RESERVED routes on every installation with the module: a website page `/bestaetigung` would be
   hidden. Every sentence is a text of `signUpTexts` (new keys `page…`, new placeholders `{datum}`, `{dauer}`). No script, no session, no
   migration, no deploy step; nothing links to the page before the sign-up form (stage 6) or a project's own form.
+- **module-newsletter — public sign-up, stage 5: the screen Newsletter › Anmeldungen (ADR-064).** A new menu entry (ADMIN; the entry is
+  seeded on existing installations too) lists every sign-up with one of four words — «wartet», «nicht bestätigt», «Fehler» under «Offen»,
+  «erledigt» under «Erledigt» — and why somebody got no mail. The ⋮ and the window offer what the status allows: «Freigeben …» (the
+  operator confirms for the person, the origin is mandatory, never over a recorded «no»), «Mail erneut senden …», «Nochmals versuchen …»
+  and «Verwerfen …». The column and the filter «Anmeldung für» appear once an installation registers more than one kind of sign-up.
+  The dashboard counts the sign-ups with «Fehler». The confirmation page has texts of its own for somebody whose sign-up was released by
+  the operator and refused or failed (new keys `pageReleased…` of `signUpTexts`). Roles: a project opens the list to another role with a
+  `controllerRole` for `NewsletterSignUpsController`; «Freigeben …» and «Nochmals versuchen …» stay ADMIN unless it opens them one by
+  one. No migration.
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

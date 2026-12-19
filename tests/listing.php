@@ -351,6 +351,7 @@ check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (tabl
 // receipt master data build theirs with `MasterDataListing::templates()` / `::paymentMethods()`.
 // The code is read without its comments: a docblock may name `{@see …Listing::definition()}`.
 // Stage C4: a controller trait may live one folder deeper (`src/Ui/Subscribers/SubscribersControllerTrait.php`).
+// ADR-064 stage 5: the sign-up's own namespace holds its screen (`src/SignUp/Ui/SignUpsControllerTrait.php`, plan S2).
 $codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
@@ -369,7 +370,7 @@ $defCall = '\w+Listing::(?:\w*[dD]efinition|templates|paymentMethods)';
 foreach ($adopters as $dir => $listTpls) {
     $controller = basename($dir);
     $package    = dirname($dir, 5);
-    $trait      = glob($package . '/src/Ui/{,*/}' . $controller . 'Trait.php', GLOB_BRACE)[0]
+    $trait      = glob($package . '/src/{Ui/,Ui/*/,SignUp/Ui/}' . $controller . 'Trait.php', GLOB_BRACE)[0]
         ?? glob($package . '/src/Ui/Controllers/*/' . $controller . '.php')[0] ?? null;
     $src        = $trait !== null ? $codeOf((string) file_get_contents($trait)) : '';
     $strip      = ['/ColumnChoice::apply\(\s*' . $defCall . $paren . '\s*\)/', '/' . $defCall . $paren . '\s*->\s*region\(\)/'];
@@ -382,7 +383,7 @@ check('E9 the source scan: every list that renders `partials/listColumns` builds
     array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
         'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
         'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController',
-        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'ApiAppUserController'], array_keys($scan)) === []
+        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'SignUpsController', 'ApiAppUserController'], array_keys($scan)) === []
     && !in_array(false, $scan, true) && !isset($scan['ContentController']));
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 

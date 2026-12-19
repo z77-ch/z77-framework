@@ -56,6 +56,8 @@ class ConfirmationController extends AbstractBaseController
     public const FAILED  = 'failed';    // the click is stored, the hand-over did not end
     public const BLOCKED = 'blocked';   // refused by the default hand-over: the address is undeliverable
     public const REFUSED = 'refused';   // refused with the hand-over's own reason
+    public const RELEASED_FAILED  = 'released-failed';    // the operator released it, the hand-over did not end
+    public const RELEASED_REFUSED = 'released-refused';   // the operator released it, the hand-over refused
 
     #[Stateless]
     protected function pageAction(): HtmlResponse
@@ -117,7 +119,8 @@ class ConfirmationController extends AbstractBaseController
             self::PENDING                => 'pageHeading',
             self::DONE, self::EARLIER    => 'pageDoneHeading',
             self::FAILED                 => 'pageFailedHeading',
-            self::BLOCKED, self::REFUSED => 'pageRefusedHeading',
+            self::BLOCKED, self::REFUSED, self::RELEASED_REFUSED => 'pageRefusedHeading',
+            self::RELEASED_FAILED        => 'pageReleasedFailedHeading',
         }];
         header('X-Robots-Tag: noindex, nofollow');
         http_response_code($state === self::INVALID ? 404 : $okStatus);
@@ -138,15 +141,21 @@ class ConfirmationController extends AbstractBaseController
      * What the page says about the request. `confirmed` without a result (the hand-over still runs, or its process
      * died) reads as a failed one: the confirmation is stored, the rest is not the person's to repeat.
      *
+     * After the OPERATOR's release that did not lead to a sign-up the page has words of its own (stage 5): the
+     * person confirmed nothing, and the stored reason («Hat am … nein gesagt …») is a sentence for the operator.
+     *
      * @param string $blockedText the stored reason of the default hand-over for an undeliverable address —
      *                            the page has a sentence of its own for it, with the masked address
      */
     private static function stateOf(?SignUpRequest $request, string $blockedText): string
     {
+        $released = $request?->getConfirmedBy() === SignUpRequest::CONFIRMED_BY_OPERATOR;
+
         return match (true) {
             $request === null                                         => self::INVALID,
             $request->getState() === SignUpRequest::STATE_PENDING     => $request->getExpiresAt() > new \DateTimeImmutable() ? self::PENDING : self::EXPIRED,
-            $request->getState() !== SignUpRequest::STATE_HANDED_OVER => self::FAILED,
+            $request->getState() !== SignUpRequest::STATE_HANDED_OVER => $released ? self::RELEASED_FAILED : self::FAILED,
+            $released && $request->getResult() === SignUpRequest::RESULT_REFUSED => self::RELEASED_REFUSED,
             $request->getResult() === SignUpRequest::RESULT_REFUSED   => $request->getResultText() === $blockedText ? self::BLOCKED : self::REFUSED,
             default                                                   => DI::getRequest()->getGetParameter(self::DONE_FLAG) === '1' ? self::DONE : self::EARLIER,
         };
