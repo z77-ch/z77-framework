@@ -5,6 +5,7 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\BytesResponse,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\Response\HtmlResponse,
+    Z77\Core\Http\Response\JsonResponse,
     Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Http\WindowOrigin,
     Z77\Core\Services\TemplateRenderer,
@@ -12,6 +13,7 @@ use Z77\Core\DI,
     Z77\Module\Article\Repositories\VariantRepository,
     Z77\Module\Article\Ui\ArticlePickerTrait,
     Z77\Module\Article\Stock\StockConfirmation,
+    Z77\Module\Article\Stock\StockFigures,
     Z77\Module\Article\Stock\StockReasonRequiredException,
     Z77\Module\Contact\Columns\ContactColumns,
     Z77\Module\Contact\Entities\Contact,
@@ -54,10 +56,14 @@ use Z77\Core\DI,
     Z77\Module\Order\Services\OrderException,
     Z77\Module\Order\Services\OrderRefusedException,
     Z77\Module\Order\Services\OrderService,
+    Z77\Module\Order\Stock\AvailabilityHints,
+    Z77\Module\Order\Stock\OrderStockSourceLink,
     Z77\Module\Vat\Entities\TaxCode,
     Z77\Module\Vat\Services\VatException,
     Z77\Module\Vat\Services\VatRates,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Attributes\Fetch,
+    Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Dashboard\Severity,
     Z77\Shared\Libraries\Convention\Naming,
     Z77\Shared\Listing\ColumnChoice,
@@ -108,7 +114,9 @@ use Z77\Core\DI,
  *
  *   - `article-defaults` — what a line takes from the chosen article, for core.js «fill» (reads only);
  *     `article-pick` — «Artikel wählen …», article's searching picker ({@see ArticlePickerTrait},
- *     owner 2026-10-19): a row's «…» puts the chosen number into THAT row, «+ Artikel» into a new one.
+ *     owner 2026-10-19): a row's «…» puts the chosen number into THAT row, «+ Artikel» into a new one;
+ *   - `stock-hints` — the quiet «verfügbar 18 Fl.» per row (P7b stage 6, {@see AvailabilityHints}) for
+ *     core.js «row hints» while the rows are edited (reads only, refuses nothing).
  *
  * Every write goes through {@see OrderService} with the logged-in user as actor. No JavaScript of
  * its own (Rule 7): plain forms; the positions use core.js «rows» (add, remove, drag & drop) and
@@ -510,6 +518,8 @@ trait OrderControllerTrait
             // no VAT rows in the totals, no rates for core.js; the server computes without VAT anyway.
             'liableToVat'     => $this->orderService()->chargesVat(),
             'articles'        => $this->orderArticleInfo($variants, $order),
+            // «verfügbar 18 Fl.» per row (P7b stage 6) — null: this order shows none (delivered, closed, locked).
+            'stockHints'      => $refusal === null && $this->orderShowsStockHints($order) ? $this->orderStockHints($form->rows(), $order) : null,
             'preview'         => $preview,
             // The totals' currency before there is a preview (a new order, a refused preview).
             'currency'        => $order?->getCurrency() ?? DebtorCurrency::base(),
@@ -603,6 +613,58 @@ trait OrderControllerTrait
         $fill = ['text' => $defaults['text'], 'unit' => $defaults['unit'], 'price' => $defaults['price'], 'tax_code' => $defaults['taxCode'], 'account' => $defaults['account']];
 
         return $this->fetch()->setStatus('success')->setData(['fill' => $fill, 'lock' => ['tax_code' => true, 'account' => true]]);
+    }
+
+    // ── the stock hint per row ───────────────────────────────────────────
+
+    /**
+     * The hints of the rows as they stand in the window (core.js «row hints»): POST JSON
+     * `{rows: [{article, quantity}, …]}`, the order as `?id=` (none = a new order) → `{hints: [text, …]}`,
+     * one per row, '' = none. The server decides what a row says; the script only shows it (Rule 7).
+     * Reads only. Plain JSON: nobody pressed anything, so it carries no flash and no command.
+     */
+    #[Fetch, HttpMethod('POST')]
+    protected function stockHintsAction(): JsonResponse
+    {
+        $order = $this->orderOfRequest();
+        $rows  = DI::getRequest()->getJsonBody()['rows'] ?? null;
+        $rows  = is_array($rows) ? array_map(static fn($row): array => is_array($row) ? $row : [], array_values($rows)) : [];
+
+        return $this->json(['hints' => $this->orderShowsStockHints($order) ? $this->orderStockHints($rows, $order) : array_fill(0, count($rows), '')]);
+    }
+
+    /** Whether this order's window shows the hint ({@see AvailabilityHints::applyTo()}); null = a new order. */
+    private function orderShowsStockHints(?SalesOrder $order): bool
+    {
+        return $order === null || (!$order->isDeleted()
+            && AvailabilityHints::applyTo($this->orderService()->statuses()->byCode($order->getStatusCode())?->getPhase(), $order->isStockExempt()));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows the form's rows: `article` (the number), `quantity`
+     * @return list<string> one text per row
+     */
+    private function orderStockHints(array $rows, ?SalesOrder $order): array
+    {
+        $text    = static fn(array $row, string $key): string => is_string($row[$key] ?? null) ? trim($row[$key]) : '';
+        $numbers = array_values(array_unique(array_filter(array_map(static fn(array $row): string => $text($row, 'article'), $rows), static fn(string $n): bool => $n !== '')));
+        $kept    = [];   // article number → its variant, only articles that «führen Bestand»
+        foreach ($numbers === [] ? [] : $this->orderVariants()->findBy(['number' => $numbers]) as $variant) {
+            if ($variant->getProduct()->isStockRelevant()) {
+                $kept[mb_strtolower($variant->getNumber())] = $variant;
+            }
+        }
+        $available = (new StockFigures($this->em()))->availableFor(
+            array_map(static fn(Variant $v): int => (int) $v->getId(), array_values($kept)),
+            OrderStockSourceLink::SOURCE_TYPE,
+            $order !== null ? (string) $order->getId() : null,
+        );
+
+        return AvailabilityHints::of(array_map(static function (array $row) use ($text, $kept): array {
+            $variant = $kept[mb_strtolower($text($row, 'article'))] ?? null;
+
+            return ['variant' => $variant !== null ? (int) $variant->getId() : null, 'unit' => (string) $variant?->getUnit(), 'quantity' => $text($row, 'quantity')];
+        }, $rows), $available);
     }
 
     // ── «Artikel wählen …» (article's ArticlePickerTrait) ────────────────

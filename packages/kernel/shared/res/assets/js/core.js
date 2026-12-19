@@ -30,6 +30,7 @@
  *   [data-sum]                    a live total of the lines inside it, display only (see «line sums»)
  *   select[data-rate-schedule-ref] its options' rates follow a date field of the form (see «dated rates»)
  *   [data-price-mode]             its rows convert their prices when the price mode changes (see «price mode»)
+ *   [data-row-hints="<url>"]      the server's hint per row, asked again while the rows are edited (see «row hints»)
  *   [data-tree-picker]            a tree filter as a field: <details> + the JSON island
  *                                 script[data-tree-picker-data] → search + one level at a time (see «tree picker»)
  *   [data-pick-list]              a searching choice list: [data-pick-search] types, ↑/↓ move over
@@ -3648,6 +3649,89 @@ _Z77.core.priceMode = (function () {
     return { bind: bind };
 })();
 
+/* ── row hints ──────────────────────────────────────────────────────────────
+ * A quiet line under a row that the SERVER decides (first user: «verfügbar 18 Fl.» under an order
+ * line that asks for more than the stock holds, P7b stage 6). The script only asks and shows the
+ * text (Rule 7: textContent, no markup, no comparing here). The server renders the hints with the
+ * page; without the script they stand as rendered and follow at the next save.
+ *
+ * Contract:
+ *   [data-row-hints="<url>"]      on the [data-rows] container: when a watched field changes or rows
+ *                                 are added, moved or removed, ONE POST {rows: [{<key>: value}, …]}
+ *                                 — every [data-row] in order, a row without watched fields as {}
+ *     [data-row-hint-key="<key>"] a watched field of a row
+ *     [data-row-hint]             the row's line, `hidden` while there is nothing to say; its
+ *       [data-row-hint-text]      takes the text
+ * The answer is plain JSON { hints: ['', 'verfügbar 18 Fl.', …] }, one text per row sent, '' =
+ * none. The request waits until the typing rests; the same rows are not asked twice; an older
+ * answer never wins. Nobody pressed anything for it, so it is quiet: no pending state, no message
+ * when it fails (an expired session included) — the lines stay as they are.
+ */
+_Z77.core.rowHints = (function () {
+    var REST_MS = 300;
+
+    function _rowsOf(box) {
+        return Array.prototype.filter.call(box.children, function (el) { return el.hasAttribute('data-row'); });
+    }
+
+    function _show(row, text) {
+        var line = row.querySelector('[data-row-hint]');
+        var slot = line && line.querySelector('[data-row-hint-text]');
+        if (!slot) return;
+        slot.textContent = text;
+        line.hidden = text === '';
+    }
+
+    function _ask(box) {
+        if (!box.isConnected) return;
+        var rows = _rowsOf(box);
+        var body = JSON.stringify({ rows: rows.map(function (row) {
+            var values = {};
+            row.querySelectorAll('[data-row-hint-key]').forEach(function (field) {
+                values[field.getAttribute('data-row-hint-key')] = field.value;
+            });
+            return values;
+        }) });
+        if (body === box._z77HintsAsked) return;
+        box._z77HintsAsked = body;
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        fetch(box.getAttribute('data-row-hints'), {
+            method:  'POST',
+            mode:    'same-origin',
+            headers: {
+                'Content-Type':     'application/json',
+                'X-CSRF-Token':     meta ? meta.getAttribute('content') : '',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body
+        }).then(function (r) {
+            return r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1 ? r.json() : null;
+        }).then(function (answer) {
+            if (body !== box._z77HintsAsked) return;                     // a newer question is on its way
+            if (!answer || !Array.isArray(answer.hints)) { box._z77HintsAsked = null; return; }
+            rows.forEach(function (row, i) { _show(row, typeof answer.hints[i] === 'string' ? answer.hints[i] : ''); });
+        }).catch(function () { if (body === box._z77HintsAsked) box._z77HintsAsked = null; });
+    }
+
+    function _soon(box) {
+        clearTimeout(box._z77HintsTimer);
+        box._z77HintsTimer = setTimeout(function () { _ask(box); }, REST_MS);
+    }
+
+    function bind() {
+        ['input', 'change'].forEach(function (type) {
+            document.addEventListener(type, function (e) {
+                var t = e.target;
+                if (!t.matches || !t.matches('[data-row-hint-key], [data-row-hints]')) return;
+                var box = t.closest('[data-row-hints]');
+                if (box) _soon(box);
+            });
+        });
+    }
+
+    return { bind: bind };
+})();
+
 /* ── tree picker ────────────────────────────────────────────────────────────
  * A FILTER over a long tree as a field (first user: the product group of the article list,
  * owner 2026-10-18 — a few hundred groups on up to four levels, which a flat list of links
@@ -4472,6 +4556,7 @@ document.addEventListener('DOMContentLoaded', function () {
     _Z77.core.sums.bind();
     _Z77.core.datedRates.bind();
     _Z77.core.priceMode.bind();
+    _Z77.core.rowHints.bind();
     _Z77.core.windows.bind();
     _Z77.core.menu.bind();
     _Z77.core.help.bind();

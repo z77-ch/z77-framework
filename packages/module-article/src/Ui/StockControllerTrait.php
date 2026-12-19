@@ -2,15 +2,21 @@
 namespace Z77\Module\Article\Ui;
 
 use Z77\Core\DI,
+    Z77\Core\Http\Response\BytesResponse,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Module\Article\Entities\ProductGroup,
     Z77\Module\Article\Entities\Variant,
+    Z77\Module\Article\Pdf\StockAtPdf,
     Z77\Module\Article\Repositories\ProductGroupRepository,
     Z77\Module\Article\Repositories\VariantRepository,
     Z77\Module\Article\Services\ArticleService,
     Z77\Module\Article\Stock\Entities\StockMovement,
     Z77\Module\Article\Stock\Repositories\StockMovementRepository,
+    Z77\Module\Article\Stock\StockAtCsv,
+    Z77\Module\Article\Stock\StockAtList,
+    Z77\Module\Mandator\Services\CurrentMandator,
+    Z77\Module\Mandator\Services\MandatorUnavailableException,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
@@ -28,15 +34,17 @@ use Z77\Core\DI,
  *     picker), «Bestand» (Alle · negativ) and «Status» (Aktive · Alle · Inaktive), then the help;
  *   - `actions` — the row's ⋮ context menu (several row actions, table rule 5c; board answer 1):
  *     «Bewegungen» (Lager › Bewegungen searched by the article number) and «Artikel öffnen» (the
- *     article WINDOW of Stammdaten › Artikel).
+ *     article WINDOW of Stammdaten › Artikel);
+ *   - `at-date` — «Bestand per Stichtag …» (stage 6, board «Lager · 1» B7), a tool in the toolbar:
+ *     the window asks for the day and the product group, «PDF» / «CSV» answer the file.
  *
  * Built in stage 2 WITHOUT what later stages bring (plan §12): the action cell «+ Wareneingang | ▾»
  * and the menu items «Wareneingang …» / «Korrektur …» (stage 3 — the window «Lagerbewegung»), the
- * step «Lager in Betrieb nehmen» (stage 4) and the tool «Bestand per Stichtag …» (stage 6). Until
+ * step «Lager in Betrieb nehmen» (stage 4). Until
  * stage 3 the action cell stays EMPTY (backend-screen.md §2: nothing to create here yet).
  *
  * Reads only; no JavaScript of its own (Rule 7). The using class MUST provide (via its host base):
- * `html()`, `fetch()`, `fetchError()`, `em()`, `$layoutManager`, `$help`.
+ * `html()`, `fetch()`, `fetchError()`, `bytes()`, `em()`, `$layoutManager`, `$help`.
  */
 trait StockControllerTrait
 {
@@ -115,5 +123,70 @@ trait StockControllerTrait
         $this->layoutManager->addPartials('actions', 'Backend/StockController', self::STOCK_NS);
 
         return $response;
+    }
+
+    // ── «Bestand per Stichtag …» ─────────────────────────────────────────
+
+    /**
+     * The stock at the end of a day (P7b stage 6, board «Lager · 1» B7, board answers 2 and 8): GET
+     * without `format` the window (the day, today by default, and the product group the list is
+     * filtered by); `format=pdf|csv` the file as a download — computed on every call with TODAY's cost
+     * price ({@see StockAtList}), nothing stored, nothing booked. A day that is none, one in the
+     * future or an unknown group answers the form again with the error at its field.
+     */
+    protected function atDateAction(): HtmlResponse|BytesResponse
+    {
+        $request = DI::getRequest();
+        $text    = static fn(string $key): string => is_string($v = $request->getGetParameter($key)) ? trim($v) : '';
+        $format  = in_array($text('format'), ['pdf', 'csv'], true) ? $text('format') : '';
+        $now     = new \DateTimeImmutable();
+        $tree    = $this->stockGroups()->tree();
+        $dayText = $text('date') !== '' || $format !== '' ? $text('date') : $now->format('Y-m-d');
+        $group   = (int) $text('group');   // '' and 0 = all
+        $errors  = [];
+
+        $day = \DateTimeImmutable::createFromFormat('!Y-m-d', $dayText);
+        if ($day === false || $day->format('Y-m-d') !== $dayText) {
+            $errors['date'] = 'Ein Datum wählen.';
+        } elseif ($dayText > $now->format('Y-m-d')) {
+            $errors['date'] = 'Der Stichtag liegt in der Zukunft — höchstens heute.';
+        }
+        if ($group !== 0 && $tree->find($group) === null) {
+            $errors['group'] = 'Diese Warengruppe gibt es nicht mehr.';
+            $group = 0;
+        }
+
+        if ($format !== '' && $errors === []) {
+            $list = StockAtList::read($this->em(), $day, $group !== 0 ? $tree->subtreeIds($group) : null, $group !== 0 ? $tree->path($group) : '', ArticleService::currency(), $now);
+
+            return $format === 'pdf'
+                ? $this->bytes(StockAtPdf::render($list, $this->stockIssuer())->output(), $list->fileName('pdf'), 'application/pdf', inline: false)
+                : $this->bytes(StockAtCsv::of($list), $list->fileName('csv'), 'text/csv; charset=utf-8', inline: false);
+        }
+
+        $this->help->attach('Backend/StockController/atDate.help', self::STOCK_NS, [], 'Hilfe: Bestand per Stichtag');
+        $response = $this->html([
+            'window'     => ListDefinition::isFetch($request),
+            'date'       => $dayText,
+            'today'      => $now->format('Y-m-d'),
+            'group'      => $group,
+            'groups'     => $tree->selectableNodes(keep: $group !== 0 ? $group : null),
+            'errors'     => $format !== '' ? $errors : [],
+            'actionBase' => $this->stockListBase(),
+        ]);
+        $this->layoutManager->removeSection('main');
+        $this->layoutManager->addPartials('atDate', 'Backend/StockController', self::STOCK_NS);
+
+        return $response;
+    }
+
+    /** The company name in the PDF's head, '' without a mandator. */
+    private function stockIssuer(): string
+    {
+        try {
+            return (new CurrentMandator($this->em()))->find()?->getName() ?? '';
+        } catch (MandatorUnavailableException) {
+            return '';
+        }
     }
 }

@@ -87,6 +87,7 @@ const MARKERS = [
         'same-origin',              // every framework request is mode same-origin (JS-SAME-ORIGIN-001, 2026-12-12)
         '([^<]*)<\/script>\s*$',     // only the trailing envelope is dispatched (JS-ENVELOPE-TAIL-001, 2026-12-12)
         'currentScript',            // load-script only below the asset root read from core.js's own tag (JS-LOADSCRIPT-PATH-001, 2026-12-12)
+        'data-row-hint-text',       // the server's hint per row — «verfügbar 18 Fl.» (P7b stage 6, 2026-12-19)
     ],
     'packages/module-frontend/res/assets/js/content-edit.js' => [
         '/backend/content/content/slot', // a marker opens only the slot editor of the own origin (CE-FRAME-ORIGIN-001, 2026-12-12)

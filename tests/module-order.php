@@ -33,6 +33,7 @@
  *     the journal after create, Termin, a quantity edit, the delivery note (and its reprint), a
  *     quantity raised / lowered in Geliefert (refused without a reason, nothing saved), a return
  *     line, «Erledigt», back to Termin with a reason, «Löschen …»; an exempt order books nothing.
+ *     T601–T604, F601, M601–M603 the hint «verfügbar» (P7b stage 6): the rule, the window, real orders;
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -243,6 +244,19 @@ check('T9 the same status and an inactive target are refused; an order may SIT i
 check('T10 the targets offered from «done» with an invoice: lateral only, never booked, never cancelled; from «to-invoice» without one: every other but booked',
     array_map(static fn($s) => $s->getCode(), $rules->targets($byCode['done'], true)) === []
     && array_map(static fn($s) => $s->getCode(), $rules->targets($byCode['to-invoice'], false)) === ['opened', 'scheduled', 'delivered', 'done', 'cancelled']);
+
+// The quiet hint «verfügbar 18 Fl.» (P7b stage 6, owner Q10 / board answer 11) — the rule, pure.
+$hOf   = static fn(array $lines, array $available): array => \Z77\Module\Order\Stock\AvailabilityHints::of(array_map(static fn(array $l) => ['variant' => $l[0], 'unit' => $l[2] ?? 'Fl.', 'quantity' => $l[1]], $lines), $available);
+$hShow = static fn(?OrderPhase $phase, bool $exempt = false): bool => \Z77\Module\Order\Stock\AvailabilityHints::applyTo($phase, $exempt);
+check('T601 the hint stands only where the quantity is GREATER than what is available (equal says nothing), with the article\'s unit; 0 and negative stock are told; the quantity is read as typed («1\'000», «2,5»)',
+    $hOf([[11, '19'], [12, '18']], [11 => 18000, 12 => 18000]) === ['verfügbar 18 Fl.', ''] && $hOf([[11, '1', 'Stk'], [12, '0.5', '']], [11 => 0, 12 => -3000]) === ['verfügbar 0 Stk', 'verfügbar −3']
+    && $hOf([[11, "1'000"], [12, '2,5', 'kg']], [11 => 999500, 12 => 2250]) === ['verfügbar 999.5 Fl.', 'verfügbar 2.25 kg']);
+check('T602 two rows of the same article share it: what the rows above ask for is gone for the next, whatever stands between them',
+    $hOf([[11, '10'], [12, '1'], [11, '10'], [11, '1']], [11 => 15000, 12 => 5000]) === ['', '', 'verfügbar 5 Fl.', 'verfügbar −5 Fl.']);
+check('T603 nothing is said — and nothing taken — by a row without an article, an article that keeps no stock, a return, an empty or unreadable quantity; one text per row',
+    $hOf([[null, '99'], [13, '99'], [11, '-5'], [11, ''], [11, 'zwei'], [11, '0'], [11, '3']], [11 => 3000]) === ['', '', '', '', '', '', ''] && $hOf([], [11 => 1]) === []);
+check('T604 shown while the goods are still to be taken: a new order, Eröffnet, Termin — not Geliefert, closed, cancelled, nor an exempt order',
+    $hShow(null) && array_map(static fn(OrderPhase $p) => $hShow($p), OrderPhase::cases()) === [true, true, false, false, false] && !$hShow(OrderPhase::Confirmed, true));
 
 // An order in memory: an article line (2), a child article line (1) beneath it, a negative article line (-1),
 // a lump-sum article line, a free line, a text line.
@@ -613,7 +627,8 @@ check('F13 «Artikel wählen …» (owner 2026-10-19): the order mounts article\
     && str_contains($coreJs, "registerCommand('add-row'") && str_contains($coreJs, "registerCommand('focus'") && str_contains($coreJs, "'data-window-with'"));
 check('F14 the positions\' sticky top (owner 2026-10-20): the bar — title, «+ Artikel» / «+ Textzeile», «Preise» — and the column head in ONE `.be-rows__top` inside the rows grid, in a frame without a scrollport; no adders below the table',
     preg_match('#<div class="be-list__frame be-list__frame--stick">\s*<div class="be-list__table be-rows"[^
-]*data-rows="rows" data-rows-enter="article">\s*<div class="be-rows__top">\s*<div class="be-form__block-head be-rows__bar">\s*<h3 class="be-list__section-title">Positionen</h3>#', $orderTpl) === 1
+]*data-rows="rows" data-rows-enter="article"[^
+]*>\s*<div class="be-rows__top">\s*<div class="be-form__block-head be-rows__bar">\s*<h3 class="be-list__section-title">Positionen</h3>#', $orderTpl) === 1
     && strpos($orderTpl, 'value="add-text"') < strpos($orderTpl, 'id="order-price_mode"')
     && strpos($orderTpl, 'id="order-price_mode"') < strpos($orderTpl, '<span class="be-list__col be-list__col--num">Pos.</span>')
     && substr_count($orderTpl, 'class="be-rows__adders"') === 1);
@@ -678,6 +693,14 @@ check('F19 the shared field: `subject_label`, maxlength 80, a <datalist> of the 
     && !str_contains($flHtmlOld, 'data-prefill') && !str_contains($flHtmlOld, '<datalist') && str_contains($flHtmlOld, 'aria-invalid="true"') && str_contains($flHtmlOld, '>zu lang</small>')
     && str_contains($pickTrait, "'target'    => 'input[name=\"subject_label\"][data-prefill]',") && str_contains($pickTrait, "'untouched' => true,")
     && str_contains($coreJs, "if (!el.hasAttribute('data-prefill') || el.value !== el.getAttribute('data-prefill')) return;"));
+$f601Act = (string) (preg_match('/function stockHintsAction\(.*?\n    \}/s', $orderTrait, $f601M) === 1 ? $f601M[0] : '');
+check('F601 the stock hint in the window (P7b stage 6): article and quantity are the watched fields, the line under the row grey and hidden while empty, escaped; the rows container names the address only when this order shows hints; `stock-hints` is a POST by the script (CSRF) that reads only — it never saves, never refuses; the help explains it at «Menge»',
+    str_contains($orderTpl, 'data-row-hint-key="article"') && str_contains($orderTpl, 'data-row-hint-key="quantity"')
+    && str_contains($orderTpl, "<div class=\"be-list__row\" data-row-hint<?= \$hint === '' ? ' hidden' : '' ?>>") && str_contains($orderTpl, '<small class="be-form__hint" role="status" data-row-hint-text><?= e($hint) ?></small>')
+    && str_contains($orderTpl, "<?= \$stockHints !== null ? ' data-row-hints=\"' . e(\$actionBase . '/stock-hints'")
+    && preg_match("/#\[Fetch, HttpMethod\('POST'\)\]\s+protected function stockHintsAction\(\): JsonResponse/", $orderTrait) === 1
+    && $f601Act !== '' && !str_contains($f601Act, 'orderService()->') && !str_contains($f601Act, 'run(')
+    && str_contains($coreJs, '_Z77.core.rowHints.bind();') && str_contains($f20Help, '<strong>verfügbar 18 Fl.</strong>'));
 // The shared row parts (owner 2026-11-12: the invoice editor looks like the order window — Rule 9): kernel's
 // `partials/rowHandle` / `partials/rowText`, debtor's `partials/documentTotals`; both templates render them.
 $rowPartial = static function (string $file, array $vars) use ($root): string {
@@ -1645,6 +1668,7 @@ $mlUseRequest = function (array $get, ?array $post = null, bool $fetch = true): 
         public function getGetParameter(string $p): mixed { return $_GET[$p] ?? null; }
         public function isPost(): bool { return $GLOBALS['z77MlPost']; }
         public function getPostParameters(): array { return $_POST; }
+        public function getJsonBody(): array { return $GLOBALS['z77MlJson'] ?? []; }
         public function getMode(): \Z77\Core\Http\RequestMode { return $GLOBALS['z77MlFetch'] ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
     }, true);
 };
@@ -2033,6 +2057,52 @@ $sAd   = $real->update((int) $sAd->getId(), $sAd->getVersion(), new $D($contactI
 $sAd   = $real->changeStatus((int) $sAd->getId(), $sAd->getVersion(), 'delivered');
 check('M72 an exempt order (`adoptClosed()`) books NOTHING in the journal — adopted, back to Termin, edited, on to Geliefert',
     $sAd->isStockExempt() && $sAd->getStatusCode() === 'delivered' && $sRows((int) $sAd->getId()) === 0 && $sOnHand($variantId) === $sOnHandBefore);
+
+// ── M6xx: the hint's figures over real orders (P7b stage 6) ─────────────────
+// The stock is 10 for this block (a movement of its own), two orders in Termin hold 4 and 3.
+$db->insert('stock_movement', ['variant_id' => $variantId, 'place_code' => 'main', 'kind' => 'correction', 'quantity_delta' => number_format(10 - (float) $sOnHand($variantId), 3, '.', ''), 'reserved_delta' => '0.000',
+    'source_type' => '', 'source_ref' => '', 'line_ref' => '', 'trigger_text' => 'harness', 'reason' => 'harness', 'effective_at' => '2026-12-18 08:00:00', 'booked_at' => '2026-12-18 08:00:00', 'actor' => 'harness']);
+$h6Base  = (new \Z77\Module\Article\Stock\StockFigures($em))->ofVariant($variantId)->reserved;   // what earlier orders of this run still hold
+$h6Order = static function (string $quantity) use ($real, $D, $L, $contactId, $variantId) {
+    $o = $real->create(new $D($contactId, '2026-12-19', 'Hinweis', lines: [$L::article($variantId, $quantity)]));
+
+    return $real->changeStatus((int) $o->getId(), $o->getVersion(), 'scheduled');
+};
+$h6a   = $h6Order('4');
+$h6b   = $h6Order('3');
+$h6For = static fn(?SalesOrder $o): int => (new \Z77\Module\Article\Stock\StockFigures($em))->availableFor([$variantId], \Z77\Module\Order\Stock\OrderStockSourceLink::SOURCE_TYPE, $o === null ? null : (string) $o->getId())[$variantId] + $h6Base;
+$h6Say = static fn(?SalesOrder $o, string $quantity): string => \Z77\Module\Order\Stock\AvailabilityHints::of([['variant' => $variantId, 'unit' => 'Fl.', 'quantity' => $quantity]], [$variantId => $h6For($o)])[0];
+check('M601 an order in Termin does not count its OWN reservation against itself: with 10 on hand, 4 reserved by A and 3 by B, A finds 7, B finds 6, a new order 3 — A says nothing at 4 and 7, «verfügbar 7 Fl.» at 8',
+    [$h6For($h6a), $h6For($h6b), $h6For(null)] === [7000, 6000, 3000] && $h6Say($h6a, '4') === '' && $h6Say($h6a, '7') === '' && $h6Say($h6a, '8') === 'verfügbar 7 Fl.' && $h6Say(null, '4') === 'verfügbar 3 Fl.',
+    json_encode([$h6For($h6a), $h6For($h6b), $h6For(null), $h6Base]));
+$h6a = $real->update((int) $h6a->getId(), $h6a->getVersion(), new $D($contactId, '2026-12-19', 'Hinweis', lines: [$L::article($variantId, '99', id: (int) $h6a->getLines()[0]->getId())]));
+$h6a = $real->printDeliveryNote((int) $h6a->getId(), $h6a->getVersion());
+check('M602 a hint, never a refusal (Q2, Q10): 99 of 10 are saved, reserved and delivered; delivered, the order shows no hint any more',
+    $h6a->getStatusCode() === 'delivered' && $sOnHand($variantId) === '-89.000' && !\Z77\Module\Order\Stock\AvailabilityHints::applyTo(OrderPhase::Delivered));
+
+// The action core.js asks, over the stored orders: what the browser posts → one text per row.
+$h6Host = new class($em) {
+    use \Z77\Module\Order\Ui\OrderControllerTrait { stockHintsAction as public; }
+    public array $answer = [];
+    public function __construct(private \Z77\Persistence\Resolver\UnifiedEntityManager $uem) {}
+    protected function em(): \Z77\Persistence\Resolver\UnifiedEntityManager { return $this->uem; }
+    protected function json(array $data): \Z77\Core\Http\Response\JsonResponse { $this->answer = $data; return new \Z77\Core\Http\Response\JsonResponse($data); }
+};
+\Z77\Core\DI::getInstance()->set('AuthService', fn() => new class { public function getCurrentUser(): object { return new class { public function getUserName(): string { return 'harness'; } }; } }, true);
+$h6Ask = static function (?int $orderId, mixed $rows) use ($h6Host, $mlUseRequest): array {
+    $mlUseRequest($orderId === null ? [] : ['id' => (string) $orderId], []);
+    $GLOBALS['z77MlJson'] = ['rows' => $rows];
+    $h6Host->stockHintsAction();
+
+    return $h6Host->answer['hints'];
+};
+$db->insert('stock_movement', ['variant_id' => $variantId, 'place_code' => 'main', 'kind' => 'correction', 'quantity_delta' => number_format(10 + $h6Base / 1000 - (float) $sOnHand($variantId), 3, '.', ''), 'reserved_delta' => '0.000',
+    'source_type' => '', 'source_ref' => '', 'line_ref' => '', 'trigger_text' => 'harness', 'reason' => 'harness', 'effective_at' => '2026-12-19 08:00:00', 'booked_at' => '2026-12-19 08:00:00', 'actor' => 'harness']);
+$h6Rows = [['article' => ' w-22 ', 'quantity' => '8'], [], ['article' => 'D-80', 'quantity' => '99'], ['article' => 'W-22', 'quantity' => '3'], ['article' => 'GIBTS-NICHT', 'quantity' => '1'], ['article' => ['x'], 'quantity' => '1'], 'x'];
+check('M603 stock-hints: 10 on hand, B holds 3 — a new order finds 7, B itself 10; the article by its number in any case, the service «Degustation» silent (no «führt Bestand»), a second row gets the rest; a delivered order and a broken body say nothing, one text per row',
+    $h6Ask(null, $h6Rows) === ['verfügbar 7 Fl.', '', '', 'verfügbar −1 Fl.', '', '', ''] && $h6Ask((int) $h6b->getId(), $h6Rows) === ['', '', '', 'verfügbar 2 Fl.', '', '', '']
+    && $h6Ask((int) $h6a->getId(), $h6Rows) === array_fill(0, 7, '') && $h6Ask(null, 'x') === [] && $h6Ask(null, []) === [],
+    json_encode([$h6Ask(null, $h6Rows), $h6Ask((int) $h6b->getId(), $h6Rows), $h6Ask((int) $h6a->getId(), $h6Rows)], JSON_UNESCAPED_UNICODE));
 
 $db->executeStatement('DELETE FROM mandator');
 

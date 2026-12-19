@@ -1,6 +1,6 @@
 # article
 
-2026-12-18
+2026-12-19
 
 ## entry
 
@@ -61,6 +61,11 @@ SOURCE=/packages/module-article/src/Stock/Repositories/StockMovementRepository.p
 SOURCE=/packages/module-article/res/migrations/Version20261218150000.php
 SOURCE=/packages/module-article/res/migrations/Version20261218170000.php
 SOURCE=/packages/module-article/src/Stock/StockFigures.php
+SOURCE=/packages/module-article/src/Stock/StockAtList.php
+SOURCE=/packages/module-article/src/Stock/StockAtCsv.php
+SOURCE=/packages/module-article/src/Pdf/StockAtPdf.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StockController/atDate.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StockController/atDate.help.tpl.php
 SOURCE=/packages/module-article/src/Stock/StockFigure.php
 SOURCE=/packages/module-article/src/Stock/QuantityFormat.php
 SOURCE=/packages/module-article/src/Stock/StockKind.php
@@ -223,8 +228,18 @@ Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §4.2–§4.4, �
 - **Navigation**: the group «Lager» (`lager`, sort 6 under debtor's `auftraege` — after Mahnungen) with «Bestand» and «Bewegungen» (seed `module-article.json`; without debtor the entries wait, ADR-050).
 - **Measurement** (plan §4.3, harness `module-article-stock` V, 2026-12-18 on the development machine — MariaDB local): 500 016 journal rows over 2 002 stock articles. Best of three: Bestand page 1 by number + count 12 ms · sorted by stock + count 146 ms · filter «negativ» + count 272 ms · last page 12 ms · the dated list (on hand of every article at a day) 85 ms · the figures of 50 articles (the article list) 9 ms · Bewegungen page 1 newest + count 607 ms · one article 1 ms · one day 427 ms. **Limit: 1 000 ms per list query** — all within; the journal-only model holds (Q1, no balance row). The slowest is Bewegungen unfiltered (a sort of the whole journal by `effective_at`): the first candidate for an index on `effective_at` when a journal grows past about 800 000 rows.
 
+## stock at a day, and what one document finds (P7b stage 6, built 2026-12-19)
+
+Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §8 B6 / B7, boards «Lager · 1» and «Lager · 5»; its «Settled while building» stage 6 lists every reading.
+
+- **«Bestand per Stichtag …»** (`/backend/order/stock/at-date`, a tool in the toolbar of Lager › Bestand, window mask `stock-at-date`): Stichtag (today by default, never in the future) and Warengruppe (preset from the list's filter, with its sub-groups); «PDF» and «CSV» answer the file as a download (`?date=&group=&format=pdf|csv`), the window stays. Books nothing, stores nothing.
+- **The list** `Stock\StockAtList::read()`: every article that «führt Bestand» (also with stock 0; an inactive one only while it held stock that day), quantity = `StockFigures::onHandAt()` at the END of the day, cost price = TODAY's, Wert per line and the total. An article with stock but without a cost price is not in the total and is counted below it. `note()` — «Arbeitsliste, nicht die Jahresendliste. …» — stands on every output: the list is computed on every call and changes with the cost price (board answer 8); the year-end figure is the booked stocktake (stage 5).
+- **PDF** `Pdf\StockAtPdf` through the kernel's `pdf/report`. **CSV** `Stock\StockAtCsv`: UTF-8 with BOM, `;`, CRLF, plain numbers; `text()` puts an apostrophe before a typed cell that would start a formula (`=`, `+`, `-`, `@`, also after blanks or in full width). It is the framework's first table export — not a shared writer (EXPORT-SHEET-001 in [`import.md`](import.md) stays open).
+- **`StockFigures::availableFor(variantIds, sourceType, sourceRef)`**: available for ONE document — on hand minus what the OTHERS reserve; its own reservation is not counted against it. The order window's hint reads it (order.md).
+
 ## rules
 
+- When a file carries typed text into a spreadsheet (CSV) → MUST pass the cell through a formula guard as `StockAtCsv::text()`; MUST NOT write an article name, number or unit raw
 - When a source changes what a document holds in stock terms (status change, line add / edit / delete) → MUST call `StockLedger::bringTo()` ONCE per write with the COMPLETE target state of the document, inside its own unit of work; MUST NOT send a delta, a status, or call it from a controller, repository or template
 - When a module needs the stock ledger → MUST take `StockLedgers::default($em, $actor)` unless a ledger was injected; MUST NOT instantiate `JournalStockLedger` or `PendingStockLedger` directly in production code (`PendingStockLedger` is a harness double)
 - When a stock movement is written → MUST go through `Stock\MovementWriter` (called by the journal ledger, later by the manual movements and the stocktake); MUST NOT create or persist a `StockMovement` anywhere else, MUST NOT update or delete a movement (a wrong one is answered by another), and MUST NOT write `stock_movement` by SQL (harness N1)
@@ -253,6 +268,7 @@ Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §4.2–§4.4, �
 
 ## pending
 
+- **Owner's look — P7b stage 6 (built 2026-12-19)**: Auftragswesen › Lager › Bestand → «Bestand per Stichtag …»: the window, «PDF» and «CSV» with today and an earlier day, with a product group; the CSV opened in Excel (columns, umlauts, the numbers calculate). The order window's hint: order.md.
 - **Owner's look — P7b stage 2 (built 2026-12-18)**: Auftragswesen › Lager › Bestand (filters «Bestand: negativ», «Status», sorts by Bestand / Verfügbar, «Spalten» → Einstandswert / Wert, ⋮ → «Bewegungen» / «Artikel öffnen»); Lager › Bewegungen (the lock opens the order; «Art: Auftrag»; Zeitpunkt «12.2026»); Stammdaten › Artikel (Bestand a number, negative red, «–» for a service; the window's section «Lager» with «Einstandswert», the figures and «Bewegungen»). The owner approved the four screens as static views 2026-12-19 (quantities «14.25», not «14.250»); owed is the live click-through after the deploy. Green on the merged tree 2026-12-19: module-article 176/0, module-article-stock 35/0, module-order 185/0, navigation-seeds 44/0.
 
 - **Owner's look — the searchable group fields** (ARTICLE-GROUP-FIELD-001, built 2026-12-18): Stammdaten › Auftragswesen › Artikel → «+ Artikel» / a row's window: «Warengruppe» opens the tree, typing finds a group with its path, a choice shows «A › … › Z»; no «– wählen –» row and no «×»; saving without a group shows the error on the field and «1 Fehler» jumps to it. Warengruppen → «Bearbeiten»: «Übergeordnete Gruppe» without the group itself and its sub-groups, «×» = the top level. The look is the «Verweis» field's (no new look).

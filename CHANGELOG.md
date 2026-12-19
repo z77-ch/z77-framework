@@ -59,6 +59,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
   column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
   `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
+- **module-article — «Bestand per Stichtag …» (P7b stage 6).** A new tool in the toolbar of Lager › Bestand: choose a day (today or
+  earlier) and a product group, «PDF» or «CSV» downloads the stock at the end of that day with Einstandswert, Wert per line and the total.
+  A working list, not the year-end list — computed on every call with TODAY's cost price, and it says so. Books nothing. No migration.
+- **module-order — the hint «verfügbar 18 Fl.» in the order window (P7b stage 6).** A quiet grey line under an article line whose quantity
+  is greater than what is available for this order (its own reservation is not counted against it); it follows the typing and never
+  refuses anything. Only for articles with «Führt Bestand», only until the order is delivered. **Note:** until the opening stocktake is
+  booked the stock of an article is 0, so its lines show the hint. A project that overrides `OrderController/edit.tpl.php` shows none.
+- **kernel — core.js «row hints».** `data-row-hints="<url>"` on a rows container: a quiet line per row that the server decides, asked
+  again while the rows are edited (contract in `fetch.md`).
 
 ### Changed
 

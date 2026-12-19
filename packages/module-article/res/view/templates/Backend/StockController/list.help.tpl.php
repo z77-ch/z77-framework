@@ -14,6 +14,7 @@
 </ul>
 <p><strong>Was noch folgt:</strong> Wareneingang, Korrektur und Inventur. Bis dahin zählt der Bestand nur die Aufträge. Aufträge, die schon vor der Lagerbuchhaltung im Status «Termin» oder «Geliefert» standen, zählen erst nach ihrer nächsten Änderung.</p>
 <p><strong>Filter</strong> in der Werkzeugzeile: <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen), <strong>Bestand</strong> (Alle oder nur negative) und <strong>Status</strong> (Aktive, Alle, Inaktive — beginnt auf «Aktive»; unter «Alle» steht ein inaktiver Artikel grau und durchgestrichen).</p>
+<p><strong>Bestand per Stichtag …</strong> in der Werkzeugzeile: der Bestand am Ende eines Tages als PDF oder CSV, mit Einstandswert, Wert und Total. Eine Arbeitsliste, nicht die Jahresendliste: der Einstandswert ist immer der von heute.</p>
 <p><strong>⋮</strong> am Zeilenanfang: <strong>Bewegungen</strong> öffnet Lager › Bewegungen, gesucht nach dieser Artikelnummer; <strong>Artikel öffnen</strong> öffnet den Artikel.</p>
 <p><strong>Suchen und sortieren:</strong> Nr. und Bezeichnung suchen einen Teil; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Nr., Bezeichnung, Bestand, Reserviert und Verfügbar sortieren.</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: <strong>Einstandswert</strong> (aus dem Artikel) und <strong>Wert</strong> (Bestand × Einstandswert, ohne Einstandswert «–») lassen sich dazunehmen; <strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer. Mehr dazu in der Hilfe «Listen bedienen».</p>

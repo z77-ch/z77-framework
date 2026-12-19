@@ -1,6 +1,6 @@
 # pdf
 
-2026-12-15
+2026-12-19
 
 ## entry
 
@@ -42,6 +42,7 @@ SOURCE=/packages/module-debtor/res/view/templates/pdf/dunningNotice.tpl.php
 SOURCE=/packages/module-debtor/src/Pdf/JournalPdf.php
 SOURCE=/packages/module-debtor/res/view/templates/pdf/invoiceJournal.tpl.php
 SOURCE=/packages/module-order/src/Pdf/OrderPdf.php
+SOURCE=/packages/module-article/src/Pdf/StockAtPdf.php
 SOURCE=/packages/module-order/res/view/templates/pdf/order.tpl.php
 SOURCE=/packages/module-order/res/view/templates/pdf/deliveryNote.tpl.php
 SOURCE=/packages/module-financial/src/Pdf/ReportPdf.php

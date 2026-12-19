@@ -149,6 +149,39 @@ class StockMovementRepository extends DoctrineRepository
         }, $rows);
     }
 
+    /**
+     * Every variant of the articles that keep stock, by number — the articles of «Bestand per
+     * Stichtag» (P7b stage 6, {@see \Z77\Module\Article\Stock\StockAtList}), active or not, with
+     * TODAY's cost price; not paged, the figures come from {@see onHandAt()}.
+     *
+     * @param list<int>|null $groupIds null = all product groups
+     * @return list<array{variant_id: int, product_id: int, number: string, name: string, unit: string, group_id: int, active: bool, cost_price: ?string}>
+     */
+    public function stockArticles(?array $groupIds = null): array
+    {
+        $where  = ['p.stock_relevant = 1'];
+        $params = [];
+        $types  = [];
+        $this->textAndGroups(null, null, $groupIds, $where, $params, $types);
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT v.id AS variant_id, p.id AS product_id, v.number, v.label, p.name, v.unit, p.product_group_id, p.active AS product_active, v.active AS variant_active, v.cost_price'
+            . ' FROM article_product p JOIN article_variant v ON v.product_id = p.id WHERE ' . implode(' AND ', $where) . ' ORDER BY v.number ASC, v.id ASC',
+            $params,
+            $types
+        );
+
+        return array_map(static fn(array $r): array => [
+            'variant_id' => (int) $r['variant_id'],
+            'product_id' => (int) $r['product_id'],
+            'number'     => (string) $r['number'],
+            'name'       => trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
+            'unit'       => (string) $r['unit'],
+            'group_id'   => (int) $r['product_group_id'],
+            'active'     => (bool) $r['product_active'] && (bool) $r['variant_active'],
+            'cost_price' => $r['cost_price'] !== null ? (string) $r['cost_price'] : null,
+        ], $rows);
+    }
+
     /** How many variants Lager › Bestand shows for $search — the pager and the badge. */
     public function countStockList(StockListSearch $search): int
     {
