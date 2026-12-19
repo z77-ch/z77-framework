@@ -13,8 +13,7 @@ use Z77\Module\Article\Stock\Entities\StockMovement;
  *     knows no order;
  *   - the manual kinds (owner Q6: goods receipt is its own kind) of a stock document
  *     ({@see StockBook}, stage 3);
- *   - the stocktake difference (stage 5). Until that stage is built no movement carries it; the
- *     filter already offers it (board «Lager · 2»).
+ *   - the difference a closed stocktake books (stage 5, {@see StocktakeService}).
  */
 final class StockKind
 {

@@ -39,7 +39,7 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
   document-mail kinds `quote`, `order-confirmation`, `delivery-note`.
 - **The stock seam**: every write calls article's `StockLedger::bringTo()` once with the order's
   complete target state (reserved in `confirmed`, consumed from `delivered` on). The ledger behind
-  it books nothing yet — see «Not built yet».
+  it writes module-article's stock journal (Auftragswesen › Lager).
 
 ## Requirements
 

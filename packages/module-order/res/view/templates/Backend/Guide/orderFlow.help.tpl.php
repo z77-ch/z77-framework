@@ -44,11 +44,10 @@
 
 <h4>Lager</h4>
 <p>Der Auftrag bucht das Lager selbst, mit dem Wechsel seiner Phase: in <strong>Termin</strong> wird die Menge jeder Artikelposition <strong>reserviert</strong>, ab <strong>Geliefert</strong> vom Bestand <strong>abgebucht</strong>; in <strong>Eröffnet</strong> und <strong>Abgelegt</strong> und nach dem Löschen hält der Auftrag nichts. Kommt gelieferte Ware zurück ins Lager (Auftrag zurückgesetzt, Menge verkleinert, Position entfernt), verlangt der Auftrag einen <strong>Grund der Rückbuchung</strong>; beim Löschen gilt der Grund des Löschens. Ein fehlender Bestand hält keinen Auftrag auf: er wird negativ.</p>
-<p>Die Zahlen stehen unter Auftragswesen › Lager › <strong>Bestand</strong> (Bestand, Reserviert, Verfügbar), jede Buchung unter <strong>Bewegungen</strong> — für Artikel mit dem Schalter «Führt Bestand». Ware, die hereinkommt, erfasst dort <strong>+ Wareneingang</strong>.</p>
+<p>Die Zahlen stehen unter Auftragswesen › Lager › <strong>Bestand</strong> (Bestand, Reserviert, Verfügbar), jede Buchung unter <strong>Bewegungen</strong> — für Artikel mit dem Schalter «Führt Bestand». Ware, die hereinkommt, erfasst dort <strong>+ Wareneingang</strong>. Gezählt wird unter Lager › <strong>Inventur</strong>.</p>
 
 <h4>Was es noch nicht gibt</h4>
 <ul>
-    <li><strong>Inventur</strong> (Zählliste, Zählung buchen) — folgt.</li>
     <li><strong>Offerte aufbewahren</strong>: die Offerte wird nicht archiviert. Ihr PDF zeigt immer den Auftrag, wie er jetzt ist — wird aus der Offerte ein Auftrag und ändert er sich, ist das Offerierte nicht mehr zu sehen. Wer es festhalten will, erfasst die Offerte ein zweites Mal als eigenen Auftrag und setzt diesen in einen Status der Phase «Abgelegt» (z.B. «Offerte angenommen»). Eine Kopierfunktion gibt es nicht.</li>
     <li><strong>Sammelrechnung</strong> (mehrere Aufträge in einer Rechnung) und Varianten eines Artikels (Jahrgang, Grösse) — noch nicht verfügbar.</li>
 </ul>

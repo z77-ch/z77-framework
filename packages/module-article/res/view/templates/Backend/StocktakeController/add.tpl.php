@@ -66,9 +66,7 @@ $first      = array_key_first($errors);
                         'label'     => 'Umfang',
                         'nodes'     => $groups,
                         'selected'  => $group,
-                        'noneLabel' => 'Alle Warengruppen',   // as in every group filter (owner 2026-12-19)
                         'invalid'   => isset($errors['group']),
-                        'labels'    => ['allIn' => 'In «%s»', 'clear' => 'Alle Warengruppen'],
                     ], 'Z77\\Module\\Article') ?>
                     <?= raw($fieldError('group')) ?>
                 </div>

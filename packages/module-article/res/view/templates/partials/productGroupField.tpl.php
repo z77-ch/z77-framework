@@ -21,12 +21,15 @@
  * @var string $label      the field's name for a screen reader («Warengruppe»)
  * @var list<array<string, mixed>> $nodes  `ProductGroupTree::selectableNodes()`
  * @var int $selected      the chosen group id, 0 = none
- * @var string $noneLabel  what «none» reads («– wählen –», «– keine (oberste Ebene) –»)
+ * @var string $noneLabel  what «none» reads («– wählen –», «– keine (oberste Ebene) –»); left out = «Alle
+ *                         Warengruppen», the one wording of every filter (owner 2026-12-19)
  * @var bool $required     «none» is refused by the server — not offered as a choice
  * @var bool $invalid      the field carries an error
- * @var array<string, string> $labels  the popover's texts that differ per field (`allIn`, `clear`)
+ * @var array<string, string> $labels  the popover's texts that differ per field (`allIn`, `clear`); left out = as in the
+ *                         filters: «Alle in «…»» and the wording of «none»
  */
-$selected = (int) ($selected ?? 0);
+$selected  = (int) ($selected ?? 0);
+$noneLabel = $noneLabel ?? 'Alle Warengruppen';
 ?>
 <?= $this->partial('partials/treePicker', [
     'id'         => $id,
@@ -41,6 +44,7 @@ $selected = (int) ($selected ?? 0);
     'value'      => $selected > 0 ? $selected : null,
     'labels'     => array_merge([
         'search' => 'Gruppe suchen …',
+        'clear'  => $noneLabel,
         'top'    => 'Alle Warengruppen',
         'open'   => 'Untergruppen öffnen',
         'none'   => 'Keine Gruppe gefunden.',

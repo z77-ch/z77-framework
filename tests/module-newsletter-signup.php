@@ -2124,9 +2124,9 @@ $orphan = [$none->go('/anmeldung')[0], $none->go('/newsletter/main/sign-up/subsc
     $none->go('/newsletter/main/sign-up/subscribe', ['email' => 'ohne@f.example.ch'])[0], $none->fetchGet('/newsletter/main/sign-up/check')[0]];
 check('F12 without module-frontend every action answers 404, a submit too, and nothing is stored', array_unique($orphan) === [404] && $count() === $before, json_encode($orphan));
 $config = DI::getModuleManager()->getModuleConfig('newsletter');
-check('F13 config: GUEST, the module never page-cached, no navigation seed; the form asks the e-mail only; module-frontend a suggestion, no requirement',
+check('F13 config: GUEST, the module never page-cached, no navigation seed for the public form; the form asks the e-mail only; module-frontend a suggestion, no requirement',
     ($config?->get('controllers')['main']['SignUpController'] ?? null) === ['controllerRole' => \Z77\Core\Config\AuthRole::GUEST] && ($config?->get('cache')['enabled'] ?? null) === false
-    && !str_contains((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), 'sign-up')
+    && !in_array('sign-up', array_column(json_decode((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), true), 'controller'), true)
     && array_keys((new \Z77\Module\Newsletter\Marketing\NewsletterSignUpForm())->fields()) === ['email']
     && isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['suggest']['z77/module-frontend'])
     && !isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['require']['z77/module-frontend']));

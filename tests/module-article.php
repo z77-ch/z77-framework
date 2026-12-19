@@ -1431,7 +1431,7 @@ check('B1 the module config announces ProductGroup, Product, Variant, Price, the
 ]);
 [$code, $out] = $run(['command' => 'migrate']);
 check('B2 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('B3 the seven tables exist (the journal `stock_movement` since P7b stage 1, the stocktake since stage 5)', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price', 'stock_movement', 'stocktake', 'stocktake_line'], $tables()) === []);
+check('B3 the eight tables exist (the journal `stock_movement` since P7b stage 1, `stock_document` since stage 3, the stocktake since stage 5)', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price', 'stock_movement', 'stock_document', 'stocktake', 'stocktake_line'], $tables()) === []);
 $allgemein = (int) $db->fetchOne("SELECT id FROM article_product_group WHERE parent_id IS NULL AND name = 'Allgemein'");
 check('B3a the data step created the root group «Allgemein» into the empty tree — and only it', $allgemein > 0 && $count('article_product_group') === 1);
 $migrations = glob($packages['Article'] . '/res/migrations/Version*.php');
