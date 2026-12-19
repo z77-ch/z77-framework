@@ -3650,22 +3650,25 @@ _Z77.core.priceMode = (function () {
 })();
 
 /* ── row hints ──────────────────────────────────────────────────────────────
- * A quiet line under a row that the SERVER decides (first user: «verfügbar 18 Fl.» under an order
- * line that asks for more than the stock holds, P7b stage 6). The script only asks and shows the
- * text (Rule 7: textContent, no markup, no comparing here). The server renders the hints with the
- * page; without the script they stand as rendered and follow at the next save.
+ * A field of a row is MARKED while the SERVER has something to say about it, the text is its hover
+ * title (first user: the quantity of an order line that asks for more than the stock holds,
+ * «verfügbar 18 Fl.», P7b stage 6, owner 2026-12-19). The script only asks and sets the text as
+ * attributes (Rule 7: no markup, no comparing here). The server renders the marks with the page;
+ * without the script they stand as rendered and follow at the next save.
  *
  * Contract:
  *   [data-row-hints="<url>"]      on the [data-rows] container: when a watched field changes or rows
  *                                 are added, moved or removed, ONE POST {rows: [{<key>: value}, …]}
  *                                 — every [data-row] in order, a row without watched fields as {}
  *     [data-row-hint-key="<key>"] a watched field of a row
- *     [data-row-hint]             the row's line, `hidden` while there is nothing to say; its
- *       [data-row-hint-text]      takes the text
+ *     [data-row-hint]             the row's field the hint is about: with a text it gets
+ *                                 [data-warn] (the marked look, _forms.scss), the text as `title`
+ *                                 and as `aria-description`; without one all three go. The field
+ *                                 has no title of its own.
  * The answer is plain JSON { hints: ['', 'verfügbar 18 Fl.', …] }, one text per row sent, '' =
  * none. The request waits until the typing rests; the same rows are not asked twice; an older
  * answer never wins. Nobody pressed anything for it, so it is quiet: no pending state, no message
- * when it fails (an expired session included) — the lines stay as they are.
+ * when it fails (an expired session included) — the marks stay as they are.
  */
 _Z77.core.rowHints = (function () {
     var REST_MS = 300;
@@ -3675,11 +3678,15 @@ _Z77.core.rowHints = (function () {
     }
 
     function _show(row, text) {
-        var line = row.querySelector('[data-row-hint]');
-        var slot = line && line.querySelector('[data-row-hint-text]');
-        if (!slot) return;
-        slot.textContent = text;
-        line.hidden = text === '';
+        var field = row.querySelector('[data-row-hint]');
+        if (!field) return;
+        if (text === '') {
+            ['data-warn', 'title', 'aria-description'].forEach(function (name) { field.removeAttribute(name); });
+            return;
+        }
+        field.setAttribute('data-warn', '');
+        field.setAttribute('title', text);
+        field.setAttribute('aria-description', text);
     }
 
     function _ask(box) {

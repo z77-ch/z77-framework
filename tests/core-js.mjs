@@ -52,7 +52,7 @@
  *      given back as rendered when clean; new content takes the form's state — against core.js
  *      AND core.min.js
  *   H  row hints ([data-row-hints], P7b stage 6): one POST when the typing rests, every row in
- *      order; shown as text; the same rows not asked twice, an older answer never wins; quiet when
+ *      order; the field marked, the text its title; the same rows not asked twice, an older answer never wins; quiet when
  *      it fails — against core.js AND core.min.js
  *   R4 a region answer's embedded envelope: its commands run after the swap (the newsletter's
  *      tab count), its flashes do not; R5/R6 only the TRAILING envelope counts, one in the middle
@@ -1535,13 +1535,13 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
             f.closest = (s) => (s === '[data-row-hints]' ? box : null);
             return f;
         });
-        const slot = new El('small'), line = new El('div', { hidden: true });
-        line.qsa['[data-row-hint-text]'] = [slot];
         el.qsa['[data-row-hint-key]'] = fields;
-        if (fields.length) el.qsa['[data-row-hint]'] = [line];
+        if (fields.length) el.qsa['[data-row-hint]'] = [fields[1]];
         box.appendChild(el);
-        return { el, fields, line, slot };
+        return { el, fields };
     };
+    const marks = (r) => ['data-warn', 'title', 'aria-description'].map((n) => r.fields[1].getAttribute(n));
+    const none = (r) => marks(r).every((v) => v === null);
     const a = row({ article: 'W-1', quantity: '2' }), t = row({}), b = row({ article: 'W-1', quantity: '9' });
     box.appendChild(new El('template'));
     ctx._Z77.core.rowHints.bind();
@@ -1556,15 +1556,15 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
         before === 0 && due.length === 1 && due[0].ms === 300 && fetchQueue.length === 1 && sent.url === '/o/stock-hints?id=5' && sent.init.method === 'POST' && sent.init.mode === 'same-origin' && sent.init.headers['X-CSRF-Token'] === 'tok'
         && sent.init.body === '{"rows":[{"article":"W-1","quantity":"12"},{},{"article":"W-1","quantity":"9"}]}', [before, due.length, sent && sent.init.body]);
     await answer(0, ['', '', '<b>verfügbar 3 Fl.</b>']);
-    check('H2 [' + name + '] the answer is shown per row as TEXT (no markup); a row with nothing to say keeps its line hidden, a row without one is left alone',
-        a.line.hidden === true && b.line.hidden === false && b.slot.textContent === '<b>verfügbar 3 Fl.</b>' && b.slot.innerHTML === undefined && t.line.hidden === true);
+    check('H2 [' + name + '] the row\'s field is marked (data-warn), the text its hover title and its aria-description — as attributes, never markup; a row with nothing to say stays unmarked, the typed value is left alone',
+        none(a) && JSON.stringify(marks(b)) === '["","<b>verfügbar 3 Fl.</b>","<b>verfügbar 3 Fl.</b>"]' && b.fields[1].innerHTML === undefined && b.fields[1].value === '9' && t.fields.length === 0, marks(b));
     document.dispatch('change', { target: a.fields[1] }); rest();
     check('H3 [' + name + '] the same rows are not asked twice (the blur\'s change after the typing)', fetchQueue.length === 1);
     type(b.fields[1], '8'); rest();
     type(b.fields[1], '1'); rest();
     await answer(2, ['', '', '']);
     await answer(1, ['', '', 'verfügbar 3 Fl.']);
-    check('H4 [' + name + '] an older answer never wins; an empty text hides the line again', fetchQueue.length === 3 && b.line.hidden === true && b.slot.textContent === '');
+    check('H4 [' + name + '] an older answer never wins; an empty text takes mark, title and description away', fetchQueue.length === 3 && none(b));
     box.children.splice(0, 1);
     document.dispatch('input', { target: box }); rest();
     check('H5 [' + name + '] a row removed, added or moved (the container\'s own input) asks again', fetchQueue.length === 4 && fetchQueue[3].init.body === '{"rows":[{},{"article":"W-1","quantity":"1"}]}');
@@ -1572,8 +1572,8 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     document.dispatch('input', { target: box }); rest();
     const again = fetchQueue.length === 5;
     fetchQueue[4].fail(new Error('net')); await settle();
-    check('H6 [' + name + '] a refusal or a lost connection is quiet — no flash, no message, the lines as they are — and the next change asks again',
-        again && flashes.children.length === 0 && messages.children.length === 0 && b.line.hidden === true && ctx.location.href === 'http://test/page');
+    check('H6 [' + name + '] a refusal or a lost connection is quiet — no flash, no message, the marks as they are — and the next change asks again',
+        again && flashes.children.length === 0 && messages.children.length === 0 && none(b) && ctx.location.href === 'http://test/page');
     box.isConnected = false;
     type(b.fields[1], '5'); rest();
     check('H7 [' + name + '] a window closed meanwhile asks nothing', fetchQueue.length === 5);

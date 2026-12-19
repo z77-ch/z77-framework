@@ -55,12 +55,17 @@ final class StockFigures
      * minus what OTHERS reserve — the document's own reservation is not counted against it.
      * $sourceRef null = a document that is not saved yet (it holds nothing).
      *
+     * A variant whose stock was NEVER RECORDED is left out ({@see StockMovementRepository::recorded()}):
+     * its sum says nothing about the shelf, only what documents took. One brought to 0 by a stocktake
+     * is in.
+     *
      * @param list<int> $variantIds
-     * @return array<int, int> variant id → thousandths, every id asked for
+     * @return array<int, int> variant id → thousandths, only variants with a recorded stock
      */
     public function availableFor(array $variantIds, string $sourceType, ?string $sourceRef): array
     {
-        $available = array_map(static fn(StockFigure $figure): int => $figure->available(), $this->of($variantIds));
+        $recorded  = $this->journal()->recorded(array_values(array_unique($variantIds)));
+        $available = array_map(static fn(StockFigure $figure): int => $figure->available(), $this->of($recorded));
         if ($available === [] || $sourceRef === null) {
             return $available;
         }

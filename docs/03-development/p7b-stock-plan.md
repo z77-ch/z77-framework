@@ -616,13 +616,18 @@ owner confirms or corrects them at his look (none changes what is booked):
 **Stage 6 (2026-12-19)** — B6: `StockFigures::availableFor()`, module-order's `Stock\AvailabilityHints`,
 `OrderControllerTrait::stockHintsAction()`, core.js «row hints». B7: `Stock\StockAtList`,
 `Stock\StockAtCsv`, `Pdf\StockAtPdf`, `StockControllerTrait::atDateAction()` with its window and help.
-No migration. Harness `module-article` S601–S606, `module-article-stock` F601–F604, `module-order`
+No migration. Harness `module-article` S601–S606, `module-article-stock` F601–F604 (F601b), `module-order`
 T601–T604, F601, M601–M603, `core-js` H1–H7. Built 2026-12-19, settled while building — the owner
 confirms or corrects:
 
-1. **Before the stock is in operation** (no opening stocktake) an article's stock is 0, so EVERY row of
-   an article that «führt Bestand» shows the hint. Not suppressed here: «in Betrieb» is stage 4's state.
-   One place to tie it in: `OrderControllerTrait::orderShowsStockHints()`. Owner question.
+1. **Mark instead of a line** — the owner's decision of 2026-12-19 at his look, against the approved board «Lager · 5»
+   (a grey line under the row): the QUANTITY itself is marked conspicuously while typing (tint, line, bar at the left — not
+   the red of an error), «verfügbar 18 Fl.» is its hover title and its description for screen readers. A phone shows the mark
+   only (no hover).
+1b. **No hint without a recorded stock** (2026-12-19, proposed to the owner, who was informed; also not on the board): an article
+   that has no movement of a kind other than `source` shows nothing — before the opening stocktake every row would have been
+   marked. No setting, no tie to stage 4. One brought to 0 by a stocktake does get the hint. For stage 5: a count WITHOUT a
+   difference writes no movement (a movement moves something, §4.1), so an article counted 0 at stock 0 stays unrecorded.
 2. **Own reservation**: what THIS order holds in Termin is added back (board: «120 verfügbar inklusive
    der eigenen Reservierung»). The whole order's, not the row's: moving a quantity between two rows changes nothing.
 3. **Two rows of one article share the figure**: the rows above are deducted first, so the second may

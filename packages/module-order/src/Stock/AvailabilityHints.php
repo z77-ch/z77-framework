@@ -8,13 +8,14 @@ use Z77\Module\Order\Entities\OrderPhase;
 use Z77\Module\Order\Entities\SalesOrderLine;
 
 /**
- * The quiet hint «verfügbar 18 Fl.» under an order line (P7b stage 6, p7b-stock-plan.md §8 B6; owner
+ * The quiet hint «verfügbar 18 Fl.» on an order line's quantity (P7b stage 6, p7b-stock-plan.md §8 B6; owner
  * Q10, board answer 11) — pure, the harness checks it offline. A hint only: nothing is refused and
  * nothing is locked on it (negative stock is allowed, Q2). It is a figure of the moment.
  *
  *   - a line gets it when its quantity is GREATER than what is available for it; the caller hands in
  *     what is available for THIS order (`StockFigures::availableFor()` — the order's own reservation
- *     is not counted against it) and leaves out articles that do not keep stock;
+ *     is not counted against it) and leaves out articles that do not keep stock or whose stock was
+ *     never recorded;
  *   - several lines of the same article share it: what the lines above ask for is gone for the next;
  *   - a return (negative quantity), an empty or unreadable quantity says nothing and takes nothing —
  *     goods not back yet are not available (Q4).
@@ -35,7 +36,7 @@ final class AvailabilityHints
      * @param list<array{variant: int|null, unit: string, quantity: string}> $lines the rows as they stand in the
      *        form, in order (variant null = no article, or none this rule looks at)
      * @param array<int, int> $available variant id → thousandths available for this order; a variant that is
-     *        not in it keeps no stock
+     *        not in it keeps no stock, or none was ever recorded
      * @return list<string> one text per row, '' = nothing to say
      */
     public static function of(array $lines, array $available): array

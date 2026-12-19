@@ -129,7 +129,7 @@ $vat = $liableToVat ?? true;
 <section data-help-field="quantity">
 <h3>Menge</h3>
 <p>Mit höchstens drei Dezimalen (0.25 h). <strong>Negativ</strong> = eine Rücknahme (Ware zurück, im Lager ein Zugang).</p>
-<p>Steht unter der Zeile grau <strong>verfügbar 18 Fl.</strong>, ist die Menge grösser als das, was vom Artikel frei ist: Bestand minus die Reservierungen der <strong>anderen</strong> Aufträge. Was dieser Auftrag selbst reserviert hat, zählt nicht gegen ihn. Steht derselbe Artikel auf mehreren Zeilen, ist die Menge der Zeilen darüber schon abgezogen. Es ist nur ein Hinweis für den Moment: speichern, bestätigen und liefern geht trotzdem. Er erscheint nur bei Artikeln mit «Führt Bestand» und nur, solange der Auftrag nicht geliefert ist.</p>
+<p>Ist die Menge <strong>hinterlegt und links mit einem Balken</strong> markiert, ist sie grösser als das, was vom Artikel frei ist. Mit der Maus darauf steht die Zahl, zum Beispiel <strong>verfügbar 18 Fl.</strong>: Bestand minus die Reservierungen der <strong>anderen</strong> Aufträge. Was dieser Auftrag selbst reserviert hat, zählt nicht gegen ihn. Steht derselbe Artikel auf mehreren Zeilen, ist die Menge der Zeilen darüber schon abgezogen. Es ist nur ein Hinweis für den Moment: speichern, bestätigen und liefern geht trotzdem. Er erscheint nur bei Artikeln mit «Führt Bestand», deren Bestand schon einmal erfasst wurde (Wareneingang, Korrektur, Anfangsbestand oder Inventur), und nur, solange der Auftrag nicht geliefert ist.</p>
 </section>
 
 <section data-help-field="unit">

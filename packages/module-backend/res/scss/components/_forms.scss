@@ -467,6 +467,21 @@
     font-size: var(--font-size-md);
 }
 
+/* A field the server has a HINT about (first user: the quantity of an order line above the stock,
+ * «verfügbar 18 Fl.» as its title — core.js «row hints», owner 2026-12-19). Not an error: saving goes
+ * on; a field error (`aria-invalid`) wins. Never by colour alone: the tinted ground, a full line and
+ * a bar at the left edge. The line is the warning colour drawn toward the ink — `--be-warn` itself is
+ * too light for a line on the card in four light palettes (2.1–2.3:1; mixed ≥ 3:1 everywhere). It stands
+ * at rest, on hover and on focus — hence the element in the selector: one step over `look.quiet`'s hover. */
+:is(input, select).be-input[data-warn]:not(:disabled):not([readonly]):not([aria-invalid="true"]) {
+    --be-warn-line:   color-mix(in srgb, var(--be-warn) 70%, var(--be-text));
+    border-color:     var(--be-warn-line);
+    background-color: color-mix(in srgb, var(--be-warn) 20%, var(--be-field));
+    box-shadow:       inset 3px 0 0 var(--be-warn-line);
+
+    &:focus { box-shadow: inset 3px 0 0 var(--be-warn-line), 0 0 0 2px color-mix(in srgb, var(--be-warn) 35%, transparent); }
+}
+
 /* A short value beside a button in a row (an invoice number). */
 .be-input--short { width: 7rem; }
 

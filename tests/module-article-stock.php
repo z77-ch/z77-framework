@@ -420,13 +420,22 @@ check('F7 the movement filters: a source type, a kind (no receipt yet), the peri
 // ── F6xx. what stage 6 reads: available for ONE order, the stock of a day ─
 
 $f6Tx = static fn(string $ref, string $reserved, string $consumed) => $tx->run(fn() => $ledger->bringTo(new StockRequest('order', $ref, 'lines', 'harness', [new StockLineTarget('1', $fV3, $reserved, $consumed)])));
+$f6Count = static fn(int $variant, string $quantity, string $kind) => $db->insert('stock_movement', ['variant_id' => $variant, 'place_code' => 'main', 'kind' => $kind, 'quantity_delta' => $quantity, 'reserved_delta' => '0.000',
+    'source_type' => '', 'source_ref' => '', 'line_ref' => '', 'trigger_text' => 'harness', 'reason' => null, 'effective_at' => date('Y-m-d H:i:s'), 'booked_at' => date('Y-m-d H:i:s'), 'actor' => 'harness']);
+$f6Never = $fFigures->availableFor([$v1, $fV3], 'order', null);
+$f6Count($fV3, '1.000', 'receipt');
+$f6Count($fV3, '-1.000', 'correction');
 $f6Tx('601', '5', '0');
 $f6Tx('602', '3', '0');
-check('F601 availableFor(): what ONE document finds — its own reservation is not counted against it, the others\' are; a document not saved yet (null) and an unknown one hold nothing; every id asked is answered',
-    $fFigures->ofVariant($fV3)->available() === 4000 && $fFigures->availableFor([$fV3, 999999], 'order', '601') === [$fV3 => 9000, 999999 => 0]
+check('F601 availableFor(): what ONE document finds — its own reservation is not counted against it, the others\' are; a document not saved yet (null) and an unknown one hold nothing; a variant whose stock was NEVER RECORDED (only movements of documents, or none) is left out — owner 2026-12-19',
+    $f6Never === [] && $fFigures->ofVariant($fV3)->available() === 4000 && $fFigures->availableFor([$fV3, $v1, $fV3, 999999], 'order', '601') === [$fV3 => 9000]
     && $fFigures->availableFor([$fV3], 'order', '602') === [$fV3 => 7000] && $fFigures->availableFor([$fV3], 'order', null) === [$fV3 => 4000]
     && $fFigures->availableFor([$fV3], 'other', '601') === [$fV3 => 4000] && $fFigures->availableFor([], 'order', '601') === [],
-    json_encode($fFigures->availableFor([$fV3, 999999], 'order', '601')));
+    json_encode([$f6Never, $fFigures->availableFor([$fV3, $v1, 999999], 'order', '601')]));
+$f6Count($v1, number_format(-$fFigures->ofVariant($v1)->onHand / 1000, 3, '.', ''), 'stocktake');
+check('F601b a stocktake that brings an article to 0 records its stock: it is answered now, on hand 0 minus what is reserved',
+    $fFigures->ofVariant($v1)->onHand === 0 && $fFigures->availableFor([$v1], 'order', null) === [$v1 => -1000], json_encode($fFigures->availableFor([$v1], 'order', null)));
+$db->executeStatement("DELETE FROM stock_movement WHERE kind = 'stocktake' AND variant_id = ?", [$v1]);   // the checks below count on v1's own stock
 $f6Day  = static fn(string $day, ?array $groups = null) => \Z77\Module\Article\Stock\StockAtList::read($em, new \DateTimeImmutable($day), $groups, '', 'CHF', new \DateTimeImmutable('now'));
 $f6Show = static fn(\Z77\Module\Article\Stock\StockAtList $l): array => array_map(static fn($r) => [$r->number, $r->figure->onHand, $r->value()?->toDecimal()], $l->rows);
 $f6Now  = $f6Day(date('Y-m-d'));

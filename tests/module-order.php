@@ -694,9 +694,11 @@ check('F19 the shared field: `subject_label`, maxlength 80, a <datalist> of the 
     && str_contains($pickTrait, "'target'    => 'input[name=\"subject_label\"][data-prefill]',") && str_contains($pickTrait, "'untouched' => true,")
     && str_contains($coreJs, "if (!el.hasAttribute('data-prefill') || el.value !== el.getAttribute('data-prefill')) return;"));
 $f601Act = (string) (preg_match('/function stockHintsAction\(.*?\n    \}/s', $orderTrait, $f601M) === 1 ? $f601M[0] : '');
-check('F601 the stock hint in the window (P7b stage 6): article and quantity are the watched fields, the line under the row grey and hidden while empty, escaped; the rows container names the address only when this order shows hints; `stock-hints` is a POST by the script (CSRF) that reads only — it never saves, never refuses; the help explains it at «Menge»',
+check('F601 the stock hint in the window (P7b stage 6): article and quantity are the watched fields; the QUANTITY is marked (`data-warn`) with the text as hover title and for screen readers, escaped — no second line under the row (owner 2026-12-19); the rows container names the address only when this order shows hints; `stock-hints` is a POST by the script (CSRF) that reads only — it never saves, never refuses; the help explains it at «Menge»',
     str_contains($orderTpl, 'data-row-hint-key="article"') && str_contains($orderTpl, 'data-row-hint-key="quantity"')
-    && str_contains($orderTpl, "<div class=\"be-list__row\" data-row-hint<?= \$hint === '' ? ' hidden' : '' ?>>") && str_contains($orderTpl, '<small class="be-form__hint" role="status" data-row-hint-text><?= e($hint) ?></small>')
+    && str_contains($orderTpl, "' data-row-hint' . (\$hint !== '' ? ' data-warn title=\"' . e(\$hint) . '\" aria-description=\"' . e(\$hint) . '\"' : '')")
+    && preg_match('/name="<\?= \$p \?>\[quantity\]"[^\n]*<\?= \$hintAttr \?>>/', $orderTpl) === 1 && !str_contains($orderTpl, 'data-row-hint-text')
+    && preg_match('/\.be-input\[data-warn\][^{]*:not\(\[aria-invalid="true"\]\) \{/', (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_forms.scss')) === 1
     && str_contains($orderTpl, "<?= \$stockHints !== null ? ' data-row-hints=\"' . e(\$actionBase . '/stock-hints'")
     && preg_match("/#\[Fetch, HttpMethod\('POST'\)\]\s+protected function stockHintsAction\(\): JsonResponse/", $orderTrait) === 1
     && $f601Act !== '' && !str_contains($f601Act, 'orderService()->') && !str_contains($f601Act, 'run(')
@@ -2059,6 +2061,7 @@ check('M72 an exempt order (`adoptClosed()`) books NOTHING in the journal — ad
     $sAd->isStockExempt() && $sAd->getStatusCode() === 'delivered' && $sRows((int) $sAd->getId()) === 0 && $sOnHand($variantId) === $sOnHandBefore);
 
 // ── M6xx: the hint's figures over real orders (P7b stage 6) ─────────────────
+$h6Silent = (new \Z77\Module\Article\Stock\StockFigures($em))->availableFor([$variantId], 'order', null);   // before: only orders have moved it
 // The stock is 10 for this block (a movement of its own), two orders in Termin hold 4 and 3.
 $db->insert('stock_movement', ['variant_id' => $variantId, 'place_code' => 'main', 'kind' => 'correction', 'quantity_delta' => number_format(10 - (float) $sOnHand($variantId), 3, '.', ''), 'reserved_delta' => '0.000',
     'source_type' => '', 'source_ref' => '', 'line_ref' => '', 'trigger_text' => 'harness', 'reason' => 'harness', 'effective_at' => '2026-12-18 08:00:00', 'booked_at' => '2026-12-18 08:00:00', 'actor' => 'harness']);
@@ -2072,8 +2075,8 @@ $h6a   = $h6Order('4');
 $h6b   = $h6Order('3');
 $h6For = static fn(?SalesOrder $o): int => (new \Z77\Module\Article\Stock\StockFigures($em))->availableFor([$variantId], \Z77\Module\Order\Stock\OrderStockSourceLink::SOURCE_TYPE, $o === null ? null : (string) $o->getId())[$variantId] + $h6Base;
 $h6Say = static fn(?SalesOrder $o, string $quantity): string => \Z77\Module\Order\Stock\AvailabilityHints::of([['variant' => $variantId, 'unit' => 'Fl.', 'quantity' => $quantity]], [$variantId => $h6For($o)])[0];
-check('M601 an order in Termin does not count its OWN reservation against itself: with 10 on hand, 4 reserved by A and 3 by B, A finds 7, B finds 6, a new order 3 — A says nothing at 4 and 7, «verfügbar 7 Fl.» at 8',
-    [$h6For($h6a), $h6For($h6b), $h6For(null)] === [7000, 6000, 3000] && $h6Say($h6a, '4') === '' && $h6Say($h6a, '7') === '' && $h6Say($h6a, '8') === 'verfügbar 7 Fl.' && $h6Say(null, '4') === 'verfügbar 3 Fl.',
+check('M601 an order in Termin does not count its OWN reservation against itself: with 10 on hand, 4 reserved by A and 3 by B, A finds 7, B finds 6, a new order 3 — A says nothing at 4 and 7, «verfügbar 7 Fl.» at 8; before the stock was ever recorded the article is not answered at all (owner 2026-12-19)',
+    $h6Silent === [] && [$h6For($h6a), $h6For($h6b), $h6For(null)] === [7000, 6000, 3000] && $h6Say($h6a, '4') === '' && $h6Say($h6a, '7') === '' && $h6Say($h6a, '8') === 'verfügbar 7 Fl.' && $h6Say(null, '4') === 'verfügbar 3 Fl.',
     json_encode([$h6For($h6a), $h6For($h6b), $h6For(null), $h6Base]));
 $h6a = $real->update((int) $h6a->getId(), $h6a->getVersion(), new $D($contactId, '2026-12-19', 'Hinweis', lines: [$L::article($variantId, '99', id: (int) $h6a->getLines()[0]->getId())]));
 $h6a = $real->printDeliveryNote((int) $h6a->getId(), $h6a->getVersion());

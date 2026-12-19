@@ -1,6 +1,6 @@
 # css-backend
 
-2026-12-18
+2026-12-19
 
 ## entry
 
@@ -155,6 +155,7 @@ itself into `public/` is NOT touched — that file belongs to the project.
 | CSS reset, incl. `[hidden] { display: none !important }` (the attribute always hides — HIDDEN-RESET-001) | `base/_normalize.scss` |
 | Button, form, card, alert, badge, table, modal, pagination | `components/_*.scss` |
 | The input LOOK of every text control (line, corner, ground, ink, focus ring) — `.be-input`, `.be-form__control`, `.be-form__field input/select`, `.be-form__param-row input`, `.be-list__filter-input` all `@include` it; geometry stays per rule. A control inside a `.be-list__row` is QUIET (`look.quiet`: no ground/line at rest, line on hover, field + accent on focus, an `aria-invalid` line stays) | `components/_input-look.scss` (mixins `look.rest` / `look.focus` / `look.quiet`) |
+| A field with a HINT that is no error (the order line's quantity above the stock — core.js «row hints»): `data-warn` on a `.be-input` — tinted ground, full line and a bar at the left, at rest, on hover and on focus, also in a quiet table row; `aria-invalid` wins. The line is `--be-warn` mixed 70 % toward the ink (≥ 3:1 on card and tint in every palette, the bare token is 2.1–2.3:1 in four light ones) | `components/_forms.scss` |
 | Form helpers instead of inline styles: one-column grid `.be-form__grid--single`, the address rows `.be-form__grid--street` (Strasse wide · Nr. 5rem) and `--place` (PLZ 6rem · Ort wide · Land 5rem — `_addressFields`, ui-patterns U4), fill grid `--fill`, warning hint `.be-form__hint--warn`, the 2FA enrolment's `.be-form__qr` and `.be-form__secret`, divider `.be-form__divider`, option column `.be-form__stack`, short input `.be-input--short`; a disabled `.be-choice` dims itself | `components/_forms.scss` |
 | The row ⋮'s context menu (owner 2026-10-22, MENU-001 in [`fetch.md`](fetch.md)): the fixed box `.z77-menu` core.js builds (above windows and help), the card `.be-menu` (surface, line, corner, shadow, min 12rem, max-height with scroll), `.be-menu__item` rows (icon + label, ≈ 2rem, accent on hover / focus), `--danger` red, `.be-menu__form` (a form around one item), `.be-menu__switch` (a real switch as a row — the Drive's «Aktiv»), `.be-menu__note` (+ `--error`, `--warn`); the open ⋮ keeps its hover look (`[aria-expanded="true"]`, `_list.scss`). ONE look for every row menu | `components/_menu.scss` |
 | Records listed in a dialog with per-record buttons (`.be-modal__rows` / `__row` / `__row-main` / `__row-name` / `__row-meta` — Drive trash, access rules); messages in an alert (`.be-modal__alert-list`); a fixed STATE line that stands in a dialog where a control would be — not a defect, not a warning (`.be-modal__alert--info`: `--be-accent-soft` ground, body text colour, a 25 % accent border, like `.badge--info`; first user the account dialog's «MWST-Konto des Mandanten — ab {Datum} …» instead of the switch «Nur durch Module bebuchbar», 2026-11-25) | `components/_modal.scss` / `components/_alerts.scss` |

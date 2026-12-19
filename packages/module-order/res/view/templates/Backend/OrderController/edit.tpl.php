@@ -63,8 +63,9 @@
  * @var bool $liableToVat  false = the order is computed WITHOUT VAT (the mandator is not liable, owner 2026-10-21 —
  *                         `OrderService::chargesVat()`): no MWST column, no rates for core.js, no VAT rows in the totals
  * @var array<string, array{name: string, unit: string, taxCode: string, account: string, offered: bool}> $articles  article number → what it brings
- * @var list<string>|null $stockHints  per row «verfügbar 18 Fl.» ('' = nothing to say), null = this order shows no hints
- *                                     (P7b stage 6; a hint, never a refusal — core.js «row hints» asks again while typing)
+ * @var list<string>|null $stockHints  per row «verfügbar 18 Fl.» ('' = nothing to say), null = this order shows no hints: the
+ *                                     QUANTITY is marked (`data-warn`), the text is its title (P7b stage 6, owner 2026-12-19;
+ *                                     a hint, never a refusal — core.js «row hints» asks again while typing)
  * @var \Z77\Module\Debtor\Entities\Invoice|null $preview  debtor's preview of the STORED order (D11)
  * @var string $currency  the order's currency (the totals' before there is a preview)
  * @var list<string> $previewProblems  what the booking print would refuse now
@@ -436,6 +437,9 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             $p    = 'rows[' . $i . ']';
             $rid  = 'order-row-' . $i . '-';
             $err  = static fn(string $f): string => is_int($i) ? $form->rowError($i, $f) : '';
+            // The stock hint sits on the quantity: marked, the text as its hover title and for screen readers.
+            $hint     = $stockHints !== null && is_int($i) ? ($stockHints[$i] ?? '') : '';
+            $hintAttr = $stockHints === null ? '' : ' data-row-hint' . ($hint !== '' ? ' data-warn title="' . e($hint) . '" aria-description="' . e($hint) . '"' : '');
             $text = $row['type'] === LineType::Text->value;
             $art  = $row['article'] !== '' ? ($articles[$row['article']] ?? null) : null;
             // The VAT rate of the line: the article's tax code (D3), a kept free line's own (display only).
@@ -466,7 +470,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                     <?php // The number is typed (when known — the fastest path) or chosen in the picker (the magnifier, owner 2026-10-19); no datalist since 2026-10-20 (owner: the picker searches). ?>
                     <span class="be-list__cell be-rows__article"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>article" name="<?= $p ?>[article]" value="<?= e($row['article']) ?>" spellcheck="false" data-fill-url="<?= e($actionBase . '/article-defaults') ?>" data-fill-with="order_date service_from price_mode" data-row-hint-key="article" data-help-key="article" aria-label="Artikel" aria-invalid="<?= $invalid($err('article')) ?>"<?= $art !== null ? ' title="' . e($art['name']) . '"' : '' ?><?= $row['id'] !== '' && $row['article'] === '' ? ' placeholder="ohne Artikel"' : '' ?>><?php if ($editable): $pick = \Z77\Module\Article\Ui\ArticlePicker::url($pickUrl, ['target' => $rid . 'article'] + $pickState); ?><a class="be-rows__pick" href="<?= e($pick) ?>" target="_blank" rel="noopener" data-window-open="<?= e($pick) ?>" data-window-with="<?= e($pickWith) ?>" title="Artikel wählen …" aria-label="Artikel wählen …"><svg class="be-icon" width="13" height="13" aria-hidden="true"><use href="#icon-search"/></svg></a><?php endif; ?></span>
                     <?= raw($textCell(false, ['data-fill-key' => 'text'])) ?>
-                    <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>quantity" name="<?= $p ?>[quantity]" value="<?= e($row['quantity']) ?>" inputmode="decimal" data-sum-qty data-row-hint-key="quantity" data-help-key="quantity" aria-label="Menge" aria-invalid="<?= $invalid($err('quantity')) ?>"></span>
+                    <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>quantity" name="<?= $p ?>[quantity]" value="<?= e($row['quantity']) ?>" inputmode="decimal" data-sum-qty data-row-hint-key="quantity" data-help-key="quantity" aria-label="Menge" aria-invalid="<?= $invalid($err('quantity')) ?>"<?= $hintAttr ?>></span>
                     <span class="be-list__cell"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>unit" name="<?= $p ?>[unit]" value="<?= e($row['unit']) ?>" maxlength="16" data-fill-key="unit" data-help-key="unit" aria-label="Einheit" aria-invalid="<?= $invalid($err('unit')) ?>"></span>
                     <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>price" name="<?= $p ?>[price]" value="<?= e($row['price']) ?>" inputmode="decimal" data-fill-key="price" data-sum-price data-price-mode-price data-help-key="price" aria-label="Preis" aria-invalid="<?= $invalid($err('price')) ?>"></span>
                     <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>discount" name="<?= $p ?>[discount]" value="<?= e($row['discount']) ?>" inputmode="decimal" data-sum-discount data-help-key="discount" aria-label="Rabatt in Prozent" aria-invalid="<?= $invalid($err('discount')) ?>"></span>
@@ -497,12 +501,6 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                         <small class="be-form__field-error"><?= e($message) ?></small>
                         <?php endforeach; ?>
                     </span>
-                </div>
-                <?php endif; ?>
-                <?php if ($stockHints !== null && !$text): $hint = is_int($i) ? ($stockHints[$i] ?? '') : ''; ?>
-                <?php // The quiet stock hint (P7b stage 6): the place of a row error, but grey — saving and delivering go on. ?>
-                <div class="be-list__row" data-row-hint<?= $hint === '' ? ' hidden' : '' ?>>
-                    <span class="be-list__cell be-list__cell--wrap be-list__cell--span"><small class="be-form__hint" role="status" data-row-hint-text><?= e($hint) ?></small></span>
                 </div>
                 <?php endif; ?>
             </div>

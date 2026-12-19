@@ -115,7 +115,7 @@ use Z77\Core\DI,
  *   - `article-defaults` — what a line takes from the chosen article, for core.js «fill» (reads only);
  *     `article-pick` — «Artikel wählen …», article's searching picker ({@see ArticlePickerTrait},
  *     owner 2026-10-19): a row's «…» puts the chosen number into THAT row, «+ Artikel» into a new one;
- *   - `stock-hints` — the quiet «verfügbar 18 Fl.» per row (P7b stage 6, {@see AvailabilityHints}) for
+ *   - `stock-hints` — the hint «verfügbar 18 Fl.» per row (P7b stage 6, {@see AvailabilityHints}) for
  *     core.js «row hints» while the rows are edited (reads only, refuses nothing).
  *
  * Every write goes through {@see OrderService} with the logged-in user as actor. No JavaScript of

@@ -78,6 +78,26 @@ class StockMovementRepository extends DoctrineRepository
     }
 
     /**
+     * Which of $variantIds have a RECORDED stock: at least one movement that does not come from a
+     * source document — any kind but `source` (goods receipt, correction, opening, stocktake …).
+     *
+     * @param list<int> $variantIds
+     * @return list<int>
+     */
+    public function recorded(array $variantIds): array
+    {
+        if ($variantIds === []) {
+            return [];
+        }
+
+        return array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT DISTINCT variant_id FROM stock_movement WHERE variant_id IN (' . implode(', ', array_fill(0, count($variantIds), '?')) . ') AND kind <> ? ORDER BY variant_id',
+            [...array_values($variantIds), StockKind::SOURCE],
+            [...array_fill(0, count($variantIds), ParameterType::INTEGER), ParameterType::STRING]
+        ));
+    }
+
+    /**
      * The stock on hand at $moment: Σ `quantity_delta` with `effective_at` ≤ $moment, per variant
      * (§4.2 «Bestand am Stichtag»); $variantIds null = every variant with a movement until then.
      *
