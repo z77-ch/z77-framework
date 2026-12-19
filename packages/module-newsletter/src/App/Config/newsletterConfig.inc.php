@@ -89,8 +89,12 @@ return [
 
     // «Erneut senden» on Service › Postausgang (NEWSLETTER-UNSUB-CANCEL-001): module-mailing's
     // registry `outboxRetryVetoes` asks the veto of the source prefix — a failed newsletter mail
-    // to an address now on the suppression list is not sent again.
-    'outboxRetryVetoes' => ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class],
+    // to an address now on the suppression list is not sent again; a failed confirmation mail of the
+    // public sign-up (ADR-064) only while its request is still open and its link valid.
+    'outboxRetryVetoes' => [
+        'newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class,
+        'signup'     => \Z77\Module\Newsletter\SignUp\SignUpRetryVeto::class,
+    ],
 
     // Seam 2 — mail blocks, a list of classes. The seven built-in ones (ADR-062 decision 2;
     // `columns` since the addendum 2026-12-06).
@@ -129,7 +133,8 @@ return [
     // The public sign-up (ADR-064 decision 16, newsletter-sign-up-bauplan.md §4): what a confirmed request
     // becomes, key => class implementing `SignUp\SignUpHandOver`, read by `SignUp\SignUpHandOvers` the way the
     // seams are (the key here plus the extension file `App/Config/signUpHandOversConfig.inc.php` of any module).
-    // The built-in one gives the marketing record's yes. Nothing calls it before stage 3.
+    // The built-in one gives the marketing record's yes. `SignUp\SignUpRequests::request()` takes a request
+    // for a key (stage 3); its click runs the hand-over (stage 4).
     'signUpHandOvers' => [
         'newsletter' => NewsletterSignUp::class,
     ],

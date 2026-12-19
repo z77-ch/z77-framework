@@ -29,6 +29,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   `SignUp\SignUpTexts`), the mail veto `SignUp\MailVeto` over the suppression list. Additive in `MarketingRecords`: `operatorRefusal()`
   (the operator's refusal sentences, now used by Marketing-Datensätze too — unchanged) and `consentByPerson()` takes a first name and a
   Briefanrede for a new record. A yes stored as `signup:<id>` reads «Anmeldung» in the column «Herkunft». No migration, nothing visible.
+- **module-newsletter — public sign-up, stage 3: the request service, the token, the confirmation mail (ADR-064).** `SignUp\SignUpRequests`
+  — `request()` (the one call a sign-up form makes: stores a request, then queues the confirmation mail through the outbox unless the
+  address is undeliverable, the hand-over's cap per address is reached or a test door has no redirect; the visitor is told nothing of
+  it), `resolve()` (the request a link names), `resend()` (the operator's «Mail erneut senden», counted against the cap). The link
+  `/bestaetigung/<token>` carries a token derived per request (`SignUp\RequestTokens`); the mail `emails/signUpConfirmation` has fixed
+  text from `signUpTexts` (new keys `mail…`) and the link only — no typed value, no `List-Unsubscribe`. «Erneut senden» on Postausgang
+  of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). Nothing
+  calls `request()` yet: the confirmation page follows with stage 4, the form with stage 6. No migration, no deploy step.
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

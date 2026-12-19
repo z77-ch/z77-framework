@@ -32,7 +32,22 @@
  *     request changes nothing; `consentByPerson()` with first name and Briefanrede; the mail veto
  *     `Marketing\UndeliverableVeto`; the hand-over inside the framework's unit of work and writers' lock.
  *
- * Later stages add their sections (T, Q, P, C, O, F, D — the plan's §6).
+ * Stage 3 — the request service, the token, the confirmation mail (2026-12-18):
+ *
+ *   - (T) offline: the request token `SignUp\RequestTokens` — round trip, a changed character, another row's
+ *     secret, a recipient token of `Tokens\RecipientTokens` (even under the same secret) refused, 45
+ *     characters or more, the capability guard's minimum;
+ *   - (Q) `SignUp\SignUpRequests` with module-mailing's outbox in the same schema: a request per submit; two
+ *     different submits of one address → two rows, two links; the identical submit → one row, one mail; an
+ *     unknown key throws; undeliverable → row, no mail; the cap per window and per hand-over (a shop's
+ *     `[3600 => 3, 86400 => 6]`: the third mail and not the fourth); two `request()` at once in two
+ *     processes → one mail under the default cap; a test door without `redirectAllTo` → row with `door`; the
+ *     outbox row (recipient, source `signup:<id>/<n>`, actor, no `List-Unsubscribe`, the link in both halves,
+ *     no payload text even when the payload holds a name); `resolve()`; nothing written in the records or
+ *     the suppression list, the veto the only thing asked of the newsletter; `resend()` counted against
+ *     the cap and refused with its reason; the retry veto `SignUp\SignUpRetryVeto` on Postausgang; `create()`.
+ *
+ * Later stages add their sections (P, C, O, F, D — the plan's §6).
  *
  * Run: php tests/module-newsletter-signup.php   (or php tests/run.php module-newsletter-signup)
  * The offline section (E) runs without a database; the DB sections need a reachable MariaDB with
@@ -71,6 +86,11 @@ use Z77\Core\Libraries\ConfigManager;
 use Z77\Core\Libraries\FileFinder;
 use Z77\Core\Services\I18n;
 use Z77\Core\Services\ModuleManager;
+use Z77\Core\Services\Translator;
+use Z77\Module\Mailing\Entities\OutboxMail;
+use Z77\Module\Mailing\Outbox\OutboxService;
+use Z77\Module\Mailing\Outbox\OutboxStateException;
+use Z77\Module\Mailing\Outbox\RetryVetoes;
 use Z77\Module\Newsletter\Entities\NewsletterSubscriber;
 use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Marketing\NewsletterSignUp;
@@ -80,19 +100,29 @@ use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest;
 use Z77\Module\Newsletter\SignUp\HandOverResult;
 use Z77\Module\Newsletter\SignUp\MailVeto;
+use Z77\Module\Newsletter\SignUp\RequestTokens;
 use Z77\Module\Newsletter\SignUp\Repositories\SignUpMailRepository;
 use Z77\Module\Newsletter\SignUp\Repositories\SignUpRequestRepository;
 use Z77\Module\Newsletter\SignUp\SignUpHandOver;
 use Z77\Module\Newsletter\SignUp\SignUpHandOvers;
+use Z77\Module\Newsletter\SignUp\SignUpRefused;
 use Z77\Module\Newsletter\SignUp\SignUpRequest as HandOverRequest;
+use Z77\Module\Newsletter\SignUp\SignUpRequests;
+use Z77\Module\Newsletter\SignUp\SignUpRetryVeto;
 use Z77\Module\Newsletter\SignUp\SignUpTexts;
 use Z77\Module\Newsletter\Source\OptionalSource;
+use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Persistence\Doctrine\Bootstrap as DoctrineBootstrap;
 use Z77\Persistence\Doctrine\Console\MigrationDirectories;
 use Z77\Persistence\Doctrine\Console\MigrationsApplication;
 use Z77\Persistence\Resolver\DataSourceResolver;
 use Z77\Persistence\Resolver\RepositoryConvention;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Core\Services\CapabilityPostGuard;
+use Z77\Shared\Jobs\JobQueue;
+use Z77\Shared\Mail\EmailService;
+use Z77\Shared\Mail\HtmlToText;
+use Z77\Shared\Mail\MailDoor;
 
 $pass = 0;
 $fail = 0;
@@ -170,6 +200,15 @@ final class HarnessOptionalHandOver extends AbstractSignUpHandOver implements Op
     public function handOver(HandOverRequest $request, MarketingRecords $records): HandOverResult { return HandOverResult::done('x'); }
 }
 
+/** The mail veto the request service is handed, counting whom it was asked about (section Q). */
+final class HarnessCountingVeto implements MailVeto
+{
+    /** @var list<string> */
+    public array $asked = [];
+    public function __construct(private MailVeto $inner) {}
+    public function isUndeliverable(string $email): bool { $this->asked[] = $email; return $this->inner->isUndeliverable($email); }
+}
+
 // ── throwaway installation ───────────────────────────────────────────────
 
 $base = str_replace('\\', '/', sys_get_temp_dir()) . '/z77-newsletter-signup-' . getmypid();
@@ -226,6 +265,8 @@ $wireDi = static function () use ($base): UnifiedEntityManager {
         ->set('ConfigManager', fn($c) => new ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
         ->set('ModuleManager', fn($c) => new ModuleManager($c->get('ConfigManager')), true)
         ->set('I18n', fn($c) => new I18n($c->get('ConfigManager')), true)
+        ->set('Translator', fn() => new Translator(), true)
+        ->set('EmailService', fn() => new EmailService(), true)
         ->set('DataSourceResolver', fn() => new DataSourceResolver(['file' => 'File', 'doctrine' => 'Doctrine']), true)
         ->set('UnifiedEntityManager', fn($c) => new UnifiedEntityManager($c->get('DataSourceResolver')), true)
     ;
@@ -443,9 +484,9 @@ $textTypo = thrown(fn() => SignUpTexts::fromModules(DI::getModuleManager()));
 @unlink($base . '/' . $shopFile('signUpTexts'));
 $em = $wireDi();
 check('R14 a project\'s sentence REPLACES the default, trimmed, from the extension file of any module (the same text twice is no conflict); two wordings and an unknown key fail naming the file',
-    $replaced === ['blockedText' => 'An diese Adresse senden wir nichts. «{titel}» bleibt darum aus.']
+    $replaced === ['blockedText' => 'An diese Adresse senden wir nichts. «{titel}» bleibt darum aus.'] + SignUpTexts::DEFAULTS
     && str_contains($textTwice, "'blockedText' is already declared with another text") && str_contains($textTwice, 'signUpTextsConfig.inc.php')
-    && str_contains($textTypo, "unknown sign-up text 'blockedTxt' (blockedText)") && str_contains($textTypo, 'signUpTextsConfig.inc.php')
+    && str_contains($textTypo, "unknown sign-up text 'blockedTxt' (blockedText|mailSubject|") && str_contains($textTypo, 'signUpTextsConfig.inc.php')
     && SignUpTexts::fromModules(DI::getModuleManager())->all() === SignUpTexts::DEFAULTS,
     json_encode([$replaced, $textTwice, $textTypo], JSON_UNESCAPED_UNICODE));
 $textOf = static fn(mixed $texts): string => thrown(fn() => new SignUpTexts(['prüfung' => $texts]));
@@ -456,8 +497,10 @@ check('R15 a wrong text: {adresse} and {bis} where the text does not fill them (
     && str_contains($textOf(['blockedText' => "\xFC"]), 'UTF-8') && str_contains($textOf('Ja'), "key => 'text'") && str_contains($textOf(['Ja']), "unknown sign-up text '0'")
     && (new SignUpTexts(['prüfung' => ['blockedText' => 'Ohne Platzhalter.']]))->all()['blockedText'] === 'Ohne Platzhalter.');
 
-// Plan S2: `SignUp\` reads nothing of the newsletter — only the types its contract names.
+// Plan S2: `SignUp\` reads nothing of the newsletter — only the types its contract names, and the one place
+// that hands the newsletter's mail veto in (plan S7: `SignUpRequests::create()`, stage 3).
 $allowedOutside = ['Z77\\Module\\Newsletter\\Marketing\\MarketingRecords', 'Z77\\Module\\Newsletter\\Registry\\ModuleDeclarations', 'Z77\\Module\\Newsletter\\Source\\OptionalSource'];
+$allowedIn      = ['SignUpRequests.php' => ['Z77\\Module\\Newsletter\\Marketing\\UndeliverableVeto']];
 $outside        = [];
 $signUpFiles    = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($package . '/src/SignUp', FilesystemIterator::SKIP_DOTS));
 foreach ($signUpFiles as $file) {
@@ -467,13 +510,47 @@ foreach ($signUpFiles as $file) {
     }
     preg_match_all('/\\\\?Z77\\\\Module\\\\Newsletter\\\\(?!SignUp\b)[A-Za-z\\\\]+/', $code, $found);
     foreach ($found[0] as $name) {
-        if (!in_array(ltrim($name, '\\'), $allowedOutside, true)) {
+        if (!in_array(ltrim($name, '\\'), [...$allowedOutside, ...($allowedIn[basename((string) $file)] ?? [])], true)) {
             $outside[] = basename((string) $file) . ': ' . $name;
         }
     }
 }
-check('R16 `SignUp\\` names nothing of module-newsletter outside itself but MarketingRecords (the contract\'s parameter, §4), ModuleDeclarations and OptionalSource (the registry rules) — in code, comments aside (plan S2)',
-    $outside === [] && iterator_count($signUpFiles) >= 11, implode(', ', $outside));
+check('R16 `SignUp\\` names nothing of module-newsletter outside itself but MarketingRecords (the contract\'s parameter, §4), ModuleDeclarations and OptionalSource (the registry rules), and UndeliverableVeto in SignUpRequests::create() only (plan S7) — in code, comments aside (plan S2)',
+    $outside === [] && iterator_count($signUpFiles) >= 15, implode(', ', $outside));
+
+// ── T. the request token (offline) ───────────────────────────────────────
+
+echo "T. The request token SignUp\\RequestTokens (offline)\n";
+$secretA = RequestTokens::newSecret();
+$secretB = RequestTokens::newSecret();
+$tokensA = new RequestTokens($secretA);
+$tokenA  = $tokensA->token(7);
+check('T1 round trip: `{id}.{43 base64url}` = HMAC-SHA256(secret, \'signup|\' . id), the id readable, the secret 64 hex; the same row gives the same token (derived, never stored)',
+    preg_match('/^7\.[A-Za-z0-9_-]{43}$/', $tokenA) === 1 && RequestTokens::requestId($tokenA) === 7 && $tokensA->matches($tokenA)
+    && $tokenA === '7.' . rtrim(strtr(base64_encode(hash_hmac('sha256', 'signup|7', $secretA, true)), '+/', '-_'), '=')
+    && preg_match('/^[0-9a-f]{64}$/', $secretA) === 1 && $secretA !== $secretB && (new RequestTokens($secretA))->token(7) === $tokenA, $tokenA);
+$changed = [];
+for ($i = 2; $i < strlen($tokenA); $i++) {
+    $flipped = $tokenA;
+    $flipped[$i] = $flipped[$i] === 'A' ? 'B' : 'A';
+    $changed[] = $tokensA->matches($flipped);
+}
+check('T2 a changed character anywhere in the signature, another id with this signature, a token cut or lengthened, garbage — refused',
+    !in_array(true, $changed, true) && !$tokensA->matches('8' . substr($tokenA, 1)) && !$tokensA->matches(substr($tokenA, 0, -1))
+    && !$tokensA->matches($tokenA . 'x') && !$tokensA->matches('') && !$tokensA->matches('0.' . substr($tokenA, 2)) && !$tokensA->matches(' ' . $tokenA)
+    && RequestTokens::requestId('vorschau') === null && RequestTokens::requestId("7.{$tokenA}") === null);
+check('T3 another row\'s secret refuses the token (the secret is per row), and its own token for the same id differs',
+    !(new RequestTokens($secretB))->matches($tokenA) && (new RequestTokens($secretB))->token(7) !== $tokenA);
+$recipient = new RecipientTokens($secretA);
+$foreign   = array_map(static fn(string $purpose): string => $recipient->token(7, $purpose), RecipientTokens::PURPOSES);
+check('T4 a recipient token of Tokens\\RecipientTokens — every purpose, even derived from the SAME secret for the same id — opens no request; a request token opens no recipient page',
+    array_filter($foreign, static fn(string $t): bool => $tokensA->matches($t)) === []
+    && array_filter(RecipientTokens::PURPOSES, static fn(string $p): bool => $recipient->matches($tokenA, $p)) === [], json_encode($foreign));
+check('T5 at least 45 characters (decision 4), above the capability guard\'s minimum; the longest id (10 digits) still matches; an id below 1 or a short secret is refused',
+    strlen($tokenA) === RequestTokens::MIN_LENGTH && RequestTokens::MIN_LENGTH >= 45 && strlen($tokenA) > CapabilityPostGuard::MIN_TOKEN_LENGTH
+    && $tokensA->matches($tokensA->token(9_999_999_999)) && caught(fn() => $tokensA->token(0), \InvalidArgumentException::class) !== null
+    && caught(fn() => new RequestTokens(str_repeat('a', 32)), \InvalidArgumentException::class) !== null
+    && caught(fn() => new RequestTokens(strtoupper($secretA)), \InvalidArgumentException::class) !== null);
 
 // ── the database sections ────────────────────────────────────────────────
 
@@ -769,6 +846,349 @@ check('HO16 the mail veto over the suppression list (plan S7): an `undeliverable
     && !$veto->isUndeliverable('o-unsub@ho.example') && !$veto->isUndeliverable('o-listed@ho.example') && !$veto->isUndeliverable('nobody@ho.example'));
 check('HO17 the hand-over wrote nothing into the sign-up tables (the request is the framework\'s, stages 3–5)',
     (int) $db->fetchOne("SELECT COUNT(*) FROM signup_request WHERE email LIKE '%@ho.example'") === 0 && (int) $db->fetchOne("SELECT COUNT(*) FROM signup_mail WHERE email LIKE '%@ho.example'") === 0);
+
+// ── Q. the request service ───────────────────────────────────────────────
+
+echo "Q. The request service SignUp\\SignUpRequests (request, resolve, resend), the confirmation mail, the retry veto\n";
+// The installation gains module-mailing (the outbox and its migration into the same schema); the project
+// module registers a shop's hand-over with its own cap (the gift subscriptions of decision 2).
+$write('config/vendor/moduleManager.inc.php', '<?php return ' . var_export([
+    'modulePrefix' => 'Module', 'frameworkPrefix' => 'Z77', 'defaultModule' => 'newsletter',
+    'modules' => ['newsletter' => [], 'shop' => [], 'mailing' => []],
+], true) . ';');
+$write('config/vendor/fileFinder.inc.php', '<?php return ' . var_export([
+    'resourceDir' => ['sourceDir' => 'src', 'tplDir' => 'res/view/templates'],
+    'namespaces'  => [
+        'Z77\\Module\\Newsletter\\' => ['sourcePaths' => [$base . '/override/module/newsletter', $package]],
+        'Z77\\Module\\Shop\\'       => ['sourcePaths' => [$base . '/project/shop']],
+        'Z77\\Module\\Mailing\\'    => ['sourcePaths' => [$root . '/packages/module-mailing']],
+        'Z77\\Shared\\'             => ['sourcePaths' => [$root . '/packages/kernel/shared']],
+    ],
+], true) . ';');
+$declare($shopFile('signUpHandOvers'), ['geschenkabo' => HarnessGiftHandOver::class]);
+$rm($base . '/var/cache');
+$em = $wireDi();
+[$code, $out] = $run(['command' => 'migrate']);
+$errorLog = $base . '/php-error.log';
+ini_set('log_errors', '1');
+ini_set('error_log', $errorLog);
+check('Q0 module-mailing joins the installation: its migrations run into the same schema (mail_outbox)', $code === 0 && in_array('mail_outbox', $tables(), true), trim($out));
+
+$site     = 'https://anmeldung.example';
+$prodDoor = new MailDoor($site, null, false);   // the CLI: production
+$counting = new HarnessCountingVeto(UndeliverableVeto::create());
+/** The service the harness drives — the installation's parts, a door and a base URL of the case. */
+$mkService = static function (array $o = []) use ($prodDoor, $site, $counting): SignUpRequests {
+    $em   = DI::getUnifiedEntityManager();
+    $door = $o['door'] ?? $prodDoor;
+    return new SignUpRequests($em, SignUpHandOvers::fromModules(DI::getModuleManager()), SignUpTexts::fromModules(DI::getModuleManager()),
+        new OutboxService($em, null, null, new JobQueue($em), $door), $o['veto'] ?? $counting, $door, $o['baseUrl'] ?? $site, 'de');
+};
+$requestsOf = static fn(string $email): array => $db->fetchAllAssociative('SELECT * FROM signup_request WHERE email = ? ORDER BY id', [$email]);
+$mailsOf    = static fn(string $email): array => $db->fetchAllAssociative('SELECT * FROM signup_mail WHERE email = ? ORDER BY id', [$email]);
+$outboxOf   = static fn(string $email): array => $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE recipient_email = ? OR intended_recipient = ? ORDER BY id', [$email, $email]);
+$linkOf     = static fn(array $row): string => $site . '/bestaetigung/' . (new RequestTokens($row['secret']))->token((int) $row['id']);
+$tokenOf    = static fn(string $link): string => substr($link, strrpos($link, '/') + 1);
+$records    = static fn(): array => [$db->fetchAllAssociative('SELECT * FROM newsletter_subscriber ORDER BY id'), $db->fetchAllAssociative('SELECT * FROM newsletter_suppression ORDER BY email')];
+$listUndeliverable('blocked@q.example');
+$listNo('unsub@q.example');
+$recordsBefore = $records();
+$service = $mkService();
+
+$service->request('newsletter', ' Anna@Q.example ', 'fr', []);
+$rows = $requestsOf('anna@q.example');
+$row  = $rows[0] ?? [];
+$life = isset($row['created_at']) ? strtotime($row['expires_at']) - strtotime($row['created_at']) : 0;
+check('Q1 a submit stores ONE request: `pending`, the address trimmed and lower-cased, the hand-over key, the language, the payload, its hash (SignUpRequests::payloadHash), a fresh 64-hex secret, the link valid for the hand-over\'s 168 hours; nothing confirmed, mail note empty',
+    count($rows) === 1 && $row['state'] === 'pending' && $row['handover_key'] === 'newsletter' && $row['language'] === 'fr' && $row['payload'] === '[]'
+    && $row['payload_hash'] === SignUpRequests::payloadHash('newsletter', 'anna@q.example', []) && preg_match('/^[0-9a-f]{64}$/', $row['secret']) === 1
+    && $life === 168 * 3600 && $row['confirmed_at'] === null && $row['confirmed_by'] === '' && $row['mail_note'] === '' && abs(strtotime($row['created_at']) - time()) < 30,
+    json_encode($rows));
+$mails  = $mailsOf('anna@q.example');
+$outbox = $outboxOf('anna@q.example');
+$mail   = $outbox[0] ?? [];
+$link   = $row !== [] ? $linkOf($row) : '';
+check('Q2 one confirmation mail is counted (signup_mail: the request, the address, the key) and queued: to the address, source `signup:<id>/1`, actor `signup`, the default sender (no sender identity, no Reply-To), NO List-Unsubscribe (no advertising), the template emails/signUpConfirmation, German; the outbox job queued',
+    count($mails) === 1 && (int) $mails[0]['request_id'] === (int) $row['id'] && $mails[0]['handover_key'] === 'newsletter'
+    && count($outbox) === 1 && $mail['recipient_email'] === 'anna@q.example' && $mail['intended_recipient'] === '' && $mail['source'] === 'signup:' . $row['id'] . '/1'
+    && $mail['created_by'] === 'signup' && $mail['reply_to'] === '' && $mail['sender_name'] === '' && $mail['sender_email'] === '' && $mail['sender_user_id'] === null
+    && $mail['list_unsubscribe'] === '' && $mail['template'] === 'Z77\\Module\\Newsletter:emails/signUpConfirmation' && $mail['language'] === 'de' && $mail['state'] === 'queued'
+    && (new JobQueue(DI::getUnifiedEntityManager()))->hasOpenEntry(OutboxService::JOB_KEY),
+    json_encode([$mails, array_diff_key($mail, ['html_body' => 1])], JSON_UNESCAPED_UNICODE));
+$html    = (string) ($mail['html_body'] ?? '');
+$text    = (new HtmlToText())->convert($html);
+$expires = isset($row['expires_at']) ? (new DateTimeImmutable($row['expires_at']))->format('d.m.Y, H:i') . ' Uhr' : '?';
+check('Q3 the mail: subject and every sentence from SignUpTexts with the title «Newsletter» and the end of the link filled in; the link `<site>/bestaetigung/<token>` as button and as address; the text half (HtmlToText, as the outbox sends it) carries the same link as often as the HTML; no placeholder left, no address in the body',
+    ($mail['subject'] ?? '') === 'Bitte bestätigen Sie Ihre Anmeldung: Newsletter' && substr_count($html, 'href="' . htmlspecialchars($link) . '"') === 2
+    && substr_count($text, $link) === 2 && substr_count($text, 'https://') === substr_count($html, 'href="https://')
+    && str_contains($text, 'Anmeldung bestätigen (' . $link . ')') && str_contains($text, 'Für diese E-Mail-Adresse ist eine Anmeldung für «Newsletter» eingegangen.')
+    && str_contains($text, 'Der Link ist gültig bis ' . $expires . '.') && str_contains($text, 'Guten Tag') && str_contains($text, 'Ohne Ihre Bestätigung geschieht nichts.')
+    && str_contains($text, 'Diese Nachricht wurde maschinell erstellt.') && preg_match('/\{[a-z]+\}/', $html . ($mail['subject'] ?? '')) !== 1
+    && !str_contains($html, 'anna@q.example') && strlen($tokenOf($link)) >= 45,
+    ($mail['subject'] ?? '') . "\n" . $text);
+$flipped = $tokenOf($link);
+$flipped[strlen($flipped) - 1] = $flipped[strlen($flipped) - 1] === 'A' ? 'B' : 'A';
+check('Q4 `resolve()` gives the request its link names, as the database has it; a changed character, a malformed token, an unknown id — null',
+    $service->resolve($tokenOf($link))?->getId() === (int) $row['id'] && $service->resolve($flipped) === null
+    && $service->resolve('vorschau') === null && $service->resolve('') === null
+    && $service->resolve('999999.' . substr($link, strrpos($link, '.') + 1)) === null);
+
+// Two different submits of one address: the two gift subscriptions of decision 2.
+$service->request('geschenkabo', 'hans@q.example', 'de', ['gift' => 'Anna', 'email' => 'hans@q.example']);
+$service->request('geschenkabo', 'hans@q.example', 'de', ['gift' => 'Beat', 'email' => 'hans@q.example']);
+$hans      = $requestsOf('hans@q.example');
+$hansOut   = $outboxOf('hans@q.example');
+$hansLinks = array_map($linkOf, $hans);
+check('Q5 two different submits of one address → two requests side by side, two mails, two different links, each resolving to its own request; the shop\'s title «Geschenkabo», its link 24 hours',
+    count($hans) === 2 && count($mailsOf('hans@q.example')) === 2 && count($hansOut) === 2 && $hansLinks[0] !== $hansLinks[1]
+    && str_contains($hansOut[0]['html_body'], htmlspecialchars($hansLinks[0])) && str_contains($hansOut[1]['html_body'], htmlspecialchars($hansLinks[1]))
+    && $service->resolve($tokenOf($hansLinks[1]))?->getId() === (int) $hans[1]['id']
+    && $hansOut[0]['subject'] === 'Bitte bestätigen Sie Ihre Anmeldung: Geschenkabo'
+    && strtotime($hans[0]['expires_at']) - strtotime($hans[0]['created_at']) === 24 * 3600,
+    json_encode(array_column($hansOut, 'source')));
+$askedBefore = count($counting->asked);
+$service->request('newsletter', 'ANNA@q.example', 'fr', []);
+$service->request('geschenkabo', 'hans@q.example ', 'de', ['email' => 'hans@q.example', 'gift' => 'Anna']);
+check('Q6 the IDENTICAL submit while its request is open (a double click — the address in another case, the fields in another order) → no second request, no second mail, the veto not even asked; the hash: field order does not count, "1" and 1 differ, a list keeps its order',
+    count($requestsOf('anna@q.example')) === 1 && count($outboxOf('anna@q.example')) === 1 && count($requestsOf('hans@q.example')) === 2
+    && count($outboxOf('hans@q.example')) === 2 && count($counting->asked) === $askedBefore
+    && SignUpRequests::payloadHash('x', 'A@b.ch', ['a' => 1, 'b' => ['d' => 2, 'c' => 3]]) === SignUpRequests::payloadHash('x', 'a@b.ch ', ['b' => ['c' => 3, 'd' => 2], 'a' => 1])
+    && SignUpRequests::payloadHash('x', 'a@b.ch', ['a' => '1']) !== SignUpRequests::payloadHash('x', 'a@b.ch', ['a' => 1])
+    && SignUpRequests::payloadHash('x', 'a@b.ch', ['l' => [1, 2]]) !== SignUpRequests::payloadHash('x', 'a@b.ch', ['l' => [2, 1]])
+    && SignUpRequests::payloadHash('x', 'a@b.ch', []) !== SignUpRequests::payloadHash('y', 'a@b.ch', []));
+$db->executeStatement("UPDATE signup_request SET expires_at = '2026-01-01 00:00:00', created_at = '2025-12-25 00:00:00' WHERE email = 'anna@q.example'");
+$service->request('newsletter', 'anna@q.example', 'fr', []);
+$anna = $requestsOf('anna@q.example');
+check('Q7 the same submit after its link expired is a NEW request — and the default hand-over\'s cap (one mail per address and day) holds: the row with `cap`, no second mail',
+    count($anna) === 2 && $anna[1]['mail_note'] === 'cap' && count($mailsOf('anna@q.example')) === 1 && count($outboxOf('anna@q.example')) === 1, json_encode($anna));
+$rowsBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM signup_request');
+$unknown    = caught(fn() => $service->request('abo-unbekannt', 'x@q.example', 'de', []), \InvalidArgumentException::class);
+check('Q8 an unknown hand-over key throws (decision 15 — a programming error), naming the key; nothing is written',
+    $unknown !== null && str_contains($unknown->getMessage(), "'abo-unbekannt'") && (int) $db->fetchOne('SELECT COUNT(*) FROM signup_request') === $rowsBefore);
+$service->request('newsletter', 'blocked@q.example', 'de', []);
+$service->request('newsletter', 'unsub@q.example', 'de', []);
+$blockedRows = $requestsOf('blocked@q.example');
+check('Q9 an address the installation marked undeliverable → the request is stored with `undeliverable`, NO mail (decision 11); one that said «no» before gets its mail (a «no» is no veto — the click decides)',
+    count($blockedRows) === 1 && $blockedRows[0]['mail_note'] === 'undeliverable' && $blockedRows[0]['state'] === 'pending' && $mailsOf('blocked@q.example') === [] && $outboxOf('blocked@q.example') === []
+    && ($requestsOf('unsub@q.example')[0]['mail_note'] ?? '?') === '' && count($outboxOf('unsub@q.example')) === 1, json_encode($blockedRows));
+
+// The cap per hand-over and per window.
+$service->request('geschenkabo', 'anna@q.example', 'de', ['gift' => 'Hans']);
+check('Q10 the cap is per hand-over: anna (capped for «Newsletter» today) gets the mail of «Geschenkabo»',
+    ($requestsOf('anna@q.example')[2]['mail_note'] ?? '?') === '' && count($outboxOf('anna@q.example')) === 2);
+foreach (['A', 'B', 'C', 'D'] as $gift) {
+    $service->request('geschenkabo', 'gift@q.example', 'de', ['gift' => $gift]);
+}
+$giftNotes = array_column($requestsOf('gift@q.example'), 'mail_note');
+check('Q11 a shop\'s `[3600 => 3, 86400 => 6]`: the third mail within the hour goes, the fourth does not (`cap`)',
+    $giftNotes === ['', '', '', 'cap'] && count($mailsOf('gift@q.example')) === 3 && count($outboxOf('gift@q.example')) === 3, json_encode($giftNotes));
+$db->executeStatement("UPDATE signup_mail SET queued_at = DATE_SUB(queued_at, INTERVAL 2 HOUR) WHERE email = 'gift@q.example'");
+$service->request('geschenkabo', 'gift@q.example', 'de', ['gift' => 'E']);
+$db->executeStatement("INSERT INTO signup_mail (request_id, email, handover_key, queued_at) VALUES (0, 'gift@q.example', 'geschenkabo', DATE_SUB(NOW(), INTERVAL 3 HOUR)), (0, 'gift@q.example', 'geschenkabo', DATE_SUB(NOW(), INTERVAL 3 HOUR))");
+$service->request('geschenkabo', 'gift@q.example', 'de', ['gift' => 'F']);
+$db->executeStatement("UPDATE signup_mail SET queued_at = DATE_SUB(queued_at, INTERVAL 25 HOUR) WHERE email = 'gift@q.example'");
+$service->request('geschenkabo', 'gift@q.example', 'de', ['gift' => 'G']);
+$db->executeStatement("UPDATE signup_mail SET queued_at = DATE_SUB(queued_at, INTERVAL 25 HOUR) WHERE email = 'anna@q.example' AND handover_key = 'newsletter'");
+$service->request('newsletter', 'anna@q.example', 'fr', ['zweiter' => 'Anlauf']);
+$giftNotes = array_column($requestsOf('gift@q.example'), 'mail_note');
+$annaNotes = array_column($requestsOf('anna@q.example'), 'mail_note');
+check('Q12 every window holds: two hours later the hour is free again (5th mail goes); six mails in the day stop the next one although the hour has room; a day later both are free; the default cap is free after 24 hours',
+    $giftNotes === ['', '', '', 'cap', '', 'cap', ''] && ($annaNotes[3] ?? '?') === '', json_encode([$giftNotes, $annaNotes]));
+
+// Two processes at the same moment, each with its own connection.
+$write('signup-worker.php', <<<'PHP'
+<?php
+// argv: installation, repository, start time, address, payload value
+[, $base, $root, $start, $email, $value] = $argv;
+define('ABS_BASE_PATH', $base);
+define('DEBUG', false);
+require $root . '/vendor/autoload.php';
+require_once $root . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
+spl_autoload_register(static function (string $class) use ($root): void {
+    $prefix = 'Z77\\Module\\Newsletter\\';
+    if (str_starts_with($class, $prefix) && is_file($file = $root . '/packages/module-newsletter/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php')) { require $file; }
+});
+use Z77\Core\DI;
+DI::getInstance(true)
+    ->set('CacheManager', \Z77\Core\Libraries\CacheManager::class, true)
+    ->set('FileFinder', fn($c) => new \Z77\Core\Libraries\FileFinder($c->get('CacheManager')), true)
+    ->set('ConfigManager', fn($c) => new \Z77\Core\Libraries\ConfigManager($c->get('FileFinder'), $c->get('CacheManager')), true)
+    ->set('ModuleManager', fn($c) => new \Z77\Core\Services\ModuleManager($c->get('ConfigManager')), true)
+    ->set('I18n', fn($c) => new \Z77\Core\Services\I18n($c->get('ConfigManager')), true)
+    ->set('Translator', fn() => new \Z77\Core\Services\Translator(), true)
+    ->set('EmailService', fn() => new \Z77\Shared\Mail\EmailService(), true)
+    ->set('DataSourceResolver', fn() => new \Z77\Persistence\Resolver\DataSourceResolver(['file' => 'File', 'doctrine' => 'Doctrine']), true)
+    ->set('UnifiedEntityManager', fn($c) => new \Z77\Persistence\Resolver\UnifiedEntityManager($c->get('DataSourceResolver')), true);
+DI::getCacheManager()->setCacheDir($base . '/var/cache-worker-' . getmypid());
+// The project's hand-over the installation registers (its class lives in the harness, not in a file).
+final class HarnessGiftHandOver extends \Z77\Module\Newsletter\SignUp\AbstractSignUpHandOver
+{
+    public function title(): string { return 'Geschenkabo'; }
+    public function handOver(\Z77\Module\Newsletter\SignUp\SignUpRequest $request, \Z77\Module\Newsletter\Marketing\MarketingRecords $records): \Z77\Module\Newsletter\SignUp\HandOverResult
+    {
+        return \Z77\Module\Newsletter\SignUp\HandOverResult::done('x');
+    }
+}
+try {
+    $em      = DI::getUnifiedEntityManager();
+    $modules = DI::getModuleManager();
+    $door    = new \Z77\Shared\Mail\MailDoor('https://anmeldung.example', null, false);
+    $service = new \Z77\Module\Newsletter\SignUp\SignUpRequests($em, \Z77\Module\Newsletter\SignUp\SignUpHandOvers::fromModules($modules),
+        \Z77\Module\Newsletter\SignUp\SignUpTexts::fromModules($modules), new \Z77\Module\Mailing\Outbox\OutboxService($em, null, null, new \Z77\Shared\Jobs\JobQueue($em), $door),
+        \Z77\Module\Newsletter\Marketing\UndeliverableVeto::create(), $door, 'https://anmeldung.example', 'de');
+    $service->resolve('1.' . str_repeat('A', 43));   // the connection and the classes, before the common moment
+    if (microtime(true) > (float) $start) { echo 'late '; }
+    while (microtime(true) < (float) $start) { usleep(500); }
+    $service->request('newsletter', $email, 'de', $value === '-' ? [] : ['n' => $value]);
+    echo 'ok';
+} catch (\Throwable $e) {
+    echo get_class($e) . ': ' . $e->getMessage();
+}
+PHP);
+/** Two workers at the same moment; what each one said. */
+$race = static function (string $email, array $values) use ($base, $root): array {
+    $start = microtime(true) + 3.0;
+    $procs = $pipes = [];
+    foreach ($values as $i => $value) {
+        $procs[$i] = proc_open([PHP_BINARY, $base . '/signup-worker.php', $base, $root, (string) $start, $email, $value], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes[$i]);
+    }
+    $said = [];
+    foreach ($procs as $i => $proc) {
+        $said[] = trim((string) stream_get_contents($pipes[$i][1]));
+        proc_close($proc);
+    }
+    return $said;
+};
+$calm   = static fn(array $said): bool => array_filter($said, static fn(string $s): bool => !in_array($s, ['ok', 'late ok'], true)) === [];
+$rounds = [];
+for ($round = 1; $round <= 3; $round++) {
+    $said  = $race("race{$round}@q.example", ['1', '2']);
+    $notes = array_column($requestsOf("race{$round}@q.example"), 'mail_note');
+    sort($notes);
+    $rounds[] = $calm($said) && $notes === ['', 'cap'] && count($mailsOf("race{$round}@q.example")) === 1 && count($outboxOf("race{$round}@q.example")) === 1
+        ? 'ok' : [$said, $notes, count($outboxOf("race{$round}@q.example"))];
+}
+$said     = $race('twin@q.example', ['-', '-']);
+$twinRows = $requestsOf('twin@q.example');
+check('Q13 two `request()` at the same moment in two processes, three rounds: two requests, ONE mail under the default cap (the other `cap`) — the lock per address (plan S6); the identical submit twice at once → one request, one mail',
+    $rounds === ['ok', 'ok', 'ok'] && $calm($said) && count($twinRows) === 1 && ($twinRows[0]['mail_note'] ?? '?') === '' && count($outboxOf('twin@q.example')) === 1,
+    json_encode([$rounds, $said, count($twinRows)]));
+
+// The doors.
+$closedDoor = new MailDoor($site, 'next.anmeldung.example', false, '');
+$testDoor   = new MailDoor($site, 'next.anmeldung.example', false, 'test-inbox@muster.ch');
+$mkService(['door' => $closedDoor])->request('newsletter', 'door@q.example', 'de', []);
+$mkService(['door' => $testDoor])->request('newsletter', 'door2@q.example', 'de', []);
+$doorRow    = $requestsOf('door@q.example')[0] ?? [];
+$redirected = $outboxOf('door2@q.example')[0] ?? [];
+check('Q14 a test door without `mail.redirectAllTo` → the request stored with `door`, no mail counted, nothing queued (the form answers as always); with a redirect the mail goes to the test inbox and names the address it was meant for',
+    ($doorRow['mail_note'] ?? '?') === 'door' && $mailsOf('door@q.example') === [] && $outboxOf('door@q.example') === []
+    && ($redirected['recipient_email'] ?? '') === 'test-inbox@muster.ch' && $redirected['intended_recipient'] === 'door2@q.example'
+    && str_starts_with($redirected['subject'], '[Test → door2@q.example] Bitte bestätigen Sie') && ($requestsOf('door2@q.example')[0]['mail_note'] ?? '?') === '',
+    json_encode([$doorRow['mail_note'] ?? null, array_diff_key($redirected, ['html_body' => 1])], JSON_UNESCAPED_UNICODE));
+@unlink($errorLog);
+$service->request('newsletter', 'kein-at-zeichen.q.example', 'de', []);
+$mkService(['baseUrl' => ''])->request('newsletter', 'ohne-url@q.example', 'de', []);
+$logged = (string) @file_get_contents($errorLog);
+check('Q15 a draft the outbox refuses on a production door (an address it does not take) → `outbox`, nothing queued, the reason in the error log; no site address (CANONICAL_BASE_URL empty) → `outbox`, no mail with a link to nowhere',
+    ($requestsOf('kein-at-zeichen.q.example')[0]['mail_note'] ?? '?') === 'outbox' && $outboxOf('kein-at-zeichen.q.example') === [] && $mailsOf('kein-at-zeichen.q.example') === []
+    && ($requestsOf('ohne-url@q.example')[0]['mail_note'] ?? '?') === 'outbox' && $outboxOf('ohne-url@q.example') === []
+    && str_contains($logged, 'the outbox refused the confirmation mail of sign-up request') && str_contains($logged, 'CANONICAL_BASE_URL is empty'), $logged);
+
+$service->request('geschenkabo', 'fremd@q.example', 'de', ['name' => 'Zora Fremdling', 'gift' => 'Kaufen Sie bei www.spam.example', 'email' => 'fremd@q.example']);
+$foreignMail = $outboxOf('fremd@q.example')[0] ?? ['subject' => '', 'html_body' => ''];
+$inMail      = array_values(array_filter(['Zora', 'Fremdling', 'Kaufen', 'spam.example', 'fremd@q.example'],
+    static fn(string $t): bool => str_contains($foreignMail['subject'] . $foreignMail['html_body'], $t)));
+check('Q16 a payload with a name and a message: the request keeps them, the mail carries none of it — not in the subject, not in the body, and not the address either (decision 5)',
+    $foreignMail['html_body'] !== '' && $inMail === [] && str_contains($requestsOf('fremd@q.example')[0]['payload'], 'Zora Fremdling'), implode(', ', $inMail));
+
+// resend()
+$hansFirst = (int) $hans[0]['id'];
+$service->resend($hansFirst, 'max.muster');
+$hansOut = $outboxOf('hans@q.example');
+check('Q17 `resend()` of an open request: the same link once more, source `signup:<id>/2`, queued by the operator, counted (three mails for hans now)',
+    count($hansOut) === 3 && $hansOut[2]['source'] === "signup:{$hansFirst}/2" && $hansOut[2]['created_by'] === 'max.muster'
+    && str_contains($hansOut[2]['html_body'], htmlspecialchars($hansLinks[0])) && count($mailsOf('hans@q.example')) === 3, json_encode(array_column($hansOut, 'source')));
+$resendRefusal = static function (int $id) use ($service): string {
+    $e = caught(fn() => $service->resend($id, 'max.muster'), SignUpRefused::class);
+    return $e?->getMessage() ?? '(no refusal)';
+};
+$outboxCount = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox');
+$mailCount   = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM signup_mail');
+$service->request('newsletter', 'resend@q.example', 'de', []);
+$resendId = (int) ($requestsOf('resend@q.example')[0]['id'] ?? 0);
+[$outBefore, $mailBefore, $requestsBefore] = [$outboxCount(), $mailCount(), $db->fetchAllAssociative('SELECT id, state, mail_note, updated_at FROM signup_request ORDER BY id')];
+$capped         = $resendRefusal($hansFirst);
+$cappedDefault  = $resendRefusal($resendId);
+$blockedRefusal = $resendRefusal((int) $blockedRows[0]['id']);
+$expiredRefusal = $resendRefusal((int) $anna[0]['id']);
+$goneRefusal    = $resendRefusal(999999);
+$nothingWritten = $outBefore === $outboxCount() && $mailBefore === $mailCount() && $requestsBefore === $db->fetchAllAssociative('SELECT id, state, mail_note, updated_at FROM signup_request ORDER BY id');
+$db->executeStatement("UPDATE signup_request SET state = 'confirmed' WHERE id = ?", [(int) $hans[1]['id']]);
+$confirmedRefusal = $resendRefusal((int) $hans[1]['id']);
+$em = DI::getUnifiedEntityManager();
+$em->persist($orphan = $newRequest('weg@q.example', [], 'weg-abo'));
+$em->flush();
+$unregistered = $resendRefusal((int) $orphan->getId());
+check('Q18 `resend()` refuses with a sentence for the operator and writes nothing: over the cap (the shop\'s hour, the default day), undeliverable, link expired, gone, already confirmed, its hand-over no longer registered',
+    str_starts_with($capped, 'Keine Mail gesendet: An diese Adresse sind') && $cappedDefault === $capped && $nothingWritten
+    && $blockedRefusal === 'Keine Mail gesendet: Die Adresse ist als unzustellbar gesperrt.'
+    && str_starts_with($confirmedRefusal, 'Diese Anmeldung ist schon bestätigt') && str_starts_with($expiredRefusal, 'Der Link dieser Anmeldung ist abgelaufen')
+    && $goneRefusal === 'Diese Anmeldung gibt es nicht mehr.' && str_contains($unregistered, '«weg-abo» ist nicht mehr eingerichtet'),
+    json_encode([$capped, $cappedDefault, $blockedRefusal, $confirmedRefusal, $expiredRefusal, $goneRefusal, $unregistered, $nothingWritten], JSON_UNESCAPED_UNICODE));
+$service->resend((int) $doorRow['id'], 'max.muster');
+check('Q19 `resend()` of a request that got no mail on a closed test door, now on production: queued as `signup:<id>/1`, its mail note cleared',
+    ($requestsOf('door@q.example')[0]['mail_note'] ?? '?') === '' && ($outboxOf('door@q.example')[0]['source'] ?? '') === 'signup:' . $doorRow['id'] . '/1');
+
+// The retry veto on Service › Postausgang.
+$vetoed  = new OutboxService(DI::getUnifiedEntityManager(), null, null, new JobQueue(DI::getUnifiedEntityManager()), $prodDoor, RetryVetoes::fromModules(DI::getModuleManager()));
+$failed  = static fn(int $id) => $db->executeStatement("UPDATE mail_outbox SET state = 'failed' WHERE id = ?", [$id]);
+$retried = static function (int $id) use ($vetoed): string {
+    try { $vetoed->retry($id, 'max.muster'); return 'retried'; } catch (OutboxStateException $e) { return $e->getMessage(); }
+};
+$giftRows = $requestsOf('gift@q.example');
+$giftMail = $outboxOf('gift@q.example')[0];
+$failed((int) $giftMail['id']);
+$open = $retried((int) $giftMail['id']);
+$failed((int) $giftMail['id']);
+$db->executeStatement("UPDATE signup_request SET state = 'handed_over' WHERE id = ?", [(int) $giftRows[0]['id']]);
+$done = $retried((int) $giftMail['id']);
+$db->executeStatement("UPDATE signup_request SET state = 'pending', expires_at = '2026-01-01 00:00:00', created_at = '2025-12-31 00:00:00' WHERE id = ?", [(int) $giftRows[0]['id']]);
+$expired = $retried((int) $giftMail['id']);
+$db->executeStatement('DELETE FROM signup_request WHERE id = ?', [(int) $giftRows[0]['id']]);
+$gone  = $retried((int) $giftMail['id']);
+$other = $vetoed->queue(\Z77\Module\Mailing\Outbox\OutboxDraft::html('other@q.example', 'Andere Quelle', '<p>x</p>')->withSource('signup:kein-antrag'), 'max.muster');
+$failed((int) $other->getId());
+check('Q20 «Erneut senden» of a failed confirmation mail (registry `outboxRetryVetoes`, prefix `signup`): allowed while its request is open, refused once it is handed over, its link expired, or it is gone; a source of another shape is not the veto\'s',
+    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('outboxRetryVetoes')['signup'] ?? null) === SignUpRetryVeto::class
+    && $open === 'retried' && $done === 'Nicht erneut gesendet: Diese Anmeldung ist schon bestätigt.'
+    && $expired === 'Nicht erneut gesendet: Der Link dieser Anmeldung ist abgelaufen.' && $gone === 'Nicht erneut gesendet: Diese Anmeldung gibt es nicht mehr.'
+    && $retried((int) $other->getId()) === 'retried', json_encode([$open, $done, $expired, $gone], JSON_UNESCAPED_UNICODE));
+check('Q21 a deleted request\'s link resolves to nothing; an expired one still resolves (its page says «abgelaufen», stage 4); a recipient token derived from the same row secret opens nothing',
+    $service->resolve($tokenOf($linkOf($giftRows[0]))) === null
+    && $service->resolve($tokenOf($linkOf($anna[0])))?->getId() === (int) $anna[0]['id']
+    && $service->resolve((new RecipientTokens($anna[0]['secret']))->token((int) $anna[0]['id'], RecipientTokens::PURPOSE_LINK)) === null);
+
+// create(): the installation's wiring — no CANONICAL_BASE_URL in this harness, the CLI's door is production.
+$created = SignUpRequests::create();
+$created->request('newsletter', 'created@q.example', 'de', []);
+$created->request('newsletter', 'blocked@q.example', 'de', ['wieder' => 'ja']);
+check('Q22 `create()` wires the registry, the texts, the outbox, the door and the suppression list\'s veto: an undeliverable address is vetoed; without a site address no mail goes (`outbox`)',
+    ($requestsOf('created@q.example')[0]['mail_note'] ?? '?') === 'outbox' && ($requestsOf('blocked@q.example')[1]['mail_note'] ?? '?') === 'undeliverable');
+
+check('Q23 nothing of all this wrote a marketing record or the suppression list (both tables unchanged); the newsletter was asked only the veto\'s question, always with the trimmed, lower-cased address',
+    $records() === $recordsBefore && in_array('blocked@q.example', $counting->asked, true)
+    && $counting->asked === array_map(static fn(string $a): string => mb_strtolower(trim($a)), $counting->asked), json_encode($counting->asked));
+
+// Plan §8: the cost of the identical-submit check and the cap count with 10 000 rows.
+$db->executeStatement('INSERT INTO signup_request (handover_key, email, language, payload, payload_hash, secret, state, created_at, expires_at, confirmed_by, release_origin, actor, result, result_text, error, attempts, mail_note, updated_at)'
+    . " SELECT 'newsletter', CONCAT('bulk', seq, '@q.example'), 'de', '[]', SHA2(CONCAT('b', seq), 256), SHA2(CONCAT('s', seq), 256), 'pending', NOW(), DATE_ADD(NOW(), INTERVAL 7 DAY), '', '', '', '', '', '', 0, '', NOW() FROM seq_1_to_10000");
+$db->executeStatement("INSERT INTO signup_mail (request_id, email, handover_key, queued_at) SELECT seq, CONCAT('bulk', seq % 100, '@q.example'), 'newsletter', NOW() FROM seq_1_to_10000");
+$started = microtime(true);
+$service->request('newsletter', 'bulk7@q.example', 'de', ['noch' => 'einmal']);
+$took = microtime(true) - $started;
+check('Q24 with 10 000 more requests and 10 000 mail rows (100 per address) a submit takes well under a second — the two reads use their indexes',
+    $took < 1.0 && ($requestsOf('bulk7@q.example')[1]['mail_note'] ?? '?') === 'cap', sprintf('%.3f s', $took));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

@@ -4970,7 +4970,7 @@ $db->executeStatement("UPDATE mail_outbox SET state = 'failed', next_attempt_at 
 $ucOutbox = new OutboxService(DI::getUnifiedEntityManager(), null, null, new JobQueue(DI::getUnifiedEntityManager()), $prod);
 $ucRefused = caught(fn() => $ucOutbox->retry((int) $ucMail((string) $ucQM['outbox_source'])['id'], 'max.muster'), \Z77\Module\Mailing\Outbox\OutboxStateException::class);
 check('UC4 «Erneut senden» of the failed advertising mail to the unsubscribed address is REFUSED with a clear reason (newsletterConfig registers the veto for the source prefix `newsletter`); the row stays failed',
-    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('outboxRetryVetoes') ?? []) === ['newsletter' => \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class]
+    (DI::getModuleManager()->getModuleConfig('newsletter')?->get('outboxRetryVetoes')['newsletter'] ?? null) === \Z77\Module\Newsletter\Unsubscribe\SuppressionRetryVeto::class
     && $ucRefused?->getMessage() === 'Nicht erneut gesendet: «quirin@example.org» bekommt diesen Newsletter nicht (abgemeldet).'
     && ($ucMail((string) $ucQM['outbox_source'])['state'] ?? '') === 'failed', (string) $ucRefused?->getMessage());
 check('UC5 … rosa\'s failed mail is retried, and so is quirin\'s SERVICE mail (an unsubscribe keeps service mail)',

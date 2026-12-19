@@ -16,9 +16,9 @@ use Z77\Module\Newsletter\Registry\ModuleDeclarations;
  * return ['blockedText' => 'An diese Adresse senden wir zurzeit nichts. «{titel}» bleibt darum aus.'];
  * ```
  *
- * The list grows with the stages that show a text: the confirmation mail (stage 3), the confirmation page
- * (stage 4), the default form and its thank-you page (stage 6). Stage 2 ships the sentence of its default
- * hand-over.
+ * The list grows with the stages that show a text: the confirmation mail (stage 3, the keys `mail…`), the
+ * confirmation page (stage 4), the default form and its thank-you page (stage 6). Stage 2 shipped the sentence
+ * of its default hand-over.
  *
  * Plain text, escaped on output. A placeholder is accepted only in the texts {@see PLACEHOLDERS} names for
  * it: {@see TITLE} the hand-over's title, {@see ADDRESS} the masked address (on the page only), {@see UNTIL}
@@ -44,11 +44,29 @@ final class SignUpTexts
         // The default hand-over's refusal for an undeliverable address (decision 10): stored as the
         // request's result and shown to the person on the confirmation page — so no address in it.
         'blockedText' => 'An diese Adresse können wir zurzeit keine E-Mails senden. Die Anmeldung für «{titel}» lässt sich darum nicht abschliessen.',
+
+        // The confirmation mail (stage 3, decision 5): fixed text and the link only — never a value the visitor
+        // typed. {titel} is the hand-over's title, {bis} the end of the link's validity («25.12.2026, 17:43 Uhr»).
+        'mailSubject'  => 'Bitte bestätigen Sie Ihre Anmeldung: {titel}',
+        'mailGreeting' => 'Guten Tag',
+        'mailLead'     => 'Für diese E-Mail-Adresse ist eine Anmeldung für «{titel}» eingegangen. Bitte bestätigen Sie die Anmeldung über den folgenden Link — erst dann ist sie gültig.',
+        'mailButton'   => 'Anmeldung bestätigen',
+        'mailFallback' => 'Falls die Schaltfläche nicht funktioniert, öffnen Sie diese Adresse in Ihrem Browser:',
+        'mailValidity' => 'Der Link ist gültig bis {bis}.',
+        'mailIgnore'   => 'Haben Sie sich nicht selbst angemeldet? Dann löschen Sie diese E-Mail einfach. Ohne Ihre Bestätigung geschieht nichts.',
     ];
 
     /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */
     public const PLACEHOLDERS = [
-        'blockedText' => [self::TITLE],
+        'blockedText'  => [self::TITLE],
+        // The mail never names the address it goes to — {adresse} is the page's.
+        'mailSubject'  => [self::TITLE, self::UNTIL],
+        'mailGreeting' => [self::TITLE, self::UNTIL],
+        'mailLead'     => [self::TITLE, self::UNTIL],
+        'mailButton'   => [self::TITLE, self::UNTIL],
+        'mailFallback' => [self::TITLE, self::UNTIL],
+        'mailValidity' => [self::TITLE, self::UNTIL],
+        'mailIgnore'   => [self::TITLE, self::UNTIL],
     ];
 
     /** @var array<string, string> key => text, every key of {@see DEFAULTS} */
