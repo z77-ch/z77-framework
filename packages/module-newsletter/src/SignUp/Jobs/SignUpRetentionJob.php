@@ -15,7 +15,8 @@ use Z77\Shared\Jobs\JobResult;
  * `newsletter-sign-up-bauplan.md` stage 7) — registered in `newsletterConfig` → `jobs` WITHOUT a
  * `defaultSchedule`: it deletes, so the operator switches it on (jobs.md, delete-vs-schedule rule).
  *
- *   - a request nobody confirmed (`pending`): deleted {@see PENDING_DAYS} days after the submit;
+ *   - a request nobody confirmed (`pending`): deleted {@see PENDING_DAYS} days after the submit, never while
+ *     its link is valid (the same sign-up sent again renews it);
  *   - a request handed over (done or refused): the row — the proof of the confirmation — deleted
  *     {@see PROOF_MONTHS} months after the confirmation.
  *
@@ -36,7 +37,7 @@ final class SignUpRetentionJob implements Job
     /** The job key — written as a literal in the module config too (the deploy check reads keys only). */
     public const KEY = 'signup-retention';
 
-    /** Owner Q3 (a): a request nobody confirmed is kept 30 days after the submit — longer than any link. */
+    /** Owner Q3 (a): a request nobody confirmed is kept 30 days after the submit — and as long as its link is valid. */
     public const PENDING_DAYS = 30;
 
     /** Owner Q3 (b): the proof of a confirmation is kept 12 months (the lawyer may ask for longer). */

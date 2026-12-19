@@ -112,10 +112,11 @@ final class SignUpWords
     {
         $lines = [self::line($request->getCreatedAt(), 'Eingang über das Formular', 'Besucher')];
         foreach ($mails as $i => $mail) {
-            $system  = $mail['by'] === SignUpRequests::ACTOR || ($mail['by'] === '' && $i === 0);
-            $lines[] = $system
-                ? self::line($mail['at'], 'Mail in den Postausgang', 'System')
-                : self::line($mail['at'], 'Mail erneut gesendet', $mail['by'] !== '' ? $mail['by'] : '—');
+            $lines[] = match (true) {
+                $mail['by'] === SignUpRequests::ACTOR && $mail['at'] > $request->getCreatedAt() => self::line($mail['at'], $i === 0 ? 'Nochmals angemeldet, Mail gesendet' : 'Nochmals angemeldet, Mail erneut gesendet', 'Besucher'),
+                $mail['by'] === SignUpRequests::ACTOR, $mail['by'] === '' && $i === 0          => self::line($mail['at'], 'Mail in den Postausgang', 'System'),
+                default                                                                          => self::line($mail['at'], 'Mail erneut gesendet', $mail['by'] !== '' ? $mail['by'] : '—'),
+            };
         }
         if ($mails === [] && $request->getMailNote() !== '') {
             $lines[] = self::line($request->getCreatedAt(), 'Keine Mail · ' . (self::MAIL_NOTES[$request->getMailNote()] ?? $request->getMailNote()), 'System');

@@ -4,7 +4,7 @@
  * POST's re-render. Override-first, for another LOOK only: every text comes from SignUp\SignUpTexts, where a
  * project replaces the ones it words differently.
  *
- * @var string $state       pending | done | earlier | failed | blocked | refused | released-failed |
+ * @var string $state       pending | done | earlier | failed | blocked | withdrawn | refused | released-failed |
  *                         released-refused | expired | invalid
  * @var string $heading     the heading of the state, plain text (the browser tab too)
  * @var string $maskedEmail «k…@example.ch»; '' = the page must not tell it (expired, invalid)
@@ -34,6 +34,7 @@ $say     = static fn(string $key): string => str_replace(\Z77\Module\Newsletter\
         'earlier' => 'pageEarlierText',
         'failed'  => 'pageFailedText',
         'blocked' => 'pageBlockedText',
+        'withdrawn' => 'pageWithdrawnText',
         'released-failed'  => 'pageReleasedFailedText',
         'released-refused' => 'pageReleasedRefusedText',
         'expired' => 'pageExpiredText',

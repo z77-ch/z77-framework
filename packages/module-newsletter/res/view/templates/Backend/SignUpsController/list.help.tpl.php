@@ -26,12 +26,15 @@
     <li><strong>keine · Postausgang</strong> — der Postausgang hat die Mail nicht angenommen; der Grund steht im Fehlerprotokoll.</li>
 </ul>
 
+<h3>Wenn sich jemand nochmals anmeldet</h3>
+<p>Gibt die Person dasselbe nochmals ein, solange ihr Link gültig ist, entsteht keine zweite Anmeldung. Sie bekommt die Mail mit demselben Link nochmals, und er gilt ab dann neu. Das geschieht frühestens 24 Stunden nach der letzten Mail, nie über die Obergrenze hinaus und nie an eine unzustellbare Adresse. Die Website sagt in jedem Fall dasselbe.</p>
+
 <h3>Was das ⋮ anbietet</h3>
 <ul>
     <li><strong>Öffnen</strong> — die Anmeldung mit dem, was eingegeben wurde, und ihrem Verlauf. Nur lesen.</li>
     <li><strong>Freigeben …</strong> (bei «wartet» und «nicht bestätigt») — du bestätigst anstelle der Person und gibst an, woher ihre Zustimmung kommt. Nicht jede Art von Anmeldung lässt das zu; fehlt der Punkt, kann nur die Person selbst bestätigen.</li>
     <li><strong>Mail erneut senden …</strong> (bei «wartet») — derselbe Link noch einmal. Er wird dadurch nicht länger gültig, und die Mail zählt zur Obergrenze wie jede andere.</li>
-    <li><strong>Nochmals versuchen …</strong> (bei «Fehler») — die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt.</li>
+    <li><strong>Nochmals versuchen …</strong> (bei «Fehler») — die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt. Hat die Person nach der Bestätigung nein gesagt, gilt das Nein: die Anmeldung ist dann als «Abgelehnt» erledigt.</li>
     <li><strong>Verwerfen …</strong> (bei «Fehler») — die Anmeldung wird gelöscht. Ist sie von der Person bestätigt, weiss sie davon nichts: zuerst mit ihr klären.</li>
 </ul>
 
@@ -39,7 +42,7 @@
 <p>Dieser Menüpunkt und alle Schritte gehören im Normalfall dem Administrator. Wer ihn sonst noch öffnen, freigeben, erneut senden oder verwerfen darf, ist in der Konfiguration des Projekts eingestellt. Ein Schritt, den deine Rolle nicht erlaubt, steht nicht im ⋮.</p>
 
 <h3>Wie lange bleibt eine Anmeldung?</h3>
-<p>Eine nicht bestätigte wird 30 Tage nach dem Eingang gelöscht. Eine erledigte bleibt ab der Bestätigung 12 Monate als Nachweis und wird dann gelöscht. Das geschieht von selbst bei jeder neuen Anmeldung; ist der Job «Anmeldungen aufräumen» unter Service › Jobs eingeplant, auch ohne eine neue. Ein «Fehler» bleibt, bis er behoben oder verworfen ist. Der Marketing-Datensatz bleibt davon unberührt.</p>
+<p>Eine nicht bestätigte wird 30 Tage nach dem Eingang gelöscht, aber nicht, solange ihr Link gültig ist. Eine erledigte bleibt ab der Bestätigung 12 Monate als Nachweis und wird dann gelöscht. Das geschieht von selbst bei jeder neuen Anmeldung; ist der Job «Anmeldungen aufräumen» unter Service › Jobs eingeplant, auch ohne eine neue. Ein «Fehler» bleibt, bis er behoben oder verworfen ist. Der Marketing-Datensatz bleibt davon unberührt.</p>
 
 <h3>Reiter, Filter, Spalten</h3>
 <p><strong>Offen</strong> zeigt die neusten Anmeldungen zuerst, <strong>Erledigt</strong> die neusten Bestätigungen; das Schloss öffnet eine erledigte Anmeldung. Der Filter <strong>Status</strong> zeigt nur einen Status. Gibt es auf der Website mehr als eine Art von Anmeldung, kommen die Spalte und der Filter <strong>Anmeldung für</strong> dazu.</p>

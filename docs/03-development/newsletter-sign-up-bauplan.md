@@ -395,6 +395,8 @@ Told to the consuming project with stage 8; it is new API, nothing existing chan
   of what it creates and look it up first, the operator may repeat (decision 18); re-validate the payload
   — it may be days old (decision 22); give the advertising yes only through the `MarketingRecords`
   instance it receives, `consentByPerson()` for `PERSON`, `recordConsent()` for `OPERATOR` (decision 12);
+  before `consentByPerson()` ask `refusedSince($request->email, $request->confirmedAt)` and give no yes when it
+  is true — a repeat must not lift a «no» given after the click (2026-12-19);
   refuse with a reason a person can read; never put a payload value into a mail.
 
 ## 5. Boards owed (developer canvas, checked against backend-screen.md before the owner sees them)
@@ -653,7 +655,7 @@ saw the rendered mail before the commit. Points settled while building:
   `MarketingRecords` instance):
   - `request()` — the hand-over by key (unknown → throws, decision 15); the address trimmed and lower-cased;
     behind the per-address lock (S6) and in ONE unit of work: an identical OPEN request (same `payload_hash`,
-    `pending`, not expired) → nothing (decision 2); else insert the row with `expires_at` = now +
+    `pending`, not expired) → nothing (decision 2; since 2026-12-19 its mail again after 24 hours, «After the merge»); else insert the row with `expires_at` = now +
     `linkHours()`; then the mail decision — `MailVeto` says undeliverable → `mail_note = undeliverable`
     (decision 11, owner Q5 a); the hand-over's cap reached in any of its windows (count of `signup_mail` rows of
     address + key) → `cap` (decision 14); else queue the mail and add a `signup_mail` row. An
@@ -967,6 +969,30 @@ settled while building:
 - **Harnesses to ask for:** `module-newsletter-signup`.
 - **Owner looks at:** Service › Jobs lists the job without a schedule. **Manual check (deploy):** set a
   schedule per installation (operator's step, as `newsletter-retention`).
+
+### After the merge — two findings of an independent review (2026-12-19)
+
+- **A repeat lifted a «no» given after the click.** The click on Monday, the hand-over failed, a «no» on Wednesday, the
+  operator's «Nochmals versuchen …» on Friday: `byPerson()` took the «no» away. It now asks
+  `MarketingRecords::refusedSince()` behind the writers' lock and refuses with `withdrawnText`; the page has
+  `pageWithdrawnText`. Compared to the second, both times from PHP's clock; in the same second the «no» counts. A «no»
+  from before the click is lifted as before, one the person took back since does not count. The other runs of a
+  hand-over: an interrupted one goes through the same `repeat()`; a link opened again starts none; an operator's
+  release asks `operatorRefusal()` every time. Not covered: a second «no» of an address that held one before the click —
+  its time is not stored (NEWSLETTER-SIGNUP-NO-001).
+- **An exception while a request is stored was a 500.** `SignUpController` logs it and the form shows its ordinary error.
+- **The same sign-up again sends the mail again** (owner 2026-12-19; ADR-064, second addendum). `request()` finds the open
+  request (`openIdentical()`, a plain read — a locking one over the hash would lock the gap beside it), locks it by its id
+  (`lockOpen()`, shared with the resend) and queues its mail (`mailAgain()`). Settled while building:
+  - the 24 hours are counted on the request's own last mail, besides the hand-over's cap (`MAIL_AGAIN_SECONDS`);
+  - the validity starts anew with the mail (`renewLink()`, after the outbox took it), never shorter than before; the
+    same link, no new secret; a submit that sends no mail writes nothing, not even another mail note;
+  - `OVERDUE` of `pending` asks for an expired link as well — the request could be older than 30 days with a valid link;
+  - the page of an expired link names the hand-over's hours, not the time since the first submit;
+  - the history says «Nochmals angemeldet, Mail erneut gesendet» / «Besucher» («… Mail gesendet» for a first mail);
+  - texts: a section in the list's help, the end of the link in the window's help, the 24 hours in the help of «Freigeben …»,
+    and one sentence more on the thank-you page (board S3, answer 7): «Eine weitere E-Mail senden wir frühestens 24 Stunden
+    nach der letzten.» — the person's pages that say «melden Sie sich nochmals an» lead there. Owner's look owed.
 
 ### Stage 8 — docs and release
 

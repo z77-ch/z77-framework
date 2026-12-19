@@ -127,6 +127,17 @@ class NewsletterSuppressionRepository extends DoctrineRepository
         ) > 0;
     }
 
+    /** When an `unsubscribed` row came onto the list, as stored (`Y-m-d H:i:s`); null = the address has none. */
+    public function unsubscribedAt(string $email): ?string
+    {
+        $at = $this->connection()->fetchOne(
+            'SELECT created_at FROM newsletter_suppression WHERE email = ? AND reason = ?',
+            [mb_strtolower(trim($email)), NewsletterSuppression::REASON_UNSUBSCRIBED]
+        );
+
+        return $at === false ? null : (string) $at;
+    }
+
     /**
      * The unsubscribe link (stage 4): the address goes onto the list as `unsubscribed` — unless it
      * is there already (either reason; `undeliverable` is the wider one and stays, but the row is

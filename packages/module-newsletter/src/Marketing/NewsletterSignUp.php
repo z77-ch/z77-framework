@@ -20,7 +20,9 @@ use Z77\Module\Newsletter\SignUp\SignUpTexts;
  *     the time of the click: no record → a new `active` one in the request's language; `never_asked` →
  *     `active`, name, first name, language and Briefanrede stay (owner Q11 a); `unsubscribed` (or a «no» on
  *     the suppression list alone) → `active`, the «no» lifted; `active` → nothing changes, the same answer as
- *     a new yes; `undeliverable` → refused with `blockedText`, nothing written.
+ *     a new yes; `undeliverable` → refused with `blockedText`, nothing written. A «no» given AFTER the click
+ *     ({@see MarketingRecords::refusedSince()} — the hand-over failed and is repeated days later) is the newer
+ *     answer: refused with `withdrawnText`, nothing written.
  *   - The OPERATOR released (owner Q6 b: this hand-over allows it) → behind ONE {@see MarketingRecords::exclusively()}:
  *     {@see MarketingRecords::operatorRefusal()} — undeliverable or a «no» → refused with its sentence, the
  *     suppression list untouched; an `active` record → done, nothing written; else
@@ -52,13 +54,18 @@ final class NewsletterSignUp extends AbstractSignUpHandOver
 
     private function byPerson(SignUpRequest $request, MarketingRecords $records): HandOverResult
     {
-        // The language counts for a new record only — consentByPerson() leaves a known one as it is.
-        $answer = $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
-        if ($answer === MarketingRecords::BLOCKED) {
-            return HandOverResult::refused(SignUpTexts::fromModules(DI::getModuleManager())->text('blockedText', [SignUpTexts::TITLE => $this->title()]));
-        }
+        return $records->exclusively(function () use ($request, $records): HandOverResult {
+            if (!$this->suppressions()->isUndeliverable($request->email) && $records->refusedSince($request->email, $request->confirmedAt)) {
+                return $this->refused('withdrawnText');
+            }
+            // The language counts for a new record only — consentByPerson() leaves a known one as it is.
+            $answer = $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+            if ($answer === MarketingRecords::BLOCKED) {
+                return $this->refused('blockedText');
+            }
 
-        return HandOverResult::done(self::reference($this->recordId($request->email)));   // DONE and ALREADY alike (decision 10)
+            return HandOverResult::done(self::reference($this->recordId($request->email)));   // DONE and ALREADY alike (decision 10)
+        });
     }
 
     private function byOperator(SignUpRequest $request, MarketingRecords $records): HandOverResult
@@ -84,6 +91,11 @@ final class NewsletterSignUp extends AbstractSignUpHandOver
 
             return HandOverResult::done(self::reference($this->recordId($email)));
         });
+    }
+
+    private function refused(string $textKey): HandOverResult
+    {
+        return HandOverResult::refused(SignUpTexts::fromModules(DI::getModuleManager())->text($textKey, [SignUpTexts::TITLE => $this->title()]));
     }
 
     private static function reference(int $recordId): string

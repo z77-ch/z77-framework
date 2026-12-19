@@ -23,7 +23,8 @@ use Z77\Shared\Forms\PublicFormHandler;
  * `subscribe` and an alias of its choice (Webseiten › Navigation). GUEST (newsletterConfig).
  *
  * Every valid submit is answered the same way: the redirect to the thank-you page, whatever the address, the
- * bot traps or the limits said (decision 9). What became of it stands on the request only.
+ * bot traps or the limits said (decision 9). What became of it stands on the request only. A request that
+ * could not be STORED (the database fails) is the one exception: the form again with its ordinary error.
  *
  * Every action answers 404 without the website. `html()` would do so too (LAYOUT-MODULE-001), but only after a
  * submit was stored — and the blur check never reaches it.
@@ -51,12 +52,19 @@ final class SignUpController extends AbstractBaseController
         // Silent: the visitor is told nothing of the limit either (decision 13).
         $form = PublicFormHandler::create(new NewsletterSignUpForm())->withRateLimit(3, silent: true);
         $sent = $form->process(static function ($valid): bool {
-            SignUpRequests::create()->request(
-                NewsletterSignUp::KEY,
-                (string) $valid->get(NewsletterSignUpForm::EMAIL),
-                DI::getRequest()->getLanguage(),
-                []
-            );
+            try {
+                SignUpRequests::create()->request(
+                    NewsletterSignUp::KEY,
+                    (string) $valid->get(NewsletterSignUpForm::EMAIL),
+                    DI::getRequest()->getLanguage(),
+                    []
+                );
+            } catch (\Throwable $e) {
+                // Never a 500 on a public form (PublicFormHandler): the form again, with its ordinary error.
+                error_log('SignUpController: a sign-up could not be stored — ' . $e::class . ': ' . $e->getMessage());
+
+                return false;
+            }
 
             return true;
         });

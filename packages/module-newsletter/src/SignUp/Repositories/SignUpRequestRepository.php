@@ -15,8 +15,8 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  * where two requests can meet — each checks its own condition again, so a click, a release or a second
  * submit in between makes it a no-op:
  *
- *   - stage 3 (the request service): the named lock per address, the identical-submit look-up, the
- *     mail note of a new request, the resend's claim of a request that is still open;
+ *   - stage 3 (the request service): the named lock per address, the look-up of an identical open request
+ *     and the renewal of its link, the mail note of a new request, the resend's claim of an open one;
  *   - stage 4 (the confirmation): the click ({@see claimClick()}) and the two ends of a hand-over run —
  *     {@see finish()} (the result, the payload emptied) and {@see fail()};
  *   - stage 5 (the operator's list): the claims of a release and a repeat — both end with the same
@@ -64,13 +64,46 @@ class SignUpRequestRepository extends DoctrineRepository
         }
     }
 
-    /** Whether an IDENTICAL submit is still open: same `payload_hash`, `pending`, the link not expired (decision 2). */
-    public function hasOpenIdentical(string $payloadHash, \DateTimeImmutable $now): bool
+    /**
+     * The open request an IDENTICAL submit belongs to (decision 2): same `payload_hash`, `pending`, the link not
+     * expired; the newest. Not a locking read — a `FOR UPDATE` over the hash would lock the gap beside it
+     * and stop the sign-ups of strangers; {@see lockOpen()} takes the row by its id.
+     */
+    public function openIdentical(string $payloadHash, \DateTimeImmutable $now): ?int
+    {
+        $id = $this->connection()->fetchOne(
+            'SELECT id FROM signup_request WHERE payload_hash = ? AND state = ? AND expires_at > ? ORDER BY id DESC LIMIT 1',
+            [$payloadHash, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME)]
+        );
+
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
+     * Locks a request that is `pending` with a valid link (`FOR UPDATE`) until the caller's unit of work ends:
+     * a click or a release of the same moment waits for it. Must run inside a unit of work.
+     *
+     * @return bool false: gone, confirmed or expired — nothing is locked for the caller's purpose
+     */
+    public function lockOpen(int $id, \DateTimeImmutable $now): bool
     {
         return $this->connection()->fetchOne(
-            'SELECT 1 FROM signup_request WHERE payload_hash = ? AND state = ? AND expires_at > ? LIMIT 1',
-            [$payloadHash, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME)]
+            'SELECT id FROM signup_request WHERE id = ? AND state = ? AND expires_at > ? FOR UPDATE',
+            [$id, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME)]
         ) !== false;
+    }
+
+    /**
+     * The link of an open request is valid until $until and a mail is on its way (the note is cleared) — the
+     * identical submit that got its mail again (decision 2, addendum 2026-12-19). The caller holds the row
+     * ({@see lockOpen()}) in the same unit of work.
+     */
+    public function renewLink(int $id, \DateTimeImmutable $until, \DateTimeImmutable $now): void
+    {
+        $this->connection()->executeStatement(
+            "UPDATE signup_request SET expires_at = ?, mail_note = '', updated_at = ? WHERE id = ?",
+            [$until->format(self::DATETIME), $now->format(self::DATETIME), $id]
+        );
     }
 
     /**
@@ -90,8 +123,7 @@ class SignUpRequestRepository extends DoctrineRepository
 
     /**
      * The resend's claim (owner Q6): the request is `pending` and its link not expired — then its mail note
-     * is cleared («a mail is on its way»). The row is locked (`FOR UPDATE`) until the caller's unit of work
-     * ends, so a click of the same moment waits for it. A locking read and not the UPDATE's count: MariaDB
+     * is cleared («a mail is on its way»). {@see lockOpen()} and not the UPDATE's count: MariaDB
      * counts CHANGED rows, and a row whose note is already '' in the same second would read as «not open».
      * Must run inside a unit of work.
      *
@@ -99,10 +131,7 @@ class SignUpRequestRepository extends DoctrineRepository
      */
     public function claimResend(int $id, \DateTimeImmutable $now): bool
     {
-        $open = $this->connection()->fetchOne(
-            'SELECT id FROM signup_request WHERE id = ? AND state = ? AND expires_at > ? FOR UPDATE',
-            [$id, SignUpRequest::STATE_PENDING, $now->format(self::DATETIME)]
-        ) !== false;
+        $open = $this->lockOpen($id, $now);
         if ($open) {
             $this->connection()->executeStatement(
                 "UPDATE signup_request SET mail_note = '', updated_at = ? WHERE id = ?",
@@ -319,7 +348,8 @@ class SignUpRequestRepository extends DoctrineRepository
      * Which requests are overdue, per state — the states missing here (`failed`, an interrupted
      * `confirmed`) are never deleted by the cleanup. Every `?` is «now».
      *
-     *   - `pending`: {@see SignUpRetentionJob::PENDING_DAYS} days after the submit;
+     *   - `pending`: {@see SignUpRetentionJob::PENDING_DAYS} days after the submit, but never while its link
+     *     is valid — the same sign-up sent again renews the link ({@see renewLink()});
      *   - `handed_over` (done or refused): {@see SignUpRetentionJob::PROOF_MONTHS} months after the
      *     confirmation. Without a confirmation time no end is known: such a row stays (NULL is never <=).
      *     `created_at` adds nothing to the rule — nobody confirms before the submit —, it lets the
@@ -329,7 +359,8 @@ class SignUpRequestRepository extends DoctrineRepository
      * PHP's `-12 months` runs on to the 1.3. and would delete a proof one day early.
      */
     private const OVERDUE = [
-        SignUpRequest::STATE_PENDING     => 'r.created_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PENDING_DAYS . ' DAY)',
+        SignUpRequest::STATE_PENDING     => 'r.created_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PENDING_DAYS . ' DAY)'
+            . ' AND r.expires_at <= ?',
         SignUpRequest::STATE_HANDED_OVER => 'r.confirmed_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PROOF_MONTHS . ' MONTH)'
             . ' AND r.created_at <= DATE_SUB(CAST(? AS DATETIME), INTERVAL ' . SignUpRetentionJob::PROOF_MONTHS . ' MONTH)',
     ];

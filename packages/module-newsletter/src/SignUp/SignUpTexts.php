@@ -52,6 +52,10 @@ final class SignUpTexts
         // request's result and shown to the person on the confirmation page — so no address in it.
         'blockedText' => 'An diese Adresse können wir zurzeit keine E-Mails senden. Die Anmeldung für «{titel}» lässt sich darum nicht abschliessen.',
 
+        // Its refusal when the person said no AFTER the click and the failed run is repeated: stored and shown on
+        // the operator's list; the page has 'pageWithdrawnText'.
+        'withdrawnText' => 'Hat nach der Bestätigung nein gesagt — das ändert nur die Person selbst.',
+
         // The confirmation mail (stage 3, decision 5): fixed text and the link only — never a value the visitor
         // typed. {titel} is the hand-over's title, {bis} the end of the link's validity («25.12.2026, 17:43 Uhr»).
         'mailSubject'  => 'Bitte bestätigen Sie Ihre Anmeldung: {titel}',
@@ -77,6 +81,8 @@ final class SignUpTexts
         // default hand-over (its stored reason is 'blockedText'), the sentence with the masked address.
         'pageRefusedHeading' => 'Anmeldung nicht möglich',
         'pageBlockedText'    => 'An {adresse} können wir zurzeit keine E-Mails senden. Die Anmeldung lässt sich darum nicht bestätigen.',
+        // The same for a «no» that came after the click (its stored reason is 'withdrawnText').
+        'pageWithdrawnText'  => 'Nach dieser Anmeldung wurde für {adresse} ein Nein zu Werbung per E-Mail erfasst. Dieses Nein gilt. Möchten Sie «{titel}» doch, melden Sie sich bitte nochmals an.',
         // The OPERATOR released the request (stage 5) and the person opens the link afterwards: she confirmed
         // nothing, and a refusal's reason is written for the operator — the page says neither.
         'pageReleasedFailedHeading' => 'Wir melden uns',
@@ -93,12 +99,13 @@ final class SignUpTexts
         'formHeading'   => 'Newsletter',
         'formLead'      => 'Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder abbestellen.',
         'thanksHeading' => 'Fast geschafft',
-        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.',
+        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen. Eine weitere E-Mail senden wir frühestens 24 Stunden nach der letzten.',
     ];
 
     /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */
     public const PLACEHOLDERS = [
         'blockedText'  => [self::TITLE],
+        'withdrawnText' => [self::TITLE],
         // The mail never names the address it goes to — {adresse} is the page's.
         'mailSubject'  => [self::TITLE, self::UNTIL],
         'mailGreeting' => [self::TITLE, self::UNTIL],
@@ -118,6 +125,7 @@ final class SignUpTexts
         'pageFailedText'     => [self::TITLE, self::ADDRESS],
         'pageRefusedHeading' => [self::TITLE],
         'pageBlockedText'    => [self::TITLE, self::ADDRESS],
+        'pageWithdrawnText'  => [self::TITLE, self::ADDRESS],
         'pageReleasedFailedHeading' => [self::TITLE],
         'pageReleasedFailedText'    => [self::TITLE, self::ADDRESS],
         'pageReleasedRefusedText'   => [self::TITLE, self::ADDRESS],

@@ -64,7 +64,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   The dashboard counts the sign-ups with «Fehler». The confirmation page has texts of its own for somebody whose sign-up was released by
   the operator and refused or failed (new keys `pageReleased…` of `signUpTexts`). Roles: a project opens the list to another role with a
   `controllerRole` for `NewsletterSignUpsController`; «Freigeben …» and «Nochmals versuchen …» stay ADMIN unless it opens them one by
-  one. No migration.
+  one. No migration. «Nochmals versuchen …» never lifts a «no» given after the person's click: the sign-up then ends as «Abgelehnt» (new
+  keys `withdrawnText`, `pageWithdrawnText` of `signUpTexts`); a project's own hand-over asks `MarketingRecords::refusedSince()` for it.
 - **module-newsletter — public sign-up, stage 6: the default form (ADR-064).** A sign-up page with one field (e-mail) and its thank-you page,
   in the website's own layout (header, menu, languages, footer), with the check when the field is left. It appears only where a project
   links it: Webseiten › Navigation, an entry with Modul `newsletter`, Group `main`, Controller `sign-up`, Action `subscribe` in a website
@@ -72,9 +73,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   Nothing is reserved. Under the button one line links the website's privacy page (the active entry with Action `privacy`; none → no line).
   Every valid submit gets the same answer, whatever the address. The sentences are four new keys of `signUpTexts` (`formHeading`,
   `formLead`, `thanksHeading`, `thanksText`); the menu words (`nav.subscribe`, `nav.thanks`) and the privacy line are UI texts. Title and
-  description of both pages are entered in Webseiten › Metadaten. Without module-frontend the pages answer 404. No migration.
+  description of both pages are entered in Webseiten › Metadaten. Without module-frontend the pages answer 404. When a submit cannot be
+  stored (the database fails), the form shows its ordinary error and the reason is in the error log. No migration. Whoever sends the same
+  sign-up again while the first is open gets the confirmation mail again — 24 hours after the last one at the earliest, the same link,
+  valid anew (every form that calls `SignUpRequests::request()`); the list keeps one sign-up, its history names the visitor.
 - **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
-  sign-up requests for good: not confirmed 30 days after the submit, handed over 12 months after the confirmation; a failed or
+  sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the confirmation; a failed or
   interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new request also deletes up to
   100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
