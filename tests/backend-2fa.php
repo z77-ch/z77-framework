@@ -1738,6 +1738,16 @@ $mailAdmin = $browser();
 $mailAdmin->password('verwalter');
 [$s, , $list] = $mailAdmin->go('/backend/service/email-settings/list');
 check('the entry stands in Service → E-Mail, it says what it is for', $s === 200 && str_contains($list, 'backendCodeLock') && str_contains($list, 'keine 2FA-Codes annimmt'), "status {$s}");
+// Who has no recipient says so (2026-12-19): an alarm as an intended state, a form as a warning.
+$mailRow = static fn(string $html, string $key): string => preg_match('~data-entity="email-setting:' . $key . '">.*?data-field="origin"~s', $html, $m) ? $m[0] : '';
+check('no recipient: each of the four alarms says «niemand wird benachrichtigt», without a warning', array_filter(
+    ['backendCodeLock', 'apiLoginCap', 'accessAlarm', 'errorAlarm'],
+    static fn(string $key): bool => !str_contains($mailRow($list, $key), 'kein Empfänger, niemand wird benachrichtigt') || str_contains($mailRow($list, $key), 'badge--warning')
+) === []);
+check('no recipient: a form (contactForm, statsReport) carries the warning «wird nicht gesendet»', array_filter(
+    ['contactForm', 'statsReport'],
+    static fn(string $key): bool => !str_contains($mailRow($list, $key), 'badge badge--warning') || !str_contains($mailRow($list, $key), 'kein Empfänger, wird nicht gesendet')
+) === [], $mailRow($list, 'contactForm'));
 [, , $mask] = $mailAdmin->fetchGet('/backend/service/email-settings/edit?key=backendCodeLock');
 check('its mask offers the recipients alone', str_contains($mask, 'id="es-to"') && !str_contains($mask, 'id="es-cc"') && !str_contains($mask, 'id="es-subject"') && !str_contains($mask, 'route_key'), substr($mask, 0, 200));
 [, , $contactMask] = $mailAdmin->fetchGet('/backend/service/email-settings/edit?key=contactForm');
@@ -1750,6 +1760,8 @@ $maskToken = preg_match('/name="entity_csrf"\s+value="([a-f0-9]+)/', $mask, $m) 
 $settingRows = json_decode((string) file_get_contents($site . '/data/framework/mail/emailFormSettings.json'), true);
 $settingRow  = array_values(array_filter($settingRows, static fn(array $r): bool => ($r['form_key'] ?? '') === 'backendCodeLock'))[0] ?? [];
 check('saved: the recipients, nothing else a forged body sends', str_contains($answer, '"success"') && ($settingRow['to'] ?? []) === ['betrieb@example.ch', 'zweite@example.ch'] && ($settingRow['cc'] ?? null) === [] && ($settingRow['subject'] ?? null) === '' && ($settingRow['routes'] ?? null) === [], substr($answer, 0, 200));
+[, , $list] = $mailAdmin->go('/backend/service/email-settings/list');
+check('…its row now names them instead of «kein Empfänger»', str_contains($mailRow($list, 'backendCodeLock'), 'betrieb@example.ch, zweite@example.ch') && !str_contains($mailRow($list, 'backendCodeLock'), 'kein Empfänger'), $mailRow($list, 'backendCodeLock'));
 
 $kill();
 $hashBefore = $storedUser('muster3')['password_hash'];
@@ -1783,7 +1795,10 @@ check('…one recovery mail', count($alertMails()) === 2 && str_contains($subjec
 $fileFinderFile = $site . '/config/fileFinder.inc.php';
 $fileFinderBody = (string) file_get_contents($fileFinderFile);
 mkdir($site . '/project-override/src/Config', 0777, true);
-file_put_contents($site . '/project-override/src/Config/emailConfig.inc.php', "<?php\nreturn ['forms' => ['contactForm' => ['to' => '', 'template' => ['emails/publicForm', 'Z77\\\\Shared']]]];\n");
+file_put_contents($site . '/project-override/src/Config/emailConfig.inc.php', "<?php\nreturn ['forms' => ['contactForm' => ['to' => '', 'template' => ['emails/publicForm', 'Z77\\\\Shared']],"
+    . " 'listForm' => ['to' => ['eins@example.ch', ' zwei@example.ch'], 'cc' => ['drei@example.ch'], 'template' => ['emails/publicForm', 'Z77\\\\Shared']],"
+    . " 'refForm' => ['to' => 'ref:customer:1042', 'template' => ['emails/publicForm', 'Z77\\\\Shared']],"
+    . " 'routeForm' => ['to' => '', 'routes' => ['verkauf' => ['to' => 'vier@example.ch']], 'template' => ['emails/publicForm', 'Z77\\\\Shared']]]];\n");
 file_put_contents($fileFinderFile, str_replace(
     "\$entry('kernel/shared')",
     "array_merge_recursive(['sourcePaths' => [" . var_export($site . '/project-override', true) . "]], \$entry('kernel/shared'))",
@@ -1809,6 +1824,15 @@ $dcNoEntry->password('muster3');
 check('entry missing in a project\'s emailConfig: refused as ever, no alert mail', str_contains($html, $technical) && count($alertMails()) === 2, (string) count($alertMails()));
 check('…the log says why', str_contains($serverLog(), 'alert recipients not readable') && str_contains($serverLog(), 'backendCodeLock'));
 $revive();
+// The config `to` as a LIST (EmailService takes both): the screen and its mask show the addresses.
+$mailAdmin3 = new Browser($port3);
+$mailAdmin3->password('verwalter');
+[, , $list] = $mailAdmin3->go('/backend/service/email-settings/list');
+check('a config `to` given as a list is shown as its addresses', str_contains($mailRow($list, 'listForm'), 'eins@example.ch, zwei@example.ch') && !str_contains($mailRow($list, 'listForm'), 'kein Empfänger'), $mailRow($list, 'listForm'));
+check('a recipient EmailService cannot resolve (`ref:`) counts as none', str_contains($mailRow($list, 'refForm'), 'kein Empfänger, wird nicht gesendet') && !str_contains($mailRow($list, 'refForm'), 'ref:customer'), $mailRow($list, 'refForm'));
+check('no recipient but a route: the row says it goes out with a route only', str_contains($mailRow($list, 'routeForm'), 'kein Empfänger, nur mit Route gesendet'), $mailRow($list, 'routeForm'));
+[, , $listMask] = $mailAdmin3->fetchGet('/backend/service/email-settings/edit?key=listForm');
+check('…and «Übersteuern» opens filled with them, CC too', str_contains($listMask, 'eins@example.ch') && str_contains($listMask, 'zwei@example.ch') && str_contains($listMask, 'drei@example.ch') && !str_contains($listMask, '>Array<'), substr($listMask, 0, 200));
 proc_terminate($server3);
 proc_close($server3);
 file_put_contents($fileFinderFile, $fileFinderBody);

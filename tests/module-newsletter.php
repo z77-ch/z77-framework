@@ -120,6 +120,10 @@
  *   - (MR) who has a record: the providers, `reconcile()`, the «no» of the suppression list, the yes
  *     carried over from a contact (MR18–MR20), concurrency, the cost.
  *
+ * What became of a test mail (NEWSLETTER-TEST-RESULT-001, 2026-12-19): the two columns and the rows from
+ * before them (A20), «not known» while it goes out, sent / only a file / failed with its reason, the log
+ * line without an address (G13–G17), the dialog's line (Y28b), gone with the retention (D3a).
+ *
  * Retention (ADR-062 decision 15, NEWSLETTER-RETENTION-001, 2026-12-07) — (D), the last section: the
  * job `newsletter-retention` (no schedule) anonymises every recipient row — test rows included — of
  * a newsletter `sent` / `closed` whose send ended (`sent_at`, else `closed_at`) more than 12 months
@@ -246,6 +250,7 @@ use Z77\Module\Newsletter\Marketing\MarketingLists;
 use Z77\Module\Newsletter\Marketing\MarketingProviders;
 use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository;
+use Z77\Shared\Mail\FileTransport;
 use Z77\Shared\Mail\HtmlToText;
 use Z77\Shared\Mail\InlineImage;
 use Z77\Shared\Mail\InlineImages;
@@ -494,12 +499,17 @@ final class HarnessLogo implements InlineImageSource
     public function image(): ?InlineImage { return InlineImage::fromFile(self::$path, 'Muster AG'); }
 }
 
-/** The transport of the test mail: keeps what it was handed. */
+/** The transport of the test mail: keeps what it was handed; `$before` runs first (a probe, or a refusal it throws). */
 final class HarnessTransport implements MailTransport
 {
     /** @var list<array{sender: string, recipients: list<string>, data: string}> */
     public array $sent = [];
-    public function send(string $sender, array $recipients, string $data): void { $this->sent[] = compact('sender', 'recipients', 'data'); }
+    public ?\Closure $before = null;
+    public function send(string $sender, array $recipients, string $data): void
+    {
+        if ($this->before !== null) { ($this->before)(); }
+        $this->sent[] = compact('sender', 'recipients', 'data');
+    }
 }
 
 // ── doubles of stage 3 (sending and the job) ─────────────────────────────
@@ -1734,6 +1744,25 @@ check('A19b … down() changes nothing, and the migration RUN TWICE changes noth
 $db->executeStatement("DELETE FROM newsletter_exclusion WHERE newsletter_id IN ({$sIn}, {$sLate})");
 $db->executeStatement("DELETE FROM newsletter WHERE id IN ({$sIn}, {$sLate})");
 
+// What became of a test mail (NEWSLETTER-TEST-RESULT-001, Version20261219150000).
+$testColumns = static fn(): array => $db->fetchAllKeyValue("SELECT COLUMN_NAME, CONCAT_WS('|', COLUMN_TYPE, IS_NULLABLE, REPLACE(COALESCE(COLUMN_DEFAULT, 'NULL'), '''', '')) FROM information_schema.COLUMNS"
+    . " WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'newsletter_recipient' AND COLUMN_NAME IN ('tested_at', 'test_result') ORDER BY ORDINAL_POSITION", [$dbName]);
+$oldTestRow  = static fn(string $to) => $db->insert('newsletter_recipient', ['newsletter_id' => 990001, 'email' => 'a@alt.example', 'name' => '', 'language' => '', 'reference' => '',
+    'placeholder_values' => '{}', 'excluded_reason' => null, 'state' => 'test', 'reason' => '', 'outbox_source' => '', 'test_to' => $to, 'created_at' => '2026-12-05 10:00:00', 'anonymized_at' => null]);
+$tColsUp     = $testColumns();
+[$tCodeDown] = $run(['command' => 'migrate', 'version' => 'Z77\Module\Newsletter\Migrations\Version20261219100000']);
+$tColsDown   = $testColumns();
+$oldTestRow('vorher@alt.example');
+[$tCodeUp, $tOutUp] = $run(['command' => 'migrate']);
+$oldTestRow('danach@alt.example');   // the running release inserts without the columns
+[$tCodeDiff, $tOutDiff] = $run(['command' => 'diff', '--namespace' => 'Z77\Module\Newsletter\Migrations']);
+$tOldRows = $db->fetchAllKeyValue("SELECT test_to, CONCAT_WS('|', test_result, COALESCE(tested_at, 'NULL')) FROM newsletter_recipient WHERE newsletter_id = 990001 ORDER BY test_to");
+$db->executeStatement('DELETE FROM newsletter_recipient WHERE newsletter_id = 990001');
+check('A20 the result of a test mail (Version20261219150000, expand only): tested_at DATETIME NULL, test_result VARCHAR(8) NOT NULL DEFAULT \'\'; down() drops them, up() brings them back; a test row from before and one the running release writes read «not known», never sent; `diff` after it reports no change',
+    $tColsUp === ['tested_at' => 'datetime|YES|NULL', 'test_result' => 'varchar(8)|NO|'] && $tCodeDown === 0 && $tColsDown === [] && $tCodeUp === 0 && $testColumns() === $tColsUp
+    && $tOldRows === ['danach@alt.example' => '|NULL', 'vorher@alt.example' => '|NULL'] && stripos($tOutDiff, 'No changes detected') !== false,
+    trim($tOutUp . $tOutDiff) . json_encode([$tColsUp, $tColsDown, $tOldRows]));
+
 // ── E. entities ──────────────────────────────────────────────────────────
 
 echo "E. Entities (round trip, views, unique keys)\n";
@@ -2101,6 +2130,7 @@ check('G8 a second test mail to the same address REUSES its row (same id, same l
     $again->id === $row->id && $other->id !== $row->id && $other->email === 'bert@example.ch' && $other->reference === 'k:2'
     && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'test'", [$glId]) === 2 && count($spy->sent) === 3
     && str_contains(quoted_printable_decode(str_replace("=\r\n", '', $spy->sent[1]['data'])), $tTok));
+$gOldLog    = ini_set('error_log', $base . '/test-mail-refused.log');   // a failed test mail logs (G15)
 $sentBefore = count($spy->sent);
 $rowsBefore = (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient');
 $noBaseDrafts = new DraftMails($noBase, $em, $mailer);
@@ -2129,6 +2159,51 @@ check('G10 an empty live list: the test address itself is the candidate (a test 
 check('G11 a frozen row is never changed by a test mail: refreshTest() on it throws; forTest() needs a test address',
     caught(fn() => $frozen->refreshTest(new RecipientCandidate('anna@example.ch')), \LogicException::class) !== null
     && caught(fn() => NewsletterRecipient::forTest($glId, new RecipientCandidate('a@example.ch'), ' ', $gNow), \InvalidArgumentException::class) !== null);
+// What became of it (NEWSLETTER-TEST-RESULT-001).
+$testLog   = $base . '/test-mail.log';
+ini_set('error_log', $testLog);
+$gAt       = static fn(int $hour): DateTimeImmutable => new DateTimeImmutable(sprintf('2026-12-06 %02d:15:00', $hour));
+$lastOf    = static function (int $id) use ($recipientRows): array {
+    $t = $recipientRows->lastTest($id);
+    return $t === null ? [] : [$t['to'], $t['result'], $t['reason'], $t['testedAt']?->format('Y-m-d H:i')];
+};
+$whileSending = null;
+$spy->before  = static function () use (&$whileSending, $db, $row): void {
+    $whileSending = $db->fetchAssociative('SELECT test_result, reason, tested_at FROM newsletter_recipient WHERE id = ?', [$row->id]);
+};
+$drafts->sendTest($gl, 'test@muster.ch', null, $gAt(8));
+$spy->before = null;
+check('G13 a test mail that went out: its row says `sent` with the time; WHILE it goes out the stored row says «not known» (a request that dies there never reads as sent), although it was used before',
+    $whileSending === ['test_result' => '', 'reason' => '', 'tested_at' => '2026-12-06 08:15:00'] && $lastOf($glId) === ['test@muster.ch', 'sent', '', '2026-12-06 08:15'], json_encode([$whileSending, $lastOf($glId)]));
+check('G13a … and nothing is logged for it', !is_file($testLog) || trim((string) file_get_contents($testLog)) === '', (string) @file_get_contents($testLog));
+$sentSoFar   = count($spy->sent);
+$spy->before = static function (): void { throw new \RuntimeException("SMTP: 550 <test@muster.ch>: unbekannt\r\nkontakt@host.example \xE4"); };
+$refusedE    = caught(fn() => $drafts->sendTest($gl, 'test@muster.ch', null, $gAt(9)), \RuntimeException::class);
+$spy->before = null;
+$refusedLog  = (string) @file_get_contents($testLog);
+check('G14 the mail server refuses: the exception reaches the dialog as before; the SAME row says `failed` with the reason (bytes that are no UTF-8 do not stop it), never sent',
+    $refusedE !== null && count($spy->sent) === $sentSoFar && $lastOf($glId)[1] === 'failed' && str_contains($lastOf($glId)[2], 'SMTP: 550') && $lastOf($glId)[3] === '2026-12-06 09:15'
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE id = ? AND test_result = 'failed' AND state = 'test'", [$row->id]) === 1, json_encode($lastOf($glId)));
+check('G15 … and ONE log line names the newsletter and the reason — no e-mail address in it',
+    substr_count($refusedLog, 'DraftMails: the test mail of newsletter ' . $glId . ' was not sent') === 1 && str_contains($refusedLog, 'SMTP: 550') && !str_contains($refusedLog, '@'), $refusedLog);
+$unrendered = caught(fn() => $noBaseDrafts->sendTest($gl, 'test@muster.ch', null, $gAt(10)), RecipientNotSendable::class);
+check('G15a a mail that cannot be rendered is kept the same way: `failed` with «nicht versendbar: …»',
+    $unrendered !== null && array_slice($lastOf($glId), 0, 3) === ['test@muster.ch', 'failed', $unrendered->getMessage()], json_encode($lastOf($glId), JSON_UNESCAPED_UNICODE));
+$diskDir    = $base . '/outbox-test';
+$diskDrafts = new DraftMails($renderer, $em, new Mailer(new FileTransport($diskDir), 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class])));
+$diskDrafts->sendTest($gl, 'chef@muster.ch', null, $gAt(11));
+check('G16 transport `file`: nothing left the machine, so the row says `file`, not `sent`; the Mailer itself answers it (writesToDisk()), the last test mail is the newest of all addresses',
+    $diskDrafts->writesToDisk() && !$drafts->writesToDisk() && count(glob($diskDir . '/*.eml') ?: []) === 1 && $lastOf($glId) === ['chef@muster.ch', 'file', '', '2026-12-06 11:15'], json_encode($lastOf($glId)));
+ini_set('error_log', (string) $gOldLog);
+$legacyNl = new Newsletter('Vor dem Ergebnis', 'leer', NewsletterView::BASIS_SERVICE, 'max.muster', $gNow);
+$em->persist($legacyNl);
+$em->flush();
+$noTestYet = $recipientRows->lastTest((int) $legacyNl->getId());
+$em->persist(NewsletterRecipient::forTest((int) $legacyNl->getId(), new RecipientCandidate('a@example.ch'), 'alt@muster.ch', $gNow));
+$em->flush();
+check('G17 no test mail yet → null; a test row from before the columns → its address, no time, result «not known»; a frozen row never takes a result',
+    $noTestYet === null && $lastOf((int) $legacyNl->getId()) === ['alt@muster.ch', '', '', null]
+    && caught(fn() => $frozen->startTest($gNow), \LogicException::class) !== null && caught(fn() => $frozen->endTest('sent'), \LogicException::class) !== null, json_encode($lastOf((int) $legacyNl->getId())));
 check('G12 content is frozen from `scheduled` on: setContent() / setSourceParameters() on a newsletter that is no draft throw',
     (function () use ($gl, $gNow): bool {
         $state = new \ReflectionProperty($gl, 'state');
@@ -4353,6 +4428,40 @@ check('Y28a the test mail is signed like the send: the picker «Senden als» in 
     && $tNoId === 'Nicht gesendet: ' . SenderIdentities::MISSING && str_contains($tNoIdHtml, 'data-sender-missing') && !str_contains($tNoIdHtml, 'type="submit"'),
     json_encode([$tSent, $tHead['From'] ?? null, $tHead['Reply-To'] ?? null, $tForged, $tNoId, count($tSpy->sent)], JSON_UNESCAPED_UNICODE));
 
+// The last test mail in the dialog (NEWSLETTER-TEST-RESULT-001).
+$lastLine = static fn(string $html): string => preg_match('~data-nl-test-last>(.*?)</p>~s', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') : '';
+$testGet  = static function () use ($useRequest, $nlHost, $render, $likeId, $lastLine): string {
+    $useRequest(['id' => (string) $likeId]);
+    $host = $nlHost();
+    $host->testAction();
+    return $lastLine($render('test', $host->context));
+};
+$testPost = static function (Mailer $mailer, string $now) use ($useRequest, $nlHost, $render, $likeId): string {
+    $useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '0', '_origin' => 'window:4']);
+    $host = $nlHost(['now' => new DateTimeImmutable($now), 'sending' => ['mailer' => $mailer]]);
+    $host->testAction();
+    return $render('test', $host->context);
+};
+$lineBefore = $lastLine($testHtml);
+$postSent   = $testPost($tMailer, '2032-01-05 10:44:00');
+$lineSent   = $testGet();
+$tSpy->before = static function (): void { throw new \RuntimeException('Postfach <voll>'); };
+$postFailed = $testPost($tMailer, '2032-01-05 10:45:00');
+$lineFailed = $testGet();
+$postDisk   = $testPost(new Mailer(new FileTransport($base . '/outbox-test'), 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class])), '2032-01-05 10:46:00');
+$lineDisk   = $testGet();
+$db->executeStatement("UPDATE newsletter_recipient SET test_result = '', tested_at = NULL WHERE newsletter_id = ? AND state = 'test'", [$likeId]);
+$lineOld    = $testGet();
+check('Y28b opened anew the dialog names the last test mail: nothing before the first one; «gesendet an …»; «nicht gesendet: <reason>» (escaped); with the transport `file` never «gesendet»; a row from before → «nicht bekannt»; the answer of the click itself stands alone',
+    $lineBefore === '' && $lineSent === 'Letzte Testmail: 05.01.2032 10:44, gesendet an ich@muster.ch'
+    && $lineFailed === 'Letzte Testmail: 05.01.2032 10:45, nicht gesendet: Postfach <voll>'
+    && $lineDisk === 'Letzte Testmail: 05.01.2032 10:46, an ich@muster.ch nur als Datei abgelegt, nicht verschickt'
+    && $lineOld === 'Letzte Testmail an ich@muster.ch — ob sie gesendet wurde, ist nicht bekannt'
+    && str_contains($postSent, 'Testmail gesendet an ich@muster.ch · 10:44') && str_contains($postFailed, 'Nicht gesendet: Postfach &lt;voll&gt;')
+    && str_contains($postDisk, 'Testmail an ich@muster.ch nur als Datei abgelegt, nicht verschickt · 10:46')
+    && !str_contains($postSent . $postFailed . $postDisk, 'data-nl-test-last'),
+    json_encode([$lineBefore, $lineSent, $lineFailed, $lineDisk, $lineOld], JSON_UNESCAPED_UNICODE));
+
 // ── the status card in its other states (pure) ──
 $sNl = new Newsletter('S', 'send', NewsletterView::BASIS_OPT_IN, 'x', new DateTimeImmutable());
 (fn() => [$this->state = 'scheduled', $this->scheduledAt = new DateTimeImmutable('2026-12-10 08:00')])->call($sNl);
@@ -4785,7 +4894,10 @@ check('D0 the job `newsletter-retention` is declared: NewsletterRetentionJob, ru
 HarnessSendSource::$candidates = $withYes([$rCand('rita@example.org', 'Rita', 'abo:7'), $rCand('rolf@example.org', 'Rolf'), $rCand('ohne-at', 'Ohne'), $rCand('ruth@example.org', 'Ruth', '', 'pausiert')]);
 $nR1 = $mkNl('Retention alt', 'send', NewsletterView::BASIS_OPT_IN, $rBlocks);
 $r1  = (int) $nR1->getId();
-$em->persist(NewsletterRecipient::forTest($r1, $rCand('rita@example.org', 'Rita', 'abo:7'), 'test@muster.ch', new DateTimeImmutable()));
+$rTest = NewsletterRecipient::forTest($r1, $rCand('rita@example.org', 'Rita', 'abo:7'), 'test@muster.ch', new DateTimeImmutable());
+$rTest->startTest(new DateTimeImmutable());
+$rTest->endTest(NewsletterRecipient::TEST_FAILED, 'SMTP: 550 <test@muster.ch>');
+$em->persist($rTest);
 $em->flush();
 $sendThrough($nR1);
 // R2 «young»: sent 11 months ago.
@@ -4829,6 +4941,7 @@ check('D1 the set-up: R1 `sent` with rita sent (values, reference), ruth exclude
     && $unsR->resolve($ritaUnsub) !== null && $apiR->resolveToken($ritaLink) !== null && count($before1) === 5,
     json_encode([$nlRow($r1)['state'], $nlRow($r3)['state'], $nlRow($r4)['state'], array_column($before1, 'state')]));
 
+$lastTest1   = $recR->lastTest($r1);
 $wholeBefore = $whole();
 $tight = $retain(time());
 check('D2 no time left: the pass returns `again()` (the next pass goes on) and writes nothing',
@@ -4851,6 +4964,8 @@ foreach ($before1 as $id => $b) {
 check('D3 the old send R1: every row but the pending one ANONYMISED — e-mail anonymized-<id>@invalid, name / reference / values / reason / test_to emptied, anonymized_at set; state, excluded reason («pausiert»), language, outbox source, created_at kept; the test row too',
     $res->isDone() && $anonBad === [] && ($after1[$idOf($before1, 'ruth@example.org')]['excluded_reason'] ?? '') === 'pausiert'
     && ($after1[$testId]['state'] ?? '') === 'test', json_encode([$res->getNote(), $anonBad]));
+check('D3a the failed test mail goes with it: its reason quoted the address — emptied (D3); the dialog has no last test mail of R1 any more, instead of one without a reason',
+    ($lastTest1['reason'] ?? '') === 'SMTP: 550 <test@muster.ch>' && ($after1[$testId]['reason'] ?? 'x') === '' && $recR->lastTest($r1) === null, json_encode($lastTest1));
 check('D4 the COUNTS stay: countByState / countOf of R1 as before, the newsletter rows R1–R4 untouched (state, sent_at, closed_at)',
     $recR->countByState($r1) === $counts1 && $recR->countOf($r1) === 4 && [$nlRow($r1), $nlRow($r2), $nlRow($r3), $nlRow($r4)] === $nlBefore,
     json_encode([$recR->countByState($r1), $counts1]));

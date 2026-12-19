@@ -15,7 +15,7 @@ use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
  *   - the TEST rows of the test mail (state `test`) are never part of a newsletter's recipient
  *     list — {@see ofNewsletter()}, {@see countOf()} and every read and transition of the send
  *     name the states they touch, so nothing that counts, freezes, queues or lists recipients sees
- *     a test row; only {@see testRow()} finds one;
+ *     a test row; only {@see testRow()} and {@see lastTest()} find one;
  *   - the job's reads and the STATE TRANSITIONS of a recipient (stage 3) run on the DBAL
  *     connection: a read hands out {@see RecipientView}s built from the row as the database has it
  *     (a long-running process never works on a stale entity), and each transition is ONE
@@ -62,6 +62,29 @@ class NewsletterRecipientRepository extends DoctrineRepository
         $row = $this->findOneBy(['newsletterId' => $newsletterId, 'email' => trim($email), 'reference' => $reference, 'testTo' => trim($testTo)]);
 
         return $row instanceof NewsletterRecipient && $row->isTest() ? $row : null;
+    }
+
+    /**
+     * The last test mail of a newsletter and what became of it, or null when none was made (or its row
+     * is anonymised). `testedAt` null = a test row from before 2026-12-19, its time and result are not known.
+     *
+     * @return array{to: string, result: string, reason: string, testedAt: ?\DateTimeImmutable}|null `result` one of `NewsletterRecipient::TEST_…`
+     */
+    public function lastTest(int $newsletterId): ?array
+    {
+        // NULL sorts below every time, so a row with a known time always comes first.
+        $row = $this->connection()->fetchAssociative(
+            'SELECT test_to, test_result, reason, tested_at FROM ' . self::TABLE
+            . ' WHERE newsletter_id = ? AND state = ? AND anonymized_at IS NULL ORDER BY tested_at DESC, created_at DESC, id DESC LIMIT 1',
+            [$newsletterId, RecipientView::STATE_TEST]
+        );
+
+        return $row === false ? null : [
+            'to'       => (string) $row['test_to'],
+            'result'   => (string) $row['test_result'],
+            'reason'   => (string) $row['reason'],
+            'testedAt' => $row['tested_at'] === null ? null : new \DateTimeImmutable((string) $row['tested_at']),
+        ];
     }
 
     // ── reads of the send ────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 # mail
 
-2026-12-15
+2026-12-19
 
 ## entry
 
@@ -187,7 +187,9 @@ A development machine has no MTA, so every mail took the graceful failure path
 and anything hanging on a mail could only be walked through on a real host.
 That made a deploy the cheapest way to test a login — the wrong price for the
 wrong thing. `FileTransport` writes each mail as a complete `.eml` into
-`outbox` instead of delivering it.
+`outbox` instead of delivering it. A screen that says «gesendet» after its own send asks
+`Mailer::writesToDisk()` first (first user: the newsletter's test mail, 2026-12-19) — the mailer
+answers from the transport it built, no second read of the config.
 
 What lands there is the SAME RFC 5322 blob the other transports hand to their
 MTA, not a summary: subject line, headers, both bodies. That is what lets a
@@ -299,7 +301,13 @@ Absender, Beleg-Mails, Postausgang» is module-mailing's `Backend/Guide/emailFlo
   settings never render into cached pages). Multiple recipients are first-class
   lists; v1 config comma-strings keep working (normalized on read).
 - **No recipient resolvable** (empty config `to` + no entity, or only `ref:`
-  entries) → normal `false` failure path + `getLastErrors()`, not a throw.
+  entries) → normal `false` failure path + `getLastErrors()`, not a throw. The visitor gets the
+  form's general send error, so the list says it beforehand (2026-12-19): a form row carries the
+  badge «kein Empfänger, wird nicht gesendet» (with routes «kein Empfänger, nur mit Route
+  gesendet»), a `recipientsOnly` row the quiet text «kein Empfänger, niemand wird benachrichtigt»
+  (an intended state). `statsReport` is a form row: its job fails without a recipient. The list and
+  the prefilled «Übersteuern» mask take the recipients from `EmailService::formRecipients()`, so a
+  config `to` / `cc` given as a LIST shows its addresses (it read «Array» before).
 - **Recipients alone (`'recipientsOnly' => true`, 2026-11-02):** for a mail that writes
   its own text, such as an alert: the entry has no template, is read with
   `EmailService::formRecipients()`, `sendForm()` still throws on it, and the edit mask
@@ -626,6 +634,7 @@ the one thing that tells the doors apart.
 
 ## pending
 
+- **Harness owed** (2026-12-19): `backend-2fa` (section «dead counters») checks the rows without a recipient and the config `to` as a list; written, not run yet.
 - **MAIL-STANDARD-TEXTS-001 — z77.ch / every installation with own Beleg-Mail texts: remove greeting and signature** (2026-11-13, owner step, not done from here): the E-Mail-Standard closes every document mail itself («maschinell erstellt · Fragen beantwortet gerne:» + the «Senden als» identity) and expects the text to open with `{briefanrede}`. A text saved under Service › E-Mail › Beleg-Mails before (`data/framework/mail/emailDocumentSettings.json`) keeps «Guten Tag … Freundliche Grüsse / {anzeigename} / {absender}» — the mail then keeps that old greeting and signs twice (its own signature, then the closing block). Per kind: «Zurücksetzen» (the new seed applies) or edit the text (replace «Guten Tag» by `{briefanrede}`, drop the signature lines; the «Faktenzeile» field shows the module's line). The record's fact line stays the module's until the record is saved.
 - **MAIL-LOGO-LAYOUT-001 — a client project: drop the layout override** (2026-11-12): `override/z77/shared/res/view/templates/emails/layout.tpl.php` of one client project existed only to put the logo slot above the body — the framework layout does that now. Until the project takes framework ≥ this change nothing differs; after it the override is a stale copy (it also hard-codes `lang="de"`, ADR-056). Before this change that project's document / ZIP mails carried TWO slots (layout + body) — check whether its logo showed twice. Project-side step, not done from here. Since 2026-11-13 the framework layout also writes the E-Mail-Standard's note «maschinell erstellt» and the company foot (`MailCompany`) — a project overriding `emails/layout` has neither until it drops or updates its copy.
 

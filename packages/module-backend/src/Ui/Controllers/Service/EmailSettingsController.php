@@ -55,9 +55,12 @@ class EmailSettingsController extends BackendAbstractController
      * keys (config entry removed after an override was saved) are listed too —
      * visible leftovers instead of silent orphans.
      *
+     * The recipients are the send path's own answer ({@see \Z77\Shared\Mail\EmailService::formRecipients()}),
+     * so an empty `to` here is exactly the case a mail does not go out in — the row says so.
+     *
      * @return list<array{key: string, to: list<string>, subject: string,
      *                    routes: int, origin: string, hasEntity: bool,
-     *                    hasConfig: bool, active: bool, note: string}>
+     *                    hasConfig: bool, active: bool, recipientsOnly: bool, note: string}>
      */
     private function rows(): array
     {
@@ -70,35 +73,36 @@ class EmailSettingsController extends BackendAbstractController
             $entities[$entity->getFormKey()] = $entity;
         }
 
-        $rows = [];
+        $emails = DI::getEmailService();
+        $rows   = [];
         foreach (array_unique([...array_keys($forms), ...array_keys($entities)]) as $key) {
             $entity = $entities[$key] ?? null;
             $config = $forms[$key] ?? null;
             $active = $entity !== null && $entity->isActive();
 
             if ($active) {
-                $to      = $entity->getTo();
                 $subject = $entity->getSubject();
                 $routes  = count($entity->getRoutes());
                 $origin  = 'Backend';
             } else {
                 // No entity OR dormant override → config seed is effective.
-                $to      = $this->splitList((string) ($config['to'] ?? ''));
                 $subject = (string) ($config['subject'] ?? '');
                 $routes  = count((array) ($config['routes'] ?? []));
                 $origin  = $entity !== null ? 'Backend (inaktiv)' : 'Config';
             }
 
             $rows[] = [
-                'key'       => (string) $key,
-                'to'        => $to,
-                'subject'   => $subject,
-                'routes'    => $routes,
-                'origin'    => $origin,
-                'hasEntity' => $entity !== null,
-                'hasConfig' => is_array($config),
-                'active'    => $active,
-                'note'      => (string) ($config['note'] ?? ''),
+                'key'            => (string) $key,
+                // A leftover (no config entry) is never sent: its stored addresses, for information.
+                'to'             => is_array($config) ? $emails->formRecipients((string) $key)['to'] : ($active ? $entity->getTo() : []),
+                'subject'        => $subject,
+                'routes'         => $routes,
+                'origin'         => $origin,
+                'hasEntity'      => $entity !== null,
+                'hasConfig'      => is_array($config),
+                'active'         => $active,
+                'recipientsOnly' => !empty($config['recipientsOnly']),
+                'note'           => (string) ($config['note'] ?? ''),
             ];
         }
         usort($rows, static fn (array $a, array $b) => $a['key'] <=> $b['key']);
@@ -527,10 +531,13 @@ class EmailSettingsController extends BackendAbstractController
             return null;
         }
 
+        // No record yet, so this is the config entry as the send path reads it (a string or a list).
+        $recipients = DI::getEmailService()->formRecipients($key);
+
         $entity = new EmailFormSetting();
         $entity->setFormKey($key);
-        $entity->setTo($this->splitList((string) ($form['to'] ?? '')));
-        $entity->setCc($this->splitList((string) ($form['cc'] ?? '')));
+        $entity->setTo($recipients['to']);
+        $entity->setCc($recipients['cc']);
         $entity->setSubject((string) ($form['subject'] ?? ''));
 
         $routes = [];
