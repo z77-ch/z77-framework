@@ -58,7 +58,16 @@
  *     two at once; no cookie, no session; every state of the approved board with its sentence; expired, wrong
  *     and deleted links; a project's texts and summary lines.
  *
- * Later stages add their sections (O, F, D — the plan's §6).
+ * Stage 6 — the default form (2026-12-19):
+ *
+ *   - (F) on the real stack (PHP's built-in server over throwaway installations with the website, the same
+ *     schema): the form behind a navigation entry with an alias, in the website's layout, with the blur script
+ *     and the privacy line; the blur check; the SAME answer to every valid submit (unknown, known, unsubscribed,
+ *     undeliverable, over the cap, bot traps, too fast, fourth of a session) and what each left behind; a missing
+ *     CSRF token, a wrong address; the language; nothing reserved (`/newsletter` stays the website's); the
+ *     thank-you page at its entry or its convention path; without the website → 404 and nothing stored.
+ *
+ * Later stages add their sections (O, D — the plan's §6).
  *
  * Run: php tests/module-newsletter-signup.php   (or php tests/run.php module-newsletter-signup)
  * The offline section (E) runs without a database; the DB sections need a reachable MariaDB with
@@ -74,6 +83,8 @@ if (!is_file($autoload)) {
 }
 require_once $autoload;
 require_once __DIR__ . '/../packages/kernel/core/src/autoload/prod/php/Helper.php';
+require_once __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/real-flow-server.php';
 
 // Until the monorepo's `composer update z77/module-newsletter` has linked the package into vendor/,
 // load it from packages/ (the module-newsletter harness' pattern).
@@ -1358,8 +1369,6 @@ check('C13 an expired link `expired`, an unknown, an empty and a deleted one `in
 // ── P. the confirmation page on the real stack ───────────────────────────
 
 echo "P. The pages /bestaetigung/<token> and /bestaetigung/bestaetigen/<token> on the REAL stack (PHP's server, the same database)\n";
-require_once __DIR__ . '/support/real-flow-site.php';
-require_once __DIR__ . '/support/real-flow-server.php';
 $web = $base . '/site';
 realFlowSite($web, $root, []);
 mkdir($web . '/config/client', 0777, true);
@@ -1560,6 +1569,221 @@ check('P14 a project\'s texts on the page, HTML in them escaped, the browser tab
     && str_contains($own[2], '>Anmeldung bestätigen</button>') && $ownClick[0] === 303 && $rowOf($ownId)['state'] === 'handed_over', $plainOf($own));
 $serverLog = (string) @file_get_contents($web . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log') . (string) @file_get_contents($base . '/server2.log');
 check('P15 no PHP fatal / warning in the servers\' logs', !preg_match('/PHP (Fatal|Warning)/', $serverLog), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $serverLog, $m) ? $m[0] : ''));
+
+// ── F. the default form (stage 6) ────────────────────────────────────────
+
+echo "F. The default form on the real stack (Main\\SignUpController in the website's layout)\n";
+$copyTree = static function (string $from, string $to): void {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($from, FilesystemIterator::SKIP_DOTS)) as $file) {
+        $target = $to . str_replace('\\', '/', substr($file->getPathname(), strlen($from)));
+        @mkdir(dirname($target), 0777, true);
+        copy($file->getPathname(), $target);
+    }
+};
+/**
+ * An installation with the website and this module on the harness's schema; returns the port of its server.
+ *
+ * @param list<array<string, mixed>> $entries navigation entries a project added
+ * @param array<string, int>         $aliases path => navigation id
+ * @param bool                       $website false: module-frontend not installed
+ * @param bool                       $privacy false: the website's privacy entry is switched off
+ */
+$formSite = static function (string $name, array $entries, array $aliases, bool $website = true, bool $privacy = true) use ($base, $root, $write, $copyTree, $credentials, $dbName): int {
+    $rel  = 'form-' . $name;
+    $site = $base . '/' . $rel;
+    @mkdir($site, 0777, true);
+    realFlowSite($site, $root, []);
+    $write($rel . '/config/client/database.inc.php', '<?php return ' . var_export(['host' => $credentials['host'], 'port' => null, 'name' => $dbName, 'user' => $credentials['user'], 'password' => $credentials['password']], true) . ';');
+    $write($rel . '/config/i18n.inc.php', "<?php return ['defaultLanguage' => 'de', 'languages' => ['de', 'fr', 'en']];");
+    // The server's door is no production: every mail goes to the redirect, so a submit queues one.
+    $write($rel . '/config/mail.inc.php', "<?php return ['enabled' => true, 'transport' => 'file', 'outbox' => " . var_export($site . '/data/framework/mail/outbox', true) . ", 'fromAddress' => 'no-reply@example.ch', 'fromName' => 'Beispiel', 'redirectAllTo' => 'umleitung@f.example.ch'];");
+    $finder = str_replace("\r\n", "\n", (string) file_get_contents($site . '/config/fileFinder.inc.php'));
+    $line   = "        'Z77\\\\Module\\\\Frontend\\\\' => \$entry('module-frontend'),\n";
+    $write($rel . '/config/fileFinder.inc.php', str_replace($line, ($website ? $line : '')
+        . "        'Z77\\\\Module\\\\Mailing\\\\' => \$entry('module-mailing'),\n        'Z77\\\\Module\\\\Newsletter\\\\' => \$entry('module-newsletter'),\n", $finder));
+    $modules = require $site . '/config/moduleManager.inc.php';
+    $modules['modules'] += ['mailing' => [], 'newsletter' => []];
+    if (!$website) {
+        unset($modules['modules']['frontend']);   // `defaultModule` stays `frontend`, as the installer writes it
+    }
+    $write($rel . '/config/moduleManager.inc.php', '<?php return ' . var_export($modules, true) . ';');
+    $write($rel . '/vendor/autoload.php', (string) str_replace('return require ', '$loader = require ', (string) file_get_contents($site . '/vendor/autoload.php'))
+        . '$loader->addPsr4(' . var_export('Z77\\Module\\Newsletter\\', true) . ', ' . var_export($root . '/packages/module-newsletter/src', true) . ");\nreturn \$loader;\n");
+    foreach (glob($root . '/packages/kernel/core/data/content/*.default.json') ?: [] as $seed) {
+        $write($rel . '/data/content/' . str_replace('.default.json', '.json', basename($seed)), (string) file_get_contents($seed));
+    }
+    $copyTree($root . '/packages/module-frontend/res/assets', $site . '/public/assets/frontend');
+
+    $navFile   = $rel . '/data/framework/routing/navigation.json';
+    $aliasFile = $rel . '/data/framework/routing/navigation_aliases.json';
+    $nav       = json_decode((string) file_get_contents($base . '/' . $navFile), true);
+    $aliasRows = json_decode((string) file_get_contents($base . '/' . $aliasFile), true);
+    foreach ($nav as &$row) {
+        if ($row['action'] === 'privacy') { $row['active'] = $privacy; }
+    }
+    unset($row);
+    foreach ($entries as $entry) {
+        $nav[] = $entry + ['key' => null, 'module' => 'newsletter', 'group' => 'main', 'controller' => 'sign-up', 'ref' => null, 'active' => true, 'param' => '', 'sort_key' => 90, 'parent_id' => null];
+    }
+    $id = 900;
+    foreach ($aliases as $path => $navigationId) {
+        $aliasRows[] = ['id' => $id++, 'navigation_id' => $navigationId, 'path' => $path, 'is_canonical' => $navigationId >= 900, 'active' => true];
+    }
+    $write($navFile, (string) json_encode($nav, JSON_PRETTY_PRINT));
+    $write($aliasFile, (string) json_encode($aliasRows, JSON_PRETTY_PRINT));
+
+    return realFlowServer($site, $base . '/sessions-' . $name, $base . '/server-' . $name . '.log');
+};
+$formEntry   = ['id' => 900, 'name' => 'Newsletter', 'action' => 'subscribe', 'slot' => 'frontend-main'];
+$thanksEntry = ['id' => 901, 'name' => 'Danke', 'action' => 'thanks', 'slot' => 'frontend-route'];
+// A: the project's paths /anmeldung and /anmeldung-danke; `/newsletter` is a page of the website (id 5, «Services»).
+$portA = $formSite('a', [$formEntry, $thanksEntry], ['/anmeldung' => 900, '/anmeldung-danke' => 901, '/newsletter' => 5]);
+// B: the form at /newsletter, no entry for the thank-you page, no privacy page. C: no website.
+$portB = $formSite('b', [$formEntry], ['/newsletter' => 900], privacy: false);
+$portC = $formSite('c', [$formEntry], ['/anmeldung' => 900], website: false);
+// The servers stop in shutdown functions registered after the clean-up: remove their files again then.
+register_shutdown_function(static function () use ($rm, $base): void {
+    for ($i = 0; $i < 20 && is_dir($base); $i++) {
+        usleep(100000);
+        $rm($base);
+    }
+});
+
+$tokenIn = static fn(string $html): string => preg_match('/name="csrf_token" value="([^"]+)"/', $html, $m) ? $m[1] : '';
+/** A browser that has opened the form: [browser, csrf token, page]. */
+$opened = static function (int $port, string $path) use ($tokenIn): array {
+    $browser = new RealFlowBrowser($port);
+    $page    = $browser->go($path);
+
+    return [$browser, $tokenIn($page[2]), $page];
+};
+$submit = static fn(array $open, string $path, string $email, array $more = []): array
+    => $open[0]->go($path, $more + ['csrf_token' => $open[1], 'email' => $email, 'website' => '', 'fax' => '']);
+$count  = static fn(): int => (int) $db->fetchOne('SELECT COUNT(*) FROM signup_request');
+
+$open  = $opened($portA, '/anmeldung');
+$html  = $open[2][2];
+$plain = static fn(string $html): string => (string) preg_replace('/\s+/', ' ', $html);
+check('F1 the navigation entry\'s alias shows the form in the website\'s layout: header with the menu word «Newsletter» (nav.subscribe) active, footer, stylesheets, `public-form.js`; heading, lead and «Senden»; one field, the honeypots, the blur contract with the check URL of the routing target',
+    $open[2][0] === 200 && str_contains($html, '<html lang="de" class="fe">') && str_contains($html, '<footer class="fe-footer"')
+    && preg_match('~<a href="/anmeldung"\s+class="fe-topbar__link fe-topbar__link--active">\s*Newsletter\s*</a>~', $html) === 1
+    && preg_match('~/assets/frontend/css/base[^"]*\.css"~', $html) === 1 && preg_match('~<script src="/assets/frontend/js/public-form[^"]*\.js"~', $html) === 1
+    && str_contains($html, '<h1 class="fe-section__title">' . SignUpTexts::DEFAULTS['formHeading'] . '</h1>') && str_contains($html, '<p class="fe-section__lead">' . SignUpTexts::DEFAULTS['formLead'] . '</p>')
+    && str_contains($html, 'data-public-form data-check-url="/newsletter/main/sign-up/check"') && substr_count($html, 'data-validate') === 1
+    && preg_match('~<input id="pf-email" type="email" name="email" value=""\s+data-validate required maxlength="254" autocomplete="email"~', $html) === 1
+    && str_contains($html, 'name="website"') && str_contains($html, '>Senden</button>'), $open[2][0] . ' ' . substr($html, 0, 300));
+$formB = $opened($portB, '/newsletter');
+$line  = '<p class="fe-form__note">Mehr dazu in der <a href="/privacy" style="text-decoration: underline;">Datenschutzerklärung</a>.</p> </form>';
+check('F2 under the button one line links the website\'s privacy page; without an active privacy entry there is no line, the form is whole',
+    str_contains($plain($html), 'Senden</button> ' . $line) && $formB[2][0] === 200 && !str_contains($formB[2][2], 'Datenschutzerklärung')
+    && str_contains($plain($formB[2][2]), 'Senden</button> </form>'));
+$english = $opened($portA, '/en/anmeldung')[2][2];
+check('F3 /en/: the line, the menu word and the check URL in the page\'s language', str_contains($plain($english), 'More on this in our <a href="/en/privacy"')
+    && str_contains($english, 'data-check-url="/en/newsletter/main/sign-up/check"'));
+$convention = (new RealFlowBrowser($portA))->go('/newsletter/main/sign-up/subscribe');
+$website    = (new RealFlowBrowser($portA))->go('/newsletter');
+check('F4 nothing is reserved: `/newsletter` stays the website\'s own page; the convention path reaches the form too, its canonical the alias',
+    $website[0] === 200 && !str_contains($website[2], 'data-public-form') && $convention[0] === 200 && str_contains($convention[2], 'data-public-form')
+    && str_contains($convention[2], '<link rel="canonical" href="https://kunde.example.ch/anmeldung">')
+    && array_filter(array_keys(DI::getModuleManager()->getReservedRoutes()), static fn(string $p): bool => str_starts_with($p, '/newsletter')) === []);
+
+// The blur check. `bekannt@` has a record with a yes, `nein@` unsubscribed, `kaputt@` is undeliverable.
+MarketingRecords::create()->consentByPerson('bekannt@f.example.ch', 'harness');
+MarketingRecords::create()->consentByPerson('nein@f.example.ch', 'harness');
+MarketingRecords::create()->refuse('nein@f.example.ch', 'harness');
+$listUndeliverable('kaputt@f.example.ch');
+$before = $count();
+$blur   = static fn(string $field, string $value, ?string $token = null, string $url = '/newsletter/main/sign-up/check'): array => $open[0]->go($url,
+    ['field' => $field, 'value' => $value], array_merge(['Sec-Fetch-Mode: cors', 'X-Requested-With: XMLHttpRequest'], $token === '' ? [] : ['X-CSRF-Token: ' . ($token ?? $open[1])]));
+$good   = $blur('email', 'neu@f.example.ch');
+$bad    = $blur('email', 'nora.wyss@example');
+$empty  = $blur('email', '');
+$long   = $blur('email', str_repeat('a', 250) . '@f.example.ch');
+$french = $blur('email', 'nora.wyss@example', null, '/fr/newsletter/main/sign-up/check');
+check('F5 the blur check: a valid address, a wrong one, an empty one and one over 254 characters — the submit\'s messages, under /fr/ in French',
+    $good[0] === 200 && json_decode($good[2], true) === ['valid' => true, 'message' => '']
+    && json_decode($bad[2], true) === ['valid' => false, 'message' => 'E-Mail hat ein ungültiges Format']
+    && json_decode($empty[2], true) === ['valid' => false, 'message' => 'E-Mail ist ein Pflichtfeld']
+    && (json_decode($long[2], true)['valid'] ?? null) === false
+    && (json_decode($french[2], true)['valid'] ?? null) === false && json_decode($french[2], true)['message'] !== json_decode($bad[2], true)['message'],
+    json_encode([$good, $bad[2], $empty[2], $long[2], $french[2]], JSON_UNESCAPED_UNICODE));
+$refused = json_decode($blur('email', 'neu@f.example.ch', '')[2], true);
+$same    = array_unique(array_map(static fn(string $who): string => $blur('email', $who . '@f.example.ch')[2], ['neu', 'bekannt', 'nein', 'kaputt']));
+check('F6 … it says nothing about a known address; an unknown field 400, a GET 405, a fetch POST without the token refused by the guard (no verdict); no request stored',
+    count($same) === 1 && $blur('website', 'x')[0] === 400 && $open[0]->fetchGet('/newsletter/main/sign-up/check')[0] === 405
+    && ($refused['status'] ?? '') === 'error' && !isset($refused['valid']) && $count() === $before, json_encode([$same, $refused]));
+
+// The submits. Two rounds: the bot guard wants three seconds between the page and its submit.
+$round  = [];
+foreach (['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'falle', 'viel', 'token', 'falsch'] as $who) { $round[$who] = $opened($portA, '/anmeldung'); }
+$round['fr'] = $opened($portA, '/fr/anmeldung');
+$round['b']  = $formB;
+$quick       = $submit($opened($portA, '/anmeldung'), '/anmeldung', 'schnell@f.example.ch');
+sleep(4);
+$answers = ['zu schnell' => $quick];
+foreach (['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'viel'] as $who) { $answers[$who] = $submit($round[$who], '/anmeldung', $who . '@f.example.ch'); }
+$answers['falle'] = $submit($round['falle'], '/anmeldung', 'falle@f.example.ch', ['website' => 'https://spam.example']);
+$noToken = $submit($round['token'], '/anmeldung', 'token@f.example.ch', ['csrf_token' => '']);
+$wrong   = $submit($round['falsch'], '/anmeldung', 'falsch@f');
+$inFr    = $submit($round['fr'], '/fr/anmeldung', 'fr@f.example.ch');
+$inB     = $submit($round['b'], '/newsletter', 'b@f.example.ch');
+
+// Round two: `deckel@` again after its request is settled (its mail of today counts); `viel@`'s session sent three times within the hour.
+$db->executeStatement("UPDATE signup_request SET state = 'handed_over' WHERE email = 'deckel@f.example.ch'");
+$round['deckel'] = $opened($portA, '/anmeldung');
+$round['viel'][1] = $tokenIn($round['viel'][0]->go('/anmeldung')[2]);
+$sends = 0;
+foreach (array_merge(glob($base . '/form-a/var/lib/sessions/sess_*') ?: [], glob($base . '/sessions-a/sess_*') ?: []) as $file) {
+    if (in_array(substr(basename($file), 5), $round['viel'][0]->cookies, true)) {
+        $data = preg_replace('/(formGuard\.newsletter-signup\.sends\|)a:1:\{i:0;(i:\d+;)\}/', '$1a:3:{i:0;$2i:1;$2i:2;$2}', (string) file_get_contents($file), -1, $sends);
+        file_put_contents($file, $data);
+    }
+}
+sleep(4);
+$answers['über der Obergrenze']  = $submit($round['deckel'], '/anmeldung', 'deckel@f.example.ch');
+$answers['viertes der Sitzung'] = $submit($round['viel'], '/anmeldung', 'viel-4@f.example.ch');
+
+/** What a visitor gets: status, every header but the date and the session cookie, the body. */
+$seen = static fn(array $r): string => json_encode([$r[0], array_diff_key($r[1], ['date' => 0, 'set-cookie' => 0]), $r[2]]);
+$distinct = array_unique(array_map($seen, $answers));
+check('F7 EVERY valid submit gets the same answer — unknown, known, unsubscribed, undeliverable, over the cap, honeypot, too fast, the fourth of a session: 303 to the thank-you page\'s entry, the same headers',
+    count($answers) === 10 && count($distinct) === 1 && $answers['neu'][0] === 303 && ($answers['neu'][1]['location'] ?? '') === '/anmeldung-danke',
+    json_encode([count($answers), array_values($distinct)]));
+$pages = [];
+foreach (['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'falle', 'viel'] as $who) { $pages[$who] = $round[$who][0]->go('/anmeldung-danke'); }
+$thanks = $pages['neu'];
+check('F8 … and the same thank-you page, byte for byte: «Fast geschafft» with the board\'s text, in the website\'s layout, nothing of the address',
+    $thanks[0] === 200 && count(array_unique(array_column($pages, 2))) === 1 && str_contains($thanks[2], '<h1 class="fe-hero__title">Fast geschafft</h1>')
+    && str_contains($thanks[2], '<p class="fe-hero__subline">Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.</p>')
+    && str_contains($thanks[2], '<header class="fe-topbar">') && !str_contains($thanks[2], 'f.example.ch'), json_encode(array_map(static fn(array $r): array => [$r[0], md5($r[2])], $pages)));
+$left = static fn(string $who): array => array_map(static fn(array $r): string => $r['mail_note'], $requestsOf($who . '@f.example.ch'));
+check('F9 what each left behind: one `pending` request of the hand-over `newsletter` with an empty payload and its mail queued; undeliverable and over the cap a request without a mail; the bot traps and the fourth submit nothing',
+    $left('neu') === [''] && $left('bekannt') === [''] && $left('nein') === [''] && $left('kaputt') === ['undeliverable'] && $left('deckel') === ['', 'cap']
+    && $left('viel') === [''] && $sends === 1 && $left('viel-4') === [] && $left('falle') === [] && $left('schnell') === []
+    && array_intersect_key($requestsOf('neu@f.example.ch')[0], ['handover_key' => 0, 'state' => 0, 'language' => 0, 'payload' => 0]) === ['handover_key' => 'newsletter', 'language' => 'de', 'payload' => '[]', 'state' => 'pending']
+    && count($outboxOf('neu@f.example.ch')) === 1, json_encode([array_map($left, ['neu', 'bekannt', 'nein', 'kaputt', 'deckel', 'viel', 'viel-4', 'falle', 'schnell']), $sends, $requestsOf('neu@f.example.ch')]));
+check('F10 a submit under /fr/ stores the language `fr` and lands on /fr/…; without an entry the thank-you page is its convention path — also when the form itself sits at /newsletter',
+    $inFr[0] === 303 && ($inFr[1]['location'] ?? '') === '/fr/anmeldung-danke' && ($requestsOf('fr@f.example.ch')[0]['language'] ?? '') === 'fr'
+    && $inB[0] === 303 && ($inB[1]['location'] ?? '') === '/newsletter/main/sign-up/thanks' && count($requestsOf('b@f.example.ch')) === 1
+    && str_contains($round['b'][0]->go('/newsletter/main/sign-up/thanks')[2], 'Fast geschafft'), json_encode([$inFr[0], $inFr[1]['location'] ?? '', $inB[0], $inB[1]['location'] ?? '']));
+check('F11 a missing CSRF token and a wrong address show the form again — the banner, for the address its message and the typed value — and store nothing',
+    $noToken[0] === 200 && preg_match('~<p class="fe-form__error" role="alert">[^<]+</p>~', $noToken[2]) === 1
+    && $wrong[0] === 200 && str_contains($wrong[2], 'Bitte prüfen Sie die rot markierten Felder.') && str_contains($wrong[2], 'aria-live="polite">E-Mail hat ein ungültiges Format</p>')
+    && str_contains($wrong[2], 'value="falsch@f"') && str_contains($wrong[2], 'fe-form__row--error') && $left('token') === [] && $requestsOf('falsch@f') === [],
+    $noToken[0] . ' ' . $wrong[0]);
+
+$before = $count();
+$none   = new RealFlowBrowser($portC);
+$orphan = [$none->go('/anmeldung')[0], $none->go('/newsletter/main/sign-up/subscribe')[0], $none->go('/newsletter/main/sign-up/thanks')[0],
+    $none->go('/newsletter/main/sign-up/subscribe', ['email' => 'ohne@f.example.ch'])[0], $none->fetchGet('/newsletter/main/sign-up/check')[0]];
+check('F12 without module-frontend every action answers 404, a submit too, and nothing is stored', array_unique($orphan) === [404] && $count() === $before, json_encode($orphan));
+$config = DI::getModuleManager()->getModuleConfig('newsletter');
+check('F13 config: GUEST, the module never page-cached, no navigation seed; the form asks the e-mail only; module-frontend a suggestion, no requirement',
+    ($config?->get('controllers')['main']['SignUpController'] ?? null) === ['controllerRole' => \Z77\Core\Config\AuthRole::GUEST] && ($config?->get('cache')['enabled'] ?? null) === false
+    && !str_contains((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), 'sign-up')
+    && array_keys((new \Z77\Module\Newsletter\Marketing\NewsletterSignUpForm())->fields()) === ['email']
+    && isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['suggest']['z77/module-frontend'])
+    && !isset(json_decode((string) file_get_contents($package . '/composer.json'), true)['require']['z77/module-frontend']));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

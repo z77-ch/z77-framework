@@ -82,6 +82,13 @@ final class SignUpTexts
         'pageExpiredText'    => 'Dieser Link war {dauer} gültig. Bitte melden Sie sich nochmals an.',
         'pageInvalidHeading' => 'Link ungültig',
         'pageInvalidText'    => 'Dieser Link ist ungültig. Bitte prüfen Sie, ob er vollständig aus der E-Mail übernommen wurde.',
+
+        // The default form and its thank-you page (stage 6, board S3). The lead says what the person says yes to
+        // (R4); the thank-you text is the same for every submit — it must not hint at what became of it (decision 9).
+        'formHeading'   => 'Newsletter',
+        'formLead'      => 'Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder abbestellen.',
+        'thanksHeading' => 'Fast geschafft',
+        'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.',
     ];
 
     /** key => the placeholders the text may hold; every key of {@see DEFAULTS}. */
@@ -110,6 +117,11 @@ final class SignUpTexts
         'pageExpiredText'    => [self::DURATION],
         'pageInvalidHeading' => [],
         'pageInvalidText'    => [],
+        // The form's page names its subject itself.
+        'formHeading'   => [],
+        'formLead'      => [],
+        'thanksHeading' => [],
+        'thanksText'    => [],
     ];
 
     /** @var array<string, string> key => text, every key of {@see DEFAULTS} */

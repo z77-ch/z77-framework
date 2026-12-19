@@ -252,6 +252,11 @@ return [
             'ConfirmationController' => [
                 'controllerRole' => AuthRole::GUEST,
             ],
+            // The default sign-up form (ADR-064 decision 21): no reserved route and no navigation seed — a
+            // project links it with a navigation entry and an alias of its own.
+            'SignUpController' => [
+                'controllerRole' => AuthRole::GUEST,
+            ],
         ],
     ],
 

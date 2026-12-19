@@ -4,7 +4,7 @@
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
 day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
 hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout), stage 4
-built 2026-12-19 (the confirmation page) — §6; stages 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+built 2026-12-19 (the confirmation page), stage 6 built 2026-12-19 (the default form) — §6; stages 5, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
 §0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
@@ -812,6 +812,29 @@ another module's layout», LAYOUT-MODULE-001; ADR-064 addendum. Harness `tests/l
 - The admin overlay is not worn; an editor on the sign-up page has no overlay bar there.
 
 ### Stage 6 — the default form: an action reached through a navigation entry
+
+**Built 2026-12-19** — module-newsletter-signup 110/0 (new section F), layout-module 27/0. No migration. Points settled
+while building:
+
+- **`formLead` is neutral** (owner 2026-12-19): «Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder
+  abbestellen.» — the board's sentence promised a shop and a monthly rhythm, which a framework default cannot; a project
+  words its own in `signUpTexts`.
+- **The four form texts take no placeholder** — the page names its subject itself.
+- **The privacy line** is not in the shared partial (board answer 8: unchanged) and not in `SignUpTexts` (a plain sentence
+  cannot carry a link): `subscribeAction.tpl.php` puts it in front of the partial's `</form>`, which is where the board draws
+  it and works with a project's own partial; its words are UI texts (`newsletter.signup.privacy` with `{$link}`,
+  `newsletter.signup.privacyLink`; de, en, fr). «The website's privacy page» = the first ACTIVE navigation entry with the
+  action `privacy` in a slot of module-frontend, references skipped. Whether its content document exists is not asked: the
+  footer links the same entry.
+- **`nav.subscribe`** («Newsletter») comes from the new `res/i18n/{de,en,fr}.json` of the module — live, not seeded.
+- **The redirect is a 303** (the website's contact form answers 302). A thank-you entry that is switched off counts as none.
+- **The check for the website comes first in all three actions**, also in `thanksAction()`: one private method, one answer.
+- **An exception of `request()`** (no database) is not caught: an error page, the same for every address.
+- **A guard-refused blur check** (no `X-CSRF-Token`) answers the kernel's fetch envelope `status: error` with HTTP 200, as
+  for every fetch POST — the harness checks that no verdict comes back.
+- **Title and meta tags today:** `<title>`, `og:title` and `twitter:title` are the site's name, the description is empty, the
+  canonical and hreflang are the alias's. An entry of module `newsletter` is not on the backend's metadata list
+  (`MetaDataController`); left as it is, the owner is asked.
 
 Board S3 first; §0 Q1 and Q2 answered 2026-12-18, Q4 confirmed 2026-12-19: the website's layout by
 `layoutModule` (stage 6a, built) in `src/Ui/Config/Main/signUpControllerConfig.inc.php`. The first stage a

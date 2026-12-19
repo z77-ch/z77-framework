@@ -49,6 +49,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   and the error on the request. Two new RESERVED routes on every installation with the module: a website page `/bestaetigung` would be
   hidden. Every sentence is a text of `signUpTexts` (new keys `page…`, new placeholders `{datum}`, `{dauer}`). No script, no session, no
   migration, no deploy step; nothing links to the page before the sign-up form (stage 6) or a project's own form.
+- **module-newsletter — public sign-up, stage 6: the default form (ADR-064).** A sign-up page with one field (e-mail) and its thank-you page,
+  in the website's own layout (header, menu, languages, footer), with the check when the field is left. It appears only where a project
+  links it: Webseiten › Navigation, an entry with Modul `newsletter`, Group `main`, Controller `sign-up`, Action `subscribe` in a website
+  slot, plus an alias of your choice; optionally a second entry with Action `thanks` (slot «Ohne Menü») for the thank-you page's address.
+  Nothing is reserved. Under the button one line links the website's privacy page (the active entry with Action `privacy`; none → no line).
+  Every valid submit gets the same answer, whatever the address. The sentences are four new keys of `signUpTexts` (`formHeading`,
+  `formLead`, `thanksHeading`, `thanksText`); the menu word (`nav.subscribe`) and the privacy line are UI texts. Without module-frontend
+  the pages answer 404. No migration.
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

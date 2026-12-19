@@ -32,6 +32,7 @@
         "z77/module-mandator": "^2.0"
     },
     "suggest": {
+        "z77/module-frontend": "The default public sign-up form stands in the website's layout and uses its form partial and script. Without it the form answers 404.",
         "z77/module-contact": "Every active contact gets a marketing record; the recipient list gains the filters «Rolle» and «Gruppe». Without it the records are the ones added, imported or listed by a project's own provider."
     },
     "support": {
