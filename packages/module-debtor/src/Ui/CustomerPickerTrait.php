@@ -12,6 +12,7 @@ use Z77\Core\DI,
     Z77\Module\Contact\Repositories\ContactAddressRepository,
     Z77\Module\Debtor\Entities\DebtorProfile,
     Z77\Module\Debtor\Entities\PaymentTerms,
+    Z77\Module\Debtor\Repositories\CustomerSearch,
     Z77\Module\Debtor\Repositories\DebtorProfileRepository,
     Z77\Module\Debtor\Repositories\PaymentTermsRepository,
     Z77\Module\Debtor\Services\DebtorProfileService,
@@ -19,7 +20,9 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Services\SubjectLabelDefaults,
     Z77\Persistence\Validation\EntityValidator,
     Z77\Shared\Attributes\Csrf,
-    Z77\Shared\Listing\ListDefinition
+    Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListPicker,
+    Z77\Shared\Listing\ListState
 ;
 
 /**
@@ -27,10 +30,10 @@ use Z77\Core\DI,
  * the editor's own trait (`use CustomerPickerTrait;` inside `InvoiceControllerTrait`,
  * `OrderControllerTrait`), so the action `customer-pick` lives at the editor's URL root.
  *
- *   - GET  — the picker window: a standard list of the choosable customers, searched, sorted
- *            and paged in the database; inside the window a fetch region (core.js keeps the
- *            page's address and the editor untouched). Every link and the search form carry
- *            `_origin` (the editor window) and `back`, so a reload keeps both;
+ *   - GET  — the picker window: the shared selection window (`partials/listPicker`, listing.md
+ *            «The picker») over the choosable customers, searched, sorted and paged in the
+ *            database; inside the window a fetch region (core.js keeps the page's address and the
+ *            editor untouched). Every link and form carry `_origin` (the editor window) and `back`;
  *   - POST `contact=<id>` — the choice: judged again ({@see CustomerPicker::isChoosable()}),
  *            then {@see customerChosenAnswer()}; without the script a redirect to `back` with
  *            `contact=<id>`. A contact WITHOUT a debtor profile is not taken as it is (owner
@@ -100,26 +103,26 @@ trait CustomerPickerTrait
         }
 
         $definition = CustomerPicker::definition();
-        $state      = $definition->readRequest($request);
-        $search     = CustomerPicker::search($state);
         $profiles   = $this->customerProfiles();
-        $paging     = $state->paging($profiles->countCustomers($search));
-        $rows       = $profiles->searchCustomers($search, $paging->offset(), $paging->pageSize);
+        $picker     = ListPicker::read(
+            $definition,
+            $request,
+            static fn(ListState $state): CustomerSearch => CustomerPicker::search($state),
+            $profiles->countCustomers(...),
+            $profiles->searchCustomers(...),
+        );
         $origin     = WindowOrigin::of($request);
         $back       = $this->customerPickBack((string) $request->getGetParameter('back'));
 
         $response = $this->html([
             'window'        => $fetch,
             'definition'    => $definition,
-            'state'         => $state,
-            'paging'        => $paging,
-            'rows'          => $rows,
-            'cities'        => $this->customerCities(array_map(static fn(array $row) => $row['contact'], $rows)),
+            'picker'        => $picker,
+            'cities'        => $this->customerCities(array_map(static fn(array $row) => $row['contact'], $picker->rows)),
             'pickUrl'       => $this->customerPickBase() . '/customer-pick',
             'newContactUrl' => $this->customerPickBase() . '/new-contact',
-            // What every link of the list and the search form carry: the editor window and the way back.
+            // What every link, the search and the choice carry: the editor window and the way back.
             'keep'          => array_filter(['_origin' => $origin === WindowOrigin::PAGE ? '' : $origin, 'back' => $back]),
-            'origin'        => $origin,
             'back'          => $back,
         ]);
         $this->layoutManager->removeSection('main');
@@ -350,7 +353,8 @@ trait CustomerPickerTrait
 
     /**
      * The city shown per customer of a page — debtor's address rule (the `invoice` link, else
-     * `main`, else the first), the links of the whole page in ONE query.
+     * `main`, else the first), the links of the whole page in ONE query. The SORT by «Ort» takes the
+     * same address in SQL ({@see DebtorProfileRepository::searchCustomers()}) — change both together.
      *
      * @param list<Contact> $contacts
      * @return array<int, string> contact id → city

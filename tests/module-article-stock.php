@@ -697,7 +697,7 @@ check('U13 a refusal re-renders the window with the errors and the SAME form key
 [, $uPickNew]    = $uCall('articlePick', [], ['article' => 'W-1', 'target' => '', '_origin' => 'window:3']);
 [$uPickNo]       = $uCall('articlePick', [], ['article' => 'S-1', 'target' => '', '_origin' => 'window:3']);
 check('U14 the picker in the stock window: only articles that «führen Bestand», the column «Bestand» instead of a price; a pick fills the row and moves to its quantity, «+ Artikel» adds a row; a service posted by hand is refused',
-    array_map(static fn($v) => $v->getNumber(), $uPick->context['rows']) === ['G-1', 'W-1'] && $uPick->context['priceLabel'] === 'Bestand' && $uPick->context['prices'][$v1] === \Z77\Module\Article\Stock\QuantityFormat::of($uBefore)
+    array_map(static fn($v) => $v->getNumber(), $uPick->context['picker']->rows) === ['G-1', 'W-1'] && $uPick->context['definition']->columns()[4]->label === 'Bestand' && $uPick->context['prices'][$v1] === \Z77\Module\Article\Stock\QuantityFormat::of($uBefore)
     && $uNames($uPickCmds) === ['close-modal', 'set-value', 'focus'] && $uNames($uPickNew) === ['add-row'] && $uPickNo->flashes === [['error', 'Artikel S-1 führt keinen Bestand.']], json_encode([$uNames($uPickCmds), $uPickNo->flashes]));
 [$uView] = $uCall('view', ['id' => (string) $uLast]);
 [$uAsk]  = $uCall('reverse', ['id' => (string) $uLast]);

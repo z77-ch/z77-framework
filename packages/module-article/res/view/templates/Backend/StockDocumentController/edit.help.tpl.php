@@ -25,7 +25,7 @@
 
 <section data-help-field="article">
 <h3>Art.-Nr.</h3>
-<p>Die Nummer eintippen oder mit der Lupe suchen; <strong>+ Artikel</strong> öffnet die Suche und hängt jede Wahl als neue Zeile an. Nur Artikel mit dem Schalter <strong>Führt Bestand</strong>; ein inaktiver Artikel steht nicht in der Suche, seine Nummer lässt sich aber eintippen. Eine ganz leere Zeile wird nicht gebucht.</p>
+<p>Die Nummer eintippen oder mit der Lupe suchen; <strong>+ Artikel</strong> öffnet die Suche und hängt jede Wahl als neue Zeile an. Übernommen wird mit Enter oder mit dem Häkchen <strong>Übernehmen</strong> ganz links in der Zeile. Nur Artikel mit dem Schalter <strong>Führt Bestand</strong>; ein inaktiver Artikel steht nicht in der Suche, seine Nummer lässt sich aber eintippen. Eine ganz leere Zeile wird nicht gebucht.</p>
 <p><strong>Bestand</strong> ist der Bestand beim Öffnen der Zeile, <strong>Neu</strong> der Bestand nach dem Buchen; rot heisst negativ — das ist erlaubt.</p>
 </section>
 

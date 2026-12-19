@@ -43,7 +43,10 @@
  *     `CardList` (the card key shape, the fold address, the card's DOM address, the grip's track
  *     before the two wider stages only, no folds without a user service), `UserPreferences`
  *     `card_folds` (deviation-only, a round trip, within the caps, read leniently), the grip
- *     partial (hidden, a button, Alt+arrow named).
+ *     partial (hidden, a button, Alt+arrow named);
+ *   - the SELECTION WINDOW (H, owner 2026-12-19): `ListPicker` (one search object from the columns
+ *     and the quick search, the page clamped, what its links carry) and `partials/listPicker` —
+ *     every cell of a searching column searches, ONLY the leading icon takes the entry.
  *
  * Run: php tests/listing.php
  */
@@ -59,6 +62,7 @@ use Z77\Core\Services\TemplateRenderer;
 use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ColumnChoice;
 use Z77\Shared\Listing\ListDefinition;
+use Z77\Shared\Listing\ListPicker;
 use Z77\Shared\Listing\Parsers;
 use Z77\Shared\ValueObjects\UserPreferences;
 
@@ -494,6 +498,74 @@ $grip = $renderer->partial('partials/cardGrip', ['id' => 'content-cards-grip-hom
 check('G6 the grip partial (K5): the first leading cell, a button rendered hidden (core.js reveals it), data-row-grip, its id for the focus after a redraw, the name escaped, Alt+arrow named',
     str_contains($grip, '<span class="be-list__cell be-cards__grip-cell"><button type="button" class="be-rows__grip be-cards__grip" id="content-cards-grip-home" data-row-grip hidden')
     && str_contains($grip, 'aria-label="«Start &lt;seite&gt;» verschieben (ziehen oder Alt+Pfeil auf / ab)"') && str_contains($grip, '>⠿</button>'));
+
+// ── H. the selection window (`ListPicker`, partials/listPicker — owner 2026-12-19) ──
+
+echo "H. The selection window (ListPicker, partials/listPicker — owner 2026-12-19)\n";
+$pkDef = new ListDefinition('thing-pick', [
+    Column::slot('Übernehmen'),
+    Column::search('f_name', 'Name', '9rem', 'name', Parsers::text()),
+    Column::search('f_city', 'Ort', '7rem', 'city', Parsers::text(), priority: '2'),
+    Column::plain('Preis', '6rem', numeric: true),
+], 'name', 2, ['group' => ['', '3']]);
+$pkAsk  = static fn(array $query): object => new class($query) {
+    public function __construct(private array $query) {}
+    public function getGetParameter(string $key): mixed { return $this->query[$key] ?? null; }
+};
+$pkSeen = [];
+$pkRead = static function (array $query, int $total, bool $quick = false) use ($pkDef, $pkAsk, &$pkSeen): ListPicker {
+    $pkSeen = [];
+    return ListPicker::read($pkDef, $pkAsk($query),
+        static function ($state, string $text) use (&$pkSeen): object { $pkSeen['search'] = [$state->parsed('f_name'), $state->sort, $text]; return (object) ['text' => $text]; },
+        static function (object $search) use ($total, &$pkSeen): int { $pkSeen['count'] = $search; return $total; },
+        static function (object $search, int $offset, int $limit) use (&$pkSeen): array { $pkSeen['rows'] = [$search, $offset, $limit]; return [['id' => 5, 'name' => 'A & B'], ['id' => 6, 'name' => 'C']]; },
+        quick: $quick);
+};
+$pk = $pkRead(['f_name' => 'a', 'sort' => 'city', 'page' => '9', 'q' => '  x y '], 5, true);
+check('H1 ListPicker::read(): the state and the quick search build ONE search object; count and rows get that object; the page is clamped into the count; no match asks for no rows; without a quick field `q` is ignored and null',
+    $pkSeen['search'] === ['a', 'city', 'x y'] && $pkSeen['count'] === $pkSeen['rows'][0] && array_slice($pkSeen['rows'], 1) === [4, 2] && $pk->paging->page === 3 && $pk->quick === 'x y' && count($pk->rows) === 2
+    && $pkRead(['f_name' => 'zzz'], 0)->rows === [] && !isset($pkSeen['rows'])
+    && $pkRead(['q' => 'x'], 5)->quick === null && $pkSeen['search'][2] === '' && ListPicker::quickText(['x']) === '' && mb_strlen(ListPicker::quickText(str_repeat('ü', 300))) === ListPicker::QUICK_LENGTH);
+check('H2 searched / changed: a column search or the quick search; changed also by another sort, never by a filter or the page; keep() and url() carry the quick search beside the state, in front the window\'s own keys',
+    $pk->isSearched() && $pkRead(['q' => 'x'], 5, true)->isSearched() && $pkRead(['q' => 'x'], 5, true)->isChanged() && !$pkRead(['sort' => 'city'], 5, true)->isSearched() && $pkRead(['sort' => 'city'], 5, true)->isChanged()
+    && !$pkRead(['group' => '3', 'page' => '2'], 5, true)->isChanged()
+    && $pk->keep(['_origin' => 'window:2']) === ['_origin' => 'window:2', 'q' => 'x y'] && $pkRead([], 5, true)->keep(['a' => 'b']) === ['a' => 'b']
+    && $pk->url('/p/pick', ['_origin' => 'window:2'], ['page' => 2]) === '/p/pick?_origin=window%3A2&q=x+y&f_name=a&sort=city&page=2' && $pkRead([], 5)->url('/p/pick', []) === '/p/pick');
+$pkView = static fn(ListPicker $picker, array $more = []): string => $renderer->partial('partials/listPicker', $more + [
+    'picker' => $picker, 'definition' => $pkDef, 'action' => '/p/pick', 'keep' => ['_origin' => 'window:2'], 'window' => ['mask' => 'thing-pick', 'title' => 'Ding wählen', 'width' => '50rem'],
+    'title' => 'Dinge', 'unit' => 'Dinge', 'empty' => 'Nichts gefunden.', 'field' => 'thing',
+    'row' => static fn(array $row): array => ['value' => (string) $row['id'], 'label' => $row['name'], 'cells' => [[e($row['name']), 'be-list__cell--name'], ['Bern'], ['1.00']]],
+]);
+$pkHtml = $pkView($pkRead(['f_name' => 'a'], 5));
+check('H3 THE RULE (owner 2026-12-19): a click into the list searches, only the icon takes — every cell of a searching column is a `<label for>` of it, the name included, a plain one a span; ONE submit per row, the leading icon, with the value and a spoken name; no magnifier, no link, no other button in a row',
+    str_contains($pkHtml, '<button type="submit" form="thing-pick-choose" name="thing" value="5" class="be-icon-btn" title="Übernehmen" aria-label="«A &amp; B» übernehmen"><svg')
+    && substr_count($pkHtml, 'name="thing"') === 2 && str_contains($pkHtml, '<label class="be-list__cell be-list__cell--name" for="' . $pkDef->inputId('f_name') . '">A &amp; B</label>')
+    && substr_count($pkHtml, '<label class="be-list__cell" for="' . $pkDef->inputId('f_city') . '" data-priority="2">Bern</label>') === 2 && substr_count($pkHtml, '<span class="be-list__cell be-list__cell--num">1.00</span>') === 2
+    && preg_match_all('#<div class="be-list__row">(.*?)</div>#s', $pkHtml, $pkRows) === 2 && substr_count($pkRows[1][0], '<button') === 1 && !str_contains($pkRows[1][0], '<a ')
+    && !str_contains($pkHtml, 'find--shown') && !str_contains($pkHtml, 'be-pick__item'));
+check('H4 the window: mask, title, width; ONE fetch region named by the list; head, search, «Zurücksetzen» and pager stay in it with the keep; the choice is a POST form with the token and the keep; no toolbar — no pick list, no marks of one; a click outside closes only when asked for; no script, no inline handler',
+    str_contains($pkHtml, '<div class="be-list" data-window="thing-pick" data-window-title="Ding wählen" data-window-width="50rem">') && substr_count($pkHtml, 'data-fetch-region="thing-pick-list"') === 1
+    && str_contains($pkHtml, '<form method="post" action="/p/pick" id="thing-pick-choose">') && str_contains($pkHtml, 'name="csrf_token" value="tok-list"') && substr_count($pkHtml, '<input type="hidden" name="_origin" value="window:2">') === 2
+    && preg_match_all('#<a data-fetch-region-link [^>]*href="/p/pick\?_origin=window%3A2&amp;f_name=a&amp;page=\d"#', $pkHtml) >= 2 && str_contains($pkHtml, 'href="/p/pick?_origin=window%3A2"')
+    && !str_contains($pkHtml, 'data-pick') && !str_contains($pkHtml, 'be-pick') && !str_contains($pkHtml, 'data-window-dismiss')
+    && str_contains($pkView($pkRead([], 5), ['window' => ['mask' => 'm', 'title' => 't', 'width' => '1rem', 'dismiss' => true]]), ' data-window-dismiss>') && !preg_match('/<script|\son[a-z]+\s*=/i', $pkHtml));
+$pkQuick = $pkView($pkRead(['q' => 'x', 'f_name' => 'a'], 5, true), ['quick' => ['label' => 'Ding suchen', 'placeholder' => 'Nr. oder Name …'], 'toolbar' => '<nav id="bar"></nav>', 'new' => ['label' => '+ Neu', 'href' => '/p/new']]);
+check('H5 with a quick search: the pick list of core.js, its field a field of the LIST\'S form (so it and the column searches travel together) with the focus and its length; the first row active; the sort links and «Zurücksetzen» know it; «+ Neu» loads into this window',
+    str_contains($pkQuick, ' data-pick-list>') && str_contains($pkQuick, '<nav id="bar"></nav>')
+    && preg_match('#<input [^>]*type="search" id="thing-pick-q" name="q" form="thing-pick" value="x" maxlength="100"[^>]*autofocus data-pick-search>#s', $pkQuick) === 1
+    && substr_count($pkQuick, 'data-pick-item') === 2 && substr_count($pkQuick, 'data-pick-active') === 1 && preg_match('#value="5"[^>]* data-pick-item data-pick-active>#', $pkQuick) === 1
+    && str_contains($pkQuick, 'href="/p/pick?_origin=window%3A2&amp;q=x&amp;f_name=a&amp;sort=city"') && str_contains($pkView($pkRead(['q' => 'x'], 5, true), ['quick' => ['label' => 'l', 'placeholder' => 'p']]), '>Zurücksetzen</a>')
+    && str_contains($pkQuick, '<a class="be-btn be-btn--ghost" href="/p/new" data-window-link>+ Neu</a>'));
+$pkPage = $pkView($pkRead([], 0), ['window' => null, 'back' => '/p/edit']);
+$pkBad  = new ListDefinition('bad-pick', [Column::search('f_name', 'Name', '9rem', 'name', Parsers::text())], 'name', 2);
+check('H6 without the script a page: no window attribute, «Zurück», the empty line; a wrong use is refused — a first column that is no slot, a row without one cell per data column',
+    !str_contains($pkPage, 'data-window=') && str_contains($pkPage, 'href="/p/edit"') && str_contains($pkPage, '<p class="be-list__empty">Nichts gefunden.</p>')
+    && throws(fn() => $pkView($pkRead([], 5), ['definition' => $pkBad]), \InvalidArgumentException::class)
+    && throws(fn() => $pkView($pkRead([], 5), ['row' => static fn(array $row): array => ['value' => '1', 'label' => 'x', 'cells' => [['a']]]]), \InvalidArgumentException::class));
+$pkShared = dirname((new \ReflectionClass(ListPicker::class))->getFileName(), 3);
+check('H7 the magnifier is gone for good: `shownFinds` and `be-list__find--shown` in no partial and no stylesheet of the backend',
+    array_filter(array_merge(glob($pkShared . '/res/view/templates/partials/*.tpl.php'), glob(dirname($pkShared, 2) . '/module-backend/res/scss/components/*.scss'), [dirname($pkShared, 2) . '/module-backend/res/assets/css/base.css']),
+        static fn(string $file): bool => preg_match('/shownFinds|find--shown|find:not\(/', (string) file_get_contents($file)) === 1) === []);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

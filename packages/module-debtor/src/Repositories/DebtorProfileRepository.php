@@ -93,13 +93,21 @@ class DebtorProfileRepository extends DoctrineRepository
     {
         [$where, $params, $types] = $this->customerWhere($search);
         $dir   = $search->descending ? 'DESC' : 'ASC';
+        $name  = static fn(string $dir): string => "IF(c.kind = '" . ContactKind::Organisation->value . "', c.company, c.last_name) {$dir}, c.last_name {$dir}, c.first_name {$dir}, c.id";
+        // A customer without a value (no debtor yet, no address, no e-mail) sorts after the others
+        // either way; within one town or one address the name decides.
         $order = match ($search->sort) {
-            // A customer without a number (no debtor yet) sorts after the numbered ones either way.
             'number' => "p.customer_number IS NULL, p.customer_number {$dir}, c.id",
-            default  => "IF(c.kind = '" . ContactKind::Organisation->value . "', c.company, c.last_name) {$dir}, c.last_name {$dir}, c.first_name {$dir}, c.id",
+            'city'   => "COALESCE(sa.city, '') = '', sa.city {$dir}, sa.zip {$dir}, " . $name('ASC'),
+            'email'  => "c.email = '', c.email {$dir}, " . $name('ASC'),
+            default  => $name($dir),
         };
+        // «Ort» sorts by the address the list SHOWS — one per contact: `invoice`, else `main`, else the
+        // first (`CustomerPickerTrait::customerCities()`).
+        $address = $search->sort !== 'city' ? '' : " LEFT JOIN contact_address sl ON sl.id = (SELECT l.id FROM contact_address l WHERE l.contact_id = c.id"
+            . " ORDER BY FIELD(l.type_code, 'main', 'invoice') DESC, l.id LIMIT 1) LEFT JOIN address sa ON sa.id = sl.address_id";
         $ids = array_map('intval', $this->connection()->fetchFirstColumn(
-            "SELECT c.id FROM contact c LEFT JOIN debtor_profile p ON p.contact_id = c.id{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            "SELECT c.id FROM contact c LEFT JOIN debtor_profile p ON p.contact_id = c.id{$address}{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
             array_merge($params, [max(1, $limit), max(0, $offset)]),
             array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
         ));

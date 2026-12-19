@@ -140,6 +140,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   colour = saves anyway: `data-warn` (new, a hint of the server) and `data-missing` (a value the next step needs; its focus ring is now
   in the warning colour too, so the mark stays while typing). In a table row the red frame of an error now stays on hover and has the
   red ring on focus, as in a form. See `css-backend.md`.
+- **kernel — one selection window for every «… wählen».** `Z77\Shared\Listing\ListPicker` (reads one page of a list to choose from) and
+  `partials/listPicker` (its whole window: title, count, «Zurücksetzen», column search, sort, pages, one icon «Übernehmen» per row;
+  optional «+ Neu …», a toolbar filter, a quick search for the keyboard). First users: «Kunde wählen» and «Artikel wählen».
 
 ### Changed
 
@@ -160,6 +163,23 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   as before can be chosen (active ones, the group an article already has, never a group's own sub-groups as its parent), and the server
   checks them as before; «Warengruppe» offers no empty choice any more (it was refused anyway). The kernel's form-field picker takes a
   «none» value of its own, a required mode, the form's label and its error.
+- **backend, «Kunde wählen» and «Artikel wählen» — a click searches, only the icon takes.** In «Kunde wählen» (order window, invoice) and «Artikel
+  wählen» (order window, Lagerbewegung) a click anywhere into the list, the name included, opens the search of that column; an entry is
+  taken only with the icon «Übernehmen» at the left. Until now a click on a customer's name, or anywhere on an article's row, took it.
+  No column head shows a magnifier any more.
+- **module-debtor («Kunde wählen»):** «Ort» and «E-Mail» sort too.
+- **module-article («Artikel wählen»):** a standard list — «Nr.» and «Bezeichnung» search and sort, all articles are reachable (25 per
+  page with the count; the list ended at 50), «Zurücksetzen». The quick search field with its keys (↑ / ↓, Enter, Esc) and the filter
+  «Warengruppe» stay. **Upgrading:** nothing to run, no migration. A project with its own override of `Backend/CustomerPicker/pick`,
+  `Backend/ArticlePicker/pick` or `Ui/ArticlePickerTrait` takes over the new template variables (`picker`, `definition`);
+  `ArticlePicker::search()` takes the list state, its `REGION`, `LIMIT`, `QUERY_LENGTH`, `query()` and `group()` are gone
+  (`ListPicker::quickText()`, the list definition). A source's `articlePickPrices()` is also asked with no variant, for the column title.
+
+### Removed
+
+- **kernel (list head):** the option `shownFinds` of `partials/listHead` and the class `.be-list__find--shown` (since 2.4.3). **Upgrading:**
+  a project list that names a column there makes the cells of that column the `<label for>` of its search, else the search can only be
+  reached with the keyboard; a list to choose from uses `partials/listPicker`.
 
 ### Fixed
 
@@ -168,6 +188,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel/shared — PDF tables: all cells of a row stand on one line.** Beside a column that may wrap, figures and codes stood about
   0.35 mm higher than the text; they move down by that much on every newly rendered invoice, order PDF, delivery note, dunning notice,
   Faktura-Journal, ledger and VAT print. Row heights and page breaks stay; issued invoices already archived are not touched.
+- **module-debtor («Kunde wählen»):** page 2 of the list loads inside the window; the link left the document behind it.
+- **kernel (windows):** Esc, or a click beside the window, while a column search or «Spalten» is open closes only that, not the whole
+  window; a window with a list takes the keyboard focus when it opens.
 
 ## [2.9.0] — 2026-12-18
 

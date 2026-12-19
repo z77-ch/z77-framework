@@ -13,7 +13,7 @@ use Z77\Shared\Listing\Column,
  *
  *   - the head «Aktiv» · (pencil) · (chevron) · «Nr.» · «Bezeichnung»; «Nr.» and «Bezeichnung»
  *     search, each through the column-search popup of the standard list (`partials/listFindPop`,
- *     opened by its magnifier or by a click on an account's number or name);
+ *     opened by a click on an account's number or name);
  *   - the extras `class` (the open TAB: '' = «Alle», else a class number of the chart), `active`
  *     (the filter «Aktive ▾», table rule 6 — starts on «Aktive») and `open` («Alle öffnen»: every
  *     group open, '' = at rest).

@@ -10,7 +10,7 @@
  *     every line of the field from that origin / on that account;
  *   - a row: the state icon first (opens the entry in the journal as a window, ADR-047), the
  *     document behind the entry (invoice PDF, receipt photo, supplier PDF — `EntryDocuments`, none
- *     for a manual entry), then the data; every searchable cell a `<label for>` of its magnifier;
+ *     for a manual entry), then the data; every searchable cell a `<label for>` of its column search;
  *   - the total line under the last page: count, Σ Umsatz, Σ Steuer of every line the search
  *     selects — without a column search exactly the figure of the node in «Herkunft»;
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left,

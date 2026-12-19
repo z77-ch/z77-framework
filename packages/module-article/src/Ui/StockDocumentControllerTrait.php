@@ -19,7 +19,8 @@ use Z77\Core\DI,
     Z77\Module\Article\Stock\StockKind,
     Z77\Module\Article\Stock\StockSources,
     Z77\Shared\Attributes\Csrf,
-    Z77\Shared\Listing\ListDefinition
+    Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListPicker
 ;
 
 /**
@@ -76,7 +77,7 @@ trait StockDocumentControllerTrait
         }
         $form = new StockDocumentForm($kind);
         if (!$request->isPost()) {
-            return $this->documentWindow($form->startBlank(ArticlePicker::query($request->getGetParameter('article'))), bin2hex(random_bytes(8)));
+            return $this->documentWindow($form->startBlank(ListPicker::quickText($request->getGetParameter('article'))), bin2hex(random_bytes(8)));
         }
 
         $post = $request->getPostParameters();

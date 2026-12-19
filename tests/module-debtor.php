@@ -2332,7 +2332,7 @@ check('P3C20 a credit note carries NO payment part (every pay_* empty) and its b
 echo "P3C. The document screens (trait + templates through host doubles)\n";
 $invoiceHost = function () {
     return new class {
-        use \Z77\Module\Debtor\Ui\InvoiceControllerTrait { listAction as public; detailAction as public; pdfAction as public; paymentAction as public; confirmPaymentDeleteAction as public; paymentDeleteAction as public; addAction as public; editAction as public; creditNoteAction as public; confirmFinalizeAction as public; finalizeAction as public; }
+        use \Z77\Module\Debtor\Ui\InvoiceControllerTrait { listAction as public; detailAction as public; pdfAction as public; paymentAction as public; confirmPaymentDeleteAction as public; paymentDeleteAction as public; addAction as public; editAction as public; creditNoteAction as public; confirmFinalizeAction as public; finalizeAction as public; customerPickAction as public; }
         public array $context = [];
         public object $layoutManager;
         public object $messageService;
@@ -4920,8 +4920,70 @@ check('V7 the editor\'s customer is debtor\'s CustomerPicker (owner 2026-10-15):
     && str_contains($vPickTrait, 'protected function customerDebtorAction(') && str_contains(file_get_contents($vPickTpl . '/debtor.tpl.php'), 'name="price_mode"')
     && str_contains(file_get_contents($vPickTpl . '/debtor.tpl.php'), 'name="terms"')
     && str_contains(file_get_contents($vTpl . '/form.tpl.php'), 'raw($customerField)') && !is_file($vTpl . '/_debtorSelect.tpl.php')
-    && str_contains(file_get_contents($vPickTpl . '/_field.tpl.php'), 'data-window-open=') && str_contains(file_get_contents($vPickTpl . '/pick.tpl.php'), 'partials/listHead')
+    && str_contains(file_get_contents($vPickTpl . '/_field.tpl.php'), 'data-window-open=') && str_contains(file_get_contents($vPickTpl . '/pick.tpl.php'), "partials/listPicker'")
     && str_contains($vPickTrait, 'searchCustomers(') && str_contains($vPickTrait, 'CustomerPicker::isChoosable('));
+// The picker itself (owner 2026-12-19, listing.md «The picker»): a click into the list searches, only the icon takes.
+$vPick = function (array $get, ?array $post = null) use ($useRequest, $invoiceHost, $renderMain): array {
+    $GLOBALS['z77TestFetch'] = $post === null;
+    $useRequest($get, $post);
+    $host = $invoiceHost();
+    $host->customerPickAction();
+    $GLOBALS['z77TestFetch'] = false;
+
+    return [$host, $post === null ? $renderMain($host) : ''];
+};
+$vNames = static fn(object $host): array => array_map(static fn(array $row): string => $row['contact']->displayName(), $host->context['picker']->rows);
+[$vHost, $vHtml] = $vPick(['f_city' => 'Luzern', '_origin' => 'window:3']);
+$vInputs = array_map(static fn(string $key): string => $vHost->context['definition']->inputId($key), ['f_name', 'f_city', 'f_number', 'f_email']);
+$vRows   = count($vHost->context['picker']->rows);
+check('V7a the picker: ONE trigger per row — the leading icon «Übernehmen», a submit of the choice form with the contact\'s id, named for a screen reader; EVERY data cell, the name included, is the search label of its column; no magnifier in a head; the choice form carries the origin and the token',
+    in_array('Neu Debitor AG', $vNames($vHost), true) && in_array('Skonto Erstkunde AG', $vNames($vHost), true)
+    && str_contains($vHtml, '<button type="submit" form="customer-pick-find-choose" name="contact" value="' . $vId . '" class="be-icon-btn" title="Übernehmen" aria-label="«Neu Debitor AG» übernehmen">')
+    && substr_count($vHtml, 'form="customer-pick-find-choose"') === $vRows && substr_count($vHtml, 'name="contact"') === $vRows
+    && array_filter($vInputs, static fn(string $id): bool => preg_match_all('#<label class="be-list__cell[^"]*" for="' . preg_quote($id, '#') . '"#', $vHtml) !== $vRows) === []
+    && str_contains($vHtml, 'for="' . $vInputs[0] . '">Neu Debitor AG</label>')
+    && !str_contains($vHtml, 'find--shown') && !str_contains($vHtml, 'be-pick__item')
+    && str_contains($vHtml, '<input type="hidden" name="_origin" value="window:3">') && str_contains($vHtml, 'name="csrf_token" value="tok-session"'));
+$vRepo   = $wireDi()->getRepository(DebtorProfile::class);
+$vSorted = static fn(string $sort, string $dir): array => array_map(static fn(array $row): int => (int) $row['contact']->getId(),
+    $vRepo->searchCustomers(\Z77\Module\Debtor\Ui\CustomerPicker::search(\Z77\Module\Debtor\Ui\CustomerPicker::definition()->read(['sort' => $sort, 'dir' => $dir])), 0, 500));
+$vAll    = $vSorted('name', 'asc');
+$vPlaces = static fn(array $ids): array => array_values(array_intersect(array_map(static fn(int $id): string => (string) (array_column(
+    $db->fetchAllAssociative("SELECT a.city FROM contact_address l JOIN address a ON a.id = l.address_id WHERE l.contact_id = ? ORDER BY FIELD(l.type_code, 'main', 'invoice') DESC, l.id LIMIT 1", [$id]), 'city')[0] ?? ''), $ids), ['Genève', 'Lugano', 'Luzern', 'Zürich', '']));
+$vRuns   = static fn(array $values): array => array_values(array_filter($values, static fn(int $i): bool => $i === 0 || $values[$i] !== $values[$i - 1], ARRAY_FILTER_USE_KEY));
+$vTownsUp = $vRuns($vPlaces($vSorted('city', 'asc')));
+$vTownsDown = $vRuns($vPlaces($vSorted('city', 'desc')));
+$vMails  = static fn(array $ids): array => array_map(static fn(int $id): string => strtolower((string) $db->fetchOne('SELECT email FROM contact WHERE id = ?', [$id])), $ids);
+$vFilled = static fn(array $values): array => array_values(array_filter($values, static fn(string $v): bool => $v !== ''));
+$vMailUp = $vMails($vSorted('email', 'asc'));
+$vMailDown = $vMails($vSorted('email', 'desc'));
+// The database's collation orders punctuation its own way — the first letters and the reversal say enough.
+$vInitials = array_map(static fn(string $v): string => $v[0], $vFilled($vMailUp));
+$vInOrder  = $vInitials;
+sort($vInOrder, SORT_STRING);
+check('V7b every column sorts in the database (Ort and E-Mail since 2026-12-19): the same customers in every order, each once (one row per contact, however many addresses), the towns and addresses in order both ways, the empty ones LAST either way; the count is the rows',
+    count($vAll) > 3 && count(array_unique($vAll)) === count($vAll) && $vRepo->countCustomers(new \Z77\Module\Debtor\Repositories\CustomerSearch()) === count($vAll)
+    && array_filter(['city', 'email', 'number'], static function (string $sort) use ($vSorted, $vAll): bool { foreach (['asc', 'desc'] as $dir) { if (array_diff($vAll, $vSorted($sort, $dir)) !== [] || count($vSorted($sort, $dir)) !== count($vAll)) { return true; } } return false; }) === []
+    && array_values(array_diff($vTownsUp, [''])) === ['Genève', 'Lugano', 'Luzern', 'Zürich'] && array_values(array_diff($vTownsDown, [''])) === ['Zürich', 'Luzern', 'Lugano', 'Genève']
+    && !in_array('', array_slice($vTownsUp, 0, -1), true) && !in_array('', array_slice($vTownsDown, 0, -1), true)
+    && $vInitials === $vInOrder && $vRuns($vFilled($vMailDown)) === array_reverse($vRuns($vFilled($vMailUp)))
+    && array_slice($vMailUp, 0, count($vInitials)) === $vFilled($vMailUp) && array_slice($vMailDown, 0, count($vInitials)) === $vFilled($vMailDown), json_encode([$vTownsUp, $vTownsDown, $vMailUp], JSON_UNESCAPED_UNICODE));
+[$vP1] = $vPick(['sort' => 'city']);
+[$vP2, $vP2Html] = $vPick(['sort' => 'city', 'page' => '2', '_origin' => 'window:3']);
+$vPageIds = static fn(object $host): array => array_map(static fn(array $row): int => (int) $row['contact']->getId(), $host->context['picker']->rows);
+check('V7c the pages are the cuts of that order, the count is the whole; a pager link stays inside the window (`data-fetch-region-link`) with its state; two column searches narrow together',
+    $vPageIds($vP1) === array_slice($vSorted('city', 'asc'), 0, 25) && $vP1->context['picker']->paging->total === count($vAll)
+    && (count($vAll) <= 25 || ($vPageIds($vP2) === array_slice($vSorted('city', 'asc'), 25, 25) && preg_match('#<a data-fetch-region-link [^>]*href="[^"]*/customer-pick\?_origin=window%3A3[^"]*&amp;sort=city(&amp;page=\d+)?"#', $vP2Html) === 1))
+    && $vNames($vPick(['f_city' => 'Luzern', 'f_name' => 'skonto'])[0]) === ['Skonto Erstkunde AG']);
+[$vGone] = $vPick([], ['contact' => '999999']);
+[$vTake] = $vPick([], ['contact' => (string) $vId]);
+$db->executeStatement('UPDATE contact SET active = 0 WHERE id = ?', [$vId]);
+[$vOff]  = $vPick([], ['contact' => (string) $vId]);
+$db->executeStatement('UPDATE contact SET active = 1 WHERE id = ?', [$vId]);
+check('V7d the posted id is judged again: an unknown one and one switched off since the list was shown are refused («bitte neu suchen»), nobody is taken; a choosable one goes back to the editor with `contact=<id>`',
+    ($vGone->messageService->flashes[0][0] ?? '') === 'error' && !str_contains((string) $vGone->redirectedTo, 'contact=')
+    && str_contains($vOff->messageService->flashes[0][1] ?? '', 'bitte neu suchen') && !str_contains((string) $vOff->redirectedTo, 'contact=')
+    && $vTake->messageService->flashes === [] && str_ends_with((string) $vTake->redirectedTo, 'contact=' . $vId));
 check('V8 a new contact is captured in the picker window («+ Neuer Kontakt» → new-contact; since 2026-10-19 no «+ Kontakt» in the editor, the order window\'s head) built from module-contact\'s partials and ContactForm (no contact rule in debtor); its save answers replace-html on #invoice-contact scoped to the origin + close-modal',
     !str_contains(file_get_contents($vTpl . '/form.tpl.php'), '/new-contact') && str_contains($vPickTrait, "'newContactUrl' => \$this->customerPickBase() . '/new-contact'")
     && str_contains(file_get_contents($vTpl . '/newContact.tpl.php'), "Backend/ContactController/_contactFields")

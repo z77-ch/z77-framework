@@ -37,10 +37,11 @@
  *     B28 / B29 save a posted choice over the stored tree;
  *   - (Q, offline) the article PICKER (owner 2026-10-19, `Ui\ArticlePicker` /
  *     `ArticlePickerTrait`): the address state (search, group of the tree, the target a plain
- *     id, the context plain), the search (one text, choosable only, the group with sub-groups),
- *     the window (one fetch region with the shared group picker and the search field, every
- *     link carrying the state), the compact list (each number a submit, the cells its labels,
- *     the source's prices), escaping, the page without the script; the trait knows no source;
+ *     id, the context plain), the search (columns and quick search together, choosable only, the
+ *     group with sub-groups), the window (one fetch region with the shared group picker and the
+ *     search field, every link carrying the state), the list (one icon per row takes the entry,
+ *     every searching cell a search label — owner 2026-12-19; sorted, paged; the source's
+ *     prices), escaping, the page without the script; the trait knows no source;
  *   - (K, offline) the stock seam: `StockLineTarget` quantities (three places, sign kept, no
  *     float, nothing else), `StockRequest` (origin, trigger, actor required, a line listed once,
  *     an empty state valid), `StockConfirmation` (reason + confirmed), `PendingStockLedger` (a
@@ -132,6 +133,7 @@ use Z77\Module\Article\Validators\ProductGroupValidator;
 use Z77\Module\Vat\Entities\TaxCode;
 use Z77\Persistence\Resolver\DataSourceResolver;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Shared\Listing\ListPicker;
 
 $pass = 0;
 $fail = 0;
@@ -558,17 +560,22 @@ check('F15 the old indented options are gone (one field for both windows, Rule 9
 // ── Q. the article picker (offline) ──────────────────────────────────────
 
 echo "Q. Article picker (offline)\n";
-check('Q1 the address state: the search trimmed and cut, a group only of the tree, the target a plain id (never a selector), a context value short and plain, the url without empty values',
-    ArticlePicker::query('  sd 32  ') === 'sd 32' && mb_strlen(ArticlePicker::query(str_repeat('ä', 150))) === ArticlePicker::QUERY_LENGTH && ArticlePicker::query(['x']) === ''
-    && ArticlePicker::group('3', $tree) === 3 && ArticlePicker::group('99', $tree) === null && ArticlePicker::group('3 ', $tree) === null && ArticlePicker::group(null, $tree) === null
+\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-w'; } }, true);
+check('Q1 the address state: the quick search trimmed and cut, a group only of the tree, the target a plain id (never a selector), a context value short and plain, the url without empty values',
+    ListPicker::quickText('  sd 32  ') === 'sd 32' && mb_strlen(ListPicker::quickText(str_repeat('ä', 150))) === ListPicker::QUICK_LENGTH && ListPicker::quickText(['x']) === ''
+    && ($qGroupOf = static fn(mixed $id): ?int => \Z77\Module\Article\Ui\ArticleListing::groupOf(ArticlePicker::definition($tree->ids())->read(['group' => $id])))('3') === 3
+    && $qGroupOf('99') === null && $qGroupOf('3 ') === null && $qGroupOf(null) === null
     && ArticlePicker::target('order-row-n2-article') === 'order-row-n2-article' && ArticlePicker::target('#x') === '' && ArticlePicker::target('a b') === '' && ArticlePicker::target('x"><img') === '' && ArticlePicker::target('1a') === ''
     && ArticlePicker::contextValue('2026-10-19') === '2026-10-19' && ArticlePicker::contextValue('gross') === 'gross' && ArticlePicker::contextValue('<b>') === '' && ArticlePicker::contextValue(null) === ''
     && ArticlePicker::url('/p/article-pick', ['q' => '', 'group' => null, 'target' => 'r-1', 'price_mode' => 'net']) === '/p/article-pick?target=r-1&price_mode=net'
     && ArticlePicker::url('/p/article-pick', ['q' => '']) === '/p/article-pick');
-$qSearch = ArticlePicker::search('sd 32', 2, $tree);
-check('Q2 the search: ONE text, choosable only, the group WITH its sub-groups; no group = any',
-    $qSearch->text === 'sd 32' && $qSearch->activeOnly && $qSearch->groupIds === $tree->subtreeIds(2) && $qSearch->sort === 'number'
-    && ArticlePicker::search('', null, $tree)->groupIds === null && ArticlePicker::search('', null, $tree)->text === null);
+$qDef  = ArticlePicker::definition($tree->ids(), 'Preis brutto');
+$qFind = static fn(array $query, string $text = '', bool $stockOnly = false) => ArticlePicker::search($qDef->read($query), $text, $tree, $stockOnly);
+$qSearch = $qFind(['f_number' => 'sd', 'f_name' => 'card', 'group' => '2', 'sort' => 'name', 'dir' => 'desc'], 'klasse 10');
+check('Q2 the search: the column searches AND the quick search together (owner 2026-12-19), choosable only, the group WITH its sub-groups, the sort of the list; nothing asked = every choosable one by number',
+    $qSearch->number === 'sd' && $qSearch->name === 'card' && $qSearch->text === 'klasse 10' && $qSearch->activeOnly && $qSearch->groupIds === $tree->subtreeIds(2)
+    && $qSearch->sort === 'name' && $qSearch->descending
+    && ($qAll = $qFind([]))->groupIds === null && $qAll->text === null && $qAll->number === null && $qAll->name === null && $qAll->activeOnly && $qAll->sort === 'number' && !$qAll->descending);
 $qProduct = new \Z77\Module\Article\Entities\Product('test', new \DateTimeImmutable());
 $qProduct->describe('SD-Card <32 GB>', 'UN', '3200', true, "Klasse 10\nzweite Zeile");
 $qVariant = new \Z77\Module\Article\Entities\Variant($qProduct);
@@ -578,31 +585,49 @@ $qOther = new \Z77\Module\Article\Entities\Variant($qProduct);
 (new \ReflectionProperty(\Z77\Module\Article\Entities\AbstractVariant::class, 'id'))->setValue($qOther, 8);
 $qOther->identify('SD-64', 'Stk');
 $qKeep = ['_origin' => 'window:4', 'target' => 'order-row-2-article', 'order_date' => '2026-10-19', 'price_mode' => 'gross'];
-$qHtml = $tplRenderer->partial('Backend/ArticlePicker/pick', [
-    'window' => true, 'tree' => $tree, 'query' => 'sd', 'group' => 3, 'rows' => [$qVariant, $qOther], 'total' => 60,
-    'prices' => [7 => '24.90', 8 => ''], 'priceLabel' => 'Preis brutto', 'pickUrl' => '/p/article-pick', 'keep' => $qKeep,
-    'origin' => 'window:4', 'target' => 'order-row-2-article', 'csrfToken' => 'tok',
+// The read as the pick action does it: a request double, a count, the rows — no database.
+$qRead = static function (array $query, int $total, array $rows) use ($qDef, $tree): array {
+    $asked   = null;
+    $request = new class($query) {
+        public function __construct(private array $query) {}
+        public function getGetParameter(string $key): mixed { return $this->query[$key] ?? null; }
+    };
+    $picker = ListPicker::read($qDef, $request, static fn($state, string $text) => ArticlePicker::search($state, $text, $tree),
+        static fn(): int => $total, static function ($search, int $offset, int $limit) use ($rows, &$asked): array { $asked = [$search->text, $offset, $limit]; return $rows; }, quick: true);
+
+    return [$picker, $asked];
+};
+$qView = static fn(ListPicker $picker, ?int $group, array $prices = [], bool $window = true, array $keep = []): string => $tplRenderer->partial('Backend/ArticlePicker/pick', [
+    'window' => $window, 'tree' => $tree, 'group' => $group, 'definition' => $qDef, 'picker' => $picker, 'prices' => $prices, 'pickUrl' => '/p/article-pick', 'keep' => $keep,
 ]);
-check('Q3 the window: mask article-pick, the pick list, no action row (no «Schliessen» — the × of the window closes, ADR-049 addendum 2026-12-08); ONE fetch region with the group picker (the shared partial) and the search field (autofocus, data-pick-search) — the region\'s links and form carry _origin, target and the context',
+[$qPicker, $qAsked] = $qRead(['q' => 'sd', 'f_name' => 'card', 'group' => '3', 'sort' => 'name', 'page' => '2'], 60, [$qVariant, $qOther]);
+$qHtml = $qView($qPicker, 3, [7 => '24.90', 8 => ''], true, $qKeep);
+check('Q3 the window: mask article-pick, the pick list, no action row (no «Schliessen» — the × of the window closes, ADR-049 addendum 2026-12-08); ONE fetch region with the group picker (the shared partial) and the quick search (autofocus, data-pick-search), a field of the LIST\'S form — its links and forms carry _origin, target, the context and the state',
     str_contains($qHtml, 'data-window="article-pick"') && str_contains($qHtml, 'data-pick-list') && !str_contains($qHtml, 'Schliessen') && !str_contains($qHtml, 'z77-form-actions')
-    && substr_count($qHtml, 'data-fetch-region="' . ArticlePicker::REGION . '"') === 1 && str_contains($qHtml, 'id="article-pick-group"')
-    && preg_match('#<input class="be-input be-input--sm" type="search" id="article-pick-q" name="q" value="sd"[^>]*autofocus data-pick-search>#', $qHtml) === 1
-    && str_contains($qHtml, '<input type="hidden" name="target" value="order-row-2-article">') && str_contains($qHtml, '<input type="hidden" name="group" value="3">')
-    && str_contains($qHtml, 'href="/p/article-pick?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;q=sd&amp;group=5"')
-    && str_contains($qHtml, 'class="be-tree-picker__clear" href="/p/article-pick?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;q=sd" data-fetch-region-link'));
-check('Q4 the list: Nr. · Bezeichnung (the first description line muted) · Einheit · the source\'s price head and prices («–» without one); each number a submit of the choice form (the first active), the other cells its labels; «die ersten 2 von 60»; names escaped, no inline handler (Rule 7)',
-    str_contains($qHtml, '<button type="submit" form="article-pick-choose" name="article" value="SD-32" id="article-pick-7" class="be-pick__item" data-pick-item data-pick-active>SD-32</button>')
-    && str_contains($qHtml, 'value="SD-64" id="article-pick-8" class="be-pick__item" data-pick-item>') && substr_count($qHtml, 'for="article-pick-7"') === 3
-    && str_contains($qHtml, 'SD-Card &lt;32 GB&gt; <span class="be-list__cell--muted">Klasse 10</span>') && !str_contains($qHtml, 'zweite Zeile')
-    && str_contains($qHtml, 'Preis brutto') && str_contains($qHtml, '>24.90</label>') && str_contains($qHtml, 'title="Kein Preis an diesem Datum">–')
-    && str_contains($qHtml, '<form method="post" action="/p/article-pick" id="article-pick-choose">') && str_contains($qHtml, 'name="_origin" value="window:4"')
-    && str_contains($qHtml, 'Die ersten 2 von 60') && !preg_match('/\son[a-z]+\s*=\s*["\']/i', $qHtml) && !str_contains($qHtml, '<32'));
-$qPage = $tplRenderer->partial('Backend/ArticlePicker/pick', [
-    'window' => false, 'tree' => new ProductGroupTree([]), 'query' => '', 'group' => null, 'rows' => [], 'total' => 0,
-    'prices' => [], 'priceLabel' => 'Preis', 'pickUrl' => '/p/article-pick', 'keep' => [], 'origin' => 'page', 'target' => '',
-]);
-check('Q5 without the script a page: no window attributes, no Schliessen; an empty result says so',
-    !str_contains($qPage, 'data-window=') && !str_contains($qPage, 'Schliessen') && str_contains($qPage, 'Noch kein aktiver Artikel.'));
+    && substr_count($qHtml, 'data-fetch-region="' . $qDef->region() . '"') === 1 && $qDef->region() === 'article-pick-list' && str_contains($qHtml, 'id="article-pick-group"')
+    && preg_match('#<input class="be-input be-input--sm" type="search" id="article-pick-q" name="q" form="article-pick" value="sd"[^>]*autofocus data-pick-search>#s', $qHtml) === 1
+    && substr_count($qHtml, 'name="target" value="order-row-2-article"') === 2 && str_contains($qHtml, '<input type="hidden" name="group" value="3">')
+    && str_contains($qHtml, 'href="/p/article-pick?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;q=sd&amp;f_name=card&amp;group=5&amp;sort=name"')
+    && str_contains($qHtml, 'class="be-tree-picker__clear" href="/p/article-pick?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;q=sd&amp;f_name=card&amp;sort=name" data-fetch-region-link'));
+check('Q4 the rows: ONE trigger per row — the leading icon «Übernehmen», a submit of the choice form with the number (the first active), named for a screen reader; Nr. and Bezeichnung (the first description line muted) are the search labels of their columns, Einheit and the source\'s price («–» without one) plain; escaped, no inline handler (Rule 7)',
+    str_contains($qHtml, '<button type="submit" form="article-pick-choose" name="article" value="SD-32" class="be-icon-btn" title="Übernehmen" aria-label="«SD-Card &lt;32 GB&gt;» übernehmen" data-pick-item data-pick-active>')
+    && substr_count($qHtml, 'name="article" value="') === 2 && substr_count($qHtml, 'data-pick-item') === 2 && substr_count($qHtml, 'data-pick-active') === 1
+    && substr_count($qHtml, 'form="article-pick-choose"') === 2
+    && preg_match_all('#<label class="be-list__cell[^"]*" for="' . $qDef->inputId('f_number') . '"[^>]*>SD-(32|64)</label>#', $qHtml) === 2
+    && preg_match_all('#<label class="be-list__cell[^"]*" for="' . $qDef->inputId('f_name') . '"[^>]*>SD-Card &lt;32 GB&gt; <span class="be-list__cell--muted">Klasse 10</span></label>#', $qHtml) === 2
+    && !str_contains($qHtml, 'zweite Zeile') && str_contains($qHtml, 'Preis brutto') && str_contains($qHtml, '>24.90</span>') && str_contains($qHtml, 'title="Kein Preis an diesem Datum">–')
+    && str_contains($qHtml, '<form method="post" action="/p/article-pick" id="article-pick-choose">') && str_contains($qHtml, 'name="_origin" value="window:4"') && str_contains($qHtml, 'name="csrf_token" value="tok-w"')
+    && !preg_match('/\son[a-z]+\s*=\s*["\']/i', $qHtml) && !str_contains($qHtml, '<32') && !str_contains($qHtml, 'be-pick__item') && !str_contains($qHtml, 'find--shown'));
+check('Q4a every match is reachable (until 2026-12-19 the list stopped at 50): the database is asked for the page (25), the count is the whole, the pager walks inside the window with the state; Nr. and Bezeichnung sort, Einheit and the price do not; «Zurücksetzen» clears searches, quick search and sort — and keeps the group',
+    $qAsked === ['sd', 25, 25] && $qPicker->paging->total === 60 && str_contains($qHtml, '<span class="be-list__section-badge" title="Artikel">60</span>') && !str_contains($qHtml, 'Die ersten')
+    && preg_match('#<a data-fetch-region-link [^>]*href="/p/article-pick\?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;q=sd&amp;f_name=card&amp;group=3&amp;sort=name&amp;page=3"#', $qHtml) === 1
+    && preg_match_all('/ data-sort(="(asc|desc)")?>/', $qHtml) === 2
+    && str_contains($qHtml, 'href="/p/article-pick?_origin=window%3A4&amp;target=order-row-2-article&amp;order_date=2026-10-19&amp;price_mode=gross&amp;group=3"')
+    && str_contains($qView($qRead(['q' => 'sd'], 2, [$qVariant, $qOther])[0], null), '>Zurücksetzen</a>') && !str_contains($qView($qRead([], 2, [$qVariant, $qOther])[0], null), '>Zurücksetzen</a>'));
+$qPage = $qView($qRead([], 0, [])[0], null, [], false);
+check('Q5 without the script a page: no window attributes, no Schliessen; an empty result says so — and «gefunden» once something was searched',
+    !str_contains($qPage, 'data-window=') && !str_contains($qPage, 'Schliessen') && str_contains($qPage, 'Noch kein aktiver Artikel.')
+    && str_contains($qView($qRead(['q' => 'x'], 0, [])[0], null), 'Kein Artikel gefunden.') && str_contains($qView($qRead(['f_number' => 'x'], 0, [])[0], null), 'Kein Artikel gefunden.'));
 $qTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/ArticlePickerTrait.php');
 check('Q6 the picker knows no source (article does not name order — K13 rule): the price and the answer are the mounting trait\'s; the choice is judged again and closes this window first',
     !str_contains($qTrait, 'Z77\\Module\\Order') && str_contains($qTrait, 'abstract protected function articlePickPrices(') && str_contains($qTrait, 'abstract protected function articlePickedCommands(')
@@ -828,7 +853,6 @@ check('N5 the movement is INSERT ONLY: no setter, no version column; announced i
 
 echo "W. The column chooser «Spalten» on the article list (offline, list-columns C2)\n";
 // The signed-in user's stored choices: `$GLOBALS['z77WColumns']` (list id → hidden ids) — DI::set() never replaces, so the double reads it per call.
-\Z77\Core\DI::getInstance()->set('CsrfService', fn() => new class { public function getToken(): string { return 'tok-w'; } }, true);
 \Z77\Core\DI::getInstance()->set('CurrentUserService', fn() => new class {
     public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences { return new \Z77\Shared\ValueObjects\UserPreferences(['list_columns' => $GLOBALS['z77WColumns'] ?? []]); }
 }, true);
@@ -1152,7 +1176,7 @@ $mClass   = new \ReflectionClass(\Z77\Module\Article\Stock\Entities\StockDocumen
 check('M10 a StockDocument is created ONLY in StockBook, has no setter (never updated, §2 P7), and is announced; the picker asks for articles that keep stock only when its source wants that',
     $mDocCode === [$root . '/packages/module-article/src/Stock/StockBook.php'] && array_filter($mClass->getMethods(\ReflectionMethod::IS_PUBLIC), static fn($m) => str_starts_with($m->getName(), 'set')) === []
     && in_array($mClass->getName(), (require $root . '/packages/module-article/src/App/Config/articleConfig.inc.php')['doctrineEntities'], true)
-    && !ArticlePicker::search('', null, $tree)->stockOnly && ArticlePicker::search('', null, $tree, true)->stockOnly);
+    && !$qFind([])->stockOnly && $qFind([], '', true)->stockOnly);
 $mBlocked = static fn(bool $window) => $tplRenderer->partial('Backend/StockDocumentController/blocked', ['kind' => 'shrinkage', 'sentence' => 'Schwund ist <gesperrt>.', 'window' => $window, 'origin' => 'page', 'actionBase' => '/backend/order/stock-document']);
 check('M11 the locked window (owner 2026-12-19): every kind but the goods receipt waits for the go-live step; title and the sentence, escaped — no form, no button, no record (after the step it loads anew); as a page the way to Bestand; the help says it',
     array_values(array_filter(\Z77\Module\Article\Stock\StockKind::MANUAL, \Z77\Module\Article\Stock\StockKind::waitsForGoLive(...))) === ['correction', 'shrinkage', 'breakage', 'opening']
@@ -1545,6 +1569,13 @@ check('B26 diff after the group writes still reports NO change', $code !== 0 && 
 $pickIn = static fn(string $text) => $productsRepo->countSearch(new \Z77\Module\Article\Repositories\ArticleSearch(groupIds: $treeNow->subtreeIds($allgemein), text: $text, activeOnly: true));
 $service->update((int) $host->getId(), $em->getRepository(\Z77\Module\Article\Entities\Product::class)->find((int) $host->getId())->getVersion(), $draft(['number' => 'H-1', 'name' => 'Webhosting', 'description' => "Paket S\n10 GB", 'taxCode' => 'UN', 'revenueAccount' => '3410', 'productGroup' => (int) $hosting->getId()]));
 $pickAll = $pickIn('web h-1') === 1 && $pickIn('WEBHOST') === 1 && $pickIn('h-1') === 1 && $pickIn('paket 10') === 1 && $pickIn('web nix') === 0 && $pickIn('100%') === 0;
+$pickBy  = static fn(array $query, string $text, int $offset = 0): array => array_map(static fn($p) => $p->getName(), $productsRepo->search(ArticlePicker::search(ArticlePicker::definition($treeNow->ids())->read($query), $text, $treeNow), $offset, 25));
+$pickOne = $pickBy(['f_number' => 'h-', 'f_name' => 'web'], 'paket 10') === ['Webhosting'] && $pickBy(['f_name' => 'web'], 'nix') === [] && $pickBy(['f_name' => 'nix'], 'web') === [];
+$pickAbo  = $service->create($draft(['number' => 'Z-9', 'name' => 'Abo', 'taxCode' => 'UN', 'revenueAccount' => '3410', 'productGroup' => (int) $hosting->getId()]));
+$pickSort = $pickBy(['sort' => 'name', 'dir' => 'asc'], '') === ['Abo', 'Webhosting'] && $pickBy(['sort' => 'name', 'dir' => 'desc'], '') === ['Webhosting', 'Abo']
+    && $pickBy([], '') === ['Webhosting', 'Abo'] && $pickBy(['sort' => 'name', 'dir' => 'asc'], '', 1) === ['Webhosting'];
+$service->delete((int) $pickAbo->getId(), $pickAbo->getVersion());
+check('B27a the picker\'s list in the database (owner 2026-12-19): a column search and the quick search narrow TOGETHER, it sorts by number and by name both ways, a later page continues the order', $pickOne && $pickSort);
 $service->setActive((int) $host->getId(), false);
 check('B27 the picker\'s search: every word in the number, the name or the description (case-insensitive, LIKE characters literal); an inactive article is not offered',
     $pickAll && $pickIn('web') === 0

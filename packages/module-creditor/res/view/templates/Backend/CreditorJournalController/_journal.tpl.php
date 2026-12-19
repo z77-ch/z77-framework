@@ -12,7 +12,7 @@
  *     travel by `form=`), each row's checkbox `inv[]` = `{id}:{version}` (the version THIS row
  *     shows), «alle» in the list head (`Column::checkAll()`, core.js «check all»); then a STANDARD
  *     LIST (listing.md): the state icon opens the invoice WINDOW (ADR-047), the PDF as a
- *     thumbnail, every searchable cell a `<label for>` of its magnifier. Konto / MWST show the first
+ *     thumbnail, every searchable cell a `<label for>` of its column search. Konto / MWST show the first
  *     line, or «n Zeilen»; the state says «vollständig», what is missing, or «Doppel?»;
  *   - «Verbuchte Journale»: the posting protocols, newest first;
  *   - «Nicht eingelesen» (stage 2, `?view=intake`): the files of the intake folder the job `creditor-intake` refused,

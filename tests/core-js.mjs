@@ -570,9 +570,13 @@ console.log('K  pick list, add-row, window context');
         from > 0 && to > from && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(SOURCE.slice(from, to))
         && SOURCE.slice(from, to).includes('active.click()') && SOURCE.slice(from, to).includes('form.requestSubmit()'));
     check('K6 windows: [data-window-with] fields ride along at the click, [autofocus] takes the focus, an Esc a control used itself keeps the window; a tree picker in a region reloads the region; a region keeps what was typed',
-        SOURCE.includes("open(_withFields(opener, opener.getAttribute('data-window-open'))") && SOURCE.includes("win.querySelector('[autofocus]')")
+        SOURCE.includes("open(_withFields(opener, opener.getAttribute('data-window-open'))") && SOURCE.includes("win.querySelectorAll('[autofocus]')") && SOURCE.includes("!el.closest('[popover]')")
         && SOURCE.includes("e.key !== 'Escape' || e.defaultPrevented") && SOURCE.includes("if (inRegion) pick.setAttribute('data-fetch-region-link', '')")
         && SOURCE.includes('if (pick) pick.click();') && !SOURCE.includes('window.location.assign(link.href)') && SOURCE.includes('el.value = typed;'));
+
+    check('K6a an open popover (a list\'s column search) keeps Esc and the click outside to itself: the window under it stays (owner 2026-12-19 — a picker\'s cells open that search); what was open is read at the press, before the browser closes it',
+        SOURCE.includes('!all().length || _popoverOpen()) return;') && SOURCE.includes("document.addEventListener('pointerdown', function () { popoverAtPress = _popoverOpen(); }, true);")
+        && SOURCE.includes('if (!closedPopover && e.target.isConnected'));
 
     // «+ Artikel» keeps the picker open (owner 2026-10-20): add-row without `focus` hands the
     // focus back to where it was (the picker's button), not into the new row behind.

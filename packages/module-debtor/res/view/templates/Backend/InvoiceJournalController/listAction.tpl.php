@@ -6,7 +6,7 @@
  *     visible»): count, total and the oldest date, or — red — the blockers («Neu fakturieren
  *     nötig», with each document's mask); then a STANDARD LIST (listing.md) of the issued
  *     documents — the state icon opens the document's mask as a window (ADR-047), every
- *     searchable cell a `<label for>` of its magnifier; under the list the totals per VAT code
+ *     searchable cell a `<label for>` of its column search; under the list the totals per VAT code
  *     and in all (credit notes negative — as the posting books them);
  *   - «Verbuchte Journale»: the posting protocols, newest first, each with its journal list (PDF)
  *     as a helper icon at the START of the row (owner 2026-11-20, backend-screen.md §4).

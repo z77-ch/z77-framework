@@ -22,11 +22,11 @@ use Z77\Shared\Listing\Parsers;
  *     hidden `contact`, and «Kunde wählen …» — one element `#invoice-contact` that a choice
  *     replaces in the editor window (`replace-html`, scoped to the origin);
  *   - THE PICKER (`CustomerPickerTrait::customerPickAction()`, `Backend/CustomerPicker/pick`): a
- *     window over the editor with a STANDARD LIST (listing.md) — Name · Ort · Kd-Nr. ·
- *     E-Mail, searched in the database ({@see DebtorProfileRepository::searchCustomers()}),
- *     paged, a fetch region inside the window; per row the icon «Übernehmen» (or a click on the
- *     name — owner 2026-12-08); «+ Neuer Kontakt» loads
- *     the host's new-contact form into the same window.
+ *     window over the editor with the shared selection list (`partials/listPicker`, listing.md «The
+ *     picker») — Name · Ort · Kd-Nr. · E-Mail, all searched and sorted in the database
+ *     ({@see DebtorProfileRepository::searchCustomers()}), paged, a fetch region inside the window;
+ *     a customer is taken ONLY with the row's icon «Übernehmen» (owner 2026-12-19 — a click into the
+ *     list searches); «+ Neuer Kontakt» loads the host's new-contact form into the same window.
  *
  * Choosable = an active contact that is an active debtor or no debtor yet (D9) — but a contact
  * without a debtor profile becomes the customer only after «Debitor anlegen» (owner 2026-10-18,
@@ -45,9 +45,9 @@ final class CustomerPicker
         return new ListDefinition(self::ID, [
             Column::slot('Übernehmen'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
-            Column::search('f_city', 'Ort', 'minmax(7rem, 1fr)', null, Parsers::text(), priority: '2'),
+            Column::search('f_city', 'Ort', 'minmax(7rem, 1fr)', 'city', Parsers::text(), priority: '2'),
             Column::search('f_number', 'Kd-Nr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
-            Column::search('f_email', 'E-Mail', 'minmax(8rem, 1fr)', null, Parsers::text(), priority: '3'),
+            Column::search('f_email', 'E-Mail', 'minmax(8rem, 1fr)', 'email', Parsers::text(), priority: '3'),
         ], 'name', self::PAGE_SIZE);
     }
 

@@ -4,8 +4,8 @@
  * searches like a list (backend-screen.md §4, the addendum of 2026-12-09): the tree table of the
  * standard list (`.be-list__table--tree`, LIST-TREE-001) with the standard head «Aktiv» · «Nr.» ·
  * «Bezeichnung» — the kernel's `partials/listHead` without sort links (a tree keeps its number
- * order) and `partials/listFind`: a click on an account's number or name, or the magnifier of the
- * head, opens the search of that field. The whole tree is a FETCH REGION (`account-tree-list`):
+ * order) and `partials/listFind`: a click on an account's number or name opens the search of that
+ * field. The whole tree is a FETCH REGION (`account-tree-list`):
  * a search reloads only this part, the address follows.
  *
  * What is shown is decided on the server ({@see \Z77\Module\Financial\Ui\AccountTree::search()},

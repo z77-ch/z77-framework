@@ -1,15 +1,14 @@
 @use 'input-look' as look;
 
-// ── Pick list (core.js «pick list»; first user: «Artikel wählen …», module-article's
-// `Backend/ArticlePicker/pick` over the order window, owner 2026-10-19) ──
+// ── The toolbar of a selection window (kernel `partials/listPicker`, listing.md «The picker»; core.js
+// «pick list»; first user: «Artikel wählen …», module-article over the order window, 2026-10-19) ──
 //
-//   .be-pick                 the window content (`[data-pick-list]`): tall enough for the group
+//   .be-pick                 the window content, only with a toolbar: tall enough for a filter's
 //                            popover even when the list is short
-//     .be-pick__bar          the toolbar: the tree picker, the search form, the count
-//     .be-pick__find         the search form — its field takes the room
-//     .be-pick__item         the number of a row: the button that picks (`[data-pick-item]`); the
-//                            row's other cells are its labels. The active row (`[data-pick-active]`)
-//                            on the accent
+//     .be-pick__bar          the toolbar: the filter (a tree picker), the quick search
+//     .be-pick__find         the quick search — its field takes the room
+//   [data-pick-active]       the row's icon «Übernehmen» that Enter in the quick search presses:
+//                            its ROW on the accent
 //   .be-rows__pick           the magnifier beside an order row's article number («Artikel wählen …»)
 //
 // Tokens only — every palette and both themes follow.
@@ -33,18 +32,6 @@
     .be-input { flex: 1; min-width: 0; }
 }
 
-.be-pick__item {
-    padding:     0;
-    border:      0;
-    background:  none;
-    color:       var(--be-accent);
-    font-family: var(--font-family-mono);
-    font-size:   var(--font-size-md);
-    cursor:      pointer;
-
-    &:focus-visible { @include look.focus; }
-}
-.be-pick .be-list__row:has(label) { cursor: pointer; }
 .be-pick .be-list__row:has([data-pick-active]) {
     background: var(--be-accent-soft);
     box-shadow: inset 2px 0 0 var(--be-accent);

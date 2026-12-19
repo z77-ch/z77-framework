@@ -16,8 +16,8 @@ use Z77\Module\Contact\Services\ContactGroupTree,
  * is a standard list's state ({@see ListDefinition}):
  *
  *   - the head (⋮) · «Name» · «Kürzel» · «Kontakte»; «Name» and «Kürzel» search, each through the
- *     column-search popup of the standard list (`partials/listFindPop`, opened by its magnifier or
- *     by a click on a group's name or Kürzel);
+ *     column-search popup of the standard list (`partials/listFindPop`, opened by a click on a
+ *     group's name or Kürzel);
  *   - no extras: a group has no active state (plan D3) and the tree has no tabs.
  *
  * The matching is the shared {@see TreeSearch}: both fields by word parts, case-insensitive — a hit

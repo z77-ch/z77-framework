@@ -4,51 +4,58 @@ namespace Z77\Module\Article\Ui;
 use Z77\Module\Article\Entities\Variant;
 use Z77\Module\Article\Repositories\ArticleSearch;
 use Z77\Module\Article\Services\ProductGroupTree;
+use Z77\Shared\Listing\Column;
+use Z77\Shared\Listing\ListDefinition;
+use Z77\Shared\Listing\ListPicker;
+use Z77\Shared\Listing\ListState;
+use Z77\Shared\Listing\Parsers;
 
 /**
  * «Artikel wählen …» — the article of a document LINE chosen in a searching window, a building
- * block (Rule 9) a source mounts with {@see ArticlePickerTrait} (owner 2026-10-19; the first user
- * is module-order's order window — article knows no order: the source hands in the price of each
- * row and decides what a choice does). The model is debtor's customer picker: a window over the
- * editor, the list a fetch region inside it.
+ * block (Rule 9) a source mounts with {@see ArticlePickerTrait} (owner 2026-10-19; users:
+ * module-order's order window, the stock document window — article knows no order: the source hands
+ * in the last column's value of each row and decides what a choice does). The window is the shared
+ * selection window (`partials/listPicker`, listing.md «The picker»), as debtor's customer picker:
  *
- *   - the toolbar: the product-group filter (the module's shared `partials/productGroupPicker` —
- *     the article list's own) and ONE search field (every word a part of the number, the name or
- *     the description, {@see ArticleSearch::$text});
- *   - a COMPACT list: Nr. · Bezeichnung · Einheit · Preis — only what a new line may name (active
- *     product, active default variant: {@see isChoosable()}), by number, at most {@see LIMIT}
- *     rows («Suche verfeinern» beyond); the price is the SOURCE's (an order: valid at the order
- *     date, in the order's price mode);
- *   - the keys (core.js «pick list»): typing searches, ↑/↓ move, Enter picks, Esc closes.
+ *   - a STANDARD LIST: Nr. · Bezeichnung · Einheit · the source's column (Preis, Bestand) — only
+ *     what a new line may name (active product, active default variant: {@see isChoosable()}), by
+ *     number, paged. Nr. and Bezeichnung search and sort in the database; the source's column is
+ *     computed for the rows shown (a price at the order's date and mode), so it does neither;
+ *   - the toolbar: the product-group filter (the module's shared `partials/productGroupPicker`) and
+ *     the QUICK SEARCH ({@see ListPicker::QUICK}): every word a part of the number, the name or the
+ *     description ({@see ArticleSearch::$text}) — it and the column searches narrow together;
+ *   - the keys (core.js «pick list»): typing searches, ↑/↓ move, Enter takes, Esc closes;
+ *   - an article is taken ONLY with the row's icon «Übernehmen» (owner 2026-12-19).
  *
- * The state is the address: `q` (the search), `group` (a group of the tree, with its sub-groups),
- * `target` (the DOM id of the field the choice goes to — '' = a new row) and the source's
- * context keys (an order: `order_date`, `service_from`, `price_mode`). Pure helpers here, no
- * database.
+ * The state is the address: the list's own keys (`f_number`, `f_name`, `group`, `sort`, `dir`,
+ * `page`), `q`, `target` (the DOM id of the field the choice goes to — '' = a new row) and the
+ * source's context keys (an order: `order_date`, `service_from`, `price_mode`). Pure helpers here,
+ * no database.
  */
 final class ArticlePicker
 {
     public const NS = 'Z77\\Module\\Article';
 
-    /** The fetch region of the list inside the window. */
-    public const REGION = 'article-pick-list';
+    /** The list's id — its form, its inputs and its fetch region (`article-pick-list`) are named by it. */
+    public const ID = 'article-pick';
 
-    /** At most this many rows — the picker searches, it does not page. */
-    public const LIMIT = 50;
+    public const PAGE_SIZE = 25;
 
-    /** The longest search text taken. */
-    public const QUERY_LENGTH = 100;
-
-    /** The search text of the request: trimmed, at most {@see QUERY_LENGTH} characters. */
-    public static function query(mixed $value): string
+    /**
+     * @param list<int> $groupIds   the tree's ids — the values the `group` filter may take
+     * @param string    $valueLabel the head of the source's column («Preis netto», «Bestand»)
+     */
+    public static function definition(array $groupIds = [], string $valueLabel = 'Preis'): ListDefinition
     {
-        return is_string($value) ? mb_substr(trim($value), 0, self::QUERY_LENGTH) : '';
-    }
-
-    /** The chosen group when it is one of the tree's, else null (all). */
-    public static function group(mixed $value, ProductGroupTree $tree): ?int
-    {
-        return is_string($value) && ctype_digit($value) && $tree->find((int) $value) !== null ? (int) $value : null;
+        return new ListDefinition(self::ID, [
+            Column::slot('Übernehmen'),
+            Column::search('f_number', 'Nr.', '7rem', 'number', Parsers::text()),
+            Column::search('f_name', 'Bezeichnung', 'minmax(12rem, 1fr)', 'name', Parsers::text()),
+            Column::plain('Einheit', '4.5rem', priority: '3'),
+            Column::plain($valueLabel, '7rem', numeric: true),
+        ], 'number', self::PAGE_SIZE, [
+            'group' => array_merge([''], array_map('strval', $groupIds)),
+        ]);
     }
 
     /**
@@ -66,12 +73,21 @@ final class ArticlePicker
         return is_string($value) && preg_match('/^[A-Za-z0-9._-]{0,32}$/', trim($value)) === 1 ? trim($value) : '';
     }
 
-    /** What the list asks the database for: the search text, the group WITH its sub-groups, choosable only — $stockOnly: only articles that keep stock. */
-    public static function search(string $query, ?int $group, ProductGroupTree $tree, bool $stockOnly = false): ArticleSearch
+    /**
+     * What the list asks the database for: the column searches AND the quick search $text, the group
+     * WITH its sub-groups, choosable only — $stockOnly: only articles that keep stock.
+     */
+    public static function search(ListState $state, string $text, ProductGroupTree $tree, bool $stockOnly = false): ArticleSearch
     {
+        $group = ArticleListing::groupOf($state);
+
         return new ArticleSearch(
+            number: $state->parsed('f_number'),
+            name: $state->parsed('f_name'),
+            sort: $state->sort,
+            descending: $state->descending,
             groupIds: $group !== null ? $tree->subtreeIds($group) : null,
-            text: $query === '' ? null : $query,
+            text: $text === '' ? null : $text,
             activeOnly: true,
             stockOnly: $stockOnly,
         );
@@ -87,7 +103,8 @@ final class ArticlePicker
     }
 
     /**
-     * The picker's address with $state (q, group, target, the context — empty values left out).
+     * The address a source opens the picker with: $state = `target` and the context, or a quick search
+     * `q` — empty values left out.
      *
      * @param array<string, string|int|null> $state
      */

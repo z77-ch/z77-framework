@@ -489,9 +489,8 @@ a.be-list__col:hover { color: var(--be-text); }
 // No magnifier in a head (owner 2026-12-15, LIST-FIND-HIDE-001 — until then it showed on hover). The
 // button is out of sight and takes no room, but it STAYS: it is the target of the row cells'
 // `<label for>` and the keyboard's way to the search. Never `display: none` — it must stay focusable.
-// `--shown`: a column whose cells cannot open the search (the customer picker's «Name»: a click takes
-// the customer) keeps its magnifier (`partials/listHead` `$shownFinds`).
-.be-list__find:not(.be-list__find--shown) > .be-list__find-icon {
+// No exception: a click into a list always searches, in a selection window too (owner 2026-12-19).
+.be-list__find > .be-list__find-icon {
     position:  absolute;
     width:     1px;
     height:    1px;

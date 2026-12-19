@@ -151,6 +151,7 @@ Shared building blocks (`Z77\Shared` partials) — use them, never hand-write th
 | `partials/upload` | The upload component, written out of an `UploadPolicy` in three shapes: `cell` (one button for the action cell), `drop` (zone in the work area), `field` (one file inside a form). Each file goes on its own request with its own progress and outcome; `UploadPolicy::$before` opens a preparation window before the file dialog. The server check is the policy's | [`fetch.md`](../topics/fetch.md) (UPLOAD-001) |
 | `partials/treePicker` | A long tree as a field with the chosen path, a search over all levels and one level at a time. As a list FILTER (toolbar) every node is a link; with `name` it is a FORM FIELD whose choice writes the id into the partial's `<select>` (the control without JS, posted as before; `emptyValue` / `required` / `selectId` / `invalid` for a «none» of its own, a mandatory field, the form's `<label for>` and the error). Nodes with `pick: false` only group | [`navigation.md`](../topics/navigation.md) (NAV-REF-PICK-001), `packages/kernel/shared/res/view/templates/partials/treePicker.tpl.php` |
 | `partials/listFilter` | A filter of a standard list in the toolbar: one single select over a list EXTRA, its options as links (`ListState::query()`), drawn as the tree picker with a flat list; the extra's default is the value at rest. Up to three side by side (table rule 6) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listFilter.tpl.php` |
+| `partials/listPicker` | A selection window «… wählen»: a whole standard list with the ONE icon «Übernehmen» per row — the caller hands the page read by `ListPicker::read()`, the list's definition and the cells; optional «+ Neu …», a toolbar filter, the quick search | [`listing.md`](../topics/listing.md) «The picker», `packages/kernel/shared/res/view/templates/partials/listPicker.tpl.php` |
 | `partials/listColumns` | The column chooser «Spalten» of a standard list (table rule 7): a quiet button at the left of the list's header before «Zurücksetzen», a pop-up with one checkbox per titled column (fixed ones ticked and disabled), «Übernehmen» a plain POST to the shared endpoint; the controller renders with `ColumnChoice::apply()`, the rows wrap each choosable cell in `$definition->shows()` | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listColumns.tpl.php` |
 | `partials/listStep` | The open STEP at the top of a list's card: status sign, bold title, one line, «→», the whole box a link to where the waiting work is done; the controller hands title, text, href and the weight (`Severity`, the owning module's decision — the same as its dashboard entry) | [`listing.md`](../topics/listing.md), `packages/kernel/shared/res/view/templates/partials/listStep.tpl.php` |
 | `partials/uploadField` | ONE file that travels WITH its form — no request of its own. `[data-upload-inline]` shows the chosen name with «entfernen», takes a dropped file. Never a bare `<input type="file">` in a backend window; the server check stays the policy's | [`fetch.md`](../topics/fetch.md), `packages/kernel/shared/res/view/templates/partials/uploadField.tpl.php` |
@@ -251,12 +252,15 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
 - **Every table is a standard list** — `Z77\Shared\Listing`: columns declared once
   (`{X}Listing::definition()`), sort and search per column in the database, 50 per
   page, a fetch region. Write only the rows. → [listing.md](../topics/listing.md)
-- **A picker** (owner 2026-12-08; reference: the customer picker, debtor.md «The customer
-  picker») is a standard list in a window. The leading cell holds ONE icon «Übernehmen»; the name
-  is a second trigger of the same choice (the one cell that is not a `<label for>` of its column
-  search); the other cells stay labels of their column search. Its action row holds at most
-  «+ Neu …»; the × closes. Named exception: the article picker keeps its ONE search field (quick
-  keyboard entry) but gets the icon and the name click (article.md `## pending`).
+- **A picker** (a selection window, «… wählen») is a standard list in a window, written with the
+  shared `partials/listPicker` ([listing.md](../topics/listing.md) «The picker»). **A click into the
+  list ALWAYS opens the search of that column — the name too; an entry is taken ONLY with the ONE
+  icon «Übernehmen» in the leading cell** (owner 2026-12-19: «simpler, and understandable when it is
+  the same everywhere»; until then the name was a second trigger and kept a magnifier). Title,
+  count, «Zurücksetzen», column search, sort and pages as in every list. Its action row holds at
+  most «+ Neu …»; the × closes. Named exception to «no separate search field» (4): the article
+  picker keeps its quick search in the toolbar for the keyboard (typing, ↑/↓, Enter) — beside the
+  column searches, never instead of them.
 - The row action of the table rule (5c) is the **state icon** that opens the row as a **window**
   (ADR-047) — or the row's modal dialog where the area's topic doc says so (the contact, owner
   2026-12-08: closing returns to the exact place, a save refills only the row) — when it is the
@@ -290,8 +294,7 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   no ↕. The arrow ↑ / ↓ stands at the column the list is sorted by — every list has a default sort,
   so it shows from the start. The search opens by a click on a cell of the column; an active search
   shows its value after the title (a filter is never hidden), and a click on the value opens it
-  again. Only a column whose cells do something else on a click (the customer picker's «Name») keeps
-  a magnifier in its head.
+  again. No exception: a cell of a searching column does nothing else on a click (owner 2026-12-19).
 - **One title per fact** (owner 2026-12-15, LIST-TITLE-001): the same fact has the same column title
   in every list — the customer number «Kd-Nr.», the invoice number «Re-Nr.» (a supplier's too), the
   customer «Kunde» (never «Name» or «Debitor»; a list of contacts, and the window «Kunde wählen»,

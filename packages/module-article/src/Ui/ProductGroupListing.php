@@ -16,8 +16,8 @@ use Z77\Module\Article\Services\ProductGroupTree,
  * is a standard list's state ({@see ListDefinition}):
  *
  *   - the head «Aktiv» · (⋮) · «Name» · «Vorgabe» · «Artikel»; «Name» searches
- *     through the column-search popup of the standard list (`partials/listFindPop`, opened by its
- *     magnifier or by a click on a group's name);
+ *     through the column-search popup of the standard list (`partials/listFindPop`, opened by a
+ *     click on a group's name);
  *   - the extra `active` — the filter «Aktive ▾» (table rule 6: it starts on «Aktive»).
  *
  * The matching is the shared {@see TreeSearch}: «Name» by word parts, case-insensitive — a hit shows

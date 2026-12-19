@@ -6,7 +6,7 @@
  *     date — or, red, the receipts that cannot be posted as they are (incomplete, no fiscal year, a
  *     closed period), each a link to its window; then a STANDARD LIST (listing.md) of the captured
  *     receipts — the state icon opens the receipt WINDOW (ADR-047), the photo is a thumbnail, every
- *     searchable cell a `<label for>` of its magnifier; under the list the totals per VAT code
+ *     searchable cell a `<label for>` of its column search; under the list the totals per VAT code
  *     (`preview()` — what the posting books; «fehlt» = the blocked receipts);
  *   - «Verbuchte Journale»: the posting protocols, newest first.
  *

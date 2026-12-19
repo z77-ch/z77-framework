@@ -32,7 +32,7 @@ $vat = $liableToVat ?? true;
 
 <section data-help-field="contact">
 <h3>Kunde</h3>
-<p><strong>Kunde wählen …</strong> öffnet die Suche: nach Name, Ort, Kundennummer oder E-Mail suchen, dann den <strong>Namen</strong> anklicken oder das Häkchen <strong>Übernehmen</strong> vorne in der Zeile. Die Lieferadressen des gewählten Kunden stehen danach gleich zur Auswahl. Wer nicht gefunden wird, lässt sich dort mit <strong>+ Neuer Kontakt</strong> erfassen.</p>
+<p><strong>Kunde wählen …</strong> öffnet die Suche: Ein Klick in eine Spalte der Liste sucht darin (Name, Ort, Kundennummer oder E-Mail), das Häkchen <strong>Übernehmen</strong> ganz links nimmt den Kunden. Die Lieferadressen des gewählten Kunden stehen danach gleich zur Auswahl. Wer nicht gefunden wird, lässt sich dort mit <strong>+ Neuer Kontakt</strong> erfassen.</p>
 <p>Gefunden werden die aktiven Debitoren und die aktiven <strong>Kontakte ohne Debitorenprofil</strong> («neu»). Ein solcher Kontakt wird erst Kunde, wenn er <strong>Debitor</strong> ist: die Wahl fragt zuerst <strong>Debitor anlegen</strong> — mit Preisen netto oder brutto und den Zahlungskonditionen; die Kundennummer wird dabei vergeben. Wer das Fenster mit dem × schliesst, wählt keinen Kunden. So entsteht kein Auftrag mit dem falschen Preismodus, der nach dem Buchen gutgeschrieben und neu erstellt werden müsste. Ebenso fragt <strong>+ Neuer Kontakt</strong> nach dem Speichern des Kontakts nach dem Debitor.</p>
 <?php if ($vat): ?>
 <p>Mit dem Kunden übernimmt der Auftrag dessen <strong>Preise</strong> (netto oder brutto, siehe dort).</p>
@@ -114,7 +114,7 @@ $vat = $liableToVat ?? true;
 
 <section data-help-field="article">
 <h3>Artikel</h3>
-<p>Die Artikelnummer — eintippen, wenn bekannt, sonst mit der Lupe suchen und wählen. Sobald ein Artikel gewählt ist, füllt die Zeile <strong>Text, Einheit und Preis</strong> (der Preis am Auftragsdatum) — überschreiben lässt sich alles; ein anderer Artikel füllt sie neu. <?= $vat ? 'Der <strong>MWST-Satz</strong> steht in der Spalte MWST, das Ertragskonto zeigt der Auftrag nicht: beides kommt immer vom Artikel' : 'Das Ertragskonto zeigt der Auftrag nicht: es kommt immer vom Artikel' ?> (ein anderes Konto ist ein anderer Artikel). Was leer bleibt, übernimmt das Speichern vom Artikel.</p>
+<p>Die Artikelnummer — eintippen, wenn bekannt, sonst mit der Lupe suchen und wählen: Oben im Suchfenster eintippen, dann Enter, oder in der Zeile das Häkchen <strong>Übernehmen</strong> ganz links. Sobald ein Artikel gewählt ist, füllt die Zeile <strong>Text, Einheit und Preis</strong> (der Preis am Auftragsdatum) — überschreiben lässt sich alles; ein anderer Artikel füllt sie neu. <?= $vat ? 'Der <strong>MWST-Satz</strong> steht in der Spalte MWST, das Ertragskonto zeigt der Auftrag nicht: beides kommt immer vom Artikel' : 'Das Ertragskonto zeigt der Auftrag nicht: es kommt immer vom Artikel' ?> (ein anderes Konto ist ein anderer Artikel). Was leer bleibt, übernimmt das Speichern vom Artikel.</p>
 </section>
 
 <section data-help-field="code">

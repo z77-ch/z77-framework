@@ -9,11 +9,14 @@ use Z77\Core\DI,
     Z77\Module\Article\Entities\Product,
     Z77\Module\Article\Entities\ProductGroup,
     Z77\Module\Article\Entities\Variant,
+    Z77\Module\Article\Repositories\ArticleSearch,
     Z77\Module\Article\Repositories\ProductGroupRepository,
     Z77\Module\Article\Repositories\ProductRepository,
     Z77\Module\Article\Repositories\VariantRepository,
     Z77\Shared\Attributes\Csrf,
-    Z77\Shared\Listing\ListDefinition
+    Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListPicker,
+    Z77\Shared\Listing\ListState
 ;
 
 /**
@@ -23,9 +26,9 @@ use Z77\Core\DI,
  * source says what a row costs and what a choice does.
  *
  *   - GET  — the picker: a WINDOW over the editor (fetched; mask `article-pick`), else a page.
- *            The toolbar (group, search) and the list are ONE fetch region inside the window:
- *            a search or a group reloads only it, every link and form carrying `_origin`,
- *            `target` and the source's context;
+ *            It is the shared selection window (`partials/listPicker`, listing.md «The picker»):
+ *            the toolbar (group, quick search) and the list are ONE fetch region, every link and
+ *            form carrying `_origin`, `target` and the source's context;
  *   - POST `article=<number>` — the choice, judged again ({@see ArticlePicker::isChoosable()}).
  *            Fetched: opened for a field, `close-modal` (this window) and the source's commands
  *            for the editor ({@see articlePickedCommands()} — an order: the row's number + its
@@ -53,7 +56,8 @@ trait ArticlePickerTrait
 
     /**
      * The «Preis» column: its head (e.g. «Preis netto») and the price of each shown variant as
-     * text ('' = none on that day), from the source's own price rule.
+     * text ('' = none on that day), from the source's own price rule. Asked first with NO variant,
+     * for the head alone (the columns stand before the rows are read).
      *
      * @param list<Variant>         $variants
      * @param array<string, string> $context  the context keys' values (plain, not yet judged)
@@ -102,7 +106,7 @@ trait ArticlePickerTrait
                 // Without the script the editor cannot be filled from here: the number is shown to type.
                 $this->messageService->pushFlashAfterRedirect('success', 'Artikel ' . $variant->getNumber() . ' — «' . $variant->displayName() . '»: die Nummer in der Zeile eintragen.');
 
-                return $this->redirect(ArticlePicker::url($pickUrl, ['q' => $variant->getNumber()]), 303);
+                return $this->redirect(ArticlePicker::url($pickUrl, [ListPicker::QUICK => $variant->getNumber()]), 303);
             }
             // Opened for a field: this window closes first, then the editor fills that field. Opened
             // from «+ Artikel» (no target, owner 2026-10-20): the window STAYS — every pick adds a
@@ -126,40 +130,37 @@ trait ArticlePickerTrait
         $variants = $this->em()->getRepository(Variant::class);
 
         $tree    = $groups->tree();
-        $query   = ArticlePicker::query($request->getGetParameter('q'));
-        $group   = ArticlePicker::group($request->getGetParameter('group'), $tree);
         $target  = ArticlePicker::target($request->getGetParameter('target'));
         $context = [];
         foreach ($this->articlePickContextKeys() as $key) {
             $context[$key] = ArticlePicker::contextValue($request->getGetParameter($key));
         }
-        $search    = ArticlePicker::search($query, $group, $tree, $this->articlePickStockOnly());
-        $total     = $products->countSearch($search);
-        $found     = $total === 0 ? [] : $products->search($search, 0, ArticlePicker::LIMIT);
-        $byProduct = $variants->defaultsFor($found);
-        $rows      = [];
-        foreach ($found as $product) {
-            $variant = $byProduct[(int) $product->getId()] ?? null;
-            if ($variant !== null) {
-                $rows[] = $variant;
-            }
-        }
-        $price = $this->articlePickPrices($rows, $context);
+        $stockOnly  = $this->articlePickStockOnly();
+        $definition = ArticlePicker::definition($tree->ids(), $this->articlePickPrices([], $context)['label']);
+        $picker     = ListPicker::read(
+            $definition,
+            $request,
+            static fn(ListState $state, string $text): ArticleSearch => ArticlePicker::search($state, $text, $tree, $stockOnly),
+            $products->countSearch(...),
+            static function (ArticleSearch $search, int $offset, int $limit) use ($products, $variants): array {
+                $found     = $products->search($search, $offset, $limit);
+                $byProduct = $variants->defaultsFor($found);
+
+                return array_values(array_filter(array_map(static fn(Product $p): ?Variant => $byProduct[(int) $p->getId()] ?? null, $found)));
+            },
+            quick: true,
+        );
 
         $response = $this->html([
             'window'     => $fetch,
             'tree'       => $tree,
-            'query'      => $query,
-            'group'      => $group,
-            'rows'       => $rows,
-            'total'      => $total,
-            'prices'     => $price['prices'],
-            'priceLabel' => $price['label'],
+            'group'      => ArticleListing::groupOf($picker->state),
+            'definition' => $definition,
+            'picker'     => $picker,
+            'prices'     => $this->articlePickPrices($picker->rows, $context)['prices'],
             'pickUrl'    => $pickUrl,
             // What every link and form carries: the editor window, the field, the source's context.
             'keep'       => array_filter(['_origin' => $origin === WindowOrigin::PAGE ? '' : $origin, 'target' => $target] + $context, static fn($v) => $v !== ''),
-            'origin'     => $origin,
-            'target'     => $target,
         ]);
         $this->layoutManager->removeSection('main');
         $this->layoutManager->addPartials('pick', 'Backend/ArticlePicker', ArticlePicker::NS);

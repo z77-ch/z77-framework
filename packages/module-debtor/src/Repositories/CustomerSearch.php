@@ -4,7 +4,7 @@ namespace Z77\Module\Debtor\Repositories;
 
 /**
  * What the customer picker searches for (owner 2026-10-15: «bei x tausend Kontakten — die Suche
- * serverseitig, wie im Journal»): one value per column magnifier, each optional, all combined
+ * serverseitig, wie im Journal»): one value per column search, each optional, all combined
  * (AND). Built by {@see \Z77\Module\Debtor\Ui\CustomerPicker::search()}; read by
  * {@see DebtorProfileRepository::searchCustomers()}. The values are already parsed — the
  * repository binds them and never interprets input.
@@ -12,7 +12,7 @@ namespace Z77\Module\Debtor\Repositories;
 final class CustomerSearch
 {
     /** Columns the picker can sort by — the key is the URL value, the order the repository's. */
-    public const SORTS = ['name', 'number'];
+    public const SORTS = ['name', 'city', 'number', 'email'];
 
     /**
      * @param string|null $name     contained in the company, the last or the first name (either order)
