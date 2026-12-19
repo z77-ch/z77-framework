@@ -24,6 +24,10 @@
  *   - (F, database — stage 2) the read model: `StockFigures` (on hand, reserved, available, at a
  *     moment) and the queries of Lager › Bestand / Bewegungen — only articles that «führen Bestand»
  *     are shown (Q3), filters, sorts and counts agree with the journal;
+ *   - (U, database — stage 3) manual movements through `StockBook`: every kind with its sign, the
+ *     document and its movements in one unit of work, what is refused (nothing written), the
+ *     counter document (once — the unique key holds against a second user too), an article with
+ *     only a manual movement is not deletable;
  *   - (V, database — stage 2) the measurement of plan §4.3: a journal of 500 000 rows; the list
  *     page of 50, the sort by stock, the dated list and the movement page — each timed and held
  *     against a limit (the result is recorded in article.md «stock journal»).
@@ -139,6 +143,12 @@ $costSql  = is_file($costFile) ? (string) file_get_contents($costFile) : '';
 check('O3 stage 2: the cost price migration is SCHEMA only and adds `article_variant.cost_price` NUMERIC(15, 2), nullable (plan §4.4); down drops it',
     $costSql !== '' && preg_match('/addSql\(\s*\'\s*(INSERT|UPDATE|DELETE)\b/i', $costSql) === 0
     && str_contains($costSql, "ALTER TABLE article_variant ADD cost_price NUMERIC(15, 2) DEFAULT NULL") && str_contains($costSql, "ALTER TABLE article_variant DROP cost_price"));
+
+$docFile = $root . '/packages/module-article/res/migrations/Version20261219110000.php';
+$docSql  = is_file($docFile) ? (string) file_get_contents($docFile) : '';
+check('O4 stage 3: the `stock_document` migration is SCHEMA only and expand only (a new table, no existing one altered); kind, note VARCHAR(255) NOT NULL, actor, created_at, the document it reverses by a unique key',
+    $docSql !== '' && preg_match('/addSql\(\s*\'\s*(INSERT|UPDATE|DELETE)\b/i', $docSql) === 0 && preg_match('/ALTER TABLE (?!stock_document )/', $docSql) === 0
+    && str_contains($docSql, 'CREATE TABLE stock_document (') && str_contains($docSql, 'note VARCHAR(255) NOT NULL') && str_contains($docSql, 'UNIQUE INDEX uniq_stock_document_reverses (reverses_id)'));
 
 // ── J. database ──────────────────────────────────────────────────────────
 
@@ -414,6 +424,191 @@ check('F7 the movement filters: a source type, a kind (no receipt yet), the peri
     && array_map(static fn($r) => $r->sourceRef, $fMoves(['period' => ['2026-01-10', '2026-01-10']])) === ['301']
     && $fMoves(['period' => ['2026-01-11', '2026-01-11']]) === []
     && array_unique(array_map(static fn($r) => $r->number, $fMoves(['number' => 'G-']))) === ['G-1']);
+
+// ── U. manual movements (stage 3) ────────────────────────────────────────
+
+echo "U. Manual movements — StockBook, the stock document, its counter document (stage 3)\n";
+$uBook    = new \Z77\Module\Article\Stock\StockBook($em);
+$uDraft   = static fn(string $kind, array $lines, string $note = 'Testnotiz') => new \Z77\Module\Article\Stock\StockDocumentDraft($kind, $note, 'harness',
+    array_map(static fn(array $l) => new \Z77\Module\Article\Stock\StockDocumentLine($l[0], $l[1]), $lines));
+$uInvalid = \Z77\Module\Article\Stock\InvalidStockDocumentException::class;
+$uOnHand  = static fn(int $variant): int => $fFigures->ofVariant($variant)->onHand;
+$uStart   = [$uOnHand($v1), $uOnHand($fV3)];
+$uDoc     = $uBook->record($uDraft('receipt', [[$v1, 24000], [$fV3, 750]], '  Lieferung, LS 8812 '));
+$uRowsOf  = static fn(?int $id): array => $db->fetchAllAssociative("SELECT * FROM stock_movement WHERE source_type = 'stock-document' AND source_ref = ? ORDER BY id", [(string) $id]);
+$uRows    = $uRowsOf($uDoc->getId());
+$uHead    = $db->fetchAssociative('SELECT * FROM stock_document WHERE id = ?', [$uDoc->getId()]);
+check('U1 a goods receipt: one document (note trimmed, actor) and one movement per line, numbered; kind and note of the document, no reservation, booked = effective = the document\'s moment; the stock rises by it',
+    $count('stock_document') === 1 && $uHead['kind'] === 'receipt' && $uHead['note'] === 'Lieferung, LS 8812' && $uHead['actor'] === 'harness' && $uHead['reverses_id'] === null
+    && array_map(static fn($m) => [$m['line_ref'], (int) $m['variant_id'], $m['quantity_delta'], $m['reserved_delta'], $m['kind'], $m['reason'], $m['trigger_text'], $m['place_code']], $uRows)
+        === [['1', $v1, '24.000', '0.000', 'receipt', 'Lieferung, LS 8812', 'record', 'main'], ['2', $fV3, '0.750', '0.000', 'receipt', 'Lieferung, LS 8812', 'record', 'main']]
+    && $uRows[0]['booked_at'] === $uHead['created_at'] && $uRows[0]['effective_at'] === $uHead['created_at'] && [$uOnHand($v1), $uOnHand($fV3)] === [$uStart[0] + 24000, $uStart[1] + 750], json_encode($uRows));
+$uBefore = $uOnHand($v1);
+$uBook->record($uDraft('correction', [[$v1, -1000], [$v1, 3000]]));
+$uBook->record($uDraft('shrinkage', [[$v1, -750]]));
+$uBook->record($uDraft('breakage', [[$v1, -2000]]));
+$uBook->record($uDraft('opening', [[$v1, 5000]]));
+$uBook->record($uDraft('opening', [[$v1, -1500]], 'Übernahmedifferenz'));
+$uBook->record($uDraft('receipt', [[$v2, 1000]]));
+check('U2 every kind: a correction either way, shrinkage and breakage out, an opening balance in — and out for an import\'s takeover difference (Q8, no kind of its own); an article without «führt Bestand» is booked too (the flag decides what is shown)',
+    $uOnHand($v1) === $uBefore + 2000 - 750 - 2000 + 5000 - 1500 && $uOnHand($v2) === 1000 && $count('stock_document') === 7);
+$uMoves   = $count('stock_movement');
+$uRefused = [];
+foreach ([
+    'kind'     => $uDraft('stocktake', [[$v1, 1000]]),
+    'note'     => $uDraft('receipt', [[$v1, 1000]], '   '),
+    'long'     => $uDraft('receipt', [[$v1, 1000]], str_repeat('x', 256)),
+    'none'     => $uDraft('receipt', []),
+    'zero'     => $uDraft('correction', [[$v1, 1000], [$v1, 0]]),
+    'sign in'  => $uDraft('receipt', [[$v1, -1000]]),
+    'sign out' => $uDraft('breakage', [[$v1, 1000]]),
+    'variant'  => $uDraft('receipt', [[$v1, 1000], [999999, 1000]]),
+    'size'     => $uDraft('receipt', [[$v1, 1_000_000_000_000]]),
+] as $what => $draft) {
+    $e = caught(static fn() => $uBook->record($draft), $uInvalid);
+    $uRefused[$what] = $e === null ? null : [array_keys($e->errors), array_keys($e->lineErrors)];
+}
+check('U3 refused, nothing written: no manual kind, no note, a note too long, no line, quantity 0, a sign against the kind, an unknown article, a quantity beyond the column — each error at its place',
+    $uRefused === ['kind' => [['kind'], []], 'note' => [['note'], []], 'long' => [['note'], []], 'none' => [['lines'], []], 'zero' => [[], [1]], 'sign in' => [[], [0]], 'sign out' => [[], [0]], 'variant' => [[], [1]], 'size' => [[], [0]]]
+    && $count('stock_document') === 7 && $count('stock_movement') === $uMoves, json_encode($uRefused));
+$uE = caught(fn() => $tx->run(function () use ($uBook, $uDraft, $v1) {
+    $uBook->record($uDraft('receipt', [[$v1, 1000]]));
+    throw new \RuntimeException('the import fails later');
+}), \RuntimeException::class);
+check('U4 record() JOINS the caller\'s unit of work (a project\'s import): a later failure leaves neither document nor movement',
+    $uE?->getMessage() === 'the import fails later' && $count('stock_document') === 7 && $count('stock_movement') === $uMoves);
+$uNow     = [$uOnHand($v1), $uOnHand($fV3)];
+$uCounter = $uBook->reverse((int) $uDoc->getId(), ' falsche Lieferung ', 'harness');
+check('U5 the counter document: a NEW document of kind `correction`, note «Storno Lagerbeleg n: <reason>», every line with the opposite sign; the first document and its movements unchanged; the stock as before the receipt',
+    $uCounter->getKind() === 'correction' && $uCounter->getNote() === 'Storno Lagerbeleg ' . $uDoc->getId() . ': falsche Lieferung' && $uCounter->getReverses()?->getId() === $uDoc->getId()
+    && array_map(static fn($m) => $m['quantity_delta'], $uRowsOf($uCounter->getId())) === ['-24.000', '-0.750'] && $uRowsOf($uCounter->getId())[0]['trigger_text'] === 'reverse'
+    && $db->fetchAssociative('SELECT * FROM stock_document WHERE id = ?', [$uDoc->getId()]) === $uHead && $uRowsOf($uDoc->getId()) === $uRows
+    && [$uOnHand($v1), $uOnHand($fV3)] === [$uNow[0] - 24000, $uNow[1] - 750]);
+$uMoves = $count('stock_movement');
+check('U6 reversed ONCE: a second «Stornieren» is refused and writes nothing; so are no reason, a reason too long for the note, and a document that does not exist',
+    caught(static fn() => $uBook->reverse((int) $uDoc->getId(), 'nochmals', 'harness'), \Z77\Module\Article\Stock\StockDocumentReversedException::class) !== null
+    && caught(static fn() => $uBook->reverse((int) $uCounter->getId(), ' ', 'harness'), $uInvalid) !== null
+    && caught(static fn() => $uBook->reverse((int) $uCounter->getId(), str_repeat('x', 250), 'harness'), $uInvalid) !== null
+    && caught(static fn() => $uBook->reverse(999999, 'x', 'harness'), \OutOfBoundsException::class) !== null
+    && $count('stock_document') === 8 && $count('stock_movement') === $uMoves);
+check('U7 two users at the same moment: the unique key refuses a second counter document in the DATABASE; a counter document can itself be reversed',
+    caught(static fn() => $db->executeStatement("INSERT INTO stock_document (kind, note, actor, created_at, reverses_id) VALUES ('correction', 'x', 'x', NOW(), ?)", [$uDoc->getId()]), \Doctrine\DBAL\Exception\UniqueConstraintViolationException::class) !== null
+    && $uBook->reverse((int) $uCounter->getId(), 'Storno war falsch', 'harness')->getReverses()?->getId() === $uCounter->getId() && [$uOnHand($v1), $uOnHand($fV3)] === $uNow);
+$uOnly  = $articles->create($jDraft('S-9', 'Nur ein Wareneingang', false));
+$uOnlyV = (int) $variants->defaultOf($uOnly)->getId();
+$uBook->record($uDraft('receipt', [[$uOnlyV, 1000]]));
+check('U8 an article whose ONLY movement is a manual one is not deletable (the foreign key — «deaktivieren»)',
+    caught(fn() => $articles->delete((int) $uOnly->getId(), $uOnly->getVersion()), \Z77\Module\Article\Services\ArticleInUseException::class) !== null && $uOnHand($uOnlyV) === 1000);
+check('U9 Bewegungen finds them: the filters «Wareneingang» and «Korrektur»; the document\'s number is the movement\'s reference; a source filter finds none of them',
+    array_unique(array_map(static fn($r) => $r->sourceType, $fMoves(['kind' => 'receipt']))) === ['stock-document'] && count($fMoves(['kind' => 'receipt'])) === 2
+    && count($fMoves(['kind' => 'correction'])) === 6 && $fMoves(['kind' => 'receipt'])[0]->sourceRef === (string) $uDoc->getId() && count($fMoves(['sourceType' => 'order'])) === $fShown);
+[$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Article\\Migrations']);
+check('U10 diff after the manual movements still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'), trim($out));
+
+// The real actions (Ui\StockDocumentControllerTrait) in a host double: what the window sends and gets back.
+$GLOBALS['z77USession'] = [];
+\Z77\Core\DI::getInstance()
+    ->set('Request', fn() => new class {
+        public function getGetParameter(string $p): mixed { return $_GET[$p] ?? null; }
+        public function isPost(): bool { return $GLOBALS['z77UPost']; }
+        public function getPostParameters(): array { return $_POST; }
+        public function getMode(): \Z77\Core\Http\RequestMode { return $GLOBALS['z77UFetch'] ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
+    }, true)
+    ->set('AuthService', fn() => new class {
+        public function getCurrentUser(): object { return new class { public function getUserName(): string { return 's.tester'; } }; }
+    }, true)
+    ->set('CsrfService', fn() => new class {
+        public function generateEntityToken(string $context, int|string $id): string { return $context . '-' . $id; }
+        public function validateEntityToken(string $token, string $context, int|string $id): bool { return $token === $context . '-' . $id; }
+    }, true)
+    ->set('SessionManager', fn() => new class {
+        public function get(string $k, mixed $default = null): mixed { return $GLOBALS['z77USession'][$k] ?? $default; }
+        public function set(string $k, mixed $v): void { $GLOBALS['z77USession'][$k] = $v; }
+    }, true);
+$uHostOf = static fn() => new class($em) {
+    use \Z77\Module\Article\Ui\StockDocumentControllerTrait { addAction as public; lineAction as public; viewAction as public; reverseAction as public; articlePickAction as public; }
+    public array $context = [];
+    public array $templates = [];
+    public array $flashes = [];
+    public ?string $redirectedTo = null;
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public function __construct(private UnifiedEntityManager $em)
+    {
+        $host = $this;
+        $this->layoutManager  = new class($host) {
+            public function __construct(private object $host) {}
+            public function removeSection(string $s): void {}
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->host->templates[] = $path . '/' . $name; }
+        };
+        $this->messageService = new class($host) {
+            public function __construct(private object $host) {}
+            public function pushFlash(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+        };
+        $this->help = new class { public function attach(mixed ...$a): void {} };
+    }
+    protected function em(): UnifiedEntityManager { return $this->em; }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->flashes[] = ['error', $text]; return $this->fetch()->setStatus('error'); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+};
+/** One request: the action's answer, the host, its commands (name → params) and its data. */
+$uCall = static function (string $action, array $get, ?array $post = null, bool $fetch = true) use ($uHostOf): array {
+    $_GET = $get;
+    $_POST = $post ?? [];
+    $GLOBALS['z77UPost']  = $post !== null;
+    $GLOBALS['z77UFetch'] = $fetch;
+    $host   = $uHostOf();
+    $answer = $host->{$action . 'Action'}();
+    $read   = static fn(string $p) => $answer instanceof \Z77\Core\Http\Response\FetchResponse ? (new \ReflectionProperty($answer, $p))->getValue($answer) : null;
+
+    return [$host, $read('commands') ?? [], $read('data')];
+};
+$uNames = static fn(array $commands): array => array_map(static fn(array $c): string => (string) ($c['action'] ?? ''), $commands);
+
+$uDocs = $count('stock_document');
+[$uGet]  = $uCall('add', ['kind' => 'receipt', 'article' => 'W-1', '_origin' => 'region:stock-list']);
+$uPost   = ['op' => 'save', 'note' => 'LS 9001', 'form_key' => $uGet->context['formKey'], '_origin' => 'region:stock-list', 'rows' => ['0' => ['article' => 'W-1', 'quantity' => '6'], 'n1' => ['article' => 'G-1', 'quantity' => '0.25']]];
+$uBefore = $uOnHand($v1);
+[$uSave, $uCmds] = $uCall('add', ['kind' => 'receipt'], $uPost);
+$uLast   = (int) $db->fetchOne('SELECT MAX(id) FROM stock_document');
+check('U11 the window through its real action: GET with the ⋮ article shows its row, stock and identity; a save books both rows (a scripted row key too) as the logged-in user, closes the window, reloads the list it came from and says the number',
+    $uGet->templates === ['Backend/StockDocumentController/edit'] && $uGet->context['form']->rows() === [['article' => 'W-1', 'quantity' => '']] && $uGet->context['onHand'] === ['W-1' => $uBefore] && $uGet->context['preset']?->getNumber() === 'W-1'
+    && $uNames($uCmds) === ['close-window', 'refresh-region'] && $uSave->flashes === [['success', "Lagerbeleg {$uLast} gebucht — Wareneingang"]]
+    && $uOnHand($v1) === $uBefore + 6000 && count($uRowsOf($uLast)) === 2 && $uRowsOf($uLast)[0]['actor'] === 's.tester', json_encode([$uSave->flashes, $uNames($uCmds)]));
+[$uTwice, $uCmds] = $uCall('add', ['kind' => 'receipt'], $uPost);
+check('U12 the SAME form sent a second time books nothing («schon gebucht»); as a page a booking redirects to Bewegungen; an unknown kind is refused',
+    $uTwice->flashes === [['error', 'Diese Lagerbewegung ist schon gebucht — nichts wurde nochmals gebucht.']] && $uCmds === [] && $count('stock_document') === $uDocs + 1 && $uOnHand($v1) === $uBefore + 6000
+    && $uCall('add', ['kind' => 'breakage'], ['note' => 'x', 'form_key' => 'fedcba9876543210', 'rows' => [['article' => 'W-1', 'quantity' => '6']]], false)[0]->redirectedTo === '/backend/order/stock-movement/list'
+    && $uOnHand($v1) === $uBefore && $uCall('add', ['kind' => 'stocktake'])[0]->flashes === [['error', 'Diese Art von Lagerbewegung gibt es nicht.']]);
+[$uBad]  = $uCall('add', ['kind' => 'receipt'], ['op' => 'save', 'note' => '', 'form_key' => 'aaaaaaaaaaaaaaaa', 'rows' => [['article' => 'S-1', 'quantity' => '1']]]);
+$uFill   = static fn(string $number): array => $uCall('line', ['value' => $number]);
+check('U13 a refusal re-renders the window with the errors and the SAME form key; the window takes no article without «führt Bestand»; a row\'s article fills name, unit and stock, an unknown one EMPTIES them and says so',
+    $uBad->templates === ['Backend/StockDocumentController/edit'] && $uBad->context['formKey'] === 'aaaaaaaaaaaaaaaa' && $uBad->context['form']->rowError(0, 'article') === 'Artikel S-1 führt keinen Bestand.' && $uBad->context['form']->error('note') !== ''
+    && $uFill('W-1')[2] === ['fill' => ['name' => 'Wein', 'unit' => 'Stk', 'on_hand' => \Z77\Module\Article\Stock\QuantityFormat::of($uBefore)]]
+    && $uFill('W-99')[2] === ['fill' => ['name' => '', 'unit' => '', 'on_hand' => '']] && $uFill('W-99')[0]->flashes === [['error', 'Artikel W-99 gibt es nicht.']] && $uFill('')[0]->flashes === []);
+[$uPick] = $uCall('articlePick', ['q' => '']);
+[, $uPickCmds]   = $uCall('articlePick', [], ['article' => 'W-1', 'target' => 'stock-row-0-article', '_origin' => 'window:3']);
+[, $uPickNew]    = $uCall('articlePick', [], ['article' => 'W-1', 'target' => '', '_origin' => 'window:3']);
+[$uPickNo]       = $uCall('articlePick', [], ['article' => 'S-1', 'target' => '', '_origin' => 'window:3']);
+check('U14 the picker in the stock window: only articles that «führen Bestand», the column «Bestand» instead of a price; a pick fills the row and moves to its quantity, «+ Artikel» adds a row; a service posted by hand is refused',
+    array_map(static fn($v) => $v->getNumber(), $uPick->context['rows']) === ['G-1', 'W-1'] && $uPick->context['priceLabel'] === 'Bestand' && $uPick->context['prices'][$v1] === \Z77\Module\Article\Stock\QuantityFormat::of($uBefore)
+    && $uNames($uPickCmds) === ['close-modal', 'set-value', 'focus'] && $uNames($uPickNew) === ['add-row'] && $uPickNo->flashes === [['error', 'Artikel S-1 führt keinen Bestand.']], json_encode([$uNames($uPickCmds), $uPickNo->flashes]));
+[$uView] = $uCall('view', ['id' => (string) $uLast]);
+[$uAsk]  = $uCall('reverse', ['id' => (string) $uLast]);
+$uToken  = ['entity_csrf' => $uAsk->context['entityCsrf'], '_origin' => 'region:stock-movement-list'];
+[$uEmpty]          = $uCall('reverse', ['id' => (string) $uLast], ['reason' => ''] + $uToken);
+[$uForged]         = $uCall('reverse', ['id' => (string) $uLast], ['reason' => 'x', 'entity_csrf' => 'nope']);
+[$uDone, $uDoneCm] = $uCall('reverse', ['id' => (string) $uLast], ['reason' => 'doppelt'] + $uToken);
+[$uAgain]          = $uCall('reverse', ['id' => (string) $uLast], ['reason' => 'doppelt'] + $uToken);
+check('U15 the document and «Stornieren …»: the lines read, the question counts them; no reason and a forged token book nothing; a storno books the counter document, closes and reloads; a second one is refused; the document then names its counter document',
+    count($uView->context['movements']) === 2 && $uView->context['reversal'] === null && $uAsk->context['lines'] === 2 && $uEmpty->context['error'] === 'Bitte einen Grund angeben.' && $uForged->flashes[0][0] === 'error'
+    && $uNames($uDoneCm) === ['close-window', 'refresh-region'] && str_starts_with($uDone->flashes[0][1], "Lagerbeleg {$uLast} storniert — Gegenbeleg ")
+    && $uAgain->flashes === [['error', "Lagerbeleg {$uLast} ist schon storniert — nichts wurde gebucht."]] && $uCall('view', ['id' => (string) $uLast])[0]->context['reversal'] !== null
+    && $uCall('view', ['id' => '999999'])[0]->flashes === [['error', 'Lagerbeleg nicht gefunden']], json_encode([$uDone->flashes, $uAgain->flashes]));
 
 // ── V. the measurement of plan §4.3 (500 000 rows) ───────────────────────
 

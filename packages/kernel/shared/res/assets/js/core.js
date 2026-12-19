@@ -28,6 +28,7 @@
  *                                 [data-rows-post] — a box that saves its order itself (see «rows»)
  *   textarea[data-autosize]       grows with its text; ="title" shows the first line as a title (see «autosize»)
  *   [data-sum]                    a live total of the lines inside it, display only (see «line sums»)
+ *   [data-balance]                a balance after a typed change, display only (see «balance»)
  *   select[data-rate-schedule-ref] its options' rates follow a date field of the form (see «dated rates»)
  *   [data-price-mode]             its rows convert their prices when the price mode changes (see «price mode»)
  *   [data-tree-picker]            a tree filter as a field: <details> + the JSON island
@@ -3359,6 +3360,57 @@ _Z77.core.autosize = (function () {
     return { bind: bind, init: init };
 })();
 
+/* ── balance ────────────────────────────────────────────────────────────────
+ * What a typed change makes of a balance, while it is typed (first user: «Neu» in the window
+ * «Lagerbewegung», 2026-12-19). DISPLAY ONLY: the server computes and books (Rule 7); without the
+ * script the result shows after the next answer.
+ *
+ * Contract:
+ *   [data-balance="1|-1"]         the scope (a line row) and which way its change counts
+ *     [data-balance-base]         the balance now (an <output>); empty = no result
+ *     [data-balance-change]       the typed change; no number = no result
+ *     [data-balance-result]       an <output>: base + direction × change
+ *       data-balance-negative="<class>"  worn while the result is below zero
+ * Numbers read Swiss style («1'234.5», a comma as the point, «−» or «-») with at most three places,
+ * computed in whole thousandths; printed with «'», «−» and no trailing zeros.
+ */
+_Z77.core.balance = (function () {
+    function _parse(value) {
+        var v = String(value || '').replace(/['’\s]/g, '').replace('−', '-').replace(',', '.');
+        var m = /^([+-]?)(\d{0,12})(?:\.(\d{0,3}))?$/.exec(v);
+        if (!m || (!m[2] && !m[3])) return null;
+        var n = Number(m[2] || 0) * 1000 + Number(((m[3] || '') + '000').slice(0, 3));
+        return m[1] === '-' ? -n : n;
+    }
+
+    function _format(n) {
+        var abs = Math.abs(n), rest = String(abs % 1000);
+        while (rest.length < 3) rest = '0' + rest;
+        rest = rest.replace(/0+$/, '');
+        return (n < 0 ? '−' : '') + String(Math.floor(abs / 1000)).replace(/\B(?=(\d{3})+(?!\d))/g, "'") + (rest ? '.' + rest : '');
+    }
+
+    function update(scope) {
+        var base = scope.querySelector('[data-balance-base]'), change = scope.querySelector('[data-balance-change]');
+        var out = scope.querySelector('[data-balance-result]');
+        if (!base || !change || !out) return;
+        var b = _parse(base.value), c = _parse(change.value);
+        var result = b === null || c === null ? null : b + (scope.getAttribute('data-balance') === '-1' ? -c : c);
+        out.value = result === null ? '' : _format(result);
+        var negative = out.getAttribute('data-balance-negative');
+        if (negative) out.classList.toggle(negative, result !== null && result < 0);
+    }
+
+    function bind() {
+        document.addEventListener('input', function (e) {
+            var scope = e.target.closest && e.target.closest('[data-balance]');
+            if (scope) update(scope);
+        });
+    }
+
+    return { bind: bind, update: update };
+})();
+
 /* ── line sums ──────────────────────────────────────────────────────────────
  * A live total of document lines while they are typed (first user: the order's positions, owner
  * 2026-10-18). DISPLAY ONLY: the stored total is the server's (debtor's preview, D11) — this
@@ -4470,6 +4522,7 @@ document.addEventListener('DOMContentLoaded', function () {
     _Z77.core.treePicker.bind();
     _Z77.core.pickList.bind();
     _Z77.core.sums.bind();
+    _Z77.core.balance.bind();
     _Z77.core.datedRates.bind();
     _Z77.core.priceMode.bind();
     _Z77.core.windows.bind();

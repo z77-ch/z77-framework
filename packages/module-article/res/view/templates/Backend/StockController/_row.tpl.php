@@ -3,7 +3,7 @@
  * One row of Lager › Bestand (board «Lager · 1» B1): the node carries `data-entity="stock:<variant id>"`.
  *
  *   - ⋮ — the row's CONTEXT MENU (`data-menu-open` → `actions`; several row actions, table rule 5c,
- *     board answer 1): «Bewegungen», «Artikel öffnen»;
+ *     board answer 1): «Bewegungen», «Artikel öffnen», «Wareneingang …», «Korrektur …»;
  *   - Nr. and Bezeichnung are `<label for>` of their column search;
  *   - Bestand · Reserviert · Verfügbar right-aligned (numbers, LIST-ALIGN-001), a NEGATIVE figure red
  *     (`be-list__cell--negative`, owner Q2); a reservation of zero is an EMPTY cell (board);

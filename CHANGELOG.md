@@ -82,12 +82,22 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
   column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
   `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
+- **module-article — manual stock movements (P7b stage 3).** Lager › Bestand and Lager › Bewegungen have the action «+ Wareneingang»,
+  its ▾ offers Korrektur, Schwund, Bruch and Anfangsbestand; Bestand's ⋮ has «Wareneingang …» and «Korrektur …» for the row's article.
+  Each opens the window «Lagerbewegung»: a mandatory note and article rows with Bestand and the new balance while typing. «Buchen» writes
+  a numbered «Lagerbeleg»; it is never edited or deleted — «Stornieren …» in its view (the lock in Bewegungen) books a counter document,
+  once. Nothing posts, no cost price is asked, a negative balance is allowed. For a project's import: `Stock\StockBook::record()`.
+  **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219110000`, one new table `stock_document`, expand-only). A project that overrides
+  `articleConfig.inc.php` must add `Stock\Entities\StockDocument` to its `doctrineEntities`.
 
 ### Changed
 
 - **module-article — Stammdaten › Artikel shows the stock.** The column «Bestand» shows the stock on hand (negative red, «–» for an
   article without «Führt Bestand») instead of «ja / nein»; «Spalten» offers Reserviert, Verfügbar and Einstandswert. The article window
   has a new section «Lager» with «Führt Bestand» (moved out of the MWST row), «Einstandswert», the figures and a «Bewegungen» link.
+- **module-order, module-article — the help says what the stock does.** The help of the order list, the order window, the order statuses
+  and the guide «Ablauf eines Auftrags» described the stock as not available; they now say what an order reserves and books, and when it
+  asks for the «Grund der Rückbuchung».
 
 - **module-backend — System › Navigation: «Verweis» can be searched.** The field in «Neuer Eintrag» / «Neues Kind in …» / «Eintrag
   bearbeiten» shows the whole menu (Bereich › Slot › Einträge) with a search over all levels and the path of each entry; «×» or

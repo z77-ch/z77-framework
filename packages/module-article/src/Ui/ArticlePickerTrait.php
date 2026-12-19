@@ -34,7 +34,8 @@ use Z77\Core\DI,
  *            script: back to the picker page with the number to type.
  *
  * The using trait provides `articlePickBase()`, `articlePickContextKeys()`,
- * `articlePickPrices()` and `articlePickedCommands()`, plus the host's `html()`, `fetch()`,
+ * `articlePickPrices()` and `articlePickedCommands()` (and, when it takes only articles that keep
+ * stock, `articlePickStockOnly()`), plus the host's `html()`, `fetch()`,
  * `fetchError()`, `redirect()`, `em()`, `$layoutManager`, `$messageService`.
  */
 trait ArticlePickerTrait
@@ -66,6 +67,15 @@ trait ArticlePickerTrait
      */
     abstract protected function articlePickedCommands(FetchResponse $response, Variant $variant, string $origin, string $target): void;
 
+    /**
+     * Whether the source takes only articles that keep stock («führt Bestand») — the stock window
+     * does; an order takes every article.
+     */
+    protected function articlePickStockOnly(): bool
+    {
+        return false;
+    }
+
     #[Csrf]
     protected function articlePickAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
@@ -78,8 +88,9 @@ trait ArticlePickerTrait
             $post    = $request->getPostParameters();
             $number  = trim((string) ($post['article'] ?? ''));
             $variant = $number !== '' ? $this->em()->getRepository(Variant::class)->findByNumber($number) : null;
-            if (!ArticlePicker::isChoosable($variant)) {
-                $message = 'Diesen Artikel gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.';
+            $noStock = $variant !== null && $this->articlePickStockOnly() && !$variant->getProduct()->isStockRelevant();
+            if (!ArticlePicker::isChoosable($variant) || $noStock) {
+                $message = $noStock ? 'Artikel ' . $variant->getNumber() . ' führt keinen Bestand.' : 'Diesen Artikel gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.';
                 if ($fetch) {
                     return $this->fetchError($message);
                 }
@@ -122,7 +133,7 @@ trait ArticlePickerTrait
         foreach ($this->articlePickContextKeys() as $key) {
             $context[$key] = ArticlePicker::contextValue($request->getGetParameter($key));
         }
-        $search    = ArticlePicker::search($query, $group, $tree);
+        $search    = ArticlePicker::search($query, $group, $tree, $this->articlePickStockOnly());
         $total     = $products->countSearch($search);
         $found     = $total === 0 ? [] : $products->search($search, 0, ArticlePicker::LIMIT);
         $byProduct = $variants->defaultsFor($found);

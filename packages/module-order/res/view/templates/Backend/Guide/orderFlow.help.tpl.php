@@ -2,7 +2,7 @@
 /**
  * Base knowledge of the KI-Assistent (ADR-055): the flow of an order across its screens — quote,
  * order confirmation, delivery note, invoicing, posting — the list tabs, phases and statuses, and
- * what the stock does (nothing yet: P7b, `PendingStockLedger`). Not attached to a screen: the help
+ * what the stock does (`JournalStockLedger`). Not attached to a screen: the help
  * index finds every `*.help.tpl.php` under the module's templates. Static text, no context.
  */
 ?>
@@ -42,12 +42,13 @@
 <h4>Status von Hand ändern</h4>
 <p>Solange ein Auftrag <strong>keine Rechnung</strong> hat, lässt sich sein Status frei ändern — vorwärts, zurück oder seitwärts: im Auftrag das Statusfeld wählen und <strong>Speichern</strong>, bei einem gesperrten Auftrag (Erledigt, Abgelegt) über das Statusfeld <strong>Status ändern …</strong>. «Fakturiert» und «Gebucht» sind von Hand nie wählbar. Hat der Auftrag eine Rechnung, bleibt der Status, wie er ist. Jeder Wechsel steht im Verlauf des Auftrags (wann, wer, von → nach, wodurch).</p>
 
-<h4>Lager: noch nicht verfügbar — folgt</h4>
-<p>Die Lagerbuchhaltung ist <strong>noch nicht verfügbar</strong>. Die Phasen sind dafür vorbereitet: mit der Lagerbuchhaltung wird in <strong>Termin</strong> der Bestand eines Artikels mit «Führt Bestand» reserviert, ab <strong>Geliefert</strong> abgebucht, in <strong>Abgelegt</strong> und beim Löschen wieder freigegeben. Heute bucht ein Auftrag <strong>keinen Bestand</strong>: es gibt keinen Lagerbestand, keine Reservierung und keine Bestandsliste, und ein Statuswechsel fragt nicht nach einem Grund für eine Rückbuchung.</p>
+<h4>Lager</h4>
+<p>Der Auftrag bucht das Lager selbst, mit dem Wechsel seiner Phase: in <strong>Termin</strong> wird die Menge jeder Artikelposition <strong>reserviert</strong>, ab <strong>Geliefert</strong> vom Bestand <strong>abgebucht</strong>; in <strong>Eröffnet</strong> und <strong>Abgelegt</strong> und nach dem Löschen hält der Auftrag nichts. Kommt gelieferte Ware zurück ins Lager (Auftrag zurückgesetzt, Menge verkleinert, Position entfernt), verlangt der Auftrag einen <strong>Grund der Rückbuchung</strong>; beim Löschen gilt der Grund des Löschens. Ein fehlender Bestand hält keinen Auftrag auf: er wird negativ.</p>
+<p>Die Zahlen stehen unter Auftragswesen › Lager › <strong>Bestand</strong> (Bestand, Reserviert, Verfügbar), jede Buchung unter <strong>Bewegungen</strong> — für Artikel mit dem Schalter «Führt Bestand». Ware, die hereinkommt, erfasst dort <strong>+ Wareneingang</strong>.</p>
 
 <h4>Was es noch nicht gibt</h4>
 <ul>
-    <li><strong>Lagerbuchhaltung</strong> (Bestand, Reservierung, Inventur) — folgt.</li>
+    <li><strong>Inventur</strong> (Zählliste, Zählung buchen) — folgt.</li>
     <li><strong>Offerte aufbewahren</strong>: die Offerte wird nicht archiviert. Ihr PDF zeigt immer den Auftrag, wie er jetzt ist — wird aus der Offerte ein Auftrag und ändert er sich, ist das Offerierte nicht mehr zu sehen. Wer es festhalten will, erfasst die Offerte ein zweites Mal als eigenen Auftrag und setzt diesen in einen Status der Phase «Abgelegt» (z.B. «Offerte angenommen»). Eine Kopierfunktion gibt es nicht.</li>
     <li><strong>Sammelrechnung</strong> (mehrere Aufträge in einer Rechnung) und Varianten eines Artikels (Jahrgang, Grösse) — noch nicht verfügbar.</li>
 </ul>

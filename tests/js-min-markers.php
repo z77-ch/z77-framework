@@ -62,6 +62,7 @@ const MARKERS = [
         'add-row',                  // … «+ Artikel»: the chosen article lands in a new row
         'data-rows-enter',          // Enter in the positions moves on, never saves (owner 2026-11-12)
         '_z77FillCommitted',        // … the article's fill asked on Enter is not asked again on blur
+        'data-balance-change',      // «Neu» follows the typed quantity — the window «Lagerbewegung» (2026-12-19)
         'data-help-key',            // HELP-002
         'refresh-region',           // ADR-047 windows
         'data-menu-open',           // the row ⋮ as a context menu (owner 2026-10-22)

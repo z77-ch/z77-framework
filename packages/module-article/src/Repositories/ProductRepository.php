@@ -95,6 +95,9 @@ class ProductRepository extends DoctrineRepository
         if ($search->activeOnly) {
             $where[] = 'p.active = 1 AND v.active = 1';
         }
+        if ($search->stockOnly) {
+            $where[] = 'p.stock_relevant = 1';
+        }
         if ($search->groupIds !== null) {
             $ids = array_values(array_unique(array_map('intval', $search->groupIds)));
             if ($ids === []) {

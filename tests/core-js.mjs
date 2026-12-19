@@ -20,7 +20,7 @@
  *      in the path, one in the own name, order, limit), marks; no HTML from strings
  *   P  price mode: rows convert with their own rate (net ↔ gross, half away from zero);
  *      dated rates on a code picker ([data-rate-keep-label] — the invoice editor)
- *   S  line sums: an empty quantity counts 1 in a lump-sum row (option[data-sum-single])
+ *   S  line sums: an empty quantity counts 1 in a lump-sum row (option[data-sum-single]); «balance»
  *   K  the article picker's parts: pick-list steps, the `add-row` and `focus` commands (a clone
  *      of the template, `__i__` replaced, the value + change, the focus), the window context
  *      (data-window-with, autofocus, Esc), no HTML from strings
@@ -501,6 +501,23 @@ console.log('S  line sums');
     check('S1 an empty quantity counts 1 only in a row whose selected option is [data-sum-single] (a lump sum: 50.00 less 10 % → 45.00); a service row without a quantity counts nothing; a typed quantity always counts (3 × 5.00)',
         rows.map((x) => x.out.textContent).join('|') === '|45.00|20.00|15.00' && net.textContent === '80.00' && gross.textContent === '80.00',
         [rows.map((x) => x.out.textContent), net.textContent]);
+}
+
+{
+    const { ctx } = makeContext();
+    const balance = (direction, base, change) => {
+        const row = new El('div', { attrs: { 'data-balance': direction } });
+        const out = new El('output', { attrs: { 'data-balance-negative': 'neg' } });
+        row.qsa['[data-balance-base]'] = [new El('output', { value: base })];
+        row.qsa['[data-balance-change]'] = [new El('input', { value: change })];
+        row.qsa['[data-balance-result]'] = [out];
+        ctx._Z77.core.balance.update(row);
+        return out.value + (out.classList.contains('neg') ? '!' : '');
+    };
+    const got = [balance('1', '48', '36'), balance('-1', '14.25', '0.750'), balance('1', '61', '−1'), balance('-1', '−2', '1,5'),
+        balance('1', "1'200", "1'000.125"), balance('1', '−0.5', '0.5'), balance('1', '', '3'), balance('1', '5', ''), balance('1', '5', '1.2345')];
+    check('S2 «balance»: direction, sign, comma, grouping, whole thousandths, no trailing zeros, a negative result wears the class; nothing without a base or a number',
+        got.join('|') === "84|13.5|60|−3.5!|2'200.125|0|||", got);
 }
 
 // ── K: the article picker's parts — pick list, add-row, focus, window context (owner 2026-10-19) ──

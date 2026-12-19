@@ -281,8 +281,8 @@ default first), the panel anchors right inside the viewport.
 | Aufträge › Faktura-Journal | «Journal verbuchen …» (built 2026-10-23, ADR-054 — disabled with its reason while empty; opens the posting WINDOW, errors only while blocked — E16, 2026-11-12; the toolbar carries the tabs «Im Journal» · «Verbuchte Journale» and «Journal drucken») | confirm (built) |
 | Aufträge › Zahlungseingänge | «↑ camt.054 Upload» — the kernel `partials/upload` in its `cell` shape (a `<label>` with the text glyph «↑», not a `.be-icon`); the whole work area is the drop target (fetch.md UPLOAD-001) | create (built) |
 | Aufträge › Mahnungen | — (the toolbar carries the tabs «Fällig» · «Gemahnt» · «Erledigt» and the tab's tools — «Stichtag» or the filters; «Mahnlauf starten» the selection bar of «Fällig», «Per E-Mail senden …» of «Gemahnt»; built 2026-12-09, `debtor.md`) | n/a |
-| Aufträge › Lager › Bestand | EMPTY in P7b stage 2 (built 2026-12-18, `article.md`) — the plan's «+ Wareneingang» comes with the manual movements (stage 3); the toolbar carries the Warengruppe, «Bestand» (Alle / negativ) and «Status» | create (stage 3) |
-| Aufträge › Lager › Bewegungen | EMPTY in P7b stage 2 — the same as Bestand (board answer 4), «+ Wareneingang» with stage 3; the toolbar carries «Art» and the Warengruppe (built 2026-12-18, `article.md`) | create (stage 3) |
+| Aufträge › Lager › Bestand | **+ Wareneingang** \| ▾ (menu: Korrektur … · Schwund … · Bruch … · Anfangsbestand …) — each opens the window «Lagerbewegung» of its kind (P7b stage 3, built 2026-12-19, `article.md`); the toolbar carries the Warengruppe, «Bestand» (Alle / negativ) and «Status» | create |
+| Aufträge › Lager › Bewegungen | the same cell as Bestand (board answer 4); the toolbar carries «Art» and the Warengruppe (built 2026-12-18, the cell 2026-12-19, `article.md`) | create |
 | Kontakte › Kontakte | «+ Kontakt» | create (built) |
 | Newsletter › Newsletter | «+ Wie letzter Newsletter \| ▾» (split: Leer, Aus Vorlage …, Aus Newsletter …; built 2026-12-05, ADR-062 stage 5) | create (built) |
 | Newsletter › Marketing-Datensätze | «+ Datensatz \| ▾» (split: Adressen einfügen / CSV importieren …; built 2026-12-05, renamed 2026-12-17, ADR-063) | create (built) |
@@ -832,7 +832,7 @@ packages/module-backend/res/view/templates/
   `template[data-row-template]`, `[data-row-add]`, `[data-rows-enter]` — Enter moves on and never saves, order.md ORDER-ENTER-001 — the contract in the core.js header), «autosize»
   (`textarea[data-autosize]`; `="title"` paints the first line as a title through a mirror
   `[data-autosize-mirror]` over the field — colour only, a bolder face would move the caret) and
-  «line sums» (`[data-sum]`, display only) and — since 2026-10-18 — «price mode» (`[data-price-mode]`: a price-mode switch re-converts the rows in place, the hidden `[data-price-mode-shown]` tells the server the mode the prices are in; ADR-043 addendum 2026-10-18 «the debtor carries the price mode»). The indent is visible without the script (`:has()` on the
+  «line sums» (`[data-sum]`, display only) and — since 2026-10-18 — «price mode» (`[data-price-mode]`: a price-mode switch re-converts the rows in place, the hidden `[data-price-mode-shown]` tells the server the mode the prices are in; ADR-043 addendum 2026-10-18 «the debtor carries the price mode») and — since 2026-12-19 — «balance» (`[data-balance]`: the new stock balance of a row while its quantity is typed, display only; article.md «manual stock movements»). The indent is visible without the script (`:has()` on the
   checkbox), the grip is rendered `hidden` and revealed by the script. **Deviation, recorded**: the ⇥
   indent is a checkbox shown as a toggle button, against the rule «on/off → `.be-switch`» — the owner
   asked for an indent control at the far left of each row (2026-10-18); a switch per row would weigh
