@@ -144,6 +144,10 @@ use Z77\Module\Newsletter\SignUp\SignUpRequest as HandOverRequest;
 use Z77\Module\Newsletter\SignUp\SignUpRequests;
 use Z77\Module\Newsletter\SignUp\SignUpRetryVeto;
 use Z77\Module\Newsletter\SignUp\SignUpTexts;
+use Z77\Module\Newsletter\SignUp\Ui\SignUpListing;
+use Z77\Module\Newsletter\SignUp\Ui\SignUpsControllerTrait;
+use Z77\Module\Newsletter\SignUp\Ui\SignUpsLayout;
+use Z77\Module\Newsletter\SignUp\Ui\SignUpWords;
 use Z77\Module\Newsletter\Source\OptionalSource;
 use Z77\Module\Newsletter\Tokens\RecipientTokens;
 use Z77\Persistence\Doctrine\Bootstrap as DoctrineBootstrap;
@@ -237,13 +241,15 @@ final class HarnessOptionalHandOver extends AbstractSignUpHandOver implements Op
     public function handOver(HandOverRequest $request, MarketingRecords $records): HandOverResult { return HandOverResult::done('x'); }
 }
 
-/** What it does is set per case (section C). */
+/** What it does and whether it allows a release is set per case (sections C and O). */
 final class HarnessProbeHandOver extends AbstractSignUpHandOver
 {
     /** @var (\Closure(HandOverRequest, MarketingRecords): HandOverResult)|null */
     public static ?\Closure $do = null;
     public static int $runs = 0;
+    public static bool $release = false;
     public function title(): string { return 'Probe'; }
+    public function allowsRelease(): bool { return self::$release; }
     public function handOver(HandOverRequest $request, MarketingRecords $records): HandOverResult { self::$runs++; return (self::$do)($request, $records); }
 }
 
@@ -1186,7 +1192,7 @@ $em->persist($orphan = $newRequest('weg@q.example', [], 'weg-abo'));
 $em->flush();
 $unregistered = $resendRefusal((int) $orphan->getId());
 check('Q18 `resend()` refuses with a sentence for the operator and writes nothing: over the cap (the shop\'s hour, the default day), undeliverable, link expired, gone, already confirmed, its hand-over no longer registered',
-    str_starts_with($capped, 'Keine Mail gesendet: An diese Adresse sind') && $cappedDefault === $capped && $nothingWritten
+    str_starts_with($capped, 'An «hans@q.example» gingen in der letzten Stunde schon 3 Bestätigungsmails. Wieder möglich ab ') && str_starts_with($cappedDefault, 'An «resend@q.example» ging in den letzten 24 Stunden schon eine Bestätigungsmail. Wieder möglich ab ') && $nothingWritten
     && $blockedRefusal === 'Keine Mail gesendet: Die Adresse ist als unzustellbar gesperrt.'
     && str_starts_with($confirmedRefusal, 'Diese Anmeldung ist schon bestätigt') && str_starts_with($expiredRefusal, 'Der Link dieser Anmeldung ist abgelaufen')
     && $goneRefusal === 'Diese Anmeldung gibt es nicht mehr.' && str_contains($unregistered, '«weg-abo» ist nicht mehr eingerichtet'),
@@ -1387,6 +1393,310 @@ $db->executeStatement('DELETE FROM signup_request WHERE id = ?', [$id]);
 check('C13 an expired link `expired`, an unknown, an empty and a deleted one `invalid` — nothing written, no record',
     $said === [SignUpRequests::EXPIRED, SignUpRequests::INVALID, SignUpRequests::INVALID] && $same && $service->confirm($token) === SignUpRequests::INVALID && $subscriber('alt@c.example') === [], json_encode($said));
 
+// ── O. the operator's list ───────────────────────────────────────────────
+
+echo "O. Newsletter › Anmeldungen (stage 5): the list, the ⋮, the window, release, resend, repeat, discard, the dashboard, the roles — through a host double\n";
+$em      = $wireDi();
+$service = $mkService();
+$user    = new AuthUser(['id' => 1, 'user_name' => 'max.muster', 'roles' => ['admin']]);
+$backendCfg = require $root . '/packages/module-backend/src/App/Config/backendConfig.inc.php';
+/** The role a host action needs — with the shipped config, or with what a project puts beside it. */
+$roleOf  = static fn(string $action, array $more = []): string => AuthService::requiredRole(
+    $backendCfg['moduleRole'], array_replace_recursive($backendCfg['controllers'], ['newsletter' => ['NewsletterSignUpsController' => $more]]), 'newsletter', 'NewsletterSignUpsController', $action . 'Action');
+DI::getInstance()->set('CsrfService', fn() => new class {
+    public function getToken(): string { return 'tok'; }
+    public function generateEntityToken(string $type, int $id): string { return "{$type}:{$id}"; }
+    public function validateEntityToken(string $token, string $type, int $id): bool { return $token === "{$type}:{$id}"; }
+}, true);
+$auth = new class($roleOf, $user) {
+    public array $more = [];
+    public function __construct(private \Closure $roleOf, public AuthUser $user) {}
+    public function getCurrentUser(): AuthUser { return $this->user; }
+    public function canReach(AuthUser $user, string $module, string $group, string $controller, string $action): bool
+    {
+        return [$module, $group, $controller] === SignUpsLayout::ROUTE && AuthService::hasSufficientRole($user, ($this->roleOf)($action, $this->more));
+    }
+};
+DI::getInstance()->set('AuthService', fn() => $auth, true);
+/** The request the next action reads — the DI container keeps the first set(), so the double's data changes. */
+$asked = new class {
+    public array $get = [];
+    public ?array $post = null;
+    public bool $fetch = true;
+    public function getGetParameter(string $p): mixed { return $this->get[$p] ?? null; }
+    public function isPost(): bool { return $this->post !== null; }
+    public function getPostParameters(): array { return $this->post ?? []; }
+    public function getMode(): \Z77\Core\Http\RequestMode { return $this->fetch ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
+};
+DI::getInstance()->set('Request', fn() => $asked, true);
+$screen = static fn() => new class($mkService) {
+    use SignUpsControllerTrait {
+        listAction as public; doneAction as public; actionsAction as public; detailAction as public;
+        releaseAction as public; resendAction as public; repeatAction as public; discardAction as public;
+    }
+    public array $context = [];
+    public array $flashes = [];
+    public array $partials = [];
+    public ?string $redirectedTo = null;
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public function __construct(private \Closure $mkService)
+    {
+        $this->help          = new \Z77\Core\Services\HelpService();
+        $this->layoutManager = new class($this) {
+            public function __construct(private object $host) {}
+            public function removeSection(string $s): void { unset($this->host->partials[$s]); }
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->host->partials[$section][] = $name; }
+        };
+        $this->messageService = new class($this) {
+            public function __construct(private object $host) {}
+            public function pushFlash(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->host->flashes[] = [$type, $message, 'redirect']; }
+        };
+    }
+    protected function signUpRequests(): SignUpRequests { return ($this->mkService)(); }
+    protected function em() { return DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->messageService->pushFlash('error', $text); return $this->fetch()->setStatus('error'); }
+};
+/** Calls an action: [its host, its commands as "action:scope" (also of an HTML answer), its status]. */
+$call = static function (string $action, array $get = [], ?array $post = null, bool $fetch = true) use ($asked, $screen): array {
+    [$asked->get, $asked->post, $asked->fetch] = [$get, $post, $fetch];
+    $host     = $screen();
+    $res      = $host->{$action . 'Action'}();
+    $commands = $res instanceof \Z77\Core\Http\Response\RedirectResponse ? [] : (fn() => $this->commands)->call($res);
+    $status   = $res instanceof \Z77\Core\Http\Response\FetchResponse ? ((fn() => $this->build())->call($res)['status'] ?? '') : '';
+    return [$host, array_map(static fn(array $c): string => $c['action'] . ':' . ($c['window'] ?? $c['name'] ?? ''), $commands), $status];
+};
+$tok = static fn(int $id, array $more = []): array => $more + ['entity_csrf' => "signUpRequest:{$id}", '_origin' => 'region:' . SignUpListing::OPEN_ID . '-list'];
+$tpl = new class($root) {
+    public function __construct(private string $root) {}
+    public function partial(string $path, array $context = [], ?string $ns = null): string
+    {
+        $dir = $ns === 'Z77\\Shared' ? $this->root . '/packages/kernel/shared/res/view/templates/' : $this->root . '/packages/module-newsletter/res/view/templates/';
+        return (function (string $z77TplPath, array $z77TplContext) { extract($z77TplContext, EXTR_SKIP); ob_start(); require $z77TplPath; return ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
+    }
+};
+$page  = static fn(string $name, array $context): string => $tpl->partial(SignUpsLayout::TPL . '/' . $name, $context + ['csrfToken' => 'tok']);
+$plain = static fn(string $html): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
+$seed  = json_decode((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-newsletter.json'), true);
+$leaf  = array_column($seed, null, 'key')['newsletter-sign-ups'] ?? [];
+$hostFile = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Controllers/Newsletter/NewsletterSignUpsController.php');
+check('O1 the mount (ADR-018): a thin host guarded by trait_exists, its layout config one line, the menu entry «Newsletter › Anmeldungen» of its own after «Marketing-Datensätze» (board answer 1); the route of the menu, the links and canReach() is one',
+    str_contains($hostFile, 'if (trait_exists(SignUpsControllerTrait::class))') && str_contains($hostFile, 'use SignUpsControllerTrait;') && str_contains($hostFile, 'extends BackendAbstractController')
+    && str_contains((string) file_get_contents($root . '/packages/module-backend/src/Ui/Config/Newsletter/newsletterSignUpsControllerConfig.inc.php'), 'SignUpsLayout::config()')
+    && SignUpsLayout::config()['levelElements']['body']['main'][0]['path'] === SignUpsLayout::TPL && SignUpsLayout::BASE === '/' . implode('/', SignUpsLayout::ROUTE)
+    && [$leaf['module'] ?? '', $leaf['group'] ?? '', $leaf['controller'] ?? '', $leaf['action'] ?? ''] === [...SignUpsLayout::ROUTE, 'list'] && $leaf['name'] === 'Anmeldungen' && $leaf['parent_key'] === 'newsletter' && $leaf['sort_key'] === 3);
+
+// One request per status, stored with what the list reads. Dates of the last days (retention, stage 7).
+HarnessProbeHandOver::$release = true;
+HarnessProbeHandOver::$do      = static fn(): HandOverResult => throw new \RuntimeException('Datenbank nicht erreichbar');
+$ids = [];
+$service->request('newsletter', 'wartet@o.example', 'de', []);
+$ids['wait'] = (int) $requestsOf('wartet@o.example')[0]['id'];
+[$ids['shop']]    = $mkRequest('geschenkabo', 'shop@o.example', ['abo' => 'Käse des Monats', 'beschenkte_person' => 'Lea Baumann', 'karte' => true, 'extras' => ['Wein', 'Brot'], 'notiz' => '']);
+[$ids['late']]    = $mkRequest('newsletter', 'spaet@o.example', [], 'de', '-2 hours');
+[$ids['failed'], $failedToken] = $mkRequest('probe', 'fehler@o.example', ['gift' => 'Tee']);
+$service->confirm($failedToken);
+[$ids['broken']]  = $mkRequest('newsletter', 'abbruch@o.example');
+[$ids['running']] = $mkRequest('newsletter', 'laeuft@o.example');
+// PHP's clock, as the code writes it — the database server's NOW() may stand in another time zone.
+foreach (['broken' => '-11 minutes', 'running' => 'now'] as $which => $since) {
+    $at = date('Y-m-d H:i:s', strtotime($since));
+    $db->executeStatement("UPDATE signup_request SET state = 'confirmed', confirmed_at = ?, confirmed_by = 'person', actor = 'signup', attempts = 1, updated_at = ? WHERE id = ?", [$at, $at, $ids[$which]]);
+}
+[$ids['done'], $doneToken] = $mkRequest('newsletter', 'fertig@o.example');
+$service->confirm($doneToken);
+$statusOf = static fn(object $host): array => array_column(array_map(static fn(array $r): array => [$r['request']->getEmail(), $r['status']], $host->context['rows']), 1, 0);
+[$open]    = $call('list', ['f_email' => '@o.example']);
+[$done]    = $call('done', ['f_email' => '@o.example']);
+$filtered  = [];
+foreach (['waiting', 'unconfirmed', 'error', 'nonsense'] as $status) {
+    $filtered[$status] = array_keys($statusOf($call('list', ['f_email' => '@o.example', 'status' => $status])[0]));
+    sort($filtered[$status]);
+}
+check('O2 the tabs and the FOUR statuses (board answers 2, 3): «Offen» holds wartet (link valid — also a confirmation that is being carried out this moment), nicht bestätigt (link expired) and Fehler (`failed` as well as one broken off more than 10 minutes ago); «Erledigt» the rest; the filter «Status» reads the same rule in SQL, an unknown value is no filter',
+    $statusOf($open) === ['laeuft@o.example' => 'waiting', 'abbruch@o.example' => 'error', 'fehler@o.example' => 'error', 'shop@o.example' => 'waiting', 'wartet@o.example' => 'waiting', 'spaet@o.example' => 'unconfirmed']
+    && $statusOf($done) === ['fertig@o.example' => 'done'] && $open->context['paging']->total === 6
+    && $filtered['waiting'] === ['laeuft@o.example', 'shop@o.example', 'wartet@o.example'] && $filtered['unconfirmed'] === ['spaet@o.example'] && $filtered['error'] === ['abbruch@o.example', 'fehler@o.example'] && count($filtered['nonsense']) === 6,
+    json_encode([$statusOf($open), $statusOf($done), $filtered]));
+[$onlyShop] = $call('list', ['f_email' => '@o.example', 'for' => 'geschenkabo'], null, false);
+$bar        = $page('toolbar', $onlyShop->context);
+$oneTitle   = ['newsletter' => 'Newsletter'];
+$labels     = static fn(\Z77\Shared\Listing\ListDefinition $d): array => array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->label, $d->columns());
+$barOne     = $page('toolbar', ['signUpTab' => 'list', 'titles' => $oneTitle, 'state' => SignUpListing::openDefinition($oneTitle)->read([])]);
+$barDone    = $page('toolbar', $call('done')[0]->context);
+check('O3 «Anmeldung für» — column and filter — only where more than one thing can be signed up for (board answer 4); the filter reaches the search; «Status ▾» only on «Offen»; the toolbar of the page carries the tabs, the action cell stays empty',
+    array_keys($statusOf($onlyShop)) === ['shop@o.example'] && in_array('Anmeldung für', $labels(SignUpListing::openDefinition($onlyShop->context['titles'])), true)
+    && !in_array('Anmeldung für', $labels(SignUpListing::openDefinition($oneTitle)), true) && !in_array('Anmeldung für', $labels(SignUpListing::doneDefinition($oneTitle)), true)
+    && str_contains($bar, 'Anmeldung für') && str_contains($bar, '>Offen<') && !str_contains($barOne, 'Anmeldung für') && str_contains($barOne, 'nicht bestätigt') && !str_contains($barDone, 'nicht bestätigt') && str_contains($barDone, 'Geschenkabo')
+    && $onlyShop->partials === ['hc2' => ['toolbar']], json_encode([$statusOf($onlyShop), $onlyShop->partials]));
+$listHtml = $page('listAction', $open->context);
+$cells    = static function (string $html, string $email): string {
+    preg_match('~<div class="be-list__row">(?:(?!<div class="be-list__row">).)*' . preg_quote($email, '~') . '.*?</div>~s', $html, $m);
+    return trim((string) preg_replace('/\s+/', ' ', strip_tags($m[0] ?? '')));
+};
+check('O4 the rows: «gesendet», «nicht bestätigt», «Fehler» with the sentence what to do; nothing of the code\'s words — no «Übergabe», no hand-over key, no stored state (board answer 4)',
+    str_contains($cells($listHtml, 'wartet@o.example'), 'Newsletter wartet gesendet') && str_contains($cells($listHtml, 'spaet@o.example'), 'nicht bestätigt')
+    && str_contains($cells($listHtml, 'fehler@o.example'), 'Probe Fehler') && str_contains($cells($listHtml, 'fehler@o.example'), 'Nicht angelegt. Nochmals versuchen.')
+    && preg_match('/Übergabe|handed_over|>failed<|>pending<|geschenkabo</', $listHtml) !== 1 && substr_count($listHtml, 'data-menu-open=') === 6, $cells($listHtml, 'wartet@o.example') . ' / ' . $cells($listHtml, 'fehler@o.example'));
+[$blockedId] = $mkRequest('newsletter', 'sperre@o.example');
+$db->executeStatement("UPDATE signup_request SET mail_note = 'undeliverable' WHERE id = ?", [$blockedId]);
+$notes = [];
+foreach (array_keys(SignUpWords::MAIL_NOTES) as $note) {
+    $db->executeStatement('UPDATE signup_request SET mail_note = ? WHERE id = ?', [$note, $blockedId]);
+    $notes[] = $cells($page('listAction', $call('list', ['f_email' => 'sperre@o.example'])[0]->context), 'sperre@o.example');
+}
+check('O5 the column «Mail» says why no mail went (owner Q5: the operator sees it here): unzustellbar, Obergrenze, Testbetrieb, Postausgang',
+    array_map(static fn(string $c): bool => str_contains($c, 'keine · '), $notes) === [true, true, true, true] && str_contains($notes[0], 'unzustellbar') && str_contains($notes[1], 'Obergrenze') && str_contains($notes[2], 'Testbetrieb') && str_contains($notes[3], 'Postausgang'), json_encode($notes, JSON_UNESCAPED_UNICODE));
+
+$menu = static fn(int $id): array => $call('actions', ['id' => (string) $id])[0]->context['actions'] ?? [];
+HarnessProbeHandOver::$release = false;
+[$noRelease] = $mkRequest('probe', 'ohne@o.example');
+$menus = array_map($menu, $ids);
+$menuHtml = $page('actions', $call('actions', ['id' => (string) $ids['wait']])[0]->context) . $page('actions', $call('actions', ['id' => (string) $ids['failed']])[0]->context);
+check('O6 the ⋮ per status: wartet → Freigeben, Mail erneut senden; nicht bestätigt → Freigeben; Fehler (both kinds) → Nochmals versuchen, Verwerfen; being carried out or erledigt → only Öffnen; no «Freigeben …» where the hand-over does not allow it',
+    $menus === ['wait' => ['release', 'resend'], 'shop' => ['release', 'resend'], 'late' => ['release'], 'failed' => ['repeat', 'discard'], 'broken' => ['repeat', 'discard'], 'running' => [], 'done' => []]
+    && $menu($noRelease) === ['resend'] && $plain($menuHtml) === 'Öffnen Freigeben … Mail erneut senden … Öffnen Nochmals versuchen … Verwerfen …', json_encode([$menus, $menu($noRelease), $plain($menuHtml)], JSON_UNESCAPED_UNICODE));
+
+// The roles (plan S11): the shipped config, and a project that opens the list to its EDITOR.
+$all      = ['list', 'done', 'actions', 'detail', 'release', 'resend', 'repeat', 'discard'];
+$shipped2 = array_map(static fn(string $a): string => $roleOf($a), $all);
+$opened   = ['controllerRole' => AuthRole::EDITOR];
+$auth->more = $opened;
+$auth->user = new AuthUser(['id' => 2, 'user_name' => 'redaktor', 'roles' => ['editor']]);
+$editorMenus = [$menu($ids['wait']), $menu($ids['late']), $menu($ids['failed'])];
+[$auth->more, $auth->user] = [[], $user];
+check('O7 the roles are the config\'s (owner Q3, plan S11): shipped ADMIN for every action; with a controllerRole EDITOR beside it the EDITOR gets list, window, resend and discard — release and repeat stay ADMIN, refused by AccessGuard and absent from his ⋮',
+    array_unique($shipped2) === [AuthRole::ADMIN] && array_combine($all, array_map(static fn(string $a): string => $roleOf($a, $opened), $all)) === ['list' => AuthRole::EDITOR, 'done' => AuthRole::EDITOR, 'actions' => AuthRole::EDITOR,
+        'detail' => AuthRole::EDITOR, 'release' => AuthRole::ADMIN, 'resend' => AuthRole::EDITOR, 'repeat' => AuthRole::ADMIN, 'discard' => AuthRole::EDITOR]
+    && $editorMenus === [['resend'], [], ['discard']], json_encode([$shipped2, $editorMenus]));
+
+// The window.
+[$winShop]   = $call('detail', ['id' => (string) $ids['shop'], '_origin' => 'region:x']);
+[$winFailed] = $call('detail', ['id' => (string) $ids['failed']]);
+[$winBroken] = $call('detail', ['id' => (string) $ids['broken']]);
+[$winDone]   = $call('detail', ['id' => (string) $ids['done']]);
+$html = [$page('detail', $winShop->context), $page('detail', $winFailed->context), $page('detail', $winBroken->context), $page('detail', $winDone->context)];
+check('O8 the window, read only: what was typed under «Eingabe» (a project\'s fields by their names, empty ones left out), the link\'s end; a «Fehler» says in one line who confirmed, what did not work, why and how often it was tried; a finished one its result and «geleert»; the history from the stored times; no save, no field',
+    str_contains($plain($html[0]), 'Anmeldung für: Geschenkabo') && str_contains($plain($html[0]), 'Link gültig bis: ') && str_contains($plain($html[0]), 'Eingabe Abo: Käse des Monats Beschenkte person: Lea Baumann Karte: ja Extras: Wein, Brot Verlauf')
+    && str_contains($plain($html[1]), 'Fehler: Die Person hat bestätigt, die Anmeldung für «Probe» konnte aber nicht angelegt werden. Grund: Datenbank nicht erreichbar (Versuch 1).')
+    && str_contains($plain($html[2]), 'Grund: Der Vorgang wurde unterbrochen (Versuch 1).')
+    && str_contains($plain($html[3]), 'Ergebnis: Marketing-Datensatz #') && str_contains($plain($html[3]), 'Nach dem Anlegen geleert.') && !str_contains($html[3], 'z77-form-actions')
+    && array_column($winFailed->context['history'], 'what') === ['Eingang über das Formular', 'Bestätigt (Klick im Mail)', 'Fehler: nicht angelegt'] && array_column($winDone->context['history'], 'by') === ['Besucher', 'Person', 'System']
+    && !str_contains(implode('', $html), '<input') && str_contains($html[0], 'data-window="newsletter-sign-up"') && $winShop->partials === ['main' => ['detail']], json_encode(array_map($plain, $html), JSON_UNESCAPED_UNICODE));
+[$winGone, , $goneS] = $call('detail', ['id' => '999999']);
+check('O9 a request that is gone: the sentence, no window', $goneS === 'error' && str_contains($winGone->flashes[0][1], 'gibt es nicht mehr'));
+
+// Release.
+[$askRelease]        = $call('release', ['id' => (string) $ids['late'], '_origin' => 'window:4']);
+[$noOrigin, $noCmd]  = $call('release', ['id' => (string) $ids['late']], $tok($ids['late'], ['release_origin' => '  ', '_dirty_base' => 'abcdef01']));
+[$longOrigin]        = $call('release', ['id' => (string) $ids['late']], $tok($ids['late'], ['release_origin' => str_repeat('ä', 191)]));
+[$badToken, , $badS] = $call('release', ['id' => (string) $ids['late']], ['entity_csrf' => 'x', 'release_origin' => 'Telefon']);
+$untouched           = $rowOf($ids['late'])['state'];
+check('O10 «Freigeben …» asks for the origin: without one the window comes back with the sentence at the field, nothing written; one that is too long and a stale entity token are refused as well',
+    $askRelease->partials === ['main' => ['release']] && $askRelease->context['origin'] === 'window:4' && $noOrigin->context['errors'] === ['origin' => 'Bitte angeben, woher die Freigabe kommt.'] && $noCmd === [] && $noOrigin->context['dirtyBase'] === 'abcdef01'
+    && str_contains($page('release', $noOrigin->context), 'Bitte angeben, woher die Freigabe kommt.') && array_keys($longOrigin->context['errors']) === ['origin'] && $badS === 'error' && $untouched === 'pending', json_encode([$noOrigin->context['errors'], $noCmd, $untouched], JSON_UNESCAPED_UNICODE));
+[$released, $releasedCmd, $releasedS] = $call('release', ['id' => (string) $ids['late']], $tok($ids['late'], ['release_origin' => ' Telefon vom 18.12. ', '_origin' => 'window:4']));
+$lateRow    = $rowOf($ids['late']);
+$lateRecord = $subscriber('spaet@o.example');
+check('O11 the release of a request whose link has EXPIRED (decision 8): handed over as confirmed by the operator with his name and the typed origin; the marketing record carries the same origin; the window closes, the one behind it and the list follow',
+    [$lateRow['state'], $lateRow['result'], $lateRow['confirmed_by'], $lateRow['release_origin'], $lateRow['actor'], (int) $lateRow['attempts'], $lateRow['payload']] === ['handed_over', 'done', 'operator', 'Telefon vom 18.12.', 'max.muster', 1, '']
+    && $lateRecord['state'] === 'active' && $lateRecord['consent_source'] === 'Telefon vom 18.12.' && $releasedS === 'success' && $releasedCmd === ['close-window:', 'refresh-window:4', 'refresh-region:' . SignUpListing::openDefinition([])->region()]
+    && $released->flashes === [['success', 'Anmeldung von «spaet@o.example» freigegeben.']], json_encode([$lateRow, $lateRecord['consent_source'] ?? null, $releasedCmd, $released->flashes], JSON_UNESCAPED_UNICODE));
+$doneCells = $cells($page('done', $call('done', ['f_email' => 'spaet@o.example'])[0]->context), 'spaet@o.example');
+check('O12 «Erledigt»: «Von» is the proof — the operator with the origin he typed', str_contains($doneCells, 'erledigt') && str_contains($doneCells, 'max.muster · Telefon vom 18.12.') && str_contains($doneCells, 'Marketing-Datensatz #' . $lateRecord['id']), $doneCells);
+
+$insertRecord('nein@o.example', 'unsubscribed', ['refused_source' => 'newsletter:3', 'unsubscribed_at' => '2026-11-14 08:00:00']);
+$listNo('nein@o.example');
+[$noId, $noToken]   = $mkRequest('newsletter', 'nein@o.example');
+$recordsNow         = $records();
+[$overNo, $overCmd] = $call('release', ['id' => (string) $noId], $tok($noId, ['release_origin' => 'Brief vom 16.12.', '_dirty_base' => 'abcdef01']));
+$noRow  = $rowOf($noId);
+$noHtml = $page('release', $overNo->context);
+check('O13 a release NEVER goes over a recorded «no» (decision 12, board 4c): the sentence stands in the window, the typed origin in its field, the form counts as saved; nothing on the record or the suppression list; the request is done as refused, the list behind follows',
+    $overNo->context['errors'] === ['' => 'Hat am 14.11.2026 nein gesagt — das ändert nur die Person selbst.'] && str_contains($noHtml, 'value="Brief vom 16.12."') && $overNo->context['dirtyBase'] === '' && $overCmd === ['refresh-region:' . SignUpListing::openDefinition([])->region()]
+    && $records() === $recordsNow && [$noRow['state'], $noRow['result'], $noRow['confirmed_by'], $noRow['release_origin']] === ['handed_over', 'refused', 'operator', 'Brief vom 16.12.']
+    && str_contains($cells($page('done', $call('done', ['f_email' => 'nein@o.example'])[0]->context), 'nein@o.example'), 'Abgelehnt: Hat am 14.11.2026 nein gesagt'), json_encode([$overNo->context['errors'], $overCmd, $noRow], JSON_UNESCAPED_UNICODE));
+$releaseRefusal = static fn(int $id, string $origin = 'Telefon'): string => caught(fn() => $service->release($id, $origin, 'max.muster'), SignUpRefused::class)?->getMessage() ?? '(no refusal)';
+$stateBefore = $rowOf($noRelease);
+check('O14 the service refuses before it writes: a hand-over that allows no release, a request confirmed before, one that is gone — and the window does not open',
+    str_starts_with($releaseRefusal($noRelease), 'Eine Anmeldung für «Probe» lässt sich hier nicht freigeben') && $rowOf($noRelease) === $stateBefore && $releaseRefusal($ids['done']) === 'Diese Anmeldung ist schon bestätigt.' && $releaseRefusal(999999) === 'Diese Anmeldung gibt es nicht mehr.'
+    && $call('release', ['id' => (string) $noRelease])[2] === 'error' && $call('release', ['id' => (string) $ids['done']])[2] === 'error');
+
+// Resend.
+[$capAsk]  = $call('resend', ['id' => (string) $ids['wait']]);
+$capHtml   = $page('confirm', $capAsk->context);
+$sentAt    = strtotime((string) $mailsOf('wartet@o.example')[0]['queued_at']);
+[$capPost] = $call('resend', ['id' => (string) $ids['wait']], $tok($ids['wait']));
+check('O15 «Mail erneut senden …» over the cap (board 4e): the window says since when and from when it is possible again, without an action row; a hand-made POST says the same and sends nothing',
+    $capAsk->context['refusal'] === 'An «wartet@o.example» ging in den letzten 24 Stunden schon eine Bestätigungsmail. Wieder möglich ab ' . date('d.m.Y H:i', $sentAt + 86400) . '.' && !str_contains($capHtml, 'z77-form-actions') && str_contains($capHtml, 'be-modal__alert--error')
+    && $capPost->context['refusal'] === $capAsk->context['refusal'] && count($mailsOf('wartet@o.example')) === 1, json_encode([$capAsk->context['refusal'], $capPost->context['refusal'] ?? null], JSON_UNESCAPED_UNICODE));
+[$askSend]          = $call('resend', ['id' => (string) $ids['shop']]);
+[$sent, $sentCmd]   = $call('resend', ['id' => (string) $ids['shop']], $tok($ids['shop']));
+[, $sentCmd2]       = $call('resend', ['id' => (string) $ids['shop']], $tok($ids['shop']));
+[$winSent]          = $call('detail', ['id' => (string) $ids['shop']]);
+$shopCells          = $cells($page('listAction', $call('list', ['f_email' => 'shop@o.example'])[0]->context), 'shop@o.example');
+check('O16 under the cap: the question, then the same link once more in the outbox, queued by the operator; the list counts «2× gesendet», the window\'s history names who sent it',
+    $askSend->context['refusal'] === null && str_contains($plain($page('confirm', $askSend->context)), 'Die Bestätigungsmail an «shop@o.example» nochmals senden? Senden Abbrechen') && $sentCmd[0] === 'close-window:' && $sentCmd2 === $sentCmd
+    && $sent->flashes === [['success', 'Bestätigungsmail an «shop@o.example» liegt im Postausgang.']] && array_column($outboxOf('shop@o.example'), 'created_by') === ['max.muster', 'max.muster'] && str_contains($shopCells, '2× gesendet')
+    && array_column($winSent->context['history'], 'by') === ['Besucher', 'max.muster', 'max.muster'] && $winSent->context['history'][1]['what'] === 'Mail erneut gesendet', json_encode([$sent->flashes, $shopCells, $winSent->context['history']], JSON_UNESCAPED_UNICODE));
+
+// Repeat and discard.
+$errorsBefore = $em->getRepository(SignUpRequest::class)->countErrors(new DateTimeImmutable());
+$dashOf       = static fn(): array => array_values(array_filter([...(new \Z77\Module\Newsletter\Dashboard\NewsletterDashboard(static fn(): array => []))->entries($user)], static fn(\Z77\Shared\Dashboard\DashboardEntry $e): bool => $e->label === 'Anmeldungen mit Fehler'));
+$dash         = $dashOf();
+check('O17 the dashboard counts EVERY «Fehler» (board answer 5) — the broken-off one too — and leads to the list with the filter «Fehler»; the route is the list\'s, so whoever may not open it does not see the row',
+    count($dash) === 1 && $dash[0]->count === $errorsBefore && $errorsBefore >= 2 && $dash[0]->route === [...SignUpsLayout::ROUTE, 'list'] && $dash[0]->query === ['status' => 'error'] && $dash[0]->severity === \Z77\Shared\Dashboard\Severity::Todo
+    && count($call('list', $dash[0]->query)[0]->context['rows']) === $errorsBefore, json_encode([$errorsBefore, $dash]));
+[$askRepeat] = $call('repeat', ['id' => (string) $ids['failed']]);
+[$failAgain, $failCmd, $failS] = $call('repeat', ['id' => (string) $ids['failed']], $tok($ids['failed']));
+$twiceFailed = $rowOf($ids['failed']);
+$second      = '';
+HarnessProbeHandOver::$do = static function (HandOverRequest $request) use (&$second, $service): HandOverResult {
+    $second = caught(fn() => $service->repeat($request->id), SignUpRefused::class)?->getMessage() ?? '(no refusal)';   // the other operator, this moment
+    return HandOverResult::done('Vertrag 2026-118');
+};
+[$repeated, $repeatCmd] = $call('repeat', ['id' => (string) $ids['failed']], $tok($ids['failed'], ['_origin' => 'window:4']));
+$repeatedRow = $rowOf($ids['failed']);
+check('O18 «Nochmals versuchen …»: fails again → still «Fehler», the attempt counted, an error message that points at the request; then it works → erledigt, by the person and at the time of the click; a second operator of the same moment is refused, the hand-over runs once',
+    str_contains($plain($page('confirm', $askRepeat->context)), 'Die Anmeldung «Probe» von «fehler@o.example» nochmals versuchen? Nochmals versuchen Abbrechen') && $twiceFailed['state'] === 'failed' && (int) $twiceFailed['attempts'] === 2 && $failAgain->flashes[0][0] === 'error' && $failS === 'success'
+    && str_contains($failAgain->flashes[0][1], 'konnte nicht angelegt werden') && [$repeatedRow['state'], $repeatedRow['result_text'], (int) $repeatedRow['attempts'], $repeatedRow['confirmed_by'], $repeatedRow['error']] === ['handed_over', 'Vertrag 2026-118', 3, 'person', ''] && $repeatedRow['confirmed_at'] === $twiceFailed['confirmed_at']
+    && str_starts_with($second, 'Diese Anmeldung wird gerade angelegt') && $repeatCmd === ['close-window:', 'refresh-window:4', 'refresh-region:' . SignUpListing::openDefinition([])->region()], json_encode([$failAgain->flashes, $twiceFailed, $repeatedRow, $second], JSON_UNESCAPED_UNICODE));
+$brokenRepeat = [$service->repeat($ids['broken'])->getState(), $subscriber('abbruch@o.example')['consent_source'] ?? ''];
+$noError      = [];
+foreach (['running', 'done', 'wait'] as $which) {
+    foreach (['repeat', 'discard'] as $step) {
+        $noError[] = caught(fn() => $service->{$step}($ids[$which]), SignUpRefused::class)?->getMessage() ?? '(no refusal)';
+    }
+}
+check('O19 one broken off more than 10 minutes ago is repeated like a failed one; a running, a finished and an unconfirmed one are neither repeated nor discarded, each with its sentence',
+    $brokenRepeat === ['handed_over', 'signup:' . $ids['broken']] && $noError === [...array_fill(0, 2, 'Diese Anmeldung wird gerade angelegt — bitte in ein paar Minuten nochmals nachsehen.'), ...array_fill(0, 2, 'Diese Anmeldung ist schon erledigt.'), ...array_fill(0, 2, 'Diese Anmeldung ist noch nicht bestätigt.')]
+    && $call('discard', ['id' => (string) $ids['wait']])[2] === 'error', json_encode([$brokenRepeat, $noError], JSON_UNESCAPED_UNICODE));
+HarnessProbeHandOver::$release = true;
+HarnessProbeHandOver::$do      = static fn(): HandOverResult => throw new \RuntimeException('Abo-Dienst antwortet nicht.');
+$service->request('probe', 'wegdamit@o.example', 'de', ['gift' => 'x']);
+$tossId = (int) $requestsOf('wegdamit@o.example')[0]['id'];
+[$relFail] = $call('release', ['id' => (string) $tossId], $tok($tossId, ['release_origin' => 'Telefon']));
+$relError  = $plain($page('detail', $call('detail', ['id' => (string) $tossId])[0]->context));
+[$askToss] = $call('discard', ['id' => (string) $tossId]);
+[$tossed, $tossCmd] = $call('discard', ['id' => (string) $tossId], $tok($tossId, ['_origin' => 'window:4']));
+check('O20 a release whose sign-up failed stays recorded and says so; «Verwerfen …» warns, deletes the request with its mail rows and closes the window it was open in',
+    $relFail->flashes[0][0] === 'error' && str_contains($relError, 'Die Anmeldung für «Probe» ist freigegeben, konnte aber nicht angelegt werden. Grund: Abo-Dienst antwortet nicht (Versuch 1).') && str_contains($relError, 'Freigegeben · Telefon')
+    && str_contains($plain($page('confirm', $askToss->context)), 'Die Anmeldung von «wegdamit@o.example» verwerfen? Sie wird gelöscht; das lässt sich nicht rückgängig machen. Verwerfen Abbrechen')
+    && $requestsOf('wegdamit@o.example') === [] && $mailsOf('wegdamit@o.example') === [] && $tossCmd === ['close-window:', 'close-window:4', 'refresh-region:' . SignUpListing::openDefinition([])->region()], json_encode([$relFail->flashes, $relError, $tossCmd], JSON_UNESCAPED_UNICODE));
+[$noScriptDone] = $call('repeat', ['id' => (string) $ids['done']], null, false);
+[$noScriptSent] = $call('release', ['id' => (string) $ids['shop']], $tok($ids['shop'], ['release_origin' => 'Telefon']), false);
+check('O21 without the script each step is a page that leads back to the list with its message',
+    $noScriptDone->redirectedTo === SignUpsLayout::BASE . '/list' && $noScriptDone->flashes[0][0] === 'error' && $noScriptSent->redirectedTo === SignUpsLayout::BASE . '/list' && $noScriptSent->flashes[0] === ['success', 'Anmeldung von «shop@o.example» freigegeben.', 'redirect']);
+$helps = array_map(static fn(string $h): string => $page($h, []), ['list.help', 'detail.help', 'release.help']);
+check('O22 the help: where an «unzustellbar» request is seen (owner Q5), who may do what and that the config decides it, that a resend counts, how long a request stays; the field «Herkunft» has its section; no «Übergabe»',
+    str_contains($helps[0], 'unzustellbar') && str_contains($helps[0], 'du siehst es nur hier') && str_contains($helps[0], 'Wer darf was?') && str_contains($helps[0], 'Konfiguration des Projekts') && str_contains($helps[0], 'zählt zur Obergrenze') && str_contains($helps[0], '30 Tage') && str_contains($helps[0], '12 Monate') && str_contains($helps[0], 'von selbst bei jeder neuen Anmeldung')
+    && str_contains($helps[2], 'data-help-field="release_origin"') && !str_contains(implode('', $helps), 'Übergabe') && !str_contains(implode('', $helps), 'ß'));
+
 // ── P. the confirmation page on the real stack ───────────────────────────
 
 echo "P. The pages /bestaetigung/<token> and /bestaetigung/bestaetigen/<token> on the REAL stack (PHP's server, the same database)\n";
@@ -1551,6 +1861,21 @@ $deadPost = $visit($postUrl($deadToken), []);
 $deadPage = $visit($pageUrl($deadToken) . '?erledigt=1');
 check('P11 the address became undeliverable meanwhile (board 6): the page\'s own sentence with the masked address, no marketing record',
     $deadPost[0] === 303 && $plainOf($deadPage) === 'Anmeldung nicht möglich An l…@p.example können wir zurzeit keine E-Mails senden. Die Anmeldung lässt sich darum nicht bestätigen.' && $subscriber('leo@p.example') === [] && $rowOf($deadId)['result'] === 'refused', $plainOf($deadPage));
+
+// The operator released it, then the person opens her own link (stage 5).
+[$relNoId, $relNoToken] = $mkRequest('newsletter', 'nein@p.example');
+$listNo('nein@p.example');
+$relNo = $mkService()->release($relNoId, 'Telefon vom 18.12.', 'max.muster');
+[$relFailId, $relFailToken] = $mkRequest('newsletter', 'freigabe@p.example');
+$db->executeStatement("UPDATE signup_request SET state = 'failed', error = 'Datenbank nicht erreichbar', confirmed_at = created_at, confirmed_by = 'operator', release_origin = 'Telefon vom 18.12.', actor = 'max.muster', attempts = 1 WHERE id = ?", [$relFailId]);
+[$relOkId, $relOkToken] = $mkRequest('newsletter', 'erlaubt@p.example');
+$mkService()->release($relOkId, 'Telefon vom 18.12.', 'max.muster');
+$relPages = [$visit($pageUrl($relNoToken)), $visit($pageUrl($relFailToken)), $visit($pageUrl($relOkToken))];
+$relPost  = $visit($postUrl($relNoToken), []);
+check('P11a after an operator\'s release the link tells the person neither the operator\'s sentence nor a confirmation she did not give: refused → «Anmeldung nicht möglich», please sign up again; failed → «Wir melden uns»; done → «wurde am … bestätigt»; a click on it changes nothing',
+    $relNo->getResultText() !== '' && $plainOf($relPages[0]) === 'Anmeldung nicht möglich Diese Anmeldung konnten wir nicht abschliessen. Bitte melden Sie sich nochmals an.'
+    && $plainOf($relPages[1]) === 'Wir melden uns Ihre Anmeldung «Newsletter» ist bei uns in Bearbeitung. Wir melden uns bei Ihnen.' && str_contains($plainOf($relPages[2]), 'bestätigt. Der Link ändert nichts mehr.')
+    && array_filter($relPages, static fn(array $r): bool => preg_match('/nein gesagt|Telefon|max\.muster|Datenbank|<form/', $r[2]) === 1) === [] && $relPost[0] === 303 && $rowOf($relNoId)['result'] === 'refused', json_encode(array_map($plainOf, $relPages), JSON_UNESCAPED_UNICODE));
 
 [$oldId, $oldToken]     = $mkRequest('newsletter', 'vorbei@p.example', [], 'de', '-1 minute');
 [$old2Id, $old2Token]   = $mkRequest('geschenkabo', 'vorbei2@p.example', ['gift' => 'Geheimer Käse', 'fuer' => 'Lea']);

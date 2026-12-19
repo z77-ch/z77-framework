@@ -279,6 +279,17 @@ return [
         'newsletter' => [
             'NewsletterController'            => ['controllerRole' => AuthRole::EDITOR],
             'NewsletterSubscribersController' => ['controllerRole' => AuthRole::EDITOR],
+            // The public sign-ups (ADR-064, owner 2026-12-18): ADMIN, this module's baseline — no
+            // controllerRole here. «Freigeben …» gives somebody else's yes and «Nochmals versuchen …»
+            // creates it, so both are pinned although they equal the baseline: a project that opens the list
+            // to its EDITOR with a controllerRole (then also «Mail erneut senden …» and «Verwerfen …») does
+            // not hand these two along by accident. It opens them here too, one by one, if it wants to.
+            'NewsletterSignUpsController' => [
+                'actions' => [
+                    'releaseAction' => AuthRole::ADMIN,
+                    'repeatAction'  => AuthRole::ADMIN,
+                ],
+            ],
         ],
     ],
 

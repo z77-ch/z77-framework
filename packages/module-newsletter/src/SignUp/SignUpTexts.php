@@ -77,6 +77,11 @@ final class SignUpTexts
         // default hand-over (its stored reason is 'blockedText'), the sentence with the masked address.
         'pageRefusedHeading' => 'Anmeldung nicht möglich',
         'pageBlockedText'    => 'An {adresse} können wir zurzeit keine E-Mails senden. Die Anmeldung lässt sich darum nicht bestätigen.',
+        // The OPERATOR released the request (stage 5) and the person opens the link afterwards: she confirmed
+        // nothing, and a refusal's reason is written for the operator — the page says neither.
+        'pageReleasedFailedHeading' => 'Wir melden uns',
+        'pageReleasedFailedText'    => 'Ihre Anmeldung «{titel}» ist bei uns in Bearbeitung. Wir melden uns bei Ihnen.',
+        'pageReleasedRefusedText'   => 'Diese Anmeldung konnten wir nicht abschliessen. Bitte melden Sie sich nochmals an.',
         // An expired link tells neither the address nor what it was for; a wrong one nothing at all.
         'pageExpiredHeading' => 'Link abgelaufen',
         'pageExpiredText'    => 'Dieser Link war {dauer} gültig. Bitte melden Sie sich nochmals an.',
@@ -113,6 +118,9 @@ final class SignUpTexts
         'pageFailedText'     => [self::TITLE, self::ADDRESS],
         'pageRefusedHeading' => [self::TITLE],
         'pageBlockedText'    => [self::TITLE, self::ADDRESS],
+        'pageReleasedFailedHeading' => [self::TITLE],
+        'pageReleasedFailedText'    => [self::TITLE, self::ADDRESS],
+        'pageReleasedRefusedText'   => [self::TITLE, self::ADDRESS],
         'pageExpiredHeading' => [],
         'pageExpiredText'    => [self::DURATION],
         'pageInvalidHeading' => [],

@@ -126,6 +126,15 @@ $expect = [
     ['system',  'api-app-user', 'deactivate',    AuthRole::ADMIN],
     ['system',  'api-app-user', 'revoke',        AuthRole::ADMIN],
     ['system',  'api-device', 'list',            AuthRole::ADMIN],
+    // The public sign-ups (ADR-064 stage 5): the module role ADMIN; release and repeat pinned on top of it.
+    ['newsletter', 'newsletter-subscribers', 'list',   AuthRole::EDITOR],
+    ['newsletter', 'newsletter-sign-ups', 'list',      AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'done',      AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'detail',    AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'release',   AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'resend',    AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'repeat',    AuthRole::ADMIN],
+    ['newsletter', 'newsletter-sign-ups', 'discard',   AuthRole::ADMIN],
     ['content', 'unknown',    'list',            AuthRole::ADMIN],   // a forgotten controller is never open
 ];
 foreach ($expect as [$group, $controller, $action, $want]) {
