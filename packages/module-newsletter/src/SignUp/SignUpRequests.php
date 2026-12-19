@@ -6,6 +6,7 @@ use Z77\Core\DI;
 use Z77\Module\Mailing\Outbox\InvalidOutboxMailException;
 use Z77\Module\Mailing\Outbox\OutboxDraft;
 use Z77\Module\Mailing\Outbox\OutboxService;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
 use Z77\Module\Newsletter\Marketing\UndeliverableVeto;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpMail;
 use Z77\Module\Newsletter\SignUp\Entities\SignUpRequest as SignUpRequestRow;
@@ -22,10 +23,11 @@ use Z77\Shared\Mail\Message;
  *     and decides about the confirmation mail. It returns nothing the visitor could be told (decision 9):
  *     a known address, an undeliverable one, one over the cap and a test door without a redirect all take
  *     the same path and end the same way;
- *   - {@see resolve()} — the request a confirmation link names (stage 4's pages);
+ *   - {@see resolve()} — the request a confirmation link names (the confirmation pages);
+ *   - {@see confirm()} — the person's click on that page (stage 4): records it, then runs the hand-over;
  *   - {@see resend()} — the operator queues the mail once more (owner Q6), counted against the cap.
  *
- * Stages 4 and 5 add the click, the release, the repeat and the discard.
+ * Stage 5 adds the release, the repeat and the discard: a claim of its own, then the same {@see handOver()}.
  *
  * The mail goes through the outbox (decision 6, owner Q10) with the actor `signup` and the source
  * `signup:<request id>/<n>`, from the installation's default sender, without `List-Unsubscribe` (it is no
@@ -41,8 +43,21 @@ final class SignUpRequests
     /** The outbox actor and the prefix of the outbox source (`signup:<id>/<n>`). */
     public const ACTOR = 'signup';
 
-    /** The confirmation page (stage 4 routes it): the mail's link and the page's address from one place. */
+    /**
+     * The confirmation page and its POST — the reserved routes of `newsletterConfig` (the harness fences the
+     * two in step): the mail's link and the page's addresses from one place.
+     */
     public const PAGE = '/bestaetigung/{token}';
+    public const POST = '/bestaetigung/bestaetigen/{token}';
+
+    /** {@see confirm()}: this call recorded the click; how the hand-over ended is on the request. */
+    public const CONFIRMED = 'confirmed';
+    /** {@see confirm()}: the request was confirmed before — nothing written. */
+    public const ALREADY   = 'already';
+    /** {@see confirm()}: the link's validity is over — nothing written. */
+    public const EXPIRED   = 'expired';
+    /** {@see confirm()}: no such link — nothing written. */
+    public const INVALID   = 'invalid';
 
     public const TEMPLATE = 'emails/signUpConfirmation';
     public const TEMPLATE_NAMESPACE = 'Z77\\Module\\Newsletter';
@@ -63,6 +78,8 @@ final class SignUpRequests
      * @param string $baseUrl      `CANONICAL_BASE_URL` — the link's origin; '' = no link can be built, no mail
      * @param string $mailLanguage the language the mail's frame renders in (its closing note) — the
      *                             installation's default, the language the texts are written in
+     * @param MarketingRecords|null $records the instance every hand-over gets, with the writers' lock around it
+     *                             (plan §2.1); null = the installation's, built when the first hand-over runs
      */
     public function __construct(
         private UnifiedEntityManager $em,
@@ -73,6 +90,7 @@ final class SignUpRequests
         private MailDoor $door,
         private string $baseUrl,
         private string $mailLanguage = 'de',
+        private ?MarketingRecords $records = null,
     ) {
         $this->baseUrl = rtrim(trim($baseUrl), '/');
     }
@@ -162,6 +180,55 @@ final class SignUpRequests
     }
 
     /**
+     * The person's CLICK (ADR-064 decisions 3, 7 and 18; build plan §2.1) — the POST of the confirmation page,
+     * with the token as its only authority. Three units of work, in this order:
+     *
+     *   1. the click: `pending` → `confirmed`, only while the link is valid, committed on its own — of two
+     *      POSTs at once one owns the request, and nothing after it can lose the click;
+     *   2. + 3. the hand-over and its end: {@see handOver()}.
+     *
+     * A call that finds the request confirmed before writes nothing (owner Q12); while the other POST's
+     * hand-over is still running it waits for it, so that a double click reads the result and not the
+     * moment in between.
+     *
+     * MUST NOT be called inside an open unit of work — the click would not be committed before the hand-over.
+     *
+     * @return string {@see CONFIRMED} | {@see ALREADY} | {@see EXPIRED} | {@see INVALID}
+     * @throws \Throwable only when the click itself could not be stored; a failing hand-over never throws here
+     */
+    public function confirm(string $token): string
+    {
+        $row = $this->resolve($token);
+        if ($row === null) {
+            return self::INVALID;
+        }
+        $id = (int) $row->getId();
+        if ($this->requests()->claimClick($id, self::ACTOR, self::now())) {
+            $this->handOver($id);
+
+            return self::CONFIRMED;
+        }
+        $current = $this->requests()->fresh($id);
+        if ($current === null) {
+            return self::INVALID;
+        }
+        if ($current->getState() === SignUpRequestRow::STATE_PENDING) {
+            return self::EXPIRED;
+        }
+        if ($current->getState() === SignUpRequestRow::STATE_CONFIRMED) {
+            $this->records()->exclusively(static fn(): bool => true);   // the running hand-over holds this lock
+        }
+
+        return self::ALREADY;
+    }
+
+    /** The registered hand-over of a request; null = not registered any more. */
+    public function handOverOf(SignUpRequestRow $request): ?SignUpHandOver
+    {
+        return $this->handOvers->get($request->getHandOverKey());
+    }
+
+    /**
      * «Mail erneut senden …» (owner Q6): the same link once more — only while the request is `pending` and
      * its link valid, and counted against the hand-over's cap like every confirmation mail; the undeliverable
      * veto holds as for a submit. Behind the address's lock and in one unit of work; a refusal writes nothing.
@@ -197,6 +264,72 @@ final class SignUpRequests
                 $requests->unlockAddress($row->getEmail());
             }
         }
+    }
+
+    /**
+     * Runs the hand-over of a request its caller has CLAIMED: `confirmed`, with `attempts` raised by that
+     * claim — the person's click today, the operator's release and repeat in stage 5. Who confirmed, the
+     * origin and the time are read from the row. Units 2 and 3 of build plan §2.1:
+     *
+     *   2. behind the marketing records' writers' lock, taken BEFORE the transaction: what the hand-over
+     *      writes, the result on the request and the emptied payload — all or nothing. The hand-over gets the
+     *      same {@see MarketingRecords} instance, so its calls wait for no second lock;
+     *   3. on any exception — also a hand-over that is not registered any more — a fresh unit: `failed` with
+     *      the error for the operator; the click and the payload stay.
+     *
+     * Never throws because of the hand-over. A request left `confirmed` (the process died, unit 3 failed too)
+     * is one the operator repeats. Both ends name the run's `attempts`: a run that was overtaken by a repeat
+     * writes nothing.
+     */
+    private function handOver(int $id): void
+    {
+        $attempt = 0;
+        try {
+            $row = $this->requests()->fresh($id);
+            if ($row === null || $row->getState() !== SignUpRequestRow::STATE_CONFIRMED) {
+                return;
+            }
+            $attempt = $row->getAttempts();
+            $records = $this->records();
+            $records->exclusively(fn() => $this->em->getTransaction(SignUpRequestRow::class)->run(function () use ($id, $attempt, $row, $records): void {
+                $handOver = $this->handOverOf($row)
+                    ?? throw new \RuntimeException("«{$row->getHandOverKey()}» ist nicht mehr eingerichtet.");
+                $result = $handOver->handOver(self::contractRequest($row), $records);
+                if (!$this->requests()->finish($id, $attempt, $result->result, $result->text, self::now())) {
+                    throw new \RuntimeException("Run {$attempt} was overtaken by another one — its writes are rolled back.");
+                }
+            }));
+        } catch (\Throwable $e) {
+            error_log("SignUpRequests: the hand-over of sign-up request {$id} failed — " . $e::class . ': ' . $e->getMessage());
+            try {
+                $error = trim($e->getMessage()) !== '' ? $e->getMessage() : $e::class;
+                $this->em->getTransaction(SignUpRequestRow::class)->run(fn(): bool => $this->requests()->fail($id, $attempt, $error, self::now()));
+            } catch (\Throwable $second) {
+                error_log("SignUpRequests: sign-up request {$id} stays «confirmed», its failure could not be stored — " . $second::class . ': ' . $second->getMessage());
+            }
+        }
+    }
+
+    /** The confirmed row as the hand-over sees it: the origin is the request's own for a click, the typed one of a release. */
+    private static function contractRequest(SignUpRequestRow $row): SignUpRequest
+    {
+        $id = (int) $row->getId();
+
+        return new SignUpRequest(
+            $id,
+            $row->getEmail(),
+            $row->getLanguage(),
+            $row->getPayload(),
+            $row->getConfirmedBy(),
+            $row->getConfirmedBy() === SignUpRequest::PERSON ? self::ACTOR . ':' . $id : $row->getReleaseOrigin(),
+            $row->getConfirmedAt() ?? throw new \LogicException("Sign-up request {$id} is confirmed without a time."),
+            $row->getActor(),
+        );
+    }
+
+    private function records(): MarketingRecords
+    {
+        return $this->records ??= MarketingRecords::create();
     }
 
     /**

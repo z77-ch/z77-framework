@@ -134,7 +134,7 @@ return [
     // becomes, key => class implementing `SignUp\SignUpHandOver`, read by `SignUp\SignUpHandOvers` the way the
     // seams are (the key here plus the extension file `App/Config/signUpHandOversConfig.inc.php` of any module).
     // The built-in one gives the marketing record's yes. `SignUp\SignUpRequests::request()` takes a request
-    // for a key (stage 3); its click runs the hand-over (stage 4).
+    // for a key (stage 3); the click on its confirmation page runs the hand-over (stage 4).
     'signUpHandOvers' => [
         'newsletter' => NewsletterSignUp::class,
     ],
@@ -216,6 +216,21 @@ return [
             'controller' => 'advertising',
             'action'     => 'confirm',
         ],
+        // The confirmation link of the public sign-up (ADR-064 decision 7) — the same pair, for every
+        // hand-over, and the sign-up's ONLY reserved routes: a link in a mail must work whatever the website
+        // calls its pages (SignUp\SignUpRequests::PAGE / POST).
+        '/bestaetigung' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'confirmation',
+            'action'     => 'page',
+        ],
+        '/bestaetigung/bestaetigen' => [
+            'module'     => 'newsletter',
+            'group'      => 'main',
+            'controller' => 'confirmation',
+            'action'     => 'confirm',
+        ],
     ],
 
     // The group of the public pages — the router admits a reserved route's target only into a
@@ -232,6 +247,9 @@ return [
                 'controllerRole' => AuthRole::GUEST,
             ],
             'AdvertisingController' => [
+                'controllerRole' => AuthRole::GUEST,
+            ],
+            'ConfirmationController' => [
                 'controllerRole' => AuthRole::GUEST,
             ],
         ],

@@ -42,6 +42,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   text from `signUpTexts` (new keys `mail…`) and the link only — no typed value, no `List-Unsubscribe`. «Erneut senden» on Postausgang
   of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). Nothing
   calls `request()` yet: the confirmation page follows with stage 4, the form with stage 6. No migration, no deploy step.
+- **module-newsletter — public sign-up, stage 4: the confirmation page (ADR-064).** The link of the confirmation mail works:
+  `/bestaetigung/<token>` shows what is being confirmed, the masked address and one button (a GET changes nothing, so a mail scanner
+  confirms nothing); the button posts to `/bestaetigung/bestaetigen/<token>`, which records the click and runs the hand-over — by default
+  the yes of the marketing record. The click is stored first: a hand-over that fails leaves «Bestätigt — wir melden uns» for the person
+  and the error on the request. Two new RESERVED routes on every installation with the module: a website page `/bestaetigung` would be
+  hidden. Every sentence is a text of `signUpTexts` (new keys `page…`, new placeholders `{datum}`, `{dauer}`). No script, no session, no
+  migration, no deploy step; nothing links to the page before the sign-up form (stage 6) or a project's own form.
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,

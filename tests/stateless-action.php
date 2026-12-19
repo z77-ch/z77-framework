@@ -750,6 +750,8 @@ $allowed = [
     'Z77\Module\Newsletter\Ui\Controllers\Main\UnsubscribeController::confirmAction #[CapabilityPost]',
     'Z77\Module\Newsletter\Ui\Controllers\Main\AdvertisingController::pageAction #[Stateless]',
     'Z77\Module\Newsletter\Ui\Controllers\Main\AdvertisingController::confirmAction #[CapabilityPost]',
+    'Z77\Module\Newsletter\Ui\Controllers\Main\ConfirmationController::pageAction #[Stateless]',
+    'Z77\Module\Newsletter\Ui\Controllers\Main\ConfirmationController::confirmAction #[CapabilityPost]',
 ];
 
 // A class under packages/module-<name>/src (Z77\Module\<Name>\…) — for the reflection below.
@@ -801,7 +803,7 @@ foreach ($it as $file) {
 sort($found);
 $expected = $allowed;
 sort($expected);
-$check('F1 the framework actions with #[Stateless] / #[CapabilityPost] are exactly the named ones (the newsletter\'s unsubscribe and advertising pages, each with its POST)'
+$check('F1 the framework actions with #[Stateless] / #[CapabilityPost] are exactly the named ones (the newsletter\'s unsubscribe, advertising and sign-up confirmation pages, each with its POST)'
     . ($found === $expected ? '' : ': found ' . implode(', ', $found)), $found === $expected);
 $check('F2 every file carrying such a mark could be read by reflection' . ($unreadable === [] ? '' : ': ' . implode(', ', $unreadable)), $unreadable === []);
 

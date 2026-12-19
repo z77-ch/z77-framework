@@ -47,7 +47,18 @@
  *     the suppression list, the veto the only thing asked of the newsletter; `resend()` counted against
  *     the cap and refused with its reason; the retry veto `SignUp\SignUpRetryVeto` on Postausgang; `create()`.
  *
- * Later stages add their sections (P, C, O, F, D — the plan's §6).
+ * Stage 4 — the confirmation (2026-12-19):
+ *
+ *   - (C) `SignUpRequests::confirm()` in process, its three units of work (plan §2.1): the click is committed
+ *     before the hand-over runs and survives one that throws; the hand-over's writes and its result commit
+ *     together; a refusal is an end, not a failure; a request left `confirmed` or `failed` can be claimed and
+ *     run again (stage 5); a run that was overtaken writes nothing;
+ *   - (P) the pages `/bestaetigung/<token>` and `/bestaetigung/bestaetigen/<token>` on the REAL stack (two of
+ *     PHP's servers over one throwaway installation): a GET changes nothing; one click, one hand-over, also for
+ *     two at once; no cookie, no session; every state of the approved board with its sentence; expired, wrong
+ *     and deleted links; a project's texts and summary lines.
+ *
+ * Later stages add their sections (O, F, D — the plan's §6).
  *
  * Run: php tests/module-newsletter-signup.php   (or php tests/run.php module-newsletter-signup)
  * The offline section (E) runs without a database; the DB sections need a reachable MariaDB with
@@ -80,6 +91,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Z77\Core\Config\AuthRole;
 use Z77\Core\DI;
 use Z77\Core\Libraries\CacheManager;
 use Z77\Core\Libraries\ConfigManager;
@@ -123,6 +135,7 @@ use Z77\Shared\Jobs\JobQueue;
 use Z77\Shared\Mail\EmailService;
 use Z77\Shared\Mail\HtmlToText;
 use Z77\Shared\Mail\MailDoor;
+use Z77\Shared\Services\AuthService;
 
 $pass = 0;
 $fail = 0;
@@ -198,6 +211,16 @@ final class HarnessOptionalHandOver extends AbstractSignUpHandOver implements Op
     public static function available(): bool { return self::$available; }
     public function title(): string { return 'Optional'; }
     public function handOver(HandOverRequest $request, MarketingRecords $records): HandOverResult { return HandOverResult::done('x'); }
+}
+
+/** What it does is set per case (section C). */
+final class HarnessProbeHandOver extends AbstractSignUpHandOver
+{
+    /** @var (\Closure(HandOverRequest, MarketingRecords): HandOverResult)|null */
+    public static ?\Closure $do = null;
+    public static int $runs = 0;
+    public function title(): string { return 'Probe'; }
+    public function handOver(HandOverRequest $request, MarketingRecords $records): HandOverResult { self::$runs++; return (self::$do)($request, $records); }
 }
 
 /** The mail veto the request service is handed, counting whom it was asked about (section Q). */
@@ -1189,6 +1212,354 @@ $service->request('newsletter', 'bulk7@q.example', 'de', ['noch' => 'einmal']);
 $took = microtime(true) - $started;
 check('Q24 with 10 000 more requests and 10 000 mail rows (100 per address) a submit takes well under a second — the two reads use their indexes',
     $took < 1.0 && ($requestsOf('bulk7@q.example')[1]['mail_note'] ?? '?') === 'cap', sprintf('%.3f s', $took));
+
+// ── C. the units of a confirmation ───────────────────────────────────────
+
+echo "C. SignUpRequests::confirm() — the click, the hand-over and its result, the failure (build plan §2.1)\n";
+$declare($shopFile('signUpHandOvers'), ['geschenkabo' => HarnessGiftHandOver::class, 'probe' => HarnessProbeHandOver::class]);
+$em = $wireDi();
+$service = $mkService();
+/** A stored request whose link is open (or ends at $expires), without its mail. @return array{0: int, 1: string} its id and token */
+$mkRequest = static function (string $key, string $email, array $payload = [], string $language = 'de', string $expires = '+168 hours'): array {
+    $now    = new DateTimeImmutable(date('Y-m-d H:i:s'));
+    $end    = $now->modify($expires);
+    $secret = RequestTokens::newSecret();
+    $row    = new SignUpRequest($key, $email, $language, $payload, SignUpRequests::payloadHash($key, $email, $payload), $secret, $end > $now ? $now : $end->modify('-168 hours'), $end);
+    $em     = DI::getUnifiedEntityManager();
+    $em->persist($row);
+    $em->flush();
+
+    return [(int) $row->getId(), (new RequestTokens($secret))->token((int) $row->getId())];
+};
+$rowOf      = static fn(int $id): array => $db->fetchAssociative('SELECT * FROM signup_request WHERE id = ?', [$id]) ?: [];
+$subscriber = static fn(string $email): array => $db->fetchAssociative('SELECT * FROM newsletter_subscriber WHERE email = ?', [$email]) ?: [];
+$handOverRun = new ReflectionMethod(SignUpRequests::class, 'handOver');
+
+[$id, $token] = $mkRequest('newsletter', 'nora@c.example', ['email' => 'nora@c.example'], 'fr');
+$said   = $service->confirm($token);
+$row    = $rowOf($id);
+$record = $subscriber('nora@c.example');
+check('C1 the click with the default hand-over: `confirmed` — the row handed_over / done with its reference, confirmed by the person (actor `signup`), one attempt, the payload emptied; the marketing record `active` with origin signup:<id>, the click\'s time and the request\'s language',
+    $said === SignUpRequests::CONFIRMED && $row['state'] === 'handed_over' && $row['result'] === 'done' && $row['result_text'] === 'Marketing-Datensatz #' . $record['id'] && $row['payload'] === ''
+    && $row['confirmed_by'] === 'person' && $row['actor'] === 'signup' && $row['release_origin'] === '' && (int) $row['attempts'] === 1 && $row['error'] === ''
+    && $record['state'] === 'active' && $record['consent_source'] === "signup:{$id}" && $record['consent_at'] === $row['confirmed_at'] && $record['language'] === 'fr',
+    json_encode([$said, $row, $record]));
+
+// What another connection sees while the hand-over runs.
+$seen = [];
+HarnessProbeHandOver::$do = static function (HandOverRequest $request, MarketingRecords $records) use (&$seen, $rowOf, $subscriber): HandOverResult {
+    $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+    $seen = [
+        'row' => $rowOf($request->id), 'record' => $subscriber($request->email), 'request' => $request,
+        'unit' => DI::getUnifiedEntityManager()->getTransaction(SignUpRequest::class)->isOpen(),
+    ];
+    return HandOverResult::done('Abo 2026-0042');
+};
+[$id, $token] = $mkRequest('probe', 'unit@c.example', ['gift' => 'Käse', 'n' => 6]);
+$said  = $service->confirm($token);
+$asked = $seen['request'] ?? null;
+check('C2 the click is committed BEFORE the hand-over runs: inside it another connection reads `confirmed` with time and person, the payload still there; the hand-over\'s own write is not visible yet — it commits together with the result',
+    $said === SignUpRequests::CONFIRMED && ($seen['row']['state'] ?? '') === 'confirmed' && $seen['row']['confirmed_by'] === 'person' && $seen['row']['confirmed_at'] !== null && $seen['row']['payload'] !== ''
+    && $seen['record'] === [] && $seen['unit'] === true && $rowOf($id)['state'] === 'handed_over' && $rowOf($id)['result_text'] === 'Abo 2026-0042' && $subscriber('unit@c.example')['state'] === 'active',
+    json_encode([$said, $seen['row'] ?? null, $seen['record'] ?? null, $rowOf($id)]));
+check('C3 the hand-over gets the request as the contract says: id, address, payload, PERSON, origin signup:<id>, the click\'s time, actor `signup`',
+    $asked instanceof HandOverRequest && $asked->id === $id && $asked->email === 'unit@c.example' && $asked->payload === ['gift' => 'Käse', 'n' => 6] && $asked->byPerson()
+    && $asked->origin === "signup:{$id}" && $asked->confirmedAt->format('Y-m-d H:i:s') === $rowOf($id)['confirmed_at'] && $asked->actor === 'signup');
+
+$before = $rowOf($id);
+$runs   = HarnessProbeHandOver::$runs;
+check('C4 a second call for the same link: `already`, nothing written, the hand-over not asked again (owner Q12)',
+    $service->confirm($token) === SignUpRequests::ALREADY && $rowOf($id) === $before && HarnessProbeHandOver::$runs === $runs);
+
+@unlink($errorLog);
+HarnessProbeHandOver::$do = static function (HandOverRequest $request, MarketingRecords $records): HandOverResult {
+    $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+    throw new \DomainException("Der Debitor fehlt \xFC " . str_repeat('x', 1200));
+};
+[$id, $token] = $mkRequest('probe', 'wurf@c.example', ['gift' => 'Wein']);
+$said = $service->confirm($token);
+$row  = $rowOf($id);
+check('C5 a hand-over that throws after it wrote: confirm() does not throw; the click SURVIVES (time, person), the row is `failed` with the error (cut to the column, valid UTF-8), the payload kept; what the hand-over wrote is rolled back; the reason is in the error log',
+    $said === SignUpRequests::CONFIRMED && $row['state'] === 'failed' && $row['confirmed_by'] === 'person' && $row['confirmed_at'] !== null && str_starts_with($row['error'], 'Der Debitor fehlt') && mb_strlen($row['error']) === 1000
+    && $row['payload'] === '{"gift":"Wein"}' && $row['result'] === '' && (int) $row['attempts'] === 1 && $subscriber('wurf@c.example') === []
+    && str_contains((string) @file_get_contents($errorLog), "the hand-over of sign-up request {$id} failed — DomainException"),
+    json_encode([$said, $row['state'], mb_strlen($row['error']), $subscriber('wurf@c.example')]));
+check('C6 the link of a failed request confirms nothing again: `already`, the row as it was',
+    $service->confirm($token) === SignUpRequests::ALREADY && $rowOf($id) === $row);
+
+// What stage 5 builds on: a claim (confirmed, attempts + 1), then the same two units.
+HarnessProbeHandOver::$do = static function (HandOverRequest $request, MarketingRecords $records): HandOverResult {
+    $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+    return HandOverResult::done('Abo ' . $request->id);
+};
+$db->executeStatement("UPDATE signup_request SET state = 'confirmed', attempts = attempts + 1 WHERE id = ? AND state = 'failed'", [$id]);
+$handOverRun->invoke($mkService(), $id);
+$again = $rowOf($id);
+check('C7 the failed one claimed again (as the operator\'s repeat will) runs the same units: handed_over / done, two attempts, the error cleared, the payload emptied, the click\'s time kept and the record\'s yes with it',
+    $again['state'] === 'handed_over' && $again['result_text'] === "Abo {$id}" && (int) $again['attempts'] === 2 && $again['error'] === '' && $again['payload'] === ''
+    && $again['confirmed_at'] === $row['confirmed_at'] && $subscriber('wurf@c.example')['consent_at'] === $row['confirmed_at'], json_encode($again));
+[$id, $token] = $mkRequest('probe', 'rest@c.example', ['gift' => 'Tee']);
+$claims = [DI::getUnifiedEntityManager()->getRepository(SignUpRequest::class)->claimClick($id, 'signup', new DateTimeImmutable()), DI::getUnifiedEntityManager()->getRepository(SignUpRequest::class)->claimClick($id, 'signup', new DateTimeImmutable())];
+$left   = [$rowOf($id)['state'], $service->confirm($token)];
+$handOverRun->invoke($mkService(), $id);
+check('C8 a request left `confirmed` (the process died between click and hand-over): the claim goes to one caller only, a later click says `already` and starts nothing — and the row is still repeatable to its end',
+    $claims === [true, false] && $left === ['confirmed', SignUpRequests::ALREADY] && $rowOf($id)['state'] === 'handed_over' && $subscriber('rest@c.example')['state'] === 'active', json_encode([$claims, $left, $rowOf($id)]));
+
+// Overtaken while it ran: a repeat claimed the request meanwhile.
+HarnessProbeHandOver::$do = static function (HandOverRequest $request, MarketingRecords $records) use ($db): HandOverResult {
+    $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+    $db->executeStatement('UPDATE signup_request SET attempts = attempts + 1 WHERE id = ?', [$request->id]);
+    return HandOverResult::done('zu spät');
+};
+[$id, $token] = $mkRequest('probe', 'ueberholt@c.example', ['gift' => 'Brot']);
+$service->confirm($token);
+$row = $rowOf($id);
+check('C9 a run that was overtaken (another claim raised `attempts` meanwhile) writes neither its result nor a failure over the other one\'s row, and its own writes are rolled back',
+    $row['state'] === 'confirmed' && (int) $row['attempts'] === 2 && $row['result'] === '' && $row['error'] === '' && $row['payload'] !== '' && $subscriber('ueberholt@c.example') === [], json_encode($row));
+
+HarnessProbeHandOver::$do = static function (HandOverRequest $request, MarketingRecords $records): HandOverResult {
+    $records->consentByPerson($request->email, $request->origin, '', $request->language, $request->confirmedAt);
+    try {
+        DI::getUnifiedEntityManager()->getTransaction(SignUpRequest::class)->run(static fn() => throw new \RuntimeException('innen'));
+    } catch (\RuntimeException) {
+    }
+    return HandOverResult::done('halb');
+};
+[$id, $token] = $mkRequest('probe', 'halb@c.example');
+$service->confirm($token);
+check('C10 a hand-over that swallows a failed inner unit and reports «done» is `failed`, never half a result: nothing of it is committed',
+    $rowOf($id)['state'] === 'failed' && $rowOf($id)['result'] === '' && $subscriber('halb@c.example') === [], json_encode($rowOf($id)));
+
+HarnessProbeHandOver::$do = static fn(HandOverRequest $request, MarketingRecords $records): HandOverResult => HandOverResult::refused('Das Abo «Käse des Monats» wird nicht mehr angeboten.');
+[$id, $token] = $mkRequest('probe', 'nein@c.example', ['gift' => 'Käse']);
+$service->confirm($token);
+$refusedRow = $rowOf($id);
+$listUndeliverable('zu@c.example');
+[$zuId, $zuToken] = $mkRequest('newsletter', 'zu@c.example');
+$service->confirm($zuToken);
+$zuRow = $rowOf($zuId);
+check('C11 a refusal is an end, not a failure (plan S4): handed_over / refused with the reason, the payload emptied; the default hand-over refuses an address that became undeliverable with `blockedText`, no record written',
+    $refusedRow['state'] === 'handed_over' && $refusedRow['result'] === 'refused' && $refusedRow['result_text'] === 'Das Abo «Käse des Monats» wird nicht mehr angeboten.' && $refusedRow['payload'] === '' && $refusedRow['error'] === ''
+    && $zuRow['state'] === 'handed_over' && $zuRow['result'] === 'refused' && str_starts_with($zuRow['result_text'], 'An diese Adresse können wir zurzeit keine E-Mails senden.') && $subscriber('zu@c.example') === [],
+    json_encode([$refusedRow, $zuRow], JSON_UNESCAPED_UNICODE));
+
+[$id, $token] = $mkRequest('weg-abo', 'weg2@c.example', ['gift' => 'x']);
+$said = $service->confirm($token);
+check('C12 the hand-over is not registered any more: the click is stored, the row `failed` with a sentence that names it, the payload kept',
+    $said === SignUpRequests::CONFIRMED && $rowOf($id)['state'] === 'failed' && $rowOf($id)['error'] === '«weg-abo» ist nicht mehr eingerichtet.' && $rowOf($id)['confirmed_at'] !== null && $rowOf($id)['payload'] !== '', json_encode($rowOf($id)));
+[$id, $token] = $mkRequest('newsletter', 'alt@c.example', [], 'de', '-1 second');
+$before = $rowOf($id);
+$said   = [$service->confirm($token), $service->confirm('999999.' . substr($token, strpos($token, '.') + 1)), $service->confirm('')];
+$same   = $rowOf($id) === $before;
+$db->executeStatement('DELETE FROM signup_request WHERE id = ?', [$id]);
+check('C13 an expired link `expired`, an unknown, an empty and a deleted one `invalid` — nothing written, no record',
+    $said === [SignUpRequests::EXPIRED, SignUpRequests::INVALID, SignUpRequests::INVALID] && $same && $service->confirm($token) === SignUpRequests::INVALID && $subscriber('alt@c.example') === [], json_encode($said));
+
+// ── P. the confirmation page on the real stack ───────────────────────────
+
+echo "P. The pages /bestaetigung/<token> and /bestaetigung/bestaetigen/<token> on the REAL stack (PHP's server, the same database)\n";
+require_once __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/real-flow-server.php';
+$web = $base . '/site';
+realFlowSite($web, $root, []);
+mkdir($web . '/config/client', 0777, true);
+copy($base . '/config/client/database.inc.php', $web . '/config/client/database.inc.php');
+$webFile = static function (string $rel, string $content) use ($web): void {
+    @mkdir(dirname($web . '/' . $rel), 0777, true);
+    file_put_contents($web . '/' . $rel, $content);
+};
+file_put_contents($web . '/config/fileFinder.inc.php', str_replace(
+    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),",
+    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n        'Z77\\\\Module\\\\Newsletter\\\\' => \$entry('module-newsletter'),\n"
+    . "        'Z77\\\\Module\\\\Shop\\\\' => ['sourcePaths' => [" . var_export($web . '/project/shop', true) . "]],",
+    (string) file_get_contents($web . '/config/fileFinder.inc.php')
+));
+file_put_contents($web . '/config/moduleManager.inc.php', (string) preg_replace("/('backend' =>\s*array \(\s*\),)/", "$1\n    'newsletter' => array (),\n    'shop' => array (),", (string) file_get_contents($web . '/config/moduleManager.inc.php')));
+$webFile('project/shop/src/App/Config/shopConfig.inc.php', "<?php return ['viewArea' => false];");
+$webFile('project/shop/src/App/Config/signUpHandOversConfig.inc.php', "<?php return ['geschenkabo' => \\SiteGiftHandOver::class];");
+// The project's hand-over: what it does is in the payload's `tun`; each run leaves a line.
+$webFile('harness-site.php', <<<'PHP'
+<?php
+spl_autoload_register(static function (string $class) : void {
+    $prefix = 'Z77\\Module\\Newsletter\\';
+    if (str_starts_with($class, $prefix) && is_file($file = HARNESS_NEWSLETTER . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php')) { require $file; }
+});
+final class SiteGiftHandOver extends \Z77\Module\Newsletter\SignUp\AbstractSignUpHandOver
+{
+    public function title(): string { return 'Geschenkabo'; }
+    public function linkHours(): int { return 24; }
+    public function summary(array $payload): array
+    {
+        if (($payload['tun'] ?? '') === 'zeilen-wurf') { throw new \RuntimeException('keine Zeilen'); }
+        return isset($payload['gift']) ? [$payload['gift'], 'für ' . ($payload['fuer'] ?? '?')] : [];
+    }
+    public function handOver(\Z77\Module\Newsletter\SignUp\SignUpRequest $request, \Z77\Module\Newsletter\Marketing\MarketingRecords $records): \Z77\Module\Newsletter\SignUp\HandOverResult
+    {
+        file_put_contents(ABS_BASE_PATH . '/var/handover.log', $request->id . '|' . session_status() . '|' . count($_COOKIE) . "\n", FILE_APPEND);
+        return match ($request->payload['tun'] ?? '') {
+            'wurf'     => throw new \RuntimeException('Der Debitor fehlt'),
+            'ablehnen' => \Z77\Module\Newsletter\SignUp\HandOverResult::refused('Das Abo «Käse <b>des</b> Monats» wird nicht mehr angeboten.'),
+            'langsam'  => (static function () use ($request): \Z77\Module\Newsletter\SignUp\HandOverResult { usleep(1200000); return \Z77\Module\Newsletter\SignUp\HandOverResult::done('Abo ' . $request->id); })(),
+            default    => \Z77\Module\Newsletter\SignUp\HandOverResult::done('Abo ' . $request->id),
+        };
+    }
+}
+PHP);
+$webStub = (string) file_get_contents($web . '/vendor/autoload.php');
+file_put_contents($web . '/vendor/autoload.php', "<?php\ndefine('HARNESS_NEWSLETTER', " . var_export($package . '/src/', true) . ");\n\$loader = " . substr(preg_replace('/^<\?php\s*/', '', $webStub), strlen('return ')) . "require_once " . var_export($web . '/harness-site.php', true) . ";\nreturn \$loader;\n");
+
+// Two servers over one installation: PHP's built-in one answers one request at a time.
+$ports = [realFlowServer($web, $base . '/sessions', $base . '/server.log'), realFlowServer($web, $base . '/sessions', $base . '/server2.log')];
+register_shutdown_function(static function () use ($rm, $base): void {   // after the servers' own shutdown: their files are closed now
+    for ($i = 0; $i < 20 && is_dir($base); $i++) {
+        usleep(100000);
+        $rm($base);
+    }
+});
+$sessions = static fn(): int => count(glob($web . '/var/lib/sessions/sess_*') ?: []) + count(glob($base . '/sessions/sess_*') ?: []);
+$visit    = static fn(string $path, ?array $post = null): array => (new RealFlowBrowser($ports[0]))->go($path, $post);   // a fresh client: no cookie
+$runsOf   = static fn(int $id): int => count(array_filter(explode("\n", (string) @file_get_contents($web . '/var/handover.log')), static fn(string $l): bool => str_starts_with($l, $id . '|')));
+$pageUrl  = static fn(string $token): string => '/bestaetigung/' . $token;
+$postUrl  = static fn(string $token): string => '/bestaetigung/bestaetigen/' . $token;
+/** Every row a confirmation could touch — «nothing was written» is the comparison of two of these. */
+$world    = static fn(): string => json_encode([$db->fetchAllAssociative("SELECT * FROM signup_request WHERE email NOT LIKE 'bulk%' ORDER BY id"), $records(), $db->fetchOne('SELECT COUNT(*) FROM signup_mail')]);
+$plainOf  = static fn(array $r): string => trim((string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('~^.*<main>|</main>.*$~s', '', $r[2]))));
+$noScript = static fn(array $r): bool => preg_match('~<script(?![^>]*type="application/json")~', $r[2]) !== 1;
+
+$routes = DI::getModuleManager()->getModuleConfig('newsletter')?->get('reservedRoutes') ?? [];
+$roles  = DI::getModuleManager()->getModuleConfig('newsletter')?->get('controllers') ?? [];
+check('P1 the pair is routed where the mail points: SignUpRequests::PAGE / POST are the two reserved routes (confirmation / page, confirm), guest; nothing else of the sign-up is reserved',
+    SignUpRequests::PAGE === '/bestaetigung/{token}' && SignUpRequests::POST === '/bestaetigung/bestaetigen/{token}'
+    && ($routes['/bestaetigung'] ?? []) === ['module' => 'newsletter', 'group' => 'main', 'controller' => 'confirmation', 'action' => 'page']
+    && ($routes['/bestaetigung/bestaetigen'] ?? []) === ['module' => 'newsletter', 'group' => 'main', 'controller' => 'confirmation', 'action' => 'confirm']
+    && array_filter(array_keys($routes), static fn(string $r): bool => str_starts_with($r, '/newsletter')) === []
+    && AuthService::requiredRole(AuthRole::EDITOR, $roles, 'main', 'ConfirmationController', 'pageAction') === AuthRole::GUEST
+    && AuthService::requiredRole(AuthRole::EDITOR, $roles, 'main', 'ConfirmationController', 'confirmAction') === AuthRole::GUEST);
+
+[$id, $token] = $mkRequest('newsletter', 'nora.wyss@p.example', ['email' => 'nora.wyss@p.example'], 'fr');
+[$giftId, $giftToken] = $mkRequest('geschenkabo', 'beat@p.example', ['gift' => 'Käse & <b>Wein</b>, 6 Monate', 'fuer' => 'Lea Baumann, Seestrasse 4']);
+$before = $world();
+$atRest = $sessions();
+$head   = @file_get_contents("http://127.0.0.1:{$ports[0]}" . $pageUrl($token), false, stream_context_create(['http' => ['method' => 'HEAD', 'ignore_errors' => true]]));
+$headed = $http_response_header[0] ?? '';
+$gets   = [$visit($pageUrl($token)), $visit($pageUrl($token)), $visit($pageUrl($token) . '?erledigt=1'), $visit($postUrl($token)), $visit($pageUrl($giftToken))];
+check('P2 a GET changes NOTHING (a mail scanner follows the link, twice, with the flag, also the POST\'s address, also HEAD): 200 the page, 303 from the POST\'s address to it; no cookie, no session file; no-store, no-referrer, the page noindex; no script',
+    array_column($gets, 0) === [200, 200, 200, 303, 200] && ($gets[3][1]['location'] ?? '') === $pageUrl($token) && $head === '' && str_contains($headed, '200') && $world() === $before && $sessions() === $atRest
+    && array_filter($gets, static fn(array $r): bool => isset($r[1]['set-cookie']) || ($r[1]['referrer-policy'] ?? '') !== 'no-referrer' || ($r[1]['cache-control'] ?? '') !== 'no-store') === []
+    && ($gets[0][1]['x-robots-tag'] ?? '') === 'noindex, nofollow' && str_contains($gets[0][2], '<meta name="referrer" content="no-referrer">') && $noScript($gets[0]) && $runsOf($giftId) === 0,
+    json_encode([array_column($gets, 0), $headed, $gets[3][1]]));
+check('P3 the page before the click (board 1): the title, the MASKED address — never the whole one —, one button posting to /bestaetigung/bestaetigen/<token>; the default hand-over has no summary lines; the flag says nothing that is not stored',
+    $plainOf($gets[0]) === 'Anmeldung bestätigen Bitte bestätigen Sie die Anmeldung «Newsletter» für n…@p.example. Anmeldung bestätigen' && str_contains($gets[0][2], '<title>Anmeldung bestätigen</title>')
+    && str_contains($gets[0][2], '<strong class="nl-address">n…@p.example</strong>') && !str_contains($gets[0][2], 'nora.wyss') && substr_count($gets[0][2], '<button') === 1
+    && str_contains($gets[0][2], 'action="' . $postUrl($token) . '"') && $plainOf($gets[2]) === $plainOf($gets[0]), $plainOf($gets[0]));
+check('P4 a project\'s hand-over (board 2): its title and its summary lines under the sentence, one per line, escaped',
+    str_contains($gets[4][2], '«Geschenkabo»') && str_contains($gets[4][2], '<p>Käse &amp; &lt;b&gt;Wein&lt;/b&gt;, 6 Monate<br>für Lea Baumann, Seestrasse 4</p>') && !str_contains($gets[4][2], '<b>Wein'), $plainOf($gets[4]));
+
+$browser = new RealFlowBrowser($ports[0]);
+$browser->cookies = ['PHPSESSID' => 'aus-dem-browser'];
+$click   = $browser->go($postUrl($giftToken), []);
+$post    = $visit($postUrl($token), []);
+$row     = $rowOf($id);
+$record  = $subscriber('nora.wyss@p.example');
+$after   = [$visit($pageUrl($token) . '?erledigt=1'), $visit($pageUrl($token))];
+check('P5 the click: 303 to the page with the flag, no cookie and no session file, also for a browser that sends one (the hand-over sees neither); the request handed over once, the marketing record `active` with origin signup:<id>',
+    $post[0] === 303 && ($post[1]['location'] ?? '') === $pageUrl($token) . '?erledigt=1' && !isset($post[1]['set-cookie']) && ($post[1]['referrer-policy'] ?? '') === 'no-referrer' && ($post[1]['cache-control'] ?? '') === 'no-store'
+    && $row['state'] === 'handed_over' && $row['result'] === 'done' && $record['state'] === 'active' && $record['consent_source'] === "signup:{$id}" && $record['language'] === 'fr'
+    && $click[0] === 303 && !isset($click[1]['set-cookie']) && $runsOf($giftId) === 1 && str_contains((string) file_get_contents($web . '/var/handover.log'), $giftId . '|' . PHP_SESSION_NONE . '|0')
+    && $sessions() === $atRest, json_encode([$post[0], $post[1], $row, $click[0], @file_get_contents($web . '/var/handover.log')]));
+$today = date('d.m.Y', strtotime($row['confirmed_at']));
+check('P6 right after it «Danke …» with title and masked address (board 3); the same link later «wurde am … bestätigt. Der Link ändert nichts mehr.» (board 4); no button on either',
+    $plainOf($after[0]) === 'Anmeldung bestätigt Danke. Die Anmeldung «Newsletter» für n…@p.example ist bestätigt.'
+    && $plainOf($after[1]) === "Anmeldung bestätigt Diese Anmeldung wurde am {$today} bestätigt. Der Link ändert nichts mehr."
+    && !str_contains($after[0][2] . $after[1][2], '<form') && array_column($after, 0) === [200, 200], $plainOf($after[0]) . ' / ' . $plainOf($after[1]));
+
+// The person says no later; the old link must not bring the yes back.
+MarketingRecords::create()->refuse('nora.wyss@p.example', 'backend');
+$before = $world();
+$late   = [$visit($postUrl($token), []), $visit($pageUrl($token))];
+check('P7 confirmed, then a «no» on the record, then the link again (owner Q12): the POST 303 to the page without the flag, «wurde am … bestätigt», nothing written — the «no» stands',
+    $late[0][0] === 303 && ($late[0][1]['location'] ?? '') === $pageUrl($token) && str_contains($plainOf($late[1]), "wurde am {$today} bestätigt") && $world() === $before && $subscriber('nora.wyss@p.example')['state'] === 'unsubscribed');
+
+// Two POSTs at once, on two servers.
+$twice = static function (string $path) use ($ports): array {
+    $multi = curl_multi_init();
+    $calls = [];
+    foreach ($ports as $port) {
+        $c = curl_init("http://127.0.0.1:{$port}{$path}");
+        curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 30]);
+        curl_multi_add_handle($multi, $c);
+        $calls[] = $c;
+    }
+    do { curl_multi_exec($multi, $running); curl_multi_select($multi, 0.1); } while ($running > 0);
+
+    return array_map(static fn($c): array => [curl_getinfo($c, CURLINFO_HTTP_CODE), preg_match('/^location:\s*(\S+)/mi', (string) curl_multi_getcontent($c), $m) ? $m[1] : '', curl_getinfo($c, CURLINFO_TOTAL_TIME)], $calls);
+};
+[$slowId, $slowToken] = $mkRequest('geschenkabo', 'doppelt@p.example', ['tun' => 'langsam']);
+$both      = $twice($postUrl($slowToken));
+$locations = array_column($both, 1);
+sort($locations);
+check('P8 two POSTs of one link at once (a double click): ONE hand-over; both 303, one with the flag; the other one waited for the running hand-over (over a second), so its page shows the result and not a half state',
+    array_column($both, 0) === [303, 303] && $locations === [$pageUrl($slowToken), $pageUrl($slowToken) . '?erledigt=1'] && $runsOf($slowId) === 1 && (int) $rowOf($slowId)['attempts'] === 1
+    && $rowOf($slowId)['state'] === 'handed_over' && min(array_column($both, 2)) > 0.9, json_encode([$both, $runsOf($slowId), $rowOf($slowId)['state']]));
+
+// The other ends.
+[$failId, $failToken] = $mkRequest('geschenkabo', 'fehler@p.example', ['tun' => 'wurf', 'gift' => 'Tee']);
+$failPost = $visit($postUrl($failToken), []);
+$failPage = [$visit($pageUrl($failToken) . '?erledigt=1'), $visit($pageUrl($failToken))];
+check('P9 a hand-over that throws (board 5): still 303, then the page «Bestätigt — wir melden uns» — HTML, not JSON, no exception text, no button; the request `failed` with the error for the operator',
+    $failPost[0] === 303 && ($failPost[1]['location'] ?? '') === $pageUrl($failToken) . '?erledigt=1' && str_starts_with($failPage[0][1]['content-type'] ?? '', 'text/html') && $failPage[0][0] === 200
+    && $plainOf($failPage[0]) === 'Bestätigt — wir melden uns Ihre Bestätigung ist gespeichert. Den Rest erledigen wir und melden uns bei Ihnen.' && $plainOf($failPage[1]) === $plainOf($failPage[0])
+    && !str_contains($failPage[0][2], 'Debitor') && !str_contains($failPage[0][2], '<form') && $rowOf($failId)['state'] === 'failed' && $rowOf($failId)['error'] === 'Der Debitor fehlt', json_encode([$failPost[0], $plainOf($failPage[0]), $rowOf($failId)], JSON_UNESCAPED_UNICODE));
+[$noId, $noToken] = $mkRequest('geschenkabo', 'ablehnen@p.example', ['tun' => 'ablehnen']);
+$noPost = $visit($postUrl($noToken), []);
+$noPage = $visit($pageUrl($noToken) . '?erledigt=1');
+check('P10 a hand-over that refuses (board 7): «Anmeldung nicht möglich» with its own reason, escaped',
+    $noPost[0] === 303 && str_contains($noPage[2], '<h1>Anmeldung nicht möglich</h1>') && str_contains($noPage[2], '<p>Das Abo «Käse &lt;b&gt;des&lt;/b&gt; Monats» wird nicht mehr angeboten.</p>') && $rowOf($noId)['result'] === 'refused', $plainOf($noPage));
+[$deadId, $deadToken] = $mkRequest('newsletter', 'leo@p.example');
+$listUndeliverable('leo@p.example');
+$deadPost = $visit($postUrl($deadToken), []);
+$deadPage = $visit($pageUrl($deadToken) . '?erledigt=1');
+check('P11 the address became undeliverable meanwhile (board 6): the page\'s own sentence with the masked address, no marketing record',
+    $deadPost[0] === 303 && $plainOf($deadPage) === 'Anmeldung nicht möglich An l…@p.example können wir zurzeit keine E-Mails senden. Die Anmeldung lässt sich darum nicht bestätigen.' && $subscriber('leo@p.example') === [] && $rowOf($deadId)['result'] === 'refused', $plainOf($deadPage));
+
+[$oldId, $oldToken]     = $mkRequest('newsletter', 'vorbei@p.example', [], 'de', '-1 minute');
+[$old2Id, $old2Token]   = $mkRequest('geschenkabo', 'vorbei2@p.example', ['gift' => 'Geheimer Käse', 'fuer' => 'Lea']);
+$db->executeStatement('UPDATE signup_request SET created_at = DATE_SUB(NOW(), INTERVAL 25 HOUR), expires_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = ?', [$old2Id]);
+$before  = $world();
+$expired = [$visit($pageUrl($oldToken)), $visit($postUrl($oldToken), []), $visit($pageUrl($old2Token)), $visit($postUrl($old2Token), [])];
+check('P12 an EXPIRED link (board 8): 200 the page, 409 for the POST, nothing written; neither the address nor the title nor the payload, no button; it names how long THIS link was valid (7 Tage, 1 Tag)',
+    array_column($expired, 0) === [200, 409, 200, 409] && $plainOf($expired[0]) === 'Link abgelaufen Dieser Link war 7 Tage gültig. Bitte melden Sie sich nochmals an.' && $plainOf($expired[1]) === $plainOf($expired[0])
+    && $plainOf($expired[3]) === 'Link abgelaufen Dieser Link war 1 Tag gültig. Bitte melden Sie sich nochmals an.'
+    && array_filter($expired, static fn(array $r): bool => preg_match('/p\.example|Newsletter»|Geschenkabo|Käse|<form/', $r[2]) === 1 || !str_starts_with($r[1]['content-type'] ?? '', 'text/html') || isset($r[1]['set-cookie'])) === []
+    && $world() === $before && $runsOf($old2Id) === 0, json_encode([array_column($expired, 0), $plainOf($expired[0]), $plainOf($expired[3])], JSON_UNESCAPED_UNICODE));
+
+[$goneId, $goneToken] = $mkRequest('newsletter', 'weg@p.example');
+$goneSecret = $rowOf($goneId)['secret'];
+$flipped    = substr($goneToken, 0, -2) . ($goneToken[strlen($goneToken) - 2] === 'A' ? 'B' : 'A') . substr($goneToken, -1);
+$before     = $world();
+$wrong      = [$flipped, (new RequestTokens($goneSecret))->token(999999), (new RecipientTokens($goneSecret))->token($goneId, RecipientTokens::PURPOSE_ADVERTISING), $goneToken . '/mehr', substr($goneToken, 0, 10)];
+$strange    = array_map(static fn(string $t): array => $visit($pageUrl($t)), $wrong);
+$wrongPosts = array_map(static fn(string $t): array => $visit($postUrl($t), []), array_slice($wrong, 0, 3));
+$structural = [$visit($postUrl($goneToken . '/mehr'), []), $visit($pageUrl($goneToken), []), $visit($postUrl(substr($goneToken, 0, 10)), [])];
+$untouched  = $world() === $before;
+$db->executeStatement('DELETE FROM signup_request WHERE id = ?', [$goneId]);
+$deleted    = [$visit($pageUrl($goneToken)), $visit($postUrl($goneToken), [])];
+$all404     = [...$strange, ...$wrongPosts, ...$deleted];
+check('P13 a WRONG link tells nothing, not even what is wrong (board 9): a changed character, an unknown id, a recipient token, a second segment, a cut one, a deleted request — GET and POST 404 with the same page «Link ungültig»; a POST on the page 405, a POST with a second or a cut segment 404 from the guard; nothing written',
+    array_unique(array_column($all404, 0)) === [404] && array_unique(array_map($plainOf, $all404)) === ['Link ungültig Dieser Link ist ungültig. Bitte prüfen Sie, ob er vollständig aus der E-Mail übernommen wurde.']
+    && !str_contains($all404[0][2], '<form') && array_column($structural, 0) === [404, 405, 404] && $untouched, json_encode([array_column($all404, 0), array_column($structural, 0), $untouched]));
+
+// A project's own sentences, and a summary that fails.
+$webFile('project/shop/src/App/Config/signUpTextsConfig.inc.php', "<?php return ['pageHeading' => 'Bitte <i>bestätigen</i>', 'pageText' => '«{titel}» für {adresse}, {adresse}?'];");
+[$ownId, $ownToken] = $mkRequest('geschenkabo', 'eigen@p.example', ['tun' => 'zeilen-wurf', 'gift' => 'x']);
+$own = $visit($pageUrl($ownToken));
+@unlink($web . '/project/shop/src/App/Config/signUpTextsConfig.inc.php');
+$ownClick = $visit($postUrl($ownToken), []);
+check('P14 a project\'s texts on the page, HTML in them escaped, the browser tab with them, {adresse} the masked address in its <strong>; what it does not word stays the default; summary() that throws costs its lines, not the page and not the click',
+    $own[0] === 200 && str_contains($own[2], '<title>Bitte &lt;i&gt;bestätigen&lt;/i&gt;</title>') && str_contains($own[2], '<p>«Geschenkabo» für <strong class="nl-address">e…@p.example</strong>, <strong class="nl-address">e…@p.example</strong>?</p>')
+    && str_contains($own[2], '>Anmeldung bestätigen</button>') && $ownClick[0] === 303 && $rowOf($ownId)['state'] === 'handed_over', $plainOf($own));
+$serverLog = (string) @file_get_contents($web . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log') . (string) @file_get_contents($base . '/server2.log');
+check('P15 no PHP fatal / warning in the servers\' logs', !preg_match('/PHP (Fatal|Warning)/', $serverLog), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $serverLog, $m) ? $m[0] : ''));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
