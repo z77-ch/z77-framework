@@ -73,9 +73,10 @@ The screens and windows carry German help (`res/view/templates/Backend/*/*.help.
 - **Stock — the rest of plan P7b** (`docs/03-development/p7b-stock-plan.md`). Built: the journal
   `stock_movement` behind `StockLedgers::default()` (stage 1), the figures and the screens
   Lager › Bestand / Bewegungen (stage 2), the manual movements — goods receipt, correction,
-  shrinkage, breakage, opening balance — through `Stock\StockBook` (stage 3). Not built yet: the
-  go-live step «Lager in Betrieb nehmen», the stocktake, the dated list. «führt Bestand» decides
-  only what is SHOWN, never what is booked.
+  shrinkage, breakage, opening balance — through `Stock\StockBook` (stage 3), and the go-live step
+  «Lager in Betrieb nehmen» on Lager › Bestand (stage 4: brings the open orders from before the
+  journal in; registry `stockSources`). Not built yet: the stocktake, the dated list. «führt
+  Bestand» decides only what is SHOWN, never what is booked.
 - Variants with options (vintage, size), shop categories (an article in several categories),
   per-customer prices, article numbers from a number range, reordering sibling groups.
 

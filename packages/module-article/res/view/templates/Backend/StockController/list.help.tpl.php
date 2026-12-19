@@ -2,7 +2,7 @@
 /**
  * Help for Auftragswesen › Lager › Bestand (ADR-048, HELP-003) — attached by `listAction()` with
  * `toolbar: true`. What the list shows, the three figures, the action cell, the filters, the row menu,
- * «Spalten».
+ * «Spalten», and the step «Lager in Betrieb nehmen» (P7b stage 4; its window carries this help too).
  * Static text.
  */
 ?>
@@ -15,6 +15,12 @@
 </ul>
 <p><strong>+ Wareneingang</strong> bucht gekommene Ware ins Lager. Das <strong>▾</strong> daneben öffnet dasselbe Fenster für eine Korrektur, Schwund, Bruch oder den Anfangsbestand.</p>
 <p><strong>Was noch folgt:</strong> die Inventur. Aufträge, die schon vor der Lagerbuchhaltung im Status «Termin» oder «Geliefert» standen, zählen erst nach ihrer nächsten Änderung.</p>
+<p><strong>Lager in Betrieb nehmen:</strong> Der Balken oben erscheint, solange Aufträge in «Termin» oder «Geliefert» im Lager noch fehlen — nach dem Update sind das die Aufträge, die es schon vorher gab. Der Knopf zeigt zuerst, wie viele es sind. Dann werden Aufträge in «Termin» reserviert und Aufträge in «Geliefert» abgebucht; an den Aufträgen selbst ändert sich nichts.</p>
+<ul>
+    <li>Jeder Auftrag wird einzeln übernommen. Geht einer nicht — zum Beispiel, weil ihn gerade jemand bearbeitet —, steht er mit dem Grund im Fenster; die anderen sind übernommen.</li>
+    <li>Bei sehr vielen Aufträgen geht es in mehreren Schritten: <strong>Weiter</strong> übernimmt den Rest. Den Schritt zu wiederholen ist nie ein Fehler: was schon im Lager steht, wird nicht doppelt gebucht.</li>
+    <li>Ist alles übernommen, verschwindet der Balken. Der Bestand kann danach negativ sein — er stimmt erst, wenn die Ware gezählt und erfasst ist.</li>
+</ul>
 <p><strong>Filter</strong> in der Werkzeugzeile: <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen), <strong>Bestand</strong> (Alle oder nur negative) und <strong>Status</strong> (Aktive, Alle, Inaktive — beginnt auf «Aktive»; unter «Alle» steht ein inaktiver Artikel grau und durchgestrichen).</p>
 <p><strong>⋮</strong> am Zeilenanfang: <strong>Wareneingang …</strong> und <strong>Korrektur …</strong> öffnen das Fenster mit diesem Artikel in der ersten Zeile; <strong>Bewegungen</strong> öffnet Lager › Bewegungen, gesucht nach dieser Artikelnummer; <strong>Artikel öffnen</strong> öffnet den Artikel.</p>
 <p><strong>Suchen und sortieren:</strong> Nr. und Bezeichnung suchen einen Teil; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Nr., Bezeichnung, Bestand, Reserviert und Verfügbar sortieren.</p>

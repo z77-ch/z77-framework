@@ -28,6 +28,9 @@
  *     document and its movements in one unit of work, what is refused (nothing written), the
  *     counter document (once — the unique key holds against a second user too), an article with
  *     only a manual movement is not deletable;
+ *   - (G, database — stage 4) the go-live step: `StockGoLive` over a source of the harness — what is
+ *     missing is read from the journal (no «done» is stored), a run takes it, a failure stays, a repeat
+ *     and a source without documents find nothing;
  *   - (V, database — stage 2) the measurement of plan §4.3: a journal of 500 000 rows; the list
  *     page of 50, the sort by stock, the dated list and the movement page — each timed and held
  *     against a limit (the result is recorded in article.md «stock journal»).
@@ -609,6 +612,65 @@ check('U15 the document and «Stornieren …»: the lines read, the question cou
     && $uNames($uDoneCm) === ['close-window', 'refresh-region'] && str_starts_with($uDone->flashes[0][1], "Lagerbeleg {$uLast} storniert — Gegenbeleg ")
     && $uAgain->flashes === [['error', "Lagerbeleg {$uLast} ist schon storniert — nichts wurde gebucht."]] && $uCall('view', ['id' => (string) $uLast])[0]->context['reversal'] !== null
     && $uCall('view', ['id' => '999999'])[0]->flashes === [['error', 'Lagerbeleg nicht gefunden']], json_encode([$uDone->flashes, $uAgain->flashes]));
+
+// ── G. the go-live step (stage 4) ─────────────────────────────────────────
+
+echo "G. Go-live — «Lager in Betrieb nehmen» (P7b stage 4)\n";
+// A source of its own (`golive`) — the orders behind the real one are tests/module-order.php M73–M81.
+$gSource = new class($v1, $v2) implements \Z77\Module\Article\Stock\StockSource {
+    /** @var array<string, array{0: string, 1: list<StockLineTarget>}> */
+    public array $open;
+    public array $broken = ['3'];
+    public function __construct(int $v1, int $v2)
+    {
+        $this->open = [
+            '1' => ['Termin', [new StockLineTarget('1', $v1, '2'), new StockLineTarget('2', $v2, '1')]],
+            '2' => ['Termin', [new StockLineTarget('3', $v1, '-4')]],   // a return in Termin reserves nothing (Q4) — nothing is missing
+            '3' => ['Geliefert', [new StockLineTarget('4', $v1, '0', '1.5')]],
+            '4' => ['Geliefert', [new StockLineTarget('5', $v1, '0', '3')]],
+        ];
+    }
+    public function sourceType(): string { return 'golive'; }
+    public function documents(UnifiedEntityManager $em): array
+    {
+        return array_map(fn(int|string $ref) => new \Z77\Module\Article\Stock\StockSourceDocument((string) $ref, ...$this->open[$ref]), array_keys($this->open));
+    }
+    public function noun(int $count): string { return $count === 1 ? 'Lieferung' : 'Lieferungen'; }
+    public function resync(UnifiedEntityManager $em, string $actor, array $refs, \Closure $goOn): \Z77\Module\Article\Stock\StockResyncResult
+    {
+        $taken = $movements = $left = 0;
+        $failures = [];
+        foreach ($refs as $i => $ref) {
+            if (!$goOn()) { $left = count($refs) - $i; break; }
+            if (in_array($ref, $this->broken, true)) { $failures[] = ['ref' => $ref, 'message' => 'gesperrt']; continue; }
+            $movements += StockLedgers::default($em, $actor)->bringTo(new StockRequest('golive', $ref, \Z77\Module\Article\Stock\StockGoLive::TRIGGER, $actor, $this->open[$ref][1]))->movements;
+            $taken++;
+        }
+        return new \Z77\Module\Article\Stock\StockResyncResult($taken, $movements, $failures, $left);
+    }
+};
+$gLive  = new \Z77\Module\Article\Stock\StockGoLive($em, ['golive' => $gSource]);
+$gLine  = static fn(): string => \Z77\Module\Article\Stock\StockPendingGroup::line($gLive->pending());
+$gRows  = static fn(): int => (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE source_type = 'golive'");
+check('G1 pending = the documents whose targets the journal does not hold, by the ledger\'s own rule: a return in Termin is not missing; the words of the source; counting books nothing',
+    $gLine() === '1 Lieferung in Termin, 2 in Geliefert' && $gLive->pending()[0]->reserves && !$gLive->pending()[1]->reserves && $gRows() === 0, $gLine());
+$gNoTime = $gLive->run('harness', 0.0)['golive'];
+check('G2 a run without time left takes nothing and says how many are left — nothing is lost', $gNoTime->taken === 0 && $gNoTime->left === 3 && !$gNoTime->isComplete() && $gLine() === '1 Lieferung in Termin, 2 in Geliefert' && $gRows() === 0);
+$gRun = $gLive->run('harness')['golive'];
+check('G3 a run takes the rest although one document fails; the failed one STAYS pending (nothing else records «done»)',
+    $gRun->taken === 2 && $gRun->movements === 3 && $gRun->failures === [['ref' => '3', 'message' => 'gesperrt']] && !$gRun->isComplete() && $gLine() === '1 Lieferung in Geliefert' && $gRows() === 3, $gLine());
+$gSource->broken = [];
+$gRun = $gLive->run('harness')['golive'];
+check('G4 the repeat takes only that one — then the step is done: nothing pending, a further run does not even ask the source',
+    $gRun->taken === 1 && $gRun->movements === 1 && $gRun->isComplete() && $gLive->pending() === [] && $gLive->run('harness') === [] && $gRows() === 4);
+$gSource->open['4'] = ['Geliefert', [new StockLineTarget('5', $v1, '0', '1')]];
+check('G5 a difference that would bring consumed stock back counts as pending too (the run names it — the reason is the user\'s)', $gLine() === '1 Lieferung in Geliefert');
+$gNew = new \Z77\Module\Article\Stock\StockGoLive($em, []);
+$gEmpty = clone $gSource;
+$gEmpty->open = [];
+check('G6 a new installation: no source, or a source without documents — nothing pending, nothing to run',
+    $gNew->pending() === [] && $gNew->run('harness') === [] && (new \Z77\Module\Article\Stock\StockGoLive($em, ['golive' => $gEmpty]))->pending() === []
+    && \Z77\Module\Article\Stock\StockSources::fromModules(\Z77\Core\DI::getModuleManager()) === []);
 
 // ── V. the measurement of plan §4.3 (500 000 rows) ───────────────────────
 

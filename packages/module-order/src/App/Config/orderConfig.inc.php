@@ -58,6 +58,10 @@ return [
     // opens the order window.
     'stockSourceLinks' => [\Z77\Module\Order\Stock\OrderStockSourceLink::class],
 
+    // «Lager in Betrieb nehmen» (P7b stage 4, module-article's registry `stockSources`): the orders that
+    // stood in Termin / Geliefert before the stock journal existed are brought into it.
+    'stockSources' => [\Z77\Module\Order\Stock\OrderStockSource::class],
+
     // The backend dashboard (ADR-052): this module's pending work and «+ Neu» buttons —
     // module-backend collects every module's `dashboard` list (`DashboardContributors`).
     'dashboard' => [\Z77\Module\Order\Dashboard\OrderDashboard::class],

@@ -30,17 +30,20 @@ use Z77\Core\DI,
  *   - `actions` — the row's ⋮ context menu (several row actions, table rule 5c; board answer 1):
  *     «Bewegungen» (Lager › Bewegungen searched by the article number), «Artikel öffnen» (the
  *     article WINDOW of Stammdaten › Artikel), «Wareneingang …» and «Korrektur …» (the window
- *     «Lagerbewegung» for this article, {@see StockDocumentControllerTrait}).
+ *     «Lagerbewegung» for this article, {@see StockDocumentControllerTrait});
+ *   - `confirm-go-live` / `go-live` — the announced step «Lager in Betrieb nehmen» above the list while
+ *     open documents are missing in the journal (P7b stage 4, {@see StockGoLiveTrait}).
  *
- * The action cell (hc1) is «+ Wareneingang | ▾» (stage 3). Built WITHOUT what later stages bring
- * (plan §12): the step «Lager in Betrieb nehmen» (stage 4) and the tool «Bestand per Stichtag …»
- * (stage 6).
+ * The action cell (hc1) is «+ Wareneingang | ▾» (stage 3). Built WITHOUT what a later stage brings
+ * (plan §12): the tool «Bestand per Stichtag …» (stage 6).
  *
  * Reads only; no JavaScript of its own (Rule 7). The using class MUST provide (via its host base):
- * `html()`, `fetch()`, `fetchError()`, `em()`, `$layoutManager`, `$help`.
+ * `html()`, `fetch()`, `fetchError()`, `redirect()`, `em()`, `$layoutManager`, `$messageService`, `$help`.
  */
 trait StockControllerTrait
 {
+    use StockGoLiveTrait;
+
     private const STOCK_NS = 'Z77\\Module\\Article';
 
     /** URL root of THIS mount. */
@@ -86,6 +89,7 @@ trait StockControllerTrait
             'tree'       => $tree,
             'group'      => StockListing::groupOf($state),
             'actionBase' => $this->stockListBase(),
+            'goLive'     => $this->stockGoLive()->pending(),   // «Lager in Betrieb nehmen» until nothing is missing (stage 4)
         ]);
         // The filters in the TOOLBAR (hc2, backend-screen.md §0); a fetch of the region wants the list alone.
         if (!$fetch) {

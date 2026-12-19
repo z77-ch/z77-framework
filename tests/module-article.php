@@ -977,6 +977,16 @@ check('S10 the source link: module-order declares `stockSourceLinks` (article na
     && ($sNavBy['lager-bestand']['controller'] ?? '') === 'stock' && ($sNavBy['lager-bestand']['parent_key'] ?? '') === 'lager'
     && ($sNavBy['lager-bewegungen']['controller'] ?? '') === 'stock-movement' && ($sNavBy['lager-bewegungen']['parent_key'] ?? '') === 'lager');
 
+$sGoTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/StockGoLiveTrait.php');
+$sGoList  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockController/listAction.tpl.php');
+$sGoRes   = $tplRenderer->partial('Backend/StockController/goLiveResult', ['result' => ['taken' => 1200, 'left' => 800, 'noun' => 'Aufträge',
+    'failures' => array_map(static fn(int $i): array => ['label' => 'Auftrag ' . $i, 'url' => '', 'reason' => 'gesperrt'], range(1, 23))], 'window' => true, 'origin' => 'region:stock-list', 'csrfToken' => 'tok', 'actionBase' => '/backend/order/stock']);
+check('S10a «Lager in Betrieb nehmen» (stage 4): module-order declares `stockSources`; the step stands above the list\'s header; the POST carries #[Csrf]; a run that ran out of time shows «1\'200 Aufträge übernommen, 800 noch offen» and «Weiter», at most 20 failures by name',
+    str_contains($sOrderCfg, "'stockSources' => [\\Z77\\Module\\Order\\Stock\\OrderStockSource::class],") && \Z77\Module\Article\Stock\StockSources::CONFIG_KEY === 'stockSources'
+    && strpos($sGoList, 'Backend/StockController/_goLiveStep') < strpos($sGoList, 'be-list__section-header') && preg_match('/#\[Csrf\]\s+protected function goLiveAction/', $sGoTrait) === 1
+    && str_contains($sGoRes, "1&apos;200 Aufträge übernommen, 800 noch offen.") && str_contains($sGoRes, '>Weiter</button>') && str_contains($sGoRes, '<li>Auftrag 20 — gesperrt</li>') && !str_contains($sGoRes, 'Auftrag 21') && str_contains($sGoRes, '… und 3 weitere'),
+    $sGoRes);
+
 $sWin = static fn(array $extra, ArticleDraft $d) => $tplRenderer->partial('Backend/ArticleController/edit', [
     'product' => $wProduct, 'variant' => $wVariant, 'draft' => $d, 'version' => 3, 'validator' => $fArticleValidator($d), 'codes' => [], 'groups' => $fTree->selectableNodes(),
     'accounts' => [], 'ledger' => false, 'liableToVat' => false, 'history' => [], 'fmt' => static fn($m) => (string) $m, 'entityCsrf' => 'x',

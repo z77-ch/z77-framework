@@ -30,11 +30,14 @@ class SalesOrderRepository extends DoctrineRepository
      * reading nothing but the version — the version the caller compares against what its screen
      * saw. Inside an open unit of work only.
      *
+     * $wait false (`NOWAIT`): a row somebody else is writing right now is not waited for — the lock
+     * conflict comes at once. For a run over many orders, where one held order must not hold up the rest.
+     *
      * @param list<int> $ids
      * @return array<int, int> id → current version, ascending by id, only the rows that exist
      * @throws \LogicException outside an open unit of work
      */
-    public function lockIds(array $ids): array
+    public function lockIds(array $ids, bool $wait = true): array
     {
         if (!$this->connection()->isTransactionActive()) {
             throw new \LogicException('lockIds() needs an open unit of work — the row locks hold until commit');
@@ -43,7 +46,7 @@ class SalesOrderRepository extends DoctrineRepository
         sort($ids);
         $versions = [];
         foreach ($ids as $id) {
-            $version = $this->connection()->fetchOne('SELECT version FROM sales_order WHERE id = ? FOR UPDATE', [$id]);
+            $version = $this->connection()->fetchOne('SELECT version FROM sales_order WHERE id = ? FOR UPDATE' . ($wait ? '' : ' NOWAIT'), [$id]);
             if ($version !== false) {
                 $versions[$id] = (int) $version;
             }
@@ -68,6 +71,62 @@ class SalesOrderRepository extends DoctrineRepository
             ->getQuery()
             ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
+    }
+
+    /**
+     * The article lines of every order in one of $statusCodes that moves stock — not deleted, not
+     * `stock_exempt` —, the orders ascending by id: what the go-live step compares with the stock
+     * journal (`Stock\OrderStockSource`, P7b stage 4). Plain rows, no entities: it is asked on every
+     * opening of Lager › Bestand.
+     *
+     * @param list<string> $statusCodes
+     * @return list<array{order_id: int, status_code: string, line_id: int, variant_id: int, type: string, quantity: ?string}>
+     */
+    public function stockLines(array $statusCodes): array
+    {
+        if ($statusCodes === []) {
+            return [];
+        }
+
+        return array_map(static fn(array $r): array => [
+            'order_id'    => (int) $r['order_id'],
+            'status_code' => (string) $r['status_code'],
+            'line_id'     => (int) $r['line_id'],
+            'variant_id'  => (int) $r['variant_id'],
+            'type'        => (string) $r['type'],
+            'quantity'    => $r['quantity'] !== null ? (string) $r['quantity'] : null,
+        ], $this->connection()->fetchAllAssociative(
+            'SELECT o.id AS order_id, o.status_code, l.id AS line_id, l.variant_id, l.type, l.quantity'
+            . ' FROM sales_order o JOIN sales_order_line l ON l.order_id = o.id'
+            . ' WHERE o.status_code IN (?) AND o.deleted_at IS NULL AND o.stock_exempt = 0 AND l.variant_id IS NOT NULL ORDER BY o.id, l.position, l.id',
+            [$statusCodes],
+            [ArrayParameterType::STRING]
+        ));
+    }
+
+    /**
+     * The ids of the orders in one of $statusCodes that move stock (not deleted, not `stock_exempt`), ascending.
+     *
+     * @param list<string> $statusCodes
+     * @return list<int>
+     */
+    public function stockIds(array $statusCodes): array
+    {
+        return $statusCodes === [] ? [] : array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT id FROM sales_order WHERE status_code IN (?) AND deleted_at IS NULL AND stock_exempt = 0 ORDER BY id',
+            [$statusCodes],
+            [ArrayParameterType::STRING]
+        ));
+    }
+
+    /**
+     * Forgets every loaded entity — between two units of work of a run over many orders, so a flush
+     * does not compare everything read before it again. What the caller holds is detached and MUST
+     * NOT be written any more.
+     */
+    public function forgetLoaded(): void
+    {
+        $this->em()->clear();
     }
 
     /**

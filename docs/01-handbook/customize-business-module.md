@@ -171,6 +171,7 @@ adds to a registry in one of two ways:
 | `dashboard` | kernel `DashboardContributors` | list of `DashboardContributor` | yes |
 | `contactRoles` | contact `ContactRoles` | role key ⇒ `ContactRoleInterface` | yes |
 | `invoicePostedListeners` | debtor `InvoicePostedListeners` («Journal verbuchen») | list of `InvoicePostedListener` | yes |
+| `stockSources` | article `StockSources` («Lager in Betrieb nehmen») | list of `StockSource` | yes |
 | `subledgerReconciliations` | financial year close | list of `SubledgerReconciliationInterface` | yes |
 | `bankEntryOwners` | financial bank check | list of `BankEntryOwnerInterface` | yes |
 | `bankMovementClaims` | financial «Privat» | list of `BankMovementClaimInterface` | **no** |

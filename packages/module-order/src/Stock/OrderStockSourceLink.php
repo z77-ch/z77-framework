@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Order\Stock;
 
+use Z77\Module\Article\Stock\StockGoLive;
 use Z77\Module\Article\Stock\StockSourceLink;
 use Z77\Module\Order\Entities\OrderStatus;
 use Z77\Module\Order\Entities\SalesOrder;
@@ -19,7 +20,8 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *     order window `/backend/order/order/edit?id=<id>` — a deleted order too (its window shows it
  *     read-only); an id no longer in the table shows as stored;
  *   - a trigger → the step: `status:<from>><to>` → «<from label> → <to label>» (the codes when a
- *     status is gone), `create` → «Erfasst», `lines` → «Positionen geändert», `delete` → «Gelöscht».
+ *     status is gone), `create` → «Erfasst», `lines` → «Positionen geändert», `delete` → «Gelöscht»,
+ *     `resync` → «Lager in Betrieb genommen» (stage 4).
  *
  * Read-only, two queries for a page of movements.
  */
@@ -31,6 +33,7 @@ final class OrderStockSourceLink implements StockSourceLink
         'create' => 'Erfasst',
         'lines'  => 'Positionen geändert',
         'delete' => 'Gelöscht',
+        StockGoLive::TRIGGER => 'Lager in Betrieb genommen',
     ];
 
     public function sourceType(): string

@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Article\Stock\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Article\Stock\StockFigure;
 use Z77\Module\Article\Stock\StockKind;
@@ -49,6 +50,38 @@ class StockMovementRepository extends DoctrineRepository
             'reserved'   => Thousandths::of((string) $row['reserved_sum']),
             'consumed'   => -Thousandths::of((string) $row['quantity_sum']),
         ], $rows);
+    }
+
+    /**
+     * {@see heldBy()} for many documents of one source type at once (the go-live step asks for every
+     * open document, P7b stage 4) — per reference the same rows; one without a movement is left out.
+     *
+     * @param list<string> $sourceRefs
+     * @return array<string, list<array{line_ref: string, variant_id: int, place_code: string, reserved: int, consumed: int}>> ref → its keys
+     */
+    public function heldByEach(string $sourceType, array $sourceRefs): array
+    {
+        $held = [];
+        foreach (array_chunk($sourceRefs, 1000) as $refs) {
+            $rows = $this->connection()->fetchAllAssociative(
+                'SELECT source_ref, line_ref, variant_id, place_code, SUM(reserved_delta) AS reserved_sum, SUM(quantity_delta) AS quantity_sum'
+                . ' FROM stock_movement WHERE source_type = ? AND source_ref IN (?)'
+                . ' GROUP BY source_ref, line_ref, variant_id, place_code',
+                [$sourceType, $refs],
+                [ParameterType::STRING, ArrayParameterType::STRING]
+            );
+            foreach ($rows as $row) {
+                $held[(string) $row['source_ref']][] = [
+                    'line_ref'   => (string) $row['line_ref'],
+                    'variant_id' => (int) $row['variant_id'],
+                    'place_code' => (string) $row['place_code'],
+                    'reserved'   => Thousandths::of((string) $row['reserved_sum']),
+                    'consumed'   => -Thousandths::of((string) $row['quantity_sum']),
+                ];
+            }
+        }
+
+        return $held;
     }
 
     /**
