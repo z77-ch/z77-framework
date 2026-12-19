@@ -717,7 +717,7 @@ S2 as approved; pictures of every state for the owner. Points settled while buil
 - **The masking** is `Marketing\AdvertisingAnswers::masked()`, called by the controller (`Ui\`), not by `SignUp\`.
 - **Settled by stage 5:** the page tells a person's confirmation from an operator's release. After a release that was refused
   or failed it has words of its own (`pageReleased…` in `SignUpTexts`), not the operator's sentence («Hat am … nein gesagt …»)
-  and not «Ihre Bestätigung ist gespeichert». The wording is the owner's, his look is owed.
+  and not «Ihre Bestätigung ist gespeichert». Taken as built, see stage 5.
 - **The page approved by the owner 2026-12-19, with the board's margin on a phone:** the shared skeleton gives the card 1 rem
   around it up to 40 rem wide — so «Abmelden» and «Werbung per E-Mail» have it as well.
 
@@ -784,6 +784,18 @@ owner. The board answers of §5 replace the older words below. Points settled wh
 - **The cap's sentence** says when the next mail is possible («Wieder möglich ab …»), and the window already says it
   instead of asking.
 - **`tests/listing.php`** scans `src/SignUp/Ui/` as well (the trait stands there, not below `src/Ui/`).
+- **Approved by the owner 2026-12-19:** the list and the window of a sign-up. The other views (release, questions, help,
+  dashboard, the person's page after a release) are not shown to him one by one (his word the same day: a screen shows its
+  worth in the application); they were checked against the board and [`backend-screen.md`](../01-handbook/backend-screen.md)
+  without a deviation, he tests them in the application.
+- **Open points taken as built 2026-12-19** — not put to the owner one by one, each can change later:
+  - the texts of the person's page after a release (above). One of them fits less well: after a release refused for an
+    UNDELIVERABLE address it says «Bitte melden Sie sich nochmals an.», but a new sign-up gets no mail while the address
+    is blocked;
+  - a refused release ends the request (above): the link is used up, the person signs up again;
+  - a project form's fields stand in «Eingabe» under their payload keys (a known limit, `newsletter.md` `## pending`);
+  - a «Fehler» older than 12 months whose repeat succeeds loses its proof at the next cleanup
+    (`newsletter.md` NEWSLETTER-SIGNUP-REPEAT-001).
 
 Board S1 first; §0 Q3 answered 2026-12-18 (roles by config, S11).
 
