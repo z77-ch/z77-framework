@@ -551,7 +551,7 @@ O / J / R (new, group `sales`), `tests/module-order.php` M63–M72. Decided at b
    refusal writes nothing.
 8. **«Fakturieren» with the real ledger** is not driven by `tests/module-order.php` M (no payment
    set-up there); `tests/module-debtor.php` O books orders through the default ledger since this
-   stage — owed run (not released for stage 1).
+   stage — run green 2026-12-18 (835/0).
 9. **What an installation experiences before stage 4:** the journal starts empty; an order that
    stood in Termin / Geliefert before the update books its difference on its next write
    (consumption late, no reservation release) and asks no reason when moved back. Nothing is shown;
@@ -567,7 +567,7 @@ draft / validator / service); the screens Lager › Bestand (`Ui\StockController
 mounted under `/backend/order/stock` and `/backend/order/stock-movement`; the article list and
 window (B5); the menu group «Lager»; `.be-list__cell--negative`. Harness `tests/module-article.php`
 A25–A28, B6c, W1–W5, K40 (narrowed), S1–S12; `tests/module-article-stock.php` O3, J3a, F1–F7,
-V1–V3; `tests/navigation-seeds.php` NSEED-2g / 7e (expectations updated, NOT run). Readings — the
+V1–V3; `tests/navigation-seeds.php` NSEED-2g / 7e (expectations updated, green 2026-12-19). Readings — the
 owner confirms or corrects them at his look (none changes what is booked):
 
 1. **Action cells stay EMPTY** on Bestand and Bewegungen — «+ Wareneingang» (B1's proposal, board

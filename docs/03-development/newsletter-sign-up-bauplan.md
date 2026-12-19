@@ -639,7 +639,7 @@ saw the rendered mail before the commit. Points settled while building:
   `request()` stays well under a second. **§8 «template rendering in a guest request»:** run in section Q through the real
   `OutboxService` → `EmailService` path (no session, no current user).
 - **Two other harnesses assert the declared retry vetoes exactly** (`module-mailing` U4, `module-newsletter` UC4): adjusted
-  to the second entry `signup`, not run in this stage (not released) — owed with the next run of the group `mail`.
+  to the second entry `signup`, run green on the merged tree 2026-12-19 (162/0, 470/0).
 - **`SignUpRequests::PAGE`** (`/bestaetigung/{token}`) is defined now, because the mail needs it; `POST` and the routes
   come with stage 4. Until then a link in a queued mail leads to no page — nothing calls `request()` before stage 6.
 
