@@ -33,14 +33,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   without it (first user: «Zählzeitpunkt» of «Inventur eröffnen»).
 - **module-newsletter — public sign-up, stage 1: the data model (ADR-064).** Two new tables, `signup_request` (one row per sign-up
   request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
-  their entities in the new namespace `SignUp\`. Storage only — nothing reads or writes them yet. **Upgrade:** `vendor/bin/z77-db migrate`
+  their entities in the new namespace `SignUp\`. The storage of the stages below. **Upgrade:** `vendor/bin/z77-db migrate`
   (`Version20261218120000`, two new tables, expand-only).
-- **module-newsletter — public sign-up, stage 2: the hand-over registry, the texts, the default hand-over (ADR-064).** A library for
-  the coming sign-up, called by nothing yet: the registry `signUpHandOvers` (key ⇒ class implementing `SignUp\SignUpHandOver`, built in
+- **module-newsletter — public sign-up, stage 2: the hand-over registry, the texts, the default hand-over (ADR-064).** The library
+  behind the stages below: the registry `signUpHandOvers` (key ⇒ class implementing `SignUp\SignUpHandOver`, built in
   `newsletter` ⇒ `Marketing\NewsletterSignUp`, the marketing record's yes), the text list `signUpTexts` (shipped empty, defaults in
   `SignUp\SignUpTexts`), the mail veto `SignUp\MailVeto` over the suppression list. Additive in `MarketingRecords`: `operatorRefusal()`
   (the operator's refusal sentences, now used by Marketing-Datensätze too — unchanged) and `consentByPerson()` takes a first name and a
-  Briefanrede for a new record. A yes stored as `signup:<id>` reads «Anmeldung» in the column «Herkunft». No migration, nothing visible.
+  Briefanrede for a new record. A yes stored as `signup:<id>` reads «Anmeldung» in the column «Herkunft». No migration.
 - **module-newsletter — public sign-up, stage 3: the request service, the token, the confirmation mail (ADR-064).** `SignUp\SignUpRequests`
   — `request()` (the one call a sign-up form makes: stores a request, then queues the confirmation mail through the outbox unless the
   address is undeliverable, the hand-over's cap per address is reached or a test door has no redirect; the visitor is told nothing of
@@ -78,17 +78,17 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   sign-up again while the first is open gets the confirmation mail again — 24 hours after the last one at the earliest, the same link,
   valid anew (every form that calls `SignUpRequests::request()`); the list keeps one sign-up, its history names the visitor.
 - **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
-  sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the confirmation; a failed or
-  interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new request also deletes up to
-  100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
+  sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the
+  confirmation; a failed or interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new
+  request also deletes up to 100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
 - **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
   (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
   nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,
-  a service too («führt Bestand» decides later what is shown); a return in Termin reserves nothing; negative stock is allowed. No screen
-  yet. **Visible now:** bringing consumed stock back (a delivered order moved back, a quantity lowered in Geliefert, «Abgelegt» after
+  a service too («führt Bestand» only decides what is shown); a return in Termin reserves nothing; negative stock is allowed.
+  **Visible:** bringing consumed stock back (a delivered order moved back, a quantity lowered in Geliefert, «Abgelegt» after
   Geliefert) asks for the «Grund der Rückbuchung» in the order window — until now that question never came. An article that has stock
   movements cannot be deleted any more, only deactivated. Orders already in Termin / Geliefert before the update are not in the journal
-  until the step «Lager in Betrieb nehmen» (stage 4). A project that overrides `articleConfig.inc.php` must add
+  until the step «Lager in Betrieb nehmen» (stage 4, below). **Upgrade:** `vendor/bin/z77-db migrate`. A project that overrides `articleConfig.inc.php` must add
   `Stock\Entities\StockMovement` to its `doctrineEntities`.
 - **module-article — stock figures, the screens Lager › Bestand and Lager › Bewegungen (P7b stage 2).** A new menu group «Lager» under
   Auftragswesen: **Bestand** lists every article that «führt Bestand» with Bestand · Reserviert · Verfügbar (negative red), filters
@@ -110,8 +110,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-article, module-order — «Lager in Betrieb nehmen» (P7b stage 4).** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …»
   while orders in Termin or Geliefert are missing in the stock journal (after the update: the orders from before it). The button opens a
   last look, then reserves the Termin orders and consumes the Geliefert ones; the orders themselves are not changed. An order that cannot
-  be taken is named with its reason (also one somebody is saving at that moment, on MariaDB and MySQL 8 alike), the others are in; repeating never books twice; a new installation never sees the step. No
-  migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
+  be taken is named with its reason (also one somebody is saving at that moment, on MariaDB and MySQL 8 alike), the others are in;
+  repeating never books twice; a new installation never sees the step. No migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
   `stockSources` (else the bar never appears and the old orders stay out of the stock).
 - **module-article — the stocktake, Lager › Inventur (P7b stage 5).** «+ Inventur» opens one for a count time (also in the past) over
   all stock articles or one product group with its sub-groups; orders still in Termin that hold such goods are listed as a warning. The
@@ -149,7 +149,6 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-order, module-article — the help says what the stock does.** The help of the order list, the order window, the order statuses
   and the guide «Ablauf eines Auftrags» described the stock as not available; they now say what an order reserves and books, and when it
   asks for the «Grund der Rückbuchung».
-
 - **module-backend — System › Navigation: «Verweis» can be searched.** The field in «Neuer Eintrag» / «Neues Kind in …» / «Eintrag
   bearbeiten» shows the whole menu (Bereich › Slot › Einträge) with a search over all levels and the path of each entry; «×» or
   «— kein Verweis» removes the ref. The same targets as before can be chosen, and the server checks them as before.

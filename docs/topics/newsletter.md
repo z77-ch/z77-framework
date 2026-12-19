@@ -354,7 +354,7 @@ job `newsletter` (every:1m) per sending newsletter:
 - **Manual check on z77.ch** (owner): the label «Kurztext neben dem Betreff» and its help section; the gap above «Platzhalter»; the first tab «Inhalt» not cut off at the left in Schwarz-Weiss (the fill keeps its padding — cause found in the code, not seen in a browser: the demo installation has no module-newsletter).
 - **F-23** (low): a block declares the source / parameter it needs, the editor warns when it is added.
 - **Deferred by the owner (2026-12-06, «später»), void since 2026-12-17:** `Source\ChecksBasis` (a source's own refusal sentence for an Art) and the config switch `memberSource.basis` — a source no longer proves an Art (ADR-063), and the source «Members» is gone; nothing to build unless a project asks.
-- **Later (not v1):** topics / lists for subscribers (Q6); public sign-up with double opt-in ; records for member accounts (Q9 of the marketing record: none for now); a consent history; `cards` block; stacking / three columns; bounce mailbox; outbox priority; name in `To:` (G7); a general header API; language variants; several sends of one newsletter; a column «Art» on the list.
+- **Later (not v1):** topics / lists for subscribers (Q6); records for member accounts (Q9 of the marketing record: none for now); a consent history; `cards` block; stacking / three columns; bounce mailbox; outbox priority; name in `To:` (G7); a general header API; language variants; several sends of one newsletter; a column «Art» on the list.
 
 ## see also
 

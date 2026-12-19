@@ -1,6 +1,6 @@
 # ADR-064 — Public sign-up: a request, a confirmation link, a hand-over registry
 
-**Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); nothing is built, the build plan follows. Open: the lawyer's question (Q11/R4).
+**Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); stages 1 to 7 of the build plan are built (2026-12-18 / 19), stage 8 is not. Open: the lawyer's question (Q11/R4).
 **Addenda 2026-12-19:** how the default form wears the website's layout; an identical submit of an open request sends its
 mail again (decisions 2, 8 and 19) — see the two addenda at the end.
 Changed 2026-12-18 (owner, on the build plan's questions Q1–Q3): the default form uses the blur
