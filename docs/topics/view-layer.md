@@ -1,6 +1,6 @@
 # view-layer
 
-2026-11-14
+2026-12-19
 
 ## entry
 
@@ -44,6 +44,7 @@ SOURCE=/packages/module-backend/res/view/templates/html-shell-skeleton.tpl.php
 SOURCE=/packages/module-backend/res/view/templates/partials/flashMessages.tpl.php
 SOURCE=/packages/module-backend/res/view/templates/partials/popupMessages.tpl.php
 SOURCE=/docs/01-handbook/templates.md
+SOURCE=/tests/layout-module.php
 
 ## mental model
 
@@ -94,6 +95,37 @@ See ADR-005 (revised 2026-06-02).
 ```
 
 The keys under `body` become template variables in the document skeleton. Backend skeleton renders `<?= $flash ?>` and `<?= $messages ?>` next to `$header` / `$footer`. Modules that omit these keys do not render feedback containers; backend and frontend both declare them (the frontend since FE-MSG-001, [`messages.md`](messages.md)).
+
+## wearing another module's layout (`layoutModule`)
+
+An action of one module can stand in the layout of another — the case it was built for (2026-12-19,
+ADR-064 addendum): a public form of module-newsletter in the website's layout. One key in the
+CONTROLLER layout config, its value the key of the module that owns the layout:
+
+```php
+// {module}/src/Ui/Config/{Group}/{controller}ControllerConfig.inc.php
+return [
+    'layoutModule' => 'frontend',
+    // optional, on top of the website's: entries without a namespace are THIS module's
+    'styleSheets'  => [['name' => 'sign-up']],
+];
+```
+
+| From the layout module (override-first, so a project's own website layout) | From the requested module |
+|---|---|
+| `Ui/Config/layoutConfig`: skeleton, head and body sections, stylesheets, scripts | `body.main` — the action template or its own pin; a `main` the layout module pins is not worn |
+| the default namespace of config entries and of `$this->partial()` in the skeleton and every section but `main` | the default namespace in `main` and of the own controller config's entries |
+| `$site` (`site` config), `$languageSwitch` and the hreflang set (`languages` config) | routing, alias, roles, CSRF, page cache policy, help |
+
+- Order: the layout module's `layoutConfig`, then the own controller config on top (it adds sections and
+  assets, and replaces the skeleton when it names one). The own module's `layoutConfig` is not read.
+- Read by `LayoutManager::getLayoutModule()` — the one question; the key counts in a controller config
+  only, not in a module's `layoutConfig` (no chains).
+- The module is not installed → `NotFoundException`, a 404 in page and fetch mode.
+- Fetch mode answers `main` alone, as ever.
+- Not worn: the website's admin overlay — it is `AbstractFrontendController::html()`'s, not the layout's.
+- The kernel knows no module by name: the value is the project's or the module's, and a module that uses
+  the key lists the other one under `suggest` in its `composer.json`, not under `require`.
 
 ## escaping
 
@@ -211,6 +243,9 @@ prototype handoff.
 - When naming a context key → MAY use any name; the three render scopes (`TemplateRenderer`, `EmailService`, `StylesheetManager`) keep their locals behind the `z77Tpl` prefix so nothing is shadowed. When touching one of those scopes → MUST keep the prefix AND `EXTR_SKIP`: dropping the prefix silently swallows a same-named key, dropping `EXTR_SKIP` lets a key decide which file is included (resolved 2026-08-07, was MEM-003 + review-create-css B1)
 - When placing an action template or controller-owned partial → MUST nest it under `res/view/templates/{Group}/{Controller}/`, mirroring the controller namespace; MUST NOT place it flat by controller base name
 - When adding a controller-owned partial via `addPartials()` → MUST prefix the path with the group (`'Content/NavigationController'`); module-wide partials stay flat under `partials/`
+- When an action should stand in another module's layout (a public form in the website) → MUST name that module with `layoutModule` in the controller layout config; MUST NOT copy its `layoutConfig` (a project that changed its website would get the stock look) and MUST NOT let a module's `composer.json` require the other one for it
+- When an action that wears another module's layout writes something or answers without `html()` (a form's submit, a JSON check) → MUST check for that module itself before it works: the 404 comes from `html()`. MUST ask `in_array('frontend', DI::getModuleManager()->getModuleKeys(), true)`, MUST NOT ask `hasModule('frontend')` — that throws when the missing module is the configured `defaultModule` (LAYOUT-MODULE-001)
+- When adding a partial of the own module to another section than `main` of a worn layout → MUST pass the namespace to every `$this->partial()` inside it; the default there is the layout module's
 - When a screen shows the installation's logo / brand mark → MUST render `partials/brandMark` from the `Z77\Shared` namespace and pass the block class the area styles; MUST NOT hard-code a wordmark or an `<img>` in the template (that is what left `z77` sitting in three templates until 2026-08-11) and MUST NOT introduce a brand config value — a project overrides the one partial. The logo
   the mark may show comes from ONE module through the class registries `brandLogo` (inlined,
   `'logo' => true`) and `siteLogo` (a public address, `'siteLogo' => true`) — MUST NOT declare
@@ -227,6 +262,7 @@ prototype handoff.
 
 ## known issues
 
+- **LAYOUT-MODULE-001** — built 2026-12-19 (owner: option (b) of the sign-up plan's §0 Q4). `layoutModule` in a controller layout config, see «wearing another module's layout». `ModuleManager::hasModule()` throws a `RuntimeException` (a 500) instead of answering false when the missing module is the configured `defaultModule` — `frontend` on stock, also on an installation without module-frontend; `getLayoutModule()` therefore asks the module keys. Harness `tests/layout-module.php`; with `Z77_LAYOUT_REFERENCE=<git revision>` it also compares the framework's own pages byte for byte with the ones that revision's `LayoutManager`, `HtmlView` and `AbstractBaseController` render. First user: the sign-up form (stage 6 of [`../03-development/newsletter-sign-up-bauplan.md`](../03-development/newsletter-sign-up-bauplan.md)).
 - **VIEW-SKELETON-NAMES-001** — resolved 2026-12-05 (reported by a client project, F-20). A skeleton receives the controller's view variables beside its sections, and printed its optional slots unchecked: a project's array `$messages` showed «Array» plus a warning. The slots a project can collide with now print a string only (`is_string($x ?? null) ? $x : ''`): frontend `html-default-skeleton` (`header`, `main`, `footer`, `flash`, `messages`, `preview`, `adminOverlay`), backend bare / guest / shell (`flash`, `messages`), member default / shell (`flash`). The names stay reserved — see `## rules`.
 - **LAYOUT-FETCH-SKEL-001** — resolved 2026-11-02 (owner's test on a real installation). A module without its own `html-fetch-skeleton.tpl.php` answered every fetch that reached one of its pages with a 500: module-member's login, after the browser followed a redirect in fetch mode. `LayoutManager` now falls back to the one in `Z77\Shared`; a module's own still wins. Open: such a fetch receives the login page's `main` as its answer, not a signal that the session ended; a caller that wants one needs the guard to answer an envelope.
 - **PARTIAL-LABELS-001** — built 2026-07-17 (see «partial labels» section). Verified: gate

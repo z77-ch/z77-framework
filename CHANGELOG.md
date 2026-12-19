@@ -16,6 +16,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **kernel — an action can stand in another module's layout.** The new key `'layoutModule' => 'frontend'` in a CONTROLLER layout config
+  (`src/Ui/Config/{Group}/{controller}ControllerConfig.inc.php`) gives the pages of that controller the website's skeleton, header, footer,
+  stylesheets, scripts, site identity and language switch — the project's own ones where it overrides them; the page content stays the
+  module's. A layout module that is not installed answers 404. Without the key every page is as before; nothing to do on an update
+  (ADR-064 addendum, the base for the public newsletter sign-up form).
 - **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
   filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
   `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.

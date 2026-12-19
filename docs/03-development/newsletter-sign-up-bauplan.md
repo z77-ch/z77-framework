@@ -2,8 +2,10 @@
 
 **Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
 (approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
-day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default hand-over; request service, token, confirmation mail — §6); stages 4–8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
-§0 Q4 is answered (b, 2026-12-18). Before stages 4, 5 and 6: their boards (§5).
+day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
+hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout) — §6;
+stages 4, 5, 6, 7 and 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
+§0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
 [`security.md`](../topics/security.md). Model: [`marketing-record-bauplan.md`](marketing-record-bauplan.md).
@@ -40,7 +42,7 @@ consequence he may not have seen, it is asked here and not decided.
   another role changes its config. No
   `releaseRole()` on the interface. Consequence: the role is per action, the same for every hand-over of
   an installation (S11).
-- **Q4 — answered 2026-12-18 (owner): (b), «if it does not get too complicated» — the build of stage 6a states its size first; if it grows beyond a small kernel addition, back to the owner.** **How does the default form wear the website's skeleton? (new 2026-12-18) — blocks stage
+- **Q4 — answered 2026-12-18 (owner): (b), «if it does not get too complicated» — the build of stage 6a states its size first; if it grows beyond a small kernel addition, back to the owner. Confirmed 2026-12-19 (owner): (b). Built the same day, stage 6a (§6); the facts below are the state before it.** **How does the default form wear the website's skeleton? (new 2026-12-18) — blocks stage
   6.** Verified in the code: no package outside module-frontend renders in the website's skeleton today.
   The layout follows the MODULE OF THE REQUEST — `LayoutManager` takes its namespace from the routed module
   (`packages/kernel/core/src/Services/LayoutManager.php:77`) and reads that module's `Ui/Config/layoutConfig`
@@ -334,7 +336,8 @@ All in ADR-064 (23 numbered decisions, the owner's answers Q1–Q12, changed 202
 - **S12 — module-frontend is a suggestion, not a requirement** (after §0 Q1): module-newsletter borrows
   `partials/publicForm` and `public-form.js` by the namespace `Z77\Module\Frontend` (module-member's way,
   §2.4), lists module-frontend under `suggest` in its `composer.json`, and its three form actions answer 404
-  while `ModuleManager::hasModule('frontend')` is false — without a website there is no public form.
+  while `ModuleManager::getModuleKeys()` does not list `frontend` (not `hasModule()`, stage 6a) — without a
+  website there is no public form.
 
 ## 4. Contract for projects (new, «sign-up contract v1»)
 
@@ -458,7 +461,8 @@ the harness contract of testing.md, its own schema and temp installation; the re
 | 3 | Request service, token, confirmation mail | stage 2 |
 | 4 | The confirmation pages `/bestaetigung/…` | stage 3, board S2 |
 | 5 | Operator's list: release, resend, repeat, discard (roles by config) | stage 4, board S1 |
-| 6 | Default form — an action reached through a navigation entry, blur check | stage 3, §0 Q4, board S3 |
+| 6a | Kernel: an action wears another module's layout (`layoutModule`) | — (§0 Q4 confirmed 2026-12-19) |
+| 6 | Default form — an action reached through a navigation entry, blur check | stages 3 and 6a, board S3 |
 | 7 | Retention | stage 4 |
 | 8 | Docs and release | all; the lawyer before the first real use |
 
@@ -748,17 +752,38 @@ Board S1 first; §0 Q3 answered 2026-12-18 (roles by config, S11).
   EDITOR does not see it — the whole list is ADMIN by default); a request of the harness or of a test form:
   the list, «Freigeben …», «Mail erneut senden …».
 
+### Stage 6a — kernel: an action wears another module's layout
+
+**Built 2026-12-19** — the kernel part of §0 Q4 (b), on its own: no sign-up code in it, nothing visible
+on any installation until a controller config names the key. Contract and limits: view-layer.md «wearing
+another module's layout», LAYOUT-MODULE-001; ADR-064 addendum. Harness `tests/layout-module.php` (group
+`kernel`, a fixture module on the real stack, no database). Points settled while building:
+
+- The key is `layoutModule`, in the CONTROLLER layout config: the value is a module key, and the name says
+  which module it means. In a module's `layoutConfig` it is not read — no chain of layouts.
+- `LayoutManager::getLayoutModule()` is the one question; `LayoutManager`, `HtmlView` (a second default
+  namespace for everything but `main`) and `AbstractBaseController` (`site`, `languages`) use it.
+- A `body.main` the website's `layoutConfig` pins is not worn — `main` is always the own action's.
+- A missing layout module is a 404 out of `html()`, in page and fetch mode. It is asked through
+  `ModuleManager::getModuleKeys()`: `hasModule()` THROWS for a missing module that is the configured
+  `defaultModule` — `frontend` on stock.
+- **For stage 6:** S12 and the stage's text said `hasModule('frontend')`; that call is a 500, not a 404, on
+  an installation without module-frontend whose `defaultModule` was left alone — both reworded. `subscribeAction()` (before
+  it handles a POST) and `checkAction()` (JSON, never reaches `html()`) check the module keys themselves;
+  `thanksAction()` needs no check of its own.
+- The admin overlay is not worn; an editor on the sign-up page has no overlay bar there.
+
 ### Stage 6 — the default form: an action reached through a navigation entry
 
-Board S3 first; §0 Q1 and Q2 answered 2026-12-18; **waits for the owner's answer to §0 Q4** (the way into
-the website's skeleton — under (b) its kernel part is a stage 6a with its own commit before this one). The first stage a
+Board S3 first; §0 Q1 and Q2 answered 2026-12-18, Q4 confirmed 2026-12-19: the website's layout by
+`layoutModule` (stage 6a, built) in `src/Ui/Config/Main/signUpControllerConfig.inc.php`. The first stage a
 visitor can reach. *Changed 2026-12-18 (owner): no reserved route `/newsletter`, the blur check, the
 website's skeleton.*
 
 - **Code:** `Marketing\NewsletterSignUpForm extends FormDefinition` (one field `email`, required, max 254,
   `autocomplete="email"`; `formKey` `newsletter-signup`; no `checkUrl()` — derived from the routing target,
   §2.4); `src/Ui/Controllers/Main/SignUpController.php` (S10, S12), each action 404 while
-  `hasModule('frontend')` is false:
+  `getModuleKeys()` does not list `frontend` (stage 6a):
   - `subscribeAction()` (GET / POST): `addJs('public-form', 'Z77\\Module\\Frontend')`; `PublicFormHandler`
     with `withRateLimit(3, silent: true)` (decision 13); `process()` calls `request('newsletter', …,
     <language of the request>, [])` and returns true → PRG to the thank-you action's public URL (S10);
@@ -766,7 +791,7 @@ website's skeleton.*
   - `checkAction()` — `PublicFormCheckTrait::blurCheck(new NewsletterSignUpForm())`.
   Templates `res/view/templates/Main/SignUpController/subscribeAction.tpl.php` (heading, lead,
   `partials/publicForm` of `Z77\Module\Frontend`, as module-member's login page) and `thanksAction.tpl.php`;
-  the skeleton by §0 Q4 (under (a): `src/Ui/Config/Main/signUpControllerConfig.inc.php`). Texts `formHeading`,
+  the layout by `src/Ui/Config/Main/signUpControllerConfig.inc.php` with `'layoutModule' => 'frontend'` (stage 6a). Texts `formHeading`,
   `formLead`, `thanksHeading`, `thanksText` in `SignUpTexts` — the lead says plainly what the yes is for
   (R4); the button and the field messages are the partial's kernel keys (`form.submit`, the validator's).
   `composer.json`: module-frontend under `suggest` (S12).
@@ -824,12 +849,11 @@ website's skeleton.*
 - `docs/topics/security.md` — the two new users of `#[Stateless]` / `#[CapabilityPost]` and the fence.
 - `docs/topics/forms.md` — `see also`: a public form that stores a request instead of mailing; one more
   user of the blur check.
-- `docs/topics/navigation.md` — only if §0 Q4 (b) is chosen: the module whose action wears the website's
-  layout (stage 6a documents it there or in its own topic).
+- The website's layout for a module's action is documented (stage 6a, view-layer.md); nothing left here.
 - Module README — «Sign-up contract v1» (§4), the two confirmation routes, how a project links the default
   form (navigation entry, alias, optionally the thank-you entry), the roles and how to change them, the
   privacy-policy line an installation needs (ADR-064 consequences); the code comment of
-  `src/Ui/Config/layoutConfig.inc.php` («cannot borrow the website's layout») follows §0 Q4.
+  `src/Ui/Config/layoutConfig.inc.php` («cannot borrow the website's layout») was reworded in stage 6a.
 - ADR-064 status; `CHANGELOG.md` with an upgrade note (migration, the confirmation routes `/bestaetigung`
   and `/bestaetigung/bestaetigen` — a website page of that name is hidden from then on —, the default form
   appears only after the project adds its navigation entry, the list is ADMIN, the job off);

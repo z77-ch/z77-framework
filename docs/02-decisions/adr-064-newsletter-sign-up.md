@@ -1,6 +1,7 @@
 # ADR-064 — Public sign-up: a request, a confirmation link, a hand-over registry
 
 **Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); nothing is built, the build plan follows. Open: the lawyer's question (Q11/R4).
+**Addendum 2026-12-19:** how the default form wears the website's layout — see «Addendum» at the end.
 Changed 2026-12-18 (owner, on the build plan's questions Q1–Q3): the default form uses the blur
 check like every public form and stands in the website's skeleton; it gets NO reserved route — a
 project reaches it through a navigation entry with its own alias; only the confirmation pair stays
@@ -426,3 +427,25 @@ Verified 2026-12-18 in the code — the build plan [`newsletter-sign-up-bauplan.
 | A reserved route `/newsletter` (and `/newsletter/danke`, `/newsletter/pruefen`) for the default form | The router's first rule on every installation with the module: it hides a website page of that name and everything under it; the project cannot choose the path (owner 2026-12-18) |
 | The default form without the blur check, in the module's script-free public skeleton | The blur check is the norm for every public form, the framework's included (owner 2026-12-18) |
 | A role declared by the hand-over (`releaseRole()`) | Roles are config per controller action everywhere in the framework; a second source of roles in code (owner 2026-12-18) |
+
+## Addendum 2026-12-19 — the default form wears the website's layout by one config key
+
+Decision 21 left open HOW an action of module-newsletter wears the website's skeleton (build plan §0
+Q4). The owner chose (b) on 2026-12-18 and confirmed it on 2026-12-19, on the condition that it stays a
+small kernel addition. Built the same day as stage 6a of the plan:
+
+- A CONTROLLER layout config may name the module whose layout its pages wear:
+  `'layoutModule' => 'frontend'`. The layout config, skeleton, sections and assets, the site identity
+  and the offered languages are then that module's, override-first — a project's own website layout is
+  worn without further work. `main`, routing, alias, roles, CSRF and the page cache stay the requested
+  module's. Without the key nothing changes.
+- It is generic kernel API, not a newsletter feature: the kernel names no module, and no package
+  requires another one for it. A layout module that is not installed answers 404.
+- Not included: the website's admin overlay. It belongs to module-frontend's base controller, not to the
+  layout.
+- Rejected: a controller config that copies module-frontend's `layoutConfig` (a project with its own
+  website layout would have to keep a second copy — Rule 2); a trait for a controller the project writes
+  (against Q8 (a), «usable without project code»).
+
+Contract, rules and limits: [`view-layer.md`](../topics/view-layer.md) «wearing another module's layout»,
+LAYOUT-MODULE-001.
