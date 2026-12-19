@@ -9,7 +9,7 @@ use Z77\Core\DI,
 ;
 
 /**
- * Service › Logs: the files in `logs/`, to download (owner 2026-12-15). Nothing is shown, changed or
+ * Service › Protokolle › Logs: the files in `logs/`, to download (owner 2026-12-15). Nothing is shown, changed or
  * deleted here; what a log means is for its own screen or the person who opens the file.
  *
  * SUPER_USER on every action (`backendConfig`): the files hold personal data, and an error trace can

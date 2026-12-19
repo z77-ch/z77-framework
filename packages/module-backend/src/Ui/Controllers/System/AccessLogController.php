@@ -13,7 +13,7 @@ use Z77\Core\DI,
 ;
 
 /**
- * Stammdaten › System › Anmeldeprotokoll: who signed in to the backend, the member area and the app,
+ * Service › Protokolle › Anmeldeprotokoll: who signed in to the backend, the member area and the app,
  * who was refused, whose access changed ({@see AccessLog}, access-log.md). Read only; the module
  * role ADMIN is the rule, no entry of its own in `backendConfig`.
  *

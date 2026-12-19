@@ -90,7 +90,7 @@ field name, the form partial and the notification-mail body can both be generic.
   (`REMOTE_ADDR`, one lookup) and shares it between gate and line, so the log can never
   show a different country than the one the gate decided on. The blocklist
   (`Z77\Shared\Entities\BlockedCountry`, `data/framework/forms/blocked-countries.json`)
-  is installation DATA, edited on Backend → Service → Formular-Protokoll
+  is installation DATA, edited on Backend → Service → Protokolle → Formular-Protokoll
   (`FormLogController`) — the tally and the block button share a page, and the prefilled
   reason names its counting window.
 - **The log is data-minimal by default.** A line carries technical facts — form key,
@@ -321,7 +321,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 - [`mail.md`](mail.md) — `EmailService::sendForm()` is what the handler calls; recipients, subject and routing per form key live there (config + backend override)
 - [`security.md`](security.md) — `FormGuard` mechanics, the CSRF contract (`#[Csrf]` vs. in-action) and why the blur endpoint needs no in-action check
 - [`geoip.md`](geoip.md) — the country lookup the geo guard asks (database, licence duties, `geoip-update` job, per-installation setup)
-- [`backend.md`](backend.md) — `FormLogController` (Service → Formular-Protokoll): the surface that shows the form log and edits the country blocklist
+- [`backend.md`](backend.md) — `FormLogController` (Service → Protokolle → Formular-Protokoll): the surface that shows the form log and edits the country blocklist
 - [`jobs.md`](jobs.md) — `form-log-cleanup` (operator-switched, deletes) and `geoip-update` (scheduled, licence duty): the two jobs behind the guard
 - [`view-layer.md`](view-layer.md) — how the partial is resolved override-first, and the template helpers (`e()`, `t()`) the form templates rely on
 - [`translation.md`](translation.md) — `t()` with `{$placeholder}` params and where the dictionaries live (backend editor included)

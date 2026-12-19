@@ -143,6 +143,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **kernel — every log in one menu folder.** Service › «Protokolle» holds «Formular-Protokoll», «Anmeldeprotokoll» (until now under
+  Stammdaten › System) and «Logs»; addresses and roles are the same. A new installation has it so. An existing one keeps its entries
+  where they are; the update adds the empty folder, which the menu shows once entries are moved into it (Webseiten › Navigation).
 - **module-article — Stammdaten › Artikel shows the stock.** The column «Bestand» shows the stock on hand (negative red, «–» for an
   article without «Führt Bestand») instead of «ja / nein»; «Spalten» offers Reserviert, Verfügbar and Einstandswert. The article window
   has a new section «Lager» with «Führt Bestand» (moved out of the MWST row), «Einstandswert», the figures and a «Bewegungen» link.

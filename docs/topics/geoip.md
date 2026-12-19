@@ -47,7 +47,7 @@ an exception, an outage or a locked-out customer.
   with the forms.** `CountryLookup` answers; `PublicFormHandler::withGeoGuard()`
   decides, `Z77\Shared\Forms\CountryBlocklist` holds the list
   (`data/framework/forms/blocked-countries.json` — installation data, not
-  config), and Backend → Service → «Formular-Protokoll» is where the evidence
+  config), and Backend → Service → Protokolle → «Formular-Protokoll» is where the evidence
   and the switch share a page. This topic keeps the database and the licence;
   gate, log, blocklist and surface are documented in
   [`forms.md`](forms.md). The list is deliberately NOT under
@@ -172,7 +172,7 @@ installation without a key runs fine and simply answers no country.
   `memberConfig` override still does anything. It is dead since 2026-08-27 and
   reads as an empty rule — silently, because the config is a whole-file
   override and nothing can tell an intentional key from a leftover. A project
-  carrying one has to re-enter its countries on Service → Formular-Protokoll;
+  carrying one has to re-enter its countries on Service → Protokolle → Formular-Protokoll;
   the leftover key should then be deleted so the next reader is not misled.
 - **GEOIP-DECODE-BOUND-001** — resolved 2026-12-12 (owner decision, external review 08
   EXT-PUBLIC-03, [`findings/08`](../03-development/external-review/findings/08-mail-newsletter-public-forms.md)).
@@ -210,5 +210,5 @@ installation without a key runs fine and simply answers no country.
 - [`jobs.md`](jobs.md) — the runner, and the delete-vs-schedule rule this job is the exception to
 - [`forms.md`](forms.md) — the geo guard that consumes the lookup: gate, form log, blocklist and the `identityField()` opt-in
 - [`stats.md`](stats.md) — the second consumer: the web statistics resolve the country per PAGE VIEW (not per submit), so the reader's open-and-walk cost is paid on every public request — measured there
-- [`backend.md`](backend.md) — `FormLogController` (Service → Formular-Protokoll): the surface that shows the log and edits the blocklist, navigation seed key `form-log` (`navigation.d/kernel.json`, added to an existing installation by the installer, ADR-050)
+- [`backend.md`](backend.md) — `FormLogController` (Service → Protokolle → Formular-Protokoll): the surface that shows the log and edits the blocklist, navigation seed key `form-log` (`navigation.d/kernel.json`, added to an existing installation by the installer, ADR-050)
 - [`persistence-file.md`](persistence-file.md) — where `blocked-countries.json` lives and how the store assigns its ids

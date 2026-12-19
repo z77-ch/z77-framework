@@ -98,7 +98,9 @@ out by the clock, a dead or twice-clicked member link. The machine API has no si
 
 ## screen
 
-Stammdaten › System › Anmeldeprotokoll, `/backend/system/access-log/list`, read only, module role ADMIN. A standard list
+Service › Protokolle › Anmeldeprotokoll (owner 2026-12-19: beside the other logs, not under Stammdaten — that is data one
+maintains; an installation from before keeps its entry where it is until someone moves it in Webseiten › Navigation),
+`/backend/system/access-log/list`, read only, module role ADMIN. A standard list
 ([`listing.md`](listing.md)), action cell empty, toolbar with the filters «Ergebnis» and «Bereich». Two named exceptions:
 
 - **Search and paging work over files**, not in a database: over what `AccessLog::recent()` returns, at most the last

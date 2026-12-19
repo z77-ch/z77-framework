@@ -10,7 +10,7 @@ use Z77\Shared\Auth\AccessLog,
 ;
 
 /**
- * Stammdaten › System › Anmeldeprotokoll as a standard list (listing.md, access-log.md): Zeitpunkt ·
+ * Service › Protokolle › Anmeldeprotokoll as a standard list (listing.md, access-log.md): Zeitpunkt ·
  * Ereignis · Benutzer · Bereich · IP-Adresse · Gerät · Detail. Read only, no leading cell.
  *
  * ⚠️ Two named exceptions to the standard (access-log.md): the rows come from FILES, so search and

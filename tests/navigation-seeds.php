@@ -175,10 +175,12 @@ $expectedBackend = [
     'backend-main: Service > E-Mail [backend/service/email-settings/list]',
     'backend-main: Service > Jobs [backend/service/job/list]',
     'backend-main: Service > Import [backend/service/import/list]',
-    'backend-main: Service > Formular-Protokoll [backend/service/form-log/list]',
     'backend-main: Service > Statistik [backend/service/stats/list]',
     'backend-main: Service > Postausgang [backend/service/outbox/list]',
-    'backend-main: Service > Logs [backend/service/log-file/list]',
+    'backend-main: Service > Protokolle',
+    'backend-main: Service > Protokolle > Formular-Protokoll [backend/service/form-log/list]',
+    'backend-main: Service > Protokolle > Anmeldeprotokoll [backend/system/access-log/list]',
+    'backend-main: Service > Protokolle > Logs [backend/service/log-file/list]',
     'backend-main: Stammdaten',
     'backend-main: Stammdaten > Firma',
     'backend-main: Stammdaten > Firma > Mandant [backend/finance/mandator/edit]',
@@ -192,7 +194,6 @@ $expectedBackend = [
     'backend-main: Stammdaten > Kontakte > Kontaktgruppen [backend/contact/contact-group/list]',   // ui-patterns K4
     'backend-main: Stammdaten > System',
     'backend-main: Stammdaten > System > Benutzer [backend/system/backend-user/list]',
-    'backend-main: Stammdaten > System > Anmeldeprotokoll [backend/system/access-log/list]',
 ];
 $expectedFrontend = [
     'frontend-main: Home [frontend/main/index/home]',
@@ -363,7 +364,7 @@ $run = static fn(array $roots) => (new ReflectionMethod(Install::class, 'seedNav
 $run($chRoots);
 $written = json_decode((string) file_get_contents($navFile), true);
 check('NSEED-7a fresh: navigation.json holds the target tree', outline($written) === $expected);
-check('NSEED-7b the output names the added entries', str_contains($io->out(), 'Navigation seeds → 40 entries added')
+check('NSEED-7b the output names the added entries', str_contains($io->out(), 'Navigation seeds → 41 entries added')
     && str_contains($io->out(), '+ «Journal» (journal)'), $io->out());
 check('NSEED-7c written like FileStorage (pretty, unescaped unicode, no BOM)',
     str_contains((string) file_get_contents($navFile), '"Übersetzungen"') && !str_starts_with((string) file_get_contents($navFile), "\xEF\xBB\xBF"));
@@ -379,7 +380,7 @@ unlink($navFile);
 $io->lines = [];
 $run($chRoots);
 check('NSEED-7f no navigation.json at all: created (the backend menu, no frontend pages)',
-    is_file($navFile) && count(json_decode((string) file_get_contents($navFile), true)) === 40);
+    is_file($navFile) && count(json_decode((string) file_get_contents($navFile), true)) === 41);
 file_put_contents($navFile, '{ broken');
 $thrown = '';
 try { $run($chRoots); } catch (\RuntimeException $e) { $thrown = $e->getMessage(); }
@@ -396,7 +397,7 @@ check('NSEED-8a the spec carries the seeds, the source folds them in',
     count($spec['navigation_seeds']) === 7 && $source instanceof NavigationSeedSource);
 $navSet = $source->recordSets()[Navigation::class];
 check('NSEED-8b Navigation set = default (ids kept) + every seed entry',
-    count($navSet) === 9 + 40 && array_slice(array_column($navSet, 'id'), 0, 9) === [3, 4, 5, 8, 9, 10, 11, 12, 13]);
+    count($navSet) === 9 + 41 && array_slice(array_column($navSet, 'id'), 0, 9) === [3, 4, 5, 8, 9, 10, 11, 12, 13]);
 
 // Target: the hand-built installation without Geschäftsjahre, aliases of the fresh ids +100.
 $aliasTarget = array_map(static function (array $a) { $a['navigation_id'] += 100; return $a; },

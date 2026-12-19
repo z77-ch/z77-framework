@@ -61,9 +61,9 @@ URL schema: `/backend/{group}/{controller}/{action}` (ADR-005). Role = the minim
 | Service › E-Mail | `/backend/service/email-settings/list` | admin | Form recipients and document-mail texts |
 | Service › Jobs | `/backend/service/job/list` | superUser | Schedules, run now, queue, history, runner heartbeat |
 | Service › Import | `/backend/service/import/list` | superUser | Adopt framework defaults or an inbox JSON file, record by record (ADR-032) |
-| Service › Formular-Protokoll | `/backend/service/form-log/list` | admin | Public-form submits, country blocklist (geo guard) |
+| Service › Protokolle › Formular-Protokoll | `/backend/service/form-log/list` | admin | Public-form submits, country blocklist (geo guard) |
 | Service › Statistik | `/backend/service/stats/list` | admin | Monthly web statistics, client link, monthly mail; link door `/stats/report/{token}` (guest) |
-| Service › Logs | `/backend/service/log-file/list` | superUser | Download the files in `logs/` |
+| Service › Protokolle › Logs | `/backend/service/log-file/list` | superUser | Download the files in `logs/` |
 | Service › Postausgang | `/backend/service/outbox/list` | admin | Mount of `z77/module-mailing` |
 | — | `/backend/service/member-accounts/list` | admin | Mount of `z77/module-member` (no menu seed entry) |
 | Finanzen, Aufträge, Kontakte, Drive | `/backend/{finance,order,contact,documents}/…` | admin | Mounts of `module-vat`, `module-financial`, `module-debtor`, `module-receipt`, `module-creditor`, `module-mandator`, `module-order`, `module-article`, `module-contact`, `module-dms` |

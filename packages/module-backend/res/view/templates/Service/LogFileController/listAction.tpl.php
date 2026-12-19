@@ -1,6 +1,6 @@
 <?php
 /**
- * Service › Logs — the files in `logs/`, to download. A short fixed list (listing.md), no standard
+ * Service › Protokolle › Logs — the files in `logs/`, to download. A short fixed list (listing.md), no standard
  * list: a directory scan of a few dozen files, the last written first. One action per row, so its
  * icon stands in the leading cell (backend-screen.md §4).
  *

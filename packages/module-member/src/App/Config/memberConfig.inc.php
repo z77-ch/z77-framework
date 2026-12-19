@@ -180,7 +180,7 @@ return [
 
     // NOTE: the blocked countries used to sit here as `blockedCountries`.
     // They are INSTALLATION DATA now — `data/framework/forms/blocked-countries.json`,
-    // written by the operator on Service → Formular-Protokoll
+    // written by the operator on Service → Protokolle → Formular-Protokoll
     // ({@see \Z77\Shared\Forms\CountryBlocklist}) and applied by every form
     // that opts into PublicFormHandler::withGeoGuard(), not just this
     // module's. The reason: the list is only ever decided from what that
