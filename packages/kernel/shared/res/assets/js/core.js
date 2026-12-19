@@ -1333,6 +1333,11 @@ _Z77.core.fetch = (function () {
  *                                   and saves nothing — the fields may belong to a save form
  *                                   elsewhere (`form=`), whose save decides (Rule 7). First user:
  *                                   the newsletter's tab «Empfänger» (F-22, owner 2026-12-05).
+ *   [data-fetch-region-field="<name>"] on a named field OUTSIDE that following region: it counts as
+ *                                   one of its fields — always after the pause — but is not
+ *                                   replaced with it, so typing it is never interrupted (a date
+ *                                   field loses its part under the cursor with a swap). First user:
+ *                                   «Zählzeitpunkt» of «Inventur eröffnen» (2026-12-19).
  *   [data-fetch-region-keep="<key>"] on the region: a `refresh-region` carries the values of its
  *                                   checked input[data-fetch-region-keep-value] under <key>,
  *                                   comma-joined — what was open stays open (the chart's groups,
@@ -1430,7 +1435,10 @@ _Z77.core.region = (function () {
         if (!el || !el.name || el.disabled || typeof el.closest !== 'function') return null;
         if (/^(submit|button|reset|file)$/.test(el.type)) return null;
         if (el.form && el.form.hasAttribute('data-fetch-region-form')) return null;   // the list's own search
-        var region = el.closest('[data-fetch-region]');
+        var outside = el.getAttribute('data-fetch-region-field');
+        var region = outside
+            ? (_Z77.core.windows.of(el) || document).querySelector('[data-fetch-region="' + CSS.escape(outside) + '"]')
+            : el.closest('[data-fetch-region]');
         return region && region.hasAttribute('data-fetch-region-follow') ? region : null;
     }
 
@@ -1441,7 +1449,8 @@ _Z77.core.region = (function () {
         var name = region.getAttribute('data-fetch-region');
         var scope = _Z77.core.windows.of(region) || document;
         var url = new URL(region.getAttribute('data-fetch-region-src') || window.location.href, window.location.href);
-        region.querySelectorAll('[name]').forEach(function (f) {
+        var fields = Array.from(region.querySelectorAll('[name]')).concat(Array.from(scope.querySelectorAll('[name][data-fetch-region-field]')));
+        fields.forEach(function (f) {
             if (_followRegion(f) !== region) return;
             if ((f.type === 'checkbox' || f.type === 'radio') && !f.checked) return;
             if (f.tagName === 'SELECT' && f.multiple) {
@@ -1460,17 +1469,24 @@ _Z77.core.region = (function () {
         });
     }
 
+    function _followSoon(region) {
+        clearTimeout(_followTimer);
+        _followTimer = setTimeout(function () { _follow(region); }, FOLLOW_MS);
+    }
+
     function bind() {
         document.addEventListener('change', function (e) {
             var region = _followRegion(e.target);
-            if (region) _follow(region);
+            if (!region) return;
+            // A date field fires `change` with every part typed — outside the region it waits for the pause.
+            if (e.target.hasAttribute('data-fetch-region-field')) _followSoon(region);
+            else _follow(region);
         });
         document.addEventListener('input', function (e) {
             var el = e.target;
             var region = _followRegion(el);
             if (!region || el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') return;
-            clearTimeout(_followTimer);
-            _followTimer = setTimeout(function () { _follow(region); }, FOLLOW_MS);
+            _followSoon(region);
         });
         document.addEventListener('click', function (e) {
             var link = e.target.closest('a[data-fetch-region-link]');

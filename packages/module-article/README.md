@@ -65,8 +65,17 @@ Mounted by `z77/module-backend` (`src/Ui/Controllers/Order/ArticleController.php
 | Stammdaten › Auftragswesen › Artikel | `/backend/order/article/list` | the standard list with the product-group filter in the toolbar; each article opens as a window with its price history |
 | Auftragswesen › Lager › Bestand | `/backend/order/stock/list` | on hand, reserved, available per article; «+ Wareneingang ▾» opens the window «Lagerbewegung» |
 | Auftragswesen › Lager › Bewegungen | `/backend/order/stock-movement/list` | the stock journal, newest first; the lock opens the document of a movement |
+| Auftragswesen › Lager › Inventur | `/backend/order/stocktake/list` | the stocktakes, open and closed; «+ Inventur» opens one, its window counts, prints and closes it |
 
 The screens and windows carry German help (`res/view/templates/Backend/*/*.help.tpl.php`).
+
+## Stocktake («Inventur»)
+
+Auftragswesen › Lager › Inventur: open one for a count time (also in the past) over all stock articles
+or one product group, print the count list, enter the quantities, close it. Closing corrects the stock
+by the differences at the count time and freezes the valued list (quantity × cost price) for the
+accounts; nothing is posted to the books. A closed stocktake is corrected by a new one with the same
+count time. Other modules can warn about open documents through the open-work scope `stocktake`.
 
 ## Not built yet
 
@@ -75,8 +84,9 @@ The screens and windows carry German help (`res/view/templates/Backend/*/*.help.
   Lager › Bestand / Bewegungen (stage 2), the manual movements — goods receipt, correction,
   shrinkage, breakage, opening balance — through `Stock\StockBook` (stage 3), and the go-live step
   «Lager in Betrieb nehmen» on Lager › Bestand (stage 4: brings the open orders from before the
-  journal in; registry `stockSources`), and «Bestand per Stichtag» as PDF or CSV (stage 6). Not built
-  yet: the stocktake. «führt Bestand» decides only what is SHOWN, never what is booked.
+  journal in; registry `stockSources`), the stocktake (stage 5, above) and «Bestand per Stichtag» as
+  PDF or CSV (stage 6). Not built yet: the closing stage 7 (documentation, release). «führt Bestand»
+  decides only what is SHOWN, never what is booked.
 - Variants with options (vintage, size), shop categories (an article in several categories),
   per-customer prices, article numbers from a number range, reordering sibling groups.
 

@@ -68,6 +68,8 @@
  *     the group service (create, defaults reach a NEW article only, move with the articles, a
  *     cycle refused, delete only when empty) and the list filter by group incl. sub-groups;
  *     the picker's search (every word in number, name or description; inactive left out);
+ *   - (I, offline, P7b stage 5) Lager › Inventur: the list, the opening window with the orders in
+ *     Termin, the count window (paged, waiting while dirty), the closed list, the two questions;
  *   - (T, offline) the product-group tree searches like a list (owner 2026-12-09): the
  *     definition, the filter and the column search through the shared TreeSearch, the screen.
  *
@@ -795,7 +797,7 @@ foreach (preg_split('/\bfunction\s+/', $k40Code[$k40Repo] ?? '') as $k40Part) {
 }
 $k40Flag  = static fn(string $c): bool => str_contains($c, 'tockRelevant') || str_contains($c, 'stock_relevant');
 check('K40 Q3: the difference never reads «führt Bestand» — no stock-relevance name in the stock code (every article line is journalled); only the repository\'s screen queries (stage 2) filter by it',
-    array_keys(array_filter(array_diff_key($k40Code, [$k40Repo => true]), $k40Flag)) === []
+    array_keys(array_filter(array_diff_key($k40Code, [$k40Repo => true, $root . '/packages/module-article/src/Stock/Repositories/StocktakeRepository.php' => true]), $k40Flag)) === []   // stage 5: WHICH articles a stocktake lists
     && isset($k40Parts['heldBy'], $k40Parts['sumsOf'], $k40Parts['onHandAt'], $k40Parts['stockListQuery'], $k40Parts['movementWhere'])
     && !$k40Flag($k40Parts['heldBy']) && !$k40Flag($k40Parts['sumsOf']) && !$k40Flag($k40Parts['onHandAt'])
     && $k40Flag($k40Parts['stockListQuery']) && $k40Flag($k40Parts['movementWhere']));
@@ -810,8 +812,10 @@ check('N1 a StockMovement is created ONLY in MovementWriter (§2 P4 — one writ
 $nStock = $codeOf($root . '/packages/module-article/src/Stock');
 check('N2 the stock code names no order (`Module\\Order`, `OrderStatus`, `OrderPhase`) and no financial class',
     $named($nStock, 'Module\\Order') === [] && $named($nStock, 'OrderStatus') === [] && $named($nStock, 'OrderPhase') === [] && $named($nStock, 'Financial') === []);
-check('N3 no stock lock: no locking read in the stock code (journal only, negative stock allowed — addendum 2026-12-18 points 1, 2)',
-    array_filter($nStock, static fn(string $c) => preg_match('/FOR\s+UPDATE|LOCK\s+IN\s+SHARE|PESSIMISTIC|lockIds/i', $c) === 1) === []);
+$nLocks = array_keys(array_filter($nStock, static fn(string $c) => preg_match('/FOR\s+UPDATE|LOCK\s+IN\s+SHARE|PESSIMISTIC|lockIds/i', $c) === 1));
+check('N3 no stock lock: the only locking read in the stock code is the stocktake\'s own ROW (stage 5, §6.3) — none on the journal, none on an article (journal only, negative stock allowed — addendum 2026-12-18 points 1, 2)',
+    $nLocks === [$root . '/packages/module-article/src/Stock/Repositories/StocktakeRepository.php']
+    && preg_match_all('/FOR\s+UPDATE/i', $nStock[$nLocks[0]]) === 1 && str_contains($nStock[$nLocks[0]], "FROM stocktake WHERE id = ? FOR UPDATE"));
 check('N4 StockLedgers::default() returns the JournalStockLedger; it implements the seam', StockLedgers::default(new UnifiedEntityManager(new DataSourceResolver(['file' => 'File'])), 'harness') instanceof JournalStockLedger
     && (new \ReflectionClass(JournalStockLedger::class))->implementsInterface(StockLedger::class));
 $nMovement = new \ReflectionClass(\Z77\Module\Article\Stock\Entities\StockMovement::class);
@@ -971,12 +975,13 @@ $sOrderCfg = (string) file_get_contents($root . '/packages/module-order/src/App/
 $sLinkSrc  = (string) file_get_contents($root . '/packages/module-order/src/Stock/OrderStockSourceLink.php');
 $sNav      = json_decode((string) file_get_contents($root . '/packages/module-article/data/framework/routing/navigation.d/module-article.json'), true);
 $sNavBy    = array_column($sNav, null, 'key');
-check('S10 the source link: module-order declares `stockSourceLinks` (article names no order — K13); the menu group «Lager» under Auftragswesen with Bestand and Bewegungen (owner Q9)',
+check('S10 the source link: module-order declares `stockSourceLinks` (article names no order — K13); the menu group «Lager» under Auftragswesen with Bestand, Bewegungen (owner Q9) and Inventur (stage 5)',
     str_contains($sOrderCfg, "'stockSourceLinks' => [\\Z77\\Module\\Order\\Stock\\OrderStockSourceLink::class],") && str_contains($sLinkSrc, 'implements StockSourceLink')
     && \Z77\Module\Article\Stock\StockSourceLinks::CONFIG_KEY === 'stockSourceLinks'
     && ($sNavBy['lager']['parent_key'] ?? '') === 'auftraege' && ($sNavBy['lager']['name'] ?? '') === 'Lager'
     && ($sNavBy['lager-bestand']['controller'] ?? '') === 'stock' && ($sNavBy['lager-bestand']['parent_key'] ?? '') === 'lager'
-    && ($sNavBy['lager-bewegungen']['controller'] ?? '') === 'stock-movement' && ($sNavBy['lager-bewegungen']['parent_key'] ?? '') === 'lager');
+    && ($sNavBy['lager-bewegungen']['controller'] ?? '') === 'stock-movement' && ($sNavBy['lager-bewegungen']['parent_key'] ?? '') === 'lager'
+    && ($sNavBy['lager-inventur']['controller'] ?? '') === 'stocktake' && ($sNavBy['lager-inventur']['parent_key'] ?? '') === 'lager' && ($sNavBy['lager-inventur']['name'] ?? '') === 'Inventur');
 
 $sGoTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/StockGoLiveTrait.php');
 $sGoList  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockController/listAction.tpl.php');
@@ -1156,6 +1161,97 @@ check('M11 the locked window (owner 2026-12-19): every kind but the goods receip
     && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockDocumentController/edit.help.tpl.php'), 'geht nur der Wareneingang')
     && !str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockController/list.help.tpl.php'), 'nach ihrer nächsten Änderung'));
 
+// ── I. Lager › Inventur — the screens (offline, P7b stage 5) ─────────────
+
+echo "I. Stocktake screens — Lager › Inventur, the opening window, the count window, the closing (offline, P7b stage 5)\n";
+$iNs    = 'Backend/StocktakeController/';
+$iBase  = '/backend/order/stocktake';
+$iList  = \Z77\Module\Article\Ui\StocktakeListing::class;
+$iIds   = static fn(\Z77\Shared\Listing\ListDefinition $d): array => array_map(static fn(\Z77\Shared\Listing\Column $c): string => $c->id ?? ($c->ariaLabel ?? $c->label), $d->declared());
+$iAnyGroup = new ProductGroup();
+$iTake  = static function (int $id, string $label = '', ?string $settled = null, ?int $replaced = null, string $time = '2026-11-30 18:00') use ($iAnyGroup): \Z77\Module\Article\Stock\Entities\Stocktake {
+    $s = new \Z77\Module\Article\Stock\Entities\Stocktake(new \DateTimeImmutable($time), $label !== '' ? $iAnyGroup : null, $label, 'anna', new \DateTimeImmutable('2026-12-01 08:00'));
+    (new \ReflectionProperty($s, 'id'))->setValue($s, $id);
+    if ($settled !== null) { $s->settle($settled, 's.huber', new \DateTimeImmutable('2026-12-02 08:40')); }
+    if ($replaced !== null) { $s->replaceBy($replaced); }
+    return $s;
+};
+$iChf   = static fn(string $d) => \Z77\Shared\Money\Money::fromDecimal($d, 'CHF');
+$iRowOf = static fn(int $v, string $no, string $name, int $soll, ?int $counted, ?string $cost) => new \Z77\Module\Article\Stock\StocktakeRow($v, $no, $name, 'Fl.', $soll, $counted, $cost !== null ? $iChf($cost) : null);
+$iSheet = new \Z77\Module\Article\Stock\StocktakeSheet([$iRowOf(1, 'W-1001', 'Barolo <b>', 24000, 23000, '30.00'), $iRowOf(2, 'W-1011', 'Petite Arvine', -3000, 0, '18.00'), $iRowOf(3, 'W-1020', 'Merlot', 18000, null, '15.90'), $iRowOf(4, 'W-1030', 'Schaumwein', 30000, 32000, null)], 'CHF');
+check('I1 the list: id «stocktake», two views — Offen (first, the plain address) and Abgeschlossen with Wert and Status more; newest first; «Nr.», «Zeitpunkt», «Umfang» and «Von» searchable, the first three fixed; what it asks for',
+    $iList::VIEWS === ['open' => 'Offen', 'settled' => 'Abgeschlossen'] && $iIds($iList::definition()) === ['Öffnen', 'f_number', 'f_time', 'f_scope', 'counted', 'differences', 'f_actor']
+    && $iIds($iList::definition('settled')) === ['Öffnen', 'f_number', 'f_time', 'f_scope', 'counted', 'differences', 'value', 'state', 'f_actor']
+    && $iList::viewOf('nope') === 'open' && ($iQ = $iList::search($iList::definition('settled')->read(['view' => 'settled', 'f_time' => '11.2026', 'f_scope' => ' wein '])))->open === false
+    && $iQ->period === ['2026-11-01', '2026-11-30'] && $iQ->scope === 'wein' && $iQ->sort === 'number' && $iQ->descending);
+$iRow = static fn($take, string $view, int $counted, int $diff, ?string $value) => $tplRenderer->partial($iNs . '_row', ['row' => new \Z77\Module\Article\Stock\StocktakeListRow($take, 8, $counted, $diff, $value !== null ? $iChf($value) : null), 'view' => $view, 'definition' => $iList::definition($view), 'actionBase' => $iBase]);
+$iOpenRow = $iRow($iTake(4, 'Wein'), 'open', 6, 4, null);
+$iDoneRow = $iRow($iTake(3, '', 'booked'), 'settled', 8, 1, '488.25');
+$iOldRow  = $iRow($iTake(2, '', 'booked', 3), 'settled', 8, 1, '17930.10');
+$iDiscRow = $iRow($iTake(1, '', 'discarded'), 'settled', 0, 0, '100.00');
+check('I2 a row: the PENCIL opens the open one (who opened it), the LOCK a closed one (who closed it); «6 von 8»; status «abgeschlossen», «ersetzt durch Inventur 3», «verworfen» — a discarded one has no differences and no value; never «gebucht»',
+    str_contains($iOpenRow, '#icon-edit') && str_contains($iOpenRow, 'data-window-open="/backend/order/stocktake/edit?id=4"') && str_contains($iOpenRow, '>6 von 8</span>') && str_contains($iOpenRow, 'Wein (mit Untergruppen)') && str_contains($iOpenRow, '>anna</label>') && !str_contains($iOpenRow, 'badge')
+    && str_contains($iDoneRow, '#icon-lock') && str_contains($iDoneRow, 'badge--success">abgeschlossen</span>') && str_contains($iDoneRow, '>488.25</span>') && str_contains($iDoneRow, '>s.huber</label>') && str_contains($iDoneRow, 'Alle Lagerartikel')
+    && str_contains($iOldRow, 'badge--info">ersetzt durch Inventur 3</span>') && str_contains($iDiscRow, 'badge--cancelled">verworfen</span>') && !str_contains($iDiscRow, '100.00') && str_contains($iDiscRow, 'data-priority="2"></span>')
+    && !str_contains($iOpenRow . $iDoneRow . $iOldRow . $iDiscRow, 'gebucht'));
+$iFinding = \Z77\Persistence\Doctrine\OpenWork\Finding::warning('Auftrag 1040 …', 'sales-order:15', ['number' => '1040', 'party' => 'Muster & Co', 'date' => '17.12.2026', 'articles' => 'Merlot · 12', 'href' => '/backend/order/order/edit?id=15']);
+$iPlain   = \Z77\Persistence\Doctrine\OpenWork\Finding::warning('Etwas anderes hält Ware.', 'x:1');
+$iCommon  = ['csrfToken' => 'tok', 'entityCsrf' => 'ent', 'window' => true, 'actionBase' => $iBase];
+$iAdd     = static fn(array $c): string => $tplRenderer->partial($iNs . 'add', $c + $iCommon + ['open' => null, 'error' => '', 'errors' => [], 'countTime' => '2026-12-31T18:00', 'group' => 0, 'groups' => $fTree->selectableNodes(), 'findings' => []]);
+$iAddHtml = $iAdd(['findings' => [$iFinding, $iPlain]]);
+$iAddOpen = $iAdd(['open' => $iTake(4), 'error' => 'Inventur 4 ist noch offen — erst abschliessen oder verwerfen.']);
+check('I3 «Inventur eröffnen»: the count time OUTSIDE the region that follows the scope, the scope «Alle Warengruppen» (the words of every group filter, owner 2026-12-19) or a group; the orders in Termin as a table, each number opens its order (a warning — «Eröffnen» stays); a finding without facts shows its sentence; escaped',
+    strpos($iAddHtml, 'name="count_time"') < strpos($iAddHtml, 'data-fetch-region="stocktake-scope"') && str_contains($iAddHtml, 'data-fetch-region-follow') && str_contains($iAddHtml, 'value="2026-12-31T18:00"')
+    && str_contains($iAddHtml, 'name="group"') && str_contains($iAddHtml, '<option value="0" selected>Alle Warengruppen</option>') && !str_contains($iAddHtml, 'Alle Lagerartikel') && str_contains($iAddHtml, '<strong>2 Aufträge in Termin</strong> halten Artikel dieser Inventur.')
+    && str_contains($iAddHtml, 'data-window-open="/backend/order/order/edit?id=15"') && str_contains($iAddHtml, 'Muster &amp; Co') && str_contains($iAddHtml, '>Etwas anderes hält Ware.</span>') && str_contains($iAddHtml, '>Eröffnen</button>'));
+check('I4 while one is open the window only says so — no form, no button', str_contains($iAddOpen, 'be-modal__alert--error">Inventur 4 ist noch offen — erst abschliessen oder verwerfen.</div>') && !str_contains($iAddOpen, '<form') && !str_contains($iAddOpen, '<button'));
+$iEdit = static function ($take, $sheet, array $c = [], array $query = []) use ($tplRenderer, $iNs, $iCommon, $iList): string {
+    $state  = $iList::sheet()->read($query);
+    $paging = $state->paging($sheet->total());
+    return $tplRenderer->partial($iNs . 'edit', $c + $iCommon + ['stocktake' => $take, 'sheet' => $sheet, 'rows' => array_slice($sheet->rows, $paging->offset(), $paging->pageSize), 'paging' => $paging, 'definition' => $state->definition,
+        'state' => $state, 'typed' => [], 'errors' => [], 'error' => '', 'version' => 3, 'dirtyBase' => '', 'findings' => []]);
+};
+$iWin = $iEdit($iTake(4, 'Wein'), $iSheet, ['findings' => [$iFinding]]);
+check('I5 the count window: one field per article with what was counted, empty = not counted; Soll (negative red), difference signed, «–» while not counted; value and the total of ALL articles, «1 Artikel ohne Einstandswert»; the orders in Termin; names escaped',
+    substr_count($iWin, ' name="counted[') === 4 && str_contains($iWin, 'name="counted[1]" value="23"') && str_contains($iWin, 'name="counted[3]" value=""') && str_contains($iWin, 'name="counted[2]" value="0"')
+    && str_contains($iWin, 'be-list__cell--negative">−3</span>') && str_contains($iWin, '>−1</span>') && str_contains($iWin, '>+3</span>') && str_contains($iWin, '>+2</span>')
+    && str_contains($iWin, '>690.00</span>') && str_contains($iWin, '>976.20</span>') && str_contains($iWin, '1 Artikel ohne Einstandswert') && str_contains($iWin, '</span> 3 von 4</div>')
+    && str_contains($iWin, '<strong>1 Auftrag in Termin:</strong> <a href="/backend/order/order/edit?id=15"') && str_contains($iWin, 'Barolo &lt;b&gt;') && !str_contains($iWin, 'Barolo <b>'));
+check('I6 its action row: Speichern · «Drucken ▾» (Zählliste, Inventurliste (bewertet)) · «Inventur abschliessen …» · «Verwerfen …» — never «buchen»; search, pager, prints, closing and discarding wait while quantities are typed but not saved',
+    str_contains($iWin, 'data-dirty-submit') && str_contains($iWin, 'doc=count') && str_contains($iWin, '>Zählliste</a>') && str_contains($iWin, '>Inventurliste (bewertet)</a>')
+    && preg_match('#confirm-close\?id=4" data-window-link data-dirty-locks="stocktake-form"[^>]*>Inventur abschliessen …</a>#', $iWin) === 1 && preg_match('#confirm-discard\?id=4" data-window-link data-dirty-locks="stocktake-form"[^>]*>Verwerfen …</a>#', $iWin) === 1
+    && stripos($iWin, 'buchen') === false && substr_count($iWin, 'data-dirty-locks="stocktake-form"') >= 8);
+$iBad = $iEdit($iTake(4, 'Wein'), $iSheet, ['typed' => [1 => '23 "Fl'], 'errors' => [1 => 'Eine Zahl ab 0 …']]);
+check('I7 a refused entry: what was typed stays (escaped), the field is marked and tied to its message, the action row counts the errors',
+    str_contains($iBad, 'value="23 &quot;Fl"') && str_contains($iBad, 'aria-invalid="true" aria-describedby="stocktake-counted-1-error"') && str_contains($iBad, 'id="stocktake-counted-1-error" data-z77-field-error>Eine Zahl ab 0 …</small>') && str_contains($iBad, '1 Fehler'));
+$iShut = $iEdit($iTake(4, 'Wein', 'booked'), $iSheet);
+$iOld  = $iEdit($iTake(4, 'Wein', 'booked', 5), $iSheet);
+$iGone = $iEdit($iTake(4, 'Wein', 'discarded'), $iSheet);
+check('I8 the closed list: nothing to type, no form, the uncounted article marked «nicht gezählt» with the value of its Soll, who closed it and when, only the valued print; a replaced one leads to its successor and says it no longer holds; a discarded one says so',
+    !str_contains($iShut, '<form method="post"') && !str_contains($iShut, 'name="counted[') && substr_count($iShut, '>nicht gezählt</span>') === 1 && str_contains($iShut, '>286.20</span>') && str_contains($iShut, 'Abgeschlossen:</span> 02.12.2026 08:40 · s.huber')
+    && !str_contains($iShut, 'doc=count') && str_contains($iShut, 'doc=valued') && !str_contains($iShut, 'abschliessen …') && !str_contains($iShut, 'Ersetzt')
+    && str_contains($iOld, 'edit?id=5" data-window-link>Inventur 5</a></strong> — diese Liste gilt nicht mehr.') && str_contains($iGone, 'Verworfen — der Bestand ist unverändert.'));
+$iMany = [];
+for ($iN = 1; $iN <= 2000; $iN++) { $iMany[] = $iRowOf($iN, sprintf('A-%04d', $iN), 'Artikel ' . $iN, 10000, null, '1.00'); }
+$iBig = $iEdit($iTake(6), new \Z77\Module\Article\Stock\StocktakeSheet($iMany, 'CHF'), [], ['page' => '3']);
+check('I9 2 000 articles are PAGED by 100: the page posts 100 quantities (PHP drops what exceeds `max_input_vars`, 1000 by default, without a word), the form comes back to its page, the total says it is of all',
+    substr_count($iBig, ' name="counted[') === 100 && str_contains($iBig, 'name="counted[201]"') && !str_contains($iBig, 'name="counted[200]"') && preg_match('#action="/backend/order/stocktake/edit\?id=6&amp;[^"]*page=3#', $iBig) === 1
+    && str_contains($iBig, 'Total Warenwert (alle 2000 Artikel)') && str_contains($iBig, 'Seite 3 von 20') && strlen($iBig) < 300000, (string) strlen($iBig));
+$iAsk   = static fn(string $tpl, $take, string $error = ''): string => $tplRenderer->partial($iNs . $tpl, ['stocktake' => $take, 'sheet' => $iSheet, 'error' => $error] + $iCommon);
+$iClose = $iAsk('confirmClose', $iTake(4, 'Wein'));
+$iEarly = $iAsk('confirmClose', $iTake(4, 'Wein', null, null, '2099-12-31 18:00'), 'zu früh');
+$iDrop  = $iAsk('confirmDiscard', $iTake(4, 'Wein'));
+check('I10 the questions: closing says how many are counted and differ, what happens to the rest and that it is final, the button «Abschliessen»; before the count time no button; discarding «Verwerfen»; both carry the version and the token',
+    str_contains($iClose, '3 von 4 Artikeln gezählt, 3 mit Differenz. Der Bestand wird um die Differenzen berichtigt, per 30.11.2026 18:00. Nicht gezählte Artikel bleiben unverändert und stehen mit dem Soll in der Liste. Danach lässt sich diese Inventur nicht mehr ändern.')
+    && str_contains($iClose, '>Abschliessen</button>') && str_contains($iClose, 'name="version" value="1"') && str_contains($iClose, 'name="entity_csrf" value="ent"') && stripos($iClose, 'buch') === false
+    && !str_contains($iEarly, 'Abschliessen</button>') && str_contains($iEarly, 'zu früh') && str_contains($iDrop, '>Verwerfen</button>') && str_contains($iDrop, 'Der Bestand bleibt, wie er ist.'));
+$iTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/StocktakeControllerTrait.php');
+$iHost  = (string) file_get_contents($root . '/packages/module-backend/src/Ui/Controllers/Order/StocktakeController.php');
+check('I11 the trait: every write guarded by `#[Csrf]` and the entity token, all of them through StocktakeService; the host controller only mounts it; the helps are attached and explain the fields; no financial class behind the stocktake',
+    preg_match_all('/#\[Csrf\]\s+protected function (add|edit|confirmClose|confirmDiscard)Action/', $iTrait) === 4 && substr_count($iTrait, '$this->stocktakeTokenOk($post, $id)') === 2
+    && str_contains($iHost, 'use StocktakeControllerTrait;') && str_contains($iTrait, "'Hilfe: Inventur', toolbar: true") && !str_contains($iTrait, 'Financial')
+    && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StocktakeController/add.help.tpl.php'), '<section data-help-field="count_time">'));
+
 // ── T. the product-group tree searches like a list (offline, owner 2026-12-09) ─
 
 echo "T. Warengruppen: the hierarchy searches like a list — «Name» through the column search, «Aktive ▾», the shared TreeSearch (offline, owner 2026-12-09)\n";
@@ -1327,14 +1423,15 @@ $run = static function (array $input): array {
 };
 
 $config = \Z77\Core\DI::getModuleManager()->getModuleConfig('article');
-check('B1 the module config announces ProductGroup, Product, Variant, Price, the journal StockMovement (P7b stage 1) and the manual StockDocument (stage 3) — and nothing else', $config?->get('doctrineEntities') === [
+check('B1 the module config announces ProductGroup, Product, Variant, Price, the journal StockMovement (P7b stage 1), the manual StockDocument (stage 3) and the stocktake with its lines (stage 5) — and nothing else', $config?->get('doctrineEntities') === [
     ProductGroup::class, \Z77\Module\Article\Entities\Product::class, \Z77\Module\Article\Entities\Variant::class, \Z77\Module\Article\Entities\Price::class,
     \Z77\Module\Article\Stock\Entities\StockMovement::class,
     \Z77\Module\Article\Stock\Entities\StockDocument::class,
+    \Z77\Module\Article\Stock\Entities\Stocktake::class, \Z77\Module\Article\Stock\Entities\StocktakeLine::class,
 ]);
 [$code, $out] = $run(['command' => 'migrate']);
 check('B2 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);
-check('B3 the five tables exist (the journal `stock_movement` since P7b stage 1)', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price', 'stock_movement'], $tables()) === []);
+check('B3 the seven tables exist (the journal `stock_movement` since P7b stage 1, the stocktake since stage 5)', array_diff(['article_product_group', 'article_product', 'article_variant', 'article_price', 'stock_movement', 'stocktake', 'stocktake_line'], $tables()) === []);
 $allgemein = (int) $db->fetchOne("SELECT id FROM article_product_group WHERE parent_id IS NULL AND name = 'Allgemein'");
 check('B3a the data step created the root group «Allgemein» into the empty tree — and only it', $allgemein > 0 && $count('article_product_group') === 1);
 $migrations = glob($packages['Article'] . '/res/migrations/Version*.php');

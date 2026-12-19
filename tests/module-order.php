@@ -823,6 +823,16 @@ check('C1 the warning names the order, its date, the customer and the status lab
 check('C2 registered under the open-work scope period-close in orderConfig, as a class name',
     (require $root . '/packages/module-order/src/App/Config/orderConfig.inc.php')['openWorkChecks']['period-close'] === [InvoiceableOrdersCheck::class]);
 
+$resCfg = (require $root . '/packages/module-order/src/App/Config/orderConfig.inc.php')['openWorkChecks'];
+$resOne = \Z77\Module\Order\Stock\ReservingOrdersCheck::finding(['id' => 15, 'number' => 1040, 'party' => 'Weinhandel Beispiel AG', 'service_from' => '2026-12-17', 'service_to' => '2026-12-19',
+    'articles' => [['name' => 'Chasselas', 'quantity' => '12.000'], ['name' => 'Bergkäse', 'quantity' => '1.250']]]);
+$resNo  = \Z77\Module\Order\Stock\ReservingOrdersCheck::finding(['id' => 16, 'number' => 1041, 'party' => '', 'service_from' => null, 'service_to' => null, 'articles' => [['name' => 'Barolo', 'quantity' => '6.000']]]);
+check('C3 the stocktake\'s warning (P7b stage 5): registered under the scope `stocktake` article owns; a WARNING, never a blocker; number, customer, service day(s), articles with their quantity and the order\'s window as facts; without a day or a name nothing is invented',
+    $resCfg[\Z77\Module\Article\Stock\StocktakeOpenWork::SCOPE] === [\Z77\Module\Order\Stock\ReservingOrdersCheck::class] && $resOne->severity === \Z77\Persistence\Doctrine\OpenWork\Severity::Warning
+    && $resOne->message === 'Auftrag 1040 an Weinhandel Beispiel AG ist noch nicht geliefert: Chasselas · 12, Bergkäse · 1.25.' && $resOne->facts['date'] === '17.12.2026 – 19.12.2026'
+    && $resOne->facts['number'] === '1040' && $resOne->facts['articles'] === 'Chasselas · 12, Bergkäse · 1.25' && str_ends_with($resOne->facts['href'], '/edit?id=15')
+    && $resNo->facts['date'] === '' && $resNo->message === 'Auftrag 1041 ist noch nicht geliefert: Barolo · 6.', json_encode([$resOne->message, $resOne->facts]));
+
 // ── H. the list's help (offline) ─────────────────────────────────────────
 
 echo "H. The order list's help in the toolbar (offline, HELP-003)\n";
@@ -2064,6 +2074,30 @@ $sAd   = $real->update((int) $sAd->getId(), $sAd->getVersion(), new $D($contactI
 $sAd   = $real->changeStatus((int) $sAd->getId(), $sAd->getVersion(), 'delivered');
 check('M72 an exempt order (`adoptClosed()`) books NOTHING in the journal — adopted, back to Termin, edited, on to Geliefert',
     $sAd->isStockExempt() && $sAd->getStatusCode() === 'delivered' && $sRows((int) $sAd->getId()) === 0 && $sOnHand($variantId) === $sOnHandBefore);
+
+// The stocktake's warning over the database (P7b stage 5): through the registry, as the stocktake asks.
+$sAsk = static function (array $variantIds): array {
+    $open = \Z77\Persistence\Doctrine\OpenWork\OpenWorkChecks::fromModules(\Z77\Core\DI::getModuleManager())
+        ->ask(\Z77\Module\Article\Stock\StocktakeOpenWork::SCOPE, ['countTime' => new \DateTimeImmutable(), 'variantIds' => $variantIds]);
+    return array_column(array_map(static fn($f): array => [$f->facts['number'], $f], $open->warnings()), 1, 0);
+};
+$sBeforeAsk = array_keys($sAsk([$variantId, $degId]));
+$sW1 = $real->create(new $D($contactId, '2026-12-18', 'Inventur-Hinweis', lines: [$L::article($variantId, '2'), $L::article($variantId, '3'), $L::article($degId, '1'), $L::article($degId, '-4', 'Rücknahme'), $L::text('Hinweis')]));
+$sNew = array_keys($sAsk([$variantId, $degId]));
+$sW1 = $real->changeStatus((int) $sW1->getId(), $sW1->getVersion(), 'scheduled');
+$sW2 = $real->create(new $D($contactId, '2026-12-18', 'Nur Degustation', lines: [$L::article($degId, '1')]));
+$sW2 = $real->changeStatus((int) $sW2->getId(), $sW2->getVersion(), 'scheduled');
+$sHit  = $sAsk([$variantId, $degId]);
+$sOne  = $sAsk([$variantId]);
+$sNo1  = (string) $sW1->getNumber();
+$sNo2  = (string) $sW2->getNumber();
+$sPieces = static fn(array $facts): array => preg_match_all('/ · ([−0-9.\']+)/u', $facts['articles'] ?? '', $m) ? $m[1] : [];
+$sW1 = $real->printDeliveryNote((int) $sW1->getId(), $sW1->getVersion());
+$sW2 = $real->delete((int) $sW2->getId(), $sW2->getVersion(), 'Harness');
+check('M82 the stocktake\'s warning: an order counts from Termin on (Eröffnet: nothing), one finding per order with the pieces per article summed (2 + 3), a return line left out; only the articles asked for; delivered or deleted it is gone; nothing asked, nothing answered',
+    $sNew === $sBeforeAsk && isset($sHit[$sNo1], $sHit[$sNo2], $sOne[$sNo1]) && !isset($sOne[$sNo2]) && $sPieces($sHit[$sNo1]->facts) === ['5', '1'] && $sPieces($sOne[$sNo1]->facts) === ['5']
+    && str_ends_with($sHit[$sNo1]->facts['href'], '/edit?id=' . $sW1->getId()) && array_keys($sAsk([$variantId, $degId])) === $sBeforeAsk && $sAsk([]) === [],
+    json_encode([$sBeforeAsk, $sNew, array_map(static fn($f) => $f->facts, $sHit)], JSON_UNESCAPED_UNICODE));
 
 // ── M6xx: the hint's figures over real orders (P7b stage 6) ─────────────────
 $h6Silent = (new \Z77\Module\Article\Stock\StockFigures($em))->availableFor([$variantId], 'order', null);   // before: only orders have moved it

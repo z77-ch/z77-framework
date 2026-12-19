@@ -267,7 +267,7 @@ $roots = array_values(array_map(static fn($l) => explode(' [', substr($l, strlen
 check('NSEED-2g with module-debtor, -article and -order: the area «Aufträge» (the daily work: Aufträge — module-order, first since P7 step 7 —, then owner 2026-10-13: Rechnungen, Debitoren = open items, Zahlungseingänge, Mahnungen), Auftragsstatus, Warengruppen and Artikel under Stammdaten › Aufträge after Finanzen, its master data — the debtors first — under Stammdaten › Aufträge — nothing of it under Finanzen',
     $roots === ['Auftragswesen', 'Drive', 'Webseiten', 'Kontakte', 'Finanzen', 'Service', 'Stammdaten']
     && $labels('backend-main: Auftragswesen > ') === ['Aufträge', 'Rechnungen', 'Faktura-Journal', 'Debitoren', 'Zahlungseingänge', 'Mahnungen', 'Lager']
-    && $labels('backend-main: Auftragswesen > Lager > ') === ['Bestand', 'Bewegungen']
+    && $labels('backend-main: Auftragswesen > Lager > ') === ['Bestand', 'Bewegungen', 'Inventur']
     && $labels('backend-main: Stammdaten > Auftragswesen > ') === ['Debitoren', 'Zahlungskonditionen', 'Zahlungsziele', 'Mahnstufen', 'Auftragsstatus', 'Warengruppen', 'Artikel']
     && $labels('backend-main: Stammdaten > ') === ['Firma', 'Finanzen', 'Auftragswesen', 'Kontakte', 'System']
     && $labels('backend-main: Stammdaten > Finanzen > ') === ['Geschäftsjahre', 'Kontenplan', 'Bankkonten', 'MWST-Codes'],
@@ -374,7 +374,7 @@ check('NSEED-7d second run: nothing to add, file untouched',
     file_get_contents($navFile) === $before && str_contains($io->out(), 'nothing to add'), $io->out());
 $io->lines = [];
 $run($allRoots);
-check('NSEED-7e module-debtor, -article and -order installed later: their 18 entries added (debtor: area, group, nine screens — the Faktura-Journal since ADR-054; Warengruppen, Artikel, the group Lager with Bestand and Bewegungen (P7b stage 2), Aufträge, Auftragsstatus)', str_contains($io->out(), '18 entries added') && str_contains($io->out(), '+ «Aufträge» (auftraege-liste)'), $io->out());
+check('NSEED-7e module-debtor, -article and -order installed later: their 19 entries added (debtor: area, group, nine screens — the Faktura-Journal since ADR-054; Warengruppen, Artikel, the group Lager with Bestand, Bewegungen (P7b stage 2) and Inventur (stage 5), Aufträge, Auftragsstatus)', str_contains($io->out(), '19 entries added') && str_contains($io->out(), '+ «Aufträge» (auftraege-liste)'), $io->out());
 unlink($navFile);
 $io->lines = [];
 $run($chRoots);

@@ -35,7 +35,14 @@
  *     and a source without documents find nothing;
  *   - (V, database — stage 2) the measurement of plan §4.3: a journal of 500 000 rows; the list
  *     page of 50, the sort by stock, the dated list and the movement page — each timed and held
- *     against a limit (the result is recorded in article.md «stock journal»).
+ *     against a limit (the result is recorded in article.md «stock journal»);
+ *   - (I, database — stage 5) the stocktake: the expected quantity at the count time, the differences
+ *     effective at it, at most one open, the version check, the frozen list, the correction with the
+ *     same count time («ersetzt durch»), the guard against a later count, discarding, the prints — and
+ *     its size: 2 000 articles over the rows of V (the window is paged because of `max_input_vars`);
+ *     I23–I26 drive the real trait and templates with a doubled backend host;
+ *   - (C, database — owner 2026-12-19) a correcting stocktake starts with the counted quantities of the
+ *     corrected one: unchanged books nothing, also for an article counted later since.
  *
  * Run: php tests/module-article-stock.php   (group `sales`; through `php tests/run.php`)
  * O needs nothing but PHP. J and R need vendor/ with Doctrine, a reachable MariaDB and the
@@ -155,6 +162,14 @@ check('O4 stage 3: the `stock_document` migration is SCHEMA only and expand only
     $docSql !== '' && preg_match('/addSql\(\s*\'\s*(INSERT|UPDATE|DELETE)\b/i', $docSql) === 0 && preg_match('/ALTER TABLE (?!stock_document )/', $docSql) === 0
     && str_contains($docSql, 'CREATE TABLE stock_document (') && str_contains($docSql, 'note VARCHAR(255) NOT NULL') && str_contains($docSql, 'UNIQUE INDEX uniq_stock_document_reverses (reverses_id)'));
 
+$takeFile = $root . '/packages/module-article/res/migrations/Version20261219130000.php';
+$takeSql  = is_file($takeFile) ? (string) file_get_contents($takeFile) : '';
+check('O5 stage 5: the stocktake migration is SCHEMA only and only ADDS two tables; at most one open (unique `open_mark`), one line per article and place, a line keeps its article (no cascade), a deleted group leaves the stocktake',
+    $takeSql !== '' && preg_match('/addSql\(\s*\'\s*(INSERT|UPDATE|DELETE)\b/i', $takeSql) === 0
+    && substr_count($takeSql, 'CREATE TABLE ') === 2 && str_contains($takeSql, 'CREATE TABLE stocktake (') && str_contains($takeSql, 'CREATE TABLE stocktake_line (')
+    && str_contains($takeSql, 'UNIQUE INDEX uniq_stocktake_open (open_mark)') && str_contains($takeSql, 'UNIQUE INDEX uniq_stocktake_line_variant (stocktake_id, variant_id, place_code)')
+    && str_contains($takeSql, 'FOREIGN KEY (variant_id) REFERENCES article_variant (id)\')') && str_contains($takeSql, 'REFERENCES article_product_group (id) ON DELETE SET NULL'));
+
 // ── J. database ──────────────────────────────────────────────────────────
 
 $credentials = [
@@ -214,7 +229,8 @@ $packages = [
     'Mandator' => $root . '/packages/module-mandator',
     'Article'  => $root . '/packages/module-article',
 ];
-$namespaces = "'Z77\\\\Shared\\\\' => ['sourcePaths' => ['{$root}/packages/kernel/shared']],\n";   // the PDF layout of F604
+// The kernel's shared templates: the PDF layout of F604 and the prints of the stocktake (I19).
+$namespaces = "'Z77\\\\Shared\\\\' => ['sourcePaths' => ['{$root}/packages/kernel/shared']],\n";
 foreach ($packages as $name => $path) {
     $namespaces .= "'Z77\\\\Module\\\\{$name}\\\\' => ['sourcePaths' => ['{$path}']],\n";
 }
@@ -814,6 +830,377 @@ check('V2 the answers are right at that size: 2 002 stock articles shown; the st
     && $vTop !== null && $vTop->figure->onHand === 300000 && count($vOut['Bewegungen, page 1 newest (+ count)'][0]) === 50
     && ($vOut['Bewegungen, one article (+ count)'][1] ?? 0) === 250);
 check("V3 every query of a list page answers within {$vLimitMs} ms on 500 000 rows (best of three) — journal only holds (Q1, no balance row)", $vSlow === [], implode(' · ', $vSlow));
+
+// ── I. the stocktake (stage 5) ───────────────────────────────────────────
+
+echo "I. Stocktake — expected at the count time, differences, frozen list, correction (stage 5)\n";
+// Own groups and articles (Wein › Rotwein, Käse), so the 2 000 measurement articles stay out of the way.
+$iGroups = new \Z77\Module\Article\Services\ProductGroupService($em);
+$iNew    = static fn(string $name, int $parent = 0): int => (int) $iGroups->create(new \Z77\Module\Article\Services\ProductGroupDraft($name, $parent))->getId();
+$iWein   = $iNew('Wein');
+$iRot    = $iNew('Rotwein', $iWein);
+$iKaese  = $iNew('Käse');
+$iDraft  = static fn(string $number, string $name, int $groupId, string $cost = '', bool $stock = true) => new \Z77\Module\Article\Services\ArticleDraft(
+    number: $number, name: $name, unit: 'Fl.', price: '10.00', priceMode: 'net', validFrom: '2026-01-01', taxCode: 'UN', revenueAccount: '3200', stockRelevant: $stock, productGroup: $groupId, costPrice: $cost);
+$iProd   = [];
+foreach (['A' => ['I-1', 'Barolo', $iRot, '30.00'], 'B' => ['I-2', 'Arvine', $iWein, '18.00'], 'C' => ['I-3', 'Merlot', $iRot, '15.90'], 'D' => ['I-4', 'Schaumwein', $iWein, ''], 'K' => ['I-9', 'Bergkäse', $iKaese, '24.00']] as $iKey => $iSpec) {
+    $iProd[$iKey] = (int) $articles->create($iDraft(...$iSpec))->getId();
+}
+$iProd['S'] = (int) $articles->create($iDraft('I-5', 'Degustation', $iWein, '', false))->getId();
+$iVar = array_map(static fn(int $id): int => (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [$id]), $iProd);
+/** One consumption / receipt at a moment, straight into the journal (the service has no back-dated order). */
+$iMove = static fn(string $key, string $delta, string $at) => $db->insert('stock_movement', ['variant_id' => $iVar[$key], 'place_code' => 'main', 'quantity_delta' => $delta, 'reserved_delta' => '0', 'kind' => 'source',
+    'source_type' => 'order', 'source_ref' => 'i', 'line_ref' => '1', 'trigger_text' => 'lines', 'actor' => 'harness', 'booked_at' => $at, 'effective_at' => $at]);
+$iMove('A', '24', '2026-11-01 08:00:00');
+$iMove('A', '-4', '2026-11-30 18:00:01');   // one second AFTER the count time
+$iMove('B', '-3', '2026-11-15 08:00:00');   // negative: more delivered than recorded
+$iMove('C', '18', '2026-11-30 18:00:00');   // exactly AT the count time: counts
+$iMove('D', '30', '2026-11-02 08:00:00');
+$iMove('K', '14.25', '2026-11-02 08:00:00');
+$iAt    = new \DateTimeImmutable('2026-11-30 18:00');
+$iSvc   = new \Z77\Module\Article\Stock\StocktakeService($em, 's.huber');
+$iRead  = new \Z77\Module\Article\Stock\StocktakeReader($em);
+/** @var \Z77\Module\Article\Stock\Repositories\StocktakeRepository $iRepo */
+$iRepo  = $em->getRepository(\Z77\Module\Article\Stock\Entities\Stocktake::class);
+$iFind  = static fn(int $id) => $em->getRepository(\Z77\Module\Article\Stock\Entities\Stocktake::class)->refreshed($id);
+$iSheet = static fn(int $id) => $iRead->sheet($iFind($id));
+/** number → [expected, counted, difference] in thousandths. */
+$iRows  = static fn($sheet): array => array_column(array_map(static fn($r): array => [$r->number, [$r->expected, $r->counted, $r->difference()]], $sheet->rows), 1, 0);
+$iStock = static fn(string $key): string => (string) $db->fetchOne('SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movement WHERE variant_id = ?', [$iVar[$key]]);
+$iOwn   = static fn(int $id): array => $db->fetchAllAssociative("SELECT variant_id, quantity_delta, reserved_delta, kind, source_ref, effective_at, reason, actor FROM stock_movement WHERE source_type = 'stocktake' AND source_ref = ? ORDER BY variant_id", [(string) $id]);
+$iRefused   = \Z77\Module\Article\Stock\StocktakeRefusedException::class;
+$iInvalid   = \Z77\Module\Article\Stock\InvalidStocktakeException::class;
+$iConflict  = \Z77\Module\Article\Stock\StocktakeConflictException::class;
+
+$one = $iSvc->open($iAt, $iWein);
+$id1 = (int) $one->getId();
+check('I1 opened for ONE group: its sub-group is in, another group and an article that keeps no stock are not; Soll = the sum up to the count time — a movement AT it counts, one second later not; a negative Soll stays negative; nothing is counted yet',
+    $iRows($iSheet($id1)) === ['I-1' => [24000, null, null], 'I-2' => [-3000, null, null], 'I-3' => [18000, null, null], 'I-4' => [30000, null, null]]
+    && $one->scopeText() === 'Wein (mit Untergruppen)' && $iSheet($id1)->counted === 0 && $count('stocktake_line') === 0, json_encode($iRows($iSheet($id1))));
+$iE = caught(fn() => $iSvc->open(new \DateTimeImmutable('2026-12-01 18:00'), $iKaese), $iRefused);
+check('I2 a second one is refused while one is open («Inventur n ist noch offen — erst abschliessen oder verwerfen.»), and the database itself keeps it at one',
+    $iE?->getMessage() === "Inventur {$id1} ist noch offen — erst abschliessen oder verwerfen."
+    && caught(fn() => $db->executeStatement("INSERT INTO stocktake (count_time, scope_label, state, open_mark, created_by, created_at) VALUES (NOW(), '', 'open', 1, 'x', NOW())"), \Doctrine\DBAL\Exception\UniqueConstraintViolationException::class) !== null);
+
+$iQ = \Z77\Module\Article\Stock\StocktakeService::class;
+check('I3 what is typed: «14.25», «14,25», «1\'200», «0»; empty = not counted; a sign, four places, letters and ten digits are no quantity',
+    $iQ::quantity(' 14.25 ') === 14250 && $iQ::quantity('14,25') === 14250 && $iQ::quantity("1'200") === 1200000 && $iQ::quantity('0') === 0 && $iQ::quantity('  ') === null
+    && $iQ::quantity('-1') === false && $iQ::quantity('1.2345') === false && $iQ::quantity('23 Fl') === false && $iQ::quantity('1234567890') === false);
+$v0 = $one->getVersion();
+$one = $iSvc->enter($id1, $v0, [$iVar['A'] => '23', $iVar['B'] => '0', $iVar['C'] => '17']);
+check('I4 entered: counted, difference against Soll (23 − 24 = −1; 0 − (−3) = +3); the version moves with every save; a save that changes nothing moves it too',
+    $iRows($iSheet($id1)) === ['I-1' => [24000, 23000, -1000], 'I-2' => [-3000, 0, 3000], 'I-3' => [18000, 17000, -1000], 'I-4' => [30000, null, null]]
+    && $one->getVersion() > $v0 && ($v1b = $one->getVersion()) && ($one = $iSvc->enter($id1, $v1b, []))->getVersion() > $v1b, json_encode($iRows($iSheet($id1))));
+$one = $iSvc->enter($id1, $one->getVersion(), [$iVar['C'] => '', $iVar['D'] => '32']);
+$iS  = $iSheet($id1);
+check('I5 a save touches only the articles it NAMES (a page of a long list): I-1 and I-2 keep their count; an emptied field is «not counted» again; the figures of the whole list: 3 of 4 counted, 3 with a difference, value 23 × 30.00 + 0 + 18 × 15.90 (uncounted = Soll), 1 without cost price',
+    $iRows($iS) === ['I-1' => [24000, 23000, -1000], 'I-2' => [-3000, 0, 3000], 'I-3' => [18000, null, null], 'I-4' => [30000, 32000, 2000]]
+    && $iS->counted === 3 && $iS->total() === 4 && $iS->differences === 3 && $iS->value->toDecimal() === '976.20' && $iS->withoutCostPrice === 1, json_encode([$iRows($iS), $iS->value->toDecimal()]));
+$iBad = caught(fn() => $iSvc->enter($id1, $one->getVersion(), [$iVar['A'] => '99', $iVar['B'] => 'drei', $iVar['K'] => '1']), $iInvalid);
+check('I6 one bad entry refuses the whole save, per article (the cheese is not in this stocktake); nothing was written; a stale version is a conflict; so is one for closing',
+    array_keys($iBad?->errors ?? []) === [$iVar['B'], $iVar['K']] && $iRows($iSheet($id1))['I-1'][1] === 23000
+    && caught(fn() => $iSvc->enter($id1, $v0, [$iVar['A'] => '1']), $iConflict) !== null && caught(fn() => $iSvc->book($id1, $v0), $iConflict) !== null
+    && $iFind($id1)->isOpen(), json_encode($iBad?->errors));
+
+// Between opening and closing: a new article, one that STARTS keeping stock, one that stops being active, a sale.
+$iProd['N'] = (int) $articles->create($iDraft('I-6', 'Neuling', $iRot, '12.00'))->getId();
+$iVar['N']  = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [$iProd['N']]);
+$iProdRepo  = static fn(string $key) => $em->getRepository(\Z77\Module\Article\Entities\Product::class)->find($iProd[$key]);
+$articles->update($iProd['S'], $iProdRepo('S')->getVersion(), $iDraft('I-5', 'Degustation', $iWein, '', true));
+$articles->setActive($iProd['C'], false);                       // inactive, but 18 were there at the count time
+$articles->setActive($iProd['S'], true);
+$iMove('A', '-5', '2026-12-02 09:00:00');
+check('I7 while open the list is live: a new article and one that starts keeping stock are on it with Soll 0; a deactivated one stays because it had stock at the count time; sales after the count time change nothing',
+    $iRows($iSheet($id1)) === ['I-1' => [24000, 23000, -1000], 'I-2' => [-3000, 0, 3000], 'I-3' => [18000, null, null], 'I-4' => [30000, 32000, 2000], 'I-5' => [0, null, null], 'I-6' => [0, null, null]],
+    json_encode($iRows($iSheet($id1))));
+$iBefore = [$iStock('A'), $iStock('C')];
+$one     = $iSvc->book($id1, $iFind($id1)->getVersion());
+$iMoves  = $iOwn($id1);
+check('I8 closed: ONE movement per counted article with a difference — kind and source `stocktake`, effective AT the count time, no reservation, no reason, the actor; the uncounted I-3 is untouched; the stock of I-1 today = 15 − 1',
+    array_map(static fn(array $r): array => [(int) $r['variant_id'], $r['quantity_delta']], $iMoves) === [[$iVar['A'], '-1.000'], [$iVar['B'], '3.000'], [$iVar['D'], '2.000']]
+    && array_unique(array_column($iMoves, 'effective_at')) === ['2026-11-30 18:00:00'] && array_unique(array_column($iMoves, 'kind')) === ['stocktake'] && array_unique(array_column($iMoves, 'reserved_delta')) === ['0.000']
+    && array_unique(array_column($iMoves, 'reason')) === [null] && array_unique(array_column($iMoves, 'actor')) === ['s.huber']
+    && $iBefore === ['15.000', '18.000'] && $iStock('A') === '14.000' && $iStock('C') === '18.000' && $iStock('B') === '0.000', json_encode([$iMoves, $iBefore, $iStock('A')]));
+$iFrozen = $iSheet($id1);
+check('I9 the closed list holds a line for EVERY article, uncounted ones with their Soll; closed, it refuses every further step — entering, closing, discarding',
+    $one->isBooked() && (int) $db->fetchOne('SELECT COUNT(*) FROM stocktake_line WHERE stocktake_id = ?', [$id1]) === 6 && $iRows($iFrozen)['I-3'] === [18000, null, null] && $iFrozen->value->toDecimal() === '976.20'
+    && caught(fn() => $iSvc->enter($id1, $one->getVersion(), []), $iConflict) !== null && caught(fn() => $iSvc->book($id1, $one->getVersion()), $iConflict) !== null && caught(fn() => $iSvc->discard($id1, $one->getVersion()), $iConflict) !== null);
+
+// Everything that could move a closed list: name, number, cost price, group, active, «führt Bestand», late movements, the group itself.
+$articles->update($iProd['A'], $iProdRepo('A')->getVersion(), $iDraft('X-1', 'Umbenannt', $iKaese, '99.00'));
+$articles->update($iProd['D'], $iProdRepo('D')->getVersion(), $iDraft('I-4', 'Schaumwein', $iWein, '7.00', false));
+$articles->setActive($iProd['B'], false);
+$iMove('C', '-2', '2026-11-10 08:00:00');
+$iGroup = $em->getRepository(\Z77\Module\Article\Entities\ProductGroup::class)->find($iWein);
+$iGroups->update($iWein, $iGroup->getVersion(), new \Z77\Module\Article\Services\ProductGroupDraft('Getränke'));
+$iAfter = $iSheet($id1);
+$iShape = static fn($s): array => array_map(static fn($r): array => [$r->number, $r->name, $r->unit, $r->expected, $r->counted, $r->costPrice?->toDecimal()], $s->rows);
+check('I10 the closed list is FROZEN: article renamed, renumbered, regrouped, deactivated, no longer keeping stock, another cost price, a movement booked late before the count time, the group renamed — the list, its total and its scope read as on the day it was closed',
+    $iShape($iAfter) === $iShape($iFrozen) && $iAfter->value->toDecimal() === '976.20' && $iFind($id1)->scopeText() === 'Wein (mit Untergruppen)', json_encode($iShape($iAfter)));
+check('I11 an article on a closed list is not deletable any more, counted or not (`ArticleInUseException`)',
+    caught(fn() => $articles->delete($iProd['N'], $iProdRepo('N')->getVersion()), \Z77\Module\Article\Services\ArticleInUseException::class) !== null);
+$articles->update($iProd['A'], $iProdRepo('A')->getVersion(), $iDraft('I-1', 'Barolo', $iRot, '30.00'));
+$articles->update($iProd['D'], $iProdRepo('D')->getVersion(), $iDraft('I-4', 'Schaumwein', $iWein, '7.00'));
+
+// The correction: a new stocktake with the same count time.
+$iE = caught(fn() => $iSvc->open($iAt, $iRot), $iInvalid);
+check('I12 a correction may not be smaller than what it corrects: the same count time for the sub-group alone is refused on «Umfang» — else the older list would be half valid',
+    str_contains($iE?->errors['group'] ?? '', "Inventur {$id1} hat denselben Zählzeitpunkt und umfasst mehr (Wein (mit Untergruppen)). Eine Korrektur muss mindestens denselben Umfang haben."), json_encode($iE?->errors));
+$id2 = (int) $iSvc->open($iAt, $iWein)->getId();
+$iR2 = $iRows($iSheet($id2));
+check('I13 the second stocktake with the SAME count time: the differences of the first are part of its Soll (I-1 23, I-2 0, I-4 32) — not deducted twice; it starts with the counted quantities of the first, so nothing differs (I-2, inactive since, stays with its 0); the late movement before the count time shows (I-3 16)',
+    $iR2['I-1'] === [23000, 23000, 0] && $iR2['I-4'] === [32000, 32000, 0] && $iR2['I-3'] === [16000, null, null] && $iR2['I-2'] === [0, 0, 0], json_encode($iR2));
+$iSvc->enter($id2, $iFind($id2)->getVersion(), [$iVar['A'] => '22']);
+$iSvc->book($id2, $iFind($id2)->getVersion());
+check('I14 closing it books only the NEW difference (I-1: −1; I-4, taken over and not touched: nothing) and marks the older one «ersetzt durch Inventur ' . $id2 . '»; the older list itself stays as it was',
+    array_map(static fn(array $r): array => [(int) $r['variant_id'], $r['quantity_delta']], $iOwn($id2)) === [[$iVar['A'], '-1.000']] && $iStock('A') === '13.000'
+    && $iFind($id1)->getReplacedById() === $id2 && $iFind($id1)->isBooked() && $iFind($id2)->getReplacedById() === null && $iShape($iSheet($id1)) === $iShape($iFrozen));
+
+// A later stocktake, then a correction of the older moment.
+$iLater = new \DateTimeImmutable('2026-12-10 18:00');
+$id3 = (int) $iSvc->open($iLater, $iWein)->getId();
+$iSvc->enter($id3, $iFind($id3)->getVersion(), [$iVar['A'] => '10']);
+$iSvc->book($id3, $iFind($id3)->getVersion());
+$id4 = (int) $iSvc->open($iAt, $iWein)->getId();
+$iE  = caught(fn() => $iSvc->enter($id4, $iFind($id4)->getVersion(), [$iVar['A'] => '20', $iVar['D'] => '31']), $iInvalid);
+$iOk = $iSvc->enter($id4, $iFind($id4)->getVersion(), [$iVar['A'] => '22', $iVar['D'] => '31']);
+check('I15 an article counted LATER takes no difference at an earlier moment (today\'s stock was counted, it must not move again); the same quantity is accepted, an article not counted later corrects as usual; the later stocktake is not «replaced»',
+    array_keys($iE?->errors ?? []) === [$iVar['A']] && str_contains($iE->errors[$iVar['A']], "Schon gezählt in Inventur {$id3} per 10.12.2026 18:00")
+    && $iSvc->book($id4, $iOk->getVersion())->isBooked() && $iStock('A') === '10.000' && $iStock('D') === '31.000'
+    && $iFind($id3)->getReplacedById() === null && $iFind($id2)->getReplacedById() === $id4 && $iFind($id1)->getReplacedById() === $id4, json_encode($iE?->errors));
+
+$id5 = (int) $iSvc->open(new \DateTimeImmutable('+1 day'), $iKaese)->getId();
+$iSvc->enter($id5, $iFind($id5)->getVersion(), [$iVar['K'] => '10']);
+$iE  = caught(fn() => $iSvc->book($id5, $iFind($id5)->getVersion()), $iRefused);
+$iKb = $iStock('K');
+$iSvc->discard($id5, $iFind($id5)->getVersion());
+check('I16 a count time still ahead: planned and prepared, but not closed («… ist noch nicht erreicht — erst danach abschliessen.»); discarded: no movement, the list kept, the next one may open; it replaces nothing',
+    str_contains($iE?->getMessage() ?? '', 'ist noch nicht erreicht') && $iStock('K') === $iKb && $iOwn($id5) === [] && $iFind($id5)->isDiscarded() && $iRows($iSheet($id5))['I-9'][1] === 10000 && $iRepo->findOpen() === null);
+check('I17 an empty scope is refused, and an unknown group',
+    isset(caught(fn() => $iSvc->open($iAt, $iNew('Leer')), $iInvalid)?->errors['group']) && isset(caught(fn() => $iSvc->open($iAt, 999999), $iInvalid)?->errors['group']));
+$iSearch = static fn(array $a) => new \Z77\Module\Article\Stock\Repositories\StocktakeSearch(...$a);
+$iPage   = static fn(array $a) => array_map(static fn($r): int => (int) $r->stocktake->getId(), $iRepo->page($iSearch($a), 0, 50, 'CHF'));
+$iFirst  = array_values(array_filter($iRepo->page($iSearch(['open' => false]), 0, 50, 'CHF'), static fn($r): bool => (int) $r->stocktake->getId() === $id1))[0];
+check('I18 the list: newest first, «Offen» empty, «Abgeschlossen» all five; its figures come from the frozen lines and equal the sheet\'s; searched by number, day, scope and who; sorted by the count time',
+    $iPage(['open' => true]) === [] && $iPage(['open' => false]) === [$id5, $id4, $id3, $id2, $id1] && $iRepo->count($iSearch(['open' => false])) === 5
+    && [$iFirst->total, $iFirst->counted, $iFirst->differences, $iFirst->value?->toDecimal()] === [6, 3, 3, '976.20']
+    && $iPage(['open' => false, 'number' => $id3]) === [$id3] && $iPage(['open' => false, 'period' => ['2026-11-30', '2026-11-30']]) === [$id4, $id2, $id1]
+    && $iPage(['open' => false, 'scope' => 'käse']) === [$id5] && $iPage(['open' => false, 'scope' => 'alle lager']) === [] && $iPage(['open' => false, 'actor' => 'huber']) === [$id5, $id4, $id3, $id2, $id1]
+    && $iPage(['open' => false, 'actor' => 'anna']) === [] && $iPage(['open' => false, 'sort' => 'time'])[0] === $id5, json_encode([$iPage(['open' => false]), $iFirst->total, $iFirst->counted, $iFirst->differences, $iFirst->value?->toDecimal()]));
+$iBytes = static fn($doc): string => (string) iconv('CP1252', 'UTF-8//IGNORE', $doc->withoutCompression()->output());
+$iPdf   = \Z77\Module\Article\Pdf\StocktakePdf::class;
+$iList  = $iBytes($iPdf::valuedList($iFind($id1), $iSheet($id1), 'Harness AG', '19.12.2026 10:00'));
+$iCount = $iBytes($iPdf::countSheet($iFind($id1), $iSheet($id1), 'Harness AG', '19.12.2026 10:00'));
+check('I19 the prints: the valued list with quantity, total and the marks ¹ ² explained, the replaced one says so on the paper; the count list carries the articles, an empty column «Gezählt» (no write-in line, owner 2026-12-19) and NO Soll, no cost price, no quantity',
+    str_contains($iList, 'Barolo') && str_contains($iList, '976.20') && str_contains($iList, '¹ nicht gezählt') && str_contains($iList, '² ohne Einstandswert') && str_contains($iList, "Ersetzt durch Inventur {$id4}")
+    && str_contains($iCount, 'Barolo') && str_contains($iCount, '(Gezählt)') && !str_contains($iCount, '__') && !str_contains($iCount, 'Soll') && !str_contains($iCount, '30.00') && !str_contains($iCount, '(24)') && !str_contains($iCount, '(23)'));
+[$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Article\\Migrations']);
+check('I20 diff after the writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'), trim($out));
+
+// The size question (stage 5): all 2 000 articles in one stocktake over the 500 000 rows of V.
+$iBudget = 3000;   // ms for a window, a save of one page, a print
+$iTimes  = [];
+$iClock  = static function (string $label, callable $fn) use (&$iTimes): mixed {
+    $t   = hrtime(true);
+    $out = $fn();
+    $iTimes[$label] = (hrtime(true) - $t) / 1e6;
+    printf("  …  %-40s %7.1f ms\n", $label, $iTimes[$label]);
+    return $out;
+};
+$iBig    = (int) $iClock('open, all articles', fn() => $iSvc->open(new \DateTimeImmutable('-2 days')))->getId();
+$iAll    = $iClock('the list (window, print)', fn() => $iSheet($iBig));
+$iPageOf = array_slice($iAll->rows, 0, \Z77\Module\Article\Ui\StocktakeListing::SHEET_LIMIT);
+$iClock('save one page (100 quantities)', fn() => $iSvc->enter($iBig, $iFind($iBig)->getVersion(), array_column(array_map(static fn($r): array => [$r->variantId, '7'], $iPageOf), 1, 0)));
+$iDoc = $iClock('count list as PDF', fn() => $iBytes($iPdf::countSheet($iFind($iBig), $iAll, '', '')));
+$iClock('close (2 000 lines frozen)', fn() => $iSvc->book($iBig, $iFind($iBig)->getVersion()));
+check("I21 2 000 articles: one page of the count window posts 100 fields, far below PHP's `max_input_vars` (1000 by default — one form with all of them would lose the half); saving a page leaves the other articles alone; list, save and print within {$iBudget} ms, closing within " . (3 * $iBudget) . ' ms',
+    $iAll->total() >= 2000 && \Z77\Module\Article\Ui\StocktakeListing::SHEET_LIMIT + 10 < 1000 && $iSheet($iBig)->counted === 100 && $iFind($iBig)->isBooked()
+    && (int) $db->fetchOne('SELECT COUNT(*) FROM stocktake_line WHERE stocktake_id = ?', [$iBig]) === $iAll->total()
+    && max(array_diff_key($iTimes, ['close (2 000 lines frozen)' => 0])) < $iBudget && $iTimes['close (2 000 lines frozen)'] < 3 * $iBudget, json_encode($iTimes));
+check('I22 a ruled row never splits over two pages (`pdf/table` counts the rule\'s room): the 2 000-line count list has about 39 lines a page', ($iPages = substr_count($iDoc, '/Type /Page' . "\n")) > 0 && $iPages <= (int) ceil($iAll->total() / 37), (string) ($iPages ?? 0) . ' pages');
+
+// The screen driven end to end: the REAL trait and templates over the database, the backend host doubled.
+require_once $root . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
+$iHostOf = static function (array $get, ?array $post = null, bool $window = true) use ($base): object {
+    wireStock($base);
+    \Z77\Core\DI::getInstance()
+        ->set('Request', fn() => new class($get, $post, $window) {
+            public function __construct(private array $get, private ?array $post, private bool $window) {}
+            public function getGetParameter(string $p): mixed { return $this->get[$p] ?? null; }
+            public function getQueryParameters(): array { return $this->get; }
+            public function isPost(): bool { return $this->post !== null; }
+            public function getPostParameters(): array { return $this->post ?? []; }
+            public function getMode(): \Z77\Core\Http\RequestMode { return $this->window ? \Z77\Core\Http\RequestMode::Fetch : \Z77\Core\Http\RequestMode::Page; }
+        }, true)
+        ->set('CsrfService', fn() => new class {
+            public function getToken(): string { return 'tok'; }
+            public function generateEntityToken(string $context, int $id): string { return "tok-{$context}-{$id}"; }
+            public function validateEntityToken(string $token, string $context, int $id): bool { return $token === "tok-{$context}-{$id}"; }
+        }, true)
+        ->set('CurrentUserService', fn() => new class { public function getPreferences(): \Z77\Shared\ValueObjects\UserPreferences { return new \Z77\Shared\ValueObjects\UserPreferences([]); } }, true)
+        ->set('AuthService', fn() => new class { public function getCurrentUser(): object { return new class { public function getUserName(): string { return 'harness-user'; } }; } }, true);
+
+    return new class {
+        use \Z77\Module\Article\Ui\StocktakeControllerTrait { listAction as public; addAction as public; editAction as public; confirmCloseAction as public; confirmDiscardAction as public; pdfAction as public; }
+        public array $context = [];
+        public object $layoutManager;
+        public object $messageService;
+        public object $help;
+        public function __construct()
+        {
+            $this->help           = new \Z77\Core\Services\HelpService();
+            $this->layoutManager  = new class {
+                public array $sections = [];
+                public function removeSection(string $s): void { unset($this->sections[$s]); }
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+            $this->messageService = new class {
+                public array $flashes = [];
+                public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+                public function pushFlash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+            };
+        }
+        protected function em() { return \Z77\Core\DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+        protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->messageService->pushFlash('error', $text); return $this->fetch()->setStatus('error'); }
+        protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+        protected function bytes(string $content, string $filename, string $mimeType, bool $inline = true): \Z77\Core\Http\Response\BytesResponse { $this->context = ['bytes' => $content, 'name' => $filename, 'mime' => $mimeType]; return new \Z77\Core\Http\Response\BytesResponse($content, $filename, $mimeType, $inline); }
+    };
+};
+/** One request: [the rendered template ('' = no page), the fetch envelope ('' = none), the flashes, the host]. */
+$iGo = static function (string $action, array $get = [], ?array $post = null, bool $window = true) use ($iHostOf): array {
+    $host = $iHostOf($get, $post, $window);
+    $t    = hrtime(true);
+    \Z77\Core\DI::getUnifiedEntityManager()->getRepository(\Z77\Module\Article\Stock\Entities\Stocktake::class)->findOpen();   // the cold start: Doctrine up, one row read
+    $GLOBALS['iCold'][] = (hrtime(true) - $t) / 1e6;
+    $t    = hrtime(true);
+    $r    = $host->{$action . 'Action'}();
+    $GLOBALS['iSlowest'] = max($GLOBALS['iSlowest'] ?? [0.0, ''], [(hrtime(true) - $t) / 1e6, $action]);
+    $html = '';
+    if ($r instanceof \Z77\Core\Http\Response\HtmlResponse) {
+        $tpl  = $host->layoutManager->sections['main'][0] ?? 'Backend/StocktakeController/' . $action . 'Action';
+        $html = (new \Z77\Core\Services\TemplateRenderer('Z77\\Module\\Article'))->partial($tpl, $host->context + ['csrfToken' => 'tok']);
+    }
+    $envelope = $r instanceof \Z77\Core\Http\Response\FetchResponse ? json_encode((fn() => $this->build())->call($r), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '';
+
+    return [$html, $envelope, $host->messageService->flashes, $host];
+};
+[$iH, , , $iX]  = $iGo('list', [], null, false);
+[$iHs]          = $iGo('list', ['view' => 'settled', 'f_number' => (string) $id1]);
+check('I23 driven: the list as a page (action cell, toolbar with the tabs), empty tab «Offen»; «Abgeschlossen» searched by number shows the replaced one',
+    str_contains($iH, 'Keine Inventur offen.') && $iX->layoutManager->sections['hc1'] === ['Backend/StocktakeController/act'] && $iX->layoutManager->sections['hc2'] === ['Backend/StocktakeController/toolbar']
+    && str_contains($iHs, "ersetzt durch Inventur {$id4}") && substr_count($iHs, 'data-entity="stocktake:') === 1);
+[$iNo]           = $iGo('add', ['group' => (string) $iKaese]);
+[$iErr]          = $iGo('add', [], ['count_time' => 'gestern', 'group' => (string) $iWein]);
+[, $iEnv, $iFl]  = $iGo('add', [], ['count_time' => (new \DateTimeImmutable('-1 hour'))->format('Y-m-d\TH:i'), 'group' => (string) $iKaese]);
+$id7             = (int) $db->fetchOne("SELECT id FROM stocktake WHERE state = 'open'");
+[$iSec]          = $iGo('add');
+check('I24 driven: the opening window (the scope taken over), a time that is none is refused on its field; opened: the count window replaces the window and the list reloads; a second «+ Inventur» only says that one is open',
+    str_contains($iNo, 'name="count_time"') && preg_match('/<option value="' . $iKaese . '"[^>]* selected/', $iNo) === 1 && str_contains($iErr, 'Datum und Uhrzeit angeben') && str_contains($iErr, 'value="gestern"')
+    && $id7 > $iBig && str_contains($iEnv, '"url":"/backend/order/stocktake/edit?id=' . $id7 . '"') && str_contains($iEnv, 'stocktake-list') && $iFl === [['success', "Inventur {$id7} eröffnet"]]
+    && str_contains($iSec, "Inventur {$id7} ist noch offen") && !str_contains($iSec, '<form'), json_encode([$id7, $iEnv, $iFl], JSON_UNESCAPED_UNICODE));
+$iVer   = static fn(): string => (string) $db->fetchOne('SELECT version FROM stocktake WHERE id = ?', [$id7]);
+$iPost  = static fn(array $p): array => $p + ['entity_csrf' => "tok-stocktake-{$id7}", 'version' => $iVer()];
+$iAsk7  = ['id' => (string) $id7];
+[$iE1]           = $iGo('edit', $iAsk7);
+[$iE2]           = $iGo('edit', $iAsk7, $iPost(['counted' => [$iVar['K'] => 'viel']]));
+[, $iEnv, $iFl]  = $iGo('edit', $iAsk7, $iPost(['counted' => [$iVar['K'] => '12,5']]));
+[, , $iFs]       = $iGo('edit', $iAsk7, ['version' => '1'] + $iPost(['counted' => [$iVar['K'] => '1']]));
+[, , $iFt]       = $iGo('edit', $iAsk7, ['entity_csrf' => 'x'] + $iPost(['counted' => [$iVar['K'] => '1']]));
+[$iE3]           = $iGo('edit', $iAsk7);
+check('I25 driven: the count window, a wrong entry back with its message, «12,5» saved and the window reloaded; a stale version and a wrong token change nothing and say so',
+    str_contains($iE1, 'name="counted[' . $iVar['K'] . ']" value=""') && str_contains($iE2, 'value="viel"') && str_contains($iE2, 'leer = nicht gezählt') && str_contains($iEnv, 'edit?id=' . $id7) && $iFl === [['success', "Inventur {$id7} gespeichert"]]
+    && ($iFs[0][0] ?? '') === 'error' && str_contains($iFs[0][1], 'inzwischen geändert') && ($iFt[0][0] ?? '') === 'error' && str_contains($iE3, 'value="12.5"'), json_encode([$iFl, $iFs, $iFt], JSON_UNESCAPED_UNICODE));
+[$iQ1]           = $iGo('confirmClose', $iAsk7);
+[$iQ2]           = $iGo('confirmDiscard', $iAsk7);
+[, , , $iPz]     = $iGo('pdf', $iAsk7 + ['doc' => 'count']);
+[, $iEnv, $iFl]  = $iGo('confirmClose', $iAsk7, $iPost([]));
+[$iE4]           = $iGo('edit', $iAsk7);
+[, , $iFa]       = $iGo('confirmClose', $iAsk7);
+[, , , $iPv]     = $iGo('pdf', $iAsk7 + ['doc' => 'valued']);
+[, , , $iPn]     = $iGo('pdf', $iAsk7 + ['doc' => 'count']);
+check('I26 driven: both questions, the count list as a PDF; closed — the movement carries the signed-in user, the window shows the closed list; afterwards the question is refused, the valued list still prints, the count list no longer',
+    str_contains($iQ1, '1 von 1 Artikeln gezählt') && str_contains($iQ1, '>Abschliessen</button>') && str_contains($iQ2, 'Die Zählung verwerfen?') && str_starts_with($iPz->context['bytes'] ?? '', '%PDF') && str_starts_with($iPz->context['name'], 'zaehlliste-inventur-' . $id7 . '-per-')
+    && $iFl === [['success', "Inventur {$id7} abgeschlossen"]] && str_contains($iEnv, 'edit?id=' . $id7) && array_column($iOwn($id7), 'actor') === ['harness-user']
+    && str_contains($iE4, 'Abgeschlossen:</span>') && !str_contains($iE4, 'name="counted[') && ($iFa[0][1] ?? '') === "Inventur {$id7} ist nicht mehr offen."
+    && str_starts_with($iPv->context['bytes'] ?? '', '%PDF') && !isset($iPn->context['bytes']), json_encode([$iFl, $iFa, $iPz->context['name'] ?? null], JSON_UNESCAPED_UNICODE));
+
+// ── C. a correction takes over the counted quantities (owner 2026-12-19) ──
+
+echo "C. A correcting stocktake starts with what the corrected one counted\n";
+// Own groups and articles again: Korb › Korb A (P, Q, R, T) and Korb › Korb B (U).
+$cKorb = $iNew('Korb');
+$cA    = $iNew('Korb A', $cKorb);
+$cB    = $iNew('Korb B', $cKorb);
+$cVar  = [];
+$cAdd  = static function (string $key, int $group) use (&$cVar, $articles, $iDraft, $db): void {
+    $cVar[$key] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('C-' . $key, 'Korb ' . $key, $group, '2.00'))->getId()]);
+};
+$cMove = static function (string $key, string $delta, string $at) use (&$cVar, $db): void {
+    $db->insert('stock_movement', ['variant_id' => $cVar[$key], 'place_code' => 'main', 'quantity_delta' => $delta, 'reserved_delta' => '0', 'kind' => 'source',
+        'source_type' => 'order', 'source_ref' => 'c', 'line_ref' => '1', 'trigger_text' => 'lines', 'actor' => 'harness', 'booked_at' => $at, 'effective_at' => $at]);
+};
+$cStock = static function (string $key) use (&$cVar, $db): string { return (string) $db->fetchOne('SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movement WHERE variant_id = ?', [$cVar[$key]]); };
+$cBooked = static function (int $id) use (&$cVar, $iOwn): array { return array_map(static fn(array $r): array => [array_search((int) $r['variant_id'], $cVar, true), $r['quantity_delta']], $iOwn($id)); };
+foreach (['P' => [$cA, '10'], 'Q' => [$cA, '5'], 'R' => [$cA, '7'], 'T' => [$cA, '20'], 'U' => [$cB, '4']] as $cKey => [$cGroup, $cQty]) {
+    $cAdd($cKey, $cGroup);
+    $cMove($cKey, $cQty, '2026-11-02 08:00:00');
+}
+$cAt  = new \DateTimeImmutable('2026-11-30 19:00');
+$cId1 = (int) $iSvc->open($cAt, $cA)->getId();
+$iSvc->enter($cId1, $iFind($cId1)->getVersion(), [$cVar['P'] => '9', $cVar['Q'] => '0', $cVar['T'] => '20']);
+$iSvc->book($cId1, $iFind($cId1)->getVersion());
+// Afterwards: T counted again at a LATER moment, then a movement of T dated back before the first count; a new article N.
+$cLater = (int) $iSvc->open(new \DateTimeImmutable('2026-12-10 19:00'), $cA)->getId();
+$iSvc->enter($cLater, $iFind($cLater)->getVersion(), [$cVar['T'] => '18']);
+$iSvc->book($cLater, $iFind($cLater)->getVersion());
+$cMove('T', '-1', '2026-11-20 08:00:00');
+$cAdd('N', $cA);
+$cGroupOf = static fn(int $id) => $em->getRepository(\Z77\Module\Article\Entities\ProductGroup::class)->find($id);
+check('C1 which one a new stocktake corrects: the same moment and a scope that covers it (the group itself, the wider one, all); another moment or a scope beside it corrects none',
+    $iSvc->corrects($cAt, $cGroupOf($cA))?->getId() === $cId1 && $iSvc->corrects($cAt, $cGroupOf($cKorb))?->getId() === $cId1 && $iSvc->corrects($cAt, null)?->getId() === $cId1
+    && $iSvc->corrects($cAt->modify('+1 minute'), $cGroupOf($cA)) === null && $iSvc->corrects($cAt, $cGroupOf($cB)) === null);
+
+[$cWin]   = $iGo('add', ['count_time' => '2026-11-30T19:00', 'group' => (string) $cKorb]);
+[$cOther] = $iGo('add', ['count_time' => '2026-11-30T19:01', 'group' => (string) $cKorb]);
+[$cSmall] = $iGo('add', ['count_time' => '2026-11-30T19:00', 'group' => (string) $cB]);
+$cSays    = 'die gezählten Mengen werden übernommen.';
+check('C2 driven: the opening window says it beforehand, for the moment and the scope the region asks with — not for another moment or a scope beside it',
+    str_contains($cWin, "Korrektur von Inventur {$cId1}: {$cSays}") && str_contains($cWin, 'value="2026-11-30T19:00"') && str_contains($cWin, 'data-fetch-region-field="stocktake-scope"')
+    && !str_contains($cOther, $cSays) && !str_contains($cSmall, $cSays));
+
+$cId2 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$cS   = $iSheet($cId2);
+check('C3 opened over the WIDER scope: counted quantities taken over (P 9, an explicit 0 stays 0), not counted stays empty (R), the new article (N) and the one only the wider scope holds (U) start empty; they count in «3 von 6»; unchanged = no difference, except T, moved back in time since',
+    $iRows($cS) === ['C-N' => [0, null, null], 'C-P' => [9000, 9000, 0], 'C-Q' => [0, 0, 0], 'C-R' => [7000, null, null], 'C-T' => [19000, 20000, 1000], 'C-U' => [4000, null, null]]
+    && $cS->counted === 3 && $cS->total() === 6, json_encode($iRows($cS)));
+[$cWin] = $iGo('edit', ['id' => (string) $cId2]);
+check('C4 driven: the count window shows them in their fields and names the corrected one among the facts',
+    str_contains($cWin, 'name="counted[' . $cVar['P'] . ']" value="9"') && str_contains($cWin, 'name="counted[' . $cVar['Q'] . ']" value="0"') && str_contains($cWin, 'name="counted[' . $cVar['R'] . ']" value=""')
+    && preg_match('~Korrektur von:</span> Inventur ' . $cId2 . '\b~', $cWin) === 0 && preg_match('~Korrektur von:</span> Inventur ' . $cId1 . '\b~', $cWin) === 1 && str_contains($cWin, '3 von 6'));
+$cE = caught(fn() => $iSvc->enter($cId2, $iFind($cId2)->getVersion(), [$cVar['T'] => '21']), $iInvalid);
+$iSvc->enter($cId2, $iFind($cId2)->getVersion(), [$cVar['N'] => '', $cVar['P'] => '8', $cVar['Q'] => '0', $cVar['R'] => '', $cVar['T'] => '20', $cVar['U'] => '']);   // the whole page, one figure changed
+$cBefore = $cStock('T');
+$iSvc->book($cId2, $iFind($cId2)->getVersion());
+check('C5 an article counted LATER: another quantity is refused, the one taken over passes the save of its page and the closing — and books nothing, today\'s stock was counted; the one changed figure is the ONE movement; the corrected one is replaced, the later one not',
+    array_keys($cE?->errors ?? []) === [$cVar['T']] && $cBooked($cId2) === [['P', '-1.000']] && $cStock('P') === '8.000' && $cStock('Q') === '0.000' && $cStock('T') === $cBefore && $cStock('T') === '17.000'
+    && $iFind($cId1)->getReplacedById() === $cId2 && $iFind($cLater)->getReplacedById() === null, json_encode([$cE?->errors, $cBooked($cId2), $cStock('T')]));
+
+$cId3 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$cR3  = $iRows($iSheet($cId3));
+$iSvc->book($cId3, $iFind($cId3)->getVersion());
+check('C6 of several closed ones the newest not replaced is taken (P 8, not 9); closed untouched: no movement at all, its list counts the same articles',
+    $cR3['C-P'] === [8000, 8000, 0] && $cR3['C-Q'] === [0, 0, 0] && $cBooked($cId3) === [] && $cStock('P') === '8.000' && $iSheet($cId3)->counted === 3
+    && $iFind($cId2)->getReplacedById() === $cId3 && $iFind($cId1)->getReplacedById() === $cId3, json_encode($cR3));
+$cId4 = (int) $iSvc->open($cAt->modify('+1 minute'), $cKorb)->getId();
+check('C7 one that corrects nothing starts empty as before', $iSheet($cId4)->counted === 0 && $iSvc->discard($cId4, $iFind($cId4)->getVersion())->isDiscarded());
+$cId5 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$db->executeStatement('UPDATE stocktake SET scope_group_id = NULL WHERE id = ?', [$cId5]);   // what deleting the group does (ON DELETE SET NULL)
+check('C8 its group deleted while it is open: no group does not read as «all» — it corrects none, closing replaces none',
+    $iSvc->correctedBy($iFind($cId5)) === null && $iSvc->book($cId5, $iFind($cId5)->getVersion())->isBooked() && $iFind($cId3)->getReplacedById() === null);
+
+printf("  …  slowest of the driven requests: %s %.0f ms, after a cold start of Doctrine of %.0f ms on average\n", $GLOBALS['iSlowest'][1], $GLOBALS['iSlowest'][0], array_sum($GLOBALS['iCold']) / count($GLOBALS['iCold']));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

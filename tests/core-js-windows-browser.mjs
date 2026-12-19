@@ -55,6 +55,9 @@
  *      the error border on the field, a real click on the form's <label for> and on «1 Fehler»
  *      focuses the field, a required field offers no «none» row and no ×, a choice posts the id;
  *      the optional one's × writes `0`, its top level offers «none».
+ *  14  a region that follows a field OUTSIDE itself ([data-fetch-region-field], «Inventur eröffnen»,
+ *      owner 2026-12-19): a date field changed in several steps keeps its element, its focus and its
+ *      value; after the pause ONE load carries both fields; the field inside reloads it at once.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -83,6 +86,7 @@ if (!BROWSER) {
 console.log('browser: ' + BROWSER);
 
 const head = '<!DOCTYPE html><html lang="de" class="be"><head><meta charset="utf-8"><meta name="csrf-token" content="x"><link rel="stylesheet" href="/base.css"></head>';
+const followHits = [];
 const FILES = {
     '/core.js':  ['application/javascript', readFileSync(join(ROOT, 'packages/kernel/shared/res/assets/js/core.js'))],
     '/base.css': ['text/css', readFileSync(join(ROOT, 'packages/module-backend/res/assets/css/base.css'))],
@@ -115,6 +119,16 @@ const FILES = {
             + '<button type="submit" id="show">Anzeigen</button></form><p id="shown">' + cut + '|' + k + '</p></div>'];
     },
     '/postpage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="postopener" data-window-open="/post.html">Journal verbuchen</button></div><script src="/core.js"></script></body></html>'],
+    // 14: a following region and a date field beside it; the answer echoes what it was asked for.
+    '/follow.html': (url) => {
+        followHits.push(url.search);
+        const at = url.searchParams.get('at') || '-', g = url.searchParams.get('g') || 'a';
+        return ['text/html; charset=utf-8', '<div data-window="follow" data-window-entity="follow:1" data-window-title="Folgen"><form>'
+            + '<input type="date" id="at" name="at" value="2026-12-31" data-fetch-region-field="scope">'
+            + '<div data-fetch-region="scope" data-fetch-region-src="/follow.html" data-fetch-region-follow><select id="g" name="g"><option' + (g === 'a' ? ' selected' : '') + '>a</option><option'
+            + (g === 'b' ? ' selected' : '') + '>b</option></select><p id="echo">' + at.replace(/[^0-9-]/g, '') + '|' + (g === 'b' ? 'b' : 'a') + '</p></div></form></div>'];
+    },
+    '/followpage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="followopener" data-window-open="/follow.html">Folgen</button></div><script src="/core.js"></script></body></html>'],
     // HELP-004: a page with two helps (one editable), the edit window, the save's envelope.
     '/helppage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="helptrigger" data-help-open data-help-trigger hidden>Hilfe</button></div>'
         + '<main><template data-help data-help-title="Hilfe: Dinge" data-help-topic="t1" data-help-edit="/helpedit.html?topic=t1"><h3>Dinge</h3><p>Alle Dinge.</p></template>'
@@ -826,6 +840,19 @@ try {
     check('… its top level offers «– keine (oberste Ebene) –» as a choice', await until(`${PP_ROWS} === 'BUTTON:– keine (oberste Ebene) – | BUTTON:Allgemein | BUTTON:Dienstleistungen'`), await ev(PP_ROWS));
     await tpKey('Escape', 'Escape', 27);
     await ev(`_Z77.core.popup.close()`);
+
+    console.log('14 a region that follows a field outside itself ([data-fetch-region-field])');
+    await send('Page.navigate', { url: BASE + '/followpage.html' });
+    await until(`!!(window._Z77 && _Z77.core && _Z77.core.windows && document.getElementById('followopener'))`);
+    await click('#followopener');
+    await until(`!!document.getElementById('at')`);
+    followHits.length = 0;
+    await ev(`(function () { window.__at = document.getElementById('at'); window.__at.focus(); window.__at.value = '2027-01-31';
+        ['input', 'change', 'input', 'change'].forEach(function (t) { window.__at.dispatchEvent(new Event(t, { bubbles: true })); }); })()`);
+    check('a date changed in several steps: ONE load after the pause, with both fields', await until(`document.getElementById('echo').textContent === '2027-01-31|a'`) && followHits.length === 1, followHits);
+    check('… the date field is the same element, focused, its value kept', await ev(`document.getElementById('at') === window.__at && document.activeElement === window.__at && window.__at.value === '2027-01-31'`));
+    await ev(`(function () { var g = document.getElementById('g'); g.value = 'b'; g.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    check('the field inside reloads the region with the outside one, the date untouched', await until(`document.getElementById('echo').textContent === '2027-01-31|b'`) && await ev(`document.getElementById('at') === window.__at`) && followHits.length === 2, followHits);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

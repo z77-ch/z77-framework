@@ -15,8 +15,8 @@
     <li><strong>Verfügbar</strong> ist Bestand minus Reserviert. Die Zahl gilt für den Moment, in dem die Liste geladen wurde — nichts wird wegen des Bestands verweigert.</li>
 </ul>
 <p><strong>+ Wareneingang</strong> bucht gekommene Ware ins Lager. Das <strong>▾</strong> daneben öffnet dasselbe Fenster für eine Korrektur, Schwund, Bruch oder den Anfangsbestand.</p>
-<p><strong>Was noch folgt:</strong> die Inventur.</p>
-<p><strong>Lager in Betrieb nehmen:</strong> Der Balken oben erscheint, solange Aufträge in «Termin» oder «Geliefert» im Lager noch fehlen — nach dem Update sind das die Aufträge, die es schon vorher gab. Der Knopf zeigt zuerst, wie viele es sind. Dann werden Aufträge in «Termin» reserviert und Aufträge in «Geliefert» abgebucht; an den Aufträgen selbst ändert sich nichts. Bis dahin geht nur der <strong>Wareneingang</strong>; Korrektur, Schwund, Bruch und Anfangsbestand sind gesperrt.</p>
+<p><strong>Gezählt</strong> wird unter Lager › Inventur: beim Abschliessen berichtigt sie den Bestand um die Differenzen.</p>
+<p><strong>Lager in Betrieb nehmen:</strong> Der Balken oben erscheint, solange Aufträge in «Termin» oder «Geliefert» im Lager noch fehlen — nach dem Update sind das die Aufträge, die es schon vorher gab. Der Knopf zeigt zuerst, wie viele es sind. Dann werden Aufträge in «Termin» reserviert und Aufträge in «Geliefert» abgebucht; an den Aufträgen selbst ändert sich nichts. Bis dahin geht nur der <strong>Wareneingang</strong>; Korrektur, Schwund, Bruch, Anfangsbestand und die Inventur sind gesperrt.</p>
 <ul>
     <li>Jeder Auftrag wird einzeln übernommen. Geht einer nicht — zum Beispiel, weil ihn gerade jemand bearbeitet —, steht er mit dem Grund im Fenster; die anderen sind übernommen.</li>
     <li>Bei sehr vielen Aufträgen geht es in mehreren Schritten: <strong>Weiter</strong> übernimmt den Rest. Den Schritt zu wiederholen ist nie ein Fehler: was schon im Lager steht, wird nicht doppelt gebucht.</li>

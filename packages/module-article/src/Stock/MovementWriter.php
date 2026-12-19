@@ -101,4 +101,41 @@ final class MovementWriter
 
         return count($lines);
     }
+
+    /**
+     * The differences of one stocktake (§6.3, ADR-043 decision 17): kind `stocktake`, one movement
+     * per counted article that differs, EFFECTIVE at the count time and booked now. No reservation
+     * moves, there is no reason — the document is the stocktake itself.
+     *
+     * @param list<StockDelta> $deltas
+     * @return int the number of movements written
+     */
+    public function forStocktake(int $stocktakeId, \DateTimeImmutable $countTime, string $actor, array $deltas, \DateTimeImmutable $now): int
+    {
+        $variants = $this->em->getRepository(Variant::class);
+        foreach ($deltas as $delta) {
+            /** @var Variant $variant */
+            $variant = $variants->find($delta->variantId) ?? throw new \LogicException("Stocktake {$stocktakeId} names variant {$delta->variantId}, which does not exist");
+            $this->em->persist(new StockMovement(
+                $variant,
+                $delta->place,
+                $delta->quantityDelta,
+                0,
+                StocktakeService::SOURCE,
+                StocktakeService::SOURCE,
+                (string) $stocktakeId,
+                $delta->lineRef,
+                StocktakeService::SOURCE,
+                null,
+                $actor,
+                $now,
+                $countTime,
+            ));
+        }
+        if ($deltas !== []) {
+            $this->em->flush();
+        }
+
+        return count($deltas);
+    }
 }

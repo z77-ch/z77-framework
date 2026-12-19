@@ -284,6 +284,7 @@ default first), the panel anchors right inside the viewport.
 | Aufträge › Mahnungen | — (the toolbar carries the tabs «Fällig» · «Gemahnt» · «Erledigt» and the tab's tools — «Stichtag» or the filters; «Mahnlauf starten» the selection bar of «Fällig», «Per E-Mail senden …» of «Gemahnt»; built 2026-12-09, `debtor.md`) | n/a |
 | Aufträge › Lager › Bestand | **+ Wareneingang** \| ▾ (menu: Korrektur … · Schwund … · Bruch … · Anfangsbestand …) — each opens the window «Lagerbewegung» of its kind (P7b stage 3, built 2026-12-19, `article.md`); the toolbar carries the Warengruppe, «Bestand» (Alle / negativ) and «Status». The one-time step «Lager in Betrieb nehmen …» (stage 4) stands above the list's header, not here, until it is done | create |
 | Aufträge › Lager › Bewegungen | the same cell as Bestand (board answer 4); the toolbar carries «Art» and the Warengruppe (built 2026-12-18, the cell 2026-12-19, `article.md`) | create |
+| Aufträge › Lager › Inventur | + Inventur (built 2026-12-19, `article.md`); the toolbar carries the view tabs «Offen» · «Abgeschlossen» | create |
 | Kontakte › Kontakte | «+ Kontakt» | create (built) |
 | Newsletter › Newsletter | «+ Wie letzter Newsletter \| ▾» (split: Leer, Aus Vorlage …, Aus Newsletter …; built 2026-12-05, ADR-062 stage 5) | create (built) |
 | Newsletter › Marketing-Datensätze | «+ Datensatz \| ▾» (split: Adressen einfügen / CSV importieren …; built 2026-12-05, renamed 2026-12-17, ADR-063) | create (built) |

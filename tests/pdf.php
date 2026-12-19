@@ -200,6 +200,48 @@ $pdf->partial('pdf/table', ['x' => 20, 'y' => 30, 'header' => false, 'columns' =
 preg_match_all('/([\d.]+) [\d.]+ Td \(2 h\)/', $pdf->output(), $xs);
 check('F5 indent: «2 h» of the indented rows (with and without lead) stands at the same x as the row above', count($xs[1]) === 3 && count(array_unique($xs[1])) === 1);
 
+// One baseline per row (owner 2026-12-19): the wrapping text stands where paragraph() puts it, the
+// one-line cells beside it at the same height — in every kind of row, at every size in use. Expected
+// baselines from FPDF's own rule: box top + half the box + 0.3 × the font size.
+$baselines = static function (string $bytes): array {
+    preg_match_all('/[\d.]+ ([\d.]+) Td \(([a-z]\d)\)/', $bytes, $m);
+    return array_combine($m[2], array_map(static fn(string $y): float => 297 - (float) $y * 25.4 / 72, $m[1]));
+};
+$levelTable = static function (float $size, float $line, ?int $wrap) use ($baselines): array {
+    $pdf = PdfDocument::create('level')->withoutCompression()->addPage();
+    $pdf->partial('pdf/table', ['x' => 20, 'y' => 30, 'header' => false, 'fontSize' => $size, 'lineHeight' => $line, 'wrap' => $wrap,
+        'columns' => [['label' => 'Nr', 'width' => 20], ['label' => 'Text', 'width' => 100], ['label' => 'Betrag', 'width' => 30, 'align' => 'R']],
+        'rows'    => [
+            ['cells' => ['a1', 'b1', 'c1']],
+            ['cells' => ['a2', $wrap === null ? 'b2' : "b2\nzweite Zeile", 'c2'], 'lead' => true],
+            ['cells' => ['a3', 'b3', 'c3'], 'eyebrow' => '01.12.2026', 'indent' => 4, 'muted' => true],
+            ['cells' => ['a4', 'b4', 'c4'], 'bold' => true, 'rule' => true],
+        ]]);
+
+    return [$baselines($pdf->output()), $pdf->y()];
+};
+$near  = static fn(float $a, float $b): bool => abs($a - $b) < 0.01;
+$level = $plain = true;
+foreach ([[9, 4.5], [8, 4.5], [8, 4]] as [$size, $line]) {
+    $mm = $size * 25.4 / 72;
+    [$at, $end] = $levelTable($size, $line, 1);
+    $level = $level && count($at) === 12 && $near($at['b1'], 30 + 0.5 + $line / 2 + 0.3 * $mm)
+        && $near($end, 30 + 5 * $line + 4 + 0.75 * $line + 0.8);   // five text lines, four rows, the eyebrow, the rule
+    foreach ([1, 2, 3, 4] as $n) {
+        $level = $level && $near($at["a{$n}"], $at["b{$n}"]) && $near($at["c{$n}"], $at["b{$n}"]);
+    }
+    [$at, $end] = $levelTable($size, $line, null);
+    $plain = $plain && count($at) === 12 && $near($end, 30 + 4 * $line + 4 + 0.8);
+    foreach ([1, 2, 3, 4] as $n) {
+        $top = 30 + ($n - 1) * ($line + 1) + ($n === 4 ? 0.8 : 0.0);
+        foreach (['a', 'b', 'c'] as $cell) {
+            $plain = $plain && $near($at[$cell . $n], $top + 0.5 + 0.9 * $mm);
+        }
+    }
+}
+check('F7 with a wrapping column all cells of a row share the wrapping text\'s baseline (plain, lead, eyebrow, bold with a rule; 9 pt and 8 pt); the text and the row heights stay', $level);
+check('F8 without a wrapping column the cells stand where they always stood, same row heights (9 pt and 8 pt)', $plain);
+
 // The documents' line table (debtor's DocumentColumns, owner 2026-10-19 «Rabatt fehlt»): a discount
 // column only when a row has one; without it the cell drops and the text takes the width.
 $withD    = \Z77\Module\Debtor\Pdf\DocumentColumns::table('CHF', [['cells' => ['A', '1', 'Stk.', '10.00', '5 %', '8.1 %', '9.50']], ['cells' => ['Netto', '', '', '', '', '', '9.50']]]);
