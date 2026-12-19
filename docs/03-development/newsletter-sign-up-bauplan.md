@@ -718,8 +718,8 @@ S2 as approved; pictures of every state for the owner. Points settled while buil
   REFUSED the holder of the link would read the operator's sentence («Hat am … nein gesagt — das ändert nur die Person
   selbst.»), after a failed one «Ihre Bestätigung ist gespeichert». No such row exists before stage 5; its wording is the
   owner's.
-- **Open for the owner:** the board's phone picture has a margin around the card, the shared skeleton has none below 34 rem.
-  Not changed here: it would change «Abmelden» and «Werbung per E-Mail» as well.
+- **The page approved by the owner 2026-12-19, with the board's margin on a phone:** the shared skeleton gives the card 1 rem
+  around it up to 40 rem wide — so «Abmelden» and «Werbung per E-Mail» have it as well.
 
 The pair of ADR-062 decision 10, the shape of `AdvertisingController`. Board S2 first.
 

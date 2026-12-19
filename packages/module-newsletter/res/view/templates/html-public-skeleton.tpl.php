@@ -20,6 +20,7 @@
     <style>
         body { margin: 0; background: #f4f4f4; color: #222; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
         .nl-page { max-width: 34rem; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: .5rem; }
+        @media (max-width: 40rem) { .nl-page { margin: 1rem; padding: 1.5rem; } }
         .nl-brand { display: inline-block; margin-bottom: 1.5rem; color: inherit; font-weight: 600; text-decoration: none; }
         .nl-brand img { max-height: 3rem; width: auto; }
         .nl-page h1 { margin: 0 0 1rem; font-size: 1.5rem; text-wrap: balance; }
