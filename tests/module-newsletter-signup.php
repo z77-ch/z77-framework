@@ -539,7 +539,7 @@ $em = $wireDi();
 check('R14 a project\'s sentence REPLACES the default, trimmed, from the extension file of any module (the same text twice is no conflict); two wordings and an unknown key fail naming the file',
     $replaced === ['blockedText' => 'An diese Adresse senden wir nichts. «{titel}» bleibt darum aus.'] + SignUpTexts::DEFAULTS
     && str_contains($textTwice, "'blockedText' is already declared with another text") && str_contains($textTwice, 'signUpTextsConfig.inc.php')
-    && str_contains($textTypo, "unknown sign-up text 'blockedTxt' (blockedText|mailSubject|") && str_contains($textTypo, 'signUpTextsConfig.inc.php')
+    && str_contains($textTypo, "unknown sign-up text 'blockedTxt' (blockedText|withdrawnText|mailSubject|") && str_contains($textTypo, 'signUpTextsConfig.inc.php')
     && SignUpTexts::fromModules(DI::getModuleManager())->all() === SignUpTexts::DEFAULTS,
     json_encode([$replaced, $textTwice, $textTypo], JSON_UNESCAPED_UNICODE));
 $textOf = static fn(mixed $texts): string => thrown(fn() => new SignUpTexts(['prüfung' => $texts]));
@@ -1393,6 +1393,63 @@ $db->executeStatement('DELETE FROM signup_request WHERE id = ?', [$id]);
 check('C13 an expired link `expired`, an unknown, an empty and a deleted one `invalid` — nothing written, no record',
     $said === [SignUpRequests::EXPIRED, SignUpRequests::INVALID, SignUpRequests::INVALID] && $same && $service->confirm($token) === SignUpRequests::INVALID && $subscriber('alt@c.example') === [], json_encode($said));
 
+// A «no» that came AFTER the click (review 2026-12-19): the click of two days ago, the hand-over failed, the operator repeats today.
+$clicked  = new DateTimeImmutable(date('Y-m-d H:i:s', time() - 2 * 86400));
+$ago      = static fn(string $step): DateTimeImmutable => $clicked->modify($step);
+/** A request of the default hand-over the person confirmed two days ago, `failed` or left `confirmed`. */
+$clickedRequest = static function (string $email, string $state = 'failed') use ($mkRequest, $db, $ago, $clicked): array {
+    [$id, $token] = $mkRequest('newsletter', $email);
+    $db->executeStatement("UPDATE signup_request SET state = ?, created_at = ?, confirmed_at = ?, updated_at = ?, confirmed_by = 'person', actor = 'signup', attempts = 1, error = IF(? = 'failed', 'Datenbank nicht erreichbar', '') WHERE id = ?",
+        [$state, $ago('-1 hour')->format('Y-m-d H:i:s'), $clicked->format('Y-m-d H:i:s'), $clicked->format('Y-m-d H:i:s'), $state, $id]);
+
+    return [$id, $token];
+};
+$noOf   = static fn(string $email): array => $db->fetchAllAssociative('SELECT reason, origin, created_at FROM newsletter_suppression WHERE email = ?', [$email]);
+$known  = static function (string $email) use ($ago): void { MarketingRecords::create()->recordConsent($email, 'Kora Muster', 'de', 'Brief', $ago('-30 days'), 'max', $ago('-30 days')); };
+$repeat = static function (int $id) use ($mkService): array { $row = $mkService()->repeat($id); return [$row->getState(), $row->getResult(), $row->getResultText()]; };
+$later  = ['handed_over', 'refused', 'Hat nach der Bestätigung nein gesagt — das ändert nur die Person selbst.'];
+
+$afterNo = [];
+foreach (['link' => ['newsletter:9', '+1 day', 'failed'], 'sekunde' => ['backend', '+0 seconds', 'failed'], 'abbruch' => ['backend', '+1 second', 'confirmed'], 'liste' => ['newsletter:9', '+1 day', 'failed']] as $case => [$origin, $step, $state]) {
+    $email = "spaeter-{$case}@c.example";
+    if ($case !== 'liste') { $known($email); }   // «liste»: the «no» stands on the suppression list alone
+    [$id] = $clickedRequest($email, $state);
+    MarketingRecords::create()->refuse($email, $origin, $ago($step));
+    $before = [$subscriber($email), $noOf($email)];
+    $afterNo[$case] = [$repeat($id), [$subscriber($email), $noOf($email)] === $before, $rowOf($id)['confirmed_by']];
+}
+check('C14 «Nochmals versuchen …» NEVER goes over a «no» given after the click — by the unsubscribe link or the operator, in the same second, on a run that broke off, on the suppression list alone: the request ends refused with a reason for the list, the record and the list stay as they were',
+    $afterNo === array_fill_keys(array_keys($afterNo), [$later, true, 'person']) && count($afterNo) === 4, json_encode($afterNo, JSON_UNESCAPED_UNICODE));
+
+$known('frueher@c.example');
+MarketingRecords::create()->refuse('frueher@c.example', 'newsletter:8', $ago('-1 second'));
+[$id]  = $clickedRequest('frueher@c.example');
+$older = [$repeat($id), $subscriber('frueher@c.example'), $noOf('frueher@c.example'), $id];
+MarketingRecords::create()->refuse('frueher-liste@c.example', 'newsletter:8', $ago('-3 days'));
+[$id]  = $clickedRequest('frueher-liste@c.example');
+$olderListed = [$repeat($id)[1], $subscriber('frueher-liste@c.example')['state'] ?? '', $noOf('frueher-liste@c.example')];
+$known('sofort@c.example');
+MarketingRecords::create()->refuse('sofort@c.example', 'newsletter:8', $ago('-1 day'));
+[, $token] = $mkRequest('newsletter', 'sofort@c.example');
+$first = [$mkService()->confirm($token), $subscriber('sofort@c.example')['state'] ?? '', $noOf('sofort@c.example')];
+check('C15 a «no» from BEFORE the click is lifted as ever: by the repeat of a failed run (the yes with the time of the click) and by the click itself',
+    $older[0][1] === 'done' && $older[1]['state'] === 'active' && $older[1]['consent_source'] === "signup:{$older[3]}" && $older[1]['consent_at'] === $clicked->format('Y-m-d H:i:s') && $older[2] === []
+    && $olderListed === ['done', 'active', []] && $first === [SignUpRequests::CONFIRMED, 'active', []], json_encode([$older, $olderListed, $first], JSON_UNESCAPED_UNICODE));
+
+$known('hinundher@c.example');
+[$id] = $clickedRequest('hinundher@c.example');
+MarketingRecords::create()->refuse('hinundher@c.example', 'newsletter:9', $ago('+1 hour'));
+MarketingRecords::create()->consentByPerson('hinundher@c.example', 'newsletter:9', now: $ago('+2 hours'));
+$before  = $subscriber('hinundher@c.example');
+$forth   = [$repeat($id)[1], $subscriber('hinundher@c.example') === $before];
+$known('gesperrt@c.example');
+[$id] = $clickedRequest('gesperrt@c.example');
+MarketingRecords::create()->refuse('gesperrt@c.example', 'newsletter:9', $ago('+1 hour'));
+$db->executeStatement("UPDATE newsletter_suppression SET reason = 'undeliverable' WHERE email = 'gesperrt@c.example'");
+$shut = [$repeat($id), $subscriber('gesperrt@c.example')['state']];
+check('C16 a «no» the person took back herself since then does not count: done, the newer yes untouched; an address that is undeliverable as well is refused as undeliverable',
+    $forth === ['done', true] && $shut[0][1] === 'refused' && str_starts_with($shut[0][2], 'An diese Adresse können wir zurzeit keine E-Mails senden.') && $shut[1] === 'unsubscribed', json_encode([$forth, $shut], JSON_UNESCAPED_UNICODE));
+
 // ── O. the operator's list ───────────────────────────────────────────────
 
 echo "O. Newsletter › Anmeldungen (stage 5): the list, the ⋮, the window, release, resend, repeat, discard, the dashboard, the roles — through a host double\n";
@@ -1877,6 +1934,15 @@ check('P11a after an operator\'s release the link tells the person neither the o
     && $plainOf($relPages[1]) === 'Wir melden uns Ihre Anmeldung «Newsletter» ist bei uns in Bearbeitung. Wir melden uns bei Ihnen.' && str_contains($plainOf($relPages[2]), 'bestätigt. Der Link ändert nichts mehr.')
     && array_filter($relPages, static fn(array $r): bool => preg_match('/nein gesagt|Telefon|max\.muster|Datenbank|<form/', $r[2]) === 1) === [] && $relPost[0] === 303 && $rowOf($relNoId)['result'] === 'refused', json_encode(array_map($plainOf, $relPages), JSON_UNESCAPED_UNICODE));
 
+// The «no» came after the click, the operator repeated (C14): what the person reads on her own link.
+[$laterId, $laterToken] = $clickedRequest('anders@p.example');
+MarketingRecords::create()->refuse('anders@p.example', 'newsletter:9', $ago('+1 day'));
+$mkService()->repeat($laterId);
+$laterPage = $visit($pageUrl($laterToken));
+check('P11b refused because of a later «no»: the page says that the «no» counts and how to change it — not the operator\'s sentence',
+    $laterPage[0] === 200 && $plainOf($laterPage) === 'Anmeldung nicht möglich Nach dieser Anmeldung wurde für a…@p.example ein Nein zu Werbung per E-Mail erfasst. Dieses Nein gilt. Möchten Sie «Newsletter» doch, melden Sie sich bitte nochmals an.'
+    && !str_contains($laterPage[2], 'das ändert nur') && !str_contains($laterPage[2], '<form'), $plainOf($laterPage));
+
 [$oldId, $oldToken]     = $mkRequest('newsletter', 'vorbei@p.example', [], 'de', '-1 minute');
 [$old2Id, $old2Token]   = $mkRequest('geschenkabo', 'vorbei2@p.example', ['gift' => 'Geheimer Käse', 'fuer' => 'Lea']);
 $db->executeStatement('UPDATE signup_request SET created_at = DATE_SUB(NOW(), INTERVAL 25 HOUR), expires_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = ?', [$old2Id]);
@@ -2117,6 +2183,24 @@ check('F11 a missing CSRF token and a wrong address show the form again — the 
     && $wrong[0] === 200 && str_contains($wrong[2], 'Bitte prüfen Sie die rot markierten Felder.') && str_contains($wrong[2], 'aria-live="polite">E-Mail hat ein ungültiges Format</p>')
     && str_contains($wrong[2], 'value="falsch@f"') && str_contains($wrong[2], 'fe-form__row--error') && $left('token') === [] && $requestsOf('falsch@f') === [],
     $noToken[0] . ' ' . $wrong[0]);
+
+// The database fails in the middle of a submit: the table is away for the one request.
+$failing = $opened($portA, '/anmeldung');
+sleep(4);
+$stored = $count();
+$db->executeStatement('RENAME TABLE signup_request TO signup_request_weg');
+try {
+    $broken = $submit($failing, '/anmeldung', 'panne@f.example.ch');
+} finally {
+    $db->executeStatement('RENAME TABLE signup_request_weg TO signup_request');
+}
+$afterBreak = $count();
+$retried    = $submit([$failing[0], $tokenIn($broken[2])], '/anmeldung', 'panne@f.example.ch');
+$siteLog    = (string) @file_get_contents($base . '/form-a/logs/php-error.log') . (string) @file_get_contents($base . '/server-a.log');
+check('F11a an exception while the request is stored is no 500: the form again with the ordinary error and the typed address, nothing technical on the page, the reason in the error log; the same form sent again works',
+    $broken[0] === 200 && str_contains($broken[2], '<p class="fe-form__error" role="alert">Beim Versand ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut.</p>') && str_contains($broken[2], 'value="panne@f.example.ch"')
+    && str_contains($broken[2], 'data-public-form') && preg_match('/SQLSTATE|signup_request|Exception/', $broken[2]) === 0 && str_contains($siteLog, 'SignUpController: a sign-up could not be stored') && $afterBreak === $stored
+    && $retried[0] === 303 && $left('panne') === [''], json_encode([$broken[0], substr(strip_tags($broken[2]), 0, 300), substr($siteLog, -400), $retried[0]], JSON_UNESCAPED_UNICODE));
 
 $before = $count();
 $none   = new RealFlowBrowser($portC);

@@ -55,6 +55,7 @@ class ConfirmationController extends AbstractBaseController
     public const EARLIER = 'earlier';   // the same, the link opened again
     public const FAILED  = 'failed';    // the click is stored, the hand-over did not end
     public const BLOCKED = 'blocked';   // refused by the default hand-over: the address is undeliverable
+    public const WITHDRAWN = 'withdrawn';   // refused by the default hand-over: a «no» came after the click
     public const REFUSED = 'refused';   // refused with the hand-over's own reason
     public const RELEASED_FAILED  = 'released-failed';    // the operator released it, the hand-over did not end
     public const RELEASED_REFUSED = 'released-refused';   // the operator released it, the hand-over refused
@@ -101,7 +102,10 @@ class ConfirmationController extends AbstractBaseController
         $texts    = SignUpTexts::fromModules(DI::getModuleManager());
         $handOver = $request === null ? null : $service->handOverOf($request);
         $title    = $handOver?->title() ?? $request?->getHandOverKey() ?? '';
-        $state    = self::stateOf($request, $texts->text('blockedText', [SignUpTexts::TITLE => $title]));
+        $state    = self::stateOf($request, [
+            $texts->text('blockedText', [SignUpTexts::TITLE => $title])   => self::BLOCKED,
+            $texts->text('withdrawnText', [SignUpTexts::TITLE => $title]) => self::WITHDRAWN,
+        ]);
 
         $said = [];   // the page's texts with their values; {adresse} stays for the template, which marks it up
         foreach (array_keys(SignUpTexts::DEFAULTS) as $key) {
@@ -119,7 +123,7 @@ class ConfirmationController extends AbstractBaseController
             self::PENDING                => 'pageHeading',
             self::DONE, self::EARLIER    => 'pageDoneHeading',
             self::FAILED                 => 'pageFailedHeading',
-            self::BLOCKED, self::REFUSED, self::RELEASED_REFUSED => 'pageRefusedHeading',
+            self::BLOCKED, self::WITHDRAWN, self::REFUSED, self::RELEASED_REFUSED => 'pageRefusedHeading',
             self::RELEASED_FAILED        => 'pageReleasedFailedHeading',
         }];
         header('X-Robots-Tag: noindex, nofollow');
@@ -144,10 +148,10 @@ class ConfirmationController extends AbstractBaseController
      * After the OPERATOR's release that did not lead to a sign-up the page has words of its own (stage 5): the
      * person confirmed nothing, and the stored reason («Hat am … nein gesagt …») is a sentence for the operator.
      *
-     * @param string $blockedText the stored reason of the default hand-over for an undeliverable address —
-     *                            the page has a sentence of its own for it, with the masked address
+     * @param array<string, string> $ownWords stored reason => state: the refusals of the default hand-over the page
+     *                                        has a sentence of its own for, with the masked address
      */
-    private static function stateOf(?SignUpRequest $request, string $blockedText): string
+    private static function stateOf(?SignUpRequest $request, array $ownWords): string
     {
         $released = $request?->getConfirmedBy() === SignUpRequest::CONFIRMED_BY_OPERATOR;
 
@@ -156,7 +160,7 @@ class ConfirmationController extends AbstractBaseController
             $request->getState() === SignUpRequest::STATE_PENDING     => $request->getExpiresAt() > new \DateTimeImmutable() ? self::PENDING : self::EXPIRED,
             $request->getState() !== SignUpRequest::STATE_HANDED_OVER => $released ? self::RELEASED_FAILED : self::FAILED,
             $released && $request->getResult() === SignUpRequest::RESULT_REFUSED => self::RELEASED_REFUSED,
-            $request->getResult() === SignUpRequest::RESULT_REFUSED   => $request->getResultText() === $blockedText ? self::BLOCKED : self::REFUSED,
+            $request->getResult() === SignUpRequest::RESULT_REFUSED   => $ownWords[$request->getResultText()] ?? self::REFUSED,
             default                                                   => DI::getRequest()->getGetParameter(self::DONE_FLAG) === '1' ? self::DONE : self::EARLIER,
         };
     }

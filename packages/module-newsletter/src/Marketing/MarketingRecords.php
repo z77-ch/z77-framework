@@ -147,6 +147,28 @@ final class MarketingRecords
     }
 
     /**
+     * Whether the address holds a «no» given at or after $since — on its record or on the suppression list. A
+     * person's yes that is recorded LATER than it was given asks this first, or it would lift a newer «no»: a
+     * sign-up whose hand-over is repeated days after the click ({@see NewsletterSignUp}). A «no» the person has
+     * taken back since is held by neither store and does not count.
+     *
+     * Both times are written by PHP's clock in the installation's time zone, to the second; in the same second
+     * the order is unknown and the «no» counts. A caller that writes after it takes {@see exclusively()} around both.
+     *
+     * Known gap: a second «no» of an address that holds one already keeps the first one's time ({@see refuse()}).
+     */
+    public function refusedSince(string $email, \DateTimeImmutable $since): bool
+    {
+        $record = $this->subscribers()->ofEmail($email);
+        $times  = [
+            $record?->getState() === NewsletterSubscriber::STATE_UNSUBSCRIBED ? $record->getUnsubscribedAt()?->format('Y-m-d H:i:s') : null,
+            $this->suppressions()->unsubscribedAt($email),
+        ];
+
+        return max(array_map(strval(...), $times)) >= $since->format('Y-m-d H:i:s');
+    }
+
+    /**
      * Why the OPERATOR cannot record a yes for the address — null when he can ({@see recordConsent()} would
      * write). In this order: undeliverable, a «no» in either store (only the person takes it back), a yes
      * already. The one wording of the operator's refusal: Newsletter › Marketing-Datensätze

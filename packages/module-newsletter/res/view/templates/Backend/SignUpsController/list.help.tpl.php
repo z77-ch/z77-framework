@@ -31,7 +31,7 @@
     <li><strong>Öffnen</strong> — die Anmeldung mit dem, was eingegeben wurde, und ihrem Verlauf. Nur lesen.</li>
     <li><strong>Freigeben …</strong> (bei «wartet» und «nicht bestätigt») — du bestätigst anstelle der Person und gibst an, woher ihre Zustimmung kommt. Nicht jede Art von Anmeldung lässt das zu; fehlt der Punkt, kann nur die Person selbst bestätigen.</li>
     <li><strong>Mail erneut senden …</strong> (bei «wartet») — derselbe Link noch einmal. Er wird dadurch nicht länger gültig, und die Mail zählt zur Obergrenze wie jede andere.</li>
-    <li><strong>Nochmals versuchen …</strong> (bei «Fehler») — die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt.</li>
+    <li><strong>Nochmals versuchen …</strong> (bei «Fehler») — die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt. Hat die Person nach der Bestätigung nein gesagt, gilt das Nein: die Anmeldung ist dann als «Abgelehnt» erledigt.</li>
     <li><strong>Verwerfen …</strong> (bei «Fehler») — die Anmeldung wird gelöscht. Ist sie von der Person bestätigt, weiss sie davon nichts: zuerst mit ihr klären.</li>
 </ul>
 

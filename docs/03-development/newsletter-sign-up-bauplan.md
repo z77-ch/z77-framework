@@ -395,6 +395,8 @@ Told to the consuming project with stage 8; it is new API, nothing existing chan
   of what it creates and look it up first, the operator may repeat (decision 18); re-validate the payload
   — it may be days old (decision 22); give the advertising yes only through the `MarketingRecords`
   instance it receives, `consentByPerson()` for `PERSON`, `recordConsent()` for `OPERATOR` (decision 12);
+  before `consentByPerson()` ask `refusedSince($request->email, $request->confirmedAt)` and give no yes when it
+  is true — a repeat must not lift a «no» given after the click (2026-12-19);
   refuse with a reason a person can read; never put a payload value into a mail.
 
 ## 5. Boards owed (developer canvas, checked against backend-screen.md before the owner sees them)
@@ -967,6 +969,18 @@ settled while building:
 - **Harnesses to ask for:** `module-newsletter-signup`.
 - **Owner looks at:** Service › Jobs lists the job without a schedule. **Manual check (deploy):** set a
   schedule per installation (operator's step, as `newsletter-retention`).
+
+### After the merge — two findings of an independent review (2026-12-19)
+
+- **A repeat lifted a «no» given after the click.** The click on Monday, the hand-over failed, a «no» on Wednesday, the
+  operator's «Nochmals versuchen …» on Friday: `byPerson()` took the «no» away. It now asks
+  `MarketingRecords::refusedSince()` behind the writers' lock and refuses with `withdrawnText`; the page has
+  `pageWithdrawnText`. Compared to the second, both times from PHP's clock; in the same second the «no» counts. A «no»
+  from before the click is lifted as before, one the person took back since does not count. The other runs of a
+  hand-over: an interrupted one goes through the same `repeat()`; a link opened again starts none; an operator's
+  release asks `operatorRefusal()` every time. Not covered: a second «no» of an address that held one before the click —
+  its time is not stored (NEWSLETTER-SIGNUP-NO-001).
+- **An exception while a request is stored was a 500.** `SignUpController` logs it and the form shows its ordinary error.
 
 ### Stage 8 — docs and release
 

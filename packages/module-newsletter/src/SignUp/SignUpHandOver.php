@@ -19,8 +19,9 @@ use Z77\Module\Newsletter\Marketing\MarketingRecords;
  * be safe to call again for the same request id — the operator may repeat it — so it stores the request
  * id as the reference of what it creates and looks it up first; it re-validates the payload, which may
  * be days old; it gives the advertising yes only through the {@see MarketingRecords} instance it receives,
- * `consentByPerson()` when the PERSON confirmed, `recordConsent()` when the OPERATOR released; it never
- * puts a payload value into a mail. An exception means «failed»: the click stays recorded and the
+ * `consentByPerson()` when the PERSON confirmed, `recordConsent()` when the OPERATOR released; before
+ * `consentByPerson()` it asks `refusedSince($request->email, $request->confirmedAt)` and gives no yes when that
+ * is true — a run repeated days after the click would lift a «no» given since; it never puts a payload value into a mail. An exception means «failed»: the click stays recorded and the
  * operator repeats.
  *
  * Who may release, resend or repeat is NOT declared here: it is the config's role per controller action
