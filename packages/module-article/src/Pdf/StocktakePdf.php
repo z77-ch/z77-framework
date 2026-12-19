@@ -14,8 +14,9 @@ use Z77\Shared\Pdf\PdfDocument;
  * The two prints of a stocktake (P7b stage 5, board «Lager · 3» 4d / 4f) over the kernel's shared
  * layout `pdf/report` (running head, foot, «Seite x von n»):
  *
- *   - {@see countSheet()} «Zählliste» — what is taken into the store: an empty line per article to
- *     write on. It NEVER carries the expected quantity (board answer 6: counted blind);
+ *   - {@see countSheet()} «Zählliste» — what is taken into the store: per article an empty cell to
+ *     write in, between two rules (owner 2026-12-19). It NEVER carries the expected quantity (board
+ *     answer 6: counted blind);
  *   - {@see valuedList()} «Inventurliste» — quantity × cost price and the total, for the fiduciary. An
  *     article not counted stands with the stock at the count time, marked ¹, one without cost price
  *     ², both explained under the total (board answer 7).
@@ -27,6 +28,9 @@ final class StocktakePdf
 {
     private const UNCOUNTED = ' ¹';
     private const NO_COST   = ' ²';
+
+    /** The left margin of `pdf/report`, mm. */
+    private const LEFT = 12.0;
 
     private function __construct()
     {
@@ -41,13 +45,16 @@ final class StocktakePdf
             ['label' => 'Gezählt', 'width' => 40, 'align' => 'R'],
         ];
         $rows = array_map(static fn(StocktakeRow $r, int $i): array => [
-            'cells' => [$r->number, $r->name, $r->unit, '__________________'],
+            'cells' => [$r->number, $r->name, $r->unit, ''],
             'rule'  => $i > 0,   // the head has its own line
         ], $sheet->rows, array_keys($sheet->rows));
 
-        return self::document('Zählliste · Inventur ' . $stocktake->getId(), self::subtitle($stocktake), $issuer, $printedAt, '', [
-            ['columns' => $columns, 'rows' => $rows, 'wrap' => 1],
+        $pdf = self::document('Zählliste · Inventur ' . $stocktake->getId(), self::subtitle($stocktake), $issuer, $printedAt, '', [
+            ['columns' => $columns, 'rows' => $rows, 'wrap' => 1, 'gapAfter' => 0],
         ]);
+
+        // The table draws rules ABOVE its rows; the last row gets its closing one here, in the same look.
+        return $pdf->drawColor(120, 120, 120)->lineWidth(0.2)->line(self::LEFT, $pdf->y(), self::LEFT + array_sum(array_column($columns, 'width')), $pdf->y());
     }
 
     public static function valuedList(Stocktake $stocktake, StocktakeSheet $sheet, string $issuer, string $printedAt): PdfDocument

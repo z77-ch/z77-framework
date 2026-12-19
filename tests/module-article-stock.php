@@ -654,9 +654,9 @@ $iBytes = static fn($doc): string => (string) iconv('CP1252', 'UTF-8//IGNORE', $
 $iPdf   = \Z77\Module\Article\Pdf\StocktakePdf::class;
 $iList  = $iBytes($iPdf::valuedList($iFind($id1), $iSheet($id1), 'Harness AG', '19.12.2026 10:00'));
 $iCount = $iBytes($iPdf::countSheet($iFind($id1), $iSheet($id1), 'Harness AG', '19.12.2026 10:00'));
-check('I19 the prints: the valued list with quantity, total and the marks ¹ ² explained, the replaced one says so on the paper; the count list carries the articles and NO Soll, no cost price, no quantity',
+check('I19 the prints: the valued list with quantity, total and the marks ¹ ² explained, the replaced one says so on the paper; the count list carries the articles, an empty column «Gezählt» (no write-in line, owner 2026-12-19) and NO Soll, no cost price, no quantity',
     str_contains($iList, 'Barolo') && str_contains($iList, '976.20') && str_contains($iList, '¹ nicht gezählt') && str_contains($iList, '² ohne Einstandswert') && str_contains($iList, "Ersetzt durch Inventur {$id4}")
-    && str_contains($iCount, 'Barolo') && str_contains($iCount, '_____') && !str_contains($iCount, 'Soll') && !str_contains($iCount, '30.00') && !str_contains($iCount, '(24)') && !str_contains($iCount, '(23)'));
+    && str_contains($iCount, 'Barolo') && str_contains($iCount, '(Gezählt)') && !str_contains($iCount, '__') && !str_contains($iCount, 'Soll') && !str_contains($iCount, '30.00') && !str_contains($iCount, '(24)') && !str_contains($iCount, '(23)'));
 [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Article\\Migrations']);
 check('I20 diff after the writes still reports NO change', $code !== 0 && str_contains($out, 'No changes detected'), trim($out));
 

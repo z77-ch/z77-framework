@@ -654,7 +654,8 @@ extended), `tests/module-order.php` C3 / M73, `tests/navigation-seeds.php`. Deci
    the opening window the count time stands left and the scope right (the scope reloads the orders
    below it, typing the time is not interrupted); the scope is the shared group field, its entry for
    all reads «Alle Warengruppen» (owner 2026-12-19 — one wording on every filter); the closed list
-   marks «nicht gezählt» in the column «Gezählt» and offers the valued print only.
+   marks «nicht gezählt» in the column «Gezählt» and offers the valued print only. The count list has
+   no write-in line in «Gezählt» (owner 2026-12-19): the cell is empty between the rules of its row.
 8. **`Finding` carries facts** (an optional array beside the sentence) so the warning can be a table.
 9. **`pdf/table`** counts the room of a row's rule before it decides on the page break: a ruled row
    at the very bottom split over two pages (the count list has a rule on every row).
