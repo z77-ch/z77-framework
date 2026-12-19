@@ -731,6 +731,10 @@ label.be-list__cell { cursor: pointer; }
 }
 /* Secondary fields read as secondary — v1 achieved this with an inline style per template. */
 .be-list__cell--muted { color: var(--be-muted); font-size: var(--font-size-md); }
+/* A NEGATIVE figure reads red (P7b stock, owner Q2 2026-12-18: negative stock is allowed and
+   shown) — a list cell or a figure in a window's facts; the minus sign stays as well (not colour alone).
+   After the cell's own colour above — same weight, the later rule wins. */
+.be-list__cell--negative { color: var(--be-danger); }
 
 /* Controls in a row are QUIET (ADR-051 decision 3): the row reads as data; the line shows on
    hover, field ground and accent line on focus (`look.quiet`). */

@@ -24,5 +24,44 @@
         "param": "",
         "sort_key": 12,
         "parent_key": "stammdaten-auftraege"
+    },
+    {
+        "key": "lager",
+        "name": "Lager",
+        "module": "",
+        "group": "",
+        "controller": "",
+        "action": "",
+        "slot": "",
+        "active": true,
+        "param": "",
+        "sort_key": 6,
+        "parent_key": "auftraege"
+    },
+    {
+        "key": "lager-bestand",
+        "name": "Bestand",
+        "module": "backend",
+        "group": "order",
+        "controller": "stock",
+        "action": "list",
+        "slot": "",
+        "active": true,
+        "param": "",
+        "sort_key": 0,
+        "parent_key": "lager"
+    },
+    {
+        "key": "lager-bewegungen",
+        "name": "Bewegungen",
+        "module": "backend",
+        "group": "order",
+        "controller": "stock-movement",
+        "action": "list",
+        "slot": "",
+        "active": true,
+        "param": "",
+        "sort_key": 1,
+        "parent_key": "lager"
     }
 ]

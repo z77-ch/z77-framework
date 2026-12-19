@@ -27,6 +27,11 @@ use Z77\Shared\Listing\Parsers;
  * (`group_path` — never `group`: that is the filter's key, which hiding the column would drop from
  * the address), «Einheit», «Preis», «MWST», «Konto» and «Bestand» are choosable. The list action and the row answer of a save or a switch render with
  * `ColumnChoice::apply(definition())`; this method stays pure.
+ *
+ * Stock (P7b stage 2, board «Lager · 4» B5): «Bestand» shows the stock on hand of the default
+ * variant — a number, right-aligned, negative red; a muted «–» for an article without «führt
+ * Bestand» (it was «ja / nein»). «Reserviert», «Verfügbar» and «Einstandswert» are choosable and
+ * OFF by default. None of them sorts or searches here — that is Lager › Bestand.
  */
 final class ArticleListing
 {
@@ -47,7 +52,10 @@ final class ArticleListing
             Column::plain('Preis', '8rem', numeric: true, id: 'price'),
             Column::search('f_tax', 'MWST', '4.5rem', null, Parsers::text(), priority: '3'),
             Column::search('f_account', 'Konto', '5rem', null, Parsers::text(), priority: '3'),
-            Column::plain('Bestand', '4.5rem', priority: '2', id: 'stock'),
+            Column::plain('Bestand', '5.5rem', numeric: true, priority: '2', id: 'stock'),
+            Column::plain('Reserviert', '5.5rem', numeric: true, priority: '2', id: 'reserved', offByDefault: true),
+            Column::plain('Verfügbar', '5.5rem', numeric: true, priority: '2', id: 'available', offByDefault: true),
+            Column::plain('Einstandswert', '7rem', numeric: true, priority: '3', id: 'cost_price', offByDefault: true),
         ], 'number', self::LIMIT, [
             'group' => array_merge([''], array_map('strval', $groupIds)),
         ]);

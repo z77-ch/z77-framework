@@ -2,14 +2,27 @@
 
 namespace Z77\Module\Article\Stock\Repositories;
 
+use Doctrine\DBAL\ParameterType;
+use Z77\Module\Article\Stock\StockFigure;
+use Z77\Module\Article\Stock\StockKind;
+use Z77\Module\Article\Stock\StockListRow;
+use Z77\Module\Article\Stock\StockMovementRow;
 use Z77\Module\Article\Stock\Thousandths;
 use Z77\Persistence\Doctrine\Repository\DoctrineRepository;
+use Z77\Shared\Money\Money;
 
 /**
  * Reads of the stock journal (`stock_movement`, p7b-stock-plan.md §4). Report SQL on the
  * connection of the same EntityManager (ADR-039 decision 8) — it sees the movements the current
  * unit of work wrote; a Doctrine-only deviation from `RepositoryInterface`, like every report.
  * No locking read: the journal of one source is protected by the SOURCE's own row lock (§6.1).
+ *
+ * Since P7b stage 2 also the FIGURES (sums per variant over all places — P1, no balance row) and
+ * the two stock screens' pages: Lager › Bestand ({@see stockList()}) and Lager › Bewegungen
+ * ({@see movements()}). Both show only articles that keep stock («führt Bestand», ADR-043
+ * addendum 2026-12-18 point 3 — what is SHOWN, never what is booked). The WHERE values are bound,
+ * the ORDER BY comes from a fixed map. The cost of «journal only» is measured in
+ * `tests/module-article-stock.php` V (500 000 movements, article.md `## stock journal`).
  */
 class StockMovementRepository extends DoctrineRepository
 {
@@ -36,5 +49,248 @@ class StockMovementRepository extends DoctrineRepository
             'reserved'   => Thousandths::of((string) $row['reserved_sum']),
             'consumed'   => -Thousandths::of((string) $row['quantity_sum']),
         ], $rows);
+    }
+
+    /**
+     * The sums per variant of $variantIds — on hand and reserved, thousandths; a variant without
+     * a movement is left out (the caller answers zero).
+     *
+     * @param list<int> $variantIds
+     * @return array<int, array{on_hand: int, reserved: int}>
+     */
+    public function sumsOf(array $variantIds): array
+    {
+        if ($variantIds === []) {
+            return [];
+        }
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT variant_id, SUM(quantity_delta) AS on_hand, SUM(reserved_delta) AS reserved FROM stock_movement'
+            . ' WHERE variant_id IN (' . implode(', ', array_fill(0, count($variantIds), '?')) . ') GROUP BY variant_id',
+            array_values($variantIds),
+            array_fill(0, count($variantIds), ParameterType::INTEGER)
+        );
+        $sums = [];
+        foreach ($rows as $row) {
+            $sums[(int) $row['variant_id']] = ['on_hand' => Thousandths::of((string) $row['on_hand']), 'reserved' => Thousandths::of((string) $row['reserved'])];
+        }
+
+        return $sums;
+    }
+
+    /**
+     * The stock on hand at $moment: Σ `quantity_delta` with `effective_at` ≤ $moment, per variant
+     * (§4.2 «Bestand am Stichtag»); $variantIds null = every variant with a movement until then.
+     *
+     * @param list<int>|null $variantIds
+     * @return array<int, int> variant id → thousandths
+     */
+    public function onHandAt(\DateTimeImmutable $moment, ?array $variantIds = null): array
+    {
+        if ($variantIds === []) {
+            return [];
+        }
+        $sql    = 'SELECT variant_id, SUM(quantity_delta) AS on_hand FROM stock_movement WHERE effective_at <= ?';
+        $params = [$moment->format('Y-m-d H:i:s')];
+        $types  = [ParameterType::STRING];
+        if ($variantIds !== null) {
+            $sql   .= ' AND variant_id IN (' . implode(', ', array_fill(0, count($variantIds), '?')) . ')';
+            $params = array_merge($params, array_values($variantIds));
+            $types  = array_merge($types, array_fill(0, count($variantIds), ParameterType::INTEGER));
+        }
+        $sums = [];
+        foreach ($this->connection()->fetchAllAssociative($sql . ' GROUP BY variant_id', $params, $types) as $row) {
+            $sums[(int) $row['variant_id']] = Thousandths::of((string) $row['on_hand']);
+        }
+
+        return $sums;
+    }
+
+    /**
+     * One page of Lager › Bestand: the variants of the articles that keep stock, with their
+     * figures and cost price, in the asked order. Sorted or filtered by a figure, the page joins
+     * the sums of the WHOLE journal (grouped by variant); otherwise it reads the page first and
+     * sums the journal of its variants only.
+     *
+     * @return list<StockListRow>
+     */
+    public function stockList(StockListSearch $search, int $offset, int $limit, string $currency): array
+    {
+        [$from, $where, $params, $types] = $this->stockListQuery($search);
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $order = match ($search->sort) {
+            'name'      => "p.name {$dir}, v.number {$dir}, v.id {$dir}",
+            'on_hand'   => "COALESCE(s.on_hand, 0) {$dir}, v.number ASC, v.id ASC",
+            'reserved'  => "COALESCE(s.reserved, 0) {$dir}, v.number ASC, v.id ASC",
+            'available' => "COALESCE(s.on_hand, 0) - COALESCE(s.reserved, 0) {$dir}, v.number ASC, v.id ASC",
+            default     => "v.number {$dir}, v.id {$dir}",
+        };
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT v.id AS variant_id, p.id AS product_id, v.number, v.label, p.name, v.unit, p.product_group_id, p.active AS product_active, v.active AS variant_active, v.cost_price'
+            . " FROM {$from}{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        );
+        $sums = $this->sumsOf(array_map(static fn(array $r): int => (int) $r['variant_id'], $rows));
+
+        return array_map(static function (array $r) use ($sums, $currency): StockListRow {
+            $id = (int) $r['variant_id'];
+
+            return new StockListRow(
+                $id,
+                (int) $r['product_id'],
+                (string) $r['number'],
+                trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
+                (string) $r['unit'],
+                (int) $r['product_group_id'],
+                (bool) $r['product_active'] && (bool) $r['variant_active'],
+                new StockFigure($id, $sums[$id]['on_hand'] ?? 0, $sums[$id]['reserved'] ?? 0),
+                $r['cost_price'] !== null ? Money::fromDecimal((string) $r['cost_price'], $currency) : null,
+            );
+        }, $rows);
+    }
+
+    /** How many variants Lager › Bestand shows for $search — the pager and the badge. */
+    public function countStockList(StockListSearch $search): int
+    {
+        [$from, $where, $params, $types] = $this->stockListQuery($search);
+
+        return (int) $this->connection()->fetchOne("SELECT COUNT(*) FROM {$from}{$where}", $params, $types);
+    }
+
+    /**
+     * One page of Lager › Bewegungen: the movements of the articles that keep stock, newest first
+     * (`effective_at`, then the id).
+     *
+     * @return list<StockMovementRow>
+     */
+    public function movements(StockMovementSearch $search, int $offset, int $limit): array
+    {
+        [$where, $params, $types] = $this->movementWhere($search);
+        $dir  = $search->descending ? 'DESC' : 'ASC';
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT m.id, m.effective_at, m.variant_id, v.number, v.label, p.name, v.unit, m.kind, m.source_type, m.source_ref, m.trigger_text, m.reason, m.actor, m.quantity_delta, m.reserved_delta'
+            . ' FROM stock_movement m JOIN article_variant v ON v.id = m.variant_id JOIN article_product p ON p.id = v.product_id'
+            . "{$where} ORDER BY m.effective_at {$dir}, m.id {$dir} LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        );
+
+        return array_map(static fn(array $r): StockMovementRow => new StockMovementRow(
+            (int) $r['id'],
+            new \DateTimeImmutable((string) $r['effective_at']),
+            (int) $r['variant_id'],
+            (string) $r['number'],
+            trim((string) $r['name'] . ((string) $r['label'] !== '' ? ' ' . $r['label'] : '')),
+            (string) $r['unit'],
+            (string) $r['kind'],
+            (string) $r['source_type'],
+            (string) $r['source_ref'],
+            (string) $r['trigger_text'],
+            $r['reason'] !== null ? (string) $r['reason'] : null,
+            (string) $r['actor'],
+            Thousandths::of((string) $r['quantity_delta']),
+            Thousandths::of((string) $r['reserved_delta']),
+        ), $rows);
+    }
+
+    /** How many movements Lager › Bewegungen shows for $search. */
+    public function countMovements(StockMovementSearch $search): int
+    {
+        [$where, $params, $types] = $this->movementWhere($search);
+
+        return (int) $this->connection()->fetchOne(
+            'SELECT COUNT(*) FROM stock_movement m JOIN article_variant v ON v.id = m.variant_id JOIN article_product p ON p.id = v.product_id' . $where,
+            $params,
+            $types
+        );
+    }
+
+    /** @return array{0: string, 1: string, 2: list<mixed>, 3: list<ParameterType>} FROM, WHERE, params, types */
+    private function stockListQuery(StockListSearch $search): array
+    {
+        $from   = 'article_product p JOIN article_variant v ON v.product_id = p.id';
+        $where  = ['p.stock_relevant = 1'];
+        $params = [];
+        $types  = [];
+        if ($search->needsAllFigures()) {
+            $from .= ' LEFT JOIN (SELECT variant_id, SUM(quantity_delta) AS on_hand, SUM(reserved_delta) AS reserved FROM stock_movement GROUP BY variant_id) s ON s.variant_id = v.id';
+        }
+        if ($search->negativeOnly) {
+            $where[] = 'COALESCE(s.on_hand, 0) < 0';
+        }
+        $where[] = match ($search->active) {
+            'active'   => 'p.active = 1 AND v.active = 1',
+            'inactive' => '(p.active = 0 OR v.active = 0)',
+            default    => '1 = 1',
+        };
+        $this->textAndGroups($search->number, $search->name, $search->groupIds, $where, $params, $types);
+
+        return [$from, ' WHERE ' . implode(' AND ', $where), $params, $types];
+    }
+
+    /** @return array{0: string, 1: list<mixed>, 2: list<ParameterType>} */
+    private function movementWhere(StockMovementSearch $search): array
+    {
+        $where  = ['p.stock_relevant = 1'];
+        $params = [];
+        $types  = [];
+        if ($search->kind !== null) {
+            $where[]  = 'm.kind = ?';
+            $params[] = $search->kind;
+            $types[]  = ParameterType::STRING;
+        }
+        if ($search->sourceType !== null) {
+            $where[]  = 'm.kind = ? AND m.source_type = ?';
+            $params[] = StockKind::SOURCE;
+            $params[] = $search->sourceType;
+            $types[]  = ParameterType::STRING;
+            $types[]  = ParameterType::STRING;
+        }
+        if ($search->period !== null) {
+            $where[]  = 'm.effective_at >= ? AND m.effective_at < ?';
+            $params[] = $search->period[0] . ' 00:00:00';
+            $params[] = (new \DateTimeImmutable($search->period[1]))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+            $types[]  = ParameterType::STRING;
+            $types[]  = ParameterType::STRING;
+        }
+        $this->textAndGroups($search->number, $search->name, $search->groupIds, $where, $params, $types);
+
+        return [' WHERE ' . implode(' AND ', $where), $params, $types];
+    }
+
+    /**
+     * The column searches (a part of the number, of the name — LIKE characters literal) and the
+     * product groups; appended to $where / $params / $types.
+     *
+     * @param list<int>|null $groupIds
+     * @param list<string> $where
+     * @param list<mixed> $params
+     * @param list<ParameterType> $types
+     */
+    private function textAndGroups(?string $number, ?string $name, ?array $groupIds, array &$where, array &$params, array &$types): void
+    {
+        $like = static fn(string $text): string => '%' . addcslashes($text, '\\%_') . '%';
+        if ($number !== null && $number !== '') {
+            $where[]  = 'v.number LIKE ?';
+            $params[] = $like($number);
+            $types[]  = ParameterType::STRING;
+        }
+        if ($name !== null && $name !== '') {
+            $where[]  = 'p.name LIKE ?';
+            $params[] = $like($name);
+            $types[]  = ParameterType::STRING;
+        }
+        if ($groupIds !== null) {
+            $ids = array_values(array_unique(array_map('intval', $groupIds)));
+            if ($ids === []) {
+                $where[] = '1 = 0';   // a group that no longer exists holds nothing
+                return;
+            }
+            $where[] = 'p.product_group_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')';
+            foreach ($ids as $id) {
+                $params[] = $id;
+                $types[]  = ParameterType::INTEGER;
+            }
+        }
     }
 }

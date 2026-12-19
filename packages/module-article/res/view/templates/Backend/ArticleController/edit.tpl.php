@@ -18,6 +18,13 @@
  * as hidden fields so an existing article keeps its code for a later switch to liable. A refusal
  * on one of them shows the field again (an error is never hidden).
  *
+ * Section «Lager» (P7b stage 2, board «Lager · 4» 5a/5b, owner answers 9 and 10): «Führt Bestand»
+ * (moved here from the tax row) and «Einstandswert» (one value per unit, overwritable — no history);
+ * below, read-only and only for a saved article that «führt Bestand», its figures Bestand ·
+ * Reserviert · Verfügbar (a negative one red). «Bewegungen» in the action row, quiet, behind the
+ * separator: it leaves the window for Lager › Bewegungen searched by this article number — it
+ * waits while the form holds unsaved changes (`data-dirty-locks`, backend-screen.md §4).
+ *
  * @var \Z77\Module\Article\Entities\Product|null $product  null = new
  * @var \Z77\Module\Article\Entities\Variant|null $variant
  * @var \Z77\Module\Article\Services\ArticleDraft $draft    what the form shows (stored or typed)
@@ -29,6 +36,8 @@
  * @var bool $ledger      module-financial is there — the account is checked
  * @var bool $liableToVat the mandator is liable to VAT (none saved = liable)
  * @var list<\Z77\Module\Article\Entities\Price> $history  newest first
+ * @var \Z77\Module\Article\Stock\StockFigure|null $figure  the stored article's stock figures — null when new or without «führt Bestand»
+ * @var string $movementsHref  Lager › Bewegungen of this article ('' = no link)
  * @var callable $fmt
  * @var string $entityCsrf
  * @var string $csrfToken
@@ -38,6 +47,7 @@
  */
 use Z77\Module\Article\Entities\AbstractProduct;
 use Z77\Module\Article\Entities\AbstractVariant;
+use Z77\Module\Article\Stock\QuantityFormat;
 use Z77\Module\Vat\Calculation\PriceMode;
 
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\ArticleLayout::BASE;
@@ -45,7 +55,7 @@ $isNew      = $product === null;
 $window     = !empty($window);
 $title      = $isNew ? 'Artikel anlegen' : 'Artikel ' . ($variant?->getNumber() ?? '') . ' — ' . $product->getName();
 $action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . (int) $product->getId());
-$fields     = ['product_group', 'number', 'name', 'unit', 'description','price', 'valid_from', 'price_mode', 'tax_code', 'revenue_account', 'stock_relevant'];
+$fields     = ['product_group', 'number', 'name', 'unit', 'description','price', 'valid_from', 'price_mode', 'tax_code', 'revenue_account', 'stock_relevant', 'cost_price'];
 $invalidIds = array_values(array_map(static fn(string $f) => 'article-' . $f, array_filter($fields, static fn(string $f) => $validator->hasFieldError($f))));
 $fieldError = static fn(string $name): string => $validator->hasFieldError($name)
     ? '<small class="be-form__field-error" data-z77-field-error>' . e($validator->getFieldError($name)) . '</small>'
@@ -57,6 +67,17 @@ $winAttr    = $window
         . ' data-window-title="' . e($title) . '" data-window-width="46rem"'
     : '';
 $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . (int) $product->getId()) . '" data-window-link>Löschen …</a>';
+$figure        = $figure ?? null;
+$movementsHref = (string) ($movementsHref ?? '');
+if ($movementsHref !== '') {
+    $delete .= '<span class="z77-form-actions__spacer"></span><span class="z77-form-actions__sep" aria-hidden="true"></span>'
+        . '<a class="be-btn be-btn--quiet" href="' . e($movementsHref) . '" title="Lager › Bewegungen dieses Artikels"'
+        . ' data-dirty-locks="article-form" data-dirty-locks-title="Erst speichern oder schliessen — der Link verlässt das Fenster">Bewegungen</a>';
+}
+$unitText   = $variant !== null && $variant->getUnit() !== '' ? ' ' . $variant->getUnit() : '';
+$fact       = static fn(int $value): string => $value < 0
+    ? '<span class="be-list__cell--negative">' . e(QuantityFormat::of($value) . $unitText) . '</span>'
+    : e(QuantityFormat::of($value) . $unitText);
 ?>
 <div class="be-list"<?= $winAttr ?>>
     <form method="post" action="<?= e($action) ?>" class="be-list__section" id="article-form" autocomplete="off" novalidate>
@@ -183,6 +204,11 @@ $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actio
                 <input type="text" id="article-revenue_account" name="revenue_account" value="<?= e($draft->revenueAccount) ?>" maxlength="<?= AbstractProduct::ACCOUNT_LENGTH ?>" inputmode="numeric" required list="article-accounts" aria-invalid="<?= $invalid('revenue_account') ?>">
                 <?= raw($fieldError('revenue_account')) ?>
             </div>
+        </div>
+        <?= $this->partial('partials/accountDatalist', ['id' => 'article-accounts', 'accounts' => $accounts], 'Z77\\Module\\Mandator') ?>
+
+        <div class="be-form__section">Lager</div>
+        <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" id="article-stock_relevant" name="stock_relevant" value="1"<?= $draft->stockRelevant ? ' checked' : '' ?>>
@@ -191,8 +217,19 @@ $delete     = $isNew ? '' : '<a class="be-btn be-btn--danger" href="' . e($actio
                 </label>
                 <?= raw($fieldError('stock_relevant')) ?>
             </div>
+            <div class="be-form__field" data-z77-field-wrapper>
+                <label for="article-cost_price">Einstandswert</label>
+                <input type="text" id="article-cost_price" name="cost_price" value="<?= e($draft->costPrice) ?>" inputmode="decimal" placeholder="z. B. 30.00" aria-invalid="<?= $invalid('cost_price') ?>">
+                <?= raw($fieldError('cost_price')) ?>
+            </div>
         </div>
-        <?= $this->partial('partials/accountDatalist', ['id' => 'article-accounts', 'accounts' => $accounts], 'Z77\\Module\\Mandator') ?>
+        <?php if ($figure !== null): ?>
+        <div class="be-list__facts">
+            <div><span class="be-list__cell--muted">Bestand:</span> <?= raw($fact($figure->onHand)) ?></div>
+            <div><span class="be-list__cell--muted">Reserviert:</span> <?= raw($fact($figure->reserved)) ?></div>
+            <div><span class="be-list__cell--muted">Verfügbar:</span> <?= raw($fact($figure->available())) ?></div>
+        </div>
+        <?php endif; ?>
 
         <?php if (!$isNew): ?>
         <div class="be-form__section">Preisverlauf</div>

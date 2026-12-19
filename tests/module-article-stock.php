@@ -20,7 +20,13 @@
  *     article with movements is not deletable (the foreign key, `ArticleInUseException`);
  *   - (R, database, two processes) two sources consume the SAME article at the same moment —
  *     both units of work overlap, both commit, the sum is exact, no deadlock (journal only: no
- *     stock lock, inserts only — §6.1; model: tests/persistence-doctrine-tx.php K).
+ *     stock lock, inserts only — §6.1; model: tests/persistence-doctrine-tx.php K);
+ *   - (F, database — stage 2) the read model: `StockFigures` (on hand, reserved, available, at a
+ *     moment) and the queries of Lager › Bestand / Bewegungen — only articles that «führen Bestand»
+ *     are shown (Q3), filters, sorts and counts agree with the journal;
+ *   - (V, database — stage 2) the measurement of plan §4.3: a journal of 500 000 rows; the list
+ *     page of 50, the sort by stock, the dated list and the movement page — each timed and held
+ *     against a limit (the result is recorded in article.md «stock journal»).
  *
  * Run: php tests/module-article-stock.php   (group `sales`; through `php tests/run.php`)
  * O needs nothing but PHP. J and R need vendor/ with Doctrine, a reachable MariaDB and the
@@ -128,6 +134,11 @@ $columns = ['id', 'variant_id', 'place_code VARCHAR(16)', 'quantity_delta NUMERI
 check('O2 it creates `stock_movement` with the columns and indexes of plan §4.1 (`trigger_text`, not the keyword `trigger`; the variant by foreign key)',
     array_filter($columns, static fn(string $c) => !str_contains($migrationSql, $c)) === [] && !str_contains($migrationSql, ' trigger VARCHAR'),
     implode(', ', array_filter($columns, static fn(string $c) => !str_contains($migrationSql, $c))));
+$costFile = $root . '/packages/module-article/res/migrations/Version20261218170000.php';
+$costSql  = is_file($costFile) ? (string) file_get_contents($costFile) : '';
+check('O3 stage 2: the cost price migration is SCHEMA only and adds `article_variant.cost_price` NUMERIC(15, 2), nullable (plan §4.4); down drops it',
+    $costSql !== '' && preg_match('/addSql\(\s*\'\s*(INSERT|UPDATE|DELETE)\b/i', $costSql) === 0
+    && str_contains($costSql, "ALTER TABLE article_variant ADD cost_price NUMERIC(15, 2) DEFAULT NULL") && str_contains($costSql, "ALTER TABLE article_variant DROP cost_price"));
 
 // ── J. database ──────────────────────────────────────────────────────────
 
@@ -237,6 +248,9 @@ check('J3 the deltas are DECIMAL(12,3), the place a code of 16, the reason nulla
     ($jCols['quantity_delta'] ?? '') === 'decimal(12,3)' && ($jCols['reserved_delta'] ?? '') === 'decimal(12,3)' && ($jCols['place_code'] ?? '') === 'varchar(16)'
     && !isset($jCols['version']) && $db->fetchOne('SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$dbName, 'stock_movement', 'reason']) === 'YES',
     json_encode($jCols));
+check('J3a stage 2: `article_variant.cost_price` is DECIMAL(15,2) and nullable',
+    $db->fetchOne('SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$dbName, 'article_variant', 'cost_price']) === 'decimal(15,2)'
+    && $db->fetchOne('SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$dbName, 'article_variant', 'cost_price']) === 'YES');
 
 // Two articles: a stock article and a SERVICE («führt Bestand» off — journalled all the same, Q3).
 $articles = new \Z77\Module\Article\Services\ArticleService($em, 'harness');
@@ -350,6 +364,121 @@ check('R1 both workers committed (no deadlock, no lock wait refused) — each bo
 check('R2 the two units of work were open AT THE SAME TIME (each saw the other\'s mark before its commit)', ($rResults['301']['overlap'] ?? false) && ($rResults['302']['overlap'] ?? false));
 check('R3 the sum is exact: on hand −3.750 (−1.250 −2.500 on top of 0), each source holds its own consumption',
     $figures($v1) === ['-3.750', '1.000'] && $held('301') === [['1', $v1, '0.000', '1.250']] && $held('302') === [['1', $v1, '0.000', '2.500']], json_encode([$figures($v1), $held('301'), $held('302')]));
+
+// ── F. the read model and the screen queries (stage 2) ───────────────────
+
+echo "F. Figures and the queries of Lager › Bestand / Bewegungen (stage 2)\n";
+$fFigures = new \Z77\Module\Article\Stock\StockFigures($em);
+/** @var \Z77\Module\Article\Stock\Repositories\StockMovementRepository $fJournal */
+$fJournal = $em->getRepository(StockMovement::class);
+$fOf      = $fFigures->of([$v1, $v2, $v1, 0, 999999]);
+check('F1 StockFigures::of(): every id asked answered once (none booked = zero), thousandths — v1 on hand −3.750, reserved 1, available −4.750; the service v2 zero; ofVariant() the same',
+    array_keys($fOf) === [$v1, $v2, 999999] && $fOf[$v1]->onHand === -3750 && $fOf[$v1]->reserved === 1000 && $fOf[$v1]->available() === -4750
+    && $fOf[$v2]->onHand === 0 && $fOf[999999]->onHand === 0 && $fFigures->ofVariant($v1)->available() === -4750 && $fFigures->of([]) === [],
+    json_encode(array_map(static fn($f) => [$f->onHand, $f->reserved], $fOf)));
+$db->executeStatement("UPDATE stock_movement SET effective_at = '2026-01-10 10:00:00', booked_at = '2026-01-10 10:00:00' WHERE source_ref = '301'");
+check('F2 onHandAt(): the stock at a moment counts the movements with effective_at ≤ it — before 301 was dated back nothing, on its day −1.250, today −3.750; asked ids answered with 0',
+    $fFigures->onHandAt(new \DateTimeImmutable('2026-01-09 23:59:59'), [$v1, $v2]) === [$v1 => 0, $v2 => 0]
+    && $fFigures->onHandAt(new \DateTimeImmutable('2026-01-10 23:59:59'), [$v1]) === [$v1 => -1250]
+    && $fFigures->onHandAt(new \DateTimeImmutable('now'), [$v1])[$v1] === -3750 && ($fFigures->onHandAt(new \DateTimeImmutable('now'))[$v1] ?? null) === -3750);
+$fGlass = $articles->create(new \Z77\Module\Article\Services\ArticleDraft(number: 'G-1', name: 'Glas', unit: 'Stk', price: '', priceMode: 'net', validFrom: '2026-01-01', taxCode: 'UN', revenueAccount: '3200', stockRelevant: true, productGroup: $group, costPrice: '2.50'));
+$fV3    = (int) $variants->defaultOf($fGlass)->getId();
+$tx->run(fn() => $ledger->bringTo(new StockRequest('order', '400', 'lines', 'harness', [new StockLineTarget('1', $fV3, '0', '-12')])));
+$fList  = static fn(array $args = []) => $fJournal->stockList(new \Z77\Module\Article\Stock\Repositories\StockListSearch(...$args), 0, 50, 'CHF');
+$fNums  = static fn(array $rows): array => array_map(static fn($r) => $r->number, $rows);
+$fAll   = $fList();
+check('F3 Bestand: only articles that «führen Bestand» (the service S-1 is journalled but not shown — Q3); sorted by number; each row with its figures and cost price; the count agrees',
+    $fNums($fAll) === ['G-1', 'W-1'] && $fAll[0]->figure->onHand === 12000 && $fAll[0]->costPrice?->toDecimal() === '2.50' && $fAll[0]->value()?->toDecimal() === '30.00'
+    && $fAll[1]->figure->onHand === -3750 && $fAll[1]->costPrice === null && $fAll[1]->value() === null
+    && $fJournal->countStockList(new \Z77\Module\Article\Stock\Repositories\StockListSearch()) === 2, json_encode($fNums($fAll)));
+check('F4 sorts by a figure (the larger first or last) and the filter «negativ»; the text search by a part of the number / the name',
+    $fNums($fList(['sort' => 'on_hand', 'descending' => true])) === ['G-1', 'W-1'] && $fNums($fList(['sort' => 'on_hand'])) === ['W-1', 'G-1']
+    && $fNums($fList(['sort' => 'available'])) === ['W-1', 'G-1'] && $fNums($fList(['sort' => 'reserved', 'descending' => true])) === ['W-1', 'G-1']
+    && $fNums($fList(['negativeOnly' => true])) === ['W-1'] && $fJournal->countStockList(new \Z77\Module\Article\Stock\Repositories\StockListSearch(negativeOnly: true)) === 1
+    && $fNums($fList(['number' => 'g-'])) === ['G-1'] && $fNums($fList(['name' => 'ein'])) === ['W-1'] && $fNums($fList(['number' => '%'])) === []);
+$articles->setActive((int) $fGlass->getId(), false);
+check('F5 «Status»: an inactive article only under «Alle» / «Inaktive»; a group without the article shows nothing',
+    $fNums($fList()) === ['W-1'] && $fNums($fList(['active' => 'all'])) === ['G-1', 'W-1'] && $fNums($fList(['active' => 'inactive'])) === ['G-1']
+    && $fNums($fList(['groupIds' => [$group]])) === ['W-1'] && $fNums($fList(['groupIds' => []])) === []);
+$articles->setActive((int) $fGlass->getId(), true);
+$fMoves = static fn(array $args = [], int $limit = 50) => $fJournal->movements(new \Z77\Module\Article\Stock\Repositories\StockMovementSearch(...$args), 0, $limit);
+$fM     = $fMoves();
+$fShown = (int) $db->fetchOne('SELECT COUNT(*) FROM stock_movement m JOIN article_variant v ON v.id = m.variant_id JOIN article_product p ON p.id = v.product_id WHERE p.stock_relevant = 1');
+check('F6 Bewegungen: the movements of the articles that «führen Bestand» only (none of S-1), newest first by effective_at then id; the count agrees; the row carries number, name, deltas, origin',
+    count($fM) === $fShown && $fJournal->countMovements(new \Z77\Module\Article\Stock\Repositories\StockMovementSearch()) === $fShown
+    && !in_array('S-1', array_map(static fn($r) => $r->number, $fM), true) && $fM[0]->number === 'G-1' && $fM[0]->quantityDelta === 12000 && $fM[0]->sourceRef === '400'
+    && end($fM)->effectiveAt->format('Y-m-d') === '2026-01-10' && end($fM)->sourceRef === '301'
+    && $fMoves(['descending' => false])[0]->sourceRef === '301', json_encode([count($fM), $fShown]));
+check('F7 the movement filters: a source type, a kind (no receipt yet), the period of «Zeitpunkt», the article number',
+    count($fMoves(['sourceType' => 'order'])) === $fShown && $fMoves(['sourceType' => 'other']) === [] && $fMoves(['kind' => 'receipt']) === []
+    && array_map(static fn($r) => $r->sourceRef, $fMoves(['period' => ['2026-01-10', '2026-01-10']])) === ['301']
+    && $fMoves(['period' => ['2026-01-11', '2026-01-11']]) === []
+    && array_unique(array_map(static fn($r) => $r->number, $fMoves(['number' => 'G-']))) === ['G-1']);
+
+// ── V. the measurement of plan §4.3 (500 000 rows) ───────────────────────
+
+echo "V. Measurement — a journal of 500 000 rows (plan §4.3)\n";
+// 2 000 stock articles (copies of W-1 by SQL), 250 movements each, spread over the last 250 hours.
+$vLimitMs = 1000;   // the answer budget of ONE query of a list page (stage 2, recorded in article.md)
+$digits   = '(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
+$cols     = static fn(string $table): array => $db->fetchFirstColumn('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME <> ? ORDER BY ORDINAL_POSITION', [$dbName, $table, 'id']);
+$vStart   = microtime(true);
+$pCols    = $cols('article_product');
+$db->executeStatement('INSERT INTO article_product (`' . implode('`, `', $pCols) . '`) SELECT '
+    . implode(', ', array_map(static fn(string $c): string => $c === 'name' ? "CONCAT('Messartikel ', LPAD(n.k, 4, '0'))" : "p.`{$c}`", $pCols))
+    . " FROM article_product p JOIN (SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS k FROM {$digits} a, {$digits} b, {$digits} c, {$digits} e WHERE e.d < 2) n WHERE p.id = ?", [(int) $wine->getId()]);
+$vCols = $cols('article_variant');
+$db->executeStatement('INSERT INTO article_variant (`' . implode('`, `', $vCols) . '`) SELECT '
+    . implode(', ', array_map(static fn(string $c): string => match ($c) { 'product_id' => 'np.id', 'number' => "CONCAT('M-', LPAD(np.id, 6, '0'))", default => "v.`{$c}`" }, $vCols))
+    . " FROM article_variant v JOIN article_product np ON np.name LIKE 'Messartikel %' WHERE v.id = ?", [$v1]);
+$vVariants = (int) $db->fetchOne("SELECT COUNT(*) FROM article_variant WHERE number LIKE 'M-%'");
+$db->executeStatement("INSERT INTO stock_movement (variant_id, place_code, quantity_delta, reserved_delta, kind, source_type, source_ref, line_ref, trigger_text, reason, actor, booked_at, effective_at)"
+    . " SELECT v.id, 'main', IF(n.k % 5 = 0, 10, -1), IF(n.k % 7 = 0, 1, 0), 'source', 'order', CONCAT('m', n.k), '1', 'lines', NULL, 'measure',"
+    . " NOW() - INTERVAL n.k HOUR, NOW() - INTERVAL n.k HOUR"
+    . " FROM article_variant v JOIN (SELECT a.d + 10 * b.d + 100 * c.d AS k FROM {$digits} a, {$digits} b, {$digits} c WHERE a.d + 10 * b.d + 100 * c.d < 250) n WHERE v.number LIKE 'M-%'");
+$vRows = $count('stock_movement');
+printf("  …  %d articles, %d journal rows written in %.1f s\n", $vVariants, $vRows, microtime(true) - $vStart);
+$db->fetchAllAssociative('ANALYZE TABLE stock_movement, article_variant, article_product');   // a result set: fetched, else the connection stays busy
+/** The best of three runs of $fn in ms (the first warms the buffer pool). */
+$vTime = static function (callable $fn): array {
+    $best = PHP_FLOAT_MAX;
+    $out  = null;
+    for ($i = 0; $i < 3; $i++) {
+        $t    = hrtime(true);
+        $out  = $fn();
+        $best = min($best, (hrtime(true) - $t) / 1e6);
+    }
+    return [$best, $out];
+};
+$vSearch  = static fn(array $a = []) => new \Z77\Module\Article\Stock\Repositories\StockListSearch(...$a);
+$vMSearch = static fn(array $a = []) => new \Z77\Module\Article\Stock\Repositories\StockMovementSearch(...$a);
+$vMeasure = [
+    'Bestand, page 1 by number (+ count)'   => fn() => [$fJournal->stockList($vSearch(), 0, 50, 'CHF'), $fJournal->countStockList($vSearch())],
+    'Bestand, sorted by stock (+ count)'    => fn() => [$fJournal->stockList($vSearch(['sort' => 'on_hand', 'descending' => true]), 0, 50, 'CHF'), $fJournal->countStockList($vSearch(['sort' => 'on_hand']))],
+    'Bestand, filter «negativ» (+ count)'   => fn() => [$fJournal->stockList($vSearch(['negativeOnly' => true]), 0, 50, 'CHF'), $fJournal->countStockList($vSearch(['negativeOnly' => true]))],
+    'Bestand, last page by number'          => fn() => $fJournal->stockList($vSearch(), 1950, 50, 'CHF'),
+    'dated list: on hand of all at a day'   => fn() => $fFigures->onHandAt(new \DateTimeImmutable('-5 days')),
+    'figures of 50 articles (article list)' => fn() => $fFigures->of(array_map('intval', $db->fetchFirstColumn("SELECT id FROM article_variant WHERE number LIKE 'M-%' ORDER BY id LIMIT 50"))),
+    'Bewegungen, page 1 newest (+ count)'   => fn() => [$fJournal->movements($vMSearch(), 0, 50), $fJournal->countMovements($vMSearch())],
+    'Bewegungen, one article (+ count)'     => fn() => [$fJournal->movements($vMSearch(['number' => 'M-000100']), 0, 50), $fJournal->countMovements($vMSearch(['number' => 'M-000100']))],
+    'Bewegungen, one day (+ count)'         => fn() => [$fJournal->movements($vMSearch(['period' => [date('Y-m-d', strtotime('-3 days')), date('Y-m-d', strtotime('-3 days'))]]), 0, 50), $fJournal->countMovements($vMSearch(['period' => [date('Y-m-d', strtotime('-3 days')), date('Y-m-d', strtotime('-3 days'))]]))],
+];
+$vSlow = [];
+$vOut  = [];
+foreach ($vMeasure as $label => $fn) {
+    [$ms, $vOut[$label]] = $vTime($fn);
+    printf("  …  %-40s %7.1f ms\n", $label, $ms);
+    if ($ms > $vLimitMs) {
+        $vSlow[] = sprintf('%s %.0f ms', $label, $ms);
+    }
+}
+$vTop = $vOut['Bestand, sorted by stock (+ count)'][0][0] ?? null;
+check('V1 the journal holds 500 000 measurement rows over 2 000 stock articles', $vVariants === 2000 && $vRows >= 500000, "{$vVariants} articles, {$vRows} rows");
+check('V2 the answers are right at that size: 2 002 stock articles shown; the stock of a measurement article = 50 × 10 − 200 × 1 = 300; the sort by stock puts the largest first; 50 movements a page',
+    ($vOut['Bestand, page 1 by number (+ count)'][1] ?? 0) === 2002 && count($vOut['Bestand, page 1 by number (+ count)'][0]) === 50
+    && $vTop !== null && $vTop->figure->onHand === 300000 && count($vOut['Bewegungen, page 1 newest (+ count)'][0]) === 50
+    && ($vOut['Bewegungen, one article (+ count)'][1] ?? 0) === 250);
+check("V3 every query of a list page answers within {$vLimitMs} ms on 500 000 rows (best of three) — journal only holds (Q1, no balance row)", $vSlow === [], implode(' · ', $vSlow));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

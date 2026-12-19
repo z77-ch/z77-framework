@@ -4,7 +4,9 @@
 against the recommendation); the answers are recorded in the
 [ADR-043 addendum 2026-12-18](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner)
 and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the journal ledger —
-§12 «Settled while building»); stages 2–7 not built. Triage
+§12 «Settled while building»); **stage 2 built 2026-12-18** (figures, cost price, Lager › Bestand /
+Bewegungen, the article list and window, the measurement — branch `stock-stage-2`, not merged; its
+readings in §12 «Settled while building», for the owner's look); stages 3–7 not built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -554,6 +556,61 @@ O / J / R (new, group `sales`), `tests/module-order.php` M63–M72. Decided at b
    stood in Termin / Geliefert before the update books its difference on its next write
    (consumption late, no reservation release) and asks no reason when moved back. Nothing is shown;
    stage 4's resync makes the journal whole. Recorded in `article.md` `## stock journal`.
+
+**Stage 2 (2026-12-18)** — `StockFigures` / `StockFigure` (read model), `QuantityFormat`,
+`StockKind`, the source-link registry `StockSourceLink` / `StockSourceLinks` (config key
+`stockSourceLinks`; module-order's `OrderStockSourceLink`), `StockListRow` / `StockMovementRow`
+and the screen queries in `StockMovementRepository` (`stockList()`, `movements()`, counts,
+`sumsOf()`, `onHandAt()`); the cost price (migration `Version20261218170000`, `AbstractVariant`,
+draft / validator / service); the screens Lager › Bestand (`Ui\StockControllerTrait`,
+`StockListing`) and Lager › Bewegungen (`Ui\StockMovementControllerTrait`, `StockMovementListing`)
+mounted under `/backend/order/stock` and `/backend/order/stock-movement`; the article list and
+window (B5); the menu group «Lager»; `.be-list__cell--negative`. Harness `tests/module-article.php`
+A25–A28, B6c, W1–W5, K40 (narrowed), S1–S12; `tests/module-article-stock.php` O3, J3a, F1–F7,
+V1–V3; `tests/navigation-seeds.php` NSEED-2g / 7e (expectations updated, NOT run). Readings — the
+owner confirms or corrects them at his look (none changes what is booked):
+
+1. **Action cells stay EMPTY** on Bestand and Bewegungen — «+ Wareneingang» (B1's proposal, board
+   answer 4) needs the manual movements of stage 3. The ⋮ menu of Bestand has «Bewegungen» and
+   «Artikel öffnen» only; «Wareneingang …» / «Korrektur …» (answer 1) follow with stage 3, the
+   step «Lager in Betrieb nehmen» with stage 4, «Bestand per Stichtag» (answer 2) with stage 6 —
+   `StockFigures::onHandAt()` is built and measured, it has no screen yet.
+2. **The filter «Art»** offers Alle, each source by its word («Auftrag» — answer 3's resolver
+   gives the word too) and the six kinds of §4.1. The board's «Übernahmedifferenz» is NOT a kind
+   of §4.1 (Q8 names it as the second name of the opening kind) — left out; to decide with stage
+   3. The opening kind reads «Anfangsbestand» as on the board (B3 and Q8 say «Eröffnungsbestand»).
+3. **«Status»** keeps the order of every other list — Aktive · Alle · Inaktive (the board drew
+   Aktive · Inaktive · Alle).
+4. **Quantities**: a whole number without decimals («24»), any other without trailing
+   zeros («14.25»), as order and invoice write it (owner 2026-12-19 — the board drew «14.250»);
+   «'» groups thousands; «−».
+5. **«Zeitpunkt»** in Bewegungen is `effective_at` (a stocktake difference at its count time, §4.1),
+   sorted newest first with the id as the tie; the column search takes a day, a month or a year.
+6. **What is shown**: Bestand and Bewegungen show only articles that «führen Bestand» (Q3); one row
+   per VARIANT (today one per article). The «Art.-Nr.» search is a PART match — «Bewegungen» from
+   an article (Bestand's ⋮, the article window) may also list a longer number that contains it.
+7. **The cost price** is one value: an emptied field REMOVES it (the price, by contrast, keeps its
+   history). «Einstandswert» stands in the new section «Lager» of the article window together with
+   «Führt Bestand» (board answer 9 — the switch moved out of the tax row), not beside the price.
+   The figures there show only for a SAVED article that «führt Bestand»; «Bewegungen» behind the
+   separator waits while the form holds unsaved changes (it leaves the window — backend-screen.md
+   §4). Lager › Bestand shows «Einstandswert» and «Wert» (Bestand × Einstandswert, red when
+   negative) as columns off by default.
+8. **The source link** is a registry of its own, `stockSourceLinks` (read-only words and window
+   addresses), apart from stage 4's `stockSources` (the resync). A source without a link shows
+   «Beleg», its type and reference; a trigger it does not answer shows as stored.
+9. **Help**: the ARTICLE help («Führt Bestand», the list's «Bestand») is rewritten now — it said no
+   stock is shown, false from this stage on. module-order's help texts «Lager: noch nicht verfügbar
+   — folgt» stay for stage 3 as planned; its `OrderStatusController/edit.help` still says the
+   article decides whether a line moves stock (wrong since stage 1, Q3) — stage 3.
+10. **The measurement** (§4.3, harness V): limit 1 000 ms per list query, best of three; all
+    within (the slowest, Bewegungen unfiltered with its count, 607 ms on 500 016 rows) —
+    `article.md` `## stock figures and screens`. No balance row (Q1 holds); no index added.
+11. **The menu**: the group «Lager» sits after «Mahnungen» under Auftragswesen (sort 6), «Bestand»
+    before «Bewegungen». An installation gets the three entries from the seed `module-article.json` (the installer adds missing seed entries — navigation.md).
+12. **K40** (stage 1's «no stock code reads «führt Bestand»») is narrowed to the write path: the
+    repository's two screen queries filter by the flag (what is SHOWN, Q3); `heldBy()`, `sumsOf()`
+    and `onHandAt()` still never read it.
 
 ---
 
