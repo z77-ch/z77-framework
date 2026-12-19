@@ -592,7 +592,8 @@ trait NewsletterControllerTrait
      * «Testmail …»: sent AT ONCE in the same click, rendered for the recipient chosen in the
      * preview (`pv`), every link a test link, signed with «Senden als» like the send (the picker,
      * the current user's identity re-checked; none → no button, the POST refused). The dialog stays
-     * open with the answer — another address, another try.
+     * open with the answer — another address, another try. Without an answer of this click it names the
+     * last test mail of the newsletter and what became of it (NEWSLETTER-TEST-RESULT-001).
      */
     #[Csrf]
     protected function testAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -617,7 +618,8 @@ trait NewsletterControllerTrait
             } else {
                 try {
                     $mails->sendTest($newsletter, $address, $pv, $this->newsletterNow(), $sender);
-                    $sent = 'Testmail gesendet an ' . $address . ' · ' . $this->newsletterNow()->format('H:i');
+                    $sent = ($mails->writesToDisk() ? 'Testmail an ' . $address . ' nur als Datei abgelegt, nicht verschickt' : 'Testmail gesendet an ' . $address)
+                        . ' · ' . $this->newsletterNow()->format('H:i');
                 } catch (\Throwable $e) {
                     $error = 'Nicht gesendet: ' . $e->getMessage();
                 }
@@ -630,11 +632,32 @@ trait NewsletterControllerTrait
             'pv'           => $pv,
             'sent'         => $sent,
             'error'        => $error,
+            'last'         => $sent === '' && $error === '' ? self::newsletterLastTestLine($this->newsletterRecipients()->lastTest((int) $newsletter->getId())) : '',
             'senders'      => $senders->viewModel(),
             'mailProblems' => $request->isPost() ? [] : $mails->mailProblems(),
             'window'       => ListDefinition::isFetch($request),
             'origin'       => WindowOrigin::of($request),
         ]);
+    }
+
+    /**
+     * The last test mail in words, '' when there was none.
+     *
+     * @param array{to: string, result: string, reason: string, testedAt: ?\DateTimeImmutable}|null $test
+     */
+    private static function newsletterLastTestLine(?array $test): string
+    {
+        if ($test === null) {
+            return '';
+        }
+        $when = $test['testedAt'] === null ? '' : ': ' . $test['testedAt']->format('d.m.Y H:i') . ',';
+
+        return 'Letzte Testmail' . $when . match ($test['result']) {
+            NewsletterRecipient::TEST_SENT   => ' gesendet an ' . $test['to'],
+            NewsletterRecipient::TEST_FILE   => ' an ' . $test['to'] . ' nur als Datei abgelegt, nicht verschickt',
+            NewsletterRecipient::TEST_FAILED => ' nicht gesendet: ' . $test['reason'],
+            default                          => ' an ' . $test['to'] . ' — ob sie gesendet wurde, ist nicht bekannt',
+        };
     }
 
     /**

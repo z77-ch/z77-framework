@@ -39,6 +39,10 @@ use Z77\Shared\Mail\SenderIdentity;
  * like the send (NEWSLETTER-SENDER-001): the From DISPLAY NAME and Reply-To of the identity the
  * dialog resolved for the current user («Senden als»); the From address stays the account's.
  *
+ * What became of it is kept on the test row (NEWSLETTER-TEST-RESULT-001): «not known» is written with
+ * the row before the mail goes out, the result after — so a request that dies in between never reads
+ * as sent. A failure is logged too, e-mail addresses blanked ({@see logFailure()}).
+ *
  * «Mail configured» is checked BEFORE the test row is written (bauplan stage 3, {@see mailProblems()}):
  * an installation that cannot send leaves no row behind and says why.
  *
@@ -237,19 +241,53 @@ final class DraftMails
         if (($mailProblems = $this->mailProblems()) !== []) {
             throw new \RuntimeException(implode(' ', $mailProblems));
         }
+
+        $row = null;
+        try {
+            $row    = $this->writeTestRow($newsletter, $address, $index, $now ?? new \DateTimeImmutable());
+            $mailer = $this->mailer ?? Mailer::create();
+            $mailer->send($this->testMessage($newsletter, $row, $address, $sender));
+        } catch (\Throwable $e) {
+            $this->logFailure($newsletter, 'was not sent', $e);
+            if ($row !== null) {
+                $this->keepResult($newsletter, $row, NewsletterRecipient::TEST_FAILED, trim($e->getMessage()) !== '' ? mb_scrub($e->getMessage(), 'UTF-8') : $e::class);
+            }
+            throw $e;
+        }
+        $this->keepResult($newsletter, $row, $mailer->writesToDisk() ? NewsletterRecipient::TEST_FILE : NewsletterRecipient::TEST_SENT);
+
+        return $row->view();
+    }
+
+    /** Transport `file`: a test mail is written to disk and nothing leaves the machine — the dialog must not say «gesendet». */
+    public function writesToDisk(): bool
+    {
+        return ($this->mailer ?? Mailer::create())->writesToDisk();
+    }
+
+    /** The test row of this test mail, written — a new one, or the one of the last test mail to the same address. */
+    private function writeTestRow(Newsletter $newsletter, string $address, ?int $index, \DateTimeImmutable $now): NewsletterRecipient
+    {
         $candidate = $this->candidate($this->candidates($newsletter), $index) ?? new RecipientCandidate($address);
 
         /** @var NewsletterRecipientRepository $rows */
         $rows = $this->em->getRepository(NewsletterRecipient::class);
         $row  = $rows->testRow((int) $newsletter->getId(), $candidate->email, $candidate->reference, $address);
         if ($row === null) {
-            $row = NewsletterRecipient::forTest((int) $newsletter->getId(), $candidate, $address, $now ?? new \DateTimeImmutable());
+            $row = NewsletterRecipient::forTest((int) $newsletter->getId(), $candidate, $address, $now);
         } else {
             $row->refreshTest($candidate);
         }
+        $row->startTest($now);
         $this->em->persist($row);
         $this->em->flush();
 
+        return $row;
+    }
+
+    /** @throws RecipientNotSendable */
+    private function testMessage(Newsletter $newsletter, NewsletterRecipient $row, string $address, ?SenderIdentity $sender): Message
+    {
         $mail    = $this->renderer->render($newsletter, $row->view(), MailRenderContext::PURPOSE_TEST);
         $message = (new Message())
             ->to($address)
@@ -264,9 +302,26 @@ final class DraftMails
             // stored snapshot may be another user's — only the send stores one, for its mails).
             $message->fromName($sender->name)->replyTo($sender->email, $sender->name);
         }
-        ($this->mailer ?? Mailer::create())->send($message);
 
-        return $row->view();
+        return $message;
+    }
+
+    /** The result onto the test row. Failing to write it must not turn a sent mail into an error (nor hide the real one): logged, the row stays «not known». */
+    private function keepResult(Newsletter $newsletter, NewsletterRecipient $row, string $result, string $reason = ''): void
+    {
+        try {
+            $row->endTest($result, $reason);
+            $this->em->flush();
+        } catch (\Throwable $e) {
+            $this->logFailure($newsletter, 'has a result that could not be stored', $e);
+        }
+    }
+
+    /** One line, without e-mail addresses — a mail server's answer quotes the recipient's. */
+    private function logFailure(Newsletter $newsletter, string $what, \Throwable $e): void
+    {
+        $message = (string) preg_replace(['/[^\s<>«»"\'(),;:]+@[^\s<>«»"\'(),;:]+/u', '/\s+/u'], ['<address>', ' '], mb_scrub($e->getMessage(), 'UTF-8'));
+        error_log("DraftMails: the test mail of newsletter {$newsletter->getId()} {$what} — " . $e::class . ': ' . $message);
     }
 
     /** @param list<RecipientCandidate> $candidates */

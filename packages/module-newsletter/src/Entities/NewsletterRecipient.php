@@ -26,7 +26,9 @@ use Z77\Shared\Attributes\Entity;
  *     queued, never counted and never part of a send: every read of the recipient list skips it
  *     ({@see \Z77\Module\Newsletter\Repositories\NewsletterRecipientRepository::ofNewsletter()}).
  *     One row per candidate and test address — a second test mail to the same address reuses it,
- *     so its link stays the same;
+ *     so its link stays the same. `tested_at` / `test_result` / `reason` say when its LAST test mail
+ *     was tried and what became of it ({@see startTest()}, {@see endTest()}); '' = not known (a row
+ *     from before 2026-12-19, or a request that died while sending) — never read it as sent;
  *   - `anonymized_at` (decision 15): the retention job `newsletter-retention` anonymises a row 12
  *     months after the send ended ({@see \Z77\Module\Newsletter\Jobs\NewsletterRetentionJob}). It
  *     replaces the e-mail with a per-row filler (`anonymized-<id>@invalid`) so the unique key
@@ -54,6 +56,12 @@ class NewsletterRecipient
     public const REASON_LENGTH    = 500;
     public const SOURCE_LENGTH    = 128;
     public const VALUES_LENGTH    = 65535;
+
+    /** What became of a test mail (`test_result`): not known · handed to the mail server · only written to disk (transport `file`) · failed. */
+    public const TEST_UNKNOWN = '';
+    public const TEST_SENT    = 'sent';
+    public const TEST_FILE    = 'file';
+    public const TEST_FAILED  = 'failed';
 
     #[ORM\Id, ORM\Column, ORM\GeneratedValue]
     private ?int $id = null;
@@ -92,6 +100,14 @@ class NewsletterRecipient
     /** The address a TEST row's mail went to; '' on every other row. */
     #[ORM\Column(name: 'test_to', length: self::EMAIL_LENGTH, options: ['default' => ''])]
     private string $testTo = '';
+
+    /** When a TEST row's last test mail was tried; null on every other row and on a test row from before 2026-12-19. */
+    #[ORM\Column(name: 'tested_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $testedAt = null;
+
+    /** One of the TEST_… constants. */
+    #[ORM\Column(name: 'test_result', length: 8, options: ['default' => self::TEST_UNKNOWN])]
+    private string $testResult = self::TEST_UNKNOWN;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -141,12 +157,34 @@ class NewsletterRecipient
     /** A test row reused by the next test mail to the same address: the snapshot as the candidate has it now. */
     public function refreshTest(RecipientCandidate $candidate): void
     {
-        if ($this->state !== RecipientView::STATE_TEST) {
-            throw new \LogicException("Recipient {$this->id} is no test row — a test mail never changes a frozen recipient.");
-        }
+        $this->assertTestRow();
         $this->name              = mb_substr(trim($candidate->name), 0, self::NAME_LENGTH);
         $this->language          = mb_substr($candidate->language, 0, self::LANGUAGE_LENGTH);
         $this->placeholderValues = (string) json_encode((object) $candidate->values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** A test mail of this row is about to go out: its result is NOT known until {@see endTest()} — also when the request dies in between. */
+    public function startTest(\DateTimeImmutable $now): void
+    {
+        $this->assertTestRow();
+        $this->testedAt   = $now;
+        $this->testResult = self::TEST_UNKNOWN;
+        $this->reason     = '';
+    }
+
+    /** What became of it: TEST_SENT, TEST_FILE, or TEST_FAILED with the reason (it can quote the address, like every `reason`). */
+    public function endTest(string $result, string $reason = ''): void
+    {
+        $this->assertTestRow();
+        $this->testResult = $result;
+        $this->reason     = mb_substr($reason, 0, self::REASON_LENGTH);
+    }
+
+    private function assertTestRow(): void
+    {
+        if ($this->state !== RecipientView::STATE_TEST) {
+            throw new \LogicException("Recipient {$this->id} is no test row — a test mail never changes a frozen recipient.");
+        }
     }
 
     public function getId(): ?int { return $this->id; }

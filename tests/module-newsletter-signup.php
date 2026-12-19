@@ -717,7 +717,8 @@ $source = (string) file_get_contents($package . '/res/migrations/Version20261219
 $up     = substr($source, (int) strpos($source, 'function up'), (int) strpos($source, 'function down') - (int) strpos($source, 'function up'));
 check('A13a the stage 7 migration is expand-only and schema only: one CREATE INDEX in up()',
     substr_count($up, 'addSql') === 1 && str_contains($up, 'CREATE INDEX idx_signup_mail_request ON signup_mail (request_id)'));
-[$downCode, $downOut] = $run(['command' => 'migrate', 'version' => 'prev']);
+// By name, not `prev`: later migrations of the module stand on top of it.
+[$downCode, $downOut] = $run(['command' => 'migrate', 'version' => 'Z77\\Module\\Newsletter\\Migrations\\Version20261218120000']);
 check('A13b its down() drops the index only (development only)', $downCode === 0 && array_keys($indexes('signup_mail')) === ['idx_signup_mail_email', 'PRIMARY'], trim($downOut));
 [$downCode, $downOut] = $run(['command' => 'migrate', 'version' => 'Z77\\Module\\Newsletter\\Migrations\\Version20261217210000']);
 $afterDown = array_values(array_intersect($ours, $tables()));

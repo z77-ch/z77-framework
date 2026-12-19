@@ -163,6 +163,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it
+  was not sent; a failure is also written to the error log, without the address. With the mail transport `file` the dialog no longer says
+  «gesendet» but «nur als Datei abgelegt, nicht verschickt». The result of earlier test mails is not known and is shown as such.
+  **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219150000`, two columns on `newsletter_recipient`, expand-only).
 - **module-backend — Service › E-Mail says when nobody is entered.** A form without a recipient shows the warning «kein Empfänger, wird
   nicht gesendet» (its visitors get a send error), an alarm without one the quiet text «kein Empfänger, niemand wird benachrichtigt».
   Recipients given as a list in `emailConfig` are shown as addresses, in the list and in «Übersteuern».

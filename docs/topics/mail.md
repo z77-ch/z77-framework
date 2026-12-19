@@ -187,7 +187,9 @@ A development machine has no MTA, so every mail took the graceful failure path
 and anything hanging on a mail could only be walked through on a real host.
 That made a deploy the cheapest way to test a login — the wrong price for the
 wrong thing. `FileTransport` writes each mail as a complete `.eml` into
-`outbox` instead of delivering it.
+`outbox` instead of delivering it. A screen that says «gesendet» after its own send asks
+`Mailer::writesToDisk()` first (first user: the newsletter's test mail, 2026-12-19) — the mailer
+answers from the transport it built, no second read of the config.
 
 What lands there is the SAME RFC 5322 blob the other transports hand to their
 MTA, not a summary: subject line, headers, both bodies. That is what lets a
