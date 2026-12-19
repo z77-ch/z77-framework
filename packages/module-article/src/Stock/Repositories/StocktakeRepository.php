@@ -86,6 +86,19 @@ class StocktakeRepository extends DoctrineRepository
     }
 
     /**
+     * What a stocktake counted — an article not counted is not in it.
+     *
+     * @return array<int, int> variant id → thousandths
+     */
+    public function countedIn(int $stocktakeId): array
+    {
+        return array_map(
+            static fn(mixed $counted): int => Thousandths::of((string) $counted),
+            $this->connection()->fetchAllKeyValue('SELECT variant_id, counted FROM stocktake_line WHERE stocktake_id = ? AND counted IS NOT NULL ORDER BY variant_id', [$stocktakeId])
+        );
+    }
+
+    /**
      * The articles an OPEN stocktake may list, by number: every variant of an article that keeps stock
      * in $groupIds (null = all), and whatever was counted already. Raw rows — the stock at the count
      * time is the journal's, {@see \Z77\Module\Article\Stock\StocktakeReader} joins it.

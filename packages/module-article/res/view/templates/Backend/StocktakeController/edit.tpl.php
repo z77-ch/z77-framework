@@ -26,6 +26,7 @@
  * @var string $error
  * @var int    $version    what the form was rendered from
  * @var string $dirtyBase  the posted `_dirty_base` (core.js «dirty forms»), '' on a GET
+ * @var \Z77\Module\Article\Stock\Entities\Stocktake|null $corrects  while open: the closed one it corrects
  * @var list<\Z77\Persistence\Doctrine\OpenWork\Finding> $findings
  * @var string $entityCsrf
  * @var string $csrfToken
@@ -97,6 +98,9 @@ $replacedBy = $stocktake->getReplacedById();
                 <div><span class="be-list__cell--muted">Umfang:</span> <?= e($stocktake->scopeText()) ?></div>
                 <div><span class="be-list__cell--muted">Zählzeitpunkt:</span> <?= e($stocktake->getCountTime()->format('d.m.Y H:i')) ?></div>
                 <div><span class="be-list__cell--muted">Gezählt:</span> <?= $sheet->counted ?> von <?= $sheet->total() ?></div>
+                <?php if (($corrects ?? null) !== null): ?>
+                <div><span class="be-list__cell--muted">Korrektur von:</span> Inventur <?= (int) $corrects->getId() ?></div>
+                <?php endif; ?>
                 <?php if (!$open): ?>
                 <div><span class="be-list__cell--muted"><?= $stocktake->isDiscarded() ? 'Verworfen' : 'Abgeschlossen' ?>:</span> <?= e($stocktake->getSettledAt()?->format('d.m.Y H:i') . ' · ' . $stocktake->getSettledBy()) ?></div>
                 <?php endif; ?>

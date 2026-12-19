@@ -24,6 +24,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel — the tree picker as a form field.** `partials/treePicker` takes an optional `name`: the same field and search as the list
   filter, but a choice sets the value of a `<select>` that the form posts (without JavaScript that select is the control). Nodes with
   `pick: false` only group. The list filters (article list, article picker, `listFilter`) look and work as before.
+- **kernel — a following fetch region can listen to a field outside itself.** `data-fetch-region-field="<region>"` on that field: its value
+  goes along and a change reloads the region after the typing pause, but the field itself is not replaced. Opt-in, nothing changes
+  without it (first user: «Zählzeitpunkt» of «Inventur eröffnen»).
 - **module-newsletter — public sign-up, stage 1: the data model (ADR-064).** Two new tables, `signup_request` (one row per sign-up
   request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
   their entities in the new namespace `SignUp\`. Storage only — nothing reads or writes them yet. **Upgrade:** `vendor/bin/z77-db migrate`
@@ -63,7 +66,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   all stock articles or one product group with its sub-groups; orders still in Termin that hold such goods are listed as a warning. The
   count window shows Soll, Gezählt, Differenz and value, 100 articles a page; «Drucken ▾» gives the count list (without Soll) and the
   valued list as PDF. «Inventur abschliessen» corrects the stock by the differences at the count time and freezes the list; a correction
-  is a new stocktake with the same count time, the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
+  is a new stocktake with the same count time: it starts with the counted quantities of the old one, so only the wrong figure is
+  changed; the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
   **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219130000`, two new tables, expand-only); the menu entry comes from the
   navigation seed. A project that overrides `orderConfig.inc.php` must add `'stocktake'` to `openWorkChecks`, one that overrides
   `articleConfig.inc.php` the two entities.

@@ -4,10 +4,10 @@
  * count time and the scope, under them the orders in Termin that hold goods of that scope — a
  * warning, not a block (owner Q7). While one is open only the refusal stands here.
  *
- * The scope field and the orders are ONE fetch region that follows its field (core.js «follow»): a
- * chosen group reloads the orders, saves nothing. The count time stands OUTSIDE the region, so
- * typing it is never interrupted; the region is `display: contents` — its parts lie in the form's
- * grid like any field.
+ * The scope field, the sentence «Korrektur von Inventur n» and the orders are ONE fetch region that
+ * follows both fields (core.js «follow»): a chosen group or moment reloads it, saves nothing. The
+ * count time stands OUTSIDE the region (`data-fetch-region-field`), so typing it is never
+ * interrupted; the region is `display: contents` — its parts lie in the form's grid like any field.
  *
  * @var \Z77\Module\Article\Stock\Entities\Stocktake|null $open  the open one — then nothing can be opened
  * @var string $error
@@ -15,6 +15,7 @@
  * @var string $countTime  the `datetime-local` value
  * @var int $group         0 = all stock articles
  * @var list<array<string, mixed>> $groups  `ProductGroupTree::selectableNodes()`
+ * @var \Z77\Module\Article\Stock\Entities\Stocktake|null $corrects  the closed one it would correct (same moment, scope covered)
  * @var list<\Z77\Persistence\Doctrine\OpenWork\Finding> $findings
  * @var string $csrfToken
  * @var bool   $window
@@ -52,7 +53,7 @@ $first      = array_key_first($errors);
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="stocktake-count_time">Zählzeitpunkt</label>
-                <input type="datetime-local" id="stocktake-count_time" name="count_time" value="<?= e($countTime) ?>" required aria-invalid="<?= $invalid('count_time') ?>">
+                <input type="datetime-local" id="stocktake-count_time" name="count_time" value="<?= e($countTime) ?>" required data-fetch-region-field="stocktake-scope" aria-invalid="<?= $invalid('count_time') ?>">
                 <?= raw($fieldError('count_time')) ?>
             </div>
             <div style="display: contents" data-fetch-region="stocktake-scope" data-fetch-region-src="<?= e($actionBase . '/add') ?>" data-fetch-region-follow>
@@ -71,6 +72,9 @@ $first      = array_key_first($errors);
                     ], 'Z77\\Module\\Article') ?>
                     <?= raw($fieldError('group')) ?>
                 </div>
+                <?php if (($corrects ?? null) !== null): ?>
+                <div class="be-modal__alert be-modal__alert--info" role="status" style="grid-column: 1 / -1">Korrektur von Inventur <?= (int) $corrects->getId() ?>: die gezählten Mengen werden übernommen.</div>
+                <?php endif; ?>
                 <?php if ($findings !== []): ?>
                 <div style="grid-column: 1 / -1">
                     <?= $this->partial('Backend/StocktakeController/_orders', ['findings' => $findings], 'Z77\\Module\\Article') ?>

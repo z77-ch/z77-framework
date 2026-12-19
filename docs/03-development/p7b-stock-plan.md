@@ -637,11 +637,13 @@ extended), `tests/module-order.php` C3 / M73, `tests/navigation-seeds.php`. Deci
 3. **A second stocktake with the same count time** finds the differences of the first inside its
    expected quantity (their `effective_at` IS that time) and books only what is new. It must cover at
    least what the first covered (refused on «Umfang»), so a list is valid or replaced as a whole;
-   the older one always points to the NEWEST correction. The correction starts empty: what is not
-   typed again stands there as «nicht gezählt».
+   the older one always points to the NEWEST correction. The correction starts with the
+   counted quantities of the one it corrects (owner 2026-12-19, instead of empty): unchanged they give
+   no difference, so only the wrong figure is typed. The opening window says it beforehand.
 4. **An article a LATER stocktake already counted** takes no difference at an earlier count time
    (refused per article at saving and closing): the later count set its stock, a second difference
-   before it would move today's stock away from what was counted. The same quantity is accepted. To
+   before it would move today's stock away from what was counted. The same quantity is accepted, and so
+   is one taken over by a correction and left as it is (it books nothing). To
    confirm by the owner; the alternative is a counter movement at the later count time.
 5. **The count time may be ahead** (planned, printed, counted) — closing is refused until it is over.
    Closing with nothing counted is allowed: it yields the valued list.

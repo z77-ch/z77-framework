@@ -24,10 +24,13 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  *   - closing FREEZES the list ({@see StocktakeLine::freeze()}), counted or not; nothing reopens it.
  *     A correction is a new stocktake with the SAME count time: the differences of the first are part
  *     of its expected quantity, and the first is marked «ersetzt durch Inventur n». It must cover at
- *     least what the first covered, so a closed list is valid as a whole or replaced as a whole;
+ *     least what the first covered, so a closed list is valid as a whole or replaced as a whole. It
+ *     STARTS with the quantities the first counted ({@see corrects()}, owner 2026-12-19): left as they
+ *     are they give no difference, so only the wrong figure is typed;
  *   - an article a closed stocktake with a LATER count time counted already takes no difference at an
  *     earlier count time: the later count set its stock, a second correction before it would move
- *     today's stock away from what was counted;
+ *     today's stock away from what was counted. A quantity taken over and left as it is never stands
+ *     in the way: it books nothing, also when a movement dated back since gives it a difference;
  *   - the count time may lie in the past or be planned ahead; it must be over before closing.
  *
  * Lock: the stocktake's row exclusively, first statement of the unit of work; then reads, then
@@ -51,6 +54,8 @@ final class StocktakeService
     }
 
     /**
+     * Opens one — as a correction ({@see corrects()}) with the counted quantities of the corrected one.
+     *
      * @param int $groupId 0 = all stock articles, else the product group (with its sub-groups)
      * @throws StocktakeRefusedException one is open already
      * @throws InvalidStocktakeException an unknown or empty scope, or one smaller than the stocktake it would correct
@@ -75,14 +80,24 @@ final class StocktakeService
                     . '). Eine Korrektur muss mindestens denselben Umfang haben.']);
             }
         }
-        if ($reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->total() === 0) {
+        $corrected = $this->corrects($countTime, $group);
+        $takenOver = $corrected !== null ? $this->stocktakes()->countedIn((int) $corrected->getId()) : [];
+        if ($takenOver === [] && $reader->preview($group !== null ? $reader->groupIds($group) : null, $countTime)->total() === 0) {
             throw new InvalidStocktakeException(['group' => 'Hier gibt es keinen Artikel, der Bestand führt.']);
         }
 
         $stocktake = new Stocktake($countTime, $group, $group !== null ? $tree->path($groupId) : '', $this->actor, new \DateTimeImmutable());
         try {
-            $this->em->getTransaction(Stocktake::class)->run(function () use ($stocktake): void {
+            $this->em->getTransaction(Stocktake::class)->run(function () use ($stocktake, $takenOver): void {
                 $this->em->persist($stocktake);
+                if ($takenOver !== []) {
+                    $this->variants()->findBy(['id' => array_keys($takenOver)]);   // one query; the finds below read the identity map
+                }
+                foreach ($takenOver as $variantId => $quantity) {
+                    $line = new StocktakeLine($stocktake, $this->variant($variantId));
+                    $line->count($quantity);
+                    $this->em->persist($line);
+                }
             });
         } catch (UniqueConstraintViolationException $e) {
             // Somebody opened one between the check and the insert — the index keeps it at one.
@@ -91,6 +106,27 @@ final class StocktakeService
         }
 
         return $stocktake;
+    }
+
+    /**
+     * The closed stocktake one of this count time and scope (null = all) corrects: the same moment,
+     * covered by the scope, not replaced yet — the newest. Null = it corrects none.
+     */
+    public function corrects(\DateTimeImmutable $countTime, ?ProductGroup $group): ?Stocktake
+    {
+        foreach (array_reverse($this->stocktakes()->bookedAt($countTime)) as $earlier) {
+            if ($earlier->getReplacedById() === null && $this->coversScope($group, $earlier)) {
+                return $earlier;
+            }
+        }
+
+        return null;
+    }
+
+    /** The closed stocktake the OPEN one $open corrects — null also when its group was deleted meanwhile. */
+    public function correctedBy(Stocktake $open): ?Stocktake
+    {
+        return $this->scopeIsGone($open) ? null : $this->corrects($open->getCountTime(), $open->getScopeGroup());
     }
 
     /**
@@ -106,6 +142,7 @@ final class StocktakeService
         return $this->locked($stocktakeId, $version, function (Stocktake $stocktake) use ($typed): void {
             $rows   = (new StocktakeReader($this->em))->sheet($stocktake)->byVariant();
             $later  = $this->stocktakes()->countedLater($stocktake->getCountTime());
+            $kept   = $later !== [] ? $this->takenOver($stocktake) : [];
             $errors = $counted = [];
             foreach ($typed as $variantId => $text) {
                 $row = $rows[$variantId] ?? null;
@@ -118,7 +155,7 @@ final class StocktakeService
                 $quantity = self::quantity($text);
                 if ($quantity === false) {
                     $errors[$variantId] = 'Eine Zahl ab 0 mit höchstens drei Nachkommastellen — leer = nicht gezählt.';
-                } elseif ($quantity !== null && $quantity !== $row->expected && isset($later[$variantId])) {
+                } elseif ($quantity !== null && $quantity !== $row->expected && isset($later[$variantId]) && $quantity !== ($kept[$variantId] ?? null)) {
                     $errors[$variantId] = self::laterMessage($later[$variantId]);
                 } elseif ($quantity !== null && !Thousandths::fits($quantity - $row->expected)) {
                     $errors[$variantId] = 'Die Menge ist zu gross.';
@@ -164,7 +201,8 @@ final class StocktakeService
             }
             $sheet = (new StocktakeReader($this->em))->sheet($stocktake);
             $later = $this->stocktakes()->countedLater($stocktake->getCountTime());
-            $twice = array_values(array_filter($sheet->rows, static fn(StocktakeRow $r): bool => ($r->difference() ?? 0) !== 0 && isset($later[$r->variantId])));
+            $kept  = $later !== [] ? $this->takenOver($stocktake) : [];
+            $twice = array_values(array_filter($sheet->rows, static fn(StocktakeRow $r): bool => ($r->difference() ?? 0) !== 0 && isset($later[$r->variantId]) && $r->counted !== ($kept[$r->variantId] ?? null)));
             if ($twice !== []) {
                 throw new StocktakeRefusedException(implode(', ', array_map(static fn(StocktakeRow $r): string => $r->number, array_slice($twice, 0, 10)))
                     . (count($twice) > 10 ? ' und ' . (count($twice) - 10) . ' weitere' : '') . ': ' . self::laterMessage($later[$twice[0]->variantId]));
@@ -173,14 +211,15 @@ final class StocktakeService
 
             $deltas = [];
             foreach ($sheet->rows as $row) {
-                if (($row->difference() ?? 0) !== 0) {
+                // Counted later and still here = a quantity taken over as it was: the later count stands.
+                if (($row->difference() ?? 0) !== 0 && !isset($later[$row->variantId])) {
                     $deltas[] = new StockDelta((string) $lines[$row->variantId]->getId(), $row->variantId, StockPlace::MAIN, (int) $row->difference(), 0, false);
                 }
             }
             (new MovementWriter($this->em))->forStocktake((int) $stocktake->getId(), $stocktake->getCountTime(), $this->actor, $deltas, $now);
 
             foreach ($this->stocktakes()->bookedAt($stocktake->getCountTime()) as $earlier) {
-                if ($this->coversScope($stocktake->getScopeGroup(), $earlier)) {
+                if (!$this->scopeIsGone($stocktake) && $this->coversScope($stocktake->getScopeGroup(), $earlier)) {
                     $earlier->replaceBy((int) $stocktake->getId());   // always the newest correction
                 }
             }
@@ -248,6 +287,20 @@ final class StocktakeService
         }
 
         return !$earlier->coversAll() && $earlier->getScopeGroup() !== null && $this->within($earlier->getScopeGroup(), $group);
+    }
+
+    /** Whether the group it was opened for was deleted since — no group would otherwise read as «all». */
+    private function scopeIsGone(Stocktake $stocktake): bool
+    {
+        return !$stocktake->coversAll() && $stocktake->getScopeGroup() === null;
+    }
+
+    /** @return array<int, int> variant id → what the stocktake $open corrects had counted */
+    private function takenOver(Stocktake $open): array
+    {
+        $corrected = $this->correctedBy($open);
+
+        return $corrected !== null ? $this->stocktakes()->countedIn((int) $corrected->getId()) : [];
     }
 
     private function within(ProductGroup $group, ProductGroup $root): bool

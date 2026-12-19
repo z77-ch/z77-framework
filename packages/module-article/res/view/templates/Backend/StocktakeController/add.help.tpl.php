@@ -14,5 +14,5 @@
 <section data-help-field="group">
 <h3>Umfang</h3>
 <p><strong>Alle Warengruppen</strong> (jeder Lagerartikel) oder <strong>eine Warengruppe</strong> samt ihren Untergruppen. Auf der Liste stehen die aktiven Artikel, die Bestand führen, und ein inaktiver nur, wenn er zum Zählzeitpunkt noch Bestand hatte.</p>
-<p>Wer eine abgeschlossene Inventur berichtigt, wählt denselben Zählzeitpunkt und mindestens denselben Umfang.</p>
+<p>Wer eine abgeschlossene Inventur berichtigt, wählt denselben Zählzeitpunkt und mindestens denselben Umfang. Das Fenster zeigt dann, welche Inventur korrigiert wird. Ihre gezählten Mengen stehen in der neuen schon drin.</p>
 </section>

@@ -31,7 +31,9 @@
  *     effective at it, at most one open, the version check, the frozen list, the correction with the
  *     same count time («ersetzt durch»), the guard against a later count, discarding, the prints — and
  *     its size: 2 000 articles over the rows of V (the window is paged because of `max_input_vars`);
- *     I23–I26 drive the real trait and templates with a doubled backend host.
+ *     I23–I26 drive the real trait and templates with a doubled backend host;
+ *   - (C, database — owner 2026-12-19) a correcting stocktake starts with the counted quantities of the
+ *     corrected one: unchanged books nothing, also for an article counted later since.
  *
  * Run: php tests/module-article-stock.php   (group `sales`; through `php tests/run.php`)
  * O needs nothing but PHP. J and R need vendor/ with Doctrine, a reachable MariaDB and the
@@ -611,11 +613,11 @@ check('I12 a correction may not be smaller than what it corrects: the same count
     str_contains($iE?->errors['group'] ?? '', "Inventur {$id1} hat denselben Zählzeitpunkt und umfasst mehr (Wein (mit Untergruppen)). Eine Korrektur muss mindestens denselben Umfang haben."), json_encode($iE?->errors));
 $id2 = (int) $iSvc->open($iAt, $iWein)->getId();
 $iR2 = $iRows($iSheet($id2));
-check('I13 the second stocktake with the SAME count time: the differences of the first are part of its Soll (I-1 23, I-2 0, I-4 32) — not deducted twice; the late movement before the count time shows (I-3 16)',
-    $iR2['I-1'] === [23000, null, null] && $iR2['I-4'] === [32000, null, null] && $iR2['I-3'] === [16000, null, null] && !isset($iR2['I-2']), json_encode($iR2));
-$iSvc->enter($id2, $iFind($id2)->getVersion(), [$iVar['A'] => '22', $iVar['D'] => '32']);
+check('I13 the second stocktake with the SAME count time: the differences of the first are part of its Soll (I-1 23, I-2 0, I-4 32) — not deducted twice; it starts with the counted quantities of the first, so nothing differs (I-2, inactive since, stays with its 0); the late movement before the count time shows (I-3 16)',
+    $iR2['I-1'] === [23000, 23000, 0] && $iR2['I-4'] === [32000, 32000, 0] && $iR2['I-3'] === [16000, null, null] && $iR2['I-2'] === [0, 0, 0], json_encode($iR2));
+$iSvc->enter($id2, $iFind($id2)->getVersion(), [$iVar['A'] => '22']);
 $iSvc->book($id2, $iFind($id2)->getVersion());
-check('I14 closing it books only the NEW difference (I-1: −1; I-4 counted the same: nothing) and marks the older one «ersetzt durch Inventur ' . $id2 . '»; the older list itself stays as it was',
+check('I14 closing it books only the NEW difference (I-1: −1; I-4, taken over and not touched: nothing) and marks the older one «ersetzt durch Inventur ' . $id2 . '»; the older list itself stays as it was',
     array_map(static fn(array $r): array => [(int) $r['variant_id'], $r['quantity_delta']], $iOwn($id2)) === [[$iVar['A'], '-1.000']] && $iStock('A') === '13.000'
     && $iFind($id1)->getReplacedById() === $id2 && $iFind($id1)->isBooked() && $iFind($id2)->getReplacedById() === null && $iShape($iSheet($id1)) === $iShape($iFrozen));
 
@@ -788,6 +790,80 @@ check('I26 driven: both questions, the count list as a PDF; closed — the movem
     && $iFl === [['success', "Inventur {$id7} abgeschlossen"]] && str_contains($iEnv, 'edit?id=' . $id7) && array_column($iOwn($id7), 'actor') === ['harness-user']
     && str_contains($iE4, 'Abgeschlossen:</span>') && !str_contains($iE4, 'name="counted[') && ($iFa[0][1] ?? '') === "Inventur {$id7} ist nicht mehr offen."
     && str_starts_with($iPv->context['bytes'] ?? '', '%PDF') && !isset($iPn->context['bytes']), json_encode([$iFl, $iFa, $iPz->context['name'] ?? null], JSON_UNESCAPED_UNICODE));
+
+// ── C. a correction takes over the counted quantities (owner 2026-12-19) ──
+
+echo "C. A correcting stocktake starts with what the corrected one counted\n";
+// Own groups and articles again: Korb › Korb A (P, Q, R, T) and Korb › Korb B (U).
+$cKorb = $iNew('Korb');
+$cA    = $iNew('Korb A', $cKorb);
+$cB    = $iNew('Korb B', $cKorb);
+$cVar  = [];
+$cAdd  = static function (string $key, int $group) use (&$cVar, $articles, $iDraft, $db): void {
+    $cVar[$key] = (int) $db->fetchOne('SELECT id FROM article_variant WHERE product_id = ?', [(int) $articles->create($iDraft('C-' . $key, 'Korb ' . $key, $group, '2.00'))->getId()]);
+};
+$cMove = static function (string $key, string $delta, string $at) use (&$cVar, $db): void {
+    $db->insert('stock_movement', ['variant_id' => $cVar[$key], 'place_code' => 'main', 'quantity_delta' => $delta, 'reserved_delta' => '0', 'kind' => 'source',
+        'source_type' => 'order', 'source_ref' => 'c', 'line_ref' => '1', 'trigger_text' => 'lines', 'actor' => 'harness', 'booked_at' => $at, 'effective_at' => $at]);
+};
+$cStock = static function (string $key) use (&$cVar, $db): string { return (string) $db->fetchOne('SELECT COALESCE(SUM(quantity_delta), 0) FROM stock_movement WHERE variant_id = ?', [$cVar[$key]]); };
+$cBooked = static function (int $id) use (&$cVar, $iOwn): array { return array_map(static fn(array $r): array => [array_search((int) $r['variant_id'], $cVar, true), $r['quantity_delta']], $iOwn($id)); };
+foreach (['P' => [$cA, '10'], 'Q' => [$cA, '5'], 'R' => [$cA, '7'], 'T' => [$cA, '20'], 'U' => [$cB, '4']] as $cKey => [$cGroup, $cQty]) {
+    $cAdd($cKey, $cGroup);
+    $cMove($cKey, $cQty, '2026-11-02 08:00:00');
+}
+$cAt  = new \DateTimeImmutable('2026-11-30 19:00');
+$cId1 = (int) $iSvc->open($cAt, $cA)->getId();
+$iSvc->enter($cId1, $iFind($cId1)->getVersion(), [$cVar['P'] => '9', $cVar['Q'] => '0', $cVar['T'] => '20']);
+$iSvc->book($cId1, $iFind($cId1)->getVersion());
+// Afterwards: T counted again at a LATER moment, then a movement of T dated back before the first count; a new article N.
+$cLater = (int) $iSvc->open(new \DateTimeImmutable('2026-12-10 19:00'), $cA)->getId();
+$iSvc->enter($cLater, $iFind($cLater)->getVersion(), [$cVar['T'] => '18']);
+$iSvc->book($cLater, $iFind($cLater)->getVersion());
+$cMove('T', '-1', '2026-11-20 08:00:00');
+$cAdd('N', $cA);
+$cGroupOf = static fn(int $id) => $em->getRepository(\Z77\Module\Article\Entities\ProductGroup::class)->find($id);
+check('C1 which one a new stocktake corrects: the same moment and a scope that covers it (the group itself, the wider one, all); another moment or a scope beside it corrects none',
+    $iSvc->corrects($cAt, $cGroupOf($cA))?->getId() === $cId1 && $iSvc->corrects($cAt, $cGroupOf($cKorb))?->getId() === $cId1 && $iSvc->corrects($cAt, null)?->getId() === $cId1
+    && $iSvc->corrects($cAt->modify('+1 minute'), $cGroupOf($cA)) === null && $iSvc->corrects($cAt, $cGroupOf($cB)) === null);
+
+[$cWin]   = $iGo('add', ['count_time' => '2026-11-30T19:00', 'group' => (string) $cKorb]);
+[$cOther] = $iGo('add', ['count_time' => '2026-11-30T19:01', 'group' => (string) $cKorb]);
+[$cSmall] = $iGo('add', ['count_time' => '2026-11-30T19:00', 'group' => (string) $cB]);
+$cSays    = 'die gezählten Mengen werden übernommen.';
+check('C2 driven: the opening window says it beforehand, for the moment and the scope the region asks with — not for another moment or a scope beside it',
+    str_contains($cWin, "Korrektur von Inventur {$cId1}: {$cSays}") && str_contains($cWin, 'value="2026-11-30T19:00"') && str_contains($cWin, 'data-fetch-region-field="stocktake-scope"')
+    && !str_contains($cOther, $cSays) && !str_contains($cSmall, $cSays));
+
+$cId2 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$cS   = $iSheet($cId2);
+check('C3 opened over the WIDER scope: counted quantities taken over (P 9, an explicit 0 stays 0), not counted stays empty (R), the new article (N) and the one only the wider scope holds (U) start empty; they count in «3 von 6»; unchanged = no difference, except T, moved back in time since',
+    $iRows($cS) === ['C-N' => [0, null, null], 'C-P' => [9000, 9000, 0], 'C-Q' => [0, 0, 0], 'C-R' => [7000, null, null], 'C-T' => [19000, 20000, 1000], 'C-U' => [4000, null, null]]
+    && $cS->counted === 3 && $cS->total() === 6, json_encode($iRows($cS)));
+[$cWin] = $iGo('edit', ['id' => (string) $cId2]);
+check('C4 driven: the count window shows them in their fields and names the corrected one among the facts',
+    str_contains($cWin, 'name="counted[' . $cVar['P'] . ']" value="9"') && str_contains($cWin, 'name="counted[' . $cVar['Q'] . ']" value="0"') && str_contains($cWin, 'name="counted[' . $cVar['R'] . ']" value=""')
+    && preg_match('~Korrektur von:</span> Inventur ' . $cId2 . '\b~', $cWin) === 0 && preg_match('~Korrektur von:</span> Inventur ' . $cId1 . '\b~', $cWin) === 1 && str_contains($cWin, '3 von 6'));
+$cE = caught(fn() => $iSvc->enter($cId2, $iFind($cId2)->getVersion(), [$cVar['T'] => '21']), $iInvalid);
+$iSvc->enter($cId2, $iFind($cId2)->getVersion(), [$cVar['N'] => '', $cVar['P'] => '8', $cVar['Q'] => '0', $cVar['R'] => '', $cVar['T'] => '20', $cVar['U'] => '']);   // the whole page, one figure changed
+$cBefore = $cStock('T');
+$iSvc->book($cId2, $iFind($cId2)->getVersion());
+check('C5 an article counted LATER: another quantity is refused, the one taken over passes the save of its page and the closing — and books nothing, today\'s stock was counted; the one changed figure is the ONE movement; the corrected one is replaced, the later one not',
+    array_keys($cE?->errors ?? []) === [$cVar['T']] && $cBooked($cId2) === [['P', '-1.000']] && $cStock('P') === '8.000' && $cStock('Q') === '0.000' && $cStock('T') === $cBefore && $cStock('T') === '17.000'
+    && $iFind($cId1)->getReplacedById() === $cId2 && $iFind($cLater)->getReplacedById() === null, json_encode([$cE?->errors, $cBooked($cId2), $cStock('T')]));
+
+$cId3 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$cR3  = $iRows($iSheet($cId3));
+$iSvc->book($cId3, $iFind($cId3)->getVersion());
+check('C6 of several closed ones the newest not replaced is taken (P 8, not 9); closed untouched: no movement at all, its list counts the same articles',
+    $cR3['C-P'] === [8000, 8000, 0] && $cR3['C-Q'] === [0, 0, 0] && $cBooked($cId3) === [] && $cStock('P') === '8.000' && $iSheet($cId3)->counted === 3
+    && $iFind($cId2)->getReplacedById() === $cId3 && $iFind($cId1)->getReplacedById() === $cId3, json_encode($cR3));
+$cId4 = (int) $iSvc->open($cAt->modify('+1 minute'), $cKorb)->getId();
+check('C7 one that corrects nothing starts empty as before', $iSheet($cId4)->counted === 0 && $iSvc->discard($cId4, $iFind($cId4)->getVersion())->isDiscarded());
+$cId5 = (int) $iSvc->open($cAt, $cKorb)->getId();
+$db->executeStatement('UPDATE stocktake SET scope_group_id = NULL WHERE id = ?', [$cId5]);   // what deleting the group does (ON DELETE SET NULL)
+check('C8 its group deleted while it is open: no group does not read as «all» — it corrects none, closing replaces none',
+    $iSvc->correctedBy($iFind($cId5)) === null && $iSvc->book($cId5, $iFind($cId5)->getVersion())->isBooked() && $iFind($cId3)->getReplacedById() === null);
 
 printf("  …  slowest of the driven requests: %s %.0f ms, after a cold start of Doctrine of %.0f ms on average\n", $GLOBALS['iSlowest'][1], $GLOBALS['iSlowest'][0], array_sum($GLOBALS['iCold']) / count($GLOBALS['iCold']));
 

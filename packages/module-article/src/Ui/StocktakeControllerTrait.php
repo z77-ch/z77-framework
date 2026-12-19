@@ -34,8 +34,9 @@ use Z77\Core\DI,
  *   - `list` — the stocktakes, a STANDARD LIST ({@see StocktakeListing::definition()}) with the view
  *     tabs «Offen» · «Abgeschlossen»; «+ Inventur» in the action cell;
  *   - `add` — the window «Inventur eröffnen»: the count time and the scope, under them the orders in
- *     Termin that hold goods of that scope (a warning, {@see StocktakeOpenWork}; it follows the scope
- *     through the fetch region's «follow», core.js). While one is open it only says so;
+ *     Termin that hold goods of that scope (a warning, {@see StocktakeOpenWork}) and, when they meet a
+ *     closed stocktake, which one it corrects; both follow the two fields through the fetch region's
+ *     «follow», core.js. While one is open it only says so;
  *   - `edit` — the stocktake's window: open = the COUNT WINDOW (Soll, Gezählt, Differenz, value; one
  *     page at a time is typed and saved, {@see StocktakeService::enter()}), closed or discarded = the
  *     same list read only, from its frozen lines;
@@ -130,6 +131,10 @@ trait StocktakeControllerTrait
         $group   = max(0, (int) $request->getGetParameter('group'));
         $errors  = [];
         $error   = '';
+        $asked   = $request->getGetParameter('count_time');
+        if (is_string($asked) && self::stocktakeTime($asked) !== null) {
+            $typed = $asked;   // the region follows the field: the window's hints for the chosen moment
+        }
         if ($request->isPost()) {
             $post  = $request->getPostParameters();
             $typed = is_string($post['count_time'] ?? null) ? trim($post['count_time']) : '';
@@ -155,9 +160,11 @@ trait StocktakeControllerTrait
         $open     = $this->stocktakes()->findOpen();
         $tree     = $this->stocktakeGroups()->tree();
         $findings = [];
+        $corrects = null;
         if ($open === null) {
             $group    = $tree->find($group) !== null ? $group : 0;
             $time     = self::stocktakeTime($typed) ?? $now;
+            $corrects = $this->stocktakeService()->corrects($time, $group > 0 ? $tree->find($group) : null);
             $findings = StocktakeOpenWork::of((new StocktakeReader($this->em()))->preview($group > 0 ? $tree->subtreeIds($group) : null, $time), $time);
             $this->help->attach('Backend/StocktakeController/add.help', self::STOCKTAKE_NS, [], 'Hilfe: Inventur eröffnen');
         }
@@ -169,6 +176,7 @@ trait StocktakeControllerTrait
             'countTime' => $typed,
             'group'     => $group,
             'groups'    => $tree->selectableNodes(keep: $group > 0 ? $group : null),
+            'corrects'  => $corrects,
             'findings'  => $findings,
         ]);
     }
@@ -253,6 +261,7 @@ trait StocktakeControllerTrait
             'error'      => $error,
             'version'    => $version,
             'dirtyBase'  => $base,
+            'corrects'   => $stocktake->isOpen() ? $this->stocktakeService()->correctedBy($stocktake) : null,
             'findings'   => $stocktake->isOpen() ? StocktakeOpenWork::of($sheet, $stocktake->getCountTime()) : [],
             'entityCsrf' => DI::getCsrfService()->generateEntityToken('stocktake', $id),
         ]);
