@@ -581,9 +581,9 @@ owner confirms or corrects them at his look (none changes what is booked):
    3. The opening kind reads «Anfangsbestand» as on the board (B3 and Q8 say «Eröffnungsbestand»).
 3. **«Status»** keeps the order of every other list — Aktive · Alle · Inaktive (the board drew
    Aktive · Inaktive · Alle).
-4. **Quantities**: a whole number without decimals («24»), any other with its three places
-   («14.250», as the board); «'» groups thousands; «−». The order screens trim trailing zeros —
-   the stock screens do not, so a kilo figure lines up.
+4. **Quantities**: a whole number without decimals («24»), any other without trailing
+   zeros («14.25»), as order and invoice write it (owner 2026-12-19 — the board drew «14.250»);
+   «'» groups thousands; «−».
 5. **«Zeitpunkt»** in Bewegungen is `effective_at` (a stocktake difference at its count time, §4.1),
    sorted newest first with the id as the tie; the column search takes a day, a month or a year.
 6. **What is shown**: Bestand and Bewegungen show only articles that «führen Bestand» (Q3); one row

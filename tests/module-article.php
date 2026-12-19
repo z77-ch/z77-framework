@@ -895,8 +895,8 @@ unset($GLOBALS['z77WColumns']);
 
 echo "S. Stock screens — Lager › Bestand and Bewegungen, the figures, the article window's section «Lager» (offline, P7b stage 2)\n";
 $qf = \Z77\Module\Article\Stock\QuantityFormat::class;
-check('S1 a quantity: whole without decimals, else three places; «\'» groups thousands; the minus sign «−»; a change carries «+»',
-    $qf::of(24000) === '24' && $qf::of(14250) === '14.250' && $qf::of(750) === '0.750' && $qf::of(1200000) === "1'200" && $qf::of(-3000) === '−3'
+check('S1 a quantity: whole without decimals, else without trailing zeros (owner 2026-12-19); «\'» groups thousands; the minus sign «−»; a change carries «+»',
+    $qf::of(24000) === '24' && $qf::of(14250) === '14.25' && $qf::of(750) === '0.75' && $qf::of(125) === '0.125' && $qf::of(1005) === '1.005' && $qf::of(1200000) === "1'200" && $qf::of(-3000) === '−3'
     && $qf::of(-1234567) === "−1'234.567" && $qf::of(0) === '0' && $qf::signed(24000) === '+24' && $qf::signed(-6000) === '−6' && $qf::signed(0) === '0');
 $sFig = new \Z77\Module\Article\Stock\StockFigure(7, 24000, 6000);
 check('S2 the figures: available = on hand − reserved; none() is zero',
@@ -943,7 +943,7 @@ check('S7 a Bestand row: ⋮ opens the row\'s menu; a NEGATIVE stock and availab
     str_contains($sHtmlN, 'data-menu-open="/backend/order/stock/actions?id=41"') && preg_match_all('/class="be-list__cell[ "]/', $sHtmlN) === 10
     && substr_count($sHtmlN, 'be-list__cell--negative">−3</span>') === 2 && str_contains($sHtmlN, 'data-priority="2"></span>')
     && str_contains($sHtmlN, '>20.00</span>') && str_contains($sHtmlN, 'be-list__cell--negative">−60.00</span>')
-    && str_contains($sHtmlP, '>14.250</span>') && str_contains($sHtmlP, '>2</span>') && str_contains($sHtmlP, '>12.250</span>') && substr_count($sHtmlP, 'title="Kein Einstandswert erfasst">–</span>') === 2
+    && str_contains($sHtmlP, '>14.25</span>') && str_contains($sHtmlP, '>2</span>') && str_contains($sHtmlP, '>12.25</span>') && substr_count($sHtmlP, 'title="Kein Einstandswert erfasst">–</span>') === 2
     && str_contains($sHtmlP, 'be-list__row--inactive') && !str_contains($sHtmlP, 'be-list__cell--negative'));
 $sMenu = $tplRenderer->partial('Backend/StockController/actions', ['variant' => $wVariant, 'movementsHref' => '/backend/order/stock-movement/list?f_number=W-1011', 'articleHref' => '/backend/order/article/edit?id=31']);
 check('S8 the ⋮ menu: «Bewegungen» (the movements searched by the number) and «Artikel öffnen» (the article window, back into the stock list region); nothing of stage 3 or later',
