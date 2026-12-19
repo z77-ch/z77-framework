@@ -15,7 +15,9 @@ use Z77\Core\DI,
     Z77\Module\Article\Stock\StockBook,
     Z77\Module\Article\Stock\StockDocumentReversedException,
     Z77\Module\Article\Stock\StockFigures,
+    Z77\Module\Article\Stock\StockGoLive,
     Z77\Module\Article\Stock\StockKind,
+    Z77\Module\Article\Stock\StockSources,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Listing\ListDefinition
 ;
@@ -28,7 +30,10 @@ use Z77\Core\DI,
  *
  *   - `add?kind=…[&article=<number>]` — the window, ONE for five titles: the kind comes from the
  *     button that opened it, never from a field. A save books at once ({@see StockBook::record()}),
- *     closes the window and reloads the list it was opened from;
+ *     closes the window and reloads the list it was opened from. While «Lager in Betrieb nehmen» is
+ *     pending it takes a goods receipt only ({@see StockKind::waitsForGoLive()}, owner 2026-12-19) —
+ *     the window's rule: {@see StockBook::record()} stays open for a project's import, and so does
+ *     «Stornieren …» of every document (it repeats figures already booked, it takes none from a count);
  *   - `line?value=<number>` — what a row shows for its article (core.js «fill»): name, unit, stock;
  *   - `view?id=` — the document, read only (the lock of a movement); «Stornieren …» leads to
  *   - `reverse?id=` — the question with its reason; it books the COUNTER DOCUMENT. A document is
@@ -66,6 +71,9 @@ trait StockDocumentControllerTrait
         if (!StockKind::isManual($kind)) {
             return $this->documentRefuse('Diese Art von Lagerbewegung gibt es nicht.');
         }
+        if (StockKind::waitsForGoLive($kind) && $this->documentGoLivePending()) {
+            return $this->documentBlocked($kind);
+        }
         $form = new StockDocumentForm($kind);
         if (!$request->isPost()) {
             return $this->documentWindow($form->startBlank(ArticlePicker::query($request->getGetParameter('article'))), bin2hex(random_bytes(8)));
@@ -93,6 +101,24 @@ trait StockDocumentControllerTrait
         }
 
         return $this->documentWindow($form, $key);
+    }
+
+    /** Whether documents from before the journal are still missing in it ({@see StockGoLiveTrait}). */
+    private function documentGoLivePending(): bool
+    {
+        return (new StockGoLive($this->em(), StockSources::fromModules(DI::getModuleManager())))->pending() !== [];
+    }
+
+    /** Opened: the window with the sentence. Sent: the message, and the window keeps what was typed. */
+    private function documentBlocked(string $kind): HtmlResponse|FetchResponse|RedirectResponse
+    {
+        $sentence = StockKind::label($kind) . ' ist gesperrt, bis unter Lager › Bestand der Schritt «Lager in Betrieb nehmen» erledigt ist.';
+        if (DI::getRequest()->isPost()) {
+            return $this->documentRefuse($sentence);
+        }
+        $this->help->attach('Backend/StockDocumentController/edit.help', self::DOCUMENT_NS, ['kind' => $kind], 'Hilfe: Lagerbewegung');
+
+        return $this->documentPage('blocked', ['kind' => $kind, 'sentence' => $sentence]);
     }
 
     private function documentWindow(StockDocumentForm $form, string $key): HtmlResponse

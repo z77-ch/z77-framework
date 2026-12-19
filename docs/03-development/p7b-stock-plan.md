@@ -8,7 +8,8 @@ and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the
 Bewegungen, the article list and window, the measurement; its
 readings in §12 «Settled while building», for the owner's look); **stage 3 built 2026-12-19**
 (manual movements, the window «Lagerbewegung», the help texts); **stage 4 built 2026-12-19**
-(go-live, «Lager in Betrieb nehmen»); stages 5–7 not built. Triage
+(go-live, «Lager in Betrieb nehmen») — both approved by the owner 2026-12-19, stage 3 with a guard
+until the go-live step is done (§12 stage 3 point 9); stages 5–7 not built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -640,8 +641,16 @@ an owner answer:
    holds. The unit column is wider than drawn (4.4rem), the window 46rem wide for every kind.
 7. **A double submit** books once (a one-time form key in the session); the second says so.
 8. **The live «Neu»** is a small block «balance» in the kernel's `core.js` — display only.
-9. **Before the go-live step** (stage 4) nothing blocks the window; which kinds the missing step
-   should lock is put to the owner (`article.md` `## pending`).
+9. **The window is approved (owner 2026-12-19), with a guard:** while the go-live step of stage 4 is
+   pending (`StockGoLive::pending()`) it refuses Korrektur, Schwund, Bruch and Anfangsbestand with one
+   sentence that names the step and where it is; nothing is booked. A goods receipt stays open. Built
+   when stages 3 and 4 were merged: the start of `StockDocumentControllerTrait::addAction()`, GET and
+   POST; the kinds are `StockKind::waitsForGoLive()`. It is the WINDOW's rule:
+   `StockBook::record()` stays open for a project's import. **«Stornieren …» stays open for every
+   document, whatever its kind:** a counter document repeats figures that are booked already and takes
+   none from a count, so before or after the step the sum is the same — and refusing it would keep an
+   error in the stock. Harness `tests/module-order.php` M76a–M77a (the real orders),
+   `tests/module-article.php` M11.
 
 **Stage 4 (2026-12-19)** — the registry `stockSources` (`StockSource`, `StockSources`,
 `StockSourceDocument`, `StockResyncResult`), `StockGoLive` / `StockPendingGroup`,
@@ -654,7 +663,7 @@ setting. Harness `tests/module-article.php` S10a, `tests/module-article-stock.ph
    in Termin or Geliefert. A new installation never sees it; a failed order keeps it with the
    remaining count. It also returns when a status is moved to another phase in the master data —
    the effect is right (those orders are out of step), the words «noch nicht in Betrieb» are not
-   quite: a question for the owner.
+   quite. **Owner 2026-12-19: the wording stays**, also when the bar returns.
 2. **The confirmation is a window** (`partials/postConfirm`, the rule for a batch after a last look),
    not a modal question: its result links orders, which open as windows. The partial got an
    optional `backLabel` (default «Zum Journal»).
@@ -667,12 +676,13 @@ setting. Harness `tests/module-article.php` S10a, `tests/module-article-stock.ph
    `resync`, the user who clicked and the time of the run.
 6. **Service lines count**: an order with only service lines is missing in the journal too (Q3 — every
    article line is journalled) and is part of the figures in the bar.
-7. **Closed orders are not taken** (§6.5, §11 name Termin and Geliefert). One that is written later
-   books its consumption then — a question for the owner.
+7. **Closed orders are not taken over (owner 2026-12-19)** — §6.5, §11 name Termin and Geliefert.
+   One that is written later books its consumption then; that is corrected by hand.
 8. **Left to stage 5**: the board's box «Inventur — Anfangsinventur noch nicht gebucht →» that
    follows the step (it needs the stocktake table), and the order of the steps: the count time of
    the opening stocktake must lie AFTER the go-live, else delivered orders are deducted twice.
-   Stages 3 and 5 can ask `StockGoLive::pending()`; nothing enforces it yet.
+   The window «Lagerbewegung» asks `StockGoLive::pending()` (stage 3, point 9); stage 5 has to ask it too.
+9. **Name and screen approved (owner 2026-12-19):** «Lager in Betrieb nehmen», the bar and its window.
 
 ---
 

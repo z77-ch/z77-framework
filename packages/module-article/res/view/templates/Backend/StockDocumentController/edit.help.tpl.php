@@ -14,6 +14,7 @@
     <li><strong>Schwund</strong> und <strong>Bruch</strong> — Ware ist verdorben, fehlt oder ist zerbrochen: die Menge wird abgezogen.</li>
     <li><strong>Anfangsbestand</strong> — was beim Start der Lagerbuchhaltung am Lager ist: die Menge kommt zum Bestand dazu. Sie ersetzt ihn nicht.</li>
 </ul>
+<p>Zeigt Lager › Bestand oben noch den Schritt <strong>Lager in Betrieb nehmen</strong>, geht nur der Wareneingang. Die anderen Arten sind so lange gesperrt: In einer vorher gezählten Menge fehlt die schon gelieferte Ware bereits, und der Schritt würde sie nochmals abziehen.</p>
 <p><strong>Buchen</strong> schreibt einen Lagerbeleg mit einer eigenen Nummer und ändert den Bestand sofort; Datum und Uhrzeit sind der Moment des Buchens. Ein Lagerbeleg wird <strong>nie geändert oder gelöscht</strong>. War er falsch: Lager › Bewegungen, das Schloss der Zeile, <strong>Stornieren …</strong> — das bucht einen Gegenbeleg mit umgekehrten Mengen; danach neu erfassen.</p>
 <p>Ein Wareneingang schreibt nur Mengen. Der Einstandswert steht im Artikel, und in der Buchhaltung wird nichts gebucht.</p>
 

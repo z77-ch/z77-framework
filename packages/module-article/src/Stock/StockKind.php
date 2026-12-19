@@ -59,6 +59,16 @@ final class StockKind
     }
 
     /**
+     * Whether the window «Lagerbewegung» refuses this kind until «Lager in Betrieb nehmen» is done
+     * (owner 2026-12-19; {@see StockGoLive::pending()}): a figure taken from the shelf counts goods as
+     * gone that the step would deduct a second time. A goods receipt is right at any time.
+     */
+    public static function waitsForGoLive(string $kind): bool
+    {
+        return $kind !== self::RECEIPT;
+    }
+
+    /**
      * Which way a kind moves the stock: 1 only in, −1 only out, 0 either way. An opening balance
      * may be negative: an import's takeover difference is such a document (owner Q8).
      */

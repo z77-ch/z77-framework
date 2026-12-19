@@ -36,7 +36,8 @@
  *     M73–M81 the GO-LIVE (P7b stage 4): orders that stood in Termin / Geliefert while the journal was
  *     empty are brought in by `OrderService::resyncStock()` — what counts as missing, one order
  *     locked by somebody else, the repeat, a reversal that needs a reason, the time limit, the window's
- *     actions, and the duration per order (`Z77_TEST_RESYNC_ORDERS=<n>` for a larger run).
+ *     actions, and the duration per order (`Z77_TEST_RESYNC_ORDERS=<n>` for a larger run); M76a–M76c
+ *     while the step is pending the window «Lagerbewegung» takes a goods receipt only.
  *
  * Run: php tests/module-order.php
  * S, N, T and D need the monorepo's vendor/ (Doctrine Collections for the entities in memory) —
@@ -2156,6 +2157,96 @@ check('M76 what a run books: the targets of the phase (Geliefert: consumed 3), t
     && \Z77\Module\Article\Stock\StockPendingGroup::line((new \Z77\Module\Article\Stock\StockGoLive($em, $gSources))->pending()) === '1 Auftrag in Termin',
     json_encode([$sHeld($gBId), $sLast($gBId)]));
 
+// The window «Lagerbewegung» while the step is pending (owner 2026-12-19) — the REAL source: one order is still missing.
+$GLOBALS['z77MSession'] = [];
+\Z77\Core\DI::getInstance()
+    ->set('SessionManager', fn() => new class {
+        public function get(string $k, mixed $default = null): mixed { return $GLOBALS['z77MSession'][$k] ?? $default; }
+        public function set(string $k, mixed $v): void { $GLOBALS['z77MSession'][$k] = $v; }
+    }, true)
+    ->set('CsrfService', fn() => new class {
+        public function getToken(): string { return 'tok'; }
+        public function generateEntityToken(string $context, int|string $id): string { return $context . '-' . $id; }
+        public function validateEntityToken(string $token, string $context, int|string $id): bool { return $token === $context . '-' . $id; }
+    }, true);
+$gDocHost = static fn() => new class {
+    use \Z77\Module\Article\Ui\StockDocumentControllerTrait { addAction as public; reverseAction as public; }
+    public array $context = [];
+    public array $templates = [];
+    public array $flashes = [];
+    public object $layoutManager;
+    public object $messageService;
+    public object $help;
+    public ?string $redirectedTo = null;
+    public function __construct()
+    {
+        $host = $this;
+        $this->help = new \Z77\Core\Services\HelpService();
+        $this->layoutManager = new class($host) {
+            public function __construct(private object $host) {}
+            public function removeSection(string $s): void {}
+            public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->host->templates[] = $name; }
+        };
+        $this->messageService = new class($host) {
+            public function __construct(private object $host) {}
+            public function pushFlashAfterRedirect(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+            public function pushFlash(string $type, string $message): void { $this->host->flashes[] = [$type, $message]; }
+        };
+    }
+    protected function em() { return \Z77\Core\DI::getUnifiedEntityManager(); }
+    protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+    protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+    protected function fetchError(string $text): \Z77\Core\Http\Response\FetchResponse { $this->flashes[] = ['error', $text]; return $this->fetch()->setStatus('error'); }
+    protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+};
+/** One request to the window: GET (no $post) or the POST of a filled form with a key of its own. */
+$gDoc = static function (string $action, array $get, ?array $post = null, bool $fetch = true) use ($gDocHost, $mlUseRequest): object {
+    $mlUseRequest($get, $post, $fetch);
+    $host = $gDocHost();
+    $host->{$action . 'Action'}();
+
+    return $host;
+};
+$gFilled   = static fn(string $quantity): array => ['op' => 'save', 'note' => 'Harness', 'form_key' => bin2hex(random_bytes(8)), '_origin' => 'region:stock-list', 'rows' => [['article' => 'W-22', 'quantity' => $quantity]]];
+$gSentence = static fn(string $word): string => $word . ' ist gesperrt, bis unter Lager › Bestand der Schritt «Lager in Betrieb nehmen» erledigt ist.';
+$gLocked   = ['correction' => 'Korrektur', 'shrinkage' => 'Schwund', 'breakage' => 'Bruch', 'opening' => 'Anfangsbestand'];
+$gMoves    = $count('stock_movement');
+$gRefused  = [];
+foreach ($gLocked as $gKind => $gWord) {
+    $gGet  = $gDoc('add', ['kind' => $gKind, 'article' => 'W-22']);
+    $gPost = $gDoc('add', ['kind' => $gKind], $gFilled('2'));
+    $gPage = $gDoc('add', ['kind' => $gKind], $gFilled('2'), false);
+    $gRow  = $gDoc('add', ['kind' => $gKind], ['op' => 'add-article'] + $gFilled('2'));
+    if ($gGet->templates === ['blocked'] && ($gGet->context['sentence'] ?? '') === $gSentence($gWord) && $gPost->templates === [] && $gPost->flashes === [['error', $gSentence($gWord)]]
+        && $gPage->flashes === $gPost->flashes && $gPage->redirectedTo === '/backend/order/stock-movement/list' && $gRow->flashes === $gPost->flashes) {
+        $gRefused[] = $gKind;
+    }
+}
+check('M76a while ONE order is missing the window «Lagerbewegung» refuses Korrektur, Schwund, Bruch and Anfangsbestand: opened, the sentence that names the step and where it is; sent (window, page, «+ Artikel»), the same sentence as a message — nothing is booked',
+    $gRefused === array_keys($gLocked) && $count('stock_document') === 0 && $count('stock_movement') === $gMoves, json_encode([$gRefused, $gGet->flashes, $gPost->flashes], JSON_UNESCAPED_UNICODE));
+$gOpenWin = $gDoc('add', ['kind' => 'receipt']);
+$gIn      = $gDoc('add', ['kind' => 'receipt'], $gFilled('24'));
+$gInId    = (int) $db->fetchOne('SELECT MAX(id) FROM stock_document');
+$gBook    = new \Z77\Module\Article\Stock\StockBook($em);
+$gImport  = $gBook->record(new \Z77\Module\Article\Stock\StockDocumentDraft('opening', 'Import', 'harness', [new \Z77\Module\Article\Stock\StockDocumentLine($variantId, 5000)]));
+check('M76b … a goods receipt opens and books as ever, and so does `StockBook::record()` for a project\'s import (an Anfangsbestand)',
+    $gOpenWin->templates === ['edit'] && $gIn->flashes === [['success', "Lagerbeleg {$gInId} gebucht — Wareneingang"]] && $gImport->getId() > $gInId && $count('stock_document') === 2 && $count('stock_movement') === $gMoves + 2, json_encode($gIn->flashes, JSON_UNESCAPED_UNICODE));
+$gStorno = static function (int $id) use ($gDoc, $db): array {
+    $ask  = $gDoc('reverse', ['id' => (string) $id]);
+    $done = $gDoc('reverse', ['id' => (string) $id], ['reason' => 'Harness', 'entity_csrf' => $ask->context['entityCsrf'] ?? '', '_origin' => 'region:stock-movement-list']);
+
+    return [$ask->templates, $done->flashes[0][0] ?? '', (int) $db->fetchOne('SELECT id FROM stock_document WHERE reverses_id = ?', [$id])];
+};
+$gBackIn  = $gStorno($gInId);
+$gBackImp = $gStorno((int) $gImport->getId());
+$gTwice   = $gStorno($gBackImp[2]);
+$gOutAll  = $gStorno($gTwice[2]);
+check('M76c … «Stornieren …» stays open for EVERY document — the goods receipt, the import\'s Anfangsbestand, also the counter document of that: it repeats booked figures, takes none from a count; all reversed, the stock is where it was and the same order is still missing',
+    [$gBackIn[0], $gBackIn[1], $gBackImp[0], $gBackImp[1], $gTwice[1], $gOutAll[1]] === [['reverse'], 'success', ['reverse'], 'success', 'success', 'success']
+    && (float) $db->fetchOne("SELECT SUM(quantity_delta) FROM stock_movement WHERE source_type = 'stock-document'") === 0.0
+    && \Z77\Module\Article\Stock\StockPendingGroup::line($gLive->pending()) === '1 Auftrag in Termin', json_encode([$gBackIn, $gBackImp, $gTwice, $gOutAll]));
+
+$mlUseRequest([], ['_origin' => 'region:stock-list']);
 $host    = $gHost();
 $gAnswer = $host->goLiveAction();
 $gRowsA  = $count('stock_movement');
@@ -2164,6 +2255,9 @@ check('M77 the repeat takes only what was missing (the return line in Termin res
     && $host->messageService->flashes === [['success', 'Lager in Betrieb genommen — 1 Auftrag übernommen.']] && $gCommands($gAnswer) === [['action' => 'close-window'], ['action' => 'refresh-region', 'name' => 'stock-list']]
     && $gLive->pending() === [] && ($gAgain = (new \Z77\Module\Order\Services\OrderService($em, 'harness'))->resyncStock())->movements === 0 && $gAgain->isComplete() && $gAgain->taken >= count($gOpen) && $count('stock_movement') === $gRowsA,
     json_encode([$sHeld($gAId), $host->messageService->flashes, $gCommands($gAnswer)], JSON_UNESCAPED_UNICODE));
+check('M77a … and the window «Lagerbewegung» takes every kind again',
+    array_unique(array_map(static fn(string $kind): string => implode(',', $gDoc('add', ['kind' => $kind])->templates), \Z77\Module\Article\Stock\StockKind::MANUAL)) === ['edit']
+    && ($gDoc('add', ['kind' => 'correction'], $gFilled('-1'))->flashes[0][0] ?? '') === 'success');
 $gStep = static fn(array $groups): string => $gTpl->partial('Backend/StockController/_goLiveStep', ['groups' => $groups, 'region' => 'stock-list', 'actionBase' => '/backend/order/stock']);
 check('M78 the bar above the list: «Lager noch nicht in Betrieb · 1 Auftrag in Termin» with the green «Lager in Betrieb nehmen …» opening the window — and nothing at all once nothing is missing',
     str_contains($gStep([new \Z77\Module\Article\Stock\StockPendingGroup('order', 'Termin', 'Auftrag', 1, true)]), '<strong>Lager noch nicht in Betrieb</strong> · 1 Auftrag in Termin</span>')

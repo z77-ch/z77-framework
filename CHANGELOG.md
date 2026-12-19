@@ -87,6 +87,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   Each opens the window «Lagerbewegung»: a mandatory note and article rows with Bestand and the new balance while typing. «Buchen» writes
   a numbered «Lagerbeleg»; it is never edited or deleted — «Stornieren …» in its view (the lock in Bewegungen) books a counter document,
   once. Nothing posts, no cost price is asked, a negative balance is allowed. For a project's import: `Stock\StockBook::record()`.
+  Until «Lager in Betrieb nehmen» (below) is done the window takes a goods receipt only; the other kinds are refused with a sentence
+  that names the step.
   **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219110000`, one new table `stock_document`, expand-only). A project that overrides
   `articleConfig.inc.php` must add `Stock\Entities\StockDocument` to its `doctrineEntities`.
 - **module-article, module-order — «Lager in Betrieb nehmen» (P7b stage 4).** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …»

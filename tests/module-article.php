@@ -57,7 +57,8 @@
  *     the default; the movement is insert-only and announced;
  *   - (M, offline, P7b stage 3) manual movements: the form of the window «Lagerbewegung» (signs per
  *     kind, what is refused and where), the window, the action cell, the document and its
- *     «Stornieren …»; a `StockDocument` is created only in `StockBook`;
+ *     «Stornieren …»; a `StockDocument` is created only in `StockBook`; the window of a kind locked
+ *     until «Lager in Betrieb nehmen» is done (the lock itself: tests/module-order.php M76a–M76c);
  *   - (B, database) the migration on an empty schema (`diff` clean afterwards; the root group
  *     «Allgemein» exists); create = product in its group + DEFAULT variant + one price; the price
  *     history (same day replaces, a later day adds, an
@@ -1087,6 +1088,13 @@ check('M10 a StockDocument is created ONLY in StockBook, has no setter (never up
     $mDocCode === [$root . '/packages/module-article/src/Stock/StockBook.php'] && array_filter($mClass->getMethods(\ReflectionMethod::IS_PUBLIC), static fn($m) => str_starts_with($m->getName(), 'set')) === []
     && in_array($mClass->getName(), (require $root . '/packages/module-article/src/App/Config/articleConfig.inc.php')['doctrineEntities'], true)
     && !ArticlePicker::search('', null, $tree)->stockOnly && ArticlePicker::search('', null, $tree, true)->stockOnly);
+$mBlocked = static fn(bool $window) => $tplRenderer->partial('Backend/StockDocumentController/blocked', ['kind' => 'shrinkage', 'sentence' => 'Schwund ist <gesperrt>.', 'window' => $window, 'origin' => 'page', 'actionBase' => '/backend/order/stock-document']);
+check('M11 the locked window (owner 2026-12-19): every kind but the goods receipt waits for the go-live step; title and the sentence, escaped — no form, no button, no record (after the step it loads anew); as a page the way to Bestand; the help says it',
+    array_values(array_filter(\Z77\Module\Article\Stock\StockKind::MANUAL, \Z77\Module\Article\Stock\StockKind::waitsForGoLive(...))) === ['correction', 'shrinkage', 'breakage', 'opening']
+    && str_contains($mBlocked(true), 'data-window="stock-document-shrinkage" data-window-title="Schwund erfassen"') && str_contains($mBlocked(true), 'role="status">Schwund ist &lt;gesperrt&gt;.</div>')
+    && preg_match('/<form|<button|<a |data-window-entity/', $mBlocked(true)) === 0 && !str_contains($mBlocked(false), 'data-window=') && str_contains($mBlocked(false), 'href="/backend/order/stock/list"')
+    && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockDocumentController/edit.help.tpl.php'), 'geht nur der Wareneingang')
+    && !str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/StockController/list.help.tpl.php'), 'nach ihrer nächsten Änderung'));
 
 // ── T. the product-group tree searches like a list (offline, owner 2026-12-09) ─
 
