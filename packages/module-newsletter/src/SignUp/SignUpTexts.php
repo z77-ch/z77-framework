@@ -58,7 +58,7 @@ final class SignUpTexts
         // The default form and its thank-you page (stage 6, board S3). The lead says what the person says yes to
         // (R4); the thank-you text is the same for every submit — it must not hint at what became of it (decision 9).
         'formHeading'   => 'Newsletter',
-        'formLead'      => 'Neuigkeiten aus dem Laden, etwa einmal im Monat. Sie können den Newsletter jederzeit wieder abbestellen.',
+        'formLead'      => 'Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder abbestellen.',
         'thanksHeading' => 'Fast geschafft',
         'thanksText'    => 'Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist die Anmeldung bestätigt. Keine E-Mail? Bitte den Spam-Ordner prüfen.',
     ];

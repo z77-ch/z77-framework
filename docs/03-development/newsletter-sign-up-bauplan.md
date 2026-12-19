@@ -778,9 +778,9 @@ another module's layout», LAYOUT-MODULE-001; ADR-064 addendum. Harness `tests/l
 **Built 2026-12-19** — module-newsletter-signup 110/0 (new section F), layout-module 27/0. No migration. Points settled
 while building:
 
-- **`formLead` ships the board's sentence word for word** («Neuigkeiten aus dem Laden, etwa einmal im Monat. Sie können den
-  Newsletter jederzeit wieder abbestellen.»). It is the sentence of the board's invented shop: a framework default that
-  promises a shop and a rhythm. Not changed without the owner; a project words it in `signUpTexts`.
+- **`formLead` is neutral** (owner 2026-12-19): «Neuigkeiten per E-Mail. Sie können den Newsletter jederzeit wieder
+  abbestellen.» — the board's sentence promised a shop and a monthly rhythm, which a framework default cannot; a project
+  words its own in `signUpTexts`.
 - **The four form texts take no placeholder** — the page names its subject itself.
 - **The privacy line** is not in the shared partial (board answer 8: unchanged) and not in `SignUpTexts` (a plain sentence
   cannot carry a link): `subscribeAction.tpl.php` puts it in front of the partial's `</form>`, which is where the board draws
