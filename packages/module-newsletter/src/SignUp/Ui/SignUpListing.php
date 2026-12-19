@@ -47,9 +47,10 @@ final class SignUpListing
             Column::search('f_email', 'E-Mail', 'minmax(11rem, 1fr)', 'email', Parsers::text(), fixed: true),
             ...self::subjectColumn($titles),
             Column::plain('Status', '9.8rem', id: 'status_word'),
-            Column::plain('Mail', 'minmax(8rem, .6fr)', priority: '2', id: 'mail'),
+            // Fixed: its longest words are known («keine · unzustellbar») and must be readable uncut.
+            Column::plain('Mail', '9.5rem', priority: '2', id: 'mail'),
             Column::plain('Bestätigt', '9.5rem', 'confirmed', priority: '2', descendingFirst: true, id: 'confirmed'),
-            Column::plain('Ergebnis', 'minmax(14rem, 1.6fr)', priority: '3', id: 'result'),
+            Column::plain('Ergebnis', 'minmax(10rem, 1.25fr)', priority: '3', id: 'result'),
         ], 'created', self::LIMIT, ['status' => array_map(strval(...), array_keys(self::STATUS_FILTER))] + self::subjectExtra($titles));
     }
 

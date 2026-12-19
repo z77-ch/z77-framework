@@ -42,6 +42,8 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                 $signUp = $row['request'];
                 $id     = (string) $signUp->getId();
                 $result = SignUpWords::result($signUp, $row['status']);
+                $mail   = SignUpWords::mail($signUp, $row['mails']);
+                $subject = $titles[$signUp->getHandOverKey()] ?? $signUp->getHandOverKey();
                 ?>
                 <div class="be-list__item" data-entity="signUpRequest:<?= e($id) ?>">
                     <div class="be-list__row">
@@ -49,15 +51,15 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                         <?php if ($definition->shows('created')): ?>
                         <span class="be-list__cell" data-field="created"><?= e($signUp->getCreatedAt()->format('d.m.Y H:i')) ?></span>
                         <?php endif; ?>
-                        <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($signUp->getEmail()) ?></label>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email" title="<?= e($signUp->getEmail()) ?>"><?= e($signUp->getEmail()) ?></label>
                         <?php if (count($titles) > 1 && $definition->shows('subject')): ?>
-                        <span class="be-list__cell" data-field="subject"><?= e($titles[$signUp->getHandOverKey()] ?? $signUp->getHandOverKey()) ?></span>
+                        <span class="be-list__cell" data-field="subject" title="<?= e($subject) ?>"><?= e($subject) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('status_word')): ?>
                         <span class="be-list__cell" data-field="status"><span class="<?= e(trim('badge ' . SignUpWords::badge($row['status'], $signUp))) ?>"><?= e(SignUpWords::STATUS[$row['status']]) ?></span></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('mail')): ?>
-                        <span class="be-list__cell" data-priority="2" data-field="mail"><?= e(SignUpWords::mail($signUp, $row['mails'])) ?></span>
+                        <span class="be-list__cell" data-priority="2" data-field="mail"<?= $mail !== '' ? ' title="' . e($mail) . '"' : '' ?>><?= e($mail) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('confirmed')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="confirmed"><?= e((string) $signUp->getConfirmedAt()?->format('d.m.Y H:i')) ?></span>
