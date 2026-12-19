@@ -64,7 +64,7 @@
  *                         `OrderService::chargesVat()`): no MWST column, no rates for core.js, no VAT rows in the totals
  * @var array<string, array{name: string, unit: string, taxCode: string, account: string, offered: bool}> $articles  article number → what it brings
  * @var list<string>|null $stockHints  per row «verfügbar 18 Fl.» ('' = nothing to say), null = this order shows no hints: the
- *                                     QUANTITY is marked (`data-warn`), the text is its title (P7b stage 6, owner 2026-12-19;
+ *                                     QUANTITY is framed (`data-warn`), the text is its title (P7b stage 6, owner 2026-12-19;
  *                                     a hint, never a refusal — core.js «row hints» asks again while typing)
  * @var \Z77\Module\Debtor\Entities\Invoice|null $preview  debtor's preview of the STORED order (D11)
  * @var string $currency  the order's currency (the totals' before there is a preview)
@@ -437,7 +437,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             $p    = 'rows[' . $i . ']';
             $rid  = 'order-row-' . $i . '-';
             $err  = static fn(string $f): string => is_int($i) ? $form->rowError($i, $f) : '';
-            // The stock hint sits on the quantity: marked, the text as its hover title and for screen readers.
+            // The stock hint sits on the quantity: its frame in the warning colour, the text as its hover title and for screen readers.
             $hint     = $stockHints !== null && is_int($i) ? ($stockHints[$i] ?? '') : '';
             $hintAttr = $stockHints === null ? '' : ' data-row-hint' . ($hint !== '' ? ' data-warn title="' . e($hint) . '" aria-description="' . e($hint) . '"' : '');
             $text = $row['type'] === LineType::Text->value;

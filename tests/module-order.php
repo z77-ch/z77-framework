@@ -698,7 +698,7 @@ check('F601 the stock hint in the window (P7b stage 6): article and quantity are
     str_contains($orderTpl, 'data-row-hint-key="article"') && str_contains($orderTpl, 'data-row-hint-key="quantity"')
     && str_contains($orderTpl, "' data-row-hint' . (\$hint !== '' ? ' data-warn title=\"' . e(\$hint) . '\" aria-description=\"' . e(\$hint) . '\"' : '')")
     && preg_match('/name="<\?= \$p \?>\[quantity\]"[^\n]*<\?= \$hintAttr \?>>/', $orderTpl) === 1 && !str_contains($orderTpl, 'data-row-hint-text')
-    && preg_match('/\.be-input\[data-warn\][^{]*:not\(\[aria-invalid="true"\]\) \{/', (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_forms.scss')) === 1
+    && preg_match('/:is\(\[data-warn\], \[data-missing\]\):not\(\[aria-invalid="true"\]\) \{/', (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_forms.scss')) === 1
     && str_contains($orderTpl, "<?= \$stockHints !== null ? ' data-row-hints=\"' . e(\$actionBase . '/stock-hints'")
     && preg_match("/#\[Fetch, HttpMethod\('POST'\)\]\s+protected function stockHintsAction\(\): JsonResponse/", $orderTrait) === 1
     && $f601Act !== '' && !str_contains($f601Act, 'orderService()->') && !str_contains($f601Act, 'run(')

@@ -621,8 +621,8 @@ T601–T604, F601, M601–M603, `core-js` H1–H7. Built 2026-12-19, settled whi
 confirms or corrects:
 
 1. **Mark instead of a line** — the owner's decision of 2026-12-19 at his look, against the approved board «Lager · 5»
-   (a grey line under the row): the QUANTITY itself is marked conspicuously while typing (tint, line, bar at the left — not
-   the red of an error), «verfügbar 18 Fl.» is its hover title and its description for screen readers. A phone shows the mark
+   (a grey line under the row): the QUANTITY itself is marked while typing by a frame in the warning colour — the same family
+   of field marks as the red frame of an error (css-backend.md) —, «verfügbar 18 Fl.» is its hover title and its description for screen readers. A phone shows the mark
    only (no hover).
 1b. **No hint without a recorded stock** (2026-12-19, proposed to the owner, who was informed; also not on the board): an article
    that has no movement of a kind other than `source` shows nothing — before the opening stocktake every row would have been
