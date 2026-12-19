@@ -72,7 +72,7 @@
 <h3>Führt Bestand</h3>
 <p>Ob für diesen Artikel ein Lagerbestand geführt wird (Ware) oder nicht (Dienstleistung, Gebühr). Mit «Führt Bestand» zeigt der Abschnitt «Lager» darunter den <strong>Bestand</strong> (was an Lager ist), das <strong>Reservierte</strong> (was bestätigte Aufträge noch brauchen) und das <strong>Verfügbare</strong> (Bestand minus Reserviert); die Artikelliste zeigt den Bestand in der Spalte «Bestand», und der Artikel steht unter Auftragswesen › Lager › Bestand. <strong>Bewegungen</strong> rechts in der Aktionszeile öffnet Lager › Bewegungen mit allen Buchungen dieses Artikels.</p>
 <p>Ein bestätigter Auftrag reserviert die Menge, ein gelieferter bucht sie ab. Gebucht wird jede Artikelposition, auch ohne «Führt Bestand» — der Schalter entscheidet nur, ob der Bestand gezeigt wird. Wird er später eingeschaltet, stimmen die Zahlen darum sofort.</p>
-<p>Ein Bestand darf <strong>negativ</strong> werden (rot): die Ware ist geliefert, der Eingang noch nicht erfasst. Wareneingänge, Korrekturen und die Inventur folgen; bis dahin entsteht Bestand nur aus Aufträgen.</p>
+<p>Ein Bestand darf <strong>negativ</strong> werden (rot): die Ware ist geliefert, der Eingang noch nicht erfasst. Wareneingänge, Korrekturen, Schwund und Bruch erfasst man unter Auftragswesen › Lager › Bestand mit <strong>+ Wareneingang ▾</strong>. Die Inventur folgt.</p>
 </section>
 
 <section data-help-field="cost_price">

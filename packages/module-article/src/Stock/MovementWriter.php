@@ -3,12 +3,13 @@
 namespace Z77\Module\Article\Stock;
 
 use Z77\Module\Article\Entities\Variant;
+use Z77\Module\Article\Stock\Entities\StockDocument;
 use Z77\Module\Article\Stock\Entities\StockMovement;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 
 /**
  * THE one place that inserts stock movements (p7b-stock-plan.md §2 P4, ADR-040 «one write path»):
- * the journal ledger today, the manual movements and the stocktake with their stages. Nothing else
+ * the journal ledger and the manual documents ({@see StockBook}); the stocktake with its stage. Nothing else
  * creates a {@see StockMovement} (harness N greps for it). Inserts only; it joins the caller's
  * unit of work and flushes, so a second call in the same unit of work reads what this one wrote.
  *
@@ -58,5 +59,46 @@ final class MovementWriter
         }
 
         return count($deltas);
+    }
+
+    /**
+     * The movements of one manual document (§6.2): one per line, in the lines' order; kind, note
+     * and actor are the document's, it counts from the moment it is booked (§2 P6).
+     *
+     * @param list<StockDocumentLine> $lines
+     * @return int the number of movements written
+     * @throws \LogicException a document without an id, or a variant that does not exist
+     */
+    public function forDocument(StockDocument $document, array $lines, string $trigger): int
+    {
+        if ($document->getId() === null) {
+            throw new \LogicException('A stock document is written before its movements');
+        }
+        $variants = $this->em->getRepository(Variant::class);
+        foreach (array_values($lines) as $i => $line) {
+            /** @var Variant|null $variant */
+            $variant = $variants->find($line->variantId);
+            if ($variant === null) {
+                throw new \LogicException("Stock document line {$i} names variant {$line->variantId}, which does not exist");
+            }
+            $this->em->persist(new StockMovement(
+                $variant,
+                StockPlace::MAIN,
+                $line->quantity,
+                0,
+                $document->getKind(),
+                StockDocument::SOURCE_TYPE,
+                (string) $document->getId(),
+                (string) ($i + 1),
+                $trigger,
+                $document->getNote(),
+                $document->getActor(),
+                $document->getCreatedAt(),
+                $document->getCreatedAt(),
+            ));
+        }
+        $this->em->flush();
+
+        return count($lines);
     }
 }

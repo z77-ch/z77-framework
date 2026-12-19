@@ -63,17 +63,19 @@ Mounted by `z77/module-backend` (`src/Ui/Controllers/Order/ArticleController.php
 |---|---|---|
 | Stammdaten › Auftragswesen › Warengruppen | `/backend/order/product-group/list` | the tree; each group opens as a window (name, parent = move, defaults for new articles) |
 | Stammdaten › Auftragswesen › Artikel | `/backend/order/article/list` | the standard list with the product-group filter in the toolbar; each article opens as a window with its price history |
+| Auftragswesen › Lager › Bestand | `/backend/order/stock/list` | on hand, reserved, available per article; «+ Wareneingang ▾» opens the window «Lagerbewegung» |
+| Auftragswesen › Lager › Bewegungen | `/backend/order/stock-movement/list` | the stock journal, newest first; the lock opens the document of a movement |
 
-Both screens and both windows carry German help (`res/view/templates/Backend/*/*.help.tpl.php`).
+The screens and windows carry German help (`res/view/templates/Backend/*/*.help.tpl.php`).
 
 ## Not built yet
 
-- **Stock — screens and figures** (P7b, `docs/03-development/p7b-stock-plan.md`). Built (stage 1):
-  the journal `stock_movement` behind `StockLedgers::default()` (`JournalStockLedger`) — every
-  order write books its reservation and consumption, a reversal asks for a reason. Not built yet:
-  stock levels on screen, goods receipt and corrections, the stocktake, the go-live step «Lager in
-  Betrieb nehmen». «führt Bestand» is stored but decides nothing visible yet, and the list's
-  «Bestand» column only says ja / nein. The help says «Lager: noch nicht verfügbar — folgt».
+- **Stock — the rest of plan P7b** (`docs/03-development/p7b-stock-plan.md`). Built: the journal
+  `stock_movement` behind `StockLedgers::default()` (stage 1), the figures and the screens
+  Lager › Bestand / Bewegungen (stage 2), the manual movements — goods receipt, correction,
+  shrinkage, breakage, opening balance — through `Stock\StockBook` (stage 3). Not built yet: the
+  go-live step «Lager in Betrieb nehmen», the stocktake, the dated list. «führt Bestand» decides
+  only what is SHOWN, never what is booked.
 - Variants with options (vintage, size), shop categories (an article in several categories),
   per-customer prices, article numbers from a number range, reordering sibling groups.
 

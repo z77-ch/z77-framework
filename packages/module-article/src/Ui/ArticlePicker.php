@@ -66,13 +66,14 @@ final class ArticlePicker
         return is_string($value) && preg_match('/^[A-Za-z0-9._-]{0,32}$/', trim($value)) === 1 ? trim($value) : '';
     }
 
-    /** What the list asks the database for: the search text, the group WITH its sub-groups, choosable only. */
-    public static function search(string $query, ?int $group, ProductGroupTree $tree): ArticleSearch
+    /** What the list asks the database for: the search text, the group WITH its sub-groups, choosable only — $stockOnly: only articles that keep stock. */
+    public static function search(string $query, ?int $group, ProductGroupTree $tree, bool $stockOnly = false): ArticleSearch
     {
         return new ArticleSearch(
             groupIds: $group !== null ? $tree->subtreeIds($group) : null,
             text: $query === '' ? null : $query,
             activeOnly: true,
+            stockOnly: $stockOnly,
         );
     }
 

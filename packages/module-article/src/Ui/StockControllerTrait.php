@@ -11,6 +11,7 @@ use Z77\Core\DI,
     Z77\Module\Article\Services\ArticleService,
     Z77\Module\Article\Stock\Entities\StockMovement,
     Z77\Module\Article\Stock\Repositories\StockMovementRepository,
+    Z77\Module\Article\Stock\StockKind,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
@@ -27,13 +28,13 @@ use Z77\Core\DI,
  *     is a fetch region. The toolbar (hc2): the filters «Warengruppe» (the module's shared tree
  *     picker), «Bestand» (Alle · negativ) and «Status» (Aktive · Alle · Inaktive), then the help;
  *   - `actions` — the row's ⋮ context menu (several row actions, table rule 5c; board answer 1):
- *     «Bewegungen» (Lager › Bewegungen searched by the article number) and «Artikel öffnen» (the
- *     article WINDOW of Stammdaten › Artikel).
+ *     «Bewegungen» (Lager › Bewegungen searched by the article number), «Artikel öffnen» (the
+ *     article WINDOW of Stammdaten › Artikel), «Wareneingang …» and «Korrektur …» (the window
+ *     «Lagerbewegung» for this article, {@see StockDocumentControllerTrait}).
  *
- * Built in stage 2 WITHOUT what later stages bring (plan §12): the action cell «+ Wareneingang | ▾»
- * and the menu items «Wareneingang …» / «Korrektur …» (stage 3 — the window «Lagerbewegung»), the
- * step «Lager in Betrieb nehmen» (stage 4) and the tool «Bestand per Stichtag …» (stage 6). Until
- * stage 3 the action cell stays EMPTY (backend-screen.md §2: nothing to create here yet).
+ * The action cell (hc1) is «+ Wareneingang | ▾» (stage 3). Built WITHOUT what later stages bring
+ * (plan §12): the step «Lager in Betrieb nehmen» (stage 4) and the tool «Bestand per Stichtag …»
+ * (stage 6).
  *
  * Reads only; no JavaScript of its own (Rule 7). The using class MUST provide (via its host base):
  * `html()`, `fetch()`, `fetchError()`, `em()`, `$layoutManager`, `$help`.
@@ -89,6 +90,7 @@ trait StockControllerTrait
         // The filters in the TOOLBAR (hc2, backend-screen.md §0); a fetch of the region wants the list alone.
         if (!$fetch) {
             $this->layoutManager->addPartials('toolbar', 'Backend/StockController', self::STOCK_NS, 'hc2');
+            $this->layoutManager->addPartials('act', 'Backend/StockDocumentController', self::STOCK_NS, 'hc1');
         }
 
         return $response;
@@ -111,6 +113,8 @@ trait StockControllerTrait
             'variant'        => $variant,
             'movementsHref'  => StockLayout::MOVEMENTS_BASE . '/list?f_number=' . rawurlencode($variant->getNumber()),
             'articleHref'    => ArticleLayout::BASE . '/edit?id=' . (int) $variant->getProduct()->getId(),
+            'receiptHref'    => StockLayout::DOCUMENT_BASE . '/add?kind=' . StockKind::RECEIPT . '&article=' . rawurlencode($variant->getNumber()),
+            'correctionHref' => StockLayout::DOCUMENT_BASE . '/add?kind=' . StockKind::CORRECTION . '&article=' . rawurlencode($variant->getNumber()),
         ]);
         $this->layoutManager->addPartials('actions', 'Backend/StockController', self::STOCK_NS);
 

@@ -25,12 +25,12 @@
 <p>Die Phasen sind fest — die Leiter, an der jeder Auftrag hochsteigt:</p>
 <ul>
     <li><strong>Eröffnet</strong> — Offerte, Anfrage, erfasst: kein Lager, kein Fakturieren, das PDF heisst «Offerte». «Auftragsbestätigung …» bestätigt den Auftrag.</li>
-    <li><strong>Termin</strong> — Bestellung, Terminauftrag, Dienstleistung: lagerführende Artikel werden <strong>reserviert</strong>; Fakturieren möglich. «Lieferschein …» liefert.</li>
+    <li><strong>Termin</strong> — Bestellung, Terminauftrag, Dienstleistung: die Artikel werden <strong>reserviert</strong>; Fakturieren möglich. «Lieferschein …» liefert.</li>
     <li><strong>Geliefert</strong> — bereitgestellt, geliefert, zu fakturieren: die Ware ist aus dem Lager, der Bestand wird <strong>abgebucht</strong>; Fakturieren möglich.</li>
     <li><strong>Abgeschlossen</strong> — fakturiert, gebucht, erledigt: abgebucht; bearbeitbar nur, solange die Rechnung im Faktura-Journal steht (dann «Neu fakturieren»). In der Auftragsliste drei Reiter: der Status des Fakturierens → «Fakturiert», der von «Journal verbuchen» → «Gebucht», jeder andere → «Erledigt».</li>
     <li><strong>Abgelegt</strong> — beendet ohne Warenbewegung und aufbewahrt (z.B. Status «Storniert», «Abgelehnt», «Offerte angenommen»): nichts reserviert oder abgebucht, nicht mehr bearbeitbar. Mit einer Rechnung nicht möglich.</li>
 </ul>
-<p>Ob eine Position überhaupt Lager bewegt, entscheidet der <strong>Artikel</strong> («führt Bestand») — eine Dienstleistung oder eine Position ohne Artikel nie, in keiner Phase. <strong>Lager: noch nicht verfügbar — folgt.</strong> Reservieren und Abbuchen gelten erst mit der Lagerbuchhaltung; heute bucht ein Auftrag keinen Bestand.</p>
+<p>Reserviert und abgebucht wird jede Position <strong>mit Artikel</strong>; eine Position ohne Artikel nie. Der Schalter «Führt Bestand» im Artikel entscheidet nur, ob der Bestand unter Auftragswesen › Lager <strong>gezeigt</strong> wird — bei einer Dienstleistung bleibt er aus. Geht ein Auftrag von «Geliefert» oder «Abgeschlossen» in eine frühere Phase oder auf «Abgelegt» zurück, kommt die Ware zurück ins Lager, und der Auftrag fragt nach dem <strong>Grund der Rückbuchung</strong>.</p>
 <p>Von Hand lässt sich der Status eines Auftrags frei ändern — vorwärts, zurück oder in eine andere Phase —, solange zum Auftrag keine Rechnung besteht; mit Rechnung bleibt er. Den Status von «Wird gesetzt beim Fakturieren» und von «Wird gesetzt beim Verbuchen» kann man nie von Hand wählen.</p>
 </section>
 

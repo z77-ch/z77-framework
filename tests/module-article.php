@@ -55,6 +55,9 @@
  *   - (N, offline, P7b stage 1) one write path: a `StockMovement` is created only in
  *     `MovementWriter`; the stock code names no order and takes no lock; the journal ledger is
  *     the default; the movement is insert-only and announced;
+ *   - (M, offline, P7b stage 3) manual movements: the form of the window «Lagerbewegung» (signs per
+ *     kind, what is refused and where), the window, the action cell, the document and its
+ *     «Stornieren …»; a `StockDocument` is created only in `StockBook`;
  *   - (B, database) the migration on an empty schema (`diff` clean afterwards; the root group
  *     «Allgemein» exists); create = product in its group + DEFAULT variant + one price; the price
  *     history (same day replaces, a later day adds, an
@@ -945,9 +948,12 @@ check('S7 a Bestand row: ⋮ opens the row\'s menu; a NEGATIVE stock and availab
     && str_contains($sHtmlN, '>20.00</span>') && str_contains($sHtmlN, 'be-list__cell--negative">−60.00</span>')
     && str_contains($sHtmlP, '>14.25</span>') && str_contains($sHtmlP, '>2</span>') && str_contains($sHtmlP, '>12.25</span>') && substr_count($sHtmlP, 'title="Kein Einstandswert erfasst">–</span>') === 2
     && str_contains($sHtmlP, 'be-list__row--inactive') && !str_contains($sHtmlP, 'be-list__cell--negative'));
-$sMenu = $tplRenderer->partial('Backend/StockController/actions', ['variant' => $wVariant, 'movementsHref' => '/backend/order/stock-movement/list?f_number=W-1011', 'articleHref' => '/backend/order/article/edit?id=31']);
-check('S8 the ⋮ menu: «Bewegungen» (the movements searched by the number) and «Artikel öffnen» (the article window, back into the stock list region); nothing of stage 3 or later',
-    substr_count($sMenu, 'role="menuitem"') === 2 && str_contains($sMenu, 'href="/backend/order/stock-movement/list?f_number=W-1011"')
+$sMenu = $tplRenderer->partial('Backend/StockController/actions', ['variant' => $wVariant, 'movementsHref' => '/backend/order/stock-movement/list?f_number=W-1011', 'articleHref' => '/backend/order/article/edit?id=31',
+    'receiptHref' => '/backend/order/stock-document/add?kind=receipt&article=W-1011', 'correctionHref' => '/backend/order/stock-document/add?kind=correction&article=W-1011']);
+check('S8 the ⋮ menu: «Bewegungen» (the movements searched by the number), «Artikel öffnen» (the article window), «Wareneingang …» and «Korrektur …» (stage 3: the window «Lagerbewegung» for this article) — every window back into the stock list region; nothing of a later stage',
+    substr_count($sMenu, 'role="menuitem"') === 4 && substr_count($sMenu, 'data-origin="region:stock-list"') === 3
+    && str_contains($sMenu, 'data-window-open="/backend/order/stock-document/add?kind=receipt&amp;article=W-1011"') && str_contains($sMenu, '</svg> Wareneingang …</a>')
+    && str_contains($sMenu, 'data-window-open="/backend/order/stock-document/add?kind=correction&amp;article=W-1011"') && str_contains($sMenu, '</svg> Korrektur …</a>') && str_contains($sMenu, 'href="/backend/order/stock-movement/list?f_number=W-1011"')
     && str_contains($sMenu, 'data-window-open="/backend/order/article/edit?id=31" data-origin="region:stock-list"') && !str_contains($sMenu, 'Inventur') && !str_contains($sMenu, 'Stichtag'));
 $sMove  = new \Z77\Module\Article\Stock\StockMovementRow(9, new \DateTimeImmutable('2026-12-18 14:05'), 41, 'W-1011', 'Petite Arvine 2023', 'Fl.', $sKind::SOURCE, 'order', '17', 'status:termin>geliefert', null, 'peter', -6000, -6000);
 $sBack  = new \Z77\Module\Article\Stock\StockMovementRow(10, new \DateTimeImmutable('2026-12-18 15:00'), 41, 'W-1011', 'Petite Arvine 2023', 'Fl.', $sKind::SOURCE, 'order', '17', 'lines', 'Falsch geliefert', 'peter', 2000, 0);
@@ -992,6 +998,85 @@ check('S12 without «führt Bestand» (and for a new article): the section with 
     && !str_contains($fNew, 'be-list__facts') && str_contains($fNew, 'id="article-cost_price"')
     && str_contains($sWinBad, 'aria-invalid="true">') && str_contains($sWinBad, 'nicht negativ') && str_contains($sWinBad, 'data-z77-field-error')
     && str_contains((string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/edit.help.tpl.php'), '<section data-help-field="cost_price">'));
+
+// ── M. manual movements: the window, the document, its counter document (offline, P7b stage 3) ─
+
+echo "M. Manual movements — the window «Lagerbewegung», the stock document, «Stornieren …» (offline, P7b stage 3)\n";
+$mForm     = static fn(string $kind, array $post) => (new \Z77\Module\Article\Ui\StockDocumentForm($kind))->fromPost($post);
+$mArticles = ['WG-1' => $wVariant, 'SD-64' => $qOther];
+$mService  = new \Z77\Module\Article\Entities\Product('test', new \DateTimeImmutable());
+$mService->describe('Beratung', 'UN', '3200', false, '');
+$mServiceV = new \Z77\Module\Article\Entities\Variant($mService);
+(new \ReflectionProperty(\Z77\Module\Article\Entities\AbstractVariant::class, 'id'))->setValue($mServiceV, 99);
+$mServiceV->identify('B-1', 'Std');
+$mLines = static fn(?\Z77\Module\Article\Stock\StockDocumentDraft $d): ?array => $d === null ? null : array_map(static fn($l) => [$l->variantId, $l->quantity], $d->lines);
+$mRows  = [['article' => 'WG-1', 'quantity' => "1'200,5"], ['article' => '', 'quantity' => ''], ['article' => 'SD-64', 'quantity' => '.75']];
+$mReceipt = $mForm('receipt', ['note' => ' LS 8812 ', 'rows' => $mRows])->toDraft($mArticles, 'peter');
+check('M1 the window\'s form: receipt and opening ADD, shrinkage and breakage SUBTRACT, typed without a sign; «\'», comma and «.75» read; an empty row is no line; note trimmed, the actor handed in',
+    $mLines($mReceipt) === [[41, 1200500], [8, 750]] && $mReceipt->note === 'LS 8812' && $mReceipt->actor === 'peter' && $mReceipt->kind === 'receipt'
+    && $mLines($mForm('opening', ['note' => 'x', 'rows' => $mRows])->toDraft($mArticles, 'p')) === [[41, 1200500], [8, 750]]
+    && $mLines($mForm('shrinkage', ['note' => 'x', 'rows' => $mRows])->toDraft($mArticles, 'p')) === [[41, -1200500], [8, -750]]
+    && $mLines($mForm('breakage', ['note' => 'x', 'rows' => $mRows])->toDraft($mArticles, 'p')) === [[41, -1200500], [8, -750]]);
+check('M2 the correction takes a sign («−1», «-1», «+3»); every other kind refuses the minus at the field',
+    $mLines($mForm('correction', ['note' => 'x', 'rows' => [['article' => 'WG-1', 'quantity' => '−1'], ['article' => 'WG-1', 'quantity' => '-1'], ['article' => 'WG-1', 'quantity' => '+3']]])->toDraft($mArticles, 'p')) === [[41, -1000], [41, -1000], [41, 3000]]
+    && array_filter(['receipt', 'opening', 'shrinkage', 'breakage'], static function (string $kind) use ($mForm, $mArticles): bool {
+        $form = $mForm($kind, ['note' => 'x', 'rows' => [['article' => 'WG-1', 'quantity' => '-1']]]);
+        return $form->toDraft($mArticles, 'p') !== null || $form->rowError(0, 'quantity') !== 'Menge ohne Minuszeichen eingeben.';
+    }) === []);
+$mBad = $mForm('receipt', ['note' => '', 'rows' => [['article' => 'W-1099', 'quantity' => '6'], ['article' => 'WG-1', 'quantity' => '0'], ['article' => 'B-1', 'quantity' => '1'], ['article' => '', 'quantity' => '1.2345'], ['article' => 'WG-1', 'quantity' => '']]]);
+check('M3 refusals stand AT THE FIELD (board 3d): the note, an unknown article, quantity 0, an article without «führt Bestand», no article, four decimals, no quantity; the error link names the first field',
+    $mBad->toDraft($mArticles + ['B-1' => $mServiceV], 'p') === null && $mBad->error('note') === 'Bitte angeben, woher die Ware kommt.' && $mBad->rowError(0, 'article') === 'Artikel W-1099 gibt es nicht.'
+    && $mBad->rowError(1, 'quantity') === 'Menge darf nicht 0 sein.' && $mBad->rowError(2, 'article') === 'Artikel B-1 führt keinen Bestand.' && $mBad->rowError(3, 'article') === 'Artikel fehlt.'
+    && str_starts_with($mBad->rowError(3, 'quantity'), 'Menge als Zahl') && $mBad->rowError(4, 'quantity') === 'Menge fehlt.'
+    && $mBad->invalidIds() === ['stock-note', 'stock-row-0-article', 'stock-row-1-quantity', 'stock-row-2-article', 'stock-row-3-article', 'stock-row-3-quantity', 'stock-row-4-quantity']);
+$mNone = $mForm('correction', ['note' => 'x', 'rows' => [['article' => '', 'quantity' => '']]]);
+$mOps  = $mForm('receipt', ['rows' => [['article' => 'a', 'quantity' => '1'], ['article' => 'b', 'quantity' => '2']]]);
+check('M4 no line at all is refused on the first row; «+ Artikel» and × work without the script; an unknown kind is no window; «Neu» = stock ± typed, empty without a number',
+    $mNone->toDraft($mArticles, 'p') === null && $mNone->rowError(0, 'article') === 'Mindestens einen Artikel erfassen.'
+    && $mOps->applyOp('remove:0') && $mOps->applyOp('add-article') && $mOps->rows() === [['article' => 'b', 'quantity' => '2'], ['article' => '', 'quantity' => '']] && !$mOps->applyOp('save')
+    && throws(static fn() => new \Z77\Module\Article\Ui\StockDocumentForm('stocktake'), \InvalidArgumentException::class)
+    && $mForm('shrinkage', [])->after(['quantity' => '0.750'], 14250) === '13.5' && $mForm('correction', [])->after(['quantity' => '−5'], 3000) === '−2' && $mForm('receipt', [])->after(['quantity' => 'x'], 3000) === '');
+$mWindow = static fn(\Z77\Module\Article\Ui\StockDocumentForm $form, array $more = []) => $tplRenderer->partial('Backend/StockDocumentController/edit', $more + [
+    'form' => $form, 'formKey' => '0123456789abcdef', 'articles' => $mArticles, 'onHand' => ['WG-1' => 48000, 'SD-64' => -2000], 'preset' => null, 'dirtyBase' => '',
+    'window' => true, 'origin' => 'region:stock-list', 'actionBase' => '/backend/order/stock-document', 'csrfToken' => 'tok']);
+$mHtml = $mWindow($mForm('receipt', ['note' => '<LS>', 'rows' => [['article' => 'WG-1', 'quantity' => '36'], ['article' => 'SD-64', 'quantity' => '1']]]));
+check('M5 the window (board 3a): title from the kind, «Buchen» green and first, no «Schliessen» and no field «Art»; Notiz; the rows with article + magnifier, name, unit, stock, quantity, «Neu» — shown values are <output>s, never sent; a negative «Neu» red; its own form key; escaped',
+    str_contains($mHtml, 'data-window="stock-document-receipt" data-window-title="Wareneingang erfassen" data-window-width="46rem"') && str_contains($mHtml, 'class="be-btn be-btn--confirm" name="op" value="save" data-dirty-submit="">Buchen</button>')
+    && !str_contains($mHtml, 'Schliessen') && !str_contains($mHtml, '<select') && str_contains($mHtml, 'name="note" value="&lt;LS&gt;"') && str_contains($mHtml, 'name="form_key" value="0123456789abcdef"')
+    && str_contains($mHtml, 'data-fill-url="/backend/order/stock-document/line"') && str_contains($mHtml, 'data-window-open="/backend/order/stock-document/article-pick?target=stock-row-0-article"')
+    && str_contains($mHtml, 'data-balance-base>48</output>') && str_contains($mHtml, '>84</output>') && preg_match('/be-list__cell--negative" data-balance-result[^>]*>−1<\/output>/', $mHtml) === 1
+    && substr_count($mHtml, '<output') === 12 && preg_match('/<output[^>]* name=/', $mHtml) === 0 && str_contains($mHtml, 'name="rows[__i__][article]"') && str_contains($mHtml, 'data-rows-enter="article"'));
+$mBadHtml = $mWindow($mBad);
+$mPreset  = $mWindow((new \Z77\Module\Article\Ui\StockDocumentForm('correction'))->startBlank('WG-1'), ['preset' => $wVariant]);
+$mPage    = $mWindow($mForm('receipt', []), ['window' => false]);
+check('M6 the refused window shows what was typed, each error in its place and «7 Fehler»; opened for one article (⋮) it carries that article as its record, the row filled; as a page no window attributes and a way back',
+    str_contains($mBadHtml, '>7 Fehler</label>') && str_contains($mBadHtml, '>Artikel W-1099 gibt es nicht.</small>') && str_contains($mBadHtml, 'value="W-1099"') && str_contains($mBadHtml, '>Bitte angeben, woher die Ware kommt.</small>')
+    && str_contains($mPreset, 'data-window="stock-document-correction" data-window-entity="stock-correction:41"') && str_contains($mPreset, 'name="rows[0][article]" value="WG-1"') && str_contains($mPreset, 'data-fill-key="name">Weinglas</output>')
+    && !str_contains($mPage, 'data-window=') && str_contains($mPage, 'href="/backend/order/stock-movement/list"'));
+$mAct = $tplRenderer->partial('Backend/StockDocumentController/act', ['definition' => $sMDef]);
+check('M7 the action cell of both stock lists: «+ Wareneingang», the menu with the five kinds in the board\'s order (no «Übernahmedifferenz», no «Inventur»), each a window back into the list\'s region',
+    preg_match_all('/class="be-shell-add__item"[^>]*data-window-open="[^"]*add\?kind=([a-z]+)"/', $mAct, $mKinds) === 5 && $mKinds[1] === ['receipt', 'correction', 'shrinkage', 'breakage', 'opening']
+    && substr_count($mAct, 'data-origin="region:stock-movement-list"') === 6 && str_contains($mAct, 'be-btn__label">Wareneingang</span>') && str_contains($mAct, '</svg> Anfangsbestand</a>') && !str_contains($mAct, 'Inventur') && !str_contains($mAct, 'differenz'));
+$mDocument = new \Z77\Module\Article\Stock\Entities\StockDocument('receipt', 'LS 8812', 'peter', new \DateTimeImmutable('2026-12-19 10:15'));
+(new \ReflectionProperty(\Z77\Module\Article\Stock\Entities\StockDocument::class, 'id'))->setValue($mDocument, 57);
+$mCounter  = new \Z77\Module\Article\Stock\Entities\StockDocument('correction', 'Storno Lagerbeleg 57: retour', 'peter', new \DateTimeImmutable('2026-12-19 11:00'), $mDocument);
+(new \ReflectionProperty(\Z77\Module\Article\Stock\Entities\StockDocument::class, 'id'))->setValue($mCounter, 58);
+$mMovement = new \Z77\Module\Article\Stock\Entities\StockMovement($wVariant, 'main', 24000, 0, 'receipt', 'stock-document', '57', '1', 'record', 'LS 8812', 'peter', new \DateTimeImmutable(), new \DateTimeImmutable());
+$mView     = static fn(?object $reversal) => $tplRenderer->partial('Backend/StockDocumentController/view', ['document' => $mDocument, 'movements' => [$mMovement], 'reversal' => $reversal, 'window' => true, 'origin' => 'region:stock-movement-list', 'actionBase' => '/backend/order/stock-document']);
+$mAsk      = $tplRenderer->partial('Backend/StockDocumentController/reverse', ['document' => $mDocument, 'lines' => 3, 'reason' => '', 'error' => 'Bitte einen Grund angeben.', 'maxLength' => 231, 'entityCsrf' => 'ec', 'window' => true, 'origin' => 'region:stock-movement-list', 'actionBase' => '/backend/order/stock-document', 'csrfToken' => 'tok']);
+check('M8 the document (board 3e): «Lagerbeleg 57 — Wareneingang», read only (no field), note, booked when · by whom, signed lines, «Stornieren …» in the same window; with a counter document it names it and offers no button',
+    str_contains($mView(null), 'data-window-entity="stock-document:57" data-window-title="Lagerbeleg 57 — Wareneingang"') && !str_contains($mView(null), '<input') && str_contains($mView(null), '</span> LS 8812</div>')
+    && str_contains($mView(null), '</span> 19.12.2026 10:15 · peter</div>') && str_contains($mView(null), '>+24</span>') && str_contains($mView(null), 'href="/backend/order/stock-document/reverse?id=57" data-window-link>Stornieren …</a>')
+    && !str_contains($mView($mCounter), 'Stornieren …') && str_contains($mView($mCounter), 'Storniert:</span> mit Lagerbeleg 58'));
+check('M9 the question (board 3f): what is booked, «Grund» with its error, «Stornieren» red, no «Abbrechen» (it has a field — the × closes)',
+    str_contains($mAsk, 'Bucht den Gegenbeleg: alle 3 Zeilen mit umgekehrter Menge. Lässt sich nicht rückgängig machen.') && str_contains($mAsk, 'be-btn--danger">Stornieren</button>') && str_contains($mAsk, '>Bitte einen Grund angeben.</small>')
+    && !str_contains($mAsk, 'Abbrechen') && str_contains($mAsk, 'name="entity_csrf" value="ec"'));
+$mDocCode = array_keys(array_filter($nAll, static fn(string $c) => preg_match('/new\s+StockDocument\s*\(/', $c) === 1));
+$mClass   = new \ReflectionClass(\Z77\Module\Article\Stock\Entities\StockDocument::class);
+check('M10 a StockDocument is created ONLY in StockBook, has no setter (never updated, §2 P7), and is announced; the picker asks for articles that keep stock only when its source wants that',
+    $mDocCode === [$root . '/packages/module-article/src/Stock/StockBook.php'] && array_filter($mClass->getMethods(\ReflectionMethod::IS_PUBLIC), static fn($m) => str_starts_with($m->getName(), 'set')) === []
+    && in_array($mClass->getName(), (require $root . '/packages/module-article/src/App/Config/articleConfig.inc.php')['doctrineEntities'], true)
+    && !ArticlePicker::search('', null, $tree)->stockOnly && ArticlePicker::search('', null, $tree, true)->stockOnly);
 
 // ── T. the product-group tree searches like a list (offline, owner 2026-12-09) ─
 
@@ -1164,9 +1249,10 @@ $run = static function (array $input): array {
 };
 
 $config = \Z77\Core\DI::getModuleManager()->getModuleConfig('article');
-check('B1 the module config announces ProductGroup, Product, Variant, Price and the journal StockMovement (P7b stage 1) — and nothing else', $config?->get('doctrineEntities') === [
+check('B1 the module config announces ProductGroup, Product, Variant, Price, the journal StockMovement (P7b stage 1) and the manual StockDocument (stage 3) — and nothing else', $config?->get('doctrineEntities') === [
     ProductGroup::class, \Z77\Module\Article\Entities\Product::class, \Z77\Module\Article\Entities\Variant::class, \Z77\Module\Article\Entities\Price::class,
     \Z77\Module\Article\Stock\Entities\StockMovement::class,
+    \Z77\Module\Article\Stock\Entities\StockDocument::class,
 ]);
 [$code, $out] = $run(['command' => 'migrate']);
 check('B2 migrate exits 0' . ($code !== 0 ? " — got {$code}: " . trim($out) : ''), $code === 0);

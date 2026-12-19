@@ -6,7 +6,9 @@ against the recommendation); the answers are recorded in the
 and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the journal ledger —
 §12 «Settled while building»); **stage 2 built 2026-12-18** (figures, cost price, Lager › Bestand /
 Bewegungen, the article list and window, the measurement — branch `stock-stage-2`, not merged; its
-readings in §12 «Settled while building», for the owner's look); stages 3–7 not built. Triage
+readings in §12 «Settled while building», for the owner's look); **stage 3 built 2026-12-19**
+(manual movements, the window «Lagerbewegung», the help texts — branch `stock-3`); stages 4–7 not
+built. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -611,6 +613,35 @@ owner confirms or corrects them at his look (none changes what is booked):
 12. **K40** (stage 1's «no stock code reads «führt Bestand»») is narrowed to the write path: the
     repository's two screen queries filter by the flag (what is SHOWN, Q3); `heldBy()`, `sumsOf()`
     and `onHandAt()` still never read it.
+
+**Stage 3 (2026-12-19)** — `stock_document` (migration `Version20261219110000`, schema only),
+`Stock\Entities\StockDocument`, `StockDocumentRepository`, `StockBook` (`record()`, `reverse()`),
+`StockDocumentDraft` / `StockDocumentLine`, `MovementWriter::forDocument()`; the window
+«Lagerbewegung» and the document view (`Ui\StockDocumentControllerTrait`, `StockDocumentForm`),
+mounted under `/backend/order/stock-document`; «+ Wareneingang» | ▾ on Bestand and Bewegungen,
+«Wareneingang …» / «Korrektur …» in Bestand's ⋮; the help texts of §8. Harness
+`tests/module-article.php` M1–M10, `tests/module-article-stock.php` U1–U15. Readings — none changes
+an owner answer:
+
+1. **B3 is drawn** (board «Lager · 3», 3a–3f) and built after it, with 3e / 3f: the document opens
+   from the lock in Bewegungen and «Stornieren …» books the counter document.
+2. **One column more than §4.1: `reverses_id`** (unique). Without it a document could be reversed
+   twice, and the view could not name its counter document. A counter document is a Korrektur and
+   can itself be reversed.
+3. **Signs**: only the Korrektur takes a minus sign in the window; Schwund and Bruch are typed
+   without one and deducted. The service lets an opening balance be negative (an import's
+   Übernahmedifferenz, §11).
+4. **What the window takes**: articles with «Führt Bestand» only — a booking on another article
+   would show nowhere. An inactive one by its typed number, not in the picker. The service does not
+   read the flag (Q3).
+5. **The same article in two rows** is allowed; «Neu» is computed per row, each from the balance at
+   the time the row was opened.
+6. **An article never moved** shows Bestand «0», where the board drew «–»: zero is what the journal
+   holds. The unit column is wider than drawn (4.4rem), the window 46rem wide for every kind.
+7. **A double submit** books once (a one-time form key in the session); the second says so.
+8. **The live «Neu»** is a small block «balance» in the kernel's `core.js` — display only.
+9. **Before the go-live step** (stage 4) nothing blocks the window; which kinds the missing step
+   should lock is put to the owner (`article.md` `## pending`).
 
 ---
 

@@ -8,7 +8,8 @@ namespace Z77\Module\Article\Repositories;
  * the product groups (a group WITH its sub-groups — the ids come from `ProductGroupTree::subtreeIds()`).
  * The article PICKER (`Ui\ArticlePicker`, 2026-10-19) asks with ONE search text instead — every
  * word a part of the number, the name or the description — and only what a new line may name
- * (`activeOnly`: active product, active default variant).
+ * (`activeOnly`: active product, active default variant); the stock window asks only for articles
+ * that keep stock (`stockOnly`, 2026-12-19).
  * Every value is bound; the sort key selects from a fixed map ({@see ProductRepository::search()}),
  * never from input. Built by the screen's listing (`Ui\ArticleListing`, listing.md), plain data.
  */
@@ -27,6 +28,7 @@ final class ArticleSearch
         public readonly ?array $groupIds = null,
         public readonly ?string $text = null,      // every word: part of the number, the name or the description
         public readonly bool $activeOnly = false,  // only active products with an active default variant
+        public readonly bool $stockOnly = false,   // only articles with «führt Bestand»
     ) {
         if (!in_array($sort, self::SORTS, true)) {
             throw new \InvalidArgumentException("Unknown article sort '{$sort}'");
