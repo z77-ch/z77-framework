@@ -89,6 +89,39 @@ SOURCE=/packages/module-backend/src/Ui/Config/Order/stockControllerConfig.inc.ph
 SOURCE=/packages/module-backend/src/Ui/Controllers/Order/StockMovementController.php
 SOURCE=/packages/module-backend/src/Ui/Config/Order/stockMovementControllerConfig.inc.php
 SOURCE=/packages/module-order/src/Stock/OrderStockSourceLink.php
+SOURCE=/packages/module-article/src/Stock/Entities/Stocktake.php
+SOURCE=/packages/module-article/src/Stock/Entities/StocktakeLine.php
+SOURCE=/packages/module-article/src/Stock/Repositories/StocktakeRepository.php
+SOURCE=/packages/module-article/src/Stock/Repositories/StocktakeSearch.php
+SOURCE=/packages/module-article/src/Stock/StocktakeService.php
+SOURCE=/packages/module-article/src/Stock/StocktakeReader.php
+SOURCE=/packages/module-article/src/Stock/StocktakeSheet.php
+SOURCE=/packages/module-article/src/Stock/StocktakeRow.php
+SOURCE=/packages/module-article/src/Stock/StocktakeListRow.php
+SOURCE=/packages/module-article/src/Stock/StocktakeOpenWork.php
+SOURCE=/packages/module-article/src/Stock/StocktakeException.php
+SOURCE=/packages/module-article/src/Stock/StocktakeConflictException.php
+SOURCE=/packages/module-article/src/Stock/StocktakeRefusedException.php
+SOURCE=/packages/module-article/src/Stock/InvalidStocktakeException.php
+SOURCE=/packages/module-article/src/Pdf/StocktakePdf.php
+SOURCE=/packages/module-article/src/Ui/StocktakeListing.php
+SOURCE=/packages/module-article/src/Ui/StocktakeControllerTrait.php
+SOURCE=/packages/module-article/res/migrations/Version20261219130000.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/act.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/toolbar.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/listAction.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/_row.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/add.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/_orders.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/edit.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/confirmClose.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/confirmDiscard.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/list.help.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/add.help.tpl.php
+SOURCE=/packages/module-article/res/view/templates/Backend/StocktakeController/edit.help.tpl.php
+SOURCE=/packages/module-backend/src/Ui/Controllers/Order/StocktakeController.php
+SOURCE=/packages/module-backend/src/Ui/Config/Order/stocktakeControllerConfig.inc.php
+SOURCE=/packages/module-order/src/Stock/ReservingOrdersCheck.php
 SOURCE=/packages/module-article/src/Ui/ArticleControllerTrait.php
 SOURCE=/packages/module-article/src/Ui/ArticleLayout.php
 SOURCE=/packages/module-article/src/ProjectHealth/ArticleCheck.php
@@ -223,12 +256,25 @@ Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §4.2–§4.4, �
 - **Navigation**: the group «Lager» (`lager`, sort 6 under debtor's `auftraege` — after Mahnungen) with «Bestand» and «Bewegungen» (seed `module-article.json`; without debtor the entries wait, ADR-050).
 - **Measurement** (plan §4.3, harness `module-article-stock` V, 2026-12-18 on the development machine — MariaDB local): 500 016 journal rows over 2 002 stock articles. Best of three: Bestand page 1 by number + count 12 ms · sorted by stock + count 146 ms · filter «negativ» + count 272 ms · last page 12 ms · the dated list (on hand of every article at a day) 85 ms · the figures of 50 articles (the article list) 9 ms · Bewegungen page 1 newest + count 607 ms · one article 1 ms · one day 427 ms. **Limit: 1 000 ms per list query** — all within; the journal-only model holds (Q1, no balance row). The slowest is Bewegungen unfiltered (a sort of the whole journal by `effective_at`): the first candidate for an index on `effective_at` when a journal grows past about 800 000 rows.
 
+## stocktake (P7b stage 5, built 2026-12-19)
+
+Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §6.3 and §8 (board «Lager · 3», answers 6–8); its «Settled while building» stage 5 lists every reading.
+
+- **Steps** (`Stock\StocktakeService`, the one write path): `open(countTime, groupId)` → `enter(id, version, [variant id → typed text])`, as often as needed → `book()` or `discard()`. At most ONE is open (unique `stocktake.open_mark`). Each step locks the stocktake's own row, checks the version the window was rendered from and refuses a settled one — nothing is ever reopened. The screen says «abschliessen», never «buchen»; nothing reaches the books.
+- **Expected quantity («Soll»)** = Σ `quantity_delta` with `effective_at` ≤ the count time, over all places. The count time may lie in the past; what moved after it does not matter. Closing writes one movement per COUNTED article that differs — kind and source type `stocktake`, `effective_at` = the count time. An article not counted gets no movement.
+- **The list** (`StocktakeReader::sheet()`): while open live — active articles that keep stock in the scope (all, or one group with its sub-groups), an inactive one only while it had stock at the count time, everything counted already. Settled = the frozen `stocktake_line` rows alone: quantity, expected quantity, cost price, number, name and unit of that day, for uncounted articles too (value = expected × cost price, marked «nicht gezählt»).
+- **A correction** is a new stocktake with the SAME count time and at least the same scope: the first one's differences are part of its expected quantity, the first shows «ersetzt durch Inventur n» (`replaced_by_id`, always the newest). An article counted in a LATER stocktake takes no difference at an earlier count time.
+- **Screen** (Lager › Inventur, `/backend/order/stocktake/list`, host `Order/StocktakeController`): tabs «Offen» · «Abgeschlossen», «+ Inventur» in the action cell; the window «Inventur eröffnen» lists the orders in Termin that hold goods of the scope — a warning, scope `stocktake` of the open-work registry (`StocktakeOpenWork`; module-order answers with `ReservingOrdersCheck`); the count window, 100 articles a page; the questions for closing and discarding. Prints (`Pdf\StocktakePdf`): «Zählliste» without the expected quantity, «Inventurliste (bewertet)».
+- **Size** (harness `module-article-stock` I21, 2026-12-19, 2 000 articles over 500 000 journal rows): the list 252 ms, saving a page 273 ms, closing 606 ms, the count list 40 ms. One form with 2 000 fields would lose the half — PHP's `max_input_vars` (default 1000) drops the rest without an error; hence the pages.
+
 ## rules
 
 - When a source changes what a document holds in stock terms (status change, line add / edit / delete) → MUST call `StockLedger::bringTo()` ONCE per write with the COMPLETE target state of the document, inside its own unit of work; MUST NOT send a delta, a status, or call it from a controller, repository or template
 - When a module needs the stock ledger → MUST take `StockLedgers::default($em, $actor)` unless a ledger was injected; MUST NOT instantiate `JournalStockLedger` or `PendingStockLedger` directly in production code (`PendingStockLedger` is a harness double)
 - When a stock movement is written → MUST go through `Stock\MovementWriter` (called by the journal ledger, later by the manual movements and the stocktake); MUST NOT create or persist a `StockMovement` anywhere else, MUST NOT update or delete a movement (a wrong one is answered by another), and MUST NOT write `stock_movement` by SQL (harness N1)
 - When a screen shows a stock figure → MUST read it through `StockFigures` (or the list queries of `StockMovementRepository`) and write it with `QuantityFormat`; MUST NOT sum `stock_movement` in a controller or template
+- When a stocktake is written or its list is shown → MUST go through `StocktakeService` and `StocktakeReader`; MUST NOT reopen a settled one, change a frozen line or read the article master for a closed list
+- When a form posts one field per row of a list that can grow → MUST page it well below `max_input_vars` (1000 by default, the rest is dropped without an error) and save only the rows it names; MUST NOT treat a missing row as emptied
 - When a stock screen shows a source movement's document → MUST ask the source's `StockSourceLink` (registry `stockSourceLinks`); MUST NOT name the source's module or parse its references in module-article
 - When code needs a stock figure → MUST sum the journal (`quantity_delta`, `reserved_delta`) over all places; MUST NOT keep a balance or a counter column, and MUST NOT read «führt Bestand» to decide what is BOOKED (only what is shown and counted — ADR-043 addendum 2026-12-18 point 3)
 - When writing an article → MUST go through `ArticleService` with an `ArticleDraft` and a named actor; MUST NOT persist `Product`, `Variant` or `Price` anywhere else, and MUST NOT call `describe()` / `identify()` / `replace()` / `placeIn()` on a managed entity outside the service
@@ -258,6 +304,7 @@ Plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §4.2–§4.4, �
 - **Owner's look — the searchable group fields** (ARTICLE-GROUP-FIELD-001, built 2026-12-18): Stammdaten › Auftragswesen › Artikel → «+ Artikel» / a row's window: «Warengruppe» opens the tree, typing finds a group with its path, a choice shows «A › … › Z»; no «– wählen –» row and no «×»; saving without a group shows the error on the field and «1 Fehler» jumps to it. Warengruppen → «Bearbeiten»: «Übergeordnete Gruppe» without the group itself and its sub-groups, «×» = the top level. The look is the «Verweis» field's (no new look).
 - **Tests owed, then the owner's look — Warengruppen search like a list, built 2026-12-09** (owner 2026-12-09, backend-screen.md §4 «It searches like a list»; `## product-group tree`): written, NOT run — `php tests/module-article.php` (new offline section T, T1–T5: the definition, the filter and search sets, the screen while searching and at rest, a row, the trait / toolbar / help). Owner's look: Stammdaten › Auftragswesen › Warengruppen — the toolbar «Status: Aktive ▾», an inactive group gone under «Aktive», muted and struck through under «Alle»; a click on a name opens «Name suchen», the hit with its path; a switch or a save in the window keeps the filter and the search; the levels indented. Owner decisions 2026-12-09: every group always open (no chevron / «Alle öffnen»), the indent by depth and the new filter «Aktive ▾» stay as built; the ⋮ became the row's context menu «Bearbeiten · Untergruppe anlegen», the trailing «+ Untergruppe» went (T4 / T4b, and `php tests/form-actions.php` — the menu lint now lists the product groups). Owner's look: the ⋮ opens a menu with the two items, each opens the window; no icon at the row's end.
 - **To build — the article picker after the picker rule** (owner 2026-12-08, backend-screen.md §4 «A picker»; the customer picker is the reference, debtor.md): the leading cell gets ONE icon «Übernehmen» and the NAME becomes the second trigger of the same choice — instead of today's whole-row submit (the number is the submit button, every other cell its `<label>`). The other cells become labels of their column search. **Named exception:** the picker keeps its ONE search field (quick keyboard entry: typing, ↑/↓, Enter stay). Harness `module-article` Q and `module-order` F13 / M28, `core-js` K (the «pick list») follow.
+- **Owner's look — P7b stage 5, the stocktake (built 2026-12-19)**: Auftragswesen › Lager › Inventur — «+ Inventur», count, «Drucken ▾», «Inventur abschliessen …», the tab «Abgeschlossen». To decide: plan §12 stage 5 point 4 (an article counted later takes no earlier difference — refuse as built, or a counter movement at the later count time) and point 3 (a correction starts empty). Owed runs: `pdf`, `persistence-doctrine-tx`, `entity-announcement`, `schema-reserved-words`.
 - **P7b stages 2–7** ([`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) §12) — stage 1 (the journal ledger) built 2026-12-18 (`## stock journal`). Stage 2 (figures, cost price, Bestand / Bewegungen, the measurement) built 2026-12-18 (`## stock figures and screens`). Next: 3 manual movements (`stock_document`, `StockBook::record()`, the help texts «Lager: noch nicht verfügbar — folgt» replaced); 4 go-live (`stockSources`, `OrderService::resyncStock()`, «Lager in Betrieb nehmen»); 5 stocktake; 6 the order window's «verfügbar» hint and the dated list; 7 close. Until stage 3 module-order's help still says «Lager: noch nicht verfügbar — folgt» although the journal books (the article help was rewritten with stage 2); module-order's `OrderStatusController/edit.help` still says the article decides whether a line moves stock — stage 3 rewrites both.
 - **Owner's look — the reason flow is live (stage 1)**: an order in Termin → «Lieferschein …» (no question); then «Status ändern …» back to Termin, or a quantity lowered in Geliefert and «Speichern», or «Abgelegt» from Geliefert → the window asks «Grund der Rückbuchung»; with a reason it saves, the reason in «Verlauf». A return line (negative quantity) delivered asks nothing. Nothing else is visible (no stock figure). An order that stood in Termin / Geliefert BEFORE the update asks nothing when moved back — the journal holds nothing for it until stage 4 (`## stock journal`, last bullet).
 - **P7b decisions 2026-12-18 (owner) — this topic follows at build** ([ADR-043 addendum 2026-12-18](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner), plan [`p7b-stock-plan.md`](../03-development/p7b-stock-plan.md) `[APPROVED]`): (1) ~~«a non-stock variant counts as target zero»~~ — done at stage 1: the journal records EVERY article line, «führt Bestand» decides only what is shown and counted («stock seam» above rewritten); (2) a **cost price** («Einstandswert») on the VARIANT — `article_variant.cost_price`, money, nullable, one field in the article window (point 12, plan §4.4, stage 2); (3) the stocktake list is valued — quantity × cost price, the total; it blocks, corrects and posts nothing (point 12, stage 5).

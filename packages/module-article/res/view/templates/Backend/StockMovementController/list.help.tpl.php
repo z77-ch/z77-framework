@@ -13,5 +13,5 @@
     <li><strong>Von</strong> ist, wer die Änderung gemacht hat.</li>
 </ul>
 <p><strong>Suchen:</strong> Artikel und Zeitraum sucht man in der Spalte — ein Klick auf eine Zelle von <strong>Art.-Nr.</strong>, <strong>Bezeichnung</strong> (ein Teil) oder <strong>Zeitpunkt</strong> (ein Tag «15.12.2026», ein Monat «12.2026» oder ein Jahr «2026») öffnet ihre Suche. Aus Lager › Bestand führt <strong>⋮ › Bewegungen</strong> hierher, gesucht nach der Artikelnummer.</p>
-<p><strong>Filter</strong> in der Werkzeugzeile: <strong>Art</strong> (Auftrag; Wareneingang, Korrektur, Schwund, Bruch, Anfangsbestand und Inventur folgen) und <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen).</p>
+<p><strong>Filter</strong> in der Werkzeugzeile: <strong>Art</strong> (Auftrag, Inventur; Wareneingang, Korrektur, Schwund, Bruch und Anfangsbestand folgen) und <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen).</p>
 <p><strong>Spalten</strong> links im Kopf der Liste: Zeitpunkt, Art.-Nr. und Bezeichnung bleiben immer, die anderen lassen sich ausblenden.</p>

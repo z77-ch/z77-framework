@@ -86,7 +86,7 @@ Kunden erfassen») feed the backend assistant (ADR-055).
   stock journal (Termin reserves, Geliefert / Abgeschlossen consume) and bringing consumed stock
   back asks for a «Grund der Rückbuchung». Not built yet: stock figures on any screen, the go-live
   step «Lager in Betrieb nehmen» for orders that stood in Termin / Geliefert before the update, the
-  stocktake warning, the «verfügbar» hint. The help says «Lager: noch nicht verfügbar — folgt».
+  «verfügbar» hint. The help says «Lager: noch nicht verfügbar — folgt».
 - **The quote is not archived** (owner decision 2026-11-13): its PDF is always rendered from the
   order as it stands. To keep what was offered, a second order with the quote's content is
   captured by hand and parked in a status of phase «Abgelegt»; there is no copy action.

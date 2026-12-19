@@ -11,6 +11,7 @@ use Z77\Core\DI,
     Z77\Module\Article\Stock\StockMovementRow,
     Z77\Module\Article\Stock\StockSourceLink,
     Z77\Module\Article\Stock\StockSourceLinks,
+    Z77\Module\Article\Stock\StocktakeService,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition
 ;
@@ -114,8 +115,14 @@ trait StockMovementControllerTrait
 
         $words = [];
         foreach ($rows as $row) {
+            if ($row->kind === StocktakeService::SOURCE) {
+                // A stocktake (stage 5): the lock opens its list; `effective_at` is its count time.
+                $words[$row->id] = ['kind' => StockKind::label($row->kind), 'document' => 'Inventur ' . $row->sourceRef,
+                    'href' => StockLayout::STOCKTAKE_BASE . '/edit?id=' . (int) $row->sourceRef, 'step' => 'Zählung ' . $row->effectiveAt->format('d.m.Y H:i')];
+                continue;
+            }
             if ($row->kind !== StockKind::SOURCE) {
-                // A manual movement (stage 3) or a stocktake (stage 5): its document is the stock's own.
+                // A manual movement (stage 3): its document is the stock's own.
                 $words[$row->id] = ['kind' => StockKind::label($row->kind), 'document' => '', 'href' => null, 'step' => ''];
                 continue;
             }

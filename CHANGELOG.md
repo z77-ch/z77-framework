@@ -59,6 +59,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
   column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
   `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
+- **module-article — the stocktake, Lager › Inventur (P7b stage 5).** «+ Inventur» opens one for a count time (also in the past) over
+  all stock articles or one product group with its sub-groups; orders still in Termin that hold such goods are listed as a warning. The
+  count window shows Soll, Gezählt, Differenz and value, 100 articles a page; «Drucken ▾» gives the count list (without Soll) and the
+  valued list as PDF. «Inventur abschliessen» corrects the stock by the differences at the count time and freezes the list; a correction
+  is a new stocktake with the same count time, the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
+  **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219130000`, two new tables, expand-only); the menu entry comes from the
+  navigation seed. A project that overrides `orderConfig.inc.php` must add `'stocktake'` to `openWorkChecks`, one that overrides
+  `articleConfig.inc.php` the two entities.
 
 ### Changed
 
@@ -74,6 +82,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   as before can be chosen (active ones, the group an article already has, never a group's own sub-groups as its parent), and the server
   checks them as before; «Warengruppe» offers no empty choice any more (it was refused anyway). The kernel's form-field picker takes a
   «none» value of its own, a required mode, the form's label and its error.
+
+### Fixed
+
+- **kernel/shared — PDF tables: a ruled row at the very bottom of a page no longer splits over two pages.** A total whose line just did
+  not fit printed its first cell on one page and the rest on the next.
 
 ## [2.9.0] — 2026-12-18
 

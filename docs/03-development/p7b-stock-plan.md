@@ -6,7 +6,8 @@ against the recommendation); the answers are recorded in the
 and worked into this plan; §14 is worked off. **Stage 1 built 2026-12-18** (the journal ledger —
 §12 «Settled while building»); **stage 2 built 2026-12-18** (figures, cost price, Lager › Bestand /
 Bewegungen, the article list and window, the measurement — branch `stock-stage-2`, not merged; its
-readings in §12 «Settled while building», for the owner's look); stages 3–7 not built. Triage
+readings in §12 «Settled while building», for the owner's look); **stage 5 built 2026-12-19** (the
+stocktake — branch `stock-5`, not merged; §12); stages 3, 4, 6 and 7 not built on this branch. Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -611,6 +612,57 @@ owner confirms or corrects them at his look (none changes what is booked):
 12. **K40** (stage 1's «no stock code reads «führt Bestand»») is narrowed to the write path: the
     repository's two screen queries filter by the flag (what is SHOWN, Q3); `heldBy()`, `sumsOf()`
     and `onHandAt()` still never read it.
+
+**Stage 5 (2026-12-19)** — `stocktake` / `stocktake_line` (migration `Version20261219130000`, schema
+only), `Stock\Entities\Stocktake` / `StocktakeLine`, `StocktakeRepository`, `StocktakeReader` (the
+list: live while open, frozen afterwards), `StocktakeService` (`open()`, `enter()`, `book()`,
+`discard()`), `MovementWriter::forStocktake()`, the screen Lager › Inventur
+(`Ui\StocktakeControllerTrait`, `StocktakeListing`, mounted under `/backend/order/stocktake`), both
+prints (`Pdf\StocktakePdf`), the warning: scope `stocktake` (`StocktakeOpenWork`) answered by
+module-order's `ReservingOrdersCheck` over `SalesOrderRepository::reservingVariants()`. Harness
+`tests/module-article-stock.php` O4 / I1–I26, `tests/module-article.php` I1–I11 (N3, K40, B1, B3, S10
+extended), `tests/module-order.php` C3 / M73, `tests/navigation-seeds.php`. Decided at build:
+
+1. **The table.** `stocktake_line.note` is left out (no field on the board). The line also stores
+   number, name and unit of the article, the stocktake the name of its scope: a closed list is read
+   from its own rows ALONE, so a renamed, renumbered, regrouped or deactivated article changes
+   nothing on it. `open_mark` (unique, NULL once settled) keeps «at most one open» in the database;
+   `replaced_by_id` is stored when the correction is closed. A settled list references its articles:
+   they can be deactivated, no longer deleted.
+2. **Which articles are listed while open**: the active ones that keep stock, an INACTIVE one only
+   while it had stock at the count time, and whatever was counted already — read live, so an article
+   created or starting to keep stock between opening and closing is on the list (expected quantity
+   0). Rows are stored for counted articles only until closing writes one for every article.
+   Discarding freezes the list as well; nothing is booked, the list screen shows no value.
+3. **A second stocktake with the same count time** finds the differences of the first inside its
+   expected quantity (their `effective_at` IS that time) and books only what is new. It must cover at
+   least what the first covered (refused on «Umfang»), so a list is valid or replaced as a whole;
+   the older one always points to the NEWEST correction. The correction starts empty: what is not
+   typed again stands there as «nicht gezählt».
+4. **An article a LATER stocktake already counted** takes no difference at an earlier count time
+   (refused per article at saving and closing): the later count set its stock, a second difference
+   before it would move today's stock away from what was counted. The same quantity is accepted. To
+   confirm by the owner; the alternative is a counter movement at the later count time.
+5. **The count time may be ahead** (planned, printed, counted) — closing is refused until it is over.
+   Closing with nothing counted is allowed: it yields the valued list.
+6. **2 000 articles** (harness I21 over the 500 000 rows of V): one form with all of them would lose
+   the half — PHP's `max_input_vars` (default 1000) drops the rest without an error. The count window
+   shows 100 articles a page, saves the page it shows and leaves all others alone; search, pager,
+   prints, closing and discarding wait while typed quantities are not saved. Measured: the list
+   252 ms, saving a page 273 ms, closing 606 ms, the count list as PDF 40 ms (53 pages).
+7. **Screen against board**: «abgeschlossen» / «ersetzt durch Inventur n» instead of «gebucht»; in
+   the opening window the count time stands left and the scope right (the scope reloads the orders
+   below it, typing the time is not interrupted); the scope is the shared group field, its entry for
+   all reads «Alle Warengruppen» (owner 2026-12-19 — one wording on every filter); the closed list
+   marks «nicht gezählt» in the column «Gezählt» and offers the valued print only.
+8. **`Finding` carries facts** (an optional array beside the sentence) so the warning can be a table.
+9. **`pdf/table`** counts the room of a row's rule before it decides on the page break: a ruled row
+   at the very bottom split over two pages (the count list has a rule on every row).
+10. **Known limits**: an order delivered before the count time but moved to Geliefert afterwards is
+    deducted by both the count and the order — the help says to move it first, or to count the goods;
+    a correction by hand after the count time that repairs the same mistake doubles it. The live
+    scope follows the group tree; a stocktake whose group was deleted is replaced by one over
+    everything only.
 
 ---
 

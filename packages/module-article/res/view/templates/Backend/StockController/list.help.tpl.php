@@ -12,7 +12,7 @@
     <li><strong>Reserviert</strong> ist die Menge der Aufträge im Status «Termin» (bestätigt, noch nicht geliefert). Eine leere Zelle heisst 0. Eine Rücknahme reserviert nichts.</li>
     <li><strong>Verfügbar</strong> ist Bestand minus Reserviert. Die Zahl gilt für den Moment, in dem die Liste geladen wurde — nichts wird wegen des Bestands verweigert.</li>
 </ul>
-<p><strong>Was noch folgt:</strong> Wareneingang, Korrektur und Inventur. Bis dahin zählt der Bestand nur die Aufträge. Aufträge, die schon vor der Lagerbuchhaltung im Status «Termin» oder «Geliefert» standen, zählen erst nach ihrer nächsten Änderung.</p>
+<p><strong>Was noch folgt:</strong> Wareneingang und Korrektur. Bis dahin zählt der Bestand die Aufträge und die Differenzen abgeschlossener Inventuren. Aufträge, die schon vor der Lagerbuchhaltung im Status «Termin» oder «Geliefert» standen, zählen erst nach ihrer nächsten Änderung.</p>
 <p><strong>Filter</strong> in der Werkzeugzeile: <strong>Warengruppe</strong> (eine Gruppe samt Untergruppen), <strong>Bestand</strong> (Alle oder nur negative) und <strong>Status</strong> (Aktive, Alle, Inaktive — beginnt auf «Aktive»; unter «Alle» steht ein inaktiver Artikel grau und durchgestrichen).</p>
 <p><strong>⋮</strong> am Zeilenanfang: <strong>Bewegungen</strong> öffnet Lager › Bewegungen, gesucht nach dieser Artikelnummer; <strong>Artikel öffnen</strong> öffnet den Artikel.</p>
 <p><strong>Suchen und sortieren:</strong> Nr. und Bezeichnung suchen einen Teil; ein Klick auf eine Zelle öffnet die Suche ihrer Spalte. Nr., Bezeichnung, Bestand, Reserviert und Verfügbar sortieren.</p>

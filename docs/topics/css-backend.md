@@ -282,6 +282,7 @@ default first), the panel anchors right inside the viewport.
 | Aufträge › Zahlungseingänge | «↑ camt.054 Upload» — the kernel `partials/upload` in its `cell` shape (a `<label>` with the text glyph «↑», not a `.be-icon`); the whole work area is the drop target (fetch.md UPLOAD-001) | create (built) |
 | Aufträge › Mahnungen | — (the toolbar carries the tabs «Fällig» · «Gemahnt» · «Erledigt» and the tab's tools — «Stichtag» or the filters; «Mahnlauf starten» the selection bar of «Fällig», «Per E-Mail senden …» of «Gemahnt»; built 2026-12-09, `debtor.md`) | n/a |
 | Aufträge › Lager › Bestand | EMPTY in P7b stage 2 (built 2026-12-18, `article.md`) — the plan's «+ Wareneingang» comes with the manual movements (stage 3); the toolbar carries the Warengruppe, «Bestand» (Alle / negativ) and «Status» | create (stage 3) |
+| Aufträge › Lager › Inventur | + Inventur (built 2026-12-19, `article.md`); the toolbar carries the view tabs «Offen» · «Abgeschlossen» | create |
 | Aufträge › Lager › Bewegungen | EMPTY in P7b stage 2 — the same as Bestand (board answer 4), «+ Wareneingang» with stage 3; the toolbar carries «Art» and the Warengruppe (built 2026-12-18, `article.md`) | create (stage 3) |
 | Kontakte › Kontakte | «+ Kontakt» | create (built) |
 | Newsletter › Newsletter | «+ Wie letzter Newsletter \| ▾» (split: Leer, Aus Vorlage …, Aus Newsletter …; built 2026-12-05, ADR-062 stage 5) | create (built) |

@@ -41,8 +41,11 @@ return [
     // financial's year close asks every module «anything open?» (open-work registry of
     // persistence-doctrine, scope `period-close`): an order dated in the year that sits in a
     // bookable phase (Termin, Geliefert — `OrderPhase::isBookable()`) is a WARNING (plan §13 step 10) — not invoiced.
+    // Scope `stocktake` (module-article, P7b stage 5): an order in Termin that reserves a counted
+    // article is a WARNING in Lager › Inventur.
     'openWorkChecks' => [
         'period-close' => [InvoiceableOrdersCheck::class],
+        'stocktake'    => [\Z77\Module\Order\Stock\ReservingOrdersCheck::class],
     ],
 
     // debtor's «Journal verbuchen» (ADR-054, owner 2026-10-24): the orders of the posted invoices move

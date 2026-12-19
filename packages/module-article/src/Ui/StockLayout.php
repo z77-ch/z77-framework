@@ -19,6 +19,9 @@ final class StockLayout
     /** URL root of Lager › Bewegungen. */
     public const MOVEMENTS_BASE = '/backend/order/stock-movement';
 
+    /** URL root of Lager › Inventur (P7b stage 5, `StocktakeControllerTrait`). */
+    public const STOCKTAKE_BASE = '/backend/order/stocktake';
+
     /** @return array<string, mixed> Lager › Bestand */
     public static function config(): array
     {
@@ -29,6 +32,12 @@ final class StockLayout
     public static function movements(): array
     {
         return self::pinned('Backend/StockMovementController');
+    }
+
+    /** @return array<string, mixed> Lager › Inventur */
+    public static function stocktakes(): array
+    {
+        return self::pinned('Backend/StocktakeController');
     }
 
     /** @return array<string, mixed> */

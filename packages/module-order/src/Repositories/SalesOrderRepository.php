@@ -174,6 +174,50 @@ class SalesOrderRepository extends DoctrineRepository
         return ['rows' => $rows, 'count' => $count];
     }
 
+    /**
+     * The orders in one of $statusCodes that reserve stock of one of $variantIds, by number, each
+     * with those articles and quantities (summed per article) — the stocktake's warning
+     * (`Stock\ReservingOrdersCheck`). Not deleted, not exempt from stock, lines above zero only; a
+     * lump-sum line counts as one unit. Plain SQL, no lock.
+     *
+     * @param list<string> $statusCodes
+     * @param list<int> $variantIds
+     * @return list<array{id: int, number: int, party: string, service_from: ?string, service_to: ?string, articles: list<array{name: string, quantity: string}>}>
+     */
+    public function reservingVariants(array $statusCodes, array $variantIds): array
+    {
+        if ($statusCodes === [] || $variantIds === []) {
+            return [];
+        }
+        $rows = $this->connection()->fetchAllAssociative(
+            "SELECT o.id, o.number, o.service_from, o.service_to, c.kind, c.company, c.first_name, c.last_name, p.name, v.label, SUM(CASE WHEN l.type = 'lump-sum' THEN 1 ELSE l.quantity END) AS pieces"
+            . ' FROM sales_order o JOIN contact c ON c.id = o.contact_id JOIN sales_order_line l ON l.order_id = o.id'
+            . ' JOIN article_variant v ON v.id = l.variant_id JOIN article_product p ON p.id = v.product_id'
+            . " WHERE o.status_code IN (?) AND o.deleted_at IS NULL AND o.stock_exempt = 0 AND l.variant_id IN (?) AND (l.type = 'lump-sum' OR l.quantity > 0)"
+            . ' GROUP BY o.id, o.number, o.service_from, o.service_to, c.kind, c.company, c.first_name, c.last_name, v.id, p.name, v.label ORDER BY o.number, MIN(l.position)',
+            [array_values($statusCodes), array_values($variantIds)],
+            [ArrayParameterType::STRING, ArrayParameterType::INTEGER]
+        );
+        $orders = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $orders[$id] ??= [
+                'id'           => $id,
+                'number'       => (int) $row['number'],
+                'party'        => (string) $row['kind'] === 'organisation' ? (string) $row['company'] : trim((string) $row['last_name'] . ' ' . (string) $row['first_name']),
+                'service_from' => $row['service_from'] !== null ? (string) $row['service_from'] : null,
+                'service_to'   => $row['service_to'] !== null ? (string) $row['service_to'] : null,
+                'articles'     => [],
+            ];
+            $orders[$id]['articles'][] = [
+                'name'     => trim((string) $row['name'] . ((string) $row['label'] !== '' ? ' ' . $row['label'] : '')),
+                'quantity' => (string) $row['pieces'],
+            ];
+        }
+
+        return array_values($orders);
+    }
+
     /** @return array{0: string, 1: list<mixed>, 2: list<mixed>} WHERE clause (with its leading space, or ''), parameters, types */
     private function searchWhere(OrderSearch $search): array
     {

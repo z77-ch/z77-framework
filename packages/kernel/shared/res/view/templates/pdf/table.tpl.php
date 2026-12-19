@@ -84,8 +84,9 @@ foreach ($rows as $row) {
     $eyebrowHeight = $eyebrow !== '' ? $lineHeight * 0.75 : 0.0;
     $height        = $lines * $lineHeight + 1 + $eyebrowHeight;
 
-    // A row never splits; a row that does not fit moves to a new page, the header with it.
-    if ($y + $height > $pdf->breakAt()) {
+    // A row never splits; a row that does not fit moves to a new page, the header with it. The room
+    // its rule takes counts too — without it a ruled row at the very bottom split over two pages.
+    if ($y + $height + (!empty($row['rule']) ? 0.8 : 0.0) > $pdf->breakAt()) {
         $pdf->addPage();
         $y = $header ? $drawHeader($pdf->y()) : $pdf->y();
         $pdf->font(!empty($row['bold']) ? 'B' : '', $fontSize);
