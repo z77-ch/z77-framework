@@ -13,7 +13,7 @@
     <li><strong>⋮</strong> vorne in einer Zeile: <strong>Bearbeiten</strong> öffnet die Gruppe im Fenster, <strong>Untergruppe anlegen</strong> legt darunter eine Gruppe an. Im Fenster: Name, übergeordnete Gruppe (eine andere Wahl verschiebt sie samt Untergruppen und Artikeln), Vorgaben für MWST-Code und Ertragskonto neuer Artikel, <strong>Löschen …</strong> einer leeren Gruppe.</li>
     <li>Der Schalter <strong>Aktiv</strong> nimmt eine Gruppe aus der Auswahl für Artikel; Artikel, die darin hängen, bleiben. Der Filter <strong>Aktive / Alle / Inaktive</strong> in der Werkzeugzeile beginnt auf «Aktive»; unter «Alle» ist eine ausgeschaltete Gruppe grau und durchgestrichen.</li>
     <li><strong>Vorgabe</strong> in einer Zeile nennt MWST-Code und Ertragskonto, die neue Artikel dieser Gruppe übernehmen.</li>
-    <li><strong>Artikel</strong> zählt die Artikel der Gruppe samt Untergruppen; ein Klick zeigt sie in der Artikelliste.</li>
+    <li><strong>Artikel</strong> zählt die Artikel der Gruppe samt Untergruppen, auch inaktive; ein Klick zeigt sie in der Artikelliste.</li>
 </ul>
 <h4>Suchen pro Feld</h4>
 <p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf den Namen einer Gruppe öffnet die Suche. Gesucht wird nach Wortteilen im Namen, gross oder klein egal: «dienst» findet «Dienstleistungen» mit ihren Untergruppen, «ber» die Gruppe «Beratung» darunter. Die Treffer stehen mit ihrem Pfad (die Gruppen darüber); findet die Suche eine Gruppe, zeigt sie deren Untergruppen mit. Die Zahl oben nennt die Treffer, <strong>Zurücksetzen</strong> hebt die Suche auf.</p>

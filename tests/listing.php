@@ -46,7 +46,10 @@
  *     partial (hidden, a button, Alt+arrow named);
  *   - the SELECTION WINDOW (H, owner 2026-12-19): `ListPicker` (one search object from the columns
  *     and the quick search, the page clamped, what its links carry) and `partials/listPicker` —
- *     every cell of a searching column searches, ONLY the leading icon takes the entry.
+ *     every cell of a searching column searches, ONLY the leading icon takes the entry;
+ *   - the two lists of 2026-12-20 (I): «Verbuchte Journale» (`PostedJournalSearch` — one set of
+ *     columns for three journals) and «Buchungen ohne Bewegung» of the Abgleich
+ *     (`ReconcileEntriesListing` — searched, sorted and paged in memory).
  *
  * Run: php tests/listing.php
  */
@@ -359,6 +362,12 @@ check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (tabl
 $codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
+// A list inside a WINDOW offers no «Spalten» (backend-screen.md table rule 7), so its definition is built
+// bare beside the chooser lists of the same trait — by name, and its template must not render the chooser.
+$windowLists = [
+    'ReconcileEntriesListing::definition' => '/module-financial/res/view/templates/Backend/BankMovementController/reconcile.tpl.php',
+    'NewsletterListing::chooseDefinition' => '/module-newsletter/res/view/templates/Backend/NewsletterController/choose.tpl.php',
+];
 // 2026-12-09: a screen of module-backend itself keeps its templates under `{Group}/{X}Controller/` and
 // its logic in the controller `src/Ui/Controllers/{Group}/{X}Controller.php` (backend-screen.md §0) —
 // first user the content list «Webseiten › Inhalte».
@@ -377,18 +386,20 @@ foreach ($adopters as $dir => $listTpls) {
     $trait      = glob($package . '/src/{Ui/,Ui/*/,SignUp/Ui/}' . $controller . 'Trait.php', GLOB_BRACE)[0]
         ?? glob($package . '/src/Ui/Controllers/*/' . $controller . '.php')[0] ?? null;
     $src        = $trait !== null ? $codeOf((string) file_get_contents($trait)) : '';
-    $strip      = ['/ColumnChoice::apply\(\s*' . $defCall . $paren . '\s*\)/', '/' . $defCall . $paren . '\s*->\s*region\(\)/'];
+    $strip      = ['/ColumnChoice::apply\(\s*' . $defCall . $paren . '\s*\)/', '/' . $defCall . $paren . '\s*->\s*region\(\)/',
+        '/\b(?:' . implode('|', array_keys($windowLists)) . ')' . $paren . '/'];
     $bare       = preg_replace($strip, '', $src);
     $rows       = implode('', array_map(static fn(string $f): string => $codeOf((string) file_get_contents($f)), array_unique([...$listTpls, ...(glob($dir . '/{listAction,_row}.tpl.php', GLOB_BRACE) ?: [])])));
     $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/' . $defCall . '\(/', (string) $bare)
         && str_contains($rows, '->shows(') && !preg_match('/' . $defCall . '\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the camt.054 messages with their payments, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4), the debtor master data (2026-12-20) — the contents (Webseiten › Inhalte) left the chooser on 2026-12-10: their cards offer no «Spalten» (K9)',
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the camt.054 messages with their payments, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4), the debtor master data (2026-12-20) — the contents (Webseiten › Inhalte) left the chooser on 2026-12-10: their cards offer no «Spalten» (K9); a list inside a window (by name) is built bare and renders no chooser',
     array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
         'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
         'BankImportController', 'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController',
         'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'SignUpsController', 'ApiAppUserController', 'DebtorProfileController'], array_keys($scan)) === []
-    && !in_array(false, $scan, true) && !isset($scan['ContentController']));
+    && !in_array(false, $scan, true) && !isset($scan['ContentController'])
+    && array_filter($windowLists, static fn(string $tpl): bool => str_contains((string) file_get_contents($pkgDir . $tpl), 'partials/listColumns')) === []);
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 
 // ── F. a column OFF BY DEFAULT (owner 2026-12-09: the contact list's «Gruppen», the contributed «Kd-Nr.») ──
@@ -573,6 +584,34 @@ $pkShared = dirname((new \ReflectionClass(ListPicker::class))->getFileName(), 3)
 check('H7 the magnifier is gone for good: `shownFinds` and `be-list__find--shown` in no partial and no stylesheet of the backend',
     array_filter(array_merge(glob($pkShared . '/res/view/templates/partials/*.tpl.php'), glob(dirname($pkShared, 2) . '/module-backend/res/scss/components/*.scss'), [dirname($pkShared, 2) . '/module-backend/res/assets/css/base.css']),
         static fn(string $file): bool => preg_match('/shownFinds|find--shown|find:not\(/', (string) file_get_contents($file)) === 1) === []);
+
+// ── I. «Verbuchte Journale» and «Buchungen ohne Bewegung» (owner 2026-12-20) ──
+echo "I. The posted journals and the postings without a movement\n";
+$pjDef = new ListDefinition('posted', \Z77\Shared\Listing\PostedJournalSearch::columns('CHF', 'Dokumente', '6rem', numbers: true), 'posted', 50, ['view' => ['posted']]);
+$pjNo  = new ListDefinition('posted', \Z77\Shared\Listing\PostedJournalSearch::columns('CHF', 'Belege', '6rem'), 'posted', 50, ['view' => ['posted']]);
+$pjOf  = static fn(array $query): array => get_object_vars(\Z77\Shared\Listing\PostedJournalSearch::from($pjDef->read($query)));
+check('I1 PostedJournalSearch::columns(): Verbucht (fixed) · Von · the count under the journal\'s own word · Nummern only where asked · Total — every one searches and sorts, newest first at rest',
+    array_map(static fn($c) => $c->label, $pjDef->columns()) === ['Verbucht', 'Von', 'Dokumente', 'Nummern', 'Total'] && array_map(static fn($c) => $c->label, $pjNo->columns()) === ['Verbucht', 'Von', 'Belege', 'Total']
+    && $pjDef->sorts() === \Z77\Shared\Listing\PostedJournalSearch::SORTS && array_values(array_map(static fn($c) => $c->id, array_filter($pjDef->columns(), static fn($c) => $c->isChoosable()))) === ['f_by', 'f_count', 'f_numbers', 'f_total']
+    && $pjDef->columns()[0]->fixed && $pjDef->queryKeys() === ['f_posted', 'f_by', 'f_count', 'f_numbers', 'f_total', 'view', 'sort', 'dir', 'page']);
+check('I2 PostedJournalSearch::from(): a month becomes its first and last day, the amount a decimal, an unreadable value no criterion; an unknown sort is refused',
+    $pjOf([]) === ['from' => null, 'to' => null, 'by' => null, 'count' => null, 'number' => null, 'total' => null, 'sort' => 'posted', 'descending' => true]
+    && $pjOf(['f_posted' => '11.2026', 'f_by' => 'pet', 'f_count' => '4', 'f_numbers' => '1017', 'f_total' => "1'120,5", 'sort' => 'by'])
+        === ['from' => '2026-11-01', 'to' => '2026-11-30', 'by' => 'pet', 'count' => 4, 'number' => 1017, 'total' => '1120.50', 'sort' => 'by', 'descending' => false]
+    && $pjOf(['f_count' => 'x', 'f_posted' => '31.02.2026'])['count'] === null && $pjOf(['f_posted' => '31.02.2026'])['from'] === null
+    && throws(static fn() => new \Z77\Shared\Listing\PostedJournalSearch(sort: 'id'), \InvalidArgumentException::class));
+$reDef  = \Z77\Module\Financial\Ui\ReconcileEntriesListing::definition('CHF', 7);
+$reAll  = array_map(static fn(int $n): array => ['ref' => '2026/' . $n, 'number' => $n, 'date' => sprintf('2026-%02d-%02d', 1 + intdiv($n - 1, 28), 1 + ($n - 1) % 28), 'text' => ($n % 2 ? 'Miete ' : 'Büro ') . $n, 'amount' => ($n % 3 ? '' : '-') . $n . '.50', 'note' => $n === 5 ? 'Bewegung am 02.02.2026' : ''], range(1, 130));
+$reRows = static fn(array $query): array => array_column(\Z77\Module\Financial\Ui\ReconcileEntriesListing::rows($reDef->read($query), $reAll), 'number');
+$rePage = $reDef->read(['page' => '3'])->paging(count($reAll));
+check('I3 «Buchungen ohne Bewegung»: one region per bank account, the eye first, every other column searches, the hint does not sort; all 130 are reachable — the third page of 50 holds the last 30',
+    $reDef->region() === 'bank-reconcile-7-list' && $reDef->columns()[0]->isSlot() && array_map(static fn($c) => $c->label, array_slice($reDef->columns(), 1)) === ['Nr.', 'Datum', 'Text', 'Betrag', 'Hinweis']
+    && $reDef->sorts() === ['number', 'date', 'text', 'amount'] && $reRows([]) === range(1, 130)
+    && $rePage->offset() === 100 && array_slice($reRows(['page' => '3']), $rePage->offset(), $rePage->pageSize) === range(101, 130));
+check('I4 … searched: the number exact, a month, a part of the text (case and umlaut), the amount without its sign, a part of the hint, all AND-ed; an unreadable value narrows nothing; sorted both ways, the amount by its SIGNED value',
+    $reRows(['f_nr' => '12']) === [12] && $reRows(['f_date' => '02.2026']) === range(29, 56) && $reRows(['f_text' => 'BÜRO', 'f_date' => '01.01.2026']) === [] && count($reRows(['f_text' => 'BÜRO'])) === 65
+    && $reRows(['f_amount' => '3.50']) === [3] && $reRows(['f_note' => 'bewegung']) === [5] && count($reRows(['f_nr' => 'x'])) === 130
+    && array_slice($reRows(['sort' => 'number', 'dir' => 'desc']), 0, 2) === [130, 129] && array_slice($reRows(['sort' => 'amount', 'dir' => 'asc']), 0, 2) === [129, 126] && $reRows(['sort' => 'amount'])[0] === 130);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

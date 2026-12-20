@@ -7,6 +7,8 @@
  *   - «Aktiv»: the inline switch (`data-fetch-toggle`) in the LEFT-aligned leading cell
  *     `be-list__cell--switch`, left of the state icon (table rule 5b, owner 2026-12-08: «der switch gehört links neben das bearbeiten icon»). No delete here;
  *   - the state icon opens the WINDOW (ADR-047; the origin is the list region);
+ *   - an inactive row is muted and its name struck through (LIST-INACTIVE-STRIKE-001, the table states
+ *     its filter) — no word «inaktiv», as on the contact list;
  *   - Kreditor (the contact's name), UID, IBAN (the first, «+ n» more; QR-IBAN marked), Konto, MWST
  *     («ohne» for «ohne MWST»), «Bezahlt mit» — the defaults, «—» while not decided;
  *   - «Rechnungen»: how many invoices of the Kreditorenjournal name it (a creditor with invoices is
@@ -43,7 +45,7 @@ $method     = $profile->getDefaultPaymentMethodCode();
                             </label>
                         </span>
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($definition->region()) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
-                        <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><strong><?= e($name) ?></strong><?= $active ? '' : ' <small class="be-list__cell--muted">· inaktiv</small>' ?></label>
+                        <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><strong><?= e($name) ?></strong></label>
                         <?php if ($definition->shows('f_uid')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_uid')) ?>" data-priority="2"><?= $profile->getUid() !== null ? e($profile->getUid()) : '<span class="be-list__cell--muted">—</span>' ?></label>
                         <?php endif; ?>

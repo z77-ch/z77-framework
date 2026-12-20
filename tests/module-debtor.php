@@ -4560,7 +4560,7 @@ check('U14a «Rechnungen», tab «Verbucht», with a hidden set (Datum, Zahlbetr
 check('U14b ONE choice for every tab (Q4): «In Fakturierung» hides the same «Datum» (selection · state · Nr. · Name · Fällig · Betrag = six heads), offers only its own three choosable columns (`offered[]`) — the hidden «Zahlbetrag» / «Zahlziel» of «Verbucht» stay stored by the endpoint (`merge()`); without a choice «Verbucht» shows all nine columns and the plain «Spalten»',
     $u14IHeads === 6 && !$u14ICtx['definition']->shows('f_date') && substr_count($u14IHtml, 'name="offered[]"') === 3 && str_contains($u14IHtml, '>Spalten (4 von 5) <span')
     && preg_match_all('/class="be-list__col[ "]/', $u14None) === 9 && preg_match('/>Spalten <span aria-hidden="true">/', $u14None) === 1 && !str_contains($u14None, 'name="reset"'));
-$u14Journal = [\Z77\Module\Debtor\Ui\InvoiceJournalListing::ID => ['subject', 'stamp', 'issued'], \Z77\Module\Debtor\Ui\InvoiceJournalListing::POSTED_ID => ['count', 'numbers']];
+$u14Journal = [\Z77\Module\Debtor\Ui\InvoiceJournalListing::ID => ['subject', 'stamp', 'issued'], \Z77\Module\Debtor\Ui\InvoiceJournalListing::POSTED_ID => ['f_count', 'f_numbers']];
 [$u14JCtx, $u14JHtml, $u14JHeads, $u14JCells, $u14JRows] = $u14Render('journal', [], $u14Journal);
 [$u14PCtx, $u14PHtml, $u14PHeads, $u14PCells, $u14PRows] = $u14Render('journal', ['view' => 'posted'], $u14Journal);
 [, $u14JNone, $u14JNoneHeads] = $u14Render('journal', [], []);
@@ -6942,6 +6942,19 @@ check('FJ29 «Verbuchte Journale»: the protocols newest first, each with its jo
     && str_contains($fjPostedHtml, 'data-fetch-region="invoice-journal-posted-list"') && str_contains($fjPostedHtml, 'buchhalter')
     && ($hostPdf->bytes['filename'] ?? '') === 'faktura-journal-' . $fjProtocol['id'] . '.pdf' && str_starts_with($hostPdf->bytes['content'] ?? '', '%PDF-')
     && $hostGone->redirectedTo === '/backend/finance/invoice-journal/list?view=posted' && ($hostGone->messageService->flashes[0][0] ?? '') === 'error');
+
+$fjFound = static function (array $query) use ($useRequest, $fjHost): array {
+    $useRequest(['view' => 'posted'] + $query);
+    $host = $fjHost();
+    $host->listAction();
+
+    return array_map(static fn(object $p): int => (int) $p->getId(), $host->context['protocols']);
+};
+$fjId = (int) $fjProtocol['id'];
+check('FJ29a every column of «Verbuchte Journale» searches in the database (owner 2026-12-20): the day, who, how many, a number INSIDE the journal\'s range, the exact total, all AND-ed; another value finds nothing; each sort answers with the same journals',
+    $fjFound(['f_posted' => date('d.m.Y', strtotime($fjProtocol['posted_at'])), 'f_by' => 'BUCH', 'f_count' => '4', 'f_numbers' => (string) ((int) $fjProtocol['first_number'] + 1), 'f_total' => $fjProtocol['gross_total']]) === [$fjId]
+    && !in_array($fjId, $fjFound(['f_numbers' => (string) ((int) $fjProtocol['last_number'] + 1)]), true) && $fjFound(['f_posted' => '2001']) === [] && $fjFound(['f_by' => 'zz_none']) === []
+    && array_filter(['posted', 'by', 'count', 'numbers', 'total'], static fn(string $sort): bool => !in_array($fjId, $fjFound(['sort' => $sort]), true) || count($fjFound(['sort' => $sort])) !== count($fjFound([]))) === []);
 
 // A credit note and an invoice in the journal: the totals are SIGNED (a credit note reduces).
 $fjCn = $service($wireDi())->invoice(InvoiceDraft::creditNote($fjA->getId(), $mid, day('2026-10-21'), 'CHF', [LineDraft::lumpSum('Gutschrift', chf('50.00'), 'UN', '3400')]));

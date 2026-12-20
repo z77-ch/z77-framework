@@ -21,6 +21,10 @@ use Z77\Shared\Listing\Parsers;
  * chosen in the toolbar (`groupPicker`, the shared tree picker — owner 2026-10-18); the repository gets
  * the group WITH its sub-groups ({@see ProductGroupTree::subtreeIds()}).
  *
+ * The filter «Aktive ▾» (table rule 6, owner 2026-12-20) is the extra `active`: «Aktive» (the default —
+ * an inactive article is not shown at rest) · «Inaktive» · «Alle», as the contact list; the two
+ * filters work together.
+ *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08):
  * «Nr.» and «Bezeichnung» identify the article — both FIXED; «Aktiv» is the row's switch, a leading
  * cell (table rule 5b) — no column of the chooser at all (no id, not fixed). «Warengruppe»
@@ -38,6 +42,9 @@ final class ArticleListing
     public const ID = 'article-find';
 
     public const LIMIT = 50;
+
+    /** @var array<string, string> the filter «Aktive ▾»: value → label, the first is the default */
+    public const ACTIVE_FILTER = ['active' => 'Aktive', 'inactive' => 'Inaktive', 'all' => 'Alle'];
 
     /** @param list<int> $groupIds the tree's ids — the values the `group` filter may take */
     public static function definition(array $groupIds = []): ListDefinition
@@ -57,7 +64,8 @@ final class ArticleListing
             Column::plain('Verfügbar', '5.5rem', numeric: true, priority: '2', id: 'available', offByDefault: true),
             Column::plain('Einstandswert', '7rem', numeric: true, priority: '3', id: 'cost_price', offByDefault: true),
         ], 'number', self::LIMIT, [
-            'group' => array_merge([''], array_map('strval', $groupIds)),
+            'group'  => array_merge([''], array_map('strval', $groupIds)),
+            'active' => array_keys(self::ACTIVE_FILTER),
         ]);
     }
 
@@ -83,6 +91,7 @@ final class ArticleListing
             $state->sort,
             $state->descending,
             $group !== null ? $tree->subtreeIds($group) : null,
+            active: $state->extra('active'),
         );
     }
 }

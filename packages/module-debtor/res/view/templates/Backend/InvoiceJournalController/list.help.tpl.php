@@ -12,7 +12,7 @@
 <h4>Die Reiter</h4>
 <ul>
     <li><strong>Im Journal</strong> — die fakturierten, noch nicht verbuchten Dokumente, nach Nummer. Oben steht, wie viele es sind und was sie zusammen ausmachen; unten die Summen je MWST-Code und das Total (Gutschriften zählen negativ). Das Schloss am Zeilenanfang öffnet das Dokument im Fenster.</li>
-    <li><strong>Verbuchte Journale</strong> — jedes «Journal verbuchen» mit Datum, wer, wie viele Dokumente, Nummern und Total; das Drucksymbol öffnet seine Journalliste.</li>
+    <li><strong>Verbuchte Journale</strong> — jedes «Journal verbuchen» mit Datum, wer, wie viele Dokumente, Nummern und Total; das Drucksymbol öffnet seine Journalliste. Jede Spalte lässt sich suchen und sortieren: ein Klick auf eine Zelle öffnet die Suche ihrer Spalte — <strong>Verbucht</strong> als Tag, Monat oder Jahr, <strong>Von</strong> ein Teil des Namens, <strong>Dokumente</strong> und <strong>Total</strong> genau; <strong>Nummern</strong> findet das Journal, in dessen Bereich die Nummer liegt.</li>
 </ul>
 <h4>Spalten</h4>
 <p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst; jeder Reiter hat seine eigene Auswahl. <strong>Nr.</strong>, <strong>Kunde</strong> und <strong>Hinweis</strong> (dort steht «Neu fakturieren nötig») bleiben immer, bei den verbuchten Journalen <strong>Verbucht</strong>. Mehr dazu in der Hilfe «Listen bedienen».</p>

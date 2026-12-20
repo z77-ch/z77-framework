@@ -51,6 +51,8 @@ use Z77\Core\DI,
  *     the new article starts in it with its defaults. The product-group filter is a FIELD in the
  *     toolbar (`groupPicker`, hc2 — the shared tree picker `partials/treePicker`, owner
  *     2026-10-18): a group shows its articles INCLUDING its sub-groups (owner 2026-10-14);
+ *     beside it the filter «Aktive ▾» (`toolbar`, hc2 — table rule 6, resting on «Aktive»), which
+ *     the group counts follow;
  *   - `add` / `edit` — the article WINDOW (ADR-047; a window and not a modal popup because it
  *     carries help — ADR-048, the help window cannot be used beside a modal): one form, one
  *     save — number, name, the product group (indented tree options; a NEW article opened with
@@ -141,8 +143,8 @@ trait ArticleControllerTrait
             'paging'     => $paging,
             'tree'       => $tree,
             'group'      => ArticleListing::groupOf($state),
-            // The picker's counts (incl. sub-groups) — only the page shows the picker.
-            'counts'     => $fetch ? [] : $tree->totals($this->articleGroups()->productCounts()),
+            // The picker's counts (incl. sub-groups, of what «Aktive ▾» shows) — only the page shows the picker.
+            'counts'     => $fetch ? [] : $tree->totals($this->articleGroups()->productCounts($state->extra('active'))),
             'actionBase' => $this->articleListBase(),
         ]);
         // The fragment owns its header slots (financial.md, «fragment slots»): «+ Artikel» is the
@@ -153,6 +155,7 @@ trait ArticleControllerTrait
             // The product-group filter in the TOOLBAR (owner 2026-10-18 — a list filter is not an
             // area choice, ARTICLE-GROUP-TREE-UI-001 b): the shared tree picker, links only.
             $this->layoutManager->addPartials('groupPicker', 'Backend/ArticleController', self::ARTICLE_NS, 'hc2');
+            $this->layoutManager->addPartials('toolbar', 'Backend/ArticleController', self::ARTICLE_NS, 'hc2');
         }
 
         return $response;

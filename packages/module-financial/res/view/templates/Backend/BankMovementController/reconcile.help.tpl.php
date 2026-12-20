@@ -34,7 +34,8 @@
 </ul>
 
 <h3>Buchungen ohne Bewegung</h3>
-<p>Unter der Tabelle stehen diese Buchungen einzeln; die Nummer öffnet die Buchung. Die häufigsten Gründe:</p>
+<p>Unter der Tabelle stehen diese Buchungen einzeln, 50 pro Seite. Das <strong>Auge</strong> am Zeilenanfang öffnet die Buchung. Ein Klick auf eine Zelle öffnet die Suche ihrer Spalte: <strong>Nr.</strong> genau, <strong>Datum</strong> als Tag, Monat oder Jahr, <strong>Text</strong> und <strong>Hinweis</strong> ein Teil, <strong>Betrag</strong> genau und ohne Vorzeichen. Ein Klick auf einen Spaltentitel sortiert. Suchen und Blättern ändern nur diese Liste — die Zahlen im Abgleich zählen immer alle Buchungen.</p>
+<p>Die häufigsten Gründe:</p>
 <ul>
 <li>Eine <strong>Rechnung, die du früher von Hand als bezahlt markiert hast</strong>: im Kreditorenjournal «Zahlungen suchen …» — sie wird ihrer Bewegung zugeordnet, ohne dass neu gebucht wird.</li>
 <li>Eine <strong>Buchung von Hand</strong> auf das Bankkonto: die Bewegung dazu fehlt. Entweder stornieren und die Bewegung unter «Bankkonto» im Fenster der Bewegung mit «Buchen» verbuchen, oder die Bewegung ist privat und die Buchung gehört nicht hierher.</li>

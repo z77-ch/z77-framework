@@ -6,6 +6,7 @@ use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
+use Z77\Shared\Listing\PostedJournalSearch;
 
 /**
  * The Faktura-Journal as standard lists (listing.md; ADR-054, step 3 of the build plan, owner
@@ -17,7 +18,9 @@ use Z77\Shared\Listing\Parsers;
  *     database (the document list's `InvoiceSearch`, view `journal`), sorted by number ascending
  *     (the posting order), 50 per page;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting
- *     protocols, newest first — the journal list (PDF icon) · Verbucht · Von · Dokumente · Nummern · Total.
+ *     protocols, newest first — the journal list (PDF icon) · Verbucht · Von · Dokumente · Nummern · Total,
+ *     every column searched and sorted in the database ({@see PostedJournalSearch}, shared by the three
+ *     journals; «Nummern» finds the journal whose range holds the number).
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C2, owner 2026-12-08): the
  * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: «Nr.» and «Kunde»
@@ -61,15 +64,11 @@ final class InvoiceJournalListing
         return new InvoiceSearch(InvoiceSearch::VIEW_JOURNAL, $state->parsed('f_nr'), $date[0] ?? null, $date[1] ?? null, $state->parsed('f_name'), $state->parsed('f_amount'), $state->sort, $state->descending);
     }
 
-    public static function postedDefinition(): ListDefinition
+    public static function postedDefinition(string $currency): ListDefinition
     {
         return new ListDefinition(self::POSTED_ID, [
             Column::slot('Journalliste (PDF)'),   // the row icon leads (owner 2026-11-20, backend-screen.md §4)
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
-            Column::plain('Dokumente', '6rem', numeric: true, id: 'count'),
-            Column::plain('Nummern', 'minmax(9rem, 1fr)', priority: '2', id: 'numbers'),
-            Column::plain('Total', '8rem', numeric: true, id: 'total'),
+            ...PostedJournalSearch::columns($currency, 'Dokumente', '6rem', numbers: true),
         ], 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`
     }
 }

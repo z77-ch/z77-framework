@@ -38,7 +38,7 @@ final class BankCheck
      * @param Money                   $business   Σ of the «geschäftlich» movements (credits +, debits −)
      * @param Money                   $private    Σ of the «privat» movements
      * @param Money                   $ledger     the change of the ledger account (debit − credit), the year opening left out
-     * @param list<array{ref: string, date: string, text: string, amount: string, note: string}> $entries the first postings without a movement
+     * @param list<array{ref: string, number: int, date: string, text: string, amount: string, note: string}> $entries every posting without a movement, by date and number
      * @param int                     $entryCount how many postings are without a movement
      * @param array{count: int, sum: Money} $unbooked business movements of the period without a posting in it
      */

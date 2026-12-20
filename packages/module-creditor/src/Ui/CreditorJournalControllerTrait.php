@@ -48,6 +48,7 @@ use Doctrine\DBAL\Exception\RetryableException,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\PostedJournalSearch,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money,
     Z77\Shared\Payment\Iban,
@@ -1594,17 +1595,18 @@ trait CreditorJournalControllerTrait
             } catch (\Throwable $e) {
                 error_log('creditor retention backfill: ' . get_class($e) . ': ' . $e->getMessage());
             }
-            $posted = ColumnChoice::apply(CreditorJournalListing::postedDefinition());
+            $posted = ColumnChoice::apply(CreditorJournalListing::postedDefinition($currency));
             $pState = $posted->readRequest($request);
             $repo   = $this->em()->getRepository(CreditorJournalPosting::class);
-            $total  = $repo->countAll();
+            $search = PostedJournalSearch::from($pState);
+            $total  = $repo->countMatching($search);
             $paging = $pState->paging($total);
 
             return $context + [
                 'definition' => $posted,
                 'state'      => $pState,
                 'paging'     => $paging,
-                'protocols'  => $total === 0 ? [] : $repo->page($paging->offset(), $paging->pageSize, $pState->descending),
+                'protocols'  => $total === 0 ? [] : $repo->page($search, $paging->offset(), $paging->pageSize),
                 'invoices'   => [],
                 'lines'      => [],
                 'pdfs'       => [],

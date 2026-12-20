@@ -6,7 +6,10 @@
  * list is a FETCH REGION (`article-find-list`): sort / page / search reload only this part, and
  * a save in the article window reloads it (`refresh-region`). «Spalten» (`partials/listColumns`, table
  * rule 7, list-columns-bauplan C2) at the header's left; `$definition` is the user's chosen one
- * (`ColumnChoice::apply()`), handed to `_row`. No CSS and no JavaScript of its own.
+ * (`ColumnChoice::apply()`), handed to `_row`. The filters «Warengruppe» and «Aktive ▾» are the
+ * toolbar's (`groupPicker`, `toolbar`); the table states the second (`data-active-filter`,
+ * LIST-INACTIVE-STRIKE-001): under «Alle» an inactive article is struck through. One switched off
+ * under «Aktive» stays in view until the next load. No CSS and no JavaScript of its own.
  *
  * @var list<\Z77\Module\Article\Entities\Product> $products
  * @var array<int, array{variant: ?\Z77\Module\Article\Entities\Variant, price: ?\Z77\Module\Article\Entities\Price, path: string, figure: ?\Z77\Module\Article\Stock\StockFigure}> $rows
@@ -20,6 +23,13 @@
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\ArticleLayout::BASE;
 $listUrl    = $actionBase . '/list';
 $link       = static fn(array $changes = []): string => $listUrl . '?' . $state->query($changes);
+$filter     = $state->extra('active');
+$empty      = match (true) {
+    $state->isActive()                                           => 'Kein Artikel gefunden.',
+    $filter === 'inactive', $group !== null && $filter !== 'all' => 'Kein Artikel in dieser Auswahl.',
+    $group !== null                                              => 'In dieser Warengruppe hängt noch kein Artikel.',
+    default                                                      => 'Noch kein Artikel erfasst.',
+};
 ?>
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">
     <div class="be-list__section">
@@ -33,7 +43,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
 
         <div class="be-list__frame">
-            <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-entity-list="article">
+            <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-entity-list="article" data-active-filter="<?= e($filter) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
                 <?php foreach ($products as $product): ?>
                 <?= $this->partial('Backend/ArticleController/_row', [
@@ -49,7 +59,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
             </div>
         </div>
         <?php if ($products === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Artikel gefunden.' : ($group !== null ? 'In dieser Warengruppe hängt noch kein Artikel.' : 'Noch kein Artikel erfasst.') ?></p>
+        <p class="be-list__empty"><?= e($empty) ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

@@ -20,6 +20,7 @@ use Z77\Module\Financial\Services\LedgerService;
 use Z77\Module\Financial\Services\PostingRefusedException;
 use Z77\Module\Receipt\Services\ReceiptFields;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Shared\Listing\PostedJournalSearch;
 use Z77\Shared\Money\AmountFormat;
 use Z77\Shared\Money\Money;
 
@@ -274,14 +275,14 @@ final class CreditorJournalPostingService
     }
 
     /** @return list<CreditorJournalPosting> the protocols of «Journal verbuchen» — the tab «Verbuchte Journale» */
-    public function protocols(int $offset, int $limit, bool $newestFirst = true): array
+    public function protocols(PostedJournalSearch $search, int $offset, int $limit): array
     {
-        return $this->protocolRows()->page($offset, $limit, $newestFirst);
+        return $this->protocolRows()->page($search, $offset, $limit);
     }
 
-    public function countProtocols(): int
+    public function countProtocols(PostedJournalSearch $search): int
     {
-        return $this->protocolRows()->countAll();
+        return $this->protocolRows()->countMatching($search);
     }
 
     /**

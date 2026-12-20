@@ -11,6 +11,7 @@ use Z77\Module\Debtor\Invoicing\PostingBuilder;
 use Z77\Module\Debtor\Repositories\InvoiceRepository;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Core\DI;
+use Z77\Shared\Listing\PostedJournalSearch;
 use Z77\Shared\Money\Money;
 
 /**
@@ -223,18 +224,18 @@ final class JournalPostingService
     }
 
     /**
-     * The posting protocols, newest first (or oldest first) — the tab «Verbuchte Journale».
+     * The posting protocols $search asks for — the tab «Verbuchte Journale».
      *
      * @return list<InvoiceJournalPosting>
      */
-    public function protocols(int $offset, int $limit, bool $newestFirst = true): array
+    public function protocols(PostedJournalSearch $search, int $offset, int $limit): array
     {
-        return $this->em->getRepository(InvoiceJournalPosting::class)->page($offset, $limit, $newestFirst);
+        return $this->em->getRepository(InvoiceJournalPosting::class)->page($search, $offset, $limit);
     }
 
-    public function countProtocols(): int
+    public function countProtocols(PostedJournalSearch $search): int
     {
-        return $this->em->getRepository(InvoiceJournalPosting::class)->countAll();
+        return $this->em->getRepository(InvoiceJournalPosting::class)->countMatching($search);
     }
 
     public function protocol(int $id): ?InvoiceJournalPosting

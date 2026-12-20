@@ -8,7 +8,8 @@
  *     receipts — the state icon opens the receipt WINDOW (ADR-047), the photo is a thumbnail, every
  *     searchable cell a `<label for>` of its column search; under the list the totals per VAT code
  *     (`preview()` — what the posting books; «fehlt» = the blocked receipts);
- *   - «Verbuchte Journale»: the posting protocols, newest first.
+ *   - «Verbuchte Journale»: the posting protocols, newest first, every cell a `<label for>` of its
+ *     column search (`PostedJournalSearch`).
  *
  * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C3) at the header's left: the
  * two tabs are two lists, each with its own choice; `$definition` is the chosen one
@@ -66,8 +67,8 @@ $count      = (int) $totals['count'];
             <span><strong><?= $count ?> <?= $count === 1 ? 'Beleg' : 'Belege' ?> im Journal · noch nicht verbucht</strong> · Total <?= e($fmt($totals['gross'])) ?><?= $totals['oldest'] !== null ? ' · ältester vom ' . e($totals['oldest']->format('d.m.Y')) : '' ?></span>
         </div>
         <?php endif; ?>
-        <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
         <?php endif; ?>
+        <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
 
         <div class="be-list__frame">
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
@@ -123,15 +124,15 @@ $count      = (int) $totals['count'];
                 <?php foreach ($protocols as $protocol): ?>
                 <div class="be-list__item" data-journal-posting="<?= (int) $protocol->getId() ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
-                        <?php if ($definition->shows('posted_by')): ?>
-                        <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_posted')) ?>"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></label>
+                        <?php if ($definition->shows('f_by')): ?>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_by')) ?>"><?= e($protocol->getPostedBy()) ?></label>
                         <?php endif; ?>
-                        <?php if ($definition->shows('count')): ?>
-                        <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getReceiptCount() ?></span>
+                        <?php if ($definition->shows('f_count')): ?>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_count')) ?>"><?= (int) $protocol->getReceiptCount() ?></label>
                         <?php endif; ?>
-                        <?php if ($definition->shows('total')): ?>
-                        <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                        <?php if ($definition->shows('f_total')): ?>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_total')) ?>"><?= e($fmt($protocol->getGrossTotal())) ?></label>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -142,7 +143,7 @@ $count      = (int) $totals['count'];
         <?php if (!$posted && $receipts === []): ?>
         <p class="be-list__empty"><?= $state->isActive() ? 'Kein Beleg gefunden.' : 'Das Belegjournal ist leer.' ?></p>
         <?php elseif ($posted && $protocols === []): ?>
-        <p class="be-list__empty">Noch kein Belegjournal verbucht.</p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Belegjournal verbucht.' ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

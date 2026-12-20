@@ -869,6 +869,11 @@ $em = $wire();
 $em = $wire();
 check('M18 setActive(): the switch writes and bumps the version', !$em->getRepository(CreditorProfile::class)->findByContact($ids['papier'])->isActive()
     && $em->getRepository(CreditorProfile::class)->findByContact($ids['papier'])->getVersion() === 3);
+$repo = $em->getRepository(CreditorProfile::class);
+check('M18a the active-state filter of the list search (owner 2026-12-20): active · inactive · all (the default of a direct caller), beside a column search; an unknown value is refused',
+    $names($repo->search(new CreditorSearch(active: 'active'), 0, 50)) === ['Strom Nord AG', 'Swisscom Schweiz AG'] && $names($repo->search(new CreditorSearch(active: 'inactive'), 0, 50)) === ['Papeterie Muster GmbH']
+    && $repo->countSearch(new CreditorSearch(active: 'active')) === 2 && $repo->countSearch(new CreditorSearch(active: 'inactive')) === 1 && $repo->countSearch(new CreditorSearch()) === 3
+    && $repo->countSearch(new CreditorSearch(name: 'swiss', active: 'inactive')) === 0 && caught(static fn() => new CreditorSearch(active: 'x'), \InvalidArgumentException::class) !== null);
 // The QR-IBAN of «Strom Nord» shared again — by the (inactive) Papeterie, which the window names below.
 (new CreditorProfileService($em, 'Owner'))->update($em->getRepository(CreditorProfile::class)->findByContact($ids['papier']), 3, [], CreditorProfileService::ibanRows([['iban' => $qrIban, 'hint' => 'Papeterie']]));
 
@@ -930,18 +935,33 @@ $inkId    = (int) $wire()->getRepository(CreditorProfile::class)->findByContact(
 $useRequest([]);
 $host = $creditorHost();
 $host->listAction();
+$restHtml = $render('Backend/CreditorProfileController/listAction', $host->context);
+$restTool = $render('Backend/CreditorProfileController/toolbar', $host->context);
+$useRequest(['active' => 'inactive']);
+$offHost = $creditorHost();
+$offHost->listAction();
+$offHtml = $render('Backend/CreditorProfileController/listAction', $offHost->context);
+check('SM1a the filter «Aktive ▾» (table rule 6, owner 2026-12-20): at rest only the active creditors, under «Inaktive» the switched-off one; the table states its filter; the toolbar (hc2, the page only) is the filter «Status» with Aktive · Inaktive · Alle and no search field',
+    $names($host->context['profiles']) === ['Strom Nord AG', 'Swisscom Schweiz AG'] && $host->context['paging']->total === 2 && !str_contains($restHtml, 'Papeterie') && str_contains($restHtml, 'data-active-filter="active"')
+    && $names($offHost->context['profiles']) === ['Papeterie Muster GmbH'] && str_contains($offHtml, 'data-active-filter="inactive"') && str_contains($offHtml, 'be-list__row--inactive')
+    && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/CreditorProfileController/toolbar'] && str_contains($restTool, '<span class="be-tree-picker__label">Status</span>')
+    && str_contains($restTool, 'href="/backend/finance/creditor-profile/list?active=inactive"') && str_contains($restTool, 'href="/backend/finance/creditor-profile/list?active=all"') && !str_contains($restTool, 'type="search"'),
+    json_encode([$names($host->context['profiles']), $host->layoutManager->sections]));
+$useRequest(['active' => 'all']);
+$host = $creditorHost();
+$host->listAction();
 $listHtml = $render('Backend/CreditorProfileController/listAction', $host->context);
-check('SM1 the list (page): three creditors by name, the help in the toolbar, NOTHING in the action cell; rendered — a fetch region, a row per creditor opening its window, the IBAN in fours with the QR mark, «ohne» for «ohne MWST», the payment method\'s label, the «Aktiv» switch',
+check('SM1 the list (page, «Alle»): three creditors by name, the help in the toolbar, NOTHING in the action cell; rendered — a fetch region, a row per creditor opening its window, the IBAN in fours with the QR mark, «ohne» for «ohne MWST», the payment method\'s label, the «Aktiv» switch',
     $names($host->context['profiles']) === ['Papeterie Muster GmbH', 'Strom Nord AG', 'Swisscom Schweiz AG'] && $host->help->has() && !isset($host->layoutManager->sections['hc1'])
     && str_contains($listHtml, 'data-fetch-region="creditor-find-list"') && str_contains($listHtml, 'data-entity="creditorProfile:' . $swissId . '"')
     && str_contains($listHtml, 'data-window-open="/backend/finance/creditor-profile/edit?id=' . $swissId . '"')
     && str_contains($listHtml, 'DE89 3704 0044 0532 0130 00') && str_contains($listHtml, 'CH44 3199 9123 0008 8901 2 <span class="badge badge--success">QR</span>')
     && str_contains($listHtml, '>ohne<') && str_contains($listHtml, '>Kasse<') && str_contains($listHtml, 'data-fetch-toggle="/backend/finance/creditor-profile/toggle-active?id=' . $swissId . '"'),
     mb_substr(strip_tags($listHtml), 0, 400));
-$useRequest(['f_iban' => '3199'], null, true);
+$useRequest(['f_iban' => '3199', 'active' => 'all'], null, true);
 $host = $creditorHost();
 $host->listAction();
-check('SM2 the magnifier searches the database (a part of the SHARED QR-IBAN → both creditors behind it); a fetch of the region carries no help', $names($host->context['profiles']) === ['Papeterie Muster GmbH', 'Strom Nord AG'] && !$host->help->has());
+check('SM2 the magnifier searches the database (a part of the SHARED QR-IBAN → both creditors behind it); a fetch of the region carries no help and no toolbar', $names($host->context['profiles']) === ['Papeterie Muster GmbH', 'Strom Nord AG'] && !$host->help->has() && !isset($host->layoutManager->sections['hc2']));
 
 $useRequest(['id' => (string) $inkId, '_origin' => 'region:creditor-find-list'], null, true);
 $host = $creditorHost();
@@ -3925,7 +3945,7 @@ $spCount = static fn(string $html): array => [preg_match_all('/class="be-list__c
 $spLists = [
     CreditorListing::ID => ['f_iban', 'vat', 'invoices', 'f_name', 'gone'],
     \Z77\Module\Creditor\Ui\CreditorJournalListing::ID        => ['due', 'vat', 'recognized'],
-    \Z77\Module\Creditor\Ui\CreditorJournalListing::POSTED_ID => ['count'],
+    \Z77\Module\Creditor\Ui\CreditorJournalListing::POSTED_ID => ['f_count'],
 ];
 $useRequest(['f_iban' => '3199']);
 $spUser($spLists);
@@ -3982,6 +4002,23 @@ check('SP5 «Verbuchte Journale» — its own list, its own choice: without «Re
     $host->context['definition']->id === 'creditor-journal-posted' && $spPRows > 0 && $spPHeads === 3 && $spPCells === $spPRows * 3
     && str_contains($spPHtml, '>Spalten (3 von 4) <span') && substr_count($spPHtml, ' checked disabled>') === 1 && str_contains($spPHtml, 'name="list" value="creditor-journal-posted"'),
     json_encode([$spPRows, $spPHeads, $spPCells]));
+// «Verbuchte Journale» searched and sorted in the database (owner 2026-12-20, PostedJournalSearch).
+$spPosted = static function (array $query) use ($useJournal, $journalHost): array {
+    $useJournal(['view' => 'posted'] + $query, null, true);
+    $host = $journalHost();
+    $host->listAction();
+
+    return array_map(static fn(object $p): int => (int) $p->getId(), $host->context['protocols']);
+};
+$spIds  = static fn(string $tail, array $params = []): array => array_map('intval', $db->fetchFirstColumn('SELECT id FROM creditor_journal_posting ' . $tail, $params));
+$spOne  = $db->fetchAssociative('SELECT * FROM creditor_journal_posting ORDER BY id LIMIT 1');
+check('SP6 every column of «Verbuchte Journale» searches and sorts: the day, a part of who posted (a typed % is literal), the exact count, the exact total; the sorts by total and count both ways; nothing found → none',
+    $spPosted([]) === $spIds('ORDER BY posted_at DESC, id DESC')
+    && $spPosted(['f_posted' => date('d.m.Y', strtotime($spOne['posted_at']))]) === $spIds('WHERE DATE(posted_at) = ? ORDER BY posted_at DESC, id DESC', [substr($spOne['posted_at'], 0, 10)]) && $spPosted(['f_posted' => '2001']) === []
+    && $spPosted(['f_by' => mb_substr($spOne['posted_by'], 1, 3)]) !== [] && $spPosted(['f_by' => '%']) === [] && $spPosted(['f_by' => 'zz_none']) === []
+    && $spPosted(['f_count' => (string) $spOne['invoice_count']]) === $spIds('WHERE invoice_count = ? ORDER BY posted_at DESC, id DESC', [$spOne['invoice_count']])
+    && $spPosted(['f_total' => $spOne['gross_total']]) === $spIds('WHERE gross_total = ? ORDER BY posted_at DESC, id DESC', [$spOne['gross_total']])
+    && $spPosted(['sort' => 'total', 'dir' => 'asc']) === $spIds('ORDER BY gross_total, id') && $spPosted(['sort' => 'count']) === $spIds('ORDER BY invoice_count DESC, id DESC'));
 
 echo "CU. Deleting a contact: creditor's contactUsage provider — «Hat Kreditorenrechnungen» blocks, an empty creditor profile goes with its IBANs (database)\n";
 // module-contact's `contactUsage` (owner 2026-12-09): Creditor\Usage\CreditorContactUsage. «Swisscom» carries the

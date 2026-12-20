@@ -1,6 +1,6 @@
 # persistence-doctrine
 
-2026-11-20
+2026-12-20
 
 ## entry
 
@@ -16,6 +16,7 @@ SOURCE=/packages/persistence-doctrine/src/Bootstrap.php
 SOURCE=/packages/persistence-doctrine/src/EntityManagerFactory.php
 SOURCE=/packages/persistence-doctrine/src/DoctrineEntityManager.php
 SOURCE=/packages/persistence-doctrine/src/Repository/DoctrineRepository.php
+SOURCE=/packages/persistence-doctrine/src/Repository/PostedJournalPages.php
 SOURCE=/packages/persistence-doctrine/src/Type/MoneyType.php
 SOURCE=/packages/persistence-doctrine/src/Mapping/WriteCounter.php
 SOURCE=/packages/persistence-doctrine/src/EntityManagerHolder.php

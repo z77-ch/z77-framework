@@ -7,6 +7,7 @@ use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
+use Z77\Shared\Listing\PostedJournalSearch;
 
 /**
  * The «Kreditorenjournal» as standard lists (listing.md, creditor plan §8):
@@ -20,7 +21,8 @@ use Z77\Shared\Listing\Parsers;
  *     (an invoice not read yet has none and stands first), 50 per page. On a narrow screen MWST,
  *     «Fällig» and «Bezahlt am» go first, then Konto;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting protocols,
- *     newest first — Verbucht · Von · Rechnungen · Total (written by «Journal verbuchen»);
+ *     newest first — Verbucht · Von · Rechnungen · Total (written by «Journal verbuchen»), every column
+ *     searched and sorted in the database ({@see PostedJournalSearch}, shared by the three journals);
  *   - {@see intakeDefinition()} — tab «Nicht eingelesen» (`?view=intake`, stage 2): the folder files the
  *     intake refused, waiting in `failed/` — Eingang · Datei · Grund · «Erneut versuchen» /
  *     «Entfernen»; led by the checkbox of its own selection with «alle» in the head — «Entfernen …»
@@ -95,14 +97,9 @@ final class CreditorJournalListing
         );
     }
 
-    public static function postedDefinition(): ListDefinition
+    public static function postedDefinition(string $currency): ListDefinition
     {
-        return new ListDefinition(self::POSTED_ID, [
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
-            Column::plain('Rechnungen', '7rem', numeric: true, id: 'count'),
-            Column::plain('Total', '8rem', numeric: true, id: 'total'),
-        ], 'posted', self::LIMIT, ['view' => self::VIEWS]);
+        return new ListDefinition(self::POSTED_ID, PostedJournalSearch::columns($currency, 'Rechnungen', '7rem'), 'posted', self::LIMIT, ['view' => self::VIEWS]);
     }
 
     public static function intakeDefinition(): ListDefinition

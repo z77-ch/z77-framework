@@ -8,7 +8,7 @@
  * level at a time; without the script the indented list of links. Every group is a plain link to
  * the list with `?group=<id>` — the list's extra `group`, so the choice IS the address
  * (bookmarkable, validated by the list definition). A group shows its articles INCLUDING its
- * sub-groups, and so does its count.
+ * sub-groups, and so does its count — of the articles the filter «Aktive ▾» (`toolbar`) shows.
  *
  * The other state of the list (search, sort) travels along (`ListState::query()`); the page
  * starts at 1 again.

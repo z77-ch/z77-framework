@@ -19,6 +19,7 @@ use Z77\Core\DI,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\PostedJournalSearch,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
 ;
@@ -100,15 +101,16 @@ trait InvoiceJournalControllerTrait
             'fmt'          => static fn(?Money $m) => AmountFormat::of($m),
         ];
         if ($view === InvoiceJournalListing::VIEW_POSTED) {
-            $posted       = ColumnChoice::apply(InvoiceJournalListing::postedDefinition());
+            $posted       = ColumnChoice::apply(InvoiceJournalListing::postedDefinition($currency));
             $postedState  = $posted->readRequest($request);
-            $total        = $this->journalService()->countProtocols();
+            $search       = PostedJournalSearch::from($postedState);
+            $total        = $this->journalService()->countProtocols($search);
             $paging       = $postedState->paging($total);
             $context     += [
                 'definition' => $posted,
                 'state'      => $postedState,
                 'paging'     => $paging,
-                'protocols'  => $total === 0 ? [] : $this->journalService()->protocols($paging->offset(), $paging->pageSize, $postedState->descending),
+                'protocols'  => $total === 0 ? [] : $this->journalService()->protocols($search, $paging->offset(), $paging->pageSize),
                 'documents'  => [],
             ];
         } else {
