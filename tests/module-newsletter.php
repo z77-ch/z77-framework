@@ -262,6 +262,7 @@ use Z77\Shared\Mail\SenderIdentities;
 use Z77\Shared\Mail\SenderIdentity;
 use Z77\Shared\Mail\MailTransport;
 use Z77\Module\Newsletter\Block\MailBlock;
+use Z77\Module\Newsletter\Block\DescribesBlock;
 use Z77\Module\Newsletter\Block\MailBlocks;
 use Z77\Module\Newsletter\Block\MailImage;
 use Z77\Module\Newsletter\Block\MailRenderContext;
@@ -375,6 +376,26 @@ final class HarnessDeliveryBlock extends AbstractMailBlock
 {
     public function type(): string { return 'delivery'; }
     public function label(): string { return 'Lieferung'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string { return ''; }
+}
+
+/** A project block on the contract itself (no base class), as contract v1 allows — and one that says what it does. */
+class HarnessDirectBlock implements MailBlock
+{
+    public function type(): string { return 'direct'; }
+    public function label(): string { return 'Direkt'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string { return ''; }
+    public function renderText(array $data, MailRenderContext $context): ?string { return null; }
+    public function problems(array $data, \Z77\Module\Newsletter\NewsletterView $newsletter): array { return []; }
+}
+
+final class HarnessDescribedBlock extends AbstractMailBlock implements DescribesBlock
+{
+    public function type(): string { return 'described'; }
+    public function label(): string { return 'Lieferdaten'; }
+    public function description(): string { return ' Zeigt die nächste <Lieferung>. '; }
     public function schema(): array { return []; }
     public function render(array $data, MailRenderContext $context): string { return ''; }
 }
@@ -881,6 +902,15 @@ check('R5 a project source in its extension file joins the built-in one, in modu
     json_encode($sources->keys()));
 check('R6 a project block in its extension file is registered by its type(), after the built-in ones', MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider', 'delivery']
     && MailBlocks::fromModules($modules)->get('delivery') instanceof HarnessDeliveryBlock);
+$described = new MailBlocks([HarnessDirectBlock::class, HarnessDeliveryBlock::class, HarnessDescribedBlock::class]);
+$builtinTexts = [];
+foreach (MailBlocks::fromModules($modules)->types() as $type) {
+    $builtinTexts[$type] = MailBlocks::fromModules($modules)->description($type);
+}
+check('R6a description(): the sentence of a block with `DescribesBlock`, trimmed; \'\' for a block without it, one that implements the contract directly included; of the built-in ones only «Spalten» has one; an unknown type throws',
+    $described->description('direct') === '' && $described->description('delivery') === '' && $described->description('described') === 'Zeigt die nächste <Lieferung>.'
+    && array_keys(array_filter($builtinTexts)) === ['columns'] && caught(fn() => $described->description('nope'), \OutOfBoundsException::class) !== null,
+    json_encode($builtinTexts, JSON_UNESCAPED_UNICODE));
 $links = NewsletterLinks::fromModules($modules);
 check('R7 a link in a project module\'s config: path, label, url() with the token in place of {token}',
     $links->names() === ['order'] && $links->path('order') === '/bestellung/{token}' && $links->label('order') === 'Bestellseite'
@@ -3636,6 +3666,11 @@ check('Y3a two new windows never collide: each render has its own key — the fo
     && str_contains($twoAHtml, 'id="nl-form-' . $twoA['key'] . '"') && !str_contains($twoAHtml, $twoB['key'])
     && str_contains($twoAHtml, 'data-nl-tabcount="' . $twoA['key'] . '"') && str_contains($twoAHtml, 'id="nl-' . $twoA['key'] . '-source"'),
     json_encode([$twoA['key'], $twoB['key']]));
+check('Y3f the editor shows a block\'s one sentence (`DescribesBlock`): «Spalten» in its empty card and, not chosen yet, hidden under «+ Block hinzufügen»; the other blocks show none',
+    ($twoA['descriptions'] ?? null) === ['columns' => 'Zwei Spalten nebeneinander, je mit Bild, Überschrift und Text.']
+    && substr_count($twoAHtml, 'data-ce-description>') === 1 && preg_match('~<template data-ce-tpl="columns">.{0,900}?data-ce-description>Zwei Spalten nebeneinander~s', $twoAHtml) === 1
+    && substr_count($twoAHtml, 'data-ce-add-hint=') === 1 && str_contains($twoAHtml, 'data-ce-add-hint="columns" hidden>Zwei Spalten nebeneinander'),
+    json_encode($twoA['descriptions'] ?? null, JSON_UNESCAPED_UNICODE));
 // A refused first «Speichern» writes nothing — the content (an unknown block, no title) as the recipients (a parameter the source refuses, an unknown Art).
 $refusedRuns = [
     'content'    => $addSave($blankCtx, ['blocks' => json_encode([['type' => 'gibts-nicht']]), 'title' => '']),

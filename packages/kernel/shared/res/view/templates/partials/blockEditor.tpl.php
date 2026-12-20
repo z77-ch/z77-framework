@@ -35,6 +35,9 @@
  * @var array<string,string>|null $types    the add bar's choice, type => label, in that order
  *                                (default: every type of `schemas`, label = type); the label also
  *                                heads the type's cards
+ * @var array<string,string>|null $descriptions  type => one sentence that says what the block does,
+ *                                shown under the head of its cards and, for the type chosen, under
+ *                                the add bar; a type without one shows nothing (default: none)
  * @var array<int,mixed>|null     $blocks   free mode: the current blocks (non-arrays are skipped)
  * @var list<array{slot: array{key: string, label: string}|null, block: array<string,mixed>}>|null $rows
  *                                fixed mode: the rows `Blueprint::arrange()` gives; null = free mode
@@ -48,6 +51,7 @@
 
 $types     = $types ?? array_combine(array_keys($schemas), array_keys($schemas));
 $blocks    = $blocks ?? [];
+$descriptions = array_filter(array_map(static fn(mixed $d): string => trim((string)$d), $descriptions ?? []), static fn(string $d): bool => $d !== '');
 $rows      = $rows ?? null;
 $name      = (string)($name ?? 'blocks');
 $actions   = $actions ?? [];
@@ -237,8 +241,8 @@ $ceField = function (array $f, array $values) use ($ceInput, $ceScalarRow, $ceOb
 
 // A full block card (header tools + body fields). $values = the block's data.
 // With $slot (fixed mode) the card is fixed: slot label, no move/remove tools.
-$ceBlock = function (string $type, array $schema, array $values, ?array $slot = null) use ($ceField, $types): string {
-    $body = '';
+$ceBlock = function (string $type, array $schema, array $values, ?array $slot = null) use ($ceField, $types, $descriptions): string {
+    $body = isset($descriptions[$type]) ? '<small class="ce-field__hint" data-ce-description>' . e($descriptions[$type]) . '</small>' : '';
     foreach ($schema as $f) {
         $body .= $ceField($f, $values);
     }
@@ -325,7 +329,12 @@ $ceUnknownBlock = function (array $block, bool $orphan = false): string {
                     </select>
                     <button type="button" class="be-btn be-btn--ghost" data-ce-add>+ Block hinzufügen</button>
                 </div>
-                <?php endif; ?>
+                <?php // The sentence of the chosen type (editor.js switches it); without any, the markup stays as it was.
+                    foreach (array_intersect_key($descriptions, $types) as $t => $description):
+                        echo '<small class="ce-field__hint" data-ce-add-hint="' . e((string)$t) . '"'
+                            . ((string)$t === (string)array_key_first($types) ? '' : ' hidden') . '>' . e($description) . "</small>\n";
+                    endforeach;
+                endif; ?>
 
                 <details class="ce-preview">
                     <summary>JSON-Vorschau</summary>

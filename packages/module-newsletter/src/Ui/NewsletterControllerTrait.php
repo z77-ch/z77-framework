@@ -1114,6 +1114,7 @@ trait NewsletterControllerTrait
             'editable'      => $isDraft,
             'schemas'       => $drafts->schemas(),
             'types'         => $types,
+            'descriptions'  => $drafts->blockDescriptions(),
             'documents'     => $this->newsletterDocuments(),
             'placeholders'  => $mails->renderer()->knownNames($newsletter),
             'sourceLabels'  => $drafts->sourceLabels(),

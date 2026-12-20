@@ -218,11 +218,12 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         </div>
                     </div>
                     <?= $this->partial('partials/blockEditor', [
-                        'schemas'   => $schemas,
-                        'types'     => $types,
-                        'blocks'    => $form['blocks'],
-                        'name'      => 'blocks',
-                        'documents' => $documents,
+                        'schemas'      => $schemas,
+                        'types'        => $types,
+                        'descriptions' => $descriptions ?? [],
+                        'blocks'       => $form['blocks'],
+                        'name'         => 'blocks',
+                        'documents'    => $documents,
                     ], 'Z77\\Shared') ?>
                     <?php else: ?>
                     <p class="be-form__hint">Der Inhalt ist ab «Geplant» eingefroren.</p>

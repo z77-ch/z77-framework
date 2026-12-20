@@ -23,6 +23,7 @@
  *                                    fresh id from documents/media-field.js at its click.
  *   [data-ce-raw]                    unknown-type block → emit its JSON verbatim
  *   [data-ce-tpl="<type>"]           <template> for a fresh block of that type
+ *   [data-ce-add-hint="<type>"]      the sentence of a type under the add bar; only the chosen type's shows
  *   input[name="blocks"][data-ce-json]   hidden submit field (kept in sync; its first value is
  *                                    the loaded state — core.js «dirty forms» `settle()`)
  *
@@ -141,6 +142,13 @@
             empty.hidden = has;
         }
 
+        function updateAddHint() {
+            if (!addType) return;
+            editor.querySelectorAll('[data-ce-add-hint]').forEach(function (hint) {
+                hint.hidden = hint.getAttribute('data-ce-add-hint') !== addType.value;
+            });
+        }
+
         function cloneTemplate(tpl) {
             // <template>.content is inert; first element child is the card/row.
             return tpl.content.firstElementChild.cloneNode(true);
@@ -211,12 +219,13 @@
             sync();
         });
         editor.addEventListener('change', function (e) {
-            if (e.target === addType) return;
+            if (e.target === addType) { updateAddHint(); return; }
             sync();
         });
 
         updateEmpty();
         updateAllLimits();
+        updateAddHint();
         sync();
         // The JSON just written is the loaded state, not an edit: a form that counts its unsaved
         // changes (core.js «dirty forms», the newsletter window) takes its base again.

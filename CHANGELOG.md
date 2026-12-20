@@ -16,6 +16,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-newsletter — a mail block can say what it does.** A block class adds the optional interface
+  `Z77\Module\Newsletter\Block\DescribesBlock` with one method, `public function description(): string` — one short sentence, plain text.
+  The editor shows it under the head of the block's card and under the choice beside «+ Block hinzufügen». A project adds its text with
+  `final class MyBlock extends AbstractMailBlock implements DescribesBlock`; a block without it works and looks as before. Of the built-in
+  blocks only «Spalten» has one. The shared `partials/blockEditor` takes the sentences as `descriptions` (type ⇒ text, optional); the
+  content editor of the web pages passes none and is unchanged.
 - **kernel — an action can stand in another module's layout.** The new key `'layoutModule' => 'frontend'` in a CONTROLLER layout config
   (`src/Ui/Config/{Group}/{controller}ControllerConfig.inc.php`) gives the pages of that controller the website's skeleton, header, footer,
   stylesheets, scripts, site identity and language switch — the project's own ones where it overrides them; the page content stays the
