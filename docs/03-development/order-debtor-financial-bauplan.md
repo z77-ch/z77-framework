@@ -810,6 +810,9 @@ the yearly stocktake corrects. It goes through the same service, with a mandator
 shrinkage, breakage, correction) and a free text, so it stands in the journal marked as a correction
 instead of disguised as a movement.
 
+> **Amended by the owner 2026-12-18** ([ADR-043 addendum](../02-decisions/adr-043-order-status-and-stock-movements.md#addendum-2026-12-18--p7b-stock-owner)
+> point 7): open orders are a WARNING, not a block. Built: [`article.md`](../topics/article.md) «stocktake».
+
 **Stocktaking is a process, not a field:** produce the count list (target balances held with a
 timestamp) → count → enter → show differences → release → book the movements. It is **blocked while
 stock-relevant orders are unbooked** — the same mechanism as the `PeriodCloseCheck` in §5.3, with

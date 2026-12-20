@@ -35,11 +35,18 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 - **Hooks into other modules** (`src/App/Config/orderConfig.inc.php`): the year-close warning for
   orders not yet invoiced (`openWorkChecks` → `Close\InvoiceableOrdersCheck`), debtor's journal
   posting moves invoiced orders to «Gebucht» (`invoicePostedListeners` →
-  `Services\OrderInvoicePostedListener`), dashboard entries (`Dashboard\OrderDashboard`), the
+  `Services\OrderInvoicePostedListener`), the stock registries of module-article (`stockSources` →
+  `Stock\OrderStockSource`, `stockSourceLinks` → `Stock\OrderStockSourceLink`, `openWorkChecks` scope
+  `stocktake` → `Stock\ReservingOrdersCheck`), dashboard entries (`Dashboard\OrderDashboard`), the
   document-mail kinds `quote`, `order-confirmation`, `delivery-note`.
-- **The stock seam**: every write calls article's `StockLedger::bringTo()` once with the order's
-  complete target state (reserved in `confirmed`, consumed from `delivered` on). The ledger behind
-  it writes module-article's stock journal (Auftragswesen › Lager).
+- **Stock**: every write calls article's `StockLedger::bringTo()` once with the order's complete target
+  state — the phase decides, never the status: reserved in `confirmed`, consumed in `delivered` and
+  `closed`, else nothing. The ledger behind it writes module-article's stock journal (Auftragswesen ›
+  Lager). Bringing consumed stock back (moved back, a quantity lowered, deleted) needs a reason. The
+  window marks a quantity above what is available («verfügbar 18 Fl.») — a hint, never a refusal. After
+  the update of an installation with open orders run **«Lager in Betrieb nehmen …»** once, before any
+  count (Lager › Bestand, `OrderService::resyncStock()`): [module-article, «Go-live»](https://github.com/z77-ch/z77-framework/blob/main/packages/module-article/README.md#go-live-the-order-matters).
+  A project that overrides `orderConfig.inc.php` as a whole keeps the three registries above.
 
 ## Requirements
 
@@ -80,15 +87,9 @@ The order list, the order window and both status screens carry German help
 workflow guides under `res/view/templates/Backend/Guide/` («Ablauf eines Auftrags», «Neuen
 Kunden erfassen») feed the backend assistant (ADR-055).
 
-## Not built yet
+## Not built
 
-- **Stock — the rest of plan P7b.** Every order write books into module-article's stock journal
-  (Termin reserves, Geliefert / Abgeschlossen consume), bringing consumed stock back asks for a
-  «Grund der Rückbuchung», and the figures stand under Auftragswesen › Lager. Orders that stood in
-  Termin / Geliefert before the update come in with «Lager in Betrieb nehmen» (Lager › Bestand,
-  `OrderService::resyncStock()`). The order window marks a quantity above what is available
-  («verfügbar 18 Fl.», a hint, never a refusal), and the stocktake warns about the orders in Termin
-  that hold its goods (`Stock\ReservingOrdersCheck`). Not built yet: the closing stage 7.
+- Partial delivery: an order is delivered as a whole (split it into two orders).
 - **The quote is not archived** (owner decision 2026-11-13): its PDF is always rendered from the
   order as it stands. To keep what was offered, a second order with the quote's content is
   captured by hand and parked in a status of phase «Abgelegt»; there is no copy action.

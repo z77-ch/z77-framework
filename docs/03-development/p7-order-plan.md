@@ -355,6 +355,8 @@ final class StockLineTarget { string $lineRef; int $variantId; string $reserved;
 
 ### 8.2 What P7b adds behind it (not in slim)
 
+**Built 2026-12-18 to -20** — as built: [`article.md`](../topics/article.md) «stock in short».
+
 Tables keyed by variant id (`stock_movement` journal; balance and reservation as SUMS of it, a
 cached balance row only if a measured need appears), the difference booking, corrections with
 reason (`stocktake`, `shrinkage`, `breakage`, `correction`, `opening balance`), the dated balance

@@ -23,7 +23,8 @@ use Z77\Module\Order\Entities\SalesOrderLine;
  *   - the line reference is the line ID — stable across saves (`OrderService::update()` rewrites
  *     lines in place), so the journal (keyed by line AND variant) books only real differences.
  *
- * The order never reads the article's stock flag — the ledger decides per variant (plan §8.1).
+ * The article's flag «führt Bestand» plays no part, neither here nor in the ledger: every article line is
+ * journalled, the flag decides only what is shown and counted (ADR-043 addendum 2026-12-18 point 3).
  */
 final class OrderStockTargets
 {

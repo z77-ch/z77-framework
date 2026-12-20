@@ -1,6 +1,6 @@
 {
     "name": "z77/module-article",
-    "description": "Z77 Article Module | article master (product + hidden default variant, price with «gültig ab» history, tax code, revenue account, «führt Bestand») and the stock seam StockLedger (ADR-040, ADR-043, P7 slim).",
+    "description": "Z77 Article Module | article master (product + hidden default variant, price with «gültig ab» history, tax code, revenue account, «führt Bestand») and the stock: movement journal behind the seam StockLedger, manual movements, stocktake (ADR-040, ADR-043).",
     "type": "library",
     "keywords": ["php", "framework", "article", "product", "variant", "price", "stock", "z77"],
     "homepage": "https://github.com/z77-ch/z77-framework",

@@ -107,59 +107,60 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the
   confirmation; a failed or interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new
   request also deletes up to 100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
-- **module-article — the stock journal (P7b stage 1).** Every order write now books its stock into the new journal `stock_movement`
-  (migration `Version20261218150000`, schema only): Termin reserves, Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold
-  nothing — only the difference to what the journal already holds, so a repeated save books nothing. Every article line is journalled,
-  a service too («führt Bestand» only decides what is shown); a return in Termin reserves nothing; negative stock is allowed.
-  **Visible:** bringing consumed stock back (a delivered order moved back, a quantity lowered in Geliefert, «Abgelegt» after
-  Geliefert) asks for the «Grund der Rückbuchung» in the order window — until now that question never came. An article that has stock
-  movements cannot be deleted any more, only deactivated. Orders already in Termin / Geliefert before the update are not in the journal
-  until the step «Lager in Betrieb nehmen» (stage 4, below). **Upgrade:** `vendor/bin/z77-db migrate`. A project that overrides `articleConfig.inc.php` must add
-  `Stock\Entities\StockMovement` to its `doctrineEntities`.
-- **module-article — stock figures, the screens Lager › Bestand and Lager › Bewegungen (P7b stage 2).** A new menu group «Lager» under
-  Auftragswesen: **Bestand** lists every article that «führt Bestand» with Bestand · Reserviert · Verfügbar (negative red), filters
-  Warengruppe, «Bestand: negativ» and «Status», sorts by each figure, and offers Einstandswert / Wert under «Spalten»; ⋮ opens the
-  article's movements or the article. **Bewegungen** is the stock journal, newest first — date, article, kind, quantity, reservation,
-  document and reason; the lock of an order movement opens the order (module-order declares the new registry `stockSourceLinks`).
-  The article gets a **cost price «Einstandswert»** (per unit, one value, no history; migration `Version20261218170000`, one nullable
-  column). **Upgrade:** `vendor/bin/z77-db migrate`; the menu entries come from the navigation seed. A project that overrides
-  `orderConfig.inc.php` must add `stockSourceLinks` (else an order movement reads «Beleg» and «order <id>» and has no lock).
-- **module-article — manual stock movements (P7b stage 3).** Lager › Bestand and Lager › Bewegungen have the action «+ Wareneingang»,
-  its ▾ offers Korrektur, Schwund, Bruch and Anfangsbestand; Bestand's ⋮ has «Wareneingang …» and «Korrektur …» for the row's article.
-  Each opens the window «Lagerbewegung»: a mandatory note and article rows with Bestand and the new balance while typing. «Buchen» writes
-  a numbered «Lagerbeleg»; it is never edited or deleted — «Stornieren …» in its view (the lock in Bewegungen) books a counter document,
-  once. Nothing posts, no cost price is asked, a negative balance is allowed. For a project's import: `Stock\StockBook::record()`.
-  Until «Lager in Betrieb nehmen» (below) is done the window takes a goods receipt only; the other kinds are refused with a sentence
-  that names the step.
-  **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219110000`, one new table `stock_document`, expand-only). A project that overrides
-  `articleConfig.inc.php` must add `Stock\Entities\StockDocument` to its `doctrineEntities`.
-- **module-article, module-order — «Lager in Betrieb nehmen» (P7b stage 4).** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …»
-  while orders in Termin or Geliefert are missing in the stock journal (after the update: the orders from before it). The button opens a
-  last look, then reserves the Termin orders and consumes the Geliefert ones; the orders themselves are not changed. An order that cannot
-  be taken is named with its reason (also one somebody is saving at that moment, on MariaDB and MySQL 8 alike), the others are in;
-  repeating never books twice; a new installation never sees the step. No migration. **Upgrade:** click it once, BEFORE any count or opening balance. A project that overrides `orderConfig.inc.php` must add
-  `stockSources` (else the bar never appears and the old orders stay out of the stock).
-- **module-article — the stocktake, Lager › Inventur (P7b stage 5).** «+ Inventur» opens one for a count time (also in the past) over
-  all stock articles or one product group with its sub-groups; orders still in Termin that hold such goods are listed as a warning. The
-  count window shows Soll, Gezählt, Differenz and value, 100 articles a page; «Drucken ▾» gives the count list (without Soll) and the
-  valued list as PDF. «Inventur abschliessen» corrects the stock by the differences at the count time and freezes the list; a correction
-  is a new stocktake with the same count time: it starts with the counted quantities of the old one (or of all it replaces), so
-  only the wrong figure is changed; the old one then reads «ersetzt durch Inventur n». Nothing is posted to the books.
-  None is opened or closed until «Lager in Betrieb nehmen» is done, and its count time must lie after that step: for an Inventur per
-  year end take the step before the year ends. Nor may it lie before an «Anfangsbestand» that is not reversed (the stock would double):
-  whoever counts first needs none. A correction keeps every article of the old list and its cost prices, so nothing but the changed figure
-  changes; a closed stocktake itself never changes.
-  **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219130000`, two new tables, expand-only); the menu entry comes from the
-  navigation seed. A project that overrides `orderConfig.inc.php` must add `'stocktake'` to `openWorkChecks`, one that overrides
-  `articleConfig.inc.php` the two entities.
-- **module-article — «Bestand per Stichtag …» (P7b stage 6).** A new tool in the toolbar of Lager › Bestand: choose a day (today or
-  earlier) and a product group, «PDF» or «CSV» downloads the stock at the end of that day with Einstandswert, Wert per line and the total.
-  A working list, not the year-end list — computed on every call with TODAY's cost price, and it says so. Books nothing. No migration.
-- **module-order — the hint «verfügbar 18 Fl.» in the order window (P7b stage 6).** The quantity of an article line gets a frame in
-  the warning colour while it is greater than what is available for this order — its own reservation is not counted
-  against it; the hover title says «verfügbar 18 Fl.». It follows the typing and never refuses anything. Only for articles with «Führt
-  Bestand» whose stock was recorded at least once (goods receipt, correction, opening or stocktake), only until the order is delivered.
-  A project that overrides `OrderController/edit.tpl.php` shows none.
+- **Stock management (module-article, module-order) — what an installation does on the update.** The orders now book the stock; new menu
+  group Auftragswesen › Lager with Bestand, Bewegungen and Inventur. The entries below describe the parts. In this order:
+  1. Back up the database, then `composer update` (it also adds the menu entries) and at once `vendor/bin/z77-db migrate`: four migrations
+     of module-article (`Version20261218150000`, `…18170000`, `…19110000`, `…19130000`), new tables and one nullable column, no data step.
+     Without them no order can be saved.
+  2. Only where the project overrides a config file as a whole: `articleConfig.inc.php` needs `StockMovement`, `StockDocument`,
+     `Stocktake` and `StocktakeLine` (`Stock\Entities\`) in `doctrineEntities`; `orderConfig.inc.php` needs `stockSources`,
+     `stockSourceLinks` and the scope `'stocktake'` in `openWorkChecks` (copy them from the package). Without `stockSources` step 3 never
+     shows and the old orders stay out of the stock.
+  3. Right after the update, before anybody works on an order: Lager › Bestand → **«Lager in Betrieb nehmen …»**. It reserves the orders in
+     Termin and deducts the ones in Geliefert that existed before. The bar shows only where there are such orders. Orders already closed
+     before the update are not taken over. It cannot be undone.
+  4. THEN count: Lager › Inventur → «+ Inventur», over all product groups. Closing it sets the stock. An «Anfangsbestand» instead is for
+     figures taken over from another system — never both, the stock would double. Until step 3 is done both are refused; the count time
+     must lie after it, so an Inventur per year end needs step 3 before the year ends.
+  5. Optional, before that Inventur is closed: the cost price «Einstandswert» per article. The valued list keeps the price of the closing.
+
+  An installation that counts no stock has only steps 1 and 2 — and the bar of step 3 until somebody clicks it.
+- **module-article — the stock journal.** Every order write books its stock into the new journal `stock_movement`: Termin reserves,
+  Geliefert / Abgeschlossen consume, Eröffnet and Abgelegt hold nothing — only the difference to what the journal already holds, so a
+  repeated save books nothing. Every article line is journalled, a service too («Führt Bestand» only decides what is shown); a return in
+  Termin reserves nothing; negative stock is allowed. **Visible:** bringing consumed stock back (a delivered order moved back, a quantity
+  lowered in Geliefert, «Abgelegt» after Geliefert) asks for the «Grund der Rückbuchung» in the order window — until now that question
+  never came. An article that has stock movements cannot be deleted any more, only deactivated.
+- **module-article — stock figures, the screens Lager › Bestand and Lager › Bewegungen.** **Bestand** lists every article that «führt
+  Bestand» with Bestand · Reserviert · Verfügbar (negative red), filters Warengruppe, «Bestand: negativ» and «Status», sorts by each
+  figure, and offers Einstandswert / Wert under «Spalten»; ⋮ opens the article's movements or the article. **Bewegungen** is the stock
+  journal, newest first — date, article, kind, quantity, reservation, document and reason; the lock of an order movement opens the order
+  (registry `stockSourceLinks`, filled by module-order). The article gets a **cost price «Einstandswert»** (per unit, one value, no history).
+- **module-article — manual stock movements.** Lager › Bestand and Lager › Bewegungen have the action «+ Wareneingang», its ▾ offers
+  Korrektur, Schwund, Bruch and Anfangsbestand; Bestand's ⋮ has «Wareneingang …» and «Korrektur …» for the row's article. Each opens the
+  window «Lagerbewegung»: a mandatory note and article rows with Bestand and the new balance while typing. «Buchen» writes a numbered
+  «Lagerbeleg»; it is never edited or deleted — «Stornieren …» in its view (the lock in Bewegungen) books a counter document, once.
+  Nothing posts, no cost price is asked, a negative balance is allowed. Until «Lager in Betrieb nehmen» is done the window takes a goods
+  receipt only. For a project's import: `Stock\StockBook::record()` (example in the module README).
+- **module-article, module-order — «Lager in Betrieb nehmen».** Lager › Bestand shows a bar «Lager noch nicht in Betrieb · …» while orders
+  in Termin or Geliefert are missing in the stock journal. The button opens a last look, then reserves the Termin orders and deducts the
+  Geliefert ones; the orders themselves are not changed. An order that cannot be taken is named with its reason (also one somebody is
+  saving at that moment), the others are in; repeating never books twice; a new installation never sees the step. A project's own source
+  of stock movements joins through the registry `stockSources` (README).
+- **module-article — the stocktake, Lager › Inventur.** «+ Inventur» opens one for a count time (also in the past) over all stock articles
+  or one product group with its sub-groups; orders still in Termin that hold such goods are listed as a warning. The count window shows
+  Soll, Gezählt, Differenz and value, 100 articles a page; «Drucken ▾» gives the count list (without Soll) and the valued list as PDF.
+  «Inventur abschliessen …» corrects the stock by the differences at the count time and freezes the list. A correction is a new stocktake
+  with the same count time: it starts with the counted quantities of the old one (or of all it replaces), keeps its articles and its cost
+  prices, so only the wrong figure is changed; the old one never changes and reads «ersetzt durch Inventur n». Nothing is posted.
+- **module-article — «Bestand per Stichtag …».** A tool in the toolbar of Lager › Bestand: choose a day (today or earlier) and a product
+  group, «PDF» or «CSV» downloads the stock at the end of that day with Einstandswert, Wert per line and the total. A working list, not
+  the year-end list — computed on every call with TODAY's cost price, and it says so. Books nothing.
+- **module-order — the hint «verfügbar 18 Fl.» in the order window.** The quantity of an article line gets a frame in the warning colour
+  while it is greater than what is available for this order — its own reservation is not counted against it; the hover title says
+  «verfügbar 18 Fl.». It follows the typing and never refuses anything. Only for articles with «Führt Bestand» whose stock was recorded at
+  least once (goods receipt, correction, opening or stocktake), only until the order is delivered. A project that overrides
+  `OrderController/edit.tpl.php` shows none.
 - **kernel — core.js «row hints».** `data-row-hints="<url>"` on a rows container: a field per row the server has something to say about
   is marked (`data-warn`), the text is its title — asked again while the rows are edited (contract in `fetch.md`).
 - **module-backend — field marks are one family: the field's frame.** Red (`aria-invalid`) = an error, does not save; the warning

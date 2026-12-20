@@ -10,7 +10,9 @@ readings in §12 «Settled while building», for the owner's look); **stage 3 bu
 (manual movements, the window «Lagerbewegung», the help texts); **stage 4 built 2026-12-19**
 (go-live, «Lager in Betrieb nehmen») — both approved by the owner 2026-12-19, stage 3 with a guard
 until the go-live step is done (§12 stage 3 point 9); **stage 5 built 2026-12-19** (the stocktake);
-**stage 6 built 2026-12-19** (the «verfügbar» hint, «Bestand per Stichtag»); stage 7 not built. Triage
+**stage 6 built 2026-12-19** (the «verfügbar» hint, «Bestand per Stichtag»); **stage 7 (close): docs,
+help, upgrade note and a walk through a whole installation done 2026-12-20** — open are the owner's
+live test and the release. As built: [`article.md`](../topics/article.md) «stock in short». Triage
 ([`triage.md`](triage.md)): data model defined (§4), questions decided (§13), dependencies built
 (P7 slim's seam, §3), effort estimated (§12). **One item stays open, deferred:** what «erledigt,
 nicht lagerwirksam» for collective orders means (ADR-043 addendum 2026-12-04 point 8) — described
@@ -793,6 +795,28 @@ confirms or corrects:
    the foot), not the board's drawn head; a negative figure is not red there.
 10. **CSV**: there was no CSV export in the framework to follow (EXPORT-SHEET-001 is open). UTF-8 with BOM, `;`,
     title, note and product group above the head; a typed cell that would start a formula gets a leading apostrophe.
+
+**Stage 7 (2026-12-20)** — close. The whole life of an installation walked once on a temporary
+database with the real services, controllers and templates: update with open orders → «Lager in
+Betrieb nehmen» → goods receipt → orders through all phases, back with a reason, deleted → opening
+stocktake → correction → «Bestand per Stichtag» over five days. Every figure compared with a hand
+calculation, on Bestand, Bewegungen (summed), the article list, the article window and the dated list:
+all agree. One fault found and fixed: the proposed count time is the NEXT full minute (I24a).
+
+Where the code differs from this plan's sections (the code holds):
+
+1. §2 P5: a reason only where the journal holds POSITIVE consumption (stage 1 point 1).
+2. §4.1: `stock_document` has `reverses_id`; `stocktake` has `scope_label`, `open_mark`, `replaced_by_id`
+   and the settling stamps; `stocktake_line` has no `note` but number, name and unit; its rows exist for
+   counted articles only until closing writes one for every article.
+3. §4.4, §8 B5: «Einstandswert» stands in the section «Lager» of the article window, not beside the price; it is also read by the column «Wert» of Bestand and by «Bestand per Stichtag».
+4. §4.4, §6.3: a correction is valued with the cost prices of the list it replaces, not with today's.
+5. §6.5: `resyncStock()` takes Termin and Geliefert; orders closed before the update stay out (owner).
+6. §8 B3: the opening kind reads «Anfangsbestand», not «Eröffnungsbestand».
+7. §8 B4, §11 point 3: the stocktake is «abgeschlossen», never «gebucht»; no box for the first stocktake.
+8. §8 B6: the hint is a frame on the quantity, not a line under the row (owner).
+9. §11: an opening balance OR an opening stocktake, and both only after the step — the screens enforce it,
+   `StockBook` does not.
 
 ---
 

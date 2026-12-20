@@ -137,7 +137,7 @@ Size: S ≈ hours, M ≈ a day or two, L ≈ several days. Top first.
 | 18 | Content blueprints follow-ups (a)–(c) | M each | — | [content.md](../topics/content.md) |
 | 19 | DMS: `SaveService` orphan cleanup, video poster on overwrite, deploy notes; ZIP Z5 Drive UI (board first); share materialization | S / S / S; L; L | — | [documents.md](../topics/documents.md) |
 | 20 | P5 part 2 — VAT return, `vat-settled`, ESTV form mapping; then the debtor VAT quarter lock | L | owner decision 2026-09-30 recorded (ADR-042 addendum) | [financial.md](../topics/financial.md), [vat.md](../topics/vat.md), [debtor.md](../topics/debtor.md) |
-| 21 | P7b stock journal ledger | L | — | [article.md](../topics/article.md) |
+| 21 | ~~P7b stock journal ledger~~ — built 2026-12-18 to -20 | L | — | [article.md](../topics/article.md) |
 | 22 | Import seam for module validators (`AddressType`, `TaxCode` / `TaxRate`) | M | kernel `ImportServiceFactory` seam | [contact.md](../topics/contact.md), [vat.md](../topics/vat.md) |
 | 23 | Correction of a POSTED receipt through the ledger | M | — | [receipt.md](../topics/receipt.md) |
 | 24 | Newsletter (step 4) | L | — | [mailing.md](../topics/mailing.md) |

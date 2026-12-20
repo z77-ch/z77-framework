@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last updated:** 2026-06-06 · milestones and status note 2026-11-20
+**Last updated:** 2026-06-06 · milestones and status note 2026-12-20
 
 > The sections from «Priorities of 2026-06» down are a snapshot of 2026-06 and are kept as
 > history. What is open today: [pendenzen-2026-11-12.md](pendenzen-2026-11-12.md) and each
@@ -15,6 +15,7 @@
 | M3 — Framework Core | `[DONE]` | PHP structure, autoloading, routing — code integrated and reviewed |
 | M4 — First Production Use | `[DONE]` | Integration into a live project — client websites run on the web stack (1.x on Packagist since 2026-07-15) |
 | Release 2.0.0 — Business Suite | `[DONE]` 2026-11-20 | First release with the business suite on Packagist: `persistence-doctrine`, `module-vat`, `-contact`, `-mandator`, `-financial`, `-article`, `-debtor`, `-order`, `-receipt`, `-mailing`, `-creditor`, `-member`, `-api` and `kibot` (14 new packages, 19 split targets); the web stack moves to 2.0.0 with them (breaking changes since `1.6.0`: [`upgrade-1.6-to-2.0.md`](upgrade-1.6-to-2.0.md), `CHANGELOG.md`). Precondition met 2026-11-19: the suite runs in production on the owner's own server. The manual explains only the Packagist installation now (D5). Plan, decisions D1–D5 and the after-tag steps (skeleton, clean-folder check, live projects): [`release-2.0.0-bauplan.md`](release-2.0.0-bauplan.md). |
+| P7b — stock management | built 2026-12-20, owner's live test and release open | The stock behind the orders: movement journal, Lager › Bestand / Bewegungen / Inventur, manual movements, cost price, «Lager in Betrieb nehmen», «Bestand per Stichtag» ([plan](p7b-stock-plan.md), [article.md](../topics/article.md) «stock in short») |
 
 ## History
 
