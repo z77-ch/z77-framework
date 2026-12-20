@@ -562,6 +562,13 @@ check('H6 without the script a page: no window attribute, «Zurück», the empty
     !str_contains($pkPage, 'data-window=') && str_contains($pkPage, 'href="/p/edit"') && str_contains($pkPage, '<p class="be-list__empty">Nichts gefunden.</p>')
     && throws(fn() => $pkView($pkRead([], 5), ['definition' => $pkBad]), \InvalidArgumentException::class)
     && throws(fn() => $pkView($pkRead([], 5), ['row' => static fn(array $row): array => ['value' => '1', 'label' => 'x', 'cells' => [['a']]]]), \InvalidArgumentException::class));
+$pkLink = $pkView($pkRead([], 5), ['field' => null, 'row' => $pkLinkRow = static fn(array $row): array => ['href' => '/p/new?from=' . $row['id'] . '&fresh=1', 'label' => $row['name'], 'cells' => [[e($row['name'])], ['Bern'], ['1.00']]]]);
+check('H6a without a `field` the choice is a LINK (a window that only opens the next step, owner 2026-12-19): the SAME icon, title and spoken name, loaded into this window — as a page a plain link; no POST form, no button in a row, the cells search as ever; a row without its `href` / its `value` is refused; the empty line stands under the table, not in its first column',
+    str_contains($pkLink, '<a href="/p/new?from=5&amp;fresh=1" data-window-link class="be-icon-btn" title="Übernehmen" aria-label="«A &amp; B» übernehmen"><svg') && substr_count($pkLink, 'title="Übernehmen"') === 2 && substr_count($pkLink, '</svg></a></span>') === 2
+    && !str_contains($pkLink, 'method="post"') && !str_contains($pkLink, 'thing-pick-choose') && str_contains($pkLink, '<label class="be-list__cell" for="' . $pkDef->inputId('f_name') . '">A &amp; B</label>')
+    && str_contains($pkView($pkRead([], 5), ['field' => null, 'row' => $pkLinkRow, 'window' => null]), '<a href="/p/new?from=5&amp;fresh=1" class="be-icon-btn"')
+    && throws(fn() => $pkView($pkRead([], 5), ['field' => null]), \InvalidArgumentException::class) && throws(fn() => $pkView($pkRead([], 5), ['row' => $pkLinkRow]), \InvalidArgumentException::class)
+    && preg_match('#</div>\s*</div>\s*<p class="be-list__empty">#', $pkPage) === 1);
 $pkShared = dirname((new \ReflectionClass(ListPicker::class))->getFileName(), 3);
 check('H7 the magnifier is gone for good: `shownFinds` and `be-list__find--shown` in no partial and no stylesheet of the backend',
     array_filter(array_merge(glob($pkShared . '/res/view/templates/partials/*.tpl.php'), glob(dirname($pkShared, 2) . '/module-backend/res/scss/components/*.scss'), [dirname($pkShared, 2) . '/module-backend/res/assets/css/base.css']),

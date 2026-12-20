@@ -25,6 +25,15 @@ use Z77\Module\Newsletter\Sending\RecipientStatus;
  */
 final class SendStatus
 {
+    /** A newsletter's state in one word — the list's column «Status» ({@see listWord()}) and the selection window's. */
+    public const STATE_WORDS = [
+        NewsletterView::STATE_DRAFT     => 'Entwurf',
+        NewsletterView::STATE_SCHEDULED => 'Geplant',
+        NewsletterView::STATE_SENDING   => 'Wird versendet',
+        NewsletterView::STATE_SENT      => 'Versendet',
+        NewsletterView::STATE_CLOSED    => 'Abgeschlossen',
+    ];
+
     /**
      * @param list<string> $lines    further lines under the sentence (links, the test door)
      * @param list<string> $problems why nothing moves (the automatic sending, mail not configured, an overdue list)
@@ -168,15 +177,15 @@ final class SendStatus
     {
         $included = array_sum($counts) - ($counts['excluded'] ?? 0);
         $done     = ($counts['sent'] ?? 0) + ($counts['failed'] ?? 0);
+        if ($newsletter->isTemplate()) {
+            return 'Vorlage';
+        }
 
-        return match (true) {
-            $newsletter->isTemplate()                                     => 'Vorlage',
-            $newsletter->getState() === NewsletterView::STATE_DRAFT       => 'Entwurf',
-            $newsletter->getState() === NewsletterView::STATE_SCHEDULED   => 'Geplant'
-                . ($newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now ? ' (überfällig)' : ''),
-            $newsletter->getState() === NewsletterView::STATE_SENDING     => 'Wird versendet ' . $done . ' / ' . $included,
-            $newsletter->getState() === NewsletterView::STATE_SENT        => 'Versendet ' . ($counts['sent'] ?? 0),
-            default                                                        => 'Abgeschlossen',
+        return self::STATE_WORDS[$newsletter->getState()] . match ($newsletter->getState()) {
+            NewsletterView::STATE_SCHEDULED => $newsletter->getScheduledAt() !== null && $newsletter->getScheduledAt() <= $now ? ' (überfällig)' : '',
+            NewsletterView::STATE_SENDING   => ' ' . $done . ' / ' . $included,
+            NewsletterView::STATE_SENT      => ' ' . ($counts['sent'] ?? 0),
+            default                         => '',
         };
     }
 

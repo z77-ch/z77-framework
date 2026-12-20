@@ -248,7 +248,8 @@ boards — for the owner's look:
   (unsaved edits lost — the help says so);
 - the live list and the send's recipient list are searched / paged in PHP; the list's status column
   is not searchable; only the window's status card updates itself while sending;
-- the chooser («Aus Vorlage …» / «Aus Newsletter …») shows the newest 50, no search.
+- the chooser («Aus Vorlage …» / «Aus Newsletter …») shows the newest 50, no search (until 2026-12-20 — a
+  standard list since, newsletter.md `## screens`).
 
 Open after stage 5: «Senden als» (sender identity) not selectable in the window (resolved 2026-12-07,
 newsletter.md NEWSLETTER-SENDER-001); «Löschen …» only

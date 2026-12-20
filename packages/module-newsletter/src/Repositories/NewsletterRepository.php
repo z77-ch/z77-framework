@@ -154,6 +154,8 @@ class NewsletterRepository extends DoctrineRepository
         $order = match ($search->sort) {
             'title'   => "n.title {$dir}, n.id {$dir}",
             'subject' => "n.subject {$dir}, n.id {$dir}",
+            // closed · draft · sent — the order of their words too (Abgeschlossen · Entwurf · Versendet).
+            'state'   => "n.state {$dir}, n.updated_at DESC, n.id DESC",
             'send'    => "COALESCE(n.sent_at, n.send_started_at, n.scheduled_at) {$dir}, n.id {$dir}",
             default   => "n.updated_at {$dir}, n.id {$dir}",
         };
@@ -199,12 +201,12 @@ class NewsletterRepository extends DoctrineRepository
                 $types[]  = ParameterType::STRING;
             }
         }
-        if ($search->sourceKeys !== null) {
-            if ($search->sourceKeys === []) {
+        foreach (['source_key' => $search->sourceKeys, 'state' => $search->states] as $column => $keys) {
+            if ($keys === []) {
                 $parts[] = '1 = 0';
-            } else {
-                $parts[]  = 'n.source_key IN (?)';
-                $params[] = $search->sourceKeys;
+            } elseif ($keys !== null) {
+                $parts[]  = "n.{$column} IN (?)";
+                $params[] = $keys;
                 $types[]  = ArrayParameterType::STRING;
             }
         }
