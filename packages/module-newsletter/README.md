@@ -138,11 +138,34 @@ The service a project calls: `Newsletters::create()` → `resolveToken()`, `find
 `close()`, `draft()` (a new draft from project code, copied from a template or — without `$copyOf`
 — from the newest newsletter of the source whose send has STARTED, never a draft), `templates()`
 (every template, newest first — find one by title, hand its id to `draft()`), `lastOfSource()`
-(what `draft()` would copy), `findBySource()` (the newsletters of a source by a stored parameter)
-and the static `windowUrl()` (the backend window's address); a token resolves to a
+(what `draft()` would copy), `findBySource()` (the newsletters of a source by a stored parameter),
+`deleteDraft()` (below) and the static `windowUrl()` (the backend window's address); a token resolves to a
 `RecipientAccess` (`mayChange()` = open and not a test). A
 source may also implement `Source\ChecksParameters` (`problems(array $parameters, ?int $newsletterId)`,
 the id null before the newsletter exists) — its problems block the send.
+
+**Deleting a project's record with its draft** (2026-12-20) — `deleteDraft(int $newsletterId): void` deletes a DRAFT with its
+manual exclusions and its test rows, by the same rule as the screens' «Löschen …». Inside an open unit of work it joins: both
+go, or neither. Call it first, catch the refusal outside:
+
+```php
+try {
+    $em->getTransaction(Job::class)->run(function () use ($em, $job): void {
+        Newsletters::create()->deleteDraft($job->getNewsletterId());
+        $em->remove($job);
+    });
+} catch (\LogicException $e) {
+    $error = $e->getMessage();   // German, for the operator; nothing was deleted
+}
+```
+
+- `\LogicException`: scheduled, sending, sent or closed — or a template. Caught INSIDE `run()`, the unit of work is rolled back all
+  the same (`TransactionRolledBackException`). Entities loaded before a refusal are detached: load them again.
+- An id that no longer exists is no error — there is nothing left to delete.
+- It is judged on the row as it is now, under its lock, which holds until the outermost `run()` ends: a send or a schedule started
+  in another window comes first (then the deletion is refused) or waits and is refused itself. Keep the unit of work short.
+- A record stored by the File driver (`#[Entity('file')]`) cannot join — `getTransaction()` refuses it, and its removal is never rolled
+  back. Call `deleteDraft()` first, on its own, then delete the record; should that fail, the same click again finishes it.
 
 **Source contract v1.2** (2026-12-17, ADR-063) — no signature changed, the behaviour did:
 

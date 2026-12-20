@@ -838,7 +838,7 @@ trait NewsletterControllerTrait
                         return $this->newsletterChildDone('Newsletter «' . $newsletter->getTitle() . '» abgeschlossen', (int) $newsletter->getId());
                     default:
                         $title = $newsletter->getTitle();
-                        $this->newsletterDrafts()->delete($newsletter);
+                        $this->newsletterDrafts()->delete((int) $newsletter->getId());
                         $this->messageService->pushFlash('success', ($newsletter->isTemplate() ? 'Vorlage' : 'Entwurf') . ' «' . $title . '» gelöscht');
 
                         // The deleted newsletter's own window goes too (opened from its action row or the list).

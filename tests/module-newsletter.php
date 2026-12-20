@@ -96,7 +96,9 @@
  *     counts, pace), the scheduled send (due time, «Planung aufheben», refused
  *     at due time stays scheduled), the test mail's mail check before its row,
  *     `Newsletters::draft()` (parameters validated, from a template / the last
- *     newsletter / empty).
+ *     newsletter / empty);
+ *   - (DD) `Newsletters::deleteDraft()` (2026-12-20): what goes, what is refused, joined with the
+ *     project's own record, the row's lock against a send of another window (two connections).
  *
  * The Art per newsletter (newsletter-sources-bauplan.md stage 1, 2026-12-06): contract v1.1 in
  * S / V (RecipientCandidate::$basis, NewsletterView::$basis, draft()'s $basis — all last and
@@ -2952,6 +2954,155 @@ $noMailE = caught(fn() => $noMail->sendTest($entity($v2->id), 'test@muster.ch'),
 check('M12 the test mail checks «mail configured» BEFORE it writes its test row (bauplan stage 3): refused with the reason, no row left behind',
     $noMailE !== null && $noMailE->getMessage() === MailSetup::NOT_CONFIGURED && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE state = 'test'") === $testRowsBefore
     && $noMail->mailProblems() === [MailSetup::NOT_CONFIGURED]);
+
+// ── DD. deleteDraft() ────────────────────────────────────────────────────
+
+echo "DD. Newsletters::deleteDraft() (2026-12-20): one unit of work with the project's own record, judged under the row's lock\n";
+// Two windows = two EntityManagers with a connection each, so a wait is seen as «lock wait timeout» after
+// 1 s. The harness's own EntityManager stays out of it: a rollback would detach what other sections hold.
+$ddEm = static function (): UnifiedEntityManager {
+    $own = new UnifiedEntityManager(DI::getDataSourceResolver());
+    (fn() => $this->connection()->executeStatement('SET SESSION innodb_lock_wait_timeout = 1'))->call($own->getRepository(Newsletter::class));
+
+    return $own;
+};
+/** Runs $fn with $as as the request's EntityManager. */
+$ddAs = static function (UnifiedEntityManager $as, callable $fn): mixed {
+    DI::getUnifiedEntityManager();
+    $swap = static fn(UnifiedEntityManager $to): UnifiedEntityManager => (function () use ($to): UnifiedEntityManager {
+        $was = $this->container['UnifiedEntityManager']->instance;
+        $this->container['UnifiedEntityManager']->instance = $to;
+
+        return $was;
+    })->call(DI::getInstance());
+    $was = $swap($as);
+    try { return $fn(); } finally { $swap($was); }
+};
+$ddOne = $ddEm();
+$ddTwo = $ddEm();
+$ddIds = [];
+/** A draft with one manual exclusion and one test row. */
+$ddDraft = static function (string $title) use ($ddAs, $ddEm, $mkNl, $cand, &$ddIds): int {
+    $own = $ddEm();   // no window has the new draft loaded
+    $id  = (int) $ddAs($own, static fn(): Newsletter => $mkNl($title, 'send', NewsletterView::BASIS_OPT_IN))->getId();
+    $own->persist(new NewsletterExclusion($id, 'fritz@example.ch', '', 'projekt', new DateTimeImmutable()));
+    $own->persist(NewsletterRecipient::forTest($id, $cand('anna@example.ch', 'Anna'), 'test@muster.ch', new DateTimeImmutable()));
+    $own->flush();
+
+    return $ddIds[] = $id;
+};
+/** What is left of it: newsletter rows / exclusions / recipient rows. */
+$ddLeft = static fn(int $id): string => implode('/', [
+    $db->fetchOne('SELECT COUNT(*) FROM newsletter WHERE id = ?', [$id]),
+    $db->fetchOne('SELECT COUNT(*) FROM newsletter_exclusion WHERE newsletter_id = ?', [$id]),
+    $db->fetchOne('SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ?', [$id]),
+]);
+$ddDelete = static fn(UnifiedEntityManager $as, int $id): mixed => $ddAs($as, static fn() => Newsletters::create()->deleteDraft($id));
+$ddWaited = static function (callable $fn): bool {
+    for ($e = caught($fn, \Throwable::class); $e !== null; $e = $e->getPrevious()) {
+        if ($e instanceof \Doctrine\DBAL\Exception\LockWaitTimeoutException) { return true; }
+    }
+    return false;
+};
+$ddSource = HarnessSendSource::$candidates;
+HarnessSendSource::$candidates = $withYes([$cand('anna@example.ch', 'Anna')]);
+
+$ddGone = $ddDraft('Weg');
+$ddStay = $ddDraft('Bleibt');
+$ddDelete($ddOne, $ddGone);
+check('DD1 a draft goes with its exclusion and its test row, another draft keeps its own; the same id again and an id that never was: no error, nothing touched',
+    $ddLeft($ddGone) === '0/0/0' && $ddLeft($ddStay) === '1/1/1' && caught(fn() => $ddDelete($ddOne, $ddGone), \Throwable::class) === null
+    && caught(fn() => $ddDelete($ddOne, 999999), \Throwable::class) === null && $ddLeft($ddStay) === '1/1/1', $ddLeft($ddGone) . ' ' . $ddLeft($ddStay));
+
+$ddSaid = [];
+foreach ([['state' => 'scheduled'], ['state' => 'sending'], ['state' => 'sent'], ['state' => 'closed'], ['state' => 'draft', 'send_started_at' => date('Y-m-d H:i:s')], ['state' => 'draft', 'send_started_at' => null, 'is_template' => 1]] as $ddRow) {
+    $db->update('newsletter', $ddRow, ['id' => $ddStay]);
+    $ddSaid[] = caught(fn() => $ddDelete($ddOne, $ddStay), \LogicException::class)?->getMessage() . ' ' . $ddLeft($ddStay);
+}
+check('DD2 refused, nothing deleted: scheduled, sending, sent, closed, a draft whose freeze has begun, a template',
+    $ddSaid === array_fill(0, 6, 'Nur ein Entwurf kann gelöscht werden. 1/1/1'), json_encode($ddSaid, JSON_UNESCAPED_UNICODE));
+$ddAs($ddOne, static fn() => \Z77\Module\Newsletter\Editing\NewsletterDrafts::create()->delete($ddStay));
+check('DD3 … the screens\' «Löschen …» — the same rule — takes the template, with what it owns', $ddLeft($ddStay) === '0/0/0', $ddLeft($ddStay));
+
+// The project's own record: any Doctrine entity of the installation stands in for it.
+$ddRecord = static function (string $email) use ($ddOne): NewsletterSuppression {
+    $row = new NewsletterSuppression($email, NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1', new DateTimeImmutable());
+    $ddOne->persist($row);
+    $ddOne->flush();
+
+    return $row;
+};
+$ddHas   = static fn(string $email): bool => (int) $db->fetchOne('SELECT COUNT(*) FROM newsletter_suppression WHERE email = ?', [$email]) === 1;
+$ddBoth  = $ddDraft('Mit Auftrag');
+$ddJob   = $ddRecord('auftrag1@dd.example');
+$ddSeen  = '';
+$ddOne->getTransaction(NewsletterSuppression::class)->run(function () use ($ddOne, $ddJob, $ddBoth, $ddDelete, $ddLeft, &$ddSeen): void {
+    $ddDelete($ddOne, $ddBoth);
+    $ddSeen = $ddLeft($ddBoth);   // another connection: not committed yet
+    $ddOne->remove($ddJob);
+});
+$ddGoneBoth = $ddLeft($ddBoth) . (int) $ddHas('auftrag1@dd.example');
+$ddKept  = $ddDraft('Bleibt mit Auftrag');
+$ddJob   = $ddRecord('auftrag2@dd.example');
+$ddBroke = caught(fn() => $ddOne->getTransaction(NewsletterSuppression::class)->run(function () use ($ddOne, $ddJob, $ddKept, $ddDelete): void {
+    $ddDelete($ddOne, $ddKept);
+    $ddOne->remove($ddJob);
+    $ddOne->flush();
+    throw new \DomainException('der Auftrag geht doch nicht');
+}), \DomainException::class);
+$ddKeptBoth = $ddLeft($ddKept) . (int) $ddHas('auftrag2@dd.example');
+check('DD4 inside the project\'s unit of work: both go at its commit (another connection sees the draft until then); an exception after the deletion brings BOTH back, with the exclusion and the test row',
+    $ddSeen === '1/1/1' && $ddGoneBoth === '0/0/00' && $ddBroke !== null && $ddKeptBoth === '1/1/11', json_encode([$ddSeen, $ddGoneBoth, $ddKeptBoth]));
+$db->update('newsletter', ['state' => 'scheduled'], ['id' => $ddKept]);
+$ddJob     = $ddOne->getRepository(NewsletterSuppression::class)->findOneBy(['email' => 'auftrag2@dd.example']);
+$ddSwallow = caught(fn() => $ddOne->getTransaction(NewsletterSuppression::class)->run(function () use ($ddOne, $ddJob, $ddKept, $ddDelete): void {
+    $ddOne->remove($ddJob);
+    $ddOne->flush();
+    caught(fn() => $ddDelete($ddOne, $ddKept), \LogicException::class);   // refused, and the project goes on
+}), \Z77\Persistence\Exception\TransactionRolledBackException::class);
+check('DD5 a refusal inside it, caught and ignored: the project\'s record is not deleted alone — the unit of work ends in TransactionRolledBackException',
+    $ddSwallow !== null && $ddHas('auftrag2@dd.example') && $ddLeft($ddKept) === '1/1/1', $ddLeft($ddKept));
+
+// Window 1 deletes, window 2 sends.
+$ddRace  = $ddDraft('Wettlauf');
+$ddSend  = static fn(?DateTimeImmutable $at = null): int => $ddAs($ddTwo, static fn(): int => $mk()->send($ddTwo->getRepository(Newsletter::class)->fresh($ddRace) ?? throw new \OutOfBoundsException('gone'), 'max.muster', $at));
+$ddHeld  = [];
+$ddTwo->getRepository(Newsletter::class)->fresh($ddRace);   // window 2 has it open as a draft
+$ddOne->getTransaction(Newsletter::class)->run(function () use ($ddOne, $ddRace, $ddDelete, $ddSend, $ddWaited, &$ddHeld): void {
+    $ddDelete($ddOne, $ddRace);
+    $ddHeld = [$ddWaited(fn() => $ddSend(new DateTimeImmutable('+1 hour'))), $ddWaited(fn() => $ddSend())];
+});
+$ddLate = $ddTwo->getRepository(Newsletter::class);
+check('DD6 THE LOCK, the deletion first: «Senden am …» and «Senden» of another window wait for it (1 s here, then given up); after its commit neither transition finds a draft — nothing scheduled, nothing frozen',
+    $ddHeld === [true, true] && !$ddLate->schedule($ddRace, new DateTimeImmutable('+1 hour'), '', 'max.muster', new DateTimeImmutable())
+    && !$ddLate->claimFreeze($ddRace, 'draft', '', 'max.muster', new DateTimeImmutable()) && $ddLeft($ddRace) === '0/0/0', json_encode([$ddHeld, $ddLeft($ddRace)]));
+
+// Window 2 sends first.
+$ddRace2   = $ddDraft('Wettlauf 2');
+$ddBlocked = false;
+$ddTwo->getTransaction(Newsletter::class)->run(function () use ($ddOne, $ddTwo, $ddRace2, $ddDelete, $ddWaited, $cand, &$ddBlocked): void {
+    $ddTwo->getRepository(Newsletter::class)->claimFreeze($ddRace2, 'draft', '', 'max.muster', new DateTimeImmutable());
+    $ddTwo->persist(new NewsletterRecipient($ddRace2, $cand('anna@example.ch', 'Anna'), new DateTimeImmutable()));
+    $ddTwo->flush();
+    $ddBlocked = $ddWaited(fn() => $ddDelete($ddOne, $ddRace2));
+});
+$ddAfter = caught(fn() => $ddDelete($ddOne, $ddRace2), \LogicException::class);
+$ddStale = $ddDraft('Alte Sicht');
+$ddOld   = '';
+$ddLook  = function () use ($ddOne, $ddTwo, $ddStale, $ddDelete, &$ddOld): void {
+    $ddOld = $ddOne->getRepository(Newsletter::class)->fresh($ddStale)->getState();   // the unit of work has read «draft» …
+    $ddTwo->getRepository(Newsletter::class)->schedule($ddStale, new DateTimeImmutable('+1 hour'), '', 'max.muster', new DateTimeImmutable());
+    $ddDelete($ddOne, $ddStale);
+};
+$ddNow   = caught(fn() => $ddOne->getTransaction(Newsletter::class)->run($ddLook), \LogicException::class);
+check('DD7 THE LOCK, the send first: the deletion waits for a freeze that is not committed yet and is refused after it, the frozen row stays; a send scheduled after the unit of work had READ the draft is seen all the same — refused',
+    $ddBlocked && $ddAfter !== null && $ddLeft($ddRace2) === '1/1/2' && $ddOld === 'draft' && $ddNow?->getMessage() === 'Nur ein Entwurf kann gelöscht werden.' && $nlRow($ddStale)['state'] === 'scheduled',
+    json_encode([$ddBlocked, $ddAfter?->getMessage(), $ddLeft($ddRace2), $ddOld, $ddNow?->getMessage(), $nlRow($ddStale)['state'] ?? null], JSON_UNESCAPED_UNICODE));
+foreach (['newsletter' => 'id', 'newsletter_exclusion' => 'newsletter_id', 'newsletter_recipient' => 'newsletter_id'] as $ddTable => $ddColumn) {
+    $db->executeStatement("DELETE FROM {$ddTable} WHERE {$ddColumn} IN (" . implode(',', $ddIds) . ')');
+}
+$db->executeStatement("DELETE FROM newsletter_suppression WHERE email LIKE '%@dd.example'");
+HarnessSendSource::$candidates = $ddSource;
 
 // ── U. the token API ─────────────────────────────────────────────────────
 

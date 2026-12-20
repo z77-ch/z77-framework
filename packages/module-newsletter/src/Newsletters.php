@@ -25,7 +25,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  * Built in the stages of `docs/03-development/newsletter-bauplan.md`: `close()` and `draft()` with
  * **stage 3** (sending and the job); `resolveToken()`, `find()`, `recipients()` with **stage 4**
  * (public pages and the token API); `windowUrl()`, `findBySource()` (F-17), `templates()` and
- * `lastOfSource()` (F-24) with **stage 5** — each additive.
+ * `lastOfSource()` (F-24) with **stage 5**; `deleteDraft()` on 2026-12-20 — each additive.
  */
 final class Newsletters
 {
@@ -161,6 +161,37 @@ final class Newsletters
         $this->em->flush();
 
         return $draft->view();
+    }
+
+    /**
+     * Deletes a DRAFT with its manual exclusions and its test rows (2026-12-20, additive) — for a project
+     * that deletes its own record and the newsletter it prepared for it in one click. The rule is the
+     * screens' «Löschen …», except that a template is refused here. An id that no longer exists is no
+     * error: there is nothing left to delete (also when another window was faster).
+     *
+     * JOINS an open unit of work, so both go or neither — call it FIRST, before the project's own deletion:
+     *
+     * ```php
+     * $em->getTransaction(Job::class)->run(function () use ($em, $job): void {
+     *     Newsletters::create()->deleteDraft($job->getNewsletterId());
+     *     $em->remove($job);
+     * });
+     * ```
+     *
+     * A refusal inside it dooms the whole unit of work, caught or not — catch it OUTSIDE `run()`; entities
+     * loaded before are detached then. A record the File driver stores cannot join (ARCH-A007,
+     * `getTransaction()` refuses it): call `deleteDraft()` first, on its own, then delete the record — after
+     * a failure in between, the same click again finishes the job.
+     *
+     * Judged on the row as it is at that moment, under its lock: a send or a schedule begun in another
+     * window is either refused there («kein Entwurf mehr») or came first and is refused here. The lock
+     * holds until the outermost unit of work ends — keep it short.
+     *
+     * @throws \LogicException scheduled, sending, sent or closed, or a template — nothing deleted; the message is a German sentence for the operator
+     */
+    public function deleteDraft(int $newsletterId): void
+    {
+        NewsletterDrafts::create()->delete($newsletterId, templates: false);
     }
 
     /**

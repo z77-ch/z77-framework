@@ -305,23 +305,36 @@ final class NewsletterDrafts
     }
 
     /**
-     * Deletes a DRAFT or a TEMPLATE with its manual exclusions and its test rows. A scheduled or sent
+     * Deletes a DRAFT or a TEMPLATE with its test rows and its manual exclusions — the ONE delete rule,
+     * of the screens and of {@see \Z77\Module\Newsletter\Newsletters::deleteDraft()}. A scheduled or sent
      * newsletter is never deleted (its recipients and their links stay — «Abschliessen» ends them).
+     * One that is already gone is no error.
      *
-     * @throws \LogicException not a draft / template
+     * One unit of work (inside an open one it joins), judged on the row as it is NOW, under its lock: a
+     * send or a schedule of another window either waits and finds no draft any more, or came first and
+     * the deletion is refused. LOCK ORDER: the newsletter's row first, as the freeze takes it; then the
+     * recipient rows before the exclusions, as the deletion of a contact does (`NewsletterContactUsage`).
+     *
+     * @param bool $templates false = a template is refused too
+     * @throws \LogicException not a draft / template — nothing deleted, an open unit of work rolls back as a whole
      */
-    public function delete(Newsletter $newsletter): void
+    public function delete(int $id, bool $templates = true): void
     {
-        if ($newsletter->getState() !== NewsletterView::STATE_DRAFT || $newsletter->getSendStartedAt() !== null) {
-            throw new \LogicException('Nur ein Entwurf oder eine Vorlage kann gelöscht werden.');
-        }
-        $id = (int) $newsletter->getId();
-        $this->exclusions()->removeOf($id);
-        /** @var NewsletterRecipientRepository $recipients */
-        $recipients = $this->em->getRepository(NewsletterRecipient::class);
-        $recipients->removeTestRowsOf($id);
-        $this->em->remove($newsletter);
-        $this->em->flush();
+        $this->em->getTransaction(Newsletter::class)->run(function () use ($id, $templates): void {
+            $newsletter = $this->newsletters()->locked($id);
+            if ($newsletter === null) {
+                return;
+            }
+            if ($newsletter->getState() !== NewsletterView::STATE_DRAFT || $newsletter->getSendStartedAt() !== null || (!$templates && $newsletter->isTemplate())) {
+                throw new \LogicException($templates ? 'Nur ein Entwurf oder eine Vorlage kann gelöscht werden.' : 'Nur ein Entwurf kann gelöscht werden.');
+            }
+            /** @var NewsletterRecipientRepository $recipients */
+            $recipients = $this->em->getRepository(NewsletterRecipient::class);
+            $recipients->removeTestRowsOf($id);
+            $this->exclusions()->removeOf($id);
+            $this->em->remove($newsletter);
+            $this->em->flush();
+        });
     }
 
     // ── reads ────────────────────────────────────────────────────────────

@@ -16,6 +16,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-newsletter — a project can delete its newsletter draft.** `Newsletters::create()->deleteDraft(int $newsletterId): void` deletes
+  a draft with its manual exclusions and its test rows. Called inside the project's own unit of work it joins it: the project's record and
+  the draft go together or not at all. A scheduled, sending, sent or closed newsletter and a template are refused (`\LogicException`); an id
+  that no longer exists is no error. The module README has the example.
 - **module-newsletter — a mail block can say what it does.** A block class adds the optional interface
   `Z77\Module\Newsletter\Block\DescribesBlock` with one method, `public function description(): string` — one short sentence, plain text.
   The editor shows it under the head of the block's card and under the choice beside «+ Block hinzufügen». A project adds its text with
@@ -277,6 +281,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-newsletter — «Löschen …» no longer overruns a send of another window.** The deletion was judged on the newsletter as it was when
+  the question was answered, without a lock, in separate steps: a send or a schedule started at the same moment could lose its newsletter and keep its
+  recipients. It is now one unit of work, judged under the row's lock: one of the two wins, the other is refused.
 - **kernel — «Kopieren» on a button copies its text.** A click on a newsletter placeholder (`{briefanrede}`) said «Kopiert» but copied
   nothing and emptied the clipboard. `data-copy` now takes `value` only from a field, otherwise the text; nothing to copy is reported
   as a failure.

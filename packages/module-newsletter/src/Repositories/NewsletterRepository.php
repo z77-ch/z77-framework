@@ -3,6 +3,7 @@
 namespace Z77\Module\Newsletter\Repositories;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Newsletter\Entities\Newsletter;
 use Z77\Module\Newsletter\NewsletterView;
@@ -40,6 +41,34 @@ class NewsletterRepository extends DoctrineRepository
         }
 
         return $newsletter instanceof Newsletter ? $newsletter : null;
+    }
+
+    /**
+     * The newsletter with its row LOCKED (`SELECT … FOR UPDATE`) until the caller's unit of work ends;
+     * null = no such row. The same row every transition below updates FIRST, so a send, a schedule or
+     * the job's freeze waits for the caller — or the caller for it, and then reads its result: both
+     * reads here are LOCKING reads, they see the latest commit even when this unit of work read the
+     * newsletter before (its snapshot and the Identity Map would still say «draft»).
+     *
+     * @throws \LogicException outside a unit of work, or inside one already marked rollback-only (DOCTRINE-TX-008)
+     */
+    public function locked(int $id): ?Newsletter
+    {
+        if (!$this->connection()->isTransactionActive()) {
+            throw new \LogicException('locked() needs an open unit of work — the row lock holds until commit');
+        }
+        if ($this->isTransactionRollbackOnly()) {
+            throw new \LogicException(
+                "Newsletter: refused to lock newsletter {$id} — the unit of work is already marked rollback-only, and after a deadlock "
+                . 'the statements that follow could be committed outside it (DOCTRINE-TX-008). Nothing was written.'
+            );
+        }
+        // Asked first: for an entity loaded before, find() answers the old copy although the row is gone.
+        if ($this->connection()->fetchOne('SELECT id FROM ' . self::TABLE . ' WHERE id = ? FOR UPDATE', [$id]) === false) {
+            return null;
+        }
+
+        return $this->em()->find(Newsletter::class, $id, LockMode::PESSIMISTIC_WRITE);
     }
 
     // ── reads of the job ─────────────────────────────────────────────────
