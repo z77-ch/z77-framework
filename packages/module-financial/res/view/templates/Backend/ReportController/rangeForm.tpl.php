@@ -24,8 +24,9 @@
  * @var bool $atDay       the balance sheet: «Stichtag» only, the choices are section ends
  * @var list<\Z77\Module\Financial\Reports\ReportPreset> $presets  the select's choices
  * @var ?string $presetKey the choice that agrees with the range, null = «Eigene Daten»
- * @var list<\Z77\Module\Financial\Entities\Account>|null $accounts  the account statement's select
+ * @var list<\Z77\Module\Financial\Entities\Account>|null $accounts  the suggestions of the account statement's account field
  * @var string $accountNumber
+ * @var bool $accountMissing   the typed account does not exist — the field is marked, the page names it
  * @var string $pdfForm   optional: the id of a GET form that carries the PDF's parameters itself —
  *                        the journal's list state, kept current by the list region (owner 2026-10-16:
  *                        the PDF prints what the screen shows); the button then submits THAT form
@@ -43,12 +44,14 @@ $max      = $year->getEndDate()->format('Y-m-d');
         <?php if ($accounts !== null): ?>
         <div class="be-form__field">
             <label for="report-account">Konto</label>
-            <select id="report-account" name="account" required>
-                <option value="">— Konto wählen —</option>
+            <?php // Typed by number with the chart as suggestions, like the journal's account fields (2026-12-20); the
+                  // address stays `account=<number>`. ?>
+            <input type="text" id="report-account" name="account" list="report-accounts" value="<?= e($accountNumber ?? '') ?>" inputmode="numeric" autocomplete="off" required aria-invalid="<?= !empty($accountMissing) ? 'true' : 'false' ?>">
+            <datalist id="report-accounts">
                 <?php foreach ($accounts as $account): ?>
-                <option value="<?= e($account->getNumber()) ?>"<?= $account->getNumber() === ($accountNumber ?? '') ? ' selected' : '' ?>><?= e($account->getNumber() . ' ' . $account->getName()) ?><?= $account->isActive() ? '' : ' (inaktiv)' ?></option>
+                <option value="<?= e($account->getNumber()) ?>"><?= e($account->label()) ?><?= $account->isActive() ? '' : ' (inaktiv)' ?></option>
                 <?php endforeach; ?>
-            </select>
+            </datalist>
         </div>
         <?php endif; ?>
         <?php

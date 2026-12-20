@@ -3,7 +3,7 @@
 /** @var \Z77\Shared\Entities\Navigation|null $parent */
 /** @var ?string $lockedSlot */
 /** @var array<string, string> $navSlots slug => label (config, ADR-022) */
-/** @var list<array<string, mixed>> $refNodes the whole menu as tree-picker nodes, the ref targets choosable (NavigationController::refNodes()) */
+/** @var list<array<string, mixed>> $refNodes the whole menu as tree-picker nodes, the ref targets choosable (Ui\Content\NavigationNodes) */
 /** @var string $entityCsrf */
 /** @var string $entityHash stored-state hash (optimistic locking) — '' for new entities */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */

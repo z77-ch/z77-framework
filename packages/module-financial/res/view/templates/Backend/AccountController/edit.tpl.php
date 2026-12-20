@@ -39,7 +39,7 @@
  * @var string $csrfToken
  * @var \Z77\Persistence\Validation\EntityValidator $validator
  * @var array<string,string> $typeLabels
- * @var list<\Z77\Module\Financial\Entities\Account> $groups  the groups a parent may be chosen from
+ * @var list<array<string, mixed>> $groups  the groups a parent may be chosen from, as tree-picker nodes (`AccountTree::groupNodes()`)
  * @var array{type: bool, postable: bool} $locks  what the journal locks (`AccountService::postingLocks()`)
  * @var string|null $storedType  the STORED type — a locked (disabled) select shows it, not a refused draft's
  * @var string $actionBase
@@ -152,12 +152,27 @@ $winAttr    = $window
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="account-parent">Gruppe</label>
-                <select id="account-parent" name="parent_id" aria-invalid="<?= $invalid('parent') ?>">
-                    <option value="0"<?= $parentId === null ? ' selected' : '' ?>>– keine (oberste Ebene) –</option>
-                    <?php foreach ($groups as $group): ?>
-                    <option value="<?= e((string) $group->getId()) ?>"<?= $parentId === $group->getId() ? ' selected' : '' ?>><?= e($group->label()) ?><?= $group->isActive() ? '' : ' (inaktiv)' ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <?php // The shared tree picker as a FORM FIELD (2026-12-20): a search over the groups by number and
+                      // name; without the script a plain select. Posts `parent_id`, as before. ?>
+                <?= $this->partial('partials/treePicker', [
+                    'id'         => 'account-parent-picker',
+                    'name'       => 'parent_id',
+                    'selectId'   => 'account-parent',
+                    'label'      => 'Gruppe',
+                    'allLabel'   => '– keine (oberste Ebene) –',
+                    'emptyValue' => '0',
+                    'invalid'    => $validator->hasFieldError('parent'),
+                    'nodes'      => $groups,
+                    'value'      => $parentId,
+                    'labels'     => [
+                        'search' => 'Nummer oder Bezeichnung suchen …',
+                        'top'    => 'Alle Gruppen',
+                        'allIn'  => 'Unter «%s»',
+                        'none'   => 'Keine Gruppe gefunden.',
+                        'level'  => '%d Gruppen',
+                        'clear'  => 'Auf die oberste Ebene',
+                    ],
+                ], 'Z77\\Shared') ?>
                 <?= raw($fieldError('parent')) ?>
             </div>
         </div>

@@ -58,6 +58,10 @@
  *  14  a region that follows a field OUTSIDE itself ([data-fetch-region-field], «Inventur eröffnen»,
  *      owner 2026-12-19): a date field changed in several steps keeps its element, its focus and its
  *      value; after the pause ONE load carries both fields; the field inside reloads it at once.
+ *  15  the tree picker as a field INSIDE such a region, in a window (the newsletter's «Gruppe», owner
+ *      2026-12-20): searching reloads nothing, a choice reloads the region ONCE with the value, the focus
+ *      stands on the field again; F1 on it opens the help section of its select; Esc closes the open tree and
+ *      not the window — also after a click beside the rows.
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -128,6 +132,23 @@ const FILES = {
             + '<div data-fetch-region="scope" data-fetch-region-src="/follow.html" data-fetch-region-follow><select id="g" name="g"><option' + (g === 'a' ? ' selected' : '') + '>a</option><option'
             + (g === 'b' ? ' selected' : '') + '>b</option></select><p id="echo">' + at.replace(/[^0-9-]/g, '') + '|' + (g === 'b' ? 'b' : 'a') + '</p></div></form></div>'];
     },
+    // 15: the tree picker field in a following region (the markup `partials/treePicker` writes with `name`).
+    '/followtree.html': (url) => {
+        const g = /^[12]$/.test(url.searchParams.get('p[group]') || '') ? url.searchParams.get('p[group]') : 'all';
+        if (url.search) followHits.push(url.searchParams.get('p[group]'));
+        const label = { all: 'Alle', 1: 'Kunden', 2: 'Schweiz' }[g];
+        const data = { value: g === 'all' ? null : Number(g), all: { label: 'Alle', value: 'all' }, nodes: [{ id: 1, parent: null, name: 'Kunden' }, { id: 2, parent: 1, name: 'Schweiz' }],
+            text: { search: 'Suchen …', top: 'Alle', allIn: 'Alle in «%s»', open: 'Untergruppen öffnen', hits: '%d Treffer', max: '%d Treffer', none: 'Nichts gefunden.', level: '%d Einträge', foot: '' } };
+        return ['text/html; charset=utf-8', '<div data-window="followtree" data-window-entity="followtree:1" data-window-title="Newsletter"><form id="ftform"></form>'
+            + '<template data-help data-help-title="Hilfe: Newsletter"><section data-help-field="p-group"><h3>Gruppe</h3></section></template>'
+            + '<div data-fetch-region="ft" data-fetch-region-src="/followtree.html" data-fetch-region-follow>'
+            + '<div class="be-tree-picker be-tree-picker--field" id="ftp" data-tree-picker data-tree-picker-field><details class="be-tree-picker__details" hidden>'
+            + '<summary class="be-tree-picker__field" id="ftp-field"><span class="be-tree-picker__value">' + label + '</span></summary><div data-tree-picker-fallback></div></details>'
+            + '<select class="be-tree-picker__select" name="p[group]" id="ftsel" form="ftform" data-help-key="p-group" data-tree-picker-select>'
+            + ['all', '1', '2'].map((v) => '<option value="' + v + '"' + (v === g ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
+            + '<script type="application/json" data-tree-picker-data>' + JSON.stringify(data) + '</script></div><p id="ftecho">' + g + '</p></div></div>'];
+    },
+    '/followtreepage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="ftopener" data-window-open="/followtree.html">Newsletter</button></div><script src="/core.js"></script></body></html>'],
     '/followpage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="followopener" data-window-open="/follow.html">Folgen</button></div><script src="/core.js"></script></body></html>'],
     // HELP-004: a page with two helps (one editable), the edit window, the save's envelope.
     '/helppage.html': ['text/html; charset=utf-8', head + '<body><div id="page"><button type="button" id="helptrigger" data-help-open data-help-trigger hidden>Hilfe</button></div>'
@@ -853,6 +874,30 @@ try {
     check('… the date field is the same element, focused, its value kept', await ev(`document.getElementById('at') === window.__at && document.activeElement === window.__at && window.__at.value === '2027-01-31'`));
     await ev(`(function () { var g = document.getElementById('g'); g.value = 'b'; g.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     check('the field inside reloads the region with the outside one, the date untouched', await until(`document.getElementById('echo').textContent === '2027-01-31|b'`) && await ev(`document.getElementById('at') === window.__at`) && followHits.length === 2, followHits);
+
+    console.log('15 the tree picker field in a region that follows it (the newsletter\'s «Gruppe», 2026-12-20)');
+    await send('Page.navigate', { url: BASE + '/followtreepage.html' });
+    await until(`!!(window._Z77 && _Z77.core && _Z77.core.windows && document.getElementById('ftopener'))`);
+    await click('#ftopener');
+    const FT_OPEN = `document.querySelector('#ftp details').open`;
+    const FT_WIN = `!!document.querySelector('[data-window="followtree"]')`;
+    await until(`!!document.querySelector('#ftp[data-tree-picker-on]')`);
+    followHits.length = 0;
+    const ftOpen = async () => { await click('#ftp-field'); await until(FT_OPEN); await until(`document.activeElement && document.activeElement.type === 'search'`); };
+    await ftOpen();
+    await tpType('schw');
+    await sleep(700);
+    check('searching in the open tree reloads nothing (the region follows the select only)', followHits.length === 0 && await ev(FT_OPEN), followHits);
+    await tpKey('Enter', 'Enter', 13);
+    check('a choice reloads the region ONCE with its value', await until(`document.getElementById('ftecho').textContent === '2'`) && followHits.join(',') === '2', followHits);
+    check('… and the focus stands on the field of the new content (the keyboard goes on)', await until(`document.activeElement && document.activeElement.id === 'ftp-field'`), await ev(`document.activeElement && (document.activeElement.id || document.activeElement.tagName)`));
+    await f1();
+    check('F1 on the field opens the help at the section of its select', await until(`!!document.querySelector('[data-z77-help] [data-help-field="p-group"].is-help-hit')`));
+    await ev(`document.getElementById('ftp-field').focus()`);
+    await ftOpen();
+    await click('#ftp .be-tree-picker__foot');
+    await esc();
+    check('Esc after a click beside the rows closes the tree and not the window', await until(`!${FT_OPEN}`) && await ev(FT_WIN));
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

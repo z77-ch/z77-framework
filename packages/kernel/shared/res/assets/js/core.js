@@ -2264,9 +2264,10 @@ _Z77.core.help = (function () {
         return _templateIn(null);
     }
 
-    /* A field the help can be about: a form control, not one of the help window's own. */
+    /* A field the help can be about: a form control (a tree picker's field with a help key counts),
+     * not one of the help window's own. */
     function _isField(el) {
-        if (!el || !el.matches || !el.matches('input, select, textarea')) return false;
+        if (!el || !el.matches || !el.matches('input, select, textarea, summary[data-help-key]')) return false;
         if (/^(hidden|submit|button|reset|image)$/i.test(el.type || '')) return false;
         return !el.closest('[data-z77-help]');
     }
@@ -3864,6 +3865,10 @@ _Z77.core.rowHints = (function () {
  * `pick: false` (a required field: the empty value is no choice — no «all» row; the server
  * renders no ×). A <label for> of the hidden select (the form's label, «n Fehler») focuses the
  * field instead (2026-12-18, the article's «Warengruppe», the group's «Übergeordnete Gruppe»).
+ * The <summary> and the search carry the select's help key, so F1 reaches the field's section as on
+ * the select; a choice closes first and then fires `change`, so a fetch region that follows the
+ * select gives the focus back to the field (`<summary id>`); a click beside the rows keeps the focus
+ * in the popover, so Esc closes it and not the window (2026-12-20).
  * Rows are built with createElement / textContent only.
  */
 _Z77.core.treePicker = (function () {
@@ -3971,9 +3976,12 @@ _Z77.core.treePicker = (function () {
         pop.appendChild(trail);
         pop.appendChild(list);
         pop.appendChild(foot);
+        pop.tabIndex = -1;   // a click beside the rows stays in here — Esc is still the popover's
         fallback.replaceWith(pop);
         root.setAttribute('data-tree-picker-on', '');
         if (select) {
+            var helpKey = select.getAttribute('data-help-key') || select.name.replace(/\[[^\]]*\]$/, '');
+            [summary, input].forEach(function (el) { if (el) el.setAttribute('data-help-key', helpKey); });
             select.hidden = true;
             details.hidden = false;
             if (clear) clear.addEventListener('click', function () { choose(null); });
@@ -4010,8 +4018,8 @@ _Z77.core.treePicker = (function () {
             if (node && select.value !== _key(node.id)) select.value = none;
             chosen = select.value !== none ? node : null;
             show();
-            select.dispatchEvent(new Event('change', { bubbles: true }));
             close();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
         }
 
         function level(key) {

@@ -7,7 +7,11 @@
  * a refused save); the save checks them again (`LiveList::saveParameters()`, Rule 7). A select's
  * stored value that is no option any more (a deleted contact group, ui-patterns K8) stays selected
  * as «— nicht mehr vorhanden —»: the browser would otherwise post the first option and a save would
- * silently widen the list; so the save refuses it until another value is chosen. Every control
+ * silently widen the list; so the save refuses it until another value is chosen. A select whose field
+ * also carries `nodes` — its options as a tree (the shape of `Z77\Shared` `partials/treePicker`, each id an
+ * option's key; the field's default is the entry beside the tree, «Alle») — is the shared tree picker
+ * (the contact group, 2026-12-20): the same posted value, a `change` on its select like any select's, so the
+ * region follows it. A locked tab and an empty tree show the plain select. Every control
  * carries `data-help-key="p-<key>"` — its name `p[<key>]` would give the help key `p` — so F1 reaches
  * the parameter's help section (`edit.help`, e.g. `p-role`).
  *
@@ -50,7 +54,26 @@ $name     = 'p[' . $key . ']';
 <?php else: ?>
 <div class="be-form__field" data-z77-field-wrapper data-help-key="p-<?= e($key) ?>">
     <label for="<?= e($fid) ?>"><?= e($label) ?></label>
-    <?php if ($kind === 'select'): ?>
+    <?php if ($kind === 'select' && $disabled === '' && !empty($field['nodes'])): ?>
+    <?php
+    $none   = (string) ($field['default'] ?? '');
+    $stored = is_scalar($value) ? (string) $value : '';
+    // A stored value that is no option any more: kept and shown as below — a save then refuses it.
+    $gone   = $stored !== '' && !array_key_exists($stored, $options) ? [['id' => $stored, 'parent' => null, 'name' => '— nicht mehr vorhanden —']] : [];
+    ?>
+    <?= $this->partial('partials/treePicker', [
+        'id'          => $fid . '-picker',
+        'name'        => $name,
+        'selectId'    => $fid,
+        'label'       => $label,
+        'allLabel'    => (string) ($options[$none] ?? '—'),
+        'emptyValue'  => $none,
+        'nodes'       => array_merge($gone, $field['nodes']),
+        'value'       => $stored !== $none ? $stored : null,
+        'selectAttrs' => ['form' => $formId, 'data-help-key' => 'p-' . $key],
+        'labels'      => ['clear' => (string) ($options[$none] ?? '—')],
+    ], 'Z77\\Shared') ?>
+    <?php elseif ($kind === 'select'): ?>
     <select id="<?= e($fid) ?>" name="<?= e($name) ?>"<?= $required ?><?= $attrs($key) ?>>
         <?php if ($required === ''): ?><option value="">—</option><?php endif; ?>
         <?php if (is_scalar($value) && (string) $value !== '' && !array_key_exists((string) $value, $options)): ?>

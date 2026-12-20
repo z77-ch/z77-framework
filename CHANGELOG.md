@@ -171,6 +171,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   as before can be chosen (active ones, the group an article already has, never a group's own sub-groups as its parent), and the server
   checks them as before; «Warengruppe» offers no empty choice any more (it was refused anyway). The kernel's form-field picker takes a
   «none» value of its own, a required mode, the form's label and its error.
+- **Long trees can be searched in four more windows.** «Übergeordnete Gruppe» of a contact group, «Gruppe» of an account, «Navigations-Ziel»
+  of a navigation alias and «Gruppe» under «Empfänger» of a newsletter are the same field as «Warengruppe»: a search over all levels, the
+  path of each entry, one level at a time. Values and checks are as before; an account group no longer offers its own sub-groups as its
+  parent (the save refused them anyway). No migration. A project's override of `AccountController/edit`, `ContactGroupController/edit` or
+  `NavigationAliasController/edit` takes over the new template variables; `partials/treePicker` takes `selectAttrs`.
+- **module-financial — Auswertungen › Kontoblatt: the account is typed.** «Konto» takes the number, with suggestions by number or name, instead
+  of a select of the whole chart. Existing links keep working. An unknown account is named, also after «PDF», which opened the empty
+  Kontoblatt until now.
 - **backend, «Kunde wählen» and «Artikel wählen» — a click searches, only the icon takes.** In «Kunde wählen» (order window, invoice) and «Artikel
   wählen» (order window, Lagerbewegung) a click anywhere into the list, the name included, opens the search of that column; an entry is
   taken only with the icon «Übernehmen» at the left. Until now a click on a customer's name, or anywhere on an article's row, took it.

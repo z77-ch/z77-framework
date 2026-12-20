@@ -351,7 +351,7 @@ trait AccountControllerTrait
      * The window (ADR-047), or the page without the script. GET renders it; a refused POST renders
      * it again with the field errors and what was typed (`_dirty_base` echoed — «dirty forms»).
      *
-     * @param Account|null $stored the account on edit — excluded from the group select. Compared
+     * @param Account|null $stored the account on edit — left out of the field «Gruppe». Compared
      *        BY ID: after a refusal under the account lock the unit of work rolled back and the
      *        EntityManager was replaced, so the objects of the first read are detached.
      */
@@ -361,16 +361,9 @@ trait AccountControllerTrait
         $isNew    = $shown->getId() === null;
         $storedId = $stored?->getId();
         $parentId = $shown->getParent()?->getId();
-        $groups   = [];
-        foreach ($this->accounts()->allInOrder() as $candidate) {
-            if ($candidate->isPostable() || ($storedId !== null && $candidate->getId() === $storedId)) {
-                continue;
-            }
-            // Active groups are offered; an inactive one only when it is the current group.
-            if ($candidate->isActive() || $candidate->getId() === $parentId) {
-                $groups[] = $candidate;
-            }
-        }
+        // Active groups are offered; an inactive one only when it is the current group; never the
+        // account itself or what hangs below it.
+        $groups   = (new AccountTree($this->accounts()->allInOrder()))->groupNodes($parentId, $storedId);
         // FIN-TYPE-001: what the journal locks, read from the STORED account (not the draft) —
         // re-read by id, the object handed in may be detached after a refusal under the lock.
         $current = $storedId === null ? null : ($this->accounts()->find($storedId) ?? $stored);

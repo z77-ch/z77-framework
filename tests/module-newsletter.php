@@ -4760,6 +4760,18 @@ check('O12 «Gruppe» lists every group by its PATH in tree order (roots by sort
     ($oGroupParams[1]['options'] ?? null) === ['all' => 'Alle', $oG['kunden'] => 'Kunden', $oG['schweiz'] => 'Kunden › Schweiz',
         $oG['deutsch'] => 'Kunden › Schweiz › Deutsch', $oG['lieferanten'] => 'Lieferanten'] && ($oGroupParams[1]['default'] ?? null) === 'all',
     json_encode($oGroupParams[1] ?? null, JSON_UNESCAPED_UNICODE));
+$oField = static fn(string $value, bool $disabled = false, ?array $field = null): string => $render('_params', ['fields' => [$field ?? $oGroupParams[1]], 'values' => ['group' => $value], 'formId' => 'nl-form-7', 'prefix' => 'nl-7-p-', 'disabled' => $disabled]);
+$oTree  = $oField((string) $oG['schweiz']);
+check('O12b «Gruppe» is drawn as the shared tree picker (2026-12-20): the field carries the groups as `nodes`; its select still posts `p[group]` into the save form (`form=`, F1 key `p-group`), «Alle» = `all` first, the options as before, the chosen one selected',
+    ($oGroupParams[1]['nodes'] ?? null) === [['id' => $oG['kunden'], 'parent' => null, 'name' => 'Kunden'], ['id' => $oG['schweiz'], 'parent' => $oG['kunden'], 'name' => 'Schweiz'],
+        ['id' => $oG['deutsch'], 'parent' => $oG['schweiz'], 'name' => 'Deutsch'], ['id' => $oG['lieferanten'], 'parent' => null, 'name' => 'Lieferanten']]
+    && str_contains($oTree, '<select class="be-tree-picker__select" name="p[group]" id="nl-7-p-group" aria-label="Gruppe" form="nl-form-7" data-help-key="p-group" data-tree-picker-select>')
+    && str_contains($oTree, '<label for="nl-7-p-group">Gruppe</label>') && str_contains($oTree, '<option value="all">Alle</option>')
+    && str_contains($oTree, '<option value="' . $oG['schweiz'] . '" selected>Kunden › Schweiz</option>') && substr_count($oTree, '<option ') === 5 && str_contains($oField('all'), '<option value="all" selected>Alle</option>'), $oTree);
+check('O12c … a stored group that was deleted stays chosen as «— nicht mehr vorhanden —» (never silently «Alle»); a locked tab and an installation without a group show the plain select',
+    str_contains($oField('99999'), '<option value="99999" selected>— nicht mehr vorhanden —</option>') && !str_contains($oField('99999'), '<option value="all" selected>')
+    && !str_contains($oField((string) $oG['kunden'], true), 'data-tree-picker') && str_contains($oField((string) $oG['kunden'], true), ' disabled')
+    && !str_contains($oField('all', false, $oParams[1]), 'data-tree-picker') && str_contains($oField('all', false, $oParams[1]), '<option value="all" selected>Alle</option>'));
 [$oKunden, $oKundenQ] = $oList('all', (string) $oG['kunden']);
 [$oSchweiz]           = $oList('all', (string) $oG['schweiz']);
 [$oDeutsch]           = $oList('all', (string) $oG['deutsch']);

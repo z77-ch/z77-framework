@@ -21,7 +21,7 @@
 
 <section data-help-field="account">
 <h3>Konto</h3>
-<p>Nur beim Kontoblatt: das Konto, dessen Buchungen gezeigt werden — aus der Liste wählen.</p>
+<p>Nur beim Kontoblatt: das Konto, dessen Buchungen gezeigt werden. Die Kontonummer eingeben — beim Tippen einer Nummer oder eines Namens schlägt das Feld passende Konten vor, auch inaktive. Enter oder «Bildschirm» zeigt das Kontoblatt. Gibt es das Konto nicht, steht das unter den Feldern.</p>
 </section>
 <section data-help-field="from">
 <h3>Von</h3>
