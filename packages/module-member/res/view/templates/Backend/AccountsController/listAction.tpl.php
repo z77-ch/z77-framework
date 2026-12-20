@@ -56,6 +56,8 @@ if (!$standard) {
     $state      = $definition->read([]);
     $paging     = new \Z77\Shared\Paging\Paging(1, max(1, count($rows)), count($rows));
 }
+// The cells' drop priorities follow the definition: titles only, just the three extra columns drop.
+$drops = static fn(string $priority): string => $standard ? 'data-priority="' . $priority . '"' : '';
 ?>
 <div class="be-list"<?php if ($standard): ?> data-fetch-region="<?= e($definition->region()) ?>"<?php endif; ?>>
     <div class="be-list__section">
@@ -71,7 +73,7 @@ if (!$standard) {
         <?php endif; ?>
 
         <div class="be-list__frame">
-            <div class="be-list__table be-list__table--drop<?= $definition->isChosen() ? '' : ' be-list__table--drop-wide' ?>" style="<?= e($definition->style()) ?>">
+            <div class="be-list__table be-list__table--drop<?= $standard ? '' : ' be-list__table--drop-wide' ?>" style="<?= e($definition->style()) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl, 'sortable' => $standard], 'Z77\\Shared') ?>
                 <?php foreach ($rows as $account): ?>
                 <?php
@@ -86,28 +88,28 @@ if (!$standard) {
                         <span class="be-list__cell"><?php if ($standard && count($actions) > 1): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($account->getEmail()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($listUrl) ?>?menu=<?= e(rawurlencode($id)) ?>">⋮</button><?php else: ?><?php foreach ($actions as $action): ?><button type="button" class="be-icon-btn" title="<?= e($action['title']) ?>" aria-label="<?= e($action['label'] . ' ' . $account->getEmail()) ?>" data-fetch-get="<?= e($actionBase) ?>/<?= e($action['path']) ?>?id=<?= e(rawurlencode($id)) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= e($action['icon']) ?>"/></svg></button><?php endforeach; ?><?php endif; ?></span>
                         <label class="be-list__cell" for="<?= $cell('f_email') ?>" data-field="email" title="<?= e($text('email')) ?>"><?= e($text('email')) ?></label>
                         <?php if ($definition->shows('f_name')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_name') ?>" data-priority="2" data-field="name" title="<?= e($text('name')) ?>"><?= e($text('name')) ?></label>
+                        <label class="be-list__cell" for="<?= $cell('f_name') ?>" <?= $drops('2') ?> data-field="name" title="<?= e($text('name')) ?>"><?= e($text('name')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_company')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_company') ?>" data-priority="2" data-field="company" title="<?= e($text('company')) ?>"><?= e($text('company')) ?></label>
+                        <label class="be-list__cell" for="<?= $cell('f_company') ?>" <?= $drops('3') ?> data-field="company" title="<?= e($text('company')) ?>"><?= e($text('company')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_created')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_created') ?>" data-priority="2" data-field="created"><?= e($text('created')) ?></label>
+                        <label class="be-list__cell" for="<?= $cell('f_created') ?>" data-priority="3" data-field="created"><?= e($text('created')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_confirmed')): ?>
                         <label class="be-list__cell" for="<?= $cell('f_confirmed') ?>" data-priority="3" data-field="confirmed"><?= e($text('confirmed')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_tenant')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_tenant') ?>" data-priority="2" data-field="tenant" title="<?= e($text('tenant')) ?>"><?= e($text('tenant')) ?></label>
+                        <label class="be-list__cell" for="<?= $cell('f_tenant') ?>" data-priority="3" data-field="tenant" title="<?= e($text('tenant')) ?>"><?= e($text('tenant')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_activation')): ?>
                         <label class="be-list__cell" for="<?= $cell('f_activation') ?>" data-field="activation" title="<?= e($text('activation')) ?>"><?= e($text('activation')) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_state')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_state') ?>" data-field="state"><span class="badge <?= $badges[$account->getState()] ?? 'badge--muted' ?>"><?= e($text('state')) ?></span></label>
+                        <label class="be-list__cell" for="<?= $cell('f_state') ?>" data-field="state" title="<?= e($text('state')) ?>"><span class="badge <?= $badges[$account->getState()] ?? 'badge--muted' ?>"><?= e($text('state')) ?></span></label>
                         <?php endif; ?>
                         <?php if ($rowNotes !== [] && $definition->shows('f_note')): ?>
-                        <label class="be-list__cell" for="<?= $cell('f_note') ?>" data-priority="2" data-field="note" title="<?= e($note) ?>"><?php if ($note !== ''): ?><span class="badge badge--info"><?= e($note) ?></span><?php endif; ?></label>
+                        <label class="be-list__cell" for="<?= $cell('f_note') ?>" <?= $drops('3') ?> data-field="note" title="<?= e($note) ?>"><?php if ($note !== ''): ?><span class="badge badge--info"><?= e($note) ?></span><?php endif; ?></label>
                         <?php endif; ?>
                     </div>
                 </div>

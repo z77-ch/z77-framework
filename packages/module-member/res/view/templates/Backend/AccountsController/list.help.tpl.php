@@ -34,7 +34,7 @@
 <p>Angemeldet wird ohne Passwort: die Person gibt ihre E-Mail ein und bekommt einen Anmelde-Link per E-Mail. Neue Konten entstehen über die Registrierung auf der Website (danach Freischaltung hier) oder über eine Einladung.</p>
 
 <h3>Spalten</h3>
-<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. Die <strong>E-Mail</strong> bleibt immer. Ohne eigene Auswahl blendet ein schmales Fenster Spalten aus.</p>
+<p>Mit <strong>Spalten</strong> links im Kopf der Liste wählst du selbst, welche Spalten du siehst. <strong>Registriert</strong>, <strong>Bestätigt</strong> und <strong>Mandant</strong> sind am Anfang ausgeblendet; setze dort das Häkchen, wenn du sie brauchst. Die <strong>E-Mail</strong> bleibt immer. Ein schmales Fenster blendet zuerst die Firma, dann den Namen aus.</p>
 <section data-help-field="f_email">
 <h3>E-Mail</h3>
 <p>Mit dieser Adresse meldet sich die Person an. Suche: ein Teil der Adresse.</p>

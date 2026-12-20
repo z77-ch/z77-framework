@@ -149,7 +149,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-member — Service › Member-Konten is searched, sorted and paged.** Every column searches with a click and sorts by its title,
   50 accounts per page, with «Spalten» and «Zurücksetzen»; the waiting registrations still stand first. The actions moved to the start of
   the row: the ⋮ of a waiting account holds «Freischalten …» and «Ablehnen …», a single action is an icon. What the activation does
-  stands in a column of its own, «Freischaltung». The questions, the mails and the roles are as before. A project's own list
+  stands in a column of its own, «Freischaltung»; «Registriert», «Bestätigt» and «Mandant» are ticked in «Spalten» when needed. The questions, the mails and the roles are as before. A project's own list
   (`AccountsControllerTrait`) needs no change: its rows, title and addresses stay, its notes become the column «Hinweis»; a project's own
   copy of the old template keeps showing every account, without search and pages. No migration.
 - **module-debtor — Auftragswesen › Zahlungseingänge: both lists are searched, sorted and paged.** The messages (tabs «Offen» /

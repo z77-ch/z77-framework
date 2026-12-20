@@ -179,6 +179,13 @@ URL `/backend/service/member-accounts/list`. No navigation seed ships — a proj
   Mandanten», with «— über «origin»»; or «hängt an «X» an» with the project's note) · Status
   («bestätigt — wartet» / «registriert» / «aktiv») · Hinweis (`memberRowNotes()`, only where the mount
   has a note). «Freischaltung» has no drop priority: which of the two activations it is must be readable.
+- **Which columns stand by default** — E-Mail · Name · Firma · Freischaltung · Status (and Hinweis): who
+  approves an account must see who it is, at 1280px too. Registriert, Bestätigt and Mandant are OFF BY
+  DEFAULT (`offByDefault`), ticked in «Spalten (5 von 8)». By width (`--drop`, 40rem / 28rem) Firma and
+  Hinweis leave first, then Name. Not `--drop-wide`: its second stage (64rem) already fires at 1280px
+  (css-backend.md LIST-DROP-WIDE-001), so two stages cannot drop the three extra columns early AND
+  Firma / Name late. A mount that hands over `accounts` only has no «Spalten»: it shows all eight, the
+  three leaving below 84rem.
 - **Row action** (table rule 5c) — a waiting row the ⋮ («Freischalten …», «Ablehnen …»), a registered one
   the icon «Ablehnen», an active one with 2FA the icon «2FA-Reset», else an empty cell. The ⋮ is answered
   by the LIST action (`list?menu=<id>`, fetch mode), not by an `actions` action: a mount may name the role

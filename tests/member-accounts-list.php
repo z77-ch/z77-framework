@@ -84,7 +84,8 @@ $member   = static function (MemberAccount $a) use (&$asked): array {
     };
 };
 $notes = ['m-new' => 'mit Zeichnung'];
-$def   = MemberAccountListing::definition(true);
+$extra = ['f_created', 'f_confirmed', 'f_tenant'];
+$def   = MemberAccountListing::definition(true)->withHidden([], $extra);   // with the columns off by default ticked
 $find  = static fn(array $query): string => $ids(MemberAccountListing::apply($queue, $def->read($query), $member, $notes));
 check('A1 at rest the operator\'s queue: confirmed, registered, active — inside a state the oldest first; «Status» turned round is the queue backwards',
     str_starts_with($find([]), 'invited open new a28 a56 ') && $find([]) === $ids($queue) && $find(['dir' => 'desc']) === $ids(array_reverse($queue)), substr($find([]), 0, 60));
@@ -101,6 +102,11 @@ check('A4 every column sorts, both ways; ties keep the queue\'s order',
 $by = array_column(array_map(static fn(MemberAccount $a): array => [$a->getId(), implode(' ', array_column(MemberAccountListing::actions($a), 'path'))], $accounts), 1, 0);
 check('A5 the actions by state: waiting «Freischalten» and «Ablehnen», unconfirmed «Ablehnen», active none but the 2FA reset where 2FA is set up',
     $by['m-open'] === 'confirm-activate confirm-reject' && $by['m-new'] === 'confirm-reject' && $by['m-totp'] === 'confirm-totp-reset' && $by['m-a1'] === '', json_encode(array_slice($by, 0, 5)));
+
+$plain = MemberAccountListing::definition();
+$drop  = static fn(?string $priority): array => array_values(array_map(static fn($c): string => $c->label, array_filter($plain->columns(), static fn($c): bool => !$c->isSlot() && $c->priority === $priority)));
+check('A6 who approves must see WHO it is: the default set is E-Mail, Name, Firma, Freischaltung, Status; by width Firma leaves first, then Name, the others stay; Registriert, Bestätigt and Mandant wait in «Spalten», not searched while hidden',
+    $drop('3') === ['Firma'] && $drop('2') === ['Name'] && $drop(null) === ['E-Mail', 'Freischaltung', 'Status'] && array_filter($extra, $plain->shows(...)) === [] && $plain->read(['f_tenant' => 'x'])->parsed('f_tenant') === null);
 
 // ── the site: the framework's mount, and three mounts of a project ───────────
 $root = dirname(__DIR__);
@@ -198,13 +204,13 @@ $r    = $admin->go($url . '/list');
 $html = $r[2];
 check('B1 the page: a fetch region, 50 of 70 in the queue\'s order, the count, the pager, «Spalten», no «Zurücksetzen» at rest, no column «Hinweis», the toolbar counts the waiting of ALL accounts',
     $r[0] === 200 && str_contains($html, 'data-fetch-region="member-account-find-list"') && str_starts_with($shown($html), 'invited open new ') && substr_count($html, 'data-account-id=') === 50 && $count($html) === '70'
-    && str_contains($html, '70 Konten · Seite 1 von 2') && str_contains($html, '>Spalten ') && !str_contains($html, '>Zurücksetzen</a>') && !str_contains($html, 'Hinweis suchen') && str_contains(preg_replace('/\s+/', ' ', $html), '2 Konten warten auf Freischaltung'),
+    && str_contains($html, '70 Konten · Seite 1 von 2') && !str_contains($html, '>Zurücksetzen</a>') && !str_contains($html, 'Hinweis suchen') && str_contains(preg_replace('/\s+/', ' ', $html), '2 Konten warten auf Freischaltung'),
     $r[0] . ' ' . $count($html) . ' ' . substr($shown($html), 0, 60));
 $open = $rowOf($html, 'm-open');
 check('B2 a waiting row: the ⋮ first, every cell opens its column\'s search, the sentence which activation it is; the project\'s note with an invitation; values escaped',
-    str_contains($open, 'data-menu-open="' . $url . '/list?menu=m-open"') && !str_contains($open, 'data-fetch-get') && substr_count($open, '<label class="be-list__cell" for="member-account-find-f_') === 8
+    str_contains($open, 'data-menu-open="' . $url . '/list?menu=m-open"') && !str_contains($open, 'data-fetch-get') && substr_count($open, '<label class="be-list__cell" for="member-account-find-f_') === 5
     && str_contains($open, '>erzeugt einen neuen Mandanten — über «demo»</label>') && str_contains($rowOf($html, 'm-invited'), '>hängt an «Muster AG» an — eingeladen von Rita</label>')
-    && str_contains($open, '>Muster &amp; Söhne</label>') && str_contains($open, '>03.12.2026</label>') && !str_contains($html, '<b>Toni'));
+    && str_contains($open, '>Muster &amp; Söhne</label>') && !str_contains($open, '>03.12.2026<') && str_contains($html, '>Spalten (5 von 8) ') && !str_contains($html, '<b>Toni'));
 check('B3 one action → its icon, opening the same question as before; none → an empty cell',
     substr_count($rowOf($html, 'm-new'), '<button') === 1 && str_contains($rowOf($html, 'm-new'), 'class="be-icon-btn"') && str_contains($rowOf($html, 'm-new'), 'data-fetch-get="' . $url . '/confirm-reject?id=m-new"') && !str_contains($rowOf($html, 'm-a28'), '<button')
     && str_contains($rowOf($admin->go($url . '/list?f_email=toni')[2], 'm-totp'), 'data-fetch-get="' . $url . '/confirm-totp-reset?id=m-totp"'));
@@ -242,7 +248,7 @@ $r    = $admin->go('/backend/service/member-own/list');
 $html = $r[2];
 check('C4 a mount with its own `listAction()` handing over `accounts` only: all 70 in ITS order on one page, the actions as icons side by side, no dead search, sort or menu',
     $r[0] === 200 && substr_count($html, 'data-account-id=') === 70 && str_starts_with($shown($html), 'a66 a65 ') && $count($html) === '70' && str_contains($rowOf($html, 'm-open'), '/confirm-activate?id=m-open"') && str_contains($rowOf($html, 'm-open'), '/confirm-reject?id=m-open"')
-    && !str_contains($html, 'data-menu-open="/backend/service/member') && !str_contains($html, 'data-fetch-region="member') && !str_contains($html, 'name="f_') && !str_contains($html, 'be-list__sort') && str_contains($html, '>Freischaltung<'), $r[0] . ' ' . substr_count($html, 'data-account-id='));
+    && !str_contains($html, 'data-menu-open="/backend/service/member') && !str_contains($html, 'data-fetch-region="member') && !str_contains($html, 'name="f_') && !str_contains($html, 'be-list__sort') && str_contains($html, '>Freischaltung<') && str_contains($rowOf($html, 'm-open'), '>03.12.2026</label>'), $r[0] . ' ' . substr_count($html, 'data-account-id='));
 
 echo "D. The deeds are the ones from before\n";
 $post = static function (RealFlowBrowser $b, string $base, string $question, string $deed, string $id): array {

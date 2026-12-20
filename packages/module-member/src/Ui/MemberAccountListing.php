@@ -17,6 +17,13 @@ use Z77\Shared\Listing\Parsers;
  * the whole set, not in a database — the same contract: strictly parsed values, the sort from a fixed
  * `match`, never from input. What a row shows is what the search finds: {@see text()} serves both.
  *
+ * Who approves an account must see WHO it is (2026-12-20): E-Mail, Name, Firma, Freischaltung and
+ * Status are the default set, and all five stay at 1280px. Registriert, Bestätigt and Mandant are
+ * OFF BY DEFAULT — one tick in «Spalten» away. Dropping them by width instead would need a third
+ * stage: `--drop-wide` has two, and its second (64rem) already fires at 1280px, so it would take
+ * Name and Firma with it or leave all five standing on a phone. With `--drop` alone Firma leaves
+ * at 40rem, Name at 28rem.
+ *
  * At rest the list is the operator's queue: waiting accounts first, then the unconfirmed, then the
  * active ones, each the oldest first — the sort of «Status». There is no filter «Aktive»: an account
  * has no on/off, and one that rests on «aktiv» would hide the waiting registrations.
@@ -54,18 +61,18 @@ final class MemberAccountListing
     {
         $columns = [
             Column::slot('Aktionen'),
-            Column::search('f_email', 'E-Mail', 'minmax(10rem, 1.5fr)', 'email', Parsers::text(), fixed: true),
-            Column::search('f_name', 'Name', 'minmax(7rem, 1fr)', 'name', Parsers::text(), priority: '2'),
-            Column::search('f_company', 'Firma', 'minmax(7rem, 1fr)', 'company', Parsers::text(), priority: '2'),
-            Column::search('f_created', 'Registriert', '6.5rem', 'created', Parsers::dateRange(), priority: '2', descendingFirst: true),
-            Column::search('f_confirmed', 'Bestätigt', '6.5rem', 'confirmed', Parsers::dateRange(), priority: '3', descendingFirst: true),
-            Column::search('f_tenant', 'Mandant', 'minmax(7rem, 1fr)', 'tenant', Parsers::text(), priority: '2'),
+            Column::search('f_email', 'E-Mail', 'minmax(7rem, 1.5fr)', 'email', Parsers::text(), fixed: true),
+            Column::search('f_name', 'Name', 'minmax(5rem, 1fr)', 'name', Parsers::text(), priority: '2'),
+            Column::search('f_company', 'Firma', 'minmax(5rem, 1fr)', 'company', Parsers::text(), priority: '3'),
+            Column::search('f_created', 'Registriert', '6.5rem', 'created', Parsers::dateRange(), priority: '3', descendingFirst: true, offByDefault: true),
+            Column::search('f_confirmed', 'Bestätigt', '6.5rem', 'confirmed', Parsers::dateRange(), priority: '3', descendingFirst: true, offByDefault: true),
+            Column::search('f_tenant', 'Mandant', 'minmax(5rem, 1fr)', 'tenant', Parsers::text(), priority: '3', offByDefault: true),
             // No drop priority: which of the two activations it is must be readable on a waiting row (B10 v1.6.0).
-            Column::search('f_activation', 'Freischaltung', 'minmax(8rem, 2fr)', 'activation', Parsers::text()),
-            Column::search('f_state', 'Status', '11.5rem', 'state', Parsers::text()),
+            Column::search('f_activation', 'Freischaltung', 'minmax(5rem, 1.6fr)', 'activation', Parsers::text()),
+            Column::search('f_state', 'Status', 'minmax(6.5rem, 11.5rem)', 'state', Parsers::text()),
         ];
         if ($notes) {
-            $columns[] = Column::search('f_note', 'Hinweis', 'minmax(7rem, 1fr)', 'note', Parsers::text(), priority: '2');
+            $columns[] = Column::search('f_note', 'Hinweis', 'minmax(5rem, 1fr)', 'note', Parsers::text(), priority: '3');
         }
 
         return new ListDefinition(self::ID, $columns, 'state', self::LIMIT);
@@ -73,14 +80,15 @@ final class MemberAccountListing
 
     /**
      * The same columns as titles only — for a mount whose own `listAction()` hands the template its
-     * accounts and nothing else (the contract before 2026-12-20): no search, no sort, one page.
+     * accounts and nothing else (the contract before 2026-12-20): no search, no sort, one page. There
+     * is no «Spalten» either, so the columns off by default are titles here too — they alone drop by width.
      */
     public static function titlesOnly(bool $notes = false): ListDefinition
     {
         return new ListDefinition(self::ID, array_map(
             static fn(Column $c): Column => $c->isSlot()
                 ? Column::slot((string) $c->ariaLabel, '4rem')   // two icons side by side: no list action to ask for the ⋮
-                : Column::plain($c->label, $c->width, $c->sort, priority: $c->priority),
+                : Column::plain($c->label, $c->width, $c->sort, priority: $c->offByDefault ? '3' : null),
             self::definition($notes)->declared()
         ), 'state', self::LIMIT);
     }
