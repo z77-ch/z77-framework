@@ -8,6 +8,7 @@ use Z77\Module\Newsletter\NewsletterView;
  * What the list «Newsletter» asks the repository for (stage 5, `Ui\NewsletterListing`): the view
  * (the toolbar's tab, or {@see ORIGINALS} of the chooser «Aus Newsletter …»), the column searches,
  * the sort. `sourceKeys` null = no search on the source column; [] = a search no source matched (no row).
+ * `states` the same for the column «Status» of that chooser, within the view's own states.
  *
  * @internal
  */
@@ -21,6 +22,7 @@ final class NewsletterSearch
 
     /**
      * @param list<string>|null $sourceKeys
+     * @param list<string>|null $states
      */
     public function __construct(
         public readonly string $view = 'drafts',
@@ -29,6 +31,7 @@ final class NewsletterSearch
         public readonly ?array $sourceKeys = null,
         public readonly string $sort = 'updated',
         public readonly bool $descending = true,
+        public readonly ?array $states = null,
     ) {
     }
 

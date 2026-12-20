@@ -15,6 +15,7 @@
  * @var string $actionBase
  */
 use Z77\Module\Newsletter\Entities\Newsletter;
+use Z77\Module\Newsletter\Ui\SendStatus;
 
 $template = $picker->state->extra('kind') === 'template';
 $title    = $template ? 'Neuer Newsletter aus Vorlage' : 'Neuer Newsletter aus Newsletter';
@@ -39,8 +40,9 @@ $unit     = $template ? 'Vorlagen' : 'Newsletter';
         'label' => $newsletter->getTitle(),
         'cells' => [
             [e($newsletter->getTitle()), 'be-list__cell--wrap'],
-            [e($newsletter->getSubject()), 'be-list__cell--wrap'],
+            [e($newsletter->getSubject())],
             [e($sourceLabels[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey())],
+            ...($template ? [] : [[e(SendStatus::STATE_WORDS[$newsletter->getState()])]]),
             ['<span title="' . e($newsletter->getUpdatedBy() . ' · ' . $newsletter->getUpdatedAt()->format('d.m.Y H:i')) . '">' . $newsletter->getUpdatedAt()->format('d.m.Y') . '</span>', 'be-list__cell--muted'],
         ],
     ],

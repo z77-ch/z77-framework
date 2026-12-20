@@ -169,7 +169,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   No column head shows a magnifier any more.
 - **module-newsletter («Aus Vorlage …» / «Aus Newsletter …»):** the same selection window — every template and every sent or draft newsletter
   is reachable (25 per page with the count; the list ended at 50), «Titel», «Betreff» and «Empfänger» search, a column «Geändert» with
-  the newest first, «Zurücksetzen»; taken with the icon «Übernehmen» instead of a wide button. It opens the new, unsaved newsletter in the
+  the newest first, in «Aus Newsletter …» a column «Status» (Entwurf, Versendet, Abgeschlossen) that searches and sorts, «Zurücksetzen»; taken with the icon «Übernehmen» instead of a wide button. It opens the new, unsaved newsletter in the
   same window as before. Nothing to run. A project with its own override of `Backend/NewsletterController/choose` takes over the new
   template variables (`picker`, `definition`).
 - **kernel (`partials/listPicker`):** without a `field` the choice is a link (`href` per row) — for a window that only opens the next step;

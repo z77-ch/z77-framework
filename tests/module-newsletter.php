@@ -3837,6 +3837,22 @@ check('Y9b … searched by title and by the source\'s LABEL, in the database; no
     && !str_contains($choosePage, 'data-window=') && str_contains($choosePage, 'href="/backend/newsletter/newsletter/list"') && str_contains($choosePage, 'copy=' . $tplId . '&amp;fresh=1" class="be-icon-btn"')
     && $nlCount() === $nlBefore,
     json_encode([$pickIds($chooseHit), $pickIds($chooseLast), $chooseMany, $nlCount(), $nlBefore]));
+// «Status» (owner 2026-12-20): the newsletter list's own words, only where a draft stands beside a sent one.
+$chooseIds = static fn(string $where, string $order = 'n.updated_at DESC, n.id DESC'): array => array_map('intval', $db->fetchFirstColumn("SELECT n.id FROM newsletter n WHERE n.is_template = 0 AND {$where} ORDER BY {$order} LIMIT 25"));
+$chooseClosed = $oldRow('Abgeschlossen KW 1', 'marketing', 'closed');
+[$chooseDrafts, $chooseDraftsHtml] = $chooseOf(['kind' => 'newsletter', 'f_status' => 'entw']);
+[$chooseSent, $chooseSentHtml]     = $chooseOf(['kind' => 'newsletter', 'f_status' => 'Versendet']);
+[$chooseDone, $chooseDoneHtml]     = $chooseOf(['kind' => 'newsletter', 'f_status' => 'abgeschl']);
+[$chooseRun]   = $chooseOf(['kind' => 'newsletter', 'f_status' => 'Geplant']);
+[$chooseState] = $chooseOf(['kind' => 'newsletter', 'sort' => 'state']);
+[$chooseTpl, $chooseTplHtml]       = $chooseOf(['kind' => 'template', 'f_status' => 'Versendet', 'sort' => 'state']);
+$chooseWant = [$chooseIds("n.state = 'draft'"), $chooseIds("n.state = 'sent'"), $chooseIds("n.state = 'closed'"), $chooseIds("n.state IN ('sent', 'closed', 'draft')", 'n.state, n.updated_at DESC, n.id DESC')];
+$db->executeStatement('DELETE FROM newsletter WHERE id = ?', [$chooseClosed]);
+check('Y9c … «Aus Newsletter …» has the column «Status»: Entwurf, Versendet, Abgeschlossen as in the newsletter list (without the count); a click on it searches the word, it sorts — both in the database; a state the window does not offer finds nothing; on a narrow window it goes before the title; «Aus Vorlage …» has no such column and ignores its address',
+    $pickIds($chooseDrafts) === $chooseWant[0] && $pickIds($chooseSent) === $chooseWant[1] && $pickIds($chooseDone) === $chooseWant[2] && in_array($chooseClosed, $chooseWant[2], true) && $chooseRun->paging->total === 0 && $pickIds($chooseState) === $chooseWant[3]
+    && str_contains($chooseDraftsHtml, '<label class="be-list__cell" for="newsletter-choose-find-f_status" data-priority="2">Entwurf</label>') && str_contains($chooseSentHtml, 'data-priority="2">Versendet</label>') && str_contains($chooseDoneHtml, 'data-priority="2">Abgeschlossen</label>')
+    && !str_contains($chooseTplHtml, 'f_status') && !str_contains($chooseTplHtml, '>Status<') && $chooseTpl->paging->total > 0 && !$chooseTpl->isChanged(),
+    json_encode([$pickIds($chooseDrafts), $pickIds($chooseSent), $pickIds($chooseDone), $chooseRun->paging->total, $pickIds($chooseState), $chooseWant, $chooseTpl->paging->total]));
 
 // ── the window ──
 $lid = (int) $listNl->getId();

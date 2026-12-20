@@ -26,8 +26,9 @@ use Z77\Shared\Listing\Parsers;
  *     Columns: ⋮ (failed rows only) · Name ⌕ · E-Mail ⌕ · Status ⌕ · Zeit / Grund; the failed first.
  *     In PHP as well ({@see filterStatuses()}) — the state comes from the outbox, row by row;
  *   - {@see chooseDefinition()} — the selection window «Aus Vorlage …» / «Aus Newsletter …»
- *     (listing.md «The picker»): Übernehmen · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ · Geändert ↓, searched
- *     and sorted by the same repository query as the newsletter list ({@see search()}). No «Spalten».
+ *     (listing.md «The picker»): Übernehmen · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ · Status ⌕ («Aus
+ *     Newsletter …» only) · Geändert ↓, searched and sorted by the same repository query as the
+ *     newsletter list ({@see search()}). No «Spalten».
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
@@ -106,8 +107,9 @@ final class NewsletterListing
      *
      * @param array<string, string> $sourceLabels key => label
      * @param string|null $view the view of a list without the tabs (the selection window), null = the state's
+     * @param list<string>|null $states only these states of the view, null = all
      */
-    public static function search(ListState $state, array $sourceLabels, ?string $view = null): NewsletterSearch
+    public static function search(ListState $state, array $sourceLabels, ?string $view = null, ?array $states = null): NewsletterSearch
     {
         $source = $state->parsed('f_source');
         $keys   = null;
@@ -126,29 +128,44 @@ final class NewsletterListing
             $keys,
             $state->sort,
             $state->descending,
+            $states,
         );
     }
 
     /**
      * The selection window «Aus Vorlage …» / «Aus Newsletter …»: the templates, or every newsletter that
      * went out with every draft ({@see NewsletterSearch::ORIGINALS}); the newest change first, so the last
-     * one worked on stands on top. `kind` is an extra — every link of the list carries it.
+     * one worked on stands on top. «Status» tells a draft from a newsletter that went out (owner
+     * 2026-12-20); every template would read the same, so that list has no such column. `kind` is an
+     * extra — every link of the list carries it.
      */
-    public static function chooseDefinition(): ListDefinition
+    public static function chooseDefinition(string $kind): ListDefinition
     {
+        $status = $kind === 'newsletter';
+
+        // On a narrow window «Betreff» and «Empfänger» make room for «Status», which makes room for the title.
         return new ListDefinition(self::CHOOSE_ID, [
             Column::slot('Übernehmen'),
             Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text()),
-            Column::search('f_subject', 'Betreff', 'minmax(9rem, 1.6fr)', 'subject', Parsers::text(), priority: '3'),
-            Column::search('f_source', 'Empfänger', '12rem', null, Parsers::text(), priority: '2'),
+            Column::search('f_subject', 'Betreff', 'minmax(5rem, 1.6fr)', 'subject', Parsers::text(), priority: '3'),
+            Column::search('f_source', 'Empfänger', 'minmax(6.5rem, 12rem)', null, Parsers::text(), priority: $status ? '3' : '2'),
+            ...($status ? [Column::search('f_status', 'Status', '8rem', 'state', Parsers::text(), priority: '2')] : []),
             Column::plain('Geändert', '6.5rem', 'updated', descendingFirst: true),
         ], 'updated', self::CHOOSE_LIMIT, ['kind' => ['template', 'newsletter']]);
     }
 
-    /** What the selection window asks the repository for. @param array<string, string> $sourceLabels key => label */
+    /**
+     * What the selection window asks the repository for. «Status» searches the WORDS the operator
+     * reads ({@see SendStatus::STATE_WORDS}) — the matching states go to the database.
+     *
+     * @param array<string, string> $sourceLabels key => label
+     */
     public static function chooseSearch(ListState $state, array $sourceLabels): NewsletterSearch
     {
-        return self::search($state, $sourceLabels, $state->extra('kind') === 'newsletter' ? NewsletterSearch::ORIGINALS : 'templates');
+        $word   = (string) $state->parsed('f_status');
+        $states = $word === '' ? null : array_keys(array_filter(SendStatus::STATE_WORDS, static fn(string $label): bool => mb_stripos($label, $word) !== false));
+
+        return self::search($state, $sourceLabels, $state->extra('kind') === 'newsletter' ? NewsletterSearch::ORIGINALS : 'templates', $states);
     }
 
     /**
