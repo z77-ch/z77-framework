@@ -10,7 +10,7 @@
 <p>Einen Newsletter an die Marketing-Datensätze oder an eine Liste des Projekts senden, testen, planen, den Versand verfolgen, fehlgeschlagene Empfänger erneut senden, Adressen sperren und Abmeldungen.</p>
 
 <h4>1. Wo</h4>
-<p>Im Bereich <strong>Newsletter</strong>: <strong>Newsletter</strong> (die Liste, jeder Newsletter in einem Fenster) und <strong>Marketing-Datensätze</strong> (jede Adresse mit ihrer Antwort zu Werbung, und die Sperrliste). Schreiben und senden darf jede Person mit Backend-Zugang (Rolle Redaktor). Postausgang und Jobs (Service) sieht nur der Admin.</p>
+<p>Im Bereich <strong>Newsletter</strong>: <strong>Newsletter</strong> (die Liste, jeder Newsletter in einem Fenster), <strong>Marketing-Datensätze</strong> (jede Adresse mit ihrer Antwort zu Werbung, und die Sperrliste) und <strong>Anmeldungen</strong> (wer sich auf der Website angemeldet hat und ob er es bestätigt hat). Schreiben und senden darf jede Person mit Backend-Zugang (Rolle Redaktor). Anmeldungen, Postausgang und Jobs sieht im Normalfall nur der Admin.</p>
 
 <h4>2. Schreiben und testen</h4>
 <p>Newsletter › Newsletter → <strong>+ Wie letzter Newsletter</strong> (oder ▾ Leer / Aus Vorlage … / Aus Newsletter …). Im Fenster Betreff, Kurztext neben dem Betreff und Blöcke schreiben, <strong>Speichern</strong> — der neue Newsletter wird erst damit angelegt; wer vorher schliesst, hinterlässt nichts. Rechts steht die Vorschau für einen Empfänger. <strong>Testmail …</strong> schickt sofort eine Mail an eine Adresse, mit den Daten des Vorschau-Empfängers; ihre Links ändern nichts.</p>
@@ -28,4 +28,4 @@
 <p>Hat der Newsletter persönliche Links (Button oder Bild mit Empfänger-Link, z. B. zur Bestellseite), führen sie bis «Links gültig bis …» oder bis <strong>Abschliessen …</strong> dorthin; danach nicht mehr. Ohne solche Links gibt es nichts abzuschliessen.</p>
 
 <h4>7. Abmelden</h4>
-<p>Jede Werbemail hat unten «Abmelden». Wer sich abmeldet, steht danach auf der Sperrliste und bekommt keinen Werbe-Newsletter mehr.</p>
+<p>Jede Werbemail hat unten «Abmelden». Wer sich abmeldet, steht danach auf der Sperrliste und bekommt keinen Werbe-Newsletter mehr, bis er selbst wieder zustimmt.</p>

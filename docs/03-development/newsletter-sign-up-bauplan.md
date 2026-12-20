@@ -1,12 +1,9 @@
 # Newsletter — public sign-up: request, confirmation link, hand-over registry — build plan
 
-**Status:** `[PLAN]` — 2026-12-18, written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md)
-(approved 2026-12-18, the owner's twelve answers bind this plan) and checked against the code the same
-day (§2). Stages 1 to 3 built 2026-12-18 (data model and migration; hand-over registry, texts, default
-hand-over; request service, token, confirmation mail), stage 6a built 2026-12-19 (the website's layout), stage 4
-built 2026-12-19 (the confirmation page), stage 5 built 2026-12-19 (the operator's list), stage 6 built 2026-12-19
-(the default form), stage 7 built 2026-12-19 (retention) — §6; stage 8 not built. §0 Q1–Q3 answered by the owner 2026-12-18 (they changed stages 5 and 6);
-§0 Q4 is answered (b, 2026-12-18; confirmed by the owner 2026-12-19). Before stages 4, 5 and 6: their boards (§5).
+**Status:** `[DONE]` — all eight stages built 2026-12-18 to 2026-12-20 (§6, each with what was settled while building).
+Written with [ADR-064](../02-decisions/adr-064-newsletter-sign-up.md) (approved 2026-12-18, the owner's twelve answers bind this
+plan) and checked against the code the same day (§2); §0 is answered. What is still owed — the lawyer before the first real form,
+the owner's click-through, the job per installation — stands in [`newsletter.md`](../topics/newsletter.md) `## pending`.
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
 [`security.md`](../topics/security.md). Model: [`marketing-record-bauplan.md`](marketing-record-bauplan.md).
@@ -996,6 +993,25 @@ settled while building:
 
 ### Stage 8 — docs and release
 
+**Built 2026-12-20** — docs, three help texts and one code comment; no code changed, no migration. The release itself
+(version, tag) is the owner's. «Sign-up contract v1» in the module README holds a complete module `courses` (form, hand-over,
+entity, pages). It ran in a throw-away project installed from the skeleton with composer, on MariaDB 11.4, over HTTP and
+with the real cron pass: form → blur check → submit → mail → page → click → booking and marketing record; also the refusal,
+a release, a repeat (one booking, not two), an address with a «no» released by the operator (booked, stays «nein») and the
+cap of three mails an hour. The default form ran there as well, with entry, alias and thank-you entry
+(written into the navigation files, not clicked together on the screens).
+
+Where the code differs from this plan, the code and the README count:
+
+- no `confirmReleaseAction`: the pinned actions are `releaseAction` and `repeatAction`; `repeat(int $id)` takes no actor;
+- «Verwerfen …» and «Nochmals versuchen …» also take a `confirmed` request older than 10 minutes (the process died);
+- beyond §4: `SignUpRequest::byPerson()`, the texts `withdrawnText`, `pageWithdrawnText`, `pageReleased…`, and the mail that
+  goes again after 24 hours;
+- the form's 404 without the website asks `getModuleKeys()`, not `hasModule()` (LAYOUT-MODULE-001).
+
+Not done here: the consuming project is not told yet, and the group `mail` has not run since stage 7's merge
+(newsletter.md `## pending`).
+
 - `docs/topics/newsletter.md` — mental model (the request, the hand-over, the default form), flow, screens,
   rules (a hand-over's rules of §4; `consentByPerson()` now has a second caller, the default hand-over's
   person path; the two reserved confirmation routes; the default form reached through a navigation entry,
@@ -1035,11 +1051,14 @@ settled while building:
   `MarketingRecords` instance per confirmation, S6 uses another lock name); if a project's hand-over builds
   its own `MarketingRecords::create()` inside the unit, the second `GET_LOCK` of the same name on the same
   connection must not wait 10 s. Check in section C with a hand-over that does it.
+  **Checked 2026-12-20** (throw-away script, MariaDB 11.4.14; no harness section does it, HO13 covers the same instance
+  only): a hand-over with its own `MarketingRecords::create()` gave its yes in 0.4 ms, the whole confirmation took 7 ms. The
+  inner release takes back one of two holds: the lock stays held until the outer one ends, then it is free.
 - **The cost of the identical-submit check and the cap count** under the per-address lock — two indexed
-  reads; measure with 10 000 rows.
-- **The outbox's template rendering in a guest request** — read, not run (§2.5); section Q runs it.
+  reads; measure with 10 000 rows. **Checked:** Q24 (10 000 requests and 10 000 mail rows).
+- **The outbox's template rendering in a guest request** — read, not run (§2.5); section Q runs it. **Checked:** section Q, and F9 over HTTP on the real stack.
 - **The website's partials with a module-newsletter request** (stage 6, after §0 Q4) — read, not run: the
   skeleton's head and header read `$navigationService`, `$metaData`, `$seo`, `$site`, `$languageSwitch`,
   which `AbstractBaseController::html()` sets for every module (185–215); on the convention path
   `$navigation` and `$metaData` are null. Section F renders the page once through the alias and once through
-  the convention path.
+  the convention path. **Checked:** F1 (alias) and F4 (convention path).
