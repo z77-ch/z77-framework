@@ -485,6 +485,43 @@ $renderMain = fn($host) => implode('', array_map(fn($p) => $renderer->partial($p
 /** The list's body: the layout config pins it (InvoiceLayout), the trait adds only the toolbar. */
 $renderList = fn($host) => $renderer->partial('Backend/InvoiceController/listAction', $host->context);
 $renderSlot = fn($host, string $slot) => implode('', array_map(fn($p) => $renderer->partial($p, $host->context), $host->layoutManager->sections[$slot] ?? []));
+/** «Zahlungseingänge» (BankImportControllerTrait through a host double, actor «bankimport») — sections R, FJ and BI. */
+$bankHost = function () {
+    return new class {
+        use \Z77\Module\Debtor\Ui\BankImportControllerTrait { listAction as public; uploadAction as public; detailAction as public; bookAction as public; assignAction as public; ignoreAction as public; bankMatchAction as public; bankMatchReleaseAction as public; }
+        public array $context = [];
+        public object $layoutManager;
+        public object $messageService;
+        public object $help;
+        public ?string $redirectedTo = null;
+        public function __construct()
+        {
+            $this->help = new \Z77\Core\Services\HelpService();
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function removeSection(string $s): void { unset($this->sections[$s]); }
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+            $this->messageService = new class {
+                public array $flashes = [];
+                public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+                public function pushFlash(string $type, string $message): void { $this->flashes[] = [$type, $message, 'in-place']; }
+            };
+        }
+        protected function em() { return DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
+        private function bankImportService(): \Z77\Module\Debtor\Services\BankImportService { return new \Z77\Module\Debtor\Services\BankImportService($this->em(), 'bankimport'); }
+        private function bankInvoicingService(): InvoicingService { return new InvoicingService($this->em(), 'bankimport'); }
+        private function bankEntryLinks(): \Z77\Module\Debtor\Services\BankEntryLinkService { return new \Z77\Module\Debtor\Services\BankEntryLinkService($this->em(), 'bankimport'); }
+        protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+        protected function json(array $data, int $status = 200): \Z77\Core\Http\Response\JsonResponse { return new \Z77\Core\Http\Response\JsonResponse($data, $status); }
+        // The kernel's TemplateRenderer needs the file finder — the harness renders with its own double.
+        private function bankRenderPartial(string $name, array $context): string { return $GLOBALS['renderer']->partial('Backend/BankImportController/' . $name, $context); }
+    };
+};
+/** The camt.054 message imported last. */
+$newestBankMessage = fn(): \Z77\Module\Debtor\Entities\BankMessage => $wireDi()->getRepository(\Z77\Module\Debtor\Entities\BankMessage::class)->find((int) $db->fetchOne('SELECT MAX(id) FROM bank_message'));
 
 // `--from=<SECTION>`: the fresh schema and installation take the saved state, the saved variables
 // return, and the run jumps to the section (its label below) — the sections before it are skipped.
@@ -3285,40 +3322,6 @@ check('R12 UnbookedTransactionsCheck: one BLOCKING finding per unbooked transact
     && array_filter($ycAsk('2025-01-01', '2025-12-31')->blocking(), fn($f) => str_starts_with($f->reference, 'bank-transaction:')) === []);
 
 echo "R. … the screens: list with the upload, the message detail, the actions through the host\n";
-$bankHost = function () {
-    return new class {
-        use \Z77\Module\Debtor\Ui\BankImportControllerTrait { listAction as public; uploadAction as public; detailAction as public; bookAction as public; assignAction as public; ignoreAction as public; bankMatchAction as public; bankMatchReleaseAction as public; }
-        public array $context = [];
-        public object $layoutManager;
-        public object $messageService;
-        public object $help;
-        public ?string $redirectedTo = null;
-        public function __construct()
-        {
-            $this->help = new \Z77\Core\Services\HelpService();
-            $this->layoutManager = new class {
-                public array $sections = [];
-                public function removeSection(string $s): void { unset($this->sections[$s]); }
-                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
-            };
-            $this->messageService = new class {
-                public array $flashes = [];
-                public function pushFlashAfterRedirect(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
-                public function pushFlash(string $type, string $message): void { $this->flashes[] = [$type, $message, 'in-place']; }
-            };
-        }
-        protected function em() { return DI::getUnifiedEntityManager(); }
-        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
-        protected function redirect(string $url, int $status = 302): \Z77\Core\Http\Response\RedirectResponse { $this->redirectedTo = $url; return new \Z77\Core\Http\Response\RedirectResponse($url, $status); }
-        private function bankImportService(): BankImportService { return new BankImportService($this->em(), 'bankimport'); }
-        private function bankInvoicingService(): InvoicingService { return new InvoicingService($this->em(), 'bankimport'); }
-        private function bankEntryLinks(): \Z77\Module\Debtor\Services\BankEntryLinkService { return new \Z77\Module\Debtor\Services\BankEntryLinkService($this->em(), 'bankimport'); }
-        protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
-        protected function json(array $data, int $status = 200): \Z77\Core\Http\Response\JsonResponse { return new \Z77\Core\Http\Response\JsonResponse($data, $status); }
-        // The kernel's TemplateRenderer needs the file finder — the harness renders with its own double.
-        private function bankRenderPartial(string $name, array $context): string { return $GLOBALS['renderer']->partial('Backend/BankImportController/' . $name, $context); }
-    };
-};
 $useRequest([]);
 $host = $bankHost();
 $host->listAction();
@@ -3350,7 +3353,7 @@ $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile
 $useRequest([], []);
 $host = $bankHost();
 $host->uploadAction();
-$msgR4 = $bank($wireDi())->recent(1)[0];
+$msgR4 = $newestBankMessage();
 check('R15 upload (POST with a file): imported, flash with the counts, redirect to the new message\'s detail', $msgR4->getMessageId() === 'MSG-R4' && $host->redirectedTo === '/backend/finance/bank-import/detail?id=' . $msgR4->getId()
     && ($host->messageService->flashes[0][0] ?? '') === 'success' && str_contains($host->messageService->flashes[0][1], '1 zugeordnet'));
 $GLOBALS['z77TestUpload'] = [];
@@ -3440,7 +3443,7 @@ $host = $bankHost();
 $host->uploadAction();
 $GLOBALS['z77TestUpload'] = [];
 check('R21 upload of a ZIP (page mode): each XML imported on its own, the one imported before (MSG-R4) skipped quietly — success flash «1 Meldung importiert, 1 bereits vorhanden», back to the list; the policy takes .zip',
-    $bank($wireDi())->recent(1)[0]->getMessageId() === 'MSG-R5' && $host->redirectedTo === '/backend/finance/bank-import/list'
+    $newestBankMessage()->getMessageId() === 'MSG-R5' && $host->redirectedTo === '/backend/finance/bank-import/list'
     && ($host->messageService->flashes[0][0] ?? '') === 'success' && str_contains($host->messageService->flashes[0][1] ?? '', '1 Meldung importiert, 1 bereits vorhanden')
     && (int) $db->fetchOne("SELECT COUNT(*) FROM bank_message WHERE message_id = 'MSG-R4'") === 1);
 $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('Bank_camt054.zip', $zipR5, filesize($zipR5), 'application/zip')];
@@ -3540,7 +3543,7 @@ $answer = $bankHost()->uploadAction();
 $GLOBALS['z77TestFetch']  = false;
 $GLOBALS['z77TestUpload'] = [];
 $r8Json = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
-$msgR8  = $bank($wireDi())->recent(1)[0];
+$msgR8  = $newestBankMessage();
 $txR8   = $msgR8->getTransactions()[0];
 [$openHost] = $bankList([]);
 [$doneHost] = $bankList(['view' => 'done']);
@@ -7337,7 +7340,8 @@ check('FJ70 a QR reference naming a REPLACED invoice A (A → B → C) is NOT bo
     && $f7Tx[2]['state'] === 'unmatched' && $f7Tx[2]['suggested_invoice_id'] === null && str_contains((string) $f7Tx[2]['note'], 'gelöscht'),
     json_encode(array_map(fn($t) => [$t['state'], $t['suggested_invoice_id'], $t['note']], $f7Tx), JSON_UNESCAPED_UNICODE));
 $f7TxEntity = $wireDi()->getRepository(\Z77\Module\Debtor\Entities\BankTransaction::class)->find((int) $f7Tx[0]['id']);
-$f7Row = $renderer->partial('Backend/BankImportController/transactionRow', ['t' => $f7TxEntity, 'messageId' => $f7Msg->getId(), 'open' => [], 'states' => ['unmatched' => 'offen'],
+$f7Rows = \Z77\Module\Debtor\Ui\BankTransactionListing::definition('CHF');
+$f7Row = $renderer->partial('Backend/BankImportController/transactionRow', ['t' => $f7TxEntity, 'definition' => $f7Rows, 'state' => $f7Rows->read(['id' => (string) $f7Msg->getId()]), 'open' => [], 'states' => ['unmatched' => 'offen'],
     'invoiceBase' => '/backend/finance/invoice', 'fmt' => static fn($m) => \Z77\Shared\Money\AmountFormat::of($m), 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']);
 check('FJ71 the manual assignment row pre-selects the successor: a one-click «Zuordnen zu Rechnung C» (the number as a hidden field) and the number pre-filled in the manual field',
     str_contains($f7Row, 'data-suggested-invoice="' . $f7C . '"') && str_contains($f7Row, 'Zuordnen zu Rechnung ' . $f7NumC) && str_contains($f7Row, 'name="number" value="' . $f7NumC . '"')
@@ -8377,6 +8381,198 @@ check('DS7 F6: nothing open on invoice or fee → «Erledigt», «wie» from the
     && isset($dsCredited[$dsK]) && !isset($dsCredited[$dsG]) && !isset($dsCredited[$dsH])
     && !isset($dsStill[$dsG]) && !isset($dsStill[$dsH]) && !isset($dsStill[$dsK]) && $dsLatest < $dsNotice($dsK),
     json_encode([[$dsOpen($dsG), $dsOpen($dsH), $dsOpen($dsK)], array_map(fn($r) => [$r->id, $r->settlement, $r->settledOn?->format('Y-m-d')], array_values(array_intersect_key($dsRows, array_flip([$dsG, $dsH, $dsK]))))]));
+
+// ── BI. Zahlungseingänge as standard lists (owner 2026-12-19/20) ──────────
+// Self-contained: its own two invoices (Q4 2026, VS settled Q3) and its own camt.054 messages — it runs
+// from the checkpoint CN as well.
+echo "BI. Zahlungseingänge: the messages and the payments of a message as standard lists — search, sort, paging; «Verbuchen» takes every matched one\n";
+$biMid = (int) $db->fetchOne('SELECT i.contact_id FROM dunning_notice n JOIN invoice i ON i.id = n.invoice_id ORDER BY n.id LIMIT 1');
+$biInv = function (string $amount) use ($biMid, $service, $wireDi, $at): Invoice {
+    $doc = $service($wireDi())->invoice(InvoiceDraft::invoice($biMid, day('2026-10-01'), day('2026-10-01'), 'CHF', [LineDraft::service('Stunden', '1.000', 'h', chf($amount), 'UN', '3400')], paymentTermsCode: 'net-30', paymentTargetCode: 'qr'));
+    $service($wireDi())->finalize([$at((int) $doc->getId())]);
+    return $wireDi()->getRepository(Invoice::class)->find($doc->getId());
+};
+[$biA, $biB] = [$biInv('210.00'), $biInv('220.00')];
+$biIban      = Iban::normalize((string) $wireDi()->getRepository(PaymentTarget::class)->findByCode('qr')?->getQrIban());
+$biCustomer  = (int) $wireDi()->getRepository(DebtorProfile::class)->findByContact($biMid)?->getCustomerNumber();
+$biRef       = fn(Invoice $i): string => QrReferenceLayout::forDocument($biCustomer, (int) $i->getNumber());
+/** $txs: list of [amount, value day, payer, QR reference or '', text]. */
+$biCamt      = function (string $msgId, array $txs) use ($biIban): string {
+    $entries = '';
+    foreach ($txs as $i => [$amount, $day, $payer, $ref, $text]) {
+        $rmt = $ref !== '' ? '<Strd><CdtrRefInf><Tp><CdOrPrtry><Prtry>QRR</Prtry></CdOrPrtry></Tp><Ref>' . $ref . '</Ref></CdtrRefInf></Strd>' : '<Ustrd>' . $text . '</Ustrd>';
+        $entries .= '<Ntry><Amt Ccy="CHF">' . $amount . '</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>' . $day . '</Dt></BookgDt><ValDt><Dt>' . $day . '</Dt></ValDt>'
+            . '<AcctSvcrRef>' . $msgId . '-' . $i . '</AcctSvcrRef><NtryDtls><TxDtls><Refs><AcctSvcrRef>' . $msgId . '-' . $i . '</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="CHF">' . $amount . '</Amt>'
+            . '<RltdPties><Dbtr><Pty><Nm>' . $payer . '</Nm><PstlAdr><TwnNm>Bern</TwnNm></PstlAdr></Pty></Dbtr></RltdPties><RmtInf>' . $rmt . '</RmtInf></TxDtls></NtryDtls></Ntry>';
+    }
+    return '<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08"><BkToCstmrDbtCdtNtfctn><GrpHdr><MsgId>' . $msgId . '</MsgId><CreDtTm>2026-10-20T06:15:00</CreDtTm></GrpHdr>'
+        . '<Ntfctn><Id>' . $msgId . '-N</Id><CreDtTm>2026-10-20T06:15:00</CreDtTm><Acct><Id><IBAN>' . $biIban . '</IBAN></Id></Acct>' . $entries . '</Ntfctn></BkToCstmrDbtCdtNtfctn></Document>';
+};
+$biImport = fn(string $msgId, array $txs) => (new \Z77\Module\Debtor\Services\BankImportService($wireDi(), 'bankimport'))->import($biCamt($msgId, $txs), strtolower($msgId) . '.xml');
+// 60 payments: the first and the last matched by their QR reference, 58 open in between.
+$biTxs = [[$biA->getGrossTotal()->toDecimal(), '2026-10-12', 'Anna Ahorn', $biRef($biA), '']];
+for ($i = 2; $i <= 59; $i++) {
+    $biTxs[] = [sprintf('%d.50', $i), sprintf('2026-10-%02d', 10 + $i % 5), $i === 30 ? 'Zora Zeder' : 'Spender ' . $i, '', 'Spende ' . $i];
+}
+$biTxs[] = [$biB->getGrossTotal()->toDecimal(), '2026-10-14', 'Berta Birke', $biRef($biB), ''];
+$biMsg = (int) $biImport('BI-GROSS', $biTxs)->getId();
+for ($i = 1; $i <= 55; $i++) {   // without a payment, nothing to do: «Erledigt» (by SQL — an import each would take minutes)
+    $db->executeStatement('INSERT INTO bank_message (message_id, created_on, iban, payment_target_code, file_name, imported_by, imported_at) SELECT ?, created_on, iban, payment_target_code, ?, imported_by, imported_at FROM bank_message WHERE id = ?',
+        [sprintf('BI-LEER-%02d', $i), sprintf('bi-leer-%02d.xml', $i), $biMsg]);
+}
+$biList = function (array $get, bool $fetch = false) use ($useRequest, $bankHost): object {
+    $GLOBALS['z77TestFetch'] = $fetch;
+    $useRequest($get);
+    $host = $bankHost();
+    $host->listAction();
+    $GLOBALS['z77TestFetch'] = false;
+    return $host;
+};
+$biDetail = function (array $get, bool $fetch = false) use ($useRequest, $bankHost, $biMsg): object {
+    $GLOBALS['z77TestFetch'] = $fetch;
+    $useRequest(['id' => (string) $biMsg] + $get);
+    $host = $bankHost();
+    $host->detailAction();
+    $GLOBALS['z77TestFetch'] = false;
+    return $host;
+};
+$biIds  = fn(object $host): array => array_map(fn($m) => $m->getMessageId(), $host->context['messages']);
+$biPos  = fn(object $host): array => array_map(fn($t) => $t->getPosition(), $host->context['transactions']);
+$biHtml = fn(object $host): string => $renderer->partial('Backend/BankImportController/messages', $host->context);
+$biMain = fn(object $host): string => implode('', array_map(fn($p) => $renderer->partial($p, $host->context), $host->layoutManager->sections['main'] ?? []));
+
+$biDone  = $biList(['view' => 'done']);
+$biDone2 = $biList(['view' => 'done', 'page' => '2']);
+$biAll   = (int) $db->fetchOne("SELECT COUNT(*) FROM bank_message m WHERE NOT EXISTS (SELECT 1 FROM bank_transaction t WHERE t.message_id = m.id AND t.state IN ('unmatched', 'matched'))");
+$biRest  = $biHtml($biDone);
+check('BI1 the messages at rest: the newest import first, 50 per page, the rest on page 2 (until then unreachable), the badge counts all of the tab; the page links carry the tab; the card is the fetch region and the upload\'s target, without a title',
+    count($biDone->context['messages']) === 50 && $biIds($biDone)[0] === 'BI-LEER-55' && $biIds($biDone)[1] === 'BI-LEER-54' && $biAll > 50
+    && $biDone->context['paging']->total === $biAll && count($biDone2->context['messages']) === min(50, $biAll - 50) && array_intersect($biIds($biDone), $biIds($biDone2)) === []
+    && preg_match('~href="/backend/finance/bank-import/list\?[^"]*view=done[^"]*page=2~', $biRest) === 1 && str_contains($biRest, 'title="Meldungen">' . $biAll . '<')
+    && str_contains($biRest, 'data-bank-messages data-fetch-region="bank-message-find-list"') && !str_contains($biRest, 'be-list__section-title'),
+    json_encode([$biAll, array_slice($biIds($biDone), 0, 3)]));
+$biOne    = $biList(['view' => 'done', 'f_message' => 'leer-07']);
+$biFile   = $biList(['view' => 'done', 'f_file' => 'bi-leer-1']);
+$biCounts = $biList(['f_matched' => '2', 'f_unmatched' => '58']);
+$biWrong  = $biList(['view' => 'done', 'f_message' => 'BI-GROSS']);
+$biSorted = $biList(['view' => 'done', 'f_message' => 'BI-LEER', 'sort' => 'message', 'dir' => 'asc']);
+check('BI2 the search runs in the database over the whole tab: by message id (any case), by file name, by the counts (zugeordnet 2 and offen 58); a search keeps the tab — an open message is not under «Erledigt» («Keine Meldung gefunden.»); sorted by «Meldung»',
+    $biIds($biOne) === ['BI-LEER-07'] && count($biFile->context['messages']) === 10 && $biIds($biCounts) === ['BI-GROSS']
+    && $biIds($biWrong) === [] && str_contains($biHtml($biWrong), 'Keine Meldung gefunden.')
+    && array_slice($biIds($biSorted), 0, 3) === ['BI-LEER-01', 'BI-LEER-02', 'BI-LEER-03'],
+    json_encode([$biIds($biOne), $biIds($biFile), $biIds($biCounts), array_slice($biIds($biSorted), 0, 3)]));
+$biToday = (string) $db->fetchOne('SELECT DATE(MAX(imported_at)) FROM bank_message');
+$biDay   = $biList(['view' => 'done', 'f_message' => 'BI-LEER', 'f_imported' => day($biToday)->format('d.m.Y')]);
+$biMade  = $biList(['view' => 'done', 'f_message' => 'BI-LEER', 'f_created' => '21.10.2026']);
+check('BI3 «Importiert» takes the whole day although the column holds the time; «Erstellt» is the bank\'s date', $biDay->context['paging']->total >= 1 && in_array('BI-LEER-55', $biIds($biDay), true) && $biIds($biMade) === []);
+$biRow = $biHtml($biCounts);
+check('BI4 the row: the icon leads and is the only opener (one link to the detail per message, the pencil while something is open, the lock once all is booked); the cells are labels of their search field',
+    substr_count($biRow, '/detail?id=' . $biMsg . '"') === 1 && preg_match('~<div class="be-list__row">\s*<a class="be-list__cell be-list__state be-list__state--editable" href="/backend/finance/bank-import/detail\?id=' . $biMsg . '"~', $biRow) === 1
+    && str_contains($biRow, '<label class="be-list__cell" for="' . $biCounts->context['definition']->inputId('f_message') . '"') && str_contains($biHtml($biOne), 'be-list__state--closed'));
+$biFetched = $biList(['view' => 'done', 'page' => '2'], true);
+check('BI5 fetched (sort, search, page), the list answers its region alone: no action cell, no tabs, no help', ($biFetched->layoutManager->sections['hc1'] ?? []) === [] && ($biFetched->layoutManager->sections['hc2'] ?? []) === [] && !$biFetched->help->has() && count($biFetched->context['messages']) === count($biDone2->context['messages']));
+
+$biRestD = $biDetail([]);
+$biPage2 = $biDetail(['page' => '2']);
+$biRestM = $biMain($biRestD);
+check('BI6 one message at rest: its payments in the order of the file, 50 per page, 60 in the badge; the links carry the message; the filter «Status» in the toolbar, the pager',
+    $biPos($biRestD) === range(1, 50) && $biPos($biPage2) === range(51, 60) && str_contains($biRestM, 'title="Zahlungen">60<')
+    && preg_match('~href="/backend/finance/bank-import/detail\?[^"]*id=' . $biMsg . '[^"]*page=2~', $biRestM) === 1
+    && ($biRestD->layoutManager->sections['hc2'] ?? []) === ['Backend/BankImportController/detailToolbar']
+    && substr_count($renderer->partial('Backend/BankImportController/detailToolbar', $biRestD->context), 'be-tree-picker') > 0 && str_contains($renderer->partial('Backend/BankImportController/detailToolbar', $biRestD->context), 'state=matched'),
+    json_encode([$biPos($biRestD), $biPos($biPage2)]));
+$biGroups = trim(chunk_split($biRef($biB), 5, ' '));
+$biFind   = [
+    'payer'     => $biPos($biDetail(['f_payer' => 'zeder'])),
+    'place'     => count($biDetail(['f_payer' => 'Spender 12, Bern'])->context['transactions']),
+    'amount'    => $biPos($biDetail(['f_amount' => '17.50'])),
+    'reference' => $biPos($biDetail(['f_payer' => $biRef($biB)])),
+    'grouped'   => $biPos($biDetail(['f_payer' => $biGroups])),
+    'text'      => $biPos($biDetail(['f_payer' => 'Spende 44'])),
+    'invoice'   => $biPos($biDetail(['f_invoice' => (string) $biA->getNumber()])),
+    'position'  => $biPos($biDetail(['f_nr' => '60'])),
+    'state'     => $biPos($biDetail(['state' => 'matched'])),
+    'both'      => $biPos($biDetail(['state' => 'matched', 'f_payer' => 'birke'])),
+    'days'      => count($biDetail(['f_date' => '12.10.2026'])->context['transactions']),
+    'none'      => $biPos($biDetail(['f_payer' => 'gibt es nicht'])),
+];
+check('BI7 the search: «Zahler · Referenz» by the payer (with the place, as the cell writes it), the QR reference (typed whole or in groups) and the message text; amount, invoice number, «Nr.», value day, the status filter — combined with AND; nothing found says so',
+    $biFind['payer'] === [30] && $biFind['place'] === 1 && $biFind['amount'] === [17] && $biFind['reference'] === [60] && $biFind['grouped'] === [60] && $biFind['text'] === [44]
+    && $biFind['invoice'] === [1] && $biFind['position'] === [60] && $biFind['state'] === [1, 60] && $biFind['both'] === [60]
+    && $biFind['days'] === (int) $db->fetchOne("SELECT COUNT(*) FROM bank_transaction WHERE message_id = ? AND value_date = '2026-10-12'", [$biMsg]) && $biFind['none'] === []
+    && str_contains($biMain($biDetail(['f_payer' => 'gibt es nicht'])), 'Keine Zahlung gefunden.'), json_encode($biFind));
+$biByAmount  = $biPos($biDetail(['sort' => 'amount', 'dir' => 'desc']));
+$biByInvoice = $biPos($biDetail(['sort' => 'invoice', 'dir' => 'desc']));
+$biByState   = $biPos($biDetail(['sort' => 'state', 'dir' => 'desc']));
+check('BI8 the sort runs over the whole message, not the page: by amount the two invoices first, by invoice the ones without last, by status the matched ones first when reversed',
+    array_slice($biByAmount, 0, 3) === [60, 1, 59] && array_slice($biByInvoice, 0, 3) === [60, 1, 2] && array_slice($biByState, 0, 3) === [1, 60, 2],
+    json_encode([array_slice($biByAmount, 0, 3), array_slice($biByInvoice, 0, 3), array_slice($biByState, 0, 3)]));
+$biOpener = $biMain($biDetail(['f_nr' => '1']));
+check('BI9 the row of a matched payment: the icon leads and is the only opener of the invoice window; the number is text, the cell a label; a row without an invoice has no icon',
+    substr_count($biOpener, 'data-window-open="/backend/finance/invoice/edit?id=' . $biA->getId() . '"') === 1
+    && preg_match('~<div class="be-list__row">\s*<a class="be-list__cell be-list__state be-list__state--closed"[^>]*data-window-open=~', $biOpener) === 1
+    && !str_contains($biMain($biDetail(['f_nr' => '2'])), 'data-window-open="/backend/finance/invoice/edit'));
+
+// «Verbuchen» and the search: the bar says that the hidden ones are included, and they are.
+$biHidden = $biMain($biDetail(['f_payer' => 'ahorn']));
+$biSmall  = (int) $biImport('BI-KLEIN', [['5.00', '2026-10-12', 'Anna Ahorn', '', 'Spende A'], ['6.00', '2026-10-12', 'Berta Birke', '', 'Spende B']])->getId();
+$useRequest(['id' => (string) $biSmall]);
+$biSmallHost = $bankHost();
+$biSmallHost->detailAction();
+check('BI10 while the list may leave payments out (a search, the status filter, more than one page) the bar says that «Verbuchen» takes them too: «2 zugeordnet», «Alle 2 verbuchen», «auch die Zahlungen, die unten gerade nicht angezeigt sind» — inside the fetch region, so a search refreshes it; a message shown whole keeps «Verbuchen» and its line',
+    str_contains($biHidden, '2 zugeordnet · noch nicht verbucht') && str_contains($biHidden, '>Alle 2 verbuchen<') && str_contains($biHidden, 'auch die Zahlungen, die unten gerade nicht angezeigt sind')
+    && substr_count($biHidden, 'data-bank-transaction=') === 1 && strpos($biHidden, 'data-fetch-region="bank-transaction-find-list"') < strpos($biHidden, 'data-bank-unbooked=')
+    && str_contains($biRestM, '>Alle 2 verbuchen<') && $biSmallHost->context['partial'] === false
+    && str_contains($renderer->partial('Backend/BankImportController/unbookedBar', ['matched' => 2, 'partial' => false, 'messageId' => $biSmall, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']), '>Verbuchen<'));
+
+// The row actions stay where the user is: the form's address carries page, search and sort.
+$biOnPage = $biMain($biDetail(['f_payer' => 'Spender', 'sort' => 'amount', 'dir' => 'desc', 'page' => '2']));
+preg_match('~data-fetch-post="(/backend/finance/bank-import/ignore\?[^"]*)"~', $biOnPage, $biUrl);
+parse_str((string) parse_url(html_entity_decode($biUrl[1] ?? ''), PHP_URL_QUERY), $biQuery);
+$biTx = (int) $db->fetchOne('SELECT id FROM bank_transaction WHERE message_id = ? AND position = 2', [$biMsg]);
+$useRequest($biQuery, ['transaction' => $biTx, 'value' => '1']);
+$biIgnore = $bankHost();
+$biIgnore->ignoreAction();
+parse_str((string) parse_url((string) $biIgnore->redirectedTo, PHP_URL_QUERY), $biBack);
+check('BI11 a row action keeps message, search, sort and page: the form\'s address carries them, and without the script the redirect goes back to exactly that list',
+    ($biQuery['id'] ?? '') === (string) $biMsg && ($biQuery['f_payer'] ?? '') === 'Spender' && ($biQuery['sort'] ?? '') === 'amount' && ($biQuery['page'] ?? '') === '2'
+    && str_starts_with((string) $biIgnore->redirectedTo, '/backend/finance/bank-import/detail?') && $biBack == $biQuery
+    && $db->fetchOne('SELECT state FROM bank_transaction WHERE id = ?', [$biTx]) === 'ignored', json_encode([$biQuery, $biIgnore->redirectedTo]));
+$GLOBALS['z77TestFetch'] = true;
+$GLOBALS['z77TestJson']  = ['transaction' => $biTx, 'value' => '0'];
+$useRequest($biQuery, []);
+$biAnswer = $bankHost()->ignoreAction();
+$GLOBALS['z77TestFetch'] = false;
+$GLOBALS['z77TestJson']  = [];
+$biCommands = $biAnswer instanceof \Z77\Core\Http\Response\FetchResponse ? (fn() => $this->commands)->call($biAnswer) : [];
+check('BI12 … fetched, only the row and the bar are replaced, and the new row\'s forms carry the same list address; the bar still says that the hidden ones are included',
+    count($biCommands) === 2 && str_contains($biCommands[0]['html'] ?? '', 'data-fetch-post="' . $biUrl[1] . '"') && str_contains($biCommands[1]['html'] ?? '', '>Alle 2 verbuchen<'));
+
+// The booking itself, with a search in the address that shows only ONE of the two.
+$useRequest(['id' => (string) $biMsg, 'f_payer' => 'ahorn', 'state' => 'matched', 'page' => '2'], []);
+$biBook = $bankHost();
+$biBook->bookAction();
+$biStates = $db->fetchAllKeyValue('SELECT state, COUNT(*) FROM bank_transaction WHERE message_id = ? GROUP BY state', [$biMsg]);
+check('BI13 «Verbuchen» takes EVERY matched payment of the message whatever the list showed: both invoices paid, 2 booked, 58 still open — back to the whole message',
+    (int) ($biStates['booked'] ?? 0) === 2 && !isset($biStates['matched']) && (int) ($biStates['unmatched'] ?? 0) === 58
+    && $service($wireDi())->openAmount($readInvoice((int) $biA->getId()))->isZero() && $service($wireDi())->openAmount($readInvoice((int) $biB->getId()))->isZero()
+    && $biBook->redirectedTo === '/backend/finance/bank-import/detail?id=' . $biMsg && str_contains($biBook->messageService->flashes[0][1] ?? '', 'Verbucht: 2 '),
+    json_encode([$biStates, $biBook->messageService->flashes], JSON_UNESCAPED_UNICODE));
+
+// The upload shows its result: the list as it opens — whatever was searched before.
+$biXml = $base . '/upload-bi.xml';
+file_put_contents($biXml, $biCamt('BI-NEU', [['7.00', '2026-10-13', 'Carla Claus', '', 'Spende C']]));
+$GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('bi-neu.xml', $biXml, filesize($biXml), 'text/xml')];
+$GLOBALS['z77TestFetch']  = true;
+$useRequest(['view' => 'done', 'f_message' => 'LEER', 'page' => '2'], []);
+$biUp = $bankHost()->uploadAction();
+$GLOBALS['z77TestFetch']  = false;
+$GLOBALS['z77TestUpload'] = [];
+$biUpJson = $biUp instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($biUp) : null;
+$biUpHtml = (string) ($biUpJson['commands'][0]['html'] ?? '');
+check('BI14 the upload answers the list as it opens: «Offen», no search, the new message on top',
+    ($biUpJson['status'] ?? '') === 'ok' && ($biUpJson['commands'][0]['target'] ?? '') === '[data-bank-messages]'
+    && preg_match('~data-bank-message="\d+".*?BI-NEU~s', $biUpHtml) === 1 && strpos($biUpHtml, 'BI-NEU') < strpos($biUpHtml, 'BI-GROSS') && !str_contains($biUpHtml, 'BI-LEER'));
 
 // ── KN. «Kd-Nr.» — the customer number as a column of every list of contacts (owner 2026-12-09) ──
 // module-debtor's provider (Columns\DebtorCustomerNumberColumn) in debtorConfig → contactColumns, read by

@@ -211,7 +211,8 @@ bank movements, outbox, the newsletter lists, the receipt journals, the creditor
 
 NOT affected — v1 tree lists without a `ListDefinition` (their `_row` / `rowHtml()` stay as they
 are): content, navigation aliases, e-mail settings, jobs, backend users, debtor profiles, payment
-terms, payment targets, accounts, tax codes, bank-import transactions.
+terms, payment targets, accounts, tax codes. (The bank-import transactions stood here until
+2026-12-20, when they became a standard list — [`debtor.md`](../topics/debtor.md).)
 
 ## 6. JavaScript
 

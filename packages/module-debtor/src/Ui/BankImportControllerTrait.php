@@ -13,14 +13,20 @@ use Doctrine\DBAL\Exception as DBALException,
     Z77\Module\Debtor\Entities\BankTransaction,
     Z77\Module\Debtor\Entities\TransactionState,
     Z77\Core\Http\WindowOrigin,
+    Z77\Module\Debtor\Repositories\BankMessageRepository,
+    Z77\Module\Debtor\Repositories\BankTransactionRepository,
     Z77\Module\Debtor\Services\BankEntryLinkService,
     Z77\Module\Debtor\Services\BankImportArchive,
     Z77\Module\Debtor\Services\BankImportRefusedException,
     Z77\Module\Debtor\Services\BankImportService,
+    Z77\Module\Debtor\Services\DebtorCurrency,
     Z77\Module\Debtor\Services\DebtorException,
     Z77\Module\Debtor\Services\InvoicingService,
     Z77\Module\Debtor\Services\LockConflict,
     Z77\Shared\Attributes\Csrf,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListState,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money,
     Z77\Shared\Upload\UploadPolicy,
@@ -34,25 +40,30 @@ use Doctrine\DBAL\Exception as DBALException,
  * config delegating to {@see BankImportLayout::config()}. In the
  * navigation under «Aufträge» (ADR-050), URL group `finance`.
  *
- *   - `list` — the imported messages, newest first, with the counts per
- *     state, in two toolbar tabs (owner 2026-11-15): «Offen» (the default —
- *     a message with a transaction `unmatched` or `matched`) and «Erledigt»
- *     (`?view=done`, every transaction booked or ignored); the UPLOAD in the
- *     action cell (`#[Csrf]`) on both;
+ *   - `list` — the imported messages with the counts per state, a STANDARD
+ *     LIST ({@see BankMessageListing}, owner 2026-12-19/20: searched, sorted
+ *     and paged in the database, newest first at rest), in two toolbar tabs
+ *     (owner 2026-11-15): «Offen» (the default — a message with a transaction
+ *     `unmatched` or `matched`) and «Erledigt» (`?view=done`, every
+ *     transaction booked or ignored); the UPLOAD in the action cell
+ *     (`#[Csrf]`) on both;
  *   - `upload` — the POST: `BankImportService::import()` → the detail of
  *     the new message; a refusal (not a camt.054, imported already, the
  *     IBAN no payment target) is the flash;
- *   - `detail` — one message with its transactions: state, the matched
- *     invoice (a link to its detail), what is open on it, the note; per
- *     transaction the small forms «Zuordnen» (a document number),
- *     «Ignorieren» / «Zurücknehmen»; «Verbuchen» for every matched one;
- *   - `book` — the POST of «Verbuchen», back to the detail with the flash
- *     (every row changes — a page is right here);
+ *   - `detail` — one message with its transactions, a STANDARD LIST too
+ *     ({@see BankTransactionListing}, the filter «Status» in the toolbar):
+ *     state, the matched invoice (the row's leading icon opens it), what is
+ *     open on it, the note; per transaction the small forms «Zuordnen» (a
+ *     document number), «Ignorieren» / «Zurücknehmen»; «Verbuchen» for every
+ *     matched one of the MESSAGE — never only the shown ones, and the bar
+ *     says so while the list may leave some out;
+ *   - `book` — the POST of «Verbuchen», back to the whole detail with the
+ *     flash (every row changes, and none of them may hide behind a search);
  *   - `assign` / `ignore` — ONE row changes (ADR-047 addendum 2026-10-10):
  *     fetched (`data-fetch-post`), the answer replaces that row
  *     (`replaceRow('bank-transaction', id)`) and the unbooked bar, with the
- *     flash; a page POST (no script) goes back to the detail with the flash
- *     as before;
+ *     flash; a page POST (no script) goes back to the detail with the flash.
+ *     Both carry the list's address, so page, search and sort stay;
  *   - `bank-match` / `bank-match-release` — «Bankabgleich …» (ADR-061
  *     stage C3b): the camt.054 entries and their camt.053 collective
  *     credits, a window ({@see bankMatchAction()}).
@@ -133,7 +144,10 @@ trait BankImportControllerTrait
         $response = $this->html($context);
         // The fragment owns its header slot (financial.md, «fragment slots»): «+ camt.054 einlesen»
         // is the entry's most frequent action → action cell (ADR-033 rev. 2026-10-08).
-        $this->layoutManager->addPartials('act', 'Backend/BankImportController', self::BANK_NS, 'hc1');
+        // A FETCH (sort, page, search of the list) wants the work area alone.
+        if (!$this->bankIsFetch()) {
+            $this->layoutManager->addPartials('act', 'Backend/BankImportController', self::BANK_NS, 'hc1');
+        }
         if ($template !== 'listAction') {
             $this->layoutManager->removeSection('main');
             $this->layoutManager->addPartials($template, 'Backend/BankImportController', self::BANK_NS);
@@ -154,22 +168,48 @@ trait BankImportControllerTrait
     #[Csrf]
     protected function listAction(): HtmlResponse
     {
+        $request    = DI::getRequest();
+        $definition = ColumnChoice::apply(BankMessageListing::definition());
+        $context    = $this->bankMessagesContext($definition->readRequest($request));
+        if (ListDefinition::isFetch($request)) {
+            return $this->html($context);   // sort, search, page: the region alone
+        }
         // The list's help (HELP-003): «Hilfe» at the right end of the toolbar (the message
         // detail has its own, `detail.help`).
         $this->help->attach('Backend/BankImportController/list.help', self::BANK_NS, [], 'Hilfe: Zahlungseingänge', toolbar: true);
-        $view = (string) DI::getRequest()->getGetParameter('view') === 'done' ? 'done' : 'open';
-
-        $response = $this->bankImportPage('listAction', [
-            'messages' => $this->bankImportService()->recent(50, $view === 'done'),
-            'view'      => $view,
+        $response = $this->bankImportPage('listAction', $context + [
             'views'     => self::BANK_VIEWS,
-            'states'    => self::bankStateLabels(),
             'bankMatch' => $this->bankEntryLinks()->available(),
         ]);
         // The tabs «Offen» · «Erledigt» → toolbar (hc2), like the other lists of the area.
         $this->layoutManager->addPartials('toolbar', 'Backend/BankImportController', self::BANK_NS, 'hc2');
 
         return $response;
+    }
+
+    /**
+     * What the messages region renders for $state — the page, a region fetch and the answer of an
+     * upload use the same partial (`messages`).
+     *
+     * @return array<string, mixed>
+     */
+    private function bankMessagesContext(ListState $state): array
+    {
+        /** @var BankMessageRepository $repository */
+        $repository = $this->em()->getRepository(BankMessage::class);
+        $search     = BankMessageListing::search($state);
+        $paging     = $state->paging($repository->countSearch($search));
+        $messages   = $paging->total === 0 ? [] : $repository->search($search, $paging->offset(), $paging->pageSize);
+
+        return [
+            'messages'   => $messages,
+            'counts'     => $repository->stateCounts(array_map(static fn(BankMessage $m) => (int) $m->getId(), $messages)),
+            'definition' => $state->definition,
+            'state'      => $state,
+            'paging'     => $paging,
+            'view'       => $state->extra('view'),
+            'actionBase' => $this->bankImportListBase(),
+        ];
     }
 
     /**
@@ -334,26 +374,59 @@ trait BankImportControllerTrait
         if ($message === null) {
             return $this->bankMessageNotFound();
         }
-        $open = [];
-        foreach ($message->getTransactions() as $transaction) {
+        $state = $this->bankTransactionState();
+        /** @var BankTransactionRepository $repository */
+        $repository   = $this->em()->getRepository(BankTransaction::class);
+        $search       = BankTransactionListing::search($state);
+        $paging       = $state->paging($repository->countSearch($search));
+        $transactions = $paging->total === 0 ? [] : $repository->search($search, $paging->offset(), $paging->pageSize);
+        $open         = [];
+        foreach ($transactions as $transaction) {
             $invoice = $transaction->getInvoice();
             if ($invoice !== null && !isset($open[$invoice->getId()])) {
                 $open[$invoice->getId()] = $this->bankInvoicingService()->openAmount($invoice);
             }
         }
-        // The message's own help (ADR-048): «Hilfe» in the top bar — the states, «Zuordnen», «Verbuchen».
-        $this->help->attach('Backend/BankImportController/detail.help', self::BANK_NS, [], 'Hilfe: Meldung');
-
-        return $this->bankImportPage('detail', [
-            'message'     => $message,
-            'open'        => $open,
-            'counts'      => $message->countPerState(),
-            'states'      => self::bankStateLabels(),
-            'invoiceBase' => '/backend/finance/invoice',
+        $counts  = $this->bankStateCounts($message);
+        $isFetch = $this->bankIsFetch();
+        if (!$isFetch) {
+            // The message's own help (ADR-048): «Hilfe» in the top bar — the states, «Zuordnen», «Verbuchen».
+            $this->help->attach('Backend/BankImportController/detail.help', self::BANK_NS, [], 'Hilfe: Meldung');
+        }
+        $response = $this->bankImportPage('detail', [
+            'message'      => $message,
+            'transactions' => $transactions,
+            'definition'   => $state->definition,
+            'state'        => $state,
+            'paging'       => $paging,
+            'open'         => $open,
+            'counts'       => $counts,
+            'partial'      => BankTransactionListing::isPartial($state, array_sum($counts)),
+            'states'       => self::bankStateLabels(),
+            'invoiceBase'  => '/backend/finance/invoice',
         ]);
+        if (!$isFetch) {
+            $this->layoutManager->addPartials('detailToolbar', 'Backend/BankImportController', self::BANK_NS, 'hc2');
+        }
+
+        return $response;
     }
 
-    /** «Verbuchen»: every matched transaction of the message, one unit of work. */
+    /** The transaction list's state out of the address — the detail's, and of the row actions on it (their URL carries it). */
+    private function bankTransactionState(): ListState
+    {
+        return ColumnChoice::apply(BankTransactionListing::definition(DebtorCurrency::base()))->readRequest(DI::getRequest());
+    }
+
+    /** @return array<string, int> every transaction of the message per state — whatever the list shows */
+    private function bankStateCounts(BankMessage $message): array
+    {
+        $id = (int) $message->getId();
+
+        return $this->em()->getRepository(BankMessage::class)->stateCounts([$id])[$id];
+    }
+
+    /** «Verbuchen»: every matched transaction of the MESSAGE, one unit of work — a search or a page of the list never narrows it. */
     #[Csrf]
     protected function bookAction(): RedirectResponse
     {
@@ -556,21 +629,25 @@ trait BankImportControllerTrait
      * A row action went through. Fetched: the row of THIS transaction re-rendered in place
      * (`replaceRow`, the `data-entity="bank-transaction:<id>"` of `transactionRow`) and the
      * unbooked bar with its new count — the flash pushed BEFORE `fetch()`, which takes it
-     * along. A page POST: the flash and back to the detail.
+     * along. The row stays where it is, also when its new state no longer fits the search. A
+     * page POST: the flash and back to the detail, on the same page, search and sort.
      */
     private function bankRowAnswer(BankMessage $message, BankTransaction $transaction, string $flash): RedirectResponse|FetchResponse
     {
         if (!$this->bankIsFetch()) {
             $this->messageService->pushFlashAfterRedirect('success', $flash);
 
-            return $this->redirect($this->bankImportListBase() . '/detail?id=' . $message->getId(), 303);
+            return $this->redirect($this->bankDetailUrl($message), 303);
         }
+        $state   = $this->bankTransactionState();
+        $counts  = $this->bankStateCounts($message);
         $invoice = $transaction->getInvoice();
         $open    = $invoice === null ? [] : [$invoice->getId() => $this->bankInvoicingService()->openAmount($invoice)];
         $csrf    = DI::getCsrfService()->getToken();
         $row     = $this->bankRenderPartial('transactionRow', [
             't'           => $transaction,
-            'messageId'   => (int) $message->getId(),
+            'definition'  => $state->definition,
+            'state'       => $state,
             'open'        => $open,
             'states'      => self::bankStateLabels(),
             'invoiceBase' => '/backend/finance/invoice',
@@ -579,7 +656,8 @@ trait BankImportControllerTrait
             'actionBase'  => $this->bankImportListBase(),
         ]);
         $bar = $this->bankRenderPartial('unbookedBar', [
-            'matched'    => (int) $message->countPerState()['matched'],
+            'matched'    => $counts[TransactionState::Matched->value],
+            'partial'    => BankTransactionListing::isPartial($state, array_sum($counts)),
             'messageId'  => (int) $message->getId(),
             'csrfToken'  => $csrf,
             'actionBase' => $this->bankImportListBase(),
@@ -601,30 +679,37 @@ trait BankImportControllerTrait
         }
         $this->messageService->pushFlashAfterRedirect('error', $text);
 
-        return $this->redirect($this->bankImportListBase() . '/detail?id=' . $message->getId(), 303);
+        return $this->redirect($this->bankDetailUrl($message), 303);
+    }
+
+    /** The detail of $message with the page, search and sort the row action's address carried. */
+    private function bankDetailUrl(BankMessage $message): string
+    {
+        $state = $this->bankTransactionState();
+
+        return $this->bankImportListBase() . '/detail?' . $state->query(['id' => (int) $message->getId(), 'page' => $state->page]);
     }
 
     /**
      * The list's messages region and its tabs as `replace-html` commands — the answer of an
-     * upload that imported something (the same partials the page renders). Always the tab
-     * «Offen»: a new message is open work; one with nothing to do (every credit ignored on
-     * reading) is under «Erledigt» — the file's row says what came in.
+     * upload that imported something (the same partials the page renders). Always the list as it
+     * opens — the tab «Offen», no search, the newest first: a new message is open work and stands
+     * on top; one with nothing to do (every credit ignored on reading) is under «Erledigt» — the
+     * file's row says what came in. `replace-html`, not `refresh-region`: upload.js runs only that
+     * beside a refused file, and a search still set would hide what was just read.
      *
      * @return list<array{action: string, target: string, html: string}>
      */
     private function bankListCommands(): array
     {
         $actionBase = $this->bankImportListBase();
+        $atRest     = ColumnChoice::apply(BankMessageListing::definition())->read([]);
 
         return [
             [
                 'action' => 'replace-html',
                 'target' => '[data-bank-messages]',
-                'html'   => $this->bankRenderPartial('messages', [
-                    'messages'   => $this->bankImportService()->recent(50, false),
-                    'view'       => 'open',
-                    'actionBase' => $actionBase,
-                ]),
+                'html'   => $this->bankRenderPartial('messages', $this->bankMessagesContext($atRest)),
             ],
             [
                 'action' => 'replace-html',

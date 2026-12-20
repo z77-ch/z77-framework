@@ -146,6 +146,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-debtor — Auftragswesen › Zahlungseingänge: both lists are searched, sorted and paged.** The messages (tabs «Offen» /
+  «Erledigt») stopped at the newest 50; now every message can be reached, by date, message id, file, account or the counts per status.
+  The payments of one message are a list of the same kind, with the filter «Status» and 50 per page. A click into a list opens the
+  search of that column; a message, and the invoice of a payment, opens with the icon at the start of the row. «Verbuchen» takes every
+  assigned payment of the message as before, and says so when the list shows only a part («Alle … verbuchen»). After «Zuordnen» or
+  «Ignorieren» page, search and sort stay. No migration. For PHP callers: `BankImportService::recent()` and
+  `BankMessageRepository::newestFirst()` are gone (use `BankMessageRepository::search()`); an override of one of the templates
+  `BankImportController/{messages, detail, transactionRow, unbookedBar}` must be adapted.
 - **kernel — every log in one menu folder.** Service › «Protokolle» holds «Formular-Protokoll», «Anmeldeprotokoll» (until now under
   Stammdaten › System) and «Logs»; addresses and roles are the same. A new installation has it so. An existing one keeps its entries
   where they are; the update adds the empty folder, which the menu shows once entries are moved into it (Webseiten › Navigation).
