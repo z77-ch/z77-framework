@@ -313,9 +313,8 @@ _Z77.core.popup = (function () {
  */
 _Z77.core.clipboard = (function () {
 
-    /* Selecting first does two jobs: it shows the user WHAT was copied, and it
-     * gives the legacy path something to work on — execCommand copies the
-     * selection, nothing else. */
+    /* Selecting first shows the user WHAT was copied, and some browsers run
+     * execCommand('copy') only while something is selected. */
     function _select(el) {
         if (typeof el.select === 'function') {
             el.focus();
@@ -334,8 +333,23 @@ _Z77.core.clipboard = (function () {
         return true;
     }
 
-    function _legacy() {
-        try { return document.execCommand('copy'); } catch (e) { return false; }
+    /* The text is handed over in the copy event itself: the content of a <button>
+     * cannot be relied on as a selection. */
+    function _legacy(text) {
+        function put(e) {
+            e.clipboardData.setData('text/plain', text);
+            e.preventDefault();
+        }
+        document.addEventListener('copy', put, true);
+        try { return document.execCommand('copy'); } catch (e) { return false; } finally {
+            document.removeEventListener('copy', put, true);
+        }
+    }
+
+    /* Only a field holds its text in `value`. A <button> has that property too — empty
+     * without the attribute — and copied nothing while the page said «Kopiert» (COPY-002). */
+    function _textOf(el) {
+        return /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName) ? el.value : (el.textContent || '').trim();
     }
 
     function _say(ok) {
@@ -355,17 +369,18 @@ _Z77.core.clipboard = (function () {
     function copy(source) {
         if (!source) return Promise.resolve(false);
 
-        var text     = ('value' in source) ? source.value : (source.textContent || '');
-        var selected = _select(source);
+        var text = _textOf(source);
+        if (!text) { _say(false); return Promise.resolve(false); } // never empties the user's clipboard
+        _select(source);
 
         if (window.navigator.clipboard && window.isSecureContext) {
             return window.navigator.clipboard.writeText(text).then(
                 function () { _say(true); return true; },
-                function () { var ok = selected && _legacy(); _say(ok); return ok; }
+                function () { var ok = _legacy(text); _say(ok); return ok; }
             );
         }
 
-        var ok = selected && _legacy();
+        var ok = _legacy(text);
         _say(ok);
         return Promise.resolve(ok);
     }

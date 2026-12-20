@@ -1808,5 +1808,28 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     ctx.fetch = parked;
 }
 
+// ── V: the clipboard copies what the element shows (COPY-002) ───────────────
+console.log('V  clipboard');
+for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
+    const { ctx, document } = makeContext(src);
+    const written = [];
+    const said = [];
+    ctx.isSecureContext = true;
+    ctx.getSelection = () => null;
+    ctx.navigator.clipboard = { writeText: (t) => { written.push(t); return Promise.resolve(); } };
+    ctx._Z77.core.flash.show = (type) => said.push(type);
+    const chip = new El('button', { value: '', textContent: ' {briefanrede} ' });   // a button HAS a `value`: empty
+    const field = new El('textarea', { value: 'https://example.ch/', textContent: 'old', focus() {}, select() {} });
+    const copy = ctx._Z77.core.clipboard.copy;
+    check('V1 [' + name + '] a button copies its text, not its empty value', await copy(chip) === true && written[0] === '{briefanrede}' && said[0] === 'success', written);
+    check('V2 [' + name + '] a field copies its value', await copy(field) === true && written[1] === 'https://example.ch/', written);
+    check('V3 [' + name + '] nothing to copy: nothing written, no «Kopiert»', await copy(new El('button', { value: '' })) === false && written.length === 2 && said[2] === 'error', { written, said });
+    ctx.isSecureContext = false;   // plain http: the text travels in the copy event
+    const events = [];
+    document.removeEventListener = (t, fn) => { document.listeners[t] = (document.listeners[t] || []).filter((x) => x !== fn); };
+    document.execCommand = () => { (document.listeners.copy || []).forEach((fn) => fn({ clipboardData: { setData: (t, v) => events.push(t + ':' + v) }, preventDefault() {} })); return true; };
+    check('V4 [' + name + '] over plain http the same text goes into the copy event', await copy(chip) === true && events[0] === 'text/plain:{briefanrede}', events);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

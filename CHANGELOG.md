@@ -277,6 +277,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel — «Kopieren» on a button copies its text.** A click on a newsletter placeholder (`{briefanrede}`) said «Kopiert» but copied
+  nothing and emptied the clipboard. `data-copy` now takes `value` only from a field, otherwise the text; nothing to copy is reported
+  as a failure.
 - **kernel — a choice never discards what was typed.** A form of a window that loads again on a change (`data-window-form="change"`)
   ignores a field that is disabled because the window holds unsaved changes.
 - **kernel/shared — «Senden als» keeps the chosen sender when a window is drawn again.** After «Testmail senden» and after a refused
