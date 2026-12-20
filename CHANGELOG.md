@@ -16,6 +16,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **kernel, module-frontend — error pages (ROUTE-404-PAGE-001).** An unknown address on the website answers 404 in the website's own layout
+  with the menu and a short text in the language of the address, instead of a bare «Module not Found». The backend, an invalid address
+  (400), an error (500) and a 404 page that cannot be rendered get one plain page that needs no layout, database, session or config. A
+  missing image, stylesheet or script gets one short sentence. All `no-store` and `noindex`; message and trace only in DEBUG, under the
+  page. A project replaces words, template or the plain page under `override/` (routing.md «error pages»).
+  **Upgrade:** let the installer publish the new file `public/assets/shared/css/error-page.css`. If the project's header or layout
+  needs a signed-in person or a session, the visitor gets the plain page and `logs/php-error.log` says «ErrorPage: the 404 page could
+  not be rendered»: ask `Request::isStateless()` in that place. A project's own 404 handling keeps working.
 - **kernel — an action can stand in another module's layout.** The new key `'layoutModule' => 'frontend'` in a CONTROLLER layout config
   (`src/Ui/Config/{Group}/{controller}ControllerConfig.inc.php`) gives the pages of that controller the website's skeleton, header, footer,
   stylesheets, scripts, site identity and language switch — the project's own ones where it overrides them; the page content stays the
@@ -146,6 +154,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **kernel — a JSON error answer in production names no internals.** `error` of a 404 / 400 to a fetch request is a short sentence
+  («Nicht gefunden.») instead of the exception's message; keys, status and the DEBUG answer are unchanged, as is the envelope of /api.
+- **kernel — DEBUG shows an uncaught error under the 500 page** instead of in the red box, with a trace without arguments, and also
+  writes it to the error log. Warnings and notices keep the box.
 - **kernel — every log in one menu folder.** Service › «Protokolle» holds «Formular-Protokoll», «Anmeldeprotokoll» (until now under
   Stammdaten › System) and «Logs»; addresses and roles are the same. A new installation has it so. An existing one keeps its entries
   where they are; the update adds the empty folder, which the menu shows once entries are moved into it (Webseiten › Navigation).
@@ -183,6 +195,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel — a `#[Stateless]` page can print stored page content, such as the website's footer.** `PageEditing` asked for the
+  signed-in person where no session exists, and the page answered 500.
 - **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it
   was not sent; a failure is also written to the error log, without the address. With the mail transport `file` the dialog no longer says
   «gesendet» but «nur als Datei abgelegt, nicht verschickt». The result of earlier test mails is not known and is shown as such.

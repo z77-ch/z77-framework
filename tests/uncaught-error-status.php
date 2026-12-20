@@ -13,8 +13,8 @@
  *   - ExceptionHandler::handleUncaught() (Bootstrap's process handler) answers
  *     500 with `display_errors` on AND off; off, the half-rendered page and the
  *     message stay out of the body (no internals, no half page);
- *   - the DEBUG handler (setOwnExceptionHandler) answers 500 and still prints
- *     its box;
+ *   - the DEBUG handler (setOwnExceptionHandler) answers 500 and still shows
+ *     the message;
  *   - a real fatal (compile error) answers 500 through handleShutdown(), with
  *     `display_errors` on — best effort, needs output buffering like
  *     php.ini-development/-production ship (4096);
@@ -192,7 +192,7 @@ if ($up) {
     echo "DEBUG handler\n";
     [$st, $body] = $get('debug-handler');
     check('setOwnExceptionHandler → 500', $st === 500, (string)$st);
-    check('setOwnExceptionHandler → box still printed', str_contains($body, 'SECRET-MESSAGE'));
+    check('setOwnExceptionHandler → message still shown', str_contains($body, 'SECRET-MESSAGE'));
 
     echo "DEBUG handler on a stateless route\n";
     [$st, $body] = $get('debug-stateless');
@@ -220,7 +220,7 @@ if ($up) {
     echo "Real fatal\n";
     [$st, $body] = $get('fatal-production');
     check('compile error + display_errors off → 500', $st === 500, (string)$st);
-    check('compile error + display_errors off → generic body, half page dropped', str_contains($body, '<h1>500</h1>') && !str_contains($body, 'HALF-PAGE'), $body);
+    check('compile error + display_errors off → generic body, half page dropped', str_contains($body, 'Es ist ein Fehler aufgetreten</h1>') && !str_contains($body, 'HALF-PAGE'), $body);
     [$st] = $get('fatal');
     check('compile error + display_errors on → 500 (handleShutdown)', $st === 500, (string)$st);
 }
