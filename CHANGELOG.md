@@ -217,6 +217,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel/shared — «Senden als» keeps the chosen sender when a window is drawn again.** After «Testmail senden» and after a refused
+  «Senden …» of a newsletter the window came back with the first sender identity selected, so the next click went out in the wrong name.
+  It now keeps the posted one; an index that is not one of the user's still falls back to the first. Fixed in
+  `SenderIdentities::choose()` / `viewModel()`: a project page that uses both on one object needs no change.
 - **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it
   was not sent; a failure is also written to the error log, without the address. With the mail transport `file` the dialog no longer says
   «gesendet» but «nur als Datei abgelegt, nicht verschickt». The result of earlier test mails is not known and is shown as such.

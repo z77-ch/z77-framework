@@ -153,6 +153,19 @@ $vm = (new SenderIdentities($legacy))->viewModel();
 check('D6 the view model of a user without identity: no choices, the hint «Erfasse zuerst eine E-Mail an deinem User.»', $vm['identities'] === [] && $vm['missing'] === 'Erfasse zuerst eine E-Mail an deinem User.' && $vm['field'] === 'sender');
 check('D7 the view model of a user with two: labels by index, the default preselected, no hint',
     $senders->viewModel()['identities'] === [0 => 'Max Muster <max.muster@example.ch>', 1 => 'Büro Muster <buero@z77.ch>'] && $senders->viewModel()['selected'] === 0 && $senders->viewModel()['missing'] === '');
+$redrawn = static function (mixed $posted, ?BackendUser $user = null) use ($back): array {
+    $s = new SenderIdentities($user ?? $back);
+    $s->choose($posted);
+    return $s->viewModel();
+};
+check('D8 a page the POST draws again keeps the posted identity: the view model after choose(1) preselects 1 (string or int), the labels unchanged',
+    $redrawn('1')['selected'] === 1 && $redrawn(1)['selected'] === 1 && $redrawn('0')['selected'] === 0 && $redrawn('1')['identities'] === $senders->viewModel()['identities']);
+check('D9 … an index that is not one of this user\'s (outside, negative, junk, an array), an absent one and a fresh page → the default',
+    array_unique(array_map(static fn(mixed $p): int => $redrawn($p)['selected'], ['2', '-1', 'x', ['1'], null, ''])) === [0] && (new SenderIdentities($back))->viewModel()['selected'] === 0
+    && $redrawn('1', $legacy)['selected'] === 0);
+$lastRefused = new SenderIdentities($back);
+$lastRefused->choose('1');
+check('D10 … the LAST question counts: a refused index after a good one → the default; the refusal itself stays (null)', $lastRefused->choose('7') === null && $lastRefused->viewModel()['selected'] === 0);
 
 // ── E. the kernel mail stack ─────────────────────────────────────────────
 
@@ -243,6 +256,9 @@ $partial = fn(array $vm): string => (new TplRenderer('Z77\\Shared'))->render('pa
 $two = $partial($senders->viewModel());
 check('G1 two identities: a select «Senden als» posting the INDEX, the default selected, labels escaped',
     str_contains($two, '<select id="sender-identity" name="sender">') && str_contains($two, '<option value="0" selected>Max Muster &lt;max.muster@example.ch&gt;</option>') && str_contains($two, '<option value="1">Büro Muster'));
+$twoAgain = $partial($redrawn('1'));
+check('G1a drawn again by the POST: the posted identity is the selected option, and only it',
+    str_contains($twoAgain, '<option value="1" selected>Büro Muster') && substr_count($twoAgain, ' selected>') === 1);
 $one = $partial((new SenderIdentities(new BackendUser(['id' => 2, 'username' => 'a', 'sender_identities' => [['name' => 'Anna', 'email' => 'anna@z77.ch']]])))->viewModel());
 check('G2 exactly one: read-only text and the index as a hidden field, no select', str_contains($one, 'Anna &lt;anna@z77.ch&gt;') && str_contains($one, '<input type="hidden" name="sender" value="0">') && !str_contains($one, '<select'));
 $none = $partial(['identities' => [], 'selected' => 0, 'missing' => SenderIdentities::MISSING, 'editUrl' => SenderIdentities::USER_ADMIN_URL, 'field' => 'sender']);

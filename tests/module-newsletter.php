@@ -4229,11 +4229,22 @@ $forgedErrors = $host->context['errors'] ?? [];
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 'sender' => 'rita@muster.ch']);
 $host = $nlHost();
 $host->sendAction();
+$forgedHtml = $render('send', $host->context);
 check('Y16c a forged «Senden als» index (5 of two, an address instead of an index) is refused in the dialog («gehört nicht zu deinem User») — nothing sent, nothing stored',
     $forged instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Der gewählte Absender gehört nicht zu deinem User.', $forgedErrors, true)
     && in_array('Der gewählte Absender gehört nicht zu deinem User.', $host->context['errors'] ?? [], true)
     && $nlRow($lid)['state'] === 'draft' && $rowsOf($lid) === [] && $nlRow($lid)['sender_name'] === '',
     json_encode([$forgedErrors, $host->context['errors'] ?? null], JSON_UNESCAPED_UNICODE));
+// A refused send draws the dialog again: the posted «Senden als» stays chosen (NEWSLETTER-SENDER-002).
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '', 'sender' => '1']);
+$host = $nlHost();
+$host->sendAction();
+$keptHtml = $render('send', $host->context);
+check('Y16e a refused send (no time) comes back with the POSTED identity selected, not the first; a forged index comes back with the first',
+    str_contains($keptHtml, '<option value="1" selected>Newsletter-Team') && !str_contains($keptHtml, '<option value="0" selected>')
+    && str_contains($forgedHtml, '<option value="0" selected>Rita Redaktor') && !str_contains($forgedHtml, '<option value="1" selected>')
+    && ($host->context['errors'] ?? []) === ['Datum und Zeit für die Planung fehlen.'] && $nlRow($lid)['state'] === 'draft',
+    mb_substr($keptHtml, (int) strpos($keptHtml, 'data-sender-identity') - 40, 400));
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '2020-01-01T08:00']);
 $host = $nlHost();
 $past = $host->sendAction();
@@ -4449,6 +4460,7 @@ $useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '1
 $host = $nlHost(['sending' => ['mailer' => $tMailer]]);
 $host->testAction();
 $tSent  = $host->context['sent'] ?? '';
+$tKept  = $render('test', $host->context);
 $tData  = $tSpy->sent[0]['data'] ?? '';
 $tHead  = iconv_mime_decode_headers((string) substr($tData, 0, (int) strpos($tData, "\r\n\r\n")), ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: [];
 $useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '7', '_origin' => 'window:4']);
@@ -4470,6 +4482,9 @@ check('Y28a the test mail is signed like the send: the picker «Senden als» in 
     && $tForged === 'Nicht gesendet: Der gewählte Absender gehört nicht zu deinem User.'
     && $tNoId === 'Nicht gesendet: ' . SenderIdentities::MISSING && str_contains($tNoIdHtml, 'data-sender-missing') && !str_contains($tNoIdHtml, 'type="submit"'),
     json_encode([$tSent, $tHead['From'] ?? null, $tHead['Reply-To'] ?? null, $tForged, $tNoId, count($tSpy->sent)], JSON_UNESCAPED_UNICODE));
+check('Y28c after the test mail the dialog keeps the POSTED identity selected — a second test mail goes out in the same name (NEWSLETTER-SENDER-002)',
+    str_contains($tKept, 'data-nl-test-sent') && str_contains($tKept, '<option value="1" selected>Newsletter-Team') && !str_contains($tKept, '<option value="0" selected>'),
+    mb_substr($tKept, (int) strpos($tKept, 'data-sender-identity') - 40, 400));
 
 // The last test mail in the dialog (NEWSLETTER-TEST-RESULT-001).
 $lastLine = static fn(string $html): string => preg_match('~data-nl-test-last>(.*?)</p>~s', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') : '';
