@@ -45,6 +45,7 @@
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var array{title: string, subject: string, preheader: string, blocks: array, source: string, params: array} $form
  * @var list<string> $errors
+ * @var array<int, list<array<string, mixed>>> $blockFaults a refused save: block index ⇒ its faults, shown at the fields
  * @var int    $tab
  * @var string $stamp
  * @var bool   $editable
@@ -149,12 +150,20 @@ $tabs = $isNew ? [1 => 'Inhalt', 2 => 'Empfänger'] : [1 => 'Inhalt', 2 => 'Empf
 $count = $live !== null ? ($live['problems'] === [] ? (int) $live['included'] : null) : ($state === 'draft' ? null : $status->total);
 $part       = fn(string $name, array $context): string => $this->partial(\Z77\Module\Newsletter\Ui\NewsletterLayout::TPL . '/' . $name, $context, \Z77\Module\Newsletter\Ui\NewsletterLayout::NS);
 $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
+
+// What a refused save marks on «Inhalt»: the empty title and the fields of the blocks. «n Fehler»
+// goes to the first (the block editor's script to the first inside the blocks).
+$blockFaults  = $blockFaults ?? [];
+$titleMissing = $errors !== [] && $fieldValue('title') === '';
+$refused      = ['count' => (int) $titleMissing + array_sum(array_map('count', $blockFaults)),
+    'target' => 'nl-' . $key . ($titleMissing ? '-title' : '-blocks')];
 ?>
 <div class="be-list"<?= $winAttr ?>>
     <?= $this->partial('partials/modalActions', [
         'submit'      => $editable ? 'Speichern' : '',
         'submitAttrs' => ['form' => $formId],
         'extra'       => $extra,
+        'errors'      => $refused,
         'cancel'      => $window ? '' : 'Zur Liste',
         'cancelHref'  => $window ? '' : $actionBase . '/list',
     ], 'Z77\\Shared') ?>
@@ -198,7 +207,8 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                     <fieldset class="be-form__fieldset"<?= $editable ? '' : ' disabled' ?>>
                         <div class="be-form__field" data-z77-field-wrapper>
                             <label for="nl-<?= e($key) ?>-title">Titel</label>
-                            <input type="text" id="nl-<?= e($key) ?>-title" name="title" value="<?= e($fieldValue('title')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::TITLE_LENGTH ?>" required>
+                            <input type="text" id="nl-<?= e($key) ?>-title" name="title" value="<?= e($fieldValue('title')) ?>" maxlength="<?= \Z77\Module\Newsletter\Entities\Newsletter::TITLE_LENGTH ?>" required<?= $titleMissing ? ' aria-invalid="true"' : '' ?>>
+                            <?php if ($titleMissing): ?><small class="be-form__field-error" data-z77-field-error>Der Titel fehlt.</small><?php endif; ?>
                         </div>
                         <div class="be-form__field" data-z77-field-wrapper>
                             <label for="nl-<?= e($key) ?>-subject">Betreff</label>
@@ -224,6 +234,8 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                         'blocks'       => $form['blocks'],
                         'name'         => 'blocks',
                         'documents'    => $documents,
+                        'faults'       => $blockFaults,
+                        'id'           => $blockFaults !== [] ? 'nl-' . $key . '-blocks' : '',
                     ], 'Z77\\Shared') ?>
                     <?php else: ?>
                     <p class="be-form__hint">Der Inhalt ist ab «Geplant» eingefroren.</p>

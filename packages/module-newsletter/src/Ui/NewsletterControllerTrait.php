@@ -1082,6 +1082,11 @@ trait NewsletterControllerTrait
             in_array((string) $request->getGetParameter('tab'), $isNew ? ['1', '2'] : ['1', '2', '3'], true) => (int) $request->getGetParameter('tab'),
             default   => 1,
         };
+        // A refused content shows itself at its fields — on «Inhalt», whatever tab the save came from.
+        $blockFaults = $form !== null && $errors !== [] ? $drafts->blockFaults($newsletter, array_values($form['blocks'])) : [];
+        if ($blockFaults !== [] || ($errors !== [] && ($form['title'] ?? null) === '')) {
+            $tab = 1;
+        }
         // The tab «Empfänger» for what the form holds — a refused save shows what was typed.
         $recipients = $this->newsletterRecipientsContext($newsletter, $form['source'] ?? null, $form['params'] ?? null, $form['paramsOf'] ?? null, $form['basis'] ?? null, $ref);
         $live       = $recipients['live'];
@@ -1153,6 +1158,7 @@ trait NewsletterControllerTrait
                 'params'    => $recipients['values'],
             ],
             'errors'        => $errors,
+            'blockFaults'   => $blockFaults,
             'isNew'         => $isNew,
             'key'           => $ref['key'],
             // A new window's build, carried by its form (`_from` / `_copy` / `_fresh`) and the preview's field.

@@ -181,6 +181,32 @@ check('image src /media/a.jpg still renders', $img->render(['src' => '/media/a.j
 $errors = $v->errors(['title' => 'Viel zu langer Titel', 'rows' => [['term' => 'A'], ['term' => ''], ['term' => 'C']]], $schema);
 check('maxLength, max and row field reported', count($errors) === 3, implode(' | ', $errors));
 
+// BLOCK-FAULT-001: the same refusals with their place — what the editor shows at the field.
+echo "BlockSchemaValidator::faults — where a refusal stands\n";
+$badBlock = ['title' => '', 'link' => '//evil', 'rows' => [['term' => 'A'], ['term' => '']]];
+$faults   = $v->faults($badBlock, $schema);
+check('a field, a field, the sub-field of the second row',
+    array_map(static fn(array $f): array => [$f['field'], $f['row'] ?? null, $f['sub'] ?? null], $faults)
+        === [['title', null, null], ['link', null, null], ['rows', 1, 'term']], json_encode($faults));
+check('`message` stands at the field, `text` names it',
+    $faults[0]['message'] === 'Darf nicht leer sein.' && $faults[0]['text'] === '«Titel» darf nicht leer sein.'
+    && $faults[2]['message'] === 'Darf nicht leer sein.' && $faults[2]['text'] === '«Zeilen» Eintrag 2, «Begriff» darf nicht leer sein.', json_encode($faults, JSON_UNESCAPED_UNICODE));
+check('errors() is the list of these texts with the context', $v->errors($badBlock, $schema, 'Intro') === array_map(static fn(array $f): string => 'Intro: ' . $f['text'], $faults));
+$words = $v->faults(['words' => ['kurz', 'viel zu lang']], [['key' => 'words', 'label' => 'Wörter', 'kind' => 'list', 'item' => 'text', 'min' => 3, 'maxLength' => 5]]);
+check('a scalar list: the list itself without a row, a row with its index',
+    count($words) === 2 && !isset($words[0]['row']) && $words[1]['row'] === 1 && !isset($words[1]['sub'])
+    && $words[1]['text'] === '«Wörter» Eintrag 2 ist zu lang (höchstens 5 Zeichen).', json_encode($words, JSON_UNESCAPED_UNICODE));
+check('no fault → []', $v->faults(['title' => 'Hallo', 'rows' => [['term' => 'A']]], $schema) === []);
+$asked = [
+    [['kind' => 'text', 'required' => true], ''], [['kind' => 'textarea', 'required' => true], ''], [['kind' => 'url', 'required' => true], ''],
+    [['kind' => 'select', 'required' => true, 'options' => ['' => '–', 'a' => 'A']], ''], [['kind' => 'multiselect', 'required' => true, 'options' => ['a' => 'A']], []],
+    [['kind' => 'multiselect', 'min' => 2, 'options' => ['a' => 'A']], []], [['kind' => 'date', 'required' => true], ''], [['kind' => 'document', 'required' => true], ''],
+    [['kind' => 'list', 'required' => true], []], [['kind' => 'list', 'min' => 1], []],
+    [['kind' => 'bool', 'required' => true], false], [['kind' => 'text'], ''], [['kind' => 'text', 'min' => 1], ''], [['kind' => 'list', 'max' => 3], []], [['kind' => 'select', 'options' => []], ''],
+];
+check('isRequired() says exactly what the check does with an empty value, for every kind', array_filter($asked, static fn(array $case): bool
+    => BlockSchemaValidator::isRequired($case[0]) !== ($v->errors(['f' => $case[1]], [['key' => 'f'] + $case[0]]) !== [])) === []);
+
 echo "BlockSchemaValidator — select, multiselect, date (ADR-062 addendum 2026-12-04)\n";
 $pick = [
     ['key' => 'pos',   'label' => 'Bild',   'kind' => 'select', 'options' => ['' => 'rechts', 'left' => 'links']],

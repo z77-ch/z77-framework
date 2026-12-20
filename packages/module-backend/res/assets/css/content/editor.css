@@ -192,6 +192,21 @@
     resize: vertical;
 }
 
+/* ── refused by the server ───────────────────────────────────────────────── */
+/* After a refused save (fetch.md, the field validation channel): the mark is the frame, as on
+   every field (css-backend.md) — a whole list and a whole block carry it on their own. */
+:is(.ce-field, .ce-row) > :is(input, select, textarea)[aria-invalid="true"],
+:is(.ce-field, .ce-row) > :is(input, select, textarea)[aria-invalid="true"]:focus,
+.ce-list[aria-invalid="true"],
+.ce-block[aria-invalid="true"] { border-color: var(--be-danger, #b3261e); }
+:is(.ce-field, .ce-row) > :is(input, select, textarea)[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--be-danger, #b3261e) 15%, transparent);
+}
+/* A refused row: the message under its input and «×», not beside them. */
+.ce-row:has(> [data-z77-field-error]) { flex-wrap: wrap; }
+.ce-row:has(> [data-z77-field-error]) > :is(input, textarea) { flex: 1 1 0; min-width: 6rem; }
+.ce-row > [data-z77-field-error] { flex: 0 0 100%; }
+
 /* ── bare page: the page editor in an iframe (ADR-045 §4) ─────────────────── */
 /* html-bare-skeleton (ContentController::slotAction). The page IS the editor
    panel: header on top, the slot's fields scrolling, the save bar at the

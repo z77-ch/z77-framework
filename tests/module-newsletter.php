@@ -4038,6 +4038,15 @@ check('Y11 a save from an older window (stamp) is refused; a block the registry 
     && $refused instanceof \Z77\Core\Http\Response\HtmlResponse && str_contains($refusedHtml, 'unbekannter Blocktyp') && str_contains($refusedHtml, 'value="KW 51 neu"')
     && str_contains($refusedHtml, 'data-dirty="clean"') && str_contains($refusedHtml, 'name="_dirty_base" value="0a1b2c3d"')
     && $entity($lid)->getTitle() === 'Wochenangebot KW 51');
+// BLOCK-FAULT-001: the refusal at its field — a button without its label and an empty title, saved from the tab «Empfänger».
+$useRequest(['id' => (string) $lid], ['title' => ' ', 'blocks' => json_encode([['type' => 'heading', 'text' => 'Hallo'], ['type' => 'text', 'text' => 'Diese Woche.'], ['type' => 'button', 'label' => '', 'url' => 'https://example.ch/']])] + $good);
+$host = $nlHost();
+$host->editAction();
+$faultHtml = $render('edit', $host->context);
+check('Y11a a refused block field: the summary as before, the message at the field of the third block, the empty title marked, «2 Fehler» leads to the title, the tab «Inhalt» is open',
+    str_contains($faultHtml, 'Block 3 (Button): «Beschriftung» darf nicht leer sein.') && ($host->context['tab'] ?? 0) === 1
+    && array_keys($host->context['blockFaults'] ?? []) === [2] && preg_match('~data-bf="label" data-bk="text" aria-invalid="true"[^>]*><small class="be-form__field-error" data-z77-field-error>Darf nicht leer sein\.</small>~', $faultHtml) === 1
+    && preg_match('~name="title"[^>]* aria-invalid="true">~', $faultHtml) === 1 && preg_match('~<label class="z77-form-actions__errors" for="nl-' . $lid . '-title">2 Fehler</label>~', $faultHtml) === 1);
 $useRequest(['id' => (string) $lid], $good);
 $saved = $nlHost()->editAction();
 $after = $entity($lid);
