@@ -10,7 +10,7 @@
  *
  * @var \Z77\Module\Newsletter\Entities\Newsletter $newsletter
  * @var string   $address
- * @var int|null $pv
+ * @var string|null $pv  the preview's recipient by its key
  * @var string   $sent
  * @var string   $error
  * @var string   $last  «Letzte Testmail: …», '' = none, or this click has its own answer
@@ -31,7 +31,7 @@ $winAttr = $window ? ' data-window="newsletter-test" data-window-entity="newslet
     <form method="post" action="<?= e($actionBase . '/test?id=' . $id) ?>" class="be-list__section" autocomplete="off" novalidate>
         <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
         <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
-        <?php if ($pv !== null): ?><input type="hidden" name="pv" value="<?= (int) $pv ?>"><?php endif; ?>
+        <?php if ($pv !== null): ?><input type="hidden" name="pv" value="<?= e($pv) ?>"><?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => $canSend ? 'Testmail senden' : '',
             'cancel'     => $window ? '' : 'Zurück',

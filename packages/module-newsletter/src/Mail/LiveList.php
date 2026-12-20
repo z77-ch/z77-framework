@@ -109,6 +109,28 @@ final class LiveList
         return $candidates[0] ?? null;
     }
 
+    /**
+     * The name of a candidate that stays the same when the list is computed again: a hash of its dedupe
+     * key (e-mail + reference), so no address stands in a URL. Its place in the list is no name — an
+     * address more or less, and the same place is somebody else.
+     */
+    public static function keyOf(RecipientCandidate $candidate): string
+    {
+        return substr(hash('sha256', $candidate->dedupeKey()), 0, 24);
+    }
+
+    /** The candidate {@see keyOf()} names, null = it is not in this list. @param list<RecipientCandidate> $candidates */
+    public static function byKey(array $candidates, string $key): ?RecipientCandidate
+    {
+        foreach ($candidates as $candidate) {
+            if (self::keyOf($candidate) === $key) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     /** @param list<RecipientCandidate> $candidates @return int how many the send would include */
     public static function included(array $candidates): int
     {

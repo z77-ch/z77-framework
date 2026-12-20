@@ -60,8 +60,8 @@
  * @var \Z77\Module\Newsletter\Ui\SendStatus $status
  * @var array<string, string> $adminLinks
  * @var bool   $hasLinks
- * @var array<int, string> $choices  the preview's recipients, candidate index => «Name <email>»
- * @var int|null $pv
+ * @var string|null $pv     the preview's recipient by its key (`LiveList::keyOf()`)
+ * @var string $pickUrl     «Empfänger wählen» for the preview, '' = nobody to choose from
  * @var \Z77\Module\Newsletter\Mail\RenderedMail|null $preview
  * @var string $previewError
  * @var string $previewTo
@@ -111,7 +111,7 @@ $copy  = $open($actionBase . '/add?from=copy&copy=' . $id, 'Kopieren', 'be-btn b
 $tones = ['draft' => '', 'template' => '', 'scheduled' => ' be-status-field--accent', 'sending' => ' be-status-field--accent',
     'aborted' => ' be-status-field--warn', 'sent' => ' be-status-field--good', 'closed' => ''];
 $extra = '<span class="be-status-field' . ($tones[$status->state] ?? '') . '"><span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span><span class="be-status-field__name">' . e($status->label) . '</span></span>';
-$test  = $actionBase . '/test?id=' . $id . ($pv !== null ? '&pv=' . $pv : '');
+$test  = $actionBase . '/test?id=' . $id . ($pv !== null ? '&pv=' . rawurlencode($pv) : '');
 if ($isNew) {
     $extra .= $waiting('Testmail …', 'be-btn be-btn--ghost');
     $extra .= $waiting('Senden …', 'be-btn be-btn--confirm-open');
@@ -231,20 +231,22 @@ $fieldValue = static fn(string $key): string => (string) ($form[$key] ?? '');
                 </form>
 
                 <div data-nl-preview="<?= e($key) ?>" class="be-sticky-pane">
-                    <?php if ($choices !== []): ?>
-                    <form method="get" action="<?= e($actionBase . ($isNew ? '/add' : '/edit')) ?>" data-window-form="change" class="be-form__field">
+                    <?php if ($pickUrl !== ''): ?>
+                    <?php /* «Empfänger wählen» writes `pv` (`set-value`); its `change` loads the window again for
+                        that person. The preview renders the SAVED state: field and link wait while the form holds
+                        unsaved changes (core.js `data-dirty-locks`, owner 2026-12-08) — a choice made
+                        in a picker that was already open then changes nothing and loses nothing. */ ?>
+                    <form method="get" action="<?= e($actionBase . ($isNew ? '/add' : '/edit')) ?>" data-window-form="change" class="be-form__field" data-help-key="preview">
                         <?php foreach ($isNew ? $newQuery : ['id' => (string) $id] as $qName => $qValue): ?>
                         <input type="hidden" name="<?= e($qName) ?>" value="<?= e($qValue) ?>">
                         <?php endforeach; ?>
                         <input type="hidden" name="tab" value="1">
-                        <label for="nl-<?= e($key) ?>-pv">Mail anzeigen für</label>
-                        <?php // The preview renders the SAVED state: it waits while the form holds
-                              // unsaved changes (core.js `data-dirty-locks`, owner 2026-12-08). ?>
-                        <select id="nl-<?= e($key) ?>-pv" name="pv" data-help-key="preview" data-dirty-locks="<?= e($formId) ?>" data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">
-                            <?php foreach ($choices as $index => $who): ?>
-                            <option value="<?= (int) $index ?>"<?= $index === $pv ? ' selected' : '' ?>><?= e($who) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <input type="hidden" id="nl-<?= e($key) ?>-pv" name="pv" value="<?= e((string) $pv) ?>" autocomplete="off" data-dirty-locks="<?= e($formId) ?>">
+                        <span class="be-form__label">Mail anzeigen für</span>
+                        <span class="be-customer">
+                            <span class="be-customer__who"><strong class="be-customer__name"><?= e($previewTo) ?></strong></span>
+                            <a class="be-customer__change" href="<?= e($pickUrl) ?>" data-window-open="<?= e($pickUrl) ?>" data-dirty-locks="<?= e($formId) ?>" data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">Empfänger wechseln</a>
+                        </span>
                     </form>
                     <?php endif; ?>
                     <?php if (!empty($previewNote)): ?>

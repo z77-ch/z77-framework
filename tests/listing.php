@@ -362,11 +362,11 @@ check('E8b a titled LEADING cell — the «Aktiv» switch first in the row (tabl
 $codeOf   = static fn(string $src): string => implode('', array_map(static fn($t): string => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all($src)));
 $pkgDir   = dirname(__DIR__) . '/packages';
 $adopters = [];
-// A list inside a WINDOW offers no «Spalten» (backend-screen.md table rule 7), so its definition is built
-// bare beside the chooser lists of the same trait — by name, and its template must not render the chooser.
+// The one named exception: «Buchungen ohne Bewegung» stands inside the Abgleich window and offers no
+// «Spalten» (backend-screen.md table rule 7), so its definition is built bare beside the chooser lists
+// of the same trait — and its template must not render the chooser.
 $windowLists = [
     'ReconcileEntriesListing::definition' => '/module-financial/res/view/templates/Backend/BankMovementController/reconcile.tpl.php',
-    'NewsletterListing::chooseDefinition' => '/module-newsletter/res/view/templates/Backend/NewsletterController/choose.tpl.php',
 ];
 // 2026-12-09: a screen of module-backend itself keeps its templates under `{Group}/{X}Controller/` and
 // its logic in the controller `src/Ui/Controllers/{Group}/{X}Controller.php` (backend-screen.md §0) —
@@ -393,11 +393,11 @@ foreach ($adopters as $dir => $listTpls) {
     $scan[$controller] = $trait !== null && str_contains($src, 'ColumnChoice::apply(') && !preg_match('/' . $defCall . '\(/', (string) $bare)
         && str_contains($rows, '->shows(') && !preg_match('/' . $defCall . '\(/', (string) preg_replace($strip, '', $rows));
 }
-check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the camt.054 messages with their payments, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4), the debtor master data (2026-12-20) — the contents (Webseiten › Inhalte) left the chooser on 2026-12-10: their cards offer no «Spalten» (K9); a list inside a window (by name) is built bare and renders no chooser',
+check('E9 the source scan: every list that renders `partials/listColumns` builds its definition through `ColumnChoice::apply()` in its controller trait — no bare `{X}Listing::definition(` / `::postedDefinition(` / `::intakeDefinition(` / `MasterDataListing::templates(` / `::paymentMethods(` left (also not where a single row is rendered alone, nor in its list / row templates), `->region()` excepted — and wraps its cells in `shows()`; among them the debtor open items (stage C1), the documents, the Faktura-Journal, the orders, the order statuses and the articles (stage C2), the creditors, the creditor journal, the bank accounts and movements, the camt.054 messages with their payments, the change log with its closes and VAT, the journal report, the VAT return entries, the receipt journal, the receipt templates and the payment methods (stage C3), the contacts, the outbox, the newsletters, the subscribers with their Sperrliste and the app users (stage C4), the debtor master data and the form log (2026-12-20) — the contents (Webseiten › Inhalte) left the chooser on 2026-12-10: their cards offer no «Spalten» (K9); the one exception by name, the Abgleich (a list inside a window), is built bare and renders no chooser',
     array_diff(['DebtorController', 'InvoiceController', 'InvoiceJournalController', 'OrderController', 'OrderStatusController', 'ArticleController',
         'CreditorProfileController', 'CreditorJournalController', 'BankAccountController', 'BankMovementController', 'ChangeLogController', 'ReportController',
         'BankImportController', 'VatReturnController', 'ReceiptJournalController', 'ReceiptTemplateController', 'PaymentMethodController',
-        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'SignUpsController', 'ApiAppUserController', 'DebtorProfileController'], array_keys($scan)) === []
+        'ContactController', 'OutboxController', 'NewsletterController', 'SubscribersController', 'SignUpsController', 'ApiAppUserController', 'DebtorProfileController', 'FormLogController'], array_keys($scan)) === []
     && !in_array(false, $scan, true) && !isset($scan['ContentController'])
     && array_filter($windowLists, static fn(string $tpl): bool => str_contains((string) file_get_contents($pkgDir . $tpl), 'partials/listColumns')) === []);
 echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";

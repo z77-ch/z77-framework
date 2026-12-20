@@ -146,6 +146,17 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-backend — Service › Protokolle › Formular-Protokoll: the lines are searched, sorted and paged.** The list stopped at the newest
+  300; now every line read can be reached, by time, form, country, address, outcome, identity or origin, with «Spalten» and 50 per page.
+  «Formular» is a filter in the toolbar. The counts above and «Land sperren» stay; they count every line read of the chosen form. The page
+  reads the newest 4 MB of the log (until now 512 KB) and says so when older lines exist. No migration. For PHP callers:
+  `FormLog::recent()` takes no limit any more and returns `['rows' => …, 'cut' => bool]`, each row with its unix `time`; an override of
+  `FormLogController/listAction` must be adapted.
+- **module-newsletter — «Mail anzeigen für» reaches every recipient.** The select offered the first 200; now the field shows the person
+  and «Empfänger wechseln» opens the selection window «Empfänger wählen» with search, sort and pages. The chosen person stays the same
+  when the list changes; if he left it, the preview says so and the test mail is refused. No migration. For PHP callers:
+  `DraftMails::previewRecipient()` and `sendTest()` take the key of `LiveList::keyOf()` instead of a place in the list; an override of
+  `NewsletterController/{edit, test}` must be adapted (`choices` is gone, `pickUrl` is new, `pv` is a string).
 - **module-debtor — Auftragswesen › Zahlungseingänge: both lists are searched, sorted and paged.** The messages (tabs «Offen» /
   «Erledigt») stopped at the newest 50; now every message can be reached, by date, message id, file, account or the counts per status.
   The payments of one message are a list of the same kind, with the filter «Status» and 50 per page. A click into a list opens the
@@ -228,6 +239,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel — a choice never discards what was typed.** A form of a window that loads again on a change (`data-window-form="change"`)
+  ignores a field that is disabled because the window holds unsaved changes.
 - **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it
   was not sent; a failure is also written to the error log, without the address. With the mail transport `file` the dialog no longer says
   «gesendet» but «nur als Datei abgelegt, nicht verschickt». The result of earlier test mails is not known and is shown as such.

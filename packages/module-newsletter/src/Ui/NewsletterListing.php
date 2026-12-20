@@ -12,7 +12,7 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * The four STANDARD LISTS of the newsletter screens (listing.md):
+ * The five STANDARD LISTS of the newsletter screens (listing.md):
  *
  *   - {@see definition()} — Newsletter › Newsletter: one row per newsletter. Columns: the state icon
  *     (opens the window) · ⋮ · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ (the source's label) · Status (in
@@ -28,13 +28,15 @@ use Z77\Shared\Listing\Parsers;
  *   - {@see chooseDefinition()} — the selection window «Aus Vorlage …» / «Aus Newsletter …»
  *     (listing.md «The picker»): Übernehmen · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ · Status ⌕ («Aus
  *     Newsletter …» only) · Geändert ↓, searched and sorted by the same repository query as the
- *     newsletter list ({@see search()}). No «Spalten».
+ *     newsletter list ({@see search()}). No «Spalten»;
+ *   - {@see previewDefinition()} — the selection window «Empfänger wählen» for «Mail anzeigen für»:
+ *     Übernehmen · Name ⌕ · E-Mail ⌕ over the live list's recipients, in PHP ({@see filterCandidates()}).
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
  * cells; «Betreff», «Empfänger», «Status» (`status`), «Versand» (`send`) and «Geändert» (`updated`, the default sort —
- * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The selection
- * window and the two lists IN THE NEWSLETTER WINDOW offer none (exceptions, newsletter.md): for the live list and the recipients of a send —
+ * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The two
+ * selection windows and the two lists IN THE NEWSLETTER WINDOW offer none (exceptions, newsletter.md): for the live list and the recipients of a send —
  * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
  * and the recipients of a send have two data columns beside the identifying name and e-mail. Every
  * column of theirs with an id is FIXED (a search column's id is its key), the others carry none —
@@ -51,6 +53,8 @@ final class NewsletterListing
     public const SENT_ID = 'newsletter-sent';
 
     public const CHOOSE_ID = 'newsletter-choose-find';
+
+    public const PREVIEW_ID = 'newsletter-preview-find';
 
     public const LIMIT = 50;
 
@@ -168,6 +172,16 @@ final class NewsletterListing
         return self::search($state, $sourceLabels, $state->extra('kind') === 'newsletter' ? NewsletterSearch::ORIGINALS : 'templates', $states);
     }
 
+    /** The selection window «Empfänger wählen»: whose mail the preview shows. */
+    public static function previewDefinition(): ListDefinition
+    {
+        return new ListDefinition(self::PREVIEW_ID, [
+            Column::slot('Übernehmen'),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
+        ], 'name', self::CHOOSE_LIMIT);
+    }
+
     /**
      * The live list. One column per placeholder the source declares («{name}» as the head),
      * so the operator sees what `{briefanrede}` will say for whom.
@@ -226,8 +240,7 @@ final class NewsletterListing
 
     /**
      * The live list as shown: searched by name / e-mail / «Hinweis» (case-insensitive, contains), sorted, the
-     * EXCLUDED at the end (board: they stand last), the original index kept — it is the preview's
-     * and the test mail's candidate number.
+     * EXCLUDED at the end (board: they stand last), the original index kept (it marks the row).
      *
      * @param list<RecipientCandidate> $candidates
      * @param list<string> $placeholders the names of the source's placeholders ({@see hint()})

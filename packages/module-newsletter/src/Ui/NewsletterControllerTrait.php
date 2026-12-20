@@ -65,7 +65,8 @@ use Z77\Core\DI,
  *     live listener; `recipients` with the form's `source` / `basis` / `p[…]` is the tab «Empfänger» for
  *     values NOT saved (F-22: the fields, the count and the list follow the form — a GET that
  *     writes nothing);
- *   - the dialogs, each a window over the newsletter window: `test` (Testmail), `send` (the one
+ *   - the dialogs, each a window over the newsletter window: `preview-for` (the selection window
+ *     «Empfänger wählen» of «Mail anzeigen für»), `test` (Testmail), `send` (the one
  *     confirmation, the check made again at opening), `confirm?op=` (abort / close / delete),
  *     `resend-to`, `links-until`; and the small POSTs `exclude`, `exclude-all`, `unschedule`, `resume`, `resend`,
  *     `block`.
@@ -367,7 +368,7 @@ trait NewsletterControllerTrait
 
     /**
      * The newsletter window. GET renders it (`tab` 1–3 chooses the open tab, `pv` the preview's
-     * recipient); POST saves the content and the recipients of a DRAFT in one click — both checked,
+     * recipient by its key, {@see LiveList::keyOf()}); POST saves the content and the recipients of a DRAFT in one click — both checked,
      * nothing stored when one is refused; the stamp of the state the window was rendered from
      * guards against a second window's save. Fetched, a save answers with the saved window (same
      * tab) and the list region reloads.
@@ -430,21 +431,10 @@ trait NewsletterControllerTrait
     protected function recipientsAction(): HtmlResponse|FetchResponse|RedirectResponse
     {
         $request = DI::getRequest();
-        $new     = null;
-        $key     = $request->getGetParameter('new');
-        if (is_string($key) && self::newsletterIsNewKey($key)) {
-            // The tab of a NEW window (no id yet, «Weg 1»): its build again from the region's address —
-            // the same transient draft the window shows, written by nothing here either.
-            $new        = $this->newsletterNewBase($request->getGetParameter('from'), $request->getGetParameter('copy'), $request->getGetParameter('fresh'));
-            $newsletter = $this->newsletterBuild($new) ?? $this->newsletterBuild($new = self::newsletterEmptyBase());
-            $new['key'] = $key;
-        } else {
-            $newsletter = $this->newsletterOfRequest();
-        }
+        [$newsletter, $ref] = $this->newsletterOfWindow();
         if ($newsletter === null) {
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
-        $ref     = $this->newsletterRef($newsletter, $new);
         $source  = $request->getGetParameter('source');
         $values  = $request->getGetParameter('p');
         $of      = $request->getGetParameter('_psource');
@@ -600,6 +590,68 @@ trait NewsletterControllerTrait
     // ── the dialogs ──────────────────────────────────────────────────────
 
     /**
+     * «Empfänger wählen» (listing.md «The picker»): whose mail the preview shows — every recipient of
+     * the STORED newsletter's live list that gets the mail, with search, sort and pages. Choosing writes
+     * nothing: the answer puts the person's key into the window's field `pv` (`set-value`), whose GET
+     * form loads the window again, and closes this one. The posted key is looked up in the list
+     * computed NOW — somebody who is no longer in it is refused, never replaced by another. Without the
+     * script a page that leads back to the window.
+     */
+    #[Csrf]
+    protected function previewForAction(): HtmlResponse|FetchResponse|RedirectResponse
+    {
+        $request = DI::getRequest();
+        [$newsletter, $ref] = $this->newsletterOfWindow();
+        if ($newsletter === null) {
+            return $this->newsletterRefuse('Newsletter nicht gefunden');
+        }
+        $fetch      = ListDefinition::isFetch($request);
+        $origin     = WindowOrigin::of($request);
+        $windowUrl  = fn(array $more = []): string => $this->newsletterBase() . ($ref['isNew'] ? '/add?' : '/edit?') . http_build_query(array_diff_key($ref['query'], ['new' => 1]) + ['tab' => '1'] + $more);
+        $candidates = $this->newsletterMails()->listCheck($newsletter)[0];
+        if ($request->isPost()) {
+            $key    = $request->getPostParameters()['pv'] ?? null;
+            $chosen = is_string($key) ? LiveList::byKey($candidates, $key) : null;
+            if ($chosen === null || $chosen->excludedReason !== null) {
+                $message = 'Dieser Empfänger bekommt die Mail nicht mehr — bitte einen anderen wählen.';
+                if ($fetch) {
+                    return $this->fetchError($message);
+                }
+                $this->messageService->pushFlashAfterRedirect('error', $message);
+
+                return $this->redirect($windowUrl(), 303);
+            }
+            if (!$fetch) {
+                return $this->redirect($windowUrl(['pv' => $key]), 303);
+            }
+
+            if ($origin === WindowOrigin::PAGE) {
+                return $this->fetch()->setStatus('success')->setRedirect($windowUrl(['pv' => $key]));   // the newsletter is a page, no window
+            }
+
+            return $this->fetch()->setStatus('success')
+                ->addCommand('set-value', ['target' => '#nl-' . $ref['key'] . '-pv', 'value' => $key, 'origin' => $origin])
+                ->addCommand('close-modal');
+        }
+        $definition = ColumnChoice::apply(NewsletterListing::previewDefinition());
+        $included   = array_filter($candidates, static fn(RecipientCandidate $c): bool => $c->excludedReason === null);
+
+        return $this->newsletterPage('previewFor', [
+            'definition' => $definition,
+            'picker'     => ListPicker::read(
+                $definition,
+                $request,
+                static fn(ListState $state): \ArrayObject => new \ArrayObject(NewsletterListing::filterCandidates($included, $state, [])),
+                static fn(\ArrayObject $rows): int => count($rows),
+                static fn(\ArrayObject $rows, int $offset, int $limit): array => array_slice($rows->getArrayCopy(), $offset, $limit),
+            ),
+            'keep'       => $ref['query'] + ($origin === WindowOrigin::PAGE ? [] : ['_origin' => $origin]),
+            'back'       => $windowUrl(),
+            'window'     => $fetch,
+        ]);
+    }
+
+    /**
      * «Testmail …»: sent AT ONCE in the same click, rendered for the recipient chosen in the
      * preview (`pv`), every link a test link, signed with «Senden als» like the send (the picker,
      * the current user's identity re-checked; none → no button, the POST refused). The dialog stays
@@ -616,7 +668,7 @@ trait NewsletterControllerTrait
         }
         $mails   = $this->newsletterMails();
         $senders = $this->newsletterSenders();
-        $pv      = self::newsletterIndex($request->isPost() ? ($request->getPostParameters()['pv'] ?? null) : $request->getGetParameter('pv'));
+        $pv      = self::newsletterRecipientKey($request->isPost() ? ($request->getPostParameters()['pv'] ?? null) : $request->getGetParameter('pv'));
         $address = $this->newsletterTestAddress();
         $sent    = '';
         $error   = '';
@@ -1036,20 +1088,20 @@ trait NewsletterControllerTrait
 
         // The preview: the real mail for one recipient — a candidate of the live list (draft), a
         // frozen recipient (sent); a transient copy either way, so every link in it is inert.
-        $pv         = self::newsletterIndex($request->getGetParameter('pv'));
-        $choices    = [];
-        $previewFor = null;
+        $pv          = self::newsletterRecipientKey($request->getGetParameter('pv'));
+        $previewFor  = null;
+        $previewNote = '';
         if ($live !== null) {
             // The preview renders the STORED newsletter: its recipients, not those of unsaved fields.
             $candidates = $recipients['changed'] ? $mails->listCheck($newsletter)[0] : $live['candidates'];
-            foreach (array_slice($candidates, 0, 200, true) as $index => $candidate) {
-                if ($candidate->excludedReason === null) {
-                    $choices[$index] = self::newsletterWho($candidate->name, $candidate->email);
+            $previewFor = $pv !== null ? LiveList::byKey($candidates, $pv) : null;
+            if ($previewFor === null && LiveList::included($candidates) > 0) {
+                $previewFor = LiveList::first($candidates);
+                if ($pv !== null) {
+                    $previewNote = 'Der gewählte Empfänger steht nicht mehr in der Liste. Gezeigt wird die Mail für einen anderen.';
                 }
             }
-            $index      = $pv !== null && isset($candidates[$pv]) ? $pv : (array_key_first($choices) ?? null);
-            $previewFor = $index !== null ? $candidates[$index] : null;
-            $pv         = $index;
+            $pv = $previewFor !== null ? LiveList::keyOf($previewFor) : null;
         } else {
             foreach ($statuses as $status) {
                 if ($status->recipient->state !== RecipientView::STATE_EXCLUDED) {
@@ -1060,7 +1112,6 @@ trait NewsletterControllerTrait
         }
         $preview = null;
         $previewError = '';
-        $previewNote  = '';
         $shown        = $newsletter;
         if ($isNew) {
             // A photo lives in the newsletter's own DMS folder, and an unsaved newsletter has none
@@ -1070,7 +1121,7 @@ trait NewsletterControllerTrait
             if (count($kept) !== count($newsletter->getBlocks())) {
                 $shown = clone $newsletter;
                 $shown->setContent($newsletter->getSubject(), $newsletter->getPreheader(), $kept, 'preview', $this->newsletterNow());
-                $previewNote = 'Blöcke mit Bild erscheinen in der Vorschau erst nach dem Speichern.';
+                $previewNote = trim($previewNote . ' Blöcke mit Bild erscheinen in der Vorschau erst nach dem Speichern.');
             }
         }
         if ($previewFor !== null) {
@@ -1104,7 +1155,7 @@ trait NewsletterControllerTrait
             'errors'        => $errors,
             'isNew'         => $isNew,
             'key'           => $ref['key'],
-            // A new window's build, carried by its form (`_from` / `_copy` / `_fresh`) and the preview's select.
+            // A new window's build, carried by its form (`_from` / `_copy` / `_fresh`) and the preview's field.
             'newQuery'      => $isNew ? self::newsletterBaseQuery($new) : [],
             // The hash of the state the window was LOADED with, handed back through a refused save —
             // core.js «dirty forms» compares with it, so what was typed still asks (the order's way).
@@ -1125,8 +1176,9 @@ trait NewsletterControllerTrait
             'status'        => $status,
             'adminLinks'    => $status->problems !== [] ? $this->newsletterAdminLinks() : [],
             'hasLinks'      => $this->newsletterLinkLabel($newsletter) !== '',
-            'choices'       => $choices,
             'pv'            => $pv,
+            // «Empfänger wählen» — with a live list only: a sent newsletter shows its first recipient.
+            'pickUrl'       => $live !== null && $pv !== null ? $this->newsletterBase() . '/preview-for?' . http_build_query($ref['query']) : '',
             'preview'       => $preview,
             'previewError'  => $previewError,
             'previewNote'   => $previewNote,
@@ -1585,7 +1637,7 @@ trait NewsletterControllerTrait
     }
 
     /**
-     * A build as query keys (`from`, `copy`, `fresh`) — the region's address, the preview's select.
+     * A build as query keys (`from`, `copy`, `fresh`) — the region's address, the preview's field.
      *
      * @param array{from: string, copy: int, fresh: bool}|null $base
      * @return array<string, string>
@@ -1647,6 +1699,30 @@ trait NewsletterControllerTrait
             // The Art (select «Art», stage 1 of newsletter-sources-bauplan): null = not posted.
             'basis'     => isset($post['basis']) && is_string($post['basis']) ? $post['basis'] : null,
         ], $blocks];
+    }
+
+    /**
+     * The newsletter a part of the window asks for, with the window's marks: the stored one (`id`), or
+     * the build of a NEW window again (no id yet, «Weg 1»: `new`, `from`, `copy`, `fresh`) — the same
+     * transient draft the window shows, written by nothing here either. A POST carries the same keys.
+     *
+     * @return array{0: ?Newsletter, 1: array{key: string, query: array<string, string>, isNew: bool}|null}
+     */
+    private function newsletterOfWindow(): array
+    {
+        $request = DI::getRequest();
+        $post    = $request->isPost() ? $request->getPostParameters() : [];
+        $value   = static fn(string $name): mixed => $post[$name] ?? $request->getGetParameter($name);
+        $key     = $value('new');
+        if (!self::newsletterIsNewKey($key)) {
+            $newsletter = $this->newsletterOfRequest();
+
+            return [$newsletter, $newsletter === null ? null : $this->newsletterRef($newsletter)];
+        }
+        $new        = $this->newsletterNewBase($value('from'), $value('copy'), $value('fresh'));
+        $newsletter = $this->newsletterBuild($new) ?? $this->newsletterBuild($new = self::newsletterEmptyBase());
+
+        return [$newsletter, $newsletter === null ? null : $this->newsletterRef($newsletter, $new + ['key' => $key])];
     }
 
     private function newsletterOfRequest(bool $posted = false): ?Newsletter
@@ -1742,9 +1818,10 @@ trait NewsletterControllerTrait
         return $senders->isEmpty() ? SenderIdentities::MISSING : 'Der gewählte Absender gehört nicht zu deinem User.';
     }
 
-    private static function newsletterIndex(mixed $value): ?int
+    /** The key of the preview's recipient as sent, null = none named; whether the list holds it is asked there. */
+    private static function newsletterRecipientKey(mixed $value): ?string
     {
-        return is_string($value) && ctype_digit($value) ? (int) $value : (is_int($value) ? $value : null);
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private static function newsletterWho(string $name, string $email): string

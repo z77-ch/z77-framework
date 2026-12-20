@@ -21,6 +21,9 @@
  *   - the log stays BOUNDED (FORM-LOG-BOUND-001): the identity cut to 254,
  *     10 lines per address and hour (then only a counter), recent() reads
  *     the tail only;
+ *   - the list «Protokoll» of the backend (FormLogListing): every line it read
+ *     is reachable by search, sort and pages; nothing personal is shown that
+ *     has no column;
  *   - a hostile MMDB never takes the worker down (GEOIP-DECODE-BOUND-001):
  *     a pointer cycle, nesting beyond the depth limit, a giant map — the
  *     lookup answers null.
@@ -45,6 +48,7 @@ spl_autoload_register(static function (string $class): void {
         'Z77\\Core\\'        => __DIR__ . '/../packages/kernel/core/src/',
         'Z77\\Shared\\'      => __DIR__ . '/../packages/kernel/shared/src/',
         'Z77\\Persistence\\' => __DIR__ . '/../packages/kernel/persistence/src/',
+        'Z77\\Module\\Backend\\' => __DIR__ . '/../packages/module-backend/src/',
     ];
     foreach ($map as $prefix => $dir) {
         if (str_starts_with($class, $prefix)) {
@@ -65,6 +69,8 @@ use Z77\Shared\Forms\FormDefinition;
 use Z77\Shared\Forms\FormLog;
 use Z77\Shared\Forms\PublicFormHandler;
 use Z77\Shared\GeoIp\CountryLookup;
+use Z77\Shared\Paging\Paging;
+use Z77\Module\Backend\Ui\Service\FormLogListing;
 
 // ── DI doubles ──────────────────────────────────────────────────────────────
 
@@ -91,6 +97,7 @@ class FakeCsrf
 {
     public bool $ok = true;
     public function validate(string $token): bool { return $this->ok; }
+    public function getToken(): string { return 'tok-log'; }
 }
 
 // The helper of the same name (Helper.php) needs the routing services; this double only
@@ -113,6 +120,9 @@ DI::getInstance()->set('SessionManager', new SessionManager(), true); // CLI: no
 DI::getInstance()->set('Request', $request, true);
 DI::getInstance()->set('CsrfService', $csrf, true);
 DI::getInstance()->set('Translator', new FakeTranslator(), true);
+
+// The list templates escape with the framework's helper; its file is not loaded here (see localizedUrl()).
+function e(?string $value): string { return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8'); }
 
 // ── form definitions ────────────────────────────────────────────────────────
 
@@ -476,14 +486,70 @@ check('FORM-LOG-BOUND-001: another address still writes its line', count(array_f
 clearLog();
 $big = $work . '/logs/form-' . date('Y-m') . '.jsonl';
 $fh  = fopen($big, 'wb');
-for ($n = 0; $n < 30000; $n++) {
-    fwrite($fh, json_encode(['n' => $n, 'pad' => str_repeat('x', 40)]) . "\n");
+$at  = time() - 60000;
+for ($n = 0; $n < 60000; $n++) {
+    fwrite($fh, json_encode(['at' => date('c', $at + $n), 'n' => $n, 'pad' => str_repeat('x', 40)]) . "\n");
 }
 fclose($fh);
-$recent = FormLog::recent(100000);
-check('FORM-LOG-BOUND-001: recent() on a file larger than TAIL_BYTES answers the newest lines first and never the whole file',
-    filesize($big) > FormLog::TAIL_BYTES && ($recent[0]['n'] ?? null) === 29999 && ($recent[1]['n'] ?? null) === 29998
-    && count($recent) < 30000 && count(FormLog::recent(5)) === 5);
+['rows' => $recent, 'cut' => $cut] = FormLog::recent();
+$bytes = array_sum(array_map(static fn(array $row): int => strlen((string) json_encode(['at' => $row['at'], 'n' => $row['n'], 'pad' => $row['pad']])) + 1, $recent));
+check('FORM-LOG-BOUND-001: recent() on a file larger than TAIL_BYTES answers the newest lines first, never more than those bytes, and says that older ones exist (`cut`)',
+    filesize($big) > FormLog::TAIL_BYTES && ($recent[0]['n'] ?? null) === 59999 && ($recent[1]['n'] ?? null) === 59998
+    && $cut === true && count($recent) > 10000 && $bytes <= FormLog::TAIL_BYTES && $recent[0]['time'] === $at + 59999);
+unset($recent);
+clearLog();
+$older = $work . '/logs/form-' . date('Y-m', strtotime('first day of last month')) . '.jsonl';
+file_put_contents($older, json_encode(['at' => date('c', time() - 40 * 86400), 'n' => 'old']) . "\n");
+file_put_contents($big, json_encode(['at' => date('c', time() - 5), 'n' => 'second']) . "\n" . json_encode(['at' => date('c'), 'n' => 'newest']) . "\n{broken\n" . json_encode(['n' => 'no time']) . "\n");
+$small = FormLog::recent();
+check('FORM-LOG-BOUND-001: … a small log is read whole over its months (`cut` false), a broken line or one without a time is skipped',
+    array_column($small['rows'], 'n') === ['newest', 'second', 'old'] && $small['cut'] === false);
+clearLog();
+check('FORM-LOG-BOUND-001: … and no log at all is an empty list, not an error', FormLog::recent() === ['rows' => [], 'cut' => false]);
+
+echo "13b. the list «Protokoll» (FormLogListing, the standard list over the lines read)\n";
+$base = strtotime('2026-12-18 08:00:00');
+$line = static fn(int $minute, string $form, string $outcome, ?string $country, string $ip, array $more = []): array => ['time' => $base + $minute * 60, 'at' => date('c', $base + $minute * 60), 'form' => $form, 'outcome' => $outcome, 'country' => $country, 'ip' => $ip, 'ua' => 'SecretAgent/1.0'] + $more;
+$log  = array_reverse([   // newest first, as recent() answers
+    $line(0, 'kontakt', 'sent', 'CH', '198.51.100.7'),
+    $line(1, 'anmeldung', 'failed', 'BE', '198.51.100.8', ['detail' => 'throttled', 'identity' => 'bea@example.ch']),
+    $line(2, 'anmeldung', 'failed', null, '192.0.2.10', ['identity' => 'adam@example.ch']),
+    $line(3, 'anmeldung', 'sent', 'CH', '192.0.2.9', ['detail' => 'known', 'identity' => '<b>Zoe</b>', 'origin' => 'Login']),
+    $line(1440, 'kontakt', 'neu-erfunden', 'RU', '203.0.113.5'),
+]);
+$forms = FormLogListing::forms($log);
+$list  = FormLogListing::definition($forms);
+$found = static fn(array $query): array => array_map(static fn(array $row): string => substr($row['ip'], (int) strrpos($row['ip'], '.') + 1), FormLogListing::apply($log, $list->read($query)));
+check('13b at rest the newest first; every column sorts both ways, addresses by number, equal lines stay newest first',
+    $found([]) === ['5', '9', '10', '8', '7'] && $found(['dir' => 'asc']) === ['7', '8', '10', '9', '5'] && $found(['sort' => 'ip']) === ['9', '10', '7', '8', '5']
+    && $found(['sort' => 'form']) === ['9', '10', '8', '5', '7'] && $found(['sort' => 'country']) === ['8', '9', '7', '5', '10'] && $found(['sort' => 'outcome']) === ['8', '7', '9', '5', '10']
+    && $found(['sort' => 'identity', 'dir' => 'desc'])[0] === '8');
+check('13b the searches: the day (and a range), form, address, identity, origin as a part of the text; a country from its first letter (`be` is Belgium, never «unbekannt»), «unb» finds the unknown ones; several narrow together',
+    $found(['f_at' => '18.12.2026']) === ['9', '10', '8', '7'] && $found(['f_at' => '19.12.2026']) === ['5'] && $found(['f_form' => 'MELD']) === ['9', '10', '8'] && $found(['f_ip' => '198.51']) === ['8', '7']
+    && $found(['f_country' => 'be']) === ['8'] && $found(['f_country' => 'unb']) === ['10'] && $found(['f_identity' => '@example']) === ['10', '8'] && $found(['f_origin' => 'login']) === ['9']
+    && $found(['f_form' => 'anm', 'f_country' => 'ch']) === ['9'] && $found(['f_ip' => 'nix']) === []);
+check('13b the outcome is searched by the WORD on the screen: a «failed» with a throttle as detail is «Adress-Drossel», no alarm; «Versand scheiterte» only the real one; the flow\'s note counts too; an outcome nobody knows stands as it is',
+    $found(['f_outcome' => 'drossel']) === ['8'] && $found(['f_outcome' => 'scheiterte']) === ['10'] && $found(['f_outcome' => 'angenommen']) === ['9', '7'] && $found(['f_outcome' => 'adresse bekannt']) === ['9'] && $found(['f_outcome' => 'failed']) === []
+    && FormLogListing::outcome(FormLogListing::effective($log[3])) === ['Adress-Drossel', 'warning'] && FormLogListing::detail($log[3]) === '' && FormLogListing::outcome('neu-erfunden') === ['neu-erfunden', 'muted']);
+check('13b the filter «Formular»: the forms the log holds, sorted; one of them narrows the list; a form nobody knows is ignored; ofForm() (the two counts) and the list agree',
+    $forms === ['anmeldung', 'kontakt'] && $found(['form' => 'kontakt']) === ['5', '7'] && $found(['form' => 'fremd']) === $found([]) && count(FormLogListing::ofForm($log, 'kontakt')) === 2 && FormLogListing::ofForm($log, '') === $log);
+$views = new class {
+    public function partial(string $path, array $context = [], ?string $namespace = null): string
+    {
+        $dir = __DIR__ . '/../packages/' . ($namespace === 'Z77\\Shared' ? 'kernel/shared' : 'module-backend') . '/res/view/templates/';
+        return (function (string $z77File, array $z77Context): string { extract($z77Context, EXTR_SKIP); ob_start(); require $z77File; return (string) ob_get_clean(); })->call($this, $dir . $path . '.tpl.php', $context);
+    }
+};
+$show  = static function (array $query) use ($views, $log, $list): string {
+    $state = $list->read($query);
+    $rows  = FormLogListing::apply($log, $state);
+    return $views->partial('Service/FormLogController/_log', ['rows' => array_slice($rows, 0, FormLogListing::LIMIT), 'definition' => $list, 'state' => $state, 'paging' => new Paging(1, FormLogListing::LIMIT, count($rows)), 'actionBase' => '/backend/service/form-log']);
+};
+$html  = $show([]);
+check('13b the list as rendered: a fetch region, every cell searches its column, the country «unbekannt» in words, outside values escaped — and the user agent, which the log also holds, is NOT shown (no more personal data than before)',
+    str_contains($html, 'data-fetch-region="form-log-find-list"') && substr_count($html, 'class="be-list__item"') === 5 && preg_match_all('/<label class="be-list__cell[^>]* for="form-log-find-f_(at|form|country|ip|outcome|identity|origin)"/', $html) === 35
+    && str_contains($html, 'data-field="country">unbekannt</label>') && str_contains($html, '&lt;b&gt;Zoe&lt;/b&gt;') && !str_contains($html, '<b>Zoe') && !str_contains($html, 'SecretAgent')
+    && str_contains($html, '>Spalten <span') && !str_contains($html, '>Zurücksetzen<') && str_contains($show(['f_ip' => 'nix']), 'Kein Eintrag gefunden.') && str_contains($show(['f_ip' => 'nix']), '>Zurücksetzen</a>'));
 clearLog();
 
 echo "14. a hostile MMDB never takes the worker down (GEOIP-DECODE-BOUND-001)\n";
