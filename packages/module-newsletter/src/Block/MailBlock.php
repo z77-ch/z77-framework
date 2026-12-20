@@ -16,6 +16,8 @@ use Z77\Module\Newsletter\NewsletterView;
  * render, in one pass, HTML-escaped in the HTML half: a block writes `{vorname}` literally and
  * MUST NOT put a placeholder into a URL — recipient links go through
  * {@see MailRenderContext::linkUrl()}.
+ *
+ * A block whose label does not say what it does adds one sentence: {@see DescribesBlock}.
  */
 interface MailBlock
 {

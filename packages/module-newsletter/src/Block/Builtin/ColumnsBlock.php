@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Newsletter\Block\Builtin;
 
+use Z77\Module\Newsletter\Block\DescribesBlock;
 use Z77\Module\Newsletter\Block\MailRenderContext;
 use Z77\Module\Newsletter\NewsletterView;
 use Z77\Shared\Content\BlockSchemaValidator;
@@ -24,7 +25,7 @@ use Z77\Shared\Content\BlockSchemaValidator;
  * column, so the text half carries exactly as many addresses — `URI_COUNT_ODD`). A target with
  * neither is a problem, not a silently dropped link.
  */
-final class ColumnsBlock extends BuiltinBlock
+final class ColumnsBlock extends BuiltinBlock implements DescribesBlock
 {
     private const GAP = 20;
 
@@ -36,6 +37,8 @@ final class ColumnsBlock extends BuiltinBlock
     public function type(): string { return 'columns'; }
 
     public function label(): string { return 'Spalten'; }
+
+    public function description(): string { return 'Zwei Spalten nebeneinander, je mit Bild, Überschrift und Text.'; }
 
     public function schema(): array
     {

@@ -129,7 +129,7 @@ copying a framework file.
 | Key | Holds | Contract |
 |---|---|---|
 | `newsletterSources` | key ⇒ class | `Source\RecipientSource` → `iterable<Source\RecipientCandidate>`; built-in `subscribers` (contract v1.2, below) |
-| `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique |
+| `newsletterBlocks` | list of classes | `Block\MailBlock` / `Block\AbstractMailBlock`, `type()` unique; optional `Block\DescribesBlock`: `description()`, one sentence the editor shows |
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
 | `marketingAddresses` | key ⇒ class | `Marketing\AddressProvider` → `iterable<Marketing\MarketingAddress>`; built-in `contacts` |

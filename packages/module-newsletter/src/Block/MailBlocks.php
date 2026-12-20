@@ -64,6 +64,18 @@ final class MailBlocks
         return $this->blocks[$type] ?? throw new \OutOfBoundsException("No module provides the newsletter block '{$type}'.");
     }
 
+    /**
+     * The block's one sentence for the editor ({@see DescribesBlock}), '' when it has none.
+     *
+     * @throws \OutOfBoundsException an unknown type
+     */
+    public function description(string $type): string
+    {
+        $block = $this->get($type);
+
+        return $block instanceof DescribesBlock ? trim($block->description()) : '';
+    }
+
     private function add(mixed $classes, string $origin): void
     {
         if (!is_array($classes) || !array_is_list($classes)) {

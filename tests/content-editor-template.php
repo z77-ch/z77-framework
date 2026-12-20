@@ -311,6 +311,19 @@ check('the add bar offers the types by label',
 check('one empty template per type for «add»', str_contains($mail, '<template data-ce-tpl="heading">') && str_contains($mail, '<template data-ce-tpl="button">'));
 check('nothing of a content document (slug, variant, entity token)',
     !str_contains($mail, 'slug') && !str_contains($mail, 'variant') && !str_contains($mail, 'entity_'));
+check('without `descriptions` nothing of them in the markup', !str_contains($mail, 'data-ce-description') && !str_contains($mail, 'data-ce-add-hint'));
+$described = static fn(array $vars): string => (new StubRenderer())->partial('partials/blockEditor', $vars + [
+    'schemas' => $mailSchemas, 'types' => ['heading' => 'Überschrift', 'button' => 'Schaltfläche'],
+    'blocks'  => [['type' => 'heading', 'text' => 'A'], ['type' => 'button', 'label' => 'B']],
+], 'Z77\\Shared');
+$desc = $described(['descriptions' => ['heading' => '  ', 'button' => 'Führt zur <Bestellung> & zurück.', 'gone' => 'Kein Typ.']]);
+check('`descriptions`: the sentence under the head of the type\'s card and of its empty template, escaped; a blank one and an unknown type show nothing',
+    substr_count($desc, 'data-ce-description>') === 2
+    && substr_count($desc, '</header><div class="ce-block__body"><small class="ce-field__hint" data-ce-description>Führt zur &lt;Bestellung&gt; &amp; zurück.</small>') === 2
+    && !str_contains($desc, 'Kein Typ.'));
+check('… and under the add bar, hidden while another type is chosen (the first type is the choice at rest)',
+    substr_count($desc, 'data-ce-add-hint=') === 1 && str_contains($desc, 'data-ce-add-hint="button" hidden>Führt zur &lt;Bestellung&gt;')
+    && str_contains($described(['descriptions' => ['heading' => 'Ein Titel.']]), 'data-ce-add-hint="heading">Ein Titel.</small>'));
 $fixed = (new StubRenderer())->partial('partials/blockEditor', [
     'schemas' => $mailSchemas,
     'rows'    => [['slot' => ['key' => 'top', 'label' => 'Kopfzeile'], 'block' => ['type' => 'heading', 'key' => 'top', 'text' => 'Hallo']]],

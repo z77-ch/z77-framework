@@ -262,6 +262,7 @@ use Z77\Shared\Mail\SenderIdentities;
 use Z77\Shared\Mail\SenderIdentity;
 use Z77\Shared\Mail\MailTransport;
 use Z77\Module\Newsletter\Block\MailBlock;
+use Z77\Module\Newsletter\Block\DescribesBlock;
 use Z77\Module\Newsletter\Block\MailBlocks;
 use Z77\Module\Newsletter\Block\MailImage;
 use Z77\Module\Newsletter\Block\MailRenderContext;
@@ -375,6 +376,26 @@ final class HarnessDeliveryBlock extends AbstractMailBlock
 {
     public function type(): string { return 'delivery'; }
     public function label(): string { return 'Lieferung'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string { return ''; }
+}
+
+/** A project block on the contract itself (no base class), as contract v1 allows — and one that says what it does. */
+class HarnessDirectBlock implements MailBlock
+{
+    public function type(): string { return 'direct'; }
+    public function label(): string { return 'Direkt'; }
+    public function schema(): array { return []; }
+    public function render(array $data, MailRenderContext $context): string { return ''; }
+    public function renderText(array $data, MailRenderContext $context): ?string { return null; }
+    public function problems(array $data, \Z77\Module\Newsletter\NewsletterView $newsletter): array { return []; }
+}
+
+final class HarnessDescribedBlock extends AbstractMailBlock implements DescribesBlock
+{
+    public function type(): string { return 'described'; }
+    public function label(): string { return 'Lieferdaten'; }
+    public function description(): string { return ' Zeigt die nächste <Lieferung>. '; }
     public function schema(): array { return []; }
     public function render(array $data, MailRenderContext $context): string { return ''; }
 }
@@ -881,6 +902,15 @@ check('R5 a project source in its extension file joins the built-in one, in modu
     json_encode($sources->keys()));
 check('R6 a project block in its extension file is registered by its type(), after the built-in ones', MailBlocks::fromModules($modules)->types() === ['heading', 'text', 'image', 'image-text', 'columns', 'button', 'divider', 'delivery']
     && MailBlocks::fromModules($modules)->get('delivery') instanceof HarnessDeliveryBlock);
+$described = new MailBlocks([HarnessDirectBlock::class, HarnessDeliveryBlock::class, HarnessDescribedBlock::class]);
+$builtinTexts = [];
+foreach (MailBlocks::fromModules($modules)->types() as $type) {
+    $builtinTexts[$type] = MailBlocks::fromModules($modules)->description($type);
+}
+check('R6a description(): the sentence of a block with `DescribesBlock`, trimmed; \'\' for a block without it, one that implements the contract directly included; of the built-in ones only «Spalten» has one; an unknown type throws',
+    $described->description('direct') === '' && $described->description('delivery') === '' && $described->description('described') === 'Zeigt die nächste <Lieferung>.'
+    && array_keys(array_filter($builtinTexts)) === ['columns'] && caught(fn() => $described->description('nope'), \OutOfBoundsException::class) !== null,
+    json_encode($builtinTexts, JSON_UNESCAPED_UNICODE));
 $links = NewsletterLinks::fromModules($modules);
 check('R7 a link in a project module\'s config: path, label, url() with the token in place of {token}',
     $links->names() === ['order'] && $links->path('order') === '/bestellung/{token}' && $links->label('order') === 'Bestellseite'
@@ -3638,6 +3668,11 @@ check('Y3a two new windows never collide: each render has its own key — the fo
     && str_contains($twoAHtml, 'id="nl-form-' . $twoA['key'] . '"') && !str_contains($twoAHtml, $twoB['key'])
     && str_contains($twoAHtml, 'data-nl-tabcount="' . $twoA['key'] . '"') && str_contains($twoAHtml, 'id="nl-' . $twoA['key'] . '-source"'),
     json_encode([$twoA['key'], $twoB['key']]));
+check('Y3f the editor shows a block\'s one sentence (`DescribesBlock`): «Spalten» in its empty card and, not chosen yet, hidden under «+ Block hinzufügen»; the other blocks show none',
+    ($twoA['descriptions'] ?? null) === ['columns' => 'Zwei Spalten nebeneinander, je mit Bild, Überschrift und Text.']
+    && substr_count($twoAHtml, 'data-ce-description>') === 1 && preg_match('~<template data-ce-tpl="columns">.{0,900}?data-ce-description>Zwei Spalten nebeneinander~s', $twoAHtml) === 1
+    && substr_count($twoAHtml, 'data-ce-add-hint=') === 1 && str_contains($twoAHtml, 'data-ce-add-hint="columns" hidden>Zwei Spalten nebeneinander'),
+    json_encode($twoA['descriptions'] ?? null, JSON_UNESCAPED_UNICODE));
 // A refused first «Speichern» writes nothing — the content (an unknown block, no title) as the recipients (a parameter the source refuses, an unknown Art).
 $refusedRuns = [
     'content'    => $addSave($blankCtx, ['blocks' => json_encode([['type' => 'gibts-nicht']]), 'title' => '']),
@@ -4338,11 +4373,22 @@ $forgedErrors = $host->context['errors'] ?? [];
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'now', 'sender' => 'rita@muster.ch']);
 $host = $nlHost();
 $host->sendAction();
+$forgedHtml = $render('send', $host->context);
 check('Y16c a forged «Senden als» index (5 of two, an address instead of an index) is refused in the dialog («gehört nicht zu deinem User») — nothing sent, nothing stored',
     $forged instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Der gewählte Absender gehört nicht zu deinem User.', $forgedErrors, true)
     && in_array('Der gewählte Absender gehört nicht zu deinem User.', $host->context['errors'] ?? [], true)
     && $nlRow($lid)['state'] === 'draft' && $rowsOf($lid) === [] && $nlRow($lid)['sender_name'] === '',
     json_encode([$forgedErrors, $host->context['errors'] ?? null], JSON_UNESCAPED_UNICODE));
+// A refused send draws the dialog again: the posted «Senden als» stays chosen (NEWSLETTER-SENDER-002).
+$useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '', 'sender' => '1']);
+$host = $nlHost();
+$host->sendAction();
+$keptHtml = $render('send', $host->context);
+check('Y16e a refused send (no time) comes back with the POSTED identity selected, not the first; a forged index comes back with the first',
+    str_contains($keptHtml, '<option value="1" selected>Newsletter-Team') && !str_contains($keptHtml, '<option value="0" selected>')
+    && str_contains($forgedHtml, '<option value="0" selected>Rita Redaktor') && !str_contains($forgedHtml, '<option value="1" selected>')
+    && ($host->context['errors'] ?? []) === ['Datum und Zeit für die Planung fehlen.'] && $nlRow($lid)['state'] === 'draft',
+    mb_substr($keptHtml, (int) strpos($keptHtml, 'data-sender-identity') - 40, 400));
 $useRequest(['id' => (string) $lid], ['_origin' => 'window:4', 'when' => 'at', 'at' => '2020-01-01T08:00']);
 $host = $nlHost();
 $past = $host->sendAction();
@@ -4558,6 +4604,7 @@ $useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '1
 $host = $nlHost(['sending' => ['mailer' => $tMailer]]);
 $host->testAction();
 $tSent  = $host->context['sent'] ?? '';
+$tKept  = $render('test', $host->context);
 $tData  = $tSpy->sent[0]['data'] ?? '';
 $tHead  = iconv_mime_decode_headers((string) substr($tData, 0, (int) strpos($tData, "\r\n\r\n")), ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') ?: [];
 $useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '7', '_origin' => 'window:4']);
@@ -4579,6 +4626,9 @@ check('Y28a the test mail is signed like the send: the picker «Senden als» in 
     && $tForged === 'Nicht gesendet: Der gewählte Absender gehört nicht zu deinem User.'
     && $tNoId === 'Nicht gesendet: ' . SenderIdentities::MISSING && str_contains($tNoIdHtml, 'data-sender-missing') && !str_contains($tNoIdHtml, 'type="submit"'),
     json_encode([$tSent, $tHead['From'] ?? null, $tHead['Reply-To'] ?? null, $tForged, $tNoId, count($tSpy->sent)], JSON_UNESCAPED_UNICODE));
+check('Y28c after the test mail the dialog keeps the POSTED identity selected — a second test mail goes out in the same name (NEWSLETTER-SENDER-002)',
+    str_contains($tKept, 'data-nl-test-sent') && str_contains($tKept, '<option value="1" selected>Newsletter-Team') && !str_contains($tKept, '<option value="0" selected>'),
+    mb_substr($tKept, (int) strpos($tKept, 'data-sender-identity') - 40, 400));
 
 // The last test mail in the dialog (NEWSLETTER-TEST-RESULT-001).
 $lastLine = static fn(string $html): string => preg_match('~data-nl-test-last>(.*?)</p>~s', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') : '';

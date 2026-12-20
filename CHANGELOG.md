@@ -16,6 +16,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-newsletter — a mail block can say what it does.** A block class adds the optional interface
+  `Z77\Module\Newsletter\Block\DescribesBlock` with one method, `public function description(): string` — one short sentence, plain text.
+  The editor shows it under the head of the block's card and under the choice beside «+ Block hinzufügen». A project adds its text with
+  `final class MyBlock extends AbstractMailBlock implements DescribesBlock`; a block without it works and looks as before. Of the built-in
+  blocks only «Spalten» has one. The shared `partials/blockEditor` takes the sentences as `descriptions` (type ⇒ text, optional); the
+  content editor of the web pages passes none and is unchanged.
 - **kernel — an action can stand in another module's layout.** The new key `'layoutModule' => 'frontend'` in a CONTROLLER layout config
   (`src/Ui/Config/{Group}/{controller}ControllerConfig.inc.php`) gives the pages of that controller the website's skeleton, header, footer,
   stylesheets, scripts, site identity and language switch — the project's own ones where it overrides them; the page content stays the
@@ -261,6 +267,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 - **kernel — a choice never discards what was typed.** A form of a window that loads again on a change (`data-window-form="change"`)
   ignores a field that is disabled because the window holds unsaved changes.
+- **kernel/shared — «Senden als» keeps the chosen sender when a window is drawn again.** After «Testmail senden» and after a refused
+  «Senden …» of a newsletter the window came back with the first sender identity selected, so the next click went out in the wrong name.
+  It now keeps the posted one; an index that is not one of the user's still falls back to the first. Fixed in
+  `SenderIdentities::choose()` / `viewModel()`: a project page that uses both on one object needs no change.
 - **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it
   was not sent; a failure is also written to the error log, without the address. With the mail transport `file` the dialog no longer says
   «gesendet» but «nur als Datei abgelegt, nicht verschickt». The result of earlier test mails is not known and is shown as such.

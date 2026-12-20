@@ -353,6 +353,17 @@ final class NewsletterDrafts
         return $labels;
     }
 
+    /** @return array<string, string> type => the block's one sentence, only the types that have one ({@see \Z77\Module\Newsletter\Block\DescribesBlock}) */
+    public function blockDescriptions(): array
+    {
+        $descriptions = [];
+        foreach ($this->blocks->types() as $type) {
+            $descriptions[$type] = $this->blocks->description($type);
+        }
+
+        return array_filter($descriptions, static fn(string $text): bool => $text !== '');
+    }
+
     /** @return array<string, string> source key => label (the recipient tab's select) */
     public function sourceLabels(): array
     {
