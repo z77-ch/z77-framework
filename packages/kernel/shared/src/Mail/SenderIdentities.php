@@ -40,7 +40,7 @@ final class SenderIdentities
      */
     public const USER_ADMIN_URL = '/backend/system/backend-user/list';
 
-    /** The index {@see choose()} was last asked for, when it is one of this user's — what the page preselects. */
+    /** What the page preselects: the index {@see choose()} was last asked for or {@see preselect()} found, when it is one of this user's. */
     private int $chosen = self::DEFAULT_INDEX;
 
     public function __construct(private ?BackendUser $user)
@@ -102,6 +102,22 @@ final class SenderIdentities
         return $identity !== null && $identity->problems() === [] ? $identity : null;
     }
 
+    /**
+     * Preselects the identity a record remembers from an earlier step (a newsletter's test mail):
+     * found by name and address, so an order changed meanwhile does not matter. One this user does
+     * not have (any more) leaves the default. A suggestion only — the POST is judged by {@see choose()}.
+     */
+    public function preselect(string $name, string $email): void
+    {
+        foreach ($this->all() as $i => $identity) {
+            if ($email !== '' && $identity->name === $name && strcasecmp($identity->email, $email) === 0) {
+                $this->chosen = $i;
+
+                return;
+            }
+        }
+    }
+
     /** The user administration URL when this user may open it, '' otherwise. */
     public function editUrl(): string
     {
@@ -119,7 +135,7 @@ final class SenderIdentities
 
     /**
      * What `partials/senderIdentityField` renders: the labels by index, the preselected index
-     * (the one {@see choose()} was asked for in this request, else the default), the missing hint
+     * (the one {@see choose()} was asked for in this request or {@see preselect()} found, else the default), the missing hint
      * and the edit link.
      *
      * @return array{identities: array<int, string>, selected: int, missing: string, editUrl: string, field: string}

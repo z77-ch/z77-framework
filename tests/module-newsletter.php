@@ -145,7 +145,8 @@
  * dialog's picker (Y16a), no identity → no button and the POST refused (Y16b), a forged index
  * refused (Y16c), the click's identity stored with the schedule / the freeze and on every outbox
  * row (Y17, Y18a, Y24a, N3, M10), a copy carries none (Y24a, M3, M4b, M11b), the test mail signed
- * by the identity handed in, the From address the account's (G3, Y28a).
+ * by the identity handed in, the From address the account's (G3, Y28a); the test mail's identity is
+ * remembered on the draft and proposed by both dialogs (Y28d).
  *
  * Stage 4 (public pages and the token API — 2026-12-05):
  *
@@ -4789,6 +4790,32 @@ check('Y28a the test mail is signed like the send: the picker «Senden als» in 
 check('Y28c after the test mail the dialog keeps the POSTED identity selected — a second test mail goes out in the same name (NEWSLETTER-SENDER-002)',
     str_contains($tKept, 'data-nl-test-sent') && str_contains($tKept, '<option value="1" selected>Newsletter-Team') && !str_contains($tKept, '<option value="0" selected>'),
     mb_substr($tKept, (int) strpos($tKept, 'data-sender-identity') - 40, 400));
+
+// The test mail's identity is proposed by both dialogs (NEWSLETTER-SENDER-003, owner 2026-12-20).
+$proposed = static function (string $action, ?\Z77\Shared\Entities\BackendUser $user = null) use ($useRequest, $nlHost, $likeId, $em): mixed {
+    $em->refresh($em->find(Newsletter::class, $likeId));
+    $useRequest(['id' => (string) $likeId]);
+    $host = $nlHost($user === null ? [] : ['user' => $user]);
+    $host->{$action}();
+    return $host->context['senders']['selected'] ?? null;
+};
+$stampOf   = static fn(): mixed => $nlRow($likeId)['updated_at'];
+$stampSeen = $stampOf();
+$keptRow   = $nlRow($likeId);
+$bySend    = $proposed('sendAction');
+$byTest    = $proposed('testAction');
+$byOther   = $proposed('sendAction', new \Z77\Shared\Entities\BackendUser(['username' => 'andere', 'sender_identities' => [['name' => 'Andere', 'email' => 'andere@muster.ch'], ['name' => 'Zweite', 'email' => 'zweite@muster.ch']]]));
+$useRequest(['id' => (string) $likeId], ['to' => 'ich@muster.ch', 'sender' => '0', '_origin' => 'window:4']);
+$host = $nlHost(['sending' => ['mailer' => $tMailer]]);
+$host->testAction();
+$afterFirst = $proposed('sendAction');
+$sentBefore = [$nlRow($lid)['sender_name'], $nlRow($lid)['sender_email']];
+$em->getRepository(Newsletter::class)->rememberSender($lid, new SenderIdentity('Fremd', 'fremd@muster.ch'), 9);
+check('Y28d the identity of the last test mail is remembered on the draft: «Senden …» and «Testmail …» opened anew preselect it, and the first again after a test with the first; a user who does not have it gets his own first; a sent newsletter keeps what it was sent with; the draft counts as unchanged (an open window stays current)',
+    $keptRow['sender_email'] === 'team@muster.ch' && $bySend === 1 && $byTest === 1 && $byOther === 0 && $afterFirst === 0
+    && [$nlRow($lid)['sender_name'], $nlRow($lid)['sender_email']] === $sentBefore && $stampOf() === $stampSeen,
+    json_encode([$keptRow['sender_email'], $bySend, $byTest, $byOther, $afterFirst, $sentBefore, $stampSeen, $stampOf()]));
+$tSpy->sent = [];
 
 // The last test mail in the dialog (NEWSLETTER-TEST-RESULT-001).
 $lastLine = static fn(string $html): string => preg_match('~data-nl-test-last>(.*?)</p>~s', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') : '';

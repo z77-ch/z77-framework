@@ -301,6 +301,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   «Senden …» of a newsletter the window came back with the first sender identity selected, so the next click went out in the wrong name.
   It now keeps the posted one; an index that is not one of the user's still falls back to the first. Fixed in
   `SenderIdentities::choose()` / `viewModel()`: a project page that uses both on one object needs no change.
+- **module-newsletter — «Senden …» proposes the sender of the last test mail.** A draft remembers the identity its last test mail went
+  out with; «Senden …» and «Testmail …» open with it instead of the user's first one. It can be changed there; a user who does not have
+  it gets his own first. No migration (the columns exist). New: `SenderIdentities::preselect()`, `NewsletterRepository::rememberSender()`.
 - **kernel — a `#[Stateless]` page can print stored page content, such as the website's footer.** `PageEditing` asked for the
   signed-in person where no session exists, and the page answered 500.
 - **module-newsletter — a failed test mail leaves a trace.** «Testmail …» names the last test mail of the newsletter: when, to whom, or why it

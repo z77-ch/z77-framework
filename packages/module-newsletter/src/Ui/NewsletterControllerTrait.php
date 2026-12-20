@@ -139,6 +139,15 @@ trait NewsletterControllerTrait
         return SenderIdentities::ofCurrentUser();
     }
 
+    /** … with the identity of the newsletter's last test mail preselected (NEWSLETTER-SENDER-003). */
+    private function newsletterSendersFor(Newsletter $newsletter): SenderIdentities
+    {
+        $senders = $this->newsletterSenders();
+        $senders->preselect($newsletter->getSenderName(), $newsletter->getSenderEmail());
+
+        return $senders;
+    }
+
     /** The test mail's address, prefilled: the user's own sender address, '' without one. */
     protected function newsletterTestAddress(): string
     {
@@ -667,7 +676,7 @@ trait NewsletterControllerTrait
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
         $mails   = $this->newsletterMails();
-        $senders = $this->newsletterSenders();
+        $senders = $this->newsletterSendersFor($newsletter);
         $pv      = self::newsletterRecipientKey($request->isPost() ? ($request->getPostParameters()['pv'] ?? null) : $request->getGetParameter('pv'));
         $address = $this->newsletterTestAddress();
         $sent    = '';
@@ -679,6 +688,7 @@ trait NewsletterControllerTrait
             if ($sender === null) {
                 $error = 'Nicht gesendet: ' . self::newsletterSenderRefusal($senders);
             } else {
+                $this->newsletterRepository()->rememberSender((int) $newsletter->getId(), $sender, $senders->userId());
                 try {
                     $mails->sendTest($newsletter, $address, $pv, $this->newsletterNow(), $sender);
                     $sent = ($mails->writesToDisk() ? 'Testmail an ' . $address . ' nur als Datei abgelegt, nicht verschickt' : 'Testmail gesendet an ' . $address)
@@ -730,7 +740,7 @@ trait NewsletterControllerTrait
      * freezes and sends; a date in the future plans.
      *
      * «Senden als» (NEWSLETTER-SENDER-001, owner 2026-12-07 — the debtor documents' picker): the
-     * current user's identities, the first preselected; the POSTED index is resolved again with
+     * current user's identities, the one of the last test mail or the first preselected; the POSTED index is resolved again with
      * `SenderIdentities::choose()` and stored with the send; a user without one gets no button and
      * his POST is refused. The From address stays the account's.
      *
@@ -749,7 +759,7 @@ trait NewsletterControllerTrait
             return $this->newsletterRefuse('Newsletter nicht gefunden');
         }
         $sending = $this->newsletterSending();
-        $senders = $this->newsletterSenders();
+        $senders = $this->newsletterSendersFor($newsletter);
         $errors  = [];
         $propose = fn(): string => $this->newsletterNow()->modify(self::SEND_PROPOSAL)->format('Y-m-d\TH:i');
         $at      = $propose();

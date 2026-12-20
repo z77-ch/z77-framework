@@ -20,7 +20,8 @@ use Z77\Shared\Attributes\Entity;
  *     a block receives its fields without `type` / `key`) — frozen from `scheduled` on;
  *   - the SENDER identity as a snapshot, the outbox's shape: the backend user, display name and
  *     address («Senden als»), written by the send with its transition (the identity chosen in the
- *     send dialog, NEWSLETTER-SENDER-001) — empty on a new draft and a copy; all empty = the
+ *     send dialog, NEWSLETTER-SENDER-001) — on a draft the one of the last test mail, which the
+ *     dialogs propose (NEWSLETTER-SENDER-003); empty on a new draft and a copy; all empty = the
  *     account's own name;
  *   - the RECIPIENTS' origin: the source key and its parameters (JSON);
  *   - the ART the operator chose, `basis` (`opt_in` | `service`; `customer` in a row written before

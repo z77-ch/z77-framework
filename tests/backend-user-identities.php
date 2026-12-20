@@ -163,6 +163,14 @@ check('D8 a page the POST draws again keeps the posted identity: the view model 
 check('D9 … an index that is not one of this user\'s (outside, negative, junk, an array), an absent one and a fresh page → the default',
     array_unique(array_map(static fn(mixed $p): int => $redrawn($p)['selected'], ['2', '-1', 'x', ['1'], null, ''])) === [0] && (new SenderIdentities($back))->viewModel()['selected'] === 0
     && $redrawn('1', $legacy)['selected'] === 0);
+$proposed = static function (string $name, string $email) use ($back): int {
+    $of = new SenderIdentities($back);
+    $of->preselect($name, $email);
+    return $of->viewModel()['selected'];
+};
+$second = (new SenderIdentities($back))->all()[1];
+check('D11 preselect(): the remembered identity is found by name and address (any case); one the user does not have, half a match or nothing → the default; the POST stays the judge',
+    $proposed($second->name, strtoupper($second->email)) === 1 && $proposed('Fremd', 'fremd@muster.ch') === 0 && $proposed('Fremd', $second->email) === 0 && $proposed('', '') === 0);
 $lastRefused = new SenderIdentities($back);
 $lastRefused->choose('1');
 check('D10 … the LAST question counts: a refused index after a good one → the default; the refusal itself stays (null)', $lastRefused->choose('7') === null && $lastRefused->viewModel()['selected'] === 0);

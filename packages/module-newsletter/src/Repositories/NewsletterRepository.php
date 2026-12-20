@@ -270,6 +270,20 @@ class NewsletterRepository extends DoctrineRepository
         );
     }
 
+    /**
+     * «Senden als» of a test mail, remembered on the draft: the next dialog proposes it
+     * (NEWSLETTER-SENDER-003). No transition and no edit — `updated_at` stays, so an open window is
+     * not outdated by it; a newsletter that is no draft any more keeps what it was sent with.
+     */
+    public function rememberSender(int $id, SenderIdentity $sender, ?int $senderUserId): void
+    {
+        [$set, $params] = self::withSender('', [], $sender, $senderUserId);
+        $this->connection()->executeStatement(
+            'UPDATE ' . self::TABLE . ' SET ' . ltrim($set, ', ') . ' WHERE id = ? AND state = ? AND send_started_at IS NULL',
+            [...$params, $id, NewsletterView::STATE_DRAFT]
+        );
+    }
+
     // ── transitions ──────────────────────────────────────────────────────
 
     /**

@@ -92,7 +92,7 @@
 
 <section data-help-field="sender">
 <h3>Senden als</h3>
-<p>In wessen Namen der Newsletter geht — eine deiner Absender-Angaben (System › Benutzer, dein User › «Absender für E-Mails»); vorgewählt ist die erste. Die Empfänger sehen den Anzeigenamen als Absender, ihre Antwort geht an die gewählte Adresse. Die Absender-Adresse selbst bleibt die des eingerichteten Mail-Kontos, damit die Mails nicht als Spam gelten. Die Testmail trägt denselben Absender.</p>
+<p>In wessen Namen der Newsletter geht — eine deiner Absender-Angaben (System › Benutzer, dein User › «Absender für E-Mails»); vorgewählt ist die der letzten Testmail, sonst die erste. Die Empfänger sehen den Anzeigenamen als Absender, ihre Antwort geht an die gewählte Adresse. Die Absender-Adresse selbst bleibt die des eingerichteten Mail-Kontos, damit die Mails nicht als Spam gelten. Die Testmail trägt denselben Absender.</p>
 <p>Hast du keine Absender-Angabe, steht «Erfasse zuerst eine E-Mail an deinem User.» und es gibt keinen Knopf — weder für den Newsletter noch für die Testmail. Gewählt wird beim Senden: ein kopierter Newsletter übernimmt den Absender nicht, ihn signiert, wer ihn sendet. Geplant gilt der beim Planen gewählte Absender; «Erneut senden» und «Versand fortsetzen» behalten den des Versands.</p>
 </section>
 
