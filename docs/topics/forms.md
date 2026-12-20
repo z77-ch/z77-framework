@@ -312,7 +312,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 
 ## pending
 
-- **Formular-Protokoll as a standard list (2026-12-20) — owed:** the run of `form-geo-guard` (13, 13b), and the owner's look (Service › Protokolle › Formular-Protokoll: search, sort, pages, «Formular», «Land sperren» as before).
+- **Formular-Protokoll as a standard list (2026-12-20) — owner's look owed** (`form-geo-guard` 65/0, green on the merged tree 2026-12-20) (Service › Protokolle › Formular-Protokoll: search, sort, pages, «Formular», «Land sperren» as before).
 - **FORMS-CONSENT-LINK-001** (reported from a client project 2026-12-04, owner's go open) — the contact form's consent checkbox carries no link to the privacy page; a project has to override the template. Wanted: the consent label links the privacy page (configurable target, none when the installation has none).
 - Visual pass by the owner over the first client project's contact page (panels, spacing, blur hints,
   confirmation) — the markup was rewritten onto `$fields`/data-attributes.

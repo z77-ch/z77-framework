@@ -363,7 +363,7 @@ check('S11 the receipt window: «Aufteilen …» (ghost) and «Löschen …» (d
     && !preg_match('/<script\b/i', implode('', array_map('file_get_contents', $backendTemplates))));
 check('S12 the list: a fetch region; the state icon opens the window from that region; the cells label their magnifiers; «vollständig» / «Konten fehlen»; the totals per VAT code and the row «fehlt»',
     str_contains($tpl('ReceiptJournalController/listAction'), 'data-fetch-region="<?= e($region) ?>"') && str_contains($tpl('ReceiptJournalController/listAction'), 'data-origin="region:<?= e($region) ?>"')
-    && substr_count($tpl('ReceiptJournalController/listAction'), "for=\"<?= e(\$definition->inputId('f_") === 4
+    && substr_count($tpl('ReceiptJournalController/listAction'), "for=\"<?= e(\$definition->inputId('f_") === 8   // four per tab: the journal and «Verbuchte Journale» (2026-12-20)
     && str_contains($tpl('ReceiptJournalController/listAction'), '>vollständig<') && str_contains($tpl('ReceiptJournalController/listAction'), "'Konten fehlen'")
     && str_contains($tpl('ReceiptJournalController/listAction'), 'data-journal-totals') && str_contains($tpl('ReceiptJournalController/listAction'), 'data-journal-missing'));
 check('S13 the action cell: «Journal verbuchen …» green (confirm), opening the posting window, disabled with its reason while empty; the toolbar two tabs; the confirmation is the shared window (partials/postConfirm, E16) with the cut-off as its filter and the {id}:{version} pairs',

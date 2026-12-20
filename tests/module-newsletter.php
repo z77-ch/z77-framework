@@ -4793,7 +4793,7 @@ check('Y28c after the test mail the dialog keeps the POSTED identity selected â€
 
 // The test mail's identity is proposed by both dialogs (NEWSLETTER-SENDER-003, owner 2026-12-20).
 $proposed = static function (string $action, ?\Z77\Shared\Entities\BackendUser $user = null) use ($useRequest, $nlHost, $likeId, $em): mixed {
-    $em->refresh($em->find(Newsletter::class, $likeId));
+    $em->getRepository(Newsletter::class)->fresh($likeId);
     $useRequest(['id' => (string) $likeId]);
     $host = $nlHost($user === null ? [] : ['user' => $user]);
     $host->{$action}();

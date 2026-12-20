@@ -2277,9 +2277,9 @@ $tForm = fn(Account $a, array $locks, ?string $storedType = null) => $renderer->
     'typeLabels' => ['asset' => 'Aktiven', 'liability' => 'Fremdkapital', 'equity' => 'Eigenkapital', 'expense' => 'Aufwand', 'revenue' => 'Ertrag'], 'groups' => [], 'locks' => $locks, 'storedType' => $storedType ?? $a->getType(), 'actionBase' => '/backend/finance/account']);
 $locked = $tForm($tAcc('1095'), $service->postingLocks($tAcc('1095')));
 $free   = $tForm($tAcc('1097'), $service->postingLocks($tAcc('1097')));
-check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein — Gruppe» not offered; a free account keeps both; no script', str_contains($locked, '<select id="account-type" name="type" required disabled')
+check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein — Gruppe» not offered; a free account keeps both; no script (the tree picker of «Gruppe» brings its data island)', str_contains($locked, '<select id="account-type" name="type" required disabled')
     && str_contains($locked, '<select id="account-postable" name="postable" disabled') && !str_contains($locked, 'Nein — Gruppe') && str_contains($locked, 'neues Konto anlegen') && str_contains($locked, 'es kann keine Gruppe werden')
-    && str_contains($free, '<select id="account-type" name="type" required aria-invalid') && str_contains($free, 'Nein — Gruppe') && !str_contains($free, ' disabled') && !str_contains($locked . $free, '<script'));
+    && str_contains($free, '<select id="account-type" name="type" required aria-invalid') && str_contains($free, 'Nein — Gruppe') && !str_contains($free, ' disabled') && preg_match('~<script(?! type="application/json" data-tree-picker-data>)~', $locked . $free) === 0);
 $refusedDraft = clone $tAcc('1095');
 $refusedDraft->setType('expense');
 $afterRefusal = $tForm($refusedDraft, ['type' => true, 'postable' => true], 'asset');

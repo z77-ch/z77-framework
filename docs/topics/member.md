@@ -326,7 +326,7 @@ URL `/backend/service/member-accounts/list`. No navigation seed ships — a proj
 
 ## pending
 
-- **Member-Konten as a standard list (2026-12-20)** — run `member-accounts-list` (new) and `member-operator-invite` through the runner (owner decides); look at the list in a browser on an installation with real accounts and, where a project mounts its own lists, at those.
+- **Member-Konten as a standard list (2026-12-20)** — `member-accounts-list` 24/0 and `member-operator-invite` 35/0 green; owed: look at the list in a browser on an installation with real accounts and, where a project mounts its own lists, at those.
 - **Run the harnesses of 2026-12-12** — `member-operator-invite`, `member-idle-clock`, `member-2fa`, `state-changing-get`, `backend-access` (owner decides the run).
 
 - **Click through the profile rows (MEMBER-FORM-ACTIONS-001)** — the two dialogs (row under the title, Enter saves, the Konto save updates the values and closes), «Abmelden» on one of several devices (row gone, counts updated) and on the last one (page), «2FA entfernen» with a wrong and a right code.
