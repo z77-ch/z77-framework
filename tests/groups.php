@@ -53,7 +53,7 @@ return [
         ],
         // Member accounts (customer login).
         'member' => [
-            'member-2fa', 'member-idle-clock', 'member-language', 'member-operator-invite', 'member-shell-actions',
+            'member-2fa', 'member-accounts-list', 'member-idle-clock', 'member-language', 'member-operator-invite', 'member-shell-actions',
             'member-tenant-noun',
         ],
         // module-api, the app, devices.

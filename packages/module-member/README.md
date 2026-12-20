@@ -43,7 +43,7 @@ Developed in the [z77-ch/z77-framework](https://github.com/z77-ch/z77-framework)
 | `/member/main/register`, `/confirm`, `/resend` | Registration, e-mail confirmation, request the confirmation link again. |
 | `/member/main/login` (+ waiting page, redeem, TOTP step), `/logout` | Sign-in by link, 2FA code. |
 | `/member/main/profile` | The signed-in member's profile (role `customer`). |
-| Backend «Member-Konten» — `/backend/service/member-accounts/list` | ADMIN. The waiting registrations first; «Freischalten», «Ablehnen» (deletes, no mail), «2FA-Reset». Fragment `Ui\AccountsControllerTrait`, host in `module-backend`; a project may mount narrowed lists. Help: «Hilfe» in the toolbar. |
+| Backend «Member-Konten» — `/backend/service/member-accounts/list` | ADMIN. The waiting registrations first; search, sort and pages; «Freischalten», «Ablehnen» (deletes, no mail), «2FA-Reset». Fragment `Ui\AccountsControllerTrait`, host in `module-backend`; a project may mount narrowed lists. Help: «Hilfe» in the toolbar. |
 
 A project adds its own member pages (`AbstractMemberController`) and decides the menu.
 

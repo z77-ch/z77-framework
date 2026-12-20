@@ -1,6 +1,6 @@
 # member
 
-2026-12-15
+2026-12-20
 
 ## entry
 
@@ -61,6 +61,7 @@ SOURCE=/packages/module-member/src/Ui/Form/LoginFormDefinition.php
 SOURCE=/packages/module-member/src/Ui/Form/ResendFormDefinition.php
 SOURCE=/packages/module-member/src/Ui/AccountsControllerTrait.php
 SOURCE=/packages/module-member/src/Ui/AccountsLayout.php
+SOURCE=/packages/module-member/src/Ui/MemberAccountListing.php
 SOURCE=/packages/module-member/bin/member-cleanup.php
 SOURCE=/packages/module-member/res/view/templates/Main/LoginController/indexAction.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Main/LoginController/wartenAction.tpl.php
@@ -86,6 +87,7 @@ SOURCE=/packages/module-member/res/view/templates/emails/totp-changed.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Main/RegisterController/indexAction.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Main/RegisterController/dankeAction.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Backend/AccountsController/listAction.tpl.php
+SOURCE=/packages/module-member/res/view/templates/Backend/AccountsController/actions.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Backend/AccountsController/confirmActivate.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Backend/AccountsController/confirmReject.tpl.php
 SOURCE=/packages/module-member/res/view/templates/Backend/AccountsController/confirmTotpReset.tpl.php
@@ -115,6 +117,7 @@ SOURCE=/packages/module-backend/src/Ui/Controllers/Service/MemberAccountsControl
 SOURCE=/packages/module-backend/src/Ui/Config/Service/memberAccountsControllerConfig.inc.php
 SOURCE=/packages/module-backend/res/view/templates/Service/MemberAccountsController/list.hc2.tpl.php
 SOURCE=/tests/member-operator-invite.php
+SOURCE=/tests/member-accounts-list.php
 SOURCE=/tests/member-tenant-noun.php
 SOURCE=/tests/member-shell-actions.php
 SOURCE=/tests/member-idle-clock.php
@@ -166,15 +169,36 @@ Logic and templates in this module (`AccountsControllerTrait`, `AccountsLayout`,
 mounted by module-backend's `Service/MemberAccountsController` (module role ADMIN, no own role);
 URL `/backend/service/member-accounts/list`. No navigation seed ships — a project adds the entry.
 
-- **List** — one section titled `memberListTitle()` («Member-Konten») with a count; no tabs, no
-  action cell (accounts arrive from the public form). Toolbar slot hc2 (module-backend
-  `list.hc2`): «Keine Freischaltung offen» / «n Konten warten auf Freischaltung». Sorted
-  `confirmed` → `registered` → `active`, then by creation. A row: e-mail, name · company,
-  «registriert <date> · bestätigt <date> · Mandant <labels of the project's memberships>», on a
-  waiting row the sentence «Freischaltung erzeugt einen neuen Mandanten» (no membership; with
-  «— über «origin»») or «Freischaltung hängt an «X» an» (a pending membership, plus the
-  project's note), the state badge («bestätigt — wartet» / «registriert» / «aktiv»), an optional
-  mount note (`memberRowNotes()`).
+- **List** (a standard list since 2026-12-20, [`listing.md`](listing.md); `MemberAccountListing`) — titled
+  `memberListTitle()` («Member-Konten») with a count; no tabs, no action cell (accounts arrive from the
+  public form). Toolbar slot hc2 (module-backend `list.hc2`): «Keine Freischaltung offen» / «n Konten
+  warten auf Freischaltung», over ALL accounts. At rest the operator's queue, the sort of «Status»:
+  `confirmed` → `registered` → `active`, inside a state the oldest first. 50 per page.
+  Columns, each with search and sort: E-Mail (fixed) · Name · Firma · Registriert · Bestätigt · Mandant
+  (labels of the project's memberships) · Freischaltung (a waiting row only: «erzeugt einen neuen
+  Mandanten», with «— über «origin»»; or «hängt an «X» an» with the project's note) · Status
+  («bestätigt — wartet» / «registriert» / «aktiv») · Hinweis (`memberRowNotes()`, only where the mount
+  has a note). «Freischaltung» has no drop priority: which of the two activations it is must be readable.
+- **Which columns stand by default** — E-Mail · Name · Firma · Freischaltung · Status (and Hinweis): who
+  approves an account must see who it is, at 1280px too. Registriert, Bestätigt and Mandant are OFF BY
+  DEFAULT (`offByDefault`), ticked in «Spalten (5 von 8)». By width (`--drop`, 40rem / 28rem) Firma and
+  Hinweis leave first, then Name. Not `--drop-wide`: its second stage (64rem) already fires at 1280px
+  (css-backend.md LIST-DROP-WIDE-001), so two stages cannot drop the three extra columns early AND
+  Firma / Name late. A mount that hands over `accounts` only has no «Spalten»: it shows all eight, the
+  three leaving below 84rem.
+- **Row action** (table rule 5c) — a waiting row the ⋮ («Freischalten …», «Ablehnen …»), a registered one
+  the icon «Ablehnen», an active one with 2FA the icon «2FA-Reset», else an empty cell. The ⋮ is answered
+  by the LIST action (`list?menu=<id>`, fetch mode), not by an `actions` action: a mount may name the role
+  of each action in its module config, and an action it never heard of would fall back to a role its
+  operators do not have.
+- **No filter «Aktive ▾»** (table rule 6 does not fit): an account has no on/off; a list resting on «aktiv»
+  would hide the waiting registrations. «Status» is searched instead («wartet»).
+- **What a request reads** — `accounts.json` once, every account hydrated; search, sort and paging in PHP.
+  Measured 2026-12-20 (PHP's built-in server, Windows): page 2 / a search with 1000 accounts 21 ms, 3000
+  accounts (1.4 MB) 50–60 ms, 5000 accounts 60–75 ms. The project's `membershipHook` is asked per
+  account: for the shown rows only when the list reloads alone, for EVERY account when the page is opened
+  and when «Mandant» / «Freischaltung» is searched or sorted (3000 accounts about 320 ms with a hook that
+  writes one file line per call) — a slow hook is what will be felt first.
 - **«Freischalten»** (confirmed rows only) → confirm «Konto freischalten» → `activate`:
   `RegistrationFlow::activate()` — `confirmed → active`, role `customer`, the project's
   `activationHook` inside the transition (a throw: the account stays «bestätigt», error flash),
@@ -238,6 +262,8 @@ URL `/backend/service/member-accounts/list`. No navigation seed ships — a proj
 - When a project activates a JOIN (an existing account may now work for a reference) → MUST activate its own row (the module keeps no membership) and MAY call `InvitationFlow::sendJoinActivated($account, $ref, $loginUrl)` for the mail; the module keeps the template because a mail is its craft. Rejection sends no automatic mail.
 - When a project deletes a project reference (e.g. its tenant purge) → MUST delete the memberships with it (they are its own rows); an account whose LAST membership went is the project's to delete through `MemberAccounts::delete()`. MUST NOT expect the module's cleanup job to touch memberships — it does not know them.
 - When a project mounts a NARROWED backend list via `AccountsControllerTrait` → MUST override `memberListRows()` (the set this mount shows — e.g. one list per way in), `memberListTitle()`, `memberListEmpty()` and `memberListBase()` (every row button and the reload after a deed are built from it — a wrong base reloads the FIRST mount's list); MAY add `memberRowNotes()` (one escaped sentence per row). The memberships column comes from the project's `membershipHook` (ADR-038) — the module keeps no grants.
+- When `AccountsControllerTrait::listAction()` or its template changes → MUST keep the promise to mounts written before 2026-12-20 (harness `member-accounts-list` C–E): `memberListRows()` returns any array of `MemberAccount`, the standard list works over it without anything from the mount; `accounts` (ALL accounts in the queue's order), `memberships`, `rowNotes`, `actionBase`, `listTitle`, `listEmpty` stay in the template context of the page, so a project's own copy of the old template never loses accounts behind a page it does not know; a mount with its own `listAction()` that hands over `accounts` only gets them all on one page, without search and sort; a new row action gets no new route a mount would have to allow.
+- When a project wants to say something of its own per account in the list → MUST use `memberRowNotes()` (column «Hinweis», searched and sorted); there is no hook for a whole column — that needs the project's own copy of `Backend/AccountsController/listAction.tpl.php`, which gets every account and has no search, sort or pages unless it renders `rows` / `definition` / `state` / `paging` as the module's template does.
 
 - When a member wants her account gone → MUST be HER handgrip, MUST NOT be a mail to the operator (2026-09-14, Art. 32 revDSG): profile → Konto → «Konto löschen», a dialog with the address typed again and a checkbox (no password exists), `ProfileController::loeschenAction` → `AccountDeletion::delete()`. The PROJECT is asked FIRST through `memberConfig` `accountDeletionHook` (`__invoke(MemberAccount): ?string`, throw = refuse, nothing deleted; optional `notice()` = the sentences the dialog shows); then devices, the account (with its 2FA secret), the dead tokens and pending logins go, the session ends, and the login page says it once (`?konto=geloescht`). Nobody is mailed by the module — what a deletion means at the project's tenants (an owner leaving a tenant behind) and whom the project tells is the project's.
 - When something happens TO an account → it is a line in the account log: `MemberLog::write(event, memberId, ctx)` → `logs/member-YYYY-MM.jsonl`, `RETENTION_DAYS` (365) kept by `MemberCleanupJob`. The module writes `login`, `logout`, `logout.all`, `profile.update` (field names, never values), `totp.on`/`totp.off`, `device.remove`, `account.delete`; a project adds its own (memberships, tenant changes) through the same method. MUST NOT put an address or a name into a line — the member id is the key while the account lives, and after it is gone the line still says «this id was deleted that day» about nobody in particular. `actor` says who acted when it was not the person (`operator`, `owner:<id>`, `system` — set per request with `MemberLog::actor()`). The retention and the content are promised in the installation's privacy text; widen the record only with that text. Six events (`login`, `logout`, `logout.all`, `totp.on`, `totp.off`, `device.remove`) are forwarded from here to the sign-in log of all doors ([`access-log.md`](access-log.md)); this file answers what happened to ONE account, that one who signs in here. Resuming through a remembered device is a `login` with detail `remembered` (`MemberAuth::resume()`, since 2026-12-15).
@@ -300,6 +326,7 @@ URL `/backend/service/member-accounts/list`. No navigation seed ships — a proj
 
 ## pending
 
+- **Member-Konten as a standard list (2026-12-20)** — run `member-accounts-list` (new) and `member-operator-invite` through the runner (owner decides); look at the list in a browser on an installation with real accounts and, where a project mounts its own lists, at those.
 - **Run the harnesses of 2026-12-12** — `member-operator-invite`, `member-idle-clock`, `member-2fa`, `state-changing-get`, `backend-access` (owner decides the run).
 
 - **Click through the profile rows (MEMBER-FORM-ACTIONS-001)** — the two dialogs (row under the title, Enter saves, the Konto save updates the values and closes), «Abmelden» on one of several devices (row gone, counts updated) and on the last one (page), «2FA entfernen» with a wrong and a right code.

@@ -11,7 +11,9 @@ use Z77\Core\DI,
     Z77\Persistence\Resolver\DataSourceResolver,
     Z77\Persistence\Resolver\UnifiedEntityManager,
     Z77\Shared\Attributes\Fetch,
-    Z77\Shared\Attributes\HttpMethod
+    Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\ListDefinition
 ;
 
 /**
@@ -108,7 +110,8 @@ trait AccountsControllerTrait
      * project's knowledge than without it: a client project marks the registrations that
      * brought a drawing along, so the operator activates knowing there is a
      * package hanging on that account (B5 stage D4). The template renders the
-     * note as an intent badge and escapes it; nothing here interprets it.
+     * note as an intent badge in the column «Hinweis» (there as soon as one
+     * account has a note) and escapes it; nothing here interprets it.
      *
      * @param  list<MemberAccount> $rows
      * @return array<string,string>
@@ -118,27 +121,77 @@ trait AccountsControllerTrait
         return [];
     }
 
-    protected function listAction(): HtmlResponse
+    /**
+     * The accounts of this mount as a standard list ({@see MemberAccountListing}, listing.md):
+     * search, sort and paging over what {@see memberListRows()} returns. A mount needs nothing for
+     * it — the hooks above are unchanged since before 2026-12-20, and so is what a project's OWN
+     * copy of the template gets: `accounts` (every account, in the queue's order), `memberships`
+     * and `rowNotes` for all of them. The page of the standard list is `rows`.
+     *
+     * `?menu=<id>` in fetch mode answers the ⋮ of one row. ⚠️ Deliberately this action and not an
+     * `actions` action of its own: a mount may name the role of each action in its module config,
+     * and one it has never heard of would fall back to a role its operators do not have — they
+     * would see the waiting account and could no longer activate it.
+     */
+    protected function listAction(): HtmlResponse|FetchResponse
     {
-        // Waiting decisions first: confirmed accounts are the operator's queue.
-        $order = ['confirmed' => 0, 'registered' => 1, 'active' => 2];
-        $rows  = $this->memberListRows();
-        usort($rows, static fn($a, $b) =>
-            [$order[$a->getState()] ?? 9, $a->getCreatedAt()] <=> [$order[$b->getState()] ?? 9, $b->getCreatedAt()]);
+        $request = DI::getRequest();
+        $isFetch = ListDefinition::isFetch($request);
+        $menuId  = $request->getGetParameter('menu');
+        if ($isFetch && is_string($menuId) && $menuId !== '') {
+            return $this->memberRowMenu($menuId);
+        }
 
-        // The list's help closes its toolbar (HELP-003), beside the «warten auf Freischaltung» status.
-        $this->help->attach('Backend/AccountsController/list.help', self::MEMBER_NS, [], 'Hilfe: Member-Konten', toolbar: true);
+        // Waiting decisions first: confirmed accounts are the operator's queue.
+        $accounts   = MemberAccountListing::queue($this->memberListRows());
+        $notes      = array_filter(array_map(strval(...), $this->memberRowNotes($accounts)), static fn(string $note): bool => $note !== '');
+        $choice     = $this->memberChoice();
+        $definition = ColumnChoice::apply(MemberAccountListing::definition($notes !== []));
+        $state      = $definition->readRequest($request);
+        $found      = MemberAccountListing::apply($accounts, $state, $choice->memberships(...), $notes);
+        $paging     = $state->paging(count($found));
+        $rows       = array_slice($found, $paging->offset(), $paging->pageSize);
+
+        // The list's help closes its toolbar (HELP-003), beside the «warten auf Freischaltung» status —
+        // for the page, not for a load of the list alone.
+        if (!$isFetch) {
+            $this->help->attach('Backend/AccountsController/list.help', self::MEMBER_NS, [], 'Hilfe: Member-Konten', toolbar: true);
+        }
+
         return $this->html([
-            'accounts'     => $rows,
-            'memberships'  => $this->memberMemberships($rows),
+            'accounts'     => $accounts,
+            // A load of the list alone asks the project for the shown rows only; the page asks for
+            // all, as it always did — a project's own template may show every account.
+            'memberships'  => $this->memberMemberships($isFetch ? $rows : $accounts, $choice),
             // ⚠️ Deliberately NOT named `title`/`path`: TemplateRenderer does
             // extract(..., EXTR_SKIP), and a context key that collides with an
             // existing variable is dropped WITHOUT a word.
-            'rowNotes'     => $this->memberRowNotes($rows),
+            'rowNotes'     => $notes,
             'actionBase'   => $this->memberListBase(),
             'listTitle'    => $this->memberListTitle(),
             'listEmpty'    => $this->memberListEmpty(),
+            'rows'         => $rows,
+            'definition'   => $definition,
+            'state'        => $state,
+            'paging'       => $paging,
+            // The address this mount was opened with, not memberListBase(): a mount that never
+            // overrode the base would sort its way into the FIRST mount's list.
+            'listUrl'      => $request->getPathWithoutLanguage(),
         ]);
+    }
+
+    /** The ⋮ of one row (core.js «context menu», MENU-001): what the account's state allows. */
+    private function memberRowMenu(string $id): HtmlResponse|FetchResponse
+    {
+        $account = $this->memberAccounts()->findById($id);
+        if ($account === null) {
+            return $this->fetchError('Konto nicht gefunden');
+        }
+
+        $response = $this->html(['account' => $account, 'actionBase' => $this->memberListBase()]);
+        $this->layoutManager->addPartials('actions', 'Backend/AccountsController', self::MEMBER_NS);
+
+        return $response;
     }
 
     /**
@@ -152,10 +205,9 @@ trait AccountsControllerTrait
      * @param  list<MemberAccount> $rows
      * @return array<string, list<array{ref:string,label:string,usable:bool,note:string}>>
      */
-    private function memberMemberships(array $rows): array
+    private function memberMemberships(array $rows, TenantChoice $choice): array
     {
-        $choice = $this->memberChoice();
-        $map    = [];
+        $map = [];
         foreach ($rows as $account) {
             $map[(string)$account->getId()] = $choice->memberships($account);
         }
