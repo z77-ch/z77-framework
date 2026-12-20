@@ -2057,10 +2057,12 @@ _Z77.core.windows = (function () {
             e.preventDefault();
             _sendForm(form, sub);
         });
-        // ="change": a choice submits at once; a typed field waits until it loses the focus.
+        // ="change": a choice submits at once; a typed field waits until it loses the focus. A disabled
+        // field is no choice: one that waits for unsaved changes (`data-dirty-locks`) and is written by
+        // an answer (`set-value` of a selection window) must not load the window over them.
         document.addEventListener('change', function (e) {
             var el = e.target, form = el && el.form;
-            if (!form || form.getAttribute('data-window-form') !== 'change' || !of(form)) return;
+            if (!form || el.disabled || form.getAttribute('data-window-form') !== 'change' || !of(form)) return;
             if (_typed(el) && document.activeElement === el) { el._z77WindowFormDue = true; return; }
             el._z77WindowFormDue = false;
             _submitForm(form);

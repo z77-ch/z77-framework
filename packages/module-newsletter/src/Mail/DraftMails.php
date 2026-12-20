@@ -61,6 +61,9 @@ final class DraftMails
     /** The list problem of an empty list — blocking for the send; the window's live list says it quietly (F-22). */
     public const EMPTY_LIST = 'Die Empfängerliste ist leer.';
 
+    /** The chosen recipient of the preview or the test mail left the list — another person is never taken instead. */
+    public const RECIPIENT_GONE = 'Der gewählte Empfänger steht nicht mehr in der Liste — bitte unter «Mail anzeigen für» einen anderen wählen.';
+
     private LiveList $liveList;
 
     public function __construct(
@@ -164,14 +167,14 @@ final class DraftMails
     }
 
     /**
-     * The transient preview recipient (ADR-062 addendum 8): candidate $index of the live list, or the
-     * first included one; null = the list is empty.
+     * The transient preview recipient (ADR-062 addendum 8): the candidate $key names
+     * ({@see LiveList::keyOf()}), or the first included one; null = the list is empty.
      *
-     * @throws \OutOfRangeException $index is not in the list
+     * @throws \OutOfRangeException $key is not in the list
      */
-    public function previewRecipient(Newsletter $newsletter, ?int $index = null): ?RecipientView
+    public function previewRecipient(Newsletter $newsletter, ?string $key = null): ?RecipientView
     {
-        $candidate = $this->candidate($this->candidates($newsletter), $index);
+        $candidate = $this->candidate($this->candidates($newsletter), $key);
 
         return $candidate === null ? null : self::transient($newsletter, $candidate);
     }
@@ -208,17 +211,17 @@ final class DraftMails
     /**
      * Sends a test mail AT ONCE and returns its test row.
      *
-     * @param int|null            $index  the live-list candidate it renders for (null = the first included one)
+     * @param string|null         $key    the live-list candidate it renders for ({@see LiveList::keyOf()}, null = the first included one)
      * @param SenderIdentity|null $sender «Senden als» of the current user (`SenderIdentities::choose()` —
      *                                    the dialog refuses without one); null = the account's own name
      * @throws \InvalidArgumentException not an e-mail address; the draft is not stored yet; its stored
      *                                   subject is empty or it has no block (`ContentCheck::NO_SUBJECT` /
      *                                   `NO_CONTENT`, nothing written)
-     * @throws \OutOfRangeException      $index is not in the list
+     * @throws \OutOfRangeException      $key is not in the list ({@see RECIPIENT_GONE}) — nothing sent, nothing written
      * @throws RecipientNotSendable      the mail cannot be rendered (the reason in the message)
      * @throws \RuntimeException         mail is not configured (checked before the test row is written) / the transport failed
      */
-    public function sendTest(Newsletter $newsletter, string $address, ?int $index = null, ?\DateTimeImmutable $now = null, ?SenderIdentity $sender = null): RecipientView
+    public function sendTest(Newsletter $newsletter, string $address, ?string $key = null, ?\DateTimeImmutable $now = null, ?SenderIdentity $sender = null): RecipientView
     {
         $address = trim($address);
         if (filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
@@ -244,7 +247,7 @@ final class DraftMails
 
         $row = null;
         try {
-            $row    = $this->writeTestRow($newsletter, $address, $index, $now ?? new \DateTimeImmutable());
+            $row    = $this->writeTestRow($newsletter, $address, $key, $now ?? new \DateTimeImmutable());
             $mailer = $this->mailer ?? Mailer::create();
             $mailer->send($this->testMessage($newsletter, $row, $address, $sender));
         } catch (\Throwable $e) {
@@ -266,9 +269,9 @@ final class DraftMails
     }
 
     /** The test row of this test mail, written — a new one, or the one of the last test mail to the same address. */
-    private function writeTestRow(Newsletter $newsletter, string $address, ?int $index, \DateTimeImmutable $now): NewsletterRecipient
+    private function writeTestRow(Newsletter $newsletter, string $address, ?string $key, \DateTimeImmutable $now): NewsletterRecipient
     {
-        $candidate = $this->candidate($this->candidates($newsletter), $index) ?? new RecipientCandidate($address);
+        $candidate = $this->candidate($this->candidates($newsletter), $key) ?? new RecipientCandidate($address);
 
         /** @var NewsletterRecipientRepository $rows */
         $rows = $this->em->getRepository(NewsletterRecipient::class);
@@ -325,13 +328,13 @@ final class DraftMails
     }
 
     /** @param list<RecipientCandidate> $candidates */
-    private function candidate(array $candidates, ?int $index): ?RecipientCandidate
+    private function candidate(array $candidates, ?string $key): ?RecipientCandidate
     {
-        if ($index === null) {
+        if ($key === null) {
             return LiveList::first($candidates);
         }
 
-        return $candidates[$index] ?? throw new \OutOfRangeException("The live list has no candidate {$index}.");
+        return LiveList::byKey($candidates, $key) ?? throw new \OutOfRangeException(self::RECIPIENT_GONE);
     }
 
     /** The inline slots (the logo) filled as `data:` URIs — by the kernel's own resolution, at preview time. */

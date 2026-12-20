@@ -46,7 +46,7 @@
 
 <section data-help-field="preview">
 <h3>Mail anzeigen für</h3>
-<p>Die echte Mail für einen Empfänger aus der Liste — seine Anrede, seine Werte. Die Auswahl zeigt sie für einen anderen. Die Vorschau zeigt die gespeicherte Fassung; nach «Speichern» ist sie neu. Ungespeichertes geht beim Wechsel des Empfängers verloren — vorher speichern.</p>
+<p>Die echte Mail für einen Empfänger aus der Liste — seine Anrede, seine Werte. <strong>Empfänger wechseln</strong> öffnet die Liste aller Empfänger, die sie bekommen: ein Klick in die Liste öffnet die Suche der Spalte, das Häkchen links nimmt den Empfänger. Auch die Testmail nimmt die Daten dieses Empfängers. Die Vorschau zeigt die gespeicherte Fassung; nach «Speichern» ist sie neu. Solange etwas nicht gespeichert ist, lässt sich der Empfänger nicht wechseln. Steht der gewählte Empfänger nicht mehr in der Liste, zeigt die Vorschau einen anderen und sagt es.</p>
 </section>
 
 <section data-help-field="source">

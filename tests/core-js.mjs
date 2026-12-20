@@ -1345,6 +1345,9 @@ console.log('G  GET form in a window');
     document.dispatch('focusout', { target: date });
     check('G3 data-window-form="change": a choice submits at once; a typed date only when it loses the focus (typing is never cut off)',
         whileTyping === 1 && submitted === 2, [whileTyping, submitted]);
+    // A disabled field is no choice: a picker above the window may still write one that waits for unsaved changes.
+    document.dispatch('change', { target: new El('input', { type: 'hidden', form, disabled: true }) });
+    check('G3b a DISABLED field (`data-dirty-locks`: the window holds unsaved changes) submits nothing, so nothing typed is lost', submitted === 2, submitted);
     form.setAttribute('data-window-form', '');
     document.dispatch('change', { target: select });
     check('G4 without ="change" a field change sends nothing', submitted === 2, submitted);

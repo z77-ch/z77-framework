@@ -1,6 +1,6 @@
 # forms
 
-2026-12-12
+2026-12-20
 
 ## entry
 
@@ -21,7 +21,10 @@ SOURCE=/packages/kernel/shared/src/Forms/FormLogSweepJob.php
 SOURCE=/packages/kernel/shared/src/Entities/BlockedCountry.php
 SOURCE=/packages/kernel/shared/src/Controller/PublicFormCheckTrait.php
 SOURCE=/packages/module-backend/src/Ui/Controllers/Service/FormLogController.php
+SOURCE=/packages/module-backend/src/Ui/Service/FormLogListing.php
 SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/listAction.tpl.php
+SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/_log.tpl.php
+SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/list.toolbar.tpl.php
 SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/confirmBlock.tpl.php
 SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/confirmUnblock.tpl.php
 SOURCE=/packages/module-backend/res/view/templates/Service/FormLogController/_blocked.tpl.php
@@ -93,6 +96,14 @@ field name, the form partial and the notification-mail body can both be generic.
   is installation DATA, edited on Backend → Service → Protokolle → Formular-Protokoll
   (`FormLogController`) — the tally and the block button share a page, and the prefilled
   reason names its counting window.
+- **The list «Protokoll» is a standard list over FILES** (2026-12-20, `FormLogListing`, the named exception
+  of the Anmeldeprotokoll too): every column searches and sorts, 50 per page, «Spalten», the filter
+  «Formular» in the toolbar once the log holds two forms. Search, sort and pages work in PHP over what
+  `FormLog::recent()` read — the newest 4 MB in all, some 15 000 lines; when older lines exist the page
+  says so («Gezählt und aufgelistet sind nur die neuesten Einträge …»). The two tallies count every line
+  read of the chosen form; a column search narrows the list, never the tallies. The words of the outcomes
+  live in `FormLogListing`, so tally, row, search and sort use the same. The user agent is logged but is
+  no column (personal data: no more on the screen than needed).
 - **The log is data-minimal by default.** A line carries technical facts — form key,
   outcome, ip, country, user agent, the flow's `FormLog::note()` detail. An identifying
   value appears ONLY where the definition declares `identityField()` (the register form
@@ -207,11 +218,11 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 - When restricting by country → MUST be a blocklist and MUST fail OPEN (empty list, unknown country never block); MUST NOT block on `??`/unknown and MUST NOT build a whitelist — the backend surface does not even offer either.
 - When reading which countries are blocked → MUST go through `CountryBlocklist::codes()`; MUST NOT read a config key — the list is installation data, written only on the backend surface (with a mandatory reason).
 - When public form mail must be limited → MUST limit per client address and form (`FormGuard::allowFromAddress()`, `withIpLimit()`); MUST NOT build an installation-wide form-mail cap — an attacker from many addresses fills it and locks out every real enquiry (owner 2026-12-12, external review 08).
-- When the form log is written → MUST stay bounded per client address (`FormLog` writes at most 10 lines per address and hour, beyond that only a counter); MUST NOT read a whole monthly file for the surface — `recent()` reads the tail (FORM-LOG-BOUND-001).
+- When the form log is written → MUST stay bounded per client address (`FormLog` writes at most 10 lines per address and hour, beyond that only a counter); MUST NOT read a whole monthly file for the surface — `recent()` reads the tail, and a surface MUST say when it was cut (`cut`) (FORM-LOG-BOUND-001).
 
 ## known issues
 
-- **FORM-LOG-BOUND-001** — resolved 2026-12-12 (owner decision, external review 08 EXT-PUBLIC-02, [`findings/08`](../03-development/external-review/findings/08-mail-newsletter-public-forms.md)). Don't assume the form log grows only with real enquiries: every outcome writes a line, the identity field took whatever was posted, and `recent()` read the whole monthly file — a flood of failed submits filled the disk and made the Formular-Protokoll unreadable. Now `FormLog::write()` cuts the identity to 254 characters (`IDENTITY_LENGTH`, the longest e-mail address), writes at most 10 lines per client address and hour (`PER_IP_PER_HOUR`, `FileThrottle` key `formlog:<ip>` under `var/lib/throttle/formlog`, IPv6 per /64) and beyond that only counts (key `formlog:<ip>:dropped`, same hour — a disposable counter, not shown on the surface). A counter store that cannot be written fails OPEN (the line is written: the log is evidence, not a gate). A line without an address (CLI) is never limited. `recent()` reads only the newest 512 KB across the month files (`TAIL_BYTES`). Verified: `tests/form-geo-guard.php` section 13 (not run).
+- **FORM-LOG-BOUND-001** — resolved 2026-12-12 (owner decision, external review 08 EXT-PUBLIC-02, [`findings/08`](../03-development/external-review/findings/08-mail-newsletter-public-forms.md)). Don't assume the form log grows only with real enquiries: every outcome writes a line, the identity field took whatever was posted, and `recent()` read the whole monthly file — a flood of failed submits filled the disk and made the Formular-Protokoll unreadable. Now `FormLog::write()` cuts the identity to 254 characters (`IDENTITY_LENGTH`, the longest e-mail address), writes at most 10 lines per client address and hour (`PER_IP_PER_HOUR`, `FileThrottle` key `formlog:<ip>` under `var/lib/throttle/formlog`, IPv6 per /64) and beyond that only counts (key `formlog:<ip>:dropped`, same hour — a disposable counter, not shown on the surface). A counter store that cannot be written fails OPEN (the line is written: the log is evidence, not a gate). A line without an address (CLI) is never limited. `recent()` reads only the newest 4 MB across the month files (`TAIL_BYTES`; 512 KB until 2026-12-20, raised to the access log's bound when the list became searchable — measured with a 7 MB log: 16 900 lines, read ≈ 50 ms, search and sort ≈ 45 ms, ≈ 27 MB memory) and answers `{rows, cut}`. Verified: `tests/form-geo-guard.php` section 13.
 - **FORM-IP-001** — resolved 2026-12-11 (security verification; defaults 20 per hour and 100 per day confirmed by the owner the same day). Don't assume the per-session limit throttles a public form: a client that drops its cookie gets a fresh session (and CSRF token) per request, so the 3 sends per hour were per cookie, not per sender. Now every valid submit is also counted per client address and form (`FormGuard::allowFromAddress()`, `FileThrottle` under `var/lib/throttle/forms`, IPv6 per /64): a fixed hour (`IP_PER_HOUR` 20) and a daily cap (`IP_PER_DAY` 100), adjustable per form with `PublicFormHandler::withIpLimit()`. Checked after the session limit (which counts nothing), before the dispatch; hitting it looks exactly like the session limit (send error, or the bot shape under `withRateLimit(silent: true)`). A counter store that cannot be written fails CLOSED (refused, logged); no usable address (CLI) counts nothing. The handler now reads the address through `Request::getClientIp()` (Rule 4) — once per submit, shared by the country gate, the log line and the limit. Verified: `tests/form-geo-guard.php` section 12 (not run).
 - **FORM-LOG-UI-001** (2026-10-10, ADR-049 revision / ADR-047 addendum, forms-actions review rows 18, 19): the Formular-Protokoll dialogs carry their actions in the shared row `partials/modalActions` — «Land sperren» (the reason is an input field) under the header, «Sperre aufheben» (no field) at the bottom (`end`). Block and unblock answer in place (`FormLogController::blocklistAnswer`): `update-html` of the country's state in the «Woher» tally (`_countryState.tpl.php`, `[data-form-log-country="<code>"]` — «gesperrt» ↔ «Land sperren») and `replace-html` of the blocklist section (`_blocked.tpl.php`, `[data-form-log-blocked]` — row, count, empty text), plus an in-place flash. Don't assume the log rows change — a block changes what comes, not what came. core.js wires the triggers (FETCH-ROW-001).
 - **PUBLIC-FORM-005 — resolved 2026-08-11.** `partials/publicForm` printed the note
@@ -301,6 +312,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 
 ## pending
 
+- **Formular-Protokoll as a standard list (2026-12-20) — owed:** the run of `form-geo-guard` (13, 13b), and the owner's look (Service › Protokolle › Formular-Protokoll: search, sort, pages, «Formular», «Land sperren» as before).
 - **FORMS-CONSENT-LINK-001** (reported from a client project 2026-12-04, owner's go open) — the contact form's consent checkbox carries no link to the privacy page; a project has to override the template. Wanted: the consent label links the privacy page (configurable target, none when the installation has none).
 - Visual pass by the owner over the first client project's contact page (panels, spacing, blur hints,
   confirmation) — the markup was rewritten onto `$fields`/data-attributes.

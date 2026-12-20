@@ -2,17 +2,19 @@
 namespace Z77\Module\Backend\Ui\Controllers\Service;
 
 use Z77\Core\DI,
-    Z77\Core\Http\RequestMode,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Services\TemplateRenderer,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
+    Z77\Module\Backend\Ui\Service\FormLogListing,
     Z77\Shared\Attributes\Fetch,
     Z77\Shared\Attributes\HttpMethod,
     Z77\Shared\Entities\BlockedCountry,
     Z77\Shared\Forms\CountryBlocklist,
     Z77\Shared\Forms\FormLog,
-    Z77\Shared\GeoIp\CountryLookup
+    Z77\Shared\GeoIp\CountryLookup,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\ListDefinition
 ;
 
 /**
@@ -28,6 +30,10 @@ use Z77\Core\DI,
  * which is exactly why the blocklist is edited HERE, one click away from the
  * tally that justifies it, and not in a config file a deploy away from the
  * evidence.
+ *
+ * Two parts read the same lines ({@see FormLog::recent()}): the two COUNTS count every line of the
+ * chosen form, whatever the list below is searched for; the LIST is a standard list
+ * ({@see FormLogListing}) with search, sort and pages.
  *
  * ⚠️ The visitor never learns the difference this page shows. A bot, a
  * throttled flood and a genuine submit all leave the same answer — that
@@ -48,61 +54,31 @@ use Z77\Core\DI,
  */
 class FormLogController extends BackendAbstractController
 {
-    /** How many log lines the page shows — and counts its tallies over. */
-    private const SHOW_ROWS = 300;
-
-    /**
-     * Flow details that EXPLAIN a `failed` outcome instead of being one.
-     *
-     * ⚠️ `PublicFormHandler` has one return value, so a gate that refused
-     * (a throttle) and a mail server that broke both arrive as «failed».
-     * Displayed as such they read alike — a red «Versand scheiterte» for a
-     * gate doing exactly its job. An operator who sees that alarm three times
-     * without cause stops seeing it the fourth.
-     *
-     * The substitution happens HERE, once, so the tally and the row can never
-     * disagree: the controller says what a row IS, the template only says how
-     * it looks. (The country rule needs no entry any more — it is the
-     * first-class outcome `geo` since the gate moved into the handler.)
-     */
-    private const GATE_DETAILS = ['throttled', 'throttled-ip'];
-
     /** URL root — every button and every modal form is built from it. */
     private const ACTION_BASE = '/backend/service/form-log';
 
     protected function listAction(): HtmlResponse
     {
-        $rows = FormLog::recent(self::SHOW_ROWS);
-
-        // The distinct form keys of the WHOLE window, so the filter offers a
-        // form even while another one floods the list.
-        $forms = [];
-        foreach ($rows as $row) {
-            $key = (string)($row['form'] ?? '');
-            if ($key !== '') {
-                $forms[$key] = true;
-            }
+        $request    = DI::getRequest();
+        $log        = FormLog::recent();
+        $forms      = FormLogListing::forms($log['rows']);
+        $definition = ColumnChoice::apply(FormLogListing::definition($forms));
+        $state      = $definition->readRequest($request);
+        $found      = FormLogListing::apply($log['rows'], $state);
+        $paging     = $state->paging(count($found));
+        $list       = [
+            'rows'       => array_slice($found, $paging->offset(), $paging->pageSize),
+            'definition' => $definition,
+            'state'      => $state,
+            'paging'     => $paging,
+            'forms'      => $forms,
+            'actionBase' => self::ACTION_BASE,
+        ];
+        // A search, a sort, a page: the list's region alone — the counts and the blocklist stay as they are.
+        if (ListDefinition::isFetch($request)) {
+            return $this->html($list + ['isPage' => false]);
         }
-        $forms = array_keys($forms);
-        sort($forms);
-
-        $filter = trim((string)DI::getRequest()->getGetParameter('form'));
-        if ($filter !== '' && in_array($filter, $forms, true)) {
-            $rows = array_values(array_filter(
-                $rows,
-                static fn(array $row): bool => (string)($row['form'] ?? '') === $filter,
-            ));
-        } else {
-            $filter = '';
-        }
-
-        foreach ($rows as $i => $row) {
-            $outcome = (string)($row['outcome'] ?? '') ?: '?';
-            $detail  = (string)($row['detail'] ?? '');
-            $rows[$i]['effective'] = $outcome === 'failed' && in_array($detail, self::GATE_DETAILS, true)
-                ? $detail
-                : $outcome;
-        }
+        $counted = FormLogListing::ofForm($log['rows'], $state->extra('form'));
 
         // ⚠️ Read failure is a VISIBLE state, not a 500. The gate fails open
         // on a corrupt store (CountryBlocklist::codes() answers []), so the
@@ -124,23 +100,19 @@ class FormLogController extends BackendAbstractController
         $builtAt = CountryLookup::databaseBuiltAt();
 
         // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — a page request only.
-        if (DI::getRequest()->getMode() !== RequestMode::Fetch) {
-            $this->help->attach('Service/FormLogController/list.help', self::NAMESPACE, [], 'Hilfe: Formular-Protokoll', toolbar: true);
-        }
-        return $this->html([
-            'rows'          => $rows,
-            'byCountry'     => $this->countryTally($rows),
-            'byOutcome'     => $this->outcomeTally($rows),
+        $this->help->attach('Service/FormLogController/list.help', self::NAMESPACE, [], 'Hilfe: Formular-Protokoll', toolbar: true);
+
+        return $this->html($list + [
+            'isPage'        => true,
+            'byCountry'     => $this->countryTally($counted),
+            'byOutcome'     => $this->outcomeTally($counted),
             'blocked'       => $blocked,
             'blockedBroken' => $blockedBroken,
-            'forms'         => $forms,
-            'filter'        => $filter,
-            'total'         => count($rows),
-            'limit'         => self::SHOW_ROWS,
+            'total'         => count($counted),
+            'cut'           => $log['cut'],
             'retention'     => FormLog::RETENTION_DAYS,
-            'actionBase'    => self::ACTION_BASE,
             // Whether the country column can mean anything at all, and how
-            // stale it is. An operator reading «??» everywhere should see the
+            // stale it is. An operator reading «unbekannt» everywhere should see the
             // reason on the same page, not go hunting for it.
             'geoReady'      => CountryLookup::available(),
             'geoBuilt'      => $builtAt,
@@ -169,7 +141,7 @@ class FormLogController extends BackendAbstractController
             return $this->fetchError('Dieses Land steht bereits auf der Sperrliste');
         }
 
-        $rows = FormLog::recent(self::SHOW_ROWS);
+        $rows = FormLog::recent()['rows'];
 
         $response = $this->html([
             'code'       => $code,
@@ -284,18 +256,17 @@ class FormLogController extends BackendAbstractController
     }
 
     /**
-     * WHERE the attempts come from. Counted over the rows actually shown, so
-     * the numbers always match the list below them — a summary over a wider
-     * set than the list is a summary nobody can check.
+     * WHERE the attempts come from. Counted over every line of the chosen form, so a search of the
+     * list by «Land» finds exactly this many — a summary nobody can check is none.
      *
      * @param  list<array<string,mixed>> $rows
-     * @return array<string,int> country code (or '??') → count, biggest first
+     * @return array<string,int> the word of {@see FormLogListing::shown()} → count, biggest first
      */
     private function countryTally(array $rows): array
     {
         $tally = [];
         foreach ($rows as $row) {
-            $country = (string)($row['country'] ?? '') ?: '??';
+            $country = FormLogListing::shown($row, 'country');
             $tally[$country] = ($tally[$country] ?? 0) + 1;
         }
         arsort($tally);
@@ -314,7 +285,7 @@ class FormLogController extends BackendAbstractController
     {
         $tally = [];
         foreach ($rows as $row) {
-            $outcome = (string)($row['effective'] ?? $row['outcome'] ?? '?');
+            $outcome = FormLogListing::effective($row);
             $tally[$outcome] = ($tally[$outcome] ?? 0) + 1;
         }
         arsort($tally);
@@ -328,8 +299,8 @@ class FormLogController extends BackendAbstractController
      * whole case — a country with many attempts and no acceptances is the
      * pattern the rule is for.
      *
-     * ⚠️ The sentence NAMES ITS WINDOW. The tally counts only the newest
-     * {@see self::SHOW_ROWS} lines; under a flood that window is hours, and a
+     * ⚠️ The sentence NAMES ITS WINDOW. The tally counts only the lines
+     * {@see FormLog::recent()} reads; under a flood that window is days, and a
      * legitimate country whose accepted submits are older shows «0
      * angenommen» — a number that reads like evidence and is an artefact of
      * the window. Naming the window keeps the prefilled reason honest.

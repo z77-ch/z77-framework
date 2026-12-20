@@ -12,7 +12,7 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * The four STANDARD LISTS of the newsletter screens (listing.md):
+ * The five STANDARD LISTS of the newsletter screens (listing.md):
  *
  *   - {@see definition()} — Newsletter › Newsletter: one row per newsletter. Columns: the state icon
  *     (opens the window) · ⋮ · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ (the source's label) · Status (in
@@ -28,7 +28,9 @@ use Z77\Shared\Listing\Parsers;
  *   - {@see chooseDefinition()} — the selection window «Aus Vorlage …» / «Aus Newsletter …»
  *     (listing.md «The picker»): Übernehmen · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ · Status ⌕ («Aus
  *     Newsletter …» only) · Geändert ↓, searched and sorted by the same repository query as the
- *     newsletter list ({@see search()}). No «Spalten».
+ *     newsletter list ({@see search()}). No «Spalten»;
+ *   - {@see previewDefinition()} — the selection window «Empfänger wählen» for «Mail anzeigen für»:
+ *     Übernehmen · Name ⌕ · E-Mail ⌕ over the live list's recipients, in PHP ({@see filterCandidates()}).
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
@@ -38,8 +40,8 @@ use Z77\Shared\Listing\Parsers;
  * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
  * and the recipients of a send have two data columns beside the identifying name and e-mail. Every
  * column of theirs with an id is FIXED (a search column's id is its key), the others carry none —
- * nothing of them is choosable, so a hand-made POST cannot hide a cell their rows always render;
- * the trait still builds their definitions through `ColumnChoice::apply()` (the source scan,
+ * nothing of them is choosable, so a hand-made POST cannot hide a cell their rows always render —
+ * the same holds for the two selection windows; the trait still builds their definitions through `ColumnChoice::apply()` (the source scan,
  * tests/listing.php E9). This class stays pure.
  */
 final class NewsletterListing
@@ -51,6 +53,8 @@ final class NewsletterListing
     public const SENT_ID = 'newsletter-sent';
 
     public const CHOOSE_ID = 'newsletter-choose-find';
+
+    public const PREVIEW_ID = 'newsletter-preview-find';
 
     public const LIMIT = 50;
 
@@ -146,10 +150,10 @@ final class NewsletterListing
         // On a narrow window «Betreff» and «Empfänger» make room for «Status», which makes room for the title.
         return new ListDefinition(self::CHOOSE_ID, [
             Column::slot('Übernehmen'),
-            Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text()),
-            Column::search('f_subject', 'Betreff', 'minmax(5rem, 1.6fr)', 'subject', Parsers::text(), priority: '3'),
-            Column::search('f_source', 'Empfänger', 'minmax(6.5rem, 12rem)', null, Parsers::text(), priority: $status ? '3' : '2'),
-            ...($status ? [Column::search('f_status', 'Status', '8rem', 'state', Parsers::text(), priority: '2')] : []),
+            Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text(), fixed: true),
+            Column::search('f_subject', 'Betreff', 'minmax(5rem, 1.6fr)', 'subject', Parsers::text(), priority: '3', fixed: true),
+            Column::search('f_source', 'Empfänger', 'minmax(6.5rem, 12rem)', null, Parsers::text(), priority: $status ? '3' : '2', fixed: true),
+            ...($status ? [Column::search('f_status', 'Status', '8rem', 'state', Parsers::text(), priority: '2', fixed: true)] : []),
             Column::plain('Geändert', '6.5rem', 'updated', descendingFirst: true),
         ], 'updated', self::CHOOSE_LIMIT, ['kind' => ['template', 'newsletter']]);
     }
@@ -166,6 +170,16 @@ final class NewsletterListing
         $states = $word === '' ? null : array_keys(array_filter(SendStatus::STATE_WORDS, static fn(string $label): bool => mb_stripos($label, $word) !== false));
 
         return self::search($state, $sourceLabels, $state->extra('kind') === 'newsletter' ? NewsletterSearch::ORIGINALS : 'templates', $states);
+    }
+
+    /** The selection window «Empfänger wählen»: whose mail the preview shows. */
+    public static function previewDefinition(): ListDefinition
+    {
+        return new ListDefinition(self::PREVIEW_ID, [
+            Column::slot('Übernehmen'),
+            Column::search('f_name', 'Name', 'minmax(9rem, 1fr)', 'name', Parsers::text(), fixed: true),
+            Column::search('f_email', 'E-Mail', 'minmax(11rem, 1.3fr)', 'email', Parsers::text(), fixed: true),
+        ], 'name', self::CHOOSE_LIMIT);
     }
 
     /**
@@ -226,8 +240,7 @@ final class NewsletterListing
 
     /**
      * The live list as shown: searched by name / e-mail / «Hinweis» (case-insensitive, contains), sorted, the
-     * EXCLUDED at the end (board: they stand last), the original index kept — it is the preview's
-     * and the test mail's candidate number.
+     * EXCLUDED at the end (board: they stand last), the original index kept (it marks the row).
      *
      * @param list<RecipientCandidate> $candidates
      * @param list<string> $placeholders the names of the source's placeholders ({@see hint()})

@@ -1455,11 +1455,13 @@ $params->setSourceParameters(['gruppe' => 'vip', 'nur_aktive' => '1', 'fremd' =>
 (new LiveList($env->sources))->candidates($params);
 check('C7 the live list hands the source its parameters NORMALIZED (addendum 4): a missing key its default, a bool a bool, an unknown key dropped',
     HarnessListSource::$received === [['gruppe' => 'alle', 'nur_aktive' => false], ['gruppe' => 'vip', 'nur_aktive' => true]], json_encode(HarnessListSource::$received));
-$pr = $draft->previewRecipient($clean);
-check('C8 the preview recipient (addendum 8): TRANSIENT — id 0, the draft\'s id, the first INCLUDED candidate\'s e-mail, name, language, reference, values; «Vorschau als» another one by index',
+$pr      = $draft->previewRecipient($clean);
+$bertKey = LiveList::keyOf(new RecipientCandidate('bert@example.ch', reference: 'k:2'));
+check('C8 the preview recipient (addendum 8): TRANSIENT — id 0, the draft\'s id, the first INCLUDED candidate\'s e-mail, name, language, reference, values; «Mail anzeigen für» another one by its KEY (e-mail + reference, no address in it), somebody who is not in the list is refused',
     $pr instanceof RecipientView && $pr->id === 0 && $pr->newsletterId === 5 && $pr->email === 'anna@example.ch' && $pr->name === 'Anna <Muster>' && $pr->language === 'de'
     && $pr->reference === 'k:1' && $pr->values === ['vorname' => 'Anna & Co', 'briefanrede' => 'Liebe Anna']
-    && $draft->previewRecipient($clean, 2)?->email === 'bert@example.ch' && caught(fn() => $draft->previewRecipient($clean, 9), \OutOfRangeException::class) !== null
+    && $draft->previewRecipient($clean, $bertKey)?->email === 'bert@example.ch' && caught(fn() => $draft->previewRecipient($clean, LiveList::keyOf(new RecipientCandidate('bert@example.ch', reference: 'k:9'))), \OutOfRangeException::class)?->getMessage() === DraftMails::RECIPIENT_GONE
+    && preg_match('/^[0-9a-f]{24}$/', $bertKey) === 1 && $bertKey === LiveList::keyOf(new RecipientCandidate('bert@example.ch', 'Anders', 'fr', 'k:2'))
     && $draft->previewRecipient($offline([], 'x', 'leer', 'service')) === null);
 $preview = $draft->preview($clean, $pr);
 check('C9 the preview fills the logo slot as a data: URI (the kernel\'s InlineImages answers it) — the rest is the rendered body',
@@ -2125,8 +2127,8 @@ check('G7 the test row is never counted and never listed: countOf() / ofNewslett
     $recipientRows->countOf($glId) === 1 && array_map(fn(NewsletterRecipient $r) => $r->getId(), $recipientRows->ofNewsletter($glId)) === [$frozen->getId()]
     && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND email = 'anna@example.ch' AND reference = 'k:1'", [$glId]) === 2);
 $again = $drafts->sendTest($gl, 'test@muster.ch', null, $gNow);
-$other = $drafts->sendTest($gl, 'chef@muster.ch', 2, $gNow);
-check('G8 a second test mail to the same address REUSES its row (same id, same link); another address gets its own row; «Vorschau als» another candidate (index 2 = bert)',
+$other = $drafts->sendTest($gl, 'chef@muster.ch', $bertKey, $gNow);
+check('G8 a second test mail to the same address REUSES its row (same id, same link); another address gets its own row; «Mail anzeigen für» another candidate (bert, by his key)',
     $again->id === $row->id && $other->id !== $row->id && $other->email === 'bert@example.ch' && $other->reference === 'k:2'
     && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'test'", [$glId]) === 2 && count($spy->sent) === 3
     && str_contains(quoted_printable_decode(str_replace("=\r\n", '', $spy->sent[1]['data'])), $tTok));
@@ -3507,7 +3509,7 @@ $nlHost = static fn(array $o = []) => new class($mk($o['sending'] ?? []), $o) {
     use \Z77\Module\Newsletter\Ui\NewsletterControllerTrait {
         listAction as public; actionsAction as public; addAction as public; createAction as public; chooseAction as public; copyAction as public; templateAction as public;
         editAction as public; recipientsAction as public; deliveryAction as public; statusAction as public; excludeAction as public; excludeAllAction as public;
-        testAction as public; sendAction as public; confirmAction as public; resendToAction as public; linksUntilAction as public;
+        previewForAction as public; testAction as public; sendAction as public; confirmAction as public; resendToAction as public; linksUntilAction as public;
         unscheduleAction as public; resumeAction as public; resendAction as public; blockAction as public; recipientActionsAction as public;
     }
     public array $context = [];
@@ -3876,6 +3878,113 @@ check('Y10b the excluded stand last; an empty placeholder («{vorname}, {briefan
     $livePos[0] !== false && $livePos[1] !== false && $livePos[0] < $livePos[1] && str_contains($winHtml, '{vorname}, {briefanrede} leer') && str_contains($winHtml, '{vorname} leer') && preg_match('/<input[^>]*aria-label="Senden an dora@example.ch"[^>]* disabled/', $winHtml) === 1
     && str_contains($winHtml, 'data-fetch-toggle="/backend/newsletter/newsletter/exclude?id=' . $lid . '&amp;e=anna%40example.ch&amp;r=k%3A1"'),
     json_encode($livePos) . ' ' . mb_substr(strip_tags((string) preg_replace('/^.*?data-fetch-region="newsletter-live-list"/s', '', $winHtml)), 0, 900));
+
+// ── «Mail anzeigen für»: the selection window «Empfänger wählen» (listing.md «The picker») ──
+$keyOf    = static fn(string $email, string $ref): string => LiveList::keyOf(new RecipientCandidate($email, reference: $ref));
+$whoOf    = static fn(object $picker): array => array_map(static fn(array $row): string => $row['candidate']->email, $picker->rows);
+$pickOf   = static function (array $query, bool $fetch = true) use ($useRequest, $nlHost, $render): array {
+    $useRequest($query, null, $fetch);
+    $host = $nlHost();
+    $res  = $host->previewForAction();
+    return [$host->context['picker'] ?? null, $host->context === [] ? '' : $render('previewFor', $host->context), $res, $host];
+};
+$pickPost = static function (array $post, bool $fetch = true) use ($useRequest, $nlHost): array {
+    $useRequest([], $post, $fetch);
+    $host = $nlHost();
+    return [$host->previewForAction(), $host];
+};
+$windowOf = static function (array $query, string $action = 'editAction') use ($useRequest, $nlHost, $render): array {
+    $useRequest($query);
+    $host = $nlHost();
+    $host->{$action}();
+    return [$host->context, $render('edit', $host->context)];
+};
+$bertPv   = $keyOf('bert@example.ch', 'k:2');
+$pvField  = preg_match('~<form method="get"[^>]*data-window-form="change"[^>]*>.*?</form>~s', $winHtml, $m) ? $m[0] : '';
+check('Y10c «Mail anzeigen für»: no select — the person\'s name as text, «Empfänger wechseln» opens the selection window, the hidden `pv` holds the key (no address, no place in the list); field and link wait while the form holds unsaved changes; «Testmail …» carries the same key',
+    str_contains($pvField, '<input type="hidden" id="nl-' . $lid . '-pv" name="pv" value="' . $keyOf('anna@example.ch', 'k:1') . '" autocomplete="off" data-dirty-locks="nl-form-' . $lid . '">')
+    && str_contains($pvField, '<strong class="be-customer__name">Anna &lt;Muster&gt; &lt;anna@example.ch&gt;</strong>') && str_contains($pvField, 'name="id" value="' . $lid . '"') && str_contains($pvField, 'name="tab" value="1"')
+    && str_contains($pvField, 'data-window-open="/backend/newsletter/newsletter/preview-for?id=' . $lid . '" data-dirty-locks="nl-form-' . $lid . '" data-dirty-locks-title="Erst speichern') && str_contains($pvField, '>Empfänger wechseln</a>') && !str_contains($pvField, '<select')
+    && str_contains($winHtml, '/test?id=' . $lid . '&amp;pv=' . $keyOf('anna@example.ch', 'k:1') . '"'), $pvField);
+[$pickList, $pickHtml] = $pickOf(['id' => (string) $lid, '_origin' => 'window:3']);
+check('Y10d «Empfänger wählen»: the shared selection window over the live list — only who gets the mail (dora «pausiert» is missing), by name (who has none by the address), name and e-mail search their column, ONE icon «Übernehmen» per row posts the key; a click outside closes it; newsletter and origin are kept',
+    $whoOf($pickList) === ['anna@example.ch', 'bert@example.ch', 'carla@example.ch'] && $pickList->paging->total === 3 && !str_contains($pickHtml, 'dora@example.ch')
+    && str_contains($pickHtml, 'data-window="newsletter-preview" data-window-title="Empfänger wählen"') && str_contains($pickHtml, ' data-window-dismiss>')
+    && str_contains($pickHtml, 'name="pv" value="' . $bertPv . '" class="be-icon-btn" title="Übernehmen" aria-label="«bert@example.ch» übernehmen"') && substr_count($pickHtml, 'title="Übernehmen"') === 3
+    && substr_count($pickHtml, 'for="newsletter-preview-find-f_name"') >= 3 && substr_count($pickHtml, 'for="newsletter-preview-find-f_email"') >= 3 && str_contains($pickHtml, 'Anna &lt;Muster&gt;')
+    && str_contains($pickHtml, '<input type="hidden" name="id" value="' . $lid . '">') && str_contains($pickHtml, '<input type="hidden" name="_origin" value="window:3">') && str_contains($pickHtml, 'action="/backend/newsletter/newsletter/preview-for"'),
+    json_encode($pickList === null ? null : $whoOf($pickList)) . ' ' . mb_substr($pickHtml, 0, 900));
+$manyBefore = HarnessSendSource::$candidates;
+HarnessSendSource::$candidates = $withYes(array_map(static fn(int $n): RecipientCandidate => $cand(sprintf('p%03d@viele.example', $n), sprintf('Person %03d', $n), "v:{$n}"), range(1, 230)));
+$manyNl  = $mkNl('Vorschau viele', 'send', NewsletterView::BASIS_OPT_IN, [['type' => 'heading', 'text' => 'Hallo {name}']]);
+$manyId  = (int) $manyNl->getId();
+[$manyLast] = $pickOf(['id' => (string) $manyId, 'page' => '10']);
+[$manyHit]  = $pickOf(['id' => (string) $manyId, 'f_name' => 'son 229']);
+[$manyMail] = $pickOf(['id' => (string) $manyId, 'f_email' => 'P230@']);
+[$manyDown] = $pickOf(['id' => (string) $manyId, 'sort' => 'email', 'dir' => 'desc']);
+[$manyNone, $manyNoneHtml] = $pickOf(['id' => (string) $manyId, 'f_name' => 'gibt es nicht']);
+$p230    = $keyOf('p230@viele.example', 'v:230');
+[$manyWin] = $windowOf(['id' => (string) $manyId, 'tab' => '1', 'pv' => $p230]);
+array_unshift(HarnessSendSource::$candidates, ...$withYes([$cand('neu@viele.example', 'Aaa Neu', 'v:0')]));
+[$manyMoved] = $windowOf(['id' => (string) $manyId, 'tab' => '1', 'pv' => $p230]);
+HarnessSendSource::$candidates = array_values(array_filter(HarnessSendSource::$candidates, static fn(RecipientCandidate $c): bool => $c->reference !== 'v:230'));
+[$manyGone, $manyGoneHtml] = $windowOf(['id' => (string) $manyId, 'tab' => '1', 'pv' => $p230]);
+[$manyPostGone, $goneHost] = $pickPost(['id' => (string) $manyId, 'pv' => $p230, '_origin' => 'window:3']);
+$useRequest(['id' => (string) $manyId], ['to' => 'ich@muster.ch', 'sender' => '0', 'pv' => $p230, '_origin' => 'window:4']);
+$goneSpy  = new HarnessTransport();
+$testHost = $nlHost(['sending' => ['mailer' => new Mailer($goneSpy, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]))]]);
+$testHost->testAction();
+$testGone = (string) ($testHost->context['error'] ?? '');
+$useRequest(['id' => (string) $manyId], ['to' => 'ich@muster.ch', 'sender' => '0', 'pv' => $keyOf('p229@viele.example', 'v:229'), '_origin' => 'window:4']);
+$testHost = $nlHost(['sending' => ['mailer' => new Mailer($goneSpy, 'no-reply@newsletter.example', 'Newsletter', new InlineImages(['logo' => HarnessLogo::class]))]]);
+$testHost->testAction();
+$testMail = quoted_printable_decode(str_replace("=\r\n", '', (string) ($goneSpy->sent[0]['data'] ?? '')));
+check('Y10e 230 recipients (the select ended at 200): the last ones are on page 10, found by name and by e-mail, the list sorts; nothing found says so with «Zurücksetzen»',
+    $manyLast->paging->total === 230 && $whoOf($manyLast) === array_map(static fn(int $n): string => sprintf('p%03d@viele.example', $n), range(226, 230)) && $whoOf($manyHit) === ['p229@viele.example'] && $whoOf($manyMail) === ['p230@viele.example']
+    && $whoOf($manyDown)[0] === 'p230@viele.example' && $manyNone->rows === [] && str_contains($manyNoneHtml, 'Kein Empfänger gefunden.') && str_contains($manyNoneHtml, '>Zurücksetzen</a>'),
+    json_encode([$manyLast->paging->total, $whoOf($manyLast), $whoOf($manyHit), $whoOf($manyMail), $whoOf($manyDown)[0] ?? null]));
+check('Y10f the preview shows THAT person — also when somebody new stands before him in the list computed again; gone from the list, the window shows another one and SAYS so',
+    $manyWin['previewTo'] === 'Person 230 <p230@viele.example>' && str_contains($manyWin['preview']->html, 'Hallo Person 230') && $manyWin['pv'] === $p230 && $manyWin['previewNote'] === ''
+    && $manyMoved['previewTo'] === 'Person 230 <p230@viele.example>' && $manyMoved['pv'] === $p230
+    && $manyGone['previewTo'] !== 'Person 230 <p230@viele.example>' && $manyGone['preview'] !== null && str_contains($manyGoneHtml, 'Der gewählte Empfänger steht nicht mehr in der Liste. Gezeigt wird die Mail für einen anderen.'),
+    json_encode([$manyWin['previewTo'], $manyMoved['previewTo'], $manyGone['previewTo'], $manyGone['previewNote']], JSON_UNESCAPED_UNICODE));
+check('Y10g the test mail is rendered for the chosen person; gone from the list it is REFUSED with the reason — nothing sent, never somebody else\'s data',
+    str_contains($testGone, DraftMails::RECIPIENT_GONE) && count($goneSpy->sent) === 1 && str_contains($testMail, 'Hallo Person 229')
+    && (int) $db->fetchOne("SELECT COUNT(*) FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'test'", [$manyId]) === 1,
+    json_encode([$testGone, count($goneSpy->sent)], JSON_UNESCAPED_UNICODE));
+[$taken]        = $pickPost(['id' => (string) $lid, 'pv' => $bertPv, '_origin' => 'window:3']);
+[$takenPage]    = $pickPost(['id' => (string) $lid, 'pv' => $bertPv]);
+[, $plainHost]  = $pickPost(['id' => (string) $lid, 'pv' => $bertPv], false);
+[$notIn, $notInHost] = $pickPost(['id' => (string) $lid, 'pv' => $keyOf('dora@example.ch', 'k:4'), '_origin' => 'window:3']);
+[$asIndex]      = $pickPost(['id' => (string) $lid, 'pv' => '2', '_origin' => 'window:3']);
+[, $lostHost]   = $pickPost(['id' => (string) $lid, 'pv' => 'nix'], false);
+check('Y10h the choice writes nothing: in a window it puts the key into the field `pv` of the window below and closes itself; with the newsletter as a page (or without the script) it leads there with `pv`; an excluded person, somebody gone or a forged value is refused in words',
+    $acts($taken) === ['set-value', 'close-modal'] && $cmd($taken, 'set-value') === ['action' => 'set-value', 'target' => '#nl-' . $lid . '-pv', 'value' => $bertPv, 'origin' => 'window:3']
+    && str_contains(json_encode($envelope($takenPage), JSON_UNESCAPED_SLASHES), '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1&pv=' . $bertPv)
+    && $plainHost->redirectedTo === '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1&pv=' . $bertPv
+    && ($envelope($notIn)['status'] ?? '') === 'error' && $notInHost->messageService->flashes[0][1] === 'Dieser Empfänger bekommt die Mail nicht mehr — bitte einen anderen wählen.'
+    && ($envelope($asIndex)['status'] ?? '') === 'error' && ($envelope($manyPostGone)['status'] ?? '') === 'error' && $goneHost->messageService->flashes !== []
+    && $lostHost->redirectedTo === '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1',
+    json_encode([$cmds($taken), $envelope($takenPage), $plainHost->redirectedTo, $notInHost->messageService->flashes, $lostHost->redirectedTo], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+[, $pickPage]  = $pickOf(['id' => (string) $lid], false);
+[$newWin, $newWinHtml] = $windowOf(['from' => 'copy', 'copy' => (string) $lid], 'addAction');
+$newUrl = preg_match('~data-window-open="(/backend/newsletter/newsletter/preview-for\?[^"]+)"~', $newWinHtml, $m) ? html_entity_decode($m[1]) : '';
+parse_str((string) parse_url($newUrl, PHP_URL_QUERY), $newQuery);
+$nlCountNow = $nlCount();
+[$newList, $newListHtml] = $pickOf($newQuery + ['_origin' => 'window:3']);
+[$newTaken]    = $pickPost($newQuery + ['pv' => $bertPv, '_origin' => 'window:3']);
+[$newAgain]    = $windowOf(['from' => 'copy', 'copy' => (string) $lid, 'tab' => '1', 'pv' => $bertPv], 'addAction');
+[$pickNone, , $pickNoneRes] = $pickOf(['id' => '99999999']);
+check('Y10i without the script a page with «Zurück» to the newsletter; a NEW window («Weg 1») chooses as well — its build rides along, nothing is written; an unknown newsletter is refused',
+    !str_contains($pickPage, 'data-window=') && str_contains($pickPage, 'href="/backend/newsletter/newsletter/edit?id=' . $lid . '&amp;tab=1"')
+    && ($newQuery['new'] ?? '') === $newWin['key'] && ($newQuery['copy'] ?? '') === (string) $lid && $whoOf($newList) === ['anna@example.ch', 'bert@example.ch', 'carla@example.ch'] && str_contains($newListHtml, 'name="new" value="' . $newWin['key'] . '"')
+    && ($cmd($newTaken, 'set-value')['target'] ?? '') === '#nl-' . $newWin['key'] . '-pv' && $newAgain['previewTo'] === 'bert@example.ch' && $nlCount() === $nlCountNow
+    && $pickNone === null && $pickNoneRes instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($pickNoneRes)['status'] ?? '') === 'error',
+    json_encode([$newUrl, $newWin['key'], $cmds($newTaken), $newAgain['previewTo'] ?? null], JSON_UNESCAPED_UNICODE));
+$db->executeStatement('DELETE FROM newsletter_recipient WHERE newsletter_id = ?', [$manyId]);
+$db->executeStatement('DELETE FROM newsletter WHERE id = ?', [$manyId]);
+$db->executeStatement("DELETE FROM newsletter_subscriber WHERE email LIKE '%@viele.example'");
+HarnessSendSource::$candidates = $manyBefore;
 
 // ── save ──
 $stamp = $win['stamp'];

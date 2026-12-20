@@ -1,6 +1,6 @@
 # css-backend
 
-2026-12-19
+2026-12-20
 
 ## entry
 
@@ -1405,7 +1405,7 @@ packages/module-backend/res/view/templates/
 - **Owner's look at ADR-051 (cards on the window ground, quiet inputs; built 2026-10-17 in 0659e9b, not seen in a browser):** an order window (Salbei light AND dark — cards, head strip, quiet position inputs, mono numbers), a plain list (Stammdaten › Artikel), a dialog (Kontakte › Adresstyp bearbeiten), the journal one-line entry, the Drive buttons, a list with badges (Mahnungen / Rechnungen), dashboard and login, Werkbank unchanged apart from the forms; the Import / Translation section headers, the Drive edit sections, the ACL grant row, the Import / Stats selects (audit point 4). Mockup: `temp/order-mask-draft.html` (owner machine).
 - **ADR-051, owner's word open:** the shell island in Salbei (not in the draft); addendum point 5 (Citrus / Lagune / Sonne cards, Citrus / Sonne accents).
 - **Stammdaten › Mandant: «Speichern» from `be-btn--confirm` to `primary`** (ADR-033 addendum 2026-10-16: Speichern = accent everywhere) — `MandatorController/editAct.tpl.php` still carries `be-btn--confirm`. Size XS.
-- **Inline-style leftover (not audited 2026-10-17):** ~70 static inline styles in Content / MetaData / Navigation / NavigationAlias / EmailSettings / Job / BackendUser templates, the skeletons, contact / vat rows and the smaller Drive dialogs (`move`, `_folderMove`, `_bulkMove`, `_bulkConfirmDelete`, `confirmDelete`, `_trashConfirmPurge`, `FolderController/edit`) — most map onto existing classes. `.be-table` (form log) has no look of its own.
+- **Inline-style leftover (not audited 2026-10-17):** ~70 static inline styles in Content / MetaData / Navigation / NavigationAlias / EmailSettings / Job / BackendUser templates, the skeletons, contact / vat rows and the smaller Drive dialogs (`move`, `_folderMove`, `_bulkMove`, `_bulkConfirmDelete`, `confirmDelete`, `_trashConfirmPurge`, `FolderController/edit`) — most map onto existing classes. `.be-table` (the blocked countries of the form log) has no look of its own.
 - **Forms rework (2026-10-10, FORM-ACTIONS-002, from 5c67f83; DB harnesses green 2026-10-17, 9eb5db9) — owner's browser look:** one dialog per module, a field-less confirm (bar at the bottom), the DMS edit modal, the Stats toolbar button, an in-place save (row changes, page stays), the invoice editor as a window. Inventory: [`../03-development/forms-actions-review-2026-10-10.md`](../03-development/forms-actions-review-2026-10-10.md) §4. `confirmFinalize` as a window waits on DEBTOR-WIN-002 ([`debtor.md`](debtor.md)).
 - **Count badges beside lists after an inserted / removed row** — owner's word open (2026-10-10).
 - **ADR-046 addendum 2026-10-10** (installer takes back its own leftovers) — built, owner approval pending. No release tag since `1.6.0` — owner to decide when to tag.

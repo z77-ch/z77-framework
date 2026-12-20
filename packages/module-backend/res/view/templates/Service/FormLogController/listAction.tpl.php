@@ -1,12 +1,15 @@
 <?php
 /**
- * «Formular-Protokoll» — the form log, newest first, and the country
- * blocklist decided from it.
+ * «Formular-Protokoll» — the form log and the country blocklist decided from it.
  *
  * Order on the page follows the decision: first WHERE the attempts come from
  * (with the button that acts on it), then WHAT the gates made of them, then
- * the countries already blocked, then the raw lines. The evidence stands
- * above the switch it justifies.
+ * the countries already blocked, then the raw lines (`_log`, a standard list in
+ * a fetch region of its own). The evidence stands above the switch it justifies and
+ * counts every line of the chosen form — a search of the list changes no count.
+ *
+ * A FETCH (search, sort, page) wants the list alone (`$isPage` false): the list's
+ * variables are given, none of the others.
  *
  * ⚠️ EVERY value below came from outside — address, user agent, identity,
  * even the country is derived from a header-free but visitor-supplied
@@ -15,49 +18,33 @@
  * ⚠️ The MaxMind line at the foot is a LICENCE TERM (GeoLite EULA), not a
  * credit we may drop for tidiness.
  *
- * @var list<array<string,mixed>> $rows
+ * @var bool $isPage
+ * @var list<array<string,mixed>> $rows  the lines of the list's page
+ * @var \Z77\Shared\Listing\ListDefinition $definition
+ * @var \Z77\Shared\Listing\ListState $state
+ * @var \Z77\Shared\Paging\Paging $paging
+ * @var string $actionBase
  * @var array<string,int> $byCountry
  * @var array<string,int> $byOutcome
  * @var array<string,\Z77\Shared\Entities\BlockedCountry> $blocked
  * @var bool $blockedBroken
- * @var list<string> $forms
- * @var string $filter
- * @var int $total
- * @var int $limit
+ * @var int $total      the lines of the chosen form
+ * @var bool $cut       older lines exist that are not read
  * @var int $retention
- * @var string $actionBase
  * @var bool $geoReady
  * @var int|null $geoBuilt
  * @var string $geoNotice
  */
-$when  = static function (?string $iso): string {
-    $time = $iso === null ? false : strtotime($iso);
-    return $time === false ? (string)$iso : date('d.m.Y, H:i:s', $time);
-};
-// What each outcome MEANS, in the operator's words. The raw keys are the
-// handler's vocabulary; nobody should have to learn it to read this page.
-// ⚠️ The key is `effective`, not `outcome` — the controller has already
-// resolved the gates that EXPLAIN a «failed» into their own value (the reason
-// is documented there). Both sit side by side here so that the tally and the
-// row use the same table and cannot drift apart.
-$says = [
-    'sent'         => ['Angenommen',        'success'],
-    'bot'          => ['Bot abgewiesen',    'warning'],
-    // A gate that refuses is not a defect: intent colour, not failure colour.
-    'geo'          => ['Land gesperrt',     'warning'],
-    'limited'      => ['Limit erreicht',    'warning'],
-    'invalid'      => ['Eingabe abgelehnt', 'warning'],
-    'csrf'         => ['Token ungültig',    'warning'],
-    'failed'       => ['Versand scheiterte','danger'],
-    'throttled'    => ['Adress-Drossel',    'warning'],
-    'throttled-ip' => ['Herkunfts-Drossel', 'warning'],
-];
-$detailSays = [
-    'new'          => 'neues Konto',
-    'known'        => 'Adresse bekannt',
-    'throttled'    => 'Adress-Drossel',
-    'throttled-ip' => 'Herkunfts-Drossel',
-];
+use Z77\Module\Backend\Ui\Service\FormLogListing;
+
+$log = $this->partial('Service/FormLogController/_log', [
+    'rows' => $rows, 'definition' => $definition, 'state' => $state, 'paging' => $paging, 'actionBase' => $actionBase,
+], 'Z77\\Module\\Backend');
+if (!$isPage) {
+    echo $log;
+
+    return;
+}
 ?>
 <div class="be-list">
 
@@ -70,25 +57,18 @@ $detailSays = [
         <p class="be-list__section-hint">
             <?php /* State only (backend-screen.md §5, hint sweep 2026-12-08): which forms are
                      logged and who clears them is in `list.help`. */ ?>
-            Die <?= (int)$limit ?> jüngsten, neueste zuerst · Aufbewahrung <?= (int)$retention ?> Tage
+            Aufbewahrung <?= (int)$retention ?> Tage
+            <?php if ($cut): ?>
+                <br>Gezählt und aufgelistet sind nur die neuesten Einträge; ältere stehen im Ordner <code>logs</code> auf dem Server.
+            <?php endif; ?>
             <?php if (!$geoReady): ?>
-                <br><strong>Kein Länder-Datenbestand installiert</strong> — die Spalte «Land»
-                bleibt leer und die Sperrliste kann nie greifen, alles andere wird
+                <br><strong>Kein Länder-Datenbestand installiert</strong> — in der Spalte «Land»
+                steht «unbekannt» und die Sperrliste kann nie greifen, alles andere wird
                 trotzdem geführt (Einrichtung: docs/topics/geoip.md).
             <?php elseif ($geoBuilt !== null): ?>
                 <br>Länder-Datenbestand vom <?= e(date('d.m.Y', $geoBuilt)) ?>.
             <?php endif; ?>
         </p>
-
-        <?php if (count($forms) > 1 || $filter !== ''): ?>
-        <p class="be-list__section-hint">
-            Formular:
-            <?php if ($filter === ''): ?><strong>alle</strong><?php else: ?><a href="<?= e($actionBase) ?>/list">alle</a><?php endif; ?>
-            <?php foreach ($forms as $key): ?>
-                · <?php if ($filter === $key): ?><strong><?= e($key) ?></strong><?php else: ?><a href="<?= e($actionBase) ?>/list?form=<?= e(rawurlencode($key)) ?>"><?= e($key) ?></a><?php endif; ?>
-            <?php endforeach; ?>
-        </p>
-        <?php endif; ?>
 
         <?php if ($total === 0): ?>
             <p class="be-list__empty">
@@ -100,15 +80,15 @@ $detailSays = [
             <div>
                 <div class="be-list__tally-title">Woher</div>
                 <?php foreach ($byCountry as $code => $count):
-                    // «??» is not a country and cannot be blocked — an unknown
+                    // «unbekannt» is not a country and cannot be blocked — an unknown
                     // origin is localhost, a private range or a missing
                     // database, and blocking it would bar everyone the lookup
                     // cannot place. Same reason the gate itself fails open.
-                    $known     = $code !== '??';
+                    $known     = $code !== FormLogListing::UNKNOWN_COUNTRY;
                     $isBlocked = $known && isset($blocked[$code]);
                 ?>
                     <div class="be-list__tally-row">
-                        <span><?= $known ? e($code) : '<span class="be-list__cell--muted">unbekannt</span>' ?></span>
+                        <span<?= $known ? '' : ' class="be-list__cell--muted"' ?>><?= e((string)$code) ?></span>
                         <span class="be-list__tally-value">
                             <strong><?= (int)$count ?></strong>
                             <?php if ($known): ?>
@@ -124,7 +104,7 @@ $detailSays = [
                 <div class="be-list__tally-title">Was daraus wurde</div>
                 <?php foreach ($byOutcome as $key => $count): ?>
                     <div class="be-list__tally-row">
-                        <span><?= e($says[$key][0] ?? $key) ?></span>
+                        <span><?= e(FormLogListing::outcome((string)$key)[0]) ?></span>
                         <strong><?= (int)$count ?></strong>
                     </div>
                 <?php endforeach; ?>
@@ -140,56 +120,7 @@ $detailSays = [
         'actionBase'    => $actionBase,
     ], 'Z77\\Module\\Backend') ?>
 
-    <?php if ($total > 0): ?>
-    <section class="be-list__section">
-        <div class="be-list__section-header">
-            <h2 class="be-list__section-title">Protokoll</h2>
-        </div>
-
-        <table class="be-table">
-            <thead>
-                <tr>
-                    <th>Zeitpunkt</th>
-                    <th>Formular</th>
-                    <th>Land</th>
-                    <th>Herkunft</th>
-                    <th>Ausgang</th>
-                    <th>Identität</th>
-                    <th>Über</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php foreach ($rows as $row):
-                $effective = (string)($row['effective'] ?? $row['outcome'] ?? '');
-                $detail    = (string)($row['detail'] ?? '');
-                [$label, $tone] = $says[$effective] ?? [$effective, 'muted'];
-                // The note only still explains the row when it has not become
-                // the label itself.
-                if ($detail === $effective) {
-                    $detail = '';
-                }
-            ?>
-                <tr>
-                    <td class="be-table__cell--nowrap"><?= e($when($row['at'] ?? null)) ?></td>
-                    <td class="be-table__cell--muted"><?= e((string)($row['form'] ?? '—')) ?></td>
-                    <td><?= isset($row['country']) && $row['country'] !== null
-                            ? '<strong>' . e((string)$row['country']) . '</strong>'
-                            : '<span class="be-table__cell--muted">—</span>' ?></td>
-                    <td class="be-table__cell--muted be-table__cell--nowrap"><?= e((string)($row['ip'] ?? '—')) ?></td>
-                    <td>
-                        <span class="badge badge--<?= e($tone) ?>"><?= e($label) ?></span>
-                        <?php if ($detail !== ''): ?>
-                            <span class="be-table__cell--muted"><?= e($detailSays[$detail] ?? $detail) ?></span>
-                        <?php endif; ?>
-                    </td>
-                    <td><?= e((string)($row['identity'] ?? '—')) ?></td>
-                    <td class="be-table__cell--muted"><?= e((string)($row['origin'] ?? '—')) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    </section>
-    <?php endif; ?>
+    <?= $total > 0 ? $log : '' ?>
 
     <?php if ($geoReady): ?>
         <p class="be-list__note">
