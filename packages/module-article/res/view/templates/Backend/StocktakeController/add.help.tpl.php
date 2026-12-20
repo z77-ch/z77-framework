@@ -8,7 +8,7 @@
 
 <section data-help-field="count_time">
 <h3>Zählzeitpunkt</h3>
-<p>Der Moment, für den die Zählung gilt. Verglichen wird mit dem Bestand genau zu dieser Zeit; was später geliefert wird, zählt nicht mit. Am einfachsten ist ein Zeitpunkt, an dem nichts das Lager verlässt, z.B. der Feierabend.</p>
+<p>Der Moment, für den die Zählung gilt. Verglichen wird mit dem Bestand genau zu dieser Zeit; was später geliefert wird, zählt nicht mit. Am einfachsten ist ein Zeitpunkt, an dem nichts das Lager verlässt, z.B. der Feierabend. Vorgeschlagen ist die nächste volle Minute; so zählt alles mit, was bis jetzt gebucht ist.</p>
 <p>Er darf in der <strong>Vergangenheit</strong> liegen: im Januar die Inventur per 31.12. eröffnen, nur die Abweichungen eintragen und abschliessen. Er darf auch noch bevorstehen; abschliessen lässt sich die Inventur dann erst danach.</p>
 <p>Er muss <strong>nach</strong> dem Schritt «Lager in Betrieb nehmen» liegen: Was bis dahin geliefert wurde, bucht der Schritt ab, und in einer früheren Zählung fehlt es schon — es würde doppelt abgezogen. Für eine Inventur per Jahresende muss der Schritt also vorher erledigt sein.</p>
 <p>Er muss auch <strong>nach</strong> einem gebuchten «Anfangsbestand» liegen: Diese Ware ist schon mitgezählt und käme noch einmal dazu. <strong>Wer zuerst zählt, braucht keinen Anfangsbestand</strong> — die Inventur setzt den Bestand selbst. Ist schon einer gebucht: unter Lager › Bewegungen das Schloss der Zeile öffnen und stornieren.</p>

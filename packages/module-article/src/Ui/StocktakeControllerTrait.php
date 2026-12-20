@@ -144,7 +144,9 @@ trait StocktakeControllerTrait
     {
         $request = DI::getRequest();
         $now     = new \DateTimeImmutable();
-        $typed   = $now->format('Y-m-d\TH:i');
+        // Proposed is the NEXT full minute: the field knows no seconds, and the running minute would leave out
+        // what was booked in it a moment ago — counted on the shelf, missing in the Soll, so added twice.
+        $typed   = $now->modify('+1 minute')->format('Y-m-d\TH:i');
         $group   = max(0, (int) $request->getGetParameter('group'));
         $errors  = [];
         $error   = '';

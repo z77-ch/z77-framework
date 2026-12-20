@@ -1111,7 +1111,11 @@ $iGo = static function (string $action, array $get = [], ?array $post = null, bo
 check('I23 driven: the list as a page (action cell, toolbar with the tabs), empty tab «Offen»; «Abgeschlossen» searched by number shows the replaced one',
     str_contains($iH, 'Keine Inventur offen.') && $iX->layoutManager->sections['hc1'] === ['Backend/StocktakeController/act'] && $iX->layoutManager->sections['hc2'] === ['Backend/StocktakeController/toolbar']
     && str_contains($iHs, "ersetzt durch Inventur {$id4}") && substr_count($iHs, 'data-entity="stocktake:') === 1);
+$iFrom           = new \DateTimeImmutable();
 [$iNo]           = $iGo('add', ['group' => (string) $iKaese]);
+$iSet            = preg_match('/name="count_time" value="([^"]+)"/', $iNo, $iM) === 1 ? new \DateTimeImmutable($iM[1]) : null;
+check('I24a the proposed count time is the next full minute — a receipt booked seconds ago is part of the Soll; the running minute left it out and the count added it a second time (found 2026-12-20)',
+    $iSet !== null && $iSet > $iFrom && $iSet <= $iFrom->modify('+65 seconds'), json_encode([$iM[1] ?? null, $iFrom->format('c')]));
 [$iErr]          = $iGo('add', [], ['count_time' => 'gestern', 'group' => (string) $iWein]);
 [, $iEnv, $iFl]  = $iGo('add', [], ['count_time' => (new \DateTimeImmutable('-1 hour'))->format('Y-m-d\TH:i'), 'group' => (string) $iKaese]);
 $id7             = (int) $db->fetchOne("SELECT id FROM stocktake WHERE state = 'open'");
