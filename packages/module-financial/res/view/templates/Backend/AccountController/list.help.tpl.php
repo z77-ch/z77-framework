@@ -59,6 +59,7 @@
 <section data-help-field="parent_id">
 <h4>Gruppe</h4>
 <p>Die übergeordnete Gruppe, unter der das Konto eingerückt steht. «keine (oberste Ebene)» für eine Klasse wie «1 Aktiven».</p>
+<p>Das Feld öffnet die Gruppen des Kontenplans: ein Suchfeld findet eine Gruppe nach Nummer oder Bezeichnung auf allen Ebenen, «›» öffnet die nächste Ebene, «×» stellt das Konto auf die oberste Ebene. Eine Gruppe kann nicht unter sich selbst oder einer ihrer Untergruppen stehen; darum fehlen diese in der Auswahl.</p>
 </section>
 <section data-help-field="active">
 <h4>Aktiv</h4>

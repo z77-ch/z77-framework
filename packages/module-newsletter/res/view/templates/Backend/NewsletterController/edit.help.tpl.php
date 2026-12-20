@@ -64,7 +64,7 @@
 
 <section data-help-field="p-group">
 <h3>Gruppe</h3>
-<p><strong>Alle</strong>, oder nur die Adressen aktiver Kontakte einer Kontaktgruppe (Stammdaten › Kontakte › Kontaktgruppen). Eine Gruppe steht mit ihrem Pfad in der Liste, z. B. «Kunden › Schweiz › Deutsch», und schliesst ihre Untergruppen ein: «Kunden» erreicht auch die Kontakte in «Kunden › Schweiz».</p>
+<p><strong>Alle</strong>, oder nur die Adressen aktiver Kontakte einer Kontaktgruppe (Stammdaten › Kontakte › Kontaktgruppen). Eine Gruppe steht mit ihrem Pfad im Feld, z. B. «Kunden › Schweiz», und schliesst ihre Untergruppen ein: «Kunden» erreicht auch die Kontakte in «Kunden › Schweiz». Das Feld öffnet den ganzen Baum: ein Suchfeld findet eine Gruppe auf allen Ebenen, «›» öffnet die nächste Ebene, «×» stellt wieder «Alle» ein.</p>
 <p>Mit einer <strong>Rolle</strong> zusammen gilt beides: «Debitor» und «Kunden › Schweiz» erreicht nur die Debitoren dieser Gruppe.</p>
 <p>Die Mitglieder zählen, wie sie beim Senden sind — bei einem geplanten Versand zum geplanten Zeitpunkt; was danach in der Gruppe ändert, betrifft einen gesendeten Newsletter nicht mehr. Wird die gewählte Gruppe gelöscht, sendet der Newsletter nicht: «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»</p>
 </section>

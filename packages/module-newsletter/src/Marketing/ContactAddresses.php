@@ -33,7 +33,7 @@ use Z77\Shared\Mail\LetterSalutation;
  *   - **Rolle** (`role`): the holders of ONE role another module registers under `contactRoles` whose class
  *     implements `ListsContacts` («Debitor», «Kreditor»); a role without that interface is not offered;
  *   - **Gruppe** (`group`): ONE contact group, labelled with its path in tree order («Kunden › Schweiz ›
- *     Deutsch»), its sub-groups included. Offered whenever module-contact has groups — ALSO with an empty
+ *     Deutsch»), its sub-groups included; drawn as the shared tree picker (`nodes`, 2026-12-20). Offered whenever module-contact has groups — ALSO with an empty
  *     tree: `BlockSchemaValidator::normalize()` keeps only the schema's keys, so a field that vanished with the
  *     last group would silently turn a draft for «Kunden» into one for everyone;
  *   - both: the contact is a holder AND a member. A stored role or group that no longer exists is REFUSED,
@@ -99,12 +99,14 @@ final class ContactAddresses implements AddressProvider, OptionalSource
         ];
         if (self::groupsSupported()) {
             $groups = [self::ALL => 'Alle'];
+            $nodes  = [];
             $tree   = $this->tree();
             foreach ($tree->rows() as $row) {
                 $id          = (int) $row['group']->getId();
                 $groups[$id] = $tree->path($id);
+                $nodes[]     = ['id' => $id, 'parent' => $row['group']->getParentId(), 'name' => $row['group']->getName()];
             }
-            $fields[] = ['key' => self::GROUP, 'kind' => 'select', 'label' => 'Gruppe', 'options' => $groups, 'default' => self::ALL, 'required' => true];
+            $fields[] = ['key' => self::GROUP, 'kind' => 'select', 'label' => 'Gruppe', 'options' => $groups, 'nodes' => $nodes, 'default' => self::ALL, 'required' => true];
         }
 
         return $fields;

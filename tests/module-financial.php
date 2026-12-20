@@ -1761,11 +1761,23 @@ check('R40q the page: «Halbjahr» on the balance sheet of 2027-28 compares the 
 
 [$ctx, $html] = $page('accountStatement', ['year' => '2030-31']);
 check('R42 account statement without an account: the form with the postable accounts, no report', $ctx['report'] === null && str_contains($html, 'Konto wählen') && str_contains($html, '<option value="1020"'));
+check('R42b … the account is the TYPED field of the journal (2026-12-20, was a select of the whole chart): number + suggestions «1020 …», the posted name and the address unchanged, not marked; a group is no suggestion',
+    preg_match('~<input type="text" id="report-account" name="account" list="report-accounts" value="" inputmode="numeric" autocomplete="off" required aria-invalid="false">~', $html) === 1
+    && preg_match('~<datalist id="report-accounts">.*<option value="1020">1020 [^<]+</option>.*</datalist>~s', $html) === 1 && !str_contains($html, '<option value="102">') && !str_contains($html, '<select id="report-account"'));
 [$ctx, $html] = $page('accountStatement', ['year' => '2030-31', 'account' => '1020']);
 check('R43 … with 1020: «Anfangssaldo», entry 3 as two split rows (no «div.»), the closing 8\'969.80, and the entry number linking to the journal detail', str_contains($html, 'Anfangssaldo') && substr_count($html, ' data-split>') === 2 && !str_contains($html, 'div.') && str_contains($html, "8&apos;969.80")
     && str_contains($html, '/backend/finance/journal/detail?id=' . $entryRow('2030-31', 7)['id']));
 check('R44 … the year selection (hc1 dropdown) keeps the account and drops the dates; an unknown account says so', str_contains($html, '/backend/finance/report/account-statement?year=2030-31&amp;account=1020"')
     && str_contains($page('accountStatement', ['year' => '2030-31', 'account' => '4711'])[1], 'gibt es nicht'));
+[$ctxNone, $htmlNone] = $page('accountStatement', ['year' => '2030-31', 'account' => '4711']);
+[$ctxWord, $htmlWord] = $page('accountStatement', ['year' => '2030-31', 'account' => 'Flüssige Mittel']);
+[$ctxFull]            = $page('accountStatement', ['year' => '2030-31', 'account' => '1020 Bankguthaben']);
+[$ctxGroup, $htmlGroup] = $page('accountStatement', ['year' => '2030-31', 'account' => '100']);
+check('R44b the typed account: an unknown one keeps the text in the field, marked, and the plain sentence (no report); words are named as typed; «1020 Bankguthaben» reads as 1020; a GROUP in the address answers as before (its empty statement)',
+    $ctxNone['report'] === null && $ctxNone['accountMissing'] === true && str_contains($htmlNone, 'value="4711" inputmode="numeric" autocomplete="off" required aria-invalid="true"') && str_contains($htmlNone, 'Das Konto «4711» gibt es nicht.')
+    && $ctxWord['report'] === null && str_contains($htmlWord, 'Das Konto «Flüssige Mittel» gibt es nicht.')
+    && $ctxFull['accountNumber'] === '1020' && $ctxFull['report'] !== null && $ctxFull['accountMissing'] === false
+    && $ctxGroup['report'] !== null && str_contains($htmlGroup, 'Kontoblatt <code>100</code>') && str_contains($htmlGroup, 'value="100" inputmode'));
 [$ctx, $html] = $page('journal', ['year' => '2030-31', 'from' => '2030-09-01', 'to' => '2030-09-30']);
 check('R45 journal page: September — the sale and its reversal with «Storno von 2030-31/5», the total line', str_contains($html, 'Rechnung R-2') && str_contains($html, 'Storno von 2030-31/5') && str_contains($html, 'Total Zeitraum (2 Buchungen)'));
 [$ctx, $html] = $page('accountStatement', ['year' => '2030-31', 'account' => '1020', 'page' => '5']);
@@ -1870,6 +1882,28 @@ check('KP6 the edit WINDOW (ADR-047): titles «Konto 1100 — …», «Gruppe 11
     && !str_contains($kpWin . $kpGroup . $kpNew, 'Schliessen') && !str_contains($kpWin . $kpGroup . $kpNew, 'Abbrechen') && !str_contains($kpWin, 'be-list__section-title')
     && substr_count($kpWin . $kpGroup . $kpNew, 'data-dirty="clean"') === 3
     && preg_match('~<input type="checkbox" class="be-switch__input" id="account-active" checked disabled~', $kpWin) === 1 && str_contains($kpWin, '<small data-active-lock>Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden.</small>'), $kpWin);
+$kpGroupAcc = static function (int $id, string $number, ?Account $parent, bool $postable = false, bool $active = true): Account {
+    $a = new Account(['number' => $number, 'name' => 'G' . $number, 'type' => 'asset', 'postable' => $postable, 'active' => $active]);
+    $a->setParent($parent);
+    (fn() => $this->id = $id)->call($a);
+    return $a;
+};
+$kpG1   = $kpGroupAcc(1, '1', null);
+$kpG10  = $kpGroupAcc(2, '10', $kpG1, active: false);
+$kpG100 = $kpGroupAcc(3, '100', $kpG10);
+$kpG110 = $kpGroupAcc(4, '110', $kpG1, active: false);
+$kpG2   = $kpGroupAcc(6, '2', null);
+$kpGTree = new \Z77\Module\Financial\Ui\AccountTree([$kpG1, $kpG10, $kpG100, $kpGroupAcc(5, '1000', $kpG100, true), $kpG110, $kpG2]);
+$kpPick  = static fn(array $nodes): array => array_values(array_map(static fn(array $n): int => $n['id'], array_filter($nodes, static fn(array $n): bool => ($n['pick'] ?? true) !== false)));
+check('KP6b «Gruppe» (2026-12-20) — AccountTree::groupNodes(): the active groups in tree order, «number name»; an inactive one ABOVE an active one only stands in the path, an inactive leaf group is left out unless it is the kept one; the account itself and what hangs below it are no target (the validator refuses them); no postable account',
+    $kpGTree->groupNodes() === [['id' => 1, 'parent' => null, 'name' => '1 G1'], ['id' => 2, 'parent' => 1, 'name' => '10 G10', 'note' => 'inaktiv', 'pick' => false], ['id' => 3, 'parent' => 2, 'name' => '100 G100'], ['id' => 6, 'parent' => null, 'name' => '2 G2']]
+    && $kpPick($kpGTree->groupNodes(keep: 4)) === [1, 3, 4, 6] && $kpPick($kpGTree->groupNodes(without: 3)) === [1, 6] && $kpPick($kpGTree->groupNodes(without: 1)) === [6] && $kpPick($kpGTree->groupNodes(without: 5)) === [1, 3, 6],
+    json_encode($kpGTree->groupNodes()));
+$kpField = $renderer->partial('Backend/AccountController/edit', ['entry' => $kpAcc('1100'), 'entityCsrf' => 'tok', 'validator' => new AccountValidator($kpAcc('1100')), 'typeLabels' => [], 'lockedBy' => null, 'window' => true, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/account',
+    'groups' => (new \Z77\Module\Financial\Ui\AccountTree($em->getRepository(Account::class)->allInOrder()))->groupNodes($kpIds['110'], $kpIds['1100'])]);
+check('KP6c the window\'s «Gruppe» is the shared tree picker as a form field: its <label for> on the select, `parent_id` posted as before, «– keine (oberste Ebene) –» = 0 first, the current group chosen, named by its path',
+    str_contains($kpField, '<label for="account-parent">Gruppe</label>') && preg_match('~<select class="be-tree-picker__select" name="parent_id" id="account-parent" aria-label="Gruppe" data-tree-picker-select>\s*<option value="0">– keine \(oberste Ebene\) –</option>~', $kpField) === 1
+    && preg_match('~<option value="' . $kpIds['110'] . '" selected>1 [^<]+ › 10 [^<]+ › 110 [^<]+</option>~', $kpField) === 1 && !str_contains($kpField, '<option value="' . $kpIds['1100'] . '"'), $kpField);
 check('KP7 the column search: «debit» in the name finds 1100 inside the open tab, its path (class 1, heading 10, group 110) shown and opened, the badge counts «Treffer»; an account without the word is not shown',
     $kpSearch->isSearching() && $kpSearch->shows($kpIds['1100']) && $kpSearch->shows($kpIds['110']) && $kpSearch->opens($kpIds['110']) && $kpSearch->opens($kpIds['1']) && !$kpSearch->shows($kpIds['1000'])
     && str_contains($kpFound, 'data-field="number">1100<') && !str_contains($kpFound, 'data-field="number">1000<') && preg_match('~id="account-open-' . $kpIds['110'] . '"[^>]*checked~', $kpFound) === 1 && str_contains($kpFound, 'Treffer'), $kpFound);

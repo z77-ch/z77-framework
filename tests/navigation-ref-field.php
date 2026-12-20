@@ -19,7 +19,9 @@
  *      full path as its title;
  *   C. the server, unchanged: a chosen id is saved as `ref`, «— kein Verweis» ('') clears it,
  *      an unknown id and a ref to a ref are refused with the validator's message and nothing is
- *      written.
+ *      written;
+ *   D. «Navigations-Ziel» of an URL alias is the same field (2026-12-20): the options are the targets of
+ *      before, the id is saved and refused as before.
  *
  * The behaviour in the browser (search, keys, the choice in the select): tests/core-js.mjs (T)
  * and tests/core-js-windows-browser.mjs (12).
@@ -171,7 +173,7 @@ $opts = $options($h);
 $chosen = array_values(array_filter($opts, static fn(array $o) => $o['selected']));
 check('B1 its target is the chosen option', count($chosen) === 1 && $chosen[0]['value'] === '42', json_encode($chosen, JSON_UNESCAPED_UNICODE));
 check('B2 the field shows the shortened path, the full path as its title',
-    str_contains($h, '<summary class="be-tree-picker__field" title="Frontend › Hauptnavigation › Angebot › Kurse › Yoga">')
+    str_contains($h, '<summary class="be-tree-picker__field" title="Frontend › Hauptnavigation › Angebot › Kurse › Yoga" id="navigation-ref-field">')
     && str_contains($h, '<span class="be-tree-picker__value"><span class="be-tree-picker__up">Frontend › … › </span>Yoga</span>'));
 check('B3 the island names the value', ($island($h)['value'] ?? null) === 42);
 $res = $b->fetchGet('/backend/content/navigation/edit?id=41');
@@ -210,6 +212,35 @@ $res = $b->fetchPost('/backend/content/navigation/edit?id=44', $editBody(44, '43
 check('C5 another target is saved', ($stored(44)['ref'] ?? null) === 43, $res[0] . ' ' . substr($res[2], 0, 300));
 $res = $b->fetchPost('/backend/content/navigation/edit?id=44', $editBody(44, ''), $token);
 check('C6 «— kein Verweis» clears the ref', array_key_exists('ref', (array) $stored(44)) && $stored(44)['ref'] === null, $res[0] . ' ' . substr($res[2], 0, 300));
+
+echo "D. «Navigations-Ziel» of an URL alias: the same field (2026-12-20)\n";
+$aliasFile = $site . '/data/framework/routing/navigation_aliases.json';
+$aliases   = static fn(): array => json_decode((string) file_get_contents($aliasFile), true);
+$res   = $b->fetchGet('/backend/content/navigation-alias/add');
+$h     = $html($res);
+$aOpts = static function (string $h): array {
+    preg_match('#<select class="be-tree-picker__select" name="navigation_id"[^>]*>(.*?)</select>#s', $h, $m);
+    preg_match_all('#<option value="([^"]*)"( selected)?>([^<]*)</option>#', $m[1] ?? '', $o, PREG_SET_ORDER);
+    return array_map(static fn(array $x): array => ['value' => $x[1], 'selected' => $x[2] !== '', 'text' => html_entity_decode($x[3], ENT_QUOTES, 'UTF-8')], $o);
+};
+$opts   = $aOpts($h);
+$values = array_values(array_filter(array_column($opts, 'value'), static fn($v) => $v !== ''));
+sort($values);
+check('D1 the shared tree picker, its <label for> on the select `navigation_id`; «— wählen —» = \'\' first and chosen; no × (a target is required)',
+    $res[0] === 200 && str_contains($h, '<label for="alias-navigation_id">Navigations-Ziel</label>') && str_contains($h, 'name="navigation_id" id="alias-navigation_id" aria-label="Navigations-Ziel" data-tree-picker-select>')
+    && ($opts[0] ?? null) === ['value' => '', 'selected' => true, 'text' => '— wählen —'] && !str_contains($h, 'data-tree-picker-clear'), $res[0] . ' ' . substr(strip_tags($h), 0, 200));
+check('D2 the options are EXACTLY the targets of before (an address, not a ref), named by path and address',
+    $values === $targetsFor(null) && in_array('Frontend › Hauptnavigation › Angebot › Kurse › Yoga (/frontend/main/index/yoga)', array_column($opts, 'text'), true), implode(',', $values) . ' vs ' . implode(',', $targetsFor(null)));
+$before = $aliases();
+$res = $b->fetchPost('/backend/content/navigation-alias/add', ['active' => true, 'navigation_id' => '', 'path' => '/yoga', 'is_canonical' => false, 'accepts_slugs' => false], $token);
+check('D3 without a target: refused with the message of before, the field marked invalid, nothing written',
+    str_contains($html($res), 'Ein Alias braucht ein Navigations-Ziel.') && str_contains($html($res), 'aria-label="Navigations-Ziel" aria-invalid="true" data-tree-picker-select>') && $aliases() === $before, substr(strip_tags($html($res)), 0, 300));
+$res = $b->fetchPost('/backend/content/navigation-alias/add', ['active' => true, 'navigation_id' => '42', 'path' => '/yoga', 'is_canonical' => false, 'accepts_slugs' => false], $token);
+$new = array_values(array_filter($aliases(), static fn(array $a): bool => $a['path'] === '/yoga'))[0] ?? [];
+check('D4 a chosen target is saved as `navigation_id`', ($new['navigation_id'] ?? null) === 42, $res[0] . ' ' . substr($res[2], 0, 300));
+$h = $html($b->fetchGet('/backend/content/navigation-alias/edit?id=' . (int) ($new['id'] ?? 0)));
+check('D5 … and shown again: the option chosen, the field with the shortened path',
+    array_column(array_filter($aOpts($h), static fn(array $o): bool => $o['selected']), 'value') === ['42'] && str_contains($h, '<span class="be-tree-picker__up">Frontend › … › </span>Yoga</span>'));
 
 $log = (string) @file_get_contents($site . '/logs/php-error.log') . (string) @file_get_contents($base . '/server.log');
 check('no PHP fatal or warning in the logs', !preg_match('/PHP (Fatal|Warning)/', $log), (string) (preg_match('/.*PHP (Fatal|Warning).*/', $log, $m) ? $m[0] : ''));

@@ -41,8 +41,8 @@ use Z77\Core\DI,
  *     actions): «Bearbeiten», «Untergruppe anlegen», «Löschen …»;
  *   - `add` (`?parent=<id>` starts under that group) / `edit` — the group DIALOG (a modal like the
  *     address types, plan D10): «Name», «Kürzel» (optional, at most 8 characters, unique — the
- *     contact list's «Gruppen» shows it, owner 2026-12-09), «Übergeordnete Gruppe» (indented options
- *     without the group's own subtree — another choice MOVES the group with its sub-groups and members);
+ *     contact list's «Gruppen» shows it, owner 2026-12-09), «Übergeordnete Gruppe» (the shared tree
+ *     picker without the group's own subtree — another choice MOVES the group with its sub-groups and members);
  *   - `confirm-delete` / `delete` — the question naming the path and the number of contacts that
  *     lose the group (owner Q1: deleted after the confirmation, the contacts stay); a group with
  *     sub-groups is refused («zuerst … verschieben oder löschen»), the dialog offers no delete.
@@ -202,23 +202,24 @@ trait ContactGroupControllerTrait
     }
 
     /**
-     * The options of «Übergeordnete Gruppe»: every group in tree order with its depth, WITHOUT the
-     * edited group's own subtree (a group cannot hang under itself — the validator refuses it too).
+     * The choice of «Übergeordnete Gruppe» as the nodes of the shared tree picker (a form field):
+     * every group in tree order, WITHOUT the edited group's own subtree (a group cannot hang under
+     * itself — the validator refuses it too).
      *
-     * @return list<array{id: int, name: string, depth: int}>
+     * @return list<array{id: int, parent: int|null, name: string}>
      */
     private static function contactGroupParents(ContactGroupTree $tree, ?ContactGroup $group): array
     {
         $without = $group !== null ? $tree->subtreeIds((int) $group->getId()) : [];
-        $options = [];
+        $nodes   = [];
         foreach ($tree->rows() as $row) {
             $id = (int) $row['group']->getId();
             if (!in_array($id, $without, true)) {
-                $options[] = ['id' => $id, 'name' => $row['group']->getName(), 'depth' => $row['depth']];
+                $nodes[] = ['id' => $id, 'parent' => $row['group']->getParentId(), 'name' => $row['group']->getName()];
             }
         }
 
-        return $options;
+        return $nodes;
     }
 
     // ── delete ───────────────────────────────────────────────────────────

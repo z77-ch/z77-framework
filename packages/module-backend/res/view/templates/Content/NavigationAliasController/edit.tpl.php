@@ -1,6 +1,6 @@
 <?php
 /** @var \Z77\Shared\Entities\NavigationAlias $alias */
-/** @var \Z77\Shared\Entities\Navigation[] $navOptions */
+/** @var list<array<string, mixed>> $navNodes the whole menu as tree-picker nodes, the alias targets choosable (Ui\Content\NavigationNodes) */
 /** @var string $entityCsrf */
 /** @var \Z77\Persistence\Validation\EntityValidator $validator */
 
@@ -39,16 +39,28 @@ $fieldError = function (string $name) use ($validator): string {
 
         <div class="be-form__grid" style="grid-template-columns:1fr">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Navigations-Ziel</label>
-                <select name="navigation_id" required
-                        aria-invalid="<?= $validator->hasFieldError('navigation_id') ? 'true' : 'false' ?>">
-                    <option value="">— wählen —</option>
-                    <?php foreach ($navOptions as $opt): ?>
-                    <option value="<?= e($opt->getId()) ?>"<?= $alias->getNavigationId() === $opt->getId() ? ' selected' : '' ?>>
-                        <?= e($opt->getName()) ?> (<?= e($opt->getCanonicalPath()) ?>)
-                    </option>
-                    <?php endforeach; ?>
-                </select>
+                <label for="alias-navigation_id">Navigations-Ziel</label>
+                <?php // The shared tree picker as a FORM FIELD (as «Verweis» of a navigation entry): a search over the
+                      // whole menu with the path; without the script a plain select. Posts `navigation_id`, as before. ?>
+                <?= $this->partial('partials/treePicker', [
+                    'id'       => 'alias-navigation_id-picker',
+                    'name'     => 'navigation_id',
+                    'selectId' => 'alias-navigation_id',
+                    'label'    => 'Navigations-Ziel',
+                    'allLabel' => '— wählen —',
+                    'required' => true,
+                    'invalid'  => $validator->hasFieldError('navigation_id'),
+                    'nodes'    => $navNodes,
+                    'value'    => $alias->getNavigationId(),
+                    'labels'   => [
+                        'search' => 'Eintrag suchen …',
+                        'top'    => 'Alle Bereiche',
+                        'allIn'  => 'Ziel: «%s»',
+                        'open'   => 'Unterpunkte öffnen',
+                        'none'   => 'Kein Eintrag gefunden.',
+                        'level'  => '%d Einträge',
+                    ],
+                ], 'Z77\\Shared') ?>
                 <?= raw($fieldError('navigation_id')) ?>
             </div>
 

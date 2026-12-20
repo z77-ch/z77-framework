@@ -18,6 +18,7 @@
 <section data-help-field="navigation_id">
 <h3>Navigations-Ziel</h3>
 <p>Der Menüeintrag, dessen Seite unter diesem Pfad erscheint. Angeboten werden nur Einträge mit eigener Seite (keine Öffner, keine Verweise).</p>
+<p>Das Feld öffnet das ganze Menü: ein Suchfeld findet einen Eintrag auf allen Ebenen (mit seinem Pfad), «›» öffnet die nächste Ebene.</p>
 </section>
 
 <section data-help-field="path">

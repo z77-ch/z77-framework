@@ -134,6 +134,59 @@ final class AccountTree
         return $children === [] ? self::BLOCK : self::HEADING;
     }
 
+    /**
+     * The GROUPS as the nodes of the window's field «Gruppe» (the shared tree picker, `Z77\Shared`
+     * `partials/treePicker` with `name`), tree order. Choosable: every active group and $keep (the
+     * group the account already names, kept although it was deactivated since), without $without and
+     * what hangs below it — `AccountValidator::validateParent()` refuses those. An inactive group above
+     * a choosable one stays in the path (`pick: false`); any other is left out. A node reads like the
+     * chart («110 Forderungen»), so number and name are both found.
+     *
+     * @return list<array{id: int, parent: ?int, name: string, note?: string, pick?: false}>
+     */
+    public function groupNodes(?int $keep = null, ?int $without = null): array
+    {
+        $groups = [];   // tree order, the subtree of $without cut
+        $stack  = array_reverse($this->roots);
+        while ($stack !== []) {
+            $id = array_pop($stack);
+            if ($id === $without) {
+                continue;
+            }
+            if (!$this->accounts[$id]->isPostable()) {
+                $groups[] = $id;
+            }
+            array_push($stack, ...array_reverse($this->children[$id]));
+        }
+
+        $offered = $shown = [];
+        foreach ($groups as $id) {
+            if ($this->accounts[$id]->isActive() || $id === $keep) {
+                $offered[$id] = true;
+                for ($above = $id; $above !== null && !isset($shown[$above]); $above = $this->parents[$above]) {
+                    $shown[$above] = true;
+                }
+            }
+        }
+
+        $nodes = [];
+        foreach ($groups as $id) {
+            if (!isset($shown[$id])) {
+                continue;
+            }
+            $node = ['id' => $id, 'parent' => $this->parents[$id], 'name' => $this->accounts[$id]->label()];
+            if (!$this->accounts[$id]->isActive()) {
+                $node['note'] = 'inaktiv';
+            }
+            if (!isset($offered[$id])) {
+                $node['pick'] = false;
+            }
+            $nodes[] = $node;
+        }
+
+        return $nodes;
+    }
+
     /** How far below its class the node stands (a class 0, its main group 1 …) — the row's weight step. */
     public function level(int $id): int
     {

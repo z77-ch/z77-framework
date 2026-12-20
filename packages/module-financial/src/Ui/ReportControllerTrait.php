@@ -249,10 +249,21 @@ trait ReportControllerTrait
         ], array_map(static fn(ReportRange $r) => $r->span(), $ranges));
     }
 
-    /** `?account=` an account NUMBER (any account of the chart; the select offers the postable ones), `?page=`. */
+    /**
+     * The account the request names: its NUMBER — «1020 Bankguthaben» reads as 1020, like the journal's
+     * account fields; anything else stays as typed, so the page can name what it did not find.
+     */
+    private function reportAccountNumber(): string
+    {
+        $typed = $this->reportParameter('account');
+
+        return preg_match('/^([0-9]{1,' . Account::NUMBER_LENGTH . '})\s/', $typed, $m) ? $m[1] : $typed;
+    }
+
+    /** `?account=` an account NUMBER (any account of the chart; the field's list offers the postable ones), `?page=`. */
     protected function accountStatementAction(): HtmlResponse
     {
-        $number = $this->reportParameter('account');
+        $number = $this->reportAccountNumber();
         $page   = (int) $this->reportParameter('page');
 
         return $this->reportPage('accountStatement', 'account-statement', function (ReportRange $range) use ($number, $page) {
@@ -286,10 +297,13 @@ trait ReportControllerTrait
         $printedAt = (new \DateTimeImmutable())->format('d.m.Y H:i');
         $title     = self::REPORT_TABS[$tab];
         if ($tab === 'account-statement') {
-            $number  = $this->reportParameter('account');
+            $number  = $this->reportAccountNumber();
             $account = $number === '' ? null : $this->reportAccounts()->findOneBy(['number' => $number]);
             if ($account === null) {
-                return $this->redirect($this->reportBase() . '/account-statement');
+                // Back to the page, which says what is missing — with the typed account and the range.
+                return $this->redirect($this->reportBase() . '/account-statement' . ($number === '' ? '' : '?' . http_build_query([
+                    'year' => $range->year->getCode(), 'from' => $range->fromDay(), 'to' => $range->toDay(), 'account' => $number,
+                ])));
             }
             // Every line as ONE SQL stream (review 2026-10-13); the file name carries the account.
             $pdf   = ReportPdf::accountStatement($this->ledgerReports()->accountStatementForPdf($account, $range), $range, $issuer, $printedAt);

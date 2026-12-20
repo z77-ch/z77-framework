@@ -1540,14 +1540,22 @@ $k4BadDraft = new ContactGroupDraft('', 6);
 $k4BadVal   = new ContactGroupValidator($k4BadDraft, $cTree, null);
 $k4BadVal->isValid();
 $k4GNew     = $k4R->partial('Backend/ContactGroupController/edit', ['group' => null, 'draft' => $k4BadDraft, 'validator' => $k4BadVal, 'parents' => (new \ReflectionMethod($k4GHost, 'contactGroupParents'))->invoke(null, $cTree, null), 'path' => '', 'entityCsrf' => '', 'actionBase' => '/backend/contact/contact-group']);
-check('K4-13 the group dialog (a MODAL, plan D10): title by the PATH, «Speichern» under it, «Name» and «Übergeordnete Gruppe» — «— keine (oberste Ebene)» first, the groups indented, WITHOUT the group\'s own subtree (Schweiz: not Schweiz, Gesundheit, Deutsch); «anlegen» without a token, the posted parent selected, the field error shown',
-    array_column($k4Parents, 'id') === [1, 6, 7, 2] && array_column($k4Parents, 'depth') === [0, 1, 2, 0]
+check('K4-13 the group dialog (a MODAL, plan D10): title by the PATH, «Speichern» under it, «Name» and «Übergeordnete Gruppe» — the shared tree picker as a form field (2026-12-20), its select posts `parent_id`: «— keine (oberste Ebene)» = 0 first, the groups by their path, WITHOUT the group\'s own subtree (Schweiz: not Schweiz, Gesundheit, Deutsch); «anlegen» without a token, the posted parent selected, the field error shown',
+    $k4Parents === [['id' => 1, 'parent' => null, 'name' => 'Kunden'], ['id' => 6, 'parent' => 1, 'name' => 'Deutschland'], ['id' => 7, 'parent' => 6, 'name' => 'Deutsch'], ['id' => 2, 'parent' => null, 'name' => 'Lieferanten']]
     && str_contains($k4GEdit, '<h2 class="be-modal__title">Kontaktgruppe «Kunden › Schweiz» bearbeiten</h2>') && str_contains($k4GEdit, 'data-fetch-post="/backend/contact/contact-group/edit?id=3"')
     && str_contains($k4GEdit, 'name="entity_csrf" value="tok"') && str_contains($k4GEdit, 'name="name" value="Schweiz"') && str_contains($k4GEdit, '<option value="1" selected>Kunden</option>')
-    && str_contains($k4GEdit, '>— keine (oberste Ebene)</option>') && str_contains($k4GEdit, '<option value="7">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Deutsch</option>')
-    && !str_contains($k4GEdit, '<option value="5"') && strpos($k4GEdit, 'class="be-modal__header"') < strpos($k4GEdit, 'class="z77-form-actions"')
+    && str_contains($k4GEdit, '<label for="contact-group-parent">Übergeordnete Gruppe</label>') && str_contains($k4GEdit, '<select class="be-tree-picker__select" name="parent_id" id="contact-group-parent" aria-label="Übergeordnete Gruppe" data-tree-picker-select>')
+    && str_contains($k4GEdit, '<option value="0">— keine (oberste Ebene)</option>') && str_contains($k4GEdit, '<option value="7">Kunden › Deutschland › Deutsch</option>')
+    && !str_contains($k4GEdit, '<option value="5"') && !str_contains($k4GEdit, '<option value="3"') && strpos($k4GEdit, 'class="be-modal__header"') < strpos($k4GEdit, 'class="z77-form-actions"')
     && str_contains($k4GNew, '>Kontaktgruppe anlegen<') && !str_contains($k4GNew, 'entity_csrf') && str_contains($k4GNew, 'data-fetch-post="/backend/contact/contact-group/add"')
-    && str_contains($k4GNew, '<option value="6" selected>') && str_contains($k4GNew, 'data-z77-field-error'));
+    && str_contains($k4GNew, '<option value="6" selected>') && str_contains($k4GNew, 'data-z77-field-error'), $k4GEdit);
+$k4CycDraft = new ContactGroupDraft('Schweiz', 4);
+$k4CycVal   = new ContactGroupValidator($k4CycDraft, $cTree, $gSchweiz);
+$k4CycVal->isValid();
+$k4GCycle   = $k4R->partial('Backend/ContactGroupController/edit', ['group' => $gSchweiz, 'draft' => $k4CycDraft, 'validator' => $k4CycVal, 'parents' => $k4Parents, 'path' => $cTree->path(3), 'entityCsrf' => 'tok', 'actionBase' => '/backend/contact/contact-group']);
+check('K4-13b a parent out of the own subtree (not offered, but posted) is refused by the server as before: the select aria-invalid (the field draws the border), the message under it, no such option',
+    $k4CycVal->hasFieldError('parent_id') && str_contains($k4GCycle, 'aria-label="Übergeordnete Gruppe" aria-invalid="true" data-tree-picker-select>')
+    && str_contains($k4GCycle, e($k4CycVal->getFieldError('parent_id'))) && !str_contains($k4GCycle, '<option value="4"'), $k4GCycle);
 $k4Del    = static fn(int $children, int $members): string => $k4R->partial('Backend/ContactGroupController/confirmDelete', ['group' => $gDeutschCh, 'path' => $cTree->path(4), 'children' => $children, 'members' => $members, 'entityCsrf' => 'tok', 'actionBase' => '/backend/contact/contact-group']);
 $k4Refuse = (new \ReflectionClass($k4GHost))->getConstant('CONTACT_GROUP_HAS_CHILDREN');
 check('K4-14 the delete question (owner Q1): the group by its PATH; with members «12 Kontakte verlieren diese Gruppe. Die Kontakte bleiben bestehen.» (1 → «1 Kontakt verliert»; none → no sentence), «Löschen» (danger) with the bar at the END; with sub-groups the refusal (the same sentence the action answers) only — no form, no action row, the × closes (ADR-049 addendum 2026-12-08)',

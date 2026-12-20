@@ -5,6 +5,7 @@ use Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\Response\FetchResponse,
     Z77\Core\Http\RequestMode,
     Z77\Core\DI,
+    Z77\Module\Backend\Ui\Content\NavigationNodes,
     Z77\Module\Backend\Ui\Controllers\AbstractTreeEntityController,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Persistence\Concurrency\EntityStateHash,
@@ -319,7 +320,7 @@ class NavigationController extends AbstractTreeEntityController
             'entityCsrf'  => $entityCsrf,
             'entityHash'  => $entityHash,
             'navSlots'    => $navSlots,
-            'refNodes'    => $this->refNodes($allEntries, $refTargets),
+            'refNodes'    => NavigationNodes::of($allEntries, $refTargets),
             'validator'   => $validator,
         ]);
         $this->layoutManager->addPartials('edit', 'Content/NavigationController', self::NAMESPACE);
@@ -329,94 +330,6 @@ class NavigationController extends AbstractTreeEntityController
             'scope' => '[data-z77-popup-body]',
         ]);
         return $response;
-    }
-
-    /**
-     * The nodes of the «Verweis» field (the shared tree picker as a form field, `Z77\Shared`
-     * `partials/treePicker` with `name`): the WHOLE menu in tree order, so an entry is found by
-     * its name and shown with its path — view area › render slot (only where the area has more
-     * than one) › entries, as the list groups them. Choosable are exactly `$refTargets` (the same
-     * rule as before; the server validates the posted id as before); everything else on the way
-     * — an area, a slot, a menu without an address, the entry itself — only groups
-     * (`pick: false`). Ref entries are left out: they are no target and never have children.
-     * Every choosable node carries its address as the note, as the old option did.
-     *
-     * @param Navigation[] $all
-     * @param Navigation[] $refTargets
-     * @return list<array{id: int|string, parent: int|string|null, name: string, note?: string, pick?: bool}>
-     */
-    private function refNodes(array $all, array $refTargets): array
-    {
-        $mm      = DI::getModuleManager();
-        $tree    = $this->navTree();
-        $targets = [];
-        foreach ($refTargets as $target) {
-            $targets[$target->getId()] = true;
-        }
-        $entries = array_values(array_filter($all, static fn(Navigation $e) => $e->getRef() === null));
-        $nodes   = [];
-        $seen    = [];
-        $walk    = function (Navigation $entry, int|string $parent, int $depth) use (&$walk, &$nodes, &$seen, $entries, $targets, $tree): void {
-            $id = (int) $entry->getId();
-            if (isset($seen[$id])) {
-                return;
-            }
-            $seen[$id] = true;
-            $nodes[]   = isset($targets[$id])
-                ? ['id' => $id, 'parent' => $parent, 'name' => $entry->getName(), 'note' => $entry->getUrl()]
-                : ['id' => $id, 'parent' => $parent, 'name' => $entry->getName(), 'pick' => false];
-            if ($depth < 20) {   // a guard against a hand-edited parent cycle, as the subnav's
-                foreach ($tree->children($entries, $id) as $child) {
-                    $walk($child, $id, $depth + 1);
-                }
-            }
-        };
-        $roots = static fn(callable $in): array => $tree->sort(array_filter(
-            $entries,
-            static fn(Navigation $e) => $e->getParentId() === null && $in($e->getSlot())
-        ));
-
-        $known = [];
-        foreach ($mm->getViewAreaKeys() as $area) {
-            $slots = [];
-            foreach ($mm->getNavSlots($area) as $slug => $label) {
-                $known[] = $slug;
-                $top     = $roots(static fn(string $slot) => $slot === $slug);
-                if ($top !== []) {
-                    $slots[] = ['slug' => $slug, 'label' => $label, 'roots' => $top];
-                }
-            }
-            if ($slots === []) {
-                continue;
-            }
-            $areaId  = 'area:' . $area;
-            $nodes[] = ['id' => $areaId, 'parent' => null, 'name' => $mm->getViewAreaLabel($area), 'pick' => false];
-            foreach ($slots as $slot) {
-                $under = $areaId;
-                if (count($slots) > 1) {
-                    $under   = 'slot:' . $slot['slug'];
-                    $nodes[] = ['id' => $under, 'parent' => $areaId, 'name' => $slot['label'], 'pick' => false];
-                }
-                foreach ($slot['roots'] as $root) {
-                    $walk($root, $under, 0);
-                }
-            }
-        }
-        // Roots under no registered slot (strays, legacy data) — the list shows them too — and any
-        // target the walk did not reach (a parent that is gone): every target stays choosable.
-        $stray = $roots(static fn(string $slot) => !in_array($slot, $known, true));
-        foreach ($refTargets as $target) {
-            if (!isset($seen[$target->getId()]) && $target->getParentId() !== null) {
-                $stray[] = $target;
-            }
-        }
-        if ($stray !== []) {
-            $nodes[] = ['id' => 'area:-', 'parent' => null, 'name' => 'Ohne Bereich', 'pick' => false];
-            foreach ($stray as $root) {
-                $walk($root, 'area:-', 0);
-            }
-        }
-        return $nodes;
     }
 
     protected function confirmDeleteAction(): HtmlResponse

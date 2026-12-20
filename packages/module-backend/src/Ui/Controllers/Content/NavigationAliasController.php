@@ -6,6 +6,7 @@ use Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Http\RequestMode,
     Z77\Core\Services\TemplateRenderer,
     Z77\Core\DI,
+    Z77\Module\Backend\Ui\Content\NavigationNodes,
     Z77\Module\Backend\Ui\Controllers\BackendAbstractController,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Shared\Attributes\Csrf,
@@ -35,13 +36,20 @@ class NavigationAliasController extends BackendAbstractController
         return $this->em()->getRepository(Navigation::class);
     }
 
-    /** Routable navigation entries (the valid alias targets) for the select. @return Navigation[] */
-    private function navOptions(): array
+    /**
+     * The menu as the nodes of «Navigations-Ziel» (the shared tree picker as a form field); choosable
+     * are the routable entries — the valid alias targets: no ref, an address of their own.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function navNodes(): array
     {
-        return array_values(array_filter(
-            $this->navRepo()->findAll(),
-            fn(Navigation $n) => $n->getRef() === null && $n->getCanonicalPath() !== ''
-        ));
+        $all = $this->navRepo()->findAll();
+
+        return NavigationNodes::of($all, array_values(array_filter(
+            $all,
+            static fn(Navigation $n) => $n->getRef() === null && $n->getCanonicalPath() !== ''
+        )));
     }
 
     protected function listAction(): HtmlResponse
@@ -170,7 +178,7 @@ class NavigationAliasController extends BackendAbstractController
         $this->help->attach('Content/NavigationAliasController/edit.help', self::NAMESPACE, [], 'Hilfe: Adresse');
         $response = $this->html([
             'alias'      => $alias,
-            'navOptions' => $this->navOptions(),
+            'navNodes'   => $this->navNodes(),
             'entityCsrf' => $entityCsrf,
             'validator'  => $validator,
         ]);

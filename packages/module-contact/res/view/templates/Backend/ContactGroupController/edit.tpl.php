@@ -3,15 +3,15 @@
  * Add / edit a contact group — a MODAL dialog like the address types (contact-groups-bauplan.md
  * D10; the help is the list's — its «?» / F1 open it above the dialog). «Name», «Kürzel» (owner
  * 2026-12-09: optional, at most `ContactGroup::CODE_LENGTH` characters, unique — the contact list's
- * «Gruppen» shows it) and «Übergeordnete Gruppe»: the groups in tree order, indented by depth, «— keine (oberste Ebene)»
- * first, the edited group's own subtree left out; another choice MOVES the group with its
+ * «Gruppen» shows it) and «Übergeordnete Gruppe»: the shared tree picker as a form field (2026-12-20) — a search
+ * over the tree with the path, «— keine (oberste Ebene)» = 0, the edited group's own subtree left out; another choice MOVES the group with its
  * sub-groups and members (to the end of its new siblings). No hint text — the explanations are
  * the field sections of `list.help`. The title names the group by its PATH (plan D8).
  *
  * @var \Z77\Module\Contact\Entities\ContactGroup|null $group  null = «anlegen»
  * @var \Z77\Module\Contact\Services\ContactGroupDraft $draft  the values shown (posted after a refusal)
  * @var \Z77\Module\Contact\Validators\ContactGroupValidator $validator
- * @var list<array{id: int, name: string, depth: int}> $parents
+ * @var list<array{id: int, parent: int|null, name: string}> $parents  tree-picker nodes
  * @var string $path
  * @var string $entityCsrf
  * @var string $actionBase
@@ -56,12 +56,25 @@ $fieldError = static fn(string $name): string => $validator->hasFieldError($name
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="contact-group-parent">Übergeordnete Gruppe</label>
-                <select id="contact-group-parent" name="parent_id" aria-invalid="<?= $validator->hasFieldError('parent_id') ? 'true' : 'false' ?>">
-                    <option value="0"<?= $draft->parentId === 0 ? ' selected' : '' ?>>— keine (oberste Ebene)</option>
-                    <?php foreach ($parents as $option): ?>
-                    <option value="<?= (int) $option['id'] ?>"<?= $draft->parentId === $option['id'] ? ' selected' : '' ?>><?= str_repeat('&nbsp;&nbsp;&nbsp;', (int) $option['depth']) . e($option['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <?= $this->partial('partials/treePicker', [
+                    'id'         => 'contact-group-parent-picker',
+                    'name'       => 'parent_id',
+                    'selectId'   => 'contact-group-parent',
+                    'label'      => 'Übergeordnete Gruppe',
+                    'allLabel'   => '— keine (oberste Ebene)',
+                    'emptyValue' => '0',
+                    'invalid'    => $validator->hasFieldError('parent_id'),
+                    'nodes'      => $parents,
+                    'value'      => $draft->parentId > 0 ? $draft->parentId : null,
+                    'labels'     => [
+                        'search' => 'Gruppe suchen …',
+                        'top'    => 'Alle Kontaktgruppen',
+                        'allIn'  => 'Unter «%s»',
+                        'none'   => 'Keine Gruppe gefunden.',
+                        'level'  => '%d Gruppen',
+                        'clear'  => 'Auf die oberste Ebene',
+                    ],
+                ], 'Z77\\Shared') ?>
                 <?= raw($fieldError('parent_id')) ?>
             </div>
         </div>

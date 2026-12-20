@@ -29,5 +29,6 @@
 </section>
 <section data-help-field="parent_id">
 <h4>Übergeordnete Gruppe</h4>
-<p>Unter welcher Gruppe sie hängt; «— keine» stellt sie auf die oberste Ebene. Eine andere Wahl verschiebt die Gruppe mit ihren Untergruppen und ihren Kontakten. Unter sich selbst oder eine ihrer Untergruppen lässt sie sich nicht hängen.</p>
+<p>Unter welcher Gruppe sie hängt; «— keine» stellt sie auf die oberste Ebene. Eine andere Wahl verschiebt die Gruppe mit ihren Untergruppen und ihren Kontakten. Unter sich selbst oder eine ihrer Untergruppen lässt sie sich nicht hängen; darum fehlen diese in der Auswahl.</p>
+<p>Das Feld öffnet den ganzen Baum: ein Suchfeld findet eine Gruppe auf allen Ebenen (mit ihrem Pfad), «›» öffnet die nächste Ebene, «×» stellt die Gruppe auf die oberste Ebene.</p>
 </section>
