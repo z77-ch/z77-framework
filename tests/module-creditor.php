@@ -96,6 +96,12 @@
  * with a UID; learned on «Kreditor übernehmen …»; the creditor window with «Gelerntes vergessen»;
  * the features leaving a creditor the owner corrected; the text deleted with its invoice.
  *
+ * «Kreditor wählen» (owner 2026-12-20, listing.md «The picker») adds KP1–KP9: the window over the
+ * creditors and the contacts that are none yet (one trigger per row, «neu», search, sort, pages and
+ * count in SQL), the posted id judged again, a «neu» one asked for first (role through
+ * `CreditorProfileService::open()`), «Kreditor übernehmen …» with the same window, the fill of free
+ * fields only, «entfernen».
+ *
  * Run: php tests/module-creditor.php
  * O and S need the monorepo's vendor/ — `composer install` in the root. M needs a reachable MariaDB
  * and the `z77test` credentials in `%USERPROFILE%\.z77\mariadb.txt` or Z77_TEST_DB_*; without them M
@@ -463,9 +469,9 @@ check('S8 a thin host for the Kreditorenjournal (ADR-018): Finance/CreditorJourn
 $jActions = array_values(array_filter(array_map(static fn(\ReflectionMethod $m) => $m->getName(), (new \ReflectionClass(CreditorJournalControllerTrait::class))->getMethods()), static fn($m) => str_ends_with($m, 'Action')));
 $jAttr    = static fn(string $method): bool => (new \ReflectionMethod(CreditorJournalControllerTrait::class, $method))->getAttributes(\Z77\Shared\Attributes\Csrf::class) !== [];
 $jTrait   = (string) file_get_contents($pkg . '/src/Ui/CreditorJournalControllerTrait.php');
-check('S9 the journal fragment: list, live (GET, no CSRF — the live listener only reads), upload, edit, creditor-fill, tax-fill (a line «nur Steuer» locks its «Konto», VAT return stage S5), payment-fill, confirm-bank and release-movement (ADR-061 stage C1), release, recognize («Jetzt erkennen»), ai-switch (the switch «KI-Erkennung», owner 2026-11-16), intake-retry, intake-remove (stage 2), confirm-intake-remove (bulk «Entfernen …», owner 2026-11-16), confirm-delete, adopt, confirm-paid, confirm-delete-selected (bulk «Löschen …», owner 2026-11-16), confirm-post, post; every POST action #[Csrf]; «Journal verbuchen …» in the action cell, tabs and upload in the toolbar; answers only through the helpers (json for the upload envelope)',
-    $jActions === ['listAction', 'liveAction', 'uploadAction', 'editAction', 'creditorFillAction', 'taxFillAction', 'paymentFillAction', 'confirmBankAction', 'releaseMovementAction', 'releaseAction', 'recognizeAction', 'aiSwitchAction', 'intakeRetryAction', 'intakeRemoveAction', 'confirmIntakeRemoveAction', 'confirmDeleteAction', 'adoptAction', 'confirmPaidAction', 'confirmDeleteSelectedAction', 'confirmPostAction', 'postAction']
-    && !$jAttr('liveAction') && $jAttr('confirmBankAction') && $jAttr('releaseMovementAction') && $jAttr('aiSwitchAction') && $jAttr('confirmDeleteSelectedAction') && $jAttr('confirmIntakeRemoveAction') && $jAttr('recognizeAction') && $jAttr('intakeRetryAction') && $jAttr('intakeRemoveAction') && $jAttr('uploadAction') && $jAttr('editAction') && $jAttr('releaseAction') && $jAttr('confirmDeleteAction') && $jAttr('adoptAction') && $jAttr('confirmPaidAction') && $jAttr('postAction')
+check('S9 the journal fragment: list, live (GET, no CSRF — the live listener only reads), upload, edit, creditor-fill, tax-fill (a line «nur Steuer» locks its «Konto», VAT return stage S5), payment-fill, confirm-bank and release-movement (ADR-061 stage C1), release, recognize («Jetzt erkennen»), ai-switch (the switch «KI-Erkennung», owner 2026-11-16), intake-retry, intake-remove (stage 2), confirm-intake-remove (bulk «Entfernen …», owner 2026-11-16), confirm-delete, adopt, confirm-paid, confirm-delete-selected (bulk «Löschen …», owner 2026-11-16), confirm-post, post, creditor-pick (the window «Kreditor wählen», `CreditorPickerTrait`, owner 2026-12-20); every POST action #[Csrf]; «Journal verbuchen …» in the action cell, tabs and upload in the toolbar; answers only through the helpers (json for the upload envelope)',
+    $jActions === ['listAction', 'liveAction', 'uploadAction', 'editAction', 'creditorFillAction', 'taxFillAction', 'paymentFillAction', 'confirmBankAction', 'releaseMovementAction', 'releaseAction', 'recognizeAction', 'aiSwitchAction', 'intakeRetryAction', 'intakeRemoveAction', 'confirmIntakeRemoveAction', 'confirmDeleteAction', 'adoptAction', 'confirmPaidAction', 'confirmDeleteSelectedAction', 'confirmPostAction', 'postAction', 'creditorPickAction']
+    && !$jAttr('liveAction') && $jAttr('creditorPickAction') && $jAttr('confirmBankAction') && $jAttr('releaseMovementAction') && $jAttr('aiSwitchAction') && $jAttr('confirmDeleteSelectedAction') && $jAttr('confirmIntakeRemoveAction') && $jAttr('recognizeAction') && $jAttr('intakeRetryAction') && $jAttr('intakeRemoveAction') && $jAttr('uploadAction') && $jAttr('editAction') && $jAttr('releaseAction') && $jAttr('confirmDeleteAction') && $jAttr('adoptAction') && $jAttr('confirmPaidAction') && $jAttr('postAction')
     && str_contains((string) file_get_contents($pkg . '/res/view/templates/Backend/CreditorJournalController/act.tpl.php'), 'Journal verbuchen …')
     && str_contains((string) file_get_contents($pkg . '/res/view/templates/Backend/CreditorJournalController/toolbar.tpl.php'), "partials/upload")
     && str_contains($jTrait, "addPartials('act', 'Backend/CreditorJournalController', self::CREDITOR_JOURNAL_NS, 'hc1')")
@@ -507,7 +513,7 @@ check('S11 the window names its fields as the help does (name / data-help-key), 
 $jRoleOf = static fn(string $action): string => \Z77\Shared\Services\AuthService::requiredRole(
     $backendConfig['moduleRole'], $backendConfig['controllers'], 'finance', \Z77\Shared\Libraries\Convention\Naming::toCamelCase('creditor-journal') . 'Controller', \Z77\Shared\Libraries\Convention\Naming::toActionMethod($action));
 check('S12 the journal route needs the module role ADMIN for every action (no own rule)',
-    array_unique(array_map($jRoleOf, ['list', 'upload', 'edit', 'creditor-fill', 'tax-fill', 'payment-fill', 'release', 'recognize', 'ai-switch', 'confirm-delete', 'adopt', 'confirm-paid', 'confirm-delete-selected', 'confirm-intake-remove', 'confirm-post', 'post'])) === [\Z77\Core\Config\AuthRole::ADMIN]);
+    array_unique(array_map($jRoleOf, ['list', 'upload', 'edit', 'creditor-fill', 'tax-fill', 'payment-fill', 'release', 'recognize', 'ai-switch', 'confirm-delete', 'adopt', 'confirm-paid', 'confirm-delete-selected', 'confirm-intake-remove', 'confirm-post', 'post', 'creditor-pick'])) === [\Z77\Core\Config\AuthRole::ADMIN]);
 
 // ── M. database ──────────────────────────────────────────────────────────
 
@@ -1245,7 +1251,7 @@ $useJournal = function (array $get, ?array $post = null, bool $fetch = false, ?\
     }, true);
 };
 $journalHost = fn() => new class {
-    use CreditorJournalControllerTrait { listAction as public; liveAction as public; uploadAction as public; editAction as public; creditorFillAction as public; paymentFillAction as public; releaseAction as public; recognizeAction as public; aiSwitchAction as public; confirmDeleteAction as public; adoptAction as public; confirmPaidAction as public; confirmBankAction as public; releaseMovementAction as public; confirmDeleteSelectedAction as public; confirmPostAction as public; postAction as public; intakeRetryAction as public; intakeRemoveAction as public; confirmIntakeRemoveAction as public; }
+    use CreditorJournalControllerTrait { listAction as public; liveAction as public; uploadAction as public; editAction as public; creditorPickAction as public; creditorFillAction as public; paymentFillAction as public; releaseAction as public; recognizeAction as public; aiSwitchAction as public; confirmDeleteAction as public; adoptAction as public; confirmPaidAction as public; confirmBankAction as public; releaseMovementAction as public; confirmDeleteSelectedAction as public; confirmPostAction as public; postAction as public; intakeRetryAction as public; intakeRemoveAction as public; confirmIntakeRemoveAction as public; }
     public array $context = [];
     public array $trashed = [];
     public object $layoutManager;
@@ -1350,10 +1356,11 @@ $useJournal(['id' => (string) $i7, '_origin' => 'region:creditor-journal-find-li
 $host = $journalHost();
 $host->editAction();
 $win = $render('Backend/CreditorJournalController/edit', $host->context);
-check('SM12 the window (GET, fetched): a window with the PDF beside the fields (.be-docview, «PDF öffnen» through the DMS preview), the version, the creditor select with its fill, one line row plus the row template, «— fehlt» marks, «Löschen …», the help attached',
+check('SM12 the window (GET, fetched): a window with the PDF beside the fields (.be-docview, «PDF öffnen» through the DMS preview), the version, the creditor as text with «Kreditor wählen …» — no select (owner 2026-12-20) —, its input with the fill, one line row plus the row template, «— fehlt» marks, «Löschen …», the help attached',
     $host->context['window'] === true && $host->help->has() && ($host->layoutManager->sections['main'] ?? []) === ['Backend/CreditorJournalController/edit']
     && str_contains($win, 'data-window="creditor-invoice-edit"') && str_contains($win, 'class="be-docview"') && str_contains($win, '/backend/documents/document/preview?id=')
     && str_contains($win, 'name="version" value="' . $v7 . '"') && str_contains($win, 'data-fill-url="/backend/finance/creditor-journal/creditor-fill"')
+    && preg_match('/<input type="text" hidden id="ci-creditor" name="creditor"/', $win) === 1 && !str_contains($win, '<select id="ci-creditor"') && str_contains($win, 'Kreditor wählen …')
     && substr_count($win, 'name="lines[0][account]"') === 1 && str_contains($win, 'name="lines[__i__][account]"') && str_contains($win, '— fehlt') && str_contains($win, 'Löschen …'),
     mb_substr(strip_tags($win), 0, 300));
 $base7 = ['csrf_token' => 'tok-session', '_origin' => 'region:creditor-journal-find-list', 'version' => (string) $v7, 'creditor' => (string) $telId, 'iban' => '', 'invoice_number' => 'T-7', 'invoice_date' => '2026-11-12',
@@ -2397,7 +2404,7 @@ $x1HeldWin = $render('Backend/CreditorJournalController/adopt', $x1HeldCtx);
 $dgCount = static fn(): int => count($wire()->getRepository(Contact::class)->findSameName('Digitec Galaxus AG'));
 check('X1 «Kreditor übernehmen …» while a contact of the same name exists: the window opens on «Bestehenden Kontakt verwenden» with it PRE-SELECTED and the message «Digitec Galaxus AG gibt es schon — diesen verwenden?» (even with gaps, no field marked); «Neuen Kontakt anlegen» without the confirmation creates NOTHING and comes back the same way, the switch «Trotzdem einen neuen Kontakt anlegen» offered',
     ($x1Ctx['mode'] ?? '') === 'existing' && ($x1Ctx['selected'] ?? 0) === $dgId && str_contains($x1Win, 'Digitec Galaxus AG gibt es schon — diesen verwenden?')
-    && str_contains($x1Win, 'data-adopt-existing="' . $dgId . '"') && str_contains($x1Win, 'value="' . $dgId . '" selected') && !str_contains($x1Win, 'aria-invalid="true"')
+    && str_contains($x1Win, 'data-adopt-existing="' . $dgId . '"') && str_contains($x1Win, 'id="ca-contact" name="contact_id" value="' . $dgId . '"') && preg_match('/id="ca-contact-name"[^>]*>Digitec Galaxus AG</', $x1Win) === 1 && !str_contains($x1Win, 'aria-invalid="true"')
     && $x1Held instanceof \Z77\Core\Http\Response\HtmlResponse && ($x1HeldCtx['held'] ?? false) === true && ($x1HeldCtx['mode'] ?? '') === 'existing' && ($x1HeldCtx['selected'] ?? 0) === $dgId
     && str_contains($x1HeldWin, 'Es wurde kein neuer Kontakt angelegt') && str_contains($x1HeldWin, 'name="confirm_new"') && $dgCount() === 1 && $fresh($x1)->getCreditor() === null,
     json_encode([$x1Ctx['mode'] ?? null, $x1Ctx['selected'] ?? null, $x1HeldCtx['held'] ?? null, $dgCount()], JSON_UNESCAPED_UNICODE) . ' | ' . mb_substr(strip_tags($x1Win), 0, 300));
@@ -4023,6 +4030,173 @@ check('CU3 CreditorContactUsage::release() on a creditor WITH invoices (the race
     && $cuRace->getPrevious() instanceof CreditorRefusedException && $cuRace->getPrevious()->reason === CreditorRefusedException::IN_USE
     && $cuRows($cuWithId) === $cuSwissBefore,
     json_encode([$cuRace?->reasons, $cuRows($cuWithId)]));
+
+// ── KP. «Kreditor wählen» (owner 2026-12-20, listing.md «The picker») ──
+echo "KP. The window «Kreditor wählen» — list, judgement, role, free fields only, «entfernen», «Kreditor übernehmen …» (database)\n";
+$kpContact = static function (array $data, array $addresses = [], bool $active = true) use ($wire): int {
+    $em      = $wire();
+    $service = new ContactService($em);
+    $contact = new Contact($data + ['kind' => 'organisation', 'language' => 'de']);
+    $service->save($contact);
+    foreach ($addresses as [$type, $zip, $city]) {
+        $service->addAddress(new \Z77\Module\Contact\Entities\ContactAddress($contact, $type, new \Z77\Module\Contact\Entities\Address(['name' => 'Wahl', 'street' => 'Weg', 'house_no' => '1', 'zip' => $zip, 'city' => $city, 'country' => 'CH'])));
+    }
+    if (!$active) {
+        $service->setActive($contact, false);
+    }
+
+    return (int) $contact->getId();
+};
+$kpProfile = static function (int $contactId, array $values = [], array $ibans = [], bool $active = true) use ($wire): int {
+    $em      = $wire();
+    $service = new CreditorProfileService($em, 'Owner');
+    $profile = $service->open($em->getRepository(Contact::class)->find($contactId));
+    if ($values !== [] || $ibans !== []) {
+        $service->update($profile, 1, $values, CreditorProfileService::ibanRows(array_map(static fn(string $iban): array => ['iban' => $iban], $ibans)));
+    }
+    if (!$active) {
+        $service->setActive($profile, false);
+    }
+
+    return (int) $profile->getId();
+};
+for ($stem++, $kpUid = null; $kpUid === null; $stem++) { $kpUid = uid((string) $stem); }
+$kpIban = chIban('00762', '011623852881');
+$kpA = $kpContact(['company' => 'Wahlprobe Alpha AG'], [['delivery', '9000', 'Wahlstadt Nord'], ['main', '8001', 'Wahlstadt West']]);   // the main address is shown and sorted, every one searched
+$kpB = $kpContact(['company' => 'Wahlprobe Beta GmbH'], [['main', '3011', 'Wahlstadt Ost']]);
+$kpC = $kpContact(['company' => 'Wahlprobe Gamma AG']);
+$kpN = $kpContact(['kind' => 'person', 'first_name' => 'Nora', 'last_name' => 'Wahlprobe'], [['main', '6003', 'Wahlstadt Mitte']]);
+$kpI = $kpContact(['company' => 'Wahlprobe Inaktiv AG'], [], false);
+$kpD = $kpContact(['company' => 'Wahlprobe Delta AG']);
+$kpPa = $kpProfile($kpA, ['uid' => $kpUid, 'default_account' => '6510', 'default_tax_code' => 'VM', 'default_payment_method_code' => 'bank'], [$kpIban]);
+$kpPb = $kpProfile($kpB, ['default_account' => '6500', 'default_tax_code' => 'VI', 'default_payment_method_code' => 'kasse']);
+$kpPd = $kpProfile($kpD, [], [], false);
+for ($i = 1; $i <= 30; $i++) {
+    $kpContact(['company' => sprintf('Wahlreihe %02d AG', $i)]);
+}
+$kpRows  = static fn(array $search, int $offset = 0, int $limit = 500): array => $wire()->getRepository(CreditorProfile::class)->searchChoosable(new \Z77\Module\Creditor\Repositories\CreditorPickSearch(...$search), $offset, $limit);
+$kpIds   = static fn(array $rows): array => array_map(static fn(array $row): int => (int) $row['contact']->getId(), $rows);
+$kpCount = static fn(array $search): int => $wire()->getRepository(CreditorProfile::class)->countChoosable(new \Z77\Module\Creditor\Repositories\CreditorPickSearch(...$search));
+$kpPick  = static function (array $get, ?array $post = null, bool $fetch = true) use ($useJournal, $journalHost, $render): array {
+    $useJournal($get, $post, $fetch);
+    $host   = $journalHost();
+    $answer = $host->creditorPickAction();
+    $view   = $answer instanceof \Z77\Core\Http\Response\HtmlResponse ? ($host->layoutManager->sections['main'][0] ?? '') : '';
+
+    return [$host, $answer, $view !== '' ? $render($view, $host->context) : '', $view];
+};
+
+[$kpHost, , $kpHtml] = $kpPick(['for' => 'invoice', 'f_name' => 'wahlprobe', '_origin' => 'window:3']);
+$kpShown  = count($kpHost->context['picker']->rows);
+$kpInputs = array_map(static fn(string $key): string => $kpHost->context['definition']->inputId($key), ['f_name', 'f_city', 'f_uid', 'f_iban']);
+check('KP1 the window: the active creditors and the active contacts that are none yet («neu») — no inactive creditor, no inactive contact; ONE trigger per row (the icon «Übernehmen»), every data cell the search label of its column; the main address\'s town, UID and IBAN; the choice form carries origin, opener and token',
+    $kpIds($kpHost->context['picker']->rows) === [$kpN, $kpA, $kpB, $kpC] && $kpHost->context['picker']->paging->total === 4
+    && substr_count($kpHtml, 'name="contact"') === $kpShown && str_contains($kpHtml, 'form="creditor-pick-find-choose" name="contact" value="' . $kpA . '" class="be-icon-btn" title="Übernehmen"')
+    && array_filter($kpInputs, static fn(string $id): bool => preg_match_all('#<label class="be-list__cell[^"]*" for="' . preg_quote($id, '#') . '"#', $kpHtml) !== $kpShown) === []
+    && substr_count($kpHtml, '>neu<') === 2 && str_contains($kpHtml, '8001 Wahlstadt West') && !str_contains($kpHtml, 'Wahlstadt Nord') && str_contains($kpHtml, Iban::format($kpIban))
+    && str_contains($kpHtml, 'name="_origin" value="window:3"') && str_contains($kpHtml, 'name="for" value="invoice"') && str_contains($kpHtml, 'name="csrf_token" value="tok-session"'),
+    json_encode([$kpIds($kpHost->context['picker']->rows), substr_count($kpHtml, '>neu<')]));
+$kpAll  = $kpIds($kpRows([]));
+$kpSame = true;
+foreach (['name', 'city', 'uid', 'iban'] as $kpSort) {
+    foreach ([false, true] as $kpDown) {
+        $kpOrder = $kpIds($kpRows(['sort' => $kpSort, 'descending' => $kpDown]));
+        $kpSame  = $kpSame && count($kpOrder) === count($kpAll) && array_diff($kpAll, $kpOrder) === [] && count(array_unique($kpOrder)) === count($kpOrder)
+            && array_merge($kpIds($kpRows(['sort' => $kpSort, 'descending' => $kpDown], 0, 25)), $kpIds($kpRows(['sort' => $kpSort, 'descending' => $kpDown], 25, 500))) === $kpOrder;
+    }
+}
+check('KP2 search, sort, pages and count in SQL: each contact once in every order, the pages are its cuts, the count is the rows; the town by any address, sorted by the main one, the empty ones last either way; UID and IBAN typed with spaces; a name in either order; % and _ are plain characters',
+    $kpSame && count($kpAll) > 25 && $kpCount([]) === count($kpAll) && $kpCount(['name' => 'wahlreihe']) === 30
+    && $kpIds($kpRows(['city' => 'wahlstadt nord'])) === [$kpA] && $kpIds($kpRows(['city' => 'wahlstadt', 'sort' => 'city'])) === [$kpN, $kpB, $kpA]
+    && $kpIds($kpRows(['name' => 'wahlprobe', 'sort' => 'city'])) === [$kpN, $kpB, $kpA, $kpC] && $kpIds($kpRows(['name' => 'wahlprobe', 'sort' => 'city', 'descending' => true])) === [$kpA, $kpB, $kpN, $kpC]
+    && $kpIds($kpRows(['uid' => $kpUid])) === [$kpA] && $kpIds($kpRows(['iban' => strtolower(Iban::format($kpIban))])) === [$kpA]
+    && $kpIds($kpRows(['name' => 'nora wahlprobe'])) === [$kpN] && $kpIds($kpRows(['name' => 'wahlprobe nora'])) === [$kpN]
+    && $kpRows(['name' => 'wahl%alpha']) === [] && $kpRows(['name' => 'wahlprobe_alpha']) === [],
+    json_encode([$kpSame, count($kpAll), $kpIds($kpRows(['name' => 'wahlprobe', 'sort' => 'city'])), $kpIds($kpRows(['name' => 'wahlprobe', 'sort' => 'city', 'descending' => true]))]));
+
+$kpPost = static fn(int|string $contact, array $more = []): array => $more + ['csrf_token' => 'tok-session', '_origin' => 'window:3', 'for' => 'invoice', 'contact' => (string) $contact];
+[, $kpTake] = $kpPick([], $kpPost($kpA));
+$kpCmd = $envelope($kpTake)['commands'] ?? [];
+$kpRefused = [];
+foreach ([999999, $kpD, $kpI, '1 or 1'] as $kpBad) {
+    [$kpHost, $kpAnswer] = $kpPick([], $kpPost($kpBad, ['confirm' => '1']));
+    $kpRefused[] = ($envelope($kpAnswer)['status'] ?? '') === 'error' && $commands($kpAnswer) === [] && str_contains($kpHost->messageService->flashes[0][1] ?? '', 'bitte neu suchen');
+}
+check('KP3 taking a creditor: the text is replaced, then the input written (its `change` asks for the defaults), then the window closes — in the window that opened it; an unknown id, an inactive creditor, an inactive contact and garbage are refused, also with `confirm`, no role given',
+    array_column($kpCmd, 'action') === ['replace-html', 'set-value', 'close-modal'] && ($kpCmd[0]['target'] ?? '') === '#ci-creditor-chosen' && str_contains($kpCmd[0]['html'] ?? '', 'Wahlprobe Alpha AG')
+    && ($kpCmd[1]['target'] ?? '') === '#ci-creditor' && ($kpCmd[1]['value'] ?? '') === (string) $kpPa && ($kpCmd[1]['origin'] ?? '') === 'window:3'
+    && $kpRefused === [true, true, true, true] && $wire()->getRepository(CreditorProfile::class)->findByContact($kpI) === null, json_encode([$kpCmd, $kpRefused], JSON_UNESCAPED_UNICODE));
+[, , $kpAsk, $kpView] = $kpPick([], $kpPost($kpN));
+$kpBefore = $wire()->getRepository(CreditorProfile::class)->findByContact($kpN);
+[$kpHost, $kpOpened] = $kpPick([], $kpPost($kpN, ['confirm' => '1']));
+$kpAfter  = $wire()->getRepository(CreditorProfile::class)->findByContact($kpN);
+check('KP4 a contact that is no creditor yet is asked for first («… ist noch kein Kreditor — als Kreditor anlegen?»), nothing written; «Als Kreditor anlegen» gives the role through CreditorProfileService::open() (an empty profile) and takes it',
+    $kpView === 'Backend/CreditorPicker/open' && $kpBefore === null && str_contains($kpAsk, 'ist noch kein Kreditor — als Kreditor anlegen?') && str_contains($kpAsk, 'name="confirm" value="1"')
+    && $kpAfter instanceof CreditorProfile && $kpAfter->isActive() && !$kpAfter->hasDefaultValues() && (($envelope($kpOpened)['commands'] ?? [])[1]['value'] ?? '') === (string) $kpAfter->getId()
+    && str_contains($kpHost->messageService->flashes[0][1] ?? '', 'ist jetzt Kreditor'));
+[, $kpAdopt] = $kpPick([], ['for' => 'adopt'] + $kpPost($kpC));
+$kpAdoptCmd  = $envelope($kpAdopt)['commands'] ?? [];
+[$kpPage]    = $kpPick([], $kpPost($kpA, ['back' => '/backend/finance/creditor-journal/edit?id=7']), false);
+[$kpForeign] = $kpPick([], $kpPost($kpA, ['back' => 'https://fremd.example/edit?id=7']), false);
+check('KP5 for «Kreditor übernehmen …» a «neu» one is taken WITHOUT a second question and without a role (adoptCreditor() gives it); without the script the window returns to its form with the choice, never to a foreign address',
+    ($kpAdoptCmd[1]['target'] ?? '') === '#ca-contact' && ($kpAdoptCmd[1]['value'] ?? '') === (string) $kpC && $wire()->getRepository(CreditorProfile::class)->findByContact($kpC) === null
+    && $kpPage->redirectedTo === '/backend/finance/creditor-journal/edit?id=7&creditor=' . $kpPa && str_starts_with((string) $kpForeign->redirectedTo, '/backend/finance/creditor-journal/list'),
+    json_encode([$kpAdoptCmd, $kpPage->redirectedTo, $kpForeign->redirectedTo], JSON_UNESCAPED_UNICODE));
+
+$kpFill = static function (int $profileId, array $fields = []) use ($useJournal, $journalHost, $envelope): array {
+    $useJournal(['value' => (string) $profileId] + $fields, null, true);
+
+    return $envelope($journalHost()->creditorFillAction())['data']['fill'] ?? [];
+};
+$kpOfA = ['creditor_before' => (string) $kpPa, 'iban' => $kpIban, 'payment_method_code' => 'bank', 'credit_account' => '1020', 'lines' => [['account' => '6510', 'tax' => 'VM']]];
+$kpNew = $kpFill($kpPb, $kpOfA);
+$kpMix = $kpFill($kpPb, ['lines' => [['account' => '6570', 'tax' => 'VM']]] + $kpOfA);
+check('KP6 creditor-fill fills only FREE fields: everything typed → nothing (a typed «ohne MWST» counts as typed); one field typed → it stays, the others filled; a changed creditor replaces what the one before had set, not what was typed',
+    count($kpFill($kpPa)) === 5 && $kpFill($kpPa, ['iban' => 'CH44 3199', 'payment_method_code' => 'kasse', 'credit_account' => '1000', 'lines' => [['account' => '6570', 'tax' => '-']]]) === []
+    && array_keys($kpFill($kpPa, ['iban' => 'CH44 3199', 'lines' => [['account' => '6570', 'tax' => '']]])) === ['payment_method_code', 'credit_account', 'line_tax']
+    && ($kpNew['line_account'] ?? '') === '6500' && ($kpNew['line_tax'] ?? '') === 'VI' && ($kpNew['payment_method_code'] ?? '') === 'kasse' && ($kpNew['credit_account'] ?? '') === '1000'
+    && !isset($kpMix['line_account']) && ($kpMix['line_tax'] ?? '') === 'VI', json_encode([$kpNew, $kpMix]));
+
+$kpInv  = (int) $intakeOf($wire())->receive(pdfBytes('kp-wahl'), 'wahl.pdf')->getId();
+$invoiceOf($wire())->update($kpInv, (int) $fresh($kpInv)->getVersion(), $head(['creditor' => (string) $kpPb]), []);
+$kpVersion = (int) $fresh($kpInv)->getVersion();
+$kpForm = ['csrf_token' => 'tok-session', 'op' => 'no-creditor', 'version' => (string) $kpVersion] + $head(['creditor' => (string) $kpPb, 'invoice_number' => 'KP-1']) + ['lines' => [['text' => 'Ware', 'account' => '', 'tax' => '', 'amount' => '']]];
+$useJournal(['id' => (string) $kpInv], $kpForm, true);
+$kpClear = $envelope($journalHost()->editAction())['commands'] ?? [];
+$useJournal(['id' => (string) $kpInv], $kpForm);
+$kpHost = $journalHost();
+$kpHost->editAction();
+$kpPageHtml = $render('Backend/CreditorJournalController/edit', $kpHost->context);
+check('KP7 «entfernen» (op=no-creditor) empties the choice in THIS invoice\'s window and saves nothing; without the script the form comes back without the creditor, what was typed kept',
+    array_column($kpClear, 'action') === ['replace-html', 'set-value'] && ($kpClear[1]['value'] ?? null) === '' && str_contains($kpClear[1]['target'] ?? '', '[data-window-entity="creditorInvoice:' . $kpInv . '"]') && str_ends_with($kpClear[1]['target'] ?? '', ' #ci-creditor')
+    && (int) $fresh($kpInv)->getVersion() === $kpVersion && $fresh($kpInv)->getCreditor()?->getId() === $kpPb
+    && preg_match('/id="ci-creditor" name="creditor" value=""/', $kpPageHtml) === 1 && str_contains($kpPageHtml, 'value="KP-1"'), json_encode($kpClear, JSON_UNESCAPED_UNICODE));
+$useJournal(['id' => (string) $kpInv], ['op' => '', 'creditor' => (string) $kpPd] + $kpForm, true);
+$kpHost = $journalHost();
+$kpHost->editAction();
+$kpDead = $render('Backend/CreditorJournalController/edit', $kpHost->context);
+check('KP8 the save judges the posted creditor again: an inactive one that is not the invoice\'s own is refused at the field, its name shown with «inaktiv», nothing saved',
+    (int) $fresh($kpInv)->getVersion() === $kpVersion && $fresh($kpInv)->getCreditor()?->getId() === $kpPb && str_contains($kpDead, 'Wahlprobe Delta AG') && str_contains($kpDead, '>inaktiv<'), json_encode($kpHost->messageService->flashes, JSON_UNESCAPED_UNICODE));
+
+$kpProp = $dgPropose('kp-vorschlag', ['name' => 'Wahlprobe Unbekannt AG', 'street' => 'Weg', 'house_no' => '1', 'zip' => '8005', 'city' => 'Zürich', 'country' => 'CH']);
+$useJournal(['id' => (string) $kpProp], null, true);
+$kpHost = $journalHost();
+$kpHost->adoptAction();
+$kpEmpty = $render('Backend/CreditorJournalController/adopt', $kpHost->context);
+$kpAdoptWith = static function (int $contactId) use ($useJournal, $journalHost, $fresh, $kpProp): array {
+    $useJournal(['id' => (string) $kpProp], ['csrf_token' => 'tok-session', 'mode' => 'existing', 'contact_id' => (string) $contactId, 'version' => (string) $fresh($kpProp)->getVersion()], true);
+    $host = $journalHost();
+
+    return [$host, $host->adoptAction()];
+};
+[$kpOffHost] = $kpAdoptWith($kpI);
+$kpOffError  = (string) ($kpOffHost->context['error'] ?? '');
+$kpOffKept   = $fresh($kpProp)->getCreditor() === null;
+[, $kpDone]  = $kpAdoptWith($kpC);
+check('KP9 «Kreditor übernehmen …»: no search field and no select of its own, «Kontakt wählen …» opens the window for it; a posted inactive contact is refused («ist inaktiv»); a contact without the role is adopted and becomes the creditor',
+    !str_contains($kpEmpty, '<select id="ca-contact"') && !str_contains($kpEmpty, 'name="q"') && str_contains($kpEmpty, 'Kontakt wählen …') && str_contains($kpEmpty, 'creditor-pick?for=adopt')
+    && str_contains($kpOffError, 'ist inaktiv') && $kpOffKept && ($envelope($kpDone)['status'] ?? '') === 'success' && $fresh($kpProp)->getCreditor()?->getContact()?->getId() === $kpC,
+    json_encode([$kpOffError, $fresh($kpProp)->getCreditor()?->getId()], JSON_UNESCAPED_UNICODE));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

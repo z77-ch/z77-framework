@@ -4,7 +4,8 @@
  * fields on the right: the supplier's invoice lies beside what is typed off it. One form, one save
  * (`CreditorInvoiceService::update()` with the version shown).
  *
- *   - «Rechnung»: Kreditor (choosing one fills IBAN, «Bezahlt mit», Haben and the first line's
+ *   - «Rechnung»: Kreditor as text with «Kreditor wechseln» (the window «Kreditor wählen», owner
+ *     2026-12-20; a choice fills the FREE ones of IBAN, «Bezahlt mit», Haben and the first line's
  *     account and VAT through core.js «fill» — the server answers; the save fills what is still
  *     empty itself), IBAN, Rechnungs-Nr., Rechnungsdatum, Fällig am, Referenz, Mitteilung, Währung
  *     + «Betrag in Währung» (stage A0: CHF or a currency of receipt's list; a foreign invoice keeps
@@ -46,7 +47,7 @@
  * @var array<string, string> $errors
  * @var string $error
  * @var array<string, mixed> $pdf  ReceiptPhoto
- * @var array<int, string> $creditors  profile id → name
+ * @var string $creditorText  the chosen creditor and its links (`CreditorPicker::chosenHtml()`)
  * @var list<\Z77\Module\Receipt\Entities\PaymentMethod> $methods
  * @var \Z77\Module\Receipt\Ui\ReceiptChoices $choices
  * @var \DateTimeImmutable $lockDate  the day the accounts are judged for (`CreditorInvoiceService::lockDate()`)
@@ -92,7 +93,7 @@ $taxFillUrl = $actionBase . '/tax-fill';
 
 // «n Fehler» in the action row (ADR-049): the ids in document order, the first one is the target.
 $head   = ['creditor', 'iban', 'invoice_number', 'invoice_date', 'due_date', 'reference', 'message', 'currency', 'original_amount', 'amount', 'exchange_rate', 'estv_rate', 'payment_method_code', 'credit_account', 'paid_on'];
-$idOf   = static fn(string $field): string => 'ci-' . str_replace('_', '-', $field);
+$idOf   = static fn(string $field): string => $field === 'creditor' ? 'ci-creditor-name' : 'ci-' . str_replace('_', '-', $field);
 $ids    = array_map($idOf, array_values(array_filter($head, static fn(string $f) => isset($errors[$f]))));
 foreach (array_keys($errors) as $key) {
     if (preg_match('/^line_(\d+)_(text|account|tax|amount)$/', $key, $m)) {
@@ -272,12 +273,10 @@ $winAttr = $window
                 <div class="be-form__grid">
                     <div class="be-form__field be-form__field--full" data-z77-field-wrapper>
                         <label for="ci-creditor">Kreditor<?= raw($fehlt('Kreditor')) ?></label>
-                        <select id="ci-creditor" name="creditor" data-fill-url="<?= e($actionBase . '/creditor-fill') ?>" data-fill-with="paid_on invoice_date" aria-invalid="<?= $invalid('creditor') ?>"<?= in_array('Kreditor', $missing, true) ? ' data-missing' : '' ?><?= $disabled ?>>
-                            <option value=""<?= $values['creditor'] === '' ? ' selected' : '' ?>>— Kreditor wählen —</option>
-                            <?php foreach ($creditors as $cid => $cname): ?>
-                            <option value="<?= (int) $cid ?>"<?= (string) $cid === $values['creditor'] ? ' selected' : '' ?>><?= e($cname) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php if ($editable): // a text field with `hidden`, not type="hidden": see Ui\CreditorPicker (the live listener) ?>
+                        <input type="text" hidden id="ci-creditor" name="creditor" value="<?= e($values['creditor']) ?>" autocomplete="off" data-fill-url="<?= e($actionBase . '/creditor-fill') ?>" data-fill-with="paid_on invoice_date creditor_before iban payment_method_code credit_account lines[0][account] lines[0][tax]">
+                        <?php endif; ?>
+                        <?= raw($creditorText) ?>
                         <?= raw($fieldError('creditor')) ?>
                     </div>
                     <div class="be-form__field" data-z77-field-wrapper>

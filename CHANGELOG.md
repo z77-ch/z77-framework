@@ -168,6 +168,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   taken only with the icon «Übernehmen» at the left. Until now a click on a customer's name, or anywhere on an article's row, took it.
   No column head shows a magnifier any more.
 - **module-debtor («Kunde wählen»):** «Ort» and «E-Mail» sort too.
+- **module-creditor — one window «Kreditor wählen» instead of the selects.** In the invoice window of the Kreditorenjournal the creditor is
+  shown as text with «Kreditor wählen …» / «Kreditor wechseln» and «entfernen»; «Kreditor übernehmen …» uses the same window («Kontakt
+  wählen …»). It works like «Kunde wählen»: Name, Ort, UID and IBAN search and sort, every creditor is reachable (the select ended at 1000,
+  the search at 20). It also lists the contacts that are no creditor yet («neu»); taking one for an invoice asks once and gives it the role
+  «Kreditor». Inactive creditors and contacts are not offered.
+- **module-creditor — choosing a creditor no longer overwrites what is typed.** Its IBAN, «Bezahlt mit», account and VAT go only into fields
+  that are empty or still hold the values of the creditor chosen before; until now a choice replaced them all. **Upgrading:** nothing to
+  run, no migration. A project with its own override of `Backend/CreditorJournalController/edit` or `…/adopt` takes over the new template
+  variables (`creditorText`; `chosen`, `selected` — `creditors`, `query` and `matches` are gone).
 - **module-article («Artikel wählen»):** a standard list — «Nr.» and «Bezeichnung» search and sort, all articles are reachable (25 per
   page with the count; the list ended at 50), «Zurücksetzen». The quick search field with its keys (↑ / ↓, Enter, Esc) and the filter
   «Warengruppe» stay. **Upgrading:** nothing to run, no migration. A project with its own override of `Backend/CustomerPicker/pick`,

@@ -1,8 +1,8 @@
 <?php
 /**
  * «Kreditor übernehmen …» (creditor plan §5), loaded into the invoice window: the PROPOSED creditor
- * (stage 2 fills it) becomes a creditor — either an EXISTING contact (found by name; the search is
- * a GET form inside the window, `data-window-form`) or a NEW one (module-contact's partials
+ * (stage 2 fills it) becomes a creditor — either an EXISTING contact (taken in the window «Kreditor
+ * wählen», owner 2026-12-20) or a NEW one (module-contact's partials
  * `_contactFields` + `_addressFields`, prefilled from the proposal; the address optional). The save
  * opens the creditor profile when the contact is none yet, adds the proposed IBAN / UID, and the
  * invoice names it. Two forms, one per way; each carries the version shown.
@@ -21,8 +21,7 @@
  * @var array<string, string> $gaps  field → label the proposal lacks (street, zip, city)
  * @var \Z77\Module\Creditor\Entities\CreditorInvoice $invoice
  * @var array<string, string> $proposal
- * @var string $query
- * @var list<\Z77\Module\Contact\Entities\Contact> $matches
+ * @var string $chosen  the contact taken and its link (`CreditorPicker::chosenHtml()`)
  * @var string $error
  * @var bool   $failed  the new contact was refused — the markers name the fields
  * @var string $mode    `existing` | `new` — which way is offered first
@@ -81,30 +80,17 @@ $place      = trim(($proposal['street'] ?? '') . ' ' . ($proposal['house_no'] ??
         <p class="be-form__hint">Vorschlag: <strong><?= e($proposal['name'] ?? '') ?></strong> <?= e(trim($place, ', ')) ?><?= ($proposal['iban'] ?? '') !== '' ? ' · IBAN ' . e($proposal['iban']) : '' ?><?= ($proposal['uid'] ?? '') !== '' ? ' · ' . e($proposal['uid']) : '' ?></p>
 
         <h3 class="be-form__section">Bestehenden Kontakt verwenden</h3>
-        <form method="get" action="<?= e($actionBase . '/adopt') ?>" data-window-form class="be-form__grid">
-            <input type="hidden" name="id" value="<?= $id ?>">
-            <div class="be-form__field" data-z77-field-wrapper>
-                <label for="ca-q">Kontakt suchen</label>
-                <input type="search" id="ca-q" name="q" value="<?= e($query) ?>" data-help-key="adopt">
-            </div>
-            <div class="be-form__field"><button type="submit" class="be-btn be-btn--ghost">Suchen</button></div>
-        </form>
         <form method="post" action="<?= e($actionBase . '/adopt?id=' . $id) ?>" autocomplete="off">
             <?= raw($hidden) ?>
             <input type="hidden" name="mode" value="existing">
-            <?php if ($matches === []): ?>
-            <p class="be-list__empty">Kein Kontakt gefunden — einen anderen Namen suchen oder unten einen neuen Kontakt anlegen.</p>
-            <?php else: ?>
-            <div class="be-form__field" data-z77-field-wrapper>
-                <label for="ca-contact">Kontakt</label>
-                <select id="ca-contact" name="contact_id" data-help-key="adopt">
-                    <?php foreach ($matches as $contact): ?>
-                    <option value="<?= (int) $contact->getId() ?>"<?= (int) $contact->getId() === $selected ? ' selected' : '' ?>><?= e($contact->displayName()) ?><?= $contact->isActive() ? '' : ' (inaktiv)' ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="be-form__grid be-form__grid--single">
+                <div class="be-form__field" data-z77-field-wrapper>
+                    <label for="ca-contact">Kontakt</label>
+                    <input type="text" hidden id="ca-contact" name="contact_id" value="<?= $selected > 0 ? $selected : '' ?>" autocomplete="off">
+                    <?= raw($chosen) ?>
+                </div>
             </div>
             <button type="submit" class="be-btn be-btn--primary">Diesen Kontakt als Kreditor übernehmen</button>
-            <?php endif; ?>
         </form>
 
         <h3 class="be-form__section">Neuen Kontakt anlegen</h3>

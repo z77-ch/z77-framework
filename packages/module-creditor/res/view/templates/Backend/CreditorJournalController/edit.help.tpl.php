@@ -27,7 +27,9 @@
 
 <section data-help-field="creditor">
 <h3>Kreditor</h3>
-<p>Der Lieferant. Wählst du ihn, setzt das Fenster seine Standardwerte ein: IBAN (wenn er genau eine hat), «Bezahlt mit», Haben sowie Konto und MWST der ersten Zeile. Ein neuer Lieferant entsteht mit «Kreditor übernehmen …» oder im Kontakt mit der Rolle «Kreditor».</p>
+<p>Der Lieferant. «Kreditor wählen …» öffnet die Liste aller Kreditoren. Ein Klick auf eine Spalte sucht darin, z.B. nach Name, Ort, UID oder IBAN. Übernommen wird ein Kreditor nur mit dem Häkchen links.</p>
+<p>Die Liste zeigt auch Kontakte, die noch kein Kreditor sind. Sie sind mit «neu» markiert. Wählst du so einen, fragt das Fenster, ob er Kreditor werden soll. Ein neuer Lieferant entsteht auch mit «Kreditor übernehmen …» oder im Kontakt mit der Rolle «Kreditor».</p>
+<p>Nach der Wahl setzt das Fenster seine Standardwerte ein: IBAN (wenn er genau eine hat), «Bezahlt mit», Haben sowie Konto und MWST der ersten Zeile. Es füllt nur leere Felder; was du eingetragen hast, bleibt. Wechselst du den Kreditor, ersetzt es die Standardwerte des vorherigen. «entfernen» nimmt den Kreditor wieder weg. Gespeichert wird erst mit «Speichern».</p>
 <p>Hat der Kreditor noch kein Standard-Konto, wird beim Speichern das Konto der ersten Zeile sein Standard, mit ihrer MWST — ebenso «Bezahlt mit». Die Meldung sagt es. Ein Standard, den er schon hat, bleibt.</p>
 </section>
 <section data-help-field="iban">
@@ -159,7 +161,7 @@
 </section>
 <section data-help-field="adopt">
 <h3>Kreditor übernehmen</h3>
-<p>Für eine Rechnung mit einem neuen Lieferanten («Vorschlag: …»). Du wählst einen bestehenden Kontakt oder legst einen neuen an — vorausgefüllt mit dem Vorschlag. Der Kontakt wird Kreditor und bekommt IBAN und UID der Rechnung.</p>
+<p>Für eine Rechnung mit einem neuen Lieferanten («Vorschlag: …»). Du wählst einen bestehenden Kontakt («Kontakt wählen …») oder legst einen neuen an — vorausgefüllt mit dem Vorschlag. Der Kontakt wird Kreditor und bekommt IBAN und UID der Rechnung.</p>
 <p>Gibt es den Kontakt schon (gleicher Name oder gleiche UID), schlägt das Fenster ihn vor. Einen zweiten Kontakt legt es nur an, wenn du «Trotzdem einen neuen Kontakt anlegen» ankreuzt.</p>
 <p>Ist der Vorschlag unvollständig, z.B. ohne Strasse, steht oben, was fehlt. Ergänze es aus dem PDF.</p>
 <p>Weitere Rechnungen desselben Lieferanten im Journal bekommen den Kreditor gleich mit. Die Meldung zählt sie.</p>

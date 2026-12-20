@@ -24,8 +24,6 @@ use Doctrine\DBAL\Exception\RetryableException,
     Z77\Module\Creditor\Posting\ReverseChargeCodes,
     Z77\Module\Creditor\Repositories\CreditorInvoiceLineRepository,
     Z77\Module\Creditor\Repositories\CreditorInvoiceRepository,
-    Z77\Module\Creditor\Repositories\CreditorProfileRepository,
-    Z77\Module\Creditor\Repositories\CreditorSearch,
     Z77\Module\Creditor\Services\CreditorBankMatch,
     Z77\Module\Creditor\Services\CreditorBankMatchService,
     Z77\Module\Creditor\Services\CreditorException,
@@ -104,8 +102,11 @@ use Doctrine\DBAL\Exception\RetryableException,
  *     module-dms's gated preview — `ReceiptPhoto`, never an address built here); creditor, IBAN,
  *     invoice number, dates, reference, message, amount, «Bezahlt mit» / Haben, and the LINES
  *     (core.js «rows»: «+ Zeile» and × — submits without the script, `op` = `add` / `remove:<i>`);
+ *     the creditor is chosen in the window «Kreditor wählen», `op=no-creditor` clears it;
  *     «als Standard übernehmen» when the invoice deviates from the creditor's defaults. The save
  *     is `CreditorInvoiceService::update()` with the version shown;
+ *   - `creditor-pick` — «Kreditor wählen» (owner 2026-12-20), the ONE selection window of the invoice
+ *     window and of «Kreditor übernehmen …» ({@see CreditorPickerTrait}); it saves nothing of the invoice;
  *   - `creditor-fill` / `payment-fill` / `tax-fill` — the window's fill helpers (core.js «fill»: the
  *     server answers the values, no script of its own — Rule 7); `tax-fill` locks a line's «Konto»
  *     while its VAT is «nur Steuer» (VAT return stage S5, S56-2);
@@ -140,6 +141,8 @@ use Doctrine\DBAL\Exception\RetryableException,
  */
 trait CreditorJournalControllerTrait
 {
+    use CreditorPickerTrait;
+
     private const CREDITOR_JOURNAL_NS = 'Z77\\Module\\Creditor';
     /** Seconds after the AI's timeout a started AI step still counts as running (CreditorInvoice::recognitionProgress()). */
     private const CREDITOR_AI_MARGIN = 60;
@@ -498,7 +501,9 @@ trait CreditorJournalControllerTrait
     /**
      * The invoice WINDOW (ADR-047): GET renders it, POST saves head and lines with the version the
      * window showed — or, with `op` = `add` / `remove:<i>` (the «+ Zeile» / × buttons without the
-     * script), re-renders it with one line more / less, nothing saved. Fetched, the save closes the
+     * script), re-renders it with one line more / less, nothing saved; `op` = `no-creditor`
+     * («entfernen») clears the creditor, nothing saved either. Without the script «Kreditor wählen»
+     * comes back with `?creditor=`: the window shows that creditor, its save stores it. Fetched, the save closes the
      * window and reloads the list region; a field refusal re-renders the window with the messages
      * and what was typed. A posted invoice is read-only.
      */
@@ -515,12 +520,24 @@ trait CreditorJournalControllerTrait
         $rows   = self::creditorLineValues($lines);
         $errors = [];
         $error  = '';
+        $self   = $this->creditorJournalBase() . '/edit?id=' . (int) $invoice->getId();
+        $chosen = $request->getGetParameter('creditor');
+        if (!$request->isPost() && $invoice->isEditable() && is_string($chosen) && ctype_digit($chosen)
+            && $this->em()->getRepository(CreditorProfile::class)->find((int) $chosen)?->isActive()) {
+            $values['creditor'] = $chosen;
+        }
         if ($request->isPost() && $invoice->isEditable()) {
             $post   = $request->getPostParameters();
             $values = self::creditorInvoicePosted($post);
             $rows   = self::creditorLinesPosted($post['lines'] ?? null);
             $op     = is_string($post['op'] ?? null) ? $post['op'] : '';
-            if ($op === 'add') {
+            if ($op === 'no-creditor') {
+                if (ListDefinition::isFetch($request)) {
+                    return $this->creditorChosenAnswer(CreditorPicker::FOR_INVOICE, '', ctype_digit($values['creditor']) ? $values['creditor'] : '', $self, '',
+                        '[data-window="creditor-invoice-edit"][data-window-entity="creditorInvoice:' . (int) $invoice->getId() . '"]');
+                }
+                $values['creditor'] = '';
+            } elseif ($op === 'add') {
                 $rows[] = ['text' => '', 'account' => '', 'tax' => '', 'amount' => ''];
             } elseif (preg_match('/^remove:(\d{1,3})$/', $op, $m)) {
                 unset($rows[(int) $m[1]]);
@@ -568,7 +585,8 @@ trait CreditorJournalControllerTrait
             'lines'      => $lines,
             'errors'     => $errors,
             'error'      => $error,
-            'creditors'  => $this->creditorChoices($creditor?->getId()),
+            'creditorText' => CreditorPicker::chosenHtml($this->em(), CreditorPicker::FOR_INVOICE, $values['creditor'], $this->creditorJournalBase() . '/creditor-pick', $self,
+                missing: $creditor === null, invalid: isset($errors['creditor']), editable: $invoice->isEditable()),
             'methods'    => array_values(array_filter((new PaymentMethodService($this->em()))->all(), static fn(PaymentMethod $m) => $m->isActive() || $m->getCode() === $invoice->getPaymentMethodCode())),
             'choices'    => new ReceiptChoices($this->em()),
             // the accounts offered: those the lock of the VAT accounts leaves for the day the invoice is booked on
@@ -591,36 +609,80 @@ trait CreditorJournalControllerTrait
     }
 
     /**
-     * The creditor's values for the window (core.js «fill» on the creditor select): its single
-     * active IBAN, «Bezahlt mit» with its Haben, and the FIRST line's account and VAT decision —
-     * «nur Steuer» locks the line's account (z77 derives it) — reads only; the save decides (and
-     * fills what is still empty itself). The window's «Bezahlt am» and «Rechnungsdatum» ride along
-     * (`data-fill-with`): a learned account the lock of the VAT accounts refuses on that day is
-     * left out.
+     * The creditor's values for the window (core.js «fill» on the creditor input, written by «Kreditor
+     * wählen»): its single active IBAN, «Bezahlt mit» with its Haben, and the FIRST line's account and
+     * VAT decision — «nur Steuer» locks the line's account (z77 derives it) — reads only; the save
+     * decides (and fills what is still empty itself). The window's «Bezahlt am» and «Rechnungsdatum»
+     * ride along (`data-fill-with`): a learned account the lock of the VAT accounts refuses on that
+     * day is left out.
+     *
+     * Only FREE fields are filled, so what was typed or recognised stays (since 2026-12-20; until then
+     * a choice wrote over it) — the fields ride along too: free is an empty field, and one that still
+     * holds the default of the creditor chosen before (`creditor_before`), so a corrected choice
+     * brings the right creditor's values. «Bezahlt mit» and Haben belong together, and so do a line's
+     * account and VAT: one typed, the other is filled only where it is free itself.
      */
     protected function creditorFillAction(): FetchResponse
     {
         $request = DI::getRequest();
+        $text    = static fn(mixed $value): string => is_string($value) ? trim($value) : '';
         $profile = $this->em()->getRepository(CreditorProfile::class)->find((int) $request->getGetParameter('value'));
         if (!$profile instanceof CreditorProfile) {
             return $this->fetch()->setStatus('success')->setData(['fill' => []]);
         }
+        $day     = static fn(string $key): ?\DateTimeImmutable => ManualEntryForm::parseDate($text($request->getGetParameter($key)));
+        $date    = CreditorInvoiceService::lockDate($day('paid_on'), $day('invoice_date'));
+        $new     = $this->creditorFillValues($profile, $date);
+        $before  = (int) $text($request->getGetParameter('creditor_before'));
+        $before  = $before > 0 ? $this->em()->getRepository(CreditorProfile::class)->find($before) : null;
+        $old     = $before instanceof CreditorProfile ? $this->creditorFillValues($before, $date) : [];
+        $lines   = $request->getGetParameter('lines');
+        $line    = is_array($lines) && is_array($lines[0] ?? null) ? $lines[0] : [];
+        $shown   = [
+            'iban'                => $text($request->getGetParameter('iban')),
+            'payment_method_code' => $text($request->getGetParameter('payment_method_code')),
+            'credit_account'      => $text($request->getGetParameter('credit_account')),
+            'line_account'        => $text($line['account'] ?? null),
+            'line_tax'            => $text($line['tax'] ?? null),
+        ];
+        $same    = static fn(string $key, string $a, string $b): bool => $key === 'iban' ? Iban::normalize($a) === Iban::normalize($b) : $a === $b;
+        $free    = static fn(string $key): bool => $shown[$key] === '' || (isset($old[$key]) && $same($key, $shown[$key], $old[$key]));
+        $keys    = $free('iban') ? ['iban'] : [];
+        if ($free('payment_method_code')) {
+            array_push($keys, 'payment_method_code', ...($free('credit_account') ? ['credit_account'] : []));
+        }
+        $taxOnly = str_ends_with(strtolower($new['line_tax']), ReceiptFields::TAX_ONLY_SUFFIX);
+        $lock    = [];
+        if ($free('line_account') && $free('line_tax')) {
+            array_push($keys, 'line_account', 'line_tax');
+            $lock = ['line_account' => $taxOnly];
+        } elseif (!$taxOnly && $free('line_tax')) {
+            $keys[] = 'line_tax';
+        } elseif (!$taxOnly && $free('line_account') && !str_ends_with(strtolower($shown['line_tax']), ReceiptFields::TAX_ONLY_SUFFIX)) {
+            $keys[] = 'line_account';
+        }
+
+        return $this->fetch()->setStatus('success')->setData(['fill' => array_intersect_key($new, array_flip($keys)), 'lock' => $lock]);
+    }
+
+    /**
+     * What $profile sets in the invoice window, by fill key — no `iban` while it has none or several.
+     *
+     * @return array<string, string>
+     */
+    private function creditorFillValues(CreditorProfile $profile, \DateTimeImmutable $date): array
+    {
         $service  = $this->creditorInvoices();
         $payment  = $service->paymentDefaults($profile);
-        $day      = static fn(string $key): ?\DateTimeImmutable => ManualEntryForm::parseDate(trim((string) $request->getGetParameter($key)));
-        $defaults = $service->lineDefaults($profile, CreditorInvoiceService::lockDate($day('paid_on'), $day('invoice_date')));
+        $defaults = $service->lineDefaults($profile, $date);
         $ibans    = array_values(array_filter($this->em()->getRepository(CreditorIban::class)->forProfile($profile), static fn(CreditorIban $i) => $i->isActive()));
-        $fill     = [
+
+        return [
             'payment_method_code' => (string) $payment['code'],
             'credit_account'      => (string) $payment['credit'],
             'line_account'        => (string) $defaults['account'],
             'line_tax'            => ReceiptFields::vatToken($defaults['taxCode'], $defaults['withoutVat'], $defaults['taxOnly']),
-        ];
-        if (count($ibans) === 1) {
-            $fill['iban'] = Iban::format($ibans[0]->getIban());
-        }
-
-        return $this->fetch()->setStatus('success')->setData(['fill' => $fill, 'lock' => ['line_account' => $defaults['taxOnly']]]);
+        ] + (count($ibans) === 1 ? ['iban' => Iban::format($ibans[0]->getIban())] : []);
     }
 
     /**
@@ -1024,8 +1086,9 @@ trait CreditorJournalControllerTrait
 
     /**
      * «Kreditor übernehmen …» (plan §5) for an invoice whose creditor is only PROPOSED: «bestehenden
-     * Kontakt verwenden» (`mode=existing`, a contact found by name — `?q=` searches again inside
-     * the window) or «neuen Kontakt anlegen» (`mode=new`, module-contact's `ContactForm`, prefilled
+     * Kontakt verwenden» (`mode=existing`, a contact taken in the window «Kreditor wählen», owner
+     * 2026-12-20; the posted one is judged again — it, or the duplicate this window itself
+     * pre-selected) or «neuen Kontakt anlegen» (`mode=new`, module-contact's `ContactForm`, prefilled
      * from the proposal). Then `CreditorInvoiceService::adoptCreditor()` — which also gives the
      * creditor to the other invoices of the same party (the flash counts them).
      *
@@ -1058,6 +1121,12 @@ trait CreditorJournalControllerTrait
         $created = null;
         $held    = false;   // «Neuen Kontakt anlegen» held back: the same contact exists, not confirmed
         $error   = '';
+        $selected = 0;
+        if (!$request->isPost()) {
+            // Back from «Kreditor wählen» without the script: the contact taken there.
+            $taken    = $this->em()->getRepository(Contact::class)->find((int) $request->getGetParameter('contact'));
+            $selected = $taken instanceof Contact && $this->creditorIsChoosable($taken) ? (int) $taken->getId() : 0;
+        }
         if ($gaps !== [] && !$request->isPost() && $same === []) {
             // An incomplete proposal (a QR-bill without street — the standard allows it —, an AI
             // answer) never fails silently: the form opens on «Neuen Kontakt anlegen» with the gaps marked.
@@ -1089,6 +1158,11 @@ trait CreditorJournalControllerTrait
                 if (!$contact instanceof Contact) {
                     $error = 'Einen Kontakt wählen — oder «neuen Kontakt anlegen».';
                     $contact = null;
+                } elseif (!in_array($contact, $same, true) && !$this->creditorIsChoosable($contact)) {
+                    $error = '«' . $contact->displayName() . '» ist inaktiv — einen anderen Kontakt wählen.';
+                    $contact = null;
+                } else {
+                    $selected = (int) $contact->getId();   // kept when the adoption is refused
                 }
             }
             if ($contact !== null) {
@@ -1111,23 +1185,20 @@ trait CreditorJournalControllerTrait
                 }
             }
         }
-        $query   = trim((string) ($request->getGetParameter('q') ?? ($created?->displayName() ?? ($proposal['name'] ?? ''))));
-        $matches = $query === '' ? [] : $this->em()->getRepository(Contact::class)->search($query, 20);
-        $listed  = array_map(static fn(Contact $c): int => (int) $c->getId(), $matches);
-        foreach (array_reverse($same) as $contact) {
-            if (!in_array((int) $contact->getId(), $listed, true)) {
-                array_unshift($matches, $contact);   // the duplicate is always offered, even when the search did not find it
-            }
-        }
+        $selected = match (true) {
+            $created !== null => (int) $created->getId(),
+            $selected > 0     => $selected,
+            default           => $same !== [] ? (int) $same[0]->getId() : 0,
+        };
         $mode = $same !== [] ? 'existing'
             : (($newMode && $created === null) || ($gaps !== [] && !$request->isPost()) ? 'new' : 'existing');
 
         return $this->creditorWindow('adopt', $invoice, [
             'proposal' => $proposal,
             'gaps'     => $gaps,
-            'query'    => $query,
-            'matches'  => $matches,
-            'selected' => $created !== null ? (int) $created->getId() : ($same !== [] ? (int) $same[0]->getId() : 0),
+            'selected' => $selected,
+            'chosen'   => CreditorPicker::chosenHtml($this->em(), CreditorPicker::FOR_ADOPT, $selected > 0 ? (string) $selected : '',
+                $this->creditorJournalBase() . '/creditor-pick', $this->creditorJournalBase() . '/adopt?id=' . (int) $invoice->getId()),
             'same'     => $same,
             'held'     => $held,
             'error'    => $error,
@@ -1159,6 +1230,12 @@ trait CreditorJournalControllerTrait
         }
 
         return array_values($same);
+    }
+
+    /** The rule of «Kreditor wählen» for a posted contact ({@see CreditorPicker::isChoosable()}). */
+    private function creditorIsChoosable(Contact $contact): bool
+    {
+        return CreditorPicker::isChoosable($contact, $this->em()->getRepository(CreditorProfile::class)->findByContact($contact));
     }
 
     /** The name a new contact is compared by: the company of an organisation, else «first last». */
@@ -1583,26 +1660,6 @@ trait CreditorJournalControllerTrait
         $this->layoutManager->addPartials($template, 'Backend/CreditorJournalController', self::CREDITOR_JOURNAL_NS);
 
         return $response;
-    }
-
-    /**
-     * The creditors the window offers: the ACTIVE ones by name, plus the invoice's own when it was
-     * deactivated since (kept, never newly chosen).
-     *
-     * @return array<int, string> profile id → display name
-     */
-    private function creditorChoices(?int $current): array
-    {
-        /** @var CreditorProfileRepository $repo */
-        $repo = $this->em()->getRepository(CreditorProfile::class);
-        $out  = [];
-        foreach ($repo->search(new CreditorSearch(), 0, 1000) as $profile) {
-            if ($profile->isActive() || $profile->getId() === $current) {
-                $out[(int) $profile->getId()] = (string) $profile->getContact()?->displayName() . ($profile->isActive() ? '' : ' (inaktiv)');
-            }
-        }
-
-        return $out;
     }
 
     /**
