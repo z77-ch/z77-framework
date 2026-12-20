@@ -178,6 +178,15 @@ $tree = (string) file_get_contents($pkg . 'module-dms/res/view/templates/Documen
 if (preg_match('/aria-haspopup="menu" aria-expanded="false" data-menu-open="[^"]*\/drive\/actions\?type=folder/', $tree) !== 1 || str_contains($tree, 'data-modal="<?= $base ?>/drive/actions')) {
     $badTrigger[] = 'module-dms/res/view/templates/Documents/DriveController/_tree.tpl.php';
 }
+// The ⋮ of the Drive's Papierkorb (a list in a window, 2026-12-20): its address carries the list state.
+$bin = $pkg . 'module-dms/res/view/templates/Documents/DriveController/';
+$h   = (string) file_get_contents($bin . '_trashActions.tpl.php');
+if (!str_contains($h, '<div class="be-menu" role="menu"') || substr_count($h, 'role="menuitem"') !== 2 || preg_match('/be-modal__header|be-modal__body|modalActions|data-popup-close/', $h) === 1) {
+    $asDialog[] = 'module-dms/res/view/templates/Documents/DriveController/_trashActions.tpl.php';
+}
+if (preg_match('/aria-haspopup="menu" aria-expanded="false" data-menu-open="/', (string) file_get_contents($bin . '_trash.tpl.php')) !== 1) {
+    $badTrigger[] = 'module-dms/res/view/templates/Documents/DriveController/_trash.tpl.php';
+}
 check('the thirteen action hubs (with the Drive, the contact groups and the product groups) render only the menu: role="menu" + menuitems, no header, no action row, no close (' . count($asDialog) . ' left)', $asDialog === []);
 check('their ⋮ opens the menu (data-menu-open + aria-haspopup/aria-expanded), none fetches a dialog any more (' . count($badTrigger) . ' left)', $badTrigger === []);
 foreach (array_merge($asDialog, $badTrigger) as $file) {

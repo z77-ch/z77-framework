@@ -14,10 +14,11 @@
  *   (B) the Drive through the real Bootstrap, Dispatcher, login and CSRF: folders created, renamed,
  *       moved, deleted; a document uploaded, overwritten, renamed, moved (with its source), deleted,
  *       restored, purged; each once, with the right ids and the session's actor; duplicates, name
- *       conflicts, refused types, refused rights and a folder that is not empty report nothing;
+ *       conflicts, refused types, refused rights and a folder that is not empty report nothing; the
+ *       trash as a list (DMS-LISTS-001): window, search, the ⋮ with the tokens, the confirm step;
  *   (C) a chunked upload and a chunked overwrite: one report, at the finish;
- *   (D) bulk move, bulk delete, «Papierkorb leeren»: one report per document, one hook instance, a
- *       document under retention reports nothing;
+ *   (D) bulk move, bulk delete, «Papierkorb leeren» (posted while a search is active): one report per
+ *       document, one hook instance, a document under retention reports nothing;
  *   (E) download and open: counted at the first piece; not a later piece, HEAD, 304, 416, a variant,
  *       a thumbnail, a refused request; a retried first piece counts again;
  *   (F) `/media`: public, static or through PHP, reports nothing; a gated original does, a gated
@@ -499,12 +500,17 @@ $post($chef, 'remove', ['id' => $dNew, 'entity_csrf' => $t]);
 $hit = $one('remove: document.deleted once (to the trash)', ['action' => 'document.deleted', 'documentId' => $dNew, 'folderId' => 3, 'actorKey' => $actorKey], $take());
 check('… in the trash when the hook is called, the bytes kept', !empty($hit['doc']['deleted_at']) && ($hit['blob'] ?? false) === true);
 
+// The trash is a list in a window (DMS-LISTS-001): a row's two actions and their tokens are in its ⋮.
 $trashTokens = static function (Closure $who) use ($drive, $fetch): array {
-    [, , $html] = $who($drive . 'trash', null, $fetch);
-    preg_match_all('/name="entity_csrf"\s+value="([^"]+)">\s*<input[^>]*name="op"\s+value="(restore|purge)">\s*<input[^>]*name="id"\s+value="(\d+)"/', $html, $m, PREG_SET_ORDER);
+    [, , $list] = $who($drive . 'trash', null, $fetch);
+    preg_match_all('/data-menu-open="([^"]*\/drive\/trash-actions\?[^"]*)"/', $list, $menus);
     $out = [];
-    foreach ($m as $row) {
-        $out[(int) $row[3]][$row[2]] = $row[1];
+    foreach ($menus[1] as $menu) {
+        [, , $html] = $who(html_entity_decode($menu), null, $fetch);
+        preg_match_all('/name="entity_csrf"\s+value="([^"]+)">\s*<input[^>]*name="op"\s+value="(restore|purge)">\s*<input[^>]*name="id"\s+value="(\d+)"/', $html, $m, PREG_SET_ORDER);
+        foreach ($m as $row) {
+            $out[(int) $row[3]][$row[2]] = $row[1];
+        }
     }
     return $out;
 };
@@ -538,6 +544,34 @@ $tokens = $trashTokens($chef);
 $post($chef, 'trash', ['op' => 'restore', 'id' => $dTrash, 'entity_csrf' => $tokens[$dTrash]['restore'] ?? '']);
 check('restoring into a folder that is gone: refused, nothing reported', $take() === [] && isset($tokens[$dTrash]['restore']));
 
+// The trash as a standard list in its window (DMS-LISTS-001): document 6 (folder «Arbeit») and the
+// one whose folder is gone are in it.
+$trash = static fn (string $query = ''): string => $chef($drive . 'trash' . $query, null, $fetch)[2];
+$html  = $trash('?folder=3');
+check('trash: a window with its own fetch region, both documents, the folder by name and «—» for one that is gone', str_contains($html, 'data-window="dms-trash"') && str_contains($html, 'data-fetch-region="dms-trash-find-list"')
+    && substr_count($html, '<div class="be-list__row">') === 2 && str_contains($html, '>fest.pdf</label>') && str_contains($html, '>Arbeit</label>') && str_contains($html, '>—</label>'), substr($html, 0, 400));
+check('… the row actions are in the ⋮, no token in the list', substr_count($html, 'class="be-tree__menu"') === 2 && !str_contains($html, 'entity_csrf'));
+$html = $trash('?folder=3&f_name=FEST');
+check('… a search by name finds one, every link keeps the Drive selection and the search', substr_count($html, '<div class="be-list__row">') === 1 && str_contains($html, '>fest.pdf</label>')
+    && str_contains($html, 'Zurücksetzen') && str_contains($html, '/drive/trash?folder=3&amp;f_name=FEST&amp;confirm=purge-all') && str_contains($html, '/drive/trash-actions?folder=3&amp;f_name=FEST&amp;id=6'), substr($html, 0, 900));
+check('… a search without a hit says so', str_contains($trash('?f_deleted=1999'), 'Kein Dokument gefunden.'));
+$html = $trash('?folder=3&f_name=FEST&confirm=purge-all');
+check('«Papierkorb leeren …» during a search: the step counts ALL and says the search does not limit it', str_contains($html, 'Alle 2 Dokumente im Papierkorb endgültig löschen?') && str_contains($html, 'nicht nur das gefundene Dokument')
+    && str_contains($html, 'data-fetch-post="/backend/documents/drive/trash?folder=3"') && str_contains($html, 'name="op" value="purgeAll"'), substr($html, 0, 900));
+check('… without a search no such line', !str_contains($trash('?confirm=purge-all'), 'Die Suche gilt hier nicht'));
+[, , $menu] = $chef($drive . 'trash-actions?folder=3&f_name=FEST&id=6', null, $fetch);
+check('the ⋮: two menu items that post back into the same list state', substr_count($menu, 'data-fetch-post="/backend/documents/drive/trash?folder=3&amp;f_name=FEST"') === 2 && str_contains($menu, 'role="menu"') && str_contains($menu, '> Wiederherstellen</button>') && str_contains($menu, '> Endgültig löschen</button>'), $menu);
+check('… none for a document that is not in the trash', !str_contains($chef($drive . 'trash-actions?id=1', null, $fetch)[2], 'entity_csrf'));
+$tokens = $trashTokens($chef);
+[, , $html] = $post($chef, 'trash?folder=3&f_name=FEST', ['op' => 'purge', 'id' => 6, 'entity_csrf' => $tokens[6]['purge'] ?? '']);
+check('a row action answers with the window in the same search', str_contains($html, 'data-window="dms-trash"') && str_contains($html, 'value="FEST"') && $take() === [], substr($html, 0, 400));
+
+// The upload dialog's target folder: the tree picker over the same folders (DMS-LISTS-001).
+[, , $html] = $chef($drive . 'add?folder=3', null, $fetch);
+preg_match('#<select class="be-tree-picker__select" name="folder_id" id="dms-upload-folder".*?</select>#s', $html, $m);
+check('the upload dialog: the target folder is the tree picker inside the upload form, the open folder chosen', str_contains($m[0] ?? '', '<option value="3" selected>Ablage</option>') && substr_count($m[0] ?? '', ' selected') === 1
+    && str_contains($html, 'data-tree-picker-field') && strpos($html, 'data-upload=') < strpos($html, 'name="folder_id"') && strpos($html, 'name="folder_id"') < (int) strrpos($html, '</form>'), substr($html, 0, 400));
+
 // Somebody without the right: every door refuses, the log stays silent.
 [$erna, $ernaToken] = $login('erna');
 $ernaFetch = ['Sec-Fetch-Mode: same-origin', 'Accept: application/json', 'X-CSRF-Token: ' . $ernaToken];
@@ -545,6 +579,7 @@ $post($erna, 'remove', ['id' => 1, 'entity_csrf' => 'x'], $ernaFetch);
 $post($erna, 'folder-add?parent=2', ['name' => 'Nein'], $ernaFetch);
 $post($erna, 'bulk-remove', ['ids' => '1,2'], $ernaFetch);
 $multipart($erna, 'upload', ['folder_id' => '2'], ['files[]' => ['nein.txt', 'nein']], $ernaFetch);
+check('without the right: an empty trash, no ⋮ of a document in it', str_contains($erna($drive . 'trash', null, $ernaFetch)[2], 'Der Papierkorb ist leer.') && !str_contains($erna($drive . 'trash-actions?id=6', null, $ernaFetch)[2], 'entity_csrf'));
 check('without the right: nothing happens, nothing is reported', $take() === []);
 $rowsNow = json_decode((string) file_get_contents($site . '/data/documents/documents.json'), true);
 check('… and the documents are all still there', count(array_filter($rowsNow, static fn (array $r): bool => in_array((int) $r['id'], [1, 2], true) && empty($r['deleted_at']))) === 2);
@@ -587,7 +622,9 @@ $post($chef, 'bulk-remove', ['ids' => implode(',', [...$bulkIds, 99999]), 'folde
 $events = $take();
 check('bulk delete: one document.deleted per document, an unknown id none', array_column($events, 'documentId') === $bulkIds && array_unique(array_column($events, 'action')) === ['document.deleted'] && array_column($events, 'folderId') === [5, 5, 3], json_encode($events));
 
-$post($chef, 'trash', ['op' => 'purgeAll']);
+// Posted from a list that shows a search: it still means the whole trash (DMS-LISTS-001).
+[, , $html] = $post($chef, 'trash?f_name=gibtsnicht', ['op' => 'purgeAll']);
+check('… the list comes back without the search', str_contains($html, '>fest.pdf</label>') && !str_contains($html, 'gibtsnicht'), substr($html, 0, 400));
 $events = $take();
 $purged = array_map('intval', array_column($events, 'documentId'));
 sort($purged);

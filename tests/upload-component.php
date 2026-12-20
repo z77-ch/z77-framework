@@ -301,7 +301,7 @@ check('with both caps',                    str_contains($driveTrait, 'serverMaxB
 check('conflicts still ASK in the Drive',   str_contains($driveTrait, 'CONFLICT_ASK'));
 check('the modal renders the component',    str_contains($driveModal, "partial('partials/upload'"));
 check('folder + original ride inside the form',
-    str_contains($driveModal, "name=\"folder_id\"") && str_contains($driveModal, "name=\"show_original\"") && str_contains($driveModal, "'fields' => \$fields"));
+    str_contains($driveModal, "partial('partials/folderField'") && str_contains((string) file_get_contents(__DIR__ . '/../packages/module-dms/res/view/templates/partials/folderField.tpl.php'), "'name'       => 'folder_id'") && str_contains($driveModal, "name=\"show_original\"") && str_contains($driveModal, "'fields' => \$fields"));
 check('the poster provider is the Drive\'s own', is_file($posterFile)
     && str_contains((string) file_get_contents($posterFile), "provider('dms-poster'"));
 check('the modal asks for it',              str_contains($driveModal, "'extra'  => 'dms-poster'"));

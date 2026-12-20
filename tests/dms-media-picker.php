@@ -12,6 +12,8 @@
  *       unreadable one, `accept=image` drops a PDF, `public=1` disables a protected, an inactive
  *       and a document with its own protected mode — with the reason, `public=0` does not, a
  *       root that is not there is refused (find-only: nothing is created);
+ *       search by file name and pages of 50 in the shown folder (DMS-LISTS-001); beside it what the
+ *       same change did to the trash (folder names only as far as readable) and the target folders;
  *   (C) the choice: the answer closes the window and fills `#<target>` — `set-value` with the id,
  *       `replace-html` of the thumbnail (the preview URL, variant s), `focus` — in the ORIGIN it
  *       was opened from; refused for a protected, an inactive, a PDF, an unreadable, an
@@ -142,6 +144,10 @@ $seed(13, 3, 'aus', 'png', 'image/png', 'image', $png, ['active' => false]);
 $seed(14, 5, 'geheim', 'png', 'image/png', 'image', $png);
 $seed(15, 3, 'privat', 'png', 'image/png', 'image', $png, ['delivery_mode' => 'protected']);
 $seed(16, 6, 'anders', 'png', 'image/png', 'image', $png);
+$seed(17, 8, 'kammerbild', 'png', 'image/png', 'image', $png, ['deleted_at' => '2026-11-03T23:30:00+00:00']); // 04.11. in Zürich
+for ($i = 100; $i < 160; $i++) { // more than a page (folder Viele), every tenth «sommer»
+    $seed($i, 7, 'foto-' . $i . ($i % 10 === 0 ? '-sommer' : ''), 'png', 'image/png', 'image', $png);
+}
 mkdir($site . '/data/documents', 0777, true);
 file_put_contents($site . '/data/documents/documents.json', json_encode($rows, JSON_PRETTY_PRINT));
 $folder = static fn (int $id, ?int $parent, string $name, ?string $mode = null, array $extra = []): array => $extra + ['id' => $id, 'name' => $name, 'active' => true, 'slug' => strtolower($name), 'delivery_mode' => $mode, 'sort_key' => $id, 'parent_id' => $parent];
@@ -152,12 +158,15 @@ file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(4, 2, 'Intern', 'protected'),
     $folder(5, 1, 'Geheim', null, ['key' => 'geheim', 'system' => true]),
     $folder(6, 1, 'Andere', 'public'),
+    $folder(7, 2, 'Viele'),
+    $folder(8, 5, 'Kammer'),
 ], JSON_PRETTY_PRINT));
 $ace = static fn (int $id, int $folderId, string $user, string $rights): array => ['id' => $id, 'resource_type' => 'folder', 'resource_id' => $folderId, 'subject_type' => 'user', 'subject_id' => $user, 'rights' => $rights];
 file_put_contents($site . '/data/documents/access_control.json', json_encode([
     $ace(1, 2, '7', 'write'),
     $ace(2, 6, '7', 'write'),
     $ace(3, 2, '8', 'read'),
+    $ace(4, 8, '8', 'manage'),
 ], JSON_PRETTY_PRINT));
 $storeDocs    = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/documents.json'), true) ?: [];
 $storeFolders = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true) ?: [];
@@ -283,6 +292,45 @@ check('a root the user may not read: no folder, a note', !str_contains($html, '>
 [, $html] = $pick($erna, $token, ['accept' => ''] + $web + ['folder' => 3]);
 check('accept empty: the PDF is listed', $item($html, 11) !== '');
 
+// Search and pages (DMS-LISTS-001): the shown folder only, in a region of its own per window.
+$tiles = static fn (string $html): int => substr_count($html, ' name="doc" value="');
+[, $html] = $pick($erna, $token, $web + ['folder' => 7]);
+check('60 images: 50 tiles on page 1, a pager that reloads only the grid', $tiles($html) === 50 && str_contains($html, '60 Bilder · Seite 1 von 2') && str_contains($html, 'data-fetch-region="dms-pick-fld1-list"')
+    && preg_match('#<a data-fetch-region-link[^>]*href="/backend/documents/drive/pick\?target=fld1&amp;root=web&amp;accept=image&amp;public=1&amp;folder=7&amp;page=2"#', $html) === 1, (string) $tiles($html));
+check('… the upload stands outside that region, the choose form too', strpos($html, 'data-upload="drop"') < strpos($html, 'data-fetch-region=') && strpos($html, 'id="dms-pick-fld1-choose"') < strpos($html, 'data-fetch-region='));
+[, $html] = $pick($erna, $token, $web + ['folder' => 7, 'page' => 2]);
+check('… page 2: the other ten, in the editor\'s order', $tiles($html) === 10 && $item($html, 150) !== '' && $item($html, 149) === '');
+[, $html] = $pick($erna, $token, $web + ['folder' => 7, 'f_name' => 'SOMMER']);
+check('a search by file name: the six, the value back in the field, «Zurücksetzen»; a tile is still the choice', $tiles($html) === 6 && str_contains($html, 'name="f_name" value="SOMMER"') && str_contains($html, '>Zurücksetzen</a>') && !str_contains($b = $item($html, 110), 'disabled') && $b !== '', (string) $tiles($html));
+check('… a folder link drops the search', str_contains($html, 'data-window-link') && preg_match('#href="[^"]*folder=3[^"]*f_name#', $html) === 0);
+[, $html] = $pick($erna, $token, $web + ['f_name' => 'sommer']);
+check('… the search stays in the shown folder: none in Webseite itself', $tiles($html) === 0 && !str_contains($html, 'foto-'));
+[, $html] = $pick($erna, $token, $web + ['folder' => 3, 'f_name' => 'sommer']);
+check('… no hit: «Kein Bild gefunden.», the search field stays', str_contains($html, 'Kein Bild gefunden.') && str_contains($html, 'name="f_name"'));
+
+// The trash names a folder only as far as the user may read it (DMS-LISTS-001): leo manages «Kammer»
+// below «Geheim», which he may not read.
+[, $html] = $leo('/backend/documents/drive/trash', null, $fetchHeaders($leoToken));
+check('trash: «Kammer» without the name of the folder above it; the deletion day in local time', str_contains($html, '>kammerbild.png</label>') && str_contains($html, '>Kammer</label>') && !str_contains($html, 'Geheim') && str_contains($html, '>04.11.2026</label>'), substr($html, 0, 600));
+[, $html] = $leo('/backend/documents/drive/trash?f_folder=geheim', null, $fetchHeaders($leoToken));
+check('… and the search does not betray it', !str_contains($html, 'kammerbild'));
+[, $html] = $chef('/backend/documents/drive/trash?f_folder=geheim', null, $fetchHeaders($chefToken));
+check('… the super user sees and finds the whole path', str_contains($html, 'Geheim › Kammer'));
+
+// The target folder of the dialogs: the tree picker with exactly the folders offered before.
+$options = static function (string $html): array {
+    preg_match('#<select class="be-tree-picker__select" name="folder_id".*?</select>#s', $html, $m);
+    preg_match_all('#<option value="(\d*)"( selected)?>([^<]*)<#', $m[0] ?? '', $o, PREG_SET_ORDER);
+    return array_column(array_map(static fn (array $r): array => [$r[1], $r[3] . ($r[2] !== '' ? '*' : '')], $o), 1, 0);
+};
+$dialog = static fn (Closure $who, string $t, string $action): string => $who('/backend/documents/drive/' . $action, null, $fetchHeaders($t))[1];
+$got = $options($dialog($erna, $token, 'move?id=10'));
+check('move: the readable folders by their path, the current one chosen, not Geheim', $got === ['' => '– Ordner wählen –', 2 => 'Webseite', 3 => 'Webseite › Projekte*', 4 => 'Webseite › Intern', 7 => 'Webseite › Viele', 6 => 'Andere'], json_encode($got));
+$got = $options($dialog($chef, $chefToken, 'folder-move?id=2'));
+check('folder move: the folder itself and everything below it is not offered; «Wurzelbereich» = 0 for a partition', $got === [0 => 'Wurzelbereich*', 5 => 'Geheim', 8 => 'Geheim › Kammer', 6 => 'Andere'], json_encode($got));
+check('bulk move: the same field, the open folder chosen; nothing open — the first folder, as the select did', ($options($dialog($erna, $token, 'bulk-move?ids=10&folder=3'))[3] ?? '') === 'Webseite › Projekte*'
+    && ($options($dialog($erna, $token, 'bulk-move?ids=10'))[2] ?? '') === 'Webseite*');
+
 $before = count($storeFolders());
 $answer = $pick($erna, $token, ['root' => 'nichtda'] + $web);
 check('a root that is not there: refused', ($json($answer)['status'] ?? '') === 'error', $answer[1]);
@@ -329,6 +377,9 @@ $grid = array_column($env['commands'] ?? [], null, 'action')['replace-html'] ?? 
 check('… the answer replaces the picker\'s grid, the new image marked', ($grid['target'] ?? '') === '#dms-pick-fld1 [data-dms-pick-grid]'
     && str_contains($grid['html'] ?? '', 'value="' . $newId . '"') && str_contains($grid['html'] ?? '', 'is-fresh') && str_contains($grid['html'] ?? '', 'form="dms-pick-fld1-choose"'));
 check('… and scrolls to it', (array_column($env['commands'] ?? [], null, 'action')['scroll-to']['target'] ?? '') === '#dms-pick-fld1 [data-dms-pick-fresh]');
+$env  = $json($upload($erna, $token, ['folder_id' => '7'], 'Letztes.png', TestPng::bytes(81, 50)));
+$grid = (string) (array_column($env['commands'] ?? [], null, 'action')['replace-html']['html'] ?? '');
+check('… into a folder with pages: the answer shows the page that holds the new image', str_contains($grid, 'is-fresh') && str_contains($grid, '61 Bilder · Seite 2 von 2') && $tiles($grid) === 11, (string) $tiles($grid));
 $env = $json($choose($erna, $token, $web + ['doc' => $newId]));
 check('… and is a choice at once (the folder is public)', ($env['status'] ?? '') === 'success', json_encode($env));
 
