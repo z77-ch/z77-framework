@@ -298,7 +298,8 @@ trait NewsletterControllerTrait
         $request    = DI::getRequest();
         $labels     = $this->newsletterDrafts()->historyLabels();
         $repository = $this->newsletterRepository();
-        $definition = NewsletterListing::chooseDefinition($request->getGetParameter('kind') === 'newsletter' ? 'newsletter' : 'template');
+        $kind       = $request->getGetParameter('kind') === 'newsletter' ? 'newsletter' : 'template';
+        $definition = ColumnChoice::apply(NewsletterListing::chooseDefinition($kind));
 
         return $this->newsletterPage('choose', [
             'definition'   => $definition,

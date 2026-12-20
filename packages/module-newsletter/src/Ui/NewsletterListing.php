@@ -33,8 +33,8 @@ use Z77\Shared\Listing\Parsers;
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
  * cells; «Betreff», «Empfänger», «Status» (`status`), «Versand» (`send`) and «Geändert» (`updated`, the default sort —
- * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The two lists IN
- * THE NEWSLETTER WINDOW offer none (exceptions, newsletter.md): the live list and the recipients of a send —
+ * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The selection
+ * window and the two lists IN THE NEWSLETTER WINDOW offer none (exceptions, newsletter.md): for the live list and the recipients of a send —
  * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
  * and the recipients of a send have two data columns beside the identifying name and e-mail. Every
  * column of theirs with an id is FIXED (a search column's id is its key), the others carry none —
@@ -146,10 +146,10 @@ final class NewsletterListing
         // On a narrow window «Betreff» and «Empfänger» make room for «Status», which makes room for the title.
         return new ListDefinition(self::CHOOSE_ID, [
             Column::slot('Übernehmen'),
-            Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text()),
-            Column::search('f_subject', 'Betreff', 'minmax(5rem, 1.6fr)', 'subject', Parsers::text(), priority: '3'),
-            Column::search('f_source', 'Empfänger', 'minmax(6.5rem, 12rem)', null, Parsers::text(), priority: $status ? '3' : '2'),
-            ...($status ? [Column::search('f_status', 'Status', '8rem', 'state', Parsers::text(), priority: '2')] : []),
+            Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text(), fixed: true),
+            Column::search('f_subject', 'Betreff', 'minmax(5rem, 1.6fr)', 'subject', Parsers::text(), priority: '3', fixed: true),
+            Column::search('f_source', 'Empfänger', 'minmax(6.5rem, 12rem)', null, Parsers::text(), priority: $status ? '3' : '2', fixed: true),
+            ...($status ? [Column::search('f_status', 'Status', '8rem', 'state', Parsers::text(), priority: '2', fixed: true)] : []),
             Column::plain('Geändert', '6.5rem', 'updated', descendingFirst: true),
         ], 'updated', self::CHOOSE_LIMIT, ['kind' => ['template', 'newsletter']]);
     }

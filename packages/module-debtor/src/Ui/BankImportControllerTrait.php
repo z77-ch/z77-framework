@@ -374,7 +374,7 @@ trait BankImportControllerTrait
         if ($message === null) {
             return $this->bankMessageNotFound();
         }
-        $state = $this->bankTransactionState();
+        $state = $this->bankTransactionState($message);
         /** @var BankTransactionRepository $repository */
         $repository   = $this->em()->getRepository(BankTransaction::class);
         $search       = BankTransactionListing::search($state);
@@ -413,9 +413,16 @@ trait BankImportControllerTrait
     }
 
     /** The transaction list's state out of the address — the detail's, and of the row actions on it (their URL carries it). */
-    private function bankTransactionState(): ListState
+    private function bankTransactionState(BankMessage $message): ListState
     {
-        return ColumnChoice::apply(BankTransactionListing::definition(DebtorCurrency::base()))->readRequest(DI::getRequest());
+        $definition = ColumnChoice::apply(BankTransactionListing::definition(DebtorCurrency::base()));
+        $request    = DI::getRequest();
+        $query      = [];
+        foreach ($definition->queryKeys() as $key) {
+            $query[$key] = $request->getGetParameter($key);
+        }
+
+        return $definition->read(['id' => (string) $message->getId()] + $query);
     }
 
     /** @return array<string, int> every transaction of the message per state — whatever the list shows */
@@ -639,7 +646,7 @@ trait BankImportControllerTrait
 
             return $this->redirect($this->bankDetailUrl($message), 303);
         }
-        $state   = $this->bankTransactionState();
+        $state   = $this->bankTransactionState($message);
         $counts  = $this->bankStateCounts($message);
         $invoice = $transaction->getInvoice();
         $open    = $invoice === null ? [] : [$invoice->getId() => $this->bankInvoicingService()->openAmount($invoice)];
@@ -685,9 +692,9 @@ trait BankImportControllerTrait
     /** The detail of $message with the page, search and sort the row action's address carried. */
     private function bankDetailUrl(BankMessage $message): string
     {
-        $state = $this->bankTransactionState();
+        $state = $this->bankTransactionState($message);
 
-        return $this->bankImportListBase() . '/detail?' . $state->query(['id' => (int) $message->getId(), 'page' => $state->page]);
+        return $this->bankImportListBase() . '/detail?' . $state->query(['page' => $state->page]);
     }
 
     /**

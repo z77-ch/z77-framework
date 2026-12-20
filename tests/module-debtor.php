@@ -1390,7 +1390,8 @@ check('I5m the three master-data fragments carry an add action and an active swi
 
 $templateDir = $package . '/res/view/templates/Backend';
 $templates   = glob($templateDir . '/*/*.tpl.php');
-check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one; the open-item row ⋮ `DebtorController/actions` (table rule 5c, 2026-12-08) one; the dunning screen in three tabs (owner 2026-12-09, F1–F11: the toolbar `toolbar`, the tab lists `_due` · `_dunned` · `_settled`, the confirmation of the ticked notices `confirmNoticesMail`) five', count($templates) === 77, count($templates));
+check('I6 every master-data screen has its list template, its edit template and its header slot; the document screens (P3 part 3) add six (since 2026-10-21 the facts partial `_facts` in place of the read view `detail` — one mask), the payment form and the delete confirmation (P4 part 1) two, the bank import list and detail (P4 part 2) two, the dunning list (P4 part 3) one, the open-item list and its toolbar (2026-10-07) two, the action cells of the invoice list and the bank import (ADR-033 rev. 2026-10-08) two — the «+ Debitor» cell of the debtor master data removed 2026-10-12; the row partials of the in-place answers (ADR-047 addendum 2026-10-10: bank transaction + unbooked bar, payment terms, payment target, debtor contact) five; the booking print\'s refusal page (2026-10-10) one; the editor\'s party picker and its «+ Kontakt» window (DEBTOR-CONTACT-001, 2026-10-10) two; the customer picker field and window (2026-10-15) two; its «Debitor anlegen» dialog (2026-10-18) one; the shared editor head (2026-10-19: title, terms + its reload answer, «Debitor anpassen», the fixed party) five and the card «Rechnung» of the invoice one; the list helps of invoices, open items, bank import and dunning (HELP-003, 2026-10-20) four; the result list of the booking print and its mail confirmation (step 3 of the mail plan, 2026-10-22) two; the action row of the result list `resultActions` (2026-10-23) one; the Faktura-Journal (ADR-054 step 3, 2026-10-23: list, action cell, toolbar, confirmation, help) five; «Rechnung löschen …» of an issued document (ADR-054 step 6, 2026-10-24) one; the dunning notice row ⋮ `noticeActions` and the shared one-document mail confirmation `DocumentMail/confirm` (owner 2026-11-13) two; the messages region `messages` of the bank import (owner 2026-11-13) one; the help audit of 2026-11-14 seven — the list helps of the four master-data screens (debtor profiles, payment terms, payment targets, dunning levels), the helps of the bank message detail, the payment form and the result list of «Fakturieren» — and the folder `Guide` with two base-knowledge helps of the KI-Assistent (the invoice workflow, reading camt.054) two; the tabs «Offen» · «Erledigt» of the bank import `toolbar` (owner 2026-11-15) one; the window «Bankabgleich …» `bankMatch` (ADR-061 stage C3b, 2026-11-17) one; the open-item row ⋮ `DebtorController/actions` (table rule 5c, 2026-12-08) one; the dunning screen in three tabs (owner 2026-12-09, F1–F11: the toolbar `toolbar`, the tab lists `_due` · `_dunned` · `_settled`, the confirmation of the ticked notices `confirmNoticesMail`) five; the filter «Status» of the payments of one bank message `detailToolbar` (2026-12-20) one — and the debtor master data\'s `toolbar` (its filters) in place of its `search`',
+    count($templates) === 78 && is_file($templateDir . '/BankImportController/detailToolbar.tpl.php') && is_file($templateDir . '/DebtorProfileController/toolbar.tpl.php') && !is_file($templateDir . '/DebtorProfileController/search.tpl.php'), count($templates));
 check('I6b the master-data rows are ONE partial each, rendered by the list and answered in place (replaceRow / insertRow, DEBTOR-WIN-003) — no `reload` left for a one-row save or switch of terms, targets or debtors',
     array_reduce([['PaymentTerms', 'paymentTerms'], ['PaymentTarget', 'paymentTarget'], ['DebtorProfile', 'debtorContact']], fn($ok, $p) => $ok
         && str_contains(file_get_contents($templateDir . '/' . $p[0] . 'Controller/listAction.tpl.php'), "partial('Backend/" . $p[0] . "Controller/_row'")
@@ -3343,10 +3344,35 @@ check('R13b the list\'s help (HELP-003): attached with `toolbar: true` («Hilfe�
     && $host->help->has() && !$host->help->inToolbar() && $host->help->title() === 'Hilfe: Meldung'
     && str_contains($renderer->partial('Backend/BankImportController/detail.help', []), '<strong>Verbuchen</strong>'));
 $detailHtml = implode('', array_map(fn($p) => $renderer->partial($p, $host->context), $host->layoutManager->sections['main'] ?? []));
-check('R14 the detail: every transaction with its state badge, the matched invoice linked with its open amount, the remainder badge where there is one, the assign / ignore forms on the ones not booked, no «Verbuchen» without a matched one',
-    substr_count($detailHtml, 'data-bank-transaction=') === 7 && str_contains($detailHtml, 'data-state="booked"') && str_contains($detailHtml, 'data-state="unmatched"')
+$r14Rows = array_column(array_map(fn($h) => [preg_match('/^(\d+)"/', $h, $m) === 1 ? (int) $m[1] : 0, $h], array_slice(explode('data-bank-transaction="', $detailHtml), 1)), 1, 0);
+$r14Bad  = (function () use ($db, $msgR1, $r14Rows, $service, $wireDi, $readInvoice): array {
+    $bad = [];
+    foreach ($db->fetchAllAssociative('SELECT t.id, t.state, t.remainder, t.invoice_id, i.number FROM bank_transaction t LEFT JOIN invoice i ON i.id = t.invoice_id WHERE t.message_id = ?', [$msgR1->getId()]) as $t) {
+        $h     = $r14Rows[(int) $t['id']] ?? '';
+        $label = \Z77\Module\Debtor\Entities\TransactionState::from($t['state'])->label();
+        $badge = ['booked' => 'success', 'matched' => 'info', 'unmatched' => 'warning'][$t['state']] ?? 'muted';
+        $ok    = str_contains($h, 'data-state="' . $t['state'] . '"') && str_contains($h, '<span class="badge badge--' . $badge . '">' . $label . '</span>')
+            // the window of the invoice opens with the icon at the start of the row, and the cell names it with what is open on it
+            && ($t['invoice_id'] === null
+                ? !str_contains($h, 'data-window-open=') && !str_contains($h, '· offen ')
+                : substr_count($h, 'data-window-open="/backend/finance/invoice/edit?id=' . $t['invoice_id'] . '"') === 1 && str_contains($h, $t['number'])
+                    && str_contains($h, '· offen ' . \Z77\Shared\Money\AmountFormat::of($service($wireDi())->openAmount($readInvoice((int) $t['invoice_id'])))))
+            && ((float) $t['remainder'] > 0) === str_contains($h, 'Überzahlung ' . \Z77\Shared\Money\AmountFormat::of(chf((string) $t['remainder'])))
+            && ($t['state'] !== 'booked') === (str_contains($h, 'name="number"') && preg_match('/>(Ignorieren|Zurücknehmen)</', $h) === 1);
+        if (!$ok) { $bad[] = $t; }
+    }
+    return $bad;
+})();
+check('R14 the detail: every transaction with its state badge, the matched invoice opened by the icon at the start of the row and named with its open amount, the remainder badge exactly where there is one, the assign / ignore forms on the ones not booked, no «Verbuchen» without a matched one',
+    $r14Bad === [] && count($r14Rows) === 7 && str_contains($detailHtml, 'Überzahlung ') && substr_count($detailHtml, 'data-bank-transaction=') === 7 && str_contains($detailHtml, 'data-state="booked"') && str_contains($detailHtml, 'data-state="unmatched"')
     && str_contains($detailHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invA->getId() . '"') && str_contains($detailHtml, 'name="number"') && str_contains($detailHtml, 'Ignorieren')
-    && !str_contains($detailHtml, 'data-bank-unbooked=') && !str_contains($detailHtml, '/book?id='));
+    && !str_contains($detailHtml, 'data-bank-unbooked=') && !str_contains($detailHtml, '/book?id='), json_encode([$r14Bad, array_keys($r14Rows)]));
+// The message is found by the NUMBER in the address; the list shows that same message however the number is written.
+$useRequest(['id' => '0' . $msgR1->getId()]);
+$host = $bankHost();
+$host->detailAction();
+check('R14b … also for an address the list itself would not write («?id=07»): the payments of the message found, its links with the clean number — never an empty list under a message that has some',
+    $host->context['message']->getId() === $msgR1->getId() && count($host->context['transactions']) === 7 && $host->context['state']->extra('id') === (string) $msgR1->getId());
 $tmpXml = $base . '/upload-r4.xml';
 file_put_contents($tmpXml, $camtXml('MSG-R4', [['amount' => '3.80', 'date' => '2026-07-05', 'ref' => $qrrOf(1000, $invD->getNumber()), 'txid' => 'D-rest']]));
 $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('camt054-r4.xml', $tmpXml, filesize($tmpXml), 'text/xml')];
@@ -3793,11 +3819,11 @@ check('C3b9 the overview: 07.08. (25.00 + 35.00, 2) → PROPOSAL, the one collec
     json_encode(array_map(fn($r) => [$r['key'], $r['match'], $r['proposed'], array_column($r['movements'], 'id')], $c3bView['rows'])));
 
 // The window through the host: GET renders, POST takes the ticked pairs.
-$GLOBALS['z77TestFetch'] = true;
-$useRequest([]);
+$useRequest([]);   // the PAGE: a fetch of the list answers its region alone, without the toolbar
 $host = $bankHost();
 $host->listAction();
-$c3bToolbar = $renderer->partial('Backend/BankImportController/toolbar', $host->context);
+$c3bToolbar = $renderSlot($host, 'hc2');
+$GLOBALS['z77TestFetch'] = true;
 $useRequest([]);
 $host = $bankHost();
 $host->bankMatchAction();
