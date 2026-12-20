@@ -11,7 +11,8 @@
 <p>Newsletter schreiben, an eine Empfängerliste senden, den Versand verfolgen und fehlgeschlagene Empfänger erneut senden. Jeder Newsletter öffnet sich in einem Fenster mit den Reitern «Inhalt», «Empfänger» und «Versand».</p>
 
 <h4>Neuer Newsletter</h4>
-<p><strong>+ Wie letzter Newsletter</strong> ist der Alltag: Inhalt, Empfängerquelle und ihre Parameter des neusten Newsletters werden kopiert, Titel und Datum sind neu. Im Menü <strong>▾</strong> daneben: <strong>Leer</strong> (ein leerer Entwurf an die Marketing-Datensätze), <strong>Aus Vorlage …</strong> und <strong>Aus Newsletter …</strong> (eine Liste zum Auswählen, «Übernehmen» macht einen neuen Entwurf daraus).</p>
+<p><strong>+ Wie letzter Newsletter</strong> ist der Alltag: Inhalt, Empfängerquelle und ihre Parameter des neusten Newsletters werden kopiert, Titel und Datum sind neu. Im Menü <strong>▾</strong> daneben: <strong>Leer</strong> (ein leerer Entwurf an die Marketing-Datensätze), <strong>Aus Vorlage …</strong> und <strong>Aus Newsletter …</strong> (eine Liste zum Auswählen).</p>
+<p>In der Liste zum Auswählen sucht ein Klick auf eine Zeile in dieser Spalte (Titel, Betreff, Empfänger). Übernommen wird nur mit dem Häkchen <strong>Übernehmen</strong> links: im gleichen Fenster öffnet sich der neue Newsletter mit dem Inhalt und den Empfängern der Vorlage oder des gewählten Newsletters. <strong>Aus Newsletter …</strong> zeigt versendete Newsletter und Entwürfe zusammen, der zuletzt geänderte steht oben.</p>
 <p>Ein neuer Newsletter öffnet sich im Fenster, ist aber noch nicht angelegt: er wird erst mit <strong>Speichern</strong> angelegt und erscheint dann in der Liste. Wer das Fenster vorher mit × schliesst, hinterlässt nichts.</p>
 
 <h4>Reiter</h4>

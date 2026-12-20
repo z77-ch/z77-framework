@@ -167,6 +167,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   wählen» (order window, Lagerbewegung) a click anywhere into the list, the name included, opens the search of that column; an entry is
   taken only with the icon «Übernehmen» at the left. Until now a click on a customer's name, or anywhere on an article's row, took it.
   No column head shows a magnifier any more.
+- **module-newsletter («Aus Vorlage …» / «Aus Newsletter …»):** the same selection window — every template and every sent or draft newsletter
+  is reachable (25 per page with the count; the list ended at 50), «Titel», «Betreff» and «Empfänger» search, a column «Geändert» with
+  the newest first, «Zurücksetzen»; taken with the icon «Übernehmen» instead of a wide button. It opens the new, unsaved newsletter in the
+  same window as before. Nothing to run. A project with its own override of `Backend/NewsletterController/choose` takes over the new
+  template variables (`picker`, `definition`).
+- **kernel (`partials/listPicker`):** without a `field` the choice is a link (`href` per row) — for a window that only opens the next step;
+  «nothing found» stands in one line under the table instead of wrapped in its first column.
 - **module-debtor («Kunde wählen»):** «Ort» and «E-Mail» sort too.
 - **module-article («Artikel wählen»):** a standard list — «Nr.» and «Bezeichnung» search and sort, all articles are reachable (25 per
   page with the count; the list ended at 50), «Zurücksetzen». The quick search field with its keys (↑ / ↓, Enter, Esc) and the filter

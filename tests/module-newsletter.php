@@ -3802,14 +3802,41 @@ check('Y8 the row\'s ⋮: a draft — Öffnen, Kopieren, Als Vorlage speichern, 
     && str_contains($menuDraft, 'data-window-open="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $listNl->getId() . '"')
     && str_contains($menuTpl, 'data-window-open="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $tplId . '&amp;fresh=1"') && !str_contains($menuDraft . $menuTpl, '/copy"') && str_contains($menuDraft, 'Als Vorlage speichern') && str_contains($menuDraft, 'confirm?op=delete&amp;id=' . $listNl->getId())
     && str_contains($menuTpl, 'Neuer Newsletter aus Vorlage') && !str_contains($menuTpl, 'Als Vorlage speichern') && str_contains($menuTpl, 'Löschen …'));
-$useRequest(['kind' => 'template']);
-$host = $nlHost();
-$host->chooseAction();
-$chooseHtml = $render('choose', $host->context);
-check('Y9 «Aus Vorlage …»: a chooser window with the templates, «Übernehmen» loads the UNSAVED copy (title new) into the chooser window (`data-window-link`, «Weg 1»)',
-    in_array($tplId, array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows']), true) && str_contains($chooseHtml, 'data-window="newsletter-choose"')
-    && str_contains($chooseHtml, 'href="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $tplId . '&amp;fresh=1" data-window-link>Übernehmen</a>') && !str_contains($chooseHtml, 'data-fetch-post'),
-    json_encode(array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['rows'])) . ' ' . $tplId . ' ' . mb_substr($chooseHtml, 0, 600));
+// The selection window (listing.md «The picker», owner 2026-12-19): a standard list, the icon a LINK.
+$chooseOf = static function (array $query, bool $fetch = true) use ($useRequest, $nlHost, $render): array {
+    $useRequest($query, null, $fetch);
+    $host = $nlHost();
+    $host->chooseAction();
+    return [$host->context['picker'], $render('choose', $host->context)];
+};
+$pickIds  = static fn(object $picker): array => array_map(static fn(Newsletter $n): int => (int) $n->getId(), $picker->rows);
+$nlBefore = $nlCount();
+[$choose, $chooseHtml] = $chooseOf(['kind' => 'template']);
+check('Y9 «Aus Vorlage …»: the shared selection window with the templates; the ONE icon «Übernehmen» of a row loads the UNSAVED copy (title new) into the chooser window (`data-window-link`, «Weg 1»), title, subject and recipients search their column, the date does nothing; a click outside closes it; nothing is posted, no wide button',
+    in_array($tplId, $pickIds($choose), true) && str_contains($chooseHtml, 'data-window="newsletter-choose" data-window-title="Neuer Newsletter aus Vorlage"') && str_contains($chooseHtml, ' data-window-dismiss>')
+    && str_contains($chooseHtml, '<a href="/backend/newsletter/newsletter/add?from=copy&amp;copy=' . $tplId . '&amp;fresh=1" data-window-link class="be-icon-btn" title="Übernehmen" aria-label="«' . $entity($tplId)->getTitle() . '» übernehmen">')
+    && preg_match('#copy=' . $tplId . '&amp;.*?</div>#s', $chooseHtml, $chooseRow) === 1 && preg_match_all('/<label class="be-list__cell[^>]* for="newsletter-choose-find-f_(title|subject|source)"/', $chooseRow[0]) === 3
+    && substr_count($chooseRow[0], '<a ') === 0 && !str_contains($chooseHtml, 'method="post"') && !str_contains($chooseHtml, 'data-fetch-post') && !str_contains($chooseHtml, 'be-btn--sm'),
+    json_encode($pickIds($choose)) . ' ' . $tplId . ' ' . mb_substr($chooseHtml, 0, 600));
+[$choose, $chooseHtml] = $chooseOf(['kind' => 'newsletter']);
+$chooseAll = array_map('intval', $db->fetchFirstColumn("SELECT id FROM newsletter WHERE is_template = 0 AND state IN ('sent', 'closed', 'draft') ORDER BY updated_at DESC, id DESC"));
+check('Y9a «Aus Newsletter …»: EVERY sent, closed and draft newsletter, the newest change first, never a template or one being sent; the count counts them all; every link and the search form keep the kind',
+    $choose->paging->total === count($chooseAll) && $pickIds($choose) === array_slice($chooseAll, 0, 25) && in_array((int) $sentNl->getId(), $chooseAll, true) && in_array((int) $listNl->getId(), $chooseAll, true) && !in_array($tplId, $chooseAll, true)
+    && str_contains($chooseHtml, 'data-window-title="Neuer Newsletter aus Newsletter"') && str_contains($chooseHtml, 'href="/backend/newsletter/newsletter/choose?kind=newsletter&amp;sort=title"') && str_contains($chooseHtml, '<input type="hidden" name="kind" value="newsletter">'),
+    json_encode([$choose->paging->total, $pickIds($choose), $chooseAll]));
+[$chooseHit]    = $chooseOf(['kind' => 'newsletter', 'f_title' => 'KW 50', 'f_source' => 'list']);
+[$chooseNone, $chooseNoneHtml] = $chooseOf(['kind' => 'newsletter', 'f_title' => 'gibt es nicht']);
+$chooseMany = array_map(static fn(int $n): int => $oldRow(sprintf('Blättern %02d', $n), 'marketing', 'draft', 1), range(1, 27));
+[$chooseLast]   = $chooseOf(['f_title' => 'Blättern', 'page' => '2']);
+[$chooseSorted] = $chooseOf(['f_title' => 'Blättern', 'sort' => 'title']);
+$db->executeStatement('DELETE FROM newsletter WHERE id IN (' . implode(',', $chooseMany) . ')');
+[, $choosePage] = $chooseOf(['kind' => 'template'], false);
+check('Y9b … searched by title and by the source\'s LABEL, in the database; nothing found says so with «Zurücksetzen»; 27 templates: the oldest two are on page 2 (until 2026-12-20 the window ended at 50), sorted by title the first leads; without the script a page with «Zurück» and a plain link; choosing wrote nothing',
+    in_array((int) $sentNl->getId(), $pickIds($chooseHit), true) && !in_array((int) $listNl->getId(), $pickIds($chooseHit), true) && $chooseNone->rows === [] && str_contains($chooseNoneHtml, 'Kein Newsletter gefunden.') && str_contains($chooseNoneHtml, '>Zurücksetzen</a>')
+    && $chooseLast->paging->total === 27 && $pickIds($chooseLast) === [$chooseMany[1], $chooseMany[0]] && $pickIds($chooseSorted)[0] === $chooseMany[0]
+    && !str_contains($choosePage, 'data-window=') && str_contains($choosePage, 'href="/backend/newsletter/newsletter/list"') && str_contains($choosePage, 'copy=' . $tplId . '&amp;fresh=1" class="be-icon-btn"')
+    && $nlCount() === $nlBefore,
+    json_encode([$pickIds($chooseHit), $pickIds($chooseLast), $chooseMany, $nlCount(), $nlBefore]));
 
 // ── the window ──
 $lid = (int) $listNl->getId();

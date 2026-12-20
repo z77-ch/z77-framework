@@ -1,57 +1,47 @@
 <?php
 /**
- * «Aus Vorlage …» / «Aus Newsletter …» of the action cell — a chooser WINDOW over the list (mask
- * `newsletter-choose`, a click outside closes it: nothing is typed here). The newest 50 rows (a
- * template: the templates; a newsletter: the sent ones, then the drafts); «Übernehmen» loads the NEW
- * newsletter into THIS window (`data-window-link` to `add?from=copy&copy=<id>&fresh=1`, the origin
- * kept) — the content, the source and its parameters copied, the title new, UNSAVED: its first
+ * «Aus Vorlage …» / «Aus Newsletter …» of the action cell — the shared selection window
+ * (`Z77\Shared` `partials/listPicker`, listing.md «The picker») over the list: mask
+ * `newsletter-choose`, a click outside closes it (nothing is edited here). A click into the list opens
+ * the search of that column; only the icon «Übernehmen» takes the entry. It is a LINK (`href` per row,
+ * no `field`): it loads the NEW newsletter into THIS window (`add?from=copy&copy=<id>&fresh=1`, the
+ * window keeps its origin) — content, source and parameters copied, the title new, UNSAVED: its first
  * «Speichern» writes it (owner 2026-12-08, «Weg 1»). Without the script a plain link (the page).
  *
- * @var string $kind  template | newsletter
- * @var list<\Z77\Module\Newsletter\Entities\Newsletter> $rows
+ * @var \Z77\Shared\Listing\ListPicker $picker  rows: Newsletter
+ * @var \Z77\Shared\Listing\ListDefinition $definition
  * @var array<string, string> $sourceLabels
  * @var bool $window
- * @var string $origin
  * @var string $actionBase
  */
-$window  = !empty($window);
-$title   = $kind === 'template' ? 'Neuer Newsletter aus Vorlage' : 'Neuer Newsletter aus Newsletter';
-$winAttr = $window ? ' data-window="newsletter-choose" data-window-title="' . e($title) . '" data-window-width="48rem" data-window-dismiss' : '';
+use Z77\Module\Newsletter\Entities\Newsletter;
+
+$template = $picker->state->extra('kind') === 'template';
+$title    = $template ? 'Neuer Newsletter aus Vorlage' : 'Neuer Newsletter aus Newsletter';
+$unit     = $template ? 'Vorlagen' : 'Newsletter';
 ?>
-<div class="be-list"<?= $winAttr ?>>
-    <div class="be-list__section">
-        <?= $this->partial('partials/modalActions', [
-            'submit'     => '',
-            'cancel'     => $window ? '' : 'Zurück',
-            'cancelHref' => $window ? '' : $actionBase . '/list',
-        ], 'Z77\\Shared') ?>
-        <?php if (!$window): ?><h2 class="be-list__section-title"><?= e($title) ?></h2><?php endif; ?>
-        <?php if ($rows === []): ?>
-        <p class="be-list__empty"><?= $kind === 'template' ? 'Noch keine Vorlage — im ⋮ eines Newsletters «Als Vorlage speichern».' : 'Noch kein Newsletter.' ?></p>
-        <?php else: ?>
-        <div class="be-list__frame">
-            <div class="be-list__table" style="--be-list-cols: 7.5rem minmax(10rem, 1.4fr) minmax(10rem, 2fr) 9rem; --be-list-cols-sm: 7.5rem minmax(10rem, 1fr) 9rem; --be-list-cols-xs: 7.5rem minmax(8rem, 1fr)">
-                <div class="be-list__head" role="row">
-                    <span class="be-list__col"></span>
-                    <span class="be-list__col">Titel</span>
-                    <span class="be-list__col" data-priority="3">Betreff</span>
-                    <span class="be-list__col" data-priority="2">Empfänger</span>
-                </div>
-                <?php foreach ($rows as $row): ?>
-                <div class="be-list__item">
-                    <div class="be-list__row">
-                        <span class="be-list__cell">
-                            <?php $take = $actionBase . '/add?from=copy&copy=' . (int) $row->getId() . '&fresh=1'; ?>
-                            <a class="be-btn be-btn--primary be-btn--sm" href="<?= e($take) ?>" data-window-link>Übernehmen</a>
-                        </span>
-                        <span class="be-list__cell"><?= e($row->getTitle()) ?></span>
-                        <span class="be-list__cell" data-priority="3"><?= e($row->getSubject()) ?></span>
-                        <span class="be-list__cell" data-priority="2"><?= e($sourceLabels[$row->getSourceKey()] ?? $row->getSourceKey()) ?></span>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php endif; ?>
-    </div>
-</div>
+<?= $this->partial('partials/listPicker', [
+    'picker'     => $picker,
+    'definition' => $definition,
+    'action'     => $actionBase . '/choose',
+    'keep'       => [],
+    'window'     => !empty($window) ? ['mask' => 'newsletter-choose', 'title' => $title, 'width' => '60rem', 'dismiss' => true] : null,
+    'title'      => $unit,
+    'unit'       => $unit,
+    'empty'      => match (true) {
+        $picker->isSearched() => $template ? 'Keine Vorlage gefunden.' : 'Kein Newsletter gefunden.',
+        $template             => 'Noch keine Vorlage — im ⋮ eines Newsletters «Als Vorlage speichern».',
+        default               => 'Noch kein Newsletter.',
+    },
+    'back'       => $actionBase . '/list',
+    'row'        => static fn(Newsletter $newsletter): array => [
+        'href'  => $actionBase . '/add?from=copy&copy=' . (int) $newsletter->getId() . '&fresh=1',
+        'label' => $newsletter->getTitle(),
+        'cells' => [
+            [e($newsletter->getTitle()), 'be-list__cell--wrap'],
+            [e($newsletter->getSubject()), 'be-list__cell--wrap'],
+            [e($sourceLabels[$newsletter->getSourceKey()] ?? $newsletter->getSourceKey())],
+            ['<span title="' . e($newsletter->getUpdatedBy() . ' · ' . $newsletter->getUpdatedAt()->format('d.m.Y H:i')) . '">' . $newsletter->getUpdatedAt()->format('d.m.Y') . '</span>', 'be-list__cell--muted'],
+        ],
+    ],
+], 'Z77\\Shared') ?>

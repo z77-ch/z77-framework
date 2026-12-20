@@ -37,6 +37,8 @@ use Z77\Core\DI,
     Z77\Shared\Content\DocumentReferences,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\ListPicker,
+    Z77\Shared\Listing\ListState,
     Z77\Shared\Mail\SenderIdentities
 ;
 
@@ -285,22 +287,30 @@ trait NewsletterControllerTrait
         return $this->newsletterCreated((int) $draft->getId(), 'Newsletter «' . $form['title'] . '» angelegt', $tab);
     }
 
-    /** «Aus Vorlage …» / «Aus Newsletter …»: the chooser window — the newest 50; «Übernehmen» loads the new, unsaved newsletter into THIS window. */
+    /**
+     * «Aus Vorlage …» / «Aus Newsletter …»: the selection window (listing.md «The picker») over
+     * {@see NewsletterListing::chooseDefinition()}. Its icon «Übernehmen» is a LINK to
+     * {@see addAction()} (`from=copy&copy=<id>&fresh=1`), which judges the id and opens the new
+     * newsletter UNSAVED in this window — choosing writes nothing, so nothing is posted here.
+     */
     protected function chooseAction(): HtmlResponse
     {
-        $kind  = DI::getRequest()->getGetParameter('kind') === 'newsletter' ? 'newsletter' : 'template';
-        $rows  = $this->newsletterRepository()->search(new NewsletterSearch($kind === 'template' ? 'templates' : 'sent'), 0, NewsletterListing::LIMIT);
-        if ($kind === 'newsletter') {
-            // Every newsletter that went out, then the drafts — what one copies most is the last send.
-            $rows = array_merge($rows, $this->newsletterRepository()->search(new NewsletterSearch('drafts'), 0, NewsletterListing::LIMIT));
-        }
+        $request    = DI::getRequest();
+        $labels     = $this->newsletterDrafts()->historyLabels();
+        $repository = $this->newsletterRepository();
+        $definition = NewsletterListing::chooseDefinition();
 
         return $this->newsletterPage('choose', [
-            'kind'         => $kind,
-            'rows'         => array_slice($rows, 0, NewsletterListing::LIMIT),
-            'sourceLabels' => $this->newsletterDrafts()->historyLabels(),
-            'window'       => ListDefinition::isFetch(DI::getRequest()),
-            'origin'       => WindowOrigin::of(DI::getRequest()),
+            'definition'   => $definition,
+            'picker'       => ListPicker::read(
+                $definition,
+                $request,
+                static fn(ListState $state): NewsletterSearch => NewsletterListing::chooseSearch($state, $labels),
+                $repository->countSearch(...),
+                $repository->search(...),
+            ),
+            'sourceLabels' => $labels,
+            'window'       => ListDefinition::isFetch($request),
         ]);
     }
 

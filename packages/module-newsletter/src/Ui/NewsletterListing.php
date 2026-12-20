@@ -12,7 +12,7 @@ use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
 
 /**
- * The three STANDARD LISTS of the newsletter screens (listing.md):
+ * The four STANDARD LISTS of the newsletter screens (listing.md):
  *
  *   - {@see definition()} — Newsletter › Newsletter: one row per newsletter. Columns: the state icon
  *     (opens the window) · ⋮ · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ (the source's label) · Status (in
@@ -24,18 +24,21 @@ use Z77\Shared\Listing\Parsers;
  *     and paging run in PHP ({@see filterCandidates()}); the excluded stand at the end;
  *   - {@see sentDefinition()} — the tab «Versand» once sent: the frozen recipients with their state.
  *     Columns: ⋮ (failed rows only) · Name ⌕ · E-Mail ⌕ · Status ⌕ · Zeit / Grund; the failed first.
- *     In PHP as well ({@see filterStatuses()}) — the state comes from the outbox, row by row.
+ *     In PHP as well ({@see filterStatuses()}) — the state comes from the outbox, row by row;
+ *   - {@see chooseDefinition()} — the selection window «Aus Vorlage …» / «Aus Newsletter …»
+ *     (listing.md «The picker»): Übernehmen · Titel ⌕ · Betreff ⌕ · Empfänger ⌕ · Geändert ↓, searched
+ *     and sorted by the same repository query as the newsletter list ({@see search()}). No «Spalten».
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C4, 2026-12-09) — only on
  * the newsletter list: «Titel» identifies the newsletter — FIXED; the state icon and ⋮ are leading
  * cells; «Betreff», «Empfänger», «Status» (`status`), «Versand» (`send`) and «Geändert» (`updated`, the default sort —
  * it stays the sort while hidden) are choosable, one choice for every tab (Q4). The two lists IN
- * THE WINDOW offer none (exceptions, newsletter.md): the live list and the recipients of a send —
+ * THE NEWSLETTER WINDOW offer none (exceptions, newsletter.md): the live list and the recipients of a send —
  * «Übernehmen» is a page load that would close the window (and lose a new, unsaved newsletter),
  * and the recipients of a send have two data columns beside the identifying name and e-mail. Every
  * column of theirs with an id is FIXED (a search column's id is its key), the others carry none —
  * nothing of them is choosable, so a hand-made POST cannot hide a cell their rows always render;
- * the trait still builds every definition through `ColumnChoice::apply()` (the source scan,
+ * the trait still builds their definitions through `ColumnChoice::apply()` (the source scan,
  * tests/listing.php E9). This class stays pure.
  */
 final class NewsletterListing
@@ -46,7 +49,12 @@ final class NewsletterListing
 
     public const SENT_ID = 'newsletter-sent';
 
+    public const CHOOSE_ID = 'newsletter-choose-find';
+
     public const LIMIT = 50;
+
+    /** One page of the selection window — as the customer and the article picker. */
+    public const CHOOSE_LIMIT = 25;
 
     /**
      * The Art of a newsletter, basis => label — the select «Art» on the tab «Empfänger» and the
@@ -97,8 +105,9 @@ final class NewsletterListing
      * operator reads) — the matching keys go to the database.
      *
      * @param array<string, string> $sourceLabels key => label
+     * @param string|null $view the view of a list without the tabs (the selection window), null = the state's
      */
-    public static function search(ListState $state, array $sourceLabels): NewsletterSearch
+    public static function search(ListState $state, array $sourceLabels, ?string $view = null): NewsletterSearch
     {
         $source = $state->parsed('f_source');
         $keys   = null;
@@ -111,13 +120,35 @@ final class NewsletterListing
         }
 
         return new NewsletterSearch(
-            $state->extra('view'),
+            $view ?? $state->extra('view'),
             $state->parsed('f_title'),
             $state->parsed('f_subject'),
             $keys,
             $state->sort,
             $state->descending,
         );
+    }
+
+    /**
+     * The selection window «Aus Vorlage …» / «Aus Newsletter …»: the templates, or every newsletter that
+     * went out with every draft ({@see NewsletterSearch::ORIGINALS}); the newest change first, so the last
+     * one worked on stands on top. `kind` is an extra — every link of the list carries it.
+     */
+    public static function chooseDefinition(): ListDefinition
+    {
+        return new ListDefinition(self::CHOOSE_ID, [
+            Column::slot('Übernehmen'),
+            Column::search('f_title', 'Titel', 'minmax(9rem, 1.4fr)', 'title', Parsers::text()),
+            Column::search('f_subject', 'Betreff', 'minmax(9rem, 1.6fr)', 'subject', Parsers::text(), priority: '3'),
+            Column::search('f_source', 'Empfänger', '12rem', null, Parsers::text(), priority: '2'),
+            Column::plain('Geändert', '6.5rem', 'updated', descendingFirst: true),
+        ], 'updated', self::CHOOSE_LIMIT, ['kind' => ['template', 'newsletter']]);
+    }
+
+    /** What the selection window asks the repository for. @param array<string, string> $sourceLabels key => label */
+    public static function chooseSearch(ListState $state, array $sourceLabels): NewsletterSearch
+    {
+        return self::search($state, $sourceLabels, $state->extra('kind') === 'newsletter' ? NewsletterSearch::ORIGINALS : 'templates');
     }
 
     /**
