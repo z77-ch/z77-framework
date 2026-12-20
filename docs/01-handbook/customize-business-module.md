@@ -353,8 +353,8 @@ VAT codes with dated rates, rate lookup by service date, `VatCalculator`.
 
 Contacts (person or organisation) with typed addresses; the contact-role registry.
 
-- **Config** `contactConfig.inc.php` — `contactListLimit` (rows of the contact list; default
-  `ContactService::DEFAULT_LIST_LIMIT`) — only via override (the §1.2 example). Address types are file
+- **Config** `contactConfig.inc.php` — `contactListLimit` has no effect since 2026-12-20 (every list
+  of contacts pages; the §1.2 example still shows HOW a key is overridden). Address types are file
   data (`data/framework/contact/address_types.json`).
 - **Asks** `contactRoles` — the switches in the contact editor («Debitor», «Kreditor», a project
   role via `contactRolesConfig.inc.php`). **Contributes** `dashboard`.

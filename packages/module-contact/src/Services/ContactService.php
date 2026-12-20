@@ -62,7 +62,9 @@ final class ContactService
     public function __construct(private readonly UnifiedEntityManager $em) {}
 
     /**
-     * How many rows the backend contact list shows at most — contactConfig
+     * WITHOUT A READER since 2026-12-20 (every list of contacts pages now; contact.md
+     * CONTACT-LIMIT-001 — to be removed).
+     * How many rows the backend contact list showed at most — contactConfig
      * `contactListLimit`, default {@see DEFAULT_LIST_LIMIT} (owner,
      * 2026-09-21). The search narrows, the list says «n von m angezeigt» for
      * what is beyond. A project changes it in its override copy of the

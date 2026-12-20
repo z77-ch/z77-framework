@@ -192,6 +192,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   that are empty or still hold the values of the creditor chosen before; until now a choice replaced them all. **Upgrading:** nothing to
   run, no migration. A project with its own override of `Backend/CreditorJournalController/edit` or `…/adopt` takes over the new template
   variables (`creditorText`; `chosen`, `selected` — `creditors`, `query` and `matches` are gone).
+- **module-debtor — Stammdaten › Auftragswesen › Debitoren searches, sorts and pages like every list.** A click into a column opens its
+  search (Name, Kd-Nr., Ort, E-Mail, Zahlungskonditionen); every column but «Status» sorts; 50 per page with the count instead of a cut at
+  200; «Spalten»; new columns Ort, E-Mail. The pencil opens the same dialog as the ⋮ did. Two filters in the toolbar, both «Alle» at
+  first, so nothing is hidden that was shown before: «Status» (active / inactive) and «Kontakte» (only debtors / without a debtor). A contact
+  switched off is now greyed out and struck through like a debtor switched off. The search field is gone; an old address with `?q=` shows
+  the whole list. **Upgrading:** nothing to run, no migration. A project with its own override of `Backend/DebtorProfileController/listAction`,
+  `_row` or `search` takes over the new templates (`search` is now `toolbar`). The setting `contactListLimit` has no effect any more.
 - **module-article («Artikel wählen»):** a standard list — «Nr.» and «Bezeichnung» search and sort, all articles are reachable (25 per
   page with the count; the list ended at 50), «Zurücksetzen». The quick search field with its keys (↑ / ↓, Enter, Esc) and the filter
   «Warengruppe» stay. **Upgrading:** nothing to run, no migration. A project with its own override of `Backend/CustomerPicker/pick`,

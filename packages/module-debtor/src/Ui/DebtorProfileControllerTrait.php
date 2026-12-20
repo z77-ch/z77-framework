@@ -6,8 +6,6 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\HtmlResponse,
     Z77\Core\Services\TemplateRenderer,
     Z77\Module\Contact\Entities\Contact,
-    Z77\Module\Contact\Repositories\ContactRepository,
-    Z77\Module\Contact\Services\ContactService,
     Z77\Module\Debtor\Entities\DebtorProfile,
     Z77\Module\Debtor\Entities\PaymentTerms,
     Z77\Module\Debtor\Repositories\DebtorProfileRepository,
@@ -18,7 +16,9 @@ use Z77\Core\DI,
     Z77\Module\Debtor\Validators\DebtorProfileValidator,
     Z77\Persistence\Cleaning\BodyCleaner,
     Z77\Shared\Attributes\Fetch,
-    Z77\Shared\Attributes\HttpMethod
+    Z77\Shared\Attributes\HttpMethod,
+    Z77\Shared\Listing\ColumnChoice,
+    Z77\Shared\Listing\ListDefinition
 ;
 
 /**
@@ -33,8 +33,8 @@ use Z77\Core\DI,
  * (decided 2026-09-22): mounting into `/backend/contact/contact` would mean
  * the contact screen's template renders a debtor partial — a change in
  * module-contact for a module contact must not know (plan §2, «contact knows
- * no module»). So the list here IS contact-oriented — the same search, the
- * same rows — and only its columns and actions are debtor's. **Making a
+ * no module»). So the list here IS contact-oriented — a row per contact, with
+ * or without a debtor — and its columns and actions are debtor's. **Making a
  * contact a debtor** is no longer done here (owner decision 2026-10-12, «der
  * Umweg über + Debitor ist falsch»): the contact editor's role switch
  * «Debitor» does it ({@see \Z77\Module\Debtor\Roles\DebtorContactRole},
@@ -43,10 +43,11 @@ use Z77\Core\DI,
  *
  * What the screen can do, and deliberately cannot:
  *
- *   - list contacts with their debtor data, searched the way the contact
- *     list searches (`?q=`, a plain GET form, bounded by contactConfig
- *     `contactListLimit` — contact's setting, read once through
- *     `ContactService::listLimit()`);
+ *   - list contacts with their debtor data — a STANDARD LIST since 2026-12-20
+ *     ({@see DebtorProfileListing}, owner 2026-12-19): searched, sorted and
+ *     paged in the database with the customer picker's search
+ *     (`DebtorProfileRepository::searchCustomers()`), the filters «Status ▾»
+ *     and «Kontakte ▾» in the toolbar, both resting on «Alle»;
  *   - edit the profile a contact has: payment terms and dunning block. The
  *     CONTACT of a profile never changes — a different party is a different
  *     profile. An existing profile on a contact deactivated SINCE keeps
@@ -79,11 +80,6 @@ trait DebtorProfileControllerTrait
         return DebtorProfileLayout::BASE;
     }
 
-    private function debtorContacts(): ContactRepository
-    {
-        return $this->em()->getRepository(Contact::class);
-    }
-
     private function profiles(): DebtorProfileRepository
     {
         return $this->em()->getRepository(DebtorProfile::class);
@@ -103,28 +99,39 @@ trait DebtorProfileControllerTrait
 
     protected function listAction(): HtmlResponse
     {
-        $query    = trim((string) DI::getRequest()->getGetParameter('q'));
-        $limit    = ContactService::listLimit();
-        $contacts = $this->debtorContacts()->search($query, $limit);
+        $request    = DI::getRequest();
+        $fetch      = ListDefinition::isFetch($request);
+        $definition = ColumnChoice::apply(DebtorProfileListing::definition());
+        $state      = $definition->readRequest($request);
+        $terms      = $this->debtorTerms()->allInOrder();
+        $search     = DebtorProfileListing::search($state, $terms);
+        $total      = $this->profiles()->countCustomers($search);
+        $paging     = $state->paging($total);
+        $rows       = $total === 0 ? [] : $this->profiles()->searchCustomers($search, $paging->offset(), $paging->pageSize);
+        // The account settings stand above the list, outside its region: a FETCH of the region
+        // (sort, search, page) wants the list alone and does not read them.
+        $accounts   = $fetch ? null : new DebtorAccounts($this->em());
 
         $response = $this->html([
-            'contacts'          => $contacts,
-            'profilesByContact' => $this->profiles()->findForContacts($contacts),
-            'termsByCode'       => self::termsByCode($this->debtorTerms()->allInOrder()),
-            'total'             => $this->debtorContacts()->countMatching($query),
-            'limit'             => $limit,
-            'query'             => $query,
-            'accounts'          => (new DebtorAccounts($this->em()))->status(),
-            'accountsNotice'    => (new DebtorAccounts($this->em()))->notice(),
-            'accountLabels'     => DebtorAccounts::LABELS,
-            'actionBase'        => $this->debtorListBase(),
+            'rows'           => $rows,
+            'cities'         => CustomerPicker::cities($this->em(), array_map(static fn(array $row) => $row['contact'], $rows)),
+            'termsByCode'    => self::termsByCode($terms),
+            'definition'     => $definition,
+            'state'          => $state,
+            'paging'         => $paging,
+            'accounts'       => $accounts?->status(),
+            'accountsNotice' => $accounts?->notice(),
+            'accountLabels'  => DebtorAccounts::LABELS,
+            'actionBase'     => $this->debtorListBase(),
         ]);
-        // The fragment owns its header slots (financial.md, «fragment slots»): the search → toolbar.
+        // The fragment owns its header slots (financial.md, «fragment slots»): the filters → toolbar.
         // The action cell stays EMPTY (2026-10-12): a debtor is made in the contact editor (role
         // «Debitor»); what is done here — edit, switch — is bound to a row (backend-screen.md §2).
-        $this->layoutManager->addPartials('search', 'Backend/DebtorProfileController', self::DEBTOR_NS, 'hc2');
-        // The list's help (HELP-003): «Hilfe» at the right end of the toolbar; it explains the edit dialog too.
-        $this->help->attach('Backend/DebtorProfileController/list.help', self::DEBTOR_NS, [], 'Hilfe: Debitoren-Stammdaten', toolbar: true);
+        if (!$fetch) {
+            $this->layoutManager->addPartials('toolbar', 'Backend/DebtorProfileController', self::DEBTOR_NS, 'hc2');
+            // The list's help (HELP-003): «Hilfe» at the right end of the toolbar; it explains the edit dialog too.
+            $this->help->attach('Backend/DebtorProfileController/list.help', self::DEBTOR_NS, [], 'Hilfe: Debitoren-Stammdaten', toolbar: true);
+        }
 
         return $response;
     }
@@ -218,9 +225,10 @@ trait DebtorProfileControllerTrait
     /**
      * A save or a switch that changed one debtor answers with its CONTACT's row, not with
      * `reload` (ADR-047 addendum 2026-10-10): `_row` — the partial the list renders — replaces
-     * the node `debtorContact:<id>` (`replaceRow`). A new profile replaces the same row (it
-     * was «kein Debitor» before) and core.js wires its new switch and ⋮. A contact not shown
-     * in the current list (search, limit) has no row — nothing to replace, the flash says it.
+     * the node `debtorContact:<id>` (`replaceRow`), with the user's column choice as the list
+     * renders it. The row stays where it is, also when it no longer matches the search or the
+     * filter. A contact not shown in the current list (search, page) has no row — nothing to
+     * replace, the flash says it.
      * Push the flash BEFORE calling: `fetch()` takes the flashes pushed so far.
      */
     private function debtorRowAnswer(DebtorProfile $profile, Contact $contact): FetchResponse
@@ -228,7 +236,9 @@ trait DebtorProfileControllerTrait
         $html = (new TemplateRenderer(self::DEBTOR_NS))->partial('Backend/DebtorProfileController/_row', [
             'contact'     => $contact,
             'profile'     => $profile,
+            'city'        => CustomerPicker::cities($this->em(), [$contact])[(int) $contact->getId()] ?? '',
             'termsByCode' => self::termsByCode($this->debtorTerms()->allInOrder()),
+            'definition'  => ColumnChoice::apply(DebtorProfileListing::definition()),
             'actionBase'  => $this->debtorListBase(),
         ]);
 

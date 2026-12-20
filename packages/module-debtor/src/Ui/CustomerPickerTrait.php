@@ -8,8 +8,6 @@ use Z77\Core\DI,
     Z77\Core\Http\Response\RedirectResponse,
     Z77\Core\Http\WindowOrigin,
     Z77\Module\Contact\Entities\Contact,
-    Z77\Module\Contact\Entities\ContactAddress,
-    Z77\Module\Contact\Repositories\ContactAddressRepository,
     Z77\Module\Debtor\Entities\DebtorProfile,
     Z77\Module\Debtor\Entities\PaymentTerms,
     Z77\Module\Debtor\Repositories\CustomerSearch,
@@ -118,7 +116,7 @@ trait CustomerPickerTrait
             'window'        => $fetch,
             'definition'    => $definition,
             'picker'        => $picker,
-            'cities'        => $this->customerCities(array_map(static fn(array $row) => $row['contact'], $picker->rows)),
+            'cities'        => CustomerPicker::cities($this->em(), array_map(static fn(array $row) => $row['contact'], $picker->rows)),
             'pickUrl'       => $this->customerPickBase() . '/customer-pick',
             'newContactUrl' => $this->customerPickBase() . '/new-contact',
             // What every link, the search and the choice carry: the editor window and the way back.
@@ -349,36 +347,5 @@ trait CustomerPickerTrait
     private function customerProfiles(): DebtorProfileRepository
     {
         return $this->em()->getRepository(DebtorProfile::class);
-    }
-
-    /**
-     * The city shown per customer of a page — debtor's address rule (the `invoice` link, else
-     * `main`, else the first), the links of the whole page in ONE query. The SORT by «Ort» takes the
-     * same address in SQL ({@see DebtorProfileRepository::searchCustomers()}) — change both together.
-     *
-     * @param list<Contact> $contacts
-     * @return array<int, string> contact id → city
-     */
-    private function customerCities(array $contacts): array
-    {
-        /** @var ContactAddressRepository $links */
-        $links  = $this->em()->getRepository(ContactAddress::class);
-        $cities = [];
-        foreach ($links->findForContacts($contacts) as $contactId => $list) {
-            $pick = null;
-            foreach (['invoice', 'main'] as $type) {
-                foreach ($list as $link) {
-                    if ($pick === null && $link->getTypeCode() === $type) {
-                        $pick = $link;
-                    }
-                }
-            }
-            $pick ??= $list[0] ?? null;
-            if ($pick !== null) {
-                $cities[(int) $contactId] = trim($pick->getAddress()->getZip() . ' ' . $pick->getAddress()->getCity());
-            }
-        }
-
-        return $cities;
     }
 }

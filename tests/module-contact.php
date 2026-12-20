@@ -689,7 +689,7 @@ echo "G. List limit (contactConfig contactListLimit)\n";
 $wireDi();
 check('G1 the package config carries contactListLimit = 200 (the constant)', DI::getModuleManager()->getModuleConfig('contact')?->get('contactListLimit') === 200 && ContactService::DEFAULT_LIST_LIMIT === 200);
 check('G2 listLimit() reads the package default', ContactService::listLimit() === 200);
-check('G3 the trait has no hard-coded limit and no longer reads listLimit(): since ui-patterns K1 the contact list PAGES (ContactListing, 50 per page); listLimit() stays for the debtor profile list',
+check('G3 the trait has no hard-coded limit and no longer reads listLimit(): since ui-patterns K1 the contact list PAGES (ContactListing, 50 per page); listLimit() has no list any more since the debtor master data pages too (2026-12-20, contact.md CONTACT-LIMIT-001)',
     !str_contains($traitSource, 'CONTACT_LIST_LIMIT') && !str_contains($traitSource, 'ContactService::listLimit()') && str_contains($traitSource, 'ContactListing::definition('));
 /** DI with a ModuleManager whose contact config is exactly $config (the project's override copy). */
 $withContactConfig = static function (array $config): void {
