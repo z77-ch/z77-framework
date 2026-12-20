@@ -11,7 +11,12 @@
  *     (`$notMixed`, `BankRefusedException::anchorNotMixed()`) stands under a mismatch instead (owner 2026-11-19);
  *   - the CHECK per period of the chosen fiscal year: Bank geschäftlich · Fibu · Differenz ·
  *     Zu prüfen · Buchungen ohne Bewegung — a period that does not agree is marked;
- *   - the postings without a movement of the year, each a link into the journal;
+ *   - «Buchungen ohne Bewegung»: every posting of the year without a movement, a STANDARD LIST in its
+ *     own fetch region ({@see \Z77\Module\Financial\Ui\ReconcileEntriesListing}) — the eye opens the
+ *     entry in the journal, a click into a cell the search of its column, 50 per page. The region is
+ *     there even without a posting, so a reload after the last one was settled finds it. It has a GET
+ *     form of its own, so the confirmation's POST form holds only its hidden fields and the button
+ *     names it (`form=`);
  *   - the transfer clearing account's balance and the control line «Vorsteuer ohne Beleg».
  *
  * Nothing here decides anything: every figure is `BankReconciliation`'s. No JavaScript of its own.
@@ -22,6 +27,10 @@
  * @var \Z77\Module\Financial\Entities\FiscalYear|null $year
  * @var list<array{label: string, check: \Z77\Module\Financial\Bank\BankCheck}> $periods
  * @var \Z77\Module\Financial\Bank\BankCheck|null $total  the check over the whole year (its postings without a movement)
+ * @var \Z77\Shared\Listing\ListDefinition $definition
+ * @var \Z77\Shared\Listing\ListState $state
+ * @var \Z77\Shared\Paging\Paging $paging
+ * @var list<array{ref: string, number: int, date: string, text: string, amount: string, note: string}> $entries  the page of postings without a movement
  * @var array{account: \Z77\Module\Financial\Entities\Account, balance: \Z77\Shared\Money\Money}|null $transfer
  * @var array{count: int, tax: \Z77\Shared\Money\Money}|null $tax
  * @var string $error
@@ -40,7 +49,10 @@ $actionBase = $actionBase ?? \Z77\Module\Financial\Ui\BankLayout::MOVEMENT_BASE;
 $window     = !empty($window);
 $title      = 'Abgleich · ' . $account->getLabel();
 $query      = static fn(array $more = []): string => http_build_query(['account' => $account->getCode()] + $more);
-$action     = $actionBase . '/reconcile?' . $query($year !== null ? ['year' => $year->getCode()] : []);
+$listUrl    = $actionBase . '/reconcile';
+$keep       = ['account' => $account->getCode()] + ($year !== null ? ['year' => $year->getCode()] : []);
+$action     = $listUrl . '?' . http_build_query($keep);
+$formId     = $definition->id . '-confirm';
 $notMixed   = (string) ($notMixed ?? '');
 $open       = $anchor !== null && in_array($anchor['state'], [BankReconciliation::ANCHOR_OPEN, BankReconciliation::ANCHOR_MISMATCH], true) && $anchor['difference'] !== null;
 // Not «gemischt geführt» (owner 2026-11-19): nothing is confirmed — the refusal's sentence stands where the button would (once, not beside the same error).
@@ -57,16 +69,19 @@ $amount     = static fn(?Money $money): string => $money === null ? '–' : Amou
 $winAttr    = $window ? ' data-window="bank-reconcile" data-window-entity="bankAccount:' . (int) $account->getId() . ':reconcile" data-window-title="' . e($title) . '" data-window-width="56rem"' : '';
 ?>
 <div class="be-list"<?= $winAttr ?> data-bank-reconcile="<?= e($account->getCode()) ?>">
-    <form method="post" action="<?= e($action) ?>" class="be-list__section" autocomplete="off">
-        <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
-        <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
+    <div class="be-list__section">
         <?php if ($confirm): ?>
-        <input type="hidden" name="as_of" value="<?= e($anchor['asOf']->format('Y-m-d')) ?>">
-        <input type="hidden" name="difference" value="<?= e($anchor['difference']->toDecimal()) ?>">
+        <form method="post" action="<?= e($action) ?>" id="<?= e($formId) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
+            <?php if ($window): ?><input type="hidden" name="_origin" value="<?= e($origin ?? 'page') ?>"><?php endif; ?>
+            <input type="hidden" name="as_of" value="<?= e($anchor['asOf']->format('Y-m-d')) ?>">
+            <input type="hidden" name="difference" value="<?= e($anchor['difference']->toDecimal()) ?>">
+        </form>
         <?php endif; ?>
         <?= $this->partial('partials/modalActions', [
-            'submit'     => $confirm ? 'Differenz bestätigen' : '',
-            'cancelHref' => $window ? '' : $actionBase . '/list?' . $query(),
+            'submit'      => $confirm ? 'Differenz bestätigen' : '',
+            'submitAttrs' => ['form' => $formId],
+            'cancelHref'  => $window ? '' : $actionBase . '/list?' . $query(),
         ], 'Z77\Shared') ?>
         <?php if (!$window): ?>
         <div class="be-list__section-header"><h2 class="be-list__section-title"><?= e($title) ?></h2></div>
@@ -131,30 +146,42 @@ $winAttr    = $window ? ' data-window="bank-reconcile" data-window-entity="bankA
         </div>
         <?php endif; ?>
 
-        <?php if ($total !== null && $total->entryCount > 0): ?>
-        <div class="be-list__section-header"><h3 class="be-list__section-title">Buchungen ohne Bewegung</h3><span class="be-list__section-badge"><?= $total->entryCount ?></span></div>
-        <div class="be-list__table" style="--be-list-cols: 6rem 6rem minmax(10rem, 1fr) 7rem 10rem" data-reconcile-entries>
-            <div class="be-list__head">
-                <span class="be-list__col">Nr.</span>
-                <span class="be-list__col">Datum</span>
-                <span class="be-list__col">Text</span>
-                <span class="be-list__col be-list__col--num">Betrag</span>
-                <span class="be-list__col">Hinweis</span>
+        <?php if ($total !== null): ?>
+        <div data-fetch-region="<?= e($definition->region()) ?>">
+            <?php if ($total->entryCount > 0): ?>
+            <div class="be-list__section-header">
+                <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl, 'keep' => $keep], 'Z77\Shared') ?>
+                <h3 class="be-list__section-title">Buchungen ohne Bewegung</h3>
+                <span class="be-list__section-badge" title="Buchungen"><?= $paging->total ?></span>
             </div>
-            <?php foreach ($total->entries as $entry): ?>
-            <?php $href = $journalBase . '/detail?' . http_build_query(['ref' => $entry['ref']]); ?>
-            <div class="be-list__item" data-reconcile-entry="<?= e($entry['ref']) ?>"><div class="be-list__row">
-                <a class="be-list__cell be-list__cell--mono" href="<?= e($href) ?>" data-window-open="<?= e($href) ?>"><?= e($entry['ref']) ?></a>
-                <span class="be-list__cell be-list__cell--mono"><?= e((new \DateTimeImmutable($entry['date']))->format('d.m.Y')) ?></span>
-                <span class="be-list__cell"><?= e($entry['text']) ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= e(AmountFormat::of(Money::fromDecimal($entry['amount'], $account->getCurrency()))) ?></span>
-                <span class="be-list__cell be-list__cell--muted"><?= e($entry['note']) ?></span>
-            </div></div>
-            <?php endforeach; ?>
+            <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl, 'keep' => $keep], 'Z77\Shared') ?>
+            <div class="be-list__frame">
+                <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>" data-reconcile-entries="<?= $total->entryCount ?>">
+                    <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl, 'keep' => $keep], 'Z77\Shared') ?>
+                    <?php foreach ($entries as $entry): ?>
+                    <?php $href = $journalBase . '/detail?' . http_build_query(['ref' => $entry['ref']]); ?>
+                    <div class="be-list__item" data-reconcile-entry="<?= e($entry['ref']) ?>"><div class="be-list__row">
+                        <a class="be-list__cell be-list__state" href="<?= e($href) ?>" data-window-open="<?= e($href) ?>" aria-label="Buchung <?= e($entry['ref']) ?> öffnen" title="Buchung <?= e($entry['ref']) ?> öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-eye"/></svg></a>
+                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($entry['ref']) ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= e((new \DateTimeImmutable($entry['date']))->format('d.m.Y')) ?></label>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_text')) ?>" title="<?= e($entry['text']) ?>"><?= e($entry['text']) ?></label>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e(AmountFormat::of(Money::fromDecimal($entry['amount'], $account->getCurrency()))) ?></label>
+                        <label class="be-list__cell be-list__cell--muted" for="<?= e($definition->inputId('f_note')) ?>" data-priority="2"><?= e($entry['note']) ?></label>
+                    </div></div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php if ($entries === []): ?>
+            <p class="be-list__empty">Keine Buchung gefunden.</p>
+            <?php endif; ?>
+            <?= $this->partial('partials/pager', [
+                'paging'      => $paging,
+                'pageLink'    => static fn(int $page): string => $listUrl . '?' . http_build_query($keep) . '&' . $state->query(['page' => $page]),
+                'unit'        => 'Buchungen',
+                'regionLinks' => true,
+            ], 'Z77\Shared') ?>
+            <?php endif; ?>
         </div>
-        <?php if ($total->entryCount > count($total->entries)): ?>
-        <p class="be-list__empty">… und <?= $total->entryCount - count($total->entries) ?> weitere.</p>
-        <?php endif; ?>
         <?php endif; ?>
 
         <?php if ($total !== null): ?>
@@ -172,5 +199,5 @@ $winAttr    = $window ? ' data-window="bank-reconcile" data-window-entity="bankA
             <?php endif; ?>
         </div>
         <?php endif; ?>
-    </form>
+    </div>
 </div>

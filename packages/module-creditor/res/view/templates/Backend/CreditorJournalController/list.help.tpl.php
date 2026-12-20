@@ -36,7 +36,7 @@
 <ul>
     <li><strong>Im Journal</strong> — die Rechnungen, die noch nicht verbucht sind.</li>
     <li><strong>Gesperrt</strong> — Rechnungen, die vielleicht doppelt sind: gleicher Lieferant und gleiche Rechnungsnummer, oder gleiche IBAN und Referenz (oft eine Mahnung). Öffne sie und entscheide: «Kein Doppel — übernehmen», «Verwerfen …» oder «Löschen …».</li>
-    <li><strong>Verbuchte Journale</strong> — jedes Verbuchen mit Datum, wer, Anzahl und Total.</li>
+    <li><strong>Verbuchte Journale</strong> — jedes Verbuchen mit Datum, wer, Anzahl und Total. Jede Spalte lässt sich suchen und sortieren: ein Klick auf eine Zelle öffnet die Suche ihrer Spalte — <strong>Verbucht</strong> als Tag, Monat oder Jahr, <strong>Von</strong> ein Teil des Namens, <strong>Rechnungen</strong> und <strong>Total</strong> genau.</li>
     <li><strong>Nicht eingelesen</strong> — Dateien aus dem Eingangsordner, die nicht gelesen werden konnten, mit dem Grund. Dort «Erneut versuchen» oder «Entfernen». Mehrere Dateien kreuzt du an und klickst «Entfernen …» — das Kästchen im Kopf kreuzt alle an.</li>
 </ul>
 

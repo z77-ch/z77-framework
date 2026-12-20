@@ -193,6 +193,9 @@ class CreditorProfileRepository extends DoctrineRepository
             array_push($types, ...array_fill(0, 4, ParameterType::STRING));
         }
         self::identityWhere($search->uid, $search->iban, $where, $params, $types);
+        if ($search->active !== 'all') {
+            $where[] = 'p.active = ' . ($search->active === 'active' ? '1' : '0');
+        }
 
         return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $params, $types];
     }

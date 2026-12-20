@@ -154,6 +154,17 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   «Ignorieren» page, search and sort stay. No migration. For PHP callers: `BankImportService::recent()` and
   `BankMessageRepository::newestFirst()` are gone (use `BankMessageRepository::search()`); an override of one of the templates
   `BankImportController/{messages, detail, transactionRow, unbookedBar}` must be adapted.
+- **module-creditor, module-article — Kreditoren and Artikel rest on «Aktive».** The toolbar has the filter «Status» (Aktive · Inaktive ·
+  Alle), as Kontakte has it. **Inactive creditors and articles are no longer shown when the list opens** — choose «Inaktive» or «Alle»;
+  under «Alle» they are grey and struck through. One switched off in the list stays in view until the next load. The counts of the
+  filter «Warengruppe» follow the status; the article count on Warengruppen still counts inactive ones and opens the list under «Alle».
+- **module-debtor, module-creditor, module-receipt — «Verbuchte Journale» can be searched.** Every column of the tab in the Faktura-Journal,
+  the Kreditorenjournal and the Belegjournal searches and sorts. Columns a user had hidden there show once more. For PHP callers:
+  `protocols()` and `countProtocols()` of the three posting services take a `Z77\Shared\Listing\PostedJournalSearch` first; `page()` of
+  the three posting repositories too, and `countAll()` is now `countMatching()`.
+- **module-financial — Bankkonto › Abgleich: every «Buchung ohne Bewegung» can be reached.** The list stopped at 50 («… und n weitere»); it
+  now pages, searches and sorts. An entry opens with the eye at the left, no longer with its number. The figures and the result are the
+  same. `BankReconciliation::LISTED` is gone; an override of `BankMovementController/reconcile` must be adapted.
 - **kernel — every log in one menu folder.** Service › «Protokolle» holds «Formular-Protokoll», «Anmeldeprotokoll» (until now under
   Stammdaten › System) and «Logs»; addresses and roles are the same. A new installation has it so. An existing one keeps its entries
   where they are; the update adds the empty folder, which the menu shows once entries are moved into it (Webseiten › Navigation).

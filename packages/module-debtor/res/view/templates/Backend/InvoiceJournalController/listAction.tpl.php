@@ -9,7 +9,8 @@
  *     searchable cell a `<label for>` of its column search; under the list the totals per VAT code
  *     and in all (credit notes negative — as the posting books them);
  *   - «Verbuchte Journale»: the posting protocols, newest first, each with its journal list (PDF)
- *     as a helper icon at the START of the row (owner 2026-11-20, backend-screen.md §4).
+ *     as a helper icon at the START of the row (owner 2026-11-20, backend-screen.md §4); every data
+ *     cell a `<label for>` of its column search (`PostedJournalSearch`).
  *
  * «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C2) at the header's left: the
  * two tabs are two lists, each with its own choice; `$definition` is the chosen one
@@ -67,9 +68,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
         <?php endif; ?>
         <?php endif; ?>
 
-        <?php if (!$posted): ?>
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
-        <?php endif; ?>
         <div class="be-list__frame">
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
@@ -117,18 +116,18 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
                 <div class="be-list__item" data-journal-posting="<?= (int) $protocol->getId() ?>">
                     <div class="be-list__row">
                         <span class="be-list__cell"><a class="be-icon-btn" href="<?= e($pdf) ?>" target="_blank" rel="noopener" title="Journalliste (PDF)" aria-label="Journalliste (PDF) vom <?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-print"/></svg></a></span>
-                        <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
-                        <?php if ($definition->shows('posted_by')): ?>
-                        <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_posted')) ?>"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></label>
+                        <?php if ($definition->shows('f_by')): ?>
+                        <label class="be-list__cell" for="<?= e($definition->inputId('f_by')) ?>"><?= e($protocol->getPostedBy()) ?></label>
                         <?php endif; ?>
-                        <?php if ($definition->shows('count')): ?>
-                        <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getDocumentCount() ?></span>
+                        <?php if ($definition->shows('f_count')): ?>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_count')) ?>"><?= (int) $protocol->getDocumentCount() ?></label>
                         <?php endif; ?>
-                        <?php if ($definition->shows('numbers')): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= (int) $protocol->getFirstNumber() ?> – <?= (int) $protocol->getLastNumber() ?></span>
+                        <?php if ($definition->shows('f_numbers')): ?>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_numbers')) ?>" data-priority="2"><?= (int) $protocol->getFirstNumber() ?> – <?= (int) $protocol->getLastNumber() ?></label>
                         <?php endif; ?>
-                        <?php if ($definition->shows('total')): ?>
-                        <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                        <?php if ($definition->shows('f_total')): ?>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_total')) ?>"><?= e($fmt($protocol->getGrossTotal())) ?></label>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -139,7 +138,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
         <?php if (!$posted && $documents === []): ?>
         <p class="be-list__empty"><?= $state->isActive() ? 'Kein Dokument gefunden.' : 'Das Faktura-Journal ist leer — fakturierte Rechnungen erscheinen hier, bis das Journal verbucht ist.' ?></p>
         <?php elseif ($posted && $protocols === []): ?>
-        <p class="be-list__empty">Noch kein Journal verbucht.</p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Journal verbucht.' ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

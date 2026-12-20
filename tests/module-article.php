@@ -432,6 +432,12 @@ $traitSource = (string) file_get_contents($root . '/packages/module-article/src/
 check('P8 the list puts the picker in the TOOLBAR (hc2), not at the top of the rail (owner 2026-10-18); the old rail template is gone',
     str_contains($traitSource, "addPartials('groupPicker', 'Backend/ArticleController', self::ARTICLE_NS, 'hc2')")
     && !str_contains($traitSource, "'railSelect')") && !is_file($root . '/packages/module-article/res/view/templates/Backend/ArticleController/groupSelect.tpl.php'));
+$pStatus = $tplRenderer->partial('Backend/ArticleController/toolbar', ['state' => $pState, 'actionBase' => '/backend/order/article']);
+$pSearch = static fn(array $query): string => \Z77\Module\Article\Ui\ArticleListing::search($pDefinition->read($query), $tree)->active;
+check('P9 the filter «Aktive ▾» beside it (table rule 6, owner 2026-12-20): `active` rests on «Aktive», «Inaktive» and «Alle» are links that keep the group and the search; it reaches the repository; a partial of its own (hc2), so it stands on an empty tree too; the group counts follow it',
+    $pSearch([]) === 'active' && $pSearch(['active' => 'inactive']) === 'inactive' && $pSearch(['active' => 'all', 'group' => '3']) === 'all' && $pSearch(['active' => 'x']) === 'active'
+    && str_contains($pStatus, '<span class="be-tree-picker__label">Status</span>') && str_contains($pStatus, 'f_name=Sup&amp;group=3&amp;active=inactive"') && str_contains($pStatus, 'f_name=Sup&amp;group=3&amp;active=all"') && !str_contains($pStatus, 'type="search"')
+    && str_contains($traitSource, "addPartials('toolbar', 'Backend/ArticleController', self::ARTICLE_NS, 'hc2')") && str_contains($traitSource, "productCounts(\$state->extra('active'))"));
 
 // ── F. the group FIELDS of the two windows (offline, owner 2026-12-18) ──────
 
@@ -893,6 +899,16 @@ $wNone = $tplRenderer->partial('Backend/ArticleController/listAction', [
     'products' => [$wProduct], 'rows' => [31 => $wRow], 'definition' => $wApply(\Z77\Module\Article\Ui\ArticleListing::definition($tree->ids()), null), 'state' => $wState, 'paging' => $wState->paging(1),
     'tree' => $tree, 'group' => 3, 'actionBase' => '/backend/order/article',
 ]);
+$wEmpty = static function (array $query, ?int $group) use ($tplRenderer, $tree): string {
+    $definition = \Z77\Module\Article\Ui\ArticleListing::definition($tree->ids());
+    $state      = $definition->read($query);
+
+    return $tplRenderer->partial('Backend/ArticleController/listAction', ['products' => [], 'rows' => [], 'definition' => $definition, 'state' => $state, 'paging' => $state->paging(0), 'tree' => $tree, 'group' => $group, 'actionBase' => '/backend/order/article']);
+};
+check('W2a the table states its filter (LIST-INACTIVE-STRIKE-001) and the empty line says what was asked: nothing found · nothing in this selection · an empty group only under «Alle» · no article yet',
+    str_contains($wNone, 'data-active-filter="active"') && str_contains($wEmpty(['active' => 'all'], null), 'data-active-filter="all"')
+    && str_contains($wEmpty(['f_name' => 'x'], null), '>Kein Artikel gefunden.<') && str_contains($wEmpty(['active' => 'inactive'], null), '>Kein Artikel in dieser Auswahl.<') && str_contains($wEmpty(['group' => '3'], 3), '>Kein Artikel in dieser Auswahl.<')
+    && str_contains($wEmpty(['group' => '3', 'active' => 'all'], 3), '>In dieser Warengruppe hängt noch kein Artikel.<') && str_contains($wEmpty([], null), '>Noch kein Artikel erfasst.<'));
 $wTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/ArticleControllerTrait.php');
 $wHelp  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/list.help.tpl.php');
 check('W3 without a choice the ten default columns and «Spalten (8 von 11)» — the three stock columns off by default (P7b stage 2) tell that there is more; the trait builds the list AND the row answer through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
@@ -1311,12 +1327,12 @@ check('T3 the screen: the tree table (be-list__table--tree, no hub tree) with th
     && substr_count($tHtml, 'data-entity="product-group:') === 3 && !str_contains($tHtml, 'data-entity="product-group:4"') && !str_contains($tHtml, 'data-entity="product-group:1"')
     && str_contains($tRest, 'data-active-filter="active"') && substr_count($tRest, 'data-entity="product-group:') === 4 && !str_contains($tRest, 'data-entity="product-group:5"')
     && str_contains($tRest, 'be-list__item be-list__item--open') && !str_contains($tRest, 'be-list__disclosure') && str_contains($tRest, 'data-fetch-region-src="/backend/order/product-group/list"'));
-check('T4 a row: the switch «Aktiv» first, then ⋮ (the row\'s context menu, owner 2026-12-09), the name as a label of the search «Name» indented by depth, «Vorgabe», the article count linking to the article list — no trailing icon («+ Untergruppe» is in the menu); an inactive group muted and struck through (be-list__row--inactive), no badge «inaktiv»',
+check('T4 a row: the switch «Aktiv» first, then ⋮ (the row\'s context menu, owner 2026-12-09), the name as a label of the search «Name» indented by depth, «Vorgabe», the article count (inactive ones too) linking to the article list under «Alle» — no trailing icon («+ Untergruppe» is in the menu); an inactive group muted and struck through (be-list__row--inactive), no badge «inaktiv»',
     preg_match('/<div class="be-list__row be-list__row--inactive" data-entity="product-group:5">\s*<span class="be-list__cell be-list__cell--switch">/', $tRow) === 1
     && strpos($tRow, 'data-fetch-toggle="/backend/order/product-group/toggle-active?id=5"') < strpos($tRow, 'data-menu-open="/backend/order/product-group/actions?id=5"')
     && str_contains($tRow, 'aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/order/product-group/actions?id=5">⋮</button>')
     && str_contains($tRow, '<label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:2" for="product-group-f_name" data-field="name">Intern</label>')
-    && str_contains($tRow, 'href="/backend/order/article/list?group=5" title="Artikel dieser Warengruppe zeigen">2</a>')
+    && str_contains($tRow, 'href="/backend/order/article/list?active=all&amp;group=5" title="Artikel dieser Warengruppe zeigen">2</a>')
     && !str_contains($tRow, 'data-window-open') && !str_contains($tRow, 'be-icon-btn') && !str_contains($tRow, '/add?parent=') && !str_contains($tRow, 'inaktiv</span>'));
 $tMenu = $tplRenderer->partial('Backend/ProductGroupController/actions', ['group' => $beratung, 'actionBase' => '/backend/order/product-group']);
 $tGSrc = (string) file_get_contents($root . '/packages/module-article/src/Ui/ProductGroupControllerTrait.php');
@@ -1580,6 +1596,10 @@ $service->setActive((int) $host->getId(), false);
 check('B27 the picker\'s search: every word in the number, the name or the description (case-insensitive, LIKE characters literal); an inactive article is not offered',
     $pickAll && $pickIn('web') === 0
     && $productsRepo->countSearch(new \Z77\Module\Article\Repositories\ArticleSearch(groupIds: $treeNow->subtreeIds($allgemein), text: 'web')) === 1);
+$byActive = static fn(string $active): int => $productsRepo->countSearch(new \Z77\Module\Article\Repositories\ArticleSearch(groupIds: [(int) $hosting->getId()], active: $active));
+$groupsOf = static fn(string $active): int => $em->getRepository(ProductGroup::class)->productCounts($active)[(int) $hosting->getId()] ?? 0;
+check('B27b the list\'s filter «Aktive ▾» (owner 2026-12-20): the switched-off article is out under «Aktive», in under «Inaktive» and «Alle»; the group counts follow the same filter, without one they count every article',
+    [$byActive('active'), $byActive('inactive'), $byActive('all')] === [0, 1, 1] && [$groupsOf('active'), $groupsOf('inactive'), $groupsOf('all')] === [0, 1, 1] && $em->getRepository(ProductGroup::class)->productCounts()[(int) $hosting->getId()] === 1);
 
 // The two windows' group FIELDS over the stored tree (owner 2026-12-18): what the field posts is saved.
 $treeNow = $em->getRepository(ProductGroup::class)->tree();

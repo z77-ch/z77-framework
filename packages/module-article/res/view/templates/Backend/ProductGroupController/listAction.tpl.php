@@ -26,7 +26,7 @@
  * @var \Z77\Shared\Listing\ListState $state     optional — default: the list at rest
  * @var \Z77\Shared\Listing\TreeSearch $search   optional — default: `ProductGroupListing::search()` of $state
  * @var string $actionBase
- * @var string $articleList  the article list URL (the count links there, `?group=`)
+ * @var string $articleList  the article list URL (the count links there, `?active=all&group=`)
  */
 use Z77\Module\Article\Ui\ProductGroupLayout;
 use Z77\Module\Article\Ui\ProductGroupListing;

@@ -36,7 +36,8 @@ use Z77\Core\DI,
  *
  *   - `list` — a STANDARD LIST ({@see CreditorListing}): state icon, Kreditor, UID, IBAN (the first,
  *     «+ n»), Konto, MWST, «Bezahlt mit», the «Aktiv» switch; name, UID and IBAN searched in the
- *     database. The action cell is EMPTY (the debtor decision of 2026-10-12): a creditor is made by
+ *     database; the filter «Aktive ▾» in the toolbar (`toolbar`, hc2 — table rule 6, resting on
+ *     «Aktive»). The action cell is EMPTY (the debtor decision of 2026-10-12): a creditor is made by
  *     the role «Kreditor» in the contact editor (later also by «Kreditor übernehmen …»);
  *   - `edit` — the WINDOW: the contact (fixed), UID, the defaults (Konto, MWST — a code, «ohne
  *     MWST» = the select value `-` —, «Bezahlt mit»), when and by whom the defaults were decided,
@@ -97,6 +98,8 @@ trait CreditorProfileControllerTrait
         if (!ListDefinition::isFetch($request)) {
             // The list's help (HELP-003): «Hilfe» at the right end of the toolbar.
             $this->help->attach('Backend/CreditorProfileController/list.help', self::CREDITOR_NS, [], 'Hilfe: Kreditoren', toolbar: true);
+            // The filter «Aktive ▾» — the page only; a fetch of the region wants the list alone.
+            $this->layoutManager->addPartials('toolbar', 'Backend/CreditorProfileController', self::CREDITOR_NS, 'hc2');
         }
 
         return $this->html([

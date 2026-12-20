@@ -692,6 +692,8 @@ trait BankMovementControllerTrait
      * The window «Abgleich …» of the bank account `?account=<code>` (bank-driven only), for the
      * fiscal year `?year=<code>` (default: the year a screen opens on). POST confirms the anchor
      * the window showed (`as_of`, `difference`) and renders the window again with the answer.
+     * «Buchungen ohne Bewegung» is a standard list in its own fetch region ({@see ReconcileEntriesListing});
+     * its search and paging narrow only its rows, every figure counts all postings.
      */
     #[Csrf]
     protected function reconcileAction(): HtmlResponse|FetchResponse|RedirectResponse
@@ -755,6 +757,11 @@ trait BankMovementControllerTrait
             }
         }
 
+        $definition = ReconcileEntriesListing::definition($account->getCurrency(), (int) $account->getId());
+        $state      = $definition->readRequest($request);
+        $entries    = ReconcileEntriesListing::rows($state, $total === null ? [] : $total->entries);
+        $paging     = $state->paging(count($entries));
+
         $this->help->attach('Backend/BankMovementController/reconcile.help', BankLayout::NS, [], 'Hilfe: Abgleich');
         $response = $this->html([
             'window'      => ListDefinition::isFetch($request),
@@ -765,6 +772,10 @@ trait BankMovementControllerTrait
             'year'        => $year,
             'periods'     => $periods,
             'total'       => $total,
+            'definition'  => $definition,
+            'state'       => $state,
+            'paging'      => $paging,
+            'entries'     => array_slice($entries, $paging->offset(), $paging->pageSize),
             'transfer'    => $total !== null ? $reconciliation->transferBalance($total->to) : null,
             'tax'         => $total !== null ? $reconciliation->taxWithoutVoucher($total->from, $total->to) : null,
             'error'       => $error,

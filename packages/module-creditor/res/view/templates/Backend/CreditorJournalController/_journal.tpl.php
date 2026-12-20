@@ -14,7 +14,8 @@
  *     LIST (listing.md): the state icon opens the invoice WINDOW (ADR-047), the PDF as a
  *     thumbnail, every searchable cell a `<label for>` of its column search. Konto / MWST show the first
  *     line, or «n Zeilen»; the state says «vollständig», what is missing, or «Doppel?»;
- *   - «Verbuchte Journale»: the posting protocols, newest first;
+ *   - «Verbuchte Journale»: the posting protocols, newest first, every cell a `<label for>` of its
+ *     column search (`PostedJournalSearch`);
  *   - «Nicht eingelesen» (stage 2, `?view=intake`): the files of the intake folder the job `creditor-intake` refused,
  *     waiting in `failed/` with their reason — «Erneut versuchen» (back into the folder) and
  *     «Entfernen» as small `data-fetch-post` forms (the CSRF in the header) whose answer reloads
@@ -131,6 +132,9 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
     <?php endif; ?>
     <?php endif; ?>
 
+    <?php if ($posted): ?>
+    <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
+    <?php endif; ?>
     <div class="be-list__frame">
         <div class="be-list__table" style="<?= e($definition->style()) ?>">
             <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
@@ -224,15 +228,15 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
             <?php foreach ($protocols as $protocol): ?>
             <div class="be-list__item" data-journal-posting="<?= (int) $protocol->getId() ?>">
                 <div class="be-list__row">
-                    <span class="be-list__cell"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></span>
-                    <?php if ($definition->shows('posted_by')): ?>
-                    <span class="be-list__cell"><?= e($protocol->getPostedBy()) ?></span>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_posted')) ?>"><?= e($protocol->getPostedAt()->format('d.m.Y H:i')) ?></label>
+                    <?php if ($definition->shows('f_by')): ?>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_by')) ?>"><?= e($protocol->getPostedBy()) ?></label>
                     <?php endif; ?>
-                    <?php if ($definition->shows('count')): ?>
-                    <span class="be-list__cell be-list__cell--num"><?= (int) $protocol->getInvoiceCount() ?></span>
+                    <?php if ($definition->shows('f_count')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_count')) ?>"><?= (int) $protocol->getInvoiceCount() ?></label>
                     <?php endif; ?>
-                    <?php if ($definition->shows('total')): ?>
-                    <span class="be-list__cell be-list__cell--num"><?= e($fmt($protocol->getGrossTotal())) ?></span>
+                    <?php if ($definition->shows('f_total')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_total')) ?>"><?= e($fmt($protocol->getGrossTotal())) ?></label>
                     <?php endif; ?>
                 </div>
             </div>
@@ -246,7 +250,7 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
     <?php elseif (!$posted && $invoices === []): ?>
     <p class="be-list__empty"><?= $state->isActive() ? 'Keine Rechnung gefunden.' : ($blockedTab ? 'Keine gesperrte Rechnung — kein mögliches Doppel wartet auf deinen Entscheid.' : 'Das Kreditorenjournal ist leer — eine hochgeladene PDF-Rechnung erscheint hier.') ?></p>
     <?php elseif ($posted && $protocols === []): ?>
-    <p class="be-list__empty">Noch kein Kreditorenjournal verbucht — bezahlte Rechnungen bucht «Journal verbuchen …».</p>
+    <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Kreditorenjournal verbucht — bezahlte Rechnungen bucht «Journal verbuchen …».' ?></p>
 
     <?php endif; ?>
     <?= $this->partial('partials/pager', [

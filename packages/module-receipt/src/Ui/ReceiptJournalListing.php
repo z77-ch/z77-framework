@@ -6,6 +6,7 @@ use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ListDefinition;
 use Z77\Shared\Listing\ListState;
 use Z77\Shared\Listing\Parsers;
+use Z77\Shared\Listing\PostedJournalSearch;
 
 /**
  * The «Belegjournal» as standard lists (listing.md; the board «Belegjournal», owner-approved
@@ -17,7 +18,8 @@ use Z77\Shared\Listing\Parsers;
  *     database ({@see ReceiptSearch}), sorted by date ascending (the posting order), 50 per page.
  *     On a narrow screen Haben, MWST and Vorlage go first, then Soll, «Bezahlt mit», «Erfasst von»;
  *   - {@see postedDefinition()} — tab «Verbuchte Journale» (`?view=posted`): the posting protocols,
- *     newest first — Verbucht · Von · Belege · Total.
+ *     newest first — Verbucht · Von · Belege · Total, every column searched and sorted in the database
+ *     ({@see PostedJournalSearch}, shared by the three journals).
  *
  * The column chooser «Spalten» (table rule 7, list-columns-bauplan stage C3, owner 2026-12-08): the
  * two tabs are two LISTS (two ids), each with its own choice. «Im Journal»: a receipt has no number —
@@ -63,13 +65,8 @@ final class ReceiptJournalListing
         return new ReceiptSearch($date[0] ?? null, $date[1] ?? null, $state->parsed('f_text'), $state->parsed('f_amount'), $state->parsed('f_by'), $state->sort, $state->descending);
     }
 
-    public static function postedDefinition(): ListDefinition
+    public static function postedDefinition(string $currency): ListDefinition
     {
-        return new ListDefinition(self::POSTED_ID, [
-            Column::plain('Verbucht', '9rem', 'posted', descendingFirst: true, fixed: true),
-            Column::plain('Von', 'minmax(8rem, 1fr)', id: 'posted_by'),
-            Column::plain('Belege', '6rem', numeric: true, id: 'count'),
-            Column::plain('Total', '8rem', numeric: true, id: 'total'),
-        ], 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`
+        return new ListDefinition(self::POSTED_ID, PostedJournalSearch::columns($currency, 'Belege', '6rem'), 'posted', self::LIMIT, ['view' => self::VIEWS]);   // the same extra as the journal tab: every link of this list keeps `view=posted`
     }
 }

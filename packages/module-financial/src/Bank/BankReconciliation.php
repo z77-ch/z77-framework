@@ -64,9 +64,6 @@ final class BankReconciliation
     /** The statement does not reach the day — the bank's balance is not known. */
     public const ANCHOR_UNREAD = 'unread';
 
-    /** How many postings without a movement a check carries for the window. */
-    public const LISTED = 50;
-
     private ?string $actor;
 
     public function __construct(private readonly UnifiedEntityManager $em, ?string $actor = null, private readonly ?BankEntryOwners $owners = null)
@@ -253,11 +250,12 @@ final class BankReconciliation
         }
         $entries = array_map(static fn(array $c): array => [
             'ref'    => $c['year'] . '/' . $c['number'],
+            'number' => $c['number'],
             'date'   => $c['date'],
             'text'   => $c['text'],
             'amount' => $c['amount'],
             'note'   => $c['note'],
-        ], array_slice(array_values($without), 0, self::LISTED));
+        ], array_values($without));
 
         return new BankCheck(
             $account,
@@ -270,7 +268,7 @@ final class BankReconciliation
             $money($sums[BankMovementRepository::STATE_PRIVATE]['sum']),
             $ledger,
             $entries,
-            count($without),
+            count($entries),
             $unbooked,
         );
     }

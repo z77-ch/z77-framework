@@ -31,6 +31,7 @@ use Doctrine\DBAL\Exception\RetryableException,
     Z77\Shared\Attributes\Csrf,
     Z77\Shared\Listing\ColumnChoice,
     Z77\Shared\Listing\ListDefinition,
+    Z77\Shared\Listing\PostedJournalSearch,
     Z77\Shared\Money\AmountFormat,
     Z77\Shared\Money\Money
 ;
@@ -177,15 +178,16 @@ trait ReceiptJournalControllerTrait
             } catch (\Throwable $e) {
                 error_log('receipt retention backfill: ' . get_class($e) . ': ' . $e->getMessage());
             }
-            $posted      = ColumnChoice::apply(ReceiptJournalListing::postedDefinition());
+            $posted      = ColumnChoice::apply(ReceiptJournalListing::postedDefinition($currency));
             $postedState = $posted->readRequest($request);
-            $total       = $this->receiptPosting()->countProtocols();
+            $search      = PostedJournalSearch::from($postedState);
+            $total       = $this->receiptPosting()->countProtocols($search);
             $paging      = $postedState->paging($total);
             $context    += [
                 'definition' => $posted,
                 'state'      => $postedState,
                 'paging'     => $paging,
-                'protocols'  => $total === 0 ? [] : $this->receiptPosting()->protocols($paging->offset(), $paging->pageSize, $postedState->descending),
+                'protocols'  => $total === 0 ? [] : $this->receiptPosting()->protocols($search, $paging->offset(), $paging->pageSize),
                 'receipts'   => [],
                 'photos'     => [],
                 'templates'  => [],

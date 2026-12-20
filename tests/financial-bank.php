@@ -2091,6 +2091,24 @@ $useRequest(['account' => 'abgl', 'year' => '2026'], null, true);
 $host = $movementHost();
 $host->reconcileAction();
 $recon2026 = $render('Backend/BankMovementController/reconcile', $host->context);
+// «Buchungen ohne Bewegung» as a standard list (owner 2026-12-20): searched, the figures of the window stay.
+$useRequest(['account' => 'abgl', 'year' => '2026', 'f_nr' => (string) $shiftRef->number], null, true);
+$host = $movementHost();
+$host->reconcileAction();
+$reconFound = $render('Backend/BankMovementController/reconcile', $host->context);
+$reconPaged = $host->context['paging']->total;
+$useRequest(['account' => 'abgl', 'year' => '2026', 'f_text' => 'zz_none'], null, true);
+$host = $movementHost();
+$host->reconcileAction();
+$reconNone  = $render('Backend/BankMovementController/reconcile', $host->context);
+$reconFacts = static fn(string $html): array => [substr_count($html, 'data-reconcile-period="'), preg_match_all('/data-reconcile-ok="1"/', $html), preg_match('/data-reconcile-entries="2"/', $html)];
+check('S14a «Buchungen ohne Bewegung» is a standard list in its own fetch region: an eye opens the entry, every cell the search of its column; a search by number shows the one posting, one that finds nothing says so — the periods, their result and the number of postings without a movement stay; no «… und n weitere»; its GET form stands outside the confirmation\'s POST form',
+    substr_count($recon2026, 'data-fetch-region="bank-reconcile-' . $abglId . '-list"') === 1 && substr_count($recon2026, '#icon-eye') === 2 && str_contains($recon2026, 'for="bank-reconcile-' . $abglId . '-f_text"')
+    && str_contains($recon2026, '<input type="hidden" name="account" value="abgl">') && !str_contains($recon2026, 'weitere')
+    && $reconPaged === 1 && substr_count($reconFound, 'data-reconcile-entry="') === 1 && str_contains($reconFound, 'data-reconcile-entry="' . e($shiftRef->fiscalYear . '/' . $shiftRef->number) . '"')
+    && substr_count($reconNone, 'data-reconcile-entry="') === 0 && str_contains($reconNone, 'Keine Buchung gefunden.')
+    && $reconFacts($reconFound) === $reconFacts($recon2026) && $reconFacts($reconNone) === $reconFacts($recon2026) && $reconFacts($recon2026)[2] === 1
+    && preg_match('#<form(?:(?!</form>).)*<form#s', $recon2026 . $reconNone) === 0, json_encode([$reconPaged, $reconFacts($recon2026), $reconFacts($reconNone)]));
 // The opening is corrected after the fact: the computed anchor no longer agrees — the window asks, the office confirms.
 $book('2027-01-02', 'Eröffnung 1023 Korrektur', [$S('1023', '10.00'), $H('9100', '10.00')]);
 $useRequest(['account' => 'abgl', 'year' => '2027'], null, true);
@@ -2105,13 +2123,13 @@ $useRequest(['account' => 'spar'], null, true);
 $host = $movementHost();
 $notDriven = $host->reconcileAction();
 $reconHelp = $render('Backend/BankMovementController/reconcile.help', []);
-check('S14 the window «Abgleich …»: the anchor line «Bank … · Fibu … · Differenz …» with its state, one row per period of the fiscal year (Bank geschäftlich · Fibu · Differenz · Zu prüfen · Ohne Bewegung · Stand), the postings without a movement as links into the journal, the transfer account and «Vorsteuer ohne Beleg»; labels and figures only — the help explains; «Differenz bestätigen» appears only while there is something to confirm (the new year after its opening changed), its POST stores the anchor of that day; an account that is not bank-driven has no such window',
+check('S14 the window «Abgleich …»: the anchor line «Bank … · Fibu … · Differenz …» with its state, one row per period of the fiscal year (Bank geschäftlich · Fibu · Differenz · Zu prüfen · Ohne Bewegung · Stand), the postings without a movement with the eye into the journal, the transfer account and «Vorsteuer ohne Beleg»; labels and figures only — the help explains; «Differenz bestätigen» appears only while there is something to confirm (the new year after its opening changed), its POST stores the anchor of that day; an account that is not bank-driven has no such window',
     str_contains($recon2026, 'data-window="bank-reconcile"') && str_contains($recon2026, 'data-reconcile-anchor="confirmed"') && str_contains($recon2026, e("Bank 3'900.00 · Fibu 1'000.00 · "))
     && str_contains($recon2026, e("Differenz 2'900.00")) && !str_contains($recon2026, 'Differenz bestätigen') && substr_count($recon2026, 'data-reconcile-period="') === 6
     && preg_match('/data-reconcile-period="2026-09" data-reconcile-ok="1"/', $recon2026) === 1 && preg_match('/data-reconcile-period="2026-07" data-reconcile-ok="0"/', $recon2026) === 1
     && substr_count($recon2026, 'data-reconcile-entry="2026/') === 2 && str_contains($recon2026, 'data-window-open="/backend/finance/journal/detail?ref=' . rawurlencode($shiftRef->fiscalYear . '/' . $shiftRef->number) . '"')
     && str_contains($recon2026, 'data-reconcile-transfer') && str_contains($recon2026, '1 Buchung · CHF 4.05 Vorsteuer') && preg_match('/<p[^>]*>[^<]{60,}<\/p>/', $recon2026) === 0
-    && str_contains($recon2027, 'data-reconcile-anchor="mismatch"') && str_contains($recon2027, '>Differenz bestätigen</button>') && str_contains($recon2027, 'name="as_of" value="2027-01-01"') && str_contains($recon2027, 'name="difference" value="3340.00"')
+    && str_contains($recon2027, 'data-reconcile-anchor="mismatch"') && str_contains($recon2027, '>Differenz bestätigen</button>') && str_contains($recon2027, 'name="as_of" value="2027-01-01"') && str_contains($recon2027, 'name="difference" value="3340.00"') && preg_match('#<form method="post"[^>]* id="(bank-reconcile-\d+-confirm)">#', $recon2027, $reconForm) === 1 && str_contains($recon2027, 'form="' . $reconForm[1] . '"') && preg_match('#<form(?:(?!</form>).)*<form#s', $recon2027) === 0
     && str_contains($reconDone, 'data-reconcile-anchor="confirmed"') && !str_contains($reconDone, 'Differenz bestätigen') && $count('bank_anchor') === 2
     && $rowS("SELECT difference, confirmed_by FROM bank_anchor WHERE as_of = '2027-01-01'") === ['difference' => '3340.00', 'confirmed_by' => 'tester']
     && $envelope($notDriven)['status'] === 'error' && str_contains($reconHelp, 'Buchungen ohne Bewegung') && str_contains($reconHelp, 'gesperrt'),

@@ -12,6 +12,7 @@ use Z77\Module\Receipt\Entities\ReceiptJournalPosting;
 use Z77\Module\Receipt\Entities\ReceiptState;
 use Z77\Module\Receipt\Repositories\ReceiptRepository;
 use Z77\Persistence\Resolver\UnifiedEntityManager;
+use Z77\Shared\Listing\PostedJournalSearch;
 use Z77\Shared\Money\AmountFormat;
 use Z77\Shared\Money\Money;
 
@@ -210,14 +211,14 @@ final class ReceiptJournalPostingService
      *
      * @return list<ReceiptJournalPosting>
      */
-    public function protocols(int $offset, int $limit, bool $newestFirst = true): array
+    public function protocols(PostedJournalSearch $search, int $offset, int $limit): array
     {
-        return $this->em->getRepository(ReceiptJournalPosting::class)->page($offset, $limit, $newestFirst);
+        return $this->em->getRepository(ReceiptJournalPosting::class)->page($search, $offset, $limit);
     }
 
-    public function countProtocols(): int
+    public function countProtocols(PostedJournalSearch $search): int
     {
-        return $this->em->getRepository(ReceiptJournalPosting::class)->countAll();
+        return $this->em->getRepository(ReceiptJournalPosting::class)->countMatching($search);
     }
 
     /**

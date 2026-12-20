@@ -14,8 +14,9 @@
  *     the heading's weight (`--group --l1`). A `<label for>` of the column search: a click opens the
  *     search «Name»;
  *   - «Vorgabe» — the defaults it gives NEW articles (its own; an inherited one is not repeated);
- *   - «Artikel» — the articles of the group, sub-groups included: a link to the article list
- *     filtered by this group. No trailing icon (every row icon at the START, backend-screen.md §4 —
+ *   - «Artikel» — the articles of the group, sub-groups included, inactive ones too: a link to the
+ *     article list filtered by this group under «Alle», so the list shows as many as the count says
+ *     (the contact groups' rule). No trailing icon (every row icon at the START, backend-screen.md §4 —
  *     «+ Untergruppe» moved into the ⋮ menu, owner 2026-12-09).
  *
  * @var \Z77\Module\Article\Entities\ProductGroup $group
@@ -49,5 +50,5 @@ $weight     = $children > 0 ? ' be-list__row--group be-list__row--l1' : '';
                         <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — «<?= e($group->getName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
                         <label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:<?= (int) $depth ?>" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($group->getName()) ?></label>
                         <span class="be-list__cell be-list__cell--muted" title="Vorgaben für neue Artikel" data-field="defaults"><?= e(implode(', ', $defaults)) ?></span>
-                        <span class="be-list__cell be-list__cell--num" data-field="articles"><a href="<?= e($articleList . '?group=' . $id) ?>" title="<?= $products === $within ? 'Artikel dieser Warengruppe zeigen' : $products . ' direkt hier, ' . $within . ' mit Untergruppen — zeigen' ?>"><?= (int) $within ?></a></span>
+                        <span class="be-list__cell be-list__cell--num" data-field="articles"><a href="<?= e($articleList . '?active=all&group=' . $id) ?>" title="<?= $products === $within ? 'Artikel dieser Warengruppe zeigen' : $products . ' direkt hier, ' . $within . ' mit Untergruppen — zeigen' ?>"><?= (int) $within ?></a></span>
                     </div>

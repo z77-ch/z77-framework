@@ -24,14 +24,20 @@ class ProductGroupRepository extends DoctrineRepository
 
     /**
      * How many products hang DIRECTLY on each group — the tree screen's counts and the delete
-     * refusal. Doctrine-only (SQL).
+     * refusal (every product), and the counts of the article list's group filter (only those its
+     * filter «Aktive ▾» shows, {@see ArticleSearch::ACTIVE}). Doctrine-only (SQL).
      *
      * @return array<int, int> group id → products
      */
-    public function productCounts(): array
+    public function productCounts(string $active = 'all'): array
     {
+        $where  = match ($active) {
+            'active'   => ' WHERE active = 1',
+            'inactive' => ' WHERE active = 0',
+            'all'      => '',
+        };
         $counts = [];
-        foreach ($this->connection()->fetchAllAssociative('SELECT product_group_id AS id, COUNT(*) AS n FROM article_product GROUP BY product_group_id') as $row) {
+        foreach ($this->connection()->fetchAllAssociative("SELECT product_group_id AS id, COUNT(*) AS n FROM article_product{$where} GROUP BY product_group_id") as $row) {
             $counts[(int) $row['id']] = (int) $row['n'];
         }
 

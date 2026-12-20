@@ -948,7 +948,7 @@ $spUser = function (array $lists): void {
 $spCount = static fn(string $html): array => [preg_match_all('/class="be-list__col[ "]/', explode('data-journal-totals', $html)[0]), preg_match_all('/class="be-list__cell[ "]/', explode('data-journal-totals', $html)[0])];
 $spLists = [
     \Z77\Module\Receipt\Ui\ReceiptJournalListing::ID        => ['credit', 'template', 'f_by', 'f_text'],
-    \Z77\Module\Receipt\Ui\ReceiptJournalListing::POSTED_ID => ['total'],
+    \Z77\Module\Receipt\Ui\ReceiptJournalListing::POSTED_ID => ['f_total'],
     \Z77\Module\Receipt\Ui\MasterDataListing::TEMPLATES_ID       => ['symbol', 'vat', 'receipts'],
     \Z77\Module\Receipt\Ui\MasterDataListing::PAYMENT_METHODS_ID => ['code', 'usage'],
 ];
@@ -977,6 +977,18 @@ check('SP2 «Verbuchte Journale» — its own list, its own choice: without Tota
     $host->context['definition']->id === 'receipt-journal-posted' && substr_count($spPHtml, 'data-journal-posting=') === 1 && $spPHeads === 3 && $spPCells === 3
     && !str_contains($spPHtml, e("1'120.50")) && str_contains($spPHtml, '>Spalten (3 von 4) <span') && substr_count($spPHtml, ' checked disabled>') === 1,
     json_encode([$spPHeads, $spPCells]));
+$spPosted = static function (array $query) use ($useRequest, $journalHost): int {
+    $useRequest(['view' => 'posted'] + $query, null, true);
+    $host = $journalHost();
+    $host->listAction();
+
+    return count($host->context['protocols']);
+};
+$spRow3 = $db->fetchAssociative('SELECT * FROM receipt_journal_posting');
+check('SP3 every column of «Verbuchte Journale» searches in the database (owner 2026-12-20): the day, who, how many, the exact total — and finds nothing for another value; each sort answers',
+    $spPosted(['f_posted' => date('d.m.Y', strtotime($spRow3['posted_at'])), 'f_by' => mb_substr($spRow3['posted_by'], 1, 3), 'f_count' => '3', 'f_total' => "1'120.50"]) === 1
+    && $spPosted(['f_posted' => '2001']) === 0 && $spPosted(['f_by' => 'zz_none']) === 0 && $spPosted(['f_count' => '4']) === 0 && $spPosted(['f_total' => '1120.00']) === 0
+    && $spPosted(['sort' => 'by']) === 1 && $spPosted(['sort' => 'count']) === 1 && $spPosted(['sort' => 'total']) === 1);
 
 // ── the receipt window ──
 $useRequest(['id' => (string) $c6->getId(), '_origin' => 'region:receipt-journal-find-list'], null, true);
