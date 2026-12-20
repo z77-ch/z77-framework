@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Debtor\Repositories;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\Query;
 use Z77\Module\Debtor\Entities\BankTransaction;
 use Z77\Module\Debtor\Entities\TransactionState;
@@ -49,6 +50,105 @@ class BankTransactionRepository extends DoctrineRepository
             ->getQuery()
             ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
+    }
+
+    /**
+     * One page of a message's transactions ({@see BankTransactionSearch}), in its order, with their
+     * invoice, suggestion and payment loaded along. The search runs in the database; every value is
+     * bound, the ORDER BY comes from a fixed map. Reading only — the booking takes
+     * {@see freshOfMessage()}. Doctrine-only (SQL + DQL).
+     *
+     * @return list<BankTransaction>
+     */
+    public function search(BankTransactionSearch $search, int $offset, int $limit): array
+    {
+        [$where, $params, $types] = self::searchWhere($search);
+        $dir   = $search->descending ? 'DESC' : 'ASC';
+        $order = match ($search->sort) {
+            'date'      => "t.value_date {$dir}, t.position",
+            'amount'    => "t.amount {$dir}, t.position",
+            'payer'     => "t.debtor_name {$dir}, t.debtor_city {$dir}, t.position",
+            'invoice'   => "i.number IS NULL, i.number {$dir}, t.position",   // without an invoice: last either way
+            // the order of the work: open, matched, booked, set aside
+            'state'     => "FIELD(t.state, 'unmatched', 'matched', 'booked', 'ignored') {$dir}, t.position",
+            default     => "t.position {$dir}",
+        };
+        $ids = array_map('intval', $this->connection()->fetchFirstColumn(
+            'SELECT t.id ' . self::SEARCH_SQL . "{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
+            array_merge($params, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+        ));
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->em()->createQueryBuilder()
+            ->select('t', 'i', 's', 'p')
+            ->from(BankTransaction::class, 't')
+            ->leftJoin('t.invoice', 'i')
+            ->leftJoin('t.suggestedInvoice', 's')
+            ->leftJoin('t.payment', 'p')
+            ->where('t.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+        $byId = [];
+        foreach ($rows as $transaction) {
+            $byId[$transaction->getId()] = $transaction;
+        }
+
+        return array_values(array_filter(array_map(static fn(int $id) => $byId[$id] ?? null, $ids)));
+    }
+
+    /** How many transactions match $search — the list's pager and badge. Doctrine-only (SQL). */
+    public function countSearch(BankTransactionSearch $search): int
+    {
+        [$where, $params, $types] = self::searchWhere($search);
+
+        return (int) $this->connection()->fetchOne('SELECT COUNT(*) ' . self::SEARCH_SQL . $where, $params, $types);
+    }
+
+    private const SEARCH_SQL = 'FROM bank_transaction t LEFT JOIN invoice i ON i.id = t.invoice_id';
+
+    /** @return array{0: string, 1: list<mixed>, 2: list<ParameterType>} the WHERE of a search, its values and their types */
+    private static function searchWhere(BankTransactionSearch $search): array
+    {
+        $where  = ['t.message_id = ?'];
+        $params = [$search->messageId];
+        $types  = [ParameterType::INTEGER];
+        $add    = static function (string $sql, mixed ...$values) use (&$where, &$params, &$types): void {
+            $where[] = $sql;
+            foreach ($values as $value) {
+                $params[] = $value;
+                $types[]  = is_int($value) ? ParameterType::INTEGER : ParameterType::STRING;
+            }
+        };
+        $like = static fn(string $text): string => '%' . addcslashes($text, '\\%_') . '%';
+        if ($search->state !== null) {
+            $add('t.state = ?', $search->state->value);
+        }
+        if ($search->position !== null) {
+            $add('t.position = ?', $search->position);
+        }
+        if ($search->dateFrom !== null) {
+            $add('t.value_date >= ?', $search->dateFrom);
+        }
+        if ($search->dateTo !== null) {
+            $add('t.value_date <= ?', $search->dateTo);
+        }
+        if ($search->amount !== null) {
+            $add('t.amount = ?', $search->amount);
+        }
+        if ($search->payer !== null) {
+            // The cell «Zahler · Referenz» as it is written; a reference is printed in groups of five and
+            // stored without spaces — typed either way it is found.
+            $add("(CONCAT(t.debtor_name, ', ', t.debtor_city) LIKE ? OR t.reference LIKE ? OR t.remittance LIKE ?)",
+                $like($search->payer), $like((string) preg_replace('/\s+/u', '', $search->payer)), $like($search->payer));
+        }
+        if ($search->invoice !== null) {
+            $add("(i.number LIKE ? OR CONCAT(i.addr_first_name, ' ', i.addr_name) LIKE ?)", $like($search->invoice), $like($search->invoice));
+        }
+
+        return [' WHERE ' . implode(' AND ', $where), $params, $types];
     }
 
     /**

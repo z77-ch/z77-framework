@@ -416,17 +416,6 @@ final class BankImportService
         return $this->messages()->find($messageId);
     }
 
-    /**
-     * Newest import first. `$done`: `false` the messages with open work, `true` the done ones,
-     * `null` all ({@see BankMessageRepository::newestFirst()}).
-     *
-     * @return list<BankMessage>
-     */
-    public function recent(int $limit = 50, ?bool $done = null): array
-    {
-        return $this->messages()->newestFirst($limit, $done);
-    }
-
     // ── matching ────────────────────────────────────────────────────────
 
     /** Sets the first state of a freshly read transaction: ignored with a reason, matched, or unmatched with a reason. */

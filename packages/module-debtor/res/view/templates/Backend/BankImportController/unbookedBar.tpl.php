@@ -10,7 +10,12 @@
  * goes with the row that changed (ADR-047 addendum 2026-10-10). Its form is a plain page
  * form — nothing in it needs core.js wiring after the swap.
  *
- * @var int $matched
+ * «Verbuchen» takes EVERY matched transaction of the message, whatever the list below shows. While
+ * the list may leave some out (a search, the status filter, more than one page — `$partial`), the
+ * bar says so: the button names the number, the line beside it that the hidden ones are included.
+ *
+ * @var int $matched   of the whole message
+ * @var bool $partial  the list may not show every transaction
  * @var int $messageId
  * @var string $csrfToken
  * @var string $actionBase
@@ -24,10 +29,10 @@
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
             <button type="submit" class="be-btn be-btn--confirm be-btn--sm">
                 <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
-                <span class="be-btn__label">Verbuchen</span>
+                <span class="be-btn__label"><?= $partial && $matched > 1 ? 'Alle ' . (int) $matched . ' verbuchen' : 'Verbuchen' ?></span>
             </button>
         </form>
-        <small class="be-list__cell--muted">erst damit entstehen die Zahlungen auf den Rechnungen</small>
+        <small class="be-list__cell--muted"><?= $partial ? 'auch die Zahlungen, die unten gerade nicht angezeigt sind' : 'erst damit entstehen die Zahlungen auf den Rechnungen' ?></small>
     </div>
     <?php endif; ?>
 </div>

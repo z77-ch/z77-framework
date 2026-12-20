@@ -1,52 +1,86 @@
 <?php
 /**
- * The imported messages, newest first, each with its counts per state — the REGION
- * `[data-bank-messages]` of the list: the page renders it, and an upload answers it as
- * `replace-html`, so the files that got through show up without a reload while the rows of
- * the refused ones stay (owner 2026-11-13).
+ * The imported camt.054 messages with their counts per state — a STANDARD LIST (listing.md, owner
+ * 2026-12-19/20) over {@see \Z77\Module\Debtor\Ui\BankMessageListing}: the head, the search form,
+ * «Spalten», «Zurücksetzen» and the pager are the kernel's partials, the rows are this template's.
  *
- * The tab decides which messages come in (owner 2026-11-15) — `view` only words the empty list.
+ *   - the icon at the START of the row opens the message (a page); it is the ONLY way — a click on
+ *     a cell opens the search of its column. The pencil while something can still be changed on it
+ *     (a transaction not booked), the lock once every one is booked;
+ *   - the whole card is a FETCH REGION; `[data-bank-messages]` is what an upload answers with
+ *     `replace-html` (owner 2026-11-13 — the rows of refused files stay readable), always the list
+ *     as it opens: «Offen», no search, the newest on top;
+ *   - no section title: the tab names the list (LIST-TAB-TITLE-001).
  *
  * @var list<\Z77\Module\Debtor\Entities\BankMessage> $messages
- * @var string $view  `open` | `done`
+ * @var array<int, array<string, int>> $counts  message id → state value → count
+ * @var \Z77\Shared\Listing\ListDefinition $definition
+ * @var \Z77\Shared\Listing\ListState $state
+ * @var \Z77\Shared\Paging\Paging $paging
+ * @var string $view  `open` | `done` — the tab
  * @var string $actionBase
  */
 $actionBase = $actionBase ?? '/backend/finance/bank-import';
-$view       = $view ?? 'open';
+$listUrl    = $actionBase . '/list';
 ?>
-<div class="be-list__section" data-bank-messages>
+<div class="be-list__section" data-bank-messages data-fetch-region="<?= e($definition->region()) ?>" role="region" aria-label="<?= $view === 'done' ? 'Erledigte Meldungen' : 'Offene Meldungen' ?>">
     <div class="be-list__section-header">
-        <h2 class="be-list__section-title">Meldungen</h2>
-        <span class="be-list__section-badge"><?= count($messages) ?></span>
+        <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
+        <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
+        <span class="be-list__section-badge" title="Meldungen"><?= $paging->total ?></span>
     </div>
-    <div class="be-list__table" style="--be-list-cols: 7rem minmax(10rem, 2fr) 9rem 6rem 6rem 6rem 6rem">
-        <div class="be-list__head">
-            <span class="be-list__col">Importiert</span>
-            <span class="be-list__col">Meldung</span>
-            <span class="be-list__col">Konto</span>
-            <span class="be-list__col be-list__col--num">Offen</span>
-            <span class="be-list__col be-list__col--num">Zugeordnet</span>
-            <span class="be-list__col be-list__col--num">Verbucht</span>
-            <span class="be-list__col be-list__col--num">Ignoriert</span>
-        </div>
-        <?php foreach ($messages as $message): $counts = $message->countPerState(); ?>
-        <div class="be-list__item">
-            <div class="be-list__row">
-                <span class="be-list__cell"><?= e($message->getImportedAt()->format('d.m.Y H:i')) ?></span>
-                <span class="be-list__cell be-list__cell--wrap">
-                    <a href="<?= e($actionBase) ?>/detail?id=<?= (int) $message->getId() ?>"><?= e($message->getMessageId()) ?></a>
-                    <small class="be-list__cell--muted">· <?= e($message->getFileName()) ?> · vom <?= e($message->getCreatedOn()->format('d.m.Y')) ?></small>
-                </span>
-                <span class="be-list__cell be-list__cell--mono"><?= e($message->getPaymentTargetCode()) ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= $counts['unmatched'] > 0 ? '<span class="badge badge--warning">' . $counts['unmatched'] . '</span>' : '0' ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= $counts['matched'] > 0 ? '<span class="badge badge--info">' . $counts['matched'] . '</span>' : '0' ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= (int) $counts['booked'] ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= (int) $counts['ignored'] ?></span>
+
+    <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
+
+    <div class="be-list__frame">
+        <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
+            <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
+            <?php foreach ($messages as $message): ?>
+            <?php
+            $n      = $counts[$message->getId()];
+            $detail = $actionBase . '/detail?id=' . (int) $message->getId();
+            $closed = $n['unmatched'] + $n['matched'] + $n['ignored'] === 0;
+            ?>
+            <div class="be-list__item" data-bank-message="<?= (int) $message->getId() ?>">
+                <div class="be-list__row">
+                    <a class="be-list__cell be-list__state be-list__state--<?= $closed ? 'closed' : 'editable' ?>" href="<?= e($detail) ?>" aria-label="Meldung <?= e($message->getMessageId()) ?> öffnen" title="Meldung öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $closed ? 'lock' : 'edit' ?>"/></svg></a>
+                    <?php if ($definition->shows('f_imported')): ?>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_imported')) ?>"><?= e($message->getImportedAt()->format('d.m.Y H:i')) ?></label>
+                    <?php endif; ?>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_message')) ?>" title="<?= e($message->getMessageId()) ?>"><?= e($message->getMessageId()) ?></label>
+                    <?php if ($definition->shows('f_file')): ?>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_file')) ?>" data-priority="3" title="<?= e($message->getFileName()) ?>"><?= e($message->getFileName()) ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_created')): ?>
+                    <label class="be-list__cell" for="<?= e($definition->inputId('f_created')) ?>" data-priority="3"><?= e($message->getCreatedOn()->format('d.m.Y')) ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_account')): ?>
+                    <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_account')) ?>" data-priority="2"><?= e($message->getPaymentTargetCode()) ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_unmatched')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_unmatched')) ?>"><?= $n['unmatched'] > 0 ? '<span class="badge badge--warning">' . $n['unmatched'] . '</span>' : '0' ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_matched')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_matched')) ?>" data-priority="2"><?= $n['matched'] > 0 ? '<span class="badge badge--info">' . $n['matched'] . '</span>' : '0' ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_booked')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_booked')) ?>" data-priority="3"><?= $n['booked'] ?></label>
+                    <?php endif; ?>
+                    <?php if ($definition->shows('f_ignored')): ?>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_ignored')) ?>" data-priority="3"><?= $n['ignored'] ?></label>
+                    <?php endif; ?>
+                </div>
             </div>
+            <?php endforeach; ?>
         </div>
-        <?php endforeach; ?>
     </div>
     <?php if ($messages === []): ?>
-    <p class="be-list__empty"><?= $view === 'done' ? 'Noch keine erledigte Meldung.' : 'Keine offene Meldung — alles verbucht oder ignoriert.' ?></p>
+    <p class="be-list__empty"><?= $state->isActive() ? 'Keine Meldung gefunden.' : ($view === 'done' ? 'Noch keine erledigte Meldung.' : 'Keine offene Meldung — alles verbucht oder ignoriert.') ?></p>
     <?php endif; ?>
+    <?= $this->partial('partials/pager', [
+        'paging'      => $paging,
+        'pageLink'    => static fn(int $p): string => $listUrl . '?' . $state->query(['page' => $p]),
+        'unit'        => 'Meldungen',
+        'regionLinks' => true,
+    ], 'Z77\Shared') ?>
 </div>
