@@ -192,10 +192,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   that are empty or still hold the values of the creditor chosen before; until now a choice replaced them all. **Upgrading:** nothing to
   run, no migration. A project with its own override of `Backend/CreditorJournalController/edit` or `…/adopt` takes over the new template
   variables (`creditorText`; `chosen`, `selected` — `creditors`, `query` and `matches` are gone).
+- **module-mandator — a wide logo is readable in e-mails.** The e-mail logo may be 300 pixels wide (until now 100), its height stays at
+  most 60. **Upgrading:** nothing to run; the stored logo keeps its size until the e-mail logo is saved once more in the logo window
+  (Stammdaten › Firma › Mandant › «Firmenlogo …»).
 - **module-debtor — Stammdaten › Auftragswesen › Debitoren searches, sorts and pages like every list.** A click into a column opens its
   search (Name, Kd-Nr., Ort, E-Mail, Zahlungskonditionen); every column but «Status» sorts; 50 per page with the count instead of a cut at
-  200; «Spalten»; new columns Ort, E-Mail. The pencil opens the same dialog as the ⋮ did. Two filters in the toolbar, both «Alle» at
-  first, so nothing is hidden that was shown before: «Status» (active / inactive) and «Kontakte» (only debtors / without a debtor). A contact
+  200; «Spalten»; new columns Ort, E-Mail. The pencil opens the same dialog as the ⋮ did. The list opens with
+  the debtors only; the filter «Kontakte» also shows the contacts without a debtor, or all. «Status» filters active / inactive. A contact
   switched off is now greyed out and struck through like a debtor switched off. The search field is gone; an old address with `?q=` shows
   the whole list. **Upgrading:** nothing to run, no migration. A project with its own override of `Backend/DebtorProfileController/listAction`,
   `_row` or `search` takes over the new templates (`search` is now `toolbar`). The setting `contactListLimit` has no effect any more.

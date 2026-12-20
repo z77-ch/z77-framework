@@ -19,9 +19,12 @@ namespace Z77\Module\Mandator\Logo;
  *
  *   - `print`  — the uploaded resolution, capped at {@see PRINT_MAX} px on the longer side (the PDF
  *     scales it; a larger file only makes every PDF heavier);
- *   - `email` / `login` — 2× of the display size: at most {@see SCREEN_BOX} px, and at most
- *     {@see SCREEN_MAX_BYTES} (the login inlines it — kernel `BrandLogo::MAX_BYTES`); the readers
- *     declare density 2, so a mail and the login show it at half its pixel size;
+ *   - `email` — 2× of the display size: at most {@see EMAIL_BOX} px (wide enough for a word mark,
+ *     MANDATOR-LOGO-EMAIL-001) and {@see SCREEN_MAX_BYTES} — the login shows it too while it has no
+ *     logo of its own;
+ *   - `login` — 2× of the display size: at most {@see LOGIN_BOX} px and {@see SCREEN_MAX_BYTES} (the
+ *     login inlines it — kernel `BrandLogo::MAX_BYTES`); the readers declare density 2, so a mail
+ *     and the login show the file at half its pixel size;
  *   - `web`    — 2× of the frontend header's logo box: at most {@see WEB_BOX} px and
  *     {@see WEB_MAX_BYTES}; shown at half its pixel size.
  *
@@ -36,8 +39,11 @@ final class LogoImage
     /** The longer side of the print variant. */
     public const PRINT_MAX = 2000;
 
-    /** [width, height] of the e-mail / login variant — 2× of about 100 × 60 display pixels. */
-    public const SCREEN_BOX = [200, 120];
+    /** [width, height] of the e-mail variant — 2× of 300 × 60 display pixels (owner 2026-12-20). */
+    public const EMAIL_BOX = [600, 120];
+
+    /** [width, height] of the login variant — 2× of about 100 × 60 display pixels. */
+    public const LOGIN_BOX = [200, 120];
 
     /** The login inlines the file into the page — kernel `Site\BrandLogo::MAX_BYTES` (96 KB). */
     public const SCREEN_MAX_BYTES = 96 * 1024;
@@ -115,7 +121,8 @@ final class LogoImage
     {
         [$boxW, $boxH, $maxBytes] = match ($use) {
             LogoUses::PRINT => [self::PRINT_MAX, self::PRINT_MAX, PHP_INT_MAX],
-            LogoUses::EMAIL, LogoUses::LOGIN => [self::SCREEN_BOX[0], self::SCREEN_BOX[1], self::SCREEN_MAX_BYTES],
+            LogoUses::EMAIL => [self::EMAIL_BOX[0], self::EMAIL_BOX[1], self::SCREEN_MAX_BYTES],
+            LogoUses::LOGIN => [self::LOGIN_BOX[0], self::LOGIN_BOX[1], self::SCREEN_MAX_BYTES],
             LogoUses::WEB   => [self::WEB_BOX[0], self::WEB_BOX[1], self::WEB_MAX_BYTES],
             default         => throw new \InvalidArgumentException("Unknown logo use '{$use}'."),
         };

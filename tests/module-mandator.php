@@ -353,6 +353,17 @@ check('A15 the logo window\'s columns (Version20261120150000): four nullable *_l
     && $posted->logoDocument('print') === null && !$posted->isLogoStepDismissed()
     && $config->get('brandLogo') === \Z77\Module\Mandator\Logo\LoginLogo::class && $config->get('siteLogo') === \Z77\Module\Mandator\Logo\WebLogo::class
     && $config->get('dmsPartitionGrants') === ['mandator' => [\Z77\Core\Config\AuthRole::ADMIN => 'read']]);
+$logoSize = static function (int $width, int $height, string $use): array {
+    $img = imagecreatetruecolor($width, $height);
+    ob_start();
+    imagepng($img);
+    $size = getimagesizefromstring(\Z77\Module\Mandator\Logo\LogoImage::decode((string) ob_get_clean())->variant($use));
+
+    return [$size[0], $size[1]];
+};
+check('A16 the e-mail logo has its own box, 600 × 120 px shown at half size (owner 2026-12-20, MANDATOR-LOGO-EMAIL-001): a word mark of 850 × 67 gets 600 × 47 (the login keeps 200 × 120), a square one stays 120 × 120, nothing is enlarged',
+    $logoSize(850, 67, 'email') === [600, 47] && $logoSize(850, 67, 'login') === [200, 16] && $logoSize(800, 800, 'email') === [120, 120]
+    && $logoSize(800, 800, 'login') === [120, 120] && $logoSize(90, 40, 'email') === [90, 40] && \Z77\Module\Mandator\Logo\LogoImage::DENSITY['email'] === 2);
 
 // ── B. the UID, pure ─────────────────────────────────────────────────────
 

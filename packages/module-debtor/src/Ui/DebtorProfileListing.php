@@ -16,9 +16,9 @@ use Z77\Shared\Listing\Parsers;
  * ({@see CustomerSearch}) — the columns the two share search and sort the same.
  *
  * Two toolbar filters (table rule 6), list extras: `active` ({@see ACTIVE_FILTER}) and `debtor`
- * ({@see DEBTOR_FILTER}). **Both rest on «Alle» — a named exception to rule 6** («starts on
- * «Aktive»»): the list always showed every contact, and a debtor switched off is looked for here
- * (it is switched on again nowhere else).
+ * ({@see DEBTOR_FILTER}). The list opens with the DEBTORS, as its name says (owner 2026-12-20); the
+ * other contacts are one choice away. `active` rests on «Alle» — a named exception to rule 6 («starts
+ * on «Aktive»»): a debtor switched off is looked for here (it is switched on again nowhere else).
  *
  * The tracks add up to 61rem — what a 1280px screen leaves the list (css-backend.md, the rule of
  * LIST-DROP-WIDE-001); below 40rem Name, Kd-Nr. and Ort stay, below 28rem Name and Kd-Nr.
@@ -36,7 +36,7 @@ final class DebtorProfileListing
     public const ACTIVE_FILTER = ['all' => 'Alle', 'active' => 'Aktive', 'inactive' => 'Inaktive'];
 
     /** @var array<string, string> the filter «Kontakte ▾»: value → label, the first is the default ({@see CustomerSearch::DEBTOR}) */
-    public const DEBTOR_FILTER = ['' => 'Alle', 'with' => 'nur Debitoren', 'without' => 'ohne Debitor'];
+    public const DEBTOR_FILTER = ['with' => 'nur Debitoren', 'without' => 'ohne Debitor', 'all' => 'Alle'];
 
     public static function definition(): ListDefinition
     {
@@ -79,7 +79,7 @@ final class DebtorProfileListing
             $state->sort,
             $state->descending,
             $state->extra('active'),
-            $state->extra('debtor'),
+            $state->extra('debtor') === 'all' ? '' : $state->extra('debtor'),
             $text === null ? null : self::codes(array_filter($labels, static fn(string $label): bool => str_contains($label, mb_strtolower($text)))),
             self::codes($labels),
         );

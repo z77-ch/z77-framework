@@ -26,7 +26,7 @@
 </section>
 <section data-help-field="logo_email">
 <h4>E-Mail</h4>
-<p>Das Logo oben in jeder E-Mail (Rechnungsversand, Anmeldecode, …). Das System macht daraus eine kleine Datei, etwa 100 Pixel breit angezeigt — auch Outlook zeigt sie in dieser Grösse.</p>
+<p>Das Logo oben in jeder E-Mail (Rechnungsversand, Anmeldecode, …). Das System macht daraus eine kleine Datei, angezeigt höchstens 300 Pixel breit und 60 Pixel hoch — auch Outlook zeigt sie in dieser Grösse. Ein breiter Schriftzug bleibt so lesbar.</p>
 </section>
 <section data-help-field="logo_login">
 <h4>Anmeldung</h4>

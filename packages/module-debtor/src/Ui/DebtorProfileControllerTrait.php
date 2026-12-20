@@ -47,7 +47,7 @@ use Z77\Core\DI,
  *     ({@see DebtorProfileListing}, owner 2026-12-19): searched, sorted and
  *     paged in the database with the customer picker's search
  *     (`DebtorProfileRepository::searchCustomers()`), the filters «Status ▾»
- *     and «Kontakte ▾» in the toolbar, both resting on «Alle»;
+ *     and «Kontakte ▾» in the toolbar; the list opens with the debtors only;
  *   - edit the profile a contact has: payment terms and dunning block. The
  *     CONTACT of a profile never changes — a different party is a different
  *     profile. An existing profile on a contact deactivated SINCE keeps

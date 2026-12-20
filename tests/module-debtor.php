@@ -5036,22 +5036,22 @@ $vMasterIds = function (array $query) use ($wireDi, $vLst, $vTermRows): array {
 $vSet = static function (array $ids): array { sort($ids); return $ids; };
 $db->executeStatement('UPDATE contact SET active = 0 WHERE id = ?', [$vId2]);   // a contact without a profile, switched off …
 $db->executeStatement('UPDATE debtor_profile SET active = 0, dunning_block = 1 WHERE contact_id = ?', [$vId]);   // … and a debtor switched off, with a dunning block
-$vEvery   = $vMasterIds([]);
-$vOn      = $vMasterIds(['active' => 'active']);
-$vOffIds  = $vMasterIds(['active' => 'inactive']);
+$vEvery   = $vMasterIds(['debtor' => 'all']);
+$vOn      = $vMasterIds(['active' => 'active', 'debtor' => 'all']);
+$vOffIds  = $vMasterIds(['active' => 'inactive', 'debtor' => 'all']);
 $vWith    = $vMasterIds(['debtor' => 'with']);
 $vWithout = $vMasterIds(['debtor' => 'without']);
-check('V7e the debtor master data at rest hides nothing: every contact, with or without a debtor, active or not, in the order the old list had; «Aktive» is exactly what the customer picker offers, «Inaktive» exactly the rest (the debtor OR the contact switched off); «nur Debitoren» and «ohne Debitor» split the list; an unknown filter value rests on «Alle»',
+check('V7e the debtor master data opens with the debtors only, switched-off ones included (owner 2026-12-20); «Alle» = every contact, with or without a debtor, active or not, in the order the old list had; «Aktive» is exactly what the customer picker offers, «Inaktive» exactly the rest (the debtor OR the contact switched off); «nur Debitoren» and «ohne Debitor» split the list; an unknown filter value falls back to the debtors',
     count($vEvery) === $count('contact') && $vEvery === array_map(static fn($c): int => (int) $c->getId(), $wireDi()->getRepository(\Z77\Module\Contact\Entities\Contact::class)->search('', 1000))
     && $vSet($vOn) === $vSet($vSorted('name', 'asc')) && $vSet([...$vOn, ...$vOffIds]) === $vSet($vEvery) && in_array($vId, $vOffIds, true) && in_array($vId2, $vOffIds, true)
     && count($vWith) === $count('debtor_profile') && $vSet([...$vWith, ...$vWithout]) === $vSet($vEvery) && in_array($vId, $vWith, true) && in_array($vId2, $vWithout, true)
-    && $vMasterIds(['active' => 'x', 'debtor' => 'x']) === $vEvery, [count($vEvery), count($vOn), count($vOffIds), count($vWith), count($vWithout)]);
+    && $vMasterIds([]) === $vWith && $vMasterIds(['active' => 'x', 'debtor' => 'x']) === $vWith, [count($vEvery), count($vOn), count($vOffIds), count($vWith), count($vWithout)]);
 $vLabels = [];
 foreach ($vTermRows() as $row) { $vLabels[$row->getCode()] = $row->getLabel(); }
 $vTermsOf = static fn(array $ids): array => array_map(static fn(int $id): ?string => $db->fetchOne('SELECT payment_terms_code FROM debtor_profile WHERE contact_id = ?', [$id]) ?: null, $ids);
 $vRunsOf  = static fn(array $ids): array => $vRuns(array_map(static fn(?string $code): string => $code === null ? '' : ($vLabels[$code] ?? $code), $vTermsOf($ids)));
-$vTermsUp = $vRunsOf($vMasterIds(['sort' => 'terms']));
-$vTermsDown = $vRunsOf($vMasterIds(['sort' => 'terms', 'dir' => 'desc']));
+$vTermsUp = $vRunsOf($vMasterIds(['sort' => 'terms', 'debtor' => 'all']));
+$vTermsDown = $vRunsOf($vMasterIds(['sort' => 'terms', 'dir' => 'desc', 'debtor' => 'all']));
 $vLabelOrder = array_values(array_filter($vTermsUp, static fn(string $l): bool => $l !== ''));
 $vExpected   = $vLabelOrder;
 natcasesort($vExpected);
@@ -5061,14 +5061,15 @@ check('V7f the columns the picker does not have: «Zahlungskonditionen» searche
     && $vMasterIds(['f_terms' => 'gibt es nicht']) === [] && $vLabelOrder === array_values($vExpected) && end($vTermsUp) === '' && end($vTermsDown) === ''
     && array_values(array_filter($vTermsDown, static fn(string $l): bool => $l !== '')) === array_reverse($vLabelOrder)
     && array_slice($vMasterIds(['sort' => 'dunning']), 0, (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE dunning_block = 1')) === array_values(array_filter($vEvery, static fn(int $id): bool => (int) $db->fetchOne('SELECT dunning_block FROM debtor_profile WHERE contact_id = ?', [$id]) === 1))
-    && $vMasterIds(['f_name' => 'skonto', 'f_city' => 'Luzern']) === [$vId2] && $vMasterIds(['f_name' => 'skonto', 'active' => 'active']) === []
+    && $vMasterIds(['f_name' => 'skonto', 'f_city' => 'Luzern', 'debtor' => 'all']) === [$vId2] && $vMasterIds(['f_name' => 'skonto', 'f_city' => 'Luzern']) === [] && $vMasterIds(['f_name' => 'skonto', 'active' => 'active', 'debtor' => 'all']) === []
     && $vMasterIds(['f_number' => (string) $db->fetchOne('SELECT customer_number FROM debtor_profile WHERE contact_id = ?', [$vId])]) === [$vId], [$vTermsUp, $vTermsDown]);
 [$vPage, $vPageHtml] = $vMaster([]);
 [$vPart, $vPartHtml] = $vMaster(['f_name' => 'Neu Debitor', 'active' => 'inactive'], fetch: true);
-[$vNone, $vNoneHtml] = $vMaster(['f_name' => 'Skonto Erstkunde']);
+[$vNone, $vNoneHtml] = $vMaster(['f_name' => 'Skonto Erstkunde', 'debtor' => 'all']);
 $vDef = $vLst::definition();
 check('V7g the screen: a standard list in its own fetch region below the account settings, 50 per page, the two filters in the toolbar, the action cell empty; a fetch of the region renders the list alone; the switch and the pencil lead a debtor\'s row, a contact without a debtor has both cells EMPTY; every searching column\'s cell opens its search; a row has as many cells as the head',
-    count($vPage->context['rows']) === min($vLst::LIMIT, count($vEvery)) && $vPage->context['paging']->total === count($vEvery)
+    count($vPage->context['rows']) === min($vLst::LIMIT, count($vWith)) && $vPage->context['paging']->total === count($vWith)
+    && str_contains($vPageHtml, '<h2 class="be-list__section-title">Debitoren</h2>') && str_contains($vNoneHtml, '<h2 class="be-list__section-title">Kontakte</h2>')
     && $vPage->layoutManager->sections === ['hc2' => ['Backend/DebtorProfileController/toolbar']] && $vPart->layoutManager->sections === []
     && strpos($vPageHtml, 'Konteneinstellungen') < strpos($vPageHtml, 'data-fetch-region="debtor-profile-find-list"') && !str_contains($vPartHtml, 'Konteneinstellungen')
     && substr_count($vPartHtml, 'data-entity="debtorContact:') === 1 && str_contains($vPartHtml, 'data-active-filter="inactive"')

@@ -1,9 +1,9 @@
 <?php
 /**
  * Debtor master data — the toolbar (hc2): the filters «Status ▾» (the active state) and «Kontakte ▾»
- * (all · only debtors · only contacts without a debtor), the shared `Z77\Shared`
+ * (only debtors · only contacts without a debtor · all), the shared `Z77\Shared`
  * `partials/listFilter` over the list's extras `active` and `debtor`
- * ({@see \Z77\Module\Debtor\Ui\DebtorProfileListing}; both rest on «Alle»). No search field:
+ * ({@see \Z77\Module\Debtor\Ui\DebtorProfileListing}; «Status» rests on «Alle», «Kontakte» on «nur Debitoren»). No search field:
  * searching is per column (backend-screen.md §4 table rule 4). The list's help closes the row on its
  * own (HELP-003). Added by `listAction()` for the page only.
  *

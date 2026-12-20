@@ -48,10 +48,13 @@ $actionBase = $actionBase ?? \Z77\Module\Debtor\Ui\DebtorProfileLayout::BASE;
 $listUrl    = $actionBase . '/list';
 $link       = static fn(array $changes = []): string => $listUrl . '?' . $state->query($changes);
 $filter     = $state->extra('active');
+$debtors    = $state->extra('debtor') === 'with';
+$unit       = $debtors ? 'Debitoren' : 'Kontakte';
+$one        = $debtors ? 'Debitor' : 'Kontakt';
 $empty      = match (true) {
-    $state->isActive()                              => 'Kein Kontakt gefunden.',
-    $filter !== 'all' || $state->extra('debtor') !== '' => 'Kein Kontakt in dieser Auswahl.',
-    default                                         => 'Noch kein Kontakt.',
+    $state->isActive()                                                => "Kein {$one} gefunden.",
+    $filter !== 'all' || $state->extra('debtor') === 'without'        => "Kein {$one} in dieser Auswahl.",
+    default                                                           => "Noch kein {$one}.",
 };
 ?>
 <div class="be-list">
@@ -96,8 +99,8 @@ $empty      = match (true) {
         <div class="be-list__section-header">
             <?= $this->partial('partials/listColumns', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
-            <h2 class="be-list__section-title">Kontakte</h2>
-            <span class="be-list__section-badge" title="Kontakte"><?= $paging->total ?></span>
+            <h2 class="be-list__section-title"><?= e($unit) ?></h2>
+            <span class="be-list__section-badge" title="<?= e($unit) ?>"><?= $paging->total ?></span>
         </div>
 
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
@@ -123,7 +126,7 @@ $empty      = match (true) {
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,
             'pageLink'    => static fn(int $p): string => $link(['page' => $p]),
-            'unit'        => 'Kontakte',
+            'unit'        => $unit,
             'regionLinks' => true,
         ], 'Z77\\Shared') ?>
     </div>
