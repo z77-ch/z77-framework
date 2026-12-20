@@ -49,7 +49,9 @@
  *     every cell of a searching column searches, ONLY the leading icon takes the entry;
  *   - the two lists of 2026-12-20 (I): «Verbuchte Journale» (`PostedJournalSearch` — one set of
  *     columns for three journals) and «Buchungen ohne Bewegung» of the Abgleich
- *     (`ReconcileEntriesListing` — searched, sorted and paged in memory).
+ *     (`ReconcileEntriesListing` — searched, sorted and paged in memory);
+ *   - the Drive's PAPIERKORB (J, owner 2026-12-20): `TrashListing` filters and sorts rows of a file
+ *     store with the contract of a database list; its target-folder dialogs use the tree picker.
  *
  * Run: php tests/listing.php
  */
@@ -62,6 +64,7 @@ use Z77\Core\Libraries\CacheManager;
 use Z77\Core\Libraries\ConfigManager;
 use Z77\Core\Libraries\FileFinder;
 use Z77\Core\Services\TemplateRenderer;
+use Z77\Module\Dms\Ui\TrashListing;
 use Z77\Shared\Listing\Column;
 use Z77\Shared\Listing\ColumnChoice;
 use Z77\Shared\Listing\ListDefinition;
@@ -612,6 +615,30 @@ check('I4 … searched: the number exact, a month, a part of the text (case and 
     $reRows(['f_nr' => '12']) === [12] && $reRows(['f_date' => '02.2026']) === range(29, 56) && $reRows(['f_text' => 'BÜRO', 'f_date' => '01.01.2026']) === [] && count($reRows(['f_text' => 'BÜRO'])) === 65
     && $reRows(['f_amount' => '3.50']) === [3] && $reRows(['f_note' => 'bewegung']) === [5] && count($reRows(['f_nr' => 'x'])) === 130
     && array_slice($reRows(['sort' => 'number', 'dir' => 'desc']), 0, 2) === [130, 129] && array_slice($reRows(['sort' => 'amount', 'dir' => 'asc']), 0, 2) === [129, 126] && $reRows(['sort' => 'amount'])[0] === 130);
+
+// ── J. the Drive's Papierkorb (owner 2026-12-20): a list over a FILE store, filtered and sorted in PHP ──
+echo "J. The Papierkorb (TrashListing)\n";
+$binDay  = static fn(string $at): \DateTimeImmutable => new \DateTimeImmutable($at, new \DateTimeZone('Europe/Zurich'));
+$binRows = [
+    ['id' => 1, 'name' => 'Übersicht.pdf', 'folder' => 'Webseite › Projekte', 'deletedAt' => $binDay('2026-12-01 10:00'), 'bytes' => 300],
+    ['id' => 2, 'name' => 'alt.png', 'folder' => TrashListing::NO_FOLDER, 'deletedAt' => $binDay('2026-12-01 11:00'), 'bytes' => 20],
+    ['id' => 3, 'name' => 'Bild.png', 'folder' => 'Ablage', 'deletedAt' => $binDay('2026-11-30 23:59'), 'bytes' => 1000],
+    ['id' => 4, 'name' => 'bild.png', 'folder' => 'Ablage', 'deletedAt' => null, 'bytes' => 0],
+];
+$bin = static fn(array $query): array => array_column(TrashListing::apply($binRows, TrashListing::definition()->read($query)), 'id');
+check('J1 newest deletion first by the full time, one without a date last; name and folder without case, ties by id, the size as a number; an unknown sort is the default',
+    $bin([]) === [2, 1, 3, 4] && $bin(['sort' => 'name']) === [2, 3, 4, 1] && $bin(['sort' => 'name', 'dir' => 'desc']) === [1, 4, 3, 2] && $bin(['sort' => 'folder']) === [3, 4, 1, 2]
+    && $bin(['sort' => 'size']) === [3, 1, 2, 4] && $bin(['sort' => 'id; DROP']) === [2, 1, 3, 4]);
+check('J2 the searches: a part of the name without case (umlauts too), a part of the folder path, a day / a month / a year; an unreadable date does not narrow; two searches narrow together',
+    $bin(['f_name' => 'übers']) === [1] && $bin(['f_name' => 'BILD']) === [3, 4] && $bin(['f_folder' => 'projekte']) === [1] && $bin(['f_deleted' => '1.12.2026']) === [2, 1] && $bin(['f_deleted' => '11.2026']) === [3]
+    && $bin(['f_deleted' => '2026']) === [2, 1, 3] && $bin(['f_deleted' => 'gestern']) === [2, 1, 3, 4] && $bin(['f_name' => 'bild', 'f_deleted' => '2026']) === [3] && $bin(['f_name' => 'nix']) === []);
+$binTpl = dirname((new \ReflectionClass(TrashListing::class))->getFileName(), 3) . '/res/view/templates/';
+check('J3 the Drive\'s target folders are the shared tree picker, no flat select left in its dialogs (upload, move, bulk move, folder move)',
+    array_filter(['Documents/DriveController/_upload', 'Documents/DriveController/_bulkMove', 'Documents/DriveController/_folderMove', 'Documents/DocumentController/move'], static function (string $tpl) use ($binTpl): bool {
+        $src = (string) file_get_contents($binTpl . $tpl . '.tpl.php');
+
+        return !str_contains($src, "partial('partials/folderField'") || str_contains($src, '<select');
+    }) === [] && str_contains((string) file_get_contents($binTpl . 'partials/folderField.tpl.php'), "partial('partials/treePicker'"));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

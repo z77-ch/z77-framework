@@ -163,6 +163,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   stands in a column of its own, «Freischaltung»; «Registriert», «Bestätigt» and «Mandant» are ticked in «Spalten» when needed. The questions, the mails and the roles are as before. A project's own list
   (`AccountsControllerTrait`) needs no change: its rows, title and addresses stay, its notes become the column «Hinweis»; a project's own
   copy of the old template keeps showing every account, without search and pages. No migration.
+- **module-dms — Papierkorb, media picker and folder fields follow the list standard.** The **Papierkorb** of the Drive is a list in a
+  window: search and sort by name, folder, date and size, 50 per page; «Wiederherstellen» and «Endgültig löschen» are in the row's ⋮;
+  «Papierkorb leeren …» still empties the whole trash and says so while a search is active. **«Bild auswählen»** has a search by file
+  name in the open folder and pages of 50; a click on the picture takes it as before. **Upload, «Verschieben» (file, several files,
+  folder)** choose the target folder in the tree picker with a search instead of a flat select. Rights and what is stored are
+  unchanged; nothing to do on an update.
 - **module-debtor — Auftragswesen › Zahlungseingänge: both lists are searched, sorted and paged.** The messages (tabs «Offen» /
   «Erledigt») stopped at the newest 50; now every message can be reached, by date, message id, file, account or the counts per status.
   The payments of one message are a list of the same kind, with the filter «Status» and 50 per page. A click into a list opens the
