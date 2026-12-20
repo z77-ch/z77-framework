@@ -10,16 +10,16 @@
 ?>
 <h3>Marketing-Datensätze</h3>
 <p>Jede E-Mail-Adresse, die wir kennen, mit der Antwort der Person auf die Frage: <strong>Will sie Werbung?</strong> Pro Adresse gibt es einen Datensatz.</p>
-<p>Die Adressen der aktiven Kontakte stehen von selbst hier, zuerst als «nie gefragt»; es gilt die Newsletter-Adresse des Kontakts, sonst die Hauptadresse, sonst die E-Mail des Kontakts. Im Kontakt steht derselbe Datensatz im Abschnitt «Marketing». Hat kein Kontakt die Adresse mehr, verschwindet ein «nie gefragt» wieder; ein Ja oder ein Nein bleibt. Stand bei einem Kontakt früher eine Einwilligung, hat sein Datensatz sie übernommen, mit Herkunft und Zeitpunkt. Eine Adresse ohne Datensatz bekommt keinen Newsletter. Weitere Adressen kommen von Hand, durch einen Import oder von der Person selbst über die Seite «Werbung» aus einer Mail.</p>
+<p>Die Adressen der aktiven Kontakte stehen von selbst hier, zuerst als «nie gefragt»; es gilt die Newsletter-Adresse des Kontakts, sonst die Hauptadresse, sonst die E-Mail des Kontakts. Im Kontakt steht derselbe Datensatz im Abschnitt «Marketing». Hat kein Kontakt die Adresse mehr, verschwindet ein «nie gefragt» wieder; ein Ja oder ein Nein bleibt. Stand bei einem Kontakt früher eine Einwilligung, hat sein Datensatz sie übernommen, mit Herkunft und Zeitpunkt. Eine Adresse ohne Datensatz bekommt keinen Newsletter. Weitere Adressen kommen von Hand, durch einen Import oder von der Person selbst: über die Anmeldung auf der Website oder über die Seite «Werbung» aus einer Mail.</p>
 
 <h3>Werbung: ja, nein, nie gefragt</h3>
 <ul>
     <li><strong>ja</strong> — die Person will Werbung.</li>
-    <li><strong>nein</strong> — die Person will keine Werbung. Das ändert nur sie selbst. Eine «Mitteilung (keine Werbung)» bekommt sie weiter.</li>
+    <li><strong>nein</strong> — die Person will keine Werbung. Das ändert nur sie selbst, über die Seite «Werbung» aus einer Mail oder mit einer neuen Anmeldung auf der Website. Eine «Mitteilung (keine Werbung)» bekommt sie weiter.</li>
     <li><strong>nie gefragt</strong> — es gibt keine Antwort. Sie bekommt Mitteilungen, aber keine Werbung.</li>
     <li><strong>unzustellbar</strong> steht neben der Antwort: Die Adresse ist gesperrt, weil Mails nicht ankommen. Sie bekommt keinen Newsletter, bis sie im Reiter «Sperrliste» freigegeben wird.</li>
 </ul>
-<p><strong>Herkunft</strong> und <strong>Zeitpunkt</strong> gehören zur Antwort, beim Ja und beim Nein: wo und wann die Person geantwortet hat. Das ist der Nachweis, falls jemand fragt. «Seite «Werbung»» heisst: Die Person hat Werbung selbst eingeschaltet, über einen Link in einer Mail. «Newsletter «…»» heisst: Sie hat sich in diesem Newsletter abgemeldet oder über seinen Link Werbung ausgeschaltet. «Von Hand abgemeldet» war ein Schritt hier im Backend.</p>
+<p><strong>Herkunft</strong> und <strong>Zeitpunkt</strong> gehören zur Antwort, beim Ja und beim Nein: wo und wann die Person geantwortet hat. Das ist der Nachweis, falls jemand fragt. «Anmeldung» heisst: Die Person hat sich auf der Website angemeldet und den Link in der Bestätigungsmail angeklickt. Welche Anmeldung es war, zeigt Newsletter › Anmeldungen im Reiter «Erledigt», 12 Monate lang. «Seite «Werbung»» heisst: Die Person hat Werbung selbst eingeschaltet, über einen Link in einer Mail. «Newsletter «…»» heisst: Sie hat sich in diesem Newsletter abgemeldet oder über seinen Link Werbung ausgeschaltet. «Von Hand abgemeldet» war ein Schritt hier im Backend.</p>
 
 <h3>Reiter: Marketing-Datensätze, Sperrliste</h3>
 <ul>

@@ -331,6 +331,7 @@ GET /thanks                        ← the PRG target: a page of its own (the re
 ## see also
 
 - [`mail.md`](mail.md) — `EmailService::sendForm()` is what the handler calls; recipients, subject and routing per form key live there (config + backend override)
+- [`newsletter.md`](newsletter.md) — the public sign-up: a public form that STORES a request in `process()` instead of mailing it, and one more user of the blur check; a project's own one is in the module README («Sign-up contract v1»)
 - [`security.md`](security.md) — `FormGuard` mechanics, the CSRF contract (`#[Csrf]` vs. in-action) and why the blur endpoint needs no in-action check
 - [`geoip.md`](geoip.md) — the country lookup the geo guard asks (database, licence duties, `geoip-update` job, per-installation setup)
 - [`backend.md`](backend.md) — `FormLogController` (Service → Protokolle → Formular-Protokoll): the surface that shows the form log and edits the country blocklist

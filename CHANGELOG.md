@@ -57,56 +57,35 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel — a following fetch region can listen to a field outside itself.** `data-fetch-region-field="<region>"` on that field: its value
   goes along and a change reloads the region after the typing pause, but the field itself is not replaced. Opt-in, nothing changes
   without it (first user: «Zählzeitpunkt» of «Inventur eröffnen»).
-- **module-newsletter — public sign-up, stage 1: the data model (ADR-064).** Two new tables, `signup_request` (one row per sign-up
-  request; two requests of one address may exist side by side) and `signup_mail` (the confirmation mails counted per address), with
-  their entities in the new namespace `SignUp\`. The storage of the stages below. **Upgrade:** `vendor/bin/z77-db migrate`
-  (`Version20261218120000`, two new tables, expand-only).
-- **module-newsletter — public sign-up, stage 2: the hand-over registry, the texts, the default hand-over (ADR-064).** The library
-  behind the stages below: the registry `signUpHandOvers` (key ⇒ class implementing `SignUp\SignUpHandOver`, built in
-  `newsletter` ⇒ `Marketing\NewsletterSignUp`, the marketing record's yes), the text list `signUpTexts` (shipped empty, defaults in
-  `SignUp\SignUpTexts`), the mail veto `SignUp\MailVeto` over the suppression list. Additive in `MarketingRecords`: `operatorRefusal()`
-  (the operator's refusal sentences, now used by Marketing-Datensätze too — unchanged) and `consentByPerson()` takes a first name and a
-  Briefanrede for a new record. A yes stored as `signup:<id>` reads «Anmeldung» in the column «Herkunft». No migration.
-- **module-newsletter — public sign-up, stage 3: the request service, the token, the confirmation mail (ADR-064).** `SignUp\SignUpRequests`
-  — `request()` (the one call a sign-up form makes: stores a request, then queues the confirmation mail through the outbox unless the
-  address is undeliverable, the hand-over's cap per address is reached or a test door has no redirect; the visitor is told nothing of
-  it), `resolve()` (the request a link names), `resend()` (the operator's «Mail erneut senden», counted against the cap). The link
-  `/bestaetigung/<token>` carries a token derived per request (`SignUp\RequestTokens`); the mail `emails/signUpConfirmation` has fixed
-  text from `signUpTexts` (new keys `mail…`) and the link only — no typed value, no `List-Unsubscribe`. «Erneut senden» on Postausgang
-  of a failed confirmation mail is refused once its request is confirmed, expired or gone (`outboxRetryVetoes` ⇒ `signup`). The page
-  behind the link is stage 4, the form that calls `request()` stage 6 (below). No migration, no deploy step.
-- **module-newsletter — public sign-up, stage 4: the confirmation page (ADR-064).** The link of the confirmation mail works:
-  `/bestaetigung/<token>` shows what is being confirmed, the masked address and one button (a GET changes nothing, so a mail scanner
-  confirms nothing); the button posts to `/bestaetigung/bestaetigen/<token>`, which records the click and runs the hand-over — by default
-  the yes of the marketing record. The click is stored first: a hand-over that fails leaves «Bestätigt — wir melden uns» for the person
-  and the error on the request. Two new RESERVED routes on every installation with the module: a website page `/bestaetigung` would be
-  hidden. Every sentence is a text of `signUpTexts` (new keys `page…`, new placeholders `{datum}`, `{dauer}`). No script, no session, no
-  migration, no deploy step; nothing links to the page before the sign-up form (stage 6) or a project's own form.
-- **module-newsletter — public sign-up, stage 5: the screen Newsletter › Anmeldungen (ADR-064).** A new menu entry (ADMIN; the entry is
-  seeded on existing installations too) lists every sign-up with one of four words — «wartet», «nicht bestätigt», «Fehler» under «Offen»,
-  «erledigt» under «Erledigt» — and why somebody got no mail. The ⋮ and the window offer what the status allows: «Freigeben …» (the
-  operator confirms for the person, the origin is mandatory, never over a recorded «no»), «Mail erneut senden …», «Nochmals versuchen …»
-  and «Verwerfen …». The column and the filter «Anmeldung für» appear once an installation registers more than one kind of sign-up.
-  The dashboard counts the sign-ups with «Fehler». The confirmation page has texts of its own for somebody whose sign-up was released by
-  the operator and refused or failed (new keys `pageReleased…` of `signUpTexts`). Roles: a project opens the list to another role with a
-  `controllerRole` for `NewsletterSignUpsController`; «Freigeben …» and «Nochmals versuchen …» stay ADMIN unless it opens them one by
-  one. No migration. «Nochmals versuchen …» never lifts a «no» given after the person's click: the sign-up then ends as «Abgelehnt» (new
-  keys `withdrawnText`, `pageWithdrawnText` of `signUpTexts`); a project's own hand-over asks `MarketingRecords::refusedSince()` for it.
-- **module-newsletter — public sign-up, stage 6: the default form (ADR-064).** A sign-up page with one field (e-mail) and its thank-you page,
-  in the website's own layout (header, menu, languages, footer), with the check when the field is left. It appears only where a project
-  links it: Webseiten › Navigation, an entry with Modul `newsletter`, Group `main`, Controller `sign-up`, Action `subscribe` in a website
-  slot, plus an alias of your choice; optionally a second entry with Action `thanks` (slot «Ohne Menü») for the thank-you page's address.
-  Nothing is reserved. Under the button one line links the website's privacy page (the active entry with Action `privacy`; none → no line).
-  Every valid submit gets the same answer, whatever the address. The sentences are four new keys of `signUpTexts` (`formHeading`,
-  `formLead`, `thanksHeading`, `thanksText`); the menu words (`nav.subscribe`, `nav.thanks`) and the privacy line are UI texts. Title and
-  description of both pages are entered in Webseiten › Metadaten. Without module-frontend the pages answer 404. When a submit cannot be
-  stored (the database fails), the form shows its ordinary error and the reason is in the error log. No migration. Whoever sends the same
-  sign-up again while the first is open gets the confirmation mail again — 24 hours after the last one at the earliest, the same link,
-  valid anew (every form that calls `SignUpRequests::request()`); the list keeps one sign-up, its history names the visitor.
-- **module-newsletter — public sign-up, stage 7: retention (ADR-064).** The job `signup-retention` («Anmeldungen aufräumen») deletes
-  sign-up requests for good: not confirmed 30 days after the submit (never while the link is valid), handed over 12 months after the
-  confirmation; a failed or interrupted one is never deleted. It ships without a schedule — switch it on in Service › Jobs; every new
-  request also deletes up to 100 overdue ones. **Upgrade:** `vendor/bin/z77-db migrate` (`Version20261219100000`, one index on `signup_mail`, expand-only).
+- **module-newsletter — public sign-up with a confirmation link (ADR-064).** A visitor signs up on the website, gets a mail with a
+  link, and only the click on the page behind it counts (double opt-in). By default it gives the address's marketing record its yes,
+  with the origin «Anmeldung»; a project can use the same way for its own forms.
+  - **The form:** one field (e-mail) and a thank-you page, in the website's own layout. It appears only where a project links it:
+    Webseiten › Navigation, an entry with Modul `newsletter`, Group `main`, Controller `sign-up`, Action `subscribe`, plus an alias of
+    your choice; optionally a second entry with Action `thanks` (slot «Ohne Menü»). One line links the website's privacy page (the active
+    entry with Action `privacy`; none → no line). Title and description: Webseiten › Metadaten. Without module-frontend it answers 404.
+  - **The visitor learns nothing about an address:** every valid submit gets the same answer. No mail goes to an undeliverable address or
+    over the limit per address (one a day by default). The same sign-up again while the first is open makes no second one; its mail goes
+    again after 24 hours at the earliest, the same link, valid anew. The mail holds fixed text and the link, nothing the visitor typed.
+  - **The page** `/bestaetigung/<token>`: opening it changes nothing, so a mail scanner confirms nothing; the button confirms. The link is
+    valid for 7 days by default. No script, no session.
+  - **The screen Newsletter › Anmeldungen** (ADMIN, menu entry seeded on existing installations too): every sign-up with «wartet», «nicht
+    bestätigt», «Fehler» or «erledigt», and why somebody got no mail. Steps: «Freigeben …» (the operator confirms for the person, the
+    origin is mandatory, never over a recorded «no»), «Mail erneut senden …», «Nochmals versuchen …», «Verwerfen …». The dashboard
+    counts the ones with «Fehler». «Erneut senden» on Postausgang is refused for a confirmation mail whose sign-up is done, expired or gone.
+  - **For projects — «Sign-up contract v1»** (module README, with a complete example): the registry `signUpHandOvers` (what a confirmed
+    sign-up becomes), `SignUp\SignUpRequests::request()` (the one call a form makes), the texts `signUpTexts`. Additive in
+    `MarketingRecords`: `operatorRefusal()`, `refusedSince()`, and `consentByPerson()` takes a first name and a Briefanrede.
+  - **Upgrade:**
+    1. `vendor/bin/z77-db migrate` (`Version20261218120000` two tables, `Version20261219100000` one index; expand-only).
+    2. `/bestaetigung` and `/bestaetigung/bestaetigen` are reserved routes from now on: a website page or alias of that name is hidden.
+    3. Nothing else changes until a project links the form. Before it does: the cron runs (the mail waits in the outbox for it),
+       `canonicalBaseUrl` is set, the privacy policy names the stored data, and a lawyer has seen the wording of the mail.
+    4. The job `signup-retention` («Anmeldungen aufräumen») ships without a schedule: switch it on in Service › Jobs once a form is in
+       use. It deletes a sign-up not confirmed 30 days after the submit (never while its link is valid), a done one 12 months
+       after the confirmation, a failed one never; every new sign-up deletes up to 100 overdue ones by the same rule.
+    5. Another role for the screen: `controllerRole` for `NewsletterSignUpsController` in a project's `backendConfig` (an override
+       replaces the whole file); «Freigeben …» and «Nochmals versuchen …» stay ADMIN unless it opens them one by one.
 - **Stock management (module-article, module-order) — what an installation does on the update.** The orders now book the stock; new menu
   group Auftragswesen › Lager with Bestand, Bewegungen and Inventur. The entries below describe the parts. In this order:
   1. Back up the database, then `composer update` (it also adds the menu entries) and at once `vendor/bin/z77-db migrate`: four migrations

@@ -66,7 +66,7 @@ return [
         NewsletterSubscriberDate::class,
         NewsletterSubscriberInterest::class,
         // The public sign-up (ADR-064, newsletter-sign-up-bauplan.md stage 1): its requests and the
-        // confirmation mails counted per address. Storage only until stage 3.
+        // confirmation mails counted per address.
         SignUpRequest::class,
         SignUpMail::class,
     ],

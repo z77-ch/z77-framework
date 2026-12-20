@@ -62,6 +62,10 @@ aufräumen») deletes a public sign-up request nobody confirmed 30 days after th
 months after the confirmation — a failed or interrupted one never. It ships WITHOUT a schedule as well; every
 new request deletes up to 100 overdue ones by the same rule, so the table stays clean while it is off.
 
+**Public sign-up** (ADR-064, 2026-12-20): a visitor signs up on the website and gets a mail with a link; only the
+click on it counts (double opt-in). The module ships a form for the newsletter, and a project can use the same way for
+its own forms — see «Sign-up contract v1» below.
+
 **The marketing record decides who gets a newsletter** (ADR-063, stage 6, 2026-12-17). One record per
 e-mail address (`newsletter_subscriber`) holds the person's answer to advertising: yes, no, never asked. Every
 newsletter states one of two Arten in the select «Art» on the tab «Empfänger» — «Werbung mit Einwilligung»
@@ -133,6 +137,8 @@ copying a framework file.
 | `newsletterLinks` | name ⇒ `['path' => '/…/{token}', 'label' => …]` | `Block\MailRenderContext::linkUrl($name)` |
 | `newsletterListeners` | list of classes | `NewsletterListener::handle(NewsletterEvent)` |
 | `marketingAddresses` | key ⇒ class | `Marketing\AddressProvider` → `iterable<Marketing\MarketingAddress>`; built-in `contacts` |
+| `signUpHandOvers` | key ⇒ class | `SignUp\SignUpHandOver` / `SignUp\AbstractSignUpHandOver`; built-in `newsletter` («Sign-up contract v1») |
+| `signUpTexts` | key ⇒ text | the sentences of form, mail and confirmation page that differ from `SignUp\SignUpTexts::DEFAULTS` |
 
 The service a project calls: `Newsletters::create()` → `resolveToken()`, `find()`, `recipients()`,
 `close()`, `draft()` (a new draft from project code, copied from a template or — without `$copyOf`
@@ -196,11 +202,400 @@ from the unsubscribe POST (`#[CapabilityPost]`) — that listener **runs without
 current user, no CSRF token, no flash, no cookie (the kernel dropped them), no session service
 registered. It reads the event, nothing else.
 
+## Sign-up contract v1
+
+New 2026-12-20 ([ADR-064](https://github.com/z77-ch/z77-framework/blob/main/docs/02-decisions/adr-064-newsletter-sign-up.md)).
+All classes are in the namespace `Z77\Module\Newsletter\SignUp\`.
+
+### What happens
+
+1. A visitor submits a form. The form calls `SignUpRequests::request()`, which stores a **request** and queues a mail with a
+   link. Every valid submit gets the same answer, whatever the address — the page must not tell a stranger who is known here.
+2. The link `GET /bestaetigung/<token>` shows what is being confirmed and one button. Opening it changes nothing, so a mail
+   scanner confirms nothing.
+3. The button posts to `/bestaetigung/bestaetigen/<token>`. The click is stored, then the **hand-over** of the form runs: the
+   class that does what was signed up for. The module's own one, `newsletter`, gives the marketing record its yes.
+4. The operator sees every request in Newsletter › Anmeldungen: «wartet», «nicht bestätigt», «Fehler» or «erledigt».
+
+Both addresses are **reserved routes** of every installation with this module: a website page or alias `/bestaetigung` is hidden.
+
+### Before the first form goes live
+
+- **Migrate:** `php vendor/bin/z77-db migrate`.
+- **Run the cron** (`php <project>/cron/run.php`, every minute). The mail waits in the outbox (Service › Postausgang) until the
+  job `mail-outbox` sends it; without the cron nobody gets a link.
+- **Set the installation's address** (`canonicalBaseUrl` in `config/client/systemConfig.inc.php`). The link is built from it;
+  empty = no mail.
+- **On a test installation** (DEBUG on — the state of a fresh installation —, or another host) a mail goes only to the address
+  in `redirectAllTo` of `config/client/mail.inc.php`; without one the list says «keine · Testbetrieb».
+- **Switch on the job** `signup-retention` («Anmeldungen aufräumen») in Service › Jobs › «Zeitplan setzen», e.g.
+  `weekly@mon,03:45`. It ships without a schedule.
+- **Extend the privacy policy.** The installation now stores: the e-mail address, the fields of the form, the language, the
+  times of the submit and of the confirmation; and deletes them after the times below. Say so on the website's privacy page.
+- **Ask a lawyer.** Whether the confirmation mail must name a way to stop further ones, and whether 12 months of proof are
+  enough, is open (ADR-064, R4). The module does not answer it.
+
+### Use the module's form (newsletter, one field)
+
+Needs `z77/module-frontend` (without it the pages answer 404). Nothing appears by itself; in the backend:
+
+1. Webseiten › Navigation, «+ Eintrag»: Modul `newsletter`, Group `main`, Controller `sign-up`, Action `subscribe`, in a
+   slot of the website. The menu word is the UI text `nav.subscribe` («Newsletter»).
+2. Navigation › Nav Alias, «+ Alias»: an alias for it, e.g. `/newsletter` — free to choose, nothing is reserved.
+3. Optional: a second entry with the Action `thanks` in the slot «Ohne Menü» and an alias, e.g. `/newsletter/danke`. Without it
+   the thank-you page has the address `/newsletter/main/sign-up/thanks`.
+4. Webseiten › Metadaten: title and description of both pages.
+5. Say what the newsletter is and how often it comes — the person says yes to exactly this sentence:
+
+```php
+// override/z77/module/<a module>/src/App/Config/signUpTextsConfig.inc.php
+return ['formLead' => 'Neue Rezepte, einmal im Monat. Sie können den Newsletter jederzeit wieder abbestellen.'];
+```
+
+Under the button stands a line with a link to the privacy page: the first active navigation entry of the website with the
+Action `privacy`. No such entry, no line.
+
+All keys, with their default and the placeholders each one may hold, are `SignUpTexts::DEFAULTS` and `::PLACEHOLDERS`
+(`form…` and `thanks…` the form, `mail…` the mail, `page…` the confirmation page). Plain text, whole sentences; an unknown key,
+an empty text or a placeholder the text does not know fails with the name of the file. There is one set of texts, in one
+language, and the mail goes out in the installation's default language.
+
+### Write an own form and hand-over
+
+A hand-over is one class and one line of config. With the form around it, this is a complete module `courses`: a visitor books
+a course and may tick the newsletter; the booking exists only after the click. All files are under
+`override/z77/module/courses/`; `composer.json` gets `"Z77\\Module\\Courses\\": ["override/z77/module/courses/src/"]` under
+`autoload.psr-4`, then run `composer install` and `php vendor/bin/z77-db setup` (it writes and runs the table's migration).
+
+`src/App/Config/coursesConfig.inc.php`
+
+```php
+<?php
+namespace Z77\Module\Courses\App;
+
+use Z77\Core\Config\AuthRole;
+use Z77\Module\Courses\CourseSignUp;
+use Z77\Module\Courses\Entities\CourseBooking;
+
+return [
+    'viewArea'         => false,                  // no area of its own: the page wears the website's layout
+    'moduleRole'       => AuthRole::GUEST,
+    'groupDefaults'    => ['main' => 'booking'],
+    'cache'            => ['enabled' => false],   // a cached form would hand one visitor's CSRF token to the next
+    'doctrineEntities' => [CourseBooking::class],
+    'signUpHandOvers'  => ['course' => CourseSignUp::class],
+];
+```
+
+`src/Ui/Config/Main/bookingControllerConfig.inc.php`
+
+```php
+<?php
+return ['layoutModule' => 'frontend'];
+```
+
+`src/BookingForm.php`
+
+```php
+<?php
+namespace Z77\Module\Courses;
+
+use Z77\Shared\Forms\FormDefinition;
+
+final class BookingForm extends FormDefinition
+{
+    public const COURSES = ['bread' => 'Brot backen', 'cheese' => 'Käse machen'];
+
+    public function formKey(): string
+    {
+        return 'course-booking';
+    }
+
+    public function fields(): array
+    {
+        return [
+            'name'       => ['label' => 'Name', 'autocomplete' => 'name', 'rules' => ['required' => true, 'max' => 100]],
+            'email'      => ['label' => 'form.field.email', 'type' => self::TYPE_EMAIL, 'autocomplete' => 'email', 'rules' => ['required' => true, 'max' => 254, 'email' => true]],
+            'course'     => ['label' => 'Kurs', 'type' => self::TYPE_RADIO, 'options' => self::COURSES, 'rules' => ['required' => true]],
+            'newsletter' => ['label' => 'Ich möchte den Newsletter erhalten.', 'type' => self::TYPE_CHECKBOX],
+        ];
+    }
+}
+```
+
+`src/Ui/Controllers/Main/BookingController.php`
+
+```php
+<?php
+namespace Z77\Module\Courses\Ui\Controllers\Main;
+
+use Z77\Core\Controller\AbstractBaseController;
+use Z77\Core\DI;
+use Z77\Core\Http\Response\HtmlResponse;
+use Z77\Core\Http\Response\JsonResponse;
+use Z77\Core\Http\Response\RedirectResponse;
+use Z77\Module\Courses\BookingForm;
+use Z77\Module\Newsletter\SignUp\SignUpRequests;
+use Z77\Shared\Controller\PublicFormCheckTrait;
+use Z77\Shared\Forms\PublicFormHandler;
+
+final class BookingController extends AbstractBaseController
+{
+    use PublicFormCheckTrait;
+
+    protected function bookAction(): HtmlResponse|RedirectResponse
+    {
+        $this->layoutManager->addJs('public-form', 'Z77\\Module\\Frontend', 'footer', true);
+
+        $form = PublicFormHandler::create(new BookingForm())->withRateLimit(3, silent: true);
+        $sent = $form->process(static function ($valid): bool {
+            try {
+                SignUpRequests::create()->request('course', $valid->get('email'), DI::getRequest()->getLanguage(), [
+                    'name'       => $valid->get('name'),
+                    'course'     => $valid->get('course'),
+                    'newsletter' => $valid->isChecked('newsletter'),
+                ]);
+            } catch (\Throwable $e) {
+                error_log('BookingController: ' . $e::class . ': ' . $e->getMessage());
+
+                return false;   // not stored: the form again, with its ordinary error
+            }
+
+            return true;        // always the same answer, whatever became of the address
+        });
+        if ($sent) {
+            return $this->redirect(localizedUrl('/courses/main/booking/thanks'), 303);
+        }
+
+        return $this->html(['pageTitle' => 'Kurs buchen'] + $form->viewContext());
+    }
+
+    protected function thanksAction(): HtmlResponse
+    {
+        return $this->html(['pageTitle' => 'Fast geschafft']);
+    }
+
+    /** The check of one field when the visitor leaves it. */
+    protected function checkAction(): JsonResponse
+    {
+        return $this->blurCheck(new BookingForm());
+    }
+}
+```
+
+`src/CourseSignUp.php`
+
+```php
+<?php
+namespace Z77\Module\Courses;
+
+use Z77\Core\DI;
+use Z77\Module\Courses\Entities\CourseBooking;
+use Z77\Module\Newsletter\Marketing\MarketingRecords;
+use Z77\Module\Newsletter\SignUp\AbstractSignUpHandOver;
+use Z77\Module\Newsletter\SignUp\HandOverResult;
+use Z77\Module\Newsletter\SignUp\SignUpRequest;
+
+final class CourseSignUp extends AbstractSignUpHandOver
+{
+    public function title(): string
+    {
+        return 'Kursbuchung';
+    }
+
+    // Optional — what differs from the defaults (168 hours, one mail a day, no release, no lines):
+    public function linkHours(): int { return 48; }
+    public function mailCap(): array { return [3600 => 3, 86400 => 6]; }
+    public function allowsRelease(): bool { return true; }
+    public function summary(array $payload): array
+    {
+        return [BookingForm::COURSES[$payload['course']] ?? 'Kurs nicht mehr im Angebot', 'für ' . $payload['name']];
+    }
+
+    public function handOver(SignUpRequest $request, MarketingRecords $records): HandOverResult
+    {
+        $em      = DI::getUnifiedEntityManager();
+        $booking = $em->getRepository(CourseBooking::class)->findOneBy(['requestId' => $request->id]);
+        if ($booking === null) {   // a repeat finds what the first run created
+            if (!isset(BookingForm::COURSES[$request->payload['course']])) {   // the payload may be days old
+                return HandOverResult::refused('Dieser Kurs wird nicht mehr angeboten.');
+            }
+            $booking = new CourseBooking($request->id, $request->payload['course'], $request->payload['name'], $request->email);
+            $em->persist($booking);
+            $em->flush();
+        }
+        if ($request->payload['newsletter']) {
+            self::newsletter($request, $records);
+        }
+
+        return HandOverResult::done('Kursbuchung #' . $booking->getId());
+    }
+
+    /** The yes to the newsletter; an address that cannot take it still gets its booking. */
+    private static function newsletter(SignUpRequest $request, MarketingRecords $records): void
+    {
+        $name = $request->payload['name'];
+        if ($request->byPerson()) {
+            if (!$records->refusedSince($request->email, $request->confirmedAt)) {
+                $records->consentByPerson($request->email, $request->origin, $name, $request->language, $request->confirmedAt);
+            }
+        } elseif ($records->operatorRefusal($request->email) === null) {
+            $records->recordConsent($request->email, $name, $request->language, $request->origin, $request->confirmedAt, $request->actor, new \DateTimeImmutable());
+        }
+    }
+}
+```
+
+`src/Entities/CourseBooking.php`
+
+```php
+<?php
+namespace Z77\Module\Courses\Entities;
+
+use Doctrine\ORM\Mapping as ORM;
+use Z77\Shared\Attributes\Entity;
+
+#[Entity('doctrine')]
+#[ORM\Entity, ORM\Table(name: 'course_booking')]
+class CourseBooking
+{
+    #[ORM\Id, ORM\Column, ORM\GeneratedValue]
+    private ?int $id = null;
+
+    public function __construct(
+        #[ORM\Column(name: 'request_id', unique: true)] private int $requestId,
+        #[ORM\Column(length: 32)] private string $course,
+        #[ORM\Column(length: 100)] private string $name,
+        #[ORM\Column(length: 254)] private string $email,
+    ) {
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+}
+```
+
+`res/view/templates/Main/BookingController/bookAction.tpl.php`
+
+```php
+<section class="fe-section fe-section--form">
+    <div class="fe-container"><h1 class="fe-section__title"><?= e($pageTitle) ?></h1></div>
+</section>
+<?= $this->partial('partials/publicForm', [
+    'form' => $form, 'fields' => $fields, 'errors' => $errors, 'formError' => $formError,
+    'checkUrl' => $checkUrl, 'csrfToken' => $csrfToken,
+], 'Z77\\Module\\Frontend') ?>
+```
+
+`res/view/templates/Main/BookingController/thanksAction.tpl.php`
+
+```php
+<section class="fe-section">
+    <div class="fe-container">
+        <h1 class="fe-section__title"><?= e($pageTitle) ?></h1>
+        <p class="fe-section__lead">Sie erhalten in Kürze eine E-Mail mit einem Link. Erst mit dem Klick darauf ist der Kurs gebucht.</p>
+    </div>
+</section>
+```
+
+`res/i18n/de.json`
+
+```json
+{ "nav.book": "Kurs buchen" }
+```
+
+Then a navigation entry — Modul `courses`, Group `main`, Controller `booking`, Action `book` — and an alias, as above.
+
+In a module that exists already, the registry line can stand alone in its extension file:
+
+```php
+// override/z77/module/<a module>/src/App/Config/signUpHandOversConfig.inc.php
+return ['course' => \Z77\Module\Courses\CourseSignUp::class];
+```
+
+**The service** — `SignUpRequests::create()->request(string $handOverKey, string $email, string $language, array $payload): void`
+
+- Returns nothing, on purpose: there is nothing to tell the visitor. Never read `signup_request` to say more.
+- An unknown key throws `\InvalidArgumentException` (a programming error). A failing database throws too — catch it, as above.
+- `$payload` holds the validated values and must be JSON-encodable. It is deleted from the request once the hand-over is done.
+- The same submit again (same key, address and payload) while the first is still open makes no second request. Its mail goes again at
+  the earliest 24 hours after the last one, with the same link, valid anew. Another payload is another request with its own mail.
+- A form on a page that is cached must switch the cache off for it: the page holds the visitor's CSRF token.
+
+**The hand-over** — the interface `SignUpHandOver`; `AbstractSignUpHandOver` has every default, so `title()` and `handOver()` are enough
+
+| Method | Means | Default |
+|---|---|---|
+| `title(): string` | what is signed up for; in the mail, on the page, in the list | — |
+| `linkHours(): int` | validity of the link in hours, 1 to 168 | 168 |
+| `mailCap(): array` | seconds ⇒ the most confirmation mails to one address in that time; every window holds | `[86400 => 1]` |
+| `allowsRelease(): bool` | may the operator confirm for the person («Freigeben …»), e.g. after a phone call | `false` |
+| `summary(array $payload): array` | plain-text lines on the confirmation page, escaped; never in the mail | `[]` |
+| `handOver(SignUpRequest $request, MarketingRecords $records): HandOverResult` | does it | — |
+
+The registry key is lower-case kebab of at most 32 characters, the class has a constructor without arguments. A wrong key, a
+class without the interface, a value out of range or a key declared twice with different classes fails with the name of the file.
+A class may implement `Source\OptionalSource`: while `available()` is false it is left out.
+
+**`SignUpRequest`** (read-only): `id` · `email` (trimmed, lower-case) · `language` (of the submit) · `payload` · `confirmedBy`
+(`SignUpRequest::PERSON` | `OPERATOR`; `byPerson()`) · `origin` (`signup:<id>`, or what the operator typed when he released it) ·
+`confirmedAt` · `actor` (the operator, empty for a person).
+
+**`HandOverResult`** — `done(string $reference)`, shown on the operator's list, or `refused(string $reason)`, shown to the person
+on the page and on the list; 1 to 500 characters each. An exception means «Fehler»: the click stays stored, the page says «wir
+melden uns», and the operator can run it again («Nochmals versuchen …»).
+
+**Rules for `handOver()`**
+
+1. It may run more than once for the same request. Store `$request->id` with what you create (unique) and look it up first.
+2. It runs inside one unit of work of the framework: throw, and everything it wrote is rolled back. What cannot be rolled back —
+   a call to another service, a record of the File driver — does not belong in it.
+3. It runs without a session: no current user, no flash, no CSRF token.
+4. Check the payload again; the link may be a week old.
+5. Give the yes to advertising only through the `$records` you receive:
+   - the PERSON confirmed: `consentByPerson($email, $origin, $name, $language, $confirmedAt)`, but first ask
+     `refusedSince($email, $confirmedAt)` — a run repeated days later must not lift a «no» given since. It answers
+     `MarketingRecords::DONE`, `ALREADY` or `BLOCKED` (undeliverable);
+   - the OPERATOR released: `operatorRefusal($email)` (null = allowed, else the reason in German), then `recordConsent(…)`.
+     An operator never lifts a «no».
+6. Never put a typed value into a mail: it would go to an address nobody has confirmed.
+
+### Who may do what
+
+Newsletter › Anmeldungen is for ADMIN. The entry is in `backendConfig` of `z77/module-backend`, group `newsletter`:
+
+```php
+'NewsletterSignUpsController' => [
+    'actions' => [
+        'releaseAction' => AuthRole::ADMIN,   // «Freigeben …»: gives somebody else's yes
+        'repeatAction'  => AuthRole::ADMIN,   // «Nochmals versuchen …»: runs the hand-over again
+    ],
+],
+```
+
+`'controllerRole' => AuthRole::EDITOR` beside `actions` opens the list, «Mail erneut senden …» and «Verwerfen …» to the editor; the
+two pinned actions stay ADMIN until you change them one by one. A project does this in
+`override/z77/module/backend/src/App/Config/backendConfig.inc.php`. An override replaces the whole file, so copy the package's
+file, change the entry, and compare the copy after every update (`docs/01-handbook/customize-business-module.md` §1.2).
+
+### How long a request is kept
+
+| Request | Deleted |
+|---|---|
+| not confirmed | 30 days after the submit, never while its link is valid |
+| done or refused | 12 months after the confirmation — until then it proves the yes |
+| failed or interrupted | never by itself; the operator repeats or discards it |
+
+The job does it, and every new request deletes up to 100 overdue ones. The yes itself stands in the marketing record and stays.
+
 ## Requirements
 
 - PHP ≥ 8.4, `z77/kernel`, `z77/persistence-doctrine`, `z77/module-mailing`, `z77/module-dms`,
   `z77/module-mandator` (all ^2.0) with a database.
 - Optional: `z77/module-contact` — every active contact has a marketing record; the filters «Rolle» and «Gruppe»; the section «Marketing» in the contact dialog.
+- Optional: `z77/module-frontend` — the public sign-up form stands in the website's layout; without it the form answers 404.
 
 ## Enabling it in a project
 
@@ -211,8 +606,8 @@ registered. It reads the event, nothing else.
 ## Documentation
 
 - Topic (current state, rules, open items): `docs/topics/newsletter.md`
-- Decisions: ADR-062, ADR-063 (the marketing record); build plans: `docs/03-development/newsletter-bauplan.md`, `docs/03-development/newsletter-sources-bauplan.md`, `docs/03-development/marketing-record-bauplan.md`
-- Harnesses: `tests/module-newsletter.php`, `tests/module-newsletter-subscribers.php`
+- Decisions: ADR-062, ADR-063 (the marketing record), ADR-064 (the public sign-up); build plans: `docs/03-development/newsletter-bauplan.md`, `docs/03-development/newsletter-sources-bauplan.md`, `docs/03-development/marketing-record-bauplan.md`, `docs/03-development/newsletter-sign-up-bauplan.md`
+- Harnesses: `tests/module-newsletter.php`, `tests/module-newsletter-subscribers.php`, `tests/module-newsletter-signup.php`
 
 ## License
 

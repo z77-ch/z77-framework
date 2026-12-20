@@ -1,6 +1,6 @@
 # ADR-064 — Public sign-up: a request, a confirmation link, a hand-over registry
 
-**Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); stages 1 to 7 of the build plan are built (2026-12-18 / 19), stage 8 is not. Open: the lawyer's question (Q11/R4).
+**Status:** `[APPROVED]` — owner 2026-12-18: the twelve questions answered (see «Questions for the owner»); built, all eight stages of the build plan (2026-12-18 to 2026-12-20). Open: the lawyer's question (Q11/R4), before the first real form.
 **Addenda 2026-12-19:** how the default form wears the website's layout; an identical submit of an open request sends its
 mail again (decisions 2, 8 and 19) — see the two addenda at the end.
 Changed 2026-12-18 (owner, on the build plan's questions Q1–Q3): the default form uses the blur
@@ -9,9 +9,9 @@ project reaches it through a navigation entry with its own alias; only the confi
 reserved; who may release, resend, repeat or discard is the config's role per controller action, not
 a declaration of the hand-over. Decisions 7, 9, 12, 21, 22, 23 and the answers to Q8 and Q9 carry the
 change; the earlier wording stays readable beside it.
-Points marked **(owner)** are decided (2026-12-16 / 2026-12-17). Points marked **(proposed)** are
-this draft's proposal and wait for the owner. Points marked **(Qn)** depend on a question of the
-section «Questions for the owner». Where the draft is not sure, it asks instead of deciding.
+The marks show where a point came from: **(owner)** decided by him 2026-12-16 / -17, **(proposed)** the
+draft's proposal, **(Qn)** tied to a question of the section «Questions for the owner». All of them are
+approved since 2026-12-18 and built; where the build settled a detail, the build plan names it.
 **Date:** 2026-12-18
 **Topic:** [`newsletter.md`](../topics/newsletter.md), [`forms.md`](../topics/forms.md),
 [`security.md`](../topics/security.md) («stateless reads», «capability POST»).
