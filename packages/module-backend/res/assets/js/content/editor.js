@@ -27,6 +27,10 @@
  *   input[name="blocks"][data-ce-json]   hidden submit field (kept in sync; its first value is
  *                                    the loaded state — core.js «dirty forms» `settle()`)
  *
+ *   [aria-invalid="true"]            a refused field, list or block, marked by the server in a form
+ *                                    rendered after a refused save: the first one is scrolled to
+ *                                    and focused; `label[for="<editor id>"]` («n Fehler») does it again
+ *
  * Block field inputs carry NO `name` — the shared form collector ignores them;
  * only the hidden `blocks` field is posted, as the same JSON the server already
  * validates (ContentValidator). Single source: the visual editor.
@@ -173,6 +177,35 @@
             sync();
         }
 
+        // The first fault of a refused save, in document order — a host's own field above the blocks
+        // (the title) counts. A refusal that names no place: the form's first error message.
+        function showFault() {
+            var form  = json.form || editor;
+            var fault = form.querySelector('[aria-invalid="true"]')
+                || form.querySelector('[data-z77-field-error]:not(:empty)');
+            if (!fault) return;
+
+            // On a tab that is not shown (the newsletter window, `.be-radiotabs`): open it.
+            var panel = fault.closest('.be-radiotabs__panel');
+            var radio = panel && panel.parentNode.querySelector(':scope > .be-radiotabs__radio[data-tab="' + CSS.escape(panel.getAttribute('data-tab')) + '"]');
+            if (radio) radio.checked = true;
+
+            // The control itself; of a photo, a list or a block the first control a user works with
+            // there. A block without any (its type is unknown) takes the focus itself.
+            var controls = 'input:not([type="hidden"]):not([disabled]), select, textarea, a[href], button:not([hidden])';
+            var place    = fault.closest('[data-z77-field-wrapper]') || fault;
+            var inside   = place.querySelector('.ce-block__body') || place;
+            var control  = fault.matches(controls) ? fault : inside.querySelector(controls);
+            if (!control) {
+                place.setAttribute('tabindex', '-1');
+                control = place;
+            }
+            control.focus({ preventScroll: true });
+            // A whole block is taller than the window: its head first. A field: in the middle, with
+            // its label and its message.
+            place.scrollIntoView({ block: inside === place ? 'center' : 'start' });
+        }
+
         editor.addEventListener('click', function (e) {
             var t = e.target;
             if (t.closest('[data-ce-add]'))        { addBlock(); return; }
@@ -230,5 +263,9 @@
         // The JSON just written is the loaded state, not an edit: a form that counts its unsaved
         // changes (core.js «dirty forms», the newsletter window) takes its base again.
         if (json.form && _Z77.core && _Z77.core.dirty && _Z77.core.dirty.settle) _Z77.core.dirty.settle(json.form);
+
+        var summary = editor.id ? scope.querySelector('label[for="' + CSS.escape(editor.id) + '"]') : null;
+        if (summary) summary.addEventListener('click', showFault);
+        showFault();
     };
 }());

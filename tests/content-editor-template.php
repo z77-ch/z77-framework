@@ -30,6 +30,8 @@
  *   - the editor markup lives in the shared partial `Z77\Shared` `partials/blockEditor`
  *     (ADR-062): the content editor renders the same bytes as before the move, and a
  *     second block registry (a mail block schema) gets the same `data-ce-*` contract;
+ *   - every block field whose empty value the server refuses carries the required mark, and a
+ *     refused save stands at the field, the row or the block it names (BLOCK-FAULT-001);
  *   - field kind `date` renders `<input type="date">`, `multiselect` a group of
  *     `.be-choice` checkboxes the group's data-bf names (ADR-062 addendum 2026-12-04).
  *
@@ -251,16 +253,16 @@ $richBp = new Blueprint('faq', [
 ]);
 $identity = [
     'free, with the asset store'    => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => null], 'docs' => true,
-                                        'sha' => 'b666b361e058675cbe44c30f4d3bb6ba480faa65dd67fb53b032374cb9001b97'],
+                                        'sha' => '21e9cdf58eb7bc9db711eb3e66f1bf5edcaa8d033b2cfc17b479b8ec94cf658a'],
     'free, without the asset store' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => null], 'docs' => false,
-                                        'sha' => 'ed5c3484d1f6d6ddf2a62c2b4df48c9df719f775bdd0bdc6c908b9e28d8d9990'],
+                                        'sha' => '3e629a14b153c6a9a666aeac3da62ecf697a9f29df1f3d7d7c8e81c7542d4025'],
     'free, no blocks yet (new)'     => ['vars' => ['content' => $richContent([]), 'blueprint' => null, 'isNew' => true], 'docs' => true,
-                                        'sha' => 'c34ff934cab72af1021c343a59163a1f0a0ea88aa8802aa9336487cd1189b5df'],
+                                        'sha' => '963f60b97d62dfd5560757affef6c51e64ff302d4ff78bc5b044939b7c7d15ae'],
     'blueprint, orphans'            => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp], 'docs' => true,
-                                        'sha' => '3a0115cc61d9a9076edf96ee80cb3dbe87bd73160dc3d990afa44f2ef73278e9'],
+                                        'sha' => '4efb7a937f75bb078c0cb230250295dcd4ff3d8a66b23848ba7be91868ce9ee5'],
     'slot mode'                     => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('main'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=main', 'slotTarget' => ''], 'docs' => true,
-                                        'sha' => '741b12a22341540850b10563f1200c60163aef52a1a764351481ba51eb12edba'],
+                                        'sha' => '211d9f3710f10f6d2331eca599618aeeb421d2131039eb15e151aca3c02ba5bf'],
     'slot mode, a slot without schema' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('gone'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=gone', 'slotTarget' => 'herbst'], 'docs' => false,
                                         'sha' => '49957f48c43c81fd5bcd7e849a7fb28e5a3184f908a39619e14f9957152cf299'],
@@ -269,7 +271,7 @@ foreach ($identity as $label => $case) {
     $docs = $case['docs'] ? new StubDocuments() : null;
     $html = renderEditor($case['vars'] + ['documents' => $docs] + $richBase);
     $sha  = hash('sha256', str_replace("\r\n", "\n", $html));
-    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else
+    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
     if ($sha !== $case['sha']) {
         echo "       got {$sha} (" . strlen($html) . " bytes)\n";
     }
@@ -331,6 +333,87 @@ $fixed = (new StubRenderer())->partial('partials/blockEditor', [
 check('fixed mode from plain rows: locked, slot card, default name, no add bar',
     str_contains($fixed, 'class="ce ce--locked" data-ce-editor') && str_contains($fixed, '<span class="ce-block__slot">Kopfzeile</span><span class="ce-block__type">heading</span>')
     && str_contains($fixed, 'name="blocks" data-ce-json') && !str_contains($fixed, 'data-ce-add') && !str_contains($fixed, 'data-ce-tpl'));
+
+echo "the required mark and a refused save (BLOCK-FAULT-001, 2026-12-20)\n";
+$faultSchemas = ['all' => [
+    ['key' => 'title', 'label' => 'Titel', 'kind' => 'text', 'required' => true],
+    ['key' => 'copy', 'label' => 'Text', 'kind' => 'textarea', 'required' => true],
+    ['key' => 'href', 'label' => 'Ziel', 'kind' => 'url', 'required' => true],
+    ['key' => 'pos', 'label' => 'Lage', 'kind' => 'select', 'required' => true, 'options' => ['' => '–', 'a' => 'A']],
+    ['key' => 'tags', 'label' => 'Themen', 'kind' => 'multiselect', 'required' => true, 'options' => ['a' => 'A']],
+    ['key' => 'day', 'label' => 'Tag', 'kind' => 'date', 'required' => true],
+    ['key' => 'photo', 'label' => 'Foto', 'kind' => 'document', 'required' => true],
+    ['key' => 'words', 'label' => 'Wörter', 'kind' => 'list', 'item' => 'text', 'min' => 1],
+    ['key' => 'rows', 'label' => 'Zeilen', 'kind' => 'list', 'item' => [['key' => 'alt', 'label' => 'Alt', 'kind' => 'text', 'required' => true]]],
+    ['key' => 'on', 'label' => 'Ein', 'kind' => 'bool', 'required' => true],
+    ['key' => 'free', 'label' => 'Frei', 'kind' => 'text'],
+]];
+$editorOf  = static fn(array $vars): string => (new StubRenderer())->partial('partials/blockEditor', $vars + ['schemas' => $faultSchemas], 'Z77\\Shared');
+$oneBlock  = [['type' => 'all', 'words' => ['eins', 'zwei'], 'rows' => [['alt' => 'x'], ['alt' => '']]]];
+$marked    = static function (string $html): array {
+    preg_match_all('~<span class="ce-field__label be-form__label--required">([^<]+)</span>~', $html, $m);
+    return $m[1];
+};
+$cut       = static fn(string $html): array => explode('<div data-ce-templates hidden>', $html);
+[$shown, $template] = $cut($editorOf(['blocks' => [['type' => 'all']]]));
+$expected  = ['Titel', 'Text', 'Ziel', 'Lage', 'Themen', 'Tag', 'Foto', 'Wörter', 'Alt'];
+check('every field whose empty value the server refuses is marked — no switch, no optional field', $marked($shown) === $expected);
+check('… the same in the template «+ Block hinzufügen» clones (and in the row template inside it)', $marked($template) === $expected);
+check('no `required` attribute: the browser must not block a save over a field it cannot show', !preg_match('~<(input|select|textarea)\b[^>]*\srequired~', $shown . $template));
+check('nothing of a fault in an editor without one', !str_contains($shown . $template, 'aria-invalid') && !str_contains($shown . $template, 'data-z77-field'));
+$at = static fn(string $field, array $more = []): array => ['field' => $field, 'message' => 'Fehler ' . $field . ($more['row'] ?? '') . '.'] + $more;
+$refusedEditor = $editorOf(['id' => 'b-1', 'blocks' => ['junk', ...$oneBlock, ...$oneBlock], 'faults' => [1 => [
+    $at('title'), $at('copy'), $at('href'), $at('pos'), $at('tags'), $at('day'), $at('photo'), $at('words'), $at('words', ['row' => 1]), $at('rows', ['row' => 1, 'sub' => 'alt']),
+]]]);
+[$shown, $template] = $cut($refusedEditor);
+$cards = explode('data-ce-block data-type=', $shown);
+check('the faults stand in the block of their index (a skipped entry counts), in no other block and in no template',
+    count($cards) === 3 && substr_count($cards[1], 'data-z77-field-error') === 10 && !str_contains($cards[2] . $template, 'aria-invalid') && !str_contains($cards[2] . $template, 'data-z77-field'));
+check('at the field: state on the control, marker on the wrapper, the message inside it',
+    str_contains($cards[1], '<label class="ce-field" data-z77-field-wrapper><span class="ce-field__label be-form__label--required">Titel</span><input type="text" data-bf="title" data-bk="text" aria-invalid="true" value="" autocomplete="off"><small class="be-form__field-error" data-z77-field-error>Fehler title.</small></label>'));
+foreach (['copy' => '<textarea data-bf="copy" data-bk="textarea" aria-invalid="true"', 'pos' => '<select data-bf="pos" data-bk="select" aria-invalid="true"',
+          'day' => '<input type="date" data-bf="day" data-bk="date" aria-invalid="true"', 'tags' => 'data-bf="tags" data-bk="multiselect" aria-invalid="true"',
+          'words' => 'data-bf="words" data-bk="list" data-litem="scalar" data-min="1" aria-invalid="true" data-z77-field-wrapper'] as $field => $markup) {
+    check("… {$field}", str_contains($cards[1], $markup) && str_contains($cards[1], "Fehler {$field}."));
+}
+check('a row of a scalar list and a field of an object row: the second row, not the first',
+    str_contains($cards[1], '<input type="text" data-bv value="eins"') && str_contains($cards[1], '<input type="text" data-bv aria-invalid="true" value="zwei"') && str_contains($cards[1], 'Fehler words1.')
+    && str_contains($cards[1], 'data-bf-sub="alt" data-bk="text" value="x"') && str_contains($cards[1], 'data-bf-sub="alt" data-bk="text" aria-invalid="true" value=""') && str_contains($cards[1], 'Fehler rows1.'));
+check('the editor carries the id «n Fehler» names', str_contains($refusedEditor, '<div class="ce" id="b-1" data-ce-editor>'));
+$textOnly = $editorOf(['blocks' => [['type' => 'all'], ['type' => 'weg']], 'faults' => [0 => ['Nur ein <Text>.', ['field' => 'gibtsnicht', 'message' => 'Und dies.']], 1 => ['Unbekannt.']]]);
+check('a validator that gives only a text (or a field the block does not have): the message at the block, escaped',
+    preg_match('~data-type="all" aria-invalid="true" data-z77-field-wrapper>.*?<div class="ce-block__body"><small class="be-form__field-error" data-z77-field-error>Nur ein &lt;Text&gt;\. Und dies\.</small>~s', $textOnly) === 1
+    && preg_match('~data-type="weg"[^>]* aria-invalid="true" data-z77-field-wrapper>.*?data-z77-field-error>Unbekannt\.</small><pre~s', $textOnly) === 1);
+$photoFault = (new StubRenderer())->partial('partials/blockEditor', ['schemas' => $faultSchemas, 'blocks' => $oneBlock, 'documents' => new StubDocuments(), 'faults' => [0 => [$at('photo')]]], 'Z77\\Shared');
+check('a photo: the message goes to THE media field', substr_count(html_entity_decode($photoFault), '"error":"Fehler photo."') === 1);
+
+// The content form around it: the block's faults count in «n Fehler», which leads to the editor.
+$refusal = new class {
+    public function hasFieldError(string $n): bool { return $n === 'blocks'; }
+    public function getFieldError(string $n): string { return $n === 'blocks' ? 'Alles zusammen.' : ''; }
+    public function hasErrors(): bool { return true; }
+    public function hasStateConflict(): bool { return false; }
+    public function getErrors(): array { return []; }
+};
+$refusedForm = renderEditor(['validator' => $refusal, 'blockFaults' => [1 => [$at('title'), $at('paras')]], 'blueprint' => $bp] + $base);
+check('the content form: «2 Fehler» → the editor, the text above the blocks stays, the fault in its slot',
+    str_contains($refusedForm, '<label class="z77-form-actions__errors" for="content-blocks">2 Fehler</label>') && str_contains($refusedForm, 'id="content-blocks" data-ce-editor')
+    && str_contains($refusedForm, 'Alles zusammen.') && strpos($refusedForm, 'data-key="cta" aria-invalid="true"') > strpos($refusedForm, 'data-key="intro"'));
+$slotForm = renderEditor(['validator' => $refusal, 'blockFaults' => [1 => ['Nur Text.']], 'blueprint' => $bp, 'slot' => $bp->slot('cta'), 'slotUrl' => $slotUrl, 'slotTarget' => ''] + $base);
+check('slot mode: the one card keeps the index of its block', substr_count($slotForm, 'Nur Text.') === 1);
+$plainForm = renderEditor(['validator' => $refusal, 'blueprint' => null] + $base);
+check('a project validator that only adds a text to `blocks`: the text above the blocks, «1 Fehler», no field marked',
+    str_contains($plainForm, 'Alles zusammen.') && str_contains($plainForm, '>1 Fehler</label>') && !str_contains(explode('data-ce-editor', $plainForm)[1], 'data-z77-field-error'));
+
+// What a content save hands to the editor: block index ⇒ faults, beside the one `blocks` text.
+$introSchema = ['intro' => [['key' => 'title', 'label' => 'Titel', 'kind' => 'text', 'required' => true]]];
+$contentOf = static fn(array $blocks): \Z77\Shared\Entities\Content => new \Z77\Shared\Entities\Content(['slug' => 'faq', 'language' => 'de', 'title' => 'FAQ', 'blocks' => $blocks]);
+$refuser   = new \Z77\Shared\Validators\ContentValidator($contentOf([['type' => 'intro', 'title' => 'Gut'], ['type' => 'intro', 'title' => '']]), ['intro'], null, false, '', $introSchema);
+check('ContentValidator::blockFaults(): the second block, its field; the `blocks` text as before',
+    !$refuser->isValid() && array_keys($refuser->blockFaults()) === [1] && $refuser->blockFaults()[1][0]['field'] === 'title'
+    && $refuser->getFieldError('blocks') === 'Block #2 (intro): «Titel» darf nicht leer sein.', json_encode([$refuser->blockFaults(), $refuser->getFieldError('blocks')], JSON_UNESCAPED_UNICODE));
+$unknown = new \Z77\Shared\Validators\ContentValidator($contentOf([['type' => 'weg']]), ['intro'], null, false, '', $introSchema);
+check('a type nobody knows: a plain text at the block', !$unknown->isValid() && $unknown->blockFaults() === [0 => ['Unbekannter Block-Typ.']], json_encode($unknown->blockFaults()));
 
 echo "field kinds date and multiselect (ADR-062 addendum 2026-12-04)\n";
 $kinds = (new StubRenderer())->partial('partials/blockEditor', [

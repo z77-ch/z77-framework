@@ -130,6 +130,7 @@ const MARKERS = [
     ],
     'packages/module-backend/res/assets/js/content/editor.js' => [
         'data-ce-row-up',           // a gallery's image order: ↑ / ↓ of an object row (media picker P2b, 2026-11-11)
+        'aria-invalid="true"',      // a refused save goes to the first faulty field (BLOCK-FAULT-001, 2026-12-20)
     ],
     'packages/module-dms/res/assets/js/documents/media-field.js' => [
         'data-media-field-clear',   // «Entfernen» of the media field (media picker P1, 2026-11-11)

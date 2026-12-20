@@ -419,11 +419,36 @@ final class NewsletterDrafts
         return "Die Art «{$basis}» gibt es nicht.";
     }
 
+    /**
+     * What a save refuses in $blocks, with its place: block index ⇒ its faults, as the block editor
+     * shows them at the field (`partials/blockEditor` `faults`). The documents $newsletter already
+     * references are not checked again. The texts of {@see saveContent()} are made from it.
+     *
+     * @param list<mixed> $blocks
+     * @return array<int, list<array{field?: string, row?: int, sub?: string, message: string, text: string}>>
+     */
+    public function blockFaults(Newsletter $newsletter, array $blocks): array
+    {
+        $found     = [];
+        $validator = new BlockSchemaValidator($this->documents, BlockSchemaValidator::documentIds($newsletter->getBlocks(), $this->schemas()));
+        foreach ($blocks as $index => $block) {
+            [$type, $data] = NewsletterRenderer::split($block);
+            $faults = $this->blocks->has($type)
+                ? $validator->faults($data, $this->blocks->get($type)->schema())
+                : [['message' => 'Unbekannter Blocktyp.', 'text' => "unbekannter Blocktyp «{$type}»."]];
+            if ($faults !== []) {
+                $found[$index] = $faults;
+            }
+        }
+
+        return $found;
+    }
+
     // ── internals ────────────────────────────────────────────────────────
 
     /**
      * The content check of {@see saveContent()} and {@see createFrom()}: each block against its
-     * type's schema — the documents $newsletter already references are not checked again —, the title.
+     * type's schema ({@see blockFaults()}), the title.
      *
      * @return list<string>
      */
@@ -432,16 +457,13 @@ final class NewsletterDrafts
         if (!is_array($blocks) || !array_is_list($blocks)) {
             return ['Die Blöcke konnten nicht gelesen werden — bitte neu laden.'];
         }
-        $errors    = [];
-        $validator = new BlockSchemaValidator($this->documents, BlockSchemaValidator::documentIds($newsletter->getBlocks(), $this->schemas()));
-        foreach ($blocks as $index => $block) {
-            [$type, $data] = NewsletterRenderer::split($block);
-            if (!$this->blocks->has($type)) {
-                $errors[] = 'Block ' . ($index + 1) . ": unbekannter Blocktyp «{$type}».";
-                continue;
+        $errors = [];
+        foreach ($this->blockFaults($newsletter, $blocks) as $index => $faults) {
+            [$type] = NewsletterRenderer::split($blocks[$index]);
+            $where  = 'Block ' . ($index + 1) . ($this->blocks->has($type) ? ' (' . $this->blocks->get($type)->label() . ')' : '');
+            foreach ($faults as $fault) {
+                $errors[] = $where . ': ' . $fault['text'];
             }
-            $mailBlock = $this->blocks->get($type);
-            array_push($errors, ...$validator->errors($data, $mailBlock->schema(), 'Block ' . ($index + 1) . ' (' . $mailBlock->label() . ')'));
         }
         if (trim($title) === '') {
             $errors[] = 'Der Titel fehlt.';

@@ -20,6 +20,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   a draft with its manual exclusions and its test rows. Called inside the project's own unit of work it joins it: the project's record and
   the draft go together or not at all. A scheduled, sending, sent or closed newsletter and a template are refused (`\LogicException`); an id
   that no longer exists is no error. The module README has the example.
+- **kernel, module-backend, module-newsletter — the block editor marks required fields and shows a refusal at the field (BLOCK-FAULT-001).**
+  In the newsletter and in the web-page content editor every required block field carries the red «*». After a refused save the faulty
+  field has the red frame and its message, the window scrolls there and the cursor stands in it; «n Fehler» in the action row leads there
+  again (new in the newsletter window). The message at the top stays. Blocks and validators of a project need no change: the mark comes
+  from the field's schema (`required`, `min`); a validator that gives only a text works as before. New, optional:
+  `BlockSchemaValidator::faults()` / `isRequired()`, `ContentValidator::blockFaults()`, `faults` and `id` of `partials/blockEditor`,
+  `error` of the DMS `partials/mediaField`. A project with its own copy of the content or newsletter edit template gets the marks, but not
+  the messages at the fields, until it passes `faults`.
 - **module-newsletter — a mail block can say what it does.** A block class adds the optional interface
   `Z77\Module\Newsletter\Block\DescribesBlock` with one method, `public function description(): string` — one short sentence, plain text.
   The editor shows it under the head of the block's card and under the choice beside «+ Block hinzufügen». A project adds its text with

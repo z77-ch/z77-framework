@@ -14,6 +14,7 @@
 /** @var string $slotTarget  slot mode: the preview set a save creates the document in ('' = the document shown) */
 /** @var \Z77\Shared\Content\DocumentReferences|null $documents  the asset store behind `document` fields (ContentExtensions) */
 /** @var array<string,string> $groups  the configured groups, key → label (`backendConfig['contentGroups']`); empty/unset = no field */
+/** @var array<int, list<string|array<string, mixed>>> $blockFaults  a refused save: block index ⇒ its faults (`ContentValidator::blockFaults()`) */
 /** @var string $group  the content's group key — kept per slug, the same in every language (`ContentGroup`); '' = none */
 
 // Labels only (backend-screen.md §5, hint sweep 2026-12-08): «Aktiv», the language and the fixed
@@ -63,21 +64,23 @@ $fieldError = function (string $name) use ($validator): string {
     <?php
     // ONE fixed action row under the header (ADR-049 revision 2026-10-10) — this is the one
     // long form of the area, so «Speichern» must not wait at the end of the block list.
-    // «n Fehler» jumps to the first invalid field that has an input of its own (slug, title);
-    // a blocks error is shown in place by the alert at the top of the body.
-    $invalid = [];
-    foreach (['slug' => 'content-slug', 'title' => 'content-title', 'group' => 'content-group', 'language' => '', 'blocks' => ''] as $name => $id) {
+    // «n Fehler» jumps to the first invalid field; of the blocks that is the block editor, whose
+    // script goes to its first fault (partials/blockEditor `id`). Each refused block field counts.
+    $blockFaults = $blockFaults ?? [];
+    $invalid     = [];
+    foreach (['slug' => 'content-slug', 'title' => 'content-title', 'group' => 'content-group', 'language' => '', 'blocks' => 'content-blocks'] as $name => $id) {
         if ($validator->hasFieldError($name)) {
             $invalid[$name] = $id;
         }
     }
+    $errorCount  = count($invalid) + max(0, array_sum(array_map('count', $blockFaults)) - 1);
     $firstTarget = (string)(array_values(array_filter($invalid))[0] ?? '');
     // No «Schliessen» (ADR-049 addendum 2026-12-08): the shell popup closes with its ×, the
     // slot mode (page editor in an iframe) with the × of the page's editor layer (content-edit.js);
     // Esc in the iframe asks the parent window to close it (slot.js).
     echo $this->partial('partials/modalActions', [
         'submit' => 'Speichern',
-        'errors' => ['count' => count($invalid), 'target' => $firstTarget],
+        'errors' => ['count' => $errorCount, 'target' => $firstTarget],
     ], 'Z77\\Shared');
     ?>
     <div class="be-modal__body">
@@ -167,9 +170,9 @@ $fieldError = function (string $name) use ($validator): string {
             $editorRows = null;
             if ($blueprint !== null) {
                 $editorRows = [];
-                foreach ($blueprint->arrange($content->getBlocks(), $schemas) as $row) {
+                foreach ($blueprint->arrange($content->getBlocks(), $schemas) as $index => $row) {
                     if ($slot === null || ($row['slot']['key'] ?? null) === $slot['key']) {
-                        $editorRows[] = $row;
+                        $editorRows[$index] = $row;   // the key stays: the faults name a block by it
                     }
                 }
             }
@@ -181,6 +184,8 @@ $fieldError = function (string $name) use ($validator): string {
                 'name'      => 'blocks',
                 'actions'   => $actions,
                 'documents' => $documents ?? null,
+                'faults'    => $blockFaults,
+                'id'        => $validator->hasFieldError('blocks') ? 'content-blocks' : '',
             ], 'Z77\\Shared'); ?>
         </div>
     </div>
