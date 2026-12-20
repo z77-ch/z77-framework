@@ -41,11 +41,10 @@ return [
         ContactGroupMember::class,
     ],
 
-    // Rows the backend contact list shows at most (owner, 2026-09-21) — the
-    // search narrows, the list says «n von m angezeigt» for what is beyond.
-    // A positive int; anything else fails loudly when the list is opened
-    // ({@see ContactService::listLimit()}). The package default is the
-    // constant, so the number exists once; a project override writes its own.
+    // WITHOUT EFFECT since 2026-12-20: the lists that read it page now (the
+    // contacts, the debtor master data) — to be removed, contact.md
+    // CONTACT-LIMIT-001. Was: the rows such a list showed at most; a positive
+    // int ({@see ContactService::listLimit()}).
     // ⚠️ Today a project override of this file REPLACES it (first source
     // match) — it must carry the FULL config, not just this key. Known
     // framework-wide gap, BOOT-CONFIG-001 (docs/topics/bootstrap.md):

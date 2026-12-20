@@ -3,6 +3,8 @@ namespace Z77\Module\Debtor\Ui;
 
 use Z77\Core\Services\TemplateRenderer;
 use Z77\Module\Contact\Entities\Contact;
+use Z77\Module\Contact\Entities\ContactAddress;
+use Z77\Module\Contact\Repositories\ContactAddressRepository;
 use Z77\Module\Debtor\Entities\DebtorProfile;
 use Z77\Module\Debtor\Repositories\CustomerSearch;
 use Z77\Module\Debtor\Repositories\DebtorProfileRepository;
@@ -70,6 +72,38 @@ final class CustomerPicker
     public static function isChoosable(Contact $contact, ?DebtorProfile $profile): bool
     {
         return $contact->isActive() && ($profile === null || $profile->isActive());
+    }
+
+    /**
+     * Zip and town shown per contact of a page — here and in the debtor master data
+     * ({@see DebtorProfileListing}): debtor's address rule (the `invoice` link, else `main`, else
+     * the first), the links of the whole page in ONE query. The SORT by «Ort» takes the same
+     * address in SQL ({@see DebtorProfileRepository::searchCustomers()}) — change both together.
+     *
+     * @param list<Contact> $contacts
+     * @return array<int, string> contact id → zip and town
+     */
+    public static function cities(UnifiedEntityManager $em, array $contacts): array
+    {
+        /** @var ContactAddressRepository $links */
+        $links  = $em->getRepository(ContactAddress::class);
+        $cities = [];
+        foreach ($links->findForContacts($contacts) as $contactId => $list) {
+            $pick = null;
+            foreach (['invoice', 'main'] as $type) {
+                foreach ($list as $link) {
+                    if ($pick === null && $link->getTypeCode() === $type) {
+                        $pick = $link;
+                    }
+                }
+            }
+            $pick ??= $list[0] ?? null;
+            if ($pick !== null) {
+                $cities[(int) $contactId] = trim($pick->getAddress()->getZip() . ' ' . $pick->getAddress()->getCity());
+            }
+        }
+
+        return $cities;
     }
 
     /** One line about a customer: name and its debtor state — the field and the list say the same. */

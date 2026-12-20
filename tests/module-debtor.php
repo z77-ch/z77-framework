@@ -1376,7 +1376,7 @@ check('I9 the header slots are partials OF THE FRAGMENT (financial.md, «fragmen
     && !is_file($templateDir . '/DebtorProfileController/act.tpl.php')
     && is_file($templateDir . '/InvoiceController/act.tpl.php')
     && is_file($templateDir . '/BankImportController/act.tpl.php')
-    && is_file($templateDir . '/DebtorProfileController/search.tpl.php')
+    && is_file($templateDir . '/DebtorProfileController/toolbar.tpl.php') && !is_file($templateDir . '/DebtorProfileController/search.tpl.php')   // the filters, no search field (owner 2026-12-19)
     && is_file($templateDir . '/DebtorController/toolbar.tpl.php')
     && glob($templateDir . '/*/addButton.tpl.php') === []
     && array_reduce(array_filter(glob($templateDir . '/*/act.tpl.php'), fn($f) => !str_contains($f, '/BankImportController/') && !str_contains($f, '/InvoiceJournalController/')), fn($ok, $f) => $ok && substr_count(file_get_contents($f), 'class="be-btn be-btn--primary"') === 1
@@ -4984,6 +4984,101 @@ check('V7d the posted id is judged again: an unknown one and one switched off si
     ($vGone->messageService->flashes[0][0] ?? '') === 'error' && !str_contains((string) $vGone->redirectedTo, 'contact=')
     && str_contains($vOff->messageService->flashes[0][1] ?? '', 'bitte neu suchen') && !str_contains((string) $vOff->redirectedTo, 'contact=')
     && $vTake->messageService->flashes === [] && str_ends_with((string) $vTake->redirectedTo, 'contact=' . $vId));
+// The debtor MASTER DATA as a standard list (owner 2026-12-19) — the same search as the picker, every contact.
+$vLst     = \Z77\Module\Debtor\Ui\DebtorProfileListing::class;
+$vTermRows = fn(): array => $wireDi()->getRepository(PaymentTerms::class)->allInOrder();
+$vMaster  = function (array $get, bool $fetch = false, ?array $json = null) use ($useRequest, $renderer): array {
+    $GLOBALS['z77TestFetch'] = $fetch;
+    $GLOBALS['z77TestJson']  = $json ?? [];
+    $useRequest($get, $json);
+    $host = new class {
+        use DebtorProfileControllerTrait { listAction as public; toggleActiveAction as public; }
+        public array $context = [];
+        public object $layoutManager;
+        public object $messageService;
+        public object $help;
+        public function __construct()
+        {
+            $this->help          = new \Z77\Core\Services\HelpService();
+            $this->layoutManager = new class {
+                public array $sections = [];
+                public function addPartials(string $name, string $path, string $ns, string $section = 'main'): void { $this->sections[$section][] = $path . '/' . $name; }
+            };
+            $this->messageService = new class { public function pushFlash(string $type, string $message): void {} };
+        }
+        protected function em() { return DI::getUnifiedEntityManager(); }
+        protected function html(array $context = []): \Z77\Core\Http\Response\HtmlResponse { $this->context = $context; return new \Z77\Core\Http\Response\HtmlResponse(null, $context); }
+        protected function fetch(): \Z77\Core\Http\Response\FetchResponse { return new \Z77\Core\Http\Response\FetchResponse(); }
+        protected function fetchError(string $message): \Z77\Core\Http\Response\FetchResponse { return (new \Z77\Core\Http\Response\FetchResponse())->setStatus('error'); }
+    };
+    if ($json !== null) {
+        $answer = $host->toggleActiveAction();
+        $html   = (string) ((fn() => $this->commands)->call($answer)[0]['html'] ?? '');
+    } else {
+        $host->listAction();
+        $html = $renderer->partial('Backend/DebtorProfileController/listAction', $host->context);
+    }
+    $GLOBALS['z77TestFetch'] = false;
+
+    return [$host, $html];
+};
+$vMasterIds = function (array $query) use ($wireDi, $vLst, $vTermRows): array {
+    $terms  = $vTermRows();
+    $search = $vLst::search($vLst::definition()->read($query), $terms);
+    $repo   = $wireDi()->getRepository(DebtorProfile::class);
+    $ids    = array_map(static fn(array $row): int => (int) $row['contact']->getId(), $repo->searchCustomers($search, 0, 1000));
+
+    return $repo->countCustomers($search) === count($ids) ? $ids : ['count differs'];
+};
+$vSet = static function (array $ids): array { sort($ids); return $ids; };
+$db->executeStatement('UPDATE contact SET active = 0 WHERE id = ?', [$vId2]);   // a contact without a profile, switched off …
+$db->executeStatement('UPDATE debtor_profile SET active = 0, dunning_block = 1 WHERE contact_id = ?', [$vId]);   // … and a debtor switched off, with a dunning block
+$vEvery   = $vMasterIds([]);
+$vOn      = $vMasterIds(['active' => 'active']);
+$vOffIds  = $vMasterIds(['active' => 'inactive']);
+$vWith    = $vMasterIds(['debtor' => 'with']);
+$vWithout = $vMasterIds(['debtor' => 'without']);
+check('V7e the debtor master data at rest hides nothing: every contact, with or without a debtor, active or not, in the order the old list had; «Aktive» is exactly what the customer picker offers, «Inaktive» exactly the rest (the debtor OR the contact switched off); «nur Debitoren» and «ohne Debitor» split the list; an unknown filter value rests on «Alle»',
+    count($vEvery) === $count('contact') && $vEvery === array_map(static fn($c): int => (int) $c->getId(), $wireDi()->getRepository(\Z77\Module\Contact\Entities\Contact::class)->search('', 1000))
+    && $vSet($vOn) === $vSet($vSorted('name', 'asc')) && $vSet([...$vOn, ...$vOffIds]) === $vSet($vEvery) && in_array($vId, $vOffIds, true) && in_array($vId2, $vOffIds, true)
+    && count($vWith) === $count('debtor_profile') && $vSet([...$vWith, ...$vWithout]) === $vSet($vEvery) && in_array($vId, $vWith, true) && in_array($vId2, $vWithout, true)
+    && $vMasterIds(['active' => 'x', 'debtor' => 'x']) === $vEvery, [count($vEvery), count($vOn), count($vOffIds), count($vWith), count($vWithout)]);
+$vLabels = [];
+foreach ($vTermRows() as $row) { $vLabels[$row->getCode()] = $row->getLabel(); }
+$vTermsOf = static fn(array $ids): array => array_map(static fn(int $id): ?string => $db->fetchOne('SELECT payment_terms_code FROM debtor_profile WHERE contact_id = ?', [$id]) ?: null, $ids);
+$vRunsOf  = static fn(array $ids): array => $vRuns(array_map(static fn(?string $code): string => $code === null ? '' : ($vLabels[$code] ?? $code), $vTermsOf($ids)));
+$vTermsUp = $vRunsOf($vMasterIds(['sort' => 'terms']));
+$vTermsDown = $vRunsOf($vMasterIds(['sort' => 'terms', 'dir' => 'desc']));
+$vLabelOrder = array_values(array_filter($vTermsUp, static fn(string $l): bool => $l !== ''));
+$vExpected   = $vLabelOrder;
+natcasesort($vExpected);
+$vOneLabel = $vLabels[$vTermsOf([$vId])[0]];
+check('V7f the columns the picker does not have: «Zahlungskonditionen» searches the LABEL the cell shows (any part, no debtor for a text no label holds) and sorts by it, contacts without a debtor last either way; «Mahnsperre» sorts the blocked debtors first; the other searches narrow together with the filters',
+    $vSet($vMasterIds(['f_terms' => mb_strtoupper(mb_substr($vOneLabel, 1))])) === $vSet(array_values(array_filter($vWith, static fn(int $id): bool => str_contains(mb_strtolower($vLabels[$vTermsOf([$id])[0]] ?? ''), mb_strtolower(mb_substr($vOneLabel, 1))))))
+    && $vMasterIds(['f_terms' => 'gibt es nicht']) === [] && $vLabelOrder === array_values($vExpected) && end($vTermsUp) === '' && end($vTermsDown) === ''
+    && array_values(array_filter($vTermsDown, static fn(string $l): bool => $l !== '')) === array_reverse($vLabelOrder)
+    && array_slice($vMasterIds(['sort' => 'dunning']), 0, (int) $db->fetchOne('SELECT COUNT(*) FROM debtor_profile WHERE dunning_block = 1')) === array_values(array_filter($vEvery, static fn(int $id): bool => (int) $db->fetchOne('SELECT dunning_block FROM debtor_profile WHERE contact_id = ?', [$id]) === 1))
+    && $vMasterIds(['f_name' => 'skonto', 'f_city' => 'Luzern']) === [$vId2] && $vMasterIds(['f_name' => 'skonto', 'active' => 'active']) === []
+    && $vMasterIds(['f_number' => (string) $db->fetchOne('SELECT customer_number FROM debtor_profile WHERE contact_id = ?', [$vId])]) === [$vId], [$vTermsUp, $vTermsDown]);
+[$vPage, $vPageHtml] = $vMaster([]);
+[$vPart, $vPartHtml] = $vMaster(['f_name' => 'Neu Debitor', 'active' => 'inactive'], fetch: true);
+[$vNone, $vNoneHtml] = $vMaster(['f_name' => 'Skonto Erstkunde']);
+$vDef = $vLst::definition();
+check('V7g the screen: a standard list in its own fetch region below the account settings, 50 per page, the two filters in the toolbar, the action cell empty; a fetch of the region renders the list alone; the switch and the pencil lead a debtor\'s row, a contact without a debtor has both cells EMPTY; every searching column\'s cell opens its search; a row has as many cells as the head',
+    count($vPage->context['rows']) === min($vLst::LIMIT, count($vEvery)) && $vPage->context['paging']->total === count($vEvery)
+    && $vPage->layoutManager->sections === ['hc2' => ['Backend/DebtorProfileController/toolbar']] && $vPart->layoutManager->sections === []
+    && strpos($vPageHtml, 'Konteneinstellungen') < strpos($vPageHtml, 'data-fetch-region="debtor-profile-find-list"') && !str_contains($vPartHtml, 'Konteneinstellungen')
+    && substr_count($vPartHtml, 'data-entity="debtorContact:') === 1 && str_contains($vPartHtml, 'data-active-filter="inactive"')
+    && preg_match('#/toggle-active\?id=\d+"(?! checked)>.*?data-fetch-get="/backend/finance/debtor-profile/edit\?id=\d+"#s', $vPartHtml) === 1 && str_contains($vPartHtml, '>gesperrt</span>') && str_contains($vPartHtml, '>inaktiv</span>')
+    && substr_count($vNoneHtml, 'data-entity="debtorContact:') === 1 && !str_contains($vNoneHtml, 'data-fetch-toggle') && !str_contains($vNoneHtml, 'data-fetch-get') && substr_count($vNoneHtml, '<span class="be-list__cell"></span>') === 2
+    && str_contains($vNoneHtml, '>kein Debitor</label>') && str_contains($vNoneHtml, '>Kontakt inaktiv</span>')
+    && array_filter($vDef->searchKeys(), static fn(string $key): bool => substr_count($vPartHtml, '<label class="be-list__cell') < 5 || preg_match('#<label class="be-list__cell[^"]*" for="' . preg_quote($vDef->inputId($key), '#') . '"#', $vPartHtml) !== 1) === []
+    && array_map(static fn(string $html): int => preg_match_all('#class="be-list__cell[ "](?!--muted)#', substr($html, (int) strpos($html, 'data-entity="debtorContact:'))), [$vPartHtml, $vNoneHtml]) === [count($vDef->columns()), count($vDef->columns())]);
+[, $vRowHtml] = $vMaster(['id' => (string) $db->fetchOne('SELECT id FROM debtor_profile WHERE contact_id = ?', [$vId])], json: ['value' => true]);
+check('V7h the switch answers with the SAME row the list renders (the column choice applied in both), town included — nothing of the row is lost in place; the row stays in the list whatever its filter says',
+    $vRowHtml !== '' && str_contains($vMaster(['f_name' => 'Neu Debitor'])[1], trim($vRowHtml)) && str_contains($vRowHtml, ' checked>') && !str_contains($vRowHtml, '>inaktiv</span>'));
+$db->executeStatement('UPDATE contact SET active = 1 WHERE id = ?', [$vId2]);
+$db->executeStatement('UPDATE debtor_profile SET active = 1, dunning_block = 0 WHERE contact_id = ?', [$vId]);
 check('V8 a new contact is captured in the picker window («+ Neuer Kontakt» → new-contact; since 2026-10-19 no «+ Kontakt» in the editor, the order window\'s head) built from module-contact\'s partials and ContactForm (no contact rule in debtor); its save answers replace-html on #invoice-contact scoped to the origin + close-modal',
     !str_contains(file_get_contents($vTpl . '/form.tpl.php'), '/new-contact') && str_contains($vPickTrait, "'newContactUrl' => \$this->customerPickBase() . '/new-contact'")
     && str_contains(file_get_contents($vTpl . '/newContact.tpl.php'), "Backend/ContactController/_contactFields")

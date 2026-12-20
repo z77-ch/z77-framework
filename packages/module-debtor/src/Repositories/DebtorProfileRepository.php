@@ -2,6 +2,7 @@
 
 namespace Z77\Module\Debtor\Repositories;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Z77\Module\Contact\Entities\Contact;
 use Z77\Module\Contact\Entities\ContactKind;
@@ -80,12 +81,13 @@ class DebtorProfileRepository extends DoctrineRepository
     }
 
     /**
-     * One page of the CUSTOMER PICKER (owner 2026-10-15): the parties a NEW document may be
-     * written to — active contacts that are an ACTIVE debtor or no debtor yet (D9: the profile
-     * opens with the first booking; a contact whose profile is deactivated is no choice) — that
-     * match every criterion of $search, each with its profile or null. The search runs in the
-     * database (thousands of contacts); every value is bound, the ORDER BY comes from a fixed
-     * map. Doctrine-only (SQL + DQL).
+     * One page of the contacts that match every criterion of $search, each with its debtor profile
+     * or null — for the CUSTOMER PICKER (owner 2026-10-15) and the DEBTOR MASTER DATA (owner
+     * 2026-12-19). As {@see CustomerSearch} stands by default it answers the picker: the parties a
+     * NEW document may be written to — active contacts that are an ACTIVE debtor or no debtor yet
+     * (a contact whose profile is deactivated is no choice); the master data asks for every
+     * contact. The search runs in the database (thousands of contacts); every value is bound, the
+     * ORDER BY comes from a fixed map. Doctrine-only (SQL + DQL).
      *
      * @return list<array{contact: Contact, profile: ?DebtorProfile}>
      */
@@ -100,16 +102,20 @@ class DebtorProfileRepository extends DoctrineRepository
             'number' => "p.customer_number IS NULL, p.customer_number {$dir}, c.id",
             'city'   => "COALESCE(sa.city, '') = '', sa.city {$dir}, sa.zip {$dir}, " . $name('ASC'),
             'email'  => "c.email = '', c.email {$dir}, " . $name('ASC'),
+            // By the LABEL: the caller hands the codes in that order (the rows live in a file).
+            'terms'  => 'p.id IS NULL, ' . ($search->termsOrder === [] ? 'p.payment_terms_code' : 'FIELD(p.payment_terms_code' . str_repeat(', ?', count($search->termsOrder)) . ')') . " {$dir}, " . $name('ASC'),
+            'dunning' => "p.id IS NULL, p.dunning_block {$dir}, " . $name('ASC'),
             default  => $name($dir),
         };
+        $orderParams = $search->sort === 'terms' ? array_values($search->termsOrder) : [];
         // «Ort» sorts by the address the list SHOWS — one per contact: `invoice`, else `main`, else the
-        // first (`CustomerPickerTrait::customerCities()`).
+        // first (`Ui\CustomerPicker::cities()`).
         $address = $search->sort !== 'city' ? '' : " LEFT JOIN contact_address sl ON sl.id = (SELECT l.id FROM contact_address l WHERE l.contact_id = c.id"
             . " ORDER BY FIELD(l.type_code, 'main', 'invoice') DESC, l.id LIMIT 1) LEFT JOIN address sa ON sa.id = sl.address_id";
         $ids = array_map('intval', $this->connection()->fetchFirstColumn(
             "SELECT c.id FROM contact c LEFT JOIN debtor_profile p ON p.contact_id = c.id{$address}{$where} ORDER BY {$order} LIMIT ? OFFSET ?",
-            array_merge($params, [max(1, $limit), max(0, $offset)]),
-            array_merge($types, [ParameterType::INTEGER, ParameterType::INTEGER])
+            array_merge($params, $orderParams, [max(1, $limit), max(0, $offset)]),
+            array_merge($types, array_fill(0, count($orderParams), ParameterType::STRING), [ParameterType::INTEGER, ParameterType::INTEGER])
         ));
         if ($ids === []) {
             return [];
@@ -129,7 +135,7 @@ class DebtorProfileRepository extends DoctrineRepository
         return $rows;
     }
 
-    /** How many customers match $search — the picker's pager and badge. Doctrine-only (SQL). */
+    /** How many contacts match $search — the pager and the badge of both lists. Doctrine-only (SQL). */
     public function countCustomers(CustomerSearch $search): int
     {
         [$where, $params, $types] = $this->customerWhere($search);
@@ -138,15 +144,22 @@ class DebtorProfileRepository extends DoctrineRepository
     }
 
     /**
-     * The WHERE of {@see searchCustomers()} / {@see countCustomers()}: the choosable parties, then
-     * the criteria AND-ed, one bound value each; `LIKE … ESCAPE '!'` with the wildcards escaped
+     * The WHERE of {@see searchCustomers()} / {@see countCustomers()}: the active-state and
+     * the debtor filter, then the criteria AND-ed, one bound value each; `LIKE … ESCAPE '!'` with the wildcards escaped
      * (holds under `NO_BACKSLASH_ESCAPES`, contact.md rule).
      *
-     * @return array{0: string, 1: list<mixed>, 2: list<ParameterType>}
+     * @return array{0: string, 1: list<mixed>, 2: list<ParameterType|ArrayParameterType>}
      */
     private function customerWhere(CustomerSearch $search): array
     {
-        $where  = ['c.active = 1', '(p.id IS NULL OR p.active = 1)'];
+        $where  = match ($search->active) {
+            'active'   => ['c.active = 1', '(p.id IS NULL OR p.active = 1)'],
+            'inactive' => ['(c.active = 0 OR p.active = 0)'],
+            default    => [],
+        };
+        if ($search->debtor !== '') {
+            $where[] = $search->debtor === 'with' ? 'p.id IS NOT NULL' : 'p.id IS NULL';
+        }
         $params = [];
         $types  = [];
         $like   = static fn(string $value): string => '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -171,8 +184,15 @@ class DebtorProfileRepository extends DoctrineRepository
             $params[] = $like($search->email);
             $types[]  = ParameterType::STRING;
         }
+        if ($search->termsCodes === []) {
+            $where[] = '1 = 0';   // no payment terms carry the searched text
+        } elseif ($search->termsCodes !== null) {
+            $where[]  = 'p.payment_terms_code IN (?)';
+            $params[] = array_values($search->termsCodes);
+            $types[]  = ArrayParameterType::STRING;
+        }
 
-        return [' WHERE ' . implode(' AND ', $where), $params, $types];
+        return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $params, $types];
     }
 
     /**

@@ -83,8 +83,6 @@ PHP 8.4, `z77/kernel`, `z77/persistence-doctrine`.
    migrations ([Switch the modules on](https://github.com/z77-ch/z77-framework/blob/main/docs/01-handbook/business-suite-setup.md#2-switch-the-modules-on)).
 3. Apply the migrations (`res/migrations`, namespace `Z77\Module\Contact\Migrations`):
    `php vendor/bin/z77-db migrate`.
-4. Optional: the list size `contactListLimit` (default 200) in the project's copy of
-   `contactConfig.inc.php`.
 
 ## Backend screens
 
@@ -98,7 +96,6 @@ help sits in the toolbar of each list:
 
 ## Not built yet
 
-- Paging the contact list (it shows the first `contactListLimit` matches and says how many match).
 - Importing a later address-type seed into an existing installation (ADR-032 import for
   `AddressType`).
 - A delete of an address type — deliberately never: it is deactivated. Anonymising a contact
