@@ -256,8 +256,9 @@ check('D11 tryStore() compares the session CSRF token with the HTML before page(
 
 // An uncaught error, the path that drops the half page.
 $src = (string) file_get_contents($root . '/packages/kernel/core/src/Exception/ExceptionHandler.php');
-check('every HTML error branch sends the set', substr_count($src, 'SecurityHeaders::send()') === 4 && substr_count($src, "header('Content-Type: text/html; charset=utf-8');") === 4);
-check('E1 every printed trace is escaped (its arguments are request data)', substr_count($src, 'getTraceAsString()') === substr_count($src, 'htmlspecialchars($e->getTraceAsString())'));
+check('every HTML error answer goes out through sendHtml(), which sends the set', substr_count($src, 'SecurityHeaders::send()') === 1 && !str_contains($src, "header('Content-Type: text/html")
+    && (bool) preg_match('/function sendHtml\(.*?\{\s*self::sendErrorHeaders\(\'text\/html\'\);/s', $src));
+check('E1 every printed trace is escaped and without arguments (they are request data)', !str_contains($src, 'getTraceAsString()') && substr_count($src, 'self::detailsOf(') === 1 && str_contains($src, 'htmlspecialchars(self::detailsOf($e)'));
 
 // JSON inside a <script> block: no `<`, `>`, `&` — neither `</script>` nor `<!--` can change the parse.
 $ld = (string) file_get_contents($root . '/packages/module-frontend/res/view/templates/partials/head/structured-data.tpl.php');

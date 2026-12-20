@@ -1,6 +1,6 @@
 # routing
 
-2026-12-12
+2026-12-20
 
 ## entry
 
@@ -18,6 +18,11 @@ SOURCE=/packages/kernel/shared/src/Libraries/Cleaner/StringCleaner.php
 SOURCE=/packages/kernel/core/src/Http/Request.php
 SOURCE=/packages/kernel/core/src/Http/RequestMode.php
 SOURCE=/packages/kernel/core/src/Controller/ControllerHandler.php
+SOURCE=/packages/kernel/core/src/Exception/ErrorPage.php
+SOURCE=/packages/kernel/shared/res/view/templates/errorPage.tpl.php
+SOURCE=/packages/kernel/shared/res/assets/css/error-page.css
+SOURCE=/packages/module-frontend/src/Ui/Controllers/Main/ErrorController.php
+SOURCE=/tests/error-pages.php
 
 ## mental model
 
@@ -229,7 +234,7 @@ use Z77\Shared\Attributes\HttpMethod;
 protected function clearCacheAction(): FetchResponse { ... }
 ```
 
-Enforcement point: `Dispatcher::enforceActionConstraints()`. Error rendering: `ExceptionHandler::handle()` reads the `RequestMode` and serves HTML 404 for Page or JSON 404 for Fetch (`format='auto'` default).
+Enforcement point: `Dispatcher::enforceActionConstraints()`. Error rendering: `ExceptionHandler::handle()` reads the `RequestMode` and serves the 404 page for Page or JSON 404 for Fetch (`format='auto'` default) — see «error pages».
 
 Constraints and the guard run on the class name, before the controller is constructed — the instance is made only once nothing refused, right before `run()` (security.md DISPATCH-ORDER-001). PHP does not inherit attributes: a method redeclared in a subclass or over a trait method carries only its own. The dispatcher therefore throws a `LogicException` when a redeclaration lacks a `#[Csrf]`, `#[HttpMethod]`, `#[Fetch]`, `#[Page]` or `#[Stateless]` of the parent or trait declaration; an unchanged inherited method keeps its attributes and passes (ADR-006 amendment 2026-12-12, security.md CSRF-REDECLARE-001). A class-level `#[Stateless]` covers subclasses, like `#[UrlLanguage]`.
 
@@ -238,13 +243,66 @@ Constraints and the guard run on the class name, before the controller is constr
 | Exception | When |
 |---|---|
 | `NotFoundException` | module, controller, or action not found → 404 |
-| `FileNotFoundException` | last path segment contains `.` (static file hit) → 404, plain body |
+| `FileNotFoundException` | last path segment contains `.` (static file hit) → 404 |
 | `InvalidRouteException` | 2-char segment that is not a valid language code → 400 |
 | `LocalizedRedirectException` | alias hit spelled differently from its localized form → 301 (`enforceLocalizedForm()`) |
 
 All caught in `Bootstrap::pullUp()`: the three errors are forwarded to `ExceptionHandler::handle()`, `LocalizedRedirectException` is answered with a 301 `RedirectResponse` before dispatch.
 
 Anything thrown later and caught nowhere (an action, a template, the dispatcher) reaches `ExceptionHandler::handleUncaught()` and answers **500** — also in DEBUG, where it used to go out as 200 (since 2026-09-22, [`bootstrap.md`](bootstrap.md) BOOT-ERR-001).
+
+## error pages
+
+What a request that ends without a page answers (since 2026-12-20, ROUTE-404-PAGE-001). The status
+never changes: 404 stays 404, no redirect. `ExceptionHandler` decides status, format and headers;
+`Z77\Core\Exception\ErrorPage` answers the markup.
+
+| Who asks | Gets |
+|---|---|
+| a person, unknown address / page / entry on the website | 404 in the website's layout with the menu, in the language of the address |
+| a person, unknown address below a view area with `public => false` (the backend) | 404, the **plain page**: no menu, no module, no message; byte for byte the same signed in and signed out; always German, link to `/backend` |
+| a person, invalid route (`InvalidRouteException`) | 400, plain page |
+| a person, an error nobody caught | 500, plain page |
+| an embedded or machine-read file (`Request::isForAsset()`: by ending, unless `Sec-Fetch-Mode: navigate`) | 404, one short sentence; no layout is rendered |
+| a fetch request | JSON `{error, code, details}`; in production `error` is the same short sentence, never the exception's message |
+| a stateless route (/api) or action | the JSON envelope, unchanged |
+| HEAD | status and headers, nothing rendered |
+
+Every one of them is `no-store` and `noindex` (`X-Robots-Tag`) and carries the security headers when
+it is HTML; none enters the page cache. With `display_errors` on (DEBUG) class, message, place and a
+trace without arguments stand under the page (`<pre class="z77-error-details">`), escaped.
+
+**The website's page** is `{defaultGroup}\ErrorController::notFound()` of the default module — a normal
+page with a normal template, except that the method does not end in `Action`: no URL reaches it, so it
+can never answer 200. `ErrorPage` turns the request over to it (`ControllerHandler::enterErrorPage()`,
+`Request::enterErrorPage()`) and renders it like a `#[Stateless]` read: no session, nobody signed in,
+no admin overlay, and the requested path dropped, so no link, canonical or language switch repeats it.
+A page whose content is missing or not published, an unknown article or slug (`NotFoundException` in an
+action) end there too.
+
+**The plain page** needs nothing that may be what failed: no layout, session, database, config or
+FileFinder. The template is found by its fixed path, its texts (de, en, fr) are constants in
+`ErrorPage`, its stylesheet is a static file. It also stands in when the website's page cannot be
+rendered — logged as «ErrorPage: the 404 page could not be rendered» —, also after a fatal, with the
+status kept. When even `ErrorPage` cannot be loaded (a half-uploaded release), one sentence remains.
+
+**A project's own page:**
+
+| To change | Write |
+|---|---|
+| the words of the website's 404 | `override/z77/shared/res/i18n/<lang>.json`, keys `errorPage.notFound.label`, `.title`, `.text`, `.home` |
+| its content | `override/z77/module/frontend/res/view/templates/Main/ErrorController/notFound.tpl.php` |
+| the plain page (400, 500, backend, fallback) | `override/z77/shared/res/view/templates/errorPage.tpl.php` — copy the kernel's; the values arrive escaped (`$status`, `$language`, `$label`, `$title`, `$text`, `$linkUrl`, `$linkLabel`); call no function in it. When it fails the kernel's is taken |
+| the look of the plain page | an own stylesheet linked from that template |
+
+A project whose default module is not `module-frontend` gives it an `ErrorController` with a
+`protected function notFound(): HtmlResponse` in its default group; without one the plain page is
+shown. A layout that needs a session or a signed-in person (an account name in the header) MUST ask
+`Request::isStateless()` first, else it throws here and the visitor gets the plain page.
+
+Not covered: a missing `vendor/autoload.php` (PHP's own blank 500 — `index.php` holds no logic), and
+whether a refused page reveals that it exists: an existing backend address signed out redirects to the
+login, an unknown one answers 404 (existing behaviour, not changed).
 
 ## rules
 
@@ -259,6 +317,8 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 - When the last path segment contains `.` → MUST throw `FileNotFoundException` (static file detection; checked in `parsePathSegments()`, i.e. on the convention path only)
 - When a page needs a localized URL → MUST give it a `NavigationAlias` and localize the ALIAS path via the slug table; MUST NOT expect a technical path (`/{module}/{group}/{controller}/{action}`) to localize — since 2026-09-17 technical paths resolve as written in every language, and `/fr/frontend/main/index/situation` is a 404
 - When an alias must serve a path remainder (a detail page) → MUST set `accepts_slugs` on it, and the action MUST answer an unknown slug or a wrong slug count with `NotFoundException`; MUST NOT rely on the old unconditional prefix match (`/kontakt/foo` is a 404 now) and MUST NOT translate the remainder — it arrives raw
+- When an action finds nothing for its address → MUST throw `NotFoundException` (its message shows in DEBUG only, never to a visitor); MUST NOT build an own «not found» answer with status 200 or a redirect
+- When a layout, partial or service used by the website's layout reads the session, the signed-in person or the CSRF token → MUST ask `Request::isStateless()` first: the 404 page and every `#[Stateless]` page are rendered without them (`PageEditing::available()` is the example)
 - When building an internal URL in PHP or a template → MUST pass the canonical path through `localizedUrl()` (which asks `AliasPathResolver` whether it is an alias); MUST NOT prepend `/{lang}` by hand and MUST NOT translate single segments with `SlugTranslator` outside that resolver
 - When an action accepts only a specific HTTP method or mode → SHOULD declare it via `#[Fetch]` / `#[Page]` / `#[HttpMethod(...)]`; MUST NOT duplicate the check with `if (!isPost())` inside the action
 - When redeclaring an inherited or trait action → MUST repeat its guard attributes (`#[Csrf]`, `#[HttpMethod]`, `#[Fetch]`, `#[Page]`, `#[Stateless]`); the dispatcher fails fast with a `LogicException` otherwise (ADR-006 amendment 2026-12-12, CSRF-REDECLARE-001)
@@ -287,6 +347,8 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 
 - **ROUTE-ALIAS-002** — resolved 2026-09-17 (amendment to ADR-014 + ADR-015, build plan `docs/03-development/plan-alias-first-routing.md`). Inbound routing is **alias-first**: the blanket translation step (`Request::translateSlugsToCanonical()`) is gone, `Routing/AliasPathResolver` translates only to ask "is this an alias?", and a MISS resolves static navigation → convention on the segments as requested. Two defects were behind it: (1) a localized VALUE equal to a technical identifier — with `kontakt → contact` the fr endpoints `/fr/frontend/main/contact/get-form` and `/fr/frontend/main/contact/danke` were rewritten to `…/kontakt/…` and 404'd; (2) an alias matched as a prefix ALWAYS, so one page served unlimited URLs (`/kontakt/foo`) whose page-cache identity had no slug dimension. New: `NavigationAlias.accepts_slugs` (exact match by default), `enforceLocalizedForm()` (301 on the alias part only, `rawurlencode`d, query carried over) replacing `enforceLocalizedSlug()`, slug requests bypass the page cache, and the navigation/alias/router/resolver services moved into `Bootstrap::pullUpServices()` so `localizedUrl()` also works in a job or a mail. Deliberate behaviour changes: `/fr/frontend/main/index/lage` 200 without a 301 (was 301 → `…/situation`), `/fr/frontend/main/index/situation` 404 (was 200), `/kontakt/foo` 404 (was the contact page), a remainder is no longer translated. Verified: `php tests/routing-alias-first.php` (59 checks) + an end-to-end run of the request matrix against a real installation.
 
+- **ROUTE-404-PAGE-001** — resolved 2026-12-20 (reported 2026-12-09 by the studio-vonaarburg.ch migration). An unknown address answered a bare «404 — Module not Found: <segment>», an uncaught error a bare «500»: no frame, no menu, an internal message in English, and no way for a project to give it a page. Now «error pages» above: the website's 404 in its own layout through `ErrorController::notFound()`, one plain page for everything else, both replaceable under `override/`; no config key. A project's own 404 handling (an action with the status set by itself, an own `ExceptionHandler`) keeps working: the names and signatures of `ExceptionHandler` are unchanged, and a project `Main/ErrorController` without `notFound()` only means the plain page. Found on the way: `PageEditing::available()` asked for `AuthService` on a stateless request, so a `#[Stateless]` page that prints stored page content (the website's footer) died — it answers «no» there now. Verified: `php tests/error-pages.php` (83 checks over PHP's built-in server).
+
 - **ROUTE-GROUP-001** — resolved 2026-11-16 (found in the z77.ch error log, 8× since 2026-11-12). A module without a `defaultGroup` — `contact`, whose screens are mounted under `/backend/contact/…` and which deliberately has no URL of its own — answered a public `GET /contact`, `/contact/` or `/contact/contact` with **500**: `Request::setModule()` accepted the module and then called `ModuleManager::getDefaultGroup()`, which throws a `RuntimeException`. `setModule()` now accepts a module only when it has a `defaultGroup`; otherwise it throws `NotFoundException` → 404, the same as an unknown module. Verified by the z77.ch smoke after the release (`/contact`, `/contact/contact` → 404); `tests/routing-alias-first.php` unchanged green.
 
 - **ROUTE-CONV-001** — open, existing behaviour (not introduced by ROUTE-ALIAS-002). Don't assume a convention URL is rejected when it carries more than 4 segments: `parsePathSegments()` branches at `count >= 4`, assigns segments 0–3 positionally and **silently ignores the surplus**, so `/frontend/main/index/home/whatever/else` answers 200 with the same page as `/frontend/main/index/home` — unlimited URLs for one cacheable page, and the page-cache identity is the same 4-tuple for all of them. Reserved routes and slug-accepting aliases hand a remainder to the action on purpose; the convention path has no such contract and should 404 instead. Not changed with the alias-first rework (deliberately out of scope).
@@ -296,5 +358,5 @@ Anything thrown later and caught nowhere (an action, a template, the dispatcher)
 ## pending
 
 - **ROUTE-DYN-001** — dynamic friendly detail routes (`/schweiz/stadt/basel` → one action that resolves the entity). Core shipped via ADR-015 (NavigationAlias + content slugs, `matchAlias` with opt-in `accepts_slugs`, `getSlugs`, `urlFor`; navigation.md NAV-ALIAS-001, NAV-RESOLVER-001). Deferred until the first real detail-page controller exists (decision 2026-06-09), then built on the decided designs of ADR-015 §D2–D4: PageCache key `(language, localized URL path)` (D2); entity-slug translation from an indexed store fed by entities — the action's lookup, not a URL rewrite (D3, amended 2026-09-17); metadata from the entity via an override hook (D4). See [`navigation.md`](navigation.md), [`translation.md`](translation.md), [`metadata.md`](metadata.md).
-- **ROUTE-404-PAGE-001 — a 404 has no page frame; no `errorPages` hook for a project 404 page in the site layout** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: `ExceptionHandler` answers an unknown page with its own bare response, there is no config key through which a project names a 404 page. Undecided — owner's call. *Two details reported by studio-vonaarburg.ch 2026-12-09 (earlier, beside its FW list), checked in code: (1) an unrouted URL answers with the bare message «Module not Found: <segment>» (`Request` throws `NotFoundException` with that text) — the visitor sees a developer message, not a framed 404; (2) `HtmlResponse` has no status setter (it knows only `304`), so a project action cannot render its own 404 page in the site layout with status 404 either. Workaround in the project: its own 404 handling.*
+- **Owed test runs of ROUTE-404-PAGE-001** (2026-12-20, owner decides): `uncaught-error-status`, `security-headers`, `layout-module` (their expectations were adapted, not run), `api-stateless-guard`, `stateless-action`, `page-cache`, `routing-alias-first`, `backend-access`, `state-changing-get`, `content-page-editor`, `translation-catalog`, `installer-asset-publish`.
 - **ROUTE-REDIRECT-001 — no redirect layer: no old-URL 301 map, no host canonicalisation** (reported 2026-12-09 by the studio-vonaarburg.ch migration (the project works around it meanwhile; not urgent)). Checked in code: the only 301 is `Request::enforceLocalizedForm()` (the localized alias form); there is no redirect map and no host (www / apex, https) canonicalisation. A migrated project needs both for its old URLs and generates an `.htaccess` block instead. Undecided — owner's call.

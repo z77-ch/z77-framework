@@ -89,6 +89,10 @@ Every partial and action template receives these automatically — no manual pas
 Action-specific variables are merged on top via `return $this->html(['key' => $value])`.
 The list is `AbstractBaseController::html()`'s; read it there when in doubt.
 
+The 404 page and every `#[Stateless]` page are rendered without a session and without a signed-in
+person: a layout partial that reads either asks `DI::getRequest()->isStateless()` first. How a project
+replaces the 404 and 500 pages: [`routing.md`](../topics/routing.md) «error pages».
+
 ---
 
 ## NavigationService API

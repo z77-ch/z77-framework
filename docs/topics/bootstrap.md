@@ -1,6 +1,6 @@
 # bootstrap
 
-2026-12-15
+2026-12-20
 
 ## entry
 
@@ -220,9 +220,9 @@ first step (web SAPIs only — a CLI binary keeps PHP's own report and exit code
 
 | Handler | Does |
 |---|---|
-| `ExceptionHandler::handleUncaught()` (exception handler) | `markFailed()` → 500; logs; stateless route → JSON envelope (`handle()`); `display_errors` off → drops the half-rendered output, generic `500` body without internals; on → message + trace |
-| `ExceptionHandler::handleShutdown()` (shutdown function) | a real fatal (E_ERROR, parse/compile) → `markFailed()`, best effort; `display_errors` off and headers still open → drops the half-rendered output, same generic `500` body as the exception path |
-| DEBUG `setOwnExceptionHandler()` (replaces the exception handler after routing) | `markFailed()` first, then its box — except on a stateless route (/api), where it delegates to `handleUncaught()`: the JSON envelope does not change with DEBUG |
+| `ExceptionHandler::handleUncaught()` (exception handler) | `markFailed()` → 500; logs; stateless route → JSON envelope (`handle()`); the plain 500 page ([`routing.md`](routing.md) «error pages»), which needs no service: `display_errors` off → drops the half-rendered output, no internals (nothing is added when part of the answer is already out); on → message + trace without arguments under the page |
+| `ExceptionHandler::handleShutdown()` (shutdown function) | a real fatal (E_ERROR, parse/compile) → `markFailed()`, best effort; `display_errors` off and headers still open → drops the half-rendered output, the same plain page as the exception path; a fatal while a 404 page is rendered keeps status 404 |
+| DEBUG `setOwnExceptionHandler()` (replaces the exception handler after routing) | exceptions: `handleUncaught()` in every mode, so the page, the JSON or the envelope is the same as in production plus the details; warnings, notices and fatals keep their box (page requests only) |
 
 `TemplateRenderer` remembers `ob_get_level()` before its `ob_start()` and, when a template
 throws, closes every buffer down to that level — its own and any the template opened — so

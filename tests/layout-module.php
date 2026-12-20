@@ -336,7 +336,7 @@ check('C3 … the website\'s assets stay', $css($own) === $css($website[2]), $cs
 
 // ── D ───────────────────────────────────────────────────────────────────────
 echo "D. The layout module is not installed\n";
-$clean = static fn(array $r): bool => $r[0] === 404 && str_contains($r[2], '<h1>404</h1>') && str_contains($r[2], 'Layout module not found') && !str_contains($r[2], '<section');
+$clean = static fn(array $r): bool => $r[0] === 404 && str_contains($r[2], 'Diese Seite gibt es nicht</h1>') && !str_contains($r[2], 'Layout module') && !str_contains($r[2], 'class="probe');
 $r     = $b->go('/probe/main/orphan/show');
 check('D1 page mode: 404, no half page', $clean($r), [$r[0], substr($r[2], 0, 300)]);
 $r = $b->fetchGet('/probe/main/orphan/show');
