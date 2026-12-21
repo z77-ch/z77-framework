@@ -166,6 +166,11 @@ check('the run\'s summary flash goes out once: done() is reached from finish() A
     str_contains($js, '|| this.announced) return;') && str_contains($js, 'this.announced = true;') && substr_count($js, 'this.announced = false;') === 2);
 check('a refusal shows the short state at the name and its reason in the wrapping message line — a long reason in the one-line status was cut off (hand check 2026-12-12)',
     str_contains($js, "state === 'error' ? _tr('js.upload.notSaved'") && str_contains($scss, 'overflow-wrap: anywhere'));
+check('a long success sentence wraps below the name: the row is a wrapping flex, the outcome may break, the icon keeps its circle (UPLOAD-ROW-001)',
+    preg_match('/\.z77-upload-row \{\s*display: flex;\s*flex-wrap: wrap;/', $scss) === 1
+    && preg_match('/\.z77-upload-row__status \{[^}]*max-width: 100%;[^}]*overflow-wrap: anywhere;/', $scss) === 1
+    && preg_match('/\.z77-upload-row__status \{[^}]*nowrap/', $scss) === 0
+    && preg_match('/\.z77-upload-row__icon \{[^}]*flex: none;/', $scss) === 1);
 
 echo "\nthe backend host binding\n";
 $host = (string) file_get_contents(__DIR__ . '/../packages/module-backend/res/scss/components/_upload-host.scss');

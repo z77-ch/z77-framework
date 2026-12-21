@@ -269,6 +269,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel (upload window):** a long success message (a ZIP of bank statements) ran out of the window and squeezed the file name and the ✓;
+  it now stands below the name and wraps (UPLOAD-ROW-001).
 - **module-newsletter — «Löschen …» no longer overruns a send of another window.** The deletion was judged on the newsletter as it was when
   the question was answered, without a lock, in separate steps: a send or a schedule started at the same moment could lose its newsletter and keep its
   recipients. It is now one unit of work, judged under the row's lock: one of the two wins, the other is refused.
