@@ -1731,11 +1731,16 @@ final class InvoicingService
             if ($type === LineType::Rounding) {
                 throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: die Rundungszeile wird vom System gesetzt.");
             }
+            // A group head (owner 2026-12-22) is always a top-level line; beneath it one level of priced and
+            // text lines — never a package (a priced line WITH lines beneath it): the one-level rule below.
+            if ($parent !== null && $type === LineType::Group) {
+                throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: eine Gruppe steht nie unter einer anderen Position.");
+            }
             if ($parent !== null && $draft->children !== []) {
                 throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: eine Unterposition trägt keine weiteren Unterpositionen (eine Ebene).");
             }
-            if ($draft->children !== [] && !$type->isPriced()) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: nur eine Position mit Preis trägt Unterpositionen.");
+            if ($draft->children !== [] && !$type->takesChildren()) {
+                throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: nur eine Position mit Preis oder eine Gruppe trägt Unterpositionen.");
             }
             if ($draft->discountPercent < 0 || $draft->discountPercent > 10000) {
                 throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: der Rabatt liegt zwischen 0 und 100 %.");
@@ -1791,11 +1796,13 @@ final class InvoicingService
                 $unit      = $draft->unit !== null && trim($draft->unit) !== '' ? trim($draft->unit) : null;
                 $unitPrice = $draft->unitPrice;
             } else {
+                // A text line and a group head: text only, the amount 0.00 (a group's sum is computed at render).
+                $what = $type === LineType::Group ? 'eine Gruppe' : 'eine Textposition';
                 if ($draft->unitPrice !== null || $draft->quantity !== null || $draft->taxCode !== null || $draft->revenueAccount !== null || $draft->discountPercent !== 0) {
-                    throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: eine Textposition trägt weder Menge, Preis, Rabatt, MWST-Code noch Konto.");
+                    throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: {$what} trägt weder Menge, Preis, Rabatt, MWST-Code noch Konto.");
                 }
                 if ($text === '') {
-                    throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: eine Textposition ohne Text.");
+                    throw new InvoiceRefusedException(InvoiceRefusedException::LINE, "Position {$position}: {$what} ohne " . ($type === LineType::Group ? 'Titel.' : 'Text.'));
                 }
                 $taxCode = null; $account = null; $quantity = null; $amount = Money::zero($currency); $unit = null; $unitPrice = null;
             }

@@ -18,8 +18,8 @@ use Z77\Shared\Money\Money;
  * {@see InvoiceDraft}. Plain PHP arrays in and out, no JavaScript (Rule 7):
  * the rows are read in POSTED order (the order the user arranged them — the
  * mask uses core.js «rows» like the order window: ⋮⋮ drags, ⇥ indents, × removes,
- * «+ Zeile» adds); without the script «+ Zeile» and × are submits the server
- * answers with the changed rows ({@see applyOp()}).
+ * «+ Zeile» and «+ Gruppe» add); without the script «+ Zeile», «+ Gruppe» and × are submits
+ * the server answers with the changed rows ({@see applyOp()}).
  *
  * Three modes, one form:
  *
@@ -37,9 +37,11 @@ use Z77\Shared\Money\Money;
  *     invoice (the rounding line excepted) to be cut down to what is
  *     credited; no payment target (a credit note has no payment part).
  *
- * A line row: type (Leistung | Pauschale | Text), `child` (the ⇥ indent: the row is printed
+ * A line row: type (Leistung | Pauschale | Text | Gruppe — a group head, owner 2026-12-22: a
+ * title, no amount; the indented rows below it are its lines and its «Total» row is shown
+ * after them), `child` (the ⇥ indent: the row is printed
  * beneath the nearest preceding top-level row — ONE level, the service
- * refuses more), the line `code` (the eyebrow above the text, at most
+ * refuses more; a group head is never indented), the line `code` (the eyebrow above the text, at most
  * InvoiceLine::CODE_LENGTH characters), text, quantity + unit (Leistung), price, discount in percent
  * (two decimals → stored in hundredths), tax code (the shared picker of
  * module-vat) and revenue account (the shared account datalist). A row with
@@ -61,8 +63,8 @@ final class InvoiceForm
     public const ROWS_NEW  = 5;
     public const MORE_ROWS = 3;
 
-    /** Row type → German label; the rounding line is the system's and never offered. */
-    public const TYPES = ['service' => 'Leistung', 'lump-sum' => 'Pauschale', 'text' => 'Text'];
+    /** Row type → German label; the rounding line is the system's and never offered. `group` = a group head (owner 2026-12-22). */
+    public const TYPES = ['service' => 'Leistung', 'lump-sum' => 'Pauschale', 'text' => 'Text', 'group' => 'Gruppe'];
 
     private const EMPTY_ROW = ['type' => 'service', 'child' => '', 'text' => '', 'quantity' => '', 'unit' => '', 'price' => '', 'discount' => '', 'tax_code' => '', 'account' => '', 'code' => ''];
 
@@ -226,13 +228,19 @@ final class InvoiceForm
 
     /**
      * A row operation of the no-script path (Rule 7): `more` adds MORE_ROWS empty rows («+ Zeile»),
-     * `remove:{i}` drops row i (×). True = applied — the screen answers with the form, nothing is
-     * saved. With the script core.js «rows» does both in place and the op is never posted.
+     * `add-group` one empty group head («+ Gruppe», owner 2026-12-22), `remove:{i}` drops row i (×).
+     * True = applied — the screen answers with the form, nothing is saved. With the script core.js
+     * «rows» does these in place and the op is never posted.
      */
     public function applyOp(string $op): bool
     {
         if ($op === 'more') {
             $this->addRows(self::MORE_ROWS);
+
+            return true;
+        }
+        if ($op === 'add-group') {
+            $this->rows[] = ['type' => LineType::Group->value] + self::EMPTY_ROW;
 
             return true;
         }
@@ -420,6 +428,11 @@ final class InvoiceForm
             }
             $draft = $this->lineDraft($i, $row);
             if ($row['child'] !== '') {
+                if ($row['type'] === LineType::Group->value) {
+                    // A group head is always a top-level row (owner 2026-12-22); the service refuses it too.
+                    $this->rowErrors[$i]['child'] = 'Eine Gruppe wird nicht eingerückt.';
+                    continue;
+                }
                 if ($top === []) {
                     $this->rowErrors[$i]['child'] = 'Eine Unterposition braucht eine Position darüber.';
                     continue;
@@ -445,17 +458,21 @@ final class InvoiceForm
         if (mb_strlen($row['code']) > InvoiceLine::CODE_LENGTH) {
             $this->rowErrors[$i]['code'] = 'Code: höchstens ' . InvoiceLine::CODE_LENGTH . ' Zeichen.';
         }
-        if ($type === 'text') {
+        if ($type === 'text' || $type === 'group') {
+            $group = $type === 'group';
             if ($row['text'] === '') {
-                $this->rowErrors[$i]['text'] = 'Text fehlt.';
+                $this->rowErrors[$i]['text'] = $group ? 'Titel der Gruppe fehlt.' : 'Text fehlt.';
             }
             foreach (['quantity', 'price', 'discount', 'tax_code', 'account'] as $field) {
                 if ($row[$field] !== '') {
-                    $this->rowErrors[$i][$field] = 'Eine Textposition hat keine Menge, keinen Preis, Rabatt, MWST-Code oder Konto.';
+                    $this->rowErrors[$i][$field] = ($group ? 'Eine Gruppe' : 'Eine Textposition') . ' hat keine Menge, keinen Preis, Rabatt, MWST-Code oder Konto.';
                 }
             }
+            if (isset($this->rowErrors[$i])) {
+                return null;
+            }
 
-            return isset($this->rowErrors[$i]) ? null : LineDraft::text($row['text'], code: $row['code']);
+            return $group ? LineDraft::group($row['text'], code: $row['code']) : LineDraft::text($row['text'], code: $row['code']);
         }
 
         $price = self::parseAmount($row['price'], $this->currency);

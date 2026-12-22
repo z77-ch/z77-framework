@@ -12,7 +12,8 @@ use Doctrine\DBAL\Types\Types,
 /**
  * One line of an {@see Invoice} (plan §6.2, §13 requirement 2 — A-Pos):
  * typed ({@see LineType}), optionally BENEATH another line (`parentLine`,
- * one level — how a package prints with its contents at 0.00), with an
+ * one level — how a package prints with its contents at 0.00, or the lines
+ * of a group head, owner 2026-12-22), with an
  * editable text snapshot, a fractional quantity (negative allowed: a
  * deduction), unit, unit price, a discount in hundredths of a percent, the
  * computed line amount, the tax code with the rate AND label that applied
@@ -130,7 +131,8 @@ class InvoiceLine
      * per type are guarded here once more; the service refuses them with a
      * message for the caller first.
      *
-     * @throws \LogicException a priced line without tax code or account, a text line with an amount, a nested child
+     * @throws \LogicException a priced line without tax code or account, a text line or group head with an amount,
+     *                         a nested child, a child under a text line, a group head beneath another line
      */
     public function __construct(
         Invoice $invoice,
@@ -154,8 +156,8 @@ class InvoiceLine
         if ($position < 1) {
             throw new \LogicException('A line position starts at 1');
         }
-        if ($parentLine !== null && ($parentLine->getInvoice() !== $invoice || $parentLine->getParentLine() !== null || !$parentLine->type()->isPriced())) {
-            throw new \LogicException('A child line sits beneath a PRICED top-level line of the same document — one level only');
+        if ($parentLine !== null && ($parentLine->getInvoice() !== $invoice || $parentLine->getParentLine() !== null || !$parentLine->type()->takesChildren())) {
+            throw new \LogicException('A child line sits beneath a PRICED or GROUP top-level line of the same document — one level only');
         }
         if ($quantity !== null && !preg_match(self::QUANTITY_PATTERN, $quantity)) {
             throw new \LogicException("Quantity must be a decimal string with at most three decimals, got '{$quantity}'");
@@ -177,8 +179,11 @@ class InvoiceLine
             if ($withTax || $quantity !== null || $unitPrice !== null || $discountPercent !== 0) {
                 throw new \LogicException("A {$type->value} line carries no quantity, price, discount or tax code");
             }
-            if ($type === LineType::Text && (!$amount->isZero() || $revenueAccount !== null)) {
-                throw new \LogicException('A text line has no amount and no account');
+            if (($type === LineType::Text || $type === LineType::Group) && (!$amount->isZero() || $revenueAccount !== null)) {
+                throw new \LogicException("A {$type->value} line has no amount and no account");
+            }
+            if ($type === LineType::Group && $parentLine !== null) {
+                throw new \LogicException('A group head sits at the top level — never beneath another line');
             }
             if ($type === LineType::Rounding && ($revenueAccount === null || $parentLine !== null)) {
                 throw new \LogicException('The rounding line names the rounding account and sits at the top level');
@@ -232,9 +237,9 @@ class InvoiceLine
         return LineType::from($this->type);
     }
 
-    /** Whether this line reaches the ledger: a priced or rounding line with an amount other than 0.00. */
+    /** Whether this line reaches the ledger: a priced or rounding line with an amount other than 0.00 (a text line or a group head never). */
     public function posts(): bool
     {
-        return $this->type !== LineType::Text->value && !$this->amount->isZero();
+        return ($this->type()->isPriced() || $this->type() === LineType::Rounding) && !$this->amount->isZero();
     }
 }

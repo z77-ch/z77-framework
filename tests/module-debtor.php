@@ -1598,6 +1598,85 @@ check('J15 gross price mode: the line prints 108.10, the summary holds base 100.
     $inv5->getLines()[0]->getAmount()->toDecimal() === '108.10' && $inv5->getNetTotal()->toDecimal() === '100.00' && $inv5->getTaxTotal()->toDecimal() === '8.10'
     && $inv5->getGrossTotal()->toDecimal() === '108.10' && $inv5->getPriceMode() === 'gross' && $inv5->getTaxes()[0]->getBase()->toDecimal() === '100.00');
 
+echo "J. … the group head (owner 2026-12-22, ADR-043 addendum 2026-12-22): a title, the lines beneath it, its sum at render, nothing stored\n";
+// Previews only (InvoicingService::preview() writes nothing): the document counts of J30 and later stay as they were.
+$svcG   = $service($wireDi());
+$gLines = static fn(): array => [
+    LineDraft::group("Montage\nim Erdgeschoss", code: 'G-1')->beneath(
+        LineDraft::service('Monteur', '2.000', 'h', chf('50.00'), 'UN', '3200', discountPercent: 1000),
+        LineDraft::text('inkl. Kleinmaterial'),
+        LineDraft::lumpSum('Anfahrt', chf('25.50'), 'UN', '3200'),
+    ),
+    LineDraft::group('Hinweise'),
+    LineDraft::service('Beratung', '1.000', 'h', chf('10.00'), 'UN', '3200'),
+];
+$gNet   = $svcG->preview(InvoiceDraft::invoice($mid, day('2026-03-14'), day('2026-03-14'), 'CHF', $gLines()));
+$gGross = $svcG->preview(InvoiceDraft::invoice($mid, day('2026-03-14'), day('2026-03-14'), 'CHF', $gLines(), priceMode: PriceMode::Gross));
+$gFlat  = $svcG->preview(InvoiceDraft::invoice($mid, day('2026-03-14'), day('2026-03-14'), 'CHF', [
+    LineDraft::service('Monteur', '2.000', 'h', chf('50.00'), 'UN', '3200', discountPercent: 1000),
+    LineDraft::text('inkl. Kleinmaterial'),
+    LineDraft::lumpSum('Anfahrt', chf('25.50'), 'UN', '3200'),
+    LineDraft::service('Beratung', '1.000', 'h', chf('10.00'), 'UN', '3200'),
+]));
+$gL     = array_values(array_filter($gNet->getLines(), fn($l) => $l->type() !== LineType::Rounding));
+$gSums  = static fn(Invoice $d): array => array_map(static fn(array $t) => [$t['label'], $t['amount']->toDecimal()], \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($d->getLines()));
+check('JG1 LineType::Group (`group`, VARCHAR(12) — no migration): a top-level head with its title and code, amount 0.00, no quantity, price, tax or account, never posted; its priced and text lines BENEATH it; an empty group stands alone; a text line still takes no children (takesChildren())',
+    array_map(fn($l) => $l->type()->value, $gL) === ['group', 'service', 'text', 'lump-sum', 'group', 'service']
+    && $gL[0]->getParentLine() === null && $gL[1]->getParentLine() === $gL[0] && $gL[2]->getParentLine() === $gL[0] && $gL[3]->getParentLine() === $gL[0]
+    && $gL[4]->getParentLine() === null && $gL[5]->getParentLine() === null
+    && $gL[0]->getText() === "Montage\nim Erdgeschoss" && $gL[0]->getCode() === 'G-1' && $gL[0]->getAmount()->isZero() && $gL[0]->getQuantity() === null && $gL[0]->getUnitPrice() === null
+    && $gL[0]->getTaxCode() === null && $gL[0]->getRevenueAccount() === null && !$gL[0]->posts() && !$gL[4]->posts()
+    && LineType::Group->takesChildren() && LineType::Service->takesChildren() && LineType::LumpSum->takesChildren() && !LineType::Text->takesChildren() && !LineType::Group->isPriced());
+check('JG2 the group\'s SUM at render (LineGroups::ofLines): the stored amounts of its lines after the line discount (2 × 50.00 − 10 % = 90.00, + 25.50; the text line 0.00) = 115.50, keyed by the position of its LAST line, labelled «Total» + the FIRST line of the title; the empty group has none',
+    $gSums($gNet) === [4 => ['Total Montage', '115.50']] && \Z77\Module\Debtor\Invoicing\LineGroups::totalLabel("  Küche \nDetails") === 'Total Küche'
+    && \Z77\Module\Debtor\Invoicing\LineGroups::totalLabel('') === 'Total');
+check('JG3 … the document\'s totals, VAT and rounding are untouched: the same as the same lines without the groups (net 125.50); in GROSS mode the sum is the lines\' gross amounts (115.50 — no VAT taken out, no rounding) while the document extracts its VAT',
+    $gNet->getNetTotal()->toDecimal() === $gFlat->getNetTotal()->toDecimal() && $gNet->getNetTotal()->toDecimal() === '125.50'
+    && $gNet->getTaxTotal()->toDecimal() === $gFlat->getTaxTotal()->toDecimal() && $gNet->getGrossTotal()->toDecimal() === $gFlat->getGrossTotal()->toDecimal()
+    && $gNet->getRounding()->toDecimal() === $gFlat->getRounding()->toDecimal()
+    && $gSums($gGross) === [4 => ['Total Montage', '115.50']] && $gGross->getGrossTotal()->toDecimal() === '125.50' && $gGross->getNetTotal()->toDecimal() !== '125.50');
+$gDraft = fn(LineDraft ...$lines) => InvoiceDraft::invoice($mid, day('2026-03-18'), day('2026-03-18'), 'CHF', array_merge($lines, [LineDraft::lumpSum('z', chf('1.00'), 'UN', '3200')]));
+check('JG4 the rules on the server (InvoicingService, Rule 7) → line: a group beneath a priced line, a group beneath a group, a group with a price / a quantity / a tax code / an account, a group without a title, a PACKAGE beneath a group (a priced line with lines beneath it — one level); a group with priced and text lines passes (JG1)',
+    $refusal(fn() => $svcG->preview($gDraft(LineDraft::lumpSum('a', chf('1.00'), 'UN', '3200')->beneath(LineDraft::group('g'))))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(LineDraft::group('a')->beneath(LineDraft::group('g'))))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(new LineDraft(LineType::Group, 'g', null, null, chf('1.00'))))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(new LineDraft(LineType::Group, 'g', '1.000')))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(new LineDraft(LineType::Group, 'g', taxCode: 'UN')))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(new LineDraft(LineType::Group, 'g', revenueAccount: '3200')))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(LineDraft::group('  ')))) === InvoiceRefusedException::LINE
+    && $refusal(fn() => $svcG->preview($gDraft(LineDraft::group('g')->beneath(LineDraft::lumpSum('p', chf('1.00'), 'UN', '3200')->beneath(LineDraft::text('c')))))) === InvoiceRefusedException::LINE
+    && str_contains((string) caught(fn() => $svcG->preview($gDraft(LineDraft::lumpSum('a', chf('1.00'), 'UN', '3200')->beneath(LineDraft::group('g')))), InvoiceRefusedException::class)?->getMessage(), 'eine Gruppe steht nie unter einer anderen Position')
+    && str_contains((string) caught(fn() => $svcG->preview($gDraft(LineDraft::text('a')->beneath(LineDraft::text('b')))), InvoiceRefusedException::class)?->getMessage(), 'nur eine Position mit Preis oder eine Gruppe trägt Unterpositionen'));
+check('JG5 … and the entity guards them once more: a group head with an amount, with an account, beneath another line; a child beneath a text line',
+    throws(fn() => new InvoiceLine($gNet, 9, LineType::Group, null, 'g', null, null, null, 0, chf('1.00'), null, null, null, null, null, null), \LogicException::class)
+    && throws(fn() => new InvoiceLine($gNet, 9, LineType::Group, null, 'g', null, null, null, 0, chf('0.00'), null, null, null, '3200', null, null), \LogicException::class)
+    && throws(fn() => new InvoiceLine($gNet, 9, LineType::Group, $gL[5], 'g', null, null, null, 0, chf('0.00'), null, null, null, null, null, null), \LogicException::class)
+    && throws(fn() => new InvoiceLine($gFlat, 9, LineType::Text, $gFlat->getLines()[1], 't', null, null, null, 0, chf('0.00'), null, null, null, null, null, null), \LogicException::class)
+    && !throws(fn() => new InvoiceLine($gNet, 9, LineType::Text, $gL[4], 't', null, null, null, 0, chf('0.00'), null, null, null, null, null, null), \LogicException::class));
+$gForm   = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF'))->startFrom($gNet);
+$gHeader = ['contact' => (string) $mid, 'invoice_date' => '2026-03-14', 'service_from' => '2026-03-14', 'price_mode' => 'net'];
+$gPosted = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF'))->fromPost($gHeader + ['rows' => $gForm->rows()])->toDraft();
+$gBadForm = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF'))->fromPost($gHeader + ['rows' => [
+    ['type' => 'service', 'text' => 'a', 'quantity' => '1', 'price' => '1.00', 'tax_code' => 'UN', 'account' => '3200'],
+    ['type' => 'group', 'child' => '1', 'text' => 'eingerückt'],
+    ['type' => 'group', 'text' => 'mit Preis', 'price' => '5.00'],
+    ['type' => 'group', 'text' => '', 'quantity' => '1'],
+    ['type' => 'group', 'text' => '', 'code' => 'nur ein Code'],
+]]);
+$gBad    = $gBadForm->toDraft();
+$gAdd    = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF'))->startBlank(day('2026-03-14'), $mid, '');
+$gAddOk  = $gAdd->applyOp('add-group');
+$gCredit = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF', InvoiceKind::CreditNote, $gNet))->startCreditNote(day('2026-03-20'));
+$gCnDraft = (new \Z77\Module\Debtor\Ui\InvoiceForm('CHF', InvoiceKind::CreditNote, $gNet))->fromPost($gHeader + ['invoice_date' => '2026-03-20', 'rows' => $gCredit->rows()], $gNet)->toDraft();
+check('JG6 the invoice editor\'s form: «Gruppe» in InvoiceForm::TYPES; a document\'s group and its indented lines read back as rows and post back as the group with its three lines (an edit, a credit note prefilled from the invoice — the type and the lines carried through); an indented group, a group with a price, a group without a title are row errors (a group row with nothing but a code is an empty row, ignored like a text row); «+ Gruppe» without the script (op=add-group) appends one empty group row',
+    \Z77\Module\Debtor\Ui\InvoiceForm::TYPES['group'] === 'Gruppe'
+    && array_map(fn($r) => $r['type'] . ':' . $r['child'], array_slice($gForm->rows(), 0, 6)) === ['group:', 'service:1', 'text:1', 'lump-sum:1', 'group:', 'service:']
+    && $gPosted !== null && $gPosted->lines[0]->type === LineType::Group && $gPosted->lines[0]->text === "Montage\nim Erdgeschoss" && $gPosted->lines[0]->code === 'G-1'
+    && count($gPosted->lines[0]->children) === 3 && $gPosted->lines[1]->type === LineType::Group && $gPosted->lines[1]->children === []
+    && $gCnDraft !== null && $gCnDraft->kind === InvoiceKind::CreditNote && $gCnDraft->lines[0]->type === LineType::Group && count($gCnDraft->lines[0]->children) === 3
+    && $gBad === null && $gBadForm->rowError(1, 'child') === 'Eine Gruppe wird nicht eingerückt.' && $gBadForm->rowError(2, 'price') !== '' && $gBadForm->rowError(3, 'text') === 'Titel der Gruppe fehlt.' && $gBadForm->rowError(4, 'text') === ''
+    && $gAddOk && $gAdd->rows()[count($gAdd->rows()) - 1]['type'] === 'group' && count($gAdd->rows()) === \Z77\Module\Debtor\Ui\InvoiceForm::ROWS_NEW + 1);
+
 echo "J. … the rate by SERVICE date (ADR-041 decision 4)\n";
 $inv6 = $service($emJ2)->invoice($standardDraft('2026-03-15', '2023-06-01'));
 check('J16 a 2023 service invoiced in 2026 resolves the 2023 rates: UN 770 (280.00 → 21.56), UR 250 (30.00 → 0.75); 332.31 → 332.30',
