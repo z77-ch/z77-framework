@@ -29,7 +29,7 @@ $window = !empty($window);
     'title'      => 'Kunden',
     'note'       => 'Debitoren und Kontakte ohne Debitor',
     'unit'       => 'Kunden',
-    'empty'      => $picker->isSearched() ? 'Kein Kunde gefunden — mit «+ Neuer Kontakt» erfassen.' : 'Noch kein Kontakt — mit «+ Neuer Kontakt» erfassen.',
+    'empty'      => $picker->isSearched() ? 'Kein Kunde gefunden. Mit «+ Neuer Kontakt» erfassen.' : 'Noch kein Kontakt. Mit «+ Neuer Kontakt» erfassen.',
     'new'        => ['label' => '+ Neuer Kontakt', 'href' => $newContactUrl . ($window ? '' : '?' . http_build_query(['back' => $back]))],
     'back'       => $back,
     'field'      => 'contact',
@@ -43,7 +43,7 @@ $window = !empty($window);
             'cells' => [
                 [e($contact->displayName()), 'be-list__cell--wrap be-list__cell--name'],
                 [e($cities[(int) $contact->getId()] ?? '')],
-                [$profile !== null ? (string) $profile->getCustomerNumber() : '<span class="badge badge--muted" title="Noch kein Debitor — «Übernehmen» legt ihn als Debitor an">neu</span>', 'be-list__cell--mono'],
+                [$profile !== null ? (string) $profile->getCustomerNumber() : '<span class="badge badge--muted" title="Noch kein Debitor: «Übernehmen» legt ihn als Debitor an">neu</span>', 'be-list__cell--mono'],
                 [e($contact->getEmail()), 'be-list__cell--wrap'],
             ],
         ];

@@ -144,7 +144,7 @@ trait PaymentTargetControllerTrait
 
                 return $this->paymentTargetRowAnswer($target, $isNew)->addCommand('close-modal');
             } catch (MasterDataCodeChangedException) {
-                return $this->fetchError('Der Code ist nach dem Anlegen fix — für ein anderes Konto ein neues Zahlungsziel anlegen.');
+                return $this->fetchError('Der Code ist nach dem Anlegen fix. Für ein anderes Konto ein neues Zahlungsziel anlegen.');
             } catch (InvalidMasterDataException $e) {
                 /** @var PaymentTargetValidator $validator */
                 $validator = $e->validator;

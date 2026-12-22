@@ -225,15 +225,15 @@ final class BankImportService
             // ADR-054 decisions 10, 14: a replaced or deleted document takes no payment — the chain names whom to assign.
             $end = $this->invoices()->chainEnd($invoice);
             throw new BankImportRefusedException(BankImportRefusedException::INVOICE_NOT_FINAL, $invoice->getReplacedBy() !== null && !$end->isVoid()
-                ? $invoice->documentName() . ' ist ersetzt durch ' . $end->documentName() . ' — ' . $end->documentName() . ' zuordnen.'
-                : $invoice->documentName() . ' ist ' . $invoice->state()->label() . ' — eine andere Rechnung zuordnen.');
+                ? $invoice->documentName() . ' ist ersetzt durch ' . $end->documentName() . '. ' . $end->documentName() . ' zuordnen.'
+                : $invoice->documentName() . ' ist ' . $invoice->state()->label() . '. Eine andere Rechnung zuordnen.');
         }
         if ($invoice->isInJournal()) {
             // ADR-054, owner decision 6: an issued invoice is not payable until the journal is posted.
-            throw new BankImportRefusedException(BankImportRefusedException::INVOICE_NOT_FINAL, $invoice->documentName() . ' ist noch nicht verbucht (Faktura-Journal) — erst «Journal verbuchen», dann zuordnen.');
+            throw new BankImportRefusedException(BankImportRefusedException::INVOICE_NOT_FINAL, $invoice->documentName() . ' ist noch nicht verbucht (Faktura-Journal). Erst «Journal verbuchen», dann zuordnen.');
         }
         if (!$invoice->isPosted()) {
-            throw new BankImportRefusedException(BankImportRefusedException::INVOICE_NOT_FINAL, $invoice->documentName() . ' ist noch in Fakturierung — erst «Fakturieren …», dann das Faktura-Journal verbuchen.');
+            throw new BankImportRefusedException(BankImportRefusedException::INVOICE_NOT_FINAL, $invoice->documentName() . ' ist noch in Fakturierung. Erst «Fakturieren …», dann das Faktura-Journal verbuchen.');
         }
 
         $messageId = $this->messageIdOf($transactionId);
@@ -301,7 +301,7 @@ final class BankImportService
             array_push($lockSet, ...$feesOf[$contactId]);
         }
         if ($lockSet === []) {
-            throw new BankImportRefusedException(BankImportRefusedException::NOTHING_TO_BOOK, 'Nichts zu verbuchen — keine zugeordnete Transaktion in dieser Meldung.');
+            throw new BankImportRefusedException(BankImportRefusedException::NOTHING_TO_BOOK, 'Nichts zu verbuchen: keine zugeordnete Transaktion in dieser Meldung.');
         }
         $payments  = new PaymentService($this->em, $this->actor);
         $invoicing = new InvoicingService($this->em, $this->actor);
@@ -319,11 +319,11 @@ final class BankImportService
             //    locks sees it, and the second credit on one invoice sees what the first left (own writes).
             $matched = array_values(array_filter($this->transactions()->freshOfMessage($messageId), static fn(BankTransaction $t) => $t->state() === TransactionState::Matched));
             if ($matched === []) {
-                throw new BankImportRefusedException(BankImportRefusedException::NOTHING_TO_BOOK, 'Nichts zu verbuchen — keine zugeordnete Transaktion in dieser Meldung (inzwischen verbucht?).');
+                throw new BankImportRefusedException(BankImportRefusedException::NOTHING_TO_BOOK, 'Nichts zu verbuchen: keine zugeordnete Transaktion in dieser Meldung (inzwischen verbucht?).');
             }
             foreach ($matched as $transaction) {
                 if (!isset($locked[(int) $transaction->getInvoice()?->getId()])) {
-                    throw new BankImportRefusedException(BankImportRefusedException::STATE, 'Die Meldung wurde inzwischen geändert — Seite neu laden und nochmals verbuchen.');
+                    throw new BankImportRefusedException(BankImportRefusedException::STATE, 'Die Meldung wurde inzwischen geändert. Seite neu laden und nochmals verbuchen.');
                 }
             }
 
@@ -336,17 +336,17 @@ final class BankImportService
                 // assigned by hand is never booked a second time — the booking's own guard, read after the locks.
                 $twin = $this->transactions()->bookedTwin($transaction->getTxRef(), $credit->toDecimal(), $credit->currency, $transaction->getValueDate(), (int) $transaction->getId());
                 if ($twin !== null) {
-                    $transaction->unmatch('Dieselbe Gutschrift ist bereits mit der Meldung «' . $twin . '» verbucht — nicht nochmals gebucht.');
+                    $transaction->unmatch('Dieselbe Gutschrift ist bereits mit der Meldung «' . $twin . '» verbucht, nicht nochmals gebucht.');
                     $this->em->persist($transaction);
                     continue;
                 }
                 if (!$open->isPositive()) {
-                    $transaction->unmatch($invoice->documentName() . ' ist bereits beglichen — nichts gebucht, Betrag ' . $credit->toDecimal() . ' manuell behandeln.');
+                    $transaction->unmatch($invoice->documentName() . ' ist bereits beglichen, nichts gebucht. Betrag ' . $credit->toDecimal() . ' manuell behandeln.');
                     $this->em->persist($transaction);
                     continue;
                 }
                 if ($transaction->getValueDate() < $invoice->getInvoiceDate()) {
-                    $transaction->unmatch('Valuta ' . $transaction->getValueDate()->format('d.m.Y') . ' liegt vor dem Rechnungsdatum von ' . $invoice->documentName() . ' — nicht gebucht.');
+                    $transaction->unmatch('Valuta ' . $transaction->getValueDate()->format('d.m.Y') . ' liegt vor dem Rechnungsdatum von ' . $invoice->documentName() . ', nicht gebucht.');
                     $this->em->persist($transaction);
                     continue;
                 }
@@ -401,7 +401,7 @@ final class BankImportService
                 }
                 $note = $onFees !== [] ? 'Mit der Rechnung bezahlt: ' . implode(', ', $onFees) . '.' : '';
                 if ($remainder->isPositive()) {
-                    $note .= ($note !== '' ? ' ' : '') . 'Überzahlung: ' . $remainder->toDecimal() . ' über dem offenen Betrag — manuell behandeln (Rückzahlung oder andere Rechnung).';
+                    $note .= ($note !== '' ? ' ' : '') . 'Überzahlung: ' . $remainder->toDecimal() . ' über dem offenen Betrag. Manuell behandeln (Rückzahlung oder andere Rechnung).';
                 }
                 $transaction->booked($payment, $remainder, $note !== '' ? $note : null);
                 $this->em->persist($transaction);
@@ -422,22 +422,22 @@ final class BankImportService
     private function classify(BankTransaction $transaction, CamtEntry $entry, bool $duplicateRef): void
     {
         if (!$entry->isCredit) {
-            $transaction->ignore('Belastung (DBIT) — kein Zahlungseingang.');
+            $transaction->ignore('Belastung (DBIT), kein Zahlungseingang.');
 
             return;
         }
         if ($entry->isReversal) {
-            $transaction->ignore('Rückbuchung (RvslInd) — kein Zahlungseingang.');
+            $transaction->ignore('Rückbuchung (RvslInd), kein Zahlungseingang.');
 
             return;
         }
         if (!$transaction->getAmount()->isPositive()) {
-            $transaction->ignore('Betrag 0.00 — nichts zu verbuchen.');
+            $transaction->ignore('Betrag 0.00, nichts zu verbuchen.');
 
             return;
         }
         if ($duplicateRef) {
-            $transaction->unmatch('Die Bank führt diese Transaktionsreferenz zweimal in der Meldung — prüfen, bevor sie zugeordnet wird.');
+            $transaction->unmatch('Die Bank führt diese Transaktionsreferenz zweimal in der Meldung. Prüfen, bevor sie zugeordnet wird.');
 
             return;
         }
@@ -448,7 +448,7 @@ final class BankImportService
         $earlier = $this->transactions()->earlierDelivery($transaction->getTxRef(), $amount->toDecimal(), $amount->currency, $transaction->getValueDate());
         if ($earlier !== null) {
             $transaction->unmatch('Dieselbe Gutschrift (Referenz ' . $transaction->getTxRef() . ', Betrag, Valuta) kam schon mit der Meldung «' . $earlier['message'] . '» vom '
-                . (new \DateTimeImmutable($earlier['importedAt']))->format('d.m.Y') . ' — wohl doppelt geliefert; prüfen, bevor sie zugeordnet wird.');
+                . (new \DateTimeImmutable($earlier['importedAt']))->format('d.m.Y') . ', wohl doppelt geliefert. Prüfen, bevor sie zugeordnet wird.');
 
             return;
         }
@@ -464,7 +464,7 @@ final class BankImportService
     {
         $reference = $transaction->getReference();
         if (!QrReference::isValid($reference)) {
-            $transaction->unmatch('QR-Referenz ' . $reference . ' ist ungültig (Prüfziffer) — manuell zuordnen.');
+            $transaction->unmatch('QR-Referenz ' . $reference . ' ist ungültig (Prüfziffer). Manuell zuordnen.');
 
             return;
         }
@@ -472,7 +472,7 @@ final class BankImportService
         $number   = (int) substr($reference, QrReferenceLayout::BANK_DIGITS + QrReferenceLayout::CUSTOMER_DIGITS, QrReferenceLayout::DOCUMENT_DIGITS);
         $invoice  = $this->invoices()->findPayableByNumber($number);
         if ($invoice === null) {
-            $transaction->unmatch("QR-Referenz nennt Rechnung {$number}, die es nicht gibt — manuell zuordnen.");
+            $transaction->unmatch("QR-Referenz nennt Rechnung {$number}, die es nicht gibt. Manuell zuordnen.");
 
             return;
         }
@@ -480,7 +480,7 @@ final class BankImportService
         $profiles = $this->em->getRepository(DebtorProfile::class);
         $profile  = $profiles->findByContact($invoice->getContact());
         if ($profile === null || $profile->getCustomerNumber() !== $customer) {
-            $transaction->unmatch("QR-Referenz nennt Kundennummer {$customer}, Rechnung {$number} gehört aber zu " . ($profile?->getCustomerNumber() ?? '?') . ' — manuell zuordnen.');
+            $transaction->unmatch("QR-Referenz nennt Kundennummer {$customer}, Rechnung {$number} gehört aber zu " . ($profile?->getCustomerNumber() ?? '?') . '. Manuell zuordnen.');
 
             return;
         }
@@ -491,12 +491,12 @@ final class BankImportService
         }
         if ($invoice->isInJournal()) {
             // ADR-054, owner decision 6: not booked by the import — it waits in the manual payments.
-            $transaction->unmatch('Rechnung noch nicht verbucht — ' . $invoice->documentName() . ' steht im Faktura-Journal; nach «Journal verbuchen» zuordnen.');
+            $transaction->unmatch('Rechnung noch nicht verbucht: ' . $invoice->documentName() . ' steht im Faktura-Journal; nach «Journal verbuchen» zuordnen.');
 
             return;
         }
         if (!$invoice->isPosted()) {
-            $transaction->unmatch($invoice->documentName() . ' ist noch in Fakturierung — erst «Fakturieren …» und das Faktura-Journal verbuchen, dann zuordnen.');
+            $transaction->unmatch($invoice->documentName() . ' ist noch in Fakturierung. Erst «Fakturieren …» und das Faktura-Journal verbuchen, dann zuordnen.');
 
             return;
         }
@@ -520,7 +520,7 @@ final class BankImportService
             }
         }
         if (!preg_match('/(' . implode('|', $labels) . ')\s*(\d{1,10})\b/iu', $transaction->getRemittance(), $m)) {
-            $transaction->unmatch('Keine QR-Referenz und keine Belegnummer in der Mitteilung — manuell zuordnen.');
+            $transaction->unmatch('Keine QR-Referenz und keine Belegnummer in der Mitteilung. Manuell zuordnen.');
 
             return;
         }
@@ -528,7 +528,7 @@ final class BankImportService
         $number  = (int) $m[2];
         $invoice = $this->invoices()->findPayableByNumber($number);
         if ($invoice === null) {
-            $transaction->unmatch("Die Mitteilung nennt {$named}, die es nicht gibt — manuell zuordnen.");
+            $transaction->unmatch("Die Mitteilung nennt {$named}, die es nicht gibt. Manuell zuordnen.");
 
             return;
         }
@@ -539,16 +539,16 @@ final class BankImportService
         }
         if ($invoice->isInJournal()) {
             // ADR-054, owner decision 6: not booked by the import — it waits in the manual payments.
-            $transaction->unmatch('Rechnung noch nicht verbucht — ' . $invoice->documentName() . ' steht im Faktura-Journal; nach «Journal verbuchen» zuordnen.');
+            $transaction->unmatch('Rechnung noch nicht verbucht: ' . $invoice->documentName() . ' steht im Faktura-Journal; nach «Journal verbuchen» zuordnen.');
 
             return;
         }
         if (!$invoice->isPosted()) {
-            $transaction->unmatch($invoice->documentName() . ' ist noch in Fakturierung — erst «Fakturieren …» und das Faktura-Journal verbuchen, dann zuordnen.');
+            $transaction->unmatch($invoice->documentName() . ' ist noch in Fakturierung. Erst «Fakturieren …» und das Faktura-Journal verbuchen, dann zuordnen.');
 
             return;
         }
-        $transaction->matchTo($invoice, 'Zugeordnet nach der Mitteilung («' . $named . '») — vor dem Verbuchen prüfen.');
+        $transaction->matchTo($invoice, 'Zugeordnet nach der Mitteilung («' . $named . '»). Vor dem Verbuchen prüfen.');
     }
 
     /**
@@ -563,12 +563,12 @@ final class BankImportService
     {
         $end = $this->invoices()->chainEnd($invoice);
         if ($invoice->getReplacedBy() === null || $end->isVoid()) {
-            $transaction->unmatch($invoice->documentName() . ($invoice->getReplacedBy() !== null ? ' ist ersetzt durch ' . $end->documentName() . ', diese ist ' . $end->state()->label() : ' ist gelöscht') . ' — manuell zuordnen.');
+            $transaction->unmatch($invoice->documentName() . ($invoice->getReplacedBy() !== null ? ' ist ersetzt durch ' . $end->documentName() . ', diese ist ' . $end->state()->label() : ' ist gelöscht') . '. Manuell zuordnen.');
 
             return;
         }
-        $transaction->suggest($end, 'Referenz von ' . $invoice->documentName() . ' — ersetzt durch ' . $end->documentName()
-            . ($end->isInJournal() ? ' (noch nicht verbucht — nach «Journal verbuchen» mit «Zuordnen zu …» bestätigen)' : ' — «Zuordnen zu …» bestätigt.'));
+        $transaction->suggest($end, 'Referenz von ' . $invoice->documentName() . ', ersetzt durch ' . $end->documentName()
+            . ($end->isInJournal() ? ' (noch nicht verbucht; nach «Journal verbuchen» mit «Zuordnen zu …» bestätigen)' : '. «Zuordnen zu …» bestätigt.'));
     }
 
     // ── helpers ─────────────────────────────────────────────────────────
@@ -585,7 +585,7 @@ final class BankImportService
         }
         throw new BankImportRefusedException(
             BankImportRefusedException::TARGET_UNKNOWN,
-            'Das Konto ' . ($iban !== '' ? Iban::format($iban) : '(ohne IBAN)') . ' der Meldung ist kein aktives Zahlungsziel — zuerst unter Stammdaten › Auftragswesen › Zahlungsziele anlegen.'
+            'Das Konto ' . ($iban !== '' ? Iban::format($iban) : '(ohne IBAN)') . ' der Meldung ist kein aktives Zahlungsziel. Zuerst unter Stammdaten › Auftragswesen › Zahlungsziele anlegen.'
         );
     }
 
@@ -597,7 +597,7 @@ final class BankImportService
             throw new BankImportRefusedException(BankImportRefusedException::NOT_FOUND, "Transaktion {$transactionId} gibt es nicht.");
         }
         if ($transaction->state() === TransactionState::Booked) {
-            throw new BankImportRefusedException(BankImportRefusedException::STATE, 'Die Transaktion ist verbucht — die Zahlung auf der Rechnung ändern oder löschen.');
+            throw new BankImportRefusedException(BankImportRefusedException::STATE, 'Die Transaktion ist verbucht. Die Zahlung auf der Rechnung ändern oder löschen.');
         }
 
         return $transaction;

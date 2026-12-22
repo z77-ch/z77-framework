@@ -49,7 +49,7 @@ $slots = [
                     <span class="be-tree__toggle" aria-hidden="true"></span>
 
                     <label class="be-switch be-switch--sm be-tree__switch"
-                           title="<?= $target->isActive() ? 'Aktiv — wird für neue Belege angeboten' : 'Inaktiv — nur noch an bestehenden Belegen' ?>">
+                           title="<?= $target->isActive() ? 'Aktiv: wird für neue Belege angeboten' : 'Inaktiv: nur noch an bestehenden Belegen' ?>">
                         <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $target->getLabel()) ?>"
                                data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= e($id) ?>"<?= $target->isActive() ? ' checked' : '' ?>>
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

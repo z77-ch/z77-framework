@@ -157,7 +157,7 @@ final class JournalPostingService
             $versions[(int) $pair['id']] = (int) $pair['version'];
         }
         if ($versions === []) {
-            throw new JournalRefusedException(JournalRefusedException::EMPTY, 'Das Faktura-Journal ist leer — nichts zu verbuchen.');
+            throw new JournalRefusedException(JournalRefusedException::EMPTY, 'Das Faktura-Journal ist leer. Nichts zu verbuchen.');
         }
         $receivable = (new DebtorAccounts($this->em))->postableNumber('receivable');
         $gateway    = $this->gateway();
@@ -173,18 +173,18 @@ final class JournalPostingService
             foreach ($ids as $id) {
                 $document = $this->invoices()->lockForUpdate($id);
                 if ($document === null || !$document->isInJournal() || $document->getVersion() !== $versions[$id]) {
-                    throw new JournalRefusedException(JournalRefusedException::CHANGED, ($document !== null ? $document->documentName() : 'Ein Dokument des Journals') . ' wurde seit der Bestätigung geändert, verbucht oder ist nicht mehr im Faktura-Journal — nichts wurde verbucht. Das Journal neu laden und nochmals bestätigen.');
+                    throw new JournalRefusedException(JournalRefusedException::CHANGED, ($document !== null ? $document->documentName() : 'Ein Dokument des Journals') . ' wurde seit der Bestätigung geändert, verbucht oder ist nicht mehr im Faktura-Journal. Nichts wurde verbucht. Das Journal neu laden und nochmals bestätigen.');
                 }
                 $documents[] = $document;
             }
             $current = array_column($this->invoices()->journalVersions(), 'id');
             sort($current);
             if ($current !== $ids) {
-                throw new JournalRefusedException(JournalRefusedException::CHANGED, 'Seit der Bestätigung ist ein Dokument ins Faktura-Journal gekommen — nichts wurde verbucht. Das Journal neu laden und nochmals bestätigen (verbucht wird immer das ganze Journal).');
+                throw new JournalRefusedException(JournalRefusedException::CHANGED, 'Seit der Bestätigung ist ein Dokument ins Faktura-Journal gekommen. Nichts wurde verbucht. Das Journal neu laden und nochmals bestätigen (verbucht wird immer das ganze Journal).');
             }
             $blocked = $this->blockers($documents);
             if ($blocked !== []) {
-                throw new JournalRefusedException(JournalRefusedException::BLOCKED, 'Verbuchen gesperrt — ' . (count($blocked) === 1 ? '1 Dokument muss' : count($blocked) . ' Dokumente müssen') . ' zuerst neu fakturiert werden: '
+                throw new JournalRefusedException(JournalRefusedException::BLOCKED, 'Verbuchen gesperrt: ' . (count($blocked) === 1 ? '1 Dokument muss' : count($blocked) . ' Dokumente müssen') . ' zuerst neu fakturiert werden: '
                     . implode('; ', array_map(static fn(array $b) => $b['name'] . ' (' . $b['reason'] . ')', $blocked)) . '. Nichts wurde verbucht.');
             }
 

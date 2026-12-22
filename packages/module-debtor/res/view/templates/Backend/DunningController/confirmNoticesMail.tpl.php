@@ -40,9 +40,9 @@ $canSend    = $n > 0 && !empty($mailable) && $senders['identities'] !== [];
             <h2 class="be-list__section-title">Mahnungen per E-Mail senden <small class="be-list__cell--muted">· <?= $n ?> von <?= $n + count($skip) + count($done) + $stale ?></small></h2>
         </div>
         <?php if (empty($mailable)): ?>
-        <div class="be-modal__alert be-modal__alert--error">Das Modul «Mailing» (Postausgang) ist nicht installiert — Mahnungen können nicht per E-Mail gesendet werden.</div>
+        <div class="be-modal__alert be-modal__alert--error">Das Modul «Mailing» (Postausgang) ist nicht installiert. Mahnungen können nicht per E-Mail gesendet werden.</div>
         <?php elseif (empty($mailReady)): ?>
-        <div class="be-modal__alert">Der E-Mail-Versand ist nicht eingerichtet (Service › E-Mail, Absender und Versandart) — die E-Mails warten im Postausgang, bis er es ist.</div>
+        <div class="be-modal__alert">Der E-Mail-Versand ist nicht eingerichtet (Service › E-Mail, Absender und Versandart). Die E-Mails warten im Postausgang, bis er es ist.</div>
         <?php endif; ?>
         <?php if ($send !== []): ?>
         <?= $this->partial('partials/senderIdentityField', $senders, 'Z77\\Shared') ?>
@@ -60,13 +60,13 @@ $canSend    = $n > 0 && !empty($mailable) && $senders['identities'] !== [];
         </div>
         <?php endif; ?>
         <?php if ($done !== []): ?>
-        <div class="be-modal__alert" data-mail-done>Bereits versendet oder im Postausgang — nicht nochmals: <?= e(implode(', ', $done)) ?>. Eine Mahnung nochmals senden: «Erneut senden …» im ⋮ ihrer Zeile.</div>
+        <div class="be-modal__alert" data-mail-done>Bereits versendet oder im Postausgang, nicht nochmals: <?= e(implode(', ', $done)) ?>. Eine Mahnung nochmals senden: «Erneut senden …» im ⋮ ihrer Zeile.</div>
         <?php endif; ?>
         <?php if ($skip !== []): ?>
         <div class="be-modal__alert" data-mail-skipped>Übersprungen: <?= e(implode(', ', $skip)) ?>.</div>
         <?php endif; ?>
         <?php if ($stale > 0): ?>
-        <div class="be-modal__alert be-modal__alert--error" data-mail-stale><?= $stale === 1 ? '1 angekreuzte Mahnung ist' : $stale . ' angekreuzte Mahnungen sind' ?> nicht mehr offen gemahnt (bezahlt, weiter gemahnt oder unbekannt) — ausgelassen. Liste neu laden.</div>
+        <div class="be-modal__alert be-modal__alert--error" data-mail-stale><?= $stale === 1 ? '1 angekreuzte Mahnung ist' : $stale . ' angekreuzte Mahnungen sind' ?> nicht mehr offen gemahnt (bezahlt, weiter gemahnt oder unbekannt), ausgelassen. Liste neu laden.</div>
         <?php endif; ?>
     </form>
 </div>

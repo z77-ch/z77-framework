@@ -34,7 +34,7 @@ $slots = [
     'state' => function () use ($row, $count, $languages): void { ?>
                         <?php if ($row->isDefault()): ?>
                         <span class="badge <?= $row->isActive() ? 'badge--success' : 'badge--muted' ?>"
-                              title="<?= $row->isActive() ? 'Neue Debitoren erhalten diese Konditionen' : 'Inaktiv — wirkt nicht, neue Debitoren müssen Konditionen wählen' ?>">Standard</span>
+                              title="<?= $row->isActive() ? 'Neue Debitoren erhalten diese Konditionen' : 'Inaktiv: wirkt nicht, neue Debitoren müssen Konditionen wählen' ?>">Standard</span>
                         <?php endif; ?>
                         <?php foreach ($languages as $language): ?>
                         <span class="badge <?= isset($row->getDocumentText()[$language]) ? 'badge--success' : 'badge--muted' ?>"
@@ -53,7 +53,7 @@ $slots = [
                     <span class="be-tree__toggle" aria-hidden="true"></span>
 
                     <label class="be-switch be-switch--sm be-tree__switch"
-                           title="<?= $row->isActive() ? 'Aktiv — wird für neue Debitoren angeboten' : 'Inaktiv — nur noch an bestehenden Debitoren' ?>">
+                           title="<?= $row->isActive() ? 'Aktiv: wird für neue Debitoren angeboten' : 'Inaktiv: nur noch an bestehenden Debitoren' ?>">
                         <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $row->getLabel()) ?>"
                                data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= e($id) ?>"<?= $row->isActive() ? ' checked' : '' ?>>
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

@@ -65,7 +65,7 @@ $mask       = static fn(int $id): string => $actionBase . '/edit?id=' . $id;
         <?php elseif ($document->isPosted()): ?>
         <?= raw($row('Buchung', 'keine (Buchhaltung ausserhalb oder nichts zu buchen)')) ?>
         <?php elseif ($document->isInJournal()): ?>
-        <?= raw($row('Buchung', 'noch keine — im <a href="/backend/finance/invoice-journal/list">Faktura-Journal</a>, verbucht mit «Journal verbuchen»')) ?>
+        <?= raw($row('Buchung', 'noch keine (im <a href="/backend/finance/invoice-journal/list">Faktura-Journal</a>, verbucht mit «Journal verbuchen»)')) ?>
         <?php endif; ?>
         <?php if ($document->getDocumentStamp() !== null): ?>
         <?php /* The version stamp and who issued / posted it (ADR-054, owner 2026-10-23). */ ?>
@@ -82,7 +82,7 @@ $mask       = static fn(int $id): string => $actionBase . '/edit?id=' . $id;
         <?= raw($row('Ersetzt durch', $winLink($mask((int) $document->getReplacedBy()->getId()), $document->getReplacedBy()->documentName()))) ?>
         <?php endif; ?>
         <?php if (($predecessor ?? null) !== null): ?>
-        <?= raw($row('Ersetzt', $winLink($mask((int) $predecessor->getId()), $predecessor->documentName()) . ($predecessor->getDocumentStamp() !== null ? ' <small class="be-list__cell--muted">· ID ' . e($predecessor->getDocumentStamp()) . ' — auf dem PDF: «ersetzt ' . e($predecessor->documentName()) . '»</small>' : ''))) ?>
+        <?= raw($row('Ersetzt', $winLink($mask((int) $predecessor->getId()), $predecessor->documentName()) . ($predecessor->getDocumentStamp() !== null ? ' <small class="be-list__cell--muted">· ID ' . e($predecessor->getDocumentStamp()) . ', auf dem PDF: «ersetzt ' . e($predecessor->documentName()) . '»</small>' : ''))) ?>
         <?php endif; ?>
         <?php if ($document->isVoid() && $document->getVoidedAt() !== null): ?>
         <?= raw($row($document->getReplacedBy() !== null ? 'Ersetzt am' : 'Gelöscht am', e($document->getVoidedAt()->format('d.m.Y H:i') . ' · ' . (string) $document->getVoidedBy()) . ' <small class="be-list__cell--muted">· ' . e((string) $document->getVoidReason()) . '</small>')) ?>
@@ -136,7 +136,7 @@ $mask       = static fn(int $id): string => $actionBase . '/edit?id=' . $id;
         <?= raw($row('Konto', e($bill->formattedAccount()) . ' <span class="badge ' . (Iban::isQrIban($payment->getAccount()) ? 'badge--success">QR-IBAN' : 'badge--muted">IBAN') . '</span> <small class="be-list__cell--muted">' . ($bill->printsSample() ? '· Muster-IBAN der Demo ' : '') . '· Zahlungsziel ' . e($payment->getTargetCode()) . '</small>')) ?>
         <?= raw($row('Zahlbar an', e(implode(', ', array_filter([$payment->getCreditorName(), trim($payment->getCreditorStreet() . ' ' . $payment->getCreditorHouseNo()), trim($payment->getCreditorCountry() . ' ' . $payment->getCreditorZip() . ' ' . $payment->getCreditorCity())]))))) ?>
         <?php if ($bill->isPending()): ?>
-        <?= raw($row('Referenz', 'folgt mit der Belegnummer beim Fakturieren' . ($payment->getReferenceType() === 'QRR' ? ' (QR-Referenz)' : ' (keine Referenz, NON — die Mitteilung nennt das Dokument)'))) ?>
+        <?= raw($row('Referenz', 'folgt mit der Belegnummer beim Fakturieren' . ($payment->getReferenceType() === 'QRR' ? ' (QR-Referenz)' : ' (keine Referenz, NON; die Mitteilung nennt das Dokument)'))) ?>
         <?php else: ?>
         <?= raw($row('Referenz', $payment->getReferenceType() === 'QRR' ? '<code>' . e($bill->formattedReference()) . '</code>' : 'keine (NON) · Mitteilung «' . e($payment->getMessage()) . '»')) ?>
         <?php endif; ?>

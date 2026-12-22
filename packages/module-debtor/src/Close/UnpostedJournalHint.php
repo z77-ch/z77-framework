@@ -34,6 +34,6 @@ final class UnpostedJournalHint implements OpenWorkCheckInterface
         $totals = implode(', ', array_map(static fn($m) => $m->currency . ' ' . AmountFormat::of($m), $summary['gross']));
         $what   = $summary['count'] === 1 ? '1 Rechnung' : $summary['count'] . ' Rechnungen';
 
-        yield Finding::warning("{$what} dieses Zeitraums im Faktura-Journal noch nicht verbucht (Total {$totals}) — der Bericht zeigt sie erst nach «Journal verbuchen».", 'invoice-journal');
+        yield Finding::warning("{$what} dieses Zeitraums im Faktura-Journal noch nicht verbucht (Total {$totals}). Der Bericht zeigt sie erst nach «Journal verbuchen».", 'invoice-journal');
     }
 }

@@ -62,7 +62,7 @@ $badges     = [
         ?>
         <fieldset class="be-form__fieldset" data-bank-match-row="<?= e($row['key']) ?>" data-bank-match-kind="<?= e($row['match']) ?>">
             <legend class="be-form__section">
-                <?= e($row['title']) ?> · <?= e($row['count'] === 1 ? '1 Zahlung' : $row['count'] . ' Zahlungen') ?> · <?= $row['amount'] !== null ? e($fmt($row['amount'])) : '—' ?>
+                <?= e($row['title']) ?> · <?= e($row['count'] === 1 ? '1 Zahlung' : $row['count'] . ' Zahlungen') ?> · <?= $row['amount'] !== null ? e($fmt($row['amount'])) : '–' ?>
                 <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
             </legend>
             <?php if ($row['names'] !== ''): ?><p class="be-form__hint"><?= e($row['names']) ?></p><?php endif; ?>

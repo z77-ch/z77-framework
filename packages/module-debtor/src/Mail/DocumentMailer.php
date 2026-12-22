@@ -108,7 +108,7 @@ final class DocumentMailer
         $values   = ['anzeigename' => $sender?->name ?? '', 'briefanrede' => $greeting] + $mail->values;
         $composed = $this->emailService()->documentMail($mail->kind, $mail->language, $values, $this->kinds());
         // A placeholder without a value (no mandator name) must not leave a dangling dash.
-        $composed['subject'] = (string) preg_replace('/[\s—–·:-]+$/u', '', $composed['subject']);
+        $composed['subject'] = (string) preg_replace('/[\s—–·:,-]+$/u', '', $composed['subject']);
 
         return ['to' => self::recipient($mail->to), 'kind' => $mail->kind] + $composed;
     }
@@ -222,7 +222,7 @@ final class DocumentMailer
     {
         $rate = $this->rate();
 
-        return $documentName . ': E-Mail im Postausgang' . ($again ? ' (erneut)' : '') . ($rate !== '' ? ' — Versand ' . $rate : '') . '.';
+        return $documentName . ': E-Mail im Postausgang' . ($again ? ' (erneut)' : '') . ($rate !== '' ? ', Versand ' . $rate : '') . '.';
     }
 
     private function emailService(): EmailService

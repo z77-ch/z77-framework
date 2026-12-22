@@ -87,7 +87,7 @@ final class DunningService
     {
         $ladder = $this->ladder();
         if ($ladder === []) {
-            throw new DunningRefusedException(DunningRefusedException::NO_LEVELS, 'Keine aktive Mahnstufe — unter Stammdaten › Auftragswesen › Mahnstufen anlegen.');
+            throw new DunningRefusedException(DunningRefusedException::NO_LEVELS, 'Keine aktive Mahnstufe. Unter Stammdaten › Auftragswesen › Mahnstufen anlegen.');
         }
         $this->assertNoticeDate($asOf, 'Der Stichtag');
         $opens = $this->invoices()->openAmountsOfFinalInvoices();
@@ -133,7 +133,7 @@ final class DunningService
         $this->assertNoticeDate($date, 'Das Mahndatum');   // early and friendly; judged again under the locks
         $ladder = $this->ladder();
         if ($ladder === []) {
-            throw new DunningRefusedException(DunningRefusedException::NO_LEVELS, 'Keine aktive Mahnstufe — unter Stammdaten › Auftragswesen › Mahnstufen anlegen.');
+            throw new DunningRefusedException(DunningRefusedException::NO_LEVELS, 'Keine aktive Mahnstufe. Unter Stammdaten › Auftragswesen › Mahnstufen anlegen.');
         }
         sort($ids);
 
@@ -185,7 +185,7 @@ final class DunningService
             }
             // 3. Every invoice row, EXCLUSIVE, by id — locking reads only, nothing read yet.
             if (count($this->invoices()->lockIds($ids)) !== count($ids)) {
-                throw new DunningRefusedException(DunningRefusedException::NOT_FOUND, 'Ein ausgewähltes Dokument gibt es nicht mehr — Liste neu laden.');
+                throw new DunningRefusedException(DunningRefusedException::NOT_FOUND, 'Ein ausgewähltes Dokument gibt es nicht mehr. Liste neu laden.');
             }
 
             // 4. Now read and judge everything — the first plain read of the unit of work sees what every writer that
@@ -196,11 +196,11 @@ final class DunningService
             foreach ($ids as $id) {
                 $invoice = $this->invoices()->lockForUpdate($id);   // held since step 3 — the row with its lines
                 if ($invoice === null || (int) $invoice->getContact()->getId() !== $contactOf[$id]) {
-                    throw new DunningRefusedException(DunningRefusedException::NOT_FOUND, "Dokument {$id} gibt es nicht (mehr) — Liste neu laden.");
+                    throw new DunningRefusedException(DunningRefusedException::NOT_FOUND, "Dokument {$id} gibt es nicht (mehr). Liste neu laden.");
                 }
                 $item = $this->dueItem($invoice, $invoicing->openAmount($invoice), $last[$id] ?? null, $ladder, $date, $profiles);
                 if ($item === null) {
-                    throw new DunningRefusedException(DunningRefusedException::NOT_DUE, $invoice->documentName() . ' ist am ' . $date->format('d.m.Y') . ' nicht (mehr) fällig für eine Mahnung — Liste neu laden.');
+                    throw new DunningRefusedException(DunningRefusedException::NOT_DUE, $invoice->documentName() . ' ist am ' . $date->format('d.m.Y') . ' nicht (mehr) fällig für eine Mahnung. Liste neu laden.');
                 }
                 $plan[] = $item;
             }
@@ -397,7 +397,7 @@ final class DunningService
         if ($latest !== null && $day < $latest->format('Y-m-d')) {
             throw new DunningRefusedException(
                 DunningRefusedException::DATE,
-                $what . ' ' . $date->format('d.m.Y') . ' liegt vor dem letzten Mahnlauf vom ' . $latest->format('d.m.Y') . ' — ein Mahnlauf wird nicht zurückdatiert.'
+                $what . ' ' . $date->format('d.m.Y') . ' liegt vor dem letzten Mahnlauf vom ' . $latest->format('d.m.Y') . '. Ein Mahnlauf wird nicht zurückdatiert.'
             );
         }
     }

@@ -34,7 +34,7 @@ final class DebtorBankLinkJob implements Job
     public function run(JobContext $context): JobResult
     {
         if ($this->links === null && !BankEntryLinkService::installed()) {
-            return JobResult::done('Finanzen nicht installiert — nichts abzugleichen');
+            return JobResult::done('Finanzen nicht installiert, nichts abzugleichen');
         }
         $actor = trim($context->getActor()->getUserName());
         $actor = $actor !== '' ? $actor : 'cron:' . self::KEY;

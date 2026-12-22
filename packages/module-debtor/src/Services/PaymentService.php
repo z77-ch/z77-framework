@@ -332,7 +332,7 @@ final class PaymentService
             throw new PaymentRefusedException(PaymentRefusedException::NOT_FOUND, "Zahlung {$paymentId} gibt es nicht mehr.");
         }
         if ($payment->getVersion() !== $expectedVersion) {
-            throw new PaymentRefusedException(PaymentRefusedException::CONFLICT, 'Die Zahlung wurde inzwischen geändert — bitte neu laden.');
+            throw new PaymentRefusedException(PaymentRefusedException::CONFLICT, 'Die Zahlung wurde inzwischen geändert. Bitte neu laden.');
         }
 
         return $payment;
@@ -375,7 +375,7 @@ final class PaymentService
         try {
             return $this->em->getTransaction(Payment::class)->run($unitOfWork);
         } catch (OptimisticLockException) {
-            throw new PaymentRefusedException(PaymentRefusedException::CONFLICT, 'Die Zahlung wurde inzwischen geändert — bitte neu laden.');
+            throw new PaymentRefusedException(PaymentRefusedException::CONFLICT, 'Die Zahlung wurde inzwischen geändert. Bitte neu laden.');
         }
     }
 
@@ -390,13 +390,13 @@ final class PaymentService
     private function assertSettleable(Invoice $invoice): void
     {
         if ($invoice->isCreditNote()) {
-            throw new PaymentRefusedException(PaymentRefusedException::CREDIT_NOTE, $invoice->documentName() . ' ist eine Gutschrift — sie wird nicht bezahlt, sie reduziert eine Rechnung.');
+            throw new PaymentRefusedException(PaymentRefusedException::CREDIT_NOTE, $invoice->documentName() . ' ist eine Gutschrift. Sie wird nicht bezahlt, sie reduziert eine Rechnung.');
         }
         if ($invoice->isInJournal()) {
-            throw new PaymentRefusedException(PaymentRefusedException::NOT_POSTED, $invoice->documentName() . ' ist noch nicht verbucht (Faktura-Journal) — Zahlungen erst nach «Journal verbuchen».');
+            throw new PaymentRefusedException(PaymentRefusedException::NOT_POSTED, $invoice->documentName() . ' ist noch nicht verbucht (Faktura-Journal). Zahlungen erst nach «Journal verbuchen».');
         }
         if (!$invoice->isPosted()) {
-            throw new PaymentRefusedException(PaymentRefusedException::NOT_FINAL, $invoice->documentName() . ' ist noch in Fakturierung — erst «Fakturieren …» und das Faktura-Journal verbuchen, dann Zahlungen erfassen.');
+            throw new PaymentRefusedException(PaymentRefusedException::NOT_FINAL, $invoice->documentName() . ' ist noch in Fakturierung. Erst «Fakturieren …» und das Faktura-Journal verbuchen, dann Zahlungen erfassen.');
         }
     }
 
@@ -408,14 +408,14 @@ final class PaymentService
                 throw new PaymentRefusedException(PaymentRefusedException::CURRENCY, "{$label} in {$amount->currency} auf ein Dokument in {$invoice->getCurrency()}.");
             }
             if ($amount->isNegative()) {
-                throw new PaymentRefusedException(PaymentRefusedException::AMOUNT, "{$label}: kein negativer Betrag — eine Falschzahlung wird korrigiert oder gelöscht.");
+                throw new PaymentRefusedException(PaymentRefusedException::AMOUNT, "{$label}: kein negativer Betrag. Eine Falschzahlung wird korrigiert oder gelöscht.");
             }
         }
         if ($draft->total()->isZero()) {
-            throw new PaymentRefusedException(PaymentRefusedException::NOTHING, 'Nichts zu erfassen — Zahlung, Skonto, Gebühren oder Verlust muss grösser als 0.00 sein.');
+            throw new PaymentRefusedException(PaymentRefusedException::NOTHING, 'Nichts zu erfassen: Zahlung, Skonto, Gebühren oder Verlust muss grösser als 0.00 sein.');
         }
         if ($draft->payment->isPositive() && trim($draft->account) === '' && PaymentTarget::normalizeCode($draft->paymentTargetCode) === '') {
-            throw new PaymentRefusedException(PaymentRefusedException::TARGET_REQUIRED, 'Eine Zahlung braucht ein Konto — Bank, Kasse oder das Konto des Zahlungsziels.');
+            throw new PaymentRefusedException(PaymentRefusedException::TARGET_REQUIRED, 'Eine Zahlung braucht ein Konto: Bank, Kasse oder das Konto des Zahlungsziels.');
         }
     }
 
@@ -440,12 +440,12 @@ final class PaymentService
                 throw new PaymentRefusedException(PaymentRefusedException::TARGET_UNKNOWN, 'Zahlungsziel «' . $draft->paymentTargetCode . '» gibt es nicht.');
             }
             if (!$target->isActive()) {
-                throw new PaymentRefusedException(PaymentRefusedException::TARGET_INACTIVE, 'Zahlungsziel «' . $target->getLabel() . '» ist inaktiv — kein neuer Zahlungseingang darauf.');
+                throw new PaymentRefusedException(PaymentRefusedException::TARGET_INACTIVE, 'Zahlungsziel «' . $target->getLabel() . '» ist inaktiv, kein neuer Zahlungseingang darauf.');
             }
             $number = trim($target->getAccountNumber());
             $label  = 'Konto des Zahlungsziels «' . $target->getLabel() . '»';
             if ($number === '') {
-                throw new PaymentRefusedException(PaymentRefusedException::TARGET_ACCOUNT, 'Zahlungsziel «' . $target->getLabel() . '» hat kein Buchungskonto — beim Zahlungsziel hinterlegen oder das Konto hier wählen.');
+                throw new PaymentRefusedException(PaymentRefusedException::TARGET_ACCOUNT, 'Zahlungsziel «' . $target->getLabel() . '» hat kein Buchungskonto. Beim Zahlungsziel hinterlegen oder das Konto hier wählen.');
             }
         }
         if (!preg_match('/^\d{1,10}$/', $number)) {

@@ -7,11 +7,11 @@
  */
 ?>
 <h3>Mahnstufen</h3>
-<p>Die Stufen des Mahnwesens festlegen: Zahlungserinnerung, 1. und 2. Mahnung — wie viele Tage nach Fälligkeit sie kommen, welche Mahngebühr sie kosten und welcher Text auf der Mahnung steht.</p>
-<p>Je Zeile: Code und Bezeichnung, Stufe, Tage nach Verfall, der Mindestabstand zur letzten Mahnung, die Gebühr und je Sprache ob ein Mahntext da ist. Oben steht das Konto, auf das Mahngebühren gebucht werden (beim Mandanten festgelegt) — mit einem roten Hinweis, wenn es fehlt oder nicht bebuchbar ist; dann bricht ein Mahnlauf mit Gebühr ab.</p>
+<p>Die Stufen des Mahnwesens festlegen: Zahlungserinnerung, 1. und 2. Mahnung: wie viele Tage nach Fälligkeit sie kommen, welche Mahngebühr sie kosten und welcher Text auf der Mahnung steht.</p>
+<p>Je Zeile: Code und Bezeichnung, Stufe, Tage nach Verfall, der Mindestabstand zur letzten Mahnung, die Gebühr und je Sprache ob ein Mahntext da ist. Oben steht das Konto, auf das Mahngebühren gebucht werden (beim Mandanten festgelegt), mit einem roten Hinweis, wenn es fehlt oder nicht bebuchbar ist; dann bricht ein Mahnlauf mit Gebühr ab.</p>
 <ul>
     <li><strong>+ Mahnstufe</strong> legt eine an; <strong>⋮</strong> öffnet eine zum Bearbeiten.</li>
-    <li><strong>Schalter</strong> — nur aktive Stufen zählen im Mahnlauf; eine Rechnung steigt immer auf die nächste aktive Stufe über ihrer bisherigen, nach der letzten wird nicht mehr gemahnt. Bestehende Mahnungen behalten ihre Stufe. Gelöscht wird eine Stufe nie.</li>
+    <li><strong>Schalter</strong>: nur aktive Stufen zählen im Mahnlauf; eine Rechnung steigt immer auf die nächste aktive Stufe über ihrer bisherigen, nach der letzten wird nicht mehr gemahnt. Bestehende Mahnungen behalten ihre Stufe. Gelöscht wird eine Stufe nie.</li>
     <li>Gemahnt wird unter Auftragswesen › Mahnungen.</li>
 </ul>
 
@@ -37,13 +37,13 @@
 
 <section data-help-field="days_after_previous">
 <h3>Tage nach der letzten Mahnung</h3>
-<p>Frühestens so viele Tage nach der letzten Mahnung derselben Rechnung — auch wenn die Tage nach Verfall schon erreicht sind (0–365). Für die erste Mahnung einer Rechnung ohne Bedeutung.</p>
+<p>Frühestens so viele Tage nach der letzten Mahnung derselben Rechnung, auch wenn die Tage nach Verfall schon erreicht sind (0–365). Für die erste Mahnung einer Rechnung ohne Bedeutung.</p>
 </section>
 
 <section data-help-field="fee">
 <h3>Mahngebühr</h3>
 <p>Der Betrag, z.B. <code>20.00</code>; 0 = keine Gebühr. Der Mahnlauf erstellt dafür einen eigenen Gebühren-Beleg und verbucht ihn. Die Mahnung druckt offenen Betrag und Gebühr mit einem QR-Zahlteil über das Total.</p>
-<p><strong>MWST:</strong> Der Betrag ist das, was der Kunde bezahlt. Ist die Firma MWST-pflichtig, gehört die Mahngebühr zum Entgelt der gemahnten Rechnung (ESTV, MWST-Info 04): der Gebühren-Beleg trägt den MWST-Code der Rechnung — bei mehreren Codes den mit dem grössten Anteil — zu ihrem Satz, und die MWST ist im Betrag enthalten (20.00 bei 8.1 % = 18.50 + 1.50 MWST). Ist die Rechnung ohne MWST oder die Firma nicht MWST-pflichtig, ist die Gebühr ohne MWST.</p>
+<p><strong>MWST:</strong> Der Betrag ist das, was der Kunde bezahlt. Ist die Firma MWST-pflichtig, gehört die Mahngebühr zum Entgelt der gemahnten Rechnung (ESTV, MWST-Info 04): der Gebühren-Beleg trägt den MWST-Code der Rechnung (bei mehreren Codes den mit dem grössten Anteil) zu ihrem Satz, und die MWST ist im Betrag enthalten (20.00 bei 8.1 % = 18.50 + 1.50 MWST). Ist die Rechnung ohne MWST oder die Firma nicht MWST-pflichtig, ist die Gebühr ohne MWST.</p>
 </section>
 
 <section data-help-field="document_text">

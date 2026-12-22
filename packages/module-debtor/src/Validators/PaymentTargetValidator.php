@@ -117,19 +117,19 @@ class PaymentTargetValidator extends EntityValidator
             return;
         }
         if (!Iban::hasValidCheckDigits($iban)) {
-            $this->addFieldError($field, 'Die Prüfziffern der ' . $label . ' stimmen nicht — bitte Zeichen für Zeichen vergleichen.');
+            $this->addFieldError($field, 'Die Prüfziffern der ' . $label . ' stimmen nicht. Bitte Zeichen für Zeichen vergleichen.');
             return;
         }
         if (!Iban::isSwissArea($iban)) {
-            $this->addFieldError($field, 'Ein Zahlungsziel trägt eine schweizerische oder liechtensteinische ' . $label . ' — nur die kann auf einem QR-Einzahlungsschein stehen.');
+            $this->addFieldError($field, 'Ein Zahlungsziel trägt eine schweizerische oder liechtensteinische ' . $label . '. Nur die kann auf einem QR-Einzahlungsschein stehen.');
             return;
         }
         if ($qr && !Iban::isQrIban($iban)) {
-            $this->addFieldError($field, 'Das ist keine QR-IBAN (die Stellen 5–9 liegen nicht zwischen 30000 und 31999) — eine normale IBAN gehört ins Feld IBAN.');
+            $this->addFieldError($field, 'Das ist keine QR-IBAN (die Stellen 5–9 liegen nicht zwischen 30000 und 31999). Eine normale IBAN gehört ins Feld IBAN.');
             return;
         }
         if (!$qr && Iban::isQrIban($iban)) {
-            $this->addFieldError($field, 'Das ist eine QR-IBAN — sie gehört ins Feld QR-IBAN (sie trägt immer eine QR-Referenz).');
+            $this->addFieldError($field, 'Das ist eine QR-IBAN. Sie gehört ins Feld QR-IBAN (sie trägt immer eine QR-Referenz).');
             return;
         }
 

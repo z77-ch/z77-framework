@@ -48,7 +48,7 @@ if ($status !== null && $status['waiting'] + $status['sent'] > 0) {
     $band = match (true) {
         $status['waiting'] === 0 => $all ? 'Alle versendet' : $plural($status['sent']) . ' versendet',
         default                  => ($all && $status['sent'] === 0 ? 'Alle im Postausgang' : $plural($status['waiting']) . ' im Postausgang')
-                                    . ($status['rate'] !== '' ? ' — Versand ' . $status['rate'] : '')
+                                    . ($status['rate'] !== '' ? ', Versand ' . $status['rate'] : '')
                                     . ($status['sent'] > 0 ? ' · ' . $status['sent'] . ' versendet' : ''),
     };
     if (!$all) {

@@ -193,7 +193,7 @@ final class InvoiceArchive
 
         return new InvoiceArchiveException(
             'Das archivierte PDF von ' . $document->documentName() . ' (Version ' . $revision->getRevision() . ', ID ' . $revision->getDocumentStamp() . ') '
-            . $what . ' — es wird nicht neu erzeugt. Datei ' . $revision->getFilePath() . ' aus der Datensicherung zurückholen; die Ursache steht im Fehlerprotokoll.'
+            . $what . '. Es wird nicht neu erzeugt. Datei ' . $revision->getFilePath() . ' aus der Datensicherung zurückholen; die Ursache steht im Fehlerprotokoll.'
         );
     }
 }

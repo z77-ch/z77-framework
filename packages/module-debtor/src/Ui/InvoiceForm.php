@@ -292,7 +292,7 @@ final class InvoiceForm
         $pricesMode    = PriceMode::tryFrom($this->header['prices_mode']);
         $this->convert = null;
         if ($pricesMode === null && $mode !== null) {
-            $this->errors['price_mode'] = 'Die Preise lassen sich keinem Preismodus zuordnen — das Fenster neu laden.';
+            $this->errors['price_mode'] = 'Die Preise lassen sich keinem Preismodus zuordnen. Das Fenster neu laden.';
         } elseif ($mode !== null && $pricesMode !== $mode && $this->withVat) {
             if ($rates === null) {
                 throw new \LogicException('InvoiceForm::toDraft() must convert the prices (prices_mode differs from price_mode) — pass VatRates');

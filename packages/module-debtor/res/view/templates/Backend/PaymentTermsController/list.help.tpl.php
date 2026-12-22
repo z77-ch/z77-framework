@@ -7,18 +7,18 @@
  */
 ?>
 <h3>Zahlungskonditionen</h3>
-<p>Zahlungsfrist und Skonto für Rechnungen festlegen: «30 Tage netto», «10 Tage 2 %, 30 Tage netto» und was dazu auf der Rechnung steht — und welche Kondition neue Debitoren bekommen.</p>
+<p>Zahlungsfrist und Skonto für Rechnungen festlegen: «30 Tage netto», «10 Tage 2 %, 30 Tage netto» und was dazu auf der Rechnung steht, und welche Kondition neue Debitoren bekommen.</p>
 <p>Je Zeile: Code und Bezeichnung, Frist und Skonto-Stufen, <strong>Standard</strong> (die Kondition neuer Debitoren), je Sprache ob ein Text für die Rechnung da ist, und wie viele Debitoren sie tragen.</p>
 <ul>
     <li><strong>+ Kondition</strong> legt eine neue an; <strong>⋮</strong> öffnet eine zum Bearbeiten.</li>
-    <li><strong>Schalter</strong> — inaktiv wird die Kondition für neue Debitoren und Rechnungen nicht mehr angeboten; wer sie schon trägt, behält sie. Gelöscht wird eine Kondition nie.</li>
+    <li><strong>Schalter</strong>: inaktiv wird die Kondition für neue Debitoren und Rechnungen nicht mehr angeboten; wer sie schon trägt, behält sie. Gelöscht wird eine Kondition nie.</li>
     <li>Eine Änderung gilt für neue Rechnungen (und Entwürfe beim nächsten Speichern). Fakturierte Rechnungen behalten Fälligkeit, Skonto und Text, mit denen sie fakturiert wurden.</li>
 </ul>
-<p>Das Fälligkeitsdatum («Zahlbar bis») druckt jede Rechnung selbst. Das <strong>Skonto</strong> steht nur im Text — und wird nie automatisch abgezogen: bei der Zahlung im Feld «Skonto» erfassen.</p>
+<p>Das Fälligkeitsdatum («Zahlbar bis») druckt jede Rechnung selbst. Das <strong>Skonto</strong> steht nur im Text und wird nie automatisch abgezogen: bei der Zahlung im Feld «Skonto» erfassen.</p>
 
 <section data-help-field="code">
 <h3>Code</h3>
-<p>Der Schlüssel, den Debitoren und Rechnungen speichern: 2–16 Zeichen, Kleinbuchstaben, Ziffern und Bindestrich, mit einem Buchstaben beginnend (z.B. <code>net-30</code>). Nach dem Anlegen fix — für andere Konditionen eine neue anlegen.</p>
+<p>Der Schlüssel, den Debitoren und Rechnungen speichern: 2–16 Zeichen, Kleinbuchstaben, Ziffern und Bindestrich, mit einem Buchstaben beginnend (z.B. <code>net-30</code>). Nach dem Anlegen fix. Für andere Konditionen eine neue anlegen.</p>
 </section>
 
 <section data-help-field="label">
@@ -37,7 +37,7 @@
 </section>
 
 <section data-help-field="discount_days">
-<h3>Skonto — Tage und Prozent</h3>
+<h3>Skonto: Tage und Prozent</h3>
 <p>Bis zu zwei Stufen, je Tage ab Rechnungsdatum und Prozent (z.B. 10 Tage, 2 %; Prozent wie «2» oder «2.5»). Leer lassen heisst kein Skonto. Die Tage liegen innerhalb der Zahlungsfrist, die frühere Stufe gibt mehr Prozent als die spätere.</p>
 </section>
 

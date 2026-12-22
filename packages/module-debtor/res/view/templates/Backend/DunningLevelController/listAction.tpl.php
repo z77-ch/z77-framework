@@ -40,7 +40,7 @@ $actionBase = $actionBase ?? '/backend/finance/dunning-level';
                     <span class="be-tree__toggle" aria-hidden="true"></span>
 
                     <label class="be-switch be-switch--sm be-tree__switch"
-                           title="<?= $level->isActive() ? 'Aktiv — wird im Mahnlauf verwendet' : 'Inaktiv — nur noch an bestehenden Mahnungen' ?>">
+                           title="<?= $level->isActive() ? 'Aktiv: wird im Mahnlauf verwendet' : 'Inaktiv: nur noch an bestehenden Mahnungen' ?>">
                         <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $level->getLabel()) ?>"
                                data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= e((string) $level->getId()) ?>"<?= $level->isActive() ? ' checked' : '' ?>>
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

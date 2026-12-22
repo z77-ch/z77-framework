@@ -33,8 +33,8 @@ final class JournalPdf
     public static function render(array $documents, array $totals, ?array $preview, ?InvoiceJournalPosting $posting, ?\Z77\Module\Mandator\Entities\Mandator $mandator, string $currency): PdfDocument
     {
         $title = $posting === null
-            ? 'Faktura-Journal — nicht verbucht, Stand ' . (new \DateTimeImmutable())->format('d.m.Y H:i')
-            : 'Faktura-Journal — verbucht am ' . $posting->getPostedAt()->format('d.m.Y H:i') . ' von ' . $posting->getPostedBy();
+            ? 'Faktura-Journal: nicht verbucht, Stand ' . (new \DateTimeImmutable())->format('d.m.Y H:i')
+            : 'Faktura-Journal: verbucht am ' . $posting->getPostedAt()->format('d.m.Y H:i') . ' von ' . $posting->getPostedBy();
 
         return PdfDocument::create($title, $mandator?->getName() ?? '')->partial(self::LAYOUT, [
             'documents' => $documents,

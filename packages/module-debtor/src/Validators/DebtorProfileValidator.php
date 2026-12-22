@@ -52,7 +52,7 @@ class DebtorProfileValidator extends EntityValidator
     public function validateContact(?Contact $contact): void
     {
         if ($contact === null || $contact->getId() === null) {
-            $this->addFieldError('contact_id', 'Ohne Kontakt gibt es keinen Debitor — bitte einen gespeicherten Kontakt wählen.');
+            $this->addFieldError('contact_id', 'Ohne Kontakt gibt es keinen Debitor. Bitte einen gespeicherten Kontakt wählen.');
             return;
         }
 
@@ -61,7 +61,7 @@ class DebtorProfileValidator extends EntityValidator
         // keeps working and stays editable after its contact was deactivated,
         // because open items and documents are already written against it.
         if ($this->entity->getId() === null && !$contact->isActive()) {
-            $this->addFieldError('contact_id', 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Debitor angelegt.');
+            $this->addFieldError('contact_id', 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Debitor angelegt.');
             return;
         }
 
@@ -108,7 +108,7 @@ class DebtorProfileValidator extends EntityValidator
         if ($this->requireActiveTerms && !$terms->isActive()) {
             $this->addFieldError(
                 'payment_terms_code',
-                'Zahlungskonditionen «' . $terms->getLabel() . '» sind inaktiv — nur ein unveränderter Debitor behält sie.'
+                'Zahlungskonditionen «' . $terms->getLabel() . '» sind inaktiv. Nur ein unveränderter Debitor behält sie.'
             );
         }
     }

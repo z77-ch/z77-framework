@@ -144,7 +144,7 @@ final class DebtorContactRole implements ContactRoleInterface, ListsContacts
     private function refusalToOpen(Contact $contact): ?string
     {
         if (!$contact->isActive()) {
-            return 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Debitor angelegt.';
+            return 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Debitor angelegt.';
         }
 
         return $this->refusalForTerms();
@@ -153,7 +153,7 @@ final class DebtorContactRole implements ContactRoleInterface, ListsContacts
     private function refusalForTerms(): ?string
     {
         return $this->terms()->defaultForNewDebtor() === null
-            ? 'Keine aktiven Standard-Zahlungskonditionen — zuerst unter Stammdaten › Auftragswesen › Zahlungskonditionen eine aktive Kondition als «Standard» markieren.'
+            ? 'Keine aktiven Standard-Zahlungskonditionen. Zuerst unter Stammdaten › Auftragswesen › Zahlungskonditionen eine aktive Kondition als «Standard» markieren.'
             : null;
     }
 

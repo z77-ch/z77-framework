@@ -45,7 +45,7 @@ final class DocumentTextRule
         $default = $i18n->getDefaultLanguage();
         if ($texts !== [] && trim($texts[$default] ?? '') === '') {
             return 'Der Text in der Standardsprache «' . mb_strtoupper($default)
-                . '» fehlt — er ist der Rückfall für jede andere Sprache.';
+                . '» fehlt. Er ist der Rückfall für jede andere Sprache.';
         }
 
         return null;

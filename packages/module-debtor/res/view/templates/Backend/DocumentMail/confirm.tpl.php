@@ -61,11 +61,11 @@ $winAttr  = $window
         <div class="be-list__section-header"><h2 class="be-list__section-title"><?= e($title) ?></h2></div>
         <?php endif; ?>
         <?php if (empty($mailable)): ?>
-        <div class="be-modal__alert be-modal__alert--error">Das Modul «Mailing» (Postausgang) ist nicht installiert — Belege können nicht per E-Mail gesendet werden.</div>
+        <div class="be-modal__alert be-modal__alert--error">Das Modul «Mailing» (Postausgang) ist nicht installiert. Belege können nicht per E-Mail gesendet werden.</div>
         <?php elseif ($mail === null): ?>
-        <div class="be-modal__alert be-modal__alert--error" data-mail-skipped><?= e($documentName) ?>: <?= e((string) $reason) ?> — keine E-Mail möglich. <?= e($addressNote ?? '') ?></div>
+        <div class="be-modal__alert be-modal__alert--error" data-mail-skipped><?= e($documentName) ?>: <?= e((string) $reason) ?>. Keine E-Mail möglich. <?= e($addressNote ?? '') ?></div>
         <?php elseif (empty($mailReady)): ?>
-        <div class="be-modal__alert">Der E-Mail-Versand ist nicht eingerichtet (Service › E-Mail, Absender und Versandart) — die E-Mail wartet im Postausgang, bis er es ist.</div>
+        <div class="be-modal__alert">Der E-Mail-Versand ist nicht eingerichtet (Service › E-Mail, Absender und Versandart). Die E-Mail wartet im Postausgang, bis er es ist.</div>
         <?php endif; ?>
         <?php if (!empty($mailable) && $mail !== null): ?>
         <?= $this->partial('partials/senderIdentityField', $senders, 'Z77\\Shared') ?>

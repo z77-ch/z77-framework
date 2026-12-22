@@ -75,7 +75,7 @@ $listUrl    = $actionBase . '/list';
         </div>
     </div>
     <?php if ($messages === []): ?>
-    <p class="be-list__empty"><?= $state->isActive() ? 'Keine Meldung gefunden.' : ($view === 'done' ? 'Noch keine erledigte Meldung.' : 'Keine offene Meldung — alles verbucht oder ignoriert.') ?></p>
+    <p class="be-list__empty"><?= $state->isActive() ? 'Keine Meldung gefunden.' : ($view === 'done' ? 'Noch keine erledigte Meldung.' : 'Keine offene Meldung. Alles verbucht oder ignoriert.') ?></p>
     <?php endif; ?>
     <?= $this->partial('partials/pager', [
         'paging'      => $paging,

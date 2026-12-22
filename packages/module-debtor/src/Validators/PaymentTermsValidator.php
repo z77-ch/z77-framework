@@ -84,7 +84,7 @@ class PaymentTermsValidator extends EntityValidator
                 return;
             }
             if (isset($seenDays[$tier['days']])) {
-                $this->addFieldError('discounts', 'Zwei Skonto-Stufen mit ' . $tier['days'] . ' Tagen — die Tage müssen sich unterscheiden.');
+                $this->addFieldError('discounts', 'Zwei Skonto-Stufen mit ' . $tier['days'] . ' Tagen. Die Tage müssen sich unterscheiden.');
                 return;
             }
             if ($previous !== null && $tier['percent'] >= $previous) {
@@ -103,7 +103,7 @@ class PaymentTermsValidator extends EntityValidator
     public function validateDefault(bool $default): void
     {
         if ($default && !$this->entity->isActive()) {
-            $this->addFieldError('default', 'Inaktive Konditionen können nicht Standard sein — zuerst aktivieren.');
+            $this->addFieldError('default', 'Inaktive Konditionen können nicht Standard sein. Zuerst aktivieren.');
         }
     }
 

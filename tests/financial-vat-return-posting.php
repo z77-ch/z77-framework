@@ -209,7 +209,7 @@ final class HarnessOpenInvoiceCheck implements \Z77\Persistence\Doctrine\OpenWor
 {
     public function check(string $scope, array $parameters): iterable
     {
-        yield \Z77\Persistence\Doctrine\OpenWork\Finding::blocking('1 Rechnung dieser Periode im Faktura-Journal noch nicht verbucht — zuerst «Journal verbuchen».', 'invoice-journal');
+        yield \Z77\Persistence\Doctrine\OpenWork\Finding::blocking('1 Rechnung dieser Periode im Faktura-Journal noch nicht verbucht. Zuerst «Journal verbuchen».', 'invoice-journal');
     }
 }
 

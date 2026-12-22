@@ -176,29 +176,29 @@ if ($isEdit) {
     // become dirty (disabled fieldset, no «Speichern») — its buttons carry no lock. Without the script they stay
     // active; the server reads the stored document (and `confirm-finalize` its version) anyway (Rule 7).
     $waits     = static fn(string $why): string => $editable ? ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e($why) . '"' : '';
-    $dropWait  = $waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren');
+    $dropWait  = $waits('Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Änderungen gingen verloren');
     /** A link that stays in the window (ADR-047): `data-window-link`; on a page a plain link. `$wait`: its lock. */
     $winBtn = static fn(string $href, string $label, string $title = '', string $wait = ''): string
         => '<a class="be-btn be-btn--ghost" href="' . e($href) . '" data-window-link' . ($title !== '' ? ' title="' . e($title) . '"' : '') . $wait . '>' . e($label) . '</a>';
     // «Per E-Mail …» (owner 2026-11-13): THIS document by e-mail — the confirmation in this window; sent before,
     // it says so and the button reads «Erneut senden». A document is sent again one at a time, never as a run.
-    $mailBtn = $winBtn($actionBase . '/confirm-document-mail?id=' . $id, 'Per E-Mail …', 'Diesen Beleg per E-Mail senden — auch erneut', $waits('Erst speichern — gesendet wird der gespeicherte Stand'));
+    $mailBtn = $winBtn($actionBase . '/confirm-document-mail?id=' . $id, 'Per E-Mail …', 'Diesen Beleg per E-Mail senden, auch erneut', $waits('Erst speichern. Gesendet wird der gespeicherte Stand'));
     if ($editable && $document->isInJournal()) {
         // An issued document in the Faktura-Journal (ADR-054, steps 4 / 6 / 8): its archived PDF, its deletion
         // (with a reason, in this window) and the mail of its current version (the result list — a page).
         $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Das abgelegte PDF der aktuellen Version (neuer Tab)"'
-            . $waits('Erst speichern — das PDF zeigt den gespeicherten Stand') . '>PDF</a>';
+            . $waits('Erst speichern. Das PDF zeigt den gespeicherten Stand') . '>PDF</a>';
         $kindWord = $document->isCreditNote() ? 'Gutschrift' : 'Rechnung';
-        $extra .= $winBtn($actionBase . '/confirm-delete?id=' . $id, $kindWord . ' löschen …', 'Die fakturierte, noch nicht verbuchte ' . $kindWord . ' löschen — sie bleibt mit Nummer und Grund unter «Gelöscht»', $dropWait);
+        $extra .= $winBtn($actionBase . '/confirm-delete?id=' . $id, $kindWord . ' löschen …', 'Die fakturierte, noch nicht verbuchte ' . $kindWord . ' löschen. Sie bleibt mit Nummer und Grund unter «Gelöscht»', $dropWait);
         $extra .= $mailBtn;
     } elseif ($editable) {
         // A draft (owner 2026-10-10 / 2026-10-13): the preview, the delete, and the booking print — which leaves
         // the window for its confirmation PAGE (DEBTOR-WIN-002) and then prints into a new tab.
-        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Vorschau als PDF (neuer Tab) — ohne Nummer und ohne Zahlteil"'
-            . $waits('Erst speichern — die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>';
-        $extra .= $winBtn($actionBase . '/confirm-discard?id=' . $id, 'Entwurf löschen …', 'Den Entwurf löschen — er hat keine Nummer, nichts ist verbucht', $dropWait);
-        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-finalize?' . http_build_query(['doc' => [$id . ':' . (int) ($version ?? $document->getVersion())]])) . '" title="Nummer vergeben, PDF ablegen und drucken — ins Faktura-Journal, noch nicht verbucht"'
-            . $waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>';
+        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Vorschau als PDF (neuer Tab), ohne Nummer und ohne Zahlteil"'
+            . $waits('Erst speichern. Die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>';
+        $extra .= $winBtn($actionBase . '/confirm-discard?id=' . $id, 'Entwurf löschen …', 'Den Entwurf löschen. Er hat keine Nummer, nichts ist verbucht', $dropWait);
+        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-finalize?' . http_build_query(['doc' => [$id . ':' . (int) ($version ?? $document->getVersion())]])) . '" title="Nummer vergeben, PDF ablegen und drucken. Ins Faktura-Journal, noch nicht verbucht"'
+            . $waits('Erst speichern. Fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>';
     } else {
         $extra .= '<a class="be-btn be-btn--ghost" href="' . e($pdfUrl) . '" target="_blank" rel="noopener" title="Als PDF öffnen (neuer Tab)">PDF</a>';
         if ($document->isIssued()) {
@@ -254,7 +254,7 @@ if ($isEdit) {
         <?php if ($correction !== null && !$correction->isNone()): ?>
         <?php // The band of the save (step 4): the server's classification, one button confirms it with the fields as posted. ?>
         <div class="be-modal__alert<?= $correction->isReplacement() ? ' be-modal__alert--error' : '' ?>" data-invoice-correction="<?= e($correction->kind) ?>">
-            <strong><?= e(ucfirst($correctionWord)) ?></strong> — <?= e($correction->summary()) ?>.
+            <strong><?= e(ucfirst($correctionWord)) ?></strong> (<?= e($correction->summary()) ?>).
             <?php if ($correction->isReplacement()): ?>
             <?= e($document->documentName()) ?> wird <strong>ersetzt</strong> (bleibt mit Nummer unter «Ersetzt»); die neue Rechnung erhält eine neue Nummer aus dem Monat ihres Rechnungsdatums und druckt «ersetzt <?= e($document->documentName()) ?> (ID <?= e((string) $document->getDocumentStamp()) ?>)».
             <?php else: ?>
@@ -522,7 +522,7 @@ if ($isEdit) {
                     'currency' => \Z77\Module\Debtor\Services\DebtorCurrency::base(),
                     'vat'      => $form->withVat,
                     'stored'   => $editable ? 'gespeichert' : '',
-                    'live'     => 'laufend aus den Zeilen, ohne Rundung — massgebend ist das Total nach dem Speichern',
+                    'live'     => 'laufend aus den Zeilen, ohne Rundung. Massgebend ist das Total nach dem Speichern',
                     'fmt'      => $fmt,
                 ], 'Z77\\Module\\Debtor') ?>
             </div>

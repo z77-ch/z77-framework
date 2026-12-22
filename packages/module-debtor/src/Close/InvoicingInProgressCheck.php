@@ -56,9 +56,9 @@ final class InvoicingInProgressCheck implements OpenWorkCheckInterface
             yield Finding::blocking(
                 (string) $row['state'] === InvoiceState::Issued->value
                     // Issued (ADR-054): numbered and with the customer, waiting in the Faktura-Journal.
-                    ? $label . ' ' . $row['number'] . ' vom ' . $date . $whom . ' ist fakturiert, aber nicht verbucht — im Faktura-Journal «Journal verbuchen».'
+                    ? $label . ' ' . $row['number'] . ' vom ' . $date . $whom . ' ist fakturiert, aber nicht verbucht. Im Faktura-Journal «Journal verbuchen».'
                     // A draft has no number (owner 2026-10-10: it is drawn by «Fakturieren») — named by date and customer.
-                    : $label . ' (Entwurf) vom ' . $date . $whom . ' ist noch in Fakturierung, also nicht verbucht — mit «Fakturieren …» fakturieren und das Faktura-Journal verbuchen oder, wenn nicht mehr gebraucht, «Entwurf löschen …».',
+                    : $label . ' (Entwurf) vom ' . $date . $whom . ' ist noch in Fakturierung, also nicht verbucht. Mit «Fakturieren …» fakturieren und das Faktura-Journal verbuchen oder, wenn nicht mehr gebraucht, «Entwurf löschen …».',
                 'invoice:' . $row['id']
             );
         }

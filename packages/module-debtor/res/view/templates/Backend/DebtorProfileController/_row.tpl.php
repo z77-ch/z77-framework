@@ -36,7 +36,7 @@ $terms      = $profile === null ? null : ($termsByCode[$profile->getPaymentTerms
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <?php if ($profile !== null): ?>
                         <span class="be-list__cell be-list__cell--switch">
-                            <label class="be-switch be-switch--sm" title="<?= $profile->isActive() ? 'Aktiv — wird für neue Rechnungen angeboten' : 'Inaktiv — nur noch für bestehende Belege' ?>">
+                            <label class="be-switch be-switch--sm" title="<?= $profile->isActive() ? 'Aktiv: wird für neue Rechnungen angeboten' : 'Inaktiv: nur noch für bestehende Belege' ?>">
                                 <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $name) ?>"
                                        data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= (int) $profile->getId() ?>"<?= $profile->isActive() ? ' checked' : '' ?>>
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
