@@ -111,9 +111,12 @@ if ($status !== null && $status['waiting'] + $status['sent'] > 0) {
             </div>
             <?php endforeach; ?>
         </div>
-        <p class="be-form__hint">
-            Die Dokumente sind fakturiert, ihre PDFs unveränderlich abgelegt; verbucht werden sie mit «Journal verbuchen» im Faktura-Journal. <?= $mailable ? ($withMail === $count ? 'Alle haben eine E-Mail-Adresse.' : $withMail . ' von ' . $count . ' haben eine E-Mail-Adresse — die anderen werden beim Versand übersprungen.') : 'Für den Versand per E-Mail fehlt das Modul «Mailing» (Postausgang).' ?>
-            Diese Liste bleibt über ihre Adresse erreichbar; die PDFs lassen sich auch später in den Listen «Fakturiert» und «Verbucht» öffnen.
-        </p>
+        <?php // State lines only (hint sweep 2026-12-22, D7): the next step, the page's address and the
+              // later PDFs are the help's (`bookingResult.help`). ?>
+        <?php if (!$mailable): ?>
+        <p class="be-form__hint">Für den Versand per E-Mail fehlt das Modul «Mailing» (Postausgang).</p>
+        <?php elseif ($withMail < $count): ?>
+        <p class="be-form__hint"><?= $withMail ?> von <?= $count ?> haben eine E-Mail-Adresse, die anderen werden beim Versand übersprungen.</p>
+        <?php endif; ?>
     </div>
 </div>

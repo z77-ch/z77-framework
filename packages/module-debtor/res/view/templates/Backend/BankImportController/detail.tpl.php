@@ -82,6 +82,5 @@ $rowContext = [
             'unit'        => 'Zahlungen',
             'regionLinks' => true,
         ], 'Z77\Shared') ?>
-        <p class="be-form__hint">Verbuchen legt je zugeordnete Transaktion eine Zahlung auf der Rechnung an (Valuta, Konto des Zahlungsziels). Mehr als offen: der Rest bleibt als Überzahlung stehen. Bereits beglichen: nichts gebucht, die Transaktion wird wieder offen.</p>
     </div>
 </div>

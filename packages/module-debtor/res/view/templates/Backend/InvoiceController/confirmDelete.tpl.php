@@ -60,6 +60,6 @@ $row        = static fn(string $label, string $text): string => '<div class="be-
             <label for="invoice-delete-reason">Grund</label>
             <textarea id="invoice-delete-reason" name="reason" rows="2" maxlength="255" required aria-invalid="<?= ($error ?? '') !== '' && trim($reason ?? '') === '' ? 'true' : 'false' ?>"><?= e($reason ?? '') ?></textarea>
         </div>
-        <p class="be-form__hint">Die Rechnung ist fakturiert, aber nicht verbucht. Sie bleibt mit ihrer Nummer, dem PDF und dem Grund unter «Gelöscht» aufbewahrt — so ist die Nummer erklärt. Noch wartende E-Mails zu ihr werden abgebrochen; nichts wird verbucht oder storniert.</p>
+        <p class="be-form__hint">Die Rechnung ist fakturiert, aber nicht verbucht. Sie bleibt mit ihrer Nummer, dem PDF und dem Grund unter «Gelöscht» aufbewahrt, so ist die Nummer erklärt. Noch wartende E-Mails zu ihr werden abgebrochen; nichts wird verbucht oder storniert.</p>
     </form>
 </div>

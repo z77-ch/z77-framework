@@ -33,7 +33,7 @@
 
 <section data-help-field="default">
 <h3>Standard</h3>
-<p>Angekreuzt bekommen neue Debitoren diese Konditionen. Es gibt nur einen Standard — das Kreuz hier nimmt es der bisherigen. Eine inaktive Kondition kann nicht Standard sein.</p>
+<p>Eingeschaltet bekommen neue Debitoren diese Konditionen. Es gibt nur einen Standard: der Schalter hier nimmt ihn der bisherigen. Eine inaktive Kondition kann nicht Standard sein.</p>
 </section>
 
 <section data-help-field="discount_days">
@@ -48,5 +48,5 @@
 
 <section data-help-field="document_text">
 <h3>Text auf dem Beleg</h3>
-<p>Der Satz, der auf der Rechnung unter den Beträgen steht, z.B. «Zahlbar innert 30 Tagen netto, innert 10 Tagen mit 2 % Skonto.» Je Sprache ein Feld; die Rechnung nimmt den Text in der Sprache des Kunden, sonst den der Standardsprache. Ist eine Sprache ausgefüllt, muss die Standardsprache es auch sein. Leer = kein Satz.</p>
+<p>Der Satz, der auf der Rechnung unter den Beträgen steht, z.B. «Zahlbar innert 30 Tagen netto, innert 10 Tagen mit 2 % Skonto.» Je Sprache ein Feld; die Rechnung nimmt den Text in der Sprache des Kunden, sonst den der <strong>Standardsprache</strong>, des ersten Felds. Sie ist der Rückfall für jede andere. Ist eine Sprache ausgefüllt, muss die Standardsprache es auch sein. Leer = kein Satz.</p>
 </section>

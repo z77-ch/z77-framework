@@ -11,7 +11,8 @@
 <p>Ohne aktives Zahlungsziel hat eine Rechnung keinen Zahlteil, und Zahlungseingänge (camt.054) werden nur zu einem erfassten Konto eingelesen.</p>
 <p><strong>Barverkauf (Kasse):</strong> Ein Zahlungsziel ist immer ein <strong>Bankkonto</strong> — IBAN oder QR-IBAN ist Pflicht. Für die Kasse wird keines angelegt. Eine bar bezahlte Rechnung: in der Rechnung (Auftragswesen › Rechnungen) beim Zahlungsziel <strong>kein Zahlteil</strong> wählen, nach dem Verbuchen die Zahlung mit <strong>Zahlung erfassen</strong> auf Konto <code>1000</code> Kasse buchen.</p>
 <p>Ein <strong>Auftrag</strong> übernimmt beim Anlegen das erste aktive Zahlungsziel; im Auftrag lässt es sich nicht wählen. Die Rechnung, die «Fakturieren …» im Auftrag erstellt, trägt darum dessen QR-Zahlteil. Wird bar bezahlt, bleibt der Zahlteil ungenutzt — die Zahlung ebenso mit «Zahlung erfassen» auf <code>1000</code> Kasse buchen.</p>
-<p>Je Zeile: Code und Bezeichnung, die QR-IBAN und / oder IBAN, das Buchhaltungskonto und der <strong>Empfänger</strong>, wie er auf dem Zahlteil steht («vom Mandanten», wenn die Felder leer sind). <strong>Konto prüfen</strong> heisst: das Konto fehlt in der Buchhaltung, ist eine Gruppe oder inaktiv.</p>
+<p>Je Zeile: Code und Bezeichnung, die QR-IBAN und / oder IBAN, das Buchhaltungskonto und der <strong>Empfänger</strong>, wie er auf dem Zahlteil steht («vom Mandanten», wenn die Felder leer sind). <strong>Konto prüfen</strong> heisst: das Konto fehlt in der Buchhaltung, ist eine Gruppe oder inaktiv. <strong>ungeprüft</strong> heisst: die Buchhaltung liegt ausserhalb von z77 (ohne das Modul z77/module-financial), das Konto wird nicht geprüft.</p>
+<p>Eine neue Installation hat kein Zahlungsziel: eine IBAN lässt sich nicht erraten, darum wird nichts vorbelegt.</p>
 <ul>
     <li><strong>+ Zahlungsziel</strong> legt eines an; <strong>⋮</strong> öffnet eines zum Bearbeiten.</li>
     <li><strong>Schalter</strong> — inaktiv wird das Zahlungsziel für neue Rechnungen nicht mehr angeboten und nimmt keine neuen Zahlungseingänge an; ausgestellte Rechnungen behalten ihren Zahlteil. Gelöscht wird ein Zahlungsziel nie.</li>
@@ -40,7 +41,7 @@
 
 <section data-help-field="account_number">
 <h3>Konto in der Buchhaltung</h3>
-<p>Die Kontonummer der Bank im Kontenplan, z.B. <code>1020</code>: darauf werden die Zahlungen gebucht, die über dieses Zahlungsziel eingehen. Mit der Buchhaltung im System wird geprüft, dass es das Konto gibt und es bebuchbar ist.</p>
+<p>Die Kontonummer der Bank im Kontenplan, z.B. <code>1020</code>: darauf werden die Zahlungen gebucht, die über dieses Zahlungsziel eingehen. Mit der Buchhaltung im System wird geprüft, dass es das Konto gibt und es bebuchbar ist; ohne das Modul z77/module-financial wird die Nummer nicht geprüft.</p>
 </section>
 
 <section data-help-field="holder_name">

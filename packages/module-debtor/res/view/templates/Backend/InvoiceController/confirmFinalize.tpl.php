@@ -60,6 +60,6 @@ $actionBase = $actionBase ?? '/backend/finance/invoice';
             </div>
             <?php endforeach; ?>
         </div>
-        <p class="be-form__hint">Fakturieren vergibt die Belegnummern, legt das PDF jedes Dokuments unveränderlich ab (mit seiner ID neben der Nummer) und zeigt die Dokumente danach als Liste — jedes PDF einzeln, alle als ein PDF, als ZIP oder per E-Mail. <strong>Verbucht wird noch nichts:</strong> die Dokumente stehen im <strong>Faktura-Journal</strong>, bis es mit «Journal verbuchen» in die Buchhaltung übernommen wird.</p>
+        <p class="be-form__hint">Fakturieren vergibt die Belegnummern und legt das PDF jedes Dokuments unveränderlich ab (mit seiner ID neben der Nummer). <strong>Verbucht wird noch nichts:</strong> die Dokumente stehen im <strong>Faktura-Journal</strong>, bis es mit «Journal verbuchen» in die Buchhaltung übernommen wird.</p>
     </form>
 </div>

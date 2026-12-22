@@ -8,7 +8,9 @@
  *   - the leading cells (table rule 5): the checkbox of the form `#dunning-run` (pre-ticked), then
  *     the lock — the invoice is posted, read only — that opens its WINDOW (ADR-047);
  *   - «Mahnlauf starten» is bound to the selection, so it stands in the selection bar ABOVE the list
- *     (green — it writes notices and posts fees), with its fact line;
+ *     (green — it writes notices and posts fees); no hint line beside it (hint sweep 2026-12-22,
+ *     D7): which invoices and which date are the help's «Mahnlauf starten», the day stands in the
+ *     toolbar's «Stichtag»;
  *   - «Nächste Stufe» is plain text like every cell; a refusal of the due list (no level, a
  *     backdated or future day) stands as the error line instead of a list;
  *   - no section title: the active tab names the list (LIST-TAB-TITLE-001); no explanation on the
@@ -48,7 +50,6 @@ $listUrl = $actionBase . '/list';
                 <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
                 <span class="be-btn__label">Mahnlauf starten</span>
             </button>
-            <small class="be-list__cell--muted">für die angekreuzten Rechnungen, datiert auf den <?= e($asOf->format('d.m.Y')) ?></small>
         </div>
         <?php endif; ?>
 

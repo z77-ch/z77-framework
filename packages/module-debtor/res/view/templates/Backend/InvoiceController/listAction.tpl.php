@@ -29,7 +29,8 @@
  *     a green confirm (`.be-btn--confirm`) submitting `#invoice-finalize`
  *     through the `form` attribute. Without script the bar cannot count the
  *     ticked rows («n ausgewählt»), so it always shows in the invoicing view
- *     and names the count on the confirmation page instead;
+ *     and names the count on the confirmation page instead. No hint line beside it: what it does
+ *     is the help's «Entwürfe fakturieren» (backend-screen.md §5, D7; hint sweep 2026-12-22);
  *   - the whole list is a FETCH REGION (`invoice-find-list`): sort / page /
  *     search reload only this part, and a save in a window opened from here
  *     (the mask and what it links, «+ Rechnung») reloads it
@@ -75,7 +76,6 @@ $editableIn = static fn(\Z77\Module\Debtor\Entities\Invoice $d): bool => $d->isD
                 <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
                 <span class="be-btn__label">Fakturieren …</span>
             </button>
-            <small class="be-list__cell--muted">die angekreuzten Entwürfe nummerieren und drucken (ins Faktura-Journal, noch nicht verbucht) — die Bestätigung nennt Anzahl und Total</small>
         </div>
         <?php endif; ?>
 

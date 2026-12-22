@@ -38,13 +38,13 @@
 
 <section data-help-field="loss">
 <h3>Verlust</h3>
-<p>Was nicht mehr bezahlt wird und abgeschrieben wird (Debitorenverlust). Kürzt wie Skonto Umsatz und MWST anteilig.</p>
+<p>Was nicht mehr bezahlt wird und abgeschrieben wird (Debitorenverlust). Kürzt wie Skonto Umsatz und MWST anteilig pro Steuercode; Gebühren tun das nicht.</p>
 <p>Weil Skonto und Verlust die MWST kürzen, gehen sie nicht in eine MWST-Periode, deren Abrechnung schon gebucht ist: eine neue Zahlung mit Valuta dort nur ohne Skonto und Verlust erfassen — diese separat mit einem Datum in der laufenden Periode. Eine Zahlung, die dort schon Skonto oder Verlust trägt, lässt sich nicht mehr ändern oder löschen.</p>
 </section>
 
 <section data-help-field="rest_loss">
 <h3>Rest als Verlust ausbuchen</h3>
-<p>Angekreuzt füllt das Speichern den Verlust mit dem, was nach Zahlung, Skonto und Gebühren noch offen ist — der Beleg ist danach erledigt. Praktisch für einen kleinen Rest, den niemand mehr einfordert.</p>
+<p>Eingeschaltet füllt das Speichern den Verlust mit dem, was nach Zahlung, Skonto und Gebühren noch offen ist: die Differenz zum offenen Betrag geht auf das Verlustkonto, der Beleg ist danach erledigt. Praktisch für einen kleinen Rest, den niemand mehr einfordert.</p>
 </section>
 
 <section data-help-field="note">

@@ -53,7 +53,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code <small>(2–16 Zeichen a–z, 0–9, Bindestrich<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Code</label>
                 <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="16" autocomplete="off"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('code')) ?>
@@ -65,23 +65,23 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('label')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Zahlungsfrist in Tagen <small>(0 = zahlbar sofort)</small></label>
+                <label>Zahlungsfrist in Tagen</label>
                 <input type="number" name="due_days" value="<?= e((string) $entry->getDueDays()) ?>" min="0" max="365" required
                        aria-invalid="<?= $validator->hasFieldError('due_days') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('due_days')) ?>
             </div>
         </div>
         <div class="be-form__field" data-z77-field-wrapper>
-            <label class="be-choice">
-                <input type="checkbox" class="be-choice__input" name="default" value="1"<?= $entry->isDefault() ? ' checked' : '' ?>
+            <label class="be-switch">
+                <input type="checkbox" class="be-switch__input" id="payment-terms-default" name="default" value="1"<?= $entry->isDefault() ? ' checked' : '' ?>
                        aria-invalid="<?= $validator->hasFieldError('default') ? 'true' : 'false' ?>">
-                <span class="be-choice__label">Standard — neue Debitoren erhalten diese Konditionen</span>
+                <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
+                <span class="be-switch__label">Standard</span>
             </label>
             <?= raw($fieldError('default')) ?>
         </div>
 
         <div class="be-form__section">Skonto</div>
-        <p class="be-form__hint">Je Stufe Tage und Prozent — leer lassen heisst «kein Skonto». Die frühere Stufe gibt mehr Prozent als die spätere.</p>
         <div class="be-form__grid" data-z77-field-wrapper>
             <?php for ($row = 1; $row <= $maxTiers; $row++): ?>
             <div class="be-form__field">
@@ -102,11 +102,10 @@ $fieldError = function (string $name) use ($validator): string {
         <?= raw($fieldError('discounts')) ?>
 
         <div class="be-form__section">Text auf dem Beleg</div>
-        <p class="be-form__hint">Was auf der Rechnung steht. Die Standardsprache ist der Rückfall für jede andere.</p>
         <div data-z77-field-wrapper>
             <?php foreach ($languages as $i => $language): ?>
             <div class="be-form__field">
-                <label><?= e(mb_strtoupper($language)) ?><?= $i === 0 ? ' <small>(Standardsprache)</small>' : '' ?></label>
+                <label><?= e(mb_strtoupper($language)) ?></label>
                 <textarea name="document_text[<?= e($language) ?>]" rows="2" maxlength="500"><?= e($entry->getDocumentText()[$language] ?? '') ?></textarea>
             </div>
             <?php endforeach; ?>

@@ -3,7 +3,7 @@
  * The Faktura-Journal (ADR-054, step 3 of the build plan) — one tab at a time (toolbar):
  *
  *   - «Im Journal»: the pending step at the top (backend-screen.md §4 — «a pending step must be
- *     visible»): count, total and the oldest date, or — red — the blockers («Neu fakturieren
+ *     visible»): count, total and the oldest date (no hint line, hint sweep 2026-12-22, D7), or — red — the blockers («Neu fakturieren
  *     nötig», with each document's mask); then a STANDARD LIST (listing.md) of the issued
  *     documents — the state icon opens the document's mask as a window (ADR-047), every
  *     searchable cell a `<label for>` of its column search; under the list the totals per VAT code
@@ -63,7 +63,6 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
         <?php elseif ($totals['count'] > 0): ?>
         <div class="be-list__bar" role="status" data-journal-pending="<?= (int) $totals['count'] ?>">
             <span><strong><?= (int) $totals['count'] ?> <?= $totals['count'] === 1 ? 'Dokument' : 'Dokumente' ?> im Journal · noch nicht verbucht</strong> · Total <?= e($fmt($money($totals['gross']))) ?><?= $totals['oldest'] !== null ? ' · ältestes vom ' . e((new \DateTimeImmutable($totals['oldest']))->format('d.m.Y')) : '' ?></span>
-            <small class="be-list__cell--muted">«Journal verbuchen …» übernimmt alle in die Buchhaltung</small>
         </div>
         <?php endif; ?>
         <?php endif; ?>
@@ -136,7 +135,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
             </div>
         </div>
         <?php if (!$posted && $documents === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Dokument gefunden.' : 'Das Faktura-Journal ist leer — fakturierte Rechnungen erscheinen hier, bis das Journal verbucht ist.' ?></p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Kein Dokument gefunden.' : 'Das Faktura-Journal ist leer.' ?></p>
         <?php elseif ($posted && $protocols === []): ?>
         <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Journal verbucht.' ?></p>
         <?php endif; ?>

@@ -152,6 +152,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-debtor — the debtor screens carry no hint sentences any more; the explanations are in the help** (backend-screen.md §5, D7).
+  Gone from the screens: the line beside «Fakturieren …», «Mahnlauf starten», «Per E-Mail senden …», «Verbuchen» and in the
+  Faktura-Journal's step bar; the notes in the labels of the Zahlungskonditionen, Zahlungsziele, Mahnstufen and Debitor dialogs; the
+  intro band of Zahlungseingänge and the paragraphs under the bank message, the payment and the mail confirmations. Each sentence is
+  in the help of its screen (new sections «Kontakt» and «Kundennummer» in the Debitor help). «Mahnsperre», «Standard» and «Rest als
+  Verlust ausbuchen» are switches. Warnings of irreversible steps stay. No migration; an override of one of these templates keeps its
+  own text.
 - **module-backend — Service › Protokolle › Formular-Protokoll: the lines are searched, sorted and paged.** The list stopped at the newest
   300; now every line read can be reached, by time, form, country, address, outcome, identity or origin, with «Spalten» and 50 per page.
   «Formular» is a filter in the toolbar. The counts above and «Land sperren» stay; they count every line read of the chosen form. The page

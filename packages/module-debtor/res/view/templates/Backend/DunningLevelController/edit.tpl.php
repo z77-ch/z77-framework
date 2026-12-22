@@ -43,7 +43,7 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code <small>(2–16 Zeichen a–z, 0–9, Bindestrich<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Code</label>
                 <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="16" autocomplete="off"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('code')) ?>
@@ -55,7 +55,7 @@ $fieldError = function (string $name) use ($validator): string {
                 <?= raw($fieldError('label')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Stufe <small>(die Reihenfolge des Mahnlaufs)</small></label>
+                <label>Stufe</label>
                 <input type="number" name="level" value="<?= e((string) $entry->getLevel()) ?>" min="1" max="9" required
                        aria-invalid="<?= $validator->hasFieldError('level') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('level')) ?>
@@ -71,23 +71,20 @@ $fieldError = function (string $name) use ($validator): string {
                 <input type="number" name="days_after_previous" value="<?= e((string) $entry->getDaysAfterPrevious()) ?>" min="0" max="365" required
                        aria-invalid="<?= $validator->hasFieldError('days_after_previous') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('days_after_previous')) ?>
-                <small class="be-form__hint">Frühestens so viele Tage nach der letzten Mahnung derselben Rechnung — auch wenn die Tage nach Verfall schon erreicht sind. Für die erste Mahnung einer Rechnung ohne Bedeutung.</small>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Mahngebühr in <?= e($currency) ?> <small>(0 = keine)</small></label>
-                <input type="text" name="fee" value="<?= e($feeField) ?>" maxlength="12" autocomplete="off" inputmode="decimal"
+                <label>Mahngebühr in <?= e($currency) ?></label>
+                <input type="text" name="fee" value="<?= e($feeField) ?>" maxlength="12" autocomplete="off" inputmode="decimal" placeholder="0.00"
                        aria-invalid="<?= $feeError !== '' || $validator->hasFieldError('fee') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('fee')) ?>
-                <small class="be-form__hint">Der Betrag, den der Kunde bezahlt — inkl. MWST, wenn die Firma MWST-pflichtig ist.</small>
             </div>
         </div>
 
         <div class="be-form__section">Text auf der Mahnung</div>
-        <p class="be-form__hint">Die Standardsprache ist der Rückfall für jede andere.</p>
         <div data-z77-field-wrapper>
             <?php foreach ($languages as $i => $language): ?>
             <div class="be-form__field">
-                <label><?= e(mb_strtoupper($language)) ?><?= $i === 0 ? ' <small>(Standardsprache)</small>' : '' ?></label>
+                <label><?= e(mb_strtoupper($language)) ?></label>
                 <textarea name="document_text[<?= e($language) ?>]" rows="3" maxlength="800"><?= e($entry->getDocumentText()[$language] ?? '') ?></textarea>
             </div>
             <?php endforeach; ?>

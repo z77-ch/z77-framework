@@ -4,7 +4,8 @@
  * PAGE shown instead of the result list: nothing was issued. Says why (the
  * service's German message), names the documents of the selection that ARE
  * booked by now (another batch, or a stale repeat of an older selection),
- * and leads back to the lists. A repeated submit of the SAME selection never
+ * and leads back to the lists (that their PDF opens again is the help's, hint sweep 2026-12-22,
+ * the same line as module-order's). A repeated submit of the SAME selection never
  * lands here — it reprints the PDF (`InvoiceControllerTrait::finalizeAction()`).
  *
  * @var string        $message
@@ -24,7 +25,7 @@ $actionBase = $actionBase ?? '/backend/finance/invoice';
         </div>
         <div class="be-modal__alert be-modal__alert--error"><?= e($message) ?></div>
         <?php if ($already !== []): ?>
-        <p class="be-form__hint">Bereits fakturiert: <?= e(implode(', ', $already)) ?> — ihr PDF lässt sich auf dem Dokument jederzeit wieder öffnen.</p>
+        <p class="be-form__hint">Bereits fakturiert: <?= e(implode(', ', $already)) ?>.</p>
         <?php endif; ?>
     </div>
 </div>

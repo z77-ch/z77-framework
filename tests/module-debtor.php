@@ -3328,10 +3328,10 @@ $host = $bankHost();
 $host->listAction();
 $listHtml = $renderer->partial('Backend/BankImportController/listAction', $host->context);
 $actHtml = $renderer->partial('Backend/BankImportController/act', $host->context);
-check('R13 the list: the drop area (#bank-upload) and the imported messages with their counts, newest first; the upload form (file, csrf, multipart) is the action cell (UPLOAD-001, 2026-10-10)',
+check('R13 the list: the imported messages with their counts, newest first, and no intro band (no #bank-upload since the hint sweep 2026-12-22, D7: a drop lands on the work column); the upload form (file, csrf, multipart) is the action cell (UPLOAD-001, 2026-10-10)',
     str_contains($actHtml, 'type="file"') && str_contains($actHtml, 'enctype="multipart/form-data"') && str_contains($actHtml, 'name="csrf_token"') && str_contains($listHtml, 'MSG-R3') && str_contains($listHtml, 'MSG-R1')
     && strpos($listHtml, 'MSG-R3') < strpos($listHtml, 'MSG-R1') && count($host->context['messages']) === 2
-    && str_contains($listHtml, 'id="bank-upload"') && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/BankImportController/act']
+    && !str_contains($listHtml, 'id="bank-upload"') && !str_contains($listHtml, 'be-form__hint') && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/BankImportController/act']
     && !str_contains($listHtml, 'type="file"'));
 $bankListHelp = $renderer->partial('Backend/BankImportController/list.help', []);
 $bankListHost = $host;
@@ -3558,7 +3558,7 @@ check('R24 the list opens on «Offen» (the plain /list): the tabs in the toolba
     && in_array('MSG-R1', $openIds, true) && in_array('MSG-R3', $openIds, true) && !in_array('MSG-R4', $openIds, true) && !in_array('MSG-R7', $openIds, true)
     && array_values(array_intersect(['MSG-R4', 'MSG-R5', 'MSG-R6', 'MSG-R7'], $doneIds)) === ['MSG-R4', 'MSG-R5', 'MSG-R6', 'MSG-R7'] && !in_array('MSG-R1', $doneIds, true)
     && array_intersect($openIds, $doneIds) === [] && count($openIds) + count($doneIds) === (int) $db->fetchOne('SELECT COUNT(*) FROM bank_message')
-    && str_contains($openHtml, '/detail?id=' . $msgR1->getId()) && str_contains($doneHtml, '/detail?id=' . $msgR4->getId()) && str_contains($doneHtml, 'id="bank-upload"'),
+    && str_contains($openHtml, '/detail?id=' . $msgR1->getId()) && str_contains($doneHtml, '/detail?id=' . $msgR4->getId()) && !str_contains($doneHtml, 'id="bank-upload"'),
     json_encode([$openIds, $doneIds]));
 $tmpR8 = $base . '/upload-r8.xml';
 file_put_contents($tmpR8, $camtXml('MSG-R8', [['amount' => '4.20', 'date' => '2026-07-08', 'ustrd' => 'Spende', 'txid' => 'R8-gift']]));
@@ -4107,11 +4107,11 @@ $host = $dunHost();
 $host->listAction();
 $listHtml   = $renderer->partial('Backend/DunningController/listAction', $host->context);
 $dunToolbar = $renderSlot($host, 'hc2');
-check('T11 «Fällig» as of 12.8. (owner 2026-12-09, F1/F8/F10): the screen opens on «Fällig»; the due invoice pre-ticked for the form #dunning-run, its lock opening the invoice WINDOW, «Zahlungserinnerung» as the next level; «Mahnlauf starten» green in the selection bar ABOVE the list with its fact line; «Spalten» but NO column search (the named exception); the action cell (hc1) stays empty',
+check('T11 «Fällig» as of 12.8. (owner 2026-12-09, F1/F8/F10): the screen opens on «Fällig»; the due invoice pre-ticked for the form #dunning-run, its lock opening the invoice WINDOW, «Zahlungserinnerung» as the next level; «Mahnlauf starten» green in the selection bar ABOVE the list, no hint line beside it (hint sweep 2026-12-22, D7: «datiert auf den Stichtag» is the help\'s); «Spalten» but NO column search (the named exception); the action cell (hc1) stays empty',
     $host->context['view'] === 'due' && in_array($invF->getId(), $dueIds($host->context['due']), true)
     && str_contains($listHtml, 'name="doc[]" form="dunning-run" value="' . $invF->getId() . '" checked')
     && str_contains($listHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invF->getId() . '"') && str_contains($listHtml, 'Zahlungserinnerung')
-    && preg_match('/class="z77-form-actions">.*?be-btn--confirm.*?Mahnlauf starten.*?datiert auf den 12\.08\.2026/s', $listHtml) === 1 && !str_contains($listHtml, 'data-selection-bar=')
+    && preg_match('/class="z77-form-actions">.*?be-btn--confirm.*?Mahnlauf starten/s', $listHtml) === 1 && !str_contains($listHtml, 'datiert auf den') && !str_contains($listHtml, 'data-selection-bar=')
     && strpos($listHtml, 'Mahnlauf starten</span>') < strpos($listHtml, 'data-due-invoice=') && str_contains($listHtml, 'be-list__columns') && !str_contains($listHtml, 'role="search"')
     && !isset($host->layoutManager->sections['hc1']) && !str_contains(file_get_contents($package . '/src/Ui/DunningControllerTrait.php'), "'hc1'"),
     strip_tags($listHtml));
@@ -8654,8 +8654,9 @@ $biSmall  = (int) $biImport('BI-KLEIN', [['5.00', '2026-10-12', 'Anna Ahorn', ''
 $useRequest(['id' => (string) $biSmall]);
 $biSmallHost = $bankHost();
 $biSmallHost->detailAction();
-check('BI10 while the list may leave payments out (a search, the status filter, more than one page) the bar says that «Verbuchen» takes them too: «2 zugeordnet», «Alle 2 verbuchen», «auch die Zahlungen, die unten gerade nicht angezeigt sind» — inside the fetch region, so a search refreshes it; a message shown whole keeps «Verbuchen» and its line',
-    str_contains($biHidden, '2 zugeordnet · noch nicht verbucht') && str_contains($biHidden, '>Alle 2 verbuchen<') && str_contains($biHidden, 'auch die Zahlungen, die unten gerade nicht angezeigt sind')
+check('BI10 while the list may leave payments out (a search, the status filter, more than one page) the button says that «Verbuchen» takes them too: «2 zugeordnet», «Alle 2 verbuchen», no hint line beside it (hint sweep 2026-12-22, D7: the sentence is in detail.help) — inside the fetch region, so a search refreshes it; a message shown whole keeps «Verbuchen»',
+    str_contains($biHidden, '2 zugeordnet · noch nicht verbucht') && str_contains($biHidden, '>Alle 2 verbuchen<') && !str_contains($biHidden, 'auch die Zahlungen, die unten gerade nicht angezeigt sind')
+    && str_contains($renderer->partial('Backend/BankImportController/detail.help', []), 'auch wenn eine Suche, der Status oder das Blättern gerade nur einen Teil zeigt')
     && substr_count($biHidden, 'data-bank-transaction=') === 1 && strpos($biHidden, 'data-fetch-region="bank-transaction-find-list"') < strpos($biHidden, 'data-bank-unbooked=')
     && str_contains($biRestM, '>Alle 2 verbuchen<') && $biSmallHost->context['partial'] === false
     && str_contains($renderer->partial('Backend/BankImportController/unbookedBar', ['matched' => 2, 'partial' => false, 'messageId' => $biSmall, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']), '>Verbuchen<'));

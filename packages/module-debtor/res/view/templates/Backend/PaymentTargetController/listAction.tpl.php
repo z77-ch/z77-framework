@@ -9,7 +9,8 @@
  * mandator's where empty — marked), so the name that lands on the bill is
  * visible before printing. The ledger account is flagged when the
  * bookkeeping will not take a posting on it — and marked «ungeprüft» when
- * module-financial is not installed at all. The row is `_row` — the same
+ * module-financial is not installed at all (what that means is the help's, hint sweep
+ * 2026-12-22, D7 — no hint line above the list). The row is `_row` — the same
  * partial a save or a switch answers with in place (ADR-047 addendum
  * 2026-10-10).
  *
@@ -30,12 +31,9 @@ $creditors  = $creditors ?? [];
             <h2 class="be-list__section-title">Zahlungsziele</h2>
             <span class="be-list__section-badge"><?= count($targets) ?></span>
         </div>
-        <?php if (!$ledgerKnown): ?>
-        <p class="be-form__hint">Ohne z77/module-financial bleibt das Konto ungeprüft — die Buchhaltung liegt ausserhalb.</p>
-        <?php endif; ?>
         <div class="be-tree be-tree--hub be-tree--lead-switch" data-entity-list="paymentTarget">
             <?php if ($targets === []): ?>
-            <p class="be-list__empty">Kein Zahlungsziel erfasst. Eine IBAN lässt sich nicht erraten — darum wird hier nichts vorbelegt.</p>
+            <p class="be-list__empty">Kein Zahlungsziel erfasst.</p>
             <?php endif; ?>
             <?php foreach ($targets as $target): ?>
             <?= $this->partial('Backend/PaymentTargetController/_row', [

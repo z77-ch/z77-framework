@@ -9,7 +9,8 @@
  *   - the leading cells (table rule 5): the checkbox of the form `#dunning-mail` (the head ticks all,
  *     `checkAll`), then the ⋮ of the notice (MENU-001 → `notice-actions`);
  *   - «Per E-Mail senden …» is bound to the selection → the bar ABOVE the list; a SECONDARY button
- *     (F3 — it posts nothing itself, the confirmation page does), with its fact line. Only with the
+ *     (F3 — it posts nothing itself, the confirmation page does), no hint line beside it (hint sweep
+ *     2026-12-22, D7: the help's «Per E-Mail senden …»). Only with the
  *     outbox (module-mailing) and rows;
  *   - «offen» is the invoice's open amount TODAY (F9 — the amount at the notice is on its PDF);
  *     «Gebühr offen» what its fee documents still owe (F5: a paid invoice with an open fee stays
@@ -51,7 +52,6 @@ $link    = static fn(array $changes = []): string => $listUrl . '?' . $state->qu
         </form>
         <div class="z77-form-actions">
             <button type="submit" form="dunning-mail" class="be-btn be-btn--ghost be-btn--sm">Per E-Mail senden …</button>
-            <small class="be-list__cell--muted">für die angekreuzten Mahnungen</small>
         </div>
         <?php endif; ?>
 

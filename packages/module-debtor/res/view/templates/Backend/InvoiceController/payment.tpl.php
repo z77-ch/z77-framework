@@ -6,7 +6,9 @@
  * shared account datalist, the document's payment target proposed), the
  * Skonto granted, the charges kept back («Gebühren», DEBTOR-FEE-KIND-001 —
  * the same control as Skonto and Verlust), the amount written off, «Rest als
- * Verlust ausbuchen», a note. A plain form, no JavaScript of its own (Rule 7); `csrf_token` is
+ * Verlust ausbuchen» (a `be-switch`, P11), a note. Labels only (hint sweep 2026-12-22, D7): what
+ * Skonto, Gebühren and Verlust do to revenue and VAT, and that the save posts at once, is
+ * `payment.help` (the button says «… verbuchen»). A plain form, no JavaScript of its own (Rule 7); `csrf_token` is
  * the page-mode field (`#[Csrf]`); an edit carries the entity token and the
  * VERSION it was rendered from. A refusal of `PaymentService` comes back as
  * the general error; what was recorded is posted at once and shown in the
@@ -113,9 +115,10 @@ $invalid    = static fn(string $message): string => $message !== '' ? 'true' : '
                 <?= raw($fieldError($form->error('loss'))) ?>
             </div>
             <div class="be-form__field">
-                <label class="be-choice">
-                    <input type="checkbox" class="be-choice__input" name="rest_loss" value="1"<?= $form->value('rest_loss') !== '' ? ' checked' : '' ?>>
-                    <span class="be-choice__label">Rest als Verlust ausbuchen — die Differenz zum offenen Betrag geht auf das Verlustkonto</span>
+                <label class="be-switch">
+                    <input type="checkbox" class="be-switch__input" id="payment-rest_loss" name="rest_loss" value="1"<?= $form->value('rest_loss') !== '' ? ' checked' : '' ?>>
+                    <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
+                    <span class="be-switch__label">Rest als Verlust ausbuchen</span>
                 </label>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
@@ -123,6 +126,5 @@ $invalid    = static fn(string $message): string => $message !== '' ? 'true' : '
                 <input type="text" id="payment-note" name="note" value="<?= e($form->value('note')) ?>" maxlength="140">
             </div>
         </div>
-        <p class="be-form__hint">Skonto und Verlust kürzen Umsatz und MWST der Rechnung anteilig pro Steuercode, Gebühren nicht. Alles wird sofort verbucht; eine Änderung ändert die Buchung mit, solange das Geschäftsjahr offen ist.</p>
     </form>
 </div>
