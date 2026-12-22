@@ -2669,7 +2669,7 @@ $host->addAction();
 $groupHtml = $renderMain($host);
 $groupTplAt = strpos($groupHtml, '<template data-sum-group-template>');
 $groupTotalAt = strpos($groupHtml, 'Total <span data-sum-group-title>Montage</span>');
-check('P3C32b the group head in the editor (owner 2026-12-22): «+ Gruppe» after «+ Zeile» (op=add-group, the no-script submit: an empty group head appended, nothing written; its row template), the type «Gruppe» marked for «line sums» (`data-sum-group`), the head set off (`be-rows__row--group`, its whole text as the title, `data-sum-title`); the closing row «Total {Titel}» (the first line) after the group\'s LAST line with the sum of its lines (120.00 + 30.00, the text line counts nothing, the line after the group not at all), none for the new empty group; its template for core.js once',
+check('P3C32g the group head in the editor (owner 2026-12-22): «+ Gruppe» after «+ Zeile» (op=add-group, the no-script submit: an empty group head appended, nothing written; its row template), the type «Gruppe» marked for «line sums» (`data-sum-group`), the head set off (`be-rows__row--group`, its whole text as the title, `data-sum-title`); the closing row «Total {Titel}» (the first line) after the group\'s LAST line with the sum of its lines (120.00 + 30.00, the text line counts nothing, the line after the group not at all), none for the new empty group; its template for core.js once',
     str_contains($groupHtml, 'name="op" value="add-group" formnovalidate data-row-add="group"><span aria-hidden="true">+</span> Gruppe</button>')
     && strpos($groupHtml, 'data-row-add="line"') < strpos($groupHtml, 'data-row-add="group"')
     && substr_count($groupHtml, '<template data-row-template="group">') === 1 && $groupTplAt !== false
@@ -2909,6 +2909,14 @@ $service($wireDi())->finalize([$at($cn->getId())]);   // booked: its PDF is the 
 $cnDoc = $readInvoice($cn->getId());
 $cnBin = \Z77\Module\Debtor\Pdf\InvoicePdf::of($cnDoc, $wireDi())->withoutCompression()->output();
 check('P3D6 a credit note prints without a payment part and names the invoice it corrects', str_contains($cnBin, '(Gutschrift zu)') && !str_contains($cnBin, '(Zahlteil)') && str_contains($cnBin, '(' . $cnDoc->documentName() . ')'));
+// The group head on paper (owner 2026-12-22): JG's lines as a preview — nothing written.
+$gPdf = \Z77\Module\Debtor\Pdf\InvoicePdf::of($service($wireDi())->preview(InvoiceDraft::invoice($mid, day('2026-06-12'), day('2026-06-12'), 'CHF', $gLines())), $wireDi())->withoutCompression()->output();
+$gAt  = static fn(string $t): int|false => strpos($gPdf, '(' . $t . ')');
+check('P3D6b a group prints its title (every line, bold) with the code eyebrow and no amount, its lines beneath it, then the closing row «Total Montage» with their sum 115.50 after the LAST line; the group without lines is a heading only (no «Total Hinweise»); the document total stays 125.50',
+    $gAt('G-1') !== false && $gAt('G-1') < $gAt('Montage') && $gAt('Montage') < $gAt('im Erdgeschoss') && $gAt('im Erdgeschoss') < $gAt('Monteur')
+    && $gAt('Anfahrt') < $gAt('Total Montage') && $gAt('Total Montage') < $gAt('115.50') && $gAt('115.50') < $gAt('Hinweise') && $gAt('Hinweise') < $gAt('Beratung')
+    && substr_count($gPdf, '(Total Montage)') === 1 && !str_contains($gPdf, '(Total Hinweise)') && str_contains($gPdf, '(125.50)'),
+    [$gAt('G-1'), $gAt('Montage'), $gAt('Total Montage'), $gAt('115.50'), $gAt('Hinweise')]);
 
 // A long invoice: the lines flow over pages, the running header on page 2, the payment part on the LAST page.
 $emL   = $wireDi();

@@ -5,8 +5,9 @@
  * the delivery address — the order's own snapshot, else the customer's invoice address — in the
  * envelope window (kernel `pdf/addressWindow`), the title, the subject, the facts, and the lines
  * as a flowing table (kernel `pdf/table`): article number, text, quantity, unit. A text line
- * prints its text; a priced line its first text line bold (`lead`); a child line is indented under its parent. Ends with a line for the
- * recipient's signature.
+ * prints its text; a priced line its first text line bold (`lead`); a child line is indented under its parent. A
+ * GROUP head (owner 2026-12-22) prints its title bold as a heading, its lines indented beneath it — no
+ * «Total» row (the note has no prices). Ends with a line for the recipient's signature.
  *
  * Printing it is the POST of `OrderService::printDeliveryNote()` (the status moves to the
  * `deliveryNoteTarget` status when that lies ahead) — this layout only draws. A project that
@@ -62,7 +63,8 @@ foreach ($facts as [$label, $value]) {
 
 $rows = [];
 foreach ($order->getLines() as $line) {
-    $isText   = $line->type() === LineType::Text;
+    $isText   = !$line->type()->isPriced();   // a text line or a group head: no quantity
+    $isGroup  = $line->type() === LineType::Group;
     $quantity = $line->type() === LineType::LumpSum ? '1' : (string) $line->getQuantity();
     $rows[] = [
         'cells'  => [
@@ -72,7 +74,8 @@ foreach ($order->getLines() as $line) {
             $isText ? '' : (string) $line->getUnit(),
         ],
         'indent' => $line->getParentLine() !== null ? 4 : 0,
-        'lead'   => true,   // the first line (the title) bold, the description below — text lines too (owner 2026-10-18/19)
+        'bold'   => $isGroup,
+        'lead'   => !$isGroup,   // the first line (the title) bold, the description below — text lines too (owner 2026-10-18/19)
         // The line code as an eyebrow above the text (owner 2026-11-12, e.g. the service date); null = none, no space.
         'eyebrow' => $line->getCode(),
     ];

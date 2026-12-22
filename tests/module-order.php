@@ -874,6 +874,25 @@ check('P6 the line code: pdf/order and pdf/deliveryNote hand every row its code 
     str_contains($orderPdfTpl, "'eyebrow' => \$line->getCode(),") && str_contains($ocNoteTpl, "'eyebrow' => \$line->getCode(),")
     && str_starts_with($ocBytes, '%PDF-') && str_contains($ocBytes, '(Pinot Noir 2022)') && str_contains($ocBytes, '(OCX-0001)'));
 
+// The group head on paper (owner 2026-12-22): the delivery note prints it as a heading only; pdf/order like pdf/invoice.
+try {
+    $gNoteBytes = \Z77\Shared\Pdf\PdfDocument::create('Lieferschein 45')->withoutCompression()->partial('pdf/deliveryNote', [
+        'order' => $gOrder, 'title' => 'Lieferschein 45', 'address' => $ship, 'mandator' => null, 'customerNumber' => 1000, 'today' => new \DateTimeImmutable('2026-12-22'),
+    ], 'Z77\\Module\\Order')->output();
+} catch (\Throwable $e) {
+    $gNoteBytes = 'ERROR ' . $e->getMessage();
+}
+$gNoteAt = static fn(string $t): int|false => strpos($gNoteBytes, '(' . $t . ')');
+check('P6g the group on the delivery note: the head as a heading (its code eyebrow, every line of its title), its lines beneath it, the empty group a heading too, NO «Total» row and no price; pdf/order prints the head bold without an amount and after the group\'s last line the closing row from debtor\'s LineGroups::ofLines() (debtor P3D6b renders the same in pdf/invoice)',
+    str_starts_with($gNoteBytes, '%PDF-') && $gNoteAt('G-1') !== false && $gNoteAt('G-1') < $gNoteAt('Montage') && $gNoteAt('Montage') < $gNoteAt('im Erdgeschoss')
+    && $gNoteAt('im Erdgeschoss') < $gNoteAt('Pinot') && $gNoteAt('Pinot') < $gNoteAt('inkl. Material') && $gNoteAt('inkl. Material') < $gNoteAt('Hinweise') && $gNoteAt('Hinweise') < $gNoteAt('Karton')
+    && !str_contains($gNoteBytes, 'Total') && !str_contains($gNoteBytes, '30.00')
+    && str_contains($ocNoteTpl, "\$isText   = !\$line->type()->isPriced();") && str_contains($ocNoteTpl, "'bold'   => \$isGroup,") && !str_contains($ocNoteTpl, 'LineGroups')
+    && str_contains($orderPdfTpl, '$groups = \\Z77\\Module\\Debtor\\Invoicing\\LineGroups::ofLines($preview->getLines());')
+    && str_contains($orderPdfTpl, "\$rows[] = ['cells' => [\$total['label'], '', '', '', '', '', \$fmt(\$total['amount'])], 'bold' => true];")
+    && str_contains($orderPdfTpl, "\$line->type()->isPriced() ? \$fmt(\$line->getAmount()) : '',") && str_contains($orderPdfTpl, "'lead'   => !\$isGroup,"),
+    substr($gNoteBytes, 0, 120));
+
 // ORDER-DELETE-001: «Löschen …» on a bool — `$deleteRefusal ?? 'x'` hid it on every order.
 $delEdit = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/edit.tpl.php');
 $delCtl  = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php');
@@ -2553,9 +2572,9 @@ check('M81 a run stops when its time is up and the next one goes on with the res
     && (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement m JOIN sales_order o ON m.source_ref = CAST(o.id AS CHAR) WHERE o.subject = 'Messauftrag'") === 2 * $gMany
     && $gRunMs / max(1, $gFull->taken) < 100, json_encode([$gPend, $gPart, $gLeft, $gFull]));
 
-// ── M82–M85: the group head through the one write path (owner 2026-12-22, ADR-043 addendum 2026-12-22) ──
+// ── M83–M86: the group head through the one write path (owner 2026-12-22, ADR-043 addendum 2026-12-22) ──
 // At the end on purpose: the orders written here change no count or number an earlier check reads.
-echo "M82–M85. The group head: stored, invoiced, its sum at render, the rules on the server (owner 2026-12-22)\n";
+echo "M83–M86. The group head: stored, invoiced, its sum at render, the rules on the server (owner 2026-12-22)\n";
 $hSvc   = new \Z77\Module\Order\Services\OrderService($em, 'harness', $spy);   // the entity manager of this part of the run
 $hRange = static fn(): int => (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
 $hGroup = $hSvc->create(new $D($contactId, '2026-12-22', 'Gruppen', lines: [
@@ -2566,7 +2585,7 @@ $hGroup = $hSvc->create(new $D($contactId, '2026-12-22', 'Gruppen', lines: [
 $hGroup = $em->getRepository(SalesOrder::class)->withLines((int) $hGroup->getId());
 $hl     = $hGroup->getLines();
 $hRows  = $db->fetchAllAssociative('SELECT id, position, type, parent_line_id, variant_id, quantity, unit_price, tax_code, revenue_account, code FROM sales_order_line WHERE order_id = ? ORDER BY position', [$hGroup->getId()]);
-check('M82 create() stores the group head as type `group` (VARCHAR(12), no migration) on the top level with its code and NO article, quantity, price, tax code or account; its lines beneath it (parent_line_id); the empty group and the line after it on the top level; the stock call got the ARTICLE lines only',
+check('M83 create() stores the group head as type `group` (VARCHAR(12), no migration) on the top level with its code and NO article, quantity, price, tax code or account; its lines beneath it (parent_line_id); the empty group and the line after it on the top level; the stock call got the ARTICLE lines only',
     array_column($hRows, 'type') === ['group', 'service', 'text', 'service', 'group', 'service']
     && array_map(static fn($r) => $r['parent_line_id'] === null ? null : (int) $r['parent_line_id'], $hRows) === [null, (int) $hRows[0]['id'], (int) $hRows[0]['id'], (int) $hRows[0]['id'], null, null]
     && $hRows[0]['code'] === 'G-1' && $hRows[0]['variant_id'] === null && $hRows[0]['quantity'] === null && $hRows[0]['unit_price'] === null && $hRows[0]['tax_code'] === null && $hRows[0]['revenue_account'] === null
@@ -2574,7 +2593,7 @@ check('M82 create() stores the group head as type `group` (VARCHAR(12), no migra
     json_encode([$hRows, $spy->shape()]));
 $hPreview = $hSvc->preview($hGroup);
 $hTotals  = array_map(static fn(array $t) => [$t['label'], $t['amount']->toDecimal()], \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($hPreview->getLines()));
-check('M83 the preview (= what «Fakturieren» issues) carries the group with its lines beneath it; its sum at render = 2 × 30.00 + 30.00 − 10 % = 87.00 after the line\'s last position, «Total Montage»; the empty group has none; the order\'s net total is the lines\' (117.00) — the group adds nothing',
+check('M84 the preview (= what «Fakturieren» issues) carries the group with its lines beneath it; its sum at render = 2 × 30.00 + 30.00 − 10 % = 87.00 after the line\'s last position, «Total Montage»; the empty group has none; the order\'s net total is the lines\' (117.00) — the group adds nothing',
     array_map(static fn($l) => $l->type()->value, array_values(array_filter($hPreview->getLines(), static fn($l) => $l->type() !== LineType::Rounding))) === ['group', 'service', 'text', 'service', 'group', 'service']
     && $hPreview->getLines()[1]->getParentLine() === $hPreview->getLines()[0] && $hTotals === [4 => ['Total Montage', '87.00']]
     && $hGroup->getTotalNet()?->toDecimal() === '117.00', json_encode([$hTotals, $hGroup->getTotalNet()?->toDecimal()]));
@@ -2592,7 +2611,7 @@ $hE = [
     $hErr([$L::group('  ')]),
     $hErr([$L::text('t')->beneath($L::text('c'))]),
 ];
-check('M84 the rules on the SERVER (Rule 7 — the window is only convenience), refused per field, nothing drawn: a group beneath an article («nicht eingerückt»), a package beneath a group (one level), a group with a price / a quantity / an article, a group without a title; beneath a text line still nothing',
+check('M85 the rules on the SERVER (Rule 7 — the window is only convenience), refused per field, nothing drawn: a group beneath an article («nicht eingerückt»), a package beneath a group (one level), a group with a price / a quantity / an article, a group without a title; beneath a text line still nothing',
     str_contains($hE[0]['lines.0.0.children'] ?? '', 'Gruppe wird nicht eingerückt') && str_contains($hE[1]['lines.0.0.children'] ?? '', 'Nur eine Ebene')
     && isset($hE[2]['lines.0.unit_price'], $hE[3]['lines.0.unit_price'], $hE[4]['lines.0.variant']) && ($hE[5]['lines.0.text'] ?? '') === 'Titel der Gruppe fehlt.'
     && str_contains($hE[6]['lines.0.children'] ?? '', 'nur unter einer Position mit Preis oder einer Gruppe') && $hRange() === $hRangeBefore,
@@ -2607,7 +2626,7 @@ $hUpd = $hSvc->update((int) $hGroup->getId(), $hGroup->getVersion(), new $D($con
 $hUpd  = $em->getRepository(SalesOrder::class)->withLines((int) $hUpd->getId());
 $hul   = $hUpd->getLines();
 $hSums = array_map(static fn(array $t) => [$t['label'], $t['amount']->toDecimal()], \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($hSvc->preview($hUpd)->getLines()));
-check('M85 update(): the group heads keep their ids (rewritten in place, renamed), the text line left out is gone, the top article indented beneath the empty group keeps its id (the stock reference) and now counts there: «Total Montage neu» 87.00, «Total Hinweise» 30.00; the stock call still names the same three article lines',
+check('M86 update(): the group heads keep their ids (rewritten in place, renamed), the text line left out is gone, the top article indented beneath the empty group keeps its id (the stock reference) and now counts there: «Total Montage neu» 87.00, «Total Hinweise» 30.00; the stock call still names the same three article lines',
     array_map(static fn($l) => (int) $l->getId(), $hul) === [(int) $hl[0]->getId(), (int) $hl[1]->getId(), (int) $hl[3]->getId(), (int) $hl[4]->getId(), (int) $hl[5]->getId()]
     && $hul[0]->getText() === 'Montage neu' && $hul[4]->getParentLine() === $hul[3] && $hul[3]->type() === LineType::Group
     && $hSums === [3 => ['Total Montage neu', '87.00'], 5 => ['Total Hinweise', '30.00']]

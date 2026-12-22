@@ -91,12 +91,17 @@ foreach ($facts as [$label, $value]) {
 }
 
 // ── the lines, then the summary under them in the same columns ─────────
-$rows = [];
+// A GROUP (owner 2026-12-22, debtor's `LineGroups` — `pdf/invoice` prints it the same): its head prints
+// its title bold (and the code eyebrow), no amount; after its last line a closing row «Total {Titel}»
+// with the lines' sum, bold — computed here, never stored, outside the totals and VAT. A group without
+// lines is a heading only.
+$rows   = [];
+$groups = \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($preview->getLines());
 foreach ($preview->getLines() as $line) {
     if ($line->type() === LineType::Rounding) {
         continue;   // shown once, as the «Rundung» row below
     }
-    $isText = $line->type() === LineType::Text;
+    $isGroup = $line->type() === LineType::Group;
     $number = $articleNumbers[(string) $line->getSourceRef()] ?? '';
     $text   = ($number !== '' ? $number . '  ' : '') . $line->getText();
     $rows[] = [
@@ -109,13 +114,18 @@ foreach ($preview->getLines() as $line) {
             $line->getUnitPrice() !== null ? $fmt($line->getUnitPrice()) : '',
             $line->getDiscountPercent() > 0 ? TaxRate::formatPercent($line->getDiscountPercent()) . ' %' : '',
             $line->getTaxCode() !== null ? TaxRate::formatPercent((int) $line->getTaxRate()) . ' %' : '',
-            $isText ? '' : $fmt($line->getAmount()),
+            $line->type()->isPriced() ? $fmt($line->getAmount()) : '',
         ],
         'indent' => $line->getParentLine() !== null ? 4 : 0,
-        'lead'   => true,   // the first line (the title) bold, the description below — text lines too (owner 2026-10-18/19)
+        'bold'   => $isGroup,
+        'lead'   => !$isGroup,   // the first line (the title) bold, the description below — text lines too (owner 2026-10-18/19)
         // The line code as an eyebrow above the text (owner 2026-11-12, e.g. the service date); null = none, no space.
         'eyebrow' => $line->getCode(),
     ];
+    if (isset($groups[$line->getPosition()])) {
+        $total  = $groups[$line->getPosition()];
+        $rows[] = ['cells' => [$total['label'], '', '', '', '', '', $fmt($total['amount'])], 'bold' => true];
+    }
 }
 // The line table of debtor's documents — the same columns, the discount column only when used, the
 // VAT column only with VAT.
