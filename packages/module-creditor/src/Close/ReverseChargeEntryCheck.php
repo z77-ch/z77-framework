@@ -52,7 +52,7 @@ final class ReverseChargeEntryCheck implements OpenWorkCheckInterface
         }
         $rest = $found['count'] - count($found['rows']);
         if ($rest > 0) {
-            yield Finding::blocking('… und ' . $rest . ' weitere Kreditorenrechnungen mit Bezugsteuer dieser Periode noch nicht verbucht — im Kreditorenjournal «Journal verbuchen».', self::AREA);
+            yield Finding::blocking('… und ' . $rest . ' weitere Kreditorenrechnungen mit Bezugsteuer dieser Periode noch nicht verbucht. Im Kreditorenjournal «Journal verbuchen».', self::AREA);
         }
     }
 
@@ -67,6 +67,6 @@ final class ReverseChargeEntryCheck implements OpenWorkCheckInterface
         $name = 'Rechnung ' . ($row['number'] !== '' ? $row['number'] : '(ohne Nr.) ' . $row['id']) . ($row['creditor'] !== '' ? ' · ' . $row['creditor'] : '');
 
         return $name . ', Rechnungsdatum ' . (new \DateTimeImmutable($row['invoice_date']))->format('d.m.Y')
-            . ': Bezugsteuer noch nicht verbucht — im Kreditorenjournal «Journal verbuchen».';
+            . ': Bezugsteuer noch nicht verbucht. Im Kreditorenjournal «Journal verbuchen».';
     }
 }

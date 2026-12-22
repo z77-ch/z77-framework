@@ -51,13 +51,13 @@ final class UnpostedCreditorInvoicesCheck implements OpenWorkCheckInterface
 
         if ($paid['count'] > 0) {
             if ($scope === 'ledger-report') {
-                yield Finding::warning($what($paid['count']) . ' dieses Zeitraums bezahlt, aber im Kreditorenjournal noch nicht verbucht (Total ' . $total($paid['gross']) . ') — der Bericht zeigt sie erst nach «Journal verbuchen».', self::AREA);
+                yield Finding::warning($what($paid['count']) . ' dieses Zeitraums bezahlt, aber im Kreditorenjournal noch nicht verbucht (Total ' . $total($paid['gross']) . '). Der Bericht zeigt sie erst nach «Journal verbuchen».', self::AREA);
             } elseif ($scope === 'vat-return') {
-                yield Finding::blocking($what($paid['count']) . ' dieser Periode bezahlt, aber im Kreditorenjournal noch nicht verbucht — zuerst «Journal verbuchen».', self::AREA);
+                yield Finding::blocking($what($paid['count']) . ' dieser Periode bezahlt, aber im Kreditorenjournal noch nicht verbucht. Zuerst «Journal verbuchen».', self::AREA);
             } else {
                 foreach ($paid['rows'] as $row) {
                     $name = $row['number'] !== '' ? 'Rechnung ' . $row['number'] : 'Rechnung (ohne Nr.) ' . $row['id'];
-                    yield Finding::blocking($name . ', bezahlt am ' . (new \DateTimeImmutable($row['paid_on']))->format('d.m.Y') . ', ist im Kreditorenjournal nicht verbucht — vervollständigen und «Journal verbuchen».', self::AREA);
+                    yield Finding::blocking($name . ', bezahlt am ' . (new \DateTimeImmutable($row['paid_on']))->format('d.m.Y') . ', ist im Kreditorenjournal nicht verbucht. Vervollständigen und «Journal verbuchen».', self::AREA);
                 }
                 $rest = $paid['count'] - count($paid['rows']);
                 if ($rest > 0) {
@@ -66,7 +66,7 @@ final class UnpostedCreditorInvoicesCheck implements OpenWorkCheckInterface
             }
         }
         if ($unpaid['count'] > 0 && $scope !== 'vat-return') {
-            yield Finding::warning($what($unpaid['count']) . ' im Kreditorenjournal noch unbezahlt (Total ' . $total($unpaid['gross']) . ') — im direkten Verfahren nicht als Verbindlichkeit gebucht; sie werden Aufwand des Jahres, in dem sie bezahlt werden.', self::AREA);
+            yield Finding::warning($what($unpaid['count']) . ' im Kreditorenjournal noch unbezahlt (Total ' . $total($unpaid['gross']) . '). Im direkten Verfahren nicht als Verbindlichkeit gebucht; sie werden Aufwand des Jahres, in dem sie bezahlt werden.', self::AREA);
         }
     }
 }

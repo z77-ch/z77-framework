@@ -59,7 +59,7 @@ $count      = (int) $totals['count'];
         <?php if (!$posted): ?>
         <?php if ($blockers !== []): ?>
         <div class="be-modal__alert be-modal__alert--error" role="status" data-journal-blocked="<?= count($blockers) ?>">
-            <strong><?= count($blockers) === 1 ? '1 Beleg kann' : count($blockers) . ' Belege können' ?> so nicht verbucht werden — sie sperren jedes «Journal verbuchen», dessen Stichtag sie umfasst:</strong>
+            <strong><?= count($blockers) === 1 ? '1 Beleg kann' : count($blockers) . ' Belege können' ?> so nicht verbucht werden. Sie sperren jedes «Journal verbuchen», dessen Stichtag sie umfasst:</strong>
             <?php foreach ($blockers as $i => $blocker): $url = $actionBase . '/edit?id=' . (int) $blocker['id']; ?><?= $i > 0 ? ' · ' : ' ' ?><a href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>"><?= e($blocker['label']) ?></a> <small>(<?= e($blocker['reason']) ?>)</small><?php endforeach; ?>
         </div>
         <?php elseif ($count > 0): ?>
@@ -81,7 +81,7 @@ $count      = (int) $totals['count'];
                 $complete = $receipt->isComplete();
                 $missing  = $receipt->missing();
                 $accounts = array_intersect($missing, ['Soll', 'Haben', 'MWST']) !== [];
-                $title    = $complete ? 'Beleg öffnen — vollständig' : 'Beleg öffnen — es fehlt: ' . implode(', ', $missing);
+                $title    = $complete ? 'Beleg öffnen. Vollständig' : 'Beleg öffnen. Es fehlt: ' . implode(', ', $missing);
                 $photo    = $photos[$receipt->getDocumentId()] ?? null;
                 $template = $receipt->getTemplateCode();
                 $method   = $receipt->getPaymentMethodCode();
@@ -97,21 +97,21 @@ $count      = (int) $totals['count'];
                         <?php endif; ?>
                         <?php if (!$definition->shows('debit')): ?>
                         <?php elseif ($receipt->isTaxOnly()): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2" title="automatisch — das Vorsteuerkonto des MWST-Codes"><?= e(($choices ?? null)?->taxOnlyAccount($receipt->getTaxCode()) ?? '—') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2" title="automatisch: das Vorsteuerkonto des MWST-Codes"><?= e(($choices ?? null)?->taxOnlyAccount($receipt->getTaxCode()) ?? '–') ?></span>
                         <?php else: ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($receipt->getDebitAccount() ?? '—') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($receipt->getDebitAccount() ?? '–') ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('credit')): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= e($receipt->getCreditAccount() ?? '—') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= e($receipt->getCreditAccount() ?? '–') ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('vat')): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $receipt->isWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e(($receipt->getTaxCode() ?? '—') . ($receipt->isTaxOnly() ? ' · nur Steuer' : '')) ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $receipt->isWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e(($receipt->getTaxCode() ?? '–') . ($receipt->isTaxOnly() ? ' · nur Steuer' : '')) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('template')): ?>
                         <span class="be-list__cell" data-priority="3"><?= $template !== null ? e($templates[$template] ?? $template) : '<span class="be-list__cell--muted">ohne Vorlage</span>' ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('paid_with')): ?>
-                        <span class="be-list__cell" data-priority="2"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">—</span>' ?><?php if (isset($bankLinks[(int) $receipt->getId()])): ?> <small class="be-list__cell--muted" data-bank-link title="<?= e('Auf dem Kontoauszug gefunden: ' . $bankLinks[(int) $receipt->getId()]->getMovement()->getBookingDate()->format('d.m.Y')) ?>">Bank</small><?php endif; ?></span>
+                        <span class="be-list__cell" data-priority="2"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">–</span>' ?><?php if (isset($bankLinks[(int) $receipt->getId()])): ?> <small class="be-list__cell--muted" data-bank-link title="<?= e('Auf dem Kontoauszug gefunden: ' . $bankLinks[(int) $receipt->getId()]->getMovement()->getBookingDate()->format('d.m.Y')) ?>">Bank</small><?php endif; ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_by')): ?>
                         <label class="be-list__cell be-list__cell--muted" for="<?= e($definition->inputId('f_by')) ?>" data-priority="2"><?= e($receipt->capturedByLabel()) ?></label>
@@ -179,18 +179,18 @@ $count      = (int) $totals['count'];
             <div class="be-list__item"><div class="be-list__row">
                 <span class="be-list__cell be-list__cell--mono">ohne</span>
                 <span class="be-list__cell">ohne MWST</span>
-                <span class="be-list__cell be-list__cell--num">—</span>
+                <span class="be-list__cell be-list__cell--num">–</span>
                 <span class="be-list__cell be-list__cell--num"><?= e($fmt($preview['withoutVat'])) ?></span>
-                <span class="be-list__cell be-list__cell--num">—</span>
+                <span class="be-list__cell be-list__cell--num">–</span>
             </div></div>
             <?php endif; ?>
             <?php if ($blockers !== []): ?>
             <div class="be-list__item" data-journal-missing><div class="be-list__row">
                 <span class="be-list__cell be-list__cell--muted">fehlt</span>
                 <span class="be-list__cell be-list__cell--muted"><?= count($blockers) === 1 ? '1 Beleg' : count($blockers) . ' Belege' ?> noch nicht verbuchbar</span>
-                <span class="be-list__cell be-list__cell--num">—</span>
+                <span class="be-list__cell be-list__cell--num">–</span>
                 <span class="be-list__cell be-list__cell--num"><?= e($fmt($preview['blockedGross'])) ?></span>
-                <span class="be-list__cell be-list__cell--num">—</span>
+                <span class="be-list__cell be-list__cell--num">–</span>
             </div></div>
             <?php endif; ?>
             <div class="be-list__item" data-journal-grand-total><div class="be-list__row">

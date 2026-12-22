@@ -110,7 +110,7 @@ final class ReceiptCaptureService
             if ($existing !== null) {
                 // Only the device that sent the key gets its receipt back (RECEIPT-CAPTURE-KEY-001).
                 if ($existing->getDeviceId() !== self::optional($deviceId)) {
-                    throw new InvalidReceiptException(['capture_key' => 'Dieser Wiederholungsschlüssel gehört zu einer anderen Erfassung — mit einem neuen Schlüssel senden.']);
+                    throw new InvalidReceiptException(['capture_key' => 'Dieser Wiederholungsschlüssel gehört zu einer anderen Erfassung. Mit einem neuen Schlüssel senden.']);
                 }
 
                 return $existing;

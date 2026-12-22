@@ -82,7 +82,7 @@ $progress   = $progress ?? [];
 // invoice id → its bank link (ADR-061 stage C1): «Bank» beside a «Bezahlt am» that came from the statement
 $bankLinks  = $bankLinks ?? [];
 $live       = $live ?? null;
-$titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', CreditorJournalListing::VIEW_BLOCKED => 'Gesperrt — mögliche Doppel', CreditorJournalListing::VIEW_POSTED => 'Verbuchte Journale', CreditorJournalListing::VIEW_INTAKE => 'Nicht eingelesen — Dateien aus dem Eingangsordner'];
+$titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', CreditorJournalListing::VIEW_BLOCKED => 'Gesperrt: mögliche Doppel', CreditorJournalListing::VIEW_POSTED => 'Verbuchte Journale', CreditorJournalListing::VIEW_INTAKE => 'Nicht eingelesen: Dateien aus dem Eingangsordner'];
 // No section title: the active view tab names the list (owner 2026-11-27, LIST-TAB-TITLE-001) — the
 // card keeps the longer name as its region label.
 ?>
@@ -96,7 +96,7 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
 
     <?php if ($failedN > 0 && !$intakeTab): ?>
     <div class="be-modal__alert be-modal__alert--error" role="status" data-intake-failed="<?= $failedN ?>">
-        <strong><?= $failedN === 1 ? '1 Datei' : $failedN . ' Dateien' ?> nicht eingelesen</strong> —
+        <strong><?= $failedN === 1 ? '1 Datei' : $failedN . ' Dateien' ?> nicht eingelesen.</strong>
         <a href="<?= e($listUrl . '?view=' . CreditorJournalListing::VIEW_INTAKE) ?>">Nicht eingelesen</a>: erneut versuchen oder entfernen.
     </div>
     <?php endif; ?>
@@ -106,15 +106,15 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
     <?php if ($intakeTab && $failedRows !== []): ?>
     <form id="<?= e($intakeSel) ?>" method="get" action="<?= e($actionBase . '/confirm-intake-remove') ?>" data-window-form></form>
     <div class="z77-form-actions" data-intake-selection>
-        <button type="submit" form="<?= e($intakeSel) ?>" class="be-btn be-btn--danger be-btn--sm" title="Die angekreuzten Dateien löschen — du bestätigst im nächsten Schritt">Entfernen …</button>
+        <button type="submit" form="<?= e($intakeSel) ?>" class="be-btn be-btn--danger be-btn--sm" title="Die angekreuzten Dateien löschen. Du bestätigst im nächsten Schritt">Entfernen …</button>
     </div>
     <?php endif; ?>
 
     <?php if (!$posted && !$intakeTab): ?>
     <?php if ($blocked > 0 && !$blockedTab): ?>
     <div class="be-modal__alert be-modal__alert--error" role="status" data-journal-blocked="<?= $blocked ?>">
-        <strong><?= $blocked === 1 ? '1 Rechnung ist' : $blocked . ' Rechnungen sind' ?> gesperrt — mögliches Doppel einer anderen Rechnung.</strong>
-        <a href="<?= e($listUrl . '?view=' . CreditorJournalListing::VIEW_BLOCKED) ?>">Im Tab «Gesperrt» entscheiden</a>: kein Doppel — übernehmen, oder verwerfen.
+        <strong><?= $blocked === 1 ? '1 Rechnung ist' : $blocked . ' Rechnungen sind' ?> gesperrt: mögliches Doppel einer anderen Rechnung.</strong>
+        <a href="<?= e($listUrl . '?view=' . CreditorJournalListing::VIEW_BLOCKED) ?>">Im Tab «Gesperrt» entscheiden</a>: «Kein Doppel, übernehmen» oder verwerfen.
     </div>
     <?php endif; ?>
     <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
@@ -122,12 +122,12 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
     <form id="<?= e($selection) ?>" method="get" action="<?= e($actionBase . ($blockedTab ? '/confirm-delete-selected' : '/confirm-paid')) ?>" data-window-form></form>
     <div class="z77-form-actions" data-creditor-selection>
         <?php if (!$blockedTab): // «Gesperrt» offers only «Löschen …» — a suspected duplicate is not paid before the decision (owner 2026-11-16) ?>
-        <button type="submit" form="<?= e($selection) ?>" class="be-btn be-btn--confirm be-btn--sm" title="Die angekreuzten Rechnungen als bezahlt markieren — Datum und «Bezahlt mit» im nächsten Schritt">
+        <button type="submit" form="<?= e($selection) ?>" class="be-btn be-btn--confirm be-btn--sm" title="Die angekreuzten Rechnungen als bezahlt markieren. Datum und «Bezahlt mit» im nächsten Schritt">
             <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
             <span class="be-btn__label">Bezahlt am …</span>
         </button>
         <?php endif; ?>
-        <button type="submit" form="<?= e($selection) ?>" formaction="<?= e($actionBase . '/confirm-delete-selected') ?>" class="be-btn be-btn--danger be-btn--sm" title="Die angekreuzten Rechnungen ganz löschen — du bestätigst im nächsten Schritt">Löschen …</button>
+        <button type="submit" form="<?= e($selection) ?>" formaction="<?= e($actionBase . '/confirm-delete-selected') ?>" class="be-btn be-btn--danger be-btn--sm" title="Die angekreuzten Rechnungen ganz löschen. Du bestätigst im nächsten Schritt">Löschen …</button>
     </div>
     <?php endif; ?>
     <?php endif; ?>
@@ -146,13 +146,13 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
                     <span class="be-list__cell"><label class="be-choice"><input type="checkbox" class="be-choice__input" name="intake[]" form="<?= e($intakeSel) ?>" value="<?= (int) $row->getId() ?>" aria-label="<?= e($row->getOriginalName()) ?> auswählen"></label></span>
                     <span class="be-list__cell be-list__cell--mono"><?= e($row->getReceivedAt()->format('d.m.Y H:i')) ?></span>
                     <span class="be-list__cell"><?= e($row->getOriginalName()) ?><?php if ($row->getFailedName() !== $row->getOriginalName()): ?> <small class="be-list__cell--muted">(in failed: <?= e((string) $row->getFailedName()) ?>)</small><?php endif; ?></span>
-                    <span class="be-list__cell"><?= e($row->getReason()) ?><?php if (!$there): ?> <small class="be-list__cell--muted">— die Datei fehlt in failed</small><?php endif; ?></span>
+                    <span class="be-list__cell"><?= e($row->getReason()) ?><?php if (!$there): ?> <small class="be-list__cell--muted">(die Datei fehlt in failed)</small><?php endif; ?></span>
                     <span class="be-list__cell">
                         <?php if ($there): ?>
                         <form class="be-list__form" data-fetch-post="<?= e($actionBase . '/intake-retry') ?>" method="post" action="<?= e($actionBase . '/intake-retry') ?>">
                             <input type="hidden" name="id" value="<?= (int) $row->getId() ?>">
                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
-                            <button type="submit" class="be-btn be-btn--ghost be-btn--sm" title="Zurück in den Eingangsordner — der nächste Lauf liest die Datei nochmals">Erneut versuchen</button>
+                            <button type="submit" class="be-btn be-btn--ghost be-btn--sm" title="Zurück in den Eingangsordner. Der nächste Lauf liest die Datei nochmals">Erneut versuchen</button>
                         </form>
                         <?php endif; ?>
                         <form class="be-list__form" data-fetch-post="<?= e($actionBase . '/intake-remove') ?>" method="post" action="<?= e($actionBase . '/intake-remove') ?>">
@@ -172,8 +172,8 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
             $own       = $lines[$id] ?? [];
             $missing   = $invoice->missing($own, $reverseChargeCodes ?? []);   // stage S6: «Rechnungsdatum» / «ESTV-Kurs» of a reverse-charge line
             $complete  = $missing === [] && !$invoice->isBlocked();
-            $title     = $invoice->isBlocked() ? 'Rechnung öffnen — gesperrt: ' . $invoice->getDuplicateReason()
-                : ($complete ? 'Rechnung öffnen — vollständig' : 'Rechnung öffnen — es fehlt: ' . implode(', ', $missing));
+            $title     = $invoice->isBlocked() ? 'Rechnung öffnen. Gesperrt: ' . $invoice->getDuplicateReason()
+                : ($complete ? 'Rechnung öffnen. Vollständig' : 'Rechnung öffnen. Es fehlt: ' . implode(', ', $missing));
             $pdf       = $pdfs[$invoice->getDocumentId()] ?? null;
             $creditor  = $invoice->getCreditor()?->getContact()?->displayName();
             $proposal  = $invoice->proposal()['name'] ?? '';
@@ -192,30 +192,30 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
                     <a class="be-list__cell be-list__state be-list__state--<?= $complete ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $complete ? 'check' : 'edit' ?>"/></svg></a>
                     <span class="be-list__cell"><?php if ($pdf !== null && $pdf['thumbUrl'] !== null): ?><img class="be-list__thumb" src="<?= e($pdf['thumbUrl']) ?>" alt="" loading="lazy"><?php else: ?><span class="be-list__thumb" aria-hidden="true"></span><?php endif; ?></span>
                     <label class="be-list__cell" for="<?= e($definition->inputId('f_creditor')) ?>"><?php if ($creditor !== null): ?><?= e($creditor) ?><?php elseif ($choose !== []): ?><span class="be-list__cell--muted">Kreditor wählen (<?= str_starts_with((string) ($recog['match'] ?? ''), 'learned') ? 'passt zu' : 'gemeinsame IBAN' ?>: <?= e(implode(', ', array_column($choose, 'name'))) ?>)</span><?php elseif ($proposal !== ''): ?><span class="be-list__cell--muted">Vorschlag: <?= e($proposal) ?></span><?php else: ?><span class="be-list__cell--muted">Kreditor wählen</span><?php endif; ?></label>
-                    <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= e($invoice->getInvoiceNumber() ?? '—') ?></label>
+                    <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= e($invoice->getInvoiceNumber() ?? '–') ?></label>
                     <?php if ($definition->shows('f_date')): ?>
-                    <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= $invoice->getInvoiceDate() !== null ? e($invoice->getInvoiceDate()->format('d.m.Y')) : '<span class="be-list__cell--muted">—</span>' ?></label>
+                    <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= $invoice->getInvoiceDate() !== null ? e($invoice->getInvoiceDate()->format('d.m.Y')) : '<span class="be-list__cell--muted">–</span>' ?></label>
                     <?php endif; ?>
                     <?php if ($definition->shows('due')): ?>
-                    <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $invoice->getDueDate() !== null ? e($invoice->getDueDate()->format('d.m.Y')) : '—' ?></span>
+                    <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $invoice->getDueDate() !== null ? e($invoice->getDueDate()->format('d.m.Y')) : '–' ?></span>
                     <?php endif; ?>
                     <?php if ($definition->shows('f_amount')): ?>
-                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '<span class="be-list__cell--muted">—</span>' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted" data-original-amount><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></label>
+                    <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '<span class="be-list__cell--muted">–</span>' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted" data-original-amount><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></label>
                     <?php endif; ?>
                     <?php if ($definition->shows('account')): ?>
-                    <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $many ? e(count($own) . ' Zeilen') : ($first?->isTaxOnly() ? '<span class="be-list__cell--muted">automatisch</span>' : e($first?->getAccount() ?? '—')) ?></span>
+                    <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $many ? e(count($own) . ' Zeilen') : ($first?->isTaxOnly() ? '<span class="be-list__cell--muted">automatisch</span>' : e($first?->getAccount() ?? '–')) ?></span>
                     <?php endif; ?>
                     <?php if ($definition->shows('vat')): ?>
-                    <span class="be-list__cell be-list__cell--mono" data-priority="3"><?php if ($many): ?>…<?php elseif ($first?->isWithoutVat()): ?><span class="be-list__cell--muted">ohne</span><?php else: ?><?= e($first?->getTaxCode() ?? '—') ?><?php endif; ?></span>
+                    <span class="be-list__cell be-list__cell--mono" data-priority="3"><?php if ($many): ?>…<?php elseif ($first?->isWithoutVat()): ?><span class="be-list__cell--muted">ohne</span><?php else: ?><?= e($first?->getTaxCode() ?? '–') ?><?php endif; ?></span>
                     <?php endif; ?>
                     <?php if ($definition->shows('paid_on')): ?>
                     <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $invoice->getPaidOn() !== null ? e($invoice->getPaidOn()->format('d.m.Y')) : '<span class="be-list__cell--muted">unbezahlt</span>' ?><?php if (isset($bankLinks[$id])): ?> <small class="be-list__cell--muted" data-bank-paid title="«Bezahlt am» stammt vom Kontoauszug">Bank</small><?php endif; ?></span>
                     <?php endif; ?>
                     <?php if ($definition->shows('recognized')): ?>
                     <?php if (($progress[$id] ?? null) === CreditorInvoice::PROGRESS_AI): ?>
-                    <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="ai" title="Die KI liest diese Rechnung gerade — danach stehen ihre Werte in den leeren Feldern; die Liste aktualisiert sich selbst"><span class="badge badge--info badge--busy">KI liest …</span></span>
+                    <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="ai" title="Die KI liest diese Rechnung gerade. Danach stehen ihre Werte in den leeren Feldern; die Liste aktualisiert sich selbst"><span class="badge badge--info badge--busy">KI liest …</span></span>
                     <?php elseif ($invoice->isRecognitionPending()): ?>
-                    <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="pending" title="<?= e('Erkennung in Arbeit seit ' . $invoice->getRecognitionPendingAt()?->format('H:i') . ' — der Job «Kreditoren-Eingang» liest die Rechnung und füllt die leeren Felder; die Liste aktualisiert sich selbst') ?>"><span class="badge badge--muted badge--busy">in Arbeit …</span></span>
+                    <span class="be-list__cell" data-priority="3" data-recognition="pending" data-progress="pending" title="<?= e('Erkennung in Arbeit seit ' . $invoice->getRecognitionPendingAt()?->format('H:i') . '. Der Job «Kreditoren-Eingang» liest die Rechnung und füllt die leeren Felder; die Liste aktualisiert sich selbst') ?>"><span class="badge badge--muted badge--busy">in Arbeit …</span></span>
                     <?php else: ?>
                     <span class="be-list__cell" data-priority="3" data-recognition="<?= e($source) ?>"<?= $hints !== [] ? ' title="' . e(implode(' · ', $hints)) . '"' : '' ?>><?= $source === 'von Hand' ? '<span class="be-list__cell--muted">von Hand</span>' : e($source) ?><?= $hints !== [] ? ' <span class="badge badge--warning" aria-label="' . e(count($hints) . ' Hinweise') . '">!</span>' : '' ?></span>
                     <?php endif; ?>
@@ -245,12 +245,12 @@ $titles     = [CreditorJournalListing::VIEW_OPEN => 'Im Kreditorenjournal', Cred
         </div>
     </div>
     <?php if ($intakeTab && $failedRows === []): ?>
-    <p class="be-list__empty">Keine Datei wartet — was der Job «Kreditoren-Eingang» nicht einlesen kann, erscheint hier mit dem Grund.</p>
+    <p class="be-list__empty">Keine Datei wartet. Was der Job «Kreditoren-Eingang» nicht einlesen kann, erscheint hier mit dem Grund.</p>
     <?php elseif ($intakeTab): ?>
     <?php elseif (!$posted && $invoices === []): ?>
-    <p class="be-list__empty"><?= $state->isActive() ? 'Keine Rechnung gefunden.' : ($blockedTab ? 'Keine gesperrte Rechnung — kein mögliches Doppel wartet auf deinen Entscheid.' : 'Das Kreditorenjournal ist leer — eine hochgeladene PDF-Rechnung erscheint hier.') ?></p>
+    <p class="be-list__empty"><?= $state->isActive() ? 'Keine Rechnung gefunden.' : ($blockedTab ? 'Keine gesperrte Rechnung. Kein mögliches Doppel wartet auf deinen Entscheid.' : 'Das Kreditorenjournal ist leer. Eine hochgeladene PDF-Rechnung erscheint hier.') ?></p>
     <?php elseif ($posted && $protocols === []): ?>
-    <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Kreditorenjournal verbucht — bezahlte Rechnungen bucht «Journal verbuchen …».' ?></p>
+    <p class="be-list__empty"><?= $state->isActive() ? 'Kein Journal gefunden.' : 'Noch kein Kreditorenjournal verbucht. Bezahlte Rechnungen bucht «Journal verbuchen …».' ?></p>
 
     <?php endif; ?>
     <?= $this->partial('partials/pager', [

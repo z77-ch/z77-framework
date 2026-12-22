@@ -440,7 +440,7 @@ trait CreditorJournalControllerTrait
         }
         $file = $request->getUploadedFile('file');
         if ($file === null) {
-            return $this->creditorUploadAnswer($fetch, 'error', '', 'Keine Datei empfangen — eine PDF-Rechnung wählen.');
+            return $this->creditorUploadAnswer($fetch, 'error', '', 'Keine Datei empfangen. Eine PDF-Rechnung wählen.');
         }
         $refusal = $this->creditorUploadPolicy()->check($file);
         if ($refusal !== null) {
@@ -461,20 +461,20 @@ trait CreditorJournalControllerTrait
         return $this->creditorUploadAnswer($fetch, 'ok', $file->originalName, self::creditorReceivedLine($invoice));
     }
 
-    /** «im Journal — Erkennung ausstehend (Nr. 7)» / «im Journal — erkannt (Text): Muster AG (Nr. 7)» — what a row says about an invoice. */
+    /** «im Journal, Erkennung ausstehend (Nr. 7)» / «im Journal, erkannt (Text): Muster AG (Nr. 7)» — what a row says about an invoice. */
     private static function creditorReceivedLine(CreditorInvoice $invoice): string
     {
         $source = $invoice->recognitionSource();
         $name   = $invoice->getCreditor()?->getContact()?->displayName();
         $what   = match (true) {
-            $invoice->isRecognitionPending()                      => 'im Journal — Erkennung ausstehend',
-            $source === 'von Hand'                                => 'im Journal — nicht erkannt, von Hand erfassen',
-            $name !== null                                        => 'im Journal — erkannt (' . $source . '): ' . $name,
-            ($invoice->recognition()['candidates'] ?? []) !== [] => 'im Journal — erkannt (' . $source . '), gemeinsame IBAN: Kreditor wählen',
-            default                                               => 'im Journal — erkannt (' . $source . '), neuer Kreditor (Vorschlag)',
+            $invoice->isRecognitionPending()                      => 'im Journal, Erkennung ausstehend',
+            $source === 'von Hand'                                => 'im Journal, nicht erkannt, von Hand erfassen',
+            $name !== null                                        => 'im Journal, erkannt (' . $source . '): ' . $name,
+            ($invoice->recognition()['candidates'] ?? []) !== [] => 'im Journal, erkannt (' . $source . '), gemeinsame IBAN: Kreditor wählen',
+            default                                               => 'im Journal, erkannt (' . $source . '), neuer Kreditor (Vorschlag)',
         };
 
-        return $what . ($invoice->isBlocked() ? ' — GESPERRT: mögliches Doppel' : '') . ' (Nr. ' . $invoice->getId() . ')';
+        return $what . ($invoice->isBlocked() ? ', GESPERRT: mögliches Doppel' : '') . ' (Nr. ' . $invoice->getId() . ')';
     }
 
     /** One answer, two shapes — the row's message (+ the list region on success) in fetch mode, the flash on a page. */
@@ -514,7 +514,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $invoice = $this->creditorInvoices()->find((int) $request->getGetParameter('id'));
         if ($invoice === null) {
-            return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr — das Kreditorenjournal neu laden.');
+            return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr. Das Kreditorenjournal neu laden.');
         }
         $lines  = $this->creditorLineRows()->forInvoice($invoice);
         $values = self::creditorInvoiceValues($invoice);
@@ -550,8 +550,8 @@ trait CreditorJournalControllerTrait
                     $savedLines = $this->creditorLineRows()->forInvoice($saved);
                     $rcCodes    = (new ReverseChargeCodes($this->em()))->codes();
                     $flash      = $saved->label() . ' gespeichert'
-                        . ($saved->isBlocked() ? ' — GESPERRT: ' . $saved->getDuplicateReason() . '.'
-                            : ($saved->isComplete($savedLines, $rcCodes) ? ' — vollständig.' : ' — noch unvollständig, es fehlt: ' . implode(', ', $saved->missing($savedLines, $rcCodes)) . '.'))
+                        . ($saved->isBlocked() ? '. GESPERRT: ' . $saved->getDuplicateReason() . '.'
+                            : ($saved->isComplete($savedLines, $rcCodes) ? ', vollständig.' : ', noch unvollständig, es fehlt: ' . implode(', ', $saved->missing($savedLines, $rcCodes)) . '.'))
                         . $this->creditorLearnedNote($learned, (string) $saved->getCreditor()?->getContact()?->displayName());
                     // ADR-061 level 1: the saved reference stands on a free bank movement → linked now.
                     $movement = $this->creditorBankMatch()->linkIdentity((int) $invoice->getId());
@@ -565,7 +565,7 @@ trait CreditorJournalControllerTrait
                     if (!self::creditorLockConflict($e)) {
                         throw $e;
                     }
-                    $error = 'Jemand anderes hat gleichzeitig an dieser Rechnung gearbeitet — nichts gespeichert. Bitte neu laden und nochmals versuchen.';
+                    $error = 'Jemand anderes hat gleichzeitig an dieser Rechnung gearbeitet. Nichts gespeichert. Bitte neu laden und nochmals versuchen.';
                 }
             }
         }
@@ -733,16 +733,16 @@ trait CreditorJournalControllerTrait
                     $bank->take($take['id'], $take['version'], $take['movement']);
                     $taken++;
                 } catch (CreditorRefusedException $e) {
-                    $refused[] = $e->reason === CreditorRefusedException::CHANGED ? 'Rechnung ' . $take['id'] . ': inzwischen geändert oder gelöscht — nicht zugeordnet' : rtrim($e->getMessage(), '.');
+                    $refused[] = $e->reason === CreditorRefusedException::CHANGED ? 'Rechnung ' . $take['id'] . ': inzwischen geändert oder gelöscht, nicht zugeordnet' : rtrim($e->getMessage(), '.');
                 } catch (\Doctrine\DBAL\Exception $e) {
                     if (!self::creditorLockConflict($e)) {
                         throw $e;
                     }
-                    $refused[] = 'Rechnung ' . $take['id'] . ': gleichzeitig von jemand anderem bearbeitet — nicht zugeordnet';
+                    $refused[] = 'Rechnung ' . $take['id'] . ': gleichzeitig von jemand anderem bearbeitet, nicht zugeordnet';
                 }
             }
             if ($taken === 0 && $refused === []) {
-                return $this->creditorRefuse('Keine Zahlung angekreuzt — nichts zugeordnet.');
+                return $this->creditorRefuse('Keine Zahlung angekreuzt, nichts zugeordnet.');
             }
 
             return $this->creditorSaved(
@@ -755,7 +755,7 @@ trait CreditorJournalControllerTrait
         if ($id > 0) {
             $single = $this->creditorInvoices()->find($id);
             if ($single === null) {
-                return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr — das Kreditorenjournal neu laden.');
+                return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr. Das Kreditorenjournal neu laden.');
             }
             if ($bank->linkOf($single) !== null) {
                 return $this->creditorRefuse($single->label() . ' ist bereits einer Bankbewegung zugeordnet.');
@@ -810,7 +810,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $id      = (int) $request->getGetParameter('id');
         if (!$request->isPost() || $id <= 0) {
-            return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr — das Kreditorenjournal neu laden.');
+            return $this->creditorRefuse('Diese Rechnung gibt es nicht mehr. Das Kreditorenjournal neu laden.');
         }
         try {
             $released = $this->creditorInvoices()->releaseMovement($id, (int) ($request->getPostParameters()['version'] ?? 0));
@@ -818,7 +818,7 @@ trait CreditorJournalControllerTrait
             return $this->creditorRefuse($e->getMessage());
         }
 
-        return $this->creditorSaved($released->label() . ': Zuordnung zur Bankbewegung gelöst — wieder unbezahlt.');
+        return $this->creditorSaved($released->label() . ': Zuordnung zur Bankbewegung gelöst, wieder unbezahlt.');
     }
 
     /**
@@ -831,7 +831,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $invoice = $this->creditorInvoices()->find((int) $request->getGetParameter('id'));
         if (!$request->isPost() || $invoice === null || !$invoice->isBlocked()) {
-            return $this->creditorRefuse('Diese Rechnung ist nicht (mehr) gesperrt — das Kreditorenjournal neu laden.');
+            return $this->creditorRefuse('Diese Rechnung ist nicht (mehr) gesperrt. Das Kreditorenjournal neu laden.');
         }
         try {
             $released = $this->creditorInvoices()->release((int) $invoice->getId(), (int) ($request->getPostParameters()['version'] ?? 0));
@@ -839,7 +839,7 @@ trait CreditorJournalControllerTrait
             return $this->creditorRefuse($e->getMessage());
         }
 
-        return $this->creditorSaved($released->label() . ': kein Doppel — wieder im Journal.');
+        return $this->creditorSaved($released->label() . ': kein Doppel, wieder im Journal.');
     }
 
     /**
@@ -863,7 +863,7 @@ trait CreditorJournalControllerTrait
         }
         $this->creditorQueueRecognition();
 
-        return $this->creditorSaved($invoice->label() . ': Erkennung ausstehend — der Job «Kreditoren-Eingang» füllt beim nächsten Lauf die leeren Felder.', 'info');
+        return $this->creditorSaved($invoice->label() . ': Erkennung ausstehend. Der Job «Kreditoren-Eingang» füllt beim nächsten Lauf die leeren Felder.', 'info');
     }
 
     /**
@@ -899,8 +899,8 @@ trait CreditorJournalControllerTrait
         $this->creditorAiSwitch()->set($on);
 
         return $this->creditorAiSwitchAnswer($fetch, 'success', $on
-            ? 'KI-Erkennung eingeschaltet — die KI liest Rechnungen, die das System allein nicht lesen kann.'
-            : 'KI-Erkennung ausgeschaltet — neue Rechnungen liest nur das System, den Rest erfasst du von Hand.');
+            ? 'KI-Erkennung eingeschaltet. Die KI liest Rechnungen, die das System allein nicht lesen kann.'
+            : 'KI-Erkennung ausgeschaltet. Neue Rechnungen liest nur das System, den Rest erfasst du von Hand.');
     }
 
     /** Fetched: the flash (an error reverts the switch); as a page: the flash and back to the list. */
@@ -938,7 +938,7 @@ trait CreditorJournalControllerTrait
             return $this->creditorIntakeAnswer('error', $e->getMessage());
         }
 
-        return $this->creditorIntakeAnswer('success', '«' . $name . '» liegt wieder im Eingangsordner — der nächste Lauf von «Kreditoren-Eingang» liest sie ein.');
+        return $this->creditorIntakeAnswer('success', '«' . $name . '» liegt wieder im Eingangsordner. Der nächste Lauf von «Kreditoren-Eingang» liest sie ein.');
     }
 
     /** «Entfernen» of a file in `failed/` (tab «Nicht eingelesen»): the file deleted, its row gone. */
@@ -954,7 +954,7 @@ trait CreditorJournalControllerTrait
             return $this->creditorIntakeAnswer('error', $e->getMessage());
         }
 
-        return $this->creditorIntakeAnswer('success', 'Datei entfernt — sie liegt nicht mehr im Ordner «failed».');
+        return $this->creditorIntakeAnswer('success', 'Datei entfernt. Sie liegt nicht mehr im Ordner «failed».');
     }
 
     /**
@@ -1058,7 +1058,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $invoice = $this->creditorInvoices()->find((int) $request->getGetParameter('id'));
         if ($invoice === null || !$invoice->isEditable()) {
-            return $this->creditorRefuse('Diese Rechnung ist nicht mehr im Kreditorenjournal — neu laden.');
+            return $this->creditorRefuse('Diese Rechnung ist nicht mehr im Kreditorenjournal. Neu laden.');
         }
         $completely = ($request->isPost() ? ($request->getPostParameters()['completely'] ?? null) : $request->getGetParameter('completely')) === '1';
         if ($request->isPost()) {
@@ -1104,7 +1104,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $invoice = $this->creditorInvoices()->find((int) $request->getGetParameter('id'));
         if ($invoice === null || !$invoice->isEditable() || $invoice->getCreditor() !== null) {
-            return $this->creditorRefuse('Diese Rechnung hat schon einen Kreditor oder ist nicht mehr im Journal — neu laden.');
+            return $this->creditorRefuse('Diese Rechnung hat schon einen Kreditor oder ist nicht mehr im Journal. Neu laden.');
         }
         $proposal = $invoice->proposal();
         $form     = new ContactForm(addressRequired: false);
@@ -1152,15 +1152,15 @@ trait CreditorJournalControllerTrait
                     $contact = $created = $form->contact;
                     $same    = [];
                 } else {
-                    $error = 'Kontakt nicht angelegt — ' . self::creditorFormErrors($form);
+                    $error = 'Kontakt nicht angelegt: ' . self::creditorFormErrors($form);
                 }
             } else {
                 $contact = $this->em()->getRepository(Contact::class)->find((int) ($post['contact_id'] ?? 0));
                 if (!$contact instanceof Contact) {
-                    $error = 'Einen Kontakt wählen — oder «neuen Kontakt anlegen».';
+                    $error = 'Einen Kontakt wählen oder «neuen Kontakt anlegen».';
                     $contact = null;
                 } elseif (!in_array($contact, $same, true) && !$this->creditorIsChoosable($contact)) {
-                    $error = '«' . $contact->displayName() . '» ist inaktiv — einen anderen Kontakt wählen.';
+                    $error = '«' . $contact->displayName() . '» ist inaktiv. Einen anderen Kontakt wählen.';
                     $contact = null;
                 } else {
                     $selected = (int) $contact->getId();   // kept when the adoption is refused
@@ -1172,7 +1172,7 @@ trait CreditorJournalControllerTrait
                     $adopted = $this->creditorInvoices()->adoptCreditor((int) $invoice->getId(), (int) ($post['version'] ?? 0), $contact, $carried);
                     $more    = count($carried);
 
-                    return $this->creditorSaved('Kreditor «' . $contact->displayName() . '» übernommen — ' . $adopted->label()
+                    return $this->creditorSaved('Kreditor «' . $contact->displayName() . '» übernommen. ' . $adopted->label()
                         . ($more > 0 ? ' und ' . $more . ' weitere Rechnung' . ($more === 1 ? '' : 'en') . ' nennen' : ' nennt') . ' ihn jetzt.');
                 } catch (InvalidCreditorInvoiceException $e) {
                     $error = implode(' ', $e->errors);
@@ -1260,7 +1260,7 @@ trait CreditorJournalControllerTrait
         if (!empty($learned['taxOnly'])) {
             // «nur Steuer» learned with its code (S56-4, board S5-2 part 3)
             $parts[] = 'Konto automatisch (nur Steuer)';
-            $parts[] = 'MWST «' . $learned['taxCode'] . ' — nur Steuer»';
+            $parts[] = 'MWST «' . $learned['taxCode'] . ' · nur Steuer»';
         } elseif (array_key_exists('taxCode', $learned)) {
             $parts[] = $learned['taxCode'] !== null ? 'MWST ' . $learned['taxCode'] : 'ohne MWST';
         }
@@ -1435,7 +1435,7 @@ trait CreditorJournalControllerTrait
         $request = DI::getRequest();
         $raw     = trim((string) $request->getGetParameter('cutoff'));
         $cutOff  = $raw === '' ? null : ManualEntryForm::parseDate($raw);
-        $note    = $raw !== '' && $cutOff === null ? 'Der Stichtag «' . $raw . '» ist kein Datum — es gilt heute.' : '';
+        $note    = $raw !== '' && $cutOff === null ? 'Der Stichtag «' . $raw . '» ist kein Datum. Es gilt heute.' : '';
         $cutOff ??= CreditorJournalPostingService::defaultCutOff();
         $preview = $this->creditorPosting()->preview($cutOff);
         $labels  = [];
@@ -1495,8 +1495,8 @@ trait CreditorJournalControllerTrait
             error_log('creditor journal posting: ' . get_class($e) . ': ' . $e->getMessage());
 
             return $this->creditorPostRefused('Nichts wurde verbucht: ' . (self::creditorLockConflict($e)
-                ? 'jemand anderes hat gleichzeitig an denselben Rechnungen gearbeitet — neu laden und nochmals versuchen.'
-                : 'die Datenbank hat das Verbuchen abgelehnt — nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
+                ? 'jemand anderes hat gleichzeitig an denselben Rechnungen gearbeitet. Neu laden und nochmals versuchen.'
+                : 'die Datenbank hat das Verbuchen abgelehnt. Nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
         }
         $taxes = count($taxPairs);
         $flash = 'Kreditorenjournal verbucht bis ' . $cutOff->format('d.m.Y') . ': '

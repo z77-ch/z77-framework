@@ -99,7 +99,7 @@ final class DirectPosting implements CreditorPostingStrategy
         $paidOn = $invoice->getPaidOn();
         $credit = $invoice->getCreditAccount();
         if ($paidOn === null || $credit === null || $lines === []) {
-            throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': ' . ($paidOn === null ? 'nicht bezahlt — zuerst «Bezahlt am …».' : 'es fehlt: ' . ($credit === null ? 'Bezahlt mit' : 'Konto') . '.'));
+            throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': ' . ($paidOn === null ? 'nicht bezahlt. Zuerst «Bezahlt am …».' : 'es fehlt: ' . ($credit === null ? 'Bezahlt mit' : 'Konto') . '.'));
         }
         $reverse = [];   // index of each reverse-charge line in $lines
         $coded   = false;
@@ -146,7 +146,7 @@ final class DirectPosting implements CreditorPostingStrategy
             // R6: one tax entry per invoice — input tax caught up and the reverse-charge pair on different days.
             $pair = $taxDate ?? $invoice->getInvoiceDate();
             throw new CreditorRefusedException(CreditorRefusedException::NOT_POSTABLE, self::name($invoice) . ': Vorsteuer nachholen am ' . $deferral->taxDate?->format('d.m.Y')
-                . ' und Bezugsteuer am ' . $pair?->format('d.m.Y') . ' — eine Rechnung hat nur eine Steuerbuchung; als zwei Rechnungen erfassen (Bezugsteuer und Vorsteuer getrennt).');
+                . ' und Bezugsteuer am ' . $pair?->format('d.m.Y') . '. Eine Rechnung hat nur eine Steuerbuchung; als zwei Rechnungen erfassen (Bezugsteuer und Vorsteuer getrennt).');
         }
 
         // The parts: a reverse-charge line with its base (the «ESTV-Kurs» of a foreign invoice) when its

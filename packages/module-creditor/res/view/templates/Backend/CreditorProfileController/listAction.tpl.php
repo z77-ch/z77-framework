@@ -28,7 +28,7 @@ $filter     = $state->extra('active');
 $empty      = match (true) {
     $state->isActive()     => 'Kein Kreditor gefunden.',
     $filter === 'inactive' => 'Kein Kreditor in dieser Auswahl.',
-    default                => 'Noch kein Kreditor — ein Kontakt wird Kreditor unter Kontakte › Kontakt bearbeiten › Rollen, Schalter «Kreditor».',
+    default                => 'Noch kein Kreditor. Ein Kontakt wird Kreditor unter Kontakte › Kontakt bearbeiten › Rollen, Schalter «Kreditor».',
 };
 ?>
 <div class="be-list" data-fetch-region="<?= e($definition->region()) ?>">

@@ -157,7 +157,7 @@ trait StockControllerTrait
         if ($day === false || $day->format('Y-m-d') !== $dayText) {
             $errors['date'] = 'Ein Datum wählen.';
         } elseif ($dayText > $now->format('Y-m-d')) {
-            $errors['date'] = 'Der Stichtag liegt in der Zukunft — höchstens heute.';
+            $errors['date'] = 'Der Stichtag liegt in der Zukunft. Höchstens heute.';
         }
         if ($group !== 0 && $tree->find($group) === null) {
             $errors['group'] = 'Diese Warengruppe gibt es nicht mehr.';

@@ -40,7 +40,7 @@ $shown  = 20;   // the rest is counted
             <strong>Nicht übernommen:</strong>
             <ul class="be-modal__alert-list">
                 <?php foreach (array_slice($result['failures'], 0, $shown) as $failure): ?>
-                <li><?php if ($failure['url'] !== ''): ?><a href="<?= e($failure['url']) ?>" data-window-open="<?= e($failure['url']) ?>"><?= e($failure['label']) ?></a><?php else: ?><?= e($failure['label']) ?><?php endif; ?> — <?= e($failure['reason']) ?></li>
+                <li><?php if ($failure['url'] !== ''): ?><a href="<?= e($failure['url']) ?>" data-window-open="<?= e($failure['url']) ?>"><?= e($failure['label']) ?></a><?php else: ?><?= e($failure['label']) ?><?php endif; ?>: <?= e($failure['reason']) ?></li>
                 <?php endforeach; ?>
                 <?php if ($failed > $shown): ?><li>… und <?= e(StockPendingGroup::number($failed - $shown)) ?> weitere</li><?php endif; ?>
             </ul>

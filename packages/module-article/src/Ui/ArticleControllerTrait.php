@@ -81,7 +81,7 @@ trait ArticleControllerTrait
 {
     private const ARTICLE_NS = 'Z77\\Module\\Article';
 
-    private const ARTICLE_CONFLICT_MESSAGE = 'Der Artikel wurde inzwischen geändert oder gelöscht — bitte neu laden und erneut erfassen.';
+    private const ARTICLE_CONFLICT_MESSAGE = 'Der Artikel wurde inzwischen geändert oder gelöscht. Bitte neu laden und erneut erfassen.';
 
     /** URL root of THIS mount — every link, row button and modal form is built from it. */
     protected function articleListBase(): string
@@ -210,7 +210,7 @@ trait ArticleControllerTrait
                     ? $this->articleService()->create($draft)
                     : $this->articleService()->update((int) $product->getId(), $version, $draft);
 
-                return $this->articleSaved($saved, ($product === null ? 'Artikel angelegt: ' : 'Artikel gespeichert: ') . $draft->number . ' — ' . $saved->getName(), $product === null);
+                return $this->articleSaved($saved, ($product === null ? 'Artikel angelegt: ' : 'Artikel gespeichert: ') . $draft->number . ' · ' . $saved->getName(), $product === null);
             } catch (ArticleConflictException) {
                 return $this->articleRefuse(self::ARTICLE_CONFLICT_MESSAGE);
             } catch (InvalidArticleException $e) {
@@ -352,7 +352,7 @@ trait ArticleControllerTrait
         } catch (ArticleConflictException) {
             return $this->articleRefuse(self::ARTICLE_CONFLICT_MESSAGE);
         } catch (ArticleInUseException) {
-            return $this->articleRefuse('Der Artikel wird verwendet und kann nicht gelöscht werden — mit dem Schalter «Aktiv» deaktivieren.');
+            return $this->articleRefuse('Der Artikel wird verwendet und kann nicht gelöscht werden. Mit dem Schalter «Aktiv» deaktivieren.');
         }
 
         return $this->articleSaved(null, 'Artikel gelöscht', true);

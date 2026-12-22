@@ -55,13 +55,13 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
  */
 final class CreditorRecognitionService
 {
-    public const NOTE_MANUAL = 'nicht erkannt — von Hand erfassen';
+    public const NOTE_MANUAL = 'nicht erkannt, von Hand erfassen';
     /** As {@see NOTE_MANUAL}, but the AI was released and the owner's switch «KI-Erkennung» is off — it says why the AI did not read it. */
-    public const NOTE_AI_OFF = 'nicht erkannt, KI-Erkennung ausgeschaltet — von Hand erfassen';
+    public const NOTE_AI_OFF = 'nicht erkannt, KI-Erkennung ausgeschaltet, von Hand erfassen';
     /** The job gave a run up: the PDF is not readable in the module's DMS partition. */
-    public const NOTE_NO_PDF = 'PDF in den Dokumenten nicht lesbar — von Hand erfassen';
+    public const NOTE_NO_PDF = 'PDF in den Dokumenten nicht lesbar, von Hand erfassen';
     /** The job gave a run up: the recognition threw (logged). */
-    public const NOTE_BROKEN = 'Erkennung abgebrochen — «Jetzt erkennen» versucht es nochmals';
+    public const NOTE_BROKEN = 'Erkennung abgebrochen. «Jetzt erkennen» versucht es nochmals';
     /**
      * Seconds of the slice that must be left to START a further AI step in the same slice (owner
      * 2026-11-15: «solange 30 s übrig sind» — one AI invoice per cron minute was too slow). The
@@ -264,7 +264,7 @@ final class CreditorRecognitionService
             $notes[] = 'Texterkennung auf diesem Server nicht verfügbar';
         }
         if ($facts?->notForPayment) {
-            $notes[] = 'Zahlteil «Nicht zur Zahlung verwenden» — prüfen, ob die Rechnung schon bezahlt ist';
+            $notes[] = 'Zahlteil «Nicht zur Zahlung verwenden». Prüfen, ob die Rechnung schon bezahlt ist';
         }
         if (!$aiOn && ($facts === null || !$facts->hasAnyValue())) {
             $notes[] = $released ? self::NOTE_AI_OFF : self::NOTE_MANUAL;

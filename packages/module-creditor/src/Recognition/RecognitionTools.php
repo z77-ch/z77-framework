@@ -87,7 +87,7 @@ final class RecognitionTools
 
     private static function unavailable(string $why): string
     {
-        return 'Texterkennung auf diesem Server nicht verfügbar: ' . $why . ' — geprüft mit ' . self::sapiLabel();
+        return 'Texterkennung auf diesem Server nicht verfügbar: ' . $why . ' (geprüft mit ' . self::sapiLabel() . ')';
     }
 
     private static function binaryOf(?string $pdftotext): string

@@ -53,7 +53,7 @@ use Z77\Module\Vat\Calculation\PriceMode;
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\ArticleLayout::BASE;
 $isNew      = $product === null;
 $window     = !empty($window);
-$title      = $isNew ? 'Artikel anlegen' : 'Artikel ' . ($variant?->getNumber() ?? '') . ' — ' . $product->getName();
+$title      = $isNew ? 'Artikel anlegen' : 'Artikel ' . ($variant?->getNumber() ?? '') . ' · ' . $product->getName();
 $action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . (int) $product->getId());
 $fields     = ['product_group', 'number', 'name', 'unit', 'description','price', 'valid_from', 'price_mode', 'tax_code', 'revenue_account', 'stock_relevant', 'cost_price'];
 $invalidIds = array_values(array_map(static fn(string $f) => 'article-' . $f, array_filter($fields, static fn(string $f) => $validator->hasFieldError($f))));
@@ -72,7 +72,7 @@ $movementsHref = (string) ($movementsHref ?? '');
 if ($movementsHref !== '') {
     $delete .= '<span class="z77-form-actions__spacer"></span><span class="z77-form-actions__sep" aria-hidden="true"></span>'
         . '<a class="be-btn be-btn--quiet" href="' . e($movementsHref) . '" title="Lager › Bewegungen dieses Artikels"'
-        . ' data-dirty-locks="article-form" data-dirty-locks-title="Erst speichern oder schliessen — der Link verlässt das Fenster">Bewegungen</a>';
+        . ' data-dirty-locks="article-form" data-dirty-locks-title="Erst speichern oder schliessen. Der Link verlässt das Fenster">Bewegungen</a>';
 }
 $unitText   = $variant !== null && $variant->getUnit() !== '' ? ' ' . $variant->getUnit() : '';
 $fact       = static fn(int $value): string => $value < 0

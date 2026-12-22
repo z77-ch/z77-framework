@@ -121,7 +121,7 @@ final class CreditorContactRole implements ContactRoleInterface, ListsContacts
     /** Why this contact cannot be made a creditor now — the validator says the same on save — or null. */
     private function refusalToOpen(Contact $contact): ?string
     {
-        return $contact->isActive() ? null : 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Kreditor angelegt.';
+        return $contact->isActive() ? null : 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Kreditor angelegt.';
     }
 
     private function em(): UnifiedEntityManager

@@ -27,7 +27,7 @@ $actionBase = $actionBase ?? \Z77\Module\Receipt\Ui\ReceiptLayout::TEMPLATE_BASE
 $id         = (int) $row->getId();
 $url        = $actionBase . '/edit?id=' . $id;
 $active     = $row->isActive();
-$state      = $active ? $row->getLabel() . ' öffnen — auf dem Handy sichtbar' : $row->getLabel() . ' öffnen — inaktiv, nicht mehr auf dem Handy';
+$state      = $active ? $row->getLabel() . ' öffnen. Auf dem Handy sichtbar' : $row->getLabel() . ' öffnen. Inaktiv, nicht mehr auf dem Handy';
 $region     = $definition->region();
 $icon       = $row->getIcon();
 $taxOnly    = $row->isTaxOnly() && !$row->isWithoutVat();   // «nur Steuer»: Soll = the input account of the code, «automatisch»
@@ -35,7 +35,7 @@ $taxOnly    = $row->isTaxOnly() && !$row->isWithoutVat();   // «nur Steuer»: S
                 <div class="be-list__item" data-entity="receiptTemplate:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <span class="be-list__cell be-list__cell--switch">
-                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — eine Kachel auf dem Handy' : 'Inaktiv — Belege damit behalten sie' ?>">
+                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv: eine Kachel auf dem Handy' : 'Inaktiv: Belege damit behalten sie' ?>">
                                 <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $row->getLabel()) ?>"
                                        data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

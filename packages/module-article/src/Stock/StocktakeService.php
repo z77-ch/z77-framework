@@ -154,7 +154,7 @@ final class StocktakeService
                 }
                 $quantity = self::quantity($text);
                 if ($quantity === false) {
-                    $errors[$variantId] = 'Eine Zahl ab 0 mit höchstens drei Nachkommastellen — leer = nicht gezählt.';
+                    $errors[$variantId] = 'Eine Zahl ab 0 mit höchstens drei Nachkommastellen, leer = nicht gezählt.';
                 } elseif ($quantity !== null && $quantity !== $row->expected && isset($later[$variantId]) && $quantity !== ($kept[$variantId] ?? null)) {
                     $errors[$variantId] = self::laterMessage($later[$variantId]);
                 } elseif ($quantity !== null && !Thousandths::fits($quantity - $row->expected)) {
@@ -280,19 +280,19 @@ final class StocktakeService
 
     public static function openMessage(Stocktake $open): string
     {
-        return 'Inventur ' . $open->getId() . ' ist noch offen — erst abschliessen oder verwerfen.';
+        return 'Inventur ' . $open->getId() . ' ist noch offen. Erst abschliessen oder verwerfen.';
     }
 
     /** Why a stocktake cannot be closed yet. */
     public static function aheadMessage(Stocktake $stocktake): string
     {
-        return 'Der Zählzeitpunkt ' . $stocktake->getCountTime()->format('d.m.Y H:i') . ' ist noch nicht erreicht — erst danach abschliessen.';
+        return 'Der Zählzeitpunkt ' . $stocktake->getCountTime()->format('d.m.Y H:i') . ' ist noch nicht erreicht. Erst danach abschliessen.';
     }
 
     /** @param array{id: int, count_time: \DateTimeImmutable} $later */
     private static function laterMessage(array $later): string
     {
-        return 'Schon gezählt in Inventur ' . $later['id'] . ' per ' . $later['count_time']->format('d.m.Y H:i') . ' — eine Differenz vorher würde den Bestand doppelt ändern.';
+        return 'Schon gezählt in Inventur ' . $later['id'] . ' per ' . $later['count_time']->format('d.m.Y H:i') . '. Eine Differenz vorher würde den Bestand doppelt ändern.';
     }
 
     /**

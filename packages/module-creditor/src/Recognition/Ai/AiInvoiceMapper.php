@@ -133,7 +133,7 @@ final class AiInvoiceMapper
         $invoiceDate = $this->date($answer['invoice_date'] ?? null, 'Rechnungsdatum');
         $dueDate     = $this->date($answer['due_date'] ?? null, 'Fälligkeit');
         if ($invoiceDate !== null && $dueDate !== null && $dueDate < $invoiceDate) {
-            $this->warnings[] = 'Fälligkeit vor dem Rechnungsdatum — nicht übernommen';
+            $this->warnings[] = 'Fälligkeit vor dem Rechnungsdatum, nicht übernommen';
             $dueDate = null;
         }
 
@@ -187,7 +187,7 @@ final class AiInvoiceMapper
             return null;
         }
         if (!is_string($value)) {
-            $this->warnings[] = "KI-Angabe {$label}: kein Text — nicht übernommen";
+            $this->warnings[] = "KI-Angabe {$label}: kein Text, nicht übernommen";
 
             return null;
         }
@@ -196,7 +196,7 @@ final class AiInvoiceMapper
             return null;
         }
         if (mb_strlen($clean) > $max) {
-            $this->warnings[] = "KI-Angabe {$label}: länger als {$max} Zeichen — nicht übernommen";
+            $this->warnings[] = "KI-Angabe {$label}: länger als {$max} Zeichen, nicht übernommen";
 
             return null;
         }
@@ -212,7 +212,7 @@ final class AiInvoiceMapper
         }
         $text = $upper ? mb_strtoupper($text) : $text;
         if (preg_match($regex, $text) !== 1) {
-            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig, nicht übernommen';
 
             return null;
         }
@@ -224,7 +224,7 @@ final class AiInvoiceMapper
     private function addressLines(mixed $value): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            $this->warnings[] = 'KI-Angabe Adresse: keine Liste — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe Adresse: keine Liste, nicht übernommen';
 
             return [];
         }
@@ -236,7 +236,7 @@ final class AiInvoiceMapper
             }
         }
         if (count($lines) > self::MAX_ADDRESS_LINES) {
-            $this->warnings[] = 'KI-Angabe Adresse: mehr als ' . self::MAX_ADDRESS_LINES . ' Zeilen — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe Adresse: mehr als ' . self::MAX_ADDRESS_LINES . ' Zeilen, nicht übernommen';
 
             return [];
         }
@@ -252,7 +252,7 @@ final class AiInvoiceMapper
         }
         $uid = Uid::normalize($text);
         if (!Uid::hasValidCheckDigit($uid)) {
-            $this->warnings[] = 'KI-Angabe UID «' . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe UID «' . self::quote($text) . '» ungültig, nicht übernommen';
 
             return null;
         }
@@ -268,7 +268,7 @@ final class AiInvoiceMapper
         }
         $iban = Iban::normalize($text);
         if (!Iban::isWellFormed($iban) || !Iban::hasValidCheckDigits($iban)) {
-            $this->warnings[] = 'KI-Angabe IBAN «' . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe IBAN «' . self::quote($text) . '» ungültig, nicht übernommen';
 
             return null;
         }
@@ -289,12 +289,12 @@ final class AiInvoiceMapper
         }
         $decimal = (string) preg_replace("/[ '\u{2019}]/u", '', $text);
         if (preg_match('/^\d{1,9}(?:\.\d{1,2})?$/', $decimal) !== 1 || (!$allowZero && preg_match('/[1-9]/', $decimal) !== 1)) {
-            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig, nicht übernommen';
 
             return null;
         }
         if ($currency === null) {
-            $this->warnings[] = "KI-Angabe {$label} ohne Währung — nicht übernommen";
+            $this->warnings[] = "KI-Angabe {$label} ohne Währung, nicht übernommen";
 
             return null;
         }
@@ -309,7 +309,7 @@ final class AiInvoiceMapper
             return null;
         }
         if (preg_match('/^(20\d{2})-(\d{2})-(\d{2})$/', $text, $m) !== 1 || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
-            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = "KI-Angabe {$label} «" . self::quote($text) . '» ungültig, nicht übernommen';
 
             return null;
         }
@@ -329,7 +329,7 @@ final class AiInvoiceMapper
         $text = $this->text($value, 40, 'Referenz');
         $type = $type === '' ? null : $type;   // '' = not printed (no union types in the schema)
         if ($type !== null && !in_array($type, [RecognizedPayment::REFERENCE_QRR, RecognizedPayment::REFERENCE_SCOR, RecognizedPayment::REFERENCE_NON], true)) {
-            $this->warnings[] = 'KI-Angabe Referenzart ungültig — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe Referenzart ungültig, nicht übernommen';
             $type = null;
         }
         if ($text === null) {
@@ -345,12 +345,12 @@ final class AiInvoiceMapper
             [$reference, $derived] = [$scor, RecognizedPayment::REFERENCE_SCOR];
         }
         if ($reference === null) {
-            $this->warnings[] = 'KI-Angabe Referenz «' . self::quote($text) . '» ungültig — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe Referenz «' . self::quote($text) . '» ungültig, nicht übernommen';
 
             return [null, null];
         }
         if ($type !== null && $type !== $derived) {
-            $this->warnings[] = "KI-Angabe Referenzart {$type} passt nicht zur Referenz — {$derived} übernommen";
+            $this->warnings[] = "KI-Angabe Referenzart {$type} passt nicht zur Referenz, {$derived} übernommen";
         }
         if ($iban !== null && $isQrIban && $derived !== RecognizedPayment::REFERENCE_QRR) {
             $this->warnings[] = 'Eine QR-IBAN verlangt eine QR-Referenz';
@@ -366,12 +366,12 @@ final class AiInvoiceMapper
     private function vatLines(mixed $value, ?string $currency): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            $this->warnings[] = 'KI-Angabe MWST-Zeilen: keine Liste — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe MWST-Zeilen: keine Liste, nicht übernommen';
 
             return [];
         }
         if (count($value) > self::MAX_VAT_LINES) {
-            $this->warnings[] = 'KI-Angabe MWST-Zeilen: mehr als ' . self::MAX_VAT_LINES . ' — nicht übernommen';
+            $this->warnings[] = 'KI-Angabe MWST-Zeilen: mehr als ' . self::MAX_VAT_LINES . ', nicht übernommen';
 
             return [];
         }
@@ -380,7 +380,7 @@ final class AiInvoiceMapper
             $rate = is_array($line) ? $this->text($line['rate'] ?? null, 10, 'MWST-Satz') : null;
             $rate = $rate === null ? null : rtrim(str_replace(',', '.', $rate), ' %');
             if ($rate === null || preg_match('/^\d{1,2}(?:\.\d{1,2})?$/', $rate) !== 1) {
-                $this->warnings[] = 'KI-Angabe MWST-Zeile ohne gültigen Satz — nicht übernommen';
+                $this->warnings[] = 'KI-Angabe MWST-Zeile ohne gültigen Satz, nicht übernommen';
                 continue;
             }
             $lines[] = [

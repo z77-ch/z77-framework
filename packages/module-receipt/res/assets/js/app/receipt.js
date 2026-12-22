@@ -303,7 +303,7 @@ _Z77.app.receipt = (function () {
         $('[data-receipt-done-text]').textContent = receipt ? receipt.text : summary.text;
         $('[data-receipt-done-date]').textContent = swissDate(receipt ? receipt.date : summary.date);
         $('[data-receipt-done-note]').textContent = waiting
-            ? 'Kein Netz — wird gesendet, sobald Netz da ist.'
+            ? 'Kein Netz. Wird gesendet, sobald Netz da ist.'
             : 'Liegt im Belegjournal. Verbucht wird im Backend mit «Journal verbuchen».';
         $('[data-receipt-done-mark]').classList.toggle('za-done-wait', waiting);
         $('[data-receipt-done-mark] use').setAttribute('href', waiting ? '#za-i-clock' : '#za-i-check');
@@ -387,7 +387,7 @@ _Z77.app.receipt = (function () {
             } else if (r.status === 403) {
                 tileNotice('Dein App-Zugang darf keine Belege erfassen. Bitte beim Administrator nachfragen.');
             } else {
-                tileNotice('Die Vorlagen sind nicht geladen — «Ohne Vorlage» geht immer.');
+                tileNotice('Die Vorlagen sind nicht geladen. «Ohne Vorlage» geht immer.');
             }
         });
         Promise.all([api.cached('payment-methods'), store.get(KEY_METHOD)]).then(function (both) {

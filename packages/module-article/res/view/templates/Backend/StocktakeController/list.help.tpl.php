@@ -9,7 +9,7 @@
 <ol>
     <li><strong>+ Inventur</strong>: Zählzeitpunkt und Umfang wählen, eröffnen.</li>
     <li>Im Fenster unter <strong>Drucken ▾</strong> die <strong>Zählliste</strong> drucken und zählen. Sie zeigt absichtlich keine Soll-Menge.</li>
-    <li>Die gezählten Mengen eintragen und speichern, so oft wie nötig — auch über mehrere Tage.</li>
+    <li>Die gezählten Mengen eintragen und speichern, so oft wie nötig, auch über mehrere Tage.</li>
     <li><strong>Inventur abschliessen …</strong>: der Bestand wird um die Differenzen berichtigt.</li>
 </ol>
 <p>Steht unter Lager › Bestand oben noch der Schritt <strong>Lager in Betrieb nehmen</strong>, zuerst diesen erledigen. So lange lässt sich keine Inventur eröffnen oder abschliessen, und ihr Zählzeitpunkt muss danach liegen.</p>

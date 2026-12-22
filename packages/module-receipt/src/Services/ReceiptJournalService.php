@@ -88,7 +88,7 @@ final class ReceiptJournalService
             $errors['credit'] = 'Soll und Haben sind dasselbe Konto.';
         }
         if (trim($correction->taxCode) !== '' && $correction->withoutVat) {
-            $errors['tax_code'] = 'Ein MWST-Code oder «ohne MWST» — nicht beides.';
+            $errors['tax_code'] = 'Ein MWST-Code oder «ohne MWST», nicht beides.';
         } else {
             // The ONE parser of the VAT decision (receipt, template, creditor line): a code, «ohne MWST», «nur Steuer»;
             // a receipt takes reverse charge (stage S6 — one entry, its date by financial's reverse-charge rule).
@@ -200,12 +200,12 @@ final class ReceiptJournalService
                 $links    = new BankLinkService($this->em, $actor);
                 $movement = $links->freeMovement($movementId);
                 if ($movement === null || $movement->isCredit()) {
-                    throw $bank('Diese Bankbewegung ist nicht mehr frei — sie ist inzwischen zugeordnet, oder ihr Bankkonto liest keine Kontoauszüge mehr ein. Bitte neu suchen.');
+                    throw $bank('Diese Bankbewegung ist nicht mehr frei. Sie ist inzwischen zugeordnet, oder ihr Bankkonto liest keine Kontoauszüge mehr ein. Bitte neu suchen.');
                 }
                 $chf  = $movement->getAmount();
                 $date = $movement->getBookingDate()->format('d.m.Y');
                 if (!in_array($movement->getBankAccount()->getCode(), (new ReceiptBankMatchService($this->em))->bankAccountsOf($receipt), true)) {
-                    throw $bank($name . ' ist nicht über das Bankkonto «' . $movement->getBankAccount()->getLabel() . '» bezahlt — «Haben» des Belegs ist nicht das Konto dieses Bankkontos.');
+                    throw $bank($name . ' ist nicht über das Bankkonto «' . $movement->getBankAccount()->getLabel() . '» bezahlt. «Haben» des Belegs ist nicht das Konto dieses Bankkontos.');
                 }
                 $foreign = false;
                 if (!$receipt->getAmount()->equals($chf)) {
@@ -215,7 +215,7 @@ final class ReceiptJournalService
                         && Money::fromDecimal($original, $currency)->toDecimal() === $receipt->getAmount()->toDecimal();
                     if (!$foreign) {
                         throw $bank($name . ' lautet auf ' . $receipt->getAmount()->toDecimal() . ' ' . $chf->currency . ', die Bankbewegung vom ' . $date . ' auf ' . $chf->toDecimal()
-                            . ($original !== null ? ' (' . $original . ' ' . $currency . ')' : '') . ' — die Beträge müssen gleich sein.');
+                            . ($original !== null ? ' (' . $original . ' ' . $currency . ')' : '') . '. Die Beträge müssen gleich sein.');
                     }
                 }
                 $links->link($movementId, Receipt::SOURCE_TYPE, $receipt->bankOwnerKey(), $receipt->bankLabel(), in_array($basis, BankLink::BASES, true) ? $basis : BankLink::BASIS_MANUAL);
@@ -249,12 +249,12 @@ final class ReceiptJournalService
             $name    = ReceiptPostingBuilder::name($receipt);
             $links   = new BankLinkService($this->em, $actor);
             if ($links->ofOwner($receipt->bankOwnerKey()) === null) {
-                throw new ReceiptRefusedException(ReceiptRefusedException::BANK, $name . ' ist keiner Bankbewegung zugeordnet — nichts zu lösen.');
+                throw new ReceiptRefusedException(ReceiptRefusedException::BANK, $name . ' ist keiner Bankbewegung zugeordnet, nichts zu lösen.');
             }
             if ($receipt->isPosted()) {
                 throw new ReceiptRefusedException(
                     ReceiptRefusedException::BANK,
-                    $name . ' ist verbucht (Buchung ' . $receipt->getLedgerEntryRef() . ') — die Zuordnung zur Bankbewegung lässt sich erst lösen, wenn die Buchung zurückgenommen ist. Das Zurücknehmen ist noch nicht gebaut.'
+                    $name . ' ist verbucht (Buchung ' . $receipt->getLedgerEntryRef() . '). Die Zuordnung zur Bankbewegung lässt sich erst lösen, wenn die Buchung zurückgenommen ist. Das Zurücknehmen ist noch nicht gebaut.'
                 );
             }
             $links->release($receipt->bankOwnerKey());
@@ -270,7 +270,7 @@ final class ReceiptJournalService
         if ($link !== null) {
             throw new ReceiptRefusedException(
                 ReceiptRefusedException::BANK,
-                ReceiptPostingBuilder::name($receipt) . ' ist der Bankbewegung vom ' . $link->getMovement()->getBookingDate()->format('d.m.Y') . ' zugeordnet — ' . $why . '. Zuerst im Beleg «Zuordnung lösen».'
+                ReceiptPostingBuilder::name($receipt) . ' ist der Bankbewegung vom ' . $link->getMovement()->getBookingDate()->format('d.m.Y') . ' zugeordnet: ' . $why . '. Zuerst im Beleg «Zuordnung lösen».'
             );
         }
     }
@@ -280,11 +280,11 @@ final class ReceiptJournalService
     {
         $row = $this->receipts()->lockIds([$id])[$id] ?? null;
         if ($row === null || $row['version'] !== $version) {
-            throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg wurde inzwischen geändert oder gelöscht — nichts gespeichert. Das Belegjournal neu laden.');
+            throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg wurde inzwischen geändert oder gelöscht. Nichts gespeichert. Das Belegjournal neu laden.');
         }
 
         return $this->receipts()->refreshed($id)
-            ?? throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg ist nicht mehr da — das Belegjournal neu laden.');
+            ?? throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg ist nicht mehr da. Das Belegjournal neu laden.');
     }
 
     /** The row locked, compared, then read fresh — inside the unit of work. */
@@ -292,11 +292,11 @@ final class ReceiptJournalService
     {
         $row = $this->receipts()->lockIds([$id])[$id] ?? null;
         if ($row === null || $row['state'] !== ReceiptState::Captured->value || $row['version'] !== $version) {
-            throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg wurde inzwischen geändert, verbucht oder gelöscht — nichts gespeichert. Das Belegjournal neu laden und die Änderung nochmals anbringen.');
+            throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg wurde inzwischen geändert, verbucht oder gelöscht. Nichts gespeichert. Das Belegjournal neu laden und die Änderung nochmals anbringen.');
         }
 
         return $this->receipts()->refreshed($id)
-            ?? throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg ist nicht mehr da — das Belegjournal neu laden.');
+            ?? throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Der Beleg ist nicht mehr da. Das Belegjournal neu laden.');
     }
 
     private function actor(): string

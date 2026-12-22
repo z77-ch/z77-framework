@@ -140,7 +140,7 @@ check('O4 the two date rules apart (owner O-4): input tax through financial\'s O
 $oQ3 = new \Z77\Module\Financial\VatReturn\VatPeriod(day('2026-07-01'), day('2026-09-30'), \Z77\Module\Mandator\Entities\VatRhythm::Quarter);
 $oQ4 = new \Z77\Module\Financial\VatReturn\VatPeriod(day('2026-10-01'), day('2026-12-31'), \Z77\Module\Mandator\Entities\VatRhythm::Quarter);
 check('O5 the import-VAT sentence (one text for the preview and the warning): «Einfuhrsteuer der Rechnung 26-0815 (Muster Spedition AG): Rechnungsdatum im 3. Quartal 2026, abgezogen im 4. Quartal 2026 — prüfen.»',
-    ImportVatPeriods::text('Rechnung 26-0815 (Muster Spedition AG)', $oQ3, $oQ4) === 'Einfuhrsteuer der Rechnung 26-0815 (Muster Spedition AG): Rechnungsdatum im 3. Quartal 2026, abgezogen im 4. Quartal 2026 — prüfen.',
+    ImportVatPeriods::text('Rechnung 26-0815 (Muster Spedition AG)', $oQ3, $oQ4) === 'Einfuhrsteuer der Rechnung 26-0815 (Muster Spedition AG): Rechnungsdatum im 3. Quartal 2026, abgezogen im 4. Quartal 2026. Prüfen.',
     ImportVatPeriods::text('Rechnung 26-0815 (Muster Spedition AG)', $oQ3, $oQ4));
 $editTpl  = (string) file_get_contents($root . '/packages/module-creditor/res/view/templates/Backend/CreditorJournalController/edit.tpl.php');
 $tplTrait = (string) file_get_contents($root . '/packages/module-creditor/src/Ui/CreditorJournalControllerTrait.php');
@@ -358,10 +358,10 @@ $invoice($blank, 'BLANK', '2026-07-15', ['wv']);
 $invoice($lower, 'LOWER', '2026-07-16', ['wv']);
 
 $expected = [
-    "W: Kreditorenrechnung (ohne Nr.) {$i1} · Global Tools Ltd, bezahlt am 05.07.2026: Adresse im Ausland, eine Zeile «ohne MWST» — prüfen, ob Bezugsteuer geschuldet ist.",
-    'W: Kreditorenrechnung US-77 · Schweizer AG, bezahlt am 10.07.2026: in USD, eine Zeile «ohne MWST» — prüfen, ob Bezugsteuer geschuldet ist.',
-    'W: Kreditorenrechnung EU-1 · Global Tools Ltd, bezahlt am 01.08.2026: in EUR, Adresse im Ausland, eine Zeile «ohne MWST» — prüfen, ob Bezugsteuer geschuldet ist.',
-    'W: Kreditorenrechnung GB-9, bezahlt am 30.09.2026: in GBP, eine Zeile «ohne MWST» — prüfen, ob Bezugsteuer geschuldet ist.',
+    "W: Kreditorenrechnung (ohne Nr.) {$i1} · Global Tools Ltd, bezahlt am 05.07.2026: Adresse im Ausland, eine Zeile «ohne MWST». Prüfen, ob Bezugsteuer geschuldet ist.",
+    'W: Kreditorenrechnung US-77 · Schweizer AG, bezahlt am 10.07.2026: in USD, eine Zeile «ohne MWST». Prüfen, ob Bezugsteuer geschuldet ist.',
+    'W: Kreditorenrechnung EU-1 · Global Tools Ltd, bezahlt am 01.08.2026: in EUR, Adresse im Ausland, eine Zeile «ohne MWST». Prüfen, ob Bezugsteuer geschuldet ist.',
+    'W: Kreditorenrechnung GB-9, bezahlt am 30.09.2026: in GBP, eine Zeile «ohne MWST». Prüfen, ob Bezugsteuer geschuldet ist.',
 ];
 $got = $q3();
 check('FW2 four WARNINGS, by payment date: an address abroad (no number: «(ohne Nr.) {id}»), a currency with a Swiss address, both (a coded line beside «ohne MWST»), a currency without a creditor (both period ends inclusive)',
@@ -375,7 +375,7 @@ for ($n = 1; $n <= 8; $n++) {
 $got = $q3();
 check('FW4 twelve such invoices: the first TEN named (by payment date and id), then ONE warning counting the rest',
     count($got) === 11 && array_slice($got, 0, 3) === array_slice($expected, 0, 3) && str_contains($got[3], 'X-01') && str_contains($got[9], 'X-07')
-    && $got[10] === 'W: … und 2 weitere Kreditorenrechnungen aus dem Ausland mit einer Zeile «ohne MWST» in dieser Periode — Bezugsteuer prüfen (Kreditorenjournal, verbuchte Rechnungen).',
+    && $got[10] === 'W: … und 2 weitere Kreditorenrechnungen aus dem Ausland mit einer Zeile «ohne MWST» in dieser Periode. Bezugsteuer prüfen (Kreditorenjournal, verbuchte Rechnungen).',
     json_encode($got, JSON_UNESCAPED_UNICODE));
 
 $wire();
@@ -519,7 +519,7 @@ $iwStd = $newInvoice('iw-standard', ['creditor' => (string) $spedition, 'invoice
     [['text' => 'Fracht', 'account' => '4400', 'tax' => 'VM', 'amount' => '108.10']]);
 $iwBefore = $newInvoice('iw-before', ['creditor' => (string) $spedition, 'invoice_number' => '25-0901', 'invoice_date' => '2025-09-20', 'amount' => '30.00', 'paid_on' => '2025-10-06'],
     [['text' => 'Einfuhrsteuer', 'account' => '', 'tax' => 'VM:nur-steuer', 'amount' => '30.00']]);
-$iwSentence = 'Einfuhrsteuer der Rechnung 26-0816 (Muster Spedition AG): Rechnungsdatum im 3. Quartal 2026, abgezogen im 4. Quartal 2026 — prüfen.';
+$iwSentence = 'Einfuhrsteuer der Rechnung 26-0816 (Muster Spedition AG): Rechnungsdatum im 3. Quartal 2026, abgezogen im 4. Quartal 2026. Prüfen.';
 $iwRun = $posting()->preview(day('2026-10-06'));
 check('IW1 the preview names the invoice whose import VAT lies across two VAT periods in a grey line (O-5 a) — not the one with both dates in one period, not a standard line, not one dated before «Abrechnung ab» (no VAT period); the run stays postable',
     $iwRun['postable'] && array_column($iwRun['hints'], 'text') === [$iwSentence] && array_column($iwRun['hints'], 'id') === [$iw],
@@ -555,8 +555,8 @@ $nh1 = $newInvoice('nh-catch-up', ['creditor' => (string) $beispiel, 'invoice_nu
 $nh2 = $newInvoice('nh-tax-only', ['creditor' => (string) $zoll, 'invoice_number' => 'EZV-3', 'invoice_date' => '2026-08-30', 'amount' => '81.00', 'paid_on' => '2026-09-01'],
     [['text' => 'Einfuhrsteuer', 'account' => '', 'tax' => '', 'amount' => '']]);
 $nhRun = $posting()->preview(day('2026-09-01'));
-$nhLine1 = 'Rechnung 2608-117 · Druckerei Beispiel AG: 3. Quartal 2026 ist abgerechnet — Aufwand am 18.08.2026 ohne MWST, Vorsteuer 40.50 am 01.10.2026 nachgeholt.';
-$nhLine2 = 'Rechnung EZV-3 · Zoll — Einfuhrsteuer: 3. Quartal 2026 ist abgerechnet — Aufwand am 01.09.2026 ohne MWST, Vorsteuer 81.00 am 01.10.2026 nachgeholt.';
+$nhLine1 = 'Rechnung 2608-117 · Druckerei Beispiel AG: 3. Quartal 2026 ist abgerechnet. Aufwand am 18.08.2026 ohne MWST, Vorsteuer 40.50 am 01.10.2026 nachgeholt.';
+$nhLine2 = 'Rechnung EZV-3 · Zoll — Einfuhrsteuer: 3. Quartal 2026 ist abgerechnet. Aufwand am 01.09.2026 ohne MWST, Vorsteuer 81.00 am 01.10.2026 nachgeholt.';
 check('NH1 the run up to 01.09.2026 (3rd quarter settled, running period from 01.10.2026): postable — no refusal any more; a grey line per invoice caught up (board S5-3); two of them get a second entry; the VAT rows show the input tax caught up (VM 0.00 / 121.50)',
     $nhRun['postable'] && $nhRun['blocked'] === [] && array_column($nhRun['hints'], 'text') === [$nhLine1, $nhLine2] && $nhRun['catchUps'] === 2
     && array_map(static fn(array $v): string => $v['code'] . '/' . $v['base']->toDecimal() . '/' . $v['tax']->toDecimal(), $nhRun['vat']) === ['VM/0.00/121.50'],
@@ -600,7 +600,7 @@ $nh5Run      = $posting()->preview(day('2025-09-20'));
 $nh5Refused  = thrown(fn() => $posting()->post(day('2025-09-20'), $nh5Run['seen']));
 check('NH5 before «Abrechnung ab» nothing is caught up (S56-9, O-7): the invoice with VAT paid on 20.09.2025 is blocked with financial\'s sentence and the way out «die Rechnung «ohne MWST» verbuchen»; posted anyway, the ledger refuses the same way, nothing posted',
     $nh5Run['blocked'] === [['id' => $nh5, 'reason' => $nh5Sentence . '.']] && $nh5Run['catchUps'] === 0
-    && $nh5Refused instanceof \Z77\Module\Creditor\Services\CreditorRefusedException && $nh5Refused->getMessage() === $nh5Sentence . ' — nichts wurde verbucht.'
+    && $nh5Refused instanceof \Z77\Module\Creditor\Services\CreditorRefusedException && $nh5Refused->getMessage() === $nh5Sentence . '. Nichts wurde verbucht.'
     && ($rowOf($nh5)['state'] ?? '') === 'open',
     json_encode([$nh5Run['blocked'], $nh5Refused?->getMessage()], JSON_UNESCAPED_UNICODE));
 $service()->delete($nh5, $vOf($nh5));
@@ -618,7 +618,7 @@ $vlRefused = $refusedInvoice(fn() => $service()->update($vlLater, $vOf($vlLater)
     [['text' => 'Altbestand', 'account' => '1170', 'tax' => '-', 'amount' => '50.00']]));
 check('VL2 the line check asks the lock for the day the invoice is booked on («bezahlt am», else the invoice date — not today): 1170 on an invoice paid 05.09.2025 (before «Abrechnung ab») saves; moved to 05.10.2025 it is refused at the line with receipt\'s sentence',
     $linesOf($vlLater)[0]['account'] === '1170'
-    && ($vlRefused['line_0_account'] ?? '') === 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.'
+    && ($vlRefused['line_0_account'] ?? '') === 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.'
     && \Z77\Module\Creditor\Services\CreditorInvoiceService::lockDate(null, day('2025-09-01'))->format('Y-m-d') === '2025-09-01'
     && \Z77\Module\Creditor\Services\CreditorInvoiceService::lockDate(day('2025-10-05'), day('2025-09-01'))->format('Y-m-d') === '2025-10-05',
     json_encode([$linesOf($vlLater), $vlRefused], JSON_UNESCAPED_UNICODE));
@@ -657,7 +657,7 @@ $rcChf      = $refusedInvoice(fn() => $service()->update($rc1, $vOf($rc1), $head
 check('RC1 a line «BI» saves on a creditor invoice (the select\'s group «Bezugsteuer», opt-in) and the creditor learns it as its default; a USD invoice with a reverse-charge line lacks «Rechnungsdatum» and «ESTV-Kurs» (missing()); an «ESTV-Kurs» on a CHF invoice is refused',
     $linesOf($rc1)[0]['tax_code'] === 'BI' && ($rcLearned['taxCode'] ?? null) === 'BI'
     && in_array('Rechnungsdatum', $rc3Missing, true) && in_array('ESTV-Kurs', $rc3Missing, true)
-    && ($rcChf['estv_rate'] ?? '') === 'ESTV-Kurs: nur bei einer Rechnung in fremder Währung — das Feld leeren.',
+    && ($rcChf['estv_rate'] ?? '') === 'ESTV-Kurs: nur bei einer Rechnung in fremder Währung. Das Feld leeren.',
     json_encode([$linesOf($rc1), $rcLearned, $rc3Missing, $rcChf], JSON_UNESCAPED_UNICODE));
 $service()->update($rc3, $vOf($rc3), $head($rcHead('RC-3', ['invoice_date' => '2026-11-05'])), [$rcLine()]);
 $rcA0 = $posting()->preview(day('2026-11-10'));
@@ -762,12 +762,12 @@ check('RC11 invoice date in a POSTED period — same calendar year (3rd quarter 
     json_encode([$rcD['blocked'], $rcDRefused?->getMessage()], JSON_UNESCAPED_UNICODE));
 check('RC12 before «Abrechnung ab» (15.09.2025): «ohne MWST» — financial\'s sentence and the way out; R6: input tax caught up on 01.10.2026 and the pair on 15.10.2026 → refused, «als zwei Rechnungen erfassen»',
     ($rcReasons[$rc11] ?? '') === 'Rechnung RC-11 (Pixelsoft Inc.): vor dem 01.10.2025 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen.'
-    && ($rcReasons[$rc13] ?? '') === 'Rechnung RC-13 (Pixelsoft Inc.): Vorsteuer nachholen am 01.10.2026 und Bezugsteuer am 15.10.2026 — eine Rechnung hat nur eine Steuerbuchung; als zwei Rechnungen erfassen (Bezugsteuer und Vorsteuer getrennt).'
+    && ($rcReasons[$rc13] ?? '') === 'Rechnung RC-13 (Pixelsoft Inc.): Vorsteuer nachholen am 01.10.2026 und Bezugsteuer am 15.10.2026. Eine Rechnung hat nur eine Steuerbuchung; als zwei Rechnungen erfassen (Bezugsteuer und Vorsteuer getrennt).'
     && !isset($rcReasons[$rc12]) && in_array($rc12, array_column($rcD['taxSeen'], 'id'), true),
     json_encode($rcD['blocked'], JSON_UNESCAPED_UNICODE));
 check('RC13 the BLOCKING open point of «MWST buchen» looks only at the period being posted: the 4th quarter 2026 names RC-13 (refused by R6) and RC-12 (invoice dates 15.10. / 12.11.2026, no tax entry) — not RC-9 / RC-10 / RC-11, whose invoice dates lie in posted periods or before the start',
-    $rcQ4Before === ['B: Rechnung RC-13 · Pixelsoft Inc., Rechnungsdatum 15.10.2026: Bezugsteuer noch nicht verbucht — im Kreditorenjournal «Journal verbuchen».',
-        'B: Rechnung RC-12 · Pixelsoft Inc., Rechnungsdatum 12.11.2026: Bezugsteuer noch nicht verbucht — im Kreditorenjournal «Journal verbuchen».'],
+    $rcQ4Before === ['B: Rechnung RC-13 · Pixelsoft Inc., Rechnungsdatum 15.10.2026: Bezugsteuer noch nicht verbucht. Im Kreditorenjournal «Journal verbuchen».',
+        'B: Rechnung RC-12 · Pixelsoft Inc., Rechnungsdatum 12.11.2026: Bezugsteuer noch nicht verbucht. Im Kreditorenjournal «Journal verbuchen».'],
     json_encode($rcQ4Before, JSON_UNESCAPED_UNICODE));
 // The ways out: RC-9 «ohne MWST», RC-10 / RC-11 deleted, RC-13 split differently (its invoice date on the catch-up day).
 $service()->update($rc9, $vOf($rc9), $head($rcHead('RC-9', ['invoice_date' => '2026-08-20', 'amount' => '100.00', 'paid_on' => '2026-11-21'])), [$rcLine('100.00', '-')]);
@@ -794,7 +794,7 @@ $rcF   = $posting()->preview(day('2026-11-16'));
 $posting()->post(day('2026-11-16'), $rcF['seen'], $rcF['taxSeen']);
 $db->executeStatement('UPDATE mandator SET vat_settlement_until = NULL');
 check('RC16 after «Abrechnung bis» (10.11.2026): the invoice of 15.11.2026 is posted WITHOUT reverse-charge tax, a grey line says so (D-4); the unpaid one is not taken for a tax entry',
-    in_array('Rechnung RC-14 · Pixelsoft Inc.: Rechnungsdatum nach «Abrechnung bis» — z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.', array_column($rcF['hints'], 'text'), true)
+    in_array('Rechnung RC-14 · Pixelsoft Inc.: Rechnungsdatum nach «Abrechnung bis». z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.', array_column($rcF['hints'], 'text'), true)
     && $entryLines('creditor:' . $rc14) === ['6570 D100.00', '1020 C100.00'] && $rcNo($rcKey($rc14)) && $rcF['taxSeen'] === [],
     json_encode([$rcF['hints'], $rcF['taxSeen'], $entryLines('creditor:' . $rc14)], JSON_UNESCAPED_UNICODE));
 $service()->delete($rc14b, $vOf($rc14b));
@@ -831,7 +831,7 @@ $rcCh = (int) (new \Z77\Module\Creditor\Services\CreditorIntakeService($wire(), 
 $service()->applyRecognition($rcCh, 'text', ['state' => 'recognized'], new \Z77\Module\Creditor\Recognition\InvoiceFacts(
     'text', null, false, 'CHF', \Z77\Shared\Money\Money::fromDecimal('9.00', 'CHF'), null, null, null, 'CH-1', null, null, null, null, null, ['name' => 'Muster AG', 'country' => 'CH'], 'high', false, []));
 check('RC18 the recognition proposes no reverse-charge code: a USD invoice of a supplier abroad without a Swiss UID gets the note «Ausländischer Lieferant ohne Schweizer MWST — Bezugsteuer prüfen»; a Swiss CHF invoice does not; the line keeps no code',
-    in_array(\Z77\Module\Creditor\Services\CreditorInvoiceService::NOTE_REVERSE_CHARGE, $rcAiNotes, true) && \Z77\Module\Creditor\Services\CreditorInvoiceService::NOTE_REVERSE_CHARGE === 'Ausländischer Lieferant ohne Schweizer MWST — Bezugsteuer prüfen'
+    in_array(\Z77\Module\Creditor\Services\CreditorInvoiceService::NOTE_REVERSE_CHARGE, $rcAiNotes, true) && \Z77\Module\Creditor\Services\CreditorInvoiceService::NOTE_REVERSE_CHARGE === 'Ausländischer Lieferant ohne Schweizer MWST. Bezugsteuer prüfen'
     && !in_array(\Z77\Module\Creditor\Services\CreditorInvoiceService::NOTE_REVERSE_CHARGE, (array) ($rcOf($rcCh)->recognition()['notes'] ?? []), true)
     && ($linesOf($rcAi)[0]['tax_code'] ?? null) === null,
     json_encode([$rcAiNotes, $rcOf($rcCh)->recognition()['notes'] ?? []], JSON_UNESCAPED_UNICODE));

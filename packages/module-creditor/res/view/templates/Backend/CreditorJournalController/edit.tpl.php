@@ -78,7 +78,7 @@ $name       = $invoice->getCreditor()?->getContact()?->displayName() ?? ($propos
 $title      = $invoice->label() . ($name !== '' ? ' · ' . $name : '');
 // VAT return stage S6: a reverse-charge line needs «Rechnungsdatum» and, in a foreign currency, «ESTV-Kurs»
 $missing    = $invoice->missing($lines, $reverseChargeCodes ?? []);
-$fehlt      = static fn(string $label): string => in_array($label, $missing, true) ? ' <span class="be-form__missing">— fehlt</span>' : '';
+$fehlt      = static fn(string $label): string => in_array($label, $missing, true) ? ' <span class="be-form__missing">(fehlt)</span>' : '';
 $disabled   = $editable ? '' : ' disabled';
 // ADR-061 stage C1: linked to a bank movement → «Bezahlt am» and the amounts are the bank's
 // (read-only; they still post, the service refuses a change). «Zahlung suchen …» while unlinked.
@@ -123,7 +123,7 @@ $lineRow = static function (string $key, array $row, bool $first) use ($errors, 
     $tax     = '<select class="be-input be-input--sm" id="ci-line-' . e($key) . '-tax" name="lines[' . e($key) . '][tax]" aria-label="MWST" data-help-key="line_tax" aria-invalid="' . $err('tax') . '"'
         . $fill('line_tax') . ($editable && $liable ? ' data-fill-url="' . e($taxFillUrl) . '"' : '') . $disabled . '>';
     if ($liable) {
-        $tax .= '<option value=""' . ($row['tax'] === '' ? ' selected' : '') . '>— wählen —</option>';
+        $tax .= '<option value=""' . ($row['tax'] === '' ? ' selected' : '') . '>– wählen –</option>';
     }
     $tax .= '<option value="' . $withoutVat . '"' . ($row['tax'] === $withoutVat || !$liable ? ' selected' : '') . '>ohne MWST</option>';
     foreach ($taxGroups as $group) {
@@ -148,13 +148,13 @@ $lineRow = static function (string $key, array $row, bool $first) use ($errors, 
 
 $extra = '';
 if ($editable && $invoice->isBlocked()) {
-    $extra .= '<button type="submit" class="be-btn be-btn--confirm" formaction="' . e($actionBase . '/release?id=' . $id) . '" formnovalidate data-help-key="release" title="Die Rechnung ist kein Doppel — wieder ins Journal">Kein Doppel — übernehmen</button>';
+    $extra .= '<button type="submit" class="be-btn be-btn--confirm" formaction="' . e($actionBase . '/release?id=' . $id) . '" formnovalidate data-help-key="release" title="Die Rechnung ist kein Doppel, wieder ins Journal">Kein Doppel, übernehmen</button>';
 }
 if ($editable && $invoice->wantsRecognition()) {
-    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/recognize?id=' . $id) . '" formnovalidate data-help-key="recognize" title="Die Erkennung (nochmals) laufen lassen — füllt nur leere Felder; Eingaben hier werden nicht gespeichert">Jetzt erkennen</button>';
+    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/recognize?id=' . $id) . '" formnovalidate data-help-key="recognize" title="Die Erkennung (nochmals) laufen lassen. Füllt nur leere Felder; Eingaben hier werden nicht gespeichert">Jetzt erkennen</button>';
 }
 if ($bankLink !== null && $editable) {
-    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/release-movement?id=' . $id) . '" formnovalidate data-help-key="bank" title="Die Bankbewegung gehört nicht zu dieser Rechnung — die Rechnung ist danach wieder unbezahlt">Zuordnung lösen</button>';
+    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/release-movement?id=' . $id) . '" formnovalidate data-help-key="bank" title="Die Bankbewegung gehört nicht zu dieser Rechnung. Die Rechnung ist danach wieder unbezahlt">Zuordnung lösen</button>';
 } elseif ($bankLink === null && !empty($bankAvailable) && !$invoice->isBlocked()) {
     $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-bank?id=' . $id) . '" data-window-link data-help-key="bank" title="Auf dem Kontoauszug die Zahlung zu dieser Rechnung suchen">Zahlung suchen …</a>';
 }
@@ -163,10 +163,10 @@ if ($editable && $invoice->getCreditor() === null && $proposal !== []) {
 }
 if ($editable && $invoice->isBlocked()) {
     // A blocked invoice offers both (owner 2026-11-16): discard as a duplicate, or delete it completely.
-    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link data-help-key="discard" title="Als Doppel verwerfen — dieselbe Datei bleibt gesperrt">Verwerfen …</a>';
-    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id . '&completely=1') . '" data-window-link data-help-key="delete" title="Die Rechnung ganz löschen — dieselbe Datei kann wieder hochgeladen werden">Löschen …</a>';
+    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link data-help-key="discard" title="Als Doppel verwerfen. Dieselbe Datei bleibt gesperrt">Verwerfen …</a>';
+    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id . '&completely=1') . '" data-window-link data-help-key="delete" title="Die Rechnung ganz löschen. Dieselbe Datei kann wieder hochgeladen werden">Löschen …</a>';
 } elseif ($editable) {
-    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link data-help-key="delete" title="Die Rechnung ganz löschen — dieselbe Datei kann wieder hochgeladen werden">Löschen …</a>';
+    $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link data-help-key="delete" title="Die Rechnung ganz löschen. Dieselbe Datei kann wieder hochgeladen werden">Löschen …</a>';
 }
 $winAttr = $window
     ? ' data-window="creditor-invoice-edit" data-window-entity="creditorInvoice:' . $id . '" data-window-title="' . e($title) . '" data-window-width="76rem"'
@@ -198,7 +198,7 @@ $winAttr = $window
         <div class="be-modal__alert be-modal__alert--error" data-invoice-blocked>
             <strong>Gesperrt:</strong> <?= e($invoice->getDuplicateReason()) ?>.
             <?php if ($duplicate !== null): $url = $actionBase . '/edit?id=' . (int) $duplicate->getId(); ?><a href="<?= e($url) ?>" data-window-open="<?= e($url) ?>">Die andere Rechnung öffnen</a>.<?php else: ?>Die andere Rechnung gibt es nicht mehr.<?php endif; ?>
-            Ist es kein Doppel: «Kein Doppel — übernehmen». Ist es eines: «Verwerfen …». Soll die Rechnung ganz weg: «Löschen …».
+            Ist es kein Doppel: «Kein Doppel, übernehmen». Ist es eines: «Verwerfen …». Soll die Rechnung ganz weg: «Löschen …».
         </div>
         <?php endif; ?>
         <?php
@@ -241,13 +241,13 @@ $winAttr = $window
         <?php if ($rSteps !== []): ?>
         <div class="be-modal__alert" data-invoice-recognition="<?= e($invoice->recognitionSource()) ?>">
             <strong>Erkannt: <?= e($invoice->recognitionSource()) ?></strong><?= $rConf !== '' ? ' · Sicherheit ' . e($rLevel[$rConf] ?? $rConf) : '' ?><?= isset($rBy[$recognized['match'] ?? '']) && $invoice->getCreditor() !== null ? ' · ' . e($rBy[$recognized['match']]) : '' ?><?= $rLearned !== '' ? ' · ' . e($rLearned) : '' ?>.
-            <?php if ($invoice->recognitionSource() !== 'von Hand'): ?>Erkannte Werte stehen nur in leeren Feldern — prüfen und speichern.<?php endif; ?>
-            <?php if ($rChoose !== []): ?><br><span data-invoice-candidates><?= e($rWhy) ?> — Kreditor wählen: <?= e(implode(', ', array_column($rChoose, 'name'))) ?>.</span><?php endif; ?>
+            <?php if ($invoice->recognitionSource() !== 'von Hand'): ?>Erkannte Werte stehen nur in leeren Feldern. Prüfen und speichern.<?php endif; ?>
+            <?php if ($rChoose !== []): ?><br><span data-invoice-candidates><?= e($rWhy) ?>. Kreditor wählen: <?= e(implode(', ', array_column($rChoose, 'name'))) ?>.</span><?php endif; ?>
             <?php foreach ($rHints as $hint): ?><br><span data-invoice-hint><?= e((string) $hint) ?></span><?php endforeach; ?>
         </div>
         <?php endif; ?>
         <?php if ($invoice->getCreditor() === null && $proposal !== []): ?>
-        <div class="be-modal__alert" data-invoice-proposal>Neuer Kreditor (Vorschlag): <strong><?= e($proposal['name'] ?? '') ?></strong><?= ($proposal['city'] ?? '') !== '' ? ', ' . e($proposal['city']) : '' ?> — «Kreditor übernehmen …» legt ihn an oder ordnet ihn einem Kontakt zu.</div>
+        <div class="be-modal__alert" data-invoice-proposal>Neuer Kreditor (Vorschlag): <strong><?= e($proposal['name'] ?? '') ?></strong><?= ($proposal['city'] ?? '') !== '' ? ', ' . e($proposal['city']) : '' ?>. «Kreditor übernehmen …» legt ihn an oder ordnet ihn einem Kontakt zu.</div>
         <?php endif; ?>
 
         <div class="be-docview">
@@ -358,7 +358,7 @@ $winAttr = $window
                     <div class="be-form__field" data-z77-field-wrapper>
                         <label for="ci-payment-method-code">Bezahlt mit<?= raw($fehlt('Bezahlt mit')) ?></label>
                         <select id="ci-payment-method-code" name="payment_method_code" data-fill-url="<?= e($actionBase . '/payment-fill') ?>" data-fill-key="payment_method_code" aria-invalid="<?= $invalid('payment_method_code') ?>"<?= $disabled ?>>
-                            <option value=""<?= $values['payment_method_code'] === '' ? ' selected' : '' ?>>— nicht gewählt —</option>
+                            <option value=""<?= $values['payment_method_code'] === '' ? ' selected' : '' ?>>– nicht gewählt –</option>
                             <?php foreach ($methods as $m): ?>
                             <option value="<?= e($m->getCode()) ?>"<?= $m->getCode() === $values['payment_method_code'] ? ' selected' : '' ?>><?= e($m->getLabel()) ?><?= $m->isActive() ? '' : ' (inaktiv)' ?></option>
                             <?php endforeach; ?>
@@ -374,14 +374,14 @@ $winAttr = $window
                     <div class="be-form__field" data-z77-field-wrapper>
                         <label for="ci-paid-on">Bezahlt am</label>
                         <input type="date" id="ci-paid-on" name="paid_on" value="<?= e($values['paid_on'] ?? '') ?>" max="<?= e((new \DateTimeImmutable('today'))->format('Y-m-d')) ?>" aria-invalid="<?= $invalid('paid_on') ?>"<?= $invoice->isBlocked() ? ' disabled' : $disabled ?><?= $bankLocked ?>>
-                        <?php if ($invoice->isBlocked()): ?><small class="be-form__resolved">gesperrt — zuerst entscheiden</small><?php endif; ?>
+                        <?php if ($invoice->isBlocked()): ?><small class="be-form__resolved">gesperrt, zuerst entscheiden</small><?php endif; ?>
                         <?php if ($bankLink !== null): $bankMovement = $bankLink->getMovement(); ?><small class="be-form__resolved" data-bank-link="<?= (int) $bankMovement->getId() ?>">Bank · <?= e($bankMovement->getBookingDate()->format('d.m.Y')) ?> · <?= e($fmt($bankMovement->getAmount())) ?><?= $bankMovement->getOriginalAmount() !== null ? ' · ' . e($bankMovement->getOriginalAmount() . ' ' . $bankMovement->getOriginalCurrency()) : '' ?></small><?php endif; ?>
                         <?= raw($fieldError('paid_on')) ?>
                     </div>
                 </div>
 
 
-                <h3 class="be-form__section">Kontierung<?= raw($fehlt('Konto')) ?><?= in_array('Zeilen = Betrag', $missing, true) ? ' <span class="be-form__missing">— Zeilen ergeben nicht den Betrag</span>' : '' ?></h3>
+                <h3 class="be-form__section">Kontierung<?= raw($fehlt('Konto')) ?><?= in_array('Zeilen = Betrag', $missing, true) ? ' <span class="be-form__missing">(Zeilen ergeben nicht den Betrag)</span>' : '' ?></h3>
                 <div class="be-form__field" data-z77-field-wrapper>
                     <div class="be-list__frame">
                         <div class="be-list__table be-rows" style="--be-list-cols: minmax(8rem, 1.4fr) 6rem minmax(7rem, 1fr) 7rem 2rem" data-rows="lines" data-rows-enter="line">
@@ -414,7 +414,7 @@ $winAttr = $window
                     <label class="be-switch">
                         <input type="checkbox" class="be-switch__input" id="ci-take-default" name="take_default" value="1" data-help-key="take_default">
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                        <span class="be-switch__label">als Standard übernehmen<?= $deviation !== '' ? ' — weicht vom Standard ab (' . e($deviation) . ')' : '' ?></span>
+                        <span class="be-switch__label">als Standard übernehmen<?= $deviation !== '' ? ' (weicht vom Standard ab: ' . e($deviation) . ')' : '' ?></span>
                     </label>
                 </div>
                 <?php endif; ?>

@@ -66,7 +66,7 @@ $winAttr    = $window
     : '';
 $rows       = [...$ibanRows, ['iban' => '', 'hint' => '', 'active' => true]];   // the empty row adds one
 $learned    = $learned ?? ['features' => [], 'labels' => [], 'trusted' => false, 'empty' => true];
-$extra      = $learned['empty'] ? '' : '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/forget-learned?id=' . (int) $entry->getId()) . '" formnovalidate data-help-key="learned" title="Vergisst, woran dieser Kreditor erkannt wird und wo seine Werte stehen — Eingaben hier werden nicht gespeichert">Gelerntes vergessen</button>';
+$extra      = $learned['empty'] ? '' : '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/forget-learned?id=' . (int) $entry->getId()) . '" formnovalidate data-help-key="learned" title="Vergisst, woran dieser Kreditor erkannt wird und wo seine Werte stehen. Eingaben hier werden nicht gespeichert">Gelerntes vergessen</button>';
 $kindWords  = ['vat' => 'MWST-Nr.', 'domain' => 'Domain', 'sender' => 'Absender'];
 $fieldWords = ['invoice_number' => 'Rechnungs-Nr.', 'invoice_date' => 'Rechnungsdatum', 'due_date' => 'Fällig am', 'amount' => 'Betrag', 'line_text' => 'Kontierungstext'];
 $required   = array_intersect_key($learned['labels'], array_flip(\Z77\Module\Creditor\Recognition\LearnedLabels::REQUIRED));   // the column header of the line text is optional — no trust line for it alone
@@ -140,7 +140,7 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="creditor-default_tax">MWST</label>
                 <select id="creditor-default_tax" name="default_tax" aria-invalid="<?= $invalid('default_tax') ?>">
-                    <option value=""<?= $tax === '' ? ' selected' : '' ?>>— offen —</option>
+                    <option value=""<?= $tax === '' ? ' selected' : '' ?>>– offen –</option>
                     <option value="-"<?= $tax === '-' ? ' selected' : '' ?>>ohne MWST</option>
                     <?php foreach ($liable ? $taxChoices : [] as $group): if ($group['group'] === '') { continue; } // «ohne MWST» stands above ?>
                     <optgroup label="<?= e($group['group']) ?>">
@@ -154,12 +154,12 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
                     <?php endif; ?>
                 </select>
                 <?= raw($fieldError('default_tax')) ?>
-                <?php if (!$liable): ?><small class="be-form__hint">Der Mandant ist nicht MWST-pflichtig — Rechnungen von Kreditoren werden ohne MWST gebucht.</small><?php endif; ?>
+                <?php if (!$liable): ?><small class="be-form__hint">Der Mandant ist nicht MWST-pflichtig. Rechnungen von Kreditoren werden ohne MWST gebucht.</small><?php endif; ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="creditor-default_payment_method_code">Bezahlt mit</label>
                 <select id="creditor-default_payment_method_code" name="default_payment_method_code" aria-invalid="<?= $invalid('default_payment_method_code') ?>">
-                    <option value="">— offen —</option>
+                    <option value="">– offen –</option>
                     <?php foreach ($methods as $method): ?>
                     <option value="<?= e($method->getCode()) ?>"<?= $method->getCode() === $entry->getDefaultPaymentMethodCode() ? ' selected' : '' ?>><?= e($method->getLabel()) ?><?= $method->isActive() ? '' : ' (inaktiv)' ?></option>
                     <?php endforeach; ?>
@@ -173,8 +173,8 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
             </div>
         </div>
         <p class="be-form__hint" data-defaults-set="<?= $entry->getDefaultsSetAt() === null ? '' : e($entry->getDefaultsSetAt()->format('Y-m-d')) ?>"><?= $entry->getDefaultsSetAt() === null
-            ? 'Noch nicht festgelegt — die erste vollständig erfasste Rechnung dieses Kreditors legt sie fest, oder du trägst sie hier ein.'
-            : 'Festgelegt am ' . e($entry->getDefaultsSetAt()->format('d.m.Y')) . ' von ' . e((string) $entry->getDefaultsSetBy()) . ' — spätere Rechnungen ändern sie nicht.' ?></p>
+            ? 'Noch nicht festgelegt. Die erste vollständig erfasste Rechnung dieses Kreditors legt sie fest, oder du trägst sie hier ein.'
+            : 'Festgelegt am ' . e($entry->getDefaultsSetAt()->format('d.m.Y')) . ' von ' . e((string) $entry->getDefaultsSetBy()) . '. Spätere Rechnungen ändern sie nicht.' ?></p>
 
         <div class="be-form__section">IBAN</div>
         <?php foreach ($rows as $n => $row): $isNew = $row['iban'] === ''; $shared = $sharedWith[$row['iban']] ?? []; ?>
@@ -184,7 +184,7 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
                 <input type="text" id="creditor-iban-<?= $n ?>" name="ibans[<?= $n ?>][iban]" value="<?= e($isNew ? '' : Iban::format($row['iban'])) ?>" maxlength="42" spellcheck="false" data-help-key="iban" aria-invalid="<?= $invalid('iban_' . $n) ?>">
                 <?php if (!$isNew && Iban::isQrIban($row['iban'])): ?><small class="be-form__resolved">QR-IBAN</small><?php endif; ?>
                 <?= raw($fieldError('iban_' . $n)) ?>
-                <?php if ($shared !== []): ?><small class="be-form__hint" data-iban-shared>Auch bei: <?= e(implode(', ', $shared)) ?> — der Hinweis unterscheidet sie.</small><?php endif; ?>
+                <?php if ($shared !== []): ?><small class="be-form__hint" data-iban-shared>Auch bei: <?= e(implode(', ', $shared)) ?>. Der Hinweis unterscheidet sie.</small><?php endif; ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="creditor-hint-<?= $n ?>">Hinweis</label>
@@ -193,7 +193,7 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
             </div>
             <div class="be-form__field">
                 <input type="hidden" name="ibans[<?= $n ?>][active]" value="0">
-                <label class="be-switch" for="creditor-iban-active-<?= $n ?>" title="Aktiv — für die Zuordnung von Rechnungen">
+                <label class="be-switch" for="creditor-iban-active-<?= $n ?>" title="Aktiv: für die Zuordnung von Rechnungen">
                     <input type="checkbox" id="creditor-iban-active-<?= $n ?>" class="be-switch__input" name="ibans[<?= $n ?>][active]" value="1" data-help-key="iban_active"<?= $row['active'] ? ' checked' : '' ?>>
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
                     <span class="be-switch__label">Aktiv</span>
@@ -220,8 +220,8 @@ $agreedMin  = $learned['labels'] === [] ? 0 : min(array_map(static fn(array $l):
         ))) ?></p>
         <?php if ($required !== []): ?>
         <p class="be-form__hint" data-learned-trusted="<?= $learned['trusted'] ? '1' : '0' ?>"><?= $learned['trusted']
-            ? 'Mit der KI verglichen und gleich — die KI wird für diesen Kreditor nicht mehr gebraucht.'
-            : 'Noch in Prüfung (' . min($agreedMin, \Z77\Module\Creditor\Services\CreditorLearningService::TRUST_AFTER) . ' von ' . \Z77\Module\Creditor\Services\CreditorLearningService::TRUST_AFTER . ' Vergleichen mit der KI) — solange liest die KI mit, wenn sie eingeschaltet ist.' ?></p>
+            ? 'Mit der KI verglichen und gleich. Die KI wird für diesen Kreditor nicht mehr gebraucht.'
+            : 'Noch in Prüfung (' . min($agreedMin, \Z77\Module\Creditor\Services\CreditorLearningService::TRUST_AFTER) . ' von ' . \Z77\Module\Creditor\Services\CreditorLearningService::TRUST_AFTER . ' Vergleichen mit der KI). Solange liest die KI mit, wenn sie eingeschaltet ist.' ?></p>
         <?php endif; ?>
         <?php endif; ?>
         <?php endif; ?>

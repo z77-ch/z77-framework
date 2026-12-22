@@ -25,7 +25,7 @@ $origin     = isset($definition) ? ' data-origin="region:' . e($definition->regi
     <span class="be-btn__label">Journal verbuchen …</span>
 </a>
 <?php else: ?>
-<button type="button" class="be-btn be-btn--confirm" disabled title="Keine bezahlte Rechnung im Journal — zuerst «Bezahlt am …».">
+<button type="button" class="be-btn be-btn--confirm" disabled title="Keine bezahlte Rechnung im Journal. Zuerst «Bezahlt am …».">
     <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
     <span class="be-btn__label">Journal verbuchen …</span>
 </button>

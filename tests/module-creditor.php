@@ -1381,7 +1381,7 @@ check('SM12 the window (GET, fetched): a window with the PDF beside the fields (
     && str_contains($win, 'data-window="creditor-invoice-edit"') && str_contains($win, 'class="be-docview"') && str_contains($win, '/backend/documents/document/preview?id=')
     && str_contains($win, 'name="version" value="' . $v7 . '"') && str_contains($win, 'data-fill-url="/backend/finance/creditor-journal/creditor-fill"')
     && preg_match('/<input type="text" hidden id="ci-creditor" name="creditor"/', $win) === 1 && !str_contains($win, '<select id="ci-creditor"') && str_contains($win, 'Kreditor wählen …')
-    && substr_count($win, 'name="lines[0][account]"') === 1 && str_contains($win, 'name="lines[__i__][account]"') && str_contains($win, '— fehlt') && str_contains($win, 'Löschen …'),
+    && substr_count($win, 'name="lines[0][account]"') === 1 && str_contains($win, 'name="lines[__i__][account]"') && str_contains($win, '(fehlt)') && str_contains($win, 'Löschen …'),
     mb_substr(strip_tags($win), 0, 300));
 $base7 = ['csrf_token' => 'tok-session', '_origin' => 'region:creditor-journal-find-list', 'version' => (string) $v7, 'creditor' => (string) $telId, 'iban' => '', 'invoice_number' => 'T-7', 'invoice_date' => '2026-11-12',
     'due_date' => '', 'reference' => '', 'message' => '', 'amount' => '80.00', 'payment_method_code' => '', 'credit_account' => '', 'lines' => [['text' => 'Abo', 'account' => '', 'tax' => '', 'amount' => '']]];
@@ -1879,7 +1879,7 @@ if (!$canRead) {
     $r7 = $received(pdfBytes('plain-r7'), 'quittung.pdf');
     check('R7 a PDF without a QR payment part, AI off: nothing filled, the note «nicht erkannt — von Hand erfassen», source «von Hand», the row open',
         $r7->getIban() === null && $r7->getAmount() === null && $r7->recognitionSource() === 'von Hand' && $r7->isOpen()
-        && in_array('nicht erkannt — von Hand erfassen', (array) ($r7->recognition()['notes'] ?? []), true), json_encode($r7->recognition(), JSON_UNESCAPED_UNICODE));
+        && in_array('nicht erkannt, von Hand erfassen', (array) ($r7->recognition()['notes'] ?? []), true), json_encode($r7->recognition(), JSON_UNESCAPED_UNICODE));
 }
 
 // R8 — a host WITHOUT pdftotext: the note, manual entry, nothing blocked (runs everywhere)
@@ -1924,7 +1924,7 @@ $aiAnswer = static fn(array $over = []): \Z77\KiBot\HttpResult => new \Z77\KiBot
 $r10 = $received(scanPdf(120), 'scan-aus.pdf', $aiReader(false, [$aiAnswer()]));
 check('R10 a scan (no text layer) with the AI switched OFF: no request leaves the server, the note «nicht erkannt — von Hand erfassen», source «von Hand»',
     $aiCalls === [] && ($r10->recognition()['steps']['text']['state'] ?? '') === ($canRead ? 'no_text' : 'unavailable') && $r10->recognitionSource() === 'von Hand'
-    && in_array('nicht erkannt — von Hand erfassen', (array) ($r10->recognition()['notes'] ?? []), true), json_encode($r10->recognition(), JSON_UNESCAPED_UNICODE));
+    && in_array('nicht erkannt, von Hand erfassen', (array) ($r10->recognition()['notes'] ?? []), true), json_encode($r10->recognition(), JSON_UNESCAPED_UNICODE));
 $r11 = $received(scanPdf(130), 'scan-ki.pdf', $aiReader(true, [$aiAnswer()]));
 $l11 = $lineOf($r11);
 check('R11 the same scan with the AI ON (fake transport): ONE request; IBAN, amount, number, dates and line text filled and marked «ai», the creditor matched by the IBAN with its defaults (6570); the category stays words (a note, no account guessed); source «KI»',
@@ -1998,7 +1998,7 @@ check('J4 ignored: *.part, a file younger than 60 s, a dotfile' . ($linked ? ', 
 $failedRows = $db->fetchAllAssociative("SELECT original_name, reason, failed_name, sha256, document_id FROM creditor_intake WHERE state = 'failed' ORDER BY id");
 check('J5 refused files go to failed/ with an intake row «failed» carrying the reason (no hash, no document): a non-PDF older than 1 h («kein PDF»), bytes that are no PDF (the intake\'s sniff)',
     is_file($dir . '/failed/notiz.txt') && is_file($dir . '/failed/kaputt.pdf') && !file_exists($dir . '/notiz.txt') && !file_exists($dir . '/kaputt.pdf')
-    && array_column($failedRows, 'reason', 'original_name') == ['notiz.txt' => 'kein PDF', 'kaputt.pdf' => 'Kein PDF — nur PDF-Rechnungen werden eingelesen.']
+    && array_column($failedRows, 'reason', 'original_name') == ['notiz.txt' => 'kein PDF', 'kaputt.pdf' => 'Kein PDF. Nur PDF-Rechnungen werden eingelesen.']
     && array_column($failedRows, 'sha256') === [null, null] && array_column($failedRows, 'document_id') === [null, null] && $pass1['failed'] === 2,
     json_encode($failedRows, JSON_UNESCAPED_UNICODE));
 check('J6 the identical file read before (hash): deleted from the folder, noted «bereits eingelesen», NO new row',
@@ -2423,7 +2423,7 @@ $x1HeldCtx = $host->context;
 $x1HeldWin = $render('Backend/CreditorJournalController/adopt', $x1HeldCtx);
 $dgCount = static fn(): int => count($wire()->getRepository(Contact::class)->findSameName('Digitec Galaxus AG'));
 check('X1 «Kreditor übernehmen …» while a contact of the same name exists: the window opens on «Bestehenden Kontakt verwenden» with it PRE-SELECTED and the message «Digitec Galaxus AG gibt es schon — diesen verwenden?» (even with gaps, no field marked); «Neuen Kontakt anlegen» without the confirmation creates NOTHING and comes back the same way, the switch «Trotzdem einen neuen Kontakt anlegen» offered',
-    ($x1Ctx['mode'] ?? '') === 'existing' && ($x1Ctx['selected'] ?? 0) === $dgId && str_contains($x1Win, 'Digitec Galaxus AG gibt es schon — diesen verwenden?')
+    ($x1Ctx['mode'] ?? '') === 'existing' && ($x1Ctx['selected'] ?? 0) === $dgId && str_contains($x1Win, 'Digitec Galaxus AG gibt es schon. Diesen verwenden?')
     && str_contains($x1Win, 'data-adopt-existing="' . $dgId . '"') && str_contains($x1Win, 'id="ca-contact" name="contact_id" value="' . $dgId . '"') && preg_match('/id="ca-contact-name"[^>]*>Digitec Galaxus AG</', $x1Win) === 1 && !str_contains($x1Win, 'aria-invalid="true"')
     && $x1Held instanceof \Z77\Core\Http\Response\HtmlResponse && ($x1HeldCtx['held'] ?? false) === true && ($x1HeldCtx['mode'] ?? '') === 'existing' && ($x1HeldCtx['selected'] ?? 0) === $dgId
     && str_contains($x1HeldWin, 'Es wurde kein neuer Kontakt angelegt') && str_contains($x1HeldWin, 'name="confirm_new"') && $dgCount() === 1 && $fresh($x1)->getCreditor() === null,
@@ -2587,11 +2587,11 @@ $host->editAction();
 $fxWin = $render('Backend/CreditorJournalController/edit', $host->context);
 check('F4 the window: «Währung» (CHF, EUR, USD — USD selected), «Betrag in Währung» 9.00, «Betrag CHF» marked «— fehlt» while empty; the owner types 8.12 → saved «vollständig», the one line takes 8.12, the rate is DERIVED and shown under the field («Kurs 0.902222»), not stored',
     str_contains($fxWin0, 'name="currency"') && str_contains($fxWin0, '<option value="USD" selected>USD</option>') && str_contains($fxWin0, '<option value="EUR">EUR</option>')
-    && str_contains($fxWin0, 'name="original_amount" value="9.00"') && str_contains($fxWin0, 'Betrag CHF <span class="be-form__missing">— fehlt</span>') && !str_contains($fxWin0, 'data-invoice-rate')
+    && str_contains($fxWin0, 'name="original_amount" value="9.00"') && str_contains($fxWin0, 'Betrag CHF <span class="be-form__missing">(fehlt)</span>') && !str_contains($fxWin0, 'data-invoice-rate')
     && $fxOk instanceof \Z77\Core\Http\Response\FetchResponse && ($envelope($fxOk)['status'] ?? '') === 'success' && str_contains($fxFlash, 'vollständig')
     && $fxInv->getAmount()?->toDecimal() === '8.12' && $fxInv->getOriginal()?->toDecimal() === '9.00' && $fxInv->getExchangeRate() === null
     && ($invoiceOf($wire())->linesOf($fxInv)[0] ?? null)?->getAmount()?->toDecimal() === '8.12' && $fxInv->derivedRate() === '0.902222'
-    && str_contains($fxWin, 'data-invoice-rate>Kurs 0.902222') && !str_contains($fxWin, '— fehlt'),
+    && str_contains($fxWin, 'data-invoice-rate>Kurs 0.902222') && !str_contains($fxWin, '(fehlt)'),
     json_encode([$fxOk instanceof \Z77\Core\Http\Response\FetchResponse ? $envelope($fxOk) : ($host->context['errors'] ?? null), $rowOf($fx)], JSON_UNESCAPED_UNICODE) . ' | ' . mb_substr(strip_tags($fxWin0), 0, 200));
 
 // the list row and the search by the printed amount
@@ -2629,7 +2629,7 @@ check('F7 recognition (stage A0): an amount in a listed foreign currency fills t
     $fr1Inv->getOriginal()?->toDecimal() === '24.50' && $fr1Inv->getOriginalCurrency() === 'USD' && $fr1Inv->getAmount() === null
     && ($fr1Inv->recognition()['fields']['original_amount'] ?? '') === 'ai' && ($invoiceOf($wire())->linesOf($fr1Inv)[0] ?? null)?->getAmount() === null
     && $fr2Inv->getOriginal() === null && $fr2Inv->getAmount() === null
-    && str_contains(implode(' | ', (array) ($fr2Inv->recognition()['warnings'] ?? [])), 'Betrag in GBP (12.00) — Währung nicht freigegeben'),
+    && str_contains(implode(' | ', (array) ($fr2Inv->recognition()['warnings'] ?? [])), 'Betrag in GBP (12.00): Währung nicht freigegeben'),
     json_encode([$fr1Inv->recognition(), $fr2Inv->recognition()], JSON_UNESCAPED_UNICODE));
 
 // ── D, owner 2026-11-16: «alle», the bulk «Löschen …», no intro band, no count line; a deleted invoice in the recognition ──
@@ -3248,7 +3248,7 @@ $vRefused = $refusedInvoice(fn() => $invoiceOf($wire())->update($v1, $vOf($v1), 
     [['text' => 'A', 'account' => '6500', 'tax' => '-', 'amount' => '15.00'], ['text' => 'B', 'account' => '6500', 'tax' => '-', 'amount' => '10.00']]));
 $vVersion = $vOf($v1);
 check('V1 «Betrag CHF» 20.00 and every line with an amount (15.00 + 10.00): refused under «Kontierung» — «Zeilen ergeben CHF 25.00, Rechnungstotal CHF 20.00 — Differenz CHF 5.00» — nothing written',
-    ($vRefused['lines'] ?? '') === 'Zeilen ergeben CHF 25.00, Rechnungstotal CHF 20.00 — Differenz CHF 5.00' && $rowOf($v1)['amount'] === null && $vVersion === 1,
+    ($vRefused['lines'] ?? '') === 'Zeilen ergeben CHF 25.00, Rechnungstotal CHF 20.00, Differenz CHF 5.00' && $rowOf($v1)['amount'] === null && $vVersion === 1,
     json_encode([$vRefused, $vVersion], JSON_UNESCAPED_UNICODE));
 $invoiceOf($wire())->update($v1, $vOf($v1), $head(['creditor' => (string) $pN, 'invoice_number' => 'V-1', 'amount' => '20.00']),
     [['text' => 'A', 'account' => '6500', 'tax' => '-', 'amount' => '15.00'], ['text' => 'B', 'account' => '6500', 'tax' => '-', 'amount' => '']]);
@@ -3272,11 +3272,11 @@ $vResp = $host->editAction();
 $vWin  = $render('Backend/CreditorJournalController/edit', $host->context);
 check('V3 the window (fetched POST): the mismatch keeps the window OPEN (no close-window) and shows the sentence under «Kontierung» with the typed lines; nothing saved',
     !($vResp instanceof \Z77\Core\Http\Response\FetchResponse && in_array('close-window', $commands($vResp), true))
-    && str_contains($vWin, 'Zeilen ergeben CHF 25.00, Rechnungstotal CHF 20.00 — Differenz CHF 5.00') && str_contains($vWin, 'value="15.00"') && (string) $vOf($v3) === $vBody['version'],
+    && str_contains($vWin, 'Zeilen ergeben CHF 25.00, Rechnungstotal CHF 20.00, Differenz CHF 5.00') && str_contains($vWin, 'value="15.00"') && (string) $vOf($v3) === $vBody['version'],
     mb_substr(strip_tags($vWin), 0, 300));
 $vLow = CreditorInvoiceService::lineSumMismatch(\Z77\Shared\Money\Money::fromDecimal('20.00', 'CHF'), [\Z77\Shared\Money\Money::fromDecimal('18.50', 'CHF')]);
 check('V4 the sentence also for a sum BELOW the total («Zeilen ergeben CHF 18.50, Rechnungstotal CHF 20.00 — Differenz CHF 1.50»); no sentence without a total or with a line without amount',
-    $vLow === 'Zeilen ergeben CHF 18.50, Rechnungstotal CHF 20.00 — Differenz CHF 1.50'
+    $vLow === 'Zeilen ergeben CHF 18.50, Rechnungstotal CHF 20.00, Differenz CHF 1.50'
     && CreditorInvoiceService::lineSumMismatch(null, [\Z77\Shared\Money\Money::fromDecimal('1.00', 'CHF')]) === null
     && CreditorInvoiceService::lineSumMismatch(\Z77\Shared\Money\Money::fromDecimal('2.00', 'CHF'), [\Z77\Shared\Money\Money::fromDecimal('1.00', 'CHF'), null]) === null, (string) $vLow);
 // the N / V invoices leave the journal, so the bank section below sees only its own
@@ -3492,7 +3492,7 @@ $invoiceOf($wire())->update($zSplit, $vOf($zSplit), $head(['creditor' => (string
 $invoiceOf($wire())->takeMovement($zSplit, $vOf($zSplit), $zMv('Z-0008'), \Z77\Module\Financial\Entities\BankLink::BASIS_MANUAL);
 $zSplitTaken = $rowOf($zSplit);
 check('V5 a USD invoice split into two lines (30.00 + 20.00 CHF) takes a card movement of CHF 55.55: refused with the sentence («… belastet; Zeilen ergeben CHF 50.00, Rechnungstotal CHF 55.55 — Differenz CHF 5.55. Zuerst die Zeilen … anpassen»), nothing linked, no CHF amount; with a line still without amount it is taken (incomplete, never a mismatch saved)',
-    str_starts_with($zSplitRefused, 'bank: ') && str_contains($zSplitRefused, 'Zeilen ergeben CHF 50.00, Rechnungstotal CHF 55.55 — Differenz CHF 5.55') && str_contains($zSplitRefused, 'Zuerst die Zeilen auf CHF 55.55 anpassen')
+    str_starts_with($zSplitRefused, 'bank: ') && str_contains($zSplitRefused, 'Zeilen ergeben CHF 50.00, Rechnungstotal CHF 55.55, Differenz CHF 5.55') && str_contains($zSplitRefused, 'Zuerst die Zeilen auf CHF 55.55 anpassen')
     && $zSplitRow['amount'] === null && $zSplitLink === [] && $zSplitTaken['amount'] === '55.55' && $zLink($zSplit) !== [],
     $zSplitRefused);
 $invoiceOf($wire())->releaseMovement($zSplit, $vOf($zSplit));
@@ -3775,7 +3775,7 @@ $vsExpense  = $vsEntryOf('creditor:' . $vsTaxed);
 $vsTax      = $vsEntryOf('creditor:' . $vsTaxed . ':vat');
 check('VS1 the run up to 31.03.' . $vsYear . ' (settled 1st quarter, same calendar year as the running period from 01.04.): the invoice WITH VAT is no longer blocked (stage S5) — a grey line says it is caught up; posted: the expense on 15.03. without a code, the tax entry (key creditor:{id}:vat) on 01.04. with its coded line, both references on the invoice; the one without VAT posts as before',
     array_column($vsRun['seen'], 'id') === [$vsPlain, $vsTaxed] && $vsRun['postable'] && $vsRun['blocked'] === []
-    && array_column($vsRun['hints'], 'text') === ['Rechnung VS-1 · Telekom Nord AG: 1. Quartal ' . $vsYear . ' ist abgerechnet — Aufwand am 15.03.' . $vsYear . ' ohne MWST, Vorsteuer 8.10 am 01.04.' . $vsYear . ' nachgeholt.']
+    && array_column($vsRun['hints'], 'text') === ['Rechnung VS-1 · Telekom Nord AG: 1. Quartal ' . $vsYear . ' ist abgerechnet. Aufwand am 15.03.' . $vsYear . ' ohne MWST, Vorsteuer 8.10 am 01.04.' . $vsYear . ' nachgeholt.']
     && ($rowOf($vsPlain)['state'] ?? '') === 'posted' && ($rowOf($vsTaxed)['state'] ?? '') === 'posted' && ($rowOf($vsTaxed)['tax_entry_ref'] ?? null) !== null
     && substr((string) ($vsExpense['entry_date'] ?? ''), 0, 10) === $vsYear . '-03-15' && (int) ($vsExpense['coded'] ?? -1) === 0
     && substr((string) ($vsTax['entry_date'] ?? ''), 0, 10) === $vsYear . '-04-01' && (int) ($vsTax['coded'] ?? -1) === 1,
@@ -3804,7 +3804,7 @@ $vsStartRefused  = caught(fn() => $posting()->post($vsCut, $vsStartRun['seen']),
 $db->executeStatement('UPDATE mandator SET vat_settlement_from = NULL');
 check('VS3 before «Abrechnung ab» (1.4.' . $vsYear . '): the invoice with VAT paid on 25.3. is blocked in the preview with financial\'s sentence naming the day and the way out «die Rechnung «ohne MWST» verbuchen»; posted anyway, the ledger refuses (LEDGER) the same way, naming the invoice — nothing posted; without the day it is postable again',
     !$vsStartRun['postable'] && $vsStartRun['blocked'] === [['id' => $vsTaxed, 'reason' => $vsName . ': ' . $vsStartSentence . '.']]
-    && $vsStartRefused?->reason === CreditorRefusedException::LEDGER && $vsStartRefused->getMessage() === $vsName . ': ' . $vsStartSentence . ' — nichts wurde verbucht.'
+    && $vsStartRefused?->reason === CreditorRefusedException::LEDGER && $vsStartRefused->getMessage() === $vsName . ': ' . $vsStartSentence . '. Nichts wurde verbucht.'
     && $count('journal_entry') === $vsEntries && ($rowOf($vsTaxed)['state'] ?? '') === 'open' && $posting()->preview($vsCut)['postable'],
     json_encode([$vsStartRun['blocked'], $vsStartRefused?->getMessage()], JSON_UNESCAPED_UNICODE));
 
@@ -3815,7 +3815,7 @@ check('VS3 before «Abrechnung ab» (1.4.' . $vsYear . '): the invoice with VAT 
 echo "PK. The VAT accounts refused as creditor default and on an invoice line, a learned one not kept; no correction code (database)\n";
 $pkWasLiable = (bool) $db->fetchOne('SELECT liable_to_vat FROM mandator');
 $db->executeStatement("UPDATE mandator SET liable_to_vat = 1, vat_settlement_from = '2026-01-01'");
-$pkSentence = 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
+$pkSentence = 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
 $pkTelRow   = static fn(): array => $db->fetchAssociative('SELECT default_account, default_tax_code, version FROM creditor_profile WHERE id = ?', [$telId]) ?: [];
 $pkProfile  = static fn() => $wire()->getRepository(CreditorProfile::class)->find($telId);
 $pkIbans    = CreditorProfileService::ibanRows([['iban' => $qrIban]]);
@@ -3831,7 +3831,7 @@ $pkAfterLearn = $pkTelRow()['default_account'];
 $db->executeStatement('UPDATE creditor_profile SET default_account = ? WHERE id = ?', [$pkWas['default_account'], $telId]);
 check('PK1 the creditor profile: 1170 as default account refused with the sentence under the field; a 1170 learned BEFORE the lock is refused on the next save even unchanged («Speichern damit wird abgelehnt») — another account saves; it is no longer LEARNED from an invoice; a correction code (VK) refused as default',
     ($pkNew['default_account'] ?? '') === $pkSentence && ($pkKept['default_account'] ?? '') === $pkSentence && $pkCleared === ['none' => 'saved']
-    && ($pkVk['default_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.'
+    && ($pkVk['default_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.'
     && !isset($pkLearned['account']) && $pkAfterLearn === null,
     json_encode([$pkNew, $pkKept, $pkCleared, $pkVk, $pkLearned], JSON_UNESCAPED_UNICODE));
 
@@ -3841,7 +3841,7 @@ $pkLine    = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vO
 $pkLineVk  = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vOf($pkInvoice), $pkHead, [['text' => 'Korrektur', 'account' => '6510', 'tax' => 'VK', 'amount' => '108.10']]));
 $pkSaved   = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vOf($pkInvoice), $pkHead, [['text' => 'Abo', 'account' => '6510', 'tax' => 'VM', 'amount' => '108.10']]));
 check('PK2 an invoice line on 1170 is refused at the line with the same sentence, nothing saved; a line with VK too; with 6510 / VM it saves',
-    ($pkLine['line_0_account'] ?? '') === $pkSentence && ($pkLineVk['line_0_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.'
+    ($pkLine['line_0_account'] ?? '') === $pkSentence && ($pkLineVk['line_0_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.'
     && $pkSaved === ['none' => 'saved'],
     json_encode([$pkLine, $pkLineVk, $pkSaved], JSON_UNESCAPED_UNICODE));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = NULL', [$pkWasLiable ? 1 : 0]);
@@ -4168,7 +4168,7 @@ $kpBefore = $wire()->getRepository(CreditorProfile::class)->findByContact($kpN);
 [$kpHost, $kpOpened] = $kpPick([], $kpPost($kpN, ['confirm' => '1']));
 $kpAfter  = $wire()->getRepository(CreditorProfile::class)->findByContact($kpN);
 check('KP4 a contact that is no creditor yet is asked for first («… ist noch kein Kreditor — als Kreditor anlegen?»), nothing written; «Als Kreditor anlegen» gives the role through CreditorProfileService::open() (an empty profile) and takes it',
-    $kpView === 'Backend/CreditorPicker/open' && $kpBefore === null && str_contains($kpAsk, 'ist noch kein Kreditor — als Kreditor anlegen?') && str_contains($kpAsk, 'name="confirm" value="1"')
+    $kpView === 'Backend/CreditorPicker/open' && $kpBefore === null && str_contains($kpAsk, 'ist noch kein Kreditor. Als Kreditor anlegen?') && str_contains($kpAsk, 'name="confirm" value="1"')
     && $kpAfter instanceof CreditorProfile && $kpAfter->isActive() && !$kpAfter->hasDefaultValues() && (($envelope($kpOpened)['commands'] ?? [])[1]['value'] ?? '') === (string) $kpAfter->getId()
     && str_contains($kpHost->messageService->flashes[0][1] ?? '', 'ist jetzt Kreditor'));
 [, $kpAdopt] = $kpPick([], ['for' => 'adopt'] + $kpPost($kpC));

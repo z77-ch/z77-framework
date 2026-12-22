@@ -43,7 +43,7 @@ class PaymentMethodValidator extends EntityValidator
         }
         $account = $this->em->getRepository(BankAccount::class)->findByCode($code);
         if ($account === null) {
-            $this->addFieldError('bank_account_code', 'Bankkonto «' . $code . '» gibt es nicht — zuerst unter Stammdaten › Finanzen › Bankkonten anlegen.');
+            $this->addFieldError('bank_account_code', 'Bankkonto «' . $code . '» gibt es nicht. Zuerst unter Stammdaten › Finanzen › Bankkonten anlegen.');
         } elseif (!$account->isActive()) {
             $this->addFieldError('bank_account_code', 'Bankkonto «' . $account->getLabel() . '» ist inaktiv.');
         }

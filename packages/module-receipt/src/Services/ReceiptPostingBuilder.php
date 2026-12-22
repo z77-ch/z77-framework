@@ -98,7 +98,7 @@ final class ReceiptPostingBuilder
     {
         $missing = $receipt->missing();
         if ($missing !== []) {
-            throw new ReceiptRefusedException(ReceiptRefusedException::INCOMPLETE, self::name($receipt) . ' ist unvollständig — es fehlt: ' . implode(', ', $missing) . '.');
+            throw new ReceiptRefusedException(ReceiptRefusedException::INCOMPLETE, self::name($receipt) . ' ist unvollständig, es fehlt: ' . implode(', ', $missing) . '.');
         }
         // Soll and Haben are the user's choice on a GENERATED entry — the ledger would not ask its flag «nur durch Module
         // bebuchbar» (FIN-MODULE-ONLY-001; Haben since the owner decision 2026-12-11). The save refuses it

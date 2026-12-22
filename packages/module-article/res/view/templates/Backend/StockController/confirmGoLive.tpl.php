@@ -21,7 +21,7 @@
     'title'     => 'Lager in Betrieb nehmen',
     'action'    => $actionBase . '/go-live',
     'csrfToken' => $csrfToken ?? '',
-    'empty'     => $groups === [] ? 'Das Lager ist in Betrieb — es ist nichts mehr zu übernehmen.' : '',
+    'empty'     => $groups === [] ? 'Das Lager ist in Betrieb. Es ist nichts mehr zu übernehmen.' : '',
     'facts'     => array_map(static fn($group): array => [$group->reserves ? 'Wird reserviert' : 'Wird abgebucht', $group->text()], $groups),
     'hint'      => 'Der Bestand kann danach negativ sein, bis die Anfangsinventur abgeschlossen ist.',
     'submit'    => 'Lager in Betrieb nehmen',

@@ -73,7 +73,7 @@ final class InvoiceFacts
         if ($payment->amount !== null) {
             $totals = HeaderLabels::read($header)->totals;
             if ($totals !== [] && !in_array($payment->amount->toDecimal(), $totals, true)) {
-                $warnings[] = 'Rechnungsbetrag im Briefkopf (' . implode(' / ', $totals) . ') weicht vom QR-Betrag (' . $payment->amount->toDecimal() . ') ab — der QR-Betrag gilt';
+                $warnings[] = 'Rechnungsbetrag im Briefkopf (' . implode(' / ', $totals) . ') weicht vom QR-Betrag (' . $payment->amount->toDecimal() . ') ab, der QR-Betrag gilt';
             }
         }
 
@@ -155,7 +155,7 @@ final class InvoiceFacts
         if ($due === null) {
             $labelDue = $labels->dueDate ?? ($labels->dueDays !== null && $date !== null ? $date->modify('+' . $labels->dueDays . ' days') : null);
             if ($labelDue !== null && $date !== null && $labelDue < $date) {
-                $warnings[] = 'Fälligkeit vor dem Rechnungsdatum — nicht übernommen';
+                $warnings[] = 'Fälligkeit vor dem Rechnungsdatum, nicht übernommen';
             } elseif ($labelDue !== null) {
                 [$due, $sources['due_date']] = [$labelDue, 'text-label'];
             }

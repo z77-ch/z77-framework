@@ -64,7 +64,7 @@ trait StockGoLiveTrait
             return $response;
         }
 
-        $flash = 'Lager in Betrieb genommen' . ($taken > 0 ? ' — ' . StockPendingGroup::number($taken) . ' ' . $this->stockGoLiveNoun($results) . ' übernommen.' : '.');
+        $flash = 'Lager in Betrieb genommen' . ($taken > 0 ? ': ' . StockPendingGroup::number($taken) . ' ' . $this->stockGoLiveNoun($results) . ' übernommen.' : '.');
         if (!ListDefinition::isFetch($request)) {
             $this->messageService->pushFlashAfterRedirect('success', $flash);
 

@@ -20,7 +20,7 @@ final class AiOutcome
     public const FAILED     = 'failed';
 
     /** The row's note after a failed call. */
-    public const MANUAL = 'KI-Erkennung fehlgeschlagen — von Hand erfassen';
+    public const MANUAL = 'KI-Erkennung fehlgeschlagen, von Hand erfassen';
 
     private function __construct(
         public readonly string $state,

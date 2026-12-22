@@ -40,14 +40,14 @@ $actionBase = $actionBase ?? \Z77\Module\Article\Ui\StockLayout::STOCKTAKE_BASE;
 $window     = !empty($window);
 $id         = (int) $stocktake->getId();
 $open       = $stocktake->isOpen();
-$title      = 'Inventur ' . $id . ' — ' . ($stocktake->coversAll() ? $stocktake->scopeText() : $stocktake->getScopeLabel());
+$title      = 'Inventur ' . $id . ' · ' . ($stocktake->coversAll() ? $stocktake->scopeText() : $stocktake->getScopeLabel());
 $editUrl    = $actionBase . '/edit';
 $keep       = ['id' => (string) $id];
 $link       = static fn(array $changes): string => $editUrl . '?' . rtrim(http_build_query($keep) . '&' . $state->query($changes), '&');
 $formId     = 'stocktake-form';
 $waits      = static fn(string $why): string => $open ? ' data-dirty-locks="' . $formId . '" data-dirty-locks-title="' . e($why) . '"' : '';
-$pageWaits  = $waits('Erst speichern — die eingegebenen Mengen dieser Seite gingen sonst verloren');
-$printWaits = $waits('Erst speichern — gedruckt wird der gespeicherte Stand');
+$pageWaits  = $waits('Erst speichern. Die eingegebenen Mengen dieser Seite gingen sonst verloren');
+$printWaits = $waits('Erst speichern. Gedruckt wird der gespeicherte Stand');
 $winAttr    = $window ? ' data-window="stocktake-edit" data-window-entity="stocktake:' . $id . '" data-window-title="' . e($title) . '" data-window-width="58rem"' : '';
 $muted      = static fn(string $text): string => '<span class="be-list__cell--muted">' . e($text) . '</span>';
 $num        = static fn(bool $negative): string => 'be-list__cell be-list__cell--num' . ($negative ? ' be-list__cell--negative' : '');
@@ -56,8 +56,8 @@ $print = static fn(string $doc, string $label): string => '<a class="be-shell-ad
 $extra = '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $printWaits . '>Drucken ▾</summary>'
     . '<div class="be-shell-add__panel" role="menu" aria-label="Drucken">' . ($open ? $print('count', 'Zählliste') : '') . $print('valued', 'Inventurliste (bewertet)') . '</div></details>';
 if ($open) {
-    $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-close?id=' . $id) . '" data-window-link' . $waits('Erst speichern — abgeschlossen wird der gespeicherte Stand') . '>Inventur abschliessen …</a>'
-        . '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-discard?id=' . $id) . '" data-window-link' . $waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Eingaben gingen verloren') . '>Verwerfen …</a>';
+    $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-close?id=' . $id) . '" data-window-link' . $waits('Erst speichern. Abgeschlossen wird der gespeicherte Stand') . '>Inventur abschliessen …</a>'
+        . '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-discard?id=' . $id) . '" data-window-link' . $waits('Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Eingaben gingen verloren') . '>Verwerfen …</a>';
 }
 $invalidIds = array_map(static fn(int $v): string => 'stocktake-counted-' . $v, array_keys($errors));
 $replacedBy = $stocktake->getReplacedById();
@@ -89,9 +89,9 @@ $replacedBy = $stocktake->getReplacedById();
             <div class="be-modal__alert be-modal__alert--error"><?= e($error) ?></div>
             <?php endif; ?>
             <?php if ($stocktake->isDiscarded()): ?>
-            <div class="be-modal__alert" role="status">Verworfen — der Bestand ist unverändert.</div>
+            <div class="be-modal__alert" role="status">Verworfen. Der Bestand ist unverändert.</div>
             <?php elseif ($replacedBy !== null): ?>
-            <div class="be-modal__alert" role="status"><strong>Ersetzt durch <a href="<?= e($editUrl . '?id=' . (int) $replacedBy) ?>" data-window-link>Inventur <?= (int) $replacedBy ?></a></strong> — diese Liste gilt nicht mehr.</div>
+            <div class="be-modal__alert" role="status"><strong>Ersetzt durch <a href="<?= e($editUrl . '?id=' . (int) $replacedBy) ?>" data-window-link>Inventur <?= (int) $replacedBy ?></a></strong>. Diese Liste gilt nicht mehr.</div>
             <?php endif; ?>
 
             <div class="be-list__facts">
@@ -113,7 +113,7 @@ $replacedBy = $stocktake->getReplacedById();
                 $number   = $finding->facts['number'] ?? '';
                 $href     = $finding->facts['href'] ?? '';
                 $orders[] = $number === '' ? e($finding->message) : ($href !== ''
-                    ? '<a href="' . e($href) . '" data-window-open="' . e($href) . '" title="' . e('Auftrag ' . $number . ' öffnen — ' . ($finding->facts['articles'] ?? '')) . '">' . e($number) . '</a>'
+                    ? '<a href="' . e($href) . '" data-window-open="' . e($href) . '" title="' . e('Auftrag ' . $number . ' öffnen: ' . ($finding->facts['articles'] ?? '')) . '">' . e($number) . '</a>'
                     : e($number));
             }
             ?>
@@ -139,7 +139,7 @@ $replacedBy = $stocktake->getReplacedById();
                             <span class="be-list__cell" data-priority="3"><?= e($row->unit) ?></span>
                             <span class="<?= $num($row->expected < 0) ?>"><?= e(QuantityFormat::of($row->expected)) ?></span>
                             <?php if ($open): ?>
-                            <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" style="width: 100%; text-align: right" type="text" inputmode="decimal" maxlength="20" id="<?= $inputId ?>" name="counted[<?= $vid ?>]" value="<?= e($typed[$vid] ?? ($row->counted !== null ? QuantityFormat::of($row->counted) : '')) ?>" aria-label="<?= e('Gezählt — ' . $row->number . ' ' . $row->name) ?>"<?= $problem !== null ? ' aria-invalid="true" aria-describedby="' . $inputId . '-error"' : '' ?>></span>
+                            <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" style="width: 100%; text-align: right" type="text" inputmode="decimal" maxlength="20" id="<?= $inputId ?>" name="counted[<?= $vid ?>]" value="<?= e($typed[$vid] ?? ($row->counted !== null ? QuantityFormat::of($row->counted) : '')) ?>" aria-label="<?= e('Gezählt: ' . $row->number . ' ' . $row->name) ?>"<?= $problem !== null ? ' aria-invalid="true" aria-describedby="' . $inputId . '-error"' : '' ?>></span>
                             <?php else: ?>
                             <?php if ($row->counted !== null): ?>
                             <span class="be-list__cell be-list__cell--num"><?= e(QuantityFormat::of($row->counted)) ?></span>

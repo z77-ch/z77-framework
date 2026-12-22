@@ -41,12 +41,12 @@ $winAttr    = $window ? ' data-window="creditor-invoice-delete" data-window-enti
         <div class="be-list__section-header"><h2 class="be-list__section-title"><?= e($title) ?></h2></div>
         <?php endif; ?>
         <div class="be-list__table" style="--be-list-cols: 11rem minmax(12rem, 1fr)">
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Kreditor</span><span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? '—') ?></span></div></div>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Betrag</span><span class="be-list__cell be-list__cell--mono"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '—' ?><?= $invoice->isForeign() ? ' · ' . e((string) $invoice->originalLabel()) : '' ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Kreditor</span><span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? '–') ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Betrag</span><span class="be-list__cell be-list__cell--mono"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '–' ?><?= $invoice->isForeign() ? ' · ' . e((string) $invoice->originalLabel()) : '' ?></span></div></div>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">PDF</span><span class="be-list__cell"><?= $pdf['state'] === 'doc' ? e($pdf['name']) : 'Dokument Nr. ' . (int) $pdf['id'] ?></span></div></div>
         </div>
         <?php if ($discard): ?>
-        <p class="be-form__hint">Verwerfen heisst: die Rechnung ist ein Doppel. Das PDF bleibt unter «Kreditorenrechnungen» in den Dokumenten. Dieselbe Datei wird nicht noch einmal eingelesen — ein erneutes Hochladen meldet «bereits eingelesen … als Doppel verworfen».</p>
+        <p class="be-form__hint">Verwerfen heisst: die Rechnung ist ein Doppel. Das PDF bleibt unter «Kreditorenrechnungen» in den Dokumenten. Dieselbe Datei wird nicht noch einmal eingelesen, ein erneutes Hochladen meldet «bereits eingelesen … als Doppel verworfen».</p>
         <?php else: ?>
         <p class="be-form__hint">Die Rechnung wird ganz gelöscht, das PDF kommt in den Papierkorb der Dokumente (dort wiederherstellbar). Dieselbe Datei kann danach wieder hochgeladen werden.</p>
         <?php endif; ?>

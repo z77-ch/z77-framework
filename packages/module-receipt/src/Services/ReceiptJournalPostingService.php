@@ -63,7 +63,7 @@ final class ReceiptJournalPostingService
      * stays what the slip says; the receipt goes «ohne MWST», the coded line by hand as a correction
      * entry (replaces stage S2's «das Belegdatum in die laufende Periode legen»).
      */
-    private const NOT_CAUGHT_UP = '; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen';
+    private const NOT_CAUGHT_UP = '; nachgeholt wird nur Vorsteuer. Den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen';
     /** Behind financial's sentence for a date before «Abrechnung ab» (stage S2 slice 4): a receipt from before goes without VAT — nothing is caught up (S56-9). */
     private const BEFORE_START_WAY_OUT = '; beim Beleg «ohne MWST» wählen';
 
@@ -71,7 +71,7 @@ final class ReceiptJournalPostingService
      * The grey line of the window for a reverse-charge receipt dated after «Abrechnung bis» (owner
      * D-4): posted without reverse-charge tax, nothing blocks — behind «Beleg {id} · {Text}».
      */
-    public const AFTER_END_HINT = ': Belegdatum nach «Abrechnung bis» — z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
+    public const AFTER_END_HINT = ': Belegdatum nach «Abrechnung bis». z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
 
     private ?string $actor;
 
@@ -199,7 +199,7 @@ final class ReceiptJournalPostingService
         }
         $taxDate = $posting->tax->date;
         $line    = 'Beleg ' . $receipt->getId() . ($receipt->getText() !== '' ? ' · ' . $receipt->getText() : '') . ': '
-            . $posting->deferral->settledPeriod?->label() . ' ist abgerechnet — '
+            . $posting->deferral->settledPeriod?->label() . ' ist abgerechnet. '
             . ($receipt->isTaxOnly() ? '' : 'Aufwand am ' . $receipt->getReceiptDate()->format('d.m.Y') . ' ohne MWST, ')
             . 'Vorsteuer ' . AmountFormat::of($tax) . ' am ' . $taxDate->format('d.m.Y') . ' nachgeholt.';
 
@@ -252,7 +252,7 @@ final class ReceiptJournalPostingService
             $versions[(int) $pair['id']] = (int) $pair['version'];
         }
         if ($versions === []) {
-            throw new ReceiptRefusedException(ReceiptRefusedException::EMPTY, 'Bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' ist kein Beleg im Belegjournal — nichts verbucht.');
+            throw new ReceiptRefusedException(ReceiptRefusedException::EMPTY, 'Bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' ist kein Beleg im Belegjournal, nichts verbucht.');
         }
         $actor = $this->actor ??= Actor::current();
         $now   = new \DateTimeImmutable();
@@ -265,11 +265,11 @@ final class ReceiptJournalPostingService
             foreach ($ids as $id) {
                 $row = $locked[$id] ?? null;
                 if ($row === null || $row['state'] !== ReceiptState::Captured->value || $row['version'] !== $versions[$id]) {
-                    throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Beleg ' . $id . ' wurde seit der Bestätigung geändert, verbucht oder gelöscht — nichts wurde verbucht. Das Belegjournal neu laden und nochmals bestätigen.');
+                    throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Beleg ' . $id . ' wurde seit der Bestätigung geändert, verbucht oder gelöscht. Nichts wurde verbucht. Das Belegjournal neu laden und nochmals bestätigen.');
                 }
             }
             if ($this->receipts()->capturedIdsUntil($cutOff) !== $ids) {
-                throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Seit der Bestätigung hat sich das Belegjournal bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' geändert (ein Beleg dazugekommen oder umdatiert) — nichts wurde verbucht. Neu laden und nochmals bestätigen.');
+                throw new ReceiptRefusedException(ReceiptRefusedException::CHANGED, 'Seit der Bestätigung hat sich das Belegjournal bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' geändert (ein Beleg dazugekommen oder umdatiert). Nichts wurde verbucht. Neu laden und nochmals bestätigen.');
             }
             $receipts = array_map(fn(int $id): Receipt => $this->receipts()->refreshed($id), $ids);
             usort($receipts, static fn(Receipt $a, Receipt $b) => [$a->getReceiptDate(), $a->getId()] <=> [$b->getReceiptDate(), $b->getId()]);
@@ -277,9 +277,9 @@ final class ReceiptJournalPostingService
             // 2. An incomplete receipt blocks the whole run (E11).
             $incomplete = array_values(array_filter($receipts, static fn(Receipt $r) => !$r->isComplete()));
             if ($incomplete !== []) {
-                throw new ReceiptRefusedException(ReceiptRefusedException::INCOMPLETE, 'Verbuchen gesperrt — '
+                throw new ReceiptRefusedException(ReceiptRefusedException::INCOMPLETE, 'Verbuchen gesperrt: '
                     . implode('; ', array_map(static fn(Receipt $r) => ReceiptPostingBuilder::name($r) . ' (es fehlt: ' . implode(', ', $r->missing()) . ')', $incomplete))
-                    . '. Vervollständigen, umdatieren oder löschen — nichts wurde verbucht.');
+                    . '. Vervollständigen, umdatieren oder löschen. Nichts wurde verbucht.');
             }
 
             // 3. The protocol, then the postings.
@@ -300,7 +300,7 @@ final class ReceiptJournalPostingService
                     if ($e->reason !== ReceiptRefusedException::INPUT_TAX_REFUSED && $e->reason !== ReceiptRefusedException::REVERSE_CHARGE_REFUSED) {
                         throw $e;
                     }
-                    throw new ReceiptRefusedException($e->reason, rtrim($e->getMessage(), '.') . ' — nichts wurde verbucht.', $e);
+                    throw new ReceiptRefusedException($e->reason, rtrim($e->getMessage(), '.') . '. Nichts wurde verbucht.', $e);
                 }
                 $refs = [];
                 foreach ($posting->requests() as $request) {
@@ -308,7 +308,7 @@ final class ReceiptJournalPostingService
                         $ref = $ledger->post($request);
                     } catch (PostingRefusedException $e) {
                         throw new ReceiptRefusedException(ReceiptRefusedException::LEDGER, ReceiptPostingBuilder::name($receipt) . ': '
-                            . $this->ledgerMessage($e, $request->date, $builder->catchesUpInputTax($receipt) || $builder->chargesReverse($receipt), $request === $posting->tax) . ' — nichts wurde verbucht.', $e);
+                            . $this->ledgerMessage($e, $request->date, $builder->catchesUpInputTax($receipt) || $builder->chargesReverse($receipt), $request === $posting->tax) . '. Nichts wurde verbucht.', $e);
                     }
                     $refs[] = $ref->fiscalYear . '/' . $ref->number;
                 }
@@ -351,9 +351,9 @@ final class ReceiptJournalPostingService
             $refusal = $ledger->periodRefusal($date, $request->hasTaxLine());
             $reason  = match ($refusal) {
                 null                                    => null,
-                PostingRefusedException::NO_FISCAL_YEAR => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . ' — zuerst das Geschäftsjahr eröffnen',
+                PostingRefusedException::NO_FISCAL_YEAR => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . '. Zuerst das Geschäftsjahr eröffnen',
                 PostingRefusedException::PERIOD_CLOSED  => $date == $receipt->getReceiptDate()
-                    ? 'die Periode ist abgeschlossen — das Belegdatum in eine offene Periode legen'
+                    ? 'die Periode ist abgeschlossen. Das Belegdatum in eine offene Periode legen'
                     : lcfirst($ledger->periodRefusalText($refusal, $date)),
                 // Before «Abrechnung ab»: financial's one sentence + the receipt's way out — nothing is caught up (S56-9).
                 PostingRefusedException::BEFORE_VAT_START => lcfirst($ledger->periodRefusalText($refusal, $date)) . self::BEFORE_START_WAY_OUT,
@@ -378,10 +378,10 @@ final class ReceiptJournalPostingService
     private function ledgerMessage(PostingRefusedException $e, \DateTimeImmutable $date, bool $inputTax, bool $taxEntry = false): string
     {
         return match ($e->reason) {
-            PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . ' — zuerst das Geschäftsjahr eröffnen',
+            PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . '. Zuerst das Geschäftsjahr eröffnen',
             PostingRefusedException::PERIOD_CLOSED      => $taxEntry
                 ? lcfirst((new LedgerService($this->em))->periodRefusalText($e->reason, $date))
-                : 'die Periode ist abgeschlossen — das Belegdatum in eine offene Periode legen',
+                : 'die Periode ist abgeschlossen. Das Belegdatum in eine offene Periode legen',
             // The settled VAT period: financial's one sentence (the period comes with the refusal — no read here).
             PostingRefusedException::VAT_PERIOD_SETTLED => lcfirst((new LedgerService($this->em))->periodRefusalText($e->reason, $date, $e->vatPeriod)) . ($inputTax ? '' : self::NOT_CAUGHT_UP),
             PostingRefusedException::BEFORE_VAT_START   => lcfirst((new LedgerService($this->em))->periodRefusalText($e->reason, $date)) . self::BEFORE_START_WAY_OUT,

@@ -102,7 +102,7 @@ final class CreditorIntakeFolder
     {
         foreach ([$this->dir, $this->dir . '/' . self::WORK, $this->dir . '/' . self::FAILED] as $path) {
             if (is_link($path)) {
-                return 'Eingangsordner: «' . basename($path) . '» ist ein Verweis — nicht verwendet';
+                return 'Eingangsordner: «' . basename($path) . '» ist ein Verweis, nicht verwendet';
             }
             if (!is_dir($path) && !@mkdir($path, 0775, true) && !is_dir($path)) {
                 return 'Eingangsordner kann nicht angelegt werden: ' . $path;
@@ -182,7 +182,7 @@ final class CreditorIntakeFolder
         $intake = $this->failedRow($intakeId);
         $source = $this->failedPath($intake);
         if ($source === null || $this->ensure() !== null) {
-            throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Die Datei liegt nicht mehr im Ordner «failed» — «Entfernen» räumt den Eintrag weg.');
+            throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Die Datei liegt nicht mehr im Ordner «failed». «Entfernen» räumt den Eintrag weg.');
         }
         $target = $this->freeName($this->dir, (string) $intake->getFailedName());
         if (!@rename($source, $this->dir . '/' . $target)) {
@@ -257,7 +257,7 @@ final class CreditorIntakeFolder
         $bytes = @file_get_contents($path);
         if ($bytes === false) {
             $result['kept']++;
-            $result['notes'][] = $name . ': nicht lesbar — bleibt in .work';
+            $result['notes'][] = $name . ': nicht lesbar, bleibt in .work';
 
             return;
         }
@@ -275,7 +275,7 @@ final class CreditorIntakeFolder
         } catch (\Throwable $e) {
             error_log('creditor intake folder: ' . $name . ' stays in .work — ' . get_class($e) . ': ' . $e->getMessage());
             $result['kept']++;
-            $result['notes'][] = $name . ': nicht eingelesen (' . get_class($e) . ') — nächster Lauf';
+            $result['notes'][] = $name . ': nicht eingelesen (' . get_class($e) . '), nächster Lauf';
 
             return;
         }
@@ -313,13 +313,13 @@ final class CreditorIntakeFolder
         if ($document === null || !hash_equals($hash, strtolower($document->getChecksum()))) {
             error_log('creditor intake folder: ' . $name . ' kept — DMS document ' . $documentId . ' does not hold its bytes');
             $result['kept']++;
-            $result['notes'][] = $name . ': Ablage im DMS nicht bestätigt — bleibt in .work';
+            $result['notes'][] = $name . ': Ablage im DMS nicht bestätigt, bleibt in .work';
 
             return false;
         }
         if (!@unlink($path)) {
             $result['kept']++;
-            $result['notes'][] = $name . ': eingelesen, aber nicht löschbar — bleibt in .work';
+            $result['notes'][] = $name . ': eingelesen, aber nicht löschbar, bleibt in .work';
 
             return false;
         }
@@ -346,7 +346,7 @@ final class CreditorIntakeFolder
             $this->em->persist(CreditorIntake::failed($name, $size, $reason, $target, $this->actor, new \DateTimeImmutable()));
         });
         $result['failed']++;
-        $result['notes'][] = $name . ': ' . $reason . ' — in failed';
+        $result['notes'][] = $name . ': ' . $reason . ' (in failed)';
     }
 
     // ── helpers ──────────────────────────────────────────────────────────
@@ -387,7 +387,7 @@ final class CreditorIntakeFolder
     {
         $intake = $intakeId > 0 ? $this->intakes()->find($intakeId) : null;
         if (!$intake instanceof CreditorIntake || !$intake->isFailed() || $intake->getFailedName() === null) {
-            throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Diesen Eintrag gibt es nicht mehr — die Liste neu laden.');
+            throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Diesen Eintrag gibt es nicht mehr. Die Liste neu laden.');
         }
 
         return $intake;

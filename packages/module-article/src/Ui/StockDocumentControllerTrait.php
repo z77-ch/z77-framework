@@ -87,7 +87,7 @@ trait StockDocumentControllerTrait
             return $this->documentWindow($form, $key);
         }
         if ($this->documentKeyUsed($key)) {
-            return $this->documentRefuse('Diese Lagerbewegung ist schon gebucht — nichts wurde nochmals gebucht.');
+            return $this->documentRefuse('Diese Lagerbewegung ist schon gebucht. Nichts wurde nochmals gebucht.');
         }
         $draft = $form->toDraft($this->documentArticles($form->numbers()), $this->documentActor());
         if ($draft !== null) {
@@ -95,7 +95,7 @@ trait StockDocumentControllerTrait
                 $document = (new StockBook($this->em()))->record($draft);
                 $this->rememberDocumentKey($key);
 
-                return $this->documentBooked('Lagerbeleg ' . $document->getId() . ' gebucht — ' . StockKind::label($kind));
+                return $this->documentBooked('Lagerbeleg ' . $document->getId() . ' gebucht: ' . StockKind::label($kind));
             } catch (InvalidStockDocumentException $e) {
                 $form->applyErrors($e);
             }
@@ -188,7 +188,7 @@ trait StockDocumentControllerTrait
             return $this->documentRefuse('Lagerbeleg nicht gefunden');
         }
         $id       = (int) $document->getId();
-        $reversed = static fn(): string => "Lagerbeleg {$id} ist schon storniert — nichts wurde gebucht.";
+        $reversed = static fn(): string => "Lagerbeleg {$id} ist schon storniert. Nichts wurde gebucht.";
         if ($this->documents()->reversalOf($id) !== null) {
             return $this->documentRefuse($reversed());
         }
@@ -198,12 +198,12 @@ trait StockDocumentControllerTrait
             $post   = $request->getPostParameters();
             $reason = is_string($post['reason'] ?? null) ? trim($post['reason']) : '';
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'stock-document', $id)) {
-                return $this->documentRefuse('Die Sitzung ist abgelaufen — Lagerbeleg neu öffnen und nochmals versuchen.');
+                return $this->documentRefuse('Die Sitzung ist abgelaufen. Lagerbeleg neu öffnen und nochmals versuchen.');
             }
             try {
                 $counter = (new StockBook($this->em()))->reverse($id, $reason, $this->documentActor());
 
-                return $this->documentBooked("Lagerbeleg {$id} storniert — Gegenbeleg " . $counter->getId() . ' gebucht');
+                return $this->documentBooked("Lagerbeleg {$id} storniert, Gegenbeleg " . $counter->getId() . ' gebucht');
             } catch (InvalidStockDocumentException $e) {
                 $error = $e->errors['note'] ?? implode(' ', array_merge($e->errors, $e->lineErrors));
             } catch (StockDocumentReversedException) {

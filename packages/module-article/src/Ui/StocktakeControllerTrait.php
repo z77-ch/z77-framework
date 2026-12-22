@@ -55,9 +55,9 @@ trait StocktakeControllerTrait
 {
     private const STOCKTAKE_NS = 'Z77\\Module\\Article';
 
-    private const STOCKTAKE_CONFLICT_MESSAGE = 'Die Inventur wurde inzwischen geändert — nichts gespeichert. Bitte das Fenster neu öffnen und nochmals erfassen.';
+    private const STOCKTAKE_CONFLICT_MESSAGE = 'Die Inventur wurde inzwischen geändert. Nichts gespeichert. Bitte das Fenster neu öffnen und nochmals erfassen.';
 
-    private const STOCKTAKE_LOCK_MESSAGE = 'Jemand anderes hat gleichzeitig an dieser Inventur gearbeitet — nichts gespeichert. Bitte nochmals versuchen.';
+    private const STOCKTAKE_LOCK_MESSAGE = 'Jemand anderes hat gleichzeitig an dieser Inventur gearbeitet. Nichts gespeichert. Bitte nochmals versuchen.';
 
     /** URL root of THIS mount. */
     protected function stocktakeListBase(): string

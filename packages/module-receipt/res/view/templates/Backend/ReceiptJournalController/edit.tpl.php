@@ -67,7 +67,7 @@ $fieldError = static fn(string $name): string => isset($errors[$name])
 $invalid    = static fn(string $name): string => isset($errors[$name]) ? 'true' : 'false';
 $missing    = $receipt->missing();
 $lacks      = static fn(string $label): bool => in_array($label, $missing, true);
-$fehlt      = static fn(string $label): string => in_array($label, $missing, true) ? ' <span class="be-form__missing">— fehlt</span>' : '';
+$fehlt      = static fn(string $label): string => in_array($label, $missing, true) ? ' <span class="be-form__missing">(fehlt)</span>' : '';
 $disabled   = $editable ? '' : ' disabled';
 $template   = $receipt->getTemplateCode();
 $method     = $receipt->getPaymentMethodCode();
@@ -83,11 +83,11 @@ $bankLocked = $bankLink !== null && $editable ? ' readonly' : '';
 
 $extra = '';
 if ($editable) {
-    $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/split?id=' . $id) . '" data-window-link title="Einen Teil des Betrags als eigenen Beleg abteilen — für einen zweiten MWST-Satz">Aufteilen …</a>';
+    $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/split?id=' . $id) . '" data-window-link title="Einen Teil des Betrags als eigenen Beleg abteilen, für einen zweiten MWST-Satz">Aufteilen …</a>';
     $extra .= '<a class="be-btn be-btn--danger" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link title="Den Beleg aus dem Journal löschen">Löschen …</a>';
 }
 if ($bankLink !== null && $editable) {
-    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/release-movement?id=' . $id) . '" formnovalidate data-help-key="bank" title="Die Bankbewegung gehört nicht zu diesem Beleg — die Bewegung ist danach wieder frei">Zuordnung lösen</button>';
+    $extra .= '<button type="submit" class="be-btn be-btn--ghost" formaction="' . e($actionBase . '/release-movement?id=' . $id) . '" formnovalidate data-help-key="bank" title="Die Bankbewegung gehört nicht zu diesem Beleg. Die Bewegung ist danach wieder frei">Zuordnung lösen</button>';
 } elseif ($bankLink === null && !empty($bankSearch)) {
     $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-bank?id=' . $id) . '" data-window-link data-help-key="bank" title="Auf dem Kontoauszug die Zahlung zu diesem Beleg suchen">Zahlung suchen …</a>';
 }
@@ -179,7 +179,7 @@ $winAttr = $window
                     <div class="be-form__field" data-z77-field-wrapper>
                         <label for="receipt-payment-method">Bezahlt mit</label>
                         <select id="receipt-payment-method" data-fill-url="<?= e($actionBase . '/payment-fill') ?>" data-help-key="payment_method"<?= $bankLink !== null ? ' disabled' : $disabled ?>>
-                            <option value=""<?= $method === null ? ' selected' : '' ?>>— nicht gewählt —</option>
+                            <option value=""<?= $method === null ? ' selected' : '' ?>>– nicht gewählt –</option>
                             <?php foreach ($methods as $m): if (!$m->isActive() && $m->getCode() !== $method) { continue; } ?>
                             <option value="<?= e($m->getCode()) ?>"<?= $m->getCode() === $method ? ' selected' : '' ?>><?= e($m->getLabel()) ?><?= $m->isActive() ? '' : ' (inaktiv)' ?></option>
                             <?php endforeach; ?>
@@ -201,7 +201,7 @@ $winAttr = $window
                     <div class="be-form__field be-form__field--full" data-z77-field-wrapper>
                         <label for="receipt-tax-code">MWST-Code<?= raw($fehlt('MWST')) ?></label>
                         <select id="receipt-tax-code" name="tax_code" data-fill-key="tax_code"<?= $editable ? ' data-fill-url="' . e($actionBase . '/tax-fill') . '" data-fill-with="debit debit_kept"' : '' ?> aria-invalid="<?= $invalid('tax_code') ?>"<?= $lacks('MWST') ? ' data-missing' : '' ?><?= $disabled ?>>
-                            <option value=""<?= $values['tax_code'] === '' ? ' selected' : '' ?>>— wählen —</option>
+                            <option value=""<?= $values['tax_code'] === '' ? ' selected' : '' ?>>– wählen –</option>
                             <?= $this->partial('Backend/partials/taxOptions', ['groups' => $taxGroups, 'selected' => $values['tax_code']], 'Z77\\Module\\Receipt') ?>
                         </select>
                         <?php if ($rcTax !== null): ?><small class="be-form__resolved" data-reverse-charge-tax>Basis <?= e(AmountFormat::of($rcTax['base'])) ?> · Bezugsteuer <?= e(TaxRate::formatPercent($rcTax['rate'])) ?> % = <?= e(AmountFormat::of($rcTax['tax'])) ?></small><?php endif; ?>

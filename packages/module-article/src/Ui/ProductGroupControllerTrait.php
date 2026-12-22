@@ -61,7 +61,7 @@ trait ProductGroupControllerTrait
 {
     private const GROUP_NS = 'Z77\\Module\\Article';
 
-    private const GROUP_CONFLICT_MESSAGE = 'Die Warengruppe wurde inzwischen geändert oder gelöscht — bitte neu laden und erneut erfassen.';
+    private const GROUP_CONFLICT_MESSAGE = 'Die Warengruppe wurde inzwischen geändert oder gelöscht. Bitte neu laden und erneut erfassen.';
 
     /** URL root of THIS mount. */
     protected function groupListBase(): string
@@ -327,7 +327,7 @@ trait ProductGroupControllerTrait
         }
         $what = $parts === [] ? 'inzwischen etwas' : implode(' und ', $parts);
 
-        return 'Die Warengruppe enthält ' . $what . ' und kann nicht gelöscht werden — zuerst verschieben oder die Gruppe mit dem Schalter «Aktiv» deaktivieren.';
+        return 'Die Warengruppe enthält ' . $what . ' und kann nicht gelöscht werden. Zuerst verschieben oder die Gruppe mit dem Schalter «Aktiv» deaktivieren.';
     }
 
     // ── answers ──────────────────────────────────────────────────────────

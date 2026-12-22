@@ -133,7 +133,7 @@ trait CreditorProfileControllerTrait
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'creditorProfile', $id)) {
-                return $this->creditorRefuse('Der Kreditor wurde inzwischen geändert — bitte neu laden.', $listUrl);
+                return $this->creditorRefuse('Der Kreditor wurde inzwischen geändert. Bitte neu laden.', $listUrl);
             }
             $rows = CreditorProfileService::ibanRows(is_array($post['ibans'] ?? null) ? $post['ibans'] : []);
             try {
@@ -202,12 +202,12 @@ trait CreditorProfileControllerTrait
             return $this->creditorRefuse('Kreditor nicht gefunden', $listUrl);
         }
         if (!DI::getCsrfService()->validateEntityToken(trim((string) ($request->getPostParameters()['entity_csrf'] ?? '')), 'creditorProfile', $id)) {
-            return $this->creditorRefuse('Der Kreditor wurde inzwischen geändert — bitte neu laden.', $listUrl);
+            return $this->creditorRefuse('Der Kreditor wurde inzwischen geändert. Bitte neu laden.', $listUrl);
         }
         $removed = (new CreditorLearningService($this->em()))->forget($profile);
 
         return $this->creditorSaved($removed > 0
-            ? 'Gelerntes für «' . $profile->getContact()->displayName() . '» vergessen — die nächsten Rechnungen bringen es ihm wieder bei.'
+            ? 'Gelerntes für «' . $profile->getContact()->displayName() . '» vergessen. Die nächsten Rechnungen bringen es ihm wieder bei.'
             : '«' . $profile->getContact()->displayName() . '» hatte noch nichts gelernt.', $listUrl);
     }
 

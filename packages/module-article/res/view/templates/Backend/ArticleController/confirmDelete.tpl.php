@@ -16,7 +16,7 @@
  */
 $actionBase = $actionBase ?? \Z77\Module\Article\Ui\ArticleLayout::BASE;
 $window     = !empty($window);
-$name       = trim(($variant?->getNumber() ?? '') . ' — ' . $product->getName(), ' —');
+$name       = trim(($variant?->getNumber() ?? '') . ' ' . $product->getName());
 $winAttr    = $window
     ? ' data-window="article-delete" data-window-entity="article:' . (int) $product->getId() . '" data-window-title="' . e('Artikel löschen · ' . $name) . '"'
     : '';

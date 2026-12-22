@@ -135,7 +135,7 @@ final class ReceiptFields
         $value = trim($value);
         if ($currency === null) {
             if ($value !== '') {
-                $errors[$field] = 'Betrag in Fremdwährung ohne Währung — eine Währung wählen oder das Feld leeren.';
+                $errors[$field] = 'Betrag in Fremdwährung ohne Währung. Eine Währung wählen oder das Feld leeren.';
             }
 
             return null;
@@ -345,7 +345,7 @@ final class ReceiptFields
         if ($account === null) {
             $errors[$field] = 'Konto ' . $m[1] . ' gibt es nicht.';
         } elseif (!$account->isPostable()) {
-            $errors[$field] = '«' . $account->label() . '» ist eine Gruppe — nicht bebuchbar.';
+            $errors[$field] = '«' . $account->label() . '» ist eine Gruppe, nicht bebuchbar.';
         } elseif (!$account->isActive()) {
             $errors[$field] = '«' . $account->label() . '» ist inaktiv.';
         } elseif (($refusal = $this->vatAccountRefusal($account->getNumber(), $date)) !== null) {
@@ -417,7 +417,7 @@ final class ReceiptFields
             return null;
         }
 
-        return 'Konto ' . $number . ' ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
+        return 'Konto ' . $number . ' ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
     }
 
     /**
@@ -468,7 +468,7 @@ final class ReceiptFields
             return ['code' => null, 'withoutVat' => true, 'taxOnly' => false, 'reverseCharge' => false];
         }
         if (!$liableToVat) {
-            $errors[$field] = 'Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.';
+            $errors[$field] = 'Die Firma ist nicht MWST-pflichtig: «ohne MWST» wählen.';
 
             return null;
         }
@@ -571,12 +571,12 @@ final class ReceiptFields
         if ($category === null || ($category === TaxCategory::ReverseCharge && !$reverseCharge)) {
             $errors[$field] = $category === null
                 ? 'MWST-Code ' . $code->getCode() . ' hat eine unbekannte Kategorie.'
-                : 'Bezugsteuer (' . $code->getCode() . ') geht auf beide Seiten — als Sammelbuchung im Journal erfassen, nicht als Beleg.';
+                : 'Bezugsteuer (' . $code->getCode() . ') geht auf beide Seiten. Als Sammelbuchung im Journal erfassen, nicht als Beleg.';
 
             return null;
         }
         if ($category->isManualOnly()) {
-            $errors[$field] = 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.';
+            $errors[$field] = 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.';
 
             return null;
         }

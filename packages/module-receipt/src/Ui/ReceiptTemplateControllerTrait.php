@@ -133,7 +133,7 @@ trait ReceiptTemplateControllerTrait
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!$isNew && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'receiptTemplate', (int) $template->getId())) {
-                return $this->masterDataRefuse('Die Belegvorlage wurde inzwischen geändert — bitte neu laden.', $listUrl);
+                return $this->masterDataRefuse('Die Belegvorlage wurde inzwischen geändert. Bitte neu laden.', $listUrl);
             }
             $active = $template->isActive();
             $values = BodyCleaner::cleanFor(ReceiptTemplate::class, $post);
@@ -154,7 +154,7 @@ trait ReceiptTemplateControllerTrait
 
                 return $this->masterDataSaved('Belegvorlage «' . $template->getLabel() . '» ' . ($isNew ? 'angelegt' : 'gespeichert'), $listUrl);
             } catch (MasterDataCodeChangedException) {
-                return $this->masterDataRefuse('Der Code ist nach dem Anlegen fix — für eine andere Bedeutung eine neue Vorlage anlegen.', $listUrl);
+                return $this->masterDataRefuse('Der Code ist nach dem Anlegen fix. Für eine andere Bedeutung eine neue Vorlage anlegen.', $listUrl);
             } catch (InvalidMasterDataException $e) {
                 $validator = $e->validator;
             }
