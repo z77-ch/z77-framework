@@ -884,7 +884,7 @@ $spTrait = (string) file_get_contents($ref->getFileName());
 $spHelp  = $renderer->partial('Backend/OutboxController/list.help', []);
 check('I24 without a choice all nine columns and the plain «Spalten» (the head\'s count equals the rows\' per mail); the trait builds the list through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
     !$h->context['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $spNone) === 9
-    && preg_match_all('/class="be-list__cell[ "]/', $spNone) === 9 * count($h->context['mails']) && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1
+    && preg_match_all('/class="be-list__cell[ "]/', $spNone) === 9 * count($h->context['mails']) && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $spNone) === 1
     && str_contains($spTrait, '$definition = ColumnChoice::apply(OutboxListing::definition());')
     && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, '<strong>Empfänger</strong> und <strong>Betreff</strong> bleiben immer'));
 

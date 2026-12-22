@@ -3973,7 +3973,7 @@ check('Y7c a hidden set (Betreff, Geändert; the fixed «Titel» ignored): head 
 $nlTpl   = $root . '/packages/module-newsletter/res/view/templates/Backend/NewsletterController/';
 $nlTrait = (string) file_get_contents($root . '/packages/module-newsletter/src/Ui/NewsletterControllerTrait.php');
 check('Y7d without a choice all eight columns and the plain «Spalten» (Y6\'s render); the trait builds all three definitions through `ColumnChoice::apply()`; `_live` and `_delivery` render no «Spalten»; the help names it and the window\'s exception',
-    preg_match_all('/class="be-list__col[ "]/', $listHtml) === 8 && preg_match('/>Spalten <span aria-hidden="true">/', $listHtml) === 1
+    preg_match_all('/class="be-list__col[ "]/', $listHtml) === 8 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $listHtml) === 1
     && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::definition());') && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::liveDefinition($placeholders, $ref[\'key\']));')
     && str_contains($nlTrait, '$definition = ColumnChoice::apply(NewsletterListing::sentDefinition());')
     && !str_contains((string) file_get_contents($nlTpl . '_live.tpl.php'), 'partials/listColumns') && !str_contains((string) file_get_contents($nlTpl . '_delivery.tpl.php'), 'partials/listColumns')

@@ -912,7 +912,7 @@ check('W2a the table states its filter (LIST-INACTIVE-STRIKE-001) and the empty 
 $wTrait = (string) file_get_contents($root . '/packages/module-article/src/Ui/ArticleControllerTrait.php');
 $wHelp  = (string) file_get_contents($root . '/packages/module-article/res/view/templates/Backend/ArticleController/list.help.tpl.php');
 check('W3 without a choice the ten default columns and «Spalten (8 von 11)» — the three stock columns off by default (P7b stage 2) tell that there is more; the trait builds the list AND the row answer through `ColumnChoice::apply()`; the help names «Spalten» and what stays fixed',
-    preg_match_all('/class="be-list__col[ "]/', $wNone) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wNone) === 10 && str_contains($wNone, '>Spalten (8 von 11) <span aria-hidden="true">') && str_contains($wNone, 'Pfad-W2')
+    preg_match_all('/class="be-list__col[ "]/', $wNone) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wNone) === 10 && str_contains($wNone, '>Spalten (8 von 11) <span class="be-caret" aria-hidden="true">') && str_contains($wNone, 'Pfad-W2')
     && str_contains($wTrait, '$definition = ColumnChoice::apply(ArticleListing::definition($tree->ids()));') && str_contains($wTrait, "'definition' => ColumnChoice::apply(ArticleListing::definition()),")
     && str_contains($wHelp, '<strong>Spalten</strong>') && str_contains($wHelp, '<strong>Nr.</strong> und <strong>Bezeichnung</strong> bleiben immer, ebenso Schalter und Stift am Zeilenanfang'));
 

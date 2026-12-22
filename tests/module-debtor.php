@@ -4631,7 +4631,7 @@ check('U13b the search and the sort of a hidden column end: `f_customer=1000` no
 [$u13NoneCtx, $u13None] = $u13Render([], null);
 [$u13AllCtx, $u13Every] = $u13Render([], []);
 check('U13c the chooser in the header (`partials/listColumns`, before the totals): without a choice «Spalten», the drop stages as before, the muted line, no «Standard wiederherstellen»; with the hidden set in «Bezahlt» «Spalten (7 von 10)» («offen» not offered there — its stored state is kept, Q4), the hidden boxes unticked, «Standard wiederherstellen»; a choice hiding nothing (`[]`) shows all twelve columns WITHOUT `--drop-wide`; «Re-Nr.» and «Name» are ticked and disabled; the form posts to the shared endpoint with the CSRF token and returns to the list in its state',
-    str_contains($u13None, 'popovertarget="debtor-find-columns"') && preg_match('/>Spalten <span aria-hidden="true">/', $u13None) === 1 && str_contains($u13None, 'be-list__columns-note') && !str_contains($u13None, 'name="reset"')
+    str_contains($u13None, 'popovertarget="debtor-find-columns"') && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $u13None) === 1 && str_contains($u13None, 'be-list__columns-note') && !str_contains($u13None, 'name="reset"')
     && str_contains($u13None, 'class="be-list__table be-list__table--drop be-list__table--drop-wide"') && substr_count($u13None, ' checked disabled>') === 2
     && strpos($u13None, 'be-list__columns') < strpos($u13None, 'data-field="open-total"')
     && str_contains($u13None, '<form method="post" action="/backend/system/system/save-list-columns">') && str_contains($u13None, 'name="csrf_token" value="tok-session"')
@@ -4641,7 +4641,7 @@ check('U13c the chooser in the header (`partials/listColumns`, before the totals
     && str_contains($u13Html, 'name="reset" value="1">Standard wiederherstellen</button>') && !str_contains($u13Html, 'be-list__columns-note')
     && str_contains($u13Html, 'name="return" value="/backend/finance/debtor/list?view=paid"')
     && $u13AllCtx['definition']->isChosen() && preg_match_all('/class="be-list__col[ "]/', $u13Every) === 12 && !str_contains($u13Every, '--drop-wide')
-    && preg_match('/>Spalten <span aria-hidden="true">/', $u13Every) === 1 && str_contains($u13Every, 'name="reset"'));
+    && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $u13Every) === 1 && str_contains($u13Every, 'name="reset"'));
 
 // list-columns-bauplan stage C2 (owner 2026-12-08): the documents and the Faktura-Journal offer «Spalten» too.
 echo "U14. Rechnungen and Faktura-Journal: the column chooser «Spalten» (C2)\n";
@@ -4700,7 +4700,7 @@ check('U14a «Rechnungen», tab «Verbucht», with a hidden set (Datum, Zahlbetr
 [, $u14None] = $u14Render('invoice', ['view' => 'final'], []);
 check('U14b ONE choice for every tab (Q4): «In Fakturierung» hides the same «Datum» (selection · state · Nr. · Name · Fällig · Betrag = six heads), offers only its own three choosable columns (`offered[]`) — the hidden «Zahlbetrag» / «Zahlziel» of «Verbucht» stay stored by the endpoint (`merge()`); without a choice «Verbucht» shows all nine columns and the plain «Spalten»',
     $u14IHeads === 6 && !$u14ICtx['definition']->shows('f_date') && substr_count($u14IHtml, 'name="offered[]"') === 3 && str_contains($u14IHtml, '>Spalten (4 von 5) <span')
-    && preg_match_all('/class="be-list__col[ "]/', $u14None) === 9 && preg_match('/>Spalten <span aria-hidden="true">/', $u14None) === 1 && !str_contains($u14None, 'name="reset"'));
+    && preg_match_all('/class="be-list__col[ "]/', $u14None) === 9 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $u14None) === 1 && !str_contains($u14None, 'name="reset"'));
 $u14Journal = [\Z77\Module\Debtor\Ui\InvoiceJournalListing::ID => ['subject', 'stamp', 'issued'], \Z77\Module\Debtor\Ui\InvoiceJournalListing::POSTED_ID => ['f_count', 'f_numbers']];
 [$u14JCtx, $u14JHtml, $u14JHeads, $u14JCells, $u14JRows] = $u14Render('journal', [], $u14Journal);
 [$u14PCtx, $u14PHtml, $u14PHeads, $u14PCells, $u14PRows] = $u14Render('journal', ['view' => 'posted'], $u14Journal);
@@ -5739,7 +5739,7 @@ $mvTpl   = (string) file_get_contents($package . '/res/view/templates/Backend/In
 $mvTrait = (string) file_get_contents($package . '/src/Ui/InvoiceControllerTrait.php');
 check('MV8 the editor without VAT: no tax code asked, the price NOT converted between the modes (10.00 stays), no VatRates needed; the MWST column and the rate schedule only with VAT; the trait asks chargesVat() for every form',
     $mvDraft !== null && $mvDraft->lines[0]->taxCode === '' && $mvDraft->lines[0]->unitPrice->toDecimal() === '10.00'
-    && str_contains($mvTpl, '<?php if ($form->withVat): ?><span class="be-list__col">MWST</span><?php endif; ?>') && str_contains($mvTpl, "4.5rem' . (\$form->withVat ? ' 7rem' : '') . ' 6rem 7rem 1.8rem'")
+    && str_contains($mvTpl, '<?php if ($form->withVat): ?><span class="be-list__col">MWST</span><?php endif; ?>') && str_contains($mvTpl, "6.5rem 6rem' . (\$form->withVat ? ' 7rem' : '') . ' 6rem 7rem 1.8rem'")
     && substr_count($mvTrait, '->chargesVat(') === 3);
 $mvSummary = (string) file_get_contents($package . '/res/view/templates/pdf/documentSummary.tpl.php');
 $mvInvTpl  = (string) file_get_contents($package . '/res/view/templates/pdf/invoice.tpl.php');

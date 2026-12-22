@@ -1010,7 +1010,7 @@ check('W2 «Fakturiert» with a hidden set (Leistung, Betreff, Zahlung; a fixed 
 [, , $wNone, $wNoneHeads, $wNoneCells] = $wList('confirmed', [], null);
 check('W3 ONE choice for every tab (Q4): «Termin» hides the same Leistung and Betreff (eight heads and cells: selection · state · Nr. · Datum · Kunde · Status · Re-Nr. · Betrag) and offers its own six choosable columns; without a choice all ten, the plain «Spalten» and the muted line on the drop stages',
     $wTHeads === 8 && $wTCells === 8 && substr_count($wTHtml, 'name="offered[]"') === 6 && str_contains($wTHtml, '>Spalten (6 von 8) <span')
-    && $wNoneHeads === 10 && $wNoneCells === 10 && preg_match('/>Spalten <span aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'be-list__columns-note') && !str_contains($wNone, 'name="reset"'));
+    && $wNoneHeads === 10 && $wNoneCells === 10 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $wNone) === 1 && str_contains($wNone, 'be-list__columns-note') && !str_contains($wNone, 'name="reset"'));
 $wsDef  = $wApply($wStatusDef, ['code', 'set_by']);
 $wsHtml = $wRenderer->partial('Backend/OrderStatusController/listAction', ['rows' => [$byCode['scheduled'], $byCode['invoiced']], 'definition' => $wsDef, 'state' => $wsDef->read([]), 'actionBase' => '/backend/order/order-status']);
 $wsRow  = $wRenderer->partial('Backend/OrderStatusController/_row', ['row' => $byCode['scheduled'], 'definition' => $wsDef, 'actionBase' => '/backend/order/order-status']);
@@ -2577,6 +2577,10 @@ check('M81 a run stops when its time is up and the next one goes on with the res
 echo "M83–M86. The group head: stored, invoiced, its sum at render, the rules on the server (owner 2026-12-22)\n";
 $hSvc   = new \Z77\Module\Order\Services\OrderService($em, 'harness', $spy);   // the entity manager of this part of the run
 $hRange = static fn(): int => (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
+// 117.00 net with VAT is not on the 0.05 step: the preview adds a rounding line, which needs the mandator's
+// rounding account — at create() already, whose totals come from that preview (M7 / M33 avoid a rounding
+// difference; here the sums are the point, so the account is set instead).
+(new \Z77\Module\Mandator\Services\MandatorService($em))->update((new \Z77\Module\Mandator\Services\CurrentMandator($em))->find(), ['account_rounding' => '3809']);
 $hGroup = $hSvc->create(new $D($contactId, '2026-12-22', 'Gruppen', lines: [
     $L::group('Montage', code: 'G-1')->beneath($L::article($variantId, '2', unitPrice: '30.00'), $L::text('inkl. Material'), $L::article($variantId, '1', unitPrice: '30.00', discount: '10')),
     $L::group('Hinweise'),

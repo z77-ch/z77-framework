@@ -2299,7 +2299,7 @@ $host->listAction();
 $spMNone = $render('Backend/BankMovementController/listAction', $host->context);
 check('SP4 without a choice «Bewegungen» shows every column and the plain «Spalten»',
     $spCount($spMNone)[0] === count(\Z77\Module\Financial\Ui\BankMovementListing::definition('CHF', true)->columns())
-    && preg_match('/>Spalten <span aria-hidden="true">/', $spMNone) === 1 && !str_contains($spMNone, 'name="reset"'));
+    && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $spMNone) === 1 && !str_contains($spMNone, 'name="reset"'));
 
 // ── PK. the VAT accounts not offered, not taken — «Geschäftlich buchen …» and the one-line entry (VAT return stage S4, package W1-F) ──
 // ADR-042 addendum 2 of 2026-11-25, point 7; ADR-061 addendum 2026-11-25; boards S4-4 (parts 1, 3) and S4-3 (part 4).

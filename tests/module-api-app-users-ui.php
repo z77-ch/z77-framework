@@ -441,7 +441,7 @@ $spDeclared = $definition->declared();
 check('G6b «Spalten»: «Verknüpfte Person» and «App-E-Mail» fixed; the state icon and ⋮ slots; Funktionen, Geräte, Zuletzt angemeldet (`login`), Status choosable — one choice for both tabs; without a choice all eight columns and the plain «Spalten» at the header\'s left',
     array_values(array_map(fn($c) => $c->id, array_filter($spDeclared, fn($c) => $c->isChoosable()))) === ['functions', 'devices', 'login', 'status']
     && array_values(array_map(fn($c) => $c->label, array_filter($spDeclared, fn($c) => $c->fixed))) === ['Verknüpfte Person', 'App-E-Mail'] && $spDeclared[0]->isSlot() && $spDeclared[1]->isSlot()
-    && preg_match_all('/class="be-list__col[ "]/', $list) === 8 && preg_match_all('/class="be-list__cell[ "]/', $list) === 8 && preg_match('/>Spalten <span aria-hidden="true">/', $list) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $list) === 8 && preg_match_all('/class="be-list__cell[ "]/', $list) === 8 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $list) === 1
     && str_contains($list, 'name="list" value="api-app-user-find"') && str_contains($list, 'name="csrf_token" value="tok-app"'));
 $spDef   = $definition->withHidden(['functions', 'login', 'f_person']);
 $spState = $spDef->read(['view' => 'all', 'f_email' => 'x.ch', 'sort' => 'login']);

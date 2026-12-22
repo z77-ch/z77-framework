@@ -4106,7 +4106,7 @@ check('SP2 «Journal» (Auswertungen) without Konto and MWST: the entry row, eve
 $GLOBALS['spLists'] = [];
 [, $spNone] = $page('journal', ['year' => '2030-31', 'from' => '2030-09-01', 'to' => '2030-09-30']);
 check('SP3 without a choice the journal shows all seven columns and the plain «Spalten»',
-    $spCount($spNone)[0] === 7 && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
+    $spCount($spNone)[0] === 7 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
 $_GET = [];
 
 // Owner decision 2026-12-09 («Weg 2»): an account a module needs firmly cannot be switched off.

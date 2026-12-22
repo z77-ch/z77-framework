@@ -1645,7 +1645,7 @@ $c4Trait = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-con
 $c4Row   = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/_row.tpl.php'));
 $c4Help  = (string) file_get_contents(__DIR__ . '/../packages/module-contact/res/view/templates/Backend/ContactController/list.help.tpl.php');
 check('C4-3 without a choice all six columns (the default set — «Gruppen» off by default) and «Spalten (4 von 5)»; the trait builds the list AND the row answer (contactRowHtml()) through `ColumnChoice::apply()` with the contributed columns, the row builds no definition of its own; the help names «Spalten» and what stays fixed',
-    preg_match_all('/class="be-list__col[ "]/', $c4None) === 6 && preg_match_all('/class="be-list__cell[ "]/', $c4None) === 6 && preg_match('/>Spalten \(4 von 5\) <span aria-hidden="true">/', $c4None) === 1
+    preg_match_all('/class="be-list__col[ "]/', $c4None) === 6 && preg_match_all('/class="be-list__cell[ "]/', $c4None) === 6 && preg_match('/>Spalten \(4 von 5\) <span class="be-caret" aria-hidden="true">/', $c4None) === 1
     && str_contains($c4None, 'data-field="place"') && str_contains($c4None, '061 111 11 11') && !str_contains($c4None, 'data-field="groups"')
     && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition(array_keys($roles), $columns));') && str_contains($c4Trait, '$definition = ColumnChoice::apply(ContactListing::definition([], $columns));')
     && !str_contains($c4Row, 'ContactListing::definition(') && substr_count($c4Row, '$definition->shows(') === 4

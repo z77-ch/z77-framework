@@ -3975,7 +3975,7 @@ $host = $creditorHost();
 $host->listAction();
 $spNone = $render('Backend/CreditorProfileController/listAction', $host->context);
 check('SP3 without a choice «Kreditoren» shows all nine columns and the plain «Spalten»',
-    $spCount($spNone)[0] === 9 && preg_match('/>Spalten <span aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
+    $spCount($spNone)[0] === 9 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $spNone) === 1 && !str_contains($spNone, 'name="reset"'));
 
 $useJournal([]);
 $spUser($spLists);

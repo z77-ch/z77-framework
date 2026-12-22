@@ -919,8 +919,8 @@ check('Q14 the Sperrliste with Seit and Herkunft hidden: three cells per row (â‹
     preg_match_all('/class="be-list__col[ "]/', $spBlk) === 3 && preg_match_all('/class="be-list__cell[ "]/', $spBlk) === 3 * count($supRows)
     && !str_contains($spBlk, 'data-field="since"') && !str_contains($spBlk, 'data-field="origin"') && $spPState->sort === 'since'
     && str_contains($spBlk, '>Spalten (2 von 4) <span') && str_contains($spBlk, 'name="list" value="newsletter-suppressions"') && str_contains($spBlk, 'action="' . \Z77\Shared\Listing\ColumnChoice::ENDPOINT . '"')
-    && preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten \(6 von 7\) <span aria-hidden="true">/', $listHtml) === 1
-    && preg_match_all('/class="be-list__col[ "]/', $blkHtml) === 5 && preg_match('/>Spalten <span aria-hidden="true">/', $blkHtml) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $listHtml) === 7 && preg_match('/>Spalten \(6 von 7\) <span class="be-caret" aria-hidden="true">/', $listHtml) === 1
+    && preg_match_all('/class="be-list__col[ "]/', $blkHtml) === 5 && preg_match('/>Spalten <span class="be-caret" aria-hidden="true">/', $blkHtml) === 1
     && str_contains($spTrait, '$definition = ColumnChoice::apply(SubscriberListing::definition($lists));') && str_contains($spTrait, '$definition = ColumnChoice::apply(SuppressionListing::definition());')
     && str_contains($spHelp, '<strong>Spalten</strong>') && str_contains($spHelp, 'je Reiter eine eigene Wahl'));
 
