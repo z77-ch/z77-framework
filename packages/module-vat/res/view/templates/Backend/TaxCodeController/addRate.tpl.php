@@ -25,7 +25,7 @@ $fieldError = function (string $name) use ($validator): string {
 <form data-fetch-post="<?= e($actionBase) ?>/add-rate?code=<?= e(rawurlencode($code->getCode())) ?>">
     <input type="hidden" name="entity_csrf" value="<?= e($entityCsrf) ?>">
     <div class="be-modal__header">
-        <h2 class="be-modal__title">Neuer Satz für «<?= e($code->getCode()) ?>» — <?= e($code->getLabel()) ?></h2>
+        <h2 class="be-modal__title">Neuer Satz für «<?= e($code->getCode()) ?>» <?= e($code->getLabel()) ?></h2>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Satz anlegen'], 'Z77\\Shared') ?>
     <div class="be-modal__body">

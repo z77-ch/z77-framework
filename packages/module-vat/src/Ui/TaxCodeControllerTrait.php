@@ -122,7 +122,7 @@ trait TaxCodeControllerTrait
             $this->messageService->pushMessage('success', 'Neue MWST-Codes angelegt: ' . implode(', ', $upgrade['created']) . '.');
         }
         foreach ($upgrade['foreign'] as $foreign) {
-            $this->messageService->pushMessage('error', 'MWST-Code «' . $foreign . '» hat eine andere Kategorie als der Code, den die MWST-Abrechnung unter diesem Namen erwartet — die Kategorie prüfen.');
+            $this->messageService->pushMessage('error', 'MWST-Code «' . $foreign . '» hat eine andere Kategorie als der Code, den die MWST-Abrechnung unter diesem Namen erwartet. Die Kategorie prüfen.');
         }
 
         return $this->html([
@@ -187,7 +187,7 @@ trait TaxCodeControllerTrait
                     // refuses a changed one (the form field is read-only on edit).
                     $this->vatMasterData()->saveCode($code);
                 } catch (TaxCodeChangedException) {
-                    return $this->fetchError('Der Code ist nach dem Anlegen fix — für eine andere Steuerart einen neuen Code anlegen.');
+                    return $this->fetchError('Der Code ist nach dem Anlegen fix. Für eine andere Steuerart einen neuen Code anlegen.');
                 }
 
                 if (!$isNew) {
@@ -374,7 +374,7 @@ trait TaxCodeControllerTrait
         try {
             $this->vatMasterData()->removeRate($rate, $this->vatToday());
         } catch (RateInEffectException) {
-            return $this->fetchError('Der Satz ist bereits in Kraft und bleibt als Historie stehen — eine Korrektur ist ein neuer Satz.');
+            return $this->fetchError('Der Satz ist bereits in Kraft und bleibt als Historie stehen. Eine Korrektur ist ein neuer Satz.');
         }
 
         $this->messageService->pushFlash(
