@@ -2005,7 +2005,7 @@ check('R9 the close through the open-work registry: a transfer with one side mis
     && count($yearEnd['blocking']) === 1 && str_contains($yearEnd['blocking'][0], 'nur bis 31.07.2026 eingelesen. Bis 31.12.2026 einlesen') && $yearEnd['warning'] === []
     && $june === ['blocking' => [], 'warning' => []]
     && $viaVat->isBlocked() && str_contains($messages($viaVat->blocking()), '1 Buchung ohne Bewegung') && str_contains($messages($viaVat->warnings()), 'mit Vorsteuer ohne Beleg')
-    && $viaYear->isBlocked() && str_contains($messages($viaYear->blocking()), 'bis 31.12.2026 einlesen'),
+    && $viaYear->isBlocked() && str_contains($messages($viaYear->blocking()), 'Bis 31.12.2026 einlesen'),
     json_encode([$oneSided, $vatJuly, $yearEnd, $june, $messages($viaVat->blocking())], JSON_UNESCAPED_UNICODE));
 
 // ── a posting in another period than its movement (what a module that posts on its own date produces) ──

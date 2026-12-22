@@ -934,7 +934,8 @@ $wsNone = $wRenderer->partial('Backend/OrderStatusController/listAction', ['rows
 $wStatusTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderStatusControllerTrait.php');
 check('W4 the order statuses without Code and «Wird gesetzt durch»: five heads, five cells per row — the row the switch answers with alone (`_row`, FETCH-ROW-001) too, its origin the list region, the switch in the leading cell LEFT of the state icon (table rule 5b); the trait hands that row the chosen definition (`ColumnChoice::apply()`); «Spalten (3 von 5)» before the title — the switch is not counted; without a choice seven heads',
     preg_match_all('/class="be-list__col[ "]/', $wsHtml) === 5 && preg_match_all('/class="be-list__cell[ "]/', $wsHtml) === 10 && preg_match_all('/class="be-list__cell[ "]/', $wsRow) === 5
-    && !str_contains($wsHtml, 'be-list__cell be-list__cell--mono') && str_contains($wsRow, 'data-origin="region:order-status-list"')
+    && !str_contains($wsHtml, 'be-list__cell--mono">' . $byCode['scheduled']->getCode() . '</span>') && !str_contains($wsHtml, 'be-list__cell--mono">' . $byCode['invoiced']->getCode() . '</span>')
+    && substr_count($wsHtml, 'be-list__cell be-list__cell--mono" data-priority="2">') === 2 && str_contains($wsRow, 'data-origin="region:order-status-list"')
     && preg_match('/<div class="be-list__row[^"]*">\s*<span class="be-list__cell be-list__cell--switch">/', $wsRow) === 1 && strpos($wsRow, 'data-fetch-toggle=') < strpos($wsRow, 'be-list__state') && !str_contains($wsRow, 'be-list__cell--actions')
     && str_contains($wsHtml, '>Spalten (3 von 5) <span') && !str_contains($wsHtml, '>Aktiv</span></label>') && strpos($wsHtml, 'be-list__columns') < strpos($wsHtml, 'be-list__section-title')
     && preg_match_all('/class="be-list__col[ "]/', $wsNone) === 7

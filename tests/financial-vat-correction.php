@@ -919,7 +919,7 @@ check('U6 a correction entry the ledger refuses — nothing posted, financial\'s
         'a'     => $fa->error(\Z77\Module\Financial\Ui\ManualEntryForm::CORRECTS_FIELD) === 'Die MWST-Periode 4. Quartal 2027 ist nicht abgerechnet. Eine Korrekturbuchung korrigiert nur eine gebuchte Periode.'
             && $fa->generalErrors() === ['Die Buchung wurde nicht gebucht. Bitte die markierten Felder korrigieren.']
             && str_contains($ha, 'aria-invalid="true">') && str_contains($ha, '<option value="2027-10-01/2027-12-31/quarter" selected>4. Quartal 2027</option>')
-            && str_contains($ha, 'eine Korrekturbuchung korrigiert nur eine gebuchte Periode.</small>'),
+            && str_contains($ha, 'Eine Korrekturbuchung korrigiert nur eine gebuchte Periode.</small>'),
         'd'     => $fd->error('date') === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Eine Korrekturbuchung wird in der laufenden Periode datiert.',
         'c'     => $fc->generalErrors() === ['Eine Korrekturbuchung braucht mindestens eine Zeile mit MWST-Code.'],
         'none'  => (int) $db->fetchOne("SELECT COUNT(*) FROM journal_entry WHERE text IN ('U a', 'U d', 'U c')") === 0,

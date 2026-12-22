@@ -4614,7 +4614,7 @@ $sw   = $host->context;
 $swHtml = $render('edit', $sw);
 check('Y19 the window of a send: tab «Versand» first, read-only content (no editor, no Speichern), «Versand abbrechen …»; the status card «Wird versendet: x von n · noch etwa N Minuten» with a bar, live while it runs',
     $sw['tab'] === 3 && !$sw['editable'] && $sw['status']->state === 'sending' && $sw['status']->live
-    && str_contains($swHtml, 'wer die Mail bekam, steht unter <label for="nl-' . $lid . '-tab-3"')
+    && str_contains($swHtml, 'Wer die Mail bekam, steht unter <label for="nl-' . $lid . '-tab-3"')
     && str_contains($swHtml, 'Wird versendet: 0 von 3') && str_contains($swHtml, '<progress') && str_contains($swHtml, 'data-fetch-live="/backend/newsletter/newsletter/status?id=' . $lid . '&amp;stamp=')
     && !str_contains($swHtml, 'data-ce-editor') && !str_contains($swHtml, '>Speichern<') && str_contains($swHtml, 'confirm?op=abort&amp;id=' . $lid) && !str_contains($swHtml, 'send?id='),
     mb_substr(strip_tags($swHtml), 0, 300));
@@ -5678,7 +5678,7 @@ $adNone = [
     $scanner()->go('/abmelden/bestaetigen/' . $adTok('web'), ['List-Unsubscribe' => 'One-Click']),
 ];
 check('AD12 a POST that is no answer writes nothing: no field, another word, a list, the RFC 8058 body → 400 and the page; a POST on the page → 405; an unsubscribe token, a link token → 404; a test link → 409 with its notice; the advertising token unsubscribes nobody (404)',
-    array_column($adNone, 0) === [400, 400, 400, 400, 405, 404, 404, 409, 404] && str_contains($adNone[0][2], 'Werbung per E-Mail') && str_contains($adNone[7][2], 'hier wird nichts geändert')
+    array_column($adNone, 0) === [400, 400, 400, 400, 405, 404, 404, 409, 404] && str_contains($adNone[0][2], 'Werbung per E-Mail') && str_contains($adNone[7][2], 'Hier wird nichts geändert')
     && !str_contains($adNone[7][2], 'ad.example') && $adAll() === $adBefore && count($events()) === $adEvents, json_encode(array_column($adNone, 0)));
 $adOn      = $scanner()->go($adPost, ['answer' => 'yes']);
 $adOnRec   = $adRecord('web');

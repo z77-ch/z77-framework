@@ -1244,7 +1244,7 @@ check('I3 «Inventur eröffnen»: the count time OUTSIDE the region that follows
     strpos($iAddHtml, 'name="count_time"') < strpos($iAddHtml, 'data-fetch-region="stocktake-scope"') && str_contains($iAddHtml, 'data-fetch-region-follow') && str_contains($iAddHtml, 'value="2026-12-31T18:00"')
     && str_contains($iAddHtml, 'name="group"') && str_contains($iAddHtml, '<option value="0" selected>Alle Warengruppen</option>') && !str_contains($iAddHtml, 'Alle Lagerartikel') && str_contains($iAddHtml, '<strong>2 Aufträge in Termin</strong> halten Artikel dieser Inventur.')
     && str_contains($iAddHtml, 'data-window-open="/backend/order/order/edit?id=15"') && str_contains($iAddHtml, 'Muster &amp; Co') && str_contains($iAddHtml, '>Etwas anderes hält Ware.</span>') && str_contains($iAddHtml, '>Eröffnen</button>'));
-check('I4 while one is open (or «Lager in Betrieb nehmen» is not done) the window only says so — no form, no button', str_contains($iAddOpen, 'be-modal__alert--error">Inventur 4 ist noch offen — erst abschliessen oder verwerfen.</div>') && !str_contains($iAddOpen, '<form') && !str_contains($iAddOpen, '<button'));
+check('I4 while one is open (or «Lager in Betrieb nehmen» is not done) the window only says so — no form, no button', str_contains($iAddOpen, 'be-modal__alert--error">Inventur 4 ist noch offen. Erst abschliessen oder verwerfen.</div>') && !str_contains($iAddOpen, '<form') && !str_contains($iAddOpen, '<button'));
 $iEdit = static function ($take, $sheet, array $c = [], array $query = []) use ($tplRenderer, $iNs, $iCommon, $iList): string {
     $state  = $iList::sheet()->read($query);
     $paging = $state->paging($sheet->total());

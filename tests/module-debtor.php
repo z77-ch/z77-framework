@@ -3364,7 +3364,9 @@ $r14Bad  = (function () use ($db, $msgR1, $r14Rows, $service, $wireDi, $readInvo
     return $bad;
 })();
 check('R14 the detail: every transaction with its state badge, the matched invoice opened by the icon at the start of the row and named with its open amount, the remainder badge exactly where there is one, the assign / ignore forms on the ones not booked, no «Verbuchen» without a matched one',
-    $r14Bad === [] && count($r14Rows) === 7 && str_contains($detailHtml, 'Überzahlung ') && substr_count($detailHtml, 'data-bank-transaction=') === 7 && str_contains($detailHtml, 'data-state="booked"') && str_contains($detailHtml, 'data-state="unmatched"')
+    // the remainder badge is checked per row above (this message has none; R7's carries the overpayment);
+    // the line under the message that named «Überzahlung» is gone (hint sweep 2026-12-22, D7: detail.help)
+    $r14Bad === [] && count($r14Rows) === 7 && !str_contains($detailHtml, 'Überzahlung ') && substr_count($detailHtml, 'data-bank-transaction=') === 7 && str_contains($detailHtml, 'data-state="booked"') && str_contains($detailHtml, 'data-state="unmatched"')
     && str_contains($detailHtml, 'data-window-open="/backend/finance/invoice/edit?id=' . $invA->getId() . '"') && str_contains($detailHtml, 'name="number"') && str_contains($detailHtml, 'Ignorieren')
     && !str_contains($detailHtml, 'data-bank-unbooked=') && !str_contains($detailHtml, '/book?id='), json_encode([$r14Bad, array_keys($r14Rows)]));
 // The message is found by the NUMBER in the address; the list shows that same message however the number is written.
@@ -7958,10 +7960,10 @@ $host = $fjInvoiceHost();
 $host->editAction();
 $pcMask = $renderMain($host);
 $pcHelp = file_get_contents($package . '/res/view/templates/Backend/InvoiceController/payment.help.tpl.php');
-check('PC8 the screen: «Gebühren CHF» in the same control as Skonto and Verlust, between them; the hint says Gebühren do not reduce turnover; POST 105.00 + 3.10 → recorded, back to the mask, which lists «Gebühren 3.10» and «bezahlt»; the help has a field section «Gebühren» (not turnover / VAT, Skonto / Verlust only for reductions and losses)',
+check('PC8 the screen: «Gebühren CHF» in the same control as Skonto and Verlust, between them; no hint on the screen, the help says Gebühren do not reduce turnover (hint sweep 2026-12-22, D7); POST 105.00 + 3.10 → recorded, back to the mask, which lists «Gebühren 3.10» and «bezahlt»; the help has a field section «Gebühren» (not turnover / VAT, Skonto / Verlust only for reductions and losses)',
     str_contains($pcFormHtml, '<label for="payment-charges">Gebühren CHF</label>') && str_contains($pcFormHtml, 'name="charges" value="" inputmode="decimal" placeholder="0.00"')
     && $pcPos('id="payment-discount"') < $pcPos('id="payment-charges"') && $pcPos('id="payment-charges"') < $pcPos('id="payment-loss"')
-    && str_contains($pcFormHtml, 'pro Steuercode, Gebühren nicht.')
+    && !str_contains($pcFormHtml, 'Gebühren nicht') && str_contains($pcHelp, 'anteilig pro Steuercode; Gebühren tun das nicht.')
     && $pcPosted === '/backend/finance/invoice/edit?id=' . $pc8->getId() && str_contains($pcMask, 'Gebühren 3.10') && str_contains($pcMask, 'Zahlung 105.00') && str_contains($pcMask, '>bezahlt<')
     && str_contains($pcHelp, '<section data-help-field="charges">') && str_contains($pcHelp, 'weder Umsatz noch MWST') && str_contains($pcHelp, '<strong>Skonto</strong>') && str_contains($pcHelp, '<strong>Verlust</strong>'));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?', [(int) $pcWasLiable]);

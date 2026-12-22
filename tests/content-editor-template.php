@@ -259,19 +259,19 @@ $identity = [
     'free, no blocks yet (new)'     => ['vars' => ['content' => $richContent([]), 'blueprint' => null, 'isNew' => true], 'docs' => true,
                                         'sha' => '963f60b97d62dfd5560757affef6c51e64ff302d4ff78bc5b044939b7c7d15ae'],
     'blueprint, orphans'            => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp], 'docs' => true,
-                                        'sha' => '4efb7a937f75bb078c0cb230250295dcd4ff3d8a66b23848ba7be91868ce9ee5'],
+                                        'sha' => 'fc5f68e91e5552dad68812d832cd93d55ed15bc5c122564b4aaccd223efd18f8'],
     'slot mode'                     => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('main'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=main', 'slotTarget' => ''], 'docs' => true,
                                         'sha' => '211d9f3710f10f6d2331eca599618aeeb421d2131039eb15e151aca3c02ba5bf'],
     'slot mode, a slot without schema' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('gone'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=gone', 'slotTarget' => 'herbst'], 'docs' => false,
-                                        'sha' => 'f16f9b229d550ef52c2b83818cf608988287785577f76450c12f84a24d0b2ab6'],
+                                        'sha' => 'e26301ec4f3c2ff8023658117e00a33277cfd895e9d8b296c2f97f932101c4db'],
 ];
 foreach ($identity as $label => $case) {
     $docs = $case['docs'] ? new StubDocuments() : null;
     $html = renderEditor($case['vars'] + ['documents' => $docs] + $richBase);
     $sha  = hash('sha256', str_replace("\r\n", "\n", $html));
-    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-22: the slot-target title without «—» (TEXT-DASH-001); 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
+    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-22: the slot-target title and the orphan label «nicht in der Struktur, bleibt erhalten» without «—» (TEXT-DASH-001), diffed against d0b2b675, nothing else; 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
     if ($sha !== $case['sha']) {
         echo "       got {$sha} (" . strlen($html) . " bytes)\n";
     }
