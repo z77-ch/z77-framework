@@ -303,12 +303,16 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   entries names its own number «Nr.». Forms, help texts and PDFs write the word out
   («Kundennummer», «Rechnungsnummer»). A title starts with a capital letter («Fällig», «Bezahlt am»);
   a status value in a badge stays lower case («bezahlt»).
-- **Left or right — by what the column holds** (owner 2026-12-15, LIST-ALIGN-001). RIGHT: amounts,
-  counts, rates and running numbers (entry, invoice, order, customer). LEFT: everything else — text,
-  dates, status, and identifiers even when they are digits (account, article number, IBAN, UID, VAT
-  code). Title and cells always share the side. The sort arrow stands on the inner side: RIGHT of a
-  left-aligned title («Datum ↓»), LEFT of a right-aligned one («↓ Nr.») — the title keeps the edge of
-  its cells.
+- **Left or right — by what the column holds** (owner 2026-12-15, LIST-ALIGN-001; the running
+  numbers revised by the owner 2026-12-22). RIGHT: every figure one calculates with — amounts
+  («999.99»), quantities, counts, rates and percentages. LEFT: everything else — text, dates, status,
+  and every number that only NAMES something: the running numbers of entries, invoices, orders,
+  customers, creditors, receipts, stocktakes, newsletters («Nr.», «Re-Nr.», «Kd-Nr.», any «…-Nr.»),
+  the position of a line («Pos.»), the manual order («Reihenfolge»), and the identifiers of digits
+  (account, article number, IBAN, UID, VAT code). (Until 2026-12-22 the running numbers stood right;
+  the owner: only amounts right.) Title and cells always share the side. The sort arrow stands on the
+  inner side: RIGHT of a left-aligned title («Nr. ↓»), LEFT of a right-aligned one («↓ Betrag») — the
+  title keeps the edge of its cells.
 - A log or history is its **own navigation entry** (read-only list), not a toggle on another list
   («Änderungsprotokoll», not «gelöschte zeigen»).
 - A form's save is in the action cell, never at the end of the body.

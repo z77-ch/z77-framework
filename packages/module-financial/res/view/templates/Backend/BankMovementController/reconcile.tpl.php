@@ -162,7 +162,7 @@ $winAttr    = $window ? ' data-window="bank-reconcile" data-window-entity="bankA
                     <?php $href = $journalBase . '/detail?' . http_build_query(['ref' => $entry['ref']]); ?>
                     <div class="be-list__item" data-reconcile-entry="<?= e($entry['ref']) ?>"><div class="be-list__row">
                         <a class="be-list__cell be-list__state" href="<?= e($href) ?>" data-window-open="<?= e($href) ?>" aria-label="Buchung <?= e($entry['ref']) ?> öffnen" title="Buchung <?= e($entry['ref']) ?> öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-eye"/></svg></a>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($entry['ref']) ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($entry['ref']) ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_date')) ?>"><?= e((new \DateTimeImmutable($entry['date']))->format('d.m.Y')) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_text')) ?>" title="<?= e($entry['text']) ?>"><?= e($entry['text']) ?></label>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= e(AmountFormat::of(Money::fromDecimal($entry['amount'], $account->getCurrency()))) ?></label>

@@ -43,7 +43,7 @@ final class InvoiceJournalListing
     {
         return new ListDefinition(self::ID, [
             Column::slot('Status'),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, fixed: true),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), descendingFirst: true),
             Column::search('f_name', 'Kunde', 'minmax(9rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Betreff', 'minmax(8rem, 2fr)', priority: '3', id: 'subject'),

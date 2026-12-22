@@ -29,7 +29,7 @@ $replacedBy = $stocktake->getReplacedById();
                 <div class="be-list__item" data-entity="stocktake:<?= $id ?>">
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state be-list__state--<?= $open ? 'editable' : 'closed' ?>" href="<?= e($edit) ?>" data-window-open="<?= e($edit) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $open ? 'edit' : 'lock' ?>"/></svg></a>
-                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_number')) ?>"><?= $id ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= $id ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_time')) ?>"><?= e($stocktake->getCountTime()->format('d.m.Y H:i')) ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_scope')) ?>" title="<?= e($stocktake->scopeText()) ?>"><?= e($stocktake->scopeText()) ?></label>
                         <?php if ($definition->shows('counted')): ?>

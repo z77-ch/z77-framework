@@ -75,7 +75,7 @@ foreach ($preview->breakdownOf($field->field)?->children ?? [] as $originNode) {
                         <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($inputFor('f_date')) ?>"><?= e($line->date->format('d.m.Y')) ?></label>
                         <?php endif; ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>" data-priority="2"><?= e($line->entryRef()) ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>" data-priority="2"><?= e($line->entryRef()) ?></label>
                         <label class="be-list__cell" for="<?= e($inputFor('f_text')) ?>" title="<?= e($line->text . ($line->lineText !== null && $line->lineText !== '' ? ' · ' . $line->lineText : '')) ?>"><?= e($line->text) ?><?= $line->lineText !== null && $line->lineText !== '' ? ' <small class="be-list__cell--muted">· ' . e($line->lineText) . '</small>' : '' ?></label>
                         <?php if ($definition->shows('ledger_account')): ?>
                         <span class="be-list__cell be-list__cell--mono" data-priority="2" title="<?= e($line->accountName) ?>"><?= e($line->accountNumber) ?></span>

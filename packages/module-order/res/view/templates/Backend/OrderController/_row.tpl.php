@@ -48,7 +48,7 @@ $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'ba
                         <span class="be-list__cell"><input type="checkbox" name="order[]" form="order-book" value="<?= e($id . ':' . $order->getVersion()) ?>" aria-label="Auftrag <?= e($order->documentNumber()) ?> auswählen"></span>
                         <?php endif; ?>
                         <a class="be-list__cell be-list__state be-list__state--<?= $editable ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($stateText) ?>" title="<?= e($stateText) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $editable ? 'edit' : 'lock' ?>"/></svg></a>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($order->documentNumber()) ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= e($order->documentNumber()) ?></label>
                         <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>" data-priority="3"><?= e($order->getOrderDate()->format('d.m.Y')) ?></label>
                         <?php endif; ?>
@@ -64,7 +64,7 @@ $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'ba
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_status')) ?>" data-priority="2"><?= e($status?->getLabel() ?? $order->getStatusCode()) ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_invoice')): ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_invoice')) ?>" data-priority="2"><?= $order->getInvoice()?->getNumber() !== null ? e((string) $order->getInvoice()->getNumber()) : '' ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_invoice')) ?>" data-priority="2"><?= $order->getInvoice()?->getNumber() !== null ? e((string) $order->getInvoice()->getNumber()) : '' ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_amount')): ?>
                         <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $order->getTotalGross() !== null ? e(AmountFormat::of($order->getTotalGross())) : '<span class="be-list__cell--muted" title="Vor dem Fakturieren zu beheben — im Auftrag sichtbar">–</span>' ?></label>

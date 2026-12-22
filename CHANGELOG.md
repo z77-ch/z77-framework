@@ -152,6 +152,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **Backend lists — a number that only names something stands left (LIST-ALIGN-001, owner 2026-12-22).** «Nr.», «Re-Nr.», «Kd-Nr.», «Pos.» and «Reihenfolge» move from the right edge to the left in every list (orders, invoices, open items, dunning, journals, change log, stocktakes, payments, customers, order statuses, receipt templates, payment methods, the customer picker, the positions of an order and an invoice); amounts, quantities, counts and rates stay right. No migration; a project template that shows such a number with `be-list__cell--num` should use `be-list__cell--mono`.
 - **module-backend — Service › Protokolle › Formular-Protokoll: the lines are searched, sorted and paged.** The list stopped at the newest
   300; now every line read can be reached, by time, form, country, address, outcome, identity or origin, with «Spalten» and 50 per page.
   «Formular» is a filter in the toolbar. The counts above and «Land sperren» stay; they count every line read of the chosen form. The page

@@ -45,7 +45,7 @@ $region     = $definition->region();
                         <span class="be-list__cell"><span class="be-list__cell--mono"><?= e($row->getCreditAccount()) ?></span> <span class="be-list__cell--muted"><?= e($choices->accountName($row->getCreditAccount())) ?></span></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('position')): ?>
-                        <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $row->getPosition() ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('usage')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= (int) $usage ?></span>

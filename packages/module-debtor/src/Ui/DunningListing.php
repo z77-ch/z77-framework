@@ -62,7 +62,7 @@ final class DunningListing
         return new ListDefinition('dunning-due', [
             Column::slot('Auswahl', '2rem'),
             Column::slot('Rechnung öffnen', '2rem'),
-            Column::plain('Re-Nr.', '6.5rem', 'number', numeric: true, descendingFirst: true, id: 'number', fixed: true),
+            Column::plain('Re-Nr.', '6.5rem', 'number', descendingFirst: true, id: 'number', fixed: true),
             Column::plain('Kunde', 'minmax(10rem, 2fr)', 'name', id: 'name', fixed: true),
             Column::plain('Fällig am', '6.5rem', 'due', priority: '3', id: 'due'),
             Column::plain('Offen', '7.5rem', 'open', numeric: true, descendingFirst: true, id: 'open'),
@@ -79,7 +79,7 @@ final class DunningListing
         return new ListDefinition('dunning-dunned', [
             Column::checkAll('dunning-mail', 'Auswahl'),
             Column::slot('Aktionen', '2.5rem'),
-            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), descendingFirst: true, fixed: true),
             Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
             Column::search('f_date', 'Gemahnt am', '8rem', 'date', Parsers::dateRange(), descendingFirst: true),
@@ -97,7 +97,7 @@ final class DunningListing
     {
         return new ListDefinition('dunning-settled', [
             Column::slot('Rechnung öffnen', '2rem'),
-            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Re-Nr.', '7rem', 'number', Parsers::integer(10), descendingFirst: true, fixed: true),
             Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Höchste Stufe', '10rem', 'level', descendingFirst: true, id: 'level'),
             Column::search('f_date', 'Zuletzt gemahnt', '8.5rem', 'date', Parsers::dateRange(), priority: '2', descendingFirst: true),

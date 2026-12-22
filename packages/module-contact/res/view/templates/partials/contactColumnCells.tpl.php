@@ -19,5 +19,5 @@ foreach ($columns as $id => $column):
         continue;
     }
 ?>
-                        <label class="be-list__cell<?= $column->numeric() ? ' be-list__cell--num be-list__cell--mono' : '' ?>" for="<?= e($definition->inputId($key)) ?>" data-field="<?= e((string) $id) ?>"><?= e($values[$id] ?? '') ?></label>
+                        <label class="be-list__cell<?= $column->numeric() ? ' be-list__cell--mono' : '' ?>" for="<?= e($definition->inputId($key)) ?>" data-field="<?= e((string) $id) ?>"><?= e($values[$id] ?? '') ?></label>
 <?php endforeach; ?>

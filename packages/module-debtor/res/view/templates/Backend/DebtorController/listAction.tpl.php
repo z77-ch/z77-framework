@@ -106,9 +106,9 @@ $view         = $state->extra('view');
                             <?php if ($item->level > 0): ?><small class="be-list__cell--muted" title="Höchste Mahnstufe">M<?= $item->level ?></small><?php endif; ?>
                         </span>
                         <?php endif; ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $item->number ?><?= $item->kind->value === 'fee' ? ' <small class="be-list__cell--muted">Geb.</small>' : '' ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $item->number ?><?= $item->kind->value === 'fee' ? ' <small class="be-list__cell--muted">Geb.</small>' : '' ?></label>
                         <?php if ($definition->shows('f_customer')): ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_customer')) ?>" data-priority="2" data-field="customer"><?= $item->customerNumber > 0 ? $item->customerNumber : '' ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_customer')) ?>" data-priority="2" data-field="customer"><?= $item->customerNumber > 0 ? $item->customerNumber : '' ?></label>
                         <?php endif; ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($item->name) ?></label>
                         <?php if ($definition->shows('f_gross')): ?>

@@ -70,7 +70,7 @@ $pdfQuery = $rangeQuery + $listQuery;
                         <label class="be-list__cell" for="<?= e($inputFor('f_date')) ?>"><strong><?= e($entry->getDate()->format('d.m.Y')) ?></strong></label>
                         <?php endif; ?>
                         <?php /* The number leads to the entry; beside it the cell opens the column's search. */ ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $entry->getId()) ?>"><?= $entry->getNumber() ?></a></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($inputFor('f_nr')) ?>"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $entry->getId()) ?>"><?= $entry->getNumber() ?></a></label>
                         <?php if ($definition->shows('f_account')): ?><span class="be-list__cell"></span><?php endif; ?>
                         <label class="be-list__cell be-list__cell--wrap" for="<?= e($inputFor('f_text')) ?>"><strong><?= e($entry->getText()) ?></strong><?= $entry->isReversal() ? ' <span class="badge badge--warning">Storno von ' . e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) . '</span>' : '' ?></label>
                         <?php if ($definition->shows('vat')): ?><span class="be-list__cell" data-priority="2"></span><?php endif; ?>

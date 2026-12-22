@@ -83,7 +83,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
                 <div class="be-list__item" data-invoice-id="<?= $id ?>">
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" aria-label="<?= e($document->documentName() . ' — ' . $title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= (int) $document->getNumber() ?><?= $document->isCreditNote() ? ' <small class="be-list__cell--muted">GS</small>' : '' ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= (int) $document->getNumber() ?><?= $document->isCreditNote() ? ' <small class="be-list__cell--muted">GS</small>' : '' ?></label>
                         <?php if ($definition->shows('f_date')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>"><?= e($document->getInvoiceDate()->format('d.m.Y')) ?></label>
                         <?php endif; ?>

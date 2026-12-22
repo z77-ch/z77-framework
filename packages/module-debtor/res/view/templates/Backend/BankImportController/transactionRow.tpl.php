@@ -56,7 +56,7 @@ $party  = $invoice !== null ? trim($invoice->getAddress()->getFirstName() . ' ' 
         <?php else: ?>
         <span class="be-list__cell"></span>
         <?php endif; ?>
-        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_nr')) ?>"><?= (int) $t->getPosition() ?></label>
+        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>"><?= (int) $t->getPosition() ?></label>
         <?php if ($definition->shows('f_date')): ?>
         <label class="be-list__cell" for="<?= e($definition->inputId('f_date')) ?>" data-priority="2"><?= e($t->getValueDate()->format('d.m.Y')) ?></label>
         <?php endif; ?>

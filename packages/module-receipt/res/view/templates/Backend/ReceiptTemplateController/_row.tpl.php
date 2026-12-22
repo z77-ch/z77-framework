@@ -60,7 +60,7 @@ $taxOnly    = $row->isTaxOnly() && !$row->isWithoutVat();   // «nur Steuer»: S
                         <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $row->isWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($row->getTaxCode() . ($taxOnly ? ' · nur Steuer' : '')) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('position')): ?>
-                        <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $row->getPosition() ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('receipts')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="2"><?= (int) $usage ?></span>

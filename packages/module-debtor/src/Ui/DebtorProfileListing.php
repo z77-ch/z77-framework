@@ -44,7 +44,7 @@ final class DebtorProfileListing
             Column::plain('Aktiv', '3.5rem'),
             Column::slot('Bearbeiten'),
             Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
-            Column::search('f_number', 'Kd-Nr.', '5.5rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
+            Column::search('f_number', 'Kd-Nr.', '5.5rem', 'number', Parsers::integer(9), inputMode: 'numeric'),
             Column::search('f_city', 'Ort', 'minmax(6rem, 1fr)', 'city', Parsers::text(), priority: '2'),
             Column::search('f_email', 'E-Mail', 'minmax(7rem, 1.2fr)', 'email', Parsers::text(), priority: '3'),
             Column::search('f_terms', 'Zahlungskonditionen', 'minmax(10.5rem, 1.2fr)', 'terms', Parsers::text(), priority: '3'),

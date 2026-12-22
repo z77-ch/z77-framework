@@ -71,7 +71,7 @@ $allYears   = $state->flag('all');
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state<?= $deleted ? ' be-list__state--deleted' : '' ?>" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="Änderung anzeigen" title="Vorher / nachher anzeigen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= $deleted ? 'trash' : 'edit' ?>"/></svg></a>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_at')) ?>" data-field="at"><?= e($change->getChangedAt()->format('d.m.Y H:i')) ?></label>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= e($number) ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= e($number) ?></label>
                         <?php if ($definition->shows('kind')): ?>
                         <span class="be-list__cell" data-priority="2" data-field="action"><span class="badge <?= $deleted ? 'badge--danger' : 'badge--warning' ?>"><?= e($label) ?></span></span>
                         <?php endif; ?>

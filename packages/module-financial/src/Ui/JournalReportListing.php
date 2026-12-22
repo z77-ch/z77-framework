@@ -37,7 +37,7 @@ final class JournalReportListing
             // Fixed widths in rem (they grow with the font size), only Text takes the rest (owner
             // 2026-10-16: Datum and Nr. had too little room for the value, the sort and the magnifier).
             Column::search('f_date', 'Datum', '8.5rem', 'date', Parsers::dateRange()),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric', fixed: true),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), inputMode: 'numeric', fixed: true),
             Column::search('f_account', 'Konto', '5.5rem', null, self::accountParser(), inputMode: 'numeric'),
             Column::search('f_text', 'Text', 'minmax(10rem, 1fr)', 'text', Parsers::text(), fixed: true),
             Column::plain('MWST', '11rem', priority: '2', id: 'vat'),

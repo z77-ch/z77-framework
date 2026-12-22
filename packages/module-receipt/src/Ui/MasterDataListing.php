@@ -41,7 +41,7 @@ final class MasterDataListing
             Column::plain('Code', '7rem', priority: '3', id: 'code'),
             Column::plain('Soll', 'minmax(9rem, 1.5fr)', id: 'debit'),
             Column::plain('MWST', '5rem', priority: '2', id: 'vat'),
-            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2', id: 'position'),
+            Column::plain('Reihenfolge', '6.5rem', 'position', priority: '2', id: 'position'),
             Column::plain('Belege', '5rem', numeric: true, priority: '2', id: 'receipts'),
         ], 'position', 500);
     }
@@ -54,7 +54,7 @@ final class MasterDataListing
             Column::plain('Name', 'minmax(9rem, 1.5fr)', fixed: true),
             Column::plain('Code', '7rem', priority: '3', id: 'code'),
             Column::plain('Haben', 'minmax(9rem, 1.5fr)', id: 'credit'),
-            Column::plain('Reihenfolge', '6.5rem', 'position', numeric: true, priority: '2', id: 'position'),
+            Column::plain('Reihenfolge', '6.5rem', 'position', priority: '2', id: 'position'),
             Column::plain('Verwendet', '5.5rem', numeric: true, priority: '2', id: 'usage'),
         ], 'position', 500);
     }

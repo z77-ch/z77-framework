@@ -60,7 +60,7 @@ $listUrl = $actionBase . '/list';
                     <div class="be-list__row">
                         <span class="be-list__cell"><input type="checkbox" name="doc[]" form="dunning-run" value="<?= $id ?>" checked aria-label="<?= e($inv->documentName()) ?> mahnen"></span>
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="<?= e($inv->documentName()) ?> öffnen — verbucht, nur lesen" title="Rechnung öffnen — verbucht, nur lesen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
-                        <span class="be-list__cell be-list__cell--num be-list__cell--mono" data-field="number"><?= (int) $inv->getNumber() ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-field="number"><?= (int) $inv->getNumber() ?></span>
                         <span class="be-list__cell" data-field="name"><?= e(trim($inv->getAddress()->getFirstName() . ' ' . $inv->getAddress()->getName())) ?></span>
                         <?php if ($definition->shows('due')): ?>
                         <span class="be-list__cell" data-priority="3" data-field="due"><?= e($inv->getDueDate()->format('d.m.Y')) ?></span>

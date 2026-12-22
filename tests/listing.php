@@ -121,7 +121,7 @@ DI::getCacheManager()->setCacheDir($base . '/var/cache');
 
 $columns = static fn() => [
     Column::slot('Status'),
-    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true),
+    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), descendingFirst: true),
     Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
     Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text()),
     Column::plain('Fällig', '6.5rem', priority: '2'),
@@ -249,7 +249,7 @@ echo "E. The column chooser «Spalten» (table rule 7, list-columns-bauplan C1)\
 $choiceCols = static fn() => [
     Column::slot('Aktionen'),
     Column::plain('Status', '6rem', id: 'status'),
-    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), descendingFirst: true, fixed: true),
     Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
     Column::search('f_name', 'Name', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
     Column::plain('Bezahlt', '7rem', numeric: true, priority: '2', id: 'settled'),
@@ -409,7 +409,7 @@ echo "  (lists with the chooser: " . implode(', ', array_keys($scan)) . ")\n";
 echo "F. A column off by default (Column::offByDefault, list_columns_shown)\n";
 $optCols = static fn(): array => [
     Column::slot('Status'),
-    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+    Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), descendingFirst: true, fixed: true),
     Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange()),
     Column::search('f_name', 'Name', '9rem', 'name', Parsers::text()),
     Column::search('f_extra', 'Extra', '6rem', 'extra', Parsers::integer(9), numeric: true, descendingFirst: true, offByDefault: true),

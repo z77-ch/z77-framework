@@ -51,7 +51,7 @@ $cols = '--be-list-cols: 6rem 4rem minmax(12rem, 2fr) minmax(8rem, 1fr) 8rem 8re
             <div class="be-list__table" style="<?= $cols ?>">
                 <div class="be-list__head">
                     <span class="be-list__col">Datum</span>
-                    <span class="be-list__col be-list__col--num">Nr.</span>
+                    <span class="be-list__col">Nr.</span>
                     <span class="be-list__col">Text</span>
                     <span class="be-list__col">Gegenkonto</span>
                     <span class="be-list__col be-list__col--num">Soll</span>
@@ -73,7 +73,7 @@ $cols = '--be-list-cols: 6rem 4rem minmax(12rem, 2fr) minmax(8rem, 1fr) 8rem 8re
                 <div class="be-list__item" data-entry-id="<?= e((string) $line->entryId) ?>"<?= $line->isSplit ? ' data-split' : '' ?>>
                     <div class="be-list__row">
                         <span class="be-list__cell"><?= e($line->date->format('d.m.Y')) ?></span>
-                        <span class="be-list__cell be-list__cell--num be-list__cell--mono"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $line->entryId) ?>"><?= $line->entryNumber ?></a></span>
+                        <span class="be-list__cell be-list__cell--mono"><a href="<?= e($journalBase) ?>/detail?id=<?= e((string) $line->entryId) ?>"><?= $line->entryNumber ?></a></span>
                         <span class="be-list__cell be-list__cell--wrap"><?= e($line->text) ?><?= $line->lineText !== null && $line->lineText !== '' ? ' <small class="be-list__cell--muted">· ' . e($line->lineText) . '</small>' : '' ?></span>
                         <span class="be-list__cell"><?= $line->hasSeveralCounterAccounts() ? 'div.' : ($line->counterNumber === null ? '–' : '<code>' . e($line->counterNumber) . '</code> ' . e((string) $line->counterName)) ?></span>
                         <span class="be-list__cell be-list__cell--num"><?= $line->debit->isZero() ? '' : e($fmt($line->debit)) ?></span>

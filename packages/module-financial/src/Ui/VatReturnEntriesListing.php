@@ -44,7 +44,7 @@ final class VatReturnEntriesListing
             Column::slot('Buchung öffnen'),
             Column::slot('Dokument'),
             Column::search('f_date', 'Datum', '7.5rem', 'date', Parsers::dateRange()),
-            Column::search('f_nr', 'Nr.', '6.5rem', 'number', Parsers::integer(9), numeric: true, priority: '2', inputMode: 'numeric', fixed: true),
+            Column::search('f_nr', 'Nr.', '6.5rem', 'number', Parsers::integer(9), priority: '2', inputMode: 'numeric', fixed: true),
             Column::search('f_text', 'Text', 'minmax(8rem, 1fr)', 'text', Parsers::text(), fixed: true),
             Column::plain('Konto', '5rem', 'account', priority: '2', id: 'ledger_account'),
             Column::plain('Code', '3.5rem', priority: '3', id: 'tax_code'),
