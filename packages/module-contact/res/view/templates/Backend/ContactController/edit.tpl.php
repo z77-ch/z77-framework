@@ -66,7 +66,7 @@ $fieldVars  = [
 $addressErrors = ($linkValidator !== null && $linkValidator->hasErrors()) || ($addressValidator !== null && $addressValidator->hasErrors());
 // «Löschen …» (owner 2026-12-09): the question replaces this dialog, so it waits while the form is dirty.
 $delete = $isNew ? '' : '<button type="button" class="be-btn be-btn--danger" data-fetch-get="' . e($actionBase . '/confirm-delete?id=' . (int) $entry->getId()) . '"'
-    . ' data-dirty-locks="contact-form" data-dirty-locks-title="' . e('Erst speichern oder schliessen — die Frage ersetzt den Dialog, die Änderungen gingen verloren') . '" data-help-key="delete">Löschen …</button>';
+    . ' data-dirty-locks="contact-form" data-dirty-locks-title="' . e('Erst speichern oder schliessen. Die Frage ersetzt den Dialog, die Änderungen gingen verloren') . '" data-help-key="delete">Löschen …</button>';
 $right = trim($this->partial('Backend/ContactController/_roles', ($roleVars ?? ['contactId' => null, 'roles' => []]) + ['actionBase' => $actionBase, 'formId' => 'contact-form'], $tplNs)
     . (!empty($groupVars) ? $this->partial('Backend/ContactController/_groupFields', $groupVars, $tplNs) : '')
     . ($isNew ? '' : $sectionsHtml ?? ''));

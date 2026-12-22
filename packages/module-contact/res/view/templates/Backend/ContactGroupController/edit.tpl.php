@@ -61,7 +61,7 @@ $fieldError = static fn(string $name): string => $validator->hasFieldError($name
                     'name'       => 'parent_id',
                     'selectId'   => 'contact-group-parent',
                     'label'      => 'Übergeordnete Gruppe',
-                    'allLabel'   => '— keine (oberste Ebene)',
+                    'allLabel'   => 'keine (oberste Ebene)',
                     'emptyValue' => '0',
                     'invalid'    => $validator->hasFieldError('parent_id'),
                     'nodes'      => $parents,

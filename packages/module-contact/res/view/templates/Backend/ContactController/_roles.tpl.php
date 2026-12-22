@@ -29,7 +29,7 @@
  */
 $isNew  = $contactId === null;
 $formId = (string) ($formId ?? '');
-$locks  = $formId === '' ? '' : ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e('Erst speichern — der Dialog würde ersetzt, die Änderungen gingen verloren') . '"';
+$locks  = $formId === '' ? '' : ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e('Erst speichern. Der Dialog würde ersetzt, die Änderungen gingen verloren') . '"';
 if ($roles === []) {
     return;
 }

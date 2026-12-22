@@ -22,7 +22,7 @@ $actionBase = $actionBase ?? \Z77\Module\Contact\Ui\ContactGroupLayout::BASE;
     <h2 class="be-modal__title">Kontaktgruppe «<?= e($path) ?>» löschen</h2>
 </div>
 <div class="be-modal__body">
-    <p>Die Gruppe hat Untergruppen und kann nicht gelöscht werden — zuerst die Untergruppen verschieben oder löschen.</p>
+    <p>Die Gruppe hat Untergruppen und kann nicht gelöscht werden. Zuerst die Untergruppen verschieben oder löschen.</p>
 </div>
 <?php return; endif; ?>
 <form data-fetch-post="<?= e($actionBase) ?>/delete">
