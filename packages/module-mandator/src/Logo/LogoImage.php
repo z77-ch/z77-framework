@@ -90,7 +90,7 @@ final class LogoImage
         }
         $image = @imagecreatefromstring($bytes);
         if (!$image instanceof \GdImage) {
-            return 'Das Bild lässt sich nicht lesen — bitte die Datei nochmals als PNG oder JPG speichern.';
+            return 'Das Bild lässt sich nicht lesen. Bitte die Datei nochmals als PNG oder JPG speichern.';
         }
         // A palette image (GIF, an 8-bit PNG) becomes true colour; its transparent index becomes alpha.
         if (!imageistruecolor($image)) {

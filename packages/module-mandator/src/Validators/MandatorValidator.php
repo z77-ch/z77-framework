@@ -203,7 +203,7 @@ class MandatorValidator extends EntityValidator
             return;
         }
         if (!Uid::hasValidCheckDigit($uid)) {
-            $this->addFieldError('uid', 'Die Prüfziffer der UID stimmt nicht — bitte Ziffer für Ziffer vergleichen.');
+            $this->addFieldError('uid', 'Die Prüfziffer der UID stimmt nicht. Bitte Ziffer für Ziffer vergleichen.');
         }
     }
 
@@ -292,9 +292,9 @@ class MandatorValidator extends EntityValidator
         if ($day->format('m-d') !== '01-01') {
             $this->addFieldError('vat_rhythm_from', 'Rhythmus gilt ab: ein Wechsel gilt nur ab einem 1. Januar, z.B. 01.01.' . ((int) $day->format('Y') + 1) . '.');
         } elseif ($from === null || $day <= $from) {
-            $this->addFieldError('vat_rhythm_from', 'Rhythmus gilt ab muss nach «Abrechnung ab» liegen — leer lassen, wenn der Rhythmus seit «Abrechnung ab» gilt.');
+            $this->addFieldError('vat_rhythm_from', 'Rhythmus gilt ab muss nach «Abrechnung ab» liegen. Leer lassen, wenn der Rhythmus seit «Abrechnung ab» gilt.');
         } elseif ($this->entity->earlierVatRhythms() === []) {
-            $this->addFieldError('vat_rhythm_from', 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus — der bisherige gilt dann für die Jahre davor.');
+            $this->addFieldError('vat_rhythm_from', 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus. Der bisherige gilt dann für die Jahre davor.');
         }
     }
 
@@ -329,7 +329,7 @@ class MandatorValidator extends EntityValidator
         $others = $key === 'vat-owed' ? ['vat-input-material', 'vat-input-other'] : ['vat-owed'];
         foreach ($others as $other) {
             if (trim($this->entity->account($other)) === $number) {
-                $this->addFieldError($field, 'Konto ' . $number . ' ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt — die beiden brauchen je ein eigenes Konto (z.B. 2200 und 1170).');
+                $this->addFieldError($field, 'Konto ' . $number . ' ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt. Die beiden brauchen je ein eigenes Konto (z.B. 2200 und 1170).');
                 return;
             }
         }
@@ -352,7 +352,7 @@ class MandatorValidator extends EntityValidator
         }
         foreach (['vat-owed', 'vat-input-material', 'vat-input-other', 'vat-settlement', 'vat-rounding', 'vat-input-pending'] as $other) {
             if (trim($this->entity->account($other)) === $number) {
-                $this->addFieldError($field, 'Konto ' . $number . ' ist bereits als «' . MandatorAccounts::LABELS[$other] . '» hinterlegt — die MWST-Korrektur braucht ein eigenes Konto (z.B. 2209).');
+                $this->addFieldError($field, 'Konto ' . $number . ' ist bereits als «' . MandatorAccounts::LABELS[$other] . '» hinterlegt. Die MWST-Korrektur braucht ein eigenes Konto (z.B. 2209).');
                 return;
             }
         }
@@ -380,7 +380,7 @@ class MandatorValidator extends EntityValidator
         }
         // Soft by construction: null = module-financial is not registered here.
         if ($this->ledger?->isPostable($number) === false) {
-            $this->addFieldError($field, 'Konto ' . $number . ' für «' . $label . '» gibt es in der Buchhaltung nicht, es ist eine Gruppe oder inaktiv — leer lassen oder ein bebuchbares Konto wählen.');
+            $this->addFieldError($field, 'Konto ' . $number . ' für «' . $label . '» gibt es in der Buchhaltung nicht, es ist eine Gruppe oder inaktiv. Leer lassen oder ein bebuchbares Konto wählen.');
         }
     }
 }

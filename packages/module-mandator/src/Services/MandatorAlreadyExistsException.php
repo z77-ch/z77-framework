@@ -13,6 +13,6 @@ final class MandatorAlreadyExistsException extends \RuntimeException
 {
     public function __construct(?\Throwable $previous = null)
     {
-        parent::__construct('Der Mandant ist bereits erfasst — die Maske neu laden und den bestehenden Eintrag bearbeiten.', 0, $previous);
+        parent::__construct('Der Mandant ist bereits erfasst. Die Maske neu laden und den bestehenden Eintrag bearbeiten.', 0, $previous);
     }
 }

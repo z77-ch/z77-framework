@@ -54,7 +54,7 @@ final class LogoService
                 $variants[$use] = ['bytes' => $image->variant($use), 'ext' => $image->ext(), 'mime' => $image->mime()];
             } catch (\RuntimeException $e) {
                 error_log('mandator logo: ' . $e->getMessage());
-                $errors[$use] = 'Aus diesem Bild lässt sich kein Logo ableiten — bitte eine einfachere PNG- oder JPG-Datei wählen.';
+                $errors[$use] = 'Aus diesem Bild lässt sich kein Logo ableiten. Bitte eine einfachere PNG- oder JPG-Datei wählen.';
             }
         }
         if ($errors !== [] || $variants === []) {

@@ -409,7 +409,7 @@ check('C9 the entity: account() by key, accountField() by key, an unknown key is
 check('C10 liableToVat is a flag (off by default; read by InvoicingService::chargesVat() of module-debtor since 2026-10-21 — the mandator module itself switches nothing); there is NO default tax code and no typed account getter (owner, review 2026-09-23 — no reader)', !(new Mandator())->isLiableToVat() && (new Mandator(['liable_to_vat' => true]))->isLiableToVat()
     && !method_exists(Mandator::class, 'getDefaultTaxCode') && !method_exists(Mandator::class, 'setDefaultTaxCode') && !method_exists(Mandator::class, 'getAccountReceivable') && !method_exists(Mandator::class, 'getAccountVatOwed')
     && (new Mandator(['account_loss' => '  3805 ']))->account('loss') === '3805');
-$sharedVat = 'Konto 2200 ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt — die beiden brauchen je ein eigenes Konto (z.B. 2200 und 1170).';
+$sharedVat = 'Konto 2200 ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt. Die beiden brauchen je ein eigenes Konto (z.B. 2200 und 1170).';
 $vatData   = ['name' => 'x', 'account_vat_owed' => '2200', 'account_vat_input_material' => '1170', 'account_vat_input_other' => '1171'];
 check('C11 owed VAT and input tax on ONE account is refused (owner 2026-11-25, FIN-VAT-ACCOUNTS-001: forbidden, no netting) — the same sentence at the owed field AND at each input field that names it, without a database; different accounts pass; the two INPUT accounts may be the same (same sign in the VAT return); empty fields stay allowed',
     $field(array_replace($vatData, ['account_vat_input_material' => '2200']), 'account_vat_owed') === $sharedVat
@@ -788,7 +788,7 @@ check('G5b the rule of thumb stands in the help (backend-screen.md §5, D7 — u
 check('G5c «Hinweis ohne MWST» (owner 2026-10-22): a text field directly under the switch on the tab «UID und MWST» (after the switch, before tab 3), maxlength 255; its help section (D7 — until 2026-12-08 the hint under the field) names where it prints, that the switch must be off and the usual Swiss wording — not a placeholder (G5)',
     preg_match('/<span class="be-switch__label">Mehrwertsteuerpflichtig<\/span>.*?<label for="mandator-vat_exempt_note">Hinweis ohne MWST<\/label>\s*<input type="text" id="mandator-vat_exempt_note" name="vat_exempt_note" value="" maxlength="255"/s', $html) === 1
     && strpos($html, 'id="mandator-vat_exempt_note"') > strpos($html, 'data-tab="2" aria-label') && strpos($html, 'id="mandator-vat_exempt_note"') < strpos($html, 'data-tab="3" aria-label')
-    && str_contains($g5Note, 'solange der Schalter aus ist') && str_contains($g5Note, 'unter dem Total gedruckt') && str_contains($g5Note, 'Üblich: «Keine MWST — der Rechnungssteller ist nicht mehrwertsteuerpflichtig.»'));
+    && str_contains($g5Note, 'solange der Schalter aus ist') && str_contains($g5Note, 'unter dem Total gedruckt') && str_contains($g5Note, 'Üblich: «Keine MWST. Der Rechnungssteller ist nicht mehrwertsteuerpflichtig.»'));
 
 // POST: the first save creates the record.
 $postBody = ['csrf_token' => 'csrf-x', 'name' => 'Screen AG', 'street' => 'Weg', 'house_no' => '1', 'zip' => '3000', 'city' => 'Bern', 'country' => 'ch', 'email' => 'Mail@Screen.ch', 'uid' => 'che 109322551 MWST', 'liable_to_vat' => '1', 'vat_exempt_note' => '  Keine MWST — der  Rechnungssteller ist nicht mehrwertsteuerpflichtig. ']
@@ -1265,9 +1265,9 @@ check('VR2 rhythmsByYear() is the map VatPeriodCalendar takes: keyed from the ye
     && (new \Z77\Module\Mandator\Services\VatSettings(true, null, null, $Q, new \DateTimeImmutable('2027-01-01'), null))->rhythmsByYear() === [2027 => $Q]);
 check('VR3 the validator at «Rhythmus gilt ab»: a 1 January only, after «Abrechnung ab», only with another rhythm (nothing earlier to keep), a readable date — one sentence each; empty is valid',
     $rhythmError($typed($base0, ['vat_settlement_rhythm' => 'month', 'vat_rhythm_from' => '2028-07-01'])) === 'Rhythmus gilt ab: ein Wechsel gilt nur ab einem 1. Januar, z.B. 01.01.2029.'
-    && $rhythmError($typed($base0, ['vat_settlement_rhythm' => 'month', 'vat_rhythm_from' => '2027-01-01'])) === 'Rhythmus gilt ab muss nach «Abrechnung ab» liegen — leer lassen, wenn der Rhythmus seit «Abrechnung ab» gilt.'
-    && $rhythmError($typed($base0, ['vat_rhythm_from' => '2028-01-01'])) === 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus — der bisherige gilt dann für die Jahre davor.'
-    && $rhythmError($typed(new Mandator(), ['vat_settlement_rhythm' => 'month', 'vat_settlement_from' => '2027-01-01', 'vat_rhythm_from' => '2028-01-01'])) === 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus — der bisherige gilt dann für die Jahre davor.'
+    && $rhythmError($typed($base0, ['vat_settlement_rhythm' => 'month', 'vat_rhythm_from' => '2027-01-01'])) === 'Rhythmus gilt ab muss nach «Abrechnung ab» liegen. Leer lassen, wenn der Rhythmus seit «Abrechnung ab» gilt.'
+    && $rhythmError($typed($base0, ['vat_rhythm_from' => '2028-01-01'])) === 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus. Der bisherige gilt dann für die Jahre davor.'
+    && $rhythmError($typed(new Mandator(), ['vat_settlement_rhythm' => 'month', 'vat_settlement_from' => '2027-01-01', 'vat_rhythm_from' => '2028-01-01'])) === 'Rhythmus gilt ab nur zusammen mit einem neuen Abrechnungsrhythmus. Der bisherige gilt dann für die Jahre davor.'
     && $rhythmError($typed($base0, ['vat_rhythm_from' => 'bald'])) === 'Rhythmus gilt ab: «bald» ist kein Datum (TT.MM.JJJJ).'
     && $rhythmError($ch1) === '' && $rhythmError($base0) === '' && MandatorLayout::tabOf('vat_rhythm_from') === 'uid');
 
@@ -1431,7 +1431,7 @@ $vcField = static function (array $data) use ($vcKmu): string {
     $v->isValid();
     return $v->getFieldError('account_vat_correction_pending');
 };
-$vcSentence = static fn(string $n, string $role): string => 'Konto ' . $n . ' ist bereits als «' . $role . '» hinterlegt — die MWST-Korrektur braucht ein eigenes Konto (z.B. 2209).';
+$vcSentence = static fn(string $n, string $role): string => 'Konto ' . $n . ' ist bereits als «' . $role . '» hinterlegt. Die MWST-Korrektur braucht ein eigenes Konto (z.B. 2209).';
 check('VC3 an account of its OWN: 2209 typed as the number of owed VAT, either input account, the settlement or the rounding account, or 1179 «Vorsteuer, noch nicht abgerechnet» is refused at the 2209 field naming the role — also when the OTHER field was changed to 2209\'s number; the KMU numbers pass; empty passes; digits only like every account field',
     $vcField(['account_vat_correction_pending' => '2200']) === $vcSentence('2200', 'Geschuldete MWST (Umsatzsteuer)')
     && $vcField(['account_vat_correction_pending' => '1170']) === $vcSentence('1170', 'Vorsteuer Material, Waren, Dienstleistungen')
