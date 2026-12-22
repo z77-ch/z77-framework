@@ -1,5 +1,6 @@
 @use 'input-look' as look;
 @use '../tokens/signs';
+@use '../tokens/caret';
 
 /* ── Basic form group (single column, vertical stack) ───────────────────── */
 .be-form__group {
@@ -67,14 +68,21 @@
     font-size:     var(--font-size-md);
 }
 
-/* the normalize reset strips `appearance` from ALL form controls — a select then
- * renders as bare text with no dropdown affordance; restore the native control
- * (`.be-form__grid > select` covers bare selects placed straight in a grid; a
- * select outside a field wrapper should rather carry `.be-input`) */
+/* The normalize reset strips `appearance` from ALL form controls — a select then renders as bare
+ * text with no dropdown affordance. It draws the backend's ONE caret (`tokens/_caret.scss`,
+ * SELECT-CARET-001, owner 2026-12-22) instead of the operating system's: 1rem, 2px, the text
+ * colour, the left padding (.65rem) to the right border. `.be-form__grid > select` covers bare
+ * selects placed straight in a grid; a select outside a field wrapper should rather carry
+ * `.be-input`. Disabled: the muted ink — text and caret together. */
 .be-form__field select,
 .be-form__grid > select {
-    appearance: auto;
-    cursor:     pointer;
+    cursor: pointer;
+    @include caret.select(.65rem);
+}
+.be-form__field select:disabled,
+.be-form__grid > select:disabled {
+    color:  var(--be-muted);
+    cursor: default;
 }
 
 /* A textarea takes the same look as the input beside it (the order's Notizen under Betreff,
@@ -480,37 +488,16 @@
 /* A short value beside a button in a row (an invoice number). */
 .be-input--short { width: 7rem; }
 
-/* The select draws its OWN caret: `appearance: none` (from the normalize) plus
- * a chevron painted as a background image, so it looks the same in every
- * browser instead of inheriting the operating system's widget.
- *
- * ⚠️ The chevron is ONE mid grey, not a per-theme pair. A `background-image`
- * data-URI cannot read `currentColor`, so a token-coloured caret would mean
- * redefining it for every palette AND both themes — twelve values that drift
- * apart at the first new palette. One grey with enough contrast on both the
- * light and the dark ground is the honest trade; it is a caret, not a
- * meaning-carrying mark. Override `--be-select-caret` to change it.
- *
- * The right padding leaves room for it — `padding-right` must stay larger than
- * the caret's inset plus its width, or the longest option text runs underneath. */
-.be {
-    --be-select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b8fa3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-
+/* The select draws the backend's ONE caret (`tokens/_caret.scss`, SELECT-CARET-001, owner
+ * 2026-12-22): in the text colour (`currentColor`, so every palette and both themes follow), its
+ * left padding to the right border; the mixin sets the right padding, so the longest option text
+ * never runs under it. Until 2026-12-22 a fixed grey data-URI chevron (`--be-select-caret`). */
 select.be-input {
-    appearance:          none;
-    -webkit-appearance:  none;
-    padding-right:       1.85rem;
-    background-image:    var(--be-select-caret);
-    background-repeat:   no-repeat;
-    background-position: right .6rem center;
-    cursor:              pointer;
+    cursor: pointer;
+    @include caret.select(.65rem);
 }
 
-select.be-input--sm {
-    padding-right:       1.6rem;
-    background-position: right .45rem center;
-}
+select.be-input--sm { @include caret.select(.5rem); }
 
 /* ⚠️ The dropdown list itself is drawn by the operating system, not by us —
  * only its ground and text can be set, and only where the browser honours it.
@@ -663,7 +650,7 @@ details.be-form__block > summary {
 details.be-form__block > summary:hover { color: var(--be-text); }
 // A STATUS in an action row (owner 2026-10-18, replaces the pill): a FIELD, not a button — the
 // input look (corner, field ground, line), a muted «STATUS» label, a dot in the tone of the
-// status' phase, the name and a caret. As a link it opens the status change (`a`), as a label it
+// status' phase, the name and a caret (`.be-caret`). As a link it opens the status change (`a`), as a label it
 // wraps the start-status select of a new record. The tone is the caller's: `--muted` · `--accent`
 // · `--warn` · `--good` · `--danger` (order: new · confirmed · delivered · closed · cancelled).
 .be-status-field {
@@ -688,8 +675,18 @@ a.be-status-field:hover,
 .be-status-field__dot   { width: .5rem; height: .5rem; border-radius: 50%; background: var(--be-status-tone); flex: none; }
 .be-status-field__name,
 .be-status-field select { font-weight: var(--font-weight-semibold); }
-.be-status-field__caret { color: var(--be-muted); font-size: .65rem; }
-.be-status-field select { appearance: auto; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
+// The select and the link's `.be-caret` end on the field's own right padding — the caret as far
+// from the border as the label from the left one (SELECT-CARET-001).
+.be-status-field select {
+    border:           0;
+    padding:          0;
+    background-color: transparent;
+    color:            inherit;
+    font:             inherit;
+    font-weight:      var(--font-weight-semibold);
+    cursor:           pointer;
+    @include caret.select(var(--space-2), 0px);
+}
 .be-status-field select:focus { outline: none; }
 .be-status-field--accent { --be-status-tone: var(--be-accent); }
 .be-status-field--warn   { --be-status-tone: var(--be-warn); }

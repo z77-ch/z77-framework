@@ -333,7 +333,7 @@ check('E7 the partial: the button (popovertarget) and its pop-up (popover) holdi
     && str_contains($pop, 'name="sorted" value="f_due"')
     && substr_count($pop, 'name="offered[]"') === 5 && substr_count($pop, 'name="show[]"') === 5 && substr_count($pop, ' checked disabled>') === 2
     && !str_contains($pop, 'value="f_nr"') && !str_contains($pop, 'Aktionen') && str_contains($pop, '>Übernehmen</button>') && !str_contains($pop, 'name="reset"')
-    && str_contains($pop, 'be-list__columns-note') && preg_match('/>Spalten <span aria-hidden="true">▾<\/span><\/button>/', $pop) === 1
+    && str_contains($pop, 'be-list__columns-note') && preg_match('/>Spalten <span class="be-caret" aria-hidden="true"><\/span><\/button>/', $pop) === 1
     && strpos($pop, '>Status<') < strpos($pop, '>Nr.<') && strpos($pop, '>Nr.<') < strpos($pop, '>Datum<') && strpos($pop, '>Fällig<') < strpos($pop, '>Betrag<')
     && trim($renderer->partial('partials/listColumns', ['definition' => $few, 'state' => $few->read([]), 'action' => '/backend/x/list'])) === ''
     && !preg_match('/<script|\son[a-z]+\s*=/i', $pop . $popC));

@@ -3267,7 +3267,7 @@ $codes = array_map(fn($y) => $y->getCode(), $fyRepo->allWithPeriods());
 preg_match_all('/<a class="be-shell-add__item" href="([^"]+)"[^>]*>([^<]+)<\/a>/', $slot, $links);
 check('FYS8 the top of the rail (railSelect, owner 2026-10-08) renders the CSS-only dropdown: <details>/<summary> «Geschäftsjahr 2030-31» (the year as the accented value) with a chevron, every year newest first as a plain ?year= link, then «Alle Jahre» (?all=1, the journal only), the current one aria-current, no script',
     $h->layoutManager->sections['railSelect'] === ['Backend/partials/fiscalYearSelect']
-    && preg_match('/<details class="be-shell-add be-shell-add--select">\s*<summary[^>]*>\s*<span class="be-btn__label">Geschäftsjahr <span class="be-shell-select__value">2030-31<\/span><\/span>\s*<svg[^>]*be-shell-add__chevron/', $slot) === 1
+    && preg_match('/<details class="be-shell-add be-shell-add--select">\s*<summary[^>]*>\s*<span class="be-btn__label">Geschäftsjahr <span class="be-shell-select__value">2030-31<\/span><\/span>\s*<span class="be-caret be-shell-add__chevron" aria-hidden="true"><\/span>/', $slot) === 1
     && $links[2] === [...$codes, 'Alle Jahre'] && $links[1][0] === '/backend/finance/journal/list?year=' . rawurlencode($codes[0]) && end($links[1]) === '/backend/finance/journal/list?all=1'
     && substr_count($slot, 'aria-current="true"') === 1 && preg_match('/href="\/backend\/finance\/journal\/list\?year=2030-31" aria-current="true">2030-31</', $slot) === 1
     && stripos($slot, '<script') === false && !str_contains($slot, 'data-panel'));

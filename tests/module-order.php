@@ -662,8 +662,8 @@ check('F17c the window\'s actions on the SAVED order wait while the order form h
     && str_contains($orderTpl, "\$printWaits = \$waits('Erst speichern. Gedruckt wird der gespeicherte Stand');")
     && str_contains($orderTpl, "\$sendWaits  = \$waits('Erst speichern. Gesendet wird der gespeicherte Stand');")
     && substr_count($orderTpl, "' . \$printWaits . '>") === 5 && substr_count($orderTpl, "' . \$sendWaits . '>") === 2
-    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$printWaits . '>Drucken ▾</summary>")
-    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$sendWaits . '>Senden ▾</summary>")
+    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$printWaits . '>Drucken <span class=\"be-caret\" aria-hidden=\"true\"></span></summary>")
+    && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$sendWaits . '>Senden <span class=\"be-caret\" aria-hidden=\"true\"></span></summary>")
     && str_contains($coreJs, "var ctl = e.target && e.target.closest ? e.target.closest('[data-dirty-locks]') : null;") && str_contains($coreJs, '}, true);')
     && str_contains($f17cShell, '.be-shell-add__item[data-dirty-locks][aria-disabled="true"] { opacity: .45; cursor: default; }')
     && str_contains($f17cShell, '.be-shell-add__item:where(:not(:disabled, [aria-disabled="true"])) { @include link.hover($radius: null); }'));
@@ -1823,7 +1823,7 @@ check('M48 refused, nothing queued: the delivery note of a confirmed order («�
 $mlEdit = (string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/edit.tpl.php');
 $mlTrait = (string) file_get_contents($root . '/packages/module-order/src/Ui/OrderControllerTrait.php');
 check('M49 the order window offers «Senden ▾» (the «Drucken ▾» anatomy) only for `mailDocuments` = `OrderMails::documentsOf()` of the phase and only with module-mailing; each item a `data-window-link` to confirm-mail?id=&doc=',
-    str_contains($mlEdit, '<summary class="be-btn be-btn--ghost"\' . $sendWaits . \'>Senden ▾</summary>') && str_contains($mlEdit, "'/confirm-mail?id=' . \$id . '&doc=' . \$kind) . '\" data-window-link")
+    str_contains($mlEdit, '<summary class="be-btn be-btn--ghost"\' . $sendWaits . \'>Senden <span class="be-caret" aria-hidden="true"></span></summary>') && str_contains($mlEdit, "'/confirm-mail?id=' . \$id . '&doc=' . \$kind) . '\" data-window-link")
     && str_contains($mlTrait, "'mailDocuments'   => \$order !== null && \$this->orderMails()->mailer()->available() ? OrderMails::documentsOf(\$order, \$status?->getPhase()) : [],"));
 
 // ── M50–M58: adopting CLOSED legacy orders (ADR-043 addendum 2026-12-04, owner 2026-12-04) ──

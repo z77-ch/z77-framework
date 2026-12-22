@@ -16,7 +16,7 @@ if (empty($accounts) || !isset($account)) { return; }
 <details class="be-shell-add be-shell-add--select">
     <summary class="be-btn be-btn--ghost" aria-label="Bankkonto wählen">
         <span class="be-btn__label"><span class="be-shell-select__value"><?= e($account->getLabel()) ?></span></span>
-        <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        <span class="be-caret be-shell-add__chevron" aria-hidden="true"></span>
     </summary>
     <nav class="be-shell-add__panel" aria-label="Bankkonten">
         <?php foreach ($accounts as $candidate): ?>
