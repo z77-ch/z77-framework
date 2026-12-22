@@ -252,7 +252,7 @@ check('D1 below the threshold: no mail', $mailer->sent === []);
 $refuse(1, AccessLog::BACKEND, $now);
 check('D2 the threshold: one mail, also for attempts the log left out', count($mailer->sent) === 1, (string) count($mailer->sent));
 check('D3 ...subject with the installation, to the operator', $mailer->sent !== []
-    && $mailer->sent[0]->getSubject() === 'Viele abgewiesene Anmeldungen — Testfirma' && $mailer->sent[0]->getTo() === 'betrieb@example.ch');
+    && $mailer->sent[0]->getSubject() === 'Viele abgewiesene Anmeldungen: Testfirma' && $mailer->sent[0]->getTo() === 'betrieb@example.ch');
 $refuse(40, AccessLog::BACKEND, $now);
 $refuse(40, AccessLog::BACKEND, $now + 3600);
 check('D4 ...then quiet', count($mailer->sent) === 1, (string) count($mailer->sent));
