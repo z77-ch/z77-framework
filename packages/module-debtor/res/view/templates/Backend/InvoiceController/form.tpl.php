@@ -382,7 +382,7 @@ if ($isEdit) {
         // type needs no other markup), and the revenue account is typed (Konto). Without VAT (the mandator is
         // not liable, owner 2026-10-21 — `$form->withVat`) no MWST column and no rates: core.js «price mode»
         // keeps every price as it is, the service computes without VAT anyway.
-        $cols = '3.6rem 2.4rem 7rem minmax(12rem, 3fr) 4.5rem 4.5rem 6.5rem 4.5rem' . ($form->withVat ? ' 7rem' : '') . ' 6rem 7rem 1.8rem';
+        $cols = '3.6rem 2.4rem 7rem minmax(12rem, 3fr) 4.5rem 4.5rem 6.5rem 6rem' . ($form->withVat ? ' 7rem' : '') . ' 6rem 7rem 1.8rem';
         // The row's amount as typed (quantity × price less the discount; a lump sum is its price) — shown
         // only, the save decides; '' when a value is not a number yet.
         $amount = static function (array $row): string {

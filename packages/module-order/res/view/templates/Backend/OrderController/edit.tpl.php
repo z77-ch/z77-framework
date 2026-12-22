@@ -235,7 +235,8 @@ if (!$isNew) {
 // (`--be-rows-span`). No Konto column (owner 2026-10-18: every priced line is an article, D3).
 // Without VAT (owner 2026-10-21) the MWST column goes: one track less, a text row spans one less.
 $liableToVat = $liableToVat ?? true;
-$cols = '3.6rem 2.4rem 5.2rem 8.8rem minmax(12rem, 3fr) 4.5rem 4.5rem 6.5rem 4.5rem' . ($liableToVat ? ' 4.5rem' : '') . ' 7rem 1.8rem';
+// «Rabatt %» is 6rem: at 4.5rem its head was cut to «Rabatt…» (designer's report 2026-12-22).
+$cols = '3.6rem 2.4rem 5.2rem 8.8rem minmax(12rem, 3fr) 4.5rem 4.5rem 6.5rem 6rem' . ($liableToVat ? ' 4.5rem' : '') . ' 7rem 1.8rem';
 $span = $liableToVat ? 8 : 7;
 // «Artikel wählen …» (owner 2026-10-19): article's picker at this window's root. The row's magnifier
 // and «+ Artikel» open it as a window over this one; the context its price needs rides along at
@@ -462,7 +463,8 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                         <?php if ($row['id'] !== ''): ?><input type="hidden" name="<?= $p ?>[id]" value="<?= e($row['id']) ?>"><?php endif; ?>
                         <input type="hidden" name="<?= $p ?>[type]" value="<?= $text ? 'text' : 'service' ?>">
                         <?php if ($art === null && $row['tax_code'] !== ''): ?><input type="hidden" name="<?= $p ?>[tax_code]" value="<?= e($row['tax_code']) ?>"><?php endif; ?>
-                        <span class="badge badge--muted"><?= e(OrderForm::TYPES[$text ? 'text' : 'service']) ?></span>
+                        <?php // The type is a property of the row, not a state: plain text, no badge (its sign cut «Leistung», owner 2026-12-22). ?>
+                        <span class="be-list__cell--muted"><?= e(OrderForm::TYPES[$text ? 'text' : 'service']) ?></span>
                     </span>
                     <?php if ($text): ?>
                     <?= raw($textCell(true, [])) ?>

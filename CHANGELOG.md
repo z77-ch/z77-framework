@@ -161,6 +161,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-order, module-debtor: the positions show «Rabatt %» in full, and the type of a row as plain text.** The column «Rabatt %» is
+  wider (it read «Rabatt…»); the type of an order row («Leistung», «Text») stands as text, not in a badge (it read «Leistu…»).
 - **All packages — no dash «—» in a text a user reads (TEXT-DASH-001, owner 2026-12-22).** Screen texts, hints, flashes, refusals,
   buttons, confirmations, help texts, mails, PDFs and public pages say it with a period, a comma or a colon instead («Nicht gespeichert:
   Der Betrag fehlt.»). An empty value is the short dash «–». Mail subjects with the sender use one separator « · » («Rechnung {nummer}
