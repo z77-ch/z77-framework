@@ -566,6 +566,11 @@ PHP);
     check('G10 two migrations recorded', (int) $db->fetchOne('SELECT COUNT(*) FROM ' . MigrationsApplication::STORAGE_TABLE) === 2);
     [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Probe\\Migrations']);
     check('G11 DOCTRINE-TYPE-001: diff after migrate reports NO change — the money column included', $code !== 0 && str_contains($out, 'No changes detected') && count(glob($probeMigrations . '/Version*.php')) === 1);
+    // Doctrine names a migration by the second (VersionYmdHis) and overwrites a file of the same
+    // name: a diff or generate in the same second as G3 would rewrite G4's executed migration
+    // instead of writing a new one. A person never runs two in one second; the harness waits.
+    $nextSecond = static function (): void { $t = time(); while (time() === $t) { usleep(20000); } };
+    $nextSecond();
     $db->executeStatement('CREATE TABLE stray (id INT NOT NULL, PRIMARY KEY (id))');
     [$code, $out] = $run(['command' => 'diff', '--namespace' => 'Z77\\Module\\Probe\\Migrations']);
     $strayDraft = array_values(array_diff(glob($probeMigrations . '/Version*.php'), $generated));
@@ -585,6 +590,7 @@ PHP);
     echo "H. Generate\n";
     [$code, $out] = $run(['command' => 'generate']);
     check('H1 generate without --namespace is refused as well', $code === 1 && count(glob($probeMigrations . '/Version*.php')) === 1 && glob(MigrationDirectories::packageDirectory() . '/Version2026092[2-9]*.php') === []);
+    $nextSecond();
     [$code, $out] = $run(['command' => 'generate', '--namespace' => 'Z77\\Module\\Probe\\Migrations']);
     $all = glob($probeMigrations . '/Version*.php');
     check('H2 generate writes an empty migration into the module directory', $code === 0 && count($all) === 2);
