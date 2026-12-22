@@ -3815,7 +3815,7 @@ check('VS3 before «Abrechnung ab» (1.4.' . $vsYear . '): the invoice with VAT 
 echo "PK. The VAT accounts refused as creditor default and on an invoice line, a learned one not kept; no correction code (database)\n";
 $pkWasLiable = (bool) $db->fetchOne('SELECT liable_to_vat FROM mandator');
 $db->executeStatement("UPDATE mandator SET liable_to_vat = 1, vat_settlement_from = '2026-01-01'");
-$pkSentence = 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
+$pkSentence = 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
 $pkTelRow   = static fn(): array => $db->fetchAssociative('SELECT default_account, default_tax_code, version FROM creditor_profile WHERE id = ?', [$telId]) ?: [];
 $pkProfile  = static fn() => $wire()->getRepository(CreditorProfile::class)->find($telId);
 $pkIbans    = CreditorProfileService::ibanRows([['iban' => $qrIban]]);
@@ -3831,7 +3831,7 @@ $pkAfterLearn = $pkTelRow()['default_account'];
 $db->executeStatement('UPDATE creditor_profile SET default_account = ? WHERE id = ?', [$pkWas['default_account'], $telId]);
 check('PK1 the creditor profile: 1170 as default account refused with the sentence under the field; a 1170 learned BEFORE the lock is refused on the next save even unchanged («Speichern damit wird abgelehnt») — another account saves; it is no longer LEARNED from an invoice; a correction code (VK) refused as default',
     ($pkNew['default_account'] ?? '') === $pkSentence && ($pkKept['default_account'] ?? '') === $pkSentence && $pkCleared === ['none' => 'saved']
-    && ($pkVk['default_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.'
+    && ($pkVk['default_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.'
     && !isset($pkLearned['account']) && $pkAfterLearn === null,
     json_encode([$pkNew, $pkKept, $pkCleared, $pkVk, $pkLearned], JSON_UNESCAPED_UNICODE));
 
@@ -3841,7 +3841,7 @@ $pkLine    = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vO
 $pkLineVk  = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vOf($pkInvoice), $pkHead, [['text' => 'Korrektur', 'account' => '6510', 'tax' => 'VK', 'amount' => '108.10']]));
 $pkSaved   = $refusedInvoice(fn() => $invoiceOf($wire())->update($pkInvoice, $vOf($pkInvoice), $pkHead, [['text' => 'Abo', 'account' => '6510', 'tax' => 'VM', 'amount' => '108.10']]));
 check('PK2 an invoice line on 1170 is refused at the line with the same sentence, nothing saved; a line with VK too; with 6510 / VM it saves',
-    ($pkLine['line_0_account'] ?? '') === $pkSentence && ($pkLineVk['line_0_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.'
+    ($pkLine['line_0_account'] ?? '') === $pkSentence && ($pkLineVk['line_0_tax'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.'
     && $pkSaved === ['none' => 'saved'],
     json_encode([$pkLine, $pkLineVk, $pkSaved], JSON_UNESCAPED_UNICODE));
 $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_from = NULL', [$pkWasLiable ? 1 : 0]);

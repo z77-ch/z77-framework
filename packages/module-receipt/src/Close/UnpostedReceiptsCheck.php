@@ -50,19 +50,19 @@ final class UnpostedReceiptsCheck implements OpenWorkCheckInterface
 
         if ($scope === 'ledger-report') {
             $total = AmountFormat::of(Money::fromDecimal($found['gross'], LedgerService::baseCurrency()));
-            yield Finding::warning("{$what} dieses Zeitraums im Belegjournal noch nicht verbucht (Total {$total}) — der Bericht zeigt sie erst nach «Journal verbuchen».", 'receipt-journal');
+            yield Finding::warning("{$what} dieses Zeitraums im Belegjournal noch nicht verbucht (Total {$total}). Der Bericht zeigt sie erst nach «Journal verbuchen».", 'receipt-journal');
 
             return;
         }
         if ($scope === 'vat-return') {
-            yield Finding::blocking("{$what} dieser Periode im Belegjournal noch nicht verbucht — zuerst «Journal verbuchen».", 'receipt-journal');
+            yield Finding::blocking("{$what} dieser Periode im Belegjournal noch nicht verbucht. Zuerst «Journal verbuchen».", 'receipt-journal');
 
             return;
         }
         foreach ($found['rows'] as $row) {
             $date = (new \DateTimeImmutable($row['receipt_date']))->format('d.m.Y');
             $text = $row['text'] !== '' ? ' «' . $row['text'] . '»' : '';
-            yield Finding::blocking('Beleg ' . $row['id'] . ' vom ' . $date . $text . ' ist im Belegjournal erfasst, aber nicht verbucht — vervollständigen und «Journal verbuchen», oder löschen.', 'receipt-journal');
+            yield Finding::blocking('Beleg ' . $row['id'] . ' vom ' . $date . $text . ' ist im Belegjournal erfasst, aber nicht verbucht. Vervollständigen und «Journal verbuchen», oder löschen.', 'receipt-journal');
         }
         $rest = $found['count'] - count($found['rows']);
         if ($rest > 0) {

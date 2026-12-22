@@ -41,7 +41,7 @@ $winAttr    = $window ? ' data-window="receipt-delete" data-window-entity="recei
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Erfasst von</span><span class="be-list__cell"><?= e($receipt->capturedByLabel()) ?></span></div></div>
         </div>
         <?php if ($sharedPhoto): ?>
-        <p class="be-form__hint">Das Foto bleibt — ein aufgeteilter Teil dieses Belegs braucht es noch.</p>
+        <p class="be-form__hint">Das Foto bleibt, ein aufgeteilter Teil dieses Belegs braucht es noch.</p>
         <?php else: ?>
         <p class="be-form__hint">Das Foto kommt in den Papierkorb der Dokumente (dort wiederherstellbar).</p>
         <?php endif; ?>

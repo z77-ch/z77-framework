@@ -999,7 +999,7 @@ check('SM5 the window (fetched): mask receipt-edit for receipt:<id>, the photo L
     str_contains($editHtml, 'data-window="receipt-edit" data-window-entity="receipt:' . $c6->getId() . '"') && str_contains($editHtml, '<img src="/backend/documents/document/preview?id=' . $c6->getDocumentId() . '" alt="Foto des Belegs">')
     && str_contains($editHtml, '<option value="VI" selected>') && str_contains($editHtml, 'value="6200"') && str_contains($editHtml, 'value="1000"')
     && str_contains($editHtml, '<option value="tanken" selected>Tanken') && str_contains($editHtml, '<option value="kasse" selected>Kasse') && str_contains($editHtml, 'name="version" value="' . $c6->getVersion() . '"')
-    && str_contains($editHtml, '<datalist id="receipt-accounts">') && !str_contains($editHtml, '— fehlt') && $host->help->has());
+    && str_contains($editHtml, '<datalist id="receipt-accounts">') && !str_contains($editHtml, '(fehlt)') && $host->help->has());
 $editPost = fn(array $post) => $useRequest(['id' => (string) $c6->getId()], $post + ['_origin' => 'region:receipt-journal-find-list'], true);
 $editPost(['version' => '99', 'date' => '2026-11-06', 'amount' => '25.00', 'text' => 'Benzin', 'debit' => '6200', 'credit' => '1000', 'tax_code' => 'VI']);
 $host = $journalHost();
@@ -1369,7 +1369,7 @@ $host = $methodHost();
 $host->listAction();
 $boundList = $render('Backend/PaymentMethodController/listAction', $host->context);
 check('B7 the window offers «Bankkonto» (— keines — and the active bank accounts); without one «Haben» is the method\'s own field; saved WITH one: the window closes, «Haben» then shows the bank account\'s ledger account read-only, the list shows it too — the screen adds no explanatory text, the help has a section «Bankkonto»',
-    str_contains($plainHtml, 'name="bank_account_code"') && str_contains($plainHtml, '<option value="">— keines (Kasse, privat) —</option>') && str_contains($plainHtml, '<option value="hausbank">Hausbank</option>')
+    str_contains($plainHtml, 'name="bank_account_code"') && str_contains($plainHtml, '<option value="">– keines (Kasse, privat) –</option>') && str_contains($plainHtml, '<option value="hausbank">Hausbank</option>')
     && preg_match('/name="credit_account"[^>]*value="1000"/', $plainHtml) === 1 && preg_match('/name="credit_account"[^>]* readonly/', $plainHtml) === 0
     && $commands($saved) === ['close-window', 'refresh-region'] && (new PaymentMethodService($wire()))->find('ebank')->getBankAccountCode() === 'hausbank'
     && str_contains($boundHtml, '<option value="hausbank" selected>Hausbank</option>') && preg_match('/name="credit_account"[^>]*value="1022"[^>]* readonly/', $boundHtml) === 1
@@ -1692,7 +1692,7 @@ $vsRun      = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview($vsC
 $db->executeStatement('UPDATE mandator SET vat_settlement_from = NULL');
 check('VS1 (flipped with stage S5) the run up to 31.08.2026 (settled 3rd quarter, «Abrechnung ab» 1.7.2026): the receipt WITH VAT is no longer blocked — within the calendar year its input tax is caught up: postable, three entries (the receipt without VAT, the expense, the tax entry), the window\'s grey line «Beleg <id> · Tanken August: 3. Quartal 2026 ist abgerechnet — Aufwand am 12.08.2026 ohne MWST, Vorsteuer 8.10 am 01.10.2026 nachgeholt.»; the sentence «das Belegdatum in die laufende Periode legen» is gone',
     array_column($vsRun['seen'], 'id') === [$vsPlain->getId(), $vsTaxed->getId()] && $vsRun['postable'] && $vsRun['blocked'] === [] && $vsRun['entries'] === 3
-    && array_column($vsRun['caughtUp'], 'line') === ['Beleg ' . $vsTaxed->getId() . ' · Tanken August: 3. Quartal 2026 ist abgerechnet — Aufwand am 12.08.2026 ohne MWST, Vorsteuer 8.10 am 01.10.2026 nachgeholt.']
+    && array_column($vsRun['caughtUp'], 'line') === ['Beleg ' . $vsTaxed->getId() . ' · Tanken August: 3. Quartal 2026 ist abgerechnet. Aufwand am 12.08.2026 ohne MWST, Vorsteuer 8.10 am 01.10.2026 nachgeholt.']
     && !str_contains((string) file_get_contents($root . '/packages/module-receipt/src/Services/ReceiptJournalPostingService.php'), 'das Belegdatum in die laufende Periode legen\''),
     json_encode([$vsRun['blocked'], $vsRun['caughtUp']], JSON_UNESCAPED_UNICODE));
 $vsPlainRun = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-08-05'));
@@ -1714,7 +1714,7 @@ $vsStartRefused  = caught(fn() => (new ReceiptJournalPostingService($wire(), 'Ow
 $db->executeStatement('UPDATE mandator SET vat_settlement_from = NULL');
 check('VS3 before «Abrechnung ab» (1.9.2026): the receipt with VAT of 12.8. is blocked in the preview — financial\'s sentence naming the day + «beim Beleg «ohne MWST» wählen»; posted anyway, the ledger refuses (LEDGER) naming the receipt — nothing posted; without the day it is postable again',
     !$vsStartRun['postable'] && $vsStartRun['blocked'] === [['id' => $vsTaxed->getId(), 'reason' => $vsName . ': ' . $vsStartSentence . '.']]
-    && $vsStartRefused?->reason === ReceiptRefusedException::LEDGER && $vsStartRefused->getMessage() === $vsName . ': ' . $vsStartSentence . ' — nichts wurde verbucht.'
+    && $vsStartRefused?->reason === ReceiptRefusedException::LEDGER && $vsStartRefused->getMessage() === $vsName . ': ' . $vsStartSentence . '. Nichts wurde verbucht.'
     && $count('journal_entry') === $vsEntries && $db->fetchOne('SELECT state FROM receipt WHERE id = ?', [$vsTaxed->getId()]) === 'captured'
     && (new ReceiptJournalPostingService($wire(), 'Owner'))->preview($vsCut)['postable'],
     json_encode([$vsStartRun['blocked'], $vsStartRefused?->getMessage()], JSON_UNESCAPED_UNICODE));
@@ -1736,10 +1736,10 @@ check('PK1 `ReceiptChoices::taxChoices()` — the ONE VAT select of receipt, tem
     array_column($pkGroups, 'group') === ['', 'Vorsteuer', 'Nur Steuer (Einfuhrsteuer, nachgeholte Vorsteuer)', 'Umsatzsteuer']
     && $pkGroups[0]['options'] === [['value' => '-', 'label' => 'ohne MWST']]
     && array_keys($pkGroupOf($pkGroups, 'Vorsteuer')) === ['VI', 'VM']
-    && $pkGroupOf($pkGroups, 'Nur Steuer (Einfuhrsteuer, nachgeholte Vorsteuer)') === ['VI:nur-steuer' => 'VI — nur Steuer', 'VM:nur-steuer' => 'VM — nur Steuer']
+    && $pkGroupOf($pkGroups, 'Nur Steuer (Einfuhrsteuer, nachgeholte Vorsteuer)') === ['VI:nur-steuer' => 'VI · nur Steuer', 'VM:nur-steuer' => 'VM · nur Steuer']
     && array_diff(['UN', 'UR', 'US', 'UE', 'UA'], array_keys($pkGroupOf($pkGroups, 'Umsatzsteuer'))) === []
     && array_intersect($pkValues($pkGroups), ['BM', 'BI', 'BM2', 'BI2', 'VE', 'VK', 'VN']) === []
-    && str_starts_with($pkGroupOf($pkGroups, 'Vorsteuer')['VM'], 'VM — ')
+    && str_starts_with($pkGroupOf($pkGroups, 'Vorsteuer')['VM'], 'VM · ')
     && $pkChoices->taxChoices([], false) === [['group' => '', 'options' => [['value' => '-', 'label' => 'ohne MWST']]]],
     json_encode($pkGroups, JSON_UNESCAPED_UNICODE));
 
@@ -1754,10 +1754,10 @@ check('PK2 `ReceiptFields::vatChoice()` — the ONE parser of the select\'s valu
     && $pkParse('VM') === [['code' => 'VM', 'withoutVat' => false, 'taxOnly' => false, 'reverseCharge' => false], '']
     && $pkParse(' vi:nur-steuer ') === [['code' => 'VI', 'withoutVat' => false, 'taxOnly' => true, 'reverseCharge' => false], '']
     && $pkParse('UN:nur-steuer') === [null, '«Nur Steuer» geht nur mit einem Vorsteuer-Code (VM, VI).']
-    && $pkParse('BM') === [null, 'Bezugsteuer (BM) geht auf beide Seiten — als Sammelbuchung im Journal erfassen, nicht als Beleg.']
-    && $pkParse('VK') === [null, 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.']
-    && $pkParse('VE:nur-steuer') === [null, 'MWST-Code VE ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.']
-    && $pkParse('VM', false) === [null, 'Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.'] && $pkParse('-', false)[1] === ''
+    && $pkParse('BM') === [null, 'Bezugsteuer (BM) geht auf beide Seiten. Als Sammelbuchung im Journal erfassen, nicht als Beleg.']
+    && $pkParse('VK') === [null, 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.']
+    && $pkParse('VE:nur-steuer') === [null, 'MWST-Code VE ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.']
+    && $pkParse('VM', false) === [null, 'Die Firma ist nicht MWST-pflichtig: «ohne MWST» wählen.'] && $pkParse('-', false)[1] === ''
     && $pkParse(':nur-steuer') === [null, 'MWST-Code wählen.'] && $pkParse('VM:steuer')[1] === 'MWST-Code VM:STEUER gibt es nicht.'
     && \Z77\Module\Receipt\Services\ReceiptFields::vatToken('VM', false, true) === 'VM:nur-steuer' && \Z77\Module\Receipt\Services\ReceiptFields::vatToken(null, true) === '-'
     && \Z77\Module\Receipt\Services\ReceiptFields::vatToken('UN', false) === 'UN' && \Z77\Module\Receipt\Services\ReceiptFields::vatToken(null, false) === ''
@@ -1768,7 +1768,7 @@ check('PK2 `ReceiptFields::vatChoice()` — the ONE parser of the select\'s valu
 $pkVat      = ['1170', '1171', '2200'];
 $pkOffered  = static fn(array $accounts): array => array_values(array_intersect($pkVat, array_map(static fn($a) => $a->getNumber(), $accounts)));
 $pkBefore   = $pkOffered((new \Z77\Module\Receipt\Ui\ReceiptChoices($wire()))->accounts());
-$pkSentence = 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
+$pkSentence = 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.';
 $db->executeStatement("UPDATE mandator SET vat_settlement_from = '2026-01-01'");
 $em         = $wire();
 $pkChoices  = new \Z77\Module\Receipt\Ui\ReceiptChoices($em);
@@ -1796,7 +1796,7 @@ $pkReceipt = (new ReceiptCaptureService($wire()))->capture('20.00', jpeg(), 'pk.
 $pkFix     = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->update((int) $pkReceipt->getId(), $pkReceipt->getVersion(), new ReceiptCorrection('2026-11-10', '20.00', 'Vorsteuer PK', '1170', '1000', 'VM')), InvalidReceiptException::class);
 check('PK4 the server refuses as well (Rule 7) — every writer goes through `ReceiptFields`: a template naming 1170, a payment method naming 2200, a receipt corrected to Soll 1170 — each with the sentence under its field, nothing saved; a template with VK refused (the corrections are the Sammelbuchung\'s)',
     ($pkTpl['debit_account'] ?? '') === $pkSentence && ($pkPm['credit_account'] ?? '') === str_replace('1170', '2200', $pkSentence)
-    && ($pkTplVk['tax_code'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.'
+    && ($pkTplVk['tax_code'] ?? '') === 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.'
     && $pkFix instanceof InvalidReceiptException && ($pkFix->errors['debit'] ?? '') === $pkSentence
     && (new ReceiptTemplateService($wire()))->find('pkvst') === null && (new PaymentMethodService($wire()))->find('pkpm') === null
     && $db->fetchOne('SELECT debit_account FROM receipt WHERE id = ?', [$pkReceipt->getId()]) === null,
@@ -1815,7 +1815,7 @@ $rpGroups  = $rpChoices->taxChoices([], true, reverseCharge: true);
 $rpRc      = $pkGroupOf($rpGroups, \Z77\Module\Receipt\Ui\ReceiptChoices::GROUP_REVERSE_CHARGE);
 check('RP1 `taxChoices(…, reverseCharge: true)` adds the group «Bezugsteuer» after «Nur Steuer (…)» and before «Umsatzsteuer»: BI, BI2, BM, BM2 — value the plain code, label «BM — …», never as «nur Steuer»; every other group exactly as without the opt-in; the default (off) offers no reverse-charge code; a mandator not liable gets «ohne MWST» only, opt-in or not; `taxCodes(…, true)` names the four codes, `taxCodes()` none',
     array_column($rpGroups, 'group') === ['', 'Vorsteuer', \Z77\Module\Receipt\Ui\ReceiptChoices::GROUP_TAX_ONLY, 'Bezugsteuer', 'Umsatzsteuer']
-    && array_keys($rpRc) === ['BI', 'BI2', 'BM', 'BM2'] && str_starts_with($rpRc['BM'] ?? '', 'BM — ')
+    && array_keys($rpRc) === ['BI', 'BI2', 'BM', 'BM2'] && str_starts_with($rpRc['BM'] ?? '', 'BM · ')
     && array_values(array_filter($rpGroups, static fn(array $g) => $g['group'] !== 'Bezugsteuer')) === $rpChoices->taxChoices()
     && array_intersect($pkValues($rpChoices->taxChoices()), ['BM', 'BI', 'BM2', 'BI2']) === []
     && array_filter($pkValues($rpGroups), static fn(string $v) => str_starts_with($v, 'B') && str_contains($v, ':')) === []
@@ -1829,7 +1829,7 @@ $rpParse = static function (string $value, bool $rc, bool $liable = true) use ($
     $choice = $rpFields->vatChoice($value, 'tax_code', $errors, $liable, $rc);
     return [$choice, $errors['tax_code'] ?? ''];
 };
-$rpRcSentence = 'Bezugsteuer (BM) geht auf beide Seiten — als Sammelbuchung im Journal erfassen, nicht als Beleg.';
+$rpRcSentence = 'Bezugsteuer (BM) geht auf beide Seiten. Als Sammelbuchung im Journal erfassen, nicht als Beleg.';
 $rpTaxErrors  = [];
 check('RP2 `vatChoice(…, reverseCharge: true)` takes «BM» / « bi2 » and answers `reverseCharge: true` (for `GrossEntryBuilder::build(…, reverseCharge: true)`); every other answer `reverseCharge: false` («-», «VM», «VM:nur-steuer»); refused with the opt-in: «BM:nur-steuer» (input codes only), «BM» for a mandator not liable, «VK» (correction); WITHOUT the opt-in «BM» is refused with the unchanged sentence (also `taxCode()`); `vatToken()` writes a reverse-charge choice back as its plain code',
     $rpParse('BM', true) === [['code' => 'BM', 'withoutVat' => false, 'taxOnly' => false, 'reverseCharge' => true], '']
@@ -1838,8 +1838,8 @@ check('RP2 `vatChoice(…, reverseCharge: true)` takes «BM» / « bi2 » and an
     && $rpParse('VM:nur-steuer', true) === [['code' => 'VM', 'withoutVat' => false, 'taxOnly' => true, 'reverseCharge' => false], '']
     && $rpParse('-', true) === [['code' => null, 'withoutVat' => true, 'taxOnly' => false, 'reverseCharge' => false], '']
     && $rpParse('BM:nur-steuer', true) === [null, '«Nur Steuer» geht nur mit einem Vorsteuer-Code (VM, VI).']
-    && $rpParse('BM', true, false) === [null, 'Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.']
-    && $rpParse('VK', true) === [null, 'MWST-Code VK ist eine Vorsteuerkorrektur — nur als Sammelbuchung im Journal.']
+    && $rpParse('BM', true, false) === [null, 'Die Firma ist nicht MWST-pflichtig: «ohne MWST» wählen.']
+    && $rpParse('VK', true) === [null, 'MWST-Code VK ist eine Vorsteuerkorrektur, nur als Sammelbuchung im Journal.']
     && $rpParse('BM', false) === [null, $rpRcSentence]
     && $rpFields->taxCode('BM', 'tax_code', $rpTaxErrors) === null && $rpTaxErrors === ['tax_code' => $rpRcSentence]
     && \Z77\Module\Receipt\Services\ReceiptFields::vatToken('BM', false) === 'BM'
@@ -1903,7 +1903,7 @@ $txResp = $host->editAction();
 $txHtml = $render('Backend/ReceiptJournalController/edit', $host->context);
 check('TX3 the receipt window (board S5-1, parts 1 and 2): the shared select in groups — «VM — nur Steuer» selected; «Soll» read-only showing 1170 with «automatisch», the hidden `debit_kept` marked; the select asks `tax-fill` (core.js «fill», RECEIPT-TAXONLY-LOCK-001 — no script of its own: no `load-script`); the label «Betrag» (S56-3, no «inkl. MWST»)',
     str_contains($txHtml, '<optgroup label="Nur Steuer (Einfuhrsteuer, nachgeholte Vorsteuer)">') && str_contains($txHtml, '<optgroup label="Vorsteuer">')
-    && str_contains($txHtml, '<option value="VM:nur-steuer" selected>VM — nur Steuer</option>')
+    && str_contains($txHtml, '<option value="VM:nur-steuer" selected>VM · nur Steuer</option>')
     && preg_match('/id="receipt-debit"[^>]*value="1170"[^>]*data-fill-key="debit" readonly/', $txHtml) === 1 && str_contains($txHtml, 'data-fill-key="debit_note">automatisch</output>')
     && str_contains($txHtml, '<input type="hidden" name="debit_kept" value="=" data-fill-key="debit_kept">')
     && str_contains($txHtml, 'data-fill-url="/backend/finance/receipt-journal/tax-fill" data-fill-with="debit debit_kept"') && str_contains($txHtml, 'data-fill-with="date debit_kept"')
@@ -1963,7 +1963,7 @@ $host->listAction();
 $txList   = $render('Backend/ReceiptJournalController/listAction', $host->context);
 $txRun    = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-10-06'));
 check('TX7 the Belegjournal (board S5-1, part 5): the tax-only row shows Soll 1170 and «VM · nur Steuer»; under the list «VM · nur Steuer» is a VAT row of its own — base 0.00, tax 162.00 — and the customs part «ohne MWST» 45.30',
-    str_contains($txList, '>VM · nur Steuer<') && str_contains($txList, 'title="automatisch — das Vorsteuerkonto des MWST-Codes">1170<')
+    str_contains($txList, '>VM · nur Steuer<') && str_contains($txList, 'title="automatisch: das Vorsteuerkonto des MWST-Codes">1170<')
     && $txRun['postable'] && count($txRun['vat']) === 1 && $txRun['vat'][0]['code'] === 'VM' && $txRun['vat'][0]['taxOnly'] === true && $txRun['vat'][0]['rate'] === 810
     && $txRun['vat'][0]['base']->toDecimal() === '0.00' && $txRun['vat'][0]['tax']->toDecimal() === '162.00' && $txRun['withoutVat']->toDecimal() === '45.30' && $txRun['caughtUp'] === [],
     json_encode([$txRun['blocked'], array_map(static fn($v) => [$v['code'], $v['taxOnly'], $v['base']->toDecimal(), $v['tax']->toDecimal()], $txRun['vat'])], JSON_UNESCAPED_UNICODE));
@@ -1993,7 +1993,7 @@ $txLiable = (new ReceiptCaptureService($wire()))->capture('20.00', jpeg(), 'pfli
 (new ReceiptJournalService($wire(), 'Owner'))->delete((int) $txFree->getId(), $versionOf((int) $txFree->getId()));
 (new ReceiptJournalService($wire(), 'Owner'))->delete((int) $txLiable->getId(), $versionOf((int) $txLiable->getId()));
 check('TX9 a mandator NOT liable: «VM — nur Steuer» refused under the field («Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.»); the window offers «ohne MWST» only — selected, the capture decided it (RECEIPT-VAT-002)',
-    ($txFreeHost->context['errors'] ?? []) === ['tax_code' => 'Die Firma ist nicht MWST-pflichtig — «ohne MWST» wählen.']
+    ($txFreeHost->context['errors'] ?? []) === ['tax_code' => 'Die Firma ist nicht MWST-pflichtig: «ohne MWST» wählen.']
     && str_contains($txFreeHtml, '<option value="-" selected>ohne MWST</option>') && !str_contains($txFreeHtml, 'nur-steuer') && !str_contains($txFreeHtml, '<optgroup'),
     json_encode($txFreeHost->context['errors'] ?? null, JSON_UNESCAPED_UNICODE));
 check('TX9b RECEIPT-VAT-002 (hand check 2026-12-12): a mandator NOT liable, captured without a template → «ohne MWST» from the start, «MWST» not missing (stored so); a LIABLE mandator, same capture → the VAT stays undecided («MWST» missing)',
@@ -2011,7 +2011,7 @@ $host = $templateHost();
 $host->listAction();
 $txTplList = $render('Backend/ReceiptTemplateController/listAction', $host->context);
 check('TX10 the template window (board S5-1, part 3): the same select, «VM — nur Steuer» selected, asking `tax-fill` of the template mount (core.js «fill», no script — no `load-script`); «Soll» read-only, 1170 «automatisch»; the list row: Soll 1170 «automatisch», MWST «VM · nur Steuer»',
-    str_contains($txTplHtml, '<option value="VM:nur-steuer" selected>VM — nur Steuer</option>') && str_contains($txTplHtml, '<option value="-">ohne MWST</option>')
+    str_contains($txTplHtml, '<option value="VM:nur-steuer" selected>VM · nur Steuer</option>') && str_contains($txTplHtml, '<option value="-">ohne MWST</option>')
     && preg_match('/id="receipt-template-debit_account"[^>]*value="1170"[^>]*data-fill-key="debit" readonly/', $txTplHtml) === 1
     && str_contains($txTplHtml, 'data-fill-key="debit_note">automatisch</output>') && str_contains($txTplHtml, 'id="receipt-template-form" autocomplete="off" novalidate data-fill-scope')
     && str_contains($txTplHtml, 'data-fill-url="/backend/finance/receipt-template/tax-fill" data-fill-with="debit_account debit_kept"')
@@ -2070,7 +2070,7 @@ $nhF1      = 'Vorsteuer aus 2025 wird nicht nachgeholt — den Beleg «ohne MWST
 $nhOldName = \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($nhOld);
 check('NH1 across the calendar year (receipt 10.11.2025 in the settled 4th quarter 2025, the running period starts 1.10.2026): blocked with financial\'s F-1 sentence for «den Beleg»; posted anyway refused (INPUT_TAX_REFUSED) — nothing posted, nothing on 1179',
     $nhOldRun['blocked'] === [['id' => $nhOld->getId(), 'reason' => $nhOldName . ': ' . $nhF1]] && !$nhOldRun['postable']
-    && $nhOldPost?->reason === ReceiptRefusedException::INPUT_TAX_REFUSED && $nhOldPost->getMessage() === $nhOldName . ': ' . rtrim($nhF1, '.') . ' — nichts wurde verbucht.'
+    && $nhOldPost?->reason === ReceiptRefusedException::INPUT_TAX_REFUSED && $nhOldPost->getMessage() === $nhOldName . ': ' . rtrim($nhF1, '.') . '. Nichts wurde verbucht.'
     && $count('journal_entry') === $nhEntries && (float) $nh1179() === 0.0 && $db->fetchOne('SELECT state FROM receipt WHERE id = ?', [$nhOld->getId()]) === 'captured',
     json_encode([$nhOldRun['blocked'], $nhOldPost?->getMessage()], JSON_UNESCAPED_UNICODE));
 (new ReceiptJournalService($wire(), 'Owner'))->delete((int) $nhOld->getId(), $versionOf((int) $nhOld->getId()));
@@ -2078,7 +2078,7 @@ check('NH1 across the calendar year (receipt 10.11.2025 in the settled 4th quart
 $nhSaleRun  = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-08-20'));
 $nhSaleName = \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($nhSale);
 check('NH2 an OUTPUT code in the settled 3rd quarter is never caught up: blocked with financial\'s sentence + «; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.» (no «Belegdatum … legen» any more)',
-    $nhSaleRun['blocked'] === [['id' => $nhSale->getId(), 'reason' => $nhSaleName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.']],
+    $nhSaleRun['blocked'] === [['id' => $nhSale->getId(), 'reason' => $nhSaleName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr; nachgeholt wird nur Vorsteuer. Den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.']],
     json_encode($nhSaleRun['blocked'], JSON_UNESCAPED_UNICODE));
 $nhSale = (new ReceiptJournalService($wire(), 'Owner'))->update((int) $nhSale->getId(), $versionOf((int) $nhSale->getId()), new ReceiptCorrection('2026-08-20', '21.60', 'Verkauf Kasse', '6500', '1000', '', true));
 
@@ -2087,8 +2087,8 @@ $useRequest(['cutoff' => '2026-08-31'], null, true);
 $host = $journalHost();
 $host->confirmPostAction();
 $nhWindow = $render('Backend/ReceiptJournalController/confirmPost', $host->context);
-$nhLineB  = 'Beleg ' . $nhBuero->getId() . ' · Büromaterial: 3. Quartal 2026 ist abgerechnet — Aufwand am 12.08.2026 ohne MWST, Vorsteuer 4.05 am 01.10.2026 nachgeholt.';
-$nhLineZ  = 'Beleg ' . $nhZoll->getId() . ' · Einfuhrsteuer Sendung 4711: 3. Quartal 2026 ist abgerechnet — Vorsteuer 81.00 am 01.10.2026 nachgeholt.';
+$nhLineB  = 'Beleg ' . $nhBuero->getId() . ' · Büromaterial: 3. Quartal 2026 ist abgerechnet. Aufwand am 12.08.2026 ohne MWST, Vorsteuer 4.05 am 01.10.2026 nachgeholt.';
+$nhLineZ  = 'Beleg ' . $nhZoll->getId() . ' · Einfuhrsteuer Sendung 4711: 3. Quartal 2026 ist abgerechnet. Vorsteuer 81.00 am 01.10.2026 nachgeholt.';
 check('NH3 within the calendar year (board S5-3, part 2, without its warnings): the run up to 31.08.2026 is postable — five entries (expense + tax entry each for the two receipts with input tax, one for the one without VAT); per caught-up receipt ONE grey line in the window, nothing to tick; VM counts the caught-up 4.05 and 81.00',
     $nhRun['postable'] && $nhRun['blocked'] === [] && $nhRun['entries'] === 5 && array_column($nhRun['caughtUp'], 'line') === [$nhLineB, $nhLineZ]
     && $nhRun['caughtUp'][0]['taxDate']->format('Y-m-d') === '2026-10-01' && str_contains($nhWindow, e($nhLineB)) && str_contains($nhWindow, e($nhLineZ)) && str_contains($nhWindow, 'data-post-confirm-note')
@@ -2156,7 +2156,7 @@ $nhLateFix   = caught(fn() => (new ReceiptJournalService($wire(), 'Owner'))->upd
 check('NH7 the receipt window offers the accounts for the RECEIPT\'s date: dated 15.09.2025 (before «Abrechnung ab») 1170 is in the list and taken as Soll; dated 04.10.2026 it is neither offered nor taken (the sentence under «Soll»)',
     str_contains($nhEarlyHtml, '<option value="1170">') && !str_contains($nhLateHtml, '<option value="1170">') && $nhEarlyFix === null
     && $db->fetchOne('SELECT debit_account FROM receipt WHERE id = ?', [$nhEarly->getId()]) === '1170'
-    && ($nhLateFix?->errors['debit'] ?? '') === 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.',
+    && ($nhLateFix?->errors['debit'] ?? '') === 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.',
     json_encode([$nhEarlyFix?->getMessage(), $nhLateFix?->errors], JSON_UNESCAPED_UNICODE));
 
 $nhCode       = static fn(string $file): string => (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', (string) file_get_contents($root . '/packages/module-receipt/src/Services/' . $file));   // code only, comments stripped
@@ -2191,7 +2191,7 @@ $rcAfter   = $rcCap('2026-11-05', 'Cloud-Abo November');
 $rc1179    = $nh1179();
 $rcName    = static fn(Receipt $r): string => \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($r);
 $rcO8      = 'Die Bezugsteuer gehört in die Periode 3. Quartal 2026, sie ist abgerechnet — den Beleg «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 3. Quartal 2026 erfassen.';
-$rcHint    = 'Beleg ' . $rcAfter->getId() . ' · Cloud-Abo November: Belegdatum nach «Abrechnung bis» — z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
+$rcHint    = 'Beleg ' . $rcAfter->getId() . ' · Cloud-Abo November: Belegdatum nach «Abrechnung bis». z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
 $rcRun     = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-11-05'));
 $rcBlocked = array_column($rcRun['blocked'], 'reason', 'id');
 check('RC1 captured with the template «Cloud-Abo» (BI, standard); the run up to 05.11.2026 is blocked by exactly two: the receipt of 15.06. (before «Abrechnung ab») with financial\'s sentence + «; beim Beleg «ohne MWST» wählen», the receipt of 20.08. (a POSTED quarter of the SAME calendar year) with the O-8 sentence for «den Beleg» — NOT caught up (no grey «nachgeholt» line, O-3); the receipt after «Abrechnung bis» gets the grey hint (D-4), the open one nothing',
@@ -2207,7 +2207,7 @@ check('RC1 captured with the template «Cloud-Abo» (BI, standard); the run up t
 $rcCheck = static fn(string $from, string $to): array => array_map(static fn($f) => $f->message, iterator_to_array((new \Z77\Module\Receipt\Close\UnpostedReceiptsCheck())->check('vat-return', ['from' => new \DateTimeImmutable($from), 'to' => new \DateTimeImmutable($to)]), false));
 $rcQ4    = $rcCheck('2026-10-01', '2026-12-31');
 check('RC2 (O-8) the blocking open point at «MWST buchen» looks only at the period being posted: the 4th quarter names its two receipts still in the journal (the reverse charge of 15.10. has no entry yet) — the refused receipt of the posted 3rd quarter is not among them',
-    $rcQ4 === ['2 Belege dieser Periode im Belegjournal noch nicht verbucht — zuerst «Journal verbuchen».'],
+    $rcQ4 === ['2 Belege dieser Periode im Belegjournal noch nicht verbucht. Zuerst «Journal verbuchen».'],
     json_encode($rcQ4, JSON_UNESCAPED_UNICODE));
 
 // The run posted anyway (the receipt of 15.06. deleted first — it would be refused by the ledger before):
@@ -2217,7 +2217,7 @@ $rcAugRun  = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \
 $rcEntries = $count('journal_entry');
 $rcRefused = caught(fn() => (new ReceiptJournalPostingService($wire(), 'Owner'))->post(new \DateTimeImmutable('2026-08-31'), $rcAugRun['seen']), ReceiptRefusedException::class);
 check('RC3 posted anyway, the receipt of 20.08. is refused (REVERSE_CHARGE_REFUSED) with the O-8 sentence + « — nichts wurde verbucht.»; no entry written, no key `receipt:{id}:vat`, 1179 untouched — the reverse charge is never caught up through the transit account',
-    $rcRefused?->reason === ReceiptRefusedException::REVERSE_CHARGE_REFUSED && $rcRefused->getMessage() === $rcName($rcSettled) . ': ' . rtrim($rcO8, '.') . ' — nichts wurde verbucht.'
+    $rcRefused?->reason === ReceiptRefusedException::REVERSE_CHARGE_REFUSED && $rcRefused->getMessage() === $rcName($rcSettled) . ': ' . rtrim($rcO8, '.') . '. Nichts wurde verbucht.'
     && $count('journal_entry') === $rcEntries && $nh1179() === $rc1179 && $db->fetchOne('SELECT state FROM receipt WHERE id = ?', [$rcSettled->getId()]) === 'captured'
     && (int) $db->fetchOne('SELECT COUNT(*) FROM journal_entry WHERE idempotency_key = ?', ['receipt:' . $rcSettled->getId() . ':vat']) === 0,
     json_encode([$rcRefused?->reason, $rcRefused?->getMessage()], JSON_UNESCAPED_UNICODE));

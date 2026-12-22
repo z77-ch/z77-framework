@@ -238,7 +238,7 @@ trait ReceiptJournalControllerTrait
         $request = DI::getRequest();
         $receipt = $this->receiptJournal()->find((int) $request->getGetParameter('id'));
         if ($receipt === null) {
-            return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr — das Belegjournal neu laden.');
+            return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr. Das Belegjournal neu laden.');
         }
         $values = self::receiptValues($receipt);
         $errors = [];
@@ -255,7 +255,7 @@ trait ReceiptJournalControllerTrait
                 ));
 
                 return $this->receiptSaved(ReceiptPostingBuilder::name($saved) . ' gespeichert'
-                    . ($saved->isComplete() ? ' — vollständig.' : ' — noch unvollständig, es fehlt: ' . implode(', ', $saved->missing()) . '.'));
+                    . ($saved->isComplete() ? ', vollständig.' : ', noch unvollständig, es fehlt: ' . implode(', ', $saved->missing()) . '.'));
             } catch (InvalidReceiptException $e) {
                 $errors = $e->errors;
             } catch (ReceiptRefusedException $e) {
@@ -324,16 +324,16 @@ trait ReceiptJournalControllerTrait
                     $bank->take($take['id'], $take['version'], $take['movement']);
                     $taken++;
                 } catch (ReceiptRefusedException $e) {
-                    $refused[] = $e->reason === ReceiptRefusedException::CHANGED ? 'Beleg ' . $take['id'] . ': inzwischen geändert oder gelöscht — nicht zugeordnet' : rtrim($e->getMessage(), '.');
+                    $refused[] = $e->reason === ReceiptRefusedException::CHANGED ? 'Beleg ' . $take['id'] . ': inzwischen geändert oder gelöscht, nicht zugeordnet' : rtrim($e->getMessage(), '.');
                 } catch (\Doctrine\DBAL\Exception $e) {
                     if (!self::receiptLockConflict($e)) {
                         throw $e;
                     }
-                    $refused[] = 'Beleg ' . $take['id'] . ': gleichzeitig von jemand anderem bearbeitet — nicht zugeordnet';
+                    $refused[] = 'Beleg ' . $take['id'] . ': gleichzeitig von jemand anderem bearbeitet, nicht zugeordnet';
                 }
             }
             if ($taken === 0 && $refused === []) {
-                return $this->receiptRefuse('Keine Zahlung angekreuzt — nichts zugeordnet.');
+                return $this->receiptRefuse('Keine Zahlung angekreuzt, nichts zugeordnet.');
             }
 
             return $this->receiptSaved(
@@ -346,7 +346,7 @@ trait ReceiptJournalControllerTrait
         if ($id > 0) {
             $single = $this->receiptJournal()->find($id);
             if ($single === null) {
-                return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr — das Belegjournal neu laden.');
+                return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr. Das Belegjournal neu laden.');
             }
             if ($bank->linkOf($single) !== null) {
                 return $this->receiptRefuse(ReceiptPostingBuilder::name($single) . ' ist bereits einer Bankbewegung zugeordnet.');
@@ -402,7 +402,7 @@ trait ReceiptJournalControllerTrait
         $request = DI::getRequest();
         $id      = (int) $request->getGetParameter('id');
         if (!$request->isPost() || $id <= 0) {
-            return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr — das Belegjournal neu laden.');
+            return $this->receiptRefuse('Diesen Beleg gibt es nicht mehr. Das Belegjournal neu laden.');
         }
         try {
             $released = $this->receiptJournal()->releaseMovement($id, (int) ($request->getPostParameters()['version'] ?? 0));
@@ -425,7 +425,7 @@ trait ReceiptJournalControllerTrait
         $request = DI::getRequest();
         $receipt = $this->receiptJournal()->find((int) $request->getGetParameter('id'));
         if ($receipt === null || !$receipt->isCaptured()) {
-            return $this->receiptRefuse('Dieser Beleg ist nicht mehr im Belegjournal — neu laden.');
+            return $this->receiptRefuse('Dieser Beleg ist nicht mehr im Belegjournal. Neu laden.');
         }
         $amount = '';
         $errors = [];
@@ -436,7 +436,7 @@ trait ReceiptJournalControllerTrait
                 [$kept, $part] = $this->receiptJournal()->split((int) $receipt->getId(), (int) ($post['version'] ?? 0), $amount);
 
                 return $this->receiptSaved('Beleg aufgeteilt: ' . AmountFormat::of($kept->getAmount()) . ' bleiben, ' . AmountFormat::of($part->getAmount())
-                    . ' stehen als ' . ReceiptPostingBuilder::name($part) . ' im Journal — dort Soll und MWST ergänzen.');
+                    . ' stehen als ' . ReceiptPostingBuilder::name($part) . ' im Journal. Dort Soll und MWST ergänzen.');
             } catch (InvalidReceiptException $e) {
                 $errors = $e->errors;
             } catch (ReceiptRefusedException $e) {
@@ -462,7 +462,7 @@ trait ReceiptJournalControllerTrait
         $request = DI::getRequest();
         $receipt = $this->receiptJournal()->find((int) $request->getGetParameter('id'));
         if ($receipt === null || !$receipt->isCaptured()) {
-            return $this->receiptRefuse('Dieser Beleg ist nicht mehr im Belegjournal — neu laden.');
+            return $this->receiptRefuse('Dieser Beleg ist nicht mehr im Belegjournal. Neu laden.');
         }
         $photo  = $this->receiptPhotos([$receipt->getDocumentId()])[$receipt->getDocumentId()] ?? ReceiptPhoto::missing($receipt->getDocumentId());
         $shared = $this->receiptRows()->countSharingDocument($receipt->getDocumentId(), (int) $receipt->getId()) > 0;
@@ -481,7 +481,7 @@ trait ReceiptJournalControllerTrait
                     $text .= ' Das Foto liegt im Papierkorb der Dokumente.';
                 } catch (\Throwable $e) {
                     error_log('receipt photo to trash: ' . $documentId . ': ' . get_class($e) . ': ' . $e->getMessage());
-                    $text .= ' Das Foto konnte nicht in den Papierkorb — es bleibt unter «Belege» in den Dokumenten.';
+                    $text .= ' Das Foto konnte nicht in den Papierkorb. Es bleibt unter «Belege» in den Dokumenten.';
                 }
             }
 
@@ -571,7 +571,7 @@ trait ReceiptJournalControllerTrait
         $request = DI::getRequest();
         $raw     = trim((string) $request->getGetParameter('cutoff'));
         $cutOff  = $raw === '' ? null : ManualEntryForm::parseDate($raw);
-        $note    = $raw !== '' && $cutOff === null ? 'Der Stichtag «' . $raw . '» ist kein Datum — es gilt heute.' : '';
+        $note    = $raw !== '' && $cutOff === null ? 'Der Stichtag «' . $raw . '» ist kein Datum. Es gilt heute.' : '';
         $cutOff ??= ReceiptJournalPostingService::defaultCutOff();
         $preview = $this->receiptPosting()->preview($cutOff);
         $pending = $this->receiptJournal()->pending();
@@ -624,7 +624,7 @@ trait ReceiptJournalControllerTrait
         } catch (\Doctrine\DBAL\Exception $e) {
             error_log('receipt journal posting: ' . get_class($e) . ': ' . $e->getMessage());
 
-            return $this->receiptPostRefused('Nichts wurde verbucht: ' . (self::receiptLockConflict($e) ? self::RECEIPT_LOCK_MESSAGE : 'die Datenbank hat das Verbuchen abgelehnt — nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
+            return $this->receiptPostRefused('Nichts wurde verbucht: ' . (self::receiptLockConflict($e) ? self::RECEIPT_LOCK_MESSAGE : 'die Datenbank hat das Verbuchen abgelehnt. Nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
         }
         $count = $protocol->getReceiptCount();
         $flash = 'Belegjournal verbucht bis ' . $cutOff->format('d.m.Y') . ': ' . ($count === 1 ? '1 Beleg' : $count . ' Belege') . ', Total ' . AmountFormat::of($protocol->getGrossTotal()) . '.';
@@ -649,7 +649,7 @@ trait ReceiptJournalControllerTrait
 
     // ── answers and helpers ──────────────────────────────────────────────
 
-    private const RECEIPT_LOCK_MESSAGE = 'Jemand anderes hat gleichzeitig an denselben Belegen gearbeitet — nichts gespeichert. Bitte neu laden und nochmals versuchen.';
+    private const RECEIPT_LOCK_MESSAGE = 'Jemand anderes hat gleichzeitig an denselben Belegen gearbeitet. Nichts gespeichert. Bitte neu laden und nochmals versuchen.';
 
     /** A window of $template for $receipt (edit, split, confirmDelete) — the receipt help (a section per field of all three) attached before html(). */
     private function receiptWindow(string $template, Receipt $receipt, array $context): HtmlResponse

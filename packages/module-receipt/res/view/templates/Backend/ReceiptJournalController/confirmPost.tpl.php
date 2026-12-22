@@ -47,7 +47,7 @@ if ($later > 0) {
     $notes[] = ($later === 1 ? '1 späterer Beleg bleibt' : $later . ' spätere Belege bleiben') . ' im Journal.';
 }
 if (!$preview['withoutVat']->isZero()) {
-    $vat[] = ['code' => 'ohne', 'label' => 'ohne MWST', 'rate' => '—', 'base' => $fmt($preview['withoutVat']), 'tax' => '—'];
+    $vat[] = ['code' => 'ohne', 'label' => 'ohne MWST', 'rate' => '–', 'base' => $fmt($preview['withoutVat']), 'tax' => '–'];
 }
 ?>
 <?= $this->partial('partials/postConfirm', [
@@ -69,11 +69,11 @@ if (!$preview['withoutVat']->isZero()) {
         // No 'hint': what the cut-off takes is the help section `cutoff` (list.help, backend-screen.md §5).
     ],
     'errors'      => array_map(static fn(array $b) => ['label' => $b['label'], 'reason' => $b['reason'], 'url' => $actionBase . '/edit?id=' . (int) $b['id']], $blockers),
-    'errorsTitle' => (count($blockers) === 1 ? '1 Beleg' : count($blockers) . ' Belege') . ' bis ' . $day . ' so nicht verbuchbar — zuerst ergänzen, umdatieren oder löschen:',
-    'empty'       => $count === 0 ? 'Bis zum Stichtag ' . $day . ' ist kein Beleg im Belegjournal — nichts zu verbuchen.' : '',
+    'errorsTitle' => (count($blockers) === 1 ? '1 Beleg' : count($blockers) . ' Belege') . ' bis ' . $day . ' so nicht verbuchbar. Zuerst ergänzen, umdatieren oder löschen:',
+    'empty'       => $count === 0 ? 'Bis zum Stichtag ' . $day . ' ist kein Beleg im Belegjournal, nichts zu verbuchen.' : '',
     'facts'       => [['Belege bis ' . $day, (string) $count], ['Total', $fmt($preview['gross'])]],
     'vat'         => $vat,
     'notes'       => $notes,
-    'hint'        => 'Verbucht wird der ganze Lauf in einem Schritt — alles oder nichts; danach sind die Belege unveränderlich. Kam inzwischen ein Beleg dazu oder wurde einer geändert, wird nichts verbucht.',
+    'hint'        => 'Verbucht wird der ganze Lauf in einem Schritt, alles oder nichts; danach sind die Belege unveränderlich. Kam inzwischen ein Beleg dazu oder wurde einer geändert, wird nichts verbucht.',
     'back'        => $actionBase . '/list',
 ], 'Z77\\Shared') ?>

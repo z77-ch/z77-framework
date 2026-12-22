@@ -116,7 +116,7 @@ final class ReceiptChoices
 
     /**
      * The VAT select as option groups, in the board's order: «ohne MWST» (no group), «Vorsteuer»
-     * (the input codes), «Nur Steuer (…)» (one «VM — nur Steuer» per input code — an own «VM2»
+     * (the input codes), «Nur Steuer (…)» (one «VM · nur Steuer» per input code — an own «VM2»
      * appears there by itself), «Bezugsteuer» (the reverse-charge codes of the country pack — BM, BI,
      * BM2, BI2 and an own code of that category — ONLY with `$reverseCharge`, default off: the save
      * of a caller that does not pass it refuses such a code), «Umsatzsteuer» (the output, zero-rated
@@ -124,7 +124,7 @@ final class ReceiptChoices
      * rule — active plus `$keep` (`TaxCodeRepository::selectable()`), and only for a mandator liable
      * to VAT: one NOT liable gets «ohne MWST» only. Each option's `value` is what
      * `ReceiptFields::vatChoice()` parses (a reverse-charge option: its plain code, `BM`); a group
-     * without an option is left out. The placeholder «— wählen —» is the template's.
+     * without an option is left out. The placeholder «– wählen –» is the template's.
      *
      * @param list<string> $keep          the record's own code(s) — offered even when inactive
      * @param bool         $reverseCharge true = offer the group «Bezugsteuer» (opt-in, default off)
@@ -138,12 +138,12 @@ final class ReceiptChoices
         }
         $input = $taxOnly = $rc = $output = [];
         foreach ($this->taxCodes($keep, $reverseCharge) as $code) {
-            $label = $code->getCode() . ' — ' . $code->getLabel();
+            $label = $code->getCode() . ' · ' . $code->getLabel();
             if ($code->category() === TaxCategory::ReverseCharge) {
                 $rc[] = ['value' => ReceiptFields::vatToken($code->getCode(), false), 'label' => $label];
             } elseif ($code->category()->allowsTaxOnly()) {
                 $input[]   = ['value' => ReceiptFields::vatToken($code->getCode(), false), 'label' => $label];
-                $taxOnly[] = ['value' => ReceiptFields::vatToken($code->getCode(), false, true), 'label' => $code->getCode() . ' — nur Steuer'];
+                $taxOnly[] = ['value' => ReceiptFields::vatToken($code->getCode(), false, true), 'label' => $code->getCode() . ' · nur Steuer'];
             } else {
                 $output[] = ['value' => ReceiptFields::vatToken($code->getCode(), false), 'label' => $label];
             }

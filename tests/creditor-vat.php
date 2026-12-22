@@ -618,7 +618,7 @@ $vlRefused = $refusedInvoice(fn() => $service()->update($vlLater, $vOf($vlLater)
     [['text' => 'Altbestand', 'account' => '1170', 'tax' => '-', 'amount' => '50.00']]));
 check('VL2 the line check asks the lock for the day the invoice is booked on («bezahlt am», else the invoice date — not today): 1170 on an invoice paid 05.09.2025 (before «Abrechnung ab») saves; moved to 05.10.2025 it is refused at the line with receipt\'s sentence',
     $linesOf($vlLater)[0]['account'] === '1170'
-    && ($vlRefused['line_0_account'] ?? '') === 'Konto 1170 ist ein MWST-Konto — die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.'
+    && ($vlRefused['line_0_account'] ?? '') === 'Konto 1170 ist ein MWST-Konto. Die Steuer schreibt z77 aus dem MWST-Code. Ein anderes Konto wählen und den MWST-Code setzen.'
     && \Z77\Module\Creditor\Services\CreditorInvoiceService::lockDate(null, day('2025-09-01'))->format('Y-m-d') === '2025-09-01'
     && \Z77\Module\Creditor\Services\CreditorInvoiceService::lockDate(day('2025-10-05'), day('2025-09-01'))->format('Y-m-d') === '2025-10-05',
     json_encode([$linesOf($vlLater), $vlRefused], JSON_UNESCAPED_UNICODE));
