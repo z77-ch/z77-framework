@@ -565,7 +565,7 @@ body.backend {
         --shell-card-hi:   color-mix(in srgb, var(--be-accent-page) 20%, var(--be-surface-page));
     }
 
-    .be-shell-add__item { padding: 8px 10px; }
+    .be-shell-add__item { padding: 8px calc(10px + 1rem) 8px 10px; }   // the same air at the end as every menu
     .be-shell-add__item[aria-current] { background: var(--shell-card-hi); color: var(--be-accent); }
 }
 .be-shell-band__slot--1 {
@@ -588,7 +588,9 @@ body.backend {
     align-items:   center;
     gap:           var(--space-2);
     width:         100%;
-    padding:       var(--space-1) var(--space-2);
+    // 1rem more at the END: the longest item sets the panel's width, and its «…» stood against the
+    // edge (owner 2026-12-22: «mehr Luft rechts»).
+    padding:       var(--space-1) calc(var(--space-2) + 1rem) var(--space-1) var(--space-2);
     border:        0;
     background:    transparent;
     border-radius: var(--radius-sm);
