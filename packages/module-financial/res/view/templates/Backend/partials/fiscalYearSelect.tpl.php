@@ -28,7 +28,7 @@ $current = $allOn ? null : $fySelection['current']->getCode();
 <details class="be-shell-add be-shell-add--select">
     <summary class="be-btn be-btn--ghost" aria-label="Geschäftsjahr wählen">
         <span class="be-btn__label"><?php if ($allOn): ?><span class="be-shell-select__value">Alle Jahre</span><?php else: ?>Geschäftsjahr <span class="be-shell-select__value"><?= e($current) ?></span><?php endif; ?></span>
-        <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        <span class="be-caret be-shell-add__chevron" aria-hidden="true"></span>
     </summary>
     <nav class="be-shell-add__panel" aria-label="Geschäftsjahre">
         <?php foreach ($fySelection['years'] as $candidate): $code = $candidate->getCode(); ?>

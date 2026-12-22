@@ -735,7 +735,7 @@ try {
             { id: 41, parent: 40, name: 'Kurse', note: '/frontend/main/index/kurse' }, { id: 42, parent: 41, name: 'Yoga', note: '/frontend/main/index/yoga' }] };
     const TP_FORM = '<form id="navform"><input name="name" value="Zum Yoga"><div class="be-form__field" data-z77-field-wrapper>'
         + '<div class="be-tree-picker be-tree-picker--field" id="navigation-ref" data-tree-picker data-tree-picker-field>'
-        + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">– kein Verweis</span><span class="be-tree-picker__caret" aria-hidden="true">▼</span></summary>'
+        + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">– kein Verweis</span><span class="be-caret" aria-hidden="true"></span></summary>'
         + '<div class="be-tree-picker__panel be-tree-picker__fallback" aria-label="Verweis" data-tree-picker-fallback></div></details>'
         + '<button type="button" class="be-tree-picker__clear" data-tree-picker-clear title="Verweis entfernen" aria-label="Verweis: Verweis entfernen" hidden>×</button>'
         + '<select class="be-tree-picker__select" name="ref" aria-label="Verweis" data-tree-picker-select><option value="" selected>– kein Verweis</option>'
@@ -805,7 +805,7 @@ try {
         const data = { value, all: required ? { label: none, value: '0', pick: false } : { label: none, value: '0' }, nodes: GP_NODES, text: GP_TEXT };
         return '<div class="be-form__field" data-z77-field-wrapper><label for="' + selectId + '">' + label + '</label>'
             + '<div class="be-tree-picker be-tree-picker--field" id="' + id + '" data-tree-picker data-tree-picker-field>'
-            + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">' + none + '</span><span class="be-tree-picker__caret" aria-hidden="true">▼</span></summary>'
+            + '<details class="be-tree-picker__details" hidden><summary class="be-tree-picker__field"><span class="be-tree-picker__value">' + none + '</span><span class="be-caret" aria-hidden="true"></span></summary>'
             + '<div class="be-tree-picker__panel be-tree-picker__fallback" aria-label="' + label + '" data-tree-picker-fallback></div></details>'
             + (required ? '' : '<button type="button" class="be-tree-picker__clear" data-tree-picker-clear title="x" aria-label="x" hidden>×</button>')
             + '<select class="be-tree-picker__select" name="' + name + '" id="' + selectId + '" aria-label="' + label + '"' + (invalid ? ' aria-invalid="true"' : '') + ' data-tree-picker-select>'

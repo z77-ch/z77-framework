@@ -6,7 +6,7 @@
 //
 //   .be-tree-picker                 the root (`[data-tree-picker]`): the field + «×»
 //     .be-tree-picker__field        the <summary>: a FIELD (ADR-051 input look, like `.be-status-field`)
-//       __label / __value / __up / __caret   «WARENGRUPPE», the path (the upper part muted), ▼
+//       __label / __value / __up / .be-caret   «Warengruppe», the path (the upper part muted), the caret
 //     .be-tree-picker__clear        «×» — a link that clears the filter
 //     .be-tree-picker__panel        the card under the field: without the script the indented links
 //                                   (`__fallback`, `__link`, depth in `--be-tree-picker-depth`), with it
@@ -62,7 +62,6 @@
     font-weight:   var(--font-weight-semibold);
 }
 .be-tree-picker__up    { color: var(--be-muted); font-weight: var(--font-weight-normal); }
-.be-tree-picker__caret { flex: none; color: var(--be-muted); font-size: .65rem; }
 .be-tree-picker__clear {
     flex:            none;
     padding:         .15rem .4rem;

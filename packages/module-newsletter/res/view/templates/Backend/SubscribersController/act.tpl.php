@@ -27,7 +27,7 @@ $origin     = 'region:' . ($listRegion ?? \Z77\Module\Newsletter\Ui\Subscribers\
     </div>
     <button type="button" class="be-btn be-btn--primary be-shell-add__toggle" data-panel-trigger
             aria-haspopup="true" aria-expanded="false" aria-label="Weitere Arten" title="Weitere Arten">
-        <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        <span class="be-caret be-shell-add__chevron" aria-hidden="true"></span>
     </button>
     <div class="be-shell-add__panel" hidden data-panel role="menu" aria-label="Marketing-Datensätze hinzufügen">
         <a class="be-shell-add__item" role="menuitem" href="<?= e($add) ?>" data-window-open="<?= e($add) ?>" data-origin="<?= e($origin) ?>">

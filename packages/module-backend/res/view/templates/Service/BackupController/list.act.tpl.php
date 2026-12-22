@@ -34,7 +34,7 @@ $kinds = [
     </form>
     <button type="button" class="be-btn be-btn--primary be-shell-add__toggle" data-panel-trigger
             aria-haspopup="true" aria-expanded="false" aria-label="Sicherung wählen" title="Sicherung wählen">
-        <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+        <span class="be-caret be-shell-add__chevron" aria-hidden="true"></span>
     </button>
     <div class="be-shell-add__panel" hidden data-panel role="menu" aria-label="Sicherung starten">
         <?php foreach ($kinds as $type => [$label, $icon]):

@@ -170,7 +170,7 @@ if ($isNew) {
     $statusLabel = $status?->getLabel() ?? $order->getStatusCode();
     $extra .= '<a class="be-status-field be-status-field--' . $tone($phase) . '" href="' . e($actionBase . '/status?id=' . $id) . '" data-window-link title="Status ändern …">'
         . '<span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span>'
-        . '<span class="be-status-field__name">' . e($statusLabel) . '</span><span class="be-status-field__caret" aria-hidden="true">▼</span></a>'
+        . '<span class="be-status-field__name">' . e($statusLabel) . '</span><span class="be-caret" aria-hidden="true"></span></a>'
         . '<span class="z77-form-actions__spacer"></span>';
 }
 if (!$isNew) {
@@ -199,7 +199,7 @@ if (!$isNew) {
     }
     if ($prints !== []) {
         // A CSS-only menu (`<details>`, the `.be-shell-add--select` anatomy) — no script (Rule 7).
-        $extra .= '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $printWaits . '>Drucken ▾</summary>'
+        $extra .= '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $printWaits . '>Drucken <span class="be-caret" aria-hidden="true"></span></summary>'
             . '<div class="be-shell-add__panel" role="menu" aria-label="Drucken">' . implode('', $prints) . '</div></details>';
     }
     // «Senden ▾» (owner 2026-11-13, «the way invoices are sent»): the documents the order HAS today by e-mail
@@ -208,7 +208,7 @@ if (!$isNew) {
     $mailDocuments = $mailDocuments ?? [];
     if ($mailDocuments !== []) {
         $sends = array_map(static fn(string $kind): string => '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-mail?id=' . $id . '&doc=' . $kind) . '" data-window-link title="' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' per E-Mail an die Rechnungsadresse senden"' . $sendWaits . '>' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' …</a>', $mailDocuments);
-        $extra .= '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $sendWaits . '>Senden ▾</summary>'
+        $extra .= '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $sendWaits . '>Senden <span class="be-caret" aria-hidden="true"></span></summary>'
             . '<div class="be-shell-add__panel" role="menu" aria-label="Senden">' . implode('', $sends) . '</div></details>';
     }
     // Total 0 (owner 2026-10-20): no invoice, no «Fakturieren …» — the hint stands under the action row.

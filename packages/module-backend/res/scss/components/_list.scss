@@ -561,7 +561,7 @@ a.be-list__col:hover { color: var(--be-text); }
  * and disabled), a muted last line. One column of checkboxes — it fits a phone.
  *
  *   <div class="be-list__columns">
- *     <button class="be-list__columns-button" popovertarget="debtor-find-columns">Spalten ▾</button>
+ *     <button class="be-list__columns-button" popovertarget="debtor-find-columns">Spalten <span class="be-caret" aria-hidden="true"></span></button>
  *     <div class="be-list__columns-pop" id="debtor-find-columns" popover role="dialog">
  *       <form method="post" action="/backend/system/system/save-list-columns">
  *         <p class="be-list__columns-title">Spalten</p>
@@ -582,7 +582,6 @@ a.be-list__col:hover { color: var(--be-text); }
     cursor:      pointer;
     @include link.hover($bleed: .3rem);
 }
-.be-list__columns-button > [aria-hidden] { font-size: .8em; color: var(--be-muted); }
 .be-list__columns-pop {
     width:          min(18rem, calc(100vw - 2rem));
     max-height:     calc(100vh - 14vh - 2rem);

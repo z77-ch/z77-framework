@@ -47,7 +47,8 @@ button, input, select, textarea {
  *
  * That trap was worked around twice before it was fixed here — the DMS file
  * select restores `appearance: auto` by hand and says why (_filelist.scss),
- * and `.be-form__field select` does the same for selects. A control that
+ * and `.be-form__field select` did the same for selects (since 2026-12-22 it
+ * draws the shared caret, `tokens/_caret.scss`). A control that
  * disappears unless every author remembers a workaround is a broken default,
  * not a strict one.
  *

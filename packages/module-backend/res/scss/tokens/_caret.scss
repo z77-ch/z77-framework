@@ -1,0 +1,74 @@
+/* The caret (owner 2026-12-22, SELECT-CARET-001) — the ONE home of the «opens a list» chevron of
+   every select-like control of the backend: a native <select>, the tree picker and the list
+   filters, the status field, the rail-top selection, the action-cell pickers and the menu buttons
+   («Drucken», «Senden», «Spalten»). Tokens on the .be viewArea wrapper, not :root (ADR-018).
+
+   The look: 1rem wide (it grows with the font slider), half as high, a 2px stroke in the TEXT
+   colour of its control (`currentColor`), as far from the control's right border as the text is
+   from its left border.
+
+   Drawn as two linear gradients — a «\» and a «/», each a square half of the caret — because a
+   gradient is the one background image that can read `currentColor`: a native <select> has no
+   pseudo-element for a mask, and a data-URI SVG cannot take the text colour (the fixed grey of
+   the former `--be-select-caret`, BE-INPUT-001). Each stroke has a 1px soft edge, so the 2px read
+   as 2px without stair steps. The SAME image serves the empty `.be-caret` element
+   (`components/_icon.scss`) in the controls whose caret is markup — one look everywhere.
+
+   ⚠️ Forced colours (Windows contrast themes) drop every background image that is not a url():
+   a <select> then gets its native caret back, a `.be-caret` opts out of the forcing and keeps
+   its strokes in the forced text colour. Both are in the mixins below.
+
+   Use the mixins: `caret.select($gap, $inset)` on a <select>, `caret.glyph` on the element.
+   Plain CSS outside the SCSS build (the content editor's `content/editor.css`) reads the same
+   tokens, `--be-caret-image` and `--be-caret-size`. */
+// The two strokes. `$c` / `$s` are the colour and the stroke width; each stroke is centred on the
+// diagonal of its square tile, 1px of its width a soft edge (half inside, half outside).
+@function image($c: var(--be-caret-color), $s: var(--be-caret-stroke)) {
+    $stroke: transparent calc(50% - #{$s} / 2 - .5px), $c calc(50% - #{$s} / 2 + .5px),
+             $c calc(50% + #{$s} / 2 - .5px), transparent calc(50% + #{$s} / 2 + .5px);
+    @return linear-gradient(45deg, $stroke), linear-gradient(135deg, $stroke);
+}
+
+.be {
+    --be-caret-size:   1rem;
+    --be-caret-stroke: 2px;
+    --be-caret-color:  currentColor;   // resolved where the caret is drawn: the control's text colour
+    // Built once here from the two tokens above; an override of colour or stroke belongs on `.be`
+    // (a palette), where the image is resolved — `currentColor` itself stays open to the control.
+    --be-caret-image:  #{image()};
+}
+
+// A native <select>: no OS widget, the caret as its background. `$gap` is the control's LEFT
+// padding — the caret keeps it to the right border and to the text; `$inset` is its distance to
+// the select's own right edge: `0px` where a wrapping field supplies the padding (the status
+// field) — never a bare `0`, calc() refuses a unitless 0 beside a length.
+// Include it AFTER any `background` shorthand of the rule, which would clear the image.
+@mixin select($gap, $inset: $gap) {
+    appearance:          none;
+    -webkit-appearance:  none;
+    padding-right:       calc(#{$inset} + var(--be-caret-size) + #{$gap});
+    background-image:    var(--be-caret-image);
+    background-repeat:   no-repeat;
+    background-size:     calc(var(--be-caret-size) / 2) calc(var(--be-caret-size) / 2);
+    background-position: right calc(#{$inset} + var(--be-caret-size) / 2) center, right #{$inset} center;
+
+    @media (forced-colors: active) {
+        appearance:         auto;
+        -webkit-appearance: auto;
+    }
+}
+
+// The caret as an element (`<span class="be-caret" aria-hidden="true"></span>`) — the last item
+// of a field, a summary or a button; the control's padding gives it the room to the border.
+@mixin glyph {
+    display:             inline-block;
+    flex:                none;
+    width:               var(--be-caret-size);
+    height:              calc(var(--be-caret-size) / 2);
+    background-image:    var(--be-caret-image);
+    background-repeat:   no-repeat;
+    background-size:     50% 100%;
+    background-position: left center, right center;
+
+    @media (forced-colors: active) { forced-color-adjust: none; }
+}

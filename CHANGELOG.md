@@ -161,6 +161,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-backend — one caret for every select-like control (SELECT-CARET-001, owner 2026-12-22).** Selects, the tree picker and
+  list filters, the status field, the rail-top selection, the action-cell pickers and «Drucken» / «Senden» / «Spalten» show the same
+  chevron: 1rem wide, 2px, in the control's text colour, as far from the right border as the text from the left (`tokens/_caret.scss`,
+  `.be-caret`); the OS arrow, the grey data-URI chevron, the glyphs «▾» / «▼» and the 10px sprite chevron are gone. A disabled field
+  select is muted. `npm run build:backend` + `composer install` in projects. No migration.
 - **All packages — no dash «—» in a text a user reads (TEXT-DASH-001, owner 2026-12-22).** Screen texts, hints, flashes, refusals,
   buttons, confirmations, help texts, mails, PDFs and public pages say it with a period, a comma or a colon instead («Nicht gespeichert:
   Der Betrag fehlt.»). An empty value is the short dash «–». Mail subjects with the sender use one separator « · » («Rechnung {nummer}

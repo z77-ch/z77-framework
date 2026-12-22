@@ -142,6 +142,26 @@
     background: var(--be-surface, #fff);
 }
 
+/* The backend's ONE select caret (SELECT-CARET-001, owner 2026-12-22): 1rem, 2px, the text colour,
+ * the left padding (.55rem) to the right border. This file is plain CSS outside the SCSS build,
+ * so the declarations of the mixin `caret.select` (module-backend `tokens/_caret.scss`) are
+ * written out here over its shared tokens — change the look there, not here. After the
+ * `background` shorthands above, which would clear the image. */
+.ce-field select,
+.ce-add__type {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: calc(.55rem + var(--be-caret-size, 1rem) + .55rem);
+    background-image: var(--be-caret-image);
+    background-repeat: no-repeat;
+    background-size: calc(var(--be-caret-size, 1rem) / 2) calc(var(--be-caret-size, 1rem) / 2);
+    background-position: right calc(.55rem + var(--be-caret-size, 1rem) / 2) center, right .55rem center;
+}
+@media (forced-colors: active) {
+    .ce-field select,
+    .ce-add__type { appearance: auto; -webkit-appearance: auto; }
+}
+
 /* ── json preview ────────────────────────────────────────────────────────── */
 .ce-preview { font-size: .78rem; }
 .ce-preview > summary {

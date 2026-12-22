@@ -53,7 +53,7 @@ $muted      = static fn(string $text): string => '<span class="be-list__cell--mu
 $num        = static fn(bool $negative): string => 'be-list__cell be-list__cell--num' . ($negative ? ' be-list__cell--negative' : '');
 
 $print = static fn(string $doc, string $label): string => '<a class="be-shell-add__item" href="' . e($actionBase . '/pdf?id=' . $id . '&doc=' . $doc) . '" target="_blank" rel="noopener" title="' . e($label) . ' als PDF (neuer Tab)"' . $printWaits . '>' . e($label) . '</a>';
-$extra = '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $printWaits . '>Drucken ▾</summary>'
+$extra = '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $printWaits . '>Drucken <span class="be-caret" aria-hidden="true"></span></summary>'
     . '<div class="be-shell-add__panel" role="menu" aria-label="Drucken">' . ($open ? $print('count', 'Zählliste') : '') . $print('valued', 'Inventurliste (bewertet)') . '</div></details>';
 if ($open) {
     $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-close?id=' . $id) . '" data-window-link' . $waits('Erst speichern. Abgeschlossen wird der gespeicherte Stand') . '>Inventur abschliessen …</a>'
