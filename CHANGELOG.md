@@ -312,6 +312,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel (FileFinder):** a template-only override (`res/` without `src/`) is no longer dropped silently after a deploy — a source path counts when its `src/` or its `res/` exists (BOOT-FILEFINDER-SRC-001, reported by a consuming project).
 - **backend, menus «Drucken ▾» / «Senden ▾»:** the menu is as wide as its longest entry; «Auftragsbestätigung …» broke before its «…».
 - **module-member (help «Member-Konten»):** the column section «Firma» named the tenant with the fixed word «Verwaltung»; it now
   takes the configured tenant noun (`TenantNoun`, memberConfig `tenantNoun`) like every other member text.
