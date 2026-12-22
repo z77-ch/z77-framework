@@ -118,7 +118,7 @@ foreach ($preview->breakdownOf($field->field)?->children ?? [] as $originNode) {
             </div>
         </div>
         <?php if ($lines === []): ?>
-        <p class="be-list__empty"><?= $state->isActive() ? 'Keine Buchung gefunden — die Suche gilt in der Periode.' : 'Keine Buchung mit MWST-Code für diese Auswahl.' ?></p>
+        <p class="be-list__empty"><?= $state->isActive() ? 'Keine Buchung gefunden. Die Suche gilt in der Periode.' : 'Keine Buchung mit MWST-Code für diese Auswahl.' ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

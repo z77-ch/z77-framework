@@ -56,7 +56,7 @@ final class VatCorrectionPendingCheck implements OpenWorkCheckInterface
         }
         $account = $em->getRepository(Account::class)->findOneBy(['number' => $number]);
         yield Finding::warning(
-            'Konto ' . ($account instanceof Account ? $account->label() : $number) . ': Saldo ' . AmountFormat::of($open) . ' — die Korrekturbuchung dazu steht noch aus.',
+            'Konto ' . ($account instanceof Account ? $account->label() : $number) . ': Saldo ' . AmountFormat::of($open) . '. Die Korrekturbuchung dazu steht noch aus.',
             'account:' . $number
         );
     }

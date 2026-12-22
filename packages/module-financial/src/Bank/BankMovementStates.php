@@ -146,13 +146,13 @@ final class BankMovementStates
         $name = '«' . $pattern->getLabel() . '»';
 
         return $name . ' ist als privat gemerkt'
-            . ($others > 0 ? ' — ' . ($others === 1 ? '1 weitere Bewegung ist' : $others . ' weitere Bewegungen sind') . ' dadurch privat' : '')
+            . ($others > 0 ? ', ' . ($others === 1 ? '1 weitere Bewegung ist' : $others . ' weitere Bewegungen sind') . ' dadurch privat' : '')
             . '. Gibt es bei ' . $name . ' auch Geschäftliches?';
     }
 
     /** The answers of decision 8 as the screens write them — what each one DOES (owner 2026-11-19). */
-    public const ANSWER_YES = 'Ja — jedes Mal prüfen';
-    public const ANSWER_NO  = 'Nein — nur diese Bewegung';
+    public const ANSWER_YES = 'Ja, jedes Mal prüfen';
+    public const ANSWER_NO  = 'Nein, nur diese Bewegung';
 
     // ── the office decides ───────────────────────────────────────────────
 
@@ -182,7 +182,7 @@ final class BankMovementStates
             if (!$movement->getBankAccount()->isMixedUse()) {
                 // A purely business account knows no «privat» (owner 2026-11-19): every movement is linked or booked.
                 throw new BankRefusedException(BankRefusedException::NOT_MIXED, 'Das Bankkonto «' . $movement->getBankAccount()->getLabel()
-                    . '» ist nicht «gemischt geführt» — eine Bewegung lässt sich nicht privat setzen; sie wird zugeordnet oder gebucht. Der Schalter steht unter Stammdaten › Finanzen › Bankkonten.');
+                    . '» ist nicht «gemischt geführt». Eine Bewegung lässt sich nicht privat setzen; sie wird zugeordnet oder gebucht. Der Schalter steht unter Stammdaten › Finanzen › Bankkonten.');
             }
             $claim    = $this->claimOn($movement);
             if ($claim !== null) {
@@ -279,7 +279,7 @@ final class BankMovementStates
             $movement = $this->locked($movementId);
             $pattern  = $this->privatePatternOf($movement);
             if ($pattern === null) {
-                throw new BankRefusedException(BankRefusedException::NO_PATTERN, 'Für diese Bewegung gibt es kein privates Muster (mehr) — die Liste neu laden.');
+                throw new BankRefusedException(BankRefusedException::NO_PATTERN, 'Für diese Bewegung gibt es kein privates Muster (mehr). Die Liste neu laden.');
             }
             $count = $this->privateBy($pattern);
             if ($pattern->getContraAccount() !== null) {
@@ -307,7 +307,7 @@ final class BankMovementStates
             $movement = $this->locked($movementId);
             $pattern  = $this->privatePatternOf($movement);
             if ($pattern === null || $this->links()->findByMovements([$movementId]) === []) {
-                throw new BankRefusedException(BankRefusedException::NO_PATTERN, 'Die Frage ist bereits beantwortet — die Liste neu laden.');
+                throw new BankRefusedException(BankRefusedException::NO_PATTERN, 'Die Frage ist bereits beantwortet. Die Liste neu laden.');
             }
             $this->decideQuestion($movement, $pattern, $yes);
         });
@@ -396,7 +396,7 @@ final class BankMovementStates
         /** @var BankMovement|null $movement */
         $movement = $this->movements()->lockRow($movementId) ? $this->movements()->find($movementId) : null;
         if ($movement === null) {
-            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.');
+            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.');
         }
 
         return $movement;
@@ -419,7 +419,7 @@ final class BankMovementStates
         if ($link !== null) {
             throw new BankRefusedException(
                 BankRefusedException::STATE_BUSINESS,
-                'Die Bewegung vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist geschäftlich (' . $link->getOwnerLabel() . ') — sie lässt sich nicht ' . $verb
+                'Die Bewegung vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist geschäftlich (' . $link->getOwnerLabel() . '), sie lässt sich nicht ' . $verb
                 . ' setzen. Zuerst die Buchung zurücknehmen oder die Zuordnung lösen.'
             );
         }

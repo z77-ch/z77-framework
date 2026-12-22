@@ -203,7 +203,7 @@ final class VatReturnPostingService
             return $transaction->run(function () use ($period, $figuresFingerprint, $warningsFingerprint, $today, $actor, $yearCode, $accounts, $archive): VatReturn {
                 $locked = $this->takeWriterLocks($yearCode, $accounts, $period);                     // 0–4
                 if ($locked['yearCode'] !== $yearCode) {
-                    throw self::refused(VatReturnRefusal::FISCAL_YEAR_CHANGED, 'Die Geschäftsjahre wurden eben geändert — «MWST buchen» bitte nochmals auslösen.');
+                    throw self::refused(VatReturnRefusal::FISCAL_YEAR_CHANGED, 'Die Geschäftsjahre wurden eben geändert. «MWST buchen» bitte nochmals auslösen.');
                 }
                 $this->returns()->lockLatestLive();                                                  // 5
 
@@ -277,10 +277,10 @@ final class VatReturnPostingService
     {
         $reason = trim($reason);
         if ($reason === '') {
-            throw self::refused(VatReturnRefusal::NO_REASON, 'Eine MWST-Abrechnung wird nur mit einem Grund aufgehoben — den Grund angeben.');
+            throw self::refused(VatReturnRefusal::NO_REASON, 'Eine MWST-Abrechnung wird nur mit einem Grund aufgehoben. Den Grund angeben.');
         }
         if (mb_strlen($reason) > VatReturn::REASON_LENGTH) {
-            throw self::refused(VatReturnRefusal::REASON_TOO_LONG, 'Der Grund ist länger als ' . VatReturn::REASON_LENGTH . ' Zeichen — das Protokoll hält ihn ganz oder gar nicht; kürzer fassen.');
+            throw self::refused(VatReturnRefusal::REASON_TOO_LONG, 'Der Grund ist länger als ' . VatReturn::REASON_LENGTH . ' Zeichen. Das Protokoll hält ihn ganz oder gar nicht; kürzer fassen.');
         }
         $transaction = $this->ownUnitOfWork('lift()');
         $actor       = $this->actorName();
@@ -307,11 +307,11 @@ final class VatReturnPostingService
                     . $return->getLiftedAt()?->format('d.m.Y') . ' von ' . $return->getLiftedBy() . ').');
             }
             if ($current !== $version) {
-                throw self::refused(VatReturnRefusal::STALE, 'Die MWST-Abrechnung wurde inzwischen geändert — die Seite neu laden und nochmals versuchen.');
+                throw self::refused(VatReturnRefusal::STALE, 'Die MWST-Abrechnung wurde inzwischen geändert. Die Seite neu laden und nochmals versuchen.');
             }
             if ($latestId !== $returnId) {
                 $latest = $latestId === null ? null : $this->returns()->fresh($latestId);
-                throw self::refused(VatReturnRefusal::NOT_LATEST, 'Aufgehoben wird nur die neueste MWST-Abrechnung — zuerst ' . ($latest === null ? 'die späteren' : 'die Abrechnung ' . $latest->period()->label())
+                throw self::refused(VatReturnRefusal::NOT_LATEST, 'Aufgehoben wird nur die neueste MWST-Abrechnung. Zuerst ' . ($latest === null ? 'die späteren' : 'die Abrechnung ' . $latest->period()->label())
                     . ' aufheben, dann diese (' . $period->label() . ').', $latest === null ? '' : 'vat-return:' . $latest->getPeriodFrom()->format('Y-m-d'));
             }
             // A correction entry corrects THIS period — after the lift it would correct an open one (ADR-042 addendum 2
@@ -321,12 +321,12 @@ final class VatReturnPostingService
                 $first = $correcting[0]['year'] . '/' . $correcting[0]['number'];
                 $more  = count($correcting) - 1;
                 throw self::refused(self::REFUSAL_CORRECTED, $more === 0
-                    ? 'Die Korrekturbuchung ' . $first . ' korrigiert ' . $period->label() . ' — zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.'
-                    : 'Die Korrekturbuchung ' . $first . ' und ' . $more . ' weitere korrigieren ' . $period->label() . ' — zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.',
+                    ? 'Die Korrekturbuchung ' . $first . ' korrigiert ' . $period->label() . '. Zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.'
+                    : 'Die Korrekturbuchung ' . $first . ' und ' . $more . ' weitere korrigieren ' . $period->label() . '. Zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.',
                     'journal-entry:' . $first);
             }
             if ($locked['closed']) {
-                throw self::refused(VatReturnRefusal::YEAR_CLOSED, 'Das Geschäftsjahr ' . $locked['yearCode'] . ' ist abgeschlossen — wieder öffnen (Admin), dann die MWST-Abrechnung '
+                throw self::refused(VatReturnRefusal::YEAR_CLOSED, 'Das Geschäftsjahr ' . $locked['yearCode'] . ' ist abgeschlossen. Wieder öffnen (Admin), dann die MWST-Abrechnung '
                     . $period->label() . ' aufheben.', 'fiscal-year:' . $locked['yearCode']);
             }
 
@@ -390,7 +390,7 @@ final class VatReturnPostingService
         }
         $ofCalendar = $service->calendar()->periodOn($period->from);
         if ($ofCalendar === null || !$ofCalendar->equals($period)) {
-            throw self::refused(VatReturnRefusal::NOT_A_PERIOD, 'Der ' . $period->from->format('d.m.Y') . ' – ' . $period->to->format('d.m.Y') . ' ist keine MWST-Periode des Mandanten — die Liste der MWST-Abrechnungen neu laden.');
+            throw self::refused(VatReturnRefusal::NOT_A_PERIOD, 'Der ' . $period->from->format('d.m.Y') . ' – ' . $period->to->format('d.m.Y') . ' ist keine MWST-Periode des Mandanten. Die Liste der MWST-Abrechnungen neu laden.');
         }
         $period  = $ofCalendar;
         $settled = $service->settlement()->returnCovering($period->to);
@@ -402,7 +402,7 @@ final class VatReturnPostingService
         foreach ($service->settlement()->liveReturns() as $live) {
             if ($live->getPeriodFrom()->format('Y-m-d') <= $period->to->format('Y-m-d') && $live->getPeriodTo()->format('Y-m-d') >= $period->from->format('Y-m-d')) {
                 throw self::refused(VatReturnRefusal::PERIOD_OVERLAPS, 'Die MWST-Periode ' . $period->label() . ' überschneidet sich mit der gebuchten MWST-Abrechnung ' . $live->period()->label()
-                    . ' — Abrechnungsrhythmus oder «Abrechnung ab» wurden geändert, nachdem Abrechnungen gebucht waren; die Einstellung im Mandanten zurücksetzen (' . VatReturnRefusal::SETTINGS_PLACE . ').', 'mandator:vat');
+                    . '. Abrechnungsrhythmus oder «Abrechnung ab» wurden geändert, nachdem Abrechnungen gebucht waren; die Einstellung im Mandanten zurücksetzen (' . VatReturnRefusal::SETTINGS_PLACE . ').', 'mandator:vat');
             }
         }
         $revisions = $service->settlement()->revisionsOf($period);
@@ -414,30 +414,30 @@ final class VatReturnPostingService
 
         $own = [];
         if ($period->to >= $today) {
-            $own[] = self::blocking(VatReturnRefusal::NOT_ELAPSED, 'Die MWST-Periode ' . $period->label() . ' endet erst am ' . $period->to->format('d.m.Y') . ' — gebucht wird nach ihrem Ende.', 'period');
+            $own[] = self::blocking(VatReturnRefusal::NOT_ELAPSED, 'Die MWST-Periode ' . $period->label() . ' endet erst am ' . $period->to->format('d.m.Y') . '. Gebucht wird nach ihrem Ende.', 'period');
         } else {
             $next = $service->nextReturn($today);
             if ($next !== null && !$next->equals($period)) {
-                $own[] = self::blocking(VatReturnRefusal::NOT_NEXT, 'Zuerst die MWST-Periode ' . $next->label() . ' abrechnen — die Abrechnungen folgen einander ohne Lücke.', 'vat-return:' . $next->from->format('Y-m-d'));
+                $own[] = self::blocking(VatReturnRefusal::NOT_NEXT, 'Zuerst die MWST-Periode ' . $next->label() . ' abrechnen. Die Abrechnungen folgen einander ohne Lücke.', 'vat-return:' . $next->from->format('Y-m-d'));
             }
         }
         $blocks = $service->correctionBlocks($period);
         [$lines, $missing, $unbalanced, $unusable] = $this->settlementLines($preview, $reco, $flags, $blocks);
         if ($lastDay['yearCode'] === null) {
-            $own[] = self::blocking(VatReturnRefusal::NO_FISCAL_YEAR, 'Kein Geschäftsjahr enthält den ' . $period->to->format('d.m.Y') . ' — zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).', 'fiscal-years');
+            $own[] = self::blocking(VatReturnRefusal::NO_FISCAL_YEAR, 'Kein Geschäftsjahr enthält den ' . $period->to->format('d.m.Y') . '. Zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).', 'fiscal-years');
         } elseif ($lastDay['closed'] && $lines !== []) {
             // A nil return writes no entry — it may settle a period of a closed year (financial.md «MWST buchen», the settlement entry).
-            $own[] = self::blocking(VatReturnRefusal::YEAR_CLOSED, 'Das Geschäftsjahr ' . $lastDay['yearCode'] . ' ist abgeschlossen — wieder öffnen (Admin), die MWST abrechnen, wieder abschliessen.', 'fiscal-year:' . $lastDay['yearCode']);
+            $own[] = self::blocking(VatReturnRefusal::YEAR_CLOSED, 'Das Geschäftsjahr ' . $lastDay['yearCode'] . ' ist abgeschlossen. Wieder öffnen (Admin), die MWST abrechnen, wieder abschliessen.', 'fiscal-year:' . $lastDay['yearCode']);
         }
         foreach ($missing as $label) {
-            $own[] = self::blocking(VatReturnRefusal::ACCOUNT_MISSING, 'Für die Abrechnungsbuchung ist kein buchbares Konto «' . $label . '» hinterlegt — ' . LedgerService::MANDATOR_HINT . '.', 'mandator:accounts');
+            $own[] = self::blocking(VatReturnRefusal::ACCOUNT_MISSING, 'Für die Abrechnungsbuchung ist kein buchbares Konto «' . $label . '» hinterlegt: ' . LedgerService::MANDATOR_HINT . '.', 'mandator:accounts');
         }
         foreach ($unusable as $label) {
-            $own[] = self::blocking(VatReturnRefusal::ACCOUNT_MISSING, 'Das MWST-Konto «' . $label . '» ist nicht buchbar (inaktiv, eine Gruppe oder nicht im Kontenplan) — die Abrechnungsbuchung braucht es: das Konto wieder buchbar machen oder ein anderes ' . LedgerService::MANDATOR_HINT . '.', 'mandator:accounts');
+            $own[] = self::blocking(VatReturnRefusal::ACCOUNT_MISSING, 'Das MWST-Konto «' . $label . '» ist nicht buchbar (inaktiv, eine Gruppe oder nicht im Kontenplan). Die Abrechnungsbuchung braucht es: das Konto wieder buchbar machen oder ein anderes ' . LedgerService::MANDATOR_HINT . '.', 'mandator:accounts');
         }
         if ($unbalanced !== null) {
             $found[] = new VatReturnFinding(true, VatReturnFinding::SETTLEMENT_UNBALANCED,
-                'Die Steuer der codierten Buchungen (' . AmountFormat::of($preview->form->postedTax) . ' Zahllast) steht nicht ganz auf den MWST-Konten — Differenz ' . AmountFormat::of($unbalanced)
+                'Die Steuer der codierten Buchungen (' . AmountFormat::of($preview->form->postedTax) . ' Zahllast) steht nicht ganz auf den MWST-Konten, Differenz ' . AmountFormat::of($unbalanced)
                 . ': eine Buchung mit einem steuerfreien MWST-Code trägt Steuer; im Reiter «Herkunft» finden und korrigieren.', 'reconciliation', $unbalanced);
         }
 
@@ -658,21 +658,21 @@ final class VatReturnPostingService
         if ($plan->isBlocked()) {
             $n = count($plan->blocking());
             throw new VatReturnRefusedException(new VatReturnRefusal(VatReturnRefusal::BLOCKED,
-                ($n === 1 ? '1 offener Punkt sperrt' : "{$n} offene Punkte sperren") . ' das Buchen der MWST-Abrechnung ' . $plan->period->label() . ' — siehe «Offene Punkte».'), null, $plan->blocking());
+                ($n === 1 ? '1 offener Punkt sperrt' : "{$n} offene Punkte sperren") . ' das Buchen der MWST-Abrechnung ' . $plan->period->label() . '. Siehe «Offene Punkte».'), null, $plan->blocking());
         }
         if ($plan->warnings() !== []) {
             if ($warningsFingerprint === null) {
                 throw new VatReturnRefusedException(new VatReturnRefusal(VatReturnRefusal::WARNINGS_UNCONFIRMED,
-                    'Die Warnungen der MWST-Abrechnung ' . $plan->period->label() . ' sind nicht bestätigt — lesen und bestätigen, dann buchen.'), null, $plan->warnings());
+                    'Die Warnungen der MWST-Abrechnung ' . $plan->period->label() . ' sind nicht bestätigt. Lesen und bestätigen, dann buchen.'), null, $plan->warnings());
             }
             if (!hash_equals((string) $plan->warningsFingerprint, $warningsFingerprint)) {
                 throw new VatReturnRefusedException(new VatReturnRefusal(VatReturnRefusal::WARNINGS_CHANGED,
-                    'Die Warnungen der MWST-Abrechnung ' . $plan->period->label() . ' haben sich seit der Bestätigung geändert — nochmals prüfen.'), null, $plan->warnings());
+                    'Die Warnungen der MWST-Abrechnung ' . $plan->period->label() . ' haben sich seit der Bestätigung geändert. Nochmals prüfen.'), null, $plan->warnings());
             }
         }
         if (!hash_equals($plan->figuresFingerprint, $figuresFingerprint)) {
             throw self::refused(VatReturnRefusal::FIGURES_CHANGED,
-                'Die Zahlen der MWST-Abrechnung ' . $plan->period->label() . ' haben sich seit der Anzeige geändert (eine Buchung kam dazu) — die Abrechnung neu ansehen; was im ePortal schon eingereicht ist, vergleichen.');
+                'Die Zahlen der MWST-Abrechnung ' . $plan->period->label() . ' haben sich seit der Anzeige geändert (eine Buchung kam dazu). Die Abrechnung neu ansehen; was im ePortal schon eingereicht ist, vergleichen.');
         }
     }
 
@@ -758,7 +758,7 @@ final class VatReturnPostingService
         $detail   = [];
         if ($entry !== null) {
             $ref  = new EntryRef($entry->getFiscalYear()->getCode(), $entry->getNumber());
-            $text = mb_substr('Aufgehoben: ' . $entry->getText() . ' — ' . trim((string) preg_replace('/\s+/u', ' ', $reason)), 0, JournalEntry::TEXT_LENGTH);
+            $text = mb_substr('Aufgehoben: ' . $entry->getText() . ', ' . trim((string) preg_replace('/\s+/u', ' ', $reason)), 0, JournalEntry::TEXT_LENGTH);
             $back = (new LedgerService($this->em, $actor))->reverse($ref, $entry->getDate(), $text);
             $this->em->flush();
             $reversal = $this->em->getRepository(JournalEntry::class)->findOneBy(['idempotencyKey' => 'reversal:' . self::refLabel($ref)]);
@@ -920,14 +920,14 @@ final class VatReturnPostingService
 
         $message = match (true) {
             $e instanceof IdempotencyConflictException
-                => $what . ': unter ihrem Schlüssel ' . $e->idempotencyKey . ' steht schon eine andere Buchung im Journal (' . $e->existing->fiscalYear . '/' . $e->existing->number . ') — ' . $none . '; bitte melden.',
+                => $what . ': unter ihrem Schlüssel ' . $e->idempotencyKey . ' steht schon eine andere Buchung im Journal (' . $e->existing->fiscalYear . '/' . $e->existing->number . '), ' . $none . '; bitte melden.',
             in_array($reason, [PostingRefusedException::ACCOUNT_UNKNOWN, PostingRefusedException::ACCOUNT_NOT_POSTABLE, PostingRefusedException::ACCOUNT_INACTIVE], true)
-                => $what . ': ein Konto der Buchung gibt es nicht mehr, ist eine Gruppe oder inaktiv' . $acct . ' — ' . $none . '; das Konto im Kontenplan wieder buchbar machen'
+                => $what . ': ein Konto der Buchung gibt es nicht mehr, ist eine Gruppe oder inaktiv' . $acct . ', ' . $none . '; das Konto im Kontenplan wieder buchbar machen'
                     . ($lift ? '.' : ' oder ein anderes ' . LedgerService::MANDATOR_HINT . '.'),
             in_array($reason, [PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD, PostingRefusedException::PERIOD_CLOSED, PostingRefusedException::VAT_PERIOD_SETTLED, PostingRefusedException::BEFORE_VAT_START], true)
-                => $what . ': ' . (new LedgerService($this->em))->periodRefusalText($reason === PostingRefusedException::NO_PERIOD ? PostingRefusedException::NO_FISCAL_YEAR : $reason, $period->to, $e->vatPeriod) . ' — ' . $none . '.',
+                => $what . ': ' . (new LedgerService($this->em))->periodRefusalText($reason === PostingRefusedException::NO_PERIOD ? PostingRefusedException::NO_FISCAL_YEAR : $reason, $period->to, $e->vatPeriod) . '. ' . ucfirst($none) . '.',
             default
-                => $what . ': die Buchhaltung lehnt die Buchung ab (' . $reason . ') — ' . $none . '; bitte melden.',
+                => $what . ': die Buchhaltung lehnt die Buchung ab (' . $reason . '), ' . $none . '; bitte melden.',
         };
 
         return new VatReturnRefusedException(new VatReturnRefusal(VatReturnRefusal::LEDGER_REFUSED, $message, $acct === '' ? '' : 'account:' . $e->account), $e);

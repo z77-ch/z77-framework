@@ -64,7 +64,7 @@ $action     = $actionBase . ($isNew ? '/add' : '/edit?id=' . (int) $entry->getId
 $parentId   = $entry->getParent()?->getId();
 $locks      = $locks ?? ['type' => false, 'postable' => false];
 $shownType  = $locks['type'] ? ($storedType ?? $entry->getType()) : $entry->getType();
-$title      = $isNew ? 'Konto anlegen' : ($isGroup ? 'Gruppe ' : 'Konto ') . $entry->getNumber() . ' — ' . $entry->getName();
+$title      = $isNew ? 'Konto anlegen' : ($isGroup ? 'Gruppe ' : 'Konto ') . $entry->getNumber() . ' ' . $entry->getName();
 $fields     = ['number', 'name', 'type', 'postable', 'parent', 'active', 'selectable_on_documents', 'module_posting_only'];
 $invalidIds = array_values(array_map(static fn(string $f) => 'account-' . $f, array_filter($fields, static fn(string $f) => $validator->hasFieldError($f))));
 $fieldError = static fn(string $name): string => $validator->hasFieldError($name)
@@ -138,9 +138,9 @@ $winAttr    = $window
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="account-postable">Bebuchbar</label>
                 <select id="account-postable" name="postable"<?= $locks['postable'] ? ' disabled' : '' ?> aria-invalid="<?= $invalid('postable') ?>">
-                    <option value="1"<?= $entry->isPostable() ? ' selected' : '' ?>>Ja — Konto</option>
+                    <option value="1"<?= $entry->isPostable() ? ' selected' : '' ?>>Ja, Konto</option>
                     <?php if (!$locks['postable']): ?>
-                    <option value="0"<?= $entry->isPostable() ? '' : ' selected' ?>>Nein — Gruppe</option>
+                    <option value="0"<?= $entry->isPostable() ? '' : ' selected' ?>>Nein, Gruppe</option>
                     <?php endif; ?>
                 </select>
                 <?php if ($locks['postable'] && !$validator->hasFieldError('postable')): ?>
@@ -185,7 +185,7 @@ $winAttr    = $window
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
                     <span class="be-switch__label">Aktiv</span>
                 </label>
-                <small data-active-lock>Wird von «<?= e($lockedBy) ?>» gebraucht — kann nicht ausgeschaltet werden.</small>
+                <small data-active-lock>Wird von «<?= e($lockedBy) ?>» gebraucht und kann nicht ausgeschaltet werden.</small>
                 <?php else: ?>
                 <input type="hidden" name="active" value="0">
                 <label class="be-switch">
@@ -214,7 +214,7 @@ $winAttr    = $window
         <?php if (!$isNew && $vatFrom !== null): ?>
         <div class="be-modal__alert be-modal__alert--info" data-vat-account>
             <span class="badge badge--info">Nur MWST</span>
-            MWST-Konto des Mandanten — ab <?= e($vatFrom->format('d.m.Y')) ?> («Abrechnung ab») nur Steuerzeilen, die z77 aus den MWST-Codes rechnet.
+            MWST-Konto des Mandanten. Ab <?= e($vatFrom->format('d.m.Y')) ?> («Abrechnung ab») nur Steuerzeilen, die z77 aus den MWST-Codes rechnet.
             Festgelegt im <a href="<?= e(\Z77\Module\Financial\Ui\VatReturnLayout::MANDATOR_URL) ?>">Mandanten, Reiter «Konten»</a>.
         </div>
         <?php elseif ($isNew || $entry->isPostable()): ?>

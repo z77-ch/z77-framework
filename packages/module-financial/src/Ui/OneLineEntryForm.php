@@ -264,13 +264,13 @@ final class OneLineEntryForm
         } elseif ($gross === null) {
             $this->errors['amount'] = 'Kein Betrag (z.B. 100.50, höchstens ' . ManualEntryForm::AMOUNT_INTEGER_DIGITS . ' Stellen vor dem Punkt).';
         } elseif (!$gross->isPositive()) {
-            $this->errors['amount'] = 'Der Betrag muss grösser als 0 sein — für die Gegenrichtung Soll und Haben tauschen.';
+            $this->errors['amount'] = 'Der Betrag muss grösser als 0 sein. Für die Gegenrichtung Soll und Haben tauschen.';
         }
 
         // The VAT row is checked together with the other fields, so its errors show beside theirs.
         $lines = null;
         if ($this->vat && $this->taxCode === '') {
-            $this->errors['tax_code'] = 'MWST-Code wählen — oder die MwSt-Zeile ausschalten.';
+            $this->errors['tax_code'] = 'MWST-Code wählen oder die MwSt-Zeile ausschalten.';
         } elseif ($this->vat && ($refusal = $this->codeRefusal($this->taxCode)) !== null) {
             $this->errors['tax_code'] = $refusal;
         } elseif ($this->vat && $date !== null && $gross !== null && $gross->isPositive() && $debit !== null && $credit !== null && $debit !== $credit) {
@@ -332,7 +332,7 @@ final class OneLineEntryForm
         $split = $entry->splits[0];
         if ($voucherError) {
             $this->computedTax = $split?->computed;
-            $this->errors['tax_amount'] = 'Kein Steuerbetrag (z.B. 29.97) — leer lassen, um ihn zu berechnen.';
+            $this->errors['tax_amount'] = 'Kein Steuerbetrag (z.B. 29.97). Leer lassen, um ihn zu berechnen.';
 
             return null;
         }
@@ -340,7 +340,7 @@ final class OneLineEntryForm
             $this->computedTax = $split->computed;
             $this->vatHint = 'MWST ' . $split->code . ' ' . ManualEntryForm::percent($split->rate) . ' in ' . AmountFormat::of($gross) . ': '
                 . AmountFormat::of($split->tax) . ($split->tax->equals($split->computed) ? ' (berechnet)' : ' (laut Beleg, berechnet ' . AmountFormat::of($split->computed) . ')')
-                . ' — netto ' . AmountFormat::of($split->net) . ' im ' . ($split->netOnDebit ? 'Soll' : 'Haben')
+                . ', netto ' . AmountFormat::of($split->net) . ' im ' . ($split->netOnDebit ? 'Soll' : 'Haben')
                 . ($split->account === null ? ', keine Steuerzeile' : ', Steuerzeile auf ' . $split->account);
         }
 
@@ -375,7 +375,7 @@ final class OneLineEntryForm
             || !isset($this->lockedAccounts($date)[$account->getNumber()])) {
             return $account;
         }
-        $this->errors[$field] = 'MWST-Konto ' . $account->getNumber() . ' — die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.';
+        $this->errors[$field] = 'MWST-Konto ' . $account->getNumber() . ': die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.';
 
         return null;
     }
@@ -406,10 +406,10 @@ final class OneLineEntryForm
         $code     = $this->codes->findByCode($taxCode);
         $category = $code?->category();
         if ($category === TaxCategory::ReverseCharge) {
-            return 'Bezugsteuer (' . $code->getCode() . ') wird auf beiden Seiten gebucht — als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.';
+            return 'Bezugsteuer (' . $code->getCode() . ') wird auf beiden Seiten gebucht. Als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.';
         }
         if ($category?->isManualOnly() === true) {
-            return 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur — als Sammelbuchung erfassen.';
+            return 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur. Als Sammelbuchung erfassen.';
         }
 
         return null;

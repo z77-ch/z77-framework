@@ -33,7 +33,7 @@ if ($refusal !== null): ?>
         <p>Geschäftsjahr <code><?= e($year->getCode()) ?></code> (<?= e($year->getStartDate()->format('d.m.Y')) ?> – <?= e($year->getEndDate()->format('d.m.Y')) ?>) wirklich löschen?</p>
         <p class="be-form__hint">Gelöscht werden das Geschäftsjahr, seine <?= count($year->getPeriods()) ?> Perioden und der Nummernkreis
            <code><?= e($year->journalEntryRange()) ?></code>. Das geht nur, solange im Jahr nie gebucht wurde; danach lässt es sich mit
-           korrigierten Daten neu eröffnen — auch mit demselben Kürzel.</p>
+           korrigierten Daten neu eröffnen, auch mit demselben Kürzel.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Löschen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>
 </form>

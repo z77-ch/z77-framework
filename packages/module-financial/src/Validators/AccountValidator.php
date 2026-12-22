@@ -45,7 +45,7 @@ class AccountValidator extends EntityValidator
         . 'Für eine andere Kontoart ein neues Konto anlegen und den Saldo mit einer manuellen Umbuchung übertragen.';
 
     /** German refusal of «becomes a group» (FIN-TYPE-001). */
-    public const POSTABLE_LOCKED = 'Das Konto hat Buchungen — es kann keine Gruppe werden. Eine Gruppe trägt nie Buchungen.';
+    public const POSTABLE_LOCKED = 'Das Konto hat Buchungen, es kann keine Gruppe werden. Eine Gruppe trägt nie Buchungen.';
 
     /**
      * @param array{type: string, postable: bool}|null $stored the account's STORED type and
@@ -115,7 +115,7 @@ class AccountValidator extends EntityValidator
             return;
         }
         if ($parent->isPostable()) {
-            $this->addFieldError('parent', 'Übergeordnet kann nur eine Gruppe sein — «' . $parent->label() . '» ist ein bebuchbares Konto.');
+            $this->addFieldError('parent', 'Übergeordnet kann nur eine Gruppe sein. «' . $parent->label() . '» ist ein bebuchbares Konto.');
             return;
         }
 
@@ -151,7 +151,7 @@ class AccountValidator extends EntityValidator
             return;
         }
         if ($this->accounts->findOneBy(['parent' => $id]) !== null) {
-            $this->addFieldError('postable', 'Das Konto hat Unterkonten — eine Gruppe ist nicht bebuchbar.');
+            $this->addFieldError('postable', 'Das Konto hat Unterkonten, eine Gruppe ist nicht bebuchbar.');
         }
     }
 

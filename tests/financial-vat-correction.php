@@ -2,7 +2,7 @@
 
 /**
  * financial-vat-correction harness (CLI) — the correction entry «Korrekturbuchung zu Periode X» and
- * the block «Korrekturen früherer Perioden — separat im ePortal melden» (VAT return stage S3, the
+ * the block «Korrekturen früherer Perioden: separat im ePortal melden» (VAT return stage S3, the
  * services; ADR-042 addendum 2 of 2026-11-25, points 1–3; addendum 3, points 2, 4–6), through the
  * real ledger, the real return and the real «MWST buchen» / «Aufheben».
  *
@@ -464,13 +464,13 @@ $e = $catch(fn() => $manual('2026-09-30', 'O d coded', $sale('10.00', '0.81'), q
 $eUncoded = $catch(fn() => $manual('2026-08-31', 'O d uncoded', [PostingLine::debit('1000', chf('5.00')), PostingLine::credit('3200', chf('5.00'))], quarter('2026-04-01')));
 check('O7 (d) a correction entry dated in a SETTLED period is refused `vat-period-settled` — with a tax line (the freeze) and also WITHOUT one (the rule: the freeze has no exemption); the sentence names the period and the way: «… Eine Korrekturbuchung wird in der laufenden Periode datiert»',
     $e?->reason === PostingRefusedException::VAT_PERIOD_SETTLED && $eUncoded?->reason === PostingRefusedException::VAT_PERIOD_SETTLED
-    && $text($eUncoded, day('2026-08-31')) === 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Eine Korrekturbuchung wird in der laufenden Periode datiert',
+    && $text($eUncoded, day('2026-08-31')) === 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Eine Korrekturbuchung wird in der laufenden Periode datiert',
     $text($eUncoded, day('2026-08-31')));
 $e  = $catch(fn() => $manual('2026-11-10', 'O a open', $sale('10.00', '0.81'), quarter('2026-10-01')));
 $e2 = $catch(fn() => $manual('2026-11-10', 'O a days', $sale('10.00', '0.81'), new VatPeriod(day('2026-07-01'), day('2026-08-31'), VatRhythm::Quarter)));
-check('O8 (a) the corrected period must be SETTLED with exactly these days: 4th quarter 2026 (open) and 1.7.–31.8.2026 (no return of these days) are refused `correction-not-settled` — «Die MWST-Periode 4. Quartal 2026 ist nicht abgerechnet — eine Korrekturbuchung korrigiert nur eine gebuchte Periode»',
+check('O8 (a) the corrected period must be SETTLED with exactly these days: 4th quarter 2026 (open) and 1.7.–31.8.2026 (no return of these days) are refused `correction-not-settled` — «Die MWST-Periode 4. Quartal 2026 ist nicht abgerechnet. Eine Korrekturbuchung korrigiert nur eine gebuchte Periode»',
     $e?->reason === PostingRules::CORRECTION_NOT_SETTLED && $e2?->reason === PostingRules::CORRECTION_NOT_SETTLED
-    && $text($e, day('2026-11-10')) === 'Die MWST-Periode 4. Quartal 2026 ist nicht abgerechnet — eine Korrekturbuchung korrigiert nur eine gebuchte Periode', $text($e, day('2026-11-10')));
+    && $text($e, day('2026-11-10')) === 'Die MWST-Periode 4. Quartal 2026 ist nicht abgerechnet. Eine Korrekturbuchung korrigiert nur eine gebuchte Periode', $text($e, day('2026-11-10')));
 $e  = $catch(fn() => $manual('2025-12-20', 'O b', [PostingLine::debit('1000', chf('5.00')), PostingLine::credit('3200', chf('5.00'))], $q3));
 $eb = $catch(fn() => (new PostingRules($wire()))->assertCorrectionAccepted(PostingRequest::manual(day('2025-12-20'), 'O b rule', $sale('10.00', '0.81'), $q3), false));
 check('O9 (b) the corrected period must lie BEFORE the date: dated 20.12.2025 (before «Abrechnung ab») correcting 3rd quarter 2026 — refused `correction-not-before` through the ledger and by the rule alone; «Die korrigierte Periode muss vor dem Buchungsdatum liegen»',
@@ -482,8 +482,8 @@ check('O10 (c) a correction entry without a coded line is refused `correction-no
 $db->executeStatement("UPDATE mandator SET vat_settlement_until = '2026-10-31'");
 $e = $catch(fn() => $manual('2026-11-10', 'O e', $sale('10.00', '0.81'), $q3));
 $db->executeStatement('UPDATE mandator SET vat_settlement_until = NULL');
-check('O11 (e) dated after «Abrechnung bis» (31.10.2026) — refused `correction-after-vat-end`: «Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit — die Korrektur direkt im ePortal melden»',
-    $e?->reason === PostingRules::CORRECTION_AFTER_END && $text($e, day('2026-11-10')) === 'Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit — die Korrektur direkt im ePortal melden', $e?->reason ?? '');
+check('O11 (e) dated after «Abrechnung bis» (31.10.2026) — refused `correction-after-vat-end`: «Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit. Die Korrektur direkt im ePortal melden»',
+    $e?->reason === PostingRules::CORRECTION_AFTER_END && $text($e, day('2026-11-10')) === 'Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit. Die Korrektur direkt im ePortal melden', $e?->reason ?? '');
 $nothing = (int) $db->fetchOne("SELECT COUNT(*) FROM journal_entry WHERE text LIKE 'O %'");
 $ok = reasonOf(fn() => $manual('2026-11-10', 'O ok', $sale('10.00', '0.81'), $q3));
 [$okId, $okVersion] = $entryId('O ok');
@@ -577,8 +577,8 @@ check('K9 nothing blocks; no `uncoded-revenue`, no `vat-account-remainder`, no `
 $q3Row = $db->fetchAssociative("SELECT id, mapping_snapshot FROM vat_return WHERE period_from = '2026-07-01' AND live = 1");
 $db->executeStatement('UPDATE vat_return SET mapping_snapshot = ? WHERE id = ?', [str_replace('"field":"303"', '"field":"302"', (string) $q3Row['mapping_snapshot']), $q3Row['id']]);
 $warned = array_values(array_filter($service()->findings($q1), static fn(VatReturnFinding $f) => $f->code === VatReturnService::FINDING_CORRECTION_CATEGORY_CHANGED));
-check('K10 a code mapped elsewhere today than in the corrected return\'s snapshot (UN «then» 302): a WARNING of the carrying return, never blocking — «Korrektur zu 3. Quartal 2026: Code UN gehörte damals zu Ziffer 302, heute zu Ziffer 303 — die Korrektur zählt nach heutiger Zuordnung.»',
-    count($warned) === 1 && !$warned[0]->blocking && $warned[0]->message === 'Korrektur zu 3. Quartal 2026: Code UN gehörte damals zu Ziffer 302, heute zu Ziffer 303 — die Korrektur zählt nach heutiger Zuordnung.'
+check('K10 a code mapped elsewhere today than in the corrected return\'s snapshot (UN «then» 302): a WARNING of the carrying return, never blocking — «Korrektur zu 3. Quartal 2026: Code UN gehörte damals zu Ziffer 302, heute zu Ziffer 303. Die Korrektur zählt nach heutiger Zuordnung.»',
+    count($warned) === 1 && !$warned[0]->blocking && $warned[0]->message === 'Korrektur zu 3. Quartal 2026: Code UN gehörte damals zu Ziffer 302, heute zu Ziffer 303. Die Korrektur zählt nach heutiger Zuordnung.'
     && $warned[0]->reference === 'vat-return:2026-07-01', json_encode(array_map(static fn($f) => $f->message, $warned)));
 $emK      = $wire();
 $q3Return = $emK->getRepository(VatReturn::class)->find($liveOf('2026-07-01')[0]);
@@ -642,15 +642,15 @@ $manual('2027-04-20', 'Korrektur Q1 eins', $sale('50.00', '4.05'), $q1);
 [$q1Id, $q1Ver] = $liveOf('2027-01-01');
 $liftOne = thrown(fn() => $poster()->lift($q1Id, $q1Ver, 'L eins'));
 [$l1Id] = $entryId('Korrektur Q1 eins');
-check('L1 «Aufheben» of 1st quarter 2027 is refused while a correction entry corrects ITS period — `corrected-by-entry`: «Die Korrekturbuchung {Nr} korrigiert 1. Quartal 2027 — zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.»',
+check('L1 «Aufheben» of 1st quarter 2027 is refused while a correction entry corrects ITS period — `corrected-by-entry`: «Die Korrekturbuchung {Nr} korrigiert 1. Quartal 2027. Zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.»',
     $liftOne instanceof VatReturnRefusedException && $liftOne->refusal->reason === VatReturnPostingService::REFUSAL_CORRECTED
-    && $liftOne->refusal->message === 'Die Korrekturbuchung ' . $ref($l1Id) . ' korrigiert 1. Quartal 2027 — zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.'
+    && $liftOne->refusal->message === 'Die Korrekturbuchung ' . $ref($l1Id) . ' korrigiert 1. Quartal 2027. Zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.'
     && $liveOf('2027-01-01') !== null, $liftOne?->getMessage() ?? 'none');
 $manual('2027-04-21', 'Korrektur Q1 zwei', $sale('20.00', '1.62'), $q1);
 $manual('2027-04-22', 'Korrektur Q1 drei', $sale('30.00', '2.43'), $q1);
 $liftThree = thrown(fn() => $poster()->lift($q1Id, $q1Ver, 'L drei'));
-check('L2 … with three: «Die Korrekturbuchung {Nr} und 2 weitere korrigieren 1. Quartal 2027 — zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.»',
-    $liftThree instanceof VatReturnRefusedException && $liftThree->refusal->message === 'Die Korrekturbuchung ' . $ref($l1Id) . ' und 2 weitere korrigieren 1. Quartal 2027 — zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.',
+check('L2 … with three: «Die Korrekturbuchung {Nr} und 2 weitere korrigieren 1. Quartal 2027. Zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.»',
+    $liftThree instanceof VatReturnRefusedException && $liftThree->refusal->message === 'Die Korrekturbuchung ' . $ref($l1Id) . ' und 2 weitere korrigieren 1. Quartal 2027. Zuerst diese Buchungen ändern oder löschen, dann die Abrechnung aufheben.',
     $liftThree?->getMessage() ?? 'none');
 foreach (['Korrektur Q1 eins', 'Korrektur Q1 zwei', 'Korrektur Q1 drei'] as $t) {
     [$id, $version] = $entryId($t);
@@ -829,12 +829,12 @@ $hostNo  = $journalU(['mode' => 'sammel', 'year' => '2027', 'date' => '2027-11-1
 $hostNo->listAction();
 $hostOne = $journalU(['year' => '2027', 'date' => '2027-11-10']);
 $hostOne->listAction();
-check('U1 «Korrigiert Periode» in the Sammelbuchung (board S3-1): «— keine Korrektur —» the default, then the POSTED periods ending before the date, newest first, «… · gebucht dd.mm.yyyy» — 4th quarter 2027 (lifted, the running period) is not offered; without the right to `correction` the field is not rendered at all, and «Einzel» never has it',
+check('U1 «Korrigiert Periode» in the Sammelbuchung (board S3-1): «keine Korrektur» the default, then the POSTED periods ending before the date, newest first, «… · gebucht dd.mm.yyyy» — 4th quarter 2027 (lifted, the running period) is not offered; without the right to `correction` the field is not rendered at all, and «Einzel» never has it',
     !in_array(false, $parts = [
-        'choices' => $labels === ['— keine Korrektur —', '3. Quartal 2027', '2. Quartal 2027', '1. Quartal 2027', '4. Quartal 2026', '3. Quartal 2026', '2. Quartal 2026', '1. Quartal 2026']
+        'choices' => $labels === ['keine Korrektur', '3. Quartal 2027', '2. Quartal 2027', '1. Quartal 2027', '4. Quartal 2026', '3. Quartal 2026', '2. Quartal 2026', '1. Quartal 2026']
             && str_contains($host->context['form']->correctionChoices()[1]['label'], ' · gebucht '),
         'field'   => str_contains($capture, '<label for="journal-c-vat-period">Korrigiert Periode</label>') && str_contains($capture, 'name="vat_period"')
-            && str_contains($capture, '<option value="" selected>— keine Korrektur —</option>') && str_contains($capture, '<option value="' . $tok . '">3. Quartal 2027 · gebucht '),
+            && str_contains($capture, '<option value="" selected>keine Korrektur</option>') && str_contains($capture, '<option value="' . $tok . '">3. Quartal 2027 · gebucht '),
         'right'   => !$hostNo->context['form']->offersCorrection() && !str_contains($tplU('Backend/JournalController/form', $hostNo->context), 'vat_period'),
         'einzel'  => !str_contains($tplU('Backend/JournalController/oneLine', $hostOne->context), 'vat_period'),
     ], true), falseOf($parts) . ' ' . json_encode($labels, JSON_UNESCAPED_UNICODE));
@@ -856,7 +856,7 @@ check('U2 the form names the period on the request and reads the codes at its RA
                 === ['1000 D 540.00', '3200 C 499.54 UN 40.46', '2200 C 40.46'],
         'note'    => str_contains(implode(' ', array_column($f->computedLines(), 'note')), 'Satz der korrigierten Periode (30.09.2027)'),
         'right'   => $reqNo === null && $fNo->error(\Z77\Module\Financial\Ui\ManualEntryForm::CORRECTS_FIELD) === 'Eine Korrekturbuchung erfasst nur ein Admin.',
-        'hint'    => $hint('2032-03-15') === 'Das Steuerjahr 2026 liegt mehr als fünf Jahre zurück — ob die Steuer noch geschuldet ist, entscheidet nicht z77.' && $hint('2031-12-31') === '',
+        'hint'    => $hint('2032-03-15') === 'Das Steuerjahr 2026 liegt mehr als fünf Jahre zurück. Ob die Steuer noch geschuldet ist, entscheidet nicht z77.' && $hint('2031-12-31') === '',
     ], true), falseOf($parts));
 
 // ── posting, the badge, «berechnet», the edit ──
@@ -914,13 +914,13 @@ $refusedU = static function (array $post) use ($journalU, $tplU): array {
 [$fa, $ha] = $refusedU($sammel('2027-11-12', 'U a', \Z77\Module\Financial\Ui\ManualEntryForm::periodToken(quarter('2027-10-01')), $saleRows));
 [$fd]      = $refusedU($sammel('2027-08-15', 'U d', \Z77\Module\Financial\Ui\ManualEntryForm::periodToken(quarter('2027-04-01')), $saleRows));
 [$fc]      = $refusedU($sammel('2027-11-12', 'U c', $tok, [['account' => '1000', 'debit' => '540.00'], ['account' => '3200', 'credit' => '540.00']]));
-check('U6 a correction entry the ledger refuses — nothing posted, financial\'s sentence (`correctionRefusalText()`) at its FIELD, «Die Buchung wurde nicht gebucht — bitte die markierten Felder korrigieren.» on top: (a) «Korrigiert Periode» 4th quarter 2027 (open) — the period stays selected; (d) the date in the settled 3rd quarter 2027 at «Datum»; (c) no coded line on top',
+check('U6 a correction entry the ledger refuses — nothing posted, financial\'s sentence (`correctionRefusalText()`) at its FIELD, «Die Buchung wurde nicht gebucht. Bitte die markierten Felder korrigieren.» on top: (a) «Korrigiert Periode» 4th quarter 2027 (open) — the period stays selected; (d) the date in the settled 3rd quarter 2027 at «Datum»; (c) no coded line on top',
     !in_array(false, $parts = [
-        'a'     => $fa->error(\Z77\Module\Financial\Ui\ManualEntryForm::CORRECTS_FIELD) === 'Die MWST-Periode 4. Quartal 2027 ist nicht abgerechnet — eine Korrekturbuchung korrigiert nur eine gebuchte Periode.'
-            && $fa->generalErrors() === ['Die Buchung wurde nicht gebucht — bitte die markierten Felder korrigieren.']
+        'a'     => $fa->error(\Z77\Module\Financial\Ui\ManualEntryForm::CORRECTS_FIELD) === 'Die MWST-Periode 4. Quartal 2027 ist nicht abgerechnet. Eine Korrekturbuchung korrigiert nur eine gebuchte Periode.'
+            && $fa->generalErrors() === ['Die Buchung wurde nicht gebucht. Bitte die markierten Felder korrigieren.']
             && str_contains($ha, 'aria-invalid="true">') && str_contains($ha, '<option value="2027-10-01/2027-12-31/quarter" selected>4. Quartal 2027</option>')
             && str_contains($ha, 'eine Korrekturbuchung korrigiert nur eine gebuchte Periode.</small>'),
-        'd'     => $fd->error('date') === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Eine Korrekturbuchung wird in der laufenden Periode datiert.',
+        'd'     => $fd->error('date') === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Eine Korrekturbuchung wird in der laufenden Periode datiert.',
         'c'     => $fc->generalErrors() === ['Eine Korrekturbuchung braucht mindestens eine Zeile mit MWST-Code.'],
         'none'  => (int) $db->fetchOne("SELECT COUNT(*) FROM journal_entry WHERE text IN ('U a', 'U d', 'U c')") === 0,
     ], true), falseOf($parts) . ' ' . json_encode([$fa->generalErrors(), $fd->error('date'), $fc->generalErrors()], JSON_UNESCAPED_UNICODE));
@@ -928,13 +928,13 @@ check('U6 a correction entry the ledger refuses — nothing posted, financial\'s
 [$fSame] = $refusedU($sammel('2027-08-15', 'U normal Q3', '', $saleRows));
 [$fOld]  = $refusedU($sammel('2026-11-15', 'U normal Q4 2026', '', $saleRows));
 $wayOut  = static fn(\Throwable $e): string => (fn() => $this->journalRefusalMessage($e))->call($journalU([]));
-$twoWays = 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Zwei Wege: normal in der laufenden Periode buchen oder als Korrekturbuchung zu 3. Quartal 2027 (Admin).';
+$twoWays = 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Zwei Wege: normal in der laufenden Periode buchen oder als Korrekturbuchung zu 3. Quartal 2027 (Admin).';
 check('U7 C-B — an ORDINARY entry dated in a settled period gets the way out, measured against the year of the RUNNING period (4th quarter 2027, still open — not today\'s year): 3rd quarter 2027 → «Zwei Wege: …»; 4th quarter 2026 → «Ein Fehler aus dem Steuerjahr 2026 wird als Korrekturbuchung zu 4. Quartal 2026 erfasst (Admin) und im ePortal gemeldet.»; the one-line capture shares the sentence; an EXISTING entry frozen in a settled period keeps the S2 sentence',
     !in_array(false, $parts = [
         'same'    => $fSame->generalErrors() === [$twoWays],
-        'earlier' => $fOld->generalErrors() === ['Die MWST-Periode 4. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Ein Fehler aus dem Steuerjahr 2026 wird als Korrekturbuchung zu 4. Quartal 2026 erfasst (Admin) und im ePortal gemeldet.'],
+        'earlier' => $fOld->generalErrors() === ['Die MWST-Periode 4. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Ein Fehler aus dem Steuerjahr 2026 wird als Korrekturbuchung zu 4. Quartal 2026 erfasst (Admin) und im ePortal gemeldet.'],
         'einzel'  => $wayOut(new PostingRefusedException(PostingRefusedException::VAT_PERIOD_SETTLED, 'x', null, $q3u)) === $twoWays,
-        'frozen'  => $wayOut(new EntryNotEditableException(EntryNotEditableException::VAT_PERIOD_SETTLED, 'x', $q3u)) === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr; Buchungen ohne MWST-Code sind dort noch möglich.',
+        'frozen'  => $wayOut(new EntryNotEditableException(EntryNotEditableException::VAT_PERIOD_SETTLED, 'x', $q3u)) === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr; Buchungen ohne MWST-Code sind dort noch möglich.',
     ], true), falseOf($parts) . ' ' . json_encode([$fSame->generalErrors(), $fOld->generalErrors()], JSON_UNESCAPED_UNICODE));
 
 // ── the open 4th quarter 2027: page, «Herkunft», «Abstimmung», the window, the PDF ──
@@ -949,9 +949,9 @@ $q4Origin = $pageU($host);
 $host = $returnU(['from' => '2027-10-01']);
 $host->reconciliationAction();
 $q4Reco = $pageU($host);
-check('U8 the OPEN return of 4th quarter 2027 (board S3-2 part 1): under the form the block «Korrekturen früherer Perioden — separat im ePortal melden» — 3rd quarter 2027, its correction entry opening the journal window, rows 200 / 299 / 303 / 399 / 500, «+499.54», the exact tax small under the amount (40.46274), no column «frühere Korrekturen»; «Herkunft» names the entry «Korrektur zu 3. Quartal 2027» apart from the tree; «Abstimmung» links the entry\'s item to the journal',
+check('U8 the OPEN return of 4th quarter 2027 (board S3-2 part 1): under the form the block «Korrekturen früherer Perioden: separat im ePortal melden» — 3rd quarter 2027, its correction entry opening the journal window, rows 200 / 299 / 303 / 399 / 500, «+499.54», the exact tax small under the amount (40.46274), no column «frühere Korrekturen»; «Herkunft» names the entry «Korrektur zu 3. Quartal 2027» apart from the tree; «Abstimmung» links the entry\'s item to the journal',
     !in_array(false, $parts = [
-        'block'  => str_contains($q4Page, 'data-vat-corrections') && str_contains($q4Page, 'Korrekturen früherer Perioden — separat im ePortal melden')
+        'block'  => str_contains($q4Page, 'data-vat-corrections') && str_contains($q4Page, 'Korrekturen früherer Perioden: separat im ePortal melden')
             && str_contains($q4Page, 'data-vat-correction-period="2027-07-01"') && !str_contains($q4Page, 'data-vat-correction-earlier') && !str_contains($q4Page, 'frühere Korrekturen'),
         'rows'   => preg_match_all('/data-vat-correction-field="(\d+)"/', $q4Page, $fm) === 5 && $fm[1] === ['200', '299', '303', '399', '500'],
         'values' => str_contains($q4Page, '+499.54') && str_contains($q4Page, 'data-vat-exact>40.46274</small>') && str_contains($q4Page, 'data-vat-tax="new">40.46<br>'),
@@ -970,11 +970,11 @@ $win   = $tplU('Backend/VatReturnController/confirmPost', ['period' => $planU->p
 $hostP = $returnU(['from' => '2027-10-01']);
 $hostP->pdfAction();
 $openPdf = $pdfText((string) ($hostP->sent[0] ?? ''));
-check('U9 the window «MWST buchen» of 4th quarter 2027 (board S3-2 part 2, the plan as on 20.01.2028): the hint «Zuerst im ePortal einreichen und die Korrekturen früherer Perioden melden, dann hier buchen. …», one more line «Korrekturen früherer Perioden 40.46 an die ESTV, auf 2201 — 3. Quartal 2027» with the exact value small beneath, the entry\'s lines «Korrektur 3. Quartal 2027»; the computed PDF of the open period prints the block with its exact values',
+check('U9 the window «MWST buchen» of 4th quarter 2027 (board S3-2 part 2, the plan as on 20.01.2028): the hint «Zuerst im ePortal einreichen und die Korrekturen früherer Perioden melden, dann hier buchen. …», one more line «Korrekturen früherer Perioden 40.46 an die ESTV, auf 2201 · 3. Quartal 2027» with the exact value small beneath, the entry\'s lines «Korrektur 3. Quartal 2027»; the computed PDF of the open period prints the block with its exact values',
     !in_array(false, $parts = [
         'plan'   => $planU->blocking() === [] && count($planU->corrections) === 1,
         'hint'   => str_contains($win, 'Zuerst im ePortal einreichen und die Korrekturen früherer Perioden melden, dann hier buchen. Gebucht heisst eingereicht.'),
-        'line'   => str_contains($win, 'data-vat-post-corrections><strong>40.46</strong> an die ESTV, auf 2201 — 3. Quartal 2027<br><small class="be-list__cell--muted" data-vat-exact>40.46274</small>'),
+        'line'   => str_contains($win, 'data-vat-post-corrections><strong>40.46</strong> an die ESTV, auf 2201 · 3. Quartal 2027<br><small class="be-list__cell--muted" data-vat-exact>40.46274</small>'),
         'entry'  => substr_count($win, 'Korrektur 3. Quartal 2027') === 2,
         'pdf'    => ($hostP->sent[2] ?? '') === 'application/pdf' && str_contains($openPdf, '40.46274') && str_contains($openPdf, 'Korrekturbuchung ' . $uRef . ' vom 10.11.2027') && str_contains($openPdf, '3. Quartal 2027'),
     ], true), falseOf($parts) . ' ' . $win);
@@ -1022,9 +1022,9 @@ $env  = (fn() => $this->build())->call($host->liftAction());
 $slot = implode('', array_map(static fn(array $c): string => $c['html'] ?? '', array_filter($env['commands'] ?? [], static fn(array $c): bool => ($c['action'] ?? '') === 'replace-html')));
 $liftUrl = '/backend/finance/journal/detail?' . http_build_query(['ref' => $liftRef]);
 check('U12 «Aufheben» of 4th quarter 2027 while a correction entry corrects it: refused in the window — the service\'s sentence and the link to that entry (the reference `journal-entry:{year}/{nr}`); after the posting the running period is 1st quarter 2028, so an error of 3rd quarter 2027 now gets «Ein Fehler aus dem Steuerjahr 2027 …»',
-    ($env['status'] ?? '') === 'error' && str_contains($slot, 'Die Korrekturbuchung ' . $liftRef . ' korrigiert 4. Quartal 2027 — zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.')
+    ($env['status'] ?? '') === 'error' && str_contains($slot, 'Die Korrekturbuchung ' . $liftRef . ' korrigiert 4. Quartal 2027. Zuerst diese Buchung ändern oder löschen, dann die Abrechnung aufheben.')
     && str_contains($slot, '<a href="' . e($liftUrl) . '" data-vat-window-link>Buchung ' . $liftRef . '</a>') && $liveOf('2027-10-01') !== null
-    && $wayOut(new PostingRefusedException(PostingRefusedException::VAT_PERIOD_SETTLED, 'x', null, $q3u)) === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Ein Fehler aus dem Steuerjahr 2027 wird als Korrekturbuchung zu 3. Quartal 2027 erfasst (Admin) und im ePortal gemeldet.',
+    && $wayOut(new PostingRefusedException(PostingRefusedException::VAT_PERIOD_SETTLED, 'x', null, $q3u)) === 'Die MWST-Periode 3. Quartal 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Ein Fehler aus dem Steuerjahr 2027 wird als Korrekturbuchung zu 3. Quartal 2027 erfasst (Admin) und im ePortal gemeldet.',
     json_encode($env, JSON_UNESCAPED_UNICODE));
 
 // ── help and the access pin ──

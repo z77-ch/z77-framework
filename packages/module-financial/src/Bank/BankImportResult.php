@@ -30,7 +30,7 @@ final class BankImportResult
     {
         $until = 'eingelesen bis ' . $this->coveredTo->format('d.m.Y');
         if ($this->statement === null) {
-            return 'Nichts Neues — das Bankkonto «' . $this->bankAccount->getLabel() . '» ist bereits ' . $until . ' (Saldo ' . AmountFormat::of($this->balance) . ').';
+            return 'Nichts Neues. Das Bankkonto «' . $this->bankAccount->getLabel() . '» ist bereits ' . $until . ' (Saldo ' . AmountFormat::of($this->balance) . ').';
         }
         $count = $this->newMovements === 1 ? '1 neue Bewegung' : $this->newMovements . ' neue Bewegungen';
 

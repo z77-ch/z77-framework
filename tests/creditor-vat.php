@@ -576,7 +576,7 @@ check('NH2 case 10 B: the expense on 18.08.2026 WITHOUT a code — 4400 500.00, 
 $alt  = $newCreditor('Altlieferant AG');
 $nh3  = $newInvoice('nh-other-year', ['creditor' => (string) $alt, 'invoice_number' => 'NH-3', 'invoice_date' => '2025-11-05', 'amount' => '108.10', 'paid_on' => '2025-11-10'],
     [['text' => 'Beratung', 'account' => '4400', 'tax' => 'VM', 'amount' => '']]);
-$nh3Sentence = 'Rechnung NH-3 (Altlieferant AG): Vorsteuer aus 2025 wird nicht nachgeholt — die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.';
+$nh3Sentence = 'Rechnung NH-3 (Altlieferant AG): Vorsteuer aus 2025 wird nicht nachgeholt. Die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.';
 $nh3Run     = $posting()->preview(day('2025-11-10'));
 $nh3Entries = (int) $db->fetchOne('SELECT COUNT(*) FROM journal_entry');
 $nh3Refused = thrown(fn() => $posting()->post(day('2025-11-10'), $nh3Run['seen']));
@@ -595,7 +595,7 @@ check('NH4 the way out: the line switched to «ohne MWST», the same run posts t
 
 $nh5 = $newInvoice('nh-before-start', ['creditor' => (string) $alt, 'invoice_number' => 'NH-5', 'invoice_date' => '2025-09-15', 'amount' => '108.10', 'paid_on' => '2025-09-20'],
     [['text' => 'Gründung', 'account' => '4400', 'tax' => 'VM', 'amount' => '']]);
-$nh5Sentence = 'Rechnung NH-5 (Altlieferant AG): vor dem 01.10.2025 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen';
+$nh5Sentence = 'Rechnung NH-5 (Altlieferant AG): vor dem 01.10.2025 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen';
 $nh5Run      = $posting()->preview(day('2025-09-20'));
 $nh5Refused  = thrown(fn() => $posting()->post(day('2025-09-20'), $nh5Run['seen']));
 check('NH5 before «Abrechnung ab» nothing is caught up (S56-9, O-7): the invoice with VAT paid on 20.09.2025 is blocked with financial\'s sentence and the way out «die Rechnung «ohne MWST» verbuchen»; posted anyway, the ledger refuses the same way, nothing posted',
@@ -756,12 +756,12 @@ $rcDEntries = (int) $db->fetchOne('SELECT COUNT(*) FROM journal_entry');
 $rcDRefused = thrown(fn() => $posting()->post(day('2026-11-21'), $rcD['seen'], $rcD['taxSeen']));
 $rcReasons  = array_column($rcD['blocked'], 'reason', 'id');
 check('RC11 invoice date in a POSTED period — same calendar year (3rd quarter 2026) or not (4th quarter 2025) — refused with the owner\'s sentence (O-8), paid or not; nothing caught up, nothing of the run posted',
-    ($rcReasons[$rc9] ?? '') === 'Rechnung RC-9 (Pixelsoft Inc.): Die Bezugsteuer gehört in die Periode 3. Quartal 2026, sie ist abgerechnet — die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 3. Quartal 2026 erfassen.'
-    && ($rcReasons[$rc10] ?? '') === 'Rechnung RC-10 (Pixelsoft Inc.): Die Bezugsteuer gehört in die Periode 4. Quartal 2025, sie ist abgerechnet — die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.'
+    ($rcReasons[$rc9] ?? '') === 'Rechnung RC-9 (Pixelsoft Inc.): Die Bezugsteuer gehört in die Periode 3. Quartal 2026, sie ist abgerechnet. Die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 3. Quartal 2026 erfassen.'
+    && ($rcReasons[$rc10] ?? '') === 'Rechnung RC-10 (Pixelsoft Inc.): Die Bezugsteuer gehört in die Periode 4. Quartal 2025, sie ist abgerechnet. Die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.'
     && !$rcD['postable'] && $rcDRefused instanceof \Z77\Module\Creditor\Services\CreditorRefusedException && (int) $db->fetchOne('SELECT COUNT(*) FROM journal_entry') === $rcDEntries,
     json_encode([$rcD['blocked'], $rcDRefused?->getMessage()], JSON_UNESCAPED_UNICODE));
 check('RC12 before «Abrechnung ab» (15.09.2025): «ohne MWST» — financial\'s sentence and the way out; R6: input tax caught up on 01.10.2026 and the pair on 15.10.2026 → refused, «als zwei Rechnungen erfassen»',
-    ($rcReasons[$rc11] ?? '') === 'Rechnung RC-11 (Pixelsoft Inc.): vor dem 01.10.2025 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen.'
+    ($rcReasons[$rc11] ?? '') === 'Rechnung RC-11 (Pixelsoft Inc.): vor dem 01.10.2025 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen.'
     && ($rcReasons[$rc13] ?? '') === 'Rechnung RC-13 (Pixelsoft Inc.): Vorsteuer nachholen am 01.10.2026 und Bezugsteuer am 15.10.2026 — eine Rechnung hat nur eine Steuerbuchung; als zwei Rechnungen erfassen (Bezugsteuer und Vorsteuer getrennt).'
     && !isset($rcReasons[$rc12]) && in_array($rc12, array_column($rcD['taxSeen'], 'id'), true),
     json_encode($rcD['blocked'], JSON_UNESCAPED_UNICODE));
@@ -811,7 +811,7 @@ $db->insert('vat_return', [
     'rounding_difference' => '0.00', 'posted_by' => 'harness', 'posted_at' => '2026-11-22 18:00:00', 'figures_fingerprint' => str_repeat('b', 64),
     'voucher_path' => 'data/archive/financial/vat-return/harness-rc.pdf', 'voucher_sha256' => str_repeat('c', 64), 'voucher_name' => 'harness-rc.pdf',
 ]);
-$rcSettled  = 'Bezugsteuer schon verbucht (Buchung ' . $rc8Ref . '): Die MWST-Periode 4. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr.';
+$rcSettled  = 'Bezugsteuer schon verbucht (Buchung ' . $rc8Ref . '): Die MWST-Periode 4. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr.';
 $rc8Change  = $refusedInvoice(fn() => $service()->update($rc8, $vOf($rc8), $head($rcHead('RC-8', ['invoice_date' => '2026-11-03', 'amount' => '70.00'])), [$rcLine()]));
 $rc8Same    = $refusedInvoice(fn() => $service()->update($rc8, $vOf($rc8), $head($rcHead('RC-8', ['invoice_date' => '2026-11-03', 'amount' => '60.00', 'due_date' => '2026-12-03'])), [$rcLine()]));
 $rc8Delete  = thrown(fn() => $service()->delete($rc8, $vOf($rc8)));

@@ -167,7 +167,7 @@ trait VatReturnControllerTrait
         $year    = FiscalYearSelection::of($years)->resolve($code);
         $notices = [];
         if ($code !== '' && $year?->getCode() !== $code) {
-            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht — das gewählte wird gezeigt.";
+            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht. Das gewählte wird gezeigt.";
         }
 
         $rows = [];
@@ -398,7 +398,7 @@ trait VatReturnControllerTrait
         $bytes = (new VatReturnArchive())->bytes($return->getVoucherPath(), $return->getVoucherSha256());
         if ($bytes === null) {
             $this->messageService->pushFlashAfterRedirect('error', 'Der Beleg der MWST-Abrechnung ' . VatReturnLayout::periodLabel($return->period())
-                . ' fehlt im Archiv oder wurde verändert (' . $return->getVoucherPath() . ') — aus der Datensicherung zurückholen.');
+                . ' fehlt im Archiv oder wurde verändert (' . $return->getVoucherPath() . '). Aus der Datensicherung zurückholen.');
 
             return $this->redirect($return->isLive() ? $this->vatReturnUrl('form', $return->period()) : $this->vatReturnRevisionUrl($return));
         }
@@ -427,7 +427,7 @@ trait VatReturnControllerTrait
             }
         }
         if ($period === null && $refusal === null) {
-            $refusal = new VatReturnRefusal(VatReturnRefusal::NOT_A_PERIOD, 'Keine MWST-Periode gewählt — die Liste der MWST-Abrechnungen neu laden.');
+            $refusal = new VatReturnRefusal(VatReturnRefusal::NOT_A_PERIOD, 'Keine MWST-Periode gewählt. Die Liste der MWST-Abrechnungen neu laden.');
         }
 
         $names    = $plan === null ? [] : $this->vatReturnPlanAccounts($plan);
@@ -466,10 +466,10 @@ trait VatReturnControllerTrait
         $to     = self::vatReturnDay($body['to'] ?? null);
         $rhythm = is_string($body['rhythm'] ?? null) ? VatRhythm::tryFrom($body['rhythm']) : null;
         if ($from === null || $to === null || $rhythm === null || $to < $from) {
-            return $this->vatReturnWindowRefusal('post', 'Die MWST-Periode fehlt im Formular — das Fenster schliessen und die Abrechnung neu öffnen.');
+            return $this->vatReturnWindowRefusal('post', 'Die MWST-Periode fehlt im Formular. Das Fenster schliessen und die Abrechnung neu öffnen.');
         }
         if (!DI::getCsrfService()->validateEntityToken(trim((string) ($body['entity_csrf'] ?? '')), self::VAT_RETURN_POST_TOKEN, $from->format('Y-m-d'))) {
-            return $this->vatReturnWindowRefusal('post', 'Das Fenster ist abgelaufen — schliessen und «MWST buchen …» nochmals öffnen.');
+            return $this->vatReturnWindowRefusal('post', 'Das Fenster ist abgelaufen. Schliessen und «MWST buchen …» nochmals öffnen.');
         }
         $period    = VatPeriod::stored($from, $to, $rhythm);
         $figures   = is_string($body['figures_fingerprint'] ?? null) ? $body['figures_fingerprint'] : '';
@@ -483,7 +483,7 @@ trait VatReturnControllerTrait
             return $this->vatReturnWindowRefusal('post', $e->getMessage(), $e->findings);
         }
         $entry = $return->getSettlementEntry();
-        $this->messageService->pushFlashAfterRedirect('success', 'MWST-Abrechnung ' . VatReturnLayout::periodLabel($return->period()) . ' gebucht — '
+        $this->messageService->pushFlashAfterRedirect('success', 'MWST-Abrechnung ' . VatReturnLayout::periodLabel($return->period()) . ' gebucht: '
             . ($entry === null ? 'Nullabrechnung, keine Buchung.' : 'Buchung ' . VatReturnLayout::entryRef($entry) . '.'));
 
         return $this->fetch()
@@ -511,7 +511,7 @@ trait VatReturnControllerTrait
         } else {
             $latest = $this->vatReturns()->settlement()->latest();
             if ($latest !== null && $latest->getId() !== $return->getId()) {
-                $refusal = 'Aufgehoben wird nur die neueste MWST-Abrechnung — zuerst die Abrechnung ' . VatReturnLayout::periodLabel($latest->period())
+                $refusal = 'Aufgehoben wird nur die neueste MWST-Abrechnung. Zuerst die Abrechnung ' . VatReturnLayout::periodLabel($latest->period())
                     . ' aufheben, dann diese (' . VatReturnLayout::periodLabel($return->period()) . ').';
             }
         }
@@ -560,7 +560,7 @@ trait VatReturnControllerTrait
         $id      = (int) ($body['id'] ?? 0);
         $version = (int) ($body['version'] ?? 0);
         if ($id <= 0 || !DI::getCsrfService()->validateEntityToken(trim((string) ($body['entity_csrf'] ?? '')), self::VAT_RETURN_LIFT_TOKEN, $id)) {
-            return $this->vatReturnWindowRefusal('lift', 'Das Fenster ist abgelaufen — schliessen und «Aufheben …» nochmals öffnen.');
+            return $this->vatReturnWindowRefusal('lift', 'Das Fenster ist abgelaufen. Schliessen und «Aufheben …» nochmals öffnen.');
         }
         try {
             $return = $this->vatReturnPoster()->lift($id, $version, is_string($body['reason'] ?? null) ? $body['reason'] : '');
@@ -574,7 +574,7 @@ trait VatReturnControllerTrait
         }
         $reversal = $return->getReversalEntry();
         $this->messageService->pushFlashAfterRedirect('success', 'MWST-Abrechnung ' . VatReturnLayout::periodLabel($return->period()) . ' aufgehoben'
-            . ($reversal === null ? '' : ' — Storno ' . VatReturnLayout::entryRef($reversal)) . '; die Periode ist wieder offen.');
+            . ($reversal === null ? '' : ', Storno ' . VatReturnLayout::entryRef($reversal)) . '; die Periode ist wieder offen.');
 
         return $this->fetch()
             ->setStatus('success')
@@ -985,8 +985,8 @@ trait VatReturnControllerTrait
         [$kind, $key] = array_pad(explode(':', $refusal->fix, 2), 2, '');
 
         return match ($kind) {
-            'mandator' => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'vat' ? 'Mandant öffnen — Reiter «UID und MWST»' : 'Mandant öffnen'],
-            'tax-code' => ['url' => VatReturnLayout::TAX_CODES_URL, 'label' => 'MWST-Codes öffnen' . ($key !== '' ? ' — Code ' . $key : '')],
+            'mandator' => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'vat' ? 'Mandant öffnen, Reiter «UID und MWST»' : 'Mandant öffnen'],
+            'tax-code' => ['url' => VatReturnLayout::TAX_CODES_URL, 'label' => 'MWST-Codes öffnen' . ($key !== '' ? ', Code ' . $key : '')],
             default    => null,
         };
     }
@@ -1028,7 +1028,7 @@ trait VatReturnControllerTrait
                 ? ['url' => ($this->vatReturnEntriesUrl($period))($key), 'label' => 'Buchungen Ziffer ' . $key]
                 : ['url' => $this->vatReturnUrl('form', $period) . '#ziffer-' . rawurlencode($key), 'label' => 'Ziffer ' . $key],
             $kind === 'reconciliation'              => ['url' => $this->vatReturnUrl('reconciliation', $period), 'label' => 'Abstimmung'],
-            $kind === 'mandator'                    => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'accounts' ? 'Mandant — Reiter «Konten»' : ($key === 'vat' ? 'Mandant — Reiter «UID und MWST»' : 'Mandant')],
+            $kind === 'mandator'                    => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'accounts' ? 'Mandant, Reiter «Konten»' : ($key === 'vat' ? 'Mandant, Reiter «UID und MWST»' : 'Mandant')],
             // `vat-return:{from}` — the period to settle first (`not-next`).
             $other !== null                         => ['url' => $this->vatReturnBase() . '/form?' . http_build_query(['from' => $other->format('Y-m-d')]), 'label' => 'Zu dieser Abrechnung'],
             $kind === 'fiscal-years' || $kind === 'fiscal-year' => ['url' => VatReturnLayout::FISCAL_YEAR_URL, 'label' => 'Geschäftsjahre'],

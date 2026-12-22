@@ -23,7 +23,7 @@ $ok   = $report->isBalanced();
           // (owner 2026-10-10). ?>
     <?php if ($report->rows !== [] && !$ok): ?>
     <div class="be-modal__alert be-modal__alert--error">
-        <strong>Soll ≠ Haben.</strong> Die Totale stimmen nicht überein — das Journal ist nicht ausgeglichen. Bitte melden.
+        <strong>Soll ≠ Haben.</strong> Die Totale stimmen nicht überein. Das Journal ist nicht ausgeglichen. Bitte melden.
     </div>
     <?php endif; ?>
     <div class="be-list__section">

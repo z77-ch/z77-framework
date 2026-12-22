@@ -1044,7 +1044,7 @@ $gLedger = new LedgerService($wireDi(), 'tester');
 check('G28b the public answer of financial, lock-free: periodRefusal() — settled only WITH a tax line, null without and in the open month, no-fiscal-year without a year; periodRefusalText() names the VAT period by its LABEL (VatPeriod::label(), «September 2027» for a monthly return — one German sentence, no full stop) and refuses a reason that is not a period refusal',
     $gLedger->periodRefusal(day('2027-09-15'), true) === PostingRefusedException::VAT_PERIOD_SETTLED && $gLedger->periodRefusal(day('2027-09-15'), false) === null
     && $gLedger->periodRefusal(day('2027-10-01'), true) === null && $gLedger->periodRefusal(day('2019-01-01'), true) === PostingRefusedException::NO_FISCAL_YEAR
-    && $gLedger->periodRefusalText(PostingRefusedException::VAT_PERIOD_SETTLED, day('2027-09-15')) === 'Die MWST-Periode September 2027 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr'
+    && $gLedger->periodRefusalText(PostingRefusedException::VAT_PERIOD_SETTLED, day('2027-09-15')) === 'Die MWST-Periode September 2027 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr'
     && str_contains($gLedger->periodRefusalText(PostingRefusedException::NO_FISCAL_YEAR, day('2019-01-01')), '01.01.2019')
     && str_contains($gLedger->periodRefusalText(PostingRefusedException::PERIOD_CLOSED, day('2027-09-15')), 'abgeschlossenen Geschäftsjahr')
     && throws(fn() => $gLedger->periodRefusalText(PostingRefusedException::ACCOUNT_UNKNOWN, day('2027-09-15')), \InvalidArgumentException::class));
@@ -1873,15 +1873,15 @@ check('KP3 a class tab shows that class only, without a repeating head row (LIST
 check('KP4 the leading cells, in this order: switch «Aktiv» (data-fetch-toggle) · pencil (opens the WINDOW) · chevron or empty cell · number · name; a group row has the switch and the pencil too',
     preg_match('~be-list__cell--switch.*?data-fetch-toggle="[^"]*toggle-active\?id=\d+[^"]*".*?be-list__state--editable" href="[^"]*" data-window-open="[^"]*edit\?id=\d+[^"]*".*?<span class="be-list__cell"></span>\s*<label class="be-list__cell be-list__cell--mono"[^>]*data-field="number">1100</label>\s*<label class="be-list__cell be-list__cell--name"[^>]*data-field="name">~s', $kpRow) === 1
     && preg_match('~be-list__row--group be-list__row--l2".*?data-fetch-toggle=.*?data-window-open=.*?<label class="be-list__cell be-list__disclosure" for="account-open-\d+".*?data-field="number">110<~s', $kpGroupRow) === 1, $kpRow . $kpGroupRow);
-check('KP5 an account a module needs: the switch is ON and DISABLED, the reason its tooltip («Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden.»); a free account, and an inactive one, keep a working switch; no «Inaktiv» badge — an inactive row is muted',
-    str_contains($kpRow, 'title="Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden."') && preg_match('~data-fetch-toggle="[^"]*" checked disabled>~', $kpRow) === 1
+check('KP5 an account a module needs: the switch is ON and DISABLED, the reason its tooltip («Wird von «Debitoren» gebraucht und kann nicht ausgeschaltet werden.»); a free account, and an inactive one, keep a working switch; no «Inaktiv» badge — an inactive row is muted',
+    str_contains($kpRow, 'title="Wird von «Debitoren» gebraucht und kann nicht ausgeschaltet werden."') && preg_match('~data-fetch-toggle="[^"]*" checked disabled>~', $kpRow) === 1
     && !str_contains($kpFree, ' disabled') && !str_contains($kpOff, ' disabled') && str_contains($kpOff, 'be-list__row--inactive') && !str_contains($kpOff, '>Inaktiv<'), $kpRow);
 check('KP6 the edit WINDOW (ADR-047): titles «Konto 1100 — …», «Gruppe 110 — …», «Konto anlegen» in the title bar; «Speichern» only — no «Schliessen», no «Abbrechen» (the × closes); a dirty form; the locked «Aktiv» ON and disabled with the reason in one line',
-    preg_match('~data-window="account-edit" data-window-entity="account:\d+" data-window-title="Konto 1100 — [^"]+" data-window-width="46rem"~', $kpWin) === 1
-    && preg_match('~data-window-title="Gruppe 110 — [^"]+"~', $kpGroup) === 1 && str_contains($kpNew, 'data-window-title="Konto anlegen"') && !str_contains($kpNew, 'data-window-entity')
+    preg_match('~data-window="account-edit" data-window-entity="account:\d+" data-window-title="Konto 1100 [^"]+" data-window-width="46rem"~', $kpWin) === 1
+    && preg_match('~data-window-title="Gruppe 110 [^"]+"~', $kpGroup) === 1 && str_contains($kpNew, 'data-window-title="Konto anlegen"') && !str_contains($kpNew, 'data-window-entity')
     && !str_contains($kpWin . $kpGroup . $kpNew, 'Schliessen') && !str_contains($kpWin . $kpGroup . $kpNew, 'Abbrechen') && !str_contains($kpWin, 'be-list__section-title')
     && substr_count($kpWin . $kpGroup . $kpNew, 'data-dirty="clean"') === 3
-    && preg_match('~<input type="checkbox" class="be-switch__input" id="account-active" checked disabled~', $kpWin) === 1 && str_contains($kpWin, '<small data-active-lock>Wird von «Debitoren» gebraucht — kann nicht ausgeschaltet werden.</small>'), $kpWin);
+    && preg_match('~<input type="checkbox" class="be-switch__input" id="account-active" checked disabled~', $kpWin) === 1 && str_contains($kpWin, '<small data-active-lock>Wird von «Debitoren» gebraucht und kann nicht ausgeschaltet werden.</small>'), $kpWin);
 $kpGroupAcc = static function (int $id, string $number, ?Account $parent, bool $postable = false, bool $active = true): Account {
     $a = new Account(['number' => $number, 'name' => 'G' . $number, 'type' => 'asset', 'postable' => $postable, 'active' => $active]);
     $a->setParent($parent);
@@ -2207,7 +2207,7 @@ check('Y20 the migration names the key exactly as JournalEntry::FK_FISCAL_YEAR',
 $journalSource = file_get_contents($package . '/src/Ui/JournalControllerTrait.php');
 check('Y21 the screens answer both races and rethrow everything else (source guard): add → «Geschäftsjahr … gelöscht», open → «gleichzeitig eröffnet»',
     str_contains($journalSource, 'if (!RaceFailure::isFiscalYearGone($e)) {') && str_contains($journalSource, 'Das Geschäftsjahr wurde inzwischen gelöscht')
-    && str_contains($yearSource, 'if (!RaceFailure::isDeadlock($e)) {') && str_contains($yearSource, 'Ein anderes Geschäftsjahr wurde gleichzeitig eröffnet — Liste neu laden'));
+    && str_contains($yearSource, 'if (!RaceFailure::isDeadlock($e)) {') && str_contains($yearSource, 'Ein anderes Geschäftsjahr wurde gleichzeitig eröffnet. Liste neu laden'));
 
 // ── T. the journal locks an account's type and postable (FIN-TYPE-001) ────
 
@@ -2277,9 +2277,9 @@ $tForm = fn(Account $a, array $locks, ?string $storedType = null) => $renderer->
     'typeLabels' => ['asset' => 'Aktiven', 'liability' => 'Fremdkapital', 'equity' => 'Eigenkapital', 'expense' => 'Aufwand', 'revenue' => 'Ertrag'], 'groups' => [], 'locks' => $locks, 'storedType' => $storedType ?? $a->getType(), 'actionBase' => '/backend/finance/account']);
 $locked = $tForm($tAcc('1095'), $service->postingLocks($tAcc('1095')));
 $free   = $tForm($tAcc('1097'), $service->postingLocks($tAcc('1097')));
-check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein — Gruppe» not offered; a free account keeps both; no script (the tree picker of «Gruppe» brings its data island)', str_contains($locked, '<select id="account-type" name="type" required disabled')
-    && str_contains($locked, '<select id="account-postable" name="postable" disabled') && !str_contains($locked, 'Nein — Gruppe') && str_contains($locked, 'neues Konto anlegen') && str_contains($locked, 'es kann keine Gruppe werden')
-    && str_contains($free, '<select id="account-type" name="type" required aria-invalid') && str_contains($free, 'Nein — Gruppe') && !str_contains($free, ' disabled') && preg_match('~<script(?! type="application/json" data-tree-picker-data>)~', $locked . $free) === 0);
+check('T12 the edit form: type and «Bebuchbar» DISABLED with the reasons, «Nein, Gruppe» not offered; a free account keeps both; no script (the tree picker of «Gruppe» brings its data island)', str_contains($locked, '<select id="account-type" name="type" required disabled')
+    && str_contains($locked, '<select id="account-postable" name="postable" disabled') && !str_contains($locked, 'Nein, Gruppe') && str_contains($locked, 'neues Konto anlegen') && str_contains($locked, 'es kann keine Gruppe werden')
+    && str_contains($free, '<select id="account-type" name="type" required aria-invalid') && str_contains($free, 'Nein, Gruppe') && !str_contains($free, ' disabled') && preg_match('~<script(?! type="application/json" data-tree-picker-data>)~', $locked . $free) === 0);
 $refusedDraft = clone $tAcc('1095');
 $refusedDraft->setType('expense');
 $afterRefusal = $tForm($refusedDraft, ['type' => true, 'postable' => true], 'asset');
@@ -2655,7 +2655,7 @@ $host->addAction();
 $html = $render($host);
 check('O14 POST with a refused tax amount: no posting, the journal page again with the form, its error, the MwSt row still open (checked) and the values kept', $host->redirectedTo === null && (int) $rangeOf('journal-entry.2032-33') === $new
     && $host->layoutManager->sections['main'] === ['Backend/JournalController/oneLine', 'Backend/JournalController/listAction']
-    && str_contains($html, 'erlaubt sind höchstens') && str_contains($html, 'name="vat" value="1" checked') && str_contains($html, 'value="31.00"') && str_contains($html, '<option value="VM" selected>'));
+    && str_contains($html, 'Erlaubt sind höchstens') && str_contains($html, 'name="vat" value="1" checked') && str_contains($html, 'value="31.00"') && str_contains($html, '<option value="VM" selected>'));
 $useRequest(['year' => '2032-33']);
 $host = $journalHost();
 $host->addCompoundAction();
@@ -2764,7 +2764,7 @@ $unsettleVat($s11Settled);
 check('S11b the row state `vat-settled` comes from the RETURNS: a manual entry with a tax code is «editable» (detail: Periode «offen»); once a live return covers its month the list shows `vat-settled` with its icon class and the detail «offen · MWST abgerechnet»; the delete is refused with the ONE German sentence naming the VAT period; the return gone, it is editable again',
     $s11Before === [['editable', false], 'offen'] && $s11After === [['vat-settled', true], 'offen · MWST abgerechnet']
     && $s11Refusal?->reason === EntryNotEditableException::VAT_PERIOD_SETTLED
-    && $s11Message === 'Die MWST-Periode ' . \Z77\Module\Financial\Ui\MonthNames::LONG[(int) $s11Month->format('n') - 1] . ' ' . $s11Month->format('Y') . ' ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr; Buchungen ohne MWST-Code sind dort noch möglich.'
+    && $s11Message === 'Die MWST-Periode ' . \Z77\Module\Financial\Ui\MonthNames::LONG[(int) $s11Month->format('n') - 1] . ' ' . $s11Month->format('Y') . ' ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr; Buchungen ohne MWST-Code sind dort noch möglich.'
     && $s11StateOf()[0] === 'editable', json_encode([$s11Before, $s11After, $s11Message], JSON_UNESCAPED_UNICODE));
 [$h, $html] = $listOf(['year' => '2032-33', 'date' => '2032-11-20', 'f_text' => 'Papeterie', 'sort' => 'date']);
 check('S12 every link keeps the state: the sort links carry the search and the capture date; «Zurücksetzen» drops the search AND the sort (owner 2026-10-16)',
@@ -2886,9 +2886,9 @@ $GLOBALS['z77TestFetch'] = true;
 $GLOBALS['z77TestFetch'] = false;
 check('CL9 the change as a WINDOW: before and after with their lines (1500.00 → 1600.00), who and when, a link to the entry (it exists); a delete shows «before» only, the gap, no entry link',
     $h->layoutManager->sections['main'] === ['Backend/ChangeLogController/detail'] && str_contains($html, 'data-window="journal-entry-change" data-window-entity="journal-entry-change:' . $updateId . '"')
-    && str_contains($html, 'Vorher — 01.10.2030 · Miete Oktober</div>') && str_contains($html, 'Nachher — 01.10.2030 · Miete Oktober (korrigiert)') && str_contains($html, '1500.00') && str_contains($html, '1600.00')
+    && str_contains($html, 'Vorher: 01.10.2030 · Miete Oktober</div>') && str_contains($html, 'Nachher: 01.10.2030 · Miete Oktober (korrigiert)') && str_contains($html, '1500.00') && str_contains($html, '1600.00')
     && str_contains($html, 'von buchhalter') && str_contains($html, '/backend/finance/journal/detail?id=' . $entryRow('2030-31', 7)['id'] . '" data-window-link')
-    && str_contains($htmlD, 'Vorher — 15.10.2030 · Bankspesen') && !str_contains($htmlD, 'Nachher') && str_contains($htmlD, 'bleibt eine Lücke') && !str_contains($htmlD, '/backend/finance/journal/detail'));
+    && str_contains($htmlD, 'Vorher: 15.10.2030 · Bankspesen') && !str_contains($htmlD, 'Nachher') && str_contains($htmlD, 'bleibt eine Lücke') && !str_contains($htmlD, '/backend/finance/journal/detail'));
 [$h] = $clPage(['id' => '999999'], 'detail');
 check('CL10 an unknown change → back to the list with a flash, no 500', $h->redirectedTo === '/backend/finance/change-log/list' && $h->messageService->flashes === [['error', 'Eintrag im Änderungsprotokoll nicht gefunden']]);
 $clSeeds = json_decode((string) file_get_contents($package . '/data/framework/routing/navigation.d/module-financial.json'), true);
@@ -3551,8 +3551,8 @@ $html = $ycList();
 check('YC26 the list, all years open: each year a state badge «offen»; «Jahr abschliessen …» on the EARLIEST year only (in order), no «Wieder öffnen …»',
     substr_count($html, 'data-fiscal-year-state="open"') === (int) $db->fetchOne('SELECT COUNT(*) FROM fiscal_year') && !str_contains($html, 'data-fiscal-year-state="closed"')
     && fyOffers($html, $yearId($pCode), 'close') && preg_match_all('/data-fiscal-year-actions="[^"]*\\bclose\\b/', $html) === 1 && preg_match_all('/data-fiscal-year-actions="[^"]*\breopen\b/', $html) === 0);
-check('YC27 … and the protocol of the prior year in the list, newest first, small and muted: «wieder geöffnet … von admin — Grund: Nachbuchung Beleg 18», «abgeschlossen … (1 Warnung bestätigt)»',
-    str_contains($html, 'data-fiscal-year-log><small>wieder geöffnet ') && str_contains($html, 'von admin — Grund: Nachbuchung Beleg 18')
+check('YC27 … and the protocol of the prior year in the list, newest first, small and muted: «wieder geöffnet … von admin, Grund: Nachbuchung Beleg 18», «abgeschlossen … (1 Warnung bestätigt)»',
+    str_contains($html, 'data-fiscal-year-log><small>wieder geöffnet ') && str_contains($html, 'von admin, Grund: Nachbuchung Beleg 18')
     && str_contains($html, 'von buchhalter (1 Warnung bestätigt)') && strpos($html, 'Nachbuchung Beleg 18') < strpos($html, '(1 Warnung bestätigt)'));
 
 // The close modal and the POST through the trait.
@@ -3591,8 +3591,8 @@ YcCloseCheck::$findings = [Finding::warning('Auftrag 4713 kam eben dazu', 'order
 $GLOBALS['ycBody'] = ['id' => $yearId($pCode), 'entity_csrf' => 'tok-fiscalYear.close-' . $yearId($pCode), 'confirm_warnings' => true, 'warnings_hash' => $shownHash];
 $h   = $ycHost();
 $env = $envelope($h->closeAction());
-check('YC32b POST close confirmed, but the warnings changed since the modal: «Die Hinweise haben sich geändert — bitte erneut prüfen», nothing closed',
-    ($env['status'] ?? '') === 'error' && ($h->messageService->flashes[0][1] ?? '') === 'Die Hinweise haben sich geändert — bitte erneut prüfen.' && $ycStates($pCode) === ['open']);
+check('YC32b POST close confirmed, but the warnings changed since the modal: «Die Hinweise haben sich geändert. Bitte erneut prüfen», nothing closed',
+    ($env['status'] ?? '') === 'error' && ($h->messageService->flashes[0][1] ?? '') === 'Die Hinweise haben sich geändert. Bitte erneut prüfen.' && $ycStates($pCode) === ['open']);
 YcCloseCheck::$findings = [Finding::warning('Auftrag 4711 mit Leistung im Jahr ist nicht fakturiert', 'order:4711')];
 $GLOBALS['ycBody']['entity_csrf'] = 'tok-fiscalYear.reopen-' . $yearId($pCode);
 $h   = $ycHost();
@@ -4028,7 +4028,7 @@ $ebNos = $ebNumbers($ebC2);
 $ebRefs = '5 Buchungen ' . $ebC2 . '/' . $ebNos[0] . '–' . $ebC2 . '/' . $ebNos[4];
 check('EB19 the list: the ⋮ of T2 offers «opening», T1\'s too (the dialog refuses it), the closed earliest year not; T2\'s status line «Eröffnung: 5 Buchungen …» marked provisional (T1 open), T1\'s says why not',
     fyOffers($html, $yearId($ebC2), 'opening') && fyOffers($html, $yearId($ebC1), 'opening') && !fyOffers($html, $yearId($pCode), 'opening')
-    && str_contains($html, 'data-fiscal-year-opening="provisional">') && str_contains($html, 'Eröffnung: ' . $ebRefs . ' — Vorjahr ' . $ebC1 . ' noch nicht abgeschlossen — Eröffnung provisorisch, nach Änderungen neu erstellen.')
+    && str_contains($html, 'data-fiscal-year-opening="provisional">') && str_contains($html, 'Eröffnung: ' . $ebRefs . '. Vorjahr ' . $ebC1 . ' noch nicht abgeschlossen. Eröffnung provisorisch, nach Änderungen neu erstellen.')
     && str_contains($html, 'data-fiscal-year-opening="refused">') && str_contains($html, 'Eröffnung bereits vorhanden (importiert / von Hand)'));
 $_GET = ['id' => (string) $yearId($ebC2)];
 $h = $ebHost();
@@ -4045,7 +4045,7 @@ $h->confirmOpeningAction();
 $modal = implode('', array_map(fn($p) => $renderer->partial($p, $h->context), $h->layoutManager->sections['main'] ?? []));
 check('EB22 the dialog: the form (POST opening, the opening-scoped entity token), the owner\'s provisional note, «wird nachgeführt: 2 geändert …», one line per account marked «geändert» where it changes (1020 710.00, 2979 820.00), the contra account\'s two sums (9100 Eröffnungsbilanz, 2320.00 each, «Gegenbuchung (5)»), Soll = Haben',
     str_contains($modal, 'data-fetch-post="/backend/finance/fiscal-year/opening"') && str_contains($modal, 'value="tok-fiscalYear.opening-' . $yearId($ebC2) . '"')
-    && str_contains($modal, 'data-opening-provisional') && str_contains($modal, 'Vorjahr ' . $ebC1 . ' noch nicht abgeschlossen — Eröffnung provisorisch, nach Änderungen neu erstellen.')
+    && str_contains($modal, 'data-opening-provisional') && str_contains($modal, 'Vorjahr ' . $ebC1 . ' noch nicht abgeschlossen. Eröffnung provisorisch, nach Änderungen neu erstellen.')
     && str_contains($modal, 'data-opening-replace') && str_contains($modal, '2 geändert (gleiche Nummer), 0 neu, 0 entfernt, 3 unverändert') && substr_count($modal, '>geändert<') === 2
     && str_contains($modal, '710.00') && str_contains($modal, '820.00') && str_contains($modal, 'Eröffnungsbilanz') && substr_count($modal, '2320.00') === 2
     && str_contains($modal, 'Gegenbuchung (5)') && str_contains($modal, "4&apos;640.00") && str_contains($modal, 'Neu erstellen'));
@@ -4058,7 +4058,7 @@ $h = $ebHost();
 $env = $envelope($h->openingAction());
 check('EB24 the POST re-creates: success, close the dialog + reload, the flash (info — provisional) names what changed, the entries and the owner\'s note; two more change rows',
     ($env['status'] ?? '') === 'success' && ($h->messageService->flashes[0][0] ?? '') === 'info'
-    && str_contains($h->messageService->flashes[0][1] ?? '', 'Eröffnung neu erstellt — 2 geändert (im Änderungsprotokoll); jetzt ' . $ebRefs . '.')
+    && str_contains($h->messageService->flashes[0][1] ?? '', 'Eröffnung neu erstellt: 2 geändert (im Änderungsprotokoll); jetzt ' . $ebRefs . '.')
     && str_contains($h->messageService->flashes[0][1] ?? '', 'Eröffnung provisorisch') && $ebChanges() === 6);
 $_GET = ['id' => (string) $yearId($ebC1)];
 $h = $ebHost();
@@ -4137,13 +4137,13 @@ check('AL1 activeLocks(): account id → the labels of the modules needing it, t
 $alSvc = $alService();
 $alE   = caught(fn() => $alSvc->setActive($alAcc('1093'), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
 check('AL2 setActive(false) of a locked account is refused with AccountActiveLockedException — the German sentence naming the account and the modules; the row and the entity stay active',
-    $alE?->getMessage() === 'Das Konto 1093 wird von «Debitoren · Bankkonten» gebraucht — es kann nicht ausgeschaltet werden.'
+    $alE?->getMessage() === 'Das Konto 1093 wird von «Debitoren · Bankkonten» gebraucht und kann nicht ausgeschaltet werden.'
     && $alE->number === '1093' && $alE->label === 'Debitoren · Bankkonten' && $alE instanceof \Z77\Module\Financial\Services\FinancialException
     && $alActive('1093') === 1 && $alAcc('1093')->isActive());
 $alSvc = $alService();
 $alE   = caught(fn() => $alSvc->update($alAcc('1094'), ['name' => 'AL Bank neu', 'active' => false]), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
 check('AL3 … the same refusal through update() (every writer of `active` passes there) — nothing of the change is written, the name neither',
-    $alE?->getMessage() === 'Das Konto 1094 wird von «Bankkonten» gebraucht — es kann nicht ausgeschaltet werden.' && $alActive('1094') === 1
+    $alE?->getMessage() === 'Das Konto 1094 wird von «Bankkonten» gebraucht und kann nicht ausgeschaltet werden.' && $alActive('1094') === 1
     && $db->fetchOne("SELECT name FROM account WHERE number = '1094'") === 'AL Bank');
 $alService()->setActive($alAcc('1088'), false);
 $alOff = $alActive('1088');

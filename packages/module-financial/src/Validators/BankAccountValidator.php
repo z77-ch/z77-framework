@@ -89,7 +89,7 @@ class BankAccountValidator extends EntityValidator
             return;
         }
         if ($this->baseCurrency !== null && $currency !== $this->baseCurrency) {
-            $this->addFieldError('currency', 'Ein Bankkonto in ' . $currency . ' kann noch nicht geführt werden — die Buchhaltung läuft in ' . $this->baseCurrency
+            $this->addFieldError('currency', 'Ein Bankkonto in ' . $currency . ' kann noch nicht geführt werden. Die Buchhaltung läuft in ' . $this->baseCurrency
                 . ', Fremdwährungskonten folgen in einer späteren Ausbaustufe. Eine Zahlungsart für dieses Konto behält bis dahin ihr eigenes Haben-Konto.');
         }
     }
@@ -112,7 +112,7 @@ class BankAccountValidator extends EntityValidator
         if (!$account instanceof Account) {
             $this->addFieldError('ledger_account', 'Konto ' . $number . ' gibt es im Kontenplan nicht.');
         } elseif (!$account->isPostable()) {
-            $this->addFieldError('ledger_account', 'Konto ' . $account->label() . ' ist eine Gruppe — ein Bankkonto braucht ein bebuchbares Konto.');
+            $this->addFieldError('ledger_account', 'Konto ' . $account->label() . ' ist eine Gruppe. Ein Bankkonto braucht ein bebuchbares Konto.');
         } elseif (!$account->isActive()) {
             $this->addFieldError('ledger_account', 'Konto ' . $account->label() . ' ist inaktiv.');
         }

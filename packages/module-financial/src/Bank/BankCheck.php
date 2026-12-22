@@ -96,23 +96,23 @@ final class BankCheck
         $name     = 'Bankkonto «' . $this->account->getLabel() . '»';
         $problems = [];
         if ($this->coveredTo === null) {
-            $problems[] = $name . ': noch kein Kontoauszug eingelesen — bis ' . $this->to->format('d.m.Y') . ' einlesen (Finanzen › Bankkonto).';
+            $problems[] = $name . ': noch kein Kontoauszug eingelesen. Bis ' . $this->to->format('d.m.Y') . ' einlesen (Finanzen › Bankkonto).';
         } else {
             if (!$this->isReadFrom()) {
                 $problems[] = $name . ': der Kontoauszug beginnt erst am ' . $this->chainFrom->format('d.m.Y') . ', «Abgleich ab» ist der ' . $this->from->format('d.m.Y')
-                    . ' — «Abgleich ab» auf den Beginn des Kontoauszugs setzen (Stammdaten › Finanzen › Bankkonten).';
+                    . '. «Abgleich ab» auf den Beginn des Kontoauszugs setzen (Stammdaten › Finanzen › Bankkonten).';
             }
             if (!$this->isReadTo()) {
-                $problems[] = $name . ': der Kontoauszug ist nur bis ' . $this->coveredTo->format('d.m.Y') . ' eingelesen — bis ' . $this->to->format('d.m.Y') . ' einlesen (Finanzen › Bankkonto).';
+                $problems[] = $name . ': der Kontoauszug ist nur bis ' . $this->coveredTo->format('d.m.Y') . ' eingelesen. Bis ' . $this->to->format('d.m.Y') . ' einlesen (Finanzen › Bankkonto).';
             }
         }
         if ($this->review > 0) {
-            $problems[] = $name . ': ' . ($this->review === 1 ? '1 Bewegung ist' : $this->review . ' Bewegungen sind') . ' noch «zu prüfen» — zuordnen, buchen oder als privat bestätigen (Finanzen › Bankkonto, Ansicht «Zu prüfen»).';
+            $problems[] = $name . ': ' . ($this->review === 1 ? '1 Bewegung ist' : $this->review . ' Bewegungen sind') . ' noch «zu prüfen»: zuordnen, buchen oder als privat bestätigen (Finanzen › Bankkonto, Ansicht «Zu prüfen»).';
         }
         if (!$this->agrees()) {
             $ledger   = $this->account->getLedgerAccount();
             $sentence = $name . ': Konto ' . $ledger . ' hat sich um ' . AmountFormat::of($this->ledger) . ' verändert, die geschäftlichen Bankbewegungen ergeben '
-                . AmountFormat::of($this->business) . ' — Differenz ' . AmountFormat::of($this->difference()) . '.';
+                . AmountFormat::of($this->business) . ', Differenz ' . AmountFormat::of($this->difference()) . '.';
             if ($this->entryCount > 0) {
                 $named    = array_map(static fn(array $e): string => $e['ref'], array_slice($this->entries, 0, self::NAMED));
                 $sentence .= ' ' . ($this->entryCount === 1 ? '1 Buchung' : $this->entryCount . ' Buchungen') . ' ohne Bewegung: ' . implode(', ', $named) . ($this->entryCount > count($named) ? ', …' : '') . '.';

@@ -1707,7 +1707,7 @@ check('VS2 a receipt WITHOUT VAT dated in the settled quarter posts (the freeze 
 // «Abrechnung ab» (stage S2 slice 4a): the liable mandator names 1.9.2026 — the receipt with VAT of 12.8. lies before
 // it: blocked in the preview, refused by the ledger, financial's sentence naming the day + «beim Beleg «ohne MWST» wählen».
 $db->executeStatement("UPDATE mandator SET vat_settlement_from = '2026-09-01'");
-$vsStartSentence = 'vor dem 01.09.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; beim Beleg «ohne MWST» wählen';
+$vsStartSentence = 'vor dem 01.09.2026 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht; beim Beleg «ohne MWST» wählen';
 $vsStartRun      = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview($vsCut);
 $vsEntries       = $count('journal_entry');
 $vsStartRefused  = caught(fn() => (new ReceiptJournalPostingService($wire(), 'Owner'))->post($vsCut, $vsStartRun['seen']), ReceiptRefusedException::class);
@@ -2066,7 +2066,7 @@ $nh1179    = static fn(): string => (string) $db->fetchOne("SELECT COALESCE(SUM(
 $nhOldRun  = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2025-12-31'));
 $nhEntries = $count('journal_entry');
 $nhOldPost = caught(fn() => (new ReceiptJournalPostingService($wire(), 'Owner'))->post(new \DateTimeImmutable('2025-12-31'), $nhOldRun['seen']), ReceiptRefusedException::class);
-$nhF1      = 'Vorsteuer aus 2025 wird nicht nachgeholt — den Beleg «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.';
+$nhF1      = 'Vorsteuer aus 2025 wird nicht nachgeholt. Den Beleg «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.';
 $nhOldName = \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($nhOld);
 check('NH1 across the calendar year (receipt 10.11.2025 in the settled 4th quarter 2025, the running period starts 1.10.2026): blocked with financial\'s F-1 sentence for «den Beleg»; posted anyway refused (INPUT_TAX_REFUSED) — nothing posted, nothing on 1179',
     $nhOldRun['blocked'] === [['id' => $nhOld->getId(), 'reason' => $nhOldName . ': ' . $nhF1]] && !$nhOldRun['postable']
@@ -2078,7 +2078,7 @@ check('NH1 across the calendar year (receipt 10.11.2025 in the settled 4th quart
 $nhSaleRun  = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-08-20'));
 $nhSaleName = \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($nhSale);
 check('NH2 an OUTPUT code in the settled 3rd quarter is never caught up: blocked with financial\'s sentence + «; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.» (no «Belegdatum … legen» any more)',
-    $nhSaleRun['blocked'] === [['id' => $nhSale->getId(), 'reason' => $nhSaleName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.']],
+    $nhSaleRun['blocked'] === [['id' => $nhSale->getId(), 'reason' => $nhSaleName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr; nachgeholt wird nur Vorsteuer — den Beleg «ohne MWST» verbuchen und die MWST-Zeile als Korrekturbuchung erfassen.']],
     json_encode($nhSaleRun['blocked'], JSON_UNESCAPED_UNICODE));
 $nhSale = (new ReceiptJournalService($wire(), 'Owner'))->update((int) $nhSale->getId(), $versionOf((int) $nhSale->getId()), new ReceiptCorrection('2026-08-20', '21.60', 'Verkauf Kasse', '6500', '1000', '', true));
 
@@ -2190,14 +2190,14 @@ $rcOpen    = $rcCap('2026-10-15', 'Cloud-Abo Oktober');
 $rcAfter   = $rcCap('2026-11-05', 'Cloud-Abo November');
 $rc1179    = $nh1179();
 $rcName    = static fn(Receipt $r): string => \Z77\Module\Receipt\Services\ReceiptPostingBuilder::name($r);
-$rcO8      = 'Die Bezugsteuer gehört in die Periode 3. Quartal 2026, sie ist abgerechnet — den Beleg «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 3. Quartal 2026 erfassen.';
+$rcO8      = 'Die Bezugsteuer gehört in die Periode 3. Quartal 2026, sie ist abgerechnet. Den Beleg «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 3. Quartal 2026 erfassen.';
 $rcHint    = 'Beleg ' . $rcAfter->getId() . ' · Cloud-Abo November: Belegdatum nach «Abrechnung bis» — z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
 $rcRun     = (new ReceiptJournalPostingService($wire(), 'Owner'))->preview(new \DateTimeImmutable('2026-11-05'));
 $rcBlocked = array_column($rcRun['blocked'], 'reason', 'id');
 check('RC1 captured with the template «Cloud-Abo» (BI, standard); the run up to 05.11.2026 is blocked by exactly two: the receipt of 15.06. (before «Abrechnung ab») with financial\'s sentence + «; beim Beleg «ohne MWST» wählen», the receipt of 20.08. (a POSTED quarter of the SAME calendar year) with the O-8 sentence for «den Beleg» — NOT caught up (no grey «nachgeholt» line, O-3); the receipt after «Abrechnung bis» gets the grey hint (D-4), the open one nothing',
     $rcOpen->getTaxCode() === 'BI' && !$rcOpen->isTaxOnly() && $rcOpen->getDebitAccount() === '6500' && $rcOpen->getCreditAccount() === '1020'
     && !$rcRun['postable'] && count($rcBlocked) === 2
-    && ($rcBlocked[$rcEarly->getId()] ?? '') === $rcName($rcEarly) . ': vor dem 01.07.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; beim Beleg «ohne MWST» wählen.'
+    && ($rcBlocked[$rcEarly->getId()] ?? '') === $rcName($rcEarly) . ': vor dem 01.07.2026 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht; beim Beleg «ohne MWST» wählen.'
     && ($rcBlocked[$rcSettled->getId()] ?? '') === $rcName($rcSettled) . ': ' . $rcO8
     && $rcRun['caughtUp'] === [] && array_column($rcRun['hints'], 'line') === [$rcHint],
     json_encode([$rcRun['blocked'], $rcRun['hints'], $rcRun['caughtUp']], JSON_UNESCAPED_UNICODE));
@@ -2276,7 +2276,7 @@ $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_fro
 // The KMU chart flags 1100 (debtor's collective account); 1189 is this block's own account, flagged AFTER a template and
 // a receipt named it (data stored before the rule). Last section: it runs no «Journal verbuchen».
 echo "MO. Soll «nur durch Module bebuchbar»: not offered, refused as Soll, a stored one refused on save and at posting (database)\n";
-$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
+$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto). Ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
 $em         = $wire();
 $mo1100     = $em->getRepository(\Z77\Module\Financial\Entities\Account::class)->findOneBy(['number' => '1100']);
 $moChoices  = new \Z77\Module\Receipt\Ui\ReceiptChoices($em);

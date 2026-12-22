@@ -308,16 +308,16 @@ $missing     = new PostingRefusedException(PostingRefusedException::VAT_LINE_NOT
 $unplaced    = new PostingRefusedException(PostingRefusedException::VAT_LINE_NOT_COMPUTED, 'x', taxCode: 'BM');
 $onAccount   = new PostingRefusedException(PostingRefusedException::TAX_CODE_ON_VAT_ACCOUNT, 'x', '2200 Geschuldete MWST (Umsatzsteuer)', taxCode: 'UN');
 check('S1 VAT_LINE_NOT_COMPUTED names the account, what it carries and what the codes compute, by side — no final full stop',
-    $sentence($notComputed) === 'Auf dem MWST-Konto «1170 Vorsteuer MWST Material, Waren, Dienstleistungen, Energie» stehen 8.20 im Soll, aus den MWST-Codes der Buchung ergeben sich 8.10 im Soll — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
+    $sentence($notComputed) === 'Auf dem MWST-Konto «1170 Vorsteuer MWST Material, Waren, Dienstleistungen, Energie» stehen 8.20 im Soll, aus den MWST-Codes der Buchung ergeben sich 8.10 im Soll. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
     $sentence($notComputed));
 check('S2 an uncoded amount: «stehen 5.00 im Haben … ergeben sich 0.00»; a missing tax line: «steht nichts … 1\'234.50 im Soll»',
-    $sentence($uncoded) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00 — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet'
-    && $sentence($missing) === 'Auf dem MWST-Konto «1170 Vorsteuer MWST Material, Waren, Dienstleistungen, Energie» steht nichts, aus den MWST-Codes der Buchung ergeben sich 1\'234.50 im Soll — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
+    $sentence($uncoded) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet'
+    && $sentence($missing) === 'Auf dem MWST-Konto «1170 Vorsteuer MWST Material, Waren, Dienstleistungen, Energie» steht nichts, aus den MWST-Codes der Buchung ergeben sich 1\'234.50 im Soll. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
     $sentence($uncoded) . ' | ' . $sentence($missing));
 check('S3 a code that cannot be placed on a VAT account',
-    $sentence($unplaced) === 'Die Steuer zum MWST-Code BM lässt sich keinem MWST-Konto zuordnen — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet', $sentence($unplaced));
+    $sentence($unplaced) === 'Die Steuer zum MWST-Code BM lässt sich keinem MWST-Konto zuordnen. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet', $sentence($unplaced));
 check('S4 TAX_CODE_ON_VAT_ACCOUNT names the account and the code and the way out',
-    $sentence($onAccount) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» steht eine Zeile mit MWST-Code UN — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet; der MWST-Code gehört auf das Gegenkonto',
+    $sentence($onAccount) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» steht eine Zeile mit MWST-Code UN. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet; der MWST-Code gehört auf das Gegenkonto',
     $sentence($onAccount));
 $other = null;
 try { $sentence(new PostingRefusedException(PostingRefusedException::PERIOD_CLOSED, 'x')); } catch (\InvalidArgumentException $e) { $other = $e; }
@@ -578,7 +578,7 @@ check('M1 inside the window an uncoded 2200 line is refused, the account named b
 $caught = null;
 try { (new PostingRules($wire()))->assertVatLinesComputed($uncoded2200('2026-06-15'), null); } catch (PostingRefusedException $e) { $caught = $e; }
 check('M2 its sentence: «Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00 — …»',
-    $caught !== null && PostingRules::vatLineRefusalText($caught) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00 — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
+    $caught !== null && PostingRules::vatLineRefusalText($caught) === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet',
     $caught === null ? 'not refused' : PostingRules::vatLineRefusalText($caught));
 check('M3 the real VatAccountMap agrees with the offline table on every truth-table case dated inside the window',
     (function () use ($table, $real, $judge, $wire): bool {
@@ -878,7 +878,7 @@ try {
 }
 check('L13 debtor\'s gateway passes the lock\'s reason and financial\'s sentence with its full stop',
     $gatewayRefusal?->reason === \Z77\Module\Debtor\Accounting\AccountingRefusedException::VAT_LINE_NOT_COMPUTED
-    && $gatewayRefusal->getMessage() === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00 — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet.',
+    && $gatewayRefusal->getMessage() === 'Auf dem MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» stehen 5.00 im Haben, aus den MWST-Codes der Buchung ergeben sich 0.00. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet.',
     $gatewayRefusal === null ? 'not refused' : $gatewayRefusal->reason . ': ' . $gatewayRefusal->getMessage());
 check('L14 the modules\' one door: LedgerService::vatLineRefusalText() = PostingRules::vatLineRefusalText(); the reasons listed in VAT_LOCK_REASONS',
     LedgerService::vatLineRefusalText($onAccount) === PostingRules::vatLineRefusalText($onAccount)

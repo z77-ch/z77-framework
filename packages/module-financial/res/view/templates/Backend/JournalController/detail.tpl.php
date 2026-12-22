@@ -81,10 +81,10 @@ $lineCols   = '--be-list-cols: 4rem minmax(10rem, 2fr) minmax(8rem, 1fr) 7rem 7r
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Zuletzt geändert</span><span class="be-list__cell"><?= e($entry->getChangedAt()->format('d.m.Y H:i')) ?> von <?= e((string) $entry->getChangedBy()) ?></span></div></div>
             <?php endif; ?>
             <?php if ($entry->isReversal()): ?>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storno von</span><span class="be-list__cell"><a href="<?= e($actionBase) ?>/detail?id=<?= e((string) $entry->getReversalOf()->getId()) ?>">Buchung <?= e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) ?></a> — <?= e($entry->getReversalOf()->getText()) ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storno von</span><span class="be-list__cell"><a href="<?= e($actionBase) ?>/detail?id=<?= e((string) $entry->getReversalOf()->getId()) ?>">Buchung <?= e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) ?></a> · <?= e($entry->getReversalOf()->getText()) ?></span></div></div>
             <?php endif; ?>
             <?php if ($reversedBy !== null): ?>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storniert durch</span><span class="be-list__cell"><a href="<?= e($actionBase) ?>/detail?id=<?= e((string) $reversedBy->getId()) ?>">Buchung <?= e($reversedBy->getFiscalYear()->getCode() . '/' . $reversedBy->getNumber()) ?></a> vom <?= e($reversedBy->getDate()->format('d.m.Y')) ?> — <?= e($reversedBy->getText()) ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storniert durch</span><span class="be-list__cell"><a href="<?= e($actionBase) ?>/detail?id=<?= e((string) $reversedBy->getId()) ?>">Buchung <?= e($reversedBy->getFiscalYear()->getCode() . '/' . $reversedBy->getNumber()) ?></a> vom <?= e($reversedBy->getDate()->format('d.m.Y')) ?> · <?= e($reversedBy->getText()) ?></span></div></div>
             <?php endif; ?>
         </div>
     </div>
@@ -161,10 +161,10 @@ $lineCols   = '--be-list-cols: 4rem minmax(10rem, 2fr) minmax(8rem, 1fr) 7rem 7r
                     <span class="be-list__cell">von <?= e($change->getChangedBy()) ?></span>
                 </div>
                 <div class="be-list__detail">
-                    <div class="be-form__section">Vorher — <?= e((string) ($change->before()['date'] ?? '')) ?> · <?= e((string) ($change->before()['text'] ?? '')) ?></div>
+                    <div class="be-form__section">Vorher: <?= e((string) ($change->before()['date'] ?? '')) ?> · <?= e((string) ($change->before()['text'] ?? '')) ?></div>
                     <?= $this->partial('Backend/partials/entrySnapshot', ['snapshot' => $change->before()], 'Z77\\Module\\Financial') ?>
                     <?php if ($change->after() !== null): ?>
-                    <div class="be-form__section">Nachher — <?= e((string) ($change->after()['date'] ?? '')) ?> · <?= e((string) ($change->after()['text'] ?? '')) ?></div>
+                    <div class="be-form__section">Nachher: <?= e((string) ($change->after()['date'] ?? '')) ?> · <?= e((string) ($change->after()['text'] ?? '')) ?></div>
                     <?= $this->partial('Backend/partials/entrySnapshot', ['snapshot' => $change->after()], 'Z77\\Module\\Financial') ?>
                     <?php endif; ?>
                 </div>

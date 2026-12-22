@@ -234,7 +234,7 @@ $fieldError = static fn(string $message): string => $message === ''
                     <div class="be-list__row">
                         <span class="be-list__cell"></span>
                         <span class="be-list__cell"><strong>Total</strong> <small class="be-list__cell--muted"><?= $debit->isZero() && $credit->isZero() ? '' : ($difference->isZero() ? '· ausgeglichen'
-                            : '· Differenz ' . e($fmt($difference)) . ($computed === [] ? '' : ' — inkl. berechneter MWST ' . e($form->computedSummary()))) ?></small></span>
+                            : '· Differenz ' . e($fmt($difference)) . ($computed === [] ? '' : ', inkl. berechneter MWST ' . e($form->computedSummary()))) ?></small></span>
                         <span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($debit)) ?></strong></span>
                         <span class="be-list__cell be-list__cell--num"><strong><?= e($fmt($credit)) ?></strong></span>
                         <span class="be-list__cell"></span>

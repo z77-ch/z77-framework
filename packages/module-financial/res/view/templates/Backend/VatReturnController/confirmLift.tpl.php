@@ -46,10 +46,10 @@ if ($return === null || $refusal !== null): ?>
         <div data-vat-lift-refusal></div>
         <div class="be-list__table" style="--be-list-cols: 11rem minmax(0, 1fr)" data-vat-lift-facts>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Abrechnung</span><span class="be-list__cell"><?= e($periodLabel) ?> · Fassung <?= (int) $return->getRevision() ?></span></div></div>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Buchung</span><span class="be-list__cell"><?= $entry === null ? 'keine (Nullabrechnung) — kein Storno' : 'Buchung ' . e($entryRef) . ' vom ' . e($entry->getDate()->format('d.m.Y')) ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Buchung</span><span class="be-list__cell"><?= $entry === null ? 'keine (Nullabrechnung), kein Storno' : 'Buchung ' . e($entryRef) . ' vom ' . e($entry->getDate()->format('d.m.Y')) ?></span></div></div>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Zahllast</span><span class="be-list__cell"><?= e($fmt($return->getPayable())) ?></span></div></div>
             <?php if ($entry !== null): ?>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storno (neu)</span><span class="be-list__cell" data-vat-lift-reversal><?= e($entry->getDate()->format('d.m.Y')) ?> · «Aufgehoben: <?= e($entry->getText()) ?> — Grund»</span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Storno (neu)</span><span class="be-list__cell" data-vat-lift-reversal><?= e($entry->getDate()->format('d.m.Y')) ?> · «Aufgehoben: <?= e($entry->getText()) ?>, Grund»</span></div></div>
             <?php endif; ?>
         </div>
         <div class="be-form__field" data-z77-field-wrapper>

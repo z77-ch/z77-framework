@@ -61,7 +61,7 @@ $head  = $block['title'] !== '';
     <?php if (($block['unplaced'] ?? []) !== []): ?>
     <div class="be-list__item"><div class="be-list__row">
         <span class="be-list__cell"></span>
-        <span class="be-list__cell be-list__cell--muted">Nicht im Kontenbaum erreichbar: <?= e(implode(', ', $block['unplaced'])) ?> — die Gruppenkette erreicht keine oberste Ebene; Kontenplan prüfen.</span>
+        <span class="be-list__cell be-list__cell--muted">Nicht im Kontenbaum erreichbar: <?= e(implode(', ', $block['unplaced'])) ?>. Die Gruppenkette erreicht keine oberste Ebene; Kontenplan prüfen.</span>
         <?php for ($i = 0; $i < $n; $i++): ?><span class="be-list__cell"></span><?php endfor; ?>
     </div></div>
     <?php endif; ?>

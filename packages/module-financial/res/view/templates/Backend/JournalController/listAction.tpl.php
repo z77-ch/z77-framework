@@ -90,7 +90,7 @@ $priority = ['f_date' => '3', 'f_debit' => '2', 'f_credit' => '2'];
             <h2 class="be-list__section-title">Journal</h2>
             <span class="be-list__section-badge">0</span>
         </div>
-        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet — ohne Geschäftsjahr kann nichts gebucht werden.
+        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet. Ohne Geschäftsjahr kann nichts gebucht werden.
            <a href="/backend/finance/fiscal-year/list">Geschäftsjahre</a></p>
     </div>
     <?php else: ?>

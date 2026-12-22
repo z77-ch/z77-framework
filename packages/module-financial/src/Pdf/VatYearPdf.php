@@ -81,7 +81,7 @@ final class VatYearPdf
             'subtitle'  => 'Steuerjahr ' . VatYearLayout::yearSpan($overview) . ' · Stand ' . $stand->format('d.m.Y H:i'),
             'issuer'    => $mandator?->getName() ?? '',
             'printedAt' => ($stored['at'] ?? new \DateTimeImmutable())->format('d.m.Y H:i'),
-            'notice'    => $reasons === [] ? '' : 'Vorläufig — ' . implode(' · ', $reasons),
+            'notice'    => $reasons === [] ? '' : 'Vorläufig: ' . implode(' · ', $reasons),
             'blocks'    => $blocks,
         ], 'Z77\\Shared');
     }
@@ -107,7 +107,7 @@ final class VatYearPdf
         $rows[] = ['cells' => ['Steuerjahr', VatYearLayout::yearSpan($o)]];
         $rows[] = ['cells' => ['Geschäftsjahr', VatYearLayout::isCalendarYear($o)
             ? VatYearLayout::yearEndState($o, $closedAt)
-            : VatYearLayout::fiscalYearsLabel($o) . ' — ' . VatYearLayout::FISCAL_YEAR_DIFFERS]];
+            : VatYearLayout::fiscalYearsLabel($o) . '. ' . VatYearLayout::FISCAL_YEAR_DIFFERS]];
         $rows[] = ['cells' => ['Methode', $o->methodLabel]];
         $rows[] = ['cells' => ['Rhythmus', VatYearLayout::rhythmLabel($o)]];
         $rows[] = ['cells' => ['Deklaration', VatReturnPreview::DECLARATION_NOTE], 'bold' => true];
@@ -252,7 +252,7 @@ final class VatYearPdf
             }
             $turnover = VatReturnLayout::isTurnover($f->kind);
             $payable  = $f->kind === FieldKind::Payable;
-            $label    = $payable ? 'Zahllast' . ($with ? ' — gebucht · Differenz · neu' : ' — Summe der gebuchten Abrechnungen') : $f->label;
+            $label    = $payable ? 'Zahllast' . ($with ? ': gebucht · Differenz · neu' : ': Summe der gebuchten Abrechnungen') : $f->label;
             $bold     = VatReturnLayout::isTotal($f->kind) || $payable;
             if ($with) {
                 $rows[] = ['cells' => [$f->field, $label,
@@ -291,7 +291,7 @@ final class VatYearPdf
             ['label' => 'genau', 'width' => 30, 'align' => 'R'],
         ];
 
-        return ['title' => 'Steuerjahr ' . $o->taxYear->year . ' — Summe pro Ziffer', 'columns' => $columns, 'rows' => $rows, 'wrap' => 1];
+        return ['title' => 'Steuerjahr ' . $o->taxYear->year . ': Summe pro Ziffer', 'columns' => $columns, 'rows' => $rows, 'wrap' => 1];
     }
 
     /**
@@ -346,7 +346,7 @@ final class VatYearPdf
         }
         foreach ([$o->inputPending, $o->correctionPending] as $balance) {
             if ($balance instanceof VatYearBalance) {
-                $rows[] = ['cells' => [$balance->accountNumber, $balance->accountName . ' — Saldo 31.12.' . $year . ($balance->open !== null ? ', offen heute ' . AmountFormat::of($balance->open) : ''),
+                $rows[] = ['cells' => [$balance->accountNumber, $balance->accountName . ', Saldo 31.12.' . $year . ($balance->open !== null ? ', offen heute ' . AmountFormat::of($balance->open) : ''),
                     AmountFormat::of($balance->balance), '', '', '', $balance->open === null ? AmountFormat::of($balance->balance) : ''], 'rule' => $balance === $o->inputPending];
             }
         }
@@ -418,7 +418,7 @@ final class VatYearPdf
     /** The label of a turnover item, with its account: «Ertrag ohne MWST-Code — 6950 Finanzertrag». */
     public static function itemLabel(VatYearTurnoverItem $item): string
     {
-        return $item->label . ($item->accountNumber !== '' ? ' — ' . trim($item->accountNumber . ' ' . $item->accountName) : '');
+        return $item->label . ($item->accountNumber !== '' ? ': ' . trim($item->accountNumber . ' ' . $item->accountName) : '');
     }
 
     /** The field of a block's payable row, null when it has none. */
@@ -435,11 +435,11 @@ final class VatYearPdf
 
     private static function correctionCell(ExactAmount $amount): string
     {
-        return $amount->isZero() ? '—' : VatYearLayout::signed($amount->rounded());
+        return $amount->isZero() ? '–' : VatYearLayout::signed($amount->rounded());
     }
 
     private static function correctionMoney(Money $amount): string
     {
-        return $amount->isZero() ? '—' : VatYearLayout::signed($amount);
+        return $amount->isZero() ? '–' : VatYearLayout::signed($amount);
     }
 }

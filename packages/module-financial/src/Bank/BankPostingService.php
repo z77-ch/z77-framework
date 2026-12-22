@@ -192,7 +192,7 @@ final class BankPostingService
             error_log('financial bank voucher: posting ' . $postingId . ': file missing or SHA-256 mismatch: ' . $posting->getVoucherPath());
             throw new BankPostingRefusedException(
                 BankPostingRefusedException::VOUCHER,
-                'Der abgelegte Beleg fehlt oder ist verändert (Prüfsumme stimmt nicht) — Datei ' . $posting->getVoucherPath() . ' aus der Datensicherung zurückholen; die Ursache steht im Fehlerprotokoll.'
+                'Der abgelegte Beleg fehlt oder ist verändert (Prüfsumme stimmt nicht). Datei ' . $posting->getVoucherPath() . ' aus der Datensicherung zurückholen; die Ursache steht im Fehlerprotokoll.'
             );
         }
 
@@ -217,7 +217,7 @@ final class BankPostingService
     {
         $movement = $this->movements()->find($movementId);
         if (!$movement instanceof BankMovement) {
-            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.');
+            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.');
         }
         if (!$movement->getBankAccount()->drives($movement->getBookingDate())) {
             throw BankRefusedException::notDriven($movement);
@@ -225,7 +225,7 @@ final class BankPostingService
         $taxCode = $taxCode !== null && trim($taxCode) !== '' ? trim($taxCode) : null;
         $text    = trim((string) preg_replace('/\s+/u', ' ', $text));
         if (mb_strlen($text) > JournalEntry::TEXT_LENGTH) {
-            throw new BankPostingRefusedException(BankPostingRefusedException::ENTRY, 'Der Text ist zu lang — höchstens ' . JournalEntry::TEXT_LENGTH . ' Zeichen.', 'text');
+            throw new BankPostingRefusedException(BankPostingRefusedException::ENTRY, 'Der Text ist zu lang, höchstens ' . JournalEntry::TEXT_LENGTH . ' Zeichen.', 'text');
         }
         $text    = $text !== '' ? $text : self::textOf($movement);
         $amount  = $movement->getAmount();
@@ -245,12 +245,12 @@ final class BankPostingService
                 $from = self::voucherFromGross();
             } catch (\UnexpectedValueException $e) {
                 // A project override that replaces financialConfig without the key (BOOT-CONFIG-001): say so, do not guess a threshold.
-                throw new BankPostingRefusedException(BankPostingRefusedException::VOUCHER, 'Die Einstellung «bankPosting.voucherFromGross» (financialConfig) fehlt oder ist ungültig — ohne sie wird mit MWST-Code nur mit Beleg gebucht.', 'voucher', $e);
+                throw new BankPostingRefusedException(BankPostingRefusedException::VOUCHER, 'Die Einstellung «bankPosting.voucherFromGross» (financialConfig) fehlt oder ist ungültig. Ohne sie wird mit MWST-Code nur mit Beleg gebucht.', 'voucher', $e);
             }
             if (!$amount->lessThan($from)) {
                 throw new BankPostingRefusedException(
                     BankPostingRefusedException::VOUCHER,
-                    'Mit MWST-Code und ab ' . AmountFormat::of($from) . ' ' . $amount->currency . ' braucht die Buchung einen Beleg (PDF oder Foto) — ohne ihn wird nicht gespeichert.',
+                    'Mit MWST-Code und ab ' . AmountFormat::of($from) . ' ' . $amount->currency . ' braucht die Buchung einen Beleg (PDF oder Foto), ohne ihn wird nicht gespeichert.',
                     'voucher'
                 );
             }
@@ -316,14 +316,14 @@ final class BankPostingService
             /** @var BankMovement|null $movement */
             $movement = $this->movements()->lockRow($movementId) ? $this->movements()->find($movementId) : null;
             if ($movement === null) {
-                throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.');
+                throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.');
             }
             $posting = $this->postings()->currentOf($movementId);
             $ref     = $posting?->entryRef();
             if ($posting === null || $ref === null) {
                 throw new BankPostingRefusedException(
                     BankPostingRefusedException::NOTHING,
-                    'Diese Bewegung hat keine Buchung aus dem Fenster der Bankbewegung — eine Zuordnung zu einer Rechnung oder Zahlung löst du dort, wo sie gemacht wurde.'
+                    'Diese Bewegung hat keine Buchung aus dem Fenster der Bankbewegung. Eine Zuordnung zu einer Rechnung oder Zahlung löst du dort, wo sie gemacht wurde.'
                 );
             }
             $entry = $this->em->getRepository(JournalEntry::class)->findByRef($ref);
@@ -333,7 +333,7 @@ final class BankPostingService
             } catch (PostingRefusedException $e) {
                 throw $this->periodRefusal($e, $date, 'zurückgenommen');
             } catch (ReversalRefusedException $e) {
-                throw new BankPostingRefusedException(BankPostingRefusedException::ENTRY, 'Die Buchung ' . $ref->fiscalYear . '/' . $ref->number . ' lässt sich nicht zurücknehmen — sie ist bereits storniert oder gibt es nicht mehr.', null, $e);
+                throw new BankPostingRefusedException(BankPostingRefusedException::ENTRY, 'Die Buchung ' . $ref->fiscalYear . '/' . $ref->number . ' lässt sich nicht zurücknehmen, sie ist bereits storniert oder gibt es nicht mehr.', null, $e);
             }
             $posting->takeBack($reversal, $this->actor(), new \DateTimeImmutable());
             $this->em->persist($posting);
@@ -366,12 +366,12 @@ final class BankPostingService
         if ($this->isPrivateRefused($movement, $number)) {
             throw new BankPostingRefusedException(
                 BankPostingRefusedException::MIXED_PRIVATE,
-                'Nicht gebucht: ' . $number . ' ist das Privatkonto — auf einem gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.',
+                'Nicht gebucht: ' . $number . ' ist das Privatkonto. Auf einem gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.',
                 'contra'
             );
         }
         if ($taxCode !== null && in_array($number, [$this->namedAccount(self::NAMED_PRIVATE), $this->namedAccount(self::NAMED_TRANSFER)], true)) {
-            throw new BankPostingRefusedException(BankPostingRefusedException::TAX_CODE, $account->label() . ' wird ohne MWST gebucht — den MWST-Code leer lassen.', 'tax_code');
+            throw new BankPostingRefusedException(BankPostingRefusedException::TAX_CODE, $account->label() . ' wird ohne MWST gebucht. Den MWST-Code leer lassen.', 'tax_code');
         }
 
         return $account;
@@ -427,16 +427,16 @@ final class BankPostingService
         $day     = $date->format('d.m.Y');
         $message = match ($e->reason) {
             PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD
-                => 'Für den ' . $day . ' ist kein Geschäftsjahr eröffnet — zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).',
+                => 'Für den ' . $day . ' ist kein Geschäftsjahr eröffnet. Zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).',
             PostingRefusedException::PERIOD_CLOSED
-                => 'Der ' . $day . ' liegt in einem abgeschlossenen Geschäftsjahr — dort wird nichts mehr ' . $verb . '. Die Korrektur ist eine Buchung von Hand im offenen Jahr.',
+                => 'Der ' . $day . ' liegt in einem abgeschlossenen Geschäftsjahr, dort wird nichts mehr ' . $verb . '. Die Korrektur ist eine Buchung von Hand im offenen Jahr.',
             // The verb comes back after financial's sentence: it speaks of «a posting», and a take-back is refused too.
             PostingRefusedException::VAT_PERIOD_SETTLED
-                => (new LedgerService($this->em))->periodRefusalText($e->reason, $date, $e->vatPeriod) . '. Nichts ' . $verb . ' — die Korrektur ist eine Buchung von Hand in der offenen Periode.',
+                => (new LedgerService($this->em))->periodRefusalText($e->reason, $date, $e->vatPeriod) . '. Nichts ' . $verb . '. Die Korrektur ist eine Buchung von Hand in der offenen Periode.',
             // Before «Abrechnung ab» (VAT return stage S2 slice 4): financial's sentence names the day; a take-back
             // reverses on the entry's own date, so an entry with a tax line dated before that day is not taken back.
             PostingRefusedException::BEFORE_VAT_START
-                => (new LedgerService($this->em))->periodRefusalText($e->reason, $date) . '. Nichts ' . $verb . ' — vor diesem Tag geht nur eine Buchung ohne MWST-Code.',
+                => (new LedgerService($this->em))->periodRefusalText($e->reason, $date) . '. Nichts ' . $verb . '. Vor diesem Tag geht nur eine Buchung ohne MWST-Code.',
             PostingRefusedException::ACCOUNT_UNKNOWN, PostingRefusedException::ACCOUNT_NOT_POSTABLE, PostingRefusedException::ACCOUNT_INACTIVE
                 => 'Ein Konto der Buchung gibt es nicht mehr, ist eine Gruppe oder inaktiv' . ($e->account !== null ? ' (' . $e->account . ')' : '') . '.',
             // The lock of the VAT accounts (ADR-042 addendum 2 of 2026-11-25, point 7): financial's one sentence.

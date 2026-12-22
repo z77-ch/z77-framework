@@ -719,7 +719,7 @@ $gap = $refusal(camt053(['msg' => 'MSG-GAP', 'stmt' => 'STMT-GAP', 'opening' => 
 $dayAfter = $refusal(camt053(['msg' => 'MSG-ADJ', 'stmt' => 'STMT-ADJ', 'opening' => '900.00', 'from' => '2026-03-01', 'to' => '2026-03-10'], $march), 'tag-danach.xml');
 check('I10 a file that does not OVERLAP the last stored day is REFUSED (no-overlap): read up to 28.02., the file starts on 05.03. — the sentence names both dates and the day to download FROM (the last stored day, «ab dem 28.02.2026 … die Überlappung wird erkannt»); nothing stored, no file (the balance joining by chance does not help)',
     $gap?->reason === BankRefusedException::NO_OVERLAP && str_contains($gap->getMessage(), 'eingelesen bis 28.02.2026') && str_contains($gap->getMessage(), 'beginnt am 05.03.2026')
-    && str_contains($gap->getMessage(), 'überlappt den letzten eingelesenen Tag nicht') && str_contains($gap->getMessage(), 'ab dem 28.02.2026 laden — die Überlappung wird erkannt')
+    && str_contains($gap->getMessage(), 'überlappt den letzten eingelesenen Tag nicht') && str_contains($gap->getMessage(), 'ab dem 28.02.2026 laden, die Überlappung wird erkannt')
     && !str_contains($gap->getMessage(), '01.03.2026') && $state() === [2, 9, 2], (string) $gap?->getMessage());
 check('I10b … and so is a file that starts the DAY AFTER (01.03., owner 2026-11-18): no date gap, but the last stored day may have been exported during the day — bookings made on it afterwards that net to zero would pass the balance proof unseen',
     $dayAfter?->reason === BankRefusedException::NO_OVERLAP && str_contains($dayAfter->getMessage(), 'beginnt am 01.03.2026') && str_contains($dayAfter->getMessage(), 'ab dem 28.02.2026') && $state() === [2, 9, 2], (string) $dayAfter?->getMessage());
@@ -1372,7 +1372,7 @@ $qWindow = $render('Backend/BankMovementController/edit', $host->context);
 check('C10 a DOCUMENT beats a pattern (decision 7): an owner links a movement its pattern made private → «geschäftlich»; the question of decision 8 is OPEN — named above the list with the way into the movement\'s window, where it stands with «Ja» / «Nein» («Die restlichen 1 …»: the other payment)',
     $stand('C-11', 'C-10') === ['business', 'private'] && count($questions) === 1 && $questions[0]['movement']->getEntryRef() === 'C-11' && $questions[0]['others'] === 1
     && str_contains($qPage, 'data-pattern-question="' . $mvId('C-11') . '"') && str_contains($qPage, '«Garage Beispiel AG» ist als privat gemerkt') && str_contains($qPage, 'Rechnung 77 · Garage Beispiel AG')
-    && str_contains($qWindow, '«Garage Beispiel AG» ist als privat gemerkt — 1 weitere Bewegung ist dadurch privat. Gibt es bei «Garage Beispiel AG» auch Geschäftliches?') && str_contains($qWindow, 'name="flip" value="yes" class="be-btn be-btn--primary">Ja — jedes Mal prüfen</button>') && str_contains($qWindow, '>Nein — nur diese Bewegung</button>') && str_contains($qWindow, 'name="flip" value="yes"') && str_contains($qWindow, 'name="flip" value="no"')
+    && str_contains($qWindow, '«Garage Beispiel AG» ist als privat gemerkt, 1 weitere Bewegung ist dadurch privat. Gibt es bei «Garage Beispiel AG» auch Geschäftliches?') && str_contains($qWindow, 'name="flip" value="yes" class="be-btn be-btn--primary">Ja, jedes Mal prüfen</button>') && str_contains($qWindow, '>Nein, nur diese Bewegung</button>') && str_contains($qWindow, 'name="flip" value="yes"') && str_contains($qWindow, 'name="flip" value="no"')
     && str_contains($qWindow, 'name="op" value="answer"') && !str_contains($qWindow, 'Buchung zurücknehmen') && !str_contains($qWindow, 'name="contra"'), $qWindow);
 
 $useRequest(['id' => (string) $mvId('C-11')], ['op' => 'answer', 'flip' => 'no', '_origin' => 'region:' . \Z77\Module\Financial\Ui\BankMovementListing::definition('CHF')->region()], true);
@@ -1485,7 +1485,7 @@ $moduleName = $postRefused(static fn($p) => $p->post($mvId('C-05'), '1188 Sammel
 $c20aTrait  = (string) file_get_contents($root . '/packages/module-financial/src/Ui/BankMovementControllerTrait.php');
 check('C20a an account «nur durch Module bebuchbar» is REFUSED as «Gegenkonto» (FIN-MODULE-ONLY-001) — typed or with its name, a German sentence under the field, nothing written; the window leaves such an account out of its list',
     $moduleOnly instanceof BankPostingRefusedException && $moduleOnly->reason === BankPostingRefusedException::CONTRA && $moduleOnly->field === 'contra'
-    && $moduleOnly->getMessage() === '«1188 Sammelkonto Harness» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
+    && $moduleOnly->getMessage() === '«1188 Sammelkonto Harness» ist nur durch Module bebuchbar (Sammelkonto). Ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
     && $moduleName instanceof BankPostingRefusedException && $moduleName->reason === BankPostingRefusedException::CONTRA && $booksState() === $before
     && str_contains($c20aTrait, '&& !$a->isModulePostingOnly() && !isset($locked[$a->getNumber()])'),
     json_encode([$moduleOnly?->getMessage(), $moduleName?->getMessage(), $booksState(), $before], JSON_UNESCAPED_UNICODE));
@@ -1511,7 +1511,7 @@ $db->executeStatement("UPDATE bank_account SET mixed_use = 1 WHERE code = 'spar'
 $em = $wire();
 check('C21 the private account is an ordinary CONTRA ACCOUNT (ADR-061 addendum 2026-12-08: no «Buchen als»; decision 17): on a purely business account a debit against it is a Privatbezug («Privat an Bank»), a credit a Privateinlage («Bank an Privat»), always without a tax code — the rule sits at the ACCOUNT (a code is refused under «MWST-Code»); on a MIXED account it is REFUSED under «Gegenkonto», the sentence points to «Privat …» (decision 22, addendum point 3) — typed or with its name, nothing written; learnable: the transfer to the own IBAN proposes 2850 next time',
     $mixedPrivate instanceof BankPostingRefusedException && $mixedPrivate->reason === BankPostingRefusedException::MIXED_PRIVATE && $mixedPrivate->field === 'contra'
-    && $mixedPrivate->getMessage() === 'Nicht gebucht: 2850 ist das Privatkonto — auf einem gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.'
+    && $mixedPrivate->getMessage() === 'Nicht gebucht: 2850 ist das Privatkonto. Auf einem gemischt geführten Bankkonto die Bewegung mit «Privat …» markieren.'
     && $mixedTyped instanceof BankPostingRefusedException && $mixedTyped->reason === BankPostingRefusedException::MIXED_PRIVATE && $mixedUntouched
     && $privateTax instanceof BankPostingRefusedException && $privateTax->field === 'tax_code' && str_contains($privateTax->getMessage(), '2850 Privat wird ohne MWST gebucht')
     && $linesOf((int) $entryOf('C-09')['id']) === ['2850 S 1000.00', '1020 H 1000.00'] && $linesOf((int) $entryOf('C-05')['id']) === ['1020 S 150.00', '2850 H 150.00']
@@ -1537,7 +1537,7 @@ $postsOf($wire())->post($mvId('C-03'), '6500', null, '', null, false);
 $afterNein = [$stand('C-01', 'C-02', 'C-03', 'C-13', 'C-20'), $row("SELECT kind, contra_account FROM bank_pattern WHERE match_key = 'merchant:beispiel markt luzern'"), $row('SELECT state FROM bank_movement_mark WHERE movement_id = ' . $mvId('C-03'))];
 check('C23 booking a movement of a PRIVATE pattern as business ASKS first (decision 8): without an answer it is refused with the question — «Die restlichen 4 privaten Bewegungen von «BEISPIEL MARKT LUZERN» auf «zu prüfen» setzen?» — and nothing is written; «Nein» → booked as an EXCEPTION, the pattern stays private, the other four stay private',
     $asked instanceof BankRefusedException && $asked->reason === BankRefusedException::PATTERN_QUESTION
-    && $asked->getMessage() === '«BEISPIEL MARKT LUZERN» ist als privat gemerkt — 4 weitere Bewegungen sind dadurch privat. Gibt es bei «BEISPIEL MARKT LUZERN» auch Geschäftliches?' && $afterAsk === [true, ['private']]
+    && $asked->getMessage() === '«BEISPIEL MARKT LUZERN» ist als privat gemerkt, 4 weitere Bewegungen sind dadurch privat. Gibt es bei «BEISPIEL MARKT LUZERN» auch Geschäftliches?' && $afterAsk === [true, ['private']]
     // the pattern's NAME without one movement's date and time (owner 2026-11-19) — on new patterns and on read
     && BankPattern::nameOf('Einkauf TWINT DIGITEC GALAXUS, ZURICH 26.10.26 / 14:56:07') === 'Einkauf TWINT DIGITEC GALAXUS, ZURICH'
     && BankPattern::nameOf('Zahlung 30.09.2026 Muster AG') === 'Zahlung Muster AG' && BankPattern::nameOf('Garage Beispiel AG') === 'Garage Beispiel AG' && BankPattern::nameOf('26.10.26 / 14:56') === '26.10.26 / 14:56'
@@ -1604,10 +1604,10 @@ $closedPost = $postRefused(static fn($p) => $p->post($mvId('C-10'), '6500', null
 $afterClose = [$booksState() === $before, $stand('C-07', 'C-10')];
 $setPeriod('2026-04-15', 'open');
 check('C28 a SETTLED VAT period (a live return covers the date — read from the returns, the period row is open) refuses the take-back of an entry with a tax code and a new posting with one — the ledger\'s reason vat-period-settled, ONE German sentence naming the VAT period by its label (LedgerService::periodRefusalText()), what did not happen («Nichts zurückgenommen» / «Nichts gebucht») and the bank\'s way out, nothing changed, no file left in the voucher archive for the refused posting; an entry WITHOUT a tax code is still taken back there (as for every posting). A CLOSED year refuses both, with the way out («Buchung von Hand im offenen Jahr»)',
-    $settledTax instanceof BankPostingRefusedException && $settledTax->reason === BankPostingRefusedException::PERIOD && $settledTax->getMessage() === 'Die MWST-Periode 2. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Nichts zurückgenommen — die Korrektur ist eine Buchung von Hand in der offenen Periode.'
+    $settledTax instanceof BankPostingRefusedException && $settledTax->reason === BankPostingRefusedException::PERIOD && $settledTax->getMessage() === 'Die MWST-Periode 2. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Nichts zurückgenommen. Die Korrektur ist eine Buchung von Hand in der offenen Periode.'
     && $settledTax->getPrevious() instanceof \Z77\Module\Financial\Services\PostingRefusedException && $settledTax->getPrevious()->reason === 'vat-period-settled'
     && $settledNew instanceof BankPostingRefusedException && $settledNew->reason === BankPostingRefusedException::PERIOD && $afterTax === [true, ['business', 'review'], 2]
-    && $settledNew->getMessage() === 'Die MWST-Periode 2. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Nichts gebucht — die Korrektur ist eine Buchung von Hand in der offenen Periode.'
+    && $settledNew->getMessage() === 'Die MWST-Periode 2. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Nichts gebucht. Die Korrektur ist eine Buchung von Hand in der offenen Periode.'
     && $plain === null && $stand('C-09') === ['review']
     && $closedBack instanceof BankPostingRefusedException && $closedBack->reason === BankPostingRefusedException::PERIOD && str_contains($closedBack->getMessage(), 'abgeschlossenen Geschäftsjahr') && str_contains($closedBack->getMessage(), 'von Hand im offenen Jahr')
     && $closedPost instanceof BankPostingRefusedException && $closedPost->reason === BankPostingRefusedException::PERIOD && $afterClose === [true, ['business', 'review']],
@@ -1650,7 +1650,7 @@ check('C30 the window of a movement «zu prüfen» (ADR-061 addendum 2026-12-08)
     && str_contains($bookWindow, 'data-window-title="Bankbewegung · ') && !str_contains($bookWindow, 'Geschäftlich buchen') && !str_contains($bookWindow, 'Buchen als') && !str_contains($bookWindow, 'name="kind"')
     && !in_array('2850', $bookAccts, true) && in_array('1090', $bookAccts, true) && !str_contains($bookWindow, '<option value="2850"')
     && str_contains($bookWindow, 'href="/backend/finance/bank-movement/confirm-private?mv[]=' . $mvId('C-14') . '" data-window-link data-movement-private>Privat …</a>')
-    && $droppedForm === ['', '', ['contra' => 'Privat wird hier nicht gebucht — mit «Privat …» markieren.']] && str_contains($droppedWindow, 'data-movement-dropped>Privat wird hier nicht gebucht')
+    && $droppedForm === ['', '', ['contra' => 'Privat wird hier nicht gebucht. Mit «Privat …» markieren.']] && str_contains($droppedWindow, 'data-movement-dropped>Privat wird hier nicht gebucht')
     && preg_match('/name="contra"[^>]*value="6500"/', $bookWindow) === 1 && preg_match('/<option value="VI" selected>/', $bookWindow) === 1
     && str_contains($bookWindow, 'value="Bezugsort: BUEROBEDARF MUSTER ZUERICH"') && str_contains($bookWindow, 'id="bank-movement-voucher" type="file" name="voucher"') && str_contains($bookWindow, 'enctype="multipart/form-data"')
     && str_contains($bookWindow, '>Buchen</button>') && !str_contains($bookWindow, 'form="bank-movement-private"') && !str_contains($bookWindow, 'name="only_this"') && !str_contains($bookWindow, 'name="near_amount"') && !str_contains($bookWindow, 'name="near_day"')
@@ -1710,7 +1710,7 @@ check('C32b «Privat» on a movement whose pattern so far only carried a booking
     $learned['pattern']?->getLabel() === 'Kontoführung 04.2026' && $learned['others'] === 0 && $stand('C-23', 'C-08') === ['private', 'business']
     && $row("SELECT kind, contra_account FROM bank_pattern WHERE match_key = 'text:kontoführung'") === ['kind' => 'private', 'contra_account' => '6940']
     && count($earlier) === 1 && $earlier[0]['movement']->getEntryRef() === 'C-08' && $earlier[0]['others'] === 1
-    && str_contains($earlierWindow, '«Kontoführung 04.2026» ist als privat gemerkt — 1 weitere Bewegung ist dadurch privat. Gibt es bei «Kontoführung 04.2026» auch Geschäftliches?') && str_contains($earlierWindow, 'form="bank-movement-answer" name="flip" value="yes"')
+    && str_contains($earlierWindow, '«Kontoführung 04.2026» ist als privat gemerkt, 1 weitere Bewegung ist dadurch privat. Gibt es bei «Kontoführung 04.2026» auch Geschäftliches?') && str_contains($earlierWindow, 'form="bank-movement-answer" name="flip" value="yes"')
     && str_contains($earlierWindow, '>Buchung zurücknehmen</button>') && $statesOf($wire())->openQuestions($sparId) === [], json_encode([$stand('C-23', 'C-08'), count($earlier)]));
 
 $useRequest(['mv' => [(string) $mvId('C-22')]], null, true);
@@ -1735,17 +1735,17 @@ $useRequest(['id' => (string) $mvId('C-22')], ['op' => 'lift', '_origin' => 'reg
 $host = $movementHost();
 $host->editAction();
 $liftFlash = $host->messageService->flashes[0][1] ?? '';
-check('C33 «Privat …» for ONE movement (the window\'s link, ADR-061 addendum 2026-12-08) opens the confirmation of the selection with the choice «alle von «Pensionskasse Beispiel», auch künftige» · «nur diese Bewegung» and the two narrowings, the help attached; «alle von …» confirms the pattern and says so; the window of a private movement names its pattern and offers «Buchen», «Zu prüfen» and «Muster aufheben»; the QUESTION of decision 8 stands in the booking form («Ja — jedes Mal prüfen» / «Nein — nur diese Bewegung») — «Buchen» without an answer comes back asking for one of the two, nothing booked; «Muster aufheben» answers how many are «zu prüfen» again',
+check('C33 «Privat …» for ONE movement (the window\'s link, ADR-061 addendum 2026-12-08) opens the confirmation of the selection with the choice «alle von «Pensionskasse Beispiel», auch künftige» · «nur diese Bewegung» and the two narrowings, the help attached; «alle von …» confirms the pattern and says so; the window of a private movement names its pattern and offers «Buchen», «Zu prüfen» and «Muster aufheben»; the QUESTION of decision 8 stands in the booking form («Ja, jedes Mal prüfen» / «Nein, nur diese Bewegung») — «Buchen» without an answer comes back asking for one of the two, nothing booked; «Muster aufheben» answers how many are «zu prüfen» again',
     str_contains($scopeWindow, 'alle von «Pensionskasse Beispiel», auch künftige') && str_contains($scopeWindow, 'name="only_this" value="0" checked') && str_contains($scopeWindow, 'name="only_this" value="1"')
     && str_contains($scopeWindow, 'name="near_amount" value="1"') && str_contains($scopeWindow, 'name="near_day" value="1"') && str_contains($scopeWindow, 'data-help-key="private"') && $scopeHelp
-    && $commands($private) === ['close-window', 'refresh-region'] && $privateFlash === 'Privat: «Pensionskasse Beispiel» — damit sind 2 weitere Bewegungen privat.' && $privateStand === ['private', 'private', 'private']
+    && $commands($private) === ['close-window', 'refresh-region'] && $privateFlash === 'Privat: «Pensionskasse Beispiel», damit sind 2 weitere Bewegungen privat.' && $privateStand === ['private', 'private', 'private']
     && str_contains($privateWindow, 'privat <small class="be-list__cell--muted">· Muster «Pensionskasse Beispiel»') && str_contains($privateWindow, 'form="bank-movement-review"') && str_contains($privateWindow, 'form="bank-movement-lift"')
-    && str_contains($privateWindow, '«Pensionskasse Beispiel» ist als privat gemerkt — 2 weitere Bewegungen sind dadurch privat. Gibt es bei «Pensionskasse Beispiel» auch Geschäftliches?') && str_contains($privateWindow, '>Ja — jedes Mal prüfen</span>') && str_contains($privateWindow, 'name="flip" value="yes"') && str_contains($privateWindow, 'name="op" value="book"')
-    && str_contains($askWindow, 'Bitte eine Antwort wählen: «Ja — jedes Mal prüfen» oder «Nein — nur diese Bewegung».') && $count('bank_posting', 'movement_id = ' . $mvId('C-22')) === 0
+    && str_contains($privateWindow, '«Pensionskasse Beispiel» ist als privat gemerkt, 2 weitere Bewegungen sind dadurch privat. Gibt es bei «Pensionskasse Beispiel» auch Geschäftliches?') && str_contains($privateWindow, '>Ja, jedes Mal prüfen</span>') && str_contains($privateWindow, 'name="flip" value="yes"') && str_contains($privateWindow, 'name="op" value="book"')
+    && str_contains($askWindow, 'Bitte eine Antwort wählen: «Ja, jedes Mal prüfen» oder «Nein, nur diese Bewegung».') && $count('bank_posting', 'movement_id = ' . $mvId('C-22')) === 0
     // the voucher is the shared upload FIELD (owner 2026-11-19): no bare browser file field, it travels with the booking form
     && str_contains($privateWindow, 'class="z77-upload z77-upload--field" data-upload-inline') && str_contains($privateWindow, 'id="bank-movement-voucher" type="file" name="voucher" accept=".pdf,.jpg,.jpeg,.png"')
     && str_contains($privateWindow, 'for="bank-movement-voucher" data-upload-zone') && str_contains($privateWindow, 'PDF, JPG, PNG · bis 10 MB') && !str_contains($privateWindow, 'data-upload="field"')
-    && $liftFlash === 'Muster aufgehoben — 3 Bewegungen sind wieder «zu prüfen».' && $stand('C-22', 'C-21', 'C-04') === ['review', 'review', 'review'], json_encode([$privateFlash, $liftFlash, $stand('C-22')], JSON_UNESCAPED_UNICODE));
+    && $liftFlash === 'Muster aufgehoben: 3 Bewegungen sind wieder «zu prüfen».' && $stand('C-22', 'C-21', 'C-04') === ['review', 'review', 'review'], json_encode([$privateFlash, $liftFlash, $stand('C-22')], JSON_UNESCAPED_UNICODE));
 
 $useRequest([], ['mv' => [(string) $mvId('C-21')], 'only_this' => '1', '_origin' => 'region:' . $bmRegion], true);
 $host      = $movementHost();
@@ -1763,7 +1763,7 @@ $useRequest(['mv' => []], null, true);
 $host = $movementHost();
 $host->confirmPrivateAction();
 check('C34 «Privat …» for ONE movement with «nur diese Bewegung»: marked by hand, nothing learned (the other movement of the sender stays «zu prüfen»); for the ticked rows: a window that names them (2 Bewegungen privat?) and asks nothing more, its POST marks each — the business one is left and counted in the answer; nothing ticked → the window says so',
-    $commands($onlyThis) === ['close-window', 'refresh-region'] && $onlyFlash === 'Privat — nur diese Bewegung.' && $onlyStand === ['private', 'review']
+    $commands($onlyThis) === ['close-window', 'refresh-region'] && $onlyFlash === 'Privat, nur diese Bewegung.' && $onlyStand === ['private', 'review']
     && !str_contains($confirmWindow, 'name="only_this"') && str_contains($confirmWindow, 'data-window-title="2 Bewegungen privat?"') && substr_count($confirmWindow, 'name="mv[]"') === 2 && str_contains($confirmWindow, 'Pensionskasse Beispiel') && str_contains($confirmWindow, '>Privat</button>')
     && $commands($confirmed) === ['close-window', 'refresh-region'] && $stand('C-22', 'C-08') === ['private', 'business']
     && str_contains($render('Backend/BankMovementController/confirmPrivate', $host->context), 'Keine Bewegung angekreuzt.'));
@@ -1940,7 +1940,7 @@ check('R5 the check per period: only the bank-driven part counts (a period befor
     $figures($first) === ['review' => 6, 'business' => '0.00', 'private' => '0.00', 'ledger' => '0.00', 'difference' => '0.00', 'entries' => 0, 'unbooked' => 0, 'passes' => false]
     && count($first->problems()) === 1 && str_contains($first->problems()[0], '6 Bewegungen sind noch «zu prüfen»') && str_contains($first->problems()[0], 'Abgleichkonto')
     && $reconOf($wire())->check($abgl(), $day('2026-06-01'), $day('2026-06-30')) === null && $clamped->from->format('Y-m-d') === '2026-07-01' && $clamped->review === 6
-    && $first->isReadFrom() && $first->isReadTo() && !$august->isReadTo() && str_contains(implode(' ', $august->problems()), 'nur bis 31.07.2026 eingelesen — bis 31.08.2026 einlesen'),
+    && $first->isReadFrom() && $first->isReadTo() && !$august->isReadTo() && str_contains(implode(' ', $august->problems()), 'nur bis 31.07.2026 eingelesen. Bis 31.08.2026 einlesen'),
     json_encode([$figures($first), $first->problems(), $august->problems()], JSON_UNESCAPED_UNICODE));
 
 $transferBefore = (string) $db->fetchOne("SELECT COALESCE(SUM(l.debit) - SUM(l.credit), 0) FROM journal_line l JOIN account a ON a.id = l.account_id WHERE a.number = '1090'");
@@ -2002,7 +2002,7 @@ $messages = static fn(array $list): string => implode(' | ', array_map(static fn
 check('R9 the close through the open-work registry: a transfer with one side missing BLOCKS (the transfer account of the mandator, named with its balance — no number assumed); with both sides booked the VAT return of July is free and carries the control line «1 Buchung mit Vorsteuer ohne Beleg · CHF 4.05 Vorsteuer» as a WARNING; the year close is BLOCKED because the statement is read to 31.07. only; a period before «Abgleich ab» says nothing; the check answers the scopes `vat-return` and `period-close` of the real registry (there, without the owning module, the foreign posting blocks)',
     count($oneSided['blocking']) === 1 && str_contains($oneSided['blocking'][0], 'Übertrag eigene Bankkonten: Konto 1090 Transferkonto steht per 31.07.2026 auf ' . \Z77\Shared\Money\AmountFormat::of($transferNow) . ' statt 0.00')
     && $vatJuly === ['blocking' => [], 'warning' => ['1 Buchung mit Vorsteuer ohne Beleg · CHF 4.05 Vorsteuer']]
-    && count($yearEnd['blocking']) === 1 && str_contains($yearEnd['blocking'][0], 'nur bis 31.07.2026 eingelesen — bis 31.12.2026 einlesen') && $yearEnd['warning'] === []
+    && count($yearEnd['blocking']) === 1 && str_contains($yearEnd['blocking'][0], 'nur bis 31.07.2026 eingelesen. Bis 31.12.2026 einlesen') && $yearEnd['warning'] === []
     && $june === ['blocking' => [], 'warning' => []]
     && $viaVat->isBlocked() && str_contains($messages($viaVat->blocking()), '1 Buchung ohne Bewegung') && str_contains($messages($viaVat->warnings()), 'mit Vorsteuer ohne Beleg')
     && $viaYear->isBlocked() && str_contains($messages($viaYear->blocking()), 'bis 31.12.2026 einlesen'),
@@ -2336,9 +2336,9 @@ $pkSetFrom('2026-07-01');
 $pkAfter  = $pkWindow('P-02');
 $pkHtml   = $render('Backend/BankMovementController/edit', $pkAfter->context);
 $pkAccts  = array_map(static fn(Account $a) => $a->getNumber(), $pkAfter->context['accounts']);
-check('PK2 from «Abrechnung ab» on (board S4-4, part 1; ADR-061 addendum 2026-11-25): the learned proposal 2200 is DROPPED — «Gegenkonto» and «MWST-Code» empty, one line under the field pointing to the settlement account of the mandator («MWST-Konto 2200 nicht mehr wählbar — für die Zahlung an die ESTV das Abrechnungskonto 2201.»); 2200 / 1170 / 1171 are not in the list, 2201 is; the window renders; no migration — the pattern still names 2200',
+check('PK2 from «Abrechnung ab» on (board S4-4, part 1; ADR-061 addendum 2026-11-25): the learned proposal 2200 is DROPPED — «Gegenkonto» and «MWST-Code» empty, one line under the field pointing to the settlement account of the mandator («MWST-Konto 2200 nicht mehr wählbar. Für die Zahlung an die ESTV das Abrechnungskonto 2201.»); 2200 / 1170 / 1171 are not in the list, 2201 is; the window renders; no migration — the pattern still names 2200',
     $pkAfter->context['form']['contra'] === '' && $pkAfter->context['form']['tax_code'] === ''
-    && $pkAfter->context['notes'] === ['contra' => 'MWST-Konto 2200 nicht mehr wählbar — für die Zahlung an die ESTV das Abrechnungskonto 2201.']
+    && $pkAfter->context['notes'] === ['contra' => 'MWST-Konto 2200 nicht mehr wählbar. Für die Zahlung an die ESTV das Abrechnungskonto 2201.']
     && $pkOffered($pkAfter->context) === [] && in_array('2201', $pkAccts, true) && in_array('1020', $pkAccts, true)
     && preg_match('/name="contra"[^>]*value=""/', $pkHtml) === 1 && !str_contains($pkHtml, '<option value="2200"') && str_contains($pkHtml, '<option value="2201"')
     && $row("SELECT contra_account FROM bank_pattern WHERE match_key = 'name:estv bern'")['contra_account'] === '2200',
@@ -2350,9 +2350,9 @@ $pkInput   = $pkWindow('P-02', ['op' => 'book', 'contra' => '1170 Vorsteuer', 't
 $pkUntouched = $booksState() === $pkBooks && $stand('P-02') === ['review'];
 $pkOwedHtml = $render('Backend/BankMovementController/edit', $pkOwed->context);
 $pkGood    = $pkWindow('P-02', ['op' => 'book', 'contra' => '2201', 'tax_code' => '', 'text' => '', '_origin' => 'region:' . $bmRegion]);
-check('PK3 the server refuses as well (Rule 7): «Buchen» with 2200 (or «1170 Vorsteuer» — a leading number is enough) as contra account comes back with ONE sentence under «Gegenkonto» («Nicht gebucht: 2200 ist ein MWST-Konto — die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.»), what was typed kept, nothing written; with 2201 it books',
-    $pkOwed->context['errors'] === ['contra' => 'Nicht gebucht: 2200 ist ein MWST-Konto — die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.']
-    && $pkInput->context['errors'] === ['contra' => 'Nicht gebucht: 1170 ist ein MWST-Konto — die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.']
+check('PK3 the server refuses as well (Rule 7): «Buchen» with 2200 (or «1170 Vorsteuer» — a leading number is enough) as contra account comes back with ONE sentence under «Gegenkonto» («Nicht gebucht: 2200 ist ein MWST-Konto. Die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.»), what was typed kept, nothing written; with 2201 it books',
+    $pkOwed->context['errors'] === ['contra' => 'Nicht gebucht: 2200 ist ein MWST-Konto. Die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.']
+    && $pkInput->context['errors'] === ['contra' => 'Nicht gebucht: 1170 ist ein MWST-Konto. Die Zahlung an die ESTV geht auf das Abrechnungskonto 2201.']
     && $pkUntouched && preg_match('/id="bank-movement-contra"[^>]*value="2200"[^>]*aria-invalid="true"/', $pkOwedHtml) === 1
     && $pkGood->messageService->flashes !== [] && str_starts_with($pkGood->messageService->flashes[0][1], 'Gebucht: Buchung 2026/') && $stand('P-02') === ['business'],
     json_encode([$pkOwed->context['errors'], $pkInput->context['errors'], $stand('P-02')], JSON_UNESCAPED_UNICODE));
@@ -2380,7 +2380,7 @@ $pkOneLine = static function (bool $withMap = true) use ($wire): \Z77\Module\Fin
 $pkNumbers   = static fn(array $accounts): array => array_values(array_intersect($pkVatAccounts, array_map(static fn(Account $a) => $a->getNumber(), $accounts)));
 $pkRow       = static fn(string $date, string $debit, string $credit, string $code = '') => ['date' => $date, 'text' => 'Vorsteuer Beleg 27-0390', 'debit' => $debit, 'credit' => $credit, 'amount' => '40.50']
     + ($code !== '' ? ['vat' => '1', 'tax_code' => $code] : []);
-$pkField     = 'MWST-Konto 1170 — die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.';
+$pkField     = 'MWST-Konto 1170: die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.';
 $pkLocked    = $pkOneLine()->fromPost($pkRow('2026-07-10', '1170', '1020'));
 $pkLockedReq = $pkLocked->toRequest();
 $pkOwedForm  = $pkOneLine()->fromPost($pkRow('2026-07-10', '1020', '2200'));
@@ -2391,14 +2391,14 @@ $pkRcReq     = $pkRc->toRequest();
 $pkVk        = $pkOneLine()->fromPost($pkRow('2026-07-10', '6500', '1020', 'VK'));
 $pkVkReq     = $pkVk->toRequest();
 $pkCodes     = array_map(static fn($c) => $c->getCode(), $pkOneLine()->selectableCodes());
-check('PK5 the one-line entry: its datalist leaves out 2200 / 1170 / 1171 on a date from «Abrechnung ab» on (offers them before); Soll 1170 or Haben 2200 on such a date is refused AT THE FIELD («MWST-Konto 1170 — die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.»), before the day it builds; a reverse-charge code is refused at «MWST-Code» naming the three ways («als Sammelbuchung, Beleg oder Kreditorenrechnung»), VK as the Sammelbuchung\'s; the code list has neither; a caller that passes no map gets the form as before',
+check('PK5 the one-line entry: its datalist leaves out 2200 / 1170 / 1171 on a date from «Abrechnung ab» on (offers them before); Soll 1170 or Haben 2200 on such a date is refused AT THE FIELD («MWST-Konto 1170: die Steuerzeile schreibt z77 (den MWST-Code auf die Aufwandzeile setzen). Einfuhrsteuer und Korrekturen als Sammelbuchung.»), before the day it builds; a reverse-charge code is refused at «MWST-Code» naming the three ways («als Sammelbuchung, Beleg oder Kreditorenrechnung»), VK as the Sammelbuchung\'s; the code list has neither; a caller that passes no map gets the form as before',
     $pkNumbers($pkOneLine()->startBlank(new \DateTimeImmutable('2026-07-10'))->postableAccounts()) === []
     && $pkNumbers($pkOneLine()->startBlank(new \DateTimeImmutable('2026-06-10'))->postableAccounts()) === $pkVatAccounts
     && $pkLockedReq === null && $pkLocked->error('debit') === $pkField && $pkLocked->error('credit') === ''
     && $pkOwedReq === null && $pkOwedForm->error('credit') === str_replace('1170', '2200', $pkField)
     && $pkEarly !== null
-    && $pkRcReq === null && $pkRc->error('tax_code') === 'Bezugsteuer (BM) wird auf beiden Seiten gebucht — als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.'
-    && $pkVkReq === null && $pkVk->error('tax_code') === 'MWST-Code VK ist eine Vorsteuerkorrektur — als Sammelbuchung erfassen.'
+    && $pkRcReq === null && $pkRc->error('tax_code') === 'Bezugsteuer (BM) wird auf beiden Seiten gebucht. Als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.'
+    && $pkVkReq === null && $pkVk->error('tax_code') === 'MWST-Code VK ist eine Vorsteuerkorrektur. Als Sammelbuchung erfassen.'
     && array_intersect($pkCodes, ['BM', 'BI', 'BM2', 'BI2', 'VE', 'VK', 'VN']) === [] && in_array('VM', $pkCodes, true)
     && $pkNumbers($pkOneLine(false)->startBlank(new \DateTimeImmutable('2026-07-10'))->postableAccounts()) === $pkVatAccounts,
     json_encode([$pkLocked->error('debit'), $pkOwedForm->error('credit'), $pkRc->error('tax_code'), $pkVk->error('tax_code'), $pkCodes], JSON_UNESCAPED_UNICODE));

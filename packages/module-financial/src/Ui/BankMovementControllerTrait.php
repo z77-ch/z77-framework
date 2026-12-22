@@ -434,7 +434,7 @@ trait BankMovementControllerTrait
         $request  = DI::getRequest();
         $movement = $this->bankMovementOf();
         if ($movement === null) {
-            return $this->bankMovementRefuse('Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.');
+            return $this->bankMovementRefuse('Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.');
         }
         if (!$request->isPost()) {
             return $this->bankMovementWindow($movement, null, []);
@@ -448,7 +448,7 @@ trait BankMovementControllerTrait
                     $file = $request->getUploadedFile('voucher');
                     if ($file !== null && (!$file->isOk() || $file->size < 1 || $file->size > BankPostingService::VOUCHER_MAX_BYTES)) {
                         // A file was chosen but did not arrive whole (or is too large): never book without it silently.
-                        return $this->bankMovementWindow($movement, $post, ['voucher' => 'Der Beleg ist nicht angekommen oder zu gross (höchstens 10 MB) — nichts gebucht. Bitte die Datei nochmals wählen.']);
+                        return $this->bankMovementWindow($movement, $post, ['voucher' => 'Der Beleg ist nicht angekommen oder zu gross (höchstens 10 MB), nichts gebucht. Bitte die Datei nochmals wählen.']);
                     }
                     $vatAccount = $this->bankVatAccountRefusal($movement, (string) ($post['contra'] ?? ''));
                     if ($vatAccount !== null) {
@@ -467,18 +467,18 @@ trait BankMovementControllerTrait
                 case 'lift':
                     $count = $this->bankMovementStates()->liftPattern($id);
 
-                    return $this->bankMovementDone('Muster aufgehoben — ' . ($count === 1 ? '1 Bewegung ist' : $count . ' Bewegungen sind') . ' wieder «zu prüfen».');
+                    return $this->bankMovementDone('Muster aufgehoben: ' . ($count === 1 ? '1 Bewegung ist' : $count . ' Bewegungen sind') . ' wieder «zu prüfen».');
                 case 'answer':
                     if ($flip === null) {
                         return $this->bankMovementWindow($movement, $post, ['flip' => 'Bitte eine Antwort wählen: «' . BankMovementStates::ANSWER_YES . '» oder «' . BankMovementStates::ANSWER_NO . '».']);
                     }
                     $this->bankMovementStates()->answer($id, $flip);
 
-                    return $this->bankMovementDone($flip ? 'Das Muster ist jetzt «gemischt» — seine Bewegungen sind «zu prüfen».' : 'Diese Bewegung ist eine Ausnahme — das Muster bleibt privat.');
+                    return $this->bankMovementDone($flip ? 'Das Muster ist jetzt «gemischt», seine Bewegungen sind «zu prüfen».' : 'Diese Bewegung ist eine Ausnahme, das Muster bleibt privat.');
                 case 'take-back':
                     $reversal = $this->bankPostings()->takeBack($id);
 
-                    return $this->bankMovementDone('Buchung zurückgenommen (Storno ' . $reversal->fiscalYear . '/' . $reversal->number . ') — die Bewegung ist wieder «zu prüfen».');
+                    return $this->bankMovementDone('Buchung zurückgenommen (Storno ' . $reversal->fiscalYear . '/' . $reversal->number . '). Die Bewegung ist wieder «zu prüfen».');
             }
         } catch (BankPostingRefusedException $e) {
             return $this->bankMovementWindow($movement, $post, [$e->field ?? '' => $e->getMessage()]);
@@ -513,7 +513,7 @@ trait BankMovementControllerTrait
         $locked   = $this->bankLockedVatAccounts($movement);
         $notes    = [];
         if ($posted === null && isset($locked[$proposal['contra']])) {
-            $notes['contra'] = 'MWST-Konto ' . $proposal['contra'] . ' nicht mehr wählbar — für die Zahlung an die ESTV ' . $this->bankSettlementAccountWords() . '.';
+            $notes['contra'] = 'MWST-Konto ' . $proposal['contra'] . ' nicht mehr wählbar. Für die Zahlung an die ESTV ' . $this->bankSettlementAccountWords() . '.';
             $proposal['contra']  = '';
             $proposal['taxCode'] = '';
         }
@@ -523,7 +523,7 @@ trait BankMovementControllerTrait
         $private  = $postings->namedAccount(BankPostingService::NAMED_PRIVATE);
         $mixed    = $movement->getBankAccount()->isMixedUse();
         if ($posted === null && $postings->isPrivateRefused($movement, $proposal['contra'])) {
-            $notes['contra'] = 'Privat wird hier nicht gebucht — mit «Privat …» markieren.';
+            $notes['contra'] = 'Privat wird hier nicht gebucht. Mit «Privat …» markieren.';
             $proposal['contra']  = '';
             $proposal['taxCode'] = '';
         }
@@ -603,7 +603,7 @@ trait BankMovementControllerTrait
             return null;
         }
 
-        return 'Nicht gebucht: ' . $m[1] . ' ist ein MWST-Konto — die Zahlung an die ESTV geht auf ' . $this->bankSettlementAccountWords() . '.';
+        return 'Nicht gebucht: ' . $m[1] . ' ist ein MWST-Konto. Die Zahlung an die ESTV geht auf ' . $this->bankSettlementAccountWords() . '.';
     }
 
     /** «das Abrechnungskonto 2201» — the mandator's settlement account by number; without one named, by its name only. */
@@ -641,14 +641,14 @@ trait BankMovementControllerTrait
             }
 
             return $this->bankMovementDone($done['pattern'] === null
-                ? 'Privat — nur diese Bewegung.'
-                : 'Privat: «' . $done['pattern']->getLabel() . '»' . ($done['others'] > 0 ? ' — damit ' . ($done['others'] === 1 ? 'ist 1 weitere Bewegung' : 'sind ' . $done['others'] . ' weitere Bewegungen') . ' privat.' : '.'));
+                ? 'Privat, nur diese Bewegung.'
+                : 'Privat: «' . $done['pattern']->getLabel() . '»' . ($done['others'] > 0 ? ', damit ' . ($done['others'] === 1 ? 'ist 1 weitere Bewegung' : 'sind ' . $done['others'] . ' weitere Bewegungen') . ' privat.' : '.'));
         }
         if ($request->isPost() && $ids !== []) {
             $done  = $this->bankMovementStates()->markPrivateMany($ids);
             $flash = ($done['private'] === 1 ? '1 Bewegung' : $done['private'] . ' Bewegungen') . ' privat'
                 . ($done['patterns'] !== [] ? ' · Muster: ' . implode(', ', $done['patterns']) : '')
-                . ($done['refused'] > 0 ? ' · ' . $done['refused'] . ' geschäftlich — unverändert' : '') . '.'
+                . ($done['refused'] > 0 ? ' · ' . $done['refused'] . ' geschäftlich, unverändert' : '') . '.'
                 // A movement another module claims (debtor's collective credit) stays as it is — with that module's sentence.
                 . ($done['claimed'] > 0 ? ' ' . $done['claimed'] . ' nicht privat gesetzt: ' . implode(' ', $done['claims']) : '');
 
@@ -701,7 +701,7 @@ trait BankMovementControllerTrait
         $request = DI::getRequest();
         $account = (new BankAccountService($this->em()))->find((string) $request->getGetParameter('account'));
         if ($account === null || !$account->isBankDriven()) {
-            return $this->bankMovementRefuse('Für dieses Bankkonto ist kein Abgleich eingeschaltet — «Kontoauszug einlesen» und «Abgleich ab» unter Stammdaten › Finanzen › Bankkonten setzen.');
+            return $this->bankMovementRefuse('Für dieses Bankkonto ist kein Abgleich eingeschaltet. «Kontoauszug einlesen» und «Abgleich ab» unter Stammdaten › Finanzen › Bankkonten setzen.');
         }
         $reconciliation = $this->bankReconciliation();
         $error          = '';
@@ -710,7 +710,7 @@ trait BankMovementControllerTrait
             $asOf = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($post['as_of'] ?? ''));
             try {
                 if ($asOf === false) {
-                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Nichts zu bestätigen — das Fenster neu öffnen.');
+                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Nichts zu bestätigen. Das Fenster neu öffnen.');
                 }
                 $reconciliation->confirm($account, $asOf, (string) ($post['difference'] ?? ''));
                 $this->messageService->pushFlash('success', 'Differenz per ' . $asOf->format('d.m.Y') . ' bestätigt.');
@@ -810,7 +810,7 @@ trait BankMovementControllerTrait
     {
         $movement = $this->bankMovementOf();
         if ($movement === null) {
-            return $this->bankMovementRefuse("Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.");
+            return $this->bankMovementRefuse("Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.");
         }
         try {
             $bytes = (new BankStatementArchive())->bytes($movement->getStatement());

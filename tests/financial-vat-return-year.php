@@ -802,16 +802,16 @@ check('E2 every quarter of 2028 posted and the fiscal years 2027 / 2028 closed �
 
 [$h, $out] = $yPage('corrections', ['year' => '2028']);
 $main = $out['main'];
-check('S3 tab «Korrekturen», final: no badge yet, «Geschäftsjahr 2028 abgeschlossen», «Stand …», the deadlines 29.06.2029 / 28.08.2029; «Ablegen …» offered (window by fetch); the four returns linked to their pages with «Gebucht am», the entry, «fällig bis»; total 448.00; «Keine Korrekturen — keine Jahresabstimmung einzureichen»; «Erfasst, noch nicht abgerechnet» — keine',
+check('S3 tab «Korrekturen», final: no badge yet, «Geschäftsjahr 2028 abgeschlossen», «Stand …», the deadlines 29.06.2029 / 28.08.2029; «Ablegen …» offered (window by fetch); the four returns linked to their pages with «Gebucht am», the entry, «fällig bis»; total 448.00; «Keine Korrekturen, keine Jahresabstimmung einzureichen»; «Erfasst, noch nicht abgerechnet» — keine',
     !str_contains($main, 'data-vat-year-state=') && str_contains($main, 'Geschäftsjahr 2028 abgeschlossen') && str_contains($main, '180. Tag 29.06.2029 · 240. Tag 28.08.2029')
     && str_contains($out['hc2'], 'data-fetch-get="/backend/finance/vat-year/confirm-store?year=2028"') && str_contains($out['hc2'], '>Ablegen …</button>')
     && substr_count($main, 'data-vat-year-period=') === 4 && str_contains($main, '<a href="/backend/finance/vat-return/form?from=2028-04-01">2. Quartal 2028</a>')
-    && str_contains($main, '01.03.2029') && str_contains($main, '448.00') && str_contains($main, 'Keine Korrekturen — keine Jahresabstimmung einzureichen')
+    && str_contains($main, '01.03.2029') && str_contains($main, '448.00') && str_contains($main, 'Keine Korrekturen, keine Jahresabstimmung einzureichen')
     && preg_match('/data-vat-year-pending>.*?<p class="be-list__empty">keine<\/p>/s', $main) === 1 && !str_contains($main, 'data-vat-year-changed'));
-check('S4 B-2 on the page: «Summe pro Ziffer» shows 303 with its base 8\'000.12 and the tax 648.01, the exact value 648.00972 small beneath; a whole amount (400 200.00) carries none; the payable row «Zahllast — Summe der gebuchten Abrechnungen» 448.00',
+check('S4 B-2 on the page: «Summe pro Ziffer» shows 303 with its base 8\'000.12 and the tax 648.01, the exact value 648.00972 small beneath; a whole amount (400 200.00) carries none; the payable row «Zahllast: Summe der gebuchten Abrechnungen» 448.00',
     preg_match('/data-vat-year-field="303".*?8&apos;000\.12.*?648\.01<br><small class="be-list__cell--muted" data-exact>648\.00972<\/small>/s', $main) === 1
     && preg_match('/data-vat-year-field="400"(.*?)<\/div>/s', $main, $m400) === 1 && str_contains($m400[1], '200.00') && !str_contains($m400[1], 'data-exact')
-    && str_contains($main, 'Zahllast — Summe der gebuchten Abrechnungen'),
+    && str_contains($main, 'Zahllast: Summe der gebuchten Abrechnungen'),
     preg_match('/data-vat-year-field="303".{0,900}/s', $main, $m303) ? $m303[0] : '');
 [$h, $out] = $yPage('turnover', ['year' => '2028']);
 $main = $out['main'];
@@ -850,7 +850,7 @@ check('S10 «Ablegen» stores: success, the window closes, back to the page; ONE
     ($env['status'] ?? '') === 'success' && str_contains(json_encode($env), 'close-modal') && str_contains(json_encode($env, JSON_UNESCAPED_SLASHES), '/backend/finance/vat-year/corrections?year=2028')
     && $storedCount() === 1 && (int) $row1['tax_year'] === 2028 && $row1['fingerprint'] === $fp && $row1['created_by'] === 'pru' && json_decode((string) $row1['detail'], true) === ['corrections' => 0, 'payable_difference' => '0.00']
     && str_starts_with((string) $row1['pdf_path'], VatYearArchive::DIR . '/2028/mwst-jahresuebersicht-2028-') && is_file($file1) && hash_file('sha256', $file1) === $row1['pdf_sha256']
-    && $booksCount() === $beforeBooks && in_array(['success', 'MWST-Jahresübersicht 2028 abgelegt — im Protokoll «Abschlüsse und MWST» vermerkt.'], $hs->messageService->flashes, true),
+    && $booksCount() === $beforeBooks && in_array(['success', 'MWST-Jahresübersicht 2028 abgelegt und im Protokoll «Abschlüsse und MWST» vermerkt.'], $hs->messageService->flashes, true),
     json_encode([$env, $row1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
 [$h, $out] = $yPage('corrections', ['year' => '2028']);
@@ -881,8 +881,8 @@ $db->insert('journal_line', ['entry_id' => $late, 'account_id' => $acc('1000'), 
 $db->insert('journal_line', ['entry_id' => $late, 'account_id' => $acc('3400'), 'position' => 2, 'debit' => '0.00', 'credit' => '50.00']);
 [$h, $out] = $yPage('corrections', ['year' => '2028']);
 $main = $out['main'];
-check('S14 changed since the storing (B-5): the head «Seit der Ablage geändert — das abgelegte PDF zeigt den Stand vom ' . (new \DateTimeImmutable((string) $row1['stand_at']))->format('d.m.Y') . '.», «Ablegen …» offered again, the open point «Ertrag ohne MWST-Code» (a warning)',
-    str_contains($main, '<p class="be-list__section-hint" role="status" data-vat-year-changed>Seit der Ablage geändert — das abgelegte PDF zeigt den Stand vom ' . (new \DateTimeImmutable((string) $row1['stand_at']))->format('d.m.Y') . '.</p>')
+check('S14 changed since the storing (B-5): the head «Seit der Ablage geändert. Das abgelegte PDF zeigt den Stand vom ' . (new \DateTimeImmutable((string) $row1['stand_at']))->format('d.m.Y') . '.», «Ablegen …» offered again, the open point «Ertrag ohne MWST-Code» (a warning)',
+    str_contains($main, '<p class="be-list__section-hint" role="status" data-vat-year-changed>Seit der Ablage geändert. Das abgelegte PDF zeigt den Stand vom ' . (new \DateTimeImmutable((string) $row1['stand_at']))->format('d.m.Y') . '.</p>')
     && str_contains($out['hc2'], 'data-vat-year-store') && str_contains($main, 'data-vat-year-finding="uncoded-revenue"') && str_contains($main, 'badge--warning">Warnung<'));
 [$hw, $outW] = $yPage('confirmStore', ['year' => '2028']);
 sleep(1);   // a second storing in another second — its own file name

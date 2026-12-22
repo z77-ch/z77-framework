@@ -56,7 +56,7 @@ $colsSm  = $lead . ' minmax(7rem, 1fr) 6rem 7.5rem';
         <div class="be-list__section-header">
             <h2 class="be-list__section-title">MWST-Abrechnungen</h2>
         </div>
-        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet — die Liste zeigt die Abrechnungen eines Geschäftsjahres.</p>
+        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet. Die Liste zeigt die Abrechnungen eines Geschäftsjahres.</p>
     </div>
     <?php else: ?>
     <div class="be-list__section">
@@ -90,10 +90,10 @@ $colsSm  = $lead . ' minmax(7rem, 1fr) 6rem 7.5rem';
                 <?php $s = $row['summary']; $refused = $s->refusal !== null; $posted = $s->posted; $state = $row['state']; ?>
                 <div class="be-list__item" data-vat-period="<?= e($s->period->from->format('Y-m-d')) ?>" data-vat-state="<?= e($state) ?>"<?= $refused ? ' data-vat-refused="' . e($s->refusal->reason) . '"' : '' ?>>
                     <div class="be-list__row">
-                        <a class="be-list__cell be-list__state<?= $refused ? ' be-list__state--closed' : ($state === 'posted' ? ' be-list__state--vat-settled' : ' be-list__state--generated') ?>" href="<?= e($row['url']) ?>" aria-label="<?= e($row['label']) ?> öffnen — <?= e(VatReturnLayout::STATE_LABELS[$state]) ?>" title="<?= e(ucfirst(VatReturnLayout::STATE_LABELS[$state])) ?> — Abrechnung öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= e(VatReturnLayout::STATE_ICONS[$state]) ?>"/></svg></a>
+                        <a class="be-list__cell be-list__state<?= $refused ? ' be-list__state--closed' : ($state === 'posted' ? ' be-list__state--vat-settled' : ' be-list__state--generated') ?>" href="<?= e($row['url']) ?>" aria-label="<?= e($row['label']) ?> öffnen, <?= e(VatReturnLayout::STATE_LABELS[$state]) ?>" title="<?= e(ucfirst(VatReturnLayout::STATE_LABELS[$state])) ?>: Abrechnung öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= e(VatReturnLayout::STATE_ICONS[$state]) ?>"/></svg></a>
                         <?php if ($hasMenu): ?>
                         <?php if ($row['menuUrl'] !== null): ?>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($row['label']) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($row['menuUrl']) ?>" data-vat-return-menu>⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen für <?= e($row['label']) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($row['menuUrl']) ?>" data-vat-return-menu>⋮</button></span>
                         <?php else: ?>
                         <span class="be-list__cell"></span>
                         <?php endif; ?>
@@ -107,7 +107,7 @@ $colsSm  = $lead . ' minmax(7rem, 1fr) 6rem 7.5rem';
                         <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= e($s->period->from->format('d.m.')) ?>–<?= e($s->period->to->format('d.m.Y')) ?></span>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" title="<?= e($s->methodLabel) ?>"><?= e($s->methodLabel) ?></span>
                         <span class="be-list__cell"><span class="badge <?= $state === 'posted' ? 'badge--success' : 'badge--primary' ?>"><?= e(VatReturnLayout::STATE_LABELS[$state]) ?></span></span>
-                        <span class="be-list__cell be-list__cell--num" data-vat-payable><?= $s->payable === null ? '—' : e($fmt($s->payable)) ?></span>
+                        <span class="be-list__cell be-list__cell--num" data-vat-payable><?= $s->payable === null ? '–' : e($fmt($s->payable)) ?></span>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3" data-vat-posted-by><?= $posted === null ? '' : e($posted->getPostedBy() . ' · ' . $posted->getPostedAt()->format('d.m.Y H:i')) ?></span>
                     </div>
                     <?php if ($refused): ?>

@@ -694,19 +694,19 @@ final class LedgerService
                 ? 'Die MWST-Periode des ' . $day
                 : 'Die MWST-Periode ' . $settled->label();
 
-            return $period . ' ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr';
+            return $period . ' ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr';
         }
         if ($reason === PostingRefusedException::BEFORE_VAT_START) {
             // The day by the mandator's setting; gone since the refusal (cleared meanwhile) → named by the field.
             $start = $this->rules->vatStart();
 
             return ($start === null ? 'Vor «Abrechnung ab»' : 'Vor dem ' . $start->format('d.m.Y'))
-                . ' wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht';
+                . ' wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht';
         }
 
         return match ($reason) {
-            PostingRefusedException::NO_FISCAL_YEAR => 'Für den ' . $day . ' ist kein Geschäftsjahr eröffnet — zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre)',
-            PostingRefusedException::PERIOD_CLOSED  => 'Der ' . $day . ' liegt in einem abgeschlossenen Geschäftsjahr — dort wird nichts mehr gebucht oder geändert',
+            PostingRefusedException::NO_FISCAL_YEAR => 'Für den ' . $day . ' ist kein Geschäftsjahr eröffnet. Zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre)',
+            PostingRefusedException::PERIOD_CLOSED  => 'Der ' . $day . ' liegt in einem abgeschlossenen Geschäftsjahr, dort wird nichts mehr gebucht oder geändert',
             default                                 => throw new \InvalidArgumentException("Not a period refusal: '{$reason}'"),
         };
     }
@@ -750,10 +750,10 @@ final class LedgerService
     {
         return match ($reason) {
             PostingRefusedException::VAT_PERIOD_SETTLED => $this->periodRefusalText($reason, $date, $period) . '. Eine Korrekturbuchung wird in der laufenden Periode datiert',
-            PostingRules::CORRECTION_NOT_SETTLED        => 'Die MWST-Periode ' . ($period?->label() ?? '') . ' ist nicht abgerechnet — eine Korrekturbuchung korrigiert nur eine gebuchte Periode',
+            PostingRules::CORRECTION_NOT_SETTLED        => 'Die MWST-Periode ' . ($period?->label() ?? '') . ' ist nicht abgerechnet. Eine Korrekturbuchung korrigiert nur eine gebuchte Periode',
             PostingRules::CORRECTION_NOT_BEFORE         => 'Die korrigierte Periode muss vor dem Buchungsdatum liegen',
             PostingRules::CORRECTION_NO_TAX_LINE        => 'Eine Korrekturbuchung braucht mindestens eine Zeile mit MWST-Code',
-            PostingRules::CORRECTION_AFTER_END          => 'Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit — die Korrektur direkt im ePortal melden',
+            PostingRules::CORRECTION_AFTER_END          => 'Nach «Abrechnung bis» nimmt keine MWST-Abrechnung mehr eine Korrektur mit. Die Korrektur direkt im ePortal melden',
             default                                     => throw new \InvalidArgumentException("Not a refusal of a correction entry: '{$reason}'"),
         };
     }
@@ -767,7 +767,7 @@ final class LedgerService
         if (DI::getModuleManager()->getModuleConfig('financial')?->has('vatAccounts')) {
             throw new VatAccountUnavailableException(
                 VatAccountUnavailableException::LEGACY_CONFIG,
-                'financialConfig enthält noch den Schlüssel «vatAccounts» — die MWST-Konten liegen seit dem 23.09.2026 im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»). '
+                'financialConfig enthält noch den Schlüssel «vatAccounts». Die MWST-Konten liegen seit dem 23.09.2026 im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»). '
                 . 'Den Schlüssel aus dem Projekt-Override (override/z77/module/financial/…/financialConfig.inc.php) entfernen; bis dahin wird keine MWST-Zeile gebucht.'
             );
         }

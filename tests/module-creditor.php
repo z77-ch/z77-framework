@@ -3797,7 +3797,7 @@ $db->executeStatement('UPDATE mandator SET vat_settlement_from = ?', [$vsYear . 
 $vsTaxed = $newInvoice('vs-before', ['creditor' => (string) $telId, 'invoice_number' => 'VS-4', 'invoice_date' => $vsYear . '-03-25', 'amount' => '108.10', 'payment_method_code' => 'bank', 'paid_on' => $vsYear . '-03-25'],
     [['text' => 'Abo', 'account' => '6510', 'tax' => 'VM', 'amount' => '108.10']]);
 $vsName          = \Z77\Module\Creditor\Posting\DirectPosting::name($wire()->getRepository(CreditorInvoice::class)->find($vsTaxed));
-$vsStartSentence = 'vor dem 01.04.' . $vsYear . ' wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen';
+$vsStartSentence = 'vor dem 01.04.' . $vsYear . ' wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht; die Rechnung «ohne MWST» verbuchen';
 $vsStartRun      = $posting()->preview($vsCut);
 $vsEntries       = $count('journal_entry');
 $vsStartRefused  = caught(fn() => $posting()->post($vsCut, $vsStartRun['seen']), CreditorRefusedException::class);
@@ -3852,7 +3852,7 @@ $db->executeStatement('UPDATE mandator SET liable_to_vat = ?, vat_settlement_fro
 // sentence) — and «Bezahlt mit» (credit_account) too since the owner decision 2026-12-11 (MO3–MO4). 1100 is flagged by the
 // KMU chart; 1189 / 1188 are this block's own accounts, flagged AFTER an invoice named them (data stored before the rule).
 echo "MO. Invoice line and creditor default «nur durch Module bebuchbar»: refused on save, a stored one refused again and at posting (database)\n";
-$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
+$moSentence = static fn(string $label): string => '«' . $label . '» ist nur durch Module bebuchbar (Sammelkonto). Ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.';
 $mo1100     = $wire()->getRepository(\Z77\Module\Financial\Entities\Account::class)->findOneBy(['number' => '1100']);
 $moWas      = $pkTelRow();
 $moProfile  = $refusedFields(fn() => (new CreditorProfileService($wire(), 'Owner'))->update($pkProfile(), (int) $pkTelRow()['version'], ['default_account' => '1100'], $pkIbans));

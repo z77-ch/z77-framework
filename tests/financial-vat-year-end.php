@@ -293,7 +293,7 @@ $findings = static function (string $code) use ($wire): array {
 $texts   = static fn(array $found): array => array_map(static fn(Finding $f): string => ($f->severity === \Z77\Persistence\Doctrine\OpenWork\Severity::Warning ? 'warning ' : 'blocking ') . $f->message . ' [' . $f->reference . ']', $found);
 $transit = static fn(): VatCorrectionTransit => new VatCorrectionTransit($wire());
 $amounts = static fn(VatCorrectionTransit $t, string $day): array => [$t->balanceAt(day($day))->toDecimal(), $t->openAfter(day($day))->toDecimal()];
-$warning = static fn(string $amount): string => 'warning Konto 2209 MWST-Korrektur, noch nicht abgerechnet: Saldo ' . $amount . ' — die Korrekturbuchung dazu steht noch aus. [account:2209]';
+$warning = static fn(string $amount): string => 'warning Konto 2209 MWST-Korrektur, noch nicht abgerechnet: Saldo ' . $amount . '. Die Korrekturbuchung dazu steht noch aus. [account:2209]';
 
 check('YE1 nothing posted on 2209: the reader names 2209, balance and open amount 0.00 → no finding for 2025',
     $transit()->account() === '2209' && $amounts($transit(), '2025-12-31') === ['0.00', '0.00'] && $findings('2025') === []);

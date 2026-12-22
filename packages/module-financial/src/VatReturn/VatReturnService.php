@@ -234,25 +234,25 @@ final class VatReturnService
         }
         $place = VatReturnRefusal::SETTINGS_PLACE;
         if (!$s->liable && $s->until === null) {
-            return new VatReturnRefusal(VatReturnRefusal::NOT_LIABLE, 'Der Mandant ist nicht mehrwertsteuerpflichtig — es gibt keine MWST-Abrechnung.', 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::NOT_LIABLE, 'Der Mandant ist nicht mehrwertsteuerpflichtig. Es gibt keine MWST-Abrechnung.', 'mandator:vat');
         }
         if ($s->method === null) {
-            return new VatReturnRefusal(VatReturnRefusal::METHOD_NOT_SET, "Abrechnungsmethode nicht festgelegt — im Mandanten festlegen ({$place}).", 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::METHOD_NOT_SET, "Abrechnungsmethode nicht festgelegt. Im Mandanten festlegen ({$place}).", 'mandator:vat');
         }
         if ($s->method !== VatMethod::Effective) {
-            return new VatReturnRefusal(VatReturnRefusal::METHOD_UNSUPPORTED, '«' . MandatorLayout::VAT_METHODS[$s->method->value] . '» wird nicht unterstützt — z77 erstellt die MWST-Abrechnung nur nach der effektiven Methode mit vereinbartem Entgelt.', 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::METHOD_UNSUPPORTED, '«' . MandatorLayout::VAT_METHODS[$s->method->value] . '» wird nicht unterstützt, z77 erstellt die MWST-Abrechnung nur nach der effektiven Methode mit vereinbartem Entgelt.', 'mandator:vat');
         }
         if ($s->consideration === null) {
-            return new VatReturnRefusal(VatReturnRefusal::CONSIDERATION_NOT_SET, "Abrechnungsart nicht festgelegt — im Mandanten festlegen ({$place}).", 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::CONSIDERATION_NOT_SET, "Abrechnungsart nicht festgelegt. Im Mandanten festlegen ({$place}).", 'mandator:vat');
         }
         if ($s->consideration !== VatConsideration::Agreed) {
-            return new VatReturnRefusal(VatReturnRefusal::CONSIDERATION_UNSUPPORTED, '«' . MandatorLayout::VAT_CONSIDERATIONS[$s->consideration->value] . '» wird nicht unterstützt — z77 erstellt die MWST-Abrechnung nur nach der effektiven Methode mit vereinbartem Entgelt.', 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::CONSIDERATION_UNSUPPORTED, '«' . MandatorLayout::VAT_CONSIDERATIONS[$s->consideration->value] . '» wird nicht unterstützt, z77 erstellt die MWST-Abrechnung nur nach der effektiven Methode mit vereinbartem Entgelt.', 'mandator:vat');
         }
         if ($s->rhythm === null) {
-            return new VatReturnRefusal(VatReturnRefusal::RHYTHM_NOT_SET, "Abrechnungsrhythmus nicht festgelegt — im Mandanten festlegen ({$place}).", 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::RHYTHM_NOT_SET, "Abrechnungsrhythmus nicht festgelegt. Im Mandanten festlegen ({$place}).", 'mandator:vat');
         }
         if ($s->from === null) {
-            return new VatReturnRefusal(VatReturnRefusal::FROM_NOT_SET, "«Abrechnung ab» nicht festgelegt — im Mandanten festlegen ({$place}).", 'mandator:vat');
+            return new VatReturnRefusal(VatReturnRefusal::FROM_NOT_SET, "«Abrechnung ab» nicht festgelegt. Im Mandanten festlegen ({$place}).", 'mandator:vat');
         }
 
         return null;
@@ -291,7 +291,7 @@ final class VatReturnService
     {
         return $this->calendar()->periodOn($day) ?? throw new VatReturnRefusedException(new VatReturnRefusal(
             VatReturnRefusal::NO_PERIOD,
-            'Am ' . $day->format('d.m.Y') . ' ist keine MWST-Periode — abgerechnet wird ab ' . $this->settings()->from->format('d.m.Y')
+            'Am ' . $day->format('d.m.Y') . ' ist keine MWST-Periode. Abgerechnet wird ab ' . $this->settings()->from->format('d.m.Y')
                 . ($this->settings()->until !== null ? ' bis ' . $this->settings()->until->format('d.m.Y') : '') . '.',
             'mandator:vat'
         ));
@@ -564,7 +564,7 @@ final class VatReturnService
             if ($category === null) {
                 throw new VatReturnRefusedException(new VatReturnRefusal(
                     VatReturnRefusal::UNKNOWN_TAX_CODE,
-                    'Journalzeilen tragen den MWST-Code «' . $r['tax_code'] . '», den es unter Stammdaten › Finanzen › MWST-Codes nicht gibt — den Code wieder anlegen (er wird nie gelöscht, nur deaktiviert).',
+                    'Journalzeilen tragen den MWST-Code «' . $r['tax_code'] . '», den es unter Stammdaten › Finanzen › MWST-Codes nicht gibt. Den Code wieder anlegen (er wird nie gelöscht, nur deaktiviert).',
                     'tax-code:' . $r['tax_code']
                 ));
             }
@@ -576,7 +576,7 @@ final class VatReturnService
         } catch (UnmappedTaxCodeException $e) {
             throw new VatReturnRefusedException(new VatReturnRefusal(
                 VatReturnRefusal::UNMAPPED_CODE,
-                'MWST-Code «' . $e->taxCode . '» (Kategorie «' . $e->category . '», Satz ' . self::percent($e->rate) . ') hat kein Feld im Formular «' . $e->edition . '» der korrigierten Periode ' . $corrected->label() . ' — Kategorie oder Satz des Codes prüfen (Stammdaten › Finanzen › MWST-Codes).',
+                'MWST-Code «' . $e->taxCode . '» (Kategorie «' . $e->category . '», Satz ' . self::percent($e->rate) . ') hat kein Feld im Formular «' . $e->edition . '» der korrigierten Periode ' . $corrected->label() . '. Kategorie oder Satz des Codes prüfen (Stammdaten › Finanzen › MWST-Codes).',
                 'tax-code:' . $e->taxCode
             ), $e);
         }
@@ -657,7 +657,7 @@ final class VatReturnService
         $refs = implode(', ', array_map(static fn(array $e): string => $e['ref'], $entries));
         if ($return === null) {
             $this->correctionFindings[$key][] = new VatReturnFinding(true, self::FINDING_CORRECTION_NOT_SETTLED,
-                'Die Korrekturbuchung ' . $refs . ' korrigiert ' . $corrected->label() . ' — diese MWST-Periode ist nicht abgerechnet; die Buchung ändern oder löschen.',
+                'Die Korrekturbuchung ' . $refs . ' korrigiert ' . $corrected->label() . '. Diese MWST-Periode ist nicht abgerechnet; die Buchung ändern oder löschen.',
                 'vat-return:' . $corrected->from->format('Y-m-d'));
         }
         $then = [];
@@ -668,7 +668,7 @@ final class VatReturnService
             $was = $then[TaxCode::normalizeCode($a->taxCode) . '|' . $a->rate] ?? null;
             if ($was !== null && $was !== $a->field) {
                 $this->correctionFindings[$key][] = new VatReturnFinding(false, self::FINDING_CORRECTION_CATEGORY_CHANGED,
-                    'Korrektur zu ' . $corrected->label() . ': Code ' . $a->taxCode . ' gehörte damals zu Ziffer ' . $was . ', heute zu Ziffer ' . $a->field . ' — die Korrektur zählt nach heutiger Zuordnung.',
+                    'Korrektur zu ' . $corrected->label() . ': Code ' . $a->taxCode . ' gehörte damals zu Ziffer ' . $was . ', heute zu Ziffer ' . $a->field . '. Die Korrektur zählt nach heutiger Zuordnung.',
                     'vat-return:' . $corrected->from->format('Y-m-d'));
             }
         }
@@ -926,17 +926,17 @@ final class VatReturnService
         foreach ($form->checks as $check) {
             if ($check->severity === VatReturnCheck::ERROR && !$check->passed) {
                 $found[] = new VatReturnFinding(true, VatReturnFinding::CHECK_FAILED,
-                    'Plausibilitätsprüfung «' . $check->id . '» des Formulars nicht erfüllt (Feld ' . $check->field . ': ' . $check->actual?->toDecimal() . ' statt ' . $check->expected?->toDecimal() . ') — ein Fehler der Berechnung, bitte melden.',
+                    'Plausibilitätsprüfung «' . $check->id . '» des Formulars nicht erfüllt (Feld ' . $check->field . ': ' . $check->actual?->toDecimal() . ' statt ' . $check->expected?->toDecimal() . '). Ein Fehler der Berechnung, bitte melden.',
                     'field:' . $check->field);
             } elseif ($check->id === VatReturnCheck::NEGATIVE_FIELD) {
                 $amount  = $check->actual->rounded();
                 $found[] = new VatReturnFinding(false, VatReturnFinding::NEGATIVE_FIELD,
-                    'Feld ' . $check->field . ' «' . $edition->label($check->field) . '» ist negativ (' . AmountFormat::of($amount) . ') — möglich nach einer grossen Gutschrift für eine frühere Periode; bitte prüfen.',
+                    'Feld ' . $check->field . ' «' . $edition->label($check->field) . '» ist negativ (' . AmountFormat::of($amount) . '). Möglich nach einer grossen Gutschrift für eine frühere Periode; bitte prüfen.',
                     'field:' . $check->field, $amount);
             } elseif ($check->id === VatReturnCheck::EXEMPT_WITHOUT_CORRECTION) {
                 $amount  = $check->actual->rounded();
                 $found[] = new VatReturnFinding(false, VatReturnFinding::EXEMPT_WITHOUT_CORRECTION,
-                    'Von der Steuer ausgenommene Umsätze (' . AmountFormat::of($amount) . ', Feld ' . $check->field . ') ohne Vorsteuerkorrektur — wer ausgenommene Umsätze erzielt, korrigiert in der Regel die Vorsteuer (gemischte Verwendung, Feld 415). '
+                    'Von der Steuer ausgenommene Umsätze (' . AmountFormat::of($amount) . ', Feld ' . $check->field . ') ohne Vorsteuerkorrektur. Wer ausgenommene Umsätze erzielt, korrigiert in der Regel die Vorsteuer (gemischte Verwendung, Feld 415). '
                     . 'Ausnahme: Zinserträge bis CHF 250 000 im Jahr verlangen keine Korrektur.',
                     'field:' . $check->field, $amount);
             }
@@ -954,7 +954,7 @@ final class VatReturnService
         if ($rcField !== null) {
             $amount  = $acquisition->rounded();
             $found[] = new VatReturnFinding(false, self::FINDING_REVERSE_CHARGE_FULL_DEDUCTION,
-                'Bezugsteuer (' . AmountFormat::of($amount) . ') mit vollem Vorsteuerabzug gerechnet — wer nicht voll vorsteuerabzugsberechtigt ist (gemischte Verwendung, ausgenommene Umsätze), korrigiert den Abzug von Hand (Feld 415).',
+                'Bezugsteuer (' . AmountFormat::of($amount) . ') mit vollem Vorsteuerabzug gerechnet. Wer nicht voll vorsteuerabzugsberechtigt ist (gemischte Verwendung, ausgenommene Umsätze), korrigiert den Abzug von Hand (Feld 415).',
                 'field:' . $rcField, $amount);
         }
 
@@ -966,7 +966,7 @@ final class VatReturnService
         }
         foreach ($shared as $number) {
             $found[] = new VatReturnFinding(true, VatReturnFinding::VAT_ACCOUNT_SHARED,
-                'MWST-Konto «' . trim($number . ' ' . $this->accountName($number)) . '» ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt — so stimmt es nie mit der Steuer der codierten Buchungen überein; für die Vorsteuer ein eigenes Konto ' . LedgerService::MANDATOR_HINT . '.',
+                'MWST-Konto «' . trim($number . ' ' . $this->accountName($number)) . '» ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt. So stimmt es nie mit der Steuer der codierten Buchungen überein; für die Vorsteuer ein eigenes Konto ' . LedgerService::MANDATOR_HINT . '.',
                 'mandator:accounts');
         }
         foreach ($reco->vatAccounts as $account) {
@@ -975,19 +975,19 @@ final class VatReturnService
             }
             if ($account->accountNumber === '') {
                 $found[] = new VatReturnFinding(true, VatReturnFinding::VAT_ACCOUNT_MISSING,
-                    'Für ' . ($account->role === VatAccountReconciliation::OWED ? 'die geschuldete MWST' : 'die Vorsteuer (Feld ' . implode(', ', $account->fields) . ')') . ' ist kein MWST-Konto hinterlegt — ' . LedgerService::MANDATOR_HINT . '.',
+                    'Für ' . ($account->role === VatAccountReconciliation::OWED ? 'die geschuldete MWST' : 'die Vorsteuer (Feld ' . implode(', ', $account->fields) . ')') . ' ist kein MWST-Konto hinterlegt: ' . LedgerService::MANDATOR_HINT . '.',
                     'mandator:accounts', $account->expected);
             } elseif (!$account->agrees()) {
                 $found[] = new VatReturnFinding(true, VatReturnFinding::VAT_ACCOUNT_REMAINDER,
                     'MWST-Konto «' . trim($account->accountNumber . ' ' . $account->accountName) . '»: Bewegung ' . AmountFormat::of($account->movement) . ', Steuer der codierten Buchungen ' . AmountFormat::of($account->expected)
-                    . ', Differenz ' . AmountFormat::of($account->difference()) . ' — eine Buchung auf dem Konto ohne MWST-Code; im Kontoblatt finden und korrigieren, bevor die Abrechnung gebucht wird.',
+                    . ', Differenz ' . AmountFormat::of($account->difference()) . ': eine Buchung auf dem Konto ohne MWST-Code; im Kontoblatt finden und korrigieren, bevor die Abrechnung gebucht wird.',
                     'account:' . $account->accountNumber, $account->difference());
             }
         }
 
         if (!$reco->remainder()->isZero()) {
             $found[] = new VatReturnFinding(false, VatReturnFinding::TURNOVER_REMAINDER,
-                'Umsatzabstimmung: ' . AmountFormat::of($reco->remainder()) . ' zwischen den Ertragskonten und Feld 200 − 235 sind nicht erklärt — eine codierte Buchung, deren Basis vom Betrag abweicht, oder ein Vorsteuer-Code auf einem Ertragskonto (Reiter «Abstimmung»).',
+                'Umsatzabstimmung: ' . AmountFormat::of($reco->remainder()) . ' zwischen den Ertragskonten und Feld 200 − 235 sind nicht erklärt: eine codierte Buchung, deren Basis vom Betrag abweicht, oder ein Vorsteuer-Code auf einem Ertragskonto (Reiter «Abstimmung»).',
                 'reconciliation', $reco->remainder());
         }
 
@@ -996,7 +996,7 @@ final class VatReturnService
             if ($line->kind === ReconciliationLine::UNCODED && $line->accountNumber !== $rounding && !$line->amount->isZero()) {
                 $found[] = new VatReturnFinding(false, VatReturnFinding::UNCODED_REVENUE,
                     'Ertragskonto «' . $line->accountNumber . ' ' . $line->accountName . '»: ' . self::count($line->lines, 'Buchung', 'Buchungen') . ' ohne MWST-Code, zusammen ' . AmountFormat::of($line->amount)
-                    . ' — prüfen, ob es steuerbarer Umsatz ist (Verzugszins und Inkassokosten sind ohne Code richtig).',
+                    . '. Prüfen, ob es steuerbarer Umsatz ist (Verzugszins und Inkassokosten sind ohne Code richtig).',
                     'account:' . $line->accountNumber, $line->amount);
             }
         }
@@ -1007,7 +1007,7 @@ final class VatReturnService
                 $credit  = Money::fromDecimal($m['credit'], $preview->currency);
                 $found[] = new VatReturnFinding(false, VatReturnFinding::UNCODED_ASSET_CREDIT,
                     'Anlagekonto «' . $m['number'] . ' ' . $m['name'] . '»: ' . self::count($m['credit_lines'], 'Haben-Buchung', 'Haben-Buchungen') . ' ohne MWST-Code, zusammen ' . AmountFormat::of($credit)
-                    . ' — der Verkauf von Anlagevermögen ist steuerbarer Umsatz; prüfen.',
+                    . '. Der Verkauf von Anlagevermögen ist steuerbarer Umsatz; prüfen.',
                     'account:' . $m['number'], $credit);
             }
         }
@@ -1016,7 +1016,7 @@ final class VatReturnService
         $documents  = $this->journalLines()->vatReturnCodedEntries($computed['yearIds'], $period->from->format('Y-m-d'), $period->to->format('Y-m-d'));
         if (abs($difference->minor) * 2 > $documents * self::ROUNDING_HALVES_PER_DOCUMENT) {
             $found[] = new VatReturnFinding(false, VatReturnFinding::ROUNDING_DIFFERENCE,
-                'Rundungsdifferenz ' . AmountFormat::of($difference) . ' zwischen gebuchter und abgerechneter Steuer — mehr als ein halber Rappen je Beleg (' . self::count($documents, 'Beleg', 'Belege') . ' mit MWST-Code); die Steuerbeträge der Belege prüfen.',
+                'Rundungsdifferenz ' . AmountFormat::of($difference) . ' zwischen gebuchter und abgerechneter Steuer, mehr als ein halber Rappen je Beleg (' . self::count($documents, 'Beleg', 'Belege') . ' mit MWST-Code); die Steuerbeträge der Belege prüfen.',
                 'field:' . $edition->fieldOf(FieldKind::Payable), $difference);
         }
 
@@ -1066,7 +1066,7 @@ final class VatReturnService
         } catch (UnmappedTaxCodeException $e) {
             throw new VatReturnRefusedException(new VatReturnRefusal(
                 VatReturnRefusal::UNMAPPED_CODE,
-                'MWST-Code «' . $e->taxCode . '» (Kategorie «' . $e->category . '», Satz ' . self::percent($e->rate) . ') hat kein Feld im Formular «' . $e->edition . '» — Kategorie oder Satz des Codes prüfen (Stammdaten › Finanzen › MWST-Codes).',
+                'MWST-Code «' . $e->taxCode . '» (Kategorie «' . $e->category . '», Satz ' . self::percent($e->rate) . ') hat kein Feld im Formular «' . $e->edition . '». Kategorie oder Satz des Codes prüfen (Stammdaten › Finanzen › MWST-Codes).',
                 'tax-code:' . $e->taxCode
             ), $e);
         }
@@ -1107,7 +1107,7 @@ final class VatReturnService
             if ($category === null) {
                 throw new VatReturnRefusedException(new VatReturnRefusal(
                     VatReturnRefusal::UNKNOWN_TAX_CODE,
-                    'Journalzeilen tragen den MWST-Code «' . $r['tax_code'] . '», den es unter Stammdaten › Finanzen › MWST-Codes nicht gibt — den Code wieder anlegen (er wird nie gelöscht, nur deaktiviert).',
+                    'Journalzeilen tragen den MWST-Code «' . $r['tax_code'] . '», den es unter Stammdaten › Finanzen › MWST-Codes nicht gibt. Den Code wieder anlegen (er wird nie gelöscht, nur deaktiviert).',
                     'tax-code:' . $r['tax_code']
                 ));
             }

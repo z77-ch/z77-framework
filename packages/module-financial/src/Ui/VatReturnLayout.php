@@ -136,7 +136,7 @@ final class VatReturnLayout
     }
 
     /** The title of the block a return carries for its correction entries (board S3-2) — page, window, PDF and voucher. */
-    public const CORRECTIONS_TITLE = 'Korrekturen früherer Perioden — separat im ePortal melden';
+    public const CORRECTIONS_TITLE = 'Korrekturen früherer Perioden: separat im ePortal melden';
 
     /**
      * «958.82211» — every decimal an exact amount has beyond the Rappen, at least the two of the

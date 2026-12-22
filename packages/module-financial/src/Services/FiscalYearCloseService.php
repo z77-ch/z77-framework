@@ -119,7 +119,7 @@ final class FiscalYearCloseService
         $own  = [];
         if ($to >= new \DateTimeImmutable('today')) {
             $own[] = Finding::warning(
-                'Das Geschäftsjahr endet erst am ' . $to->format('d.m.Y') . ' — nach dem Abschluss wird darin nichts mehr gebucht.',
+                'Das Geschäftsjahr endet erst am ' . $to->format('d.m.Y') . '. Nach dem Abschluss wird darin nichts mehr gebucht.',
                 'fiscal-year:' . $year->getCode()
             );
         }

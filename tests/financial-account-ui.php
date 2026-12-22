@@ -285,7 +285,7 @@ $dialog = static function (string $number) use ($useRequest, $host, $render, $id
     return $render('Backend/AccountController/edit', $h->context);
 };
 $badge = static fn(string $from): string => '<span class="badge badge--info" title="MWST-Konto des Mandanten: ab ' . $from . ' nur Steuerzeilen aus MWST-Codes">Nur MWST</span>';
-$line  = static fn(string $from): string => 'MWST-Konto des Mandanten — ab ' . $from . ' («Abrechnung ab») nur Steuerzeilen, die z77 aus den MWST-Codes rechnet.';
+$line  = static fn(string $from): string => 'MWST-Konto des Mandanten. Ab ' . $from . ' («Abrechnung ab») nur Steuerzeilen, die z77 aus den MWST-Codes rechnet.';
 
 // ─────────────────────────────────────────────────────────────────────────
 echo "V. The lock on fixed days (through the trait)\n";

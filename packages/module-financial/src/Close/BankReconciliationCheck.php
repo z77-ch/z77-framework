@@ -68,14 +68,14 @@ final class BankReconciliationCheck implements OpenWorkCheckInterface
                     // A purely business account confirms nothing (owner 2026-11-19): the difference is corrected by a booking.
                     yield Finding::warning(
                         'Bankkonto «' . $account->getLabel() . '»: die Differenz Bank ↔ Buchhaltung per ' . $anchor['asOf']->format('d.m.Y') . ' (' . AmountFormat::of($anchor['difference']) . ') ist nicht '
-                        . AmountFormat::of($anchor['expected']) . ' — das Konto ist nicht «gemischt geführt»: die Differenz mit einer Buchung korrigieren.',
+                        . AmountFormat::of($anchor['expected']) . '. Das Konto ist nicht «gemischt geführt»: die Differenz mit einer Buchung korrigieren.',
                         self::AREA . ':' . $account->getCode()
                     );
                 } elseif ($anchor !== null && in_array($anchor['state'], [BankReconciliation::ANCHOR_OPEN, BankReconciliation::ANCHOR_MISMATCH], true)) {
                     yield Finding::warning(
                         'Bankkonto «' . $account->getLabel() . '»: die Differenz Bank ↔ Buchhaltung per ' . $anchor['asOf']->format('d.m.Y') . ' (' . AmountFormat::of($anchor['difference']) . ') ist '
                         . ($anchor['state'] === BankReconciliation::ANCHOR_OPEN ? 'noch nicht bestätigt' : 'nicht mehr die bestätigte (' . AmountFormat::of($anchor['expected']) . ')')
-                        . ' — unter Finanzen › Bankkonto, «Abgleich …» bestätigen.',
+                        . '. Unter Finanzen › Bankkonto «Abgleich …» bestätigen.',
                         self::AREA . ':' . $account->getCode()
                     );
                 }
@@ -88,7 +88,7 @@ final class BankReconciliationCheck implements OpenWorkCheckInterface
         if ($transfer !== null && !$transfer['balance']->isZero()) {
             yield Finding::blocking(
                 'Übertrag eigene Bankkonten: Konto ' . $transfer['account']->label() . ' steht per ' . $to->format('d.m.Y') . ' auf ' . AmountFormat::of($transfer['balance'])
-                . ' statt 0.00 — bei einem Übertrag zwischen zwei eigenen Konten fehlt eine Seite (Finanzen › Bankkonto, die Bewegung mit Gegenkonto ' . $transfer['account']->getNumber() . ' buchen).',
+                . ' statt 0.00. Bei einem Übertrag zwischen zwei eigenen Konten fehlt eine Seite (Finanzen › Bankkonto, die Bewegung mit Gegenkonto ' . $transfer['account']->getNumber() . ' buchen).',
                 'account:' . $transfer['account']->getNumber()
             );
         }

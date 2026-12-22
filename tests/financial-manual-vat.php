@@ -326,12 +326,12 @@ $steuer = static fn(string $tax, string $code = 'VM', string $account = '6500') 
 [$f4] = $submit('2027-03-18', [['6500', '100.00', '', '', '8.10', ''], ['1020', '', '100.00', '', '', '']]);
 [$f5] = $submit('2027-03-18', [['1020', '400.00', '', '', '', ''], ['3200', '', '400.00', 'UE', '0.50', '']]);
 check('S5 «Steuer» beyond the limit (8.50 against 8.10: 1 % → 0.08) / 0.00 / negative / without a code / on a tax-free code → the error at «Steuer», nothing built',
-    $f1->rowError(0, 'tax_amount') === 'Steuerbetrag 8.50 weicht um 0.40 vom berechneten 8.10 ab — erlaubt sind höchstens 0.08 (Rundung laut Beleg).'
+    $f1->rowError(0, 'tax_amount') === 'Steuerbetrag 8.50 weicht um 0.40 vom berechneten 8.10 ab. Erlaubt sind höchstens 0.08 (Rundung laut Beleg).'
     && $f2->rowError(0, 'tax_amount') === 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier 8.10).'
-    && $f3->rowError(0, 'tax_amount') === 'Kein Steuerbetrag (z.B. 8.10) — leer lassen, um ihn zu berechnen.'
-    && $f4->rowError(0, 'tax_amount') === 'Steuer nur mit MWST-Code — sonst leer lassen.'
-    && $f5->rowError(1, 'tax_amount') === 'MWST-Code UE ist steuerfrei — kein Steuerbetrag.'
-    && $f1->generalErrors()[0] === 'Die Buchung wurde nicht gebucht — bitte die markierten Zeilen korrigieren.',
+    && $f3->rowError(0, 'tax_amount') === 'Kein Steuerbetrag (z.B. 8.10). Leer lassen, um ihn zu berechnen.'
+    && $f4->rowError(0, 'tax_amount') === 'Steuer nur mit MWST-Code, sonst leer lassen.'
+    && $f5->rowError(1, 'tax_amount') === 'MWST-Code UE ist steuerfrei, kein Steuerbetrag.'
+    && $f1->generalErrors()[0] === 'Die Buchung wurde nicht gebucht. Bitte die markierten Zeilen korrigieren.',
     json_encode([messages($f1), messages($f2), messages($f3), messages($f4), messages($f5)], JSON_UNESCAPED_UNICODE));
 $voucher = static fn(string $tax) => $submit('2027-03-18', [['6500', '100.00', '', 'VM', $tax, ''], ['1020', '', chf('100.00')->add(chf($tax))->toDecimal(), '', '', '']]);
 [$fLow, $rLow] = $voucher('8.05');
@@ -343,16 +343,16 @@ check('S5b … the limit min(1.00, max(0.05, 1 %)) of the one-line entry: 8.05 (
 
 // Board S4-1, part 2: «nur Steuer».
 [$f, $r] = $submit('2027-03-31', [['1170', '81.00', '', 'VM', '', 'Einfuhrsteuer'], ['1020', '', '81.00', '', '', 'Zahlung Spediteur']]);
-check('S6 import VAT: VM on the TYPED 1170 → a «nur Steuer» line (base 0.00, rate 8.1 %, tax 81.00), no computed line; the block says «keine — die Zeile auf 1170 ist selbst die Steuer»; the row note «nur Steuer»',
+check('S6 import VAT: VM on the TYPED 1170 → a «nur Steuer» line (base 0.00, rate 8.1 %, tax 81.00), no computed line; the block says «keine, die Zeile auf 1170 ist selbst die Steuer»; the row note «nur Steuer»',
     shape($r?->lines) === ['1170 D 81.00 VM 810 0.00 81.00 | Einfuhrsteuer', '1020 C 81.00 | Zahlung Spediteur'] && $f->computedLines() === [] && $f->showsVatBlock()
-    && $f->vatBlockEmptyText() === 'keine — die Zeile auf 1170 ist selbst die Steuer' && $f->rowNote(0) === 'nur Steuer' && $lockSays($r) === null,
+    && $f->vatBlockEmptyText() === 'keine, die Zeile auf 1170 ist selbst die Steuer' && $f->rowNote(0) === 'nur Steuer' && $lockSays($r) === null,
     json_encode([shape($r?->lines), messages($f)], JSON_UNESCAPED_UNICODE));
 [$f] = $submit('2027-03-31', [['', '81.00', '', 'VM', '', ''], ['1020', '', '81.00', '', '', '']]);
 check('S7 VM / VI with the account left empty → «Konto fehlt.» (only VE / VK / VN may leave it empty, S4-15)', $f->rowError(0, 'account') === 'Konto fehlt.');
 [$f, $r] = $submit('2027-03-31', [['6500', '125.00', '', '', '', 'Anteil nicht steuerbar'], ['', '', '125.00', 'VK', '', 'Korrektur 415']]);
 check('S8 VK with the account left empty → z77 sets 1171: Haben 125.00 = tax +125.00 (VK is credit-natural), base 0.00 rate 0; the note «nur Steuer · 1171 gesetzt»; «keine — … ist selbst die Korrektur»',
     shape($r?->lines) === ['6500 D 125.00 | Anteil nicht steuerbar', '1171 C 125.00 VK 0 0.00 125.00 | Korrektur 415'] && $f->rows()[1]['account'] === '1171'
-    && $f->rowNote(1) === 'nur Steuer · 1171 gesetzt' && $f->vatBlockEmptyText() === 'keine — die Zeile auf 1171 ist selbst die Korrektur' && $lockSays($r) === null,
+    && $f->rowNote(1) === 'nur Steuer · 1171 gesetzt' && $f->vatBlockEmptyText() === 'keine, die Zeile auf 1171 ist selbst die Korrektur' && $lockSays($r) === null,
     json_encode([shape($r?->lines), messages($f)], JSON_UNESCAPED_UNICODE));
 [, $rVe] = $submit('2027-03-31', [['1171', '50.00', '', 'VE', '', ''], ['6500', '', '50.00', '', '', '']]);
 [, $rVkD] = $submit('2027-03-31', [['', '20.00', '', 'VK', '', ''], ['6500', '', '20.00', '', '', '']]);
@@ -367,12 +367,12 @@ check('S9 the signs: VE in Soll +50.00 (debit-natural), VK in Soll −20.00, VN 
 [$fBm]  = $submit('2027-03-18', [['1170', '81.00', '', 'BM', '', ''], ['1020', '', '81.00', '', '', '']]);
 [$fBare] = $submit('2027-03-18', [['2200', '100.00', '', '', '', ''], ['1020', '', '100.00', '', '', '']]);
 check('S10 refused at the row: VK on an ordinary account; VM on 1171; an uncoded 1170 next to a VM row (board S4-1 part 3); UN on 2200; BM on 1170; an uncoded 2200 with no code at all',
-    $fVk->rowError(0, 'account') === 'VK ist immer «nur Steuer» — Konto leer lassen oder 1171 tippen.'
-    && $fVm->rowError(0, 'tax_code') === 'VM gehört auf 1170 — nicht auf 1171.'
-    && $f3->rowError(1, 'account') === '1170 ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code VM — diese Zeile entfernen.'
-    && $f3->rowError(2, 'tax_code') === 'Geschuldete MWST rechnet z77 immer aus dem Umsatz — den Code UN auf die Ertragszeile setzen, nicht auf 2200.'
-    && $fBm->rowError(0, 'tax_code') === 'Bezugsteuer rechnet z77 aus der Aufwandzeile — den Code BM auf die Aufwandzeile setzen, nicht auf 1170.'
-    && $fBare->rowError(0, 'account') === '2200 ist ein MWST-Konto: eine Zeile darauf braucht einen MWST-Code («nur Steuer») — sonst die Zeile entfernen.',
+    $fVk->rowError(0, 'account') === 'VK ist immer «nur Steuer». Konto leer lassen oder 1171 tippen.'
+    && $fVm->rowError(0, 'tax_code') === 'VM gehört auf 1170, nicht auf 1171.'
+    && $f3->rowError(1, 'account') === '1170 ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code VM. Diese Zeile entfernen.'
+    && $f3->rowError(2, 'tax_code') === 'Geschuldete MWST rechnet z77 immer aus dem Umsatz. Den Code UN auf die Ertragszeile setzen, nicht auf 2200.'
+    && $fBm->rowError(0, 'tax_code') === 'Bezugsteuer rechnet z77 aus der Aufwandzeile. Den Code BM auf die Aufwandzeile setzen, nicht auf 1170.'
+    && $fBare->rowError(0, 'account') === '2200 ist ein MWST-Konto: eine Zeile darauf braucht einen MWST-Code («nur Steuer»), sonst die Zeile entfernen.',
     json_encode([messages($fVk), messages($fVm), messages($f3), messages($fBm), messages($fBare)], JSON_UNESCAPED_UNICODE));
 check('S11 … board S4-1 part 3: the block still shows 1170 8.10, the total 116.20 / 124.30 names the computed VAT; a hand-built request with the typed 1170 line is refused by the ledger\'s rule too',
     $f3->computedSummary() === '8.10 auf 1170' && array_map(static fn(Money $m) => $m->toDecimal(), $f3->sums()) === ['116.20', '124.30']
@@ -429,10 +429,10 @@ check('S16 the screen: the column «Steuer» with its input per row (8.15 kept),
     && str_contains($html, 'MWST-Zeilen (berechnet)') && strpos($html, 'MWST-Zeilen (berechnet)') < strpos($html, '<strong>Total</strong>')
     && str_contains($html, 'VM 8.1 % auf 350.00 · Belegsteuer 8.15 statt 8.10') && str_contains($html, '28.40') && str_contains($html, '>berechnet<') && str_contains($html, '· ausgeglichen')
     && str_contains($html, '<optgroup label="Korrekturen (nur Sammelbuchung)">') && str_contains($html, 'VK · Vorsteuerkorrektur'));
-check('S17 … board S4-1 part 3: the row errors under their rows, the top line, the total «Differenz −8.10 — inkl. berechneter MWST 8.10 auf 1170»; part 2: «nur Steuer · 1171 gesetzt» and «keine — … ist selbst die Korrektur»',
-    str_contains($html3, 'Die Buchung wurde nicht gebucht — bitte die markierten Zeilen korrigieren.') && str_contains($html3, '1170 ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code VM — diese Zeile entfernen.')
-    && str_contains($html3, 'Differenz −8.10 — inkl. berechneter MWST 8.10 auf 1170') && str_contains($html3, 'aria-invalid="true"')
-    && str_contains($htmlK, 'nur Steuer · 1171 gesetzt') && str_contains($htmlK, 'keine — die Zeile auf 1171 ist selbst die Korrektur'));
+check('S17 … board S4-1 part 3: the row errors under their rows, the top line, the total «Differenz −8.10, inkl. berechneter MWST 8.10 auf 1170»; part 2: «nur Steuer · 1171 gesetzt» and «keine — … ist selbst die Korrektur»',
+    str_contains($html3, 'Die Buchung wurde nicht gebucht. Bitte die markierten Zeilen korrigieren.') && str_contains($html3, '1170 ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code VM. Diese Zeile entfernen.')
+    && str_contains($html3, 'Differenz −8.10, inkl. berechneter MWST 8.10 auf 1170') && str_contains($html3, 'aria-invalid="true"')
+    && str_contains($htmlK, 'nur Steuer · 1171 gesetzt') && str_contains($htmlK, 'keine, die Zeile auf 1171 ist selbst die Korrektur'));
 $help = $render('form.help', ['form' => $f1Board, 'year' => $year, 'entry' => null]);
 check('S18 the help: sections tax_code, tax_amount, tax_only, corrections (the sole proprietor\'s private share through VK), before_start (the carry-over onto 2201), old_entry; the row hints listed',
     str_contains($help, 'data-help-field="tax_amount"') && str_contains($help, 'data-help-field="tax_only"') && str_contains($help, 'data-help-field="corrections"')
@@ -489,9 +489,9 @@ check('E4 within the limit (8.15 typed, 8.10 computed): the deviation becomes «
     && $manual->update((int) $e->getId(), $e->getVersion(), $req) === true, json_encode([$rowsOf($form), messages($form), shape($req?->lines)], JSON_UNESCAPED_UNICODE));
 
 [$e, $form] = $open('off');
-check('E5 not matching (18.10 typed, 8.10 computed): the 1170 row stays with the error AT OPEN — «Zeile auf MWST-Konto 1170: z77 rechnet 8.10 aus Code VM — diese Zeile entfernen und die Gegenzeile prüfen.»; the block shows 8.10; no top message, no button',
+check('E5 not matching (18.10 typed, 8.10 computed): the 1170 row stays with the error AT OPEN — «Zeile auf MWST-Konto 1170: z77 rechnet 8.10 aus Code VM. Diese Zeile entfernen und die Gegenzeile prüfen.»; the block shows 8.10; no top message, no button',
     $rowsOf($form) === [['6500', '100.00', '', 'VM', '', 'Büromaterial'], ['1170', '18.10', '', '', '', 'Vorsteuer'], ['1020', '', '118.10', '', '', 'Zahlung']]
-    && $form->rowError(1, 'account') === 'Zeile auf MWST-Konto 1170: z77 rechnet 8.10 aus Code VM — diese Zeile entfernen und die Gegenzeile prüfen.'
+    && $form->rowError(1, 'account') === 'Zeile auf MWST-Konto 1170: z77 rechnet 8.10 aus Code VM. Diese Zeile entfernen und die Gegenzeile prüfen.'
     && $form->generalErrors() === [] && $form->computedSummary() === '8.10 auf 1170' && array_map(static fn(Money $m) => $m->toDecimal(), $form->sums()) === ['126.20', '118.10'],
     json_encode([$rowsOf($form), messages($form)], JSON_UNESCAPED_UNICODE));
 $textOnly = $repost($e, $rowsOf($form), 'Büromaterial Papeterie Demo, Rechnung 27-0311');

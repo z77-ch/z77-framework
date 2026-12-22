@@ -40,7 +40,7 @@ $badge = [
             <h2 class="be-list__section-title">Geschäftsjahre</h2>
             <span class="be-list__section-badge">0</span>
         </div>
-        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet — ohne Geschäftsjahr kann nichts gebucht werden.</p>
+        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet. Ohne Geschäftsjahr kann nichts gebucht werden.</p>
     </div>
     <?php endif; ?>
     <?php foreach ($years as $year): ?>

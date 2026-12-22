@@ -71,9 +71,9 @@ final class BankRefusedException extends FinancialException
         $from    = $account->getReconcileFrom();
 
         return new self(self::NOT_DRIVEN, match (true) {
-            !$account->isStatementImport() => 'Für das Bankkonto «' . $account->getLabel() . '» ist «Kontoauszug einlesen» ausgeschaltet — seine Bewegungen sind nur Auskunft.',
-            $from === null                 => 'Für das Bankkonto «' . $account->getLabel() . '» ist kein «Abgleich ab» gesetzt — seine Bewegungen sind nur Auskunft. Das Datum unter Stammdaten › Finanzen › Bankkonten setzen.',
-            default                        => 'Die Bewegung vom ' . $movement->getBookingDate()->format('d.m.Y') . ' liegt vor «Abgleich ab» (' . $from->format('d.m.Y') . ') — sie ist nur Auskunft.',
+            !$account->isStatementImport() => 'Für das Bankkonto «' . $account->getLabel() . '» ist «Kontoauszug einlesen» ausgeschaltet. Seine Bewegungen sind nur Auskunft.',
+            $from === null                 => 'Für das Bankkonto «' . $account->getLabel() . '» ist kein «Abgleich ab» gesetzt. Seine Bewegungen sind nur Auskunft. Das Datum unter Stammdaten › Finanzen › Bankkonten setzen.',
+            default                        => 'Die Bewegung vom ' . $movement->getBookingDate()->format('d.m.Y') . ' liegt vor «Abgleich ab» (' . $from->format('d.m.Y') . '), sie ist nur Auskunft.',
         });
     }
 
@@ -85,7 +85,7 @@ final class BankRefusedException extends FinancialException
      */
     public static function anchorNotMixed(\Z77\Module\Financial\Entities\BankAccount $account): self
     {
-        return new self(self::NOT_MIXED, 'Das Bankkonto «' . $account->getLabel() . '» ist nicht «gemischt geführt» — eine Differenz wird nicht bestätigt, sondern mit einer Buchung korrigiert; läuft über das Konto wirklich Privates, unter Stammdaten › Finanzen › Bankkonten «gemischt geführt» einschalten.');
+        return new self(self::NOT_MIXED, 'Das Bankkonto «' . $account->getLabel() . '» ist nicht «gemischt geführt». Eine Differenz wird nicht bestätigt, sondern mit einer Buchung korrigiert; läuft über das Konto wirklich Privates, unter Stammdaten › Finanzen › Bankkonten «gemischt geführt» einschalten.');
     }
 
     /** @param list<string> $subjects what the refusal is about, for a caller that sums refusals up (NOT_BANK_ACCOUNT: the IBANs) */

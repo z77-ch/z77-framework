@@ -128,7 +128,7 @@ $invalid    = static fn(string $field): string => $form->error($field) !== '' ? 
                 </div>
                 <div class="be-form__field">
                     <label for="journal-number">Bu-Nr</label>
-                    <output class="be-form__static" id="journal-number" title="<?= $isNew ? 'Die Nummer vergibt das Journal beim Buchen — lückenlos pro Geschäftsjahr.' : 'Die Nummer bleibt.' ?>"><?= $isNew ? 'neu' : e((string) $entry->getNumber()) ?></output>
+                    <output class="be-form__static" id="journal-number" title="<?= $isNew ? 'Die Nummer vergibt das Journal beim Buchen, lückenlos pro Geschäftsjahr.' : 'Die Nummer bleibt.' ?>"><?= $isNew ? 'neu' : e((string) $entry->getNumber()) ?></output>
                 </div>
                 <div class="be-form__field" data-z77-field-wrapper>
                     <label for="journal-text">Text</label>
@@ -161,7 +161,7 @@ $invalid    = static fn(string $field): string => $form->error($field) !== '' ? 
                         <select id="journal-tax-code" name="tax_code" aria-invalid="<?= $invalid('tax_code') ?>">
                             <option value=""<?= $form->taxCode() === '' ? ' selected' : '' ?>>– wählen –</option>
                             <?php foreach ($form->selectableCodes() as $code): ?>
-                            <option value="<?= e($code->getCode()) ?>"<?= $form->taxCode() === $code->getCode() ? ' selected' : '' ?>><?= e($code->getCode() . ' — ' . $code->getLabel()) ?><?= $code->isActive() ? '' : ' (inaktiv)' ?></option>
+                            <option value="<?= e($code->getCode()) ?>"<?= $form->taxCode() === $code->getCode() ? ' selected' : '' ?>><?= e($code->getCode() . ' · ' . $code->getLabel()) ?><?= $code->isActive() ? '' : ' (inaktiv)' ?></option>
                             <?php endforeach; ?>
                         </select>
                         <?= raw($fieldError($form->error('tax_code'))) ?>

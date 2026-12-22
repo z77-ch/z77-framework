@@ -39,7 +39,7 @@ final class VatReturnPdf
     public const TITLE = 'MWST-Abrechnung';
 
     /** The last line of every printed return: it is an aid, the filing happens in the portal. */
-    public const NOT_A_FILING = 'Keine Einreichung — die Abrechnung wird im ePortal der ESTV eingereicht.';
+    public const NOT_A_FILING = 'Keine Einreichung. Die Abrechnung wird im ePortal der ESTV eingereicht.';
 
     /**
      * @param list<VatReturnFinding>         $findings
@@ -60,7 +60,7 @@ final class VatReturnPdf
             'subtitle'  => $periodLabel . ' · ' . $span,
             'issuer'    => $mandator?->getName() ?? '',
             'printedAt' => $printedAt,
-            'notice'    => $blocking === 0 ? '' : ($blocking === 1 ? '1 offener Punkt sperrt' : "{$blocking} offene Punkte sperren") . ' das Buchen der Abrechnung — siehe «Offene Punkte».',
+            'notice'    => $blocking === 0 ? '' : ($blocking === 1 ? '1 offener Punkt sperrt' : "{$blocking} offene Punkte sperren") . ' das Buchen der Abrechnung. Siehe «Offene Punkte».',
             'blocks'    => $blocks,
         ], 'Z77\\Shared');
     }
@@ -146,7 +146,7 @@ final class VatReturnPdf
         $rows[] = ['cells' => ['Deklaration', VatReturnPreview::DECLARATION_NOTE], 'bold' => true];
         $posted = $preview->posted;
         $rows[] = ['cells' => ['Zustand', $state ?? ($posted === null
-            ? $preview->stateLabel() . ' — nicht gebucht'
+            ? $preview->stateLabel() . ', nicht gebucht'
             : $preview->stateLabel() . ' am ' . $posted->getPostedAt()->format('d.m.Y') . ' von ' . $posted->getPostedBy() . ($posted->getRevision() > 1 ? ' (Neuerstellung ' . $posted->getRevision() . ')' : ''))]];
         foreach ($extra as [$label, $value]) {
             $rows[] = ['cells' => [$label, $value]];
@@ -269,7 +269,7 @@ final class VatReturnPdf
         $rows  = array_map(static fn(array $l): array => ['cells' => [$l['account'], $l['role'] === 'correction' && ($l['text'] ?? '') !== '' ? (string) $l['text'] : ($roles[$l['role']] ?? $l['role']),
             $l['debit']->isZero() ? '' : AmountFormat::of($l['debit']), $l['credit']->isZero() ? '' : AmountFormat::of($l['credit'])]], $lines);
         if ($rows === []) {
-            $rows[] = ['cells' => ['', 'keine Buchung — Nullabrechnung', '', '']];
+            $rows[] = ['cells' => ['', 'keine Buchung (Nullabrechnung)', '', '']];
         }
 
         return ['title' => 'Abrechnungsbuchung' . ($entryNumber === null ? '' : ' ' . $entryNumber), 'columns' => [

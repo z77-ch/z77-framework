@@ -108,7 +108,7 @@ final class VatYearService
         if (!$taxYear->hasPeriods()) {
             throw new VatReturnRefusedException(new VatReturnRefusal(
                 VatReturnRefusal::NO_PERIOD,
-                "Im Steuerjahr {$year} ist keine MWST-Periode — z77 rechnet die MWST nur für die Jahre ab «Abrechnung ab» (bis «Abrechnung bis») ab.",
+                "Im Steuerjahr {$year} ist keine MWST-Periode, denn z77 rechnet die MWST nur für die Jahre ab «Abrechnung ab» (bis «Abrechnung bis») ab.",
                 'mandator:vat'
             ));
         }
@@ -209,7 +209,7 @@ final class VatYearService
             if (!$account->remainder()->isZero()) {
                 $findings[] = new VatReturnFinding(false, VatReturnFinding::VAT_ACCOUNT_REMAINDER,
                     'MWST-Konto «' . trim($account->accountNumber . ' ' . $account->accountName) . "» {$taxYear}: Bewegung " . AmountFormat::of($account->movement)
-                    . ', Steuer der codierten Buchungen ' . AmountFormat::of($account->expected) . ' — Rest ' . AmountFormat::of($account->remainder()) . '; im Kontoblatt finden.',
+                    . ', Steuer der codierten Buchungen ' . AmountFormat::of($account->expected) . ', Rest ' . AmountFormat::of($account->remainder()) . '; im Kontoblatt finden.',
                     'account:' . $account->accountNumber, $account->remainder());
             }
         }
@@ -223,7 +223,7 @@ final class VatYearService
         if ($inputPending !== null && !$inputPending->balance->isZero()) {
             $findings[] = new VatReturnFinding(false, self::FINDING_INPUT_PENDING_BALANCE,
                 'Konto «' . trim($inputPending->accountNumber . ' ' . $inputPending->accountName) . '»: Saldo am ' . $year->lastDay()->format('d.m.Y') . ' ' . AmountFormat::of($inputPending->balance)
-                . ' — über die Jahresgrenze wird keine Vorsteuer nachgeholt; im Kontoblatt finden.',
+                . '. Über die Jahresgrenze wird keine Vorsteuer nachgeholt; im Kontoblatt finden.',
                 'account:' . $inputPending->accountNumber, $inputPending->balance);
         }
 
@@ -461,7 +461,7 @@ final class VatYearService
             $items[] = new VatYearTurnoverItem('j', VatYearTurnoverItem::UNCODED, 'Ertrag ohne MWST-Code', (string) $number, $u['name'], $u['lines'], $u['amount'], true);
             if ((string) $number !== $rounding && !$u['amount']->isZero()) {
                 $findings[] = new VatReturnFinding(false, VatReturnFinding::UNCODED_REVENUE,
-                    'Ertrag ohne MWST-Code: ' . AmountFormat::of($u['amount']) . ' auf ' . $number . ' ' . $u['name'] . " ({$taxYear}) — prüfen, ob es steuerbarer Umsatz ist.",
+                    'Ertrag ohne MWST-Code: ' . AmountFormat::of($u['amount']) . ' auf ' . $number . ' ' . $u['name'] . " ({$taxYear}). Prüfen, ob es steuerbarer Umsatz ist.",
                     'account:' . $number, $u['amount']);
             }
         }
@@ -483,9 +483,9 @@ final class VatYearService
             }
         }
         foreach ($classes['assetCredits'] as $number => $a) {
-            $fixed[] = new VatYearTurnoverItem('d', VatYearTurnoverItem::FIXED_ASSET_UNCODED, 'Haben ohne MWST-Code auf Anlagekonto — nicht deklariert, prüfen', (string) $number, $a['name'], $a['lines'], $a['amount'], false);
+            $fixed[] = new VatYearTurnoverItem('d', VatYearTurnoverItem::FIXED_ASSET_UNCODED, 'Haben ohne MWST-Code auf Anlagekonto (nicht deklariert, prüfen)', (string) $number, $a['name'], $a['lines'], $a['amount'], false);
             $findings[] = new VatReturnFinding(false, VatReturnFinding::UNCODED_ASSET_CREDIT,
-                'Anlagekonto «' . $number . ' ' . $a['name'] . '»: Haben ohne MWST-Code ' . AmountFormat::of($a['amount']) . " ({$taxYear}) — der Verkauf von Anlagevermögen ist steuerbarer Umsatz; prüfen.",
+                'Anlagekonto «' . $number . ' ' . $a['name'] . '»: Haben ohne MWST-Code ' . AmountFormat::of($a['amount']) . " ({$taxYear}). Der Verkauf von Anlagevermögen ist steuerbarer Umsatz; prüfen.",
                 'account:' . $number, $a['amount']);
         }
         array_push($items, ...($expense ?: [new VatYearTurnoverItem('b', VatYearTurnoverItem::CODED_EXPENSE, 'Ertrag mit MWST-Code auf Aufwandkonten', '', '', 0, $zero, true)]));
@@ -493,7 +493,7 @@ final class VatYearService
         array_push($items, ...$other);
 
         // h — field 235 as declared: already deducted, information only.
-        $items[] = new VatYearTurnoverItem('h', VatYearTurnoverItem::REDUCTION, 'Entgeltsminderungen, Debitorenverluste (Ziffer 235) — in der Deklaration schon abgezogen', '', '', 0, $reduction, false);
+        $items[] = new VatYearTurnoverItem('h', VatYearTurnoverItem::REDUCTION, 'Entgeltsminderungen, Debitorenverluste (Ziffer 235), in der Deklaration schon abgezogen', '', '', 0, $reduction, false);
 
         // The correction entries dated in the year: their revenue lines, by the year they correct.
         if ($classes['corrections'] !== []) {
@@ -503,7 +503,7 @@ final class VatYearService
             }
             $groups = [
                 VatYearTurnoverItem::CORRECTION_SAME_YEAR    => ['label' => "Korrekturbuchungen für {$taxYear}", 'amount' => $zero, 'lines' => 0, 'refs' => []],
-                VatYearTurnoverItem::CORRECTION_EARLIER_YEAR => ['label' => "Korrekturbuchungen für frühere Steuerjahre — nicht im Formular {$taxYear}", 'amount' => $zero, 'lines' => 0, 'refs' => []],
+                VatYearTurnoverItem::CORRECTION_EARLIER_YEAR => ['label' => "Korrekturbuchungen für frühere Steuerjahre, nicht im Formular {$taxYear}", 'amount' => $zero, 'lines' => 0, 'refs' => []],
                 VatYearTurnoverItem::CORRECTION_UNCODED      => ['label' => 'Korrekturbuchungen, Zeilen ohne MWST-Code', 'amount' => $zero, 'lines' => 0, 'refs' => []],
             ];
             foreach ($classes['corrections'] as $entryId => $c) {

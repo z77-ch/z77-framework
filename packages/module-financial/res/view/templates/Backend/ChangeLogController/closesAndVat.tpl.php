@@ -47,7 +47,7 @@ $allYears   = $state->flag('all');
         </div>
 
         <?php if ($year === null): ?>
-        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet — ohne Geschäftsjahr gibt es keinen Abschluss und keine MWST-Abrechnung.</p>
+        <p class="be-list__empty">Noch kein Geschäftsjahr eröffnet. Ohne Geschäftsjahr gibt es keinen Abschluss und keine MWST-Abrechnung.</p>
         <?php else: ?>
         <?= $this->partial('partials/listFind', ['definition' => $definition, 'state' => $state, 'action' => $listUrl], 'Z77\\Shared') ?>
 

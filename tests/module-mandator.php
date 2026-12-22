@@ -1164,12 +1164,12 @@ $refusals = [
 ];
 $msg = static fn(string $field): string => $refusals[$field]?->getFieldError($field) ?? '';
 check('K2 a LIVE return (1. Quartal 2027): each change refused AT ITS FIELD with one sentence naming the latest return and the way out — the rhythm (a change with «Rhythmus gilt ab» on a 1 January after it, 2026-11-25), «Abrechnung ab», method, consideration (an admin lifts the returns, Finanzen › MWST-Abrechnungen), the liability switched off without «Abrechnung bis» (set «bis», then switch off), «bis» before the end of the return (frühestens 31.03.2027); NOTHING written',
-    $msg('vat_settlement_rhythm') === 'Der Abrechnungsrhythmus ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027) — einen Wechsel mit «Rhythmus gilt ab» auf einen 1. Januar nach dieser Abrechnung eintragen.'
-    && $msg('vat_settlement_from') === '«Abrechnung ab» ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027) — ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
-    && $msg('vat_method') === 'Die Abrechnungsmethode ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027) — ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
-    && $msg('vat_consideration') === 'Die Abrechnungsart ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027) — ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
-    && $msg('liable_to_vat') === 'Ohne «Abrechnung bis» lässt sich die MWST-Pflicht nicht ausschalten, solange MWST-Abrechnungen gebucht sind (zuletzt 1. Quartal 2027) — «Abrechnung bis» auf den letzten Tag der Pflicht setzen, dann ausschalten.'
-    && $msg('vat_settlement_until') === '«Abrechnung bis» liegt vor dem Ende der gebuchten MWST-Abrechnung 1. Quartal 2027 — frühestens den 31.03.2027 wählen oder die Abrechnung zuerst von einem Admin aufheben lassen (Finanzen › MWST-Abrechnungen).'
+    $msg('vat_settlement_rhythm') === 'Der Abrechnungsrhythmus ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027). Einen Wechsel mit «Rhythmus gilt ab» auf einen 1. Januar nach dieser Abrechnung eintragen.'
+    && $msg('vat_settlement_from') === '«Abrechnung ab» ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027). Ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
+    && $msg('vat_method') === 'Die Abrechnungsmethode ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027). Ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
+    && $msg('vat_consideration') === 'Die Abrechnungsart ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt 1. Quartal 2027). Ändern geht erst, wenn ein Admin sie aufgehoben hat (Finanzen › MWST-Abrechnungen).'
+    && $msg('liable_to_vat') === 'Ohne «Abrechnung bis» lässt sich die MWST-Pflicht nicht ausschalten, solange MWST-Abrechnungen gebucht sind (zuletzt 1. Quartal 2027). «Abrechnung bis» auf den letzten Tag der Pflicht setzen, dann ausschalten.'
+    && $msg('vat_settlement_until') === '«Abrechnung bis» liegt vor dem Ende der gebuchten MWST-Abrechnung 1. Quartal 2027. Frühestens den 31.03.2027 wählen oder die Abrechnung zuerst von einem Admin aufheben lassen (Finanzen › MWST-Abrechnungen).'
     && array_reduce(array_keys($refusals), fn($ok, $f) => $ok && count($refusals[$f]?->getFieldErrors() ?? []) === 1, true)
     && $vatRow() === $stored,
     json_encode(array_map(fn($v) => $v?->getFieldErrors(), $refusals), JSON_UNESCAPED_UNICODE));

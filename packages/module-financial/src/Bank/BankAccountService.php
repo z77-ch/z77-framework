@@ -81,17 +81,17 @@ final class BankAccountService
         $validator = $this->validator($draft);
         $valid     = $validator->isValid();
         if ($draft->getCode() !== $account->getCode()) {
-            $validator->flagFieldError('code', 'Das Kürzel «' . $account->getCode() . '» lässt sich nicht ändern — Zahlungsarten verweisen darauf.');
+            $validator->flagFieldError('code', 'Das Kürzel «' . $account->getCode() . '» lässt sich nicht ändern, Zahlungsarten verweisen darauf.');
             $valid = false;
         }
         if ($draft->getIban() !== $account->getIban() && $this->em->getRepository(BankStatement::class)->findOneBy(['bankAccount' => $account->getId()]) !== null) {
-            $validator->flagFieldError('iban', 'Zu diesem Bankkonto sind Kontoauszüge eingelesen — die IBAN lässt sich nicht mehr ändern. Für eine neue IBAN ein neues Bankkonto anlegen.');
+            $validator->flagFieldError('iban', 'Zu diesem Bankkonto sind Kontoauszüge eingelesen. Die IBAN lässt sich nicht mehr ändern. Für eine neue IBAN ein neues Bankkonto anlegen.');
             $valid = false;
         }
         if ($account->isMixedUse() && !$draft->isMixedUse() && $account->getId() !== null) {
             $private = $this->privateDecisions((int) $account->getId());
             if ($private !== '') {
-                $validator->flagFieldError('mixed_use', 'Das Bankkonto hat ' . $private . ' — «gemischt geführt» lässt sich erst ausschalten, wenn nichts mehr privat ist (Muster aufheben, Bewegungen auf «zu prüfen»).');
+                $validator->flagFieldError('mixed_use', 'Das Bankkonto hat ' . $private . '. «Gemischt geführt» lässt sich erst ausschalten, wenn nichts mehr privat ist (Muster aufheben, Bewegungen auf «zu prüfen»).');
                 $valid = false;
             }
         }

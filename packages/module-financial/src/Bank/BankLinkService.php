@@ -106,25 +106,25 @@ final class BankLinkService
         /** @var BankMovement|null $movement */
         $movement = $linked === null ? null : $this->movements()->find($movementId);
         if ($movement === null) {
-            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr — die Liste neu laden.');
+            throw new BankRefusedException(BankRefusedException::LINK_GONE, 'Diese Bankbewegung gibt es nicht mehr. Die Liste neu laden.');
         }
         if ($linked !== []) {
             $other = $this->links()->findByOwner($linked[0])?->getOwnerLabel() ?? '';
             throw new BankRefusedException(
                 BankRefusedException::LINK_TAKEN,
                 'Die Bankbewegung vom ' . $movement->getBookingDate()->format('d.m.Y') . ' über ' . $movement->getAmount()->toDecimal() . ' ' . $movement->getCurrency()
-                . ' ist bereits zugeordnet' . ($other !== '' ? ' (' . $other . ')' : '') . ' — eine Bewegung bezahlt genau eine Sache.'
+                . ' ist bereits zugeordnet' . ($other !== '' ? ' (' . $other . ')' : '') . '. Eine Bewegung bezahlt genau eine Sache.'
             );
         }
         if ($this->links()->ownerLinked($ownerKey)) {
-            throw new BankRefusedException(BankRefusedException::LINK_OWNER, $ownerLabel . ' hat bereits eine Bankbewegung — zuerst die Zuordnung lösen.');
+            throw new BankRefusedException(BankRefusedException::LINK_OWNER, $ownerLabel . ' hat bereits eine Bankbewegung. Zuerst die Zuordnung lösen.');
         }
         $amount ??= $movement->getAmount();
         if (!$amount->equals($movement->getAmount())) {
             throw new BankRefusedException(
                 BankRefusedException::LINK_AMOUNT,
                 'Die Bankbewegung lautet auf ' . $movement->getAmount()->toDecimal() . ' ' . $movement->getCurrency() . ', zugeordnet werden sollen ' . $amount->toDecimal()
-                . ' — eine Bewegung wird nur als Ganzes zugeordnet.'
+                . '. Eine Bewegung wird nur als Ganzes zugeordnet.'
             );
         }
         $link = new BankLink($movement, $ownerType, $ownerKey, $ownerLabel, $amount, $basis, $this->actor(), new \DateTimeImmutable());

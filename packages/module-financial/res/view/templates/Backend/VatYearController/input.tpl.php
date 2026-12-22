@@ -72,7 +72,7 @@ foreach ($inputFields as $number) {
             <div class="be-list__item">
                 <div class="be-list__row" id="vat-account-<?= e($balance->accountNumber) ?>" data-vat-year-transit="<?= e($balance->accountNumber) ?>">
                     <span class="be-list__cell be-list__cell--mono"><?= $link($balance->accountNumber) ?></span>
-                    <span class="be-list__cell be-list__cell--wrap"><?= e($balance->accountName) ?> — Saldo 31.12.<?= (int) $year ?></span>
+                    <span class="be-list__cell be-list__cell--wrap"><?= e($balance->accountName) ?>, Saldo 31.12.<?= (int) $year ?></span>
                     <span class="be-list__cell be-list__cell--num"><?= e($fmt($balance->balance)) ?></span>
                     <span class="be-list__cell" data-priority="3"></span>
                     <span class="be-list__cell be-list__cell--num" data-priority="3"></span>
@@ -110,7 +110,7 @@ foreach ($inputFields as $number) {
                     <span class="be-list__cell be-list__cell--mono"><?= e($f->field) ?></span>
                     <span class="be-list__cell be-list__cell--wrap"><?= e($f->label) ?></span>
                     <span class="be-list__cell be-list__cell--num" data-priority="3"><?= e($fmt($f->declared->rounded())) ?></span>
-                    <span class="be-list__cell be-list__cell--num" data-priority="3"><?= $f->corrections->isZero() ? '—' : e(VatYearLayout::signed($f->corrections->rounded())) ?></span>
+                    <span class="be-list__cell be-list__cell--num" data-priority="3"><?= $f->corrections->isZero() ? '–' : e(VatYearLayout::signed($f->corrections->rounded())) ?></span>
                     <span class="be-list__cell be-list__cell--num"><?= e($fmt($f->newValue()->rounded())) ?></span>
                 </div>
             </div>
