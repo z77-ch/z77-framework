@@ -12,13 +12,14 @@ use Z77\Module\Order\Services\OrderLineDraft;
  * The order window's form (plan §9.4): a posted form ↔ an {@see OrderDraft}. Plain PHP arrays in
  * and out. The rows are a SORT ORDER (owner 2026-10-18): they come back in the order they were
  * posted — core.js «rows» moves them (drag & drop, Alt+↑/↓) and renumbers the field names; without
- * the script the order is the one rendered. «+ Artikel» / «+ Textzeile» and × are submits
- * (`op` = `add-article` | `add-text` | `remove:{i}`, {@see applyOp()}) the server answers with the
+ * the script the order is the one rendered. «+ Artikel» / «+ Textzeile» / «+ Gruppe» and × are submits
+ * (`op` = `add-article` | `add-text` | `add-group` | `remove:{i}`, {@see applyOp()}) the server answers with the
  * changed rows; the script does the same in place, without the round trip.
  *
  * A line row: its `id` (hidden — an existing line keeps its identity, the stock seam's line
- * reference; order.md rule), the type (Leistung | Text — no «Pauschale» in an order since
- * 2026-10-18: a stored lump sum shows as «Leistung» × 1), the INDENT flag `child` (beneath the
+ * reference; order.md rule), the type (Leistung | Text | Gruppe — no «Pauschale» in an order since
+ * 2026-10-18: a stored lump sum shows as «Leistung» × 1; «Gruppe» = a group head, owner 2026-12-22:
+ * a title, the indented rows below it its lines, its «Total» row after them), the INDENT flag `child` (beneath the
  * nearest preceding non-indented row — one level, today's parent line), the ARTICLE number (a
  * typed or chosen in article's picker), the line CODE (a short eyebrow above the text, e.g. the
  * service date — empty unless typed, owner 2026-11-12), text, quantity (negative = a return), unit,
@@ -35,15 +36,15 @@ use Z77\Module\Order\Services\OrderLineDraft;
  */
 final class OrderForm
 {
-    /** A new order starts with one article row; «+ Artikel» / «+ Textzeile» add more. */
+    /** A new order starts with one article row; «+ Artikel» / «+ Textzeile» / «+ Gruppe» add more. */
     public const ROWS_NEW = 1;
 
     /**
      * Row type → German label: debtor's `LineType` without the rounding line and — in an order —
-     * without the lump sum (owner 2026-10-18: a lump sum is an article with quantity 1). The
-     * invoice editor keeps all three (`InvoiceForm::TYPES`).
+     * without the lump sum (owner 2026-10-18: a lump sum is an article with quantity 1); `group` the
+     * group head (owner 2026-12-22). The invoice editor keeps the lump sum (`InvoiceForm::TYPES`).
      */
-    public const TYPES = ['service' => 'Leistung', 'text' => 'Text'];
+    public const TYPES = ['service' => 'Leistung', 'text' => 'Text', 'group' => 'Gruppe'];
 
     /** The delivery-address choice that keeps the snapshot the order already holds. */
     public const SHIP_KEEP = 'keep';
@@ -240,14 +241,15 @@ final class OrderForm
     }
 
     /**
-     * A row submit of the window without the script (`op`): `add-article` / `add-text` appends an
-     * empty row of that kind, `remove:{i}` drops the row at that posted index. True when $op was
-     * one of them — the window is then answered with the changed rows, nothing saved.
+     * A row submit of the window without the script (`op`): `add-article` / `add-text` / `add-group`
+     * appends an empty row of that kind, `remove:{i}` drops the row at that posted index. True when $op
+     * was one of them — the window is then answered with the changed rows, nothing saved.
      */
     public function applyOp(string $op): bool
     {
-        if ($op === 'add-article' || $op === 'add-text') {
-            $this->rows[] = ['type' => $op === 'add-text' ? LineType::Text->value : LineType::Service->value] + self::EMPTY_ROW;
+        $add = ['add-article' => LineType::Service, 'add-text' => LineType::Text, 'add-group' => LineType::Group];
+        if (isset($add[$op])) {
+            $this->rows[] = ['type' => $add[$op]->value] + self::EMPTY_ROW;
 
             return true;
         }

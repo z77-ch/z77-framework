@@ -400,6 +400,53 @@ check('D9 OrderLineDraft: `code` is the last named parameter (default null) — 
     && str_contains($ocEdit, "\$this->partial('partials/rowText', [") && str_contains($ocEdit, "'code' => \$row['code'] ?? '', 'codeLength' => SalesOrderLine::CODE_LENGTH,")
     && !str_contains($ocEdit, '[code]"') && str_contains($ocEdit, "'tax_code' => '', 'code' => ''];"));
 
+// The group head (owner 2026-12-22, ADR-043 addendum 2026-12-22): a top-level title, article and text lines beneath it.
+$gOrder = withId(new SalesOrder(45, $contact, 'scheduled', SalesOrder::SOURCE_BACKEND, null, 'harness', new \DateTimeImmutable('2026-12-22 10:00')), 8);
+$gOrder->describe($contact, 'Gruppen', new \DateTimeImmutable('2026-12-22'), null, null, PriceMode::Net, 'CHF', 'lukb', null, null);
+$gMk = static function (int $id, int $pos, ?SalesOrderLine $parent, LineType $type, ?Variant $variant, string $text, ?string $qty = null, ?string $price = null, ?string $code = null) use ($gOrder, $chf): SalesOrderLine {
+    $line = withId(new SalesOrderLine($gOrder), $id);
+    $line->write($pos, $parent, $type, $variant, $variant?->getNumber(), $text, $qty, $qty === null ? null : 'Fl.', $price === null ? null : $chf($price), 0, $variant === null ? null : 'UN', $variant === null ? null : '3400', $code);
+    $gOrder->addLine($line);
+
+    return $line;
+};
+$gHead  = $gMk(401, 1, null, LineType::Group, null, "Montage\nim Erdgeschoss", code: 'G-1');
+$gArt   = $gMk(402, 2, $gHead, LineType::Service, $variantA, 'Pinot', '2', '30.00');
+$gTxt   = $gMk(403, 3, $gHead, LineType::Text, null, 'inkl. Material');
+$gEmpty = $gMk(404, 4, null, LineType::Group, null, 'Hinweise');
+$gTop   = $gMk(405, 5, null, LineType::Service, $variantB, 'Karton', '1', '5.00');
+$gInv   = OrderInvoiceDraft::of($gOrder, new \DateTimeImmutable('2026-12-31'));
+check('DG1 OrderInvoiceDraft carries the group head 1:1 (type, title, code, its lines BENEATH it like a priced parent\'s children); an empty group stays a top-level line of its own; no price, tax or account on the head',
+    array_map(static fn($l) => $l->type, $gInv->lines) === [LineType::Group, LineType::Group, LineType::Service]
+    && $gInv->lines[0]->text === "Montage\nim Erdgeschoss" && $gInv->lines[0]->code === 'G-1' && $gInv->lines[0]->unitPrice === null && $gInv->lines[0]->taxCode === null && $gInv->lines[0]->revenueAccount === null
+    && array_map(static fn($l) => [$l->type, $l->sourceRef], $gInv->lines[0]->children) === [[LineType::Service, '402'], [LineType::Text, '403']]
+    && $gInv->lines[1]->children === [] && $gInv->lines[0]->sourceRef === '401');
+check('DG2 the stock ignores the group head: only the ARTICLE lines are sent (the one beneath the group too), whatever the phase',
+    $shape(OrderStockTargets::of($gOrder->getLines(), OrderPhase::Confirmed)) === [['402', 11, '2.000', '0.000'], ['405', 12, '1.000', '0.000']]
+    && !$gHead->isArticleLine() && !$gEmpty->isArticleLine());
+check('DG3 the line guards the group head: never beneath another line (an article, a group), no article, quantity, price, tax or account; a child beneath a text line still refused; one beneath a group accepted',
+    $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, $gTop, LineType::Group, null, null, 'g', null, null, null, 0, null, null), \LogicException::class)
+    && $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, $gEmpty, LineType::Group, null, null, 'g', null, null, null, 0, null, null), \LogicException::class)
+    && $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, null, LineType::Group, $variantA, '1', 'g', null, null, null, 0, null, null), \LogicException::class)
+    && $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, null, LineType::Group, null, null, 'g', '1', null, null, 0, null, null), \LogicException::class)
+    && $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, null, LineType::Group, null, null, 'g', null, null, $chf('1.00'), 0, null, null), \LogicException::class)
+    && $ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, $gTxt, LineType::Text, null, null, 't', null, null, null, 0, null, null), \LogicException::class)
+    && !$ocThrows(fn() => (new SalesOrderLine($gOrder))->write(9, $gEmpty, LineType::Text, null, null, 't', null, null, null, 0, null, null), \LogicException::class));
+$gWin    = (new OrderForm())->startFrom($gOrder);
+$gBack   = (new OrderForm())->fromPost(['contact' => '7', 'order_date' => '2026-12-22', 'rows' => $gWin->rows()])->toDraft(array_fill_keys(array_filter(array_column($gWin->rows(), 'article')), 11), ['' => null]);
+$gFirst  = (new OrderForm())->fromPost(['contact' => '7', 'order_date' => '2026-12-22', 'rows' => [['type' => 'group', 'child' => '1', 'text' => 'eingerückt']]]);
+$gIndent = (new OrderForm())->fromPost(['contact' => '7', 'order_date' => '2026-12-22', 'rows' => [['type' => 'text', 'text' => 'oben'], ['type' => 'group', 'child' => '1', 'text' => 'eingerückt']]])->toDraft([], ['' => null]);
+$gOps    = (new OrderForm())->fromPost(['contact' => '7', 'rows' => [['type' => 'service', 'article' => '1001']]]);
+$gOpsOk  = $gOps->applyOp('add-group');
+check('DG4 the window\'s form: «Gruppe» in OrderForm::TYPES; startFrom() reads the head and its indented lines as rows (type `group`, the lines `child`), they post back as the group with its two lines; an indented group is sent as such (the SERVICE refuses it, M84) — as the first row the form refuses it like any indented first row; «+ Gruppe» without the script (op=add-group) appends an empty group row',
+    OrderForm::TYPES['group'] === 'Gruppe'
+    && array_map(static fn($r) => $r['type'] . ':' . $r['child'] . ':' . $r['id'], $gWin->rows()) === ['group::401', 'service:1:402', 'text:1:403', 'group::404', 'service::405']
+    && $gWin->rows()[0]['code'] === 'G-1' && $gWin->rows()[0]['price'] === '' && $gWin->rows()[0]['quantity'] === ''
+    && $gBack !== null && $gBack->lines[0]->type === 'group' && $gBack->lines[0]->id === 401 && count($gBack->lines[0]->children) === 2 && $gBack->lines[1]->type === 'group' && $gBack->lines[1]->children === []
+    && $gFirst->toDraft([], ['' => null]) === null && $gFirst->rowError(0, 'child') !== ''
+    && $gIndent !== null && $gIndent->lines[0]->children[0]->type === 'group'
+    && $gOpsOk && array_column($gOps->rows(), 'type') === ['service', 'group']);
+
 // ── L. the subject label, pure (offline) ─────────────────────────────────
 
 echo "L. SubjectLabel — normalise, print, default, suggestions (offline)\n";
@@ -550,8 +597,8 @@ check('F2 the lines: the article number → its variant id, the existing line ke
     count($fd->lines) === 3 && $fd->lines[0]->variantId === 11 && $fd->lines[0]->id === 15 && count($fd->lines[0]->children) === 1
     && $fd->lines[0]->children[0]->text === 'Unterlagen' && $fd->lines[1]->type === 'text' && $fd->lines[1]->id === null);
 $lump = (new OrderForm())->fromPost(['contact' => '6', 'order_date' => '2026-10-14', 'rows' => [['type' => 'lump-sum', 'article' => '1001', 'quantity' => '1']]])->toDraft(['1001' => 11], ['' => null]);
-check('F3 the order knows «Leistung» and «Text» only (owner 2026-10-18): a posted «lump-sum» reads as service; a row carries no tax code or account to the draft — the article (or a kept free line) decides (D3; `OrderLineDraft::$taxCode` / `$revenueAccount` belong to the import alone since 2026-12-04, the live service refuses them — M57)',
-    OrderForm::TYPES === ['service' => 'Leistung', 'text' => 'Text'] && $lump !== null && $lump->lines[0]->type === 'service'
+check('F3 the order knows «Leistung» and «Text» (and since 2026-12-22 «Gruppe», DG4) — no «Pauschale» (owner 2026-10-18): a posted «lump-sum» reads as service; a row carries no tax code or account to the draft — the article (or a kept free line) decides (D3; `OrderLineDraft::$taxCode` / `$revenueAccount` belong to the import alone since 2026-12-04, the live service refuses them — M57)',
+    OrderForm::TYPES === ['service' => 'Leistung', 'text' => 'Text', 'group' => 'Gruppe'] && $lump !== null && $lump->lines[0]->type === 'service'
     && $lump->lines[0]->taxCode === null && $lump->lines[0]->revenueAccount === null);
 $form->applyErrors(['contact_id' => 'Kunde wählen.', 'lines.0.0.unit_price' => 'Preis fehlt.', 'lines.2.variant' => 'inaktiv', 'payment_target_code' => 'weg', 'payment_terms_code' => 'unbekannt', 'lines.9.text' => 'verirrt']);
 check('F4 the service\'s field errors land on the form: the head by name (the terms on `terms` / #order-terms; the target — no field since 2026-10-18 — a general message), `lines.{path}.{field}` on the row the line came from',
@@ -2487,6 +2534,67 @@ check('M81 a run stops when its time is up and the next one goes on with the res
     $gPend[0]->count === $gMany && $gPart->left > 0 && !$gPart->isComplete() && $gPart->taken === 50 && str_contains($gLeft, 'in Termin') && $gFull->isComplete() && $gNone === []
     && (int) $db->fetchOne("SELECT COUNT(*) FROM stock_movement m JOIN sales_order o ON m.source_ref = CAST(o.id AS CHAR) WHERE o.subject = 'Messauftrag'") === 2 * $gMany
     && $gRunMs / max(1, $gFull->taken) < 100, json_encode([$gPend, $gPart, $gLeft, $gFull]));
+
+// ── M82–M85: the group head through the one write path (owner 2026-12-22, ADR-043 addendum 2026-12-22) ──
+// At the end on purpose: the orders written here change no count or number an earlier check reads.
+echo "M82–M85. The group head: stored, invoiced, its sum at render, the rules on the server (owner 2026-12-22)\n";
+$hSvc   = new \Z77\Module\Order\Services\OrderService($em, 'harness', $spy);   // the entity manager of this part of the run
+$hRange = static fn(): int => (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'");
+$hGroup = $hSvc->create(new $D($contactId, '2026-12-22', 'Gruppen', lines: [
+    $L::group('Montage', code: 'G-1')->beneath($L::article($variantId, '2', unitPrice: '30.00'), $L::text('inkl. Material'), $L::article($variantId, '1', unitPrice: '30.00', discount: '10')),
+    $L::group('Hinweise'),
+    $L::article($variantId, '1', unitPrice: '30.00'),
+]));
+$hGroup = $em->getRepository(SalesOrder::class)->withLines((int) $hGroup->getId());
+$hl     = $hGroup->getLines();
+$hRows  = $db->fetchAllAssociative('SELECT id, position, type, parent_line_id, variant_id, quantity, unit_price, tax_code, revenue_account, code FROM sales_order_line WHERE order_id = ? ORDER BY position', [$hGroup->getId()]);
+check('M82 create() stores the group head as type `group` (VARCHAR(12), no migration) on the top level with its code and NO article, quantity, price, tax code or account; its lines beneath it (parent_line_id); the empty group and the line after it on the top level; the stock call got the ARTICLE lines only',
+    array_column($hRows, 'type') === ['group', 'service', 'text', 'service', 'group', 'service']
+    && array_map(static fn($r) => $r['parent_line_id'] === null ? null : (int) $r['parent_line_id'], $hRows) === [null, (int) $hRows[0]['id'], (int) $hRows[0]['id'], (int) $hRows[0]['id'], null, null]
+    && $hRows[0]['code'] === 'G-1' && $hRows[0]['variant_id'] === null && $hRows[0]['quantity'] === null && $hRows[0]['unit_price'] === null && $hRows[0]['tax_code'] === null && $hRows[0]['revenue_account'] === null
+    && array_map(static fn($r) => $r[0], $spy->shape()) === [(string) $hl[1]->getId(), (string) $hl[3]->getId(), (string) $hl[5]->getId()],
+    json_encode([$hRows, $spy->shape()]));
+$hPreview = $hSvc->preview($hGroup);
+$hTotals  = array_map(static fn(array $t) => [$t['label'], $t['amount']->toDecimal()], \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($hPreview->getLines()));
+check('M83 the preview (= what «Fakturieren» issues) carries the group with its lines beneath it; its sum at render = 2 × 30.00 + 30.00 − 10 % = 87.00 after the line\'s last position, «Total Montage»; the empty group has none; the order\'s net total is the lines\' (117.00) — the group adds nothing',
+    array_map(static fn($l) => $l->type()->value, array_values(array_filter($hPreview->getLines(), static fn($l) => $l->type() !== LineType::Rounding))) === ['group', 'service', 'text', 'service', 'group', 'service']
+    && $hPreview->getLines()[1]->getParentLine() === $hPreview->getLines()[0] && $hTotals === [4 => ['Total Montage', '87.00']]
+    && $hGroup->getTotalNet()?->toDecimal() === '117.00', json_encode([$hTotals, $hGroup->getTotalNet()?->toDecimal()]));
+$hRangeBefore = $hRange();
+$hErr = static function (array $lines) use ($hSvc, $D, $contactId): array {
+    try { $hSvc->create(new $D($contactId, '2026-12-22', 'falsch', lines: $lines)); } catch (\Z77\Module\Order\Services\InvalidOrderException $e) { return $e->errors; }
+    return [];
+};
+$hE = [
+    $hErr([$L::article($variantId, '1', unitPrice: '1.00')->beneath($L::group('g'))]),
+    $hErr([$L::group('g')->beneath($L::article($variantId, '1', unitPrice: '1.00')->beneath($L::text('c')))]),
+    $hErr([new $L('group', text: 'g', unitPrice: '5.00')]),
+    $hErr([new $L('group', text: 'g', quantity: '1')]),
+    $hErr([new $L('group', $variantId, 'g')]),
+    $hErr([$L::group('  ')]),
+    $hErr([$L::text('t')->beneath($L::text('c'))]),
+];
+check('M84 the rules on the SERVER (Rule 7 — the window is only convenience), refused per field, nothing drawn: a group beneath an article («nicht eingerückt»), a package beneath a group (one level), a group with a price / a quantity / an article, a group without a title; beneath a text line still nothing',
+    str_contains($hE[0]['lines.0.0.children'] ?? '', 'Gruppe wird nicht eingerückt') && str_contains($hE[1]['lines.0.0.children'] ?? '', 'Nur eine Ebene')
+    && isset($hE[2]['lines.0.unit_price'], $hE[3]['lines.0.unit_price'], $hE[4]['lines.0.variant']) && ($hE[5]['lines.0.text'] ?? '') === 'Titel der Gruppe fehlt.'
+    && str_contains($hE[6]['lines.0.children'] ?? '', 'nur unter einer Position mit Preis oder einer Gruppe') && $hRange() === $hRangeBefore,
+    json_encode($hE, JSON_UNESCAPED_UNICODE));
+$hUpd = $hSvc->update((int) $hGroup->getId(), $hGroup->getVersion(), new $D($contactId, '2026-12-22', 'Gruppen', lines: [
+    $L::group('Montage neu', id: (int) $hl[0]->getId(), code: 'G-1')->beneath(
+        $L::article($variantId, '2', unitPrice: '30.00', id: (int) $hl[1]->getId()),
+        $L::article($variantId, '1', unitPrice: '30.00', discount: '10', id: (int) $hl[3]->getId()),
+    ),
+    $L::group('Hinweise', id: (int) $hl[4]->getId())->beneath($L::article($variantId, '1', unitPrice: '30.00', id: (int) $hl[5]->getId())),
+]));
+$hUpd  = $em->getRepository(SalesOrder::class)->withLines((int) $hUpd->getId());
+$hul   = $hUpd->getLines();
+$hSums = array_map(static fn(array $t) => [$t['label'], $t['amount']->toDecimal()], \Z77\Module\Debtor\Invoicing\LineGroups::ofLines($hSvc->preview($hUpd)->getLines()));
+check('M85 update(): the group heads keep their ids (rewritten in place, renamed), the text line left out is gone, the top article indented beneath the empty group keeps its id (the stock reference) and now counts there: «Total Montage neu» 87.00, «Total Hinweise» 30.00; the stock call still names the same three article lines',
+    array_map(static fn($l) => (int) $l->getId(), $hul) === [(int) $hl[0]->getId(), (int) $hl[1]->getId(), (int) $hl[3]->getId(), (int) $hl[4]->getId(), (int) $hl[5]->getId()]
+    && $hul[0]->getText() === 'Montage neu' && $hul[4]->getParentLine() === $hul[3] && $hul[3]->type() === LineType::Group
+    && $hSums === [3 => ['Total Montage neu', '87.00'], 5 => ['Total Hinweise', '30.00']]
+    && array_map(static fn($r) => $r[0], $spy->shape()) === [(string) $hl[1]->getId(), (string) $hl[3]->getId(), (string) $hl[5]->getId()],
+    json_encode([$hSums, array_map(static fn($l) => [$l->getId(), $l->type()->value, $l->getParentLine()?->getId()], $hul)]));
 
 $db->executeStatement('DELETE FROM mandator');
 

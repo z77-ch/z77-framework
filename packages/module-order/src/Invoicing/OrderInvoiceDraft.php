@@ -25,7 +25,8 @@ use Z77\Module\Order\Entities\SalesOrderLine;
  *   - the subject «Auftrag {number} · {Betreff}» (D10), «Auftrag {number}» without a Betreff, and
  *     the order's «Betreffname» with it (owner 2026-10-21 — printed «Projekt: Auftrag 12 · …»);
  *   - the lines 1:1 in document order with type, text, quantity (service only), unit, unit price,
- *     discount, tax code and account; a child beneath its parent (`LineDraft::beneath()`);
+ *     discount, tax code and account; a child beneath its parent (`LineDraft::beneath()`) — a group
+ *     head (owner 2026-12-22) with its lines like a priced parent with its children;
  *   - the origin opaque: `order` / the order number, per line `order-line` / the line id.
  */
 final class OrderInvoiceDraft

@@ -14,7 +14,8 @@ use Z77\Shared\Money\Money;
 /**
  * One position of a {@see SalesOrder} (plan §4.3, owner O3, D2 / D3): typed like the invoice line
  * (debtor's {@see LineType}: `service` / `lump-sum` / `text` — `rounding` is never a position),
- * optionally BENEATH a priced top-level line (`parentLine`, one level — a package with its
+ * `group` — a group head, owner 2026-12-22 — a title without amount, always top level),
+ * optionally BENEATH a priced or group top-level line (`parentLine`, one level — a package with its
  * contents), with SNAPSHOTS of what it prints and posts.
  *
  *   - `variant` — the ARTICLE (an order line references the variant, A3); NULL = a free line (D2).
@@ -145,8 +146,9 @@ class SalesOrderLine
      * The whole content of the line as the one write path sets it — after the draft passed its
      * rules. The invariants per type are guarded here once more (the `InvoiceLine` model).
      *
-     * @throws \LogicException a rounding line; a nested child or a child under an unpriced / foreign line;
-     *                         a text line with an article, amount, tax or account; a priced line without
+     * @throws \LogicException a rounding line; a nested child or a child under a text / foreign line;
+     *                         a group head beneath another line;
+     *                         a text line or group head with an article, amount, tax or account; a priced line without
      *                         price, tax code or account; a quantity on a lump sum or none on a service
      */
     public function write(
@@ -170,8 +172,11 @@ class SalesOrderLine
         if ($type === LineType::Rounding) {
             throw new \LogicException('The rounding line is debtor\'s — never an order position');
         }
-        if ($parentLine !== null && ($parentLine === $this || $parentLine->getOrder() !== $this->order || $parentLine->getParentLine() !== null || !$parentLine->type()->isPriced())) {
-            throw new \LogicException('A child line sits beneath a PRICED top-level line of the same order — one level only');
+        if ($parentLine !== null && ($parentLine === $this || $parentLine->getOrder() !== $this->order || $parentLine->getParentLine() !== null || !$parentLine->type()->takesChildren())) {
+            throw new \LogicException('A child line sits beneath a PRICED or GROUP top-level line of the same order — one level only');
+        }
+        if ($type === LineType::Group && $parentLine !== null) {
+            throw new \LogicException('A group head sits at the top level — never beneath another line');
         }
         if ($quantity !== null && !preg_match(self::QUANTITY_PATTERN, $quantity)) {
             throw new \LogicException("Quantity must be a decimal string with at most three decimals, got '{$quantity}'");
@@ -184,7 +189,7 @@ class SalesOrderLine
                 throw new \LogicException('A service line carries a quantity, a lump sum does not');
             }
         } elseif ($variant !== null || $quantity !== null || $unitPrice !== null || $discountPercent !== 0 || $taxCode !== null || $revenueAccount !== null) {
-            throw new \LogicException('A text line carries no article, quantity, price, discount, tax code or account');
+            throw new \LogicException("A {$type->value} line carries no article, quantity, price, discount, tax code or account");
         }
         if ($code !== null && ($code === '' || $code !== trim($code) || mb_strlen($code) > self::CODE_LENGTH)) {
             throw new \LogicException('A line code is trimmed, not empty and at most ' . self::CODE_LENGTH . ' characters — null for none');

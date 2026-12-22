@@ -8,8 +8,9 @@ namespace Z77\Module\Order\Services;
  *
  *   - `id` — the line's id when the caller rewrites an EXISTING line (`update()` keeps its identity —
  *     the stock seam's line reference), null for a new one;
- *   - `type` — `service` | `text` (debtor's `LineType`; `lump-sum` and `rounding` are refused — a
- *     lump sum is an article with quantity 1, owner 2026-10-18);
+ *   - `type` — `service` | `text` | `group` (debtor's `LineType`; `lump-sum` and `rounding` are
+ *     refused — a lump sum is an article with quantity 1, owner 2026-10-18; `group` = a group head,
+ *     owner 2026-12-22: a title on the top level, no article, quantity, price or discount);
  *   - `variantId` — the ARTICLE (variant). Every priced line names one; a text line never does.
  *     Null on a priced line only for a FREE line the order already holds (made before 2026-10-18),
  *     sent back with its `id` and UNCHANGED — it keeps its stored tax code and account. On an
@@ -19,7 +20,8 @@ namespace Z77\Module\Order\Services;
  *   - `quantity` — a decimal string, three places, NEGATIVE allowed (a return); required on a
  *     priced line, empty on a text line;
  *   - `unitPrice` — a decimal string, two places, sign allowed; `discount` — percent («10», «2.5»);
- *   - `children` — lines printed beneath this one; only a priced top-level line carries them;
+ *   - `children` — lines printed beneath this one; only a priced top-level line or a group head
+ *     carries them (one level — beneath a group article and text lines, never a package);
  *   - `code` — the line's short code (owner 2026-10-22, the wdv `shop_positions.code`): trimmed,
  *     '' / null = none, at most `SalesOrderLine::CODE_LENGTH` characters; stored, carried into the
  *     invoice, offered to the PDF rows — not printed by the framework's templates, no field yet;
@@ -56,6 +58,12 @@ final class OrderLineDraft
     public static function text(string $text, ?int $id = null, ?string $code = null): self
     {
         return new self('text', null, $text, id: $id, code: $code);
+    }
+
+    /** A group head (owner 2026-12-22) — its title; the group's lines go beneath it ({@see beneath()}). */
+    public static function group(string $title, ?int $id = null, ?string $code = null): self
+    {
+        return new self('group', null, $title, id: $id, code: $code);
     }
 
     /** The same line with $children printed beneath it. */

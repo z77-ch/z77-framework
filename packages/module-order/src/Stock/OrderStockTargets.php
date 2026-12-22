@@ -19,7 +19,8 @@ use Z77\Module\Order\Entities\SalesOrderLine;
  *   - a LUMP-SUM article line has no quantity: it counts as ONE unit (decided at build 2026-10-14 —
  *     a lump-sum article is a valid article, and leaving it out would let a stock-relevant one
  *     drift silently);
- *   - free and text lines are NOT sent (they move no stock);
+ *   - free and text lines and group heads are NOT sent (they move no stock — only a line with an
+ *     article is; an article line beneath a group head is sent like any other);
  *   - the line reference is the line ID — stable across saves (`OrderService::update()` rewrites
  *     lines in place), so the journal (keyed by line AND variant) books only real differences.
  *

@@ -1292,7 +1292,7 @@ final class OrderService
             $context['lines'][$line->getId()] = true;
             if ($line->getVariant() !== null) {
                 $context['variants'][$line->getVariant()->getId()] = true;
-            } elseif ($line->type() !== LineType::Text) {
+            } elseif ($line->type()->isPriced()) {
                 $context['free'][$line->getId()] = $line;
             }
         }
@@ -1363,12 +1363,12 @@ final class OrderService
             // D3: tax code and account come from the article — only the import names its own (adoptClosed()).
             throw new \LogicException('An order line takes tax code and account from its article — only OrderService::adoptClosed() passes its own');
         }
-        // An order knows «Leistung» and «Text» only (owner 2026-10-18, ADR-043 addendum): a lump sum
-        // is an article with quantity 1. A stored lump-sum line still reads and invoices as one. An
-        // ADOPTED legacy order keeps its lump sums (ADR-043 addendum 2026-12-04).
+        // An order knows «Leistung», «Text» and «Gruppe» (owner 2026-10-18, ADR-043 addendum; the group
+        // head 2026-12-22): a lump sum is an article with quantity 1. A stored lump-sum line still reads
+        // and invoices as one. An ADOPTED legacy order keeps its lump sums (ADR-043 addendum 2026-12-04).
         $type = LineType::tryFrom($d->type);
         if ($type === null || $type === LineType::Rounding || ($type === LineType::LumpSum && !$adopt)) {
-            $errors[$field('type')] = $adopt ? 'Art der Position: Leistung, Pauschale oder Text.' : 'Art der Position: Leistung oder Text. Eine Pauschale ist ein Artikel mit Menge 1.';
+            $errors[$field('type')] = $adopt ? 'Art der Position: Leistung, Pauschale, Text oder Gruppe.' : 'Art der Position: Leistung, Text oder Gruppe. Eine Pauschale ist ein Artikel mit Menge 1.';
             return null;
         }
         if ($isChild && $d->children !== []) {
@@ -1386,6 +1386,34 @@ final class OrderService
         }
         $code = $code === '' ? null : $code;
 
+        // A GROUP HEAD (owner 2026-12-22, ADR-043 addendum 2026-12-22): a title on the top level, no
+        // article, quantity, price or discount; beneath it one level of article and text lines — never a
+        // package (a line beneath a child is refused by the one-level rule above). Its sum is the
+        // render's (debtor's LineGroups), nothing is stored. The window is only convenience (Rule 7).
+        if ($type === LineType::Group) {
+            if ($isChild) {
+                $errors[$field('children')] = 'Eine Gruppe wird nicht eingerückt. Sie steht immer auf der obersten Ebene.';
+            }
+            if ($d->variantId !== null) {
+                $errors[$field('variant')] = 'Eine Gruppe verweist auf keinen Artikel.';
+            }
+            if (trim($d->quantity) !== '' || trim($d->unitPrice) !== '' || trim($d->discount) !== '' || trim($d->unit) !== '') {
+                $errors[$field('unit_price')] = 'Eine Gruppe hat keine Menge, keine Einheit, keinen Preis und keinen Rabatt.';
+            }
+            if ($text === '') {
+                $errors[$field('text')] = 'Titel der Gruppe fehlt.';
+            }
+            $children = [];
+            foreach (array_values($d->children) as $j => $child) {
+                $spec = $this->resolveLine($child, $path . '.' . $j, true, $context, $errors);
+                if ($spec !== null) {
+                    $children[] = $spec;
+                }
+            }
+
+            return count($errors) > $count ? null : self::spec($d->id, $type, null, null, $text, null, null, null, 0, null, null, $children, $code);
+        }
+
         if ($type === LineType::Text) {
             if ($d->variantId !== null) {
                 $errors[$field('variant')] = 'Eine Textzeile verweist auf keinen Artikel.';
@@ -1394,7 +1422,7 @@ final class OrderService
                 $errors[$field('text')] = 'Text fehlt.';
             }
             if ($d->children !== []) {
-                $errors[$field('children')] = 'Unter einer Textzeile stehen keine Positionen, nur unter einer Position mit Preis.';
+                $errors[$field('children')] = 'Unter einer Textzeile stehen keine Positionen, nur unter einer Position mit Preis oder einer Gruppe.';
             }
 
             return count($errors) > $count ? null : self::spec($d->id, $type, null, null, $text, null, null, null, 0, null, null, [], $code);
