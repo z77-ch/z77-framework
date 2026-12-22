@@ -2058,7 +2058,7 @@ $mkService()->repeat($laterId);
 $laterPage = $visit($pageUrl($laterToken));
 check('P11b refused because of a later «no»: the page says that the «no» counts and how to change it — not the operator\'s sentence',
     $laterPage[0] === 200 && $plainOf($laterPage) === 'Anmeldung nicht möglich Nach dieser Anmeldung wurde für a…@p.example ein Nein zu Werbung per E-Mail erfasst. Dieses Nein gilt. Möchten Sie «Newsletter» doch, melden Sie sich bitte nochmals an.'
-    && !str_contains($laterPage[2], 'das ändert nur') && !str_contains($laterPage[2], '<form'), $plainOf($laterPage));
+    && !str_contains($laterPage[2], 'Das ändert nur') && !str_contains($laterPage[2], '<form'), $plainOf($laterPage));
 
 [$oldId, $oldToken]     = $mkRequest('newsletter', 'vorbei@p.example', [], 'de', '-1 minute');
 [$old2Id, $old2Token]   = $mkRequest('geschenkabo', 'vorbei2@p.example', ['gift' => 'Geheimer Käse', 'fuer' => 'Lea']);

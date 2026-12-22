@@ -4601,7 +4601,7 @@ $sentNow = $host->sendAction();
 $sending = $entity($lid);
 check('Y18 «Sofort senden»: checked again on the server, frozen and sending at once; the dialog closes, the window and the list follow',
     $sending->getState() === 'sending' && count($rowsOf($lid)) === 4 && $acts($sentNow) === ['close-window', 'refresh-window', 'refresh-region']
-    && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'versendet — 3 Empfänger, zu finden im Reiter «Geplant / Versand»'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
+    && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'versendet, 3 Empfänger, zu finden im Reiter «Geplant / Versand»'), json_encode([$cmds($sentNow), $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
 check('Y18a «Senden als» of THIS click stored with the freeze (the identity chosen at the earlier «planen» replaced): name, address, the user id',
     $nlRow($lid)['sender_name'] === 'Rita Redaktor' && $nlRow($lid)['sender_email'] === 'rita@muster.ch' && (int) $nlRow($lid)['sender_user_id'] === 42,
     json_encode(array_intersect_key($nlRow($lid), ['sender_name' => 1, 'sender_email' => 1, 'sender_user_id' => 1])));

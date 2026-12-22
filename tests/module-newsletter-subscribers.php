@@ -736,7 +736,7 @@ check('M1 the buckets: 2 neu · 1 schon ja · 3 auf der Sperrliste · 1 ungülti
     $preview->countLine() === '2 neu · 1 schon ja · 3 auf der Sperrliste (bleiben gesperrt) · 1 ungültig · 1 doppelt' && $preview->read === 8, $preview->countLine());
 check('M2 the notes name each skipped line: the Sperrliste address with its reason «bleibt gesperrt», the invalid one, the duplicate with its first line',
     in_array('Zeile 4: weg@example.ch steht auf der Sperrliste (abgemeldet), bleibt gesperrt', $preview->notes, true)
-    && in_array('Zeile 5: dora@example.ch steht auf der Sperrliste (unzustellbar) — bleibt gesperrt', $preview->notes, true)
+    && in_array('Zeile 5: dora@example.ch steht auf der Sperrliste (unzustellbar), bleibt gesperrt', $preview->notes, true)
     && in_array('Zeile 7: «falsch» ist keine E-Mail-Adresse', $preview->notes, true)
     && in_array('Zeile 8: neu1@example.ch steht schon in Zeile 1', $preview->notes, true), json_encode($preview->notes, JSON_UNESCAPED_UNICODE));
 check('M3 check writes nothing', $subscriberRow('neu1@example.ch') === null);

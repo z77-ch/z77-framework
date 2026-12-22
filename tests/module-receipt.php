@@ -1510,7 +1510,7 @@ $kCredit  = $kRefused(fn() => $kTake($kF, 'K-0008'));
 $kTwice   = $kRefused(fn() => $kTake($kA, 'K-0009'));
 check('K7 the server judges every pair again: a stale version (CHANGED); a movement already linked or a credit (not free); another amount; a movement of a bank account the receipt was not paid through; a receipt that already has a movement — each refused in German, nothing linked',
     $kStale[0] === 'changed' && $kTaken[0] === 'bank' && str_contains($kTaken[1], 'nicht mehr frei') && $kCredit[0] === 'bank' && str_contains($kCredit[1], 'nicht mehr frei')
-    && $kAmount[0] === 'bank' && str_contains($kAmount[1], 'die Beträge müssen gleich sein')
+    && $kAmount[0] === 'bank' && str_contains($kAmount[1], 'Die Beträge müssen gleich sein')
     && $kAccount[0] === 'bank' && str_contains($kAccount[1], 'nicht über das Bankkonto «Hausbank» bezahlt')
     && $kTwice[0] === 'bank' && str_contains($kTwice[1], 'hat bereits eine Bankbewegung')
     && (int) $db->fetchOne("SELECT COUNT(*) FROM bank_link WHERE owner_type = 'receipt'") === 1, json_encode([$kStale, $kTaken, $kAmount, $kAccount, $kCredit, $kTwice], JSON_UNESCAPED_UNICODE));

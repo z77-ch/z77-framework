@@ -1472,7 +1472,7 @@ for (const [name, src] of [['core.js', SOURCE], ['core.min.js', MIN_SOURCE]]) {
     const form = new El('form', { id: 'nl-form-7', elements: [field] });
     form.setAttribute('data-dirty', 'clean');
     field.form = form;
-    const lockTitle = 'Erst speichern — die Testmail zeigt den gespeicherten Stand';
+    const lockTitle = 'Erst speichern. Die Testmail zeigt den gespeicherten Stand';
     const lockCtl = (title) => {
         const a = new El('a');
         a.closest = (s) => (s === '[data-dirty-locks]' ? a : null);

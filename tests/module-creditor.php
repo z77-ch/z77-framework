@@ -1543,7 +1543,7 @@ $reasons  = array_column($pv['blocked'], 'reason', 'id');
 $refusedRun = $reason(fn() => $posting()->post($today, $pv['seen']));
 check('C3 the run up to today = every PAID invoice still in the journal (by payment date); an incomplete one («es fehlt: Kreditor») and a suspected duplicate («gesperrt») block it, named in German; unpaid ones are not in it; post() refuses the whole run (incomplete), nothing in the ledger',
     array_column($pv['seen'], 'id') === [$p1, $p2, $p3, $p4] && !$pv['postable'] && str_contains($reasons[$p3] ?? '', 'es fehlt: Kreditor') && str_contains($reasons[$p4] ?? '', 'gesperrt')
-    && $pv['unpaid'] >= 5 && str_starts_with($refusedRun, 'incomplete') && str_contains($refusedRun, 'nichts wurde verbucht') && $count('journal_entry') === 0 && ($rowOf($p1)['state'] ?? '') === 'open',
+    && $pv['unpaid'] >= 5 && str_starts_with($refusedRun, 'incomplete') && str_contains($refusedRun, 'Nichts wurde verbucht') && $count('journal_entry') === 0 && ($rowOf($p1)['state'] ?? '') === 'open',
     json_encode([$pv['blocked'], $refusedRun], JSON_UNESCAPED_UNICODE));
 
 // The cut-off on the payment date: only P-1 (paid earlier) is in the run up to then
@@ -1694,7 +1694,7 @@ $host = $journalHost();
 $postAgain = $host->postAction();
 check('SM23 the POST of «Journal verbuchen» (fetched): closes the window, reloads the list region, P-6 posted with the flash; the same POST again is refused with the German sentence and re-opens the window for that cut-off',
     $commands($postAns) === ['close-window', 'refresh-region'] && ($rowOf($p6)['state'] ?? '') === 'posted' && str_contains($postFlash, 'Kreditorenjournal verbucht bis ' . $today->format('d.m.Y') . ': 1 Rechnung')
-    && ($envelope($postAgain)['status'] ?? '') === 'error' && $commands($postAgain) === ['open-window'] && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE), 'nichts wurde verbucht'),
+    && ($envelope($postAgain)['status'] ?? '') === 'error' && $commands($postAgain) === ['open-window'] && str_contains(json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE), 'Nichts wurde verbucht'),
     json_encode([$envelope($postAns), $envelope($postAgain)], JSON_UNESCAPED_UNICODE));
 
 // «Verbuchte Journale» — the protocols, and the retention backfill on opening it
@@ -4157,7 +4157,7 @@ $kpCmd = $envelope($kpTake)['commands'] ?? [];
 $kpRefused = [];
 foreach ([999999, $kpD, $kpI, '1 or 1'] as $kpBad) {
     [$kpHost, $kpAnswer] = $kpPick([], $kpPost($kpBad, ['confirm' => '1']));
-    $kpRefused[] = ($envelope($kpAnswer)['status'] ?? '') === 'error' && $commands($kpAnswer) === [] && str_contains($kpHost->messageService->flashes[0][1] ?? '', 'bitte neu suchen');
+    $kpRefused[] = ($envelope($kpAnswer)['status'] ?? '') === 'error' && $commands($kpAnswer) === [] && str_contains($kpHost->messageService->flashes[0][1] ?? '', 'Bitte neu suchen');
 }
 check('KP3 taking a creditor: the text is replaced, then the input written (its `change` asks for the defaults), then the window closes — in the window that opened it; an unknown id, an inactive creditor, an inactive contact and garbage are refused, also with `confirm`, no role given',
     array_column($kpCmd, 'action') === ['replace-html', 'set-value', 'close-modal'] && ($kpCmd[0]['target'] ?? '') === '#ci-creditor-chosen' && str_contains($kpCmd[0]['html'] ?? '', 'Wahlprobe Alpha AG')
