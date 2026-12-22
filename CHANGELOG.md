@@ -296,6 +296,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **module-member (help «Member-Konten»):** the column section «Firma» named the tenant with the fixed word «Verwaltung»; it now
+  takes the configured tenant noun (`TenantNoun`, memberConfig `tenantNoun`) like every other member text.
 - **kernel (upload window):** a long success message (a ZIP of bank statements) ran out of the window and squeezed the file name and the ✓;
   it now stands below the name and wraps (UPLOAD-ROW-001).
 - **module-newsletter — «Löschen …» no longer overruns a send of another window.** The deletion was judged on the newsletter as it was when

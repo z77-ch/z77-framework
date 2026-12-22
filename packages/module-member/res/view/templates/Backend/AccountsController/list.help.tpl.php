@@ -45,7 +45,7 @@
 </section>
 <section data-help-field="f_company">
 <h3>Firma</h3>
-<p>Firma oder Verwaltung, wie die Person sie angegeben hat. Suche: ein Teil davon.</p>
+<p>Firma oder <?= e(\Z77\Module\Member\Services\TenantNoun::fromConfig()->singular()) ?>, wie die Person sie angegeben hat. Suche: ein Teil davon.</p>
 </section>
 <section data-help-field="f_created">
 <h3>Registriert</h3>
