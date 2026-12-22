@@ -45,8 +45,8 @@ $view       = $state->extra('view');
         </div>
         <?php if ($rows === []): ?>
         <p class="be-list__empty"><?= $state->isActive() ? 'Kein App-Benutzer gefunden.' : ($view === 'all'
-            ? 'Noch kein App-Benutzer — «+ App-Benutzer» legt den ersten an.'
-            : 'Kein aktiver App-Benutzer — «+ App-Benutzer» legt einen an.') ?></p>
+            ? 'Noch kein App-Benutzer. «+ App-Benutzer» legt den ersten an.'
+            : 'Kein aktiver App-Benutzer. «+ App-Benutzer» legt einen an.') ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [
             'paging'      => $paging,

@@ -32,19 +32,19 @@ $url        = $actionBase . '/edit?id=' . $id;
 $active     = $appUser->isActive();
 $region     = $definition->region();
 [$icon, $stateClass, $stateText] = match (true) {
-    !$active => ['icon-lock', 'closed', 'App-Benutzer öffnen — deaktiviert'],
-    !$canAct => ['icon-eye', 'closed', 'App-Benutzer ansehen — die Person hat eine höhere Rolle als du'],
-    default  => ['icon-smartphone', 'editable', 'App-Benutzer öffnen — aktiv'],
+    !$active => ['icon-lock', 'closed', 'App-Benutzer öffnen, deaktiviert'],
+    !$canAct => ['icon-eye', 'closed', 'App-Benutzer ansehen, die Person hat eine höhere Rolle als du'],
+    default  => ['icon-smartphone', 'editable', 'App-Benutzer öffnen, aktiv'],
 };
 ?>
                 <div class="be-list__item" data-entity="apiAppUser:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <a class="be-list__cell be-list__state be-list__state--<?= $stateClass ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($stateText) ?>" title="<?= e($stateText) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $icon ?>"/></svg></a>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($personName) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: <?= e($personName) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_person')) ?>" data-field="person"><?= e($personName) ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($appUser->getEmail()) ?></label>
                         <?php if ($definition->shows('functions')): ?>
-                        <span class="be-list__cell" data-priority="2" data-field="functions"><?php if ($functions === []): ?><span class="be-list__cell--muted">—</span><?php endif; ?><?php foreach ($functions as $function): ?><span class="badge <?= $active && $function['live'] ? 'badge--info' : 'badge--muted' ?>"<?= $function['live'] ? '' : ' title="gilt nicht — die Rolle der Person reicht nicht"' ?>><?= e($function['label']) ?></span> <?php endforeach; ?></span>
+                        <span class="be-list__cell" data-priority="2" data-field="functions"><?php if ($functions === []): ?><span class="be-list__cell--muted">–</span><?php endif; ?><?php foreach ($functions as $function): ?><span class="badge <?= $active && $function['live'] ? 'badge--info' : 'badge--muted' ?>"<?= $function['live'] ? '' : ' title="gilt nicht, die Rolle der Person reicht nicht"' ?>><?= e($function['label']) ?></span> <?php endforeach; ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('devices')): ?>
                         <span class="be-list__cell be-list__cell--num be-list__cell--mono" data-priority="3" data-field="devices"><?= (int) $deviceCount ?></span>

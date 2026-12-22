@@ -23,8 +23,8 @@
 <p>Angefordert am <?= e($when) ?> von: <?= e($device) ?>. Der Code gilt <?= (int) $minutes ?> Minuten und nur einmal.</p>
 
 <p>
-    <strong>Gib diesen Code niemandem weiter.</strong> z77 ruft nie an und fragt nie nach diesem Code
-    — auch nicht der Administrator. Wer ihn hat, kann mit deinem App-Zugang Daten erfassen.
+    <strong>Gib diesen Code niemandem weiter.</strong> z77 ruft nie an und fragt nie nach diesem Code,
+    auch nicht der Administrator. Wer ihn hat, kann mit deinem App-Zugang Daten erfassen.
 </p>
 
 <p>Hast du keinen Code angefordert, musst du nichts tun: ohne den Code meldet sich niemand an.</p>

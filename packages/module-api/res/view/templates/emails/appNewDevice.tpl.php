@@ -16,5 +16,5 @@
 
 <p>
     <strong>Warst du es nicht?</strong> Dann hat jemand deinen Code erhalten. Melde dich sofort beim
-    Administrator dieser Website — er sperrt das Gerät. Gib Codes aus der z77 App nie weiter.
+    Administrator dieser Website, er sperrt das Gerät. Gib Codes aus der z77 App nie weiter.
 </p>

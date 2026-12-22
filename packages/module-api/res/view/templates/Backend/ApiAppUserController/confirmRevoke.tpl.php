@@ -40,7 +40,7 @@ $winAttr    = $window
         <input type="hidden" name="entity_csrf" value="<?= e($entityCsrf) ?>">
         <h2 class="be-list__section-title"><?= e($name) ?> von <?= e($personName) ?> sperren?</h2>
         <p>Das Gerät kann ab sofort nichts mehr senden; was es noch in der Warteschlange hat, wird abgewiesen. Was es bisher übermittelt hat, bleibt erhalten.</p>
-        <p class="be-form__hint">Sperren ist endgültig. Soll das Handy wieder arbeiten, meldet es sich neu an — mit einem Code an die App-E-Mail.</p>
+        <p class="be-form__hint">Sperren ist endgültig. Soll das Handy wieder arbeiten, meldet es sich neu an, mit einem Code an die App-E-Mail.</p>
         <?= $this->partial('partials/modalActions', [
             'submit'     => 'Sperren',
             'kind'       => 'danger',

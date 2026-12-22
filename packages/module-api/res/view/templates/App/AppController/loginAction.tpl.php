@@ -14,7 +14,7 @@
     <h1 class="za-h1">Anmelden</h1>
 
     <form class="za-stack" method="get" action="/app/login" data-app-login-email novalidate>
-        <p>Deine App-E-Mail eingeben. Du bekommst einen Code per E-Mail — kein Passwort.</p>
+        <p>Deine App-E-Mail eingeben. Du bekommst einen Code per E-Mail, kein Passwort.</p>
         <label class="za-field">
             <span class="za-label">App-E-Mail</span>
             <input class="za-input" type="email" name="email" required maxlength="254"

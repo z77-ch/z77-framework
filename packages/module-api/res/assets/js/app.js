@@ -362,8 +362,8 @@ _Z77.app.shell = (function () {
             if (r.status === 0) {
                 return store.get('me').then(function (me) {
                     notice(me
-                        ? 'Kein Netz — die App zeigt den letzten bekannten Stand.'
-                        : 'Kein Netz — die App war auf diesem Gerät noch nie verbunden.');
+                        ? 'Kein Netz. Die App zeigt den letzten bekannten Stand.'
+                        : 'Kein Netz. Die App war auf diesem Gerät noch nie verbunden.');
                     return me || null;
                 });
             }
@@ -481,7 +481,7 @@ _Z77.app.shell = (function () {
                 var one = waiting.length === 1;
                 var what = waiting.length + ' ' + (one ? noun[0] : noun[1]);
                 text(q('[data-app-banner-text]'), queue.isOffline() || !navigator.onLine
-                    ? 'Kein Netz — ' + what + (one ? ' wartet' : ' warten') + ' auf Netz'
+                    ? 'Kein Netz: ' + what + (one ? ' wartet' : ' warten') + ' auf Netz'
                     : what + (one ? ' wird' : ' werden') + ' gesendet …');
             }
             while (list.firstChild) list.removeChild(list.firstChild);
@@ -525,7 +525,7 @@ _Z77.app.shell = (function () {
 
         var status = el('span', 'za-card-status');
         status.appendChild(svgIcon(refused || foreign ? 'za-i-alert' : 'za-i-clock', 'za-icon-sm'));
-        status.appendChild(el('span', '', foreign ? 'Von einem anderen Zugang erfasst — verwerfen'
+        status.appendChild(el('span', '', foreign ? 'Von einem anderen Zugang erfasst, verwerfen'
             : refused ? refusal(entry.error) : 'wird gesendet, sobald Netz da ist'));
         box.appendChild(status);
 
@@ -545,7 +545,7 @@ _Z77.app.shell = (function () {
         drop.addEventListener('click', function () {
             var question = refused || foreign
                 ? 'Diesen Eintrag verwerfen? Er wird nicht gesendet.'
-                : 'Diesen wartenden Eintrag verwerfen? Er wird nicht mehr gesendet — was schon unterwegs ist, kann trotzdem ankommen.';
+                : 'Diesen wartenden Eintrag verwerfen? Er wird nicht mehr gesendet. Was schon unterwegs ist, kann trotzdem ankommen.';
             if (window.confirm(question)) queue.remove(entry.key);
         });
         actions.appendChild(drop);
@@ -597,7 +597,7 @@ _Z77.app.shell = (function () {
                         return;
                     }
                     button.disabled = false;
-                    notice(r.status === 0 ? 'Kein Netz — Abmelden geht nur online.' : 'Abmelden hat nicht geklappt (' + r.status + ').');
+                    notice(r.status === 0 ? 'Kein Netz. Abmelden geht nur online.' : 'Abmelden hat nicht geklappt (' + r.status + ').');
                 });
             });
         });
@@ -691,7 +691,7 @@ _Z77.app.shell = (function () {
                 switch (r.status) {
                     case 0: show(codeError, 'Kein Netz. Bitte nochmals versuchen, sobald das Handy online ist.'); break;
                     case 429: show(codeError, 'Zu viele Versuche aus diesem Netz. Bitte in einer Stunde nochmals.'); break;
-                    default: show(codeError, 'Code falsch oder abgelaufen — neuen Code anfordern.');
+                    default: show(codeError, 'Code falsch oder abgelaufen. Neuen Code anfordern.');
                 }
             });
         });

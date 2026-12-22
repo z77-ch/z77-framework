@@ -94,7 +94,7 @@ final class ApiAppUserListing
     {
         $stamp = self::stamp($iso);
         if ($stamp === 0) {
-            return '—';
+            return '–';
         }
         $now = $now ?? time();
 
@@ -110,7 +110,7 @@ final class ApiAppUserListing
     {
         $stamp = self::stamp($iso);
 
-        return $stamp === 0 ? '—' : date('d.m.Y', $stamp);
+        return $stamp === 0 ? '–' : date('d.m.Y', $stamp);
     }
 
     /** dd.mm.yyyy HH:MM, or «—». */
@@ -118,7 +118,7 @@ final class ApiAppUserListing
     {
         $stamp = self::stamp($iso);
 
-        return $stamp === 0 ? '—' : date('d.m.Y H:i', $stamp);
+        return $stamp === 0 ? '–' : date('d.m.Y H:i', $stamp);
     }
 
     private static function needle(mixed $parsed): string

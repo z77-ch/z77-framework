@@ -288,7 +288,7 @@ final class ApiAppLogin
         return (new EmailMessage())
             ->to($appUser->getEmail())
             ->language(ApiAppUsers::LANGUAGE)
-            ->subject('Neues Gerät angemeldet — z77 App')
+            ->subject('Neues Gerät angemeldet: z77 App')
             ->template('emails/appNewDevice', self::NS, [
                 'greetingName' => $name,
                 'device'       => $device,
