@@ -1,6 +1,6 @@
 # testing
 
-2026-12-20
+2026-12-22
 
 ## entry
 
@@ -92,6 +92,11 @@ What the runner relies on — every NEW harness follows it; existing deviations 
 
 ## known issues
 
+- **TEST-FLAKY-2026-12-22** — seen once each in the full run of 2026-12-22 (138 harnesses, 4 at a time), green when re-run alone right after.
+  Don't assume a red is caused by the change under test: `financial-vat-return-year` S17 (two «Jahresübersicht abgelegt» events and the
+  «MWST gebucht» events of one second came in another order: a tie on the timestamp, «newest first» needs a second sort key) and `kibot`
+  KIBOT-GLOBAL-001 (the 4th question of the day over the cap of 3 was not refused: the daily counter, likely shared with a harness running
+  beside it or crossing a time boundary). Open, low: give S17 a tie-breaker; give the kibot cap test its own counter scope.
 - TEST-RUN-001: don't assume `--changed` is small — it is package-level; one file in `packages/kernel/shared` picked 74 of 101 harnesses (2026-11-17), the long finance DB harnesses among them. Use `--changed --list` first; while building prefer the one harness of the code being changed.
 - TEST-RUN-002: don't trust section seconds below the poll interval (0.2 s) — a line is timed when the runner reads it. A harness that buffers its output (none today: PHP CLI and node `console.log` to a file write through) would show its time in the last section.
 - TEST-RUN-003: don't read the tree guard's «running then» as proof — with several harnesses running, every one active at the file's mtime is named, and a writer outside the runner (another agent in the same tree) is reported too.
