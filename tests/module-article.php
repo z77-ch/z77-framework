@@ -1170,9 +1170,9 @@ check('M6 the refused window shows what was typed, each error in its place and �
     && str_contains($mPreset, 'data-window="stock-document-correction" data-window-entity="stock-correction:41"') && str_contains($mPreset, 'name="rows[0][article]" value="WG-1"') && str_contains($mPreset, 'data-fill-key="name">Weinglas</output>')
     && !str_contains($mPage, 'data-window=') && str_contains($mPage, 'href="/backend/order/stock-movement/list"'));
 $mAct = $tplRenderer->partial('Backend/StockDocumentController/act', ['definition' => $sMDef]);
-check('M7 the action cell of both stock lists: «+ Wareneingang», the menu with the five kinds in the board\'s order (no «Übernahmedifferenz», no «Inventur»), each a window back into the list\'s region',
+check('M7 the action cell of both stock lists: the picker «+ Lagerbewegung ▾» (ACTION-PICKER-001: a click only opens the menu), the menu with the five kinds in the board\'s order (no «Übernahmedifferenz», no «Inventur»), each a window back into the list\'s region',
     preg_match_all('/class="be-shell-add__item"[^>]*data-window-open="[^"]*add\?kind=([a-z]+)"/', $mAct, $mKinds) === 5 && $mKinds[1] === ['receipt', 'correction', 'shrinkage', 'breakage', 'opening']
-    && substr_count($mAct, 'data-origin="region:stock-movement-list"') === 6 && str_contains($mAct, 'be-btn__label">Wareneingang</span>') && str_contains($mAct, '</svg> Anfangsbestand</a>') && !str_contains($mAct, 'Inventur') && !str_contains($mAct, 'differenz'));
+    && substr_count($mAct, 'data-origin="region:stock-movement-list"') === 5 && str_contains($mAct, 'be-btn__label">Lagerbewegung</span>') && str_contains($mAct, 'class="be-shell-add" data-panel-root') && !str_contains($mAct, 'be-shell-add--split') && str_contains($mAct, 'data-panel-trigger') && str_contains($mAct, '</svg> Anfangsbestand</a>') && !str_contains($mAct, 'Inventur') && !str_contains($mAct, 'differenz'));
 $mDocument = new \Z77\Module\Article\Stock\Entities\StockDocument('receipt', 'LS 8812', 'peter', new \DateTimeImmutable('2026-12-19 10:15'));
 (new \ReflectionProperty(\Z77\Module\Article\Stock\Entities\StockDocument::class, 'id'))->setValue($mDocument, 57);
 $mCounter  = new \Z77\Module\Article\Stock\Entities\StockDocument('correction', 'Storno Lagerbeleg 57: retour', 'peter', new \DateTimeImmutable('2026-12-19 11:00'), $mDocument);

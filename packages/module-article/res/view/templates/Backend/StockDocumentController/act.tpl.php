@@ -1,8 +1,8 @@
 <?php
 /**
- * Action cell (hc1) of Lager › Bestand AND Lager › Bewegungen — the most frequent action as a SPLIT
- * picker (backend-screen.md §2, boards «Lager · 1» and «Lager · 2»): «+ Wareneingang | ▾», the menu
- * with the five kinds of a manual movement. Each opens the window «Lagerbewegung»
+ * Action cell (hc1) of Lager › Bestand AND Lager › Bewegungen — a PICKER «+ Lagerbewegung ▾»
+ * (backend-screen.md §2, ACTION-PICKER-001, owner 2026-12-22): a click opens the menu with the five
+ * kinds of a manual movement, «Wareneingang» first. Each opens the window «Lagerbewegung»
  * ({@see \Z77\Module\Article\Ui\StockDocumentControllerTrait}) over the list; the origin names the
  * list region, so a booking reloads it. Without the script the links open it as a page. Added by
  * the two `listAction()`s for the page only.
@@ -17,15 +17,11 @@ $origin = 'region:' . $definition->region();
 $href   = static fn(string $kind): string => StockLayout::DOCUMENT_BASE . '/add?kind=' . $kind;
 $plus   = '<svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-plus"/></svg>';
 ?>
-<div class="be-shell-add be-shell-add--split" data-panel-root>
-    <div class="be-shell-add__main">
-        <a class="be-btn be-btn--primary" href="<?= e($href(StockKind::RECEIPT)) ?>" data-window-open="<?= e($href(StockKind::RECEIPT)) ?>" data-origin="<?= e($origin) ?>">
-            <?= raw($plus) ?>
-            <span class="be-btn__label"><?= e(StockKind::label(StockKind::RECEIPT)) ?></span>
-        </a>
-    </div>
-    <button type="button" class="be-btn be-btn--primary be-shell-add__toggle" data-panel-trigger
+<div class="be-shell-add" data-panel-root>
+    <button type="button" class="be-btn be-btn--primary" data-panel-trigger
             aria-haspopup="true" aria-expanded="false" aria-label="Lagerbewegung wählen" title="Lagerbewegung wählen">
+        <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-plus"/></svg>
+        <span class="be-btn__label">Lagerbewegung</span>
         <span class="be-caret be-shell-add__chevron" aria-hidden="true"></span>
     </button>
     <div class="be-shell-add__panel" hidden data-panel role="menu" aria-label="Lagerbewegung">

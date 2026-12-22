@@ -31,7 +31,7 @@ use Z77\Core\DI,
  *     the reversal reason («Rückbuchung: …») where a movement has one, else the step, muted.
  *     The toolbar (hc2): the filters «Art» and «Warengruppe», then the help.
  *
- * The action cell (hc1) is «+ Wareneingang | ▾», the same as on Bestand (board answer 4, stage 3). A
+ * The action cell (hc1) is the picker «+ Lagerbewegung ▾», the same as on Bestand (board answer 4, stage 3). A
  * manual movement's document is the stock's own: «Lagerbeleg 57», its lock opens it
  * ({@see StockDocumentControllerTrait}). Reads only; no JavaScript of its own. The using class MUST provide (via its host base): `html()`, `em()`,
  * `$layoutManager`, `$help`.

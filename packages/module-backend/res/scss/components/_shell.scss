@@ -429,7 +429,8 @@ body.backend {
 // the entry has no frequent action (the dark cell then just caps the island).
 // Its weight is its meaning: `.be-btn--primary` = create («+ Neu»), `.be-btn--confirm` =
 // something is written («Buchen», «Speichern»), a `.be-shell-add` picker = several kinds
-// («+ Eintrag ▾»), a split picker = several kinds with a default («↓ Sichern | ▾»).
+// («+ Eintrag ▾»). A click on a picker only opens its menu, never runs a kind (ACTION-PICKER-001,
+// owner 2026-12-22 — the split picker «↓ Daten sichern | ▾» was retired: nobody knew what it started).
 //
 // «Insel-Akzent» (owner 2026-10-08, variant A): the fill is the ISLAND's own `--be-accent` — the
 // light accent each palette defines in the island block above — with the island's dark
@@ -466,13 +467,12 @@ body.backend {
 }
 .be-shell-band__slot--1 .be-btn--confirm:hover { background: color-mix(in srgb, var(--be-confirm-island) 86%, #fff); }
 .be-shell-band__slot--1 .be-btn:focus-visible { outline: 2px solid var(--be-text); outline-offset: 2px; }
-// A picker's chevron stands at the right end, like the rail-top selection's (a split picker's
-// chevron part centres its own, below).
-.be-shell-band__slot--1 .be-shell-add > .be-btn:not(.be-shell-add__toggle) > .be-shell-add__chevron { margin-left: auto; }
+// A picker's chevron stands at the right end, like the rail-top selection's.
+.be-shell-band__slot--1 .be-shell-add > .be-btn > .be-shell-add__chevron { margin-left: auto; }
 // The caret's room to the right border = the leading glyph's ink to the left one (the padding plus
 // the glyph's own .125rem air, SELECT-CARET-001). Not on a phone: there the cell is a centred square.
 @media (min-width: 768px) {
-    .be-shell-band__slot--1 .be-shell-add > .be-btn:not(.be-shell-add__toggle) { padding-right: calc(var(--be-rail-text) - .5rem); }
+    .be-shell-band__slot--1 .be-shell-add > .be-btn { padding-right: calc(var(--be-rail-text) - .5rem); }
 }
 
 // Add-PICKER: a primary «＋ add» button that opens a small panel to choose the entry TYPE —
@@ -505,26 +505,6 @@ body.backend {
 
     &[hidden] { display: none; }   // attribute wins over the class `display:flex`
 }
-// SPLIT picker — several kinds, ONE of them the default (backup: «Daten»). The main part runs
-// the default directly, the narrow chevron part is the panel trigger; the panel lists every
-// kind, the default first. Both parts carry the same fill and read as one button: 2px gap,
-// radius only on the outer corners. The main part is usually a <form> (POST) — the form is the
-// flex item, its button fills it.
-.be-shell-add--split { display: flex; gap: 2px; }
-.be-shell-add__main { display: flex; flex: 1 1 auto; min-width: 0; margin: 0; }
-.be-shell-add--split .be-shell-add__main .be-btn {
-    border-top-right-radius:    0;
-    border-bottom-right-radius: 0;
-}
-.be-shell-add--split > .be-shell-add__toggle {
-    flex:                      none;
-    width:                     2rem;
-    padding:                   0;
-    justify-content:           center;
-    border-top-left-radius:    0;
-    border-bottom-left-radius: 0;
-}
-
 // The SHELL CARD — the floating menu card of every picker that opens out of the dark rail: the
 // action cell's picker and the rail-top selection (owner 2026-10-08, after the live look: the
 // pure white card did not belong to the palette). A light TINT of the page accent: the card is
@@ -999,8 +979,7 @@ details.be-shell-add--select > summary {
 // flex row and `order` moves the SAME element — never a second copy. The square sits in the
 // toolbar, OUTSIDE the island, so it takes the PAGE colours: create = `--be-accent-page` with
 // `--be-on-accent-page`, confirm = `--be-confirm` (the island's light variants are made for the
-// dark rail). A split picker shows its chevron part alone — one square that opens the menu,
-// the default listed first.
+// dark rail). A picker shows its caret alone — one square that opens the menu.
 // Glyphs: «+» (create, `icon-plus`), «✓» (confirm, `icon-check`), the caret of a picker
 // (`.be-caret.be-shell-add__chevron`); the template supplies the icon, this block only shows it alone.
 @media (max-width: 767px) {
@@ -1057,9 +1036,6 @@ details.be-shell-add--select > summary {
         color:      var(--be-on-confirm);
     }
     .be-shell-band__slot--1 .be-btn:focus-visible { outline-color: var(--be-on-accent-page); outline-offset: -4px; }
-    // Split picker: the main part leaves, the chevron part fills the square.
-    .be-shell-band__slot--1 .be-shell-add--split > .be-shell-add__main { display: none; }
-    .be-shell-band__slot--1 .be-shell-add--split > .be-shell-add__toggle { flex: 1 1 auto; width: 100%; }
     .be-shell-band__slot--1 .be-btn .be-icon { width: 20px; height: 20px; }
     // The label leaves the picture but NOT the accessibility tree — the button keeps its name
     // («Inhalt», «Buchen») for screen readers and as its tooltip-less text. Visually hidden,
@@ -1075,7 +1051,7 @@ details.be-shell-add--select > summary {
     // A picker shows its chevron alone — the leading kind icon («↓ Sichern») would make it
     // look like a plain action.
     .be-shell-band__slot--1 .be-shell-add > .be-btn .be-icon:not(.be-shell-add__chevron) { display: none; }
-    .be-shell-band__slot--1 .be-shell-add > .be-btn:not(.be-shell-add__toggle) > .be-shell-add__chevron { margin-left: 0; }
+    .be-shell-band__slot--1 .be-shell-add > .be-btn > .be-shell-add__chevron { margin-left: 0; }
     // Its panel hangs off a square at the right edge — it anchors right with its own width,
     // never wider than the screen less a gutter, so it opens fully visible.
     .be-shell-band__slot--1 .be-shell-add__panel {

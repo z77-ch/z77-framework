@@ -97,7 +97,7 @@ $icons      = [
             'sending'   => 'Kein Newsletter ist geplant oder wird versendet.',
             'sent'      => 'Noch kein Newsletter versendet.',
             'templates' => 'Noch keine Vorlage. Im ⋮ eines Newsletters «Als Vorlage speichern».',
-            default     => 'Kein Entwurf. Mit «+ Wie letzter Newsletter» beginnen.',
+            default     => 'Kein Entwurf. Mit «+ Newsletter» beginnen.',
         } ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [

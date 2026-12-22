@@ -15,7 +15,7 @@
 </ul>
 
 <h4>Backup erstellen</h4>
-<p><strong>Daten sichern</strong> oben links startet sofort ein Daten-Backup; der Pfeil ▾ daneben bietet <strong>Daten</strong>, <strong>Datenbank</strong> und <strong>Gesamtprojekt</strong>. Ein Gesamtprojekt kann eine Weile dauern. Die Spalte <strong>Auslöser</strong> zeigt, ob ein Archiv von Hand («Manuell») oder vom Zeitplan («Cron») stammt.</p>
+<p><strong>Sicherung</strong> oben links öffnet die Auswahl <strong>Daten</strong>, <strong>Datenbank</strong> und <strong>Gesamtprojekt</strong>; erst der Klick auf eine Art startet das Backup. Ein Gesamtprojekt kann eine Weile dauern. Die Spalte <strong>Auslöser</strong> zeigt, ob ein Archiv von Hand («Manuell») oder vom Zeitplan («Cron») stammt.</p>
 <p>Automatisch sichern: unter Service › Jobs bei <strong>Backup: Daten</strong>, <strong>Backup: Datenbank</strong> oder <strong>Backup: Gesamtprojekt</strong> einen Zeitplan setzen. Nach jedem Backup räumt die Installation ältere Archive nach ihrer Aufbewahrungsregel weg. Die Übersicht meldet, wenn das letzte Backup zu alt ist.</p>
 
 <h4>Herunterladen und löschen</h4>

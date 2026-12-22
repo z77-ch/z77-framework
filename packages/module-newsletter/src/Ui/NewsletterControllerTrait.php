@@ -48,8 +48,8 @@ use Z77\Core\DI,
  * and after its send, on ONE list and in ONE window:
  *
  *   - `list` — a STANDARD LIST ({@see NewsletterListing::definition()}): the tabs Entwürfe ·
- *     Geplant / Versand · Gesendet · Vorlagen in the toolbar; the action cell is the split button
- *     «+ Wie letzter Newsletter | ▾» (Leer, Aus Vorlage …, Aus Newsletter …); the status in words;
+ *     Geplant / Versand · Gesendet · Vorlagen in the toolbar; the action cell is the picker
+ *     «+ Newsletter ▾» (Wie letzter Newsletter, Leer, Aus Vorlage …, Aus Newsletter …); the status in words;
  *   - `actions?id=` — the row's ⋮ (MENU-001): Öffnen, Kopieren, Als Vorlage speichern, Löschen …
  *     by state; a newsletter being sent has none;
  *   - `add` / `choose` / `template` — a new newsletter (empty, «wie letzter», a copy, from a template
@@ -216,7 +216,7 @@ trait NewsletterControllerTrait
             'now'          => $this->newsletterNow(),
             'actionBase'   => $this->newsletterBase(),
         ]);
-        // The fragment owns its header slots: «+ Wie letzter Newsletter | ▾» is the entry's most
+        // The fragment owns its header slots: «+ Newsletter ▾» is the entry's most
         // frequent action → the action cell (hc1); the tabs → the toolbar (hc2). A FETCH of the
         // region (sort, page, search) wants the list alone.
         if (!ListDefinition::isFetch($request)) {
@@ -251,7 +251,7 @@ trait NewsletterControllerTrait
      * window's recipe, `OrderControllerTrait::addAction()`). GET opens the newsletter window on a
      * TRANSIENT draft (`NewsletterDrafts::buildBlank()` / `buildCopy()` — nothing written; × on an
      * untouched window leaves nothing behind):
-     *   - `from=last` (the action cell's «+ Wie letzter Newsletter», the default) — resolved HERE to
+     *   - `from=last` (the action cell's «Wie letzter Newsletter», first in its menu) — resolved HERE to
      *     `from=copy&copy=<lastId>&fresh=1`, the window and its POST keep that id; none → empty;
      *   - `from=empty` («Leer»);
      *   - `from=copy&copy=<id>` («Kopieren» — «… (Kopie)»), with `fresh=1` a new title (the

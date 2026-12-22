@@ -34,8 +34,7 @@ use Z77\Core\DI,
  *     since when, from where; the ⋮ only on «unzustellbar» (Von der Sperrliste nehmen …);
  *   - toolbar: the tabs «Marketing-Datensätze» · «Sperrliste», the filter «Werbung ▾» of the first, then
  *     the help («KI-Assistent») — HELP-003;
- *   - action cell: the split picker «+ Datensatz | ▾» — the main part opens the record window,
- *     the menu «Marketing-Datensatz» and «Adressen einfügen / CSV importieren …»;
+ *   - action cell: the picker «+ Datensatz ▾» — its menu «Datensatz» (the record window) and «Adressen einfügen / CSV importieren …»;
  *   - `add` / `edit` — the record WINDOW (ADR-047, action row first — ADR-049);
  *   - `consent` — «Einwilligung erfassen …», the yes of a record never asked: origin and time;
  *   - `import` — the import WINDOW: tabs «Einfügen» · «CSV-Datei», the origin, «Prüfen» → the preview,

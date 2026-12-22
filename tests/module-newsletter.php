@@ -3925,13 +3925,13 @@ $host->listAction();
 $listHtml = $render('listAction', $host->context);
 $actHtml  = $render('act', $host->context);
 $barHtml  = $render('toolbar', $host->context);
-check('Y6 the list (page, tab «Entwürfe»): drafts only, newest first; the split button in the action cell, the four tabs in the toolbar, the help there; rendered — a fetch region, the state icon opens the window, ⋮, the status in words, who changed it',
+check('Y6 the list (page, tab «Entwürfe»): drafts only, newest first; the picker «+ Newsletter ▾» in the action cell (ACTION-PICKER-001), the four tabs in the toolbar, the help there; rendered — a fetch region, the state icon opens the window, ⋮, the status in words, who changed it',
     in_array((int) $listNl->getId(), array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']), true)
     && !in_array($tplId, array_map(static fn(Newsletter $n): int => (int) $n->getId(), $host->context['newsletters']), true)
     && ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/NewsletterController/act'] && ($host->layoutManager->sections['hc2'] ?? []) === ['Backend/NewsletterController/toolbar'] && $host->help->has()
     && str_contains($listHtml, 'data-fetch-region="newsletter-find-list"') && str_contains($listHtml, 'data-window-open="/backend/newsletter/newsletter/edit?id=' . $listNl->getId() . '"')
     && str_contains($listHtml, 'data-menu-open="/backend/newsletter/newsletter/actions?id=' . $listNl->getId() . '"') && str_contains($listHtml, '>Entwurf<') && str_contains($listHtml, 'max.muster · ')
-    && str_contains($actHtml, 'be-shell-add--split') && str_contains($actHtml, 'Wie letzter Newsletter') && str_contains($actHtml, 'choose?kind=template') && str_contains($actHtml, 'choose?kind=newsletter')
+    && str_contains($actHtml, 'class="be-shell-add" data-panel-root') && !str_contains($actHtml, 'be-shell-add--split') && str_contains($actHtml, 'data-panel-trigger') && str_contains($actHtml, '<span class="be-btn__label">Newsletter</span>') && str_contains($actHtml, '>Wie letzter Newsletter</a>') && !str_contains($actHtml, 'Standard') && str_contains($actHtml, 'choose?kind=template') && str_contains($actHtml, 'choose?kind=newsletter')
     // «Weg 1»: the action cell OPENS the unsaved window (no POST that writes), the origin is the list region
     && str_contains($actHtml, 'href="/backend/newsletter/newsletter/add?from=last" data-window-open="/backend/newsletter/newsletter/add?from=last" data-origin="region:newsletter-find-list"')
     && str_contains($actHtml, 'data-window-open="/backend/newsletter/newsletter/add?from=empty"') && !str_contains($actHtml, 'data-fetch-post') && !str_contains($actHtml, '/create')

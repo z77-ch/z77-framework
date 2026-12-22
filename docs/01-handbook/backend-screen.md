@@ -99,8 +99,7 @@ often?* That is the action cell. The target table of the existing areas is in
 | creates something | «+ Neu» — `be-btn be-btn--primary` with the plus icon: «+ Kontakt», «+ Rechnung» |
 | saves a form | «Speichern» — `be-btn be-btn--primary` (accent), submitting through `form="…"` (ADR-033 addendum 2026-10-16) |
 | books / finalises (a capture that writes into the books) | `be-btn be-btn--confirm` (green, check icon), submitting through `form="…"`: «Buchen», «Verbuchen» |
-| has several kinds, one of them the everyday one | split picker `.be-shell-add--split` — the main part runs the default and its label NAMES it («↓ Daten sichern \| ▾», «+ Texteintrag \| ▾»), the menu lists the default first |
-| has several equal kinds | picker `.be-shell-add` «+ Eintrag ▾» |
+| has several kinds | picker `.be-shell-add` «+ Newsletter ▾», «↓ Sicherung ▾» — the label names WHAT is made, a click only opens the menu, the everyday kind stands first in it. There is no split button: a part that starts a kind by itself left the user guessing which one (owner 2026-12-22, ACTION-PICKER-001) |
 | does not exist (a report, a log, a settings list) | leave the cell EMPTY |
 
 - Never two buttons in the cell; never own padding, radius or colours — the shell renders the

@@ -407,8 +407,8 @@ check('T5e «Einwilligung erfassen»: names the address, asks only origin and ti
     $fieldsOf($cons) === ['consent_source', 'consent_at'] && str_contains($cons, 'a@example.ch') && str_contains($cons, '>Erfassen</button>') && str_contains($cons, 'name="entity_csrf" value="tok"')
     && str_contains($cons, 'data-window="newsletter-subscriber-consent"') && str_contains($cons, 'Bitte angeben, woher.') && str_contains($cons, 'name="_origin" value="window:3"'));
 $act = $page('act', ['listRegion' => 'region-x']);
-check('T6 action cell: split picker — «+ Datensatz» opens the window, ▾ holds «Adressen einfügen / CSV importieren …»',
-    str_contains($act, 'be-shell-add--split') && str_contains($act, 'data-window-open="' . SubscribersLayout::BASE . '/add"')
+check('T6 action cell: the picker «+ Datensatz ▾» (ACTION-PICKER-001) — its menu holds «Datensatz» (the window) and «Adressen einfügen / CSV importieren …»',
+    str_contains($act, 'class="be-shell-add" data-panel-root') && !str_contains($act, 'be-shell-add--split') && str_contains($act, 'data-panel-trigger') && str_contains($act, 'data-window-open="' . SubscribersLayout::BASE . '/add"')
     && str_contains($act, '<span class="be-btn__label">Datensatz</span>') && str_contains($act, 'Adressen einfügen / CSV importieren …') && str_contains($act, SubscribersLayout::BASE . '/import'), $act);
 $bar    = $page('toolbar', ['subscriberTab' => 'blocked', 'state' => $pDef->read([])]);
 $barAll = $page('toolbar', ['subscriberTab' => 'list', 'state' => $sDef->read(['answer' => 'never_asked', 'f_email' => 'x'])]);

@@ -170,6 +170,12 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-backend, module-newsletter, module-article — the action cell's split button is gone; a click on a picker only opens its menu.**
+  The five split buttons became one picker each: «+ Newsletter ▾», «↓ Sicherung ▾», «+ Lagerbewegung ▾», «+ Eintrag ▾» (Übersetzungen),
+  «+ Datensatz ▾» (Marketing-Datensätze); the everyday kind stands first in the menu. Nothing starts by a click on the button itself
+  any more (a backup ran at once, a new newsletter opened). `.be-shell-add--split`, `.be-shell-add__main` and `.be-shell-add__toggle`
+  are removed — a project template that used them must become a plain `.be-shell-add` picker (ADR-033 addendum 2026-12-22,
+  ACTION-PICKER-001).
 - **module-order, module-debtor: the positions show «Rabatt %» in full, and the type of a row as plain text.** The column «Rabatt %» is
   wider (it read «Rabatt…»); the type of an order row («Leistung», «Text») stands as text, not in a badge (it read «Leistu…»).
 - **module-backend — one caret for every select-like control (SELECT-CARET-001, owner 2026-12-22).** Selects, the tree picker and

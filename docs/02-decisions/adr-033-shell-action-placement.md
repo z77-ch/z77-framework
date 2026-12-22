@@ -292,3 +292,19 @@ holds on every screen width for the backend. The member shell keeps its crumb ga
 that styled `.be-shell-crumb__slot--1`, `.be-shell-tabs__slot--1` or `.be-shell-crumb__home`, or
 checks `.be-shell__resizer` on `grid-row: 5`, must follow. Rule: `css-backend.md`
 SHELL-RAIL-TOP-001; regions: `backend-screen.md` §1.
+
+## Addendum 2026-12-22 — no split picker: a click on a picker only opens its menu
+
+The revision of 2026-10-08 allowed a split picker for «several kinds with a default» («↓ Daten
+sichern | ▾»: the main part runs the default, the chevron opens the menu). Five screens used it
+(Service › Backup, Webseiten › Übersetzungen, Lager, Newsletter › Newsletter, Marketing-Datensätze).
+In use it failed twice: the user could not tell which kind the main part starts («man weiss gar
+nicht, welches Backup gestartet wird»), and naming the default made the label long — «+ Wie
+letzter Newsletter» was cut off in the cell.
+
+**Decision (owner 2026-12-22).** Several kinds = ONE picker `.be-shell-add`: its label names what is
+made («+ Newsletter ▾», «↓ Sicherung ▾», «+ Lagerbewegung ▾», «+ Eintrag ▾», «+ Datensatz ▾»), a
+click opens the menu, the everyday kind stands first in it. The split picker is retired;
+`.be-shell-add--split`, `__main` and `__toggle` are gone from `_shell.scss`. Costs one click for
+the everyday kind — accepted: nothing starts or opens that the user did not choose. Rule:
+`backend-screen.md` §2, `css-backend.md` ACTION-PICKER-001.

@@ -42,7 +42,7 @@ use Z77\Core\DI,
  *   - `at-date` — «Bestand per Stichtag …» (stage 6, board «Lager · 1» B7), a tool in the toolbar:
  *     the window asks for the day and the product group, «PDF» / «CSV» answer the file.
  *
- * The action cell (hc1) is «+ Wareneingang | ▾» (stage 3).
+ * The action cell (hc1) is the picker «+ Lagerbewegung ▾» (ACTION-PICKER-001, 2026-12-22).
  *
  * The two lists book nothing; what books is `go-live` and the window «Lagerbewegung». No JavaScript of its
  * own (Rule 7). The using class MUST provide (via its host base): `html()`, `fetch()`, `fetchError()`,
