@@ -1333,6 +1333,9 @@ packages/module-backend/res/view/templates/
 
 ## pending
 
+- **HELP-INHERIT-001 — a confirm page shows the help of the screen it comes from** (owner 2026-12-22, backend-screen.md §5):
+  not built. First users: the mail confirmations of module-debtor (invoices «Per E-Mail senden …», dunning), whose explanation moved
+  into the list help in the debtor sweep of 2026-12-22. Build it once (shared, opt-in), not per page.
 - **Hint text into the help — the per-package sweep** (ui-patterns «Later», D4/D7; module-contact and
   the shared `_addressFields` done in U4, 2026-12-08; module-debtor and module-order done 2026-12-22). Counts of the UI
   audit 2026-12-07 (`<small>(` notes in labels / section titles and plain hint sentences, per

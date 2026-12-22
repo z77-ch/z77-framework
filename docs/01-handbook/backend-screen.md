@@ -381,6 +381,12 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   A shared field partial gives its controls a `data-help-key` that does not depend on its name
   prefix and brings its help sections as a partial of its own, which every help of a form that
   renders it includes (`_addressFields` → `_addressFieldsHelp`, contact.md).
+- **A confirm page or window without a help of its own shows the help of the screen it comes
+  from** (owner 2026-12-22, HELP-INHERIT-001): «Per E-Mail senden …» of the invoices shows the
+  invoices' help, no second text to maintain. A help of its own only when the page explains what
+  the screen before does not. Its WARNING stays on the page («Alle Unterordner werden auch
+  gelöscht.», «Der Beleg wird storniert.»): what happens now and cannot be undone is read before
+  the click, never only in the help. Not built yet (`## pending` in css-backend.md).
 - **No dash «—» in a text a user reads** (owner 2026-12-22, TEXT-DASH-001; designer's report):
   a hint, a message, a refusal, a button, a confirm, a help text, a mail or a PDF says it with a
   period or a comma («Rechnungsadresse. «Anpassen» …», not «Rechnungsadresse — «anpassen»»). A new
