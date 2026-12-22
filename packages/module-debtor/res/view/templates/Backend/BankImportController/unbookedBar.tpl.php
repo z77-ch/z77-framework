@@ -12,7 +12,9 @@
  *
  * «Verbuchen» takes EVERY matched transaction of the message, whatever the list below shows. While
  * the list may leave some out (a search, the status filter, more than one page — `$partial`), the
- * bar says so: the button names the number, the line beside it that the hidden ones are included.
+ * button says so: «Alle n verbuchen». No line beside it (hint sweep 2026-12-22, D7): that the hidden
+ * ones are included and that only booking makes the payments is the help's «Verbuchen und
+ * Überzahlung» (`detail.help`).
  *
  * @var int $matched   of the whole message
  * @var bool $partial  the list may not show every transaction
@@ -32,7 +34,6 @@
                 <span class="be-btn__label"><?= $partial && $matched > 1 ? 'Alle ' . (int) $matched . ' verbuchen' : 'Verbuchen' ?></span>
             </button>
         </form>
-        <small class="be-list__cell--muted"><?= $partial ? 'auch die Zahlungen, die unten gerade nicht angezeigt sind' : 'erst damit entstehen die Zahlungen auf den Rechnungen' ?></small>
     </div>
     <?php endif; ?>
 </div>

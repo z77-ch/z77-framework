@@ -12,6 +12,10 @@
  * that value as its placeholder, so what lands on the bill is visible before
  * printing (the orchestrator's point on the open question of 2026-09-23).
  *
+ * Labels only (backend-screen.md §5, D7; hint sweep 2026-12-22): the code's rules, what each IBAN
+ * is for, the unchecked account without module-financial and «leer = Angabe des Mandanten» are
+ * the field sections of `list.help`; the six holder fields share its section `holder_name`.
+ *
  * @var \Z77\Module\Debtor\Entities\PaymentTarget $entry
  * @var \Z77\Module\Mandator\Entities\Mandator|null $mandator  the fallback, null = none saved / not readable
  * @var bool $ledgerKnown
@@ -58,7 +62,7 @@ $holder = [
         <?php endif; ?>
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Code <small>(2–16 Zeichen a–z, 0–9, Bindestrich<?= $isNew ? '' : ' — nach dem Anlegen fix' ?>)</small></label>
+                <label>Code</label>
                 <input type="text" name="code" value="<?= e($entry->getCode()) ?>" maxlength="16" autocomplete="off"<?= $isNew ? ' required' : ' readonly' ?>
                        aria-invalid="<?= $validator->hasFieldError('code') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('code')) ?>
@@ -70,34 +74,31 @@ $holder = [
                 <?= raw($fieldError('label')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>QR-IBAN <small>(mit QR-Referenz)</small></label>
+                <label>QR-IBAN</label>
                 <input type="text" name="qr_iban" value="<?= e(Iban::format($entry->getQrIban())) ?>" maxlength="42" autocomplete="off" spellcheck="false"
                        aria-invalid="<?= $validator->hasFieldError('qr_iban') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('qr_iban')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>IBAN <small>(ohne Referenz)</small></label>
+                <label>IBAN</label>
                 <input type="text" name="iban" value="<?= e(Iban::format($entry->getIban())) ?>" maxlength="42" autocomplete="off" spellcheck="false"
                        aria-invalid="<?= $validator->hasFieldError('iban') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('iban')) ?>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
-                <label>Konto in der Buchhaltung <small>(Nummer, z.B. 1020)</small></label>
-                <input type="text" name="account_number" value="<?= e($entry->getAccountNumber()) ?>" maxlength="10" required autocomplete="off" inputmode="numeric"
+                <label>Konto in der Buchhaltung</label>
+                <input type="text" name="account_number" value="<?= e($entry->getAccountNumber()) ?>" maxlength="10" required autocomplete="off" inputmode="numeric" placeholder="z.B. 1020"
                        aria-invalid="<?= $validator->hasFieldError('account_number') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('account_number')) ?>
-                <?php if (!$ledgerKnown): ?>
-                <small class="be-form__hint">Ohne z77/module-financial wird die Nummer nicht gegen die Buchhaltung geprüft.</small>
-                <?php endif; ?>
             </div>
         </div>
-        <h3 class="be-form__section">Zahlungsempfänger <small>(leer = Angabe des Mandanten)</small></h3>
+        <h3 class="be-form__section">Zahlungsempfänger</h3>
         <div class="be-form__grid">
             <?php foreach ($holder as $name => [$label, $value, $fallback, $max]): ?>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="payment-target-<?= e($name) ?>"><?= e($label) ?></label>
                 <input type="text" id="payment-target-<?= e($name) ?>" name="<?= e($name) ?>" value="<?= e($value) ?>" maxlength="<?= (int) $max ?>" autocomplete="off"
-                       placeholder="<?= e($fallback) ?>" aria-invalid="<?= $validator->hasFieldError($name) ? 'true' : 'false' ?>">
+                       placeholder="<?= e($fallback) ?>" data-help-key="holder_name" aria-invalid="<?= $validator->hasFieldError($name) ? 'true' : 'false' ?>">
                 <?= raw($fieldError($name)) ?>
             </div>
             <?php endforeach; ?>

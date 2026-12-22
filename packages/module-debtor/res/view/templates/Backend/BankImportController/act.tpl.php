@@ -9,7 +9,8 @@
  * shape — one endpoint, one set of limits.
  *
  * Without JavaScript this renders a file field plus «Hochladen» in the cell and posts
- * normally; the list's own zone (`#bank-upload`) is the fuller version of the same thing.
+ * normally. The list has no zone of its own since 2026-12-22 (no intro band, D7): a drop anywhere
+ * on the work column is taken.
  *
  * Part of the fragment: added by the trait (financial.md, «fragment slots»).
  *

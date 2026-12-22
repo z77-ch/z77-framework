@@ -48,5 +48,5 @@
 
 <section data-help-field="document_text">
 <h3>Text auf der Mahnung</h3>
-<p>Der Text über der Tabelle der Mahnung, je Sprache ein Feld; gedruckt wird er in der Sprache des Kunden, sonst in der Standardsprache. Ist eine Sprache ausgefüllt, muss die Standardsprache es auch sein. Leer = die Mahnung zeigt nur Titel und Tabelle.</p>
+<p>Der Text über der Tabelle der Mahnung, je Sprache ein Feld; gedruckt wird er in der Sprache des Kunden, sonst in der <strong>Standardsprache</strong>, dem ersten Feld. Sie ist der Rückfall für jede andere. Ist eine Sprache ausgefüllt, muss die Standardsprache es auch sein. Leer = die Mahnung zeigt nur Titel und Tabelle.</p>
 </section>

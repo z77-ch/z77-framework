@@ -52,7 +52,7 @@ $navigate   = $moves ? ' data-submit-navigate="' . e($actionBase . '/list?view=a
         <p>Nachdruck: der Status bleibt «<?= e($current?->getLabel() ?? $order->getStatusCode()) ?>». <?= $isNote ? 'Der Lieferschein' : 'Die Auftragsbestätigung' ?> öffnet sich in einem neuen Tab.</p>
         <?php endif; ?>
         <?php if ($isNote): ?>
-        <p class="be-form__hint">An: <?= $address !== null ? e(implode(', ', $address->lines())) : 'keine Adresse beim Kunden erfasst' ?><?= $order->deliveryAddress() !== null ? ' (Lieferadresse des Auftrags)' : ' (Rechnungsadresse — im Auftrag ist keine Lieferadresse gewählt)' ?></p>
+        <p class="be-form__hint">An: <?= $address !== null ? e(implode(', ', $address->lines())) : 'keine Adresse beim Kunden erfasst' ?><?= $order->deliveryAddress() !== null ? ' (Lieferadresse des Auftrags)' : ' (Rechnungsadresse, im Auftrag ist keine Lieferadresse gewählt)' ?></p>
         <?php endif; ?>
     </form>
 </div>

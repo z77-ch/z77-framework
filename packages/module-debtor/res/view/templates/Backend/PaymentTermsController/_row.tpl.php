@@ -54,12 +54,12 @@ $slots = [
 
                     <label class="be-switch be-switch--sm be-tree__switch"
                            title="<?= $row->isActive() ? 'Aktiv — wird für neue Debitoren angeboten' : 'Inaktiv — nur noch an bestehenden Debitoren' ?>">
-                        <input type="checkbox" class="be-switch__input"
+                        <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $row->getLabel()) ?>"
                                data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= e($id) ?>"<?= $row->isActive() ? ' checked' : '' ?>>
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
                     </label>
 
-                    <button type="button" class="be-tree__menu" title="Bearbeiten"
+                    <button type="button" class="be-tree__menu" title="Bearbeiten" aria-label="<?= e('Bearbeiten: ' . $row->getLabel()) ?>"
                             data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= e($id) ?>">⋮</button>
 
                     <span class="be-tree__name" data-field="code"><?php ($slots['code'])(); ?></span>

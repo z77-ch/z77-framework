@@ -1,6 +1,6 @@
 # css-backend
 
-2026-12-20
+2026-12-22
 
 ## entry
 
@@ -1334,10 +1334,18 @@ packages/module-backend/res/view/templates/
 ## pending
 
 - **Hint text into the help — the per-package sweep** (ui-patterns «Later», D4/D7; module-contact and
-  the shared `_addressFields` done in U4, 2026-12-08). Counts of the UI audit 2026-12-07 (`<small>(`
-  notes in labels / section titles and plain hint sentences, per package): debtor 31 · financial 23 ·
-  creditor 17 · backend 16 · dms 13 · newsletter 10 · mandator 8 · api 7 · receipt 7 · order 7 · the
-  rest together. ONE package per step, the owner picks the order; each step: every note → the help
+  the shared `_addressFields` done in U4, 2026-12-08; module-debtor and module-order done 2026-12-22). Counts of the UI
+  audit 2026-12-07 (`<small>(` notes in labels / section titles and plain hint sentences, per
+  package): financial 23 · creditor 17 · backend 16 · dms 13 · newsletter 10 · mandator 8 · api 7 ·
+  receipt 7 · the rest together; order 0 left by the rule (kept on purpose: the warnings of its
+  booking and delete confirmations, the print confirmation's state and address lines, the refusals of
+  «Status ändern» and «Fakturieren»); debtor 0 left by the rule (kept on purpose: the warnings in
+  its delete / discard / finalize / payment-delete confirmations, state lines such as «Mahngebühren
+  werden auf Konto … gebucht», «Weitere Zahlungseingänge folgen nach dem Übernehmen», the booking
+  result's e-mail count, and the `be-modal__alert` state lines). The debtor's «Mahnsperre», «Standard»
+  (Zahlungskonditionen) and «Rest als Verlust ausbuchen» are `be-switch` now (P11); the v1 rows of
+  Mahnstufen, Zahlungsziele and Zahlungskonditionen name their switch and ⋮ (`aria-label` «Aktiv: …» /
+  «Bearbeiten: …», P15). ONE package per step, the owner picks the order; each step: every note → the help
   section of its screen (backend-screen.md §5), on/off checkboxes → `be-switch` (P11, the debtor's
   «Mahnsperre» first), `aria-label` on a v1 row's switch and ⋮ (P15), where the package renders
   `_addressFields` its help renders `_addressFieldsHelp`. No hint guard harness (D4); when a

@@ -50,6 +50,6 @@ $row        = static fn(string $label, string $text): string => '<div class="be-
             <?= raw($row('Betrag', $document->getCurrency() . ' ' . $fmt($document->getGrossTotal()))) ?>
             <?= raw($row('Positionen', (string) count($document->getLines()))) ?>
         </div>
-        <p class="be-form__hint">Der Entwurf wird mit allen Positionen endgültig gelöscht. Er hat keine Belegnummer und es ist nichts verbucht — es entsteht keine Lücke und keine Buchung.</p>
+        <p class="be-form__hint">Der Entwurf wird mit allen Positionen endgültig gelöscht. Er hat keine Belegnummer und es ist nichts verbucht, es entsteht keine Lücke und keine Buchung.</p>
     </form>
 </div>

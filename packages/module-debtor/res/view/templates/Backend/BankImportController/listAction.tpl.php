@@ -25,11 +25,9 @@ $actionBase = $actionBase ?? '/backend/finance/bank-import';
 <div class="be-list">
     <?php // NO upload box in the middle (owner 2026-10-10, after the live look): reading a
           // camt.054 is everyday work, the action cell's button is the whole surface it
-          // needs. What stays here is the AREA — files dropped anywhere on the work area
-          // are taken; the progress runs in a window (`upload.js`, UPLOAD-DIALOG-001). ?>
-    <div class="be-list__section" id="bank-upload" data-upload-area>
-        <p class="be-form__hint">Die Meldung wird gespeichert und jede Gutschrift über die QR-Referenz oder die Mitteilung einer verbuchten Rechnung zugeordnet. Verbucht wird erst auf der Meldung — nichts passiert beim Einlesen.</p>
-    </div>
-
+          // needs. No intro band either (hint sweep 2026-12-22, D7: what reading does is the
+          // help's «camt.054-Datei einlesen»), so no `[data-upload-area]`: files dropped
+          // anywhere on the work column are taken (`upload.js`, as the creditor journal); the
+          // progress runs in a window (UPLOAD-DIALOG-001). ?>
     <?= $this->partial('Backend/BankImportController/messages', ['messages' => $messages, 'counts' => $counts, 'definition' => $definition, 'state' => $state, 'paging' => $paging, 'view' => $view, 'actionBase' => $actionBase], 'Z77\Module\Debtor') ?>
 </div>

@@ -11,7 +11,8 @@
  *     `confirm-book`) with `{id}:{version}` — the version THIS row shows, so an order changed
  *     before the booking print is refused instead of booked unseen; «Buchungsdruck …» is bound
  *     to that selection, so it stands in the SELECTION BAR above the list (green, ADR-033
- *     exception 2), the confirmation names the count;
+ *     exception 2), the confirmation names the count. No hint line beside it (hint sweep
+ *     2026-12-22, backend-screen.md §5, D7): what it does is the help's «Fakturieren …»;
  *   - the whole list is a FETCH REGION (`order-find-list`): sort / page / search reload only this
  *     part, and a save in a window opened from here reloads it (`refresh-region`);
  *   - «Spalten» (`partials/listColumns`, table rule 7, list-columns-bauplan C2) at the header's left:
@@ -61,7 +62,6 @@ $selectable = OrderListing::isSelectable($view);
                 <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-check"/></svg>
                 <span class="be-btn__label">Fakturieren …</span>
             </button>
-            <small class="be-list__cell--muted">für die angekreuzten Aufträge die Rechnungen erstellen und drucken (ins Faktura-Journal, noch nicht verbucht) — die Bestätigung nennt Anzahl und Total</small>
         </div>
         <?php endif; ?>
 

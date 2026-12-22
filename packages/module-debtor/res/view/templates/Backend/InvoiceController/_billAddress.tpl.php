@@ -18,7 +18,7 @@ $contact = $contact ?? '';
     <div class="be-form__address"><?php foreach ($lines as $line): ?><div><?= e($line) ?></div><?php endforeach; ?></div>
     <?php if ($contact !== ''): ?><div class="be-form__hint"><?= e($contact) ?></div><?php endif; ?>
     <?php elseif ($chosen): ?>
-    <div class="be-form__fact">Der Kunde hat keine Adresse — beim Kontakt erfassen.</div>
+    <div class="be-form__fact">Der Kunde hat keine Adresse. Beim Kontakt erfassen.</div>
     <?php else: ?>
     <div class="be-form__fact">Die Adresse des Kunden.</div>
     <?php endif; ?>

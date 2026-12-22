@@ -37,6 +37,10 @@ $vat = $form->withVat;
 <p>Solange nichts geändert ist, steht <strong>Speichern</strong> ruhig da und speichert nichts. Beim Speichern eines Entwurfs werden Adresse und Zahlungskonditionen so übernommen, wie sie <strong>jetzt</strong> beim Debitor stehen. Das Zahlungsziel muss aktiv sein; der Zahlteil (Konto, Referenzart, Zahlungsempfänger) wird beim Fakturieren nochmals so übernommen, wie er dann beim Zahlungsziel und beim Mandanten steht — was ihm fehlt, steht unter den Positionen bei <strong>Vor dem Fakturieren beheben</strong>. Ein Entwurf, der nicht mehr gebraucht wird, lässt sich im Dokument mit <strong>Entwurf löschen …</strong> entfernen.</p>
 <?php endif; ?>
 
+<?php if ($isFinal): ?>
+<p><strong>Per E-Mail …</strong>: der Beleg geht als E-Mail mit seinem PDF im Anhang, erstellt beim Versand. Betreff und Text stehen unter Service › E-Mail › Beleg-Mails. Absender ist das eingerichtete Mail-Konto mit deinem Anzeigenamen («Senden als»), Antworten gehen an die dort gewählte Adresse. Der Versand läuft im Hintergrund (Service › Postausgang).</p>
+<?php endif; ?>
+
 <section data-help-field="contact">
 <h3>Kunde</h3>
 <?php if (!$isCredit && $document !== null && !$isFinal && $document->isInJournal()): ?>

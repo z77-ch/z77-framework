@@ -18,6 +18,16 @@
 <p><strong>Filter oben</strong>: «Status» zeigt alle, nur aktive oder nur inaktive. Inaktiv heisst: der Debitor oder der Kontakt selbst ist ausgeschaltet — für neue Rechnungen wird er nicht mehr angeboten. «Kontakte» zeigt nur Debitoren (so öffnet die Liste), nur Kontakte ohne Debitor oder alle.</p>
 <p><strong>Konteneinstellungen</strong> oben: die Konten, auf die Forderungen, Skonto, Verlust, Gebühren des Zahlungsverkehrs, Rundung und Mahngebühren gebucht werden, je mit «ok» oder «prüfen» und dem Grund. Geändert werden sie beim Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»), nicht hier.</p>
 
+<section data-help-field="contact">
+<h3>Kontakt</h3>
+<p>Der Kontakt, zu dem der Debitor gehört; hier nicht änderbar. Die <strong>Sprache der Belege</strong> steht am Kontakt, nicht am Debitor (Kontakte › Kontakte, Kontakt bearbeiten); die Liste zeigt sie neben dem Namen.</p>
+</section>
+
+<section data-help-field="customer_number">
+<h3>Kundennummer</h3>
+<p>Fortlaufend aus dem Nummernkreis vergeben, wenn der Kontakt Debitor wird, und nie geändert: sie steht in der QR-Referenz jeder Rechnung.</p>
+</section>
+
 <section data-help-field="payment_terms_code">
 <h3>Zahlungskonditionen</h3>
 <p>Zahlungsfrist und Skonto, mit denen jede neue Rechnung dieses Kunden beginnt («wie beim Debitor»); in der Rechnung für das eine Dokument änderbar. Angeboten werden die aktiven Konditionen (Stammdaten › Auftragswesen › Zahlungskonditionen).</p>
@@ -30,10 +40,10 @@
 
 <section data-help-field="default_subject_label">
 <h3>Betreffname</h3>
-<p>Das Wort vor dem Betreff jedes neuen Belegs, z.B. «Projekt» oder «Ihre Bestellnummer» (höchstens 80 Zeichen). Leer = die Vorgabe beim Mandanten.</p>
+<p>Das Wort vor dem Betreff jedes neuen Belegs, z.B. «Projekt» oder «Ihre Bestellnummer» (höchstens 80 Zeichen). Leer = die Vorgabe beim Mandanten (Stammdaten › Firma › Mandant, Reiter «Belege»); sie steht grau im Feld.</p>
 </section>
 
 <section data-help-field="dunning_block">
 <h3>Mahnsperre</h3>
-<p>Eingeschaltet erscheinen die Rechnungen dieses Debitors nie in den fälligen Mahnungen — z.B. bei einer Abmachung oder einem Streitfall. Die offenen Posten zeigen sie weiter.</p>
+<p>Eingeschaltet erfasst kein Mahnlauf diesen Debitor: seine Rechnungen erscheinen nie in den fälligen Mahnungen, z.B. bei einer Abmachung oder einem Streitfall. Die offenen Posten zeigen sie weiter.</p>
 </section>

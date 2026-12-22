@@ -10,7 +10,9 @@
  * action queues ONE outbox mail through `Mail\DocumentMailer` — the PDF is rendered at send time.
  *
  * Used by module-order (in the order window — `$window`, the order's record) and by the dunning
- * screen (a page). Action row first (ADR-049).
+ * screen (a page). Action row first (ADR-049). No hint paragraph (hint sweep 2026-12-22, D7): how
+ * the mail is built and sent is the help of the screen it comes from (order `edit.help`, dunning
+ * `list.help`, invoice `form.help`).
  *
  * @var string $documentName  «Offerte 12», «Mahnung zu Rechnung 26100012»
  * @var array{to: string, subject: string, language: string}|null $mail  null = cannot be mailed
@@ -80,6 +82,5 @@ $winAttr  = $window
         <?php if ($before !== []): ?>
         <div class="be-modal__alert" data-mail-before>Bereits: <?= e(DocumentMailer::deliveryLine($before[count($before) - 1])) ?><?= count($before) > 1 ? ' (' . count($before) . ' E-Mails)' : '' ?>.</div>
         <?php endif; ?>
-        <p class="be-form__hint">Der Beleg geht als E-Mail mit seinem PDF im Anhang — erstellt beim Versand, so wie der Beleg dann dasteht. Betreff und Text: Service › E-Mail › Beleg-Mails; Absender ist das eingerichtete Mail-Konto, mit deinem Anzeigenamen («Senden als»); Antworten gehen an die gewählte Adresse. Der Versand läuft im Hintergrund (Service › Postausgang).</p>
     </form>
 </div>

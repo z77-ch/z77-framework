@@ -8,6 +8,10 @@
  * the profile's own code when it was deactivated since (ADR-043
  * decision 19: a deactivated row may be kept, never newly chosen).
  *
+ * Labels only (backend-screen.md §5, D7; hint sweep 2026-12-22): what a field means, where the
+ * document language lives, where the customer number comes from, is the field's section of
+ * `list.help` (the read-only fields by `data-help-key`). «Mahnsperre» is a `be-switch` (P11).
+ *
  * @var \Z77\Module\Debtor\Entities\DebtorProfile $entry
  * @var \Z77\Module\Contact\Entities\Contact $contact
  * @var list<\Z77\Module\Debtor\Entities\PaymentTerms> $terms
@@ -42,14 +46,12 @@ $fieldError = function (string $name) use ($validator): string {
         <div class="be-form__grid">
             <div class="be-form__field" data-z77-field-wrapper>
                 <label>Kontakt</label>
-                <input type="text" value="<?= e($contact->displayName()) ?>" readonly>
+                <input type="text" value="<?= e($contact->displayName()) ?>" readonly data-help-key="contact">
                 <?= raw($fieldError('contact_id')) ?>
-                <small class="be-form__hint">Sprache des Belegs: <?= e(mb_strtoupper($contact->getLanguage())) ?> — sie steht am Kontakt, nicht am Debitor.</small>
             </div>
             <div class="be-form__field">
                 <label>Kundennummer</label>
-                <input type="text" value="<?= e((string) $entry->getCustomerNumber()) ?>" readonly>
-                <small class="be-form__hint">Fortlaufend aus dem Nummernkreis, nie geändert — sie steht auf der QR-Referenz jeder Rechnung.</small>
+                <input type="text" value="<?= e((string) $entry->getCustomerNumber()) ?>" readonly data-help-key="customer_number">
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label>Zahlungskonditionen</label>
@@ -70,7 +72,6 @@ $fieldError = function (string $name) use ($validator): string {
                     <option value="gross"<?= $entry->getPriceMode() === 'gross' ? ' selected' : '' ?>>brutto (inkl. MWST)</option>
                 </select>
                 <?= raw($fieldError('price_mode')) ?>
-                <small class="be-form__hint">Damit beginnt jeder neue Auftrag und jede neue Rechnung dieses Kunden — im Beleg änderbar.</small>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="debtor-default_subject_label">Betreffname</label>
@@ -78,12 +79,12 @@ $fieldError = function (string $name) use ($validator): string {
                        maxlength="<?= \Z77\Module\Debtor\Invoicing\SubjectLabel::LENGTH ?>" autocomplete="off" placeholder="<?= e($globalSubjectLabel ?? '') ?>"
                        aria-invalid="<?= $validator->hasFieldError('default_subject_label') ? 'true' : 'false' ?>">
                 <?= raw($fieldError('default_subject_label')) ?>
-                <small class="be-form__hint">Steht vor dem Betreff jedes neuen Belegs, z.B. «Projekt» oder «Ihre Bestellnummer» — leer = die Vorgabe beim Mandanten<?= !empty($globalSubjectLabel) ? ' («' . e($globalSubjectLabel) . '»)' : '' ?>.</small>
             </div>
             <div class="be-form__field">
-                <label class="be-choice">
-                    <input type="checkbox" class="be-choice__input" name="dunning_block" value="1"<?= $entry->hasDunningBlock() ? ' checked' : '' ?>>
-                    <span class="be-choice__label">Mahnsperre — kein Mahnlauf erfasst diesen Debitor</span>
+                <label class="be-switch">
+                    <input type="checkbox" class="be-switch__input" id="debtor-dunning_block" name="dunning_block" value="1"<?= $entry->hasDunningBlock() ? ' checked' : '' ?>>
+                    <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
+                    <span class="be-switch__label">Mahnsperre</span>
                 </label>
             </div>
         </div>

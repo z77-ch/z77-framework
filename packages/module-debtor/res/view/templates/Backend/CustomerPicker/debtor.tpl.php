@@ -65,7 +65,6 @@ $error   = static fn(string $field): string => $validator !== null && $validator
                     <option value="gross"<?= $priceMode === 'gross' ? ' selected' : '' ?>>brutto (inkl. MWST)</option>
                 </select>
                 <?= raw($error('price_mode')) ?>
-                <small class="be-form__hint">Damit beginnt jeder Auftrag und jede Rechnung dieses Kunden — im Beleg änderbar.</small>
             </div>
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="customer-debtor-terms">Zahlungskonditionen</label>
