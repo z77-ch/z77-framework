@@ -125,14 +125,14 @@ final class DebtorAccounts
         if ($mandator === null) {
             throw new AccountNotConfiguredException(
                 $key,
-                'Für «' . self::LABELS[$key] . '» ist kein Konto hinterlegt — es ist noch kein Mandant erfasst (Stammdaten › Firma › Mandant).'
+                'Für «' . self::LABELS[$key] . '» ist kein Konto hinterlegt: Es ist noch kein Mandant erfasst (Stammdaten › Firma › Mandant).'
             );
         }
         $number = $mandator->account(self::MANDATOR_KEYS[$key]);
         if ($number === '') {
             throw new AccountNotConfiguredException(
                 $key,
-                'Für «' . self::LABELS[$key] . '» ist kein Konto hinterlegt — ' . self::MANDATOR_HINT . '.'
+                'Für «' . self::LABELS[$key] . '» ist kein Konto hinterlegt: ' . self::MANDATOR_HINT . '.'
             );
         }
 
@@ -155,14 +155,14 @@ final class DebtorAccounts
             throw new AccountNotConfiguredException(
                 $key,
                 'Konto ' . $number . ' für «' . self::LABELS[$key] . '» gibt es in der Buchhaltung nicht, '
-                . 'es ist eine Gruppe oder inaktiv — ' . self::MANDATOR_HINT . '.'
+                . 'es ist eine Gruppe oder inaktiv: ' . self::MANDATOR_HINT . '.'
             );
         }
         $type = self::REQUIRED_TYPES[$key] ?? null;
         if ($type !== null && $check->hasType($number, $type) === false) {
             throw new AccountNotConfiguredException(
                 $key,
-                'Konto ' . $number . ' für «' . self::LABELS[$key] . '» ist kein Ertragskonto (Typ «Ertrag» im Kontenplan) — '
+                'Konto ' . $number . ' für «' . self::LABELS[$key] . '» ist kein Ertragskonto (Typ «Ertrag» im Kontenplan): '
                 . self::MANDATOR_HINT . '.'
             );
         }
@@ -247,7 +247,7 @@ final class DebtorAccounts
     {
         if (DI::getModuleManager()->getModuleConfig('debtor')?->has(self::LEGACY_CONFIG_KEY)) {
             throw new \UnexpectedValueException(
-                'debtorConfig enthält noch den Schlüssel «' . self::LEGACY_CONFIG_KEY . '» — die Debitorenkonten liegen seit dem 23.09.2026 im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»). '
+                'debtorConfig enthält noch den Schlüssel «' . self::LEGACY_CONFIG_KEY . '». Die Debitorenkonten liegen seit dem 23.09.2026 im Mandanten (Stammdaten › Firma › Mandant, Reiter «Konten»). '
                 . 'Den Schlüssel aus dem Projekt-Override (override/z77/module/debtor/…/debtorConfig.inc.php) entfernen; bis dahin wird keine Rechnung fakturiert.'
             );
         }

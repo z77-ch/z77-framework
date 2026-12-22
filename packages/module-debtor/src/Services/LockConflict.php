@@ -22,7 +22,7 @@ use Doctrine\DBAL\Exception\RetryableException;
  */
 final class LockConflict
 {
-    public const MESSAGE = 'Jemand anderes hat gleichzeitig an denselben Belegen gearbeitet — nichts gespeichert. Bitte die Seite neu laden und nochmals versuchen.';
+    public const MESSAGE = 'Jemand anderes hat gleichzeitig an denselben Belegen gearbeitet. Nichts gespeichert. Bitte die Seite neu laden und nochmals versuchen.';
 
     /**
      * MySQL 8 answers a row lock refused at once (`FOR UPDATE NOWAIT`) with its own error,

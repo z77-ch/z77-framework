@@ -30,7 +30,7 @@ $pdf->autoPageBreak(18)->addPage();
 
 $pdf->font('B', 13)->text($left, 14, 'Faktura-Journal');
 $pdf->font('', 9)->textColor(90)->text($left, 20, ($mandator !== null ? $mandator->getName() . '  ·  ' : '') . ($posting === null
-    ? 'nicht verbucht — Stand ' . (new \DateTimeImmutable())->format('d.m.Y H:i')
+    ? 'nicht verbucht, Stand ' . (new \DateTimeImmutable())->format('d.m.Y H:i')
     : 'verbucht am ' . $posting->getPostedAt()->format('d.m.Y H:i') . ' von ' . $posting->getPostedBy() . '  ·  Nr. ' . $posting->getFirstNumber() . ' – ' . $posting->getLastNumber()))->textColor(0);
 
 $rows = [];
@@ -99,7 +99,7 @@ if ($preview !== null && $preview['rows'] !== []) {
     foreach ($preview['rows'] as $row) {
         $accountRows[] = ['cells' => [$row['account'], $row['debit']->isZero() ? '' : $fmt($row['debit']), $row['credit']->isZero() ? '' : $fmt($row['credit'])]];
     }
-    $pdf->font('B', 9)->text($left, $pdf->y() + 5, ($posting === null ? 'Buchungen beim Verbuchen' : 'Verbuchte Buchungen') . ' — ' . $preview['entries'] . ' Journaleinträge, summiert je Konto');
+    $pdf->font('B', 9)->text($left, $pdf->y() + 5, ($posting === null ? 'Buchungen beim Verbuchen' : 'Verbuchte Buchungen') . ': ' . $preview['entries'] . ' Journaleinträge, summiert je Konto');
     $pdf->partial('pdf/table', [
         'columns' => [
             ['label' => 'Konto', 'width' => 60],

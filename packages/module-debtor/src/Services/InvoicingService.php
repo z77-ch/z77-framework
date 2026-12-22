@@ -170,7 +170,7 @@ final class InvoicingService
             if ($this->em->getRepository(DebtorProfile::class)->lockForContact((int) $composed['contact']->getId(), exclusive: false) === null) {
                 // The profile compose() found was removed since («Debitor» off in the contact
                 // editor, owner 2026-10-12): the shared lock waits for that delete and sees it.
-                throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $composed['contact']->displayName() . '» ist soeben als Debitor entfernt worden — im Kontakt wieder als Debitor festlegen.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $composed['contact']->displayName() . '» ist soeben als Debitor entfernt worden. Im Kontakt wieder als Debitor festlegen.');
             }
             $invoice = new Invoice($draft->kind, $composed['contact'], $composed['creditNoteOf'], $this->actor, $now);
             [$lines, $taxes] = $this->materialize($invoice, $composed);
@@ -209,7 +209,7 @@ final class InvoicingService
         if ($terms === '') {
             throw new InvoiceRefusedException(
                 InvoiceRefusedException::NO_DEBTOR_PROFILE,
-                '«' . $contact->displayName() . '» ist noch kein Debitor — Zahlungskonditionen wählen: sie werden beim neuen Debitor hinterlegt (unter Zahlungskonditionen sind keine aktiven Standard-Konditionen markiert).'
+                '«' . $contact->displayName() . '» ist noch kein Debitor. Zahlungskonditionen wählen: Sie werden beim neuen Debitor hinterlegt (unter Zahlungskonditionen sind keine aktiven Standard-Konditionen markiert).'
             );
         }
         $profile = new DebtorProfile();
@@ -237,7 +237,7 @@ final class InvoicingService
             throw new InvoiceConflictException($invoiceId, $expectedVersion);
         }
         if ($existing->kind() !== $draft->kind) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::KIND_CHANGED, $existing->documentName() . ' bleibt eine ' . $existing->kind()->label() . ' — für die andere Art ein neues Dokument erstellen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::KIND_CHANGED, $existing->documentName() . ' bleibt eine ' . $existing->kind()->label() . '. Für die andere Art ein neues Dokument erstellen.');
         }
         $composed = $this->compose($draft, $existing);
         $now      = new \DateTimeImmutable();
@@ -249,7 +249,7 @@ final class InvoicingService
             }
             $this->assertInvoicing($invoice);
             if ($invoice->getCreditNoteOf()?->getId() !== $composed['creditNoteOf']?->getId() || $invoice->getContact()->getId() !== $composed['contact']->getId()) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, $invoice->documentName() . ' gehört zu einer anderen Partei oder Rechnung — dafür ein neues Dokument erstellen.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, $invoice->documentName() . ' gehört zu einer anderen Partei oder Rechnung. Dafür ein neues Dokument erstellen.');
             }
             [$lines, $taxes] = $this->materialize($invoice, $composed);
             $invoice->reissue($composed['snapshot'], $lines, $taxes, $this->paymentPart($invoice, $composed), $this->actor, $now);
@@ -426,7 +426,7 @@ final class InvoicingService
                     // document does not reference (DEBTOR-FEE-VAT-001).
                     $priced = array_filter($invoice->getLines(), static fn(InvoiceLine $line) => $line->getUnitPrice() !== null) !== [];
                     if ($priced && $invoice->kind() !== InvoiceKind::Fee && $invoice->carriesVat() !== $this->chargesVat($invoice->kind(), $invoice->getCreditNoteOf())) {
-                        throw new InvoiceRefusedException(InvoiceRefusedException::VAT_LIABILITY_CHANGED, $invoice->kind()->label() . ' (Entwurf ' . $id . '): die MWST-Pflicht des Mandanten hat sich seit dem Speichern geändert — den Entwurf öffnen und neu speichern, dann fakturieren.');
+                        throw new InvoiceRefusedException(InvoiceRefusedException::VAT_LIABILITY_CHANGED, $invoice->kind()->label() . ' (Entwurf ' . $id . '): die MWST-Pflicht des Mandanten hat sich seit dem Speichern geändert. Den Entwurf öffnen und neu speichern, dann fakturieren.');
                     }
                     if (!in_array($this->documentRange($invoice->getInvoiceDate()), $months, true)) {
                         throw new InvoiceConflictException($id, $versions[$id]);   // re-dated between the read and the lock
@@ -620,13 +620,13 @@ final class InvoicingService
             return false;
         }
         if (!$contact->isActive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::CONTACT_INACTIVE, 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Debitor angelegt.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::CONTACT_INACTIVE, 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Debitor angelegt.');
         }
         $terms = $this->em->getRepository(PaymentTerms::class)->defaultForNewDebtor();
         if ($terms === null) {
             throw new InvoiceRefusedException(
                 InvoiceRefusedException::NO_DEBTOR_PROFILE,
-                '«' . $contact->displayName() . '» ist noch kein Debitor, und keine aktiven Zahlungskonditionen sind als «Standard» markiert — unter Stammdaten › Auftragswesen › Zahlungskonditionen eine markieren oder den Kontakt als Debitor festlegen.'
+                '«' . $contact->displayName() . '» ist noch kein Debitor, und keine aktiven Zahlungskonditionen sind als «Standard» markiert. Unter Stammdaten › Auftragswesen › Zahlungskonditionen eine markieren oder den Kontakt als Debitor festlegen.'
             );
         }
         try {
@@ -720,7 +720,7 @@ final class InvoicingService
                 foreach ($contactIds as $contactId) {
                     if ($profiles->lockForContact($contactId, exclusive: false) === null) {
                         $name = $this->em->getRepository(Contact::class)->find($contactId)?->displayName() ?? "Kontakt {$contactId}";
-                        throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $name . '» ist kein Debitor (mehr) — nichts fakturiert; im Kontakt als Debitor festlegen und nochmals versuchen.');
+                        throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $name . '» ist kein Debitor (mehr), nichts fakturiert. Im Kontakt als Debitor festlegen und nochmals versuchen.');
                     }
                 }
 
@@ -844,7 +844,7 @@ final class InvoicingService
         try {
             return DocumentNumber::range($invoiceDate);
         } catch (\InvalidArgumentException $e) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::DATES, 'Das Rechnungsdatum muss in den Jahren 2000–2099 liegen — die Belegnummer trägt Jahr und Monat zweistellig (JJMM).', $e);
+            throw new InvoiceRefusedException(InvoiceRefusedException::DATES, 'Das Rechnungsdatum muss in den Jahren 2000–2099 liegen. Die Belegnummer trägt Jahr und Monat zweistellig (JJMM).', $e);
         }
     }
 
@@ -865,7 +865,7 @@ final class InvoicingService
             throw new InvoiceRefusedException(
                 InvoiceRefusedException::NUMBER_RANGE_FULL,
                 'Für den Monat ' . $invoiceDate->format('m.Y') . ' sind alle ' . DocumentNumber::PER_MONTH
-                . ' Belegnummern vergeben — ein weiteres Dokument mit Rechnungsdatum in diesem Monat kann nicht fakturiert werden.',
+                . ' Belegnummern vergeben. Ein weiteres Dokument mit Rechnungsdatum in diesem Monat kann nicht fakturiert werden.',
                 $e
             );
         }
@@ -914,7 +914,7 @@ final class InvoicingService
         throw new InvoiceRefusedException(
             $refusal->reason === AccountingRefusedException::BEFORE_VAT_START ? InvoiceRefusedException::BEFORE_VAT_START : InvoiceRefusedException::VAT_PERIOD_SETTLED,
             $name . ($subject !== '' ? ' «' . $subject . '»' : '') . ' für ' . $invoice->getAddress()->getName() . ': '
-            . lcfirst($refusal->sentence) . '. ' . self::vatWayOut($invoice, $refusal) . ' — ' . $outcome . '.'
+            . lcfirst($refusal->sentence) . '. ' . self::vatWayOut($invoice, $refusal) . ' (' . $outcome . ').'
         );
     }
 
@@ -1036,7 +1036,7 @@ final class InvoicingService
             $this->assertIssueDate($candidate, $existing->documentName(), 'nichts gespeichert');
         }
         if ($expect !== null && $correction->kind !== $expect) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::CORRECTION_CHANGED, $existing->documentName() . ': die Änderung wird jetzt anders eingestuft (' . self::correctionWord($correction) . ' — ' . $correction->summary() . ') — bitte nochmals prüfen und bestätigen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::CORRECTION_CHANGED, $existing->documentName() . ': die Änderung wird jetzt anders eingestuft (' . self::correctionWord($correction) . ', ' . $correction->summary() . '). Bitte nochmals prüfen und bestätigen.');
         }
         $now         = new \DateTimeImmutable();
         $transaction = $this->em->getTransaction(Invoice::class);
@@ -1075,15 +1075,15 @@ final class InvoicingService
                 if ($correction->isReplacement()) {
                     // 2. the successor's profile row SHARED (the counterpart of «Debitor» off).
                     if ($this->em->getRepository(DebtorProfile::class)->lockForContact((int) $composed['contact']->getId(), exclusive: false) === null) {
-                        throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $composed['contact']->displayName() . '» ist kein Debitor (mehr) — nichts ersetzt.');
+                        throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, '«' . $composed['contact']->displayName() . '» ist kein Debitor (mehr), nichts ersetzt.');
                     }
                 }
                 // 3. the issued row EXCLUSIVE, the version compared, judged again.
                 $invoice = $this->lockCorrectable($invoiceId, $expectedVersion, $fromSource);
 
                 return $correction->isRevision()
-                    ? $this->writeRevision($invoice, $composed, $reason ?? 'Neue Version — ' . $correction->summary(), $now)
-                    : $this->writeReplacement($invoice, $composed, $reason ?? 'Ersetzt — ' . $correction->summary(), $ranges, $now);
+                    ? $this->writeRevision($invoice, $composed, $reason ?? 'Neue Version, ' . $correction->summary(), $now)
+                    : $this->writeReplacement($invoice, $composed, $reason ?? 'Ersetzt: ' . $correction->summary(), $ranges, $now);
             });
         } catch (\Throwable $e) {
             if ($owned) {
@@ -1135,7 +1135,7 @@ final class InvoicingService
     {
         $reason = trim($reason);
         if ($reason === '') {
-            throw new InvoiceRefusedException(InvoiceRefusedException::REASON_REQUIRED, 'Ein Grund ist nötig — die gelöschte Rechnung bleibt mit ihrer Nummer und dem Grund aufbewahrt.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::REASON_REQUIRED, 'Ein Grund ist nötig. Die gelöschte Rechnung bleibt mit ihrer Nummer und dem Grund aufbewahrt.');
         }
         $now = new \DateTimeImmutable();
 
@@ -1144,7 +1144,7 @@ final class InvoicingService
             /** @var PaymentAllocationRepository $allocations */
             $allocations = $this->em->getRepository(PaymentAllocation::class);
             if ($allocations->forInvoice($invoice) !== []) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::HAS_PAYMENTS, $invoice->documentName() . ' trägt Zahlungen — sie wird nicht gelöscht.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::HAS_PAYMENTS, $invoice->documentName() . ' trägt Zahlungen, sie wird nicht gelöscht.');
             }
             $invoice->markDeleted($reason, $this->actor, $now);
             $this->em->persist($invoice);
@@ -1165,11 +1165,11 @@ final class InvoicingService
     {
         $this->assertCorrectable($issued, $fromSource);
         if ($issued->kind() !== $draft->kind) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::KIND_CHANGED, $issued->documentName() . ' bleibt eine ' . $issued->kind()->label() . ' — für die andere Art ein neues Dokument erstellen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::KIND_CHANGED, $issued->documentName() . ' bleibt eine ' . $issued->kind()->label() . '. Für die andere Art ein neues Dokument erstellen.');
         }
         $composed = $this->compose($draft, $issued);
         if ($issued->getCreditNoteOf()?->getId() !== $composed['creditNoteOf']?->getId()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, $issued->documentName() . ' gehört zu einer anderen Rechnung — dafür ein neues Dokument erstellen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, $issued->documentName() . ' gehört zu einer anderen Rechnung. Dafür ein neues Dokument erstellen.');
         }
         $candidate = new Invoice($draft->kind, $composed['contact'], $composed['creditNoteOf'], $this->actor, new \DateTimeImmutable());
         [$lines, $taxes] = $this->materialize($candidate, $composed);
@@ -1193,7 +1193,7 @@ final class InvoicingService
         [$lines, $taxes] = $this->materialize($invoice, $composed);
         $invoice->revise($composed['snapshot'], $lines, $taxes, $payment, $this->actor, $now);
         if ($payment->hasPaymentPart() && ($problems = QrBill::of($invoice)->problems()) !== []) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::PAYMENT_PART, $invoice->documentName() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken — ' . implode(' ', $problems));
+            throw new InvoiceRefusedException(InvoiceRefusedException::PAYMENT_PART, $invoice->documentName() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken. ' . implode(' ', $problems));
         }
         $revisions = $this->em->getRepository(InvoiceRevision::class);
         $invoice->restamp(DocumentStamp::of($invoice, $customer, static fn(string $s): bool => $revisions->findOneBy(['documentStamp' => $s]) !== null));
@@ -1255,15 +1255,15 @@ final class InvoicingService
         }
         if (!$fromSource && $invoice->getSourceType() !== null) {
             $origin = $invoice->subjectLine() ?? trim($invoice->getSourceType() . ' ' . $invoice->getSourceRef());
-            throw new InvoiceRefusedException(InvoiceRefusedException::SOURCED, $invoice->documentName() . ' ist aus «' . $origin . '» fakturiert — sie wird dort geändert und neu fakturiert (oder dort gelöscht), nicht hier.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::SOURCED, $invoice->documentName() . ' ist aus «' . $origin . '» fakturiert. Sie wird dort geändert und neu fakturiert (oder dort gelöscht), nicht hier.');
         }
     }
 
     private function notInJournal(Invoice $invoice): string
     {
         return match (true) {
-            $invoice->isPosted() => $invoice->documentName() . ' ist verbucht und bleibt unverändert — eine Korrektur ist eine Gutschrift.',
-            $invoice->isDraft()  => $invoice->documentName() . ' ist noch ein Entwurf — er wird bearbeitet, nicht korrigiert.',
+            $invoice->isPosted() => $invoice->documentName() . ' ist verbucht und bleibt unverändert. Eine Korrektur ist eine Gutschrift.',
+            $invoice->isDraft()  => $invoice->documentName() . ' ist noch ein Entwurf. Er wird bearbeitet, nicht korrigiert.',
             default              => $invoice->documentName() . ' ist ' . $invoice->state()->label() . ' und bleibt unverändert.',
         };
     }
@@ -1275,9 +1275,9 @@ final class InvoicingService
     public static function creditNoteRefusal(Invoice $invoice): string
     {
         return match (true) {
-            $invoice->isInJournal() => $invoice->documentName() . ' steht im Faktura-Journal und ist noch nicht verbucht — eine Gutschrift erst nach «Journal verbuchen».',
-            $invoice->isVoid()      => $invoice->documentName() . ' ist ' . $invoice->state()->label() . ' und gilt nicht mehr — eine Gutschrift gibt es nur zu einer verbuchten Rechnung.',
-            default                 => $invoice->documentName() . ' ist noch ein Entwurf — sie wird bearbeitet, nicht gutgeschrieben.',
+            $invoice->isInJournal() => $invoice->documentName() . ' steht im Faktura-Journal und ist noch nicht verbucht. Eine Gutschrift erst nach «Journal verbuchen».',
+            $invoice->isVoid()      => $invoice->documentName() . ' ist ' . $invoice->state()->label() . ' und gilt nicht mehr. Eine Gutschrift gibt es nur zu einer verbuchten Rechnung.',
+            default                 => $invoice->documentName() . ' ist noch ein Entwurf. Sie wird bearbeitet, nicht gutgeschrieben.',
         };
     }
 
@@ -1322,8 +1322,8 @@ final class InvoicingService
         }
         // «verbucht» is the UI word for `final` (owner 2026-10-10) — the mask shows this sentence.
         throw new InvoiceRefusedException(InvoiceRefusedException::NOT_INVOICING, match (true) {
-            $invoice->isPosted()    => $invoice->documentName() . ' ist verbucht und bleibt unverändert — eine Korrektur ist eine Gutschrift.',
-            $invoice->isInJournal() => $invoice->documentName() . ' ist fakturiert und steht im Faktura-Journal — sie wird nicht mehr als Entwurf bearbeitet.',
+            $invoice->isPosted()    => $invoice->documentName() . ' ist verbucht und bleibt unverändert. Eine Korrektur ist eine Gutschrift.',
+            $invoice->isInJournal() => $invoice->documentName() . ' ist fakturiert und steht im Faktura-Journal. Sie wird nicht mehr als Entwurf bearbeitet.',
             default                 => $invoice->documentName() . ' ist ' . $invoice->state()->label() . ' und bleibt unverändert.',
         });
     }
@@ -1350,10 +1350,10 @@ final class InvoicingService
         $newParty = $isNew || $existing->getContact()->getId() !== $draft->contactId;
         $currency = strtoupper(trim($draft->currency));
         if ($currency !== DebtorCurrency::base()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::CURRENCY, 'Dokumente werden nur in der Basiswährung ' . DebtorCurrency::base() . ' erstellt (Q6) — «' . $currency . '» ist nicht möglich.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::CURRENCY, 'Dokumente werden nur in der Basiswährung ' . DebtorCurrency::base() . ' erstellt (Q6), «' . $currency . '» ist nicht möglich.');
         }
         if ($draft->kind === InvoiceKind::Invoice && $draft->serviceFrom === null) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::DATES, 'Eine Rechnung braucht ein Leistungsdatum — der MWST-Satz richtet sich danach.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::DATES, 'Eine Rechnung braucht ein Leistungsdatum. Der MWST-Satz richtet sich danach.');
         }
         if ($draft->lines === []) {
             throw new InvoiceRefusedException(InvoiceRefusedException::NO_LINES, 'Ein Dokument braucht mindestens eine Position.');
@@ -1365,7 +1365,7 @@ final class InvoicingService
             throw new InvoiceRefusedException(InvoiceRefusedException::CONTACT_UNKNOWN, "Kontakt {$draft->contactId} gibt es nicht.");
         }
         if ($newParty && !$contact->isActive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::CONTACT_INACTIVE, 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein neues Dokument erstellt.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::CONTACT_INACTIVE, 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein neues Dokument erstellt.');
         }
         /** @var DebtorProfileRepository $profiles */
         $profiles = $this->em->getRepository(DebtorProfile::class);
@@ -1375,7 +1375,7 @@ final class InvoicingService
             throw new InvoiceRefusedException(InvoiceRefusedException::NO_DEBTOR_PROFILE, DebtorProfileService::notDebtor($contact));
         }
         if ($newParty && !$profile->isActive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::DEBTOR_INACTIVE, 'Debitor «' . $contact->displayName() . '» ist inaktiv — kein neues Dokument.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::DEBTOR_INACTIVE, 'Debitor «' . $contact->displayName() . '» ist inaktiv, kein neues Dokument.');
         }
         $termsCode = PaymentTerms::normalizeCode($draft->paymentTermsCode ?? $profile->getPaymentTermsCode());
         $terms     = $this->em->getRepository(PaymentTerms::class)->findByCode($termsCode);
@@ -1383,11 +1383,11 @@ final class InvoicingService
             throw new InvoiceRefusedException(InvoiceRefusedException::TERMS_UNKNOWN, 'Zahlungskonditionen «' . $termsCode . '» gibt es nicht.');
         }
         if (!$terms->isActive() && ($isNew || $existing->getPaymentTermsCode() !== $termsCode)) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::TERMS_INACTIVE, 'Zahlungskonditionen «' . $terms->getLabel() . '» sind inaktiv — beim Debitor andere hinterlegen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::TERMS_INACTIVE, 'Zahlungskonditionen «' . $terms->getLabel() . '» sind inaktiv. Beim Debitor andere hinterlegen.');
         }
         $address = $draft->address ?? $this->invoiceAddressOf($contact);
         if ($address === null) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::NO_ADDRESS, 'Kontakt «' . $contact->displayName() . '» hat keine Adresse — ohne Rechnungsadresse kein Dokument.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::NO_ADDRESS, 'Kontakt «' . $contact->displayName() . '» hat keine Adresse. Ohne Rechnungsadresse kein Dokument.');
         }
         if (!$address->isComplete()) {
             throw new InvoiceRefusedException(InvoiceRefusedException::ADDRESS_INCOMPLETE, 'Die Rechnungsadresse ist unvollständig (Name, PLZ, Ort, Land).');
@@ -1404,7 +1404,7 @@ final class InvoicingService
         if ($draft->kind === InvoiceKind::CreditNote) {
             $creditNoteOf = $draft->creditNoteOfId === null ? null : $this->invoices()->find($draft->creditNoteOfId);
             if ($creditNoteOf === null || $creditNoteOf->isCreditNote()) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, 'Eine Gutschrift bezieht sich auf eine Rechnung — «' . ($draft->creditNoteOfId ?? '?') . '» ist keine.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::CREDIT_NOTE_TARGET, 'Eine Gutschrift bezieht sich auf eine Rechnung, «' . ($draft->creditNoteOfId ?? '?') . '» ist keine.');
             }
             if (!$creditNoteOf->isPosted()) {
                 // While the invoice is `invoicing` nothing is posted: the correction is reinvoice(), and a
@@ -1505,7 +1505,7 @@ final class InvoicingService
                         InvoiceRefusedException::CREDIT_NOTE_RATE,
                         'MWST-Code «' . $rate->code . '»: die Gutschrift löst am ' . $serviceFrom->format('d.m.Y') . ' ' . TaxRate::formatPercent($rate->rate)
                         . ' % auf, ' . $creditNoteOf->documentName() . ' trägt ' . TaxRate::formatPercent($invoiceTax->getTaxRate())
-                        . ' % — eine Gutschrift folgt dem Satz der ursprünglichen Leistung (Leistungsdatum der Rechnung übernehmen).'
+                        . ' %. Eine Gutschrift folgt dem Satz der ursprünglichen Leistung (Leistungsdatum der Rechnung übernehmen).'
                     );
                 }
             }
@@ -1528,13 +1528,13 @@ final class InvoicingService
         $gross    = $exact->roundTo($step);
         $rounding = $gross->subtract($exact);
         if ($draft->kind === InvoiceKind::Invoice && $gross->isNegative()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::NEGATIVE_TOTAL, 'Der Rechnungsbetrag ist negativ — das ist eine Gutschrift, keine Rechnung.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::NEGATIVE_TOTAL, 'Der Rechnungsbetrag ist negativ. Das ist eine Gutschrift, keine Rechnung.');
         }
         if ($isFee && !$gross->isPositive()) {
             throw new InvoiceRefusedException(InvoiceRefusedException::NEGATIVE_TOTAL, 'Eine Gebühr muss positiv sein.');
         }
         if ($draft->kind === InvoiceKind::CreditNote && !$gross->isPositive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::NEGATIVE_TOTAL, 'Der Gutschriftsbetrag muss positiv sein — die Positionen werden wie gedruckt erfasst, das Vorzeichen gibt die Gutschrift.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::NEGATIVE_TOTAL, 'Der Gutschriftsbetrag muss positiv sein. Die Positionen werden wie gedruckt erfasst, das Vorzeichen gibt die Gutschrift.');
         }
         if (!$rounding->isZero()) {
             $lines[] = [
@@ -1611,14 +1611,14 @@ final class InvoicingService
             return null;
         }
         if ($draft->kind === InvoiceKind::CreditNote) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::NO_PAYMENT_PART, 'Eine Gutschrift hat keinen Zahlteil — ohne Zahlungsziel erstellen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::NO_PAYMENT_PART, 'Eine Gutschrift hat keinen Zahlteil. Ohne Zahlungsziel erstellen.');
         }
         $target = $this->em->getRepository(PaymentTarget::class)->findByCode($code);
         if ($target === null) {
             throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_UNKNOWN, 'Zahlungsziel «' . $code . '» gibt es nicht.');
         }
         if (!$target->isActive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_INACTIVE, 'Zahlungsziel «' . $target->getLabel() . '» ist inaktiv — ein anderes wählen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_INACTIVE, 'Zahlungsziel «' . $target->getLabel() . '» ist inaktiv. Ein anderes wählen.');
         }
 
         return $target;
@@ -1657,10 +1657,10 @@ final class InvoicingService
         }
         $target = $this->em->getRepository(PaymentTarget::class)->findByCode($draft->getTargetCode());
         if ($target === null) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_UNKNOWN, $invoice->documentName() . ': Zahlungsziel «' . $draft->getTargetCode() . '» gibt es nicht mehr — im Entwurf ein anderes wählen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_UNKNOWN, $invoice->documentName() . ': Zahlungsziel «' . $draft->getTargetCode() . '» gibt es nicht mehr. Im Entwurf ein anderes wählen.');
         }
         if (!$target->isActive()) {
-            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_INACTIVE, $invoice->documentName() . ': Zahlungsziel «' . $target->getLabel() . '» ist inaktiv — im Entwurf ein anderes wählen.');
+            throw new InvoiceRefusedException(InvoiceRefusedException::TARGET_INACTIVE, $invoice->documentName() . ': Zahlungsziel «' . $target->getLabel() . '» ist inaktiv. Im Entwurf ein anderes wählen.');
         }
 
         return PaymentSnapshot::forDocument($invoice->kind(), $target, Creditor::of($target, Creditor::mandator($this->em)));
@@ -1703,7 +1703,7 @@ final class InvoicingService
         if ($problems !== []) {
             throw new InvoiceRefusedException(
                 InvoiceRefusedException::PAYMENT_PART,
-                $invoice->documentName() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken — ' . implode(' ', $problems) . ' Im Entwurf, beim Zahlungsziel oder beim Mandanten beheben.'
+                $invoice->documentName() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken. ' . implode(' ', $problems) . ' Im Entwurf, beim Zahlungsziel oder beim Mandanten beheben.'
             );
         }
 
@@ -1838,7 +1838,7 @@ final class InvoicingService
             }
             // The reference rule: a NEW document takes active codes only; a re-issue keeps what it carried.
             if (!$code->isActive() && !isset($kept[$code->getCode()])) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::TAX_CODE_INACTIVE, 'Position ' . ($i + 1) . ': MWST-Code «' . $code->getCode() . '» ist inaktiv — nur ein unverändertes Dokument behält ihn.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::TAX_CODE_INACTIVE, 'Position ' . ($i + 1) . ': MWST-Code «' . $code->getCode() . '» ist inaktiv. Nur ein unverändertes Dokument behält ihn.');
             }
             $vatLines[] = new VatLine((string) $i, $line['amount'], $code->getCode());
         }
@@ -1944,7 +1944,7 @@ final class InvoicingService
                 throw new InvoiceRefusedException(
                     InvoiceRefusedException::LINE_TAX_SHARE,
                     'MWST-Code «' . $entry->code . '»: die Positionen sind zu klein, um ihren MWST-Anteil von ' . $entry->tax->toDecimal()
-                    . ' zu tragen (grösste Position ' . $e->largestAmount->toDecimal() . ') — Positionen zusammenfassen oder netto erfassen.',
+                    . ' zu tragen (grösste Position ' . $e->largestAmount->toDecimal() . '). Positionen zusammenfassen oder netto erfassen.',
                     $e
                 );
             }
@@ -1991,10 +1991,10 @@ final class InvoicingService
                 throw new InvoiceRefusedException(InvoiceRefusedException::ACCOUNT_NOT_POSTABLE, $prefix . 'Position ' . ($i + 1) . ': Konto ' . $account . ' gibt es in der Buchhaltung nicht, es ist eine Gruppe oder inaktiv.');
             }
             if ($check->hasType($account, LedgerAccountCheck::TYPE_REVENUE) === false) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::ACCOUNT_NOT_REVENUE, $prefix . 'Position ' . ($i + 1) . ': Konto ' . $account . ' ist kein Ertragskonto — eine Position bucht nur auf ein Konto vom Typ «Ertrag» im Kontenplan.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::ACCOUNT_NOT_REVENUE, $prefix . 'Position ' . ($i + 1) . ': Konto ' . $account . ' ist kein Ertragskonto. Eine Position bucht nur auf ein Konto vom Typ «Ertrag» im Kontenplan.');
             }
             if ($documentChoice && $check->isDocumentAccount($account) === false) {
-                throw new InvoiceRefusedException(InvoiceRefusedException::ACCOUNT_NOT_SELECTABLE, $prefix . 'Position ' . ($i + 1) . ': Konto ' . $account . ' ist im Kontenplan nicht «auf Belegen wählbar» — ein anderes Ertragskonto wählen oder das Konto im Kontenplan freigeben.');
+                throw new InvoiceRefusedException(InvoiceRefusedException::ACCOUNT_NOT_SELECTABLE, $prefix . 'Position ' . ($i + 1) . ': Konto ' . $account . ' ist im Kontenplan nicht «auf Belegen wählbar». Ein anderes Ertragskonto wählen oder das Konto im Kontenplan freigeben.');
             }
         }
     }

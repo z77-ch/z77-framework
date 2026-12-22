@@ -22,7 +22,7 @@
 ?>
 <div class="be-form__region" data-fetch-region="<?= e($prefix) ?>-terms" data-fetch-region-src="<?= e($src) ?>">
 <select id="<?= e($prefix) ?>-terms" name="terms" aria-invalid="<?= !empty($invalid) ? 'true' : 'false' ?>">
-    <option value=""><?= e($inherit) ?><?= $customer !== '' ? ' — ' . e($customer) : '' ?></option>
+    <option value=""><?= e($inherit) ?><?= $customer !== '' ? ' (' . e($customer) . ')' : '' ?></option>
     <?php foreach ($terms as $row): ?>
     <option value="<?= e($row->getCode()) ?>"<?= $row->getCode() === $selected ? ' selected' : '' ?>><?= e($row->getLabel()) ?><?= $row->isActive() ? '' : ' (inaktiv)' ?></option>
     <?php endforeach; ?>

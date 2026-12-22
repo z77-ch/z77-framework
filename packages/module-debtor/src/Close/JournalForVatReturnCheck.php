@@ -27,7 +27,7 @@ final class JournalForVatReturnCheck implements OpenWorkCheckInterface
         $invoices = DI::getUnifiedEntityManager()->getRepository(Invoice::class);
         $count    = $invoices->journalSummary($from, $to)['count'];
         if ($count > 0) {
-            yield Finding::blocking(($count === 1 ? '1 Rechnung' : "{$count} Rechnungen") . ' dieser Periode im Faktura-Journal noch nicht verbucht — zuerst «Journal verbuchen».', 'invoice-journal');
+            yield Finding::blocking(($count === 1 ? '1 Rechnung' : "{$count} Rechnungen") . ' dieser Periode im Faktura-Journal noch nicht verbucht. Zuerst «Journal verbuchen».', 'invoice-journal');
         }
     }
 }

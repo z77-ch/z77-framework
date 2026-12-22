@@ -217,13 +217,13 @@ trait DunningControllerTrait
 
             return $this->redirect($this->dunningListBase() . '/list?' . http_build_query(['view' => DunningListing::VIEW_DUNNED, 'run' => (int) $run->getId()]), 303);
         } catch (DebtorException | AccountingRefusedException $e) {
-            $this->messageService->pushFlashAfterRedirect('error', 'Kein Mahnlauf — ' . $e->getMessage());
+            $this->messageService->pushFlashAfterRedirect('error', 'Kein Mahnlauf: ' . $e->getMessage());
         } catch (DBALException $e) {
             // A deadlock or lock wait timeout: nothing was written — say so instead of a 500 (review 2026-10-13 H4).
             if (!LockConflict::is($e)) {
                 throw $e;
             }
-            $this->messageService->pushFlashAfterRedirect('error', 'Kein Mahnlauf — ' . LockConflict::MESSAGE);
+            $this->messageService->pushFlashAfterRedirect('error', 'Kein Mahnlauf: ' . LockConflict::MESSAGE);
         }
 
         return $this->redirect($this->dunningListBase() . '/list?as_of=' . $asOf->format('Y-m-d'), 303);
@@ -329,7 +329,7 @@ trait DunningControllerTrait
             return $this->redirect($list, 303);
         }
         if (($reason = DunningMails::skipReason($notice)) !== null) {
-            $this->messageService->pushFlashAfterRedirect('error', $name . ': ' . $reason . ' — keine E-Mail eingereiht.');
+            $this->messageService->pushFlashAfterRedirect('error', $name . ': ' . $reason . '. Keine E-Mail eingereiht.');
 
             return $this->redirect($list, 303);
         }
@@ -364,7 +364,7 @@ trait DunningControllerTrait
         $back    = self::dunningBack($request->getGetParameter('back'));
         $asked   = self::dunningNoticeIdsOf($request->getGetParameter('notice'));
         if ($asked === []) {
-            $this->messageService->pushFlashAfterRedirect('error', 'Keine Mahnung ausgewählt — in «Gemahnt» ankreuzen.');
+            $this->messageService->pushFlashAfterRedirect('error', 'Keine Mahnung ausgewählt. In «Gemahnt» ankreuzen.');
 
             return $this->redirect($this->dunningListBase() . '/list?' . $back, 303);
         }
@@ -373,7 +373,7 @@ trait DunningControllerTrait
         [$send, $skip, $done, $stale] = $this->dunningMailPlan($asked, $mails);
         $response = $this->html([
             'send'       => array_map(fn(DunningNotice $n) => ['notice' => $n, 'name' => $this->dunningNoticeName($n), 'mail' => $mails->compose($n, $senders->default())], $send),
-            'skip'       => array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n) . ' — ' . DunningMails::skipReason($n), $skip),
+            'skip'       => array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n) . ' (' . DunningMails::skipReason($n) . ')', $skip),
             'done'       => array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n), $done),
             'stale'      => $stale,
             'ids'        => implode(',', array_map(static fn(DunningNotice $n) => (int) $n->getId(), $send)),
@@ -428,7 +428,7 @@ trait DunningControllerTrait
         }
         $count   = count($queued);
         $rate    = $mails->mailer()->rate();
-        $message = $count === 0 ? 'Keine E-Mail eingereiht.' : ($count === 1 ? '1 E-Mail' : $count . ' E-Mails') . ' im Postausgang' . ($rate !== '' ? ' — Versand ' . $rate : '') . '.';
+        $message = $count === 0 ? 'Keine E-Mail eingereiht.' : ($count === 1 ? '1 E-Mail' : $count . ' E-Mails') . ' im Postausgang' . ($rate !== '' ? ', Versand ' . $rate : '') . '.';
         if ($skip !== []) {
             $message .= ' Ohne E-Mail-Adresse übersprungen: ' . implode(', ', array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n), $skip)) . '.';
         }
@@ -436,7 +436,7 @@ trait DunningControllerTrait
             $message .= ' Bereits versendet oder im Postausgang: ' . implode(', ', array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n), $done)) . '.';
         }
         if ($stale > 0) {
-            $message .= ' ' . ($stale === 1 ? '1 Mahnung ist' : $stale . ' Mahnungen sind') . ' nicht mehr offen gemahnt — ausgelassen.';
+            $message .= ' ' . ($stale === 1 ? '1 Mahnung ist' : $stale . ' Mahnungen sind') . ' nicht mehr offen gemahnt, ausgelassen.';
         }
         $this->messageService->pushFlashAfterRedirect($count === 0 ? 'error' : 'success', $message);
 

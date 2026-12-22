@@ -57,7 +57,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
         <?php if (!$posted): ?>
         <?php if ($blockers !== []): ?>
         <div class="be-modal__alert be-modal__alert--error" role="status" data-journal-blocked="<?= count($blockers) ?>">
-            <strong>Verbuchen gesperrt — <?= count($blockers) === 1 ? '1 Dokument muss' : count($blockers) . ' Dokumente müssen' ?> neu fakturiert werden:</strong>
+            <strong>Verbuchen gesperrt: <?= count($blockers) === 1 ? '1 Dokument muss' : count($blockers) . ' Dokumente müssen' ?> neu fakturiert werden:</strong>
             <?php foreach ($blockers as $i => $blocker): ?><?= $i > 0 ? ' · ' : ' ' ?><a href="<?= e($invoiceBase . '/edit?id=' . $blocker['id']) ?>" data-window-open="<?= e($invoiceBase . '/edit?id=' . $blocker['id']) ?>"><?= e($blocker['name']) ?></a> <small>(<?= e($blocker['reason']) ?>)</small><?php endforeach; ?>
         </div>
         <?php elseif ($totals['count'] > 0): ?>
@@ -77,7 +77,7 @@ $posted      = $view === InvoiceJournalListing::VIEW_POSTED;
                 $id    = (int) $document->getId();
                 $url   = $invoiceBase . '/edit?id=' . $id;
                 $sign  = $document->kind()->sign();
-                $title = 'fakturiert — im Faktura-Journal, noch nicht verbucht';
+                $title = 'fakturiert: im Faktura-Journal, noch nicht verbucht';
                 ?>
                 <div class="be-list__item" data-invoice-id="<?= $id ?>">
                     <div class="be-list__row">

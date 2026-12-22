@@ -178,7 +178,7 @@ trait DunningLevelControllerTrait
                         ->addCommand('close-modal')
                         ->addCommand('reload');
                 } catch (MasterDataCodeChangedException) {
-                    return $this->fetchError('Der Code ist nach dem Anlegen fix — für eine andere Mahnstufe einen neuen Code anlegen.');
+                    return $this->fetchError('Der Code ist nach dem Anlegen fix. Für eine andere Mahnstufe einen neuen Code anlegen.');
                 } catch (InvalidMasterDataException $e) {
                     /** @var DunningLevelValidator $validator */
                     $validator = $e->validator;

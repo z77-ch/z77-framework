@@ -71,7 +71,7 @@ final class LogoDrive
             originalName: 'firmenlogo-' . $use . '.' . $ext,
             mimeType:     $mime,
             folderId:     $drive->root()->getId(),
-            displayName:  'Firmenlogo ' . $label . ($companyName !== '' ? ' — ' . $companyName : ''),
+            displayName:  'Firmenlogo ' . $label . ($companyName !== '' ? ', ' . $companyName : ''),
             // The image is the derived variant already: no further size ladder, only the Drive's thumbnail.
             showOriginal: true,
         ));

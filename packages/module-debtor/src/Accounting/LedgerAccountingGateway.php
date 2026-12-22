@@ -195,7 +195,7 @@ final class LedgerAccountingGateway implements AccountingGateway
         if ($number === null || !$this->ledger->accountExists($number)) {
             throw new AccountingRefusedException(
                 AccountingRefusedException::VAT_ACCOUNT_MISSING,
-                'Für die MWST-Kategorie «' . $category . '» ist kein buchbares Konto hinterlegt — ' . LedgerService::MANDATOR_HINT
+                'Für die MWST-Kategorie «' . $category . '» ist kein buchbares Konto hinterlegt: ' . LedgerService::MANDATOR_HINT
                 . ($number !== null ? ' (Konto ' . $number . ' gibt es nicht, ist eine Gruppe oder inaktiv).' : '.')
             );
         }

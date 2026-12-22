@@ -8,17 +8,17 @@
  */
 ?>
 <h3>Firmenlogo hochladen</h3>
-<p>Das Logo deiner Firma erscheint an vier Orten: auf den <strong>Belegen (PDF)</strong> — Rechnung, Offerte, Mahnung —, oben in jeder <strong>E-Mail</strong>, auf der <strong>Anmeldeseite</strong> des Backends und im Kopf und Fuss der <strong>Website</strong>. Lade ein Bild hoch (PNG, JPG oder GIF, höchstens 5 MB) und klicke «Speichern» — die passenden Grössen macht das System selbst: für den Druck in der hochgeladenen Auflösung (höchstens 2000 Pixel), für E-Mail und Anmeldung klein und scharf, für die Website in Kopfgrösse. Um Pixel und Auflösung musst du dich nicht kümmern. Ein PNG mit durchsichtigem Hintergrund bleibt durchsichtig.</p>
+<p>Das Logo deiner Firma erscheint an vier Orten: auf den <strong>Belegen (PDF)</strong> (Rechnung, Offerte, Mahnung), oben in jeder <strong>E-Mail</strong>, auf der <strong>Anmeldeseite</strong> des Backends und im Kopf und Fuss der <strong>Website</strong>. Lade ein Bild hoch (PNG, JPG oder GIF, höchstens 5 MB) und klicke «Speichern». Die passenden Grössen macht das System selbst: für den Druck in der hochgeladenen Auflösung (höchstens 2000 Pixel), für E-Mail und Anmeldung klein und scharf, für die Website in Kopfgrösse. Um Pixel und Auflösung musst du dich nicht kümmern. Ein PNG mit durchsichtigem Hintergrund bleibt durchsichtig.</p>
 <p>Die Liste «Heute» zeigt, was jede Verwendung jetzt zeigt: das hochgeladene Logo, <strong>kein Logo</strong> oder <strong>eigenes Design</strong>. Auf der Anmeldeseite erscheint ohne eigenes Anmelde-Logo das Logo der E-Mails.</p>
-<p>Die Logos liegen in der Ablage: Belege, E-Mail und Anmeldung im geschützten Bereich «Firmenlogo», das Website-Logo im öffentlichen Bereich «Website-Logo» — nur dieses eine Bild ist dort öffentlich abrufbar. Ein ersetztes oder entferntes Logo kommt in den Papierkorb der Ablage und lässt sich von dort wiederherstellen.</p>
+<p>Die Logos liegen in der Ablage: Belege, E-Mail und Anmeldung im geschützten Bereich «Firmenlogo», das Website-Logo im öffentlichen Bereich «Website-Logo»; nur dieses eine Bild ist dort öffentlich abrufbar. Ein ersetztes oder entferntes Logo kommt in den Papierkorb der Ablage und lässt sich von dort wiederherstellen.</p>
 
 <section data-help-field="one_for_all">
 <h4>Ein Logo für alle</h4>
-<p>Eingeschaltet (Standard): ein einziges Bild für alle Verwendungen. Ausgeschaltet: für jede Verwendung ein eigenes Feld — z.B. ein ausführliches Logo für die Belege und ein schlichtes für E-Mail und Website. Ein leer gelassenes Feld ändert an seiner Verwendung nichts.</p>
+<p>Eingeschaltet (Standard): ein einziges Bild für alle Verwendungen. Ausgeschaltet: für jede Verwendung ein eigenes Feld, z.B. ein ausführliches Logo für die Belege und ein schlichtes für E-Mail und Website. Ein leer gelassenes Feld ändert an seiner Verwendung nichts.</p>
 </section>
 <section data-help-field="logo_all">
 <h4>Logo</h4>
-<p>Das Bild für alle Verwendungen: PNG, JPG oder GIF, höchstens 5 MB und 4000 × 4000 Pixel. SVG wird nicht angenommen — viele E-Mail-Programme zeigen es nicht an. Am besten ein PNG mit durchsichtigem Hintergrund, mindestens etwa 600 Pixel breit, damit es gedruckt scharf ist.</p>
+<p>Das Bild für alle Verwendungen: PNG, JPG oder GIF, höchstens 5 MB und 4000 × 4000 Pixel. SVG wird nicht angenommen, viele E-Mail-Programme zeigen es nicht an. Am besten ein PNG mit durchsichtigem Hintergrund, mindestens etwa 600 Pixel breit, damit es gedruckt scharf ist.</p>
 </section>
 <section data-help-field="logo_print">
 <h4>Belege (PDF)</h4>
@@ -26,7 +26,7 @@
 </section>
 <section data-help-field="logo_email">
 <h4>E-Mail</h4>
-<p>Das Logo oben in jeder E-Mail (Rechnungsversand, Anmeldecode, …). Das System macht daraus eine kleine Datei, angezeigt höchstens 300 Pixel breit und 60 Pixel hoch — auch Outlook zeigt sie in dieser Grösse. Ein breiter Schriftzug bleibt so lesbar.</p>
+<p>Das Logo oben in jeder E-Mail (Rechnungsversand, Anmeldecode, …). Das System macht daraus eine kleine Datei, angezeigt höchstens 300 Pixel breit und 60 Pixel hoch; auch Outlook zeigt sie in dieser Grösse. Ein breiter Schriftzug bleibt so lesbar.</p>
 </section>
 <section data-help-field="logo_login">
 <h4>Anmeldung</h4>
@@ -38,11 +38,11 @@
 </section>
 <section data-help-field="own_design">
 <h4>Eigenes Design</h4>
-<p>«Eigenes Design» heisst: dein Projekt hat die Anmeldeseite oder den Kopf der Website selbst gestaltet. Dort entscheidet diese Gestaltung, was erscheint — das hier hochgeladene Logo wird dort <strong>nicht</strong> verwendet, auch nicht mit «Ein Logo für alle»; es gilt nur für die übrigen Verwendungen. Das Fenster nimmt für diese Verwendungen kein Bild an, und der Schritt «Firmenlogo … hinterlegen» auf der Übersicht zählt sie nicht.</p>
+<p>«Eigenes Design» heisst: dein Projekt hat die Anmeldeseite oder den Kopf der Website selbst gestaltet. Dort entscheidet diese Gestaltung, was erscheint. Das hier hochgeladene Logo wird dort <strong>nicht</strong> verwendet, auch nicht mit «Ein Logo für alle»; es gilt nur für die übrigen Verwendungen. Das Fenster nimmt für diese Verwendungen kein Bild an, und der Schritt «Firmenlogo … hinterlegen» auf der Übersicht zählt sie nicht.</p>
 <p>Soll das Logo trotzdem auf der Anmeldeseite oder der Website erscheinen, gibt es zwei Wege (Sache des Entwicklers):</p>
 <ul>
-<li><strong>Die eigene Gestaltung entfernen</strong> — die eigene Vorlage im Ordner <code>override/</code> des Projekts löschen (<code>partials/brandMark</code> für Anmeldung und Website, <code>partials/header</code> für die Website). Dann gilt wieder die mitgelieferte Gestaltung mit diesem Logo.</li>
-<li><strong>Das Logo in der eigenen Vorlage zeigen</strong> — dort das Markenzeichen <code>partials/brandMark</code> darstellen, mit <code>logo</code> für die Anmeldung, mit <code>siteLogo</code> für die Website. Das Fenster zeigt danach weiterhin «eigenes Design», weil es nicht sehen kann, was die eigene Vorlage darstellt.</li>
+<li><strong>Die eigene Gestaltung entfernen</strong>: die eigene Vorlage im Ordner <code>override/</code> des Projekts löschen (<code>partials/brandMark</code> für Anmeldung und Website, <code>partials/header</code> für die Website). Dann gilt wieder die mitgelieferte Gestaltung mit diesem Logo.</li>
+<li><strong>Das Logo in der eigenen Vorlage zeigen</strong>: dort das Markenzeichen <code>partials/brandMark</code> darstellen, mit <code>logo</code> für die Anmeldung, mit <code>siteLogo</code> für die Website. Das Fenster zeigt danach weiterhin «eigenes Design», weil es nicht sehen kann, was die eigene Vorlage darstellt.</li>
 </ul>
 </section>
 

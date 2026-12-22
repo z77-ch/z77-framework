@@ -97,7 +97,7 @@ final class PaymentForm
         if ($this->errors === [] && $this->values['rest_loss'] !== '') {
             $rest = $open->subtract($amounts['payment'])->subtract($amounts['discount'])->subtract($amounts['charges']);
             if ($rest->isNegative()) {
-                $this->errors['loss'] = 'Zahlung, Skonto und Gebühren übersteigen den offenen Betrag — kein Rest für den Verlust.';
+                $this->errors['loss'] = 'Zahlung, Skonto und Gebühren übersteigen den offenen Betrag, kein Rest für den Verlust.';
             } else {
                 $amounts['loss']      = $rest;
                 $this->values['loss'] = AmountFormat::field($rest);

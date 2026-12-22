@@ -183,8 +183,8 @@ final class QrBill
         } elseif (!$payment->hasPaymentPart()) {
             // A final document is never re-issued (review 2026-09-30): the way out is a credit note and a new invoice.
             $bill->problems[] = !$document->isDraft()
-                ? 'Ohne Zahlteil ausgestellt und verbucht — er lässt sich nicht nachtragen; nötigenfalls Gutschrift und neue Rechnung mit Zahlungsziel.'
-                : 'Ohne Zahlungsziel erstellt — kein Zahlteil. Im Entwurf ein Zahlungsziel wählen und speichern.';
+                ? 'Ohne Zahlteil ausgestellt und verbucht. Er lässt sich nicht nachtragen; nötigenfalls Gutschrift und neue Rechnung mit Zahlungsziel.'
+                : 'Ohne Zahlungsziel erstellt, kein Zahlteil. Im Entwurf ein Zahlungsziel wählen und speichern.';
         } else {
             $bill->pending = $document->isDraft();
             $bill->check();
@@ -318,7 +318,7 @@ final class QrBill
         if (!Iban::isWellFormed($iban) || !Iban::hasValidCheckDigits($iban) || !Iban::isSwissArea($iban)) {
             $this->problems[] = 'Das Konto ' . Iban::format($iban) . ' ist keine gültige schweizerische oder liechtensteinische IBAN.';
         } elseif ($this->referenceType === PaymentSnapshot::REFERENCE_QRR && !Iban::isQrIban($iban)) {
-            $this->problems[] = 'Eine QR-Referenz verlangt eine QR-IBAN — ' . Iban::format($iban) . ' ist keine.';
+            $this->problems[] = 'Eine QR-Referenz verlangt eine QR-IBAN, ' . Iban::format($iban) . ' ist keine.';
         } elseif ($this->referenceType === PaymentSnapshot::REFERENCE_NON && Iban::isQrIban($iban)) {
             $this->problems[] = 'Eine QR-IBAN wird nie ohne Referenz gedruckt (die Bank weist die Zahlung ab).';
         }

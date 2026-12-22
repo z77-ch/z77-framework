@@ -172,7 +172,7 @@ trait PaymentTermsControllerTrait
 
                     return $answer->addCommand('close-modal');
                 } catch (MasterDataCodeChangedException) {
-                    return $this->fetchError('Der Code ist nach dem Anlegen fix — für andere Konditionen einen neuen Code anlegen.');
+                    return $this->fetchError('Der Code ist nach dem Anlegen fix. Für andere Konditionen einen neuen Code anlegen.');
                 } catch (InvalidMasterDataException $e) {
                     /** @var PaymentTermsValidator $validator */
                     $validator = $e->validator;

@@ -1326,7 +1326,7 @@ $db->executeStatement('UPDATE sales_order SET contact_id = ? WHERE id = ?', [$pr
 $m27o    = $em->getRepository(SalesOrder::class)->withLines((int) $m27o->getId());
 $m27Kept = $svc->update((int) $m27o->getId(), (int) $db->fetchOne('SELECT version FROM sales_order WHERE id = ?', [$m27o->getId()]), new $D($prospectId, '2026-10-19', 'behalten', lines: $m27Lines($m27o)));
 check('M27 a NEW order for a contact without a debtor profile is refused on `contact_id` («… ist noch kein Debitor — zuerst als Debitor anlegen.»), no number drawn; a customer CHANGE to one is refused too; an order that already holds such a customer saves (its booking print opens the profile, plan D9)',
-    ($m27New['contact_id'] ?? '') === '«Interessent AG» ist noch kein Debitor — zuerst als Debitor anlegen.' && count($m27New) === 1
+    ($m27New['contact_id'] ?? '') === '«Interessent AG» ist noch kein Debitor. Zuerst als Debitor anlegen.' && count($m27New) === 1
     && (int) $db->fetchOne("SELECT last_number FROM number_range WHERE name = 'order'") === $m27Number + 1
     && ($m27Change['contact_id'] ?? '') === $m27New['contact_id']
     && $m27Kept->getSubject() === 'behalten' && $m27Kept->getContact()->getId() === $prospectId);
@@ -1769,7 +1769,7 @@ check('M46 the POST queues ONE mail as the CHOSEN identity (index 1 «Verkauf»)
     && json_decode($mlConfRows[0]['attachments'], true) === ['order-pdf:' . $mlId . '@order-confirmation~v' . (int) $db->fetchOne('SELECT version FROM sales_order WHERE id = ?', [$mlId])]
     && $mlConfRows[0]['created_by'] === 'sachbearbeiter'
     && ($mlCmds[0]['action'] ?? '') === 'open-window' && ($mlCmds[0]['url'] ?? '') === '/backend/order/order/edit?id=' . $mlId
-    && ($host->messageService->flashes[0] ?? []) === ['success', 'Auftragsbestätigung ' . $mlNr . ': E-Mail im Postausgang — Versand 10 pro Minute.', 'in-place'],
+    && ($host->messageService->flashes[0] ?? []) === ['success', 'Auftragsbestätigung ' . $mlNr . ': E-Mail im Postausgang, Versand 10 pro Minute.', 'in-place'],
     json_encode([$mlCmds, $host->messageService->flashes, count($mlConfRows)], JSON_UNESCAPED_UNICODE));
 
 // Resend: the confirmation says what went out, the button reads «Erneut senden», the POST queues a second mail.
@@ -1813,7 +1813,7 @@ $mlNone = $host->fetchErrorText;
 check('M48 refused, nothing queued: the delivery note of a confirmed order («… gibt es so nicht per E-Mail …»); an order without e-mail — the confirmation says «keine E-Mail-Adresse» without a send button, the POST refuses; a foreign identity index; a user without identity («Erfasse zuerst …»)',
     (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox') === $mlBefore
     && str_contains((string) $mlNotOffered, 'Lieferschein ' . $mlNr . ' gibt es so nicht per E-Mail')
-    && str_contains($mlNoMailPage, 'keine E-Mail-Adresse — keine E-Mail möglich') && !str_contains($mlNoMailPage, 'type="submit"') && !str_contains($mlNoMailPage, 'name="sender"')
+    && str_contains($mlNoMailPage, 'keine E-Mail-Adresse. Keine E-Mail möglich') && !str_contains($mlNoMailPage, 'type="submit"') && !str_contains($mlNoMailPage, 'name="sender"')
     && str_contains((string) $mlNoMailPost, 'keine E-Mail-Adresse. Keine E-Mail eingereiht')
     && str_contains((string) $mlForeign, 'gehört nicht zu deinem User') && str_contains((string) $mlNone, 'Erfasse zuerst eine E-Mail an deinem User.'),
     json_encode([$mlNotOffered, $mlNoMailPost, $mlForeign, $mlNone], JSON_UNESCAPED_UNICODE));

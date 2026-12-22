@@ -241,7 +241,7 @@ trait BankImportControllerTrait
 
         $file = $request->getUploadedFile('file');
         if ($file === null) {
-            return $this->bankUploadRefusal($fetch, '', 'Keine Datei empfangen — eine camt.054-Datei (XML) wählen.');
+            return $this->bankUploadRefusal($fetch, '', 'Keine Datei empfangen. Eine camt.054-Datei (XML) wählen.');
         }
 
         $refusal = $policy->check($file);
@@ -329,12 +329,12 @@ trait BankImportControllerTrait
             }
         } else {
             $summary = $imported === 0
-                ? 'keine neue Meldung — ' . ($skipped === 1 ? 'sie war bereits eingelesen' : 'alle ' . $skipped . ' waren bereits eingelesen')
+                ? 'keine neue Meldung, ' . ($skipped === 1 ? 'sie war bereits eingelesen' : 'alle ' . $skipped . ' waren bereits eingelesen')
                 : ($imported === 1 ? '1 Meldung importiert' : $imported . ' Meldungen importiert')
                     . ($skipped > 0 ? ', ' . $skipped . ' bereits vorhanden' : '');
         }
         if ($failed !== []) {
-            $message = $zipName . ': ' . $summary . ' — nicht übernommen: ' . implode(' · ', $failed);
+            $message = $zipName . ': ' . $summary . '. Nicht übernommen: ' . implode(' · ', $failed);
             if ($fetch && $imported > 0) {
                 // The imported ones show up in the list; the row keeps saying what was refused.
                 return $this->json(['status' => 'error', 'name' => $zipName, 'message' => $message, 'commands' => $this->bankListCommands()]);
@@ -446,13 +446,13 @@ trait BankImportControllerTrait
             $counts = $booked->countPerState();
             $this->messageService->pushFlashAfterRedirect('success', 'Verbucht: ' . $counts['booked'] . ' Zahlungseingänge, ' . $counts['unmatched'] . ' offen geblieben.');
         } catch (DebtorException | AccountingRefusedException $e) {
-            $this->messageService->pushFlashAfterRedirect('error', 'Nichts verbucht — ' . $e->getMessage());
+            $this->messageService->pushFlashAfterRedirect('error', 'Nichts verbucht: ' . $e->getMessage());
         } catch (DBALException $e) {
             // A deadlock or lock wait timeout: nothing was written — say so instead of a 500 (review 2026-10-13 H4).
             if (!LockConflict::is($e)) {
                 throw $e;
             }
-            $this->messageService->pushFlashAfterRedirect('error', 'Nichts verbucht — ' . LockConflict::MESSAGE);
+            $this->messageService->pushFlashAfterRedirect('error', 'Nichts verbucht: ' . LockConflict::MESSAGE);
         }
 
         return $this->redirect($this->bankImportListBase() . '/detail?id=' . $message->getId(), 303);
@@ -493,7 +493,7 @@ trait BankImportControllerTrait
         $post = $this->bankRowPost();
         try {
             $ignore      = (string) ($post['value'] ?? '1') !== '0';
-            $transaction = $this->bankImportService()->ignore((int) ($post['transaction'] ?? 0), $ignore, $ignore ? null : 'Zurückgenommen — bitte zuordnen.');
+            $transaction = $this->bankImportService()->ignore((int) ($post['transaction'] ?? 0), $ignore, $ignore ? null : 'Zurückgenommen. Bitte zuordnen.');
 
             return $this->bankRowAnswer($message, $transaction, 'Transaktion ' . $transaction->getPosition() . ($ignore ? ' ignoriert.' : ' wieder offen.'));
         } catch (DebtorException $e) {
@@ -542,7 +542,7 @@ trait BankImportControllerTrait
                 }
             }
             if ($taken === 0 && $refused === []) {
-                return $this->bankMatchAnswer('Nichts angekreuzt — nichts zugeordnet.', 'error');
+                return $this->bankMatchAnswer('Nichts angekreuzt, nichts zugeordnet.', 'error');
             }
 
             return $this->bankMatchAnswer(

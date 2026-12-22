@@ -26,7 +26,7 @@ $rateLine = fn(TaxRate $rate): string => $this->partial('Backend/TaxCodeControll
                     <span class="be-tree__toggle" aria-hidden="true"></span>
 
                     <label class="be-switch be-switch--sm be-tree__switch"
-                           title="<?= $code->isActive() ? 'Aktiv — wird für neue Belege angeboten' : 'Inaktiv — nur noch für bestehende Belege' ?>">
+                           title="<?= $code->isActive() ? 'Aktiv: wird für neue Belege angeboten' : 'Inaktiv: nur noch für bestehende Belege' ?>">
                         <input type="checkbox" class="be-switch__input"
                                data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= e($id) ?>"<?= $code->isActive() ? ' checked' : '' ?>>
                         <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

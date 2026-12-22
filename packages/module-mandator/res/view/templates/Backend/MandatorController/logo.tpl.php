@@ -127,7 +127,7 @@ $cancelHref = $window ? '' : $actionBase . '/edit';
         <?php endif; ?>
 
         <?php if (!empty($own)): ?>
-        <p class="be-form__hint be-form__hint--warn" data-mandator-logo-own><?= e(LogoUses::words($own)) ?>: eigenes Design dieses Projekts — das hochgeladene Logo erscheint dort nicht.</p>
+        <p class="be-form__hint be-form__hint--warn" data-mandator-logo-own><?= e(LogoUses::words($own)) ?>: eigenes Design dieses Projekts. Das hochgeladene Logo erscheint dort nicht.</p>
         <?php endif; ?>
 
         <div class="be-list__table" style="--be-list-cols: 8rem minmax(0, 1fr) auto" data-mandator-logo-uses>

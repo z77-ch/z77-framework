@@ -38,7 +38,7 @@ final class UnbookedTransactionsCheck implements OpenWorkCheckInterface
         foreach ($found['rows'] as $row) {
             yield Finding::blocking(
                 'Zahlungseingang vom ' . (new \DateTimeImmutable((string) $row['value_date']))->format('d.m.Y') . ' über ' . $row['amount'] . ' ' . $row['currency']
-                . ' (Meldung ' . $row['message_ref'] . ') ist noch nicht verbucht — zuordnen und verbuchen, oder ignorieren.',
+                . ' (Meldung ' . $row['message_ref'] . ') ist noch nicht verbucht. Zuordnen und verbuchen, oder ignorieren.',
                 'bank-transaction:' . $row['id']
             );
         }

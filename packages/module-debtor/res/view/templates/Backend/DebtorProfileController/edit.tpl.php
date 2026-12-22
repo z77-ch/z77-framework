@@ -56,7 +56,7 @@ $fieldError = function (string $name) use ($validator): string {
             <div class="be-form__field" data-z77-field-wrapper>
                 <label>Zahlungskonditionen</label>
                 <select name="payment_terms_code" required aria-invalid="<?= $validator->hasFieldError('payment_terms_code') ? 'true' : 'false' ?>">
-                    <option value="">— wählen —</option>
+                    <option value="">Bitte wählen</option>
                     <?php foreach ($terms as $row): ?>
                     <option value="<?= e($row->getCode()) ?>"<?= $row->getCode() === $entry->getPaymentTermsCode() ? ' selected' : '' ?>>
                         <?= e($row->getLabel()) ?><?= $row->isActive() ? '' : ' (inaktiv)' ?>

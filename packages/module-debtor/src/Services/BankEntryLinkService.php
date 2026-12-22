@@ -145,12 +145,12 @@ final class BankEntryLinkService
                 $out['linked']++;
                 $out['notes'][] = 'Eintrag ' . $take['ref'] . ' (' . self::label($take['count']) . '): Bankbewegung vom ' . $take['date'] . ' zugeordnet (Referenz)';
             } catch (BankImportRefusedException $e) {
-                $out['notes'][] = 'Eintrag ' . $take['ref'] . ': nicht zugeordnet — ' . $e->getMessage();
+                $out['notes'][] = 'Eintrag ' . $take['ref'] . ': nicht zugeordnet. ' . $e->getMessage();
             } catch (DBALException $e) {
                 if (!LockConflict::is($e)) {
                     throw $e;
                 }
-                $out['notes'][] = 'Eintrag ' . $take['ref'] . ': gleichzeitig bearbeitet — der nächste Lauf ordnet zu';
+                $out['notes'][] = 'Eintrag ' . $take['ref'] . ': gleichzeitig bearbeitet, der nächste Lauf ordnet zu';
             }
         }
 
@@ -178,11 +178,11 @@ final class BankEntryLinkService
             $totals   = $this->transactions()->entryTotals([$entryRef])[$entryRef] ?? null;
             $movement = $this->links()->freeMovement($movementId);
             if ($totals === null || $movement === null || !$movement->isCredit() || $movement->getEntryRef() !== $entryRef) {
-                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Die Bankbewegung ist nicht mehr frei oder gehört nicht zu diesem Eintrag — neu laden.');
+                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Die Bankbewegung ist nicht mehr frei oder gehört nicht zu diesem Eintrag. Neu laden.');
             }
             $problem = self::disagreement($totals, $movement);
             if ($problem !== null) {
-                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, $problem . ' — nicht zugeordnet.');
+                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, $problem . ', nicht zugeordnet.');
             }
             $this->link($movementId, self::entryKey($entryRef), $totals['count'], BankLink::BASIS_REFERENCE);
         });
@@ -207,12 +207,12 @@ final class BankEntryLinkService
             }
             $group = $this->transactions()->dayGroups(null, 1, $messageId, $day)[0] ?? null;
             if ($group === null) {
-                throw new BankImportRefusedException(BankImportRefusedException::NOT_FOUND, 'Diese Zahlungen gibt es nicht mehr — neu laden.');
+                throw new BankImportRefusedException(BankImportRefusedException::NOT_FOUND, 'Diese Zahlungen gibt es nicht mehr. Neu laden.');
             }
             $candidates = $this->dayCandidates($group);
             $ids        = array_map(static fn(BankMovement $m) => (int) $m->getId(), $candidates);
             if (!in_array($movementId, $ids, true)) {
-                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Die Bankbewegung passt nicht (mehr) zu den Zahlungen vom ' . self::dayLabel($day) . ' — Tag, Betrag und Anzahl müssen stimmen.');
+                throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Die Bankbewegung passt nicht (mehr) zu den Zahlungen vom ' . self::dayLabel($day) . '. Tag, Betrag und Anzahl müssen stimmen.');
             }
             $basis = count($candidates) === 1 && !$this->dayRival($group) ? BankLink::BASIS_PROPOSAL : BankLink::BASIS_MANUAL;
             $this->link($movementId, self::dayKey($messageId, $day), $group['count'], $basis);
@@ -228,7 +228,7 @@ final class BankEntryLinkService
     public function release(string $ownerKey): void
     {
         if (!preg_match('/^' . preg_quote(self::DAY_PREFIX, '/') . '(\d{1,10}):(\d{8})$/', $ownerKey, $m)) {
-            throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Eine Zuordnung über die Referenz der Bank wird nicht gelöst — sie stimmt.');
+            throw new BankImportRefusedException(BankImportRefusedException::BANK_LINK, 'Eine Zuordnung über die Referenz der Bank wird nicht gelöst, sie stimmt.');
         }
         $this->unitOfWork(function () use ($ownerKey, $m): void {
             $this->messages()->lockRow((int) $m[1]);

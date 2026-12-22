@@ -85,12 +85,12 @@ $fieldError = function (string $name) use ($validator): string {
         <div class="be-form__grid" data-z77-field-wrapper>
             <?php for ($row = 1; $row <= $maxTiers; $row++): ?>
             <div class="be-form__field">
-                <label>Stufe <?= $row ?> — Tage</label>
+                <label>Stufe <?= $row ?>: Tage</label>
                 <input type="number" name="discount_days[<?= $row ?>]" min="1" max="365" autocomplete="off"
                        value="<?= e((string) ($entry->getDiscounts()[$row - 1]['days'] ?? '')) ?>">
             </div>
             <div class="be-form__field">
-                <label>Stufe <?= $row ?> — Prozent</label>
+                <label>Stufe <?= $row ?>: Prozent</label>
                 <input type="text" name="discount_percent[<?= $row ?>]" maxlength="6" autocomplete="off" inputmode="decimal"
                        value="<?= e($percents[$row] ?? '') ?>">
                 <?php if (isset($tierErrors[$row])): ?>

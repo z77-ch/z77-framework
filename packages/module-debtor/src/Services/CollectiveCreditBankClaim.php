@@ -36,7 +36,7 @@ final class CollectiveCreditBankClaim implements BankMovementClaimInterface
         foreach ($em->getRepository(PaymentTarget::class)->allInOrder() as $target) {
             if ($target->isActive() && in_array($iban, [Iban::normalize($target->getIban()), Iban::normalize($target->getQrIban())], true)) {
                 // One sentence for both refusals of financial: «Privat» and «Geschäftlich buchen …» (BANK-POST-CLAIM-001).
-                return 'Die Gutschrift vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist ein Sammeleingang von QR-Zahlungen — sie gehört zu den Zahlungseingängen und wird weder privat gesetzt noch hier gebucht. '
+                return 'Die Gutschrift vom ' . $movement->getBookingDate()->format('d.m.Y') . ' ist ein Sammeleingang von QR-Zahlungen. Sie gehört zu den Zahlungseingängen und wird weder privat gesetzt noch hier gebucht. '
                     . 'Zugeordnet wird sie unter Debitoren › Zahlungseingänge mit «Bankabgleich …».';
             }
         }

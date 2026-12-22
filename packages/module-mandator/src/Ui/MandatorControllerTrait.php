@@ -107,7 +107,7 @@ trait MandatorControllerTrait
                 } else {
                     $csrf = trim((string) ($post['entity_csrf'] ?? ''));
                     if (!DI::getCsrfService()->validateEntityToken($csrf, 'mandator', $current->getId())) {
-                        $this->messageService->pushFlashAfterRedirect('error', 'Ungültiges Formular-Token — bitte neu laden.');
+                        $this->messageService->pushFlashAfterRedirect('error', 'Ungültiges Formular-Token. Bitte neu laden.');
 
                         return $this->redirect($this->mandatorBase() . '/edit', 303);
                     }
@@ -212,7 +212,7 @@ trait MandatorControllerTrait
                 }
                 $service->remove($mandator, $use);
 
-                return $this->mandatorLogoDone('Logo «' . LogoUses::LABELS[$use] . '» entfernt — die Datei liegt im Papierkorb der Ablage.');
+                return $this->mandatorLogoDone('Logo «' . LogoUses::LABELS[$use] . '» entfernt. Die Datei liegt im Papierkorb der Ablage.');
             case 'save':
                 $oneForAll = !empty($post['one_for_all']);
                 $uploads   = [];
@@ -228,7 +228,7 @@ trait MandatorControllerTrait
                     }
                     $bytes = $file->isOk() && $file->size >= 1 && $file->size <= LogoImage::MAX_UPLOAD_BYTES ? $file->bytes() : null;
                     if ($bytes === null || $bytes === '') {
-                        $errors[$field] = 'Die Datei ist nicht angekommen oder zu gross (höchstens 5 MB) — bitte nochmals wählen.';
+                        $errors[$field] = 'Die Datei ist nicht angekommen oder zu gross (höchstens 5 MB). Bitte nochmals wählen.';
                         continue;
                     }
                     foreach ($uses as $use) {
@@ -252,7 +252,7 @@ trait MandatorControllerTrait
 
                 return $this->mandatorLogoDone($own === []
                     ? 'Firmenlogo gespeichert.'
-                    : 'Firmenlogo gespeichert — ' . LogoUses::words($own) . (count($own) === 1 ? ' nutzt' : ' nutzen') . ' das eigene Design dieses Projekts.');
+                    : 'Firmenlogo gespeichert. ' . LogoUses::words($own) . (count($own) === 1 ? ' nutzt' : ' nutzen') . ' das eigene Design dieses Projekts.');
         }
 
         return $this->mandatorLogoRefuse('Unbekannte Aktion.');
@@ -310,7 +310,7 @@ trait MandatorControllerTrait
         $response = $this->html([
             'window'      => ListDefinition::isFetch($request),
             'origin'      => WindowOrigin::of($request),
-            'unavailable' => $unavailable ?? ($mandator === null ? 'Noch kein Mandant erfasst — zuerst den Mandanten anlegen (Stammdaten › Firma › Mandant), dann das Logo.' : null),
+            'unavailable' => $unavailable ?? ($mandator === null ? 'Noch kein Mandant erfasst. Zuerst den Mandanten anlegen (Stammdaten › Firma › Mandant), dann das Logo.' : null),
             'dmsMissing'  => !LogoDrive::available(),
             'mandator'    => $mandator,
             'rows'        => $rows,

@@ -212,7 +212,7 @@ trait InvoiceJournalControllerTrait
         } catch (\Doctrine\DBAL\Exception $e) {
             error_log('debtor journal posting: ' . get_class($e) . ': ' . $e->getMessage());
 
-            return $this->journalPostRefused('Nichts wurde verbucht: ' . (LockConflict::is($e) ? LockConflict::MESSAGE : 'die Datenbank hat das Verbuchen abgelehnt — nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
+            return $this->journalPostRefused('Nichts wurde verbucht: ' . (LockConflict::is($e) ? LockConflict::MESSAGE : 'die Datenbank hat das Verbuchen abgelehnt. Nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.'), $back);
         }
         $count = $protocol->getDocumentCount();
         $flash = 'Journal verbucht: ' . ($count === 1 ? '1 Dokument' : $count . ' Dokumente') . ' (Nr. ' . $protocol->getFirstNumber() . ' – ' . $protocol->getLastNumber() . '), Total ' . AmountFormat::of($protocol->getGrossTotal()) . '.';

@@ -80,7 +80,7 @@ trait CustomerPickerTrait
             $contact = $id > 0 ? $this->em()->getRepository(Contact::class)->find($id) : null;
             $profile = $contact !== null ? $this->customerProfiles()->findByContact($contact) : null;
             if ($contact === null || !CustomerPicker::isChoosable($contact, $profile)) {
-                $message = 'Diesen Kunden gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.';
+                $message = 'Diesen Kunden gibt es nicht mehr, oder er ist inaktiv. Bitte neu suchen.';
                 if ($fetch) {
                     return $this->fetchError($message);
                 }
@@ -151,7 +151,7 @@ trait CustomerPickerTrait
         $contact = $id > 0 ? $this->em()->getRepository(Contact::class)->find($id) : null;
         $profile = $contact !== null ? $this->customerProfiles()->findByContact($contact) : null;
         if ($contact === null || !CustomerPicker::isChoosable($contact, $profile)) {
-            $message = 'Diesen Kunden gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.';
+            $message = 'Diesen Kunden gibt es nicht mehr, oder er ist inaktiv. Bitte neu suchen.';
             if ($fetch) {
                 return $this->fetchError($message);
             }

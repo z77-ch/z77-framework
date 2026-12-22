@@ -50,7 +50,7 @@ $right  = 190.0;
 $width  = $right - $left;
 $isCredit = $document->isCreditNote();
 $preview  = $document->isDraft();   // a draft: no number, no payment part (owner 2026-10-10)
-$name     = $preview ? $document->kind()->label() . ' — Vorschau' : $document->documentName();
+$name     = $preview ? $document->kind()->label() . ' (Vorschau)' : $document->documentName();
 
 // ── running header (pages 2+) and footer (not on the page with the payment part) ──
 // The pages are counted per DOCUMENT (sectionPageNo / sectionPageCount): in the combined PDF of a
@@ -62,7 +62,7 @@ $pdf->onPageStart(static function ($pdf) use ($name, $left, $right, $width, $pre
         // lies on top of the light watermark — diagonal across the page centre, 45° bottom-left to
         // top-right (owner 2026-10-13).
         $pdf->font('B', 110)->textColor(228)->rotatedText($pdf->pageWidth() / 2, $pdf->pageHeight() / 2, 'Vorschau', 45)->textColor(0);
-        $pdf->font('B', 8)->textColor(180, 0, 0)->text($left, 6, 'Vorschau — kein gültiges Dokument: ohne Belegnummer und ohne Zahlteil. Beides kommt mit dem Fakturieren.', 'C', $width)->textColor(0);
+        $pdf->font('B', 8)->textColor(180, 0, 0)->text($left, 6, 'Vorschau: kein gültiges Dokument, ohne Belegnummer und ohne Zahlteil. Beides kommt mit dem Fakturieren.', 'C', $width)->textColor(0);
     }
     if ($pdf->sectionPageNo() > 1) {
         $pdf->font('', 8)->textColor(110)->text($left, 12, $name . '  ·  Seite ' . $pdf->sectionPageNo() . ' von ' . $pdf->sectionPageCount())->textColor(0);
@@ -171,7 +171,7 @@ if ($preview && !$isCredit) {
     $pdf->ensureSpace(10);
     $pdf->font('I', 9)->textColor(110)->paragraph($left, $pdf->y() + 4, $width, $document->getPayment()->hasPaymentPart()
         ? 'Zahlteil folgt mit dem Fakturieren.'
-        : 'Ohne Zahlteil — Zahlungsvermerk folgt mit der Belegnummer beim Fakturieren.', 4.4);
+        : 'Ohne Zahlteil. Zahlungsvermerk folgt mit der Belegnummer beim Fakturieren.', 4.4);
     $pdf->textColor(0);
 } elseif (!$isCredit && !$bill->isPrintable() && $document->getPayment()->hasPaymentPart() === false) {
     $pdf->ensureSpace(10);

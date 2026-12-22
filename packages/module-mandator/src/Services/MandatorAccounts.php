@@ -124,7 +124,7 @@ final class MandatorAccounts
             $number = $mandator->account($key);
             $error  = null;
             if ($number === '') {
-                $error = 'Kein Konto hinterlegt — eine Buchung auf «' . self::LABELS[$key] . '» wird abgelehnt.';
+                $error = 'Kein Konto hinterlegt: Eine Buchung auf «' . self::LABELS[$key] . '» wird abgelehnt.';
             } elseif ($check->isPostable($number) === false) {
                 $error = 'Konto ' . $number . ' gibt es in der Buchhaltung nicht, es ist eine Gruppe oder inaktiv.';
             }

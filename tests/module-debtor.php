@@ -2515,9 +2515,9 @@ $p3c28bLock = 'data-dirty-locks="invoice-form-' . $plainInv->getId() . '"';
 check('P3C28b rendered (DEBTOR-DIRTY-ACTIONS-001): the draft\'s form is `invoice-form-<id>`, its «Vorschau», «Entwurf löschen …» and «Fakturieren …» wait for it (`data-dirty-locks` + «Erst speichern …» title); the FINAL invoice\'s mask carries no lock and no fixed `invoice-form`',
     str_contains($plainDetail, 'id="invoice-form-' . $plainInv->getId() . '" autocomplete="off" data-dirty="clean"')
     && substr_count($plainDetail, $p3c28bLock) === 3
-    && preg_match('/confirm-finalize\?[^"]*"[^>]*' . preg_quote($p3c28bLock, '/') . ' data-dirty-locks-title="Erst speichern — fakturiert wird der gespeicherte Stand">Fakturieren …<\/a>/u', $plainDetail) === 1
-    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">Vorschau</a>')
-    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren">Entwurf löschen …</a>')
+    && preg_match('/confirm-finalize\?[^"]*"[^>]*' . preg_quote($p3c28bLock, '/') . ' data-dirty-locks-title="Erst speichern. Fakturiert wird der gespeicherte Stand">Fakturieren …<\/a>/u', $plainDetail) === 1
+    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern. Die Vorschau zeigt den gespeicherten Stand">Vorschau</a>')
+    && str_contains($plainDetail, $p3c28bLock . ' data-dirty-locks-title="Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Änderungen gingen verloren">Entwurf löschen …</a>')
     && !str_contains($detail, 'data-dirty-locks') && str_contains($detail, 'id="invoice-form-' . $qrInv->getId() . '"') && !str_contains($detail . $plainDetail, 'id="invoice-form"'));
 $useRequest(['id' => (string) $plainInv->getId()]);
 $host = $invoiceHost();
@@ -2670,7 +2670,7 @@ check('P3C39 the booking print with a STALE version (B re-issued since): refused
     $stateOf($newId) === 'invoicing' && $stateOf($second->getId()) === 'invoicing' && $invoiceRow($newId)['number'] === null && $journalCount() === $journalBefore
     && $refusedAnswer instanceof \Z77\Core\Http\Response\HtmlResponse && $host->bytes === [] && $host->messageService->flashes === []
     && $host->layoutManager->sections['main'] === ['Backend/InvoiceController/bookingRefused']
-    && str_contains($host->context['message'], 'nichts wurde fakturiert') && str_contains($renderMain($host), 'Zur Liste «In Fakturierung»'));
+    && str_contains($host->context['message'], 'Nichts wurde fakturiert') && str_contains($renderMain($host), 'Zur Liste «In Fakturierung»'));
 $useRequest(['doc' => [$pairA, $pairB]]);
 $host = $invoiceHost();
 $host->confirmFinalizeAction();
@@ -2853,7 +2853,7 @@ $pvBin        = $pvPdf->output();
 check('P3E1 the PDF of a DRAFT is a PREVIEW: watermark «Vorschau» and the red top line, the title «Rechnung — Vorschau» without a number, NO payment part (no receipt, no QR) but the note that it follows with «Fakturieren»',
     str_starts_with($pvBin, '%PDF-') && str_contains($pvBin, '(Vorschau)') && str_contains($pvBin, 'kein g') && str_contains($pvBin, 'Fakturieren')
     && str_contains($pvBin, '(Zahlteil folgt mit dem Fakturieren.)') && !str_contains($pvBin, 'Buchungsdruck') && !str_contains($pvBin, '(Empfangsschein)') && !str_contains($pvBin, '(Vor der Einzahlung abzutrennen)')
-    && str_contains($pvBin, '(Rechnung ' . $pdfDoc->enc('—') . ' Vorschau)') && preg_match('/\(Rechnung 26\d{6}\)/', $pvBin) === 0);
+    && str_contains($pvBin, '(Rechnung \\(Vorschau\\))') && preg_match('/\(Rechnung 26\d{6}\)/', $pvBin) === 0);
 $useRequest(['id' => $previewDraft->getId()]);
 $host = $invoiceHost();
 $host->pdfAction();
@@ -3481,7 +3481,7 @@ $GLOBALS['z77TestFetch']  = false;
 $GLOBALS['z77TestUpload'] = [];
 $againJson = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
 check('R21b the same ZIP again (fetch mode): ok, and the row SAYS so — «keine neue Meldung — alle 2 waren bereits eingelesen» (owner 2026-11-14: «fertig» told nothing)',
-    is_array($againJson) && ($againJson['status'] ?? '') === 'ok' && ($againJson['message'] ?? '') === 'keine neue Meldung — alle 2 waren bereits eingelesen');
+    is_array($againJson) && ($againJson['status'] ?? '') === 'ok' && ($againJson['message'] ?? '') === 'keine neue Meldung, alle 2 waren bereits eingelesen');
 $zipBroken = $zipOf(['kaputt.xml' => '<Document>nicht camt</Document>']);
 $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('kaputt.zip', $zipBroken, filesize($zipBroken), 'application/zip')];
 $GLOBALS['z77TestFetch']  = true;
@@ -3492,7 +3492,7 @@ $GLOBALS['z77TestFetch']  = false;
 $GLOBALS['z77TestUpload'] = [];
 $zipJson = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
 check('R22 a ZIP with a file that is no camt.054 (fetch mode): ONE error envelope for the ZIP that names the refused file — no reload command',
-    is_array($zipJson) && ($zipJson['status'] ?? '') === 'error' && str_contains($zipJson['message'] ?? '', 'nicht übernommen: kaputt.xml') && !isset($zipJson['commands']));
+    is_array($zipJson) && ($zipJson['status'] ?? '') === 'error' && str_contains($zipJson['message'] ?? '', 'Nicht übernommen: kaputt.xml') && !isset($zipJson['commands']));
 $zip053 = $zipOf(['auszug-053.xml' => '<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt>'
     . '<GrpHdr><MsgId>STMT-R22C</MsgId><CreDtTm>2026-07-31T06:00:00</CreDtTm></GrpHdr>'
     . '<Stmt><Id>STMT-R22C-1</Id><Acct><Id><IBAN>CH5604835012345678009</IBAN></Id><Ccy>CHF</Ccy></Acct></Stmt></BkToCstmrStmt></Document>']);
@@ -3506,7 +3506,7 @@ $GLOBALS['z77TestUpload'] = [];
 $j053 = $answer instanceof \Z77\Core\Http\Response\JsonResponse ? (fn() => $this->data)->call($answer) : null;
 check('R22c a ZIP holding only a camt.053 (fetch mode): the row says «keine camt.054-Meldung in dieser Datei» and names the file once — never «keine neue Meldung — alle 0 waren bereits eingelesen» (hand check 2026-12-12, BANK-IMPORT-ZIP-SUMMARY-001)',
     is_array($j053) && ($j053['status'] ?? '') === 'error'
-    && ($j053['message'] ?? '') === 'auszug.zip: keine camt.054-Meldung in dieser Datei — nicht übernommen: auszug-053.xml'
+    && ($j053['message'] ?? '') === 'auszug.zip: keine camt.054-Meldung in dieser Datei. Nicht übernommen: auszug-053.xml'
     && !str_contains($j053['message'] ?? '', 'alle 0'), $j053['message'] ?? $j053);
 $zipMixed = $zipOf(['MSG-R6.xml' => $camtXml('MSG-R6', []), 'kaputt.xml' => '<Document>nicht camt</Document>']);
 $GLOBALS['z77TestUpload'] = ['file' => new \Z77\Shared\ValueObjects\UploadedFile('gemischt.zip', $zipMixed, filesize($zipMixed), 'application/zip')];
@@ -4059,7 +4059,7 @@ $afterT2b    = $bank($wireDi())->find((int) $msgT2b->getId())->getTransactions()
 check('T10e the flagged duplicate ASSIGNED by hand keeps its duplicate note («Manuell zugeordnet.» appended); «Verbuchen» then finds its twin booked under MSG-T2 and books NOTHING — no second payment, the fee still open 15.00, the transaction back to unmatched with the note naming the message (BANK-IMPORT-DUP-002)',
     $assignedT2b->state()->value === 'matched' && str_contains((string) $assignedT2b->getNote(), 'wohl doppelt geliefert') && str_ends_with((string) $assignedT2b->getNote(), ' Manuell zugeordnet.')
     && $afterT2b->state()->value === 'unmatched' && $afterT2b->getPayment() === null && $afterT2b->getInvoice() === null
-    && $afterT2b->getNote() === 'Dieselbe Gutschrift ist bereits mit der Meldung «MSG-T2» verbucht — nicht nochmals gebucht.'
+    && $afterT2b->getNote() === 'Dieselbe Gutschrift ist bereits mit der Meldung «MSG-T2» verbucht, nicht nochmals gebucht.'
     && $count('payment') === $paymentsT2b && $service($wireDi())->openAmount($readInvoice($feeDoc->getId()))->toDecimal() === '15.00',
     json_encode([$assignedT2b->getNote(), $afterT2b->state()->value, $afterT2b->getNote()], JSON_UNESCAPED_UNICODE));
 
@@ -4141,7 +4141,7 @@ $runF = (int) $db->fetchOne('SELECT run_id FROM dunning_notice WHERE invoice_id 
 check('T12 «Mahnlauf starten» through the host (F4): the run, the flash with the counts, the redirect to «Gemahnt» FILTERED on the new run; a refused run (nothing ticked) goes back to «Fällig» as of the day with the reason',
     $host->redirectedTo === '/backend/finance/dunning/list?view=dunned&run=' . $runF && ($host->messageService->flashes[0][0] ?? '') === 'success'
     && str_contains($host->messageService->flashes[0][1], '1 Mahnungen') && count($dun($wireDi())->noticesOf($readInvoice($invF->getId()))) === 1
-    && $dunRefusedTo === '/backend/finance/dunning/list?as_of=2026-08-12' && ($dunRefusedFlash[0] ?? '') === 'error' && str_starts_with($dunRefusedFlash[1] ?? '', 'Kein Mahnlauf — '),
+    && $dunRefusedTo === '/backend/finance/dunning/list?as_of=2026-08-12' && ($dunRefusedFlash[0] ?? '') === 'error' && str_starts_with($dunRefusedFlash[1] ?? '', 'Kein Mahnlauf: '),
     json_encode([$host->redirectedTo, $runF, $dunRefusedTo, $dunRefusedFlash], JSON_UNESCAPED_UNICODE));
 $useRequest(['view' => 'dunned', 'run' => (string) $runF]);
 $host = $dunHost();
@@ -4886,7 +4886,7 @@ $vProfiles = $count('debtor_profile');
 $vDraft    = fn(?string $terms) => InvoiceDraft::invoice($vId, day('2026-12-07'), day('2026-12-07'), 'CHF', [LineDraft::lumpSum('Stunden', chf('10.00'), 'UN', '3400')], paymentTermsCode: $terms);
 $vRefused  = caught(fn() => $service($wireDi())->invoice($vDraft('net-30')), InvoiceRefusedException::class);
 check('V2 a NEW document for a contact without a profile is refused by the SERVICE (no-debtor-profile, «… ist noch kein Debitor — zuerst als Debitor anlegen.» — DebtorProfileService::notDebtor); invoice() can no longer open a profile (one parameter, no openProfile); nothing drawn, no profile',
-    $vRefused?->reason === InvoiceRefusedException::NO_DEBTOR_PROFILE && $vRefused->getMessage() === '«Neu Debitor AG» ist noch kein Debitor — zuerst als Debitor anlegen.'
+    $vRefused?->reason === InvoiceRefusedException::NO_DEBTOR_PROFILE && $vRefused->getMessage() === '«Neu Debitor AG» ist noch kein Debitor. Zuerst als Debitor anlegen.'
     && (new \ReflectionMethod(InvoicingService::class, 'invoice'))->getNumberOfParameters() === 1
     && (int) $rangeOf('customer') === $vCustomer && $count('debtor_profile') === $vProfiles);
 // The one remaining fallback (plan D9): the booking-print PREVIEW of an old order composes a contact
@@ -5011,7 +5011,7 @@ $db->executeStatement('UPDATE contact SET active = 0 WHERE id = ?', [$vId]);
 $db->executeStatement('UPDATE contact SET active = 1 WHERE id = ?', [$vId]);
 check('V7d the posted id is judged again: an unknown one and one switched off since the list was shown are refused («bitte neu suchen»), nobody is taken; a choosable one goes back to the editor with `contact=<id>`',
     ($vGone->messageService->flashes[0][0] ?? '') === 'error' && !str_contains((string) $vGone->redirectedTo, 'contact=')
-    && str_contains($vOff->messageService->flashes[0][1] ?? '', 'bitte neu suchen') && !str_contains((string) $vOff->redirectedTo, 'contact=')
+    && str_contains($vOff->messageService->flashes[0][1] ?? '', 'Bitte neu suchen') && !str_contains((string) $vOff->redirectedTo, 'contact=')
     && $vTake->messageService->flashes === [] && str_ends_with((string) $vTake->redirectedTo, 'contact=' . $vId));
 // The debtor MASTER DATA as a standard list (owner 2026-12-19) — the same search as the picker, every contact.
 $vLst     = \Z77\Module\Debtor\Ui\DebtorProfileListing::class;
@@ -5188,11 +5188,11 @@ check('V14b the invoice window\'s actions on the SAVED document wait while the f
     str_contains($vFormTpl, "\$key        = \$isEdit ? (string) (int) \$document->getId() : (\$isCredit ? 'credit-' . (int) \$form->creditNoteOf->getId() : 'new');")
     && str_contains($vFormTpl, "\$formId     = 'invoice-form-' . \$key;") && !str_contains($vFormTpl, 'id="invoice-form"')
     && str_contains($vFormTpl, "\$waits     = static fn(string \$why): string => \$editable ? ' data-dirty-locks=\"' . e(\$formId) . '\" data-dirty-locks-title=\"' . e(\$why) . '\"' : '';")
-    && str_contains($vFormTpl, ". \$waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
-    && str_contains($vFormTpl, ". \$waits('Erst speichern — die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>'")
-    && str_contains($vFormTpl, ". \$waits('Erst speichern — das PDF zeigt den gespeicherten Stand') . '>PDF</a>'")
-    && str_contains($vFormTpl, "\$waits('Erst speichern — gesendet wird der gespeicherte Stand')")
-    && str_contains($vFormTpl, "\$dropWait  = \$waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren');")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern. Fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern. Die Vorschau zeigt den gespeicherten Stand') . '>Vorschau</a>'")
+    && str_contains($vFormTpl, ". \$waits('Erst speichern. Das PDF zeigt den gespeicherten Stand') . '>PDF</a>'")
+    && str_contains($vFormTpl, "\$waits('Erst speichern. Gesendet wird der gespeicherte Stand')")
+    && str_contains($vFormTpl, "\$dropWait  = \$waits('Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Änderungen gingen verloren');")
     && substr_count($vFormTpl, ', $dropWait);') === 2 && substr_count($vFormTpl, '$waits(\'') === 5
     && str_contains($vFormTpl, 'title="Als PDF öffnen (neuer Tab)">PDF</a>')
     && str_contains($v14bCore, "var ctl = e.target && e.target.closest ? e.target.closest('[data-dirty-locks]') : null;")
@@ -6008,10 +6008,10 @@ $bmSender  = $bmMandator?->getName() ?? '';
 check('BM7 the confirmation names who gets a mail («Senden als»: the user\'s two identities, the first preselected) (2: the invoice in ENGLISH — its snapshot language —, the credit note in German, each with the subject of its kind) and who is SKIPPED (1, «keine E-Mail-Adresse»); one #[Csrf] form posting the ids',
     count($host->context['send']) === 2 && count($host->context['skip']) === 1 && $host->context['skip'][0]['reason'] === 'keine E-Mail-Adresse'
     && $host->context['send'][0]['mail']['to'] === 'kunde@example.ch' && $host->context['send'][0]['mail']['language'] === 'en'
-    && $host->context['send'][0]['mail']['subject'] === rtrim('Invoice ' . $bmNum[0] . ($bmSender !== '' ? ' — ' . $bmSender : ''))
-    && $host->context['send'][1]['mail']['subject'] === rtrim('Gutschrift ' . $bmNum[2] . ($bmSender !== '' ? ' — ' . $bmSender : ''))
+    && $host->context['send'][0]['mail']['subject'] === rtrim('Invoice ' . $bmNum[0] . ($bmSender !== '' ? ', ' . $bmSender : ''))
+    && $host->context['send'][1]['mail']['subject'] === rtrim('Gutschrift ' . $bmNum[2] . ($bmSender !== '' ? ', ' . $bmSender : ''))
     && str_contains($bmConfirm, 'action="/backend/finance/invoice/mail"') && str_contains($bmConfirm, 'name="csrf_token"') && str_contains($bmConfirm, 'name="ids" value="' . e($bmIdList) . '"')
-    && str_contains($bmConfirm, '2 E-Mails senden') && str_contains($bmConfirm, 'Rechnung ' . $bmNum[1] . ' — keine E-Mail-Adresse')
+    && str_contains($bmConfirm, '2 E-Mails senden') && str_contains($bmConfirm, 'Rechnung ' . $bmNum[1] . ' (keine E-Mail-Adresse)')
     && str_contains($bmConfirm, '<select id="sender-identity" name="sender">') && str_contains($bmConfirm, '<option value="0" selected>Sabine Sachbearbeiter &lt;sabine@example.ch&gt;</option>')
     && str_contains($bmConfirm, '<option value="1">Buchhaltung &lt;buchhaltung@example.ch&gt;</option>'),
     json_encode(array_map(fn($s) => $s['mail'], $host->context['send'])));
@@ -6059,7 +6059,7 @@ $host->editAction();
 $bmMask = $renderMain($host);
 $bmBatch = (string) ($bmRows[0]['batch_id'] ?? '');
 check('BM11 the history: the result list shows «im Postausgang» per row and — since 2026-10-23 (owner) — the band «Alle im Postausgang — Versand 10 pro Minute» (the pace from the outbox setting) with «Postausgang ansehen» = THIS batch, no second «Alle per E-Mail senden …»; the document\'s mask shows «per E-Mail an … gesendet am …» from the outbox source invoice:<id> (read-only)',
-    str_contains($bmList2, 'E-Mail an kunde@example.ch im Postausgang seit') && str_contains($bmList2, '<span>Alle im Postausgang — Versand 10 pro Minute</span>')
+    str_contains($bmList2, 'E-Mail an kunde@example.ch im Postausgang seit') && str_contains($bmList2, '<span>Alle im Postausgang, Versand 10 pro Minute</span>')
     && str_contains($bmList2, 'href="' . e(\Z77\Module\Mailing\Ui\OutboxListing::batchUrl($bmBatch)) . '">Postausgang ansehen</a>') && !str_contains($bmList2, 'Alle per E-Mail senden')
     && str_contains($bmMask, 'per E-Mail an kunde@example.ch gesendet am 06.08.2026 09:15'), strip_tags($bmList2));
 
@@ -6079,9 +6079,9 @@ $bmDormant = $bmMail->documentMail('invoice', 'de', $bmVals);
 $bmEm->remove($bmSetting);
 $bmEm->flush();
 check('BM12 the mail kind resolves per language with placeholders: a language without text falls back to German (fr → de); an ACTIVE record of Service › E-Mail › Beleg-Mails wins completely (its empty en subject → its German), line breaks of a value flattened in the subject; a dormant record is ignored; an undeclared kind throws',
-    $bmFr['language'] === 'de' && $bmFr['subject'] === 'Rechnung 26080001 — Muster AG' && str_contains($bmFr['facts'], 'CHF 10.00') && str_contains($bmFr['facts'], '01.09.2026') && str_contains($bmFr['body'], 'Die Rechnung 26080001 liegt als PDF bei')
+    $bmFr['language'] === 'de' && $bmFr['subject'] === 'Rechnung 26080001, Muster AG' && str_contains($bmFr['facts'], 'CHF 10.00') && str_contains($bmFr['facts'], '01.09.2026') && str_contains($bmFr['body'], 'Die Rechnung 26080001 liegt als PDF bei')
     && $bmOver === ['subject' => 'Ihre Rechnung 26080001 für A B', 'facts' => 'Rechnung 26080001 · CHF 10.00 · zahlbar bis 01.09.2026', 'body' => 'Text CHF 10.00', 'language' => 'de']
-    && $bmDormant['subject'] === 'Rechnung 26080001 — Muster AG'
+    && $bmDormant['subject'] === 'Rechnung 26080001, Muster AG'
     && throws(fn() => $bmMail->documentMail('newsletter', 'de', []), \InvalidArgumentException::class),
     json_encode([$bmFr, $bmOver, $bmDormant], JSON_UNESCAPED_UNICODE));
 $bmKinds = \Z77\Shared\Mail\DocumentMailKinds::fromModules(DI::getModuleManager());
@@ -6189,7 +6189,7 @@ $bmMenu = function (int $id) use ($bmRequest, $bmHost, $bmIdList, $renderMain): 
 [$host, $bmL] = $bmResult();
 check('BM18 the result list after sending (X sent, the credit note waiting): the band «1 E-Mail im Postausgang — Versand 10 pro Minute · 1 versendet» with «Postausgang ansehen» (the batch); NO «Alle per E-Mail senden …» (all covered); «Erneut senden …» in the row ⋮ (result-actions, owner 2026-10-23) of the two mailed rows, not of the one without an address',
     $host->context['status']['unsent'] === 0 && $host->context['status']['waiting'] === 1 && $host->context['status']['sent'] === 1 && $host->context['status']['batch'] === $bmBatch
-    && str_contains($bmL, '<span>1 E-Mail im Postausgang — Versand 10 pro Minute · 1 versendet</span>') && !str_contains($bmL, 'Alle per E-Mail senden')
+    && str_contains($bmL, '<span>1 E-Mail im Postausgang, Versand 10 pro Minute · 1 versendet</span>') && !str_contains($bmL, 'Alle per E-Mail senden')
     && substr_count($bmL, '/result-actions?id=') === 3 && !str_contains($bmL, 'resend=')
     && str_contains($bmMenu($bmX->getId()), $bmResendHref($bmX->getId()) . '>') && str_contains($bmMenu($bmCN->getId()), $bmResendHref($bmCN->getId()))
     && str_contains($bmMenu($bmY->getId()), 'PDF öffnen') && !str_contains($bmMenu($bmY->getId()), 'resend='),
@@ -6201,8 +6201,8 @@ $bmDone = array_map(fn($d) => (int) $d->getId(), $host->context['done']);
 $host = $bmPost(['ids' => $bmIdList, 'sender' => '0']);
 check('BM19 … the confirmation applies the SAME rule: nothing to send, both listed «Bereits versendet oder im Postausgang», no send button; the POST re-reads the outbox (Rule 7) — nothing queued, an info flash, back to the list',
     $host->redirectedTo === '/backend/finance/invoice/booking-result?ids=' . rawurlencode($bmIdList) && $bmCountRows() === $bmBefore
-    && ($host->messageService->flashes[0][0] ?? '') === 'info' && str_contains($host->messageService->flashes[0][1] ?? '', 'Nichts eingereiht — alle Dokumente mit E-Mail-Adresse sind bereits versendet oder im Postausgang')
-    && $bmDone === [$bmX->getId(), $bmCN->getId()] && str_contains($bmC, 'Bereits versendet oder im Postausgang — nicht nochmals: Rechnung ' . $bmNum[0] . ', Gutschrift ' . $bmNum[2])
+    && ($host->messageService->flashes[0][0] ?? '') === 'info' && str_contains($host->messageService->flashes[0][1] ?? '', 'Nichts eingereiht: Alle Dokumente mit E-Mail-Adresse sind bereits versendet oder im Postausgang')
+    && $bmDone === [$bmX->getId(), $bmCN->getId()] && str_contains($bmC, 'Bereits versendet oder im Postausgang, nicht nochmals: Rechnung ' . $bmNum[0] . ', Gutschrift ' . $bmNum[2])
     && !str_contains($bmC, 'type="submit"'), json_encode($host->messageService->flashes, JSON_UNESCAPED_UNICODE));
 
 // The credit note's mail fails: a failed mail counts as NOT sent.
@@ -6218,7 +6218,7 @@ $bmNew = $db->fetchAllAssociative('SELECT * FROM mail_outbox WHERE id > ? ORDER 
 check('BM20 a FAILED mail counts as not sent: the list offers «Alle per E-Mail senden …» again («1 E-Mail versendet · 1 noch nicht gesendet»), the confirmation only the credit note, the POST queues ONE new mail for it in a NEW batch — the flash «1 E-Mail im Postausgang — Versand 10 pro Minute … Bereits versendet oder im Postausgang: Rechnung …»; the band then links that newest batch',
     str_contains($bmLAgain, 'Alle per E-Mail senden …') && str_contains($bmLAgain, '1 E-Mail versendet · 1 noch nicht gesendet')
     && $bmSendIds === [$bmCN->getId()] && count($bmNew) === 1 && $bmNew[0]['source'] === 'invoice:' . $bmCN->getId() && $bmNew[0]['batch_id'] !== $bmBatch
-    && str_contains($host->messageService->flashes[0][1] ?? '', '1 E-Mail im Postausgang — Versand 10 pro Minute.') && str_contains($host->messageService->flashes[0][1] ?? '', 'Bereits versendet oder im Postausgang: Rechnung ' . $bmNum[0])
+    && str_contains($host->messageService->flashes[0][1] ?? '', '1 E-Mail im Postausgang, Versand 10 pro Minute.') && str_contains($host->messageService->flashes[0][1] ?? '', 'Bereits versendet oder im Postausgang: Rechnung ' . $bmNum[0])
     && str_contains($bmL2, e(\Z77\Module\Mailing\Ui\OutboxListing::batchUrl((string) ($bmNew[0]['batch_id'] ?? '')))) && !str_contains($bmL2, 'Alle per E-Mail senden'),
     json_encode([$host->messageService->flashes, count($bmNew), strip_tags($bmLAgain)], JSON_UNESCAPED_UNICODE));
 
@@ -6231,7 +6231,7 @@ check('BM21 «Erneut senden …» (the row icon): the confirmation for that ONE 
     $bmResendCtx === [1, $bmX->getId(), []] && str_contains($bmR, 'Erneut per E-Mail senden') && str_contains($bmR, '<input type="hidden" name="resend" value="' . $bmX->getId() . '">')
     && str_contains($bmR, '<select id="sender-identity" name="sender">') && str_contains($bmR, 'Erneut senden')
     && $bmCountRows() === $bmBefore + 1 && $bmResent['source'] === 'invoice:' . $bmX->getId() && $bmResent['sender_name'] === 'Buchhaltung' && $bmResent['state'] === 'queued'
-    && str_contains($host->messageService->flashes[0][1] ?? '', '1 E-Mail im Postausgang (erneut: Rechnung ' . $bmNum[0] . ') — Versand 10 pro Minute.'),
+    && str_contains($host->messageService->flashes[0][1] ?? '', '1 E-Mail im Postausgang (erneut: Rechnung ' . $bmNum[0] . '), Versand 10 pro Minute.'),
     json_encode([$bmResendCtx[0], $bmResendCtx[1], $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
 
 $bmBefore = $bmCountRows();
@@ -6374,7 +6374,7 @@ $bdName    = ($bdLevel?->getLabel() ?? $bdNotice->getLevelCode()) . ' zu Rechnun
 $bdMail    = (new \Z77\Module\Debtor\Mail\DunningMails($bdEm))->compose($bdNotice, new \Z77\Shared\Mail\SenderIdentity('Max Muster', 'max@example.ch'));
 check('BD1 the notice\'s mail from `EmailService::documentMail()`, kind `dunning`: to the billing e-mail ON the invoice, subject «Zahlungserinnerung zu Rechnung <nr> — <mandator>», the fact line with the number and the notice\'s OPEN amount, the neutral text without a signature (E-Mail-Standard, 2026-11-13)',
     $bdMail['to'] === 'mahnung@kunde.ch' && $bdMail['kind'] === 'dunning' && $bdMail['language'] === 'de'
-    && $bdMail['subject'] === rtrim('Zahlungserinnerung zu Rechnung ' . $bdInvNr . ($bdCompany !== '' ? ' — ' . $bdCompany : ''))
+    && $bdMail['subject'] === rtrim('Zahlungserinnerung zu Rechnung ' . $bdInvNr . ($bdCompany !== '' ? ', ' . $bdCompany : ''))
     && $bdMail['facts'] === 'Zahlungserinnerung zu Rechnung ' . $bdInvNr . ' · offen CHF ' . \Z77\Shared\Money\AmountFormat::of($bdNotice->getOpenAmount())
     && str_contains($bdMail['body'], 'Die Rechnung ' . $bdInvNr . ' ist noch offen; die Zahlungserinnerung liegt als PDF bei.')
     && !str_contains($bdMail['body'], 'Freundliche Grüsse'),
@@ -6398,7 +6398,7 @@ check('BD3 the POST queues ONE outbox mail — source dunning:<id>, the attachme
     count($bdRows) === 1 && json_decode($bdRows[0]['attachments'], true) === ['dunning-pdf:' . $bdNoticeId] && $bdRows[0]['recipient_email'] === 'mahnung@kunde.ch'
     && $bdRows[0]['sender_name'] === 'Buchhaltung' && (int) $bdRows[0]['sender_user_id'] === 42 && $bdRows[0]['created_by'] === 'mahner' && $bdRows[0]['state'] === 'queued'
     && str_contains($bdRows[0]['html_body'], 'Die Rechnung ' . $bdInvNr . ' ist noch offen') && $host->redirectedTo === '/backend/finance/dunning/list?view=dunned'
-    && ($host->messageService->flashes[0] ?? []) === ['success', $bdName . ': E-Mail im Postausgang — Versand 10 pro Minute.'],
+    && ($host->messageService->flashes[0] ?? []) === ['success', $bdName . ': E-Mail im Postausgang, Versand 10 pro Minute.'],
     json_encode([$host->messageService->flashes, count($bdRows)], JSON_UNESCAPED_UNICODE));
 
 $bdProviders = \Z77\Module\Mailing\Attachments\AttachmentProviders::fromModules(DI::getModuleManager());
@@ -6459,8 +6459,8 @@ $host->noticeMailAction();
 $bdForeign = $host->messageService->flashes[0] ?? [];
 check('BD7 refused, nothing queued: a notice whose invoice has NO e-mail — the confirmation says «keine E-Mail-Adresse — keine E-Mail möglich» without a button, the POST «… keine E-Mail-Adresse — keine E-Mail eingereiht.»; an unknown notice («Mahnung nicht gefunden»); a foreign identity index',
     (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox') === $bdBefore
-    && str_contains($bdNone, 'keine E-Mail-Adresse — keine E-Mail möglich') && !str_contains($bdNone, 'type="submit"') && !str_contains($bdNone, 'name="sender"')
-    && $bdNoneFlash === ['error', $bdName . ': keine E-Mail-Adresse — keine E-Mail eingereiht.']
+    && str_contains($bdNone, 'keine E-Mail-Adresse. Keine E-Mail möglich') && !str_contains($bdNone, 'type="submit"') && !str_contains($bdNone, 'name="sender"')
+    && $bdNoneFlash === ['error', $bdName . ': keine E-Mail-Adresse. Keine E-Mail eingereiht.']
     && $bdGone === ['error', 'Mahnung nicht gefunden'] && ($bdForeign[0] ?? '') === 'error' && str_contains($bdForeign[1] ?? '', 'gehört nicht zu deinem User'),
     json_encode([$bdNoneFlash, $bdGone, $bdForeign], JSON_UNESCAPED_UNICODE));
 // The dunning mails are not the run's business beyond this block: cancelled, the invoice's address restored.
@@ -7137,7 +7137,7 @@ check('FJ44 revise() → a REPLACEMENT: a NEW document B (issued, a new number o
     (int) $f4B->getId() !== $f4A && $f4RowB['state'] === 'issued' && intdiv((int) $f4RowB['number'], 10000) === 2610 && (int) $f4RowB['number'] !== (int) $f4RowA['number']
     && $f4RowB['net_total'] === '340.00' && preg_match('/^[0-9a-f]{10}$/', (string) $f4RowB['document_stamp']) === 1 && count($f4Revs((int) $f4B->getId())) === 1
     && $f4RowA2['state'] === 'replaced' && (int) $f4RowA2['replaced_by_id'] === (int) $f4B->getId() && $f4RowA2['voided_by'] === 'tester' && $f4RowA2['voided_at'] !== null
-    && str_starts_with((string) $f4RowA2['void_reason'], 'Ersetzt — Betrag geändert') && $f4RowA2['number'] === $f4RowA['number'] && $f4RowA2['document_stamp'] === $f4StampA
+    && str_starts_with((string) $f4RowA2['void_reason'], 'Ersetzt: Betrag geändert') && $f4RowA2['number'] === $f4RowA['number'] && $f4RowA2['document_stamp'] === $f4StampA
     && $f4RowA2['ledger_entry_ref'] === null && $journalCount() === $f4J0,
     json_encode([$f4RowA2, $f4RowB], JSON_UNESCAPED_UNICODE));
 check('FJ45 the successor\'s PDF prints the replacement note, generated (decision 23, owner O11): «ersetzt Rechnung <A> (ID <stamp of A>)» — the archived file is that PDF; A\'s own PDF is still its archived file',
@@ -7470,7 +7470,7 @@ $f7Msg  = $f7Bank()->import($f7Camt('MSG-FJ7', [
 $f7Tx = $db->fetchAllAssociative('SELECT * FROM bank_transaction WHERE message_id = ? ORDER BY position', [$f7Msg->getId()]);
 check('FJ70 a QR reference naming a REPLACED invoice A (A → B → C) is NOT booked: the transaction stays unmatched, the END of the chain C pre-selected (suggested_invoice_id), the note «Referenz von Rechnung A — ersetzt durch Rechnung C (noch nicht verbucht …)»; a message «Rechnung A» the same; a reference naming a DELETED invoice: unmatched «… ist gelöscht — manuell zuordnen», no suggestion',
     $f7Tx[0]['state'] === 'unmatched' && (int) $f7Tx[0]['suggested_invoice_id'] === $f7C && $f7Tx[0]['invoice_id'] === null
-    && str_contains((string) $f7Tx[0]['note'], 'Referenz von Rechnung ' . $f7NumA . ' — ersetzt durch Rechnung ' . $f7NumC) && str_contains((string) $f7Tx[0]['note'], 'noch nicht verbucht')
+    && str_contains((string) $f7Tx[0]['note'], 'Referenz von Rechnung ' . $f7NumA . ', ersetzt durch Rechnung ' . $f7NumC) && str_contains((string) $f7Tx[0]['note'], 'noch nicht verbucht')
     && $f7Tx[1]['state'] === 'unmatched' && (int) $f7Tx[1]['suggested_invoice_id'] === $f7C
     && $f7Tx[2]['state'] === 'unmatched' && $f7Tx[2]['suggested_invoice_id'] === null && str_contains((string) $f7Tx[2]['note'], 'gelöscht'),
     json_encode(array_map(fn($t) => [$t['state'], $t['suggested_invoice_id'], $t['note']], $f7Tx), JSON_UNESCAPED_UNICODE));
@@ -8046,7 +8046,7 @@ $vsIssue  = caught(fn() => $vsSvc()->issue([$vsAt((int) $vsDraftQ3->getId())]), 
 $vsWarn   = $vsSvc()->dateWarning($vsRead((int) $vsDraftQ3->getId()));
 check('VS2 «Fakturieren» of a draft with a tax code dated 28.09.2026 (settled Q3) is refused BEFORE its number — `vat-period-settled`, the sentence names the document, the customer and the period and says where the date goes; nothing numbered, no PDF, still a draft',
     $vsIssue?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsIssue->getMessage() === 'Rechnung (Entwurf vom 28.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen — nichts fakturiert.'
+    && $vsIssue->getMessage() === 'Rechnung (Entwurf vom 28.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).'
     && [$vsCounts(), $vsRange('2609'), $vsState((int) $vsDraftQ3->getId())] === $vsBefore,
     $vsIssue?->getMessage());
 $vsMaskHtml = $vsMask((int) $vsDraftQ3->getId());
@@ -8069,7 +8069,7 @@ $vsBefore = $vsCounts();
 $vsOrder  = caught(fn() => $vsSvc()->invoiceAndIssue([$vsDraft('2026-09-20')]), InvoiceRefusedException::class);
 check('VS5 invoiceAndIssue() (an order\'s «Fakturieren») refuses the same way — nothing written',
     $vsOrder?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED && $vsCounts() === $vsBefore
-    && $vsOrder->getMessage() === 'Rechnung für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen — nichts fakturiert.',
+    && $vsOrder->getMessage() === 'Rechnung für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).',
     $vsOrder?->getMessage());
 
 $vsQ4     = $vsRead((int) $vsIssuedQ4->getId());
@@ -8079,7 +8079,7 @@ $vsAfter  = [$vsCounts(), $vsRead((int) $vsQ4->getId())->getVersion()];
 $vsKeep   = $vsSvc()->revise((int) $vsQ4->getId(), $vsQ4->getVersion(), $vsDraft('2026-10-21'));
 check('VS6 a correction of an issued document that MOVES its date into the settled Q3 is refused (nothing saved); a new date in Q4 saves (a revision, same number)',
     $vsRevise?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsRevise->getMessage() === 'Rechnung ' . $vsQ4->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen — nichts gespeichert.'
+    && $vsRevise->getMessage() === 'Rechnung ' . $vsQ4->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts gespeichert).'
     && $vsAfter === $vsBefore && $vsKeep->getNumber() === $vsQ4->getNumber() && $vsKeep->getInvoiceDate()->format('Y-m-d') === '2026-10-21',
     $vsRevise?->getMessage());
 $vsSvc()->delete((int) $vsIssuedQ4->getId(), null, 'VS6 — aus dem Journal');
@@ -8101,7 +8101,7 @@ $vsBefore     = $vsCounts();
 $vsFeeRefusal = caught(fn() => $vsSvc()->finalize([$vsAt((int) $vsFee->getId())]), InvoiceRefusedException::class);
 check('VS8 the dunning fee (finalize(), the dunning run\'s one path): a fee with VAT dated in the settled Q3 is refused before its number — «Das Mahndatum in die laufende Periode legen — nichts gemahnt»; nothing posted',
     $vsRead((int) $vsFee->getId())->carriesVat() && $vsFeeRefusal?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsFeeRefusal->getMessage() === 'Gebühr (Entwurf vom 29.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Mahndatum in die laufende Periode legen — nichts gemahnt.'
+    && $vsFeeRefusal->getMessage() === 'Gebühr (Entwurf vom 29.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Mahndatum in die laufende Periode legen (nichts gemahnt).'
     && $vsCounts() === $vsBefore && $vsState((int) $vsFee->getId()) === 'invoicing',
     $vsFeeRefusal?->getMessage());
 
@@ -8141,10 +8141,10 @@ $vsStartWarn  = $vsSvc()->dateWarning($vsRead((int) $vsDraftAug->getId()));
 $vsStartPay   = caught(fn() => (new PaymentService($wireDi(), 'kassier'))->record($vsPay((int) $vsOpenAug->getId(), '2026-08-25', '100.00', '8.10')), AccountingRefusedException::class);
 $vsAfterStart = [$vsCounts(), $vsRange('2608'), $vsState((int) $vsDraftAug->getId())];
 $db->executeStatement('UPDATE mandator SET vat_settlement_from = ?', [$vsWasFrom]);
-check('VS11 before «Abrechnung ab» (1.9.2026): the port answers `before-vat-start` (isVat) with financial\'s sentence naming the day; «Fakturieren» of a draft with a tax code dated 20.8. is refused before its number (`before-vat-start`, «Das Rechnungsdatum auf diesen Tag oder später legen — nichts fakturiert.»); the draft band says the same; a payment with Skonto dated 25.8. is refused with «Skonto oder Verlust mit einem Datum ab diesem Tag erfassen.»; nothing written; the day cleared again, no warning',
+check('VS11 before «Abrechnung ab» (1.9.2026): the port answers `before-vat-start` (isVat) with financial\'s sentence naming the day; «Fakturieren» of a draft with a tax code dated 20.8. is refused before its number (`before-vat-start`, «Das Rechnungsdatum auf diesen Tag oder später legen (nichts fakturiert).»); the draft band says the same; a payment with Skonto dated 25.8. is refused with «Skonto oder Verlust mit einem Datum ab diesem Tag erfassen.»; nothing written; the day cleared again, no warning',
     $vsStart?->reason === AccountingRefusedException::BEFORE_VAT_START && $vsStart->isVat() && $vsStart->sentence === $vsS1
     && $vsStartIssue?->reason === InvoiceRefusedException::BEFORE_VAT_START
-    && $vsStartIssue->getMessage() === 'Rechnung (Entwurf vom 20.08.2026) für ' . $vsName . ': vor dem 01.09.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht. Das Rechnungsdatum auf diesen Tag oder später legen — nichts fakturiert.'
+    && $vsStartIssue->getMessage() === 'Rechnung (Entwurf vom 20.08.2026) für ' . $vsName . ': vor dem 01.09.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht. Das Rechnungsdatum auf diesen Tag oder später legen (nichts fakturiert).'
     && $vsStartWarn === $vsS1 . '. Das Rechnungsdatum auf diesen Tag oder später legen.'
     && $vsStartPay?->reason === AccountingRefusedException::BEFORE_VAT_START && $vsStartPay->getMessage() === $vsS1 . '. Skonto oder Verlust mit einem Datum ab diesem Tag erfassen.'
     && $vsAfterStart === $vsBefore && $vsSvc()->dateWarning($vsRead((int) $vsDraftAug->getId())) === null,
@@ -8477,7 +8477,7 @@ check('DS5 the POST re-checks every posted id (Rule 7): ONE outbox mail — G\'s
     && $dsRowsG[0]['recipient_email'] === 'mahnung-g@kunde.ch' && $dsRowsG[0]['sender_name'] === 'Buchhaltung' && (int) $dsRowsG[0]['sender_user_id'] === 42
     && ($dsFlash[0] ?? '') === 'success' && str_starts_with($dsFlash[1] ?? '', '1 E-Mail im Postausgang')
     && str_contains($dsFlash[1] ?? '', 'Ohne E-Mail-Adresse übersprungen: ' . $dsSecond?->getLabel() . ' zu Rechnung ' . $invoiceRow($dsH)['number'] . '.')
-    && str_contains($dsFlash[1] ?? '', '3 Mahnungen sind nicht mehr offen gemahnt — ausgelassen.')
+    && str_contains($dsFlash[1] ?? '', '3 Mahnungen sind nicht mehr offen gemahnt, ausgelassen.')
     && $host->redirectedTo === '/backend/finance/dunning/list?view=dunned&stage=dunning-2&page=1',
     json_encode([$dsFlash, $host->redirectedTo, $dsOutbox() - $dsBefore], JSON_UNESCAPED_UNICODE));
 $dsRequest([], ['ids' => (string) $dsNotice($dsG) . ',' . $dsOld, 'sender' => '1']);

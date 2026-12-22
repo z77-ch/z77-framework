@@ -94,7 +94,7 @@ class TaxRateValidator extends EntityValidator
         if ($earliest === null || $validFrom >= $earliest) {
             $this->addFieldError(
                 'valid_from',
-                'Gültig ab darf nicht in der Vergangenheit liegen — ausser vor dem ältesten bestehenden Satz'
+                'Gültig ab darf nicht in der Vergangenheit liegen, ausser vor dem ältesten bestehenden Satz'
                 . ($earliest !== null ? ' (' . $earliest . ')' : '') . ', um Historie nachzutragen.'
             );
         }

@@ -93,7 +93,7 @@ final class DebtorProfileService
      */
     public static function notDebtor(Contact $contact): string
     {
-        return '«' . $contact->displayName() . '» ist noch kein Debitor — zuerst als Debitor anlegen.';
+        return '«' . $contact->displayName() . '» ist noch kein Debitor. Zuerst als Debitor anlegen.';
     }
 
     /**
@@ -160,7 +160,7 @@ final class DebtorProfileService
             throw new CustomerNumberRefusedException(
                 CustomerNumberRefusedException::OTHER_NUMBER,
                 '«' . $contact->displayName() . '» ist bereits Debitor mit der Kundennummer ' . $existing->getCustomerNumber()
-                . ' — eine Kundennummer wird einmal vergeben und nie geändert (übernommen werden sollte ' . $legacyNumber . ').'
+                . '. Eine Kundennummer wird einmal vergeben und nie geändert (übernommen werden sollte ' . $legacyNumber . ').'
             );
         }
         $this->refuseTakenNumber($legacyNumber);
@@ -300,7 +300,7 @@ final class DebtorProfileService
         if ($number < 1 || $number > $largest) {
             throw new CustomerNumberRefusedException(
                 CustomerNumberRefusedException::OUT_OF_RANGE,
-                $what . ' ' . $number . ' passt nicht — eine Kundennummer liegt zwischen 1 und ' . $largest
+                $what . ' ' . $number . ' passt nicht. Eine Kundennummer liegt zwischen 1 und ' . $largest
                 . ' (' . QrReferenceLayout::CUSTOMER_DIGITS . ' Stellen der QR-Referenz).'
             );
         }
@@ -314,7 +314,7 @@ final class DebtorProfileService
         if ($holder !== null) {
             throw new CustomerNumberRefusedException(
                 CustomerNumberRefusedException::TAKEN,
-                'Die Kundennummer ' . $number . ' ist bereits vergeben — an «' . ($holder->getContact()?->displayName() ?? '?') . '».'
+                'Die Kundennummer ' . $number . ' ist bereits vergeben, an «' . ($holder->getContact()?->displayName() ?? '?') . '».'
             );
         }
     }
@@ -347,7 +347,7 @@ final class DebtorProfileService
                 throw $e;
             }
             $validator = new DebtorProfileValidator($profile);
-            $validator->flagFieldError('contact_id', 'Für diesen Kontakt wurde soeben ein Debitor angelegt — Liste neu laden.');
+            $validator->flagFieldError('contact_id', 'Für diesen Kontakt wurde soeben ein Debitor angelegt. Liste neu laden.');
             throw new InvalidDebtorProfileException($validator, $profile);
         }
     }
