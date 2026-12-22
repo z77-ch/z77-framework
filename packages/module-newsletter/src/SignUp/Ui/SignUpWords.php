@@ -115,7 +115,7 @@ final class SignUpWords
             $lines[] = match (true) {
                 $mail['by'] === SignUpRequests::ACTOR && $mail['at'] > $request->getCreatedAt() => self::line($mail['at'], $i === 0 ? 'Nochmals angemeldet, Mail gesendet' : 'Nochmals angemeldet, Mail erneut gesendet', 'Besucher'),
                 $mail['by'] === SignUpRequests::ACTOR, $mail['by'] === '' && $i === 0          => self::line($mail['at'], 'Mail in den Postausgang', 'System'),
-                default                                                                          => self::line($mail['at'], 'Mail erneut gesendet', $mail['by'] !== '' ? $mail['by'] : '—'),
+                default                                                                          => self::line($mail['at'], 'Mail erneut gesendet', $mail['by'] !== '' ? $mail['by'] : '–'),
             };
         }
         if ($mails === [] && $request->getMailNote() !== '') {

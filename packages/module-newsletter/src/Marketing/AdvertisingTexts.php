@@ -49,7 +49,7 @@ final class AdvertisingTexts
         'expiredText'      => 'Mit diesem Link können Sie Werbung nicht mehr einschalten. Ausschalten können Sie sie weiterhin.',
         'expiredNoText'    => 'Wir senden keine Werbung an Ihre Adresse. Mitteilungen ohne Werbung können Sie weiterhin erhalten.',
         'testHeading'      => 'Testlink',
-        'testText'         => 'Dieser Link stammt aus einer Testmail — hier wird nichts geändert.',
+        'testText'         => 'Dieser Link stammt aus einer Testmail. Hier wird nichts geändert.',
         'invalidHeading'   => 'Link ungültig',
         'invalidText'      => 'Dieser Link ist ungültig. Bitte prüfen Sie, ob er vollständig aus der E-Mail übernommen wurde.',
     ];

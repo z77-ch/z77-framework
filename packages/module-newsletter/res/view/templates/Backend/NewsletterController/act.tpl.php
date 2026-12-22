@@ -20,13 +20,13 @@ $origin     = 'region:' . \Z77\Module\Newsletter\Ui\NewsletterListing::definitio
 ?>
 <div class="be-shell-add be-shell-add--split" data-panel-root>
     <div class="be-shell-add__main">
-        <a class="be-btn be-btn--primary" href="<?= e($last) ?>" data-window-open="<?= e($last) ?>" data-origin="<?= e($origin) ?>" title="Neuer Newsletter wie der letzte — Inhalt, Empfänger und Parameter kopiert, Titel neu">
+        <a class="be-btn be-btn--primary" href="<?= e($last) ?>" data-window-open="<?= e($last) ?>" data-origin="<?= e($origin) ?>" title="Neuer Newsletter wie der letzte: Inhalt, Empfänger und Parameter kopiert, Titel neu">
             <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-plus"/></svg>
             <span class="be-btn__label">Wie letzter Newsletter</span>
         </a>
     </div>
     <button type="button" class="be-btn be-btn--primary be-shell-add__toggle" data-panel-trigger
-            aria-haspopup="true" aria-expanded="false" aria-label="Neuer Newsletter — wählen" title="Neuer Newsletter — wählen">
+            aria-haspopup="true" aria-expanded="false" aria-label="Neuer Newsletter: wählen" title="Neuer Newsletter: wählen">
         <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
     </button>
     <div class="be-shell-add__panel" hidden data-panel role="menu" aria-label="Neuer Newsletter">

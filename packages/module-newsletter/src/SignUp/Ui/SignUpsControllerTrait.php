@@ -43,8 +43,8 @@ use Z77\Shared\Listing\ListDefinition;
  */
 trait SignUpsControllerTrait
 {
-    private const SIGN_UP_GONE    = 'Diese Anmeldung gibt es nicht mehr — die Liste neu laden.';
-    private const SIGN_UP_CHANGED = 'Die Anmeldung wurde inzwischen geändert — bitte neu laden.';
+    private const SIGN_UP_GONE    = 'Diese Anmeldung gibt es nicht mehr. Die Liste neu laden.';
+    private const SIGN_UP_CHANGED = 'Die Anmeldung wurde inzwischen geändert. Bitte neu laden.';
     private const SIGN_UP_TOKEN   = 'signUpRequest';
 
     /** URL root of THIS mount — every link of the fragment is built from it. */

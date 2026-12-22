@@ -23,7 +23,7 @@ use Z77\Module\Newsletter\Mail\LiveList;
     'window'     => !empty($window) ? ['mask' => 'newsletter-preview', 'title' => 'Empfänger wählen', 'width' => '44rem', 'dismiss' => true] : null,
     'title'      => 'Empfänger',
     'unit'       => 'Empfänger',
-    'empty'      => $picker->isSearched() ? 'Kein Empfänger gefunden.' : 'Niemand bekommt diese Mail — die Liste steht auf dem Reiter «Empfänger».',
+    'empty'      => $picker->isSearched() ? 'Kein Empfänger gefunden.' : 'Niemand bekommt diese Mail. Die Liste steht auf dem Reiter «Empfänger».',
     'back'       => $back,
     'field'      => 'pv',
     'row'        => static fn(array $row): array => [

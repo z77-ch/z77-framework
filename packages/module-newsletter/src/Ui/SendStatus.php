@@ -104,7 +104,7 @@ final class SendStatus
             => new self($state, $label, $tone, $sentence, $lines, $problems, $progress, $live, $total, $delivered, $failed, $aborted, $waiting);
 
         if ($newsletter->isTemplate()) {
-            return $make('template', 'Vorlage', 'muted', 'Eine Vorlage wird nicht gesendet — «Neuer Newsletter aus Vorlage» macht einen Entwurf daraus.');
+            return $make('template', 'Vorlage', 'muted', 'Eine Vorlage wird nicht gesendet. «Neuer Newsletter aus Vorlage» macht einen Entwurf daraus.');
         }
         $linksLine = '';
         if ($linkLabel !== '') {
@@ -127,8 +127,8 @@ final class SendStatus
                 }
                 $problems = array_values(array_unique([...$runnerProblems, ...$listProblems]));
 
-                return $make('scheduled', 'Geplant', 'warn', 'Geplant für ' . $day($newsletter->getScheduledAt()) . ' — '
-                    . ($problems === [] ? 'der Versand beginnt in den nächsten Minuten.' : 'überfällig: der Versand konnte nicht beginnen.'), $lines, $problems);
+                return $make('scheduled', 'Geplant', 'warn', 'Geplant für ' . $day($newsletter->getScheduledAt()) . '. '
+                    . ($problems === [] ? 'Der Versand beginnt in den nächsten Minuten.' : 'Überfällig: der Versand konnte nicht beginnen.'), $lines, $problems);
 
             case NewsletterView::STATE_SENDING:
                 $done     = $delivered + $failed;
@@ -146,23 +146,23 @@ final class SendStatus
                     $lines[] = $linksLine;
                 }
                 if ($aborted > 0) {
-                    return $make('aborted', 'Abgebrochen', 'warn', 'Versand abgebrochen — ' . $delivered . ' von ' . $total . ' versendet', $lines);
+                    return $make('aborted', 'Abgebrochen', 'warn', 'Versand abgebrochen, ' . $delivered . ' von ' . $total . ' versendet', $lines);
                 }
                 if ($newsletter->isTestSend()) {
                     array_shift($lines);   // the sentence says it
 
-                    return $make('sent', 'Testversand', 'muted', 'Testversand — alle ' . $total . ' Mails gingen an ' . $newsletter->getRedirectTo(),
-                        ['Versendet am ' . $at($newsletter->getSentAt()) . ' — ' . $tally, ...$lines]);
+                    return $make('sent', 'Testversand', 'muted', 'Testversand: alle ' . $total . ' Mails gingen an ' . $newsletter->getRedirectTo(),
+                        ['Versendet am ' . $at($newsletter->getSentAt()) . ' · ' . $tally, ...$lines]);
                 }
 
-                return $make('sent', 'Versendet', $failed > 0 ? 'warn' : 'good', 'Versendet am ' . $at($newsletter->getSentAt()) . ' — ' . $tally, $lines);
+                return $make('sent', 'Versendet', $failed > 0 ? 'warn' : 'good', 'Versendet am ' . $at($newsletter->getSentAt()) . ' · ' . $tally, $lines);
 
             default:   // closed
                 if ($linkLabel !== '') {
                     $lines[] = 'Die Links führen nicht mehr zur ' . $linkLabel . '.';
                 }
 
-                return $make('closed', 'Abgeschlossen', 'muted', 'Abgeschlossen am ' . $at($newsletter->getClosedAt()) . ($total > 0 ? ' — ' . $tally : ' — nie gesendet'), $lines);
+                return $make('closed', 'Abgeschlossen', 'muted', 'Abgeschlossen am ' . $at($newsletter->getClosedAt()) . ($total > 0 ? ' · ' . $tally : ' · nie gesendet'), $lines);
         }
     }
 

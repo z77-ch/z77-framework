@@ -855,8 +855,8 @@ check('HO8 the operator, never asked: done; the record `active` with the typed o
 check('HO9 the operator, `active`: done «… (hatte schon ja gesagt)», nothing written',
     $results['o-active'] === ['done', $ref('o-active') . ' (hatte schon ja gesagt)'] && $unchanged('o-active'), $show);
 check('HO10 the operator, `unsubscribed` and a «no» on the suppression list alone: refused with the screen\'s sentence and the day of the «no» — the suppression list untouched, no record created (decision 12)',
-    $results['o-unsub'] === ['refused', 'Hat am 01.12.2026 nein gesagt — das ändert nur die Person selbst.'] && $unchanged('o-unsub')
-    && $results['o-listed'] === ['refused', 'Hat am 02.12.2026 nein gesagt — das ändert nur die Person selbst.'] && $unchanged('o-listed') && $record('o-listed@ho.example') === null, $show);
+    $results['o-unsub'] === ['refused', 'Hat am 01.12.2026 nein gesagt. Das ändert nur die Person selbst.'] && $unchanged('o-unsub')
+    && $results['o-listed'] === ['refused', 'Hat am 02.12.2026 nein gesagt. Das ändert nur die Person selbst.'] && $unchanged('o-listed') && $record('o-listed@ho.example') === null, $show);
 check('HO11 the operator, `undeliverable` (without a record, and with an `active` one): refused «Steht als unzustellbar auf der Sperrliste.», nothing written',
     $results['o-blocked'] === ['refused', 'Steht als unzustellbar auf der Sperrliste.'] && $results['o-blockedyes'] === ['refused', 'Steht als unzustellbar auf der Sperrliste.']
     && $unchanged('o-blocked') && $unchanged('o-blockedyes'), $show);
@@ -1492,7 +1492,7 @@ $clickedRequest = static function (string $email, string $state = 'failed') use 
 $noOf   = static fn(string $email): array => $db->fetchAllAssociative('SELECT reason, origin, created_at FROM newsletter_suppression WHERE email = ?', [$email]);
 $known  = static function (string $email) use ($ago): void { MarketingRecords::create()->recordConsent($email, 'Kora Muster', 'de', 'Brief', $ago('-30 days'), 'max', $ago('-30 days')); };
 $repeat = static function (int $id) use ($mkService): array { $row = $mkService()->repeat($id); return [$row->getState(), $row->getResult(), $row->getResultText()]; };
-$later  = ['handed_over', 'refused', 'Hat nach der Bestätigung nein gesagt — das ändert nur die Person selbst.'];
+$later  = ['handed_over', 'refused', 'Hat nach der Bestätigung nein gesagt. Das ändert nur die Person selbst.'];
 
 $afterNo = [];
 foreach (['link' => ['newsletter:9', '+1 day', 'failed'], 'sekunde' => ['backend', '+0 seconds', 'failed'], 'abbruch' => ['backend', '+1 second', 'confirmed'], 'liste' => ['newsletter:9', '+1 day', 'failed']] as $case => [$origin, $step, $state]) {
@@ -1778,7 +1778,7 @@ $recordsNow         = $records();
 $noRow  = $rowOf($noId);
 $noHtml = $page('release', $overNo->context);
 check('O13 a release NEVER goes over a recorded «no» (decision 12, board 4c): the sentence stands in the window, the typed origin in its field, the form counts as saved; nothing on the record or the suppression list; the request is done as refused, the list behind follows',
-    $overNo->context['errors'] === ['' => 'Hat am 14.11.2026 nein gesagt — das ändert nur die Person selbst.'] && str_contains($noHtml, 'value="Brief vom 16.12."') && $overNo->context['dirtyBase'] === '' && $overCmd === ['refresh-region:' . SignUpListing::openDefinition([])->region()]
+    $overNo->context['errors'] === ['' => 'Hat am 14.11.2026 nein gesagt. Das ändert nur die Person selbst.'] && str_contains($noHtml, 'value="Brief vom 16.12."') && $overNo->context['dirtyBase'] === '' && $overCmd === ['refresh-region:' . SignUpListing::openDefinition([])->region()]
     && $records() === $recordsNow && [$noRow['state'], $noRow['result'], $noRow['confirmed_by'], $noRow['release_origin']] === ['handed_over', 'refused', 'operator', 'Brief vom 16.12.']
     && str_contains($cells($page('done', $call('done', ['f_email' => 'nein@o.example'])[0]->context), 'nein@o.example'), 'Abgelehnt: Hat am 14.11.2026 nein gesagt'), json_encode([$overNo->context['errors'], $overCmd, $noRow], JSON_UNESCAPED_UNICODE));
 $releaseRefusal = static fn(int $id, string $origin = 'Telefon'): string => caught(fn() => $service->release($id, $origin, 'max.muster'), SignUpRefused::class)?->getMessage() ?? '(no refusal)';
@@ -1847,7 +1847,7 @@ foreach (['running', 'done', 'wait'] as $which) {
     }
 }
 check('O19 one broken off more than 10 minutes ago is repeated like a failed one; a running, a finished and an unconfirmed one are neither repeated nor discarded, each with its sentence',
-    $brokenRepeat === ['handed_over', 'signup:' . $ids['broken']] && $noError === [...array_fill(0, 2, 'Diese Anmeldung wird gerade angelegt — bitte in ein paar Minuten nochmals nachsehen.'), ...array_fill(0, 2, 'Diese Anmeldung ist schon erledigt.'), ...array_fill(0, 2, 'Diese Anmeldung ist noch nicht bestätigt.')]
+    $brokenRepeat === ['handed_over', 'signup:' . $ids['broken']] && $noError === [...array_fill(0, 2, 'Diese Anmeldung wird gerade angelegt. Bitte in ein paar Minuten nochmals nachsehen.'), ...array_fill(0, 2, 'Diese Anmeldung ist schon erledigt.'), ...array_fill(0, 2, 'Diese Anmeldung ist noch nicht bestätigt.')]
     && $call('discard', ['id' => (string) $ids['wait']])[2] === 'error', json_encode([$brokenRepeat, $noError], JSON_UNESCAPED_UNICODE));
 HarnessProbeHandOver::$release = true;
 HarnessProbeHandOver::$do      = static fn(): HandOverResult => throw new \RuntimeException('Abo-Dienst antwortet nicht.');
@@ -2022,7 +2022,7 @@ $failPost = $visit($postUrl($failToken), []);
 $failPage = [$visit($pageUrl($failToken) . '?erledigt=1'), $visit($pageUrl($failToken))];
 check('P9 a hand-over that throws (board 5): still 303, then the page «Bestätigt — wir melden uns» — HTML, not JSON, no exception text, no button; the request `failed` with the error for the operator',
     $failPost[0] === 303 && ($failPost[1]['location'] ?? '') === $pageUrl($failToken) . '?erledigt=1' && str_starts_with($failPage[0][1]['content-type'] ?? '', 'text/html') && $failPage[0][0] === 200
-    && $plainOf($failPage[0]) === 'Bestätigt — wir melden uns Ihre Bestätigung ist gespeichert. Den Rest erledigen wir und melden uns bei Ihnen.' && $plainOf($failPage[1]) === $plainOf($failPage[0])
+    && $plainOf($failPage[0]) === 'Bestätigt, wir melden uns Ihre Bestätigung ist gespeichert. Den Rest erledigen wir und melden uns bei Ihnen.' && $plainOf($failPage[1]) === $plainOf($failPage[0])
     && !str_contains($failPage[0][2], 'Debitor') && !str_contains($failPage[0][2], '<form') && $rowOf($failId)['state'] === 'failed' && $rowOf($failId)['error'] === 'Der Debitor fehlt', json_encode([$failPost[0], $plainOf($failPage[0]), $rowOf($failId)], JSON_UNESCAPED_UNICODE));
 [$noId, $noToken] = $mkRequest('geschenkabo', 'ablehnen@p.example', ['tun' => 'ablehnen']);
 $noPost = $visit($postUrl($noToken), []);

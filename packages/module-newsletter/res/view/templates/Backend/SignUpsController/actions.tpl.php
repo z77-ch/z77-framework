@@ -16,7 +16,7 @@ $item = static function (string $path, string $icon, string $label, bool $danger
         . '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $icon . '"/></svg> ' . e($label) . '</a>';
 };
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($signUp->getEmail()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($signUp->getEmail()) ?>»">
     <?= raw($item('detail', 'icon-eye', 'Öffnen')) ?>
 
     <?php foreach ($actions as $action): ?>

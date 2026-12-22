@@ -104,7 +104,7 @@ final class SubscriberImport
             }
             $first = false;
             if (count($rows) >= self::MAX_ROWS) {
-                throw new SubscriberRefused('Mehr als ' . ImportPreview::number(self::MAX_ROWS) . ' Zeilen — bitte die Liste aufteilen.', 'text');
+                throw new SubscriberRefused('Mehr als ' . ImportPreview::number(self::MAX_ROWS) . ' Zeilen. Bitte die Liste aufteilen.', 'text');
             }
             $rows[] = self::row($i + 1, $email, $name, $own !== '' ? $own : $language, '');
         }
@@ -149,7 +149,7 @@ final class SubscriberImport
         }
         if (!isset($map['email'])) {
             fclose($stream);
-            throw new SubscriberRefused('In der Kopfzeile der Datei fehlt die Spalte «E-Mail» — die erste Zeile muss die Spalten benennen (E-Mail, Vorname, Name, Sprache, Briefanrede).', 'file');
+            throw new SubscriberRefused('In der Kopfzeile der Datei fehlt die Spalte «E-Mail». Die erste Zeile muss die Spalten benennen (E-Mail, Vorname, Name, Sprache, Briefanrede).', 'file');
         }
         $cell = static fn(array $cells, string $field): string => isset($map[$field]) ? trim((string) ($cells[$map[$field]] ?? '')) : '';
         $rows   = [];
@@ -161,7 +161,7 @@ final class SubscriberImport
             }
             if (count($rows) >= self::MAX_ROWS) {
                 fclose($stream);
-                throw new SubscriberRefused('Mehr als ' . ImportPreview::number(self::MAX_ROWS) . ' Zeilen — bitte die Datei aufteilen.', 'file');
+                throw new SubscriberRefused('Mehr als ' . ImportPreview::number(self::MAX_ROWS) . ' Zeilen. Bitte die Datei aufteilen.', 'file');
             }
             $first    = $cell($cells, 'first');
             $name     = NewsletterSubscriber::fullName($first, $cell($cells, 'name') !== '' ? $cell($cells, 'name') : $cell($cells, 'last'));
@@ -201,12 +201,12 @@ final class SubscriberImport
     {
         $list = json_decode((string) base64_decode($data, true), true);
         if (!is_array($list) || !array_is_list($list) || count($list) > self::MAX_ROWS) {
-            throw new SubscriberRefused('Die gelesene Datei ist nicht mehr lesbar — bitte die Datei nochmals wählen.', 'file');
+            throw new SubscriberRefused('Die gelesene Datei ist nicht mehr lesbar. Bitte die Datei nochmals wählen.', 'file');
         }
         $rows = [];
         foreach ($list as $item) {
             if (!is_array($item) || count($item) !== 7 || !is_int($item[0]) || array_filter(array_slice($item, 1), static fn($v): bool => !is_string($v)) !== []) {
-                throw new SubscriberRefused('Die gelesene Datei ist nicht mehr lesbar — bitte die Datei nochmals wählen.', 'file');
+                throw new SubscriberRefused('Die gelesene Datei ist nicht mehr lesbar. Bitte die Datei nochmals wählen.', 'file');
             }
             $language = in_array($item[3], $languages, true) ? $item[3] : '';
             $rows[]   = self::row($item[0], $item[1], $item[2], $language, mb_substr($item[4], 0, 16), $item[5], $item[6]);
@@ -250,7 +250,7 @@ final class SubscriberImport
             if (isset($reasons[$email]) || ($states[$email] ?? '') === NewsletterSubscriber::STATE_UNSUBSCRIBED) {
                 $counts['blocked']++;
                 $why     = ($reasons[$email] ?? '') === NewsletterSuppression::REASON_UNDELIVERABLE ? 'unzustellbar' : 'abgemeldet';
-                $notes[] = $at . $email . ' steht auf der Sperrliste (' . $why . ') — bleibt gesperrt';
+                $notes[] = $at . $email . ' steht auf der Sperrliste (' . $why . '), bleibt gesperrt';
                 continue;
             }
             if (($states[$email] ?? '') === NewsletterSubscriber::STATE_ACTIVE) {
@@ -258,7 +258,7 @@ final class SubscriberImport
                 continue;
             }
             if ($row['langNote'] !== '') {
-                $notes[] = $at . 'Sprache «' . $row['langNote'] . '» gibt es hier nicht — die Standardsprache gilt';
+                $notes[] = $at . 'Sprache «' . $row['langNote'] . '» gibt es hier nicht, die Standardsprache gilt';
             }
             if (isset($states[$email])) {
                 $counts['unanswered']++;   // the one state left: never asked

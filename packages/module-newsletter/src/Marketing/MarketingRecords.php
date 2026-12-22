@@ -187,7 +187,7 @@ final class MarketingRecords
         if ($record?->getState() === NewsletterSubscriber::STATE_UNSUBSCRIBED || $this->suppressions()->holdsRefusal($email)) {
             $at = $record?->getUnsubscribedAt() ?? $this->suppressions()->ofEmail($email)?->getCreatedAt();
 
-            return 'Hat ' . $on($at) . 'nein gesagt — das ändert nur die Person selbst.';
+            return 'Hat ' . $on($at) . 'nein gesagt. Das ändert nur die Person selbst.';
         }
 
         return $record?->isActive() === true ? 'Hat ' . $on($record->getConsentAt()) . 'schon ja gesagt.' : null;

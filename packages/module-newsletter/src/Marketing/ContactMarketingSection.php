@@ -33,7 +33,7 @@ final class ContactMarketingSection implements ContactSection
 {
     private const NO_EMAIL   = 'Keine E-Mail-Adresse.';
     private const NO_RECORD  = 'Kein Marketing-Datensatz.';
-    private const LAST_STATE = 'Abgleich mit den Kontakten fehlgeschlagen — letzter Stand.';
+    private const LAST_STATE = 'Abgleich mit den Kontakten fehlgeschlagen, letzter Stand.';
     private const NOT_READ   = 'Abgleich mit den Kontakten fehlgeschlagen.';
 
     /** How many other contacts «Gilt auch für» names. */

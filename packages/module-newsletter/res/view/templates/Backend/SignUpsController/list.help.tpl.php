@@ -11,19 +11,19 @@
 
 <h3>Status: muss ich etwas tun?</h3>
 <ul>
-    <li><strong>wartet</strong> — die Person hat den Link noch nicht angeklickt, er ist noch gültig. Nichts zu tun.</li>
-    <li><strong>nicht bestätigt</strong> — der Link ist abgelaufen, ohne Klick. Du kannst die Anmeldung freigeben, wenn dir die Person auf einem anderen Weg zugestimmt hat, oder sie stehen lassen.</li>
-    <li><strong>Fehler</strong> — die Anmeldung ist bestätigt, konnte aber nicht angelegt werden. Dafür ist <strong>⋮ › Nochmals versuchen …</strong> da. Der Grund steht in der Anmeldung (Öffnen). Jeder Fehler steht auch auf dem Dashboard, bis er erledigt ist.</li>
-    <li><strong>erledigt</strong> — angemeldet, oder bewusst abgelehnt; der Grund steht unter «Ergebnis». Diese Anmeldungen stehen im Reiter «Erledigt».</li>
+    <li><strong>wartet</strong>: die Person hat den Link noch nicht angeklickt, er ist noch gültig. Nichts zu tun.</li>
+    <li><strong>nicht bestätigt</strong>: der Link ist abgelaufen, ohne Klick. Du kannst die Anmeldung freigeben, wenn dir die Person auf einem anderen Weg zugestimmt hat, oder sie stehen lassen.</li>
+    <li><strong>Fehler</strong>: die Anmeldung ist bestätigt, konnte aber nicht angelegt werden. Dafür ist <strong>⋮ › Nochmals versuchen …</strong> da. Der Grund steht in der Anmeldung (Öffnen). Jeder Fehler steht auch auf dem Dashboard, bis er erledigt ist.</li>
+    <li><strong>erledigt</strong>: angemeldet, oder bewusst abgelehnt; der Grund steht unter «Ergebnis». Diese Anmeldungen stehen im Reiter «Erledigt».</li>
 </ul>
 
 <h3>Mail: hat die Person eine Mail bekommen?</h3>
 <ul>
-    <li><strong>gesendet</strong>, <strong>2× gesendet</strong> — so viele Bestätigungsmails gingen in den Postausgang. Ob eine angekommen ist, zeigt Service › Postausgang.</li>
-    <li><strong>keine · unzustellbar</strong> — die Adresse ist gesperrt, weil Mails nicht ankommen (Marketing-Datensätze › Sperrliste). Der Besucher erfährt auf der Website nichts davon; du siehst es nur hier. Geht die Adresse wieder, nimm sie zuerst von der Sperrliste und sende die Mail dann erneut.</li>
-    <li><strong>keine · Obergrenze</strong> — an diese Adresse gingen vor Kurzem schon so viele Bestätigungsmails, wie erlaubt sind. Das schützt fremde Postfächer.</li>
-    <li><strong>keine · Testbetrieb</strong> — auf einer Testinstallation ist keine Umleitungsadresse eingestellt.</li>
-    <li><strong>keine · Postausgang</strong> — der Postausgang hat die Mail nicht angenommen; der Grund steht im Fehlerprotokoll.</li>
+    <li><strong>gesendet</strong>, <strong>2× gesendet</strong>: so viele Bestätigungsmails gingen in den Postausgang. Ob eine angekommen ist, zeigt Service › Postausgang.</li>
+    <li><strong>keine · unzustellbar</strong>: die Adresse ist gesperrt, weil Mails nicht ankommen (Marketing-Datensätze › Sperrliste). Der Besucher erfährt auf der Website nichts davon; du siehst es nur hier. Geht die Adresse wieder, nimm sie zuerst von der Sperrliste und sende die Mail dann erneut.</li>
+    <li><strong>keine · Obergrenze</strong>: an diese Adresse gingen vor Kurzem schon so viele Bestätigungsmails, wie erlaubt sind. Das schützt fremde Postfächer.</li>
+    <li><strong>keine · Testbetrieb</strong>: auf einer Testinstallation ist keine Umleitungsadresse eingestellt.</li>
+    <li><strong>keine · Postausgang</strong>: der Postausgang hat die Mail nicht angenommen; der Grund steht im Fehlerprotokoll.</li>
 </ul>
 
 <h3>Wenn sich jemand nochmals anmeldet</h3>
@@ -31,11 +31,11 @@
 
 <h3>Was das ⋮ anbietet</h3>
 <ul>
-    <li><strong>Öffnen</strong> — die Anmeldung mit dem, was eingegeben wurde, und ihrem Verlauf. Nur lesen.</li>
-    <li><strong>Freigeben …</strong> (bei «wartet» und «nicht bestätigt») — du bestätigst anstelle der Person und gibst an, woher ihre Zustimmung kommt. Nicht jede Art von Anmeldung lässt das zu; fehlt der Punkt, kann nur die Person selbst bestätigen.</li>
-    <li><strong>Mail erneut senden …</strong> (bei «wartet») — derselbe Link noch einmal. Er wird dadurch nicht länger gültig, und die Mail zählt zur Obergrenze wie jede andere.</li>
-    <li><strong>Nochmals versuchen …</strong> (bei «Fehler») — die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt. Hat die Person nach der Bestätigung nein gesagt, gilt das Nein: die Anmeldung ist dann als «Abgelehnt» erledigt.</li>
-    <li><strong>Verwerfen …</strong> (bei «Fehler») — die Anmeldung wird gelöscht. Ist sie von der Person bestätigt, weiss sie davon nichts: zuerst mit ihr klären.</li>
+    <li><strong>Öffnen</strong>: die Anmeldung mit dem, was eingegeben wurde, und ihrem Verlauf. Nur lesen.</li>
+    <li><strong>Freigeben …</strong> (bei «wartet» und «nicht bestätigt»): du bestätigst anstelle der Person und gibst an, woher ihre Zustimmung kommt. Nicht jede Art von Anmeldung lässt das zu; fehlt der Punkt, kann nur die Person selbst bestätigen.</li>
+    <li><strong>Mail erneut senden …</strong> (bei «wartet»): derselbe Link noch einmal. Er wird dadurch nicht länger gültig, und die Mail zählt zur Obergrenze wie jede andere.</li>
+    <li><strong>Nochmals versuchen …</strong> (bei «Fehler»): die Anmeldung wird nochmals angelegt. Wer sie wann bestätigt hat, bleibt. Hat die Person nach der Bestätigung nein gesagt, gilt das Nein: die Anmeldung ist dann als «Abgelehnt» erledigt.</li>
+    <li><strong>Verwerfen …</strong> (bei «Fehler»): die Anmeldung wird gelöscht. Ist sie von der Person bestätigt, weiss sie davon nichts: zuerst mit ihr klären.</li>
 </ul>
 
 <h3>Wer darf was?</h3>

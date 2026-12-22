@@ -106,7 +106,7 @@ $post     = static fn(string $action, string $label, string $class = 'be-btn be-
         . '<button type="submit" class="' . $class . '">' . e($label) . '</button></form>';
 
 // «Kopieren» opens the copy UNSAVED in a new window over this one — written by its first «Speichern».
-$copy  = $open($actionBase . '/add?from=copy&copy=' . $id, 'Kopieren', 'be-btn be-btn--ghost', 'Ein neuer Entwurf mit diesem Inhalt — erst «Speichern» legt ihn an');
+$copy  = $open($actionBase . '/add?from=copy&copy=' . $id, 'Kopieren', 'be-btn be-btn--ghost', 'Ein neuer Entwurf mit diesem Inhalt. Erst «Speichern» legt ihn an');
 
 // The state in the action row: the order window's status field («STATUS ● Entwurf»).
 $tones = ['draft' => '', 'template' => '', 'scheduled' => ' be-status-field--accent', 'sending' => ' be-status-field--accent',
@@ -119,11 +119,11 @@ if ($isNew) {
 } elseif ($state === 'draft') {
     // Both act on the SAVED newsletter: while the window holds unsaved changes they wait
     // (core.js `data-dirty-locks`, owner 2026-12-08); the server checks the stored state anyway.
-    $extra .= $open($test, 'Testmail …', 'be-btn be-btn--ghost', 'Sofort eine Testmail an eine Adresse — mit den Daten des Empfängers der Vorschau',
-        'Erst speichern — die Testmail zeigt den gespeicherten Stand');
+    $extra .= $open($test, 'Testmail …', 'be-btn be-btn--ghost', 'Sofort eine Testmail an eine Adresse, mit den Daten des Empfängers der Vorschau',
+        'Erst speichern. Die Testmail zeigt den gespeicherten Stand');
     if (!$template) {
         $extra .= $open($actionBase . '/send?id=' . $id, 'Senden …', 'be-btn be-btn--confirm-open', 'Prüft alles und zeigt, an wen die Mail geht',
-            'Erst speichern — gesendet wird der gespeicherte Stand');
+            'Erst speichern. Gesendet wird der gespeicherte Stand');
     }
 } elseif ($state === 'scheduled') {
     $extra .= $post($actionBase . '/unschedule', 'Planung aufheben');
@@ -223,7 +223,7 @@ $refused      = ['count' => (int) $titleMissing + array_sum(array_map('count', $
                         <span class="be-form__label">Platzhalter</span>
                         <div>
                             <?php foreach ($placeholders as $name): ?>
-                            <button type="button" class="badge badge--info" id="nl-<?= e($key) ?>-ph-<?= e($name) ?>" data-copy="#nl-<?= e($key) ?>-ph-<?= e($name) ?>" title="Kopieren — dann im Text einfügen">{<?= e($name) ?>}</button>
+                            <button type="button" class="badge badge--info" id="nl-<?= e($key) ?>-ph-<?= e($name) ?>" data-copy="#nl-<?= e($key) ?>-ph-<?= e($name) ?>" title="Kopieren, dann im Text einfügen">{<?= e($name) ?>}</button>
                             <?php endforeach; ?>
                         </div>
                     </div>
@@ -258,7 +258,7 @@ $refused      = ['count' => (int) $titleMissing + array_sum(array_map('count', $
                         <span class="be-form__label">Mail anzeigen für</span>
                         <span class="be-customer">
                             <span class="be-customer__who"><strong class="be-customer__name"><?= e($previewTo) ?></strong></span>
-                            <a class="be-customer__change" href="<?= e($pickUrl) ?>" data-window-open="<?= e($pickUrl) ?>" data-dirty-locks="<?= e($formId) ?>" data-dirty-locks-title="Erst speichern — die Vorschau zeigt den gespeicherten Stand">Empfänger wechseln</a>
+                            <a class="be-customer__change" href="<?= e($pickUrl) ?>" data-window-open="<?= e($pickUrl) ?>" data-dirty-locks="<?= e($formId) ?>" data-dirty-locks-title="Erst speichern. Die Vorschau zeigt den gespeicherten Stand">Empfänger wechseln</a>
                         </span>
                     </form>
                     <?php endif; ?>

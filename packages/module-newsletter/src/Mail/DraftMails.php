@@ -62,7 +62,7 @@ final class DraftMails
     public const EMPTY_LIST = 'Die Empfängerliste ist leer.';
 
     /** The chosen recipient of the preview or the test mail left the list — another person is never taken instead. */
-    public const RECIPIENT_GONE = 'Der gewählte Empfänger steht nicht mehr in der Liste — bitte unter «Mail anzeigen für» einen anderen wählen.';
+    public const RECIPIENT_GONE = 'Der gewählte Empfänger steht nicht mehr in der Liste. Bitte unter «Mail anzeigen für» einen anderen wählen.';
 
     private LiveList $liveList;
 
@@ -228,7 +228,7 @@ final class DraftMails
             throw new \InvalidArgumentException("Keine gültige E-Mail-Adresse: «{$address}».");
         }
         if ($newsletter->getId() === null) {
-            throw new \InvalidArgumentException('Den Newsletter zuerst speichern — eine Testmail braucht ihn gespeichert.');
+            throw new \InvalidArgumentException('Den Newsletter zuerst speichern. Eine Testmail braucht ihn gespeichert.');
         }
         // The STORED state is what goes out: no subject or no block is refused before a row is
         // written, with the send check's sentences (owner 2026-12-08 — a test mail of an unsaved

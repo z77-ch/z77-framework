@@ -34,10 +34,10 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 final class QueuedMails
 {
     /** The recipient's reason after an unsubscribe withdrew its waiting mail. */
-    public const UNSUBSCRIBED = 'Abgemeldet — nicht gesendet.';
+    public const UNSUBSCRIBED = 'Abgemeldet, nicht gesendet.';
 
     /** The recipient's reason after «Adresse sperren» withdrew its waiting mail. */
-    public const BLOCKED = 'Adresse gesperrt — nicht gesendet.';
+    public const BLOCKED = 'Adresse gesperrt, nicht gesendet.';
 
     public function __construct(
         private UnifiedEntityManager $em,

@@ -184,7 +184,7 @@ $winAttr    = $window
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="<?= e($prefix) ?>periodicity">Periodizität</label>
                 <select id="<?= e($prefix) ?>periodicity" name="periodicity" aria-invalid="<?= $invalid('periodicity') ?>">
-                    <option value="">—</option>
+                    <option value="">–</option>
                     <?php foreach ($periodicities as $key => $label): ?>
                     <option value="<?= e((string) $key) ?>"<?= (string) $key === $fields['periodicity'] ? ' selected' : '' ?>><?= e($label) ?></option>
                     <?php endforeach; ?>

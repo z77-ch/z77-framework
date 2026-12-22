@@ -23,7 +23,7 @@ $sent     = $counts['sent'] ?? 0;
 $what     = $newsletter->isTemplate() ? 'Vorlage' : 'Entwurf';
 [$title, $question, $button] = match ($op) {
     'abort' => ['Versand abbrechen?',
-        $sent . ' von ' . $total . ' sind versendet. Die ' . max(0, $total - $sent - ($counts['failed'] ?? 0)) . ' übrigen gehen nicht hinaus — «Versand fortsetzen» schickt sie später mit demselben Inhalt.',
+        $sent . ' von ' . $total . ' sind versendet. Die ' . max(0, $total - $sent - ($counts['failed'] ?? 0)) . ' übrigen gehen nicht hinaus. «Versand fortsetzen» schickt sie später mit demselben Inhalt.',
         'Versand abbrechen'],
     'close' => ['Newsletter abschliessen?',
         'Die Links in den ' . $sent . ' Mails führen danach nicht mehr' . ($linkLabel !== '' ? ' zur ' . $linkLabel : '') . '. Mails, die noch warten, gehen nicht mehr hinaus. Nicht rückgängig zu machen.',

@@ -54,13 +54,13 @@ final class SignUpTexts
 
         // Its refusal when the person said no AFTER the click and the failed run is repeated: stored and shown on
         // the operator's list; the page has 'pageWithdrawnText'.
-        'withdrawnText' => 'Hat nach der Bestätigung nein gesagt — das ändert nur die Person selbst.',
+        'withdrawnText' => 'Hat nach der Bestätigung nein gesagt. Das ändert nur die Person selbst.',
 
         // The confirmation mail (stage 3, decision 5): fixed text and the link only — never a value the visitor
         // typed. {titel} is the hand-over's title, {bis} the end of the link's validity («25.12.2026, 17:43 Uhr»).
         'mailSubject'  => 'Bitte bestätigen Sie Ihre Anmeldung: {titel}',
         'mailGreeting' => 'Guten Tag',
-        'mailLead'     => 'Für diese E-Mail-Adresse ist eine Anmeldung für «{titel}» eingegangen. Bitte bestätigen Sie die Anmeldung über den folgenden Link — erst dann ist sie gültig.',
+        'mailLead'     => 'Für diese E-Mail-Adresse ist eine Anmeldung für «{titel}» eingegangen. Bitte bestätigen Sie die Anmeldung über den folgenden Link. Erst dann ist sie gültig.',
         'mailButton'   => 'Anmeldung bestätigen',
         'mailFallback' => 'Falls die Schaltfläche nicht funktioniert, öffnen Sie diese Adresse in Ihrem Browser:',
         'mailValidity' => 'Der Link ist gültig bis {bis}.',
@@ -75,7 +75,7 @@ final class SignUpTexts
         'pageDoneText'       => 'Danke. Die Anmeldung «{titel}» für {adresse} ist bestätigt.',
         'pageEarlierText'    => 'Diese Anmeldung wurde am {datum} bestätigt. Der Link ändert nichts mehr.',
         // The click is stored, the hand-over failed (decision 18).
-        'pageFailedHeading'  => 'Bestätigt — wir melden uns',
+        'pageFailedHeading'  => 'Bestätigt, wir melden uns',
         'pageFailedText'     => 'Ihre Bestätigung ist gespeichert. Den Rest erledigen wir und melden uns bei Ihnen.',
         // The hand-over refused: under this heading its own reason — or, for the undeliverable address of the
         // default hand-over (its stored reason is 'blockedText'), the sentence with the masked address.

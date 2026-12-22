@@ -47,7 +47,7 @@ final class SubscriberListing
     public const ANSWER_FILTER = ['' => 'Alle'] + self::ANSWER_LABELS;
 
     /** What stands for a stored key its project list no longer holds. */
-    public const GONE = '— nicht mehr vorhanden —';
+    public const GONE = '(nicht mehr vorhanden)';
 
     public static function definition(?MarketingLists $lists = null): ListDefinition
     {
