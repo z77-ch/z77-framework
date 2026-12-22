@@ -231,7 +231,7 @@ if (!$isNew) {
     }
 }
 // The positions' columns: handle (⋮⋮ grip + ⇥ indent) · Pos. · Art · Art.-Nr. · Text · Menge ·
-// Einheit · Preis · Rabatt % · MWST · Betrag · ×. A text row's text spans Art.-Nr. … Betrag
+// Einheit · Preis · Rabatt % · MWST · Betrag · ×. A text row's and a group head's text spans Art.-Nr. … Betrag
 // (`--be-rows-span`). No Konto column (owner 2026-10-18: every priced line is an article, D3).
 // Without VAT (owner 2026-10-21) the MWST column goes: one track less, a text row spans one less.
 $liableToVat = $liableToVat ?? true;
@@ -246,7 +246,8 @@ $pickUrl   = $actionBase . '/article-pick';
 $pickWith  = 'order_date service_from price_mode';
 $pickState = ['order_date' => $form->header('order_date'), 'service_from' => $form->header('service_from'), 'price_mode' => $form->header('price_mode')];
 // The row's amount as typed (quantity × price less the discount) — shown only, the save and the
-// totals below decide (D11); '' when a value is not a number yet.
+// totals below decide (D11); '' when a value is not a number yet (and always for a text row or a
+// group head, which carry no amount).
 $amount = static function (array $row): string {
     $num = static function (string $v): ?float {
         $v = str_replace(["'", '’', ' ', ','], ['', '', '', '.'], trim($v));
@@ -254,7 +255,7 @@ $amount = static function (array $row): string {
     };
     $qty = $num($row['quantity']);
     $price = $num($row['price']);
-    if ($row['type'] === LineType::Text->value || $qty === null || $price === null) {
+    if (in_array($row['type'], [LineType::Text->value, LineType::Group->value], true) || $qty === null || $price === null) {
         return '';
     }
     return number_format($qty * $price * (1 - ($num($row['discount']) ?? 0.0) / 100), 2, '.', "'");
@@ -426,10 +427,13 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
 
         <?php // The positions (owner 2026-10-18, the draft): one block, the price mode in its head, the
               // totals at its foot. The rows are a SORT ORDER — ⋮⋮ drags a row (its indented rows with it),
-              // ⇥ indents it beneath the row above, × removes it; «+ Artikel» / «+ Textzeile» add one
-              // (core.js «rows» in place; without the script the adders and × are submits, the order is
-              // the rendered one). The totals follow the typing (core.js «line sums», display only) until
-              // the save answers with debtor's preview (D11). ?>
+              // ⇥ indents it beneath the row above, × removes it; «+ Artikel» / «+ Textzeile» / «+ Gruppe»
+              // add one (core.js «rows» in place; without the script the adders and × are submits, the
+              // order is the rendered one). The totals follow the typing (core.js «line sums», display
+              // only) until the save answers with debtor's preview (D11). A GROUP head (owner 2026-12-22)
+              // is a text-like row of type «Gruppe»; after the last row indented beneath it stands its
+              // closing row «Total {Titel}» (kernel `partials/rowTotal`, debtor's `LineGroups::ofRows`
+              // as rendered, core.js «line sums» live) — display only, never posted. ?>
         <?php
         $currency = $preview?->getCurrency() ?? $currency;
         $stockHints = $stockHints ?? null;
@@ -441,7 +445,10 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             // The stock hint sits on the quantity: its frame in the warning colour, the text as its hover title and for screen readers.
             $hint     = $stockHints !== null && is_int($i) ? ($stockHints[$i] ?? '') : '';
             $hintAttr = $stockHints === null ? '' : ' data-row-hint' . ($hint !== '' ? ' data-warn title="' . e($hint) . '" aria-description="' . e($hint) . '"' : '');
-            $text = $row['type'] === LineType::Text->value;
+            $group = $row['type'] === LineType::Group->value;
+            // A group head renders like a text row: the title spanning the columns, no number cells.
+            $text = $group || $row['type'] === LineType::Text->value;
+            $kind = $group ? 'group' : ($text ? 'text' : 'service');
             $art  = $row['article'] !== '' ? ($articles[$row['article']] ?? null) : null;
             // The VAT rate of the line: the article's tax code (D3), a kept free line's own (display only).
             $code = $art !== null ? $art['taxCode'] : $row['tax_code'];
@@ -456,18 +463,20 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
             ], 'Z77\\Shared');
             ob_start(); ?>
             <div class="be-list__item" data-row>
-                <div class="be-list__row be-rows__row<?= $text ? ' be-rows__row--text' : '' ?>" data-fill-scope>
+                <div class="be-list__row be-rows__row<?= $text ? ' be-rows__row--text' : '' ?><?= $group ? ' be-rows__row--group' : '' ?>" data-fill-scope>
                     <?= $this->partial('partials/rowHandle', ['name' => $p, 'id' => $rid, 'child' => $row['child'] !== '', 'movable' => $editable, 'invalid' => $err('child') !== ''], 'Z77\\Shared') ?>
                     <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-row-no><?= e($no) ?></span>
                     <span class="be-list__cell">
                         <?php if ($row['id'] !== ''): ?><input type="hidden" name="<?= $p ?>[id]" value="<?= e($row['id']) ?>"><?php endif; ?>
-                        <input type="hidden" name="<?= $p ?>[type]" value="<?= $text ? 'text' : 'service' ?>">
+                        <?php // `data-sum-group`: core.js «line sums» reads the row as a group head (its «Total» row). ?>
+                        <input type="hidden" name="<?= $p ?>[type]" value="<?= $kind ?>"<?= $group ? ' data-sum-group' : '' ?>>
                         <?php if ($art === null && $row['tax_code'] !== ''): ?><input type="hidden" name="<?= $p ?>[tax_code]" value="<?= e($row['tax_code']) ?>"><?php endif; ?>
                         <?php // The type is a property of the row, not a state: plain text, no badge (its sign cut «Leistung», owner 2026-12-22). ?>
-                        <span class="be-list__cell--muted"><?= e(OrderForm::TYPES[$text ? 'text' : 'service']) ?></span>
+                        <span class="be-list__cell--muted"><?= e(OrderForm::TYPES[$kind]) ?></span>
                     </span>
                     <?php if ($text): ?>
-                    <?= raw($textCell(true, [])) ?>
+                    <?php // A group head's title names its «Total» row — `data-sum-title` keeps that live. ?>
+                    <?= raw($textCell(true, $group ? ['data-sum-title' => true] : [])) ?>
                     <?php else: ?>
                     <?php // The number is typed (when known — the fastest path) or chosen in the picker (the magnifier, owner 2026-10-19); no datalist since 2026-10-20 (owner: the picker searches). ?>
                     <span class="be-list__cell be-rows__article"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>article" name="<?= $p ?>[article]" value="<?= e($row['article']) ?>" spellcheck="false" data-fill-url="<?= e($actionBase . '/article-defaults') ?>" data-fill-with="order_date service_from price_mode" data-row-hint-key="article" data-help-key="article" aria-label="Artikel" aria-invalid="<?= $invalid($err('article')) ?>"<?= $art !== null ? ' title="' . e($art['name']) . '"' : '' ?><?= $row['id'] !== '' && $row['article'] === '' ? ' placeholder="ohne Artikel"' : '' ?>><?php if ($editable): $pick = \Z77\Module\Article\Ui\ArticlePicker::url($pickUrl, ['target' => $rid . 'article'] + $pickState); ?><a class="be-rows__pick" href="<?= e($pick) ?>" target="_blank" rel="noopener" data-window-open="<?= e($pick) ?>" data-window-with="<?= e($pickWith) ?>" title="Artikel wählen …" aria-label="Artikel wählen …"><svg class="be-icon" width="13" height="13" aria-hidden="true"><use href="#icon-search"/></svg></a><?php endif; ?></span>
@@ -532,6 +541,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                                   // closing the picker (×) adds none. Without the script it stays the submit that adds an empty row. ?>
                             <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-article" formnovalidate data-window-open="<?= e(\Z77\Module\Article\Ui\ArticlePicker::url($pickUrl, $pickState)) ?>" data-window-with="<?= e($pickWith) ?>" title="Artikel wählen …"><span aria-hidden="true">+</span> Artikel</button>
                             <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-text" formnovalidate data-row-add="text"><span aria-hidden="true">+</span> Textzeile</button>
+                            <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-group" formnovalidate data-row-add="group"><span aria-hidden="true">+</span> Gruppe</button>
                         </div>
                         <?php endif; ?>
                         <?php // Without VAT the price mode changes no amount (owner 2026-10-21): no select, the mode kept as a hidden field. ?>
@@ -560,15 +570,22 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
                         <span class="be-list__col"></span>
                     </div>
                     </div>
-                    <?php $pos = 0; $sub = 0; ?>
+                    <?php $pos = 0; $sub = 0;
+                    // The groups' closing rows as typed (the Text column is the fifth: four empty cells before it).
+                    $groupTotals = \Z77\Module\Debtor\Invoicing\LineGroups::ofRows($form->rows(), static fn(array $row): ?float => ($a = $amount($row)) === '' ? null : (float) str_replace("'", '', $a)); ?>
                     <?php foreach ($form->rows() as $i => $row):
                         // The position number as printed: an indented row counts under its parent (1.1).
                         if ($row['child'] !== '' && $pos > 0) { $sub++; $no = $pos . '.' . $sub; } else { $pos++; $sub = 0; $no = (string) $pos; } ?>
                     <?= raw($positionRow($i, $row, $no)) ?>
+                    <?php if (isset($groupTotals[$i])): ?>
+                    <?= $this->partial('partials/rowTotal', ['title' => $groupTotals[$i]['title'], 'amount' => number_format($groupTotals[$i]['sum'], 2, '.', "'"), 'lead' => 4], 'Z77\\Shared') ?>
+                    <?php endif; ?>
                     <?php endforeach; ?>
                     <?php if ($editable): ?>
                     <template data-row-template="article"><?= raw($positionRow('__i__', $blank, '')) ?></template>
                     <template data-row-template="text"><?= raw($positionRow('__i__', ['type' => 'text'] + $blank, '')) ?></template>
+                    <template data-row-template="group"><?= raw($positionRow('__i__', ['type' => 'group'] + $blank, '')) ?></template>
+                    <template data-sum-group-template><?= $this->partial('partials/rowTotal', ['title' => '', 'amount' => '', 'lead' => 4], 'Z77\\Shared') ?></template>
                     <?php endif; ?>
                 </div>
             </div>

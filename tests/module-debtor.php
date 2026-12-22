@@ -2655,6 +2655,32 @@ $useRequest([], ['op' => 'more'] + $post);
 $host = $invoiceHost();
 $host->addAction();
 check('P3C32 «+ Zeile» without the script is a submit (op=more): the same form back with more rows, nothing written', count($host->context['form']->rows()) === 4 + \Z77\Module\Debtor\Ui\InvoiceForm::MORE_ROWS && (int) $db->fetchOne('SELECT MAX(id) FROM invoice') === $newId);
+// The group head in the editor (owner 2026-12-22): «+ Gruppe» and the closing row «Total {Titel}».
+$groupPost = ['op' => 'add-group', 'rows' => [
+    ['type' => 'group', 'text' => "Montage\nvor Ort"],
+    ['type' => 'service', 'child' => '1', 'text' => 'Arbeit', 'quantity' => '2', 'price' => '60.00', 'tax_code' => 'UN', 'account' => '3400'],
+    ['type' => 'text', 'child' => '1', 'text' => 'inkl. Anfahrt'],
+    ['type' => 'lump-sum', 'child' => '1', 'text' => 'Material', 'price' => '30.00', 'tax_code' => 'UN', 'account' => '3400'],
+    ['type' => 'service', 'text' => 'Ausserhalb', 'quantity' => '1', 'price' => '5.00', 'tax_code' => 'UN', 'account' => '3400'],
+]] + $post;
+$useRequest([], $groupPost);
+$host = $invoiceHost();
+$host->addAction();
+$groupHtml = $renderMain($host);
+$groupTplAt = strpos($groupHtml, '<template data-sum-group-template>');
+$groupTotalAt = strpos($groupHtml, 'Total <span data-sum-group-title>Montage</span>');
+check('P3C32b the group head in the editor (owner 2026-12-22): «+ Gruppe» after «+ Zeile» (op=add-group, the no-script submit: an empty group head appended, nothing written; its row template), the type «Gruppe» marked for «line sums» (`data-sum-group`), the head set off (`be-rows__row--group`, its whole text as the title, `data-sum-title`); the closing row «Total {Titel}» (the first line) after the group\'s LAST line with the sum of its lines (120.00 + 30.00, the text line counts nothing, the line after the group not at all), none for the new empty group; its template for core.js once',
+    str_contains($groupHtml, 'name="op" value="add-group" formnovalidate data-row-add="group"><span aria-hidden="true">+</span> Gruppe</button>')
+    && strpos($groupHtml, 'data-row-add="line"') < strpos($groupHtml, 'data-row-add="group"')
+    && substr_count($groupHtml, '<template data-row-template="group">') === 1 && $groupTplAt !== false
+    && str_contains($groupHtml, 'value="group" data-sum-group>Gruppe</option>') && str_contains($groupHtml, 'class="be-list__row be-rows__row be-rows__row--text be-rows__row--group"')
+    && str_contains($groupHtml, 'name="rows[0][text]" rows="2" data-autosize data-help-key="text"') && str_contains($groupHtml, 'data-sum-title>Montage' . "\n" . 'vor Ort</textarea>')
+    && substr_count($groupHtml, 'data-sum-group-total') === 2 && $groupTotalAt !== false && $groupTotalAt < $groupTplAt
+    && strpos($groupHtml, 'name="rows[3][text]"') < $groupTotalAt && $groupTotalAt < strpos($groupHtml, 'name="rows[4][text]"')
+    && str_contains(substr($groupHtml, $groupTotalAt, 200), 'data-sum-group-amount>150.00</span>')
+    && array_column($host->context['form']->rows(), 'type') === ['group', 'service', 'text', 'lump-sum', 'service', 'group']
+    && (int) $db->fetchOne('SELECT MAX(id) FROM invoice') === $newId,
+    [$groupTotalAt, $groupTplAt, substr_count($groupHtml, 'data-sum-group-total')]);
 $useRequest([], ['op' => 'remove:1'] + $post);
 $host = $invoiceHost();
 $host->addAction();

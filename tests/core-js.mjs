@@ -20,7 +20,8 @@
  *      in the path, one in the own name, order, limit), marks; no HTML from strings
  *   P  price mode: rows convert with their own rate (net ↔ gross, half away from zero);
  *      dated rates on a code picker ([data-rate-keep-label] — the invoice editor)
- *   S  line sums: an empty quantity counts 1 in a lump-sum row (option[data-sum-single]); «balance»
+ *   S  line sums: an empty quantity counts 1 in a lump-sum row (option[data-sum-single]); «balance»;
+ *      a group's closing row «Total {Titel}» (S3–S4, owner 2026-12-22)
  *   K  the article picker's parts: pick-list steps, the `add-row` and `focus` commands (a clone
  *      of the template, `__i__` replaced, the value + change, the focus), the window context
  *      (data-window-with, autofocus, Esc), no HTML from strings
@@ -521,6 +522,73 @@ console.log('S  line sums');
         balance('1', "1'200", "1'000.125"), balance('1', '−0.5', '0.5'), balance('1', '', '3'), balance('1', '5', ''), balance('1', '5', '1.2345')];
     check('S2 «balance»: direction, sign, comma, grouping, whole thousandths, no trailing zeros, a negative result wears the class; nothing without a base or a number',
         got.join('|') === "84|13.5|60|−3.5!|2'200.125|0|||", got);
+}
+
+// ── S3–S4: a group's closing row «Total {Titel}» (owner 2026-12-22) ──
+{
+    const { ctx } = makeContext();
+    const inserted = [];
+    const box = new El('div');
+    box.insertBefore = (el, ref) => { inserted.push({ el, ref }); el.parentNode = box; return el; };
+    const row = ({ qty, price, child, mark, title }) => {
+        const r = new El('div');
+        const out = new El('span', { textContent: 'stale' });
+        if (qty !== undefined) {
+            r.qsa['[data-sum-qty]'] = [new El('input', { value: qty })];
+            r.qsa['[data-sum-price]'] = [new El('input', { value: price })];
+        }
+        r.qsa['[data-sum-amount]'] = [out];
+        r.qsa['[data-row-indent]'] = [new El('input', { type: 'checkbox', checked: !!child })];
+        if (mark) r.qsa['[data-sum-group]'] = [mark];
+        if (title !== undefined) r.qsa['[data-sum-title]'] = [new El('textarea', { value: title })];
+        r.parentNode = box;
+        return { r, out };
+    };
+    // A head (the order window's hidden type) with a price typed by mistake: it counts nothing.
+    const head = row({ qty: '1', price: '99', mark: new El('input'), title: '  Montage \nam Ort' });
+    const a = row({ qty: '2', price: '10.00', child: true });
+    const t = row({ child: true });                                   // a text line beneath the group
+    const top = row({ qty: '1', price: '5.00' });                     // not indented: closes the group
+    const empty = row({ mark: new El('option', { selected: true }), title: 'Leer' });   // the invoice editor's type, chosen
+    const other = row({ qty: '1', price: '7.00', mark: new El('option', { selected: false }), title: 'Kein Kopf' });
+    const loose = row({ qty: '1', price: '3.00', child: true });      // indented under a priced line, no group
+    t.r.nextSibling = top.r;
+    const stale = new El('div');
+    stale.parentNode = box;
+    box.children = [stale];
+    const totalEl = () => {
+        const el = new El('div');
+        el.qsa['[data-sum-group-title]'] = [new El('span')];
+        el.qsa['[data-sum-group-amount]'] = [new El('span')];
+        return el;
+    };
+    const tpl = new El('template', { content: { firstElementChild: { cloneNode: () => totalEl() } } });
+    const scope = new El('div');
+    const net = new El('span');
+    const all = [head, a, t, top, empty, other, loose];
+    scope.qsa['[data-row]'] = all.map((x) => x.r);
+    scope.qsa['[data-sum-net]'] = [net];
+    scope.qsa['template[data-sum-group-template]'] = [tpl];
+    scope.qsa['[data-sum-group-total]'] = [stale];
+    ctx._Z77.core.sums.update(scope);
+    const one = inserted[0];
+    check('S3 a group: the head counts no amount (its cell emptied), the indented lines after it are summed; the old closing row goes, ONE clone after the group\'s LAST line (a text line) with the first line of the title and the sum; a chosen group without lines gets none; an unchosen group option is a plain line',
+        head.out.textContent === '' && a.out.textContent === '20.00' && !box.children.includes(stale) && inserted.length === 1
+            && one.ref === top.r && one.el.qsa['[data-sum-group-title]'][0].textContent === 'Montage'
+            && one.el.qsa['[data-sum-group-amount]'][0].textContent === '20.00'
+            && other.out.textContent === '7.00' && net.textContent === '35.00',
+        [head.out.textContent, a.out.textContent, inserted.length, one && one.el.qsa['[data-sum-group-title]'][0].textContent, net.textContent]);
+
+    // Without the template (a document that cannot change): the server's rows stay as rendered.
+    const kept = new El('div');
+    kept.parentNode = box;
+    box.children = [kept];
+    inserted.length = 0;
+    delete scope.qsa['template[data-sum-group-template]'];
+    scope.qsa['[data-sum-group-total]'] = [kept];
+    ctx._Z77.core.sums.update(scope);
+    check('S4 without template[data-sum-group-template] the closing rows stay as the server drew them (nothing removed, nothing inserted)',
+        box.children.includes(kept) && inserted.length === 0, [box.children.length, inserted.length]);
 }
 
 // ── K: the article picker's parts — pick list, add-row, focus, window context (owner 2026-10-19) ──

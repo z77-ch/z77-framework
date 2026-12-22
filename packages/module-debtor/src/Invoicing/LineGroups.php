@@ -76,13 +76,14 @@ final class LineGroups
     /**
      * The same for a screen's rows AS TYPED (the order window, the invoice editor): a row of type
      * `group` that is not indented opens a group, the indented rows after it are its lines, the next
-     * row that is not indented closes it. Keyed by the INDEX of the group's last row; `sum` adds what
+     * row that is not indented closes it. Keyed by the INDEX of the group's last row; `title` is the
+     * group's title alone (the screens' `partials/rowTotal` puts «Total» in front); `sum` adds what
      * $amount reads from each line row (null = no number yet, counts nothing). Display only: the
      * save judges the rows, core.js «line sums» recomputes on every change.
      *
      * @param array<int, array<string, string>> $rows  each with `type`, `child` ('' = not indented) and `text`
      * @param callable(array<string, string>): ?float $amount
-     * @return array<int, array{label: string, sum: float}>
+     * @return array<int, array{label: string, title: string, sum: float}>
      */
     public static function ofRows(array $rows, callable $amount): array
     {
@@ -90,7 +91,7 @@ final class LineGroups
         $group  = null;
         $close  = static function (?array $group) use (&$totals): void {
             if ($group !== null && $group['last'] !== null) {
-                $totals[$group['last']] = ['label' => self::totalLabel($group['text']), 'sum' => $group['sum']];
+                $totals[$group['last']] = ['label' => self::totalLabel($group['text']), 'title' => self::title($group['text']), 'sum' => $group['sum']];
             }
         };
         foreach ($rows as $i => $row) {

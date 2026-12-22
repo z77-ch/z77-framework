@@ -15,6 +15,9 @@
 //     .be-rows__rate              a value shown as text (the VAT rate from the article)
 //     .be-rows__end / __remove    the last cell with ×
 //     .be-rows__row--text         a text-only row: tinted (`--be-row-tint`), its text in italics
+//     .be-rows__row--group        a group head (with `--text`, owner 2026-12-22): its title bold, upright
+//     .be-rows__row--total        a group's closing row «Total {Titel}» (kernel `partials/rowTotal`):
+//                                 bold, the label `.be-rows__total`; hidden while rows are dragged
 //   .be-rows__adders              the add buttons under the table (`.be-btn--add`)
 //
 // Tokens only — every palette and both themes follow (ADR-051). The indent is visible without the
@@ -134,6 +137,15 @@
 // A text row spans the width, tinted, its text in italics.
 .be-rows__row--text { background: var(--be-row-tint); }
 .be-rows__row--text .be-rows__text textarea { font-style: italic; color: var(--be-muted); }
+
+// A group head (owner 2026-12-22): tinted like a text row, its title upright and bold.
+.be-rows__row--group .be-rows__text textarea { font-style: normal; font-weight: 600; color: var(--be-text); }
+
+// A group's closing row «Total {Titel}»: bold, no field. While rows are dragged it would stand at
+// the old place — hidden until the drop redraws it (core.js «line sums»).
+.be-rows__row--total { font-weight: 600; }
+.be-rows__total { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.be-rows:has([data-row-dragging]) > [data-sum-group-total] { display: none; }
 
 // A value the row shows but nobody chooses here (the article's VAT rate): text, no field, no caret.
 select.be-input.be-rows__rate,

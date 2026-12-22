@@ -780,6 +780,24 @@ check('F21 the shared row parts: rowHandle = the handle cell (⋮⋮ grip render
     && str_contains($rpInvoice, "\$this->partial('partials/rowText', [")
     && str_contains($orderTpl, "\$this->partial('partials/documentTotals', [") && str_contains($rpInvoice, "\$this->partial('partials/documentTotals', [")
     && !str_contains($orderTpl, 'data-sum-net') && !str_contains($rpInvoice, 'data-sum-net') && !str_contains($rpInvoice, 'be-switch'));
+// The group head on the screens (owner 2026-12-22): «+ Gruppe», the row like a text row, the closing row
+// «Total {Titel}» (kernel `partials/rowTotal`) as rendered and as core.js «line sums» keeps it.
+$rpTotal = $rowPartial('rowTotal', ['title' => 'Montage & Co', 'amount' => "1'234.50", 'lead' => 4]);
+$rowsScss = (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_rows.scss');
+check('F21b the group head in the window (owner 2026-12-22): «+ Gruppe» after «+ Textzeile» (op=add-group, the no-script submit, template `group`); the head renders like a text row (the title spanning, no number cells) with the type «Gruppe», marked for «line sums» (`data-sum-group` on its type, `data-sum-title` on its text); after the group\'s last line the closing row from `LineGroups::ofRows` and its template for core.js; rowTotal = no field, no number, four empty cells, «Total» + the title escaped from the Text column to the one before the amount, the sum in the amount column; SCSS sets the head and the closing row off and hides the closing rows during a drag',
+    strpos($orderTpl, 'value="add-text"') < strpos($orderTpl, 'name="op" value="add-group" formnovalidate data-row-add="group"><span aria-hidden="true">+</span> Gruppe</button>')
+    && str_contains($orderTpl, "<template data-row-template=\"group\"><?= raw(\$positionRow('__i__', ['type' => 'group'] + \$blank, '')) ?></template>")
+    && str_contains($orderTpl, '$text = $group || $row[\'type\'] === LineType::Text->value;') && str_contains($orderTpl, 'value="<?= $kind ?>"<?= $group ? \' data-sum-group\' : \'\' ?>>')
+    && str_contains($orderTpl, "\$textCell(true, \$group ? ['data-sum-title' => true] : [])") && str_contains($orderTpl, 'OrderForm::TYPES[$kind]')
+    && str_contains($orderTpl, 'LineGroups::ofRows($form->rows(),') && str_contains($orderTpl, "if (isset(\$groupTotals[\$i])):")
+    && str_contains($orderTpl, "<template data-sum-group-template><?= \$this->partial('partials/rowTotal', ['title' => '', 'amount' => '', 'lead' => 4], 'Z77\\\\Shared') ?></template>")
+    && str_contains($rpTotal, '<div class="be-list__item" data-sum-group-total>') && !str_contains($rpTotal, 'data-row') && !str_contains($rpTotal, '<input')
+    && substr_count($rpTotal, '<span class="be-list__cell"></span>') === 5
+    && str_contains($rpTotal, 'style="grid-column: 5 / -3">Total <span data-sum-group-title>Montage &amp; Co</span></span>')
+    && str_contains($rpTotal, 'be-list__cell--amount" data-sum-group-amount>1&apos;234.50</span>')
+    && str_contains($rowsScss, '.be-rows__row--group .be-rows__text textarea { font-style: normal; font-weight: 600;')
+    && str_contains($rowsScss, '.be-rows:has([data-row-dragging]) > [data-sum-group-total] { display: none; }')
+    && str_contains($coreJs, "template[data-sum-group-template]") && str_contains($coreJs, "mark.tagName !== 'OPTION' || mark.selected"));
 
 // ── P. the order's PDFs (offline where possible) ─────────────────────────
 

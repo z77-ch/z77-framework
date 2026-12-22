@@ -372,19 +372,22 @@ if ($isEdit) {
         <?php // The positions (owner 2026-11-12: the order window's look): one block, the bar (title, «+ Zeile»,
               // «Preise») and the column head ONE sticky top (`.be-rows__top`), the totals at its foot. The rows
               // are a SORT ORDER — ⋮⋮ drags a row (its indented rows with it), ⇥ indents it beneath the row
-              // above, × removes it, «+ Zeile» adds one (core.js «rows» in place; without the script «+ Zeile»
-              // and × are submits — `InvoiceForm::applyOp()` —, the order is the rendered one). The totals
+              // above, × removes it, «+ Zeile» / «+ Gruppe» add one (core.js «rows» in place; without the script
+              // they and × are submits — `InvoiceForm::applyOp()` —, the order is the rendered one). A GROUP
+              // head (owner 2026-12-22) is a row of type «Gruppe»; after the last row indented beneath it
+              // stands its closing row «Total {Titel}» (kernel `partials/rowTotal`, `LineGroups::ofRows` as
+              // rendered, core.js «line sums» live) — display only, never posted. The totals
               // follow the typing (core.js «line sums», display only) until the save answers with the stored
               // document. «Preise» converts the typed prices at once (core.js «price mode», owner 2026-10-19).
         // The columns: handle (⋮⋮ + ⇥) · Pos. · Art · Text (the line code as its eyebrow) · Menge · Einheit ·
         // Preis · Rabatt % · MWST · Konto · Betrag · ×. Unlike the order's: the TYPE is a select of the row
-        // (Leistung | Pauschale | Text — free lines, no article), so every row carries every cell (a changed
+        // (Leistung | Pauschale | Text | Gruppe — free lines, no article), so every row carries every cell (a changed
         // type needs no other markup), and the revenue account is typed (Konto). Without VAT (the mandator is
         // not liable, owner 2026-10-21 — `$form->withVat`) no MWST column and no rates: core.js «price mode»
         // keeps every price as it is, the service computes without VAT anyway.
         $cols = '3.6rem 2.4rem 7rem minmax(12rem, 3fr) 4.5rem 4.5rem 6.5rem 6rem' . ($form->withVat ? ' 7rem' : '') . ' 6rem 7rem 1.8rem';
         // The row's amount as typed (quantity × price less the discount; a lump sum is its price) — shown
-        // only, the save decides; '' when a value is not a number yet.
+        // only, the save decides; '' when a value is not a number yet (and always for a text row or a group head).
         $amount = static function (array $row): string {
             $num = static function (string $v): ?float {
                 $v = str_replace(["'", '’', ' ', ','], ['', '', '', '.'], trim($v));
@@ -392,7 +395,7 @@ if ($isEdit) {
             };
             $qty   = $row['type'] === 'lump-sum' && trim($row['quantity']) === '' ? 1.0 : $num($row['quantity']);
             $price = $num($row['price']);
-            if ($row['type'] === 'text' || $qty === null || $price === null) {
+            if (in_array($row['type'], ['text', 'group'], true) || $qty === null || $price === null) {
                 return '';
             }
             return number_format($qty * $price * (1 - ($num($row['discount']) ?? 0.0) / 100), 2, '.', "'");
@@ -404,23 +407,28 @@ if ($isEdit) {
             $rid  = 'invoice-row-' . $i . '-';
             $err  = static fn(string $f): string => is_int($i) ? $form->rowError($i, $f) : '';
             $bad  = static fn(string $f): string => $err($f) !== '' ? 'true' : 'false';
-            $text = $row['type'] === 'text';
+            $group = $row['type'] === 'group';
+            // A group head looks like a text row (tinted), its title set off (`be-rows__row--group`).
+            $text  = $group || $row['type'] === 'text';
             ob_start(); ?>
             <div class="be-list__item" data-row>
-                <div class="be-list__row be-rows__row<?= $text ? ' be-rows__row--text' : '' ?>">
+                <div class="be-list__row be-rows__row<?= $text ? ' be-rows__row--text' : '' ?><?= $group ? ' be-rows__row--group' : '' ?>">
                     <?= $this->partial('partials/rowHandle', ['name' => $p, 'id' => $rid, 'child' => $row['child'] !== '', 'movable' => $editable, 'invalid' => $err('child') !== ''], 'Z77\\Shared') ?>
                     <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-row-no><?= e($no) ?></span>
                     <span class="be-list__cell">
-                        <?php // A lump sum has no quantity: «line sums» counts it once (`data-sum-single`). ?>
+                        <?php // A lump sum has no quantity: «line sums» counts it once (`data-sum-single`); a group
+                              // head opens a group whose «Total» row «line sums» keeps (`data-sum-group`). ?>
                         <select class="be-input be-input--sm" id="<?= $rid ?>type" name="<?= $p ?>[type]" data-help-key="type" aria-label="Art">
                             <?php foreach (InvoiceForm::TYPES as $value => $label): ?>
-                            <option value="<?= e($value) ?>"<?= $row['type'] === $value ? ' selected' : '' ?><?= $value === 'lump-sum' ? ' data-sum-single' : '' ?>><?= e($label) ?></option>
+                            <option value="<?= e($value) ?>"<?= $row['type'] === $value ? ' selected' : '' ?><?= $value === 'lump-sum' ? ' data-sum-single' : '' ?><?= $value === 'group' ? ' data-sum-group' : '' ?>><?= e($label) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </span>
                     <?= $this->partial('partials/rowText', [
                         'name' => $p, 'id' => $rid, 'text' => $row['text'], 'code' => $row['code'] ?? '', 'codeLength' => \Z77\Module\Debtor\Entities\InvoiceLine::CODE_LENGTH,
                         'title' => !$text, 'textInvalid' => $err('text') !== '', 'codeInvalid' => $err('code') !== '',
+                        // The type can change in place: every text may become a group's title (its «Total» row).
+                        'textAttrs' => ['data-sum-title' => true],
                     ], 'Z77\\Shared') ?>
                     <span class="be-list__cell be-list__cell--num"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>quantity" name="<?= $p ?>[quantity]" value="<?= e($row['quantity']) ?>" inputmode="decimal" data-sum-qty aria-label="Menge" aria-invalid="<?= $bad('quantity') ?>"></span>
                     <span class="be-list__cell"><input class="be-input be-input--sm" type="text" id="<?= $rid ?>unit" name="<?= $p ?>[unit]" value="<?= e($row['unit']) ?>" maxlength="16" aria-label="Einheit"></span>
@@ -474,6 +482,7 @@ if ($isEdit) {
                         <div class="be-rows__adders">
                             <?php // With the script ONE row from the template; without it a submit that comes back with more rows. ?>
                             <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="more" formnovalidate data-row-add="line"><span aria-hidden="true">+</span> Zeile</button>
+                            <button type="submit" class="be-btn be-btn--add be-btn--sm" name="op" value="add-group" formnovalidate data-row-add="group"><span aria-hidden="true">+</span> Gruppe</button>
                         </div>
                         <?php endif; ?>
                         <?php // Without VAT the price mode changes no amount (owner 2026-10-21): the select is hidden, its value still posted. ?>
@@ -502,14 +511,21 @@ if ($isEdit) {
                         <span class="be-list__col"></span>
                     </div>
                     </div>
-                    <?php $pos = 0; $sub = 0; ?>
+                    <?php $pos = 0; $sub = 0;
+                    // The groups' closing rows as typed (the Text column is the fourth: three empty cells before it).
+                    $groupTotals = \Z77\Module\Debtor\Invoicing\LineGroups::ofRows($form->rows(), static fn(array $row): ?float => ($a = $amount($row)) === '' ? null : (float) str_replace("'", '', $a)); ?>
                     <?php foreach ($form->rows() as $i => $row):
                         // The position number as core.js «rows» counts it: an indented row under its parent (1.1).
                         if ($row['child'] !== '' && $pos > 0) { $sub++; $no = $pos . '.' . $sub; } else { $pos++; $sub = 0; $no = (string) $pos; } ?>
                     <?= raw($lineRow($i, $row, $no)) ?>
+                    <?php if (isset($groupTotals[$i])): ?>
+                    <?= $this->partial('partials/rowTotal', ['title' => $groupTotals[$i]['title'], 'amount' => number_format($groupTotals[$i]['sum'], 2, '.', "'"), 'lead' => 3], 'Z77\\Shared') ?>
+                    <?php endif; ?>
                     <?php endforeach; ?>
                     <?php if ($editable): ?>
                     <template data-row-template="line"><?= raw($lineRow('__i__', $blank, '')) ?></template>
+                    <template data-row-template="group"><?= raw($lineRow('__i__', ['type' => 'group'] + $blank, '')) ?></template>
+                    <template data-sum-group-template><?= $this->partial('partials/rowTotal', ['title' => '', 'amount' => '', 'lead' => 3], 'Z77\\Shared') ?></template>
                     <?php endif; ?>
                 </div>
             </div>
