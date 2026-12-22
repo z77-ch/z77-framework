@@ -548,8 +548,8 @@ check('restoring into a folder that is gone: refused, nothing reported', $take()
 // one whose folder is gone are in it.
 $trash = static fn (string $query = ''): string => $chef($drive . 'trash' . $query, null, $fetch)[2];
 $html  = $trash('?folder=3');
-check('trash: a window with its own fetch region, both documents, the folder by name and «—» for one that is gone', str_contains($html, 'data-window="dms-trash"') && str_contains($html, 'data-fetch-region="dms-trash-find-list"')
-    && substr_count($html, '<div class="be-list__row">') === 2 && str_contains($html, '>fest.pdf</label>') && str_contains($html, '>Arbeit</label>') && str_contains($html, '>—</label>'), substr($html, 0, 400));
+check('trash: a window with its own fetch region, both documents, the folder by name and «–» for one that is gone', str_contains($html, 'data-window="dms-trash"') && str_contains($html, 'data-fetch-region="dms-trash-find-list"')
+    && substr_count($html, '<div class="be-list__row">') === 2 && str_contains($html, '>fest.pdf</label>') && str_contains($html, '>Arbeit</label>') && str_contains($html, '>–</label>'), substr($html, 0, 400));
 check('… the row actions are in the ⋮, no token in the list', substr_count($html, 'class="be-tree__menu"') === 2 && !str_contains($html, 'entity_csrf'));
 $html = $trash('?folder=3&f_name=FEST');
 check('… a search by name finds one, every link keeps the Drive selection and the search', substr_count($html, '<div class="be-list__row">') === 1 && str_contains($html, '>fest.pdf</label>')
