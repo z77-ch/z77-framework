@@ -28,7 +28,7 @@ class LoginController extends BackendAbstractController
     private const NEUTRAL_ANSWER    = 'Falls das Konto existiert, ist eine E-Mail unterwegs.';
     private const SESSION_EXPIRED   = 'Sitzung abgelaufen, bitte erneut versuchen.';
     private const CODE_PAGE_GONE    = 'Die Anmeldung ist abgelaufen, bitte melde dich erneut an.';
-    private const SIGNED_OUT_BY_CLOCK = 'Aus Sicherheitsgründen abgemeldet — bitte neu anmelden.';
+    private const SIGNED_OUT_BY_CLOCK = 'Aus Sicherheitsgründen abgemeldet. Bitte neu anmelden.';
 
     /**
      * The password was right, the code is outstanding: the only trace of such a login. Public for

@@ -32,5 +32,5 @@
 
 <section data-help-field="application_ld">
 <h3>JSON-LD (strukturierte Daten)</h3>
-<p>Freiwillig, für Fortgeschrittene: strukturierte Daten — Angaben für Suchmaschinen nach schema.org, z.B. Firma, Adresse, Öffnungszeiten. Ein JSON-Objekt (beginnt mit <code>{</code>); ungültiges JSON wird nicht gespeichert. Leer lassen, wenn du es nicht brauchst.</p>
+<p>Freiwillig, für Fortgeschrittene: strukturierte Daten, also Angaben für Suchmaschinen nach schema.org, z.B. Firma, Adresse, Öffnungszeiten. Ein JSON-Objekt (beginnt mit <code>{</code>); ungültiges JSON wird nicht gespeichert. Leer lassen, wenn du es nicht brauchst.</p>
 </section>

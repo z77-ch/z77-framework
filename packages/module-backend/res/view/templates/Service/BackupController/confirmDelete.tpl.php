@@ -16,7 +16,7 @@
         <h2 class="be-modal__title">Backup löschen</h2>
     </div>
     <div class="be-modal__body">
-        <p>Backup «<?= e($fileName) ?>» wirklich löschen? Die Archivdatei wird endgültig entfernt — es gibt keinen Papierkorb.</p>
+        <p>Backup «<?= e($fileName) ?>» wirklich löschen? Die Archivdatei wird endgültig entfernt. Es gibt keinen Papierkorb.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Löschen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>
 </form>

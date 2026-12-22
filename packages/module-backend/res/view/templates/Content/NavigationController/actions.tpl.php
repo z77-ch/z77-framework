@@ -10,7 +10,7 @@
 $id = $entry->getId();
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($entry->getName()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($entry->getName()) ?>»">
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($siblingUrl) ?>"><?= raw($ic('icon-plus')) ?> Geschwister hinzufügen</button>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/content/navigation/edit?id=<?= e($id) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="/backend/content/navigation/confirm-delete?id=<?= e($id) ?>"><?= raw($ic('icon-trash')) ?> Löschen</button>

@@ -21,7 +21,7 @@ $when  = static function (?string $iso): string {
 
     <?php if ($blockedBroken): ?>
         <div class="be-modal__alert be-modal__alert--error">
-            <strong>Sperrliste unlesbar — die Regel ist derzeit aus.</strong><br>
+            <strong>Sperrliste unlesbar, die Regel ist derzeit aus.</strong><br>
             Die Datei <code>data/framework/forms/blocked-countries.json</code>
             kann nicht gelesen werden. Die Formulare laufen weiter (die Regel
             fällt offen aus), aber kein Land wird gesperrt, bis die Datei
@@ -46,7 +46,7 @@ $when  = static function (?string $iso): string {
                     <td><strong><?= e($entry->getCode()) ?></strong></td>
                     <td><?= e($entry->getReason()) ?></td>
                     <td class="be-table__cell--nowrap"><?= e($when($entry->getAddedAt())) ?></td>
-                    <td class="be-table__cell--muted"><?= e($entry->getAddedBy() ?? '—') ?></td>
+                    <td class="be-table__cell--muted"><?= e($entry->getAddedBy() ?? '–') ?></td>
                     <td class="be-table__cell--end">
                         <button type="button" class="be-btn be-btn--ghost be-btn--sm"
                                 data-fetch-get="<?= e($actionBase) ?>/confirm-unblock?code=<?= e(rawurlencode($entry->getCode())) ?>">Aufheben</button>

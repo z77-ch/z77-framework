@@ -15,11 +15,11 @@
 <p><strong>Woher</strong> zählt die Übermittlungen pro Land, <strong>Was daraus wurde</strong> pro Ausgang: «Angenommen», «Bot abgewiesen», «Land gesperrt», «Limit erreicht», «Eingabe abgelehnt», «Token ungültig», «Versand scheiterte», «Adress-Drossel», «Herkunfts-Drossel». Gezählt sind alle Einträge, auch wenn die Liste darunter durchsucht ist.</p>
 
 <h4>Land sperren und Sperre aufheben</h4>
-<p><strong>Land sperren</strong> neben einem Land öffnet die Rückfrage mit einem <strong>Grund</strong> (Pflicht, vorgeschlagen aus der Auszählung). Danach weisen alle Formulare mit Geo-Guard jede Übermittlung aus diesem Land ab; andere Formulare sind nicht betroffen. Ein Land, das der Datenbestand nicht zuordnen kann, wird nie gesperrt — im Zweifel läuft die Übermittlung durch. Ohne Sperre («Keine Sperre gesetzt.») werden Übermittlungen aus allen Ländern angenommen; das ist der Normalfall — gesperrt wird erst, wenn die Auszählung einen Grund zeigt. <strong>Gesperrte Länder</strong> listet die Sperren mit Grund, Datum und wer; <strong>Aufheben</strong> hebt eine auf.</p>
+<p><strong>Land sperren</strong> neben einem Land öffnet die Rückfrage mit einem <strong>Grund</strong> (Pflicht, vorgeschlagen aus der Auszählung). Danach weisen alle Formulare mit Geo-Guard jede Übermittlung aus diesem Land ab; andere Formulare sind nicht betroffen. Ein Land, das der Datenbestand nicht zuordnen kann, wird nie gesperrt. Im Zweifel läuft die Übermittlung durch. Ohne Sperre («Keine Sperre gesetzt.») werden Übermittlungen aus allen Ländern angenommen; das ist der Normalfall. Gesperrt wird erst, wenn die Auszählung einen Grund zeigt. <strong>Gesperrte Länder</strong> listet die Sperren mit Grund, Datum und wer; <strong>Aufheben</strong> hebt eine auf.</p>
 <section data-help-field="reason">
 <h4>Grund</h4>
-<p>Warum das Land gesperrt wird; vorgeschlagen ist die Zahl aus der Auszählung. Der Grund steht später in der Sperrliste und in der Rückfrage zum Aufheben — so wird eine Sperre an dem gemessen, was sie begründet hat.</p>
-<p>Vorsicht: ein Kunde in den Ferien, hinter einem VPN oder bei einem Anbieter, der über das Ausland routet, sieht aus wie eine Anfrage aus diesem Land. Sperre nur, was die Auszählung belegt — nicht, was plausibel klingt.</p>
+<p>Warum das Land gesperrt wird; vorgeschlagen ist die Zahl aus der Auszählung. Der Grund steht später in der Sperrliste und in der Rückfrage zum Aufheben. So wird eine Sperre an dem gemessen, was sie begründet hat.</p>
+<p>Vorsicht: ein Kunde in den Ferien, hinter einem VPN oder bei einem Anbieter, der über das Ausland routet, sieht aus wie eine Anfrage aus diesem Land. Sperre nur, was die Auszählung belegt, nicht, was plausibel klingt.</p>
 </section>
 
 <h4>Protokoll</h4>

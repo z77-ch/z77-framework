@@ -15,6 +15,6 @@
 <p>Die Wörter der Adresse in den anderen Sprachen: links das Wort der Standardsprache (kanonisch), rechts seine Form je Sprache (lokalisiert). «nicht lokalisiert» heisst: die Adresse behält das Wort der Standardsprache. Pro Sprache gehört zu einem Wort genau eine Form (1:1); sie darf nur einmal vorkommen und kein anderes kanonisches Adresswort verdecken.</p>
 <ul>
     <li><strong>+ Texteintrag</strong> legt einen UI-Text an; der Pfeil daneben bietet auch den <strong>Slug-Eintrag</strong>.</li>
-    <li><strong>⋮</strong> — <strong>Text bearbeiten</strong> / <strong>Slug bearbeiten</strong> und das Löschen. Ein gelöschter UI-Text erscheint danach als Schlüsselname auf der Webseite; ein gelöschter Slug macht die Adresse wieder zum Wort der Standardsprache.</li>
+    <li><strong>⋮</strong>: <strong>Text bearbeiten</strong> / <strong>Slug bearbeiten</strong> und das Löschen. Ein gelöschter UI-Text erscheint danach als Schlüsselname auf der Webseite; ein gelöschter Slug macht die Adresse wieder zum Wort der Standardsprache.</li>
 </ul>
 <p>Änderungen gelten sofort auf der Webseite. Nur für Administratoren.</p>

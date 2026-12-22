@@ -165,7 +165,7 @@ class FormLogController extends BackendAbstractController
         $body   = DI::getRequest()->getJsonBody();
         $reason = trim((string)($body['reason'] ?? ''));
         if ($reason === '') {
-            return $this->fetchError('Ohne Grund keine Sperre — in einem Jahr weiss sonst niemand mehr warum');
+            return $this->fetchError('Ohne Grund keine Sperre. In einem Jahr weiss sonst niemand mehr warum');
         }
 
         $entry = $this->countryBlocklist()->block($code, $reason, $this->operatorName());
@@ -175,7 +175,7 @@ class FormLogController extends BackendAbstractController
 
         $this->messageService->pushFlash(
             'success',
-            'Land «' . $code . '» gesperrt — Formulare mit Geo-Guard weisen Übermittlungen von dort ab sofort ab.'
+            'Land «' . $code . '» gesperrt. Formulare mit Geo-Guard weisen Übermittlungen von dort ab sofort ab.'
         );
 
         return $this->blocklistAnswer($code);
@@ -214,7 +214,7 @@ class FormLogController extends BackendAbstractController
 
         $this->messageService->pushFlash(
             'success',
-            'Sperre für «' . $code . '» aufgehoben — Übermittlungen von dort laufen wieder normal.'
+            'Sperre für «' . $code . '» aufgehoben. Übermittlungen von dort laufen wieder normal.'
         );
 
         return $this->blocklistAnswer($code);

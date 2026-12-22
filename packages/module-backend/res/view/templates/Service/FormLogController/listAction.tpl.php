@@ -62,7 +62,7 @@ if (!$isPage) {
                 <br>Gezählt und aufgelistet sind nur die neuesten Einträge; ältere stehen im Ordner <code>logs</code> auf dem Server.
             <?php endif; ?>
             <?php if (!$geoReady): ?>
-                <br><strong>Kein Länder-Datenbestand installiert</strong> — in der Spalte «Land»
+                <br><strong>Kein Länder-Datenbestand installiert.</strong> In der Spalte «Land»
                 steht «unbekannt» und die Sperrliste kann nie greifen, alles andere wird
                 trotzdem geführt (Einrichtung: docs/topics/geoip.md).
             <?php elseif ($geoBuilt !== null): ?>

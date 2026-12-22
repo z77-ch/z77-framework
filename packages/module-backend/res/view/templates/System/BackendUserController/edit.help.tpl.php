@@ -33,7 +33,7 @@
 
 <section data-help-field="email">
 <h3>E-Mail für Passwort-Reset</h3>
-<p>Dahin schickt «Passwort vergessen?» auf der Anmeldeseite den Link, und dahin gehen die Hinweise zum Zwei-Faktor-Schutz. Ohne Adresse kann die Person ihr Passwort nicht selbst zurücksetzen — dann setzt ein Admin hier ein neues. Jede Adresse nur bei einem Konto.</p>
+<p>Dahin schickt «Passwort vergessen?» auf der Anmeldeseite den Link, und dahin gehen die Hinweise zum Zwei-Faktor-Schutz. Ohne Adresse kann die Person ihr Passwort nicht selbst zurücksetzen; dann setzt ein Admin hier ein neues. Jede Adresse nur bei einem Konto.</p>
 </section>
 
 <section data-help-field="identity_name">
@@ -45,13 +45,13 @@
 <h3>Rollen</h3>
 <p>Mindestens eine; die höchste bestimmt, was das Konto darf. Angeboten werden nur Rollen bis zu deiner eigenen.</p>
 <ul>
-    <li><strong>Super-User</strong> — alles, dazu Backup, Jobs, Import und das Zurücksetzen des Zwei-Faktor-Schutzes anderer.</li>
-    <li><strong>Admin</strong> — das ganze Backend ausser diesen Service-Werkzeugen.</li>
-    <li><strong>Redaktor</strong> — nur die Texte der Webseite (Webseiten › Inhalte, Bilder wählen), die Übersicht und das eigene Konto.</li>
+    <li><strong>Super-User</strong>: alles, dazu Backup, Jobs, Import und das Zurücksetzen des Zwei-Faktor-Schutzes anderer.</li>
+    <li><strong>Admin</strong>: das ganze Backend ausser diesen Service-Werkzeugen.</li>
+    <li><strong>Redaktor</strong>: nur die Texte der Webseite (Webseiten › Inhalte, Bilder wählen), die Übersicht und das eigene Konto.</li>
 </ul>
 <p>Die übrigen Rollen (Cron-Job, Mitglied, Besucher, Gast) sind für Abläufe und die Webseite gedacht; ein Backend-Konto mit nur einer davon kommt nicht ins Backend.</p>
 </section>
 
 <h3>Zwei-Faktor-Schutz</h3>
 <p>Freiwillig: mit eingeschaltetem Schutz fragt die Anmeldung zusätzlich nach einem Code aus einer App. Die Zeile darunter sagt, ob er aktiv ist («Aktiv seit …» oder «Nicht aktiv.»).</p>
-<p>Nur im eigenen Konto sichtbar: <strong>Einrichten …</strong> bzw. <strong>Entfernen …</strong> öffnet den Dialog (dasselbe wie oben rechts im Benutzermenü › Zwei-Faktor-Schutz). Ungespeicherte Änderungen im Fenster gehen dabei verloren — vorher speichern.</p>
+<p>Nur im eigenen Konto sichtbar: <strong>Einrichten …</strong> bzw. <strong>Entfernen …</strong> öffnet den Dialog (dasselbe wie oben rechts im Benutzermenü › Zwei-Faktor-Schutz). Ungespeicherte Änderungen im Fenster gehen dabei verloren. Vorher speichern.</p>

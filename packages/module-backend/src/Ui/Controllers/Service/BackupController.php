@@ -94,7 +94,7 @@ class BackupController extends BackendAbstractController
             $entry = $service->run($type, 'manual');
         } catch (BackupRunningException) {
             // BACKUP-LOCK-001: the cron, a job or another admin is writing this type right now.
-            return $this->fetchError('Es läuft bereits ein Backup dieses Typs — bitte warten, bis es fertig ist, und dann erneut sichern');
+            return $this->fetchError('Es läuft bereits ein Backup dieses Typs. Bitte warten, bis es fertig ist, und dann erneut sichern');
         } catch (\RuntimeException | \InvalidArgumentException $e) {
             // InvalidArgumentException: a connection value the mysql option file cannot carry
             // (BACKUP-MYSQL-OPTIONS-001) — refused before any client runs.
@@ -134,7 +134,7 @@ class BackupController extends BackendAbstractController
         }
         // The hub shows no link above the limit; this guards a typed or bookmarked URL.
         if (filesize($path) > self::DOWNLOAD_LIMIT_BYTES) {
-            return $this->fetchError('Backup grösser als 500 MB — bitte per SFTP holen');
+            return $this->fetchError('Backup grösser als 500 MB. Bitte per SFTP holen');
         }
 
         return $this->file($path, basename($path), 'application/zip');

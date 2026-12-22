@@ -83,7 +83,7 @@ $fieldError = function (string $name) use ($validator): string {
                 'id'       => 'navigation-ref',
                 'name'     => 'ref',
                 'label'    => 'Verweis',
-                'allLabel' => '— kein Verweis',
+                'allLabel' => '– kein Verweis',
                 'nodes'    => $refNodes,
                 'value'    => $currentRef,
                 'labels'   => [
@@ -142,7 +142,7 @@ $fieldError = function (string $name) use ($validator): string {
             <div class="be-form__tag-grid">
                 <label class="be-choice">
                     <input type="radio" class="be-choice__input" name="slot" value=""<?= $entry->getSlot() === '' ? ' checked' : '' ?>>
-                    <span class="be-choice__label"><em>— keiner (Kind eines anderen Eintrags)</em></span>
+                    <span class="be-choice__label"><em>– keiner (Kind eines anderen Eintrags)</em></span>
                 </label>
                 <?php foreach ($navSlots as $slug => $label): ?>
                 <label class="be-choice">

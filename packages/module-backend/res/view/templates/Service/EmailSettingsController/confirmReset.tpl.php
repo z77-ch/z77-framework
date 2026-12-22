@@ -17,7 +17,7 @@
         <h2 class="be-modal__title">Auf Config zurücksetzen</h2>
     </div>
     <div class="be-modal__body">
-        <p>Die Backend-Einstellungen für «<?= e($formKey) ?>» werden gelöscht — danach gilt wieder die
+        <p>Die Backend-Einstellungen für «<?= e($formKey) ?>» werden gelöscht. Danach gilt wieder die
            Entwickler-Vorgabe (Config). Die hier erfassten Empfänger, CC, Betreff und Routen gehen verloren.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Zurücksetzen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>

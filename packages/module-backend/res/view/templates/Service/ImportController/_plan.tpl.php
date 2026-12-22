@@ -11,7 +11,7 @@
 
 $fmt = static function (?string $iso): string {
     if ($iso === null || $iso === '') {
-        return '—';
+        return '–';
     }
     $ts = strtotime($iso);
 
@@ -121,7 +121,7 @@ $fmt = static function (?string $iso): string {
                             <input type="hidden" name="key" value="<?= e($row['key']) ?>">
                             <input type="hidden" name="decision" value="accept">
                             <input type="hidden" name="force_new" value="1">
-                            <button type="submit" class="be-btn">Habe ich nicht — neu anlegen</button>
+                            <button type="submit" class="be-btn">Habe ich nicht, neu anlegen</button>
                         </form>
                     <?php elseif (in_array($row['group'], ['new', 'changed-content', 'changed-key'], true)): ?>
                         <?php if ($row['decision'] !== 'accept'): ?>

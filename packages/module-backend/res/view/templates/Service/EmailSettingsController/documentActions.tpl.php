@@ -10,7 +10,7 @@
 $k  = rawurlencode($kind);
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($kind) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($kind) ?>»">
     <?php if ($declared): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/service/email-settings/document-edit?kind=<?= e($k) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <?php endif; ?>

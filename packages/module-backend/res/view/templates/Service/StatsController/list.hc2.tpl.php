@@ -26,5 +26,5 @@ $label = StatsReport::monthLabel((string) $month);
 <form id="stats-send" data-fetch-post="/backend/service/stats/send">
     <input type="hidden" name="month" value="<?= e((string) $month) ?>">
     <button type="submit" class="be-btn be-btn--ghost"
-            title="Bericht <?= e($label) ?> jetzt senden — geht sofort hinaus, an die Empfänger unter «Monatsmail»">Bericht <?= e($label) ?> senden</button>
+            title="Bericht <?= e($label) ?> jetzt senden. Geht sofort hinaus, an die Empfänger unter «Monatsmail»">Bericht <?= e($label) ?> senden</button>
 </form>

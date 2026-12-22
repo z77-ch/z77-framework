@@ -411,7 +411,7 @@ $age($a, 'seen_at', 3601);
 [$s, $h] = $a->request('/backend/system/backend-user/list');
 check('more than 60 minutes idle: back to the login', ($s === 302 || $s === 303) && ($h['location'] ?? '') === '/login', "status {$s}");
 [$s, , $html] = $a->request('/login');
-check('the login says why, once', str_contains($html, 'Aus Sicherheitsgründen abgemeldet — bitte neu anmelden.'));
+check('the login says why, once', str_contains($html, 'Aus Sicherheitsgründen abgemeldet. Bitte neu anmelden.'));
 check('…in the notice, not as an error', (bool) preg_match('/login__notice[^>]*>Aus Sicherheitsgründen/', $html));
 [, , $again] = $a->request('/login');
 check('…and not a second time', !str_contains($again, 'Aus Sicherheitsgründen'));

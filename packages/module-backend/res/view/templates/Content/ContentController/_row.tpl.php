@@ -57,8 +57,8 @@ $base      = '/backend/content/content/';
                             </label>
                             <?php endif; ?>
                         </span>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" id="<?= e($definition->id . '-menu-' . $entry->slug) ?>" title="Aktionen" aria-label="<?= e('Aktionen — «' . $title . '»') ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($query) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" id="<?= e($definition->id . '-menu-' . $entry->slug) ?>" title="Aktionen" aria-label="<?= e('Aktionen: «' . $title . '»') ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($query) ?>">⋮</button></span>
                         <span class="be-list__cell be-list__cell--name" data-field="name"><?php if ($live !== null): ?><button type="button" class="be-cards__open" id="<?= e($definition->id . '-open-' . $entry->slug) ?>" data-fetch-get="<?= e($base . 'edit?' . $query) ?>" title="Bearbeiten"><?= e($title) ?></button><?php else: ?><?= e($title) ?><?php endif; ?><?php if ($variants !== []): ?> <span class="badge be-cards__variant" title="<?= e('Offene Variante: ' . implode(', ', $variants)) ?>">Variante</span><?php endif; ?></span>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2" data-field="changed"<?= $changed !== '' ? ' title="' . e($changed) . '"' : '' ?>><?= $day !== '' ? e($day) : raw('<span class="be-list__cell--muted">—</span>') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2" data-field="changed"<?= $changed !== '' ? ' title="' . e($changed) . '"' : '' ?>><?= $day !== '' ? e($day) : raw('<span class="be-list__cell--muted">–</span>') ?></span>
                     </div>
                 </div>

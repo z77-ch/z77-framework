@@ -10,7 +10,7 @@
 $ic    = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 $jobQs = 'job=' . e(rawurlencode($job['key']));
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($job['label']) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($job['label']) ?>»">
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/service/job/schedule?<?= $jobQs ?>"><?= raw($ic('icon-edit')) ?> <?= $job['schedule'] === null ? 'Zeitplan setzen …' : 'Zeitplan ändern …' ?></button>
     <form class="be-menu__form" role="none" data-fetch-post="/backend/service/job/run">
         <input type="hidden" name="job" value="<?= e($job['key']) ?>">

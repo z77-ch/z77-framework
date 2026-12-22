@@ -259,7 +259,7 @@ foreach ($sections as $item) {
                 $buildRight = '';
                 $buildTitle = $packaged !== null
                     ? 'Von Composer installiert (Packagist), ohne Deploy-Stempel.'
-                    : 'Kein Deploy-Stempel — dieses vendor/ zeigt auf den Arbeitsbaum.';
+                    : 'Kein Deploy-Stempel: dieses vendor/ zeigt auf den Arbeitsbaum.';
                 // The installation root, resolved: PHP expands symlinks in
                 // __FILE__, so under a release structure this names
                 // releases/<name>, not current/ — the one line that proves
@@ -277,7 +277,7 @@ foreach ($sections as $item) {
                     foreach ($build->sources() as $source) {
                         $titleLines[] = $source . ': ' . ($build->commit($source) ?? 'unbekannt')
                             . ($build->branch($source) !== null ? ' (' . $build->branch($source) . ')' : '')
-                            . ($build->isDirty($source) ? ' — mit lokalen Aenderungen gebaut' : '');
+                            . ($build->isDirty($source) ? ', mit lokalen Aenderungen gebaut' : '');
                     }
                     if ($build->builtAt() !== null) {
                         $titleLines[] = 'vendor/ gebaut am ' . date('d.m.Y H:i', $build->builtAt());

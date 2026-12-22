@@ -43,7 +43,7 @@
         </div>
         <div class="be-tree be-tree--hub be-tree--lead-menu">
             <?php if (empty($slugLanguages)): ?>
-            <p class="be-list__empty">Nur die Standardsprache ist konfiguriert — keine Slug-Übersetzungen nötig.</p>
+            <p class="be-list__empty">Nur die Standardsprache ist konfiguriert, keine Slug-Übersetzungen nötig.</p>
             <?php elseif (empty($slugRows)): ?>
             <p class="be-list__empty">Keine Routen-Slugs vorhanden.</p>
             <?php endif; ?>

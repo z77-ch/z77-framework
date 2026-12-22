@@ -18,7 +18,7 @@
         <p>Diese <?= count($documents) ?> Dokument<?= count($documents) === 1 ? '' : 'e' ?> werden zur Live-Fassung:</p>
         <ul style="margin:0 0 .75rem;padding-left:1.1rem">
             <?php foreach ($documents as $doc): ?>
-            <li><?= e($doc->getSlug()) ?> (<?= e($doc->getLanguage()) ?>)<?= $doc->isActive() ? '' : ' — inaktiv' ?></li>
+            <li><?= e($doc->getSlug()) ?> (<?= e($doc->getLanguage()) ?>)<?= $doc->isActive() ? '' : ', inaktiv' ?></li>
             <?php endforeach; ?>
         </ul>
         <p>Jede bisherige Live-Fassung wird als Version «v-…» gesichert; wer zurück will, stellt beim betreffenden Dokument diese Version wieder her. Die Dokumente von «<?= e($setKey) ?>» verschwinden danach aus der Liste.</p>

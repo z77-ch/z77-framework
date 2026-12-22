@@ -11,7 +11,7 @@
 $id = $entry->getId();
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($entry->getUsername()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($entry->getUsername()) ?>»">
     <?php if ($canManage): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/system/backend-user/edit?id=<?= e($id) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <?php if ($canResetTwoFactor): ?>

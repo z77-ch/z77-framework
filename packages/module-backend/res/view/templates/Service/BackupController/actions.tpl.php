@@ -16,10 +16,10 @@
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 $qs = 'type=' . e(rawurlencode($type)) . '&file=' . e(rawurlencode($fileName));
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($fileName) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($fileName) ?>»">
     <?php if ($sftpPath !== null): ?>
     <p class="be-menu__note be-menu__note--error">
-        <?= e(number_format($size / 1048576, 1, '.', "'")) ?> MB — über 500 MB bricht der Download ab. Per SFTP holen:
+        <?= e(number_format($size / 1048576, 1, '.', "'")) ?> MB. Über 500 MB bricht der Download ab. Per SFTP holen:
         <code><?= e($sftpPath) ?></code>
     </p>
     <?php else: ?>

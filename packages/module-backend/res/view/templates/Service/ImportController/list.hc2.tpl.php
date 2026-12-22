@@ -40,7 +40,7 @@ $accepted = (int) $planView['acceptedCount'];
 <span class="be-shell-status<?= $accepted > 0 ? ' be-shell-status--ok' : '' ?>">
     <span class="be-shell-status__dot" aria-hidden="true"></span>
     <span class="be-shell-status__text">
-        Plan: <?= e($planView['sourceLabel']) ?> — <?= $accepted ?> markiert
+        Plan: <?= e($planView['sourceLabel']) ?>, <?= $accepted ?> markiert
     </span>
 </span>
 <form data-fetch-post="/backend/service/import/apply">

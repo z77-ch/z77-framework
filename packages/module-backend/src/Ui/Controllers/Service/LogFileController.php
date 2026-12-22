@@ -45,7 +45,7 @@ class LogFileController extends BackendAbstractController
         }
         // The list shows no link above the limit; this guards a typed or bookmarked URL.
         if ($file['size'] > self::DOWNLOAD_LIMIT_BYTES) {
-            return $this->fetchError('Datei grösser als 500 MB — bitte per SFTP holen');
+            return $this->fetchError('Datei grösser als 500 MB. Bitte per SFTP holen');
         }
 
         // `kibot/x.log` → `kibot-x.log`: the directory stays readable in the download folder.

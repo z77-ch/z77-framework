@@ -25,7 +25,7 @@ use Z77\Module\Backend\Ui\Content\ContentListing;
 
 $window  = !empty($window);
 $listUrl = ContentListing::VERSIONS_URL;
-$title   = 'Versionen — ' . $entry->title() . ' (' . $entry->slug . ' · ' . strtoupper($entry->language) . ')';
+$title   = 'Versionen: ' . $entry->title() . ' (' . $entry->slug . ' · ' . strtoupper($entry->language) . ')';
 $winAttr = $window
     ? ' data-window="content-versions" data-window-entity="content:' . e($entry->id()) . '" data-window-title="' . e($title) . '" data-window-width="46rem"'
     : '';
@@ -39,7 +39,7 @@ $saved   = $live !== null ? ContentListing::when($live->getChangedAt()) : '';
     </div>
     <?php endif; ?>
     <div class="be-list__section" data-fetch-region="<?= e($definition->region()) ?>">
-        <p class="be-modal__alert be-modal__alert--info"><?php if ($live === null): ?>Keine Live-Fassung — «Wiederherstellen» macht eine Version wieder live.<?php elseif ($saved !== ''): ?>Live: gespeichert <?= e($saved) ?><?= $live->getChangedBy() !== '' ? ' von ' . e($live->getChangedBy()) : '' ?><?php else: ?>Live: älterer Stand ohne Angabe<?php endif; ?></p>
+        <p class="be-modal__alert be-modal__alert--info"><?php if ($live === null): ?>Keine Live-Fassung. «Wiederherstellen» macht eine Version wieder live.<?php elseif ($saved !== ''): ?>Live: gespeichert <?= e($saved) ?><?= $live->getChangedBy() !== '' ? ' von ' . e($live->getChangedBy()) : '' ?><?php else: ?>Live: älterer Stand ohne Angabe<?php endif; ?></p>
         <div class="be-list__section-header">
             <?= $this->partial('partials/listReset', ['state' => $state, 'action' => $listUrl], 'Z77\Shared') ?>
             <span class="be-list__section-badge" title="Versionen"><?= $paging->total ?></span>
@@ -56,7 +56,7 @@ $saved   = $live !== null ? ContentListing::when($live->getChangedAt()) : '';
                 ?>
                 <div class="be-list__item" data-entity="content:<?= e($version->getSlug() . '.' . $version->getLanguage() . '.' . $version->getVariant()) ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen — Version ' . $when) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($qs) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen: Version ' . $when) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($qs) ?>">⋮</button></span>
                         <span class="be-list__cell be-list__cell--mono"><?= e($when) ?></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_by')) ?>"><?= $by !== '' ? e($by) : '<span class="be-list__cell--muted">älterer Stand</span>' ?></label>
                         <span class="be-list__cell be-list__cell--num"><?= count($version->getBlocks()) ?></span>

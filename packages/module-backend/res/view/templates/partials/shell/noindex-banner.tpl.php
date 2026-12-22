@@ -13,6 +13,6 @@ if (empty($headerUser)) return; // no chrome for guests (mirrors topbar)
     <svg class="be-icon be-shell-banner__icon" width="22" height="22" aria-hidden="true"><use href="#icon-globe"/></svg>
     <div class="be-shell-banner__text">
         <strong class="be-shell-banner__title">Website für Suchmaschinen gesperrt</strong>
-        <span class="be-shell-banner__sub">noindex ist aktiv — Google &amp; Co. werden ausgesperrt. Vor dem Go-Live im Benutzermenü deaktivieren.</span>
+        <span class="be-shell-banner__sub">noindex ist aktiv: Google &amp; Co. werden ausgesperrt. Vor dem Go-Live im Benutzermenü deaktivieren.</span>
     </div>
 </div>

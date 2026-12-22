@@ -10,16 +10,16 @@
 ?>
 <h3>Inhalt bearbeiten</h3>
 <p>Text einer Seite bearbeiten: Titel und Abschnitte eines Inhalts ändern, Block hinzufügen, verschieben oder entfernen, Bild auswählen, Link setzen, den Inhalt ein- oder ausschalten und speichern.</p>
-<p>Der Kopf nennt die <strong>Bearbeitungssprache</strong> (z.B. DE) und bei einer Variante «Variante …». <strong>Speichern</strong> steht direkt unter dem Kopf. Nach einem Fehler steht dort «1 Fehler» (oder mehr) — ein Klick springt zum Feld; ein Fehler in den Blöcken steht rot über den Blöcken. Das <strong>×</strong> oben rechts (oder Esc) schliesst und verwirft, was nicht gespeichert ist.</p>
+<p>Der Kopf nennt die <strong>Bearbeitungssprache</strong> (z.B. DE) und bei einer Variante «Variante …». <strong>Speichern</strong> steht direkt unter dem Kopf. Nach einem Fehler steht dort «1 Fehler» (oder mehr). Ein Klick springt zum Feld; ein Fehler in den Blöcken steht rot über den Blöcken. Das <strong>×</strong> oben rechts (oder Esc) schliesst und verwirft, was nicht gespeichert ist.</p>
 <ul>
-    <li><strong>Live-Fassung</strong> — Speichern gilt sofort auf der Webseite. Der bisherige Stand bleibt als <strong>Version</strong> erhalten («zuletzt gespeichert …» im Kopf); in der Liste über ⋮ › <strong>Wiederherstellen</strong> zurückholen.</li>
-    <li><strong>Variante</strong> — Speichern ändert nur die Variante, Besucher sehen nichts davon. Live wird sie erst mit ⋮ › <strong>Satz veröffentlichen</strong> in der Liste.</li>
+    <li><strong>Live-Fassung</strong>: Speichern gilt sofort auf der Webseite. Der bisherige Stand bleibt als <strong>Version</strong> erhalten («zuletzt gespeichert …» im Kopf); in der Liste über ⋮ › <strong>Wiederherstellen</strong> zurückholen.</li>
+    <li><strong>Variante</strong>: Speichern ändert nur die Variante, Besucher sehen nichts davon. Live wird sie erst mit ⋮ › <strong>Satz veröffentlichen</strong> in der Liste.</li>
 </ul>
-<p>Hat jemand anderes den Inhalt gespeichert, seit du ihn geöffnet hast, speichert die Maske nicht und zeigt <strong>Neu laden</strong>: neu laden und die Änderung nochmals eingeben — so überschreibt niemand die Arbeit eines anderen.</p>
+<p>Hat jemand anderes den Inhalt gespeichert, seit du ihn geöffnet hast, speichert die Maske nicht und zeigt <strong>Neu laden</strong>: neu laden und die Änderung nochmals eingeben. So überschreibt niemand die Arbeit eines anderen.</p>
 
 <section data-help-field="active">
 <h3>Aktiv</h3>
-<p>Ein ausgeschalteter Inhalt bleibt hier bearbeitbar, wird auf der Webseite (im Frontend) aber nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar. Fehlt ein Inhalt in einer Sprache ganz, zeigt die Webseite den Inhalt der Standardsprache — ein ausgeschalteter Inhalt fällt nicht darauf zurück.</p>
+<p>Ein ausgeschalteter Inhalt bleibt hier bearbeitbar, wird auf der Webseite (im Frontend) aber nicht gezeigt; eine Seite, die ihn braucht, ist dann nicht erreichbar. Fehlt ein Inhalt in einer Sprache ganz, zeigt die Webseite den Inhalt der Standardsprache; ein ausgeschalteter Inhalt fällt nicht darauf zurück.</p>
 </section>
 
 <section data-help-field="slug">
@@ -34,24 +34,24 @@
 
 <section data-help-field="title">
 <h3>Titel</h3>
-<p>Der Name des Inhalts in der Liste — Pflicht, höchstens 120 Zeichen. Den Titel im Browser-Tab und bei Google legst du unter Webseiten › Metadaten fest.</p>
+<p>Der Name des Inhalts in der Liste. Pflicht, höchstens 120 Zeichen. Den Titel im Browser-Tab und bei Google legst du unter Webseiten › Metadaten fest.</p>
 </section>
 
 <section data-help-field="group">
 <h3>Gruppe</h3>
-<p>Die Karte, in der der Inhalt unter Webseiten › Inhalte steht: so stehen z.B. alle Seiten, alle rechtlichen Texte, die Bausteine (wie die Fusszeile) und die Texte für Mails beisammen. Die Auswahl ist fest vorgegeben — welche Gruppen es gibt, legt die Einrichtung der Webseite fest. «ohne Gruppe» stellt den Inhalt in die Karte «Ohne Gruppe». Mit dem <strong>+</strong> im Kopf einer Karte ist ihre Gruppe schon gewählt. Ein neuer Inhalt und einer mit geänderter Gruppe stehen am <strong>Ende</strong> ihrer Karte; die Reihenfolge änderst du in der Karte. Die Gruppe ändert nichts auf der Webseite. Sie gilt für den Inhalt in <strong>allen Sprachen</strong> und für seine Varianten: in einer Sprache geändert, steht sie in jeder Sprache gleich. Eine Variante hat darum kein eigenes Feld «Gruppe», und Wiederherstellen oder Veröffentlichen ändert sie nicht. Beim Anlegen einer weiteren Sprache lässt «ohne Gruppe» die bestehende Gruppe stehen.</p>
+<p>Die Karte, in der der Inhalt unter Webseiten › Inhalte steht: so stehen z.B. alle Seiten, alle rechtlichen Texte, die Bausteine (wie die Fusszeile) und die Texte für Mails beisammen. Die Auswahl ist fest vorgegeben: Welche Gruppen es gibt, legt die Einrichtung der Webseite fest. «ohne Gruppe» stellt den Inhalt in die Karte «Ohne Gruppe». Mit dem <strong>+</strong> im Kopf einer Karte ist ihre Gruppe schon gewählt. Ein neuer Inhalt und einer mit geänderter Gruppe stehen am <strong>Ende</strong> ihrer Karte; die Reihenfolge änderst du in der Karte. Die Gruppe ändert nichts auf der Webseite. Sie gilt für den Inhalt in <strong>allen Sprachen</strong> und für seine Varianten: in einer Sprache geändert, steht sie in jeder Sprache gleich. Eine Variante hat darum kein eigenes Feld «Gruppe», und Wiederherstellen oder Veröffentlichen ändert sie nicht. Beim Anlegen einer weiteren Sprache lässt «ohne Gruppe» die bestehende Gruppe stehen.</p>
 </section>
 
 <section data-help-field="blocks">
 <h3>Blöcke und Abschnitte</h3>
 <p>Der Text der Seite besteht aus <strong>Blöcken</strong> (Titel, Text, Karten, Bild …), jeder als Karte mit seinen Feldern.</p>
 <ul>
-    <li><strong>Freier Aufbau</strong> — Typ wählen und <strong>+ Block hinzufügen</strong>; ↑ ↓ verschieben, × entfernt den Block. Die Reihenfolge hier ist die Reihenfolge auf der Seite.</li>
-    <li><strong>Feste Struktur</strong> (so steht es über den Blöcken) — eine gestaltete Seite: die Abschnitte sind vorgegeben und tragen ihren Namen; du füllst sie nur aus. Abschnitte lassen sich hier nicht hinzufügen, entfernen oder verschieben.</li>
-    <li><strong>Listen</strong> (Absätze, Karten, Bilder) — <strong>+ Eintrag</strong> fügt einen hinzu, × entfernt ihn, ↑ ↓ ordnen Einträge mit mehreren Feldern. Fehlt «+» oder «×», ist die Höchst- bzw. Mindestzahl erreicht.</li>
-    <li><strong>Formatierung</strong> — nur, was unter dem Feld bei «Erlaubt:» steht: <code>**fett**</code>, <code>*kursiv*</code>, ein Link <code>[Text](/seite)</code>. Ohne Hinweis ist das Feld reiner Text.</li>
-    <li><strong>Bild</strong> — <strong>Auswählen …</strong> öffnet die Bilder aus dem Drive (Ablage «Inhalte»); wählbar sind nur öffentliche Bilder. <strong>Entfernen</strong> nimmt das Bild aus dem Block, im Drive bleibt es.</li>
-    <li>Ein Block mit dem Zusatz «(nicht in der Struktur — bleibt erhalten)» wird unverändert aufbewahrt. Ein Block «(unbekannt)» hat einen Typ, den die Webseite nicht mehr kennt: Speichern meldet ihn als Fehler — mit × entfernen.</li>
+    <li><strong>Freier Aufbau</strong>: Typ wählen und <strong>+ Block hinzufügen</strong>; ↑ ↓ verschieben, × entfernt den Block. Die Reihenfolge hier ist die Reihenfolge auf der Seite.</li>
+    <li><strong>Feste Struktur</strong> (so steht es über den Blöcken): eine gestaltete Seite: die Abschnitte sind vorgegeben und tragen ihren Namen; du füllst sie nur aus. Abschnitte lassen sich hier nicht hinzufügen, entfernen oder verschieben.</li>
+    <li><strong>Listen</strong> (Absätze, Karten, Bilder): <strong>+ Eintrag</strong> fügt einen hinzu, × entfernt ihn, ↑ ↓ ordnen Einträge mit mehreren Feldern. Fehlt «+» oder «×», ist die Höchst- bzw. Mindestzahl erreicht.</li>
+    <li><strong>Formatierung</strong>: nur, was unter dem Feld bei «Erlaubt:» steht: <code>**fett**</code>, <code>*kursiv*</code>, ein Link <code>[Text](/seite)</code>. Ohne Hinweis ist das Feld reiner Text.</li>
+    <li><strong>Bild</strong>: <strong>Auswählen …</strong> öffnet die Bilder aus dem Drive (Ablage «Inhalte»); wählbar sind nur öffentliche Bilder. <strong>Entfernen</strong> nimmt das Bild aus dem Block, im Drive bleibt es.</li>
+    <li>Ein Block mit dem Zusatz «(nicht in der Struktur, bleibt erhalten)» wird unverändert aufbewahrt. Ein Block «(unbekannt)» hat einen Typ, den die Webseite nicht mehr kennt: Speichern meldet ihn als Fehler. Mit × entfernen.</li>
 </ul>
-<p><strong>JSON-Vorschau</strong> zeigt die Daten so, wie sie gespeichert werden — nur zum Nachschauen.</p>
+<p><strong>JSON-Vorschau</strong> zeigt die Daten so, wie sie gespeichert werden, nur zum Nachschauen.</p>
 </section>

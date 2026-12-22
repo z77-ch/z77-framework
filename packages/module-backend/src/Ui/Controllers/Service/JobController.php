@@ -187,7 +187,7 @@ class JobController extends BackendAbstractController
 
         $this->messageService->pushFlash(
             'success',
-            'Job «' . $jobKey . '» eingereiht — er läuft beim nächsten Durchlauf'
+            'Job «' . $jobKey . '» eingereiht. Er läuft beim nächsten Durchlauf'
         );
 
         return $this->boardAnswer($jobKey, true);
@@ -312,7 +312,7 @@ class JobController extends BackendAbstractController
             return $this->fetchError('Eintrag nicht gefunden');
         }
         if ($entry->getState() === JobRun::STATE_RUNNING) {
-            return $this->fetchError('Dieser Eintrag läuft gerade — er kann nicht entfernt werden');
+            return $this->fetchError('Dieser Eintrag läuft gerade, er kann nicht entfernt werden');
         }
 
         $this->queue()->delete($entry);

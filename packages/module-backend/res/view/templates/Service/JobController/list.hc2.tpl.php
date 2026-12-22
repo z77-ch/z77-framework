@@ -24,11 +24,11 @@ $at = $ts === false ? $at : date('d.m.Y H:i', $ts);
     <span class="be-shell-status__dot" aria-hidden="true"></span>
     <span class="be-shell-status__text">
         <?php if ($heartbeatOk): ?>
-        Runner läuft — letzter Durchlauf <?= e($at) ?>
+        Runner läuft, letzter Durchlauf <?= e($at) ?>
         <?php elseif ($heartbeat === null): ?>
-        Runner läuft nicht — noch nie ein Durchlauf
+        Runner läuft nicht, noch nie ein Durchlauf
         <?php else: ?>
-        Runner läuft nicht — letzter Durchlauf <?= e($at) ?>
+        Runner läuft nicht, letzter Durchlauf <?= e($at) ?>
         <?php endif; ?>
     </span>
 </span>

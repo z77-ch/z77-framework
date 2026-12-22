@@ -9,7 +9,7 @@
 <p>Arbeiten, die im Hintergrund laufen: Zeitplan setzen oder ändern, Job von Hand starten, automatisches Backup einschalten, fehlgeschlagenen Lauf wiederholen, prüfen ob der Job-Runner läuft.</p>
 
 <h4>Der Job-Runner</h4>
-<p>Jobs laufen nur, wenn der Server jede Minute den Runner aufruft (Cron-Eintrag). Die Werkzeugzeile zeigt grün «Runner läuft — letzter Durchlauf …» oder rot «Runner läuft nicht». Rot heisst: nichts wird ausgeführt, auch kein Zeitplan; die Seite zeigt dann die Zeile, die der Betreiber auf dem Server einträgt.</p>
+<p>Jobs laufen nur, wenn der Server jede Minute den Runner aufruft (Cron-Eintrag). Die Werkzeugzeile zeigt grün «Runner läuft, letzter Durchlauf …» oder rot «Runner läuft nicht». Rot heisst: nichts wird ausgeführt, auch kein Zeitplan; die Seite zeigt dann die Zeile, die der Betreiber auf dem Server einträgt.</p>
 
 <h4>Jobs</h4>
 <p>Eine Zeile pro Job, den ein Modul anbietet, mit Modul und Rolle, mit der er läuft. Dahinter: Zeitplan, nächster Lauf, offene Einträge, letzter Lauf.</p>

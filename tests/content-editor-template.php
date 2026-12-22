@@ -265,13 +265,13 @@ $identity = [
                                         'sha' => '211d9f3710f10f6d2331eca599618aeeb421d2131039eb15e151aca3c02ba5bf'],
     'slot mode, a slot without schema' => ['vars' => ['content' => $richContent($richBlocks), 'blueprint' => $richBp, 'slot' => $richBp->slot('gone'),
                                         'slotUrl' => '/backend/content/content/slot?slug=faq&language=de&variant=&slot=gone', 'slotTarget' => 'herbst'], 'docs' => false,
-                                        'sha' => '49957f48c43c81fd5bcd7e849a7fb28e5a3184f908a39619e14f9957152cf299'],
+                                        'sha' => 'f16f9b229d550ef52c2b83818cf608988287785577f76450c12f84a24d0b2ab6'],
 ];
 foreach ($identity as $label => $case) {
     $docs = $case['docs'] ? new StubDocuments() : null;
     $html = renderEditor($case['vars'] + ['documents' => $docs] + $richBase);
     $sha  = hash('sha256', str_replace("\r\n", "\n", $html));
-    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
+    check("{$label}: same bytes as before the move", $sha === $case['sha']); // hashes renewed 2026-12-22: the slot-target title without «—» (TEXT-DASH-001); 2026-12-08: «Schliessen» removed (ADR-049 addendum); 2026-12-09: whitespace of the «Gruppe» block (field not rendered without groups) — diffed, nothing else; 2026-12-20: the required mark on the labels — without that class the old bytes
     if ($sha !== $case['sha']) {
         echo "       got {$sha} (" . strlen($html) . " bytes)\n";
     }
@@ -624,7 +624,7 @@ check('C12 the window «Versionen» (board 5b): its content is named by the extr
     && array_map(static fn($v) => $v->getVariant(), $L::applyVersions($home->versions, $vdef->read(['slug' => 'home', 'language' => 'de', 'sort' => 'saved', 'dir' => 'asc'])))[0] === 'v-20261202-091200'
     && $L::versionSaved($home->versions[2]) === '02.12.2026 09:12' && $L::versionSaved($home->versions[0]) === '09.12.2026 17:03');
 check('C13 the window markup: a centred window (mask content-versions, the content as its entity, the title naming content, slug and language), the state line of the live save, a fetch region, one row per version with ⋮ first (data-entity content:<slug>.<lang>.<key>), «älterer Stand» without a stamp; no switch, no action row, no «Schliessen»',
-    str_contains($window, 'data-window="content-versions" data-window-entity="content:home.de" data-window-title="Versionen — Startseite (home · DE)"')
+    str_contains($window, 'data-window="content-versions" data-window-entity="content:home.de" data-window-title="Versionen: Startseite (home · DE)"')
     && str_contains($window, 'Live: gespeichert 09.12.2026 18:01 von wdv-import') && str_contains($window, 'data-fetch-region="content-version-find-list"')
     && substr_count($window, 'data-entity="content:home.de.v-') === 3
     && str_contains($window, 'data-menu-open="/backend/content/content/actions?slug=home&amp;language=de&amp;variant=v-20261209-170300"')

@@ -47,7 +47,7 @@ $errors     = ['count' => count($validator->getFieldErrors()), 'target' => $fiel
         <?php if (!$isOverride): ?>
         <p class="be-form__hint">Aktuell gilt die Vorgabe des Moduls.</p>
         <?php elseif ($isDormant): ?>
-        <div class="be-modal__alert">Dieser eigene Text ist derzeit <strong>inaktiv</strong> — es gilt die Vorgabe des Moduls.</div>
+        <div class="be-modal__alert">Dieser eigene Text ist derzeit <strong>inaktiv</strong>, es gilt die Vorgabe des Moduls.</div>
         <?php endif; ?>
         <?php foreach ($languages as $language): ?>
         <div class="be-form__section"><?= e($names[$language] ?? $language) ?></div>

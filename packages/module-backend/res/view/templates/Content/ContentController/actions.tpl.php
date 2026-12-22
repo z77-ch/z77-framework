@@ -45,7 +45,7 @@ $ic       = fn(string $name) => '<svg class="be-icon" width="15" height="15" ari
           . '&variant=' . rawurlencode($version->getVariant());
     $name = ($version->getTitle() !== '' ? $version->getTitle() : $version->getSlug()) . ' · Version ' . ContentListing::versionSaved($version);
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($name) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($name) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($previewUrl ?? '') ?>" target="_blank" rel="noopener"><?= raw($ic('icon-eye')) ?> Vorschau öffnen</a>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'confirm-restore?' . $qs) ?>"><?= raw($ic('icon-upload')) ?> Wiederherstellen …</button>
     <?php if ($canDelete): ?>
@@ -61,7 +61,7 @@ $ic       = fn(string $name) => '<svg class="be-icon" width="15" height="15" ari
         ['to' => $moves['down'], 'place' => ManualOrder::AFTER, 'label' => 'Nach unten', 'icon' => 'icon-arrow-down'],
     ], static fn(array $shift): bool => $shift['to'] !== null);
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($row->title()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($row->title()) ?>»">
     <?php if ($row->live !== null): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($base . 'edit?' . $row->query() . $tail) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <?php endif; ?>

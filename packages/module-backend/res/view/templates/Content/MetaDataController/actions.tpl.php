@@ -9,7 +9,7 @@
  */
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($page->getUrl()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($page->getUrl()) ?>»">
     <?php if ($meta !== null): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/content/meta-data/edit?id=<?= e((string)$meta->getId()) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="/backend/content/meta-data/confirm-delete?id=<?= e((string)$meta->getId()) ?>"><?= raw($ic('icon-trash')) ?> Löschen</button>

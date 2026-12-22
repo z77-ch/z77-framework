@@ -20,7 +20,7 @@ $k = rawurlencode($row['kind']);
 
             <?php if ($row['hasEntity']): ?>
             <label class="be-switch be-switch--sm be-tree__switch"
-                   title="Eigener Text aktiv — aus: der Text des Moduls gilt">
+                   title="Eigener Text aktiv. Aus: der Text des Moduls gilt">
                 <input type="checkbox" class="be-switch__input"
                        data-fetch-toggle="/backend/service/email-settings/document-toggle-active?kind=<?= e($k) ?>"<?= $row['active'] ? ' checked' : '' ?>>
                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
@@ -49,9 +49,9 @@ $k = rawurlencode($row['kind']);
                 <?php if ($row['hasEntity'] && $row['active']): ?>
                 <span class="badge badge--success" title="Der hier erfasste Text gilt">Backend</span>
                 <?php elseif ($row['hasEntity']): ?>
-                <span class="badge badge--warning" title="Eigener Text schlummert — der Text des Moduls gilt">Backend inaktiv</span>
+                <span class="badge badge--warning" title="Eigener Text schlummert, der Text des Moduls gilt">Backend inaktiv</span>
                 <?php else: ?>
-                <span class="badge badge--muted" title="Vorgabe des Moduls — noch kein eigener Text erfasst">Modul</span>
+                <span class="badge badge--muted" title="Vorgabe des Moduls, noch kein eigener Text erfasst">Modul</span>
                 <?php if ($row['declared']): ?>
                 <button type="button" class="be-btn be-btn--ghost be-btn--sm"
                         title="Betreff und Text anpassen"

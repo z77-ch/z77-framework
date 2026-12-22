@@ -56,7 +56,7 @@ $about = static function (string $name): string {
                         <?php if ($file['size'] <= $limit): ?>
                         <span class="be-list__cell"><a class="be-icon-btn" href="/backend/service/log-file/download?file=<?= e(rawurlencode($name)) ?>" data-no-pending title="Herunterladen" aria-label="<?= e($name) ?> herunterladen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-download"/></svg></a></span>
                         <?php else: ?>
-                        <span class="be-list__cell be-list__cell--muted" title="Grösser als 500 MB — bitte per SFTP holen">—</span>
+                        <span class="be-list__cell be-list__cell--muted" title="Grösser als 500 MB. Bitte per SFTP holen">–</span>
                         <?php endif; ?>
                         <span class="be-list__cell be-list__cell--mono" title="<?= e($name) ?>"><?= e($name) ?></span>
                         <span class="be-list__cell be-list__cell--muted" data-priority="3"><?= e($about($name)) ?></span>

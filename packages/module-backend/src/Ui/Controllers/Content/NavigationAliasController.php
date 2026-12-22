@@ -89,7 +89,7 @@ class NavigationAliasController extends BackendAbstractController
         return [
             'id'       => $alias->getId(),
             'path'     => $alias->getPath(),
-            'navLabel' => '→ ' . ($nav ? $nav->getName() . ' (' . $nav->getCanonicalPath() . ')' : '#' . $alias->getNavigationId() . ' — fehlt'),
+            'navLabel' => '→ ' . ($nav ? $nav->getName() . ' (' . $nav->getCanonicalPath() . ')' : '#' . $alias->getNavigationId() . ' (fehlt)'),
             'flags'    => $flags,
             'active'   => $alias->isActive(),
         ];

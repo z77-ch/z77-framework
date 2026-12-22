@@ -22,7 +22,7 @@
     <?= $this->partial('partials/modalActions', ['submit' => 'Land sperren', 'kind' => 'danger'], 'Z77\\Shared') ?>
     <div class="be-modal__body">
         <p>Übermittlungen aus <strong><?= e($code) ?></strong> werden ab sofort
-           abgewiesen — auf jedem Formular mit eingeschaltetem Geo-Guard, andere
+           abgewiesen, auf jedem Formular mit eingeschaltetem Geo-Guard; andere
            Formulare sind nicht betroffen. Wessen Herkunft der Datenbestand nicht
            kennt, kommt weiterhin durch.</p>
         <div class="be-form__field" data-z77-field-wrapper>

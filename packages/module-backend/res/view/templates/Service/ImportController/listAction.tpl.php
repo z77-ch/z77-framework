@@ -24,7 +24,7 @@
 
 $fmt = static function (?string $iso): string {
     if ($iso === null || $iso === '') {
-        return '—';
+        return '–';
     }
     $ts = strtotime($iso);
 
