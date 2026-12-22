@@ -15,7 +15,7 @@
     </div>
     <div class="be-modal__body">
         <p>Das Konto «<?= e($account->getEmail()) ?>» wird gelöscht. Es geht
-           <strong>keine automatische Mail</strong> an die Adresse — falls Sie dem
+           <strong>keine automatische Mail</strong> an die Adresse. Falls Sie dem
            Interessenten schreiben wollen, tun Sie das separat.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Ablehnen und löschen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>

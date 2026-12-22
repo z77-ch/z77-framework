@@ -36,7 +36,7 @@ final class MemberAccountListing
 
     /** @var array<string, string> state → the word a row shows */
     public const STATES = [
-        MemberAccount::STATE_CONFIRMED  => 'bestätigt — wartet',
+        MemberAccount::STATE_CONFIRMED  => 'bestätigt, wartet',
         MemberAccount::STATE_REGISTERED => 'registriert',
         MemberAccount::STATE_ACTIVE     => 'aktiv',
     ];
@@ -198,15 +198,15 @@ final class MemberAccountListing
         $actions = [];
         if ($account->isConfirmed()) {
             $actions[] = ['path' => 'confirm-activate', 'icon' => 'icon-check', 'label' => 'Freischalten …', 'danger' => false,
-                'title' => 'Freischalten — erzeugt die Projekt-Anbindung und sendet die Freischalt-Mail'];
+                'title' => 'Freischalten: erzeugt die Projekt-Anbindung und sendet die Freischalt-Mail'];
         }
         if (!$account->isActive()) {
             $actions[] = ['path' => 'confirm-reject', 'icon' => 'icon-trash', 'label' => 'Ablehnen …', 'danger' => true,
-                'title' => 'Ablehnen — löscht das Konto, ohne automatische Mail'];
+                'title' => 'Ablehnen: löscht das Konto, ohne automatische Mail'];
         }
         if ($account->hasTotp()) {
             $actions[] = ['path' => 'confirm-totp-reset', 'icon' => 'icon-smartphone', 'label' => '2FA-Reset …', 'danger' => true,
-                'title' => '2FA-Reset — entfernt den Zwei-Faktor-Schutz, nur bei verlorenem Gerät'];
+                'title' => '2FA-Reset: entfernt den Zwei-Faktor-Schutz, nur bei verlorenem Gerät'];
         }
 
         return $actions;
@@ -225,11 +225,11 @@ final class MemberAccountListing
             return '';
         }
         if ($memberships === []) {
-            return 'erzeugt einen neuen Mandanten' . ($account->getOrigin() !== null ? ' — über «' . $account->getOrigin() . '»' : '');
+            return 'erzeugt einen neuen Mandanten' . ($account->getOrigin() !== null ? ' (über «' . $account->getOrigin() . '»)' : '');
         }
         $note = (string) ($memberships[0]['note'] ?? '');
 
-        return 'hängt an «' . self::labels($memberships) . '» an' . ($note !== '' ? ' — ' . $note : '');
+        return 'hängt an «' . self::labels($memberships) . '» an' . ($note !== '' ? ' (' . $note . ')' : '');
     }
 
     /** @param list<array{label: string}> $memberships */

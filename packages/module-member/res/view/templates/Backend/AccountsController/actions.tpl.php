@@ -9,7 +9,7 @@
  */
 use Z77\Module\Member\Ui\MemberAccountListing;
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($account->getEmail()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($account->getEmail()) ?>»">
     <?php foreach (MemberAccountListing::actions($account) as $action): ?>
     <button type="button" class="be-menu__item<?= $action['danger'] ? ' be-menu__item--danger' : '' ?>" role="menuitem" title="<?= e($action['title']) ?>"
             data-fetch-get="<?= e($actionBase) ?>/<?= e($action['path']) ?>?id=<?= e(rawurlencode((string) $account->getId())) ?>"><svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#<?= e($action['icon']) ?>"/></svg> <?= e($action['label']) ?></button>

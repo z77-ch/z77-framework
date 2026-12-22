@@ -368,7 +368,7 @@ $visible = static fn(array $page): string => (string)preg_replace('#<script\b[^>
 $leak    = static fn(array $page): string => preg_match('/\b(member|dms|nav|form)\.[a-zA-Z]+\.[a-zA-Z.]+/', $visible($page), $m) === 1 ? $m[0] : '';
 $guest   = new RealFlowBrowser($portOn);
 $de = $guest->go('/member/main/login');
-check('German login: the old sentence, word for word', str_contains($visible($de), 'Geben Sie Ihre E-Mail-Adresse ein — wir senden Ihnen einen Anmelde-Link. Ein Passwort gibt es nicht.') && $leak($de) === '', $leak($de));
+check('German login: the old sentence, word for word', str_contains($visible($de), 'Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Anmelde-Link. Ein Passwort gibt es nicht.') && $leak($de) === '', $leak($de));
 $fr = $guest->go('/fr/member/main/login');
 check('French login: French, no key showing, no German lead', str_contains($visible($fr), 'Saisissez votre adresse e-mail') && !str_contains($visible($fr), 'Geben Sie') && $leak($fr) === '', $leak($fr));
 check('the guest switch: three languages, the active one marked', substr_count($fr[2], 'class="me-lang__link') === 3 && str_contains($fr[2], 'href="/en/member/main/login"') && preg_match('#me-lang__link--active"\s+aria-current="true">Français#', $fr[2]) === 1);
