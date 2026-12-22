@@ -133,7 +133,7 @@ trait OrderControllerTrait
 
     private const ORDER_NS = 'Z77\\Module\\Order';
 
-    private const ORDER_CONFLICT_MESSAGE = 'Der Auftrag wurde inzwischen geändert — bitte neu laden und erneut versuchen.';
+    private const ORDER_CONFLICT_MESSAGE = 'Der Auftrag wurde inzwischen geändert. Bitte neu laden und erneut versuchen.';
 
     /** The status-log trigger → German, for «Verlauf». */
     private const ORDER_TRIGGERS = [
@@ -292,7 +292,7 @@ trait OrderControllerTrait
 
         return [
             'title'    => 'Faktura-Journal',
-            'text'     => ($count === 1 ? '1 Rechnung' : $count . ' Rechnungen') . ' nicht verbucht' . ($urgent ? ' — gesperrt (neu fakturieren)' : ''),
+            'text'     => ($count === 1 ? '1 Rechnung' : $count . ' Rechnungen') . ' nicht verbucht' . ($urgent ? ', gesperrt (neu fakturieren)' : ''),
             'href'     => $entry->href(),
             'severity' => $entry->severity,
         ];
@@ -384,7 +384,7 @@ trait OrderControllerTrait
                     $moveTo = $form->header('status') !== '' && $form->header('status') !== $order->getStatusCode() ? $form->header('status') : null;
                     $saved  = $service->update((int) $order->getId(), $version, $draft, $confirmation, $moveTo);
                     $text   = 'Auftrag ' . $saved->documentNumber() . ' gespeichert'
-                        . ($moveTo !== null ? ' — Status «' . ($service->statuses()->byCode($saved->getStatusCode())?->getLabel() ?? $saved->getStatusCode()) . '»' : '');
+                        . ($moveTo !== null ? ', Status «' . ($service->statuses()->byCode($saved->getStatusCode())?->getLabel() ?? $saved->getStatusCode()) . '»' : '');
                 }
 
                 return $this->orderSaved((int) $saved->getId(), $text);
@@ -396,7 +396,7 @@ trait OrderControllerTrait
                 $form->addGeneralError($e->getMessage());
             } catch (StockReasonRequiredException) {
                 $needReason = true;
-                $form->addGeneralError('Diese Änderung bucht bereits ausgelieferten Bestand zurück — einen Grund angeben und nochmals speichern.');
+                $form->addGeneralError('Diese Änderung bucht bereits ausgelieferten Bestand zurück. Einen Grund angeben und nochmals speichern.');
             } catch (\Doctrine\DBAL\Exception $e) {
                 if (!LockConflict::is($e)) {
                     throw $e;
@@ -597,7 +597,7 @@ trait OrderControllerTrait
             (string) $request->getGetParameter('price_mode'),
         );
         if ($defaults === null) {
-            return $this->orderRefuse('Den Artikel «' . $number . '» gibt es nicht — Nummer aus der Liste wählen.');
+            return $this->orderRefuse('Den Artikel «' . $number . '» gibt es nicht. Nummer aus der Liste wählen.');
         }
         // core.js «price mode» asks only for the article's price in both modes (`prices=1`, owner
         // 2026-10-18): a price-mode switch re-converts the row from them — no flash, nothing filled.
@@ -747,7 +747,7 @@ trait OrderControllerTrait
             if ($form->save(new ContactService($this->em()))) {
                 // The new contact becomes the customer only as a DEBTOR (owner 2026-10-18): «Debitor anlegen» follows.
                 $contact = $form->contact;
-                $text    = 'Kontakt «' . $contact->displayName() . '» erfasst — jetzt als Debitor anlegen';
+                $text    = 'Kontakt «' . $contact->displayName() . '» erfasst, jetzt als Debitor anlegen';
                 if (!$this->orderIsFetch()) {
                     $this->messageService->pushFlashAfterRedirect('success', $text);
 
@@ -865,7 +865,7 @@ trait OrderControllerTrait
                 return $this->orderRefuse(self::ORDER_CONFLICT_MESSAGE);
             } catch (StockReasonRequiredException) {
                 $needReason = true;
-                $error      = 'Dieser Wechsel bucht bereits ausgelieferten Bestand zurück — bitte den Grund angeben.';
+                $error      = 'Dieser Wechsel bucht bereits ausgelieferten Bestand zurück. Bitte den Grund angeben.';
             } catch (OrderException $e) {
                 $error = $e->getMessage();
             } catch (\Doctrine\DBAL\Exception $e) {
@@ -1042,9 +1042,9 @@ trait OrderControllerTrait
         try {
             $order = $print($id, (int) ($post['version'] ?? 0));
         } catch (OrderConflictException) {
-            return $this->orderPrintRefused('Der Auftrag wurde inzwischen geändert — ' . $document . ' nicht gedruckt, nichts gespeichert. Auftrag neu öffnen und nochmals drucken.', null);
+            return $this->orderPrintRefused('Der Auftrag wurde inzwischen geändert, ' . $document . ' nicht gedruckt, nichts gespeichert. Auftrag neu öffnen und nochmals drucken.', null);
         } catch (StockReasonRequiredException) {
-            return $this->orderPrintRefused('Der Druck würde bereits ausgelieferten Bestand zurückbuchen — nichts gespeichert. Den Status über «Status ändern …» mit Grund setzen.', null);
+            return $this->orderPrintRefused('Der Druck würde bereits ausgelieferten Bestand zurückbuchen, nichts gespeichert. Den Status über «Status ändern …» mit Grund setzen.', null);
         } catch (OrderException $e) {
             return $this->orderPrintRefused($e->getMessage(), null);
         } catch (\Doctrine\DBAL\Exception $e) {
@@ -1094,7 +1094,7 @@ trait OrderControllerTrait
             'documentName' => OrderMails::documentName($kind, $order),
             'mail'         => $reason === null ? $mails->compose($order, $kind, $senders->default()) : null,
             'reason'       => $reason,
-            'addressNote'  => 'Die E-Mail-Adresse ist die der Rechnungsadresse des Auftrags (Karte «Kunde» › «Rechnung») — dort ergänzen und speichern.',
+            'addressNote'  => 'Die E-Mail-Adresse ist die der Rechnungsadresse des Auftrags (Karte «Kunde» › «Rechnung»). Dort ergänzen und speichern.',
             'before'       => $mails->deliveries($kind, [$id])[$id] ?? [],
             'senders'      => $senders->viewModel(),
             'mailable'     => $mails->mailer()->available(),
@@ -1139,7 +1139,7 @@ trait OrderControllerTrait
         $mails = $this->orderMails();
         $name  = OrderMails::documentName($kind, $order);
         if (($reason = $mails->skipReason($order)) !== null) {
-            return $this->orderRefuse($name . ': ' . $reason . ' — keine E-Mail eingereiht.');
+            return $this->orderRefuse($name . ': ' . $reason . '. Keine E-Mail eingereiht.');
         }
         $id    = (int) $order->getId();
         $again = DocumentMailer::isCovered($mails->deliveries($kind, [$id])[$id] ?? []);
@@ -1160,14 +1160,14 @@ trait OrderControllerTrait
     private function orderMailRefusal(SalesOrder $order, string $kind): ?string
     {
         if (!isset(OrderMails::NAMES[$kind])) {
-            return 'Unbekannter Beleg — nichts gesendet.';
+            return 'Unbekannter Beleg, nichts gesendet.';
         }
         $status = $this->orderService()->statuses()->byCode($order->getStatusCode());
         if (!in_array($kind, OrderMails::documentsOf($order, $status?->getPhase()), true)) {
-            return OrderMails::documentName($kind, $order) . ' gibt es so nicht per E-Mail — gesendet wird, was der Auftrag heute druckt, ohne ihn weiterzusetzen.';
+            return OrderMails::documentName($kind, $order) . ' gibt es so nicht per E-Mail. Gesendet wird, was der Auftrag heute druckt, ohne ihn weiterzusetzen.';
         }
         if (!$this->orderMails()->mailer()->available()) {
-            return 'Das Modul «Mailing» (Postausgang) ist nicht installiert — Belege können nicht per E-Mail gesendet werden.';
+            return 'Das Modul «Mailing» (Postausgang) ist nicht installiert. Belege können nicht per E-Mail gesendet werden.';
         }
 
         return null;
@@ -1204,7 +1204,7 @@ trait OrderControllerTrait
     {
         $pairs = BookingSelection::pairs(DI::getRequest()->getGetParameter('order'));
         if ($pairs === []) {
-            $this->messageService->pushFlashAfterRedirect('error', 'Kein Auftrag ausgewählt — in der Liste «Termin» oder «Geliefert» ankreuzen.');
+            $this->messageService->pushFlashAfterRedirect('error', 'Kein Auftrag ausgewählt. In der Liste «Termin» oder «Geliefert» ankreuzen.');
 
             return $this->redirect($this->orderListBase() . '/list?view=' . OrderListing::VIEW_DELIVERED, 303);
         }
@@ -1270,16 +1270,16 @@ trait OrderControllerTrait
         }
         $date = self::orderDate((string) ($post['invoice_date'] ?? ''));
         if ($date === null) {
-            return $this->orderBookingRefused('Das Rechnungsdatum fehlt oder ist kein gültiges Datum — nichts wurde fakturiert.', $pairs);
+            return $this->orderBookingRefused('Das Rechnungsdatum fehlt oder ist kein gültiges Datum, nichts wurde fakturiert.', $pairs);
         }
         $reason = trim((string) ($post['stock_reason'] ?? ''));
         try {
             $invoices = $this->orderService()->book($pairs, $date, $reason !== '' ? new StockConfirmation(mb_substr($reason, 0, StockConfirmation::REASON_LENGTH)) : null);
         } catch (OrderConflictException $e) {
             $order = $this->orders()->find($e->orderId);
-            return $this->orderBookingRefused(($order !== null ? 'Auftrag ' . $order->documentNumber() : 'Ein Auftrag der Auswahl') . ' wurde inzwischen geändert oder ist nicht mehr vorhanden — nichts wurde fakturiert. Liste neu laden und die Auswahl prüfen.', $pairs);
+            return $this->orderBookingRefused(($order !== null ? 'Auftrag ' . $order->documentNumber() : 'Ein Auftrag der Auswahl') . ' wurde inzwischen geändert oder ist nicht mehr vorhanden, nichts wurde fakturiert. Liste neu laden und die Auswahl prüfen.', $pairs);
         } catch (StockReasonRequiredException) {
-            return $this->orderBookingRefused('Das Fakturieren würde bereits ausgelieferten Bestand zurückbuchen — nichts wurde fakturiert. Den Status der Aufträge prüfen.', $pairs);
+            return $this->orderBookingRefused('Das Fakturieren würde bereits ausgelieferten Bestand zurückbuchen, nichts wurde fakturiert. Den Status der Aufträge prüfen.', $pairs);
         } catch (OrderException | DebtorException $e) {
             return $this->orderBookingRefused('Nichts wurde fakturiert: ' . $e->getMessage(), $pairs);
         } catch (\Doctrine\DBAL\Exception $e) {
@@ -1292,7 +1292,7 @@ trait OrderControllerTrait
                 : 'Nichts wurde fakturiert: die Datenbank hat das Fakturieren abgelehnt. Liste neu laden und nochmals versuchen; bleibt es dabei, steht die Ursache im Fehlerprotokoll.', $pairs);
         }
         $names = implode(', ', array_map(static fn(Invoice $i) => $i->documentName(), $invoices));
-        $this->messageService->pushFlashAfterRedirect('success', (count($pairs) === 1 ? 'Auftrag fakturiert: ' : count($pairs) . ' Aufträge fakturiert: ') . $names . ' — im Faktura-Journal, noch nicht verbucht');
+        $this->messageService->pushFlashAfterRedirect('success', (count($pairs) === 1 ? 'Auftrag fakturiert: ' : count($pairs) . ' Aufträge fakturiert: ') . $names . '. Im Faktura-Journal, noch nicht verbucht');
 
         return $this->redirect($this->orderBookingResult(array_map(static fn(Invoice $i) => (int) $i->getId(), $invoices)), 303);
     }
@@ -1385,21 +1385,21 @@ trait OrderControllerTrait
         try {
             $standing = $this->orderService()->reinvoice($id, (int) ($post['version'] ?? 0));
         } catch (OrderConflictException) {
-            return $this->orderPrintRefused('Der Auftrag oder seine Rechnung wurde inzwischen geändert — nichts wurde neu fakturiert. Auftrag neu öffnen und nochmals versuchen.', null);
+            return $this->orderPrintRefused('Der Auftrag oder seine Rechnung wurde inzwischen geändert, nichts wurde neu fakturiert. Auftrag neu öffnen und nochmals versuchen.', null);
         } catch (OrderException | DebtorException $e) {
             return $this->orderPrintRefused('Nichts wurde neu fakturiert: ' . $e->getMessage(), null);
         } catch (\Doctrine\DBAL\Exception $e) {
             error_log('order reinvoice: ' . get_class($e) . ': ' . $e->getMessage());
 
-            return $this->orderPrintRefused(LockConflict::is($e) ? 'Nichts wurde neu fakturiert: ' . LockConflict::MESSAGE : 'Nichts wurde neu fakturiert: die Datenbank hat es abgelehnt — die Ursache steht im Fehlerprotokoll.', null);
+            return $this->orderPrintRefused(LockConflict::is($e) ? 'Nichts wurde neu fakturiert: ' . LockConflict::MESSAGE : 'Nichts wurde neu fakturiert: die Datenbank hat es abgelehnt; die Ursache steht im Fehlerprotokoll.', null);
         } catch (\RuntimeException $e) {
             error_log('order reinvoice: ' . get_class($e) . ': ' . $e->getMessage());
 
             return $this->orderPrintRefused('Nichts wurde neu fakturiert: das PDF-Archiv konnte nicht geschrieben werden (data/archive/debtor). Die Ursache steht im Fehlerprotokoll.', null);
         }
         $this->messageService->pushFlashAfterRedirect('success', $name !== null && $standing->documentName() !== $name
-            ? $standing->documentName() . ' ersetzt ' . $name . ' — neue Nummer, im Faktura-Journal, noch nicht verbucht'
-            : ($standing->getRevision() !== $rev ? $standing->documentName() . ' neu fakturiert — Version ' . $standing->getRevision() . ', gleiche Nummer' : $standing->documentName() . ' stimmt mit dem Auftrag überein — nichts neu fakturiert'));
+            ? $standing->documentName() . ' ersetzt ' . $name . ', neue Nummer, im Faktura-Journal, noch nicht verbucht'
+            : ($standing->getRevision() !== $rev ? $standing->documentName() . ' neu fakturiert: Version ' . $standing->getRevision() . ', gleiche Nummer' : $standing->documentName() . ' stimmt mit dem Auftrag überein, nichts neu fakturiert'));
 
         return $this->redirect($this->orderBookingResult([(int) $standing->getId()]), 303);
     }
@@ -1429,7 +1429,7 @@ trait OrderControllerTrait
             }
             try {
                 $deleted = $service->delete((int) $order->getId(), (int) ($post['version'] ?? 0), $reason);
-                $text    = 'Auftrag ' . $deleted->documentNumber() . ' gelöscht' . ($order->getInvoice() !== null ? ' — ' . $order->getInvoice()->documentName() . ' ist gelöscht (nicht verbucht)' : '') . '. Er steht unter «Gelöscht».';   // no stock line until the stock journal (P7b) exists
+                $text    = 'Auftrag ' . $deleted->documentNumber() . ' gelöscht' . ($order->getInvoice() !== null ? ', ' . $order->getInvoice()->documentName() . ' ist gelöscht (nicht verbucht)' : '') . '. Er steht unter «Gelöscht».';   // no stock line until the stock journal (P7b) exists
                 if (!$this->orderIsFetch()) {
                     $this->messageService->pushFlashAfterRedirect('success', $text);
 

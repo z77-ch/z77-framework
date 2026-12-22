@@ -43,13 +43,13 @@ $id         = (int) $order->getId();
         <?php endif; ?>
         <?php if ($correction !== null): ?>
         <div class="be-modal__alert<?= $correction->isReplacement() ? ' be-modal__alert--error' : '' ?>" data-reinvoice="<?= e($correction->kind) ?>">
-            <strong><?= e(ucfirst($correctionWord)) ?></strong><?= $correction->isNone() ? '' : ' — ' . e($correction->summary()) ?>.
+            <strong><?= e(ucfirst($correctionWord)) ?></strong><?= $correction->isNone() ? '' : ': ' . e($correction->summary()) ?>.
             <?php if ($correction->isReplacement()): ?>
             <?= e($invoice->documentName()) ?> wird ersetzt und bleibt mit ihrer Nummer unter «Ersetzt»; die neue Rechnung erhält eine neue Nummer und druckt «ersetzt <?= e($invoice->documentName()) ?> (ID <?= e((string) $invoice->getDocumentStamp()) ?>)». Der Auftrag nennt danach die neue Rechnung; noch wartende E-Mails zur alten werden abgebrochen.
             <?php elseif ($correction->isRevision()): ?>
             <?= e($invoice->documentName()) ?> behält Nummer und QR-Referenz und wird zu Version <?= (int) $invoice->getRevision() + 1 ?>; das PDF der Version <?= (int) $invoice->getRevision() ?> bleibt archiviert.
             <?php else: ?>
-            Die Rechnung stimmt mit dem Auftrag überein — es wird nichts neu gedruckt<?= $invoice->getReissueNeeded() !== null ? '; die Sperre wird aufgehoben' : '' ?>.
+            Die Rechnung stimmt mit dem Auftrag überein, es wird nichts neu gedruckt<?= $invoice->getReissueNeeded() !== null ? '; die Sperre wird aufgehoben' : '' ?>.
             <?php endif; ?>
         </div>
         <?php endif; ?>

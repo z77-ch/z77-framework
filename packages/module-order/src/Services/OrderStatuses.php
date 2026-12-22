@@ -189,13 +189,13 @@ final class OrderStatuses
             return [self::INACTIVE_TARGET, 'Der Status «' . $to->getLabel() . '» ist deaktiviert und wird nicht mehr vergeben.'];
         }
         if ($to->getCode() === $this->defaultOf(OrderPhase::Closed)?->getCode()) {
-            return [self::BOOKED_TARGET, '«' . $to->getLabel() . '» setzt nur das Fakturieren — es erstellt die Rechnung und setzt den Status in einem Schritt.'];
+            return [self::BOOKED_TARGET, '«' . $to->getLabel() . '» setzt nur das Fakturieren. Es erstellt die Rechnung und setzt den Status in einem Schritt.'];
         }
         if ($to->isSetOnPosting()) {
-            return [self::POSTED_TARGET, '«' . $to->getLabel() . '» setzt nur «Journal verbuchen» — wenn die Rechnung des Auftrags in die Buchhaltung übernommen wird.'];
+            return [self::POSTED_TARGET, '«' . $to->getLabel() . '» setzt nur «Journal verbuchen», wenn die Rechnung des Auftrags in die Buchhaltung übernommen wird.'];
         }
         if ($hasInvoice) {
-            return [self::INVOICED, 'Zum Auftrag ist eine Rechnung fakturiert — der Status bleibt.'];
+            return [self::INVOICED, 'Zum Auftrag ist eine Rechnung fakturiert, der Status bleibt.'];
         }
 
         return null;

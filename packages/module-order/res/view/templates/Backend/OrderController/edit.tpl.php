@@ -153,14 +153,14 @@ if ($isNew) {
         $chosen   = $row->getCode() === $form->header('status');
         $options .= '<option value="' . e($row->getCode()) . '"' . ($chosen ? ' selected' : '') . '>' . e($row->getLabel()) . '</option>';
     }
-    $extra .= '<label class="be-status-field be-status-field--' . $tone($phase) . '" for="order-status" title="Status — wird mit «Speichern» gesetzt"><span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span>'
+    $extra .= '<label class="be-status-field be-status-field--' . $tone($phase) . '" for="order-status" title="Status: wird mit «Speichern» gesetzt"><span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span>'
         . '<select id="order-status" name="status" data-help-key="status" aria-invalid="' . $invalid($form->error('status')) . '"'
         . ($form->error('status') !== '' ? ' title="' . e($form->error('status')) . '"' : '') . '>' . $options . '</select></label>'
         . '<span class="z77-form-actions__spacer"></span>';
 } elseif ($invoice !== null) {
     // An order with an invoice: the status is SHOWN only (owner 2026-10-20) — posted, a correction is a credit
     // note; still in the Faktura-Journal (ADR-054), the order is edited and «Neu fakturieren …» re-issues it.
-    $extra .= '<span class="be-status-field be-status-field--' . $tone($phase) . '" title="Rechnung fakturiert — der Status bleibt">'
+    $extra .= '<span class="be-status-field be-status-field--' . $tone($phase) . '" title="Rechnung fakturiert, der Status bleibt">'
         . '<span class="be-status-field__label">Status</span><span class="be-status-field__dot"></span>'
         . '<span class="be-status-field__name">' . e($status?->getLabel() ?? $order->getStatusCode()) . '</span></span>'
         . '<span class="z77-form-actions__spacer"></span>';
@@ -183,18 +183,18 @@ if (!$isNew) {
     // active; the server reads the stored order and its version anyway (Rule 7).
     $formId = 'order-form-' . $key;
     $waits  = static fn(string $why): string => ' data-dirty-locks="' . e($formId) . '" data-dirty-locks-title="' . e($why) . '"';
-    $printWaits = $waits('Erst speichern — gedruckt wird der gespeicherte Stand');
-    $sendWaits  = $waits('Erst speichern — gesendet wird der gespeicherte Stand');
+    $printWaits = $waits('Erst speichern. Gedruckt wird der gespeicherte Stand');
+    $sendWaits  = $waits('Erst speichern. Gesendet wird der gespeicherte Stand');
     $prints = [];
     if (!$cancelled) {
         $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/pdf?id=' . $id) . '" target="_blank" rel="noopener" title="' . e($orderTitle) . ' als PDF (neuer Tab)"' . $printWaits . '>' . e($orderTitle) . '</a>';
         if ($phase?->isQuote() ?? false) {
-            $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-confirmation?id=' . $id) . '" data-window-link title="Auftragsbestätigung drucken — der Auftrag wird bestätigt"' . $printWaits . '>Auftragsbestätigung …</a>';
+            $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-confirmation?id=' . $id) . '" data-window-link title="Auftragsbestätigung drucken, der Auftrag wird bestätigt"' . $printWaits . '>Auftragsbestätigung …</a>';
         } else {
             $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-delivery-note?id=' . $id) . '" data-window-link' . $printWaits . '>Lieferschein …</a>';
         }
         if ($invoice === null) {
-            $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/invoice-preview?id=' . $id) . '" target="_blank" rel="noopener" title="Die Rechnung, wie das Fakturieren sie heute erstellen würde — ohne Nummer und ohne Zahlteil"' . $printWaits . '>Rechnungsvorschau</a>';
+            $prints[] = '<a class="be-shell-add__item" href="' . e($actionBase . '/invoice-preview?id=' . $id) . '" target="_blank" rel="noopener" title="Die Rechnung, wie das Fakturieren sie heute erstellen würde, ohne Nummer und ohne Zahlteil"' . $printWaits . '>Rechnungsvorschau</a>';
         }
     }
     if ($prints !== []) {
@@ -207,27 +207,27 @@ if (!$isNew) {
     // in THIS window. The same `<details>` menu as «Drucken ▾»; only with module-mailing.
     $mailDocuments = $mailDocuments ?? [];
     if ($mailDocuments !== []) {
-        $sends = array_map(static fn(string $kind): string => '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-mail?id=' . $id . '&doc=' . $kind) . '" data-window-link title="' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' per E-Mail senden — an die Rechnungsadresse"' . $sendWaits . '>' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' …</a>', $mailDocuments);
+        $sends = array_map(static fn(string $kind): string => '<a class="be-shell-add__item" href="' . e($actionBase . '/confirm-mail?id=' . $id . '&doc=' . $kind) . '" data-window-link title="' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' per E-Mail an die Rechnungsadresse senden"' . $sendWaits . '>' . e(\Z77\Module\Order\Mail\OrderMails::NAMES[$kind]) . ' …</a>', $mailDocuments);
         $extra .= '<details class="be-shell-add be-shell-add--select"><summary class="be-btn be-btn--ghost"' . $sendWaits . '>Senden ▾</summary>'
             . '<div class="be-shell-add__panel" role="menu" aria-label="Senden">' . implode('', $sends) . '</div></details>';
     }
     // Total 0 (owner 2026-10-20): no invoice, no «Fakturieren …» — the hint stands under the action row.
     if ($canBook && empty($zeroTotal)) {
-        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-book?' . http_build_query(['order' => [$id . ':' . $order->getVersion()]])) . '" title="Rechnung erstellen, nummerieren und als PDF drucken — ins Faktura-Journal, noch nicht verbucht"'
-            . $waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>';
+        $extra .= '<a class="be-btn be-btn--confirm-open" href="' . e($actionBase . '/confirm-book?' . http_build_query(['order' => [$id . ':' . $order->getVersion()]])) . '" title="Rechnung erstellen, nummerieren und als PDF drucken; sie steht im Faktura-Journal, noch nicht verbucht"'
+            . $waits('Erst speichern. Fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>';
     }
     // «Neu fakturieren …» (ADR-054 decision 12): the invoice in the Faktura-Journal issued again from the order — a
     // PAGE like «Fakturieren …» (it leaves the window); green when the invoice is flagged (the journal is blocked).
     if (!empty($canReinvoice)) {
-        $extra .= '<a class="be-btn ' . ($invoice->getReissueNeeded() !== null ? 'be-btn--confirm-open' : 'be-btn--ghost') . '" href="' . e($actionBase . '/confirm-reinvoice?id=' . $id) . '" title="Die Rechnung aus dem Auftrag neu fakturieren — gleiche Nummer (neue Version) oder Ersatz mit neuer Nummer"'
-            . $waits('Erst speichern — neu fakturiert wird der gespeicherte Stand') . '>Neu fakturieren …</a>';
+        $extra .= '<a class="be-btn ' . ($invoice->getReissueNeeded() !== null ? 'be-btn--confirm-open' : 'be-btn--ghost') . '" href="' . e($actionBase . '/confirm-reinvoice?id=' . $id) . '" title="Die Rechnung aus dem Auftrag neu fakturieren: gleiche Nummer (neue Version) oder Ersatz mit neuer Nummer"'
+            . $waits('Erst speichern. Neu fakturiert wird der gespeicherte Stand') . '>Neu fakturieren …</a>';
     }
     // «Auftrag löschen …» (ADR-054 decision 14): while no posted invoice exists — the dialog in this window.
     // A bool, not the refusal: a null-coalescing default read the allowed null as «missing» and hid
     // the button on every order (ORDER-DELETE-001, owner's browser test 2026-11-12).
     if (!empty($canDelete)) {
-        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link title="Auftrag löschen — er bleibt mit Nummer und Grund unter «Gelöscht»"'
-            . $waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren') . '>Löschen …</a>';
+        $extra .= '<a class="be-btn be-btn--ghost" href="' . e($actionBase . '/confirm-delete?id=' . $id) . '" data-window-link title="Auftrag löschen. Er bleibt mit Nummer und Grund unter «Gelöscht»"'
+            . $waits('Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Änderungen gingen verloren') . '>Löschen …</a>';
     }
 }
 // The positions' columns: handle (⋮⋮ grip + ⇥ indent) · Pos. · Art · Art.-Nr. · Text · Menge ·
@@ -303,7 +303,7 @@ $addressFields = fn(string $field): string => $this->partial('Backend/ContactCon
         <?php endif; ?>
         <?php if ($invoice !== null && $invoice->isInJournal() && !$order->isDeleted()): ?>
         <?php // ADR-054 decisions 9, 12: the invoice is issued, not posted — the order is editable, a deviation blocks the journal. ?>
-        <div class="be-modal__alert<?= $invoice->getReissueNeeded() !== null ? ' be-modal__alert--error' : '' ?>" data-order-invoice-journal="<?= $invoice->getReissueNeeded() !== null ? 'flagged' : 'in-step' ?>"><?= e($invoice->documentName()) ?> ist fakturiert, aber noch nicht verbucht (Faktura-Journal).<?= $invoice->getReissueNeeded() !== null ? ' <strong>Rechnung weicht ab:</strong> ' . e($invoice->getReissueNeeded()) . ' — «Neu fakturieren …», sonst bleibt das Faktura-Journal gesperrt.' : ' Eine Änderung am Auftrag sperrt das Faktura-Journal, bis neu fakturiert ist.' ?></div>
+        <div class="be-modal__alert<?= $invoice->getReissueNeeded() !== null ? ' be-modal__alert--error' : '' ?>" data-order-invoice-journal="<?= $invoice->getReissueNeeded() !== null ? 'flagged' : 'in-step' ?>"><?= e($invoice->documentName()) ?> ist fakturiert, aber noch nicht verbucht (Faktura-Journal).<?= $invoice->getReissueNeeded() !== null ? ' <strong>Rechnung weicht ab:</strong> ' . e($invoice->getReissueNeeded()) . '. «Neu fakturieren …», sonst bleibt das Faktura-Journal gesperrt.' : ' Eine Änderung am Auftrag sperrt das Faktura-Journal, bis neu fakturiert ist.' ?></div>
         <?php endif; ?>
         <?php if ($form->generalErrors() !== []): ?>
         <div class="be-modal__alert be-modal__alert--error">

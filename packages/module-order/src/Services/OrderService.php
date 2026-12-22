@@ -98,7 +98,7 @@ final class OrderService
     public const MAX_NUMBER = 2147483647;
 
     /** Why an order totalling 0 is not booked, and what to do instead (owner 2026-10-20) — the service, the confirmation and the window say the same. */
-    public const ZERO_TOTAL_HINT = 'Total 0 — keine Rechnung. Den Auftrag auf «Erledigt» setzen.';
+    public const ZERO_TOTAL_HINT = 'Total 0, darum keine Rechnung. Den Auftrag auf «Erledigt» setzen.';
 
     private readonly string $actor;
 
@@ -189,7 +189,7 @@ final class OrderService
     public function adoptClosed(OrderDraft $draft, int $legacyNumber, string $statusCode, ?Invoice $invoice = null): SalesOrder
     {
         if ($legacyNumber < 1 || $legacyNumber > self::MAX_NUMBER) {
-            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Auftragsnummer ' . $legacyNumber . ' passt nicht — eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
+            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Auftragsnummer ' . $legacyNumber . ' passt nicht. Eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
         }
         $sourceRef = trim((string) $draft->sourceRef);
         $sourceRef = $sourceRef === '' ? (string) $legacyNumber : $sourceRef;
@@ -204,7 +204,7 @@ final class OrderService
         $status = $this->statuses()->byCode($statusCode)
             ?? throw new OrderRefusedException(OrderRefusedException::STATUS_UNKNOWN, 'Den Status «' . $statusCode . '» gibt es nicht.');
         if ($status->getPhase() !== OrderPhase::Closed) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_CLOSED_STATUS, 'Auftrag ' . $legacyNumber . ': übernommen wird nur ein abgeschlossener Auftrag — «' . $status->getLabel() . '» gehört zur Phase ' . $status->getPhase()->label() . '.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_CLOSED_STATUS, 'Auftrag ' . $legacyNumber . ': übernommen wird nur ein abgeschlossener Auftrag. «' . $status->getLabel() . '» gehört zur Phase ' . $status->getPhase()->label() . '.');
         }
         if (!$status->isActive()) {
             throw new OrderRefusedException(OrderRefusedException::INACTIVE_TARGET, 'Auftrag ' . $legacyNumber . ': der Status «' . $status->getLabel() . '» ist inaktiv.');
@@ -249,7 +249,7 @@ final class OrderService
     public function raiseOrderNumbers(int $legacyCounter): int
     {
         if ($legacyCounter < 1 || $legacyCounter > self::MAX_NUMBER) {
-            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Zählerstand ' . $legacyCounter . ' passt nicht — eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
+            throw new OrderRefusedException(OrderRefusedException::NUMBER_OUT_OF_RANGE, 'Zählerstand ' . $legacyCounter . ' passt nicht. Eine Auftragsnummer liegt zwischen 1 und ' . self::MAX_NUMBER . '.');
         }
 
         return $this->em->getTransaction(SalesOrder::class)->run(function () use ($legacyCounter): int {
@@ -272,7 +272,7 @@ final class OrderService
             return $held;   // the same import record a second time — nothing to write
         }
         throw new OrderRefusedException(OrderRefusedException::NUMBER_TAKEN, 'Auftragsnummer ' . $held->documentNumber() . ' ist bereits vergeben'
-            . ($held->getSourceType() === SalesOrder::SOURCE_IMPORT ? ' (übernommen aus «' . $held->getSourceRef() . '»)' : '') . ' — nichts übernommen.');
+            . ($held->getSourceType() === SalesOrder::SOURCE_IMPORT ? ' (übernommen aus «' . $held->getSourceRef() . '»)' : '') . ', nichts übernommen.');
     }
 
     /**
@@ -287,7 +287,7 @@ final class OrderService
         if ($managed === null || !$managed->isPosted()) {
             throw new OrderRefusedException(OrderRefusedException::INVOICE_NOT_POSTED, 'Auftrag ' . $legacyNumber . ': '
                 . ($managed === null ? 'die Rechnung gibt es nicht' : $managed->documentName() . ' ist ' . $managed->state()->label())
-                . ' — übernommen wird nur eine verbuchte Rechnung.');
+                . '. Übernommen wird nur eine verbuchte Rechnung.');
         }
         if ($managed->getContact()->getId() !== $contact->getId()) {
             throw new OrderRefusedException(OrderRefusedException::INVOICE_OTHER_CUSTOMER, 'Auftrag ' . $legacyNumber . ': ' . $managed->documentName() . ' gehört zu «' . $managed->getContact()->displayName() . '», nicht zu «' . $contact->displayName() . '».');
@@ -457,7 +457,7 @@ final class OrderService
     {
         $reason = trim($reason);
         if ($reason === '') {
-            throw new OrderRefusedException(OrderRefusedException::REASON_REQUIRED, 'Ein Grund ist nötig — der gelöschte Auftrag bleibt mit seiner Nummer und dem Grund aufbewahrt.');
+            throw new OrderRefusedException(OrderRefusedException::REASON_REQUIRED, 'Ein Grund ist nötig. Der gelöschte Auftrag bleibt mit seiner Nummer und dem Grund aufbewahrt.');
         }
         $order = $this->orders()->find($id);
         if ($order === null || $order->getVersion() !== $version) {
@@ -512,7 +512,7 @@ final class OrderService
         }
         $invoice = $order->getInvoice();
         if ($invoice !== null && !$invoice->isInJournal()) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_DELETABLE, 'Zum Auftrag ' . $order->documentNumber() . ' ist ' . $invoice->documentName() . ' ' . $invoice->state()->label() . ' — der Auftrag wird nicht gelöscht' . ($invoice->isPosted() ? '; eine Korrektur ist eine Gutschrift auf der Rechnung.' : '.'));
+            throw new OrderRefusedException(OrderRefusedException::NOT_DELETABLE, 'Zum Auftrag ' . $order->documentNumber() . ' ist ' . $invoice->documentName() . ' ' . $invoice->state()->label() . '. Der Auftrag wird nicht gelöscht' . ($invoice->isPosted() ? '; eine Korrektur ist eine Gutschrift auf der Rechnung.' : '.'));
         }
     }
 
@@ -529,8 +529,8 @@ final class OrderService
         $invoice = $order->getInvoice();
         if ($invoice === null || !$invoice->isInJournal()) {
             throw new OrderRefusedException(OrderRefusedException::NOT_REINVOICEABLE, $invoice === null
-                ? 'Auftrag ' . $order->documentNumber() . ' ist noch nicht fakturiert — «Fakturieren …».'
-                : 'Zum Auftrag ' . $order->documentNumber() . ' ist ' . $invoice->documentName() . ' ' . $invoice->state()->label() . ' — neu fakturiert wird nur eine Rechnung im Faktura-Journal (noch nicht verbucht).');
+                ? 'Auftrag ' . $order->documentNumber() . ' ist noch nicht fakturiert: «Fakturieren …».'
+                : 'Zum Auftrag ' . $order->documentNumber() . ' ist ' . $invoice->documentName() . ' ' . $invoice->state()->label() . '. Neu fakturiert wird nur eine Rechnung im Faktura-Journal (noch nicht verbucht).');
         }
 
         return $invoice;
@@ -554,9 +554,9 @@ final class OrderService
         }
         try {
             $correction = $this->invoicing()->classify($invoice, OrderInvoiceDraft::of($order, $invoice->getInvoiceDate()), fromSource: true);
-            $reason     = $correction->isNone() ? null : 'Auftrag ' . $order->documentNumber() . ' geändert — ' . $correction->summary() . ' (' . InvoicingService::correctionWord($correction) . ')';
+            $reason     = $correction->isNone() ? null : 'Auftrag ' . $order->documentNumber() . ' geändert, ' . $correction->summary() . ' (' . InvoicingService::correctionWord($correction) . ')';
         } catch (DebtorException | VatException $e) {
-            $reason = 'Auftrag ' . $order->documentNumber() . ' geändert — so nicht fakturierbar: ' . $e->getMessage();
+            $reason = 'Auftrag ' . $order->documentNumber() . ' geändert, so nicht fakturierbar: ' . $e->getMessage();
         }
         try {
             $this->invoicing()->flagReissue((int) $invoice->getId(), $reason);
@@ -587,7 +587,7 @@ final class OrderService
         return $this->em->getTransaction(SalesOrder::class)->run(function () use ($id, $version, $statuses, $to, $confirmation, $now): SalesOrder {
             $order = $this->lockAt($id, $version);
             if ($order->isDeleted()) {
-                throw new OrderRefusedException(OrderRefusedException::DELETED, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht — der Status bleibt.');
+                throw new OrderRefusedException(OrderRefusedException::DELETED, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht, der Status bleibt.');
             }
             $from  = $this->statusOf($order, $statuses);
             $refusal = $statuses->refusal($from, $to, $order->getInvoice() !== null);
@@ -641,13 +641,13 @@ final class OrderService
     {
         $current = $status->getPhase();
         if ($order->isDeleted()) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht — es wird nichts mehr gedruckt.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht, es wird nichts mehr gedruckt.');
         }
         if ($current === OrderPhase::Cancelled) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist storniert («' . $status->getLabel() . '») — es wird nichts mehr gedruckt.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist storniert («' . $status->getLabel() . '»), es wird nichts mehr gedruckt.');
         }
         if ($phase === OrderPhase::Delivered && $current === OrderPhase::New) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist noch eine Offerte («' . $status->getLabel() . '») — zuerst die Auftragsbestätigung drucken oder den Status ändern.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_PRINTABLE, 'Auftrag ' . $order->documentNumber() . ' ist noch eine Offerte («' . $status->getLabel() . '»). Zuerst die Auftragsbestätigung drucken oder den Status ändern.');
         }
     }
 
@@ -726,12 +726,12 @@ final class OrderService
             $versions[(int) $pair['id']] = (int) $pair['version'];
         }
         if ($versions === []) {
-            throw new OrderRefusedException(OrderRefusedException::NOTHING_SELECTED, 'Kein Auftrag ausgewählt — nichts wurde fakturiert.');
+            throw new OrderRefusedException(OrderRefusedException::NOTHING_SELECTED, 'Kein Auftrag ausgewählt, nichts wurde fakturiert.');
         }
         ksort($versions);
         $statuses = $this->statuses();
         $booked   = $statuses->defaultOf(OrderPhase::Closed)
-            ?? throw new OrderRefusedException(OrderRefusedException::NO_BOOKED_STATUS, 'Die Phase «Abgeschlossen» hat keinen aktiven Auftragsstatus — unter Stammdaten › Auftragswesen › Auftragsstatus einen anlegen (z.B. «Fakturiert») und «Wird gesetzt beim Fakturieren» einschalten. Nichts wurde fakturiert.');
+            ?? throw new OrderRefusedException(OrderRefusedException::NO_BOOKED_STATUS, 'Die Phase «Abgeschlossen» hat keinen aktiven Auftragsstatus. Unter Stammdaten › Auftragswesen › Auftragsstatus einen anlegen (z.B. «Fakturiert») und «Wird gesetzt beim Fakturieren» einschalten. Nichts wurde fakturiert.');
         $invoiceDate = $invoiceDate->setTime(0, 0);
         $invoicing   = $this->invoicing();
 
@@ -769,7 +769,7 @@ final class OrderService
             // (ORDER-TARGET-MSG-001, owner 2026-11-20: only the message, no «kein Zahlteil» on the order).
             $problems = $preview->getPayment()->hasPaymentPart() ? $invoicing->bookingBill($preview)->problems() : [];
             if ($problems !== []) {
-                throw new OrderRefusedException(OrderRefusedException::INVOICE_REFUSED, 'Auftrag ' . $order->documentNumber() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken — ' . implode(' ', $problems) . ' Beim Zahlungsziel (Stammdaten › Auftragswesen › Zahlungsziele) oder beim Mandanten (Stammdaten › Firma › Mandant) beheben. Ein Auftrag fakturiert immer mit Zahlteil — für einen Barverkauf ohne Zahlteil die Rechnung unter Auftragswesen › Rechnungen erfassen, dort «kein Zahlteil» wählen und die Zahlung mit «Zahlung erfassen» auf Konto 1000 Kasse buchen.');
+                throw new OrderRefusedException(OrderRefusedException::INVOICE_REFUSED, 'Auftrag ' . $order->documentNumber() . ': der Zahlteil (QR-Rechnung) liesse sich nicht drucken: ' . implode(' ', $problems) . ' Beim Zahlungsziel (Stammdaten › Auftragswesen › Zahlungsziele) oder beim Mandanten (Stammdaten › Firma › Mandant) beheben. Ein Auftrag fakturiert immer mit Zahlteil. Für einen Barverkauf ohne Zahlteil die Rechnung unter Auftragswesen › Rechnungen erfassen, dort «kein Zahlteil» wählen und die Zahlung mit «Zahlung erfassen» auf Konto 1000 Kasse buchen.');
             }
         }
         $invoicing->prepareDocumentRanges([$invoiceDate]);
@@ -956,17 +956,17 @@ final class OrderService
     private static function resyncFailure(\Throwable $e, int $id): string
     {
         if (LockConflict::is($e)) {
-            return 'wird gerade von jemand anderem bearbeitet — nochmals versuchen.';
+            return 'wird gerade von jemand anderem bearbeitet; nochmals versuchen.';
         }
         if ($e instanceof StockReasonRequiredException) {
-            return 'bereits abgebuchte Ware käme ins Lager zurück — den Auftrag öffnen, speichern und den Grund angeben.';
+            return 'bereits abgebuchte Ware käme ins Lager zurück; den Auftrag öffnen, speichern und den Grund angeben.';
         }
         if ($e instanceof OrderException) {
             return $e->getMessage();
         }
         error_log('order stock resync: order ' . $id . ': ' . get_class($e) . ': ' . $e->getMessage());
 
-        return 'unerwarteter Fehler — die Ursache steht im Fehlerprotokoll.';
+        return 'unerwarteter Fehler; die Ursache steht im Fehlerprotokoll.';
     }
 
     // ── the steps ────────────────────────────────────────────────────────
@@ -1032,14 +1032,14 @@ final class OrderService
     private function assertBookable(SalesOrder $order, OrderStatus $status): void
     {
         if ($order->isDeleted()) {
-            throw new OrderRefusedException(OrderRefusedException::DELETED, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht — nichts wurde fakturiert.');
+            throw new OrderRefusedException(OrderRefusedException::DELETED, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht, nichts wurde fakturiert.');
         }
         if ($order->getInvoice() !== null) {
             $number = $order->getInvoice()->getNumber();
-            throw new OrderRefusedException(OrderRefusedException::ALREADY_INVOICED, 'Zu Auftrag ' . $order->documentNumber() . ' ist die Rechnung' . ($number !== null ? ' ' . $number : '') . ' bereits fakturiert — nichts wurde nochmals fakturiert.');
+            throw new OrderRefusedException(OrderRefusedException::ALREADY_INVOICED, 'Zu Auftrag ' . $order->documentNumber() . ' ist die Rechnung' . ($number !== null ? ' ' . $number : '') . ' bereits fakturiert, nichts wurde nochmals fakturiert.');
         }
         if (!$status->getPhase()->isBookable()) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_INVOICEABLE, 'Auftrag ' . $order->documentNumber() . ' steht in «' . $status->getLabel() . '» (Phase ' . $status->getPhase()->label() . ') — fakturiert wird ein bestätigter oder gelieferter Auftrag.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_INVOICEABLE, 'Auftrag ' . $order->documentNumber() . ' steht in «' . $status->getLabel() . '» (Phase ' . $status->getPhase()->label() . '). Fakturiert wird ein bestätigter oder gelieferter Auftrag.');
         }
     }
 
@@ -1067,7 +1067,7 @@ final class OrderService
     {
         if ($order->isDeleted()) {
             throw new OrderRefusedException(OrderRefusedException::NOT_EDITABLE, 'Auftrag ' . $order->documentNumber() . ' ist gelöscht'
-                . ($order->getDeletedAt() !== null ? ' (' . $order->getDeletedAt()->format('d.m.Y') . ', ' . $order->getDeletedBy() . ': ' . $order->getDeleteReason() . ')' : '') . ' — er bleibt, wie er war.');
+                . ($order->getDeletedAt() !== null ? ' (' . $order->getDeletedAt()->format('d.m.Y') . ', ' . $order->getDeletedBy() . ': ' . $order->getDeleteReason() . ')' : '') . '. Er bleibt, wie er war.');
         }
         $invoice = $order->getInvoice();
         if ($invoice !== null && $invoice->isInJournal()) {
@@ -1075,10 +1075,10 @@ final class OrderService
         }
         if ($invoice !== null) {
             $number = $invoice->getNumber();
-            throw new OrderRefusedException(OrderRefusedException::NOT_EDITABLE, 'Zum Auftrag ' . $order->documentNumber() . ' ist die Rechnung' . ($number !== null ? ' ' . $number : '') . ' ' . ($invoice->isPosted() ? 'verbucht' : $invoice->state()->label()) . ' — er bleibt, wie er fakturiert wurde. Eine Korrektur ist eine Gutschrift auf der Rechnung.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_EDITABLE, 'Zum Auftrag ' . $order->documentNumber() . ' ist die Rechnung' . ($number !== null ? ' ' . $number : '') . ' ' . ($invoice->isPosted() ? 'verbucht' : $invoice->state()->label()) . '. Er bleibt, wie er fakturiert wurde. Eine Korrektur ist eine Gutschrift auf der Rechnung.');
         }
         if ($status->getPhase()->isLocked()) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_EDITABLE, 'Auftrag ' . $order->documentNumber() . ' ist ' . ($status->getPhase() === OrderPhase::Cancelled ? 'storniert' : 'abgeschlossen') . ' («' . $status->getLabel() . '») — zum Ändern zuerst den Status zurücksetzen.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_EDITABLE, 'Auftrag ' . $order->documentNumber() . ' ist ' . ($status->getPhase() === OrderPhase::Cancelled ? 'storniert' : 'abgeschlossen') . ' («' . $status->getLabel() . '»). Zum Ändern zuerst den Status zurücksetzen.');
         }
     }
 
@@ -1086,7 +1086,7 @@ final class OrderService
     private function statusOf(SalesOrder $order, OrderStatuses $statuses): OrderStatus
     {
         return $statuses->byCode($order->getStatusCode())
-            ?? throw new OrderRefusedException(OrderRefusedException::STATUS_UNKNOWN, 'Der Status «' . $order->getStatusCode() . '» von Auftrag ' . $order->documentNumber() . ' fehlt in den Stammdaten (Auftragsstatus) — dort wiederherstellen.');
+            ?? throw new OrderRefusedException(OrderRefusedException::STATUS_UNKNOWN, 'Der Status «' . $order->getStatusCode() . '» von Auftrag ' . $order->documentNumber() . ' fehlt in den Stammdaten (Auftragsstatus). Dort wiederherstellen.');
     }
 
     /** @throws OrderRefusedException NO_STATUS | STATUS_UNKNOWN | NOT_STARTABLE */
@@ -1094,12 +1094,12 @@ final class OrderService
     {
         if ($code === null || trim($code) === '') {
             return $statuses->initial()
-                ?? throw new OrderRefusedException(OrderRefusedException::NO_STATUS, 'Kein Auftragsstatus ist aktiv — unter Stammdaten › Auftragswesen › Auftragsstatus einen aktivieren.');
+                ?? throw new OrderRefusedException(OrderRefusedException::NO_STATUS, 'Kein Auftragsstatus ist aktiv. Unter Stammdaten › Auftragswesen › Auftragsstatus einen aktivieren.');
         }
         $status = $statuses->byCode($code)
             ?? throw new OrderRefusedException(OrderRefusedException::STATUS_UNKNOWN, 'Den Status «' . $code . '» gibt es nicht.');
         if (!in_array($status, $statuses->startable(), true)) {
-            throw new OrderRefusedException(OrderRefusedException::NOT_STARTABLE, 'Ein neuer Auftrag beginnt nicht in «' . $status->getLabel() . '» — nur in einem aktiven Status der Phasen Neu, Bestätigt oder Geliefert.');
+            throw new OrderRefusedException(OrderRefusedException::NOT_STARTABLE, 'Ein neuer Auftrag beginnt nicht in «' . $status->getLabel() . '», nur in einem aktiven Status der Phasen Neu, Bestätigt oder Geliefert.');
         }
 
         return $status;
@@ -1188,7 +1188,7 @@ final class OrderService
         if ($contact === null) {
             $errors['contact_id'] = $draft->contactId > 0 ? 'Diesen Kontakt gibt es nicht (mehr).' : 'Kunde wählen.';
         } elseif (!$contact->isActive() && !$adopt && $existing?->getContact()->getId() !== $contact->getId()) {
-            $errors['contact_id'] = '«' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Auftrag erfasst.';
+            $errors['contact_id'] = '«' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Auftrag erfasst.';
         } elseif ($existing?->getContact()->getId() !== $contact->getId()
             && $this->em->getRepository(DebtorProfile::class)->findByContact($contact) === null) {
             // No document for a contact without a debtor profile (owner 2026-10-18, in the service
@@ -1235,9 +1235,9 @@ final class OrderService
         // meaning. Not given = the prices are in `priceMode`.
         $pricesMode = trim((string) $draft->pricesMode) === '' ? $priceMode : PriceMode::tryFrom(trim((string) $draft->pricesMode));
         if ($pricesMode === null && $priceMode !== null) {
-            $errors['price_mode'] = 'Die Preise lassen sich keinem Preismodus zuordnen — das Fenster neu laden.';
+            $errors['price_mode'] = 'Die Preise lassen sich keinem Preismodus zuordnen. Das Fenster neu laden.';
         } elseif ($adopt && $pricesMode !== $priceMode && $priceMode !== null) {
-            $errors['price_mode'] = 'Ein übernommener Auftrag trägt seine Preise im Preismodus des Auftrags — nichts wird umgerechnet.';
+            $errors['price_mode'] = 'Ein übernommener Auftrag trägt seine Preise im Preismodus des Auftrags, nichts wird umgerechnet.';
         }
 
         $targetCode = PaymentTarget::normalizeCode((string) $draft->paymentTargetCode);
@@ -1368,7 +1368,7 @@ final class OrderService
         // ADOPTED legacy order keeps its lump sums (ADR-043 addendum 2026-12-04).
         $type = LineType::tryFrom($d->type);
         if ($type === null || $type === LineType::Rounding || ($type === LineType::LumpSum && !$adopt)) {
-            $errors[$field('type')] = $adopt ? 'Art der Position: Leistung, Pauschale oder Text.' : 'Art der Position: Leistung oder Text — eine Pauschale ist ein Artikel mit Menge 1.';
+            $errors[$field('type')] = $adopt ? 'Art der Position: Leistung, Pauschale oder Text.' : 'Art der Position: Leistung oder Text. Eine Pauschale ist ein Artikel mit Menge 1.';
             return null;
         }
         if ($isChild && $d->children !== []) {
@@ -1394,7 +1394,7 @@ final class OrderService
                 $errors[$field('text')] = 'Text fehlt.';
             }
             if ($d->children !== []) {
-                $errors[$field('children')] = 'Unter einer Textzeile stehen keine Positionen — nur unter einer Position mit Preis.';
+                $errors[$field('children')] = 'Unter einer Textzeile stehen keine Positionen, nur unter einer Position mit Preis.';
             }
 
             return count($errors) > $count ? null : self::spec($d->id, $type, null, null, $text, null, null, null, 0, null, null, [], $code);
@@ -1459,7 +1459,7 @@ final class OrderService
             // savable while it is UNCHANGED (judged below) — with its stored tax code and account.
             $keptFree = $d->id !== null ? ($context['free'][$d->id] ?? null) : null;
             if ($keptFree === null) {
-                $errors[$field('variant')] = 'Artikel wählen — jede Position mit Preis ist ein Artikel.';
+                $errors[$field('variant')] = 'Artikel wählen: Jede Position mit Preis ist ein Artikel.';
                 return null;
             }
             $taxCode = (string) $keptFree->getTaxCode();
@@ -1512,7 +1512,7 @@ final class OrderService
         }
 
         if ($keptFree !== null && count($errors) === $count && !self::freeLineUnchanged($keptFree, $text, $quantity, $unit, $unitPrice, $discount, $this->storedPriceIn($keptFree, $context))) {
-            $errors[$field('variant')] = 'Eine Position ohne Artikel lässt sich nur unverändert speichern — für eine Änderung einen Artikel wählen.';
+            $errors[$field('variant')] = 'Eine Position ohne Artikel lässt sich nur unverändert speichern. Für eine Änderung einen Artikel wählen.';
         }
 
         $children = [];
@@ -1614,12 +1614,12 @@ final class OrderService
         $prices = $this->em->getRepository(Price::class);
         $price  = $prices->validAt($variant, $context['orderDate']);
         if ($price === null) {
-            $errors[$field] = 'Artikel ' . $variant->getNumber() . ' hat am ' . $context['orderDate']->format('d.m.Y') . ' keinen Preis — Preis eingeben.';
+            $errors[$field] = 'Artikel ' . $variant->getNumber() . ' hat am ' . $context['orderDate']->format('d.m.Y') . ' keinen Preis. Preis eingeben.';
             return null;
         }
         $converted = $this->convertByRate($price->getAmount(), $taxCode, $price->priceMode(), $context['priceMode'], $context['serviceDate']);
         if ($converted === null) {
-            $errors[$field] = 'Der Preis von Artikel ' . $variant->getNumber() . ' lässt sich nicht umrechnen: MWST-Code «' . $taxCode . '» hat am Leistungsdatum keinen Satz — Preis eingeben.';
+            $errors[$field] = 'Der Preis von Artikel ' . $variant->getNumber() . ' lässt sich nicht umrechnen: MWST-Code «' . $taxCode . '» hat am Leistungsdatum keinen Satz. Preis eingeben.';
         }
 
         return $converted;

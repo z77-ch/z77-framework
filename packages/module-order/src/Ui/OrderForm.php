@@ -57,7 +57,7 @@ final class OrderForm
 
     /** What an address card says for a choice without an address (`_addressCases`). */
     public const ADDRESS_NONE = [
-        'bill' => 'Der Kunde hat keine Haupt- oder Rechnungsadresse — «anpassen» oder beim Kontakt erfassen.',
+        'bill' => 'Der Kunde hat keine Haupt- oder Rechnungsadresse. «Anpassen» oder beim Kontakt erfassen.',
         'ship' => 'Lieferung an die Rechnungsadresse.',
     ];
 
@@ -279,10 +279,10 @@ final class OrderForm
         $ships[self::ADDRESS_CUSTOM] = $this->customAddress('ship');
         $bills[self::ADDRESS_CUSTOM] = $this->customAddress('bill');
         if (!array_key_exists($this->header['ship'], $ships)) {
-            $this->errors['ship'] = 'Diese Lieferadresse gehört nicht zum gewählten Kunden — neu wählen.';
+            $this->errors['ship'] = 'Diese Lieferadresse gehört nicht zum gewählten Kunden. Neu wählen.';
         }
         if (!array_key_exists($this->header['bill'], $bills)) {
-            $this->errors['bill'] = 'Diese Rechnungsadresse gehört nicht zum gewählten Kunden — neu wählen.';
+            $this->errors['bill'] = 'Diese Rechnungsadresse gehört nicht zum gewählten Kunden. Neu wählen.';
         }
 
         /** @var list<array{draft: OrderLineDraft, row: int, children: list<array{draft: OrderLineDraft, row: int}>}> $top */

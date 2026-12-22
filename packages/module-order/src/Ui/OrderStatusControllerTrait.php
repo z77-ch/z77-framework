@@ -132,7 +132,7 @@ trait OrderStatusControllerTrait
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!$isNew && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'orderStatus', $status->getId())) {
-                return $this->orderStatusRefuse('Der Status wurde inzwischen geändert — bitte neu laden.');
+                return $this->orderStatusRefuse('Der Status wurde inzwischen geändert. Bitte neu laden.');
             }
 
             $active = $status->isActive();
@@ -152,7 +152,7 @@ trait OrderStatusControllerTrait
 
                 return $this->orderStatusSaved('Auftragsstatus «' . $status->getLabel() . '» ' . ($isNew ? 'angelegt' : 'gespeichert'));
             } catch (OrderStatusCodeChangedException) {
-                return $this->orderStatusRefuse('Der Code ist nach dem Anlegen fix — für eine andere Bedeutung einen neuen Status anlegen.');
+                return $this->orderStatusRefuse('Der Code ist nach dem Anlegen fix. Für eine andere Bedeutung einen neuen Status anlegen.');
             } catch (InvalidOrderStatusException $e) {
                 $validator = $e->validator;
             }

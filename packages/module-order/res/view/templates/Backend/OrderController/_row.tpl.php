@@ -39,7 +39,7 @@ $id         = (int) $order->getId();
 $url        = $actionBase . '/edit?id=' . $id;
 // ADR-054 (step 5): editable too while the invoice is in the Faktura-Journal; a deleted order never.
 $editable   = !$order->isDeleted() && (($order->getInvoice()?->isInJournal() ?? false) || ($order->getInvoice() === null && !($status?->getPhase()->isLocked() ?? false)));
-$stateText  = $editable ? 'Auftrag öffnen — bearbeitbar' : 'Auftrag öffnen — ' . ($order->isDeleted() ? 'gelöscht' : ($order->getInvoice() !== null ? 'Rechnung verbucht, nicht mehr bearbeitbar' : 'abgeschlossen'));
+$stateText  = $editable ? 'Auftrag öffnen (bearbeitbar)' : 'Auftrag öffnen (' . ($order->isDeleted() ? 'gelöscht' : ($order->getInvoice() !== null ? 'Rechnung verbucht, nicht mehr bearbeitbar' : 'abgeschlossen')) . ')';
 $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'badge--warning', PaymentState::PAID => 'badge--success', PaymentState::CREDITED => 'badge--muted', PaymentState::WRITTEN_OFF => 'badge--cancelled'];   // «abgeschrieben»: the slash sign, as on Debitoren (DEBTOR-WRITTEN-OFF-001)
 ?>
                 <div class="be-list__item" data-entity="sales-order:<?= $id ?>">
@@ -67,10 +67,10 @@ $badges     = [PaymentState::OPEN => 'badge--info', PaymentState::PARTIAL => 'ba
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_invoice')) ?>" data-priority="2"><?= $order->getInvoice()?->getNumber() !== null ? e((string) $order->getInvoice()->getNumber()) : '' ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_amount')): ?>
-                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $order->getTotalGross() !== null ? e(AmountFormat::of($order->getTotalGross())) : '<span class="be-list__cell--muted" title="Vor dem Fakturieren zu beheben — im Auftrag sichtbar">–</span>' ?></label>
+                        <label class="be-list__cell be-list__cell--num" for="<?= e($definition->inputId('f_amount')) ?>"><?= $order->getTotalGross() !== null ? e(AmountFormat::of($order->getTotalGross())) : '<span class="be-list__cell--muted" title="Vor dem Fakturieren zu beheben, im Auftrag sichtbar">–</span>' ?></label>
                         <?php endif; ?>
                         <?php if (OrderListing::showsPayment($view) && $definition->shows('payment')): ?>
-                        <span class="be-list__cell"><?php if ($payment !== null): ?><span class="badge <?= e($badges[$payment->status] ?? 'badge--muted') ?>"><?= e($payment->label()) ?></span><?php elseif ($order->getInvoice()?->isInJournal()): ?><span class="badge badge--warning" title="Rechnung fakturiert, im Faktura-Journal — noch nicht verbucht, noch nicht zahlbar">nicht verbucht</span><?php endif; ?></span>
+                        <span class="be-list__cell"><?php if ($payment !== null): ?><span class="badge <?= e($badges[$payment->status] ?? 'badge--muted') ?>"><?= e($payment->label()) ?></span><?php elseif ($order->getInvoice()?->isInJournal()): ?><span class="badge badge--warning" title="Rechnung fakturiert, im Faktura-Journal. Noch nicht verbucht, noch nicht zahlbar">nicht verbucht</span><?php endif; ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
