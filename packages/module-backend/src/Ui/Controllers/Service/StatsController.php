@@ -123,7 +123,7 @@ class StatsController extends BackendAbstractController
             'success',
             'Bericht ' . StatsReport::monthLabel($month) . ' gesendet an ' . implode(', ', $to['to'])
             . ($to['cc'] !== [] ? ' (Kopie ' . implode(', ', $to['cc']) . ')' : '')
-            . ' — Link gültig bis ' . date('j.n.Y', (int) $result['expiresAt'])
+            . ', Link gültig bis ' . date('j.n.Y', (int) $result['expiresAt'])
         );
 
         return $this->fetch()->setStatus('success');
@@ -205,10 +205,10 @@ class StatsController extends BackendAbstractController
             return [null, $e->getMessage()];
         }
         if ($tokens === null) {
-            return [null, 'Kein Schlüssel in config/client/' . ReportToken::CONFIG_FILE . ' — Link und Monatsmail sind aus.'];
+            return [null, 'Kein Schlüssel in config/client/' . ReportToken::CONFIG_FILE . '. Link und Monatsmail sind aus.'];
         }
         if (!defined('CANONICAL_BASE_URL') || CANONICAL_BASE_URL === '') {
-            return [null, 'Keine canonicalBaseUrl in config/client/systemConfig.inc.php — ein Link wüsste nicht, wohin.'];
+            return [null, 'Keine canonicalBaseUrl in config/client/systemConfig.inc.php. Ein Link wüsste nicht, wohin.'];
         }
 
         $expiresAt = ReportToken::expiresAt();

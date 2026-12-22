@@ -15,8 +15,8 @@
         <h2 class="be-modal__title">Zwei-Faktor-Schutz zurücksetzen</h2>
     </div>
     <div class="be-modal__body">
-        <p>Der Zwei-Faktor-Schutz von «<?= e($account->getEmail()) ?>» wird entfernt
-           — die Anmeldung verlangt danach nur noch den Magic-Link, bis der Kunde
+        <p>Der Zwei-Faktor-Schutz von «<?= e($account->getEmail()) ?>» wird entfernt.
+           Die Anmeldung verlangt danach nur noch den Magic-Link, bis der Kunde
            den Schutz im Profil neu einrichtet. Nur bei verlorenem Gerät verwenden.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Zurücksetzen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>

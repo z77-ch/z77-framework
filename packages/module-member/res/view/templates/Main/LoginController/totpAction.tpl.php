@@ -29,7 +29,7 @@
     </form>
 
     <p class="me-card__aside">
-        <?= e(t('member.totp.noApp')) ?> <a href="<?= e(localizedUrl('/member/main/login')) ?>"><?= e(t('member.totp.back')) ?></a> —
+        <?= e(t('member.totp.noApp')) ?> <a href="<?= e(localizedUrl('/member/main/login')) ?>"><?= e(t('member.totp.back')) ?></a>.
         <?= e(t('member.totp.lost')) ?>
     </p>
 </div>

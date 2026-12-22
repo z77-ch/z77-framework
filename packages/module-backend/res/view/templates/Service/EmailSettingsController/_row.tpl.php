@@ -21,7 +21,7 @@ $missing = $row['to'] === [] && $row['hasConfig'];
 
             <?php if ($row['hasEntity']): ?>
             <label class="be-switch be-switch--sm be-tree__switch"
-                   title="Übersteuerung aktiv — aus: Config-Werte gelten">
+                   title="Übersteuerung aktiv. Aus: Config-Werte gelten">
                 <input type="checkbox" class="be-switch__input"
                        data-fetch-toggle="/backend/service/email-settings/toggle-active?key=<?= e(rawurlencode($row['key'])) ?>"<?= $row['active'] ? ' checked' : '' ?>>
                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
@@ -63,9 +63,9 @@ $missing = $row['to'] === [] && $row['hasConfig'];
                 <?php if ($row['hasEntity'] && $row['active']): ?>
                 <span class="badge badge--success" title="Backend-Werte gelten">Backend</span>
                 <?php elseif ($row['hasEntity']): ?>
-                <span class="badge badge--warning" title="Übersteuerung schlummert — Config-Werte gelten">Backend inaktiv</span>
+                <span class="badge badge--warning" title="Übersteuerung schlummert, Config-Werte gelten">Backend inaktiv</span>
                 <?php else: ?>
-                <span class="badge badge--muted" title="Entwickler-Vorgabe — noch keine Übersteuerung erfasst">Config</span>
+                <span class="badge badge--muted" title="Entwickler-Vorgabe, noch keine Übersteuerung erfasst">Config</span>
                 <button type="button" class="be-btn be-btn--ghost be-btn--sm"
                         title="Im Backend übersteuern"
                         data-fetch-get="/backend/service/email-settings/edit?key=<?= e(rawurlencode($row['key'])) ?>">Übersteuern</button>

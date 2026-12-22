@@ -343,21 +343,21 @@ return [
     'jobs' => [
         'backup-data' => [
             'class'       => \Z77\Shared\Jobs\BackupJob::class,
-            'label'       => 'Backup — Daten',
+            'label'       => 'Backup: Daten',
             'runAs'       => AuthRole::SUPER_USER,
             'maxAttempts' => 2,
             'payload'     => ['type' => 'data'],
         ],
         'backup-db' => [
             'class'       => \Z77\Shared\Jobs\BackupJob::class,
-            'label'       => 'Backup — Datenbank',
+            'label'       => 'Backup: Datenbank',
             'runAs'       => AuthRole::SUPER_USER,
             'maxAttempts' => 2,
             'payload'     => ['type' => 'db'],
         ],
         'backup-full' => [
             'class'       => \Z77\Shared\Jobs\BackupJob::class,
-            'label'       => 'Backup — Gesamtprojekt',
+            'label'       => 'Backup: Gesamtprojekt',
             'runAs'       => AuthRole::SUPER_USER,
             'maxAttempts' => 2,
             'payload'     => ['type' => 'full'],
@@ -368,7 +368,7 @@ return [
         // never be retried against data that moved.
         'import-apply' => [
             'class'       => \Z77\Shared\Jobs\ImportApplyJob::class,
-            'label'       => 'Import — Plan anwenden',
+            'label'       => 'Import: Plan anwenden',
             'runAs'       => AuthRole::SUPER_USER,
             'maxAttempts' => 1,
         ],

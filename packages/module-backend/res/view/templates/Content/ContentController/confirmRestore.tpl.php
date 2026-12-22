@@ -32,7 +32,7 @@ $stand = function (\Z77\Shared\Entities\Content $c) use ($when): string {
         <span class="be-lang-tag" title="Sprache"><?= e(strtoupper($version->getLanguage())) ?></span>
     </div>
     <div class="be-modal__body">
-        <p>«<?= e($version->getTitle() !== '' ? $version->getTitle() : $version->getSlug()) ?>» — <?= e($stand($version)) ?> — wird wieder die Live-Fassung.</p>
+        <p>«<?= e($version->getTitle() !== '' ? $version->getTitle() : $version->getSlug()) ?>» (<?= e($stand($version)) ?>) wird wieder die Live-Fassung.</p>
         <?php if ($live !== null): ?>
         <p>Die jetzige Live-Fassung (<?= e($stand($live)) ?>) wird vorher als Version gesichert; wer zurück will, stellt diese wieder her.</p>
         <?php endif; ?>

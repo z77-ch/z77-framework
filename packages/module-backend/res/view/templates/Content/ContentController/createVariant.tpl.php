@@ -12,7 +12,7 @@
 <form data-fetch-post>
     <input type="hidden" name="entity_csrf" value="<?= e($entityCsrf) ?>">
     <div class="be-modal__header">
-        <h2 class="be-modal__title">Variante anlegen — «<?= e($content->getTitle() !== '' ? $content->getTitle() : $content->getSlug()) ?>»</h2>
+        <h2 class="be-modal__title">Variante anlegen: «<?= e($content->getTitle() !== '' ? $content->getTitle() : $content->getSlug()) ?>»</h2>
         <span class="be-lang-tag" title="Sprache"><?= e(strtoupper($content->getLanguage())) ?></span>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Anlegen'], 'Z77\\Shared') ?>

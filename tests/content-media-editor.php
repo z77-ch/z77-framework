@@ -305,7 +305,7 @@ check('… the id stored as the editor sent it', ($stored['blocks'][0]['document
 foreach ([
     ['an unknown id', [$image('999')], 'nennt kein Dokument, das es gibt (Nr. 999)'],
     ['a PDF', [$image('11')], 'Nr. 11 ist kein Bild'],
-    ['a protected image', [$image('12')], 'Nr. 12: Nicht öffentlich (geschützt) — hier sind nur öffentlich ausgelieferte Dokumente wählbar'],
+    ['a protected image', [$image('12')], 'Nr. 12: Nicht öffentlich (geschützt). Hier sind nur öffentlich ausgelieferte Dokumente wählbar'],
     ['an image the user may not read (as if unknown)', [$image('14')], 'nennt kein Dokument, das es gibt (Nr. 14)'],
     ['a gallery with a protected item', [$gallery(['10', '12'])], 'Eintrag 2, «Bild» Nr. 12: Nicht öffentlich (geschützt)'],
 ] as $n => [$label, $blocks, $message]) {

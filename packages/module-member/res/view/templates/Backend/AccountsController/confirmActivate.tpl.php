@@ -28,8 +28,8 @@ $note     = (string)($mine[0]['note'] ?? '');
     <div class="be-modal__body">
         <?php if ($attaches): ?>
         <p>«<?= e($account->getEmail()) ?>» wird aktiv geschaltet und
-           <strong>an den bestehenden Mandanten «<?= e($name) ?>» angehängt</strong>
-           — es entsteht <strong>kein neuer Mandant</strong>.
+           <strong>an den bestehenden Mandanten «<?= e($name) ?>» angehängt</strong>.
+           Es entsteht <strong>kein neuer Mandant</strong>.
            <?= $note !== '' ? e($note) . '.' : '' ?>
            Der Kunde erhält die «Sie sind freigeschaltet»-Mail.</p>
         <?php else: ?>

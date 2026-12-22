@@ -253,7 +253,7 @@ $title = [
         <div class="me-unit" data-entity="device:<?= e((string)$device['id']) ?>">
             <span class="me-unit__name">
                 <?= e((string)$device['label']) ?>
-                <?php if ($device['current']): ?><span class="me-quiet">— <?= e(t('member.profile.thisDevice')) ?></span><?php endif; ?>
+                <?php if ($device['current']): ?><span class="me-quiet">(<?= e(t('member.profile.thisDevice')) ?>)</span><?php endif; ?>
             </span>
             <span class="me-unit__status"><?= e(t('member.profile.since', ['date' => $day((string)$device['created_at'])])) ?></span>
             <form method="post" action="<?= e(localizedUrl('/member/main/profile/device-remove')) ?>" class="me-actions" style="margin:0"

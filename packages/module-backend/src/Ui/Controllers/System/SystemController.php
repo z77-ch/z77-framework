@@ -162,7 +162,7 @@ class SystemController extends BackendAbstractController
                 $this->messageService->pushFlash(
                     'error',
                     'Fehlende minifizierte JS-Dateien: ' . implode(', ', $missing)
-                    . ' — die Seite nutzt den unminifizierten Fallback. Build ausführen.'
+                    . '. Die Seite nutzt den unminifizierten Fallback. Build ausführen.'
                 );
             }
         }

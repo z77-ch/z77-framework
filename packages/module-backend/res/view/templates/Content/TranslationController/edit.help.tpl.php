@@ -12,7 +12,7 @@
 
 <section data-help-field="key">
 <h3>Schlüssel</h3>
-<p>Der Name, unter dem die Webseite den Text abruft, mindestens zwei Teile mit Punkt (Buchstaben, Ziffern, Unterstrich), z.B. <code>nav.contact</code>. Die Menünamen der Webseite heissen <code>nav.</code> plus die Action ihres Menüeintrags (Webseiten › Navigation), z.B. <code>nav.home</code>, <code>nav.about</code>. Einen bestehenden Schlüssel umbenennen heisst: die Webseite findet den Text unter dem alten Namen nicht mehr — nur ändern, wenn du weisst, wo er gebraucht wird.</p>
+<p>Der Name, unter dem die Webseite den Text abruft, mindestens zwei Teile mit Punkt (Buchstaben, Ziffern, Unterstrich), z.B. <code>nav.contact</code>. Die Menünamen der Webseite heissen <code>nav.</code> plus die Action ihres Menüeintrags (Webseiten › Navigation), z.B. <code>nav.home</code>, <code>nav.about</code>. Einen bestehenden Schlüssel umbenennen heisst: die Webseite findet den Text unter dem alten Namen nicht mehr. Nur ändern, wenn du weisst, wo er gebraucht wird.</p>
 </section>
 
 <section data-help-field="canonical">

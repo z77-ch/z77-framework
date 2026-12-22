@@ -15,7 +15,7 @@
     <li>In der App ein neues Konto hinzufügen und den <strong>QR-Code</strong> scannen. Ohne Kamera den angezeigten Schlüssel von Hand eingeben.</li>
     <li><strong>Dein Passwort</strong> und den aktuellen <strong>Code aus der App</strong> eingeben, dann <strong>Aktivieren</strong>.</li>
 </ol>
-<p>Bis dahin ändert sich nichts. Wird der Dialog geschlossen und neu geöffnet, gibt es einen neuen QR-Code — dann den neuen scannen. Nach dem Aktivieren enden deine Anmeldungen in anderen Browsern; an deine Adresse für «Passwort vergessen» geht eine Bestätigung.</p>
+<p>Bis dahin ändert sich nichts. Wird der Dialog geschlossen und neu geöffnet, gibt es einen neuen QR-Code. Dann den neuen scannen. Nach dem Aktivieren enden deine Anmeldungen in anderen Browsern; an deine Adresse für «Passwort vergessen» geht eine Bestätigung.</p>
 
 <h4>Entfernen</h4>
 <p>Einen gültigen <strong>Code aus der App</strong> eingeben, dann <strong>Entfernen</strong>. Danach genügt wieder das Passwort.</p>
@@ -25,7 +25,7 @@
 
 <section data-help-field="tf_password">
 <h3>Dein Passwort</h3>
-<p>Das Passwort, mit dem du dich anmeldest — so kann niemand mit einer fremden, offenen Sitzung den Schutz einrichten.</p>
+<p>Das Passwort, mit dem du dich anmeldest. So kann niemand mit einer fremden, offenen Sitzung den Schutz einrichten.</p>
 </section>
 
 <section data-help-field="tf_code">

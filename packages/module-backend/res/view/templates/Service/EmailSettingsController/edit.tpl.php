@@ -62,7 +62,7 @@ $errors   = ['count' => count($validator->getFieldErrors()), 'target' => $fieldI
         </p>
         <?php elseif ($isDormant): ?>
         <div class="be-modal__alert" style="margin-bottom:.75rem">
-            Diese Übersteuerung ist derzeit <strong>inaktiv</strong> — es gilt die Config.
+            Diese Übersteuerung ist derzeit <strong>inaktiv</strong>, es gilt die Config.
         </div>
         <?php endif; ?>
         <?php if ($note !== ''): ?>

@@ -209,7 +209,7 @@ check('B1 the page: a fetch region, 50 of 70 in the queue\'s order, the count, t
 $open = $rowOf($html, 'm-open');
 check('B2 a waiting row: the ⋮ first, every cell opens its column\'s search, the sentence which activation it is; the project\'s note with an invitation; values escaped',
     str_contains($open, 'data-menu-open="' . $url . '/list?menu=m-open"') && !str_contains($open, 'data-fetch-get') && substr_count($open, '<label class="be-list__cell" for="member-account-find-f_') === 5
-    && str_contains($open, '>erzeugt einen neuen Mandanten — über «demo»</label>') && str_contains($rowOf($html, 'm-invited'), '>hängt an «Muster AG» an — eingeladen von Rita</label>')
+    && str_contains($open, '>erzeugt einen neuen Mandanten (über «demo»)</label>') && str_contains($rowOf($html, 'm-invited'), '>hängt an «Muster AG» an (eingeladen von Rita)</label>')
     && str_contains($open, '>Muster &amp; Söhne</label>') && !str_contains($open, '>03.12.2026<') && str_contains($html, '>Spalten (5 von 8) ') && !str_contains($html, '<b>Toni'));
 check('B3 one action → its icon, opening the same question as before; none → an empty cell',
     substr_count($rowOf($html, 'm-new'), '<button') === 1 && str_contains($rowOf($html, 'm-new'), 'class="be-icon-btn"') && str_contains($rowOf($html, 'm-new'), 'data-fetch-get="' . $url . '/confirm-reject?id=m-new"') && !str_contains($rowOf($html, 'm-a28'), '<button')

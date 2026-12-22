@@ -62,7 +62,7 @@ use Z77\Shared\Stats\StatsReport;
                         <?php if (!empty($recipients['error'])): ?>
                             ⚠️ Empfänger nicht lesbar: <?= e((string) $recipients['error']) ?><br>
                         <?php elseif (($recipients['to'] ?? []) === []): ?>
-                            ⚠️ Kein Empfänger eingetragen — eine Mail würde nicht versendet.<br>
+                            ⚠️ Kein Empfänger eingetragen, eine Mail würde nicht versendet.<br>
                         <?php else: ?>
                             Geht an <strong><?= e(implode(', ', $recipients['to'])) ?></strong><?php if ($recipients['cc'] !== []): ?>, Kopie <?= e(implode(', ', $recipients['cc'])) ?><?php endif; ?>.<br>
                         <?php endif; ?>

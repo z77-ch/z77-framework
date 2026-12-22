@@ -11,7 +11,7 @@
 $k  = rawurlencode($formKey);
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($formKey) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($formKey) ?>»">
     <?php if ($hasConfig): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="/backend/service/email-settings/edit?key=<?= e($k) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <?php endif; ?>

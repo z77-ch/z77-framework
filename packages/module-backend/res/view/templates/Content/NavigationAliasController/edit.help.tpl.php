@@ -8,7 +8,7 @@
 ?>
 <h3>Adresse (Alias)</h3>
 <p>Die Adresse einer Seite festlegen: welcher Pfad (z.B. <code>/kontakt</code>) zu welchem Menüeintrag führt, ob er die Hauptadresse ist und ob er Detailseiten mit einem Rest dahinter annimmt.</p>
-<p><strong>Speichern</strong> gilt sofort. Eine geänderte Hauptadresse ändert alle Links der Webseite auf diese Seite; wer die alte Adresse gespeichert hat, landet auf «nicht gefunden» — die alte Adresse bei Bedarf als weiteren Alias ohne «Canonical» behalten.</p>
+<p><strong>Speichern</strong> gilt sofort. Eine geänderte Hauptadresse ändert alle Links der Webseite auf diese Seite; wer die alte Adresse gespeichert hat, landet auf «nicht gefunden». Die alte Adresse bei Bedarf als weiteren Alias ohne «Canonical» behalten.</p>
 
 <section data-help-field="active">
 <h3>Aktiv</h3>

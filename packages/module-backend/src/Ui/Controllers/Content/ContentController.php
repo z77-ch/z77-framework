@@ -290,7 +290,7 @@ class ContentController extends BackendAbstractController
         }
         // A version is history: it is restored, not changed.
         if ($content->isVersion()) {
-            return $this->fetchError('Eine Version wird nicht bearbeitet — erst wiederherstellen.');
+            return $this->fetchError('Eine Version wird nicht bearbeitet. Erst wiederherstellen.');
         }
 
         return $this->edit($content, false);
@@ -505,7 +505,7 @@ class ContentController extends BackendAbstractController
             return $this->slotError('Dieser Abschnitt ist nicht bearbeitbar.');
         }
         if (ContentPreview::isVersionKey($variant) || ContentPreview::isVersionKey($preview)) {
-            return $this->slotError('Eine Version wird nicht bearbeitet — erst wiederherstellen.');
+            return $this->slotError('Eine Version wird nicht bearbeitet. Erst wiederherstellen.');
         }
 
         // The document the form edits. A live copy shown in a preview goes into
@@ -814,7 +814,7 @@ class ContentController extends BackendAbstractController
         }
         $state = $this->cardsState();
         if ($state->isActive()) {
-            return $this->fetchError('Während einer Suche wird nicht verschoben — erst «Zurücksetzen».');
+            return $this->fetchError('Während einer Suche wird nicht verschoben. Erst «Zurücksetzen».');
         }
 
         $language     = $this->contentEditLanguage();
@@ -924,7 +924,7 @@ class ContentController extends BackendAbstractController
             return $this->fetchError('Inhalt nicht gefunden');
         }
         if ($content->isVersion()) {
-            return $this->fetchError('Eine Version wird nicht geändert — erst wiederherstellen.');
+            return $this->fetchError('Eine Version wird nicht geändert. Erst wiederherstellen.');
         }
 
         $body   = DI::getRequest()->getJsonBody();
@@ -1058,7 +1058,7 @@ class ContentController extends BackendAbstractController
         $count = count($report['published']);
         $text  = 'Satz «' . $key . '» veröffentlicht (' . $count . ' Dokument' . ($count === 1 ? '' : 'e') . ')';
         if ($report['archive'] !== '') {
-            $text .= ' — bisherige Fassungen als Version «' . $report['archive'] . '» gesichert';
+            $text .= '; bisherige Fassungen als Version «' . $report['archive'] . '» gesichert';
         }
         // Still `reload`: the list changes shape — the set's rows leave, live rows change,
         // a version row appears per replaced live copy (in every language of the set).
@@ -1117,7 +1117,7 @@ class ContentController extends BackendAbstractController
 
         $text = 'Version von «' . $version->getSlug() . '» wiederhergestellt';
         if ($archive !== '') {
-            $text .= ' — bisherige Fassung als Version «' . $archive . '» gesichert';
+            $text .= '; bisherige Fassung als Version «' . $archive . '» gesichert';
         }
         // Still `reload`: the live row changes AND the previous live copy appears as a new
         // version row at the head of the slug's versions — two rows, one of them new.

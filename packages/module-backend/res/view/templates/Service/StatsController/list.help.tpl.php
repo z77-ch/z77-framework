@@ -7,7 +7,7 @@
 ?>
 <h3>Statistik</h3>
 <p>Wie viele Besucher die Webseite hat: Besuche pro Monat, meistbesuchte Seiten, woher die Besucher kommen, Geräte, Link mit der Statistik für die Kundschaft, Monatsbericht per E-Mail senden.</p>
-<p>Die Zahlen zählt die Installation selbst — ohne fremden Dienst und ohne Cookie. Gezählt werden Seitenaufrufe von Besuchern; Bots und angemeldete Redaktoren und Admins zählen nicht. Ein Besuch endet nach 30 Minuten ohne Seitenaufruf. Die Monatszahlen entstehen jede Nacht um 04:40 (Job <strong>Statistik-Verdichtung</strong>, <code>stats-rollup</code>); der laufende Tag erscheint erst am nächsten Morgen. «Noch keine Monatszahlen.» heisst: der Job hat noch keinen abgeschlossenen Tag verdichtet.</p>
+<p>Die Zahlen zählt die Installation selbst, ohne fremden Dienst und ohne Cookie. Gezählt werden Seitenaufrufe von Besuchern; Bots und angemeldete Redaktoren und Admins zählen nicht. Ein Besuch endet nach 30 Minuten ohne Seitenaufruf. Die Monatszahlen entstehen jede Nacht um 04:40 (Job <strong>Statistik-Verdichtung</strong>, <code>stats-rollup</code>); der laufende Tag erscheint erst am nächsten Morgen. «Noch keine Monatszahlen.» heisst: der Job hat noch keinen abgeschlossenen Tag verdichtet.</p>
 
 <h4>Monat wählen</h4>
 <p>Die Knöpfe oben wählen den Monat; darunter steht der Bericht mit Vergleich zum Vormonat.</p>

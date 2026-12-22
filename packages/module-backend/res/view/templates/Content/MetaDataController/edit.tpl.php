@@ -23,7 +23,7 @@ if ($ldValue === '') {
 
 $pageLabel = $page !== null
     ? $page->getName() . ' (' . $page->getUrl() . ')'
-    : ($meta->getNavigationId() ? '#' . $meta->getNavigationId() : '—');
+    : ($meta->getNavigationId() ? '#' . $meta->getNavigationId() : '–');
 ?>
 <form data-fetch-post>
     <?php if (!$isNew): ?>

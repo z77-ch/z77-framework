@@ -19,7 +19,7 @@ $open   = array_filter($memberships ?? [], static fn(array $m): bool => !empty($
     <dd><?= e($name) ?></dd>
     <?php endif; ?>
     <dt><?= e(t('member.form.email')) ?></dt>
-    <dd><?= e($account->getEmail()) ?> <span class="me-quiet">— <?= e(t('member.profile.yourAccess')) ?></span></dd>
+    <dd><?= e($account->getEmail()) ?> <span class="me-quiet">(<?= e(t('member.profile.yourAccess')) ?>)</span></dd>
     <?php if ($account->getCompany() !== null): ?>
     <dt><?= e(t('member.form.company', \Z77\Module\Member\Services\TenantNoun::current())) ?></dt>
     <dd><?= e($account->getCompany()) ?></dd>
@@ -55,7 +55,7 @@ $open   = array_filter($memberships ?? [], static fn(array $m): bool => !empty($
     <dd>
         <?= e($statusText) ?>
         <?php if ($statusNote !== ''): ?>
-        <span class="me-quiet">— <?= e($statusNote) ?></span>
+        <span class="me-quiet">(<?= e($statusNote) ?>)</span>
         <?php endif; ?>
     </dd>
 </dl>

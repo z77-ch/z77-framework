@@ -248,7 +248,7 @@ trait AccountsControllerTrait
         \Z77\Module\Member\Services\TotpSetup::create()->resetByOperator($account);
         $this->messageService->pushFlashAfterRedirect(
             'success',
-            'Zwei-Faktor-Schutz für «' . $account->getEmail() . '» zurückgesetzt — der Kunde richtet neu ein.'
+            'Zwei-Faktor-Schutz für «' . $account->getEmail() . '» zurückgesetzt. Der Kunde richtet neu ein.'
         );
 
         return $this->fetch()->setStatus('success')->addCommand('close-modal')->addCommand('reload');
@@ -271,7 +271,7 @@ trait AccountsControllerTrait
             // Hook failed — account stays 'confirmed' (MemberAccounts contract).
             $this->messageService->pushFlashAfterRedirect(
                 'error',
-                'Freischaltung fehlgeschlagen — das Konto bleibt «bestätigt»: ' . $e->getMessage()
+                'Freischaltung fehlgeschlagen, das Konto bleibt «bestätigt»: ' . $e->getMessage()
             );
 
             return $this->fetch()->setStatus('success')->addCommand('close-modal')->addCommand('reload');
@@ -279,7 +279,7 @@ trait AccountsControllerTrait
 
         $this->messageService->pushFlashAfterRedirect(
             'success',
-            'Konto «' . $account->getEmail() . '» freigeschaltet — die Mail an den Kunden ist unterwegs.'
+            'Konto «' . $account->getEmail() . '» freigeschaltet. Die Mail an den Kunden ist unterwegs.'
         );
 
         return $this->fetch()->setStatus('success')->addCommand('close-modal')->addCommand('reload');
@@ -304,7 +304,7 @@ trait AccountsControllerTrait
         }
         $this->messageService->pushFlashAfterRedirect(
             'success',
-            'Konto «' . $account->getEmail() . '» gelöscht — es wird keine automatische Mail versandt.'
+            'Konto «' . $account->getEmail() . '» gelöscht. Es wird keine automatische Mail versandt.'
         );
 
         return $this->fetch()->setStatus('success')->addCommand('close-modal')->addCommand('reload');

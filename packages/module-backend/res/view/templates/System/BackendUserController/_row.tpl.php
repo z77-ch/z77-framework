@@ -19,7 +19,7 @@ $labels = array_map(fn(string $r) => $roleLabels[$r] ?? $r, $user->getRoles());
         <button type="button" class="be-tree__menu" title="Aktionen" aria-haspopup="menu" aria-expanded="false"
                 data-menu-open="/backend/system/backend-user/actions?id=<?= e($user->getId()) ?>">⋮</button>
         <span class="be-tree__name"><?= e($user->getUsername()) ?><?php if ($isSelf): ?> <small style="color:var(--be-muted,#94a3b8)">(du)</small><?php endif; ?></span>
-        <span class="be-tree__url"><?= e($labels ? implode(', ', $labels) : '—') ?></span>
+        <span class="be-tree__url"><?= e($labels ? implode(', ', $labels) : '–') ?></span>
         <span class="be-tree__route"></span>
     </div>
 </div>

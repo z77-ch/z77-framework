@@ -82,7 +82,7 @@ $daysCount = count($days);
 <article class="z77-report">
 
     <header class="z77-report__head">
-        <h1>Besuchsstatistik — <?= e($report['monthLabel']) ?></h1>
+        <h1>Besuchsstatistik <?= e($report['monthLabel']) ?></h1>
         <?php if (!empty($siteName)): ?><p><?= e($siteName) ?></p><?php endif; ?>
     </header>
     <div class="z77-report__meta">
@@ -98,7 +98,7 @@ $daysCount = count($days);
 
     <?php if ($report['startsLate']): ?>
         <p class="z77-report__note z77-report__note--lead">
-            Die Zählung begann in diesem Monat — die Zahlen decken nicht den ganzen Monat ab.
+            Die Zählung begann in diesem Monat. Die Zahlen decken nicht den ganzen Monat ab.
         </p>
     <?php elseif (!$report['previous']['compared'] && $report['closed']): ?>
         <p class="z77-report__note z77-report__note--lead">
@@ -202,7 +202,7 @@ $daysCount = count($days);
                     <?php endforeach; ?>
                     </tbody>
                 </table>
-                <p class="z77-report__note">Seitenaufrufe, die von aussen kamen — das Weiterklicken innerhalb der Website zählt hier nicht. «Direkt» heisst: Adresse eingetippt, Lesezeichen oder ein Link aus einer E-Mail.</p>
+                <p class="z77-report__note">Seitenaufrufe, die von aussen kamen; das Weiterklicken innerhalb der Website zählt hier nicht. «Direkt» heisst: Adresse eingetippt, Lesezeichen oder ein Link aus einer E-Mail.</p>
             <?php endif; ?>
         </div>
         <div>
@@ -276,7 +276,7 @@ $daysCount = count($days);
         <br><br>
         <strong>«Besucher (Tagessumme)»</strong> heisst wörtlich das: die Besucher jedes Tages,
         zusammengezählt. Wer an drei Tagen kommt, steht dreimal darin. Eine Zahl «so viele
-        verschiedene Menschen im Monat» gibt es nicht und kann es hier nicht geben — die Kennung,
+        verschiedene Menschen im Monat» gibt es nicht und kann es hier nicht geben: Die Kennung,
         mit der ein Gerät wiedererkannt wird, wechselt jede Nacht. Das ist der Preis dafür, dass
         niemand über Tage hinweg verfolgt wird, und der Grund, warum diese Website ohne
         Cookie-Banner auskommt.

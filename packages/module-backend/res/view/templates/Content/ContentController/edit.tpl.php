@@ -45,9 +45,9 @@ $fieldError = function (string $name) use ($validator): string {
         <?php endif; ?>
         <span class="be-lang-tag" title="Bearbeitungssprache"><?= e(strtoupper($content->getLanguage())) ?></span>
         <?php if ($slotTarget !== ''): ?>
-        <span class="be-lang-tag" title="Die Live-Fassung bleibt unverändert — die Änderung erscheint erst nach «Satz veröffentlichen» live">speichert in Variante <?= e($slotTarget) ?></span>
+        <span class="be-lang-tag" title="Die Live-Fassung bleibt unverändert. Die Änderung erscheint erst nach «Satz veröffentlichen» live">speichert in Variante <?= e($slotTarget) ?></span>
         <?php elseif (!$content->isLive()): ?>
-        <span class="be-lang-tag" title="Variante — erscheint erst nach «Satz veröffentlichen» live">Variante <?= e($content->getVariant()) ?></span>
+        <span class="be-lang-tag" title="Variante: erscheint erst nach «Satz veröffentlichen» live">Variante <?= e($content->getVariant()) ?></span>
         <?php endif; ?>
         <?php
         // The live copy's last save (ADR-045); saving keeps it as a version.

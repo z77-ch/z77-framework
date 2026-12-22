@@ -54,24 +54,24 @@ class ImportController extends BackendAbstractController
         'unclear' => [
             'label' => 'Zuordnung nötig',
             'hint'  => 'Diese Einträge liefert das Framework mit. Ob sie deinen bestehenden '
-                     . 'entsprechen, kann der Import nicht sicher entscheiden — deine tragen noch '
+                     . 'entsprechen, kann der Import nicht sicher entscheiden: Deine tragen noch '
                      . 'keine Kennung. Ordne zu, was dasselbe ist; der Rest wird neu angelegt.',
         ],
         'changed-content' => [
             'label' => 'Inhalt weicht ab',
-            'hint'  => 'Denselben Eintrag gibt es bei dir, aber mit anderem Inhalt — meist weil '
+            'hint'  => 'Denselben Eintrag gibt es bei dir, aber mit anderem Inhalt, meist weil '
                      . 'das Framework etwas korrigiert hat oder du selbst angepasst hast. Nichts '
                      . 'wird ohne dein Zutun überschrieben.',
         ],
         'new' => [
             'label' => 'Neu',
-            'hint'  => 'Gibt es bei dir noch nicht — wird angelegt.',
+            'hint'  => 'Gibt es bei dir noch nicht, wird angelegt.',
         ],
         'changed-key' => [
             'label' => 'Kennung nachtragen',
             'hint'  => 'Diese Einträge hast du bereits und sie bleiben unverändert. Sie bekommen '
                      . 'nur die feste Framework-Kennung, an der ein künftiger Import sie '
-                     . 'wiedererkennt — ohne sie fragt jeder Import erneut nach. Für Besucher '
+                     . 'wiedererkennt. Ohne sie fragt jeder Import erneut nach. Für Besucher '
                      . 'ändert sich nichts.',
         ],
         'blocked' => [
@@ -85,7 +85,7 @@ class ImportController extends BackendAbstractController
         ],
         'skipped' => [
             'label' => 'Bereits vorhanden',
-            'hint'  => 'Identisch bei dir vorhanden — nichts zu tun.',
+            'hint'  => 'Identisch bei dir vorhanden, nichts zu tun.',
         ],
     ];
 
@@ -386,7 +386,7 @@ class ImportController extends BackendAbstractController
             $queue->enqueue('import-apply', [], $this->actorName());
             $this->messageService->pushFlashAfterRedirect(
                 'success',
-                "{$accepted} Einträge — als Job «import-apply» eingereiht (Bildschirm Service → Jobs)"
+                "{$accepted} Einträge als Job «import-apply» eingereiht (Bildschirm Service → Jobs)"
             );
             return $this->fetch()->setStatus('success')->addCommand('reload');
         }
@@ -616,7 +616,7 @@ class ImportController extends BackendAbstractController
             'new'     => 'wird neu angelegt',
             'unclear' => $suggestionLabel !== null
                 ? 'ist vermutlich dein ' . $suggestionLabel
-                : 'kein ähnlicher Eintrag gefunden — zuordnen oder neu anlegen',
+                : 'kein ähnlicher Eintrag gefunden; zuordnen oder neu anlegen',
             'blocked' => $blockedBy !== null
                 ? 'wird angelegt, sobald «' . $blockedBy . '» entschieden ist'
                 : 'wartet auf einen anderen Eintrag',
@@ -663,7 +663,7 @@ class ImportController extends BackendAbstractController
 
     private function valueLabel(mixed $value): string
     {
-        if ($value === null) return '—';
+        if ($value === null) return '–';
         if (is_bool($value)) return $value ? 'ja' : 'nein';
         if (is_array($value)) return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         return (string) $value;

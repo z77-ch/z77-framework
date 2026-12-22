@@ -34,7 +34,7 @@ $dbBlocked = $type === 'db' && !$dbConfigured;
 
     <?php if (empty($entries)): ?>
     <p class="be-list__empty"><?= $dbBlocked
-        ? 'Keine Datenbank konfiguriert — siehe config/client/database.inc.php.'
+        ? 'Keine Datenbank konfiguriert, siehe config/client/database.inc.php.'
         : 'Noch keine Backups vorhanden.' ?></p>
     <?php else: ?>
     <div class="be-list__frame">
@@ -61,9 +61,9 @@ $dbBlocked = $type === 'db' && !$dbConfigured;
                     <span class="be-list__cell be-list__cell--muted"><?= e($entry->getCreatedAt()->format('d.m.Y H:i')) ?></span>
                     <span class="be-list__cell be-list__cell--muted be-list__cell--num" data-priority="2"><?= e($fmtSize($entry->getSizeBytes())) ?></span>
                     <span class="be-list__cell be-list__cell--muted" data-priority="3"><?=
-                        $entry->getTrigger() === '' ? '—' : e($entry->getTrigger() === 'cron' ? 'Cron' : 'Manuell') ?></span>
+                        $entry->getTrigger() === '' ? '–' : e($entry->getTrigger() === 'cron' ? 'Cron' : 'Manuell') ?></span>
                     <span class="be-list__cell be-list__cell--muted be-list__cell--num" data-priority="3"><?=
-                        $files === null ? '—' : e((string) (int) $files) ?></span>
+                        $files === null ? '–' : e((string) (int) $files) ?></span>
                 </div>
             </div>
             <?php endforeach; ?>

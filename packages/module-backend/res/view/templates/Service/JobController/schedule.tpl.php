@@ -15,7 +15,7 @@ $expression = $job['schedule']?->getExpression() ?? '';
 <form data-fetch-post="/backend/service/job/schedule">
     <input type="hidden" name="job" value="<?= e($job['key']) ?>">
     <div class="be-modal__header">
-        <h2 class="be-modal__title">Zeitplan — «<?= e($job['label']) ?>»</h2>
+        <h2 class="be-modal__title">Zeitplan: «<?= e($job['label']) ?>»</h2>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Speichern'], 'Z77\\Shared') ?>
     <div class="be-modal__body">

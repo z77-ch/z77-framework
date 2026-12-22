@@ -27,7 +27,7 @@ $invalid = function (string $name) use ($validator): string {
 
         <?php if ($mode === 'locked'): ?>
             <h1 class="login__title">Setup abgeschlossen</h1>
-            <p class="login__sub">Es existiert bereits ein Konto — das Setup ist gesperrt.</p>
+            <p class="login__sub">Es existiert bereits ein Konto. Das Setup ist gesperrt.</p>
             <a class="be-btn be-btn--primary be-btn--full" href="/login">Zur Anmeldung</a>
 
         <?php elseif ($mode === 'unavailable'): ?>

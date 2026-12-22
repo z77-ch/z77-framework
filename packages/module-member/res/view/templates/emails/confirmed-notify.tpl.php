@@ -42,10 +42,10 @@ $isJoin = $invite !== null && (bool)($invite['existing'] ?? false);
          wird aus diesem Markup abgeleitet, und ein Zeilenumbruch mitten im Satz
          klebt dort die Wörter zusammen («Zugangwurde»). */ ?>
 <p><strong>Ein bestehendes Konto möchte zusätzlich für einen weiteren Mandanten arbeiten und wartet auf die Freischaltung.</strong></p>
-<p>Es entsteht weder ein Konto noch ein Mandant — der Zugang wird nur angehängt:</p>
+<p>Es entsteht weder ein Konto noch ein Mandant. Der Zugang wird nur angehängt:</p>
 <?php elseif ($invite !== null): ?>
 <p><strong>Ein eingeladener Zugang wurde soeben angenommen und wartet auf die Freischaltung.</strong></p>
-<p>Es entsteht dabei kein neuer Mandant — das Konto hängt sich an einen bestehenden:</p>
+<p>Es entsteht dabei kein neuer Mandant. Das Konto hängt sich an einen bestehenden:</p>
 <?php else: ?>
 <p>Eine Registrierung wurde soeben bestätigt und wartet auf die Freischaltung:</p>
 <?php endif; ?>
@@ -58,16 +58,16 @@ $isJoin = $invite !== null && (bool)($invite['existing'] ?? false);
     <?php if ($invite !== null): ?>
     <tr data-str="new-line">
         <td>Mandant</td>
-        <td><?= e((string)($invite['tenantName'] ?? '') ?: '—') ?></td>
+        <td><?= e((string)($invite['tenantName'] ?? '') ?: '–') ?></td>
     </tr>
     <tr data-str="new-line">
         <td>Eingeladen von</td>
-        <td><?= e((string)($invite['inviter'] ?? '') ?: '—') ?></td>
+        <td><?= e((string)($invite['inviter'] ?? '') ?: '–') ?></td>
     </tr>
     <?php else: ?>
     <tr data-str="new-line">
         <td>Firma / <?= e(\Z77\Module\Member\Services\TenantNoun::fromConfig()->singular()) ?></td>
-        <td><?= e($account->getCompany() ?? '—') ?></td>
+        <td><?= e($account->getCompany() ?? '–') ?></td>
     </tr>
     <?php /* Über welchen Knopf sie kam. Nur wenn es einen gab — die
              gewöhnliche Registrierung trägt keinen, und eine Zeile «—» wäre
@@ -81,17 +81,17 @@ $isJoin = $invite !== null && (bool)($invite['existing'] ?? false);
     <?php endif; ?>
     <tr data-str="new-line">
         <td>Name</td>
-        <td><?= e(trim(($account->getFirstName() ?? '') . ' ' . ($account->getLastName() ?? '')) ?: '—') ?></td>
+        <td><?= e(trim(($account->getFirstName() ?? '') . ' ' . ($account->getLastName() ?? '')) ?: '–') ?></td>
     </tr>
     <?php if (!$isJoin): ?>
     <tr data-str="new-line">
         <td>Bestätigt am</td>
-        <td><?= e($account->getConfirmedAt() ?? '—') ?></td>
+        <td><?= e($account->getConfirmedAt() ?? '–') ?></td>
     </tr>
     <?php else: ?>
     <tr data-str="new-line">
         <td>Konto besteht seit</td>
-        <td><?= e(substr((string)$account->getCreatedAt(), 0, 10) ?: '—') ?></td>
+        <td><?= e(substr((string)$account->getCreatedAt(), 0, 10) ?: '–') ?></td>
     </tr>
     <?php endif; ?>
     <?php /* Was das Projekt zu diesem Konto zu sagen hat — zuletzt, damit die

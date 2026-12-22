@@ -16,7 +16,7 @@
         <h2 class="be-modal__title">Auf die Vorgabe zurücksetzen</h2>
     </div>
     <div class="be-modal__body">
-        <p>Der eigene Betreff und Text der Beleg-Mail «<?= e($label) ?>» werden gelöscht — danach gilt wieder
+        <p>Der eigene Betreff und Text der Beleg-Mail «<?= e($label) ?>» werden gelöscht. Danach gilt wieder
            die Vorgabe des Moduls.</p>
     </div>
     <?= $this->partial('partials/modalActions', ['submit' => 'Zurücksetzen', 'kind' => 'danger', 'end' => true], 'Z77\\Shared') ?>
