@@ -1085,7 +1085,7 @@ check('SM15 the window (fetched, no date asked): the cut-off proposed is TODAY; 
     && $host->help->has() && ($host->layoutManager->sections['main'] ?? []) === ['Backend/ReceiptJournalController/confirmPost'], mb_substr($cpHtml, 0, 900));
 check('SM16 … with a blocked receipt up to the date (the 2025 one, no fiscal year): ONLY the errors — the receipt, what is wrong, a link that opens its window —, no summary, no «Jetzt buchen», no pairs in the form',
     !$host->context['preview']['postable'] && str_contains($cpHtml, 'data-post-confirm="errors"') && str_contains($cpHtml, 'data-post-confirm-errors="1"')
-    && str_contains($cpHtml, 'data-window-open="/backend/finance/receipt-journal/edit?id=' . $c5->getId() . '">30.12.2025 · Altjahr</a> — ') && str_contains($cpHtml, 'kein Geschäftsjahr')
+    && str_contains($cpHtml, 'data-window-open="/backend/finance/receipt-journal/edit?id=' . $c5->getId() . '">30.12.2025 · Altjahr</a>: ') && str_contains($cpHtml, 'kein Geschäftsjahr')
     && !str_contains($cpHtml, 'Jetzt buchen') && !str_contains($cpHtml, 'type="submit" class="be-btn be-btn--confirm"') && !str_contains($cpHtml, 'name="rec[]"')
     && !str_contains($cpHtml, 'data-post-confirm-facts') && !str_contains($cpHtml, 'data-post-confirm-vat'), strip_tags($cpHtml));
 $useRequest(['cutoff' => 'gestern']);
