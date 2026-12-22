@@ -489,6 +489,10 @@ body.backend {
     top:            calc(100% + var(--space-1));
     left:           0;
     min-width:      12rem;
+    // As wide as its longest item: the panel is absolute inside the narrow trigger («Drucken»), so a
+    // shrink-to-fit width broke «Auftragsbestätigung …» before its «…» (owner 2026-12-22).
+    width:          max-content;
+    max-width:      min(28rem, calc(100vw - 2rem));
     z-index:        var(--z-dropdown);
     display:        flex;
     flex-direction: column;
@@ -694,6 +698,7 @@ details.be-shell-add--select > summary {
     @include shell-card;
     left:       0;
     right:      0;
+    width:      auto;   // spans the selection cell (the base panel is `max-content`)
     max-height: min(22rem, 60vh);
     overflow-y: auto;
 }

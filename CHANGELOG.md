@@ -312,6 +312,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **backend, menus «Drucken ▾» / «Senden ▾»:** the menu is as wide as its longest entry; «Auftragsbestätigung …» broke before its «…».
 - **module-member (help «Member-Konten»):** the column section «Firma» named the tenant with the fixed word «Verwaltung»; it now
   takes the configured tenant noun (`TenantNoun`, memberConfig `tenantNoun`) like every other member text.
 - **kernel (upload window):** a long success message (a ZIP of bank statements) ran out of the window and squeezed the file name and the ✓;
