@@ -26,7 +26,8 @@
  *   - a project's own fonts (`pdfConfig`, PDF-FONT-002, L): none configured = Helvetica and
  *     nothing embedded; a file stands behind a ROLE, whatever its weight; only the fonts used are
  *     embedded; widths and breaks are measured on the text that is drawn, substitutes included;
- *     `withCoreFont()` and the QR-bill's payment part stay in Helvetica; a wrong entry throws.
+ *     `withCoreFont()` and the QR-bill's payment part stay in Helvetica; a wrong entry throws;
+ *     the payment part stands on the SIX grid, measured from the operators (`withCellPadding(0)`, L16).
  *     the demo stamp (M): with `isDemo` in systemConfig every page of every file is stamped OVER
  *     its content, in any page size, also when files are joined; without it nothing changes.
  *     Fixture for L: `fixtures/pdf-fonts/` — Instrument Sans (OFL) from the backend's own web fonts,
@@ -536,7 +537,7 @@ check('L7 a character the font lacks prints as its plain spelling, per font: «�
 check('L8 … an accented letter its base letter, a sign without any spelling «?»', $signs === 'Sik ?');
 
 // The payment part: Helvetica for all of it, the project's font before, after and in the footer.
-$slip = static function (PdfDocument $pdf): void {
+$slip = static function (PdfDocument $pdf, string $info = 'Rechnung 3139, 12 m²'): void {
     $bill = new class {
         public function creditor(): array { return ['name' => 'Muster AG', 'street' => 'Musterstrasse', 'house_no' => '1', 'zip' => '8000', 'city' => 'Zürich']; }
         public function debtor(): ?array { return null; }
@@ -544,9 +545,10 @@ $slip = static function (PdfDocument $pdf): void {
         public function formattedReference(): string { return '21 00000 00003 13947 14300 09017'; }
         public function payload(): string { return "SPC\n0200\n1"; }
     };
-    $payment = new class {
+    $payment = new class ($info) {
+        public function __construct(private string $info) {}
         public function getReferenceType(): string { return 'QRR'; }
-        public function getMessage(): string { return 'Rechnung 3139, 12 m²'; }
+        public function getMessage(): string { return $this->info; }
     };
     $document = new class ($payment) {
         public function __construct(private object $payment) {}
@@ -612,6 +614,38 @@ check('L14 the converter refuses a web font, a cut file and a name with a path, 
     && throws(fn() => \Z77\Shared\Pdf\PdfFontConverter::convert(__DIR__ . '/fixtures/pdf-fonts/instrument-sans-400.ttf', $fontDir, '../x'), \InvalidArgumentException::class)
     && glob($fontDir . '/{web,cut,x}*', GLOB_BRACE) === []);
 check('L15 an unknown style is refused', throws(function () use ($configure) { $configure([]); PdfDocument::create('x')->font('X'); }, \InvalidArgumentException::class));
+
+// The payment part on the SIX grid (PDF-CMARGIN-001): text() / paragraph() inset by the writer's 1 mm cell
+// padding, so the slip draws inside withCellPadding(0). Measured from the page's operators (pt → mm, y from
+// the top): every text at its x, the right-aligned «Annahmestelle» ending at 57, the message wrapping at
+// 87 mm (it is 86.5 mm wide: one line at 87, two at 85), the QR code where it stood, the padding back after.
+$configure([]);
+$mm   = 25.4 / 72;
+$pdf  = PdfDocument::create('grid')->withoutCompression()->addPage();
+$slip($pdf, 'Rechnung 3139 vom 22.12.2026, Umbau der Werkstatt');
+$receiptEnd = 57 - $pdf->font('B', 6)->textWidth('Annahmestelle');                       // measured before output() closes it
+$hintAt     = (210 - $pdf->font('', 7)->textWidth('Vor der Einzahlung abzutrennen')) / 2;
+$after      = $pdf->font('', 10)->text(20, 20, 'danach')->output();
+preg_match_all('/BT ([\d.]+) [\d.]+ Td \((.*?)\) Tj ET/', $after, $texts, PREG_SET_ORDER);
+$xs = [];
+foreach ($texts as [, $x, $text]) {
+    $xs[str_replace(['\\(', '\\)'], ['(', ')'], $text)][] = (float) $x * $mm;
+}
+$at = static fn(string $text, int $nth, float $want): bool => isset($xs[$text][$nth]) && abs($xs[$text][$nth] - $want) < 0.1;
+preg_match_all('/^([\d.]+) ([\d.]+) ([\d.]+) [\d.-]+ re f$/m', $after, $rects, PREG_SET_ORDER);
+$firstRow = array_filter($rects, static fn(array $r): bool => abs(297 - (float) $r[2] * $mm - 209) < 0.1);
+$qrLeft   = min(array_map(static fn(array $r): float => (float) $r[1] * $mm, $firstRow));
+$qrRight  = max(array_map(static fn(array $r): float => ((float) $r[1] + (float) $r[3]) * $mm, $firstRow));
+check('L16 the payment part stands on the SIX grid: receipt at 5 (amount 20), «Annahmestelle» ends at 57, «Zahlteil» and currency at 67 (amount 87), the information section at 118 wrapping at 87 mm; QR 46 mm at 67 / 209; the hint centred; the padding is 1 mm again afterwards',
+    $at('Empfangsschein', 0, 5) && $at('Konto / Zahlbar an', 0, 5) && $at('Referenz', 0, 5) && $at('Zahlbar durch (Name/Adresse)', 0, 5)
+    && $at("W\xE4hrung", 0, 5) && $at('Betrag', 0, 20) && $at('CHF', 0, 5) && $at('1 234.50', 0, 20)
+    && $at('Annahmestelle', 0, $receiptEnd)
+    && $at('Zahlteil', 0, 67) && $at("W\xE4hrung", 1, 67) && $at('Betrag', 1, 87) && $at('CHF', 1, 67) && $at('1 234.50', 1, 87)
+    && $at('Konto / Zahlbar an', 1, 118) && $at('CH44 3199 9123 0008 8901 2', 1, 118) && $at('Referenz', 1, 118)
+    && $at("Zus\xE4tzliche Informationen", 0, 118) && $at('Rechnung 3139 vom 22.12.2026, Umbau der Werkstatt', 0, 118) && $at('Zahlbar durch (Name/Adresse)', 1, 118)
+    && $at('Vor der Einzahlung abzutrennen', 0, $hintAt)
+    && abs($qrLeft - 67) < 0.1 && abs($qrRight - 113) < 0.1
+    && $at('danach', 0, 21));
 
 echo "M. The demo installation: every page stamped, over the content\n";
 $configure([]);

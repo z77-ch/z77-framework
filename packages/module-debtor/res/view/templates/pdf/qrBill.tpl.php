@@ -49,8 +49,10 @@ $cornerBox = static function (float $x, float $y, float $w, float $h) use ($pdf)
 };
 
 // The guidelines allow few fonts for this part: Helvetica for all of it, also when the project has
-// its own (pdf.md PDF-FONT-002). An override of this partial keeps this wrapper.
-$pdf->withCoreFont(static function () use ($pdf, $bill, $top, $amount, $currency, $creditor, $debtor, $hasRef, $message, $cornerBox): void {
+// its own (pdf.md PDF-FONT-002). Every text stands on the guidelines' grid — receipt at 5 mm, its right
+// edge at 57, the payment part at 67, the information section at 118 / 87 mm wide — so the writer's
+// 1 mm cell padding is off here (PDF-CMARGIN-001). An override of this partial keeps both wrappers.
+$pdf->withCellPadding(0, static fn() => $pdf->withCoreFont(static function () use ($pdf, $bill, $top, $amount, $currency, $creditor, $debtor, $hasRef, $message, $cornerBox): void {
     // ── perforation and the separation hint ────────────────────────────────
     $pdf->drawColor(0)->lineWidth(0.2)->dashedLine(0, $top, 210, $top)->dashedLine(62, $top, 62, $top + 105);
     $pdf->font('', 7)->textColor(0)->text(0, $top - 4, 'Vor der Einzahlung abzutrennen', 'C', 210);
@@ -106,4 +108,4 @@ $pdf->withCoreFont(static function () use ($pdf, $bill, $top, $amount, $currency
         $cornerBox($ix, $y + 4, 65, 25);
     }
     $pdf->textColor(0)->font('', 10);
-});
+}));

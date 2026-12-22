@@ -312,6 +312,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Fixed
 
+- **kernel, module-debtor (QR-bill payment part):** every text stood 1 mm right of the SIX grid (the writer's cell padding); the payment part now draws inside the new `PdfDocument::withCellPadding(0, fn)` — receipt at 5 mm, «Annahmestelle» ending at 57, payment part at 67, information section at 118 and 87 mm wide; other PDFs unchanged (PDF-CMARGIN-001). A project with its own copy of `pdf/qrBill` must wrap it the same way: `$pdf->withCellPadding(0, static fn() => $pdf->withCoreFont(…))`.
 - **kernel (FileFinder):** a template-only override (`res/` without `src/`) is no longer dropped silently after a deploy — a source path counts when its `src/` or its `res/` exists (BOOT-FILEFINDER-SRC-001, reported by a consuming project).
 - **backend, menus «Drucken ▾» / «Senden ▾»:** the menu is as wide as its longest entry; «Auftragsbestätigung …» broke before its «…».
 - **module-member (help «Member-Konten»):** the column section «Firma» named the tenant with the fixed word «Verwaltung»; it now
