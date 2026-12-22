@@ -40,7 +40,7 @@ $href  = $pickUrl . '?' . http_build_query($query + ['back' => $back]);
     </span>
     <?php if ($editable): ?>
     <span>
-        <?php if ($for === 'invoice' && $name !== ''): ?><button type="submit" class="be-form__card-action" name="op" value="no-creditor" formnovalidate title="Keinen Kreditor — die Rechnung bleibt dann unvollständig">entfernen</button> · <?php endif; ?>
+        <?php if ($for === 'invoice' && $name !== ''): ?><button type="submit" class="be-form__card-action" name="op" value="no-creditor" formnovalidate title="Keinen Kreditor. Die Rechnung bleibt dann unvollständig">entfernen</button> · <?php endif; ?>
         <a class="be-customer__change" href="<?= e($href) ?>" data-window-open="<?= e($url) ?>"><?= e($what) ?> <?= $name !== '' ? 'wechseln' : 'wählen …' ?></a>
     </span>
     <?php endif; ?>

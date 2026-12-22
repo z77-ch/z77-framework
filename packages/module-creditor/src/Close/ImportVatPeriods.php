@@ -75,7 +75,7 @@ final class ImportVatPeriods
      */
     public static function text(string $invoiceName, VatPeriod $invoicePeriod, VatPeriod $paidPeriod): string
     {
-        return 'Einfuhrsteuer der ' . $invoiceName . ': Rechnungsdatum im ' . $invoicePeriod->label() . ', abgezogen im ' . $paidPeriod->label() . ' — prüfen.';
+        return 'Einfuhrsteuer der ' . $invoiceName . ': Rechnungsdatum im ' . $invoicePeriod->label() . ', abgezogen im ' . $paidPeriod->label() . '. Prüfen.';
     }
 
     private function calendar(): ?VatPeriodCalendar

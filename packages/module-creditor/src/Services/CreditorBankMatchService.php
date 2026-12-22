@@ -263,7 +263,7 @@ final class CreditorBankMatchService
                 $out['linked']++;
                 $out['notes'][] = $take['label'] . ': Bankzahlung vom ' . $take['date'] . ' zugeordnet (Referenz)';
             } catch (CreditorRefusedException $e) {
-                $out['notes'][] = $take['label'] . ': Bankzahlung nicht zugeordnet — ' . $e->getMessage();
+                $out['notes'][] = $take['label'] . ': Bankzahlung nicht zugeordnet. ' . $e->getMessage();
             }
         }
 

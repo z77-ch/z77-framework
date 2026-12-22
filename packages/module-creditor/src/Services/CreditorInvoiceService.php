@@ -101,7 +101,7 @@ final class CreditorInvoiceService
      * The recognition's note for a foreign supplier without a Swiss UID (VAT return stage S6, board
      * S6-2): it never proposes a reverse-charge code, it names the case.
      */
-    public const NOTE_REVERSE_CHARGE = 'Ausländischer Lieferant ohne Schweizer MWST — Bezugsteuer prüfen';
+    public const NOTE_REVERSE_CHARGE = 'Ausländischer Lieferant ohne Schweizer MWST. Bezugsteuer prüfen';
 
     private ?string $actor;
     private ?bool $liable = null;
@@ -224,13 +224,13 @@ final class CreditorInvoiceService
                 $errors['creditor'] = 'Diesen Kreditor gibt es nicht mehr.';
                 $creditor = null;
             } elseif (!$creditor->isActive() && $current->getCreditor()?->getId() !== $creditorId) {
-                $errors['creditor'] = '«' . $creditor->getContact()?->displayName() . '» ist inaktiv — einen aktiven Kreditor wählen.';
+                $errors['creditor'] = '«' . $creditor->getContact()?->displayName() . '» ist inaktiv. Einen aktiven Kreditor wählen.';
             }
         }
 
         $iban = Iban::normalize($str('iban'));
         if ($iban !== '' && (!Iban::isWellFormed($iban) || !Iban::hasValidCheckDigits($iban))) {
-            $errors['iban'] = 'Keine gültige IBAN — Länge oder Prüfziffer stimmt nicht.';
+            $errors['iban'] = 'Keine gültige IBAN: Länge oder Prüfziffer stimmt nicht.';
         }
         $number = self::clean($str('invoice_number'));
         if (mb_strlen($number) > CreditorInvoice::NUMBER_LENGTH) {
@@ -260,7 +260,7 @@ final class CreditorInvoiceService
         $rate      = $typesRate ? $fields->rate($str('exchange_rate'), 'exchange_rate', $errors) : null;
         if ($rate !== null && $original === null) {
             if (!isset($errors['currency']) && !isset($errors['original_amount'])) {
-                $errors['exchange_rate'] = 'Kurs: nur bei einer Rechnung in fremder Währung — das Feld leeren.';
+                $errors['exchange_rate'] = 'Kurs: nur bei einer Rechnung in fremder Währung. Das Feld leeren.';
             }
             $rate = null;
         }
@@ -273,7 +273,7 @@ final class CreditorInvoiceService
                 $amount = $computed;
             } elseif ($amount !== null && abs($amount->minor - $computed->minor) > 1) {
                 $errors['exchange_rate'] = 'Kurs: ' . AmountFormat::of($original) . ' ' . $original->currency . ' × ' . ReceiptFields::formatRate($rate) . ' ergibt ' . ReceiptFields::currency() . ' '
-                    . AmountFormat::of($computed) . ', im Feld «Betrag ' . ReceiptFields::currency() . '» steht ' . AmountFormat::of($amount) . ' — eines der beiden Felder leeren.';
+                    . AmountFormat::of($computed) . ', im Feld «Betrag ' . ReceiptFields::currency() . '» steht ' . AmountFormat::of($amount) . '. Eines der beiden Felder leeren.';
             }
         }
         // The «ESTV-Kurs» (VAT return stage S6, owner S56-13): the base of the reverse charge of a foreign
@@ -282,7 +282,7 @@ final class CreditorInvoiceService
         $estv      = $typesEstv ? $fields->rate($str('estv_rate'), 'estv_rate', $errors) : null;
         if ($estv !== null && $original === null) {
             if (!isset($errors['currency']) && !isset($errors['original_amount'])) {
-                $errors['estv_rate'] = 'ESTV-Kurs: nur bei einer Rechnung in fremder Währung — das Feld leeren.';
+                $errors['estv_rate'] = 'ESTV-Kurs: nur bei einer Rechnung in fremder Währung. Das Feld leeren.';
             }
             $estv = null;
         }
@@ -347,16 +347,16 @@ final class CreditorInvoiceService
             if ($linked) {
                 $bank = [];
                 if ($paidOn !== null && $paidOn['date']?->format('Y-m-d') !== $invoice->getPaidOn()?->format('Y-m-d')) {
-                    $bank['paid_on'] = 'Bezahlt am: kommt von der Bankbewegung — zuerst «Zuordnung lösen».';
+                    $bank['paid_on'] = 'Bezahlt am: kommt von der Bankbewegung. Zuerst «Zuordnung lösen».';
                 }
                 if ($amount !== null && ($invoice->getAmount() === null || !$amount->equals($invoice->getAmount()))) {
-                    $bank['amount'] = 'Betrag: kommt von der Bankbewegung — zuerst «Zuordnung lösen».';
+                    $bank['amount'] = 'Betrag: kommt von der Bankbewegung. Zuerst «Zuordnung lösen».';
                 }
                 if (($original?->toDecimal() . ' ' . $original?->currency) !== ($invoice->getOriginal()?->toDecimal() . ' ' . $invoice->getOriginal()?->currency)) {
-                    $bank['original_amount'] = 'Betrag in Währung: die Rechnung ist einer Bankbewegung zugeordnet — zuerst «Zuordnung lösen».';
+                    $bank['original_amount'] = 'Betrag in Währung: die Rechnung ist einer Bankbewegung zugeordnet. Zuerst «Zuordnung lösen».';
                 }
                 if ($rate !== null) {
-                    $bank['exchange_rate'] = 'Kurs: der Betrag kommt von der Bankbewegung — zuerst «Zuordnung lösen».';
+                    $bank['exchange_rate'] = 'Kurs: der Betrag kommt von der Bankbewegung. Zuerst «Zuordnung lösen».';
                 }
                 if ($bank !== []) {
                     throw new InvalidCreditorInvoiceException($bank);
@@ -404,7 +404,7 @@ final class CreditorInvoiceService
             // AFTER the duplicate check, so an edit that clears the suspicion may set the date in
             // the same save. Emptying it stays allowed; a date set before the block stays.
             if ($invoice->isBlocked() && $paidOn !== null && $paidOn['date'] !== null && $paidChanged) {
-                throw new InvalidCreditorInvoiceException(['paid_on' => 'Bezahlt am: Die Rechnung ist gesperrt (mögliches Doppel). Zuerst entscheiden: «Kein Doppel — übernehmen», «Verwerfen …» oder «Löschen …».']);
+                throw new InvalidCreditorInvoiceException(['paid_on' => 'Bezahlt am: Die Rechnung ist gesperrt (mögliches Doppel). Zuerst entscheiden: «Kein Doppel, übernehmen», «Verwerfen …» oder «Löschen …».']);
             }
             if ($creditor !== null && $saved !== [] && $takeAsDefault && $invoice->isComplete($saved)) {
                 // «als Standard übernehmen» — with the first line's text as the standard line text (owner 2026-11-17)
@@ -473,7 +473,7 @@ final class CreditorInvoiceService
     private static function bankDrivenSentence(BankAccount $bank): string
     {
         return 'Das Bankkonto «' . $bank->getLabel() . '» wird seit dem ' . $bank->getReconcileFrom()?->format('d.m.Y')
-            . ' mit dem Kontoauszug abgeglichen — das Datum kommt dort nur von der Bankbewegung und lässt sich nicht von Hand setzen.';
+            . ' mit dem Kontoauszug abgeglichen. Das Datum kommt dort nur von der Bankbewegung und lässt sich nicht von Hand setzen.';
     }
 
     /**
@@ -499,7 +499,7 @@ final class CreditorInvoiceService
             }
         }
         if ($versions === []) {
-            $errors['selection'] = 'Keine Rechnung angekreuzt — in der Liste die bezahlten Rechnungen ankreuzen.';
+            $errors['selection'] = 'Keine Rechnung angekreuzt. In der Liste die bezahlten Rechnungen ankreuzen.';
         }
         $date   = $this->paymentDate(trim($paidOn), true, $errors);
         $method = null;
@@ -509,7 +509,7 @@ final class CreditorInvoiceService
             if (!$method instanceof PaymentMethod || !$method->isActive()) {
                 $errors['payment_method_code'] = $method === null ? 'Die Zahlungsart «' . $code . '» gibt es nicht.' : 'Die Zahlungsart «' . $method->getLabel() . '» ist inaktiv.';
             } elseif ($method->getCreditAccount() === '') {
-                $errors['payment_method_code'] = 'Die Zahlungsart «' . $method->getLabel() . '» hat kein Haben-Konto — unter Zahlungsarten ergänzen.';
+                $errors['payment_method_code'] = 'Die Zahlungsart «' . $method->getLabel() . '» hat kein Haben-Konto. Unter Zahlungsarten ergänzen.';
             } elseif (($moduleOnly = (new ReceiptFields($this->em))->moduleOnlyRefusal($method->getCreditAccount())) !== null) {
                 // Its account becomes «Bezahlt mit»'s — the user's choice on a generated entry (FIN-MODULE-ONLY-001).
                 $errors['payment_method_code'] = $moduleOnly;
@@ -531,18 +531,18 @@ final class CreditorInvoiceService
             foreach ($ids as $id) {
                 $row = $locked[$id] ?? null;
                 if ($row === null || !in_array($row['state'], [CreditorInvoice::STATE_OPEN, CreditorInvoice::STATE_BLOCKED], true) || $row['version'] !== $versions[$id]) {
-                    $refused[] = 'Rechnung ' . $id . ': inzwischen geändert, verbucht oder gelöscht — nicht gesetzt';
+                    $refused[] = 'Rechnung ' . $id . ': inzwischen geändert, verbucht oder gelöscht, nicht gesetzt';
                     continue;
                 }
                 if ($row['state'] === CreditorInvoice::STATE_BLOCKED) {
                     // A suspected duplicate is not paid before the owner decided (owner 2026-11-16).
-                    $refused[] = ($this->invoices()->refreshed($id)?->label() ?? 'Rechnung ' . $id) . ': gesperrt (mögliches Doppel) — zuerst entscheiden, nicht gesetzt';
+                    $refused[] = ($this->invoices()->refreshed($id)?->label() ?? 'Rechnung ' . $id) . ': gesperrt (mögliches Doppel), zuerst entscheiden, nicht gesetzt';
                     continue;
                 }
                 $invoice = $this->invoices()->refreshed($id) ?? throw self::changed();
                 if (isset($linked[CreditorInvoice::bankOwnerKeyOf($id)])) {
                     // «Bezahlt am» of a linked invoice is the bank's booking date (ADR-061 decision 13).
-                    $refused[] = $invoice->label() . ': «Bezahlt am» kommt von der Bankbewegung — nicht gesetzt';
+                    $refused[] = $invoice->label() . ': «Bezahlt am» kommt von der Bankbewegung, nicht gesetzt';
                     continue;
                 }
                 // Bank-driven (ADR-061 decision 13, stage C4): judged with the payment method the row would carry.
@@ -635,7 +635,7 @@ final class CreditorInvoiceService
             }
         }
         if ($versions === []) {
-            throw new InvalidCreditorInvoiceException(['selection' => 'Keine Rechnung angekreuzt — in der Liste die Rechnungen ankreuzen, die weg sollen.']);
+            throw new InvalidCreditorInvoiceException(['selection' => 'Keine Rechnung angekreuzt. In der Liste die Rechnungen ankreuzen, die weg sollen.']);
         }
         ksort($versions);
         $deleted = [];
@@ -646,7 +646,7 @@ final class CreditorInvoiceService
                 $gone      = $this->delete($id, $version, true);
                 $deleted[] = ['id' => $id, 'label' => $label, 'documentId' => $gone['documentId']];
             } catch (CreditorRefusedException $e) {
-                $refused[] = $e->reason === CreditorRefusedException::TAX_ENTRY ? rtrim($e->getMessage(), '.') : $label . ': inzwischen geändert, verbucht oder gelöscht — nicht gelöscht';
+                $refused[] = $e->reason === CreditorRefusedException::TAX_ENTRY ? rtrim($e->getMessage(), '.') : $label . ': inzwischen geändert, verbucht oder gelöscht, nicht gelöscht';
             }
         }
 
@@ -955,7 +955,7 @@ final class CreditorInvoiceService
                         $original = $facts->amount;
                         $filled('original_amount');
                     } else {
-                        $warnings[] = 'Betrag in ' . ($facts->currency ?? $currency) . ' (' . $facts->amount->toDecimal() . ') — Währung nicht freigegeben (erlaubt: '
+                        $warnings[] = 'Betrag in ' . ($facts->currency ?? $currency) . ' (' . $facts->amount->toDecimal() . '): Währung nicht freigegeben (erlaubt: '
                             . implode(', ', ReceiptFields::foreignCurrencies()) . '); in ' . ReceiptFields::currency() . ' von Hand erfassen';
                     }
                 }
@@ -968,7 +968,7 @@ final class CreditorInvoiceService
                         [$refType, $reference] = [$facts->referenceType, $facts->referenceType === CreditorInvoice::REFERENCE_SCOR ? ScorReference::normalize($facts->reference) : $facts->reference];
                         $filled('reference');
                     } else {
-                        $warnings[] = 'Referenz passt nicht zur IBAN — nicht übernommen';
+                        $warnings[] = 'Referenz passt nicht zur IBAN, nicht übernommen';
                     }
                 }
                 if ($message === '' && $facts->message !== null && self::clean($facts->message) !== '') {
@@ -1016,7 +1016,7 @@ final class CreditorInvoiceService
                     }
                 }
                 if ($facts->category !== null) {
-                    $notes[] = 'KI: Aufwand «' . $facts->category . '» — das Konto wählst du (oder es kommt vom Kreditor)';
+                    $notes[] = 'KI: Aufwand «' . $facts->category . '». Das Konto wählst du (oder es kommt vom Kreditor)';
                 }
             }
 
@@ -1099,7 +1099,7 @@ final class CreditorInvoiceService
         return $this->em->getTransaction(CreditorInvoice::class)->run(function () use ($id): CreditorInvoice {
             $row = $this->invoices()->lockRow($id);
             if ($row === null || !in_array($row['state'], [CreditorInvoice::STATE_OPEN, CreditorInvoice::STATE_BLOCKED], true)) {
-                throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Diese Rechnung ist verbucht oder gelöscht — nichts mehr zu erkennen. Das Kreditorenjournal neu laden.');
+                throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Diese Rechnung ist verbucht oder gelöscht, nichts mehr zu erkennen. Das Kreditorenjournal neu laden.');
             }
             $invoice = $this->invoices()->refreshed($id) ?? throw self::changed();
             $invoice->queueRecognition(new \DateTimeImmutable());
@@ -1193,7 +1193,7 @@ final class CreditorInvoiceService
             $code    = $choice['code'] ?? null;
             $taxOnly = $choice['taxOnly'] ?? false;
             if (!$liable && $code !== null) {
-                $errors["line_{$i}_tax"] = 'Der Mandant ist nicht MWST-pflichtig — jede Zeile ist «ohne MWST».';
+                $errors["line_{$i}_tax"] = 'Der Mandant ist nicht MWST-pflichtig. Jede Zeile ist «ohne MWST».';
                 $code    = null;
                 $taxOnly = false;
             }
@@ -1270,7 +1270,7 @@ final class CreditorInvoiceService
         $other = $this->invoices()->find($match['id']);
         $name  = $other?->getCreditor()?->getContact()?->displayName();
         $invoice->markDuplicate($match['id'], 'mögliches Doppel von ' . ($other?->label() ?? 'Rechnung ' . $match['id']) . ($name !== null ? ' (' . $name . ')' : '')
-            . ' — ' . ($match['by'] === 'number' ? 'gleicher Kreditor und gleiche Rechnungs-Nr.' : 'gleiche IBAN und gleiche Referenz'));
+            . ', ' . ($match['by'] === 'number' ? 'gleicher Kreditor und gleiche Rechnungs-Nr.' : 'gleiche IBAN und gleiche Referenz'));
     }
 
     /**
@@ -1289,7 +1289,7 @@ final class CreditorInvoiceService
         $qrIban = $iban !== '' && Iban::isQrIban($iban);
         if (QrReference::isValid($compact)) {
             if ($iban !== '' && !$qrIban) {
-                $errors['reference'] = 'Eine QR-Referenz gehört zu einer QR-IBAN — die IBAN prüfen.';
+                $errors['reference'] = 'Eine QR-Referenz gehört zu einer QR-IBAN. Die IBAN prüfen.';
             }
 
             return [CreditorInvoice::REFERENCE_QRR, $compact];
@@ -1301,7 +1301,7 @@ final class CreditorInvoiceService
 
             return [CreditorInvoice::REFERENCE_SCOR, ScorReference::normalize($compact)];
         }
-        $errors['reference'] = 'Keine gültige Referenz — eine QR-Referenz (27 Ziffern) oder eine RF-Referenz (RF…).';
+        $errors['reference'] = 'Keine gültige Referenz. Erwartet: eine QR-Referenz (27 Ziffern) oder eine RF-Referenz (RF…).';
 
         return [CreditorInvoice::REFERENCE_NONE, null];
     }
@@ -1323,7 +1323,7 @@ final class CreditorInvoiceService
         }
         $date = $this->optionalDate($value, 'paid_on', 'Bezahlt am', $errors);
         if ($date !== null && $date > new \DateTimeImmutable('today')) {
-            $errors['paid_on'] = 'Bezahlt am: liegt in der Zukunft — erst nach der Zahlung setzen.';
+            $errors['paid_on'] = 'Bezahlt am: liegt in der Zukunft. Erst nach der Zahlung setzen.';
 
             return null;
         }
@@ -1380,12 +1380,12 @@ final class CreditorInvoiceService
                 $invoice = $this->invoices()->refreshed($id) ?? throw self::changed();
                 $label   = $invoice->label();
                 if ($invoice->isBlocked()) {
-                    throw $bank($label . ' ist gesperrt (mögliches Doppel) — zuerst entscheiden, dann die Zahlung zuordnen.');
+                    throw $bank($label . ' ist gesperrt (mögliches Doppel). Zuerst entscheiden, dann die Zahlung zuordnen.');
                 }
                 $links    = new BankLinkService($this->em, $actor);
                 $movement = $links->freeMovement($movementId);
                 if ($movement === null || $movement->isCredit()) {
-                    throw $bank('Diese Bankbewegung ist nicht mehr frei — sie ist inzwischen zugeordnet, oder ihr Bankkonto liest keine Kontoauszüge mehr ein. Bitte neu suchen.');
+                    throw $bank('Diese Bankbewegung ist nicht mehr frei. Sie ist inzwischen zugeordnet, oder ihr Bankkonto liest keine Kontoauszüge mehr ein. Bitte neu suchen.');
                 }
                 $chf  = $movement->getAmount();
                 $date = $movement->getBookingDate()->format('d.m.Y');
@@ -1393,15 +1393,15 @@ final class CreditorInvoiceService
                     $original = $invoice->getOriginal();
                     if ($movement->getOriginalAmount() !== null && $original !== null
                         && ($movement->getOriginalCurrency() !== $original->currency || !Money::fromDecimal($movement->getOriginalAmount(), $original->currency)->equals($original))) {
-                        throw $bank($label . ' lautet auf ' . $invoice->originalLabel() . ', die Bankbewegung vom ' . $date . ' auf ' . $movement->getOriginalAmount() . ' ' . $movement->getOriginalCurrency() . ' — das ist nicht dieselbe Zahlung.');
+                        throw $bank($label . ' lautet auf ' . $invoice->originalLabel() . ', die Bankbewegung vom ' . $date . ' auf ' . $movement->getOriginalAmount() . ' ' . $movement->getOriginalCurrency() . '. Das ist nicht dieselbe Zahlung.');
                     }
                     if ($invoice->isPosted() && ($invoice->getAmount() === null || !$invoice->getAmount()->equals($chf))) {
-                        throw $bank($label . ' ist mit ' . (string) $invoice->getAmount()?->toDecimal() . ' ' . $chf->currency . ' verbucht, die Bank hat am ' . $date . ' ' . $chf->toDecimal() . ' belastet — die Beträge müssen gleich sein.');
+                        throw $bank($label . ' ist mit ' . (string) $invoice->getAmount()?->toDecimal() . ' ' . $chf->currency . ' verbucht, die Bank hat am ' . $date . ' ' . $chf->toDecimal() . ' belastet. Die Beträge müssen gleich sein.');
                     }
                 } elseif ($invoice->getAmount() === null) {
-                    throw $bank($label . ' hat noch keinen Betrag — zuerst den Betrag erfassen.');
+                    throw $bank($label . ' hat noch keinen Betrag. Zuerst den Betrag erfassen.');
                 } elseif (!$invoice->getAmount()->equals($chf)) {
-                    throw $bank($label . ' lautet auf ' . $invoice->getAmount()->toDecimal() . ' ' . $chf->currency . ', die Bankbewegung vom ' . $date . ' auf ' . $chf->toDecimal() . ' — die Beträge müssen gleich sein.');
+                    throw $bank($label . ' lautet auf ' . $invoice->getAmount()->toDecimal() . ' ' . $chf->currency . ', die Bankbewegung vom ' . $date . ' auf ' . $chf->toDecimal() . '. Die Beträge müssen gleich sein.');
                 }
                 if ($invoice->isForeign() && !$invoice->isPosted()) {
                     // Owner 2026-11-17: the bank's CHF becomes the amount — lines that would not add up
@@ -1462,12 +1462,12 @@ final class CreditorInvoiceService
             $invoice = $this->invoices()->refreshed($id) ?? throw self::changed();
             $links   = new BankLinkService($this->em, $actor);
             if ($links->ofOwner($invoice->bankOwnerKey()) === null) {
-                throw new CreditorRefusedException(CreditorRefusedException::BANK, $invoice->label() . ' ist keiner Bankbewegung zugeordnet — nichts zu lösen.');
+                throw new CreditorRefusedException(CreditorRefusedException::BANK, $invoice->label() . ' ist keiner Bankbewegung zugeordnet, nichts zu lösen.');
             }
             if ($invoice->isPosted()) {
                 throw new CreditorRefusedException(
                     CreditorRefusedException::BANK,
-                    $invoice->label() . ' ist verbucht (Buchung ' . $invoice->getLedgerEntryRef() . ') — die Zuordnung zur Bankbewegung lässt sich erst lösen, wenn die Buchung zurückgenommen ist. Das Zurücknehmen ist noch nicht gebaut.'
+                    $invoice->label() . ' ist verbucht (Buchung ' . $invoice->getLedgerEntryRef() . '). Die Zuordnung zur Bankbewegung lässt sich erst lösen, wenn die Buchung zurückgenommen ist. Das Zurücknehmen ist noch nicht gebaut.'
                 );
             }
             $links->release($invoice->bankOwnerKey());
@@ -1541,7 +1541,7 @@ final class CreditorInvoiceService
         $difference = $difference->isNegative() ? $difference->negate() : $difference;
 
         return 'Zeilen ergeben ' . $amount->currency . ' ' . $sum->toDecimal() . ', Rechnungstotal ' . $amount->currency . ' ' . $amount->toDecimal()
-            . ' — Differenz ' . $amount->currency . ' ' . $difference->toDecimal();
+            . ', Differenz ' . $amount->currency . ' ' . $difference->toDecimal();
     }
 
     /** Whether a line field or the amount was refused — the sum is judged only on accepted values. @param array<string, string> $errors */
@@ -1697,7 +1697,7 @@ final class CreditorInvoiceService
     {
         return new CreditorRefusedException(
             CreditorRefusedException::CHANGED,
-            'Die Rechnung wurde inzwischen geändert, verbucht oder gelöscht — nichts gespeichert. Das Kreditorenjournal neu laden und die Änderung nochmals anbringen.'
+            'Die Rechnung wurde inzwischen geändert, verbucht oder gelöscht. Nichts gespeichert. Das Kreditorenjournal neu laden und die Änderung nochmals anbringen.'
         );
     }
 

@@ -159,7 +159,7 @@ final class CreditorIntakeService
         $info = finfo_open(FILEINFO_MIME_TYPE);
         $mime = $info !== false ? (string) finfo_buffer($info, $bytes) : '';
         if (!str_contains(substr($bytes, 0, 1024), '%PDF-') || $mime !== 'application/pdf') {
-            throw new CreditorRefusedException(CreditorRefusedException::NOT_PDF, 'Kein PDF — nur PDF-Rechnungen werden eingelesen.');
+            throw new CreditorRefusedException(CreditorRefusedException::NOT_PDF, 'Kein PDF. Nur PDF-Rechnungen werden eingelesen.');
         }
     }
 
@@ -225,7 +225,7 @@ final class CreditorIntakeService
         $invoice = $this->em->getRepository(CreditorInvoice::class)->findByIntake($known);
         $what    = match (true) {
             $invoice !== null      => $invoice->label(),
-            $known->isDiscarded()  => 'als Doppel verworfen — das PDF liegt in den Dokumenten',
+            $known->isDiscarded()  => 'als Doppel verworfen, das PDF liegt in den Dokumenten',
             default                => 'die Rechnung dazu gibt es nicht mehr, das PDF liegt in den Dokumenten',
         };
 

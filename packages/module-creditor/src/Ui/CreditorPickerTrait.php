@@ -67,7 +67,7 @@ trait CreditorPickerTrait
             $contact = $id > 0 ? $this->em()->getRepository(Contact::class)->find($id) : null;
             $profile = $contact !== null ? $this->creditorPickProfiles()->findByContact($contact) : null;
             if ($contact === null || !CreditorPicker::isChoosable($contact, $profile)) {
-                return $this->creditorPickRefuse('Diesen Kreditor gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.', $back);
+                return $this->creditorPickRefuse('Diesen Kreditor gibt es nicht mehr, oder er ist inaktiv. Bitte neu suchen.', $back);
             }
             if ($for === CreditorPicker::FOR_INVOICE && $profile === null) {
                 if ($text('confirm') !== '1') {

@@ -45,7 +45,7 @@ $errCount   = (int) isset($errors['paid_on']) + (int) isset($errors['payment_met
         <?php endif; ?>
 
         <?php if ($count === 0): ?>
-        <div class="be-modal__alert be-modal__alert--error" data-paid-empty>Keine Rechnung angekreuzt — in der Liste «Im Journal» die bezahlten Rechnungen ankreuzen, dann «Bezahlt am …».</div>
+        <div class="be-modal__alert be-modal__alert--error" data-paid-empty>Keine Rechnung angekreuzt. In der Liste «Im Journal» die bezahlten Rechnungen ankreuzen, dann «Bezahlt am …».</div>
         <?php else: ?>
         <?php if (isset($errors['selection'])): ?><div class="be-modal__alert be-modal__alert--error"><?= e($errors['selection']) ?></div><?php endif; ?>
         <div class="be-form__grid">
@@ -57,7 +57,7 @@ $errCount   = (int) isset($errors['paid_on']) + (int) isset($errors['payment_met
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="ci-paid-method">Bezahlt mit</label>
                 <select id="ci-paid-method" name="payment_method_code" aria-invalid="<?= isset($errors['payment_method_code']) ? 'true' : 'false' ?>">
-                    <option value=""<?= $values['payment_method_code'] === '' ? ' selected' : '' ?>>— unverändert —</option>
+                    <option value=""<?= $values['payment_method_code'] === '' ? ' selected' : '' ?>>– unverändert –</option>
                     <?php foreach ($methods as $m): ?>
                     <option value="<?= e($m->getCode()) ?>"<?= $m->getCode() === $values['payment_method_code'] ? ' selected' : '' ?>><?= e($m->getLabel()) ?></option>
                     <?php endforeach; ?>
@@ -75,8 +75,8 @@ $errCount   = (int) isset($errors['paid_on']) + (int) isset($errors['payment_met
             <?php foreach ($invoices as $invoice): ?>
             <div class="be-list__item" data-paid-invoice="<?= (int) $invoice->getId() ?>"><div class="be-list__row">
                 <span class="be-list__cell"><?= e($invoice->label()) ?></span>
-                <span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? '—') ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '—' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted"><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></span>
+                <span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? '–') ?></span>
+                <span class="be-list__cell be-list__cell--num"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '–' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted"><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></span>
                 <span class="be-list__cell be-list__cell--mono"><?= $invoice->getPaidOn() !== null ? e($invoice->getPaidOn()->format('d.m.Y')) : '<span class="be-list__cell--muted">unbezahlt</span>' ?></span>
             </div></div>
             <?php endforeach; ?>

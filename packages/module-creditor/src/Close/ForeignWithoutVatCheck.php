@@ -55,7 +55,7 @@ final class ForeignWithoutVatCheck implements OpenWorkCheckInterface
         }
         $rest = $found['count'] - count($found['rows']);
         if ($rest > 0) {
-            yield Finding::warning('… und ' . $rest . ' weitere Kreditorenrechnungen aus dem Ausland mit einer Zeile «ohne MWST» in dieser Periode — Bezugsteuer prüfen (Kreditorenjournal, verbuchte Rechnungen).', self::AREA);
+            yield Finding::warning('… und ' . $rest . ' weitere Kreditorenrechnungen aus dem Ausland mit einer Zeile «ohne MWST» in dieser Periode. Bezugsteuer prüfen (Kreditorenjournal, verbuchte Rechnungen).', self::AREA);
         }
     }
 
@@ -74,7 +74,7 @@ final class ForeignWithoutVatCheck implements OpenWorkCheckInterface
         ]));
 
         return $name . ', bezahlt am ' . (new \DateTimeImmutable($row['paid_on']))->format('d.m.Y') . ': ' . implode(', ', $reasons)
-            . ', eine Zeile «ohne MWST» — prüfen, ob Bezugsteuer geschuldet ist.';
+            . ', eine Zeile «ohne MWST». Prüfen, ob Bezugsteuer geschuldet ist.';
     }
 
     /**

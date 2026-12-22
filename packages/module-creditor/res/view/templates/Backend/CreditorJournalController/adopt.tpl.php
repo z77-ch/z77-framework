@@ -72,7 +72,7 @@ $place      = trim(($proposal['street'] ?? '') . ' ' . ($proposal['house_no'] ??
         <?php endif; ?>
         <?php if ($same !== []): ?>
         <div class="be-modal__alert<?= !empty($held) ? ' be-modal__alert--error' : '' ?>" data-adopt-existing="<?= (int) $same[0]->getId() ?>">
-            <strong><?= e($sameName) ?> gibt es schon — diesen verwenden?</strong>
+            <strong><?= e($sameName) ?> gibt es schon. Diesen verwenden?</strong>
             <?= !empty($held) ? 'Es wurde kein neuer Kontakt angelegt.' : '' ?>
             Er ist unten unter «Bestehenden Kontakt verwenden» gewählt. Nur wenn es wirklich ein anderer ist: unten «Trotzdem einen neuen Kontakt anlegen» ankreuzen.
         </div>
@@ -101,8 +101,8 @@ $place      = trim(($proposal['street'] ?? '') . ' ' . ($proposal['house_no'] ??
             <div class="be-modal__alert be-modal__alert--error">Bitte überprüfe die markierten Eingaben (oben steht, was fehlt).</div>
             <?php elseif (!empty($gaps)): ?>
             <div class="be-modal__alert" data-adopt-gaps="<?= e(implode(',', array_keys($gaps))) ?>">
-                <strong>Der Vorschlag ist unvollständig — es fehlt: <?= e(implode(', ', $gaps)) ?>.</strong>
-                Ergänze die markierten Felder (z.B. aus dem Briefkopf des PDF) und klick «Kontakt anlegen und als Kreditor übernehmen» — danach nennt die Rechnung den Kreditor.
+                <strong>Der Vorschlag ist unvollständig, es fehlt: <?= e(implode(', ', $gaps)) ?>.</strong>
+                Ergänze die markierten Felder (z.B. aus dem Briefkopf des PDF) und klick «Kontakt anlegen und als Kreditor übernehmen». Danach nennt die Rechnung den Kreditor.
             </div>
             <?php endif; ?>
             <?= raw($this->partial('Backend/ContactController/_contactFields', [
@@ -126,7 +126,7 @@ $place      = trim(($proposal['street'] ?? '') . ' ' . ($proposal['house_no'] ??
                 <label class="be-switch">
                     <input type="checkbox" class="be-switch__input" id="ca-confirm-new" name="confirm_new" value="1" data-help-key="adopt">
                     <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
-                    <span class="be-switch__label">Trotzdem einen neuen Kontakt anlegen — «<?= e($sameName) ?>» gibt es schon</span>
+                    <span class="be-switch__label">Trotzdem einen neuen Kontakt anlegen, obwohl es «<?= e($sameName) ?>» schon gibt</span>
                 </label>
             </div>
             <?php endif; ?>

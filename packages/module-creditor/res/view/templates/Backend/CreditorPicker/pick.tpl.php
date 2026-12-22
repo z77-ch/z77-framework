@@ -29,7 +29,7 @@ use Z77\Shared\Payment\Iban;
     'note'       => 'Kreditoren und Kontakte, die noch keine sind',
     'unit'       => 'Kreditoren',
     'empty'      => ($picker->isSearched() ? 'Kein Kreditor gefunden' : 'Noch kein Kontakt erfasst')
-        . (($keep['for'] ?? '') === 'adopt' ? ' — im Fenster «Kreditor übernehmen» einen neuen Kontakt anlegen.' : ' — einen neuen Kontakt erfasst du unter «Kontakte».'),
+        . (($keep['for'] ?? '') === 'adopt' ? '. Im Fenster «Kreditor übernehmen» einen neuen Kontakt anlegen.' : '. Einen neuen Kontakt erfasst du unter «Kontakte».'),
     'back'       => $back,
     'field'      => 'contact',
     'row'        => static function (array $row) use ($cities, $ibans): array {

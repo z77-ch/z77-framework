@@ -222,7 +222,7 @@ final class CreditorJournalPostingService
     {
         $creditor = $invoice->getCreditor()?->getContact()?->displayName();
 
-        return $invoice->label() . ($creditor !== null && $creditor !== '' ? ' · ' . $creditor : '') . ': ' . $entries->settledPeriod?->label() . ' ist abgerechnet — Aufwand am '
+        return $invoice->label() . ($creditor !== null && $creditor !== '' ? ' · ' . $creditor : '') . ': ' . $entries->settledPeriod?->label() . ' ist abgerechnet. Aufwand am '
             . $entries->expense->date->format('d.m.Y') . ' ohne MWST, Vorsteuer ' . AmountFormat::of($entries->caughtUp) . ' am ' . $entries->tax?->date->format('d.m.Y') . ' nachgeholt.';
     }
 
@@ -250,7 +250,7 @@ final class CreditorJournalPostingService
         $creditor = $invoice->getCreditor()?->getContact()?->displayName();
 
         return $invoice->label() . ($creditor !== null && $creditor !== '' ? ' · ' . $creditor : '')
-            . ': Rechnungsdatum nach «Abrechnung bis» — z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
+            . ': Rechnungsdatum nach «Abrechnung bis». z77 bucht keine Bezugsteuer; allenfalls ausserhalb von z77 melden.';
     }
 
     /** The reverse-charge tax of a tax entry — the tax of its coded line(s). */
@@ -314,7 +314,7 @@ final class CreditorJournalPostingService
         $versions    = self::pairs($seen);
         $taxVersions = self::pairs($taxSeen);
         if ($versions === [] && $taxVersions === []) {
-            throw new CreditorRefusedException(CreditorRefusedException::EMPTY_RUN, 'Bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' ist keine bezahlte Rechnung im Kreditorenjournal — nichts verbucht.');
+            throw new CreditorRefusedException(CreditorRefusedException::EMPTY_RUN, 'Bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' ist keine bezahlte Rechnung im Kreditorenjournal, nichts verbucht.');
         }
         $actor = $this->actor ??= Actor::current();
         $now   = new \DateTimeImmutable();
@@ -331,12 +331,12 @@ final class CreditorJournalPostingService
             foreach ($all as $id) {
                 $row = $locked[$id] ?? null;
                 if ($row === null || !in_array($row['state'], [CreditorInvoice::STATE_OPEN, CreditorInvoice::STATE_BLOCKED], true) || $row['version'] !== ($versions[$id] ?? $taxVersions[$id])) {
-                    throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Rechnung ' . $id . ' wurde seit der Bestätigung geändert, verbucht oder gelöscht — nichts wurde verbucht. Das Kreditorenjournal neu laden und nochmals bestätigen.');
+                    throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Rechnung ' . $id . ' wurde seit der Bestätigung geändert, verbucht oder gelöscht. Nichts wurde verbucht. Das Kreditorenjournal neu laden und nochmals bestätigen.');
                 }
             }
             $codes = new ReverseChargeCodes($this->em);
             if ($this->invoices()->paidIdsUntil($cutOff) !== $ids || $this->invoices()->reverseChargeDueIdsUntil($cutOff, $codes->codes(), $this->vatUntil()) !== $taxIds) {
-                throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Seit der Bestätigung hat sich das Kreditorenjournal bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' geändert (eine Rechnung bezahlt oder umdatiert) — nichts wurde verbucht. Neu laden und nochmals bestätigen.');
+                throw new CreditorRefusedException(CreditorRefusedException::CHANGED, 'Seit der Bestätigung hat sich das Kreditorenjournal bis zum Stichtag ' . $cutOff->format('d.m.Y') . ' geändert (eine Rechnung bezahlt oder umdatiert). Nichts wurde verbucht. Neu laden und nochmals bestätigen.');
             }
             $invoices = array_map(fn(int $id): CreditorInvoice => $this->invoices()->refreshed($id) ?? throw new \LogicException("Creditor invoice {$id} vanished under its lock"), $ids);
             usort($invoices, static fn(CreditorInvoice $a, CreditorInvoice $b) => [$a->getPaidOn(), $a->getId()] <=> [$b->getPaidOn(), $b->getId()]);
@@ -347,13 +347,13 @@ final class CreditorJournalPostingService
             foreach ($invoices as $invoice) {
                 $missing = $invoice->missing($lines[(int) $invoice->getId()] ?? [], $codes->codes());
                 if ($invoice->isBlocked()) {
-                    $stops[] = DirectPosting::name($invoice) . ' (gesperrt — ' . $invoice->getDuplicateReason() . ')';
+                    $stops[] = DirectPosting::name($invoice) . ' (gesperrt: ' . $invoice->getDuplicateReason() . ')';
                 } elseif ($missing !== []) {
                     $stops[] = DirectPosting::name($invoice) . ' (es fehlt: ' . implode(', ', $missing) . ')';
                 }
             }
             if ($stops !== []) {
-                throw new CreditorRefusedException(CreditorRefusedException::INCOMPLETE, 'Verbuchen gesperrt — ' . implode('; ', $stops) . '. Vervollständigen, entscheiden oder das Zahlungsdatum ändern — nichts wurde verbucht.');
+                throw new CreditorRefusedException(CreditorRefusedException::INCOMPLETE, 'Verbuchen gesperrt: ' . implode('; ', $stops) . '. Vervollständigen, entscheiden oder das Zahlungsdatum ändern. Nichts wurde verbucht.');
             }
 
             // 3. The protocol (only when an invoice is paid in the run), then the postings.
@@ -416,7 +416,7 @@ final class CreditorJournalPostingService
         try {
             $ref = $ledger->post($request);
         } catch (PostingRefusedException $e) {
-            throw new CreditorRefusedException(CreditorRefusedException::LEDGER, DirectPosting::name($invoice) . ': ' . $this->ledgerMessage($e, $request->date) . ' — nichts wurde verbucht.', $e);
+            throw new CreditorRefusedException(CreditorRefusedException::LEDGER, DirectPosting::name($invoice) . ': ' . $this->ledgerMessage($e, $request->date) . '. Nichts wurde verbucht.', $e);
         }
 
         return $ref->fiscalYear . '/' . $ref->number;
@@ -450,7 +450,7 @@ final class CreditorJournalPostingService
     private function request(CreditorInvoice $invoice, array $lines, ReverseChargeCodes $codes): PaymentEntries
     {
         if ($invoice->isBlocked()) {
-            throw new CreditorRefusedException(CreditorRefusedException::INCOMPLETE, DirectPosting::name($invoice) . ': gesperrt — ' . $invoice->getDuplicateReason() . '.');
+            throw new CreditorRefusedException(CreditorRefusedException::INCOMPLETE, DirectPosting::name($invoice) . ': gesperrt: ' . $invoice->getDuplicateReason() . '.');
         }
         $missing = $invoice->missing($lines, $codes->codes());
         if ($missing !== []) {
@@ -480,8 +480,8 @@ final class CreditorJournalPostingService
         $refusal = $ledger->periodRefusal($date, $withTaxLine);
         $reason  = match ($refusal) {
             null                                      => null,
-            PostingRefusedException::NO_FISCAL_YEAR   => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . ' — zuerst das Geschäftsjahr eröffnen',
-            PostingRefusedException::PERIOD_CLOSED    => 'die Periode des Zahlungsdatums ist abgeschlossen — das Zahlungsdatum prüfen',
+            PostingRefusedException::NO_FISCAL_YEAR   => 'kein Geschäftsjahr für den ' . $date->format('d.m.Y') . '. Zuerst das Geschäftsjahr eröffnen',
+            PostingRefusedException::PERIOD_CLOSED    => 'die Periode des Zahlungsdatums ist abgeschlossen. Das Zahlungsdatum prüfen',
             PostingRefusedException::BEFORE_VAT_START => lcfirst($ledger->periodRefusalText($refusal, $date)) . self::BEFORE_START_WAY_OUT,
             default                                   => lcfirst($ledger->periodRefusalText($refusal, $date)),
         };
@@ -494,8 +494,8 @@ final class CreditorJournalPostingService
     private function ledgerMessage(PostingRefusedException $e, \DateTimeImmutable $date): string
     {
         return match ($e->reason) {
-            PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD => 'kein Geschäftsjahr für das Zahlungsdatum — zuerst das Geschäftsjahr eröffnen',
-            PostingRefusedException::PERIOD_CLOSED      => 'die Periode des Zahlungsdatums ist abgeschlossen — das Zahlungsdatum prüfen',
+            PostingRefusedException::NO_FISCAL_YEAR, PostingRefusedException::NO_PERIOD => 'kein Geschäftsjahr für das Zahlungsdatum. Zuerst das Geschäftsjahr eröffnen',
+            PostingRefusedException::PERIOD_CLOSED      => 'die Periode des Zahlungsdatums ist abgeschlossen. Das Zahlungsdatum prüfen',
             // The settled VAT period / a date before «Abrechnung ab»: financial's one sentence (the period comes with the refusal, the day from the mandator).
             PostingRefusedException::VAT_PERIOD_SETTLED => lcfirst((new LedgerService($this->em))->periodRefusalText($e->reason, $date, $e->vatPeriod)),
             PostingRefusedException::BEFORE_VAT_START   => lcfirst((new LedgerService($this->em))->periodRefusalText($e->reason, $date, $e->vatPeriod)) . self::BEFORE_START_WAY_OUT,

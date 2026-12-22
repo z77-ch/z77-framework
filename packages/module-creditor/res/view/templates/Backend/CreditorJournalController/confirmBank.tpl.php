@@ -60,13 +60,13 @@ $badges     = [
         $match    = $row['match'];
         $iid      = (int) $invoice->getId();
         $proposed = $match->proposed();
-        $creditor = $invoice->getCreditor()?->getContact()?->displayName() ?? '—';
+        $creditor = $invoice->getCreditor()?->getContact()?->displayName() ?? '–';
         [$badgeClass, $badgeText] = $badges[$match->kind] ?? ['badge--muted', ''];
         ?>
         <fieldset class="be-form__fieldset" data-bank-invoice="<?= $iid ?>" data-bank-kind="<?= e($match->kind) ?>">
             <legend class="be-form__section">
                 <?= e($invoice->label()) ?> · <?= e($creditor) ?> ·
-                <?= $invoice->isForeign() ? e((string) $invoice->originalLabel()) : ($invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '—') ?>
+                <?= $invoice->isForeign() ? e((string) $invoice->originalLabel()) : ($invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '–') ?>
                 <?php if ($invoice->getPaidOn() !== null): ?> · bezahlt <?= e($invoice->getPaidOn()->format('d.m.Y')) ?><?php elseif ($invoice->getDueDate() !== null): ?> · fällig <?= e($invoice->getDueDate()->format('d.m.Y')) ?><?php endif; ?>
                 <?php if ($invoice->isPosted()): ?> · verbucht<?php endif; ?>
                 <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>

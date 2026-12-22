@@ -46,7 +46,7 @@ foreach ($preview['vat'] as $row) {
     $vat[] = ['code' => $row['code'], 'label' => $taxLabels[$row['code']] ?? '', 'rate' => TaxRate::formatPercent($row['rate']) . ' %', 'base' => $fmt($row['base']), 'tax' => $fmt($row['tax'])];
 }
 if (!$preview['withoutVat']->isZero()) {
-    $vat[] = ['code' => 'ohne', 'label' => 'ohne MWST', 'rate' => '—', 'base' => $fmt($preview['withoutVat']), 'tax' => '—'];
+    $vat[] = ['code' => 'ohne', 'label' => 'ohne MWST', 'rate' => '–', 'base' => $fmt($preview['withoutVat']), 'tax' => '–'];
 }
 // The grey lines (boards S5-2 / S5-3, owner O-5): input tax caught up, import VAT across two VAT periods.
 $notes = array_map(static fn(array $h): string => $h['text'], $preview['hints'] ?? []);
@@ -73,18 +73,18 @@ if ($preview['unpaid'] > 0) {
         'label'   => 'Stichtag (bezahlt bis)',
         'value'   => $cutOff->format('Y-m-d'),
         'note'    => $note,
-        'hint'    => 'Verbucht werden alle Rechnungen, die bis und mit Stichtag bezahlt sind — jede mit ihrem Zahlungsdatum.',
+        'hint'    => 'Verbucht werden alle Rechnungen, die bis und mit Stichtag bezahlt sind, jede mit ihrem Zahlungsdatum.',
     ],
     'errors'      => array_map(static fn(array $b) => ['label' => $labels[$b['id']] ?? 'Rechnung ' . $b['id'], 'reason' => $b['reason'], 'url' => $actionBase . '/edit?id=' . (int) $b['id']], $blocked),
     'errorsTitle' => ($unpaidBlocked ?? 0) > 0
-        ? (count($blocked) === 1 ? '1 Rechnung' : count($blocked) . ' Rechnungen') . ' bis ' . $day . ' so nicht verbuchbar — zuerst ergänzen, entscheiden oder das Datum ändern:'
-        : (count($blocked) === 1 ? '1 bezahlte Rechnung' : count($blocked) . ' bezahlte Rechnungen') . ' bis ' . $day . ' so nicht verbuchbar — zuerst ergänzen, entscheiden oder das Zahlungsdatum ändern:',
-    'empty'       => $count === 0 && $taxSeen === [] ? 'Bis zum Stichtag ' . $day . ' ist keine bezahlte Rechnung im Kreditorenjournal — nichts zu verbuchen. Zuerst «Bezahlt am …».' : '',
+        ? (count($blocked) === 1 ? '1 Rechnung' : count($blocked) . ' Rechnungen') . ' bis ' . $day . ' so nicht verbuchbar. Zuerst ergänzen, entscheiden oder das Datum ändern:'
+        : (count($blocked) === 1 ? '1 bezahlte Rechnung' : count($blocked) . ' bezahlte Rechnungen') . ' bis ' . $day . ' so nicht verbuchbar. Zuerst ergänzen, entscheiden oder das Zahlungsdatum ändern:',
+    'empty'       => $count === 0 && $taxSeen === [] ? 'Bis zum Stichtag ' . $day . ' ist keine bezahlte Rechnung im Kreditorenjournal, nichts zu verbuchen. Zuerst «Bezahlt am …».' : '',
     'facts'       => array_merge([['Rechnungen bezahlt bis ' . $day, (string) $count], ['Total', $fmt($preview['gross'])]],
         $taxSeen !== [] ? [['Bezugsteuer unbezahlter Rechnungen', (string) count($taxSeen)]] : []),
     'vat'         => $vat,
     'notes'       => $notes,
-    'hint'        => 'Verbucht wird der ganze Lauf in einem Schritt — alles oder nichts; eine Buchung pro Rechnung, datiert mit «bezahlt am»'
+    'hint'        => 'Verbucht wird der ganze Lauf in einem Schritt, alles oder nichts; eine Buchung pro Rechnung, datiert mit «bezahlt am»'
         . (($preview['catchUps'] ?? 0) > 0 ? '; nachgeholte Vorsteuer als zweite Buchung am ersten Tag der laufenden Periode' : '')
         . (($preview['reverseCharges'] ?? 0) > 0 ? '; Bezugsteuer als eigene Buchung am Rechnungsdatum, auch vor der Zahlung' : '')
         . '. Danach sind die Rechnungen unveränderlich. Kam inzwischen eine dazu oder wurde eine geändert, wird nichts verbucht.',

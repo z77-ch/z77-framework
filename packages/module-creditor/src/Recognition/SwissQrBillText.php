@@ -260,7 +260,7 @@ final class SwissQrBillText
         $decimal  = self::preferred(array_values(array_filter($amounts, static fn(array $a): bool => $a['value'] !== null)), 'Beträge', $warnings);
         $amount   = null;
         if ($decimal !== null && $currency === null) {
-            $warnings[] = 'Betrag ohne Währung — nicht übernommen';
+            $warnings[] = 'Betrag ohne Währung, nicht übernommen';
         } elseif ($decimal !== null) {
             $amount = Money::fromDecimal($decimal, $currency);
         }

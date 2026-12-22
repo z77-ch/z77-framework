@@ -29,7 +29,7 @@ $winAttr = !empty($window) ? ' data-window="creditor-open" data-window-title="Kr
         ], 'Z77\\Shared') ?>
 
         <div class="be-list__section-header">
-            <h2 class="be-list__section-title">«<?= e($contact->displayName()) ?>» ist noch kein Kreditor — als Kreditor anlegen?</h2>
+            <h2 class="be-list__section-title">«<?= e($contact->displayName()) ?>» ist noch kein Kreditor. Als Kreditor anlegen?</h2>
         </div>
         <p class="be-form__hint">Der Kontakt bekommt die Rolle «Kreditor» sofort, auch wenn du die Rechnung danach nicht speicherst.</p>
     </form>

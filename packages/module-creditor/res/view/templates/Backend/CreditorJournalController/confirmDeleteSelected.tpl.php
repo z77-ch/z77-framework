@@ -40,7 +40,7 @@ $winAttr    = $window ? ' data-window="creditor-invoice-delete-selected" data-wi
         <?php endif; ?>
 
         <?php if ($count === 0 || isset($errors['selection'])): ?>
-        <div class="be-modal__alert be-modal__alert--error" data-delete-empty><?= e($errors['selection'] ?? 'Keine Rechnung angekreuzt — in der Liste die Rechnungen ankreuzen, die weg sollen, dann «Löschen …».') ?></div>
+        <div class="be-modal__alert be-modal__alert--error" data-delete-empty><?= e($errors['selection'] ?? 'Keine Rechnung angekreuzt. In der Liste die Rechnungen ankreuzen, die weg sollen, dann «Löschen …».') ?></div>
         <?php else: ?>
         <p class="be-form__hint">Die Rechnungen werden ganz gelöscht, die PDFs kommen in den Papierkorb der Dokumente. Dieselben Dateien kannst du danach wieder hochladen.</p>
         <div class="be-list__table" style="--be-list-cols: minmax(8rem, 1fr) minmax(9rem, 1.4fr) 7rem">
@@ -52,8 +52,8 @@ $winAttr    = $window ? ' data-window="creditor-invoice-delete-selected" data-wi
             <?php foreach ($invoices as $invoice): ?>
             <div class="be-list__item" data-delete-invoice="<?= (int) $invoice->getId() ?>"><div class="be-list__row">
                 <span class="be-list__cell"><?= e($invoice->label()) ?><?php if ($invoice->isBlocked()): ?> <span class="badge badge--danger">Doppel?</span><?php endif; ?></span>
-                <span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? ($invoice->proposal()['name'] ?? '—')) ?></span>
-                <span class="be-list__cell be-list__cell--num"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '—' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted"><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></span>
+                <span class="be-list__cell"><?= e($invoice->getCreditor()?->getContact()?->displayName() ?? ($invoice->proposal()['name'] ?? '–')) ?></span>
+                <span class="be-list__cell be-list__cell--num"><?= $invoice->getAmount() !== null ? e($fmt($invoice->getAmount())) : '–' ?><?php if ($invoice->isForeign()): ?><br><small class="be-list__cell--muted"><?= e((string) $invoice->originalLabel()) ?></small><?php endif; ?></span>
             </div></div>
             <?php endforeach; ?>
         </div>

@@ -52,7 +52,7 @@ final class ImportVatPeriodCheck implements OpenWorkCheckInterface
         }
         $rest = count($found) - self::LIST_LIMIT;
         if ($rest > 0) {
-            yield Finding::warning('… und ' . $rest . ' weitere Kreditorenrechnungen mit Einfuhrsteuer, deren Rechnungsdatum in einer anderen MWST-Periode liegt — prüfen (Kreditorenjournal, verbuchte Rechnungen).', self::AREA);
+            yield Finding::warning('… und ' . $rest . ' weitere Kreditorenrechnungen mit Einfuhrsteuer, deren Rechnungsdatum in einer anderen MWST-Periode liegt. Prüfen (Kreditorenjournal, verbuchte Rechnungen).', self::AREA);
         }
     }
 }

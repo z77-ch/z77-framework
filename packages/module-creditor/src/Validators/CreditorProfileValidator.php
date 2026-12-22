@@ -77,12 +77,12 @@ class CreditorProfileValidator extends EntityValidator
     public function validateContact(?Contact $contact): void
     {
         if ($contact === null || $contact->getId() === null) {
-            $this->addFieldError('contact_id', 'Ohne Kontakt gibt es keinen Kreditor — bitte einen gespeicherten Kontakt wählen.');
+            $this->addFieldError('contact_id', 'Ohne Kontakt gibt es keinen Kreditor. Bitte einen gespeicherten Kontakt wählen.');
 
             return;
         }
         if ($this->entity->getId() === null && !$contact->isActive()) {
-            $this->addFieldError('contact_id', 'Kontakt «' . $contact->displayName() . '» ist inaktiv — für einen inaktiven Kontakt wird kein Kreditor angelegt.');
+            $this->addFieldError('contact_id', 'Kontakt «' . $contact->displayName() . '» ist inaktiv. Für einen inaktiven Kontakt wird kein Kreditor angelegt.');
 
             return;
         }
@@ -98,7 +98,7 @@ class CreditorProfileValidator extends EntityValidator
             return;
         }
         if (mb_strlen($text) < CreditorProfile::BANK_TEXT_MIN) {
-            $this->addFieldError('bank_text', 'Banktext: mindestens ' . CreditorProfile::BANK_TEXT_MIN . ' Zeichen — sonst passt er auf fast jede Bewegung.');
+            $this->addFieldError('bank_text', 'Banktext: mindestens ' . CreditorProfile::BANK_TEXT_MIN . ' Zeichen, sonst passt er auf fast jede Bewegung.');
         } elseif (mb_strlen($text) > CreditorProfile::BANK_TEXT_LENGTH) {
             $this->addFieldError('bank_text', 'Banktext: höchstens ' . CreditorProfile::BANK_TEXT_LENGTH . ' Zeichen.');
         }
@@ -123,7 +123,7 @@ class CreditorProfileValidator extends EntityValidator
             return;
         }
         if (!Uid::hasValidCheckDigit($uid)) {
-            $this->addFieldError('uid', 'Die UID ' . $uid . ' hat eine falsche Prüfziffer — bitte vom Beleg abschreiben.');
+            $this->addFieldError('uid', 'Die UID ' . $uid . ' hat eine falsche Prüfziffer. Bitte vom Beleg abschreiben.');
 
             return;
         }
@@ -161,7 +161,7 @@ class CreditorProfileValidator extends EntityValidator
             return;
         }
         if ($this->entity->isDefaultWithoutVat()) {
-            $this->addFieldError('default_tax', 'Entweder ein MWST-Code oder «ohne MWST» — nicht beides.');
+            $this->addFieldError('default_tax', 'Entweder ein MWST-Code oder «ohne MWST», nicht beides.');
 
             return;
         }
@@ -169,7 +169,7 @@ class CreditorProfileValidator extends EntityValidator
             return;
         }
         if (!$this->liableToVat) {
-            $this->addFieldError('default_tax', 'Der Mandant ist nicht MWST-pflichtig — Rechnungen von Kreditoren werden ohne MWST gebucht.');
+            $this->addFieldError('default_tax', 'Der Mandant ist nicht MWST-pflichtig. Rechnungen von Kreditoren werden ohne MWST gebucht.');
 
             return;
         }
@@ -241,7 +241,7 @@ class CreditorProfileValidator extends EntityValidator
                 continue;
             }
             if (!Iban::hasValidCheckDigits($iban)) {
-                $this->addFieldError('iban_' . $n, 'Die IBAN ' . Iban::format($iban) . ' hat eine falsche Prüfziffer — bitte vom Beleg abschreiben.');
+                $this->addFieldError('iban_' . $n, 'Die IBAN ' . Iban::format($iban) . ' hat eine falsche Prüfziffer. Bitte vom Beleg abschreiben.');
                 continue;
             }
             if (isset($seen[$iban])) {

@@ -352,7 +352,7 @@ final class CreditorProfileService
         return new CreditorRefusedException(
             CreditorRefusedException::IN_USE,
             '«' . $name . '» hat ' . ($invoices === 1 ? 'eine Rechnung' : $invoices . ' Rechnungen')
-            . ' im Kreditorenjournal — der Kreditor kann nicht mehr entfernt, nur deaktiviert werden (Stammdaten › Finanzen › Kreditoren, Schalter der Zeile).'
+            . ' im Kreditorenjournal. Der Kreditor kann nicht mehr entfernt, nur deaktiviert werden (Stammdaten › Finanzen › Kreditoren, Schalter der Zeile).'
         );
     }
 
@@ -433,7 +433,7 @@ final class CreditorProfileService
     {
         return new CreditorRefusedException(
             CreditorRefusedException::CHANGED,
-            'Der Kreditor wurde inzwischen geändert oder entfernt — nichts gespeichert. Die Liste neu laden und die Änderung nochmals anbringen.'
+            'Der Kreditor wurde inzwischen geändert oder entfernt. Nichts gespeichert. Die Liste neu laden und die Änderung nochmals anbringen.'
         );
     }
 
@@ -464,8 +464,8 @@ final class CreditorProfileService
             $write();
         } catch (UniqueConstraintViolationException $e) {
             $field = match (true) {
-                str_contains($e->getMessage(), CreditorProfile::UNIQUE_CONTACT) => ['contact_id', 'Für diesen Kontakt wurde soeben ein Kreditor angelegt — Liste neu laden.'],
-                str_contains($e->getMessage(), CreditorProfile::UNIQUE_UID)     => ['uid', 'Diese UID hat soeben ein anderer Kreditor erhalten — Liste neu laden.'],
+                str_contains($e->getMessage(), CreditorProfile::UNIQUE_CONTACT) => ['contact_id', 'Für diesen Kontakt wurde soeben ein Kreditor angelegt. Liste neu laden.'],
+                str_contains($e->getMessage(), CreditorProfile::UNIQUE_UID)     => ['uid', 'Diese UID hat soeben ein anderer Kreditor erhalten. Liste neu laden.'],
                 default                                                         => null,
             };
             if ($field === null) {

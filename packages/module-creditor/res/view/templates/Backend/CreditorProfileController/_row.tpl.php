@@ -31,14 +31,14 @@ $id         = (int) $profile->getId();
 $url        = $actionBase . '/edit?id=' . $id;
 $active     = $profile->isActive();
 $name       = (string) $profile->getContact()?->displayName();
-$title      = $name . ' öffnen' . ($profile->getDefaultsSetAt() === null ? ' — noch keine Standardwerte' : '');
+$title      = $name . ' öffnen' . ($profile->getDefaultsSetAt() === null ? '. Noch keine Standardwerte' : '');
 $first      = $ibans[0] ?? null;
 $method     = $profile->getDefaultPaymentMethodCode();
 ?>
                 <div class="be-list__item" data-entity="creditorProfile:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <span class="be-list__cell be-list__cell--switch">
-                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — wird für neue Rechnungen angeboten' : 'Inaktiv — bestehende Rechnungen behalten ihn' ?>">
+                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv: wird für neue Rechnungen angeboten' : 'Inaktiv: bestehende Rechnungen behalten ihn' ?>">
                                 <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $name) ?>"
                                        data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
@@ -47,7 +47,7 @@ $method     = $profile->getDefaultPaymentMethodCode();
                         <a class="be-list__cell be-list__state be-list__state--<?= $active ? 'editable' : 'closed' ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($definition->region()) ?>" aria-label="<?= e($title) ?>" title="<?= e($title) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-edit"/></svg></a>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><strong><?= e($name) ?></strong></label>
                         <?php if ($definition->shows('f_uid')): ?>
-                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_uid')) ?>" data-priority="2"><?= $profile->getUid() !== null ? e($profile->getUid()) : '<span class="be-list__cell--muted">—</span>' ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_uid')) ?>" data-priority="2"><?= $profile->getUid() !== null ? e($profile->getUid()) : '<span class="be-list__cell--muted">–</span>' ?></label>
                         <?php endif; ?>
                         <?php if ($definition->shows('f_iban')): ?>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_iban')) ?>">
@@ -55,13 +55,13 @@ $method     = $profile->getDefaultPaymentMethodCode();
                         </label>
                         <?php endif; ?>
                         <?php if ($definition->shows('account')): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($profile->getDefaultAccount() ?? '—') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= e($profile->getDefaultAccount() ?? '–') ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('vat')): ?>
-                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $profile->isDefaultWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($profile->getDefaultTaxCode() ?? '—') . ($profile->isDefaultTaxOnly() && $profile->getDefaultTaxCode() !== null ? ' <small class="be-list__cell--muted">nur Steuer</small>' : '') ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="3"><?= $profile->isDefaultWithoutVat() ? '<span class="be-list__cell--muted">ohne</span>' : e($profile->getDefaultTaxCode() ?? '–') . ($profile->isDefaultTaxOnly() && $profile->getDefaultTaxCode() !== null ? ' <small class="be-list__cell--muted">nur Steuer</small>' : '') ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('paid_with')): ?>
-                        <span class="be-list__cell" data-priority="3"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">—</span>' ?></span>
+                        <span class="be-list__cell" data-priority="3"><?= $method !== null ? e($methods[$method] ?? $method) : '<span class="be-list__cell--muted">–</span>' ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('invoices')): ?>
                         <span class="be-list__cell be-list__cell--num" data-priority="3"><?= (int) ($invoices ?? 0) ?></span>

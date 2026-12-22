@@ -39,7 +39,7 @@ $winAttr    = $window ? ' data-window="creditor-intake-remove" data-window-entit
         <?php endif; ?>
 
         <?php if ($count === 0): ?>
-        <div class="be-modal__alert be-modal__alert--error" data-intake-remove-empty><?= $ids === [] ? 'Keine Datei angekreuzt — in der Liste die Dateien ankreuzen, die weg sollen, dann «Entfernen …».' : 'Die angekreuzten Dateien sind schon weg — die Liste neu laden.' ?></div>
+        <div class="be-modal__alert be-modal__alert--error" data-intake-remove-empty><?= $ids === [] ? 'Keine Datei angekreuzt. In der Liste die Dateien ankreuzen, die weg sollen, dann «Entfernen …».' : 'Die angekreuzten Dateien sind schon weg. Die Liste neu laden.' ?></div>
         <?php else: ?>
         <p class="be-form__hint">Die Dateien werden gelöscht und verschwinden aus der Liste. Das lässt sich nicht rückgängig machen.</p>
         <div class="be-list__table" style="--be-list-cols: minmax(10rem, 1.4fr) minmax(10rem, 1fr)">

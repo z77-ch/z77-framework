@@ -41,7 +41,7 @@ final class AiInvoiceReader
     public const PRIVACY_NOTE = 'Ist die KI-Erkennung der Kreditorenrechnungen eingeschaltet, wird das PDF einer '
         . 'Lieferantenrechnung, die das System nicht selbst lesen kann (Scan ohne Text, ausländische Rechnung ohne '
         . 'QR-Zahlteil, unbekanntes Konto), zur Auswertung an Anthropic PBC in den USA übermittelt. Übermittelt wird '
-        . 'nur dieses PDF — keine Kontakte, keine Buchungen und keine anderen Rechnungen.';
+        . 'nur dieses PDF, keine Kontakte, keine Buchungen und keine anderen Rechnungen.';
 
     public const LOG_PREFIX = 'creditor-ai';
 
@@ -87,26 +87,26 @@ final class AiInvoiceReader
     {
         $size = strlen($pdfBytes);
         if (!class_exists(AnthropicClient::class)) {
-            return AiOutcome::skipped('KI-Erkennung nicht installiert — von Hand erfassen');
+            return AiOutcome::skipped('KI-Erkennung nicht installiert, von Hand erfassen');
         }
         if (!$this->settings->switchedOn()) {
-            return AiOutcome::skipped('KI-Erkennung ausgeschaltet — von Hand erfassen');
+            return AiOutcome::skipped('KI-Erkennung ausgeschaltet, von Hand erfassen');
         }
         if (!$this->settings->hasKey()) {
             $this->log($reference, AiOutcome::SKIPPED, 'no_key', $size);
 
-            return AiOutcome::skipped('KI-Erkennung ohne API-Schlüssel — von Hand erfassen');
+            return AiOutcome::skipped('KI-Erkennung ohne API-Schlüssel, von Hand erfassen');
         }
         if (!self::isPdf($pdfBytes)) {
             $this->log($reference, AiOutcome::SKIPPED, 'not_pdf', $size);
 
-            return AiOutcome::skipped('Datei ist kein PDF — von Hand erfassen');
+            return AiOutcome::skipped('Datei ist kein PDF, von Hand erfassen');
         }
         if ($size > $this->settings->maxPdfBytes()) {
             $this->log($reference, AiOutcome::SKIPPED, 'too_large', $size);
 
             return AiOutcome::skipped(sprintf(
-                'PDF zu gross für die KI-Erkennung (%s MB, höchstens %s MB) — von Hand erfassen',
+                'PDF zu gross für die KI-Erkennung (%s MB, höchstens %s MB), von Hand erfassen',
                 self::megabytes($size),
                 self::megabytes($this->settings->maxPdfBytes()),
             ));
@@ -115,7 +115,7 @@ final class AiInvoiceReader
             $this->log($reference, AiOutcome::SKIPPED, 'daily_cap', $size);
 
             return AiOutcome::skipped(sprintf(
-                'Tageslimit der KI-Erkennung erreicht (%d Rechnungen) — von Hand erfassen',
+                'Tageslimit der KI-Erkennung erreicht (%d Rechnungen), von Hand erfassen',
                 $this->settings->maxPerDay(),
             ));
         }
