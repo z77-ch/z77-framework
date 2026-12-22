@@ -16,6 +16,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **kernel, module-debtor — a confirm without a help of its own shows the help of the screen it comes from (HELP-INHERIT-001).**
+  `HelpService::inherit($path, $nameSpace, $context, $title)` attaches the origin screen's help as that screen attaches it: a help the
+  answer attached itself wins, the trigger stands in the window's title bar or the top bar, never in a list toolbar, and the block is
+  marked `data-help-inherited`. Opt-in per confirm. In the debtor: «Alle per E-Mail senden …» / «Erneut senden …» show the help of the
+  booking result («Hilfe: Fakturiert»), «Per E-Mail …» of a document the help of its window, both dunning mail confirmations the
+  dunning list's help. Their warnings stay on the page. No migration.
+- **module-debtor — the bank message warns how many hidden payments «Verbuchen» books too.** While a search, the status filter or
+  another page hides matched payments of the camt.054 message, one line beside the button names them: «Verbucht auch 3 ausgeblendete
+  Zahlungen.» («1 ausgeblendete Zahlung»). With every matched payment in sight there is no line. No migration.
 - **module-newsletter — a project can delete its newsletter draft.** `Newsletters::create()->deleteDraft(int $newsletterId): void` deletes
   a draft with its manual exclusions and its test rows. Called inside the project's own unit of work it joins it: the project's record and
   the draft go together or not at all. A scheduled, sending, sent or closed newsletter and a template are refused (`\LogicException`); an id
@@ -152,6 +161,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **All packages — no dash «—» in a text a user reads (TEXT-DASH-001, owner 2026-12-22).** Screen texts, hints, flashes, refusals,
+  buttons, confirmations, help texts, mails, PDFs and public pages say it with a period, a comma or a colon instead («Nicht gespeichert:
+  Der Betrag fehlt.»). An empty value is the short dash «–». Mail subjects with the sender use one separator « · » («Rechnung {nummer}
+  · {absender}», «Offerte {nummer} · {absender}», the DMS ZIP mails in de/en/fr); without a sender a trailing « · », «—» or «,» is
+  dropped, also from a subject an installation stored in the old form. The empty choice of a select reads «– wählen –»; a row's action
+  menu is labelled «Aktionen: «…»» everywhere. Installations: texts already stored (Beleg-Mails under Service › E-Mail, a mandator's
+  «Hinweis ohne MWST», a project's `zipMail` subject) keep their wording; a project's own templates and translations under `override/`
+  keep theirs. Code, comments and English developer messages are unchanged. No migration.
 - **module-order — the order list has no hint line beside «Fakturieren …» any more; the explanation is in the list's help** (D7).
   The print confirmation of the delivery note keeps its address line (without the dash). No migration.
 - **module-debtor — the debtor screens carry no hint sentences any more; the explanations are in the help** (backend-screen.md §5, D7).

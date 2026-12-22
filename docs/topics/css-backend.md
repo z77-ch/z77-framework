@@ -1345,6 +1345,16 @@ packages/module-backend/res/view/templates/
   confirmations of one notice and of the ticked ones (→ the dunning `list.help`). Their warnings stay on the page. Still to adopt
   where a confirm has no help: module-order's «Per E-Mail …» (→ the order window's `edit.help`) and the other areas' confirm
   pages, each when its area is swept. Checks: `kibot-assistant` (the service), `module-debtor` BM7h, BM22h, BD2h, DS4h.
+- **TEXT-DASH-001 — the dash sweep is done (2026-12-22), the harness run is owed** (owner 2026-12-22, backend-screen.md §5):
+  every package swept (kernel, api, article, backend, contact, creditor, debtor, dms, financial, mailing, mandator, member,
+  newsletter, order, receipt, vat), then one form each for the patterns the packages had solved differently: the mail subject
+  separator « · » (debtor, DMS ZIP; a stored subject in the old «—» / «,» form is trimmed without sender), the empty choice
+  «– wählen –», the action menu «Aktionen: «…»». Left on purpose: code, comments, docs, English developer messages, test
+  fixtures (typed input such as a reason or a name with «—»), the short dash «–». Stale expectations were adapted without a run.
+  **Owed:** the whole suite (`php tests/run.php all`): the sweep touched every area group (finance, sales, dms, content, auth,
+  member, api, backend, kernel, persistence, installer, mail, kibot, js); 41 harness files carry adapted expectations. Red
+  results are expected to be stale wording first, then real. A new text is written without «—» at once; a project's own
+  templates and translations keep theirs.
 - **Hint text into the help — the per-package sweep** (ui-patterns «Later», D4/D7; module-contact and
   the shared `_addressFields` done in U4, 2026-12-08; module-debtor and module-order done 2026-12-22). Counts of the UI
   audit 2026-12-07 (`<small>(` notes in labels / section titles and plain hint sentences, per
