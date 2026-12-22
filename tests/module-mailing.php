@@ -718,7 +718,7 @@ check('I4 the list is a fetch region with the kernel\'s head/find partials, the 
     && str_contains($html, 'for="outbox-find-f_recipient"') && str_contains($html, 'newsletter:5'));
 check('I5 the mail-config band (no config/client/mail.inc.php yet) and the cron band (no heartbeat) say why nothing moves; the job is queued, so no job band',
     $h->context['mailReady'] === false && str_contains($html, 'E-Mail-Versand ist nicht eingerichtet') && $h->context['cronStale'] === true && str_contains($html, 'noch nie gelaufen')
-    && $h->context['jobQueued'] === true && !str_contains($html, 'der Versand ist nicht eingereiht'));
+    && $h->context['jobQueued'] === true && !str_contains($html, 'Der Versand ist nicht eingereiht'));
 // Sending configured (the dev box's FileTransport), the job entry gone (removed by hand), a fresh heartbeat.
 $write('config/client/mail.inc.php', "<?php return ['enabled' => true, 'transport' => 'file', 'fromAddress' => 'noreply@example.ch', 'fromName' => 'Test', 'outbox' => '" . $base . "/data/framework/mail/outbox'];");
 $write('data/framework/jobs/last-pass.json', json_encode(['at' => date(DATE_ATOM), 'summary' => []]));
@@ -732,7 +732,7 @@ $h->listAction();
 $html = $render('listAction', $h->context);
 check('I6 configured + fresh heartbeat + no job entry: only the job band, with the green «Versand starten» (a fetch POST) — the pending step made visible',
     $h->context['mailReady'] === true && $h->context['cronStale'] === false && $h->context['jobQueued'] === false
-    && str_contains($html, 'der Versand ist nicht eingereiht') && str_contains($html, 'data-fetch-post="/backend/service/outbox/start"') && str_contains($html, 'be-btn be-btn--confirm')
+    && str_contains($html, 'Der Versand ist nicht eingereiht') && str_contains($html, 'data-fetch-post="/backend/service/outbox/start"') && str_contains($html, 'be-btn be-btn--confirm')
     && !str_contains($html, 'nicht eingerichtet') && !str_contains($html, 'Cron-Lauf'));
 $useRequest(['view' => 'failed']);
 $h = $host();
@@ -953,7 +953,7 @@ check('N1 a draft with a valid identity has no problem; with an invalid one, or 
     $service->problems($signed) === []
     && $service->problems(OutboxDraft::html('k@example.ch', 'A', '<p>x</p>')->withSender(new \Z77\Shared\Mail\SenderIdentity("Eve\r\nBcc: x@evil.ch", 'e@z77.ch'))) !== []
     && $service->problems(OutboxDraft::html('k@example.ch', 'A', '<p>x</p>')->withSender(new \Z77\Shared\Mail\SenderIdentity('Eve', 'kaputt'))) !== []
-    && in_array('Absender und Antwortadresse (Reply-To) schliessen sich aus — die Antwortadresse ist die des Absenders.', $service->problems($signed->withReplyTo('x@z77.ch')), true));
+    && in_array('Absender und Antwortadresse (Reply-To) schliessen sich aus: Die Antwortadresse ist die des Absenders.', $service->problems($signed->withReplyTo('x@z77.ch')), true));
 $row = $service->queue($signed, 'peter');
 $em  = $wireDi();
 $stored = $db->fetchAssociative('SELECT sender_user_id, sender_name, sender_email, reply_to, created_by FROM mail_outbox WHERE id = ?', [$row->getId()]);

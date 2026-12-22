@@ -155,7 +155,7 @@ final class OutboxService
             throw new OutboxStateException($refusal);
         }
         if (!$this->mails()->requeue($id, new \DateTimeImmutable())) {
-            throw new OutboxStateException('Nur eine fehlgeschlagene E-Mail kann erneut gesendet werden — der Zustand hat sich inzwischen geändert.');
+            throw new OutboxStateException('Nur eine fehlgeschlagene E-Mail kann erneut gesendet werden. Der Zustand hat sich inzwischen geändert.');
         }
         $this->ensureJobQueued($actor);
 
@@ -171,7 +171,7 @@ final class OutboxService
     public function cancel(int $id): OutboxMail
     {
         if (!$this->mails()->cancel($id)) {
-            throw new OutboxStateException('Nur eine wartende E-Mail kann abgebrochen werden — sie wird gerade gesendet oder ist schon erledigt.');
+            throw new OutboxStateException('Nur eine wartende E-Mail kann abgebrochen werden. Sie wird gerade gesendet oder ist schon erledigt.');
         }
 
         return $this->mails()->fresh($id) ?? throw new OutboxStateException('E-Mail nicht gefunden.');
@@ -300,7 +300,7 @@ final class OutboxService
                 }
             }
             if (trim($draft->replyTo) !== '') {
-                $problems[] = 'Absender und Antwortadresse (Reply-To) schliessen sich aus — die Antwortadresse ist die des Absenders.';
+                $problems[] = 'Absender und Antwortadresse (Reply-To) schliessen sich aus: Die Antwortadresse ist die des Absenders.';
             }
             if ($draft->senderUserId !== null && $draft->senderUserId <= 0) {
                 $problems[] = 'Absender: ungültige Benutzer-Id.';

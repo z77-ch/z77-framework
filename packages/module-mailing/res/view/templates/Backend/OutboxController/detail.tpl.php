@@ -32,10 +32,10 @@ $winAttr = $window
     : '';
 $state   = $mail->getState();
 $badges  = ['queued' => 'badge--info', 'sending' => 'badge--primary', 'sent' => 'badge--success', 'failed' => 'badge--danger', 'cancelled' => 'badge--muted'];
-$at      = static fn(?\DateTimeImmutable $d): string => $d === null ? '—' : $d->format('d.m.Y H:i');
+$at      = static fn(?\DateTimeImmutable $d): string => $d === null ? '–' : $d->format('d.m.Y H:i');
 $rows    = [
     'An'           => $mail->recipientLabel(),
-    'Antwort an'   => $mail->hasSender() ? $mail->senderLabel() : ($mail->getReplyTo() !== '' ? $mail->getReplyTo() : '— (keine)'),
+    'Antwort an'   => $mail->hasSender() ? $mail->senderLabel() : ($mail->getReplyTo() !== '' ? $mail->getReplyTo() : 'keine'),
     'Absender'     => $mail->hasSender()
         ? '«' . $mail->getSenderName() . '» mit der Adresse aus der E-Mail-Konfiguration der Installation'
         : 'aus der E-Mail-Konfiguration der Installation',
@@ -43,9 +43,9 @@ $rows    = [
         ? $mail->getCreatedBy() . ' als ' . $mail->senderLabel() . ($mail->getSenderUserId() !== null ? ' (Benutzer-Id ' . $mail->getSenderUserId() . ')' : '')
         : $mail->getCreatedBy(),
     'Betreff'      => $mail->getSubject(),
-    'Sprache'      => $mail->getLanguage() !== '' ? $mail->getLanguage() : '—',
-    'Quelle'       => $mail->getSource() !== '' ? $mail->getSource() : '—',
-    'Vorlage'      => $mail->getTemplate() !== '' ? $mail->getTemplate() : '—',
+    'Sprache'      => $mail->getLanguage() !== '' ? $mail->getLanguage() : '–',
+    'Quelle'       => $mail->getSource() !== '' ? $mail->getSource() : '–',
+    'Vorlage'      => $mail->getTemplate() !== '' ? $mail->getTemplate() : '–',
     'Sendung'      => $mail->getBatchId(),
     'Erstellt'     => $at($mail->getCreatedAt()) . ' von ' . $mail->getCreatedBy(),
     'Versuche'     => (string) $mail->getAttempts(),
@@ -69,7 +69,7 @@ $rows    = [
             <div><span class="be-list__cell--muted"><?= e($label) ?>:</span> <?= e($value) ?></div>
             <?php endforeach; ?>
             <div><span class="be-list__cell--muted">Anhänge:</span>
-                <?php if ($mail->getAttachments() === []): ?>— (keine)<?php else: ?>
+                <?php if ($mail->getAttachments() === []): ?>keine<?php else: ?>
                 <?php foreach ($mail->getAttachments() as $reference): ?><code><?= e($reference) ?></code> <?php endforeach; ?>
                 <?php endif; ?>
             </div>
