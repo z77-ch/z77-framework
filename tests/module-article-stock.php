@@ -528,7 +528,7 @@ check('F604 the action: the window with today and the list\'s group; «CSV» and
     $f6Csv['name'] === 'bestand-per-' . $f6Today . '.csv' && $f6Csv['inline'] === false && str_contains($f6Csv['content'], "\r\nG-1;Glas;Stk;12;3.00;36.00\r\n") && str_contains($f6Csv['content'], 'Warengruppe: ')
     && $f6Pdf['name'] === 'bestand-per-2026-01-10.pdf' && $f6Pdf['mime'] === 'application/pdf' && $f6Pdf['inline'] === false && str_starts_with($f6Pdf['content'], '%PDF-')
     && $f6Open['date'] === $f6Today && $f6Open['group'] === $group && $f6Open['errors'] === []
-    && ($f6Late['errors']['date'] ?? '') === 'Der Stichtag liegt in der Zukunft — höchstens heute.' && ($f6None['errors']['date'] ?? '') === 'Ein Datum wählen.' && ($f6Gone['errors']['group'] ?? '') === 'Diese Warengruppe gibt es nicht mehr.',
+    && ($f6Late['errors']['date'] ?? '') === 'Der Stichtag liegt in der Zukunft. Höchstens heute.' && ($f6None['errors']['date'] ?? '') === 'Ein Datum wählen.' && ($f6Gone['errors']['group'] ?? '') === 'Diese Warengruppe gibt es nicht mehr.',
     json_encode([$f6Csv['name'] ?? null, $f6Csv['content'] ?? null, $f6Pdf['name'] ?? null, $f6Open['date'] ?? null, $f6Late['errors'] ?? null, $f6None['errors'] ?? null, $f6Gone['errors'] ?? null], JSON_UNESCAPED_UNICODE));
 // The movements of this section go again: U counts receipts, corrections and order movements of the journal.
 $db->executeStatement("DELETE FROM stock_movement WHERE source_type = '' OR (source_type = 'order' AND source_ref IN ('601', '602'))");
@@ -679,11 +679,11 @@ $uBefore = $uOnHand($v1);
 $uLast   = (int) $db->fetchOne('SELECT MAX(id) FROM stock_document');
 check('U11 the window through its real action: GET with the ⋮ article shows its row, stock and identity; a save books both rows (a scripted row key too) as the logged-in user, closes the window, reloads the list it came from and says the number',
     $uGet->templates === ['Backend/StockDocumentController/edit'] && $uGet->context['form']->rows() === [['article' => 'W-1', 'quantity' => '']] && $uGet->context['onHand'] === ['W-1' => $uBefore] && $uGet->context['preset']?->getNumber() === 'W-1'
-    && $uNames($uCmds) === ['close-window', 'refresh-region'] && $uSave->flashes === [['success', "Lagerbeleg {$uLast} gebucht — Wareneingang"]]
+    && $uNames($uCmds) === ['close-window', 'refresh-region'] && $uSave->flashes === [['success', "Lagerbeleg {$uLast} gebucht: Wareneingang"]]
     && $uOnHand($v1) === $uBefore + 6000 && count($uRowsOf($uLast)) === 2 && $uRowsOf($uLast)[0]['actor'] === 's.tester', json_encode([$uSave->flashes, $uNames($uCmds)]));
 [$uTwice, $uCmds] = $uCall('add', ['kind' => 'receipt'], $uPost);
 check('U12 the SAME form sent a second time books nothing («schon gebucht»); as a page a booking redirects to Bewegungen; an unknown kind is refused',
-    $uTwice->flashes === [['error', 'Diese Lagerbewegung ist schon gebucht — nichts wurde nochmals gebucht.']] && $uCmds === [] && $count('stock_document') === $uDocs + 1 && $uOnHand($v1) === $uBefore + 6000
+    $uTwice->flashes === [['error', 'Diese Lagerbewegung ist schon gebucht. Nichts wurde nochmals gebucht.']] && $uCmds === [] && $count('stock_document') === $uDocs + 1 && $uOnHand($v1) === $uBefore + 6000
     && $uCall('add', ['kind' => 'breakage'], ['note' => 'x', 'form_key' => 'fedcba9876543210', 'rows' => [['article' => 'W-1', 'quantity' => '6']]], false)[0]->redirectedTo === '/backend/order/stock-movement/list'
     && $uOnHand($v1) === $uBefore && $uCall('add', ['kind' => 'stocktake'])[0]->flashes === [['error', 'Diese Art von Lagerbewegung gibt es nicht.']]);
 [$uBad]  = $uCall('add', ['kind' => 'receipt'], ['op' => 'save', 'note' => '', 'form_key' => 'aaaaaaaaaaaaaaaa', 'rows' => [['article' => 'S-1', 'quantity' => '1']]]);
@@ -708,8 +708,8 @@ $uToken  = ['entity_csrf' => $uAsk->context['entityCsrf'], '_origin' => 'region:
 [$uAgain]          = $uCall('reverse', ['id' => (string) $uLast], ['reason' => 'doppelt'] + $uToken);
 check('U15 the document and «Stornieren …»: the lines read, the question counts them; no reason and a forged token book nothing; a storno books the counter document, closes and reloads; a second one is refused; the document then names its counter document',
     count($uView->context['movements']) === 2 && $uView->context['reversal'] === null && $uAsk->context['lines'] === 2 && $uEmpty->context['error'] === 'Bitte einen Grund angeben.' && $uForged->flashes[0][0] === 'error'
-    && $uNames($uDoneCm) === ['close-window', 'refresh-region'] && str_starts_with($uDone->flashes[0][1], "Lagerbeleg {$uLast} storniert — Gegenbeleg ")
-    && $uAgain->flashes === [['error', "Lagerbeleg {$uLast} ist schon storniert — nichts wurde gebucht."]] && $uCall('view', ['id' => (string) $uLast])[0]->context['reversal'] !== null
+    && $uNames($uDoneCm) === ['close-window', 'refresh-region'] && str_starts_with($uDone->flashes[0][1], "Lagerbeleg {$uLast} storniert, Gegenbeleg ")
+    && $uAgain->flashes === [['error', "Lagerbeleg {$uLast} ist schon storniert. Nichts wurde gebucht."]] && $uCall('view', ['id' => (string) $uLast])[0]->context['reversal'] !== null
     && $uCall('view', ['id' => '999999'])[0]->flashes === [['error', 'Lagerbeleg nicht gefunden']], json_encode([$uDone->flashes, $uAgain->flashes]));
 
 // ── G. the go-live step (stage 4) ─────────────────────────────────────────
@@ -884,7 +884,7 @@ check('I1 opened for ONE group: its sub-group is in, another group and an articl
     && $one->scopeText() === 'Wein (mit Untergruppen)' && $iSheet($id1)->counted === 0 && $count('stocktake_line') === 0, json_encode($iRows($iSheet($id1))));
 $iE = caught(fn() => $iSvc->open(new \DateTimeImmutable('2026-12-01 18:00'), $iKaese), $iRefused);
 check('I2 a second one is refused while one is open («Inventur n ist noch offen — erst abschliessen oder verwerfen.»), and the database itself keeps it at one',
-    $iE?->getMessage() === "Inventur {$id1} ist noch offen — erst abschliessen oder verwerfen."
+    $iE?->getMessage() === "Inventur {$id1} ist noch offen. Erst abschliessen oder verwerfen."
     && caught(fn() => $db->executeStatement("INSERT INTO stocktake (count_time, scope_label, state, open_mark, created_by, created_at) VALUES (NOW(), '', 'open', 1, 'x', NOW())"), \Doctrine\DBAL\Exception\UniqueConstraintViolationException::class) !== null);
 
 $iQ = \Z77\Module\Article\Stock\StocktakeService::class;

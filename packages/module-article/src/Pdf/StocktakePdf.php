@@ -79,10 +79,10 @@ final class StocktakePdf
 
         $notes = [];
         if ($sheet->counted < $sheet->total()) {
-            $notes[] = ['cells' => ['¹ nicht gezählt — Menge laut Lager zum Zählzeitpunkt (' . ($sheet->total() - $sheet->counted) . ' Artikel)'], 'muted' => true];
+            $notes[] = ['cells' => ['¹ nicht gezählt: Menge laut Lager zum Zählzeitpunkt (' . ($sheet->total() - $sheet->counted) . ' Artikel)'], 'muted' => true];
         }
         if ($sheet->withoutCostPrice > 0) {
-            $notes[] = ['cells' => ['² ohne Einstandswert — nicht im Total (' . $sheet->withoutCostPrice . ' Artikel)'], 'muted' => true];
+            $notes[] = ['cells' => ['² ohne Einstandswert, nicht im Total (' . $sheet->withoutCostPrice . ' Artikel)'], 'muted' => true];
         }
         $blocks = [['columns' => $columns, 'rows' => $rows, 'wrap' => 1, 'gapAfter' => 3]];
         if ($notes !== []) {
@@ -102,9 +102,9 @@ final class StocktakePdf
     public static function notice(Stocktake $stocktake): string
     {
         return match (true) {
-            $stocktake->isOpen()                   => 'Noch nicht abgeschlossen — die Werte können noch ändern.',
-            $stocktake->isDiscarded()              => 'Verworfen — diese Inventur gilt nicht.',
-            $stocktake->getReplacedById() !== null => 'Ersetzt durch Inventur ' . $stocktake->getReplacedById() . ' — diese Liste gilt nicht mehr.',
+            $stocktake->isOpen()                   => 'Noch nicht abgeschlossen. Die Werte können noch ändern.',
+            $stocktake->isDiscarded()              => 'Verworfen. Diese Inventur gilt nicht.',
+            $stocktake->getReplacedById() !== null => 'Ersetzt durch Inventur ' . $stocktake->getReplacedById() . '. Diese Liste gilt nicht mehr.',
             default                                => '',
         };
     }

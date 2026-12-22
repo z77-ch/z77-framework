@@ -25,7 +25,7 @@ $plus   = '<svg class="be-icon" width="14" height="14" aria-hidden="true"><use h
         </a>
     </div>
     <button type="button" class="be-btn be-btn--primary be-shell-add__toggle" data-panel-trigger
-            aria-haspopup="true" aria-expanded="false" aria-label="Lagerbewegung — wählen" title="Lagerbewegung — wählen">
+            aria-haspopup="true" aria-expanded="false" aria-label="Lagerbewegung wählen" title="Lagerbewegung wählen">
         <svg class="be-icon be-shell-add__chevron" width="10" height="10" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
     </button>
     <div class="be-shell-add__panel" hidden data-panel role="menu" aria-label="Lagerbewegung">

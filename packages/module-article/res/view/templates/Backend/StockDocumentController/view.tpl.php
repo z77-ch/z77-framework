@@ -18,7 +18,7 @@ use Z77\Module\Article\Ui\StockLayout;
 
 $window  = !empty($window);
 $id      = (int) $document->getId();
-$title   = 'Lagerbeleg ' . $id . ' — ' . StockKind::label($document->getKind());
+$title   = 'Lagerbeleg ' . $id . ' · ' . StockKind::label($document->getKind());
 $winAttr = $window ? ' data-window="stock-document" data-window-entity="stock-document:' . $id . '" data-window-title="' . e($title) . '" data-window-width="40rem"' : '';
 $reverse = $actionBase . '/reverse?id=' . $id;
 ?>

@@ -505,7 +505,7 @@ check('F6 …required: no «×», «– wählen –» is no choice in the popove
     && $fData['nodes'] === $fTree->selectableNodes() && !str_contains((string) json_encode($fData), '"href"')
     && ($fData['text']['allIn'] ?? '') === 'In «%s»' && ($fData['text']['search'] ?? '') === 'Gruppe suchen …');
 check('F7 …an error: the select aria-invalid (the field draws the border), the message under it, «1 Fehler» points at the select',
-    str_contains($fNew, 'Eine Warengruppe wählen — jeder Artikel hängt in genau einer.') && str_contains($fNew, '<label class="z77-form-actions__errors" for="article-product_group">1 Fehler</label>'));
+    str_contains($fNew, 'Eine Warengruppe wählen. Jeder Artikel hängt in genau einer.') && str_contains($fNew, '<label class="z77-form-actions__errors" for="article-product_group">1 Fehler</label>'));
 $fKept = $fArticle(draft(['productGroup' => 5]), $fTree->selectableNodes(keep: 5), 5);
 $fKeptOpts = array_values(array_filter($fSelect($fKept, 'product_group'), static fn(array $o): bool => $o['selected']));
 check('F8 an article in an inactive group keeps it: chosen, «(inaktiv)», the field shows the shortened path; no error',
@@ -1030,7 +1030,7 @@ $sGoRes   = $tplRenderer->partial('Backend/StockController/goLiveResult', ['resu
 check('S10a «Lager in Betrieb nehmen» (stage 4): module-order declares `stockSources`; the step stands above the list\'s header; the POST carries #[Csrf]; a run that ran out of time shows «1\'200 Aufträge übernommen, 800 noch offen» and «Weiter», at most 20 failures by name',
     str_contains($sOrderCfg, "'stockSources' => [\\Z77\\Module\\Order\\Stock\\OrderStockSource::class],") && \Z77\Module\Article\Stock\StockSources::CONFIG_KEY === 'stockSources'
     && strpos($sGoList, 'Backend/StockController/_goLiveStep') < strpos($sGoList, 'be-list__section-header') && preg_match('/#\[Csrf\]\s+protected function goLiveAction/', $sGoTrait) === 1
-    && str_contains($sGoRes, "1&apos;200 Aufträge übernommen, 800 noch offen.") && str_contains($sGoRes, '>Weiter</button>') && str_contains($sGoRes, '<li>Auftrag 20 — gesperrt</li>') && !str_contains($sGoRes, 'Auftrag 21') && str_contains($sGoRes, '… und 3 weitere'),
+    && str_contains($sGoRes, "1&apos;200 Aufträge übernommen, 800 noch offen.") && str_contains($sGoRes, '>Weiter</button>') && str_contains($sGoRes, '<li>Auftrag 20: gesperrt</li>') && !str_contains($sGoRes, 'Auftrag 21') && str_contains($sGoRes, '… und 3 weitere'),
     $sGoRes);
 
 $sWin = static fn(array $extra, ArticleDraft $d) => $tplRenderer->partial('Backend/ArticleController/edit', [
@@ -1070,14 +1070,14 @@ $xAll  = $xList([
 ]);
 check('S601 the list: the title, the note on every output (a working list, not the year-end list; the quantities of the day, TODAY\'s cost price), Wert = Bestand × Einstandswert, a negative one subtracts; an article with stock but without a cost price is counted and named, not in the total — one with stock 0 is not missing',
     $xAll->title() === 'Bestand per 31.12.2026' && $xAll->note() === 'Arbeitsliste, nicht die Jahresendliste. Mengen per 31.12.2026, gerechnet mit dem Einstandswert von heute (04.01.2027).'
-    && $xAll->total()->toDecimal() === '282.00' && $xAll->withoutCostPrice() === 1 && $xAll->missingNote() === '1 Artikel mit Bestand ohne Einstandswert — nicht im Total'
+    && $xAll->total()->toDecimal() === '282.00' && $xAll->withoutCostPrice() === 1 && $xAll->missingNote() === '1 Artikel mit Bestand ohne Einstandswert, nicht im Total'
     && $xList([])->total()->toDecimal() === '0.00' && $xList([])->missingNote() === '' && $xAll->fileName('csv') === 'bestand-per-2026-12-31.csv');
 $xCsv   = \Z77\Module\Article\Stock\StockAtCsv::of($xAll);
 $xLines = explode("\r\n", $xCsv);
 check('S602 the CSV: BOM, «;», CRLF; title, note and product group above the head; plain numbers; a cell with «;» or «"» quoted; no cost price = empty cells; the total and the missing articles below',
     str_starts_with($xCsv, "\xEF\xBB\xBFBestand per 31.12.2026\r\nArbeitsliste, nicht die Jahresendliste. ") && $xLines[2] === 'Warengruppe: alle' && $xLines[3] === ''
     && $xLines[4] === 'Art.-Nr.;Bezeichnung;Einheit;Bestand;Einstandswert CHF;Wert CHF' && $xLines[5] === 'K-3001;"Bergkäse; ""alt""";kg;14.25;24.00;342.00'
-    && $xLines[7] === 'W-9;Ohne Wert;Fl.;1;;' && $xLines[8] === 'W-10;Leer;Fl.;0;;' && $xLines[9] === ';Total Warenwert;;;;282.00' && $xLines[10] === ';1 Artikel mit Bestand ohne Einstandswert — nicht im Total' && $xLines[11] === '' && count($xLines) === 12);
+    && $xLines[7] === 'W-9;Ohne Wert;Fl.;1;;' && $xLines[8] === 'W-10;Leer;Fl.;0;;' && $xLines[9] === ';Total Warenwert;;;;282.00' && $xLines[10] === ';1 Artikel mit Bestand ohne Einstandswert, nicht im Total' && $xLines[11] === '' && count($xLines) === 12);
 $xText = static fn(string $v): string => \Z77\Module\Article\Stock\StockAtCsv::text($v);
 check('S603 a typed cell never starts a formula: `=`, `+`, `-`, `@` — also after blanks, control characters or in full width — gets a leading apostrophe; a line break becomes a blank; other text stays; the numbers the class writes itself stay numbers (−3 → «-3»)',
     $xLines[6] === "'=1+1;'+Wein;'@Fl.;-3;20.00;-60.00"
@@ -1100,7 +1100,7 @@ $xPdfSrc = (string) file_get_contents($root . '/packages/module-article/src/Pdf/
 $xTrait  = (string) file_get_contents($root . '/packages/module-article/src/Ui/StockControllerTrait.php');
 check('S605 the PDF carries the note above the table and the missing articles below it; both files are downloads, nothing is stored; the day is checked on the server (a real day, not in the future)',
     str_contains($xPdfSrc, '$list->note()') && str_contains($xPdfSrc, '$list->missingNote()') && substr_count($xTrait, 'inline: false') === 2
-    && str_contains($xTrait, "'Ein Datum wählen.'") && str_contains($xTrait, "'Der Stichtag liegt in der Zukunft — höchstens heute.'") && str_contains($xTrait, "'Diese Warengruppe gibt es nicht mehr.'"));
+    && str_contains($xTrait, "'Ein Datum wählen.'") && str_contains($xTrait, "'Der Stichtag liegt in der Zukunft. Höchstens heute.'") && str_contains($xTrait, "'Diese Warengruppe gibt es nicht mehr.'"));
 $xWin = static fn(array $extra = []) => $tplRenderer->partial('Backend/StockController/atDate', $extra + [
     'window' => true, 'date' => '2026-12-19', 'today' => '2026-12-19', 'group' => 2, 'groups' => $tree->selectableNodes(), 'errors' => [], 'actionBase' => '/backend/order/stock']);
 $xHtml = $xWin();
@@ -1181,7 +1181,7 @@ $mMovement = new \Z77\Module\Article\Stock\Entities\StockMovement($wVariant, 'ma
 $mView     = static fn(?object $reversal) => $tplRenderer->partial('Backend/StockDocumentController/view', ['document' => $mDocument, 'movements' => [$mMovement], 'reversal' => $reversal, 'window' => true, 'origin' => 'region:stock-movement-list', 'actionBase' => '/backend/order/stock-document']);
 $mAsk      = $tplRenderer->partial('Backend/StockDocumentController/reverse', ['document' => $mDocument, 'lines' => 3, 'reason' => '', 'error' => 'Bitte einen Grund angeben.', 'maxLength' => 231, 'entityCsrf' => 'ec', 'window' => true, 'origin' => 'region:stock-movement-list', 'actionBase' => '/backend/order/stock-document', 'csrfToken' => 'tok']);
 check('M8 the document (board 3e): «Lagerbeleg 57 — Wareneingang», read only (no field), note, booked when · by whom, signed lines, «Stornieren …» in the same window; with a counter document it names it and offers no button',
-    str_contains($mView(null), 'data-window-entity="stock-document:57" data-window-title="Lagerbeleg 57 — Wareneingang"') && !str_contains($mView(null), '<input') && str_contains($mView(null), '</span> LS 8812</div>')
+    str_contains($mView(null), 'data-window-entity="stock-document:57" data-window-title="Lagerbeleg 57 · Wareneingang"') && !str_contains($mView(null), '<input') && str_contains($mView(null), '</span> LS 8812</div>')
     && str_contains($mView(null), '</span> 19.12.2026 10:15 · peter</div>') && str_contains($mView(null), '>+24</span>') && str_contains($mView(null), 'href="/backend/order/stock-document/reverse?id=57" data-window-link>Stornieren …</a>')
     && !str_contains($mView($mCounter), 'Stornieren …') && str_contains($mView($mCounter), 'Storniert:</span> mit Lagerbeleg 58'));
 check('M9 the question (board 3f): what is booked, «Grund» with its error, «Stornieren» red, no «Abbrechen» (it has a field — the × closes)',
@@ -1239,7 +1239,7 @@ $iPlain   = \Z77\Persistence\Doctrine\OpenWork\Finding::warning('Etwas anderes h
 $iCommon  = ['csrfToken' => 'tok', 'entityCsrf' => 'ent', 'window' => true, 'actionBase' => $iBase];
 $iAdd     = static fn(array $c): string => $tplRenderer->partial($iNs . 'add', $c + $iCommon + ['blocked' => '', 'error' => '', 'errors' => [], 'countTime' => '2026-12-31T18:00', 'group' => 0, 'groups' => $fTree->selectableNodes(), 'findings' => []]);
 $iAddHtml = $iAdd(['findings' => [$iFinding, $iPlain]]);
-$iAddOpen = $iAdd(['blocked' => 'Inventur 4 ist noch offen — erst abschliessen oder verwerfen.']);
+$iAddOpen = $iAdd(['blocked' => 'Inventur 4 ist noch offen. Erst abschliessen oder verwerfen.']);
 check('I3 «Inventur eröffnen»: the count time OUTSIDE the region that follows the scope, the scope «Alle Warengruppen» (the words of every group filter, owner 2026-12-19) or a group; the orders in Termin as a table, each number opens its order (a warning — «Eröffnen» stays); a finding without facts shows its sentence; escaped',
     strpos($iAddHtml, 'name="count_time"') < strpos($iAddHtml, 'data-fetch-region="stocktake-scope"') && str_contains($iAddHtml, 'data-fetch-region-follow') && str_contains($iAddHtml, 'value="2026-12-31T18:00"')
     && str_contains($iAddHtml, 'name="group"') && str_contains($iAddHtml, '<option value="0" selected>Alle Warengruppen</option>') && !str_contains($iAddHtml, 'Alle Lagerartikel') && str_contains($iAddHtml, '<strong>2 Aufträge in Termin</strong> halten Artikel dieser Inventur.')
@@ -1270,7 +1270,7 @@ $iGone = $iEdit($iTake(4, 'Wein', 'discarded'), $iSheet);
 check('I8 the closed list: nothing to type, no form, the uncounted article marked «nicht gezählt» with the value of its Soll, who closed it and when, only the valued print; a replaced one leads to its successor and says it no longer holds; a discarded one says so',
     !str_contains($iShut, '<form method="post"') && !str_contains($iShut, 'name="counted[') && substr_count($iShut, '>nicht gezählt</span>') === 1 && str_contains($iShut, '>286.20</span>') && str_contains($iShut, 'Abgeschlossen:</span> 02.12.2026 08:40 · s.huber')
     && !str_contains($iShut, 'doc=count') && str_contains($iShut, 'doc=valued') && !str_contains($iShut, 'abschliessen …') && !str_contains($iShut, 'Ersetzt')
-    && str_contains($iOld, 'edit?id=5" data-window-link>Inventur 5</a></strong> — diese Liste gilt nicht mehr.') && str_contains($iGone, 'Verworfen — der Bestand ist unverändert.'));
+    && str_contains($iOld, 'edit?id=5" data-window-link>Inventur 5</a></strong>. Diese Liste gilt nicht mehr.') && str_contains($iGone, 'Verworfen. Der Bestand ist unverändert.'));
 $iMany = [];
 for ($iN = 1; $iN <= 2000; $iN++) { $iMany[] = $iRowOf($iN, sprintf('A-%04d', $iN), 'Artikel ' . $iN, 10000, null, '1.00'); }
 $iBig = $iEdit($iTake(6), new \Z77\Module\Article\Stock\StocktakeSheet($iMany, 'CHF'), [], ['page' => '3']);
@@ -1337,7 +1337,7 @@ check('T4 a row: the switch «Aktiv» first, then ⋮ (the row\'s context menu, 
 $tMenu = $tplRenderer->partial('Backend/ProductGroupController/actions', ['group' => $beratung, 'actionBase' => '/backend/order/product-group']);
 $tGSrc = (string) file_get_contents($root . '/packages/module-article/src/Ui/ProductGroupControllerTrait.php');
 check('T4b the ⋮ menu (owner 2026-12-09, the contact groups\' shape): two items — «Bearbeiten» (edit?id=) and «Untergruppe anlegen» (add?parent=) — each opening the group WINDOW with the tree region as its origin; no header, no action row; the trait\'s `actions` renders it',
-    str_contains($tMenu, '<div class="be-menu" role="menu" aria-label="Aktionen — «Beratung»">') && substr_count($tMenu, 'role="menuitem"') === 2
+    str_contains($tMenu, '<div class="be-menu" role="menu" aria-label="Aktionen für «Beratung»">') && substr_count($tMenu, 'role="menuitem"') === 2
     && str_contains($tMenu, 'href="/backend/order/product-group/edit?id=3" data-window-open="/backend/order/product-group/edit?id=3" data-origin="region:product-group-list"')
     && str_contains($tMenu, 'href="/backend/order/product-group/add?parent=3" data-window-open="/backend/order/product-group/add?parent=3" data-origin="region:product-group-list"')
     && strpos($tMenu, '> Bearbeiten</a>') < strpos($tMenu, '> Untergruppe anlegen</a>') && !str_contains($tMenu, 'be-modal__') && !str_contains($tMenu, 'modalActions')

@@ -98,7 +98,7 @@ final class StockAtList
     {
         $missing = $this->withoutCostPrice();
 
-        return $missing === 0 ? '' : $missing . ' Artikel mit Bestand ohne Einstandswert — nicht im Total';
+        return $missing === 0 ? '' : $missing . ' Artikel mit Bestand ohne Einstandswert, nicht im Total';
     }
 
     /** «bestand-per-2026-12-31.pdf». */

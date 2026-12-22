@@ -2267,7 +2267,7 @@ $gResult = $gTpl->partial($host->layoutManager->main[0] ?? 'Backend/StockControl
 check('M75 ONE order held by somebody else does not stop the run and is not waited for: every other order is in the journal; the window shows how many, the order with its number as a link to its window and why, and «Nochmals versuchen»; the list behind reloads',
     $gAnswer instanceof \Z77\Core\Http\Response\HtmlResponse && $host->layoutManager->main === ['Backend/StockController/goLiveResult'] && $gTook < 15.0
     && $host->context['result']['taken'] === count($gOpen) - 1 && $host->context['result']['left'] === 0 && $gHeldAll() === count($gOpen) - 1 && $sRows($gAId) === 0
-    && str_contains($gResult, (count($gOpen) - 1) . ' Aufträge übernommen.') && str_contains($gResult, 'data-window-open="/backend/order/order/edit?id=' . $gAId . '">Auftrag ' . $gA->documentNumber() . '</a> — wird gerade von jemand anderem bearbeitet')
+    && str_contains($gResult, (count($gOpen) - 1) . ' Aufträge übernommen.') && str_contains($gResult, 'data-window-open="/backend/order/order/edit?id=' . $gAId . '">Auftrag ' . $gA->documentNumber() . '</a>: wird gerade von jemand anderem bearbeitet')
     && str_contains($gResult, '>Nochmals versuchen</button>') && $gCommands($gAnswer) === [['action' => 'refresh-region', 'name' => 'stock-list']],
     json_encode([$host->context['result'] ?? null, $gTook, $gHeldAll(), $gCommands($gAnswer)], JSON_UNESCAPED_UNICODE));
 check('M76 what a run books: the targets of the phase (Geliefert: consumed 3), trigger `resync`, the logged-in user, no reason; the ORDERS are untouched — every version and the status log as before; closed, deleted and exempt orders hold nothing; the step still counts the one left',
@@ -2350,7 +2350,7 @@ $gInId    = (int) $db->fetchOne('SELECT MAX(id) FROM stock_document');
 $gBook    = new \Z77\Module\Article\Stock\StockBook($em);
 $gImport  = $gBook->record(new \Z77\Module\Article\Stock\StockDocumentDraft('opening', 'Import', 'harness', [new \Z77\Module\Article\Stock\StockDocumentLine($variantId, 5000)]));
 check('M76b … a goods receipt opens and books as ever, and so does `StockBook::record()` for a project\'s import (an Anfangsbestand)',
-    $gOpenWin->templates === ['edit'] && $gIn->flashes === [['success', "Lagerbeleg {$gInId} gebucht — Wareneingang"]] && $gImport->getId() > $gInId && $count('stock_document') === 2 && $count('stock_movement') === $gMoves + 2, json_encode($gIn->flashes, JSON_UNESCAPED_UNICODE));
+    $gOpenWin->templates === ['edit'] && $gIn->flashes === [['success', "Lagerbeleg {$gInId} gebucht: Wareneingang"]] && $gImport->getId() > $gInId && $count('stock_document') === 2 && $count('stock_movement') === $gMoves + 2, json_encode($gIn->flashes, JSON_UNESCAPED_UNICODE));
 $gStorno = static function (int $id) use ($gDoc, $db): array {
     $ask  = $gDoc('reverse', ['id' => (string) $id]);
     $done = $gDoc('reverse', ['id' => (string) $id], ['reason' => 'Harness', 'entity_csrf' => $ask->context['entityCsrf'] ?? '', '_origin' => 'region:stock-movement-list']);
@@ -2414,7 +2414,7 @@ $gTakeMoves = $count('stock_movement');
 $gNoClose  = [$gTake('confirmClose', ['id' => (string) $gTakeId]), $gTake('confirmClose', ['id' => (string) $gTakeId], $gTakePost($gTakeId))];
 check('M76d … «Inventur eröffnen» shows only the sentence that names the step (opened and sent) and opens none; an open one is not closed either — the question and its POST say so, without a button; counting goes on, discarding stays open; while one is open the opening window says THAT',
     array_map(static fn(object $h): array => [$h->templates, $h->context['blocked'], $h->context['errors']], $gNoOpen) === array_fill(0, 2, [['add'], $gSentence('Inventur'), []]) && $gNoOpened === 0
-    && $gIsOpen === "Inventur {$gTakeId} ist noch offen — erst abschliessen oder verwerfen."
+    && $gIsOpen === "Inventur {$gTakeId} ist noch offen. Erst abschliessen oder verwerfen."
     && array_map(static fn(object $h): array => [$h->templates, $h->context['error'], $h->context['blocked'], $h->flashes], $gNoClose) === array_fill(0, 2, [['confirmClose'], $gSentence('Abschliessen'), true, []])
     && $gTake('confirmDiscard', ['id' => (string) $gTakeId])->context['blocked'] === false
     && $gTakeSvc->enter($gTakeId, (int) $gTakePost($gTakeId)['version'], [$variantId => ''])->isOpen() && $count('stock_movement') === $gTakeMoves,
@@ -2426,7 +2426,7 @@ $gAnswer = $host->goLiveAction();
 $gRowsA  = $count('stock_movement');
 check('M77 the repeat takes only what was missing (the return line in Termin reserves nothing — Q4): flash «Lager in Betrieb genommen — 1 Auftrag übernommen.», the window closes, the list reloads, NOTHING is pending any more; `resyncStock()` over every order again books nothing',
     $sHeld($gAId) === [[(int) $gA->getLines()[0]->getId(), $variantId, '6.000', '0.000'], [(int) $gA->getLines()[1]->getId(), $degId, '1.000', '0.000']]
-    && $host->messageService->flashes === [['success', 'Lager in Betrieb genommen — 1 Auftrag übernommen.']] && $gCommands($gAnswer) === [['action' => 'close-window'], ['action' => 'refresh-region', 'name' => 'stock-list']]
+    && $host->messageService->flashes === [['success', 'Lager in Betrieb genommen: 1 Auftrag übernommen.']] && $gCommands($gAnswer) === [['action' => 'close-window'], ['action' => 'refresh-region', 'name' => 'stock-list']]
     && $gLive->pending() === [] && ($gAgain = (new \Z77\Module\Order\Services\OrderService($em, 'harness'))->resyncStock())->movements === 0 && $gAgain->isComplete() && $gAgain->taken >= count($gOpen) && $count('stock_movement') === $gRowsA,
     json_encode([$sHeld($gAId), $host->messageService->flashes, $gCommands($gAnswer)], JSON_UNESCAPED_UNICODE));
 check('M77a … and the window «Lagerbewegung» takes every kind again',

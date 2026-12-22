@@ -146,7 +146,7 @@ class ArticleValidator extends EntityValidator
         }
         if (self::normalizePrice($price) === null) {
             $this->addFieldError('price', str_starts_with(trim($price), '-')
-                ? 'Der Preis ist nicht negativ — eine Rücknahme ist eine Position mit negativer Menge.'
+                ? 'Der Preis ist nicht negativ. Eine Rücknahme ist eine Position mit negativer Menge.'
                 : 'Der Preis ist kein Betrag (z.B. 120.00 oder 1\'250.50).');
         }
     }
@@ -210,7 +210,7 @@ class ArticleValidator extends EntityValidator
             return;
         }
         if (!$row->isActive() && TaxCode::normalizeCode($this->keptTaxCode) !== $row->getCode()) {
-            $this->addFieldError('tax_code', 'Der MWST-Code «' . $code . '» ist inaktiv — nur ein Artikel, der ihn schon trägt, behält ihn.');
+            $this->addFieldError('tax_code', 'Der MWST-Code «' . $code . '» ist inaktiv. Nur ein Artikel, der ihn schon trägt, behält ihn.');
         }
     }
 
@@ -233,7 +233,7 @@ class ArticleValidator extends EntityValidator
     public function validateProductGroup(int $groupId): void
     {
         if ($groupId <= 0) {
-            $this->addFieldError('product_group', 'Eine Warengruppe wählen — jeder Artikel hängt in genau einer.');
+            $this->addFieldError('product_group', 'Eine Warengruppe wählen. Jeder Artikel hängt in genau einer.');
             return;
         }
         if ($this->group === null) {
@@ -241,11 +241,11 @@ class ArticleValidator extends EntityValidator
         }
         $group = ($this->group)($groupId);
         if ($group === null) {
-            $this->addFieldError('product_group', 'Die gewählte Warengruppe gibt es nicht mehr — bitte neu wählen.');
+            $this->addFieldError('product_group', 'Die gewählte Warengruppe gibt es nicht mehr. Bitte neu wählen.');
             return;
         }
         if (!$group->isActive() && $groupId !== $this->keptGroup) {
-            $this->addFieldError('product_group', 'Die Warengruppe «' . $group->getName() . '» ist inaktiv — nur ein Artikel, der schon darin hängt, bleibt darin.');
+            $this->addFieldError('product_group', 'Die Warengruppe «' . $group->getName() . '» ist inaktiv. Nur ein Artikel, der schon darin hängt, bleibt darin.');
         }
     }
 }

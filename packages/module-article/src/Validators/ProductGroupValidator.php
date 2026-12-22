@@ -69,7 +69,7 @@ class ProductGroupValidator extends EntityValidator
             return;
         }
         if ($this->tree->find($parentId) === null) {
-            $this->addFieldError('parent_id', 'Die übergeordnete Warengruppe gibt es nicht mehr — bitte neu wählen.');
+            $this->addFieldError('parent_id', 'Die übergeordnete Warengruppe gibt es nicht mehr. Bitte neu wählen.');
             return;
         }
         $own = $this->existing?->getId();
@@ -93,7 +93,7 @@ class ProductGroupValidator extends EntityValidator
             return;
         }
         if (!$row->isActive() && TaxCode::normalizeCode($this->existing?->getDefaultTaxCode() ?? '') !== $row->getCode()) {
-            $this->addFieldError('default_tax_code', 'Der MWST-Code «' . $code . '» ist inaktiv — nur eine Warengruppe, die ihn schon vorgibt, behält ihn.');
+            $this->addFieldError('default_tax_code', 'Der MWST-Code «' . $code . '» ist inaktiv. Nur eine Warengruppe, die ihn schon vorgibt, behält ihn.');
         }
     }
 

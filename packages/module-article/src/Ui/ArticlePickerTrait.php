@@ -94,7 +94,7 @@ trait ArticlePickerTrait
             $variant = $number !== '' ? $this->em()->getRepository(Variant::class)->findByNumber($number) : null;
             $noStock = $variant !== null && $this->articlePickStockOnly() && !$variant->getProduct()->isStockRelevant();
             if (!ArticlePicker::isChoosable($variant) || $noStock) {
-                $message = $noStock ? 'Artikel ' . $variant->getNumber() . ' führt keinen Bestand.' : 'Diesen Artikel gibt es nicht mehr, oder er ist inaktiv — bitte neu suchen.';
+                $message = $noStock ? 'Artikel ' . $variant->getNumber() . ' führt keinen Bestand.' : 'Diesen Artikel gibt es nicht mehr, oder er ist inaktiv. Bitte neu suchen.';
                 if ($fetch) {
                     return $this->fetchError($message);
                 }
@@ -104,7 +104,7 @@ trait ArticlePickerTrait
             }
             if (!$fetch) {
                 // Without the script the editor cannot be filled from here: the number is shown to type.
-                $this->messageService->pushFlashAfterRedirect('success', 'Artikel ' . $variant->getNumber() . ' — «' . $variant->displayName() . '»: die Nummer in der Zeile eintragen.');
+                $this->messageService->pushFlashAfterRedirect('success', 'Artikel ' . $variant->getNumber() . ' «' . $variant->displayName() . '»: die Nummer in der Zeile eintragen.');
 
                 return $this->redirect(ArticlePicker::url($pickUrl, [ListPicker::QUICK => $variant->getNumber()]), 303);
             }

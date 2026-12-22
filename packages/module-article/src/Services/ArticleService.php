@@ -239,10 +239,10 @@ final class ArticleService
             return 'Konto ' . $number . ' gibt es in der Buchhaltung nicht, es ist eine Gruppe oder inaktiv.';
         }
         if ($check->hasType($number, LedgerAccountCheck::TYPE_REVENUE) === false) {
-            return 'Konto ' . $number . ' ist kein Ertragskonto — ein Artikel bucht nur auf ein Konto vom Typ «Ertrag» im Kontenplan.';
+            return 'Konto ' . $number . ' ist kein Ertragskonto. Ein Artikel bucht nur auf ein Konto vom Typ «Ertrag» im Kontenplan.';
         }
         if ($check->isDocumentAccount($number) === false) {
-            return 'Konto ' . $number . ' ist im Kontenplan nicht «auf Belegen wählbar» — ein anderes Ertragskonto wählen oder das Konto im Kontenplan freigeben.';
+            return 'Konto ' . $number . ' ist im Kontenplan nicht «auf Belegen wählbar». Ein anderes Ertragskonto wählen oder das Konto im Kontenplan freigeben.';
         }
 
         return null;
@@ -319,7 +319,7 @@ final class ArticleService
                 throw $e;
             }
             $validator = new ArticleValidator($draft);
-            $validator->flagFieldError('number', 'Die Artikelnummer «' . $draft->number . '» wurde soeben vergeben — eine andere wählen.');
+            $validator->flagFieldError('number', 'Die Artikelnummer «' . $draft->number . '» wurde soeben vergeben. Eine andere wählen.');
             throw new InvalidArticleException($validator, $draft);
         }
     }
