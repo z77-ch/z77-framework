@@ -8661,6 +8661,16 @@ check('BI10 while the list may leave payments out (a search, the status filter, 
     && str_contains($biRestM, '>Alle 2 verbuchen<') && $biSmallHost->context['partial'] === false
     && str_contains($renderer->partial('Backend/BankImportController/unbookedBar', ['matched' => 2, 'partial' => false, 'messageId' => $biSmall, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']), '>Verbuchen<'));
 
+$biNone     = $biMain($biDetail(['f_payer' => 'gibt es nicht']));
+$biOnlyHit  = $biMain($biDetail(['state' => 'matched']));
+$biBarOf    = fn(int $hidden): string => $renderer->partial('Backend/BankImportController/unbookedBar', ['matched' => 3, 'partial' => true, 'hidden' => $hidden, 'messageId' => $biSmall, 'csrfToken' => 'tok', 'actionBase' => '/backend/finance/bank-import']);
+check('BI10b (owner 2026-12-22) a warning line beside «Verbuchen» only while matched payments are out of sight, with their number: the search hides the 2nd (page 1 at rest, «ahorn») → «Verbucht auch 1 ausgeblendete Zahlung.», a search without hits → «… 2 ausgeblendete Zahlungen.»; both matched shown (status «zugeordnet») → no line although the list is partial',
+    str_contains($biRestM, 'Verbucht auch 1 ausgeblendete Zahlung.') && str_contains($biHidden, 'Verbucht auch 1 ausgeblendete Zahlung.') && $biDetail(['f_payer' => 'ahorn'])->context['hidden'] === 1
+    && str_contains($biNone, 'Verbucht auch 2 ausgeblendete Zahlungen.') && !str_contains($biOnlyHit, 'ausgeblendete') && str_contains($biOnlyHit, '>Alle 2 verbuchen<')
+    && !str_contains($biMain($biSmallHost), 'ausgeblendete') && !str_contains($biBarOf(0), 'ausgeblendete') && str_contains($biBarOf(3), '>Verbucht auch 3 ausgeblendete Zahlungen.</small>')
+    && !str_contains($biBarOf(3), '—'),
+    json_encode([$biDetail([])->context['hidden'] ?? null, $biDetail(['state' => 'matched'])->context['hidden'] ?? null]));
+
 // The row actions stay where the user is: the form's address carries page, search and sort.
 $biOnPage = $biMain($biDetail(['f_payer' => 'Spender', 'sort' => 'amount', 'dir' => 'desc', 'page' => '2']));
 preg_match('~data-fetch-post="(/backend/finance/bank-import/ignore\?[^"]*)"~', $biOnPage, $biUrl);

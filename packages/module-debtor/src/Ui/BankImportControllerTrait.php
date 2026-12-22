@@ -402,6 +402,7 @@ trait BankImportControllerTrait
             'open'         => $open,
             'counts'       => $counts,
             'partial'      => BankTransactionListing::isPartial($state, array_sum($counts)),
+            'hidden'       => self::bankHiddenMatched($counts[TransactionState::Matched->value], $transactions),
             'states'       => self::bankStateLabels(),
             'invoiceBase'  => '/backend/finance/invoice',
         ]);
@@ -431,6 +432,31 @@ trait BankImportControllerTrait
         $id = (int) $message->getId();
 
         return $this->em()->getRepository(BankMessage::class)->stateCounts([$id])[$id];
+    }
+
+    /**
+     * How many matched transactions «Verbuchen» books that the list does not show now (a search, the
+     * status filter, another page) — the bar warns with their number (owner 2026-12-22).
+     *
+     * @param int                   $matched of the whole message
+     * @param list<BankTransaction> $shown   the page the list shows
+     */
+    private static function bankHiddenMatched(int $matched, array $shown): int
+    {
+        $visible = count(array_filter($shown, static fn(BankTransaction $t): bool => $t->state() === TransactionState::Matched));
+
+        return max(0, $matched - $visible);
+    }
+
+    /** The page the list shows under $state — for a row action's answer, which renders the bar again. */
+    private function bankShownTransactions(ListState $state): array
+    {
+        /** @var BankTransactionRepository $repository */
+        $repository = $this->em()->getRepository(BankTransaction::class);
+        $search     = BankTransactionListing::search($state);
+        $paging     = $state->paging($repository->countSearch($search));
+
+        return $paging->total === 0 ? [] : $repository->search($search, $paging->offset(), $paging->pageSize);
     }
 
     /** «Verbuchen»: every matched transaction of the MESSAGE, one unit of work — a search or a page of the list never narrows it. */
@@ -665,6 +691,7 @@ trait BankImportControllerTrait
         $bar = $this->bankRenderPartial('unbookedBar', [
             'matched'    => $counts[TransactionState::Matched->value],
             'partial'    => BankTransactionListing::isPartial($state, array_sum($counts)),
+            'hidden'     => $counts[TransactionState::Matched->value] > 0 ? self::bankHiddenMatched($counts[TransactionState::Matched->value], $this->bankShownTransactions($state)) : 0,
             'messageId'  => (int) $message->getId(),
             'csrfToken'  => $csrf,
             'actionBase' => $this->bankImportListBase(),

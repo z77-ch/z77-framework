@@ -12,12 +12,14 @@
  *
  * «Verbuchen» takes EVERY matched transaction of the message, whatever the list below shows. While
  * the list may leave some out (a search, the status filter, more than one page — `$partial`), the
- * button says so: «Alle n verbuchen». No line beside it (hint sweep 2026-12-22, D7): that the hidden
- * ones are included and that only booking makes the payments is the help's «Verbuchen und
- * Überzahlung» (`detail.help`).
+ * button says so: «Alle n verbuchen». When matched ones are really out of sight (`$hidden` > 0), one
+ * warning line beside the button names their number: «Verbucht auch 3 ausgeblendete Zahlungen.»
+ * (owner 2026-12-22, backend-screen.md §5: a warning stays on the screen). That only booking makes
+ * the payments is the help's «Verbuchen und Überzahlung» (`detail.help`; hint sweep 2026-12-22, D7).
  *
  * @var int $matched   of the whole message
  * @var bool $partial  the list may not show every transaction
+ * @var int $hidden    matched transactions the list does not show now (0 = none, no line)
  * @var int $messageId
  * @var string $csrfToken
  * @var string $actionBase
@@ -34,6 +36,9 @@
                 <span class="be-btn__label"><?= $partial && $matched > 1 ? 'Alle ' . (int) $matched . ' verbuchen' : 'Verbuchen' ?></span>
             </button>
         </form>
+        <?php if (($hidden ?? 0) > 0): ?>
+        <small class="be-list__cell--muted" data-bank-unbooked-hidden="<?= (int) $hidden ?>">Verbucht auch <?= (int) $hidden ?> <?= (int) $hidden === 1 ? 'ausgeblendete Zahlung' : 'ausgeblendete Zahlungen' ?>.</small>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
