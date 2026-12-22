@@ -1,6 +1,6 @@
 # mandator
 
-2026-11-25
+2026-12-22
 
 ## entry
 
@@ -245,6 +245,7 @@ Tested in `tests/project-health.php` (M8–M16c, M24 — adjusted unrun 2026-11-
 
 ## pending
 
+- **MANDATOR-BANK-001 — the mandator has no bank name and no BIC** (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later); a document foot that prints the bank line needs a project config today.
 - **Owner's look — the two hints moved into the help** (2026-12-08, ui-patterns D7, commit `9d7e6ff7`): the two hints the owner had kept on the page on 2026-10-22 — the rule of thumb on letterhead and payment target («Der Mandant ist der Briefkopf … Bankverbindung und Zahlungsempfänger gehören zum Zahlungsziel — beides kann verschieden heissen, und das ist kein Fehler.», a paragraph at the top of the page) and the hint under the field «Hinweis ohne MWST» («Wird auf jeder Rechnung, Gutschrift, Offerte und Auftragsbestätigung unter dem Total gedruckt, solange der Schalter aus ist. Üblich: …») — now stand in `edit.help` (harness G5b / G5c). Owner: «so lassen, ich muss es erst live sehen» — to be judged live; rollback = restore the two paragraphs in `MandatorController/edit.tpl.php` (and G5b / G5c).
 - **Owner's look — VAT return** (waves 1 and 2, 2026-11-25; wave 3 changed nothing in this module; nothing of it was seen in a browser). *«Rhythmus gilt ab» and the account 1179 (wave 1):* run `Version20261126110000` (`z77-db migrate`); Mandant › UID und MWST — the field under «Abrechnungsrhythmus», a change to «Monat» from 01.01. of the next year with every period before posted (accepted, «Davor: Quartal bis …» under the field) and mid-year / with an unposted period (refused at the field); Mandant › Konten — «Vorsteuer, noch nicht abgerechnet» after the VAT-return accounts (1179 pre-filled on a new record, empty on an existing one; an existing chart creates 1179 by hand). *The account 2209 (wave 2):* run `Version20261127140000` (`z77-db migrate`); Mandant › Konten — «MWST-Korrektur, noch nicht abgerechnet» right after «Vorsteuer, noch nicht abgerechnet» (2209 pre-filled on a new record, empty with «prüfen» on an existing one; an existing chart creates 2209 by hand: Passiven, under 220, «Nur durch Module bebuchbar» off); 2200 or 1179 typed there is refused at the field; the setup line «Mandant MWST: Durchgangskonto MWST-Korrektur festlegen» for a liable mandator; the help section. To confirm with it: the setup check asks EVERY existing liable installation for 2209 (by analogy with 1179).
 - **MANDATOR-VAT-SETUP-001 — the setup step with the balances and the carry-over entry** (ADR-041 addendum point 3, review U4 / U6; stage S2): the balances of the VAT accounts on the day before «Abrechnung ab», the manual entries on them since, and the offered one-off entry «Altsaldo MWST auf Abrechnungskonto übertragen» onto `vat-settlement`. Not built here (2026-11-24) — only the fields it reads.

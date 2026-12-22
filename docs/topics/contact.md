@@ -223,6 +223,7 @@ SOURCE=/packages/module-contact/src/Dashboard/ContactDashboard.php
 
 ## pending
 
+- **CONTACT-ADDRESS-ORDER-001 — `AddressSnapshot::lines()` has one fixed order** (salutation and name before the company row) (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later); some letters print the company first and «Frau Anna Beispiel» on one line: a per-project address order.
 - **Owner's look owed — «Übergeordnete Gruppe» as the tree picker (built 2026-12-20):** `module-contact` green on the merged tree 2026-12-20, 282/0. The «Gruppen» block of the contact dialog stays a checkbox list: it takes SEVERAL groups, the shared picker knows one value.
 - **CONTACT-LIMIT-001 — the setting `contactListLimit` does nothing any more** (2026-12-20): its last reader, the debtor master data, is a standard list. Still there: the key in `contactConfig.inc.php`, `ContactService::listLimit()` / `DEFAULT_LIST_LIMIT`, `ContactRepository::countMatching()`, `tests/module-contact.php` section G, the override example of the handbook (`customize-business-module.md` §1.2). Remove them together (a key left in a project's override copy is harmless).
 

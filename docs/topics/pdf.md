@@ -151,6 +151,10 @@ The framework writes PDFs through ONE facade, `Z77\Shared\Pdf\PdfDocument`, over
 
 ## pending
 
+- **PDF-VECTOR-001 — `PdfDocument` draws no vector graphics** (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later): no SVG or paths, so a wordmark or a figure must be a high-resolution PNG (the project used 1200 dpi).
+- **PDF-CMARGIN-001 — `text()` / `paragraph()` indent by FPDF's cell margin (1 mm), undocumented** (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later). In the QR payment part the receipt text stands at x 6 mm instead of 5 mm. CHECK FIRST against the Swiss QR-bill style guide (owner 2026-12-22: before the other gaps).
+- **PDF-PAGES-001 — no page counter that leaves out the payment-part sheet, no «only when more than one sheet»** (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later): the project renders twice to count.
+- **PDF-INTRO-001 — documents have no intro and closing text** («Guten Tag …», «Freundliche Grüsse …») (reported by a consuming project while building its own document PDFs as overrides, 2026-12-22; owner: record, triage later); `AddressSnapshot::greeting()` would give the salutation.
 - **Look at the first real documents in a project font** (PDF-FONT-002): an invoice with its payment part, an order, a dunning notice — on the installation that configures fonts first. The harnesses draw with a test font; fixed positions (a label and its value 32 mm further) were laid out for Helvetica's widths.
 - **Validate the first printed QR-bill** against the SIX validation portal (`validation.iso-payments.ch`) and with a bank's scanner app; adjust `pdf/qrBill` if the portal objects. Place: the owner's installation (z77.ch) — needs the QR-IBAN (debtor.md, PDF-PRINT-001).
 - **Labels per language** for the invoice PDF and the payment part (de / fr / it / en) — with the document texts per language (debtor.md).
