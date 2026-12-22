@@ -75,7 +75,7 @@ final class BankStatementArchive
             error_log('financial bank archive: statement ' . $statement->getId() . ': ' . ($missing ? 'missing file ' : 'SHA-256 mismatch for ') . $path);
             throw new BankRefusedException(
                 BankRefusedException::ARCHIVE,
-                'Die archivierte Datei des Kontoauszugs ' . ($missing ? 'fehlt' : 'ist verändert (Prüfsumme stimmt nicht)') . ' — Datei '
+                'Die archivierte Datei des Kontoauszugs ' . ($missing ? 'fehlt' : 'ist verändert (Prüfsumme stimmt nicht)') . '. Datei '
                 . $path . ' aus der Datensicherung zurückholen; die Ursache steht im Fehlerprotokoll.'
             );
         }

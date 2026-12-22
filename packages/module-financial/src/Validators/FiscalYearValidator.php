@@ -86,7 +86,7 @@ class FiscalYearValidator extends EntityValidator
             return;
         }
         $this->addFieldError('start_date', 'Ein neues Geschäftsjahr beginnt am Tag nach dem Ende von «' . $latest->getCode()
-            . '» (am ' . $expected->format('d.m.Y') . ') — oder, als Vorjahr, endet es am Tag vor dem Beginn von «'
+            . '» (am ' . $expected->format('d.m.Y') . '), oder als Vorjahr endet es am Tag vor dem Beginn von «'
             . $earliest->getCode() . '» (am ' . $priorEnd->format('d.m.Y') . ').');
     }
 
@@ -106,7 +106,7 @@ class FiscalYearValidator extends EntityValidator
         }
         $latestEnd = $start->modify('+' . self::MAX_MONTHS . ' months')->modify('-1 day');
         if ($end > $latestEnd) {
-            $this->addFieldError('end_date', 'Ein Geschäftsjahr dauert höchstens ' . self::MAX_MONTHS . ' Monate — spätestens bis ' . $latestEnd->format('d.m.Y') . '.');
+            $this->addFieldError('end_date', 'Ein Geschäftsjahr dauert höchstens ' . self::MAX_MONTHS . ' Monate, spätestens bis ' . $latestEnd->format('d.m.Y') . '.');
         }
     }
 }

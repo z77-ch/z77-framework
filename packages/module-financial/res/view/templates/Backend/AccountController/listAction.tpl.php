@@ -67,7 +67,7 @@ $renderItems = function (array $ids) use (&$renderItems, $tree, $search, $openAl
         $html .= '<div class="be-list__item' . ($always ? ' be-list__item--open' : '') . '">';
         if ($expandable) {
             $html .= '<input class="be-list__disclosure-input" type="checkbox" id="account-open-' . $id . '" data-fetch-region-keep-value="' . $id . '"'
-                . ' aria-label="' . e('Gruppe ' . $account->getNumber() . ' — ' . $account->getName() . ' aufklappen') . '"'
+                . ' aria-label="' . e('Gruppe ' . $account->getNumber() . ' ' . $account->getName() . ' aufklappen') . '"'
                 . ($openAll || $search->opens($id) ? ' checked' : '') . '>';
         }
         $html .= $this->partial('Backend/AccountController/_row', [

@@ -1105,8 +1105,8 @@ $facts = static function (VatReturnPreview $p): string {
 
     return '';
 };
-check('A5 the PDF names the state of a posted period: «gebucht am 10.04.2026 von harness» (an open one keeps «offen — nicht gebucht»)',
-    $facts($service()->preview($q1)) === 'gebucht am 10.04.2026 von harness' && $facts($service()->preview($q2)) === 'offen — nicht gebucht', $facts($service()->preview($q1)));
+check('A5 the PDF names the state of a posted period: «gebucht am 10.04.2026 von harness» (an open one keeps «offen, nicht gebucht»)',
+    $facts($service()->preview($q1)) === 'gebucht am 10.04.2026 von harness' && $facts($service()->preview($q2)) === 'offen, nicht gebucht', $facts($service()->preview($q1)));
 
 // Lift r1 — the entity transition, the reversal entry the ledger wrote, a protocol row.
 $emLift = $wire();
@@ -1271,11 +1271,11 @@ check('F7 the public answer of financial, lock-free — LedgerService::periodRef
     $ledger->periodRefusal(day('2026-02-01'), true) === 'vat-period-settled' && $ledger->periodRefusal(day('2026-08-01'), true) === 'vat-period-settled'
     && $ledger->periodRefusal(day('2026-08-01'), false) === null && $ledger->periodRefusal(day('2026-11-01'), true) === null
     && $ledger->periodRefusal(day('2025-12-31'), true) === PostingRefusedException::NO_FISCAL_YEAR && $ledger->periodRefusal(day('2025-12-31'), false) === PostingRefusedException::NO_FISCAL_YEAR
-    && $ledger->periodRefusalText('vat-period-settled', day('2026-02-01')) === 'Die MWST-Periode 1. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr'
-    && $ledger->periodRefusalText('vat-period-settled', day('2026-11-01'), $quarter(3)) === 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr'
+    && $ledger->periodRefusalText('vat-period-settled', day('2026-02-01')) === 'Die MWST-Periode 1. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr'
+    && $ledger->periodRefusalText('vat-period-settled', day('2026-11-01'), $quarter(3)) === 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr'
     && (new VatPeriod(day('2026-07-01'), day('2026-07-31'), VatRhythm::Month))->label() === 'Juli 2026' && (new VatPeriod(day('2026-01-01'), day('2026-12-31'), VatRhythm::Year))->label() === 'Jahr 2026'
     && \Z77\Module\Financial\Ui\VatReturnLayout::periodLabel($quarter(3)) === '3. Quartal 2026'
-    && $ledger->periodRefusalText('vat-period-settled', day('2026-11-01')) === 'Die MWST-Periode des 01.11.2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr'
+    && $ledger->periodRefusalText('vat-period-settled', day('2026-11-01')) === 'Die MWST-Periode des 01.11.2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr'
     && thrown(fn() => $ledger->periodRefusalText('account-unknown', day('2026-02-01'))) instanceof \InvalidArgumentException);
 
 // VR-R9 — ONE process: the unit of work makes a plain read (its snapshot starts), the harness connection commits a return
@@ -1444,7 +1444,7 @@ $notSetText       = (new LedgerService($wire(), 'harness'))->periodRefusalText('
 $setStart('2026-12-01');
 check('S4 no rule while the mandator is NOT liable, and none while «Abrechnung ab» is NOT set (a liable mandator that settles its VAT outside z77 — ADR-042 addendum point 6, nothing blocks): a tax line dated before 1.12. posts, periodRefusal() answers null; the sentence without a day names the field',
     $notLiable === 'ok' && $notLiableRefusal === null && $notSet === 'ok' && $notSetRefusal === null
-    && $notSetText === 'Vor «Abrechnung ab» wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht',
+    && $notSetText === 'Vor «Abrechnung ab» wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht',
     json_encode([$notLiable, $notLiableRefusal, $notSet, $notSetRefusal, $notSetText], JSON_UNESCAPED_UNICODE));
 
 $ledger = new LedgerService($wire(), 'harness');
@@ -1452,7 +1452,7 @@ check('S5 the public answer, lock-free — LedgerService::periodRefusal(): `befo
     $ledger->periodRefusal(day('2026-11-30'), true) === 'before-vat-start' && $ledger->periodRefusal(day('2026-11-30'), false) === null
     && $ledger->periodRefusal(day('2026-12-01'), true) === null && $ledger->periodRefusal(day('2025-12-31'), true) === PostingRefusedException::NO_FISCAL_YEAR
     && $ledger->periodRefusal(day('2026-08-01'), true) === 'before-vat-start'
-    && $ledger->periodRefusalText('before-vat-start', day('2026-11-30')) === 'Vor dem 01.12.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht',
+    && $ledger->periodRefusalText('before-vat-start', day('2026-11-30')) === 'Vor dem 01.12.2026 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht',
     json_encode([$ledger->periodRefusal(day('2026-11-30'), true), $ledger->periodRefusal(day('2026-08-01'), true), $ledger->periodRefusalText('before-vat-start', day('2026-11-30'))], JSON_UNESCAPED_UNICODE));
 
 $sRulesSrc  = (string) file_get_contents($root . '/packages/module-financial/src/Services/PostingRules.php');
@@ -1496,8 +1496,8 @@ $today = '2027-07-10';
 $closeQ = $closeFindings('2027', '2027-01-01', '2027-08-31');
 check('P1 the year-close check (UnsettledVatPeriodsCheck, registered under period-close): one BLOCKING finding per VAT period that ENDS in 2027 and is not settled — Q1 and Q2, named by their label; NOT Q3 2027 (it ends on 30.9., in 2028); 2026 lies before «Abrechnung ab»: none',
     $closeQ === [
-        'B Die MWST-Periode 1. Quartal 2027 ist nicht abgerechnet — zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2027-01-01',
-        'B Die MWST-Periode 2. Quartal 2027 ist nicht abgerechnet — zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2027-04-01',
+        'B Die MWST-Periode 1. Quartal 2027 ist nicht abgerechnet. Zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2027-01-01',
+        'B Die MWST-Periode 2. Quartal 2027 ist nicht abgerechnet. Zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2027-04-01',
     ] && $closeFindings('2026', '2026-01-01', '2026-12-31') === []
     && in_array(UnsettledVatPeriodsCheck::class, (require $root . '/packages/module-financial/src/App/Config/financialConfig.inc.php')['openWorkChecks']['period-close'], true),
     json_encode($closeQ, JSON_UNESCAPED_UNICODE));
@@ -1512,8 +1512,8 @@ $refusedP = [
 ];
 check('P2 refused before anything is written: Q2 while Q1 is open `not-next` — the plan names it as its FIRST blocking finding —, Q1 before its end `not-elapsed`, a span that is no period of the calendar `not-a-period`; the sentences; no entry, no number, no row, no voucher',
     $refusedP === ['not-next' => 'not-next', 'not-elapsed' => 'not-elapsed', 'not-a-period' => 'not-a-period']
-    && $p2->blocking()[0]->code === VatReturnRefusal::NOT_NEXT && $p2->blocking()[0]->message === 'Zuerst die MWST-Periode 1. Quartal 2027 abrechnen — die Abrechnungen folgen einander ohne Lücke.'
-    && $early->blocking()[0]->message === 'Die MWST-Periode 1. Quartal 2027 endet erst am 31.03.2027 — gebucht wird nach ihrem Ende.'
+    && $p2->blocking()[0]->code === VatReturnRefusal::NOT_NEXT && $p2->blocking()[0]->message === 'Zuerst die MWST-Periode 1. Quartal 2027 abrechnen. Die Abrechnungen folgen einander ohne Lücke.'
+    && $early->blocking()[0]->message === 'Die MWST-Periode 1. Quartal 2027 endet erst am 31.03.2027. Gebucht wird nach ihrem Ende.'
     && $booksOf('2027') === $before && $vouchers() === [], json_encode([$refusedP, $booksOf('2027'), $before], JSON_UNESCAPED_UNICODE));
 
 $nilPlan = $poster()->plan($q127, day('2027-04-10'));
@@ -1549,7 +1549,7 @@ $changedW    = $why(fn() => $poster()->post($q227, $w->figuresFingerprint, hash(
 check('P5 warnings: the plan of Q2 has ONE warning (the uncoded revenue line on 3400) and its fingerprint; post() without confirming refuses `warnings-unconfirmed` (the warnings ride on the exception), with another fingerprint `warnings-changed`; nothing written',
     count($w->warnings()) === 1 && $w->warnings()[0]->code === 'uncoded-revenue' && $w->blocking() === [] && $w->warningsFingerprint === VatReturnPostingService::warningsFingerprint($w->findings)
     && $unconfirmed instanceof VatReturnRefusedException && $unconfirmed->refusal->reason === VatReturnRefusal::WARNINGS_UNCONFIRMED && count($unconfirmed->findings) === 1
-    && $unconfirmed->getMessage() === 'Die Warnungen der MWST-Abrechnung 2. Quartal 2027 sind nicht bestätigt — lesen und bestätigen, dann buchen.'
+    && $unconfirmed->getMessage() === 'Die Warnungen der MWST-Abrechnung 2. Quartal 2027 sind nicht bestätigt. Lesen und bestätigen, dann buchen.'
     && $changedW === VatReturnRefusal::WARNINGS_CHANGED && $booksOf('2027') === $before, json_encode([$w->findings, $changedW], JSON_UNESCAPED_UNICODE));
 
 $post1($sale('2027-06-20', 'p:q2-late', '100.00', '8.10'));   // lands between the dialog and the click
@@ -1557,7 +1557,7 @@ $before   = $booksOf('2027');
 $changedF = thrown(fn() => $poster()->post($q227, $w->figuresFingerprint, $w->warningsFingerprint, day($today)));
 check('P6 a sale lands between the dialog and the click: post() with the figures fingerprint the poster saw refuses `figures-changed` — the figures filed in the portal are not posted unseen; nothing written',
     $changedF instanceof VatReturnRefusedException && $changedF->refusal->reason === VatReturnRefusal::FIGURES_CHANGED
-    && $changedF->getMessage() === 'Die Zahlen der MWST-Abrechnung 2. Quartal 2027 haben sich seit der Anzeige geändert (eine Buchung kam dazu) — die Abrechnung neu ansehen; was im ePortal schon eingereicht ist, vergleichen.'
+    && $changedF->getMessage() === 'Die Zahlen der MWST-Abrechnung 2. Quartal 2027 haben sich seit der Anzeige geändert (eine Buchung kam dazu). Die Abrechnung neu ansehen; was im ePortal schon eingereicht ist, vergleichen.'
     && $booksOf('2027') === $before, $changedF === null ? 'nothing thrown' : $changedF->getMessage());
 
 $db->executeStatement("UPDATE mandator SET account_vat_settlement = ''");
@@ -1571,10 +1571,10 @@ $db->executeStatement("UPDATE fiscal_period SET state = 'open' WHERE fiscal_year
 check('P7 `account-missing` — the mandator names no settlement account: the plan has the blocking finding and no entry, post() refuses with the sentence; `year-closed` — the year of the period\'s last day closed: refused with the sentence; nothing written',
     $missingPlan->settlement === null && $missingPlan->blocking()[0]->code === VatReturnRefusal::ACCOUNT_MISSING
     && $missing instanceof VatReturnRefusedException && $missing->refusal->reason === VatReturnRefusal::ACCOUNT_MISSING
-    && $missing->getMessage() === 'Für die Abrechnungsbuchung ist kein buchbares Konto «Abrechnungskonto MWST» hinterlegt — im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).'
+    && $missing->getMessage() === 'Für die Abrechnungsbuchung ist kein buchbares Konto «Abrechnungskonto MWST» hinterlegt: im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).'
     && $closedPlan->blocking()[0]->code === VatReturnRefusal::YEAR_CLOSED
     && $closed instanceof VatReturnRefusedException && $closed->refusal->reason === VatReturnRefusal::YEAR_CLOSED
-    && $closed->getMessage() === 'Das Geschäftsjahr 2027 ist abgeschlossen — wieder öffnen (Admin), die MWST abrechnen, wieder abschliessen.'
+    && $closed->getMessage() === 'Das Geschäftsjahr 2027 ist abgeschlossen. Wieder öffnen (Admin), die MWST abrechnen, wieder abschliessen.'
     && $booksOf('2027') === $before, json_encode([$missing?->getMessage(), $closed?->getMessage()], JSON_UNESCAPED_UNICODE));
 
 // P7b — step 6 is FRESH for the mandator too: plan() and post() on ONE request, the mandator already in its identity map (the plan
@@ -1602,7 +1602,7 @@ $codesOf   = static fn(?\Throwable $e): array => $e instanceof VatReturnRefusedE
 $p8Parts   = [
     'lock'        => $p8Refused === PostingRefusedException::VAT_LINE_NOT_COMPUTED,   // the ledger refuses it now — written as an entry from before the lock
     'remainder'   => $remainder instanceof VatReturnRefusedException && $remainder->refusal->reason === VatReturnRefusal::BLOCKED && $codesOf($remainder) === ['vat-account-remainder account:2200'],
-    'message'     => $remainder?->getMessage() === '1 offener Punkt sperrt das Buchen der MWST-Abrechnung 2. Quartal 2027 — siehe «Offene Punkte».',
+    'message'     => $remainder?->getMessage() === '1 offener Punkt sperrt das Buchen der MWST-Abrechnung 2. Quartal 2027. Siehe «Offene Punkte».',
     'open-work'   => $openWork instanceof VatReturnRefusedException && $openWork->refusal->reason === VatReturnRefusal::BLOCKED && $codesOf($openWork) === ['open-work invoice-journal'],
     'shared'      => in_array('vat-account-shared mandator:accounts', array_map(static fn($f): string => $f->code . ' ' . $f->reference, $shared->blocking()), true),
     'no-remainder'=> !in_array('vat-account-remainder account:2200', array_map(static fn($f): string => $f->code . ' ' . $f->reference, $shared->blocking()), true),
@@ -1610,7 +1610,7 @@ $p8Parts   = [
     // gate of post() (assertPostable), not of the plan; before W1-A the shared account summed owed and input tax into
     // one expectation, the lines did not balance and a misleading `settlement-unbalanced` hid the entry.
     'no-unbalanced' => !in_array(\Z77\Module\Financial\VatReturn\VatReturnFinding::SETTLEMENT_UNBALANCED, array_map(static fn($f): string => $f->code, $shared->blocking()), true),
-    'sentence'    => in_array('MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt — so stimmt es nie mit der Steuer der codierten Buchungen überein; für die Vorsteuer ein eigenes Konto im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).', array_map(static fn($f): string => $f->message, $shared->blocking()), true),
+    'sentence'    => in_array('MWST-Konto «2200 Geschuldete MWST (Umsatzsteuer)» ist zugleich für die geschuldete MWST und für die Vorsteuer hinterlegt. So stimmt es nie mit der Steuer der codierten Buchungen überein; für die Vorsteuer ein eigenes Konto im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).', array_map(static fn($f): string => $f->message, $shared->blocking()), true),
     'no-return'   => $booksOf('2027')[4] === $before[4],
     'retracted'   => $count('journal_entry', "idempotency_key = 'p:q2-2200'") === 0,
 ];
@@ -1712,7 +1712,7 @@ $hintNotLiable = (new UnsettledVatPeriodsCheck($wire()))->hint();
 $db->executeStatement("UPDATE mandator SET liable_to_vat = 1, vat_settlement_from = '2027-01-01'");
 check('G2 without «Abrechnung ab» NOTHING blocks the close (ADR-042 addendum point 6, owner 2026-11-24): no finding for 2028 although nothing of it is settled; the hint a screen may show (not a registry warning — that would need a tick at every close); no hint while the day is set; not liable (no day, but returns posted — Q1 to Q3 2027) the hint of the missing «Abrechnung bis»',
     $noFindings === [] && $hintSet === null && $hintNotLiable === UnsettledVatPeriodsCheck::HINT_NO_END
-    && $hintUnset === 'Der Mandant ist mehrwertsteuerpflichtig, aber «Abrechnung ab» ist nicht festgelegt — z77 prüft beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist.',
+    && $hintUnset === 'Der Mandant ist mehrwertsteuerpflichtig, aber «Abrechnung ab» ist nicht festgelegt, daher prüft z77 beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist.',
     json_encode([$noFindings, $hintSet, $hintUnset, $hintNotLiable], JSON_UNESCAPED_UNICODE));
 
 // G2b — the FALSE PASS of the review (finding 5): settings that no longer yield periods although «Abrechnung ab» is set and
@@ -1729,8 +1729,8 @@ $withBisFindings  = $closeFindings('2028', '2027-09-01', '2028-08-31');
 $hintWithBis      = (new UnsettledVatPeriodsCheck($wire()))->hint();
 $db->executeStatement('UPDATE mandator SET liable_to_vat = 1, vat_settlement_until = NULL');
 check('G2b settings that stopped yielding periods while «Abrechnung ab» is set and returns are posted: the rhythm cleared — no finding (no block), hint() names it with the gate\'s sentence; the liability switched off without «Abrechnung bis» — no finding, hint() asks for «Abrechnung bis»; not liable WITH «Abrechnung bis» 30.6.2028 the check runs again (Q3 2027 – Q2 2028 unsettled → four findings) and there is no hint',
-    $noRhythmFindings === [] && $hintNoRhythm === 'Die MWST-Einstellungen des Mandanten ergeben keine MWST-Perioden — z77 prüft beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist. Abrechnungsrhythmus nicht festgelegt — im Mandanten festlegen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).'
-    && $noLiableFindings === [] && $hintNoLiable === 'Der Mandant ist nicht mehr mehrwertsteuerpflichtig, aber «Abrechnung bis» ist nicht festgelegt — z77 prüft beim Abschluss nicht mehr, ob die MWST bis zum Ende der Pflicht abgerechnet ist; «Abrechnung bis» festlegen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).'
+    $noRhythmFindings === [] && $hintNoRhythm === 'Die MWST-Einstellungen des Mandanten ergeben keine MWST-Perioden, daher prüft z77 beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist. Abrechnungsrhythmus nicht festgelegt. Im Mandanten festlegen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).'
+    && $noLiableFindings === [] && $hintNoLiable === 'Der Mandant ist nicht mehr mehrwertsteuerpflichtig, aber «Abrechnung bis» ist nicht festgelegt, daher prüft z77 beim Abschluss nicht mehr, ob die MWST bis zum Ende der Pflicht abgerechnet ist; «Abrechnung bis» festlegen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).'
     && count($withBisFindings) === 4 && $hintWithBis === null,
     json_encode([$noRhythmFindings, $hintNoRhythm, $noLiableFindings, $hintNoLiable, $withBisFindings, $hintWithBis], JSON_UNESCAPED_UNICODE));
 
@@ -1910,11 +1910,11 @@ $emIn   = $wire();
 $nested = thrown(fn() => $emIn->getTransaction(VatReturn::class)->run(fn() => (new VatReturnPostingService($emIn, 'harness'))->lift($q2Id, $q2Ver, 'Irrtum')));
 check('L1 lift() refused before anything is written, each with its sentence: no reason (blank) `no-reason`, 501 characters `reason-too-long`, an unknown id `not-found`, another version `stale`, Q1 2028 while Q2 2028 is live `not-latest` (naming the later one, the fix its period); inside an open unit of work a LogicException; the books untouched',
     $l1 === [
-        'empty'    => 'no-reason: Eine MWST-Abrechnung wird nur mit einem Grund aufgehoben — den Grund angeben.',
-        'too long' => 'reason-too-long: Der Grund ist länger als 500 Zeichen — das Protokoll hält ihn ganz oder gar nicht; kürzer fassen.',
+        'empty'    => 'no-reason: Eine MWST-Abrechnung wird nur mit einem Grund aufgehoben. Den Grund angeben.',
+        'too long' => 'reason-too-long: Der Grund ist länger als 500 Zeichen. Das Protokoll hält ihn ganz oder gar nicht; kürzer fassen.',
         'unknown'  => 'not-found: Diese MWST-Abrechnung gibt es nicht.',
-        'stale'    => 'stale: Die MWST-Abrechnung wurde inzwischen geändert — die Seite neu laden und nochmals versuchen.',
-        'earlier'  => 'not-latest: Aufgehoben wird nur die neueste MWST-Abrechnung — zuerst die Abrechnung 2. Quartal 2028 aufheben, dann diese (1. Quartal 2028).',
+        'stale'    => 'stale: Die MWST-Abrechnung wurde inzwischen geändert. Die Seite neu laden und nochmals versuchen.',
+        'earlier'  => 'not-latest: Aufgehoben wird nur die neueste MWST-Abrechnung. Zuerst die Abrechnung 2. Quartal 2028 aufheben, dann diese (1. Quartal 2028).',
     ] && $notLatestFix instanceof VatReturnRefusedException && $notLatestFix->refusal->fix === 'vat-return:2028-04-01'
     && $nested instanceof \LogicException && str_contains($nested->getMessage(), 'owns its unit of work') && $booksOf('2028') === $before,
     json_encode([$l1, $nested?->getMessage(), $booksOf('2028'), $before], JSON_UNESCAPED_UNICODE));
@@ -1924,7 +1924,7 @@ $closedL = $refusedAs(fn() => $poster()->lift($q2Id, $q2Ver, 'Irrtum'));
 (new FiscalYearCloseService($wire(), 'harness'))->reopen($fyId('2028'), 'Harness L2');
 $after = $booksOf('2028');
 check('L2 the year of the settlement entry closed: `year-closed` (2028 closed, then reopened) — no filed date guards a lift any more (posted means filed, owner 2026-11-25; lifting is the admin\'s emergency brake); nothing written',
-    $closedL === 'year-closed: Das Geschäftsjahr 2028 ist abgeschlossen — wieder öffnen (Admin), dann die MWST-Abrechnung 2. Quartal 2028 aufheben.'
+    $closedL === 'year-closed: Das Geschäftsjahr 2028 ist abgeschlossen. Wieder öffnen (Admin), dann die MWST-Abrechnung 2. Quartal 2028 aufheben.'
     && $after === $before,
     json_encode([$closedL, $after, $before], JSON_UNESCAPED_UNICODE));
 
@@ -1943,7 +1943,7 @@ $q2Text  = 'MWST-Abrechnung 2. Quartal 2028' . ($q2Rev > 1 ? " (Neuerstellung {$
 $after   = $booksOf('2028');
 check("G12a lift Q2 2028 (r{$q2Rev}): the settlement entry 2028/{$settle['number']} is REVERSED through the ledger — key {$revKey}, dated 30.6.2028 (the entry's own date), «Aufgehoben: {$q2Text} — {reason}» (whitespace of the reason folded), generated, origin vat-return with the same reference, `reversal_of` the entry, posted by harness; lines Dr 2201 40.50 / Cr 2200 40.50 against the entry's Dr 2200 / Cr 2201 —; the entry itself untouched (text, version, lines)",
     $sLines === ['2200 D 40.50', '2201 C 40.50'] && $linesOf($revKey) === ['2200 C 40.50', '2201 D 40.50'] && $rev['entry_date'] === '2028-06-30'
-    && $rev['text'] === "Aufgehoben: {$q2Text} — Rechnung L-1 vom 29.06.2028 fehlte" && $rev['kind'] === 'generated' && $rev['source_type'] === 'vat-return'
+    && $rev['text'] === "Aufgehoben: {$q2Text}, Rechnung L-1 vom 29.06.2028 fehlte" && $rev['kind'] === 'generated' && $rev['source_type'] === 'vat-return'
     && $rev['source_ref'] === "2028-04-01/2028-06-30/r{$q2Rev}" && (int) $rev['reversal_of_id'] === (int) $settle['id'] && $rev['created_by'] === 'harness'
     && $db->fetchAssociative('SELECT id, number, text, version FROM journal_entry WHERE idempotency_key = ?', [$sKey]) === $settle && $linesOf($sKey) === $sLines,
     json_encode([$sLines, $linesOf($revKey), $rev], JSON_UNESCAPED_UNICODE));
@@ -1971,7 +1971,7 @@ check('G12c after the lift the freeze releases EXACTLY Q2 2028: the missing invo
     $released === 'ok' && $releasedBuy === 'ok' && $stillQ1 === 'vat-period-settled'
     && !$svcL->isSettled($q228) && $svcL->isSettled($q128) && $span($svcL->nextReturn(day('2028-07-10'))) === '2028-04-01..2028-06-30' && $svcL->settlement()->latest()?->getId() === $q1Id
     && $rowQ2?->stateLabel === 'offen' && $rowQ2?->posted === null && $rowQ2?->lifted?->getId() === $q2Id
-    && $closeL === ['B Die MWST-Periode 2. Quartal 2028 ist nicht abgerechnet — zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2028-04-01']
+    && $closeL === ['B Die MWST-Periode 2. Quartal 2028 ist nicht abgerechnet. Zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen). @vat-return:2028-04-01']
     && $balQ2 === ['1170' => '-24.30', '2200' => '121.50', '2201' => '0.00'],
     json_encode([$released, $releasedBuy, $stillQ1, $rowQ2?->stateLabel, $closeL, $balQ2], JSON_UNESCAPED_UNICODE));
 
@@ -2085,7 +2085,7 @@ $balQ3    = $vatBalances('2027-07-01', '2027-09-30');
 check('L4 from the latest backwards, one by one — Q3 2028, Q2 2028, Q1 2028, Q4 2027 and Q3 2027 lifted; Q3 2027 spans the CLOSED 2027 and 2028: its reversal goes into 2028, dated 30.9.2027 (the entry\'s year is open — the earlier year is not asked); over Q3 2027 the VAT accounts carry the coded tax of both years again (2200 243.00 Cr, 1170 40.50 Dr, 1171 16.20 Dr), 2201 nothing; Q2 2027 is the latest now and refused `year-closed` (its entry lies in the closed 2027); «Neue Abrechnung» Q3 2027',
     $chain === ['2028-07-01' => 'ok', '2028-04-01' => 'ok', '2028-01-01' => 'ok', '2027-10-01' => 'ok', '2027-07-01' => 'ok']
     && $g14Rev === ['entry_date' => '2027-09-30', 'code' => '2028'] && $balQ3 === ['1170' => '-40.50', '1171' => '-16.20', '2200' => '243.00', '2201' => '0.00']
-    && $closed27 === 'year-closed: Das Geschäftsjahr 2027 ist abgeschlossen — wieder öffnen (Admin), dann die MWST-Abrechnung 2. Quartal 2027 aufheben.'
+    && $closed27 === 'year-closed: Das Geschäftsjahr 2027 ist abgeschlossen. Wieder öffnen (Admin), dann die MWST-Abrechnung 2. Quartal 2027 aufheben.'
     && $svcB->settlement()->latest()?->getId() === $q227Id && !$svcB->isSettled($q327) && $span($svcB->nextReturn(day('2028-10-10'))) === '2027-07-01..2027-09-30',
     json_encode([$chain, $g14Rev, $balQ3, $closed27], JSON_UNESCAPED_UNICODE));
 
@@ -2116,7 +2116,7 @@ $db->executeStatement("UPDATE account SET active = 0 WHERE number = '1171'");
 $v1Plan = $poster()->plan($vq327, day($vToday));
 $v1     = $vRefused(fn() => $postReturn($vq327, $vToday));
 $db->executeStatement("UPDATE account SET active = 1 WHERE number = '1171'");
-$v1Text = 'Das MWST-Konto «1171 ' . $v1Name . '» ist nicht buchbar (inaktiv, eine Gruppe oder nicht im Kontenplan) — die Abrechnungsbuchung braucht es: das Konto wieder buchbar machen oder ein anderes im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).';
+$v1Text = 'Das MWST-Konto «1171 ' . $v1Name . '» ist nicht buchbar (inaktiv, eine Gruppe oder nicht im Kontenplan). Die Abrechnungsbuchung braucht es: das Konto wieder buchbar machen oder ein anderes im Mandanten hinterlegen (Stammdaten › Firma › Mandant, Reiter «Konten»).';
 check('V1 a VAT account of the settlement entry inactive (1171): the plan has the BLOCKING finding `account-missing` and no entry; post() refuses `account-missing` with the sentence; nothing written',
     $v1Plan->settlement === null && in_array(VatReturnRefusal::ACCOUNT_MISSING . ' ' . $v1Text, array_map(static fn($f): string => $f->code . ' ' . $f->message, $v1Plan->blocking()), true)
     && $v1 === VatReturnRefusal::ACCOUNT_MISSING . ': ' . $v1Text && [$booksOf('2028'), count($vouchers())] === $before,
@@ -2131,7 +2131,7 @@ $v2        = $vRefused(fn() => $postReturn($vq327, $vToday));
 $v2After   = [$booksOf('2028'), count($vouchers())];
 $inLedger(static fn(LedgerService $l) => $l->retract($foreignKey, VatReturnService::SOURCE_TYPE));
 check('V2 the LEDGER refuses the settlement entry (a foreign entry under its key ' . $foreignKey . '): `ledger-refused` with one German sentence — not the ledger\'s IdempotencyConflictException; nothing written, no voucher',
-    $v2 === "ledger-refused: Die Abrechnungsbuchung der MWST-Periode 3. Quartal 2027 geht nicht: unter ihrem Schlüssel {$foreignKey} steht schon eine andere Buchung im Journal (2028/{$foreignNo}) — nichts gebucht; bitte melden."
+    $v2 === "ledger-refused: Die Abrechnungsbuchung der MWST-Periode 3. Quartal 2027 geht nicht: unter ihrem Schlüssel {$foreignKey} steht schon eine andere Buchung im Journal (2028/{$foreignNo}), nichts gebucht; bitte melden."
     && $v2After === $before, json_encode([$v2, $v2After, $before], JSON_UNESCAPED_UNICODE));
 
 // V3 — a period that overlaps a live return: the rhythm switched to «year» after Q1 / Q2 2027 were posted. Before the fix the plan
@@ -2143,7 +2143,7 @@ $v3Round = $vRefused(fn() => $postReturn($year27, $vToday));
 $v3Post  = $vRefused(fn() => $poster()->post($year27, str_repeat('0', 64), null, day($vToday)));
 $v3Fix   = thrown(fn() => $poster()->plan($year27, day($vToday)));
 $db->executeStatement("UPDATE mandator SET vat_settlement_rhythm = 'quarter'");
-$v3Text  = 'period-overlaps: Die MWST-Periode Jahr 2027 überschneidet sich mit der gebuchten MWST-Abrechnung 1. Quartal 2027 — Abrechnungsrhythmus oder «Abrechnung ab» wurden geändert, nachdem Abrechnungen gebucht waren; die Einstellung im Mandanten zurücksetzen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).';
+$v3Text  = 'period-overlaps: Die MWST-Periode Jahr 2027 überschneidet sich mit der gebuchten MWST-Abrechnung 1. Quartal 2027. Abrechnungsrhythmus oder «Abrechnung ab» wurden geändert, nachdem Abrechnungen gebucht waren; die Einstellung im Mandanten zurücksetzen (Stammdaten › Firma › Mandant, Reiter «UID und MWST»).';
 check('V3 the rhythm changed to «year» after quarterly returns were posted: the year 2027 overlaps the live Q1 / Q2 2027 — plan() and post() refuse `period-overlaps` with the sentence (fix `mandator:vat`), no unique-index violation; nothing written',
     $v3Round === $v3Text && $v3Post === $v3Text && $v3Fix instanceof VatReturnRefusedException && $v3Fix->refusal->fix === 'mandator:vat'
     && [$booksOf('2028'), count($vouchers())] === $before, json_encode([$v3Round, $v3Post], JSON_UNESCAPED_UNICODE));
@@ -2179,7 +2179,7 @@ $db->executeStatement("UPDATE account SET postable = 0 WHERE number = '2201'");
 $v6 = $vRefused(fn() => $poster()->lift($v6Id, $v6Ver, 'V: 2201 ist eine Gruppe'));
 $db->executeStatement("UPDATE account SET postable = 1 WHERE number = '2201'");
 check('V6 lift() while 2201 (an account of the settlement entry) is a group: refused `ledger-refused` with the sentence; nothing written, the return still live',
-    $v6 === 'ledger-refused: Die MWST-Abrechnung 2. Quartal 2028 lässt sich nicht aufheben: ein Konto der Buchung gibt es nicht mehr, ist eine Gruppe oder inaktiv — nichts aufgehoben; das Konto im Kontenplan wieder buchbar machen.'
+    $v6 === 'ledger-refused: Die MWST-Abrechnung 2. Quartal 2028 lässt sich nicht aufheben: ein Konto der Buchung gibt es nicht mehr, ist eine Gruppe oder inaktiv, nichts aufgehoben; das Konto im Kontenplan wieder buchbar machen.'
     && $booksOf('2028') === $before && $liveOf('2028-04-01') !== [], json_encode($v6, JSON_UNESCAPED_UNICODE));
 
 // V7 — lock step 4 in the EARLIER fiscal year of a spanning period: Q3 2028 ends in 2029, so step 1 locks the journal range of 2029
@@ -2252,7 +2252,7 @@ $v13Plan = $poster()->plan($vq329, day('2029-10-10'));
 $v13Post = $vRefused(fn() => $postReturn($vq329, '2029-10-10'));
 check('V13 `no-fiscal-year`: Q3 2029 ends on 30.9.2029, which no fiscal year holds — the plan\'s first blocking finding, post() refuses with the sentence (Q1 and Q2 2029 posted before as nil returns)',
     $v13 === ['ok', 'ok'] && $v13Plan->blocking()[0]->code === VatReturnRefusal::NO_FISCAL_YEAR
-    && $v13Post === 'no-fiscal-year: Kein Geschäftsjahr enthält den 30.09.2029 — zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).', json_encode([$v13, $v13Post], JSON_UNESCAPED_UNICODE));
+    && $v13Post === 'no-fiscal-year: Kein Geschäftsjahr enthält den 30.09.2029. Zuerst das Geschäftsjahr eröffnen (Finanzen › Geschäftsjahre).', json_encode([$v13, $v13Post], JSON_UNESCAPED_UNICODE));
 
 // V14 — `fiscal-year-changed`: the harness holds the writer row; a worker posts Q3 2029 (its look before the unit of work: no year
 // holds 30.9.2029) and waits at the writer row; meanwhile the year 2030 is opened; the harness releases — the worker's locks find

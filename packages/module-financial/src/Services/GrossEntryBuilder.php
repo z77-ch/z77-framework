@@ -202,7 +202,7 @@ final class GrossEntryBuilder
             }
             if (!$split->reverseCharge && $this->codes->findByCode($split->code)?->category()?->isDebitNatural() !== true) {
                 throw new GrossEntryRefusedException(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $split->code
-                    . ' lässt sich nicht getrennt buchen — nur Vorsteuer und Bezugsteuer.', $i);
+                    . ' lässt sich nicht getrennt buchen, nur Vorsteuer und Bezugsteuer.', $i);
             }
             if (!$split->reverseCharge && $split->account !== null) {
                 $transit ??= $this->transitAccount($i);
@@ -256,7 +256,7 @@ final class GrossEntryBuilder
     public static function moduleOnlyRefusal(Account $account): ?string
     {
         return $account->isModulePostingOnly()
-            ? '«' . $account->label() . '» ist nur durch Module bebuchbar (Sammelkonto) — ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
+            ? '«' . $account->label() . '» ist nur durch Module bebuchbar (Sammelkonto). Ein anderes Konto wählen; Korrekturen laufen über das Modul, das das Konto führt.'
             : null;
     }
 
@@ -285,7 +285,7 @@ final class GrossEntryBuilder
     private function prepare(\DateTimeImmutable $date, string $counter, array $parts, ?bool $liableToVat, array $keptCodes, \DateTimeImmutable $rateDate, bool $reverseCharge): array
     {
         if ($parts === []) {
-            throw new GrossEntryRefusedException(GrossEntryRefusedException::ENTRY, 'Keine Zeile — mindestens ein Betrag ist nötig.');
+            throw new GrossEntryRefusedException(GrossEntryRefusedException::ENTRY, 'Keine Zeile. Mindestens ein Betrag ist nötig.');
         }
         $parts    = array_values($parts);
         $accounts = [];
@@ -300,7 +300,7 @@ final class GrossEntryBuilder
             }
             foreach ([$part->gross, $part->voucherTax, $part->taxBase] as $amount) {
                 if ($amount !== null && $amount->currency !== $this->currency) {
-                    throw new GrossEntryRefusedException(GrossEntryRefusedException::AMOUNT, 'Betrag in ' . $amount->currency . ' — gebucht wird nur in der Buchungswährung '
+                    throw new GrossEntryRefusedException(GrossEntryRefusedException::AMOUNT, 'Betrag in ' . $amount->currency . '. Gebucht wird nur in der Buchungswährung '
                         . $this->currency . ', Fremdwährung ist noch nicht möglich.', $i);
                 }
             }
@@ -308,7 +308,7 @@ final class GrossEntryBuilder
                 throw new GrossEntryRefusedException(GrossEntryRefusedException::AMOUNT, 'Der Betrag muss grösser als 0 sein.', $i);
             }
             if ($liableToVat === false && $part->taxCode !== null) {
-                throw new GrossEntryRefusedException(GrossEntryRefusedException::TAX_CODE, 'Der Mandant ist nicht MWST-pflichtig — nur «ohne MWST» ist möglich (MWST-Code '
+                throw new GrossEntryRefusedException(GrossEntryRefusedException::TAX_CODE, 'Der Mandant ist nicht MWST-pflichtig, nur «ohne MWST» ist möglich (MWST-Code '
                     . $part->taxCode . ' entfernen).', $i);
             }
             if ($part->kind === GrossPartKind::TaxOnly && $part->taxCode === null) {
@@ -344,7 +344,7 @@ final class GrossEntryBuilder
             throw new GrossEntryRefusedException($field, 'Konto ' . $m[1] . ' gibt es nicht.', $part);
         }
         if (!$account->isPostable()) {
-            throw new GrossEntryRefusedException($field, '«' . $account->label() . '» ist eine Gruppe — nicht bebuchbar.', $part);
+            throw new GrossEntryRefusedException($field, '«' . $account->label() . '» ist eine Gruppe, nicht bebuchbar.', $part);
         }
         if (!$account->isActive()) {
             throw new GrossEntryRefusedException($field, '«' . $account->label() . '» ist inaktiv.', $part);
@@ -352,7 +352,7 @@ final class GrossEntryBuilder
         // Numeric array keys come back as int — compare as strings.
         if ($date !== null && $this->vatAccounts !== null
             && in_array($account->getNumber(), array_map('strval', array_keys($this->vatAccounts->lockedAccounts($date))), true)) {
-            throw new GrossEntryRefusedException($field, '«' . $account->label() . '» ist ein MWST-Konto — es nimmt nur die berechnete Steuer aus einem MWST-Code '
+            throw new GrossEntryRefusedException($field, '«' . $account->label() . '» ist ein MWST-Konto. Es nimmt nur die berechnete Steuer aus einem MWST-Code '
                 . '(Zahlungen an die ESTV über das Abrechnungskonto MWST).', $part);
         }
 
@@ -375,16 +375,16 @@ final class GrossEntryBuilder
             throw $refuse(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $part->taxCode . ' gibt es nicht.');
         }
         if (!$code->isActive() && !in_array($code->getCode(), $keptCodes, true)) {
-            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $code->getCode() . ' ist inaktiv — nur bestehende Buchungen behalten ihn.');
+            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $code->getCode() . ' ist inaktiv, nur bestehende Buchungen behalten ihn.');
         }
         $category = $code->category();
         if ($category === null || ($category === TaxCategory::ReverseCharge && !$reverseCharge)) {
             throw $refuse(GrossEntryRefusedException::TAX_CODE, $category === null
                 ? 'MWST-Code ' . $code->getCode() . ' hat eine unbekannte Kategorie «' . $code->getCategory() . '».'
-                : 'Bezugsteuer (' . $code->getCode() . ') wird auf beiden Seiten gebucht — als Sammelbuchung erfassen.');
+                : 'Bezugsteuer (' . $code->getCode() . ') wird auf beiden Seiten gebucht. Als Sammelbuchung erfassen.');
         }
         if ($category->isManualOnly()) {
-            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur — nur als Sammelbuchung.');
+            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'MWST-Code ' . $code->getCode() . ' ist eine Vorsteuerkorrektur, nur als Sammelbuchung.');
         }
         if ($part->taxBase !== null && $category !== TaxCategory::ReverseCharge) {
             throw $refuse(GrossEntryRefusedException::AMOUNT, 'Eine eigene Bemessungsgrundlage gibt es nur bei Bezugsteuer.');
@@ -424,19 +424,19 @@ final class GrossEntryBuilder
         if ($part->voucherTax !== null) {
             $entered = $part->voucherTax;
             if ($entered->isNegative()) {
-                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Kein Steuerbetrag (z.B. 29.97) — leer lassen, um ihn zu berechnen.');
+                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Kein Steuerbetrag (z.B. 29.97). Leer lassen, um ihn zu berechnen.');
             }
             if ($untaxed && !$entered->isZero()) {
-                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'MWST-Code ' . $code->getCode() . ' ist steuerfrei — kein Steuerbetrag.');
+                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'MWST-Code ' . $code->getCode() . ' ist steuerfrei, kein Steuerbetrag.');
             }
             if ($entered->isZero() && !$computed->isZero()) {
-                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier ' . AmountFormat::of($computed) . ') — sonst die MwSt-Zeile ausschalten.');
+                throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier ' . AmountFormat::of($computed) . '). Sonst die MwSt-Zeile ausschalten.');
             }
             $deviation = $entered->subtract($computed);
             $limit     = self::taxCorrectionLimit($computed);
             if ($deviation->greaterThan($limit) || $deviation->negate()->greaterThan($limit)) {
                 throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Steuerbetrag ' . AmountFormat::of($entered) . ' weicht um ' . AmountFormat::of($deviation) . ' vom berechneten '
-                    . AmountFormat::of($computed) . ' ab — erlaubt sind höchstens ' . AmountFormat::of($limit) . ' (Rundung laut Beleg). Andere Steuer als Sammelbuchung erfassen.');
+                    . AmountFormat::of($computed) . ' ab. Erlaubt sind höchstens ' . AmountFormat::of($limit) . ' (Rundung laut Beleg). Andere Steuer als Sammelbuchung erfassen.');
             }
             $tax = $entered;
         }
@@ -467,10 +467,10 @@ final class GrossEntryBuilder
     private function taxOnly(GrossPart $part, TaxCode $code, TaxCategory $category, \DateTimeImmutable $rateDate, Account $credit, \Closure $refuse): GrossSplit
     {
         if (!$category->allowsTaxOnly()) {
-            throw $refuse(GrossEntryRefusedException::TAX_CODE, '«Nur Steuer» geht nur mit einem Vorsteuer-Code (VM oder VI) — nicht mit ' . $code->getCode() . '.');
+            throw $refuse(GrossEntryRefusedException::TAX_CODE, '«Nur Steuer» geht nur mit einem Vorsteuer-Code (VM oder VI), nicht mit ' . $code->getCode() . '.');
         }
         if ($part->voucherTax !== null) {
-            throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, '«Nur Steuer»: der Betrag ist die Steuer — kein eigener Steuerbetrag.');
+            throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, '«Nur Steuer»: der Betrag ist die Steuer, kein eigener Steuerbetrag.');
         }
         try {
             $rate = $this->rates->resolve($code->getCode(), $rateDate)->rate;
@@ -496,7 +496,7 @@ final class GrossEntryBuilder
     private function reverseCharge(GrossPart $part, TaxCode $code, \DateTimeImmutable $rateDate, Account $debit, Account $credit, \Closure $refuse): GrossSplit
     {
         if ($part->voucherTax !== null) {
-            throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Bezugsteuer wird berechnet — kein Steuerbetrag laut Beleg.');
+            throw $refuse(GrossEntryRefusedException::TAX_AMOUNT, 'Bezugsteuer wird berechnet, kein Steuerbetrag laut Beleg.');
         }
         $base = $part->taxBase ?? $part->gross;
         if (!$base->isPositive()) {
@@ -516,11 +516,11 @@ final class GrossEntryBuilder
         try {
             foreach ($this->vatAccountMap()->taxLines($code->getCode(), $rateDate) as $line) {
                 if ($line['account'] === null) {
-                    throw $refuse(GrossEntryRefusedException::ENTRY, 'Für die Bezugsteuer (Code ' . $code->getCode() . ') fehlt ein MWST-Konto — ' . LedgerService::MANDATOR_HINT . '.');
+                    throw $refuse(GrossEntryRefusedException::ENTRY, 'Für die Bezugsteuer (Code ' . $code->getCode() . ') fehlt ein MWST-Konto: ' . LedgerService::MANDATOR_HINT . '.');
                 }
                 $number = (string) $line['account'];
                 if (!$this->ledger->accountExists($number)) {
-                    throw $refuse(GrossEntryRefusedException::ENTRY, 'Das Steuerkonto ' . $number . ' (Mandant, Bezugsteuer ' . $code->getCode() . ') gibt es nicht, oder es ist eine Gruppe oder inaktiv — ' . LedgerService::MANDATOR_HINT . '.');
+                    throw $refuse(GrossEntryRefusedException::ENTRY, 'Das Steuerkonto ' . $number . ' (Mandant, Bezugsteuer ' . $code->getCode() . ') gibt es nicht, oder es ist eine Gruppe oder inaktiv: ' . LedgerService::MANDATOR_HINT . '.');
                 }
                 if ($line['key'] === LedgerService::VAT_OWED_ACCOUNT) {
                     $owed = $number;
@@ -529,14 +529,14 @@ final class GrossEntryBuilder
                 }
             }
         } catch (UnmappedTaxCodeException $e) {
-            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'Bezugsteuer-Code ' . $code->getCode() . ' hat im MWST-Formular kein Vorsteuerfeld — BM, BI, BM2 oder BI2 verwenden.', $e);
+            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'Bezugsteuer-Code ' . $code->getCode() . ' hat im MWST-Formular kein Vorsteuerfeld. BM, BI, BM2 oder BI2 verwenden.', $e);
         } catch (FormMappingException $e) {
-            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'Für den ' . $rateDate->format('d.m.Y') . ' gibt es kein MWST-Formular — Bezugsteuer ' . $code->getCode() . ' geht dort nicht.', $e);
+            throw $refuse(GrossEntryRefusedException::TAX_CODE, 'Für den ' . $rateDate->format('d.m.Y') . ' gibt es kein MWST-Formular. Bezugsteuer ' . $code->getCode() . ' geht dort nicht.', $e);
         } catch (VatAccountUnavailableException $e) {
             throw $refuse(GrossEntryRefusedException::ENTRY, $e->getMessage(), $e);
         }
         if ($owed === null || $input === null) {
-            throw $refuse(GrossEntryRefusedException::ENTRY, 'Für die Bezugsteuer (Code ' . $code->getCode() . ') fehlt ein MWST-Konto — ' . LedgerService::MANDATOR_HINT . '.');
+            throw $refuse(GrossEntryRefusedException::ENTRY, 'Für die Bezugsteuer (Code ' . $code->getCode() . ') fehlt ein MWST-Konto: ' . LedgerService::MANDATOR_HINT . '.');
         }
 
         return new GrossSplit(
@@ -566,7 +566,7 @@ final class GrossEntryBuilder
         $debitPl  = self::isProfitAndLoss($debit);
         $creditPl = self::isProfitAndLoss($credit);
         if ($debitPl && $creditPl) {
-            throw $refuse(GrossEntryRefusedException::ENTRY, 'Soll und Haben sind beides Aufwand- oder Ertragskonten — welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.');
+            throw $refuse(GrossEntryRefusedException::ENTRY, 'Soll und Haben sind beides Aufwand- oder Ertragskonten. Welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.');
         }
 
         return $debitPl || (!$creditPl && $debitNatural);
@@ -587,10 +587,10 @@ final class GrossEntryBuilder
             throw $refuse(GrossEntryRefusedException::ENTRY, $e->getMessage(), $e);
         }
         if ($account === null) {
-            throw $refuse(GrossEntryRefusedException::ENTRY, 'Für MWST-Kategorie «' . $category->value . '» (Code ' . $code->getCode() . ') ist kein Steuerkonto hinterlegt — ' . LedgerService::MANDATOR_HINT . '.');
+            throw $refuse(GrossEntryRefusedException::ENTRY, 'Für MWST-Kategorie «' . $category->value . '» (Code ' . $code->getCode() . ') ist kein Steuerkonto hinterlegt: ' . LedgerService::MANDATOR_HINT . '.');
         }
         if (!$this->ledger->accountExists($account)) {
-            throw $refuse(GrossEntryRefusedException::ENTRY, 'Das Steuerkonto ' . $account . ' (Mandant, Kategorie ' . $category->value . ') gibt es nicht, oder es ist eine Gruppe oder inaktiv — ' . LedgerService::MANDATOR_HINT . '.');
+            throw $refuse(GrossEntryRefusedException::ENTRY, 'Das Steuerkonto ' . $account . ' (Mandant, Kategorie ' . $category->value . ') gibt es nicht, oder es ist eine Gruppe oder inaktiv: ' . LedgerService::MANDATOR_HINT . '.');
         }
 
         return $account;
@@ -603,7 +603,7 @@ final class GrossEntryBuilder
      */
     private function transitAccount(int $part): string
     {
-        $missing = 'Für «Vorsteuer, noch nicht abgerechnet» ist kein Konto hinterlegt — ' . LedgerService::MANDATOR_HINT . '.';
+        $missing = 'Für «Vorsteuer, noch nicht abgerechnet» ist kein Konto hinterlegt: ' . LedgerService::MANDATOR_HINT . '.';
         try {
             $account = $this->ledger->vatReturnAccount(LedgerService::VAT_INPUT_PENDING_ACCOUNT);
         } catch (\InvalidArgumentException|MandatorUnavailableException $e) {
@@ -613,7 +613,7 @@ final class GrossEntryBuilder
             throw new GrossEntryRefusedException(GrossEntryRefusedException::ENTRY, $missing, $part);
         }
         if (!$this->ledger->accountExists($account)) {
-            throw new GrossEntryRefusedException(GrossEntryRefusedException::ENTRY, 'Das Konto ' . $account . ' «Vorsteuer, noch nicht abgerechnet» (Mandant) gibt es nicht, oder es ist eine Gruppe oder inaktiv — '
+            throw new GrossEntryRefusedException(GrossEntryRefusedException::ENTRY, 'Das Konto ' . $account . ' «Vorsteuer, noch nicht abgerechnet» (Mandant) gibt es nicht, oder es ist eine Gruppe oder inaktiv: '
                 . LedgerService::MANDATOR_HINT . '.', $part);
         }
 

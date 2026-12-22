@@ -15,10 +15,10 @@
 <p><strong>Alle</strong> zeigt alle Klassen untereinander, jede mit ihrem Kopf (Nummer, Name, Anzahl Konten und Stift). Die Reiter <strong>1 Aktiven</strong> bis <strong>9 Abschluss</strong> zeigen je eine Klasse; ihr voller Name steht im Tooltip des Reiters.</p>
 <p>Innerhalb einer Klasse gliedern Gruppen den Plan: eine Gruppe, die nur Gruppen enthält, ist eine Überschrift und immer offen; eine Gruppe mit Konten klappt auf und zu (Pfeil oder Klick auf Nummer und Name der Gruppe). <strong>Alle öffnen</strong> und <strong>Alle schliessen</strong> in der Werkzeugzeile klappen alle Gruppen auf einmal.</p>
 <h4>Suchen pro Feld</h4>
-<p>Ein Suchfeld gibt es nicht — gesucht wird pro Feld wie in jeder Liste: ein Klick auf die Nummer oder den Namen eines Kontos öffnet die Suche dieses Felds. Gesucht wird im offenen Reiter — in «Alle» im ganzen Kontenplan. Die Treffer stehen mit ihrem Pfad (Klasse, Gruppe); die Gruppen darüber sind offen, die Zahl oben rechts nennt die Treffer. Findet die Suche eine Gruppe, zeigt sie deren Konten mit. <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
+<p>Ein Suchfeld gibt es nicht. Gesucht wird pro Feld wie in jeder Liste: ein Klick auf die Nummer oder den Namen eines Kontos öffnet die Suche dieses Felds. Gesucht wird im offenen Reiter, in «Alle» im ganzen Kontenplan. Die Treffer stehen mit ihrem Pfad (Klasse, Gruppe); die Gruppen darüber sind offen, die Zahl oben rechts nennt die Treffer. Findet die Suche eine Gruppe, zeigt sie deren Konten mit. <strong>Zurücksetzen</strong> hebt die Suche auf.</p>
 <section data-help-field="f_number">
 <h4>Nr. suchen</h4>
-<p>Von vorne: «220» findet die Gruppe 220 und die Konten 2200, 2201 … — nur Ziffern.</p>
+<p>Von vorne, nur Ziffern: «220» findet die Gruppe 220 und die Konten 2200, 2201 …</p>
 </section>
 <section data-help-field="f_name">
 <h4>Bezeichnung suchen</h4>
@@ -27,12 +27,12 @@
 <h4>Filter Aktive / Alle / Inaktive</h4>
 <p>Der Filter in der Werkzeugzeile beginnt auf <strong>Aktive</strong>. Unter <strong>Alle</strong> ist ein ausgeschaltetes Konto grau und durchgestrichen, unter <strong>Inaktive</strong> stehen nur die ausgeschalteten.</p>
 <ul>
-    <li><strong>+ Konto</strong> legt ein Konto oder eine Gruppe an; der <strong>Stift</strong> vorne auf der Zeile öffnet das Konto (oder die Gruppe, die Klasse) im Fenster zum Bearbeiten. Gelöscht wird ein Konto nie — Buchungen verweisen darauf; ausschalten genügt.</li>
+    <li><strong>+ Konto</strong> legt ein Konto oder eine Gruppe an; der <strong>Stift</strong> vorne auf der Zeile öffnet das Konto (oder die Gruppe, die Klasse) im Fenster zum Bearbeiten. Gelöscht wird ein Konto nie, denn Buchungen verweisen darauf; ausschalten genügt.</li>
     <li>Der <strong>Schalter</strong> vorne auf der Zeile ist «Aktiv» und wirkt sofort: ein ausgeschaltetes Konto wird für neue Buchungen nicht mehr angeboten, bestehende Buchungen behalten es.</li>
-    <li><strong>Nur Modul</strong> — ein Sammelkonto, auf das nur ein Modul bucht (z.B. 1100 Debitoren); eine Buchung von Hand wird darauf abgelehnt.</li>
-    <li><strong>Nur MWST</strong> — ein MWST-Konto des Mandanten (geschuldete MWST, die beiden Vorsteuerkonten), solange z77 die MWST abrechnet («Abrechnung ab» bis «Abrechnung bis»): darauf stehen nur die Steuerzeilen, die z77 aus den MWST-Codes rechnet — jede andere Zeile wird abgelehnt, von Hand wie aus einem Modul. Welche Konten das sind, legt der Mandant fest (Reiter «Konten»), nicht der Kontenplan; im Fenster steht darum statt des Schalters «Nur durch Module bebuchbar» eine feste Zeile. Das Kennzeichen erscheint, sobald «Abrechnung ab» gesetzt ist — auch wenn der Tag noch kommt; bis dahin sind Buchungen ohne Code noch erlaubt. Das Abrechnungskonto MWST bleibt frei.</li>
-    <li><strong>Nicht auf Belegen</strong> — ein Ertragskonto, das in Rechnungen und Gutschriften nicht als Konto einer Position angeboten wird (z.B. Erlösminderungen).</li>
-    <li>Eine <strong>Kontoart</strong> hinter dem Namen (z.B. «Ertrag» bei 6950 Finanzertrag) — das Konto hat eine andere Art als seine Gruppe. Das ist erlaubt, der KMU-Kontenplan mischt die Arten.</li>
+    <li><strong>Nur Modul</strong>: ein Sammelkonto, auf das nur ein Modul bucht (z.B. 1100 Debitoren); eine Buchung von Hand wird darauf abgelehnt.</li>
+    <li><strong>Nur MWST</strong>: ein MWST-Konto des Mandanten (geschuldete MWST, die beiden Vorsteuerkonten), solange z77 die MWST abrechnet («Abrechnung ab» bis «Abrechnung bis»): darauf stehen nur die Steuerzeilen, die z77 aus den MWST-Codes rechnet. Jede andere Zeile wird abgelehnt, von Hand wie aus einem Modul. Welche Konten das sind, legt der Mandant fest (Reiter «Konten»), nicht der Kontenplan; im Fenster steht darum statt des Schalters «Nur durch Module bebuchbar» eine feste Zeile. Das Kennzeichen erscheint, sobald «Abrechnung ab» gesetzt ist, auch wenn der Tag noch kommt; bis dahin sind Buchungen ohne Code noch erlaubt. Das Abrechnungskonto MWST bleibt frei.</li>
+    <li><strong>Nicht auf Belegen</strong>: ein Ertragskonto, das in Rechnungen und Gutschriften nicht als Konto einer Position angeboten wird (z.B. Erlösminderungen).</li>
+    <li>Eine <strong>Kontoart</strong> hinter dem Namen (z.B. «Ertrag» bei 6950 Finanzertrag): das Konto hat eine andere Art als seine Gruppe. Das ist erlaubt, der KMU-Kontenplan mischt die Arten.</li>
 </ul>
 
 <h3>Leerer Kontenplan: KMU-Kontenrahmen übernehmen</h3>
@@ -50,11 +50,11 @@
 </section>
 <section data-help-field="type">
 <h4>Kontoart</h4>
-<p>Aktiven, Fremdkapital, Eigenkapital (Bilanz) oder Aufwand, Ertrag (Erfolgsrechnung). Sie entscheidet, wo das Konto in Bilanz und Erfolgsrechnung steht. Gesperrt, sobald das Konto eine Buchung in einem abgeschlossenen Geschäftsjahr hat — dann ein neues Konto mit der richtigen Art anlegen und den Saldo umbuchen.</p>
+<p>Aktiven, Fremdkapital, Eigenkapital (Bilanz) oder Aufwand, Ertrag (Erfolgsrechnung). Sie entscheidet, wo das Konto in Bilanz und Erfolgsrechnung steht. Gesperrt, sobald das Konto eine Buchung in einem abgeschlossenen Geschäftsjahr hat. Dann ein neues Konto mit der richtigen Art anlegen und den Saldo umbuchen.</p>
 </section>
 <section data-help-field="postable">
 <h4>Bebuchbar</h4>
-<p>«Ja — Konto» oder «Nein — Gruppe». Eine Gruppe sammelt Konten und trägt selbst keine Buchungen. Ein Konto mit Buchungen kann keine Gruppe mehr werden.</p>
+<p>«Ja, Konto» oder «Nein, Gruppe». Eine Gruppe sammelt Konten und trägt selbst keine Buchungen. Ein Konto mit Buchungen kann keine Gruppe mehr werden.</p>
 </section>
 <section data-help-field="parent_id">
 <h4>Gruppe</h4>
@@ -64,7 +64,7 @@
 <section data-help-field="active">
 <h4>Aktiv</h4>
 <p>Ein ausgeschaltetes Konto wird für neue Buchungen, Rechnungen und Belege nicht mehr angeboten; bestehende Buchungen behalten es. Wieder einschalten geht jederzeit. Der Schalter vorne auf der Zeile wirkt sofort, der im Fenster mit «Speichern».</p>
-<p>Ein Konto, das ein Modul fest braucht, lässt sich nicht ausschalten: der Schalter ist an und gesperrt, daneben steht, wer es braucht — z.B. «Debitoren» (das Sammelkonto 1100), «Bankkonten» (das Konto eines eingeschalteten Bankkontos), «MWST» (die MWST-Konten des Mandanten), «Belege» (das Konto einer Zahlungsart). Erst wenn das Modul ein anderes Konto nennt, ist der Schalter wieder frei.</p>
+<p>Ein Konto, das ein Modul fest braucht, lässt sich nicht ausschalten: der Schalter ist an und gesperrt, daneben steht, wer es braucht, z.B. «Debitoren» (das Sammelkonto 1100), «Bankkonten» (das Konto eines eingeschalteten Bankkontos), «MWST» (die MWST-Konten des Mandanten), «Belege» (das Konto einer Zahlungsart). Erst wenn das Modul ein anderes Konto nennt, ist der Schalter wieder frei.</p>
 </section>
 <section data-help-field="selectable_on_documents">
 <h4>Auf Belegen wählbar</h4>
@@ -72,7 +72,7 @@
 </section>
 <section data-help-field="module_posting_only">
 <h4>Nur durch Module bebuchbar</h4>
-<p>Für das Sammelkonto eines Moduls, z.B. 1100 Debitoren: manuelle Buchungen im Journal werden darauf abgelehnt, nur das Modul bucht darauf — Korrekturen laufen über das Modul. Der Jahresabschluss gleicht das Konto mit dem Modul ab.</p>
+<p>Für das Sammelkonto eines Moduls, z.B. 1100 Debitoren: manuelle Buchungen im Journal werden darauf abgelehnt, nur das Modul bucht darauf. Korrekturen laufen über das Modul. Der Jahresabschluss gleicht das Konto mit dem Modul ab.</p>
 <p>Bei einem MWST-Konto des Mandanten steht statt des Schalters eine feste Zeile «Nur MWST» (siehe oben).</p>
 </section>
 

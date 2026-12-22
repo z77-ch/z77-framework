@@ -98,7 +98,7 @@ $winAttr    = $window ? ' data-window="bank-reconcile" data-window-entity="bankA
                 <?= e($anchor['reason']) ?>
                 <?php else: ?>
                 Bank <?= e($amount($anchor['bank'])) ?> · Fibu <?= e($amount($anchor['ledger'])) ?> · <strong>Differenz <?= e($amount($anchor['difference'])) ?></strong>
-                <small class="be-list__cell--muted">· <?= e($states[$anchor['state']] ?? '') ?><?php if ($anchor['state'] === BankReconciliation::ANCHOR_MISMATCH): ?> — erwartet <?= e($amount($anchor['expected'])) ?><?php endif; ?><?php if ($anchor['state'] === BankReconciliation::ANCHOR_CONFIRMED && $anchor['anchor'] !== null): ?> am <?= e($anchor['anchor']->getConfirmedAt()->format('d.m.Y')) ?> von <?= e($anchor['anchor']->getConfirmedBy()) ?><?php endif; ?></small>
+                <small class="be-list__cell--muted">· <?= e($states[$anchor['state']] ?? '') ?><?php if ($anchor['state'] === BankReconciliation::ANCHOR_MISMATCH): ?>, erwartet <?= e($amount($anchor['expected'])) ?><?php endif; ?><?php if ($anchor['state'] === BankReconciliation::ANCHOR_CONFIRMED && $anchor['anchor'] !== null): ?> am <?= e($anchor['anchor']->getConfirmedAt()->format('d.m.Y')) ?> von <?= e($anchor['anchor']->getConfirmedBy()) ?><?php endif; ?></small>
                 <?php endif; ?>
             </span></div></div>
             <?php if ($refused): ?>

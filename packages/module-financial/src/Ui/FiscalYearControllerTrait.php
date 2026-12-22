@@ -75,7 +75,7 @@ trait FiscalYearControllerTrait
     private const FISCAL_YEAR_NS = 'Z77\\Module\\Financial';
 
     /** The loser of two simultaneous openings that deadlocked (FIN-FY-003). */
-    private const FISCAL_YEAR_OPEN_RACE_MESSAGE = 'Ein anderes Geschäftsjahr wurde gleichzeitig eröffnet — Liste neu laden.';
+    private const FISCAL_YEAR_OPEN_RACE_MESSAGE = 'Ein anderes Geschäftsjahr wurde gleichzeitig eröffnet. Liste neu laden.';
 
     /** German display labels — PRESENTATION ONLY. The state SET is {@see PeriodState}. */
     private const PERIOD_STATE_LABELS = [
@@ -174,16 +174,16 @@ trait FiscalYearControllerTrait
         $label = self::OPENING_ACCOUNT_LABELS[$items[0] ?? ''] ?? ($items[0] ?? '');
 
         return match ($e->reason) {
-            YearOpeningRefusedException::NOT_FOUND        => 'Das Geschäftsjahr gibt es nicht mehr — bitte die Liste neu laden.',
-            YearOpeningRefusedException::TARGET_CLOSED    => 'Das Geschäftsjahr ist abgeschlossen — seine Eröffnung lässt sich nicht mehr ändern.',
-            YearOpeningRefusedException::NO_PREDECESSOR   => 'Das ist das erste Geschäftsjahr — es gibt kein Vorjahr, dessen Salden eröffnet werden.',
+            YearOpeningRefusedException::NOT_FOUND        => 'Das Geschäftsjahr gibt es nicht mehr. Bitte die Liste neu laden.',
+            YearOpeningRefusedException::TARGET_CLOSED    => 'Das Geschäftsjahr ist abgeschlossen, seine Eröffnung lässt sich nicht mehr ändern.',
+            YearOpeningRefusedException::NO_PREDECESSOR   => 'Das ist das erste Geschäftsjahr. Es gibt kein Vorjahr, dessen Salden eröffnet werden.',
             YearOpeningRefusedException::ACCOUNT_MISSING  => ($items[1] ?? '') === ''
-                ? 'Kein Konto «' . $label . '» hinterlegt — ' . LedgerService::MANDATOR_HINT . '.'
-                : 'Das Konto ' . $items[1] . ' («' . $label . '») gibt es im Kontenplan nicht, es ist eine Gruppe oder inaktiv — im Kontenplan anlegen oder ' . LedgerService::MANDATOR_HINT . '.',
+                ? 'Kein Konto «' . $label . '» hinterlegt: ' . LedgerService::MANDATOR_HINT . '.'
+                : 'Das Konto ' . $items[1] . ' («' . $label . '») gibt es im Kontenplan nicht, es ist eine Gruppe oder inaktiv: im Kontenplan anlegen oder ' . LedgerService::MANDATOR_HINT . '.',
             YearOpeningRefusedException::FOREIGN_OPENING  => 'Eröffnung bereits vorhanden (importiert / von Hand): «' . ($items[0] ?? '') . '» hat im Jahr die Buchungen Nr. '
-                . implode(', ', array_slice($items, 1)) . ' — eine erstellte Eröffnung käme doppelt dazu.',
-            YearOpeningRefusedException::ACCOUNT_INACTIVE => 'Inaktive Konten haben per Ende Vorjahr einen Saldo: ' . implode(', ', $items) . ' — reaktivieren oder den Saldo im Vorjahr umbuchen.',
-            YearOpeningRefusedException::NOTHING_TO_CARRY => 'Das Vorjahr hat keine Salden — es gibt nichts zu eröffnen.',
+                . implode(', ', array_slice($items, 1)) . '. Eine erstellte Eröffnung käme doppelt dazu.',
+            YearOpeningRefusedException::ACCOUNT_INACTIVE => 'Inaktive Konten haben per Ende Vorjahr einen Saldo: ' . implode(', ', $items) . '. Reaktivieren oder den Saldo im Vorjahr umbuchen.',
+            YearOpeningRefusedException::NOTHING_TO_CARRY => 'Das Vorjahr hat keine Salden. Es gibt nichts zu eröffnen.',
             default                                       => 'Die Eröffnung lässt sich nicht erstellen.',
         };
     }
@@ -211,7 +211,7 @@ trait FiscalYearControllerTrait
     /** The owner's sentence for an opening built while the predecessor is still open (2026-10-22). */
     private static function fiscalYearProvisionalNote(string $predecessorCode): string
     {
-        return 'Vorjahr ' . $predecessorCode . ' noch nicht abgeschlossen — Eröffnung provisorisch, nach Änderungen neu erstellen.';
+        return 'Vorjahr ' . $predecessorCode . ' noch nicht abgeschlossen. Eröffnung provisorisch, nach Änderungen neu erstellen.';
     }
 
     /**
@@ -251,9 +251,9 @@ trait FiscalYearControllerTrait
             $refs = self::fiscalYearOpeningRefs(array_values($plan->existing));
             $status[$id] = match (true) {
                 !$plan->hasOpening()   => ['state' => 'none', 'text' => 'Eröffnung ' . $plan->targetCode . ' nicht erstellt'
-                    . ($plan->provisional ? ' — Vorjahr ' . $plan->predecessorCode . ' noch nicht abgeschlossen' : '')],
-                !$plan->isUpToDate()   => ['state' => 'outdated', 'text' => 'Eröffnung (' . $refs . ') nicht aktuell — das Vorjahr ' . $plan->predecessorCode . ' hat sich seither geändert, neu erstellen'],
-                $plan->provisional     => ['state' => 'provisional', 'text' => 'Eröffnung: ' . $refs . ' — ' . self::fiscalYearProvisionalNote($plan->predecessorCode)],
+                    . ($plan->provisional ? ', Vorjahr ' . $plan->predecessorCode . ' noch nicht abgeschlossen' : '')],
+                !$plan->isUpToDate()   => ['state' => 'outdated', 'text' => 'Eröffnung (' . $refs . ') nicht aktuell. Das Vorjahr ' . $plan->predecessorCode . ' hat sich seither geändert, neu erstellen'],
+                $plan->provisional     => ['state' => 'provisional', 'text' => 'Eröffnung: ' . $refs . '. ' . self::fiscalYearProvisionalNote($plan->predecessorCode)],
                 default                => ['state' => 'current', 'text' => 'Eröffnung: ' . $refs],
             };
         }
@@ -265,17 +265,17 @@ trait FiscalYearControllerTrait
     private function fiscalYearCloseMessage(string $reason): string
     {
         return match ($reason) {
-            FiscalYearCloseRefusedException::NOT_FOUND            => 'Das Geschäftsjahr gibt es nicht mehr — bitte die Liste neu laden.',
-            FiscalYearCloseRefusedException::NO_PERIODS           => 'Das Geschäftsjahr hat keine Perioden — es gibt nichts abzuschliessen.',
+            FiscalYearCloseRefusedException::NOT_FOUND            => 'Das Geschäftsjahr gibt es nicht mehr. Bitte die Liste neu laden.',
+            FiscalYearCloseRefusedException::NO_PERIODS           => 'Das Geschäftsjahr hat keine Perioden. Es gibt nichts abzuschliessen.',
             FiscalYearCloseRefusedException::ALREADY_CLOSED       => 'Das Geschäftsjahr ist bereits abgeschlossen.',
-            FiscalYearCloseRefusedException::PREDECESSOR_OPEN     => 'Zuerst das vorangehende Geschäftsjahr abschliessen — die Jahre werden der Reihe nach abgeschlossen.',
-            FiscalYearCloseRefusedException::BLOCKED              => 'Es ist noch etwas offen, das den Abschluss verhindert — siehe die Liste.',
-            FiscalYearCloseRefusedException::WARNINGS_UNCONFIRMED => 'Es gibt Warnungen — zum Abschliessen bitte bestätigen.',
-            FiscalYearCloseRefusedException::WARNINGS_CHANGED     => 'Die Hinweise haben sich geändert — bitte erneut prüfen.',
+            FiscalYearCloseRefusedException::PREDECESSOR_OPEN     => 'Zuerst das vorangehende Geschäftsjahr abschliessen. Die Jahre werden der Reihe nach abgeschlossen.',
+            FiscalYearCloseRefusedException::BLOCKED              => 'Es ist noch etwas offen, das den Abschluss verhindert. Siehe die Liste.',
+            FiscalYearCloseRefusedException::WARNINGS_UNCONFIRMED => 'Es gibt Warnungen. Zum Abschliessen bitte bestätigen.',
+            FiscalYearCloseRefusedException::WARNINGS_CHANGED     => 'Die Hinweise haben sich geändert. Bitte erneut prüfen.',
             FiscalYearCloseRefusedException::NOT_CLOSED           => 'Das Geschäftsjahr ist nicht abgeschlossen.',
-            FiscalYearCloseRefusedException::SUCCESSOR_CLOSED     => 'Zuerst das folgende Geschäftsjahr wieder öffnen — geöffnet wird in umgekehrter Reihenfolge, das letzte abgeschlossene Jahr zuerst.',
-            FiscalYearCloseRefusedException::NO_REASON            => 'Bitte einen Grund angeben — er steht im Protokoll.',
-            FiscalYearCloseRefusedException::REASON_TOO_LONG      => 'Der Grund ist zu lang — höchstens ' . FiscalYearCloseLog::REASON_LENGTH . ' Zeichen.',
+            FiscalYearCloseRefusedException::SUCCESSOR_CLOSED     => 'Zuerst das folgende Geschäftsjahr wieder öffnen. Geöffnet wird in umgekehrter Reihenfolge, das letzte abgeschlossene Jahr zuerst.',
+            FiscalYearCloseRefusedException::NO_REASON            => 'Bitte einen Grund angeben, er steht im Protokoll.',
+            FiscalYearCloseRefusedException::REASON_TOO_LONG      => 'Der Grund ist zu lang, höchstens ' . FiscalYearCloseLog::REASON_LENGTH . ' Zeichen.',
             default                                               => 'Das Geschäftsjahr lässt sich nicht abschliessen oder öffnen.',
         };
     }
@@ -285,7 +285,7 @@ trait FiscalYearControllerTrait
     {
         $when = $row->getActedAt()->format('d.m.Y H:i') . ' von ' . $row->getActor();
         if ($row->getAction() === 'reopen') {
-            return 'wieder geöffnet ' . $when . ' — Grund: ' . $row->getReason();
+            return 'wieder geöffnet ' . $when . ', Grund: ' . $row->getReason();
         }
         $warnings = count($row->getConfirmedWarnings());
 
@@ -296,12 +296,12 @@ trait FiscalYearControllerTrait
     private function fiscalYearRefusalMessage(string $reason): string
     {
         return match ($reason) {
-            FiscalYearNotDeletableException::NOT_FOUND   => 'Das Geschäftsjahr gibt es nicht mehr — bitte die Liste neu laden.',
-            FiscalYearNotDeletableException::NOT_LATEST  => 'Nur das erste oder das letzte Geschäftsjahr lässt sich löschen — sonst entstünde eine Lücke zwischen den Jahren.',
-            FiscalYearNotDeletableException::HAS_ENTRIES => 'Im Geschäftsjahr gibt es Buchungen — es lässt sich nicht mehr löschen.',
-            FiscalYearNotDeletableException::HAD_ENTRIES => 'Im Geschäftsjahr wurde schon gebucht (gelöschte Buchungen sind im Änderungsprotokoll dokumentiert) — es lässt sich nicht mehr löschen.',
-            FiscalYearNotDeletableException::RANGE_USED  => 'Aus dem Nummernkreis des Geschäftsjahrs wurde schon eine Nummer bezogen — es lässt sich nicht mehr löschen.',
-            FiscalYearNotDeletableException::CLOSED      => 'Das Geschäftsjahr ist abgeschlossen — ein abgeschlossenes Jahr wird nicht gelöscht.',
+            FiscalYearNotDeletableException::NOT_FOUND   => 'Das Geschäftsjahr gibt es nicht mehr. Bitte die Liste neu laden.',
+            FiscalYearNotDeletableException::NOT_LATEST  => 'Nur das erste oder das letzte Geschäftsjahr lässt sich löschen, sonst entstünde eine Lücke zwischen den Jahren.',
+            FiscalYearNotDeletableException::HAS_ENTRIES => 'Im Geschäftsjahr gibt es Buchungen, es lässt sich nicht mehr löschen.',
+            FiscalYearNotDeletableException::HAD_ENTRIES => 'Im Geschäftsjahr wurde schon gebucht (gelöschte Buchungen sind im Änderungsprotokoll dokumentiert), es lässt sich nicht mehr löschen.',
+            FiscalYearNotDeletableException::RANGE_USED  => 'Aus dem Nummernkreis des Geschäftsjahrs wurde schon eine Nummer bezogen, es lässt sich nicht mehr löschen.',
+            FiscalYearNotDeletableException::CLOSED      => 'Das Geschäftsjahr ist abgeschlossen. Ein abgeschlossenes Jahr wird nicht gelöscht.',
             default                                      => 'Das Geschäftsjahr lässt sich nicht löschen.',
         };
     }
@@ -519,7 +519,7 @@ trait FiscalYearControllerTrait
         } catch (FiscalYearNotDeletableException $e) {
             return $this->fetchError($this->fiscalYearRefusalMessage($e->reason));
         }
-        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» gelöscht — mit seinen Perioden und seinem Nummernkreis');
+        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» gelöscht, mit seinen Perioden und seinem Nummernkreis');
 
         // Not one row: the year now at that end may become deletable — the list is rebuilt.
         return $this->fetch()
@@ -615,7 +615,7 @@ trait FiscalYearControllerTrait
 
             return $this->fetchError($message);
         }
-        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» abgeschlossen — darin wird nichts mehr gebucht oder geändert.');
+        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» abgeschlossen. Darin wird nichts mehr gebucht oder geändert.');
 
         // Not one row: closing moves «abschliessen» / «wieder öffnen» between neighbouring years
         // and writes a protocol line under the header — the list is rebuilt.
@@ -670,7 +670,7 @@ trait FiscalYearControllerTrait
                 ? $response->setField('reason', false, $message)
                 : $response;
         }
-        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» wieder geöffnet — der Grund steht im Protokoll.');
+        $this->messageService->pushFlashAfterRedirect('success', 'Geschäftsjahr «' . $code . '» wieder geöffnet. Der Grund steht im Protokoll.');
 
         // Not one row: as with the close — neighbours' actions and the protocol change.
         return $this->fetch()
@@ -784,10 +784,10 @@ trait FiscalYearControllerTrait
             return $this->fetchError($this->fiscalYearOpeningMessage($e));
         } catch (PostingRefusedException | EntryNotEditableException $e) {
             // The ledger refused under its lock — a close of the year or a chart change in between.
-            return $this->fetchError('Die Buchhaltung hat die Eröffnung abgelehnt (' . $e->reason . ') — bitte die Liste neu laden und erneut versuchen.');
+            return $this->fetchError('Die Buchhaltung hat die Eröffnung abgelehnt (' . $e->reason . '). Bitte die Liste neu laden und erneut versuchen.');
         } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
             // Two openings of the same year at once: the second fails on the idempotency key, nothing written.
-            return $this->fetchError('Die Eröffnung wurde gleichzeitig erstellt — bitte die Liste neu laden.');
+            return $this->fetchError('Die Eröffnung wurde gleichzeitig erstellt. Bitte die Liste neu laden.');
         }
         $refs    = self::fiscalYearOpeningRefs($result->refs);
         $changes = implode(', ', array_filter([
@@ -796,10 +796,10 @@ trait FiscalYearControllerTrait
             $result->retracted > 0 ? $result->retracted . ' entfernt' : '',
         ]));
         $message = match ($result->action) {
-            YearOpeningResult::CREATED   => 'Eröffnung erstellt — ' . $refs . '.',
-            YearOpeningResult::UPDATED   => 'Eröffnung neu erstellt — ' . $changes . ' (im Änderungsprotokoll); jetzt ' . $refs . '.',
-            YearOpeningResult::UNCHANGED => 'Eröffnung ist aktuell — ' . $refs . ' unverändert.',
-            default                      => 'Eröffnung entfernt — das Vorjahr hat keine Salden mehr (' . $refs . ', im Änderungsprotokoll).',
+            YearOpeningResult::CREATED   => 'Eröffnung erstellt: ' . $refs . '.',
+            YearOpeningResult::UPDATED   => 'Eröffnung neu erstellt: ' . $changes . ' (im Änderungsprotokoll); jetzt ' . $refs . '.',
+            YearOpeningResult::UNCHANGED => 'Eröffnung ist aktuell: ' . $refs . ' unverändert.',
+            default                      => 'Eröffnung entfernt. Das Vorjahr hat keine Salden mehr (' . $refs . ', im Änderungsprotokoll).',
         };
         if ($result->provisional) {
             $message .= ' ' . self::fiscalYearProvisionalNote($result->predecessorCode);

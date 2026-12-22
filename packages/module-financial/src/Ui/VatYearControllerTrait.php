@@ -161,7 +161,7 @@ trait VatYearControllerTrait
         $bytes = (new VatYearArchive())->bytes($stored->getPdfPath(), $stored->getPdfSha256());
         if ($bytes === null) {
             $this->messageService->pushFlashAfterRedirect('error', 'Das abgelegte PDF der ' . VatYearLayout::title($stored->getTaxYear())
-                . ' fehlt im Archiv oder wurde verändert (' . $stored->getPdfPath() . ') — aus der Datensicherung zurückholen.');
+                . ' fehlt im Archiv oder wurde verändert (' . $stored->getPdfPath() . '). Aus der Datensicherung zurückholen.');
 
             return $this->redirect($this->vatYearUrl('corrections', $this->vatYearFiscalYears()->findByDate(new \DateTimeImmutable($stored->getTaxYear() . '-12-31'))));
         }
@@ -187,7 +187,7 @@ trait VatYearControllerTrait
             $fingerprint = $this->vatYearReads()->fingerprint($overview->taxYear->year);
             $stored      = $this->vatYearStoredRows()->newest($overview->taxYear->year);
             if (!$overview->final) {
-                $refusal = VatYearLayout::title($overview->taxYear->year) . ' ist vorläufig (' . implode(' · ', VatYearLayout::provisionalReasons($overview)) . ') — abgelegt wird nach dem Abschluss.';
+                $refusal = VatYearLayout::title($overview->taxYear->year) . ' ist vorläufig (' . implode(' · ', VatYearLayout::provisionalReasons($overview)) . '). Abgelegt wird nach dem Abschluss.';
             } elseif ($stored !== null && hash_equals($stored->getFingerprint(), $fingerprint)) {
                 $refusal = VatYearLayout::title($overview->taxYear->year) . ' hat sich seit der Ablage vom ' . $stored->getStandAt()->format('d.m.Y') . ' nicht geändert.';
             }
@@ -219,14 +219,14 @@ trait VatYearControllerTrait
         $body    = DI::getRequest()->getJsonBody();
         $taxYear = (int) ($body['tax_year'] ?? 0);
         if ($taxYear <= 0 || !DI::getCsrfService()->validateEntityToken(trim((string) ($body['entity_csrf'] ?? '')), self::VAT_YEAR_STORE_TOKEN, $taxYear)) {
-            return $this->vatYearWindowRefusal('Das Fenster ist abgelaufen — schliessen und «Ablegen …» nochmals öffnen.');
+            return $this->vatYearWindowRefusal('Das Fenster ist abgelaufen. Schliessen und «Ablegen …» nochmals öffnen.');
         }
         try {
             $stored = $this->vatYearStore()->store($taxYear, is_string($body['fingerprint'] ?? null) ? $body['fingerprint'] : '');
         } catch (VatReturnRefusedException $e) {
             return $this->vatYearWindowRefusal($e->getMessage());
         }
-        $this->messageService->pushFlashAfterRedirect('success', VatYearLayout::title($taxYear) . ' abgelegt — im Protokoll «Abschlüsse und MWST» vermerkt.');
+        $this->messageService->pushFlashAfterRedirect('success', VatYearLayout::title($taxYear) . ' abgelegt und im Protokoll «Abschlüsse und MWST» vermerkt.');
 
         return $this->fetch()
             ->setStatus('success')
@@ -325,7 +325,7 @@ trait VatYearControllerTrait
         $fiscal    = $selection->resolve($code);
         $notices   = [];
         if ($code !== '' && $fiscal?->getCode() !== $code) {
-            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht — das gewählte wird gezeigt.";
+            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht. Das gewählte wird gezeigt.";
         }
         $result = ['fiscalYear' => $fiscal, 'taxYear' => null, 'overview' => null, 'refusal' => null, 'notices' => $notices, 'fySelection' => null];
         if ($fiscal !== null) {
@@ -337,7 +337,7 @@ trait VatYearControllerTrait
             return ['refusal' => $gate] + $result;
         }
         if ($fiscal === null) {
-            return ['refusal' => new VatReturnRefusal(VatReturnRefusal::NO_PERIOD, 'Noch kein Geschäftsjahr eröffnet — ohne Geschäftsjahr gibt es keine MWST-Jahresübersicht.', 'fiscal-years')] + $result;
+            return ['refusal' => new VatReturnRefusal(VatReturnRefusal::NO_PERIOD, 'Noch kein Geschäftsjahr eröffnet. Ohne Geschäftsjahr gibt es keine MWST-Jahresübersicht.', 'fiscal-years')] + $result;
         }
         $result['taxYear'] = VatTaxYear::forFiscalYear($fiscal);
         try {
@@ -409,8 +409,8 @@ trait VatYearControllerTrait
         [$kind, $key] = array_pad(explode(':', $refusal->fix, 2), 2, '');
 
         return match ($kind) {
-            'mandator'                     => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'vat' ? 'Mandant öffnen — Reiter «UID und MWST»' : 'Mandant öffnen'],
-            'tax-code'                     => ['url' => VatReturnLayout::TAX_CODES_URL, 'label' => 'MWST-Codes öffnen' . ($key !== '' ? ' — Code ' . $key : '')],
+            'mandator'                     => ['url' => VatReturnLayout::MANDATOR_URL, 'label' => $key === 'vat' ? 'Mandant öffnen, Reiter «UID und MWST»' : 'Mandant öffnen'],
+            'tax-code'                     => ['url' => VatReturnLayout::TAX_CODES_URL, 'label' => 'MWST-Codes öffnen' . ($key !== '' ? ', Code ' . $key : '')],
             'fiscal-years', 'fiscal-year'  => ['url' => VatReturnLayout::FISCAL_YEAR_URL, 'label' => 'Geschäftsjahre'],
             default                        => null,
         };

@@ -83,15 +83,15 @@ final class SubledgerReconciliationCheck implements OpenWorkCheckInterface
                 $account   = $accounts->findOneBy(['number' => $expected->account]);
                 if ($account === null || !$account->isPostable()) {
                     yield Finding::warning(
-                        "Abgleich {$expected->label}: das Sammelkonto {$expected->account} gibt es im Kontenplan nicht als buchbares Konto — "
-                        . 'die Kontoeinstellung des Moduls prüfen.',
+                        "Abgleich {$expected->label}: das Sammelkonto {$expected->account} gibt es im Kontenplan nicht als buchbares Konto. "
+                        . 'Die Kontoeinstellung des Moduls prüfen.',
                         $reference
                     );
                     continue;
                 }
                 if (!$account->isModulePostingOnly()) {
                     yield Finding::warning(
-                        "Sammelkonto «{$account->label()}» ist nicht «nur durch Module bebuchbar» — manuelle Buchungen darauf bleiben möglich "
+                        "Sammelkonto «{$account->label()}» ist nicht «nur durch Module bebuchbar». Manuelle Buchungen darauf bleiben möglich "
                         . "und verfälschen den Abgleich mit den {$expected->label}. Im Kontenplan einschalten.",
                         $reference
                     );

@@ -29,7 +29,7 @@ $faulty = array_values(array_filter($sheets, static fn($s) => !$s->isBalanced())
           // FIN-REPORT-001 is gone with it, the figures speak for themselves. ?>
     <?php foreach ($faulty as $sheet): ?>
     <div class="be-modal__alert be-modal__alert--error">
-        <strong>Aktiven ≠ Passiven<?= count($sheets) > 1 ? ' ' . e($sheet->range->year->getCode()) : '' ?>.</strong> Differenz <?= e($fmt($sheet->difference())) ?> — das Journal ist nicht ausgeglichen. Bitte melden.
+        <strong>Aktiven ≠ Passiven<?= count($sheets) > 1 ? ' ' . e($sheet->range->year->getCode()) : '' ?>.</strong> Differenz <?= e($fmt($sheet->difference())) ?>. Das Journal ist nicht ausgeglichen. Bitte melden.
     </div>
     <?php endforeach; ?>
     <div class="be-list__section">

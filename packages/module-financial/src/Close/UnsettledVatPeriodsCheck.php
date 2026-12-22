@@ -57,7 +57,7 @@ final class UnsettledVatPeriodsCheck implements OpenWorkCheckInterface
         foreach ($service->calendar()->periodsEndingBetween($from, $to) as $period) {
             if (!$service->isSettled($period)) {
                 yield Finding::blocking(
-                    'Die MWST-Periode ' . $period->label() . ' ist nicht abgerechnet — zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen).',
+                    'Die MWST-Periode ' . $period->label() . ' ist nicht abgerechnet. Zuerst die MWST-Abrechnung buchen (Finanzen › MWST-Abrechnungen).',
                     'vat-return:' . $period->from->format('Y-m-d')
                 );
             }
@@ -65,10 +65,10 @@ final class UnsettledVatPeriodsCheck implements OpenWorkCheckInterface
     }
 
     /** The hint for a liable mandator without «Abrechnung ab» — {@see hint()}. */
-    public const HINT_NO_START = 'Der Mandant ist mehrwertsteuerpflichtig, aber «Abrechnung ab» ist nicht festgelegt — z77 prüft beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist.';
+    public const HINT_NO_START = 'Der Mandant ist mehrwertsteuerpflichtig, aber «Abrechnung ab» ist nicht festgelegt, daher prüft z77 beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist.';
 
     /** The hint for a mandator no longer liable, with posted returns or «Abrechnung ab», but no «Abrechnung bis» — {@see hint()}. */
-    public const HINT_NO_END = 'Der Mandant ist nicht mehr mehrwertsteuerpflichtig, aber «Abrechnung bis» ist nicht festgelegt — z77 prüft beim Abschluss nicht mehr, ob die MWST bis zum Ende der Pflicht abgerechnet ist; «Abrechnung bis» festlegen (' . VatReturnRefusal::SETTINGS_PLACE . ').';
+    public const HINT_NO_END = 'Der Mandant ist nicht mehr mehrwertsteuerpflichtig, aber «Abrechnung bis» ist nicht festgelegt, daher prüft z77 beim Abschluss nicht mehr, ob die MWST bis zum Ende der Pflicht abgerechnet ist; «Abrechnung bis» festlegen (' . VatReturnRefusal::SETTINGS_PLACE . ').';
 
     /**
      * The HINT the close may show when its check cannot run — null in every other case (ADR-042
@@ -103,7 +103,7 @@ final class UnsettledVatPeriodsCheck implements OpenWorkCheckInterface
             return self::HINT_NO_END;
         }
 
-        return 'Die MWST-Einstellungen des Mandanten ergeben keine MWST-Perioden — z77 prüft beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist. ' . $refusal->message;
+        return 'Die MWST-Einstellungen des Mandanten ergeben keine MWST-Perioden, daher prüft z77 beim Abschluss nicht, ob die MWST des Jahres abgerechnet ist. ' . $refusal->message;
     }
 
     private function em(): UnifiedEntityManager

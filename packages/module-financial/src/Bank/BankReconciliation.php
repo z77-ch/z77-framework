@@ -158,10 +158,10 @@ final class BankReconciliation
                 $now     = $this->anchor($account, $asOf);
                 if ($now === null || !in_array($now['state'], [self::ANCHOR_OPEN, self::ANCHOR_MISMATCH], true) || $now['bank'] === null || $now['difference'] === null
                     || $now['asOf']->format('Y-m-d') !== $asOf->format('Y-m-d')) {
-                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Für das Bankkonto «' . $account->getLabel() . '» gibt es per ' . $asOf->format('d.m.Y') . ' nichts zu bestätigen — das Fenster neu öffnen.');
+                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Für das Bankkonto «' . $account->getLabel() . '» gibt es per ' . $asOf->format('d.m.Y') . ' nichts zu bestätigen. Das Fenster neu öffnen.');
                 }
                 if ($now['difference']->toDecimal() !== trim($difference)) {
-                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Die Zahlen haben sich inzwischen geändert (Differenz jetzt ' . AmountFormat::of($now['difference']) . ') — das Fenster neu öffnen und nochmals bestätigen.');
+                    throw new BankRefusedException(BankRefusedException::ANCHOR, 'Die Zahlen haben sich inzwischen geändert (Differenz jetzt ' . AmountFormat::of($now['difference']) . '). Das Fenster neu öffnen und nochmals bestätigen.');
                 }
                 $anchor = new BankAnchor($account, $now['asOf'], $now['bank'], $now['ledger'], $actor, new \DateTimeImmutable());
                 // A day confirmed before and no longer true (its ledger opening changed) is confirmed anew: the old row goes.
@@ -175,7 +175,7 @@ final class BankReconciliation
                 return $anchor;
             });
         } catch (UniqueConstraintViolationException $e) {
-            throw new BankRefusedException(BankRefusedException::ANCHOR, 'Die Differenz wurde soeben bereits bestätigt — das Fenster neu öffnen.', $e);
+            throw new BankRefusedException(BankRefusedException::ANCHOR, 'Die Differenz wurde soeben bereits bestätigt. Das Fenster neu öffnen.', $e);
         }
     }
 
@@ -332,12 +332,12 @@ final class BankReconciliation
             return null;
         }
         if ($day->format('Y-m-d') < $first->getFromDate()->format('Y-m-d')) {
-            $reason = 'Der Kontoauszug beginnt erst am ' . $first->getFromDate()->format('d.m.Y') . ' — der Banksaldo per ' . $day->format('d.m.Y') . ' ist nicht bekannt.';
+            $reason = 'Der Kontoauszug beginnt erst am ' . $first->getFromDate()->format('d.m.Y') . '. Der Banksaldo per ' . $day->format('d.m.Y') . ' ist nicht bekannt.';
 
             return null;
         }
         if ($day->modify('-1 day')->format('Y-m-d') > $latest->getToDate()->format('Y-m-d')) {
-            $reason = 'Der Kontoauszug ist nur bis ' . $latest->getToDate()->format('d.m.Y') . ' eingelesen — der Banksaldo per ' . $day->format('d.m.Y') . ' ist nicht bekannt.';
+            $reason = 'Der Kontoauszug ist nur bis ' . $latest->getToDate()->format('d.m.Y') . ' eingelesen. Der Banksaldo per ' . $day->format('d.m.Y') . ' ist nicht bekannt.';
 
             return null;
         }

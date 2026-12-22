@@ -71,7 +71,7 @@ if ($refusal !== null || $blocking !== []): ?>
         </ul>
         <label class="be-choice">
             <input type="checkbox" class="be-choice__input" name="confirm_warnings" value="1" required>
-            <span class="be-choice__label">Warnungen gelesen — trotzdem abschliessen</span>
+            <span class="be-choice__label">Warnungen gelesen, trotzdem abschliessen</span>
         </label>
         <?php else: ?>
         <p class="be-form__hint">Die Abschlussprüfung hat nichts Offenes gefunden.</p>

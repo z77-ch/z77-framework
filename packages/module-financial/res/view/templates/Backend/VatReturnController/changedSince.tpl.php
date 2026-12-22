@@ -13,5 +13,5 @@
 $changedSince = $changedSince ?? null;
 ?>
 <?php if ($changedSince !== null): ?>
-<p class="be-list__section-hint" role="status" data-vat-return-changed>Seit dem Buchen geändert — der <a href="<?= e($voucherUrl) ?>" target="_blank" rel="noopener" data-no-pending>Beleg</a> zeigt den Stand vom <?= e($changedSince->format('d.m.Y')) ?>.</p>
+<p class="be-list__section-hint" role="status" data-vat-return-changed>Seit dem Buchen geändert. Der <a href="<?= e($voucherUrl) ?>" target="_blank" rel="noopener" data-no-pending>Beleg</a> zeigt den Stand vom <?= e($changedSince->format('d.m.Y')) ?>.</p>
 <?php endif; ?>

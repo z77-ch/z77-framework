@@ -101,7 +101,7 @@ final class ReverseChargeDate
 
     /**
      * The owner's sentence of a refusal (ADR-041 addendum 2026-11-25 b, point 3), WITH its full
-     * stop: «Die Bezugsteuer gehört in die Periode 2. Quartal 2026, sie ist abgerechnet — die
+     * stop: «Die Bezugsteuer gehört in die Periode 2. Quartal 2026, sie ist abgerechnet. Die
      * Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 2. Quartal 2026
      * erfassen.» $voucher names the document («die Rechnung», «den Beleg»).
      *
@@ -114,7 +114,7 @@ final class ReverseChargeDate
         }
         $period = $this->settledPeriod->label();
 
-        return 'Die Bezugsteuer gehört in die Periode ' . $period . ', sie ist abgerechnet — ' . $voucher
+        return 'Die Bezugsteuer gehört in die Periode ' . $period . ', sie ist abgerechnet. ' . ucfirst($voucher)
             . ' «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu ' . $period . ' erfassen.';
     }
 }

@@ -403,7 +403,7 @@ final class ManualEntryForm
      */
     public function correctionChoices(): array
     {
-        $choices = [['value' => '', 'label' => '— keine Korrektur —']];
+        $choices = [['value' => '', 'label' => 'keine Korrektur']];
         $date    = self::parseDate($this->date);
         $live    = $this->settlement === null || $date === null ? [] : $this->settlement->liveReturns();
         foreach (array_reverse($live) as $return) {
@@ -434,7 +434,7 @@ final class ManualEntryForm
         $year = (int) $period->to->format('Y');
 
         return (int) $date->format('Y') - $year > self::CORRECTION_HINT_YEARS
-            ? 'Das Steuerjahr ' . $year . ' liegt mehr als fünf Jahre zurück — ob die Steuer noch geschuldet ist, entscheidet nicht z77.'
+            ? 'Das Steuerjahr ' . $year . ' liegt mehr als fünf Jahre zurück. Ob die Steuer noch geschuldet ist, entscheidet nicht z77.'
             : '';
     }
 
@@ -502,8 +502,8 @@ final class ManualEntryForm
         $what       = $correction ? 'die Korrektur' : 'die Steuer';
 
         return count($accounts) === 1
-            ? 'keine — die Zeile auf ' . $accounts[0] . ' ist selbst ' . $what
-            : 'keine — die Zeilen auf ' . implode(', ', $accounts) . ' sind selbst ' . $what;
+            ? 'keine, die Zeile auf ' . $accounts[0] . ' ist selbst ' . $what
+            : 'keine, die Zeilen auf ' . implode(', ', $accounts) . ' sind selbst ' . $what;
     }
 
     /** «8.10 auf 1170, 20.25 auf 2200» — what the total includes as computed VAT (the total row names it with a difference). */
@@ -620,7 +620,7 @@ final class ManualEntryForm
         // «Korrigiert Periode»: who may not choose keeps the edited entry's marker — a value posted anyway is refused (Rule 7).
         if ($this->offersCorrection()) {
             if ($this->corrects !== '' && self::parsePeriodToken($this->corrects) === null) {
-                $this->errors[self::CORRECTS_FIELD] = 'Keine MWST-Periode — die Periode neu wählen.';
+                $this->errors[self::CORRECTS_FIELD] = 'Keine MWST-Periode. Die Periode neu wählen.';
             }
         } elseif ($this->corrects !== '' && $this->corrects !== self::periodToken($this->storedCorrects)) {
             $this->errors[self::CORRECTS_FIELD] = 'Eine Korrekturbuchung erfasst nur ein Admin.';
@@ -654,10 +654,10 @@ final class ManualEntryForm
         [$debit, $credit] = $this->sums();
         if (!$debit->equals($credit)) {
             $this->generalErrors[] = 'Die Buchung ist nicht ausgeglichen: Soll ' . AmountFormat::of($debit) . ', Haben ' . AmountFormat::of($credit)
-                . ' — Differenz ' . AmountFormat::of($debit->subtract($credit)) . '.';
+                . ', Differenz ' . AmountFormat::of($debit->subtract($credit)) . '.';
         }
         if ($this->rowErrors !== []) {
-            array_unshift($this->generalErrors, 'Die Buchung wurde nicht gebucht — bitte die markierten Zeilen korrigieren.');
+            array_unshift($this->generalErrors, 'Die Buchung wurde nicht gebucht. Bitte die markierten Zeilen korrigieren.');
         }
 
         // An edited entry whose line rows are left as they were opened: the stored lines pass on
@@ -707,7 +707,7 @@ final class ManualEntryForm
         } elseif ($account === null) {
             $this->rowErrors[$i]['account'] = 'Konto ' . $row['account'] . ' gibt es nicht.';
         } elseif (!$account->isPostable()) {
-            $this->rowErrors[$i]['account'] = '«' . $account->label() . '» ist eine Gruppe — nicht bebuchbar.';
+            $this->rowErrors[$i]['account'] = '«' . $account->label() . '» ist eine Gruppe, nicht bebuchbar.';
         }
         // An inactive account is decided at the end: an UNCHANGED line of an edit may keep it.
 
@@ -722,18 +722,18 @@ final class ManualEntryForm
         $hasDebit  = $debit !== null && $debit->isPositive();
         $hasCredit = $credit !== null && $credit->isPositive();
         if (($debit !== null && $debit->isNegative()) || ($credit !== null && $credit->isNegative())) {
-            $this->rowErrors[$i][$debit !== null && $debit->isNegative() ? 'debit' : 'credit'] = 'Kein negativer Betrag — die andere Seite buchen.';
+            $this->rowErrors[$i][$debit !== null && $debit->isNegative() ? 'debit' : 'credit'] = 'Kein negativer Betrag. Die andere Seite buchen.';
         } elseif ($hasDebit === $hasCredit && !isset($this->rowErrors[$i]['debit']) && !isset($this->rowErrors[$i]['credit'])) {
-            $this->rowErrors[$i][$hasDebit ? 'credit' : 'debit'] = $hasDebit ? 'Soll ODER Haben — nicht beides.' : 'Soll oder Haben fehlt.';
+            $this->rowErrors[$i][$hasDebit ? 'credit' : 'debit'] = $hasDebit ? 'Soll ODER Haben, nicht beides.' : 'Soll oder Haben fehlt.';
         }
         if (mb_strlen($row['text']) > JournalLine::TEXT_LENGTH) {
             $this->rowErrors[$i]['text'] = 'Text darf maximal ' . JournalLine::TEXT_LENGTH . ' Zeichen lang sein.';
         }
         $typed = self::parseAmount($row['tax_amount'], $this->currency);
         if ($row['tax_amount'] !== '' && ($typed === null || $typed->isNegative())) {
-            $this->rowErrors[$i]['tax_amount'] = 'Kein Steuerbetrag (z.B. 8.10) — leer lassen, um ihn zu berechnen.';
+            $this->rowErrors[$i]['tax_amount'] = 'Kein Steuerbetrag (z.B. 8.10). Leer lassen, um ihn zu berechnen.';
         } elseif ($row['tax_amount'] !== '' && $row['tax_code'] === '') {
-            $this->rowErrors[$i]['tax_amount'] = 'Steuer nur mit MWST-Code — sonst leer lassen.';
+            $this->rowErrors[$i]['tax_amount'] = 'Steuer nur mit MWST-Code, sonst leer lassen.';
         }
         $amount = $hasDebit ? $debit : $credit;
         $onVat  = $account !== null && isset($locked[$account->getNumber()]);
@@ -743,7 +743,7 @@ final class ManualEntryForm
             if ($code === null) {
                 $this->rowErrors[$i]['tax_code'] = 'MWST-Code ' . $row['tax_code'] . ' gibt es nicht.';
             } elseif (!$code->isActive() && !isset($this->keptCodes[$code->getCode()])) {
-                $this->rowErrors[$i]['tax_code'] = 'MWST-Code ' . $code->getCode() . ' ist inaktiv — nur bestehende Zeilen behalten ihn.';
+                $this->rowErrors[$i]['tax_code'] = 'MWST-Code ' . $code->getCode() . ' ist inaktiv, nur bestehende Zeilen behalten ihn.';
             } elseif ($date !== null && $account !== null && !isset($this->rowErrors[$i])) {
                 $tax = $locked !== [] && ($onVat || $category?->isManualOnly() === true)
                     ? $this->taxOnlyFor($i, $code, $account->getNumber(), $amount, $hasDebit, $date, $derived, $onVat)
@@ -772,7 +772,7 @@ final class ManualEntryForm
             $row['text'] === '' ? null : $row['text'],
         );
         if (!$account->isActive() && !isset($this->keptLines[self::lineKey($line->fingerprint())])) {
-            $this->rowErrors[$i]['account'] = '«' . $account->label() . '» ist inaktiv — nur eine unveränderte Zeile behält es.';
+            $this->rowErrors[$i]['account'] = '«' . $account->label() . '» ist inaktiv, nur eine unveränderte Zeile behält es.';
 
             return null;
         }
@@ -806,12 +806,12 @@ final class ManualEntryForm
             $limit = GrossEntryBuilder::taxCorrectionLimit(self::abs($computed));
             $off   = self::abs($typed->subtract(self::abs($computed)));
             if ($category !== null && !$category->carriesTax() && !$typed->isZero()) {
-                $this->rowErrors[$i]['tax_amount'] = 'MWST-Code ' . $code->getCode() . ' ist steuerfrei — kein Steuerbetrag.';
+                $this->rowErrors[$i]['tax_amount'] = 'MWST-Code ' . $code->getCode() . ' ist steuerfrei, kein Steuerbetrag.';
             } elseif ($typed->isZero() && !$computed->isZero()) {
                 $this->rowErrors[$i]['tax_amount'] = 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier ' . AmountFormat::of(self::abs($computed)) . ').';
             } elseif ($off->greaterThan($limit)) {
                 $this->rowErrors[$i]['tax_amount'] = 'Steuerbetrag ' . AmountFormat::of($typed) . ' weicht um ' . AmountFormat::of($off) . ' vom berechneten '
-                    . AmountFormat::of(self::abs($computed)) . ' ab — erlaubt sind höchstens ' . AmountFormat::of($limit) . ' (Rundung laut Beleg).';
+                    . AmountFormat::of(self::abs($computed)) . ' ab. Erlaubt sind höchstens ' . AmountFormat::of($limit) . ' (Rundung laut Beleg).';
             }
             if (isset($this->rowErrors[$i])) {
                 return null;
@@ -841,7 +841,7 @@ final class ManualEntryForm
         $target   = $this->taxOnlyAccount($code, $date);
         if (!$onVat) {
             // VE / VK / VN typed on an ordinary account: they are never a net row.
-            $this->rowErrors[$i]['account'] = $code->getCode() . ' ist immer «nur Steuer» — Konto leer lassen oder ' . ($target ?? 'das MWST-Konto') . ' tippen.';
+            $this->rowErrors[$i]['account'] = $code->getCode() . ' ist immer «nur Steuer». Konto leer lassen oder ' . ($target ?? 'das MWST-Konto') . ' tippen.';
 
             return null;
         }
@@ -856,15 +856,15 @@ final class ManualEntryForm
         }
         if (!$allowed) {
             $this->rowErrors[$i]['tax_code'] = match (true) {
-                $category === TaxCategory::ReverseCharge => 'Bezugsteuer rechnet z77 aus der Aufwandzeile — den Code ' . $code->getCode() . ' auf die Aufwandzeile setzen, nicht auf ' . $account . '.',
-                $category?->allowsTaxOnly() === true      => $code->getCode() . ' gehört auf ' . ($target ?? 'sein MWST-Konto') . ' — nicht auf ' . $account . '.',
-                default                                   => 'Geschuldete MWST rechnet z77 immer aus dem Umsatz — den Code ' . $code->getCode() . ' auf die Ertragszeile setzen, nicht auf ' . $account . '.',
+                $category === TaxCategory::ReverseCharge => 'Bezugsteuer rechnet z77 aus der Aufwandzeile. Den Code ' . $code->getCode() . ' auf die Aufwandzeile setzen, nicht auf ' . $account . '.',
+                $category?->allowsTaxOnly() === true      => $code->getCode() . ' gehört auf ' . ($target ?? 'sein MWST-Konto') . ', nicht auf ' . $account . '.',
+                default                                   => 'Geschuldete MWST rechnet z77 immer aus dem Umsatz. Den Code ' . $code->getCode() . ' auf die Ertragszeile setzen, nicht auf ' . $account . '.',
             };
 
             return null;
         }
         if ($this->rows[$i]['tax_amount'] !== '') {
-            $this->rowErrors[$i]['tax_amount'] = 'Bei «nur Steuer» ist der Betrag die Steuer — «Steuer» leer lassen.';
+            $this->rowErrors[$i]['tax_amount'] = 'Bei «nur Steuer» ist der Betrag die Steuer. «Steuer» leer lassen.';
 
             return null;
         }
@@ -911,7 +911,7 @@ final class ManualEntryForm
                 continue;
             }
             if ($taxLine['account'] === null) {
-                $message = 'Für MWST-Code ' . $code->getCode() . ' ist kein MWST-Konto hinterlegt — ' . LedgerService::MANDATOR_HINT . '.';
+                $message = 'Für MWST-Code ' . $code->getCode() . ' ist kein MWST-Konto hinterlegt: ' . LedgerService::MANDATOR_HINT . '.';
                 if (!in_array($message, $this->generalErrors, true)) {
                     $this->generalErrors[] = $message;
                 }
@@ -951,7 +951,7 @@ final class ManualEntryForm
             }
             $account = $this->accounts->findOneBy(['number' => $group['account']]);
             if ($account === null || !$account->isPostable() || !$account->isActive()) {
-                $message = 'Das MWST-Konto ' . $group['account'] . ' gibt es nicht, oder es ist eine Gruppe oder inaktiv — ' . LedgerService::MANDATOR_HINT . '.';
+                $message = 'Das MWST-Konto ' . $group['account'] . ' gibt es nicht, oder es ist eine Gruppe oder inaktiv: ' . LedgerService::MANDATOR_HINT . '.';
                 if (!in_array($message, $this->generalErrors, true)) {
                     $this->generalErrors[] = $message;
                 }
@@ -1016,7 +1016,7 @@ final class ManualEntryForm
         $account = $row['account'];
         $onIt    = array_values(array_filter($groups, static fn(array $group) => $group['account'] === $account && !$group['amount']->isZero()));
         if ($onIt === []) {
-            return $account . ' ist ein MWST-Konto: eine Zeile darauf braucht einen MWST-Code («nur Steuer») — sonst die Zeile entfernen.';
+            return $account . ' ist ein MWST-Konto: eine Zeile darauf braucht einen MWST-Code («nur Steuer»), sonst die Zeile entfernen.';
         }
         $side  = ($row['debit'] !== '') ? 'debit' : 'credit';
         $same  = array_values(array_filter($onIt, static fn(array $group) => $group['side'] === $side));
@@ -1024,8 +1024,8 @@ final class ManualEntryForm
         $codes = implode(' / ', array_keys($group['codes']));
 
         return $isStoredLine
-            ? 'Zeile auf MWST-Konto ' . $account . ': z77 rechnet ' . AmountFormat::of($group['amount']) . ' aus Code ' . $codes . ' — diese Zeile entfernen und die Gegenzeile prüfen.'
-            : $account . ' ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code ' . $codes . ' — diese Zeile entfernen.';
+            ? 'Zeile auf MWST-Konto ' . $account . ': z77 rechnet ' . AmountFormat::of($group['amount']) . ' aus Code ' . $codes . '. Diese Zeile entfernen und die Gegenzeile prüfen.'
+            : $account . ' ist ein MWST-Konto: die Steuerzeile schreibt z77 aus dem Code ' . $codes . '. Diese Zeile entfernen.';
     }
 
     /** The account a «nur Steuer» row of $code sits on — the input account of its one tax line; null when there is none or the mandator leaves it empty. */

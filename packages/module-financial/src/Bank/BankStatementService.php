@@ -117,7 +117,7 @@ final class BankStatementService
             throw new BankRefusedException(
                 BankRefusedException::NOT_BANK_ACCOUNT,
                 (count($foreign) === 1 ? 'Das Konto ' . implode('', $foreign) . ' des Kontoauszugs ist' : 'Die Konten ' . implode(', ', $foreign) . ' des Kontoauszugs sind')
-                . ' nicht als Bankkonto angelegt — übersprungen. Anlegen unter Stammdaten › Finanzen › Bankkonten.',
+                . ' nicht als Bankkonto angelegt, übersprungen. Anlegen unter Stammdaten › Finanzen › Bankkonten.',
                 null,
                 array_values($foreign)
             );
@@ -249,8 +249,8 @@ final class BankStatementService
             $follows = $reachedInFile !== null && $reachedInFile >= $coveredTo;
             if ($data->from > $coveredTo && !$follows) {
                 throw new BankRefusedException(BankRefusedException::NO_OVERLAP, $label . ', die Datei beginnt am ' . $data->from->format('d.m.Y')
-                    . ' — sie überlappt den letzten eingelesenen Tag nicht. Nichts eingelesen: bitte einen Auszug ab dem ' . $coveredTo->format('d.m.Y')
-                    . ' laden — die Überlappung wird erkannt.');
+                    . ', sie überlappt den letzten eingelesenen Tag nicht. Nichts eingelesen: bitte einen Auszug ab dem ' . $coveredTo->format('d.m.Y')
+                    . ' laden, die Überlappung wird erkannt.');
             }
             if ($new === [] && $data->to <= $coveredTo) {
                 return new BankImportResult($account, null, 0, $duplicates, $data->skipped, $coveredTo, $stored);
@@ -259,14 +259,14 @@ final class BankStatementService
             foreach ($new as $movement) {
                 if ($start !== null && $movement->bookingDate < $start) {
                     throw new BankRefusedException(BankRefusedException::BEFORE_START, 'Die Datei enthält Bewegungen vor dem Beginn der eingelesenen Auszüge ('
-                        . $start->format('d.m.Y') . ') — ältere Bewegungen lassen sich nicht nachträglich davor einfügen. Nichts eingelesen.');
+                        . $start->format('d.m.Y') . '). Ältere Bewegungen lassen sich nicht nachträglich davor einfügen. Nichts eingelesen.');
                 }
             }
             if ($data->to < $coveredTo || !$stored->add($added)->equals($closing)) {
                 throw new BankRefusedException(BankRefusedException::CHAIN_MISMATCH, $label . ' mit Saldo ' . AmountFormat::of($stored)
                     . '. Die Datei schliesst daran nicht an: mit ihren ' . count($new) . ' neuen Bewegungen ergäbe das ' . AmountFormat::of($stored->add($added))
                     . ', sie schliesst aber am ' . $data->to->format('d.m.Y') . ' mit ' . AmountFormat::of($closing)
-                    . '. Nichts eingelesen — bitte den Auszug neu aus dem E-Banking laden, beginnend am ' . $coveredTo->format('d.m.Y') . ' oder früher.');
+                    . '. Nichts eingelesen. Bitte den Auszug neu aus dem E-Banking laden, beginnend am ' . $coveredTo->format('d.m.Y') . ' oder früher.');
             }
             $balance = $stored;
         }
@@ -311,20 +311,20 @@ final class BankStatementService
         if ($account === null || !$account->isActive()) {
             throw new BankRefusedException(
                 BankRefusedException::ACCOUNT_UNKNOWN,
-                'Das Konto ' . $named . ' des Kontoauszugs ist kein aktives Bankkonto — zuerst unter Stammdaten › Finanzen › Bankkonten anlegen.'
+                'Das Konto ' . $named . ' des Kontoauszugs ist kein aktives Bankkonto. Zuerst unter Stammdaten › Finanzen › Bankkonten anlegen.'
             );
         }
         if (!$account->isStatementImport()) {
             throw new BankRefusedException(
                 BankRefusedException::IMPORT_OFF,
-                'Für das Bankkonto «' . $account->getLabel() . '» ist «Kontoauszug einlesen» ausgeschaltet — nichts eingelesen. Der Schalter steht unter Stammdaten › Finanzen › Bankkonten.'
+                'Für das Bankkonto «' . $account->getLabel() . '» ist «Kontoauszug einlesen» ausgeschaltet, nichts eingelesen. Der Schalter steht unter Stammdaten › Finanzen › Bankkonten.'
             );
         }
         $base = LedgerService::baseCurrency();
         if ($statement->currency !== $base || $account->getCurrency() !== $base) {
             throw new BankRefusedException(
                 BankRefusedException::FOREIGN_CURRENCY,
-                'Der Kontoauszug lautet auf ' . $statement->currency . ' — die Buchhaltung läuft in ' . $base
+                'Der Kontoauszug lautet auf ' . $statement->currency . ', die Buchhaltung läuft in ' . $base
                 . '. Fremdwährungskonten können in dieser Ausbaustufe nicht eingelesen werden.'
             );
         }

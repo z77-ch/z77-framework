@@ -97,13 +97,13 @@ $blockAccount    = $roles[VatReturnPostingService::ROLE_SETTLEMENT] ?? ($correct
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Periode</span><span class="be-list__cell"><?= e($period->from->format('d.m.Y') . ' – ' . $period->to->format('d.m.Y')) ?> · <?= e($methodLabel) ?></span></div></div>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted"><?= $credit ? 'Guthaben' : 'Zahllast' ?></span><span class="be-list__cell" data-vat-post-payable><strong><?= e($fmt($credit ? $payable->negate() : $payable)) ?></strong><?php if (!$payable->isZero() && ($roles[VatReturnPostingService::ROLE_SETTLEMENT] ?? '') !== ''): ?> <span class="be-list__cell--muted">· auf <?= e($roles[VatReturnPostingService::ROLE_SETTLEMENT] . ' ' . ($accounts[$roles[VatReturnPostingService::ROLE_SETTLEMENT]] ?? '')) ?></span><?php endif; ?></span></div></div>
             <?php if ($blockTax !== null): ?>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Korrekturen früherer Perioden</span><span class="be-list__cell" data-vat-post-corrections><strong><?= e($fmt($blockTax->isNegative() ? $blockTax->negate() : $blockTax)) ?></strong> <?= $blockTax->isNegative() ? 'von der ESTV' : 'an die ESTV' ?><?= $blockAccount === '' ? '' : ', auf ' . e($blockAccount) ?> — <?= e($blockPeriods) ?><?php if ($blockExact !== null): ?><br><small class="be-list__cell--muted" data-vat-exact><?= e(VatReturnLayout::exact($blockExact)) ?></small><?php endif; ?></span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Korrekturen früherer Perioden</span><span class="be-list__cell" data-vat-post-corrections><strong><?= e($fmt($blockTax->isNegative() ? $blockTax->negate() : $blockTax)) ?></strong> <?= $blockTax->isNegative() ? 'von der ESTV' : 'an die ESTV' ?><?= $blockAccount === '' ? '' : ', auf ' . e($blockAccount) ?> · <?= e($blockPeriods) ?><?php if ($blockExact !== null): ?><br><small class="be-list__cell--muted" data-vat-exact><?= e(VatReturnLayout::exact($blockExact)) ?></small><?php endif; ?></span></div></div>
             <?php endif; ?>
             <?php if (!$rounding->isZero()): ?>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Rundung</span><span class="be-list__cell" data-vat-post-rounding><?= e($fmt($rounding)) ?><?php if (($roles[VatReturnPostingService::ROLE_ROUNDING] ?? '') !== ''): ?> <span class="be-list__cell--muted">· auf <?= e($roles[VatReturnPostingService::ROLE_ROUNDING] . ' ' . ($accounts[$roles[VatReturnPostingService::ROLE_ROUNDING]] ?? '')) ?></span><?php endif; ?></span></div></div>
             <?php endif; ?>
             <?php if ($plan->isNil()): ?>
-            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Buchung</span><span class="be-list__cell" data-vat-post-entry="none">keine — es gibt nichts auszugleichen</span></div></div>
+            <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Buchung</span><span class="be-list__cell" data-vat-post-entry="none">keine, es gibt nichts auszugleichen</span></div></div>
             <?php else: ?>
             <div class="be-list__item"><div class="be-list__row"><span class="be-list__cell be-list__cell--muted">Buchung</span><span class="be-list__cell" data-vat-post-entry><?= e($plan->settlement->date->format('d.m.Y')) ?> · Nummer beim Buchen · «<?= e($plan->settlement->text) ?>»</span></div></div>
             <?php endif; ?>
@@ -117,7 +117,7 @@ $blockAccount    = $roles[VatReturnPostingService::ROLE_SETTLEMENT] ?? ($correct
         </ul>
         <label class="be-choice">
             <input type="checkbox" class="be-choice__input" name="confirm_warnings" value="1" required>
-            <span class="be-choice__label">Warnungen gelesen — trotzdem buchen</span>
+            <span class="be-choice__label">Warnungen gelesen, trotzdem buchen</span>
         </label>
         <?php endif; ?>
         <?php if (!$plan->isNil()): ?>

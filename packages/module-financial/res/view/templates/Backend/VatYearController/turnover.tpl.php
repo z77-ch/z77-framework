@@ -114,7 +114,7 @@ $cols      = '--be-list-cols: 2rem minmax(10rem, 1fr) 8rem; --be-list-cols-xs: 1
             <div class="be-list__item">
                 <div class="be-list__row" data-vat-year-item="<?= e($item->kind) ?>">
                     <span class="be-list__cell be-list__cell--mono"><?= e((string) $item->letter) ?></span>
-                    <span class="be-list__cell be-list__cell--wrap<?= $item->counted ? '' : ' be-list__cell--muted' ?>"><?php if ($item->accountNumber !== ''): ?><?= e($item->label) ?> — <a href="<?= e($accountUrl($item->accountNumber)) ?>"><?= e($item->accountNumber) ?></a> <?= e($item->accountName) ?><?php else: ?><?= e(VatYearPdf::itemLabel($item)) ?><?php endif; ?></span>
+                    <span class="be-list__cell be-list__cell--wrap<?= $item->counted ? '' : ' be-list__cell--muted' ?>"><?php if ($item->accountNumber !== ''): ?><?= e($item->label) ?>: <a href="<?= e($accountUrl($item->accountNumber)) ?>"><?= e($item->accountNumber) ?></a> <?= e($item->accountName) ?><?php else: ?><?= e(VatYearPdf::itemLabel($item)) ?><?php endif; ?></span>
                     <span class="be-list__cell be-list__cell--num<?= $item->counted ? '' : ' be-list__cell--muted' ?>"><?= $item->amount === null ? 'von Hand prüfen' : e($fmt($item->amount)) ?></span>
                 </div>
             </div>

@@ -319,42 +319,42 @@ $golden = [
         'refund' => ['lines' => ['1020 D 64.80', '4200 C 59.94 VM 810 -59.94 -4.86', '1170 C 4.86']],
         'outputCode' => ['lines' => ['1000 D 21.60', '3200 C 19.98 UN 810 19.98 1.62', '2200 C 1.62']],
         'reduced' => ['lines' => ['6500 D 25.24 UR 260 -25.24 -0.66', '2200 D 0.66', '1000 C 25.90']],
-        'bothPl' => ['refused' => 'not-postable: Soll und Haben sind beides Aufwand- oder Ertragskonten — welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.'],
+        'bothPl' => ['refused' => 'not-postable: Soll und Haben sind beides Aufwand- oder Ertragskonten. Welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.'],
         'bothPlNoVat' => ['lines' => ['6500 D 10.00', '4200 C 10.00']],
-        'reverse' => ['refused' => 'not-postable: MWST: Bezugsteuer (BZ) wird auf beiden Seiten gebucht — als Sammelbuchung erfassen.'],
-        'inactiveTax' => ['refused' => 'not-postable: MWST: MWST-Code VX ist inaktiv — nur bestehende Buchungen behalten ihn.'],
+        'reverse' => ['refused' => 'not-postable: MWST: Bezugsteuer (BZ) wird auf beiden Seiten gebucht. Als Sammelbuchung erfassen.'],
+        'inactiveTax' => ['refused' => 'not-postable: MWST: MWST-Code VX ist inaktiv, nur bestehende Buchungen behalten ihn.'],
         'unknownTax' => ['refused' => 'not-postable: MWST: MWST-Code QQ gibt es nicht.'],
         'noRate' => ['refused' => 'not-postable: MWST: Für VM gilt am 30.06.2017 kein Satz.'],
         'inactiveAcc' => ['refused' => 'not-postable: Soll: «6570 Informatikaufwand» ist inaktiv.'],
-        'groupAcc' => ['refused' => 'not-postable: Haben: «100 Flüssige Mittel» ist eine Gruppe — nicht bebuchbar.'],
+        'groupAcc' => ['refused' => 'not-postable: Haben: «100 Flüssige Mittel» ist eine Gruppe, nicht bebuchbar.'],
         'unknownAcc' => ['refused' => 'not-postable: Soll: Konto 9999 gibt es nicht.'],
         'sameAcc' => ['refused' => 'not-postable: Haben: Soll und Haben sind dasselbe Konto.'],
     ],
     'form' => [
         'plain' => ['lines' => ['6500 D 1250.50', '1020 C 1250.50'], 'errors' => [], 'general' => [], 'hint' => ''],
-        'vm' => ['lines' => ['6500 D 370.03 VM 810 370.03 29.97', '1170 D 29.97', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 29.97 (berechnet) — netto 370.03 im Soll, Steuerzeile auf 1170'],
-        'output' => ['lines' => ['1020 D 400.00', '3200 C 370.03 UN 810 370.03 29.97', '2200 C 29.97'], 'errors' => [], 'general' => [], 'hint' => 'MWST UN 8.1 % in 400.00: 29.97 (berechnet) — netto 370.03 im Haben, Steuerzeile auf 2200'],
-        'voucher' => ['lines' => ['6500 D 370.00 VM 810 370.00 30.00', '1170 D 30.00', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 30.00 (laut Beleg, berechnet 29.97) — netto 370.00 im Soll, Steuerzeile auf 1170'],
-        'edge' => ['lines' => ['6500 D 370.33 VM 810 370.33 29.67', '1170 D 29.67', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 29.67 (laut Beleg, berechnet 29.97) — netto 370.33 im Soll, Steuerzeile auf 1170'],
-        'tooFar' => ['lines' => null, 'errors' => ['tax_amount' => 'Steuerbetrag 31.00 weicht um 1.03 vom berechneten 29.97 ab — erlaubt sind höchstens 0.30 (Rundung laut Beleg). Andere Steuer als Sammelbuchung erfassen.'], 'general' => [], 'hint' => ''],
-        'zero' => ['lines' => ['1020 D 400.00', '3200 C 400.00 UE 0 400.00 0.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST UE 0 % in 400.00: 0.00 (berechnet) — netto 400.00 im Haben, keine Steuerzeile'],
-        'zeroTax0' => ['lines' => ['1020 D 400.00', '3200 C 400.00 UE 0 400.00 0.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST UE 0 % in 400.00: 0.00 (berechnet) — netto 400.00 im Haben, keine Steuerzeile'],
-        'exemptTax' => ['lines' => null, 'errors' => ['tax_amount' => 'MWST-Code UA ist steuerfrei — kein Steuerbetrag.'], 'general' => [], 'hint' => ''],
-        'tax0' => ['lines' => null, 'errors' => ['tax_amount' => 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier 29.97) — sonst die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
-        'taxBad' => ['lines' => null, 'errors' => ['tax_amount' => 'Kein Steuerbetrag (z.B. 29.97) — leer lassen, um ihn zu berechnen.'], 'general' => [], 'hint' => ''],
-        'taxNeg' => ['lines' => null, 'errors' => ['tax_amount' => 'Kein Steuerbetrag (z.B. 29.97) — leer lassen, um ihn zu berechnen.'], 'general' => [], 'hint' => ''],
-        'tinyTax0' => ['lines' => ['6500 D 0.05 VM 810 0.05 0.00', '1020 C 0.05'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 0.05: 0.00 (berechnet) — netto 0.05 im Soll, keine Steuerzeile'],
+        'vm' => ['lines' => ['6500 D 370.03 VM 810 370.03 29.97', '1170 D 29.97', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 29.97 (berechnet), netto 370.03 im Soll, Steuerzeile auf 1170'],
+        'output' => ['lines' => ['1020 D 400.00', '3200 C 370.03 UN 810 370.03 29.97', '2200 C 29.97'], 'errors' => [], 'general' => [], 'hint' => 'MWST UN 8.1 % in 400.00: 29.97 (berechnet), netto 370.03 im Haben, Steuerzeile auf 2200'],
+        'voucher' => ['lines' => ['6500 D 370.00 VM 810 370.00 30.00', '1170 D 30.00', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 30.00 (laut Beleg, berechnet 29.97), netto 370.00 im Soll, Steuerzeile auf 1170'],
+        'edge' => ['lines' => ['6500 D 370.33 VM 810 370.33 29.67', '1170 D 29.67', '1020 C 400.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 400.00: 29.67 (laut Beleg, berechnet 29.97), netto 370.33 im Soll, Steuerzeile auf 1170'],
+        'tooFar' => ['lines' => null, 'errors' => ['tax_amount' => 'Steuerbetrag 31.00 weicht um 1.03 vom berechneten 29.97 ab. Erlaubt sind höchstens 0.30 (Rundung laut Beleg). Andere Steuer als Sammelbuchung erfassen.'], 'general' => [], 'hint' => ''],
+        'zero' => ['lines' => ['1020 D 400.00', '3200 C 400.00 UE 0 400.00 0.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST UE 0 % in 400.00: 0.00 (berechnet), netto 400.00 im Haben, keine Steuerzeile'],
+        'zeroTax0' => ['lines' => ['1020 D 400.00', '3200 C 400.00 UE 0 400.00 0.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST UE 0 % in 400.00: 0.00 (berechnet), netto 400.00 im Haben, keine Steuerzeile'],
+        'exemptTax' => ['lines' => null, 'errors' => ['tax_amount' => 'MWST-Code UA ist steuerfrei, kein Steuerbetrag.'], 'general' => [], 'hint' => ''],
+        'tax0' => ['lines' => null, 'errors' => ['tax_amount' => 'Steuer 0.00 geht nur, wenn die berechnete Steuer 0.00 ist (hier 29.97). Sonst die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
+        'taxBad' => ['lines' => null, 'errors' => ['tax_amount' => 'Kein Steuerbetrag (z.B. 29.97). Leer lassen, um ihn zu berechnen.'], 'general' => [], 'hint' => ''],
+        'taxNeg' => ['lines' => null, 'errors' => ['tax_amount' => 'Kein Steuerbetrag (z.B. 29.97). Leer lassen, um ihn zu berechnen.'], 'general' => [], 'hint' => ''],
+        'tinyTax0' => ['lines' => ['6500 D 0.05 VM 810 0.05 0.00', '1020 C 0.05'], 'errors' => [], 'general' => [], 'hint' => 'MWST VM 8.1 % in 0.05: 0.00 (berechnet), netto 0.05 im Soll, keine Steuerzeile'],
         'taxGross' => ['lines' => null, 'errors' => ['tax_amount' => 'Die Steuer muss kleiner als der Betrag sein.'], 'general' => [], 'hint' => ''],
-        'bothPl' => ['lines' => null, 'errors' => [], 'general' => ['Soll und Haben sind beides Aufwand- oder Ertragskonten — welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.'], 'hint' => ''],
+        'bothPl' => ['lines' => null, 'errors' => [], 'general' => ['Soll und Haben sind beides Aufwand- oder Ertragskonten. Welche Seite netto ist, ist nicht eindeutig. Als Sammelbuchung erfassen.'], 'hint' => ''],
         // The ONE deliberate change since the recording: the decided wording of the S4 picker round (2026-11-25) names the two other places.
-        'reverse' => ['lines' => null, 'errors' => ['tax_code' => 'Bezugsteuer (BZ) wird auf beiden Seiten gebucht — als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.'], 'general' => [], 'hint' => ''],
-        'inactive' => ['lines' => null, 'errors' => ['tax_code' => 'MWST-Code VX ist inaktiv — nur bestehende Buchungen behalten ihn.'], 'general' => [], 'hint' => ''],
+        'reverse' => ['lines' => null, 'errors' => ['tax_code' => 'Bezugsteuer (BZ) wird auf beiden Seiten gebucht. Als Sammelbuchung, Beleg oder Kreditorenrechnung erfassen.'], 'general' => [], 'hint' => ''],
+        'inactive' => ['lines' => null, 'errors' => ['tax_code' => 'MWST-Code VX ist inaktiv, nur bestehende Buchungen behalten ihn.'], 'general' => [], 'hint' => ''],
         'noRate' => ['lines' => null, 'errors' => ['tax_code' => 'Für VM gilt am 30.06.2017 kein Satz.'], 'general' => [], 'hint' => ''],
-        'asset' => ['lines' => ['1500 D 4625.35 VI 810 4625.35 374.65', '1171 D 374.65', '1020 C 5000.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VI 8.1 % in 5\'000.00: 374.65 (berechnet) — netto 4\'625.35 im Soll, Steuerzeile auf 1171'],
-        'assetOut' => ['lines' => ['1500 D 200.00', '1020 C 185.01 UN 810 185.01 14.99', '2200 C 14.99'], 'errors' => [], 'general' => [], 'hint' => 'MWST UN 8.1 % in 200.00: 14.99 (berechnet) — netto 185.01 im Haben, Steuerzeile auf 2200'],
-        'noCode' => ['lines' => null, 'errors' => ['tax_code' => 'MWST-Code wählen — oder die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
-        'badFields' => ['lines' => null, 'errors' => ['credit' => 'Soll und Haben sind dasselbe Konto.', 'amount' => 'Der Betrag muss grösser als 0 sein — für die Gegenrichtung Soll und Haben tauschen.', 'tax_code' => 'MWST-Code wählen — oder die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
-        'groupBoth' => ['lines' => null, 'errors' => ['debit' => '«100 Flüssige Mittel» ist eine Gruppe — nicht bebuchbar.', 'credit' => 'Konto 9999 gibt es nicht.'], 'general' => [], 'hint' => ''],
+        'asset' => ['lines' => ['1500 D 4625.35 VI 810 4625.35 374.65', '1171 D 374.65', '1020 C 5000.00'], 'errors' => [], 'general' => [], 'hint' => 'MWST VI 8.1 % in 5\'000.00: 374.65 (berechnet), netto 4\'625.35 im Soll, Steuerzeile auf 1171'],
+        'assetOut' => ['lines' => ['1500 D 200.00', '1020 C 185.01 UN 810 185.01 14.99', '2200 C 14.99'], 'errors' => [], 'general' => [], 'hint' => 'MWST UN 8.1 % in 200.00: 14.99 (berechnet), netto 185.01 im Haben, Steuerzeile auf 2200'],
+        'noCode' => ['lines' => null, 'errors' => ['tax_code' => 'MWST-Code wählen oder die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
+        'badFields' => ['lines' => null, 'errors' => ['credit' => 'Soll und Haben sind dasselbe Konto.', 'amount' => 'Der Betrag muss grösser als 0 sein. Für die Gegenrichtung Soll und Haben tauschen.', 'tax_code' => 'MWST-Code wählen oder die MwSt-Zeile ausschalten.'], 'general' => [], 'hint' => ''],
+        'groupBoth' => ['lines' => null, 'errors' => ['debit' => '«100 Flüssige Mittel» ist eine Gruppe, nicht bebuchbar.', 'credit' => 'Konto 9999 gibt es nicht.'], 'general' => [], 'hint' => ''],
     ],
 ];
 $em = $wire();
@@ -629,8 +629,8 @@ check('D3 paid 20.05.2026 (Q2 settled), same calendar year → catch-up on 01.07
 $d = $s->inputTaxDeferral($day('2025-11-10'));
 check('D4 paid 10.11.2025 (Q4 2025 settled), running period in 2026 → refused, the owner\'s sentence (F-1) with year and period',
     $d->isRefused() && $d->year === 2025 && $d->taxDate === null
-    && $d->refusalText() === 'Vorsteuer aus 2025 wird nicht nachgeholt — die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.'
-    && str_starts_with(str_replace('Vorsteuer aus 2025 wird nicht nachgeholt — ', '', $d->refusalText('den Beleg')), 'den Beleg «ohne MWST»'), $d->isRefused() ? $d->refusalText() : $d->kind);
+    && $d->refusalText() === 'Vorsteuer aus 2025 wird nicht nachgeholt. Die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu 4. Quartal 2025 erfassen.'
+    && str_starts_with(str_replace('Vorsteuer aus 2025 wird nicht nachgeholt. ', '', $d->refusalText('den Beleg')), 'Den Beleg «ohne MWST»'), $d->isRefused() ? $d->refusalText() : $d->kind);
 check('D5 a payment date before «Abrechnung ab» (01.06.2025) is not settled → none (the ordinary rules refuse a code there, as today)', $s->inputTaxDeferral($day('2025-06-01'))->isNone());
 $notLiable = new VatSettlement($em, new VatSettings(false, null, null, null, null, null));
 check('D6 a mandator not liable → claimableFrom() null, the deferral none', $notLiable->claimableFrom() === null && $notLiable->inputTaxDeferral($day('2026-05-20'))->isNone());

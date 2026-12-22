@@ -73,7 +73,7 @@ final class Camt053Reader
         $opening = $report->balance(CamtBalance::OPENING_BOOKED);
         $closing = $report->balance(CamtBalance::CLOSING_BOOKED);
         if ($opening === null || $closing === null || $opening->date === null || $closing->date === null) {
-            throw new BankRefusedException(BankRefusedException::INCOMPLETE, 'Der Kontoauszug trägt keinen Anfangs- oder Schlusssaldo mit Datum (OPBD / CLBD) — ohne beide wird er nicht eingelesen.');
+            throw new BankRefusedException(BankRefusedException::INCOMPLETE, 'Der Kontoauszug trägt keinen Anfangs- oder Schlusssaldo mit Datum (OPBD / CLBD). Ohne beide wird er nicht eingelesen.');
         }
         $currency = $report->currency !== '' ? $report->currency : $opening->currency;
         if ($currency === '' || $opening->currency !== $currency || $closing->currency !== $currency) {
@@ -154,7 +154,7 @@ final class Camt053Reader
             throw new BankRefusedException(
                 BankRefusedException::INCOMPLETE,
                 'Der Kontoauszug geht nicht auf: Anfangssaldo plus Buchungen ergibt ' . $balance->toDecimal() . ', der Schlusssaldo lautet ' . $closing->amount
-                . ' — die Datei ist unvollständig oder beschädigt. Bitte neu aus dem E-Banking laden.'
+                . '. Die Datei ist unvollständig oder beschädigt. Bitte neu aus dem E-Banking laden.'
             );
         }
 

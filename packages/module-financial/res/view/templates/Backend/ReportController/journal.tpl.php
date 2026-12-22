@@ -61,7 +61,7 @@ $pdfQuery = $rangeQuery + $listQuery;
             <div class="be-list__table be-list__table--drop" style="<?= e($definition->style()) ?>">
                 <?= $this->partial('partials/listHead', ['definition' => $definition, 'state' => $state, 'action' => $action, 'keep' => $rangeQuery], 'Z77\Shared') ?>
                 <?php if ($report->entries === []): ?>
-                <p class="be-list__empty"><?= $state->isActive() ? 'Keine Buchung gefunden — die Suche gilt im gewählten Zeitraum.' : 'Keine Buchung in diesem Zeitraum.' ?></p>
+                <p class="be-list__empty"><?= $state->isActive() ? 'Keine Buchung gefunden. Die Suche gilt im gewählten Zeitraum.' : 'Keine Buchung in diesem Zeitraum.' ?></p>
                 <?php endif; ?>
                 <?php foreach ($report->entries as $entry): ?>
                 <div class="be-list__item" data-entry-id="<?= e((string) $entry->getId()) ?>">

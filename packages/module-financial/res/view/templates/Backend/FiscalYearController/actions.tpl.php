@@ -15,7 +15,7 @@
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 $q  = '?id=' . (int) $year->getId();
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — Geschäftsjahr «<?= e($year->getCode()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen für Geschäftsjahr «<?= e($year->getCode()) ?>»">
     <?php if (in_array('opening', $actions, true)): ?>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($actionBase) ?>/confirm-opening<?= $q ?>"><?= raw($ic('icon-file-text')) ?> <?= ($openingExists ?? false) ? 'Eröffnung neu erstellen …' : 'Eröffnung erstellen …' ?></button>
     <?php endif; ?>

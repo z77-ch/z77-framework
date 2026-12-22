@@ -935,7 +935,7 @@ $d28bLocks = (new AccountService($em5b))->activeLocks();
 $d28bIdOf  = fn(string $number): int => (int) $em5b->getRepository(Account::class)->findOneBy(['number' => $number])?->getId();
 $e = caught(fn() => (new AccountService($em5b))->setActive($em5b->getRepository(Account::class)->findOneBy(['number' => '1020']), false), \Z77\Module\Financial\Services\AccountActiveLockedException::class);
 check('D28b «Debitoren» locks the switch «Aktiv» (owner 2026-12-09, Weg 2): activeLocks() names 1020 (the active payment targets) and 1100, 3800, 3805, 3809, 6940, 6950 (the mandator); switching 1020 off is refused with the German sentence, the row stays active',
-    $e?->getMessage() === 'Das Konto 1020 wird von «' . ($d28bLocks[$d28bIdOf('1020')] ?? '?') . '» gebraucht — es kann nicht ausgeschaltet werden.'
+    $e?->getMessage() === 'Das Konto 1020 wird von «' . ($d28bLocks[$d28bIdOf('1020')] ?? '?') . '» gebraucht und kann nicht ausgeschaltet werden.'
     && str_contains($d28bLocks[$d28bIdOf('1020')] ?? '', 'Debitoren')
     && array_filter(['1100', '3800', '3805', '3809', '6940', '6950'], fn(string $n): bool => !str_contains($d28bLocks[$d28bIdOf($n)] ?? '', 'Debitoren')) === []
     && (int) $db->fetchOne("SELECT active FROM account WHERE number = '1020'") === 1,
@@ -8013,7 +8013,7 @@ $vsMask = function (int $id) use ($useRequest, $renderMain): string {
     $host->editAction();
     return $renderMain($host);
 };
-$vsS0 = 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr';
+$vsS0 = 'Die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr';
 
 // Before the return: everything in Q3 still works — the documents and payments the refusals below act on.
 if ($wireDi()->getRepository(Invoice::class)->journalVersions() !== []) {
@@ -8046,7 +8046,7 @@ $vsIssue  = caught(fn() => $vsSvc()->issue([$vsAt((int) $vsDraftQ3->getId())]), 
 $vsWarn   = $vsSvc()->dateWarning($vsRead((int) $vsDraftQ3->getId()));
 check('VS2 «Fakturieren» of a draft with a tax code dated 28.09.2026 (settled Q3) is refused BEFORE its number — `vat-period-settled`, the sentence names the document, the customer and the period and says where the date goes; nothing numbered, no PDF, still a draft',
     $vsIssue?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsIssue->getMessage() === 'Rechnung (Entwurf vom 28.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).'
+    && $vsIssue->getMessage() === 'Rechnung (Entwurf vom 28.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).'
     && [$vsCounts(), $vsRange('2609'), $vsState((int) $vsDraftQ3->getId())] === $vsBefore,
     $vsIssue?->getMessage());
 $vsMaskHtml = $vsMask((int) $vsDraftQ3->getId());
@@ -8069,7 +8069,7 @@ $vsBefore = $vsCounts();
 $vsOrder  = caught(fn() => $vsSvc()->invoiceAndIssue([$vsDraft('2026-09-20')]), InvoiceRefusedException::class);
 check('VS5 invoiceAndIssue() (an order\'s «Fakturieren») refuses the same way — nothing written',
     $vsOrder?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED && $vsCounts() === $vsBefore
-    && $vsOrder->getMessage() === 'Rechnung für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).',
+    && $vsOrder->getMessage() === 'Rechnung für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts fakturiert).',
     $vsOrder?->getMessage());
 
 $vsQ4     = $vsRead((int) $vsIssuedQ4->getId());
@@ -8079,7 +8079,7 @@ $vsAfter  = [$vsCounts(), $vsRead((int) $vsQ4->getId())->getVersion()];
 $vsKeep   = $vsSvc()->revise((int) $vsQ4->getId(), $vsQ4->getVersion(), $vsDraft('2026-10-21'));
 check('VS6 a correction of an issued document that MOVES its date into the settled Q3 is refused (nothing saved); a new date in Q4 saves (a revision, same number)',
     $vsRevise?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsRevise->getMessage() === 'Rechnung ' . $vsQ4->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts gespeichert).'
+    && $vsRevise->getMessage() === 'Rechnung ' . $vsQ4->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum in die laufende Periode legen (nichts gespeichert).'
     && $vsAfter === $vsBefore && $vsKeep->getNumber() === $vsQ4->getNumber() && $vsKeep->getInvoiceDate()->format('Y-m-d') === '2026-10-21',
     $vsRevise?->getMessage());
 $vsSvc()->delete((int) $vsIssuedQ4->getId(), null, 'VS6 — aus dem Journal');
@@ -8089,7 +8089,7 @@ $vsQ3      = $vsRead((int) $vsIssuedQ3->getId());
 $vsJournal = caught(fn() => (new \Z77\Module\Debtor\Services\JournalPostingService($wireDi(), 'tester'))->post($wireDi()->getRepository(Invoice::class)->journalVersions()), \Z77\Module\Debtor\Services\JournalRefusedException::class);
 check('VS7 «Journal verbuchen» with an issued document dated in the settled Q3: refused `ledger`, the message NAMES the document and its customer, financial\'s sentence, the way out — the bookkeeping\'s refusal behind it (`vat-period-settled`); nothing posted, the document still issued',
     $vsJournal?->reason === \Z77\Module\Debtor\Services\JournalRefusedException::LEDGER
-    && $vsJournal->getMessage() === 'Rechnung ' . $vsQ3->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum im Dokument in die laufende Periode legen. Nichts wurde verbucht.'
+    && $vsJournal->getMessage() === 'Rechnung ' . $vsQ3->getNumber() . ' für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Das Rechnungsdatum im Dokument in die laufende Periode legen. Nichts wurde verbucht.'
     && $vsJournal->getPrevious() instanceof AccountingRefusedException && $vsJournal->getPrevious()->reason === AccountingRefusedException::VAT_PERIOD_SETTLED
     && [$vsCounts(), (int) $db->fetchOne('SELECT COUNT(*) FROM invoice_journal_posting')] === $vsBefore && $vsState((int) $vsQ3->getId()) === 'issued',
     $vsJournal?->getMessage());
@@ -8101,7 +8101,7 @@ $vsBefore     = $vsCounts();
 $vsFeeRefusal = caught(fn() => $vsSvc()->finalize([$vsAt((int) $vsFee->getId())]), InvoiceRefusedException::class);
 check('VS8 the dunning fee (finalize(), the dunning run\'s one path): a fee with VAT dated in the settled Q3 is refused before its number — «Das Mahndatum in die laufende Periode legen — nichts gemahnt»; nothing posted',
     $vsRead((int) $vsFee->getId())->carriesVat() && $vsFeeRefusal?->reason === InvoiceRefusedException::VAT_PERIOD_SETTLED
-    && $vsFeeRefusal->getMessage() === 'Gebühr (Entwurf vom 29.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr. Das Mahndatum in die laufende Periode legen (nichts gemahnt).'
+    && $vsFeeRefusal->getMessage() === 'Gebühr (Entwurf vom 29.09.2026) für ' . $vsName . ': die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr. Das Mahndatum in die laufende Periode legen (nichts gemahnt).'
     && $vsCounts() === $vsBefore && $vsState((int) $vsFee->getId()) === 'invoicing',
     $vsFeeRefusal?->getMessage());
 
@@ -8133,7 +8133,7 @@ $vsOpenAug  = $vsPosted('2026-08-05');
 $vsDraftAug = $vsDraftOf('2026-08-20');
 $vsWasFrom  = $db->fetchOne('SELECT vat_settlement_from FROM mandator');
 $db->executeStatement("UPDATE mandator SET vat_settlement_from = '2026-09-01'");
-$vsS1        = 'Vor dem 01.09.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht';
+$vsS1        = 'Vor dem 01.09.2026 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht';
 $vsStart     = (new LedgerAccountingGateway($wireDi(), 'tester'))->periodRefusal(day('2026-08-20'), true);
 $vsBefore    = [$vsCounts(), $vsRange('2608'), $vsState((int) $vsDraftAug->getId())];
 $vsStartIssue = caught(fn() => $vsSvc()->issue([$vsAt((int) $vsDraftAug->getId())]), InvoiceRefusedException::class);
@@ -8144,7 +8144,7 @@ $db->executeStatement('UPDATE mandator SET vat_settlement_from = ?', [$vsWasFrom
 check('VS11 before «Abrechnung ab» (1.9.2026): the port answers `before-vat-start` (isVat) with financial\'s sentence naming the day; «Fakturieren» of a draft with a tax code dated 20.8. is refused before its number (`before-vat-start`, «Das Rechnungsdatum auf diesen Tag oder später legen (nichts fakturiert).»); the draft band says the same; a payment with Skonto dated 25.8. is refused with «Skonto oder Verlust mit einem Datum ab diesem Tag erfassen.»; nothing written; the day cleared again, no warning',
     $vsStart?->reason === AccountingRefusedException::BEFORE_VAT_START && $vsStart->isVat() && $vsStart->sentence === $vsS1
     && $vsStartIssue?->reason === InvoiceRefusedException::BEFORE_VAT_START
-    && $vsStartIssue->getMessage() === 'Rechnung (Entwurf vom 20.08.2026) für ' . $vsName . ': vor dem 01.09.2026 wird in z77 keine MWST abgerechnet — eine Buchung mit MWST-Code geht dort nicht. Das Rechnungsdatum auf diesen Tag oder später legen (nichts fakturiert).'
+    && $vsStartIssue->getMessage() === 'Rechnung (Entwurf vom 20.08.2026) für ' . $vsName . ': vor dem 01.09.2026 wird in z77 keine MWST abgerechnet. Eine Buchung mit MWST-Code geht dort nicht. Das Rechnungsdatum auf diesen Tag oder später legen (nichts fakturiert).'
     && $vsStartWarn === $vsS1 . '. Das Rechnungsdatum auf diesen Tag oder später legen.'
     && $vsStartPay?->reason === AccountingRefusedException::BEFORE_VAT_START && $vsStartPay->getMessage() === $vsS1 . '. Skonto oder Verlust mit einem Datum ab diesem Tag erfassen.'
     && $vsAfterStart === $vsBefore && $vsSvc()->dateWarning($vsRead((int) $vsDraftAug->getId())) === null,

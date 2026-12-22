@@ -43,13 +43,13 @@ $day = static function (array $snapshot): string {
             <span class="badge <?= $after === null ? 'badge--danger' : 'badge--warning' ?>"><?= e($label) ?></span>
         </div>
 
-        <div class="be-form__section">Vorher — <?= e($day($before)) ?> · <?= e((string) ($before['text'] ?? '')) ?></div>
+        <div class="be-form__section">Vorher: <?= e($day($before)) ?> · <?= e((string) ($before['text'] ?? '')) ?></div>
         <?= $this->partial('Backend/partials/entrySnapshot', ['snapshot' => $before], 'Z77\\Module\\Financial') ?>
         <?php if ($after !== null): ?>
-        <div class="be-form__section">Nachher — <?= e($day($after)) ?> · <?= e((string) ($after['text'] ?? '')) ?></div>
+        <div class="be-form__section">Nachher: <?= e($day($after)) ?> · <?= e((string) ($after['text'] ?? '')) ?></div>
         <?= $this->partial('Backend/partials/entrySnapshot', ['snapshot' => $after], 'Z77\\Module\\Financial') ?>
         <?php else: ?>
-        <p class="be-list__empty">Die Buchung wurde gelöscht — die Nummer <?= e($ref) ?> bleibt eine Lücke im Journal.</p>
+        <p class="be-list__empty">Die Buchung wurde gelöscht. Die Nummer <?= e($ref) ?> bleibt eine Lücke im Journal.</p>
         <?php endif; ?>
 
         <p class="be-form__hint">

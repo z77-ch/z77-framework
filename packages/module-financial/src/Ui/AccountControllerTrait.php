@@ -128,7 +128,7 @@ trait AccountControllerTrait
     /** The reason of a locked switch — only the reason on screen; what it means stands in the help (D7). */
     private static function accountLockText(string $module): string
     {
-        return 'Wird von «' . $module . '» gebraucht — kann nicht ausgeschaltet werden.';
+        return 'Wird von «' . $module . '» gebraucht und kann nicht ausgeschaltet werden.';
     }
 
     /**
@@ -340,7 +340,7 @@ trait AccountControllerTrait
             } catch (AccountActiveLockedException $e) {
                 return $this->accountRefuse($e->getMessage());
             } catch (AccountNumberChangedException) {
-                return $this->accountRefuse('Die Kontonummer ist nach dem Anlegen fix — für eine andere Nummer ein neues Konto anlegen.');
+                return $this->accountRefuse('Die Kontonummer ist nach dem Anlegen fix. Für eine andere Nummer ein neues Konto anlegen.');
             }
         }
 
@@ -436,7 +436,7 @@ trait AccountControllerTrait
         try {
             $this->accountService()->setActive($account, $active);
         } catch (InvalidAccountException) {
-            return $this->fetchError('Konto ist unvollständig — zuerst bearbeiten.');
+            return $this->fetchError('Konto ist unvollständig. Zuerst bearbeiten.');
         } catch (AccountActiveLockedException $e) {
             // The server net under the disabled switch: a module needs the account (a race, a crafted POST).
             return $this->fetchError($e->getMessage());
@@ -541,7 +541,7 @@ trait AccountControllerTrait
     protected function confirmAdoptKmuChartAction(): HtmlResponse|FetchResponse
     {
         if (!$this->accounts()->isEmpty()) {
-            return $this->fetchError('Der Kontenplan ist nicht leer — der KMU-Kontenrahmen wird nur in einen leeren Kontenplan übernommen.');
+            return $this->fetchError('Der Kontenplan ist nicht leer. Der KMU-Kontenrahmen wird nur in einen leeren Kontenplan übernommen.');
         }
 
         $response = $this->html(['actionBase' => $this->accountListBase()]);
@@ -556,7 +556,7 @@ trait AccountControllerTrait
         try {
             $created = $this->accountService()->adoptKmuChart();
         } catch (ChartNotEmptyException) {
-            return $this->fetchError('Der Kontenplan ist nicht leer — der KMU-Kontenrahmen wird nur in einen leeren Kontenplan übernommen.');
+            return $this->fetchError('Der Kontenplan ist nicht leer. Der KMU-Kontenrahmen wird nur in einen leeren Kontenplan übernommen.');
         }
         $this->messageService->pushFlashAfterRedirect('success', 'KMU-Kontenrahmen übernommen: ' . $created . ' Konten und Gruppen');
 

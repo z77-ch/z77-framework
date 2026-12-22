@@ -92,7 +92,7 @@ $tickable  = array_filter($movements, static fn($m) => $canTick($states[(int) $m
         <?php foreach ($questions as $open): ?>
         <?php $openUrl = $actionBase . '/edit?id=' . (int) $open['movement']->getId(); ?>
         <div class="be-modal__alert be-modal__alert--error" role="status" data-pattern-question="<?= (int) $open['movement']->getId() ?>">
-            <strong>«<?= e($open['pattern']->getLabel()) ?>» ist als privat gemerkt</strong> — die Bewegung vom <?= e($open['movement']->getBookingDate()->format('d.m.Y')) ?> ist geschäftlich<?php if ($open['link'] !== null): ?> (<?= e($open['link']->getOwnerLabel()) ?>)<?php endif; ?>.
+            <strong>«<?= e($open['pattern']->getLabel()) ?>» ist als privat gemerkt.</strong> Die Bewegung vom <?= e($open['movement']->getBookingDate()->format('d.m.Y')) ?> ist geschäftlich<?php if ($open['link'] !== null): ?> (<?= e($open['link']->getOwnerLabel()) ?>)<?php endif; ?>.
             <a class="be-btn be-btn--ghost be-btn--sm" href="<?= e($openUrl) ?>" data-window-open="<?= e($openUrl) ?>" data-origin="region:<?= e($region) ?>">Entscheiden …</a>
         </div>
         <?php endforeach; ?>
@@ -101,7 +101,7 @@ $tickable  = array_filter($movements, static fn($m) => $canTick($states[(int) $m
         <?php if ($tickable): ?>
         <form id="<?= e($selection) ?>" method="get" action="<?= e($actionBase . '/confirm-private') ?>" data-window-form></form>
         <div class="z77-form-actions" data-movement-selection>
-            <button type="submit" form="<?= e($selection) ?>" class="be-btn be-btn--ghost be-btn--sm" title="Die angekreuzten Bewegungen als privat merken — du bestätigst im nächsten Schritt">Privat …</button>
+            <button type="submit" form="<?= e($selection) ?>" class="be-btn be-btn--ghost be-btn--sm" title="Die angekreuzten Bewegungen als privat merken, du bestätigst im nächsten Schritt">Privat …</button>
         </div>
         <?php endif; ?>
 
@@ -118,7 +118,7 @@ $tickable  = array_filter($movements, static fn($m) => $canTick($states[(int) $m
                 $linked = $links[$id] ?? null;
                 $stand  = $states[$id] ?? BankMovementRepository::STATE_NONE;
                 $url    = $actionBase . '/edit?id=' . $id;
-                $open   = 'Bewegung öffnen — ' . ($words[$stand] ?? 'nur Auskunft');
+                $open   = 'Bewegung öffnen: ' . ($words[$stand] ?? 'nur Auskunft');
                 ?>
                 <div class="be-list__item" data-movement-id="<?= $id ?>" data-movement-state="<?= e($stand) ?>">
                     <div class="be-list__row">

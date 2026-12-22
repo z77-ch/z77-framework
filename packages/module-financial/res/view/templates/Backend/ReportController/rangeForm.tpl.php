@@ -127,7 +127,7 @@ $max      = $year->getEndDate()->format('Y-m-d');
                 </button>
                 <?php if (in_array($tab, $pdfTabs ?? [], true) && ($pdfForm ?? '') !== ''): ?>
                 <?php // The PDF of what the list below shows: the report's own GET form inside the list region carries its state (the journal). ?>
-                <button type="submit" class="be-btn be-btn--ghost" form="<?= e($pdfForm) ?>" title="Als PDF in neuem Tab öffnen — wie am Bildschirm angezeigt">
+                <button type="submit" class="be-btn be-btn--ghost" form="<?= e($pdfForm) ?>" title="Als PDF in neuem Tab öffnen, wie am Bildschirm angezeigt">
                     <svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-download"/></svg> <span class="be-btn__label">PDF</span>
                 </button>
                 <?php elseif (in_array($tab, $pdfTabs ?? [], true)): ?>

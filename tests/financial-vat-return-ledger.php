@@ -826,7 +826,7 @@ $list2 = $page($host);
 check('F3 a refused period stays a row (2027-28: Q2 unmapped code, Q4 unknown code) — no PDF, no amount, its reason under it with the link to the place that clears it; Q1 and Q3 (reverse charge, since S6) computed',
     substr_count($list2, 'data-vat-refused=') === 2 && str_contains($list2, 'data-vat-refused="unmapped-code"') && str_contains($list2, 'data-vat-refused="unknown-tax-code"')
     && !str_contains($list2, 'data-vat-refused="reverse-charge"')
-    && substr_count($list2, '/backend/finance/vat-return/pdf?from=') === 2 && str_contains($list2, 'MWST-Codes öffnen — Code UX') && str_contains($list2, '/backend/finance/tax-code/list')
+    && substr_count($list2, '/backend/finance/vat-return/pdf?from=') === 2 && str_contains($list2, 'MWST-Codes öffnen, Code UX') && str_contains($list2, '/backend/finance/tax-code/list')
     && str_contains($list2, '>24.30</span>'));
 $host = $screen(['year' => '2026'], $settings(liable: false));
 $host->listAction();
@@ -982,7 +982,7 @@ check('F15 the PDF of Q3 2026: application/pdf, «mwst-abrechnung-3-quartal-2026
         'exact'    => str_contains($pdf, $cp(rtrim($p3->form->value('303')->toDecimal(), '0'))),
         'payable'  => str_contains($pdf, $cp(\Z77\Shared\Money\AmountFormat::of($p3->payable()))),
         'findings' => str_contains($pdf, $cp('Offene Punkte')),
-        'filing'   => str_contains($pdf, $cp('Keine Einreichung — die Abrechnung wird im ePortal der ESTV eingereicht.')),
+        'filing'   => str_contains($pdf, $cp('Keine Einreichung. Die Abrechnung wird im ePortal der ESTV eingereicht.')),
         'refused'  => $host2->redirectedTo === '/backend/finance/vat-return/form?from=2027-04-01',
     ], true), falseOf($parts) . ' ' . $p3->form->value('303')->toDecimal() . ' ' . json_encode([$host->redirectedTo, $host->sent[1] ?? null, $host->sent[2] ?? null, substr((string) ($host->sent[0] ?? ''), 0, 5)]));
 
@@ -1125,7 +1125,7 @@ $win  = $page($host);
 $plan = $host->context['plan'];
 check('P3 the window of a NIL return (owner decisions 7, 8): the action row on top «MWST jetzt buchen» (confirm, no check mark), no «Schliessen» (the ×); the two hint lines; «Zahllast» 0.00, «Buchung: keine»; no warnings, no tick, no entry table; the hidden fields carry from / to / rhythm and both fingerprints of the plan',
     !in_array(false, $parts = [
-        'nil'     => $plan->isNil() && str_contains($win, 'data-vat-post-window="nil"') && str_contains($win, 'keine — es gibt nichts auszugleichen'),
+        'nil'     => $plan->isNil() && str_contains($win, 'data-vat-post-window="nil"') && str_contains($win, 'keine, es gibt nichts auszugleichen'),
         'button'  => str_contains($win, '>MWST jetzt buchen</button>') && str_contains($win, 'be-btn--confirm') && !str_contains($win, 'icon-check') && strpos($win, 'MWST jetzt buchen') < strpos($win, 'be-modal__body'),
         'hints'   => str_contains($win, 'Zuerst im ePortal einreichen, dann hier buchen. Gebucht heisst eingereicht.') && str_contains($win, 'Danach sind Buchungen mit MWST-Code vom 01.01. bis 31.03.2026 gesperrt.'),
         'payable' => preg_match('/data-vat-post-payable><strong>0.00</', $win) === 1 && !str_contains($win, 'confirm_warnings'),
@@ -1149,9 +1149,9 @@ check('P4 a refused click (the figures fingerprint no longer matches — a posti
 $host = $s2([], $body);
 $env  = $envelope($host->postAction());
 $rows = $returns();
-check('P5 «MWST jetzt buchen» of the nil return: success — the window closes, the answer leads to the period\'s page; the flash «… gebucht — Nullabrechnung, keine Buchung.»; one row, revision 1, posted, live, NO settlement entry',
+check('P5 «MWST jetzt buchen» of the nil return: success — the window closes, the answer leads to the period\'s page; the flash «… gebucht: Nullabrechnung, keine Buchung.»; one row, revision 1, posted, live, NO settlement entry',
     ($env['status'] ?? '') === 'success' && in_array('close-modal', array_column($env['commands'] ?? [], 'action'), true) && ($env['redirect']['url'] ?? '') === '/backend/finance/vat-return/form?from=2026-01-01'
-    && $host->messageService->flashes === [['success', 'MWST-Abrechnung 1. Quartal 2026 gebucht — Nullabrechnung, keine Buchung.']]
+    && $host->messageService->flashes === [['success', 'MWST-Abrechnung 1. Quartal 2026 gebucht: Nullabrechnung, keine Buchung.']]
     && count($rows) === 1 && $rows[0]['state'] === 'posted' && (int) $rows[0]['live'] === 1 && $rows[0]['settlement_entry_id'] === null, json_encode([$env, $rows], JSON_UNESCAPED_UNICODE));
 $q1Id = (int) $rows[0]['id'];
 
@@ -1238,9 +1238,9 @@ $planW    = $host2->context['plan'];
 $bodyQ3   = $postBody('2026-07-01');
 $hostNoTick = $s2([], $bodyQ3);
 $envNoTick  = $envelope($hostNoTick->postAction());
-check('P11 Q3 2026 with warnings only: «MWST buchen …» in the action cell; the window lists the warnings and ONE mandatory tick «Warnungen gelesen — trotzdem buchen», the settlement entry line by line (the shared entry snapshot: 2200, 1170, 1171, 2201, the rounding account); a click WITHOUT the tick is refused `warnings-unconfirmed` — the warnings listed in the window, nothing written',
+check('P11 Q3 2026 with warnings only: «MWST buchen …» in the action cell; the window lists the warnings and ONE mandatory tick «Warnungen gelesen, trotzdem buchen», the settlement entry line by line (the shared entry snapshot: 2200, 1170, 1171, 2201, the rounding account); a click WITHOUT the tick is refused `warnings-unconfirmed` — the warnings listed in the window, nothing written',
     ($host->layoutManager->sections['hc1'] ?? []) === ['Backend/VatReturnController/postAct'] && $planW->warnings() !== [] && !$planW->isBlocked()
-    && substr_count($warnWin, 'name="confirm_warnings"') === 1 && str_contains($warnWin, 'Warnungen gelesen — trotzdem buchen') && str_contains($warnWin, ' required>')
+    && substr_count($warnWin, 'name="confirm_warnings"') === 1 && str_contains($warnWin, 'Warnungen gelesen, trotzdem buchen') && str_contains($warnWin, ' required>')
     && str_contains($warnWin, 'Warnungen (' . count($planW->warnings()) . ')') && str_contains($warnWin, 'data-vat-post-window="entry"')
     && preg_match_all('/<span class="be-list__cell be-list__cell--mono">(\d+)<\/span>/', $warnWin, $acctM) >= 4 && in_array('2200', $acctM[1], true) && in_array('2201', $acctM[1], true)
     && ($envNoTick['status'] ?? '') === 'error' && str_contains($cmdHtml($envNoTick, '[data-vat-post-refusal]'), 'nicht bestätigt') && str_contains($cmdHtml($envNoTick, '[data-vat-post-refusal]'), 'data-vat-window-findings')
@@ -1248,8 +1248,8 @@ check('P11 Q3 2026 with warnings only: «MWST buchen …» in the action cell; t
 $host = $s2([], $postBody('2026-07-01', true));
 $envQ3 = $envelope($host->postAction());
 $q3Row = $db->fetchAssociative("SELECT r.id, r.settlement_entry_id, y.code, e.number, e.text FROM vat_return r JOIN journal_entry e ON e.id = r.settlement_entry_id JOIN fiscal_year y ON y.id = e.fiscal_year_id WHERE r.period_from = '2026-07-01' AND r.live = 1");
-check('P12 … with the tick: posted — the flash names the settlement entry («… gebucht — Buchung 2026/n.»), the page of Q3 is next; the entry «MWST-Abrechnung 3. Quartal 2026» dated 30.09.2026',
-    ($envQ3['status'] ?? '') === 'success' && is_array($q3Row) && $host->messageService->flashes === [['success', 'MWST-Abrechnung 3. Quartal 2026 gebucht — Buchung ' . $q3Row['code'] . '/' . $q3Row['number'] . '.']]
+check('P12 … with the tick: posted — the flash names the settlement entry («… gebucht: Buchung 2026/n.»), the page of Q3 is next; the entry «MWST-Abrechnung 3. Quartal 2026» dated 30.09.2026',
+    ($envQ3['status'] ?? '') === 'success' && is_array($q3Row) && $host->messageService->flashes === [['success', 'MWST-Abrechnung 3. Quartal 2026 gebucht: Buchung ' . $q3Row['code'] . '/' . $q3Row['number'] . '.']]
     && $q3Row['text'] === 'MWST-Abrechnung 3. Quartal 2026' && ($envQ3['redirect']['url'] ?? '') === '/backend/finance/vat-return/form?from=2026-07-01', json_encode([$envQ3, $q3Row], JSON_UNESCAPED_UNICODE));
 $q3Id = (int) $q3Row['id'];
 
@@ -1262,9 +1262,9 @@ $host->confirmLiftAction();
 $liftWin = $page($host);
 $q3Version = (int) $db->fetchOne('SELECT version FROM vat_return WHERE id = ?', [$q3Id]);
 check('P13 the window «Aufheben» (owner decision 2): an earlier return → «Aufheben nicht möglich» with the sentence «nur die neueste»; the latest (Q3): the action row «Aufheben» (danger), no «Schliessen» (the ×), what is lifted (Fassung 1, the entry and its date, the payable amount, the reversal «Aufgehoben: … — Grund» on the same day), the mandatory reason (max 500), the reversal line by line (every line on its other side), id and version hidden',
-    str_contains($notLatest, 'Aufheben nicht möglich') && str_contains($notLatest, 'Aufgehoben wird nur die neueste MWST-Abrechnung — zuerst die Abrechnung 3. Quartal 2026 aufheben, dann diese (1. Quartal 2026).')
+    str_contains($notLatest, 'Aufheben nicht möglich') && str_contains($notLatest, 'Aufgehoben wird nur die neueste MWST-Abrechnung. Zuerst die Abrechnung 3. Quartal 2026 aufheben, dann diese (1. Quartal 2026).')
     && str_contains($liftWin, 'data-fetch-post="/backend/finance/vat-return/lift"') && str_contains($liftWin, '>Aufheben</button>') && str_contains($liftWin, 'be-btn--danger')
-    && str_contains($liftWin, 'Fassung 1') && str_contains($liftWin, 'Buchung ' . $q3Row['code'] . '/' . $q3Row['number'] . ' vom 30.09.2026') && str_contains($liftWin, '«Aufgehoben: MWST-Abrechnung 3. Quartal 2026 — Grund»')
+    && str_contains($liftWin, 'Fassung 1') && str_contains($liftWin, 'Buchung ' . $q3Row['code'] . '/' . $q3Row['number'] . ' vom 30.09.2026') && str_contains($liftWin, '«Aufgehoben: MWST-Abrechnung 3. Quartal 2026, Grund»')
     && str_contains($liftWin, 'maxlength="500" required') && str_contains($liftWin, 'name="version" value="' . $q3Version . '"') && str_contains($liftWin, 'name="id" value="' . $q3Id . '"')
     && str_contains($liftWin, 'Danach ist die Periode wieder offen'), $notLatest);
 $liftBody = ['id' => (string) $q3Id, 'version' => (string) $q3Version, 'entity_csrf' => 'tok-vatReturn.lift-' . $q3Id];
@@ -1277,7 +1277,7 @@ check('P14 «Aufheben» without a reason: refused `no-reason` — the sentence i
     ($envNo['status'] ?? '') === 'error' && ($envNo['fields']['reason']['valid'] ?? true) === false && str_contains($cmdHtml($envNo, '[data-vat-lift-refusal]'), 'nur mit einem Grund aufgehoben')
     && ($envLift['status'] ?? '') === 'success' && ($envLift['redirect']['url'] ?? '') === '/backend/finance/vat-return/form?from=2026-07-01'
     && $q3After['state'] === 'lifted' && $q3After['live'] === null && $q3After['lift_reason'] === 'Gutschrift an Beispiel AG fehlte' && $q3After['reversal_entry_id'] !== null
-    && str_starts_with($host->messageService->flashes[0][1] ?? '', 'MWST-Abrechnung 3. Quartal 2026 aufgehoben — Storno '), json_encode([$envNo, $envLift, $q3After], JSON_UNESCAPED_UNICODE));
+    && str_starts_with($host->messageService->flashes[0][1] ?? '', 'MWST-Abrechnung 3. Quartal 2026 aufgehoben, Storno '), json_encode([$envNo, $envLift, $q3After], JSON_UNESCAPED_UNICODE));
 $host = $s2(['year' => '2026']);
 $host->listAction();
 $list = $page($host);
@@ -1366,7 +1366,7 @@ check('P17 the journal list of 2026: the settlement entry (r1), its reversal and
         'docs'    => ($docs[$settlementIds[0]]->url ?? '') === $r1Voucher && ($docs[$settlementIds[1]]->url ?? '') === $r1Voucher && ($docs[$settlementIds[2]]->url ?? '') === $r2Voucher
             && ($docs[$settlementIds[0]]->label ?? '') === 'MWST-Beleg' && str_contains($jList, 'href="' . e($r2Voucher) . '"'),
         'lock'    => ($states['Barverkauf Beratung'] ?? '') === 'vat-settled' && ($states['Rechnung 1 · Beispiel AG'] ?? '') === 'vat-settled'
-            && str_contains($jList, 'be-list__state--vat-settled') && str_contains($jList, 'MWST-Periode abgerechnet — die Buchung trägt einen MWST-Code und ist gesperrt'),
+            && str_contains($jList, 'be-list__state--vat-settled') && str_contains($jList, 'MWST-Periode abgerechnet. Die Buchung trägt einen MWST-Code und ist gesperrt'),
         'uncoded' => ($states['Verzugszins Beispiel AG'] ?? '') === 'editable',
         'queries' => $rowsOnPage >= 20 && $queries < $rowsOnPage,
     ], true), falseOf($parts) . ' ' . json_encode(['queries' => $queries, 'rows' => $rowsOnPage, 'ids' => $settlementIds, 'states' => $states], JSON_UNESCAPED_UNICODE));
@@ -1378,7 +1378,7 @@ $jHost  = $journal(['id' => (string) $r2['entry_id']], true);
 $jHost->detailAction();
 $settleWin = $journalTpl('detail', $jHost->context);
 check('P18 the window of a locked entry (a manual sale with a VAT code in Q3): read only — financial\'s ONE sentence on top (`periodRefusalText()`), no «Bearbeiten», no «Löschen …»; the window of the settlement entry: «MWST-Beleg öffnen» (the voucher) and «Zur Abrechnung» (the return page of Q3)',
-    str_contains($lockedWin, 'data-journal-locked>Die MWST-Periode 3. Quartal 2026 ist abgerechnet — eine Buchung mit MWST-Code geht dort nicht mehr.<') && !str_contains($lockedWin, '/edit?id=') && !str_contains($lockedWin, 'confirm-delete')
+    str_contains($lockedWin, 'data-journal-locked>Die MWST-Periode 3. Quartal 2026 ist abgerechnet. Eine Buchung mit MWST-Code geht dort nicht mehr.<') && !str_contains($lockedWin, '/edit?id=') && !str_contains($lockedWin, 'confirm-delete')
     && str_contains($settleWin, 'href="' . e($r2Voucher) . '"') && str_contains($settleWin, 'MWST-Beleg öffnen') && str_contains($settleWin, 'href="/backend/finance/vat-return/form?from=2026-07-01" data-journal-vat-return>Zur Abrechnung<')
     && !str_contains($settleWin, 'data-journal-locked'), $lockedWin);
 
@@ -1411,7 +1411,7 @@ $changed  = static function (string $view, ?int $id = null) use ($wire, $sources
         ->changedSincePosting($em->getRepository(\Z77\Module\Financial\Entities\VatReturn::class)->find($id ?? (int) $r2['id']), $view);
 };
 $postedOn = (new \DateTimeImmutable((string) $db->fetchOne('SELECT posted_at FROM vat_return WHERE id = ?', [(int) $r2['id']])))->format('d.m.Y');
-$hintLine = 'Seit dem Buchen geändert — der <a href="/backend/finance/vat-return/voucher?id=' . (int) $r2['id'] . '" target="_blank" rel="noopener" data-no-pending>Beleg</a> zeigt den Stand vom ' . $postedOn . '.';
+$hintLine = 'Seit dem Buchen geändert. Der <a href="/backend/finance/vat-return/voucher?id=' . (int) $r2['id'] . '" target="_blank" rel="noopener" data-no-pending>Beleg</a> zeigt den Stand vom ' . $postedOn . '.';
 $dropEntry = static function (string $text) use ($db, $wire): void {
     $row = $db->fetchAssociative('SELECT id, version FROM journal_entry WHERE text = ?', [$text]);
     (new ManualEntryService($wire(), 'harness'))->delete((int) $row['id'], (int) $row['version']);

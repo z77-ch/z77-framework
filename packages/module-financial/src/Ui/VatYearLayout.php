@@ -46,10 +46,10 @@ final class VatYearLayout
     ];
 
     /** A year without a reported correction (board S7-2 part 1). */
-    public const NO_CORRECTIONS = 'Keine Korrekturen — keine Jahresabstimmung einzureichen';
+    public const NO_CORRECTIONS = 'Keine Korrekturen, keine Jahresabstimmung einzureichen';
 
     /** A fiscal year that is not the calendar year (owner S7-2, ADR-041 addendum point 11). */
-    public const FISCAL_YEAR_DIFFERS = 'Geschäftsjahr ≠ Kalenderjahr — Überleitung zur Jahresrechnung von Hand.';
+    public const FISCAL_YEAR_DIFFERS = 'Geschäftsjahr ≠ Kalenderjahr. Überleitung zur Jahresrechnung von Hand.';
 
     /** @return array<string, mixed> */
     public static function config(): array
@@ -111,7 +111,7 @@ final class VatYearLayout
     /** «Seit der Ablage geändert — das abgelegte PDF zeigt den Stand vom 15.02.2027.» (owner B-5). */
     public static function changedSince(StoredVatYearOverview $stored): string
     {
-        return 'Seit der Ablage geändert — das abgelegte PDF zeigt den Stand vom ' . $stored->getStandAt()->format('d.m.Y') . '.';
+        return 'Seit der Ablage geändert. Das abgelegte PDF zeigt den Stand vom ' . $stored->getStandAt()->format('d.m.Y') . '.';
     }
 
     /** «Abgelegt 15.02.2027 11:32 von pru» — the head of the page and the last line of the stored PDF. */

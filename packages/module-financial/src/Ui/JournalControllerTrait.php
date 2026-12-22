@@ -112,9 +112,9 @@ trait JournalControllerTrait
      */
     private const JOURNAL_STATE_LABELS = [
         'editable'    => 'bearbeitbar',
-        'generated'   => 'automatisch gebucht — nur das Modul, das sie gebucht hat, ändert, löscht oder storniert sie',
-        'closed'      => 'Geschäftsjahr abgeschlossen — gesperrt',
-        'vat-settled' => 'MWST-Periode abgerechnet — die Buchung trägt einen MWST-Code und ist gesperrt',
+        'generated'   => 'automatisch gebucht. Nur das Modul, das sie gebucht hat, ändert, löscht oder storniert sie',
+        'closed'      => 'Geschäftsjahr abgeschlossen, gesperrt',
+        'vat-settled' => 'MWST-Periode abgerechnet. Die Buchung trägt einen MWST-Code und ist gesperrt',
     ];
 
     private const JOURNAL_PERIOD_STATE_LABELS = [
@@ -288,12 +288,12 @@ trait JournalControllerTrait
     private function journalNotEditableMessage(JournalEntry $entry): string
     {
         return $entry->isManual()
-            ? 'Das Geschäftsjahr ist abgeschlossen — keine Änderung mehr möglich.'
-            : 'Eine generierte Buchung wird nie geändert oder gelöscht — das Modul, das sie gebucht hat, storniert sie.';
+            ? 'Das Geschäftsjahr ist abgeschlossen, keine Änderung mehr möglich.'
+            : 'Eine generierte Buchung wird nie geändert oder gelöscht. Das Modul, das sie gebucht hat, storniert sie.';
     }
 
     /** The one German sentence for a stale write (review 2026-09-22). */
-    private const JOURNAL_CONFLICT_MESSAGE = 'Die Buchung wurde inzwischen geändert oder gelöscht — bitte neu laden.';
+    private const JOURNAL_CONFLICT_MESSAGE = 'Die Buchung wurde inzwischen geändert oder gelöscht. Bitte neu laden.';
 
     /** The German sentence for a refusal — the service speaks English (code), the screen German. */
     private function journalRefusalMessage(PostingRefusedException|EntryNotEditableException $e): string
@@ -307,7 +307,7 @@ trait JournalControllerTrait
             PostingRefusedException::NO_FISCAL_YEAR       => 'Für dieses Datum ist kein Geschäftsjahr eröffnet.',
             PostingRefusedException::NO_PERIOD            => 'Für dieses Datum gibt es keine Periode.',
             PostingRefusedException::PERIOD_CLOSED,
-            EntryNotEditableException::PERIOD_CLOSED      => 'Das Geschäftsjahr ist abgeschlossen — darin wird nichts mehr gebucht oder geändert; eine Korrektur ist eine Buchung in einem offenen Jahr (ein Admin kann das Jahr mit Begründung wieder öffnen).',
+            EntryNotEditableException::PERIOD_CLOSED      => 'Das Geschäftsjahr ist abgeschlossen. Darin wird nichts mehr gebucht oder geändert; eine Korrektur ist eine Buchung in einem offenen Jahr (ein Admin kann das Jahr mit Begründung wieder öffnen).',
             // The settled VAT period: financial's one sentence (LedgerService::periodRefusalText()), the period from the refusal.
             PostingRefusedException::VAT_PERIOD_SETTLED,
             EntryNotEditableException::VAT_PERIOD_SETTLED => (new LedgerService($this->em()))->periodRefusalText($e->reason, $e->vatPeriod?->from ?? new \DateTimeImmutable(), $e->vatPeriod)
@@ -320,7 +320,7 @@ trait JournalControllerTrait
             PostingRefusedException::ACCOUNT_NOT_POSTABLE => 'Ein Konto ist eine Gruppe und nicht bebuchbar.',
             PostingRefusedException::ACCOUNT_INACTIVE     => 'Ein Konto ist inaktiv.',
             // Owner 2026-10-13: the collective account of a module (debtor's 1100) takes no manual line.
-            PostingRefusedException::ACCOUNT_MODULE_ONLY  => 'Das Konto «' . ($e instanceof PostingRefusedException ? (string) $e->account : '') . '» ist nur durch Module bebuchbar — '
+            PostingRefusedException::ACCOUNT_MODULE_ONLY  => 'Das Konto «' . ($e instanceof PostingRefusedException ? (string) $e->account : '') . '» ist nur durch Module bebuchbar, '
                 . 'eine manuelle Buchung darauf ist gesperrt. Korrekturen laufen über das Modul, das das Konto führt (z. B. Gutschrift oder Zahlung in den Debitoren); '
                 . 'die Sperre lässt sich im Kontenplan aufheben.',
             PostingRefusedException::TAX_CODE_UNKNOWN     => 'Einen MWST-Code gibt es nicht.',
@@ -329,8 +329,8 @@ trait JournalControllerTrait
             PostingRefusedException::TAX_CODE_ON_VAT_ACCOUNT => $e instanceof PostingRefusedException
                 ? LedgerService::vatLineRefusalText($e) . '. Nichts gespeichert.'
                 : $e->getMessage(),
-            EntryNotEditableException::GENERATED          => 'Eine generierte Buchung wird nie geändert oder gelöscht — das Modul, das sie gebucht hat, storniert sie.',
-            EntryNotEditableException::FISCAL_YEAR_CHANGED => 'Das neue Datum liegt in einem anderen Geschäftsjahr — die Nummer gehört zum Jahr. Buchung löschen und im anderen Jahr neu erfassen.',
+            EntryNotEditableException::GENERATED          => 'Eine generierte Buchung wird nie geändert oder gelöscht. Das Modul, das sie gebucht hat, storniert sie.',
+            EntryNotEditableException::FISCAL_YEAR_CHANGED => 'Das neue Datum liegt in einem anderen Geschäftsjahr, die Nummer gehört zum Jahr. Buchung löschen und im anderen Jahr neu erfassen.',
             default                                        => $e->getMessage(),
         };
     }
@@ -387,7 +387,7 @@ trait JournalControllerTrait
 
             return;
         }
-        $form->addGeneralError('Die Buchung wurde nicht gebucht — bitte die markierten Felder korrigieren.');
+        $form->addGeneralError('Die Buchung wurde nicht gebucht. Bitte die markierten Felder korrigieren.');
         $form->addFieldError($field, $text);
     }
 
@@ -823,7 +823,7 @@ trait JournalControllerTrait
     /** No fiscal year at all: nothing can be posted — to the fiscal years. */
     private function journalNoYear(): RedirectResponse
     {
-        $this->messageService->pushFlashAfterRedirect('error', 'Ohne Geschäftsjahr kann nichts gebucht werden — zuerst eines eröffnen.');
+        $this->messageService->pushFlashAfterRedirect('error', 'Ohne Geschäftsjahr kann nichts gebucht werden. Zuerst eines eröffnen.');
 
         return $this->redirect('/backend/finance/fiscal-year/list', 303);
     }
@@ -847,7 +847,7 @@ trait JournalControllerTrait
             if (!RaceFailure::isFiscalYearGone($e)) {
                 throw $e;
             }
-            $this->messageService->pushFlashAfterRedirect('error', 'Das Geschäftsjahr wurde inzwischen gelöscht — die Buchung wurde nicht erfasst.');
+            $this->messageService->pushFlashAfterRedirect('error', 'Das Geschäftsjahr wurde inzwischen gelöscht, die Buchung wurde nicht erfasst.');
 
             return $this->redirect('/backend/finance/fiscal-year/list', 303);
         }
@@ -887,7 +887,7 @@ trait JournalControllerTrait
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'journalEntry', $id)) {
-                $this->messageService->pushFlashAfterRedirect('error', 'Ungültiges Formular-Token — bitte erneut versuchen.');
+                $this->messageService->pushFlashAfterRedirect('error', 'Ungültiges Formular-Token. Bitte erneut versuchen.');
 
                 return $this->redirect($this->journalListBase() . '/edit?id=' . $id, 303);
             }
@@ -923,7 +923,7 @@ trait JournalControllerTrait
                 // Nothing changed: the service wrote no change row and kept the version (the log records changes, not saves).
                 [$type, $text] = $changed
                     ? ['success', 'Buchung ' . $label . ' gespeichert (Änderung protokolliert)']
-                    : ['info', 'Keine Änderung — Buchung ' . $label . ' bleibt wie sie war'];
+                    : ['info', 'Keine Änderung: Buchung ' . $label . ' bleibt wie sie war'];
                 if ($this->journalIsFetch()) {
                     $this->messageService->pushFlash($type, $text);
 
@@ -1016,7 +1016,7 @@ trait JournalControllerTrait
         } catch (EntryNotEditableException $e) {
             return $this->fetchError($this->journalRefusalMessage($e));
         }
-        $this->messageService->pushFlashAfterRedirect('success', 'Buchung ' . $label . ' gelöscht — die Nummer bleibt als Lücke im Journal dokumentiert');
+        $this->messageService->pushFlashAfterRedirect('success', 'Buchung ' . $label . ' gelöscht. Die Nummer bleibt als Lücke im Journal dokumentiert');
 
         return $this->fetch()
             ->setStatus('success')

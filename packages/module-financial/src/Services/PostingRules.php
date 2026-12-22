@@ -801,10 +801,10 @@ final class PostingRules
      * convention): the caller names its document in front of it or adds its way out behind it.
      *
      *   - TAX_CODE_ON_VAT_ACCOUNT: «Auf dem MWST-Konto «2200 Geschuldete MWST …» steht eine Zeile mit
-     *     MWST-Code UN — ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet;
+     *     MWST-Code UN. Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet;
      *     der MWST-Code gehört auf das Gegenkonto»
      *   - VAT_LINE_NOT_COMPUTED: «Auf dem MWST-Konto «1170 Vorsteuer …» stehen 10.00 im Soll, aus den
-     *     MWST-Codes der Buchung ergeben sich 8.10 im Soll — ein MWST-Konto nimmt nur die Steuer,
+     *     MWST-Codes der Buchung ergeben sich 8.10 im Soll. Ein MWST-Konto nimmt nur die Steuer,
      *     die z77 aus den MWST-Codes berechnet»
      *
      * @throws \InvalidArgumentException not a refusal of the lock
@@ -812,14 +812,14 @@ final class PostingRules
     public static function vatLineRefusalText(PostingRefusedException $e): string
     {
         $account = $e->account !== null ? 'Auf dem MWST-Konto «' . $e->account . '»' : 'Auf einem MWST-Konto';
-        $tail    = 'ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet';
+        $tail    = 'Ein MWST-Konto nimmt nur die Steuer, die z77 aus den MWST-Codes berechnet';
 
         return match ($e->reason) {
-            PostingRefusedException::TAX_CODE_ON_VAT_ACCOUNT => $account . ' steht eine Zeile mit MWST-Code ' . $e->taxCode . ' — ' . $tail . '; der MWST-Code gehört auf das Gegenkonto',
+            PostingRefusedException::TAX_CODE_ON_VAT_ACCOUNT => $account . ' steht eine Zeile mit MWST-Code ' . $e->taxCode . '. ' . $tail . '; der MWST-Code gehört auf das Gegenkonto',
             PostingRefusedException::VAT_LINE_NOT_COMPUTED   => $e->booked === null || $e->computed === null
-                ? 'Die Steuer zum MWST-Code ' . $e->taxCode . ' lässt sich keinem MWST-Konto zuordnen — ' . $tail
+                ? 'Die Steuer zum MWST-Code ' . $e->taxCode . ' lässt sich keinem MWST-Konto zuordnen. ' . $tail
                 : $account . ' ' . ($e->booked->isZero() ? 'steht nichts' : 'stehen ' . self::sided($e->booked))
-                    . ', aus den MWST-Codes der Buchung ergeben sich ' . ($e->computed->isZero() ? '0.00' : self::sided($e->computed)) . ' — ' . $tail,
+                    . ', aus den MWST-Codes der Buchung ergeben sich ' . ($e->computed->isZero() ? '0.00' : self::sided($e->computed)) . '. ' . $tail,
             default => throw new \InvalidArgumentException("Not a refusal of the VAT-account lock: '{$e->reason}'"),
         };
     }

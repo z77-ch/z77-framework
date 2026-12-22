@@ -139,7 +139,7 @@ final class FiscalYearService
                 if (!$ranges->create($year->journalEntryRange())) {
                     $validator = new FiscalYearValidator($year);
                     $validator->flagFieldError('code', 'Den Nummernkreis «' . $year->journalEntryRange()
-                        . '» gibt es bereits — ein anderes Kürzel wählen.');
+                        . '» gibt es bereits. Ein anderes Kürzel wählen.');
                     throw new InvalidFiscalYearException($validator, $year);   // rolls the unit of work back
                 }
                 // Contiguity again, under the lock `delete()` takes as well: a
@@ -291,9 +291,9 @@ final class FiscalYearService
     {
         $validator = new FiscalYearValidator($year);
         if (str_contains($e->getMessage(), FiscalYear::UNIQUE_START)) {
-            $validator->flagFieldError('start_date', 'Ein Geschäftsjahr mit diesem Beginn wurde soeben eröffnet — Liste neu laden.');
+            $validator->flagFieldError('start_date', 'Ein Geschäftsjahr mit diesem Beginn wurde soeben eröffnet. Liste neu laden.');
         } elseif (str_contains($e->getMessage(), FiscalYear::UNIQUE_CODE)) {
-            $validator->flagFieldError('code', 'Das Kürzel «' . $year->getCode() . '» wurde soeben vergeben — Liste neu laden.');
+            $validator->flagFieldError('code', 'Das Kürzel «' . $year->getCode() . '» wurde soeben vergeben. Liste neu laden.');
         } else {
             throw $e;
         }

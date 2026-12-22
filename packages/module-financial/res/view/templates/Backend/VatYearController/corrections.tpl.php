@@ -31,9 +31,9 @@ use Z77\Shared\Money\Money;
 
 $year    = $overview->taxYear->year;
 $money   = static fn(?Money $m): string => $m === null ? '' : e($fmt($m));
-$signed  = static fn(?Money $m): string => $m === null ? '' : ($m->isZero() ? '—' : e(VatYearLayout::signed($m)));
+$signed  = static fn(?Money $m): string => $m === null ? '' : ($m->isZero() ? '–' : e(VatYearLayout::signed($m)));
 $exact   = static function (ExactAmount $x, bool $isSigned = false) use ($fmt): string {
-    $shown = $isSigned ? ($x->isZero() ? '—' : VatYearLayout::signed($x->rounded())) : $fmt($x->rounded());
+    $shown = $isSigned ? ($x->isZero() ? '–' : VatYearLayout::signed($x->rounded())) : $fmt($x->rounded());
 
     return e($shown) . (VatYearLayout::showsExact($x) ? '<br><small class="be-list__cell--muted" data-exact>' . e($isSigned ? VatYearLayout::signedExact($x) : VatYearLayout::exact($x)) . '</small>' : '');
 };
@@ -135,7 +135,7 @@ $withCorrections = $overview->hasCorrections() || array_filter($overview->fields
 
 <div class="be-list__section" data-vat-year-sum>
     <div class="be-list__section-header">
-        <h2 class="be-list__section-title">Steuerjahr <?= (int) $year ?> — Summe pro Ziffer</h2>
+        <h2 class="be-list__section-title">Steuerjahr <?= (int) $year ?>: Summe pro Ziffer</h2>
     </div>
     <div class="be-list__frame">
         <?php if ($withCorrections): ?>
@@ -164,7 +164,7 @@ $withCorrections = $overview->hasCorrections() || array_filter($overview->fields
             <?php
             $turnover = VatReturnLayout::isTurnover($f->kind);
             $payable  = $f->kind === FieldKind::Payable;
-            $label    = $payable ? 'Zahllast — ' . ($withCorrections ? 'gebucht · Differenz Zahllast · neu' : 'Summe der gebuchten Abrechnungen') : $f->label;
+            $label    = $payable ? 'Zahllast: ' . ($withCorrections ? 'gebucht · Differenz Zahllast · neu' : 'Summe der gebuchten Abrechnungen') : $f->label;
             $class    = $payable ? ' be-list__row--total' : (VatReturnLayout::isTotal($f->kind) ? ' be-list__row--l1' : '');
             ?>
             <div class="be-list__item">

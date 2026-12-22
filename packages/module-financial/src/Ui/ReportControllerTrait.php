@@ -390,7 +390,7 @@ trait ReportControllerTrait
         $code   = $this->reportParameter('year');
         $year   = $this->reportYearSelection()->resolve($code);
         if ($code !== '' && $year?->getCode() !== $code) {
-            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht — das gewählte wird gezeigt.";
+            $notices[] = "Geschäftsjahr «{$code}» gibt es nicht. Das gewählte wird gezeigt.";
         }
         if ($year === null) {
             return null;
@@ -411,7 +411,7 @@ trait ReportControllerTrait
                 if ($chosen !== null) {
                     return new ReportRange($year, $chosen->from, $chosen->to);
                 }
-                $notices[] = "Auswahl «{$period}» gibt es im Geschäftsjahr {$year->getCode()} nicht — es gelten die Daten.";
+                $notices[] = "Auswahl «{$period}» gibt es im Geschäftsjahr {$year->getCode()} nicht. Es gelten die Daten.";
             }
         }
 
@@ -422,7 +422,7 @@ trait ReportControllerTrait
             }
             $date = ManualEntryForm::parseDate($value);
             if ($date === null || !$year->covers($date)) {
-                $notices[] = "«{$label}» {$value} liegt nicht im Geschäftsjahr {$year->getCode()} — es gilt " . $default->format('d.m.Y') . '.';
+                $notices[] = "«{$label}» {$value} liegt nicht im Geschäftsjahr {$year->getCode()}. Es gilt " . $default->format('d.m.Y') . '.';
 
                 return $default;
             }
@@ -433,7 +433,7 @@ trait ReportControllerTrait
         $from = $atDay ? $year->getStartDate() : $day('from', $year->getStartDate(), 'Von');
         $to   = $day('to', $year->getEndDate(), 'Bis');
         if ($from > $to) {
-            $notices[] = '«Von» liegt nach «Bis» — das ganze Geschäftsjahr wird gezeigt.';
+            $notices[] = '«Von» liegt nach «Bis». Das ganze Geschäftsjahr wird gezeigt.';
 
             return ReportRange::wholeYear($year);
         }
@@ -484,7 +484,7 @@ trait ReportControllerTrait
         // A page past the last shows the last — and says so, like the date fallbacks.
         $paging = isset($own['report']) && property_exists($own['report'], 'paging') ? $own['report']->paging : null;
         if ($paging !== null && $paging->isBeyondLast()) {
-            $notices[] = "Seite {$paging->requested} gibt es nicht — die letzte Seite ({$paging->pageCount}) wird gezeigt.";
+            $notices[] = "Seite {$paging->requested} gibt es nicht. Die letzte Seite ({$paging->pageCount}) wird gezeigt.";
         }
 
         // One help for the five reports (ADR-048), its trigger at the right end of the toolbar beside the

@@ -68,7 +68,7 @@ final class InputTaxDeferral
 
     /**
      * The owner's sentence of a refusal (F-1), WITH its full stop: «Vorsteuer aus 2025 wird nicht
-     * nachgeholt — die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu
+     * nachgeholt. Die Rechnung «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu
      * 4. Quartal 2025 erfassen.» $voucher names the document («die Rechnung», «den Beleg»).
      *
      * @throws \LogicException not a refusal
@@ -79,7 +79,7 @@ final class InputTaxDeferral
             throw new \LogicException('refusalText() is the sentence of a refused input-tax deferral — this one is ' . $this->kind);
         }
 
-        return 'Vorsteuer aus ' . $this->year . ' wird nicht nachgeholt — ' . $voucher . ' «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu '
+        return 'Vorsteuer aus ' . $this->year . ' wird nicht nachgeholt. ' . ucfirst($voucher) . ' «ohne MWST» verbuchen und die Vorsteuer als Korrekturbuchung zu '
             . $this->settledPeriod?->label() . ' erfassen.';
     }
 }

@@ -76,7 +76,7 @@ final class VatSettingsChangeCheck implements OpenWorkCheckInterface
         }
         if (self::endsOpen($after) && !self::endsOpen($before)) {
             yield Finding::blocking(
-                'Ohne «Abrechnung bis» lässt sich die MWST-Pflicht nicht ausschalten, solange MWST-Abrechnungen gebucht sind (zuletzt ' . $label . ') — «Abrechnung bis» auf den letzten Tag der Pflicht setzen, dann ausschalten.',
+                'Ohne «Abrechnung bis» lässt sich die MWST-Pflicht nicht ausschalten, solange MWST-Abrechnungen gebucht sind (zuletzt ' . $label . '). «Abrechnung bis» auf den letzten Tag der Pflicht setzen, dann ausschalten.',
                 'liable_to_vat'
             );
         }
@@ -110,7 +110,7 @@ final class VatSettingsChangeCheck implements OpenWorkCheckInterface
         foreach ($live as $return) {
             if ($return->getPeriodTo() >= $change && $return->getRhythm() !== $after->rhythmIn((int) $return->getPeriodFrom()->format('Y'))) {
                 return Finding::blocking(
-                    'Der Abrechnungsrhythmus ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt ' . $latest?->period()->label() . ') — einen Wechsel mit «Rhythmus gilt ab» auf einen 1. Januar nach dieser Abrechnung eintragen.',
+                    'Der Abrechnungsrhythmus ist an die gebuchten MWST-Abrechnungen gebunden (zuletzt ' . $latest?->period()->label() . '). Einen Wechsel mit «Rhythmus gilt ab» auf einen 1. Januar nach dieser Abrechnung eintragen.',
                     $field
                 );
             }
@@ -136,14 +136,14 @@ final class VatSettingsChangeCheck implements OpenWorkCheckInterface
     /** «{Subject} an die gebuchten MWST-Abrechnungen gebunden …» — one sentence per bound setting. */
     private static function bound(string $subject, string $latestLabel): string
     {
-        return $subject . ' an die gebuchten MWST-Abrechnungen gebunden (zuletzt ' . $latestLabel . ') — ändern geht erst, wenn ein Admin sie aufgehoben hat (' . self::LIFT_PLACE . ').';
+        return $subject . ' an die gebuchten MWST-Abrechnungen gebunden (zuletzt ' . $latestLabel . '). Ändern geht erst, wenn ein Admin sie aufgehoben hat (' . self::LIFT_PLACE . ').';
     }
 
     private static function untilTooEarly(VatReturn $latest): string
     {
         $end = $latest->getPeriodTo()->format('d.m.Y');
 
-        return '«Abrechnung bis» liegt vor dem Ende der gebuchten MWST-Abrechnung ' . $latest->period()->label() . ' — frühestens den ' . $end . ' wählen oder die Abrechnung zuerst von einem Admin aufheben lassen (' . self::LIFT_PLACE . ').';
+        return '«Abrechnung bis» liegt vor dem Ende der gebuchten MWST-Abrechnung ' . $latest->period()->label() . '. Frühestens den ' . $end . ' wählen oder die Abrechnung zuerst von einem Admin aufheben lassen (' . self::LIFT_PLACE . ').';
     }
 
     /** Not liable and no «Abrechnung bis» — the settings then name no last period. */

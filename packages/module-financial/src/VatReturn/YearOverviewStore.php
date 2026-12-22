@@ -91,15 +91,15 @@ final class YearOverviewStore
                 $fingerprint = $service->fingerprint($taxYear);
                 if (!$overview->final) {
                     throw self::refused(self::REFUSAL_PROVISIONAL, 'Die ' . VatYearLayout::title($taxYear) . ' ist vorläufig (' . implode(' · ', VatYearLayout::provisionalReasons($overview))
-                        . ') — abgelegt wird sie, wenn alle Perioden des Jahres gebucht sind und das Geschäftsjahr abgeschlossen ist.');
+                        . '). Abgelegt wird sie, wenn alle Perioden des Jahres gebucht sind und das Geschäftsjahr abgeschlossen ist.');
                 }
                 if (!hash_equals($fingerprint, $shownFingerprint)) {
-                    throw self::refused(self::REFUSAL_CHANGED, 'Die ' . VatYearLayout::title($taxYear) . ' hat sich eben geändert — das Fenster schliessen und die Übersicht neu ansehen.');
+                    throw self::refused(self::REFUSAL_CHANGED, 'Die ' . VatYearLayout::title($taxYear) . ' hat sich eben geändert. Das Fenster schliessen und die Übersicht neu ansehen.');
                 }
                 $newest = $this->stored()->newest($taxYear);
                 if ($newest !== null && hash_equals($newest->getFingerprint(), $fingerprint)) {
                     throw self::refused(self::REFUSAL_UNCHANGED, 'Die ' . VatYearLayout::title($taxYear) . ' hat sich seit der Ablage vom ' . $newest->getStandAt()->format('d.m.Y')
-                        . ' nicht geändert — es gibt nichts Neues abzulegen.');
+                        . ' nicht geändert. Es gibt nichts Neues abzulegen.');
                 }
 
                 $stand = new \DateTimeImmutable(date('Y-m-d H:i:s'));   // to the second, as the column keeps it

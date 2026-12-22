@@ -60,7 +60,7 @@ $isVat      = $vatFrom !== null && $leaf && in_array((string) $account->getNumbe
 $lockedBy   = $lockedBy ?? null;
 $locked     = $lockedBy !== null && $active;
 $what       = $leaf ? 'Konto' : 'Gruppe';
-$label      = $what . ' ' . $account->getNumber() . ' — ' . $account->getName();
+$label      = $what . ' ' . $account->getNumber() . ' ' . $account->getName();
 $disclose   = 'account-open-' . $id;
 $weight     = match ($kind) {
     AccountTree::CLASS_HEAD => ' be-list__row--group be-list__row--l0',
@@ -90,7 +90,7 @@ $cellTag = $leaf || $expandable ? 'label' : 'span';
                     <div class="be-list__row<?= $weight ?><?= $active ? '' : ' be-list__row--inactive' ?>" data-entity="account:<?= $id ?>">
                         <span class="be-list__cell be-list__cell--switch">
                             <?php if ($kind !== AccountTree::CLASS_HEAD): ?>
-                            <label class="be-switch be-switch--sm" title="<?= e($locked ? 'Wird von «' . $lockedBy . '» gebraucht — kann nicht ausgeschaltet werden.' : ($active ? 'Aktiv' : 'Inaktiv')) ?>">
+                            <label class="be-switch be-switch--sm" title="<?= e($locked ? 'Wird von «' . $lockedBy . '» gebraucht und kann nicht ausgeschaltet werden.' : ($active ? 'Aktiv' : 'Inaktiv')) ?>">
                                 <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $label) ?>"
                                        data-fetch-toggle="<?= e($actionBase . '/toggle-active?id=' . $id . $query) ?>"<?= $active ? ' checked' : '' ?><?= $locked ? ' disabled' : '' ?>>
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

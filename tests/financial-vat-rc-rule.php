@@ -54,7 +54,7 @@ function check(string $label, bool $ok, string $detail = ''): void
 /** The owner's sentence (O-8) for one period, with the voucher noun — the expected text, typed out. */
 function ownerSentence(string $period, string $voucher = 'die Rechnung'): string
 {
-    return "Die Bezugsteuer gehört in die Periode {$period}, sie ist abgerechnet — {$voucher} «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu {$period} erfassen.";
+    return "Die Bezugsteuer gehört in die Periode {$period}, sie ist abgerechnet. " . ucfirst($voucher) . " «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu {$period} erfassen.";
 }
 
 // ── S. source: two rules, not one ────────────────────────────────────────
@@ -223,7 +223,7 @@ check('R3 invoice of 20.05.2026 in the POSTED Q2, running period Q3 of the SAME 
     $a->isRefused() && $a->kind === ReverseChargeDate::REFUSED && $a->taxDate === null && $a->settledPeriod?->label() === '2. Quartal 2026', $a->kind);
 check('R4 the sentence is byte-equal to the owner\'s (O-8) with «die Rechnung»',
     $a->isRefused() && $a->refusalText() === ownerSentence('2. Quartal 2026')
-    && $a->refusalText() === 'Die Bezugsteuer gehört in die Periode 2. Quartal 2026, sie ist abgerechnet — die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 2. Quartal 2026 erfassen.',
+    && $a->refusalText() === 'Die Bezugsteuer gehört in die Periode 2. Quartal 2026, sie ist abgerechnet. Die Rechnung «ohne MWST» verbuchen und die Bezugsteuer als Korrekturbuchung zu 2. Quartal 2026 erfassen.',
     $a->isRefused() ? $a->refusalText() : $a->kind);
 check('R5 the voucher noun for a receipt: refusalText(\'den Beleg\')', $a->isRefused() && $a->refusalText('den Beleg') === ownerSentence('2. Quartal 2026', 'den Beleg'));
 $input = (new VatSettlement($em, $settings))->inputTaxDeferral($day('2026-05-20'));

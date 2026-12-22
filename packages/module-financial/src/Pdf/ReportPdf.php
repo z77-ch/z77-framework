@@ -49,7 +49,7 @@ final class ReportPdf
         $faults  = [];
         foreach ($sheets as $sheet) {
             if (!$sheet->isBalanced()) {
-                $faults[] = 'Aktiven ≠ Passiven ' . $sheet->range->year->getCode() . ' — Differenz ' . self::fmt($sheet->difference()) . '.';
+                $faults[] = 'Aktiven ≠ Passiven ' . $sheet->range->year->getCode() . ', Differenz ' . self::fmt($sheet->difference()) . '.';
             }
         }
 
@@ -94,7 +94,7 @@ final class ReportPdf
             }
             if (($block['unplaced'] ?? []) !== []) {
                 // Never dropped, never silent (financial.md «Grouping»): accounts the chart tree does not reach.
-                $rows[] = ['cells' => ['', 'Nicht im Kontenbaum erreichbar: ' . implode(', ', $block['unplaced']) . ' — Gruppenkette prüfen'], 'muted' => true];
+                $rows[] = ['cells' => ['', 'Nicht im Kontenbaum erreichbar: ' . implode(', ', $block['unplaced']) . '. Gruppenkette prüfen'], 'muted' => true];
             }
             foreach ($block['extra'] as $row) {
                 $rows[] = ['cells' => ['', $row['label'], ...array_map($amt, $row['amounts'])], 'bold' => true];
@@ -135,7 +135,7 @@ final class ReportPdf
         $rows[] = ['cells' => ['', 'Total', self::fmt($report->totalDebit), self::fmt($report->totalCredit), self::fmt($report->totalDebitBalance), self::fmt($report->totalCreditBalance)], 'bold' => true, 'rule' => true];
 
         return self::document('Saldobilanz', $range, $issuer, $printedAt, [['columns' => $columns, 'rows' => $rows, 'wrap' => 1]],
-            $report->rows !== [] && !$report->isBalanced() ? 'Soll ≠ Haben — die Totale stimmen nicht überein. Das Journal ist nicht ausgeglichen.' : '');
+            $report->rows !== [] && !$report->isBalanced() ? 'Soll ≠ Haben. Die Totale stimmen nicht überein. Das Journal ist nicht ausgeglichen.' : '');
     }
 
     /**
@@ -207,7 +207,7 @@ final class ReportPdf
                 }
             }
             if ($report->paging->total === 0) {
-                yield ['cells' => ['', '', '', $search !== '' ? 'Keine Buchung gefunden — die Suche gilt im gewählten Zeitraum.' : 'Keine Buchung in diesem Zeitraum.', '', '', ''], 'muted' => true];
+                yield ['cells' => ['', '', '', $search !== '' ? 'Keine Buchung gefunden. Die Suche gilt im gewählten Zeitraum.' : 'Keine Buchung in diesem Zeitraum.', '', '', ''], 'muted' => true];
             }
             yield ['cells' => ['', '', '', ($search !== '' ? 'Total gefunden' : 'Total Zeitraum') . ' (' . $report->paging->total . ' Buchungen)', '', self::fmt($report->totalDebit), self::fmt($report->totalCredit)], 'bold' => true, 'rule' => true];
         })();

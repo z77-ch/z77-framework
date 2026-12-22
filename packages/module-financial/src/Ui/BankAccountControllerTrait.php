@@ -145,7 +145,7 @@ trait BankAccountControllerTrait
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!$isNew && !DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'bankAccount', (int) $account->getId())) {
-                return $this->bankAccountRefuse('Das Bankkonto wurde inzwischen geändert — bitte neu laden.');
+                return $this->bankAccountRefuse('Das Bankkonto wurde inzwischen geändert. Bitte neu laden.');
             }
             // Only what the form posted (a disabled field posts nothing and keeps its value).
             $values = array_intersect_key(BodyCleaner::cleanFor(BankAccount::class, $post), $post);

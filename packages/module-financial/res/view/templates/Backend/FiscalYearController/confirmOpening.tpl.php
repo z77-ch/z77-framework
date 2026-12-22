@@ -44,14 +44,14 @@ if ($refusal !== null || $plan === null): ?>
         <?php if ($provisional !== null): ?>
         <div class="be-modal__alert" data-opening-provisional><span class="badge badge--warning">provisorisch</span> <?= e($provisional) ?></div>
         <?php endif; ?>
-        <p>Die Schlusssalden des Geschäftsjahrs <code><?= e($plan->predecessorCode) ?></code> werden per <?= e($year->getStartDate()->format('d.m.Y')) ?> eröffnet —
+        <p>Die Schlusssalden des Geschäftsjahrs <code><?= e($plan->predecessorCode) ?></code> werden per <?= e($year->getStartDate()->format('d.m.Y')) ?> eröffnet:
            je Konto eine Buchung gegen das Eröffnungskonto (<?= count($plan->requests) ?> Buchungen), der Erfolg des Vorjahrs auf das Konto für den Jahresgewinn/-verlust.</p>
         <?php if ($plan->isUpToDate()): ?>
-        <p class="be-form__hint" data-opening-unchanged>Die bestehende Eröffnung (<?= e($existingRefs) ?>) ist aktuell — es wird nichts geändert.</p>
+        <p class="be-form__hint" data-opening-unchanged>Die bestehende Eröffnung (<?= e($existingRefs) ?>) ist aktuell. Es wird nichts geändert.</p>
         <?php elseif ($plan->hasOpening() && $plan->requests === []): ?>
-        <p class="be-form__hint" data-opening-remove>Das Vorjahr hat keine Salden mehr — die bestehende Eröffnung (<?= e($existingRefs) ?>) wird entfernt; die Nummern bleiben als dokumentierte Lücken im Änderungsprotokoll.</p>
+        <p class="be-form__hint" data-opening-remove>Das Vorjahr hat keine Salden mehr. Die bestehende Eröffnung (<?= e($existingRefs) ?>) wird entfernt; die Nummern bleiben als dokumentierte Lücken im Änderungsprotokoll.</p>
         <?php elseif ($plan->hasOpening()): ?>
-        <p class="be-form__hint" data-opening-replace>Die bestehende Eröffnung (<?= e($existingRefs) ?>) wird nachgeführt: <?= count($plan->toAmend) ?> geändert (gleiche Nummer), <?= count($plan->toPost) ?> neu, <?= count($plan->toRetract) ?> entfernt, <?= $plan->unchangedCount() ?> unverändert — jede Änderung steht im Änderungsprotokoll.</p>
+        <p class="be-form__hint" data-opening-replace>Die bestehende Eröffnung (<?= e($existingRefs) ?>) wird nachgeführt: <?= count($plan->toAmend) ?> geändert (gleiche Nummer), <?= count($plan->toPost) ?> neu, <?= count($plan->toRetract) ?> entfernt, <?= $plan->unchangedCount() ?> unverändert. Jede Änderung steht im Änderungsprotokoll.</p>
         <?php endif; ?>
         <?php if ($snapshot['lines'] !== []): ?>
         <?= $this->partial('Backend/partials/entrySnapshot', ['snapshot' => $snapshot], 'Z77\\Module\\Financial') ?>
