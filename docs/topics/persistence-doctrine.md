@@ -1,6 +1,6 @@
 # persistence-doctrine
 
-2026-12-20
+2026-12-22
 
 ## entry
 
@@ -125,6 +125,10 @@ RUNTIME=/skeleton/config/client/database.inc.php
 
 ## known issues
 
+- **DOCTRINE-MIG-SECOND-001** — found 2026-12-22 (harness `persistence-doctrine-migrations` red on a fast run). Don't assume two
+  `diff` / `generate` runs within one second give two migrations: Doctrine names a migration `VersionYmdHis` and silently overwrites a file
+  of the same name, also one already executed. `setup` avoids it (I5d); the harness now waits for the next second. Open, low: in real
+  use only when a developer runs the commands twice within a second.
 - **DOCTRINE-HOST-001** — decided 2026-09-22 (P2 exit check, finding S3). Don't assume the seeded `'host' => 'localhost'` is cheap everywhere: on **Windows** it costs about **2 s per request** — measured in the z77.ch installation against a MariaDB bound to `127.0.0.1` only (the maintainer runbook's `bind-address`): `localhost` 2.0 s, `127.0.0.1` 1 ms. The mechanism (measured 2026-12-20): `localhost` resolves to `::1` first, that attempt is refused only after about 2 030 ms, then IPv4 connects — `localhost` 2 041–2 064 ms, `127.0.0.1` 16 ms, `::1` alone refused after 2 030 ms. It is paid once per request that opens the database, so a screen looks slow that is not: the window «Abgleich» took 2.05 s with `localhost` and 0.04 s with `127.0.0.1` (same code, 130 postings; 0.08 s with 2 130). Check the host before looking for a slow query. The seed stays `localhost` anyway, decided from facts: on Unix, `localhost` is not a host name to PDO_MYSQL, mysqlnd or the `mysql` / `mysqldump` clients — it selects the **Unix socket** (PHP manual, PDO_MYSQL DSN: «When the host name is set to "localhost", then the connection to the server is made thru a domain socket»). Both readers of the file take that path: the Doctrine driver (`EntityManagerFactory`, `pdo_mysql`) and the `db` backup (`MysqlDumper`, `host=` in the option file). Production is Linux: a shared hoster may serve MariaDB on the socket only, and grants the application user as `user@localhost`, which a TCP connection from `127.0.0.1` is not guaranteed to match (that depends on the server's name resolution). A `127.0.0.1` seed would trade a Windows dev delay for a possible production failure. Instead: on a Windows machine, write `'host' => '127.0.0.1'` into that installation's `config/client/database.inc.php` (or let MariaDB also listen on `::1`). The file is **seed-once** — a changed seed would only ever reach new installations; existing ones keep what they have. Guarded by `tests/fresh-install-setup.php`.
 - **DOCTRINE-CFG-001** — don't assume a `database` block in `config/client/backup.inc.php` still works: `BackupService::fromProjectRoot()` refuses it with a message pointing at `config/client/database.inc.php` (ADR-039 consequence). No installation had one when the block moved (2026-09-21); an existing seed-once file with `'database' => null` is fine.
 - **DOCTRINE-CUR-001** — don't assume a `Money` column knows its currency: it is read in `systemConfig.baseCurrency` (default `CHF`) regardless of what wrote it, which is why `MoneyType` refuses to store any other currency. A document in a foreign currency keeps its own currency and rate fields; the ledger posts converted (ADR-042 decision 4).
