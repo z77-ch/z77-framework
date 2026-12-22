@@ -11,7 +11,10 @@
  *   - FileFinder reads its own config from config/vendor/ (the error past
  *     that point proves the file was FOUND, not missing);
  *   - BackupService::fromProjectRoot prefers config/client/ over flat —
- *     path-based, because single-purpose binaries pass their own root.
+ *     path-based, because single-purpose binaries pass their own root;
+ *   - FileFinder registers an override source path when `src/` OR `res/`
+ *     exists below it — a template-only override is no longer dropped
+ *     (BOOT-FILEFINDER-SRC-001).
  *
  * Run: php tests/config-split.php
  * Uses a throwaway base directory in the system temp; removed on success.
@@ -119,6 +122,45 @@ $check('D1 flat legacy backup config read', (new ReflectionProperty($svc, 'confi
 $write('config/client/backup.inc.php', "<?php return ['dir' => 'client-backup'];");
 $svc = BackupService::fromProjectRoot($work);
 $check('D2 client tier shadows flat', (new ReflectionProperty($svc, 'config'))->getValue($svc)['dir'] === 'client-backup');
+
+// ── E. FileFinder registers an override by ANY resource root (BOOT-FILEFINDER-SRC-001) ──
+// A source path counts when `src/` OR `res/` exists below it. A template-only override
+// (no `src/` — git carries no empty directory) used to be dropped silently.
+
+$tpl = 'res/view/templates';
+$write('e/pkg/src/App/Config/probeConfig.inc.php', "<?php return ['tier' => 'package'];");
+$write("e/pkg/{$tpl}/pdf/order.tpl.php", 'package');
+$write("e/ov-res/{$tpl}/pdf/order.tpl.php", 'override-res');                       // res only
+$write('e/ov-src/src/App/Config/probeConfig.inc.php', "<?php return ['tier' => 'override-src'];"); // src only
+$write('e/ov-both/src/App/Config/probeConfig.inc.php', "<?php return ['tier' => 'override-both'];");
+$write("e/ov-both/{$tpl}/pdf/order.tpl.php", 'override-both');
+$write('e/ov-none/README.txt', 'neither src/ nor res/');                            // exists, neither root
+$write('e/assets/probe/probe.css', '');
+$write('config/vendor/fileFinder.inc.php', "<?php \$e = ABS_BASE_PATH . '/e/';\nreturn ['resourceDir' => ['sourceDir' => 'src', 'tplDir' => '{$tpl}'], 'namespaces' => [\n"
+    . "'Res\\\\'  => ['sourcePaths' => [\$e . 'ov-res', \$e . 'pkg'], 'assetPaths' => [\$e . 'assets/probe', \$e . 'assets/missing']],\n"
+    . "'Src\\\\'  => ['sourcePaths' => [\$e . 'ov-src', \$e . 'pkg']],\n"
+    . "'Both\\\\' => ['sourcePaths' => [\$e . 'ov-both', \$e . 'pkg']],\n"
+    . "'None\\\\' => ['sourcePaths' => [\$e . 'ov-none', \$e . 'ov-missing', \$e . 'pkg']],\n"
+    . "]];");
+
+$finder = new FileFinder(new CacheManager());
+$e      = $work . '/e/';
+$tplOf  = static fn(string $ns): string => (string) file_get_contents((string) $finder->getFirstTplMatch('pdf/order.tpl.php', $ns));
+$cfgOf  = static fn(string $ns): string => (require $finder->getFirstSourceMatch('App/Config/probeConfig.inc.php', $ns))['tier'];
+
+$check('E1 res-only override is registered, before the package',
+    $finder->getBasePaths('Res\\', 'sourcePaths') === [$e . 'ov-res', $e . 'pkg']);
+$check('E2 … its template wins over the package template', $tplOf('Res\\') === 'override-res');
+$check('E3 … it grants no source file: the config falls through to the package', $cfgOf('Res\\') === 'package');
+$check('E4 src-only override unchanged: registered, its config wins',
+    $finder->getBasePaths('Src\\', 'sourcePaths') === [$e . 'ov-src', $e . 'pkg'] && $cfgOf('Src\\') === 'override-src');
+$check('E5 … and the template still comes from the package', $tplOf('Src\\') === 'package');
+$check('E6 src+res override unchanged: config and template from the override',
+    $cfgOf('Both\\') === 'override-both' && $tplOf('Both\\') === 'override-both');
+$check('E7 a path with neither src/ nor res/ (existing or missing) is ignored',
+    $finder->getBasePaths('None\\', 'sourcePaths') === [$e . 'pkg']);
+$check('E8 assetPaths unchanged: an existing root counts, a missing one is skipped',
+    $finder->getBasePaths('Res\\', 'assetPaths') === [$e . 'assets/probe']);
 
 // ── cleanup + result ─────────────────────────────────────────────────────────
 

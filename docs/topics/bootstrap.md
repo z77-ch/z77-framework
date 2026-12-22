@@ -1,6 +1,6 @@
 # bootstrap
 
-2026-12-20
+2026-12-22
 
 ## entry
 
@@ -26,6 +26,7 @@ SOURCE=/packages/kernel/core/src/autoload/debug/php/Functions.php
 SOURCE=/packages/kernel/core/src/Libraries/Seo/SeoLinks.php
 SOURCE=/tests/uncaught-error-status.php
 SOURCE=/tests/fresh-install-setup.php
+SOURCE=/tests/config-split.php
 
 RUNTIME=/skeleton/config/vendor/bootstrap.inc.php
 
@@ -155,6 +156,11 @@ collects every `App/Config/{$configKey}Config.inc.php` under ANY of the module's
 `doctrineEntitiesConfig`, `importEntitiesConfig`, `openWorkChecksConfig`
 ([`persistence-doctrine.md`](persistence-doctrine.md)).
 
+Which source paths take part: `FileFinder::resolveConfig()` registers an override path when its
+`src/` (`resourceDir.sourceDir`) OR its `res/` (first segment of `resourceDir.tplDir`) exists. A
+template-only override (`override/z77/module/{module}/res/view/templates/…`) needs no `src/`; it
+contributes templates and other `res/` files, never a source file (BOOT-FILEFINDER-SRC-001).
+
 ## bootstrap config keys
 
 `htmlRoot` | `timeZone` | `overrideDir` | `moduleDir` | `assetDir` | `tplDir` | `cacheDebug` — `cacheDir` is GONE since ADR-035: the cache path is fixed to `var/cache`, a leftover key in an installed config is ignored. `apcuCachePrefix` is GONE since 2026-11-15: it was written but never read — the APCu pool is namespaced per installation by `DataCache::poolPrefixFor()` (hash of `ABS_BASE_PATH`, [`cache.md`](cache.md)); a leftover key is ignored
@@ -235,6 +241,7 @@ Both kernel handlers also tell the operator by mail when a recipient is named (`
 ## rules
 
 - When initializing the DI container → MUST do it in `Bootstrap::__construct` exactly once; subsequent calls MUST NOT re-init
+- When deciding whether an override source path counts (`FileFinder::resolveConfig()`) → MUST accept it when ANY of its resource roots exists (`resourceDir.sourceDir` or the first segment of `resourceDir.tplDir`, taken from the config); MUST NOT require `src/` — a template-only override has none after a checkout or deploy (BOOT-FILEFINDER-SRC-001)
 - When writing a controller that needs `DataSourceResolver` or `EntityManager` → MUST obtain via DI; controllers MUST NOT instantiate these directly
 - When ordering pipeline steps in `pullUp()` → session start MUST happen after routing — or never, for stateless reserved routes (`Request::isStateless()`); the stateless branch MUST NOT register any session-bound service
 - When writing code that can run on the stateless path → MUST NOT resolve SessionManager, MessageService, HelpService, CsrfService, AuthService, CurrentUserService, AccessGuard, or PageCachePolicy (unregistered or unresolvable there — fail-fast by design)
@@ -263,7 +270,7 @@ Both kernel handlers also tell the operator by mail when a recipient is named (`
 - **BOOT-ERR-001** — resolved 2026-09-22 (P2 exit check, finding S1). Don't assume PHP answers an uncaught error with 500: it does so only while `display_errors` is off AND no user handler took the error. In DEBUG both were the other way round — `setOwnExceptionHandler()` printed its box and never set a status, and `display_errors` is on — so a fatal went out as **HTTP 200** (the first setup page of a fresh install). Output buffering was not the cause (nothing had been sent when `html()` threw), but open template buffers carried half a page ahead of the error; `TemplateRenderer` now closes them. Fix: `ExceptionHandler::handleUncaught()` / `handleShutdown()` registered first thing in `Bootstrap::__construct()`, `markFailed()` in the DEBUG handler. Verified: `php tests/uncaught-error-status.php` — 15 checks in PHP's built-in server (including the control case that reproduces the 200, DEBUG on a stateless route, and a real fatal with `display_errors` on and off) plus 3 CLI checks of the `TemplateRenderer` buffers. Status codes also verified live against the z77.ch installation (review 2026-09-22). Residual, not changed: a DEBUG warning printed before the response (headers then already sent) still leaves the status at whatever was sent — `markFailed()` cannot change sent headers.
 - **BOOT-SETUP-001** — resolved 2026-09-22 (P2 exit check, finding S1). Don't assume «empty `canonicalBaseUrl` does not abort the boot» meant the backend was reachable: `AbstractBaseController::html()` built the SEO set eagerly for EVERY page, so the backend and `/backend/system/setup/setup` died with the SEC-005 exception on every fresh install — the Störer that should explain it could never render. Fix: `SeoLinks` (built on first read). SEC-005 is unchanged: no fallback, a frontend page still throws. Its message names `config/client/systemConfig.inc.php` only where `display_errors` is on (DEBUG); otherwise the client gets the generic 500 and the message goes to the log. The backend Störer naming the file shows only AFTER login — the setup page and `/login` carry none; the installer prints the same hint at the end of its run (INST-FRESH-001). Verified: `php tests/fresh-install-setup.php`. The message also named the flat pre-split path (`config/` without `client/`, S2) — all messages and comments in `packages/` now name `config/client/…` / `config/vendor/…`.
 - **BOOT-CONFIG-001** — don't assume a module config override records only its deviation: `ConfigManager::getArrayConfig()` takes the first source match, so an override REPLACES the package config. A project changing one key (e.g. `contactListLimit` in `contactConfig`) must copy the ENTIRE config and from then on misses every key a package update adds or changes — against Rule 2 (a scope records only its deviation). Full `frontendConfig` copies exist in installations today (e.g. `override/z77/module/frontend/src/App/Config/frontendConfig.inc.php`). Only registry keys with an extension file (`getConfigExtensions()`) are additive.
-- **BOOT-FILEFINDER-SRC-001** — open (reported by studio-vonaarburg.ch 2026-12-09 as FW-25). Don't assume an override path of the project's `autoload.psr-4` is registered when its directory exists: `FileFinder::config()` keeps a `sourcePaths` entry only when `<path>/src` exists (`realpath($path . '/src')`, «skip silently»), and the result is cached. An override tier that holds only `res/` (templates, config) and an empty `src/` loses the `src/` in git or a tar, so after a checkout or deploy every override of that tier is silently ignored. Workaround in the project: a `.gitkeep` in each `src/`. Undecided — owner's call (check the tier root instead of `src`, or the installer seeds a `.gitkeep`).
+- **BOOT-FILEFINDER-SRC-001** — resolved 2026-12-22 (reported by a consuming project 2026-12-09 as FW-25, again 2026-12-22 for a PDF template override; the same cause as PKG-OVERRIDE-SRC-001, [`packaging.md`](packaging.md)). Don't assume an override path of the project's `autoload.psr-4` is registered just because it holds files: `FileFinder::resolveConfig()` kept a `sourcePaths` entry only when `<path>/src` existed (`realpath($path . '/src')`, «skip silently»). A template-only override (`override/z77/module/order/res/view/templates/pdf/order.tpl.php`, no `src/`) was dropped and the package template rendered — no error, no log line. Locally an empty `src/` left by the installer hid it; git carries no empty directory, so the deployed release had none. Fix: a source path counts when ANY of its resource roots exists — `resourceDir.sourceDir` (`src`) or the first segment of `resourceDir.tplDir` (`res`), both read from `config/vendor/fileFinder.inc.php`, not hard-coded. A path with `src/` behaves as before; a res-only path contributes templates, dictionaries, PDF fonts and migrations, but no source file (a lookup below its missing `src/` misses and falls through; class autoload stays Composer's). The project workaround (`src/.keep` / `.gitkeep`) keeps working and may stay or go. Residual: a path holding only `data/` (import sources, `ImportServiceFactory`) is still skipped. Verified: `php tests/config-split.php` section E (E1–E8) — written, not yet run (owner decides).
 
 ## pending
 
