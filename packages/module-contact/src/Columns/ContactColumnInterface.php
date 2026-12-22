@@ -29,8 +29,10 @@ interface ContactColumnInterface
     public function width(): string;
 
     /**
-     * True for a number: the cell right-aligned in the mono face, the sort starts descending
-     * (`Column::$descendingFirst`, listing.md: numbers newest / largest first).
+     * True for a number: the cell in the mono face, the sort starts descending
+     * (`Column::$descendingFirst`, listing.md: numbers newest / largest first). Head and cell stay
+     * LEFT-aligned — a contributed number names something («Kd-Nr.»), it is no figure to calculate
+     * with (LIST-ALIGN-001, owner 2026-12-22). An amount or a count would need its own flag.
      */
     public function numeric(): bool;
 

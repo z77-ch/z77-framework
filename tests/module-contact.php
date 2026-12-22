@@ -1746,11 +1746,11 @@ $kgCols    = new \Z77\Module\Contact\Columns\ContactColumns(['customer_number' =
 $kgNoCols  = \Z77\Module\Contact\Columns\ContactColumns::fromModules(\Z77\Core\DI::getModuleManager());
 $kgDecl    = $k4L::definition([], $kgCols);
 $kgShown   = $kgDecl->withHidden([], ['f_customer_number']);
-check('KG4 «Kd-Nr.» only with a contributing module: without one (this installation: module-contact alone) the registry is empty and the list has no such column; with one it stands right after «Name» — a search column f_customer_number sorted by customer_number, numeric, OFF by default (not in the default set, offered in «Spalten»); a bad registration fails loudly',
+check('KG4 «Kd-Nr.» only with a contributing module: without one (this installation: module-contact alone) the registry is empty and the list has no such column; with one it stands right after «Name» — a search column f_customer_number sorted by customer_number, LEFT-aligned (a naming number, LIST-ALIGN-001 2026-12-22: not `numeric`) yet descending first, OFF by default (not in the default set, offered in «Spalten»); a bad registration fails loudly',
     $kgNoCols->all() === [] && $kgNoCols->listColumns() === [] && count($k4L::definition()->declared()) === 7
     && array_map(static fn($c) => $c->id, $kgDecl->declared()) === [null, null, 'f_name', 'f_customer_number', 'f_city', 'f_email', 'f_phone', 'f_groups']
     && $kgDecl->column('f_name')->fixed && !$kgDecl->shows('f_customer_number') && !in_array('f_customer_number', $kgDecl->searchKeys(), true)
-    && $kgShown->shows('f_customer_number') && $kgShown->column('f_customer_number')->label === 'Kd-Nr.' && $kgShown->column('f_customer_number')->numeric
+    && $kgShown->shows('f_customer_number') && $kgShown->column('f_customer_number')->label === 'Kd-Nr.' && !$kgShown->column('f_customer_number')->numeric
     && in_array('customer_number', $kgShown->sorts(), true) && $kgShown->descendingFirst('customer_number') && $kgShown->column('f_customer_number')->offByDefault
     && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['Bad-Id' => $kgStub]), \RuntimeException::class)
     && throws(fn() => new \Z77\Module\Contact\Columns\ContactColumns(['x_id' => \stdClass::class]), \RuntimeException::class)
@@ -1780,9 +1780,9 @@ $kgListHtml = $k4R->partial('Backend/ContactController/listAction', [
 ]);
 $kgDefault = $k4R->partial('Backend/ContactController/_row', ['contact' => $kgAlpha, 'links' => $kgLinks, 'definition' => $kgDecl, 'actionBase' => '/backend/contact/contact',
     'columns' => $kgCols->shown($kgDecl), 'values' => ['customer_number' => '5001'], 'groupCell' => ['VIP', 'KG Premium']]);
-check('KG6 the row with both columns chosen (Telefon hidden): Aktiv · pencil · Name · Kd-Nr. (right-aligned mono, a label of its search, through the shared partials/contactColumnCells) · Ort · E-Mail · Gruppen («VIP · CH-DE», the paths as the title) — head and row the same seven cells; in the default set neither cell exists',
+check('KG6 the row with both columns chosen (Telefon hidden): Aktiv · pencil · Name · Kd-Nr. (left-aligned mono — LIST-ALIGN-001 2026-12-22 —, a label of its search, through the shared partials/contactColumnCells) · Ort · E-Mail · Gruppen («VIP · CH-DE», the paths as the title) — head and row the same seven cells; in the default set neither cell exists',
     preg_match_all('/class="be-list__cell[ "]/', $kgRow) === 7 && preg_match_all('/class="be-list__col[ "]/', $kgListHtml) === 7 && preg_match_all('/class="be-list__cell[ "]/', $kgListHtml) === 7
-    && str_contains($kgRow, '<label class="be-list__cell be-list__cell--num be-list__cell--mono" for="contact-find-f_customer_number" data-field="customer_number">5001</label>')
+    && str_contains($kgRow, '<label class="be-list__cell be-list__cell--mono" for="contact-find-f_customer_number" data-field="customer_number">5001</label>')
     && str_contains($kgRow, 'for="contact-find-f_groups" data-priority="3" data-field="groups" title="KG Premium' . "\n" . 'KG Premium › KG Deutschschweiz">VIP · CH-DE</label>')
     && strpos($kgRow, 'data-field="name"') < strpos($kgRow, 'data-field="customer_number"') && strpos($kgRow, 'data-field="customer_number"') < strpos($kgRow, 'data-field="place"')
     && strpos($kgRow, 'data-field="email"') < strpos($kgRow, 'data-field="groups"') && !str_contains($kgRow, 'data-field="phone"')

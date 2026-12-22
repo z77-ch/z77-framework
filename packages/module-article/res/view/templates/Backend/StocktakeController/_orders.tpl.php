@@ -14,13 +14,13 @@ $count = count($findings);
 <div class="be-modal__alert" role="status"><strong><?= $count ?> <?= $count === 1 ? 'Auftrag' : 'Aufträge' ?> in Termin</strong> <?= $count === 1 ? 'hält' : 'halten' ?> Artikel dieser Inventur.</div>
 <div class="be-list__frame">
     <div class="be-list__table" style="--be-list-cols: 4rem minmax(8rem, 1fr) 6.5rem minmax(8rem, 1fr)">
-        <div class="be-list__head"><span class="be-list__col be-list__col--num">Nr.</span><span class="be-list__col">Kunde</span><span class="be-list__col">Leistung</span><span class="be-list__col">Lagerartikel</span></div>
+        <div class="be-list__head"><span class="be-list__col">Nr.</span><span class="be-list__col">Kunde</span><span class="be-list__col">Leistung</span><span class="be-list__col">Lagerartikel</span></div>
         <?php foreach (array_slice($findings, 0, $limit) as $finding): $facts = $finding->facts; ?>
         <div class="be-list__item"><div class="be-list__row">
             <?php if (($facts['number'] ?? '') === ''): ?>
             <span class="be-list__cell be-list__cell--span be-list__cell--wrap"><?= e($finding->message) ?></span>
             <?php else: ?>
-            <span class="be-list__cell be-list__cell--num"><?php if (($facts['href'] ?? '') !== ''): ?><a href="<?= e($facts['href']) ?>" data-window-open="<?= e($facts['href']) ?>" title="Auftrag <?= e($facts['number']) ?> öffnen"><?= e($facts['number']) ?></a><?php else: ?><?= e($facts['number']) ?><?php endif; ?></span>
+            <span class="be-list__cell be-list__cell--mono"><?php if (($facts['href'] ?? '') !== ''): ?><a href="<?= e($facts['href']) ?>" data-window-open="<?= e($facts['href']) ?>" title="Auftrag <?= e($facts['number']) ?> öffnen"><?= e($facts['number']) ?></a><?php else: ?><?= e($facts['number']) ?><?php endif; ?></span>
             <span class="be-list__cell" title="<?= e($facts['party'] ?? '') ?>"><?= e($facts['party'] ?? '') ?></span>
             <span class="be-list__cell" title="<?= e($facts['date'] ?? '') ?>"><?= e($facts['date'] ?? '') ?></span>
             <span class="be-list__cell" title="<?= e($facts['articles'] ?? '') ?>"><?= e($facts['articles'] ?? '') ?></span>

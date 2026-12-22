@@ -409,7 +409,7 @@ if ($isEdit) {
             <div class="be-list__item" data-row>
                 <div class="be-list__row be-rows__row<?= $text ? ' be-rows__row--text' : '' ?>">
                     <?= $this->partial('partials/rowHandle', ['name' => $p, 'id' => $rid, 'child' => $row['child'] !== '', 'movable' => $editable, 'invalid' => $err('child') !== ''], 'Z77\\Shared') ?>
-                    <span class="be-list__cell be-list__cell--num be-list__cell--muted" data-row-no><?= e($no) ?></span>
+                    <span class="be-list__cell be-list__cell--mono be-list__cell--muted" data-row-no><?= e($no) ?></span>
                     <span class="be-list__cell">
                         <?php // A lump sum has no quantity: «line sums» counts it once (`data-sum-single`). ?>
                         <select class="be-input be-input--sm" id="<?= $rid ?>type" name="<?= $p ?>[type]" data-help-key="type" aria-label="Art">
@@ -489,7 +489,7 @@ if ($isEdit) {
                     </div>
                     <div class="be-list__head">
                         <span class="be-list__col"></span>
-                        <span class="be-list__col be-list__col--num">Pos.</span>
+                        <span class="be-list__col">Pos.</span>
                         <span class="be-list__col">Art</span>
                         <span class="be-list__col">Text</span>
                         <span class="be-list__col be-list__col--num">Menge</span>

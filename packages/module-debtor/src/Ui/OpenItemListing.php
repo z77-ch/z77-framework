@@ -66,8 +66,8 @@ final class OpenItemListing
             // ≈ 11.5rem («gutgeschrieben» alone ≈ 9.8rem — it was clipped at 9.5rem). «Bezahlt» has
             // the room: it has no «Offen» (7rem).
             Column::plain('Status', $settled ? '12rem' : '9.5rem', id: 'status'),
-            Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), numeric: true, descendingFirst: true, fixed: true),
-            Column::search('f_customer', 'Kd-Nr.', '5.5rem', 'customer', Parsers::integer(6), numeric: true, priority: '2'),
+            Column::search('f_nr', 'Re-Nr.', '7.5rem', 'number', Parsers::integer(10), descendingFirst: true, fixed: true),
+            Column::search('f_customer', 'Kd-Nr.', '5.5rem', 'customer', Parsers::integer(6), priority: '2'),
             Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::search('f_gross', 'Fakturiert', '7rem', 'gross', Parsers::amount($currency), numeric: true, priority: '2', descendingFirst: true, inputMode: 'decimal'),
             Column::plain('Bezahlt', '7rem', numeric: true, priority: '3', id: 'settled'),

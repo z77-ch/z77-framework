@@ -48,7 +48,7 @@ final class CustomerPicker
             Column::slot('Übernehmen'),
             Column::search('f_name', 'Name', 'minmax(12rem, 2fr)', 'name', Parsers::text()),
             Column::search('f_city', 'Ort', 'minmax(7rem, 1fr)', 'city', Parsers::text(), priority: '2'),
-            Column::search('f_number', 'Kd-Nr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric'),
+            Column::search('f_number', 'Kd-Nr.', '7rem', 'number', Parsers::integer(9), inputMode: 'numeric'),
             Column::search('f_email', 'E-Mail', 'minmax(8rem, 1fr)', 'email', Parsers::text(), priority: '3'),
         ], 'name', self::PAGE_SIZE);
     }

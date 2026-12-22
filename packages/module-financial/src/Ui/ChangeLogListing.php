@@ -33,7 +33,7 @@ final class ChangeLogListing
         return new ListDefinition(self::ID, [
             Column::slot('Änderung öffnen'),
             Column::search('f_at', 'Zeitpunkt', '8.5rem', 'at', Parsers::dateRange(), descendingFirst: true, fixed: true),
-            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, inputMode: 'numeric', fixed: true),
+            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), descendingFirst: true, inputMode: 'numeric', fixed: true),
             Column::plain('Art', '6rem', priority: '2', id: 'kind'),
             Column::search('f_text', 'Text', 'minmax(10rem, 2fr)', 'text', Parsers::text()),
             Column::search('f_who', 'Von', '8rem', 'who', Parsers::text(), priority: '3'),

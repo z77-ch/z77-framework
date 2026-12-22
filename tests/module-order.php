@@ -636,7 +636,7 @@ check('F14 the positions\' sticky top (owner 2026-10-20): the bar — title, «+
 ]*data-rows="rows" data-rows-enter="article"[^
 ]*>\s*<div class="be-rows__top">\s*<div class="be-form__block-head be-rows__bar">\s*<h3 class="be-list__section-title">Positionen</h3>#', $orderTpl) === 1
     && strpos($orderTpl, 'value="add-text"') < strpos($orderTpl, 'id="order-price_mode"')
-    && strpos($orderTpl, 'id="order-price_mode"') < strpos($orderTpl, '<span class="be-list__col be-list__col--num">Pos.</span>')
+    && strpos($orderTpl, 'id="order-price_mode"') < strpos($orderTpl, '<span class="be-list__col">Pos.</span>')
     && substr_count($orderTpl, 'class="be-rows__adders"') === 1);
 check('F14b Enter in the positions (owner 2026-11-12): the rows carry `data-rows-enter="article"` — core.js «rows» moves on, asks the article\'s fill first, adds an article row after the last field and never saves (tests/core-js.mjs E)',
     substr_count($orderTpl, 'data-rows="rows" data-rows-enter="article"') === 1 && str_contains($orderTpl, '<template data-row-template="article">'));
@@ -956,14 +956,14 @@ $wKnList  = static fn(\Z77\Shared\Listing\ListDefinition $def): string => $wRend
 ]);
 $wKnHtml  = $wKnList($wKnShown);
 $wKnNone  = $wKnList($wKnDecl);
-check('W6 «Kd-Nr.» on the orders (owner 2026-12-09): with module-debtor\'s column the list declares f_customer_number right after «Kunde» — numeric, sorted by customer_number, OFF by default («Spalten (9 von 10)», posted as optional[]); chosen, head and row carry it (eleven), the cell right-aligned mono from customerValues; without the registry (W1–W3) the column does not exist',
+check('W6 «Kd-Nr.» on the orders (owner 2026-12-09): with module-debtor\'s column the list declares f_customer_number right after «Kunde» — left-aligned (a naming number, LIST-ALIGN-001 2026-12-22), sorted by customer_number, OFF by default («Spalten (9 von 10)», posted as optional[]); chosen, head and row carry it (eleven), the cell left-aligned mono from customerValues; without the registry (W1–W3) the column does not exist',
     array_values(array_map(static fn($c) => $c->id, array_filter($wKnDecl->declared(), static fn($c) => !$c->isSlot() && $c->id !== null)))
         === ['f_nr', 'f_date', 'f_service', 'f_name', 'f_customer_number', 'f_subject', 'f_status', 'f_invoice', 'f_amount', 'payment']
     && !$wKnDecl->shows('f_customer_number') && $wKnShown->shows('f_customer_number') && $wKnShown->column('f_customer_number')->offByDefault
-    && $wKnShown->column('f_customer_number')->numeric && in_array('customer_number', $wKnShown->sorts(), true)
+    && !$wKnShown->column('f_customer_number')->numeric && in_array('customer_number', $wKnShown->sorts(), true)
     && !in_array('f_customer_number', array_map(static fn($c) => $c->id, OrderListing::definition('CHF', 'invoiced')->declared()), true)
     && preg_match_all('/class="be-list__col[ "]/', $wKnHtml) === 11 && preg_match_all('/class="be-list__cell[ "]/', $wKnHtml) === 11
-    && str_contains($wKnHtml, '<label class="be-list__cell be-list__cell--num be-list__cell--mono" for="order-find-f_customer_number" data-field="customer_number">1042</label>')
+    && str_contains($wKnHtml, '<label class="be-list__cell be-list__cell--mono" for="order-find-f_customer_number" data-field="customer_number">1042</label>')
     && strpos($wKnHtml, 'for="order-find-f_name"') < strpos($wKnHtml, 'data-field="customer_number"') && strpos($wKnHtml, 'data-field="customer_number"') < strpos($wKnHtml, 'for="order-find-f_subject"')
     && preg_match_all('/class="be-list__cell[ "]/', $wKnNone) === 10 && !str_contains($wKnNone, 'data-field="customer_number"')
     && str_contains($wKnNone, '>Spalten (9 von 10) <span') && str_contains($wKnNone, 'name="optional[]" value="f_customer_number"'),

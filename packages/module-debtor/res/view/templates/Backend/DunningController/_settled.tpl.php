@@ -40,7 +40,7 @@ $link    = static fn(array $changes = []): string => $listUrl . '?' . $state->qu
                 <div class="be-list__item" data-settled-invoice="<?= $row->id ?>">
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="<?= e($row->documentName()) ?> öffnen — nur lesen" title="Rechnung öffnen — nur lesen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $row->number ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $row->number ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($row->name) ?></label>
                         <?php if ($definition->shows('level')): ?>
                         <span class="be-list__cell" data-field="level"><?= e($levels[$row->levelCode] ?? $row->levelCode) ?></span>

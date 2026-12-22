@@ -32,7 +32,7 @@ final class OrderStatusListing
             Column::plain('Code', '8rem', id: 'code'),
             Column::plain('Bezeichnung', 'minmax(10rem, 1.5fr)', fixed: true),
             Column::plain('Phase', 'minmax(8rem, 1fr)', 'phase', id: 'phase'),
-            Column::plain('Reihenfolge', '6rem', numeric: true, priority: '2', id: 'position'),
+            Column::plain('Reihenfolge', '6rem', priority: '2', id: 'position'),
             Column::plain('Wird gesetzt durch', 'minmax(9rem, 1fr)', priority: '2', id: 'set_by'),
         ], 'phase', 500);
     }

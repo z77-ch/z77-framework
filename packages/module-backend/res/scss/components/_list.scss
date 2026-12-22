@@ -417,11 +417,13 @@
     white-space:    nowrap;
 }
 .be-list__col { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Numeric columns align right — header and cell must carry the modifier together, otherwise
-   the label sits over the wrong edge. Mandatory for amounts (accounting), useful for any
-   size/count column: only right-aligned digits let the eye compare magnitudes down a column.
+/* Figures one CALCULATES with align right — amounts, quantities, counts, rates (LIST-ALIGN-001):
+   header and cell must carry the modifier together, otherwise the label sits over the wrong
+   edge. Only right-aligned digits let the eye compare magnitudes down a column.
    The cell (not the head) sets its digits in the mono face (ADR-051, the draft's numbers) —
-   also an input in it. */
+   also an input in it. A number that only NAMES something («Nr.», «Re-Nr.», «Kd-Nr.», a
+   position) is no figure: it stays LEFT like an account or article number, its cell
+   `.be-list__cell--mono` (owner 2026-12-22; every cell has tabular figures already). */
 .be-list__col--num,
 .be-list__cell--num { text-align: right; font-variant-numeric: tabular-nums; }
 .be-list__cell--num,

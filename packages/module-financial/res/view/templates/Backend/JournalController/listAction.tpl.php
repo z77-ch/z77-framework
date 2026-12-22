@@ -124,7 +124,7 @@ $priority = ['f_date' => '3', 'f_debit' => '2', 'f_credit' => '2'];
                     <?php foreach (JournalFilter::FIELDS as $key => $label): ?>
                     <?php
                     $sort    = JournalFilter::SORT_OF[$key] ?? null;
-                    $numeric = in_array($key, ['f_nr', 'f_amount'], true);
+                    $numeric = $key === 'f_amount';
                     $class   = 'be-list__col be-list__find' . ($numeric ? ' be-list__col--num' : '') . ($filter->value($key) !== '' ? ' be-list__find--active' : '') . ($filter->isInvalid($key) ? ' be-list__find--invalid' : '');
                     ?>
                     <span class="<?= $class ?>"<?= isset($priority[$key]) ? ' data-priority="' . $priority[$key] . '"' : '' ?>>
@@ -150,7 +150,7 @@ $priority = ['f_date' => '3', 'f_debit' => '2', 'f_credit' => '2'];
                         <?php else: ?>
                         <span class="be-list__cell"></span>
                         <?php endif; ?>
-                        <label class="be-list__cell be-list__cell--num be-list__cell--mono" for="journal-find-f_nr"><?= $filter->allYears ? e($entry->getFiscalYear()->getCode()) . '/' : '' ?><?= $entry->getNumber() ?></label>
+                        <label class="be-list__cell be-list__cell--mono" for="journal-find-f_nr"><?= $filter->allYears ? e($entry->getFiscalYear()->getCode()) . '/' : '' ?><?= $entry->getNumber() ?></label>
                         <label class="be-list__cell" for="journal-find-f_date" data-priority="3"><?= e($entry->getDate()->format('d.m.Y')) ?></label>
                         <label class="be-list__cell" for="journal-find-f_text"><?= e($entry->getText()) ?><?= $entry->isReversal() ? ' <span class="badge badge--warning">Storno von ' . e($entry->getReversalOf()->getFiscalYear()->getCode() . '/' . $entry->getReversalOf()->getNumber()) . '</span>' : '' ?><?= $entry->isCorrection() ? ' <span class="badge badge--warning" data-journal-correction>' . e('Korrektur zu ' . $entry->correctedVatPeriod()->label()) . '</span>' : '' ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="journal-find-f_debit" data-priority="2"><?= e($side($entry, true)) ?></label>

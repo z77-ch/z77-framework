@@ -45,7 +45,7 @@ $region     = $definition->region();
                         <span class="be-list__cell"><?= e($row->getPhase()->label()) ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('position')): ?>
-                        <span class="be-list__cell be-list__cell--num" data-priority="2"><?= $row->getPosition() ?></span>
+                        <span class="be-list__cell be-list__cell--mono" data-priority="2"><?= $row->getPosition() ?></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('set_by')): ?>
                         <span class="be-list__cell" data-priority="2"><?= e(implode(', ', array_filter([$row->isStart() ? 'neuer Auftrag' : '', $row->isPhaseDefault() ? (string) $row->getPhase()->action() : '', $row->isSetOnPosting() ? 'Journal verbuchen' : '']))) ?></span>

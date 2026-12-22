@@ -34,7 +34,7 @@ final class InvoiceListing
         $columns = $selectable ? [Column::slot('Auswahl')] : [];
         $columns = array_merge($columns, [
             Column::slot('Status'),
-            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Nr.', '6rem', 'number', Parsers::integer(9), descendingFirst: true, fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
             Column::search('f_name', 'Kunde', 'minmax(10rem, 2fr)', 'name', Parsers::text(), fixed: true),
             Column::plain('Fällig', '6.5rem', priority: '2', id: 'due'),

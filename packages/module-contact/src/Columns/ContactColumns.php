@@ -103,7 +103,7 @@ final class ContactColumns
         $columns = [];
         foreach ($this->all() as $id => $column) {
             $columns[] = Column::search(self::key($id), $column->label(), $column->width(), $id, $column->parser(),
-                numeric: $column->numeric(), descendingFirst: $column->numeric(), offByDefault: true);
+                descendingFirst: $column->numeric(), offByDefault: true);
         }
 
         return $columns;

@@ -28,7 +28,7 @@ final class BankTransactionListing
     {
         return new ListDefinition(self::ID, [
             Column::slot('Rechnung öffnen', '1.6rem'),
-            Column::search('f_nr', 'Nr.', '3rem', 'position', Parsers::integer(6), numeric: true, inputMode: 'numeric', fixed: true),
+            Column::search('f_nr', 'Nr.', '3rem', 'position', Parsers::integer(6), inputMode: 'numeric', fixed: true),
             Column::search('f_date', 'Valuta', '5.8rem', 'date', Parsers::dateRange(), priority: '2', descendingFirst: true),
             Column::search('f_amount', 'Betrag', '7.6rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
             Column::search('f_payer', 'Zahler · Referenz', 'minmax(9rem, 2fr)', 'payer', Parsers::text()),

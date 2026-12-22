@@ -30,7 +30,7 @@ final class ReconcileEntriesListing
     {
         return new ListDefinition('bank-reconcile-' . $accountId, [
             Column::slot('Buchung öffnen'),
-            Column::search('f_nr', 'Nr.', '7rem', 'number', Parsers::integer(9), numeric: true, inputMode: 'numeric', fixed: true),
+            Column::search('f_nr', 'Nr.', '7rem', 'number', Parsers::integer(9), inputMode: 'numeric', fixed: true),
             Column::search('f_date', 'Datum', '7.5rem', 'date', Parsers::dateRange()),
             Column::search('f_text', 'Text', 'minmax(10rem, 1fr)', 'text', Parsers::text(), fixed: true),
             Column::search('f_amount', 'Betrag', '7rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),

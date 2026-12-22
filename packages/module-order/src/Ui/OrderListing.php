@@ -76,7 +76,7 @@ final class OrderListing
         $columns = self::isSelectable($view) ? [Column::slot('Auswahl')] : [];
         $columns = array_merge($columns, [
             Column::slot('Öffnen'),
-            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), numeric: true, descendingFirst: true, fixed: true),
+            Column::search('f_nr', 'Nr.', '5rem', 'number', Parsers::integer(9), descendingFirst: true, fixed: true),
             Column::search('f_date', 'Datum', '6.5rem', 'date', Parsers::dateRange(), priority: '3', descendingFirst: true),
             // «Leistung von» IS the delivery date of goods (owner 2026-10-16) — «alle Terminaufträge mit Leistung 11.2026».
             Column::search('f_service', 'Leistung', '7.5rem', 'service', Parsers::dateRange(), priority: '2'),
@@ -85,7 +85,7 @@ final class OrderListing
             Column::search('f_subject', 'Betreff', 'minmax(8rem, 2fr)', null, Parsers::text(), priority: '2'),
             Column::search('f_status', 'Status', '9rem', null, Parsers::text(), priority: '2'),
             // The booked invoice's number — its own column (owner 2026-10-22), searched and sorted; was a muted add-on of «Zahlung».
-            Column::search('f_invoice', 'Re-Nr.', '6.5rem', 'invoice', Parsers::integer(9), numeric: true, priority: '2', descendingFirst: true),
+            Column::search('f_invoice', 'Re-Nr.', '6.5rem', 'invoice', Parsers::integer(9), priority: '2', descendingFirst: true),
             Column::search('f_amount', 'Betrag', '8rem', 'amount', Parsers::amount($currency), numeric: true, descendingFirst: true, inputMode: 'decimal'),
         ]);
         if (self::showsPayment($view)) {

@@ -45,7 +45,7 @@ final class StocktakeListing
     {
         $columns = [
             Column::slot('Öffnen', '1.6rem'),
-            Column::search('f_number', 'Nr.', '4rem', 'number', Parsers::integer(), numeric: true, descendingFirst: true, inputMode: 'numeric', fixed: true),
+            Column::search('f_number', 'Nr.', '4rem', 'number', Parsers::integer(), descendingFirst: true, inputMode: 'numeric', fixed: true),
             Column::search('f_time', 'Zeitpunkt', '9.5rem', 'time', Parsers::dateRange(), descendingFirst: true, fixed: true),
             Column::search('f_scope', 'Umfang', 'minmax(10rem, 1.5fr)', null, Parsers::text(), fixed: true),
             Column::plain('Gezählt', '7rem', numeric: true, id: 'counted'),
