@@ -32,7 +32,7 @@ final class ContactInUseException extends ContactException
      */
     public static function refusal(string $name, array $reasons): string
     {
-        return 'Kontakt «' . $name . '» kann nicht gelöscht werden — ' . implode(', ', $reasons)
+        return 'Kontakt «' . $name . '» kann nicht gelöscht werden: ' . implode(', ', $reasons)
             . '. Mit dem Schalter «Aktiv» in der Liste deaktivieren.';
     }
 }

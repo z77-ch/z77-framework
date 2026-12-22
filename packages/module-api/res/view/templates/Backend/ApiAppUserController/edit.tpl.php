@@ -118,7 +118,7 @@ $stateBadge = ['live' => ['badge--success', 'aktiv'], 'expired' => ['badge--warn
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="<?= $fieldIds['linked_id'] ?>">Person</label>
                 <select id="<?= $fieldIds['linked_id'] ?>" name="linked_id" required aria-invalid="<?= $ariaInvalid('linked_id') ?>">
-                    <option value=""<?= $chosen ? '' : ' selected' ?>>— Person wählen —</option>
+                    <option value=""<?= $chosen ? '' : ' selected' ?>>– Person wählen –</option>
                     <?php foreach ($personChoices as $choice): ?>
                     <option value="<?= (int) $choice['id'] ?>"<?= $chosen && (int) $person->getId() === (int) $choice['id'] ? ' selected' : '' ?><?= $choice['disabled'] ? ' disabled' : '' ?>><?= e($choice['label']) ?></option>
                     <?php endforeach; ?>

@@ -83,7 +83,7 @@ return [
     'documentMails' => [
         'quote' => [
             'label'        => 'Offerte',
-            'subject'      => ['de' => 'Offerte {nummer} — {absender}', 'en' => 'Quotation {nummer} — {absender}'],
+            'subject'      => ['de' => 'Offerte {nummer} · {absender}', 'en' => 'Quotation {nummer} · {absender}'],
             'facts'        => ['de' => 'Offerte {nummer} · {betrag}', 'en' => 'Quotation {nummer} · {betrag}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDie Offerte {nummer} liegt als PDF bei.",
@@ -93,7 +93,7 @@ return [
         ],
         'order-confirmation' => [
             'label'        => 'Auftragsbestätigung',
-            'subject'      => ['de' => 'Auftragsbestätigung {nummer} — {absender}', 'en' => 'Order confirmation {nummer} — {absender}'],
+            'subject'      => ['de' => 'Auftragsbestätigung {nummer} · {absender}', 'en' => 'Order confirmation {nummer} · {absender}'],
             'facts'        => ['de' => 'Auftragsbestätigung {nummer} · {betrag} · Termin {termin}', 'en' => 'Order confirmation {nummer} · {betrag} · date {termin}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nBesten Dank für den Auftrag. Die Auftragsbestätigung {nummer} liegt als PDF bei.",
@@ -103,7 +103,7 @@ return [
         ],
         'delivery-note' => [
             'label'        => 'Lieferschein',
-            'subject'      => ['de' => 'Lieferschein {nummer} — {absender}', 'en' => 'Delivery note {nummer} — {absender}'],
+            'subject'      => ['de' => 'Lieferschein {nummer} · {absender}', 'en' => 'Delivery note {nummer} · {absender}'],
             'facts'        => ['de' => 'Lieferschein {nummer} · geliefert am {datum}', 'en' => 'Delivery note {nummer} · delivered on {datum}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDer Lieferschein zu Auftrag {nummer} liegt als PDF bei.",

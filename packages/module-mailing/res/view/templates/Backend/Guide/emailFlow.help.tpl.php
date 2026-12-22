@@ -15,10 +15,10 @@
 <h4>1. Das Mail-Konto der Installation</h4>
 <p>Alle E-Mails gehen über <strong>ein</strong> Mail-Konto hinaus (Absenderadresse, Mailserver, Zugang). Das richtet der Entwickler ein (<code>config/client/mail.inc.php</code>); im Backend gibt es dafür keinen Bildschirm. Fehlt es, bleiben die E-Mails im Postausgang stehen, und der Postausgang sagt das.</p>
 
-<h4>2. Wer als Absender erscheint — «Senden als»</h4>
+<h4>2. Wer als Absender erscheint: «Senden als»</h4>
 <p>Jeder Benutzer erfasst bei sich (System › Benutzer › Bearbeiten › <strong>Absender für E-Mails</strong>) einen oder mehrere Absender: Name, E-Mail, Telefon; der erste ist der Standard. Beim Senden wählst du einen davon. Der Empfänger sieht deinen Namen als Absender, und seine <strong>Antwort geht an deine E-Mail</strong>; die technische Absenderadresse bleibt die des Mail-Kontos. Name, E-Mail und Telefon stehen im Abschluss der E-Mail. Hast du keinen Absender erfasst, bietet der Sende-Dialog keinen Knopf «Senden» an, sondern «Erfasse zuerst eine E-Mail an deinem User.»</p>
 
-<h4>3. Die Texte — Service › E-Mail</h4>
+<h4>3. Die Texte: Service › E-Mail</h4>
 <p>Betreff, Faktenzeile und Text der <strong>Beleg-Mails</strong> (Rechnung, Rechnung als Ersatz, Gutschrift, Mahnung, Offerte, Auftragsbestätigung, Lieferschein) je Sprache, mit Platzhaltern wie <code>{nummer}</code>, <code>{betrag}</code>, <code>{faellig}</code>. Ohne eigene Texte gelten die des Moduls. Dort stehen auch die <strong>Formular-Mails</strong>: wer die Anfragen des Kontaktformulars der Website und die Alarm-Meldungen bekommt.</p>
 
 <h4>4. Senden aus einem Beleg</h4>
@@ -31,7 +31,7 @@
 <ul>
     <li>Steht sie im Postausgang unter <strong>Wartend</strong> und bewegt sich nicht: der Hinweis über der Liste nennt den Grund (Mail-Konto fehlt, Versand nicht eingereiht → <strong>Versand starten</strong>, Cron läuft nicht).</li>
     <li>Unter <strong>Fehlgeschlagen</strong>: die Spalte Fehler lesen, die Ursache beheben (meist die Adresse beim Kontakt), dann <strong>Erneut senden</strong>.</li>
-    <li>Unter <strong>Gesendet</strong>: der Mailserver hat sie angenommen. Kommt sie trotzdem nicht an, liegt sie oft im Spam-Ordner des Empfängers — oder die Adresse ist zwar gültig, aber falsch.</li>
+    <li>Unter <strong>Gesendet</strong>: der Mailserver hat sie angenommen. Kommt sie trotzdem nicht an, liegt sie oft im Spam-Ordner des Empfängers, oder die Adresse ist zwar gültig, aber falsch.</li>
 </ul>
 
 <h4>Noch nicht verfügbar</h4>

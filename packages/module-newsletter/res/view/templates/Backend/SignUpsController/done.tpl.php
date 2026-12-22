@@ -43,7 +43,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                 ?>
                 <div class="be-list__item" data-entity="signUpRequest:<?= e($id) ?>">
                     <div class="be-list__row">
-                        <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="Anmeldung von <?= e($signUp->getEmail()) ?> öffnen — nur lesen" title="Anmeldung öffnen — nur lesen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
+                        <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="Anmeldung von <?= e($signUp->getEmail()) ?> öffnen, nur lesen" title="Anmeldung öffnen, nur lesen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
                         <?php if ($definition->shows('created')): ?>
                         <span class="be-list__cell" data-field="created"><?= e($signUp->getCreatedAt()->format('d.m.Y H:i')) ?></span>
                         <?php endif; ?>

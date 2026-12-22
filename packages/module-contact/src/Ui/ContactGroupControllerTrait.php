@@ -60,7 +60,7 @@ trait ContactGroupControllerTrait
     private const CONTACT_GROUP_TOKEN = 'contactGroup';
 
     /** The refusal of a group with sub-groups — the question and the service say the same. */
-    private const CONTACT_GROUP_HAS_CHILDREN = 'Die Gruppe hat Untergruppen und kann nicht gelöscht werden — zuerst die Untergruppen verschieben oder löschen.';
+    private const CONTACT_GROUP_HAS_CHILDREN = 'Die Gruppe hat Untergruppen und kann nicht gelöscht werden. Zuerst die Untergruppen verschieben oder löschen.';
 
     /** URL root of THIS mount — the rows, the menu and the dialogs build every URL from it. */
     protected function contactGroupListBase(): string
@@ -183,7 +183,7 @@ trait ContactGroupControllerTrait
                 $validator = $e->validator;
                 $draft     = $e->draft;
             } catch (ContactException) {
-                return $this->fetchError('Die Kontaktgruppe gibt es nicht mehr — bitte neu laden.');
+                return $this->fetchError('Die Kontaktgruppe gibt es nicht mehr. Bitte neu laden.');
             }
         }
 

@@ -74,10 +74,10 @@ final class DmsImages implements ImageSource
             return "Nr. {$documentId} ist kein Bild.";
         }
         if (!isset(self::MAIL_FORMATS[strtolower($doc->getExt())])) {
-            return "Bild Nr. {$documentId} ist ein " . strtoupper($doc->getExt()) . ' — ein Mailprogramm zeigt nur JPEG, PNG und GIF sicher an.';
+            return "Bild Nr. {$documentId} ist ein " . strtoupper($doc->getExt()) . '. Ein Mailprogramm zeigt nur JPEG, PNG und GIF sicher an.';
         }
         if (!$this->documents()->isPubliclyDelivered($doc)) {
-            return "Bild Nr. {$documentId} ist nicht öffentlich ausgeliefert — ein Newsletter zeigt nur öffentliche Bilder.";
+            return "Bild Nr. {$documentId} ist nicht öffentlich ausgeliefert. Ein Newsletter zeigt nur öffentliche Bilder.";
         }
 
         return null;

@@ -59,26 +59,26 @@ $name     = 'p[' . $key . ']';
     $none   = (string) ($field['default'] ?? '');
     $stored = is_scalar($value) ? (string) $value : '';
     // A stored value that is no option any more: kept and shown as below — a save then refuses it.
-    $gone   = $stored !== '' && !array_key_exists($stored, $options) ? [['id' => $stored, 'parent' => null, 'name' => '— nicht mehr vorhanden —']] : [];
+    $gone   = $stored !== '' && !array_key_exists($stored, $options) ? [['id' => $stored, 'parent' => null, 'name' => '(nicht mehr vorhanden)']] : [];
     ?>
     <?= $this->partial('partials/treePicker', [
         'id'          => $fid . '-picker',
         'name'        => $name,
         'selectId'    => $fid,
         'label'       => $label,
-        'allLabel'    => (string) ($options[$none] ?? '—'),
+        'allLabel'    => (string) ($options[$none] ?? '–'),
         'emptyValue'  => $none,
         'nodes'       => array_merge($gone, $field['nodes']),
         'value'       => $stored !== $none ? $stored : null,
         'selectAttrs' => ['form' => $formId, 'data-help-key' => 'p-' . $key],
-        'labels'      => ['clear' => (string) ($options[$none] ?? '—')],
+        'labels'      => ['clear' => (string) ($options[$none] ?? '–')],
     ], 'Z77\\Shared') ?>
     <?php elseif ($kind === 'select'): ?>
     <select id="<?= e($fid) ?>" name="<?= e($name) ?>"<?= $required ?><?= $attrs($key) ?>>
-        <?php if ($required === ''): ?><option value="">—</option><?php endif; ?>
+        <?php if ($required === ''): ?><option value="">–</option><?php endif; ?>
         <?php if (is_scalar($value) && (string) $value !== '' && !array_key_exists((string) $value, $options)): ?>
         <?php // A stored value that is no option any more (a deleted contact group): kept and shown, never silently the first option — a save then refuses it. ?>
-        <option value="<?= e((string) $value) ?>" selected>— nicht mehr vorhanden —</option>
+        <option value="<?= e((string) $value) ?>" selected>(nicht mehr vorhanden)</option>
         <?php endif; ?>
         <?php foreach ($options as $optionValue => $optionLabel): ?>
         <option value="<?= e((string) $optionValue) ?>"<?= (string) $optionValue === (is_scalar($value) ? (string) $value : '') ? ' selected' : '' ?>><?= e((string) $optionLabel) ?></option>

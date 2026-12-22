@@ -24,7 +24,7 @@ $item   = static function (string $path, string $icon, string $label, bool $dang
 };
 $answer = $record['answer'];
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($record['email']) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($record['email']) ?>»">
     <?= raw($item('edit', 'icon-edit', 'Öffnen')) ?>
 
     <?php if ($answer === SubscriberSearch::NEVER_ASKED && !$record['undeliverable']): ?>

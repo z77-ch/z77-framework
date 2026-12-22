@@ -69,8 +69,8 @@ $icons      = [
                 ?>
                 <div class="be-list__item" data-newsletter-id="<?= $id ?>">
                     <div class="be-list__row">
-                        <a class="be-list__cell be-list__state<?= $tone ?>" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="Newsletter öffnen" title="<?= e($word) ?> — öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $glyph ?>"/></svg></a>
-                        <span class="be-list__cell"><?php if ($nState !== 'sending'): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($newsletter->getTitle()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button><?php endif; ?></span>
+                        <a class="be-list__cell be-list__state<?= $tone ?>" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" aria-label="Newsletter öffnen" title="<?= e($word) ?>: öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $glyph ?>"/></svg></a>
+                        <span class="be-list__cell"><?php if ($nState !== 'sending'): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: <?= e($newsletter->getTitle()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button><?php endif; ?></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_title')) ?>" data-field="title"><?= e($newsletter->getTitle()) ?></label>
                         <?php if ($definition->shows('f_subject')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_subject')) ?>" data-priority="3" data-field="subject"><?= e($newsletter->getSubject()) ?></label>
@@ -96,8 +96,8 @@ $icons      = [
         <p class="be-list__empty"><?= $state->isActive() ? 'Kein Newsletter gefunden.' : match ($view) {
             'sending'   => 'Kein Newsletter ist geplant oder wird versendet.',
             'sent'      => 'Noch kein Newsletter versendet.',
-            'templates' => 'Noch keine Vorlage — im ⋮ eines Newsletters «Als Vorlage speichern».',
-            default     => 'Kein Entwurf — mit «+ Wie letzter Newsletter» beginnen.',
+            'templates' => 'Noch keine Vorlage. Im ⋮ eines Newsletters «Als Vorlage speichern».',
+            default     => 'Kein Entwurf. Mit «+ Wie letzter Newsletter» beginnen.',
         } ?></p>
         <?php endif; ?>
         <?= $this->partial('partials/pager', [

@@ -57,7 +57,7 @@ final class ContentCheck
             $problems[] = self::NO_SUBJECT;
         }
         if ($this->environment->baseUrl === '') {
-            $problems[] = 'CANONICAL_BASE_URL ist leer — Links und Bilder im Newsletter würden ins Leere zeigen.';
+            $problems[] = 'CANONICAL_BASE_URL ist leer. Links und Bilder im Newsletter würden ins Leere zeigen.';
         }
         if (!$this->environment->sources->has($newsletter->getSourceKey())) {
             $problems[] = RecipientSources::unknown($newsletter->getSourceKey());

@@ -455,7 +455,7 @@ final class NewsletterDrafts
     private function contentErrors(Newsletter $newsletter, string $title, mixed $blocks): array
     {
         if (!is_array($blocks) || !array_is_list($blocks)) {
-            return ['Die Blöcke konnten nicht gelesen werden — bitte neu laden.'];
+            return ['Die Blöcke konnten nicht gelesen werden. Bitte neu laden.'];
         }
         $errors = [];
         foreach ($this->blockFaults($newsletter, $blocks) as $index => $faults) {

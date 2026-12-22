@@ -9,7 +9,7 @@ namespace Z77\Module\Order\Services;
  */
 final class OrderConflictException extends OrderException
 {
-    public const MESSAGE = 'Der Auftrag wurde inzwischen geändert — nichts gespeichert. Bitte neu laden und die Änderung nochmals anbringen.';
+    public const MESSAGE = 'Der Auftrag wurde inzwischen geändert, nichts gespeichert. Bitte neu laden und die Änderung nochmals anbringen.';
 
     public function __construct(public readonly int $orderId, public readonly int $expectedVersion)
     {

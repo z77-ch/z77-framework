@@ -14,5 +14,5 @@
 
 <section data-help-field="release_origin">
 <h3>Herkunft</h3>
-<p>Wie und wann die Person zugestimmt hat — so genau, dass man es später findet, zum Beispiel «Telefon vom 18.12.» oder «Brief vom 16.12.». Pflicht und danach nicht mehr änderbar: Das ist der Nachweis. Er steht beim Newsletter auch im Marketing-Datensatz.</p>
+<p>Wie und wann die Person zugestimmt hat, so genau, dass man es später findet, zum Beispiel «Telefon vom 18.12.» oder «Brief vom 16.12.». Pflicht und danach nicht mehr änderbar: Das ist der Nachweis. Er steht beim Newsletter auch im Marketing-Datensatz.</p>
 </section>

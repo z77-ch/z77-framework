@@ -87,9 +87,9 @@ final class ApiAppUserWindow
             $id    = (int) $user->getId();
             $label = ApiDeviceAccess::ownerName($user) . ' · ' . $this->roleLabel(self::highestRole($user->getRoles()));
             if (isset($linked[(string) $id])) {
-                $taken[] = ['id' => $id, 'label' => $label . ' — hat schon einen App-Benutzer', 'disabled' => true];
+                $taken[] = ['id' => $id, 'label' => $label . ' (hat schon einen App-Benutzer)', 'disabled' => true];
             } elseif (!$actor->mayActFor($user)) {
-                $taken[] = ['id' => $id, 'label' => $label . ' — über deiner Rolle', 'disabled' => true];
+                $taken[] = ['id' => $id, 'label' => $label . ' (über deiner Rolle)', 'disabled' => true];
             } else {
                 $free[] = ['id' => $id, 'label' => $label, 'disabled' => false];
             }
@@ -129,9 +129,9 @@ final class ApiAppUserWindow
             } elseif ($person === null) {
                 $reason = $canEdit ? 'Erst eine Person wählen.' : '';
             } elseif (!$this->scopes->holdable($scope, $realm, $personRoles)) {
-                $reason = 'Braucht mindestens ' . $this->roleLabel($min) . ' — ' . $personName . ' ist ' . $this->roleLabel(self::highestRole($personRoles)) . '.';
+                $reason = 'Braucht mindestens ' . $this->roleLabel($min) . '. ' . $personName . ' ist ' . $this->roleLabel(self::highestRole($personRoles)) . '.';
             } elseif (!$this->scopes->holdable($scope, ApiAppUser::REALM_BACKEND, $actorRoles)) {
-                $reason = 'Braucht mindestens ' . $this->roleLabel($min) . ' — du bist ' . $this->roleLabel(self::highestRole($actorRoles)) . '.';
+                $reason = 'Braucht mindestens ' . $this->roleLabel($min) . '. Du bist ' . $this->roleLabel(self::highestRole($actorRoles)) . '.';
             }
             $switches[] = [
                 'scope'   => $scope,
@@ -181,8 +181,8 @@ final class ApiAppUserWindow
         $text  = $e->getMessage();
         $rules = $e instanceof ApiAppUserDenied
             ? [
-                ['could not hold scope', 'scopes', 'Diese Funktion kannst du nicht vergeben — deine eigene Rolle reicht dafür nicht.'],
-                ['role above the actor', '', 'Diesen App-Benutzer darfst du nicht ändern — die verknüpfte Person hat eine höhere Rolle als du.'],
+                ['could not hold scope', 'scopes', 'Diese Funktion kannst du nicht vergeben, deine eigene Rolle reicht dafür nicht.'],
+                ['role above the actor', '', 'Diesen App-Benutzer darfst du nicht ändern, die verknüpfte Person hat eine höhere Rolle als du.'],
                 ['Only an admin', '', 'Nur ein Admin verwaltet App-Benutzer.'],
             ]
             : [
@@ -190,12 +190,12 @@ final class ApiAppUserWindow
                 ['e-mail is taken', 'email', 'Diese E-Mail hat schon ein anderer App-Benutzer.'],
                 ['already has an app user', 'linked_id', 'Diese Person hat schon einen App-Benutzer.'],
                 ['Unknown backend user', 'linked_id', 'Diese Person gibt es nicht (mehr).'],
-                ['Only backend users', 'linked_id', 'Nur Backend-Benutzer lassen sich verknüpfen — Mitglieder folgen später.'],
+                ['Only backend users', 'linked_id', 'Nur Backend-Benutzer lassen sich verknüpfen, Mitglieder folgen später.'],
                 ['do not reach scope', 'scopes', 'Die Rolle der Person reicht für eine gewählte Funktion nicht.'],
                 ['not offered by any module', 'scopes', 'Eine gewählte Funktion bietet kein Modul an.'],
                 ['Invalid scope', 'scopes', 'Eine gewählte Funktion ist ungültig.'],
-                ['cannot be reactivated', '', 'Die verknüpfte Person gibt es nicht mehr — der App-Benutzer lässt sich nicht wieder aktivieren.'],
-                ['being changed by someone else', '', 'Gerade ändert jemand anders die App-Benutzer — bitte nochmals versuchen.'],
+                ['cannot be reactivated', '', 'Die verknüpfte Person gibt es nicht mehr. Der App-Benutzer lässt sich nicht wieder aktivieren.'],
+                ['being changed by someone else', '', 'Gerade ändert jemand anders die App-Benutzer. Bitte nochmals versuchen.'],
                 ['Unknown app user', '', 'App-Benutzer nicht gefunden.'],
             ];
         foreach ($rules as [$needle, $field, $message]) {
@@ -204,7 +204,7 @@ final class ApiAppUserWindow
             }
         }
 
-        return ['field' => '', 'message' => 'Speichern war nicht möglich — Details im Log.', 'known' => false];
+        return ['field' => '', 'message' => 'Speichern war nicht möglich. Details im Log.', 'known' => false];
     }
 
     /** `revoked` (blocked, final — E13), `expired` (idle past the limit), else `live`. */
@@ -231,6 +231,6 @@ final class ApiAppUserWindow
 
         return count($parts) === 2
             ? ['device' => $parts[1], 'browser' => $parts[0]]
-            : ['device' => $device->getLabel(), 'browser' => $agent === $device->getLabel() ? '—' : $agent];
+            : ['device' => $device->getLabel(), 'browser' => $agent === $device->getLabel() ? '–' : $agent];
     }
 }

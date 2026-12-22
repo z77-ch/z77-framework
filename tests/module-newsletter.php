@@ -1241,7 +1241,7 @@ check('B12 divider: one thin line, no field, no link; a dash line in the text ha
     str_contains($divider->render([], $ctx), 'border-top:1px solid #e0e0e0') && $divider->schema() === [] && $divider->renderText([], $ctx) === '----------');
 $linkField = fn(MailBlock $b) => array_values(array_filter($b->schema(), fn($f) => ($f['key'] ?? '') === 'link'))[0] ?? [];
 check('B13 the target of button, image and image-text is a SELECT of the declared recipient links (never typed text), next to an optional address',
-    ($linkField($button)['kind'] ?? '') === 'select' && ($linkField($button)['options'] ?? []) === ['' => '— kein Empfänger-Link —', 'order' => 'Bestellseite', 'mail-einstellungen' => 'Werbung ein- / ausschalten']
+    ($linkField($button)['kind'] ?? '') === 'select' && ($linkField($button)['options'] ?? []) === ['' => 'kein Empfänger-Link', 'order' => 'Bestellseite', 'mail-einstellungen' => 'Werbung ein- / ausschalten']
     && ($linkField($image)['options'] ?? []) === ($linkField($button)['options'] ?? null) && ($linkField($imageText)['kind'] ?? '') === 'select'
     && in_array('url', array_column($button->schema(), 'kind'), true));
 $adUrl  = 'https://newsletter.example/mail-einstellungen/';
@@ -1327,7 +1327,7 @@ $colProblems = $columns->problems(['columns' => [
     ['heading' => 'B', 'link' => 'order', 'url' => 'https://a.example'],
 ]], $nl5->view());
 check('B23 columns problems(): a photo without alt text, link AND address, a target with neither photo nor heading — each naming the column; a good pair has none',
-    $colProblems === ['Spalte 1: Das Bild braucht eine Bildbeschreibung (Alternativtext).', 'Spalte 2: Entweder ein Empfänger-Link oder eine Adresse — nicht beides.']
+    $colProblems === ['Spalte 1: Das Bild braucht eine Bildbeschreibung (Alternativtext).', 'Spalte 2: Entweder ein Empfänger-Link oder eine Adresse, nicht beides.']
     && $columns->problems(['columns' => [['text' => 'a', 'url' => '/x'], ['text' => 'b']]], $nl5->view()) === ['Spalte 1: Ein Link braucht ein Bild oder eine Überschrift.']
     && $columns->problems($cdata, $nl5->view()) === [] && $columns->problems(['columns' => [['text' => 'a'], ['text' => 'b']]], $nl5->view()) === [],
     json_encode($colProblems, JSON_UNESCAPED_UNICODE));
@@ -1477,7 +1477,7 @@ check('C10 the block «Spalten» needs no change of the check: it walks the list
 $empty = (new DraftMails($noBase, $em))->check($offline([], 'Hallo', 'gone-source'));
 check('C5 no block, no CANONICAL_BASE_URL, an unknown source: blocking',
     in_array('Der Newsletter hat noch keinen Inhalt.', $empty->problems, true) && in_array('Die Empfängerquelle «gone-source» gibt es nicht (mehr).', $empty->problems, true)
-    && in_array('CANONICAL_BASE_URL ist leer — Links und Bilder im Newsletter würden ins Leere zeigen.', $empty->problems, true), json_encode($empty->problems, JSON_UNESCAPED_UNICODE));
+    && in_array('CANONICAL_BASE_URL ist leer. Links und Bilder im Newsletter würden ins Leere zeigen.', $empty->problems, true), json_encode($empty->problems, JSON_UNESCAPED_UNICODE));
 check('C6 a source that throws blocks («Empfängerliste konnte nicht berechnet werden: …»), an empty list blocks («Die Empfängerliste ist leer.»)',
     in_array('Empfängerliste konnte nicht berechnet werden: Datenbank weg', $draft->check($offline([['type' => 'divider']], 'x', 'kaputt', 'service'))->problems, true)
     && in_array('Die Empfängerliste ist leer.', $draft->check($offline([['type' => 'divider']], 'x', 'leer', 'service'))->problems, true));
@@ -3586,7 +3586,7 @@ $beforeT  = $state();
 $tGet     = $scanner()->go('/abmelden/' . $annaTest);
 $tPost    = $scanner()->go('/abmelden/bestaetigen/' . $annaTest, ['List-Unsubscribe' => 'One-Click']);
 check('H8 a TEST link: the page says «Testlink — hier wird nichts geändert»; its POST answers 409 with the same notice (HTML no-store, no-referrer, no Set-Cookie, no session file) — nothing written, no event',
-    $tGet[0] === 200 && str_contains($tGet[2], 'Testmail — hier wird nichts geändert') && $tPost[0] === 409 && str_contains($tPost[2], 'Testlink')
+    $tGet[0] === 200 && str_contains($tGet[2], 'Testmail. Hier wird nichts geändert') && $tPost[0] === 409 && str_contains($tPost[2], 'Testlink')
     && ($tPost[1]['cache-control'] ?? '') === 'no-store' && ($tPost[1]['referrer-policy'] ?? '') === 'no-referrer' && !isset($tPost[1]['set-cookie']) && $sessions() === $sBefore
     && $state() === $beforeT && count($events()) === 1, $tGet[0] . '/' . $tPost[0]);
 $bad1 = $scanner()->go('/abmelden/' . $tampered);
@@ -4149,7 +4149,7 @@ check('Y10h the choice writes nothing: in a window it puts the key into the fiel
     $acts($taken) === ['set-value', 'close-modal'] && $cmd($taken, 'set-value') === ['action' => 'set-value', 'target' => '#nl-' . $lid . '-pv', 'value' => $bertPv, 'origin' => 'window:3']
     && str_contains(json_encode($envelope($takenPage), JSON_UNESCAPED_SLASHES), '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1&pv=' . $bertPv)
     && $plainHost->redirectedTo === '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1&pv=' . $bertPv
-    && ($envelope($notIn)['status'] ?? '') === 'error' && $notInHost->messageService->flashes[0][1] === 'Dieser Empfänger bekommt die Mail nicht mehr — bitte einen anderen wählen.'
+    && ($envelope($notIn)['status'] ?? '') === 'error' && $notInHost->messageService->flashes[0][1] === 'Dieser Empfänger bekommt die Mail nicht mehr. Bitte einen anderen wählen.'
     && ($envelope($asIndex)['status'] ?? '') === 'error' && ($envelope($manyPostGone)['status'] ?? '') === 'error' && $goneHost->messageService->flashes !== []
     && $lostHost->redirectedTo === '/backend/newsletter/newsletter/edit?id=' . $lid . '&tab=1',
     json_encode([$cmds($taken), $envelope($takenPage), $plainHost->redirectedTo, $notInHost->messageService->flashes, $lostHost->redirectedTo], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -4590,7 +4590,7 @@ check('Y17a planned: the window opens on «Versand» whatever tab its address na
     && str_contains($planList, 'data-field="state">Geplant</span>') && preg_match('/data-field="send" title="Geplant für [0-9. :]+">(So|Mo|Di|Mi|Do|Fr|Sa) \d\d\.\d\d\. \d\d:\d\d</u', $planList) === 1,
     json_encode([$planCtx['tab'], $planCtx['status']->sentence, $plannedFlash, $planCtx['status']->total, strip_tags($planList)], JSON_UNESCAPED_UNICODE));
 check('Y17 «Am …» in the past is refused in the dialog with a new proposal in the field; a future time PLANS (close the dialog, the newsletter window and the list reload); «Planung aufheben» takes it back into the draft',
-    $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit ist schon vorbei — unten steht ein neuer Vorschlag.', $pastErrors, true) && new DateTimeImmutable($pastAt) > new DateTimeImmutable()
+    $past instanceof \Z77\Core\Http\Response\HtmlResponse && in_array('Die geplante Zeit ist schon vorbei. Unten steht ein neuer Vorschlag.', $pastErrors, true) && new DateTimeImmutable($pastAt) > new DateTimeImmutable()
     && $plannedState === 'scheduled' && $acts($planned) === ['close-window', 'refresh-window', 'refresh-region'] && ($cmd($planned, 'refresh-window')['window'] ?? '') === '4'
     && $entity($lid)->getState() === 'draft' && $acts($unsch) === ['refresh-window', 'refresh-region']
     && $plannedRow['sender_name'] === 'Newsletter-Team' && $plannedRow['sender_email'] === 'team@muster.ch' && (int) $plannedRow['sender_user_id'] === 42,
@@ -4637,7 +4637,7 @@ $ab = $host->context;
 $abHtml = $render('edit', $ab);
 check('Y21 «Versand abbrechen?» — a question, the buttons at the end; confirmed: stopped, the dialog closes; the card «Versand abgebrochen — x von n versendet» with green «Versand fortsetzen»',
     str_contains($abortHtml, 'Versand abbrechen?') && str_contains($abortHtml, 'z77-form-actions--end') && str_contains($abortHtml, '0 von 3 sind versendet')
-    && $acts($aborted) === ['close-window', 'refresh-window', 'refresh-region'] && $ab['status']->state === 'aborted' && str_contains($abHtml, 'Versand abgebrochen — 0 von 3 versendet')
+    && $acts($aborted) === ['close-window', 'refresh-window', 'refresh-region'] && $ab['status']->state === 'aborted' && str_contains($abHtml, 'Versand abgebrochen, 0 von 3 versendet')
     && str_contains($abHtml, 'Versand fortsetzen'), json_encode([$ab['status']->state, $ab['status']->sentence], JSON_UNESCAPED_UNICODE));
 $abortedRow = $db->fetchOne("SELECT id FROM newsletter_recipient WHERE newsletter_id = ? AND state = 'failed' ORDER BY id LIMIT 1", [$lid]);
 $useRequest(['id' => (string) $lid, 'r' => (string) $abortedRow]);
@@ -4845,7 +4845,7 @@ check('Y28b opened anew the dialog names the last test mail: nothing before the 
     $lineBefore === '' && $lineSent === 'Letzte Testmail: 05.01.2032 10:44, gesendet an ich@muster.ch'
     && $lineFailed === 'Letzte Testmail: 05.01.2032 10:45, nicht gesendet: Postfach <voll>'
     && $lineDisk === 'Letzte Testmail: 05.01.2032 10:46, an ich@muster.ch nur als Datei abgelegt, nicht verschickt'
-    && $lineOld === 'Letzte Testmail an ich@muster.ch — ob sie gesendet wurde, ist nicht bekannt'
+    && $lineOld === 'Letzte Testmail an ich@muster.ch. Ob sie gesendet wurde, ist nicht bekannt'
     && str_contains($postSent, 'Testmail gesendet an ich@muster.ch · 10:44') && str_contains($postFailed, 'Nicht gesendet: Postfach &lt;voll&gt;')
     && str_contains($postDisk, 'Testmail an ich@muster.ch nur als Datei abgelegt, nicht verschickt · 10:46')
     && !str_contains($postSent . $postFailed . $postDisk, 'data-nl-test-last'),
@@ -4862,9 +4862,9 @@ $rv = static fn(int $id, string $state): \Z77\Module\Newsletter\Sending\Recipien
     new RecipientView($id, 1, "r{$id}@example.ch", '', '', '', [], null, $state), '', $state === 'sent' ? 'sent' : null, null, null);
 $testSend = \Z77\Module\Newsletter\Ui\SendStatus::of($sNl, [$rv(1, 'sent'), $rv(2, 'sent')], 10, 60, [], [], '', new DateTimeImmutable());
 check('Y29 the status card in words: «Geplant für Do 10.12. 08:00»; overdue with the reason; a test send «Testversand — alle 2 Mails gingen an …»; never «Job», «Queue», «Outbox»',
-    $soon->sentence === 'Geplant für Do 10.12. 08:00' && $late->tone === 'warn' && $late->problems === ['Der automatische Versand läuft nicht.'] && str_contains($late->sentence, 'überfällig')
+    $soon->sentence === 'Geplant für Do 10.12. 08:00' && $late->tone === 'warn' && $late->problems === ['Der automatische Versand läuft nicht.'] && str_contains($late->sentence, 'Überfällig')
     && $soonOne->sentence === 'Geplant für Do 10.12. 08:00, an 1 Empfänger' && $soonOne->total === 1
-    && $testSend->sentence === 'Testversand — alle 2 Mails gingen an test@muster.example' && $testSend->label === 'Testversand'
+    && $testSend->sentence === 'Testversand: alle 2 Mails gingen an test@muster.example' && $testSend->label === 'Testversand'
     && preg_match('/Job|Queue|Outbox/i', $soon->sentence . $late->sentence . $testSend->sentence . implode('', $testSend->lines)) === 0
     && str_contains(implode(' ', $linkStatus->lines) . $linkStatus->sentence, 'Noch nicht gesendet'),
     json_encode([$soon->sentence, $late->sentence, $testSend->sentence], JSON_UNESCAPED_UNICODE));
@@ -5115,7 +5115,7 @@ check('O12b «Gruppe» is drawn as the shared tree picker (2026-12-20): the fiel
     && str_contains($oTree, '<label for="nl-7-p-group">Gruppe</label>') && str_contains($oTree, '<option value="all">Alle</option>')
     && str_contains($oTree, '<option value="' . $oG['schweiz'] . '" selected>Kunden › Schweiz</option>') && substr_count($oTree, '<option ') === 5 && str_contains($oField('all'), '<option value="all" selected>Alle</option>'), $oTree);
 check('O12c … a stored group that was deleted stays chosen as «— nicht mehr vorhanden —» (never silently «Alle»); a locked tab and an installation without a group show the plain select',
-    str_contains($oField('99999'), '<option value="99999" selected>— nicht mehr vorhanden —</option>') && !str_contains($oField('99999'), '<option value="all" selected>')
+    str_contains($oField('99999'), '<option value="99999" selected>(nicht mehr vorhanden)</option>') && !str_contains($oField('99999'), '<option value="all" selected>')
     && !str_contains($oField((string) $oG['kunden'], true), 'data-tree-picker') && str_contains($oField((string) $oG['kunden'], true), ' disabled')
     && !str_contains($oField('all', false, $oParams[1]), 'data-tree-picker') && str_contains($oField('all', false, $oParams[1]), '<option value="all" selected>Alle</option>'));
 [$oKunden, $oKundenQ] = $oList('all', (string) $oG['kunden']);
@@ -5192,7 +5192,7 @@ $oGoneProblems = (new LiveList($oGoneSources))->problems($oGoneNl);
 $oGoneThrow    = caught(fn() => iterator_to_array($oGoneOne->recipients(['role' => 'all', ContactAddresses::GROUP => (string) $oG['deutsch']]), false), \RuntimeException::class);
 $oGoneSave     = LiveList::saveParameters($oGoneNl, $oGoneOne, ['role' => 'all', ContactAddresses::GROUP => (string) $oG['deutsch']], 'max.muster', new DateTimeImmutable());
 check('O19 a chosen group deleted in the meantime: the source\'s own problem (ChecksParameters — blocking in the recipient card, the send dialog, a scheduled send) «Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.»; recipients() throws the same sentence; it is never widened to everybody; a save with it is refused; a value that is no id is refused too',
-    $oBeforeGone === [] && $oGoneProblems === [ContactAddresses::GROUP_GONE] && ContactAddresses::GROUP_GONE === 'Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.'
+    $oBeforeGone === [] && $oGoneProblems === [ContactAddresses::GROUP_GONE] && ContactAddresses::GROUP_GONE === 'Die gewählte Gruppe gibt es nicht mehr. Bitte eine andere wählen.'
     && $oGoneThrow !== null && $oGoneThrow->getMessage() === ContactAddresses::GROUP_GONE && $oGoneSave !== []
     && ($oGoneNl->getSourceParameters()[ContactAddresses::GROUP] ?? null) === (string) $oG['deutsch']
     && $oGoneOne->problems(['role' => 'all', ContactAddresses::GROUP => 'abc'], null) === [ContactAddresses::GROUP_GONE]
@@ -6331,7 +6331,7 @@ $db->executeStatement('RENAME TABLE newsletter_subscriber_weg TO newsletter_subs
 ini_set('error_log', (string) $csLog);
 $csWhy = (string) file_get_contents($base . '/cs.log');
 check('CS8 the contact opens whatever fails: a provider that throws leaves the last state with a sentence (a contact without a record: the sentence alone); the table gone, the section says so and nothing else; the reason is in the error log',
-    $csStale->title === 'nora@cs.example' && $csStale->rows === ['Von Hand abgemeldet · 14.12.2026 21:40', 'Abgleich mit den Kontakten fehlgeschlagen — letzter Stand.']
+    $csStale->title === 'nora@cs.example' && $csStale->rows === ['Von Hand abgemeldet · 14.12.2026 21:40', 'Abgleich mit den Kontakten fehlgeschlagen, letzter Stand.']
     && $csFacts($csUnread) === ['', [], ['Abgleich mit den Kontakten fehlgeschlagen.']] && $csFacts($csGone) === ['', [], [\Z77\Module\Contact\Sections\ContactSections::FAILED]]
     && str_contains($csWhy, 'Adressliste nicht erreichbar') && str_contains($csWhy, 'ContactMarketingSection failed'), json_encode([$csFacts($csStale), $csFacts($csUnread), $csFacts($csGone)], JSON_UNESCAPED_UNICODE));
 

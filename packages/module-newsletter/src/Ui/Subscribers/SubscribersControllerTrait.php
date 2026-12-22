@@ -54,8 +54,8 @@ use Z77\Core\DI,
  */
 trait SubscribersControllerTrait
 {
-    private const SUBSCRIBER_GONE    = 'Diesen Marketing-Datensatz gibt es nicht mehr — die Liste neu laden.';
-    private const SUBSCRIBER_CHANGED = 'Der Marketing-Datensatz wurde inzwischen geändert — bitte neu laden.';
+    private const SUBSCRIBER_GONE    = 'Diesen Marketing-Datensatz gibt es nicht mehr. Die Liste neu laden.';
+    private const SUBSCRIBER_CHANGED = 'Der Marketing-Datensatz wurde inzwischen geändert. Bitte neu laden.';
 
     /** URL root of THIS mount — every link of the fragment is built from it. */
     protected function subscribersBase(): string
@@ -142,7 +142,7 @@ trait SubscribersControllerTrait
         try {
             $records->reconcile();
         } catch (\Throwable $e) {
-            $this->messageService->pushFlash('error', 'Die Datensätze konnten nicht mit den Kontakten abgeglichen werden — die Liste zeigt den letzten Stand: ' . $e->getMessage());
+            $this->messageService->pushFlash('error', 'Die Datensätze konnten nicht mit den Kontakten abgeglichen werden. Die Liste zeigt den letzten Stand: ' . $e->getMessage());
         }
     }
 
@@ -221,7 +221,7 @@ trait SubscribersControllerTrait
         $id  = (int) DI::getRequest()->getGetParameter('id');
         $row = $id > 0 ? $this->suppressionRepository()->find($id) : null;
         if (!$row instanceof NewsletterSuppression) {
-            return $this->fetchError('Diese Adresse steht nicht mehr auf der Sperrliste — die Liste neu laden.');
+            return $this->fetchError('Diese Adresse steht nicht mehr auf der Sperrliste. Die Liste neu laden.');
         }
         $response = $this->html([
             'suppression' => $row,
@@ -430,11 +430,11 @@ trait SubscribersControllerTrait
                         $written = $import->apply($rows, $form['consent_source'], (string) ($post['fingerprint'] ?? ''), $this->subscribersActor(), new \DateTimeImmutable());
 
                         return $this->subscribersDone($written === 0
-                            ? 'Nichts übernommen — alle Adressen haben schon ja gesagt oder sind gesperrt.'
+                            ? 'Nichts übernommen: Alle Adressen haben schon ja gesagt oder sind gesperrt.'
                             : ($written === 1 ? '1 Adresse übernommen.' : ImportPreview::number($written) . ' Adressen übernommen.'));
                     } catch (ImportChanged $e) {
                         $preview = $e->preview;
-                        $notice  = 'Die Adressen haben sich seit der Prüfung geändert — neu geprüft, nichts übernommen.';
+                        $notice  = 'Die Adressen haben sich seit der Prüfung geändert. Neu geprüft, nichts übernommen.';
                     }
                 } else {
                     $preview = $import->check($rows);
@@ -479,7 +479,7 @@ trait SubscribersControllerTrait
     {
         if ($mode === 'paste') {
             if (trim($form['text']) === '') {
-                throw new SubscriberRefused('Bitte die Adressen einfügen — eine pro Zeile.', 'text');
+                throw new SubscriberRefused('Bitte die Adressen einfügen, eine pro Zeile.', 'text');
             }
 
             return SubscriberImport::readPaste($form['text'], $form['language'], $languages);
@@ -514,7 +514,7 @@ trait SubscribersControllerTrait
             onConflict: UploadPolicy::CONFLICT_ERROR,
             shape:      'field',
             label:      'CSV-Datei hierher ziehen oder',
-            hint:       'Spalten E-Mail, Name, Sprache, Briefanrede — erkannt an der Kopfzeile',
+            hint:       'Spalten E-Mail, Name, Sprache, Briefanrede, erkannt an der Kopfzeile',
         );
     }
 
@@ -542,12 +542,12 @@ trait SubscribersControllerTrait
         $id      = (int) $request->getGetParameter('id');
         $row     = $id > 0 ? $this->suppressionRepository()->find($id) : null;
         if (!$row instanceof NewsletterSuppression || $row->getReason() !== NewsletterSuppression::REASON_UNDELIVERABLE) {
-            return $this->subscribersRefuse('Diese Adresse steht nicht (mehr) als unzustellbar auf der Sperrliste — die Liste neu laden.');
+            return $this->subscribersRefuse('Diese Adresse steht nicht (mehr) als unzustellbar auf der Sperrliste. Die Liste neu laden.');
         }
         if ($request->isPost()) {
             $post = $request->getPostParameters();
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'newsletterSuppression', $id)) {
-                return $this->subscribersRefuse('Die Sperrliste wurde inzwischen geändert — bitte neu laden.');
+                return $this->subscribersRefuse('Die Sperrliste wurde inzwischen geändert. Bitte neu laden.');
             }
             try {
                 $released = $this->subscriberList()->release($id);

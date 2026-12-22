@@ -33,7 +33,7 @@ abstract class BuiltinBlock extends AbstractMailBlock
     /** The `link` field: the declared recipient links and the framework's advertising page, '' = none. */
     protected static function linkField(): array
     {
-        $options = ['' => '— kein Empfänger-Link —'];
+        $options = ['' => 'kein Empfänger-Link'];
         $links   = NewsletterLinks::fromModules(DI::getModuleManager());
         foreach ($links->names() as $name) {
             $options[$name] = $links->label($name);
@@ -99,7 +99,7 @@ abstract class BuiltinBlock extends AbstractMailBlock
         $link  = self::str($data, 'link');
         $typed = self::str($data, 'url');
         if ($link !== '' && $typed !== '') {
-            return ['Entweder ein Empfänger-Link oder eine Adresse — nicht beides.'];
+            return ['Entweder ein Empfänger-Link oder eine Adresse, nicht beides.'];
         }
         if ($link === NewsletterLinks::ADVERTISING) {
             // A wrong text of the project would answer every recipient with an error page: say it before the send.

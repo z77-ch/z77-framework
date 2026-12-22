@@ -1545,7 +1545,7 @@ check('K4-13 the group dialog (a MODAL, plan D10): title by the PATH, «Speicher
     && str_contains($k4GEdit, '<h2 class="be-modal__title">Kontaktgruppe «Kunden › Schweiz» bearbeiten</h2>') && str_contains($k4GEdit, 'data-fetch-post="/backend/contact/contact-group/edit?id=3"')
     && str_contains($k4GEdit, 'name="entity_csrf" value="tok"') && str_contains($k4GEdit, 'name="name" value="Schweiz"') && str_contains($k4GEdit, '<option value="1" selected>Kunden</option>')
     && str_contains($k4GEdit, '<label for="contact-group-parent">Übergeordnete Gruppe</label>') && str_contains($k4GEdit, '<select class="be-tree-picker__select" name="parent_id" id="contact-group-parent" aria-label="Übergeordnete Gruppe" data-tree-picker-select>')
-    && str_contains($k4GEdit, '<option value="0">— keine (oberste Ebene)</option>') && str_contains($k4GEdit, '<option value="7">Kunden › Deutschland › Deutsch</option>')
+    && str_contains($k4GEdit, '<option value="0">keine (oberste Ebene)</option>') && str_contains($k4GEdit, '<option value="7">Kunden › Deutschland › Deutsch</option>')
     && !str_contains($k4GEdit, '<option value="5"') && !str_contains($k4GEdit, '<option value="3"') && strpos($k4GEdit, 'class="be-modal__header"') < strpos($k4GEdit, 'class="z77-form-actions"')
     && str_contains($k4GNew, '>Kontaktgruppe anlegen<') && !str_contains($k4GNew, 'entity_csrf') && str_contains($k4GNew, 'data-fetch-post="/backend/contact/contact-group/add"')
     && str_contains($k4GNew, '<option value="6" selected>') && str_contains($k4GNew, 'data-z77-field-error'), $k4GEdit);
@@ -1676,7 +1676,7 @@ check('D3-1 the dialog form opts in: data-dirty="clean" on «edit» AND «add» 
     && !str_contains($d3Edit, 'data-popup-close') && !str_contains($d3Edit, 'data-window-confirm-close'),
     $d3Form($d3Edit));
 check('D3-2 the role link («Debitor bearbeiten …», still data-fetch-get — its answer replaces the dialog) waits while the contact form is dirty: data-dirty-locks="contact-form" with its own sentence; so does «Löschen …» on «edit» (2026-12-09, CD7) — two locks there, none on «add»; the role SWITCH is never locked (Q1)',
-    preg_match('/<button type="button"[^>]*data-fetch-get="\/backend\/finance\/debtor-profile\/edit\?id=7" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern — [^"]+">Debitor bearbeiten …<\/button>/', $d3Edit) === 1
+    preg_match('/<button type="button"[^>]*data-fetch-get="\/backend\/finance\/debtor-profile\/edit\?id=7" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern\. [^"]+">Debitor bearbeiten …<\/button>/', $d3Edit) === 1
     && substr_count($d3Edit, 'data-dirty-locks=') === 2 && !str_contains($d3New, 'data-dirty-locks=')
     && preg_match('/<input type="checkbox" class="be-switch__input" name="roles\[debtor\]" value="1" checked>/', $d3Edit) === 1);
 $d3Src    = $codeOf((string) file_get_contents(__DIR__ . '/../packages/module-contact/src/Ui/ContactControllerTrait.php'));
@@ -1937,9 +1937,9 @@ $cdRefuser->blocked[$cdZId] = ['Hat Rechnungen', 'Hat Aufträge'];
 $cdZBefore = $cdRows($cdZId);
 $cdEmZ     = $wireDi();
 $cdRefused = caught(fn() => (new ContactService($cdEmZ))->delete($cdEmZ->getRepository(Contact::class)->find($cdZId), $cdUsagesOf([$cdRefuser])), \Z77\Module\Contact\Services\ContactInUseException::class);
-check('CD4 a contact a provider names documents for is REFUSED (ContactInUseException with the reasons and the German sentence «… kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. …»); nothing written, release() never asked',
+check('CD4 a contact a provider names documents for is REFUSED (ContactInUseException with the reasons and the German sentence «… kann nicht gelöscht werden: Hat Rechnungen, Hat Aufträge. …»); nothing written, release() never asked',
     $cdRefused !== null && $cdRefused->reasons === ['Hat Rechnungen', 'Hat Aufträge'] && $cdRefused->name === 'CD Beleg'
-    && $cdRefused->sentence() === 'Kontakt «CD Beleg» kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.'
+    && $cdRefused->sentence() === 'Kontakt «CD Beleg» kann nicht gelöscht werden: Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.'
     && $cdRows($cdZId) === $cdZBefore && $cdZBefore === ['contact' => 1, 'links' => 1, 'members' => 1] && $cdRefuser->released === [],
     json_encode([$cdRefused?->reasons, $cdRows($cdZId)]));
 
@@ -1996,13 +1996,13 @@ check('CD7 the question (a modal without a field, ADR-049): the contact by its n
     && str_contains($cdAsk, '<form data-fetch-post="/backend/contact/contact/delete">') && str_contains($cdAsk, 'name="id"          value="' . $cdZId . '"')
     && str_contains($cdAsk, 'name="entity_csrf" value="tok-cd"') && str_contains($cdAsk, 'class="z77-form-actions z77-form-actions--end"')
     && str_contains($cdAsk, '<button type="submit" class="be-btn be-btn--danger">Löschen</button>') && str_contains($cdAsk, 'data-popup-close>Abbrechen</button>')
-    && str_contains($cdNo, '<p>Kontakt «CD Beleg» kann nicht gelöscht werden — Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.</p>')
+    && str_contains($cdNo, '<p>Kontakt «CD Beleg» kann nicht gelöscht werden: Hat Rechnungen, Hat Aufträge. Mit dem Schalter «Aktiv» in der Liste deaktivieren.</p>')
     && !str_contains($cdNo, '<form') && !str_contains($cdNo, 'type="submit"') && !str_contains($cdNo, 'z77-form-actions') && !str_contains($cdNo, 'Schliessen'),
     $cdNo);
 $cdEdit = $k4R->partial('Backend/ContactController/edit', $d3Vars($cdEntry, [], ''));
 $cdNew  = $k4R->partial('Backend/ContactController/edit', $d3Vars(new Contact(['kind' => 'person', 'language' => 'de']), [], ''));
 check('CD8 the dialog: «Löschen …» (danger) in the action row after «Speichern» on «edit» only — data-fetch-get of confirm-delete?id= (the question replaces the dialog), waiting while the form is dirty (data-dirty-locks="contact-form" with its sentence), F1 at the help section «delete»; none on «add»',
-    preg_match('/<button type="button" class="be-btn be-btn--danger" data-fetch-get="\/backend\/contact\/contact\/confirm-delete\?id=' . $cdZId . '" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern oder schliessen — [^"]+" data-help-key="delete">Löschen …<\/button>/', $cdEdit) === 1
+    preg_match('/<button type="button" class="be-btn be-btn--danger" data-fetch-get="\/backend\/contact\/contact\/confirm-delete\?id=' . $cdZId . '" data-dirty-locks="contact-form" data-dirty-locks-title="Erst speichern oder schliessen\. [^"]+" data-help-key="delete">Löschen …<\/button>/', $cdEdit) === 1
     && strpos($cdEdit, '>Speichern</button>') < strpos($cdEdit, '>Löschen …</button>') && strpos($cdEdit, '>Löschen …</button>') < strpos($cdEdit, 'be-modal__body')
     && !str_contains($cdNew, 'Löschen …') && !str_contains($cdNew, 'confirm-delete'),
     $cdEdit);

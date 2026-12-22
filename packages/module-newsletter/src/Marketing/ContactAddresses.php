@@ -55,7 +55,7 @@ final class ContactAddresses implements AddressProvider, OptionalSource
     public const ALL   = 'all';
 
     /** The refusal of a stored group that was deleted (or never was one). */
-    public const GROUP_GONE = 'Die gewählte Gruppe gibt es nicht mehr — bitte eine andere wählen.';
+    public const GROUP_GONE = 'Die gewählte Gruppe gibt es nicht mehr. Bitte eine andere wählen.';
 
     /** @var array<string, ListsContacts&ContactRoleInterface>|null role key => role, built on first use */
     private ?array $roles = null;
@@ -124,7 +124,7 @@ final class ContactAddresses implements AddressProvider, OptionalSource
         $group    = (string) ($parameters[self::GROUP] ?? self::ALL);
         $problems = [];
         if ($role !== self::ALL && !isset($this->roles()[$role])) {
-            $problems[] = "Die Rolle «{$role}» gibt es nicht (mehr) — bitte eine andere wählen.";
+            $problems[] = "Die Rolle «{$role}» gibt es nicht (mehr). Bitte eine andere wählen.";
         }
         if ($group !== self::ALL && $this->groupId($group) === null) {
             $problems[] = self::GROUP_GONE;

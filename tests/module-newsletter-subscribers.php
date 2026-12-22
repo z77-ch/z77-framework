@@ -257,7 +257,7 @@ check('L10 the columns «Periodizität» and «Interessen» exist only where the
     && $ids(SubscriberListing::definition(new MarketingLists(interests: ['a' => 'A']))) === [...$ids($sDef), 'interests']
     && array_filter(['letter', 'periodicity', 'interests'], $fDef->shows(...)) === [] && $fDef->shows('f_origin') && count($fDef->columns()) === 7, json_encode($ids($fDef)));
 check('L11 stored keys in words: the project\'s labels in the order of its list, a key it no longer holds last',
-    SubscriberListing::labels(['old', 'wine', 'cheese'], $pLists->interests()) === 'Käse, Wein, — nicht mehr vorhanden —' && SubscriberListing::labels([], $pLists->interests()) === '');
+    SubscriberListing::labels(['old', 'wine', 'cheese'], $pLists->interests()) === 'Käse, Wein, (nicht mehr vorhanden)' && SubscriberListing::labels([], $pLists->interests()) === '');
 
 // ── I. reading an import ─────────────────────────────────────────────────
 
@@ -343,7 +343,7 @@ check('P5 the fingerprint: same new rows → same; another name / language / add
 
 echo "T. Templates (render, window ids, help sections)\n";
 $policy = new UploadPolicy(endpoint: SubscribersLayout::BASE . '/import?mode=csv', field: 'file', multiple: false, accept: ['.csv', '.txt'],
-    maxBytes: SubscriberImport::MAX_BYTES, onConflict: UploadPolicy::CONFLICT_ERROR, shape: 'field', label: 'CSV-Datei hierher ziehen oder', hint: 'Spalten E-Mail, Name, Sprache, Briefanrede — erkannt an der Kopfzeile');
+    maxBytes: SubscriberImport::MAX_BYTES, onConflict: UploadPolicy::CONFLICT_ERROR, shape: 'field', label: 'CSV-Datei hierher ziehen oder', hint: 'Spalten E-Mail, Name, Sprache, Briefanrede, erkannt an der Kopfzeile');
 $importForm = ['text' => "a@example.ch\nb@example.ch", 'language' => 'de', 'consent_source' => 'Markt 2026', 'csv_rows' => '', 'csv_name' => ''];
 $imp = $page('import', ['mode' => 'paste', 'form' => $importForm, 'preview' => $board, 'notice' => '', 'errors' => [], 'languages' => $languages,
     'uploadPolicy' => $policy, 'window' => true, 'origin' => 'region:x']);
@@ -395,10 +395,10 @@ check('T5b address and answer are facts, not fields: origin and time of the answ
     && preg_match('/Herkunft|Zeitpunkt|Letztes/', $neverWin) === 0 && str_contains($neverWin, '>nie gefragt</span>') && str_contains($yesWin, 'name="entity_csrf" value="tok"'));
 $prefWin = $editPage(['record' => $recordRow('yes'), 'lists' => $pLists, 'fields' => ['periodicity' => 'old', 'dates' => ['birthday' => '1984-05-17', 'gone-day' => '2001-02-03'], 'interests' => ['wine', 'gone']],
     'stored' => ['periodicity' => 'old', 'dates' => ['birthday' => new DateTimeImmutable('1984-05-17'), 'gone-day' => new DateTimeImmutable('2001-02-03')], 'interests' => ['gone', 'wine']], 'errors' => ['date_birthday' => 'Bitte ein Datum']]);
-check('T5c «Vorlieben»: without a list no field and no section; with the lists one select, one date per label, one checkbox per interest; a stored key that left its list stays as «— nicht mehr vorhanden —», a date too; an error at its date',
+check('T5c «Vorlieben»: without a list no field and no section; with the lists one select, one date per label, one checkbox per interest; a stored key that left its list stays as «(nicht mehr vorhanden)», a date too; an error at its date',
     !str_contains($yesWin, 'Vorlieben') && str_contains($prefWin, '>Vorlieben<')
     && array_slice($fieldsOf($prefWin), 4) === ['periodicity', 'dates[birthday]', 'dates[customer-since]', 'dates[gone-day]', 'interests[]', 'interests[]', 'interests[]']
-    && str_contains($prefWin, '<option value="old" selected>— nicht mehr vorhanden —</option>') && substr_count($prefWin, '— nicht mehr vorhanden —') === 3 && str_contains($prefWin, 'name="dates[gone-day]" value="2001-02-03"')
+    && str_contains($prefWin, '<option value="old" selected>(nicht mehr vorhanden)</option>') && substr_count($prefWin, '(nicht mehr vorhanden)') === 3 && str_contains($prefWin, 'name="dates[gone-day]" value="2001-02-03"')
     && str_contains($prefWin, 'value="wine" checked') && str_contains($prefWin, 'value="gone" checked') && !str_contains($prefWin, 'value="cheese" checked') && str_contains($prefWin, 'Bitte ein Datum'), json_encode($fieldsOf($prefWin)));
 check('T5d a list the project does not define shows nothing, also not the value stored before', array_slice($fieldsOf($editPage(['record' => $recordRow('yes'), 'lists' => new MarketingLists(interests: ['wine' => 'Wein']),
     'stored' => ['periodicity' => 'old', 'dates' => ['x' => new DateTimeImmutable('2001-02-03')], 'interests' => []], 'fields' => ['periodicity' => 'old', 'dates' => ['x' => '2001-02-03'], 'interests' => []]])), 4) === ['interests[]']);
@@ -590,7 +590,7 @@ check('S5 add refuses an address that said yes already (any case), with the day'
 $suppress('weg@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1');
 $suppress('kaputt@example.ch', NewsletterSuppression::REASON_UNDELIVERABLE, 'newsletter:1');
 check('S6 add refuses a Sperrliste address: a «no» (also without a record) → its day and who takes it back; undeliverable → says so; nothing written',
-    $refused('weg@example.ch')?->getMessage() === 'Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.'
+    $refused('weg@example.ch')?->getMessage() === 'Hat am 05.12.2026 nein gesagt. Das ändert nur die Person selbst.'
     && $refused('kaputt@example.ch')?->getMessage() === 'Steht als unzustellbar auf der Sperrliste.' && $subscriberRow('weg@example.ch') === null);
 // ADR-064 stage 2: the rule moved into MarketingRecords::operatorRefusal() — the release of a sign-up request uses it too.
 $operatorRefusals = [];
@@ -600,7 +600,7 @@ foreach (['ANNA@example.ch', 'weg@example.ch', 'kaputt@example.ch', 'c@example.c
 check('S6a refusalFor() gives the sentences of MarketingRecords::operatorRefusal(), unchanged: a yes (any case), a «no», undeliverable, and null for an address without an answer',
     $operatorRefusals === [
         'ANNA@example.ch'   => ['Hat am 28.11.2026 schon ja gesagt.', 'Hat am 28.11.2026 schon ja gesagt.'],
-        'weg@example.ch'    => ['Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.', 'Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.'],
+        'weg@example.ch'    => ['Hat am 05.12.2026 nein gesagt. Das ändert nur die Person selbst.', 'Hat am 05.12.2026 nein gesagt. Das ändert nur die Person selbst.'],
         'kaputt@example.ch' => ['Steht als unzustellbar auf der Sperrliste.', 'Steht als unzustellbar auf der Sperrliste.'],
         'c@example.ch'      => [null, null],
     ], json_encode($operatorRefusals, JSON_UNESCAPED_UNICODE));
@@ -735,7 +735,7 @@ $preview = $import->check($rows);
 check('M1 the buckets: 2 neu · 1 schon ja · 3 auf der Sperrliste · 1 ungültig · 1 doppelt; 8 lines read',
     $preview->countLine() === '2 neu · 1 schon ja · 3 auf der Sperrliste (bleiben gesperrt) · 1 ungültig · 1 doppelt' && $preview->read === 8, $preview->countLine());
 check('M2 the notes name each skipped line: the Sperrliste address with its reason «bleibt gesperrt», the invalid one, the duplicate with its first line',
-    in_array('Zeile 4: weg@example.ch steht auf der Sperrliste (abgemeldet) — bleibt gesperrt', $preview->notes, true)
+    in_array('Zeile 4: weg@example.ch steht auf der Sperrliste (abgemeldet), bleibt gesperrt', $preview->notes, true)
     && in_array('Zeile 5: dora@example.ch steht auf der Sperrliste (unzustellbar) — bleibt gesperrt', $preview->notes, true)
     && in_array('Zeile 7: «falsch» ist keine E-Mail-Adresse', $preview->notes, true)
     && in_array('Zeile 8: neu1@example.ch steht schon in Zeile 1', $preview->notes, true), json_encode($preview->notes, JSON_UNESCAPED_UNICODE));
@@ -786,7 +786,7 @@ check('M9c one of the addresses gets its answer in the same moment: NOTHING of t
     is_string($lost5) ? $lost5 : (string) $lost5?->preview->countLine());
 $db->executeStatement("DELETE FROM newsletter_subscriber WHERE email IN ('maya@example.ch', 'neu7@example.ch', 'nils@example.ch')");
 check('M10 a CSV row with an unknown language gets the installation default (empty) and a note',
-    in_array('Zeile 2: Sprache «it» gibt es hier nicht — die Standardsprache gilt',
+    in_array('Zeile 2: Sprache «it» gibt es hier nicht, die Standardsprache gilt',
         $import->check(SubscriberImport::readCsv("E-Mail;Sprache\nneu5@example.ch;it\n", $languages))->notes, true));
 
 // ── Q. the repository searches behind the lists ──────────────────────────
@@ -872,8 +872,8 @@ check('Q8 the list renders: a fetch region, the count, a row per record led by i
     && str_contains($listHtml, '>Anmeldeliste Markt Schwyz 2026</label>') && str_contains($listHtml, '>28.11.2026 09:30</span>') && str_contains($listHtml, 'title="Marketing-Datensätze">5</span>'));
 $interestHtml = $page('listAction', ['rows' => [['periodicity' => 'monthly'] + $all[0], ['periodicity' => 'old'] + $all[1]], 'interests' => [$all[0]['id'] => ['wine', 'gone']], 'lists' => $pLists, 'definition' => $fDef->withHidden([], ['letter', 'periodicity', 'interests']),
     'state' => $state, 'paging' => $state->paging(2)]);
-check('Q8a ticked in «Spalten», the project\'s columns show labels, «— nicht mehr vorhanden —» for a key that left its list; unticked or without a list there is no such cell',
-    str_contains($interestHtml, 'data-field="periodicity">monatlich<') && str_contains($interestHtml, 'data-field="periodicity">— nicht mehr vorhanden —<') && str_contains($interestHtml, 'data-field="interests">Wein, — nicht mehr vorhanden —<')
+check('Q8a ticked in «Spalten», the project\'s columns show labels, «(nicht mehr vorhanden)» for a key that left its list; unticked or without a list there is no such cell',
+    str_contains($interestHtml, 'data-field="periodicity">monatlich<') && str_contains($interestHtml, 'data-field="periodicity">(nicht mehr vorhanden)<') && str_contains($interestHtml, 'data-field="interests">Wein, (nicht mehr vorhanden)<')
     && preg_match_all('/class="be-list__cell[ "]/', $interestHtml) === 2 * 10 && !str_contains($listHtml, 'data-field="interests"') && !str_contains($listHtml, 'data-field="letter"'), (string) preg_match_all('/class="be-list__cell[ "]/', $interestHtml));
 $emptyOf = static fn(array $query): string => $page('listAction', ['rows' => [], 'interests' => [], 'lists' => new MarketingLists(), 'definition' => $sDef, 'state' => $sDef->read($query), 'paging' => $sDef->read($query)->paging(0)]);
 check('Q8b an empty list and a search or filter without a hit say so differently', str_contains($emptyOf([]), 'Noch keine Marketing-Datensätze.') && str_contains($emptyOf(['answer' => 'no']), 'Kein Marketing-Datensatz gefunden.') && str_contains($emptyOf(['f_name' => 'x']), 'Kein Marketing-Datensatz gefunden.'));
@@ -974,7 +974,7 @@ $ruthId = $neverAsked('ruth@example.ch');
 $suppress('ruth@example.ch', NewsletterSuppression::REASON_UNSUBSCRIBED, 'newsletter:1');
 check('R2 «Einwilligung erfassen» is refused for a yes, an undeliverable address, a «no» that stands on the Sperrliste alone, an unknown record; nothing written',
     $why(fn() => $list->consent($noraId, 'x', null, 'm', $now)) === '|Hat am 01.12.2026 schon ja gesagt.' && $why(fn() => $list->consent($otherId, 'x', null, 'm', $now)) === '|Steht als unzustellbar auf der Sperrliste.'
-    && $why(fn() => $list->consent($ruthId, 'x', null, 'm', $now)) === '|Hat am 05.12.2026 nein gesagt — das ändert nur die Person selbst.' && str_contains($why(fn() => $list->consent(999999, 'x', null, 'm', $now)), 'gibt es nicht mehr')
+    && $why(fn() => $list->consent($ruthId, 'x', null, 'm', $now)) === '|Hat am 05.12.2026 nein gesagt. Das ändert nur die Person selbst.' && str_contains($why(fn() => $list->consent(999999, 'x', null, 'm', $now)), 'gibt es nicht mehr')
     && $subscriberRow('otto@example.ch')['state'] === 'never_asked' && $subscriberRow('ruth@example.ch')['state'] === 'never_asked');
 
 $full = [NewsletterSubscriber::fullName('Anna', 'Muster'), NewsletterSubscriber::fullName('', 'Muster'), NewsletterSubscriber::fullName('Anna', ''), NewsletterSubscriber::fullName('Anna', 'Muster Anna'), NewsletterSubscriber::fullName('Anna', 'Annaheim')];

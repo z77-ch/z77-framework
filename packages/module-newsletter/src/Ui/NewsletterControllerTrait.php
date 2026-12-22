@@ -397,10 +397,10 @@ trait NewsletterControllerTrait
         $post = $request->getPostParameters();
         $tab  = in_array((string) ($post['_tab'] ?? ''), ['1', '2', '3'], true) ? (int) $post['_tab'] : 1;
         if ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
-            return $this->newsletterRefuse('Der Newsletter ist nicht mehr im Entwurf — der Inhalt ist eingefroren.');
+            return $this->newsletterRefuse('Der Newsletter ist nicht mehr im Entwurf, der Inhalt ist eingefroren.');
         }
         if ((string) ($post['stamp'] ?? '') !== self::newsletterStamp($newsletter)) {
-            return $this->newsletterRefuse('Der Newsletter wurde inzwischen geändert (anderes Fenster?) — bitte neu öffnen.');
+            return $this->newsletterRefuse('Der Newsletter wurde inzwischen geändert (anderes Fenster?). Bitte neu öffnen.');
         }
         [$form, $blocks] = $this->newsletterPostedForm($post, $newsletter);
         $drafts = $this->newsletterDrafts();
@@ -622,7 +622,7 @@ trait NewsletterControllerTrait
             $key    = $request->getPostParameters()['pv'] ?? null;
             $chosen = is_string($key) ? LiveList::byKey($candidates, $key) : null;
             if ($chosen === null || $chosen->excludedReason !== null) {
-                $message = 'Dieser Empfänger bekommt die Mail nicht mehr — bitte einen anderen wählen.';
+                $message = 'Dieser Empfänger bekommt die Mail nicht mehr. Bitte einen anderen wählen.';
                 if ($fetch) {
                     return $this->fetchError($message);
                 }
@@ -729,7 +729,7 @@ trait NewsletterControllerTrait
             NewsletterRecipient::TEST_SENT   => ' gesendet an ' . $test['to'],
             NewsletterRecipient::TEST_FILE   => ' an ' . $test['to'] . ' nur als Datei abgelegt, nicht verschickt',
             NewsletterRecipient::TEST_FAILED => ' nicht gesendet: ' . $test['reason'],
-            default                          => ' an ' . $test['to'] . ' — ob sie gesendet wurde, ist nicht bekannt',
+            default                          => ' an ' . $test['to'] . '. Ob sie gesendet wurde, ist nicht bekannt',
         };
     }
 
@@ -778,7 +778,7 @@ trait NewsletterControllerTrait
                     $errors[] = 'Datum und Zeit für die Planung fehlen.';
                 } elseif ($time <= $this->newsletterNow()) {
                     $at       = $propose();
-                    $errors[] = 'Die geplante Zeit ist schon vorbei — unten steht ein neuer Vorschlag.';
+                    $errors[] = 'Die geplante Zeit ist schon vorbei. Unten steht ein neuer Vorschlag.';
                 }
             }
             if ($errors === []) {
@@ -789,7 +789,7 @@ trait NewsletterControllerTrait
                     $count  = array_sum($frozen) - ($frozen['excluded'] ?? 0);
                     $flash  = ($time !== null
                         ? 'Newsletter «' . $newsletter->getTitle() . '» geplant für ' . $time->format('d.m.Y H:i')
-                        : 'Newsletter «' . $newsletter->getTitle() . '» wird versendet — ' . $count . ' Empfänger')
+                        : 'Newsletter «' . $newsletter->getTitle() . '» wird versendet, ' . $count . ' Empfänger')
                         . ', zu finden im Reiter «' . NewsletterListing::VIEWS['sending'] . '»';
 
                     return $this->newsletterChildDone($flash, (int) $newsletter->getId());
@@ -841,7 +841,7 @@ trait NewsletterControllerTrait
                     case 'abort':
                         $stopped = $this->newsletterSending()->abort($newsletter, $actor, $now);
 
-                        return $this->newsletterChildDone('Versand abgebrochen — ' . $stopped . ' Empfänger nicht gesendet. «Versand fortsetzen» schickt sie später.', (int) $newsletter->getId());
+                        return $this->newsletterChildDone('Versand abgebrochen: ' . $stopped . ' Empfänger nicht gesendet. «Versand fortsetzen» schickt sie später.', (int) $newsletter->getId());
                     case 'close':
                         $this->newsletterSending()->close((int) $newsletter->getId(), $actor, $now);
 
@@ -932,7 +932,7 @@ trait NewsletterControllerTrait
             if ($until === false) {
                 $error = 'Kein gültiges Datum mit Zeit.';
             } elseif ($until !== null && $until <= $this->newsletterNow()) {
-                $error = 'Die Zeit liegt in der Vergangenheit — «Abschliessen …» beendet die Links sofort.';
+                $error = 'Die Zeit liegt in der Vergangenheit. «Abschliessen …» beendet die Links sofort.';
             } else {
                 try {
                     $this->newsletterSending()->setLinksUntil($newsletter, $until, $this->newsletterActor(), $this->newsletterNow());
@@ -970,7 +970,7 @@ trait NewsletterControllerTrait
             return $this->fetchError(implode(' ', $e->problems));
         }
 
-        return $this->newsletterHere('Planung aufgehoben — der Newsletter ist wieder ein Entwurf');
+        return $this->newsletterHere('Planung aufgehoben, der Newsletter ist wieder ein Entwurf');
     }
 
     /** «Versand fortsetzen»: the recipients «Versand abbrechen» stopped, the same content. */
@@ -987,7 +987,7 @@ trait NewsletterControllerTrait
             return $this->fetchError(implode(' ', $e->problems));
         }
 
-        return $this->newsletterHere($count > 0 ? 'Versand fortgesetzt — ' . $count . ' Empfänger' : 'Nichts fortzusetzen');
+        return $this->newsletterHere($count > 0 ? 'Versand fortgesetzt: ' . $count . ' Empfänger' : 'Nichts fortzusetzen');
     }
 
     /**

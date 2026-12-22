@@ -12,7 +12,7 @@ $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidd
 $id = (int) $newsletter->getId();
 $to = $actionBase . '/resend-to?id=' . $id . '&r=' . $recipient->id;
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — <?= e($recipient->email) ?>">
+<div class="be-menu" role="menu" aria-label="Aktionen: <?= e($recipient->email) ?>">
     <form class="be-menu__form" role="none" data-fetch-post="<?= e($actionBase) ?>/resend">
         <input type="hidden" name="id" value="<?= $id ?>">
         <input type="hidden" name="r" value="<?= (int) $recipient->id ?>">

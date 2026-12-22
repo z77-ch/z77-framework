@@ -92,7 +92,7 @@ $mails    = $n === 1 ? '1 E-Mail' : $n . ' E-Mails';
             <label for="nl-send-<?= $id ?>-at">Senden am</label>
             <input type="datetime-local" id="nl-send-<?= $id ?>-at" name="at" value="<?= e($at) ?>">
         </div>
-        <div style="margin-top:var(--space-4)"><button type="submit" class="be-btn be-btn--ghost" name="when" value="now" title="Ohne die Zeit im Feld — der Versand beginnt gleich">Sofort senden</button></div>
+        <div style="margin-top:var(--space-4)"><button type="submit" class="be-btn be-btn--ghost" name="when" value="now" title="Ohne die Zeit im Feld, der Versand beginnt gleich">Sofort senden</button></div>
         <?php endif; ?>
     </form>
 </div>

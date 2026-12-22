@@ -50,7 +50,7 @@ $devices    = $deviceCount === 1 ? 'Das angemeldete Gerät ist' : ($deviceCount 
         <p class="be-form__hint">Das ist für die Geräte endgültig: wird der App-Benutzer wieder aktiviert, meldet sich jedes Gerät neu per Code an.</p>
         <?php else: ?>
         <h2 class="be-list__section-title"><?= e($personName) ?> als App-Benutzer wieder aktivieren?</h2>
-        <p>Die früheren Geräte bleiben abgemeldet. Auf dem Handy unter /app neu anmelden — der Code geht an <?= e($appUser->getEmail()) ?>.</p>
+        <p>Die früheren Geräte bleiben abgemeldet. Auf dem Handy unter /app neu anmelden. Der Code geht an <?= e($appUser->getEmail()) ?>.</p>
         <?php endif; ?>
         <?= $this->partial('partials/modalActions', [
             'submit'     => $off ? 'Deaktivieren' : 'Aktivieren',

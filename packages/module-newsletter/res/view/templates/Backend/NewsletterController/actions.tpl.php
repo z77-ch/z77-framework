@@ -25,7 +25,7 @@ $delete   = $actionBase . '/confirm?op=delete&id=' . $id;
 $copy     = $actionBase . '/add?from=copy&copy=' . $id;
 $fresh    = $copy . '&fresh=1';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($newsletter->getTitle()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($newsletter->getTitle()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>"><?= raw($ic('icon-eye')) ?> Öffnen</a>
     <?php if ($template): ?>
     <a class="be-menu__item" role="menuitem" href="<?= e($fresh) ?>" data-window-open="<?= e($fresh) ?>"><?= raw($ic('icon-plus')) ?> Neuer Newsletter aus Vorlage</a>

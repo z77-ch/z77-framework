@@ -11,7 +11,7 @@
 $id = (int) $group->getId();
 $ic = static fn(string $name): string => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($group->getName()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($group->getName()) ?>»">
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($actionBase) ?>/edit?id=<?= $id ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</button>
     <button type="button" class="be-menu__item" role="menuitem" data-fetch-get="<?= e($actionBase) ?>/add?parent=<?= $id ?>"><?= raw($ic('icon-folder-plus')) ?> Untergruppe anlegen</button>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="<?= e($actionBase) ?>/confirm-delete?id=<?= $id ?>"><?= raw($ic('icon-trash')) ?> Löschen …</button>

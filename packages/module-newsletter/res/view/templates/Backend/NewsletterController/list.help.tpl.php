@@ -17,10 +17,10 @@
 
 <h4>Reiter</h4>
 <ul>
-    <li><strong>Entwürfe</strong> — noch nicht gesendet; hier wird geschrieben und getestet.</li>
-    <li><strong>Geplant / Versand</strong> — für eine Zeit geplant oder gerade im Versand.</li>
-    <li><strong>Gesendet</strong> — versendet oder abgeschlossen.</li>
-    <li><strong>Vorlagen</strong> — Inhalte zum Wiederverwenden; eine Vorlage wird nie gesendet.</li>
+    <li><strong>Entwürfe</strong>: noch nicht gesendet; hier wird geschrieben und getestet.</li>
+    <li><strong>Geplant / Versand</strong>: für eine Zeit geplant oder gerade im Versand.</li>
+    <li><strong>Gesendet</strong>: versendet oder abgeschlossen.</li>
+    <li><strong>Vorlagen</strong>: Inhalte zum Wiederverwenden; eine Vorlage wird nie gesendet.</li>
 </ul>
 
 <h4>Spalten</h4>
@@ -31,4 +31,4 @@
 <p>Die Spalte <strong>Versand</strong> zeigt bei einem geplanten Newsletter, wann er hinausgeht, danach, wann er versendet wurde. Ist er versendet, steht er unter <strong>Gesendet</strong>.</p>
 
 <h4>Das Menü ⋮ einer Zeile</h4>
-<p><strong>Öffnen</strong>, <strong>Kopieren</strong> (ein neuer Entwurf «… (Kopie)», angelegt erst mit «Speichern»), <strong>Als Vorlage speichern</strong> (der Newsletter bleibt, wie er ist; die Vorlage steht unter «Vorlagen»), <strong>Löschen …</strong> nur bei einem Entwurf oder einer Vorlage. Eine Vorlage bietet <strong>Neuer Newsletter aus Vorlage</strong>. Ein Newsletter im Versand hat kein ⋮ — sein Fenster zeigt den Stand.</p>
+<p><strong>Öffnen</strong>, <strong>Kopieren</strong> (ein neuer Entwurf «… (Kopie)», angelegt erst mit «Speichern»), <strong>Als Vorlage speichern</strong> (der Newsletter bleibt, wie er ist; die Vorlage steht unter «Vorlagen»), <strong>Löschen …</strong> nur bei einem Entwurf oder einer Vorlage. Eine Vorlage bietet <strong>Neuer Newsletter aus Vorlage</strong>. Ein Newsletter im Versand hat kein ⋮. Sein Fenster zeigt den Stand.</p>

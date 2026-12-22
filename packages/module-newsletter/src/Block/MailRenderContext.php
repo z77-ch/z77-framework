@@ -149,7 +149,7 @@ final class MailRenderContext
     {
         $base = $this->environment()->baseUrl;
         if ($base === '') {
-            throw new \RuntimeException('CANONICAL_BASE_URL ist leer — ein Link im Newsletter würde ins Leere zeigen.');
+            throw new \RuntimeException('CANONICAL_BASE_URL ist leer. Ein Link im Newsletter würde ins Leere zeigen.');
         }
 
         return $base;

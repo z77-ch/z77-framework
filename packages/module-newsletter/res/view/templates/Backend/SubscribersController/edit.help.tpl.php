@@ -11,15 +11,15 @@
 
 <h3>Werbung: die Antwort</h3>
 <ul>
-    <li><strong>ja</strong> — die Person will Werbung. <strong>Herkunft</strong> und <strong>Zeitpunkt</strong> sind der Nachweis. «Anmeldung» heisst: auf der Website angemeldet und mit dem Link aus der Mail bestätigt.</li>
-    <li><strong>nein</strong> — die Person will keine Werbung. Herkunft und Zeitpunkt sagen, wie und wann sie es gesagt hat.</li>
-    <li><strong>nie gefragt</strong> — es gibt keine Antwort, zum Beispiel bei einem Kontakt, dessen Adresse hier von selbst steht. Sie bekommt Mitteilungen, aber keine Werbung.</li>
+    <li><strong>ja</strong>: die Person will Werbung. <strong>Herkunft</strong> und <strong>Zeitpunkt</strong> sind der Nachweis. «Anmeldung» heisst: auf der Website angemeldet und mit dem Link aus der Mail bestätigt.</li>
+    <li><strong>nein</strong>: die Person will keine Werbung. Herkunft und Zeitpunkt sagen, wie und wann sie es gesagt hat.</li>
+    <li><strong>nie gefragt</strong>: es gibt keine Antwort, zum Beispiel bei einem Kontakt, dessen Adresse hier von selbst steht. Sie bekommt Mitteilungen, aber keine Werbung.</li>
 </ul>
 <p>Die Antwort lässt sich hier nicht umschreiben. Gespeichert sind das letzte Ja und das letzte Nein; hat es beide gegeben, steht das ältere darunter. Einen weiteren Verlauf gibt es nicht. Steht <strong>unzustellbar</strong> daneben, ist die Adresse für jeden Newsletter gesperrt, bis sie im Reiter «Sperrliste» freigegeben wird.</p>
 <ul>
-    <li><strong>Einwilligung erfassen …</strong> (bei «nie gefragt») — die Person hat am Telefon oder auf Papier zugestimmt: Herkunft und Zeitpunkt eintragen, aus «nie gefragt» wird «ja».</li>
-    <li><strong>Abmelden …</strong> (bei «ja» und «nie gefragt») — die Person will keine Werbung. Aus der Antwort wird «nein», die Adresse kommt auf die Sperrliste. Zurücknehmen kann das nur die Person selbst, über die Seite «Werbung» aus einer Mail oder mit einer neuen Anmeldung auf der Website.</li>
-    <li><strong>Löschen …</strong> (bei «ja» und «nein») — der Datensatz geht mit allem, was in diesem Fenster steht. Ein Nein bleibt auf der Sperrliste. Hat ein Kontakt die Adresse, kommt der Datensatz wieder: als «nein», wenn die Person nein gesagt hat, als «ja», wenn beim Kontakt früher eine Einwilligung stand, sonst als «nie gefragt».</li>
+    <li><strong>Einwilligung erfassen …</strong> (bei «nie gefragt»): die Person hat am Telefon oder auf Papier zugestimmt: Herkunft und Zeitpunkt eintragen, aus «nie gefragt» wird «ja».</li>
+    <li><strong>Abmelden …</strong> (bei «ja» und «nie gefragt»): die Person will keine Werbung. Aus der Antwort wird «nein», die Adresse kommt auf die Sperrliste. Zurücknehmen kann das nur die Person selbst, über die Seite «Werbung» aus einer Mail oder mit einer neuen Anmeldung auf der Website.</li>
+    <li><strong>Löschen …</strong> (bei «ja» und «nein»): der Datensatz geht mit allem, was in diesem Fenster steht. Ein Nein bleibt auf der Sperrliste. Hat ein Kontakt die Adresse, kommt der Datensatz wieder: als «nein», wenn die Person nein gesagt hat, als «ja», wenn beim Kontakt früher eine Einwilligung stand, sonst als «nie gefragt».</li>
 </ul>
 <p>Solange im Fenster etwas nicht gespeichert ist, warten diese drei Knöpfe.</p>
 
@@ -28,7 +28,7 @@
 
 <section data-help-field="consent_source">
 <h3>Herkunft</h3>
-<p>Wo die Person zugestimmt hat — so genau, dass man es später findet, zum Beispiel «Anmeldeliste Markt 2026» oder «E-Mail vom 3.4.2026». Pflicht: ohne Herkunft kein Ja. Danach nicht mehr änderbar.</p>
+<p>Wo die Person zugestimmt hat, so genau, dass man es später findet, zum Beispiel «Anmeldeliste Markt 2026» oder «E-Mail vom 3.4.2026». Pflicht: ohne Herkunft kein Ja. Danach nicht mehr änderbar.</p>
 </section>
 
 <section data-help-field="consent_at">
@@ -65,16 +65,16 @@
 
 <section data-help-field="periodicity">
 <h3>Periodizität</h3>
-<p>Wie oft die Person Post möchte. Die Auswahl bestimmt das Projekt; «—» heisst: nicht festgelegt. Hier wird die Angabe nur gespeichert. Ob ein Versand sie beachtet, bestimmt das Projekt.</p>
-<p>«— nicht mehr vorhanden —» steht für eine Angabe, die das Projekt nicht mehr führt. Sie bleibt gespeichert, bis etwas anderes gewählt wird.</p>
+<p>Wie oft die Person Post möchte. Die Auswahl bestimmt das Projekt; «–» heisst: nicht festgelegt. Hier wird die Angabe nur gespeichert. Ob ein Versand sie beachtet, bestimmt das Projekt.</p>
+<p>«(nicht mehr vorhanden)» steht für eine Angabe, die das Projekt nicht mehr führt. Sie bleibt gespeichert, bis etwas anderes gewählt wird.</p>
 </section>
 
 <section data-help-field="dates">
 <h3>Daten</h3>
-<p>Für jede Art von Datum, die das Projekt führt (zum Beispiel Geburtstag), ein Feld. Leer heisst: nicht bekannt. Ein Datum «— nicht mehr vorhanden —» führt das Projekt nicht mehr: Es lässt sich leeren, aber nicht ändern.</p>
+<p>Für jede Art von Datum, die das Projekt führt (zum Beispiel Geburtstag), ein Feld. Leer heisst: nicht bekannt. Ein Datum «(nicht mehr vorhanden)» führt das Projekt nicht mehr: Es lässt sich leeren, aber nicht ändern.</p>
 </section>
 
 <section data-help-field="interests">
 <h3>Interessen</h3>
-<p>Was die Person interessiert. Die Auswahl bestimmt das Projekt, mehrere sind möglich. «— nicht mehr vorhanden —» steht für ein Interesse, das das Projekt nicht mehr führt; ohne Haken fällt es beim Speichern weg.</p>
+<p>Was die Person interessiert. Die Auswahl bestimmt das Projekt, mehrere sind möglich. «(nicht mehr vorhanden)» steht für ein Interesse, das das Projekt nicht mehr führt; ohne Haken fällt es beim Speichern weg.</p>
 </section>

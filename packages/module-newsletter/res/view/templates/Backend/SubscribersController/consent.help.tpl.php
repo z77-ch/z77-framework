@@ -10,7 +10,7 @@
 
 <section data-help-field="consent_source">
 <h3>Herkunft</h3>
-<p>Wo die Person zugestimmt hat — so genau, dass man es später findet, zum Beispiel «Telefon vom 3.4.2026» oder «Anmeldeliste Markt 2026». Pflicht, und danach nicht mehr änderbar: Das ist der Nachweis.</p>
+<p>Wo die Person zugestimmt hat, so genau, dass man es später findet, zum Beispiel «Telefon vom 3.4.2026» oder «Anmeldeliste Markt 2026». Pflicht, und danach nicht mehr änderbar: Das ist der Nachweis.</p>
 </section>
 
 <section data-help-field="consent_at">

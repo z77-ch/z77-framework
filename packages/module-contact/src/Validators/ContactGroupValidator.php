@@ -73,7 +73,7 @@ class ContactGroupValidator extends EntityValidator
             return;
         }
         if ($this->tree->find($parentId) === null) {
-            $this->addFieldError('parent_id', 'Die übergeordnete Gruppe gibt es nicht mehr — bitte neu wählen.');
+            $this->addFieldError('parent_id', 'Die übergeordnete Gruppe gibt es nicht mehr. Bitte neu wählen.');
             return;
         }
         $own = $this->existing?->getId();

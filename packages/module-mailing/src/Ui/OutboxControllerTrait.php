@@ -209,7 +209,7 @@ trait OutboxControllerTrait
         $queued = $this->outboxService()->ensureJobQueued($this->outboxActor());
 
         return $this->outboxAnswer($queued
-            ? 'Versand eingereiht — er beginnt beim nächsten Cron-Durchlauf'
+            ? 'Versand eingereiht, er beginnt beim nächsten Cron-Durchlauf'
             : 'Der Versand ist bereits eingereiht');
     }
 

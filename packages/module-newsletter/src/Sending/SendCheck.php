@@ -84,9 +84,9 @@ final class SendCheck
         $base     = $this->drafts->check($newsletter);
         $problems = [];
         if ($newsletter->isTemplate()) {
-            $problems[] = 'Eine Vorlage wird nicht gesendet — zuerst «Neu aus Vorlage».';
+            $problems[] = 'Eine Vorlage wird nicht gesendet. Zuerst «Neu aus Vorlage».';
         } elseif ($newsletter->getState() !== NewsletterView::STATE_DRAFT) {
-            $problems[] = 'Der Newsletter ist kein Entwurf mehr — er ist schon geplant oder gesendet.';
+            $problems[] = 'Der Newsletter ist kein Entwurf mehr. Er ist schon geplant oder gesendet.';
         }
         [$redirectTo, $doorProblems] = $this->redirect();
         array_push($problems, ...$base->problems, ...$this->setup->problems(), ...$doorProblems, ...$this->runnerProblems());
@@ -139,7 +139,7 @@ final class SendCheck
         $pass = ($this->lastPass)();
         $at   = $pass === null ? false : strtotime((string) ($pass['at'] ?? ''));
         if ($at === false) {
-            return ['Der automatische Versand läuft nicht — er ist auf dieser Installation noch nie gelaufen. Bitte die Betreuung der Installation benachrichtigen.'];
+            return ['Der automatische Versand läuft nicht. Er ist auf dieser Installation noch nie gelaufen. Bitte die Betreuung der Installation benachrichtigen.'];
         }
         $now = ($this->clock !== null ? ($this->clock)() : new \DateTimeImmutable())->getTimestamp();
         if ($now - $at > self::HEARTBEAT_STALE) {

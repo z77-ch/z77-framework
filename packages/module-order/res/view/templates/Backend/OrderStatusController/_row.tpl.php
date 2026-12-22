@@ -24,13 +24,13 @@ $actionBase = $actionBase ?? \Z77\Module\Order\Ui\OrderStatusLayout::BASE;
 $id         = (int) $row->getId();
 $url        = $actionBase . '/edit?id=' . $id;
 $active     = $row->isActive();
-$state      = $active ? 'Status öffnen — bearbeitbar' : 'Status öffnen — inaktiv, wird nicht mehr vergeben';
+$state      = $active ? 'Status öffnen (bearbeitbar)' : 'Status öffnen (inaktiv, wird nicht mehr vergeben)';
 $region     = $definition->region();
 ?>
                 <div class="be-list__item" data-entity="orderStatus:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <span class="be-list__cell be-list__cell--switch">
-                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv — wird als Status angeboten' : 'Inaktiv — Aufträge darin behalten ihn' ?>">
+                            <label class="be-switch be-switch--sm" title="<?= $active ? 'Aktiv: wird als Status angeboten' : 'Inaktiv: Aufträge darin behalten ihn' ?>">
                                 <input type="checkbox" class="be-switch__input" aria-label="<?= e('Aktiv: ' . $row->getLabel()) ?>"
                                        data-fetch-toggle="<?= e($actionBase) ?>/toggle-active?id=<?= $id ?>"<?= $active ? ' checked' : '' ?>>
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>

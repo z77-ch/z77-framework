@@ -13,7 +13,7 @@ $ic     = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-
 $id     = (string) $mail->getId();
 $detail = $actionBase . '/detail?id=' . $id;
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — E-Mail an «<?= e($mail->getRecipientEmail()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: E-Mail an «<?= e($mail->getRecipientEmail()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>"><?= raw($ic('icon-eye')) ?> Anzeigen</a>
     <?php if ($mail->getState() === \Z77\Module\Mailing\Entities\OutboxMail::STATE_FAILED): ?>
     <form class="be-menu__form" role="none" data-fetch-post="<?= e($actionBase) ?>/retry">

@@ -284,11 +284,11 @@ check('D4 the fixed sorts: person A–Z, e-mail',
     $emails(ApiAppUserListing::apply($all, $definition->read(['view' => 'all', 'sort' => 'person']), $nameOf)) === ['adm@example.ch', 'edi@example.ch', 'sup@example.ch']
     && $emails(ApiAppUserListing::apply($all, $definition->read(['view' => 'all', 'sort' => 'email', 'dir' => 'desc']), $nameOf)) === ['sup@example.ch', 'edi@example.ch', 'adm@example.ch']);
 $noon = mktime(12, 0, 0, 11, 12, 2026);
-check('D5 «zuletzt»: heute HH:MM, gestern HH:MM, else the date; nothing → «—»',
+check('D5 «zuletzt»: heute HH:MM, gestern HH:MM, else the date; nothing → «–»',
     ApiAppUserListing::when(date(DATE_ATOM, $noon - 3600), $noon) === 'heute 11:00'
     && ApiAppUserListing::when(date(DATE_ATOM, $noon - 86400), $noon) === 'gestern 12:00'
     && ApiAppUserListing::when(date(DATE_ATOM, $noon - 3 * 86400), $noon) === '09.11.2026'
-    && ApiAppUserListing::when('') === '—' && ApiAppUserListing::date('') === '—');
+    && ApiAppUserListing::when('') === '–' && ApiAppUserListing::date('') === '–');
 
 // ── E. the app's mails (ADR-058) ─────────────────────────────────────────────
 echo "E. mails — code, new device, e-mail changed\n";
@@ -314,24 +314,24 @@ $byId    = array_column($choices, null, 'id');
 check('F1 the picker: free persons first (by name), each with his role; then the taken ones and those above the actor, disabled with the reason',
     array_column(array_slice($choices, 0, 3), 'id') === [(int) $kim->getId(), (int) $nina->getId(), (int) $plain->getId()]
     && $byId[(int) $nina->getId()] === ['id' => (int) $nina->getId(), 'label' => 'Nina Huber (nhu) · Redaktor', 'disabled' => false]
-    && $byId[(int) $editor->getId()]['disabled'] && str_ends_with($byId[(int) $editor->getId()]['label'], '— hat schon einen App-Benutzer')
+    && $byId[(int) $editor->getId()]['disabled'] && str_ends_with($byId[(int) $editor->getId()]['label'], ' (hat schon einen App-Benutzer)')
     && $byId[(int) $super->getId()]['disabled'] && str_contains($byId[(int) $super->getId()]['label'], 'Super-User')
     && count(array_filter($choices, fn($c) => !$c['disabled'])) === 3
-    && $tool->personChoices([$super], [], $asAdmin)[0] === ['id' => (int) $super->getId(), 'label' => 'Sabine Super (sup) · Super-User — über deiner Rolle', 'disabled' => true]);
+    && $tool->personChoices([$super], [], $asAdmin)[0] === ['id' => (int) $super->getId(), 'label' => 'Sabine Super (sup) · Super-User (über deiner Rolle)', 'disabled' => true]);
 check('F2 choosable: a free person yes; linked, above the actor, unknown no',
     ApiAppUserWindow::choosable($nina, $linked, $asAdmin) && !ApiAppUserWindow::choosable($editor, $linked, $asAdmin)
     && !ApiAppUserWindow::choosable($super, [], $asAdmin) && !ApiAppUserWindow::choosable(null, [], $asAdmin));
 
 $sw    = $tool->functions(['receipt.capture'], 'backend', $editor, 'Eric Editor (edi)', [AuthRole::ADMIN], true);
 $swBy  = array_column($sw, null, 'scope');
-check('F3 switches: every declared scope; one the person\'s role does not reach is DISABLED with «Braucht mindestens Admin — Eric Editor (edi) ist Redaktor.»',
+check('F3 switches: every declared scope; one the person\'s role does not reach is DISABLED with «Braucht mindestens Admin. Eric Editor (edi) ist Redaktor.»',
     array_keys($swBy) === ['receipt.capture', 'order.capture']
     && $swBy['receipt.capture']['enabled'] && $swBy['receipt.capture']['checked'] && $swBy['receipt.capture']['reason'] === '' && $swBy['receipt.capture']['hint'] === 'Foto und Betrag'
     && !$swBy['order.capture']['enabled'] && !$swBy['order.capture']['checked']
-    && $swBy['order.capture']['reason'] === 'Braucht mindestens Admin — Eric Editor (edi) ist Redaktor.');
+    && $swBy['order.capture']['reason'] === 'Braucht mindestens Admin. Eric Editor (edi) ist Redaktor.');
 $swActor = array_column($tool->functions([], 'backend', $super, 'Sabine Super (sup)', [AuthRole::EDITOR], true), null, 'scope');
-check('F4 … and one the ACTOR could not hold himself: «Braucht mindestens Admin — du bist Redaktor.»',
-    !$swActor['order.capture']['enabled'] && $swActor['order.capture']['reason'] === 'Braucht mindestens Admin — du bist Redaktor.' && $swActor['receipt.capture']['enabled']);
+check('F4 … and one the ACTOR could not hold himself: «Braucht mindestens Admin. Du bist Redaktor.»',
+    !$swActor['order.capture']['enabled'] && $swActor['order.capture']['reason'] === 'Braucht mindestens Admin. Du bist Redaktor.' && $swActor['receipt.capture']['enabled']);
 $swRo   = $tool->functions(['receipt.capture'], 'backend', $super, 'Sabine Super (sup)', [AuthRole::ADMIN], false);
 $swGone = array_column($tool->functions(['receipt.capture', 'mail.send'], 'member', null, 'Mitglied 4', [AuthRole::ADMIN], true), null, 'scope');
 check('F5 a read-only window: every switch disabled; a member link: «Für Mitglieder nicht angeboten.»; a held scope nobody declares: «Von keinem Modul mehr angeboten.»',
@@ -351,10 +351,10 @@ $cases = [
     'address taken'   => [fn() => $appUsers->create($adminId, 'ADM@example.ch', 'backend', (string) $nina->getId(), []), 'email', 'Diese E-Mail hat schon ein anderer App-Benutzer.'],
     'already linked'  => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'backend', (string) $editor->getId(), []), 'linked_id', 'Diese Person hat schon einen App-Benutzer.'],
     'unknown person'  => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'backend', '9999', []), 'linked_id', 'Diese Person gibt es nicht (mehr).'],
-    'a member'        => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'member', '4', []), 'linked_id', 'Nur Backend-Benutzer lassen sich verknüpfen — Mitglieder folgen später.'],
+    'a member'        => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'member', '4', []), 'linked_id', 'Nur Backend-Benutzer lassen sich verknüpfen, Mitglieder folgen später.'],
     'role too low'    => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'backend', (string) $nina->getId(), ['order.capture']), 'scopes', 'Die Rolle der Person reicht für eine gewählte Funktion nicht.'],
     'undeclared'      => [fn() => $appUsers->create($adminId, 'neu@example.ch', 'backend', (string) $nina->getId(), ['mail.send']), 'scopes', 'Eine gewählte Funktion bietet kein Modul an.'],
-    'above the actor' => [fn() => $appUsers->update($adminId, (int) $superApp->getId(), 'sup@example.ch', []), '', 'Diesen App-Benutzer darfst du nicht ändern — die verknüpfte Person hat eine höhere Rolle als du.'],
+    'above the actor' => [fn() => $appUsers->update($adminId, (int) $superApp->getId(), 'sup@example.ch', []), '', 'Diesen App-Benutzer darfst du nicht ändern, die verknüpfte Person hat eine höhere Rolle als du.'],
     'not an admin'    => [fn() => $appUsers->update((int) $editor->getId(), (int) $editorApp->getId(), 'edi@example.ch', []), '', 'Nur ein Admin verwaltet App-Benutzer.'],
 ];
 $wrong = [];
@@ -366,10 +366,10 @@ foreach ($cases as $name => [$call, $field, $message]) {
 }
 check('F7 every refusal of ApiAppUsers lands on its field in German (e-mail ×2, person ×3, functions ×2, the window ×2)', $wrong === [], implode(' | ', $wrong));
 check('F8 the store\'s busy lock worded; an unknown text: a general sentence, flagged unknown (the trait logs it)',
-    ApiAppUserWindow::explain(new \RuntimeException('boom')) === ['field' => '', 'message' => 'Speichern war nicht möglich — Details im Log.', 'known' => false]
+    ApiAppUserWindow::explain(new \RuntimeException('boom')) === ['field' => '', 'message' => 'Speichern war nicht möglich. Details im Log.', 'known' => false]
     && ApiAppUserWindow::explain(new ApiAppUserDenied("The actor could not hold scope 'x.y' himself."))['field'] === 'scopes'
     && ApiAppUserWindow::explain(new \RuntimeException('The app users are being changed by someone else — please try again.'))
-        === ['field' => '', 'message' => 'Gerade ändert jemand anders die App-Benutzer — bitte nochmals versuchen.', 'known' => true]);
+        === ['field' => '', 'message' => 'Gerade ändert jemand anders die App-Benutzer. Bitte nochmals versuchen.', 'known' => true]);
 
 $expired = new ApiDevice(['label' => 'Chrome · Android', 'agent' => 'Chrome · Android', 'last_used_at' => date(DATE_ATOM, $now - ApiDevices::IDLE_SECONDS - 60)]);
 $bare    = new ApiDevice(['label' => 'Device', 'agent' => 'Device', 'last_used_at' => date(DATE_ATOM, $now)]);
@@ -377,7 +377,7 @@ check('F9 device state: live, expired (idle past 180 days), revoked; words: «Sa
     ApiAppUserWindow::deviceState($adminDev, $now) === 'live' && ApiAppUserWindow::deviceState($expired, $now) === 'expired'
     && ApiAppUserWindow::deviceState($devices->find((int) $dev->getId()), $now) === 'revoked'
     && ApiAppUserWindow::deviceWords($dev) === ['device' => 'iPhone', 'browser' => 'Safari']
-    && ApiAppUserWindow::deviceWords($bare) === ['device' => 'Device', 'browser' => '—']);
+    && ApiAppUserWindow::deviceWords($bare) === ['device' => 'Device', 'browser' => '–']);
 check('F10 roles: the highest by the hierarchy, labelled by the backend\'s one source',
     ApiAppUserWindow::highestRole([AuthRole::EDITOR, AuthRole::ADMIN]) === AuthRole::ADMIN && ApiAppUserWindow::highestRole([]) === ''
     && $tool->roleLabel(AuthRole::EDITOR) === 'Redaktor' && $tool->roleLabel('') === 'ohne Rolle');
@@ -469,7 +469,7 @@ $newWin = $renderer->partial($tpl . 'edit', $winBase + ['isNew' => true, 'appUse
 check('G7 new window, no person yet: the mask without entity, the person picker as a GET form that re-renders the window (`data-window-form="change"`), disabled options, no note under it (D7: «Mitglieder folgen später» stands in the help); no save, no switches, no e-mail',
     str_contains($newWin, 'data-window="api-app-user"') && !str_contains($newWin, 'data-window-entity') && str_contains($newWin, 'data-window-title="Neuer App-Benutzer"')
     && preg_match('/<form method="get" action="[^"]*\/add" class="be-list__section" data-window-form="change">/', $newWin) === 1
-    && str_contains($newWin, 'name="linked_id"') && str_contains($newWin, '>— Person wählen —<') && preg_match('/value="' . $super->getId() . '" disabled>/', $newWin) === 1
+    && str_contains($newWin, 'name="linked_id"') && str_contains($newWin, '>– Person wählen –<') && preg_match('/value="' . $super->getId() . '" disabled>/', $newWin) === 1
     && !str_contains($newWin, 'Mitglieder folgen später') && !str_contains($newWin, '>Speichern<') && !str_contains($newWin, 'name="scopes[]"') && !str_contains($newWin, 'name="email"')
     && !str_contains($newWin, '>Wählen<') && $clean($newWin));
 $newPage = $renderer->partial($tpl . 'edit', ['window' => false] + $winBase + ['isNew' => true, 'appUser' => $holder, 'person' => null, 'personName' => '', 'switches' => [], 'personChoices' => $choices, 'canEdit' => true]);
@@ -484,7 +484,7 @@ check('G9 new window, person chosen: the person selected, her backend e-mail pro
     preg_match('/value="' . $nina->getId() . '" selected>/', $newWin) === 1 && str_contains($newWin, 'name="linked_id" value="' . $nina->getId() . '"')
     && preg_match('/name="email" form="api-app-user-form" value="Nina\.Huber@Example\.ch"[^>]* required/', $newWin) === 1
     && str_contains($newWin, '>Speichern<') && preg_match('/name="scopes\[\]" form="api-app-user-form" value="receipt\.capture" data-help-key="scopes">/', $newWin) === 1
-    && preg_match('/value="order\.capture" disabled data-help-key="scopes">/', $newWin) === 1 && str_contains($newWin, 'Braucht mindestens Admin — Nina Huber (nhu) ist Redaktor.')
+    && preg_match('/value="order\.capture" disabled data-help-key="scopes">/', $newWin) === 1 && str_contains($newWin, 'Braucht mindestens Admin. Nina Huber (nhu) ist Redaktor.')
     && str_contains($newWin, 'id="api-app-user-form"') && strpos($newWin, 'z77-form-actions') < strpos($newWin, 'data-window-form') && $clean($newWin));
 
 $errWin = $renderer->partial($tpl . 'edit', ['errors' => ['email' => 'Diese E-Mail hat schon ein anderer App-Benutzer.', '' => 'Allgemein <b>']] + $winBase
@@ -516,7 +516,7 @@ check('G12 … the devices: Gerät / Browser split, «Sperren …» per live dev
     && !str_contains($exWin, 'confirm-revoke?id=' . $dev->getId()) && str_contains($exWin, '>gesperrt<') && str_contains($exWin, 'angelegt 12.11.2026 09:00 von adm'));
 
 $roWin = $renderer->partial($tpl . 'edit', ['canEdit' => false, 'canDeactivate' => false, 'entityCsrf' => '',
-    'readOnly' => 'Sabine Super (sup) hat eine höhere Rolle als du — du kannst diesen App-Benutzer ansehen, nicht ändern.',
+    'readOnly' => 'Sabine Super (sup) hat eine höhere Rolle als du. Du kannst diesen App-Benutzer ansehen, nicht ändern.',
     'switches' => $tool->functions(['receipt.capture'], 'backend', $super, 'Sabine Super (sup)', [AuthRole::ADMIN], false),
     'devices' => [['device' => $superDev, 'words' => ApiAppUserWindow::deviceWords($superDev), 'state' => 'live', 'canRevoke' => false]]] + $exCtx);
 check('G13 read-only for a person above the actor: the reason on top, no save, no «Deaktivieren …», no «Sperren …», the e-mail read-only, every switch disabled, no entity token',
@@ -692,7 +692,7 @@ check('I1 the list as a page (an admin): the region, Sabine\'s row read-only (ey
 [$s, $win] = $go('/backend/system/api-app-user/add', null, $fetchHead());
 check('I2 «+ App-Benutzer» opens the new window: the person picker, Eric free, Sabine disabled (she has one), no save yet',
     $s === 200 && str_contains($win, 'data-window="api-app-user"') && preg_match('/value="3">Eric Editor \(eric\) · Redaktor</', $win) === 1
-    && preg_match('/value="2" disabled>Sabine Super \(sabine\) · Super-User — hat schon einen App-Benutzer</', $win) === 1 && !str_contains($win, '>Speichern<'), "status {$s}");
+    && preg_match('/value="2" disabled>Sabine Super \(sabine\) · Super-User \(hat schon einen App-Benutzer\)</', $win) === 1 && !str_contains($win, '>Speichern<'), "status {$s}");
 [$s, $win] = $go('/backend/system/api-app-user/add?linked_id=3', null, $fetchHead());
 check('I3 choosing Eric re-renders it: his backend e-mail proposed, «Belege erfassen» switchable (receipt\'s minimum role EDITOR), «Speichern»',
     $s === 200 && preg_match('/name="email" form="api-app-user-form" value="Eric@Firma\.ch"/', $win) === 1

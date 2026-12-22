@@ -647,20 +647,20 @@ check('F16 the status field of an existing order (owner 2026-10-20): editable �
     && str_contains($orderTrait, '$service->update((int) $order->getId(), $version, $draft, $confirmation, $moveTo);'));
 check('F17 a 0 total on the screens (owner 2026-10-20): the confirmation names it and leaves it out («Total 0 — keine Rechnung, ausgelassen …»), the window shows a hint UNDER the action row instead of «Buchungsdruck …» (owner 2026-10-21); an invoiced order\'s status is shown only',
     str_contains($orderTrait, "if (\$order->getTotalGross()?->isZero() ?? false) {") && str_contains($orderTrait, "'zero'   => \$zero,")
-    && str_contains((string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/confirmBook.tpl.php'), 'Total 0 — keine Rechnung, ausgelassen:')
+    && str_contains((string) file_get_contents($root . '/packages/module-order/res/view/templates/Backend/OrderController/confirmBook.tpl.php'), 'Total 0, darum keine Rechnung. Ausgelassen:')
     && str_contains($orderTpl, 'if ($canBook && empty($zeroTotal)) {') && str_contains($orderTpl, '<?php if ($canBook && !empty($zeroTotal)): ?>') && str_contains($orderTpl, '} elseif ($invoice !== null) {')
-    && str_contains($orderTpl, 'title="Rechnung fakturiert — der Status bleibt"'));
+    && str_contains($orderTpl, 'title="Rechnung fakturiert, der Status bleibt"'));
 // ORDER-DIRTY-ACTIONS-001 (owner 2026-12-11): «Fakturieren …» left the window with the typed changes unsaved —
 // lost, and the invoice drawn from the stored order. Every action on the SAVED order waits while the form is dirty.
 $f17cShell = (string) file_get_contents($root . '/packages/module-backend/res/scss/components/_shell.scss');
 check('F17c the window\'s actions on the SAVED order wait while the order form holds unsaved changes (ORDER-DIRTY-ACTIONS-001, backend-screen.md §4 — core.js `data-dirty-locks` on the form `order-form-<key>`, each with its «Erst speichern …» title): «Fakturieren …», «Neu fakturieren …», «Löschen …», «Drucken ▾» (summary + every item) and «Senden ▾» (summary + every item); core.js swallows the click in the capture phase; a waiting menu item is dimmed',
     str_contains($orderTpl, "\$formId = 'order-form-' . \$key;") && str_contains($orderTpl, 'id="order-form-<?= e($key) ?>"')
     && str_contains($orderTpl, "\$waits  = static fn(string \$why): string => ' data-dirty-locks=\"' . e(\$formId) . '\" data-dirty-locks-title=\"' . e(\$why) . '\"';")
-    && str_contains($orderTpl, ". \$waits('Erst speichern — fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
-    && str_contains($orderTpl, ". \$waits('Erst speichern — neu fakturiert wird der gespeicherte Stand') . '>Neu fakturieren …</a>'")
-    && str_contains($orderTpl, ". \$waits('Erst speichern oder schliessen — die Frage ersetzt das Fenster, die Änderungen gingen verloren') . '>Löschen …</a>'")
-    && str_contains($orderTpl, "\$printWaits = \$waits('Erst speichern — gedruckt wird der gespeicherte Stand');")
-    && str_contains($orderTpl, "\$sendWaits  = \$waits('Erst speichern — gesendet wird der gespeicherte Stand');")
+    && str_contains($orderTpl, ". \$waits('Erst speichern. Fakturiert wird der gespeicherte Stand') . '>Fakturieren …</a>'")
+    && str_contains($orderTpl, ". \$waits('Erst speichern. Neu fakturiert wird der gespeicherte Stand') . '>Neu fakturieren …</a>'")
+    && str_contains($orderTpl, ". \$waits('Erst speichern oder schliessen. Die Frage ersetzt das Fenster, die Änderungen gingen verloren') . '>Löschen …</a>'")
+    && str_contains($orderTpl, "\$printWaits = \$waits('Erst speichern. Gedruckt wird der gespeicherte Stand');")
+    && str_contains($orderTpl, "\$sendWaits  = \$waits('Erst speichern. Gesendet wird der gespeicherte Stand');")
     && substr_count($orderTpl, "' . \$printWaits . '>") === 5 && substr_count($orderTpl, "' . \$sendWaits . '>") === 2
     && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$printWaits . '>Drucken ▾</summary>")
     && str_contains($orderTpl, "<summary class=\"be-btn be-btn--ghost\"' . \$sendWaits . '>Senden ▾</summary>")
@@ -846,7 +846,7 @@ check('C4 debtor\'s LockConflict: deadlock (1213), lock wait timeout (1205, also
     $lcIs($lcError(1213)) && $lcIs($lcError(1205)) && $lcIs($lcError(3572)) && $lcIs(new \RuntimeException('SAVEPOINT DOCTRINE_2 does not exist', 0, $lcError(3572)))
     && !$lcIs($lcError(1062)) && !$lcIs(new \RuntimeException('x', 3572)));
 check('C5 … so the go-live step names an order somebody else is saving on MySQL 8 too, instead of «unerwarteter Fehler»',
-    (new \ReflectionMethod(\Z77\Module\Order\Services\OrderService::class, 'resyncFailure'))->invoke(null, $lcError(3572), 7) === 'wird gerade von jemand anderem bearbeitet — nochmals versuchen.');
+    (new \ReflectionMethod(\Z77\Module\Order\Services\OrderService::class, 'resyncFailure'))->invoke(null, $lcError(3572), 7) === 'wird gerade von jemand anderem bearbeitet; nochmals versuchen.');
 
 // ── H. the list's help (offline) ─────────────────────────────────────────
 
@@ -1598,7 +1598,7 @@ $mlComposed = $mlMails->compose($mlQuote, 'quote', $mlSender);
 $mlNr       = $mlQuote->documentNumber();
 check('M41 the quote\'s mail from `EmailService::documentMail()` (the E-Mail-Standard, owner 2026-11-13): to the BILLING e-mail of the order (rechnung@muster.ch), kind `quote`, subject «Offerte <nr> — <mandator>», the fact line «Offerte <nr> · CHF …», the text opens with {briefanrede} — the billing address names no person: «Guten Tag» — and carries no signature, language de',
     $mlComposed['to'] === 'rechnung@muster.ch' && $mlComposed['kind'] === 'quote' && $mlComposed['language'] === 'de'
-    && $mlComposed['subject'] === 'Offerte ' . $mlNr . ' — ' . $mlCompany
+    && $mlComposed['subject'] === 'Offerte ' . $mlNr . ' · ' . $mlCompany
     && preg_match('/^Offerte ' . preg_quote($mlNr, '/') . ' · CHF \S+$/u', $mlComposed['facts']) === 1
     && $mlComposed['body'] === "Guten Tag\n\nDie Offerte " . $mlNr . ' liegt als PDF bei.',
     json_encode($mlComposed, JSON_UNESCAPED_UNICODE));
@@ -1624,7 +1624,7 @@ $mlQuoteVersion = (int) $db->fetchOne('SELECT version FROM sales_order WHERE id 
 check('M42 queued: ONE outbox row in its own batch — source quote:<id>, the attachment ONLY as the reference order-pdf:<id>@quote~v<version> (no bytes, no path; the version since ORDER-MAIL-002), the identity as sender (user 42), the body `emails/documentMail` with the text; the job is queued',
     count($mlRows) === 1 && $mlRows[0]['batch_id'] === $mlBatch && strlen($mlBatch) === 32
     && json_decode($mlRows[0]['attachments'], true) === ['order-pdf:' . $mlQuote->getId() . '@quote~v' . $mlQuoteVersion] && $mlRows[0]['recipient_email'] === 'rechnung@muster.ch'
-    && $mlRows[0]['subject'] === 'Offerte ' . $mlNr . ' — ' . $mlCompany && $mlRows[0]['template'] === 'Z77\\Shared:emails/documentMail'
+    && $mlRows[0]['subject'] === 'Offerte ' . $mlNr . ' · ' . $mlCompany && $mlRows[0]['template'] === 'Z77\\Shared:emails/documentMail'
     && $mlRows[0]['sender_name'] === 'Sabine Sachbearbeiter' && (int) $mlRows[0]['sender_user_id'] === 42 && $mlRows[0]['state'] === 'queued'
     && str_contains($mlRows[0]['html_body'], 'Die Offerte ' . $mlNr . ' liegt als PDF bei.') && !str_contains($mlRows[0]['attachments'], '.pdf')
     && str_contains($mlRows[0]['html_body'], 'font-weight:bold;">Offerte ' . $mlNr . ' · CHF ')
@@ -1755,7 +1755,7 @@ $mlConfirm = $mlRender($host);
 check('M45 «Senden ▾» → «Auftragsbestätigung …» opens debtor\'s shared confirmation IN the order window (mask order-mail, record sales-order:<id>): the billing e-mail, the subject «Auftragsbestätigung <nr> — …», «Senden als» with both identities (the first preselected), the button «E-Mail senden», the form posting `doc` to /mail?id=',
     $host->layoutManager->sections['main'] === [['Backend/DocumentMail/confirm', 'Z77\\Module\\Debtor']]
     && str_contains($mlConfirm, 'data-window="order-mail" data-window-entity="sales-order:' . $mlId . '"') && str_contains($mlConfirm, 'action="/backend/order/order/mail?id=' . $mlId . '"')
-    && str_contains($mlConfirm, 'name="doc" value="order-confirmation"') && str_contains($mlConfirm, 'rechnung@muster.ch') && str_contains($mlConfirm, '«Auftragsbestätigung ' . $mlNr . ' — ' . e($mlCompany) . '»')
+    && str_contains($mlConfirm, 'name="doc" value="order-confirmation"') && str_contains($mlConfirm, 'rechnung@muster.ch') && str_contains($mlConfirm, '«Auftragsbestätigung ' . $mlNr . ' · ' . e($mlCompany) . '»')
     && str_contains($mlConfirm, '<select id="sender-identity" name="sender">') && str_contains($mlConfirm, 'E-Mail senden') && !str_contains($mlConfirm, 'Erneut senden'),
     strip_tags($mlConfirm));
 
@@ -1814,7 +1814,7 @@ check('M48 refused, nothing queued: the delivery note of a confirmed order («�
     (int) $db->fetchOne('SELECT COUNT(*) FROM mail_outbox') === $mlBefore
     && str_contains((string) $mlNotOffered, 'Lieferschein ' . $mlNr . ' gibt es so nicht per E-Mail')
     && str_contains($mlNoMailPage, 'keine E-Mail-Adresse — keine E-Mail möglich') && !str_contains($mlNoMailPage, 'type="submit"') && !str_contains($mlNoMailPage, 'name="sender"')
-    && str_contains((string) $mlNoMailPost, 'keine E-Mail-Adresse — keine E-Mail eingereiht')
+    && str_contains((string) $mlNoMailPost, 'keine E-Mail-Adresse. Keine E-Mail eingereiht')
     && str_contains((string) $mlForeign, 'gehört nicht zu deinem User') && str_contains((string) $mlNone, 'Erfasse zuerst eine E-Mail an deinem User.'),
     json_encode([$mlNotOffered, $mlNoMailPost, $mlForeign, $mlNone], JSON_UNESCAPED_UNICODE));
 
@@ -2453,7 +2453,7 @@ $gBack = $gLive->run('lagerchef')['order'] ?? null;
 $gBo   = $em->getRepository(SalesOrder::class)->withLines($gBId);
 $real->update($gBId, $sVersion($gBId), new $D($contactId, '2026-12-19', 'Altbestand Geliefert', lines: [$L::article($variantId, '3', id: (int) $gBo->getLines()[0]->getId())]), new StockConfirmation('Nie ausgeliefert'));
 check('M79 an order whose consumed goods would come back is NOT booked by the run (a reason is the user\'s): named with what to do; opened and saved with the reason it is in step, and nothing is pending',
-    $gBack !== null && $gBack->taken === 0 && $gBack->failures === [['ref' => (string) $gBId, 'message' => 'bereits abgebuchte Ware käme ins Lager zurück — den Auftrag öffnen, speichern und den Grund angeben.']]
+    $gBack !== null && $gBack->taken === 0 && $gBack->failures === [['ref' => (string) $gBId, 'message' => 'bereits abgebuchte Ware käme ins Lager zurück; den Auftrag öffnen, speichern und den Grund angeben.']]
     && $sHeld($gBId) === [[(int) $gBo->getLines()[0]->getId(), $variantId, '3.000', '0.000']] && $gLive->pending() === [],
     json_encode([$gBack, $sHeld($gBId)], JSON_UNESCAPED_UNICODE));
 check('M80 not inside another unit of work — each order is its own (\LogicException)',

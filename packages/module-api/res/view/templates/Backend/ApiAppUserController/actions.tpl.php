@@ -18,7 +18,7 @@ $open = $actionBase . '/edit?id=' . $id;
 $off  = $actionBase . '/confirm-deactivate?id=' . $id;
 $on   = $actionBase . '/confirm-activate?id=' . $id;
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — <?= e($personName) ?>">
+<div class="be-menu" role="menu" aria-label="Aktionen: <?= e($personName) ?>">
     <a class="be-menu__item" role="menuitem" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" data-origin="region:<?= e($region) ?>"><?= raw($ic('icon-eye')) ?> Öffnen</a>
     <?php if ($canDeactivate): ?>
     <a class="be-menu__item be-menu__item--danger" role="menuitem" href="<?= e($off) ?>" data-window-open="<?= e($off) ?>" data-origin="region:<?= e($region) ?>"><?= raw($ic('icon-lock')) ?> Deaktivieren …</a>

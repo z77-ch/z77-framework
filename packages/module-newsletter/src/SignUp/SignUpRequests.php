@@ -396,7 +396,7 @@ final class SignUpRequests
             return self::unregisteredSentence($row);
         }
 
-        return $handOver->allowsRelease() ? null : 'Eine Anmeldung für «' . $handOver->title() . '» lässt sich hier nicht freigeben — nur die Person selbst kann sie bestätigen.';
+        return $handOver->allowsRelease() ? null : 'Eine Anmeldung für «' . $handOver->title() . '» lässt sich hier nicht freigeben. Nur die Person selbst kann sie bestätigen.';
     }
 
     /**
@@ -455,8 +455,8 @@ final class SignUpRequests
     {
         return match (true) {
             $current === null                                        => self::GONE,
-            $current->getState() !== SignUpRequestRow::STATE_PENDING => 'Diese Anmeldung ist schon bestätigt — eine Bestätigungsmail braucht es nicht mehr.',
-            default                                                  => 'Der Link dieser Anmeldung ist abgelaufen — eine neue Mail würde denselben, abgelaufenen Link enthalten.',
+            $current->getState() !== SignUpRequestRow::STATE_PENDING => 'Diese Anmeldung ist schon bestätigt. Eine Bestätigungsmail braucht es nicht mehr.',
+            default                                                  => 'Der Link dieser Anmeldung ist abgelaufen. Eine neue Mail würde denselben, abgelaufenen Link enthalten.',
         };
     }
 
@@ -469,7 +469,7 @@ final class SignUpRequests
             null                                => self::GONE,
             SignUpRequestRow::STATE_HANDED_OVER => 'Diese Anmeldung ist schon erledigt.',
             SignUpRequestRow::STATE_PENDING     => 'Diese Anmeldung ist noch nicht bestätigt.',
-            default                             => 'Diese Anmeldung wird gerade angelegt — bitte in ein paar Minuten nochmals nachsehen.',
+            default                             => 'Diese Anmeldung wird gerade angelegt. Bitte in ein paar Minuten nochmals nachsehen.',
         };
     }
 

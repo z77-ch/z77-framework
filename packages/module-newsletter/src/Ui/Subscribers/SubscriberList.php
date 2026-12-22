@@ -48,7 +48,7 @@ final class SubscriberList
     /** The origin of what the operator does here (the entity's vocabulary: `backend`). */
     public const ORIGIN = 'backend';
 
-    private const GONE = 'Diesen Marketing-Datensatz gibt es nicht mehr — die Liste neu laden.';
+    private const GONE = 'Diesen Marketing-Datensatz gibt es nicht mehr. Die Liste neu laden.';
 
     /** A record without the project's fields, as {@see MarketingRecords::fields()} gives it. */
     private const NO_FIELDS = ['periodicity' => '', 'dates' => [], 'interests' => []];
@@ -221,7 +221,7 @@ final class SubscriberList
             $subscriber = $this->subscriber($id);
             $email      = $subscriber->getEmail();
             if ($this->records->answer($email) === MarketingRecords::NEVER_ASKED) {
-                throw new SubscriberRefused('«' . $email . '» wurde nie gefragt — der Datensatz besteht, solange ein Kontakt die Adresse hat.');
+                throw new SubscriberRefused('«' . $email . '» wurde nie gefragt. Der Datensatz besteht, solange ein Kontakt die Adresse hat.');
             }
             $this->em->remove($subscriber);
             $this->em->flush();
@@ -260,7 +260,7 @@ final class SubscriberList
     {
         $row = $this->suppressions()->find($suppressionId);
         if (!$row instanceof NewsletterSuppression) {
-            throw new SubscriberRefused('Diese Adresse steht nicht mehr auf der Sperrliste — die Liste neu laden.');
+            throw new SubscriberRefused('Diese Adresse steht nicht mehr auf der Sperrliste. Die Liste neu laden.');
         }
         if ($row->getReason() !== NewsletterSuppression::REASON_UNDELIVERABLE) {
             throw new SubscriberRefused('Eine Abmeldung nimmt nur die Person selbst zurück.');
@@ -347,7 +347,7 @@ final class SubscriberList
         if ($lists->periodicities() !== [] && is_string($posted['periodicity'] ?? null)) {
             $key = $posted['periodicity'];
             if ($key !== '' && $key !== $stored['periodicity'] && !isset($lists->periodicities()[$key])) {
-                throw new SubscriberRefused('Diese Periodizität gibt es nicht mehr — bitte neu wählen.', 'periodicity');
+                throw new SubscriberRefused('Diese Periodizität gibt es nicht mehr. Bitte neu wählen.', 'periodicity');
             }
             $wanted['periodicity'] = $key;
         }
@@ -365,7 +365,7 @@ final class SubscriberList
                 throw new SubscriberRefused('Bitte ein Datum angeben (z. B. 17.05.1984).', 'date_' . $label);
             }
             if (!isset($lists->dateLabels()[$label]) && $date != $stored['dates'][$label]) {
-                throw new SubscriberRefused('Dieses Datum führt das Projekt nicht mehr — unverändert lassen oder leeren.', 'date_' . $label);
+                throw new SubscriberRefused('Dieses Datum führt das Projekt nicht mehr. Unverändert lassen oder leeren.', 'date_' . $label);
             }
             $wanted['dates'][$label] = $date;
         }
@@ -373,7 +373,7 @@ final class SubscriberList
             $wanted['interests'] = array_values(array_unique(array_filter($posted['interests'], is_string(...))));
             foreach ($wanted['interests'] as $key) {
                 if (!isset($lists->interests()[$key]) && !in_array($key, $stored['interests'], true)) {
-                    throw new SubscriberRefused('Dieses Interesse gibt es nicht mehr — bitte neu wählen.', 'interests');
+                    throw new SubscriberRefused('Dieses Interesse gibt es nicht mehr. Bitte neu wählen.', 'interests');
                 }
             }
         }

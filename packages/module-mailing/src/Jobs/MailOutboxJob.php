@@ -76,7 +76,7 @@ final class MailOutboxJob implements Job
     /** The wait while sending is not configured. */
     public const UNCONFIGURED_WAIT = 900;
 
-    public const INTERRUPTED = 'Versand unterbrochen — ob die E-Mail hinausging, ist unbekannt. Bitte prüfen und bei Bedarf erneut senden.';
+    public const INTERRUPTED = 'Versand unterbrochen. Ob die E-Mail hinausging, ist unbekannt. Bitte prüfen und bei Bedarf erneut senden.';
 
     /** All optional: the runner constructs the job without arguments (ADR-031); a test hands in doubles. */
     public function __construct(

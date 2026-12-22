@@ -69,7 +69,7 @@ class OrderStatusValidator extends EntityValidator
         /** @var OrderStatus $status */
         $status = $this->entity;
         if ($status->isPhaseDefault() && $status->isSetOnPosting() && !$this->hasFieldError('set_on_posting')) {
-            $this->addFieldError('set_on_posting', '«Wird gesetzt beim Verbuchen» gehört zu einem anderen Status als «Wird gesetzt beim Fakturieren» — sonst wechselt das Verbuchen keinen Auftrag.');
+            $this->addFieldError('set_on_posting', '«Wird gesetzt beim Verbuchen» gehört zu einem anderen Status als «Wird gesetzt beim Fakturieren», sonst wechselt das Verbuchen keinen Auftrag.');
         }
     }
 

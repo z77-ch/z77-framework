@@ -33,7 +33,7 @@ $filter     = ($contactList ?? '/backend/contact/contact/list') . '?' . http_bui
 $weight     = !empty($hasChildren) ? ' be-list__row--group be-list__row--l1' : '';
 ?>
                     <div class="be-list__row<?= $weight ?>" data-entity="contactGroup:<?= $id ?>">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — «<?= e($group->getName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($group->getName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
                         <label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:<?= (int) $depth ?>" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($group->getName()) ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_code')) ?>" data-field="code"><?= e((string) $group->getCode()) ?></label>
                         <span class="be-list__cell be-list__cell--num" data-field="members"><?php if ($members > 0): ?><a href="<?= e($filter) ?>" title="<?= $members === 1 ? '1 Kontakt' : $members . ' Kontakte' ?> dieser Gruppe zeigen"><?= $members ?></a><?php endif; ?></span>

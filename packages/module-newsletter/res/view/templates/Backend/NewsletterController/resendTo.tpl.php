@@ -31,7 +31,7 @@ $winAttr = $window ? ' data-window="newsletter-resend" data-window-entity="newsl
         <?php if ($error !== ''): ?>
         <div class="be-modal__alert be-modal__alert--error" role="alert"><?= e($error) ?></div>
         <?php endif; ?>
-        <p class="be-form__hint"><?= e($recipient->name !== '' ? $recipient->name . ' — ' : '') ?>fehlgeschlagen<?= $reason !== '' ? ': ' . e($reason) : '' ?></p>
+        <p class="be-form__hint"><?= e($recipient->name !== '' ? $recipient->name . ': ' : '') ?>fehlgeschlagen<?= $reason !== '' ? ': ' . e($reason) : '' ?></p>
         <div class="be-form__field" data-z77-field-wrapper>
             <label for="nl-resend-<?= (int) $recipient->id ?>-to">an</label>
             <input type="email" id="nl-resend-<?= (int) $recipient->id ?>-to" name="to" value="<?= e($address) ?>" maxlength="254" required autofocus>

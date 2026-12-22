@@ -95,7 +95,7 @@ $checkAll = $waits !== null ? ['disabled' => true, 'title' => $waits] : [
             $final  = !\Z77\Module\Newsletter\Ui\NewsletterListing::isSelectable($c);
             $locked = $waits !== null || $final;
             $toggle = $actionBase . '/exclude?' . http_build_query(['id' => $id, 'e' => $c->email, 'r' => $c->reference]);
-            $why    = $waits ?? ($final ? (string) $c->excludedReason : ($c->excludedReason === null ? 'Bekommt die Mail — abwählen schliesst aus' : 'Ausgeschlossen — auswählen nimmt wieder auf'));
+            $why    = $waits ?? ($final ? (string) $c->excludedReason : ($c->excludedReason === null ? 'Bekommt die Mail, abwählen schliesst aus' : 'Ausgeschlossen, auswählen nimmt wieder auf'));
             ?>
             <div class="be-list__item" data-nl-candidate="<?= (int) $row['index'] ?>">
                 <div class="be-list__row">

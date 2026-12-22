@@ -217,7 +217,7 @@ trait ApiAppUserControllerTrait
                 return $this->appUserRefuse($rights['readOnly']);
             }
             if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'apiAppUser', (int) $appUser->getId())) {
-                return $this->appUserRefuse('Das Fenster ist veraltet — bitte neu öffnen.');
+                return $this->appUserRefuse('Das Fenster ist veraltet. Bitte neu öffnen.');
             }
             $email  = is_string($post['email'] ?? null) ? $post['email'] : '';
             $scopes = ApiAppUserWindow::keep($post['scopes'] ?? [], $switches);
@@ -312,7 +312,7 @@ trait ApiAppUserControllerTrait
         $post = DI::getRequest()->getPostParameters();
         $id   = (int) ($post['id'] ?? 0);
         if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'apiDeviceRevoke', $id)) {
-            return $this->appUserRefuse('Das Fenster ist veraltet — bitte neu öffnen.');
+            return $this->appUserRefuse('Das Fenster ist veraltet. Bitte neu öffnen.');
         }
         [$device, $appUser] = $this->appUserDevice($id);
         if ($device === null || $appUser === null) {
@@ -414,8 +414,8 @@ trait ApiAppUserControllerTrait
         $canEdit  = $canAct && $person !== null;
         $readOnly = match (true) {
             !$access->governs() => 'Nur ein Admin verwaltet App-Benutzer.',
-            !$canAct            => $name . ' hat eine höhere Rolle als du — du kannst diesen App-Benutzer ansehen, nicht ändern.',
-            !$canEdit           => 'Die verknüpfte Person gibt es nicht mehr — der App-Benutzer lässt sich nicht mehr ändern.',
+            !$canAct            => $name . ' hat eine höhere Rolle als du. Du kannst diesen App-Benutzer ansehen, nicht ändern.',
+            !$canEdit           => 'Die verknüpfte Person gibt es nicht mehr. Der App-Benutzer lässt sich nicht mehr ändern.',
             default             => '',
         };
 
@@ -575,7 +575,7 @@ trait ApiAppUserControllerTrait
         $post = DI::getRequest()->getPostParameters();
         $id   = (int) ($post['id'] ?? 0);
         if (!DI::getCsrfService()->validateEntityToken(trim((string) ($post['entity_csrf'] ?? '')), 'apiAppUser.' . $mode, $id)) {
-            return $this->appUserRefuse('Das Fenster ist veraltet — bitte neu öffnen.');
+            return $this->appUserRefuse('Das Fenster ist veraltet. Bitte neu öffnen.');
         }
         $appUser = $this->appUserService()->find($id);
         if ($appUser === null) {
@@ -596,8 +596,8 @@ trait ApiAppUserControllerTrait
         }
 
         return $this->appUserShowAgain($appUser, $mode === 'deactivate'
-            ? 'App-Benutzer ' . $rights['personName'] . ' deaktiviert — ' . ($live === 1 ? '1 Gerät' : $live . ' Geräte') . ' abgemeldet'
-            : 'App-Benutzer ' . $rights['personName'] . ' aktiviert — Anmeldung per Code auf dem Handy');
+            ? 'App-Benutzer ' . $rights['personName'] . ' deaktiviert, ' . ($live === 1 ? '1 Gerät' : $live . ' Geräte') . ' abgemeldet'
+            : 'App-Benutzer ' . $rights['personName'] . ' aktiviert. Anmeldung per Code auf dem Handy');
     }
 
     /**

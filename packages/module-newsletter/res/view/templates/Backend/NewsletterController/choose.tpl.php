@@ -31,7 +31,7 @@ $unit     = $template ? 'Vorlagen' : 'Newsletter';
     'unit'       => $unit,
     'empty'      => match (true) {
         $picker->isSearched() => $template ? 'Keine Vorlage gefunden.' : 'Kein Newsletter gefunden.',
-        $template             => 'Noch keine Vorlage — im ⋮ eines Newsletters «Als Vorlage speichern».',
+        $template             => 'Noch keine Vorlage. Im ⋮ eines Newsletters «Als Vorlage speichern».',
         default               => 'Noch kein Newsletter.',
     },
     'back'       => $actionBase . '/list',

@@ -24,7 +24,7 @@
     <?php endif; ?>
 <?php elseif ($state === 'test'): ?>
     <h1>Testlink</h1>
-    <p class="nl-note">Dieser Link stammt aus einer Testmail — hier wird nichts geändert.</p>
+    <p class="nl-note">Dieser Link stammt aus einer Testmail. Hier wird nichts geändert.</p>
     <form method="post" action="<?= e($postUrl) ?>">
         <input type="hidden" name="List-Unsubscribe" value="One-Click">
         <button type="submit">Abmelden</button>

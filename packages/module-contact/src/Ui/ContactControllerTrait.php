@@ -510,7 +510,7 @@ trait ContactControllerTrait
         try {
             $this->contactService()->setActive($contact, (bool) ($body['value'] ?? !$contact->isActive()));
         } catch (InvalidContactException) {
-            return $this->fetchError('Kontakt ist unvollständig — zuerst bearbeiten.');
+            return $this->fetchError('Kontakt ist unvollständig, zuerst bearbeiten.');
         }
 
         return $this->contactRowAnswer($contact);

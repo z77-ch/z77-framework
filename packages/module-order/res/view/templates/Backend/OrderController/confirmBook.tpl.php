@@ -44,13 +44,13 @@ $count      = count($orders);
             <h2 class="be-list__section-title">Fakturieren <small class="be-list__cell--muted">· <?= $count ?> <?= $count === 1 ? 'Auftrag' : 'Aufträge' ?><?= $total !== null ? ' · ' . e($fmt($total)) : '' ?></small></h2>
         </div>
         <?php if ($stale !== []): ?>
-        <div class="be-modal__alert be-modal__alert--error">Seit der Auswahl geändert, bereits fakturiert oder weder bestätigt noch geliefert — ausgelassen: <?= e(implode(', ', $stale)) ?>. Liste neu laden.</div>
+        <div class="be-modal__alert be-modal__alert--error">Seit der Auswahl geändert, bereits fakturiert oder weder bestätigt noch geliefert, ausgelassen: <?= e(implode(', ', $stale)) ?>. Liste neu laden.</div>
         <?php endif; ?>
         <?php if (!empty($zero)): ?>
-        <div class="be-modal__alert">Total 0 — keine Rechnung, ausgelassen: <?= e(implode(', ', $zero)) ?>. Diese Aufträge auf «Erledigt» setzen.</div>
+        <div class="be-modal__alert">Total 0, darum keine Rechnung. Ausgelassen: <?= e(implode(', ', $zero)) ?>. Diese Aufträge auf «Erledigt» setzen.</div>
         <?php endif; ?>
         <?php if ($booked === null): ?>
-        <div class="be-modal__alert be-modal__alert--error">Die Phase «Abgeschlossen» hat keinen aktiven Auftragsstatus — unter Stammdaten › Auftragswesen › Auftragsstatus einen anlegen (z.B. «Fakturiert») und «Wird gesetzt beim Fakturieren» einschalten.</div>
+        <div class="be-modal__alert be-modal__alert--error">Die Phase «Abgeschlossen» hat keinen aktiven Auftragsstatus. Unter Stammdaten › Auftragswesen › Auftragsstatus einen anlegen (z.B. «Fakturiert») und «Wird gesetzt beim Fakturieren» einschalten.</div>
         <?php endif; ?>
         <?php if ($orders !== []): ?>
         <div class="be-form__grid">
@@ -64,7 +64,7 @@ $count      = count($orders);
             <?php foreach ($orders as $order): ?>
             <div class="be-list__item">
                 <div class="be-list__row">
-                    <a class="be-list__cell be-list__state" href="<?= e($actionBase . '/invoice-preview?id=' . $order->getId()) ?>" target="_blank" rel="noopener" aria-label="Rechnungsvorschau" title="Rechnungsvorschau — die Rechnung, wie das Fakturieren sie heute erstellen würde (ohne Nummer und Zahlteil)"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-eye"/></svg></a>
+                    <a class="be-list__cell be-list__state" href="<?= e($actionBase . '/invoice-preview?id=' . $order->getId()) ?>" target="_blank" rel="noopener" aria-label="Rechnungsvorschau" title="Rechnungsvorschau: die Rechnung, wie das Fakturieren sie heute erstellen würde (ohne Nummer und Zahlteil)"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-eye"/></svg></a>
                     <span class="be-list__cell be-list__cell--mono">Nr. <?= e($order->documentNumber()) ?><input type="hidden" name="order[]" value="<?= e($order->getId() . ':' . $order->getVersion()) ?>"></span>
                     <span class="be-list__cell"><?= e($order->getOrderDate()->format('d.m.Y')) ?></span>
                     <span class="be-list__cell"><?= e($order->getContact()->displayName()) ?></span>

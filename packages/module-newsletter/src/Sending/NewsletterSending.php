@@ -88,13 +88,13 @@ final class NewsletterSending
     /** Seconds after which a claimed freeze that never reached `sending` counts as interrupted. */
     public const FREEZE_GRACE = 600;
 
-    public const ABORTED       = 'Versand abgebrochen — nicht gesendet.';
-    public const CLOSED        = 'Newsletter abgeschlossen — nicht gesendet.';
+    public const ABORTED       = 'Versand abgebrochen, nicht gesendet.';
+    public const CLOSED        = 'Newsletter abgeschlossen, nicht gesendet.';
     public const OUTBOX_FAILED = 'Zustellung fehlgeschlagen';
-    public const OUTBOX_GONE   = 'Zustellung unbekannt — der Eintrag im Postausgang fehlt.';
+    public const OUTBOX_GONE   = 'Zustellung unbekannt: Der Eintrag im Postausgang fehlt.';
 
     /** A re-send or «Adresse sperren» of a row the retention job anonymised (decision 15). */
-    public const ANONYMIZED    = 'Der Empfänger ist anonymisiert (Versand älter als 12 Monate) — keine Adresse mehr vorhanden.';
+    public const ANONYMIZED    = 'Der Empfänger ist anonymisiert (Versand älter als 12 Monate), keine Adresse mehr vorhanden.';
 
     /** The actor of what the job does on its own (a scheduled freeze uses the scheduler's name). */
     public const SYSTEM = 'system';
@@ -161,7 +161,7 @@ final class NewsletterSending
         }
         if ($at !== null && $at > $now) {
             if (!$this->newsletters()->schedule($id, $at, $check->redirectTo, $actor, $now, $sender, $senderUserId)) {
-                throw new SendRefused(['Der Newsletter ist kein Entwurf mehr — er ist schon geplant oder gesendet.']);
+                throw new SendRefused(['Der Newsletter ist kein Entwurf mehr. Er ist schon geplant oder gesendet.']);
             }
 
             return 0;
@@ -274,7 +274,7 @@ final class NewsletterSending
             }
         }
         if (!$this->recipients()->requeue($recipientId, self::nextSource($id, $recipientId, $row['outboxSource']), $address)) {
-            throw new SendRefused(['Der Empfänger hat sich inzwischen geändert — bitte neu laden.']);
+            throw new SendRefused(['Der Empfänger hat sich inzwischen geändert. Bitte neu laden.']);
         }
         $this->newsletters()->reopen($id, $actor, $now);
         $this->ensureJobQueued($actor);
@@ -692,7 +692,7 @@ final class NewsletterSending
     {
         $state = $this->newsletters()->fresh($id)?->getState();
         if ($state === NewsletterView::STATE_CLOSED) {
-            throw new SendRefused(['Der Newsletter ist abgeschlossen — es wird nichts mehr gesendet.']);
+            throw new SendRefused(['Der Newsletter ist abgeschlossen, es wird nichts mehr gesendet.']);
         }
         if ($state !== NewsletterView::STATE_SENDING && $state !== NewsletterView::STATE_SENT) {
             throw new SendRefused(['Der Newsletter wurde noch nicht gesendet.']);
