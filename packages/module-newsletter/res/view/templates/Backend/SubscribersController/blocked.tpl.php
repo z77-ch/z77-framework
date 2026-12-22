@@ -46,7 +46,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                 <div class="be-list__item" data-entity="newsletterSuppression:<?= e($id) ?>">
                     <div class="be-list__row">
                         <?php if ($undeliverable): ?>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen <?= e($row['email']) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/blocked-actions?id=<?= e($id) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($row['email']) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/blocked-actions?id=<?= e($id) ?>">⋮</button></span>
                         <?php else: ?>
                         <span class="be-list__cell"></span>
                         <?php endif; ?>

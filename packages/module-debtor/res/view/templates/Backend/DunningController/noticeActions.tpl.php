@@ -21,7 +21,7 @@ $fee         = $notice->getFeeInvoice();
 $origin      = ($region ?? '') !== '' ? ' data-origin="region:' . e($region) . '"' : '';
 $ic          = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — Mahnung zu «<?= e($notice->getInvoice()->documentName()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: Mahnung zu «<?= e($notice->getInvoice()->documentName()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($invoiceUrl) ?>" data-window-open="<?= e($invoiceUrl) ?>"<?= raw($origin) ?>><?= raw($ic('icon-lock')) ?> Rechnung öffnen</a>
     <a class="be-menu__item" role="menuitem" href="<?= e($actionBase . '/notice-pdf?id=' . $id) ?>" target="_blank" rel="noopener"><?= raw($ic('icon-file-text')) ?> Mahnung als PDF öffnen</a>
     <?php if ($mailable): ?>

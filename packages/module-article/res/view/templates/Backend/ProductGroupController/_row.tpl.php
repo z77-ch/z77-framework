@@ -47,7 +47,7 @@ $weight     = $children > 0 ? ' be-list__row--group be-list__row--l1' : '';
                                 <span class="be-switch__track"><span class="be-switch__thumb"></span></span>
                             </label>
                         </span>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen für «<?= e($group->getName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($group->getName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
                         <label class="be-list__cell be-list__cell--name be-list__cell--depth" style="--node-depth:<?= (int) $depth ?>" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($group->getName()) ?></label>
                         <span class="be-list__cell be-list__cell--muted" title="Vorgaben für neue Artikel" data-field="defaults"><?= e(implode(', ', $defaults)) ?></span>
                         <span class="be-list__cell be-list__cell--num" data-field="articles"><a href="<?= e($articleList . '?active=all&group=' . $id) ?>" title="<?= $products === $within ? 'Artikel dieser Warengruppe zeigen' : $products . ' direkt hier, ' . $within . ' mit Untergruppen. Zeigen' ?>"><?= (int) $within ?></a></span>

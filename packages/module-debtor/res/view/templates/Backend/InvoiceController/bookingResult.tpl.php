@@ -106,7 +106,7 @@ if ($status !== null && $status['waiting'] + $status['sent'] > 0) {
                     <span class="be-list__cell be-list__cell--num"><?= e(($document->isCreditNote() ? '−' : '') . $fmt($document->getGrossTotal())) ?></span>
                     <span class="be-list__cell be-list__cell--wrap"><?php if ($email !== ''): ?><?= e($email) ?><?php if (InvoiceMails::recipientOf($document) === ''): ?> <small class="be-list__cell--muted">(ungültig)</small><?php endif; ?><?php else: ?><span class="be-list__cell--muted">keine E-Mail-Adresse</span><?php endif; ?></span>
                     <span class="be-list__cell be-list__cell--wrap be-list__cell--muted"><?= $sent !== [] ? e(InvoiceMails::deliveryLine($sent[count($sent) - 1])) : '' ?></span>
-                    <span class="be-list__cell"><button type="button" class="be-icon-btn" title="Aktionen" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen <?= e($document->documentName()) ?>" data-menu-open="<?= e($actionBase . '/result-actions?id=' . $id . '&' . $query) ?>">⋮</button></span>
+                    <span class="be-list__cell"><button type="button" class="be-icon-btn" title="Aktionen" aria-haspopup="menu" aria-expanded="false" aria-label="Aktionen: «<?= e($document->documentName()) ?>»" data-menu-open="<?= e($actionBase . '/result-actions?id=' . $id . '&' . $query) ?>">⋮</button></span>
                 </div>
             </div>
             <?php endforeach; ?>

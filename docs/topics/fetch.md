@@ -1,6 +1,6 @@
 # fetch
 
-2026-12-21
+2026-12-22
 
 ## entry
 
@@ -428,7 +428,7 @@ A row's ⋮ is a context menu, not a dialog (owner 2026-10-22: «es ist eigentli
 |---|---|
 | Trigger | `[data-menu-open="<url>"]` on the ⋮, delegated on `document`; `aria-expanded` follows the menu |
 | Request | GET `<url>` with `X-Requested-With` (fetch mode), through the busy guard; HTML with a success status → the menu; an error status or an envelope (`fetchError()`, session expired) → the envelope dispatch / one error message, no menu |
-| Answer | ONLY the items: `<div class="be-menu" role="menu" aria-label="Aktionen — «…»">` with `.be-menu__item` `<button>` / `<a>` (`role="menuitem"`), a `<form class="be-menu__form" role="none" data-fetch-post>` around a submit item, `.be-menu__note` for a line that is no action. No `be-modal__header`, no `partials/modalActions`, no `be-modal__body` |
+| Answer | ONLY the items: `<div class="be-menu" role="menu" aria-label="Aktionen: «…»">` (one form everywhere, TEXT-DASH-001 sweep 2026-12-22; the row's ⋮ button carries the same label) with `.be-menu__item` `<button>` / `<a>` (`role="menuitem"`), a `<form class="be-menu__form" role="none" data-fetch-post>` around a submit item, `.be-menu__note` for a line that is no action. No `be-modal__header`, no `partials/modalActions`, no `be-modal__body` |
 | Wiring | `wire(menu, url, ctx)` like popup content — a `data-fetch-get` item opens its dialog through the popup channel, a `data-fetch-post` form posts; from a ⋮ inside a window with that window as context |
 | Place | `position: fixed` from the ⋮'s `getBoundingClientRect()`: «eher unten rechts» (owner 2026-10-22): below it, opening to the right (left edges aligned); above it when there is no room below; to the left (right edges aligned) when it would leave the viewport on the right; clamped with a 4px margin. Appended to the ⋮'s `<dialog>` when it stands in one, else to `<body>` (`.z77-menu`, `z-index: var(--z-overlay)` — above windows and help) |
 | Scroll / resize | a fixed box does not follow its row, so a scroll OUTSIDE the menu (any scroll container, capture) and a resize close it; the menu's own scroll (`max-height`) keeps it |

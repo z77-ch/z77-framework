@@ -16,7 +16,7 @@ $open    = $documentBase . '/edit?id=' . $id;
 $payment = $documentBase . '/payment?id=' . $id;
 $ic      = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — <?= e($document->documentName()) ?>">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($document->documentName()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($open) ?>" data-window-open="<?= e($open) ?>" data-origin="region:<?= e($region) ?>"><?= raw($ic('icon-lock')) ?> Beleg öffnen</a>
     <?php if ($payable): ?>
     <a class="be-menu__item" role="menuitem" href="<?= e($payment) ?>" data-window-open="<?= e($payment) ?>" data-origin="region:<?= e($region) ?>"><?= raw($ic('icon-plus')) ?> Zahlung erfassen …</a>

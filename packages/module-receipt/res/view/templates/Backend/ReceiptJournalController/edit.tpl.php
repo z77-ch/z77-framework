@@ -11,7 +11,7 @@
  *     the server answers the values; the two selects themselves are not saved: the receipt keeps
  *     what the phone chose, receipt.md), Soll, Haben (the chart's `<datalist>` for the receipt's
  *     date), MWST — the shared select (`ReceiptChoices::taxChoices()`: «ohne MWST», «Vorsteuer»,
- *     «Nur Steuer (…)», «Bezugsteuer», «Umsatzsteuer»; «— wählen —» = not decided). «nur Steuer»
+ *     «Nur Steuer (…)», «Bezugsteuer», «Umsatzsteuer»; «– wählen –» = not decided). «nur Steuer»
  *     chosen: Soll is read-only and shows the input account of the code with «automatisch» (VAT
  *     return stage S5, S56-2 — the select asks `tax-fill` through core.js «fill», which locks the
  *     display only; the hidden `debit_kept` keeps what was typed; the server clears and derives).

@@ -17,7 +17,7 @@ $addChild = $actionBase . '/add?parent=' . $id;
 $origin   = 'region:' . ProductGroupLayout::REGION;
 $ic       = static fn(string $name): string => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen für «<?= e($group->getName()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($group->getName()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($edit) ?>" data-window-open="<?= e($edit) ?>" data-origin="<?= e($origin) ?>"><?= raw($ic('icon-edit')) ?> Bearbeiten</a>
     <a class="be-menu__item" role="menuitem" href="<?= e($addChild) ?>" data-window-open="<?= e($addChild) ?>" data-origin="<?= e($origin) ?>"><?= raw($ic('icon-folder-plus')) ?> Untergruppe anlegen</a>
 </div>

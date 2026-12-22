@@ -26,7 +26,7 @@ use Z77\Shared\Mail\SenderIdentity;
  *     `EmailService::documentMail()` (Service › E-Mail › Beleg-Mails), `{absender}` = the mandator,
  *     `{anzeigename}` = the identity chosen under «Senden als», `{briefanrede}` = the greeting of the
  *     document's address in the mail's language (owner 2026-11-13, kernel `LetterSalutation`); a
- *     subject never ends in a dangling dash ({@see compose()});
+ *     subject never ends in a dangling separator ({@see compose()});
  *   - the QUEUE: one outbox mail per document into ONE batch (`OutboxService::queueBatch()`), body
  *     `emails/documentMail` in `emails/layout` — the fact line on top, the text, the closing block
  *     «maschinell erstellt · Fragen beantwortet gerne:» with name, e-mail and phone of the identity
@@ -107,7 +107,8 @@ final class DocumentMailer
         $greeting = $mail->address?->greeting($language) ?? \Z77\Shared\Mail\LetterSalutation::resolve('', '', '', '', $language);
         $values   = ['anzeigename' => $sender?->name ?? '', 'briefanrede' => $greeting] + $mail->values;
         $composed = $this->emailService()->documentMail($mail->kind, $mail->language, $values, $this->kinds());
-        // A placeholder without a value (no mandator name) must not leave a dangling dash.
+        // A placeholder without a value (no mandator name) must not leave a dangling separator: the « · »
+        // of the defaults, and the «—» or «,» a subject stored by an installation may still carry.
         $composed['subject'] = (string) preg_replace('/[\s—–·:,-]+$/u', '', $composed['subject']);
 
         return ['to' => self::recipient($mail->to), 'kind' => $mail->kind] + $composed;

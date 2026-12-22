@@ -6008,8 +6008,8 @@ $bmSender  = $bmMandator?->getName() ?? '';
 check('BM7 the confirmation names who gets a mail («Senden als»: the user\'s two identities, the first preselected) (2: the invoice in ENGLISH — its snapshot language —, the credit note in German, each with the subject of its kind) and who is SKIPPED (1, «keine E-Mail-Adresse»); one #[Csrf] form posting the ids',
     count($host->context['send']) === 2 && count($host->context['skip']) === 1 && $host->context['skip'][0]['reason'] === 'keine E-Mail-Adresse'
     && $host->context['send'][0]['mail']['to'] === 'kunde@example.ch' && $host->context['send'][0]['mail']['language'] === 'en'
-    && $host->context['send'][0]['mail']['subject'] === rtrim('Invoice ' . $bmNum[0] . ($bmSender !== '' ? ', ' . $bmSender : ''))
-    && $host->context['send'][1]['mail']['subject'] === rtrim('Gutschrift ' . $bmNum[2] . ($bmSender !== '' ? ', ' . $bmSender : ''))
+    && $host->context['send'][0]['mail']['subject'] === rtrim('Invoice ' . $bmNum[0] . ($bmSender !== '' ? ' · ' . $bmSender : ''))
+    && $host->context['send'][1]['mail']['subject'] === rtrim('Gutschrift ' . $bmNum[2] . ($bmSender !== '' ? ' · ' . $bmSender : ''))
     && str_contains($bmConfirm, 'action="/backend/finance/invoice/mail"') && str_contains($bmConfirm, 'name="csrf_token"') && str_contains($bmConfirm, 'name="ids" value="' . e($bmIdList) . '"')
     && str_contains($bmConfirm, '2 E-Mails senden') && str_contains($bmConfirm, 'Rechnung ' . $bmNum[1] . ' (keine E-Mail-Adresse)')
     && str_contains($bmConfirm, '<select id="sender-identity" name="sender">') && str_contains($bmConfirm, '<option value="0" selected>Sabine Sachbearbeiter &lt;sabine@example.ch&gt;</option>')
@@ -6079,9 +6079,9 @@ $bmDormant = $bmMail->documentMail('invoice', 'de', $bmVals);
 $bmEm->remove($bmSetting);
 $bmEm->flush();
 check('BM12 the mail kind resolves per language with placeholders: a language without text falls back to German (fr → de); an ACTIVE record of Service › E-Mail › Beleg-Mails wins completely (its empty en subject → its German), line breaks of a value flattened in the subject; a dormant record is ignored; an undeclared kind throws',
-    $bmFr['language'] === 'de' && $bmFr['subject'] === 'Rechnung 26080001, Muster AG' && str_contains($bmFr['facts'], 'CHF 10.00') && str_contains($bmFr['facts'], '01.09.2026') && str_contains($bmFr['body'], 'Die Rechnung 26080001 liegt als PDF bei')
+    $bmFr['language'] === 'de' && $bmFr['subject'] === 'Rechnung 26080001 · Muster AG' && str_contains($bmFr['facts'], 'CHF 10.00') && str_contains($bmFr['facts'], '01.09.2026') && str_contains($bmFr['body'], 'Die Rechnung 26080001 liegt als PDF bei')
     && $bmOver === ['subject' => 'Ihre Rechnung 26080001 für A B', 'facts' => 'Rechnung 26080001 · CHF 10.00 · zahlbar bis 01.09.2026', 'body' => 'Text CHF 10.00', 'language' => 'de']
-    && $bmDormant['subject'] === 'Rechnung 26080001, Muster AG'
+    && $bmDormant['subject'] === 'Rechnung 26080001 · Muster AG'
     && throws(fn() => $bmMail->documentMail('newsletter', 'de', []), \InvalidArgumentException::class),
     json_encode([$bmFr, $bmOver, $bmDormant], JSON_UNESCAPED_UNICODE));
 $bmKinds = \Z77\Shared\Mail\DocumentMailKinds::fromModules(DI::getModuleManager());
@@ -6374,7 +6374,7 @@ $bdName    = ($bdLevel?->getLabel() ?? $bdNotice->getLevelCode()) . ' zu Rechnun
 $bdMail    = (new \Z77\Module\Debtor\Mail\DunningMails($bdEm))->compose($bdNotice, new \Z77\Shared\Mail\SenderIdentity('Max Muster', 'max@example.ch'));
 check('BD1 the notice\'s mail from `EmailService::documentMail()`, kind `dunning`: to the billing e-mail ON the invoice, subject «Zahlungserinnerung zu Rechnung <nr> — <mandator>», the fact line with the number and the notice\'s OPEN amount, the neutral text without a signature (E-Mail-Standard, 2026-11-13)',
     $bdMail['to'] === 'mahnung@kunde.ch' && $bdMail['kind'] === 'dunning' && $bdMail['language'] === 'de'
-    && $bdMail['subject'] === rtrim('Zahlungserinnerung zu Rechnung ' . $bdInvNr . ($bdCompany !== '' ? ', ' . $bdCompany : ''))
+    && $bdMail['subject'] === rtrim('Zahlungserinnerung zu Rechnung ' . $bdInvNr . ($bdCompany !== '' ? ' · ' . $bdCompany : ''))
     && $bdMail['facts'] === 'Zahlungserinnerung zu Rechnung ' . $bdInvNr . ' · offen CHF ' . \Z77\Shared\Money\AmountFormat::of($bdNotice->getOpenAmount())
     && str_contains($bdMail['body'], 'Die Rechnung ' . $bdInvNr . ' ist noch offen; die Zahlungserinnerung liegt als PDF bei.')
     && !str_contains($bdMail['body'], 'Freundliche Grüsse'),

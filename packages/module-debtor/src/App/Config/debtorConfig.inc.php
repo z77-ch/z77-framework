@@ -222,11 +222,11 @@ return [
     // mail, the layout adds the company) — the operator edits them under Service › E-Mail ›
     // Beleg-Mails (a record there wins while active). Placeholders are filled by
     // `Mail\InvoiceMails::values()`; `dunning` by `Mail\DunningMails` (sent per notice since 2026-11-13).
-    // Subjects do not END in a number (mail.md, KAM_NUMSUBJECT) — hence «… — {absender}».
+    // Subjects do not END in a number (mail.md, KAM_NUMSUBJECT) — hence «… · {absender}».
     'documentMails' => [
         'invoice' => [
             'label'        => 'Rechnung',
-            'subject'      => ['de' => 'Rechnung {nummer}, {absender}', 'en' => 'Invoice {nummer}, {absender}'],
+            'subject'      => ['de' => 'Rechnung {nummer} · {absender}', 'en' => 'Invoice {nummer} · {absender}'],
             'facts'        => ['de' => 'Rechnung {nummer} · {betrag} · zahlbar bis {faellig}', 'en' => 'Invoice {nummer} · {betrag} · payable by {faellig}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDie Rechnung {nummer} liegt als PDF bei, mit QR-Einzahlungsschein.\n\nBesten Dank für die Zusammenarbeit.",
@@ -239,7 +239,7 @@ return [
         // «ersetzt Rechnung … (ID …)» (owner decision O11); the mail says it too.
         'invoice-replacement' => [
             'label'        => 'Rechnung (ersetzt eine frühere)',
-            'subject'      => ['de' => 'Rechnung {nummer} (ersetzt Rechnung {ersetzt}), {absender}', 'en' => 'Invoice {nummer} (replaces invoice {ersetzt}), {absender}'],
+            'subject'      => ['de' => 'Rechnung {nummer} (ersetzt Rechnung {ersetzt}) · {absender}', 'en' => 'Invoice {nummer} (replaces invoice {ersetzt}) · {absender}'],
             'facts'        => ['de' => 'Rechnung {nummer} (ersetzt {ersetzt}) · {betrag} · zahlbar bis {faellig}', 'en' => 'Invoice {nummer} (replaces {ersetzt}) · {betrag} · payable by {faellig}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDie Rechnung {nummer} liegt als PDF bei, mit QR-Einzahlungsschein. Sie ersetzt die Rechnung {ersetzt} (ID {ersetzt_id}) vom {ersetzt_datum}. Diese ist damit hinfällig, bitte nicht mehr bezahlen.\n\nBesten Dank für die Zusammenarbeit.",
@@ -253,7 +253,7 @@ return [
         ],
         'credit-note' => [
             'label'        => 'Gutschrift',
-            'subject'      => ['de' => 'Gutschrift {nummer}, {absender}', 'en' => 'Credit note {nummer}, {absender}'],
+            'subject'      => ['de' => 'Gutschrift {nummer} · {absender}', 'en' => 'Credit note {nummer} · {absender}'],
             'facts'        => ['de' => 'Gutschrift {nummer} · {betrag}', 'en' => 'Credit note {nummer} · {betrag}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDie Gutschrift {nummer} liegt als PDF bei.",
@@ -263,7 +263,7 @@ return [
         ],
         'dunning' => [
             'label'        => 'Mahnung',
-            'subject'      => ['de' => 'Zahlungserinnerung zu Rechnung {nummer}, {absender}', 'en' => 'Payment reminder for invoice {nummer}, {absender}'],
+            'subject'      => ['de' => 'Zahlungserinnerung zu Rechnung {nummer} · {absender}', 'en' => 'Payment reminder for invoice {nummer} · {absender}'],
             'facts'        => ['de' => 'Zahlungserinnerung zu Rechnung {nummer} · offen {betrag}', 'en' => 'Payment reminder for invoice {nummer} · open {betrag}'],
             'body'         => [
                 'de' => "{briefanrede}\n\nDie Rechnung {nummer} ist noch offen; die Zahlungserinnerung liegt als PDF bei. Hat sich die Zahlung mit dieser Nachricht gekreuzt, ist sie gegenstandslos.",

@@ -1,10 +1,10 @@
 {
     "dms.mail.greeting": "Bonjour",
-    "dms.mail.zipReady.subject": "Téléchargement ZIP prêt — {absender}",
+    "dms.mail.zipReady.subject": "Téléchargement ZIP prêt · {absender}",
     "dms.mail.zipReady.lead": "Le téléchargement ZIP de {$documents} {$documentWord} ({$size}) est prêt. Il reste disponible jusqu’au {$expires}, puis il est supprimé.",
     "dms.mail.zipReady.link": "Vers le téléchargement ZIP",
     "dms.mail.zipReady.login": "Le téléchargement nécessite une connexion.",
-    "dms.mail.zipFailed.subject": "Échec du téléchargement ZIP — {absender}",
+    "dms.mail.zipFailed.subject": "Échec du téléchargement ZIP · {absender}",
     "dms.mail.zipFailed.lead": "Le téléchargement ZIP de {$documents} {$documentWord} n’a pas pu être créé.",
     "dms.mail.zipFailed.link": "Vers les documents",
     "dms.mail.zipFailed.login": "Une connexion est nécessaire.",

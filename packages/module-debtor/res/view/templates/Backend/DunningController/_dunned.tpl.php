@@ -67,7 +67,7 @@ $link    = static fn(array $changes = []): string => $listUrl . '?' . $state->qu
                 <div class="be-list__item" data-dunning-notice="<?= $row->noticeId ?>" data-dunned-invoice="<?= $row->id ?>">
                     <div class="be-list__row">
                         <span class="be-list__cell"><?php if ($mailable): ?><input type="checkbox" name="notice[]" form="dunning-mail" value="<?= $row->noticeId ?>" aria-label="<?= e($level . ' zu ' . $row->documentName()) ?> auswählen"><?php endif; ?></span>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($level . ' zu ' . $row->documentName()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/notice-actions?id=' . $row->noticeId) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: <?= e($level) ?> zu «<?= e($row->documentName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/notice-actions?id=' . $row->noticeId) ?>">⋮</button></span>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_nr')) ?>" data-field="number"><?= $row->number ?></label>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-field="name"><?= e($row->name) ?></label>
                         <?php if ($definition->shows('level')): ?>

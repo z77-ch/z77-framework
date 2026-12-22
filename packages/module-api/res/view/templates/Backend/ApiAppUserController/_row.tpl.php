@@ -40,7 +40,7 @@ $region     = $definition->region();
                 <div class="be-list__item" data-entity="apiAppUser:<?= $id ?>">
                     <div class="be-list__row<?= $active ? '' : ' be-list__row--inactive' ?>">
                         <a class="be-list__cell be-list__state be-list__state--<?= $stateClass ?>" href="<?= e($url) ?>" data-window-open="<?= e($url) ?>" data-origin="region:<?= e($region) ?>" aria-label="<?= e($stateText) ?>" title="<?= e($stateText) ?>"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $icon ?>"/></svg></a>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: <?= e($personName) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($personName) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= $id ?>">⋮</button></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_person')) ?>" data-field="person"><?= e($personName) ?></label>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($appUser->getEmail()) ?></label>
                         <?php if ($definition->shows('functions')): ?>

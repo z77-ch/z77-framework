@@ -69,7 +69,7 @@ $error   = static fn(string $field): string => $validator !== null && $validator
             <div class="be-form__field" data-z77-field-wrapper>
                 <label for="customer-debtor-terms">Zahlungskonditionen</label>
                 <select id="customer-debtor-terms" name="terms" required aria-invalid="<?= $error('payment_terms_code') !== '' ? 'true' : 'false' ?>">
-                    <option value="">Bitte wählen</option>
+                    <option value="">– wählen –</option>
                     <?php foreach ($terms as $row): ?>
                     <option value="<?= e($row->getCode()) ?>"<?= $row->getCode() === $termsCode ? ' selected' : '' ?>><?= e($row->getLabel()) ?></option>
                     <?php endforeach; ?>

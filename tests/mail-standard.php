@@ -196,7 +196,7 @@ echo "G. EmailService::documentMail() — subject, fact line and text, byte for 
 }, true);
 $sampleKinds = new \Z77\Shared\Mail\DocumentMailKinds(['sample' => [
     'label'   => 'Muster',
-    'subject' => ['de' => ' Rechnung {nummer} — {absender} '],
+    'subject' => ['de' => ' Rechnung {nummer} · {absender} '],
     'facts'   => ['de' => 'Rechnung {nummer} · {betrag} · Termin {termin} · {leer}{auch} · {unbekannt}'],
     'body'    => ['de' => "{briefanrede}\n\nDie Rechnung {nummer} liegt bei.\r\n{anzeigename}\n  {leer} {Gross}  \n"
         . "Zeile mit {leer} Text\n{leer}{unbekannt}\n\nGruss\n{absender}\n"],
@@ -207,7 +207,7 @@ $sampleValues = [
 ];
 $sample = (new \Z77\Shared\Mail\EmailService())->documentMail('sample', 'en', $sampleValues, $sampleKinds);
 check('G1 the subject: one pass, line breaks of a value flattened, trimmed',
-    $sample['subject'] === 'Rechnung 26100012 — Muster AG', json_encode($sample['subject'], JSON_UNESCAPED_UNICODE));
+    $sample['subject'] === 'Rechnung 26100012 · Muster AG', json_encode($sample['subject'], JSON_UNESCAPED_UNICODE));
 check('G2 the fact line: a segment whose placeholders all came back empty goes («Termin {termin}», «{leer}{auch}»), an unknown placeholder stays as written',
     $sample['facts'] === 'Rechnung 26100012 · CHF 640.00 · {unbekannt}', json_encode($sample['facts'], JSON_UNESCAPED_UNICODE));
 check('G3 the text: a line of nothing but placeholders that all came back empty goes, a line with text stays, a value\'s {x} is not replaced again, a value\'s line breaks stay, nothing escaped; German for a language without its own text',

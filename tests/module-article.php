@@ -1337,7 +1337,7 @@ check('T4 a row: the switch «Aktiv» first, then ⋮ (the row\'s context menu, 
 $tMenu = $tplRenderer->partial('Backend/ProductGroupController/actions', ['group' => $beratung, 'actionBase' => '/backend/order/product-group']);
 $tGSrc = (string) file_get_contents($root . '/packages/module-article/src/Ui/ProductGroupControllerTrait.php');
 check('T4b the ⋮ menu (owner 2026-12-09, the contact groups\' shape): two items — «Bearbeiten» (edit?id=) and «Untergruppe anlegen» (add?parent=) — each opening the group WINDOW with the tree region as its origin; no header, no action row; the trait\'s `actions` renders it',
-    str_contains($tMenu, '<div class="be-menu" role="menu" aria-label="Aktionen für «Beratung»">') && substr_count($tMenu, 'role="menuitem"') === 2
+    str_contains($tMenu, '<div class="be-menu" role="menu" aria-label="Aktionen: «Beratung»">') && substr_count($tMenu, 'role="menuitem"') === 2
     && str_contains($tMenu, 'href="/backend/order/product-group/edit?id=3" data-window-open="/backend/order/product-group/edit?id=3" data-origin="region:product-group-list"')
     && str_contains($tMenu, 'href="/backend/order/product-group/add?parent=3" data-window-open="/backend/order/product-group/add?parent=3" data-origin="region:product-group-list"')
     && strpos($tMenu, '> Bearbeiten</a>') < strpos($tMenu, '> Untergruppe anlegen</a>') && !str_contains($tMenu, 'be-modal__') && !str_contains($tMenu, 'modalActions')

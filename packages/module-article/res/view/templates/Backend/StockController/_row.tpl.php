@@ -26,7 +26,7 @@ $value      = $row->value();
 ?>
                 <div class="be-list__item" data-entity="stock:<?= (int) $row->variantId ?>">
                     <div class="be-list__row<?= $row->active ? '' : ' be-list__row--inactive' ?>">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen für ' . $row->number . ' ' . $row->name) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= (int) $row->variantId ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen: «' . $row->number . ' ' . $row->name . '»') ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= (int) $row->variantId ?>">⋮</button></span>
                         <label class="be-list__cell be-list__cell--mono" for="<?= e($definition->inputId('f_number')) ?>"><?= e($row->number) ?></label>
                         <label class="be-list__cell be-list__cell--name" for="<?= e($definition->inputId('f_name')) ?>"><?= e($row->name) ?></label>
                         <?php if ($definition->shows('group_path')): ?>

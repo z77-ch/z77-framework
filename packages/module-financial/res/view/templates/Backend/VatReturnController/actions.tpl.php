@@ -11,7 +11,7 @@
  * @var string $base
  */
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen für MWST-Abrechnung <?= e($label) ?>">
+<div class="be-menu" role="menu" aria-label="Aktionen: MWST-Abrechnung «<?= e($label) ?>»">
     <?php if ($canLift): ?>
     <button type="button" class="be-menu__item be-menu__item--danger" role="menuitem" data-fetch-get="<?= e($base) ?>/confirm-lift?id=<?= (int) $return->getId() ?>"><svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#icon-x"/></svg> Aufheben …</button>
     <?php else: ?>

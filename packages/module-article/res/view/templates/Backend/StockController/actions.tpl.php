@@ -17,7 +17,7 @@ use Z77\Module\Article\Ui\StockListing;
 
 $ic = static fn(string $name): string => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen für <?= e($variant->getNumber() . ' ' . $variant->displayName()) ?>">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($variant->getNumber() . ' ' . $variant->displayName()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($movementsHref) ?>"><?= raw($ic('icon-eye')) ?> Bewegungen</a>
     <a class="be-menu__item" role="menuitem" href="<?= e($articleHref) ?>" data-window-open="<?= e($articleHref) ?>" data-origin="region:<?= e(StockListing::ID) ?>-list"><?= raw($ic('icon-edit')) ?> Artikel öffnen</a>
     <a class="be-menu__item" role="menuitem" href="<?= e($receiptHref) ?>" data-window-open="<?= e($receiptHref) ?>" data-origin="region:<?= e(StockListing::ID) ?>-list"><?= raw($ic('icon-plus')) ?> Wareneingang …</a>

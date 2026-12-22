@@ -98,7 +98,7 @@ $view         = $state->extra('view');
                         <?php if ($item->isSettled()): ?>
                         <a class="be-list__cell be-list__state be-list__state--closed" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="<?= e($item->documentName()) ?> öffnen" title="<?= e($item->documentName()) ?> öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-lock"/></svg></a>
                         <?php else: ?>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen — <?= e($item->documentName()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/actions?id=' . $item->id) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($item->documentName()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase . '/actions?id=' . $item->id) ?>">⋮</button></span>
                         <?php endif; ?>
                         <?php if ($definition->shows('status')): ?>
                         <span class="be-list__cell" data-field="status">

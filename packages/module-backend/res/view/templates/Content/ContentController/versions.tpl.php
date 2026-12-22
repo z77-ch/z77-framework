@@ -56,7 +56,7 @@ $saved   = $live !== null ? ContentListing::when($live->getChangedAt()) : '';
                 ?>
                 <div class="be-list__item" data-entity="content:<?= e($version->getSlug() . '.' . $version->getLanguage() . '.' . $version->getVariant()) ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen: Version ' . $when) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($qs) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="<?= e('Aktionen: Version «' . $when . '»') ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="/backend/content/content/actions?<?= e($qs) ?>">⋮</button></span>
                         <span class="be-list__cell be-list__cell--mono"><?= e($when) ?></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_by')) ?>"><?= $by !== '' ? e($by) : '<span class="be-list__cell--muted">älterer Stand</span>' ?></label>
                         <span class="be-list__cell be-list__cell--num"><?= count($version->getBlocks()) ?></span>

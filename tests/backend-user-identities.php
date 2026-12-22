@@ -180,7 +180,7 @@ check('D10 … the LAST question counts: a refused index after a good one → th
 echo "E. Message / Mailer — the account sends, the person signs\n";
 $transport = new RecordingTransport();
 $mailer    = new Mailer($transport, 'no-reply@z77.ch', 'z77 GmbH');
-$mailer->send((new Message())->to('kunde@example.ch')->subject('Rechnung 1 — z77')->text('Hallo')
+$mailer->send((new Message())->to('kunde@example.ch')->subject('Rechnung 1 · z77')->text('Hallo')
     ->fromName('Max Muster')->replyTo('max.muster@example.ch', 'Max Muster'));
 $data = $transport->sent[0]['data'] ?? '';
 check('E1 envelope sender = the account; From = «"Max Muster" <no-reply@z77.ch>» (the identity\'s name, the ACCOUNT\'s address)',

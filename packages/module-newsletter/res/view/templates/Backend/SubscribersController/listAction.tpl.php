@@ -52,7 +52,7 @@ $region     = $definition->region();
                 ?>
                 <div class="be-list__item" data-entity="newsletterSubscriber:<?= e($id) ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen <?= e($who) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($who) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_email')) ?>" data-field="email"><?= e($row['email']) ?></label>
                         <?php if ($definition->shows('f_name')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>" data-priority="2" data-field="name"><?= e($row['name']) ?></label>

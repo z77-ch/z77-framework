@@ -948,7 +948,7 @@ $em        = $wireDi();
 $db->executeStatement('DELETE FROM mail_outbox');
 $service   = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
 $peter     = new \Z77\Shared\Mail\SenderIdentity('Max Muster', 'max.muster@example.ch');
-$signed    = OutboxDraft::html('kunde@example.ch', 'Rechnung 1 — Muster AG', '<p>Hallo</p>')->withSender($peter, 7)->withSource('invoice:1');
+$signed    = OutboxDraft::html('kunde@example.ch', 'Rechnung 1 · Muster AG', '<p>Hallo</p>')->withSender($peter, 7)->withSource('invoice:1');
 check('N1 a draft with a valid identity has no problem; with an invalid one, or with Reply-To as well, it is refused',
     $service->problems($signed) === []
     && $service->problems(OutboxDraft::html('k@example.ch', 'A', '<p>x</p>')->withSender(new \Z77\Shared\Mail\SenderIdentity("Eve\r\nBcc: x@evil.ch", 'e@z77.ch'))) !== []
@@ -995,7 +995,7 @@ $db->executeStatement('DELETE FROM mail_outbox');
 TestPng::write($base . '/assets/mail/logo.png', 100, 40);
 $service = new OutboxService(DI::getUnifiedEntityManager(), $providers, DI::getEmailService(), new JobQueue(DI::getUnifiedEntityManager()));
 $docBody = "Guten Tag\n\nIm Anhang erhalten Sie unsere Rechnung 26100004.\n\nFreundliche Grüsse\nMax Muster\nMuster AG";
-$docDraft = fn(string $to) => OutboxDraft::template($to, 'Rechnung 26100004 — Muster AG', 'emails/documentMail', 'Z77\Shared', ['body' => $docBody])->withAttachments(['test-pdf:4']);
+$docDraft = fn(string $to) => OutboxDraft::template($to, 'Rechnung 26100004 · Muster AG', 'emails/documentMail', 'Z77\Shared', ['body' => $docBody])->withAttachments(['test-pdf:4']);
 $docRow  = $service->queue($docDraft('logo@example.ch'), 'max.muster');
 $docHtml = (string) $db->fetchOne('SELECT html_body FROM mail_outbox WHERE id = ?', [$docRow->getId()]);
 check('O1 queue time stores the SLOT, not the image: `data-z77-inline="logo"` in the stored HTML, no cid, no file path — the logo is resolved when the mail goes out',

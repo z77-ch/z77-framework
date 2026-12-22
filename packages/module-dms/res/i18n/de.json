@@ -1,10 +1,10 @@
 {
     "dms.mail.greeting": "Guten Tag",
-    "dms.mail.zipReady.subject": "ZIP-Download bereit — {absender}",
+    "dms.mail.zipReady.subject": "ZIP-Download bereit · {absender}",
     "dms.mail.zipReady.lead": "Der ZIP-Download mit {$documents} {$documentWord} ({$size}) ist bereit. Er steht bis zum {$expires} zur Verfügung und wird danach entfernt.",
     "dms.mail.zipReady.link": "Zum ZIP-Download",
     "dms.mail.zipReady.login": "Für den Download ist eine Anmeldung nötig.",
-    "dms.mail.zipFailed.subject": "ZIP-Download fehlgeschlagen — {absender}",
+    "dms.mail.zipFailed.subject": "ZIP-Download fehlgeschlagen · {absender}",
     "dms.mail.zipFailed.lead": "Der ZIP-Download mit {$documents} {$documentWord} konnte nicht erstellt werden.",
     "dms.mail.zipFailed.link": "Zu den Dokumenten",
     "dms.mail.zipFailed.login": "Dafür ist eine Anmeldung nötig.",

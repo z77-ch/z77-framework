@@ -48,7 +48,7 @@ $badges  = ['Fehlgeschlagen' => 'badge--danger', 'Wartet' => 'badge--info', 'Ges
             <?php foreach ($rows as $row): $r = $row->recipient; $word = NewsletterListing::stateWord($row); ?>
             <div class="be-list__item" data-nl-recipient="<?= (int) $r->id ?>">
                 <div class="be-list__row">
-                    <span class="be-list__cell"><?php if ($row->canResend() && !$closed): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: <?= e($r->email) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/recipient-actions?id=<?= $id ?>&amp;r=<?= (int) $r->id ?>">⋮</button><?php endif; ?></span>
+                    <span class="be-list__cell"><?php if ($row->canResend() && !$closed): ?><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($r->email) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/recipient-actions?id=<?= $id ?>&amp;r=<?= (int) $r->id ?>">⋮</button><?php endif; ?></span>
                     <label class="be-list__cell" for="<?= e($definition->inputId('f_name')) ?>"><?= e($r->name) ?></label>
                     <label class="be-list__cell be-list__cell--wrap" for="<?= e($definition->inputId('f_email')) ?>"><?= e($r->email) ?></label>
                     <label class="be-list__cell" for="<?= e($definition->inputId('f_state')) ?>"><span class="badge <?= $badges[$word] ?? 'badge--muted' ?>"><?= e($word) ?></span></label>

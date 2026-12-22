@@ -11,7 +11,7 @@
 $id = (int) $document->getId();
 $ic = fn(string $name) => '<svg class="be-icon" width="15" height="15" aria-hidden="true"><use href="#' . $name . '"/></svg>';
 ?>
-<div class="be-menu" role="menu" aria-label="Aktionen — «<?= e($document->documentName()) ?>»">
+<div class="be-menu" role="menu" aria-label="Aktionen: «<?= e($document->documentName()) ?>»">
     <a class="be-menu__item" role="menuitem" href="<?= e($actionBase . '/pdf?id=' . $id) ?>" target="_blank" rel="noopener"><?= raw($ic('icon-file-text')) ?> PDF öffnen</a>
     <?php if ($resendable): ?>
     <a class="be-menu__item" role="menuitem" href="<?= e($actionBase . '/confirm-mail?' . $query . '&resend=' . $id) ?>"><?= raw($ic('icon-mail')) ?> Erneut senden …</a>

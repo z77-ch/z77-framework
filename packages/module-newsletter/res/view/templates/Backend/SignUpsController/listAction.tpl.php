@@ -47,7 +47,7 @@ $link       = static fn(array $changes = []): string => $listUrl . '?' . $state-
                 ?>
                 <div class="be-list__item" data-entity="signUpRequest:<?= e($id) ?>">
                     <div class="be-list__row">
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen <?= e($signUp->getEmail()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: «<?= e($signUp->getEmail()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
                         <?php if ($definition->shows('created')): ?>
                         <span class="be-list__cell" data-field="created"><?= e($signUp->getCreatedAt()->format('d.m.Y H:i')) ?></span>
                         <?php endif; ?>

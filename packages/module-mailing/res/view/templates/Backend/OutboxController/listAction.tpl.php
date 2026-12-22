@@ -106,7 +106,7 @@ $titles     = ['queued' => 'Wartende E-Mails', 'sent' => 'Gesendete E-Mails', 'f
                 <div class="be-list__item" data-outbox-id="<?= e($id) ?>">
                     <div class="be-list__row">
                         <a class="be-list__cell be-list__state<?= $tone ?>" href="<?= e($detail) ?>" data-window-open="<?= e($detail) ?>" aria-label="E-Mail anzeigen" title="<?= e(ucfirst($labels[$mState] ?? $mState)) ?>: anzeigen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#<?= $glyph ?>"/></svg></a>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: E-Mail an <?= e($mail->getRecipientEmail()) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: E-Mail an «<?= e($mail->getRecipientEmail()) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($actionBase) ?>/actions?id=<?= e($id) ?>">⋮</button></span>
                         <?php if ($definition->shows('f_created')): ?>
                         <label class="be-list__cell" for="<?= e($definition->inputId('f_created')) ?>" data-field="created"><?= e($mail->getCreatedAt()->format('d.m.Y H:i')) ?></label>
                         <?php endif; ?>

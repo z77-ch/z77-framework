@@ -772,9 +772,13 @@ check('the message: the address, a German subject, the module\'s template',
 $context = $message->getContext();
 check('the link: the canonical origin + the one route constant, no id, no token', $context['link'] === 'https://example.ch' . ZipBundleService::DRIVE_VIEW_ROUTE && !str_contains($context['link'], '?'), $context['link']);
 $withSender = ZipBundleService::mailMessage('a@example.ch', 'https://example.ch/', ['documents' => 1, 'bytes' => 1, 'expires' => 1, 'sender' => "Muster\r\nBcc: x@example.ch AG"]);
-check('the sender stands in the subject, on one line', $withSender->getSubject() === 'ZIP-Download bereit — Muster Bcc: x@example.ch AG', $withSender->getSubject());
+check('the sender stands in the subject, on one line', $withSender->getSubject() === 'ZIP-Download bereit · Muster Bcc: x@example.ch AG', $withSender->getSubject());
 $withOwn = ZipBundleService::mailMessage('a@example.ch', 'https://example.ch/', ['documents' => 1, 'bytes' => 1, 'expires' => 1, 'sender' => 'Muster AG'], ['ready' => ['subject' => 'Abholbereit']]);
 check('a project\'s own subject without the placeholder stays as written', $withOwn->getSubject() === 'Abholbereit', $withOwn->getSubject());
+$oldForm = static fn(string $subject): string => ZipBundleService::mailMessage('a@example.ch', 'https://example.ch/', ['documents' => 1, 'bytes' => 1, 'expires' => 1], ['ready' => ['subject' => $subject]])->getSubject();
+check('an installation\'s own subject in the old form («—» or «,» before the placeholder), no sender: the separator goes with it (2026-12-22)',
+    $oldForm('Abholbereit — {absender}') === 'Abholbereit' && $oldForm('Abholbereit, {absender}') === 'Abholbereit' && $oldForm('Abholbereit · {absender}') === 'Abholbereit',
+    json_encode([$oldForm('Abholbereit — {absender}'), $oldForm('Abholbereit, {absender}')], JSON_UNESCAPED_UNICODE));
 foreach (['zipReady', 'zipFailed'] as $mailTpl) {
     check("{$mailTpl}: no logo slot of its own — the shared emails/layout carries it (one logo, 2026-11-12)", !str_contains((string) file_get_contents(dirname(__DIR__) . "/packages/module-dms/res/view/templates/emails/{$mailTpl}.tpl.php"), 'data-z77-inline'));
 }

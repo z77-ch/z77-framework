@@ -93,7 +93,7 @@ $colsSm  = $lead . ' minmax(7rem, 1fr) 6rem 7.5rem';
                         <a class="be-list__cell be-list__state<?= $refused ? ' be-list__state--closed' : ($state === 'posted' ? ' be-list__state--vat-settled' : ' be-list__state--generated') ?>" href="<?= e($row['url']) ?>" aria-label="<?= e($row['label']) ?> öffnen, <?= e(VatReturnLayout::STATE_LABELS[$state]) ?>" title="<?= e(ucfirst(VatReturnLayout::STATE_LABELS[$state])) ?>: Abrechnung öffnen"><svg class="be-icon" width="14" height="14" aria-hidden="true"><use href="#icon-<?= e(VatReturnLayout::STATE_ICONS[$state]) ?>"/></svg></a>
                         <?php if ($hasMenu): ?>
                         <?php if ($row['menuUrl'] !== null): ?>
-                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen für <?= e($row['label']) ?>" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($row['menuUrl']) ?>" data-vat-return-menu>⋮</button></span>
+                        <span class="be-list__cell"><button type="button" class="be-tree__menu" title="Aktionen" aria-label="Aktionen: MWST-Abrechnung «<?= e($row['label']) ?>»" aria-haspopup="menu" aria-expanded="false" data-menu-open="<?= e($row['menuUrl']) ?>" data-vat-return-menu>⋮</button></span>
                         <?php else: ?>
                         <span class="be-list__cell"></span>
                         <?php endif; ?>
