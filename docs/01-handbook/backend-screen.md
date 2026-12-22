@@ -377,6 +377,12 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   A shared field partial gives its controls a `data-help-key` that does not depend on its name
   prefix and brings its help sections as a partial of its own, which every help of a form that
   renders it includes (`_addressFields` → `_addressFieldsHelp`, contact.md).
+- **No dash «—» in a text a user reads** (owner 2026-12-22, TEXT-DASH-001; designer's report):
+  a hint, a message, a refusal, a button, a confirm, a help text, a mail or a PDF says it with a
+  period or a comma («Rechnungsadresse. «Anpassen» …», not «Rechnungsadresse — «anpassen»»). A new
+  text is written so at once; an existing one is changed when its area is swept (or in a dedicated
+  scan). Not affected: the short dash «–» standing for an empty value or a range («1–5»), and code,
+  comments and `docs/`, which no user reads.
 - **A mark on a field is its frame** (owner 2026-12-19): red = an error, does not save; the warning
   colour = a hint or a value still missing, saves anyway. No tint, bar or icon of a screen's own →
   [`css-backend.md`](../topics/css-backend.md) (field marks).
