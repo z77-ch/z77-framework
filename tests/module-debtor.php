@@ -6015,6 +6015,12 @@ check('BM7 the confirmation names who gets a mail («Senden als»: the user\'s t
     && str_contains($bmConfirm, '<select id="sender-identity" name="sender">') && str_contains($bmConfirm, '<option value="0" selected>Sabine Sachbearbeiter &lt;sabine@example.ch&gt;</option>')
     && str_contains($bmConfirm, '<option value="1">Buchhaltung &lt;buchhaltung@example.ch&gt;</option>'),
     json_encode(array_map(fn($s) => $s['mail'], $host->context['send'])));
+$bmHelpBlock = $host->help->render();
+check('BM7h HELP-INHERIT-001: the confirmation has no help of its own and shows the result list\'s (the screen it comes from): «Hilfe: Fakturiert», marked inherited, the trigger not in a toolbar, the result list\'s topic and text («Alle per E-Mail senden …»)',
+    $host->help->has() && $host->help->isInherited() && $host->help->title() === 'Hilfe: Fakturiert' && !$host->help->inToolbar()
+    && $host->help->topicId() === \Z77\Core\Services\HelpService::topicIdFor('Backend/InvoiceController/bookingResult.help', 'Z77\\Module\\Debtor')
+    && str_contains($bmHelpBlock, ' data-help-inherited') && str_contains($bmHelpBlock, 'Alle per E-Mail senden …'),
+    $host->help->title());
 
 $bmRequest([], ['ids' => $bmIdList, 'sender' => '1']);
 $host = $bmHost();
@@ -6266,6 +6272,11 @@ check('BM22b «Per E-Mail …» of ONE document (the window, owner 2026-11-13): 
     && $host->redirectedTo === '/backend/finance/invoice/edit?id=' . $bmX->getId() && str_contains($host->messageService->flashes[0][1] ?? '', 'E-Mail im Postausgang (erneut)'),
     json_encode([strip_tags($bmDY), $host->redirectedTo, $host->messageService->flashes], JSON_UNESCAPED_UNICODE));
 
+[$bmDocHost, ] = $bmDocMail((string) $bmX->getId());
+check('BM22h HELP-INHERIT-001: «Per E-Mail …» of the document window shows the window\'s help (form.help, «Hilfe: Rechnung»), inherited, not in a toolbar',
+    $bmDocHost->help->has() && $bmDocHost->help->isInherited() && $bmDocHost->help->title() === 'Hilfe: Rechnung' && !$bmDocHost->help->inToolbar()
+    && $bmDocHost->help->topicId() === \Z77\Core\Services\HelpService::topicIdFor('Backend/InvoiceController/form.help', 'Z77\\Module\\Debtor'),
+    $bmDocHost->help->title());
 $db->executeStatement("UPDATE mail_outbox SET state = 'sent', sent_at = '2026-08-06 10:00:00' WHERE source LIKE 'invoice:%' AND state = 'queued'");
 [$host, $bmL] = $bmResult();
 check('BM23 everything went out: the band says «Alle versendet», the button stays away',
@@ -6389,6 +6400,11 @@ check('BD2 «Per E-Mail senden …» of a notice: the shared confirmation PAGE (
     && str_contains($bdConfirm, 'name="id" value="' . $bdNoticeId . '"') && str_contains($bdConfirm, 'mahnung@kunde.ch') && str_contains($bdConfirm, e($bdName) . ' · per E-Mail senden')
     && str_contains($bdConfirm, '<select id="sender-identity" name="sender">') && str_contains($bdConfirm, 'E-Mail senden') && !str_contains($bdConfirm, 'data-window='),
     strip_tags($bdConfirm));
+$bdHelpBlock = $host->help->render();
+check('BD2h HELP-INHERIT-001: the notice\'s mail confirmation shows the dunning list\'s help («Hilfe: Mahnungen»), inherited, the trigger in the top bar (no toolbar), the list\'s «Per E-Mail senden …»',
+    $host->help->has() && $host->help->isInherited() && $host->help->title() === 'Hilfe: Mahnungen' && !$host->help->inToolbar()
+    && str_contains($bdHelpBlock, ' data-help-inherited') && str_contains($bdHelpBlock, 'Per E-Mail senden …'),
+    $host->help->title());
 
 $bmRequest([], ['id' => (string) $bdNoticeId, 'sender' => '1']);
 $host = $bdHost();
@@ -8465,6 +8481,8 @@ check('DS4 «Per E-Mail senden …» of five ticked ids: the confirmation PAGE �
     && str_contains($dsConfirm, '1 E-Mail senden') && str_contains($dsConfirm, 'name="sender"') && str_contains($dsConfirm, 'data-mail-skipped') && str_contains($dsConfirm, 'data-mail-stale')
     && str_contains($dsConfirm, 'href="/backend/finance/dunning/list?view=dunned&amp;stage=dunning-2&amp;page=1"') && !str_contains($dsConfirm, 'evil'),
     strip_tags($dsConfirm));
+check('DS4h HELP-INHERIT-001: the confirmation of the ticked notices shows the dunning list\'s help, inherited, not in a toolbar',
+    $host->help->has() && $host->help->isInherited() && $host->help->title() === 'Hilfe: Mahnungen' && !$host->help->inToolbar(), $host->help->title());
 $dsOutbox = fn(): int => (int) $db->fetchOne("SELECT COUNT(*) FROM mail_outbox WHERE source LIKE 'dunning:%'");
 $dsBefore = $dsOutbox();
 $dsRequest([], ['ids' => implode(',', $dsTicked), 'sender' => '1', 'back' => 'view=dunned&stage=dunning-2&page=1&evil=https://evil.example']);

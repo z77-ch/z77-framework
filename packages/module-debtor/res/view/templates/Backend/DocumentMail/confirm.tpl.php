@@ -12,7 +12,8 @@
  * Used by module-order (in the order window — `$window`, the order's record) and by the dunning
  * screen (a page). Action row first (ADR-049). No hint paragraph (hint sweep 2026-12-22, D7): how
  * the mail is built and sent is the help of the screen it comes from (order `edit.help`, dunning
- * `list.help`, invoice `form.help`).
+ * `list.help`, invoice `form.help`) — the caller attaches it with `HelpService::inherit()`
+ * (HELP-INHERIT-001; the invoice and the dunning do, the order not yet).
  *
  * @var string $documentName  «Offerte 12», «Mahnung zu Rechnung 26100012»
  * @var array{to: string, subject: string, language: string}|null $mail  null = cannot be mailed

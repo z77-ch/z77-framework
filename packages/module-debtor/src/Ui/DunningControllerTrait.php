@@ -174,7 +174,7 @@ trait DunningControllerTrait
                 DunningListing::VIEW_DUNNED => $service->countDunned(new DunnedSearch(DunnedSearch::TAB_DUNNED)),
             ];
             // The list's help (HELP-003): «Hilfe» at the right end of the toolbar — the page only.
-            $this->help->attach('Backend/DunningController/list.help', self::DUNNING_NS, [], 'Hilfe: Mahnungen', toolbar: true);
+            $this->help->attach(...self::dunningListHelp(), toolbar: true);
         }
         $response = $this->html($context);
         // The toolbar fragment (backend-screen.md §0): the tabs, then the tab's tools. The action cell
@@ -271,6 +271,17 @@ trait DunningControllerTrait
     }
 
     /**
+     * The dunning list's help (ADR-048) as the list attaches it — and the mail confirmations, which
+     * have none of their own, inherit it (HELP-INHERIT-001).
+     *
+     * @return array{path: string, nameSpace: string, context: array, title: string}
+     */
+    private static function dunningListHelp(): array
+    {
+        return ['path' => 'Backend/DunningController/list.help', 'nameSpace' => self::DUNNING_NS, 'context' => [], 'title' => 'Hilfe: Mahnungen'];
+    }
+
+    /**
      * «Per E-Mail senden …» of one notice — the shared confirmation PAGE: the billing e-mail ON the
      * invoice, the subject of the kind `dunning` in the invoice's language, «Senden als», what went out
      * before (sending again is allowed). No address → «keine E-Mail-Adresse», no button.
@@ -285,6 +296,8 @@ trait DunningControllerTrait
         $senders  = $this->dunningMailSenders();
         $reason   = DunningMails::skipReason($notice);
         $id       = (int) $notice->getId();
+        // No help of its own (HELP-INHERIT-001): the dunning list's, which explains the mail; the page keeps its warnings.
+        $this->help->inherit(...self::dunningListHelp());
         $response = $this->html([
             'documentName' => $this->dunningNoticeName($notice),
             'mail'         => $reason === null ? $mails->compose($notice, $senders->default()) : null,
@@ -371,6 +384,8 @@ trait DunningControllerTrait
         $mails   = $this->dunningMails();
         $senders = $this->dunningMailSenders();
         [$send, $skip, $done, $stale] = $this->dunningMailPlan($asked, $mails);
+        // No help of its own (HELP-INHERIT-001): the dunning list's «Per E-Mail senden …».
+        $this->help->inherit(...self::dunningListHelp());
         $response = $this->html([
             'send'       => array_map(fn(DunningNotice $n) => ['notice' => $n, 'name' => $this->dunningNoticeName($n), 'mail' => $mails->compose($n, $senders->default())], $send),
             'skip'       => array_map(fn(DunningNotice $n) => $this->dunningNoticeName($n) . ' (' . DunningMails::skipReason($n) . ')', $skip),

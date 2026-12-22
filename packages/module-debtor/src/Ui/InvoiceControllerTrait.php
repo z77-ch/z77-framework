@@ -650,10 +650,7 @@ trait InvoiceControllerTrait
         if ($document === null) {
             return $this->invoiceNotFound();
         }
-        $kind    = $document->kind();
-        // A fee is never a draft (the dunning run books it at once): its mask shows what it carries — with VAT
-        // when it took the dunned invoice's code (DEBTOR-FEE-VAT-001), a reference the fee itself does not hold.
-        $form    = new InvoiceForm(DebtorCurrency::base(), $kind, $document->getCreditNoteOf(), $kind === InvoiceKind::Fee ? $document->carriesVat() : $this->invoicingService()->chargesVat($kind, $document->getCreditNoteOf()));
+        $form    = $this->invoiceFormOf($document);
         $refusal = $this->invoicingService()->editRefusal($document);
         // An ISSUED document of the mask (ADR-054 decision 12, step 4): its save is a correction — a revision
         // or a replacement, named BEFORE it is written; an invoice may change its customer (owner decision O4).
@@ -1063,6 +1060,45 @@ trait InvoiceControllerTrait
     }
 
     /**
+     * The form of an existing document, empty — the edit mask fills it ({@see InvoiceForm::startFrom()}).
+     * A fee is never a draft (the dunning run books it at once): its mask shows what it carries, with VAT
+     * when it took the dunned invoice's code (DEBTOR-FEE-VAT-001), a reference the fee itself does not hold.
+     */
+    private function invoiceFormOf(Invoice $document): InvoiceForm
+    {
+        $kind = $document->kind();
+
+        return new InvoiceForm(DebtorCurrency::base(), $kind, $document->getCreditNoteOf(), $kind === InvoiceKind::Fee ? $document->carriesVat() : $this->invoicingService()->chargesVat($kind, $document->getCreditNoteOf()));
+    }
+
+    /**
+     * The document window's help (ADR-048) as the mask attaches it — and its «Per E-Mail …»
+     * confirmation, which has none of its own, inherits it (HELP-INHERIT-001).
+     *
+     * @return array{path: string, nameSpace: string, context: array, title: string}
+     */
+    private static function invoiceFormHelp(InvoiceForm $form, ?Invoice $document, ?string $refusal): array
+    {
+        return [
+            'path'      => 'Backend/InvoiceController/form.help',
+            'nameSpace' => self::INVOICE_NS,
+            'context'   => ['form' => $form, 'document' => $document, 'editRefusal' => $refusal],
+            'title'     => 'Hilfe: ' . ($form->kind === InvoiceKind::CreditNote ? 'Gutschrift' : 'Rechnung'),
+        ];
+    }
+
+    /**
+     * The booking result list's help (ADR-048) — and its «Alle per E-Mail senden …» / «Erneut
+     * senden …» confirmation, which has none of its own, inherits it (HELP-INHERIT-001).
+     *
+     * @return array{path: string, nameSpace: string, context: array, title: string}
+     */
+    private static function invoiceResultHelp(): array
+    {
+        return ['path' => 'Backend/InvoiceController/bookingResult.help', 'nameSpace' => self::INVOICE_NS, 'context' => [], 'title' => 'Hilfe: Fakturiert'];
+    }
+
+    /**
      * The mask: the form with its pickers — the customer field (a new
      * invoice, {@see CustomerPicker}), the active payment terms and targets (+ the ones the document
      * carries), the tax codes (active + kept, module-vat's shared list) and
@@ -1076,7 +1112,7 @@ trait InvoiceControllerTrait
     {
         $targets = array_values(array_filter($this->em()->getRepository(PaymentTarget::class)->allInOrder(), fn(PaymentTarget $t) => $t->isActive() || $t->getCode() === $form->header('target')));
         $refusal = $document !== null ? $this->invoicingService()->editRefusal($document) : null;
-        $this->help->attach('Backend/InvoiceController/form.help', self::INVOICE_NS, ['form' => $form, 'document' => $document, 'editRefusal' => $refusal], 'Hilfe: ' . ($form->kind === InvoiceKind::CreditNote ? 'Gutschrift' : 'Rechnung'));
+        $this->help->attach(...self::invoiceFormHelp($form, $document, $refusal));
         $isInvoice = $document !== null && !$document->isCreditNote();
         $facts     = $document === null ? [] : [
             // What «Fakturieren» WILL print (owner 2026-10-13, review H5) — for a draft the payment part taken again.
@@ -1350,7 +1386,7 @@ trait InvoiceControllerTrait
         $mails      = $this->invoiceMails();
         $deliveries = $mails->deliveries($ids);
         // The page's help (ADR-048): «Hilfe» in the top bar — the buttons, the band, the next step.
-        $this->help->attach('Backend/InvoiceController/bookingResult.help', self::INVOICE_NS, [], 'Hilfe: Fakturiert');
+        $this->help->attach(...self::invoiceResultHelp());
 
         return $this->invoicePage('bookingResult', [
             'documents'  => $documents,
@@ -1485,6 +1521,8 @@ trait InvoiceControllerTrait
         $mails      = $this->invoiceMails();
         $senders    = $this->invoiceMailSenders();
         $deliveries = $mails->deliveries($ids);
+        // No help of its own (HELP-INHERIT-001): the result list's «Alle per E-Mail senden …».
+        $this->help->inherit(...self::invoiceResultHelp());
         $send       = [];
         $skip       = [];
         $done       = [];
@@ -1614,6 +1652,8 @@ trait InvoiceControllerTrait
         $reason  = InvoiceMails::skipReason($document);
         $before  = $mails->available() ? ($mails->deliveries([$id])[$id] ?? []) : [];
         $window  = $this->invoiceIsFetch();
+        // No help of its own (HELP-INHERIT-001): the document window's, whose «Per E-Mail …» explains the mail.
+        $this->help->inherit(...self::invoiceFormHelp($this->invoiceFormOf($document)->startFrom($document), $document, $this->invoicingService()->editRefusal($document)));
 
         $response = $this->html([
             'documentName' => $document->documentName(),

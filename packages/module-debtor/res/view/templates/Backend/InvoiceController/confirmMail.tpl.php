@@ -14,7 +14,8 @@
  *
  * A PAGE like the booking print's own confirmation (DEBTOR-WIN-002); the action row first
  * (ADR-049). No hint paragraph (hint sweep 2026-12-22, D7): how a document mail is built and sent
- * is the help of the result list (`bookingResult.help`, «Alle per E-Mail senden …»). Without JavaScript a plain form.
+ * is the help of the result list (`bookingResult.help`, «Alle per E-Mail senden …»), which the page
+ * inherits (HELP-INHERIT-001). Without JavaScript a plain form.
  *
  * @var list<array{document: \Z77\Module\Debtor\Entities\Invoice, mail: array{to: string, subject: string, language: string}}> $send
  * @var list<array{document: \Z77\Module\Debtor\Entities\Invoice, reason: string}> $skip

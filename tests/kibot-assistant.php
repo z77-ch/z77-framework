@@ -536,6 +536,22 @@ check('with editAt(): the edit window\'s URL with the topic', str_contains($serv
 $plain = new HelpService($additions);
 $plain->attach('Backend/ThingController/edit.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Ding');
 check('a help without addition: no section', !str_contains($plain->render(), 'data-help-addition'));
+// HELP-INHERIT-001 (owner 2026-12-22): a confirm without a help of its own shows the help of the screen it comes from.
+$inh = new HelpService($additions);
+$inh->inherit('Backend/ThingController/list.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Dinge');
+$inhBlock = $inh->render();
+$own = new HelpService($additions);
+$own->attach('Backend/ThingController/edit.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Ding');
+$own->inherit('Backend/ThingController/list.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Dinge');
+$later = new HelpService($additions);
+$later->inherit('Backend/ThingController/list.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Dinge');
+$later->attach('Backend/ThingController/edit.help', 'Z77\\Module\\Alpha', [], 'Hilfe: Ding', toolbar: true);
+check('inherit(): the origin\'s help, its title and topic, marked `data-help-inherited`, never in a list toolbar; its text and addition as the origin shows them',
+    $inh->has() && $inh->isInherited() && $inh->title() === 'Hilfe: Dinge' && !$inh->inToolbar() && $inh->topicId() === $idList
+    && str_contains($inhBlock, ' data-help-inherited') && str_contains($inhBlock, 'Alle Dinge in einer Liste.') && str_contains($inhBlock, 'data-help-addition'));
+check('… a help the answer attached itself wins in either order: attach() then inherit() keeps it, inherit() then attach() is replaced; an attached help is not marked',
+    !$own->isInherited() && $own->title() === 'Hilfe: Ding' && !str_contains($own->render(), 'data-help-inherited')
+    && !$later->isInherited() && $later->title() === 'Hilfe: Ding' && $later->inToolbar() && !str_contains($plain->render(), 'data-help-inherited'));
 check('additionHtml() is the section of the block; none → \'\'',
     str_contains($block, trim($service->additionHtml($idList))) && $service->additionHtml($idEdit) === '');
 

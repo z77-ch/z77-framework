@@ -187,3 +187,12 @@ panel above a modal is not built). The docked help moves the dialog beside it (`
 Known limits: a help dragged wider than 26rem may still cover the dialog's edge; on a phone the help
 is full screen and is closed to return to the dialog; a member page's own dialog takes an already
 open help along only at the next F1 / «?» (only the shared popup calls `follow()`).
+
+## Addendum 2026-12-22 — a confirm inherits the help of the screen it comes from (owner decision)
+
+A confirm page or window without a help of its own shows the help of the screen it comes from
+(HELP-INHERIT-001, backend-screen.md §5): no second text to maintain. `HelpService::inherit()` takes
+the origin's help exactly as that screen attaches it; a help the answer attached itself wins in
+either order, the trigger never stands in a list toolbar, the block carries `data-help-inherited`
+and the origin's topic id. Opt-in per confirm; the confirm's warning stays on the page. First users:
+module-debtor's mail confirmations (css-backend.md HELP-INHERIT-001).

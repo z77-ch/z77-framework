@@ -1334,8 +1334,17 @@ packages/module-backend/res/view/templates/
 ## pending
 
 - **HELP-INHERIT-001 — a confirm page shows the help of the screen it comes from** (owner 2026-12-22, backend-screen.md §5):
-  not built. First users: the mail confirmations of module-debtor (invoices «Per E-Mail senden …», dunning), whose explanation moved
-  into the list help in the debtor sweep of 2026-12-22. Build it once (shared, opt-in), not per page.
+  built 2026-12-22, shared and opt-in in the kernel's `HelpService` (ADR-048):
+  `$this->help->inherit($path, $nameSpace, $context, $title)` with the origin screen's help exactly as that screen attaches it.
+  Unlike `attach()` it keeps a help the answer attached itself (either order), never puts the trigger into a list toolbar (a
+  confirm has none: window title bar or top bar), marks the block `data-help-inherited` and keeps the origin's topic id (the
+  KI-Assistent answers from it); `isInherited()` says which. A module keeps its origin's arguments in ONE place (debtor:
+  `dunningListHelp()`, `invoiceResultHelp()`, `invoiceFormHelp()`, spread into both `attach(...)` and `inherit(...)`). First
+  users, module-debtor: «Alle per E-Mail senden …» / «Erneut senden …» of the booking result (`confirmMail` → `bookingResult.help`,
+  «Hilfe: Fakturiert»), «Per E-Mail …» of the document window (`Backend/DocumentMail/confirm` → `form.help`), the dunning mail
+  confirmations of one notice and of the ticked ones (→ the dunning `list.help`). Their warnings stay on the page. Still to adopt
+  where a confirm has no help: module-order's «Per E-Mail …» (→ the order window's `edit.help`) and the other areas' confirm
+  pages, each when its area is swept. Checks: `kibot-assistant` (the service), `module-debtor` BM7h, BM22h, BD2h, DS4h.
 - **Hint text into the help — the per-package sweep** (ui-patterns «Later», D4/D7; module-contact and
   the shared `_addressFields` done in U4, 2026-12-08; module-debtor and module-order done 2026-12-22). Counts of the UI
   audit 2026-12-07 (`<small>(` notes in labels / section titles and plain hint sentences, per

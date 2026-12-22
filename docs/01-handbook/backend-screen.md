@@ -386,7 +386,10 @@ disable-on-submit). A link or form that answers a FILE in the same tab carries
   invoices' help, no second text to maintain. A help of its own only when the page explains what
   the screen before does not. Its WARNING stays on the page («Alle Unterordner werden auch
   gelöscht.», «Der Beleg wird storniert.»): what happens now and cannot be undone is read before
-  the click, never only in the help. Not built yet (`## pending` in css-backend.md).
+  the click, never only in the help. Built (2026-12-22): the confirm's action calls
+  `$this->help->inherit(…)` with the origin screen's help as that screen attaches it (`HelpService`,
+  ADR-048; the trigger in the window's title bar or the top bar, never a toolbar) — keep the
+  arguments in one method the screen and its confirm share (css-backend.md HELP-INHERIT-001).
 - **No dash «—» in a text a user reads** (owner 2026-12-22, TEXT-DASH-001; designer's report):
   a hint, a message, a refusal, a button, a confirm, a help text, a mail or a PDF says it with a
   period or a comma («Rechnungsadresse. «Anpassen» …», not «Rechnungsadresse — «anpassen»»). A new
