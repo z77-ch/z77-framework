@@ -152,6 +152,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Changed
 
+- **module-order — the order list has no hint line beside «Fakturieren …» any more; the explanation is in the list's help** (D7).
+  The print confirmation of the delivery note keeps its address line (without the dash). No migration.
 - **module-debtor — the debtor screens carry no hint sentences any more; the explanations are in the help** (backend-screen.md §5, D7).
   Gone from the screens: the line beside «Fakturieren …», «Mahnlauf starten», «Per E-Mail senden …», «Verbuchen» and in the
   Faktura-Journal's step bar; the notes in the labels of the Zahlungskonditionen, Zahlungsziele, Mahnstufen and Debitor dialogs; the
