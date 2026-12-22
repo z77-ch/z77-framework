@@ -98,18 +98,19 @@ $vat = $liableToVat ?? true;
 
 <section data-help-field="type">
 <h3>Positionen</h3>
-<p>Ein Auftrag kennt zwei Arten von Zeilen:</p>
+<p>Ein Auftrag kennt drei Arten von Zeilen:</p>
 <ul>
     <li><strong>Leistung</strong>: ein Artikel, Menge × Preis. <strong>Jede Position mit Preis ist ein Artikel</strong>, auch eine Pauschale (ein Artikel mit Menge 1). <?= $vat ? 'MWST-Satz und Ertragskonto kommen' : 'Das Ertragskonto kommt' ?> vom Artikel.</li>
     <li><strong>Text</strong>: nur Text über die ganze Breite, kein Artikel, keine Menge, kein Preis.</li>
+    <li><strong>Gruppe</strong>: ein Titel über mehreren Zeilen, z.B. «Montage». Die Zeilen darunter werden eingerückt (⇥). Nach der letzten Zeile der Gruppe steht <strong>Total</strong> mit dem Titel und der Summe ihrer Beträge. Die Summe ist nur zur Übersicht: am Total des Auftrags und an der MWST ändert sie nichts. Eine Gruppe ohne Zeilen ist eine Überschrift ohne Total. Auf dem Lieferschein steht die Gruppe nur als Überschrift.</li>
 </ul>
-<p><strong>+ Artikel</strong> und <strong>+ Textzeile</strong> fügen unten eine Zeile an, <strong>×</strong> entfernt eine. Die Reihenfolge ist die Druckreihenfolge: mit <strong>⋮⋮</strong> eine Zeile an ihren Platz ziehen (oder ⋮⋮ anwählen und <strong>Alt+↑ / Alt+↓</strong>); eine Position nimmt ihre eingerückten Zeilen mit. Die Nummern 1, 1.1, 2 … stellen sich dabei neu.</p>
+<p><strong>+ Artikel</strong>, <strong>+ Textzeile</strong> und <strong>+ Gruppe</strong> fügen unten eine Zeile an, <strong>×</strong> entfernt eine. Die Reihenfolge ist die Druckreihenfolge: mit <strong>⋮⋮</strong> eine Zeile an ihren Platz ziehen (oder ⋮⋮ anwählen und <strong>Alt+↑ / Alt+↓</strong>); eine Position nimmt ihre eingerückten Zeilen mit. Die Nummern 1, 1.1, 2 … stellen sich dabei neu.</p>
 <p>Eine Position <strong>ohne Artikel</strong> (aus der Zeit vor dem 18.10.2026) bleibt lesbar und lässt sich unverändert weiter speichern; wer sie ändern will, wählt einen Artikel. Eine frühere «Pauschale» steht als Leistung mit Menge 1 da, der Betrag bleibt derselbe.</p>
 </section>
 
 <section data-help-field="child">
 <h3>Einrücken ⇥</h3>
-<p>Eingeschaltet, steht die Zeile <strong>unter der Position darüber</strong> (eine Ebene, Nummer 1.1) und wird mit ihr gedruckt, z.B. eine Textzeile mit Details zu einem Artikel. Unter einer Textzeile stehen keine Positionen.</p>
+<p>Eingeschaltet, steht die Zeile <strong>unter der Position darüber</strong> (eine Ebene, Nummer 1.1) und wird mit ihr gedruckt, z.B. eine Textzeile mit Details zu einem Artikel, oder die Zeilen einer <strong>Gruppe</strong>. Unter einer Textzeile stehen keine Positionen. Eine Gruppe steht immer ganz links und wird nicht eingerückt; in einer Gruppe trägt ein Artikel keine eigenen Unterpositionen.</p>
 </section>
 
 <section data-help-field="article">

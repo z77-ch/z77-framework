@@ -95,15 +95,16 @@ $vat = $form->withVat;
     <li><strong>Leistung</strong>: Menge × Preis (Menge mit höchstens drei Dezimalen, auch negativ).</li>
     <li><strong>Pauschale</strong>: ein Preis, keine Menge.</li>
     <li><strong>Text</strong>: nur Text, keine Menge, kein Preis, <?= $vat ? 'kein MWST-Code, ' : '' ?>kein Konto.</li>
+    <li><strong>Gruppe</strong>: ein Titel über mehreren Zeilen, z.B. «Montage», ohne Menge, Preis<?= $vat ? ', MWST-Code' : '' ?> und Konto. Die Zeilen darunter werden eingerückt (⇥). Nach der letzten Zeile der Gruppe steht <strong>Total</strong> mit dem Titel und der Summe ihrer Beträge. Die Summe ist nur zur Übersicht: am Total <?= $vat ? 'und an der MWST ' : '' ?>ändert sie nichts. Eine Gruppe ohne Zeilen ist eine Überschrift ohne Total.</li>
 </ul>
 <?php if (!$isFinal): ?>
-<p><strong>+ Zeile</strong> fügt unten eine Zeile an, <strong>×</strong> entfernt eine. Die Reihenfolge ist die Druckreihenfolge: mit <strong>⋮⋮</strong> eine Zeile an ihren Platz ziehen (oder ⋮⋮ anwählen und <strong>Alt+↑ / Alt+↓</strong>); eine Position nimmt ihre eingerückten Zeilen mit. Die Nummern 1, 1.1, 2 … stellen sich dabei neu. <strong>Betrag</strong> und das Total darunter rechnen beim Tippen mit (ohne Rundung). Massgebend ist das Total nach dem Speichern.</p>
+<p><strong>+ Zeile</strong> und <strong>+ Gruppe</strong> fügen unten eine Zeile an, <strong>×</strong> entfernt eine. Die Reihenfolge ist die Druckreihenfolge: mit <strong>⋮⋮</strong> eine Zeile an ihren Platz ziehen (oder ⋮⋮ anwählen und <strong>Alt+↑ / Alt+↓</strong>); eine Position nimmt ihre eingerückten Zeilen mit. Die Nummern 1, 1.1, 2 … stellen sich dabei neu. <strong>Betrag</strong> und das Total darunter rechnen beim Tippen mit (ohne Rundung). Massgebend ist das Total nach dem Speichern.</p>
 <?php endif; ?>
 </section>
 
 <section data-help-field="child">
 <h3>Einrücken ⇥</h3>
-<p>Eingeschaltet, steht die Zeile <strong>unter der Position darüber</strong> (eine Ebene, Nummer 1.1) und wird mit ihr gedruckt, z.B. der Inhalt eines Pakets zu 0.00 oder eine Textzeile mit Details. Nur eine Position mit Preis trägt Unterpositionen.</p>
+<p>Eingeschaltet, steht die Zeile <strong>unter der Position darüber</strong> (eine Ebene, Nummer 1.1) und wird mit ihr gedruckt, z.B. der Inhalt eines Pakets zu 0.00, eine Textzeile mit Details oder die Zeilen einer <strong>Gruppe</strong>. Nur eine Position mit Preis oder eine Gruppe trägt Unterpositionen. Eine Gruppe steht immer ganz links und wird nicht eingerückt; in einer Gruppe trägt eine Position keine eigenen Unterpositionen.</p>
 </section>
 
 <section data-help-field="code">

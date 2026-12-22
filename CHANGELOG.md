@@ -16,6 +16,15 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-debtor, module-order, kernel — the group head «Gruppe» in orders, invoices and credit notes.** A new row type: a title
+  (with the optional code) over article / priced lines and text lines indented beneath it, one level, no package inside a group.
+  «+ Gruppe» in the order window and the invoice editor. After the group's last line a closing row «Total {Titel}» shows the sum of
+  its lines (after the line discount, in the document's price mode, no VAT, no rounding): live on screen and on the invoice, credit
+  note, quote and order confirmation; the delivery note prints the group as a heading only. The sum is computed at render and never
+  stored; the document's totals, VAT and rounding are unchanged. A group without lines is a heading without «Total». The server
+  refuses an indented group, a group with a quantity, price, tax code or account, and a package beneath a group. Order → invoice and
+  credit notes carry the groups. No migration.
+
 - **kernel, module-debtor — a confirm without a help of its own shows the help of the screen it comes from (HELP-INHERIT-001).**
   `HelpService::inherit($path, $nameSpace, $context, $title)` attaches the origin screen's help as that screen attaches it: a help the
   answer attached itself wins, the trigger stands in the window's title bar or the top bar, never in a list toolbar, and the block is

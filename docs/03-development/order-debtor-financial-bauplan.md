@@ -642,7 +642,7 @@ because wdv has no text position type**. None of this is visible from the shop c
 | **A2** | **Article number free or from a number range, carried by the variant, never derived from the tree path.** The number is printed on ten-year-old invoices; if it hangs on the placement, nothing can ever be reclassified. This also ends the suffix patching. |
 | **A3** | **Two-stage article: product + variant.** Product = the marketing unit (one page, one URL, text, images, producer). Variant (SKU) = the stock, price and invoicing unit (own article number, own purchase and sales price, own stock). Vintage and size are variants. **Every product has at least one variant** — a default variant is created implicitly and the second stage stays hidden in the UI while it is the only one (review 2026-09-20). So article number, price, stock and every document reference always sit on the variant: "no second stage" is a UI fact, never a schema fact. Without this rule a line would have to reference product *or* variant, and that nullable dual reference is exactly the cost this decision is accused of. |
 | **A4** | **Price per variant with "valid from" and history**, net/gross declared per price. An offer price stays a regular feature (it is in use, but in wdv it is a client extension that core code nonetheless calls). The wdv future-price mechanism is dropped — it is effectively unused. |
-| **A-Pos** | **Position types belong in the model:** `service` / `lump sum` / `text` (and `subtotal` later), and the position text is editable from the start. Otherwise the text-only pseudo-articles come back. This requirement is invisible in the shop case and shows up only in the service case. |
+| **A-Pos** | **Position types belong in the model:** `service` / `lump sum` / `text` (and `subtotal` later — superseded 2026-12-22 by the GROUP head, ADR-043 addendum 2026-12-22: no subtotal line), and the position text is editable from the start. Otherwise the text-only pseudo-articles come back. This requirement is invisible in the shop case and shows up only in the service case. |
 
 > **Changed 2026-10-14 (owner go, [`p7-order-plan.md`](p7-order-plan.md) §15 item 5, ADR-043 addendum
 > 2026-10-14):** tax code and revenue account sit on the ARTICLE, not on the product group; when the
@@ -988,7 +988,7 @@ contracts/subscriptions, fees).
   mode, lines (text, qty, unit, unit price, discount, tax code, **revenue account**,
   `sourceType`/`sourceRef`).
 - **The invoice line carries `type` and `parentLine`** (review 2026-09-20): type `service` / `lump sum`
-  / `text` / later `subtotal` as in A-Pos (§4b), and a priced line may carry further lines beneath it,
+  / `text` / later `subtotal` (superseded 2026-12-22 by the group head, ADR-043 addendum 2026-12-22) as in A-Pos (§4b), and a priced line may carry further lines beneath it,
   which is how a package prints with its contents at 0.00 (§13). This has to exist **in P3**, not in
   P7: it prints on the document, and after P3 every issued invoice is immutable data — adding it later
   is a migration on issued documents.
@@ -1116,7 +1116,7 @@ is financial's; the adapter is the only debtor class that knows financial.
   (contradiction found in review 2026-09-20: an earlier version demanded both free lines and a
   mandatory variant reference).
   The snapshot is **editable from the start** and the line has a **type** — `service` / `lump sum` /
-  `text` (`subtotal` later). Both come from the measured service case (§4b, A-Pos): every position
+  `text` (`subtotal` later — superseded 2026-12-22 by the group head, ADR-043 addendum 2026-12-22). Both come from the measured service case (§4b, A-Pos): every position
   references one of a few dozen articles yet carries its own title, and a whole group of positions
   exists only as text-only pseudo-articles because wdv has no text line. A line always references
   the **variant** (A3).

@@ -1,6 +1,6 @@
 # ADR-043 — Order status as data, and the stock movements it controls
 
-**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner); addendum 2026-12-04 (adopting closed legacy orders — approved by the owner); addendum 2026-12-18 (P7b stock — the owner's answers to the build plan's twelve questions)
+**Status:** `[APPROVED]` — approved by the owner 2026-09-21 (P0 of [`order-debtor-financial-bauplan.md`](../03-development/order-debtor-financial-bauplan.md)); addendum 2026-10-14 (P7 slim seed, `invoiceBooked` / `offer` / `deliveryNoteTarget`, position changes trigger stock — approved by the owner); addendum 2026-10-15 (fixed phases carry the behaviour, statuses are labels, a cancelled phase — approved by the owner); addendum 2026-10-18 (the debtor carries the price mode, a price-mode switch re-converts the rows, no document for a contact without a debtor profile — approved by the owner); addendum 2026-12-04 (adopting closed legacy orders — approved by the owner); addendum 2026-12-18 (P7b stock — the owner's answers to the build plan's twelve questions); addendum 2026-12-22 (the group head — decided by the owner)
 **Date:** 2026-09-21
 
 ---
@@ -622,3 +622,38 @@ plan's, §2 P2–P8.
     nothing. Stock still never posts: the fiduciary takes the total and writes down a share of it in
     the books (the Swiss tax practice of the goods reserve); article still needs no dependency on
     financial.
+
+## Addendum 2026-12-22 — the group head (owner)
+
+The owner decided on 2026-12-22 that a document can GROUP its lines under a title with a sum. The
+plan's later line type `subtotal` (A-Pos, §4b of the build plan) is replaced by this: no subtotal
+line is built. It applies to the order and to debtor's invoice and credit note alike (the line type
+is debtor's `LineType`, the order's lines use it).
+
+1. **Three kinds of row.** A priced line (service, lump sum — as before), a text line (unchanged)
+   and the **group head** (`LineType::Group`, `group` — new). A document without a group works as
+   before; nothing is converted. `type` stays `VARCHAR(12)`: no migration.
+2. **The group head** is a TOP-LEVEL line with a title (its text; the first line names it) and the
+   optional line code as its eyebrow. No quantity, no price, no discount, no tax code, no account;
+   its stored amount is 0.00 like a text line's; it never posts.
+3. **Lines beneath a group** (indented, `parent_line_id`) are priced lines and text lines. ONE level:
+   no package inside a group — a priced line with lines beneath it may not stand beneath a group. The
+   package rule stays (a priced line carries lines at the top level). A group is never indented.
+4. **The group's sum is computed at render, never stored**: the sum of its lines' STORED amounts
+   (after the line discount), in the document's price mode as the lines print — no VAT, no rounding.
+   The document's totals, VAT and rounding do not know the group (debtor's `LineGroups`).
+5. **The sum stands at the END of the group** as its own closing row «Total {Titel}» (bold, the sum
+   in the amount column): on screen (the order window, the invoice editor — a display row after the
+   group's last line, kept live by core.js «line sums») and on the PDFs (invoice / credit note,
+   quote / order confirmation). The head prints its title bold and its code eyebrow, no amount.
+6. **A group without lines** is allowed: it prints as a heading, without a «Total» row.
+7. **The delivery note** prints the group as a heading only, its lines indented, no «Total».
+8. **Numbering** is presentation: «Pos.» on screen counts a group like any top-level row, its lines
+   1.1, 1.2; the «Total» row has no number. The PDFs print no position numbers.
+9. **Order → invoice**: the invoice draft of an order (`OrderInvoiceDraft`) and a credit note
+   draft carry the type and the lines beneath it 1:1. Stock and VAT ignore the group: a stock
+   movement comes from an article line only, VAT from a priced line only.
+10. **The screens** add «+ Gruppe» beside «+ Artikel» / «+ Textzeile» (order window) and «+ Zeile»
+    (invoice editor), «Gruppe» in the row type. The head renders like a text row. Every rule above
+    is checked by the server (`InvoicingService`, `OrderService`, the line entities — Rule 7); the
+    screen only helps.
