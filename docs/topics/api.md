@@ -157,9 +157,9 @@ image tag cannot send the header, so the guard lets a device-cookie GET/HEAD wit
 (`ApiKeyGuard::isHeaderless()` → `ApiRequest::$headerless`). The gateway decides FIRST: only a
 `MediaApiServiceInterface` (extends `ScopedApiServiceInterface`) whose `servesMedia($slugs)` says yes,
 and only its `ApiResult::image()` answer, goes out; every other header-less request — another
-endpoint, an unknown one, a JSON payload, a service error — gets `ApiKeyGuard::refuseHeaderless()`,
+endpoint, an unknown one, a JSON payload, a service error, a scope the device lacks — gets `ApiKeyGuard::refuseHeaderless()`,
 the 403 `Missing X-Z77-App header.` of before (same budget, same guard log line, no 404 oracle).
-Scope, device rate limit, log line and principal stay a device GET's. `ApiResult::image($path, $mime,
+The scope is checked as on a device GET (refused as above), device rate limit, log line and principal stay a device GET's. `ApiResult::image($path, $mime,
 $etag)` accepts `image/jpeg|png|webp|gif` only and a readable file (else `\LogicException`); the
 responder sends `ApiImageResponse` with the exact type, `Content-Length`, `nosniff`, `inline`, CORP
 `same-origin`, CSP `default-src 'none'; sandbox`, `private, no-cache` and the ETag (the service's, else

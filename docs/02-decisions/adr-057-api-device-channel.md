@@ -250,7 +250,8 @@ endpoint answered JSON, and an `<img>` cannot send `X-Z77-App: 1` — decision 3
   unknown one or another version, a JSON payload, an error of the service, an exception — gets
   `ApiKeyGuard::refuseHeaderless()`: the same 403 `Missing X-Z77-App header.`, counted against the same
   anonymous budget (the unlogged 429 past it), the same guard log line. Past the opt-in, the scope
-  (`scopeFor('get', …)`), the device's rate limit, the log line and the principal are those of any
+  (`scopeFor('get', …)`; a device lacking it gets that same 403, not «lacks the scope» — amended
+  2026-12-23 after a client project's report), the device's rate limit, the log line and the principal are those of any
   device GET. A request WITH the header reaches the same service as always. The machine (bearer)
   channel is unchanged, no idempotency is involved, the `/app` CSP stays (`img-src 'self'` admits
   same-origin pictures), the service worker keeps never touching `/api`.

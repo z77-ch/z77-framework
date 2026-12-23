@@ -1165,9 +1165,10 @@ check('G18 header-less with a foreign Origin → 403 Foreign origin (the Origin 
 
 $r  = $photo('get', '/api/v1/photos/secret', $img);
 $r2 = $photo('get', '/api/v1/photos/12', $img, $blind['cookie']);
-check('G19 a scope the device lacks → the usual refusal (403 «lacks the scope»), header-less as with the header',
-    $r['status'] === 403 && ($r['data']['error']['message'] ?? '') === 'This device lacks the scope for this endpoint.'
-    && $r2['status'] === 403 && ($r2['data']['error']['message'] ?? '') === 'This device lacks the scope for this endpoint.', json_encode([$r['data'], $r2['data']]));
+$r3 = $photo('get', '/api/v1/photos/12', $app, $blind['cookie']);
+check('G19 a scope the device lacks: header-less → the 403 of before (a picture or the guard\'s refusal, nothing else, 2026-12-23); WITH the header → the usual «lacks the scope»',
+    $refusedAsBefore($r) && $refusedAsBefore($r2)
+    && $r3['status'] === 403 && ($r3['data']['error']['message'] ?? '') === 'This device lacks the scope for this endpoint.', json_encode([$r['data'], $r2['data'], $r3['data']]));
 $r  = $photo('get', '/api/v1/photos/12', $img, $viewerId . '.' . str_repeat('0', 64));
 $r2 = $photo('get', '/api/v1/photos/12', $app, $viewerId . '.' . str_repeat('0', 64));
 check('G20 header-less with a dead cookie → the 403 of before (the header was checked first), not a 401 telling the cookie\'s fate; with the header 401 as always',

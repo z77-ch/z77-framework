@@ -172,7 +172,9 @@ final class GatewayController
 
         $denied = $this->access($service, $method, $endpoint, $apiRequest);
         if ($denied !== null) {
-            return $denied;
+            // A header-less read gets a picture or the guard's refusal, nothing else — also when
+            // the device lacks the scope (ADR-057 addendum 2026-12-23; reported by a client project).
+            return $apiRequest->headerless ? null : $denied;
         }
 
         try {

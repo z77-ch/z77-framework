@@ -21,7 +21,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close
   with ×, Esc, a swipe down or the phone's back button. An optional `data-app-full-src` on the `<img>` names a larger picture for
   the viewer (a same-origin path only, anything else is ignored and `src` is shown). Runs under the app's enforced CSP (no inline style, same-origin pictures
-  only). New shell script `app-viewer.js`, loaded on every app page; no migration.
+  only). New shell script `app-viewer.js`, loaded on every app page; no migration. **Upgrade:** run the installer after
+  `composer update` so the new asset is published to `public/assets/api/js/` — until then `/app` answers 500 (reported by a
+  client project). A header-less picture read whose device lacks the scope now gets the guard's 403 `Missing X-Z77-App header.`
+  like every other refused header-less read, no longer the JSON «lacks the scope».
 - **module-api, kernel — the z77 App can show pictures a module serves (ADR-057 addendum 2026-12-23).** A service answers a
   picture with `ApiResult::image($path, $mime, $etag)` (JPEG, PNG, WebP, GIF only — SVG and other types throw); the gateway sends it
   with its exact type, `nosniff`, `inline`, `Cross-Origin-Resource-Policy: same-origin`, a sandbox CSP, `private, no-cache` and an
