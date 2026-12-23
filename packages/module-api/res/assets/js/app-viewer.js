@@ -6,6 +6,9 @@
  *       <img src="/api/v1/…?id=1" alt="Riss">    through the gallery's pictures in document order
  *   </div>
  *   <img src="/api/v1/…?id=2" data-app-zoom>     a single picture outside a gallery
+ *   <img src="…&size=s" data-app-full-src="/api/v1/…?id=3">   optional on any of them: the viewer
+ *                                                loads this larger picture instead of `src` — a
+ *                                                same-origin path only, anything else is ignored
  *
  * The click is caught on the document (event delegation), so a picture a screen inserts later — a
  * list built from the gateway — opens without any binding. The viewer loads the same `src` (the
@@ -107,6 +110,17 @@ _Z77.app.viewer = (function () {
         if (!prev) return false;
         var dt = tap.time - prev.time;
         return dt >= 0 && dt <= DOUBLE_TAP_MS && Math.abs(tap.x - prev.x) <= DOUBLE_TAP_PX && Math.abs(tap.y - prev.y) <= DOUBLE_TAP_PX;
+    }
+
+    /**
+     * `data-app-full-src` taken only as a path of this origin: `/…`, never `//host`, `/\host`, a
+     * scheme (`javascript:`, `data:`, `blob:`, `https:`), whitespace or a control character. null =
+     * not usable, the viewer falls back to the picture's `src`.
+     */
+    function sameOriginPath(value) {
+        if (typeof value !== 'string' || value.length > 2048) return null;
+        if (!/^\/(?![\/\\])/.test(value) || /[\\\s\u0000-\u001f\u007f]/.test(value)) return null;
+        return value;
     }
 
     var geometry = {
@@ -260,7 +274,8 @@ _Z77.app.viewer = (function () {
         });
         _img = img;
         ui.stage.appendChild(img);
-        img.src = source.currentSrc || source.src;
+        // The DOM property, as for `src`: a larger picture when the screen names one.
+        img.src = sameOriginPath(source.getAttribute('data-app-full-src')) || source.currentSrc || source.src;
 
         var many = _items.length > 1;
         ui.count.hidden = !many;
@@ -602,6 +617,7 @@ _Z77.app.viewer = (function () {
         open: function (img) { if (pick(img)) open(img); },
         close: closeViewer,
         isOpen: function () { return _open; },
-        geometry: geometry
+        geometry: geometry,
+        sameOriginPath: sameOriginPath
     };
 })();

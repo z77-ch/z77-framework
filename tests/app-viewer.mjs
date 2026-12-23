@@ -9,7 +9,8 @@
  *      view), zoom at a point keeps that point, pinch, the swipe decision, the double tap
  *   M  the markup contract: a click on an <img> in `data-app-gallery` (also one inserted later) or
  *      on a `data-app-zoom` one opens the viewer; another picture does not; the dialog's roles,
- *      «n / m», the caption from `alt`, loading and error text
+ *      «n / m», the caption from `alt`, loading and error text; `data-app-full-src` (owner
+ *      2026-12-23) is loaded instead of `src` when it is a same-origin path, else ignored
  *   H  the history: opening pushes ONE entry; ×, Esc and a swipe down go back over it; the phone's
  *      BACK closes without a second back; focus returns to the tapped picture; the page beneath
  *      is locked and inert while open, free again after
@@ -197,6 +198,12 @@ console.log('V. geometry');
     check('V7 double tap: within 300 ms and 30 px of the last tap', g.isDoubleTap({ time: 0, x: 0, y: 0 }, { time: 200, x: 10, y: -10 })
         && !g.isDoubleTap({ time: 0, x: 0, y: 0 }, { time: 400, x: 0, y: 0 }) && !g.isDoubleTap({ time: 0, x: 0, y: 0 }, { time: 100, x: 50, y: 0 })
         && !g.isDoubleTap(null, { time: 0, x: 0, y: 0 }));
+    const ok = ['/api/v1/p?id=1&size=full', '/x.jpg'];
+    const bad = ['//evil.example/x.jpg', '/\\evil.example/x.jpg', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'blob:https://app.test/1',
+        'https://evil.example/x.jpg', 'api/v1/p', ' /api/v1/p', '/api/v1/p x', '/api/v1/p\n', '', null, '/' + 'a'.repeat(2048)];
+    check('V8 data-app-full-src: a same-origin path is taken as it is; //host, /\\host, any scheme (javascript:, data:, blob:, https:), a relative path, whitespace or control characters are refused',
+        ok.every((v) => viewer.sameOriginPath(v) === v) && bad.every((v) => viewer.sameOriginPath(v) === null),
+        bad.filter((v) => viewer.sameOriginPath(v) !== null));
 }
 
 // ── M: markup contract ─────────────────────────────────────────────────────
@@ -250,6 +257,24 @@ console.log('M. markup contract');
     b.key('Escape');
     await settle();
     check('M14 one overlay only, however often it opens', b.doc.body.children.filter((c) => c.classList.contains('za-viewer')).length === 1);
+
+    b.pics[0].setAttribute('data-app-full-src', '/api/v1/p?id=1&size=full');
+    b.click(b.pics[0]);
+    check('M15 data-app-full-src present: the viewer loads that larger picture, not the src', b.shown().src === '/api/v1/p?id=1&size=full', b.shown().src);
+    b.key('ArrowRight');
+    check('M16 … a picture without it: the src', b.shown().src === b.pics[1].src, b.shown().src);
+    b.key('Escape');
+    await settle();
+    const refused = ['https://evil.example/x.jpg', 'javascript:alert(1)', 'data:image/png;base64,AAAA', '//evil.example/x.jpg', 'blob:https://app.test/1'];
+    const loaded = [];
+    for (const value of refused) {
+        b.pics[0].setAttribute('data-app-full-src', value);
+        b.click(b.pics[0]);
+        loaded.push(b.shown().src);
+        b.key('Escape');
+        await settle();
+    }
+    check('M17 a foreign, javascript:, data:, //host or blob: value is ignored: the src is loaded', loaded.every((src) => src === b.pics[0].src), loaded);
 }
 
 // ── H: history, focus, the page beneath ────────────────────────────────────

@@ -150,6 +150,7 @@ const MARKERS = [
     'packages/module-api/res/assets/js/app-viewer.js' => [
         'data-app-gallery',         // the shared picture viewer's markup contract (owner 2026-12-23)
         'zaViewer',                 // … its history entry: the phone's BACK closes the viewer
+        'data-app-full-src',        // … the larger picture a screen may name (same-origin path only)
         'Bild konnte nicht geladen werden.', // … and the error text of a picture that failed
     ],
     'packages/module-api/res/assets/js/app-sw.js' => [
