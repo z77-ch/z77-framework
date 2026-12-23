@@ -18,7 +18,14 @@
  *   (D) /app/anything else is a 404; the pages carry no device data (the cookie is on /api only);
  *   (E) the queue cards of `app.js` (source and min): a WAITING entry offers «Verwerfen» too, with
  *       its own question — the sign-out refusal «Erst senden oder verwerfen» always has its action
- *       (owner 2026-11-12); the cards are built with DOM nodes and textContent only.
+ *       (owner 2026-11-12); the cards are built with DOM nodes and textContent only;
+ *   (F) a tile asks the server before the camera opens (owner 2026-11-13);
+ *   (G) the shared picture viewer (`_Z77.app.viewer`, owner 2026-12-23): its script is on every app
+ *       page from /assets/ and served as JavaScript, the stylesheet carries its components, the
+ *       sprite its two icons, the CSP stays as it was (no `blob:`, no `data:`); its source builds
+ *       nodes with textContent, sets looks through the CSSOM only (never a `style` attribute),
+ *       pushes a history entry the BACK button closes, and the min carries it. Its behaviour
+ *       (gestures, history, focus) is tests/app-viewer.mjs.
  *
  * Run: php tests/app-shell.php
  */
@@ -232,6 +239,52 @@ check('F1 the shell offers allows(scope): askMe() again (offline = the last know
 check('F2 a tile tap opens the camera only AFTER the server allowed it — refused: the notice, no camera; a second tap while asking does nothing',
     $tileFn !== '' && preg_match('/shell\.allows\(SCOPE\)\.then\(function \(allowed\) \{.*?if \(!allowed\) \{.*?return;\s*\}.*?photoInput\.click\(\)/s', $tileFn) === 1
     && strpos($tileFn, 'photoInput.click()') > strpos($tileFn, 'shell.allows(SCOPE)') && str_contains($tileFn, "getAttribute('aria-busy') === 'true'"));
+
+// ── (G) the shared picture viewer ─────────────────────────────────────────────────────────
+echo "(G) picture viewer\n";
+// The sign-in page is $html now. The start page is asked again: in debug every page request
+// versions the assets anew and drops the older copies, so the hrefs are read from a fresh answer.
+[, , $startHtml] = $get('/app/');
+$viewerTag = '#<script src="(/assets/api/js/app-viewer_at-[^"]+\.js)" defer></script>#';
+$appAt     = strpos($startHtml, '/assets/api/js/app_at-');
+$viewerAt  = preg_match($viewerTag, $startHtml, $vm, PREG_OFFSET_CAPTURE) === 1 ? $vm[0][1] : false;
+check('G1 the start page loads the viewer from /assets/ (deferred, after _Z77.app); the sign-in page has it too (one layout for every app page)',
+    $viewerAt !== false && $appAt !== false && $viewerAt > $appAt && preg_match($viewerTag, $html) === 1);
+[$status, $lines, $body] = $viewerAt !== false ? $get($vm[1][0]) : [0, [], ''];
+check('G2 … the served file is JavaScript and is the viewer',
+    $status === 200 && str_contains(($values($lines, 'Content-Type')[0] ?? ''), 'javascript') && str_contains($body, '_Z77.app.viewer') && str_contains($body, 'data-app-gallery'),
+    $status . ' ' . implode(' | ', $values($lines, 'Content-Type')));
+$cssHref = preg_match('#<link rel="stylesheet" href="(/assets/api/css/app_at-[^"]+\.css)"#', $startHtml, $cm) === 1 ? $cm[1] : '';
+[$status, , $css] = $cssHref !== '' ? $get($cssHref) : [0, [], ''];
+check('G3 the served stylesheet carries the viewer\'s components: overlay, stage without browser gestures, picture, the page lock, × / prev / next, the zoom-in cursor of marked pictures',
+    $status === 200 && str_contains($css, '.za-viewer {') && preg_match('/\.za-viewer-stage \{[^}]*touch-action: none/', $css) === 1
+    && str_contains($css, '.za-viewer-img {') && str_contains($css, '.za-viewer-lock') && str_contains($css, '.za-viewer-close')
+    && str_contains($css, '.za-viewer-prev') && str_contains($css, '.za-viewer-next') && str_contains($css, '[data-app-gallery] img[src], img[data-app-zoom] { cursor: zoom-in; }'),
+    $cssHref . ' ' . $status);
+check('G4 the shell\'s sprite holds the viewer\'s icons (× and the forward chevron; back is za-i-back)',
+    str_contains($startHtml, '<symbol id="za-i-close"') && str_contains($startHtml, '<symbol id="za-i-forward"') && str_contains($startHtml, '<symbol id="za-i-back"'));
+check('G5 the app CSP is unchanged by the viewer: pictures from the own origin only — no blob:, no data:, no unsafe-inline style',
+    str_contains(AppController::CSP, "img-src 'self';") && str_contains(AppController::CSP, "style-src 'self';")
+    && !str_contains(AppController::CSP, 'blob:') && !str_contains(AppController::CSP, 'data:') && !str_contains(AppController::CSP, 'unsafe-'));
+$viewerJs  = (string) file_get_contents($root . '/packages/module-api/res/assets/js/app-viewer.js');
+$viewerMin = (string) file_get_contents($root . '/packages/module-api/res/assets/js/app-viewer.min.js');
+check('G6 the viewer source puts no data in as HTML and no script from elsewhere (Rule 7): no innerHTML / outerHTML / insertAdjacentHTML / document.write / eval / new Function',
+    $viewerJs !== '' && !preg_match('/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/', $viewerJs));
+check('G7 … looks only through the CSSOM (`.style.transform`, `.style.width`), never a style attribute or cssText (the CSP forbids `style=`), no blob: / data: picture',
+    str_contains($viewerJs, '_img.style.transform = ') && str_contains($viewerJs, '_img.style.width = ')
+    && !preg_match("/setAttribute\(\s*['\"]style|cssText|createObjectURL|['\"]blob:|['\"]data:/", $viewerJs));
+check('G8 … the caption is the alt text through textContent; the overlay is a modal dialog with a label; × a button named «Schliessen»',
+    str_contains($viewerJs, "ui.caption.textContent = img.alt") && str_contains($viewerJs, "root.setAttribute('role', 'dialog')")
+    && str_contains($viewerJs, "root.setAttribute('aria-modal', 'true')") && str_contains($viewerJs, "root.setAttribute('aria-label', 'Bildansicht')")
+    && str_contains($viewerJs, "'za-viewer-close', 'Schliessen'"));
+check('G9 … opened by a click on the document (delegation: pictures inserted later work), BACK closes it (pushState + popstate), the page beneath goes inert',
+    str_contains($viewerJs, "document.addEventListener('click'") && str_contains($viewerJs, "window.history.pushState({ zaViewer: true }, '')")
+    && str_contains($viewerJs, "window.addEventListener('popstate', onPopState)") && str_contains($viewerJs, 'child.inert = true'));
+check('G10 … Pointer Events for touch and mouse, the wheel, the German texts; the min carries them',
+    str_contains($viewerJs, "addEventListener('pointerdown'") && str_contains($viewerJs, "addEventListener('wheel'")
+    && str_contains($viewerJs, 'Bild konnte nicht geladen werden.') && str_contains($viewerJs, 'Bild wird geladen …')
+    && str_contains($viewerMin, 'data-app-gallery') && str_contains($viewerMin, 'zaViewer') && str_contains($viewerMin, 'Bild konnte nicht geladen werden.')
+    && str_contains($viewerMin, 'pointerdown'));
 
 if ($fail > 0) {
     echo "\n--- server log (tail) ---\n" . implode("\n", array_slice(file($base . '/server.log', FILE_IGNORE_NEW_LINES) ?: [], -25)) . "\n";

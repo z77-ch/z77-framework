@@ -147,6 +147,12 @@ const MARKERS = [
         'X-Z77-App-User',           // a queued send names its app user, the server checks it (API-QUEUE-OWNER-001)
         'app_user_mismatch',        // … and the 409 that keeps the entry as «foreign»
     ],
+    'packages/module-api/res/assets/js/app-viewer.js' => [
+        'data-app-gallery',         // the shared picture viewer's markup contract (owner 2026-12-23)
+        'zaViewer',                 // … its history entry: the phone's BACK closes the viewer
+        'data-app-full-src',        // … the larger picture a screen may name (same-origin path only)
+        'Bild konnte nicht geladen werden.', // … and the error text of a picture that failed
+    ],
     'packages/module-api/res/assets/js/app-sw.js' => [
         'z77-app-v3',               // the shell cache (v3: only real css/js kept); /api is never cached
     ],

@@ -42,7 +42,9 @@ final class AppController extends AbstractBaseController
     /**
      * The app pages' policy, enforced: scripts, styles, images, fetches, the worker and the
      * manifest from this origin only; no inline script or style, no plugin, no framing. The photo
-     * preview is a canvas (no `blob:` image), so `img-src 'self'` holds.
+     * preview is a canvas (no `blob:` image), so `img-src 'self'` holds; the picture viewer
+     * (`app-viewer.js`) shows a screen's same-origin `<img>` full screen and sets its transforms
+     * through the CSSOM, which `style-src 'self'` allows (a `style=` attribute it does not).
      */
     public const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
         . "connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; "
