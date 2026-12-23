@@ -14,6 +14,7 @@ use Z77\Core\DI,
     Z77\Shared\Api\ApiRequest,
     Z77\Shared\Api\ApiResult,
     Z77\Shared\Api\ApiServiceInterface,
+    Z77\Shared\Api\MediaApiServiceInterface,
     Z77\Shared\Api\ScopedApiServiceInterface,
     Z77\Shared\Auth\ApiPrincipal,
     Z77\Shared\Throttle\FileThrottle
@@ -48,6 +49,15 @@ use Z77\Core\DI,
  * a key is honoured for any principal ({@see IdempotencyStore}). A request that
  * names an app user (`X-Z77-App-User`, the app's queue) must come from it (409
  * `app_user_mismatch` otherwise, before idempotency and dispatch).
+ *
+ * A HEADER-LESS device read (an `<img>` of the app, no `X-Z77-App`; the guard let it pass,
+ * ADR-057 addendum 2026-12-23) is served only when the endpoint's service is a
+ * {@see MediaApiServiceInterface} whose servesMedia() names the path, and only when the service
+ * answers with a picture ({@see ApiResult::image()}). Checked FIRST, before version, throttle and
+ * endpoint lookup: every other header-less request gets the guard's own 403
+ * ({@see ApiKeyGuard::refuseHeaderless()}) exactly as before — no 404 tells a prober which
+ * endpoint exists. Past the opt-in, scope, rate limit, log line and principal are a device GET's.
+ * A picture is never the answer to a POST (500 `internal`, the service is wrong).
  */
 final class GatewayController
 {
@@ -85,9 +95,15 @@ final class GatewayController
             files: $isPost ? $request->getAllUploadedFiles() : [],
             principal: $principal,
             idempotencyKey: $isPost ? $request->getIdempotencyKey() : null,
+            headerless: $guard->isHeaderless(),
         );
 
-        $result   = $this->route($method, $slugs, $apiRequest, $request);
+        $result = $this->route($method, $slugs, $apiRequest, $request);
+        if ($result === null) {
+            // A header-less read this gateway does not serve: the guard's answer, its budget and
+            // its log line — the same as before the read exception existed (no second line here).
+            return $guard->refuseHeaderless();
+        }
         $response = ApiResponder::respond($apiRequest, $result);
 
         if ($request->isHead()) {
@@ -105,9 +121,21 @@ final class GatewayController
         return $response;
     }
 
-    /** @param list<string> $slugs */
-    private function route(string $method, array $slugs, ApiRequest $apiRequest, Request $request): ApiResult
+    /**
+     * @param list<string> $slugs
+     * @return ApiResult|null null = a header-less read that is not served (the caller answers
+     *                        with the guard's refusal); the result otherwise
+     */
+    private function route(string $method, array $slugs, ApiRequest $apiRequest, Request $request): ?ApiResult
     {
+        $media = null;
+        if ($apiRequest->headerless) {
+            $media = $this->mediaService($method, $slugs, $apiRequest);
+            if ($media === null) {
+                return null;
+            }
+        }
+
         if (!in_array($method, ['get', 'head', 'post'], true)) {
             return self::methodNotAllowed();
         }
@@ -133,9 +161,9 @@ final class GatewayController
         }
 
         $endpoint = $slugs[1] ?? '';
-        $service  = $endpoint === ''
+        $service  = $media ?? ($endpoint === ''
             ? null
-            : (new ServiceRegistry(DI::getModuleManager()))->resolve($endpoint);
+            : (new ServiceRegistry(DI::getModuleManager()))->resolve($endpoint));
         if ($service === null) {
             return $isPost
                 ? self::methodNotAllowed()
@@ -148,15 +176,32 @@ final class GatewayController
         }
 
         try {
-            if (!$isPost || $apiRequest->principal === null) {
-                return $service->handle($apiRequest);
+            if (!$isPost) {
+                $result = $service->handle($apiRequest);
+                // Header-less: a picture or the guard's refusal — never JSON, an error included.
+                return $apiRequest->headerless && !$result->isFile() ? null : $result;
+            }
+
+            // A picture answers a read only. Checked inside the store's callable too: a 500 is
+            // never kept, so a resend does not replay an empty payload in its place.
+            $handle = static function () use ($service, $apiRequest, $endpoint): ApiResult {
+                $result = $service->handle($apiRequest);
+                if (!$result->isFile()) {
+                    return $result;
+                }
+                error_log("api: service for '{$endpoint}' answered a POST with a picture — ApiResult::image() is for GET/HEAD only.");
+                return ApiResult::error('internal', 500, 'Internal error.');
+            };
+
+            if ($apiRequest->principal === null) {
+                return $handle();
             }
 
             $key = $apiRequest->idempotencyKey;
             if ($key === null) {
                 return $apiRequest->device() !== null
                     ? ApiResult::error('bad_request', 400, 'Idempotency-Key header required.')
-                    : $service->handle($apiRequest);
+                    : $handle();
             }
             if (preg_match(IdempotencyStore::KEY_PATTERN, $key) !== 1) {
                 return ApiResult::error('bad_request', 400, 'Malformed Idempotency-Key header.');
@@ -166,14 +211,41 @@ final class GatewayController
                 self::idempotencyScope($apiRequest->principal),
                 $key,
                 self::fingerprint($endpoint, $apiRequest),
-                static fn(): ApiResult => $service->handle($apiRequest)
+                $handle
             );
         } catch (\Throwable $e) {
             // The envelope never leaks internals; the real error goes to the
             // PHP error log for the operator.
             error_log("api: service for '{$endpoint}' failed: " . $e->getMessage());
             ErrorAlarm::raise($e); // caught here, so the kernel's exception handler never sees it
-            return ApiResult::error('internal', 500, 'Internal error.');
+            return $apiRequest->headerless ? null : ApiResult::error('internal', 500, 'Internal error.');
+        }
+    }
+
+    /**
+     * The service that may answer this header-less read, or null (the guard's refusal follows).
+     * Only a GET/HEAD of a device (the guard admits nothing else — asked again, second lock) to
+     * this version, whose endpoint resolves to a {@see MediaApiServiceInterface} that serves the
+     * path. A misdeclared endpoint (the registry or servesMedia() throws) is refused too, not turned into a 500
+     * that would tell the prober the endpoint is configured.
+     *
+     * @param list<string> $slugs
+     */
+    private function mediaService(string $method, array $slugs, ApiRequest $apiRequest): ?MediaApiServiceInterface
+    {
+        if (!in_array($method, ['get', 'head'], true) || $apiRequest->device() === null
+            || ($slugs[0] ?? '') !== self::VERSION || ($slugs[1] ?? '') === '') {
+            return null;
+        }
+        try {
+            $service = (new ServiceRegistry(DI::getModuleManager()))->resolve($slugs[1]);
+
+            return $service instanceof MediaApiServiceInterface && $service->servesMedia($apiRequest->slugs)
+                ? $service
+                : null;
+        } catch (\Throwable $e) {
+            error_log("api: endpoint '{$slugs[1]}' failed to answer servesMedia() for a header-less read: " . $e->getMessage());
+            return null;
         }
     }
 

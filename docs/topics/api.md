@@ -1,6 +1,6 @@
 # api
 
-2026-12-15
+2026-12-23
 
 ## entry
 
@@ -30,8 +30,10 @@ SOURCE=/packages/kernel/core/src/Services/ApiKeyGuard.php
 SOURCE=/packages/kernel/core/src/Services/RequestGuardInterface.php
 SOURCE=/packages/kernel/core/src/Http/Response/ApiResponder.php
 SOURCE=/packages/kernel/core/src/Http/Response/JsonResponse.php
+SOURCE=/packages/kernel/core/src/Http/Response/ApiImageResponse.php
 SOURCE=/packages/kernel/shared/src/Api/ApiServiceInterface.php
 SOURCE=/packages/kernel/shared/src/Api/ScopedApiServiceInterface.php
+SOURCE=/packages/kernel/shared/src/Api/MediaApiServiceInterface.php
 SOURCE=/packages/kernel/shared/src/Api/ApiRequest.php
 SOURCE=/packages/kernel/shared/src/Api/ApiResult.php
 SOURCE=/packages/kernel/shared/src/Api/ApiLog.php
@@ -145,6 +147,23 @@ refusal of VALUES is `ApiResult::invalidFields()`: 422 `invalid_fields` with
 `error.fields` (field → German message), replayed with its fields by the
 idempotency store (envelope addition 2026-11-12).
 
+**Pictures for the app — a read without `X-Z77-App` ([ADR-057 addendum 2026-12-23](../02-decisions/adr-057-api-device-channel.md)):**
+the app shows a module's pictures with `<img src="/api/v1/<endpoint>?id=…">` (first consumer: a
+client project's handover protocol, photos of defects in the drive, seen on a second phone). An
+image tag cannot send the header, so the guard lets a device-cookie GET/HEAD without it pass when
+`Sec-Fetch-Site`, where sent, is `same-origin` (and the `Origin` rule holds), marked header-less
+(`ApiKeyGuard::isHeaderless()` → `ApiRequest::$headerless`). The gateway decides FIRST: only a
+`MediaApiServiceInterface` (extends `ScopedApiServiceInterface`) whose `servesMedia($slugs)` says yes,
+and only its `ApiResult::image()` answer, goes out; every other header-less request — another
+endpoint, an unknown one, a JSON payload, a service error — gets `ApiKeyGuard::refuseHeaderless()`,
+the 403 `Missing X-Z77-App header.` of before (same budget, same guard log line, no 404 oracle).
+Scope, device rate limit, log line and principal stay a device GET's. `ApiResult::image($path, $mime,
+$etag)` accepts `image/jpeg|png|webp|gif` only and a readable file (else `\LogicException`); the
+responder sends `ApiImageResponse` with the exact type, `Content-Length`, `nosniff`, `inline`, CORP
+`same-origin`, CSP `default-src 'none'; sandbox`, `private, no-cache` and the ETag (the service's, else
+the file's sha256; 304 on a match, HEAD headers only). A picture never answers a POST (500
+`internal`, not kept). Writes, the machine channel and the `/app` CSP are unchanged.
+
 **App users — the e-mail-code sign-in ([ADR-058](../02-decisions/adr-058-app-users-email-code-login.md), 2026-11-12; pairing removed):**
 a device is signed in as an APP USER (`ApiAppUser`, `framework/api/app_users.json`):
 an account type of its own, no backend role, linked to exactly one person (a backend
@@ -165,7 +184,9 @@ never compare. A service may hand the responder its own wire headers
 AND 304 — a hint that only lived in the body would be blind exactly when the
 client is current — and the responder sets `Cache-Control`/`ETag` after them,
 so the envelope's two can never be overridden. The framework does not read
-them (a broker project: `X-<Project>-Retry-After` while another process rebuilds its stock). Contract details (status codes, error codes, key rotation,
+them (a broker project: `X-<Project>-Retry-After` while another process rebuilds its stock).
+A picture (`ApiResult::image()`, 2026-12-23) is the one answer that is not JSON and not
+`no-store`: `private, no-cache` with its ETag, so the phone keeps it and revalidates. Contract details (status codes, error codes, key rotation,
 `.htaccess` pass-through): the envelope doc, frozen after the first client pilot.
 
 - Consumers keep the snapshot pattern: SSR from the local snapshot, TTL
@@ -436,6 +457,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 - When resolving a device → MUST check device, app user active, linked person present and filter the scopes by the person's roles from the store on EVERY request; MUST NOT read `ApiDevice::scopes` or reinterpret `owner_id` as an app user
 - When adding an anonymous API call → MUST add it to `ApiKeyGuard::ANONYMOUS_SLUGS` only after an owner decision; MUST keep such a call anonymous (a principal routes it through the idempotency store, which keeps response headers)
 - When a client sends a writing request on the device channel → MUST send `Idempotency-Key` (a UUID per logical submission, reused on resend)
+- When a service hands a picture to the app (`<img src="/api/v1/…">`) → MUST implement `MediaApiServiceInterface`, name the scope in `scopeFor('get', …)`, open only the picture paths in `servesMedia()` and answer them with `ApiResult::image()` (jpeg, png, webp, gif — never SVG), after checking the file exists (else an error result); MUST NOT check `X-Z77-App`, `Sec-Fetch-Site` or `$request->headerless` itself, MUST NOT answer JSON on a path it opens, and MUST NOT return a picture to a POST (ADR-057 addendum 2026-12-23)
 - When a service refuses the VALUES of a request → MUST return `ApiResult::invalidFields($fields)` (422 `invalid_fields`, field → message for the person, in `error.fields`); MUST NOT invent another error shape or put field messages into `message`
 - When a module offers a screen to the phone → MUST declare it under `appScreens` in its own config (scope, title, template and scripts of that module) and build its lists with DOM nodes + `textContent`; MUST NOT add a screen to module-api, MUST NOT write inline script or `style=` (the app CSP is enforced)
 - When the app shell stores something on the device → MUST store only what the screens show and the waiting submissions; MUST NOT store a credential, token or role flag (the device cookie is HttpOnly and stays so); MUST delete a queue entry only after the server confirmed it
@@ -467,6 +489,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 ## pending
 
+- **Owed run — the header-less picture read 2026-12-23** (ADR-057 addendum): `php tests/api-device-channel.php` (G1–G28), `php tests/api-stateless-guard.php` (H1–H14); `php tests/api-contract-throttle.php` unchanged but runs over the changed `ApiResponder`. Not seen in a browser or on a phone: an `<img>` of `/app` with the device cookie (`Path=/api`, SameSite=Strict) and `Sec-Fetch-Site: same-origin`, Safari before 16.4 (no `Sec-Fetch-*`), the 304 revalidation of `private, no-cache`. No framework consumer yet — the first is a client project's handover protocol.
 - **Owed run — external review fixes 2026-12-12** (API-EXT-2026-12-12): `php tests/api-device-channel.php` (B22–B23, C16a–C16h), `php tests/api-stateless-guard.php` (G1–G3), `php tests/login-code-store.php` (E1–E2), `php tests/cross-origin-post.php` (E2), `node tests/app-queue.mjs` (S2a–S2e). No harness covers the verify re-read (API-VERIFY-RECHECK-001 — no seam between the first read and `devices->issue()`). Deploy side effects: the idempotency records and machine-connection throttle counters of before orphan once (new key); a resend in flight at deploy time may get 409 `idempotency_conflict` for up to 24 h (new fingerprint).
 - **Owner's look owed — `module-api-app-users-ui` G6b–G6c ran green 2026-12-09 (72/0)** (list-columns C4, 2026-12-09): the column chooser on «App-Benutzer» — the ids, the default render, a hidden set (head, list row and `_row` alone in the same six cells), the trait's `apply()` line, the help. Section G registers a `CsrfService` double before the list renders (the chooser's token); the real-stack section I renders the page with the chooser too. Owner's look: Stammdaten › System › App-Benutzer — «Spalten» left of «Zurücksetzen», hide «Funktionen», «Übernehmen», switch to «Alle»: the choice holds.
 - **API-002 — operator alerting, broker-project side**: framework `AlertService` built 2026-09-02 ([`alert.md`](alert.md)); the first client project's caller is wired and its API client swapped (API-005, done in that project's repository). Remaining: the broker project's `last_used_at` aging watch (alert.md ALERT-002) — REQUIRED before go-live; state there unverified.

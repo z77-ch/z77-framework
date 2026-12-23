@@ -210,3 +210,76 @@ in [`topics/security.md`](../topics/security.md) `## known issues`.
 3. **Decision 3, denials count** (EXT-API-04, API-LOG-ANON-001): every 403 of the header/Origin rule
    counts against the same anonymous budget as a 401 (30 per /64 and hour) and past it answers the
    unlogged 429; the gateway writes no log line for an anonymous 429.
+
+---
+
+## Addendum 2026-12-23 — reading a picture without X-Z77-App
+
+Owner decision 2026-12-23. An exception to decision 3 for READING pictures; writes are unchanged.
+
+**Context.** The z77 App must show pictures a module serves. The first consumer is a client
+project's handover protocol: the photos of defects are taken on one phone, uploaded and stored in
+the drive; a second phone, signed in as an app user with the right scope, opens the protocol and
+must see them. The page builds `<img src="/api/v1/<endpoint>?id=…">`. Two things were missing: every
+endpoint answered JSON, and an `<img>` cannot send `X-Z77-App: 1` — decision 3 answered it 403.
+
+**Decision.**
+
+- **A. A picture answer.** `ApiResult::image(string $path, string $mime, ?string $etag = null)` —
+  `image/jpeg`, `image/png`, `image/webp`, `image/gif` only (exact, `ApiResult::IMAGE_TYPES`). SVG,
+  any other type and a path that is not a readable file throw a `\LogicException` at construction:
+  a programming error, not a wire answer; a missing picture is the service's to check and answer as
+  an error. `ApiResponder` maps it onto `ApiImageResponse` (kernel, created only there — not
+  `FileResponse`, which decides its 304 inside `send()`, has no `getStatus()`/`omitBody()`, answers
+  `Range` and sends only `sandbox` without `Cross-Origin-Resource-Policy`). Headers: the exact
+  `Content-Type`, `Content-Length`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Content-Security-Policy: default-src 'none'; sandbox`,
+  `Cache-Control: private, no-cache`, the `ETag` — the service's tag, else the file's sha256 (exact;
+  the file is read anyway to be sent). A matching `If-None-Match` is a 304 without type, length and
+  disposition; HEAD sends the headers only. A picture never answers a POST (500 `internal`, not kept
+  by the idempotency store).
+- **B. A header-less read, opt-in per endpoint.** `ApiKeyGuard` lets a device-cookie request without
+  `X-Z77-App: 1` pass when it is a GET or HEAD, its `Sec-Fetch-Site` — where the browser sends one — is
+  `same-origin` (`same-site`, `cross-site`, `none` → the 403 of before), and its `Origin`, where sent,
+  names this host (unchanged); a header-less request whose cookie then fails (unknown, revoked, named
+  twice) gets that 403 too, not a 401 — the header used to be checked first. It marks the request header-less (`ApiKeyGuard::isHeaderless()` →
+  `ApiRequest::$headerless`, a named argument defaulting to false). The gateway checks such a request
+  FIRST: only when the endpoint's service implements `MediaApiServiceInterface` (kernel/shared, extends
+  `ScopedApiServiceInterface`) and `servesMedia($slugs)` says yes, and only when the service then
+  answers `ApiResult::image()`, is it served. Every other header-less request — another endpoint, an
+  unknown one or another version, a JSON payload, an error of the service, an exception — gets
+  `ApiKeyGuard::refuseHeaderless()`: the same 403 `Missing X-Z77-App header.`, counted against the same
+  anonymous budget (the unlogged 429 past it), the same guard log line. Past the opt-in, the scope
+  (`scopeFor('get', …)`), the device's rate limit, the log line and the principal are those of any
+  device GET. A request WITH the header reaches the same service as always. The machine (bearer)
+  channel is unchanged, no idempotency is involved, the `/app` CSP stays (`img-src 'self'` admits
+  same-origin pictures), the service worker keeps never touching `/api`.
+
+**Why this is safe.** The header is CSRF protection, and CSRF is about writes: a GET changes nothing,
+and the exception is GET/HEAD only — every write keeps decision 3 unchanged. It is opt-in per
+endpoint and path, and the only answer that may go out is a raster picture with `nosniff`, CORP
+`same-origin` (another site cannot even embed it) and a sandbox CSP (a browser that renders it on its
+own gets a document without any right); a JSON payload is never sent to a header-less request. A
+foreign page could not read the picture anyway (no CORS), `Sec-Fetch-Site: same-origin` names the
+app's own page as the requester wherever a browser sends it, and SameSite=Strict keeps the cookie off
+every cross-site request in the first place. Nothing the gateway answers a refused request tells a
+prober more than before: the opt-in is decided before version, throttle and endpoint lookup, so no
+404 reveals which endpoint exists. P4 of ADR-058 is untouched: showing a picture has neither a
+binding nor an outward effect.
+
+**Consequences.**
+
+- Kernel: `ApiResult::image()`, `ApiResult::isFile()`, `ApiResult::IMAGE_TYPES`;
+  `MediaApiServiceInterface`; `ApiRequest::$headerless`; `ApiImageResponse`;
+  `ApiResponder::respond()` returns `JsonResponse|ApiImageResponse`; `ApiKeyGuard::isHeaderless()`,
+  `refuseHeaderless()`; `Request::getFetchSite()`. module-api: `GatewayController` (the opt-in check,
+  the picture-on-POST refusal).
+- Envelope v1, additively: a 200 may carry a picture instead of JSON, with `private, no-cache`
+  instead of `no-store`.
+- An address typed into the address bar or opened in a new tab (`Sec-Fetch-Site: none`) is refused:
+  the picture shows in the app only.
+- A refused header-less read (a picture deleted meanwhile answers the service's 404, which is turned
+  into the 403) counts against the anonymous budget of the source /64 — 30 per hour, served pictures
+  are not affected.
+- No framework consumer yet; the first is a client project's handover protocol. Tested by
+  `tests/api-device-channel.php` (G) and `tests/api-stateless-guard.php` (H) — written, not run yet.

@@ -15,9 +15,10 @@ documented separately.
   session, no locale/navigation logic, no page cache. No cookie on the machine
   channel; the device channel (below, added 2026-11-12) authenticates with one
   HttpOnly cookie instead of a bearer key.
-- Requests and responses are JSON, `Content-Type: application/json; charset=utf-8`.
-- Every response carries `Cache-Control: no-store` (per-tenant payloads behind
-  one URL must never be cached by an intermediary).
+- Requests and responses are JSON, `Content-Type: application/json; charset=utf-8`
+  — except a picture (added 2026-12-23, device channel below).
+- Every JSON response carries `Cache-Control: no-store` (per-tenant payloads behind
+  one URL must never be cached by an intermediary); a picture carries `private, no-cache`.
 - `HEAD` is accepted wherever `GET` is and returns the same headers with no
   body (monitoring tools HEAD health endpoints).
 - Query parameters (e.g. `lang`, dataset selectors) are passed through to the
@@ -89,6 +90,18 @@ Additive — nothing above changes for a machine client. Decision and reasoning:
   queue sends it). When it differs from the calling device's app user the answer is
   409 `app_user_mismatch`, before idempotency and the service: nothing runs, nothing
   is kept. A precondition, never a credential.
+- **Pictures, read without `X-Z77-App`** (added 2026-12-23, ADR-057 addendum): the app
+  shows them with `<img>`, which cannot send the header. A device-cookie GET/HEAD without
+  it passes when `Sec-Fetch-Site`, if sent, is `same-origin` (`Origin` rule as above) — and
+  is served only on an endpoint path that opts in and only with a picture: 200 with the
+  exact `Content-Type` (`image/jpeg`, `image/png`, `image/webp`, `image/gif`),
+  `Content-Length`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Content-Security-Policy: default-src 'none';
+  sandbox`, `Cache-Control: private, no-cache` and an `ETag` (304 on a matching
+  `If-None-Match`; HEAD without body). Every other header-less request — any other path or
+  endpoint, a JSON or error answer, any write, `Sec-Fetch-Site` `same-site` / `cross-site` /
+  `none` — is the 403 `forbidden` («Missing X-Z77-App header.») it was before, counted the
+  same way. With the header the same path answers as usual.
 - **Revocation:** a revoked device gets 401 `unauthorized` on its next request,
   like an unknown cookie (no oracle) — also when its app user was deactivated or the
   linked person deleted, and for a device row from the pairing era.
@@ -101,9 +114,9 @@ Additive — nothing above changes for a machine client. Decision and reasoning:
 
 | Code | When | Body |
 |---|---|---|
-| 200 | success, payload delivered | service payload (JSON) |
+| 200 | success, payload delivered | service payload (JSON); on an opted-in picture path the picture's bytes (added 2026-12-23) |
 | 202 | accepted, the effect happens elsewhere (added 2026-11-12, ADR-058: `POST /api/v1/devices/login`, answered for every address alike) | service payload (JSON) |
-| 304 | conditional GET, content unchanged (see revalidation) | empty |
+| 304 | conditional GET, content unchanged (see revalidation) — also for a picture | empty |
 | 400 | malformed request: missing/invalid `Idempotency-Key`, missing address or code of the sign-in (device channel, added 2026-11-12) | error body |
 | 401 | missing/unparseable/unknown/revoked key (no oracle which) | error body + `WWW-Authenticate: Bearer` |
 | 403 | valid key, but endpoint/dataset not allowed for this tenant; device channel: scope missing, endpoint not open to devices, `X-Z77-App`/`Origin` rule violated, sign-in code refused (one answer for every reason) | error body |

@@ -24,7 +24,13 @@
  *   - ExceptionHandler on a stateless request: JSON error envelope, never
  *     HTML — even for a dotted path (FileNotFoundException short-circuit);
  *   - the device cookie named twice in the raw Cookie header (one planted from a
- *     sibling host, PHP keeps the first silently) → 401 (API-COOKIE-DUP-001).
+ *     sibling host, PHP keeps the first silently) → 401 (API-COOKIE-DUP-001);
+ *   - a device read WITHOUT X-Z77-App (an `<img>` of the app, ADR-057 addendum
+ *     2026-12-23): a cookie GET/HEAD whose Sec-Fetch-Site is absent or same-origin
+ *     passes, marked header-less; same-site, cross-site, none and every write keep
+ *     the 403; a header-less request whose cookie fails gets the same 403 (not a 401);
+ *     refuseHeaderless() is that 403 unchanged. Whether the gateway serves
+ *     it: tests/api-device-channel.php (G).
  *
  * Run: php tests/api-stateless-guard.php
  */
@@ -328,6 +334,74 @@ $check('G3 … also when the second name only becomes the same in PHP (URL-encod
     $r instanceof JsonResponse && $readPrivate($r, 'status') === 401);
 unset($_SERVER['HTTP_X_Z77_APP'], $_SERVER['HTTP_COOKIE']);
 $_COOKIE = [];
+
+// ── H. a device read without X-Z77-App (ADR-057 addendum 2026-12-23) ─────────
+
+/** A guard over a Request with the device cookie, a method and the fetch headers set. */
+$deviceGuard = function (string $method, ?string $fetchSite, bool $appHeader = false, ?string $origin = null) use ($guardWith, $deviceDeclared): ApiKeyGuard {
+    unset($_SERVER['HTTP_X_Z77_APP'], $_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_COOKIE']);
+    if ($appHeader) { $_SERVER['HTTP_X_Z77_APP'] = '1'; }
+    if ($fetchSite !== null) { $_SERVER['HTTP_SEC_FETCH_SITE'] = $fetchSite; }
+    if ($origin !== null) { $_SERVER['HTTP_ORIGIN'] = $origin; }
+    $_SERVER['HTTP_HOST'] = 'example.ch';
+    $_COOKIE = [ApiKeyGuard::DEVICE_COOKIE => 'good-cookie'];
+    $guard = $guardWith($deviceDeclared);
+    (new ReflectionProperty(Request::class, 'method'))->setValue(DI::getRequest(), $method);
+    return $guard;
+};
+$isMissingHeader = fn($r): bool => $r instanceof JsonResponse && $readPrivate($r, 'status') === 403
+    && $readPrivate($r, 'data') === ['error' => ['code' => 'forbidden', 'message' => 'Missing X-Z77-App header.']]
+    && $readPrivate($r, 'headers') === ['Cache-Control' => 'no-store'];
+
+$guard = $deviceGuard('get', 'same-origin');
+$check('H1 cookie GET without X-Z77-App, Sec-Fetch-Site same-origin → pass, header-less, the device principal',
+    $guard->enforce() === null && $guard->isHeaderless() === true && $guard->getPrincipal()?->deviceId === '3');
+$guard = $deviceGuard('get', null);
+$check('H2 … without Sec-Fetch-Site (an older browser) → pass, header-less', $guard->enforce() === null && $guard->isHeaderless() === true);
+$guard = $deviceGuard('head', 'Same-Origin');
+$check('H3 … HEAD, the header value in any case → pass, header-less', $guard->enforce() === null && $guard->isHeaderless() === true);
+$guard = $deviceGuard('get', 'same-origin', true);
+$check('H4 WITH X-Z77-App → pass, NOT header-less', $guard->enforce() === null && $guard->isHeaderless() === false);
+$check('H5 Sec-Fetch-Site same-site, cross-site, none → 403 Missing X-Z77-App header, as before',
+    $isMissingHeader($deviceGuard('get', 'same-site')->enforce())
+    && $isMissingHeader($deviceGuard('get', 'cross-site')->enforce())
+    && $isMissingHeader($deviceGuard('get', 'none')->enforce()));
+$check('H6 a header-less POST → 403, also same-origin with this host as Origin (writes keep the rule)',
+    $isMissingHeader($deviceGuard('post', 'same-origin', false, 'https://example.ch')->enforce())
+    && $isMissingHeader($deviceGuard('post', null)->enforce()));
+$r = $deviceGuard('get', 'same-origin', false, 'https://evil.example')->enforce();
+$check('H7 header-less GET with a foreign Origin → 403 Foreign origin',
+    $r instanceof JsonResponse && $readPrivate($r, 'status') === 403
+    && ($readPrivate($r, 'data')['error']['message'] ?? '') === 'Foreign origin.');
+$check('H8 refuseHeaderless() is the same 403', $isMissingHeader($deviceGuard('get', 'same-origin')->refuseHeaderless()));
+$check('H9 isHeaderless() before enforce → LogicException', (function () use ($deviceGuard) {
+    try { $deviceGuard('get', 'same-origin')->isHeaderless(); return false; }
+    catch (LogicException) { return true; }
+})());
+
+$guard = $deviceGuard('get', 'same-origin');
+$_COOKIE = [ApiKeyGuard::DEVICE_COOKIE => 'dead-cookie'];
+$check('H12 header-less with a cookie that does not resolve → the 403 of before, not a 401', $isMissingHeader($guard->enforce()));
+$guard = $deviceGuard('get', 'same-origin');
+$_SERVER['HTTP_COOKIE'] = ApiKeyGuard::DEVICE_COOKIE . '=good-cookie; ' . ApiKeyGuard::DEVICE_COOKIE . '=planted';
+$check('H13 … the device cookie named twice → the same 403', $isMissingHeader($guard->enforce()));
+$guard = $deviceGuard('get', 'same-origin', true);
+$_COOKIE = [ApiKeyGuard::DEVICE_COOKIE => 'dead-cookie'];
+$r = $guard->enforce();
+$check('H14 … WITH the header a dead cookie stays a 401', $r instanceof JsonResponse && $readPrivate($r, 'status') === 401);
+
+unset($_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_X_Z77_APP'], $_SERVER['HTTP_COOKIE']);
+$_COOKIE = [];
+$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer good-key';
+$guard = $guardWith(['api' => $declared['api'] + $deviceDeclared['api']]);
+$check('H10 a bearer request is never header-less (machine channel unchanged)', $guard->enforce() === null && $guard->isHeaderless() === false);
+unset($_SERVER['HTTP_AUTHORIZATION']);
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'same-origin';
+$r = $guardWith($deviceDeclared)->enforce();
+$check('H11 header-less without any cookie → 401 Missing bearer key, as before',
+    $r instanceof JsonResponse && $readPrivate($r, 'status') === 401
+    && ($readPrivate($r, 'data')['error']['message'] ?? '') === 'Missing bearer key.');
+unset($_SERVER['HTTP_SEC_FETCH_SITE']);
 
 // ── E. ExceptionHandler envelope on a stateless request (subprocess) ─────────
 

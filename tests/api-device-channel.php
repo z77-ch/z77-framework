@@ -38,7 +38,15 @@
  *       each other;
  *   (F) app users (ApiAppUsers): A9 admin only, the actor rule, uniqueness, minimum roles per
  *       scope, the e-mail change (codes spent, old address told), deactivate (devices revoked,
- *       codes spent), reactivate (no device back), the accountRemovedListeners entry.
+ *       codes spent), reactivate (no device back), the accountRemovedListeners entry;
+ *   (G) the picture read without X-Z77-App (ADR-057 addendum 2026-12-23): an `<img>` GET/HEAD
+ *       (Sec-Fetch-Site absent or same-origin) to an opted-in path answers the picture with
+ *       its fixed header set, the exact bytes and a 304 on a matching If-None-Match; every
+ *       other header-less request — another service, another path, a JSON or error answer, a
+ *       POST, same-site / cross-site / none, an unknown endpoint or version — gets the guard's
+ *       403 of before, counted against the same anonymous budget; scope, log line and principal
+ *       stay a device GET's; WITH the header the path still works; a picture never answers a
+ *       POST; ApiResult::image() refuses SVG, other types and a missing file.
  *
  * Run: php tests/api-device-channel.php
  */
@@ -70,6 +78,7 @@ use Z77\Core\Config\AuthRole;
 use Z77\Core\Config\Config;
 use Z77\Core\DI;
 use Z77\Core\Http\Request;
+use Z77\Core\Http\Response\ApiImageResponse;
 use Z77\Core\Http\Response\JsonResponse;
 use Z77\Core\Libraries\CacheManager;
 use Z77\Core\Services\ApiKeyGuard;
@@ -90,6 +99,7 @@ use Z77\Persistence\Resolver\UnifiedEntityManager;
 use Z77\Shared\Api\ApiRequest;
 use Z77\Shared\Api\ApiResult;
 use Z77\Shared\Api\ApiServiceInterface;
+use Z77\Shared\Api\MediaApiServiceInterface;
 use Z77\Shared\Api\ScopedApiServiceInterface;
 use Z77\Shared\Auth\ApiPrincipal;
 use Z77\Shared\Auth\AuthUser;
@@ -224,6 +234,44 @@ final class HarnessAdminService implements ScopedApiServiceInterface
     }
 }
 
+/**
+ * Test-only picture endpoint, the shape of a client project's handover protocol (photos of
+ * defects): `photos/<id>` a picture, `photos/list` JSON (not opted in), `photos/json` opted in but
+ * answering JSON, `photos/missing` opted in but answering 404, `photos/secret` a scope the test
+ * devices lack, `photos/upload` a POST that wrongly answers with a picture.
+ */
+final class HarnessPhotoService implements MediaApiServiceInterface
+{
+    public static string $file = '';
+    public static int $executed = 0;
+    public static ?bool $sawHeaderless = null;
+
+    public function scopeFor(string $method, array $slugs): ?string
+    {
+        return match (true) {
+            ($slugs[0] ?? '') === 'secret' => $method === 'get' ? 'admin.manage' : null,
+            ($slugs[0] ?? '') === 'upload' => $method === 'post' ? 'receipt.capture' : null,
+            default                        => $method === 'get' ? 'receipt.capture' : null,
+        };
+    }
+
+    public function servesMedia(array $slugs): bool
+    {
+        return ($slugs[0] ?? '') !== 'list';
+    }
+
+    public function handle(ApiRequest $request): ApiResult
+    {
+        self::$executed++;
+        self::$sawHeaderless = $request->headerless;
+        return match ($request->slugs[0] ?? '') {
+            'list', 'json' => ApiResult::payload(['photos' => ['1', '2'], 'by' => $request->device()?->ownerName]),
+            'missing'      => ApiResult::error('unknown_dataset', 404, 'No such photo.'),
+            default        => ApiResult::image(self::$file, 'image/jpeg'),
+        };
+    }
+}
+
 $fakeModuleManager = function (array $configsByModule): ModuleManager {
     $mm = new class extends ModuleManager {
         public array $fakeConfigs = [];
@@ -279,20 +327,23 @@ $readPrivate = fn(object $obj, string $prop) => (new ReflectionProperty($obj::cl
 
 /**
  * One request through guard + gateway. $h: headers as `Name => value`
- * (Authorization, X-Z77-App, Origin, Idempotency-Key, Remote-Addr). $cookie: the device
- * cookie's value, or a map name => value (the login nonce beside it).
+ * (Authorization, X-Z77-App, Origin, Idempotency-Key, Remote-Addr, Sec-Fetch-Site). $cookie: the
+ * device cookie's value, or a map name => value (the login nonce beside it). A picture answer
+ * (ApiImageResponse) is sent into a buffer: `body` holds its bytes, `data` stays empty; for JSON
+ * `body` is null. In the CLI header() and http_response_code() only warn once output has begun —
+ * the headers are read from the object, the warnings suppressed.
  *
- * @return array{status:int, data:array, headers:array}
+ * @return array{status:int, data:array, headers:array, body:?string}
  */
 $call = function (string $method, string $path, array $h = [], string|array|null $cookie = null, array $post = [], array $files = [], ?ModuleManager $mm = null, array $query = [])
     use ($channelOn, $readPrivate): array {
-    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'HTTP_X_Z77_APP', 'HTTP_X_Z77_APP_USER', 'HTTP_ORIGIN', 'HTTP_IDEMPOTENCY_KEY', 'REMOTE_ADDR', 'HTTPS'] as $k) {
+    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION', 'HTTP_X_Z77_APP', 'HTTP_X_Z77_APP_USER', 'HTTP_ORIGIN', 'HTTP_IDEMPOTENCY_KEY', 'REMOTE_ADDR', 'HTTPS', 'HTTP_SEC_FETCH_SITE'] as $k) {
         unset($_SERVER[$k]);
     }
     $_SERVER['HTTP_HOST'] = 'example.ch';
     $map = ['Authorization' => 'HTTP_AUTHORIZATION', 'X-Z77-App' => 'HTTP_X_Z77_APP', 'Origin' => 'HTTP_ORIGIN',
             'Idempotency-Key' => 'HTTP_IDEMPOTENCY_KEY', 'Remote-Addr' => 'REMOTE_ADDR', 'User-Agent' => 'HTTP_USER_AGENT',
-            'X-Z77-App-User' => 'HTTP_X_Z77_APP_USER'];
+            'X-Z77-App-User' => 'HTTP_X_Z77_APP_USER', 'Sec-Fetch-Site' => 'HTTP_SEC_FETCH_SITE'];
     foreach ($h as $name => $value) {
         $_SERVER[$map[$name]] = $value;
     }
@@ -317,12 +368,23 @@ $call = function (string $method, string $path, array $h = [], string|array|null
     DI::getInstance()->set('ApiKeyGuard', $guard, true);
 
     $response = $guard->enforce() ?? (new GatewayController('handleAction'))->run();
+    if ($response instanceof ApiImageResponse) {
+        ob_start();
+        @$response->send();
+        return [
+            'status'  => $response->getStatus(),
+            'data'    => [],
+            'headers' => $readPrivate($response, 'headers'),
+            'body'    => (string) ob_get_clean(),
+        ];
+    }
     assert($response instanceof JsonResponse);
 
     return [
         'status'  => $response->getStatus(),
         'data'    => $readPrivate($response, 'data'),
         'headers' => $readPrivate($response, 'headers'),
+        'body'    => null,
     ];
 };
 
@@ -994,6 +1056,166 @@ $refusals = array_filter($logLines('access-refused'), static fn(array $r): bool 
 check('F14 a code sign-in is a line of the sign-in log, a wrong code a refused one; no address in either',
     $signedIn !== [] && array_filter($signedIn, static fn(array $r): bool => !is_int($r['user']) || $r['name'] !== null) === []
     && $refusals !== [] && !str_contains((string) json_encode([$signedIn, $refusals]), '@'), count($signedIn) . '/' . count($refusals));
+
+// ── G. a picture read without X-Z77-App (ADR-057 addendum 2026-12-23) ───────────────────────
+echo "G. header-less picture reads\n";
+
+$photoConfig = $apiConfig;
+$photoConfig['apiServices']['photos'] = HarnessPhotoService::class;
+$withPhotos = $fakeModuleManager(['api' => $photoConfig]);
+
+$photoBytes = "\xFF\xD8\xFF\xE0" . random_bytes(3000) . "\xFF\xD9";
+HarnessPhotoService::$file = $base . '/defect-12.jpg';
+file_put_contents(HarnessPhotoService::$file, $photoBytes);
+$photoTag = '"' . hash('sha256', $photoBytes) . '"';
+
+$inspector    = $user('ines', 'Ines Prüfer', [AuthRole::EDITOR]);
+$inspectorApp = $appUsers->create($chefId, 'ines@example.ch', ApiAppUser::REALM_BACKEND, (string) $inspector->getId(), ['receipt.capture']);
+$viewer       = $devices->issue($inspectorApp, 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537');
+$viewerId     = explode('.', $viewer['cookie'])[0];
+$blind        = $devices->issue($appUsers->create($chefId, 'blind@example.ch', ApiAppUser::REALM_BACKEND, (string) $user('blind', 'Ohne Recht', [AuthRole::EDITOR])->getId(), []), null);
+
+$img = ['Sec-Fetch-Site' => 'same-origin']; // an <img> of /app: no X-Z77-App, no Origin (a same-origin GET sends none)
+$photo = fn(string $method, string $path, array $h = [], ?string $cookie = null): array
+    => $call($method, $path, $h, $cookie ?? $viewer['cookie'], [], [], $withPhotos);
+// The guard's answer to a header-less request before 2026-12-23, compared field by field.
+$refusedAsBefore = fn(array $r): bool => $r['status'] === 403 && $r['body'] === null
+    && $r['data'] === ['error' => ['code' => 'forbidden', 'message' => 'Missing X-Z77-App header.']]
+    && $r['headers'] === ['Cache-Control' => 'no-store'];
+$apiLog      = fn(): string => (string) @file_get_contents($base . '/logs/api.log');
+$apiLogLines = fn(): int => substr_count($apiLog(), "\n");
+
+$runs = HarnessPhotoService::$executed;
+$r    = $photo('get', '/api/v1/photos/12', $img);
+$h    = $r['headers'];
+check('G1 header-less GET (Sec-Fetch-Site: same-origin) to an opted-in picture → 200, the exact bytes',
+    $r['status'] === 200 && $r['body'] === $photoBytes && HarnessPhotoService::$executed === $runs + 1, $r['status'] . ' / ' . strlen((string) $r['body']));
+check('G2 … Content-Type image/jpeg, Content-Length, nosniff, inline, CORP same-origin, CSP default-src none + sandbox, private no-cache, ETag = sha256 of the file',
+    ($h['Content-Type'] ?? '') === 'image/jpeg' && ($h['Content-Length'] ?? '') === (string) strlen($photoBytes)
+    && ($h['X-Content-Type-Options'] ?? '') === 'nosniff' && ($h['Content-Disposition'] ?? '') === 'inline'
+    && ($h['Cross-Origin-Resource-Policy'] ?? '') === 'same-origin'
+    && ($h['Content-Security-Policy'] ?? '') === "default-src 'none'; sandbox"
+    && ($h['Cache-Control'] ?? '') === 'private, no-cache' && ($h['ETag'] ?? '') === $photoTag, json_encode($h));
+check('G3 … the service saw the request as header-less (ApiRequest::$headerless)', HarnessPhotoService::$sawHeaderless === true);
+check('G4 … logged as the device, 200 (log line and principal as any device GET)',
+    str_contains($apiLog(), ' device:' . $viewerId . ' GET /api/v1/photos/12 200'));
+
+$r = $photo('get', '/api/v1/photos/12');
+check('G5 header-less without Sec-Fetch-Site (an older browser) → 200 too', $r['status'] === 200 && $r['body'] === $photoBytes);
+
+$r = $photo('head', '/api/v1/photos/12', $img);
+check('G6 HEAD → 200, the same headers, no body',
+    $r['status'] === 200 && $r['body'] === '' && $r['headers'] === $h, json_encode($r['headers']));
+
+$_SERVER['HTTP_IF_NONE_MATCH'] = $photoTag;
+$r = $photo('get', '/api/v1/photos/12', $img);
+unset($_SERVER['HTTP_IF_NONE_MATCH']);
+check('G7 a matching If-None-Match → 304, no body, ETag and the fixed set; no type, length or disposition',
+    $r['status'] === 304 && $r['body'] === '' && ($r['headers']['ETag'] ?? '') === $photoTag
+    && ($r['headers']['Cross-Origin-Resource-Policy'] ?? '') === 'same-origin' && ($r['headers']['Cache-Control'] ?? '') === 'private, no-cache'
+    && !isset($r['headers']['Content-Type'], $r['headers']['Content-Length'], $r['headers']['Content-Disposition']), json_encode($r['headers']));
+$_SERVER['HTTP_IF_NONE_MATCH'] = '"another"';
+$r = $photo('get', '/api/v1/photos/12', $img);
+unset($_SERVER['HTTP_IF_NONE_MATCH']);
+check('G8 … another tag → 200 with the bytes', $r['status'] === 200 && $r['body'] === $photoBytes);
+
+$r = $photo('get', '/api/v1/photos/12', $app);
+check('G9 WITH X-Z77-App (and Origin) the same path still answers the picture; the service sees headerless false',
+    $r['status'] === 200 && $r['body'] === $photoBytes && HarnessPhotoService::$sawHeaderless === false);
+
+$runs = HarnessPhotoService::$executed;
+$r    = $photo('get', '/api/v1/photos/list', $img);
+check('G10 header-less to a path the service does not open (servesMedia false) → the 403 of before; the service never ran',
+    $refusedAsBefore($r) && HarnessPhotoService::$executed === $runs, json_encode($r));
+$r = $photo('get', '/api/v1/photos/list', $app);
+check('G11 … WITH the header that path answers its JSON', $r['status'] === 200 && ($r['data']['photos'] ?? null) === ['1', '2']);
+$r  = $photo('get', '/api/v1/devices/me', $img);
+$r2 = $photo('get', '/api/v1/receipts', $img);
+check('G12 header-less to a JSON service (devices/me, a scoped receipt service) → the same 403',
+    $refusedAsBefore($r) && $refusedAsBefore($r2), json_encode([$r, $r2]));
+$r  = $photo('get', '/api/v1/nope', $img);
+$r2 = $photo('get', '/api/v2/photos/12', $img);
+$r3 = $photo('get', '/api/v1', $img);
+check('G13 header-less to an unknown endpoint, version or none → the same 403, no 404 telling which exists',
+    $refusedAsBefore($r) && $refusedAsBefore($r2) && $refusedAsBefore($r3), json_encode([$r['status'], $r2['status'], $r3['status']]));
+
+$runs = HarnessPhotoService::$executed;
+$r    = $photo('get', '/api/v1/photos/json', $img);
+check('G14 an opted-in path whose service answers JSON → the 403, the payload never sent',
+    $refusedAsBefore($r) && HarnessPhotoService::$executed === $runs + 1 && !str_contains((string) json_encode($r), 'Ines'), json_encode($r));
+$r  = $photo('get', '/api/v1/photos/missing', $img);
+$r2 = $photo('get', '/api/v1/photos/missing', $app);
+check('G15 … an error answer header-less → the 403 too; WITH the header the 404 as usual',
+    $refusedAsBefore($r) && $r2['status'] === 404 && $code($r2) === 'unknown_dataset', json_encode([$r, $r2['status']]));
+
+$r  = $call('post', '/api/v1/photos/12', $img, $viewer['cookie'], [], [], $withPhotos);
+$r2 = $call('post', '/api/v1/photos/upload', ['Origin' => 'https://example.ch', 'Sec-Fetch-Site' => 'same-origin', 'Idempotency-Key' => 'd0d0d0d0-0000-4000-8000-000000000001'], $viewer['cookie'], [], [], $withPhotos);
+check('G16 a header-less POST → 403 Missing X-Z77-App (writes keep the header rule), also with Origin and same-origin',
+    $r['status'] === 403 && ($r['data']['error']['message'] ?? '') === 'Missing X-Z77-App header.'
+    && $refusedAsBefore($r2), json_encode([$r, $r2]));
+
+$r  = $photo('get', '/api/v1/photos/12', ['Sec-Fetch-Site' => 'cross-site']);
+$r2 = $photo('get', '/api/v1/photos/12', ['Sec-Fetch-Site' => 'same-site']);
+$r3 = $photo('get', '/api/v1/photos/12', ['Sec-Fetch-Site' => 'none']);
+check('G17 Sec-Fetch-Site cross-site, same-site or none (a typed address, a new tab) → the 403 of before',
+    $refusedAsBefore($r) && $refusedAsBefore($r2) && $refusedAsBefore($r3), json_encode([$r['status'], $r2['status'], $r3['status']]));
+$r = $photo('get', '/api/v1/photos/12', $img + ['Origin' => 'https://evil.example']);
+check('G18 header-less with a foreign Origin → 403 Foreign origin (the Origin rule stays)',
+    $r['status'] === 403 && ($r['data']['error']['message'] ?? '') === 'Foreign origin.', json_encode($r['data']));
+
+$r  = $photo('get', '/api/v1/photos/secret', $img);
+$r2 = $photo('get', '/api/v1/photos/12', $img, $blind['cookie']);
+check('G19 a scope the device lacks → the usual refusal (403 «lacks the scope»), header-less as with the header',
+    $r['status'] === 403 && ($r['data']['error']['message'] ?? '') === 'This device lacks the scope for this endpoint.'
+    && $r2['status'] === 403 && ($r2['data']['error']['message'] ?? '') === 'This device lacks the scope for this endpoint.', json_encode([$r['data'], $r2['data']]));
+$r  = $photo('get', '/api/v1/photos/12', $img, $viewerId . '.' . str_repeat('0', 64));
+$r2 = $photo('get', '/api/v1/photos/12', $app, $viewerId . '.' . str_repeat('0', 64));
+check('G20 header-less with a dead cookie → the 403 of before (the header was checked first), not a 401 telling the cookie\'s fate; with the header 401 as always',
+    $refusedAsBefore($r) && $r2['status'] === 401 && $code($r2) === 'unauthorized', json_encode([$r, $r2['status']]));
+
+$runs = HarnessPhotoService::$executed;
+$r1   = $call('post', '/api/v1/photos/upload', $app + ['Idempotency-Key' => 'd0d0d0d0-0000-4000-8000-000000000002'], $viewer['cookie'], [], [], $withPhotos);
+$r2   = $call('post', '/api/v1/photos/upload', $app + ['Idempotency-Key' => 'd0d0d0d0-0000-4000-8000-000000000002'], $viewer['cookie'], [], [], $withPhotos);
+check('G21 a picture as the answer to a POST → 500 internal, not kept (the resend runs again)',
+    $r1['status'] === 500 && $code($r1) === 'internal' && $r1['body'] === null && $r2['status'] === 500 && HarnessPhotoService::$executed === $runs + 2,
+    $r1['status'] . ',' . $r2['status'] . ' / runs +' . (HarnessPhotoService::$executed - $runs));
+
+$r = $call('get', '/api/v1/photos/12', $bearer, null, [], [], $withPhotos);
+check('G22 the machine channel unchanged: a bearer GET reaches the service as before (here: the picture), headerless false',
+    $r['status'] === 200 && $r['body'] === $photoBytes && HarnessPhotoService::$sawHeaderless === false);
+
+// The refusal counts against the anonymous budget like the guard's (API-LOG-ANON-001): 30 per /64 and
+// hour with a log line each (principal `-`, from the guard — the gateway writes none), then the unlogged 429.
+$before   = $apiLogLines();
+$statuses = [];
+for ($i = 0; $i < 31; $i++) {
+    $statuses[] = $photo('get', '/api/v1/photos/list', $img + ['Remote-Addr' => '192.0.2.77'])['status'];
+}
+$tail = array_slice(explode("\n", trim($apiLog())), -30);
+check('G23 thirty refused header-less reads → 403 and ONE guard line each (`-`); the 31st → 429, no line',
+    array_slice($statuses, 0, 30) === array_fill(0, 30, 403) && $statuses[30] === 429 && $apiLogLines() === $before + 30
+    && array_filter($tail, static fn(string $l): bool => !str_contains($l, ' - GET /api/v1/photos/list 403')) === [],
+    implode(',', $statuses) . ' / lines +' . ($apiLogLines() - $before));
+$r = $photo('get', '/api/v1/photos/12', $img + ['Remote-Addr' => '192.0.2.77']);
+check('G24 … a served picture from the same /64 is not throttled by that budget', $r['status'] === 200 && $r['body'] === $photoBytes);
+
+$svg = $base . '/plan.svg';
+file_put_contents($svg, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+check('G25 ApiResult::image() with SVG → LogicException', throws(fn() => ApiResult::image($svg, 'image/svg+xml'), LogicException::class));
+check('G26 … with text/html, text/plain, a parameter or upper case → LogicException',
+    throws(fn() => ApiResult::image(HarnessPhotoService::$file, 'text/html'), LogicException::class)
+    && throws(fn() => ApiResult::image(HarnessPhotoService::$file, 'text/plain'), LogicException::class)
+    && throws(fn() => ApiResult::image(HarnessPhotoService::$file, 'image/jpeg; charset=binary'), LogicException::class)
+    && throws(fn() => ApiResult::image(HarnessPhotoService::$file, 'IMAGE/JPEG'), LogicException::class));
+check('G27 … with a missing file or a directory → LogicException',
+    throws(fn() => ApiResult::image($base . '/no-such-photo.jpg', 'image/jpeg'), LogicException::class)
+    && throws(fn() => ApiResult::image($base, 'image/png'), LogicException::class));
+$own = ApiResult::image(HarnessPhotoService::$file, 'image/webp', 'v7');
+check('G28 … the four raster types pass; a service tag is kept, else the file\'s sha256',
+    $own->isFile() && !$own->isError() && $own->etag === 'v7' && $own->mime === 'image/webp' && $own->data === []
+    && ApiResult::image(HarnessPhotoService::$file, 'image/png')->etag === hash('sha256', $photoBytes)
+    && ApiResult::image(HarnessPhotoService::$file, 'image/gif')->isFile()
+    && !ApiResult::payload([])->isFile());
 
 // ── result ───────────────────────────────────────────────────────────────────
 
