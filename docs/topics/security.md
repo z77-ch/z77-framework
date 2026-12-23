@@ -1,6 +1,6 @@
 # security
 
-2026-12-20
+2026-12-23
 
 ## entry
 
@@ -104,6 +104,11 @@ z77 is open source — anything shipped is public, including the default admin h
   counters, the cap marker and the operator alert exist only for an app user's address, and
   every mail goes out after the response (security review M1). Details and the accepted residual risks:
   [`api.md`](api.md) «app users», ADR-058.
+  The device channel's CSRF rule (`X-Z77-App: 1` on every cookie request, ADR-057 decision 3) has ONE
+  exception since 2026-12-23: a GET/HEAD for a picture the app shows with `<img>` — only where the
+  endpoint opts in (`MediaApiServiceInterface`), only with `Sec-Fetch-Site` absent or `same-origin`,
+  only a raster picture with `nosniff`, CORP `same-origin` and a sandbox CSP; everything else stays the
+  403 of before, every write keeps the header ([ADR-057 addendum 2026-12-23](../02-decisions/adr-057-api-device-channel.md)).
 
 ## install / setup model (agreed 2026-06-02)
 

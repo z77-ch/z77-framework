@@ -16,6 +16,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-api, kernel — the z77 App can show pictures a module serves (ADR-057 addendum 2026-12-23).** A service answers a
+  picture with `ApiResult::image($path, $mime, $etag)` (JPEG, PNG, WebP, GIF only — SVG and other types throw); the gateway sends it
+  with its exact type, `nosniff`, `inline`, `Cross-Origin-Resource-Policy: same-origin`, a sandbox CSP, `private, no-cache` and an
+  ETag (304, HEAD). An `<img src="/api/v1/…">` of the app may read it without `X-Z77-App` when the service implements
+  `MediaApiServiceInterface` and opens the path in `servesMedia()`, and the browser names the request `same-origin` (or sends no
+  `Sec-Fetch-Site`); every other request without the header, and every write, gets the 403 of before. Scopes, rate limit and log
+  are a device GET's. `ApiResponder::respond()` now returns `JsonResponse|ApiImageResponse`. No migration.
 - **module-debtor, module-order, kernel — the group head «Gruppe» in orders, invoices and credit notes.** A new row type: a title
   (with the optional code) over article / priced lines and text lines indented beneath it, one level, no package inside a group.
   «+ Gruppe» in the order window and the invoice editor. After the group's last line a closing row «Total {Titel}» shows the sum of
