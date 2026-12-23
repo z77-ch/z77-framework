@@ -80,8 +80,10 @@ SOURCE=/packages/module-api/res/view/templates/App/AppController/loginAction.tpl
 SOURCE=/packages/module-api/res/assets/css/app.css
 SOURCE=/packages/module-api/res/assets/js/app.js
 SOURCE=/packages/module-api/res/assets/js/app-sw.js
+SOURCE=/packages/module-api/res/assets/js/app-viewer.js
 SOURCE=/tests/app-shell.php
 SOURCE=/tests/app-queue.mjs
+SOURCE=/tests/app-viewer.mjs
 RUNTIME=/skeleton/data/framework/api/devices.json
 RUNTIME=/skeleton/data/framework/api/app_users.json
 RUNTIME=/skeleton/var/lib/api/login
@@ -402,6 +404,31 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
   version dropped; kept only with its own content type, `isAssetType`; a cache silent for
   `CACHE_MS` = 2 s counts as a miss), never `/api`.
   The queue is NOT in the worker (no Background Sync on iOS): it flushes when the app is open.
+- **Picture viewer** (`_Z77.app.viewer`, `app-viewer.js`, owner 2026-12-23) — ONE full-screen viewer
+  for every screen, opt-in by markup, no code in the screen:
+  `<div data-app-gallery><img src="/api/v1/…" alt="…">…</div>` (every `<img>` in it; the viewer pages
+  through the nearest gallery's pictures in document order) or `<img src="…" data-app-zoom>` (one
+  picture alone). The click is caught on the document, so pictures a screen inserts later work; a
+  picture with `tabindex="0"` opens with Enter / Space too. It loads the same `src` (the browser
+  cache serves it, a header-less read of the 2026-12-23 addendum), fits it to the screen on black,
+  shows «n / m», the `alt` as caption (`textContent`), «Bild wird geladen …» and «Bild konnte nicht
+  geladen werden.». Gestures (Pointer Events, touch and mouse alike): pinch and wheel zoom 1×–5×,
+  double tap / double click 2.5× at the point and back to fit, pan while zoomed (clamped — the
+  picture never leaves the screen), swipe left / right at fit (and ← →, «Vorheriges / Nächstes
+  Bild» buttons) for the next / previous picture, no wrap. Close: ×, Esc, a swipe down at fit, the
+  phone's BACK — opening pushes ONE history entry (`{zaViewer: true}`, same URL), BACK pops it and
+  closes, × / Esc / swipe close and go back over it (`history.back()`), so no entry stays; the shell
+  itself uses no history, so nothing else listens. While open: `role="dialog"` `aria-modal="true"`
+  «Bildansicht», focus on × (Tab stays in the viewer), the page beneath `inert` and not scrolling
+  (`za-viewer-lock` on `<html>`), focus back to the tapped picture on close (it gets `tabindex="-1"`
+  when it had none). CSP: nodes + `textContent` only, sizes and transforms through the CSSOM
+  (`el.style.transform`), never a `style` attribute; icons `za-i-close` / `za-i-forward` / `za-i-back`
+  in the shell's sprite; styles `za-viewer…` in `app.css`. A file of its own beside `app.js` (gesture
+  UI apart from the device channel and the queue, its geometry testable alone), loaded by the
+  shell's layout on every app page after `app.js`. The worker needs no new cache name: the file is a
+  versioned `/assets/…_at-…` asset and cached first-use like the others. Tested by
+  `tests/app-viewer.mjs` (geometry, markup, history, gestures in a fake DOM) and `tests/app-shell.php`
+  (G: served, styled, CSP unchanged, source rules).
 - **No help** in the shell: `AppController` attaches no `*.help` and `html-app-skeleton` renders no
   help trigger — the pages explain themselves in short lines (sign-in hints, notices). The app's
   workflow is explained to the backend in the base-knowledge guide `Backend/Guide/appUsers.help`
@@ -460,6 +487,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 - When a service hands a picture to the app (`<img src="/api/v1/…">`) → MUST implement `MediaApiServiceInterface`, name the scope in `scopeFor('get', …)`, open only the picture paths in `servesMedia()` and answer them with `ApiResult::image()` (jpeg, png, webp, gif — never SVG), after checking the file exists (else an error result); MUST NOT check `X-Z77-App`, `Sec-Fetch-Site` or `$request->headerless` itself, MUST NOT answer JSON on a path it opens, and MUST NOT return a picture to a POST (ADR-057 addendum 2026-12-23)
 - When a service refuses the VALUES of a request → MUST return `ApiResult::invalidFields($fields)` (422 `invalid_fields`, field → message for the person, in `error.fields`); MUST NOT invent another error shape or put field messages into `message`
 - When a module offers a screen to the phone → MUST declare it under `appScreens` in its own config (scope, title, template and scripts of that module) and build its lists with DOM nodes + `textContent`; MUST NOT add a screen to module-api, MUST NOT write inline script or `style=` (the app CSP is enforced)
+- When a module screen shows pictures → MUST mark them for the shared viewer (`data-app-gallery` on the container, or `data-app-zoom` on a single `<img>`) and leave zoom, pan, paging and close to `_Z77.app.viewer`; MUST NOT build its own zoom or full-screen view, MUST NOT put a picture into a `blob:` / `data:` URL (the app CSP has `img-src 'self'`)
 - When the app shell stores something on the device → MUST store only what the screens show and the waiting submissions; MUST NOT store a credential, token or role flag (the device cookie is HttpOnly and stays so); MUST delete a queue entry only after the server confirmed it
 - When signing a device out → MUST refuse while the queue holds unsent entries and MUST clear the kept answers afterwards
 - When the app shell queues or sends a submission → MUST stamp it with the app user signed in now and send only the entries of that app user, with `X-Z77-App-User: <entry.appUser>`; on 409 `app_user_mismatch` MUST keep the entry untouched (neither resend nor drop) and reload; MUST clear the kept answers on a successful sign-in (another person may have used the browser before)
@@ -489,6 +517,7 @@ module-api owns a GENERIC shell; the module that owns a target contributes its s
 
 ## pending
 
+- **Live check owed — the picture viewer on a phone (iPhone + Android)** (`_Z77.app.viewer`, 2026-12-23): pinch, double tap, swipe left / right and down, pan at the edge, the back button / back gesture (Android) and the history after ×, the page beneath not scrolling (iOS standalone), focus back on the picture; desktop: wheel, drag, double click, ← → Esc. Harnesses written, not run yet: `node tests/app-viewer.mjs` (V1–V7, M1–M14, H1–H9, G1–G11), `php tests/app-shell.php` (G1–G10). No framework screen uses it yet — the first is a client project's handover protocol.
 - **Live check owed — the header-less picture read 2026-12-23** (ADR-057 addendum): harnesses green 2026-12-23 (`api-device-channel` 161/0 with G1–G28, `api-stateless-guard` 54/0 with H1–H14, `api-contract-throttle` 52/0). Owner decisions 2026-12-23: `Sec-Fetch-Site: none` stays refused (a picture shows only inside the app; zoom and a full-screen view happen in the app), a service's 404 to a header-less read stays the guard's 403, `private, no-cache` stays. Not seen in a browser or on a phone: an `<img>` of `/app` with the device cookie (`Path=/api`, SameSite=Strict) and `Sec-Fetch-Site: same-origin`, Safari before 16.4 (no `Sec-Fetch-*`), the 304 revalidation of `private, no-cache`. No framework consumer yet — the first is a client project's handover protocol.
 - **Owed run — external review fixes 2026-12-12** (API-EXT-2026-12-12): `php tests/api-device-channel.php` (B22–B23, C16a–C16h), `php tests/api-stateless-guard.php` (G1–G3), `php tests/login-code-store.php` (E1–E2), `php tests/cross-origin-post.php` (E2), `node tests/app-queue.mjs` (S2a–S2e). No harness covers the verify re-read (API-VERIFY-RECHECK-001 — no seam between the first read and `devices->issue()`). Deploy side effects: the idempotency records and machine-connection throttle counters of before orphan once (new key); a resend in flight at deploy time may get 409 `idempotency_conflict` for up to 24 h (new fingerprint).
 - **Owner's look owed — `module-api-app-users-ui` G6b–G6c ran green 2026-12-09 (72/0)** (list-columns C4, 2026-12-09): the column chooser on «App-Benutzer» — the ids, the default render, a hidden set (head, list row and `_row` alone in the same six cells), the trait's `apply()` line, the help. Section G registers a `CsrfService` double before the list renders (the chooser's token); the real-stack section I renders the page with the chooser too. Owner's look: Stammdaten › System › App-Benutzer — «Spalten» left of «Zurücksetzen», hide «Funktionen», «Übernehmen», switch to «Alle»: the choice holds.

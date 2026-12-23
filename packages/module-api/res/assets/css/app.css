@@ -280,3 +280,106 @@
 }
 .za-done-mark .za-icon { width: 40px; height: 40px; stroke-width: 2.2; }
 .za-done-wait { background: var(--za-warn-bg); color: var(--za-warn-text); }
+
+/* ── picture viewer (_Z77.app.viewer, app-viewer.js) ───────────────────── */
+/* A screen marks its pictures — `data-app-gallery` on a container, or `data-app-zoom` on a single
+ * <img> — and the shell's viewer opens them full screen. Sizes and transforms of the picture are
+ * set through the CSSOM by the script; nothing here needs a `style=` attribute. */
+[data-app-gallery] img[src], img[data-app-zoom] { cursor: zoom-in; }
+
+.za-viewer-lock, .za-viewer-lock .za-body { overflow: hidden; }
+
+.za-viewer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    background: #000000;
+    color: #ffffff;
+    overscroll-behavior: contain;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.za-viewer-stage {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    touch-action: none; /* the viewer takes pinch, pan and swipe — not the browser */
+}
+.za-viewer-zoomed .za-viewer-stage { cursor: grab; }
+.za-viewer-img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    max-width: none;
+    transform: translate(-50%, -50%);
+    transform-origin: 50% 50%;
+    will-change: transform;
+    -webkit-user-drag: none;
+    pointer-events: none; /* the stage gets every pointer */
+}
+.za-viewer-anim .za-viewer-img { transition: transform 0.22s ease-out; }
+
+.za-viewer-status {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 15px;
+    color: var(--za-bar-soft);
+    pointer-events: none;
+}
+.za-viewer-count {
+    position: absolute;
+    top: calc(14px + env(safe-area-inset-top));
+    left: 16px;
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.za-viewer-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.6);
+    font-size: 14px;
+    text-align: center;
+    pointer-events: none;
+}
+.za-viewer-button {
+    font: inherit;
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.za-viewer-button:disabled { opacity: 0.3; cursor: default; }
+.za-viewer-button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.za-viewer-close { top: calc(8px + env(safe-area-inset-top)); right: 8px; }
+.za-viewer-prev, .za-viewer-next { top: 50%; margin-top: -22px; }
+.za-viewer-prev { left: 8px; }
+.za-viewer-next { right: 8px; }
+.za-viewer-zoomed .za-viewer-prev, .za-viewer-zoomed .za-viewer-next { display: none; }
