@@ -27,6 +27,7 @@ if (!is_file($root . '/vendor/autoload.php')) {
 }
 require __DIR__ . '/support/real-flow-site.php';
 require __DIR__ . '/support/real-flow-server.php';
+require __DIR__ . '/support/TestJpeg.php';
 
 $pass = 0;
 $fail = 0;
@@ -100,7 +101,8 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($assets, F
     }
 }
 
-$jpeg = "\xFF\xD8\xFF\xE0 jpeg bytes \0\xff";
+// A real JPEG: the public original is its copy without metadata, which a stand-in could not give (ADR-016 addendum 2026-12-26).
+$jpeg = TestJpeg::bytes();
 $pdf  = "%PDF-1.4\n";
 $row = static function (int $id, int $folder, string $slug, string $ext, string $mime, string $kind, array $variants = [], array $extra = []) use ($site, $jpeg, $pdf): array {
     $bytes = $ext === 'pdf' ? $pdf : $jpeg;

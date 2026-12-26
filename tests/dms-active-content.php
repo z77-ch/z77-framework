@@ -10,7 +10,10 @@
  *   (A) the safe extension list is one constant, shared with the guard, and holds nothing active;
  *   (B) `materialize()` refuses every unsafe combination: an active extension, an active MIME, a
  *       mismatch in either direction, a variant judged by its OWN extension and MIME;
- *   (C) `materialize()` still writes the safe ones, byte-identical, in a public active folder only;
+ *   (C) `materialize()` still writes the safe ones, byte-identical, in a public active folder only
+ *       (the original of an image: its public copy — the blob stand-in here answers every name with
+ *       the same file); an image format without a public copy (AVIF) gets none (ADR-016 addendum
+ *       2026-12-26);
  *   (D) the bodies: the base guard is the verified handler block and nothing else, the partition
  *       guard adds nosniff and no type of its own (read by content: no Apache here);
  *   (E) an old or changed guard is replaced, an identical one is left alone and costs no sweep;
@@ -256,7 +259,7 @@ echo "(C) materialize() writes the safe ones\n";
 $withGuards = static fn (string $file): array => sorted(['.htaccess', 'oeffentlich/.htaccess', $file]);
 $allowed = [
     ['image', 'jpg', 'image/jpeg'], ['image', 'jpeg', 'image/jpeg'], ['image', 'png', 'image/png'], ['image', 'gif', 'image/gif'],
-    ['image', 'webp', 'image/webp'], ['image', 'avif', 'image/avif'], ['image', 'bmp', 'image/bmp'], ['image', 'ico', 'image/x-icon'],
+    ['image', 'webp', 'image/webp'], ['image', 'bmp', 'image/bmp'], ['image', 'ico', 'image/x-icon'],
     ['image', 'ico', 'image/vnd.microsoft.icon'], ['pdf', 'pdf', 'application/pdf'], ['video', 'mp4', 'video/mp4'], ['video', 'm4v', 'video/x-m4v'],
     ['video', 'webm', 'video/webm'], ['video', 'mov', 'video/quicktime'], ['video', 'ogv', 'video/ogg'], ['audio', 'mp3', 'audio/mpeg'],
     ['audio', 'm4a', 'audio/x-m4a'], ['audio', 'wav', 'audio/x-wav'], ['audio', 'ogg', 'audio/ogg'], ['audio', 'oga', 'audio/ogg'],
@@ -269,6 +272,9 @@ foreach ($allowed as [$kind, $ext, $mime]) {
     check("{$ext} as {$mime} → copy and both guards", tree($media) === $withGuards($file), json_encode(tree($media)));
     check("{$ext}: the copy is the blob's bytes", @file_get_contents("{$media}/{$file}") === file_get_contents($source));
 }
+rrm($media);
+$svc->materialize($doc('image', 'avif', 'image/avif'));
+check('an image format without a public copy (AVIF, a safe extension): no copy', tree($media) === [], json_encode(tree($media)));
 rrm($media);
 $svc->materialize($doc('video', 'mp4', 'video/mp4', 2, ['s' => ['ext' => 'jpg', 'width' => 10]]), 's');
 check("a video's poster: copied under its own extension and MIME", tree($media) === $withGuards('oeffentlich/datei.s.jpg'), json_encode(tree($media)));

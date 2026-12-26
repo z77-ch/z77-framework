@@ -18,7 +18,9 @@
  *       image, protected (folder or own mode), inactive (document or folder chain);
  *   (E) author text is escaped (alt, caption), a link is scheme-gated;
  *   (F) a preserved original (thumbnail only) joins the srcset; an image without measured
- *       size renders its original alone;
+ *       size renders its original alone; the original's token is the clean-copy token
+ *       (publicOriginalToken), a variant's stays its own checksum prefix; an image format
+ *       without a clean public copy (SVG) renders nothing (owner 2026-12-26);
  *   (G) the gallery skips a bad item and renders '' when none is left.
  *
  * Run: php tests/content-media-blocks.php
@@ -192,6 +194,7 @@ foreach ([
     $doc(16, 5, 'original', ['w' => 3000, 'h' => 2000, 'variants' => ['s' => ['w' => 160, 'h' => 107, 'ext' => 'jpg']]]),
     $doc(17, 2, 'logo', ['ext' => 'svg', 'mime' => 'image/svg+xml', 'w' => null, 'h' => null]),
     $doc(18, 2, 'entwurf', ['variants' => $ladder, 'active' => false]),
+    $doc(20, 2, 'karte', ['w' => null, 'h' => null]),
     $doc(19, 2, 'klein', ['w' => 800, 'h' => 600, 'variants' => [
         's' => ['w' => 160, 'h' => 120, 'ext' => 'jpg'], 'm' => ['w' => 480, 'h' => 360, 'ext' => 'jpg'],
         'l' => ['w' => 800, 'h' => 600, 'ext' => 'jpg'], 'xl' => ['w' => 800, 'h' => 600, 'ext' => 'jpg']]]),
@@ -277,12 +280,19 @@ foreach (['/\\evil.example', "/\t/evil.example", '/\\/evil.example'] as $bad) {
 
 echo "(F) preserved original, image without size\n";
 $html = $image->render(['documentId' => 16, 'alt' => 'O'], $md);
+$cleanToken = DocumentService::publicOriginalToken(str_repeat('6', 64), 'image');
 check('thumbnail only: the original joins the srcset and is the src',
-    str_contains($html, 'srcset="/media/bilder/team/original.s.jpg?v=66666666 160w, /media/bilder/team/original.jpg?v=66666666 3000w"')
-    && str_contains($html, 'src="/media/bilder/team/original.jpg?v=66666666"') && str_contains($html, 'width="3000" height="2000"'), $html);
+    str_contains($html, 'srcset="/media/bilder/team/original.s.jpg?v=66666666 160w, /media/bilder/team/original.jpg?v=' . $cleanToken . ' 3000w"')
+    && str_contains($html, 'src="/media/bilder/team/original.jpg?v=' . $cleanToken . '"') && str_contains($html, 'width="3000" height="2000"'), $html);
+check('the original\'s token is the clean-copy token, not the checksum prefix',
+    $cleanToken !== '66666666' && preg_match('/^[0-9a-f]{8}$/', $cleanToken) === 1, $cleanToken);
+$html = $image->render(['documentId' => 20, 'alt' => 'Karte'], $md);
+$cleanToken = DocumentService::publicOriginalToken(str_repeat('0', 64), 'image');
+check('no size, no variants: the original alone, no srcset, no width',
+    $html === '<figure class="media-image"><img class="media-image__img" src="/media/bilder/karte.jpg?v=' . $cleanToken . '" alt="Karte" loading="lazy" decoding="async"></figure>', $html);
 $html = $image->render(['documentId' => 17, 'alt' => 'Logo'], $md);
-check('no size, no variants (SVG): the original alone, no srcset, no width',
-    $html === '<figure class="media-image"><img class="media-image__img" src="/media/bilder/logo.svg?v=77777777" alt="Logo" loading="lazy" decoding="async"></figure>', $html);
+check('SVG (no clean public copy): nothing renders, the predicate agrees',
+    $html === '' && !$svc->isPubliclyDelivered($documents->rows[17]), $html);
 
 // ── (G) gallery ─────────────────────────────────────────────────────────────────────────
 

@@ -8,14 +8,18 @@
  * that serves an existing file itself, like Apache, but it does not read `.htaccess`. What is
  * load-bearing:
  *
- *   (A) `/media`, public, an HTML, SVG and XML document and a JPEG polyglot named `.html`: answered
- *       safely by PHP, every hit, and no copy is written;
- *   (B) `/media`, public, a JPEG and a PDF: the copy is written, the next hit is static;
+ *   (A) `/media`, public, an HTML and XML document and a JPEG polyglot named `.html`: answered
+ *       safely by PHP, every hit, and no copy is written; an SVG, a HEIC (image formats without a
+ *       public copy, ADR-016 addendum 2026-12-26): 404, no copy;
+ *   (B) `/media`, public, a JPEG and a PDF: the copy is written, the next hit is static; a JPEG
+ *       with EXIF (GPS, camera) is delivered WITHOUT it, with the public copy's ETag, the static
+ *       copy too;
  *   (C) one request to a non-existent `/media/...` path repairs an old installation: guards replaced,
  *       `.html`/`.svg`/`.xml` copies gone, `.jpg`/`.pdf` and hand-placed files kept, a hand-placed
  *       tree beside the partition untouched and served, and the swept path falls through to PHP;
  *   (D) the backend's preview (the «Öffnen» link) and download, signed in; no session, no bytes;
- *   (E) opening the Drive repairs an installation too.
+ *       the download of the JPEG with EXIF is the original, metadata included;
+ *   (E) opening the Drive repairs an installation too; it names the withheld originals (SVG, HEIC).
  *
  * Run: php tests/dms-active-content-flow.php
  */
@@ -26,6 +30,7 @@ if (!is_file($root . '/vendor/autoload.php')) {
     exit(2);
 }
 require __DIR__ . '/support/real-flow-site.php';
+require __DIR__ . '/support/TestJpeg.php';
 
 $pass = 0;
 $fail = 0;
@@ -59,7 +64,10 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($assets, F
     }
 }
 
-$jpeg = "\xFF\xD8\xFF\xE0 jpeg bytes \0\xff";
+// Real JPEGs: a public image original is delivered as its copy without metadata (ADR-016 addendum
+// 2026-12-26), which the stripper makes only of a well-formed file.
+$jpeg   = TestJpeg::bytes();
+$travel = TestJpeg::withExif($jpeg, 1); // GPS and camera in EXIF
 $docs = [
     // slug, ext, mime, kind, bytes
     ['seite', 'html', 'text/html', 'html', '<!DOCTYPE html><script>document.title="ran"</script>'],
@@ -69,6 +77,8 @@ $docs = [
     ['tarnung', 'html', 'image/jpeg', 'image', $jpeg . '<script>alert(1)</script>'],
     ['foto', 'jpg', 'image/jpeg', 'image', $jpeg],
     ['schrift', 'pdf', 'application/pdf', 'pdf', "%PDF-1.4\n"],
+    ['reise', 'jpg', 'image/jpeg', 'image', $travel],                          // id 8
+    ['handy', 'heic', 'image/heic', 'image', "\0\0\0\x18ftypheic\0\0\0\0mif1heic"], // id 9: no public copy for HEIC
 ];
 $rows = [];
 foreach ($docs as $i => [$slug, $ext, $mime, $kind, $bytes]) {
@@ -133,7 +143,7 @@ $typeOf = static fn (array $h): string => strtolower(trim(explode(';', $h['conte
 if ($up) {
     echo "(A) /media, public, active content: PHP answers, no copy\n";
     foreach ([['seite.html', 'text/plain', 'inline', $sandbox], ['daten.xml', 'text/plain', 'inline', $sandbox],
-              ['notiz.txt', 'text/plain', 'inline', $sandbox], ['tarnung.html', 'image/jpeg', 'inline', $sandbox]] as [$name, $type, $disposition, $csp]) {
+              ['notiz.txt', 'text/plain', 'inline', $sandbox]] as [$name, $type, $disposition, $csp]) {
         foreach ([1, 2] as $hit) {
             [$st, $h, $b] = $go("/media/offen/{$name}");
             check("{$name}, hit {$hit}: 200 {$type}", $st === 200 && $typeOf($h) === $type, $st . ' ' . ($h['content-type'] ?? '(none)') . ' ' . substr($b, 0, 200));
@@ -142,10 +152,21 @@ if ($up) {
         }
         check("{$name}: no static copy", !is_file("{$media}/offen/{$name}"));
     }
-    [$st, $h, $b] = $go('/media/offen/zeichnung.svg');
-    check('zeichnung.svg: stays image/svg+xml without script', $st === 200 && $typeOf($h) === 'image/svg+xml' && str_starts_with($h['content-security-policy'] ?? '', 'sandbox; default-src'), json_encode($h));
-    check('zeichnung.svg: the bytes are the file', str_contains($b, '<script>alert(1)</script>'));
-    check('zeichnung.svg: no static copy', !is_file("{$media}/offen/zeichnung.svg"));
+    // The polyglot is an image: its original goes out as the public copy. Whatever the stripper makes
+    // of the bytes behind the picture, it is never a page: 404, or a JPEG under nosniff and sandbox.
+    foreach ([1, 2] as $hit) {
+        [$st, $h] = $go('/media/offen/tarnung.html');
+        check("tarnung.html, hit {$hit}: 404, or image/jpeg inline with nosniff and sandbox", $st === 404
+            || ($st === 200 && $typeOf($h) === 'image/jpeg' && str_starts_with($h['content-disposition'] ?? '', 'inline;')
+                && ($h['x-content-type-options'] ?? '') === 'nosniff' && ($h['content-security-policy'] ?? '') === $sandbox), $st . ' ' . json_encode($h));
+    }
+    check('tarnung.html: no static copy', !is_file("{$media}/offen/tarnung.html"));
+    foreach (['zeichnung.svg', 'handy.heic'] as $name) {
+        [$st, , $b] = $go("/media/offen/{$name}");
+        check("{$name}: an image format without a public copy answers 404 (ADR-016 addendum 2026-12-26)", $st === 404 && !str_contains($b, 'alert(1)') && !str_contains($b, 'ftypheic'), $st . ' ' . substr($b, 0, 80));
+        check("{$name}: no static copy", !is_file("{$media}/offen/{$name}"));
+    }
+    [$st, $h] = $go('/media/offen/notiz.txt');
     check('public cache header: one day, no immutable (DMS-PUBLIC-CACHE-001)', ($h['cache-control'] ?? '') === 'public, max-age=86400' && !str_contains($h['cache-control'] ?? '', 'immutable'), $h['cache-control'] ?? '');
     check('public cache header: no Expires or Pragma of the session limiter beside it (DMS-PUBLIC-CACHE-001)', !isset($h['expires']) && !isset($h['pragma']), json_encode([$h['expires'] ?? null, $h['pragma'] ?? null]));
 
@@ -157,6 +178,14 @@ if ($up) {
         [$st, $h] = $go("/media/offen/{$name}");
         check("{$name}: next hit static (no PHP headers)", $st === 200 && !isset($h['content-disposition']) && !isset($h['x-content-type-options']), json_encode($h));
     }
+
+    [$st, $h, $b] = $go('/media/offen/reise.jpg');
+    check('reise.jpg (EXIF with GPS and camera): 200 image/jpeg', $st === 200 && $typeOf($h) === 'image/jpeg', $st . ' ' . json_encode($h));
+    check('reise.jpg: the public original carries no GPS and no camera', $b !== '' && !str_contains($b, TestJpeg::GPS_MARKER) && !str_contains($b, TestJpeg::MAKE_MARKER) && !str_contains($b, "Exif\0\0"), substr(bin2hex($b), 0, 120));
+    check('reise.jpg: still a JPEG of the same size', ($size = @getimagesizefromstring($b)) !== false && $size[0] === 16 && $size[1] === 16);
+    check('reise.jpg: the ETag is the public copy\'s, not the original\'s', ($h['etag'] ?? '') === '"' . str_repeat('8', 64) . '-orig-clean1"', $h['etag'] ?? '(none)');
+    check('reise.jpg: the static copy is the public copy', is_file("{$media}/offen/reise.jpg") && file_get_contents("{$media}/offen/reise.jpg") === $b);
+    check('reise.jpg: the public copy sits beside the original in the store', is_file("{$site}/data/blobs/0/8/orig-clean-v1.jpg") && file_get_contents("{$site}/data/blobs/0/8/orig.jpg") === $travel);
 
     check('the base guard came with the first copy, handler level only', str_contains((string) @file_get_contents($media . '/.htaccess'), 'SetHandler none') && !str_contains((string) @file_get_contents($media . '/.htaccess'), 'DMS-ACTIVE-001'));
     check('the partition guard too', str_contains((string) @file_get_contents($media . '/offen/.htaccess'), 'DMS-ACTIVE-001'));
@@ -204,6 +233,10 @@ if ($up) {
     check('Download on HTML: attachment, its own type, identical bytes', $st === 200 && $typeOf($h) === 'text/html' && str_starts_with($h['content-disposition'] ?? '', 'attachment;') && $b === $docs[0][4], $st . ' ' . json_encode($h));
     [$st, $h] = $go('/backend/documents/document/preview?id=2');
     check('«Öffnen» on SVG: image/svg+xml without script', $st === 200 && $typeOf($h) === 'image/svg+xml' && str_starts_with($h['content-security-policy'] ?? '', 'sandbox; default-src'), $st . ' ' . json_encode($h));
+    [$st, $h, $b] = $go('/backend/documents/document/download?id=8');
+    check('Download of the JPEG with EXIF, signed in: the original, metadata included', $st === 200 && $b === $travel && str_contains($b, TestJpeg::GPS_MARKER), $st . ' ' . strlen($b));
+    [$st, $h, $b] = $go('/backend/documents/document/preview?id=8');
+    check('«Öffnen» of it, signed in: the original too', $st === 200 && $b === $travel, $st . ' ' . strlen($b));
     [$st, $h] = $go('/backend/documents/document/preview?id=7');
     check('«Öffnen» on PDF: inline, no CSP', $st === 200 && $typeOf($h) === 'application/pdf' && str_starts_with($h['content-disposition'] ?? '', 'inline;') && !isset($h['content-security-policy']), $st . ' ' . json_encode($h));
 
@@ -213,6 +246,7 @@ if ($up) {
     file_put_contents($media . '/offen/seite.html', 'old copy, active');
     [$st, , $b] = $go('/backend/documents/drive/list?folder=2');
     check('the Drive opens and lists the documents', $st === 200 && str_contains($b, 'dms-filelist'), $st . ' ' . substr(strip_tags($b), 0, 300));
+    check('... and names the two public images whose originals /media withholds (the SVG and the HEIC rows, no other)', substr_count($b, 'Original nicht öffentlich abrufbar') === 2, (string) substr_count($b, 'Original nicht öffentlich abrufbar'));
     check('... both guards are back, the copy gone, the hand-placed tree there', (string) @file_get_contents($media . '/.htaccess') !== $old && str_contains((string) @file_get_contents($media . '/offen/.htaccess'), 'DMS-ACTIVE-001')
         && !is_file($media . '/offen/seite.html') && is_file($media . '/demo/iso/a.js'));
 }
