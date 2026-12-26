@@ -235,10 +235,14 @@ while the original lay right in the browser. The owner accepted nine decisions:
    left open (pending).
 5. **Copyright and IPTC fields are dropped** with the rest — a credit belongs into the
    caption, not into hidden bytes.
-6. **Formats the stripper cannot clean are not publicly deliverable:** HEIC, AVIF, TIFF, SVG
-   and any other `image/*`, and a file the stripper judges malformed. `/media` answers 404 for
-   the original — never the stored original as a fallback — and `materialize()` copies nothing.
-   The Drive shows a short hint on such a document; the help explains it.
+6. **Formats the stripper cannot clean are not publicly deliverable:** HEIC, AVIF, TIFF and
+   any other `image/*`, and a file the stripper judges malformed. `/media` answers 404 for the
+   original — never the stored original as a fallback — and `materialize()` copies nothing.
+   The Drive shows a short hint on such a document; the help explains it. **Exception SVG**
+   (owner decision 2026-12-26, changing this point the same day): an SVG stays publicly
+   delivered as stored, with the token and ETag of the original. A vector graphic from a
+   design tool carries no camera or GPS data; its active content is handled on every hit by
+   `DeliveryPolicy::SVG_CSP`, and `materialize()` never copies it (not static-safe).
 7. **`showOriginal` / `preserveOriginal` now mean «pixels untouched, metadata removed»** for
    public delivery (Orientation 2–8: turned, see 3).
 8. **Out of scope:** metadata in videos, PDFs and Office files, and files a project places by

@@ -113,7 +113,7 @@ final class MediaField
             return $mode === 'sealed' ? 'Nicht öffentlich (versiegelt)' : 'Nicht öffentlich (geschützt)';
         }
         if (!$docs->isPublicFormat($doc)) {
-            // HEIC, AVIF, TIFF, SVG …: no public copy without metadata (ADR-016 addendum 2026-12-26)
+            // HEIC, AVIF, TIFF …: no public copy without metadata (ADR-016 addendum 2026-12-26)
             return 'Nicht öffentlich (Bildformat)';
         }
 

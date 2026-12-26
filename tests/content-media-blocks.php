@@ -19,8 +19,8 @@
  *   (E) author text is escaped (alt, caption), a link is scheme-gated;
  *   (F) a preserved original (thumbnail only) joins the srcset; an image without measured
  *       size renders its original alone; the original's token is the clean-copy token
- *       (publicOriginalToken), a variant's stays its own checksum prefix; an image format
- *       without a clean public copy (SVG) renders nothing (owner 2026-12-26);
+ *       (publicOriginalToken), a variant's stays its own checksum prefix; an SVG has no clean
+ *       copy, renders its original alone and keeps the checksum prefix (owner 2026-12-26);
  *   (G) the gallery skips a bad item and renders '' when none is left.
  *
  * Run: php tests/content-media-blocks.php
@@ -291,8 +291,9 @@ $cleanToken = DocumentService::publicOriginalToken(str_repeat('0', 64), 'image')
 check('no size, no variants: the original alone, no srcset, no width',
     $html === '<figure class="media-image"><img class="media-image__img" src="/media/bilder/karte.jpg?v=' . $cleanToken . '" alt="Karte" loading="lazy" decoding="async"></figure>', $html);
 $html = $image->render(['documentId' => 17, 'alt' => 'Logo'], $md);
-check('SVG (no clean public copy): nothing renders, the predicate agrees',
-    $html === '' && !$svc->isPubliclyDelivered($documents->rows[17]), $html);
+check('no size, no variants (SVG): the original alone, no srcset, no width, the checksum token',
+    $html === '<figure class="media-image"><img class="media-image__img" src="/media/bilder/logo.svg?v=77777777" alt="Logo" loading="lazy" decoding="async"></figure>'
+    && $svc->isPubliclyDelivered($documents->rows[17]), $html);
 
 // ── (G) gallery ─────────────────────────────────────────────────────────────────────────
 

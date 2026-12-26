@@ -8,9 +8,10 @@
  * that serves an existing file itself, like Apache, but it does not read `.htaccess`. What is
  * load-bearing:
  *
- *   (A) `/media`, public, an HTML and XML document and a JPEG polyglot named `.html`: answered
- *       safely by PHP, every hit, and no copy is written; an SVG, a HEIC (image formats without a
- *       public copy, ADR-016 addendum 2026-12-26): 404, no copy;
+ *   (A) `/media`, public, an HTML, SVG and XML document and a JPEG polyglot named `.html`: answered
+ *       safely by PHP, every hit, and no copy is written; the SVG is its original bytes (no clean
+ *       copy for SVG, owner 2026-12-26); a HEIC (an image format without a public copy, ADR-016
+ *       addendum 2026-12-26): 404, no copy;
  *   (B) `/media`, public, a JPEG and a PDF: the copy is written, the next hit is static; a JPEG
  *       with EXIF (GPS, camera) is delivered WITHOUT it, with the public copy's ETag, the static
  *       copy too;
@@ -19,7 +20,7 @@
  *       tree beside the partition untouched and served, and the swept path falls through to PHP;
  *   (D) the backend's preview (the «Öffnen» link) and download, signed in; no session, no bytes;
  *       the download of the JPEG with EXIF is the original, metadata included;
- *   (E) opening the Drive repairs an installation too; it names the withheld originals (SVG, HEIC).
+ *   (E) opening the Drive repairs an installation too; it names the withheld original (HEIC).
  *
  * Run: php tests/dms-active-content-flow.php
  */
@@ -161,11 +162,15 @@ if ($up) {
                 && ($h['x-content-type-options'] ?? '') === 'nosniff' && ($h['content-security-policy'] ?? '') === $sandbox), $st . ' ' . json_encode($h));
     }
     check('tarnung.html: no static copy', !is_file("{$media}/offen/tarnung.html"));
-    foreach (['zeichnung.svg', 'handy.heic'] as $name) {
-        [$st, , $b] = $go("/media/offen/{$name}");
-        check("{$name}: an image format without a public copy answers 404 (ADR-016 addendum 2026-12-26)", $st === 404 && !str_contains($b, 'alert(1)') && !str_contains($b, 'ftypheic'), $st . ' ' . substr($b, 0, 80));
-        check("{$name}: no static copy", !is_file("{$media}/offen/{$name}"));
+    foreach ([1, 2] as $hit) {
+        [$st, $h, $b] = $go('/media/offen/zeichnung.svg');
+        check("zeichnung.svg, hit {$hit}: stays image/svg+xml without script", $st === 200 && $typeOf($h) === 'image/svg+xml' && str_starts_with($h['content-security-policy'] ?? '', 'sandbox; default-src'), json_encode($h));
+        check("zeichnung.svg, hit {$hit}: the original bytes (SVG stays public, no clean copy, owner 2026-12-26)", $b === $docs[1][4], substr($b, 0, 120));
     }
+    check('zeichnung.svg: no static copy', !is_file("{$media}/offen/zeichnung.svg"));
+    [$st, , $b] = $go('/media/offen/handy.heic');
+    check('handy.heic: an image format without a public copy answers 404 (ADR-016 addendum 2026-12-26)', $st === 404 && !str_contains($b, 'ftypheic'), $st . ' ' . substr($b, 0, 80));
+    check('handy.heic: no static copy', !is_file("{$media}/offen/handy.heic"));
     [$st, $h] = $go('/media/offen/notiz.txt');
     check('public cache header: one day, no immutable (DMS-PUBLIC-CACHE-001)', ($h['cache-control'] ?? '') === 'public, max-age=86400' && !str_contains($h['cache-control'] ?? '', 'immutable'), $h['cache-control'] ?? '');
     check('public cache header: no Expires or Pragma of the session limiter beside it (DMS-PUBLIC-CACHE-001)', !isset($h['expires']) && !isset($h['pragma']), json_encode([$h['expires'] ?? null, $h['pragma'] ?? null]));
@@ -246,7 +251,7 @@ if ($up) {
     file_put_contents($media . '/offen/seite.html', 'old copy, active');
     [$st, , $b] = $go('/backend/documents/drive/list?folder=2');
     check('the Drive opens and lists the documents', $st === 200 && str_contains($b, 'dms-filelist'), $st . ' ' . substr(strip_tags($b), 0, 300));
-    check('... and names the two public images whose originals /media withholds (the SVG and the HEIC rows, no other)', substr_count($b, 'Original nicht öffentlich abrufbar') === 2, (string) substr_count($b, 'Original nicht öffentlich abrufbar'));
+    check('... and names the one public image whose original /media withholds (the HEIC row, not the SVG, no other)', substr_count($b, 'Original nicht öffentlich abrufbar') === 1, (string) substr_count($b, 'Original nicht öffentlich abrufbar'));
     check('... both guards are back, the copy gone, the hand-placed tree there', (string) @file_get_contents($media . '/.htaccess') !== $old && str_contains((string) @file_get_contents($media . '/offen/.htaccess'), 'DMS-ACTIVE-001')
         && !is_file($media . '/offen/seite.html') && is_file($media . '/demo/iso/a.js'));
 }
