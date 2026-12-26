@@ -251,7 +251,18 @@ if ($up) {
     file_put_contents($media . '/offen/seite.html', 'old copy, active');
     [$st, , $b] = $go('/backend/documents/drive/list?folder=2');
     check('the Drive opens and lists the documents', $st === 200 && str_contains($b, 'dms-filelist'), $st . ' ' . substr(strip_tags($b), 0, 300));
-    check('... and names the one public image whose original /media withholds (the HEIC row, not the SVG, no other)', substr_count($b, 'Original nicht öffentlich abrufbar') === 1, (string) substr_count($b, 'Original nicht öffentlich abrufbar'));
+    // Per row (the page also carries the help, which names the hint): the file list's rows, keyed by name.
+    $hint = 'Original nicht öffentlich abrufbar';
+    $rowsByName = [];
+    foreach (array_slice(explode('<a class="dms-file__main"', $b), 1) as $chunk) {
+        $chunk = (string) strstr($chunk, '</a>', true);
+        if (preg_match('~<div class="dms-file__name">([^<]*)</div>~', $chunk, $m) === 1) {
+            $rowsByName[$m[1]] = $chunk;
+        }
+    }
+    $hinted = array_keys(array_filter($rowsByName, static fn (string $chunk): bool => str_contains($chunk, $hint)));
+    check('... and names the one public image whose original /media withholds: the HEIC row has the hint, the SVG row has not, no other row',
+        isset($rowsByName['handy'], $rowsByName['zeichnung']) && $hinted === ['handy'], json_encode(['rows' => array_keys($rowsByName), 'hinted' => $hinted]));
     check('... both guards are back, the copy gone, the hand-placed tree there', (string) @file_get_contents($media . '/.htaccess') !== $old && str_contains((string) @file_get_contents($media . '/offen/.htaccess'), 'DMS-ACTIVE-001')
         && !is_file($media . '/offen/seite.html') && is_file($media . '/demo/iso/a.js'));
 }
