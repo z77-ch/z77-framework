@@ -46,6 +46,7 @@ if (!is_file($repo . '/vendor/autoload.php')) {
 require $repo . '/vendor/autoload.php';
 require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
+require __DIR__ . '/support/TestJpeg.php';
 
 use Z77\Core\DI;
 use Z77\Core\Exception\NotFoundException;
@@ -195,7 +196,8 @@ $setHook = static function (string|array|int|null $value) use ($site, $repo): vo
 $setHook('ActivitySpyHook');
 
 $pdf  = "%PDF-1.4\n" . str_repeat('x', 91); // 100 bytes
-$jpeg = "\xFF\xD8\xFF\xE0 jpeg bytes \0\xff";
+// A real JPEG: the public original is its copy without metadata, which a stand-in could not give (ADR-016 addendum 2026-12-26).
+$jpeg = TestJpeg::bytes();
 $rows = [];
 $seed = static function (int $id, int $folder, string $slug, string $ext, string $mime, string $kind, string $bytes, array $extra = [], array $variants = []) use ($site, &$rows): void {
     mkdir("{$site}/data/blobs/0/{$id}", 0777, true);

@@ -207,6 +207,54 @@ profiles live in `shared/Documents/`.
 Document fields added: `profile` (string|null), `showOriginal` (bool), `variants`
 (map|null, `{name:{w,h,bytes}}` for `srcset`). All relevant only for `kind=image`.
 
+**Addendum 2026-12-26 (owner decisions, documents.md DMS-PUBLIC-CLEAN-001) — public image
+originals without metadata.**
+
+*Context.* Owner rule: what the Drive stores belongs to the people who use it; what `/media`
+hands out to anybody must not carry more than the picture. A review found that the public
+ORIGINAL of an image (the `/media/<path>/<slug>.<ext>` address, its static copy, and every
+`showOriginal` / `preserveOriginal` image) was delivered byte for byte — with the camera's EXIF
+(GPS position, device, serial numbers), XMP and IPTC. Variants were already clean (GD writes
+none), but they ignored the EXIF Orientation, so a phone photo stood sideways in every `srcset`
+while the original lay right in the browser. The owner accepted nine decisions:
+
+1. **The Drive keeps the original with all metadata.** Signed-in preview, download, ZIP
+   bundles and `send()` are unchanged.
+2. **A public image original is delivered as a clean copy** — the original with its metadata
+   removed, made on demand by ONE resolver (`DocumentService::publicOriginalPath()`), stored as
+   a blob beside the original (`<id>/orig-clean-v<N>.<ext>`, temp file + rename) and used by
+   exactly the public read points: the public branch of `/media` (`servePublic()`),
+   `materialize()` and `publicFileForPath()`. A save into a currently public place makes it at
+   once; replace and purge remove it with the blob directory.
+3. **Orientation is applied.** Variants are turned after decode (GD, within the memory
+   budget); the document stores the DISPLAY size. The clean original of an Orientation 2–8
+   photo is turned and re-encoded by GD at quality max(configured, 92) when it fits the memory
+   guard, else it is the stripped original with ONLY the Orientation tag kept (the browser
+   turns it). Orientation 1: strip only, the pixels stay untouched.
+4. **The ICC colour profile is kept** in the stripped copy. Re-injecting it into GD variants is
+   left open (pending).
+5. **Copyright and IPTC fields are dropped** with the rest — a credit belongs into the
+   caption, not into hidden bytes.
+6. **Formats the stripper cannot clean are not publicly deliverable:** HEIC, AVIF, TIFF and
+   any other `image/*`, and a file the stripper judges malformed. `/media` answers 404 for the
+   original — never the stored original as a fallback — and `materialize()` copies nothing.
+   The Drive shows a short hint on such a document; the help explains it. **Exception SVG**
+   (owner decision 2026-12-26, changing this point the same day): an SVG stays publicly
+   delivered as stored, with the token and ETag of the original. A vector graphic from a
+   design tool carries no camera or GPS data; its active content is handled on every hit by
+   `DeliveryPolicy::SVG_CSP`, and `materialize()` never copies it (not static-safe).
+7. **`showOriginal` / `preserveOriginal` now mean «pixels untouched, metadata removed»** for
+   public delivery (Orientation 2–8: turned, see 3).
+8. **Out of scope:** metadata in videos, PDFs and Office files, and files a project places by
+   hand under `public/media` — a known issue (documents.md).
+9. **`send()` mail attachments keep the metadata** — sent to a named recipient, like a download.
+
+*Cache.* The `?v=` token and the ETag of an image original derive from the document checksum
+plus the pipeline version (`DocumentService::PUBLIC_CLEAN_VERSION`) — no stored state; a variant
+token moves only with its own bytes. *Upgrade.* `bin/dms-rebuild-variants.php --apply` turns the
+variants of Orientation 2–8 photos, stores their display size and removes a static copy of a
+public original that is not the clean copy (compared by bytes, never a directory wiped).
+
 ## Placement (package layout)
 
 Derived from existing patterns, not invented: `z77/shared` holds the driver-agnostic

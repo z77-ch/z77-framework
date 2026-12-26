@@ -2293,7 +2293,8 @@ $derivedBytes = $derived !== [] ? $drive->read((int) $derived[0]->getId()) : nul
 check('I2 the derived file: ONE document in the newsletter\'s folder of the module partition, named by the picked id (no recipient in the name or URL), re-encoded at 1200 × 300',
     count($derived) === 1 && $derived[0]->getOriginalName() === 'bild-' . $wide . '.png' && is_string($derivedBytes)
     && (getimagesizefromstring($derivedBytes) ?: [0, 0])[0] === 1200 && (getimagesizefromstring($derivedBytes) ?: [0, 0])[1] === 300
-    && !str_contains($photo->url, 'anna') && !str_contains($photo->url, (string) $row->id));
+    && !str_contains($photo->url, 'anna') && !str_contains((string) strtok($photo->url, '?'), (string) $row->id),
+    json_encode(['count' => count($derived), 'name' => ($derived[0] ?? null)?->getOriginalName(), 'size' => is_string($derivedBytes) ? array_slice(getimagesizefromstring($derivedBytes) ?: [], 0, 2) : null, 'url' => $photo->url, 'row' => $row->id]));
 check('I3 the partition was made public when it was created (ensurePublic once) — the derived file is publicly delivered',
     $drive !== null && $dms->effectiveFolderDeliveryMode($drive->root()) === 'public' && $dms->isPubliclyDelivered($derived[0]));
 $again = (new DmsImages($baseUrl))->image($glId, $wide);

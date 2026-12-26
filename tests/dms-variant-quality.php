@@ -15,8 +15,18 @@
  *       produced and the static copies, leaves original and checksum alone; a second
  *       `--apply` changes nothing at all; another installation quality changes exactly the
  *       variants without an own `q`; an invalid installation quality refuses to run;
- *   (D) the `?v=` token of a variant moves with the variant's bytes, the original's and a
- *       variant's from before the stamp stay on the document checksum.
+ *   (D) the `?v=` token of a variant moves with the variant's bytes, a variant's from before
+ *       the stamp stays on the document checksum; an image original's token is the public
+ *       copy's (checksum + pipeline version, ADR-016 addendum 2026-12-26);
+ *   (E) public image originals without metadata and the EXIF orientation (ADR-016 addendum
+ *       2026-12-26): a save of an Orientation-6 photo into a public folder stores the
+ *       display-oriented size, turns every variant and makes the public copy at once; the
+ *       public copy is turned and carries no GPS or camera tag, while the signed-in read
+ *       hands out the original as stored; Orientation 1 strips without touching a pixel;
+ *       token and ETag differ from the original's; an image format without a public copy is
+ *       not delivered (404, nothing copied); the rebuild turns legacy variants, corrects the
+ *       size and removes a static copy that still carries the original's metadata — trial run
+ *       writes nothing, a second `--apply` changes nothing.
  *
  * Run: php tests/dms-variant-quality.php
  */
@@ -33,13 +43,17 @@ if (!function_exists('imagejpeg') || !function_exists('imagepng')) {
 require $repo . '/vendor/autoload.php';
 require_once $repo . '/packages/kernel/core/src/autoload/prod/php/Helper.php';
 require __DIR__ . '/support/real-flow-site.php';
+require_once __DIR__ . '/support/TestJpeg.php';
 
 use Z77\Core\DI;
+use Z77\Core\Exception\NotFoundException;
+use Z77\Core\Http\Response\FileResponse;
 use Z77\Module\Dms\Images\GdImageProcessor;
 use Z77\Module\Dms\Images\ImageProfile;
 use Z77\Module\Dms\Images\ProcessedVariant;
 use Z77\Module\Dms\Images\VariantSpec;
 use Z77\Module\Dms\Services\DocumentService;
+use Z77\Module\Dms\Services\SaveRequest;
 
 $pass = 0;
 $fail = 0;
@@ -395,7 +409,10 @@ DI::getCacheManager()->setCacheDir($site . '/var/cache');
 $docs     = DocumentService::create();
 $photo    = $docs->get(1);
 $checksum = substr(hash('sha256', $jpeg), 0, 8);
-check('D. the original\'s address carries the document checksum', $docs->publicUrl($photo) === "/media/front/slider/foto.jpg?v={$checksum}", (string) $docs->publicUrl($photo));
+$cleanToken = DocumentService::publicOriginalToken(hash('sha256', $jpeg), 'image');
+check('D. the original\'s address carries the public copy\'s token, not the checksum prefix',
+    $docs->publicUrl($photo) === "/media/front/slider/foto.jpg?v={$cleanToken}" && $cleanToken !== $checksum, (string) $docs->publicUrl($photo));
+check('D. … a document of another kind keeps the checksum prefix', DocumentService::publicOriginalToken(hash('sha256', $pdf), 'pdf') === substr(hash('sha256', $pdf), 0, 8));
 check('D. a variant\'s address carries the variant\'s own stamp', $docs->publicUrl($photo, 'w800') === '/media/front/slider/foto.w800.jpg?v=' . $doc1q60['variants']['w800']['sum'], (string) $docs->publicUrl($photo, 'w800'));
 check('D. … so the recomputed w800 got another address token than before, the untouched w1400 the same',
     $doc1q60['variants']['w800']['sum'] !== $doc1['variants']['w800']['sum'] && $docs->publicUrl($photo, 'w1400') === '/media/front/slider/foto.w1400.jpg?v=' . $doc1['variants']['w1400']['sum']);
@@ -403,6 +420,125 @@ check('D. the path helper answers the same address', $docs->urlForPath('front/sl
 $photo->setVariants(['w800' => $oldRow, 'bad' => ['sum' => '../x'] + $oldRow]);
 check('D. a variant from before the stamp keeps the checksum token', $docs->publicUrl($photo, 'w800') === "/media/front/slider/foto.w800.jpg?v={$checksum}", (string) $docs->publicUrl($photo, 'w800'));
 check('D. … and a stamp that is no 8 hex digits is not put into an address', $docs->publicUrl($photo, 'bad') === "/media/front/slider/foto.bad.jpg?v={$checksum}", (string) $docs->publicUrl($photo, 'bad'));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "E. Public originals without metadata, EXIF orientation\n";
+$photo->setVariants($doc1q60['variants']); // undo D's in-memory edit before anything flushes
+$prop = static fn (FileResponse $r, string $name): mixed => (new ReflectionProperty(FileResponse::class, $name))->getValue($r);
+$hasMeta = static fn (string $bytes): bool => str_contains($bytes, TestJpeg::GPS_MARKER) || str_contains($bytes, TestJpeg::MAKE_MARKER) || str_contains($bytes, "Exif\0\0");
+
+// A landscape photo 600 × 300 (top-left red) whose camera stored Orientation 6: shown turned, 300 × 600, red top-right.
+$turnedOrig = TestJpeg::withExif(TestJpeg::quadrants(600, 300), 6);
+$turned     = $docs->saveGenerated($turnedOrig, new SaveRequest(originalName: 'gedreht.jpg', mimeType: 'image/jpeg', folderId: 3));
+$tid        = (int) $turned->getId();
+check('E. the fixture: Orientation 6 with GPS and camera tag, pixels as the sensor wrote them', $hasMeta($turnedOrig) && TestJpeg::redQuadrant($turnedOrig) === 'TL');
+check('E. the document stores the display size (300 × 600, not 600 × 300)', $turned->getWidth() === 300 && $turned->getHeight() === 600, $turned->getWidth() . ' × ' . $turned->getHeight());
+$portrait = $turned->getVariants() !== [];
+foreach ($turned->getVariants() as $meta) {
+    $portrait = $portrait && $meta['h'] > $meta['w'];
+}
+check('E. every variant is portrait', $portrait, json_encode($turned->getVariants()));
+check('E. … `s` is 160 × 320', ($turned->getVariants()['s']['w'] ?? 0) === 160 && ($turned->getVariants()['s']['h'] ?? 0) === 320, json_encode($turned->getVariants()['s'] ?? null));
+$sBytes = (string) @file_get_contents($blobDir($tid) . '/s.jpg');
+check('E. … and its pixels are turned (red top-right), without metadata', TestJpeg::redQuadrant($sBytes) === 'TR' && !$hasMeta($sBytes), TestJpeg::redQuadrant($sBytes));
+$cleanBlob = $blobDir($tid) . '/orig-clean-v' . DocumentService::PUBLIC_CLEAN_VERSION . '.jpg';
+check('E. the save into a public folder made the public copy at once', is_file($cleanBlob));
+check('E. the stored original is untouched (EXIF and GPS kept)', file_get_contents($blobDir($tid) . '/orig.jpg') === $turnedOrig && $turned->getChecksum() === hash('sha256', $turnedOrig));
+
+$public     = $docs->servePublic($turned);
+$publicPath = (string) $prop($public, 'path');
+$publicBody = (string) file_get_contents($publicPath);
+$size       = @getimagesizefromstring($publicBody);
+check('E. the public original is the public copy', str_replace('\\', '/', $publicPath) === str_replace('\\', '/', $cleanBlob), $publicPath);
+check('E. … without GPS, camera tag or any EXIF block', !$hasMeta($publicBody));
+check('E. … turned: 300 × 600, red top-right', ($size[0] ?? 0) === 300 && ($size[1] ?? 0) === 600 && TestJpeg::redQuadrant($publicBody) === 'TR', json_encode([$size[0] ?? null, $size[1] ?? null, TestJpeg::redQuadrant($publicBody)]));
+check('E. … with its own ETag and the public cache', $prop($public, 'etag') === $turned->getChecksum() . '-orig-clean' . DocumentService::PUBLIC_CLEAN_VERSION
+    && $prop($public, 'cacheControl') === DocumentService::PUBLIC_CACHE_CONTROL, (string) $prop($public, 'etag'));
+$private = $docs->serve($turned, null, false, null, report: false);
+check('E. the signed-in read hands out the original as stored, under the original\'s ETag',
+    file_get_contents((string) $prop($private, 'path')) === $turnedOrig && $prop($private, 'etag') === $turned->getChecksum() . '-orig');
+$url = (string) $docs->publicUrl($turned);
+check('E. the address token is the public copy\'s, not the checksum prefix',
+    str_ends_with($url, '?v=' . DocumentService::publicOriginalToken($turned->getChecksum(), 'image'))
+    && !str_ends_with($url, '?v=' . substr($turned->getChecksum(), 0, 8)), $url);
+check('E. the path helper hands out the public copy too', str_replace('\\', '/', (string) $docs->publicFileForPath($url)) === str_replace('\\', '/', $cleanBlob));
+$turnedCopy = $site . '/public/media/front/slider/' . $turned->getSlug() . '.jpg';
+$docs->materialize($turned);
+check('E. the static copy is the public copy, byte for byte', is_file($turnedCopy) && file_get_contents($turnedCopy) === $publicBody);
+
+// Orientation 1 with GPS: stripped, not re-encoded — the pixels stay.
+$flatOrig = TestJpeg::withExif(TestJpeg::quadrants(320, 240), 1);
+$flat     = $docs->saveGenerated($flatOrig, new SaveRequest(originalName: 'flach.jpg', mimeType: 'image/jpeg', folderId: 3));
+$flatBody = (string) file_get_contents((string) $prop($docs->servePublic($flat), 'path'));
+check('E. Orientation 1: the public copy has no GPS, camera tag or EXIF block', !$hasMeta($flatBody) && $flatBody !== '');
+check('E. … and the very same pixels (stripped, not re-encoded)', $flatBody !== '' && pixels($flatBody) === pixels($flatOrig));
+check('E. … the size as stored', $flat->getWidth() === 320 && $flat->getHeight() === 240);
+
+// An image format without a public copy (here the stored MIME says HEIC): never delivered openly.
+$flat->setMimeType('image/heic');
+$flatCopy = $site . '/public/media/front/slider/' . $flat->getSlug() . '.jpg';
+@unlink($flatCopy);
+check('E. an image format without a public copy is not publicly delivered', !$docs->isPubliclyDelivered($flat) && $docs->publicOriginalPath($flat) === null);
+check('E. … servePublic() answers 404, never the original', thrown(static fn () => $docs->servePublic($flat)) === NotFoundException::class);
+$docs->materialize($flat);
+check('E. … materialize() copies nothing', !is_file($flatCopy));
+check('E. … the Drive names it', $docs->publicOriginalWithheld($flat, build: false));
+$flat->setMimeType('image/jpeg');
+
+// The rebuild after the update: the turned photo as an older version left it — variants not
+// turned, the sensor size stored, no public copy, and a static copy of the original WITH its EXIF.
+$legacy = (new GdImageProcessor())->generate($turnedOrig, 'jpg', [new VariantSpec('s', 160), new VariantSpec('m', 480)]);
+foreach (glob($blobDir($tid) . '/*') ?: [] as $file) {
+    if (basename($file) !== 'orig.jpg') {
+        unlink($file);
+    }
+}
+$legacyMeta = [];
+foreach ($legacy as $name => $variant) {
+    file_put_contents($blobDir($tid) . "/{$name}.jpg", $variant->bytes);
+    $legacyMeta[$name] = $variant->toMeta();
+}
+$all = json_decode((string) file_get_contents($documentsFile), true);
+foreach ($all as &$stored_) {
+    if ($stored_['id'] === $tid) {
+        $stored_['width']    = 600;
+        $stored_['height']   = 300;
+        $stored_['variants'] = $legacyMeta;
+    }
+}
+unset($stored_);
+file_put_contents($documentsFile, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+file_put_contents($turnedCopy, $turnedOrig);
+check('E. the legacy state: landscape variants, sensor size, no public copy, a copy with EXIF',
+    ($stored($tid)['width'] ?? 0) === 600 && TestJpeg::redQuadrant($legacy['s']->bytes) === 'TL' && !is_file($cleanBlob) && $hasMeta((string) file_get_contents($turnedCopy)));
+
+$diskBefore = $disk();
+$jsonBefore = (string) file_get_contents($documentsFile);
+[$code, $out] = $cli('--id=' . $tid);
+check('E. trial run: the photo `changed`, its orientation named, the stale copy named',
+    $code === 0 && $rowsWith($out, 'changed') === 1 && str_contains($out, '(orientation 6)') && str_contains($out, 'original copy: stale'), $out);
+check('E. … nothing written: blobs, records and the static copy as they were',
+    $disk() === $diskBefore && file_get_contents($documentsFile) === $jsonBefore && file_get_contents($turnedCopy) === $turnedOrig);
+
+[$code, $out] = $cli('--apply', '--id=' . $tid);
+$row = $stored($tid);
+check('E. `--apply` ends with 0', $code === 0 && str_contains($out, 'written.'), "exit {$code}: {$out}");
+check('E. … the display size is stored (300 × 600)', ($row['width'] ?? 0) === 300 && ($row['height'] ?? 0) === 600, json_encode([$row['width'] ?? null, $row['height'] ?? null]));
+$sBytes = (string) @file_get_contents($blobDir($tid) . '/s.jpg');
+check('E. … the variants are turned', ($row['variants']['s']['h'] ?? 0) === 320 && TestJpeg::redQuadrant($sBytes) === 'TR', json_encode($row['variants']['s'] ?? null));
+check('E. … the static copy with the EXIF is gone, the original untouched', !is_file($turnedCopy) && file_get_contents($blobDir($tid) . '/orig.jpg') === $turnedOrig);
+
+// A public hit refills the copy — with the public copy now. A second pass leaves it alone.
+$refill = (string) file_get_contents((string) $docs->publicOriginalPath($turned));
+file_put_contents($turnedCopy, $refill);
+$diskApplied = $disk();
+$jsonApplied = (string) file_get_contents($documentsFile);
+[$code, $out] = $cli('--apply', '--id=' . $tid);
+check('E. a second `--apply`: `unchanged`, no copy named', $code === 0 && $rowsWith($out, 'unchanged') === 1 && !str_contains($out, 'original copy'), $out);
+check('E. … nothing written, the right copy stays', $disk() === $diskApplied && file_get_contents($documentsFile) === $jsonApplied && file_get_contents($turnedCopy) === $refill);
+check('E. a variant may not be named like the original or its public copy',
+    thrown(static fn () => new VariantSpec('orig', 100)) === \InvalidArgumentException::class
+    && thrown(static fn () => new VariantSpec('orig-clean-v1', 100)) === \InvalidArgumentException::class);
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

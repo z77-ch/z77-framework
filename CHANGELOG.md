@@ -374,6 +374,22 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **kernel (windows):** Esc, or a click beside the window, while a column search or «Spalten» is open closes only that, not the whole
   window; a window with a list takes the keyboard focus when it opens.
 
+### Security
+
+- **module-dms — public images are delivered without metadata (ADR-016 addendum 2026-12-26).** The public original of an image
+  under `/media` (also its static copy and every «Originalbild unverändert» image) was the stored file with the camera's EXIF,
+  XMP and IPTC: GPS position, device, serial numbers. It is now a clean copy beside the original (`orig-clean-v1.<ext>`, made at
+  the save into a public folder or on the first public hit): metadata removed, pixels and ICC profile untouched; a photo with an
+  EXIF Orientation other than 1 is turned. Variants are turned too, and the document stores the size as shown. The Drive keeps
+  the original: signed-in preview, download, ZIP and mail attachments are unchanged. HEIC, AVIF, TIFF and damaged images
+  are no longer delivered publicly (404, the `media-image` block stays empty); the Drive shows «Original nicht öffentlich
+  abrufbar». SVG stays public as before, with its token and ETag. The `?v=` token and the ETag of every other public image
+  original change once. A variant may no longer be named `orig`
+  or `orig-…`. PDF, video and Office metadata stay as they are (known issue). **Upgrade:** run
+  `php vendor/z77/module-dms/bin/dms-rebuild-variants.php --apply` once after the update (trial run without `--apply` first):
+  it turns the variants of older photos, corrects their stored size and removes static copies of public originals that still
+  carry the metadata.
+
 ## [2.9.0] — 2026-12-18
 
 The marketing record (ADR-063): one record per e-mail address decides who gets a newsletter — advertising only with a yes, a notice to every
