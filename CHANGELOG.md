@@ -16,6 +16,7 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — image types in the config (image tool, stage 2; config only, not yet computed).** A profile in `imageProfilesConfig.inc.php` that names `format` (`jpg` / `webp` / `png`) is an image type: optional `quality` per lossy format and `sharpen` as a step (`none` / `light` / `medium` / `strong`) as its deviation from the new installation base `dmsConfig['imageTypeDefaults']` (default JPG 60, WebP 75, `medium`); its sizes share one aspect and carry no `q` or `format`. Malformed values throw when the config is read, nothing is cast. The three levels (installation → type → one image) are resolved by `ImageOutputSettings::resolve()`. Until the upload computes image types (stage 3) such a profile is computed like one without `format` — do not set `format` in a live project yet. Profiles without `format`, `imageVariantQuality`, per-size `q` and the boolean `sharpen` are unchanged. `format` and `quality` are now reserved profile keys (a size of that name throws). No migration.
 - **module-api — a full-screen picture viewer for every screen of the z77 App.** A screen marks its pictures (`data-app-gallery`
   on a container, or `data-app-zoom` on a single `<img>`, also pictures inserted later) and a tap opens them full screen: pinch,
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close
