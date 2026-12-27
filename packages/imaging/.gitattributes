@@ -1,0 +1,6 @@
+# The host test script and its helpers are not part of an installed package (Composer dist).
+/tests export-ignore
+/.gitattributes export-ignore
+
+# The bundled colour profile is binary.
+*.icc binary

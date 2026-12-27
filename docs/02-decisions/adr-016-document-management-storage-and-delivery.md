@@ -255,6 +255,81 @@ token moves only with its own bytes. *Upgrade.* `bin/dms-rebuild-variants.php --
 variants of Orientation 2–8 photos, stores their display size and removes a static copy of a
 public original that is not the clean copy (compared by bytes, never a directory wiped).
 
+**Addendum 2026-12-27 (image tool, documents.md DMS-IMAGE-OUT-001) — image types, quality and
+crop per image.**
+
+> **Status: PROPOSED — owner approval pending.** Written with stage 1 of
+> [`image-tool-bauplan.md`](../03-development/image-tool-bauplan.md) (§16). Nothing below binds
+> before the owner approves it; the gate of plan §2 (the designer's verdict on the lab prototype)
+> still holds, and the lab values named here are taken at the time of that verdict — a deviation
+> is recorded here. Points 4–11 describe stages 2–6, which are not built yet.
+
+*Context.* Owner decisions of 2026-12-27 (ten, documents.md DMS-IMAGE-OUT-001): the image tool of
+the lab project «bildwerkzeug» — sRGB conversion, crop, downscale, sharpening, WebP / JPG / PNG — is
+built into the framework. It changes §8 above and its 2026-12-12 addendum for image types only;
+every other profile and the Drive previews stay as they are.
+
+1. **Package boundary.** The computing core is its own package `z77/imaging`
+   (`packages/imaging`, namespace `Z77\Imaging\`, MIT, split into its own repository like every
+   package): `require` PHP only, the extensions under `suggest`, own `autoload.php`. It knows no
+   kernel, no config, no DI and no `Document`; the caller hands it a job (source, orientation,
+   crop, outputs, work directory). Every public class is used by module-dms.
+2. **Engines.** vips > Imagick > GD, chosen by capability: vips and Imagick count only when they
+   convert colour profiles (libvips `icc_transform`, ImageMagick with lcms); an engine that cannot
+   write a needed format is skipped. Extensions only — no `exec` / `proc_open`.
+3. **Pipeline and contracts.** Fixed order in every engine: load → orient → crop → 16 to 8 bit →
+   sRGB (embedded profile → bundled LittleCMS sRGB profile, relative intent; untagged RGB = sRGB) →
+   per output resize (Lanczos 3, colours weighted by opacity) → sharpen (opacity untouched, pixels
+   beside transparent ones skipped) → encode without metadata. Eligible sources: still JPEG, PNG,
+   WebP; above 150 MP or 65 535 px per side refused from the header. **Orientation:** the caller
+   reads it and passes it; the package applies exactly that value and never the file's EXIF; the
+   crop is in display orientation. **Metadata:** every engine is told to write none and the outputs
+   are untagged sRGB; the guarantee is module-dms' existing `ImageMetadataStripper` pass on every
+   output before it is stored. **Determinism:** same engine, same engine version, same job → same
+   bytes; `Imaging::PIPELINE` rises when the package's own change alters bytes.
+4. **Image type = a profile with `format`** in the project's `imageProfilesConfig` — no second
+   place. Quality and sharpening on three levels, the lower wins: per installation and lossy format
+   (`dmsConfig['imageTypeDefaults']`, the one new key), per image type, per image (stored on the
+   document). Four sharpening steps none / light / medium / strong with the lab's step table
+   (vips / Imagick unsharp mask sigma 0.5 / 0.7 / 0.7, amount 0.5 / 0.9 / 1.5, threshold 0; GD kernel
+   centre 32 / 20 / 14). No size-dependent quality curve. The legacy keys
+   (`imageVariantQuality`, the boolean profile `sharpen`, per-size `q`) stay for legacy profiles and
+   the `admin` previews only, unchanged byte for byte; they are retired when no installation uses a
+   legacy project profile any more (owner decision then).
+5. **`Document.image`** (server-controlled): crop, auto-crop mark, the person's deviations,
+   engine name and version, pipeline version, colour flag, who and when. For an image-type
+   document the rebuild decides «unchanged» by this record (profile, sizes, ext, quality,
+   sharpening, engine NAME, pipeline) — an engine version update or another machine rotates no
+   `?v=` token; a better engine name (GD → vips) recomputes. Legacy documents keep the comparison
+   by bytes.
+6. **One document per folder slot**; the normal upload crops a differing aspect from the centre
+   and marks it; in a folder with an image type a new document's slug is unique regardless of its
+   extension (no two documents on one variant address).
+7. **Computed in the upload request**, one image per request, ONE image-type computation per
+   installation at a time (a lock), 300 s as a host prerequisite (PHP and web server). Not the job
+   queue (ADR-031) for now: the person waits for the result anyway (preview, adjustment), the
+   heavy step is one image, and the in-request path needs no worker on a shared host.
+8. **GD fallback** without colour conversion, with the hint «Farben nicht umgerechnet» on an image
+   whose profile is not sRGB (the package's small profile reader), and a setup warning (project
+   check `dms.imaging`) instead of a check page; no self test on stock — the package's own host
+   test script is a test, not part of the installed package.
+9. **Delivery:** a variant's ext follows its output format; no redirect for old addresses (pending
+   DMS-IMAGE-REDIRECT when a project with sent newsletters switches); the variant ETag carries the
+   variant's own content stamp; an image-type document without its sizes is not answered with the
+   original.
+10. **`admin` previews unchanged** (source format, GD); where GD's memory guard refuses and vips or
+    Imagick is there, the package computes `s` and `m` (plan §15 Q6). A comparison with foreign
+    versions (Tinify) stays in the lab.
+11. **documents.md rules that fall** for image types: DMS-VARIANT-QUALITY-001's single quality
+    value and the profile's boolean `sharpen`; replaced by point 4. Rewritten in stage 6.
+
+*Stage 1 deviations from the plan (built 2026-12-27, owner to confirm):* (a) the package cleans
+every JPEG output of `COM` / APP1–APP13 / APP15 itself, because GD always writes a «CREATOR» comment
+and cannot be told not to — the stripper pass in module-dms stays the guarantee; (b) APNG
+(`acTL`) is refused like an animated WebP; (c) Imagick skips sharpening beside pixels that are not
+FULLY opaque (vips and GD: below 254 of 255) — written without ImageMagick at hand, to be confirmed
+by the host run; (d) a PNG output with a quality is refused (`InvalidJob`) instead of ignored.
+
 ## Placement (package layout)
 
 Derived from existing patterns, not invented: `z77/shared` holds the driver-agnostic

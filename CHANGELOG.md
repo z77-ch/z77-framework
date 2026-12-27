@@ -16,6 +16,14 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **imaging (new package `z77/imaging`), module-dms — the computing core of the image tool (stage 1, nothing uses it yet).** A
+  standalone library (`Z77\Imaging\`, PHP only, no kernel, no config): one job crops a JPEG / PNG / WebP in display orientation,
+  converts it to sRGB, scales it down (never up), sharpens it in four steps (none / light / medium / strong) and writes WebP, JPEG or
+  PNG without metadata, several outputs from one decoded master — with vips, else Imagick (both only with colour management), else
+  GD (then without colour conversion, reported on the result). Sources above 150 MP are refused from the header. `module-dms` now
+  requires `z77/imaging`; its own behaviour is unchanged. New harness `tests/imaging.php` (group `dms`, GD only on a dev machine);
+  the vips and Imagick paths are verified by the package's host script `packages/imaging/tests/engines.php`. No migration.
+  **Upgrade:** `composer update` pulls the new package; it is not on Packagist yet (owner step before release).
 - **module-api — a full-screen picture viewer for every screen of the z77 App.** A screen marks its pictures (`data-app-gallery`
   on a container, or `data-app-zoom` on a single `<img>`, also pictures inserted later) and a tap opens them full screen: pinch,
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close

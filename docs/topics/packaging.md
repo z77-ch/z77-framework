@@ -1,6 +1,6 @@
 # packaging
 
-2026-12-22
+2026-12-27
 
 Public since 2026-07-15: the monorepo and all split repos are public on GitHub. Since release **2.0.0** (2026-11-20) EVERY package under `packages/` plus `z77/docs` is a split target and on Packagist — 19 split repos: the web stack (`z77/kernel`, `z77/module-frontend` / `-backend` / `-dms`) and `z77/docs` with tags `1.0.0` … `1.6.0` (2026-09-11) and `2.0.0`, the 14 packages added for 2.0.0 (`persistence-doctrine`, the business modules, `module-mailing`, `-member`, `-api`, `kibot`) from `2.0.0` on. `z77/skeleton` is on Packagist too (hand-maintained repo). The obsolete `z77-ch/core`, `/shared`, `/persistence` repos are archived (read-only), superseded by kernel.
 
@@ -17,6 +17,7 @@ SOURCE=/docs/composer.json
 SOURCE=/packages/module-frontend/composer.json
 SOURCE=/packages/module-backend/composer.json
 SOURCE=/packages/module-dms/composer.json
+SOURCE=/packages/imaging/composer.json
 SOURCE=/skeleton/composer.json
 SOURCE=/tools/build-stamp.php
 SOURCE=/.releases/check.php
@@ -52,10 +53,11 @@ What `packages/*` holds, as `split.yml` and each `composer.json` show it (checke
 | `z77/kernel` | `z77-ch/kernel`, 1.0.0 | — (suggests `z77/kibot`) |
 | `z77/module-frontend` | `z77-ch/module-frontend`, 1.0.0 | kernel (suggests `z77/kibot`) |
 | `z77/module-backend` | `z77-ch/module-backend`, 1.0.0 | kernel |
-| `z77/module-dms` | `z77-ch/module-dms`, 1.0.0 | kernel |
+| `z77/module-dms` | `z77-ch/module-dms`, 1.0.0 | kernel, imaging (since the image tool, branch `imaging-pkg` — see PKG-IMAGING-001) |
 | `z77/docs` (`docs/`) | `z77-ch/docs`, 1.0.0 | — |
 | `z77/persistence-doctrine` | `z77-ch/persistence-doctrine`, 2.0.0 | kernel + Doctrine ORM / DBAL / Migrations, Symfony cache / console |
 | `z77/kibot` | `z77-ch/kibot`, 2.0.0 | — (ext-curl) |
+| `z77/imaging` | **not split yet** — `z77-ch/imaging` to be created (PKG-IMAGING-001) | — (suggests ext-vips, ext-imagick, ext-gd; `tests/` export-ignored) |
 | `z77/module-api` | `z77-ch/module-api`, 2.0.0 | kernel |
 | `z77/module-member` | `z77-ch/module-member`, 2.0.0 | kernel |
 | `z77/module-vat` | `z77-ch/module-vat`, 2.0.0 | kernel |
@@ -162,6 +164,7 @@ Changing the package alone changes nothing a browser sees.
 
 ## pending
 
+- **PKG-IMAGING-001 — `z77/imaging` into the split and onto Packagist** (2026-12-27, stage 1 of [`image-tool-bauplan.md`](../03-development/image-tool-bauplan.md)): the package exists in `packages/imaging` (standalone library, `Z77\Imaging\`, own `autoload.php` like kibot) and is wired into the root `composer.json`; `z77/module-dms` requires it. Owner's steps, in this order, before the branch reaches `main`: create `z77-ch/imaging` with an initial commit on `main`, add it to the split token's repository access, then the `split.yml` matrix entry (deliberately NOT added yet — an entry without the repo fails the split), first green split, Packagist submit. Until `z77/imaging` is on Packagist, module-dms' `require` MUST NOT be pushed to `main` (rule «a published package MUST NOT require an unpublished one»): a project on Packagist would not resolve module-dms.
 - **SEC-OSSF-001 — OpenSSF Best Practices badge** (assistant gap check 2026-11-20, nothing built; owner decides). Shortest path to «passing»: CI workflow (`ci.yml`, PHP 8.4, `permissions: contents: read`), static analysis (PHPStan or Psalm with a baseline, in CI), `CONTRIBUTING.md`, `SECURITY.md` with a 14-day response deadline plus GitHub private vulnerability reporting, the badge self-assessment form. Scorecard extras: `dependabot.yml`, `split.yml` with `permissions` and SHA-pinned actions (only after the release), a GitHub release per tag, signed releases (optional). Owner decisions: CI with or without DB, PHPStan vs Psalm, branch protection for a solo maintainer, reporting channel, signing, timing.
 - **RELEASE-SWITCH-GUARD-001 — `switch.php` refuses to switch `current` while `z77-db` reports pending migrations** (2026-11-20): from 08:55 to 08:57 a project served 2.0 code without the `write_count` columns because an `&&` chain skipped `migrate`; `.releases/CHECKLIST.md` steps 3b/5 were right, the guard makes the mistake impossible. Master copy in `.releases/`, each project keeps its own (see the pending below).
 - **PKG-CREDIT-001 — «Mit z77 gebaut» in the website footer** (owner 2026-11-19): the MIT licence requires the copyright notice only when the CODE is redistributed, not when a website runs on it — a visible credit cannot be enforced without leaving open source (owner: stay MIT). Decided instead: a credit line in module-frontend's footer, ON by default, switched off by a config key (a project may also override the template — CE); plus one friendly sentence in the README («if you use z77, a mention is appreciated»). Open before building: the exact text and link (de/en, `https://z77.ch`), the config key's name and place (`frontendConfig`, Rule 2), its look in the footer partial (css-frontend), and whether existing installations get it ON at update (an installation may not want it suddenly — proposal: ON only for new installations via the seeded config, existing ones keep their footer).

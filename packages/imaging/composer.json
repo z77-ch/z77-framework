@@ -1,0 +1,38 @@
+{
+    "name": "z77/imaging",
+    "description": "Image computing core: crop, sRGB conversion, downscale, sharpening and WebP/JPEG/PNG encoding without metadata, with vips, Imagick or GD. Standalone, no framework dependency.",
+    "type": "library",
+    "keywords": ["php", "image", "vips", "imagick", "gd", "webp", "srgb", "z77"],
+    "homepage": "https://github.com/z77-ch/z77-framework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Peter Ruepp",
+            "email": "peter.ruepp@z77.ch"
+        }
+    ],
+    "require": {
+        "php": ">=8.2"
+    },
+    "suggest": {
+        "ext-vips": "the preferred engine (libvips with lcms): sRGB conversion, fast and memory-lean on large originals",
+        "ext-imagick": "the second engine (ImageMagick with lcms for the sRGB conversion)",
+        "ext-gd": "the fallback engine: no colour conversion; with WebP support for WebP outputs"
+    },
+    "autoload": {
+        "psr-4": {
+            "Z77\\Imaging\\": "src/"
+        }
+    },
+    "support": {
+        "issues": "https://github.com/z77-ch/z77-framework/issues",
+        "source": "https://github.com/z77-ch/imaging",
+        "docs": "https://github.com/z77-ch/z77-framework/tree/main/docs"
+    },
+    "readme": "README.md",
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    }
+}
