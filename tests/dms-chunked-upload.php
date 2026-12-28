@@ -309,7 +309,7 @@ echo "(J) wiring\n";
 $src = static fn (string $rel): string => (string) file_get_contents(__DIR__ . '/../' . $rel);
 $upload = $src('packages/module-dms/src/Services/UploadService.php');
 check('UploadService: save and saveAssembled share ONE pipeline (store), the assembled file is not an HTTP upload',
-    substr_count($upload, 'return $this->store(') === 2 && str_contains($upload, '$overwrite, $poster, true);') && str_contains($upload, '$overwrite, $poster, false);')
+    substr_count($upload, 'return $this->store(') === 2 && str_contains($upload, '$overwrite, $poster, true, $adjustEach);') && str_contains($upload, '$overwrite, $poster, false, $adjustEach);')
     && substr_count($upload, '->kindFor(') === 1);
 $save = $src('packages/module-dms/src/Services/SaveService.php');
 check('SaveService passes the flag to the blob move (both paths)', substr_count($save, '$file->tmpPath, $isHttpUpload)') === 2);

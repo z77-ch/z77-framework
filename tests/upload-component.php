@@ -125,9 +125,12 @@ check('single upload writes no multiple',
     !array_key_exists('data-upload-multiple', (new UploadPolicy(endpoint: '/u', multiple: false))->attributes()));
 
 echo "\nboth sides use the same names\n";
-$js      = (string) file_get_contents(__DIR__ . '/../packages/kernel/shared/res/assets/js/upload.js');
-$partial = (string) file_get_contents(__DIR__ . '/../packages/kernel/shared/res/view/templates/partials/upload.tpl.php');
-$scss    = (string) file_get_contents(__DIR__ . '/../packages/kernel/shared/res/scss/components/_upload.scss');
+// Line-ending neutral: `* text=auto` lets a Windows checkout (core.autocrlf=true) write CRLF,
+// and the multi-line fragments below are written with "\n".
+$src     = static fn (string $rel): string => str_replace("\r\n", "\n", (string) file_get_contents(__DIR__ . '/../' . $rel));
+$js      = $src('packages/kernel/shared/res/assets/js/upload.js');
+$partial = $src('packages/kernel/shared/res/view/templates/partials/upload.tpl.php');
+$scss    = $src('packages/kernel/shared/res/scss/components/_upload.scss');
 
 foreach (['data-upload', 'data-upload-max', 'data-upload-accept', 'data-upload-multiple', 'data-upload-conflict'] as $name) {
     check("{$name}: policy → js", str_contains($js, $name));
