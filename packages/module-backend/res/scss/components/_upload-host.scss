@@ -19,6 +19,7 @@
     --z77-up-good:        var(--be-confirm);
     --z77-up-bad:         var(--be-danger, #b91c1c);
     --z77-up-bad-soft:    color-mix(in srgb, var(--be-danger, #b91c1c) 8%, transparent);
+    --z77-up-warn:        var(--be-warn);
 
     color: var(--be-text-page);
     font-size: var(--font-size-sm);
