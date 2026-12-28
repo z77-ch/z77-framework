@@ -6,7 +6,7 @@ name: Packages Split
 # Requires repository secret ACCESS_TOKEN: a PAT with push rights to the target repos.
 # Targets: the 18 packages under packages/ plus docs/ (published as z77/docs) — 19 split repos
 # since 2026-11-20 (release 2.0.0 bauplan Phase 2, split ahead of the release commit, owner);
-# module-newsletter added 2026-12-04 (ADR-062) — 19 packages, 20 split repos.
+# module-newsletter added 2026-12-04 (ADR-062); imaging added 2026-12-28 — 20 packages, 21 split repos.
 
 on:
   push:
@@ -72,6 +72,10 @@ jobs:
           # needs an initial commit on main before the first split (packaging.md rules):
           - package: module-newsletter
             directory: packages/module-newsletter
+          # Image tool (ADR-016 addendum 2026-12-27) — z77/imaging, the standalone computing core;
+          # repo z77-ch/imaging created with an initial commit and added to ACCESS_TOKEN 2026-12-28:
+          - package: imaging
+            directory: packages/imaging
           - package: docs
             directory: docs
 
