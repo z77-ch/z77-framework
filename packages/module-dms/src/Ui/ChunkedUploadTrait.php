@@ -127,6 +127,11 @@ trait ChunkedUploadTrait
             );
 
             $answer   = ['ok' => true, 'status' => 'success', 'data' => ['id' => (int) $doc->getId(), 'name' => $doc->getOriginalName()]];
+            // Saved, but the image type's sizes are missing (DMS-IMAGE-OUT-001): the row says why.
+            $warning = \Z77\Module\Dms\Services\SaveService::imageFailure((int) $doc->getId());
+            if ($warning !== null) {
+                $answer['data']['warning'] = $warning;
+            }
             $commands = $this->chunkUploadCommands($doc);
             if ($commands !== []) {
                 $answer['commands'] = $commands;

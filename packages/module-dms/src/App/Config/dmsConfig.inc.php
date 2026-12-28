@@ -123,6 +123,10 @@ return [
     // An account is gone, its ZIP bundles go with it (kernel `AccountRemovedListeners`).
     'accountRemovedListeners' => [\Z77\Module\Dms\Services\ZipBundleAccountListener::class],
 
+    // Health check `dms.imaging` (DMS-IMAGE-OUT-001, image-tool bauplan §12): open only while an
+    // image type is configured — no colour-converting engine, or max_execution_time below 300 s.
+    'projectChecks' => [\Z77\Module\Dms\ProjectHealth\ImagingCheck::class],
+
     // A host page uses the ZIP through its own controller (`Ui\ZipBundleTrait`). Each of these
     // is opt-in, null = as without; FQCN of an invokable with no constructor argument, the style
     // of `principalRolesHook` above:

@@ -25,6 +25,18 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   the vips and Imagick paths are verified by the package's host script `packages/imaging/tests/engines.php`. No migration.
   **Upgrade:** `composer update` pulls the new package; it is not on Packagist yet (owner step before release).
 - **module-dms — image types in the config (image tool, stage 2; config only, not yet computed).** A profile in `imageProfilesConfig.inc.php` that names `format` (`jpg` / `webp` / `png`) is an image type: optional `quality` per lossy format and `sharpen` as a step (`none` / `light` / `medium` / `strong`) as its deviation from the new installation base `dmsConfig['imageTypeDefaults']` (default JPG 60, WebP 75, `medium`); its sizes share one aspect and carry no `q` or `format`. Malformed values throw when the config is read, nothing is cast. The three levels (installation → type → one image) are resolved by `ImageOutputSettings::resolve()`. Until the upload computes image types (stage 3) such a profile is computed like one without `format` — do not set `format` in a live project yet. Profiles without `format`, `imageVariantQuality`, per-size `q` and the boolean `sharpen` are unchanged. `format` and `quality` are now reserved profile keys (a size of that name throws). No migration.
+- **module-dms — image types are computed (image tool, stage 3).** A JPEG, PNG or WebP saved into a folder whose image profile
+  names `format` gets the type's sizes in the type's format, quality and sharpening, from the centre crop to the type's aspect,
+  computed by `z77/imaging` (vips, else Imagick, else GD) and cleaned of metadata; the Drive previews stay GD's in the source format.
+  Refused before anything is stored: a picture above 150 MP, a transparent picture into a JPG type. One computation at a time per
+  installation (`var/lib/dms/imaging.lock`). The Drive names «Ausschnitt automatisch», «Kleiner als Bildtyp», «Bildtyp des Ordners
+  geändert», «Fassungen fehlen» and «Farben nicht umgerechnet» in the row and the details. A single move into or out of an image
+  type recomputes the picture; a new Drive action `recomputeImage` recomputes one document. `bin/dms-rebuild-variants.php` decides
+  an image type by the stored record (a second pass and an engine update write nothing), names the reason per row, reports two
+  pictures on one address (`collision`) and takes `--reencode`. A variant's ETag carries its content stamp. New dashboard health line
+  `dms.imaging` while an image type is configured (no vips / Imagick, or `max_execution_time` below 300 s). In an image-type folder
+  «Originalbild unverändert ausliefern» is ignored and a new slug is unique regardless of the extension. Without `format` nothing
+  changes. No migration. **Upgrade:** none; a project switches a folder by adding `format` to its profile, then runs the rebuild.
 - **module-api — a full-screen picture viewer for every screen of the z77 App.** A screen marks its pictures (`data-app-gallery`
   on a container, or `data-app-zoom` on a single `<img>`, also pictures inserted later) and a tap opens them full screen: pinch,
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close

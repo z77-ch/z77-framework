@@ -471,9 +471,16 @@ trait DriveControllerTrait
                 poster: $poster,
             );
 
+            $data = ['id' => (int) $doc->getId(), 'name' => $name];
+            // Saved, but the image type's sizes are missing (DMS-IMAGE-OUT-001): the row says why.
+            $warning = \Z77\Module\Dms\Services\SaveService::imageFailure((int) $doc->getId());
+            if ($warning !== null) {
+                $data['warning'] = $warning;
+            }
+
             return $success($doc)
                 ->setStatus('success')
-                ->setData(['id' => (int) $doc->getId(), 'name' => $name]);
+                ->setData($data);
         } catch (DuplicateUploadException) {
             return $this->fetch()->setStatus('duplicate')->setData(['name' => $name]);
         } catch (NameConflictException) {
@@ -791,6 +798,40 @@ trait DriveControllerTrait
         return $this->fetch()->setStatus('success');
     }
 
+    /**
+     * Recompute the image variants of ONE document by the rules of its folder now (DMS-IMAGE-OUT-001,
+     * image-tool-bauplan §8, §15 Q3) — the request the Drive's progress loop sends per document after
+     * a move of several documents, a folder move or a folder's profile change («12 von 200», the loop
+     * is stage 5). `#[Fetch]` = the global CSRF gate (a loop over many documents carries no
+     * per-entity token, the bulk rule of DMS-SEC-001); the domain gates `manage`
+     * ({@see DocumentService::recomputeImage()}). No pane refresh: the loop refreshes once at its end.
+     *
+     * Answers `success {id, status, reason, marks}` (`status` = the rebuild outcome, `marks` = the
+     * marks left), `busy {id, message}` when another computation held the lock too long (the loop
+     * tries the document again), or an error.
+     */
+    #[Fetch, HttpMethod('POST')]
+    protected function recomputeImageAction(): FetchResponse
+    {
+        $body = DI::getRequest()->getJsonBody();
+        $id   = (int) ($body['id'] ?? 0);
+        if ($id <= 0 || $this->readableDoc($id) === null) {
+            return $this->fetchError('Dokument nicht gefunden');
+        }
+        try {
+            $result = $this->docService()->recomputeImage($id);
+        } catch (\Z77\Module\Dms\Images\ComputationBusy $e) {
+            return $this->fetch()->setStatus('busy')->setData(['id' => $id, 'message' => $e->getMessage()]);
+        } catch (NotFoundException) {
+            return $this->fetchError('Neu berechnen nicht möglich (keine Verwaltungsrechte).');
+        } catch (\RuntimeException $e) {
+            error_log("[dms] recompute of document {$id}: " . $e->getMessage());
+            return $this->fetchError('Neu berechnen fehlgeschlagen.');
+        }
+
+        return $this->fetch()->setStatus('success')->setData(['id' => $id] + $result);
+    }
+
     // ── bulk actions (v1: documents only — delete / move) ────────────────────────
     // The list pane's selection bar collects checked row ids client-side and opens these
     // modals with `?ids=<id,id,…>` (the modal base URL is server-built, drive.js only
@@ -853,7 +894,9 @@ trait DriveControllerTrait
             $moved = 0;
             foreach (array_keys($docs) as $id) {
                 try {
-                    $this->docService()->move($id, $target);
+                    // Image variants are recomputed one request per document (recomputeImageAction,
+                    // §15 Q3), never all in this one request; until then they stay marked.
+                    $this->docService()->move($id, $target, recompute: false);
                     $moved++;
                 } catch (NotFoundException | \InvalidArgumentException | \RuntimeException) {
                     // denied / vanished / invalid target for THIS doc → skipped, loop on
@@ -1702,6 +1745,9 @@ trait DriveControllerTrait
             // A public image whose format has no public copy: `/media` withholds its original
             // (ADR-016 addendum 2026-12-26). The row checks the format only and makes no copy.
             'publicHint'   => $svc->publicOriginalWithheld($doc, build: false) ? self::PUBLIC_WITHHELD_HINT : null,
+            // Image type marks (DMS-IMAGE-OUT-001): derived from the record and the folder's
+            // image type, never stored; empty outside image-type folders.
+            'imageMarks'   => array_values($svc->imageMarks($doc)),
             'isActive'     => $id === $selectedDoc,
             'sortToken'    => DI::getCsrfService()->generateEntityToken('document', $id), // drag & drop → sortAction
         ];
@@ -1739,6 +1785,7 @@ trait DriveControllerTrait
             // The preview also names a file the stripper judged malformed (it makes the public
             // copy when missing, as the first public hit would).
             'publicHint'   => $svc->publicOriginalWithheld($doc) ? self::PUBLIC_WITHHELD_HINT : null,
+            'imageMarks'   => array_values($svc->imageMarks($doc)),
             'previewUrl'   => $this->groupBase() . '/document/preview?id=' . $id,
             'downloadUrl'  => $this->groupBase() . '/document/download?id=' . $id,
             'chunk'        => $this->chunkedDownload($doc),

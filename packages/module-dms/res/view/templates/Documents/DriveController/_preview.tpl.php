@@ -43,6 +43,9 @@ $chunkAttr = $chunk !== null
           <?php if (($preview['publicHint'] ?? null) !== null): /* ADR-016 addendum 2026-12-26 */ ?>
           <span class="dms-preview__meta-key">Web</span><span class="dms-preview__meta-value"><?= e($preview['publicHint']) ?></span>
           <?php endif; ?>
+          <?php if (($preview['imageMarks'] ?? []) !== []): /* image type marks, derived (DMS-IMAGE-OUT-001) */ ?>
+          <span class="dms-preview__meta-key">Bildtyp</span><span class="dms-preview__meta-value"><?= e(implode(' · ', $preview['imageMarks'])) ?></span>
+          <?php endif; ?>
           <span class="dms-preview__meta-key">Aktiv</span><span class="dms-preview__meta-value"><?= $preview['active'] ? 'ja' : 'nein' ?></span>
         </div>
         <div class="dms-preview__actions">
