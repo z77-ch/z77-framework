@@ -193,6 +193,7 @@ $doc = static function (int $id, int $folderId, string $slug, array $set = []): 
     $d->setDeletedAt($set['deleted'] ?? null);
     $d->setProfile($set['profile'] ?? null);
     $d->setShowOriginal($set['showOriginal'] ?? false);
+    $d->setImage($set['image'] ?? []);
     $d->setAlt($set['alt'] ?? []);
     $d->setCaption($set['caption'] ?? []);
     return $d;
@@ -223,19 +224,24 @@ foreach ([
 }
 
 // Image types (stage 2 config shape) in partition `bilder`: a tile with a fixed aspect, a
-// width-only gallery, and a legacy profile with a `cover` crop.
+// width-only gallery, and a legacy profile with a `cover` crop. An image-type document carries
+// stage 3's `image` record (SaveService writes it also when the computation failed — then
+// without the engine); a file the type does not compute has none.
+$computed = ['crop' => null, 'cropAuto' => false, 'choice' => [], 'engine' => 'gd', 'engineVersion' => '2.3.3',
+             'pipeline' => 1, 'colour' => true, 'by' => null, 'at' => '2026-12-28T10:00:00+00:00'];
+$failed   = ['crop' => null, 'cropAuto' => false, 'choice' => [], 'by' => null, 'at' => '2026-12-28T10:00:00+00:00'];
 $previews = ['s' => ['w' => 160, 'h' => 120, 'ext' => 'jpg'], 'm' => ['w' => 480, 'h' => 360, 'ext' => 'jpg']];
 $tileRows = ['t550'  => ['w' => 550,  'h' => 800,  'ext' => 'webp', 'sum' => 'aaaa0550'],
              't1100' => ['w' => 1100, 'h' => 1600, 'ext' => 'webp', 'sum' => 'aaaa1100']];
 foreach ([
-    $doc(30, 6, 'kachel', ['profile' => 'tile', 'variants' => $previews + $tileRows,
+    $doc(30, 6, 'kachel', ['profile' => 'tile', 'image' => $computed, 'variants' => $previews + $tileRows,
         'alt' => ['de' => 'Die Kachel', 'en' => 'The tile'], 'caption' => ['de' => 'Am <See>']]),
-    $doc(31, 6, 'halb', ['profile' => 'tile', 'variants' => $previews + ['t550' => $tileRows['t550']]]),
-    $doc(32, 6, 'fehlt', ['profile' => 'tile', 'variants' => $previews]),
-    $doc(33, 6, 'klein', ['profile' => 'tile', 'w' => 900, 'h' => 600, 'variants' => $previews + [
+    $doc(31, 6, 'halb', ['profile' => 'tile', 'image' => $failed, 'variants' => $previews + ['t550' => $tileRows['t550']]]),
+    $doc(32, 6, 'fehlt', ['profile' => 'tile', 'image' => $failed, 'variants' => $previews]),
+    $doc(33, 6, 'klein', ['profile' => 'tile', 'image' => $computed, 'w' => 900, 'h' => 600, 'variants' => $previews + [
         't550'  => ['w' => 412, 'h' => 600, 'ext' => 'webp', 'sum' => 'bbbb0550'],
         't1100' => ['w' => 412, 'h' => 600, 'ext' => 'webp', 'sum' => 'bbbb1100']]]),
-    $doc(34, 6, 'galerie', ['profile' => 'gallery', 'variants' => $previews + [
+    $doc(34, 6, 'galerie', ['profile' => 'gallery', 'image' => $computed, 'variants' => $previews + [
         'g1300' => ['w' => 1300, 'h' => 975,  'ext' => 'webp', 'sum' => 'cccc1300'],
         'g3300' => ['w' => 3300, 'h' => 2475, 'ext' => 'webp', 'sum' => 'cccc3300']]]),
     $doc(35, 6, 'alt', ['profile' => 'legacy', 'variants' => $ladder]),
@@ -243,7 +249,9 @@ foreach ([
         'variants' => ['s' => ['w' => 160, 'h' => 107, 'ext' => 'jpg']]]),
     $doc(37, 6, 'anim', ['profile' => 'tile', 'ext' => 'gif', 'mime' => 'image/gif', 'variants' => $ladder]),
     $doc(38, 6, 'verwaist', ['profile' => 'gibtsnicht', 'variants' => $ladder]),
-    $doc(39, 3, 'intern', ['profile' => 'tile', 'variants' => $previews + $tileRows]),
+    $doc(39, 3, 'intern', ['profile' => 'tile', 'image' => $computed, 'variants' => $previews + $tileRows]),
+    $doc(40, 6, 'vorher', ['profile' => 'tile', 'variants' => $ladder]),
+    $doc(41, 6, 'zurueck', ['profile' => 'legacy', 'image' => $computed, 'variants' => $ladder]),
 ] as $d) {
     $documents->rows[$d->getId()] = $d;
 }
@@ -417,6 +425,12 @@ $html = $image->render(['documentId' => 37, 'alt' => 'A'], $md);
 check('an image type, a GIF (not computed): the legacy rule', str_contains($html, 'anim.l.jpg?v=77777777 1024w'), $html);
 $html = $image->render(['documentId' => 38, 'alt' => 'V'], $md);
 check('a stale profile name: the legacy rule', str_contains($html, 'verwaist.xl.jpg?v=88888888 2048w'), $html);
+$html = $image->render(['documentId' => 40, 'alt' => 'V'], $md);
+check('an image-type profile but no `image` record (stored before stage 3, not rebuilt): the legacy rule',
+    str_contains($html, 'vorher.xl.jpg?v=00000000 2048w') && str_contains($html, 'vorher.s.jpg'), $html);
+$html = $image->render(['documentId' => 41, 'alt' => 'Z'], $md);
+check('a record under a profile that is no image type (folder back to legacy, rebuilt): the legacy rule',
+    str_contains($html, 'zurueck.xl.jpg?v=11111111 2048w'), $html);
 check('candidates(): null for «Fassungen fehlen», [] for an SVG, a list otherwise',
     $srcsets->candidates($documents->rows[31]) === null && $srcsets->candidates($documents->rows[17]) === []
     && count($srcsets->candidates($documents->rows[30]) ?? []) === 2);

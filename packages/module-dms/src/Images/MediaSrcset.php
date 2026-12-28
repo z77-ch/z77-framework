@@ -13,12 +13,12 @@ use Z77\Module\Dms\Services\DocumentService;
  *
  * Two kinds of document:
  *
- * - **Image-type document** (its profile names a `format`, {@see ImageProfile::isImageType()}):
- *   the candidates are exactly the type's sizes. They all have the type's aspect — the aspect of
- *   the slot — so a crop is the picture here, not «another picture». The Drive previews
- *   (`admin` `s`/`m`) are left out. When a configured size has no row («Fassungen fehlen») the
- *   answer is null: the original is never handed out instead (a 30 MB camera file in a tile is
- *   worse than a missing tile).
+ * - **Image-type document** (stage 3's `image` record, its stored profile names a `format`,
+ *   {@see imageTypeOf()}): the candidates are exactly the type's sizes. They all have the
+ *   type's aspect — the aspect of the slot — so a crop is the picture here, not «another
+ *   picture». The Drive previews (`admin` `s`/`m`) are left out. When a configured size has no
+ *   row («Fassungen fehlen») the answer is null: the original is never handed out instead (a
+ *   30 MB camera file in a tile is worse than a missing tile).
  * - **Legacy document** (everything else): unchanged — every variant with the original's
  *   proportions (the `s/m/l/xl` ladder and a project profile's width-only sizes; a `cover` crop
  *   never); when those stop below a content image while the original is larger (original
@@ -34,12 +34,6 @@ final class MediaSrcset
 
     /** Below this width the variants are no content image: the original joins the srcset (legacy only). */
     private const CONTENT_WIDTH = 1024;
-
-    /**
-     * Source formats an image type computes (image-tool-bauplan §8 «eligible»). Interim — see
-     * {@see imageTypeOf()}.
-     */
-    private const ELIGIBLE_EXT = ['jpg', 'jpeg', 'png', 'webp'];
 
     /**
      * @param ImageProfileRegistry|null $profiles null = read from the project config on the first
@@ -115,21 +109,21 @@ final class MediaSrcset
     /**
      * The image type the document's variants are computed for, or null for a legacy document.
      *
-     * MERGE POINT with image-tool stage 3 (`Document.image`, the adapter's eligibility): until
-     * stage 3 is merged this reads the document's stored profile name in its partition and
-     * guesses the eligibility (§8: still JPEG / PNG / WebP, not «Original ausliefern»). An
-     * animated WebP is not told apart here. At the merge, replace the guess by stage 3's own
-     * eligibility predicate — NOT by «`image` record present»: a document whose computation
-     * failed has no record and must still answer null, not its original (§11).
+     * Stage 3's record decides (the same reading as {@see ImageMarks::of()}): the save path writes
+     * `Document.image` for every eligible picture it takes as an image type — also when the
+     * computation failed or waits for the adjustment («Fassungen fehlen»: the record without the
+     * type's rows) — and records the type in `profile`. A file the type does not compute (GIF,
+     * SVG, animated, «Original ausliefern» before the switch) has no record and keeps the legacy
+     * rule, even when `profile` names the type. The STORED profile names what the variants were
+     * computed for; a move without recompute keeps it until the recompute (marked «Bildtyp des
+     * Ordners geändert» in the Drive). A record whose profile no longer names an image type (the
+     * folder went back to a legacy profile) reads as legacy — the rebuild made legacy variants.
      */
     private function imageTypeOf(Document $doc): ?ImageProfile
     {
         $name     = $doc->getProfile();
         $folderId = $doc->getFolderId();
-        if ($name === null || $folderId === null || $name === ImageProfileRegistry::ADMIN) {
-            return null;
-        }
-        if ($doc->showOriginal() || !in_array(strtolower($doc->getExt()), self::ELIGIBLE_EXT, true)) {
+        if ($doc->getImage() === [] || $name === null || $folderId === null || $name === ImageProfileRegistry::ADMIN) {
             return null;
         }
         $ident = $this->docs->partitionIdentOf($folderId);
@@ -156,8 +150,8 @@ final class MediaSrcset
             $meta = $variants[$name] ?? null;
             $w    = is_array($meta) ? (int) ($meta['w'] ?? 0) : 0;
             $h    = is_array($meta) ? (int) ($meta['h'] ?? 0) : 0;
-            if ($w <= 0 || $h <= 0) {
-                return null;
+            if ($w <= 0 || $h <= 0 || ($meta['ext'] ?? null) === null) {
+                return null; // «Fassungen fehlen» as ImageMarks reads it: no row, or a row without `ext`
             }
             $url = $this->docs->publicUrl($doc, (string) $name);
             if ($url === null) {
