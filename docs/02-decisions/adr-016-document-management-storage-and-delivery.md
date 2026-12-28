@@ -260,8 +260,8 @@ crop per image.**
 
 > **Status: PROPOSED — owner approval pending.** Written with stage 1 of
 > [`image-tool-bauplan.md`](../03-development/image-tool-bauplan.md) (§16). Nothing below binds
-> before the owner approves it; the gate of plan §2 (the designer's verdict on the lab prototype)
-> still holds, and the lab values named here are taken at the time of that verdict — a deviation
+> before the owner approves it. The gate of plan §2 is passed: the designer approved the lab
+> prototype (owner 2026-12-27); the lab values named here are those of that verdict — a deviation
 > is recorded here. Points 4–11 describe stages 2–6, which are not built yet.
 
 *Context.* Owner decisions of 2026-12-27 (ten, documents.md DMS-IMAGE-OUT-001): the image tool of

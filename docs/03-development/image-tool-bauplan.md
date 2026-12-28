@@ -73,6 +73,36 @@ Nothing of this plan is built before both are given:
    time of the verdict**, not from this text; a deviation is noted in the ADR.
 2. **The owner's approval of this plan**, with answers to §15.
 
+**Both given 2026-12-27/28:** the designer approved the prototype (owner 2026-12-27), the owner
+approved this plan and started the build the same day.
+
+### Board decisions (owner 2026-12-28)
+
+Board «Bildwerkzeug im Drive» on the developer canvas, checked twice against `backend-screen.md`.
+The owner took all nine recommendations and changed the adjustment window himself:
+
+- **Crop and preview are two steps on two screens**, as in the lab prototype. Step 1 «Ausschnitt
+  wählen»: a LARGE dedicated preview image (not the 480 px `m`) with frame, corner handles and
+  thirds grid; slider «Motiv heranholen»; «Möglichst viel zeigen», «In die Mitte»; indicator
+  «Schärfe-Reserve» with its one short sentence; button «Zuschneiden». Step 2 «Vorschau»:
+  comparison original ↔ our version only, weight on both labels, «Ganzes Bild / 100 % / 200 %»;
+  format, sharpening and quality as three selects (one look per control kind); button
+  «Übernehmen», quiet «Ausschnitt ändern» and «Nächstes Bild».
+- The image-type line stands as its own row under «Zielordner» in the upload window.
+- The warning «2000 px, verlangt 3300 px» before sending needs a small extension of the kernel
+  upload component (the row's existing message line in the warning colour).
+- «Vorgabe (…)» is shown in all three selects (format, sharpening, quality).
+- Quality is a select of the lab steps 95 to 50 (not a free number 1–100).
+- Transparent picture into a JPG type with «einzeln anpassen» ON: original and previews are stored,
+  «Bild anpassen» opens at once without pre-computation, WebP preselected (PNG selectable); closed
+  without «Übernehmen» the image keeps «Fassungen fehlen».
+- Lab hint texts: the Schärfe-Reserve sentence stays on screen, the other two go into the help.
+- Frame and comparison slider are new controls, black and white in the backend's look.
+- No «Andere Datei wählen» (replacing goes through the upload with «überschreiben?», §15 Q4).
+- **«Originalbild unverändert ausliefern»** is not offered in a folder with an image type; it stays
+  in folders without one. Removing it altogether once every project uses image types is a pending
+  item.
+
 The board of §10 may be drawn and checked while the gate is open (a board is not a build); it is
 approved before stage 3.
 
