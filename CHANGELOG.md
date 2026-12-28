@@ -16,6 +16,13 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
+  type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
+  sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in
+  turn, each «Übernehmen» refreshes the picker's grid, and the picker stays open for the choice. Legacy folders are unchanged.
+  The line and the switch are one partial for both uploads (`partials/uploadImageType`); `documents/image-adjust.js` now collects
+  the upload's `dms-adjust` commands (moved from drive.js). The backend's `adjust*` actions are EDITOR (the gate stays `manage` on
+  the document). Ctrl+F5 for `drive.min.js` / `image-adjust.min.js`.
 - **kernel (upload component) — an image target warns before sending.** A new optional `ImageHint` (largest width / height of the
   image type, `opaque` for JPEG) on `UploadPolicy::$image` or on a target `<option>` (`data-upload-image`): the browser reads each
   picture's header first; a smaller one shows «2000 px, verlangt 3300 px» in its row in the warning colour and is still sent, a

@@ -6,7 +6,8 @@
  *
  *   (A) the gates: the dialog's actions are fetched (`#[Fetch]` = the global CSRF gate, POST where
  *       they change something), the two picture addresses plain GETs; the service needs `manage`
- *       on the document — read is not enough, a denial reads as not found, for every entry;
+ *       on the document — read is not enough, a denial reads as not found, for every entry; the
+ *       region a queue refreshes instead of the Drive's panes (the media picker) is a plain name;
  *   (B) the dialog's state: the type, its aspect and largest size, the centre crop, the type's
  *       own values per format, the formats this machine writes, the stamp;
  *   (C) validation, nothing written on a refusal: a crop outside the picture, of another shape,
@@ -157,6 +158,12 @@ foreach (['adjustStageAction', 'adjustFileAction'] as $method) {
 $traitSource = (string) file_get_contents($repo . '/packages/module-dms/src/Ui/ImageAdjustTrait.php');
 check('A. the three POSTs check the per-entity token', substr_count($traitSource, "validateEntityToken(trim((string) (\$body['entity_csrf'] ?? '')), 'document', \$id)") === 3);
 check('A. no superglobal in the trait (Rule 4)', preg_match('/\$_(GET|POST|SERVER|REQUEST)\b/', $traitSource) === 0);
+// The region a queue refreshes instead of the Drive's panes (the media picker's grid, 2026-12-28):
+// only a plain DOM name passes — it ends up in the selector `refresh-region` builds.
+$regionHost = new class { use ImageAdjustTrait; };
+$region     = static fn (mixed $value): ?string => (new ReflectionMethod($regionHost, 'adjustRegion'))->invoke(null, $value);
+check('A. the region of a queue: a plain name, else none', $region('dms-pick-fld2-list') === 'dms-pick-fld2-list'
+    && $region('x"] body [y') === null && $region('1a') === null && $region('') === null && $region(['x']) === null && $region(null) === null);
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 $base = str_replace('\\', '/', sys_get_temp_dir()) . '/z77-image-adjust-' . getmypid() . '-' . bin2hex(random_bytes(3));

@@ -128,6 +128,9 @@ const MARKERS = [
     'packages/module-dms/res/assets/js/documents/drive.js' => [
         'data-dms-chunk-download',  // a large document's Download goes in pieces (DMS-CHUNK-DL-001)
     ],
+    'packages/module-dms/res/assets/js/documents/image-adjust.js' => [
+        'dms-adjust',               // the upload run's queue for «Bild anpassen» — Drive and media picker (2026-12-28)
+    ],
     'packages/module-backend/res/assets/js/content/editor.js' => [
         'data-ce-row-up',           // a gallery's image order: ↑ / ↓ of an object row (media picker P2b, 2026-11-11)
         'aria-invalid="true"',      // a refused save goes to the first faulty field (BLOCK-FAULT-001, 2026-12-20)

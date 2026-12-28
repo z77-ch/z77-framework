@@ -27,7 +27,13 @@
  *   (F) `ModuleDrive::ensurePublic()`: makes the partition public, a second call writes nothing,
  *       a sealed partition is refused and stays sealed;
  *   (H) the shared upload helper `storeUpload()` under a member-realm identity (a project's
- *       mount, stood in by a script in the web root): stored, owner and `createdBy` null.
+ *       mount, stood in by a script in the web root): stored, owner and `createdBy` null;
+ *   (I) the upload into an image-type folder equipped like the Drive's (owner 2026-12-28): the
+ *       line «Bildtyp: …», the component's image hint, «Bilder einzeln anpassen» and the
+ *       «Bild anpassen» script — none of it in a legacy folder; the switch goes to the save path
+ *       and answers `dms-adjust` naming the picker's grid; the dialog carries that region, and
+ *       «Übernehmen» refreshes the grid and closes only the dialog (the Drive's panes without
+ *       it); an editor reaches the dialog for his own upload, not the Drive.
  *
  * Run: php tests/dms-media-picker.php
  */
@@ -109,14 +115,20 @@ realFlowSite($site, $repo, [
     ['id' => 9, 'username' => 'chef', 'name' => 'Max Muster', 'email' => 'max.muster@example.ch', 'password_hash' => $hash, 'roles' => ['superUser'], 'sort_key' => 0],
     ['id' => 7, 'username' => 'erna', 'name' => 'Erna Muster', 'email' => 'erna.muster@example.ch', 'password_hash' => $hash, 'roles' => ['admin'], 'sort_key' => 1],
     ['id' => 8, 'username' => 'leo', 'name' => 'Leo Muster', 'email' => 'leo.muster@example.ch', 'password_hash' => $hash, 'roles' => ['admin'], 'sort_key' => 2],
+    ['id' => 6, 'username' => 'eddi', 'name' => 'Eddi Muster', 'email' => 'eddi.muster@example.ch', 'password_hash' => $hash, 'roles' => ['editor'], 'sort_key' => 3],
 ]);
-// The DMS on the installation.
+// The DMS on the installation, with a project override for the image types (section I).
 $finder = (string) file_get_contents($site . '/config/fileFinder.inc.php');
 file_put_contents($site . '/config/fileFinder.inc.php', str_replace(
     "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),",
-    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n        'Z77\\\\Module\\\\Dms\\\\' => \$entry('module-dms'),",
+    "'Z77\\\\Module\\\\Backend\\\\'  => \$entry('module-backend'),\n        'Z77\\\\Module\\\\Dms\\\\' => ['sourcePaths' => [ABS_BASE_PATH . '/project-override', \$packages . 'module-dms'], 'assetPaths' => [ABS_BASE_PATH . '/public/assets/dms']],",
     $finder
 ));
+// One image type in the partition «Andere» (slug `andere`): JPG 3:2, largest 600 × 400.
+mkdir($site . '/project-override/src/App/Config', 0777, true);
+file_put_contents($site . '/project-override/src/App/Config/imageProfilesConfig.inc.php', "<?php\nreturn " . var_export(['andere' => [
+    'kachel' => ['format' => 'jpg', 't300' => ['w' => 300, 'h' => 200], 't600' => ['w' => 600, 'h' => 400]],
+]], true) . ";\n");
 $modules = (string) file_get_contents($site . '/config/moduleManager.inc.php');
 file_put_contents($site . '/config/moduleManager.inc.php', (string) preg_replace("/('backend' =>\s*array \(\s*\),)/", "$1\n    'dms' => array (),", $modules));
 
@@ -160,6 +172,7 @@ file_put_contents($site . '/data/documents/folders.json', json_encode([
     $folder(6, 1, 'Andere', 'public'),
     $folder(7, 2, 'Viele'),
     $folder(8, 5, 'Kammer'),
+    $folder(9, 6, 'Kacheln', null, ['profile' => 'kachel']),
 ], JSON_PRETTY_PRINT));
 $ace = static fn (int $id, int $folderId, string $user, string $rights): array => ['id' => $id, 'resource_type' => 'folder', 'resource_id' => $folderId, 'subject_type' => 'user', 'subject_id' => $user, 'rights' => $rights];
 file_put_contents($site . '/data/documents/access_control.json', json_encode([
@@ -167,6 +180,7 @@ file_put_contents($site . '/data/documents/access_control.json', json_encode([
     $ace(2, 6, '7', 'write'),
     $ace(3, 2, '8', 'read'),
     $ace(4, 8, '8', 'manage'),
+    $ace(5, 9, '6', 'write'),
 ], JSON_PRETTY_PRINT));
 $storeDocs    = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/documents.json'), true) ?: [];
 $storeFolders = static fn (): array => json_decode((string) file_get_contents($site . '/data/documents/folders.json'), true) ?: [];
@@ -325,9 +339,9 @@ $options = static function (string $html): array {
 };
 $dialog = static fn (Closure $who, string $t, string $action): string => $who('/backend/documents/drive/' . $action, null, $fetchHeaders($t))[1];
 $got = $options($dialog($erna, $token, 'move?id=10'));
-check('move: the readable folders by their path, the current one chosen, not Geheim', $got === ['' => '– Ordner wählen –', 2 => 'Webseite', 3 => 'Webseite › Projekte*', 4 => 'Webseite › Intern', 7 => 'Webseite › Viele', 6 => 'Andere'], json_encode($got));
+check('move: the readable folders by their path, the current one chosen, not Geheim', $got === ['' => '– Ordner wählen –', 2 => 'Webseite', 3 => 'Webseite › Projekte*', 4 => 'Webseite › Intern', 7 => 'Webseite › Viele', 6 => 'Andere', 9 => 'Andere › Kacheln'], json_encode($got));
 $got = $options($dialog($chef, $chefToken, 'folder-move?id=2'));
-check('folder move: the folder itself and everything below it is not offered; «Wurzelbereich» = 0 for a partition', $got === [0 => 'Wurzelbereich*', 5 => 'Geheim', 8 => 'Geheim › Kammer', 6 => 'Andere'], json_encode($got));
+check('folder move: the folder itself and everything below it is not offered; «Wurzelbereich» = 0 for a partition', $got === [0 => 'Wurzelbereich*', 5 => 'Geheim', 8 => 'Geheim › Kammer', 6 => 'Andere', 9 => 'Andere › Kacheln'], json_encode($got));
 check('bulk move: the same field, the open folder chosen; nothing open — the first folder, as the select did', ($options($dialog($erna, $token, 'bulk-move?ids=10&folder=3'))[3] ?? '') === 'Webseite › Projekte*'
     && ($options($dialog($erna, $token, 'bulk-move?ids=10'))[2] ?? '') === 'Webseite*');
 
@@ -398,6 +412,66 @@ foreach ([
 check('… nothing stored by any of them', count($storeDocs()) === $count);
 [, $html] = $pick($leo, $leoToken, $web + ['folder' => 3]);
 check('a reader without write: no upload in the window, the reason', !str_contains($html, 'data-upload=') && str_contains($html, 'darfst du nichts hochladen'));
+
+// ═══════════════════════════════════════════════════════════════════════════════════
+echo "(I) the upload into an image-type folder (owner 2026-12-28: equipped like the Drive's)\n";
+$kachel = ['target' => 'fld2', 'root' => '6', 'accept' => 'image', 'public' => '1'];
+[$s, $html] = $pick($erna, $token, $kachel + ['folder' => 9]);
+$plain = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+check('folder Kacheln: the line «Bildtyp: …» of its type', $s === 200 && str_contains($html, 'Bildtyp: <span data-dms-image-type-text>Kachel · 600 × 400 · JPG</span>'), "{$s} " . substr($html, 0, 300));
+check('… the component\'s image hint on the upload form: largest size, opaque (JPG)', str_contains($html, 'data-upload-image="') && str_contains($plain, 'data-upload-image="{"width":600,"height":400,"opaque":true}"'));
+check('… «Bilder einzeln anpassen» inside the upload form (adjust_each, the component\'s switch)', preg_match('#<form class="z77-upload[^>]*>.*?name="adjust_each" value="1" data-upload-image-adjust.*?</form>#s', $html) === 1);
+check('… no «Originalbild unverändert ausliefern»', !str_contains($html, 'show_original') && !str_contains($html, 'Originalbild'));
+check('… the «Bild anpassen» script loaded with the window', str_contains($html, '"load-script"') && str_contains($html, 'image-adjust'));
+check('… the grid reloads by its own address (refresh-region after «Bild anpassen»)', str_contains($html, 'data-fetch-region="dms-pick-fld2-list" data-fetch-region-src="/backend/documents/drive/pick?target=fld2&amp;root=6&amp;accept=image&amp;public=1&amp;folder=9"'));
+[, $html] = $pick($erna, $token, $web + ['folder' => 3]);
+check('a legacy folder: no line, no hint, no switch, no script', str_contains($html, 'data-upload="drop"') && !str_contains($html, 'data-upload-image') && !str_contains($html, 'adjust_each')
+    && !str_contains($html, 'Bildtyp:') && !str_contains($html, 'image-adjust'));
+
+$kUpload = static fn (Closure $who, string $t, array $fields, string $name, string $bytes): array => $multipart($who, $t, $fields + $kachel, $name, $bytes);
+$env  = $json($kUpload($erna, $token, ['folder_id' => '9', 'adjust_each' => '1'], 'Kachel eins.png', TestPng::bytes(90, 60)));
+$kid  = (int) ($env['data']['id'] ?? 0);
+$cmd  = array_column($env['commands'] ?? [], null, 'action');
+$krow = array_values(array_filter($storeDocs(), static fn (array $r): bool => (int) $r['id'] === $kid))[0] ?? [];
+check('switch on: saved into Kacheln with its image-type record', ($env['status'] ?? '') === 'success' && $kid > 0 && (int) ($krow['folder_id'] ?? 0) === 9 && !empty($krow['image']), json_encode($env));
+check('… the grid as before, and «Bild anpassen» asked for, naming the picker\'s grid', ($cmd['replace-html']['target'] ?? '') === '#dms-pick-fld2 [data-dms-pick-grid]'
+    && (int) ($cmd['dms-adjust']['id'] ?? 0) === $kid && ($cmd['dms-adjust']['url'] ?? '') === '/backend/documents/drive/adjust?region=dms-pick-fld2-list', json_encode($env['commands'] ?? []));
+$env  = $json($kUpload($erna, $token, ['folder_id' => '9'], 'Kachel zwei.png', TestPng::bytes(120, 80)));
+$kid2 = (int) ($env['data']['id'] ?? 0);
+check('switch off: saved, no «Bild anpassen»', ($env['status'] ?? '') === 'success' && $kid2 > 0 && !in_array('dms-adjust', array_column($env['commands'] ?? [], 'action'), true), json_encode($env));
+$env = $json($upload($erna, $token, ['folder_id' => '3', 'adjust_each' => '1'], 'Ohne Typ.png', TestPng::bytes(82, 50)));
+check('switch posted into a legacy folder: saved, the server ignores it', ($env['status'] ?? '') === 'success' && !in_array('dms-adjust', array_column($env['commands'] ?? [], 'action'), true), json_encode($env));
+
+$adjustDialog = static fn (Closure $who, string $t, string $query): array => $who('/backend/documents/drive/adjust?' . $query, null, $fetchHeaders($t));
+[$s, $html] = $adjustDialog($erna, $token, 'ids=' . $kid . '&region=dms-pick-fld2-list');
+check('the dialog for the queue: «Bild anpassen», the region in its form', $s === 200 && str_contains($html, 'data-dms-adjust') && str_contains($html, '<input type="hidden" name="region" value="dms-pick-fld2-list">'), "{$s} " . substr($html, 0, 300));
+[, $bad] = $adjustDialog($erna, $token, 'ids=' . $kid . '&region=' . rawurlencode('x"] body [y'));
+check('… a region that is no plain name is dropped', str_contains($bad, 'data-dms-adjust') && !str_contains($bad, 'name="region"'));
+$apply = static function (Closure $who, string $t, string $html, int $id, ?string $region) use ($fetchHeaders, $json): array {
+    preg_match('/name="entity_csrf" value="([^"]+)"/', $html, $ec);
+    preg_match('/name="seen_at" value="([^"]*)"/', $html, $sa);
+    $body = ['id' => $id, 'entity_csrf' => $ec[1] ?? '', 'seen_at' => html_entity_decode($sa[1] ?? '', ENT_QUOTES), 'ids' => (string) $id,
+        'crop_x' => '', 'crop_y' => '', 'crop_w' => '', 'crop_h' => '', 'format' => '', 'quality' => '', 'sharpen' => ''] + ($region !== null ? ['region' => $region] : []);
+    return $json($who('/backend/documents/drive/adjust-apply', (string) json_encode($body), array_merge($fetchHeaders($t), ['Content-Type: application/json'])));
+};
+$env = $apply($erna, $token, $html, $kid, 'dms-pick-fld2-list');
+check('«Übernehmen» from the picker: the grid reloads, only the dialog closes — no Drive panes', array_column($env['commands'] ?? [], 'action') === ['refresh-region', 'close-modal']
+    && ($env['commands'][0]['name'] ?? '') === 'dms-pick-fld2-list', json_encode($env));
+[, $html] = $adjustDialog($erna, $token, 'ids=' . $kid2);
+$env = $apply($erna, $token, $html, $kid2, null);
+check('… without a region (the Drive): the panes and the dialog closed, as before', !str_contains($html, 'name="region"')
+    && in_array('.dms-drive__list', array_column($env['commands'] ?? [], 'target'), true) && in_array('close-modal', array_column($env['commands'] ?? [], 'action'), true), json_encode(array_column($env['commands'] ?? [], 'action')));
+
+[$eddi, $eddiToken, $st] = $login('eddi');
+$env  = $json($kUpload($eddi, $eddiToken, ['folder_id' => '9', 'adjust_each' => '1'], 'Eddis Kachel.png', TestPng::bytes(150, 100)));
+$eid  = (int) ($env['data']['id'] ?? 0);
+check('an editor (write on Kacheln): his upload asks for «Bild anpassen»', $st === 200 && ($env['status'] ?? '') === 'success' && in_array('dms-adjust', array_column($env['commands'] ?? [], 'action'), true), json_encode($env));
+[$s, $html] = $adjustDialog($eddi, $eddiToken, 'ids=' . $eid . '&region=dms-pick-fld2-list');
+check('… and reaches the dialog for it (EDITOR on the adjust actions, `manage` as owner)', $s === 200 && str_contains($html, 'data-dms-adjust'), "{$s} " . substr($html, 0, 300));
+[$s, $html] = $adjustDialog($eddi, $eddiToken, 'ids=' . $kid);
+check('… not for erna\'s picture (no manage): nothing to adjust', !str_contains($html, 'data-dms-adjust'), "{$s} " . substr($html, 0, 300));
+[$s, $html] = $eddi('/backend/documents/drive/list', null, $fetchHeaders($eddiToken));
+check('… the Drive itself stays closed to him', !str_contains($html, 'data-drive-scope'), "{$s} " . substr($html, 0, 200));
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 echo "(E) the field partial\n";

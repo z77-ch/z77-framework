@@ -233,10 +233,20 @@ return [
             // the coarse first line only: what an editor sees and where he may
             // upload is the DMS ACL (`ContentDocuments` grants `editor` write on
             // the «Inhalte» partition it creates).
+            // «Bild anpassen» is EDITOR as well: the picker's upload opens it for the pictures
+            // just uploaded (owner 2026-12-28, the picker equipped like the Drive). The gate is
+            // `manage` on the document (ImageAdjustService) — an editor reaches the pictures he
+            // owns or was granted `manage` on, nothing of the Drive besides.
             'DriveController' => [
                 'actions' => [
-                    'pickAction'       => AuthRole::EDITOR,
-                    'pickUploadAction' => AuthRole::EDITOR,
+                    'pickAction'          => AuthRole::EDITOR,
+                    'pickUploadAction'    => AuthRole::EDITOR,
+                    'adjustAction'        => AuthRole::EDITOR,
+                    'adjustApplyAction'   => AuthRole::EDITOR,
+                    'adjustPreviewAction' => AuthRole::EDITOR,
+                    'adjustStageAction'   => AuthRole::EDITOR,
+                    'adjustFileAction'    => AuthRole::EDITOR,
+                    'adjustDiscardAction' => AuthRole::EDITOR,
                 ],
             ],
         ],
