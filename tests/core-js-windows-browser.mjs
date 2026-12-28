@@ -62,6 +62,12 @@
  *      2026-12-20): searching reloads nothing, a choice reloads the region ONCE with the value, the focus
  *      stands on the field again; F1 on it opens the help section of its select; Esc closes the open tree and
  *      not the window — also after a click beside the rows.
+ *  16  the upload's image hint before sending (UPLOAD-IMAGE-001, owner 2026-12-28), the hint on the selected
+ *      target <option>: a picture smaller than its image type warns «2000 px, verlangt 3300 px» in the row's
+ *      message line in the warning colour and is still sent; a PNG with one transparent pixel (in the
+ *      second tile) into a JPG type is NOT sent, «nicht gespeichert» with the reason and the way out; a PNG
+ *      whose alpha channel is opaque everywhere and a PDF go; with «Bilder einzeln anpassen» on the
+ *      transparent one goes; a target without a hint warns nothing and refuses nothing (as before).
  *
  * The pages are static (core.js + the backend's base.css, served by this script); the window's
  * content is a static answer. What it cannot prove: the server side — tests/dms-media-picker.php.
@@ -75,6 +81,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -189,6 +196,21 @@ FILES['/uploadpage.html'] = ['text/html; charset=utf-8', head + '<body><div clas
     + '<p class="z77-upload__summary" data-upload-summary hidden><span class="z77-upload__bar" aria-hidden="true"><span class="z77-upload__bar-fill" data-upload-bar></span></span><span class="z77-upload__count" data-upload-count></span></p>'
     + '<button class="be-btn be-btn--primary z77-upload__submit" type="submit" data-upload-submit>Hochladen</button></form>'
     + '<div id="journal">0 Rechnungen</div></div><script src="/core.js"></script><script src="/upload.js"></script></body></html>'];
+// UPLOAD-IMAGE-001: the Drive's modal as `partials/upload` writes it (drop shape, the consumer's fields
+// inside the form) — the folder select's option carries the image type's hint (`ImageHint::attribute()`).
+FILES['/imagepage.html'] = ['text/html; charset=utf-8', head + '<body><div id="imgpage">'
+    + '<form class="z77-upload z77-upload--drop" method="post" enctype="multipart/form-data" action="/imgupload" data-upload="drop" data-upload-max="52428800" data-upload-conflict="error" data-upload-multiple="1">'
+    + '<input type="hidden" name="csrf_token" value="x">'
+    + '<select name="folder_id" id="imgfolder"><option value="1">Ablage</option><option value="2" selected data-upload-image="{&quot;width&quot;:3300,&quot;opaque&quot;:true}">Kachel</option></select>'
+    + '<label class="be-switch"><input type="checkbox" class="be-switch__input" name="adjust" value="1" id="imgadjust" data-upload-image-adjust>'
+    + '<span class="be-switch__track"><span class="be-switch__thumb"></span></span><span class="be-switch__label">Bilder einzeln anpassen</span></label>'
+    + '<input class="z77-upload__input" id="z77-upload-i" type="file" name="files[]" multiple required>'
+    + '<label class="z77-upload__zone" for="z77-upload-i" data-upload-zone><span class="z77-upload__label">Dateien hierher ziehen</span></label>'
+    + '<ul class="z77-upload__list" data-upload-list hidden></ul>'
+    + '<p class="z77-upload__summary" data-upload-summary hidden><span class="z77-upload__bar" aria-hidden="true"><span class="z77-upload__bar-fill" data-upload-bar></span></span><span class="z77-upload__count" data-upload-count></span></p>'
+    + '<button class="be-btn be-btn--primary z77-upload__submit" type="submit" data-upload-submit>Hochladen</button></form>'
+    + '</div><script src="/core.js"></script><script src="/upload.js"></script></body></html>'];
+const imgReceived = [];
 // PENDING-001: answers that take their time, so the pending state can be seen.
 const pendHits = { open: 0, post: 0 };
 const PEND_REGION = (sorted) => '<div data-fetch-region="list" id="reg"><a id="sortlink" data-fetch-region-link href="/pend.html?sort=a">Name</a><p id="sorted">' + sorted + '</p></div>';
@@ -214,6 +236,17 @@ function pendRoute(req, res, u) {
 let uploads = 0;
 const server = createServer((req, res) => {
     if (req.url.startsWith('/pend') && pendRoute(req, res, new URL(req.url, 'http://local'))) return;
+    if (req.url === '/imgupload' && req.method === 'POST') {
+        const parts = [];
+        req.on('data', (c) => parts.push(c));
+        req.on('end', () => {
+            const name = /filename="([^"]*)"/.exec(Buffer.concat(parts).toString('latin1'));
+            imgReceived.push(name ? name[1] : '?');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'ok' }));
+        });
+        return;
+    }
     if (req.url === '/upload' && req.method === 'POST') {
         req.resume();
         req.on('end', () => setTimeout(() => {
@@ -898,6 +931,83 @@ try {
     await click('#ftp .be-tree-picker__foot');
     await esc();
     check('Esc after a click beside the rows closes the tree and not the window', await until(`!${FT_OPEN}`) && await ev(FT_WIN));
+
+    console.log('16 the upload\'s image hint before sending (UPLOAD-IMAGE-001, owner 2026-12-28)');
+    // A JPEG HEADER is enough: the component reads the frame header, it decodes no JPEG.
+    const jpegHead = (w, h) => Buffer.from([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03,
+        0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9]);
+    const crc32 = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; };
+    const pngChunk = (type, data) => {
+        const t = Buffer.from(type, 'latin1'), len = Buffer.alloc(4), crc = Buffer.alloc(4);
+        len.writeUInt32BE(data.length);
+        crc.writeUInt32BE(crc32(Buffer.concat([t, data])));
+        return Buffer.concat([len, t, data, crc]);
+    };
+    // A real RGBA PNG (colour type 6), opaque everywhere but the pixel `clear` (-1 = none).
+    const rgbaPng = (size, clear) => {
+        const ihdr = Buffer.alloc(13);
+        ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
+        const line = 1 + size * 4, raw = Buffer.alloc(size * line);
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const o = y * line + 1 + x * 4;
+                raw[o] = 200; raw[o + 1] = 60; raw[o + 2] = 40; raw[o + 3] = y * size + x === clear ? 0 : 255;
+            }
+        }
+        return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), pngChunk('IHDR', ihdr),
+            pngChunk('IDAT', deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+    };
+    const pics = {
+        'klein.jpg': jpegHead(2000, 1500),
+        'gross.jpg': jpegHead(4000, 3000),
+        'durchsichtig.png': rgbaPng(600, 600 * 600 - 1),   // the last pixel: in the second tile of 512
+        'deckend.png': rgbaPng(600, -1),
+        'bericht.pdf': Buffer.from('%PDF-1.4\n% z77 test\n'),
+    };
+    const picPath = (name) => join(profile, name);
+    Object.keys(pics).forEach((name) => writeFileSync(picPath(name), pics[name]));
+    const IMG_ROW = (name) => `(function(){var r=[].slice.call(document.querySelectorAll('.z77-upload-row')).filter(function(x){return x.querySelector('.z77-upload-row__name').textContent===${JSON.stringify(name)};}).pop();
+        if(!r) return null; var m=r.querySelector('.z77-upload-row__message');
+        return {state:r.classList.contains('z77-upload-row--done')?'done':(r.classList.contains('z77-upload-row--error')?'error':'open'),
+            status:r.querySelectorAll('.z77-upload-row__status > span')[1].textContent, msg:m.hidden?'':m.textContent,
+            warn:m.classList.contains('z77-upload-row__message--warn'), color:getComputedStyle(m).color};})()`;
+    const SETTLED = `document.querySelectorAll('.z77-upload-row--done, .z77-upload-row--error').length`;
+    const WARN_COLOUR = `(function(){var s=document.createElement('span'); s.style.color='var(--be-warn)'; document.querySelector('.z77-upload').appendChild(s); var c=getComputedStyle(s).color; s.remove(); return c;})()`;
+    await send('Page.navigate', { url: BASE + '/imagepage.html' });
+    await until(`!!(window._Z77 && _Z77.upload && document.querySelector('#imgpage form.is-scripted'))`);
+    const imgDoc = await send('DOM.getDocument', {});
+    const imgInput = await send('DOM.querySelector', { nodeId: imgDoc.root.nodeId, selector: '#z77-upload-i' });
+    await send('DOM.setFileInputFiles', { nodeId: imgInput.nodeId, files: Object.keys(pics).map(picPath) });
+    check('five files chosen into a JPG image type of 3300 px: all five rows settle', await until(`${SETTLED} === 5`, 8000), await ev(SETTLED));
+    const small = await ev(IMG_ROW('klein.jpg'));
+    check('a picture smaller than its image type: «2000 px, verlangt 3300 px» in the row\'s message line, in the warning colour — and still sent, «hochgeladen»',
+        !!small && small.msg === '2000 px, verlangt 3300 px' && small.warn && small.color === await ev(WARN_COLOUR) && small.state === 'done' && small.status === 'hochgeladen'
+        && imgReceived.includes('klein.jpg'), small);
+    const big = await ev(IMG_ROW('gross.jpg'));
+    check('… large enough: no message, sent', !!big && big.msg === '' && big.state === 'done' && imgReceived.includes('gross.jpg'), big);
+    const clear = await ev(IMG_ROW('durchsichtig.png'));
+    check('a PNG with ONE transparent pixel into a JPG type is not sent: «nicht gespeichert», the reason with the way out (the switch\'s own label)',
+        !!clear && clear.state === 'error' && clear.status === 'nicht gespeichert' && !clear.warn
+        && clear.msg === 'Bild hat Transparenz, der Bildtyp verlangt JPG. Mit «Bilder einzeln anpassen» PNG oder WebP wählen.'
+        && !imgReceived.includes('durchsichtig.png'), [clear, imgReceived]);
+    const solid = await ev(IMG_ROW('deckend.png'));
+    check('… a PNG whose alpha channel is opaque everywhere is no transparent picture: sent, only the size warned',
+        !!solid && solid.state === 'done' && solid.msg === '600 px, verlangt 3300 px' && imgReceived.includes('deckend.png'), solid);
+    const pdf = await ev(IMG_ROW('bericht.pdf'));
+    check('… a file that is no picture goes as ever, no message', !!pdf && pdf.state === 'done' && pdf.msg === '' && imgReceived.includes('bericht.pdf'), pdf);
+    await ev(`document.getElementById('imgadjust').checked = true`);
+    await send('DOM.setFileInputFiles', { nodeId: imgInput.nodeId, files: [picPath('durchsichtig.png')] });
+    check('with «Bilder einzeln anpassen» on the transparent picture is sent (the Drive handles it), the size still warned',
+        await until(`${SETTLED} === 6`, 5000) && await (async () => { const r = await ev(IMG_ROW('durchsichtig.png')); return r.state === 'done' && r.msg === '600 px, verlangt 3300 px'; })()
+        && imgReceived.includes('durchsichtig.png'), [await ev(IMG_ROW('durchsichtig.png')), imgReceived]);
+    await ev(`(function(){document.getElementById('imgadjust').checked = false; var s=document.getElementById('imgfolder'); s.value='1'; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`);
+    imgReceived.length = 0;
+    await send('DOM.setFileInputFiles', { nodeId: imgInput.nodeId, files: [picPath('klein.jpg'), picPath('durchsichtig.png')] });
+    check('a target without a hint (the other folder): nothing warned, nothing refused — as before',
+        await until(`${SETTLED} === 8`, 5000) && await (async () => {
+            const a = await ev(IMG_ROW('klein.jpg')), b = await ev(IMG_ROW('durchsichtig.png'));
+            return a.state === 'done' && a.msg === '' && b.state === 'done' && b.msg === '';
+        })() && imgReceived.length === 2, [await ev(IMG_ROW('klein.jpg')), await ev(IMG_ROW('durchsichtig.png')), imgReceived]);
 } catch (e) {
     fail++;
     console.log('  FAIL ' + (e && e.message ? e.message : e));

@@ -25,6 +25,7 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+use Z77\Shared\Upload\ImageHint;
 use Z77\Shared\Upload\UploadPolicy;
 use Z77\Shared\ValueObjects\UploadedFile;
 
@@ -314,6 +315,52 @@ check('the poster script is lazy-loaded + the popup is bound',
     str_contains($driveTrait, "documents/upload-poster") && str_contains($driveTrait, "'bind-upload'"));
 check('success refreshes the panes and closes the modal', str_contains($driveTrait, 'paneRefresh($folderId'));
 check('the component knows the bind-upload command', str_contains($js, "registerCommand('bind-upload'"));
+
+echo "\nthe image hint before sending (UPLOAD-IMAGE-001, owner 2026-12-28)\n";
+$tile = new ImageHint(width: 1100, height: 1600, opaque: true);
+check('the hint\'s attribute names only what is asked',
+    (new ImageHint(width: 3300))->attribute() === '{"width":3300}' && $tile->attribute() === '{"width":1100,"height":1600,"opaque":true}'
+    && (new ImageHint(opaque: true))->attribute() === '{"opaque":true}');
+throws('a hint that asks nothing', static fn() => new ImageHint());
+throws('a size of 0 px',           static fn() => new ImageHint(width: 0));
+$hinted = new UploadPolicy(endpoint: '/u', image: $tile);
+check('without a hint the form carries no image attribute (the component behaves as before)',
+    !array_key_exists('data-upload-image', (new UploadPolicy(endpoint: '/u'))->attributes()));
+check('the policy writes the hint as `data-upload-image`, and withShape keeps it',
+    ($hinted->attributes()['data-upload-image'] ?? '') === $tile->attribute() && $hinted->withShape('cell')->image === $tile);
+check('the client reads the form\'s hint, a selected target option wins, per drop; only a hint starts the reading',
+    str_contains($js, "this.form.getAttribute('data-upload-image')") && str_contains($js, "querySelector('select option[data-upload-image]:checked')")
+    && str_contains($js, 'var hint = this.imageHint();') && str_contains($js, '} else if (hint) {' . "\n" . '                self.inspect(item, hint);'));
+check('a row waits while its picture is read: «checking» is pending, so the run is not announced early and is not counted settled',
+    str_contains($js, "return item.state === 'checking' || item.state === 'queued'") && str_contains($js, 'var pending = this.pending();')
+    && str_contains($js, "item.state !== 'checking' && item.state !== 'queued'") && str_contains($js, "if (item.state !== 'checking') return;   // cancelled meanwhile"));
+check('the header is read, not decoded: the first bytes only, JPEG frame + EXIF turn, PNG colour type + tRNS, WebP VP8X / VP8L / VP8',
+    str_contains($js, 'var HEAD_BYTES   = 512 * 1024;') && str_contains($js, 'file.slice(0, HEAD_BYTES)') && str_contains($js, '0x0112')
+    && str_contains($js, "name === 'tRNS'") && str_contains($js, "kind === 'VP8X'") && str_contains($js, "kind === 'VP8L'") && str_contains($js, "kind === 'VP8 '"));
+check('transparency as the server counts it (alpha below 254), decoded only for an alpha channel into an opaque target with the switch off, from the Blob itself — no blob: URL, no markup',
+    str_contains($js, 'var opaque = hint.opaque && size.alpha && !free;') && str_contains($js, 'if (px[i] < 254) return true;')
+    && str_contains($js, 'createImageBitmap(file,') && !str_contains($js, 'createObjectURL') && !preg_match('/innerHTML\s*=/', $js)
+    && str_contains($js, "input[type=checkbox][data-upload-image-adjust]"));
+check('a smaller picture is warned in the row\'s existing message line and still sent; a transparent one is refused there with the way out (the switch\'s own label)',
+    str_contains($js, "item.row.message.classList.add('z77-upload-row__message--warn');") && preg_match("/message--warn'\);\s*\}\s*item\.state = 'queued';/", $js) === 1
+    && str_contains($js, "self.finish(item, 'error', _tr('js.upload.imageAlpha'") && str_contains($js, 'adjust.labels[0].textContent'));
+check('what cannot be read is sent: the endpoint decides', str_contains($js, "if (!size) return null;") && str_contains($js, "// A fault of the reading is not the upload's"));
+$i18n = [];
+foreach (['de', 'en', 'fr'] as $lang) {
+    $i18n[$lang] = json_decode((string) file_get_contents(__DIR__ . '/../packages/kernel/shared/res/i18n/' . $lang . '.json'), true) ?: [];
+}
+check('the three texts in all three languages; German as decided, without «ß»',
+    ($i18n['de']['js.upload.imageSmall'] ?? '') === '{$have} px, verlangt {$want} px'
+    && ($i18n['de']['js.upload.imageAlpha'] ?? '') === 'Bild hat Transparenz, der Bildtyp verlangt JPG.'
+    && ($i18n['de']['js.upload.imageAlphaWay'] ?? '') === 'Mit «{$switch}» PNG oder WebP wählen.'
+    && array_reduce(['en', 'fr'], static fn (bool $ok, string $l): bool => $ok && isset($i18n[$l]['js.upload.imageSmall'], $i18n[$l]['js.upload.imageAlpha'], $i18n[$l]['js.upload.imageAlphaWay']), true)
+    && !str_contains(implode('', [$i18n['de']['js.upload.imageSmall'] ?? '', $i18n['de']['js.upload.imageAlpha'] ?? '', $i18n['de']['js.upload.imageAlphaWay'] ?? '']), 'ß')
+    && str_contains($js, "'{\$have} px, verlangt {\$want} px'"));
+check('the warning colour: one modifier on the message line, bound to the backend\'s --be-warn, a refusal\'s colour wins; compiled',
+    str_contains($scss, '.z77-upload-row__message--warn { color: var(--z77-up-warn') && str_contains($host, '--z77-up-warn:        var(--be-warn);')
+    && str_contains($js, "item.row.message.classList.remove('z77-upload-row__message--warn');")
+    && is_file($css) && str_contains((string) file_get_contents($css), 'z77-upload-row__message--warn'));
+check('the status words stay the component\'s («hochgeladen», never «fertig»)', !str_contains($js, "'fertig'"));
 
 echo "\n{$pass} ok, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

@@ -16,6 +16,11 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **kernel (upload component) — an image target warns before sending.** A new optional `ImageHint` (largest width / height of the
+  image type, `opaque` for JPEG) on `UploadPolicy::$image` or on a target `<option>` (`data-upload-image`): the browser reads each
+  picture's header first; a smaller one shows «2000 px, verlangt 3300 px» in its row in the warning colour and is still sent, a
+  transparent PNG / WebP into a JPG type is not sent and names the way out, unless the form's `data-upload-image-adjust` switch is
+  on. Without a hint nothing changes. The endpoint still decides (UPLOAD-IMAGE-001). Ctrl+F5 for `upload.min.js` / `base.css`.
 - **imaging (new package `z77/imaging`), module-dms — the computing core of the image tool (stage 1, nothing uses it yet).** A
   standalone library (`Z77\Imaging\`, PHP only, no kernel, no config): one job crops a JPEG / PNG / WebP in display orientation,
   converts it to sRGB, scales it down (never up), sharpens it in four steps (none / light / medium / strong) and writes WebP, JPEG or
