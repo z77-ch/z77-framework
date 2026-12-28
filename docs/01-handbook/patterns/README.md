@@ -40,7 +40,7 @@ Every pattern page follows this outline:
 
 ## Purpose            — what the component does, when to use it
 ## Ingredients        — every file the project creates (override paths: tpl / scss / js)
-## Content & DMS      — folder conventions, image profiles, mediaUrl/mediaImage usage
+## Content & DMS      — folder conventions, image profiles, mediaUrl/mediaImage/mediaSrcset usage
 ## Build steps        — step by step, in order
 ## Reference          — living implementation: project + paths
 ## Pitfalls           — what breaks and why (escaping, caching, responsive traps)

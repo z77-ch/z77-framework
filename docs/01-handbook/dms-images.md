@@ -11,7 +11,7 @@ The workflow in one line:
 
 ```text
 define profiles (config, once)  →  assign a profile to a folder (Drive, click)
-  →  upload images (Drive)      →  render them (mediaUrl / mediaImage in templates)
+  →  upload images (Drive)      →  render them (mediaUrl / mediaImage / mediaSrcset in templates)
 ```
 
 ---
@@ -219,8 +219,9 @@ the cache (any DMS write does it, or the backend cache tool).
 ### Prerequisite: the document must be public
 
 Only documents whose **effective delivery mode is `public`** are served under `/media` (set the
-mode on the folder once — e.g. `front` → `public` — and it inherits). The helpers below build
-URLs blindly: a non-public document yields a URL that 404s.
+mode on the folder once — e.g. `front` → `public` — and it inherits). `mediaUrl()` and
+`mediaImage()` build URLs blindly: a non-public document yields a URL that 404s. `mediaSrcset()`
+checks it and returns `null` instead.
 
 ### `mediaUrl()` — just the URL
 
@@ -265,7 +266,38 @@ maintained in the Drive (edit modal → "Bildtexte", per language):
   `w`/`h`); for the original (`$variant === null`) they are the original dimensions. So the
   `<img width height>` always matches the delivered image (correct aspect ratio, no CLS).
 
-### Responsive slider example (srcset)
+### `mediaSrcset()` — a responsive `<img>` (srcset)
+
+The template twin of the `media-image` content block: the same srcset candidates, the localized
+texts, the size of `src`. Use it for content images in project templates.
+
+```php
+<?php if ($img = mediaSrcset('front/kacheln/see.jpg')): ?>
+<figure>
+    <img src="<?= e($img['src']) ?>"
+         <?php if ($img['srcset'] !== ''): ?>srcset="<?= e($img['srcset']) ?>" sizes="(max-width: 600px) 100vw, 33vw"<?php endif; ?>
+         <?php if ($img['width']): ?>width="<?= e((string) $img['width']) ?>" height="<?= e((string) $img['height']) ?>"<?php endif; ?>
+         alt="<?= e($img['alt']) ?>" loading="lazy" decoding="async">
+    <?php if ($img['caption'] !== ''): ?>
+    <figcaption><?= e($img['caption']) ?></figcaption>
+    <?php endif; ?>
+</figure>
+<?php endif; ?>
+```
+
+- Signature: `mediaSrcset(string $path): ?array` — `$path` as for `mediaUrl()` (names the original).
+- Returns `{src, srcset, width, height, alt, caption}`. `srcset` is the `<url> <w>w` list, `src`
+  the largest candidate, `width`/`height` its own. `sizes` is yours — the template knows its layout.
+- **Image type** (the folder's profile names a `format`): the srcset is the type's sizes, cropped
+  to the slot, in the type's output format (`.webp`); the Drive previews are left out.
+- **Profile without `format`**: the variants with the original's proportions, as the content block
+  — so a template can move to `mediaSrcset()` before its folder becomes an image type.
+- Returns **`null`** when the path names no image that `/media` hands out (not uploaded, wrong slug,
+  not public, inactive, deleted), and for an image-type document whose sizes are missing
+  («Fassungen fehlen») — never the original instead. An SVG: `src` = the original, `srcset` = `''`.
+- Values are raw: **`e()`-escape every one.** One format per image: no `<picture>`.
+
+### Responsive slider example (srcset by hand)
 
 ```php
 <?php $img = mediaImage('front/slider/home/main/hero.jpg'); ?>
@@ -289,7 +321,9 @@ slug paths to the template AS IS (no re-sort by name); the template stays on `me
 
 - Do not assemble `/media/...` URLs by hand (no `?v=` token → stale browser caches after a
   file replace).
-- Do not read `alt` maps or resolve languages in the template — `mediaImage()` does it.
+- Do not read `alt` maps or resolve languages in the template — `mediaImage()` / `mediaSrcset()` do it.
+- Do not build a srcset of an image type by hand from `mediaUrl()` variant names — `mediaSrcset()`
+  knows which sizes belong to the type and returns `null` when one is missing.
 - Do not call `DocumentService::resolve()`/`publicUrl()` directly in a template.
 - Do not point `<img>` at the original of a huge photo — use a variant.
 

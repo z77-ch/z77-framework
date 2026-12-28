@@ -21,7 +21,17 @@
  *       size renders its original alone; the original's token is the clean-copy token
  *       (publicOriginalToken), a variant's stays its own checksum prefix; an SVG has no clean
  *       copy, renders its original alone and keeps the checksum prefix (owner 2026-12-26);
- *   (G) the gallery skips a bad item and renders '' when none is left.
+ *   (G) the gallery skips a bad item and renders '' when none is left;
+ *   (H) an image-type document (its profile names a `format`, image-tool-bauplan §11 / §13
+ *       stage 4): the srcset is exactly the type's sizes — cropped to the slot's aspect, in the
+ *       output format — without the Drive previews `s`/`m` and without the original; two sizes
+ *       capped to one width give one candidate; a missing size («Fassungen fehlen») renders
+ *       NOTHING (never the original); not eligible (GIF, «Original ausliefern»), a legacy profile
+ *       or a stale profile name → the legacy rule unchanged;
+ *   (I) `MediaSrcset::forPath()` behind the `mediaSrcset()` helper: the same candidates as the
+ *       block, src = the largest, width/height of it, alt/caption in the request language,
+ *       null for what /media would not hand out and for «Fassungen fehlen»; an SVG → its
+ *       original with srcset ''; the helper only delegates.
  *
  * Run: php tests/content-media-blocks.php
  */
@@ -38,9 +48,13 @@ use Z77\Module\Dms\Content\Renderer\MediaGalleryRenderer;
 use Z77\Module\Dms\Content\Renderer\MediaImageRenderer;
 use Z77\Module\Dms\Entities\Document;
 use Z77\Module\Dms\Entities\Folder;
+use Z77\Module\Dms\Images\ImageProfile;
+use Z77\Module\Dms\Images\ImageProfileRegistry;
+use Z77\Module\Dms\Images\MediaSrcset;
 use Z77\Module\Dms\Repositories\DocumentRepository;
 use Z77\Module\Dms\Repositories\FolderRepository;
 use Z77\Module\Dms\Services\DocumentService;
+use Z77\Core\Libraries\Cache\DataCache;
 use Z77\Shared\Content\BlockSchemaValidator;
 use Z77\Shared\Content\InlineMarkdown;
 
@@ -146,6 +160,7 @@ $folders = new class ([
     $folder(3, 1, 'intern', 'protected'),
     $folder(4, 2, 'archiv', null, false),   // public by inheritance, but inactive
     $folder(5, 2, 'team', null),            // public by inheritance
+    $folder(6, 2, 'kacheln', null),         // public by inheritance; image types of partition `bilder`
 ]) extends FolderRepository {
     public function __construct(private array $rows) {}
     public function findAll(): array { return $this->rows; }
@@ -176,12 +191,17 @@ $doc = static function (int $id, int $folderId, string $slug, array $set = []): 
     $d->setDeliveryMode($set['mode'] ?? null);
     $d->setActive($set['active'] ?? true);
     $d->setDeletedAt($set['deleted'] ?? null);
+    $d->setProfile($set['profile'] ?? null);
+    $d->setShowOriginal($set['showOriginal'] ?? false);
+    $d->setAlt($set['alt'] ?? []);
+    $d->setCaption($set['caption'] ?? []);
     return $d;
 };
 $documents = new class extends DocumentRepository {
     public array $rows = [];
     public function __construct() {}
     public function find(int|string $id): ?object { return $this->rows[(int) $id] ?? null; }
+    public function findAll(): array { return array_values($this->rows); }
     public function findByFolder(?int $folderId): array { return array_values(array_filter($this->rows, static fn(Document $d) => $d->getFolderId() === $folderId)); }
 };
 foreach ([
@@ -202,10 +222,48 @@ foreach ([
     $documents->rows[$d->getId()] = $d;
 }
 
+// Image types (stage 2 config shape) in partition `bilder`: a tile with a fixed aspect, a
+// width-only gallery, and a legacy profile with a `cover` crop.
+$previews = ['s' => ['w' => 160, 'h' => 120, 'ext' => 'jpg'], 'm' => ['w' => 480, 'h' => 360, 'ext' => 'jpg']];
+$tileRows = ['t550'  => ['w' => 550,  'h' => 800,  'ext' => 'webp', 'sum' => 'aaaa0550'],
+             't1100' => ['w' => 1100, 'h' => 1600, 'ext' => 'webp', 'sum' => 'aaaa1100']];
+foreach ([
+    $doc(30, 6, 'kachel', ['profile' => 'tile', 'variants' => $previews + $tileRows,
+        'alt' => ['de' => 'Die Kachel', 'en' => 'The tile'], 'caption' => ['de' => 'Am <See>']]),
+    $doc(31, 6, 'halb', ['profile' => 'tile', 'variants' => $previews + ['t550' => $tileRows['t550']]]),
+    $doc(32, 6, 'fehlt', ['profile' => 'tile', 'variants' => $previews]),
+    $doc(33, 6, 'klein', ['profile' => 'tile', 'w' => 900, 'h' => 600, 'variants' => $previews + [
+        't550'  => ['w' => 412, 'h' => 600, 'ext' => 'webp', 'sum' => 'bbbb0550'],
+        't1100' => ['w' => 412, 'h' => 600, 'ext' => 'webp', 'sum' => 'bbbb1100']]]),
+    $doc(34, 6, 'galerie', ['profile' => 'gallery', 'variants' => $previews + [
+        'g1300' => ['w' => 1300, 'h' => 975,  'ext' => 'webp', 'sum' => 'cccc1300'],
+        'g3300' => ['w' => 3300, 'h' => 2475, 'ext' => 'webp', 'sum' => 'cccc3300']]]),
+    $doc(35, 6, 'alt', ['profile' => 'legacy', 'variants' => $ladder]),
+    $doc(36, 6, 'original', ['profile' => 'tile', 'showOriginal' => true, 'w' => 3000, 'h' => 2000,
+        'variants' => ['s' => ['w' => 160, 'h' => 107, 'ext' => 'jpg']]]),
+    $doc(37, 6, 'anim', ['profile' => 'tile', 'ext' => 'gif', 'mime' => 'image/gif', 'variants' => $ladder]),
+    $doc(38, 6, 'verwaist', ['profile' => 'gibtsnicht', 'variants' => $ladder]),
+    $doc(39, 3, 'intern', ['profile' => 'tile', 'variants' => $previews + $tileRows]),
+] as $d) {
+    $documents->rows[$d->getId()] = $d;
+}
+$registry = new ImageProfileRegistry(['bilder' => [
+    'tile'    => ImageProfile::fromConfig('tile', ['format' => 'webp', 't550' => ['w' => 550, 'h' => 800], 't1100' => ['w' => 1100, 'h' => 1600]]),
+    'gallery' => ImageProfile::fromConfig('gallery', ['format' => 'webp', 'g1300' => ['w' => 1300], 'g3300' => ['w' => 3300]]),
+    'legacy'  => ImageProfile::fromConfig('legacy', ['thumb' => ['w' => 300, 'h' => 300, 'fit' => 'cover'], 'wide' => ['w' => 1600]]),
+]]);
+
 $svc = (new ReflectionClass(DocumentService::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(DocumentService::class, 'folders'))->setValue($svc, $folders);
 (new ReflectionProperty(DocumentService::class, 'documents'))->setValue($svc, $documents);
+(new ReflectionProperty(DocumentService::class, 'cache'))->setValue($svc, new class extends DataCache {
+    public function __construct() {}
+    public function get(string $className, array $components) { return null; }
+    public function set(string $className, array $components, $value, bool $cachePersist = false, ?int $ttl = null): void {}
+});
 (new ReflectionProperty(MediaBlockRenderer::class, 'documents'))->setValue(null, $svc);
+$srcsets = new MediaSrcset($svc, $registry);
+(new ReflectionProperty(MediaBlockRenderer::class, 'srcsets'))->setValue(null, $srcsets);
 
 $md = new InlineMarkdown();
 
@@ -318,6 +376,100 @@ check('no item left → the whole gallery is empty',
     $gallery->render(['items' => [['documentId' => 11, 'alt' => 'a'], ['documentId' => 404, 'alt' => 'b']]], $md) === '');
 check('no items at all / not a list → empty',
     $gallery->render([], $md) === '' && $gallery->render(['items' => 'x'], $md) === '');
+
+// ── (H) image types ─────────────────────────────────────────────────────────────────────
+
+echo "(H) image-type documents\n";
+$html = $image->render(['documentId' => 30, 'alt' => 'Kachel'], $md);
+check('srcset = the type\'s sizes, cropped to the slot\'s aspect, WebP, their own tokens',
+    str_contains($html, 'srcset="/media/bilder/kacheln/kachel.t550.webp?v=aaaa0550 550w, /media/bilder/kacheln/kachel.t1100.webp?v=aaaa1100 1100w"'), $html);
+check('the Drive previews s/m stay out', !str_contains($html, 'kachel.s.') && !str_contains($html, 'kachel.m.'), $html);
+check('the original stays out', !str_contains($html, '/kachel.jpg'), $html);
+check('src = the first size at the target (1024 → t1100), width/height of it',
+    str_contains($html, 'src="/media/bilder/kacheln/kachel.t1100.webp?v=aaaa1100" ') && str_contains($html, ' width="1100" height="1600"'), $html);
+$html = $gallery->render(['items' => [['documentId' => 30, 'alt' => 'K']]], $md);
+check('gallery target 480 → t550 as src', str_contains($html, 'src="/media/bilder/kacheln/kachel.t550.webp?v=aaaa0550"'), $html);
+foreach (['a size missing' => 31, 'no size at all' => 32] as $label => $id) {
+    $out = $image->render(['documentId' => $id, 'alt' => 'x'], $md);
+    check("«Fassungen fehlen» ({$label}) → '' — never the original", $out === '', $out);
+}
+check('… and the gallery skips it',
+    substr_count($gallery->render(['items' => [['documentId' => 31, 'alt' => 'a'], ['documentId' => 30, 'alt' => 'b']]], $md), '<figure class="media-gallery__item">') === 1);
+check('… and the protected one renders nothing either', $image->render(['documentId' => 39, 'alt' => 'x'], $md) === '');
+$html = $image->render(['documentId' => 33, 'alt' => 'K'], $md);
+check('a small source: both sizes capped to 412 px → one candidate, no original',
+    str_contains($html, 'srcset="/media/bilder/kacheln/klein.t550.webp?v=bbbb0550 412w"') && str_contains($html, 'width="412" height="600"')
+    && !str_contains($html, '/klein.jpg'), $html);
+$html = $image->render(['documentId' => 34, 'alt' => 'G'], $md);
+check('a width-only type: its sizes, the original (4000 px) stays out',
+    str_contains($html, 'srcset="/media/bilder/kacheln/galerie.g1300.webp?v=cccc1300 1300w, /media/bilder/kacheln/galerie.g3300.webp?v=cccc3300 3300w"')
+    && !str_contains($html, 'galerie.m.') && !str_contains($html, '/galerie.jpg'), $html);
+$html = $image->render(['documentId' => 35, 'alt' => 'L'], $md);
+check('a legacy profile: unchanged rule (ladder + proportional size, the crop never)',
+    str_contains($html, 'srcset="/media/bilder/kacheln/alt.s.jpg?v=55555555 160w, /media/bilder/kacheln/alt.m.jpg?v=55555555 480w, '
+        . '/media/bilder/kacheln/alt.l.jpg?v=55555555 1024w, /media/bilder/kacheln/alt.wide.jpg?v=55555555 1600w, /media/bilder/kacheln/alt.xl.jpg?v=55555555 2048w"')
+    && !str_contains($html, 'alt.thumb.'), $html);
+$cleanToken = DocumentService::publicOriginalToken(str_repeat('6', 64), 'image');
+$html = $image->render(['documentId' => 36, 'alt' => 'O'], $md);
+check('an image type, «Original ausliefern»: the legacy rule — thumbnail + original',
+    str_contains($html, 'srcset="/media/bilder/kacheln/original.s.jpg?v=66666666 160w, /media/bilder/kacheln/original.jpg?v=' . $cleanToken . ' 3000w"'), $html);
+$html = $image->render(['documentId' => 37, 'alt' => 'A'], $md);
+check('an image type, a GIF (not computed): the legacy rule', str_contains($html, 'anim.l.jpg?v=77777777 1024w'), $html);
+$html = $image->render(['documentId' => 38, 'alt' => 'V'], $md);
+check('a stale profile name: the legacy rule', str_contains($html, 'verwaist.xl.jpg?v=88888888 2048w'), $html);
+check('candidates(): null for «Fassungen fehlen», [] for an SVG, a list otherwise',
+    $srcsets->candidates($documents->rows[31]) === null && $srcsets->candidates($documents->rows[17]) === []
+    && count($srcsets->candidates($documents->rows[30]) ?? []) === 2);
+$noRegistry = new MediaSrcset($svc);
+check('a document without a profile never reads the profile config', $noRegistry->candidates($documents->rows[10]) !== null);
+
+// ── (I) the mediaSrcset() helper ────────────────────────────────────────────────────────
+
+echo "(I) mediaSrcset() — MediaSrcset::forPath()\n";
+\Z77\Core\DI::getInstance()->set('Request', new class {
+    public function getLanguage(): string { return 'de'; }
+}, true);
+$img = $srcsets->forPath('bilder/kacheln/kachel.jpg');
+check('image type: the bundle — src the largest, its width/height, the srcset of the block',
+    $img === [
+        'src'     => '/media/bilder/kacheln/kachel.t1100.webp?v=aaaa1100',
+        'srcset'  => '/media/bilder/kacheln/kachel.t550.webp?v=aaaa0550 550w, /media/bilder/kacheln/kachel.t1100.webp?v=aaaa1100 1100w',
+        'width'   => 1100,
+        'height'  => 1600,
+        'alt'     => 'Die Kachel',
+        'caption' => 'Am <See>',
+    ], json_encode($img));
+check('values come raw (the template escapes)', ($img['caption'] ?? '') === 'Am <See>');
+check('slashes around the path are tolerated', $srcsets->forPath('/bilder/kacheln/kachel.jpg/') === $img);
+$img = $srcsets->forPath('bilder/see.jpg');
+check('legacy: the same candidates as the content block',
+    ($img['srcset'] ?? '') === '/media/bilder/see.s.jpg?v=00000000 160w, /media/bilder/see.m.jpg?v=00000000 480w, '
+        . '/media/bilder/see.l.jpg?v=00000000 1024w, /media/bilder/see.wide.jpg?v=00000000 1600w, /media/bilder/see.xl.jpg?v=00000000 2048w'
+    && $img['src'] === '/media/bilder/see.xl.jpg?v=00000000' && $img['width'] === 2048 && $img['height'] === 1536
+    && $img['alt'] === '' && $img['caption'] === '', json_encode($img));
+$img = $srcsets->forPath('bilder/logo.svg');
+check('an SVG: its original, srcset \'\', no size',
+    $img !== null && $img['src'] === '/media/bilder/logo.svg?v=77777777' && $img['srcset'] === '' && $img['width'] === null, json_encode($img));
+foreach ([
+    '«Fassungen fehlen»'        => 'bilder/kacheln/halb.jpg',
+    'a protected folder'        => 'intern/geheim.jpg',
+    'its own mode protected'    => 'bilder/privat.jpg',
+    'an inactive chain'         => 'bilder/archiv/alt.jpg',
+    'an inactive document'      => 'bilder/entwurf.jpg',
+    'a deleted document'        => 'bilder/weg.jpg',
+    'not an image (PDF)'        => 'bilder/flyer.pdf',
+    'an unknown path'           => 'bilder/nichts.jpg',
+    'a variant path'            => 'bilder/see.l.jpg',
+    'the wrong ext'             => 'bilder/see.png',
+    'an empty path'             => '',
+] as $label => $path) {
+    $out = $srcsets->forPath($path);
+    check("{$label} → null", $out === null, json_encode($out));
+}
+$helpers = (string) file_get_contents(__DIR__ . '/../packages/module-dms/src/helpers.php');
+check('helpers.php: mediaSrcset(string $path): ?array delegates to MediaSrcset::forPath()',
+    str_contains($helpers, 'function mediaSrcset(string $path): ?array') && str_contains($helpers, '->forPath($path)'));
+check('no <picture>: one image has one format (§11)', !str_contains((string) file_get_contents(__DIR__ . '/../packages/module-dms/src/Images/MediaSrcset.php'), '<picture'));
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
