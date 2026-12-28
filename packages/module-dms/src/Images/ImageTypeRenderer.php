@@ -161,6 +161,30 @@ final class ImageTypeRenderer
     }
 
     /**
+     * Whether this machine writes an output format (with the pinned engine, or any good one) —
+     * what «Bild anpassen» offers and the server accepts.
+     */
+    public function writes(string $format): bool
+    {
+        $wanted = Format::tryFrom($format);
+        if ($wanted === null) {
+            return false;
+        }
+        try {
+            if ($this->engine !== null) {
+                $engine = Engines::named($this->engine);
+
+                return $engine->available() && $engine->writes($wanted);
+            }
+            Engines::best($wanted);
+
+            return true;
+        } catch (FormatNotSupported|\Z77\Imaging\InvalidJob) {
+            return false;
+        }
+    }
+
+    /**
      * Computes the type's sizes of one picture. All or nothing: either every size is returned,
      * cleaned of metadata, or it throws and nothing is left in the work directory.
      *
@@ -184,6 +208,68 @@ final class ImageTypeRenderer
         }
 
         return ['variants' => $variants] + $result['engine'];
+    }
+
+    /**
+     * The master of the adjustment's preview (stage 5, image-tool-bauplan §8): the crop at the
+     * type's largest size (never enlarged), sRGB, UNSHARPENED, lossless PNG. Computed once per
+     * picture and crop; a change of format, quality or sharpening only encodes it again
+     * ({@see renderFromMaster()}). It is also the «Original (zugeschnitten)» of the comparison,
+     * as in the lab.
+     *
+     * @param array{x: int, y: int, w: int, h: int}|null $crop display orientation; null = whole picture
+     * @return array{bytes: string, w: int, h: int}
+     * @throws \Z77\Imaging\ImagingException|\RuntimeException
+     */
+    public function renderMaster(string $source, int $orientation, ?array $crop, int $width, int $height, ImageProfile $type): array
+    {
+        $largest = max(array_map(static fn (VariantSpec $spec): int => $spec->width, $type->variants));
+        $output  = new Output('master', min($largest, $crop['w'] ?? $width), null, Format::Png, null, Sharpen::None);
+
+        return $this->compute($source, $orientation, $crop, [$output], $this->engine)['files']['master'];
+    }
+
+    /**
+     * One encoding of a master in the values of the dialog: the type's largest size as the
+     * computation would write it — sharpened with the resolved step only when that size is
+     * smaller than the crop (`$smaller`, as {@see plan()} decides).
+     *
+     * @return array{bytes: string, w: int, h: int}
+     * @throws \Z77\Imaging\ImagingException|\RuntimeException
+     */
+    public function renderFromMaster(string $master, ImageOutputSettings $settings, bool $smaller): array
+    {
+        $size = @getimagesize($master);
+        if ($size === false) {
+            throw new \RuntimeException('ImageTypeRenderer: the preview master is not readable.');
+        }
+        $output = new Output(
+            'preview',
+            (int) $size[0],
+            null,
+            Format::from($settings->format),
+            $settings->quality,
+            $smaller ? Sharpen::from($settings->sharpen) : Sharpen::None,
+        );
+
+        return $this->compute($master, 1, null, [$output], $this->engine)['files']['preview'];
+    }
+
+    /**
+     * The picture of step 1 «Ausschnitt wählen»: the whole picture turned upright, inside a box
+     * of `$box` px, WebP (JPG where no engine of this machine writes WebP), light compression.
+     * Larger than the Drive's 480 px preview, so the frame is placed on what will be seen.
+     *
+     * @return array{bytes: string, w: int, h: int, ext: string}
+     * @throws \Z77\Imaging\ImagingException|\RuntimeException
+     */
+    public function renderStage(string $source, int $orientation, int $width, int $height, int $box = 1600): array
+    {
+        $scale  = min(1, $box / max($width, $height));
+        $format = $this->writes('webp') ? Format::Webp : Format::Jpeg;
+        $output = new Output('stage', max(1, (int) round($width * $scale)), null, $format, 85, Sharpen::None);
+
+        return $this->compute($source, $orientation, null, [$output], $this->engine)['files']['stage'] + ['ext' => $format->value];
     }
 
     /**

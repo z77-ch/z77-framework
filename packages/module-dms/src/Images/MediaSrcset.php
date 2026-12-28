@@ -22,7 +22,8 @@ use Z77\Module\Dms\Services\DocumentService;
  * - **Legacy document** (everything else): unchanged — every variant with the original's
  *   proportions (the `s/m/l/xl` ladder and a project profile's width-only sizes; a `cover` crop
  *   never); when those stop below a content image while the original is larger (original
- *   preserved: only the thumbnail exists), the original joins.
+ *   preserved: only the thumbnail exists), the original joins — never for a document that
+ *   still carries an image-type record (stale type rows before the rebuild, stage 5).
  *
  * No gate here: the caller decides what is publicly delivered ({@see DocumentService::isPubliclyDelivered()}),
  * except {@see forPath()}, which is the helper's whole answer and gates itself.
@@ -198,8 +199,13 @@ final class MediaSrcset
             }
         }
 
-        $largest = $byWidth === [] ? 0 : max(array_keys($byWidth));
-        if ($byWidth !== [] && $largest < self::CONTENT_WIDTH && $width > $largest && $height > 0) {
+        // A document that still carries an image-type record but reads as legacy (the profile lost
+        // its `format`, the rebuild has not run yet) holds the type's sizes, not a legacy ladder
+        // that stops short: the original never joins there (stage 5) — a 30 MB camera file in a
+        // tile is worse than a smaller picture until the rebuild.
+        $staleType = $doc->getImage() !== [];
+        $largest   = $byWidth === [] ? 0 : max(array_keys($byWidth));
+        if (!$staleType && $byWidth !== [] && $largest < self::CONTENT_WIDTH && $width > $largest && $height > 0) {
             $url = $this->docs->publicUrl($doc);
             if ($url !== null) {
                 $byWidth[$width] = ['url' => $url, 'w' => $width, 'h' => $height];

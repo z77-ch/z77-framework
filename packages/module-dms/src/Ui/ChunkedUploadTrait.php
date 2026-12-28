@@ -32,7 +32,7 @@ use Z77\Core\DI,
  *
  * Actions (URL = host controller URL + kebab action), all answer JSON:
  *
- *   POST chunk-begin   folder_id, name, size, [overwrite=1], [show_original=1]
+ *   POST chunk-begin   folder_id, name, size, [overwrite=1], [show_original=1], [adjust_each=1]
  *                      → {ok:true, uploadId, chunkBytes}
  *   POST chunk-append  upload_id, index, chunk (multipart file, exactly chunkBytes; the last the rest)
  *                      → {ok:true, received:<count>}
@@ -75,6 +75,7 @@ trait ChunkedUploadTrait
                 (int) $size,
                 (bool) $request->getPostParameter('overwrite'),
                 (bool) $request->getPostParameter('show_original'),
+                (bool) $request->getPostParameter('adjust_each'), // «Bilder einzeln anpassen» (stage 5)
             );
 
             return ['ok' => true, 'uploadId' => $uploadId, 'chunkBytes' => $service->chunkBytes()];

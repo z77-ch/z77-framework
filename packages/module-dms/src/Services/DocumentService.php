@@ -1534,6 +1534,12 @@ final class DocumentService
 
         $this->invalidateMaterialized($doc); // at the OLD path — before the folder changes
         $from = $doc->getFolderId();
+        if ($from !== $folderId) {
+            // The slug rule of an upload into the target (owner 2026-12-28, §15 Q8 addendum):
+            // `foto` → `foto-2` when the name is taken there — regardless of the extension in
+            // an image-type folder. The address changes with the move anyway.
+            $doc->setSlug($this->freeSlugIn($doc, $folderId));
+        }
         $doc->setFolderId($folderId);
         $doc->setSortKey($this->documents->nextSortKey($folderId)); // manual order: append at the end of the target
         $doc->setUpdatedAt(gmdate('c'));
@@ -1552,6 +1558,96 @@ final class DocumentService
                 error_log("[dms] document {$id} moved, its image variants not recomputed: " . $e->getMessage());
             }
         }
+    }
+
+    /**
+     * After a folder moved (or another change that gives a subtree a new effective profile): in
+     * every folder of the subtree whose effective profile is an image type, a document whose slug
+     * an earlier document of that folder already has (any extension) gets the next free one, the
+     * rule of an upload there (owner 2026-12-28, §15 Q8 addendum). The earlier document — by the
+     * folder's order — keeps its address. Its static copies go before the slug changes.
+     *
+     * @return list<int> the renamed documents
+     */
+    public function resolveSlugCollisionsIn(int $folderId): array
+    {
+        $index   = $this->folderIndex();
+        $renamed = [];
+        foreach ($index as $id => $folder) {
+            if (!$this->isInside((int) $id, $folderId, $index)) {
+                continue;
+            }
+            $profile = $this->saveService->effectiveProfile((int) $id);
+            if (!($profile?->isImageType() ?? false)) {
+                continue;
+            }
+            $docs  = $this->listByFolder((int) $id);
+            $taken = array_fill_keys(array_map(static fn (Document $d): string => $d->getSlug(), $docs), true);
+            $kept  = [];
+            foreach ($docs as $doc) {
+                if (!isset($kept[$doc->getSlug()])) {
+                    $kept[$doc->getSlug()] = true;
+                    continue;
+                }
+                $slug = $this->nextSlug($doc->getSlug(), $taken);
+                $this->invalidateMaterialized($doc);
+                $doc->setSlug($slug);
+                $doc->setUpdatedAt(gmdate('c'));
+                $this->em->persist($doc);
+                $taken[$slug] = $kept[$slug] = true;
+                $renamed[]    = (int) $doc->getId();
+            }
+        }
+        if ($renamed !== []) {
+            $this->em->flush();
+        }
+
+        return $renamed;
+    }
+
+    /**
+     * The slug a document gets when it moves into a folder: its own when that is free there, else
+     * the next free `<slug>-<n>` — among every live document of the folder in an image-type
+     * folder (each variant carries the type's format, so `foto.jpg` and `foto.png` would share
+     * one address), among those of its extension elsewhere (as {@see SaveService} at upload).
+     */
+    private function freeSlugIn(Document $doc, int $folderId): string
+    {
+        $anyExt = $this->saveService->effectiveProfile($folderId)?->isImageType() ?? false;
+        $taken  = [];
+        foreach ($this->listByFolder($folderId) as $sibling) {
+            if ($sibling->getId() !== $doc->getId() && ($anyExt || $sibling->getExt() === $doc->getExt())) {
+                $taken[$sibling->getSlug()] = true;
+            }
+        }
+
+        return isset($taken[$doc->getSlug()]) ? $this->nextSlug($doc->getSlug(), $taken) : $doc->getSlug();
+    }
+
+    /** @param array<string, true> $taken */
+    private function nextSlug(string $slug, array $taken): string
+    {
+        $n = 2;
+        while (isset($taken[$slug . '-' . $n])) {
+            $n++;
+        }
+
+        return $slug . '-' . $n;
+    }
+
+    /** Whether folder $id is $ancestor or lies below it (bounded walk, fails closed). @param array<int, Folder> $index */
+    private function isInside(int $id, int $ancestor, array $index): bool
+    {
+        for ($cur = $id, $guard = Folder::MAX_CHAIN; $cur !== null && $guard-- > 0; $cur = $index[$cur]->getParentId()) {
+            if ($cur === $ancestor) {
+                return true;
+            }
+            if (!isset($index[$cur])) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1603,6 +1699,41 @@ final class DocumentService
         }
 
         return ImageMarks::of($doc, $this->effectiveProfiles[$folderId]);
+    }
+
+    /**
+     * Whether «Neu rechnen» applies to a document (stage 5): its variants no longer follow its
+     * folder ({@see needsImageRecompute()}, «Bildtyp des Ordners geändert») or sizes of its type
+     * are missing («Fassungen fehlen»), and the person may `manage` it. The Drive's progress loop
+     * and its waiting bar are built from this.
+     */
+    public function waitsForImages(Document $doc): bool
+    {
+        if ($doc->getKind() !== DocumentKind::Image->value || $doc->isDeleted()) {
+            return false;
+        }
+        $waits = $this->needsImageRecompute($doc) || isset($this->imageMarks($doc)[ImageMarks::MISSING]);
+
+        return $waits && $this->authz->allows('document', (int) $doc->getId(), 'manage');
+    }
+
+    /**
+     * The documents of a folder AND its subfolders that wait for «Neu rechnen» ({@see waitsForImages()})
+     * — after a folder move or a change of a folder's profile, which recompute nothing themselves.
+     *
+     * @return list<int> in the order of the folders' documents
+     */
+    public function waitingForImagesIn(int $folderId): array
+    {
+        $index = $this->folderIndex();
+        $ids = [];
+        foreach ($this->listAll() as $doc) {
+            if ($doc->getFolderId() !== null && $this->isInside($doc->getFolderId(), $folderId, $index) && $this->waitsForImages($doc)) {
+                $ids[] = (int) $doc->getId();
+            }
+        }
+
+        return $ids;
     }
 
     /**

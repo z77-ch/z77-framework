@@ -76,6 +76,15 @@ final class SaveService
      */
     private static array $imageFailures = [];
 
+    /**
+     * The documents stored in this process with «Bilder einzeln anpassen» on, as an image type
+     * (document id => true) — the upload answer then opens «Bild anpassen» (stage 5). Per request,
+     * never stored.
+     *
+     * @var array<int, true>
+     */
+    private static array $adjustRequested = [];
+
     public function __construct(
         private BlobStorage $blob,
         private UnifiedEntityManager $em,
@@ -97,6 +106,12 @@ final class SaveService
             GdImageProcessor::fromConfig(),
             UploadTypes::fromConfig(),
         );
+    }
+
+    /** Whether the document was stored in this process as an image type with «Bilder einzeln anpassen» on. */
+    public static function adjustRequested(int $documentId): bool
+    {
+        return isset(self::$adjustRequested[$documentId]);
     }
 
     /**
@@ -587,9 +602,11 @@ final class SaveService
      * token; `$reencode` forces the computation. The stored crop is kept while it fits the type,
      * else the centre crop is taken and marked. A variant whose ext changed or that vanished
      * leaves no blob behind. A picture with the slug of another picture of its folder is left
-     * untouched ({@see REBUILD_COLLISION}). `reason` names why a row changes. A document whose
-     * folder is no image type (any more) follows the byte comparison; its `image` record stays,
-     * unused. The computation and the writes run under the installation's lock.
+     * untouched ({@see REBUILD_COLLISION}). A transparent picture whose type writes JPG is left
+     * as it is ({@see REBUILD_SKIPPED}): it waits for «Bild anpassen» (§15 Q2). `reason` names why
+     * a row changes. A document whose folder is no image type (any more) follows the byte
+     * comparison and loses its `image` record (stage 5: a stale record let the original into the
+     * srcset). The computation and the writes run under the installation's lock.
      *
      * `$beforeWrite` is called once, before the first byte changes and only when something
      * does: the caller drops the static copies there, which afterwards could no longer be
@@ -631,7 +648,7 @@ final class SaveService
             if ($info !== null) {
                 $orientation = $this->orientationOf($id, $ext, $doc->getMimeType());
 
-                return $this->rebuildImageType($doc, $type, $path, $orientation, $apply, $beforeWrite, $reencode, $result);
+                return $this->rebuildImageType($doc, $type, $path, $orientation, $apply, $beforeWrite, $reencode, $result, $info->alpha);
             }
             // Animated, or not a still JPEG / PNG / WebP by content: the `admin` ladder, as on upload.
         }
@@ -666,11 +683,16 @@ final class SaveService
             }
         }
         $orphans = array_diff(array_keys($old), array_keys($generated));
-        if ($changed === [] && $orphans === [] && !$dimsChanged) {
+        // A record of an image type the folder no longer has (it went back to a legacy profile,
+        // or the profile lost its `format`): the variants are legacy now, the record goes with
+        // them — left behind, it would make the srcset and the marks read stale type rows.
+        $staleRecord = $doc->getImage() !== [];
+        if ($changed === [] && $orphans === [] && !$dimsChanged && !$staleRecord) {
             return $result(self::REBUILD_UNCHANGED, $after);
         }
+        $reason = $staleRecord ? 'image type record dropped' : '';
         if (!$apply) {
-            return $result(self::REBUILD_CHANGED, $after);
+            return $result(self::REBUILD_CHANGED, $after, $reason);
         }
 
         if ($beforeWrite !== null) {
@@ -694,6 +716,9 @@ final class SaveService
         $doc->setWidth($width);
         $doc->setHeight($height);
         $doc->setProfile($profile?->name);
+        if ($staleRecord) {
+            $doc->setImage([]);
+        }
         $doc->setUpdatedAt(gmdate('c'));
         $this->em->persist($doc);
         $this->em->flush();
@@ -701,7 +726,7 @@ final class SaveService
         // leaves no blob of its former ext behind; in a legacy-only installation nothing changes ext.
         $this->removeStaleBlobs($id, $ext, $old, $metas);
 
-        return $result(self::REBUILD_CHANGED, $after);
+        return $result(self::REBUILD_CHANGED, $after, $reason);
     }
 
     /**
@@ -710,7 +735,7 @@ final class SaveService
      *
      * @param \Closure(string, array<string, int>=, string=): array $result
      */
-    private function rebuildImageType(Document $doc, ImageProfile $type, string $path, int $orientation, bool $apply, ?\Closure $beforeWrite, bool $reencode, \Closure $result): array
+    private function rebuildImageType(Document $doc, ImageProfile $type, string $path, int $orientation, bool $apply, ?\Closure $beforeWrite, bool $reencode, \Closure $result, bool $alpha = false): array
     {
         $id  = (int) $doc->getId();
         $ext = $doc->getExt();
@@ -745,6 +770,12 @@ final class SaveService
         }
         $renderer = $this->renderer();
         $settings = $renderer->settings($type, $choice);
+        // A transparent picture into a JPG type (§15 Q2): never flattened silently. It keeps its
+        // state («Fassungen fehlen» or «Bildtyp des Ordners geändert») until a person picks PNG
+        // or WebP in «Bild anpassen».
+        if ($settings->format === 'jpg' && $alpha && $this->isTransparent($path)) {
+            return $result(self::REBUILD_SKIPPED, [], 'transparent picture into jpg: waits for «Bild anpassen»');
+        }
         $aspect   = $type->aspect();
         $crop     = $image['crop'] ?? null;
         $cropAuto = ($image['cropAuto'] ?? false) === true;
@@ -919,6 +950,105 @@ final class SaveService
     }
 
     /**
+     * «Bild anpassen» (DMS-IMAGE-OUT-001 stage 5, §8): the type's sizes of ONE picture computed
+     * again from its stored original with the crop and the choice a person set. The caller has
+     * validated both ({@see \Z77\Module\Dms\Services\ImageAdjustService}) and holds the lock;
+     * this method takes it again (re-entrant). Computed in full before the first write — a
+     * failure writes nothing. `$beforeWrite` drops the static copies BEFORE the variant map
+     * changes ({@see DocumentService::invalidateMaterialized()}). The Drive previews stay as they
+     * are; a row that is no size of the type goes, a row that changed its ext leaves no blob
+     * behind. The record: the crop (null = the whole picture), `cropAuto` false, the choice
+     * (deviations only), engine, pipeline, colour, the person and the stale-edit stamp `at`.
+     *
+     * @param array{x: int, y: int, w: int, h: int}|null $crop display orientation
+     * @param \Closure(Document): void|null $beforeWrite
+     * @throws \Z77\Imaging\ImagingException|\RuntimeException the computation failed (nothing written)
+     */
+    public function adjustImageType(Document $doc, ImageProfile $type, ?array $crop, ?ImageChoice $choice, ?int $by, ?\Closure $beforeWrite = null): void
+    {
+        $source = $this->imageSource($doc);
+        if ($source === null) {
+            throw new \RuntimeException('SaveService: the original of document ' . $doc->getId() . ' is missing or has no size.');
+        }
+
+        $this->lock()->run(function () use ($doc, $type, $crop, $choice, $by, $beforeWrite, $source): void {
+            $id       = (int) $doc->getId();
+            $ext      = $doc->getExt();
+            $renderer = $this->renderer();
+            $out      = $renderer->render($source['path'], $source['orientation'], $crop, $source['width'], $source['height'], $type, $renderer->settings($type, $choice));
+
+            if ($beforeWrite !== null) {
+                $beforeWrite($doc);
+            }
+            $old   = $doc->getVariants();
+            $metas = $old;
+            $keep  = [ImageProfileRegistry::ADMIN_THUMB, ImageProfileRegistry::ADMIN_PREVIEW];
+            foreach (array_keys($old) as $name) {
+                if (!isset($type->variants[$name]) && !in_array((string) $name, $keep, true)) {
+                    unset($metas[$name]);
+                }
+            }
+            foreach ($out['variants'] as $name => $pv) {
+                $this->blob->put($id, $name, $pv->ext, $pv->bytes);
+                $metas[$name] = $pv->toMeta();
+            }
+            $doc->setVariants($metas);
+            $doc->setImage([
+                'crop'          => $crop,
+                'cropAuto'      => false,
+                'choice'        => self::choiceArray($choice),
+                'engine'        => $out['engine'],
+                'engineVersion' => $out['engineVersion'],
+                'pipeline'      => Imaging::PIPELINE,
+                'colour'        => $out['colourConverted'],
+                'by'            => $by,
+                'at'            => self::editStamp(),
+            ]);
+            $doc->setProfile($type->name);
+            $doc->setUpdatedAt(gmdate('c'));
+            $this->em->persist($doc);
+            $this->em->flush();
+            $this->removeStaleBlobs($id, $ext, $old, $metas);
+            unset(self::$imageFailures[$id]);
+        });
+    }
+
+    /**
+     * The stale-edit stamp of an `image` record: ISO 8601 with microseconds, so two edits within
+     * one second still differ ({@see \Z77\Module\Dms\Services\ImageAdjustService} compares it).
+     */
+    public static function editStamp(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\\TH:i:s.uP');
+    }
+
+    /**
+     * The stored original of an image as the computation reads it: its path, its EXIF
+     * orientation and the document's DISPLAY size. Null when the blob is missing or the size is
+     * unknown.
+     *
+     * @return array{path: string, orientation: int, width: int, height: int}|null
+     */
+    public function imageSource(Document $doc): ?array
+    {
+        $id   = (int) $doc->getId();
+        $path = $this->blob->path($id, BlobStorage::ORIGINAL, $doc->getExt());
+        $w    = $doc->getWidth();
+        $h    = $doc->getHeight();
+        if ($path === null || $w === null || $h === null || $w < 1 || $h < 1) {
+            return null;
+        }
+
+        return ['path' => $path, 'orientation' => $this->orientationOf($id, $doc->getExt(), $doc->getMimeType()), 'width' => $w, 'height' => $h];
+    }
+
+    /** The adapter to `z77/imaging` this service computes with (the tests pin an engine). */
+    public function imageRenderer(): ImageTypeRenderer
+    {
+        return $this->renderer();
+    }
+
+    /**
      * Generate, store, and describe the image derivatives for one document.
      *
      * @param list<VariantSpec> $specs
@@ -973,7 +1103,12 @@ final class SaveService
                 $compute = false; // stored with original and previews; the adjustment opens at once (stage 5)
             }
 
-            return $store(['type' => $type, 'compute' => $compute, 'choice' => $choice]);
+            $doc = $store(['type' => $type, 'compute' => $compute, 'choice' => $choice]);
+            if ($adjustEach && $doc->getId() !== null) {
+                self::$adjustRequested[(int) $doc->getId()] = true;
+            }
+
+            return $doc;
         });
     }
 

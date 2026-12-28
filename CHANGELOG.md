@@ -43,6 +43,21 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   «Originalbild unverändert ausliefern» is ignored and a new slug is unique regardless of the extension. Without `format` nothing
   changes. No migration. **Upgrade:** none; a project switches a folder by adding `format` to its profile, then runs the rebuild.
 - **module-dms — srcset of image types and the template helper `mediaSrcset()` (image tool, stage 4).** `mediaSrcset('front/kacheln/see.jpg')` returns `{src, srcset, width, height, alt, caption}` for a publicly delivered image — the same candidates as the `media-image` / `media-gallery` blocks, `src` the largest, `null` for anything `/media` would not hand out; the template writes `sizes` and `e()`-escapes every value. For a document of an image type (a profile with `format`) the srcset is the type's sizes, cropped to the slot, without the Drive previews; when one is missing the block renders nothing and the helper returns `null` (never the original). Documents of profiles without `format` render exactly as before. No migration.
+- **module-dms, kernel — «Bild anpassen» and «Neu rechnen» in the Drive (image tool, stage 5).** In the upload window an
+  image-type folder shows «Bildtyp: Kachel · 1100 × 1600 · WebP» under «Zielordner», offers the switch «Bilder einzeln anpassen»
+  and hides «Originalbild unverändert ausliefern»; each folder option carries the type's upload hint. With the switch on, the run's
+  pictures open «Bild anpassen» one after the other («2 von 10»); later it opens from the details and the ⋮ menu. Two steps:
+  «Ausschnitt wählen» (frame on a large picture, «Motiv heranholen», «Schärfe-Reserve», «Zuschneiden») and «Vorschau» (original
+  against our version with their weights, Ganzes Bild / 100 % / 200 %, format, sharpening and quality with «Vorgabe», «Übernehmen»).
+  The server checks everything again (crop inside the picture and in the type's shape, known values, no JPG for a transparent
+  picture, `manage` on the document), refuses a stale edit from a second browser, throttles the preview per person and removes its
+  files on apply and on close. After a move of several documents, a folder move or a folder's profile change the Drive recomputes
+  the waiting pictures in a window («Neu rechnen · 12 von 200», × stops); the list offers «Neu rechnen» for what still waits. A
+  document moved into a folder where its slug is taken gets the next free one (`foto` → `foto-2`; in an image-type folder whatever
+  the extension). A legacy rebuild drops a left-over image-type record, a stale image-type document never lets its original into
+  the srcset, a transparent picture in a JPG type waits for «Bild anpassen» instead of failing in the rebuild. Kernel: a tree
+  picker node may carry `attrs` (`data-*` only) onto its `<option>`. New harness `tests/dms-image-adjust.php` (group `dms`). No
+  migration. Ctrl+F5 for `dms.css`, `drive.min.js`, `chunk-upload.min.js`.
 - **module-api — a full-screen picture viewer for every screen of the z77 App.** A screen marks its pictures (`data-app-gallery`
   on a container, or `data-app-zoom` on a single `<img>`, also pictures inserted later) and a tap opens them full screen: pinch,
   wheel and double-tap zoom up to 5×, pan while zoomed, swipe or ← → to the next picture, «n / m» and the `alt` as caption; close
