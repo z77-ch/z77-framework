@@ -87,6 +87,8 @@
 <p><strong>Markierungen eines Videos</strong> mit Videotyp: <strong>Grösse Mobile fehlt</strong> (für diese Grösse gibt es keine Datei, die Website nimmt eine andere), <strong>Poster fehlt</strong> (kein Standbild, bis das Video läuft), <strong>Kleiner als Videotyp</strong> (die Datei ist kleiner, als der Typ verlangt) und <strong>Typ passt nicht zum Ordner</strong>. Ein Video rechnet die Ablage nie um; es bleibt, wie es ist, bis jemand es ersetzt.</p>
 <p>Gibt es im Zielordner mit Bildtyp schon ein Bild mit derselben Adresse (z.B. <code>foto.jpg</code> und <code>foto.png</code>), bekommt das verschobene eine neue: <code>foto-2</code>, wie beim Hochladen. Seine Adresse ändert sich durch das Verschieben ohnehin.</p>
 
+<?= $this->partial('Documents/DriveController/video.help', [], 'Z77\\Module\\Dms') ?>
+
 <h3>Mehrere Dateien auf einmal</h3>
 <p>Das Kästchen an einer Zeile wählt die Datei aus; darauf erscheint eine Leiste mit Anzahl, <strong>Alle</strong>, <strong>Keine</strong>, <strong>Verschieben</strong> und <strong>Löschen</strong> (höchstens 500 Dateien, nur Dateien, keine Ordner). Dateien, für die dir das Recht fehlt, werden übersprungen und in der Meldung genannt.</p>
 

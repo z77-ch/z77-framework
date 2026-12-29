@@ -42,12 +42,12 @@ final class VideoFile
     public static function frameRefusal(array|false $size, int $videoWidth, int $videoHeight): ?string
     {
         if ($size === false || ($size[2] ?? null) !== IMAGETYPE_JPEG || $size[0] < 1 || $size[1] < 1) {
-            return 'Das Standbild ist kein JPEG.';
+            return 'Das Poster ist kein JPEG.';
         }
         $frame = $size[0] * $videoHeight;
         $video = $videoWidth * $size[1];
 
         return abs($frame - $video) * 100 <= $video * 2 ? null
-            : "Das Standbild hat nicht die Form des Videos ({$size[0]} × {$size[1]} zu {$videoWidth} × {$videoHeight}).";
+            : "Das Poster hat nicht die Form des Videos ({$size[0]} × {$size[1]} zu {$videoWidth} × {$videoHeight}).";
     }
 }

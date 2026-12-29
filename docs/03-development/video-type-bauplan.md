@@ -3,7 +3,8 @@
 **Status:** `[PLAN]` — 2026-12-29, critically reviewed the same day (§19 lists what the review
 changed and why). **Built 2026-12-29:** stage 1 (poster of plain videos), stage 2 (the probe, «As built» in §7),
 stage 3 (config, size check, folder assignment, §14), stage 4 (record, service, staging, gates, «As built» in §8),
-stage 5 (`mediaVideo()`, «As built» in §12). Not built: stages 6 and 7. All questions of §16 are
+stage 5 (`mediaVideo()`, «As built» in §12). Of stage 6 the Drive half is
+built as stage 3c of the folder-key plan (its §7 «As built — stage 3c»). Not built: the picker half and stage 7. All questions of §16 are
 answered (owner, 2026-12-29), the boards of stage 6 are decided (§3 «Board decisions», §11). The owner decisions of 2026-12-29 (§3) are recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
 implements them and does not reopen them. §16 holds the questions and their answers; the text above

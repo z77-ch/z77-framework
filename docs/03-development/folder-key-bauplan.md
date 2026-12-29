@@ -679,6 +679,32 @@ stages rely on, and where the build differs from the plan or the board:
 - **Owed for the merge** (not run): `dms-folder-types`, `dms-video-types`, `dms-video-poster` (their
   sentences are adapted), `dms-image-adjust`, `dms-media-picker`, `dms-chunked-upload`.
 
+**As built — stage 3c (2026-12-29).** «Video zuordnen» and «Video anpassen …» in the Drive: `Ui\VideoAssignTrait`
+(`video`, `video-frame`, `video-apply`, `video-discard`), `Videos\VideoAssignment` (pure: which file fills which
+size), `_video` / `_videoPart` / `video.help`, `documents/video-assign.js`. Harnesses: `dms-video-assign` 74/0 (new),
+`dms-chunked-upload` 72/0, `dms-video-types` 281/0, `upload-component` 142/0, `js-min-markers` 165/0. No browser run: what
+the browser does with the film is checked by hand. What a later stage builds on, and where the build differs:
+
+- **The server renders the window's parts again on every change** (`part=1`), so stand-ins, reasons and proposals
+  exist once, in PHP. The script holds the films, the slider and the sending.
+- **The upload window decides per file.** The Drive's target is a select, so its transport carries the folders with
+  a video type (`videoFolders`, `folderField`); only a fixed target uses `always` + `finish: 'chunk-stage'`
+  (the window's own zone, and the picker in stage 4).
+- **One file fills one size.** Board V1 draws one file in two sizes; `VideoTypeService` refuses that, and a size
+  without a file is served by the stand-in anyway. Choosing a file elsewhere frees its former size.
+- **Posters of stored files follow «Übernehmen»**, one request each, each with the stamp of the answer before; those of new
+  files go up before it. A poster that fails never stops the video.
+- **A stale window** loads itself again with its uploads and says so.
+- **One window at a time:** `_Z77.dms.collect()` (`image-adjust.js`) opens «Bild anpassen» and «Video zuordnen» of a
+  mixed run one after the other.
+- **Role lines ADMIN** for `video*` in the Drive (video plan §11 E said EDITOR): stage 4 gives the picker its own
+  actions or opens these. `region` is carried through already.
+- **Left for 3b:** the video type in the upload window's line (`videoTypeLine()` delivers the text).
+- **Left open:** the optional `label` per type (board decision below) is not in the config yet; the window shows
+  the derived name through `videoTypeLine()` and `videoVm()`, the two places to change.
+- **Owed for the merge** (not run): `dms-image-adjust`, `dms-media-picker` (`image-adjust.js`, the Drive trait),
+  `dms-folder-types`, `dms-video-poster`, `dms-video-delivery`, `backend-access` (new role lines), then the group `dms` once.
+
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by
 the picker and not edited by 3a (stage 2 gives it what it needs); `UploadService` gets one new method

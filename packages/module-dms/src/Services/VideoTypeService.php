@@ -71,7 +71,7 @@ final class VideoTypeService
      *
      * @param list<string> $uploadIds staged uploads, in the order they were chosen
      * @param string|null  $typeName  a video type of the folder's list
-     * @return array{type: VideoType, types: list<VideoType>, name: string, seenAt: string, posterAt: ?float, assigned: array<string, string>,
+     * @return array{type: VideoType, types: list<VideoType>, name: string, seenAt: string, leading: ?string, posterAt: ?float, assigned: array<string, string>,
      *               files: array<string, array{key: string, name: string, bytes: int, w: int, h: int, duration: ?float,
      *               hints: list<string>, stored: bool, poster: ?string, frame: bool, fits: array<string, ?string>, proposed: ?string}>}
      * @throws NotFoundException|VideoAssignRefused|ChunkUploadException
@@ -90,6 +90,7 @@ final class VideoTypeService
             'types'    => $types,
             'name'     => $files !== [] ? reset($files)['name'] : '',
             'seenAt'   => '',
+            'leading'  => null,
             'posterAt' => null,
             'assigned' => $type->suggest($infos),
             'files'    => $files,
@@ -164,6 +165,9 @@ final class VideoTypeService
             'types'    => $types,
             'name'     => $doc->getDisplayName(),
             'seenAt'   => $set->seenAt,
+            // The size of the stored original, which may be replaced but not removed; null = its size is not
+            // in this type, then the largest new file may take its place.
+            'leading'  => $kept && isset($type->sizes[$set->leading]) ? $set->leading : null,
             'posterAt' => $set->posterAt,
             'assigned' => $assigned,
             'files'    => $files,
@@ -263,17 +267,17 @@ final class VideoTypeService
     {
         [$doc]    = $this->target($documentId);
         $folderId = (int) $doc->getFolderId();
-        $type     = $this->listOf($folderId)->videoTypes[(string) $doc->getProfile()] ?? throw new VideoAssignRefused('Diese Fassung gibt es nicht.');
+        $type     = $this->listOf($folderId)->videoTypes[(string) $doc->getProfile()] ?? throw new VideoAssignRefused('Diese Grösse gibt es nicht.');
         $bytes    = $frame->isOk() ? $frame->bytes() : null;
         if ($bytes === null) {
-            throw new VideoAssignRefused('Das Standbild ist nicht angekommen.');
+            throw new VideoAssignRefused('Das Poster ist nicht angekommen.');
         }
 
         $doc = $this->save->underImageLock(function () use ($documentId, $folderId, $type, $size, $bytes, $second, $seenAt, $by): Document {
             [$doc, $set] = $this->unchanged($documentId, $folderId, $seenAt);
             $file        = $set->files[$size] ?? null;
             if ($file === null || !isset($type->sizes[$size]) || $doc->getProfile() !== $type->name) {
-                throw new VideoAssignRefused('Diese Fassung gibt es nicht.');
+                throw new VideoAssignRefused('Diese Grösse gibt es nicht.');
             }
             $refusal = VideoFile::frameRefusal(@getimagesizefromstring($bytes), $file['w'], $file['h']);
             if ($refusal !== null) {
@@ -281,7 +285,7 @@ final class VideoTypeService
             }
             $done = $this->save->replaceVideoPoster($doc, $type, $size, $bytes, self::second($second, null), $by, fn (Document $d) => $this->docs->invalidateMaterialized($d));
             if (!$done) {
-                throw new VideoAssignRefused('Das Standbild liess sich nicht berechnen.');
+                throw new VideoAssignRefused('Das Poster liess sich nicht berechnen.');
             }
 
             return $doc;
@@ -323,7 +327,7 @@ final class VideoTypeService
         foreach (array_keys($files) as $size) {
             $types = array_filter($types, static fn (VideoType $type): bool => isset($type->sizes[$size]));
             if ($types === []) {
-                throw new VideoAssignRefused("Die Fassung «{$size}» gibt es im Videotyp nicht.");
+                throw new VideoAssignRefused("Die Grösse «{$size}» gibt es im Videotyp nicht.");
             }
         }
         $infos = array_map(static fn (UploadedFile $file): VideoInfo => Mp4Probe::probe($file->tmpPath), $files);
@@ -372,7 +376,7 @@ final class VideoTypeService
                 ), $second);
             }
             if (!$overwrite) {
-                throw new VideoAssignRefused("Ein Video «{$name}» gibt es in diesem Ordner schon. Überschreiben?", VideoAssignRefused::CONFLICT);
+                throw new VideoAssignRefused("«{$name}» gibt es in diesem Ordner schon. Alle Grössen und das Poster werden ersetzt.", VideoAssignRefused::CONFLICT);
             }
             if ($gated) {
                 $this->authz->require('document', (int) $existing->getId(), 'manage');
@@ -494,7 +498,7 @@ final class VideoTypeService
         foreach ($assignment as $size => $source) {
             $size = (string) $size;
             if (!isset($type->sizes[$size])) {
-                throw new VideoAssignRefused('Diese Fassung gibt es im Videotyp nicht.');
+                throw new VideoAssignRefused('Diese Grösse gibt es im Videotyp nicht.');
             }
             if ($source === null || $source === '') {
                 continue;
@@ -504,7 +508,7 @@ final class VideoTypeService
                 throw new VideoAssignRefused('Diese Datei gibt es nicht.');
             }
             if (in_array($source, $wanted, true)) {
-                throw new VideoAssignRefused('Eine Datei kann nur eine Fassung füllen.');
+                throw new VideoAssignRefused('Eine Datei kann nur eine Grösse füllen.');
             }
             $wanted[$size] = $source;
         }
@@ -635,7 +639,7 @@ final class VideoTypeService
 
     private static function noFile(): VideoAssignRefused
     {
-        return new VideoAssignRefused('Bitte mindestens einer Fassung eine Datei zuordnen.');
+        return new VideoAssignRefused('Bitte mindestens einer Grösse eine Datei zuordnen.');
     }
 
     private static function otherFolder(): VideoAssignRefused

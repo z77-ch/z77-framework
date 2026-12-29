@@ -631,7 +631,7 @@ $docRows[] = ['id' => $film, 'folder_id' => $kachel, 'display_name' => 'Hoffilm'
     'active' => true, 'slug' => 'hoffilm', 'sort_key' => 99, 'profile' => 'film', 'width' => 640, 'height' => 360, 'variants' => [], 'video' => ['leading' => 'desktop', 'names' => ['desktop' => 'hof.mp4'], 'at' => 'x']];
 file_put_contents($stores[1], json_encode($docRows, JSON_PRETTY_PRINT));
 [, , $html] = $chef($drive . "list?folder={$kachel}&doc={$film}");
-check('list and details of a display video: the camera, the marks as text, «Videotyp» and «Fassungen»', str_contains($html, '#i-video') && str_contains($html, '<span>Grösse Mobile fehlt</span>') && str_contains($html, 'Grösse Mobile fehlt · Poster fehlt')
+check('list and details of a display video: the camera, the marks as text, «Videotyp» and «Grössen»', str_contains($html, '#i-video') && str_contains($html, '<span>Grösse Mobile fehlt</span>') && str_contains($html, 'Grösse Mobile fehlt · Poster fehlt')
     && str_contains($html, '>Film · 640 × 360, 360 × 640 · MP4<') && preg_match('/>Desktop 640 × 360 · [^<]+</', $html) === 1, (string) preg_replace('/\s+/', ' ', strip_tags((string) strstr($html, 'Hoffilm'))));
 
 foreach ($stores as $i => $file) {

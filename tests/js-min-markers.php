@@ -102,6 +102,7 @@ const MARKERS = [
         'js.upload.overwriteAsk',   // its texts in the reader's language (ADR-056, 2026-11-07)
         'data-upload-running',      // the cell shape's queue runs in a window, the button counts (UPLOAD-DIALOG-001, 2026-11-17)
         'openNode',
+        '.always',                  // a command that runs although another file was refused (DMS-VIDEO-TYPE-001, 2026-12-29)
     ],
     'packages/module-member/res/assets/js/shell.js' => [
         'member.js.themeNotSaved',  // its two messages in the reader's language (ADR-056, 2026-11-07)
@@ -112,6 +113,7 @@ const MARKERS = [
         'dms-chunk',                // the upload component's transport
         '/chunk-status?upload_id=', // resume after a broken chunk
         'dms.js.upload.finishLost', // its messages in the reader's language (ADR-056, 2026-11-07)
+        '/chunk-stage',             // a film for a video type ends in the staging area (DMS-VIDEO-TYPE-001, 2026-12-29)
     ],
     'packages/module-dms/res/assets/js/documents/chunk-download.js' => [
         'Z77ChunkDownload',         // the standalone API a project page calls (DMS-CHUNK-DL-001, 2026-10-31)
@@ -130,6 +132,11 @@ const MARKERS = [
     ],
     'packages/module-dms/res/assets/js/documents/image-adjust.js' => [
         'dms-adjust',               // the upload run's queue for «Bild anpassen» — Drive and media picker (2026-12-28)
+        '.collect',                 // … shared with «Video zuordnen», one window at a time (2026-12-29)
+    ],
+    'packages/module-dms/res/assets/js/documents/video-assign.js' => [
+        'dms-video-assign',         // «Video zuordnen», its load-script init (DMS-VIDEO-TYPE-001, 2026-12-29)
+        'data-video-second',        // … and the poster moment
     ],
     'packages/module-backend/res/assets/js/content/editor.js' => [
         'data-ce-row-up',           // a gallery's image order: ↑ / ↓ of an object row (media picker P2b, 2026-11-11)

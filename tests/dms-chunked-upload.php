@@ -322,7 +322,7 @@ check('LocalBlobStorage renames a non-upload file into the blob', !is_file($tmp)
 
 $trait = $src('packages/module-dms/src/Ui/ChunkedUploadTrait.php');
 $fetchActions = preg_match_all('/#\[Fetch[^\]]*\]\s+protected function chunk\w+Action\(\): JsonResponse/', $trait);
-check('five endpoints, all #[Fetch], all JSON', $fetchActions === 5, (string) $fetchActions);
+check('six endpoints, all #[Fetch], all JSON', $fetchActions === 6, (string) $fetchActions);
 check('input only through the Request (no superglobals)', !preg_match('/\$_(POST|GET|FILES|SERVER)/', $trait));
 check('the Drive mounts the trait and refreshes its panes', str_contains($src('packages/module-dms/src/Ui/DriveControllerTrait.php'), 'use ChunkedUploadTrait;')
     && str_contains($src('packages/module-dms/src/Ui/DriveControllerTrait.php'), 'function chunkUploadCommands('));
@@ -332,6 +332,8 @@ check('client: CSRF header, no HTML insertion, no storage, no eval',
     str_contains($js, "'X-CSRF-Token'") && !preg_match('/innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|eval\(/', $js));
 check('client: registers the dms-chunk transport, the upload component offers transports',
     str_contains($js, "transport('dms-chunk'") && str_contains($src('packages/kernel/shared/res/assets/js/upload.js'), 'function transport(name, impl)'));
+check('client: a film for a video type ends in chunk-stage, decided by the server\'s config, never in chunk-finish',
+    str_contains($js, "base + '/chunk-stage'") && str_contains($js, 'if (opts.stage) return stage(uploadId);') && str_contains($js, "config.finish === 'chunk-stage'") && str_contains($js, 'config.videoFolders'));
 check('client: .min.js present', is_file(__DIR__ . '/../packages/module-dms/res/assets/js/documents/chunk-upload.min.js'));
 
 echo "(K) staging bounds (EXT-DMS-01, DMS-CHUNK-SPACE-001)\n";

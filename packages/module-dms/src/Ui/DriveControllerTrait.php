@@ -23,8 +23,6 @@ use Z77\Core\Config\AuthRole,
     Z77\Module\Dms\Services\NameConflictException,
     Z77\Module\Dms\Services\UploadService,
     Z77\Module\Dms\Types\FolderRules,
-    Z77\Module\Dms\Videos\VideoSet,
-    Z77\Module\Dms\Videos\VideoType,
     Z77\Shared\Tree\TreeService,
     Z77\Shared\Upload\UploadPolicy
 ;
@@ -62,6 +60,7 @@ trait DriveControllerTrait
     use ChunkedUploadTrait;
     use ZipBundleTrait;
     use ImageAdjustTrait;
+    use VideoAssignTrait;
 
     /** Namespace that owns the fragment's templates/JS/CSS (ADR-018). */
     private const DMS_NS = 'Z77\\Module\\Dms';
@@ -282,6 +281,19 @@ trait DriveControllerTrait
         return $commands;
     }
 
+    /** A staged MP4 opens «Video zuordnen» once the run is over ({@see VideoAssignTrait}); `doc` = it was dropped into the window of a stored video. */
+    protected function chunkStageCommands(array $file): array
+    {
+        $request = DI::getRequest();
+
+        return [$this->videoCommand(
+            $file['id'],
+            $file['folderId'],
+            (int) $request->getPostParameter('doc') ?: null,
+            self::adjustRegion($request->getPostParameter('region')),
+        )];
+    }
+
     /**
      * «Bilder einzeln anpassen» was on and the picture is an image type (stage 5): the upload
      * answer asks to open «Bild anpassen» — `documents/image-adjust.js` collects the ids of the
@@ -433,7 +445,7 @@ trait DriveControllerTrait
         $shownRow = $shown !== null ? $options[array_search($shown, array_column($options, 'id'), true)] : null;
         $response = $this->html([
             'uploadPolicy'   => $this->driveUploadPolicy($chunks->maxBytes()),
-            'chunkTransport' => $this->driveChunkTransport($chunks),
+            'chunkTransport' => $this->driveChunkTransport($chunks) + $this->videoTransport($options),
             'folderId'       => $target,
             'folderOptions'  => $options,
             'targetDelivery' => $targetDelivery,
@@ -459,6 +471,10 @@ trait DriveControllerTrait
         // «Bild anpassen» script (stage 5) — loaded now, so it stands when the run ends.
         $response->addCommand('load-script', [
             'src' => $this->layoutManager->resolveJsPath('documents/image-adjust', self::DMS_NS),
+        ]);
+        // «Video zuordnen» for the MP4 files of a folder with a video type (`dms-video`), loaded for the same reason.
+        $response->addCommand('load-script', [
+            'src' => $this->layoutManager->resolveJsPath('documents/video-assign', self::DMS_NS),
         ]);
         $response->addCommand('bind-upload', ['selector' => '[data-z77-popup-body]']);
 
@@ -1327,6 +1343,8 @@ trait DriveControllerTrait
             'chunk'    => $type === 'document' ? $this->chunkedDownload($this->readableDoc($id)) : null,
             // «Bild anpassen …» (stage 5): an image of an image-type folder, with `manage`.
             'adjustUrl' => $type === 'document' ? $this->adjustUrlOf($this->readableDoc($id)) : null,
+            // «Video anpassen …»: a display video, with `manage`.
+            'videoUrl'  => $type === 'document' ? $this->videoUrlOf($this->readableDoc($id)) : null,
             // Current drive selection, so the inline active switch refreshes that view.
             'folder'   => $this->folderParam(),
             'doc'      => $this->docParam(),
@@ -1940,8 +1958,6 @@ trait DriveControllerTrait
             ? \Z77\Module\Dms\Services\SaveService::create()->folderRules()->of($doc->getFolderId())->imageProfileFor($doc)
             : null;
         $type    = $profile !== null && $profile->isImageType() ? $profile : null;
-        // A display video's type while the folder's list has it (else the mark says so).
-        $videoType = $doc->isDisplayVideo() ? FolderRules::create()->of($doc->getFolderId())->videoTypeFor($doc) : null;
 
         return [
             'id'           => $id,
@@ -1958,30 +1974,15 @@ trait DriveControllerTrait
             // copy when missing, as the first public hit would).
             'publicHint'   => $svc->publicOriginalWithheld($doc) ? self::PUBLIC_WITHHELD_HINT : null,
             'marks'        => array_values($svc->imageMarks($doc) + $svc->videoMarks($doc)),
-            // The type and what is stored of it («Bildtyp» / «Videotyp» · «Fassungen»).
+            // The image type and what was computed («Bildtyp» · «Fassungen»); a display video: videoDetails().
             'imageType'    => $type !== null ? $this->imageTypeLine($type) : null,
-            'videoType'    => $videoType !== null ? $this->videoTypeLine($videoType) : null,
-            'versions'     => $type !== null ? $this->imageOutputLine($doc, $type) : $this->videoFilesLine($doc, $videoType),
+            'imageOutput'  => $type !== null ? $this->imageOutputLine($doc, $type) : null,
             'adjustUrl'    => $this->adjustUrlOf($doc),
+            'videoUrl'     => $this->videoUrlOf($doc),
             'previewUrl'   => $this->groupBase() . '/document/preview?id=' . $id,
             'downloadUrl'  => $this->groupBase() . '/document/download?id=' . $id,
             'chunk'        => $this->chunkedDownload($doc),
-        ];
-    }
-
-    /**
-     * «Desktop 1920 × 1080 · 48 MB, Mobile 768 × 1024 · 12 MB»: the files of a display video, the sizes
-     * in the order of its type; null for every other document.
-     */
-    private function videoFilesLine(Document $doc, ?VideoType $type): ?string
-    {
-        $files = VideoSet::of($doc)?->files ?? [];
-        $lines = [];
-        foreach (array_replace(array_intersect_key($type?->sizes ?? [], $files), $files) as $size => $file) {
-            $lines[] = ucfirst((string) $size) . " {$file['w']} × {$file['h']} · " . $this->humanSize($file['bytes']);
-        }
-
-        return $lines !== [] ? implode(', ', $lines) : null;
+        ] + $this->videoDetails($doc);
     }
 
     /** The «Bild anpassen …» dialog of a document, or null where it is not offered. */

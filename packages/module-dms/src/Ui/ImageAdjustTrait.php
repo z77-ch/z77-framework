@@ -369,8 +369,8 @@ trait ImageAdjustTrait
     /**
      * What the upload dialog and the details say about an image type: «Kachel · 1100 × 1600 ·
      * WebP», «Galerie · 3300 px breit · JPG» — the largest size, which is what a picture needs;
-     * without `$format` as the select «Bildtyp» names it. The type has no label of its own in the
-     * config: its name, capitalised.
+     * without `$format` as the select «Bildtyp» names it. The name is the type's `label` of the config,
+     * without one its name as words.
      */
     private function imageTypeLine(ImageProfile $type, bool $format = true): string
     {
@@ -395,7 +395,7 @@ trait ImageAdjustTrait
     /** The same for a video type: «Slider · 1920 × 800, 768 × 1024 · MP4», every size in the order of the config. */
     private function videoTypeLine(VideoType $type): string
     {
-        return ucfirst($type->name) . ' · ' . implode(', ', array_map(static fn ($size): string => $size->width . ' × ' . $size->height, $type->sizes)) . ' · MP4';
+        return $type->label() . ' · ' . implode(', ', array_map(static fn ($size): string => $size->width . ' × ' . $size->height, $type->sizes)) . ' · MP4';
     }
 
     /**

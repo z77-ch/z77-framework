@@ -449,7 +449,7 @@ final class ChunkedUploadService
                 throw self::notStaged();
             }
             if (!$frame->isOk()) {
-                throw new ChunkUploadException('Das Standbild ist nicht angekommen.', 400);
+                throw new ChunkUploadException('Das Poster ist nicht angekommen.', 400);
             }
             $refusal = VideoFile::frameRefusal(@getimagesize($frame->tmpPath), (int) $m['video']['info']['width'], (int) $m['video']['info']['height']);
             if ($refusal !== null) {
