@@ -915,3 +915,24 @@ Both boards on the developer canvas (`project/PickerSlot.dc.html`, `project/Vide
   video has its poster»). Replaces D5 of the video plan («the stage shows the film as the website shows it»); its D5a has the
   detail: the file's own shape, a tab only for a size that has a file, no stand-in, one moment for all files. The backend says
   nothing about how the website shows a video.
+
+## Status and next steps (2026-12-29, end of day)
+
+**State.** Everything of this plan and of the video-type plan is built on branch `video-type` (worktree `z77-framework-wt-video-type`), last code commit `b2987c2a`, docs up to this commit. NOT merged into `main`, NOT pushed (owner decision: commit only). `main` is at `67249986`.
+
+**Tests.** Last run 2026-12-29: `php tests/run.php dms backend-access content-media-editor` — 30 harnesses, 30 ok. No browser has run any of the new scripts (`media-pick.js`, `video-assign.js`, the type select in `image-adjust.js`) — the hand checks are their first real test.
+
+**Next steps, in order.**
+1. Owner: decide on the merge of `video-type` into `main` and the push (the push triggers the package split).
+2. A client project switches (its own session): the three config files, the controller with `slot` and `MediaField::refusal()`, role lines if it has its own Drive role list — list in [`dms-images.md`](../01-handbook/dms-images.md) «Upgrade notes». Existing mixed project folders: new subfolders per element; pictures come in through «Aus dem Drive» or a one-off script.
+3. Owner: hand checks in the browser — the table of 24 points is in the handbook's upgrade section / the stage reports (Drive → picker → video → website), with a real phone export (HEVC, expected: refused with the H.264 hint) and a HandBrake export.
+4. Owner: approve the ADR-016 addendum 2026-12-29 (PROPOSED).
+
+**Open points for the owner (small).**
+- «Aus dem Drive» lists the newest pictures first (builder's choice).
+- A picture readable by its own right but lying in an unreadable folder is not offered (builder's choice).
+- Supplementing a colleague's video in a slot needs `manage` on that video; with `write` only, the editor empties the field and uploads a new video.
+- A form field stores the document id, `mediaSrcset()` / `mediaVideo()` take a path — the project's controller builds the path (example in the handbook); a helper by id is not built.
+- Nine unrelated `.min.js` files are older than their sources (kernel `panel-toggle`; module-backend `backend-user/list`, `content/slot`, `navigation/edit`, `navigation/list`, `password-toggle`, `shell`, `system/cache`; module-member `login-wait`) — not touched here.
+
+**Working rule proposed for `CLAUDE.md` (owner to decide).** A base rule is checked against a real project case before it is fixed: work one real case through it in the owner's own words (folders, files, clicks) and let him confirm the result step by step. (2026-12-29: «one folder = one type» and then «the field decides the type» were both fixed without that check.)
