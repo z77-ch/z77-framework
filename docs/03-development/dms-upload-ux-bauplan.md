@@ -21,7 +21,8 @@ As-built summary (per phase):
   `SaveService::saveFromUpload` poster branch (poster → `generateVariants($id,'jpg',…)` +
   dims), `UploadService::save(?UploadedFile $poster)` + `posterBytesFor()` (image-sniff,
   memory-guard, never fails the video), `uploadAction` reads `poster`; `fileVm`/`previewVm`
-  thumbnail now variant-presence (not `kind==='image'`). Overwrite-poster left as TODO.
+  thumbnail now variant-presence (not `kind==='image'`). The poster on an overwrite was left
+  as a TODO here; built 2026-12-29 (DMS-POSTER-GEN-001).
   GD pixel-path smoke: a 1250×700 JPEG → s/m/l/xl (s present). DONE.
 - **P5** — `.dms-upload-list` / `.dms-upload-row` component (`_upload.scss`, tokens+BEM,
   state modifiers), added to `dms.scss`; `npm run build:dms` clean, classes in bundle.

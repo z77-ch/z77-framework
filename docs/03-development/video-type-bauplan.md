@@ -1,10 +1,12 @@
 # Bauplan — video types: display videos with checked sizes and a poster (module-dms)
 
 **Status:** `[PLAN]` — 2026-12-29, critically reviewed the same day (§19 lists what the review
-changed and why). Stage 2 (the probe) built 2026-12-29, see «As built» in §7. The owner decisions of 2026-12-29 (§3) are recorded in
+changed and why). **Built 2026-12-29:** stage 1 (poster of plain videos), stage 2 (the probe, «As built» in §7),
+stage 3 (config, size check, folder assignment, §14). Not built: stages 4 to 7. All questions of §16 are
+answered (owner, 2026-12-29). The owner decisions of 2026-12-29 (§3) are recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
-implements them and does not reopen them. §16 holds the questions that are still open; the text
-above them follows the recommendations and is adjusted to the answers.
+implements them and does not reopen them. §16 holds the questions and their answers; the text above
+them follows the answers.
 **Model:** [`image-tool-bauplan.md`](image-tool-bauplan.md) — the video type mirrors the image type
 wherever the same thing happens (folder assignment, marks, picker, window after the upload).
 **Builds on:** [ADR-016](../02-decisions/adr-016-document-management-storage-and-delivery.md) §8,
@@ -28,9 +30,7 @@ poster fixes of stage 1 excepted).
 
 ## 2. Gate
 
-Nothing is built before the owner's answers to §16. Stage 1 (two existing bugs) and stage 2 (the
-probe, new files only) depend on no answer but Q2 and may start first. The boards of §11 gate
-stage 6 only — stages 1 to 5 draw no window and change no screen.
+The answers to §16 are there (2026-12-29). The boards of §11 gate stage 6 only — stages 1 to 5 draw no window and change no screen.
 
 ## 3. Owner decisions (2026-12-29) → where they land
 
@@ -115,7 +115,11 @@ return [
   cannot do that.
 - **Checked strictly at load, each throws with the key's name:** a missing `w` / `h`, not positive
   integers; an unknown `fit` or an unknown key; none or two sizes without `media`; an empty `media`
-  or one with `<`, `>`, `"`, `{`, `}`, `;`; a type named `default` or `admin` (a `default` would turn
+  or one outside the accepted syntax — `(feature: value)`, several joined by ` and `, alternatives by
+  a comma, optionally `screen and` / `all and` in front, lower case, at most 200 characters, which
+  leaves no character that could end the attribute (`VideoSize::isMediaCondition()`); a type name
+  with anything but letters, digits, `_`, `-` (`Folder::setProfile()` drops such a name in silence);
+  a type named `default` or `admin` (a `default` would turn
   every unassigned folder of the partition into a video slot); a name the image profiles of the
   partition use; a size name that is not `[a-z][a-z0-9-]*` (it is a part of the address, and the
   leaf is split on dots, §4) or is `s`, `m`, `l`, `xl`, `orig…` or `poster…` (names of the store);
@@ -129,7 +133,9 @@ either registry. Resolution = the nearest assignment up the chain, as today:
 - nearest name is a video type → the folder is a video slot; `effectiveProfile()` answers null there
   and MUST NOT fall back to `default`;
 - `setProfile()` refuses a video type while the folder, or a subfolder that would inherit it, holds
-  a live document that is no display video (§16 Q3) — a slot never starts with foreign content;
+  a live document that is no display video (§16 Q3) — a slot never starts with foreign content. The
+  same when the slot comes from CLEARING the own profile below a folder with a video type. Until
+  stage 4 no document is a display video, so every live document refuses;
 - `needsImageRecompute()` answers false in a video slot, as a second line: otherwise a picture that
   got there anyway would have its sizes recomputed to the Drive ladder (§4).
 
@@ -341,6 +347,11 @@ all four byte paths — so the single-request upload, an importer and a module a
 
 - a file that is no display video into a video slot → refused: «Dieser Ordner nimmt nur Videos (MP4)
   vom Typ «Slider» auf.» (§16 Q3);
+- a NEW video into an IMAGE-type folder (a profile with `format`, own or inherited) → refused with a
+  hint to use a folder with a video type or without a type (§16 Q3 c, owner 2026-12-29; **scope of
+  stage 4**, in `save()` and `saveFromUpload()`). A legacy image profile refuses nothing. Videos
+  already lying there are not touched; overwriting one of them by its name is no new video and works
+  as before;
 - one MP4 through the ordinary path (no script, `saveGenerated()`) → probed; it takes the largest size
   it passes, without a poster; passes none → refused with the reason;
 - an overwrite of a document that carries `video` through the ordinary path → refused, pointing to the
@@ -349,6 +360,11 @@ all four byte paths — so the single-request upload, an importer and a module a
 - A MOVE into a video slot is allowed for a display video only; every other document is refused with
   the same sentence (a bulk move skips those rows and names them). Adopting a plain video that lies
   elsewhere: §18.
+- **Three ways past `setProfile()`, found while building stage 3, for stage 4 to close:** a FOLDER
+  moved below a video slot (`FolderService::move()`: its unassigned subtree inherits the type, files
+  included); a document RESTORED from the trash into a slot (the trash does not block the
+  assignment); the rebuild by the CLI, which recomputes a picture in a slot to the Drive ladder
+  (`needsImageRecompute()` guards only the Drive's own recomputation).
 
 **Pieces**
 
@@ -496,7 +512,8 @@ A framework content block (`media-video`), alt text and caption for videos: §18
 
 - A video in a folder without a video type: upload, chunks, poster `s/m/l/xl`, player, address — no
   probe, no window. Only the two poster bugs are fixed.
-- A video in an IMAGE-type folder: as today (plain file with poster), see §16 Q3.
+- A video already lying in an IMAGE-type folder: as today (plain file with poster). A new one is
+  refused from stage 4 on (§16 Q3 c).
 - `accept` `''` and `image`, `mediaUrl()`, `mediaImage()`, `mediaSrcset()`: unchanged.
 - The Drive's `chunk-*` role lines, `chunk-finish` and its answer: unchanged.
 - No existing reader of a variant or of the original changes (§6).
@@ -515,8 +532,8 @@ editing that file would collide. `upload.js` is a kernel file: name the harnesse
 | **0** | §16 answered; ADR-016 addendum drafted (§17); boards V1–V4 drawn and agent-checked (may run beside 1–5) | docs, canvas | — | — | Boards |
 | **1** | The two poster bugs, plain videos | `SaveService`: `storeBytes()`, `saveGenerated()`, `replaceUpload()`, `replaceBytes()` | — | new `dms-video-poster` (generated, uploaded, overwritten, bad poster) | Overwrite a video in the Drive: the thumbnail is the new one |
 | **2** | `Mp4Probe`, `VideoInfo`, limits, codec verdict | new files under `Videos/` only | Q2 | new `dms-mp4-probe` (boxes written by the test: `moov` first and last, 64-bit lengths, a sparse file above 4 GB, a length below the header, a length past the parent, rotation, pixel aspect, no enabled flag, HEVC, High 10, two tracks, `cmov`, `encv`, fragmented, truncated, box bombs; plus a few small real files) | — |
-| **3** | `videoTypesConfig`, registry, `VideoSize::judge()`, `setProfile()` accepting and refusing, `effectiveProfile()` and `needsImageRecompute()` in a video slot. **No screen changes** — the folder dialog is stage 6, behind its board | new files under `Videos/`; `SaveService`: `resolveProfile()`, `effectiveProfile()`; `FolderService::setProfile()`; `DocumentService::needsImageRecompute()` | Q1, Q3 | new `dms-video-types` A–C (parse, throws, name clash, the three `fit` rules at their limits, inheritance, refusal on a folder with content); `dms-image-types` unchanged | — |
-| **4** | `Document.video`, `VideoSet`, `VideoTypeService`, `chunk-stage` / `frame` / `withStaged`, the gates on the byte paths, move, marks, activity, `mimeForExt()`, static copies at `apply` | `Entities/Document`, `Videos/`, `Services/VideoTypeService`, `ChunkedUploadService`, `SaveService` (the gate), `DocumentService` (`move()`, `mimeForExt()`) | 1, 2, 3 | `dms-video-types` D–J (add / replace a size, the leading one too; remove; overwrite; stale edit; move; every refusal of §8's re-check list; editor without right; foreign upload id); `dms-chunked-upload`, `dms-media-invalidate`, `dms-activity`, `dms-image-types`, `dms-zip-bundle` | — (no screen yet) |
+| **3** (built 2026-12-29) | `videoTypesConfig`, registry, `VideoSize::judge()`, `setProfile()` accepting and refusing, `effectiveProfile()` and `needsImageRecompute()` in a video slot. **No screen changes** — the folder dialog is stage 6, behind its board | new files under `Videos/`; `SaveService`: `resolveProfile()`, `effectiveProfile()`; `FolderService::setProfile()`; `DocumentService::needsImageRecompute()` | Q1, Q3 | new `dms-video-types` A–C (parse, throws, name clash, the three `fit` rules at their limits, inheritance, refusal on a folder with content); `dms-image-types` unchanged | — |
+| **4** | `Document.video`, `VideoSet`, `VideoTypeService`, `chunk-stage` / `frame` / `withStaged`, the gates on the byte paths, move, marks, activity, `mimeForExt()`, static copies at `apply`; the refusal of a new video in an image-type folder (Q3 c); the three ways past `setProfile()` (§8) | `Entities/Document`, `Videos/`, `Services/VideoTypeService`, `ChunkedUploadService`, `SaveService` (the gate), `DocumentService` (`move()`, `mimeForExt()`) | 1, 2, 3 | `dms-video-types` D–J (add / replace a size, the leading one too; remove; overwrite; stale edit; move; every refusal of §8's re-check list; editor without right; foreign upload id); `dms-chunked-upload`, `dms-media-invalidate`, `dms-activity`, `dms-image-types`, `dms-zip-bundle` | — (no screen yet) |
 | **5** | `mediaVideo()`, fallback | new `Videos/MediaVideo`, `helpers.php` | 4 (the row shape of §6; can start against fixture documents) | new `dms-video-delivery` | A test page: phone, desktop, high density; one size missing; the two browser facts of §12 |
 | **6** | Window, Drive (upload window, list, details, folder dialog), picker (`accept` `video` / `file`, `pickChunk*`, upload into a slot), `ContentDocuments`, `chunk-upload.js`, kernel `upload.js` (the `always` mark), role lines, help | `Ui/*`, templates, `res/assets/js/documents/*`, `Content/ContentDocuments`, kernel `upload.js`, `module-backend` `backendConfig` | 4, boards, Q5–Q9 | new `dms-video-assign`; `upload-component`, `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `dms-image-adjust`, `js-min-markers` | The whole flow with real files, as admin and as editor; close the window half-way; cut the connection during one file |
 | **7** | Handbook `dms-videos.md`, topic doc (rules, known issues), CHANGELOG, group `dms` once; first project switches | docs | 5, 6 | group `dms` | The project's slider live |
@@ -550,18 +567,19 @@ editing that file would collide. `upload.js` is a kernel file: name the harnesse
 | Chunk hashing needs HTTPS or localhost | Known from DMS-CHUNK-001; a clear message instead of an upload |
 | A future enforced CSP blocks `blob:` in the poster player | Report-only today, without a `media-src`; it needs `media-src 'self' blob:` for the backend before it is enforced |
 | Ten open uploads per person include staged files | At most 8 sizes per type (§5); abandoned ones are discarded with the window |
-| A typo in `videoTypesConfig` stops every upload of the installation (strict load) | The same as `imageProfilesConfig` today; the message names the key. The front end loads the registry only inside `mediaVideo()` |
+| A typo in `videoTypesConfig` stops every upload of the installation (strict load) | The same as `imageProfilesConfig` today; the message names the key. The front end loads the registry only inside `mediaVideo()`; `SaveService` reads it on first use, for a folder with an assigned profile |
 
-## 16. Open questions for the owner
+## 16. Questions for the owner — all answered 2026-12-29
 
-In the order they should be asked — the first three block the first stages. The owner decisions of
-§3 are not asked again (the review removed three questions they had already answered, §19).
+In the order they were asked. The owner decisions of §3 were not asked again (the review removed
+three questions they had already answered, §19).
 
 **Q1. Which file for which screen?** (blocks stage 3)
 A) A condition per size in the config (`media`, §5). B) The template says it, as it says `sizes` for
 images. C) Derived from the size's width.
 → **A.** The size is made FOR a screen, so it is written where the size is; every template then does
 the same. C fails for a tile: 550 px wide is no statement about the screen.
+**Answered 2026-12-29: A**, e.g. `'mobile' => ['w' => 720, 'h' => 1280, 'media' => '(max-width: 768px)']`.
 
 **Q2. A film in HEVC (the iPhone's standard) or another newer codec.** (blocks stage 2)
 A) Refuse, with the hint to export as H.264. B) Accept with a warning. C) No codec check at all,
@@ -579,17 +597,24 @@ them; B) allowed, the old files stay and carry a mark. → **A**: a slot never s
 content, and nothing has to be explained later.
 (c) A video goes into an IMAGE-type folder — A) as today, stored as a plain file; B) refused too.
 → **A**: an existing project may rely on it. B is the cleaner separation and one line of code: your call.
+**Answered 2026-12-29: (a) A, (b) A, (c) B** — (c) against the recommendation: a NEW video upload into
+an image-type folder is refused with a hint, videos already lying there stay untouched (§8, stage 4).
+**Addendum 2026-12-29, answered with the recommendation:** MOVING a video into an image-type folder is
+refused too. Overwriting a video that already lies in an image-type folder under its name keeps working —
+it is no new video.
 
 **Q4. A size is missing and the only file has another shape (wide desktop film on an upright phone).**
 (blocks stage 5)
 A) Fill the slot, the sides are cut off. B) Show the whole film with bars. C) Show only the poster.
 → **A.** The page keeps its look, and the window tells the person beforehand («Handy zeigt die
 Desktop-Fassung, beschnitten»).
+**Answered 2026-12-29: A** — the file fills the container, the sides are cut; the window warns beforehand.
 
 **Q5. What does a field that wants a «file» show?** (stage 6)
 A) Everything that is not a display asset: PDF, Office, plain videos, also pictures from folders without
 an image type (a press photo to download). B) As A, but no pictures at all. C) Really everything.
 → **A.** It follows your «either plain file or display file» literally.
+**Answered 2026-12-29: A.** Folders with an image type or a video type do not appear in such a field.
 
 **Q6. May editors do this, and through which door?** (stage 6)
 A) Yes, through the picker only: the picker gets its own upload actions for editors, which check what
@@ -598,16 +623,21 @@ B) Yes, by opening the Drive's upload actions to editors — fewer lines, but an
 upload into every folder he may write to, past the picker's limits. C) Admins only.
 → **A.** With C the picker offers an editor a field he cannot fill; B widens more than you approved
 for «Bild anpassen».
+**Answered 2026-12-29: A** — the picker's own `pickChunk*` actions run the picker's checks first; the
+Drive's `chunk-*` stay ADMIN.
 
 **Q7. The name of the video when the files are called `see-1920.mp4` and `see-mobile.mp4`.** (stage 6, board V1)
 A) The window has a name field, prefilled with the largest file's name; files are matched to sizes by
 their dimensions, never by their name. B) The file name must contain the size.
 → **A.** The dimensions cannot lie; naming rules get forgotten.
+**Answered 2026-12-29: A.** A file that fits several sizes is chosen in the window; the name is a field
+in the window, proposed from the first file's name.
 
 **Q8. Several different videos in one go (ten slider films)?** (stage 6, board V1)
 A) One upload run = one video, ten runs. B) The window sorts several videos.
 → **A.** With several files per video only a guess by file name could tell which belong together.
 B can follow when the ten runs prove tedious.
+**Answered 2026-12-29: A** — one run = one video.
 
 **Q9. One small change in the kernel's upload script.** (stage 6)
 Today, when ONE file of a run fails (connection lost), the script drops what the others asked for —
@@ -615,6 +645,7 @@ the window would not open for the files that arrived, and 300 MB go up again.
 A) An opt-in mark on a command («run me anyway»); every existing upload behaves as before.
 B) No kernel change; after a failure the person uploads everything again.
 → **A.** One condition in `upload.js`, covered by its harness.
+**Answered 2026-12-29: A.**
 
 **Stated, not asked — say so if you see it differently:** downloading a display video (Drive, ZIP)
 gives ONE file, the leading one (§6); the leading file can be replaced but not removed on its own

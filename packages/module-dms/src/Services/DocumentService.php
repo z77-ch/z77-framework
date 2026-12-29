@@ -1739,7 +1739,8 @@ final class DocumentService
     /**
      * Whether a document's variants no longer follow its folder: an image whose recorded profile
      * is not the folder's effective one, where either side is an image type (a move between two
-     * legacy profiles keeps its variants, as before).
+     * legacy profiles keeps its variants, as before). Never in a video slot: a picture that got
+     * there anyway keeps its sizes instead of being recomputed to the Drive's ladder.
      */
     private function needsImageRecompute(Document $doc): bool
     {
@@ -1748,7 +1749,8 @@ final class DocumentService
         }
         $effective = $this->saveService->effectiveProfile($doc->getFolderId());
 
-        return $doc->getProfile() !== $effective?->name && (($effective?->isImageType() ?? false) || $doc->getImage() !== []);
+        return $doc->getProfile() !== $effective?->name && (($effective?->isImageType() ?? false) || $doc->getImage() !== [])
+            && $this->saveService->effectiveVideoType($doc->getFolderId()) === null;
     }
 
     /** @return array{status: string, reason: string} */
