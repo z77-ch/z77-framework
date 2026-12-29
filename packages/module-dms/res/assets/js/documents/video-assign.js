@@ -4,8 +4,8 @@
  * commands of a run into ONE window) and with the window itself (`load-script`, init `dms-video-assign`).
  *
  * The window: a select per size. Every change (a size, the type, a file dropped into the window) asks the
- * server again and replaces the parts that follow it — which file fits where, what stands in for an
- * empty size, the reasons are the server's answers, never a rule of this script (Rule 7).
+ * server again and replaces the parts that follow it — which file fits where, which film plays
+ * for an empty size, the reasons are the server's answers, never a rule of this script (Rule 7).
  *
  * The posters: the browser plays each file (a fresh one from the person's own computer, a stored one
  * from the gated preview) at one moment for the whole video: 5 s into a film over 15 s, else 1 s, or

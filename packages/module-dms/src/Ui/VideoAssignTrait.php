@@ -34,7 +34,7 @@ use Z77\Core\DI,
  *
  * The server is the one that renders: every change in the window (a size, the type, new files)
  * asks {@see videoAction()} again with `part=1` and gets the parts that depend on it. The proposal, the
- * reasons, the stand-in of an empty size exist once, in {@see VideoAssignment} and the types.
+ * reasons, the file played for an empty size exist once, in {@see VideoAssignment} and the types.
  *
  * Gates (Rule 7): everything goes through {@see VideoTypeService} and {@see ChunkedUploadService}, which
  * judge it again at «Übernehmen» — the uploads are the caller's own and begun for the folder, `write` on

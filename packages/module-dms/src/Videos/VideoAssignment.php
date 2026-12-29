@@ -65,7 +65,8 @@ final class VideoAssignment
      *
      * @return list<array{size: VideoSize, key: ?string, file: ?array<string, mixed>, passes: bool, options: array<string, string>,
      *               required: bool, missing: ?string, shown: ?string}> `options` = key => label of the files that
-     *         fit; `missing` = the sentence of an empty size; `shown` = the key of the file that plays there
+     *         fit; `missing` = the sentence of an empty size, which says only that: how the page
+     *         shows such a video is the frontend's CSS, unknown here (owner 2026-12-29); `shown` = the key of the file that plays there
      */
     public function rows(): array
     {
@@ -90,25 +91,12 @@ final class VideoAssignment
                 'options'  => $options,
                 // The stored original may be replaced, never removed.
                 'required' => $key !== null && $name === $this->leading,
-                'missing'  => $key === null ? $this->missing($size, $standIn) : null,
+                'missing'  => $key === null ? "Grösse {$size->label()} fehlt." : null,
                 'shown'    => $key ?? ($standIn !== null ? $this->assigned[$standIn] : null),
             ];
         }
 
         return $rows;
-    }
-
-    /** «Grösse Mobile fehlt, Desktop-Datei wird beschnitten gezeigt»; without any file only the first half. */
-    private function missing(VideoSize $size, ?string $standIn): string
-    {
-        $line = "Grösse {$size->label()} fehlt";
-        if ($standIn === null) {
-            return $line;
-        }
-        $file  = $this->files[$this->assigned[$standIn]];
-        $whole = $this->type->fit === VideoSize::FIT_CONTAIN || $size->hasAspectOf($file['w'], $file['h']);
-
-        return $line . ", {$this->type->sizes[$standIn]->label()}-Datei wird " . ($whole ? 'gezeigt' : 'beschnitten gezeigt');
     }
 
     /**

@@ -1,7 +1,8 @@
 # Bauplan — the folder is the key (types by folder path, several types per folder, picker with two ways)
 
 **Status:** `[PLAN]` — 2026-12-29. Stages 1 (config and resolver), 2 (the save path on lists),
-3a (the picker) and 3b (the Drive) are built, see §7 «As built»; 3c and 4 are not merged. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
+3a (the picker), 3b (the Drive) and 3c (the video window) are built and merged on branch `video-type`, see §7
+«As built»; the run of the group `dms` on the merged tree is owed. Stage 4 is not built. §12: Q1 and Q2 answered, Q3 and Q4 open. Recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-FOLDER-KEY-001.
 **Refines** (does not overturn): [`image-tool-bauplan.md`](image-tool-bauplan.md) (owner decision 4),
 [`video-type-bauplan.md`](video-type-bauplan.md) (owner decision 1, board decisions D3, D10, D11, the
@@ -570,9 +571,9 @@ merging session runs the runner on the merged tree and registers new harnesses i
 | **0** | §12 answered; ADR-016 addendum drafted (§11); the boards of §8, agent-checked | docs, canvas | — | — | the boards |
 | **1** | **Config and resolver.** `folderTypesConfig`, registry, list, grammar, precedence, inheritance, type by shape / by files | new files under `Types/` only | — (can start before stage 0 ends: Q1–Q4 do not touch it) | new `dms-folder-types` A–C (offline) | — |
 | **2** | **The save path on lists.** Resolution, the list rule on every byte path, move / rename / folder move / restore, slug, marks, rebuild and migration listing, `Document.transparent`, `setProfile()` legacy only, `VideoTypeService` and the staging on lists | `Services/SaveService`, `DocumentService`, `FolderService`, `UploadService`, `ChunkedUploadService`, `VideoTypeService`, `ImageAdjustService` (`typeOf()`), `VariantRebuild`, `Images/ImageMarks`, `Videos/VideoMarks`, `Videos/VideoType` (sentences), `Entities/Document`, `ProjectHealth/ImagingCheck`, `bin/` | 1; Q1, Q2 | `dms-folder-types` D–G; `dms-image-types`, `dms-image-adjust`, `dms-video-types`, `dms-video-delivery`, `dms-media-invalidate`, `dms-activity`, `dms-chunked-upload` | — (no screen changes but the refusal sentences) |
-| **3a** | **Picker.** Slot, the three parts, way 1 (source list with `ImageProfile::largest()`, popover, `copyFrom()`), way 2 into the slot, `MediaField::refusal()`, `ContentDocuments` | `Ui/MediaField`, `Ui/MediaPickerTrait`, `Images/ImageProfile` (`largest()`), `_pick*.tpl.php`, `partials/mediaField*`, `media-field.js`, new `media-pick.js`, `_media.scss`, `Content/ContentDocuments`, `UploadService::copyFrom()` (one new method), `ValueObjects/ActivityEvent` | 2; Q3; the picker board | `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `js-min-markers` | a tile chosen from the Drive, cropped, saved; the same as an editor; on a phone: the info button |
-| **3b** | **Drive.** Upload window line for a list, folder dialog (legacy field, read-only line), «Bild anpassen» with the select «Bildtyp», details, marks wording, help | `Ui/DriveControllerTrait`, `Ui/ImageAdjustTrait`, `_upload`, `_edit`, `_adjust`, `_list`, `_actions`, `partials/uploadImageType`, `drive.js`, `image-adjust.js`, `edit.help`, `list.help` | 2; Q1 | `dms-image-adjust`, `upload-component`, `js-min-markers` | upload an upright and a landscape picture into `kachel`; switch one to the other type |
-| **3c** | **The video window** — video plan §11 A, B (Drive half), C (icon, marks, upload line), E, F: «Video zuordnen», poster screen, `video-assign.js`, `chunk-upload.js`, kernel `upload.js` mark, role lines | new `Ui/VideoAssignTrait`, its template, `video-assign.js`, `chunk-upload.js`, kernel `upload.js`, `module-backend` `backendConfig` | 2 | new `dms-video-assign`; `dms-chunked-upload`, `upload-component`, `js-min-markers` | a video with two sizes in the Drive; a size added a week later; the window closed half-way |
+| **3a** (built, merged; group run owed) | **Picker.** Slot, the three parts, way 1 (source list with `ImageProfile::largest()`, popover, `copyFrom()`), way 2 into the slot, `MediaField::refusal()`, `ContentDocuments` | `Ui/MediaField`, `Ui/MediaPickerTrait`, `Images/ImageProfile` (`largest()`), `_pick*.tpl.php`, `partials/mediaField*`, `media-field.js`, new `media-pick.js`, `_media.scss`, `Content/ContentDocuments`, `UploadService::copyFrom()` (one new method), `ValueObjects/ActivityEvent` | 2; Q3; the picker board | `dms-media-picker`, `content-media-blocks`, `content-media-editor`, `js-min-markers` | a tile chosen from the Drive, cropped, saved; the same as an editor; on a phone: the info button |
+| **3b** (built, merged; group run owed) | **Drive.** Upload window line for a list, folder dialog (legacy field, read-only line), «Bild anpassen» with the select «Bildtyp», details, marks wording, help | `Ui/DriveControllerTrait`, `Ui/ImageAdjustTrait`, `_upload`, `_edit`, `_adjust`, `_list`, `_actions`, `partials/uploadImageType`, `drive.js`, `image-adjust.js`, `edit.help`, `list.help` | 2; Q1 | `dms-image-adjust`, `upload-component`, `js-min-markers` | upload an upright and a landscape picture into `kachel`; switch one to the other type |
+| **3c** (built, merged; group run owed) | **The video window** — video plan §11 A, B (Drive half), C (icon, marks, upload line), E, F: «Video zuordnen», poster screen, `video-assign.js`, `chunk-upload.js`, kernel `upload.js` mark, role lines | new `Ui/VideoAssignTrait`, its template, `video-assign.js`, `chunk-upload.js`, kernel `upload.js`, `module-backend` `backendConfig` | 2 | new `dms-video-assign`; `dms-chunked-upload`, `upload-component`, `js-min-markers` | a video with two sizes in the Drive; a size added a week later; the window closed half-way |
 | **4** | **Videos in the picker.** `pickChunk*` actions, the field's video as the target (`doc`), the window over the picker | `Ui/MediaPickerTrait` (video half), `_pick.tpl.php`, `media-field.js` | 3a, 3c | `dms-media-picker`, `dms-video-assign` | a tile video through the record's form, as an editor |
 | **5** | Docs: `dms-images.md` («Assigning a profile to a folder» → the config; the helpers' wording), `dms-videos.md`, the rules of `documents.md` (assignment, slug, picker), CHANGELOG with the upgrade notes, the addendum approved; group `dms` once | docs | 3a, 3b, 4 | group `dms` | the reference project: a project with a tile and pictures, live |
 
@@ -633,8 +634,7 @@ sections J «the slot» and K «Aus dem Drive»), `dms-image-adjust` 98/0, `cont
   `documents/media-pick.js`. A picker without a slot is unchanged.
 - **`label`** is an optional key of a type in `imageProfilesConfig` and `videoTypesConfig`;
   `FolderTypeList::refusal()` reads «Dieser Ordner nimmt: A, B, C», the board's wording.
-- **The select «Bildtyp» comes from 3b.** The picker opens the Drive's own dialog and gets the select at the
-  merge. The dialog says when a protected source becomes public (`MediaField::copyNotice()`).
+- **The select «Bildtyp» comes from 3b.** The picker opens the Drive's own dialog and so has the select. The dialog says when a protected source becomes public (`MediaField::copyNotice()`).
 - **One fresh element is chosen by the picker's own form:** the answers carry `dms-pick-fresh` /
   `dms-adjusted`, the script submits the hidden button, the server judges the choice like a click.
 - **Differs from the board or the plan:** the upload's size hint asks for the LEAST of all image types, not
@@ -644,8 +644,6 @@ sections J «the slot» and K «Aus dem Drive»), `dms-image-adjust` 98/0, `cont
   is offered in a JPG-only folder and refused at «Übernehmen».
 - **Known limits.** A field inside the shared popup loses that popup's body when «Bild anpassen» opens over
   the picker. After a refused file, later uploads in the same window are not chosen by themselves: one click.
-- **Conflicts to expect with 3b:** `FolderTypeList::refusal()` (keep 3a's wording), `ImageAdjustTrait`,
-  `_adjust.tpl.php`, the docs.
 - **Owed for the merge** (not run): `dms-image-types`, `dms-video-types`, `dms-video-poster`, `dms-activity` (their
   assertions were edited for the new sentence and the new event field), `content-media-blocks`,
   `upload-component`, `dms-media-invalidate`, `dms-chunked-upload`; then the group `dms` once.
@@ -674,8 +672,7 @@ stages rely on, and where the build differs from the plan or the board:
   partition whose `default` is an image type. With a list they find nothing.
 - **A left-over type name in `Folder::$profile`** (folder without a list) is no longer an option of
   «Bildprofil»; saving the dialog clears it.
-- **Type names** are still the config names, capitalised (`imageTypeName()`, `videoTypeLine()`); at the
-  merge with 3a both read the optional `label`.
+- **Type names:** `imageTypeName()` and `videoTypeLine()` show the optional `label` of 3a (wired at the merge).
 - **Owed for the merge** (not run): `dms-folder-types`, `dms-video-types`, `dms-video-poster` (their
   sentences are adapted), `dms-image-adjust`, `dms-media-picker`, `dms-chunked-upload`.
 
@@ -685,13 +682,15 @@ size), `_video` / `_videoPart` / `video.help`, `documents/video-assign.js`. Harn
 `dms-chunked-upload` 72/0, `dms-video-types` 281/0, `upload-component` 142/0, `js-min-markers` 165/0. No browser run: what
 the browser does with the film is checked by hand. What a later stage builds on, and where the build differs:
 
-- **The server renders the window's parts again on every change** (`part=1`), so stand-ins, reasons and proposals
+- **The server renders the window's parts again on every change** (`part=1`), so options, reasons and proposals
   exist once, in PHP. The script holds the films, the slider and the sending.
 - **The upload window decides per file.** The Drive's target is a select, so its transport carries the folders with
   a video type (`videoFolders`, `folderField`); only a fixed target uses `always` + `finish: 'chunk-stage'`
   (the window's own zone, and the picker in stage 4).
-- **One file fills one size.** Board V1 draws one file in two sizes; `VideoTypeService` refuses that, and a size
-  without a file is served by the stand-in anyway. Choosing a file elsewhere frees its former size.
+- **An empty size says only «Grösse Mobile fehlt.»** (owner 2026-12-29). Not how the page shows the video then: that is
+  the frontend's CSS, which the backend does not know. Replaces the board's «Desktop-Datei wird beschnitten gezeigt».
+- **One file fills exactly one size — decided** (owner 2026-12-29). Board V1 draws one file in two sizes: not built;
+  `VideoTypeService` refuses it. Choosing a file elsewhere frees its former size.
 - **Posters of stored files follow «Übernehmen»**, one request each, each with the stamp of the answer before; those of new
   files go up before it. A poster that fails never stops the video.
 - **A stale window** loads itself again with its uploads and says so.
@@ -699,11 +698,21 @@ the browser does with the film is checked by hand. What a later stage builds on,
   mixed run one after the other.
 - **Role lines ADMIN** for `video*` in the Drive (video plan §11 E said EDITOR): stage 4 gives the picker its own
   actions or opens these. `region` is carried through already.
-- **Left for 3b:** the video type in the upload window's line (`videoTypeLine()` delivers the text).
-- **Left open:** the optional `label` per type (board decision below) is not in the config yet; the window shows
-  the derived name through `videoTypeLine()` and `videoVm()`, the two places to change.
+- **The names** in the window and the details are the `label` of the type (`videoTypeLine()`, `videoVm()`; wired at the merge).
 - **Owed for the merge** (not run): `dms-image-adjust`, `dms-media-picker` (`image-adjust.js`, the Drive trait),
   `dms-folder-types`, `dms-video-poster`, `dms-video-delivery`, `backend-access` (new role lines), then the group `dms` once.
+
+**Merged — stages 3b, 3a, 3c (2026-12-29, branch `video-type`).** No harness was run on the merged tree. Decided at the merge:
+
+- `FolderTypeList::refusal()` is 3a's sentence («Dieser Ordner nimmt: A, B, C»); `label()` («A, B (Bild) und C (MP4)»)
+  stays for the read-only line of the folder dialog.
+- 3b and 3c each had a `videoTypeLine()`: the one in `ImageAdjustTrait` stays. The details of a display video
+  come from `videoDetails()` alone: «Videotyp» and «Grössen» (video plan §11), in the order of the type's sizes.
+- **Left as it is:** `folderImageType()` stays, the picker WITHOUT a slot uses it and names only the first image
+  type of a list. The slot window writes its type lines and its hint itself (`MediaSlotTrait::pickVideoLine()`,
+  `pickImageHint()`), a video's largest size first, the Drive in the order of the config; `folderTypeLines()`
+  could serve both.
+- **Owed:** the group `dms` once, `backend-access`, the hand check in a browser.
 
 **Side by side.** 0 ‖ 1. Stage 2 alone: it owns the services every later stage reads. Then
 **3a ‖ 3b ‖ 3c** — their file lists do not overlap: `DriveControllerTrait::storeUpload()` is called by

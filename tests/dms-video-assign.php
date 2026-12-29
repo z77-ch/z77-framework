@@ -7,7 +7,7 @@
  *   (A) the gates: every action is fetched (`#[Fetch]` = the global CSRF gate), POST where it changes
  *       something, ADMIN in the backend config, input only through the Request;
  *   (B) the assignment, pure: the proposal, the person's choice, a fresh file (a free size first, else
- *       in place of a stored one), one file one size, the sentence of an empty size with its stand-in,
+ *       in place of a stored one), one file one size, the sentence of an empty size,
  *       the reason of a file that fits nowhere, the leading file is required;
  *   (C) the way there: the staged upload's command, the folders the upload window stages for, the parsing
  *       of what the browser sends;
@@ -129,12 +129,12 @@ $a = VideoAssignment::of($state($cover, [$wide, $phone], ['desktop' => 'wide', '
 check('B. a choice that does not fit, a file that is gone, an unknown size: ignored', $a->assigned === []);
 $a = VideoAssignment::of($state($cover, [$wide], ['desktop' => 'wide']));
 $r = $rowsOf($a);
-check('B. an empty size names its stand-in, cropped', $r['mobile']['missing'] === 'Grösse Mobile fehlt, Desktop-Datei wird beschnitten gezeigt' && $r['mobile']['shown'] === 'wide', (string) $r['mobile']['missing']);
+check('B. an empty size says only that it is missing; the other file plays there', $r['mobile']['missing'] === 'Grösse Mobile fehlt.' && $r['mobile']['shown'] === 'wide', (string) $r['mobile']['missing']);
 $r = $rowsOf(VideoAssignment::of($state($cover, [$small], [])));
-check('B. … without any file only the first half', $r['desktop']['missing'] === 'Grösse Desktop fehlt' && $r['desktop']['shown'] === null);
+check('B. … without any file the same sentence, nothing plays', $r['desktop']['missing'] === 'Grösse Desktop fehlt.' && $r['desktop']['shown'] === null);
 $contain = VideoType::fromConfig('tafel', ['fit' => 'contain'] + $slider);
 $r = $rowsOf(VideoAssignment::of($state($contain, [$file($contain, 'wide', 1920, 1080)], ['desktop' => 'wide'])));
-check('B. … `contain` crops nothing and says so', $r['mobile']['missing'] === 'Grösse Mobile fehlt, Desktop-Datei wird gezeigt', (string) $r['mobile']['missing']);
+check('B. … `contain` changes nothing about it', $r['mobile']['missing'] === 'Grösse Mobile fehlt.', (string) $r['mobile']['missing']);
 $stored = $file($cover, 'stored:desktop', 1920, 1080, true);
 $a      = VideoAssignment::of($state($cover, [$stored, $phone], ['desktop' => 'stored:desktop'], 'desktop'), null, ['phone']);
 check('B. a fresh file takes the free size', $a->assigned === ['desktop' => 'stored:desktop', 'mobile' => 'phone'], json_encode($a->assigned));
@@ -354,7 +354,7 @@ check('C. the choice: size and key, the first mention wins, a stored key keeps i
 echo "D. A new video\n";
 [$html, $cmds] = $window(['folder' => '3', 'uploads' => $one]);
 check('D. the window: title, type line, the file in its size, its dimensions', str_contains($html, 'Slider video: Video zuordnen') && str_contains($html, 'Videotyp: Slider video · 1920 × 800, 720 × 1280 · MP4') && $chosen($html, 'desktop') === $one && str_contains($html, '1920 × 1080 · '), substr(strip_tags($html), 0, 300));
-check('D. … the missing size as a sentence with its stand-in', $chosen($html, 'mobile') === '' && str_contains($html, 'Grösse Mobile fehlt, Desktop-Datei wird beschnitten gezeigt'));
+check('D. … the missing size as a sentence, nothing on how the page shows it', $chosen($html, 'mobile') === '' && str_contains($html, 'Grösse Mobile fehlt.') && !str_contains($html, 'Desktop-Datei'));
 check('D. … the name proposed, no select «Videotyp» for one type', str_contains($html, 'name="name" value="see-1920"') && !str_contains($html, 'id="dms-video-type"'));
 check('D. … a stage per size, large and small, only the own one marked; the uploads for the script', substr_count($html, 'data-video-stage=') === 4 && substr_count($html, 'data-own="1"') === 2 && str_contains($html, 'data-uploads="' . $one . '"'));
 preg_match('/<script type="application\/json" data-video-data>(.*?)<\/script>/s', $html, $m);

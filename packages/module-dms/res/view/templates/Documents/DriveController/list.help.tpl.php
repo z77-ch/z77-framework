@@ -84,7 +84,6 @@
 <p>Eine höhere Stufe sieht besser aus und wiegt mehr. <strong>Vorgabe</strong> ist die Stufe des Bildtyps für dieses Format. PNG hat keine Stufe.</p>
 </section>
 <p><strong>Neu rechnen:</strong> Wird ein Bild in einen Ordner mit anderem Bildtyp verschoben, rechnet die Ablage seine Fassungen neu, bei mehreren Bildern eines nach dem anderen in einem Fenster («12 von 200»). Das <strong>×</strong> hält an; die übrigen Bilder behalten die Markierung <strong>Typ passt nicht zum Ordner</strong>, und über der Liste steht «… Bilder warten auf neue Fassungen» mit <strong>Neu rechnen</strong>. Dasselbe steht da, wenn der Entwickler die Typen eines Ordners geändert hat. In einen Ordner mit Typen lässt sich nur verschieben, was er nimmt.</p>
-<p><strong>Markierungen eines Videos</strong> mit Videotyp: <strong>Grösse Mobile fehlt</strong> (für diese Grösse gibt es keine Datei, die Website nimmt eine andere), <strong>Poster fehlt</strong> (kein Standbild, bis das Video läuft), <strong>Kleiner als Videotyp</strong> (die Datei ist kleiner, als der Typ verlangt) und <strong>Typ passt nicht zum Ordner</strong>. Ein Video rechnet die Ablage nie um; es bleibt, wie es ist, bis jemand es ersetzt.</p>
 <p>Gibt es im Zielordner mit Bildtyp schon ein Bild mit derselben Adresse (z.B. <code>foto.jpg</code> und <code>foto.png</code>), bekommt das verschobene eine neue: <code>foto-2</code>, wie beim Hochladen. Seine Adresse ändert sich durch das Verschieben ohnehin.</p>
 
 <?= $this->partial('Documents/DriveController/video.help', [], 'Z77\\Module\\Dms') ?>

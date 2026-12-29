@@ -514,7 +514,7 @@ its kind (all callers are in module-dms, §4).
   the leading frame. `l` / `xl` are not made. Computed by the existing GD path as JPG at
   `imageVariantQuality`; no new config key.
 - **Server check:** an image by content, memory guard, aspect equal to its file's within 2 %. A bad
-  or missing frame never fails the video: mark «Standbild fehlt», `poster` = null.
+  or missing frame never fails the video: mark «Poster fehlt», `poster` = null.
 - **Limits:** a `<video>` takes ONE poster address, no srcset (§12). Changing only the poster later:
   the same window, the frame is taken from the stored file.
 - **The two known bugs are in scope, as stage 1 of their own** — they touch the lines this plan
@@ -535,8 +535,8 @@ describe the same thing, this section wins. Build from it; every screen keeps to
 - Content from `VideoTypeService::state()` (new video) or `stateOf()` (stored one). The size of a file is preselected from
   `assigned` and stays changeable. `proposed` = the size the dimensions speak for even when it is filled: with every size filled
   nothing is preselected for the new file, the window offers it as a replacement of that size.
-- An empty size names the file that will stand in: `VideoSize::standIn()` over the files assigned at that moment. The assignment
-  changes in the browser, so the hint is asked from the server again (Rule 7: no copy of the rule in JavaScript).
+- An empty size says only «Grösse Mobile fehlt.» (owner 2026-12-29): how the page shows a video is the frontend's CSS, the
+  backend makes no statement about it. (Planned before: naming the stand-in and whether it is cropped.)
 - **Poster (D1, D4, D5).** `video-assign.js` takes the frame of every assigned file by itself at the preset second (§10) and
   sends each to `video-frame`. «Poster ändern» opens the poster screen on demand: a time slider and the stage, one tab per size.
   The stage shows the film as the website does: the size's shape as the box, `fit` of the type as `object-fit` (no `fit` = the
@@ -567,7 +567,7 @@ describe the same thing, this section wins. Build from it; every screen keeps to
 **C. Drive list, details, folder dialog, upload window**
 
 - Marks (D8) as for images: short text in the row's meta line and in the details, from `DocumentService::videoMarks()`:
-  «Grösse Mobile fehlt», «Kleiner als Videotyp», «Videotyp des Ordners geändert», «Standbild fehlt». Derived, never stored.
+  «Grösse Mobile fehlt», «Kleiner als Videotyp», «Videotyp des Ordners geändert», «Poster fehlt». Derived, never stored.
 - Details: the lines «Videotyp» and «Grössen» (D2 names, file size each), «Video zuordnen …», «Grösse ergänzen».
 - Icon (D9): ALL videos, plain ones too, get a video camera — a new symbol `i-video` in `listAction.tpl.php` and
   `DriveControllerTrait::KIND_UI['video']`; the note stays for `audio`.
@@ -724,7 +724,7 @@ editing that file would collide. `upload.js` is a kernel file: name the harnesse
 | Declared H.264, broken stream | The person sees the file play before «Übernehmen»; stated in §7, not hidden; no server risk |
 | A size file read by a path that knows only the original | By design it gets the leading file — a whole, valid video (§6). No pointer that can be forgotten |
 | An editor reaches more than the picker allows | The Drive's `chunk-*` stay ADMIN; the picker's own actions run the picker's checks (§9); tests with an editor outside his root |
-| The person's browser cannot decode a file (no frame) | Codec refusal catches HEVC; else mark «Standbild fehlt» |
+| The person's browser cannot decode a file (no frame) | Codec refusal catches HEVC; else mark «Poster fehlt» |
 | A page with a 200 MB background video | The window shows the file size; guidance in the handbook; the static copy is made at `apply`, not by the first visitor (§12) |
 | A phone's position in a public video | Unchanged from today: DMS-PUBLIC-CLEAN-002 stays open for every video; a warning in the window is §18 |
 | Chunk hashing needs HTTPS or localhost | Known from DMS-CHUNK-001; a clear message instead of an upload |
@@ -772,6 +772,8 @@ A) Fill the slot, the sides are cut off. B) Show the whole film with bars. C) Sh
 → **A.** The page keeps its look, and the window tells the person beforehand («Handy zeigt die
 Desktop-Fassung, beschnitten»).
 **Answered 2026-12-29: A** — the file fills the container, the sides are cut; the window warns beforehand.
+**Addendum 2026-12-29 (owner):** the window says only «Grösse Mobile fehlt.», nothing about how the video is shown — the
+frontend's CSS decides that.
 **Addendum 2026-12-29:** a type with `fit => 'contain'` keeps its bars, the stand-in is shown whole.
 
 **Q5. What does a field that wants a «file» show?** (stage 6)
