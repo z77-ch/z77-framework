@@ -16,6 +16,10 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 
 ### Added
 
+- **module-dms — a header probe for MP4 files (video types, stage 2; not used by any upload yet).** `Videos\Mp4Probe::probe($path)`
+  reads display size, turn, duration, picture codec and H.264 profile in pure PHP, by seeking (a file of several GB costs a few
+  small reads), and refuses with a typed reason what browsers do not play everywhere — HEVC and other codecs with the hint to
+  export as H.264. It reads what the file declares; it decodes nothing.
 - **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
   type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before
   sending, and offers «Bilder einzeln anpassen»: after the upload «Bild anpassen» opens over the picker for the new pictures in

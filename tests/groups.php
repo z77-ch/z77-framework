@@ -36,7 +36,7 @@ return [
         // DMS, uploads, file delivery, ZIP.
         'dms' => [
             'content-media-blocks', 'content-media-editor', 'dms-active-content', 'dms-active-content-flow', 'dms-activity',
-            'dms-chunked-upload', 'dms-image-adjust', 'dms-image-metadata', 'dms-image-types', 'dms-media-invalidate', 'dms-media-picker', 'dms-principal-roles', 'dms-seal-depth', 'dms-upload-types',
+            'dms-chunked-upload', 'dms-image-adjust', 'dms-image-metadata', 'dms-image-types', 'dms-media-invalidate', 'dms-media-picker', 'dms-mp4-probe', 'dms-principal-roles', 'dms-seal-depth', 'dms-upload-types',
             'dms-variant-quality', 'dms-zip-bundle', 'dms-zip-layout', 'file-delivery-browser', 'file-delivery-policy', 'file-response-range',
             'imaging', 'upload-component', 'zip-archiver-symlinks',
         ],

@@ -1,7 +1,7 @@
 # Bauplan — video types: display videos with checked sizes and a poster (module-dms)
 
 **Status:** `[PLAN]` — 2026-12-29, critically reviewed the same day (§19 lists what the review
-changed and why). Not built. The owner decisions of 2026-12-29 (§3) are recorded in
+changed and why). Stage 2 (the probe) built 2026-12-29, see «As built» in §7. The owner decisions of 2026-12-29 (§3) are recorded in
 [`documents.md`](../topics/documents.md#pending) → `## pending` → DMS-VIDEO-TYPE-001; this plan
 implements them and does not reopen them. §16 holds the questions that are still open; the text
 above them follows the recommendations and is adjusted to the answers.
@@ -265,6 +265,28 @@ as above → refused with its name; `moov` at the end, a fragmented MP4, other s
 accepted with a hint. **The probe decides, not `finfo`** (§4: `audio/mp4` for some cameras): in a
 video slot a file that passes is stored as kind `video`, MIME `video/mp4`, ext `mp4`. Everywhere
 else `finfo` decides as today.
+
+**As built (stage 2, 2026-12-29)** — `Mp4Probe::probe($path)` answers a `VideoInfo` (facts, or a typed
+`VideoRefusal` with the German line in `message()`; `VideoHint` for what is accepted with a hint).
+Where the code says more than the text above:
+
+- **Two matrices, not one.** `mvhd` carries a display matrix too; a player applies both. The probe
+  adds the two turns; a movie matrix that is no multiple of 90° is refused like a track's. A mirrored
+  or scaled matrix counts as «no multiple of 90°».
+- **Depth 8 is the shape of the code, not a counter:** the probe descends one fixed path (`moov` →
+  `avcC`, eight levels) and does not recurse; nesting anywhere else is one box, skipped.
+- **«Not MP4» has a definition:** no `ftyp` before the structure breaks or the file ends. With an `ftyp`,
+  a length past the end of the file is «incomplete», every other contradiction «malformed»; a named
+  box that comes twice in one parent is malformed (which one would a player take?).
+- A list inside `moov` may close with four zero bytes (a QuickTime habit); accepted.
+- «No track carries the enabled flag» is meant for ALL tracks: with the sound enabled and the only
+  picture track disabled the file is refused.
+- **The 10 000 boxes also count a fragmented film's fragments** (two boxes each): one with more than
+  about 5 000 fragments, some 80 minutes at one second each, is refused as too complex.
+- The harness writes every file itself; the «few small real files» of §14 are not part of it (no
+  binary fixtures). Real exports of common programs and phones are the owner's check in stage 6.
+- Not checked, beside the right column above: that there is an `mdat` at all, and that the sample
+  tables point into it.
 
 **The size check** (`VideoSize::judge(VideoInfo)`, one method for upload, window and marks; W × H =
 the file, w × h = the configured size):
@@ -546,6 +568,7 @@ A) Refuse, with the hint to export as H.264. B) Accept with a warning. C) No cod
 dimensions only — what the decisions literally ask for.
 → **A.** Many visitors would see a black box, and the server cannot convert it. Honest limit: the
 server reads what the file DECLARES; it cannot prove the stream. C saves about a third of the probe.
+**Answered 2026-12-29: A** — refused, with the hint to export as H.264. Built in stage 2.
 
 **Q3. Wrong file, wrong folder.** (blocks stage 3)
 Three cases, one rule each:
