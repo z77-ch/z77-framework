@@ -1109,7 +1109,9 @@ final class SaveService
     /**
      * Why a folder may not move below another one, or null: its own documents and those of its
      * subfolders come under the types resolved THERE, and what {@see folderRefusal()} refuses for one
-     * document it refuses for the folder. A folder whose resolved type stays the same is not looked at.
+     * document it refuses for the folder. A folder that holds files does not change its video type by
+     * a move either, as {@see FolderService::setProfile()} refuses it (owner 2026-12-29): its display
+     * videos may move one by one. A folder whose resolved type stays the same is not looked at.
      */
     public function folderMoveRefusal(\Z77\Module\Dms\Entities\Folder $folder, \Z77\Module\Dms\Entities\Folder $target): ?string
     {
@@ -1135,12 +1137,14 @@ final class SaveService
             foreach ($children[$id] ?? [] as $child) {
                 $queue[] = [$child, $name];
             }
-            if ([$ident, $name] === $this->chainInfoOf($id)) {
+            $here = $this->chainInfoOf($id);
+            if ([$ident, $name] === $here) {
                 continue;
             }
+            $was   = $this->videoTypeOf(...$here);
             $slot  = $this->videoTypeOf($ident, $name);
             $image = $slot === null ? $this->imageTypeNamed($ident, $name) : null;
-            if ($slot === null && $image === null) {
+            if ($slot === null && $image === null && $was === null) {
                 continue;
             }
             foreach ($this->em->getRepository(Document::class)->findByFolder($id) as $doc) {
@@ -1154,6 +1158,9 @@ final class SaveService
                 if ($image !== null && $doc->getKind() === DocumentKind::Video->value) {
                     return self::imageFolderRefusal($image) . $where;
                 }
+                if ($slot?->name !== $was?->name) {
+                    return VideoType::lockedRefusal() . $where;
+                }
             }
         }
 
@@ -1162,7 +1169,7 @@ final class SaveService
 
     /**
      * One file into a video slot without the window (no script, an importer, a module): probed, and
-     * stored as the largest size it passes, without a poster. The probe decides, not the sniffed MIME.
+     * stored as the size {@see VideoType::sizeFor()} names, without a poster. The probe decides, not the sniffed MIME.
      *
      * @throws \RuntimeException no MP4, or it fits no size (nothing stored)
      */
@@ -1172,7 +1179,7 @@ final class SaveService
             throw new \RuntimeException($slot->refusal());
         }
         $info = Mp4Probe::probe($file->tmpPath);
-        $size = array_key_first($slot->suggest([$info]));
+        $size = $info->isAccepted() ? $slot->sizeFor($info->width, $info->height) : null;
         if ($size === null) {
             throw new \RuntimeException($slot->refusal($slot->reasons($info)));
         }

@@ -9,6 +9,7 @@ use Z77\Module\Dms\Entities\Folder;
 use Z77\Module\Dms\Images\ImageProfileRegistry;
 use Z77\Module\Dms\Repositories\FolderRepository;
 use Z77\Module\Dms\ValueObjects\ActivityEvent;
+use Z77\Module\Dms\Videos\VideoType;
 use Z77\Module\Dms\Videos\VideoTypeRegistry;
 use Z77\Shared\Libraries\Convention\Naming;
 use Z77\Shared\Tree\TreeService;
@@ -118,7 +119,8 @@ final class FolderService
      * Move a folder under $targetId; drops the descendants' stale materialized paths.
      * Moving to the top (`null`) creates a new partition root → Super-User only.
      *
-     * @throws \RuntimeException also when a type inherited there does not take a document of the subtree
+     * @throws \RuntimeException also when a type inherited there does not take a document of the subtree,
+     *                           or a folder that holds files would change its video type
      */
     public function move(int $id, ?int $targetId): Folder
     {
@@ -221,13 +223,13 @@ final class FolderService
      * Gate: effective `manage` (like {@see rename}); the drive root never carries a
      * profile. No re-materialization — profiles do not change URLs or bytes.
      *
-     * A folder becomes a video slot only while it holds nothing else (owner 2026-12-29,
-     * DMS-VIDEO-TYPE-001): refused when it or a subfolder that inherits the type holds a live
-     * document that is no display video — also when the slot comes from CLEARING the own profile
-     * below a folder with a video type. Display videos stay and are marked.
+     * A video type comes, changes or goes only on an EMPTY folder (owner 2026-12-29,
+     * DMS-VIDEO-TYPE-001): refused while the folder or a subfolder that inherits its profile holds a
+     * live document, its display videos included — also when the type comes or goes by CLEARING the
+     * own profile. A new format gets a new folder with its own type.
      *
      * @throws \InvalidArgumentException unknown profile for the partition / `admin` / drive root /
-     *                                   a video type for a folder that holds other files
+     *                                   another video type for a folder that holds files
      */
     public function setProfile(int $id, ?string $profile): Folder
     {
@@ -255,17 +257,14 @@ final class FolderService
         }
 
         $parent    = $this->folders->find($folder->getParentId());
-        $effective = $profile ?? ($parent instanceof Folder ? $this->documents->effectiveFolderProfile($parent) : null);
-        if (
-            $effective !== null && $ident !== null
-            && $effective !== $this->documents->effectiveFolderProfile($folder)
-            && $videos->has($ident, $effective)
-            && $this->hasOtherFilesUnderProfile($id)
-        ) {
-            throw new \InvalidArgumentException(
-                "Der Videotyp '{$effective}' braucht einen leeren Ordner: Dieser Ordner oder ein Unterordner, der den Typ übernimmt, "
-                . 'enthält noch andere Dateien. Bitte zuerst verschieben oder löschen.'
-            );
+        $videoType = static fn (?string $name): ?string => $ident !== null && $name !== null && $videos->has($ident, $name) ? $name : null;
+        $was       = $videoType($this->documents->effectiveFolderProfile($folder));
+        $becomes   = $videoType($profile ?? ($parent instanceof Folder ? $this->documents->effectiveFolderProfile($parent) : null));
+        if ($was !== $becomes && $this->holdsFilesUnderProfile($id)) {
+            throw new \InvalidArgumentException($was !== null
+                ? VideoType::lockedRefusal()
+                : "Der Videotyp '{$becomes}' braucht einen leeren Ordner: Dieser Ordner oder ein Unterordner, der den Typ übernimmt, "
+                    . 'enthält noch Dateien. Bitte zuerst verschieben oder löschen.');
         }
 
         $folder->setProfile($profile);
@@ -277,9 +276,9 @@ final class FolderService
 
     /**
      * Whether the folder, or a subfolder that inherits its profile (no own assignment on the way
-     * down), holds a live document that is no display video.
+     * down), holds a live document.
      */
-    private function hasOtherFilesUnderProfile(int $id): bool
+    private function holdsFilesUnderProfile(int $id): bool
     {
         $heirs = [];
         foreach ($this->folders->findAll() as $folder) {
@@ -294,10 +293,8 @@ final class FolderService
                 continue;
             }
             $seen[$current] = true;
-            foreach ($this->documents->listByFolder($current) as $doc) {
-                if (!$doc->isDisplayVideo()) {
-                    return true;
-                }
+            if ($this->documents->listByFolder($current) !== []) {
+                return true;
             }
             array_push($queue, ...($heirs[$current] ?? []));
         }

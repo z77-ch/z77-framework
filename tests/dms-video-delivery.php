@@ -7,7 +7,7 @@
  *   (A) which stored file stands in for a size without one ({@see VideoSize::standIn()});
  *   (B) the answer for a complete video: sources in the config's order with the base last, media
  *       conditions, slot sizes, posters, `fit`;
- *   (C) a missing size: the stand-in, `cover` when its shape differs, no needless condition;
+ *   (C) a missing size: the stand-in, `cover` when its shape differs (`contain` stays), no needless condition;
  *   (D) null for everything `/media` does not hand to anybody, and for what is no display video;
  *   (E) the config changed after the upload; a video moved into another slot;
  *   (F) the handbook's own template example, rendered: every value escaped, the sources in order;
@@ -239,7 +239,7 @@ $store(6, 'Aussen', ['a' => [400, 800], 'c' => [1600, 900]]);
 $got = $media('front/drei/aussen.mp4');
 check('C. the size in the middle missing: its source is dropped before the base only', array_column($got['sources'], 'media') === [$phone, null], $json($got));
 $store(5, 'Quer', ['gross' => [1600, 900]]);
-check('C. `contain`, the stand-in has another shape than the slot: `cover` (Q4)', $media('front/film/quer.mp4')['fit'] === 'cover');
+check('C. `contain`, the stand-in has another shape than the slot: shown whole, `contain` stays', $media('front/film/quer.mp4')['fit'] === 'contain');
 $store(5, 'Quadrat', ['gross' => [1200, 1200]]);
 check('C. … the slot\'s shape: `contain` stays', $media('front/film/quadrat.mp4')['fit'] === 'contain');
 

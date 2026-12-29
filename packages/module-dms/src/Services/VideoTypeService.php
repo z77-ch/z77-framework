@@ -61,12 +61,13 @@ final class VideoTypeService
 
     /**
      * What the window shows for freshly uploaded files. `fits` is the verdict per size (null = passes,
-     * else the reason), `assigned` the proposal, `name` the first file's name.
+     * else the reason), `proposed` the size its dimensions speak for, filled or not (null = it fits none),
+     * `assigned` the proposal for the whole set, `name` the first file's name.
      *
      * @param list<string> $uploadIds staged uploads, in the order they were chosen
      * @return array{type: VideoType, name: string, seenAt: string, posterAt: ?float, assigned: array<string, string>,
      *               files: array<string, array{key: string, name: string, bytes: int, w: int, h: int, duration: ?float,
-     *               hints: list<string>, stored: bool, poster: ?string, frame: bool, fits: array<string, ?string>}>}
+     *               hints: list<string>, stored: bool, poster: ?string, frame: bool, fits: array<string, ?string>, proposed: ?string}>}
      * @throws NotFoundException|VideoAssignRefused|ChunkUploadException
      */
     public function state(int $folderId, array $uploadIds): array
@@ -88,8 +89,10 @@ final class VideoTypeService
 
     /**
      * The same for a stored video: its files are listed as `stored:<size>` and keep their sizes; new
-     * uploads are proposed for the sizes that are free. After a change of the folder's type the
-     * stored files are proposed for the new sizes they pass.
+     * uploads are proposed for the sizes that are free. This is how a size is added later: the caller
+     * names the DOCUMENT, never a file name (owner 2026-12-29), and the uploads were begun for its
+     * folder. A video that came from a folder of another type: the stored files are proposed for the
+     * sizes of this one they pass.
      *
      * @param list<string> $uploadIds
      * @return array<string, mixed> as {@see state()}
@@ -121,6 +124,7 @@ final class VideoTypeService
                 'poster'   => $file['poster'],
                 'frame'    => false,
                 'fits'     => $fits,
+                'proposed' => $kept && isset($type->sizes[$size]) ? $size : $type->sizeFor($file['w'], $file['h']),
             ];
             if ($kept && isset($type->sizes[$size])) {
                 $assigned[$size] = $key;
@@ -132,14 +136,10 @@ final class VideoTypeService
         // From the largest file down, stored ones first: the leading file must keep a place.
         $open = array_filter(array_keys($files), static fn (string $key): bool => !in_array($key, $assigned, true));
         usort($open, static fn (string $a, string $b): int => [$files[$b]['stored'], $files[$b]['w'] * $files[$b]['h']] <=> [$files[$a]['stored'], $files[$a]['w'] * $files[$a]['h']]);
-        $sizes = $type->sizes;
-        uasort($sizes, static fn (VideoSize $a, VideoSize $b): int => $b->width * $b->height <=> $a->width * $a->height);
         foreach ($open as $key) {
-            foreach (array_keys($sizes) as $size) {
-                if (!isset($assigned[$size]) && $files[$key]['fits'][$size] === null) {
-                    $assigned[$size] = $key;
-                    break;
-                }
+            $size = $type->sizeFor($files[$key]['w'], $files[$key]['h'], $assigned);
+            if ($size !== null) {
+                $assigned[$size] = $key;
             }
         }
 
@@ -185,8 +185,8 @@ final class VideoTypeService
     /**
      * «Übernehmen» for a stored video: afterwards its files are exactly the assignment. A stored file
      * may fill another size it passes; a size without a file loses the one it had. The leading file
-     * can be replaced, not removed (§6) — after a change of the folder's type it may also give way to
-     * the largest new file.
+     * can be replaced, not removed (§6) — where its size is not in the folder's type (the video was
+     * moved here, or the config changed) it may also give way to the largest new file.
      *
      * @param string $typeName the type the window showed
      * @param array<array-key, mixed> $assignment size => `stored:<size>` or upload id; '' or null = empty
@@ -545,6 +545,7 @@ final class VideoTypeService
                 'poster'   => null,
                 'frame'    => $file['frame'],
                 'fits'     => array_map(static fn (VideoSize $size): ?string => $size->judge($info), $type->sizes),
+                'proposed' => $type->sizeFor($info->width, $info->height),
             ];
         }
 

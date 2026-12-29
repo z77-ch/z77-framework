@@ -29,8 +29,9 @@ final class MediaVideo
      *   FIRST source whose condition holds. `width` / `height` = the configured size (the slot), not
      *   the file's. A condition that would lead to the file the base plays anyway is left out.
      * - `poster`, `width`, `height`: the base's. A source's `poster` is made from the file it plays; null = none.
-     * - `fit`: the type's; `cover` when a file has to fill a slot of another shape (owner 2026-12-29,
-     *   Q4: the slot stays filled, the sides are cut).
+     * - `fit`: the type's; for a type without one `cover` when a file has to fill a slot of another
+     *   shape (owner 2026-12-29, Q4: the slot stays filled, the sides are cut). `contain` stays: a
+     *   stand-in is shown whole, with bars (owner 2026-12-29).
      * - The type gone from the config, or not known in the partition: the leading file alone, in its own size.
      *
      * @return array{sources: list<array{src: string, type: string, media: ?string, width: int, height: int, poster: ?string}>, poster: ?string, width: int, height: int, fit: ?string}|null
@@ -68,8 +69,7 @@ final class MediaVideo
             $base = null;
             foreach ($type->sizes as $name => $size) {
                 $file = $files[$name] ?? $files[$size->standIn($files)];
-                // `contain` means its own files to keep their shape; only a stand-in is cut there.
-                if (!$size->hasAspectOf($file['w'], $file['h']) && ($type->fit === null || !isset($files[$name]))) {
+                if ($type->fit === null && !$size->hasAspectOf($file['w'], $file['h'])) {
                     $fit = VideoSize::FIT_COVER;
                 }
                 $source = $this->source($doc, $file, $size->media, $size->width, $size->height);

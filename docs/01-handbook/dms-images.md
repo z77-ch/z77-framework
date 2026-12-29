@@ -344,9 +344,11 @@ configured size). A video in any other folder is a plain file: use `mediaUrl()`.
 - **`width` / `height`** — the configured size (the slot), not the file's; the top-level values are
   those of the size without a condition. The box itself is your CSS: where the phone's slot has another
   shape, give the `<video>` that shape in a media query (e.g. `width: 100%; aspect-ratio: 9 / 16`).
-- **`fit`** — `cover`, `contain` or `null`, for `object-fit`. It is the type's, with one exception: when
+- **`fit`** — `cover`, `contain` or `null`, for `object-fit`. It is the type's, with one exception: in a type
+  without `fit`, when
   a size has no file, a stored one is handed out for it, and if that one has another shape, `fit` is
-  `cover` — the slot stays filled, the sides are cut. So always print it, also for a type without `fit`.
+  `cover` — the slot stays filled, the sides are cut. A `contain` type stays `contain`: the stand-in is shown whole, with bars.
+  So always print it, also for a type without `fit`.
 - **`poster`** — a `<video>` takes one address: the top-level one. Each source carries the poster of its
   own file (or `null`); a template that needs the upright one on the phone lays a `<picture>` over
   the video, built from `sources[].poster`.

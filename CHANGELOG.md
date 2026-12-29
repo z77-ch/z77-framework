@@ -23,8 +23,9 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
 - **module-dms — video types in the config (first part, no screen yet).** A project may define display videos in
   `videoTypesConfig.inc.php` beside `imageProfilesConfig.inc.php`: per partition a type with its sizes (`w`, `h`, a CSS `media`
   condition per size, one base without) and an optional `fit`. The file is checked strictly at load; a name must not be an image
-  profile of the same partition. `FolderService::setProfile()` accepts a video type for an empty folder and refuses it while the
-  folder or an inheriting subfolder holds files. Without the file nothing changes.
+  profile of the same partition. `FolderService::setProfile()` accepts a video type for an empty folder; while the folder or an
+  inheriting subfolder holds files the video type can neither be assigned nor changed nor removed, and moving the folder does not change
+  it either — a new format gets a new folder. Without the file nothing changes.
 - **module-dms — display videos are checked and stored as one document (video types, stage 4; no screen yet).**
   `Services\VideoTypeService` stores one MP4 per configured size with its posters (`apply()`, `applyTo()`, `poster()`, for importers
   `store()`); files wait in the chunk staging area and nothing is stored before `apply`. A folder with a video type takes only an MP4
@@ -33,8 +34,8 @@ Security / Docs). Name the package or area first. No commit hashes, no client na
   (absent = a plain file). Window and picker follow. No migration.
 - **module-dms — the template helper `mediaVideo()` (video types, stage 5).** `mediaVideo('front/slider/see.mp4')` returns
   `{sources, poster, width, height, fit}` for a publicly delivered display video, else null: one source per configured size with its
-  media condition, the size without one last; `fit` for `object-fit`. A size without a file is filled by a stored one, with `fit` `cover`
-  when its shape differs. Template example in `docs/01-handbook/dms-images.md`. New harness `tests/dms-video-delivery.php` (group
+  media condition, the size without one last; `fit` for `object-fit`. A size without a file is filled by a stored one; when its shape
+  differs, a type without `fit` hands out `cover`, a `contain` type keeps showing the whole film. Template example in `docs/01-handbook/dms-images.md`. New harness `tests/dms-video-delivery.php` (group
   `dms`). No migration.
 - **module-dms, module-backend — the media picker's upload is equipped like the Drive's (image tool).** Into a folder with an image
   type the picker's upload shows «Bildtyp: …», warns of a smaller picture and refuses a transparent one into a JPG type before

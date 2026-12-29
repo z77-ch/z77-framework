@@ -8,10 +8,11 @@ use Z77\Module\Dms\Entities\Document;
  * The marks of a display video in the Drive (DMS-VIDEO-TYPE-001, video-type-bauplan §11), the twin of
  * {@see \Z77\Module\Dms\Images\ImageMarks}: derived on display, never stored.
  *
- *  - «Videotyp des Ordners geändert» — the document's `profile` is not the folder's video type (moved,
- *    another type assigned, or no video type at all); the files stay as they are, the other marks
- *    would compare with the wrong type;
- *  - «Fassungen fehlen: …» — sizes of the type without a file (a missing one falls back at delivery);
+ *  - «Videotyp des Ordners geändert» — the document's `profile` is not the folder's video type: the video was
+ *    moved into another folder or restored into one that changed meanwhile, or the config lost the type
+ *    (a folder that holds videos does not change its type). The files stay as they are, the other
+ *    marks would compare with the wrong type;
+ *  - «Grösse Mobile fehlt» — sizes of the type without a file (a missing one falls back at delivery);
  *  - «Kleiner als Videotyp» — a stored file no longer passes the check of its size (the config grew);
  *  - «Standbild fehlt» — a stored file of a configured size without a poster.
  */
@@ -50,7 +51,11 @@ final class VideoMarks
         }
 
         return array_filter([
-            self::MISSING => $missing !== [] ? 'Fassungen fehlen: ' . implode(', ', $missing) : null,
+            self::MISSING => match (count($missing)) {
+                0       => null,
+                1       => "Grösse {$missing[0]} fehlt",
+                default => 'Grössen ' . implode(', ', $missing) . ' fehlen',
+            },
             self::SMALLER => $smaller ? 'Kleiner als Videotyp' : null,
             self::POSTER  => $bare ? 'Standbild fehlt' : null,
         ]);

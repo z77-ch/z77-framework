@@ -92,26 +92,53 @@ final class VideoType
         return rtrim("Dieser Ordner nimmt nur Videos (MP4) vom Typ «{$this->label()}» auf. {$reason}");
     }
 
+    /** What a folder answers whose video type should change while it holds files (owner 2026-12-29). */
+    public static function lockedRefusal(): string
+    {
+        return 'Der Videotyp eines Ordners lässt sich nicht ändern, solange er oder ein Unterordner, der den Typ übernimmt, Dateien enthält. '
+            . 'Bitte für ein neues Format einen neuen Ordner mit eigenem Videotyp anlegen.';
+    }
+
     /**
-     * A proposal which file fills which size: from the largest file down, each takes the largest
-     * free size it passes. A person may change it; it stores nothing.
+     * The size a file's dimensions speak for: of those it passes one of its own orientation, among
+     * them the largest. Orientation first, because with `fit` a large upright phone film passes the
+     * wide desktop size too.
+     *
+     * @param array<string, mixed> $taken sizes (as keys) that are not free
+     * @return string|null null = it passes no free size
+     */
+    public function sizeFor(int $width, int $height, array $taken = []): ?string
+    {
+        $best = null;
+        foreach ($this->sizes as $name => $size) {
+            if (isset($taken[$name]) || $size->judgeDimensions($width, $height) !== null) {
+                continue;
+            }
+            $rank = [-abs(($width <=> $height) - ($size->width <=> $size->height)), $size->width * $size->height];
+            if ($best === null || $rank > $best[1]) {
+                $best = [(string) $name, $rank];
+            }
+        }
+
+        return $best[0] ?? null;
+    }
+
+    /**
+     * A proposal which file fills which size: from the largest file down, each takes the free size
+     * {@see sizeFor()} names. A person may change it; it stores nothing.
      *
      * @param array<string, VideoInfo> $files key => what the probe read
      * @return array<string, string> size => key of its file; sizes without a file are absent
      */
     public function suggest(array $files): array
     {
-        $sizes = $this->sizes;
-        uasort($sizes, static fn (VideoSize $a, VideoSize $b): int => $b->width * $b->height <=> $a->width * $a->height);
         uasort($files, static fn (VideoInfo $a, VideoInfo $b): int => $b->width * $b->height <=> $a->width * $a->height);
 
         $taken = [];
         foreach ($files as $key => $info) {
-            foreach ($sizes as $name => $size) {
-                if (!isset($taken[$name]) && $size->judge($info) === null) {
-                    $taken[$name] = (string) $key;
-                    break;
-                }
+            $size = $info->isAccepted() ? $this->sizeFor($info->width, $info->height, $taken) : null;
+            if ($size !== null) {
+                $taken[$size] = (string) $key;
             }
         }
 
