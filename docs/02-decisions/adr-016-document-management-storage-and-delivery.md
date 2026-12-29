@@ -258,6 +258,12 @@ public original that is not the clean copy (compared by bytes, never a directory
 **Addendum 2026-12-27 (image tool, documents.md DMS-IMAGE-OUT-001) — image types, quality and
 crop per image.**
 
+> **Superseded in part (owner 2026-12-29):** point 6 below («one document per folder slot», the slug
+> rule «in a folder with an image type») and every place where the FOLDER's profile names the image
+> type are overturned — the field names the type, the document carries it, a folder is storage
+> only. Plan: [`field-decides-type-bauplan.md`](../03-development/field-decides-type-bauplan.md);
+> its §7 names what the next addendum must decide. The other points stand.
+>
 > **Status: PROPOSED — owner approval pending.** Written with stage 1 of
 > [`image-tool-bauplan.md`](../03-development/image-tool-bauplan.md) (§16). Nothing below binds
 > before the owner approves it. The gate of plan §2 is passed: the designer approved the lab

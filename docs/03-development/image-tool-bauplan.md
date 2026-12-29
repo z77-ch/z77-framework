@@ -6,6 +6,16 @@ decisions of 2026-12-27 recorded in [`documents.md`](../topics/documents.md#pend
 answered by the owner the same day (all eight; Q1 with an upload-time warning, Q3 changed to an
 immediate recompute). **Stage 1 built 2026-12-27** (package `z77/imaging`, branch `imaging-pkg`; see
 the §13 row for what is owed).
+> **Superseded in part (owner 2026-12-29):** the rule «one image slot = one folder, the folder's
+> profile names the type» (owner decision 4) is overturned — the FIELD names the type, a folder is
+> storage only. New plan: [`field-decides-type-bauplan.md`](field-decides-type-bauplan.md) (its §4.1
+> lists unit by unit what stays, changes and goes). Affected here: §3 row 4; §6 «folder» wherever it
+> decides the type; §7 the mark «Bildtyp des Ordners geändert» and the migration by a folder's
+> profile; §8 «Move», the rebuild built «from folder profile», the save path resolving the type from
+> the folder; §9 the slug rule keyed to the folder; §10 the type line and the switch in the Drive's
+> upload window; §13 stage 6. Everything else stands: the package (§5), the config (§6), the record
+> (§7), the computation, the lock, the adjustment and the preview (§8), delivery (§9, §11).
+
 **Sources (lab project «bildwerkzeug», a separate project outside this repository — its place on
 the maintainer's machine is noted in `docs/_local/design-lab.md`; read only):**
 `HANDOFF.md` (goal, flow), `docs/02-decisions/rechenkern-als-library.md` (the lab's draft ADR),
