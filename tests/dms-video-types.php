@@ -752,12 +752,12 @@ check('H. … it may leave', $move((int) $plain->getId(), 9) === '');
 $folders = static fn (): FolderService => FolderService::create();
 $slot    = static fn (int $id): ?string => array_key_first(SaveService::create()->folderRules()->of($id)->list?->videoTypes ?? []);
 $got     = $ends(static fn () => $folders()->move(8, 3));
-check('H. a folder moved below a slot: refused while a folder of its subtree holds a file, both named', str_contains($got, 'lässt sich so nicht') && str_contains($got, '«unten»') && str_contains($got, '«film.mp4»'), $got);
-check('H. … below a list of image types too', str_contains($ends(static fn () => $folders()->move(8, 6)), 'lässt sich so nicht'));
+check('H. a folder moved below a slot: refused while a folder of its subtree holds a file, both named', str_contains($got, '«frei › unten» bekäme andere Typen und ist nicht leer: «film.mp4»'), $got);
+check('H. … below a list of image types too', str_contains($ends(static fn () => $folders()->move(8, 6)), '«frei › unten» bekäme andere Typen'));
 check('H. … an empty folder goes below a slot', $ends(static fn () => $folders()->move(13, 3)) === '' && $slot(13) === 'slider-video');
 foreach ([5 => 'another video type', 2 => 'no type at all'] as $target => $where) {
     $got = $ends(static fn () => $folders()->move(4, $target));
-    check("H. … a folder of display videos does not come under {$where} by a move", str_contains($got, 'lässt sich so nicht') && str_contains($got, '«innen»') && $slot(4) === 'slider-video', $got);
+    check("H. … a folder of display videos does not come under {$where} by a move", str_contains($got, 'Der Ordner bekäme andere Typen und ist nicht leer: «Solo neu»') && $slot(4) === 'slider-video', $got);
 }
 check('H. … under the same type it does', $ends(static fn () => $folders()->move(4, 13)) === '' && !isset($docs()->videoMarks($docs()->get($sid))['type-changed']) && $ends(static fn () => $folders()->move(4, 3)) === '');
 $note = $upload('notiz.pdf', "%PDF-1.4\n%%EOF", 8);

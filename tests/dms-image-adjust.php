@@ -491,7 +491,7 @@ $berg1 = $moveDocs->saveGenerated($square, $req('berg.jpg', 'image/jpeg', 7));
 $berg2 = $moveDocs->saveGenerated(alphaPng(900, 600, false), $req('berg.png', 'image/png', 7));
 check('G. inside the legacy folder «mappe» both pictures are «berg»', $berg1->getSlug() === 'berg' && $berg2->getSlug() === 'berg');
 $refused = thrown(static fn () => FolderService::create()->move(7, 3));
-check('G. … not movable under a folder with a list while it holds pictures', $refused === \RuntimeException::class && ($stored((int) $berg2->getId())['slug'] ?? '') === 'berg', $refused);
+check('G. … not movable under a folder with a list while it holds pictures', $refused === \Z77\Module\Dms\Services\FolderChangeRefused::class && ($stored((int) $berg2->getId())['slug'] ?? '') === 'berg', $refused);
 FolderService::create()->move(7, 9);
 check('G. moved where the partition\'s `default` is an image type: the first keeps «berg», the second gets «berg-2»',
     ($stored((int) $berg1->getId())['slug'] ?? '') === 'berg' && ($stored((int) $berg2->getId())['slug'] ?? '') === 'berg-2',
